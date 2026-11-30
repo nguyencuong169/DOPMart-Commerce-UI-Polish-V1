@@ -1,0 +1,74 @@
+
+    :root {
+      /* DOP Mart brand palette */
+      --primary: #FF5B57;
+      --primary-hover: #E84A46;
+      --primary-pressed: #D93F3B;
+      --primary-soft: #FFF0EE;
+      --primary-tint: #FFF7F6;
+      --accent: #FFC531;
+      --accent-soft: #FFF8E1;
+      --pantry-green: #1E6F5C;
+      --pantry-green-soft: #E9F5F1;
+
+      /* Semantic colors */
+      --text-main: #17140D;
+      --text-muted: #575148;
+      --text-subtle: #817A6F;
+      --bg-page: #F7F5F0;
+      --bg-surface: #FFFFFF;
+      --bg-surface-soft: #FCFBF8;
+      --border-hairline: #EAE6DC;
+      --border-strong: #D7D1C5;
+      --success: #1E6F5C;
+      --success-soft: #E9F5F1;
+      --warning: #A96C00;
+      --warning-soft: #FFF5D9;
+      --danger: #D9433F;
+      --danger-soft: #FFF0EE;
+
+      /* Typography */
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-heading: 'Be Vietnam Pro', 'Inter', sans-serif;
+      --text-xs: 11px;
+      --text-sm: 13px;
+      --text-base: 14px;
+      --text-lg: 18px;
+      --text-xl: 22px;
+      --text-2xl: 28px;
+      --line-tight: 1.2;
+      --line-normal: 1.5;
+      --line-relaxed: 1.65;
+
+      /* Spacing scale: 4px base */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-10: 40px;
+      --space-12: 48px;
+
+      /* Shape and elevation */
+      --radius-xs: 8px;
+      --radius-sm: 12px;
+      --radius-md: 16px;
+      --radius-card: 18px;
+      --radius-lg: 20px;
+      --radius-xl: 24px;
+      --radius-btn: 9999px;
+      --radius-icon-btn: 12px;
+      --radius-pill: 9999px;
+      --shadow-card: 0 2px 12px rgba(23, 20, 13, 0.035);
+      --shadow-card-hover: 0 8px 22px rgba(23, 20, 13, 0.075);
+      --shadow-float: 0 12px 28px rgba(23, 20, 13, 0.14);
+      --focus-ring: 0 0 0 3px rgba(255, 91, 87, 0.18);
+
+      /* Shared control sizing */
+      --control-height-sm: 36px;
+      --control-height: 42px;
+      --control-height-lg: 48px;
+    }
+

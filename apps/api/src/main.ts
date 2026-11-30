@@ -1,0 +1,25 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { RateLimiter } from './rate-limit';
+import { AppModule } from './app.module';
+async function bootstrap(){
+ const app=await NestFactory.create(AppModule);
+ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('Configure JWT_SECRET');
+ app.setGlobalPrefix('api');
+ const origins=(process.env.CORS_ORIGINS||'http://localhost:5173,http://localhost:5174').split(',').map(s=>s.trim()).filter(Boolean);
+ if(origins.includes('*'))throw new Error('Wildcard CORS is not allowed');
+ app.enableCors({origin:origins,methods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowedHeaders:['Content-Type','Authorization']});
+ const limiter=new RateLimiter();
+ app.use((req:any,res:any,next:()=>void)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');
+  if(req.path.startsWith('/api/'))res.setHeader('Cache-Control','no-store');
+  if(req.method==='POST'&&/^\/api\/(auth\/(login|refresh)|customer\/(login|register))\/?$/i.test(req.path)&&!limiter.take(req.socket.remoteAddress||'unknown')){res.setHeader('Retry-After','60');return res.status(429).json({message:'Too many requests'});}
+  next();
+ });
+ app.enableShutdownHooks();
+ const config=new DocumentBuilder().setTitle('DOP Mart API').setVersion('18.0.0').addBearerAuth().build();
+ if(process.env.NODE_ENV!=='production'||process.env.ENABLE_SWAGGER==='true')SwaggerModule.setup('docs',app,SwaggerModule.createDocument(app,config));
+ await app.listen(Number(process.env.PORT||3000),'127.0.0.1');
+}
+bootstrap().catch(e=>{console.error(e);process.exitCode=1});

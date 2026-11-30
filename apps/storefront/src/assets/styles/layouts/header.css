@@ -1,0 +1,298 @@
+    /* 2. Sticky Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .site-header .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 16px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    @media (min-width: 768px) {
+      .site-header .header-inner {
+        padding: 0 28px;
+        height: 70px;
+        gap: 20px;
+      }
+    }
+
+    .site-header .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 960px) {
+      .site-header .header-left {
+        gap: 26px;
+      }
+    }
+
+    .site-header .mobile-menu-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 960px) {
+      .site-header .mobile-menu-btn {
+        display: none;
+      }
+    }
+
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Be Vietnam Pro', sans-serif;
+      font-weight: 800;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .brand-dop {
+      background-color: var(--primary);
+      color: var(--bg-surface);
+      font-size: 16px;
+      font-weight: 800;
+      padding: 5px 9px;
+      border-radius: 999px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mart {
+      color: var(--text-main);
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+
+    .brand-sparks {
+      display: inline-flex;
+      align-items: center;
+      color: var(--primary);
+      margin-left: -2px;
+    }
+
+    .site-header .nav-links {
+      display: none;
+      align-items: center;
+      gap: 22px;
+    }
+
+    @media (min-width: 960px) {
+      .site-header .nav-links {
+        display: flex;
+      }
+    }
+
+    .site-header .nav-links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-main);
+      padding: 6px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .site-header .nav-links a:hover {
+      color: var(--primary);
+      background-color: var(--bg-page);
+    }
+
+    .site-header .nav-links a.nav-pill-active {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .site-header .header-search {
+      display: none;
+      position: relative;
+      flex: 1;
+      max-width: 390px;
+      min-width: 180px;
+    }
+
+    @media (min-width: 768px) {
+      .site-header .header-search {
+        display: flex;
+        align-items: center;
+      }
+    }
+
+    .site-header .search-icon-pos,
+    .mobile-search-bar .search-icon-pos {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .site-header .search-field,
+    .mobile-search-bar .search-field {
+      width: 100%;
+      height: 40px;
+      padding: 0 34px 0 38px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-page);
+      font-size: 13.5px;
+      color: var(--text-main);
+      outline: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .site-header .search-field:focus,
+    .mobile-search-bar .search-field:focus {
+      border-color: var(--primary);
+      background-color: var(--bg-surface);
+      box-shadow: 0 0 0 3px rgba(255, 91, 87, 0.1);
+    }
+
+    .site-header .search-clear,
+    .mobile-search-bar .search-clear {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: none;
+      background-color: #E6E1D6;
+      color: var(--text-main);
+      font-size: 14px;
+      line-height: 1;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .site-header .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 768px) {
+      .site-header .header-actions {
+        gap: 8px;
+      }
+    }
+
+    .icon-btn {
+      position: relative;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background-color: transparent;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background-color: var(--bg-page);
+      color: var(--primary);
+    }
+
+    .icon-btn.account-active {
+      background-color: #FDE8E7;
+      color: var(--primary);
+      border: 1px solid rgba(255, 91, 87, 0.25);
+    }
+
+    .desktop-only-icon {
+      display: none;
+    }
+
+    @media (min-width: 768px) {
+      .desktop-only-icon {
+        display: inline-flex;
+      }
+    }
+
+    .mobile-search-btn {
+      display: inline-flex;
+    }
+
+    @media (min-width: 768px) {
+      .mobile-search-btn {
+        display: none;
+      }
+    }
+
+    .badge-dot {
+      position: absolute;
+      top: 2px;
+      right: 1px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: var(--radius-pill);
+      background-color: var(--primary);
+      color: var(--bg-surface);
+      font-size: 10px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid var(--bg-surface);
+    }
+
+    .badge-dot.show {
+      display: inline-flex;
+    }
+
+    .mobile-search-bar {
+      display: none;
+      padding: 0 16px 12px;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .mobile-search-bar.open {
+      display: block;
+    }
+
+    @media (min-width: 768px) {
+      .mobile-search-bar {
+        display: none !important;
+      }
+    }
+

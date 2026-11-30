@@ -1,0 +1,919 @@
+{
+  "html_top_level": [
+    {
+      "tag": "div",
+      "id": null
+    },
+    {
+      "tag": "header",
+      "id": null
+    },
+    {
+      "tag": "div",
+      "id": "drawer-backdrop"
+    },
+    {
+      "tag": "aside",
+      "id": "mobile-drawer"
+    },
+    {
+      "tag": "main",
+      "id": "storefront-view"
+    },
+    {
+      "tag": "section",
+      "id": "account-view"
+    },
+    {
+      "tag": "section",
+      "id": "cart-view"
+    },
+    {
+      "tag": "section",
+      "id": "checkout-view"
+    },
+    {
+      "tag": "section",
+      "id": "orders-view"
+    },
+    {
+      "tag": "section",
+      "id": "login-view"
+    },
+    {
+      "tag": "section",
+      "id": "deals-view"
+    },
+    {
+      "tag": "section",
+      "id": "catalog-view"
+    },
+    {
+      "tag": "section",
+      "id": "pdp-view"
+    },
+    {
+      "tag": "footer",
+      "id": null
+    },
+    {
+      "tag": "nav",
+      "id": null
+    },
+    {
+      "tag": "div",
+      "id": "detail-modal"
+    },
+    {
+      "tag": "div",
+      "id": "cart-modal"
+    },
+    {
+      "tag": "div",
+      "id": "wishlist-modal"
+    },
+    {
+      "tag": "div",
+      "id": "collection-modal"
+    },
+    {
+      "tag": "div",
+      "id": "account-modal"
+    },
+    {
+      "tag": "div",
+      "id": "toast"
+    },
+    {
+      "tag": "script",
+      "id": null
+    }
+  ],
+  "html_inline_events": [
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "switchView('deals'); return false;"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "toggleDrawer(true)"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "switchView('storefront'); scrollToSection('top');"
+      }
+    },
+    {
+      "tag": "a",
+      "id": "nav-products-link",
+      "events": {
+        "onclick": "switchView('catalog'); return false;"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "switchView('deals'); setTimeout(() => scrollToSection('deals-combos-sec'), 40); return false;"
+      }
+    },
+    {
+      "tag": "a",
+      "id": "nav-deals-link",
+      "events": {
+        "onclick": "switchView('deals'); return false;"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "openStorefrontSection('hero-section')"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "switchView('login'); return false;"
+      }
+    },
+    {
+      "tag": "input",
+      "id": "desktop-search",
+      "events": {
+        "oninput": "handleSearch(this.value)"
+      }
+    },
+    {
+      "tag": "button",
+      "id": "desktop-search-clear",
+      "events": {
+        "onclick": "clearSearch()"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "toggleMobileSearch()"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "openWishlist()"
+      }
+    },
+    {
+      "tag": "button",
+      "id": "hdr-account-btn",
+      "events": {
+        "onclick": "toggleAccountView()"
+      }
+    },
+    {
+      "tag": "button",
+      "id": "hdr-cart-btn",
+      "events": {
+        "onclick": "openCart()"
+      }
+    },
+    {
+      "tag": "input",
+      "id": "mobile-search",
+      "events": {
+        "oninput": "handleSearch(this.value)"
+      }
+    },
+    {
+      "tag": "button",
+      "id": "mobile-search-clear",
+      "events": {
+        "onclick": "clearSearch()"
+      }
+    },
+    {
+      "tag": "div",
+      "id": "drawer-backdrop",
+      "events": {
+        "onclick": "toggleDrawer(false)"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "toggleDrawer(false)"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "toggleDrawer(false); switchView('storefront'); scrollToSection('top')"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "toggleDrawer(false); switchView('catalog')"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "toggleDrawer(false); switchView('deals')"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "toggleDrawer(false); switchView('orders')"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "toggleDrawer(false); switchView('account', 'overview')"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "toggleDrawer(false); switchView('login')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "scrollToSection('new-shelf')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "switchView('deals')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "switchHeroSlide(0)"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "switchHeroSlide(1)"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "switchHeroSlide(2)"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "switchHeroSlide(3)"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "clearSearch()"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "openCollection('Sản phẩm mới trên kệ', 'new')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "openCollection('Sản phẩm mới trên kệ', 'new')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "openCollection('Combo Tiết Kiệm', 'combo')"
+      }
+    },
+    {
+      "tag": "div",
+      "id": "promo-combo-slot",
+      "events": {
+        "onclick": "openCollection('Combo Tiết Kiệm', 'combo')"
+      }
+    },
+    {
+      "tag": "div",
+      "id": "promo-tag-slot",
+      "events": {
+        "onclick": "openCollection('Ưu đãi tuần này', 'sale')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "openCollection('Được chọn nhiều nhất', 'featured')"
+      }
+    },
+    {
+      "tag": "div",
+      "id": null,
+      "events": {
+        "onclick": "openMemberModal()"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "events": {
+        "onclick": "switchView('storefront'); scrollToSection('top'); return false;"
+      }
+    },
+    {
+      "tag": "button",
+      "id": "mnav-home",
+      "events": {
+        "onclick": "handleMobileNav('home')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": "mnav-products",
+      "events": {
+        "onclick": "handleMobileNav('products')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": "mnav-wishlist",
+      "events": {
+        "onclick": "handleMobileNav('wishlist')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": "mnav-orders",
+      "events": {
+        "onclick": "handleMobileNav('orders')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": "mnav-account",
+      "events": {
+        "onclick": "handleMobileNav('account')"
+      }
+    },
+    {
+      "tag": "div",
+      "id": "detail-modal",
+      "events": {
+        "onclick": "backdropClose(event, 'detail-modal')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "closeModal('detail-modal')"
+      }
+    },
+    {
+      "tag": "div",
+      "id": "cart-modal",
+      "events": {
+        "onclick": "backdropClose(event, 'cart-modal')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "closeModal('cart-modal')"
+      }
+    },
+    {
+      "tag": "div",
+      "id": "wishlist-modal",
+      "events": {
+        "onclick": "backdropClose(event, 'wishlist-modal')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "closeModal('wishlist-modal')"
+      }
+    },
+    {
+      "tag": "div",
+      "id": "collection-modal",
+      "events": {
+        "onclick": "backdropClose(event, 'collection-modal')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "closeModal('collection-modal')"
+      }
+    },
+    {
+      "tag": "div",
+      "id": "account-modal",
+      "events": {
+        "onclick": "backdropClose(event, 'account-modal')"
+      }
+    },
+    {
+      "tag": "button",
+      "id": null,
+      "events": {
+        "onclick": "closeModal('account-modal')"
+      }
+    }
+  ],
+  "vue_bindings": {
+    "apps/storefront/src/App.vue": [],
+    "apps/storefront/src/pages/AccountPage.vue": [
+      "@click=\"select(t[0])\"",
+      "@click=\"actions.switchView('deals')\"",
+      "@click=\"auth.signedIn?logout():actions.switchView('login')\"",
+      "@click=\"select(t[0])\"",
+      "@click=\"select('orders')\"",
+      "@open=\"actions.openDetail\"",
+      "@wish=\"actions.toggleWish\"",
+      "@add=\"actions.addToCart\"",
+      "@click=\"select('addresses')\"",
+      "@open=\"actions.openDetail\"",
+      "@wish=\"actions.toggleWish\"",
+      "@add=\"actions.addToCart\"",
+      "@click=\"actions.setDefaultAddress(a.id)\"",
+      "@click=\"actions.deleteAddress(a.id)\"",
+      "@submit.prevent=\"addAddress\"",
+      "v-model=\"label\"",
+      "v-model=\"detail\"",
+      "@change=\"actions.choosePayment(m[0])\"",
+      "@submit.prevent=\"actions.showToast('Đã lưu thông tin cá nhân')\"",
+      "v-model=\"auth.profile.name\"",
+      "v-model=\"auth.profile.phone\"",
+      "v-model=\"auth.profile.email\"",
+      "v-model=\"auth.profile.dob\"",
+      "v-model=\"auth.offers\""
+    ],
+    "apps/storefront/src/pages/OrdersPage.vue": [
+      "@click=\"actions.switchView('account')\"",
+      "@click=\"actions.switchView('deals')\"",
+      "@click=\"actions.switchView('catalog')\"",
+      "@click=\"status=t[0]\"",
+      "v-model=\"search\"",
+      "@click=\"status='all';search=''\"",
+      "@click=\"actions.rebuyOrder(o.id)\"",
+      "@click=\"expanded=expanded===o.id?'':o.id\"",
+      "@click=\"page=n\""
+    ],
+    "apps/storefront/src/pages/CatalogPage.vue": [
+      "@click=\"actions.switchView('storefront')\"",
+      "@click=\"category(c.id)\"",
+      "@click=\"filter(q.id)\"",
+      "v-model=\"catalog.sort\"",
+      "@change=\"catalog.page=1\"",
+      "@click=\"resetCatalog\"",
+      "@click=\"filter(q.id,true)\"",
+      "@click=\"category(c.id,true)\"",
+      "@open=\"actions.openDetail\"",
+      "@wish=\"actions.toggleWish\"",
+      "@add=\"actions.addToCart\"",
+      "@click=\"catalog.page--\"",
+      "@click=\"catalog.page=n\"",
+      "@click=\"catalog.page++\"",
+      "@click=\"resetCatalog\""
+    ],
+    "apps/storefront/src/pages/LoginPage.vue": [
+      "v-model=\"name\"",
+      "v-model=\"contact\"",
+      "v-model=\"password\"",
+      "@click=\"visible=!visible\"",
+      "@click=\"submit\"",
+      "@click=\"isReg=!isReg\""
+    ],
+    "apps/storefront/src/pages/DealsPage.vue": [
+      "@click=\"actions.scrollToSection('deals-combos-sec')\"",
+      "@save=\"actions.saveAndApplyVoucher\"",
+      "@click=\"actions.openCollection('Tất cả Combo tiết kiệm', 'combo')\"",
+      "@click=\"actions.openDetail(c.id)\"",
+      "@click.stop=\"actions.addToCart(c.id,1)\"",
+      "@click=\"actions.scrollToSection('deals-hot-shelf')\"",
+      "@click=\"pick(card.id)\"",
+      "@keydown.enter=\"pick(card.id)\"",
+      "@click=\"actions.switchView('cart')\"",
+      "v-model=\"dealsState.category\"",
+      "@open=\"actions.openDetail\"",
+      "@wish=\"actions.toggleWish\"",
+      "@add=\"actions.addToCart\""
+    ],
+    "apps/storefront/src/pages/HomePage.vue": [
+      "@click=\"clearSearch()\"",
+      "@open=\"actions.openDetail\"",
+      "@wish=\"actions.toggleWish\"",
+      "@add=\"actions.addToCart\"",
+      "@click=\"openCollection('Sản phẩm mới trên kệ', 'new')\"",
+      "@click=\"openCollection('Sản phẩm mới trên kệ', 'new')\"",
+      "@open=\"actions.openDetail\"",
+      "@wish=\"actions.toggleWish\"",
+      "@add=\"actions.addToCart\"",
+      "@click=\"openCollection('Được chọn nhiều nhất', 'featured')\"",
+      "@open=\"actions.openDetail\"",
+      "@wish=\"actions.toggleWish\"",
+      "@add=\"actions.addToCart\""
+    ],
+    "apps/storefront/src/pages/CartPage.vue": [
+      "@click=\"actions.toggleAllCartChecks()\"",
+      "@click=\"actions.switchView('storefront')\"",
+      "@click=\"actions.toggleCartItemCheck(item.id)\"",
+      "@click=\"actions.openDetail(item.id)\"",
+      "@click=\"actions.openDetail(item.id)\"",
+      "@click=\"actions.changeCart(item.id, -1)\"",
+      "@click=\"actions.changeCart(item.id, 1)\"",
+      "@click=\"actions.removeCartItem(item.id)\"",
+      "@click=\"actions.toggleAllCartChecks()\"",
+      "@click=\"actions.removeSelectedCartItems()\"",
+      "@click=\"actions.switchView('storefront')\"",
+      "@click=\"actions.proceedToCheckout()\"",
+      "@click=\"actions.copyGroupOrderInvite()\"",
+      "@click=\"actions.openCouponModal()\""
+    ],
+    "apps/storefront/src/pages/ProductDetailPage.vue": [
+      "@click=\"actions.switchView('storefront')\"",
+      "@click=\"actions.openCatalogCategory(cat.id)\"",
+      "@click=\"activePdpThumb=idx; \"",
+      "v-model=\"pdpQty\"",
+      "@click=\"actions.addToCart(p.id, pdpQty)\"",
+      "@click=\"actions.addToCart(p.id, pdpQty); actions.switchView('checkout');\"",
+      "@click=\"actions.toggleWish(p.id)\"",
+      "@click=\"actions.openDetail(companion.id)\"",
+      "@click=\"actions.addToCart(p.id, 1); actions.addToCart(companion.id, 1);\"",
+      "@click=\"activePdpTab='desc'; \"",
+      "@click=\"activePdpTab='info'; \"",
+      "@click=\"activePdpTab='reviews'; \"",
+      "@click=\"actions.switchView('catalog')\"",
+      "@open=\"actions.openDetail\"",
+      "@wish=\"actions.toggleWish\"",
+      "@add=\"actions.addToCart\""
+    ],
+    "apps/storefront/src/pages/CheckoutPage.vue": [
+      "@click=\"actions.switchView('cart')\"",
+      "v-model=\"form.name\"",
+      "v-model=\"form.phone\"",
+      "v-model=\"form.city\"",
+      "v-model=\"form.ward\"",
+      "v-model=\"form.street\"",
+      "v-model=\"form.save\"",
+      "@click=\"checkoutPayMethod = m.id\"",
+      "v-model=\"voucher\"",
+      "@click=\"preview\"",
+      "@click=\"submit()\""
+    ],
+    "apps/storefront/src/components/DrawerBackdrop.vue": [
+      "@click=\"toggleDrawer(false)\""
+    ],
+    "apps/storefront/src/components/CollectionModal.vue": [
+      "@click=\"backdropClose($event, 'collection-modal')\"",
+      "@click=\"closeModal('collection-modal')\""
+    ],
+    "apps/storefront/src/components/AccountModal.vue": [
+      "@click=\"backdropClose($event, 'account-modal')\"",
+      "@click=\"closeModal('account-modal')\""
+    ],
+    "apps/storefront/src/components/WishlistModal.vue": [
+      "@click=\"backdropClose($event, 'wishlist-modal')\"",
+      "@click=\"closeModal('wishlist-modal')\""
+    ],
+    "apps/storefront/src/components/ProductCard.vue": [
+      "@click=\"emit('open',product.id)\"",
+      "@keydown.enter.self=\"emit('open',product.id)\"",
+      "@click.stop=\"emit('wish',product.id)\"",
+      "@click.stop=\"add\""
+    ],
+    "apps/storefront/src/components/TopStrip.vue": [
+      "@click.prevent=\"switchView('deals')\""
+    ],
+    "apps/storefront/src/components/SiteFooter.vue": [
+      "@click.prevent=\"switchView('storefront'); scrollToSection('top')\""
+    ],
+    "apps/storefront/src/components/SiteHeader.vue": [
+      "@click=\"toggleDrawer(true)\"",
+      "@click.prevent=\"switchView('storefront'); scrollToSection('top')\"",
+      "@click.prevent=\"switchView('catalog')\"",
+      "@click.prevent=\"switchView('deals'); delay(() => scrollToSection('deals-combos-sec'), 40)\"",
+      "@click.prevent=\"switchView('deals')\"",
+      "@click.prevent=\"openStorefrontSection('hero-section')\"",
+      "@click.prevent=\"switchView('login')\"",
+      "@input=\"handleSearch(($event.target as HTMLInputElement).value)\"",
+      "@click=\"clearSearch()\"",
+      "@click=\"toggleMobileSearch()\"",
+      "@click=\"openWishlist()\"",
+      "@click=\"toggleAccountView()\"",
+      "@click=\"openCart()\"",
+      "@input=\"handleSearch(($event.target as HTMLInputElement).value)\"",
+      "@click=\"clearSearch()\""
+    ],
+    "apps/storefront/src/components/MobileBnav.vue": [
+      "@click=\"handleMobileNav('home')\"",
+      "@click=\"handleMobileNav('products')\"",
+      "@click=\"handleMobileNav('wishlist')\"",
+      "@click=\"handleMobileNav('orders')\"",
+      "@click=\"handleMobileNav('account')\""
+    ],
+    "apps/storefront/src/components/Toast.vue": [],
+    "apps/storefront/src/components/ProductGrid.vue": [
+      "@open=\"emit('open',$event)\"",
+      "@wish=\"emit('wish',$event)\"",
+      "@add=\"(id,qty)=>emit('add',id,qty)\""
+    ],
+    "apps/storefront/src/components/CartModal.vue": [
+      "@click=\"backdropClose($event, 'cart-modal')\"",
+      "@click=\"closeModal('cart-modal')\""
+    ],
+    "apps/storefront/src/components/MobileDrawer.vue": [
+      "@click=\"toggleDrawer(false)\"",
+      "@click.prevent=\"toggleDrawer(false); switchView('storefront'); scrollToSection('top')\"",
+      "@click.prevent=\"toggleDrawer(false); switchView('catalog')\"",
+      "@click.prevent=\"toggleDrawer(false); switchView('deals')\"",
+      "@click.prevent=\"toggleDrawer(false); switchView('orders')\"",
+      "@click.prevent=\"toggleDrawer(false); switchView('account', 'overview')\"",
+      "@click.prevent=\"toggleDrawer(false); switchView('login')\""
+    ],
+    "apps/storefront/src/components/DetailModal.vue": [
+      "@click=\"backdropClose($event, 'detail-modal')\"",
+      "@click=\"closeModal('detail-modal')\""
+    ],
+    "apps/storefront/src/layouts/DefaultLayout.vue": [],
+    "apps/storefront/src/components/common/EmptyState.vue": [],
+    "apps/storefront/src/components/common/BaseInput.vue": [
+      "@input=\"update\""
+    ],
+    "apps/storefront/src/components/common/PriceDisplay.vue": [],
+    "apps/storefront/src/components/common/QuantitySelector.vue": [
+      "@click=\"change(-1)\"",
+      "@click=\"change(1)\""
+    ],
+    "apps/storefront/src/components/common/BaseButton.vue": [],
+    "apps/storefront/src/components/home/DeliveryArtwork.vue": [],
+    "apps/storefront/src/components/home/HeroBanner.vue": [
+      "@click=\"primary\"",
+      "@click=\"secondary\"",
+      "@click=\"index=i\""
+    ],
+    "apps/storefront/src/components/home/BrandArtwork.vue": [],
+    "apps/storefront/src/components/home/CategoryBar.vue": [
+      "@click=\"pickCategory(c.id)\"",
+      "@click=\"pickRitual(r.id)\""
+    ],
+    "apps/storefront/src/components/home/PromoBanner.vue": [
+      "@click=\"openCollection('Combo Tiết Kiệm', 'combo')\"",
+      "@click=\"openCollection('Combo Tiết Kiệm', 'combo')\"",
+      "@click=\"openCollection('Ưu đãi tuần này', 'sale')\""
+    ],
+    "apps/storefront/src/components/home/BasketArtwork.vue": [],
+    "apps/storefront/src/components/home/ComboArtwork.vue": [],
+    "apps/storefront/src/components/deals/DealsArtwork.vue": [],
+    "apps/storefront/src/components/deals/DealsFilter.vue": [
+      "@click=\"emit('update:modelValue',f.id)\""
+    ],
+    "apps/storefront/src/components/deals/VoucherCard.vue": [
+      "@click=\"emit('save',v.code,v.amount)\""
+    ]
+  },
+  "api_decorators": {
+    "commerce-domain.ts": [],
+    "catalog.controller.ts": [
+      [
+        "Controller",
+        ""
+      ],
+      [
+        "Get",
+        "'products'"
+      ],
+      [
+        "Get",
+        "'products/:id'"
+      ],
+      [
+        "Get",
+        "'categories'"
+      ]
+    ],
+    "rate-limit.ts": [],
+    "app.module.ts": [
+      [
+        "Controller",
+        "'health'"
+      ],
+      [
+        "Get",
+        ""
+      ]
+    ],
+    "main.ts": [],
+    "security.ts": [],
+    "inventory.controller.ts": [
+      [
+        "Controller",
+        "'admin'"
+      ],
+      [
+        "Get",
+        "'products'"
+      ],
+      [
+        "Get",
+        "'categories'"
+      ],
+      [
+        "Post",
+        "'products'"
+      ],
+      [
+        "Patch",
+        "'products/:id'"
+      ],
+      [
+        "Delete",
+        "'products/:id'"
+      ],
+      [
+        "Post",
+        "'categories'"
+      ],
+      [
+        "Patch",
+        "'categories/:id'"
+      ],
+      [
+        "Delete",
+        "'categories/:id'"
+      ],
+      [
+        "Post",
+        "'inventory/:id/movements'"
+      ],
+      [
+        "Get",
+        "'inventory/movements'"
+      ]
+    ],
+    "auth.ts": [
+      [
+        "Controller",
+        "'auth'"
+      ],
+      [
+        "Post",
+        "'login'"
+      ],
+      [
+        "Post",
+        "'refresh'"
+      ],
+      [
+        "Get",
+        "'session'"
+      ],
+      [
+        "Post",
+        "'logout'"
+      ],
+      [
+        "Controller",
+        "'admin'"
+      ],
+      [
+        "Get",
+        "'access'"
+      ],
+      [
+        "Get",
+        "'security'"
+      ]
+    ],
+    "prisma.service.ts": [],
+    "commerce.controller.ts": [
+      [
+        "Controller",
+        "'customer'"
+      ],
+      [
+        "Post",
+        "'register'"
+      ],
+      [
+        "Post",
+        "'login'"
+      ],
+      [
+        "Controller",
+        "'commerce'"
+      ],
+      [
+        "Post",
+        "'logout'"
+      ],
+      [
+        "Get",
+        "'profile'"
+      ],
+      [
+        "Post",
+        "'quote'"
+      ],
+      [
+        "Get",
+        "'cart'"
+      ],
+      [
+        "Put",
+        "'cart/:id'"
+      ],
+      [
+        "Get",
+        "'orders'"
+      ],
+      [
+        "Post",
+        "'checkout'"
+      ],
+      [
+        "Controller",
+        "'admin'"
+      ],
+      [
+        "Get",
+        "'orders'"
+      ],
+      [
+        "Patch",
+        "'orders/:id'"
+      ],
+      [
+        "Get",
+        "'promotions'"
+      ],
+      [
+        "Put",
+        "'promotions/:code'"
+      ]
+    ]
+  },
+  "admin_pages": [
+    "Products.vue",
+    "Inventory.vue",
+    "Customers.vue",
+    "Promotions.vue",
+    "Settings.vue",
+    "Dashboard.vue",
+    "Users.vue",
+    "Content.vue",
+    "Login.vue",
+    "Reports.vue",
+    "Orders.vue",
+    "Categories.vue"
+  ]
+}

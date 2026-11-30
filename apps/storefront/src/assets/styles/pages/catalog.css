@@ -1,0 +1,123 @@
+    /* =========================================================
+       13. CATALOG / PRODUCTS PAGE & PRODUCT DETAIL PAGE (6329_2.webp)
+       ========================================================= */
+    .catalog-view,
+    .pdp-view {
+      display: none;
+      padding: 24px 0 48px;
+    }
+
+    .catalog-view.active,
+    .pdp-view.active {
+      display: block;
+    }
+
+    .catalog-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (min-width: 960px) {
+      .catalog-layout {
+        grid-template-columns: 240px minmax(0, 1fr);
+        gap: 24px;
+      }
+    }
+
+    .catalog-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .catalog-side-group {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 18px;
+      padding: 14px 12px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .catalog-cat-btn {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 11px;
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 13.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+      text-align: left;
+    }
+
+    .catalog-cat-btn:hover {
+      background-color: var(--bg-page);
+      color: var(--primary);
+    }
+
+    .catalog-cat-btn.active {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .catalog-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .catalog-mobile-pills {
+      display: none;
+    }
+
+    .pdp-breadcrumb {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      padding: 6px 14px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 999px;
+      box-shadow: 0 1px 4px rgba(23, 20, 13, 0.025);
+    }
+
+    .pdp-breadcrumb button {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+
+    .pdp-breadcrumb button:hover {
+      color: var(--primary);
+    }
+
+    .pdp-breadcrumb span {
+      color: #C7C0B4;
+      font-size: 12px;
+    }
+

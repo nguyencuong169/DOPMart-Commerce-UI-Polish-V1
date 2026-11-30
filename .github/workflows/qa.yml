@@ -1,0 +1,47 @@
+name: DOP Mart QA
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dopmart
+          POSTGRES_PASSWORD: dopmart_local
+          POSTGRES_DB: dopmart
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://dopmart:dopmart_local@localhost:5432/dopmart?schema=public
+      ADMIN_EMAIL: qa-admin@example.test
+      ADMIN_PASSWORD: QA-only-password-2026!
+      QA_DISPOSABLE_DB: "yes"
+      JWT_SECRET: ci-only-not-for-production-123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm run db:generate
+      - run: npm exec -w @dopmart/api -- prisma db push
+      - run: npm run db:seed
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -w @dopmart/storefront
+      - run: npm run admin:create -w @dopmart/api
+      - name: Start API and run acceptance tests
+        run: |
+          npm run start -w @dopmart/api > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/api/health && break; sleep 2; done
+          node qa/acceptance.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-evidence
+          path: |
+            api.log
+            apps/storefront/test-results/

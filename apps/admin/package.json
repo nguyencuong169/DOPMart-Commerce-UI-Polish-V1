@@ -1,0 +1,25 @@
+{
+  "name": "@dopmart/admin",
+  "version": "19.0.0-rc.5.2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "vue": "^3.5.0",
+    "vue-router": "^4.5.0",
+    "pinia": "^3.0.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0",
+    "@vitejs/plugin-vue": "^5.2.0",
+    "typescript": "~5.7.0",
+    "vue-tsc": "^2.2.0",
+    "vitest": "^3.2.0",
+    "@playwright/test": "^1.51.0"
+  }
+}

@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model Category {
+  id String @id
+  name String
+  icon String @default("")
+  sortOrder Int @default(0)
+  products Product[]
+}
+model Product {
+  id String @id
+  name String
+  unit String
+  brand String
+  origin String
+  shelfLife String
+  calories String
+  sugar String
+  sodium String
+  protein String
+  category String
+  artType String
+  badge String
+  desc String
+  price Int
+  oldPrice Int?
+  isNew Boolean @default(false)
+  isFeatured Boolean @default(false)
+  active Boolean @default(true)
+  categoryRef Category @relation(fields: [category], references: [id])
+  inventory Inventory?
+  cart CartItem[]
+  items OrderItem[]
+  movements StockMovement[]
+  wishlist WishlistItem[]
+  @@index([category, active])
+}
+model Inventory {
+  productId String @id
+  product Product @relation(fields: [productId], references: [id])
+  quantity Int @default(0)
+  updatedAt DateTime @updatedAt
+}
+model Customer {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  phone String?
+  passwordHash String?
+  sessions CustomerSession[]
+  cart CartItem[]
+  orders Order[]
+  addresses CustomerAddress[]
+  wishlist WishlistItem[]
+}
+model Staff {
+  id String @id @default(cuid())
+  email String @unique
+  name String
+  role String
+  passwordHash String?
+  sessions StaffSession[]
+  active Boolean @default(false)
+}
+model Order {
+  id String @id @default(cuid())
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id])
+  status String @default("pending")
+  checkoutKey String?
+  address String @default("")
+  phone String @default("")
+  recipient String @default("")
+  payment String @default("cod")
+  subtotal Int @default(0)
+  shippingFee Int @default(0)
+  discount Int @default(0)
+  total Int
+  createdAt DateTime @default(now())
+  items OrderItem[]
+  @@unique([customerId, checkoutKey])
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+model OrderItem {
+  id String @id @default(cuid())
+  orderId String
+  order Order @relation(fields: [orderId], references: [id])
+  productId String
+  product Product @relation(fields: [productId], references: [id])
+  quantity Int
+  unitPrice Int
+}
+model Promotion {
+  id String @id @default(cuid())
+  code String @unique
+  kind String
+  value Int
+  minimum Int @default(0)
+  active Boolean @default(false)
+  startsAt DateTime?
+  endsAt DateTime?
+}
+
+model StaffSession {
+ id String @id
+ staffId String
+ staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+ refreshHash String @unique
+ expiresAt DateTime
+ revokedAt DateTime?
+ @@index([staffId])
+}
+model AuditLog {
+ id String @id @default(cuid())
+ staffId String?
+ action String
+ createdAt DateTime @default(now())
+ @@index([staffId, createdAt])
+}
+
+model StockMovement {
+ id String @id @default(cuid())
+ productId String
+ delta Int
+ reason String
+ staffId String
+ createdAt DateTime @default(now())
+ product Product @relation(fields: [productId], references: [id])
+ @@index([productId, createdAt])
+}
+
+model CustomerSession {
+ hash String @id
+ customerId String
+ customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+ expiresAt DateTime
+ @@index([expiresAt])
+ @@index([customerId])
+}
+model CartItem {
+ customerId String
+ productId String
+ quantity Int
+ customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+ product Product @relation(fields: [productId], references: [id])
+ @@id([customerId, productId])
+}
+
+model CustomerAddress {
+ id String @id @default(cuid())
+ customerId String
+ customer Customer @relation(fields:[customerId], references:[id], onDelete:Cascade)
+ recipient String
+ phone String
+ address String
+ @@index([customerId])
+}
+model WishlistItem {
+ customerId String
+ productId String
+ customer Customer @relation(fields:[customerId], references:[id], onDelete:Cascade)
+ product Product @relation(fields:[productId], references:[id], onDelete:Cascade)
+ @@id([customerId,productId])
+}
+model Banner {
+ id String @id @default(cuid())
+ title String
+ image String
+ href String @default("")
+ active Boolean @default(false)
+ sortOrder Int @default(0)
+}

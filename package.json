@@ -1,0 +1,20 @@
+{
+  "name": "dopmart-monorepo",
+  "version": "19.0.0-rc.5.2",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:storefront": "npm run dev -w @dopmart/storefront",
+    "dev:admin": "npm run dev -w @dopmart/admin",
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces --if-present",
+    "dev:api": "npm run dev -w @dopmart/api",
+    "db:generate": "npm run db:generate -w @dopmart/api",
+    "db:migrate": "npm run db:migrate -w @dopmart/api",
+    "db:seed": "npm run db:seed -w @dopmart/api",
+    "db:demo": "npm run db:demo -w @dopmart/api"
+  }
+}

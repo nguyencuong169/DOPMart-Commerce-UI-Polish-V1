@@ -1,0 +1,531 @@
+    /* 3. Hero Banner matching 6341.jpg */
+    .hero-section {
+      position: relative;
+      background: radial-gradient(circle at 84% 25%, #FFE4BC 0%, #FFF7EC 38%, #F7F5F0 85%);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 24px 0 28px;
+      overflow: hidden;
+    }
+
+    @media (min-width: 768px) {
+      .hero-section {
+        padding: 44px 0 42px;
+      }
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    @media (min-width: 880px) {
+      .hero-grid {
+        grid-template-columns: 1.06fr 0.94fr;
+        gap: 28px;
+        min-height: 360px;
+      }
+    }
+
+    #hero-copy-slot {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .hero-title {
+      font-size: 30px;
+      font-weight: 800;
+      line-height: 1.16;
+      letter-spacing: -0.025em;
+      color: var(--text-main);
+    }
+
+    @media (min-width: 768px) {
+      .hero-title {
+        font-size: 48px;
+      }
+    }
+
+    @media (min-width: 1120px) {
+      .hero-title {
+        font-size: 52px;
+      }
+    }
+
+    .hero-title-accent {
+      color: var(--primary);
+    }
+
+    .hero-sub {
+      margin-top: 12px;
+      font-size: 14px;
+      color: var(--text-muted);
+      max-width: 470px;
+      line-height: 1.55;
+    }
+
+    @media (min-width: 768px) {
+      .hero-sub {
+        font-size: 16px;
+        margin-top: 14px;
+      }
+    }
+
+    /* Pill Buttons matching 6341.jpg & 6340.jpg */
+    .hero-actions {
+      margin-top: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-pill-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 44px;
+      padding: 0 24px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background-color: var(--primary);
+      color: var(--bg-surface);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(255, 91, 87, 0.28);
+      transition: background-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn-pill-primary:hover {
+      background-color: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-pill-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 44px;
+      padding: 0 22px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid #D7D1C5;
+      background-color: rgba(255, 255, 255, 0.85);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn-pill-outline:hover {
+      border-color: var(--text-main);
+      background-color: var(--bg-surface);
+    }
+
+    /* 3 Trust Perks Row */
+    .hero-perks {
+      display: none;
+      margin-top: 28px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      max-width: 500px;
+    }
+
+    @media (min-width: 640px) {
+      .hero-perks {
+        display: grid;
+      }
+    }
+
+    .hero-perk-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .hero-perk-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .hero-perk-title {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text-main);
+    }
+
+    .hero-perk-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    /* Right Hero Cutout Visual + Pagination Dots */
+    .hero-visual-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero-cutout-wrap {
+      width: 100%;
+      max-width: 470px;
+      height: 295px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero-cutout-svg {
+      width: 100%;
+      height: 100%;
+      max-height: 295px;
+      object-fit: contain;
+      display: block;
+      filter: drop-shadow(0 18px 22px rgba(23, 20, 13, 0.12));
+    }
+
+    .hero-dots {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .hero-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background-color: #D6D0C4;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .hero-dot.active {
+      width: 18px;
+      background-color: var(--text-main);
+    }
+
+    /* 4. 7-Item Category Strip */
+    .section-block {
+      margin-top: 24px;
+    }
+
+    @media (min-width: 768px) {
+      .section-block {
+        margin-top: 32px;
+      }
+    }
+
+    .category-row {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 10px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 4px 2px;
+    }
+
+    .category-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-card {
+      flex: 1 0 84px;
+      min-width: 84px;
+      max-width: 145px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: var(--shadow-card);
+      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .cat-card:hover {
+      transform: translateY(-2px);
+      border-color: #D7D0C2;
+    }
+
+    .cat-card.active {
+      background-color: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    .cat-art {
+      width: 46px;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cat-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .cat-card.active .cat-label {
+      color: var(--primary);
+    }
+
+    /* Office Pantry Rituals Strip (Signature DOP Mart Feature) */
+    .pantry-rituals-bar {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      box-shadow: var(--shadow-card);
+    }
+
+    @media (min-width: 960px) {
+      .pantry-rituals-bar {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 10px;
+        overflow-x: visible;
+      }
+    }
+
+    .pantry-rituals-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .pantry-ritual-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--pantry-green);
+      background-color: var(--pantry-green-soft);
+      padding: 6px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .pantry-ritual-chips {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      padding-right: 4px;
+    }
+
+    @media (min-width: 960px) {
+      .pantry-ritual-chips {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        width: 100%;
+        gap: 8px;
+        padding-right: 0;
+      }
+    }
+
+    .pantry-chip {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pantry-chip:hover {
+      border-color: var(--pantry-green);
+      color: var(--pantry-green);
+    }
+
+    .pantry-chip.active {
+      background-color: var(--pantry-green);
+      border-color: var(--pantry-green);
+      color: var(--bg-surface);
+    }
+
+    .group-order-banner {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 14px;
+      background-color: var(--pantry-green-soft);
+      border: 1px dashed rgba(30, 111, 92, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn-pantry-share {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: none;
+      background-color: var(--pantry-green);
+      color: var(--bg-surface);
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* 5. 'Sản phẩm mới trên kệ' Section */
+    .new-shelf-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 960px) {
+      .new-shelf-layout {
+        grid-template-columns: 230px 1fr;
+        gap: 22px;
+        align-items: start;
+      }
+    }
+
+    .shelf-editorial {
+      padding: 4px 2px;
+    }
+
+    @media (min-width: 960px) {
+      .shelf-editorial {
+        padding-top: 14px;
+      }
+    }
+
+    .shelf-editorial-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .shelf-title {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.22;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    @media (min-width: 960px) {
+      .shelf-title {
+        font-size: 28px;
+      }
+    }
+
+    .shelf-sparkle {
+      display: inline-block;
+      vertical-align: middle;
+      margin-left: 4px;
+      color: var(--primary);
+    }
+
+    .shelf-desc {
+      display: none;
+      margin-top: 10px;
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    @media (min-width: 960px) {
+      .shelf-desc {
+        display: block;
+      }
+    }
+
+    .shelf-cta-desktop {
+      display: none;
+      margin-top: 18px;
+    }
+
+    @media (min-width: 960px) {
+      .shelf-cta-desktop {
+        display: inline-flex;
+      }
+    }
+
+    .shelf-link-mobile {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary);
+      background: none;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    @media (min-width: 960px) {
+      .shelf-link-mobile {
+        display: none;
+      }
+    }
+
+    .btn-pill-sm {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid #D7D1C5;
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn-pill-sm:hover {
+      border-color: var(--text-main);
+      background-color: var(--bg-page);
+    }
+

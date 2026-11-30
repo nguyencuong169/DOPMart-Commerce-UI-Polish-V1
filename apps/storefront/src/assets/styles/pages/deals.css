@@ -1,0 +1,347 @@
+    /* =========================================================
+       12. PROMOTIONS / DEALS VIEW (matching 6333.png + expanded)
+       ========================================================= */
+    .deals-view {
+      display: none;
+      padding-bottom: 44px;
+    }
+
+    .deals-view.active {
+      display: block;
+    }
+
+    .deals-hero {
+      position: relative;
+      background:
+        radial-gradient(circle at 6% 32%, rgba(255, 197, 49, 0.45) 0%, transparent 18%),
+        radial-gradient(circle at 95% 24%, rgba(255, 197, 49, 0.5) 0%, transparent 20%),
+        radial-gradient(circle at 80% 72%, rgba(255, 91, 87, 0.14) 0%, transparent 32%),
+        linear-gradient(125deg, #FFFDF8 0%, #FFF5E6 55%, #FFECE8 100%);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 26px 0 34px;
+      overflow: hidden;
+    }
+
+    @media (min-width: 960px) {
+      .deals-hero {
+        padding: 36px 0 42px;
+      }
+    }
+
+    .deals-hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 22px;
+      align-items: center;
+    }
+
+    @media (min-width: 960px) {
+      .deals-hero-grid {
+        grid-template-columns: 0.95fr 1.05fr;
+        gap: 28px;
+      }
+    }
+
+    .deals-pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background-color: var(--accent);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      transform: rotate(-3deg);
+      box-shadow: 0 6px 14px rgba(255, 197, 49, 0.35);
+      margin-bottom: 10px;
+    }
+
+    .deals-hero-brand {
+      font-family: 'Be Vietnam Pro', sans-serif;
+      font-style: italic;
+      font-weight: 800;
+      font-size: 40px;
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+      color: var(--text-main);
+      transform: rotate(-4deg);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    @media (min-width: 768px) {
+      .deals-hero-brand {
+        font-size: 54px;
+      }
+    }
+
+    .deals-slogan-pill {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 8px 22px 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #FF5B57 0%, #FF7754 100%);
+      color: var(--bg-surface);
+      font-family: 'Be Vietnam Pro', sans-serif;
+      font-style: italic;
+      font-weight: 800;
+      font-size: 20px;
+      line-height: 1.15;
+      transform: rotate(-4deg);
+      box-shadow: 0 10px 22px rgba(255, 91, 87, 0.28);
+    }
+
+    @media (min-width: 768px) {
+      .deals-slogan-pill {
+        font-size: 26px;
+        padding: 9px 26px 11px;
+      }
+    }
+
+    /* Coupon Strip Card matching 6333.png */
+    .coupon-strip-card {
+      margin-top: 22px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 22px;
+      padding: 18px 20px;
+      box-shadow: 0 10px 28px rgba(23, 20, 13, 0.045);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: center;
+    }
+
+    @media (min-width: 1024px) {
+      .coupon-strip-card {
+        grid-template-columns: 230px repeat(3, 1fr);
+        gap: 14px;
+      }
+    }
+
+    .voucher-ticket {
+      position: relative;
+      border-radius: 16px;
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px dashed rgba(23, 20, 13, 0.14);
+    }
+
+    .voucher-ticket.peach {
+      background-color: #FDECE8;
+    }
+
+    .voucher-ticket.cream-yellow {
+      background-color: #FEF3D6;
+    }
+
+    .voucher-ticket.blush {
+      background-color: #FDE8EA;
+    }
+
+    .voucher-icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .btn-save-code {
+      height: 30px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: none;
+      background-color: var(--primary);
+      color: var(--bg-surface);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn-save-code:hover {
+      background-color: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-save-code.saved {
+      background-color: #16A34A;
+    }
+
+    /* Combo Deals 3-Column Horizontal Cards matching 6333.png */
+    .combo-deals-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 900px) {
+      .combo-deals-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+      }
+    }
+
+    .combo-deal-card {
+      position: relative;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 20px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow-card);
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .combo-deal-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(23, 20, 13, 0.07);
+    }
+
+    .combo-media-box {
+      position: relative;
+      width: 132px;
+      height: 106px;
+      border-radius: 14px;
+      background: radial-gradient(circle at 50% 60%, #FFEAE6 0%, #FFF8F6 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .combo-discount-tag {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background-color: var(--primary);
+      color: var(--bg-surface);
+      font-size: 11px;
+      font-weight: 800;
+      box-shadow: 0 4px 10px rgba(255, 91, 87, 0.28);
+    }
+
+    /* Category Deals 5-Column Pastel Cards matching 6333.png */
+    .cat-deals-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    @media (min-width: 768px) {
+      .cat-deals-grid {
+        grid-template-columns: repeat(5, 1fr);
+        gap: 16px;
+      }
+    }
+
+    .cat-deal-card {
+      position: relative;
+      border-radius: 20px;
+      padding: 16px 14px 14px;
+      min-height: 158px;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      border: 1px solid rgba(23, 20, 13, 0.05);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .cat-deal-title {
+      font-family: 'Be Vietnam Pro', 'Inter', sans-serif;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }
+
+    .cat-deal-discount {
+      font-family: 'Be Vietnam Pro', 'Inter', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1.15;
+      margin-top: 2px;
+    }
+
+    .cat-deal-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 22px rgba(23, 20, 13, 0.07);
+    }
+
+    .cat-deal-card.rose { background: linear-gradient(145deg, #FBE2DF 0%, #F7CFCB 100%); }
+    .cat-deal-card.gold { background: linear-gradient(145deg, #FEF0C7 0%, #FDE29C 100%); }
+    .cat-deal-card.lilac { background: linear-gradient(145deg, #EFE5FA 0%, #E1CFF6 100%); }
+    .cat-deal-card.mint { background: linear-gradient(145deg, #DCF6E8 0%, #C4EED8 100%); }
+    .cat-deal-card.sky { background: linear-gradient(145deg, #DFEEFC 0%, #C8E0FA 100%); }
+
+    .cat-deal-arrow {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: auto;
+      box-shadow: 0 3px 8px rgba(23, 20, 13, 0.08);
+    }
+
+    .deals-filter-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 4px;
+      margin-bottom: 14px;
+    }
+
+    .deals-filter-pills::-webkit-scrollbar {
+      display: none;
+    }
+
+    .deal-filter-chip {
+      height: 34px;
+      padding: 0 15px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .deal-filter-chip.active {
+      background-color: var(--primary);
+      border-color: var(--primary);
+      color: var(--bg-surface);
+    }
+

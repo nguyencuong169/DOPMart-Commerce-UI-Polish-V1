@@ -1,0 +1,38 @@
+﻿ID,Surface,Feature,Existing API (prefix /api),Database,Admin,Status,RC3-RC5 action,Acceptance criterion
+FM-001,Home,Hero / promo banners,none,none,Content local,GAP,CMS slots and publish API,Change banner in admin and reload
+FM-002,Home,New shelf,GET products,Product.isNew,Products lacks flag,PARTIAL,Filter isNew instead of slice; edit flag,Toggle flag and verify shelf
+FM-003,Home,Featured shelf,GET products,Product.isFeatured,Products lacks flag,PARTIAL,"Filter isFeatured instead of slice(4,8)",Toggle featured and reload
+FM-004,Home/Header,Search,GET products,Product,Products,PARTIAL,Define search and empty state; currently client-side,Search by name and brand
+FM-005,Home/Catalog,Categories,GET categories,Category,Categories,PARTIAL,Load categories at bootstrap; static icons and labels,Rename category and reload
+FM-006,Catalog,Filter / sort / pagination,GET products,Product,Products,PARTIAL,Define filter contract and server pagination if needed,Filter and sort against seeded data
+FM-007,PDP/Card,Name / price / unit,GET products/:id; admin products,Product,Products,PARTIAL,Expose unit and all product fields; list/detail currently shared array,Edit unit and verify PDP
+FM-008,PDP/Card,Old price / badge,GET products; admin products,"Product.oldPrice,badge",Products missing fields,PARTIAL,Validate old price and badge; remove default Mới for unmarked item,Edit promo price and inspect card
+FM-009,PDP,Brand / origin / shelf life / nutrition / description,GET products/:id,Product,Products missing fields,PARTIAL,Extend write DTO and form; preserve existing values,Round-trip all fields
+FM-010,PDP/Card,Artwork / gallery,GET products,Product.artType,Products missing fields,PARTIAL,Manage image references and gallery; current SVG art,Change artwork and inspect card and PDP
+FM-011,PDP,Related / companion products,GET products,Product.category,Products,PARTIAL,Define relation or deterministic suggestions,Change category and verify related
+FM-012,PDP,Reviews tab,none,none,none,GAP,Review data and moderation or explicit unavailable state,Submit moderated review
+FM-013,PDP/Card/Wishlist,Favorite toggle and list,none,none,none,GAP,Customer wishlist endpoints and ownership,Favorite persists across sessions
+FM-014,Cart,Add / quantity / remove,GET commerce/cart; PUT commerce/cart/:id,CartItem,Inventory,PARTIAL,Stock validation and authoritative cart state,Add/remove and reload
+FM-015,Cart,Select lines / bulk delete,none for selection,CartItem,none needed,GAP,Define selected checkout or explicitly disable controls,Checkout only selected items
+FM-016,Cart,Group order invite,none,none,none,GAP,Define shared-cart semantics or remove unsupported action,Invite second customer
+FM-017,Cart/Checkout,Voucher selection,POST commerce/quote,Promotion,Promotions,PARTIAL,Public eligible vouchers and actual quote,Apply valid and invalid voucher
+FM-018,Checkout,Address / recipient / phone,POST commerce/checkout,Order,Orders,PARTIAL,Validate fields and save-address option,Reject invalid address; persist valid
+FM-019,Checkout,COD / online payment,POST commerce/checkout,Order.payment,Settings local,PARTIAL,COD only; provider integration required for online,COD succeeds; unsupported method blocked
+FM-020,Checkout,Quote / submit / retry,POST commerce/quote; checkout,"Order,Inventory,StockMovement",Orders,PARTIAL,Invalidate quote on cart change and verify duplicate key,Concurrent same-key checkout
+FM-021,Login,Register / login / logout,POST customer/register; customer/login; commerce/logout,"Customer,CustomerSession",Customers local,PARTIAL,Align email-only API with contact UI and session expiry,Register login logout and reload
+FM-022,Account,Profile read/write,GET commerce/profile,Customer,Customers local,PARTIAL,PATCH profile plus dob/preferences schema,Edit profile and reload
+FM-023,Account,Addresses / default,none,none,none,GAP,CustomerAddress CRUD and ownership,Add/default/delete and reload
+FM-024,Account,Payment preferences,none,none,Settings local,GAP,Define supported preference scope; no card secrets,Change preference safely
+FM-025,Account,Settings / notifications,none,none,none,GAP,Persist offers preference and notification feed,Toggle preference and reload
+FM-026,Orders,List / status / search,GET commerce/orders; admin/orders,"Order,OrderItem",Orders,PARTIAL,Map confirmed status and historical item details,Verify all statuses and search
+FM-027,Orders,Rebuy,PUT commerce/cart/:id available,CartItem,none needed,GAP,Implement remote rebuy path; handle unavailable products,Rebuy archived and active item
+FM-028,Deals,Voucher cards / saved coupon,POST commerce/quote; admin/promotions,Promotion,Promotions,PARTIAL,Replace static vouchers with public eligible feed,Publish voucher and inspect Deals
+FM-029,Deals,Hot deals / category cards,GET products,Product.oldPrice,Products,PARTIAL,Replace hardcoded deal cards and define eligibility,Expire deal and verify visibility
+FM-030,Deals,Combo cards,none dedicated,Product.category only,none,GAP,Define bundle composition and stock/pricing semantics,Purchase bundle and check component inventory
+FM-031,Shared,Footer / store hours / shipping claims,none,none,Settings local,GAP,Central settings and consistent calculated delivery rules,Change fee and compare quote/footer
+FM-032,Admin,Inventory history,GET admin/inventory/movements,StockMovement,Inventory adjustment only,PARTIAL,Add paginated history table,Adjust and inspect movement
+FM-033,Admin,Customers,none admin customer CRUD,Customer,Customers local,GAP,Read-only list/detail first; privacy permissions,New signup appears in admin
+FM-034,Admin,Dashboard / reporting,none aggregate,"Order,Inventory",Dashboard/Reports local or derived,GAP,Real metrics with time/status rules,Compare totals to seeded orders
+FM-035,Admin,Staff management,auth endpoints only,"Staff,StaffSession",Users local,GAP,Staff lifecycle and role assignment audit,Disable staff and check session
+FM-036,Admin,Content / settings,none,none,RecordsPage local,GAP,CMS/settings API and RBAC,Publish changes and reload
+FM-037,Scope extension,News / feedback,none,none,none,EXTENSION,Not found as dedicated original routes; confirm desired scope,Define before implementation

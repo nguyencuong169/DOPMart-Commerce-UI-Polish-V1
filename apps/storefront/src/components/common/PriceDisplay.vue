@@ -1,0 +1,5 @@
+<script setup lang="ts">
+import { formatMoney } from '../../utils/formatMoney';
+defineProps<{price:number; oldPrice?:number|null}>();
+</script>
+<template><div class="price-col"><span class="price-now">{{ formatMoney(price) }}</span><span v-if="oldPrice" class="price-was">{{ formatMoney(oldPrice) }}</span></div></template>
