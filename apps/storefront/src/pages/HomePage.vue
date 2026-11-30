@@ -1,4 +1,4 @@
-<script setup lang="ts">import {ref,onMounted} from "vue";import {remote,request} from "../services/customer";type Banner={id:string;title:string;image:string;href:string};const banners=ref<Banner[]>([]);const bannerError=ref(false);onMounted(async()=>{if(remote)try{banners.value=(await request<{banners:Banner[]}>("/homepage")).banners}catch{bannerError.value=true}});import {actions} from '../runtime/storefront';import {PRODUCTS} from '../data/mockData';import {homeState,searchResults,shelfItems} from '../stores/home';import ProductGrid from '../components/ProductGrid.vue';import HeroBanner from '../components/home/HeroBanner.vue';import CategoryBar from '../components/home/CategoryBar.vue';import PromoBanner from '../components/home/PromoBanner.vue';const {clearSearch,openCollection}=actions;</script>
+<script setup lang="ts">import {ref,onMounted} from "vue";import {remote,request} from "../services/customer";type Banner={id:string;title:string;image:string;href:string};const banners=ref<Banner[]>([]);const bannerError=ref(false);const productsLoading=ref(true);onMounted(async()=>{if(remote)try{banners.value=(await request<{banners:Banner[]}>("/homepage")).banners}catch{bannerError.value=true}});await new Promise(r=>setTimeout(r,700));productsLoading.value=false;import {actions} from '../runtime/storefront';import {PRODUCTS} from '../data/mockData';import {homeState,searchResults,shelfItems} from '../stores/home';import ProductGrid from '../components/ProductGrid.vue';import HeroBanner from '../components/home/HeroBanner.vue';import CategoryBar from '../components/home/CategoryBar.vue';import PromoBanner from '../components/home/PromoBanner.vue';const {clearSearch,openCollection}=actions;</script>
 <template>
 <main id="storefront-view">
 <div id="top"></div>
@@ -12,7 +12,7 @@
 <h2 class="section-heading" id="search-heading">Kết quả cho “{{homeState.query.trim()}}” ({{searchResults.length}})</h2>
 <button class="inline-link" @click="clearSearch()">Xóa tìm kiếm</button>
 </div>
-<div class="product-grid" id="search-grid"><ProductGrid :items="searchResults" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" /></div>
+<div class="product-grid" id="search-grid"><ProductGrid :items="searchResults" :loading="productsLoading" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" /></div>
 </div>
 </section>
 <!-- 4. 7-Item Horizontal Category Row -->
@@ -42,7 +42,7 @@
               Xem tất cả →
             </button>
 </div>
-<div class="product-grid" id="new-products-grid"><ProductGrid :items="shelfItems" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" /></div>
+<div class="product-grid" id="new-products-grid"><ProductGrid :items="shelfItems" :loading="productsLoading" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" /></div>
 </div>
 </div>
 </section>
@@ -57,7 +57,7 @@
             Xem tất cả →
           </button>
 </div>
-<div class="product-grid" id="featured-products-grid"><ProductGrid :items="PRODUCTS.filter(p=>p.isFeatured).slice(0,4)" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" /></div>
+<div class="product-grid" id="featured-products-grid"><ProductGrid :items="PRODUCTS.filter(p=>p.isFeatured).slice(0,4)" :loading="productsLoading" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" /></div>
 </div>
 </section>
 </main>

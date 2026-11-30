@@ -3,20 +3,20 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
+      gap: var(--space-3);
+      margin-bottom: var(--space-3-5);
     }
 
     .section-heading {
-      font-size: 20px;
+      font-size: var(--text-lg);
       font-weight: 800;
       letter-spacing: -0.02em;
-      color: var(--text-main);
+      color: var(--text-primary);
     }
 
     @media (min-width: 768px) {
       .section-heading {
-        font-size: 24px;
+        font-size: var(--text-xl);
       }
     }
 
@@ -24,14 +24,14 @@
       background: none;
       border: none;
       color: var(--primary);
-      font-size: 13.5px;
+      font-size: var(--text-sm);
       font-weight: 700;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: var(--space-1);
       cursor: pointer;
       white-space: nowrap;
-      transition: opacity 0.15s ease;
+      transition: opacity var(--motion-fast) var(--ease-out);
     }
 
     .inline-link:hover {
@@ -41,41 +41,41 @@
     .promo-grid {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 14px;
+      gap: var(--space-3-5);
     }
 
     @media (min-width: 768px) {
       .promo-grid {
         grid-template-columns: repeat(2, 1fr);
-        gap: 18px;
+        gap: var(--space-4-5);
       }
     }
 
     .promo-card {
-      border-radius: 22px;
-      padding: 22px 24px;
+      border-radius: var(--radius-xl);
+      padding: var(--space-5-5) var(--space-6);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: var(--space-4);
       border: 1px solid var(--border-hairline);
       box-shadow: var(--shadow-card);
       overflow: hidden;
     }
 
     .promo-card.red {
-      background: linear-gradient(135deg, #FF5B57 0%, #FF7868 100%);
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
       color: var(--bg-surface);
       border-color: transparent;
     }
 
     .promo-card.cream {
-      background: linear-gradient(135deg, #FFF7E4 0%, #FFECD2 100%);
-      color: var(--text-main);
+      background: linear-gradient(135deg, var(--primary-tint) 0%, var(--accent-soft) 100%);
+      color: var(--text-primary);
     }
 
     .promo-title {
-      font-size: 22px;
+      font-size: var(--text-xl);
       font-weight: 800;
       line-height: 1.2;
       color: inherit;
@@ -83,46 +83,46 @@
 
     @media (min-width: 768px) {
       .promo-title {
-        font-size: 26px;
+        font-size: var(--text-2xl);
       }
     }
 
     .promo-sub {
-      font-size: 13px;
-      margin-top: 6px;
+      font-size: var(--text-sm);
+      margin-top: var(--space-1-5);
       opacity: 0.9;
       line-height: 1.45;
-      max-width: 240px;
+      max-width: var(--promo-sub-max-width);
     }
 
     .promo-discount-line {
-      font-size: 15px;
+      font-size: var(--text-md);
       font-weight: 700;
-      margin-top: 4px;
+      margin-top: var(--space-1);
     }
 
     .promo-discount-big {
-      font-size: 26px;
+      font-size: var(--text-2xl);
       font-weight: 900;
       color: var(--primary);
     }
 
     .btn-white-pill {
-      margin-top: 14px;
-      height: 36px;
-      padding: 0 18px;
+      margin-top: var(--space-3-5);
+      height: var(--space-9);
+      padding: 0 var(--space-4-5);
       border-radius: var(--radius-pill);
       border: none;
       background-color: var(--bg-surface);
       color: var(--primary);
-      font-size: 13px;
+      font-size: var(--text-sm);
       font-weight: 700;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: var(--space-1-5);
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(23, 20, 13, 0.12);
-      transition: transform 0.15s ease;
+      box-shadow: var(--shadow-direct);
+      transition: transform var(--motion-fast) var(--ease-out);
     }
 
     .btn-white-pill:hover {
@@ -136,4 +136,3 @@
       align-items: center;
       justify-content: center;
     }
-

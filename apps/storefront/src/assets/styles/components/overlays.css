@@ -2,12 +2,12 @@
     .modal-overlay {
       position: fixed;
       inset: 0;
-      z-index: 60;
+      z-index: var(--z-tooltip);
       background: rgba(23, 20, 13, 0.45);
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: var(--space-4);
     }
 
     .modal-overlay.open {
@@ -16,13 +16,13 @@
 
     .modal-box {
       width: 100%;
-      max-width: 460px;
+      max-width: var(--modal-max-width);
       max-height: 88vh;
       overflow-y: auto;
       background-color: var(--bg-surface);
       border: 1px solid var(--border-hairline);
-      border-radius: 22px;
-      padding: 20px 22px;
+      border-radius: var(--radius-xl);
+      padding: var(--space-5) var(--space-5-5);
       box-shadow: var(--shadow-float);
     }
 
@@ -30,39 +30,39 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding-bottom: 12px;
-      margin-bottom: 14px;
+      gap: var(--space-3);
+      padding-bottom: var(--space-3);
+      margin-bottom: var(--space-3-5);
       border-bottom: 1px solid var(--border-hairline);
     }
 
     .modal-title {
-      font-size: 17px;
+      font-size: var(--text-md);
       font-weight: 700;
       margin: 0;
     }
 
     .form-group {
-      margin-bottom: 12px;
+      margin-bottom: var(--space-3);
     }
 
     .form-label {
       display: block;
-      font-size: 12.5px;
+      font-size: var(--text-xs);
       font-weight: 600;
-      margin-bottom: 5px;
-      color: var(--text-main);
+      margin-bottom: var(--space-1-25);
+      color: var(--text-primary);
     }
 
     .form-input {
       width: 100%;
-      height: 40px;
-      padding: 0 12px;
-      border-radius: 12px;
+      height: var(--search-height);
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-sm);
       border: 1px solid var(--border-hairline);
       background-color: var(--bg-page);
-      font-size: 13.5px;
-      color: var(--text-main);
+      font-size: var(--text-sm);
+      color: var(--text-primary);
       outline: none;
     }
 
@@ -74,19 +74,19 @@
     .toast-msg {
       position: fixed;
       left: 50%;
-      bottom: 82px;
-      transform: translateX(-50%) translateY(16px);
-      z-index: 70;
-      background-color: var(--text-main);
+      bottom: var(--toast-bottom);
+      transform: translateX(-50%) translateY(var(--space-4));
+      z-index: var(--z-toast);
+      background-color: var(--text-primary);
       color: var(--bg-surface);
-      padding: 10px 18px;
-      border-radius: 999px;
-      font-size: 13px;
+      padding: var(--space-2-5) var(--space-4-5);
+      border-radius: var(--radius-pill);
+      font-size: var(--text-sm);
       font-weight: 600;
       box-shadow: var(--shadow-float);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
+      transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
       white-space: nowrap;
       max-width: 92vw;
       overflow: hidden;
@@ -97,4 +97,3 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
-

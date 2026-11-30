@@ -45,6 +45,61 @@
       /* Border roles */
       --border-hairline: var(--gray-100);
       --border-strong: var(--gray-200);
+      --border-subtle: var(--gray-200);
+      --pantry-green-border: rgba(30, 111, 92, 0.35);
+      --promo-sub-max-width: 240px;
+
+      /* ── Homepage component dimensions ── */
+      --promo-card-min-height: 190px;
+      --promo-card-padding: 22px 24px;
+      --promo-card-radius: 20px;
+      --promo-card-gap: 10px;
+      --promo-art-width: 40%;
+      --promo-art-min-width: 112px;
+      --promo-art-height: 142px;
+      --promo-art-margin-right: -4px;
+      --promo-mobile-min-height: 158px;
+      --promo-mobile-padding: 17px 16px;
+      --promo-mobile-radius: 17px;
+      --promo-mobile-art-width: 36%;
+      --promo-mobile-art-min-width: 88px;
+      --promo-mobile-art-height: 116px;
+      --promo-mobile-art-margin-right: -5px;
+      --promo-mobile-btn-height: 32px;
+      --promo-mobile-btn-padding-inline: 13px;
+      --mobile-cat-card-size: 88px;
+      --mobile-cat-card-min-height: 98px;
+      --mobile-cat-card-padding: 9px 6px;
+      --mobile-cat-card-radius: 14px;
+      --mobile-cat-art-size: 42px;
+      --mobile-cat-label-min-height: 28px;
+      --section-mobile-gap: 26px;
+      --hero-mobile-title-max-width: 420px;
+      --hero-mobile-sub-max-width: 390px;
+      --hero-mobile-btn-height: 40px;
+      --hero-mobile-btn-padding-inline: 15px;
+      --hero-mobile-btn-font-size: 12.5px;
+      --hero-mobile-cutout-height: clamp(190px, 56vw, 250px);
+      --hero-mobile-cutout-max-width: 430px;
+      --hero-mobile-promo-min-width: 76px;
+      --hero-mobile-card-padding: 14px 12px;
+      --hero-mobile-card-max-width: 65%;
+      --filter-shadow-soft: drop-shadow(0 16px 18px rgba(66, 47, 25, 0.12));
+
+      /* ── Homepage decorative / structural ── */
+      --hero-decoration-size: 330px;
+      --hero-decoration-right: -110px;
+      --hero-decoration-top: -170px;
+      --hero-copy-max-width: 590px;
+      --hero-title-max-width: 570px;
+      --hero-sub-max-width: 440px;
+      --hero-grid-min-height: 350px;
+      --shelf-desc-max-width: 210px;
+      --neg-space-3-5: -14px;
+
+      /* ── Overlay / modal structural ── */
+      --modal-max-width: 460px;
+      --toast-bottom: 82px;
 
       /* Status roles */
       --success: var(--pantry-green);
@@ -60,23 +115,83 @@
       --text-xs: 11px;
       --text-sm: 13px;
       --text-base: 14px;
+      --text-md: 20px;
       --text-lg: 18px;
       --text-xl: 22px;
       --text-2xl: 28px;
+      --text-3xl: 48px;
+      --text-4xl: 52px;
       --line-tight: 1.2;
       --line-normal: 1.5;
       --line-relaxed: 1.65;
 
       /* ── Spacing scale: 4px base ── */
+      --space-0-5: 2px;
       --space-1: 4px;
       --space-2: 8px;
       --space-3: 12px;
       --space-4: 16px;
       --space-5: 20px;
       --space-6: 24px;
+      --space-7: 28px;
       --space-8: 32px;
+      --space-9: 36px;
       --space-10: 40px;
+      --space-10-5: 42px;
+      --space-11: 44px;
       --space-12: 48px;
+      --space-2-5: 10px;
+      --space-3-5: 14px;
+      --space-4-5: 18px;
+      --space-5-5: 22px;
+      --space-6-5: 26px;
+      --space-7-5: 30px;
+      --space-8-5: 34px;
+      --space-9-5: 38px;
+      --space-0-25: 1px;
+      --space-90: 360px;
+      --space-120: 300px;
+      --space-125: 312px;
+      --space-130: 325px;
+
+      /* ── Component dimensions ── */
+      --product-media-height: 130px;
+      --product-img-max-height: 118px;
+      --wish-btn-size: 28px;
+      --cart-btn-size: 34px;
+      --cart-btn-radius: 10px;
+      --cart-btn-icon-size: 17px;
+      --pill-padding: 3px 10px;
+      --pill-font-size: var(--text-xs);
+      --header-height: 64px;
+      --header-height-lg: 70px;
+      --search-height: 40px;
+      --icon-btn-size: 38px;
+      --badge-size: 17px;
+      --mobile-drawer-width: 270px;
+      --container-max-width: 1200px;
+      --search-max-width: 390px;
+      --search-min-width: 180px;
+      --hero-cutout-height: 295px;
+      --hero-cutout-max-height: 295px;
+      --hero-cutout-lg-height: clamp(220px, 27vw, 340px);
+      --hero-cutout-lg-max-width: 520px;
+      --hero-visual-max-width: 470px;
+      --section-vertical-gap: 48px;
+      --section-vertical-gap-lg: 64px;
+      --cat-card-size: 84px;
+      --cat-card-max-size: 145px;
+      --cat-art-size: 46px;
+      --space-9: 36px;
+      --space-7-5: 30px;
+      --space-4-5: 18px;
+      --space-6-5: 26px;
+      --space-5-5: 22px;
+      --space-3-5: 14px;
+      --space-2-5: 10px;
+      --space-1-5: 6px;
+      --space-0-25: 1px;
+      --primary-tint-border: rgba(255, 91, 87, 0.25);
 
       /* ── Shape and elevation ── */
       --radius-xs: 8px;
