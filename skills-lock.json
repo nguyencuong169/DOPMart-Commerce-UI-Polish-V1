@@ -1,0 +1,215 @@
+{
+  "version": 2,
+  "skills": {
+    "adapt": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/adapt/SKILL.md",
+      "computedHash": "c791a80506ebb059a676c335cf9c9cd72dec6f3032c9a6f0616678021a937778"
+    },
+    "animate": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/animate/SKILL.md",
+      "computedHash": "6a76af195100e28f720d13fb55a454d95630753a79146c207042fd818d087f64"
+    },
+    "audit": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/audit/SKILL.md",
+      "computedHash": "d3094bd19f9f9236b181a1631fb38f5999646d9a20431d20d2c19b4e1c34ccc0"
+    },
+    "bolder": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/bolder/SKILL.md",
+      "computedHash": "5e3e9cc3f03b4a6cbcb10e55743a5c4f07085741f23758355327b15176959d08"
+    },
+    "brief": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/brief/SKILL.md",
+      "computedHash": "b1d612151da28b614e65f7c2f830abb33534a2414a12a700c54f06f13d53c526"
+    },
+    "clarify": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/clarify/SKILL.md",
+      "computedHash": "47b646d4bedf392cf5117248998ece54cc53ac8701f39a6509bf9ea7d6b33695"
+    },
+    "colorize": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/colorize/SKILL.md",
+      "computedHash": "1d93af5179fa309829e44dd9159c4138e61fb9208d4b769f4d1a62a93ae83b45"
+    },
+    "craft": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/craft/SKILL.md",
+      "computedHash": "a7fa6c5a66b14ed7df89601e1e21ed1acfd544239b402b94ac7748cec4209717"
+    },
+    "critique": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/critique/SKILL.md",
+      "computedHash": "016462a15608551c10417b71ddbcd771f43a979fd5317ac85aa51502dfaa8b0c"
+    },
+    "delight": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/delight/SKILL.md",
+      "computedHash": "8afc4adb4607c9e3d65a207418ebae3811ade74f9d830bd8dc50d5299e72ca6a"
+    },
+    "distill": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/distill/SKILL.md",
+      "computedHash": "672c2c5edfa471f6b8a34bdf70e3043dc736e378f3eb06d67f6b09a41e5086e7"
+    },
+    "extract": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/extract/SKILL.md",
+      "computedHash": "9ac0faad5dda1fd166ce72632985ac99bf4fc75c991a99dd5000f354963632cf"
+    },
+    "finalize": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/finalize/SKILL.md",
+      "computedHash": "dedfa6baebb5dfd362c166ec39978a78b3cda48275ceb5014b70bff471da58df"
+    },
+    "friction-log": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/friction-log/SKILL.md",
+      "computedHash": "0c77295772d7d50a1f94625e6f6487247ae182c6fb425336f4a282f9ed8246db"
+    },
+    "harden": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/harden/SKILL.md",
+      "computedHash": "f2819b17a33b9fbf661531c9e5c621d0a08407c7a4b48c2ff11559249a4e8686"
+    },
+    "heuristic": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/heuristic/SKILL.md",
+      "computedHash": "8adc02be486943e2debb0e02dc3d53c173e05b209a4203e5e0ab08ac3a4fb4b9"
+    },
+    "polish": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/polish/SKILL.md",
+      "computedHash": "7b536a0676a5553451fab91f75e600833d7c7ce116d555cc8b957935ba3ba75b"
+    },
+    "quieter": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/quieter/SKILL.md",
+      "computedHash": "609dda9d28e6769ca3c796db6e12385d211fdbf9a3ec1161002da64b443aec49"
+    },
+    "redesign": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/redesign/SKILL.md",
+      "computedHash": "6edeefb37579e70841be0e5a0bd0be1563f7bf33050100a0efccfba4a20e919f"
+    },
+    "remember": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/remember/SKILL.md",
+      "computedHash": "5c147f4641135243b9956731af4baf06e72ca07d99db1ab338d13eee5bf4d2f7"
+    },
+    "sddesign": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/sddesign/SKILL.md",
+      "computedHash": "3c32d24090dcbce49294dabd6f6d16a2a089ee9ce3757c5ad83253fd5c7bd7a6"
+    },
+    "shape": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/shape/SKILL.md",
+      "computedHash": "ca32eb862c06907b2c3bf6106893e688d13b814e60c6ddadb3bf28da2a17c027"
+    },
+    "start": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/start/SKILL.md",
+      "computedHash": "8495c2cc7a2726122cf0cf7b4ee95077cbf8b313a88c8fe0bbc66b2d16323e5f"
+    },
+    "tokens": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/tokens/SKILL.md",
+      "computedHash": "f04731c25fed5b2594b145959e0f015b9b31cb7af3bd147b91919f87cb69a98e"
+    },
+    "typeset": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/typeset/SKILL.md",
+      "computedHash": "1c5e401e7f07abcefde806fa860fbf7c7b741b17817c6ce284f172b9ad92903a"
+    },
+    "ui-craft": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": "skills/ui-craft/SKILL.md",
+      "computedHash": "77d2028bd1944d77e539914a3f01871fe361f1fc04f6ce1f053b1123d1ceb58a"
+    },
+    "ui-craft-dense-dashboard": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": "skills/ui-craft-dense-dashboard/SKILL.md",
+      "computedHash": "966301437243347e91c0e74dc9d70638542b304e4c5184883d0a2b1b69b23ad3"
+    },
+    "ui-craft-editorial": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": "skills/ui-craft-editorial/SKILL.md",
+      "computedHash": "939dda3cfee613da775114e7085553737d54bb4e60dbdbd75009ea02f00d6395"
+    },
+    "ui-craft-minimal": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": "skills/ui-craft-minimal/SKILL.md",
+      "computedHash": "d348bde6d42b768d38c6cb90eb0d90418d2e899f392f1eb18dd1d4196293c375"
+    },
+    "unhappy": {
+      "source": "educlopez/ui-craft",
+      "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/unhappy/SKILL.md",
+      "computedHash": "a710e8c9ac698b2e103f0f37f3b678da92363b76dfbea33eef242f652ba864bd"
+    }
+  }
+}
