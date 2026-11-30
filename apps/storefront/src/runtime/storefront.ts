@@ -5,6 +5,7 @@ import {homeState} from "../stores/home";
 import {dealsState} from "../stores/deals";
 import { auth } from "../stores/auth";
 import { orderState } from "../stores/orders";
+import { modalState } from "../stores/modal";
 import { createApp, type App } from "vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import type { Product } from "../types";
@@ -151,45 +152,19 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
     }
 
     function openCouponModal() {
-      document.getElementById('account-modal-title').textContent = 'Mã giảm giá DOP Mart';
-      document.getElementById('account-modal-body').innerHTML = `
-        <div class="form-group">
-          <label class="form-label">Nhập mã ưu đãi</label>
-          <div style="display: flex; gap: 8px;">
-            <input id="coupon-code-input" class="form-input" type="text" placeholder="VD: DOP10K" value="${appliedCoupon ? appliedCoupon.code : ''}" />
-            <button class="btn-pill-primary" style="height: 40px; padding: 0 18px; flex-shrink: 0;" onclick="applyCouponCode()">Áp dụng</button>
-          </div>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
-          <div class="acc-addr-item" style="align-items: center; cursor: pointer;" onclick="document.getElementById('coupon-code-input').value='DOP10K'; applyCouponCode();">
-            <div>
-              <div style="font-weight: 700; font-size: 13px; color: var(--primary);">DOP10K</div>
-              <div style="font-size: 12px; color: var(--text-muted);">Giảm trực tiếp 10.000đ cho đơn hàng</div>
-            </div>
-            <span class="acc-action-link">Dùng mã</span>
-          </div>
-          <div class="acc-addr-item" style="align-items: center; cursor: pointer;" onclick="document.getElementById('coupon-code-input').value='FREESHIP'; applyCouponCode();">
-            <div>
-              <div style="font-weight: 700; font-size: 13px; color: var(--primary);">FREESHIP</div>
-              <div style="font-size: 12px; color: var(--text-muted);">Miễn phí giao nhanh 2 giờ (20.000đ)</div>
-            </div>
-            <span class="acc-action-link">Đang áp dụng</span>
-          </div>
-        </div>
-      `;
-      openModal('account-modal');
+      openModal('account-modal', 'coupon');
     }
 
-    function applyCouponCode() {
+    function applyCouponCode(code: string) {
       if(customer.remote){showToast('Nhập voucher tại trang thanh toán');return;}
-      const code = (document.getElementById('coupon-code-input').value || '').trim().toUpperCase();
-      if (!code) {
+      const c = (code || '').trim().toUpperCase();
+      if (!c) {
         appliedCoupon = null;
-      } else if (code === 'DOP10K') {
+      } else if (c === 'DOP10K') {
         appliedCoupon = { code: 'DOP10K', amount: 10000 };
         showToast('Đã áp dụng mã DOP10K (-10.000đ)');
-      } else if (code === 'FREESHIP') {
-        appliedCoupon = { code, amount: 20000 };
+      } else if (c === 'FREESHIP') {
+        appliedCoupon = { code: c, amount: 20000 };
       } else {
         showToast('Mã giảm giá không hợp lệ'); return;
       }
@@ -472,54 +447,7 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
     }
 
     function renderCart() {
-      const body = document.getElementById('cart-body');
-      if (!cart.length) {
-        body.innerHTML = `
-          <div style="text-align: center; padding: 24px 8px; color: var(--text-muted);">
-            <p style="margin-bottom: 14px;">Giỏ hàng của bạn đang trống.</p>
-            <button class="btn-pill-primary" onclick="closeModal('cart-modal'); scrollToSection('new-shelf');">Mua ngay →</button>
-          </div>
-        `;
-        return;
-      }
-
-      let sum = 0;
-      const rows = cart.map(item => {
-        const p = PRODUCTS.find(x => x.id === item.id);
-        if (!p) return '';
-        sum += p.price * item.qty;
-        return `
-          <div class="cart-row">
-            <img class="cart-thumb" src="${makeProductSvgDataUrl(p.artType)}" alt="${p.name}" />
-            <div style="flex: 1; min-width: 0;">
-              <div style="font-size: 13.5px; font-weight: 600;">${p.name}</div>
-              <div style="font-size: 12.5px; color: var(--primary); font-weight: 700;">${formatMoney(p.price)}</div>
-            </div>
-            <div class="qty-box-sm">
-              <button onclick="changeCart('${p.id}', -1)">−</button>
-              <span>${item.qty}</span>
-              <button onclick="changeCart('${p.id}', 1)">+</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      const freeshipLeft = Math.max(0, 199000 - sum);
-      body.innerHTML = `
-        <div style="background: var(--accent-soft); border-radius: 12px; padding: 8px 12px; font-size: 12px; margin-bottom: 10px;">
-          ${freeshipLeft === 0
-            ? '🎉 Bạn đã được <strong>Freeship</strong> cho đơn hàng này!'
-            : `Mua thêm <strong>${formatMoney(freeshipLeft)}</strong> để được <strong>Freeship</strong>!`}
-        </div>
-        <div>${rows}</div>
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 14px;">
-          <span style="font-size: 14px; font-weight: 600;">Tổng cộng</span>
-          <span style="font-size: 18px; font-weight: 800; color: var(--primary);">${formatMoney(sum)}</span>
-        </div>
-        <button class="btn-pill-primary" style="width: 100%; margin-top: 14px;" onclick="placeOrder()">
-          Đặt hàng ngay →
-        </button>
-      `;
+      // CartListContent owns the cart-modal UI reactively via commerce.cart.
     }
 
     function placeOrder() {
@@ -640,12 +568,17 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    function openModal(id) {
-      document.getElementById(id).classList.add('open');
+    function openModal(id: string, mode: string | null = null) {
+      modalState.active = id;
+      modalState.mode = mode;
+      const el = document.getElementById(id);
+      if (el) el.classList.add('open');
     }
 
-    function closeModal(id) {
-      document.getElementById(id).classList.remove('open');
+    function closeModal(id: string) {
+      if (modalState.active === id) { modalState.active = null; modalState.mode = null; }
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
     }
 
     function backdropClose(e, id) {
@@ -738,34 +671,14 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
     }
 
     function openEditProfileModal() {
-      document.getElementById('account-modal-title').textContent = 'Chỉnh sửa thông tin cá nhân';
-      document.getElementById('account-modal-body').innerHTML = `
-        <div class="form-group">
-          <label class="form-label">Họ và tên</label>
-          <input id="prof-name" class="form-input" type="text" value="${userProfile.name}" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">Số điện thoại</label>
-          <input id="prof-phone" class="form-input" type="text" value="${userProfile.phone}" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">Email</label>
-          <input id="prof-email" class="form-input" type="email" value="${userProfile.email}" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">Ngày sinh</label>
-          <input id="prof-dob" class="form-input" type="text" value="${userProfile.dob}" />
-        </div>
-        <button class="btn-pill-primary" style="width: 100%; margin-top: 8px;" onclick="saveProfileModal()">Lưu thay đổi</button>
-      `;
-      openModal('account-modal');
+      openModal('account-modal', 'profile');
     }
 
-    function saveProfileModal() {
-      userProfile.name = (document.getElementById('prof-name').value || '').trim() || userProfile.name;
-      userProfile.phone = (document.getElementById('prof-phone').value || '').trim() || userProfile.phone;
-      userProfile.email = (document.getElementById('prof-email').value || '').trim() || userProfile.email;
-      userProfile.dob = (document.getElementById('prof-dob').value || '').trim() || userProfile.dob;
+    function saveProfileModal(name: string, phone: string, email: string, dob: string) {
+      userProfile.name = (name || '').trim() || userProfile.name;
+      userProfile.phone = (phone || '').trim() || userProfile.phone;
+      userProfile.email = (email || '').trim() || userProfile.email;
+      userProfile.dob = (dob || '').trim() || userProfile.dob;
       localStorage.setItem('dop_v2_user', JSON.stringify(userProfile));
       closeModal('account-modal');
       renderAccountDashboard();
@@ -773,32 +686,17 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
     }
 
     function openAddAddressModal() {
-      document.getElementById('account-modal-title').textContent = 'Thêm địa chỉ nhận hàng';
-      document.getElementById('account-modal-body').innerHTML = `
-        <div class="form-group">
-          <label class="form-label">Tên gợi nhớ (VD: Nhà riêng, Công ty)</label>
-          <input id="addr-label" class="form-input" type="text" placeholder="Nhà riêng" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">Địa chỉ chi tiết</label>
-          <input id="addr-detail" class="form-input" type="text" placeholder="Số nhà, tên đường, phường/xã, Hà Nội" />
-        </div>
-        <button class="btn-pill-primary" style="width: 100%; margin-top: 8px;" onclick="saveNewAddress()">Thêm địa chỉ</button>
-      `;
-      openModal('account-modal');
+      openModal('account-modal', 'address');
     }
 
-    function saveNewAddress() {
-      const label = (document.getElementById('addr-label').value || '').trim() || 'Địa chỉ mới';
-      const detail = (document.getElementById('addr-detail').value || '').trim();
-      if (!detail) {
-        showToast('Vui lòng nhập địa chỉ chi tiết');
-        return;
-      }
+    function saveNewAddress(label: string, detail: string) {
+      const d = (detail || '').trim();
+      if (!d) { showToast('Vui lòng nhập địa chỉ chi tiết'); return; }
+      const l = (label || '').trim() || 'Địa chỉ mới';
       addresses.push({
         id: 'addr' + Date.now(),
-        label,
-        detail,
+        label: l,
+        detail: d,
         isDefault: addresses.length === 0,
         type: 'home'
       });
@@ -828,16 +726,7 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
     }
 
     function openMemberModal() {
-      document.getElementById('account-modal-title').textContent = 'Ưu đãi Thành viên DOP Mart';
-      document.getElementById('account-modal-body').innerHTML = `
-        <div style="text-align: center; padding: 8px 0 14px;">
-          ${getGiftBoxSvg(64)}
-          <div style="font-size: 18px; font-weight: 800; margin-top: 8px;">Hạng ${userProfile.tier} • ${userProfile.points} điểm</div>
-          <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Tích lũy thêm 80 điểm để nâng hạng Vàng và nhận Freeship mọi đơn hàng!</p>
-        </div>
-        <button class="btn-pill-primary" style="width: 100%;" onclick="closeModal('account-modal'); switchView('deals');">Khám phá ưu đãi ngay →</button>
-      `;
-      openModal('account-modal');
+      openModal('account-modal', 'member');
     }
 
     export function initializeStorefront() {

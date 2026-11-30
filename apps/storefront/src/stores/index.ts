@@ -4,6 +4,7 @@ import { useDealsStore } from './deals';
 import { useCommerceStore } from './commerce';
 import { useAuthStore } from './auth';
 import { useOrdersStore } from './orders';
+import { useModalStore } from './modal';
 import type { Pinia } from 'pinia';
 export function initializeStores(pinia: Pinia) {
   useHomeStore(pinia);
@@ -12,4 +13,5 @@ export function initializeStores(pinia: Pinia) {
   useCommerceStore(pinia);
   useAuthStore(pinia);
   useOrdersStore(pinia);
+  useModalStore(pinia);
 }

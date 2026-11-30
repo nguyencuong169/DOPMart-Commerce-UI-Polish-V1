@@ -1,5 +1,6 @@
 
     :root {
+      /* ── Primitives (theo giá trị) ── */
       /* DOP Mart brand palette */
       --primary: #FF5B57;
       --primary-hover: #E84A46;
@@ -11,23 +12,49 @@
       --pantry-green: #1E6F5C;
       --pantry-green-soft: #E9F5F1;
 
-      /* Semantic colors */
-      --text-main: #17140D;
-      --text-muted: #575148;
-      --text-subtle: #817A6F;
-      --bg-page: #F7F5F0;
-      --bg-surface: #FFFFFF;
-      --bg-surface-soft: #FCFBF8;
-      --border-hairline: #EAE6DC;
-      --border-strong: #D7D1C5;
-      --success: #1E6F5C;
-      --success-soft: #E9F5F1;
-      --warning: #A96C00;
-      --warning-soft: #FFF5D9;
-      --danger: #D9433F;
-      --danger-soft: #FFF0EE;
+      /* Neutral ramp */
+      --gray-50: #F7F5F0;
+      --gray-100: #EAE6DC;
+      --gray-200: #D7D1C5;
+      --gray-300: #B7AE9E;
+      --gray-400: #817A6F;
+      --gray-500: #575148;
+      --gray-600: #3A342C;
+      --gray-700: #27241E;
+      --gray-800: #1A1814;
+      --gray-900: #12110D;
 
-      /* Typography */
+      /* ── Semantic layer (theo vai trò) ── */
+      /* Surface stack — 5 mức (light) */
+      --surface-canvas: var(--gray-50);
+      --surface-raised: var(--bg-surface);
+      --surface-overlay: #FFFFFF;
+      --surface-sunken: var(--gray-100);
+      --surface-inverse: var(--gray-900);
+
+      /* Background roles */
+      --bg-canvas: var(--surface-canvas);
+      --bg-surface: var(--surface-raised);
+
+      /* Text roles */
+      --text-primary: var(--gray-900);
+      --text-secondary: var(--gray-500);
+      --text-tertiary: var(--gray-400);
+      --text-inverse: var(--gray-50);
+
+      /* Border roles */
+      --border-hairline: var(--gray-100);
+      --border-strong: var(--gray-200);
+
+      /* Status roles */
+      --success: var(--pantry-green);
+      --success-soft: var(--pantry-green-soft);
+      --warning: var(--accent);
+      --warning-soft: var(--accent-soft);
+      --error: #D9433F;
+      --error-soft: var(--danger-soft);
+
+      /* ── Typography ── */
       --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-heading: 'Be Vietnam Pro', 'Inter', sans-serif;
       --text-xs: 11px;
@@ -40,7 +67,7 @@
       --line-normal: 1.5;
       --line-relaxed: 1.65;
 
-      /* Spacing scale: 4px base */
+      /* ── Spacing scale: 4px base ── */
       --space-1: 4px;
       --space-2: 8px;
       --space-3: 12px;
@@ -51,7 +78,7 @@
       --space-10: 40px;
       --space-12: 48px;
 
-      /* Shape and elevation */
+      /* ── Shape and elevation ── */
       --radius-xs: 8px;
       --radius-sm: 12px;
       --radius-md: 16px;
@@ -64,11 +91,88 @@
       --shadow-card: 0 2px 12px rgba(23, 20, 13, 0.035);
       --shadow-card-hover: 0 8px 22px rgba(23, 20, 13, 0.075);
       --shadow-float: 0 12px 28px rgba(23, 20, 13, 0.14);
+      --shadow-ambient: 0 0 20px rgba(23, 20, 13, 0.06);
+      --shadow-direct: 0 4px 12px rgba(23, 20, 13, 0.08);
       --focus-ring: 0 0 0 3px rgba(255, 91, 87, 0.18);
 
-      /* Shared control sizing */
+      /* ── Shared control sizing ── */
       --control-height-sm: 36px;
       --control-height: 42px;
       --control-height-lg: 48px;
+
+      /* ── Motion ── */
+      --motion-fast: 100ms;
+      --motion-base: 150ms;
+      --motion-normal: 200ms;
+      --motion-slow: 300ms;
+      --motion-page: 400ms;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+      /* ── Z-index ── */
+      --z-dropdown: 10;
+      --z-sticky: 20;
+      --z-drawer: 30;
+      --z-modal: 40;
+      --z-toast: 50;
+      --z-tooltip: 60;
+
+      /* ── Back-compat aliases (giữ tên cũ trỏ tới semantic mới) ── */
+      --text-main: var(--text-primary);
+      --text-muted: var(--text-secondary);
+      --text-subtle: var(--text-tertiary);
+      --bg-page: var(--surface-canvas);
+      --bg-surface: var(--surface-raised);
+      --bg-surface-soft: var(--surface-sunken);
     }
 
+    /* ── Dark mode (via [data-theme="dark"]) ── */
+    [data-theme="dark"] {
+      :root {
+        /* Surface stack — dark (tên đen near-black, không dùng #000) */
+        --surface-canvas: #12110D;
+        --surface-raised: #1A1814;
+        --surface-overlay: #23211C;
+        --surface-sunken: #2C2923;
+        --surface-inverse: #F7F5F0;
+
+        /* Background roles — dark */
+        --bg-canvas: var(--surface-canvas);
+        --bg-surface: var(--surface-raised);
+
+        /* Text roles — dark */
+        --text-primary: #F7F5F0;
+        --text-secondary: #B7AE9E;
+        --text-tertiary: #817A6F;
+        --text-inverse: #17140D;
+
+        /* Border roles — dark (viền thay bóng) */
+        --border-hairline: #2C2923;
+        --border-strong: #3A342C;
+
+        /* Status roles — dark (chroma giảm 10-15%) */
+        --success: #40B08A;
+        --success-soft: #1E3A2F;
+        --warning: #E2A92D;
+        --warning-soft: #3A2A0E;
+        --error: #E86B65;
+        --error-soft: #3A1E1C;
+
+        /* Shadows — dark: thay bằng border rings, bóng tối hơn */
+        --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.25);
+        --shadow-card-hover: 0 8px 22px rgba(0, 0, 0, 0.35);
+        --shadow-float: 0 12px 28px rgba(0, 0, 0, 0.45);
+        --shadow-ambient: 0 0 20px rgba(0, 0, 0, 0.3);
+        --shadow-direct: 0 4px 12px rgba(0, 0, 0, 0.3);
+        --focus-ring: 0 0 0 3px rgba(255, 91, 87, 0.35);
+
+        /* Back-compat aliases — dark */
+        --text-main: var(--text-primary);
+        --text-muted: var(--text-secondary);
+        --text-subtle: var(--text-tertiary);
+        --bg-page: var(--surface-canvas);
+        --bg-surface: var(--surface-raised);
+        --bg-surface-soft: var(--surface-sunken);
+      }
+    }

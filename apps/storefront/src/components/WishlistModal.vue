@@ -6,7 +6,7 @@ const { backdropClose, closeModal } = actions;
 <div class="modal-overlay" id="wishlist-modal" @click="backdropClose($event, 'wishlist-modal')">
 <div class="modal-box">
 <div class="modal-head">
-<h3 style="font-size: 17px; font-weight: 700;">Sản phẩm yêu thích</h3>
+<h3 class="modal-title">Sản phẩm yêu thích</h3>
 <button class="modal-close" @click="closeModal('wishlist-modal')">×</button>
 </div>
 <div id="wishlist-body"></div>

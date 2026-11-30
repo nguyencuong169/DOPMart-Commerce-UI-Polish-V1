@@ -130,6 +130,11 @@
       font-weight: 700;
     }
 
+    .nav-link-primary {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
     .site-header .header-search {
       display: none;
       position: relative;

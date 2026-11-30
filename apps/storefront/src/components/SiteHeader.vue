@@ -36,7 +36,7 @@ const { clearSearch, handleSearch, openCart, openStorefrontSection, openWishlist
 <a href="#combo" @click.prevent="switchView('deals'); delay(() => scrollToSection('deals-combos-sec'), 40)">Combo</a>
 <a href="#deals" id="nav-deals-link" @click.prevent="switchView('deals')">Ưu đãi</a>
 <a href="#hero-section" @click.prevent="openStorefrontSection('hero-section')">Về DOP Mart</a>
-<a href="#login" @click.prevent="switchView('login')" style="color: var(--primary); font-weight: 600;">Đăng nhập</a>
+<a href="#login" @click.prevent="switchView('login')" class="nav-link-primary" title="Đăng nhập">Đăng nhập</a>
 </nav>
 </div>
 <div class="header-search">

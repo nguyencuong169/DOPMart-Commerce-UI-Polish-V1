@@ -49,6 +49,23 @@
       white-space: nowrap;
     }
 
+    .footer-brand-dop {
+      font-size: 13px;
+      padding: 4px 7px;
+    }
+
+    .footer-brand-mart {
+      font-size: 15px;
+    }
+
+    .footer-phone {
+      color: var(--text-main);
+    }
+
+    .footer-powered {
+      color: var(--primary);
+    }
+
     .mobile-bnav {
       position: fixed;
       left: 0;

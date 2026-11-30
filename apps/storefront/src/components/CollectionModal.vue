@@ -6,7 +6,7 @@ const { backdropClose, closeModal } = actions;
 <div class="modal-overlay" id="collection-modal" @click="backdropClose($event, 'collection-modal')">
 <div class="modal-box" style="max-width: 780px;">
 <div class="modal-head">
-<h3 id="collection-title" style="font-size: 17px; font-weight: 700;">Danh sách sản phẩm</h3>
+<h3 id="collection-title" class="modal-title">Danh sách sản phẩm</h3>
 <button class="modal-close" @click="closeModal('collection-modal')">×</button>
 </div>
 <div class="product-grid" id="collection-grid"></div>
