@@ -13,7 +13,7 @@ let timer:ReturnType<typeof setInterval>; onMounted(()=>{timer=setInterval(()=>{
 <div class="hero-grid">
 <div id="hero-copy-slot">
 <h1 class="hero-title"><span :style="index===3?{whiteSpace:'nowrap'}:{}">{{ plain(slide.titleMain) }}</span><br/>{{ slide.titleBreak }}<span class="hero-title-accent">{{ plain(slide.titleAccent) }}</span></h1>
-<p class="hero-sub">{{ slide.sub }}</p>
+<p class="hero-sub line-clamp-2">{{ slide.sub }}</p>
 <div class="hero-actions"><button class="btn-pill-primary" @click="primary">{{ slide.primaryLabel }}</button><button class="btn-pill-outline" @click="secondary">{{ slide.outlineLabel }}</button></div>
 <div class="hero-perks">
 <div class="hero-perk-item">

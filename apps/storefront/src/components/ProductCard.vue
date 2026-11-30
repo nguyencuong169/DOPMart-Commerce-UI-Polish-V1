@@ -147,25 +147,25 @@ onBeforeUnmount(()=>clearTimeout(timer));
   transform: scale(1.05);
 }
 
-.product-size-tag {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
+    .product-size-tag {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
 
-.product-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  min-height: calc(var(--text-sm) * 1.35 * 2);
-}
+    .product-title {
+      font-size: var(--text-base);
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: calc(var(--text-base) * 1.35 * 2);
+    }
 
 .product-bottom {
   display: flex;
@@ -180,12 +180,12 @@ onBeforeUnmount(()=>clearTimeout(timer));
   flex-direction: column;
 }
 
-.price-now {
-  font-size: var(--text-base);
-  font-weight: 700;
-  color: var(--primary);
-  font-variant-numeric: tabular-nums;
-}
+    .price-now {
+      font-size: var(--text-lg);
+      font-weight: 700;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
 
 .price-was {
   font-size: var(--text-xs);

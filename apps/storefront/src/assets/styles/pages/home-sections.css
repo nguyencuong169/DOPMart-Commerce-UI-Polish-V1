@@ -108,25 +108,27 @@
     }
 
     .btn-white-pill {
-      margin-top: var(--space-3-5);
-      height: var(--space-9);
-      padding: 0 var(--space-4-5);
+      margin-top: var(--space-3);
+      height: var(--space-7);
+      padding: 0 var(--space-3-5);
       border-radius: var(--radius-pill);
-      border: none;
-      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--surface-raised);
       color: var(--primary);
-      font-size: var(--text-sm);
-      font-weight: 700;
+      font-size: var(--text-base);
+      font-weight: 600;
       display: inline-flex;
       align-items: center;
       gap: var(--space-1-5);
       cursor: pointer;
       box-shadow: var(--shadow-direct);
-      transition: transform var(--motion-fast) var(--ease-out);
+      transition: background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
     }
 
     .btn-white-pill:hover {
+      background-color: var(--bg-page);
       transform: translateY(-1px);
+      box-shadow: var(--shadow-card-hover);
     }
 
     .promo-art-wrap {

@@ -112,15 +112,14 @@
       /* ── Typography ── */
       --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-heading: 'Be Vietnam Pro', 'Inter', sans-serif;
-      --text-xs: 11px;
-      --text-sm: 13px;
-      --text-base: 14px;
-      --text-md: 20px;
-      --text-lg: 18px;
-      --text-xl: 22px;
-      --text-2xl: 28px;
-      --text-3xl: 48px;
-      --text-4xl: 52px;
+      --text-xs: 13px;
+      --text-sm: 15px;
+      --text-base: 16px;
+      --text-lg: 21px;
+      --text-xl: 25px;
+      --text-2xl: 32px;
+      --text-3xl: 55px;
+      --text-4xl: 60px;
       --line-tight: 1.2;
       --line-normal: 1.5;
       --line-relaxed: 1.65;

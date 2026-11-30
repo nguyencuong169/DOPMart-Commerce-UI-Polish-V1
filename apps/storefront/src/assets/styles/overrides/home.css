@@ -123,7 +123,7 @@
       #hero-section .hero-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
       #hero-copy-slot { order: 1; }
       #hero-section .hero-title {       font-size: clamp(var(--text-xl), 8vw, var(--space-7)); max-width: var(--hero-mobile-title-max-width); }
-      #hero-section .hero-sub { margin-top: var(--space-2-5); font-size: var(--text-sm); max-width: var(--hero-mobile-sub-max-width); }
+      #hero-section .hero-sub { margin-top: var(--space-2-5); font-size: var(--text-base); max-width: var(--hero-mobile-sub-max-width); }
       #hero-section .hero-actions { margin-top: var(--space-3-5); gap: var(--space-2); }
       #hero-section .btn-pill-primary,
       #hero-section .btn-pill-outline { height: var(--hero-mobile-btn-height); min-height: var(--hero-mobile-btn-height); padding-inline: var(--hero-mobile-btn-padding-inline); font-size: var(--hero-mobile-btn-font-size); }
