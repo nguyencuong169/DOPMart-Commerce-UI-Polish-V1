@@ -93,7 +93,10 @@
       --hero-copy-max-width: 590px;
       --hero-title-max-width: 570px;
       --hero-sub-max-width: 440px;
-      --hero-grid-min-height: 350px;
+      --hero-grid-min-height: 420px;
+      --hero-grid-min-height-lg: 560px;
+      --hero-copy-min-height: 380px;
+      --hero-copy-min-height-lg: 500px;
       --shelf-desc-max-width: 210px;
       --neg-space-3-5: -14px;
 

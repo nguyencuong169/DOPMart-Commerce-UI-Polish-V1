@@ -11,6 +11,10 @@
     @media (min-width: 768px) {
       .hero-section {
         padding: var(--space-11) 0 var(--space-10-5);
+        min-height: var(--hero-grid-min-height-lg);
+      }
+      #hero-copy-slot {
+        min-height: var(--hero-copy-min-height-lg);
       }
     }
 
@@ -19,13 +23,14 @@
       grid-template-columns: 1fr;
       gap: var(--space-5);
       align-items: center;
+      min-height: var(--hero-grid-min-height);
     }
 
     @media (min-width: 880px) {
       .hero-grid {
         grid-template-columns: 1.06fr 0.94fr;
         gap: var(--space-7);
-        min-height: var(--space-90);
+        min-height: var(--hero-grid-min-height-lg);
       }
     }
 
@@ -33,6 +38,7 @@
       display: flex;
       flex-direction: column;
       justify-content: center;
+      min-height: var(--hero-copy-min-height);
     }
 
     .hero-title {
@@ -138,8 +144,8 @@
       display: none;
       margin-top: var(--space-7);
       grid-template-columns: repeat(3, 1fr);
-      gap: var(--space-4);
-      max-width: var(--space-120);
+      gap: var(--space-4-5);
+      max-width: var(--space-130);
     }
 
     @media (min-width: 640px) {

@@ -112,7 +112,7 @@
       height: var(--space-7);
       padding: 0 var(--space-3-5);
       border-radius: var(--radius-pill);
-      border: 1px solid var(--border-hairline);
+      border: 1px solid var(--border-strong);
       background-color: var(--surface-raised);
       color: var(--primary);
       font-size: var(--text-base);
