@@ -1,22 +1,23 @@
     /* Section Headers & Dual Promo Banners */
     .section-head {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
       gap: var(--space-3);
-      margin-bottom: var(--space-3-5);
+      margin-bottom: var(--space-4);
     }
 
     .section-heading {
-      font-size: var(--text-lg);
+      font-size: var(--text-xl);
       font-weight: 800;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.03em;
       color: var(--text-primary);
+      line-height: 1.2;
     }
 
     @media (min-width: 768px) {
       .section-heading {
-        font-size: var(--text-xl);
+        font-size: var(--text-2xl);
       }
     }
 
@@ -36,6 +37,13 @@
 
     .inline-link:hover {
       opacity: 0.8;
+    }
+
+    .inline-link:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+      box-shadow: var(--focus-ring);
+      border-radius: var(--radius-sm);
     }
 
     .promo-grid {
@@ -61,6 +69,13 @@
       border: 1px solid var(--border-hairline);
       box-shadow: var(--shadow-card);
       overflow: hidden;
+      transition: transform var(--motion-normal) var(--ease-out),
+        box-shadow var(--motion-normal) var(--ease-out);
+    }
+
+    .promo-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-card-hover);
     }
 
     .promo-card.red {

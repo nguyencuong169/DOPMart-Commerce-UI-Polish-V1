@@ -49,6 +49,9 @@
       --pantry-green-border: rgba(30, 111, 92, 0.35);
       --promo-sub-max-width: 240px;
 
+      /* ── Colorize: accent tint (lifted from PromoBanner hover) ── */
+      --color-accent-tint: #FDF3E7;
+
       /* ── Homepage component dimensions ── */
       --promo-card-min-height: 190px;
       --promo-card-padding: 22px 24px;

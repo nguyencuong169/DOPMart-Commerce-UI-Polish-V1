@@ -103,7 +103,7 @@ const { openCollection } = actions;
   align-items: center;
   gap: var(--space-1);
   cursor: pointer;
-  box-shadow: 0 2px 4px rgba(23, 20, 13, 0.10);
+  box-shadow: 0 2px 4px rgba(23, 20, 13, 0.1);
   transition:
     background-color var(--motion-fast) var(--ease-out),
     color var(--motion-fast) var(--ease-out),
@@ -117,7 +117,7 @@ const { openCollection } = actions;
 }
 
 .promo-card.red .promo-cta:hover {
-  background-color: #FDF3E7;
+  background-color: var(--color-accent-tint);
   color: var(--primary);
   transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(23, 20, 13, 0.14);
