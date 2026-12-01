@@ -111,10 +111,10 @@ async function loadHome() {
       Chưa tải được banner.
     </p>
 
-    <div v-if="loadError" class="container" role="alert" aria-live="assertive"
-      style="padding: var(--space-4); border: 1px solid var(--error-border, var(--primary)); background-color: var(--error-bg, var(--primary-tint)); color: var(--error-text, var(--primary)); border-radius: var(--radius-card); margin-bottom: var(--space-4); display: flex; align-items: center; gap: var(--space-2);">
-      <span style="font-weight: 600;">⚠ {{ loadError }}</span>
-      <button @click="loadHome" class="btn-pill-sm" style="margin-left: auto; padding: var(--space-1) var(--space-3); font-size: var(--text-sm);">Thử lại</button>
+    <div v-if="loadError" class="load-error" role="alert" aria-live="assertive">
+      <span class="load-error__icon">⚠</span>
+      <span class="load-error__msg">{{ loadError }}</span>
+      <button @click="loadHome" class="btn-pill-sm load-error__retry">Thử lại</button>
     </div>
 
     <!-- Live Search Results -->

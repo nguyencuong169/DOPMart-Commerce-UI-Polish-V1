@@ -987,6 +987,30 @@
       box-shadow: 0 1px 2px rgba(0,0,0,0.1);
     }
 
+    /* ── Load error banner ── */
+    .load-error {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-3) var(--space-4);
+      background: var(--error-soft, rgba(217, 67, 63, 0.1));
+      border: 1px solid var(--error-border, var(--primary));
+      border-radius: var(--radius-card);
+      color: var(--error-text, var(--primary));
+      margin-bottom: var(--space-4);
+    }
+    .load-error__icon { font-weight: 700; }
+    .load-error__msg { flex: 1; font-size: var(--text-sm); font-weight: 600; }
+    .load-error__retry {
+      font-size: var(--text-sm);
+      font-weight: 700;
+      padding: var(--space-1) var(--space-3);
+      background: #fff;
+      color: var(--primary);
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+    }
+
     @media (max-width: 767px) {
       .combo-cards-grid {
         display: flex;
