@@ -9,13 +9,16 @@ const emit = defineEmits<{ change: [id:string, delta:number]; order: []; close: 
 function formatMoney(n: number) { return Number(n || 0).toLocaleString('vi-VN') + 'đ'; }
 
 function itemPrice(id: string) {
-  const p = PRODUCTS.find(x => x.id === id);
-  return p ? p.price : 0;
+  const item = props.items.find(x => x.id === id);
+  const product = (item as any)?.product ?? PRODUCTS.find(p => p.id === id);
+  return product ? product.price : 0;
 }
 
 function itemThumb(id: string) {
-  const p = PRODUCTS.find(x => x.id === id);
-  return p ? makeProductSvgDataUrl(p.artType) : `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#E8E1D6"/><text x="20" y="24" font-size="10" text-anchor="middle" fill="#999">'+id+'</text></svg>')}`;
+  const item = props.items.find(x => x.id === id);
+  const product = (item as any)?.product ?? PRODUCTS.find(p => p.id === id);
+  if (product) return makeProductSvgDataUrl(product.artType);
+  return `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#E8E1D6"/><text x="20" y="24" font-size="10" text-anchor="middle" fill="#999">'+id+'</text></svg>')}`;
 }
 
 const total = computed(() => props.items.reduce((sum, it) => sum + itemPrice(it.id) * it.qty, 0));

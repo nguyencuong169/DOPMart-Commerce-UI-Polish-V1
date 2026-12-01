@@ -2,7 +2,7 @@
 import { computed, ref, watch, reactive } from 'vue';
 import { actions, checkoutDefaults } from '../runtime/storefront';
 import { commerce, checkoutState } from '../stores/commerce';
-import { PRODUCTS, CATEGORIES } from '../data/mockData';
+import { PRODUCTS } from '../data/mockData';
 import { makeProductSvgDataUrl } from '../utils/productArtwork';
 import { formatMoney } from '../utils/formatMoney';
 import { useCartTotals } from '../composables/useCartTotals';

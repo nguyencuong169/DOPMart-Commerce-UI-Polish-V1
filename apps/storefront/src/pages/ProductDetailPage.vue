@@ -3,21 +3,40 @@ import { computed, ref, watch, reactive } from 'vue';
 import {remote} from '../services/customer';
 import { actions, checkoutDefaults } from '../runtime/storefront';
 import { commerce, checkoutState } from '../stores/commerce';
-import { PRODUCTS, CATEGORIES } from '../data/mockData';
+import { products, categories, loadProducts, loadCategories } from '../stores/catalog';
+import { catalogService } from '../services/catalog';
 import { makeProductSvgDataUrl } from '../utils/productArtwork';
 import { formatMoney } from '../utils/formatMoney';
 import ProductGrid from '../components/ProductGrid.vue';
-const p = computed(()=>PRODUCTS.find(x=>x.id===checkoutState.productId)||PRODUCTS[0]);
-const cat = computed(()=>CATEGORIES.find(x=>x.id===p.value.category)||CATEGORIES[0]);
+import type { Product } from '../types';
+const emptyProduct: Product = { id:'', name:'', price:0, oldPrice:null, category:'', artType:'', badge:'', desc:'', unit:'', brand:'', origin:'', shelfLife:'', calories:'', sugar:'', sodium:'', protein:'', isNew:false, isFeatured:false };
+const currentProduct = ref<Product | null>(null);
+const p = computed(()=>currentProduct.value ?? emptyProduct);
+const cat = computed(()=>{
+  const c = categories.find(x=>x.id===p.value.category);
+  return c ?? {id:p.value.category,name:p.value.category};
+});
 const fav = computed(()=>commerce.wishlist.includes(p.value.id));
-const thumbs = computed(()=>[p.value.artType,p.value.artType,p.value.artType]);
-const companion = computed(()=>PRODUCTS.find(x=>x.id!==p.value.id && ['snacks','drinks'].includes(x.category))||PRODUCTS[0]);
-const bundleTotal = computed(()=>p.value.price+companion.value.price);
-const related = computed(()=>PRODUCTS.filter(x=>x.id!==p.value.id).slice(0,4));
+const thumbs = computed(()=>[p.value.artType,p.value.artType,p.value.artType].filter(Boolean));
+const companion = computed(()=>products.find(x=>x.id!==p.value.id && ['snacks','drinks'].includes(x.category)) ?? emptyProduct);
+const bundleTotal = computed(()=> p.value.price + companion.value.price);
+const related = computed(()=>products.filter(x=>x.id!==p.value.id).slice(0,4));
+let loaded=false;
+async function loadProduct(){
+  if(!checkoutState.productId || loaded) return;
+  loaded=true;
+  try{
+    currentProduct.value = await catalogService.detail(checkoutState.productId);
+  }catch(e){
+    console.error('loadProduct',e);
+    currentProduct.value = null;
+  }
+}
+watch(()=>checkoutState.productId,async()=>{loaded=false;activePdpThumb.value=0;activePdpTab.value='desc';pdpQty.value=1;await loadProduct();});
 import QuantitySelector from '../components/common/QuantitySelector.vue';
 const activePdpThumb=ref(0), activePdpTab=ref('desc'), pdpQty=ref(1);
-watch(()=>checkoutState.productId,()=>{activePdpThumb.value=0;activePdpTab.value='desc';pdpQty.value=1;});
-
+if(checkoutState.productId) void loadProduct();
+loadProducts(); loadCategories();
 </script>
 <template>
 <section v-if="p" class="pdp-view active" id="pdp-view"><div class="container">

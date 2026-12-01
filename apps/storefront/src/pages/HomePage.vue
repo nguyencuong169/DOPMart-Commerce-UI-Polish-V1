@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { remote, request } from "../services/customer";
 import { actions } from "../runtime/storefront";
-import { PRODUCTS } from "../data/mockData";
-import { homeState, searchResults, shelfItems } from "../stores/home";
+import { products, loadProducts, categories, loadCategories } from "../stores/catalog";
+import { homeState, searchResults, loadHomeProducts } from "../stores/home";
 import ProductGrid from "../components/ProductGrid.vue";
 import HeroBanner from "../components/home/HeroBanner.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
@@ -13,10 +13,23 @@ const banners = ref<Banner[]>([]);
 const bannerError = ref(false);
 const productsLoading = ref(true);
 const { clearSearch, openCollection } = actions;
+// DOP NEW: top 8 sản phẩm mới nhất (isNew, sort theo id mới nhất)
+const newProducts = computed(() => [...products]
+  .filter(p => p.isNew)
+  .sort((a, b) => b.id.localeCompare(a.id))
+  .slice(0, 8)
+  .map(p => ({ ...p, isFeatured: false } as typeof p)));
+// DOP BEST SELLER: top 4 sản phẩm được chọn nhiều nhất (isFeatured)
+// Override badge = 'Bán chạy' và isNew = false để shelf này chỉ hiển thị tag bán chạy.
+const bestSellerProducts = computed(() => products
+  .filter(p => p.isFeatured)
+  .slice(0, 4)
+  .map(p => ({ ...p, badge: 'Bán chạy', isNew: false } as typeof p)));
 onMounted(() => {
   loadHome();
 });
 async function loadHome() {
+  await Promise.all([loadProducts(), loadCategories(), loadHomeProducts()]);
   if (remote)
     try {
       banners.value = (
@@ -154,7 +167,7 @@ async function loadHome() {
           <!-- Right: Product Grid 4 cột x 2 hàng -->
           <div class="product-grid new-shelf-grid" id="new-products-grid">
             <ProductGrid
-              :items="shelfItems"
+              :items="newProducts"
               :loading="productsLoading"
               @open="actions.openDetail"
               @wish="actions.toggleWish"
@@ -189,7 +202,7 @@ async function loadHome() {
         </div>
         <div class="product-grid" id="featured-products-grid">
           <ProductGrid
-            :items="PRODUCTS.filter((p) => p.isFeatured).slice(0, 4)"
+            :items="bestSellerProducts"
             :loading="productsLoading"
             @open="actions.openDetail"
             @wish="actions.toggleWish"

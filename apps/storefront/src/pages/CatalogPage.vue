@@ -6,11 +6,13 @@ import {
   totalPages,
   pageItems,
   resetCatalog,
+  categories,
+  products,
+  loadCategories,
 } from "../stores/catalog";
-import { PRODUCTS, CATEGORIES } from "../data/mockData";
 import ProductGrid from "../components/ProductGrid.vue";
 import { actions } from "../runtime/storefront";
-const categories = [{ id: "all", name: "Tất cả sản phẩm" }, ...CATEGORIES];
+const catList = categories;
 const quick = [
   { id: "all", name: "Tất cả sản phẩm" },
   { id: "new", name: "✨ Hàng mới về" },
@@ -31,9 +33,10 @@ function filter(id: string, toggle = false) {
 }
 function count(id: string) {
   return id === "all"
-    ? PRODUCTS.length
-    : PRODUCTS.filter((p) => p.category === id).length;
+    ? filtered.value.length
+    : filtered.value.filter((p) => p.category === id).length;
 }
+loadCategories();
 </script>
 <template>
   <section
@@ -50,13 +53,13 @@ function count(id: string) {
           </div>
           <div class="catalog-side-group">
             <h2 class="catalog-side-heading">Danh mục sản phẩm</h2>
-            <button
-              v-for="c in categories"
-              :key="c.id"
-              class="catalog-cat-btn"
-              :class="{ active: catalog.category === c.id }"
-              @click="category(c.id)"
-            >
+              <button
+                v-for="c in catList"
+                :key="c.id"
+                class="catalog-mchip"
+                :class="{ active: catalog.category === c.id }"
+                @click="category(c.id, true)"
+              >
               <span>{{ c.name }}</span
               ><span class="catalog-count">{{ count(c.id) }}</span>
             </button>
@@ -108,7 +111,7 @@ function count(id: string) {
               }"
               @click="resetCatalog"
             >
-              Tất cả ({{ PRODUCTS.length }})</button
+              Tất cả ({{ products.length }})</button
             ><button
               v-for="q in quick.slice(1)"
               :key="q.id"
@@ -118,7 +121,7 @@ function count(id: string) {
             >
               {{ q.name }}</button
             ><button
-              v-for="c in CATEGORIES"
+              v-for="c in catList"
               :key="c.id"
               class="catalog-mchip"
               :class="{ active: catalog.category === c.id }"

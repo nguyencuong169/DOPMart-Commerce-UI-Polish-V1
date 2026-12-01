@@ -12,7 +12,8 @@ import type { Product } from "../types";
 import { catalog } from "../stores/catalog";
 import { commerce, checkoutState } from "../stores/commerce";
 import { makeProductSvgDataUrl } from "../utils/productArtwork";
-import { CATEGORIES,PRODUCTS,DEFAULT_USER,DEFAULT_ADDRESSES,DEFAULT_ORDERS } from "../data/mockData";
+import { CATEGORIES } from "../data/mockData";
+import { products as catalogProducts } from "../stores/catalog";
 let navigation: ((view: string, tab: string, productId: string)=>void) | undefined;
 export function setNavigation(fn: typeof navigation) { navigation=fn; }
     let selectedCategory = null;
@@ -110,7 +111,7 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
       if (stripEl) stripEl.textContent = status.shortText;
     }
 
-    function computeCartTotals() { return calculateCartTotals(cart, PRODUCTS, appliedCoupon); }
+    function computeCartTotals() { return calculateCartTotals(cart, catalogProducts, appliedCoupon); }
 
     function toggleCartItemCheck(id) {
       
@@ -324,7 +325,7 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
     }
 
     function addAllWishlistToCart() {
-      const items = PRODUCTS.filter(p => wishlist.includes(p.id));
+      const items = catalogProducts.filter(p => wishlist.includes(p.id));
       if (!items.length) return;
       items.forEach(p => {
         const found = cart.find(c => c.id === p.id);
@@ -413,7 +414,7 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
 
     function addToCart(id, qty = 1) {
       if(customer.remote){void remoteMutation(id,qty);return;}
-      const p = PRODUCTS.find(x => x.id === id);
+      const p = catalogProducts.find(x => x.id === id);
       if (!p) return;
       const found = cart.find(x => x.id === id);
       if (found) {
@@ -483,7 +484,7 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
         return;
       }
       document.getElementById('collection-title').textContent = title;
-      renderGrid('collection-grid', PRODUCTS);
+      renderGrid('collection-grid', catalogProducts);
       openModal('collection-modal');
     }
     function toggleWish(id) {
@@ -632,8 +633,8 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
     }
 
     function openDetail(id) {
-      if(!PRODUCTS.length){showToast("Chưa có sản phẩm");return;}
-      id = PRODUCTS.some(p => p.id === id) ? id : PRODUCTS[0].id; activePdpId = id; checkoutState.productId = id;
+      if(!catalogProducts.length){showToast("Chưa có sản phẩm");return;}
+      id = catalogProducts.some(p => p.id === id) ? id : catalogProducts[0].id; activePdpId = id; checkoutState.productId = id;
       activePdpThumb = 0;
       activePdpTab = 'desc';
       pdpQty = 1;
@@ -731,8 +732,8 @@ export function setNavigation(fn: typeof navigation) { navigation=fn; }
 
     export function initializeStorefront() {
       updateStoreHoursUI();
-      cart = cart.filter(item => PRODUCTS.some(p => p.id === item.id) && Number.isFinite(item.qty) && item.qty > 0);
-      wishlist = wishlist.filter(id => PRODUCTS.some(p => p.id === id));
+      cart = cart.filter(item => catalogProducts.some(p => p.id === item.id) && Number.isFinite(item.qty) && item.qty > 0);
+      wishlist = wishlist.filter(id => catalogProducts.some(p => p.id === id));
       persist();
       refreshBadges();
     }

@@ -15,7 +15,13 @@ onBeforeUnmount(()=>clearTimeout(timer));
 <template>
 <article class="product-card" :class="{loading: props.loading}" tabindex="0" @click="emit('open',product.id)" @keydown.enter.self="emit('open',product.id)">
   <div class="product-top">
-    <span v-if="product.badge || product.isNew" :class="badgePill">{{product.badge || 'Mới'}}</span>
+<span v-if="product.badge === 'Bán chạy' || product.isFeatured" class="badge-pill badge-hot" title="Bán chạy">
+  HOT
+</span>
+<span v-else-if="product.isNew" class="badge-pill badge-new" title="Mới">
+  NEW
+</span>
+<span v-else-if="product.badge" :class="badgePill" title="{{product.badge}}">{{product.badge}}</span>
     <button type="button" class="wish-btn" :class="{active:favorite}" :aria-pressed="favorite" aria-label="Yêu thích" @click.stop="emit('wish',product.id)">
       <svg width="17" height="17" viewBox="0 0 24 24" :fill="favorite?'currentColor':'none'" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
     </button>
@@ -81,6 +87,30 @@ onBeforeUnmount(()=>clearTimeout(timer));
 .pill-new {
   background-color: var(--accent);
   color: var(--text-main);
+}
+
+.badge-pill {
+  font-size: var(--pill-font-size);
+  font-weight: 700;
+  padding: var(--pill-padding);
+  border-radius: var(--radius-pill);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.badge-new {
+  background-color: #0e745b;
+  color: #ffffff;
+  clip-path: polygon(0 0, 82% 0, 100% 100%, 18% 100%);
+}
+
+.badge-hot {
+  background-color: #dc2626;
+  color: #ffffff;
+  clip-path: polygon(0 0, 82% 0, 100% 100%, 18% 100%);
 }
 
 .pill-sale {
