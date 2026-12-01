@@ -42,12 +42,12 @@ function count(id: string) {
     aria-label="Tất cả sản phẩm DOP Mart"
   >
     <div class="container">
-      <div class="pdp-breadcrumb">
-        <button @click="actions.switchView('storefront')">Trang chủ</button
-        ><span>›</span><strong>Tất cả sản phẩm</strong>
-      </div>
       <div class="catalog-layout">
         <aside class="catalog-sidebar">
+          <div class="pdp-breadcrumb">
+            <button @click="actions.switchView('storefront')">Trang chủ</button
+            ><span>›</span><strong>Tất cả sản phẩm</strong>
+          </div>
           <div class="catalog-side-group">
             <h2 class="catalog-side-heading">Danh mục sản phẩm</h2>
             <button

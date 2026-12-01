@@ -27,6 +27,14 @@
       .catalog-layout {
         grid-template-columns: 260px minmax(0, 1fr);
         gap: 32px;
+        align-items: start;
+      }
+
+      .catalog-sidebar {
+        position: sticky;
+        top: calc(var(--header-height-lg) + var(--space-3));
+        z-index: var(--z-sticky);
+        align-self: start;
       }
     }
 
@@ -34,6 +42,10 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+    }
+
+    .catalog-sidebar .pdp-breadcrumb {
+      margin-bottom: 0;
     }
 
     .catalog-side-group {
