@@ -25,8 +25,9 @@ const newProducts = computed(() => [...products]
   .map(p => ({ ...p, isFeatured: false } as typeof p)));
 // DOP BEST SELLER: top 4 sản phẩm được chọn nhiều nhất (isFeatured)
 // Override badge = 'Bán chạy' và isNew = false để shelf này chỉ hiển thị tag bán chạy.
+// Loại trừ sản phẩm đã nằm trong DOP NEW để tránh trùng lặp trên trang chủ.
 const bestSellerProducts = computed(() => products
-  .filter(p => p.isFeatured)
+  .filter(p => p.isFeatured && !p.isNew)
   .slice(0, 4)
   .map(p => ({ ...p, badge: 'Bán chạy', isNew: false } as typeof p)));
 // DOP COMBO: top 4 combo mới nhất (category === 'combo', sort theo id mới nhất)
@@ -111,8 +112,10 @@ async function loadHome() {
       Chưa tải được banner.
     </p>
 
-    <div v-if="loadError" class="load-error" role="alert" aria-live="assertive">
-      <span class="load-error__icon">⚠</span>
+    <div v-if="loadError && !productsLoading" class="load-error" role="alert" aria-live="assertive">
+      <svg class="load-error__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M1 21h22L12 1 1 21zm12-3h7.2l-9.8-9.8L14 19l-5.6-5.6L12 7.8z" stroke="currentColor" stroke-width="2" fill="none"/>
+      </svg>
       <span class="load-error__msg">{{ loadError }}</span>
       <button @click="loadHome" class="btn-pill-sm load-error__retry">Thử lại</button>
     </div>
@@ -182,7 +185,7 @@ async function loadHome() {
                 </svg>
               </h2>
               <button
-                class="shelf-link-mobile"
+                class="shelf-cta"
                 @click="openCollection('Sản phẩm mới trên kệ', 'new')"
               >
                 Xem tất cả →
@@ -191,12 +194,6 @@ async function loadHome() {
             <p class="shelf-desc">
               Cập nhật những sản phẩm vừa có tại DOP Mart.
             </p>
-            <button
-              class="btn-pill-sm shelf-cta-desktop"
-              @click="openCollection('Sản phẩm mới trên kệ', 'new')"
-            >
-              Xem tất cả →
-            </button>
           </div>
 
           <!-- Right: Product Grid 2 cột x 2 hàng trên mobile, 4 cột trên desktop -->
