@@ -49,7 +49,7 @@ function count(id: string) {
       <div class="catalog-layout">
         <aside class="catalog-sidebar">
           <div class="catalog-side-group">
-            <div class="catalog-side-heading">Danh mục sản phẩm</div>
+            <h2 class="catalog-side-heading">Danh mục sản phẩm</h2>
             <button
               v-for="c in categories"
               :key="c.id"
@@ -62,11 +62,11 @@ function count(id: string) {
             </button>
           </div>
           <div class="catalog-side-group">
-            <div class="catalog-side-heading">Bộ lọc nhanh</div>
+            <h2 class="catalog-side-heading">Bộ lọc nhanh</h2>
             <button
               v-for="q in quick"
               :key="q.id"
-              class="catalog-cat-btn"
+              class="catalog-cat-btn catalog-quick-btn"
               :class="{ active: catalog.quick === q.id }"
               @click="filter(q.id)"
             >
@@ -77,6 +77,7 @@ function count(id: string) {
         <div class="catalog-main">
           <div class="catalog-toolbar">
             <div class="catalog-heading-group">
+              <span class="catalog-kicker">DOP MART</span>
               <h1 class="catalog-h1">Sản phẩm DOP Mart</h1>
               <div class="catalog-result-meta">
                 {{
@@ -168,7 +169,22 @@ function count(id: string) {
             </div></template
           >
           <div v-else class="catalog-empty-state">
-            <span class="catalog-empty-icon">🛍️</span
+            <span class="catalog-empty-icon">
+              <svg
+                viewBox="0 0 24 24"
+                width="40"
+                height="40"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  d="M17 16V8a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2z"
+                />
+                <path d="M17 16H7" />
+                <path d="M7 20h10a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-1" />
+                <path d="M5 8l2 2M12 10l2 2M14 14l2 2" />
+              </svg> </span
             ><strong>Chưa tìm thấy sản phẩm</strong>
             <p class="catalog-empty-dek">Thử chọn danh mục hoặc bộ lọc khác.</p>
             <button class="btn-pill-primary" @click="resetCatalog">
