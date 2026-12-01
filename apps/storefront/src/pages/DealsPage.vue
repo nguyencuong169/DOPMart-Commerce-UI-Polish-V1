@@ -6,8 +6,8 @@
   <section class="deals-hero" id="deals-hero" aria-labelledby="deals-hero-heading">
     <div class="container">
       <div class="deals-hero-grid">
-        <div>
-          <div class="deals-pill-badge">Ưu đãi đặc biệt</div>
+        <div class="deals-hero-copy">
+          <div class="deals-kicker">Ưu đãi đặc biệt</div>
           <div>
             <h1 class="deals-hero-brand" id="deals-hero-heading">
               DOP&nbsp;Mart
@@ -18,20 +18,18 @@
               </svg>
             </h1>
           </div>
-          <div>
-            <span class="deals-slogan-pill">Shop Happy. Live Colorful.</span>
-          </div>
+          <span class="deals-slogan">Shop Happy. Live Colorful.</span>
           <p class="deals-hero-desc">
             Hàng ngàn ưu đãi, combo siêu hời mỗi tuần chỉ có tại DOP Mart!
           </p>
-            <div class="deals-hero-actions">
-              <button class="btn-pill-primary" @click="actions.scrollToSection('deals-combos-sec')">
-                Săn ưu đãi ngay →
-              </button>
-            </div>
+          <div class="deals-hero-actions">
+            <button class="btn-pill-primary" @click="actions.scrollToSection('deals-combos-sec')">
+              Săn ưu đãi ngay →
+            </button>
+          </div>
         </div>
 
-        <div>
+        <div class="deals-hero-visual">
           <DealsArtwork />
         </div>
       </div>
@@ -56,7 +54,7 @@
           </div>
         </div>
 
-        <div v-if="vouchers.length">
+        <div v-if="vouchers.length" class="voucher-strip">
           <VoucherCard v-for="v in vouchers" :key="v.code" :v="v" :is-saved="dealsState.saved.includes(v.code)" @save="actions.saveAndApplyVoucher"/>
         </div>
         <p v-else class="coupon-strip-empty">Hiện chưa có mã ưu đãi nào.</p>
@@ -85,35 +83,33 @@
       </div>
 
       <div class="combo-deals-grid" id="deals-combos-grid">
-        
-          <article v-for="c in comboDeals" :key="c.id" class="combo-deal-card" @click="actions.openDetail(c.id)">
-            <div class="combo-media-box">
-              <span class="combo-discount-tag">{{ c.badge }}</span>
-              <img :src="makeProductSvgDataUrl(c.artType)" :alt="c.name" class="combo-img" />
-            </div>
-            <div class="combo-info">
-              <div class="combo-name">{{ c.name }}</div>
-              <div class="combo-price-row">
-                <div>
-                  <div class="price-was">{{ formatMoney(c.oldPrice) }}</div>
-                  <div class="price-now">{{ formatMoney(c.price) }}</div>
-                </div>
-                <button class="cart-add-btn" type="button" title="Thêm combo vào giỏ" @click.stop="actions.addToCart(c.id,1)">
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="9" cy="21" r="1.1"></circle>
-                    <circle cx="20" cy="21" r="1.1"></circle>
-                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-                  </svg>
-                </button>
+        <article v-for="c in comboDeals" :key="c.id" class="combo-deal-card" @click="actions.openDetail(c.id)">
+          <button class="cart-add-btn" type="button" title="Thêm combo vào giỏ" @click.stop="actions.addToCart(c.id,1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="9" cy="21" r="1.1"></circle>
+              <circle cx="20" cy="21" r="1.1"></circle>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+            </svg>
+          </button>
+          <div class="combo-media-box">
+            <span class="combo-discount-tag">{{ c.badge }}</span>
+            <img :src="makeProductSvgDataUrl(c.artType)" :alt="c.name" class="combo-img" />
+          </div>
+          <div class="combo-info">
+            <div class="combo-name">{{ c.name }}</div>
+            <div class="combo-price-row">
+              <div>
+                <div class="price-was">{{ formatMoney(c.oldPrice) }}</div>
+                <div class="price-now">{{ formatMoney(c.price) }}</div>
               </div>
             </div>
-          </article>
-        
+          </div>
+        </article>
       </div>
     </div>
   </section>
 
-  <!-- 4. 'Ưu đãi theo danh mục' 5-Column Pastel Cards -->
+  <!-- 4. 'Ưu đãi theo danh mục' Category Cards -->
   <section id="deals-category-sec" class="section-block" aria-labelledby="deals-category-heading">
     <div class="container">
       <div class="section-head">
@@ -131,26 +127,21 @@
       </div>
 
       <div class="cat-deals-grid" id="deals-category-grid">
-        
-          <div v-for="card in catDealCards" :key="card.id" class="cat-deal-card" :class="card.tone" role="button" tabindex="0" @click="pick(card.id)" @keydown.enter="pick(card.id)" @keydown.space="pick(card.id)">
-            <div class="cat-deal-content">
-              <div>
-                <div class="cat-deal-title">{{ card.title }}</div>
-                <div class="cat-deal-prefix">{{ card.prefix }}</div>
-                <div class="cat-deal-discount">{{ card.discount }}</div>
-              </div>
-              <span class="cat-deal-arrow">→</span>
-            </div>
-            <div class="cat-deal-art">
-              <img :src="makeProductSvgDataUrl(card.art)" :alt="card.title" class="cat-img" />
-            </div>
+        <div v-for="card in catDealCards" :key="card.id" class="cat-deal-card" :class="card.tone" role="button" tabindex="0" @click="pick(card.id)" @keydown.enter="pick(card.id)" @keydown.space="pick(card.id)">
+          <div class="cat-deal-content">
+            <div class="cat-deal-badge">{{ card.prefix }} {{ card.discount }}</div>
+            <div class="cat-deal-title">{{ card.title }}</div>
           </div>
-        
+          <div class="cat-deal-art">
+            <img :src="makeProductSvgDataUrl(card.art)" :alt="card.title" class="cat-img" />
+          </div>
+          <span class="cat-deal-arrow">→</span>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- 5. Expanded Section: 'Săn deal hot trong tuần' with Filter Chips -->
+  <!-- 5. 'Săn deal hot trong tuần' with Filter Chips -->
   <section id="deals-hot-shelf" class="section-block" aria-labelledby="deals-hot-heading">
     <div class="container">
       <div class="section-head section-head--wrap">

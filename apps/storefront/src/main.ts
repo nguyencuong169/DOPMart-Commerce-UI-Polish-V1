@@ -25,9 +25,7 @@ async function bootstrap() {
       CATEGORIES.splice(0, CATEGORIES.length, ...categories);
     } catch (error) {
       console.error(error);
-      const root = document.querySelector('#app');
-      if (root) root.textContent = 'Không tải được danh mục sản phẩm. Vui lòng tải lại trang.';
-      return;
+      /* keep mock categories when remote API is unreachable; app still mounts */
     }
   }
   initializeStores(pinia);
