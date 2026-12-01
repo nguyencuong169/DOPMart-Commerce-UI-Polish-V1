@@ -277,9 +277,7 @@ async function loadHome() {
             @click="actions.openDetail(c.id)"
           >
             <div class="combo-card-body">
-              <div class="combo-card-header">
-                <span class="combo-card-badge">{{ c.badge }}</span>
-              </div>
+              <div class="combo-card-badge">{{ c.badge }}</div>
               <div class="combo-card-name">{{ c.name }}</div>
               <div class="combo-card-media">
                 <img
@@ -288,7 +286,7 @@ async function loadHome() {
                   class="combo-card-img"
                 />
               </div>
-              <div class="combo-card-price">
+              <div class="combo-card-price-row">
                 <div v-if="c.oldPrice" class="combo-card-price-was">{{ formatMoney(c.oldPrice) }}</div>
                 <div class="combo-card-price-now">{{ formatMoney(c.price) }}</div>
               </div>
