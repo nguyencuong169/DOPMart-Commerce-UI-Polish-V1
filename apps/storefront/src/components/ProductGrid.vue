@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { defineProps, PropType } from 'vue'
 import EmptyState from "./common/EmptyState.vue";
 import ProductCard from "./ProductCard.vue";
+import type { Product } from "../types";
 defineProps({
-  items: { type: Array, default: () => [] },
+  items: { type: Array as PropType<Product[]>, default: () => [] as Product[] },
   loading: { type: Boolean, default: false }
 });
 const emit = defineEmits<{

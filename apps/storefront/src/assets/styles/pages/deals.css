@@ -192,32 +192,58 @@
       }
     }
 
+    /* 'Săn deal hot trong tuần' shelf — 4 products per row on desktop */
+    #deals-hot-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--space-3);
+    }
+
+    @media (max-width: 1023px) {
+      #deals-hot-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
     .combo-deal-card {
       position: relative;
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border-hairline);
-      border-radius: 20px;
-      padding: 14px 16px;
+      background: var(--error);
+      border: none;
+      border-radius: var(--radius-card);
+      padding: var(--space-5);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      box-shadow: var(--shadow-card);
+      box-shadow: var(--shadow-card-hover);
       cursor: pointer;
-      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      color: #fff;
+      transition: transform var(--motion-normal) var(--ease-out),
+        box-shadow var(--motion-normal) var(--ease-out);
     }
 
     .combo-deal-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 10px 24px rgba(23, 20, 13, 0.07);
+      transform: translateY(-4px);
+      box-shadow: 0 14px 32px rgba(217, 67, 63, 0.25);
+    }
+
+    .combo-deal-card .cart-add-btn {
+      background: #fff;
+      color: var(--error);
+    }
+
+    .combo-deal-card .cart-add-btn:hover {
+      background: var(--primary-tint);
+      color: var(--primary);
+      transform: scale(1.04);
     }
 
     .combo-media-box {
       position: relative;
       width: 132px;
       height: 106px;
-      border-radius: 14px;
-      background: radial-gradient(circle at 50% 60%, #FFEAE6 0%, #FFF8F6 100%);
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.12);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -230,11 +256,11 @@
       left: 6px;
       padding: 3px 9px;
       border-radius: 999px;
-      background-color: var(--primary);
-      color: var(--bg-surface);
+      background-color: rgba(255, 255, 255, 0.15);
+      color: #fff;
       font-size: 11px;
       font-weight: 800;
-      box-shadow: 0 4px 10px rgba(255, 91, 87, 0.28);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
     }
 
     /* Category Deals 5-Column Pastel Cards matching 6333.png */
@@ -343,5 +369,32 @@
       background-color: var(--primary);
       border-color: var(--primary);
       color: var(--bg-surface);
+    }
+
+    .coupon-strip-empty {
+      grid-column: 1 / -1;
+      color: var(--text-muted);
+      font-size: 13px;
+      text-align: center;
+      padding: 12px 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .combo-deal-card,
+      .cat-deal-card,
+      .deal-filter-chip,
+      .btn-save-code {
+        transition: none !important;
+        animation: none !important;
+      }
+      .combo-deal-card:hover,
+      .cat-deal-card:hover,
+      .deal-filter-chip:hover,
+      .btn-save-code:hover {
+        transform: none !important;
+        box-shadow: none !important;
+        background-color: inherit !important;
+        color: inherit !important;
+      }
     }
 

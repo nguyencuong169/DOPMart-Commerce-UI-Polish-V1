@@ -53,6 +53,7 @@
       font-family: var(--font-heading);
       line-height: 1.25;
       letter-spacing: -0.025em;
+      text-wrap: balance;
     }
 
     .product-card,

@@ -1,4 +1,4 @@
-<script setup lang="ts">import {actions} from '../runtime/storefront';import {dealsState,hotItems,products,loadProducts} from '../stores/deals';import {vouchers as demoVouchers,catDealCards} from '../data/dealsData';import {cartCount} from '../stores/commerce';import ProductGrid from '../components/ProductGrid.vue';import VoucherCard from '../components/deals/VoucherCard.vue';import DealsFilter from '../components/deals/DealsFilter.vue';import DealsArtwork from '../components/deals/DealsArtwork.vue';import {formatMoney} from '../utils/formatMoney';import {makeProductSvgDataUrl} from '../utils/productArtwork';import {computed,ref,onMounted} from 'vue';import * as customer from '../services/customer';const vouchers=ref(customer.remote?[]:demoVouchers);const comboDeals=computed(()=>products.filter(p=>p.category==='combo'));void loadProducts();onMounted(async()=>{if(customer.remote)try{const rows=await customer.request<{code:string;kind:string;value:number;minimum:number}[]>('/promotions');vouchers.value=rows.map(p=>({code:p.code,title:p.code,desc:`${p.kind==='percent'?p.value+'%':formatMoney(p.value)} · Đơn từ ${formatMoney(p.minimum)}`,amount:p.kind==='percent'?0:p.value,tone:'peach',icon:'🎟',iconBg:'#FAD8D2'}));}catch(e){actions.showToast(String(e));}});function pick(id:string){dealsState.category=id;actions.scrollToSection('deals-hot-shelf');}</script><template><section aria-label="Ưu đãi và khuyến mãi DOP Mart" class="deals-view active" id="deals-view" lang="vi">
+<script setup lang="ts">import {actions} from '../runtime/storefront';import {dealsState,hotItems,products,loadProducts} from '../stores/deals';import {vouchers as demoVouchers,catDealCards} from '../data/dealsData';import {cartCount} from '../stores/commerce';import ProductGrid from '../components/ProductGrid.vue';import VoucherCard from '../components/deals/VoucherCard.vue';import DealsFilter from '../components/deals/DealsFilter.vue';import DealsArtwork from '../components/deals/DealsArtwork.vue';import {formatMoney} from '../utils/formatMoney';import {makeProductSvgDataUrl} from '../utils/productArtwork';import {computed,ref,onMounted} from 'vue';import * as customer from '../services/customer';const vouchers=ref(demoVouchers);const comboDeals=computed(()=>products.filter(p=>p.category==='combo'));void loadProducts();onMounted(async()=>{if(customer.remote)try{const rows=await customer.request<{code:string;kind:string;value:number;minimum:number}[]>('/promotions');vouchers.value=rows.map(p=>({code:p.code,title:p.code,desc:`${p.kind==='percent'?p.value+'%':formatMoney(p.value)} · Đơn từ ${formatMoney(p.minimum)}`,amount:p.kind==='percent'?0:p.value,tone:'peach',icon:'🎟',iconBg:'#FAD8D2'}));}catch(e){/* keep demo vouchers when promotions API is unreachable */}});function pick(id:string){dealsState.category=id;actions.scrollToSection('deals-hot-shelf');}</script><template><section aria-label="Ưu đãi và khuyến mãi DOP Mart" class="deals-view active" id="deals-view" lang="vi">
   <!-- Skip link for keyboard users -->
   <a href="#deals-view" class="skip-link">Bỏ qua nội dung chính</a>
 
@@ -28,11 +28,6 @@
               <button class="btn-pill-primary" @click="actions.scrollToSection('deals-combos-sec')">
                 Săn ưu đãi ngay →
               </button>
-              <div class="hero-dots">
-                <span class="hero-dot active"></span>
-                <span class="hero-dot"></span>
-                <span class="hero-dot"></span>
-              </div>
             </div>
         </div>
 
@@ -61,7 +56,10 @@
           </div>
         </div>
 
-        <VoucherCard v-for="v in vouchers" :key="v.code" :v="v" :is-saved="dealsState.saved.includes(v.code)" @save="actions.saveAndApplyVoucher"/>
+        <div v-if="vouchers.length">
+          <VoucherCard v-for="v in vouchers" :key="v.code" :v="v" :is-saved="dealsState.saved.includes(v.code)" @save="actions.saveAndApplyVoucher"/>
+        </div>
+        <p v-else class="coupon-strip-empty">Hiện chưa có mã ưu đãi nào.</p>
       </div>
     </div>
   </section>
@@ -134,7 +132,7 @@
 
       <div class="cat-deals-grid" id="deals-category-grid">
         
-          <div v-for="card in (customer.remote?[]:catDealCards)" :key="card.id" class="cat-deal-card" :class="card.tone" role="button" tabindex="0" @click="pick(card.id)" @keydown.enter="pick(card.id)">
+          <div v-for="card in catDealCards" :key="card.id" class="cat-deal-card" :class="card.tone" role="button" tabindex="0" @click="pick(card.id)" @keydown.enter="pick(card.id)" @keydown.space="pick(card.id)">
             <div class="cat-deal-content">
               <div>
                 <div class="cat-deal-title">{{ card.title }}</div>

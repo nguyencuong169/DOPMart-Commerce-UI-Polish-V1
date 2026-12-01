@@ -13,6 +13,7 @@
 #storefront-view .section-head{gap:var(--space-3);align-items:center}
 .commerce-kicker{display:table;width:max-content;max-width:100%;margin-bottom:var(--space-2);padding:var(--space-1-5) var(--space-4-5) var(--space-1-5) var(--space-3);clip-path:polygon(0 0,100% 0,94% 100%,0 100%);background:var(--pantry-green);color:white;font:800 var(--text-xs)/1.2 var(--font-heading);letter-spacing:.045em}
 #featured-shelf .commerce-kicker{background:var(--accent);color:var(--text-main)}
+#combo-shelf .commerce-kicker{background:var(--error);color:white}
 #categories-bar .cat-card{border-color:transparent;box-shadow:0 3px 12px rgba(23,20,13,.055)}
 .site-header .search-field,.mobile-search-bar .search-field{background:var(--bg-surface);border:1px solid var(--border-strong)}
 .combo-deal-card{box-shadow:0 5px 18px rgba(23,20,13,.08)}
