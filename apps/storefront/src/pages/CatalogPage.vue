@@ -77,7 +77,7 @@ function count(id: string) {
         <div class="catalog-main">
           <div class="catalog-toolbar">
             <div class="catalog-heading-group">
-              <h1>Sản phẩm DOP Mart</h1>
+              <h1 class="catalog-h1">Sản phẩm DOP Mart</h1>
               <div class="catalog-result-meta">
                 {{
                   filtered.length
@@ -170,9 +170,9 @@ function count(id: string) {
           <div v-else class="catalog-empty-state">
             <span class="catalog-empty-icon">🛍️</span
             ><strong>Chưa tìm thấy sản phẩm</strong>
-            <p>Thử chọn danh mục hoặc bộ lọc khác nhé.</p>
+            <p class="catalog-empty-dek">Thử chọn danh mục hoặc bộ lọc khác.</p>
             <button class="btn-pill-primary" @click="resetCatalog">
-              Xem tất cả sản phẩm
+              Xem toàn bộ sản phẩm
             </button>
           </div>
         </div>

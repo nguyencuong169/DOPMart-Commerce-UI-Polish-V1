@@ -5,6 +5,10 @@
     .pdp-view {
       display: none;
       padding: 24px 0 48px;
+      background-color: var(--surface-canvas);
+      color: var(--text-primary);
+      font-feature-settings: "kern" 1;
+      text-rendering: optimizeLegibility;
     }
 
     .catalog-view.active,
@@ -15,32 +19,32 @@
     .catalog-layout {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 20px;
+      gap: 24px;
       align-items: start;
     }
 
     @media (min-width: 960px) {
       .catalog-layout {
-        grid-template-columns: 240px minmax(0, 1fr);
-        gap: 24px;
+        grid-template-columns: 260px minmax(0, 1fr);
+        gap: 32px;
       }
     }
 
     .catalog-sidebar {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 16px;
     }
 
     .catalog-side-group {
       background-color: var(--bg-surface);
       border: 1px solid var(--border-hairline);
       border-radius: 18px;
-      padding: 14px 12px;
+      padding: 16px 14px;
       box-shadow: var(--shadow-card);
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 6px;
     }
 
     .catalog-cat-btn {

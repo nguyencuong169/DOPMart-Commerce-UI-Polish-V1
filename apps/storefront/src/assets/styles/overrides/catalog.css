@@ -3,9 +3,12 @@
     .catalog-side-heading {
       font-size: 13px;
       font-weight: 800;
-      margin: 0 0 8px;
-      padding: 0 6px;
-      color: var(--text-main);
+      margin: 0 0 10px;
+      padding: 0 8px;
+      color: var(--text-primary);
+      font-family: var(--font-heading);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
     }
     .catalog-count {
       font-size: 11.5px;
@@ -14,22 +17,27 @@
     }
     .catalog-heading-group h1 {
       margin: 0;
-      color: var(--text-main);
+      color: var(--text-primary);
       font-size: 25px;
       line-height: 1.2;
       font-weight: 800;
-      letter-spacing: -.45px;
+      letter-spacing: -.015em;
+      font-family: var(--font-heading);
+      text-wrap: balance;
     }
     .catalog-result-meta {
       margin-top: 6px;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       font-size: 12.5px;
+      line-height: 1.6;
+      text-wrap: pretty;
+      max-width: 65ch;
     }
     .catalog-sort-wrap {
       display: flex;
       align-items: center;
       gap: 9px;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       font-size: 12px;
       white-space: nowrap;
     }
@@ -57,13 +65,14 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-top: 24px;
-      padding-top: 16px;
+      margin-top: 32px;
+      padding-top: 20px;
       border-top: 1px solid var(--border-hairline);
     }
     .catalog-page-summary {
-      color: var(--text-muted);
+      color: var(--text-secondary);
       font-size: 12px;
+      line-height: 1.6;
       white-space: nowrap;
     }
     .catalog-page-controls {
@@ -80,11 +89,11 @@
       border: 1px solid var(--border-hairline);
       border-radius: 11px;
       background: var(--bg-surface);
-      color: var(--text-main);
+      color: var(--text-primary);
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      transition: background .16s ease, border-color .16s ease, color .16s ease;
+      transition: border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
     }
     .catalog-page-btn:hover:not(:disabled) {
       border-color: var(--primary);
@@ -100,27 +109,30 @@
       cursor: not-allowed;
     }
     .catalog-empty-state {
-      min-height: 280px;
+      min-height: 300px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 9px;
-      padding: 28px;
+      gap: 10px;
+      padding: 32px;
       text-align: center;
       background: var(--bg-surface);
       border: 1px dashed var(--border-hairline);
       border-radius: 20px;
     }
-    .catalog-empty-icon { font-size: 36px; }
-    .catalog-empty-state strong { font-size: 16px; }
-    .catalog-empty-state p {
-      margin: 0 0 6px;
-      color: var(--text-muted);
+    .catalog-empty-icon { font-size: 40px; }
+    .catalog-empty-state strong { font-size: 17px; }
+    .catalog-empty-dek {
+      margin: 0;
+      color: var(--text-secondary);
       font-size: 13px;
+      line-height: 1.6;
+      text-wrap: pretty;
+      max-width: 65ch;
     }
     @media (max-width: 959px) {
-      .catalog-layout { gap: 12px; }
+      .catalog-layout { gap: 16px; }
       .catalog-sidebar { display: none; }
       .catalog-mobile-pills {
         display: flex;
@@ -128,8 +140,8 @@
         overflow-x: auto;
         overscroll-behavior-x: contain;
         scrollbar-width: none;
-        padding: 2px 1px 12px;
-        margin: 0 -2px 8px;
+        padding: 2px 1px 16px;
+        margin: 0 -2px 12px;
       }
       .catalog-mobile-pills::-webkit-scrollbar { display: none; }
       .catalog-mchip {
@@ -139,11 +151,12 @@
         border: 1px solid var(--border-hairline);
         border-radius: 999px;
         background: var(--bg-surface);
-        color: var(--text-main);
+        color: var(--text-primary);
         font-size: 12px;
         font-weight: 700;
         white-space: nowrap;
         cursor: pointer;
+        transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
       }
       .catalog-mchip.active,
       .catalog-mchip.quick-active {
@@ -151,7 +164,7 @@
         background: var(--primary-soft);
         color: var(--primary);
       }
-      .catalog-toolbar { align-items: flex-start; margin-bottom: 12px; }
+      .catalog-toolbar { align-items: flex-start; margin-bottom: 16px; }
       .catalog-heading-group h1 { font-size: 21px; }
       .catalog-sort-wrap { gap: 6px; }
       .catalog-sort-wrap > span { display: none; }
@@ -167,7 +180,7 @@
         flex-direction: column;
         align-items: center;
         gap: 10px;
-        margin-top: 18px;
+        margin-top: 24px;
       }
       .catalog-page-controls { justify-content: center; }
       .catalog-page-btn { min-width: 34px; height: 34px; }
