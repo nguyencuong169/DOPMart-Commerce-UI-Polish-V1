@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import EmptyState from "./common/EmptyState.vue";
 import ProductCard from "./ProductCard.vue";
-import type { Product } from "../types";
-defineProps<{ items: Product[]; loading?: boolean }>();
+defineProps({
+  items: { type: Array, default: () => [] },
+  loading: { type: Boolean, default: false }
+});
 const emit = defineEmits<{
   open: [id: string];
   wish: [id: string];

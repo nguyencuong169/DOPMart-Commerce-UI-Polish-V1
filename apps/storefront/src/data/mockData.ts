@@ -28,7 +28,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'coca',
+        artType: 'cola-bottle',
         desc: 'Nước giải khát có ga Coca-Cola lon 330ml hương vị nguyên bản sảng khoái tức thì cho mỗi bữa ăn.'
       },
       {
@@ -128,7 +128,7 @@ import type { Product } from '../types';
         badge: '-17%',
         isNew: false,
         isFeatured: true,
-        artType: 'dryjar',
+        artType: 'peanuts',
         desc: 'Đậu phộng da cá giòn rụm vị cay đậm đà, thích hợp nhâm nhi cùng bạn bè.'
       },
       {
@@ -248,7 +248,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'coca',
+        artType: 'redbull',
         desc: 'Nước ngọt ga Red Bull lon 250ml, nạp năng lượng ngay cho những giờ làm việc căng thẳng.'
       },
       {
@@ -268,7 +268,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'lavie',
+        artType: 'sting',
         desc: 'Nước giải khát Sting hương dâu lon 330ml, vị chua ngọt sảng khoái giải khát ngay.'
       },
       {
@@ -310,6 +310,66 @@ import type { Product } from '../types';
         isFeatured: true,
         artType: 'chocopie',
         desc: 'Bánh quy Oreo hộp 100g, lớp kem trắng thơm giữa hai lớp bánh quy đen giòn.'
+      },
+      {
+        id: 'p16',
+        name: 'Tương ớt Chinsu 300g',
+        unit: 'Chai 300g',
+        brand: 'Chinsu',
+        origin: 'Việt Nam',
+        shelfLife: '12 tháng kể từ NSX',
+        calories: '80 kcal / 100g',
+        sugar: '12g',
+        sodium: '1200mg',
+        protein: '1g',
+        category: 'dry',
+        price: 18000,
+        oldPrice: null,
+        badge: 'Mới',
+        isNew: true,
+        isFeatured: false,
+        artType: 'chinsu',
+        desc: 'Tương ớt Chinsu hương vị cay ngon, đậm đà, thích hợp làm nguyên liệu nấu ăn hoặc chấm kèm món ăn.'
+      },
+      {
+        id: 'p17',
+        name: 'Mì ly Modern 65g',
+        unit: 'Ly 65g',
+        brand: 'Modern',
+        origin: 'Việt Nam',
+        shelfLife: '8 tháng kể từ NSX',
+        calories: '280 kcal',
+        sugar: '2g',
+        sodium: '980mg',
+        protein: '6g',
+        category: 'noodles',
+        price: 9000,
+        oldPrice: null,
+        badge: 'Mới',
+        isNew: true,
+        isFeatured: false,
+        artType: 'modern',
+        desc: 'Mì ly Modern hương vị đậm đà, tiện lợi chế biến trong 3 phút.'
+      },
+      {
+        id: 'p18',
+        name: 'Spicy Snack 70g',
+        unit: 'Gói 70g',
+        brand: 'DOP Mart Snack',
+        origin: 'Việt Nam',
+        shelfLife: '6 tháng kể từ NSX',
+        calories: '320 kcal',
+        sugar: '3g',
+        sodium: '450mg',
+        protein: '4g',
+        category: 'snacks',
+        price: 12000,
+        oldPrice: null,
+        badge: 'Mới',
+        isNew: true,
+        isFeatured: false,
+        artType: 'spicy',
+        desc: 'Snack cay cay, giòn rụm, vị cay đậm đà thích hợp cho những ai thích thách thức vị cay.'
       }
     ];
 

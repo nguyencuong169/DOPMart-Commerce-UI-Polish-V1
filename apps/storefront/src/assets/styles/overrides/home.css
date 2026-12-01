@@ -251,6 +251,38 @@
   width: 100%;
 }
 
+/* Mobile: DOP New 2 cột x 2 hàng, nút Xem thêm */
+@media (max-width: 767px) {
+  #storefront-view .product-grid.new-shelf-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3);
+    justify-items: stretch;
+  }
+  #storefront-view .product-grid.new-shelf-grid .product-card {
+    width: 100%;
+    max-width: none;
+  }
+  .shelf-see-more {
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--primary);
+    background-color: var(--primary-tint);
+    border: 1px solid var(--primary-tint-border);
+    border-radius: var(--radius-card);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    transition: background-color var(--motion-fast) var(--ease-out);
+  }
+  .shelf-see-more:hover {
+    background-color: var(--primary-soft);
+  }
+}
+
 /* ── Đồng bộ width card sản phẩm trên trang chủ (các section khác) ── */
 #storefront-view .product-grid:not(.new-shelf-grid) {
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));

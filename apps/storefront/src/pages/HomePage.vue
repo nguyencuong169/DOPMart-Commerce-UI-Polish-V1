@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { remote, request } from "../services/customer";
 import { actions } from "../runtime/storefront";
 import { products, loadProducts, categories, loadCategories } from "../stores/catalog";
@@ -12,12 +12,13 @@ type Banner = { id: string; title: string; image: string; href: string };
 const banners = ref<Banner[]>([]);
 const bannerError = ref(false);
 const productsLoading = ref(true);
+const showMoreNew = ref(false);
 const { clearSearch, openCollection } = actions;
-// DOP NEW: top 8 sản phẩm mới nhất (isNew, sort theo id mới nhất)
+// DOP NEW: 7 sản phẩm mới nhất (chỉ lấy flag isNew)
 const newProducts = computed(() => [...products]
   .filter(p => p.isNew)
   .sort((a, b) => b.id.localeCompare(a.id))
-  .slice(0, 8)
+  .slice(0, 7)
   .map(p => ({ ...p, isFeatured: false } as typeof p)));
 // DOP BEST SELLER: top 4 sản phẩm được chọn nhiều nhất (isFeatured)
 // Override badge = 'Bán chạy' và isNew = false để shelf này chỉ hiển thị tag bán chạy.
@@ -25,8 +26,20 @@ const bestSellerProducts = computed(() => products
   .filter(p => p.isFeatured)
   .slice(0, 4)
   .map(p => ({ ...p, badge: 'Bán chạy', isNew: false } as typeof p)));
+// Mobile detection
+const isMobile = computed(() => typeof window !== 'undefined' && window.innerWidth < 768);
+const visibleNewProducts = computed(() => {
+  if (showMoreNew.value || !isMobile.value) return newProducts.value;
+  return newProducts.value.slice(0, 4);
+});
+function toggleShowMoreNew() { showMoreNew.value = !showMoreNew.value; }
+function onResize() {}
 onMounted(() => {
   loadHome();
+  window.addEventListener('resize', onResize);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', onResize);
 });
 async function loadHome() {
   await Promise.all([loadProducts(), loadCategories(), loadHomeProducts()]);
@@ -164,16 +177,23 @@ async function loadHome() {
             </button>
           </div>
 
-          <!-- Right: Product Grid 4 cột x 2 hàng -->
+          <!-- Right: Product Grid 2 cột x 2 hàng trên mobile, 4 cột trên desktop -->
           <div class="product-grid new-shelf-grid" id="new-products-grid">
             <ProductGrid
-              :items="newProducts"
+              :items="visibleNewProducts"
               :loading="productsLoading"
               @open="actions.openDetail"
               @wish="actions.toggleWish"
               @add="actions.addToCart"
             />
           </div>
+          <button
+            v-if="isMobile && newProducts.length > 4 && !showMoreNew"
+            class="shelf-see-more"
+            @click="toggleShowMoreNew"
+          >
+            Xem thêm … ({{ newProducts.length - 4 }})
+          </button>
         </div>
       </div>
     </section>

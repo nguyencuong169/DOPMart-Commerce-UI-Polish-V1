@@ -1,45 +1,112 @@
 <script setup lang="ts">
-import { computed, ref, onBeforeUnmount } from 'vue';
-import type { Product } from '../types';
-import { commerce } from '../stores/commerce';
-import { makeProductSvgDataUrl } from '../utils/productArtwork';
-const props = defineProps<{product: Product; loading?: boolean}>();
-const emit = defineEmits<{open:[id:string]; wish:[id:string]; add:[id:string,qty:number]}>();
+import { computed, ref, onBeforeUnmount } from "vue";
+import type { Product } from "../types";
+import { commerce } from "../stores/commerce";
+import { makeProductSvgDataUrl } from "../utils/productArtwork";
+const props = defineProps<{ product: Product; loading?: boolean }>();
+const emit = defineEmits<{
+  open: [id: string];
+  wish: [id: string];
+  add: [id: string, qty: number];
+}>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
-const badgePill = computed(() => props.product.badge && /sale|^-/i.test(props.product.badge) ? 'pill-sale' : 'pill-new');
-const added = ref(false); let timer: ReturnType<typeof setTimeout> | undefined;
-import PriceDisplay from './common/PriceDisplay.vue';
-function add(){ emit('add',props.product.id,1); added.value=true; clearTimeout(timer); timer=setTimeout(()=>added.value=false,650); }
-onBeforeUnmount(()=>clearTimeout(timer));
+const badgePill = computed(() =>
+  props.product.badge && /sale|^-/i.test(props.product.badge)
+    ? "pill-sale"
+    : "pill-new",
+);
+const added = ref(false);
+let timer: ReturnType<typeof setTimeout> | undefined;
+import PriceDisplay from "./common/PriceDisplay.vue";
+function add() {
+  emit("add", props.product.id, 1);
+  added.value = true;
+  clearTimeout(timer);
+  timer = setTimeout(() => (added.value = false), 650);
+}
+onBeforeUnmount(() => clearTimeout(timer));
 </script>
 <template>
-<article class="product-card" :class="{loading: props.loading}" tabindex="0" @click="emit('open',product.id)" @keydown.enter.self="emit('open',product.id)">
-  <div class="product-top">
-<span v-if="product.badge === 'Bán chạy' || product.isFeatured" class="badge-pill badge-hot" title="Bán chạy">
-  HOT
-</span>
-<span v-else-if="product.isNew" class="badge-pill badge-new" title="Mới">
-  NEW
-</span>
-<span v-else-if="product.badge" :class="badgePill" title="{{product.badge}}">{{product.badge}}</span>
-    <button type="button" class="wish-btn" :class="{active:favorite}" :aria-pressed="favorite" aria-label="Yêu thích" @click.stop="emit('wish',product.id)">
-      <svg width="17" height="17" viewBox="0 0 24 24" :fill="favorite?'currentColor':'none'" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-    </button>
-  </div>
-  <div class="product-media">
-    <div v-if="props.loading" class="skeleton-img"></div>
-    <img v-else class="product-img" :alt="product.name" :src="makeProductSvgDataUrl(product.artType)" loading="lazy" />
-  </div>
-  <div class="product-size-tag">{{ product.unit || '' }}</div>
-  <div class="product-title" :title="product.name">{{product.name}}</div>
-  <div class="product-bottom">
-    <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>
-    <button type="button" class="cart-add-btn" :class="{added}" aria-label="Thêm vào giỏ" @click.stop="add">
-      <svg v-if="added" class="added-icon" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-      <svg v-else viewBox="0 0 24 24"><circle cx="9" cy="21" r="1.1"/><circle cx="20" cy="21" r="1.1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-    </button>
-  </div>
-</article>
+  <article
+    class="product-card"
+    :class="{ loading: props.loading }"
+    tabindex="0"
+    @click="emit('open', product.id)"
+    @keydown.enter.self="emit('open', product.id)"
+  >
+    <div class="product-top">
+      <span
+        v-if="product.badge === 'Bán chạy' || product.isFeatured"
+        class="badge-pill badge-hot"
+        title="Bán chạy"
+      >
+        HOT
+      </span>
+      <span v-else-if="product.isNew" class="badge-pill badge-new" title="Mới">
+        NEW
+      </span>
+      <span
+        v-else-if="product.badge"
+        :class="badgePill"
+        title="{{product.badge}}"
+        >{{ product.badge }}</span
+      >
+      <button
+        type="button"
+        class="wish-btn"
+        :class="{ active: favorite }"
+        :aria-pressed="favorite"
+        aria-label="Yêu thích"
+        @click.stop="emit('wish', product.id)"
+      >
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          :fill="favorite ? 'currentColor' : 'none'"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path
+            d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
+          />
+        </svg>
+      </button>
+    </div>
+    <div class="product-media">
+      <div v-if="props.loading" class="skeleton-img"></div>
+      <img
+        v-else
+        class="product-img"
+        :alt="product.name"
+        :src="makeProductSvgDataUrl(product.artType)"
+        loading="lazy"
+      />
+    </div>
+    <div class="product-size-tag">{{ product.unit || "" }}</div>
+    <div class="product-title" :title="product.name">{{ product.name }}</div>
+    <div class="product-bottom">
+      <PriceDisplay :price="product.price" :old-price="product.oldPrice" />
+      <button
+        type="button"
+        class="cart-add-btn"
+        :class="{ added }"
+        aria-label="Thêm vào giỏ"
+        @click.stop="add"
+      >
+        <svg v-if="added" class="added-icon" viewBox="0 0 24 24">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        <svg v-else viewBox="0 0 24 24">
+          <circle cx="9" cy="21" r="1.1" />
+          <circle cx="20" cy="21" r="1.1" />
+          <path
+            d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"
+          />
+        </svg>
+      </button>
+    </div>
+  </article>
 </template>
 
 <style scoped>
@@ -53,14 +120,17 @@ onBeforeUnmount(()=>clearTimeout(timer));
   justify-content: space-between;
   gap: var(--space-2);
   cursor: pointer;
-  box-shadow: var(--shadow-card);
-  transition: transform var(--motion-normal) var(--ease-out), border-color var(--motion-normal) var(--ease-out), box-shadow var(--motion-normal) var(--ease-out);
+  box-shadow: 0 4px 16px -2px rgba(23, 20, 13, 0.08);
+  transition:
+    transform var(--motion-normal) var(--ease-out),
+    border-color var(--motion-normal) var(--ease-out),
+    box-shadow var(--motion-normal) var(--ease-out);
 }
 
 .product-card:hover {
   transform: translateY(-2px);
   border-color: var(--primary);
-  box-shadow: var(--shadow-card-hover);
+  box-shadow: 0 10px 28px -4px rgba(23, 20, 13, 0.12);
 }
 
 .product-card.loading {
@@ -75,7 +145,8 @@ onBeforeUnmount(()=>clearTimeout(timer));
   min-height: var(--space-6);
 }
 
-.pill-new, .pill-sale {
+.pill-new,
+.pill-sale {
   font-size: var(--pill-font-size);
   font-weight: 700;
   padding: var(--pill-padding);
@@ -129,7 +200,10 @@ onBeforeUnmount(()=>clearTimeout(timer));
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
 }
 
 .wish-btn:hover {
@@ -177,25 +251,25 @@ onBeforeUnmount(()=>clearTimeout(timer));
   transform: scale(1.05);
 }
 
-    .product-size-tag {
-      font-size: var(--text-sm);
-      font-weight: 600;
-      color: var(--text-tertiary);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
+.product-size-tag {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
 
-    .product-title {
-      font-size: var(--text-base);
-      font-weight: 600;
-      color: var(--text-primary);
-      line-height: 1.35;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      min-height: calc(var(--text-base) * 1.35 * 2);
-    }
+.product-title {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: calc(var(--text-base) * 1.35 * 2);
+}
 
 .product-bottom {
   display: flex;
@@ -210,12 +284,12 @@ onBeforeUnmount(()=>clearTimeout(timer));
   flex-direction: column;
 }
 
-    .price-now {
-      font-size: var(--text-lg);
-      font-weight: 700;
-      color: var(--primary);
-      font-variant-numeric: tabular-nums;
-    }
+.price-now {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
 
 .price-was {
   font-size: var(--text-xs);
@@ -235,7 +309,9 @@ onBeforeUnmount(()=>clearTimeout(timer));
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+  transition:
+    background-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
 }
 
 .cart-add-btn:hover {
@@ -268,13 +344,24 @@ onBeforeUnmount(()=>clearTimeout(timer));
 }
 
 @keyframes pulse {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 0.8; }
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.8;
+  }
 }
 
 @keyframes tick {
-  0% { transform: scale(1) rotate(0); }
-  50% { transform: scale(1.2) rotate(180deg); }
-  100% { transform: scale(1) rotate(360deg); }
+  0% {
+    transform: scale(1) rotate(0);
+  }
+  50% {
+    transform: scale(1.2) rotate(180deg);
+  }
+  100% {
+    transform: scale(1) rotate(360deg);
+  }
 }
 </style>
