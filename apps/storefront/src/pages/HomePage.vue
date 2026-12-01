@@ -279,7 +279,6 @@ async function loadHome() {
             <div class="combo-card-body">
               <div class="combo-card-header">
                 <span class="combo-card-badge">{{ c.badge }}</span>
-                <span class="combo-card-tag">Combo</span>
               </div>
               <div class="combo-card-name">{{ c.name }}</div>
               <div class="combo-card-media">
@@ -293,9 +292,14 @@ async function loadHome() {
                 <div v-if="c.oldPrice" class="combo-card-price-was">{{ formatMoney(c.oldPrice) }}</div>
                 <div class="combo-card-price-now">{{ formatMoney(c.price) }}</div>
               </div>
-              <button class="combo-card-cta" @click.stop="actions.addToCart(c.id, 1)">
-                Thêm vào giỏ →
+              <button class="combo-card-cta" @click.stop="actions.addToCart(c.id, 1)" aria-label="Thêm vào giỏ">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <circle cx="9" cy="21" r="1.1"></circle>
+                  <circle cx="20" cy="21" r="1.1"></circle>
+                  <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                </svg>
               </button>
+              <div class="combo-card-corner"></div>
             </div>
           </article>
         </div>
