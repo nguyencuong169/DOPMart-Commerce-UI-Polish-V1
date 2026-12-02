@@ -895,7 +895,10 @@
     }
 
     .combo-card-media {
-      flex: 1;
+      flex: 0 0 auto;
+      width: 100%;
+      max-width: 210px;
+      height: 130px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -903,13 +906,11 @@
       border-radius: var(--radius-sm);
       background: rgba(255, 255, 255, 0.12);
       margin-bottom: var(--space-3);
-      min-height: 150px;
     }
 
     .combo-card-img {
       width: 100%;
-      height: auto;
-      max-height: 150px;
+      height: 100%;
       object-fit: contain;
       display: block;
       filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.25));
