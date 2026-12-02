@@ -119,6 +119,7 @@ onBeforeUnmount(() => clearTimeout(timer));
   flex-direction: column;
   justify-content: space-between;
   gap: var(--space-2);
+  min-width: 0;
   cursor: pointer;
   box-shadow: 0 4px 16px -2px rgba(23, 20, 13, 0.08);
   transition:
