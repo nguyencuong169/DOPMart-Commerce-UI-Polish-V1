@@ -38,7 +38,9 @@ function pick(id: string) {
   dealsState.category = id;
   actions.scrollToSection('deals-hot-shelf');
 }
-</script><template><section aria-label="Ưu đãi và khuyến mãi DOP Mart" class="deals-view active" id="deals-view" lang="vi">
+</script>
+
+<template><section aria-label="Ưu đãi và khuyến mãi DOP Mart" class="deals-view active" id="deals-view" lang="vi">
   <!-- Skip link for keyboard users -->
   <a href="#deals-view" class="skip-link">Bỏ qua nội dung chính</a>
 
