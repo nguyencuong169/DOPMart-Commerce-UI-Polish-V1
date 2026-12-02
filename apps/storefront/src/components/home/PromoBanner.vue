@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { actions } from "../../runtime/storefront";
 const { openCollection } = actions;
+const props = defineProps<{ loading?: boolean }>();
 </script>
 <template>
   <section class="section-block" id="promo-banners">
     <div class="container">
-      <div class="promo-grid">
+      <div v-if="props.loading" class="promo-skeleton">
+        <div class="skeleton-row skeleton-promo"></div>
+        <div class="skeleton-row skeleton-promo"></div>
+      </div>
+      <div v-else class="promo-grid">
         <div class="promo-card red">
           <div>
             <h3 class="promo-title">Combo<br />Tiết Kiệm</h3>
@@ -107,11 +112,16 @@ const { openCollection } = actions;
   color: var(--primary);
 }
 
-.promo-card.red .promo-cta:hover {
+.promo-card.red .promo-cta:hover,
+.promo-card.red .promo-cta:focus-visible {
   background-color: var(--color-accent-tint);
   color: var(--primary);
   transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(23, 20, 13, 0.14);
+}
+.promo-card.red .promo-cta:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 /* Nút trên nền cream (Ưu đãi tuần này) giữ nguyên tone nhẹ */

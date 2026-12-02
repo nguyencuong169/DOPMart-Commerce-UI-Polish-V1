@@ -4,13 +4,18 @@ import {HERO_SLIDES} from '../../data/homeData';
 import {checkoutState} from '../../stores/commerce';
 import {actions} from '../../runtime/storefront';
 import Basket from './BasketArtwork.vue'; import Combo from './ComboArtwork.vue'; import Brand from './BrandArtwork.vue'; import Delivery from './DeliveryArtwork.vue';
+const props = defineProps<{ loading?: boolean }>();
 const artwork=[Basket,Combo,Brand,Delivery]; const index=ref(0); const slide=computed(()=>HERO_SLIDES[index.value]!); const plain=(s:string)=>s.replace(/<[^>]+>/g,'');
 function primary(){if(index.value===0)actions.scrollToSection('new-shelf');else if(index.value===1)actions.openCollection('Combo Tiết Kiệm','combo');else actions.switchView('catalog');}
 function secondary(){if(index.value<2)actions.switchView('deals');else if(index.value===2)actions.switchView('account','overview');else actions.switchView('orders');}
 let timer:ReturnType<typeof setInterval>; onMounted(()=>{timer=setInterval(()=>{if(checkoutState.view==='storefront')index.value=(index.value+1)%HERO_SLIDES.length},5500)});onUnmounted(()=>clearInterval(timer));
 </script><template><section class="hero-section" id="hero-section" :style="{background: slide.bg}">
   <div class="container">
-    <div class="hero-grid">
+    <div v-if="props.loading" class="hero-skeleton">
+      <div class="skeleton-row skeleton-hero"></div>
+      <div class="skeleton-row skeleton-category"></div>
+    </div>
+    <div v-else class="hero-grid">
       <div id="hero-copy-slot" class="hero-enter hero-enter-2">
         <div class="hero-announce hero-enter hero-enter-1">
           <span class="announce-badge">DOP&nbsp;Mart</span>

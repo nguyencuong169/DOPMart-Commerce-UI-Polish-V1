@@ -1,0 +1,80 @@
+/* ============================================================
+   DESIGN TOKENS — CYBER POS RECEIPT (DOP Mart Admin)
+   ============================================================ */
+:root {
+  /* Fonts */
+  --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Background & surface (dark POS terminal) */
+  --bg-pos: #090C10;
+  --surface-pos: #10151D;
+  --surface-elev: #151C27;
+  --surface-pill: #1A2331;
+
+  /* Crisp & dashed borders (receipt-ticket edges) */
+  --line-crisp: #2A3546;
+  --line-bright: #3F4E66;
+  --line-neon: rgba(74, 222, 128, 0.28);
+  --line-neon-hover: rgba(74, 222, 128, 0.64);
+  --line-neon-border: rgba(74, 222, 128, 0.42);
+  --line-amber: rgba(251, 191, 36, 0.28);
+  --line-amber-hover: rgba(251, 191, 36, 0.64);
+  --line-amber-border: rgba(251, 191, 36, 0.44);
+  --line-coral: rgba(255, 107, 87, 0.28);
+  --line-coral-hover: rgba(255, 107, 87, 0.64);
+  --line-coral-border: rgba(255, 107, 87, 0.44);
+  --line-sky: rgba(56, 189, 248, 0.28);
+  --line-sky-hover: rgba(56, 189, 248, 0.64);
+  --line-sky-border: rgba(56, 189, 248, 0.42);
+
+  /* Text — high contrast on dark */
+  --text-ink: #FFFFFF;
+  --text-sub: #D8E1F0;
+  --text-dim: #9AA7BD;
+
+  /* Signal colors */
+  --neon: #4ADE80;
+  --neon-soft: rgba(74, 222, 128, 0.14);
+  --amber: #FBBF24;
+  --amber-soft: rgba(251, 191, 36, 0.14);
+  --coral: #FF6B57;
+  --coral-soft: rgba(255, 107, 87, 0.14);
+  --sky: #38BDF8;
+  --sky-soft: rgba(56, 189, 248, 0.14);
+
+  /* Category donut colors */
+  --cat-drink: #4ADE80;
+  --cat-snack: #38BDF8;
+  --cat-noodle: #FBBF24;
+  --cat-sweet: #FF6B57;
+  --cat-dry: #C084FC;
+  --cat-combo: #E2E8F0;
+
+  /* Safe area insets (mobile) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Type scale */
+  --fs-2xl: 24px;
+  --fs-xl: 22px;
+  --fs-lg: 15px;
+  --fs-md: 14px;
+  --fs-sm: 13px;
+  --fs-xs: 12px;
+  --fs-2xs: 11px;
+
+  /* Layout dimensions */
+  --sidebar-w: 248px;
+  --sidebar-rail-w: 74px;
+  --bottom-nav-h: 66px;
+
+  /* Z-index stack */
+  --z-topbar: 22;
+  --z-sidebar: 30;
+  --z-bottom-nav: 45;
+  --z-backdrop: 55;
+  --z-overlay: 65;
+  --z-modal: 70;
+  --z-toast: 85;
+}

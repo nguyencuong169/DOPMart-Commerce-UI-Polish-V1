@@ -82,10 +82,10 @@ async function loadHome() {
     <!-- Main content (revealed once the initial load completes) -->
     <div v-if="!productsLoading">
       <!-- 3. Editorial 2-Column Hero Banner -->
-      <HeroBanner />
+      <HeroBanner :loading="productsLoading" />
 
       <!-- 4. Category navigation row — core navigation, moved directly under hero -->
-      <CategoryBar />
+      <CategoryBar :loading="productsLoading" />
 
       <!-- 5. Promo Carousel (replaces 3 stacked banners) -->
       <PromoCarousel />
@@ -198,7 +198,7 @@ async function loadHome() {
     </section>
 
     <!-- 6. Dual Promo Banners -->
-    <PromoBanner />
+    <PromoBanner :loading="productsLoading" />
 
     <!-- 7. 'Được chọn nhiều nhất' Shelf -->
     <section

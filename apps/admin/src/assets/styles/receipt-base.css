@@ -1,0 +1,143 @@
+/* ============================================================
+   RECEIPT BASE — Viền biên lai (.receipt-ticket) & tiện ích chung
+   ============================================================ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  width: 100%;
+  max-width: 100%;
+  background-color: var(--bg-pos) !important;
+  background-image: radial-gradient(#1B2330 1px, transparent 1px) !important;
+  background-size: 18px 18px !important;
+  color: var(--text-sub) !important;
+  font-family: var(--font-sans) !important;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  overflow-x: hidden !important;
+}
+
+.mono,
+.tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* Receipt ticket — cạnh trái 4px solid, 3 cạnh còn lại 1.5px dashed */
+.receipt-ticket {
+  background: rgba(16, 21, 29, 0.96);
+  border-top: 1.5px dashed var(--line-neon);
+  border-right: 1.5px dashed var(--line-neon);
+  border-bottom: 1.5px dashed var(--line-neon);
+  border-left: 4px solid var(--neon);
+  border-radius: 11px;
+  padding: 15px 18px;
+  min-width: 0;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.receipt-ticket:hover {
+  transform: translateY(-2px);
+  border-top-color: var(--line-neon-hover);
+  border-right-color: var(--line-neon-hover);
+  border-bottom-color: var(--line-neon-hover);
+}
+
+/* Tone variants */
+.receipt-ticket--amber {
+  border-top-color: var(--line-amber);
+  border-right-color: var(--line-amber);
+  border-bottom-color: var(--line-amber);
+  border-left-color: var(--amber);
+}
+.receipt-ticket--amber:hover {
+  border-top-color: var(--line-amber-hover);
+  border-right-color: var(--line-amber-hover);
+  border-bottom-color: var(--line-amber-hover);
+}
+
+.receipt-ticket--coral {
+  border-top-color: var(--line-coral);
+  border-right-color: var(--line-coral);
+  border-bottom-color: var(--line-coral);
+  border-left-color: var(--coral);
+}
+.receipt-ticket--coral:hover {
+  border-top-color: var(--line-coral-hover);
+  border-right-color: var(--line-coral-hover);
+  border-bottom-color: var(--line-coral-hover);
+}
+
+.receipt-ticket--sky {
+  border-top-color: var(--line-sky);
+  border-right-color: var(--line-sky);
+  border-bottom-color: var(--line-sky);
+  border-left-color: var(--sky);
+}
+.receipt-ticket--sky:hover {
+  border-top-color: var(--line-sky-hover);
+  border-right-color: var(--line-sky-hover);
+  border-bottom-color: var(--line-sky-hover);
+}
+
+.receipt-ticket--fit {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 340px;
+}
+
+.receipt-ticket--clickable {
+  cursor: pointer;
+}
+
+/* Tag chips */
+.tag-pos {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 5px;
+  display: inline-block;
+}
+.tag-pos--neon {
+  background: var(--neon-soft);
+  color: var(--neon);
+  border: 1px solid var(--line-neon-border);
+}
+.tag-pos--amber {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border: 1px solid var(--line-amber-border);
+}
+.tag-pos--coral {
+  background: var(--coral-soft);
+  color: var(--coral);
+  border: 1px solid var(--line-coral-border);
+}
+.tag-pos--sky {
+  background: var(--sky-soft);
+  color: var(--sky);
+  border: 1px solid var(--line-sky-border);
+}
+
+/* Utility: hide on small */
+.pos-hide-sm {
+  display: none !important;
+}

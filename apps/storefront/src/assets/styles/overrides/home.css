@@ -1175,7 +1175,7 @@
 
     .cat-deal-discount {
       font-size: var(--text-base);
-      font-weight: 900;
+      font-weight: 800;
       color: var(--text-secondary);
       line-height: 1.2;
       margin-top: var(--space-0-5);
@@ -1357,9 +1357,24 @@
       background: var(--surface-sunken);
       animation: pulse 1.5s ease-in-out infinite;
     }
-    .skeleton-hero { height: 420px; }
-    .skeleton-category { height: 120px; }
-    .skeleton-promo { height: 190px; }
+.skeleton-hero { height: 420px; }
+.skeleton-category { height: 120px; }
+.skeleton-promo { height: 190px; }
+.hero-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6) 0;
+}
+.category-skeleton {
+  padding: var(--space-4) 0;
+}
+.promo-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+}
     .skeleton-shelf { height: 340px; }
     @keyframes pulse {
       0%, 100% { opacity: 0.5; }

@@ -173,7 +173,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 .wish-btn {
   width: var(--wish-btn-size);
   height: var(--wish-btn-size);
-  border-radius: 50%;
+  border-radius: var(--cart-btn-radius);
   border: none;
   background-color: rgba(255, 255, 255, 0.6);
   color: var(--text-secondary);
