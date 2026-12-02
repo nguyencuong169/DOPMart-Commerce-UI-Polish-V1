@@ -271,144 +271,172 @@
       }
     }
 
-    .combo-deal-card {
+    /* ── Combo Deals: unified red cards matching HomePage ── */
+    #deals-view .combo-card {
       position: relative;
       background: var(--error);
-      border: none;
       border-radius: var(--radius-card);
-      padding: var(--space-4);
+      padding: var(--space-5);
+      min-height: 260px;
       display: flex;
-      gap: var(--space-3);
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
       box-shadow: var(--shadow-card-hover);
       cursor: pointer;
-      color: #fff;
       transition: transform var(--motion-normal) var(--ease-out),
         box-shadow var(--motion-normal) var(--ease-out);
+      color: #fff;
     }
 
-    @media (hover: hover) and (pointer: fine) {
-      .combo-deal-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 14px 32px rgba(217, 67, 63, 0.25);
-      }
+    #deals-view .combo-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 14px 32px rgba(217, 67, 63, 0.25);
     }
 
-    .combo-deal-card:focus-visible {
+    #deals-view .combo-card:focus-visible {
       outline: 2px solid var(--primary);
       outline-offset: 2px;
       border-radius: var(--radius-sm);
     }
 
-    .combo-deal-card:active {
+    #deals-view .combo-card:active {
       transform: scale(0.98);
     }
 
-    .combo-deal-card .cart-add-btn {
-      position: absolute;
-      top: var(--space-2);
-      right: var(--space-2);
-      width: var(--cart-btn-size);
-      height: var(--cart-btn-size);
-      border-radius: 50%;
-      background: #fff;
-      color: var(--error);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      z-index: 2;
-      transition: background-color var(--motion-base) var(--ease-out),
-        transform var(--motion-base) var(--ease-out);
-    }
-
-    .combo-deal-card .cart-add-btn:hover {
-      background: var(--primary-tint);
-      color: var(--primary);
-      transform: scale(1.04);
-    }
-
-    .combo-media-box {
+    #deals-view .combo-card-body {
       position: relative;
-      width: 110px;
-      height: 110px;
-      border-radius: var(--radius-sm);
-      background: rgba(255, 255, 255, 0.12);
       display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      overflow: hidden;
+      flex-direction: column;
+      gap: var(--space-2);
     }
 
-    .combo-img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
-      max-height: 100%;
-      user-drag: none;
-      -webkit-user-drag: none;
-      pointer-events: none;
-      outline: 1px solid oklch(0 0 0 / 0.1);
-    }
-
-    .combo-discount-tag {
+    #deals-view .combo-card-badge {
       position: absolute;
-      top: var(--space-1);
-      left: var(--space-1);
+      top: var(--space-3);
+      left: var(--space-3);
       font-size: var(--text-xs);
       font-weight: 800;
-      color: #fff;
-      background-color: rgba(255, 255, 255, 0.15);
+      background: #fff;
+      color: var(--error);
       padding: var(--space-0-25) var(--space-1);
       border-radius: var(--radius-sm);
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
       letter-spacing: 0.05em;
     }
 
-    .combo-info {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-
-    .combo-name {
-      font-size: var(--text-base);
+    #deals-view .combo-card-name {
+      font-family: var(--font-heading);
+      font-size: var(--text-lg);
       font-weight: 800;
+      line-height: 1.25;
+      margin: 0 0 var(--space-3) 0;
       color: #fff;
-      line-height: 1.3;
-      margin: 0 0 var(--space-2) 0;
-      text-wrap: balance;
       letter-spacing: -0.01em;
     }
 
-    .combo-price-row {
+    #deals-view .combo-card-media {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.12);
+      margin-bottom: var(--space-3);
+      min-height: 150px;
+    }
+
+    #deals-view .combo-card-img {
+      width: 100%;
+      height: auto;
+      max-height: 150px;
+      object-fit: contain;
+      display: block;
+      filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.25));
+    }
+
+    #deals-view .combo-card-price-row {
       display: flex;
       align-items: baseline;
       gap: var(--space-1);
+      margin-bottom: var(--space-3);
     }
 
-    .combo-price-row > div {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .price-was {
+    #deals-view .combo-card-price-was {
       font-size: var(--text-xs);
-      color: rgba(255, 255, 255, 0.65);
-      line-height: 1.2;
+      color: rgba(255, 255, 255, 0.75);
+      text-decoration: line-through;
+      font-variant-numeric: tabular-nums;
     }
 
-    .price-now {
-      font-size: var(--text-lg);
+    #deals-view .combo-card-price-now {
+      font-family: var(--font-heading);
+      font-size: var(--text-2xl);
       font-weight: 800;
       color: #fff;
-      line-height: 1.2;
       font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    #deals-view .combo-card-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1);
+      background: #fff;
+      color: var(--error);
+      font-weight: 800;
+      font-size: var(--text-sm);
+      padding: var(--space-1-5) var(--space-4);
+      border-radius: var(--radius-pill);
+      border: none;
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-out),
+        transform var(--motion-fast) var(--ease-out);
+      align-self: flex-start;
+      margin-top: auto;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    }
+
+    #deals-view .combo-card-cta:hover {
+      background: var(--primary-tint);
+      color: var(--primary);
+      transform: translateX(4px);
+    }
+
+    #deals-view .combo-card-cta svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* ── Corner arc (bottom-right) ── */
+    #deals-view .combo-card-corner {
+      position: absolute;
+      right: var(--space-3);
+      bottom: var(--space-3);
+      width: 44px;
+      height: 44px;
+      border-radius: 0 0 16px 0;
+      background: #fff;
+      box-shadow: inset -3px -3px 0 rgba(0,0,0,0.08);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    #deals-view .combo-card-corner::after {
+      content: "";
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #F59E0B;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
     }
 
     /* ── Category Deals ── */
@@ -536,7 +564,51 @@
     .cat-deal-card.mint { background: linear-gradient(145deg, #DCF6E8 0%, #C4EED8 100%); }
     .cat-deal-card.sky { background: linear-gradient(145deg, #DFEEFC 0%, #C8E0FA 100%); }
 
-    /* ── Filter Pills ── */
+    .deals-hero-brand,
+    .coupon-strip-title,
+    #deals-combos-heading,
+    #deals-category-heading,
+    #deals-hot-heading {
+      text-wrap: balance;
+    }
+
+    /* ── Hot shelf loading skeletons ── */
+    .hot-shelf-loading {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--space-3);
+    }
+
+    @media (max-width: 1023px) {
+      .hot-shelf-loading {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .loading-skeleton {
+      min-height: 260px;
+      background: var(--surface-sunken);
+      border-radius: var(--radius-card);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .hot-shelf-empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: var(--space-9) 0;
+      color: var(--text-secondary);
+    }
+
+    .empty-message {
+      font-size: var(--text-base);
+      font-weight: 600;
+      margin: 0;
+    }
     .deals-filter-pills {
       display: flex;
       align-items: center;

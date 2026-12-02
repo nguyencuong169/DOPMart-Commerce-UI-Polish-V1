@@ -1,4 +1,44 @@
-<script setup lang="ts">import {actions} from '../runtime/storefront';import {dealsState,hotItems,products,loadProducts} from '../stores/deals';import {vouchers as demoVouchers,catDealCards} from '../data/dealsData';import {cartCount} from '../stores/commerce';import ProductGrid from '../components/ProductGrid.vue';import VoucherCard from '../components/deals/VoucherCard.vue';import DealsFilter from '../components/deals/DealsFilter.vue';import DealsArtwork from '../components/deals/DealsArtwork.vue';import {formatMoney} from '../utils/formatMoney';import {makeProductSvgDataUrl} from '../utils/productArtwork';import {computed,ref,onMounted} from 'vue';import * as customer from '../services/customer';const vouchers=ref(demoVouchers);const comboDeals=computed(()=>products.filter(p=>p.category==='combo'));void loadProducts();onMounted(async()=>{if(customer.remote)try{const rows=await customer.request<{code:string;kind:string;value:number;minimum:number}[]>('/promotions');vouchers.value=rows.map(p=>({code:p.code,title:p.code,desc:`${p.kind==='percent'?p.value+'%':formatMoney(p.value)} · Đơn từ ${formatMoney(p.minimum)}`,amount:p.kind==='percent'?0:p.value,tone:'peach',icon:'🎟',iconBg:'#FAD8D2'}));}catch(e){/* keep demo vouchers when promotions API is unreachable */}});function pick(id:string){dealsState.category=id;actions.scrollToSection('deals-hot-shelf');}</script><template><section aria-label="Ưu đãi và khuyến mãi DOP Mart" class="deals-view active" id="deals-view" lang="vi">
+<script setup lang="ts">
+import { actions } from '../runtime/storefront';
+import { dealsState, hotItems, products, loadProducts, loading } from '../stores/deals';
+import { vouchers as demoVouchers, catDealCards } from '../data/dealsData';
+import { cartCount } from '../stores/commerce';
+import ProductGrid from '../components/ProductGrid.vue';
+import VoucherCard from '../components/deals/VoucherCard.vue';
+import DealsFilter from '../components/deals/DealsFilter.vue';
+import DealsArtwork from '../components/deals/DealsArtwork.vue';
+import { formatMoney } from '../utils/formatMoney';
+import { makeProductSvgDataUrl } from '../utils/productArtwork';
+import { computed, ref, onMounted } from 'vue';
+import * as customer from '../services/customer';
+
+const vouchers = ref(demoVouchers);
+const comboDeals = computed(() => products.filter(p => p.category === 'combo'));
+void loadProducts();
+
+onMounted(async () => {
+  if (customer.remote)
+    try {
+      const rows = await customer.request<{ code: string; kind: string; value: number; minimum: number }[]>('/promotions');
+      vouchers.value = rows.map(p => ({
+        code: p.code,
+        title: p.code,
+        desc: `${p.kind === 'percent' ? p.value + '%' : formatMoney(p.value)} · Đơn từ ${formatMoney(p.minimum)}`,
+        amount: p.kind === 'percent' ? 0 : p.value,
+        tone: 'peach',
+        icon: '🎟',
+        iconBg: '#FAD8D2',
+      }));
+    } catch (e) {
+      /* keep demo vouchers when promotions API is unreachable */
+    }
+});
+
+function pick(id: string) {
+  dealsState.category = id;
+  actions.scrollToSection('deals-hot-shelf');
+}
+</script><template><section aria-label="Ưu đãi và khuyến mãi DOP Mart" class="deals-view active" id="deals-view" lang="vi">
   <!-- Skip link for keyboard users -->
   <a href="#deals-view" class="skip-link">Bỏ qua nội dung chính</a>
 
@@ -83,26 +123,34 @@
       </div>
 
       <div class="combo-deals-grid" id="deals-combos-grid">
-        <article v-for="c in comboDeals" :key="c.id" class="combo-deal-card" @click="actions.openDetail(c.id)">
-          <button class="cart-add-btn" type="button" title="Thêm combo vào giỏ" @click.stop="actions.addToCart(c.id,1)">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <circle cx="9" cy="21" r="1.1"></circle>
-              <circle cx="20" cy="21" r="1.1"></circle>
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-            </svg>
-          </button>
-          <div class="combo-media-box">
-            <span class="combo-discount-tag">{{ c.badge }}</span>
-            <img :src="makeProductSvgDataUrl(c.artType)" :alt="c.name" class="combo-img" />
-          </div>
-          <div class="combo-info">
-            <div class="combo-name">{{ c.name }}</div>
-            <div class="combo-price-row">
-              <div>
-                <div class="price-was">{{ formatMoney(c.oldPrice) }}</div>
-                <div class="price-now">{{ formatMoney(c.price) }}</div>
-              </div>
+        <article
+          v-for="c in comboDeals"
+          :key="c.id"
+          class="combo-card"
+          @click="actions.openDetail(c.id)"
+        >
+          <div class="combo-card-body">
+            <div class="combo-card-badge">{{ c.badge }}</div>
+            <div class="combo-card-name">{{ c.name }}</div>
+            <div class="combo-card-media">
+              <img
+                :src="makeProductSvgDataUrl(c.artType)"
+                :alt="c.name"
+                class="combo-card-img"
+              />
             </div>
+            <div class="combo-card-price-row">
+              <div v-if="c.oldPrice" class="combo-card-price-was">{{ formatMoney(c.oldPrice) }}</div>
+              <div class="combo-card-price-now">{{ formatMoney(c.price) }}</div>
+            </div>
+            <button class="combo-card-cta" @click.stop="actions.addToCart(c.id, 1)" aria-label="Thêm vào giỏ">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="9" cy="21" r="1.1"></circle>
+                <circle cx="20" cy="21" r="1.1"></circle>
+                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+              </svg>
+            </button>
+            <div class="combo-card-corner"></div>
           </div>
         </article>
       </div>
@@ -156,7 +204,20 @@
 
       <DealsFilter v-model="dealsState.category"/>
 
-      <div id="deals-hot-grid" class="product-grid"><ProductGrid :items="hotItems" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/></div>
+      <div id="deals-hot-grid">
+        <div v-if="loading" class="hot-shelf-loading">
+          <div class="loading-skeleton"></div>
+          <div class="loading-skeleton"></div>
+          <div class="loading-skeleton"></div>
+          <div class="loading-skeleton"></div>
+        </div>
+        <div v-else-if="hotItems.length === 0" class="hot-shelf-empty">
+          <p class="empty-message">Hiện chưa có deal nào trong tuần.</p>
+        </div>
+        <div v-else class="product-grid">
+          <ProductGrid :items="hotItems" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/>
+        </div>
+      </div>
     </div>
-  </section></section>
+  </section>
 </template>
