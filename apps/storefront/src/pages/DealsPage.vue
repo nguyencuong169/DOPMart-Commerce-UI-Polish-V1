@@ -26,8 +26,8 @@ onMounted(async () => {
         desc: `${p.kind === 'percent' ? p.value + '%' : formatMoney(p.value)} · Đơn từ ${formatMoney(p.minimum)}`,
         amount: p.kind === 'percent' ? 0 : p.value,
         tone: 'peach',
-        icon: '🎟',
-        iconBg: '#FAD8D2',
+        icon: 'ticket',
+        iconBg: 'var(--primary-tint)',
       }));
     } catch (e) {
       /* keep demo vouchers when promotions API is unreachable */
@@ -40,7 +40,8 @@ function pick(id: string) {
 }
 </script>
 
-<template><section aria-label="Ưu đãi và khuyến mãi DOP Mart" class="deals-view active" id="deals-view" lang="vi">
+<template>
+  <section aria-label="Ưu đãi và khuyến mãi DOP Mart" class="deals-view active" id="deals-view" lang="vi">
   <!-- Skip link for keyboard users -->
   <a href="#deals-view" class="skip-link">Bỏ qua nội dung chính</a>
 
@@ -50,16 +51,14 @@ function pick(id: string) {
       <div class="deals-hero-grid">
         <div class="deals-hero-copy">
           <div class="deals-kicker">Ưu đãi đặc biệt</div>
-          <div>
-            <h1 class="deals-hero-brand" id="deals-hero-heading">
-              DOP&nbsp;Mart
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" focusable="false">
-                <line x1="4" y1="6" x2="14" y2="9"></line>
-                <line x1="6" y1="13" x2="17" y2="13"></line>
-                <line x1="4" y1="20" x2="14" y2="17"></line>
-              </svg>
-            </h1>
-          </div>
+          <h1 class="deals-hero-brand" id="deals-hero-heading">
+            DOP&nbsp;Mart
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" focusable="false">
+              <line x1="4" y1="6" x2="14" y2="9"></line>
+              <line x1="6" y1="13" x2="17" y2="13"></line>
+              <line x1="4" y1="20" x2="14" y2="17"></line>
+            </svg>
+          </h1>
           <span class="deals-slogan">Shop Happy. Live Colorful.</span>
           <p class="deals-hero-desc">
             Hàng ngàn ưu đãi, combo siêu hời mỗi tuần chỉ có tại DOP Mart!
@@ -139,6 +138,8 @@ function pick(id: string) {
                 :src="makeProductSvgDataUrl(c.artType)"
                 :alt="c.name"
                 class="combo-card-img"
+                width="160"
+                height="150"
               />
             </div>
             <div class="combo-card-price-row">
@@ -183,7 +184,7 @@ function pick(id: string) {
             <div class="cat-deal-title">{{ card.title }}</div>
           </div>
           <div class="cat-deal-art">
-            <img :src="makeProductSvgDataUrl(card.art)" :alt="card.title" class="cat-img" />
+            <img :src="makeProductSvgDataUrl(card.art)" :alt="card.title" class="cat-img" width="84" height="72" />
           </div>
           <span class="cat-deal-arrow">→</span>
         </div>
@@ -222,4 +223,5 @@ function pick(id: string) {
       </div>
     </div>
   </section>
+</section>
 </template>
