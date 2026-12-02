@@ -1,5 +1,5 @@
-    /* =========================================================
-       12. PROMOTIONS / DEALS VIEW — redesign
+/* =========================================================
+       12. PROMOTIONS / DEALS VIEW — reskin
        Visual hierarchy, responsive layout, accessibility,
        and design-system consistency.
        ========================================================= */
@@ -10,15 +10,21 @@
 
     .deals-view.active {
       display: block;
+      animation: fade-in var(--motion-normal) var(--ease-out);
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     /* ── Hero ── */
     .deals-hero {
       position: relative;
       background:
-        radial-gradient(circle at 6% 32%, rgba(255, 197, 49, 0.35) 0%, transparent 22%),
-        radial-gradient(circle at 95% 24%, rgba(255, 91, 87, 0.14) 0%, transparent 32%),
-        linear-gradient(125deg, #FFFDF8 0%, #FFF5E6 55%, #FFECE8 100%);
+        radial-gradient(ellipse at 5% 30%, rgba(255, 197, 49, 0.18) 0%, transparent 35%),
+        radial-gradient(ellipse at 95% 20%, rgba(255, 91, 87, 0.08) 0%, transparent 40%),
+        var(--surface-canvas);
       border-bottom: 1px solid var(--border-hairline);
       padding: var(--space-7) 0 var(--space-8);
       overflow: hidden;
@@ -48,6 +54,12 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-2-5);
+      animation: slide-up var(--motion-slow) var(--ease-out);
+    }
+
+    @keyframes slide-up {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .deals-kicker {
@@ -62,6 +74,7 @@
       font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
+      width: fit-content;
     }
 
     .deals-hero-brand {
@@ -90,6 +103,7 @@
       font-size: clamp(var(--text-sm), 3vw, var(--text-lg));
       line-height: 1.15;
       box-shadow: 0 8px 20px rgba(255, 91, 87, 0.25);
+      width: fit-content;
     }
 
     .deals-hero-desc {
@@ -110,6 +124,7 @@
       min-width: 0;
       display: flex;
       justify-content: center;
+      animation: fade-in var(--motion-page) var(--ease-out) 0.1s both;
     }
 
     /* ── Coupon Strip ── */
@@ -123,12 +138,14 @@
       display: grid;
       grid-template-columns: 1fr;
       gap: var(--space-4);
+      animation: slide-up var(--motion-slow) var(--ease-out) 0.1s both;
     }
 
     @media (min-width: 1024px) {
       .coupon-strip-card {
-        grid-template-columns: 240px repeat(3, 1fr);
+        grid-template-columns: 220px repeat(3, 1fr);
         gap: var(--space-5);
+        align-items: start;
       }
     }
 
@@ -138,10 +155,19 @@
       gap: var(--space-3);
     }
 
+    @media (min-width: 1024px) {
+      .coupon-strip-head {
+        flex-direction: column;
+        align-items: flex-start;
+        padding-top: var(--space-1);
+      }
+    }
+
     .coupon-strip-icon {
       width: 32px;
       height: 32px;
       flex-shrink: 0;
+      color: var(--primary);
     }
 
     .coupon-strip-title {
@@ -163,8 +189,17 @@
     /* Voucher strip — tickets stretch full width of their cell */
     .voucher-strip {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: var(--space-3);
+    }
+
+    @media (min-width: 1024px) {
+      .voucher-strip {
+        grid-column: 2 / -1;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--space-3);
+      }
     }
 
     .voucher-ticket {
@@ -175,16 +210,22 @@
       align-items: center;
       justify-content: space-between;
       gap: var(--space-3);
-      border: 1px dashed rgba(23, 20, 13, 0.14);
+      border: 1px dashed var(--border-hairline);
       width: 100%;
+      transition: border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
+    }
+
+    .voucher-ticket:hover {
+      border-color: var(--primary);
+      box-shadow: var(--shadow-card);
     }
 
     .voucher-ticket.peach {
-      background-color: #FDECE8;
+      background-color: var(--primary-tint);
     }
 
     .voucher-ticket.cream-yellow {
-      background-color: #FEF3D6;
+      background-color: var(--accent-soft);
     }
 
     .voucher-ticket.blush {
@@ -192,8 +233,8 @@
     }
 
     .voucher-icon-box {
-      width: 42px;
-      height: 42px;
+      width: 40px;
+      height: 40px;
       border-radius: var(--radius-sm);
       display: inline-flex;
       align-items: center;
@@ -225,8 +266,17 @@
       transform: translateY(-1px);
     }
 
+    .btn-save-code:active {
+      transform: scale(0.98);
+    }
+
     .btn-save-code.saved {
       background-color: var(--success);
+    }
+
+    .btn-save-code:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
     }
 
     .coupon-strip-empty {
@@ -271,10 +321,10 @@
       }
     }
 
-    /* ── Combo Deals: unified red cards matching HomePage ── */
+    /* ── Combo Deals: primary red cards (brand color) ── */
     #deals-view .combo-card {
       position: relative;
-      background: var(--error);
+      background: var(--primary);
       border-radius: var(--radius-card);
       padding: var(--space-5);
       min-height: 260px;
@@ -289,11 +339,11 @@
 
     #deals-view .combo-card:hover {
       transform: translateY(-4px);
-      box-shadow: 0 14px 32px rgba(217, 67, 63, 0.25);
+      box-shadow: 0 14px 32px rgba(255, 91, 87, 0.3);
     }
 
     #deals-view .combo-card:focus-visible {
-      outline: 2px solid var(--primary);
+      outline: 2px solid var(--accent);
       outline-offset: 2px;
       border-radius: var(--radius-sm);
     }
@@ -316,7 +366,7 @@
       font-size: var(--text-xs);
       font-weight: 800;
       background: #fff;
-      color: var(--error);
+      color: var(--primary);
       padding: var(--space-0-25) var(--space-1);
       border-radius: var(--radius-sm);
       box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
@@ -352,6 +402,11 @@
       object-fit: contain;
       display: block;
       filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.25));
+      transition: transform var(--motion-normal) var(--ease-out);
+    }
+
+    #deals-view .combo-card:hover .combo-card-img {
+      transform: scale(1.05);
     }
 
     #deals-view .combo-card-price-row {
@@ -383,7 +438,7 @@
       justify-content: center;
       gap: var(--space-1);
       background: #fff;
-      color: var(--error);
+      color: var(--primary);
       font-weight: 800;
       font-size: var(--text-sm);
       padding: var(--space-1-5) var(--space-4);
@@ -391,16 +446,26 @@
       border: none;
       cursor: pointer;
       transition: background-color var(--motion-fast) var(--ease-out),
-        transform var(--motion-fast) var(--ease-out);
+        transform var(--motion-fast) var(--ease-out),
+        color var(--motion-fast) var(--ease-out);
       align-self: flex-start;
       margin-top: auto;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
     }
 
     #deals-view .combo-card-cta:hover {
-      background: var(--primary-tint);
-      color: var(--primary);
+      background: var(--accent);
+      color: var(--text-inverse);
       transform: translateX(4px);
+    }
+
+    #deals-view .combo-card-cta:active {
+      transform: scale(0.96);
+    }
+
+    #deals-view .combo-card-cta:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
     #deals-view .combo-card-cta svg {
@@ -435,7 +500,7 @@
       width: 16px;
       height: 16px;
       border-radius: 50%;
-      background: #F59E0B;
+      background: var(--accent);
       box-shadow: 0 1px 2px rgba(0,0,0,0.1);
     }
 
@@ -471,7 +536,7 @@
       gap: var(--space-1-5);
       overflow: hidden;
       cursor: pointer;
-      border: 1px solid rgba(23, 20, 13, 0.05);
+      border: 1px solid var(--border-hairline);
       background-color: var(--bg-surface);
       box-shadow: var(--shadow-card);
       transition: transform var(--motion-base) var(--ease-out),
@@ -533,19 +598,19 @@
     }
 
     .cat-img {
-      width: auto;
+      width: 84px;
       height: 72px;
+      object-fit: contain;
       display: block;
-      filter: drop-shadow(0 8px 12px rgba(23, 20, 13, 0.12));
+      filter: drop-shadow(0 6px 12px rgba(23, 20, 13, 0.1));
       user-drag: none;
       -webkit-user-drag: none;
       pointer-events: none;
-      outline: 1px solid oklch(0 0 0 / 0.1);
     }
 
     .cat-deal-arrow {
-      width: 30px;
-      height: 30px;
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
       border: none;
       background-color: var(--bg-surface);
@@ -555,14 +620,24 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 3px 8px rgba(23, 20, 13, 0.08);
+      box-shadow: 0 2px 6px rgba(23, 20, 13, 0.08);
+      transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
+      align-self: flex-end;
+      margin-top: var(--space-1);
     }
 
-    .cat-deal-card.rose { background: linear-gradient(145deg, #FBE2DF 0%, #F7CFCB 100%); }
-    .cat-deal-card.gold { background: linear-gradient(145deg, #FEF0C7 0%, #FDE29C 100%); }
-    .cat-deal-card.lilac { background: linear-gradient(145deg, #EFE5FA 0%, #E1CFF6 100%); }
-    .cat-deal-card.mint { background: linear-gradient(145deg, #DCF6E8 0%, #C4EED8 100%); }
-    .cat-deal-card.sky { background: linear-gradient(145deg, #DFEEFC 0%, #C8E0FA 100%); }
+    .cat-deal-card:hover .cat-deal-arrow {
+      transform: translateX(3px);
+      background-color: var(--primary-tint);
+      color: var(--primary);
+    }
+
+    /* Subtle tint backgrounds instead of heavy gradients */
+    .cat-deal-card.rose { background: linear-gradient(180deg, var(--surface-canvas) 0%, var(--primary-tint) 100%); }
+    .cat-deal-card.gold { background: linear-gradient(180deg, var(--surface-canvas) 0%, var(--accent-soft) 100%); }
+    .cat-deal-card.lilac { background: linear-gradient(180deg, var(--surface-canvas) 0%, #F5F0FA 100%); }
+    .cat-deal-card.mint { background: linear-gradient(180deg, var(--surface-canvas) 0%, var(--pantry-green-soft) 100%); }
+    .cat-deal-card.sky { background: linear-gradient(180deg, var(--surface-canvas) 0%, #EFF6FF 100%); }
 
     .deals-hero-brand,
     .coupon-strip-title,
@@ -609,6 +684,7 @@
       font-weight: 600;
       margin: 0;
     }
+
     .deals-filter-pills {
       display: flex;
       align-items: center;
@@ -634,7 +710,10 @@
       font-weight: 600;
       white-space: nowrap;
       cursor: pointer;
-      transition: all var(--motion-base) var(--ease-out);
+      transition: border-color var(--motion-base) var(--ease-out),
+        box-shadow var(--motion-base) var(--ease-out),
+        background-color var(--motion-base) var(--ease-out),
+        color var(--motion-base) var(--ease-out);
     }
 
     .deal-filter-chip:hover {
@@ -648,21 +727,192 @@
       color: var(--bg-surface);
     }
 
+    .deal-filter-chip:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
     @media (prefers-reduced-motion: reduce) {
-      .combo-deal-card,
+      .deals-view.active,
+      .deals-hero-copy,
+      .deals-hero-visual,
+      .coupon-strip-card,
+      .combo-card,
       .cat-deal-card,
       .deal-filter-chip,
-      .btn-save-code {
-        transition: none !important;
+      .btn-save-code,
+      .combo-card-img,
+      .cat-deal-arrow {
         animation: none !important;
+        transition: none !important;
       }
-      .combo-deal-card:hover,
+      .combo-card:hover,
       .cat-deal-card:hover,
       .deal-filter-chip:hover,
-      .btn-save-code:hover {
+      .btn-save-code:hover,
+      .combo-card:hover .combo-card-img,
+      .cat-deal-card:hover .cat-deal-arrow {
         transform: none !important;
         box-shadow: none !important;
         background-color: inherit !important;
         color: inherit !important;
+        border-color: inherit !important;
       }
+    }
+
+    /* ── Section block spacing ── */
+    .section-block {
+      padding: var(--space-7) 0;
+    }
+
+    @media (min-width: 960px) {
+      .section-block {
+        padding: var(--space-9) 0;
+      }
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin-bottom: var(--space-5);
+      flex-wrap: wrap;
+    }
+
+    .section-head--end {
+      justify-content: space-between;
+    }
+
+    .section-head--wrap {
+      align-items: center;
+    }
+
+    .section-head--combo {
+      align-items: center;
+    }
+
+    .section-head-content {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+    }
+
+    .section-heading {
+      font-family: var(--font-heading);
+      font-size: var(--text-2xl);
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      margin: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .section-heading--icon svg {
+      flex-shrink: 0;
+      color: var(--primary);
+    }
+
+    .section-eyebrow {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .inline-link {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      cursor: pointer;
+      padding: var(--space-1) 0;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      transition: color var(--motion-fast) var(--ease-out);
+      white-space: nowrap;
+    }
+
+    .inline-link:hover {
+      color: var(--primary-hover);
+      text-decoration: underline;
+    }
+
+    .inline-link:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+      border-radius: var(--radius-xs);
+    }
+
+    /* ── Container ── */
+    .container {
+      max-width: var(--container-max-width);
+      margin: 0 auto;
+      padding: 0 var(--space-4);
+    }
+
+    @media (min-width: 768px) {
+      .container {
+        padding: 0 var(--space-6);
+      }
+    }
+
+    /* ── Skip link ── */
+    .skip-link {
+      position: absolute;
+      top: -100%;
+      left: var(--space-4);
+      padding: var(--space-2) var(--space-3);
+      background: var(--primary);
+      color: #fff;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      z-index: 100;
+      transition: top var(--motion-fast) var(--ease-out);
+    }
+
+    .skip-link:focus {
+      top: var(--space-4);
+    }
+
+    /* ── Button variants (local overrides) ── */
+    .btn-pill-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1-5);
+      height: 44px;
+      padding: 0 var(--space-5);
+      border-radius: var(--radius-pill);
+      border: none;
+      background-color: var(--primary);
+      color: var(--bg-surface);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--motion-base) var(--ease-out),
+        transform var(--motion-base) var(--ease-out),
+        box-shadow var(--motion-base) var(--ease-out);
+      box-shadow: 0 2px 8px rgba(255, 91, 87, 0.3);
+    }
+
+    .btn-pill-primary:hover {
+      background-color: var(--primary-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(255, 91, 87, 0.35);
+    }
+
+    .btn-pill-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-pill-primary:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
     }
