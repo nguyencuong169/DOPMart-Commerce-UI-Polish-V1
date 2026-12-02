@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
-import { remote, request } from "../services/customer";
+import { remote } from "../services/customer";
 import { actions } from "../runtime/storefront";
 import { products, loadProducts, categories, loadCategories } from "../stores/catalog";
 import { homeState, searchResults, loadHomeProducts } from "../stores/home";
 import ProductGrid from "../components/ProductGrid.vue";
 import HeroBanner from "../components/home/HeroBanner.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
+import PromoCarousel from "../components/home/PromoCarousel.vue";
 import PromoBanner from "../components/home/PromoBanner.vue";
 import { formatMoney } from "../utils/formatMoney";
 import { makeProductSvgDataUrl } from "../utils/productArtwork";
-type Banner = { id: string; title: string; image: string; href: string };
-const banners = ref<Banner[]>([]);
-const bannerError = ref(false);
 const productsLoading = ref(true);
 const loadError = ref<string | null>(null);
 const showMoreNew = ref(false);
@@ -57,14 +55,6 @@ async function loadHome() {
   productsLoading.value = true;
   try {
     await Promise.all([loadProducts(), loadCategories(), loadHomeProducts()]);
-    if (remote)
-      try {
-        banners.value = (
-          await request<{ banners: Banner[] }>("/homepage")
-        ).banners;
-      } catch {
-        bannerError.value = true;
-      }
   } catch (e) {
     loadError.value = e instanceof Error ? e.message : "Không tải được dữ liệu";
   } finally {
@@ -78,39 +68,27 @@ async function loadHome() {
     <a href="#storefront-view" class="skip-link">Bỏ qua nội dung chính</a>
 
     <div id="top" tabindex="-1"></div>
-    <!-- 3. Editorial 2-Column Hero Banner -->
-    <HeroBanner />
 
-    <!-- Store Promo Banners -->
-    <div
-      v-if="remote && banners.length"
-      class="container"
-      aria-labelledby="promo-banners-heading"
-    >
-      <h2 id="promo-banners-heading" class="visually-hidden">
-        Ưu đãi cửa hàng
-      </h2>
-      <div v-for="b in banners" :key="b.id">
-        <component
-          :is="b.href ? 'a' : 'div'"
-          :href="b.href || undefined"
-          :aria-label="b.title"
-          class="banner-link"
-        >
-          <img
-            :src="b.image"
-            :alt="b.title"
-            loading="lazy"
-            decoding="async"
-            style="width: 100%; height: auto; display: block"
-          />
-        </component>
-      </div>
+    <!-- Page-level loading skeleton while the first data fetch is in flight -->
+    <div v-if="productsLoading" class="page-loading" aria-hidden="true">
+      <div class="skeleton-row skeleton-hero"></div>
+      <div class="skeleton-row skeleton-category"></div>
+      <div class="skeleton-row skeleton-promo"></div>
+      <div class="skeleton-row skeleton-shelf"></div>
+      <div class="skeleton-row skeleton-shelf"></div>
+      <div class="skeleton-row skeleton-shelf"></div>
     </div>
 
-    <p v-if="bannerError" class="container" role="alert" aria-live="polite">
-      Chưa tải được banner.
-    </p>
+    <!-- Main content (revealed once the initial load completes) -->
+    <div v-if="!productsLoading">
+      <!-- 3. Editorial 2-Column Hero Banner -->
+      <HeroBanner />
+
+      <!-- 4. Category navigation row — core navigation, moved directly under hero -->
+      <CategoryBar />
+
+      <!-- 5. Promo Carousel (replaces 3 stacked banners) -->
+      <PromoCarousel />
 
     <div v-if="loadError && !productsLoading" class="load-error" role="alert" aria-live="assertive">
       <svg class="load-error__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -142,6 +120,9 @@ async function loadHome() {
           <ProductGrid
             :items="searchResults"
             :loading="productsLoading"
+            :empty-message="'Không tìm thấy sản phẩm phù hợp.'"
+            :empty-action-label="'Xóa tìm kiếm'"
+            @empty-action="clearSearch()"
             @open="actions.openDetail"
             @wish="actions.toggleWish"
             @add="actions.addToCart"
@@ -149,9 +130,6 @@ async function loadHome() {
         </div>
       </div>
     </section>
-
-    <!-- 4. 7-Item Horizontal Category Row -->
-    <CategoryBar />
 
     <!-- 5. 'Sản phẩm mới trên kệ' Editorial Intro + 4-Column Product Shelf -->
     <section
@@ -192,7 +170,7 @@ async function loadHome() {
               </button>
             </div>
             <p class="shelf-desc">
-              Cập nhật những sản phẩm vừa có tại DOP Mart.
+              Cập nhật những sản phẩm vừa có tại DOP&nbsp;Mart.
             </p>
           </div>
 
@@ -201,6 +179,8 @@ async function loadHome() {
             <ProductGrid
               :items="visibleNewProducts"
               :loading="productsLoading"
+              :empty-action-label="'Xem tất cả'"
+              @empty-action="openCollection('Sản phẩm mới trên kệ', 'new')"
               @open="actions.openDetail"
               @wish="actions.toggleWish"
               @add="actions.addToCart"
@@ -229,7 +209,6 @@ async function loadHome() {
       <div class="container">
         <div class="section-head">
           <h2 class="section-heading" id="featured-shelf-heading">
-            <span class="commerce-kicker">DOP BEST SELLER</span>
             Được chọn nhiều nhất
           </h2>
           <button
@@ -243,6 +222,8 @@ async function loadHome() {
           <ProductGrid
             :items="bestSellerProducts"
             :loading="productsLoading"
+            :empty-action-label="'Xem tất cả'"
+            @empty-action="openCollection('Được chọn nhiều nhất', 'featured')"
             @open="actions.openDetail"
             @wish="actions.toggleWish"
             @add="actions.addToCart"
@@ -256,7 +237,6 @@ async function loadHome() {
       <div class="container">
         <div class="section-head section-head--combo">
           <h2 class="section-heading" id="combo-shelf-heading">
-            <span class="commerce-kicker">DOP COMBO</span>
             Combo siêu tiết kiệm
           </h2>
           <button
@@ -294,11 +274,11 @@ async function loadHome() {
                   <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
                 </svg>
               </button>
-              <div class="combo-card-corner"></div>
             </div>
           </article>
         </div>
       </div>
     </section>
+    </div>
   </main>
 </template>

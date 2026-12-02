@@ -1,0 +1,126 @@
+# DOP Mart Design System — Quản lý sản phẩm & Kho hàng
+
+Tài liệu đặc tả hệ thống thiết kế (**Design System**) chuẩn hóa cho **DOP Mart Admin** (trọng tâm tại màn hình **Quản lý sản phẩm & Kho hàng** và áp dụng đồng bộ cho **Dashboard Tổng quan**, **Đơn hàng**, **Khách hàng**, **Báo cáo**), theo ngôn ngữ **Cyber POS Receipt** kết hợp khả năng tự động co giãn chiều cao và thao tác kho nhanh.
+
+---
+
+## 1. Triết lý & Đặc trưng Giao diện
+
+* **Định vị:** Trạm kiểm soát danh mục SKU, tồn kho và nhập hàng nhanh cho cửa hàng tiện lợi & ăn vặt **DOP Mart** (*"Small Money, Big Happy"*).
+* **Đặc điểm nhận diện chính:**
+  1. **Biên lai kỹ thuật số (`receipt-ticket` & `pos-alert-bar`):** Nền tối `#090C10` kết hợp lưới chấm kỹ thuật `18px`, cạnh trái `4px solid` theo ngữ cảnh và **3 cạnh còn lại (`top`, `right`, `bottom`) dùng `1.5px dashed`** chuyển đậm hơn khi hover.
+  2. **Nhận diện thị giác bằng hình ảnh SKU lớn:** Ảnh sản phẩm hiển thị `68×68px` trên bảng desktop, `64×64px` trên thẻ mobile và mở rộng chiếm không gian phía dưới trong **Right Panel** để nhân viên nhận diện nhanh mặt hàng.
+  3. **Tự động giãn chiều cao & Fit số dòng (`AUTO`):** Khu vực `[DANH_MUC_SAN_PHAM_VA_TON_KHO]` giãn lấp đầy phần chiều cao còn lại trong khung nhìn và tự tính số lượng SKU/trang phù hợp với chiều cao hiện tại (trừ khi người dùng chọn thủ công số SKU/trang).
+  4. **Thao tác kho & dữ liệu hàng loạt:** Hỗ trợ nhập bổ sung nhanh theo định mức đề xuất, bật/tắt trạng thái bán, xóa SKU, chỉnh sửa chi tiết trong **Right Panel**, và **Import / Edit hàng loạt qua CSV** có xem trước trước khi áp dụng.
+
+---
+
+## 2. Bảng Màu & Design Tokens
+
+### 2.1. Bề mặt & Nền (Surfaces)
+
+| Token | Giá trị | Vai trò sử dụng |
+| :--- | :--- | :--- |
+| `--bg-pos` | `#090C10` | Nền tổng thể không gian làm việc POS |
+| `--surface-pos` | `#10151D` | Bề mặt thẻ biên lai (`.receipt-ticket`), Right Panel, Modal CSV, Combobox |
+| `--surface-elev` | `#151C27` | Nút hành động, thẻ sản phẩm mobile, ô xem trước upload |
+| `--surface-pill` | `#1A2331` | Nhãn phím tắt `/`, pill phụ trợ |
+
+### 2.2. Đường viền & Viền nét đứt (Borders & Dashed Edges)
+
+| Token | Giá trị | Vai trò sử dụng |
+| :--- | :--- | :--- |
+| `--line-crisp` | `#2A3546` | Viền ô tìm kiếm, ô nhập liệu, đường phân cách bảng & thanh phân trang |
+| `--line-bright` | `#3F4E66` | Viền nút, khung ảnh sản phẩm, vạch phân tách sidebar |
+| `--line-neon` / `--line-neon-hover` | `rgba(74, 222, 128, 0.27)` → `0.62` | 3 cạnh viền nét đứt mặc định & hover của khối/thẻ tông xanh neon |
+| `--line-amber` / `--line-amber-hover` | `rgba(251, 191, 36, 0.28)` → `0.64` | 3 cạnh viền nét đứt mặc định & hover của khối/thẻ cảnh báo tồn thấp |
+| `--line-coral` / `--line-coral-hover` | `rgba(255, 107, 87, 0.28)` → `0.64` | 3 cạnh viền nét đứt mặc định & hover của thanh cảnh báo gấp / hết hàng |
+| `--line-sky` / `--line-sky-hover` | `rgba(56, 189, 248, 0.28)` → `0.62` | 3 cạnh viền nét đứt mặc định & hover của KPI giá trị tồn kho |
+
+### 2.3. Chữ & Màu trạng thái (Text & Semantic Colors)
+
+| Token | Giá trị | Vai trò sử dụng |
+| :--- | :--- | :--- |
+| `--text-ink` | `#FFFFFF` | Tên sản phẩm, số liệu KPI, giá bán, tiêu đề chính |
+| `--text-sub` | `#D8E1F0` | Nội dung bảng, nhãn trường form, mục điều hướng |
+| `--text-dim` | `#9AA7BD` | Mã SKU, phụ đề, số trang, chú thích |
+| `--neon` | `#4ADE80` | Nút hành động chính (`+ Thêm sản phẩm mới`, `+ Đăng ký SKU`), trạng thái `Đang bán`, nhập kho nhanh |
+| `--amber` | `#FBBF24` | Trạng thái `Tồn thấp (<50%)`, nút `+ Nhập mã cần gấp`, badge cảnh báo |
+| `--coral` | `#FF6B57` | Cảnh báo ưu tiên cao, `Hết hàng` / `Ngưng bán`, nút `Xóa`, badge số lượng cần nhập gấp |
+| `--sky` | `#38BDF8` | Badge danh mục sản phẩm, KPI giá trị tồn kho ước tính |
+
+---
+
+## 3. Typography & Thang Tỷ Lệ Chữ
+
+* **Font Sans:** `"Be Vietnam Pro"` (`500`, `600`, `700`, `800`) cho tiêu đề, tên sản phẩm, nhãn bộ lọc và form.
+* **Font Mono:** `"JetBrains Mono"` (`600`, `700`, `800`) kèm `font-variant-numeric: tabular-nums` (`tnum`) cho mã SKU, số liệu KPI, giá tiền, mức tồn kho (`stock / target`), phân trang và nội dung CSV.
+
+| Biến | Kích thước | Thành phần áp dụng |
+| :--- | :--- | :--- |
+| `--fs-2xl` | `24px` | Tiêu đề chính trang (`Quản lý sản phẩm & Kho hàng`, `Tổng quan vận hành DOP Mart`) |
+| `--fs-xl` | `22px` | Con số KPI lớn trên 4 thẻ chỉ số |
+| `--fs-lg` | `15px` | Tiêu đề khối `[DANH_MUC_SAN_PHAM_VA_TON_KHO]` và tiêu đề Right Panel / Modal |
+| `--fs-md` | `14px` | Cỡ chữ nền chuẩn, tên sản phẩm trong bảng/thẻ |
+| `--fs-sm` | `13px` | Ô tìm kiếm, ô nhập liệu form, nội dung bảng, mục điều hướng |
+| `--fs-xs` | `12px` | Nút `.pos-btn`, combobox `.pos-select`, thông tin phân trang, xem trước CSV |
+| `--fs-2xs` | `11px` | Mã `KPI_01 // SKU`, chip bộ lọc `.pos-chip`, nút thao tác `.act-btn`, nhãn Bottom Nav |
+
+---
+
+## 4. Navigation Bar & Điều Hướng Dùng Chung (Cross-Page Standard)
+
+Mọi trang trong hệ thống quản trị **DOP Mart** (**Dashboard Tổng quan**, **Quản lý sản phẩm & Kho hàng**, **Đơn hàng**, **Khách hàng**, **Báo cáo**) đều sử dụng **cùng một cấu trúc Navigation Bar** để giữ sự nhất quán khi chuyển đổi giữa các màn hình:
+
+### 4.1. Danh sách mục điều hướng chuẩn (`.pos-nav`)
+
+1. **Tổng quan** (`data-nav="Tổng quan"`) — màn hình tổng hợp doanh thu, đơn hàng và cảnh báo vận hành.
+2. **Sản phẩm & Kho** (`data-nav="Sản phẩm & Kho hàng"`) — danh mục SKU, tồn kho, nhập nhanh & CSV, kèm badge số lượng mã cần xử lý (`.nav-badge`).
+3. **Đơn hàng** (`data-nav="Đơn hàng"`) — theo dõi và duyệt/hoàn tất hóa đơn tại quầy/app.
+4. **Khách hàng** (`data-nav="Khách hàng"`) — danh sách & lịch sử mua hàng của khách.
+5. **Báo cáo** (`data-nav="Báo cáo"`) — phân tích xu hướng bán hàng và hiệu quả tồn kho.
+
+### 4.2. Quy tắc ẩn / hiện & Drawer trên Desktop, Tablet và Mobile
+
+* **Desktop (`>= 1260px`):** Sidebar trái rộng `248px` (`--sidebar-w`), hiển thị đầy đủ thương hiệu, 5 mục điều hướng + badge và khối chân trang. Người dùng có thể bấm nút toggle trên Topbar để thu gọn sang rail (`74px`, `--sidebar-rail-w`) hoặc mở rộng lại bất kỳ lúc nào.
+* **Màn hình trung bình (`861px – 1259px`):** Tự động chuyển sang rail gọn `74px` (`.sidebar-auto-rail`) chỉ giữ icon và badge để nhường diện tích làm việc; rê chuột vào sidebar sẽ tạm mở rộng (`248px`) và có thể khóa trạng thái mở/thu gọn từ Topbar.
+* **Mobile (`<= 860px`):**
+  * **Slide-over Navigation Drawer (`#posSidebar` + `#posDrawerBackdrop`):** Trượt từ cạnh trái với chiều rộng `min(276px, 84vw)`, có lớp nền mờ, nút đóng nhanh `✕` (`.drawer-close-btn`) và **tự động đóng** khi chọn một mục điều hướng, thay đổi kích thước lên desktop, hoặc nhấn `Esc`.
+  * **Mobile Bottom Navigation & Bottom Menu Sheet:** Trên trang sản phẩm hỗ trợ thanh điều hướng cố định dưới đáy (`.mobile-bottom-nav`) và ngăn menu trượt lên từ đáy (`.bottom-menu-sheet`) để thao tác kho nhanh một tay.
+
+---
+
+## 5. Kiến Trúc Bố Cục & Thành Phần Cốt Lõi
+
+### 5.1. Topbar (`#pos-topbar`)
+
+* Nút toggle điều hướng/sidebar, ô tìm kiếm nhanh (`/` để focus), chip trạng thái `POS_01`, nút thao tác nhanh và hồ sơ quản trị viên.
+
+### 5.2. Thanh Cảnh Báo Gấp & 4 Thẻ KPI
+
+* **Thanh cảnh báo (`#urgentAlertBar`):** Hiển thị tổng số mã tồn thấp/hết hàng kèm nút lọc nhanh **Lọc cần nhập gấp** và **Nhập bổ sung ngay**.
+* **4 Thẻ KPI (`#pos-kpis`):**
+  1. **Tổng mã sản phẩm** (`#kpiTotalSku`) — bấm để lọc `Tất cả`.
+  2. **Tồn thấp / Hết hàng** (`#kpiLowSku`) — bấm để lọc `Cần nhập gấp`.
+  3. **Mã hàng hết sạch** (`#kpiOutSku`) — bấm để lọc `Hết hàng`.
+  4. **Giá trị tồn kho ước tính** (`#kpiStockValue`) — tổng `price * stock` theo thời gian thực.
+
+### 5.3. Danh Mục Sản Phẩm & Tồn Kho (`#catalogSection`)
+
+* **Tự động fit chiều cao (`computeAutoFitPageSize()` & `applyResponsiveCatalogFit()`):** Khi `pageSizeMode === 'auto'`, khối danh mục giãn `flex: 1 1 auto` và tự tính số dòng hiển thị theo chiều cao khung nhìn thực tế; đổi sang thủ công khi người dùng chọn số SKU/trang trong `#pageSizeSelect`.
+* **Bộ lọc & Sắp xếp đồng bộ:**
+  * Chip nhanh: `Tất cả`, `Cần xử lý ngay`, `Tồn thấp (<50%)`, `Hết hàng`, `Đang bán`.
+  * Combobox (`.pos-select` tùy biến mũi tên SVG + `color-scheme: dark`): lọc danh mục (`Đồ uống`, `Snack`, `Bánh kẹo`, `Mì & ăn liền`, `Đồ khô`, `Combo`), lọc trạng thái, sắp xếp (`Ưu tiên nhập gấp`, `Tồn kho: Thấp đến cao`, `Giá bán: Cao đến thấp`, `Tên sản phẩm: A → Z`).
+* **Thao tác trực tiếp trên từng SKU:** Nhập nhanh số lượng đề xuất (`+...`) hoặc `+12`, mở **Right Panel** sửa (`Sửa`), bật/tắt trạng thái bán (`Tạm ngưng` / `Mở bán`), và xóa SKU (`Xóa`).
+
+### 5.4. Right Panel & Modal Import / Edit Hàng Loạt CSV
+
+* **Right Panel (`#productRightPanel`):** Trượt từ phải sang với 2 chế độ **Chi tiết SKU** và **Đăng ký / Cập nhật** (hỗ trợ tải ảnh lên hoặc dùng ảnh nhận diện theo danh mục; trên desktop ảnh hiển thị rộng ở phần không gian bên dưới).
+* **CSV Bulk Modal (`#csvBulkModal`):** Cho phép tải file `.csv` mẫu, tải danh sách SKU hiện tại ra `.csv` để sửa hàng loạt, chọn file `.csv` hoặc dán trực tiếp, xem trước phân loại **Cập nhật** (khớp theo `sku`) / **Thêm mới** trước khi áp dụng.
+
+---
+
+## 6. Quy Chuẩn Mobile (`<= 860px`) & Phím Tắt
+
+* **KPI Strip & Touch Cards:** Dải KPI chuyển sang cuộn ngang `scroll-snap-type: x mandatory`, bảng chuyển thành danh sách thẻ cảm ứng `.m-prod-card`, kết hợp **Mobile Bottom Navigation** và ngăn menu trượt lên từ đáy (`#mobileBottomMenu`) / drawer điều hướng.
+* **Phím tắt hỗ trợ:** Nhấn `/` để focus ô tìm kiếm; nhấn `Esc` để đóng Right Panel, Drawer/Bottom Menu hoặc CSV Modal.

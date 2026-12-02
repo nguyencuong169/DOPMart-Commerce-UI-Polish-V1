@@ -9,14 +9,14 @@ function primary(){if(index.value===0)actions.scrollToSection('new-shelf');else 
 function secondary(){if(index.value<2)actions.switchView('deals');else if(index.value===2)actions.switchView('account','overview');else actions.switchView('orders');}
 let timer:ReturnType<typeof setInterval>; onMounted(()=>{timer=setInterval(()=>{if(checkoutState.view==='storefront')index.value=(index.value+1)%HERO_SLIDES.length},5500)});onUnmounted(()=>clearInterval(timer));
 </script><template><section class="hero-section" id="hero-section" :style="{background: slide.bg}">
-  <div class="hero-announce hero-enter hero-enter-1">
-    <span class="announce-badge">DOP Mart</span>
-    <span class="announce-divider">·</span>
-    <span class="announce-text">Siêu thị đồ ăn vặt văn phòng — Giao nhanh 2 giờ</span>
-  </div>
   <div class="container">
     <div class="hero-grid">
       <div id="hero-copy-slot" class="hero-enter hero-enter-2">
+        <div class="hero-announce hero-enter hero-enter-1">
+          <span class="announce-badge">DOP&nbsp;Mart</span>
+          <span class="announce-divider">·</span>
+          <span class="announce-text">Siêu thị đồ ăn vặt văn phòng — Giao nhanh 2 giờ</span>
+        </div>
         <span class="hero-kicker">{{ index===1 ? 'Combo ưu đãi' : 'Sản phẩm mới' }}</span>
         <h1 class="hero-title"><span :style="index===3?{whiteSpace:'nowrap'}:{}">{{ plain(slide.titleMain) }}</span><br/>{{ slide.titleBreak }}<span class="hero-title-accent">{{ plain(slide.titleAccent) }}</span></h1>
         <p class="hero-sub line-clamp-2 hero-enter hero-enter-3">{{ slide.sub }}</p>

@@ -120,6 +120,7 @@
       --text-xs: 13px;
       --text-sm: 15px;
       --text-base: 16px;
+      --text-md: 18px;
       --text-lg: 21px;
       --text-xl: 25px;
       --text-2xl: 32px;
@@ -162,8 +163,8 @@
       /* ── Component dimensions ── */
       --product-media-height: 130px;
       --product-img-max-height: 118px;
-      --wish-btn-size: 28px;
-      --cart-btn-size: 34px;
+      --wish-btn-size: 44px;
+      --cart-btn-size: 44px;
       --cart-btn-radius: 10px;
       --cart-btn-icon-size: 17px;
       --pill-padding: 3px 10px;
@@ -249,6 +250,7 @@
 
     /* ── Dark mode (via [data-theme="dark"]) ── */
     [data-theme="dark"] {
+      color-scheme: dark;
       /* Surface stack — dark (tên đen near-black, không dùng #000) */
       --surface-canvas: #12110D;
       --surface-raised: #1A1814;

@@ -10,11 +10,6 @@ const emit = defineEmits<{
   add: [id: string, qty: number];
 }>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
-const badgePill = computed(() =>
-  props.product.badge && /sale|^-/i.test(props.product.badge)
-    ? "pill-sale"
-    : "pill-new",
-);
 const added = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 import PriceDisplay from "./common/PriceDisplay.vue";
@@ -36,20 +31,24 @@ onBeforeUnmount(() => clearTimeout(timer));
   >
     <div class="product-top">
       <span
-        v-if="product.badge === 'Bán chạy' || product.isFeatured"
-        class="badge-pill badge-hot"
+        v-if="product.isNew"
+        class="badge badge-new"
+        title="Mới"
+      >
+        NEW
+      </span>
+      <span
+        v-else-if="product.badge === 'Bán chạy' || product.isFeatured"
+        class="badge badge-hot"
         title="Bán chạy"
       >
         HOT
       </span>
-      <span v-else-if="product.isNew" class="badge-pill badge-new" title="Mới">
-        NEW
-      </span>
       <span
         v-else-if="product.badge"
-        :class="badgePill"
+        class="badge badge-sale"
         title="{{product.badge}}"
-        >{{ product.badge }}</span
+      >{{ product.badge }}</span
       >
       <button
         type="button"
@@ -111,8 +110,8 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 <style scoped>
 .product-card {
-  background-color: var(--surface-raised);
-  border: 1px solid var(--border-subtle);
+  background-color: var(--surface-overlay);
+  border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
   padding: var(--space-3) var(--space-3) var(--space-4);
   display: flex;
@@ -121,7 +120,7 @@ onBeforeUnmount(() => clearTimeout(timer));
   gap: var(--space-2);
   min-width: 0;
   cursor: pointer;
-  box-shadow: 0 4px 16px -2px rgba(23, 20, 13, 0.08);
+  box-shadow: var(--shadow-card);
   transition:
     transform var(--motion-normal) var(--ease-out),
     border-color var(--motion-normal) var(--ease-out),
@@ -130,8 +129,8 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 .product-card:hover {
   transform: translateY(-2px);
-  border-color: var(--primary);
-  box-shadow: 0 10px 28px -4px rgba(23, 20, 13, 0.12);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .product-card.loading {
@@ -146,22 +145,7 @@ onBeforeUnmount(() => clearTimeout(timer));
   min-height: var(--space-6);
 }
 
-.pill-new,
-.pill-sale {
-  font-size: var(--pill-font-size);
-  font-weight: 700;
-  padding: var(--pill-padding);
-  border-radius: var(--radius-pill);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.pill-new {
-  background-color: var(--accent);
-  color: var(--text-main);
-}
-
-.badge-pill {
+.badge {
   font-size: var(--pill-font-size);
   font-weight: 700;
   padding: var(--pill-padding);
@@ -171,23 +155,19 @@ onBeforeUnmount(() => clearTimeout(timer));
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
 }
-
 .badge-new {
-  background-color: #0e745b;
-  color: #ffffff;
-  clip-path: polygon(0 0, 82% 0, 100% 100%, 18% 100%);
+  background-color: var(--pantry-green);
+  color: #fff;
 }
-
 .badge-hot {
-  background-color: #dc2626;
-  color: #ffffff;
-  clip-path: polygon(0 0, 82% 0, 100% 100%, 18% 100%);
+  background-color: var(--primary);
+  color: #fff;
 }
-
-.pill-sale {
-  background-color: var(--primary-soft);
-  color: var(--primary);
+.badge-sale {
+  background-color: var(--accent);
+  color: var(--text-primary);
 }
 
 .wish-btn {
@@ -296,6 +276,7 @@ onBeforeUnmount(() => clearTimeout(timer));
   font-size: var(--text-xs);
   color: var(--text-secondary);
   text-decoration: line-through;
+  font-variant-numeric: tabular-nums;
 }
 
 .cart-add-btn {
@@ -363,6 +344,17 @@ onBeforeUnmount(() => clearTimeout(timer));
   }
   100% {
     transform: scale(1) rotate(360deg);
+  }
+}
+
+@media (max-width: 767px) {
+  .cart-add-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .cart-add-btn svg {
+    width: 20px;
+    height: 20px;
   }
 }
 </style>

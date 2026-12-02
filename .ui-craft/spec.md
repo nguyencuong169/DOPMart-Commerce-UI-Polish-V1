@@ -1,169 +1,100 @@
-# Composition Spec
+# .ui-craft/spec.md — Surface Spec
 
-Defines `.ui-craft/spec.md` — the durable "what" between brief (why) and build (how). Created by `/shape` Step 6, consumed by `/sddesign` and `/craft`. Sits beside `brief.md` in `.ui-craft/` and is committed to the repo.
+## Surface: `apps/storefront/src/pages/HomePage.vue` (DOP Mart home)
 
----
+**Framework:** Vue 3 + Vite + plain CSS (no Tailwind)
+**Language:** Vietnamese (`lang="vi"`)
+**Primary user action:** Add a product to cart (`actions.addToCart`); every section surfaces a purchasable item.
+**Primary user:** Mobile-first Vietnamese shopper; mobile breakpoint `< 768px`; 2-column shelves on mobile.
 
-## Per-Surface Template
-
-Copy this block for each new surface. Fill every subsection — leave none empty or the acceptance bar is undefined.
-
-```markdown
-## Surface: <name>
-
-### Composition
-
-**Recipe:** `recipe-<type>.md` → <Variant name>
-**Why:** <one line citing the brief principle or constraint that drove this choice>
-
-### Layout skeleton
-
-Desktop
-┌──────────────────────────────────────────────┐
-│ [region]               [region]     [region] │
-├──────────────────────────────────────────────┤
-│  ┌────────────────┐   ┌───────────────────┐  │
-│  │ <content area> │   │ <content area>    │  │
-│  └────────────────┘   └───────────────────┘  │
-└──────────────────────────────────────────────┘
-
-Mobile
-┌──────────────┐
-│ [region] [☰] │
-├──────────────┤
-│ <content>    │
-└──────────────┘
-
-### Component inventory
-
-| Region | Component | Contract ref |
-|--------|-----------|--------------|
-| header | Nav bar | components.md → Nav bar |
-| hero | Headline + CTA | components.md → Buttons |
-| … | … | … |
-
-### State lattice
-
-| State | Required / Optional / N-A | Notes |
-|-------|--------------------------|-------|
-| idle | Required | default, data present |
-| loading | Required | skeletons mirror final layout |
-| empty | Required | first-run or no data |
-| error | Required | cause + recovery action |
-| partial | Optional — only if widgets can fail independently | |
-| conflict | N-A | no collaborative editing on this surface |
-| offline | Optional — only if writes are queued | |
-| success | Required | confirmation after primary action |
-
-See [state-design.md](state-design.md) for state contracts and CRAFT_LEVEL thresholds.
-
-### Acceptance bar
-
-Drawn from the recipe's acceptance criteria. All items must be green before build reports done.
-
-- [ ] <recipe checklist item 1>
-- [ ] <recipe checklist item 2>
-- [ ] <recipe checklist item 3>
+### Composition (ASCII layout — Desktop)
+```
+┌──────────────────────────────────────────────────────────────────┐
+│ skip-link                                                      [#top]                                                   │
+├──────────────────────────────────────────────────────────────────┤
+│  HeroBanner (editorial 2-col hero)                                                            │
+├──────────────────────────────────────────────────────────────────┤
+│  CategoryBar (core nav row)                                               │                                             │
+├──────────────────────────────────────────────────────────────────┤
+│  PromoCarousel                                                          │                                             │
+├──────────────────────────────────────────────────────────────────┤
+│  [load-error banner · "Thử lại"]        [search results · query + count]   (v-show query) │
+├──────────────────────────────────────────────────────────────────┤
+│  DOP NEW: [editorial header-card]   [product grid · 4 col]     │
+│         [see-more · mobile only]                                 │                                             │
+├──────────────────────────────────────────────────────────────────┤
+│  PromoBanner (dual)                                                   │                                             │
+├──────────────────────────────────────────────────────────────────┤
+│  DOP BEST SELLER shelf [product grid · "Xem tất cả →"]                    │                                             │
+├──────────────────────────────────────────────────────────────────┤
+│  DOP COMBO shelf [combo cards · corner arc · cart icon · "Xem tất cả combo →"]││
+└──────────────────────────────────────────────────────────────────┘
 ```
 
----
+### Content Inventory
+| Tier | Item |
+|------|------|
+| P0 | Skip link ("Bỏ qua nội dung chính") |
+| P0 | HeroBanner |
+| P0 | CategoryBar |
+| P0 | PromoCarousel |
+| P0 | DOP NEW shelf (header-card + product grid) |
+| P0 | Product cards (open / wish / add-to-cart) |
+| P0 | Load-error banner (cause + "Thử lại" retry) |
+| P1 | PromoBanner (dual) |
+| P1 | DOP BEST SELLER shelf |
+| P1 | DOP COMBO shelf (badge, name, media, was/now price, cart CTA) |
+| P1 | Search results section |
+| P2 | commerce-kicker labels, sparkle SVG, description text |
 
-## Surface: HomePage
+### State Lattice (CRAFT_LEVEL 7)
+| State | Required | Notes |
+|-------|----------|-------|
+| idle | Required | Default resting state |
+| loading | Required | Skeletons mirror final layout; driven by `productsLoading` |
+| empty | Required | No products/combos — onboarding hint (gap: not yet explicitly rendered) |
+| error | Required | `load-error` banner: specific cause + "Thử lại" recovery |
+| success | Required | Light toast after add-to-cart; no redirect |
+| partial | Optional | Banner API failed while products loaded — per-tile |
+| conflict | N-A | No collaborative editing |
+| offline | Optional | Not in v1 scope |
 
-### Composition
+### Motion Shape (CRAFT_LEVEL ≥ 7)
+- HeroBanner enters first with staggered entrance (title → kicker → CTA), ~300–400ms ease-out.
+- Section shelves enter one after another (stagger ~60–80ms) top-to-bottom: CategoryBar → PromoCarousel → DOP NEW → PromoBanner → DOP BEST SELLER → DOP COMBO.
+- Combo cards and product cards fade/scale in within their section; see-more toggle slides up.
+- All entrance motion respects `prefers-reduced-motion` (reduced to fade or none).
+- No scroll-linked or magnetic-cursor motion at this level.
 
-**Recipe:** `recipe-landing.md` → Product-forward
-**Why:** Brief principle "Sản phẩm là ngôi stars" — giao diện phải làm nổi bật sản phẩm như model 3D, không chỉ ảnh phẳng. Product-forward landing places product visuals front and center in the hero and combo cards.
+### Typography Hierarchy Plan (CRAFT_LEVEL ≥ 7)
+- **Display:** Hero headline, 48–80px equivalent, tight tracking (-0.03em), sentence case.
+- **Headline:** Section headings (`section-heading`, `shelf-title`) with kicker (`commerce-kicker`) above; `text-wrap: balance`.
+- **Body:** Product descriptions / shelf desc (`shelf-desc`); `text-wrap: pretty`.
+- **Label:** Prices use `tabular-nums`; kicker labels and CTAs small, uppercase-adjacent.
+- Language: Vietnamese (`vi`); diacritics accommodated in line height.
 
-### Layout skeleton
+### Color / Accent
+- Accent: coral #FF5B57; ≤5 placements above the fold.
+- Canvas: warm ivory/warm white, not pure #fff.
+- Text: warm near-black.
 
-Desktop
-┌─────────────────────────────────────────────────────────────────┐
-│ [DOP cutout header]   [search]   [cart / user]                │
-├─────────────────────────────────────────────────────────────────┤
-│  Hero: slogan "Small money · Big Happy"      [hero artwork]    │
-│  "Ở nhà có vợ - ở công ty có DOP"                                │
-├─────────────────────────────────────────────────────────────────┤
-│  Promo banners: [Giáng Sinh 2026][Tết Âm Lịch][Khuyến mãi 12]   │
-├─────────────────────────────────────────────────────────────────┤
-│  Category row: [Bánh kẹo][Combo][Đồ khô][Đồ uống]...            │
-├─────────────────────────────────────────────────────────────────┤
-│  DOP NEW: [sp1][sp2][sp3][sp4]   [Xem tất cả →]               │
-│         shelf: 7 sản phẩm, 4 cột desktop                        │
-├─────────────────────────────────────────────────────────────────┤
-│  DOP BEST SELLER: [sp1][sp2][sp3][sp4]                        │
-├─────────────────────────────────────────────────────────────────┤
-│  DOP COMBO: [combo1][combo2][combo3][combo4]                   │
-│         card đỏ, corner arc, giỏ hàng icon                     │
-├─────────────────────────────────────────────────────────────────┤
-│  PromoBanner (dual)                                             │
-└─────────────────────────────────────────────────────────────────┘
+### Acceptance Bar
+- [ ] Hero renders with editorial 2-column layout on desktop, stacked on mobile
+- [ ] CategoryBar renders below hero as core navigation row
+- [ ] PromoCarousel renders below CategoryBar
+- [ ] DOP NEW shelf: header-card + product grid (4 col desktop, 2 col mobile); see-more toggle on mobile
+- [ ] DOP BEST SELLER shelf renders with "Xem tất cả →"
+- [ ] DOP COMBO shelf renders combo cards with badge/name/media/price/cart CTA + "Xem tất cả combo →"
+- [ ] Load-error banner shows specific cause + "Thử lại" retry only on failure
+- [ ] Search results section shows query + count, hidden when empty
+- [ ] Skip link present and functional
+- [ ] All entrance motion respects `prefers-reduced-motion`
+- [ ] Prices use `tabular-nums`; headings use `text-wrap: balance`
 
-Mobile
-┌──────────────────────┐
-│ [DOP logo]   [☰][cart]│
-├──────────────────────┤
-│      HERO (stacked)  │
-│  Slogan              │
-├──────────────────────┤
-│  Promo banners (vuốt)│
-├──────────────────────┤
-│  Category row (vuốt) │
-├──────────────────────┤
-│  DOP NEW: [sp1][sp2] │
-│  2 cột, nút Xem thêm │
-├──────────────────────┤
-│  DOP BEST SELLER:... │
-├──────────────────────┤
-│  DOP COMBO: [c1][c2] │
-│  vuốt ngang          │
-└──────────────────────┘
-
-### Component inventory
-
-| Region | Component | Contract ref |
-|--------|-----------|--------------|
-| header | HeroBanner (cutout, staggered entrance) | components.md → Buttons, motion |
-| promo-banners | PromoBanner | components.md → Banners |
-| category-row | CategoryBar | components.md → Navigation |
-| shelf-new | ProductGrid + shelf-cta | components.md → Product cards |
-| shelf-best-seller | ProductGrid + inline-link | components.md → Product cards |
-| shelf-combo | combo-card (red, corner arc, cart icon) | components.md → Cards |
-| dual-promo | PromoBanner | components.md → Banners |
-| error-banner | load-error (retry button) | components.md → Alerts |
-| search | search results grid | components.md → Product cards |
-
-### State lattice
-
-| State | Required / Optional / N-A | Notes |
-|-------|--------------------------|-------|
-| idle | Required | default, data present on first paint |
-| loading | Required | skeletons mirror final layout, 200ms delay |
-| empty | Required | no products/combos; doubles as onboarding hint |
-| error | Required | specific cause + "Thử lại" recovery action |
-| partial | Optional | banner API failed while products loaded — handled gracefully |
-| conflict | N-A | no collaborative editing on storefront |
-| offline | Optional | queue writes, reconcile on reconnect — not in v1 scope |
-| success | Required | light toast after add-to-cart, no redirect |
-
-See [state-design.md](state-design.md) for state contracts and CRAFT_LEVEL thresholds.
-
-### Acceptance bar
-
-Drawn from recipe-landing.md acceptance criteria. All items must be green before build reports done.
-
-- [ ] Hero headline 48–80px equivalent, tight tracking (-0.03em), sentence case
-- [ ] One accent color (coral #FF5B57), ≤5 placements above the fold
-- [ ] Dual CTAs on hero, specific verb labels (not "Learn more")
-- [ ] Social proof / banner strip below hero
-- [ ] Every section answers one question (NEW / BEST SELLER / COMBO)
-- [ ] Mobile-first: 375px breakpoint, 2-column shelves on mobile
-- [ ] Loading skeletons mirror final layout
-- [ ] Empty states have CTA or onboarding hint
-- [ ] Error state has recovery action (retry button)
-- [ ] tabular-nums on all prices
-- [ ] text-wrap: balance on headings, pretty on body
-- [ ] Keyboard navigation: skip link, focus rings, enter/space on cat cards
-- [ ] prefers-reduced-motion respected on entrance animations
-- [ ] Images have `user-drag: none` inside interactive containers
-- [ ] Corner arc signature detail present on combo cards
+### Open Questions (to resolve before build sign-off)
+- Accent color — coral #FF5B57: brand-locked or to be confirmed?
+- Typography — existing tokens or new system? Vietnamese diacritics accommodated?
+- Responsive breakpoints — code hardcodes `< 768px`; spec targets 375px mobile. Minimum supported width?
+- Stack — plain CSS only (per surface), or Motion/GSAP opt-in?
+- Data source — stores/services backed by real API or mock?
+- Keyboard / a11y beyond baseline — skip link present; confirm focus rings, enter/space on cards, `aria-live` on error banner sufficient?

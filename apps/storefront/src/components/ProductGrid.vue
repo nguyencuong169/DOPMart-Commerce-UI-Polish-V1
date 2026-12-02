@@ -5,12 +5,15 @@ import ProductCard from "./ProductCard.vue";
 import type { Product } from "../types";
 defineProps({
   items: { type: Array as PropType<Product[]>, default: () => [] as Product[] },
-  loading: { type: Boolean, default: false }
+  loading: { type: Boolean, default: false },
+  emptyActionLabel: { type: String, default: undefined },
+  emptyMessage: { type: String, default: "Không có sản phẩm phù hợp." }
 });
 const emit = defineEmits<{
   open: [id: string];
   wish: [id: string];
   add: [id: string, qty: number];
+  emptyAction: [];
 }>();
 </script>
 <template>
@@ -25,6 +28,8 @@ const emit = defineEmits<{
   /><EmptyState
     v-if="!items.length"
     class="product-grid-empty"
-    message="Không có sản phẩm phù hợp."
+    :message="emptyMessage"
+    :action-label="emptyActionLabel"
+    @action="emit('emptyAction')"
   />
 </template>

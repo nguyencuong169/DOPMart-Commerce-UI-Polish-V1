@@ -1,0 +1,3124 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>DOP Mart Admin — Quản lý sản phẩm &amp; Kho hàng</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Nền & Bề mặt Cyber POS */
+    --bg-pos: #090C10;
+    --surface-pos: #10151D;
+    --surface-elev: #151C27;
+    --surface-pill: #1A2331;
+
+    /* Viền sắc nét & 3 cạnh viền nét đứt (độ đậm nhẹ ban đầu, sáng rõ khi hover) */
+    --line-crisp: #2A3546;
+    --line-bright: #3F4E66;
+    --line-neon: rgba(74, 222, 128, 0.27);
+    --line-neon-hover: rgba(74, 222, 128, 0.62);
+    --line-amber: rgba(251, 191, 36, 0.28);
+    --line-amber-hover: rgba(251, 191, 36, 0.64);
+    --line-coral: rgba(255, 107, 87, 0.28);
+    --line-coral-hover: rgba(255, 107, 87, 0.64);
+    --line-sky: rgba(56, 189, 248, 0.28);
+    --line-sky-hover: rgba(56, 189, 248, 0.62);
+
+    /* Chữ rõ nét */
+    --text-ink: #FFFFFF;
+    --text-sub: #D8E1F0;
+    --text-dim: #9AA7BD;
+
+    /* Màu trạng thái POS */
+    --neon: #4ADE80;
+    --neon-soft: rgba(74, 222, 128, 0.14);
+    --neon-border: rgba(74, 222, 128, 0.42);
+
+    --amber: #FBBF24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --amber-border: rgba(251, 191, 36, 0.44);
+
+    --coral: #FF6B57;
+    --coral-soft: rgba(255, 107, 87, 0.14);
+    --coral-border: rgba(255, 107, 87, 0.44);
+
+    --sky: #38BDF8;
+    --sky-soft: rgba(56, 189, 248, 0.14);
+    --sky-border: rgba(56, 189, 248, 0.42);
+
+    /* Thang tỷ lệ font chữ (Type Scale) */
+    --fs-2xl: 24px;
+    --fs-xl: 22px;
+    --fs-lg: 15px;
+    --fs-md: 14px;
+    --fs-sm: 13px;
+    --fs-xs: 12px;
+    --fs-2xs: 11px;
+
+    /* Sidebar width */
+    --sidebar-w: 248px;
+    --sidebar-rail-w: 74px;
+    --bottom-nav-h: 66px;
+
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    width: 100%;
+    max-width: 100%;
+    background-color: var(--bg-pos);
+    background-image: radial-gradient(#1B2330 1px, transparent 1px);
+    background-size: 18px 18px;
+    color: var(--text-sub);
+    font-family: var(--font-sans);
+    font-size: var(--fs-md);
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  /* ================= FULL-WIDTH SHELL & AUTO SIDEBAR ================= */
+  .pos-shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+    width: 100%;
+    min-width: 100%;
+    min-height: 100vh;
+    transition: grid-template-columns 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  body.sidebar-collapsed .pos-shell {
+    grid-template-columns: var(--sidebar-rail-w) minmax(0, 1fr);
+  }
+
+  body.sidebar-collapsed .pos-sidebar {
+    width: var(--sidebar-rail-w);
+  }
+
+  body.sidebar-collapsed .pos-sidebar .brand-text,
+  body.sidebar-collapsed .pos-sidebar .nav-label,
+  body.sidebar-collapsed .pos-sidebar .nav-badge,
+  body.sidebar-collapsed .pos-sidebar .side-foot-box {
+    display: none;
+  }
+
+  body.sidebar-collapsed .pos-sidebar .pos-nav a {
+    justify-content: center;
+    padding: 10px 0;
+  }
+
+  body.sidebar-collapsed .pos-sidebar .pos-brand {
+    justify-content: center;
+    padding: 6px 0 14px;
+  }
+
+  body.sidebar-auto-rail .pos-shell {
+    grid-template-columns: var(--sidebar-rail-w) minmax(0, 1fr);
+  }
+
+  body.sidebar-auto-rail .pos-sidebar {
+    width: var(--sidebar-rail-w);
+  }
+
+  body.sidebar-auto-rail .pos-sidebar:hover {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: var(--sidebar-w);
+    box-shadow: 14px 0 36px rgba(0, 0, 0, 0.78);
+  }
+
+  body.sidebar-auto-rail .pos-sidebar:not(:hover) .brand-text,
+  body.sidebar-auto-rail .pos-sidebar:not(:hover) .nav-label,
+  body.sidebar-auto-rail .pos-sidebar:not(:hover) .nav-badge,
+  body.sidebar-auto-rail .pos-sidebar:not(:hover) .side-foot-box {
+    display: none;
+  }
+
+  body.sidebar-auto-rail .pos-sidebar:not(:hover) .pos-nav a {
+    justify-content: center;
+    padding: 10px 0;
+  }
+
+  body.sidebar-auto-rail .pos-sidebar:not(:hover) .pos-brand {
+    justify-content: center;
+    padding: 6px 0 14px;
+  }
+
+  .pos-sidebar {
+    background: rgba(11, 15, 21, 0.97);
+    border-right: 1.5px dashed var(--line-bright);
+    padding: 18px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    width: var(--sidebar-w);
+    z-index: 30;
+    transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+  }
+
+  .pos-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 14px;
+    border-bottom: 1.5px dashed var(--line-crisp);
+  }
+
+  .pos-brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--neon-soft);
+    border: 1.5px solid var(--neon);
+    color: var(--neon);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: var(--fs-lg);
+    flex-shrink: 0;
+  }
+
+  .brand-text b {
+    display: block;
+    font-size: var(--fs-md);
+    font-weight: 800;
+    color: var(--text-ink);
+    letter-spacing: -0.01em;
+  }
+
+  .brand-text small {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--neon);
+    letter-spacing: 0.04em;
+  }
+
+  .pos-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .pos-nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 8px;
+    text-decoration: none;
+    color: var(--text-sub);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    border: 1.5px solid transparent;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+
+  .pos-nav a svg {
+    width: 17px;
+    height: 17px;
+    stroke-width: 2.1;
+    flex-shrink: 0;
+    color: var(--text-dim);
+  }
+
+  .pos-nav a:hover {
+    background: var(--surface-elev);
+    color: var(--text-ink);
+    border-color: var(--line-crisp);
+  }
+
+  .pos-nav a.active {
+    background: var(--neon-soft);
+    color: var(--neon);
+    font-weight: 700;
+    border-color: var(--neon-border);
+  }
+
+  .pos-nav a.active svg {
+    color: var(--neon);
+  }
+
+  .nav-badge {
+    margin-left: auto;
+    padding: 1px 7px;
+    border-radius: 5px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    background: var(--amber-soft);
+    color: var(--amber);
+    border: 1px solid var(--amber-border);
+  }
+
+  .side-foot-box {
+    margin-top: auto;
+    padding: 12px;
+    border-radius: 9px;
+    background: var(--surface-pos);
+    border: 1.5px dashed var(--line-crisp);
+    font-size: var(--fs-xs);
+    color: var(--text-dim);
+  }
+
+  .side-foot-box b {
+    display: block;
+    color: var(--text-ink);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+
+  /* ================= MAIN WORKSPACE (FULL WIDTH) ================= */
+  .pos-main {
+    min-width: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pos-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 22;
+    background: rgba(11, 15, 21, 0.96);
+    border-bottom: 1.5px solid var(--line-crisp);
+    padding: 10px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .pos-search-wrap {
+    position: relative;
+    flex: 1 1 280px;
+    max-width: 520px;
+  }
+
+  .pos-search-wrap svg {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 15px;
+    height: 15px;
+    color: var(--text-dim);
+    pointer-events: none;
+  }
+
+  .pos-search {
+    width: 100%;
+    background: var(--surface-pos);
+    border: 1.5px solid var(--line-crisp);
+    border-radius: 8px;
+    padding: 8px 40px 8px 34px;
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.14s ease;
+  }
+
+  .pos-search::placeholder {
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .pos-search:focus {
+    border-color: var(--neon);
+  }
+
+  .pos-kbd {
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--surface-pill);
+    border: 1px solid var(--line-bright);
+    color: var(--text-sub);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  .pos-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .pos-terminal-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 11px;
+    border-radius: 7px;
+    background: var(--neon-soft);
+    border: 1px solid var(--neon-border);
+    color: var(--neon);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .pos-dot-live {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--neon);
+  }
+
+  .pos-cashier {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px 4px 5px;
+    border-radius: 8px;
+    background: var(--surface-pos);
+    border: 1.5px solid var(--line-crisp);
+  }
+
+  .pos-cashier-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: var(--neon);
+    color: #07110A;
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: var(--fs-xs);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .pos-cashier-info b {
+    display: block;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--text-ink);
+    line-height: 1.15;
+  }
+
+  .pos-cashier-info span {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: var(--text-dim);
+  }
+
+  /* ================= CONTENT AREA (100% FULL WIDTH) ================= */
+  .pos-content {
+    padding: 18px 22px 44px;
+    width: 100%;
+    max-width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .pos-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .pos-head-row h1 {
+    margin: 0;
+    font-size: var(--fs-2xl);
+    font-weight: 800;
+    color: var(--text-ink);
+    letter-spacing: -0.02em;
+  }
+
+  .pos-head-row p {
+    margin: 2px 0 0;
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    color: var(--text-dim);
+  }
+
+  .pos-head-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* ================= BUTTONS & UNIFIED COMBOBOXES ================= */
+  .pos-btn {
+    padding: 8px 13px;
+    border-radius: 8px;
+    border: 1.5px solid var(--line-bright);
+    background: var(--surface-elev);
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+
+  .pos-btn:hover {
+    border-color: var(--neon);
+    color: var(--neon);
+  }
+
+  .pos-btn--primary {
+    background: var(--neon);
+    border-color: var(--neon);
+    color: #07110A;
+    font-weight: 800;
+  }
+
+  .pos-btn--primary:hover {
+    background: #6EE79C;
+    border-color: #6EE79C;
+    color: #07110A;
+  }
+
+  .pos-btn--amber {
+    background: var(--amber-soft);
+    border-color: var(--amber-border);
+    color: var(--amber);
+    font-weight: 800;
+  }
+
+  .pos-btn--amber:hover {
+    background: var(--amber);
+    color: #140E02;
+  }
+
+  /* Đồng bộ toàn bộ Combobox (.pos-select) */
+  .pos-select {
+    appearance: none;
+    -webkit-appearance: none;
+    color-scheme: dark;
+    background-color: var(--surface-pos);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239AA7BD' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 14px 14px;
+    border: 1.5px solid var(--line-crisp);
+    border-radius: 8px;
+    padding: 8px 32px 8px 12px;
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+    min-height: 35px;
+  }
+
+  .pos-select:hover {
+    border-color: var(--line-bright);
+    background-color: var(--surface-elev);
+  }
+
+  .pos-select:focus {
+    border-color: var(--neon);
+    background-color: var(--surface-elev);
+  }
+
+  .pos-select option {
+    background-color: #10151D;
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+
+  /* ================= RECEIPT TICKET (3 CẠNH VIỀN ĐỨT MẶC ĐỊNH) ================= */
+  .receipt-ticket {
+    background: rgba(16, 21, 29, 0.96);
+    border-top: 1.5px dashed var(--line-neon);
+    border-right: 1.5px dashed var(--line-neon);
+    border-bottom: 1.5px dashed var(--line-neon);
+    border-left: 4px solid var(--neon);
+    border-radius: 11px;
+    padding: 15px 18px;
+    transition: border-color 0.16s ease, transform 0.16s ease;
+    min-width: 0;
+  }
+
+  #catalogSection.receipt-ticket {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 360px;
+  }
+
+  #catalogSection .table-wrap {
+    flex: 1 1 auto;
+  }
+
+  #catalogSection .pagination-bar {
+    margin-top: auto;
+  }
+
+  .receipt-ticket:hover {
+    transform: translateY(-2px);
+    border-top-color: var(--line-neon-hover);
+    border-right-color: var(--line-neon-hover);
+    border-bottom-color: var(--line-neon-hover);
+  }
+
+  .receipt-ticket--amber {
+    border-top-color: var(--line-amber);
+    border-right-color: var(--line-amber);
+    border-bottom-color: var(--line-amber);
+    border-left-color: var(--amber);
+  }
+
+  .receipt-ticket--amber:hover {
+    border-top-color: var(--line-amber-hover);
+    border-right-color: var(--line-amber-hover);
+    border-bottom-color: var(--line-amber-hover);
+  }
+
+  .receipt-ticket--coral {
+    border-top-color: var(--line-coral);
+    border-right-color: var(--line-coral);
+    border-bottom-color: var(--line-coral);
+    border-left-color: var(--coral);
+  }
+
+  .receipt-ticket--coral:hover {
+    border-top-color: var(--line-coral-hover);
+    border-right-color: var(--line-coral-hover);
+    border-bottom-color: var(--line-coral-hover);
+  }
+
+  .receipt-ticket--sky {
+    border-top-color: var(--line-sky);
+    border-right-color: var(--line-sky);
+    border-bottom-color: var(--line-sky);
+    border-left-color: var(--sky);
+  }
+
+  .receipt-ticket--sky:hover {
+    border-top-color: var(--line-sky-hover);
+    border-right-color: var(--line-sky-hover);
+    border-bottom-color: var(--line-sky-hover);
+  }
+
+  /* Thanh cảnh báo cần xử lý ngay độc lập */
+  .pos-alert-bar {
+    background: rgba(255, 107, 87, 0.09);
+    border-top: 1.5px dashed var(--line-coral);
+    border-right: 1.5px dashed var(--line-coral);
+    border-bottom: 1.5px dashed var(--line-coral);
+    border-left: 4px solid var(--coral);
+    border-radius: 10px;
+    padding: 11px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-sub);
+  }
+
+  /* ================= KPI STRIP ================= */
+  .pos-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    width: 100%;
+  }
+
+  .kpi-code {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--text-dim);
+    margin-bottom: 5px;
+  }
+
+  .kpi-title {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text-sub);
+    margin: 0;
+  }
+
+  .kpi-num {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xl);
+    font-weight: 800;
+    color: var(--text-ink);
+    margin: 6px 0 10px;
+    letter-spacing: -0.02em;
+  }
+
+  .kpi-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: var(--fs-xs);
+  }
+
+  .kpi-delta {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 5px;
+  }
+
+  .kpi-delta--up {
+    background: var(--neon-soft);
+    color: var(--neon);
+    border: 1px solid var(--neon-border);
+  }
+
+  .kpi-delta--warn {
+    background: var(--amber-soft);
+    color: var(--amber);
+    border: 1px solid var(--amber-border);
+  }
+
+  .kpi-delta--coral {
+    background: var(--coral-soft);
+    color: var(--coral);
+    border: 1px solid var(--coral-border);
+  }
+
+  /* ================= FILTER & CATALOG PANEL ================= */
+  .ticket-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    border-bottom: 1.5px dashed var(--line-crisp);
+    flex-wrap: wrap;
+  }
+
+  .ticket-head h2 {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-lg);
+    font-weight: 800;
+    color: var(--neon);
+    letter-spacing: 0.02em;
+  }
+
+  .ticket-head p {
+    margin: 3px 0 0;
+    font-size: var(--fs-xs);
+    color: var(--text-dim);
+  }
+
+  .filter-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .chip-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .pos-chip {
+    padding: 6px 11px;
+    border-radius: 7px;
+    border: 1.5px solid var(--line-crisp);
+    background: var(--surface-pos);
+    color: var(--text-sub);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .pos-chip:hover {
+    border-color: var(--line-bright);
+    color: var(--text-ink);
+  }
+
+  .pos-chip.active {
+    background: var(--neon-soft);
+    border-color: var(--neon);
+    color: var(--neon);
+  }
+
+  .select-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* ================= PRODUCT TABLE & LARGER THUMBNAILS ================= */
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+  }
+
+  th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0 12px 10px;
+    border-bottom: 1.5px solid var(--line-crisp);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 12px;
+    border-bottom: 1.5px dashed var(--line-crisp);
+    color: var(--text-sub);
+    font-weight: 600;
+    vertical-align: middle;
+  }
+
+  tbody tr {
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+  }
+
+  tbody tr:hover td {
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  /* Ảnh sản phẩm lớn để nhận biết nhanh không cần đọc tên */
+  .prod-cell {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 245px;
+  }
+
+  .prod-thumb {
+    width: 68px;
+    height: 68px;
+    border-radius: 10px;
+    background: var(--surface-elev);
+    border: 1.5px solid var(--line-bright);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .prod-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .prod-name {
+    font-size: var(--fs-md);
+    font-weight: 700;
+    color: var(--text-ink);
+    line-height: 1.3;
+  }
+
+  .prod-sku {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: var(--text-dim);
+    margin-top: 3px;
+  }
+
+  .stock-cell-box {
+    min-width: 145px;
+  }
+
+  .stock-cell-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    color: var(--text-ink);
+    margin-bottom: 5px;
+  }
+
+  .stock-meter {
+    height: 7px;
+    border-radius: 4px;
+    background: var(--bg-pos);
+    border: 1px solid var(--line-crisp);
+    overflow: hidden;
+  }
+
+  .stock-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.2s ease;
+  }
+
+  .tag-pos {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .tag-pos--neon { background: var(--neon-soft); color: var(--neon); border: 1px solid var(--neon-border); }
+  .tag-pos--amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+  .tag-pos--coral { background: var(--coral-soft); color: var(--coral); border: 1px solid var(--coral-border); }
+  .tag-pos--sky { background: var(--sky-soft); color: var(--sky); border: 1px solid var(--sky-border); }
+
+  .act-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .act-btn {
+    padding: 5px 9px;
+    border-radius: 6px;
+    border: 1.5px solid var(--line-bright);
+    background: var(--surface-elev);
+    color: var(--text-ink);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+
+  .act-btn:hover {
+    border-color: var(--neon);
+    color: var(--neon);
+  }
+
+  .act-btn--go {
+    background: var(--neon-soft);
+    border-color: var(--neon-border);
+    color: var(--neon);
+  }
+
+  .act-btn--go:hover {
+    background: var(--neon);
+    color: #07110A;
+  }
+
+  .act-btn--danger {
+    border-color: var(--coral-border);
+    color: var(--coral);
+    background: var(--coral-soft);
+  }
+
+  .act-btn--danger:hover {
+    background: var(--coral);
+    color: #FFFFFF;
+  }
+
+  /* ================= PAGINATION ================= */
+  .pagination-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1.5px dashed var(--line-crisp);
+    flex-wrap: wrap;
+    font-size: var(--fs-xs);
+  }
+
+  .page-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ================= MOBILE PRODUCT CARDS ================= */
+  .mobile-prod-list {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .m-prod-card {
+    background: var(--surface-elev);
+    border-top: 1.5px dashed var(--line-neon);
+    border-right: 1.5px dashed var(--line-neon);
+    border-bottom: 1.5px dashed var(--line-neon);
+    border-left: 4px solid var(--neon);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    cursor: pointer;
+  }
+
+  .m-prod-card.low {
+    border-top-color: var(--line-amber);
+    border-right-color: var(--line-amber);
+    border-bottom-color: var(--line-amber);
+    border-left-color: var(--amber);
+  }
+
+  .m-prod-card.out {
+    border-top-color: var(--line-coral);
+    border-right-color: var(--line-coral);
+    border-bottom-color: var(--line-coral);
+    border-left-color: var(--coral);
+  }
+
+  .m-prod-card .prod-cell {
+    min-width: 0;
+    gap: 12px;
+  }
+
+  .m-prod-card .prod-thumb {
+    width: 64px;
+    height: 64px;
+  }
+
+  .m-prod-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .m-prod-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line-crisp);
+    flex-wrap: wrap;
+  }
+
+  /* ================= RIGHT PANEL (CHI TIẾT / ĐĂNG KÝ / CẬP NHẬT) ================= */
+  .right-panel-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    background: rgba(4, 6, 9, 0.72);
+    display: none;
+    justify-content: flex-end;
+  }
+
+  .right-panel-backdrop.open {
+    display: flex;
+  }
+
+  .right-panel-drawer {
+    width: 100%;
+    max-width: 470px;
+    height: 100vh;
+    background: var(--surface-pos);
+    border-left: 2px dashed var(--neon);
+    padding: 18px 20px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    box-shadow: -16px 0 42px rgba(0, 0, 0, 0.78);
+    animation: slideInRight 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes slideInRight {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+
+  .rp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1.5px dashed var(--line-crisp);
+  }
+
+  .rp-head h3 {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-lg);
+    font-weight: 800;
+    color: var(--neon);
+  }
+
+  .rp-mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    background: var(--bg-pos);
+    padding: 4px;
+    border-radius: 9px;
+    border: 1.5px solid var(--line-crisp);
+  }
+
+  .rp-mode-tab {
+    padding: 7px 10px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .rp-mode-tab.active {
+    background: var(--surface-elev);
+    color: var(--neon);
+    border: 1px solid var(--neon-border);
+  }
+
+  .detail-hero-img {
+    width: 100%;
+    height: 185px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line-bright);
+    background: var(--surface-elev);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .detail-hero-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .detail-meta-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--surface-elev);
+    border: 1.5px dashed var(--line-crisp);
+    border-radius: 9px;
+    padding: 12px 14px;
+    font-size: var(--fs-xs);
+  }
+
+  .detail-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .detail-meta-row span {
+    color: var(--text-dim);
+  }
+
+  .detail-meta-row b {
+    color: var(--text-ink);
+  }
+
+  .pos-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 11px;
+  }
+
+  .pos-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .pos-field.full {
+    grid-column: 1 / -1;
+  }
+
+  .pos-field label {
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--text-sub);
+  }
+
+  .pos-input {
+    width: 100%;
+    background: var(--bg-pos);
+    border: 1.5px solid var(--line-crisp);
+    border-radius: 8px;
+    padding: 8px 11px;
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    outline: none;
+  }
+
+  .pos-input:focus {
+    border-color: var(--neon);
+  }
+
+  .upload-box {
+    border: 1.5px dashed var(--line-bright);
+    border-radius: 9px;
+    padding: 12px;
+    background: var(--surface-elev);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .upload-preview {
+    width: 72px;
+    height: 72px;
+    border-radius: 8px;
+    border: 1.5px solid var(--line-bright);
+    background: var(--bg-pos);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .upload-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* Desktop Right Panel: ảnh hiển thị lấp đầy phần không gian trống bên dưới thông tin */
+  @media (min-width: 861px) {
+    #rpDetailView,
+    #rpFormView {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    #rpDetailView .detail-hero-img {
+      order: 2;
+      flex: 1 1 auto;
+      min-height: 190px;
+      height: auto;
+      margin-top: 2px;
+    }
+
+    #rpDetailView > div:nth-child(2) {
+      order: 0;
+    }
+
+    #rpDetailView .detail-meta-list {
+      order: 1;
+    }
+
+    #rpDetailView > div:last-child {
+      order: 3;
+      margin-top: 0;
+    }
+
+    #rpFormView .upload-field-bottom {
+      order: 2;
+      flex: 1 1 auto;
+      min-height: 165px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #rpFormView .upload-field-bottom .upload-box {
+      flex: 1 1 auto;
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    #rpFormView .upload-field-bottom .upload-preview {
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 120px;
+      height: auto;
+    }
+
+    #rpFormView > div:last-child {
+      order: 3;
+      margin-top: 0;
+    }
+  }
+
+  /* ================= MOBILE BOTTOM NAV, BOTTOM MENU & TOAST ================= */
+  .mobile-bottom-nav {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    min-height: var(--bottom-nav-h);
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: rgba(10, 14, 20, 0.98);
+    border-top: 1.5px dashed var(--line-bright);
+    align-items: center;
+    justify-content: space-around;
+    gap: 6px;
+  }
+
+  .m-nav-btn {
+    position: relative;
+    background: var(--surface-pos);
+    border: 1px solid var(--line-crisp);
+    color: var(--text-sub);
+    font-family: var(--font-sans);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    flex: 1 1 0;
+    max-width: 78px;
+    min-height: 46px;
+    padding: 4px 6px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .m-nav-btn svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.1;
+    flex-shrink: 0;
+  }
+
+  .m-nav-btn.active,
+  .m-nav-btn:hover {
+    color: var(--neon);
+    border-color: var(--neon-border);
+    background: var(--neon-soft);
+  }
+
+  .m-nav-badge {
+    position: absolute;
+    top: -5px;
+    right: 4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--coral);
+    color: #FFFFFF;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid var(--bg-pos);
+  }
+
+  .m-nav-fab {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    border: 1.5px solid var(--neon);
+    background: var(--neon);
+    color: #07110A;
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .bottom-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: rgba(4, 6, 9, 0.78);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .bottom-menu-backdrop.open {
+    display: flex;
+  }
+
+  .bottom-menu-sheet {
+    width: 100%;
+    max-width: 600px;
+    background: var(--surface-pos);
+    border-top: 2px dashed var(--neon);
+    border-radius: 16px 16px 0 0;
+    padding: 12px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    box-shadow: 0 -14px 36px rgba(0, 0, 0, 0.85);
+  }
+
+  .sheet-handle {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line-bright);
+    margin: 0 auto 2px;
+  }
+
+  .bmenu-section-title {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-top: 2px;
+  }
+
+  .bottom-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .bmenu-item {
+    background: var(--surface-elev);
+    border: 1.5px solid var(--line-crisp);
+    border-radius: 9px;
+    padding: 9px 12px;
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.14s ease;
+  }
+
+  .bmenu-item:hover,
+  .bmenu-item.active {
+    border-color: var(--neon);
+    background: var(--neon-soft);
+    color: var(--neon);
+  }
+
+  /* ================= CSV BULK IMPORT / EDIT MODAL ================= */
+  .csv-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 75;
+    background: rgba(4, 6, 9, 0.82);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .csv-modal-backdrop.open {
+    display: flex;
+  }
+
+  .csv-modal-card {
+    width: 100%;
+    max-width: 660px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--surface-pos);
+    border-top: 2px dashed var(--neon);
+    border-right: 1.5px dashed var(--line-neon);
+    border-bottom: 1.5px dashed var(--line-neon);
+    border-left: 4px solid var(--neon);
+    border-radius: 12px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.85);
+  }
+
+  .csv-dropzone {
+    border: 1.5px dashed var(--line-bright);
+    border-radius: 10px;
+    background: var(--surface-elev);
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .csv-preview-box {
+    background: var(--bg-pos);
+    border: 1.5px solid var(--line-crisp);
+    border-radius: 9px;
+    padding: 10px 12px;
+    max-height: 210px;
+    overflow: auto;
+    font-size: var(--fs-xs);
+  }
+
+  .csv-preview-box table {
+    font-size: var(--fs-xs);
+  }
+
+  .csv-preview-box th,
+  .csv-preview-box td {
+    padding: 7px 8px;
+  }
+
+  .pos-toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 85;
+    background: var(--surface-elev);
+    border-top: 1.5px dashed var(--line-neon);
+    border-right: 1.5px dashed var(--line-neon);
+    border-bottom: 1.5px dashed var(--line-neon);
+    border-left: 4px solid var(--neon);
+    border-radius: 9px;
+    padding: 10px 15px;
+    color: var(--text-ink);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
+    transition: all 0.16s ease;
+  }
+
+  .pos-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (max-width: 860px) {
+    .pos-shell {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .pos-sidebar {
+      display: none;
+    }
+    .pos-topbar {
+      padding: 10px 14px;
+    }
+    .pos-terminal-chip {
+      display: none;
+    }
+    .pos-content {
+      padding: 14px 14px calc(var(--bottom-nav-h) + 28px);
+    }
+    .pos-kpis {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      gap: 10px;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .pos-kpis::-webkit-scrollbar {
+      display: none;
+    }
+    .pos-kpis .receipt-ticket {
+      flex: 0 0 74%;
+      scroll-snap-align: start;
+    }
+    .table-wrap {
+      display: none;
+    }
+    .mobile-prod-list {
+      display: flex;
+    }
+    .mobile-bottom-nav {
+      display: flex;
+    }
+    .pos-toast {
+      bottom: calc(var(--bottom-nav-h) + 12px);
+      left: 14px;
+      right: 14px;
+    }
+    .right-panel-drawer {
+      max-width: 100%;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .pos-kpis .receipt-ticket {
+      flex: 0 0 85%;
+    }
+    .pos-form-grid {
+      grid-template-columns: 1fr;
+    }
+    .pos-cashier-info {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="pos-shell">
+  <!-- SIDEBAR (AUTO-COLLAPSE ON MEDIUM SCREENS) -->
+  <aside class="pos-sidebar" id="posSidebar">
+    <div class="pos-brand">
+      <div class="pos-brand-mark">D</div>
+      <div class="brand-text">
+        <b>DOP Mart</b>
+        <small>POS_01 // INVENTORY</small>
+      </div>
+    </div>
+
+    <nav class="pos-nav" id="sideNav">
+      <a href="#top" data-nav="Tổng quan" onclick="handleNavClick('Tổng quan', this); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span class="nav-label">Tổng quan</span>
+      </a>
+      <a href="#catalogSection" class="active" data-nav="Sản phẩm & Kho hàng" onclick="handleNavClick('Sản phẩm & Kho hàng', this); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        <span class="nav-label">Sản phẩm &amp; Kho</span>
+        <span class="nav-badge mono" id="sideStockBadge">0</span>
+      </a>
+      <a href="#catalogSection" data-nav="Đơn hàng" onclick="handleNavClick('Đơn hàng', this); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span class="nav-label">Đơn hàng</span>
+      </a>
+      <a href="#catalogSection" data-nav="Khách hàng" onclick="handleNavClick('Khách hàng', this); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="nav-label">Khách hàng</span>
+      </a>
+      <a href="#catalogSection" data-nav="Báo cáo" onclick="handleNavClick('Báo cáo', this); return false;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span class="nav-label">Báo cáo</span>
+      </a>
+    </nav>
+
+    <div class="side-foot-box">
+      <b>DOP Mart • Small Money, Big Happy</b>
+      <span>Auto-Sidebar thích ứng màn hình</span>
+    </div>
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="pos-main" id="top">
+    <header class="pos-topbar">
+      <div style="display:flex;align-items:center;gap:8px;flex:1 1 280px;max-width:560px;">
+        <button type="button" class="pos-btn" id="sidebarToggleBtn" onclick="toggleLeftSidebar()" title="Ẩn / Hiện Sidebar trái" aria-label="Ẩn hoặc hiện Sidebar trái">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <span>Sidebar</span>
+        </button>
+
+        <div class="pos-search-wrap" style="flex:1 1 auto;max-width:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="pos-search" id="prodSearchInput" type="text" placeholder="Tìm tên sản phẩm, mã SKU, danh mục..." oninput="handleSearchInput(this.value)">
+          <span class="pos-kbd">/</span>
+        </div>
+      </div>
+
+      <div class="pos-topbar-right">
+        <span class="pos-terminal-chip"><span class="pos-dot-live"></span>POS_01 • STOCK SYNC</span>
+        <button type="button" class="pos-btn" onclick="openCsvBulkModal()">↑ Import / Edit CSV</button>
+        <button type="button" class="pos-btn pos-btn--amber" onclick="restockAllUrgent()">+ Nhập mã cần gấp</button>
+        <button type="button" class="pos-btn pos-btn--primary" onclick="openProductRightPanel(null, 'form')">+ Đăng ký SKU</button>
+        <div class="pos-cashier">
+          <div class="pos-cashier-avatar">C</div>
+          <div class="pos-cashier-info">
+            <b>Cường</b>
+            <span>ADMIN_01</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="pos-content">
+      <!-- PAGE HEADER -->
+      <div class="pos-head-row">
+        <div>
+          <h1>Quản lý sản phẩm &amp; Kho hàng</h1>
+          <p>Nhận diện nhanh bằng hình ảnh SKU, kiểm soát tồn kho &amp; thao tác trực tiếp tại quầy</p>
+        </div>
+        <div class="pos-head-controls">
+          <button type="button" class="pos-btn" onclick="openCsvBulkModal()">↑ Import / Edit CSV</button>
+          <button type="button" class="pos-btn" onclick="resetFilters()">Đặt lại bộ lọc</button>
+          <button type="button" class="pos-btn pos-btn--primary" onclick="openProductRightPanel(null, 'form')">+ Thêm sản phẩm mới</button>
+        </div>
+      </div>
+
+      <!-- URGENT ACTION BAR -->
+      <div class="pos-alert-bar" id="urgentAlertBar">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--coral);flex-shrink:0;"></span>
+          <span id="urgentAlertText">Đang tải trạng thái tồn kho...</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button class="act-btn act-btn--danger" onclick="setStatusFilter('urgent')">Lọc cần nhập gấp</button>
+          <button class="act-btn act-btn--go" onclick="restockAllUrgent()">Nhập bổ sung ngay</button>
+        </div>
+      </div>
+
+      <!-- 4 KPI TICKETS -->
+      <section class="pos-kpis">
+        <div class="receipt-ticket" onclick="setStatusFilter('all')" style="cursor:pointer;">
+          <div class="kpi-code"><span>KPI_01 // SKU</span><span>CATALOG</span></div>
+          <p class="kpi-title">Tổng mã sản phẩm</p>
+          <div class="kpi-num mono" id="kpiTotalSku">0 SKU</div>
+          <div class="kpi-foot">
+            <span class="kpi-delta kpi-delta--up">ĐANG VẬN HÀNH</span>
+            <span style="color:var(--text-dim);">Xem tất cả ›</span>
+          </div>
+        </div>
+
+        <div class="receipt-ticket receipt-ticket--amber" onclick="setStatusFilter('urgent')" style="cursor:pointer;">
+          <div class="kpi-code"><span>KPI_02 // LOW</span><span>REPLENISH</span></div>
+          <p class="kpi-title">Tồn thấp / Hết hàng</p>
+          <div class="kpi-num mono" id="kpiLowSku">0 mã</div>
+          <div class="kpi-foot">
+            <span class="kpi-delta kpi-delta--warn">CẦN NHẬP THÊM</span>
+            <span style="color:var(--amber);">Lọc ngay ›</span>
+          </div>
+        </div>
+
+        <div class="receipt-ticket receipt-ticket--coral" onclick="setStatusFilter('out')" style="cursor:pointer;">
+          <div class="kpi-code"><span>KPI_03 // OUT</span><span>ALERT</span></div>
+          <p class="kpi-title">Mã hàng hết sạch</p>
+          <div class="kpi-num mono" id="kpiOutSku">0 mã</div>
+          <div class="kpi-foot">
+            <span class="kpi-delta kpi-delta--coral">ƯU TIÊN CAO</span>
+            <span style="color:var(--coral);">Kiểm tra ›</span>
+          </div>
+        </div>
+
+        <div class="receipt-ticket receipt-ticket--sky">
+          <div class="kpi-code"><span>KPI_04 // VAL</span><span>VNĐ</span></div>
+          <p class="kpi-title">Giá trị tồn kho ước tính</p>
+          <div class="kpi-num mono" id="kpiStockValue">0đ</div>
+          <div class="kpi-foot">
+            <span class="kpi-delta kpi-delta--up" style="background:var(--sky-soft);color:var(--sky);border-color:var(--sky-border);">THEO GIÁ BÁN</span>
+            <span style="color:var(--text-dim);">Real-time</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- MAIN CATALOG & INVENTORY TICKET -->
+      <section class="receipt-ticket" id="catalogSection">
+        <div class="ticket-head">
+          <div>
+            <h2>[DANH_MUC_SAN_PHAM_VA_TON_KHO]</h2>
+            <p>Bấm vào dòng sản phẩm để mở Right Panel xem chi tiết hoặc chỉnh sửa • Nhập kho nhanh ngay trên dòng</p>
+          </div>
+          <span class="tag-pos tag-pos--neon" id="catalogCountLabel">0 SKU hiển thị</span>
+        </div>
+
+        <!-- FILTER TOOLBAR WITH UNIFIED COMBOBOXES -->
+        <div class="filter-toolbar">
+          <div class="chip-group" id="quickFilterBar">
+            <button type="button" class="pos-chip active" data-chip="all" onclick="setStatusFilter('all')">Tất cả</button>
+            <button type="button" class="pos-chip" data-chip="urgent" onclick="setStatusFilter('urgent')">Cần xử lý ngay</button>
+            <button type="button" class="pos-chip" data-chip="low" onclick="setStatusFilter('low')">Tồn thấp (&lt;50%)</button>
+            <button type="button" class="pos-chip" data-chip="out" onclick="setStatusFilter('out')">Hết hàng</button>
+            <button type="button" class="pos-chip" data-chip="active" onclick="setStatusFilter('active')">Đang bán</button>
+          </div>
+
+          <div class="select-group">
+            <select class="pos-select" id="categorySelect" aria-label="Lọc theo danh mục" onchange="handleCategoryChange(this.value)">
+              <option value="all">Danh mục: Tất cả</option>
+              <option value="Đồ uống">Đồ uống</option>
+              <option value="Snack">Snack</option>
+              <option value="Bánh kẹo">Bánh kẹo</option>
+              <option value="Mì & ăn liền">Mì &amp; ăn liền</option>
+              <option value="Đồ khô">Đồ khô</option>
+              <option value="Combo">Combo</option>
+            </select>
+
+            <select class="pos-select" id="statusSelect" aria-label="Lọc theo trạng thái kho" onchange="setStatusFilter(this.value)">
+              <option value="all">Trạng thái: Tất cả</option>
+              <option value="urgent">Cần nhập gấp</option>
+              <option value="low">Tồn kho thấp</option>
+              <option value="out">Hết hàng</option>
+              <option value="active">Đang mở bán</option>
+            </select>
+
+            <select class="pos-select" id="sortSelect" aria-label="Sắp xếp sản phẩm" onchange="handleSortChange(this.value)">
+              <option value="urgent_first">Sắp xếp: Ưu tiên nhập gấp</option>
+              <option value="stock_asc">Tồn kho: Thấp đến cao</option>
+              <option value="price_desc">Giá bán: Cao đến thấp</option>
+              <option value="name_asc">Tên sản phẩm: A → Z</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- DESKTOP TABLE -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Sản phẩm (Ảnh nhận diện)</th>
+                <th>Danh mục</th>
+                <th>Giá bán</th>
+                <th>Mức tồn kho</th>
+                <th>Trạng thái</th>
+                <th>Thao tác nhanh</th>
+              </tr>
+            </thead>
+            <tbody id="productTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- MOBILE TOUCH CARDS -->
+        <div class="mobile-prod-list" id="mobileProdList"></div>
+
+        <!-- EMPTY STATE -->
+        <div id="emptyCatalogBox" style="display:none;text-align:center;padding:28px 14px;color:var(--text-dim);">
+          <div style="font-weight:700;color:var(--text-ink);margin-bottom:6px;">Không tìm thấy sản phẩm khớp bộ lọc</div>
+          <div style="font-size:var(--fs-xs);margin-bottom:12px;">Thử đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc danh mục/trạng thái.</div>
+          <button type="button" class="pos-btn" onclick="resetFilters()">Đặt lại bộ lọc</button>
+        </div>
+
+        <!-- PAGINATION -->
+        <div class="pagination-bar">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="color:var(--text-dim);">Hiển thị mỗi trang:</span>
+            <select class="pos-select" id="pageSizeSelect" aria-label="Số dòng mỗi trang" onchange="handlePageSizeChange(this.value)" style="min-height:31px;padding:4px 28px 4px 10px;">
+              <option value="5" selected>5 SKU</option>
+              <option value="8">8 SKU</option>
+              <option value="12">12 SKU</option>
+            </select>
+          </div>
+          <div class="page-btns">
+            <button type="button" class="act-btn" onclick="changePage(-1)">‹ Trước</button>
+            <span class="mono" id="pageInfoText" style="padding:0 8px;font-weight:800;color:var(--text-ink);">Trang 1 / 1</span>
+            <button type="button" class="act-btn" onclick="changePage(1)">Sau ›</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ================= RIGHT PANEL (CHI TIẾT / ĐĂNG KÝ / CẬP NHẬT) ================= -->
+<div class="right-panel-backdrop" id="productRightPanel" onclick="if(event.target===this) closeProductRightPanel()">
+  <aside class="right-panel-drawer" role="dialog" aria-modal="true" aria-labelledby="rpTitle">
+    <div class="rp-head">
+      <h3 id="rpTitle">RIGHT_PANEL // SKU</h3>
+      <button type="button" class="act-btn" onclick="closeProductRightPanel()">Đóng ✕</button>
+    </div>
+
+    <div class="rp-mode-tabs">
+      <button type="button" class="rp-mode-tab active" id="tabDetailMode" onclick="switchRightPanelTab('detail')">Chi tiết SKU</button>
+      <button type="button" class="rp-mode-tab" id="tabFormMode" onclick="switchRightPanelTab('form')">Đăng ký / Cập nhật</button>
+    </div>
+
+    <!-- TAB 1: DETAIL VIEW -->
+    <div id="rpDetailView" style="display:flex;flex-direction:column;gap:12px;">
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <h4 id="rpDetailName" style="margin:0;font-size:18px;font-weight:800;color:var(--text-ink);">—</h4>
+          <span class="tag-pos tag-pos--neon" id="rpDetailBadge">—</span>
+        </div>
+        <div class="mono" id="rpDetailSku" style="font-size:var(--fs-xs);color:var(--text-dim);margin-top:3px;">—</div>
+      </div>
+
+      <div class="detail-meta-list tabular" id="rpDetailMeta"></div>
+
+      <div class="detail-hero-img">
+        <img id="rpDetailImg" src="" alt="Ảnh sản phẩm">
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;">
+        <button type="button" class="pos-btn pos-btn--primary" id="rpQuickImportBtn" style="flex:1;">+ Nhập bổ sung nhanh</button>
+        <button type="button" class="pos-btn" onclick="switchRightPanelTab('form')">Chỉnh sửa SKU</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: REGISTER / UPDATE FORM -->
+    <form id="rpFormView" style="display:none;flex-direction:column;gap:12px;" onsubmit="saveProductForm(event)">
+      <input type="hidden" id="editProdId">
+
+      <div class="pos-form-grid">
+        <div class="pos-field full">
+          <label for="fName">Tên sản phẩm *</label>
+          <input type="text" class="pos-input" id="fName" required placeholder="VD: Trà Bí Đao Wonderfarm 310ml">
+        </div>
+
+        <div class="pos-field">
+          <label for="fSku">Mã SKU</label>
+          <input type="text" class="pos-input mono" id="fSku" placeholder="SKU-DM-009">
+        </div>
+
+        <div class="pos-field">
+          <label for="fCategory">Danh mục</label>
+          <select class="pos-select" id="fCategory" style="width:100%;">
+            <option value="Đồ uống">Đồ uống</option>
+            <option value="Snack">Snack</option>
+            <option value="Bánh kẹo">Bánh kẹo</option>
+            <option value="Mì & ăn liền">Mì &amp; ăn liền</option>
+            <option value="Đồ khô">Đồ khô</option>
+            <option value="Combo">Combo</option>
+          </select>
+        </div>
+
+        <div class="pos-field">
+          <label for="fPrice">Giá bán (VNĐ)</label>
+          <input type="number" class="pos-input mono" id="fPrice" min="500" step="500" value="15000">
+        </div>
+
+        <div class="pos-field">
+          <label for="fUnit">Đơn vị tính</label>
+          <input type="text" class="pos-input" id="fUnit" value="lon">
+        </div>
+
+        <div class="pos-field">
+          <label for="fStock">Tồn kho hiện tại</label>
+          <input type="number" class="pos-input mono" id="fStock" min="0" value="12">
+        </div>
+
+        <div class="pos-field">
+          <label for="fTarget">Định mức tồn chuẩn</label>
+          <input type="number" class="pos-input mono" id="fTarget" min="1" value="30">
+        </div>
+
+        <div class="pos-field full">
+          <label for="fSelling">Trạng thái kinh doanh</label>
+          <select class="pos-select" id="fSelling" style="width:100%;">
+            <option value="1">Đang mở bán tại quầy &amp; app</option>
+            <option value="0">Tạm ngưng bán</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pos-field full upload-field-bottom">
+        <label>Ảnh sản phẩm (Upload hoặc dùng ảnh nhận diện sẵn)</label>
+        <div class="upload-box">
+          <div class="upload-preview">
+            <img id="uploadPreviewImg" src="" alt="Xem trước ảnh">
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;">
+            <input type="file" id="prodImageInput" accept="image/*" style="display:none;" onchange="handleImageFileUpload(event)">
+            <span style="font-size:var(--fs-2xs);color:var(--text-dim);" id="uploadFileName">Chưa chọn file ảnh mới</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="act-btn act-btn--go" onclick="document.getElementById('prodImageInput').click()">Chọn ảnh tải lên</button>
+              <button type="button" class="act-btn" onclick="clearUploadedImage()">Dùng ảnh mặc định</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding-top:10px;border-top:1px dashed var(--line-crisp);">
+        <button type="button" class="pos-btn" onclick="closeProductRightPanel()">Hủy</button>
+        <button type="submit" class="pos-btn pos-btn--primary">Lưu sản phẩm</button>
+      </div>
+    </form>
+  </aside>
+</div>
+
+<!-- ================= MOBILE BOTTOM NAVIGATION ================= -->
+<nav class="mobile-bottom-nav" aria-label="Điều hướng di động">
+  <button type="button" class="m-nav-btn" onclick="showToast('NAV // TỔNG QUAN POS')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+    <span>Tổng quan</span>
+  </button>
+
+  <button type="button" class="m-nav-btn active" onclick="setStatusFilter('all'); scrollToCatalog();">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+    <span>Kho SKU</span>
+  </button>
+
+  <button type="button" class="m-nav-fab" onclick="openProductRightPanel(null, 'form')" aria-label="Đăng ký sản phẩm">+</button>
+
+  <button type="button" class="m-nav-btn" onclick="setStatusFilter('urgent'); scrollToCatalog();">
+    <span class="m-nav-badge" id="mLowBadge">0</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span>Nhập gấp</span>
+  </button>
+
+  <button type="button" class="m-nav-btn" onclick="openMobileBottomMenu()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    <span>Menu</span>
+  </button>
+</nav>
+
+<!-- ================= MOBILE BOTTOM MENU SHEET ================= -->
+<div class="bottom-menu-backdrop" id="mobileBottomMenu" onclick="if(event.target===this) closeMobileBottomMenu()">
+  <div class="bottom-menu-sheet" role="dialog" aria-modal="true" aria-label="Menu chức năng DOP Mart">
+    <div class="sheet-handle"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <div>
+        <div class="mono" style="font-size:var(--fs-sm);font-weight:800;color:var(--neon);">DOP_MART // QUICK_MENU</div>
+        <div style="font-size:var(--fs-xs);color:var(--text-dim);">Thao tác kho nhanh &amp; chuyển phân hệ</div>
+      </div>
+      <button type="button" class="act-btn" onclick="closeMobileBottomMenu()">Đóng ✕</button>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="pos-btn pos-btn--primary" style="flex:1;" onclick="closeMobileBottomMenu(); openProductRightPanel(null, 'form');">+ Đăng ký SKU mới</button>
+      <button type="button" class="pos-btn pos-btn--amber" style="flex:1;" onclick="closeMobileBottomMenu(); restockAllUrgent();">+ Nhập mã cần gấp</button>
+    </div>
+
+    <div class="bmenu-section-title">Vận hành &amp; Kho hàng</div>
+    <div class="bottom-menu-grid">
+      <button type="button" class="bmenu-item active" onclick="closeMobileBottomMenu(); setStatusFilter('all'); scrollToCatalog();">📦 Tất cả sản phẩm</button>
+      <button type="button" class="bmenu-item" onclick="closeMobileBottomMenu(); setStatusFilter('urgent'); scrollToCatalog();">⚠️ Cần nhập gấp</button>
+      <button type="button" class="bmenu-item" onclick="closeMobileBottomMenu(); openCsvBulkModal();">📄 Import / Edit CSV</button>
+      <button type="button" class="bmenu-item" onclick="closeMobileBottomMenu(); resetFilters(); scrollToCatalog();">🔄 Đặt lại bộ lọc</button>
+    </div>
+
+    <div class="bmenu-section-title">Phân hệ hệ thống</div>
+    <div class="bottom-menu-grid">
+      <button type="button" class="bmenu-item" onclick="selectBottomMenuItem('Tổng quan')">📊 Tổng quan POS</button>
+      <button type="button" class="bmenu-item" onclick="selectBottomMenuItem('Đơn hàng')">🧾 Đơn hàng</button>
+      <button type="button" class="bmenu-item" onclick="selectBottomMenuItem('Khách hàng')">👥 Khách hàng</button>
+      <button type="button" class="bmenu-item" onclick="selectBottomMenuItem('Báo cáo')">📈 Báo cáo doanh thu</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CSV BULK IMPORT & EDIT MODAL ================= -->
+<div class="csv-modal-backdrop" id="csvBulkModal" onclick="if(event.target===this) closeCsvBulkModal()">
+  <div class="csv-modal-card" role="dialog" aria-modal="true" aria-labelledby="csvModalTitle">
+    <div class="rp-head" style="padding-bottom:10px;">
+      <div>
+        <h3 id="csvModalTitle">CSV_BULK // IMPORT &amp; CẬP NHẬT HÀNG LOẠT</h3>
+        <div style="font-size:var(--fs-xs);color:var(--text-dim);margin-top:2px;">Khớp theo cột <b class="mono" style="color:var(--neon);">sku</b> để cập nhật giá/tồn/trạng thái, hoặc thêm mới nếu chưa có SKU.</div>
+      </div>
+      <button type="button" class="act-btn" onclick="closeCsvBulkModal()">Đóng ✕</button>
+    </div>
+
+    <div class="csv-dropzone">
+      <div>
+        <div style="font-size:var(--fs-xs);font-weight:700;color:var(--text-ink);">1. Tải file CSV sản phẩm (.csv)</div>
+        <div style="font-size:var(--fs-2xs);color:var(--text-dim);margin-top:2px;" id="csvSelectedFileName">Cột hỗ trợ: sku, name, category, unit, price, stock, target, selling</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <input type="file" id="csvFileInput" accept=".csv,text/csv" style="display:none;" onchange="handleCsvFileUpload(event)">
+        <button type="button" class="act-btn act-btn--go" onclick="document.getElementById('csvFileInput').click()">Chọn file .CSV</button>
+        <button type="button" class="act-btn" onclick="downloadProductsCsv(true)">Tải CSV hiện tại (để sửa)</button>
+        <button type="button" class="act-btn" onclick="downloadProductsCsv(false)">Tải CSV mẫu</button>
+      </div>
+    </div>
+
+    <div class="pos-field">
+      <label for="csvRawTextarea" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span>2. Nội dung CSV (có thể dán trực tiếp hoặc nạp từ file)</span>
+        <button type="button" class="act-btn" onclick="loadSampleBulkCsv()">Nạp dữ liệu mẫu cập nhật + thêm mới</button>
+      </label>
+      <textarea class="pos-input mono" id="csvRawTextarea" rows="5" style="font-size:var(--fs-xs);line-height:1.45;" oninput="previewCsvRows()"></textarea>
+    </div>
+
+    <div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+        <span class="mono" style="font-size:var(--fs-2xs);font-weight:800;color:var(--text-dim);">3. XEM TRƯỚC PHÂN TÍCH CSV</span>
+        <span class="tag-pos tag-pos--sky" id="csvPreviewSummary">0 dòng hợp lệ</span>
+      </div>
+      <div class="csv-preview-box tabular" id="csvPreviewContainer">
+        <div style="color:var(--text-dim);">Chưa có dữ liệu xem trước.</div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px dashed var(--line-crisp);">
+      <button type="button" class="pos-btn" onclick="closeCsvBulkModal()">Hủy</button>
+      <button type="button" class="pos-btn pos-btn--primary" onclick="applyBulkCsvImport()">Áp dụng Import &amp; Cập nhật hàng loạt</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="pos-toast" id="posToast"></div>
+
+<script>
+  const artTemplates = {
+    drink: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1E3A5F"/><stop offset="100%" stop-color="#0F172A"/></linearGradient></defs><rect width="120" height="120" fill="url(#g1)"/><rect x="44" y="20" width="32" height="80" rx="10" fill="#38BDF8" stroke="#E0F2FE" stroke-width="2.5"/><rect x="44" y="48" width="32" height="22" fill="#FFFFFF"/><rect x="52" y="12" width="16" height="8" rx="3" fill="#4ADE80"/><circle cx="60" cy="59" r="6" fill="#0284C7"/></svg>`,
+    snack: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#45270A"/><stop offset="100%" stop-color="#14110D"/></linearGradient></defs><rect width="120" height="120" fill="url(#g2)"/><rect x="30" y="18" width="60" height="84" rx="9" fill="#FACC15" stroke="#FEF08A" stroke-width="2.5"/><circle cx="60" cy="60" r="18" fill="#EF4444"/><rect x="40" y="55" width="40" height="10" rx="3" fill="#FFFFFF"/></svg>`,
+    sweet: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4C1219"/><stop offset="100%" stop-color="#150C10"/></linearGradient></defs><rect width="120" height="120" fill="url(#g3)"/><rect x="20" y="30" width="80" height="60" rx="10" fill="#DC2626" stroke="#FECACA" stroke-width="2.5"/><circle cx="60" cy="60" r="18" fill="#451A03" stroke="#FBBF24" stroke-width="3"/><path d="M46 60 H74" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/></svg>`,
+    noodle: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4A1D0E"/><stop offset="100%" stop-color="#160D0A"/></linearGradient></defs><rect width="120" height="120" fill="url(#g4)"/><path d="M24 46 H96 L86 92 H34 Z" fill="#FF6B57" stroke="#FED7AA" stroke-width="2.5"/><ellipse cx="60" cy="46" rx="36" ry="8" fill="#FDE047"/><path d="M38 45 Q60 32 82 45" fill="none" stroke="#D97706" stroke-width="3.5"/></svg>`,
+    dry: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#331854"/><stop offset="100%" stop-color="#100C1A"/></linearGradient></defs><rect width="120" height="120" fill="url(#g5)"/><rect x="28" y="22" width="64" height="76" rx="10" fill="#A855F7" stroke="#E9D5FF" stroke-width="2.5"/><rect x="36" y="42" width="48" height="34" rx="5" fill="#FEF3C7"/><circle cx="52" cy="59" r="6" fill="#DC2626"/><circle cx="68" cy="59" r="6" fill="#DC2626"/></svg>`,
+    combo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0E3A36"/><stop offset="100%" stop-color="#0A1414"/></linearGradient></defs><rect width="120" height="120" fill="url(#g6)"/><rect x="22" y="34" width="76" height="62" rx="10" fill="#F59E0B" stroke="#FEF3C7" stroke-width="2.5"/><rect x="22" y="56" width="76" height="12" fill="#4ADE80"/><rect x="54" y="34" width="12" height="62" fill="#4ADE80"/></svg>`
+  };
+
+  function svgToDataUri(svgStr) {
+    return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svgStr.trim());
+  }
+
+  function getCategorySvgKey(category) {
+    const map = {
+      'Đồ uống': 'drink',
+      'Snack': 'snack',
+      'Bánh kẹo': 'sweet',
+      'Mì & ăn liền': 'noodle',
+      'Đồ khô': 'dry',
+      'Combo': 'combo'
+    };
+    return map[category] || 'drink';
+  }
+
+  function getProductImageSrc(product) {
+    if (product && product.imageData) return product.imageData;
+    const key = getCategorySvgKey(product && product.category);
+    return svgToDataUri(artTemplates[key] || artTemplates.drink);
+  }
+
+  const initialProducts = [
+    { id: 1, sku: 'SKU-CHOCO-12', name: 'Bánh Choco Pie Hộp 12 cái', category: 'Bánh kẹo', price: 48000, unit: 'hộp', stock: 4, target: 12, selling: true, imageData: '' },
+    { id: 2, sku: 'SKU-LAYS-52', name: 'Snack Khoai Tây Lay\'s Classic 52g', category: 'Snack', price: 14000, unit: 'gói', stock: 8, target: 20, selling: true, imageData: '' },
+    { id: 3, sku: 'SKU-C2-455', name: 'Trà Ô Long C2 Chai 455ml', category: 'Đồ uống', price: 12000, unit: 'chai', stock: 6, target: 15, selling: true, imageData: '' },
+    { id: 4, sku: 'SKU-LAVIE-500', name: 'Nước Suối Lavie 500ml', category: 'Đồ uống', price: 6000, unit: 'chai', stock: 15, target: 30, selling: true, imageData: '' },
+    { id: 5, sku: 'SKU-HAOHAO-75', name: 'Mì Hảo Hảo Tôm Chua Cay 75g', category: 'Mì & ăn liền', price: 4500, unit: 'gói', stock: 0, target: 40, selling: true, imageData: '' },
+    { id: 6, sku: 'SKU-COMBO-TB', name: 'Combo Teabreak Văn Phòng', category: 'Combo', price: 89000, unit: 'set', stock: 14, target: 16, selling: true, imageData: '' },
+    { id: 7, sku: 'SKU-MILO-180', name: 'Sữa Lúa Mạch Milo Hộp 180ml', category: 'Đồ uống', price: 8500, unit: 'hộp', stock: 26, target: 36, selling: true, imageData: '' },
+    { id: 8, sku: 'SKU-MANGO-200', name: 'Xoài Sấy Dẻo DOP 200g', category: 'Đồ khô', price: 42000, unit: 'gói', stock: 3, target: 15, selling: true, imageData: '' }
+  ];
+
+  let products = initialProducts.map(item => ({ ...item }));
+  let nextProductId = initialProducts.length + 1;
+
+  let searchQuery = '';
+  let categoryFilter = 'all';
+  let statusFilter = 'all';
+  let sortMode = 'urgent_first';
+  let currentPage = 1;
+  let pageSize = 5;
+  let pageSizeMode = 'auto';
+  let activeRightPanelProductId = null;
+  let tempUploadedImage = '';
+
+  function computeAutoFitPageSize() {
+    const isMobile = window.innerWidth <= 860;
+    const rowHeight = isMobile ? 168 : 94;
+    const contentEl = document.querySelector('.pos-content');
+    const catalogEl = document.getElementById('catalogSection');
+    const headEl = catalogEl ? catalogEl.querySelector('.ticket-head') : null;
+    const toolbarEl = catalogEl ? catalogEl.querySelector('.filter-toolbar') : null;
+    const pagEl = catalogEl ? catalogEl.querySelector('.pagination-bar') : null;
+
+    if (!contentEl || !catalogEl) return 5;
+
+    const cs = getComputedStyle(contentEl);
+    const padBottom = parseFloat(cs.paddingBottom) || 24;
+    const bottomSafe = isMobile ? 76 : 12;
+    const catalogRect = catalogEl.getBoundingClientRect();
+    const availableTicketHeight = Math.max(220, window.innerHeight - catalogRect.top - padBottom - bottomSafe);
+
+    const chromeHeight =
+      (headEl ? headEl.offsetHeight + 14 : 64) +
+      (toolbarEl ? toolbarEl.offsetHeight + 14 : 46) +
+      (pagEl ? pagEl.offsetHeight + 22 : 52) +
+      44;
+
+    const usableBodyHeight = Math.max(rowHeight, availableTicketHeight - chromeHeight);
+    return Math.max(3, Math.min(20, Math.floor(usableBodyHeight / rowHeight)));
+  }
+
+  function applyResponsiveCatalogFit() {
+    const pageSelect = document.getElementById('pageSizeSelect');
+    if (pageSizeMode === 'auto') {
+      const nextSize = computeAutoFitPageSize();
+      const hintEl = document.getElementById('autoFitHint');
+      if (hintEl) hintEl.textContent = `AUTO (${nextSize} SKU)`;
+      if (pageSelect) {
+        pageSelect.value = [5, 8, 12].includes(nextSize) ? String(nextSize) : pageSelect.value;
+      }
+      if (nextSize !== pageSize) {
+        pageSize = nextSize;
+        currentPage = 1;
+      }
+    } else {
+      const hintEl = document.getElementById('autoFitHint');
+      if (hintEl) hintEl.textContent = `THỦ CÔNG (${pageSize})`;
+    }
+  }
+
+  function formatVnd(num) {
+    return (Number(num) || 0).toLocaleString('vi-VN') + 'đ';
+  }
+
+  function getStockMeta(p) {
+    const stock = Math.max(0, Number(p.stock) || 0);
+    const target = Math.max(1, Number(p.target) || 1);
+    const pct = Math.min(100, Math.round((stock / target) * 100));
+    const isOut = stock === 0 || !p.selling;
+    const isLow = stock > 0 && pct < 50;
+    const suggestAdd = Math.max(12, target - stock + 12);
+    return { stock, target, pct, isOut, isLow, suggestAdd };
+  }
+
+  function handleSearchInput(val) {
+    searchQuery = val || '';
+    currentPage = 1;
+    renderCatalog();
+  }
+
+  function handleCategoryChange(val) {
+    categoryFilter = val || 'all';
+    currentPage = 1;
+    renderCatalog();
+  }
+
+  function handleSortChange(val) {
+    sortMode = val || 'urgent_first';
+    currentPage = 1;
+    renderCatalog();
+  }
+
+  function handlePageSizeChange(val) {
+    pageSizeMode = 'manual';
+    pageSize = Math.max(1, Number(val) || 5);
+    currentPage = 1;
+    applyResponsiveCatalogFit();
+    renderCatalog();
+  }
+
+  function setStatusFilter(mode) {
+    statusFilter = mode || 'all';
+    currentPage = 1;
+    const selectEl = document.getElementById('statusSelect');
+    if (selectEl) {
+      selectEl.value = ['urgent', 'low', 'out', 'active'].includes(statusFilter) ? statusFilter : 'all';
+    }
+    document.querySelectorAll('#quickFilterBar .pos-chip').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.chip === statusFilter);
+    });
+    renderCatalog();
+  }
+
+  function resetFilters() {
+    searchQuery = '';
+    categoryFilter = 'all';
+    statusFilter = 'all';
+    sortMode = 'urgent_first';
+    currentPage = 1;
+    const searchEl = document.getElementById('prodSearchInput');
+    const catEl = document.getElementById('categorySelect');
+    const stEl = document.getElementById('statusSelect');
+    const sortEl = document.getElementById('sortSelect');
+    if (searchEl) searchEl.value = '';
+    if (catEl) catEl.value = 'all';
+    if (stEl) stEl.value = 'all';
+    if (sortEl) sortEl.value = 'urgent_first';
+    document.querySelectorAll('#quickFilterBar .pos-chip').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.chip === 'all');
+    });
+    renderCatalog();
+    showToast('RESET // ĐÃ ĐẶT LẠI BỘ LỌC');
+  }
+
+  function getFilteredAndSortedProducts() {
+    const q = searchQuery.trim().toLowerCase();
+    const list = products.filter(p => {
+      const m = getStockMeta(p);
+      const matchSearch = !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q);
+      const matchCat = categoryFilter === 'all' || p.category === categoryFilter;
+
+      let matchStatus = true;
+      if (statusFilter === 'urgent') matchStatus = m.isLow || m.isOut;
+      else if (statusFilter === 'low') matchStatus = m.isLow && !m.isOut;
+      else if (statusFilter === 'out') matchStatus = m.isOut;
+      else if (statusFilter === 'active') matchStatus = p.selling && m.stock > 0;
+
+      return matchSearch && matchCat && matchStatus;
+    });
+
+    return list.sort((a, b) => {
+      const ma = getStockMeta(a);
+      const mb = getStockMeta(b);
+      if (sortMode === 'urgent_first') {
+        const scoreA = mb.isOut ? 2 : (mb.isLow ? 1 : 0);
+        const scoreB = ma.isOut ? 2 : (ma.isLow ? 1 : 0);
+        if (scoreA !== scoreB) return scoreA - scoreB;
+        return ma.pct - mb.pct;
+      }
+      if (sortMode === 'stock_asc') return ma.pct - mb.pct;
+      if (sortMode === 'price_desc') return (Number(b.price) || 0) - (Number(a.price) || 0);
+      if (sortMode === 'name_asc') return a.name.localeCompare(b.name, 'vi');
+      return 0;
+    });
+  }
+
+  function updateKpisAndBadges() {
+    const totalSku = products.length;
+    const urgentItems = products.filter(p => {
+      const m = getStockMeta(p);
+      return m.isLow || m.isOut;
+    });
+    const outItems = products.filter(p => getStockMeta(p).isOut);
+    const totalVal = products.reduce((acc, p) => acc + (Number(p.price) || 0) * (Number(p.stock) || 0), 0);
+
+    const setText = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+
+    setText('kpiTotalSku', `${totalSku} SKU`);
+    setText('kpiLowSku', `${urgentItems.length} mã`);
+    setText('kpiOutSku', `${outItems.length} mã`);
+    setText('kpiStockValue', formatVnd(totalVal));
+    setText('sideStockBadge', String(urgentItems.length));
+    setText('mLowBadge', String(urgentItems.length));
+
+    const alertTextEl = document.getElementById('urgentAlertText');
+    if (alertTextEl) {
+      alertTextEl.innerHTML = urgentItems.length > 0
+        ? `Cần xử lý ngay: <b>${urgentItems.length} mã hàng</b> dưới ngưỡng tồn kho hoặc hết hàng (${outItems.length} mã hết sạch).`
+        : `Tất cả <b>${totalSku} mã SKU</b> hiện đều đủ tồn kho an toàn.`;
+    }
+  }
+
+  function renderCatalog() {
+    updateKpisAndBadges();
+    applyResponsiveCatalogFit();
+    const filtered = getFilteredAndSortedProducts();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    const startIdx = (currentPage - 1) * pageSize;
+    const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+
+    const tbody = document.getElementById('productTableBody');
+    const mobileList = document.getElementById('mobileProdList');
+    const emptyBox = document.getElementById('emptyCatalogBox');
+    const countLabel = document.getElementById('catalogCountLabel');
+    const pageInfo = document.getElementById('pageInfoText');
+
+    if (countLabel) countLabel.textContent = `${filtered.length} SKU hiển thị`;
+    if (pageInfo) pageInfo.textContent = `Trang ${currentPage} / ${totalPages}`;
+
+    if (!pageItems.length) {
+      if (tbody) tbody.innerHTML = '';
+      if (mobileList) mobileList.innerHTML = '';
+      if (emptyBox) emptyBox.style.display = 'block';
+      return;
+    }
+    if (emptyBox) emptyBox.style.display = 'none';
+
+    if (tbody) {
+      tbody.innerHTML = pageItems.map(p => {
+        const m = getStockMeta(p);
+        const imgSrc = getProductImageSrc(p);
+        const barColor = m.isOut ? 'var(--coral)' : (m.isLow ? 'var(--amber)' : 'var(--neon)');
+        const statusTag = m.isOut
+          ? `<span class="tag-pos tag-pos--coral">${!p.selling ? 'Ngưng bán' : 'Hết hàng'}</span>`
+          : (m.isLow
+            ? `<span class="tag-pos tag-pos--amber">Tồn thấp</span>`
+            : `<span class="tag-pos tag-pos--neon">Đang bán</span>`);
+
+        const importBtn = (m.isLow || m.isOut)
+          ? `<button type="button" class="act-btn act-btn--go" onclick="quickImport(${p.id}, ${m.suggestAdd})">+${m.suggestAdd} ${p.unit}</button>`
+          : `<button type="button" class="act-btn" onclick="quickImport(${p.id}, 12)">+12 ${p.unit}</button>`;
+
+        return `
+          <tr onclick="openProductRightPanel(${p.id}, 'detail')">
+            <td>
+              <div class="prod-cell">
+                <div class="prod-thumb"><img src="${imgSrc}" alt="${p.name}"></div>
+                <div>
+                  <div class="prod-name">${p.name}</div>
+                  <div class="prod-sku">${p.sku}</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="tag-pos tag-pos--sky">${p.category}</span></td>
+            <td class="mono" style="font-weight:800;color:var(--text-ink);white-space:nowrap;">${formatVnd(p.price)} <span style="color:var(--text-dim);font-weight:600;">/ ${p.unit}</span></td>
+            <td>
+              <div class="stock-cell-box">
+                <div class="stock-cell-top">
+                  <span>${m.stock} / ${m.target} ${p.unit}</span>
+                  <span style="color:${barColor};">${m.pct}%</span>
+                </div>
+                <div class="stock-meter"><div class="stock-fill" style="width:${m.pct}%;background:${barColor};"></div></div>
+              </div>
+            </td>
+            <td style="white-space:nowrap;">${statusTag}</td>
+            <td style="white-space:nowrap;" onclick="event.stopPropagation()">
+              <div class="act-group">
+                ${importBtn}
+                <button type="button" class="act-btn" onclick="openProductRightPanel(${p.id}, 'form')">Sửa</button>
+                <button type="button" class="act-btn" onclick="toggleSelling(${p.id})">${p.selling ? 'Tạm ngưng' : 'Mở bán'}</button>
+                <button type="button" class="act-btn act-btn--danger" onclick="deleteProduct(${p.id})">Xóa</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    if (mobileList) {
+      mobileList.innerHTML = pageItems.map(p => {
+        const m = getStockMeta(p);
+        const imgSrc = getProductImageSrc(p);
+        const barColor = m.isOut ? 'var(--coral)' : (m.isLow ? 'var(--amber)' : 'var(--neon)');
+        const cardTone = m.isOut ? 'out' : (m.isLow ? 'low' : '');
+        const statusTag = m.isOut
+          ? `<span class="tag-pos tag-pos--coral">${!p.selling ? 'Ngưng bán' : 'Hết hàng'}</span>`
+          : (m.isLow
+            ? `<span class="tag-pos tag-pos--amber">Tồn thấp</span>`
+            : `<span class="tag-pos tag-pos--neon">Đang bán</span>`);
+
+        const importBtn = (m.isLow || m.isOut)
+          ? `<button type="button" class="act-btn act-btn--go" onclick="quickImport(${p.id}, ${m.suggestAdd})">+${m.suggestAdd} ${p.unit}</button>`
+          : `<button type="button" class="act-btn" onclick="quickImport(${p.id}, 12)">+12 ${p.unit}</button>`;
+
+        return `
+          <div class="m-prod-card ${cardTone}" onclick="openProductRightPanel(${p.id}, 'detail')">
+            <div class="m-prod-top">
+              <div class="prod-cell">
+                <div class="prod-thumb"><img src="${imgSrc}" alt="${p.name}"></div>
+                <div>
+                  <div class="prod-name">${p.name}</div>
+                  <div class="prod-sku">${p.sku} • ${p.category}</div>
+                </div>
+              </div>
+              ${statusTag}
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:var(--fs-xs);">
+              <span class="mono" style="font-weight:800;color:var(--text-ink);">${formatVnd(p.price)} / ${p.unit}</span>
+              <span class="mono" style="font-weight:800;color:${barColor};">${m.stock} / ${m.target} ${p.unit} (${m.pct}%)</span>
+            </div>
+            <div class="stock-meter"><div class="stock-fill" style="width:${m.pct}%;background:${barColor};"></div></div>
+            <div class="m-prod-foot" onclick="event.stopPropagation()">
+              <div class="act-group">
+                ${importBtn}
+                <button type="button" class="act-btn" onclick="openProductRightPanel(${p.id}, 'form')">Sửa</button>
+              </div>
+              <button type="button" class="act-btn act-btn--danger" onclick="deleteProduct(${p.id})">Xóa</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  function changePage(delta) {
+    const filtered = getFilteredAndSortedProducts();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const nextPage = currentPage + Number(delta || 0);
+    if (nextPage < 1 || nextPage > totalPages) return;
+    currentPage = nextPage;
+    renderCatalog();
+  }
+
+  function quickImport(prodId, qty) {
+    const p = products.find(item => item.id === prodId);
+    if (!p) return;
+    const addQty = Math.max(1, Number(qty) || 1);
+    p.stock = (Number(p.stock) || 0) + addQty;
+    if (!p.selling && p.stock > 0) p.selling = true;
+    renderCatalog();
+    if (activeRightPanelProductId === prodId) {
+      renderProductDetailView(p);
+    }
+    showToast(`RESTOCK // +${addQty} ${p.unit} ${p.sku}`);
+  }
+
+  function restockAllUrgent() {
+    let count = 0;
+    products.forEach(p => {
+      const m = getStockMeta(p);
+      if (m.isLow || m.isOut) {
+        p.stock += m.suggestAdd;
+        p.selling = true;
+        count++;
+      }
+    });
+    renderCatalog();
+    showToast(count > 0 ? `RESTOCK_ALL // ĐÃ NHẬP BỔ SUNG ${count} MÃ CẦN GẤP` : 'RESTOCK_ALL // KHÔNG CÓ MÃ CẦN NHẬP GẤP');
+  }
+
+  function toggleSelling(prodId) {
+    const p = products.find(item => item.id === prodId);
+    if (!p) return;
+    p.selling = !p.selling;
+    renderCatalog();
+    if (activeRightPanelProductId === prodId) {
+      renderProductDetailView(p);
+    }
+    showToast(`${p.sku} // ${p.selling ? 'ĐÃ MỞ BÁN' : 'ĐÃ TẠM NGƯNG BÁN'}`);
+  }
+
+  function deleteProduct(prodId) {
+    const idx = products.findIndex(item => item.id === prodId);
+    if (idx === -1) return;
+    const removed = products[idx];
+    products.splice(idx, 1);
+    if (activeRightPanelProductId === prodId) {
+      closeProductRightPanel();
+    }
+    renderCatalog();
+    showToast(`DELETED // ĐÃ XÓA ${removed.sku}`);
+  }
+
+  /* ================= RIGHT PANEL (CHI TIẾT / ĐĂNG KÝ / CẬP NHẬT) ================= */
+  function renderProductDetailView(p) {
+    if (!p) return;
+    const m = getStockMeta(p);
+    const imgSrc = getProductImageSrc(p);
+    const statusLabel = m.isOut
+      ? (!p.selling ? 'TẠM NGƯNG BÁN' : 'HẾT HÀNG')
+      : (m.isLow ? 'TỒN KHO THẤP' : 'ĐANG MỞ BÁN');
+
+    const nameEl = document.getElementById('rpDetailName');
+    const skuEl = document.getElementById('rpDetailSku');
+    const badgeEl = document.getElementById('rpDetailBadge');
+    const metaEl = document.getElementById('rpDetailMeta');
+    const imgEl = document.getElementById('rpDetailImg');
+    const quickBtn = document.getElementById('rpQuickImportBtn');
+
+    if (nameEl) nameEl.textContent = p.name;
+    if (skuEl) skuEl.textContent = `${p.sku} • Danh mục: ${p.category}`;
+    if (badgeEl) {
+      badgeEl.textContent = statusLabel;
+      badgeEl.className = 'tag-pos ' + (m.isOut ? 'tag-pos--coral' : (m.isLow ? 'tag-pos--amber' : 'tag-pos--neon'));
+    }
+    if (imgEl) {
+      imgEl.src = imgSrc;
+      imgEl.alt = p.name;
+    }
+    if (metaEl) {
+      metaEl.innerHTML = `
+        <div class="detail-meta-row"><span>Giá bán lẻ</span><b class="mono">${formatVnd(p.price)} / ${p.unit}</b></div>
+        <div class="detail-meta-row"><span>Tồn kho hiện tại</span><b class="mono">${m.stock} / ${m.target} ${p.unit} (${m.pct}%)</b></div>
+        <div class="detail-meta-row"><span>Giá trị tồn SKU</span><b class="mono">${formatVnd((Number(p.price) || 0) * m.stock)}</b></div>
+        <div class="detail-meta-row"><span>Đề xuất nhập thêm</span><b class="mono" style="color:var(--neon);">+${m.suggestAdd} ${p.unit}</b></div>
+      `;
+    }
+    if (quickBtn) {
+      quickBtn.textContent = `+ Nhập nhanh +${m.suggestAdd} ${p.unit}`;
+      quickBtn.onclick = () => quickImport(p.id, m.suggestAdd);
+    }
+  }
+
+  function populateProductFormFields(p) {
+    tempUploadedImage = '';
+    const idEl = document.getElementById('editProdId');
+    const nameEl = document.getElementById('fName');
+    const skuEl = document.getElementById('fSku');
+    const catEl = document.getElementById('fCategory');
+    const priceEl = document.getElementById('fPrice');
+    const unitEl = document.getElementById('fUnit');
+    const stockEl = document.getElementById('fStock');
+    const targetEl = document.getElementById('fTarget');
+    const sellingEl = document.getElementById('fSelling');
+    const previewImg = document.getElementById('uploadPreviewImg');
+    const fileNameEl = document.getElementById('uploadFileName');
+    const fileInput = document.getElementById('prodImageInput');
+
+    if (fileInput) fileInput.value = '';
+
+    if (p) {
+      if (idEl) idEl.value = String(p.id);
+      if (nameEl) nameEl.value = p.name;
+      if (skuEl) skuEl.value = p.sku;
+      if (catEl) catEl.value = p.category;
+      if (priceEl) priceEl.value = String(p.price);
+      if (unitEl) unitEl.value = p.unit;
+      if (stockEl) stockEl.value = String(p.stock);
+      if (targetEl) targetEl.value = String(p.target);
+      if (sellingEl) sellingEl.value = p.selling ? '1' : '0';
+      if (previewImg) previewImg.src = getProductImageSrc(p);
+      if (fileNameEl) fileNameEl.textContent = p.imageData ? 'Đang dùng ảnh đã tải lên' : 'Đang dùng ảnh nhận diện theo danh mục';
+    } else {
+      const nextCode = `SKU-DM-${String(nextProductId).padStart(3, '0')}`;
+      if (idEl) idEl.value = '';
+      if (nameEl) nameEl.value = '';
+      if (skuEl) skuEl.value = nextCode;
+      if (catEl) catEl.value = 'Đồ uống';
+      if (priceEl) priceEl.value = '15000';
+      if (unitEl) unitEl.value = 'lon';
+      if (stockEl) stockEl.value = '18';
+      if (targetEl) targetEl.value = '30';
+      if (sellingEl) sellingEl.value = '1';
+      if (previewImg) previewImg.src = getProductImageSrc({ category: 'Đồ uống' });
+      if (fileNameEl) fileNameEl.textContent = 'Chưa chọn file ảnh mới';
+    }
+  }
+
+  function switchRightPanelTab(mode) {
+    const detailView = document.getElementById('rpDetailView');
+    const formView = document.getElementById('rpFormView');
+    const tabDetail = document.getElementById('tabDetailMode');
+    const tabForm = document.getElementById('tabFormMode');
+    const titleEl = document.getElementById('rpTitle');
+
+    const currentProd = products.find(x => x.id === activeRightPanelProductId) || null;
+    const isForm = mode === 'form' || !currentProd;
+
+    if (detailView) detailView.style.display = isForm ? 'none' : 'flex';
+    if (formView) formView.style.display = isForm ? 'flex' : 'none';
+    if (tabDetail) {
+      tabDetail.classList.toggle('active', !isForm);
+      tabDetail.disabled = !currentProd;
+    }
+    if (tabForm) tabForm.classList.toggle('active', isForm);
+
+    if (titleEl) {
+      if (isForm) {
+        titleEl.textContent = currentProd ? `RIGHT_PANEL // SỬA ${currentProd.sku}` : 'RIGHT_PANEL // ĐĂNG KÝ SKU';
+      } else {
+        titleEl.textContent = `RIGHT_PANEL // ${currentProd.sku}`;
+      }
+    }
+
+    if (!isForm && currentProd) {
+      renderProductDetailView(currentProd);
+    } else if (isForm) {
+      populateProductFormFields(currentProd);
+    }
+  }
+
+  function openProductRightPanel(prodId, initialTab = 'detail') {
+    const backdrop = document.getElementById('productRightPanel');
+    activeRightPanelProductId = prodId ? Number(prodId) : null;
+    const found = products.find(x => x.id === activeRightPanelProductId) || null;
+
+    if (found) {
+      renderProductDetailView(found);
+      populateProductFormFields(found);
+      switchRightPanelTab(initialTab);
+    } else {
+      populateProductFormFields(null);
+      switchRightPanelTab('form');
+    }
+
+    if (backdrop) backdrop.classList.add('open');
+  }
+
+  function closeProductRightPanel() {
+    const backdrop = document.getElementById('productRightPanel');
+    if (backdrop) backdrop.classList.remove('open');
+    activeRightPanelProductId = null;
+    tempUploadedImage = '';
+  }
+
+  function handleImageFileUpload(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      tempUploadedImage = String(reader.result || '');
+      const previewImg = document.getElementById('uploadPreviewImg');
+      const fileNameEl = document.getElementById('uploadFileName');
+      if (previewImg && tempUploadedImage) previewImg.src = tempUploadedImage;
+      if (fileNameEl) fileNameEl.textContent = file.name;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearUploadedImage() {
+    tempUploadedImage = '';
+    const fileInput = document.getElementById('prodImageInput');
+    const fileNameEl = document.getElementById('uploadFileName');
+    const previewImg = document.getElementById('uploadPreviewImg');
+    const catEl = document.getElementById('fCategory');
+    const editIdVal = document.getElementById('editProdId')?.value;
+    const existing = editIdVal ? products.find(x => x.id === Number(editIdVal)) : null;
+    if (fileInput) fileInput.value = '';
+    if (existing) existing.imageData = '';
+    if (fileNameEl) fileNameEl.textContent = 'Đã khôi phục ảnh mặc định';
+    if (previewImg) previewImg.src = getProductImageSrc({ category: catEl ? catEl.value : 'Đồ uống' });
+  }
+
+  document.getElementById('fCategory')?.addEventListener('change', (e) => {
+    if (tempUploadedImage) return;
+    const editIdVal = document.getElementById('editProdId')?.value;
+    const existing = editIdVal ? products.find(x => x.id === Number(editIdVal)) : null;
+    if (existing && existing.imageData) return;
+    const previewImg = document.getElementById('uploadPreviewImg');
+    if (previewImg) previewImg.src = getProductImageSrc({ category: e.target.value });
+  });
+
+  function saveProductForm(event) {
+    event.preventDefault();
+    const editIdVal = document.getElementById('editProdId')?.value;
+    const name = (document.getElementById('fName')?.value || '').trim();
+    const sku = (document.getElementById('fSku')?.value || '').trim() || `SKU-DM-${nextProductId}`;
+    const category = document.getElementById('fCategory')?.value || 'Đồ uống';
+    const price = Math.max(500, Number(document.getElementById('fPrice')?.value) || 15000);
+    const unit = (document.getElementById('fUnit')?.value || 'lon').trim() || 'lon';
+    const stock = Math.max(0, Number(document.getElementById('fStock')?.value) || 0);
+    const target = Math.max(1, Number(document.getElementById('fTarget')?.value) || 20);
+    const selling = document.getElementById('fSelling')?.value !== '0';
+
+    if (!name) return;
+
+    if (editIdVal) {
+      const targetProd = products.find(x => x.id === Number(editIdVal));
+      if (targetProd) {
+        targetProd.name = name;
+        targetProd.sku = sku;
+        targetProd.category = category;
+        targetProd.price = price;
+        targetProd.unit = unit;
+        targetProd.stock = stock;
+        targetProd.target = target;
+        targetProd.selling = selling;
+        if (tempUploadedImage) {
+          targetProd.imageData = tempUploadedImage;
+        }
+        activeRightPanelProductId = targetProd.id;
+        renderCatalog();
+        switchRightPanelTab('detail');
+        showToast(`UPDATED // ĐÃ CẬP NHẬT ${sku}`);
+        return;
+      }
+    }
+
+    const created = {
+      id: nextProductId++,
+      name,
+      sku,
+      category,
+      price,
+      unit,
+      stock,
+      target,
+      selling,
+      imageData: tempUploadedImage || ''
+    };
+    products.unshift(created);
+    currentPage = 1;
+    renderCatalog();
+    closeProductRightPanel();
+    showToast(`CREATED // ĐÃ ĐĂNG KÝ ${sku}`);
+  }
+
+  /* ================= NAVIGATION, SIDEBAR, CSV & KEYBOARD ================= */
+  let userSidebarPreference = null;
+
+  function syncSidebarByViewport() {
+    if (window.innerWidth <= 860) {
+      document.body.classList.remove('sidebar-auto-rail');
+      document.body.classList.remove('sidebar-collapsed');
+      return;
+    }
+
+    if (userSidebarPreference === 'open') {
+      document.body.classList.remove('sidebar-auto-rail');
+      document.body.classList.remove('sidebar-collapsed');
+    } else if (userSidebarPreference === 'collapsed') {
+      document.body.classList.remove('sidebar-auto-rail');
+      document.body.classList.add('sidebar-collapsed');
+    } else {
+      document.body.classList.remove('sidebar-collapsed');
+      document.body.classList.toggle('sidebar-auto-rail', window.innerWidth < 1260);
+    }
+  }
+
+  function toggleLeftSidebar() {
+    if (window.innerWidth <= 860) {
+      openMobileBottomMenu();
+      return;
+    }
+
+    const isCurrentlyRail = document.body.classList.contains('sidebar-collapsed') ||
+      (document.body.classList.contains('sidebar-auto-rail') && !document.querySelector('#posSidebar:hover'));
+
+    userSidebarPreference = isCurrentlyRail ? 'open' : 'collapsed';
+    syncSidebarByViewport();
+    showToast(userSidebarPreference === 'open' ? 'SIDEBAR // ĐÃ MỞ RỘNG' : 'SIDEBAR // ĐÃ THU GỌN');
+  }
+
+  window.addEventListener('resize', () => {
+    syncSidebarByViewport();
+    if (pageSizeMode === 'auto') {
+      const prev = pageSize;
+      applyResponsiveCatalogFit();
+      if (pageSize !== prev) renderCatalog();
+    }
+  });
+  syncSidebarByViewport();
+
+  function handleNavClick(label, el) {
+    document.querySelectorAll('#sideNav a').forEach(a => a.classList.remove('active'));
+    if (el) el.classList.add('active');
+    if (label === 'Tổng quan') {
+      showToast('NAV // CHUYỂN TỚI MÀN HÌNH TỔNG QUAN');
+      return;
+    }
+    scrollToCatalog();
+    showToast(`NAV // ${label.toUpperCase()}`);
+  }
+
+  /* ================= CSV BULK IMPORT & EDIT ================= */
+  let parsedCsvPreview = [];
+
+  function escapeCsvCell(val) {
+    const str = String(val ?? '');
+    if (/[",\n\r]/.test(str)) {
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+  }
+
+  function downloadProductsCsv(includeCurrent) {
+    const headers = ['sku', 'name', 'category', 'unit', 'price', 'stock', 'target', 'selling'];
+    const rows = includeCurrent
+      ? products.map(p => [p.sku, p.name, p.category, p.unit, p.price, p.stock, p.target, p.selling ? 1 : 0])
+      : [
+          ['SKU-CHOCO-12', 'Bánh Choco Pie Hộp 12 cái', 'Bánh kẹo', 'hộp', 48000, 16, 12, 1],
+          ['SKU-NEW-101', 'Trà Đào Cam Sả Lon 320ml', 'Đồ uống', 'lon', 14000, 24, 30, 1]
+        ];
+    const csvContent = '\uFEFF' + [headers, ...rows].map(r => r.map(escapeCsvCell).join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = includeCurrent ? 'dop-mart-san-pham-cap-nhat.csv' : 'dop-mart-mau-import.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(includeCurrent ? 'CSV // ĐÃ TẢI DANH SÁCH ĐỂ SỬA HÀNG LOẠT' : 'CSV // ĐÃ TẢI FILE MẪU');
+  }
+
+  function parseCsvText(rawText) {
+    const lines = String(rawText || '')
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean);
+
+    if (!lines.length) return [];
+
+    function splitCsvLine(line) {
+      const result = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if ((ch === ',' || ch === ';') && !inQuotes) {
+          result.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur.trim());
+      return result;
+    }
+
+    const firstCells = splitCsvLine(lines[0]).map(c => c.toLowerCase());
+    const hasHeader = firstCells.includes('sku') || firstCells.includes('name') || firstCells.includes('price');
+    const headerMap = hasHeader
+      ? firstCells
+      : ['sku', 'name', 'category', 'unit', 'price', 'stock', 'target', 'selling'];
+
+    const dataLines = hasHeader ? lines.slice(1) : lines;
+    const items = [];
+
+    dataLines.forEach((line, idx) => {
+      const cells = splitCsvLine(line);
+      const rowObj = {};
+      headerMap.forEach((col, cIdx) => {
+        if (col) rowObj[col] = cells[cIdx] ?? '';
+      });
+
+      const sku = (rowObj.sku || rowObj.code || `SKU-CSV-${idx + 1}`).trim();
+      const name = (rowObj.name || rowObj.product_name || rowObj.title || '').trim();
+      if (!name) return;
+
+      const existing = products.find(p => p.sku.toLowerCase() === sku.toLowerCase());
+      const category = (rowObj.category || (existing && existing.category) || 'Đồ uống').trim();
+      const unit = (rowObj.unit || (existing && existing.unit) || 'lon').trim();
+      const priceNum = Number(String(rowObj.price ?? (existing ? existing.price : 15000)).replace(/[^\d.-]/g, ''));
+      const stockNum = Number(String(rowObj.stock ?? (existing ? existing.stock : 15)).replace(/[^\d.-]/g, ''));
+      const targetNum = Number(String(rowObj.target ?? (existing ? existing.target : 30)).replace(/[^\d.-]/g, ''));
+      const rawSelling = String(rowObj.selling ?? (existing ? (existing.selling ? '1' : '0') : '1')).trim().toLowerCase();
+      const selling = !['0', 'false', 'off', 'ngung', 'ngưng'].includes(rawSelling);
+
+      items.push({
+        sku,
+        name,
+        category,
+        unit,
+        price: Number.isFinite(priceNum) && priceNum >= 500 ? Math.round(priceNum) : 15000,
+        stock: Number.isFinite(stockNum) && stockNum >= 0 ? Math.round(stockNum) : 0,
+        target: Number.isFinite(targetNum) && targetNum >= 1 ? Math.round(targetNum) : 20,
+        selling,
+        actionType: existing ? 'update' : 'create',
+        existingId: existing ? existing.id : null
+      });
+    });
+
+    return items;
+  }
+
+  function previewCsvRows() {
+    const raw = document.getElementById('csvRawTextarea')?.value || '';
+    parsedCsvPreview = parseCsvText(raw);
+
+    const summaryEl = document.getElementById('csvPreviewSummary');
+    const containerEl = document.getElementById('csvPreviewContainer');
+    if (!summaryEl || !containerEl) return;
+
+    const updateCount = parsedCsvPreview.filter(x => x.actionType === 'update').length;
+    const createCount = parsedCsvPreview.filter(x => x.actionType === 'create').length;
+
+    summaryEl.textContent = `${parsedCsvPreview.length} dòng (${updateCount} cập nhật • ${createCount} thêm mới)`;
+
+    if (!parsedCsvPreview.length) {
+      containerEl.innerHTML = '<div style="color:var(--text-dim);">Chưa có dữ liệu xem trước.</div>';
+      return;
+    }
+
+    containerEl.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Chế độ</th>
+            <th>SKU</th>
+            <th>Tên sản phẩm</th>
+            <th>Danh mục</th>
+            <th>Giá bán</th>
+            <th>Tồn kho</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${parsedCsvPreview.map(item => `
+            <tr>
+              <td><span class="tag-pos ${item.actionType === 'update' ? 'tag-pos--amber' : 'tag-pos--neon'}">${item.actionType === 'update' ? 'Cập nhật' : 'Thêm mới'}</span></td>
+              <td class="mono">${item.sku}</td>
+              <td style="color:var(--text-ink);font-weight:700;">${item.name}</td>
+              <td>${item.category}</td>
+              <td class="mono">${formatVnd(item.price)}</td>
+              <td class="mono">${item.stock}/${item.target} ${item.unit}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function loadSampleBulkCsv() {
+    const sample = [
+      'sku,name,category,unit,price,stock,target,selling',
+      'SKU-CHOCO-12,Bánh Choco Pie Hộp 12 cái,Bánh kẹo,hộp,49000,18,12,1',
+      'SKU-LAYS-52,Snack Khoai Tây Lay\'s Classic 52g,Snack,gói,15000,24,20,1',
+      'SKU-MILO-180,Sữa Lúa Mạch Milo Hộp 180ml,Đồ uống,hộp,9000,28,36,1'
+    ].join('\n');
+    const ta = document.getElementById('csvRawTextarea');
+    if (ta) ta.value = sample;
+    previewCsvRows();
+  }
+
+  function openCsvBulkModal() {
+    const modal = document.getElementById('csvBulkModal');
+    const ta = document.getElementById('csvRawTextarea');
+    const fileLabel = document.getElementById('csvSelectedFileName');
+    const fileInput = document.getElementById('csvFileInput');
+    if (fileInput) fileInput.value = '';
+    if (fileLabel) fileLabel.textContent = 'Cột hỗ trợ: sku, name, category, unit, price, stock, target, selling';
+    if (ta && !ta.value.trim()) {
+      loadSampleBulkCsv();
+    } else {
+      previewCsvRows();
+    }
+    if (modal) modal.classList.add('open');
+  }
+
+  function closeCsvBulkModal() {
+    const modal = document.getElementById('csvBulkModal');
+    if (modal) modal.classList.remove('open');
+  }
+
+  function handleCsvFileUpload(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const fileLabel = document.getElementById('csvSelectedFileName');
+    if (fileLabel) fileLabel.textContent = `File đã chọn: ${file.name}`;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const ta = document.getElementById('csvRawTextarea');
+      if (ta) ta.value = String(reader.result || '');
+      previewCsvRows();
+      showToast(`CSV // ĐÃ NẠP ${file.name}`);
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function applyBulkCsvImport() {
+    if (!parsedCsvPreview.length) {
+      previewCsvRows();
+    }
+    if (!parsedCsvPreview.length) {
+      showToast('CSV // KHÔNG CÓ DỮ LIỆU HỢP LỆ');
+      return;
+    }
+
+    let updatedCount = 0;
+    let createdCount = 0;
+
+    parsedCsvPreview.forEach(item => {
+      const existing = products.find(p => p.sku.toLowerCase() === item.sku.toLowerCase());
+      if (existing) {
+        existing.name = item.name;
+        existing.category = item.category;
+        existing.unit = item.unit;
+        existing.price = item.price;
+        existing.stock = item.stock;
+        existing.target = item.target;
+        existing.selling = item.selling;
+        updatedCount++;
+      } else {
+        products.unshift({
+          id: nextProductId++,
+          sku: item.sku,
+          name: item.name,
+          category: item.category,
+          unit: item.unit,
+          price: item.price,
+          stock: item.stock,
+          target: item.target,
+          selling: item.selling,
+          imageData: ''
+        });
+        createdCount++;
+      }
+    });
+
+    currentPage = 1;
+    closeCsvBulkModal();
+    renderCatalog();
+    showToast(`CSV_DONE // CẬP NHẬT ${updatedCount} SKU • THÊM MỚI ${createdCount} SKU`);
+  }
+
+  function openMobileBottomMenu() {
+    const m = document.getElementById('mobileBottomMenu');
+    if (m) m.classList.add('open');
+  }
+
+  function closeMobileBottomMenu() {
+    const m = document.getElementById('mobileBottomMenu');
+    if (m) m.classList.remove('open');
+  }
+
+  function selectBottomMenuItem(label) {
+    closeMobileBottomMenu();
+    scrollToCatalog();
+    showToast(`BOTTOM_MENU // ${label.toUpperCase()}`);
+  }
+
+  function scrollToCatalog() {
+    const el = document.getElementById('catalogSection');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    const searchEl = document.getElementById('prodSearchInput');
+    if (e.key === '/' && document.activeElement !== searchEl && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+      e.preventDefault();
+      if (searchEl) searchEl.focus();
+    } else if (e.key === 'Escape') {
+      closeProductRightPanel();
+      closeMobileBottomMenu();
+      closeCsvBulkModal();
+    }
+  });
+
+  let toastTimer;
+  function showToast(msg) {
+    const toast = document.getElementById('posToast');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2300);
+  }
+
+  // Khởi tạo lần đầu
+  renderCatalog();
+</script>
+</body>
+</html>

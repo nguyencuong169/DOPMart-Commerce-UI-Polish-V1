@@ -25,12 +25,7 @@ const { openCollection } = actions;
             <img
               :src="actions.makeProductSvgDataUrl('combo')"
               alt="Combo Tiết Kiệm"
-              style="
-                height: 100%;
-                object-fit: contain;
-                margin-right: 10px;
-                filter: drop-shadow(0 8px 14px rgba(23, 20, 13, 0.18));
-              "
+              class="promo-art-img"
             />
           </div>
         </div>
@@ -62,20 +57,16 @@ const { openCollection } = actions;
             >
               <g transform="rotate(-10 55 55)">
                 <path
+                  class="promo-tag-path"
                   d="M32 16 H68 L94 42 L54 82 L20 48 Z"
-                  fill="#FF5B57"
-                  stroke="#E84A46"
                   stroke-width="2"
                 />
-                <circle cx="36" cy="32" r="5" fill="#FFFFFF" />
+                <circle class="promo-tag-dot" cx="36" cy="32" r="5" />
                 <text
+                  class="promo-tag-pct"
                   x="58"
                   y="57"
                   text-anchor="middle"
-                  fill="#FFFFFF"
-                  font-family="Be Vietnam Pro, Inter, sans-serif"
-                  font-weight="800"
-                  font-size="24"
                 >
                   %
                 </text>
@@ -95,7 +86,7 @@ const { openCollection } = actions;
   padding: 0 var(--space-3-5);
   border-radius: var(--radius-pill);
   border: none;
-  background-color: #ffffff;
+  background-color: var(--surface-overlay);
   color: var(--primary);
   font-size: var(--text-sm);
   font-weight: 700;
@@ -125,7 +116,7 @@ const { openCollection } = actions;
 
 /* Nút trên nền cream (Ưu đãi tuần này) giữ nguyên tone nhẹ */
 .promo-card.cream .promo-cta {
-  background-color: #ffffff;
+  background-color: var(--surface-overlay);
   color: var(--primary);
 }
 
@@ -133,5 +124,30 @@ const { openCollection } = actions;
   background-color: var(--bg-page);
   color: var(--primary);
   transform: translateY(-1px);
+}
+
+.promo-art-img {
+  height: 100%;
+  object-fit: contain;
+  margin-right: var(--space-2);
+  filter: var(--filter-shadow-soft);
+  display: block;
+}
+
+.promo-card.red .promo-tag-path {
+  fill: var(--primary);
+  stroke: var(--primary-hover);
+  stroke-width: 2;
+}
+
+.promo-card.red .promo-tag-dot {
+  fill: var(--surface-overlay);
+}
+
+.promo-card.red .promo-tag-pct {
+  fill: var(--surface-overlay);
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 24px;
 }
 </style>

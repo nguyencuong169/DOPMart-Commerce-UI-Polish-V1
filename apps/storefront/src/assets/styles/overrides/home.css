@@ -146,6 +146,11 @@
                         linear-gradient(115deg, var(--primary-tint) 0%, var(--accent-soft) 54%, var(--surface-canvas) 100%);
     }
 
+    [data-theme="dark"] #hero-section {
+      background-image: radial-gradient(circle at 78% 44%, rgba(30, 111, 92, .12), transparent 34%),
+                        linear-gradient(115deg, rgba(255, 91, 87, .12) 0%, rgba(255, 197, 49, .08) 54%, var(--surface-canvas) 100%);
+    }
+
     #hero-section::after {
       content: "";
       position: absolute;
@@ -176,7 +181,7 @@
     .hero-enter {
       opacity: 0;
       transform: translateY(12px);
-      animation: heroEnter 500ms ease-out forwards;
+      animation: heroEnter 400ms ease-out forwards;
     }
     .hero-enter-1 { animation-delay: 60ms; }
     .hero-enter-2 { animation-delay: 140ms; }
@@ -201,29 +206,28 @@
       align-items: center;
       gap: var(--space-1);
       margin-bottom: var(--space-3);
-      padding: var(--space-1-5) var(--space-4);
-      background: rgba(255, 255, 255, 0.85);
-      backdrop-filter: blur(6px);
-      border: 1px solid var(--border-hairline);
-      border-radius: var(--radius-pill);
+      padding: 0;
+      background: transparent;
+      border: none;
+      border-radius: 0;
       font-size: var(--text-xs);
-      font-weight: 700;
-      color: var(--primary);
+      font-weight: 600;
+      color: var(--text-tertiary);
       letter-spacing: 0.04em;
-      box-shadow: 0 2px 8px rgba(23, 20, 13, 0.06);
+      box-shadow: none;
     }
     .hero-announce .announce-badge {
       display: inline-flex;
       align-items: center;
       gap: var(--space-0-5);
-      background: var(--primary);
-      color: #fff;
-      padding: var(--space-0-5) var(--space-2);
-      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 0;
+      border-radius: 0;
       font-size: var(--text-xs);
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+      font-weight: 700;
+      text-transform: none;
+      letter-spacing: 0;
     }
     .hero-announce .announce-divider { color: var(--text-tertiary); }
     .hero-announce .announce-text { color: var(--text-secondary); }
@@ -864,9 +868,7 @@
     }
 
     .combo-card-badge {
-      position: absolute;
-      top: var(--space-3);
-      left: var(--space-3);
+      align-self: flex-start;
       font-size: var(--text-xs);
       font-weight: 800;
       background: #fff;
@@ -914,6 +916,8 @@
       object-fit: contain;
       display: block;
       filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.25));
+      user-drag: none;
+      -webkit-user-drag: none;
     }
 
     .combo-card-price-row {
@@ -973,32 +977,6 @@
       stroke-width: 2.2;
       stroke-linecap: round;
       stroke-linejoin: round;
-    }
-
-    /* ── Corner arc (bottom-right, ảnh 3) ── */
-    .combo-card-corner {
-      position: absolute;
-      right: var(--space-3);
-      bottom: var(--space-3);
-      width: 44px;
-      height: 44px;
-      border-radius: 0 0 16px 0;
-      background: #fff;
-      box-shadow: inset -3px -3px 0 rgba(0,0,0,0.08);
-      pointer-events: none;
-      z-index: 2;
-    }
-
-    .combo-card-corner::after {
-      content: "";
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #F59E0B;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
     }
 
     /* ── Load error banner ── */
@@ -1303,4 +1281,90 @@
       #deals-view .cart-add-btn {
         transition: none;
       }
+    }
+
+    /* ── Pantry rituals ticker (marquee) — distinct from category row ── */
+    .pantry-rituals-ticker {
+      margin-top: var(--space-3-5);
+      display: flex;
+      align-items: center;
+      gap: var(--space-2-5);
+      flex-wrap: nowrap;
+    }
+    .pantry-ritual-label {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1-5);
+      font-size: var(--text-sm);
+      font-weight: 800;
+      color: var(--pantry-green);
+      background-color: var(--pantry-green-soft);
+      padding: var(--space-1-5) var(--space-3);
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .pantry-marquee {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      position: relative;
+    }
+    .pantry-marquee-inner {
+      display: inline-flex;
+      gap: var(--space-3);
+      animation: marquee 20s linear infinite;
+      white-space: nowrap;
+      will-change: transform;
+    }
+    .pantry-marquee-item {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text-secondary);
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-pill);
+      padding: var(--space-1-5) var(--space-2-5);
+      flex-shrink: 0;
+    }
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pantry-marquee-inner { animation: none; }
+      .pantry-marquee { overflow-x: auto; }
+      .pantry-marquee-inner { display: flex; gap: var(--space-3); }
+    }
+    @media (min-width: 960px) {
+      .pantry-marquee-inner { animation-duration: 16s; }
+    }
+
+    /* ── Page-level loading skeleton (first data fetch) ── */
+    .page-loading {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+      padding: var(--space-6) 0;
+      opacity: 1;
+      transition: opacity var(--motion-normal) var(--ease-out);
+    }
+    .skeleton-row {
+      border-radius: var(--radius-card);
+      background: var(--surface-sunken);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    .skeleton-hero { height: 420px; }
+    .skeleton-category { height: 120px; }
+    .skeleton-promo { height: 190px; }
+    .skeleton-shelf { height: 340px; }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 0.8; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .skeleton-row { animation: none; opacity: 0.5; }
     }

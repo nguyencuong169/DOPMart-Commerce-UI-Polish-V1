@@ -230,7 +230,7 @@
       background-color: var(--border-strong);
       border: none;
       cursor: pointer;
-      transition: all var(--motion-base) var(--ease-out);
+      transition: width var(--motion-base) var(--ease-out), background-color var(--motion-base) var(--ease-out);
     }
 
     .hero-dot.active {
