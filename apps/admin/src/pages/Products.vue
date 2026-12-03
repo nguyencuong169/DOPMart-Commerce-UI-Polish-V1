@@ -228,7 +228,8 @@ async function save() {
     rightPanelOpen.value = false;
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
   } catch (e) {
-    error.value = "Lưu sản phẩm không thành công. Kiểm tra lại thông tin và thử lại.";
+    error.value =
+      "Lưu sản phẩm không thành công. Kiểm tra lại thông tin và thử lại.";
   } finally {
     loading.value = false;
   }
@@ -367,7 +368,8 @@ onMounted(async () => {
   try {
     await catalog.load();
   } catch {
-    error.value = "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử Làm mới.";
+    error.value =
+      "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử Làm mới.";
   } finally {
     loading.value = false;
   }
@@ -390,7 +392,7 @@ onMounted(async () => {
       <button type="button" class="pos-btn" @click="openCsvModal">
         ↑ Import / Edit CSV
       </button>
-      <button type="button" class="pos-btn pos-btn--amber" @click="() => {}">
+      <button type="button" class="pos-btn" @click="() => {}">
         + Nhập mã cần gấp
       </button>
       <button type="button" class="pos-btn pos-btn--primary" @click="edit()">
@@ -398,13 +400,18 @@ onMounted(async () => {
       </button>
     </template>
 
-    <div v-if="loading" class="pos-skeleton">
-      <div class="skeleton-line" style="width: 48%;"></div>
-      <div class="skeleton-line" style="width: 32%;"></div>
-      <div class="skeleton-line" style="width: 60%;"></div>
-      <div class="skeleton-block" style="height: 88px;"></div>
+    <div v-if="loading" class="pos-skeleton pos-fade">
+      <div class="skeleton-line" style="width: 48%"></div>
+      <div class="skeleton-line" style="width: 32%"></div>
+      <div class="skeleton-line" style="width: 60%"></div>
+      <div
+        class="skeleton-block"
+        style="height: var(--component-skeleton-block-height)"
+      ></div>
     </div>
-    <div v-if="error && !loading" role="alert" class="pos-error">{{ error }}</div>
+    <div v-if="error && !loading" role="alert" class="pos-error pos-fade">
+      {{ error }}
+    </div>
 
     <!-- PAGE HEADER -->
     <div class="pos-head-row">
@@ -645,6 +652,13 @@ onMounted(async () => {
             <tr v-if="pagedProducts.length === 0">
               <td class="empty-td" colspan="6">
                 Không có sản phẩm khớp bộ lọc
+                <button
+                  type="button"
+                  class="pos-btn pos-btn--primary"
+                  @click="resetFilters"
+                >
+                  Đặt lại bộ lọc
+                </button>
               </td>
             </tr>
           </tbody>
@@ -748,7 +762,7 @@ onMounted(async () => {
       aria-labelledby="rpTitle"
     >
       <div class="rp-head">
-        <h3 id="rpTitle">RIGHT_PANEL // {{ rightPanelProduct?.id || 'SKU' }}</h3>
+        <h2 id="rpTitle">PHẦN CHI TIẾT {{ rightPanelProduct?.id || "SKU" }}</h2>
         <button type="button" class="act-btn" @click="closeRightPanel">
           Đóng ✕
         </button>
@@ -784,7 +798,7 @@ onMounted(async () => {
             class="flex flex-center gap-8 flex-wrap"
             style="justify-content: space-between"
           >
-            <h4
+            <h3
               class="mono"
               style="
                 margin: 0;
@@ -794,7 +808,7 @@ onMounted(async () => {
               "
             >
               {{ rightPanelProduct.name }}
-            </h4>
+            </h3>
             <span
               class="tag-pos"
               :class="`tag-pos--${stockTone(rightPanelProduct.stock)}`"
@@ -1112,7 +1126,7 @@ onMounted(async () => {
 }
 .pos-chip {
   padding: 6px 11px;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   border: 1.5px solid var(--line-crisp);
   background: var(--surface-pos);
   color: var(--text-sub);
@@ -1235,7 +1249,7 @@ tbody tr:hover td {
 }
 .stock-meter {
   height: 7px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-pos);
   border: 1px solid var(--line-crisp);
   overflow: hidden;
@@ -1335,7 +1349,9 @@ tbody tr:hover td {
   flex-direction: column;
   gap: 10px;
   cursor: pointer;
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease;
 }
 .m-prod-card:hover {
   transform: translateY(-1px);
@@ -1398,7 +1414,8 @@ tbody tr:hover td {
   left: auto;
   top: 0;
   bottom: 0;
-  max-width: 470px;
+  width: var(--component-drawer-width);
+  max-width: var(--component-drawer-width);
   height: 100vh;
   background: var(--surface-pos);
   border-left: 2px dashed var(--neon);
@@ -1407,7 +1424,7 @@ tbody tr:hover td {
   flex-direction: column;
   gap: 14px;
   overflow-y: auto;
-  box-shadow: -16px 0 42px rgba(0, 0, 0, 0.78);
+  box-shadow: var(--component-drawer-shadow);
   animation: slideInRight 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   box-sizing: border-box;
 }
@@ -1462,7 +1479,7 @@ tbody tr:hover td {
 }
 .detail-hero-img {
   width: 100%;
-  height: 185px;
+  height: var(--component-hero-height);
   border-radius: 10px;
   border: 1.5px solid var(--line-bright);
   background: var(--surface-elev);
@@ -1472,9 +1489,9 @@ tbody tr:hover td {
   justify-content: center;
 }
 .detail-hero-img img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
   user-drag: none;
   -webkit-user-drag: none;
@@ -1613,7 +1630,7 @@ tbody tr:hover td {
     bottom: 0;
     height: auto;
     max-height: 72vh;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--component-mobile-drawer-radius);
     border-left: none;
     border-top: 2px dashed var(--neon);
     padding-bottom: calc(22px + var(--safe-bottom));
@@ -1770,7 +1787,7 @@ tbody tr:hover td {
   #rpDetailView .detail-hero-img {
     order: 2;
     flex: 1 1 auto;
-    min-height: 190px;
+    min-height: var(--component-hero-height-desktop);
     height: auto;
     margin-top: 2px;
   }
@@ -1815,6 +1832,13 @@ tbody tr:hover td {
   }
 }
 
+.pos-fade {
+  transition:
+    opacity 0.14s ease-out,
+    transform 0.14s ease-out;
+  opacity: 1;
+}
+
 .pos-skeleton {
   display: flex;
   flex-direction: column;
@@ -1822,7 +1846,7 @@ tbody tr:hover td {
   padding: 16px 0;
 }
 .skeleton-line {
-  height: 10px;
+  height: var(--component-skeleton-line-height);
   border-radius: 5px;
   background: var(--surface-elev);
   border: 1px dashed var(--line-bright);

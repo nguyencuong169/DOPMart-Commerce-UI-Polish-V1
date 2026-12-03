@@ -63,6 +63,11 @@ function navigateTo(to: string) {
   closeDrawer();
   router.push(to);
 }
+
+function toggleSide() {
+  if (isMobile) openDrawer();
+  else toggleSidebar();
+}
 </script>
 <template>
   <div
@@ -88,22 +93,18 @@ function navigateTo(to: string) {
       }"
       aria-label="Điều hướng Admin DOP Mart"
     >
-      <div class="pos-brand">
-        <div class="pos-brand-mark mono">D</div>
-        <div class="pos-brand-text">
+      <button
+        type="button"
+        class="pos-brand"
+        aria-label="Đóng / mở menu trái"
+        @click="toggleSide"
+      >
+        <span class="pos-brand-mark mono">D</span>
+        <span class="pos-brand-text">
           <b>DOP Mart</b>
           <small class="mono">{{ terminalCode }}</small>
-        </div>
-        <button
-          v-if="isMobile"
-          type="button"
-          class="pos-close-x mono"
-          aria-label="Đóng menu"
-          @click="closeDrawer"
-        >
-          ✕
-        </button>
-      </div>
+        </span>
+      </button>
 
       <nav class="pos-nav">
         <button
@@ -164,7 +165,16 @@ function navigateTo(to: string) {
 
       <div class="pos-side-foot">
         <b>DOP Mart • Small Money, Big Happy</b>
-        <span>Auto-Rail & Drawer đồng bộ</span>
+        <span>Auto-Rail &amp; Drawer đồng bộ</span>
+      </div>
+
+      <!-- User info moved to bottom of sidebar -->
+      <div class="pos-sidebar-user">
+        <div class="pos-admin-avatar mono">{{ cashierName.charAt(0) }}</div>
+        <div class="pos-admin-meta">
+          <b>{{ cashierName }}</b>
+          <small class="mono">{{ cashierRole }}</small>
+        </div>
       </div>
     </aside>
 
@@ -172,15 +182,6 @@ function navigateTo(to: string) {
     <div class="pos-main">
       <header class="pos-topbar">
         <div class="pos-topbar-left">
-          <button
-            type="button"
-            class="pos-shell-btn"
-            aria-label="Mở hoặc thu gọn điều hướng"
-            @click="isMobile ? openDrawer() : toggleSidebar()"
-          >
-            ☰
-          </button>
-
           <div class="pos-search-box">
             <input
               ref="searchInputRef"
@@ -200,14 +201,6 @@ function navigateTo(to: string) {
               + Tạo đơn POS
             </button>
           </slot>
-
-          <div class="pos-cashier">
-            <div class="pos-cashier-av mono">{{ cashierName.charAt(0) }}</div>
-            <div class="pos-cashier-meta">
-              <b>{{ cashierName }}</b>
-              <span class="mono">{{ cashierRole }}</span>
-            </div>
-          </div>
         </div>
       </header>
 
@@ -282,7 +275,8 @@ function navigateTo(to: string) {
 .pos-sidebar--rail:not(:hover) .pos-brand-text,
 .pos-sidebar--rail:not(:hover) .nav-label,
 .pos-sidebar--rail:not(:hover) .nav-badge,
-.pos-sidebar--rail:not(:hover) .pos-side-foot {
+.pos-sidebar--rail:not(:hover) .pos-side-foot,
+.pos-sidebar--rail:not(:hover) .pos-sidebar-user {
   display: none;
 }
 .pos-sidebar--rail:not(:hover) .pos-brand {
@@ -313,6 +307,10 @@ function navigateTo(to: string) {
   gap: 10px;
   padding: 6px 8px 14px;
   border-bottom: 1.5px dashed var(--line-crisp);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: inherit;
 }
 .pos-brand-mark {
   width: 36px;
@@ -343,16 +341,6 @@ function navigateTo(to: string) {
   font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.04em;
-}
-.pos-close-x {
-  margin-left: auto;
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  border: 1.5px solid var(--line-bright);
-  background: var(--surface-elev);
-  color: var(--text-ink);
-  cursor: pointer;
 }
 .pos-nav {
   display: flex;
@@ -432,6 +420,42 @@ function navigateTo(to: string) {
   color: var(--text-ink);
   margin-bottom: 2px;
 }
+.pos-sidebar-user {
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--surface-pos);
+  border: 1.5px dashed var(--line-crisp);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pos-admin-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--neon);
+  color: #07110A;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-xs);
+  font-family: var(--font-mono);
+}
+.pos-admin-meta {
+  line-height: 1.15;
+}
+.pos-admin-meta b {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--text-ink);
+  line-height: 1.15;
+}
+.pos-admin-meta small {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+}
 .pos-main {
   min-width: 0;
   display: flex;
@@ -456,15 +480,6 @@ function navigateTo(to: string) {
   gap: 8px;
   flex: 1 1 260px;
   max-width: 520px;
-}
-.pos-shell-btn {
-  padding: 7px 11px;
-  border-radius: 8px;
-  border: 1.5px solid var(--line-bright);
-  background: var(--surface-elev);
-  color: var(--text-ink);
-  cursor: pointer;
-  font-weight: 700;
 }
 .pos-search-box {
   position: relative;
@@ -512,37 +527,6 @@ function navigateTo(to: string) {
   font-size: var(--fs-xs);
   font-weight: 800;
   cursor: pointer;
-}
-.pos-cashier {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px 4px 5px;
-  border-radius: 8px;
-  background: var(--surface-pos);
-  border: 1.5px solid var(--line-crisp);
-}
-.pos-cashier-av {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  background: var(--neon);
-  color: #07110A;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-xs);
-}
-.pos-cashier-meta b {
-  display: block;
-  font-size: var(--fs-xs);
-  color: var(--text-ink);
-  line-height: 1.15;
-}
-.pos-cashier-meta span {
-  font-size: var(--fs-2xs);
-  color: var(--text-dim);
 }
 .pos-content {
   padding: 18px 22px 44px;

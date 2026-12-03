@@ -226,13 +226,6 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
       <PosButton tone="primary" @click="null">
         <span>+ Tạo đơn POS</span>
       </PosButton>
-      <div class="pos-admin-pill">
-        <div class="pos-admin-avatar">{{ staff?.name.charAt(0) || "C" }}</div>
-        <div class="pos-admin-meta">
-          <b>{{ staff?.name || "Cường" }}</b>
-          <small class="mono">{{ staff?.role || "ADMIN_01" }}</small>
-        </div>
-      </div>
     </template>
 
     <div class="dashboard-page">
