@@ -1,62 +1,25 @@
-# Design Brief
+# Brief — DOP Mart Admin (Dự án 전체)
 
-<!-- Always-loaded by the ui-craft skill. Keep this concise — it anchors every design decision. -->
+## 1. Product purpose
+Hệ thống quản trị dành cho quầy bán lẻ tiện lợi & ăn vặt DOP Mart: quản lý đơn hàng, sản phẩm, kho hàng, khuyến mãi và báo cáo, hoạt động trên cả desktop (trạm POS) lẫn thiết bị di động, với ngôn ngữ biên lai giấy nhiệt 80mm nhất quán và tinh thần *"Small Money, Big Happy"*.
 
-## 1. Product identity
+## 2. Primary user
+Quản trị viên ca trực / thu ngân trưởng vận hành trực tiếp tại quầy `POS_01` (ví dụ `Cường • ADMIN_01`), cùng nhân viên quản trị back-office theo dõi đơn hàng, hàng tồn kho và doanh thu từ xa.
 
-DOP Mart là cửa hàng trực tuyến bán đồ ăn vặt, snack và đồ uống văn phòng (bánh kẹo, bim bim, trà, cà phê, nước ngọt…) giúp nhân viên văn phòng mua đồ nhanh chỉ trong 2 phút — slogan "Small money · Big Happy" và "Ở nhà có vợ - ở công ty có DOP".
+## 3. Principles
+- **Ưu tiên tốc độ xử lý ca trực:** Lọc nhanh theo trạng thái, kênh bán, tìm kiếm tức thì bằng phím `/`; duyệt đơn chờ chỉ trong vài thao tác, không cần rời khỏi màn hình hiện tại.
+- **Ngôn ngữ biên lai giấy nhiệt 80mm nhất quán:** Mọi hóa đơn đều có thể mở dưới dạng phiếu thanh toán `80mm` kèm tem dấu trạng thái trực quan, nhất quán trên desktop và mobile.
+- **Tối giản nhiễu, giữ độ tương phản cao:** Nền tối `#090C10`, viền nét đứt `1.5px dashed`, cạnh nhấn `4px solid` giúp nhận diện nhanh trạng thái xử lý mà không làm rối mắt.
+- **Thích ứng liền mạch Desktop & Mobile:** Sidebar thu gọn/mở rộng linh hoạt trên desktop; trên mobile chuyển sang thẻ đối tượng + Bottom Sheet + Bottom Nav.
+- **Một thiết kế hệ thống áp dụng toàn bộ Admin:** Token, component và layout chung (`tokens.css`, `receipt-base.css`, `style.css`) dùng cho mọi màn hình (Đơn hàng, Sản phẩm, Kho hàng, Khuyến mãi, Báo cáo), không viết lại CSS riêng từng màn hình.
 
-- **Brand:** DOP Mart — mini-mart văn phòng, định vị "tiền nhỏ, hạnh phúc lớn" với motto "Ở nhà có vợ - ở công ty có DOP".
-- **Accent color:** coral #FF5B57 (primary CTAs, active states, combo cards); yellow #FFC531 (secondary accent); pantry-green #1E6F5C (success/status).
-- **Neutral ramp:** warm gray-beige scale from gray-50 (#F7F5F0) canvas to gray-900 (#12110D) text — never pure black/white.
-- **Typography:** body = Inter; display/heading = Be Vietnam Pro (Vietnamese-friendly). Sentence case by default; ALL CAPS reserved for 11-13px category kickers only (e.g. "DOP NEW").
-- **Stack:** Vue 3 + Vite + plain CSS (CSS custom properties as design tokens), no Tailwind, no CSS-in-JS.
-- **Signature detail:** cutout header, product-forward 3D/nổi bật artwork, corner arc + red combo cards, shelf sparkle icons.
+## 4. Success metric
+- Duyệt đơn `Chờ duyệt` trong vài giây, không cần rời khỏi màn hình quản lý đơn.
+- Tìm đúng mã `#DM`, khách hàng hoặc sản phẩm ngay lập tức bằng thanh tìm kiếm hoặc phím `/`.
+- Mở xem trạng thái bill và in biên lai `80mm` chính xác, không lỗi bố cục trên cả desktop và mobile.
+- Quản lý sản phẩm, kho hàng và khuyến mãi qua các màn hình Admin cùng thiết kế hệ thống, không bị lệch style.
 
-## 2. Audience
-
-Vietnamese office workers in IT outsourcing companies. Context: lunch break / snack craving during work hours. Device: primarily laptop/desktop, secondary mobile. Session length: ~2 minutes. Language: Vietnamese (copy in vi). Frequency: repeat orders expected.
-
-## 3. Design intent
-
-Product-first e-commerce UI: every surface exists to make products the star (model-like 3D presentation, not flat images). Editorial 2-column hero, category bar under hero, promo carousel, three product shelves (DOP NEW / DOP BEST SELLER / DOP COMBO), live search, load-error banner with retry. Tone is confident but approachable; design must feel distinct from generic Vietnamese e-commerce templates — no uniform 3-column icon grids, no purple/cyan gradients, no emoji-as-icons.
-
-Principles (in conflict-resolution order):
-
-1. **Sản phẩm là ngôi sao.** Mọi quyết định giao diện phục vụ việc làm nổi bật sản phẩm trước hết. (Overrides layout convenience.)
-2. **Độc đáo trước sự phổ biến.** Không được theo khuôn mẫu web bán hàng thông thường; mỗi màn hình phải tạo dấu ấn riêng.
-3. **Brand luôn được tôn vinh.** Banner làm nổi bật DOP Mart + slogan; header dạng cutout; typography riêng biệt (Be Vietnam Pro).
-4. **Responsive mượt mà mọi thiết bị.** Desktop, tablet, mobile mượt mà tương đương, không hy sinh trải nghiệm trên bất kỳ thiết bị nào.
-5. **Kiến trúc dễ mở rộng AI.** Giao diện thiết kế để tích hợp tính năng AI sâu sau này mà không làm lại từ đầu.
-
-Success metric: người dùng thêm sản phẩm vào giỏ và hoàn tất đặt hàng; quay lại đặt hàng nhiều lần; dùng tính năng khám phá theo mood/thời tiết/thèm ăn.
-
-## 4. Voice
-
-Clear, direct, confident Vietnamese — casual but not slangy. Short CTAs with specific verbs ("Xem tất cả →", "Thêm vào giỏ", "Thử lại"). Sentence case; no em-dash flood; no generic "Learn more". Error/empty copy tells the user what happened and what to do next (cause + recovery action). Reading level stays accessible for a workplace snack run.
-
-## 5. Constraints
-
-- No Tailwind / no CSS-in-JS — plain CSS + CSS custom properties only.
-- No multi-store / multi-branch expansion.
-- No full social network (only "đăng giao vặt" light social feature).
-- No complex checkout flow — purchase must complete in ~2 minutes.
-- No emoji as feature icons; no purple/cyan gradients; no bounce/elastic easing; no uniform border-radius on everything.
-- Accent budget: one accent color, ≤5 placements above the fold.
-- Honor `prefers-reduced-motion`; entrance/exit ≤400ms, exit ~75% of enter duration.
-- Dark mode supported via `[data-theme="dark"]` (near-black surfaces, not #000).
-
-## 6. Learned constraints (optional, append-only)
-
-Chưa có. (Corrections made during builds are recorded here, dated, with the *why* so they generalize. Learned constraints override skill defaults but never the a11y/correctness floor.)
-
-## 7. a11y / correctness floor (non-negotiable; overrides any principle)
-
-- Skip link present and keyboard-reachable.
-- Focus-visible ring on all interactive elements (3px accent ring + offset).
-- Error banner uses `role="alert"`, `aria-live="assertive"`, with a retry action.
-- All interactive controls ≥44px touch target.
-- tabular-nums on all prices; `text-wrap: balance` on headings.
-- Images have `user-drag: none` inside interactive containers; `aria-hidden` decorative SVGs, `focusable="false"`.
-- Color never the only signal for status/errors.
-- APCA-aware contrast on text over colored surfaces.
+## 5. Out of scope
+- Không xử lý thanh toán cổng ngân hàng/ví điện tử thật hay tích hợp phần cứng máy in nhiệt vật lý trực tiếp từ trình duyệt.
+- Không quản lý nhân sự đa chi nhánh, cấu hình máy chủ hoặc phân quyền hệ thống cấp cao trong giao diện Admin cơ bản.
+- Không thay thế các phân hệ chuyên sâu (Sản phẩm, Khuyến mãi, Báo cáo) — chúng có màn hình riêng nhưng dùng chung thiết kế hệ thống.

@@ -1,23 +1,29 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue';
+import { ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import { NavItemConfig } from '../../types/admin';
 import { useResponsiveShell } from '../../composables/useResponsiveShell';
 import { useKeyboardShortcuts } from '../../composables/useKeyboardShortcuts';
-import { useToast } from '../../composables/useToast';
+
+export interface NavItemConfig {
+  key: string;
+  label: string;
+  to: string;
+  badge?: number | string;
+  badgeTone?: 'amber' | 'coral' | 'neon';
+}
 
 const props = withDefaults(
   defineProps<{
     navItems: NavItemConfig[];
     searchPlaceholder?: string;
-    vModelSearchValue?: string;
+    searchValue?: string;
     terminalCode?: string;
     cashierName?: string;
     cashierRole?: string;
   }>(),
   {
     searchPlaceholder: 'Tìm mã đơn #DM, sản phẩm, khách hàng...',
-    vModelSearchValue: '',
+    searchValue: '',
     terminalCode: 'POS_01 // ADMIN',
     cashierName: 'Cường',
     cashierRole: 'ADMIN_01'
@@ -34,8 +40,6 @@ const route = useRoute();
 const searchInputRef = ref<HTMLInputElement | null>(null);
 const { isMobile, isAutoRail, isCollapsedManual, isDrawerOpen, openDrawer, closeDrawer, toggleSidebar } =
   useResponsiveShell();
-
-const { showToast } = useToast();
 
 useKeyboardShortcuts({
   onFocusSearch: () => searchInputRef.value?.focus(),
@@ -110,11 +114,48 @@ function navigateTo(to: string) {
           :class="{ active: route.path === item.to }"
           @click="navigateTo(item.to)"
         >
-          <span class="pos-nav-dot mono">•</span>
-          <span class="pos-nav-label">{{ item.label }}</span>
+          <span class="pos-nav-icon" :class="`pos-nav-icon--${item.key}`">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              :class="{ active: route.path === item.to }"
+            >
+              <template v-if="item.key === '/'">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              </template>
+              <template v-else-if="item.key === '/products'">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                <line x1="12" y1="22.08" x2="12" y2="12" />
+              </template>
+              <template v-else-if="item.key === '/orders'">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="16" y1="13" x2="8" y2="13" />
+                <line x1="16" y1="17" x2="8" y2="17" />
+              </template>
+              <template v-else-if="item.key === '/customers'">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </template>
+              <template v-else>
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </template>
+            </svg>
+          </span>
+          <span class="nav-label">{{ item.label }}</span>
           <span
             v-if="item.badge !== undefined && Number(item.badge) > 0"
-            class="pos-nav-badge mono"
+            class="nav-badge mono"
           >
             {{ item.badge }}
           </span>
@@ -145,7 +186,7 @@ function navigateTo(to: string) {
               ref="searchInputRef"
               type="text"
               class="pos-search"
-              :value="vModelSearchValue"
+              :value="searchValue"
               :placeholder="searchPlaceholder"
               @input="$emit('update:searchValue', ($event.target as HTMLInputElement).value)"
             />
@@ -192,6 +233,359 @@ function navigateTo(to: string) {
       </nav>
     </div>
   </div>
-<style scoped>
-</style>
 </template>
+
+<style scoped>
+.pos-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+  width: 100%;
+  transition: grid-template-columns 0.2s ease;
+}
+.pos-shell--rail {
+  grid-template-columns: var(--sidebar-rail-w) minmax(0, 1fr);
+}
+.pos-shell--mobile {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pos-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-backdrop);
+  background: rgba(3, 5, 8, 0.78);
+}
+.pos-sidebar {
+  background: rgba(11, 15, 21, 0.98);
+  border-right: 1.5px dashed var(--line-bright);
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: var(--sidebar-w);
+  z-index: var(--z-sidebar);
+  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+.pos-sidebar--rail {
+  width: var(--sidebar-rail-w);
+}
+.pos-sidebar--rail:hover {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: var(--sidebar-w);
+  box-shadow: 14px 0 36px rgba(0, 0, 0, 0.8);
+}
+.pos-sidebar--rail:not(:hover) .pos-brand-text,
+.pos-sidebar--rail:not(:hover) .nav-label,
+.pos-sidebar--rail:not(:hover) .nav-badge,
+.pos-sidebar--rail:not(:hover) .pos-side-foot {
+  display: none;
+}
+.pos-sidebar--rail:not(:hover) .pos-brand {
+  justify-content: center;
+  padding: 6px 0 14px;
+}
+.pos-sidebar--rail:not(:hover) .pos-nav-link {
+  justify-content: center;
+  padding: 10px 0;
+}
+.pos-shell--mobile .pos-sidebar {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  height: 100vh;
+  width: min(276px, 84vw);
+  z-index: var(--z-overlay);
+  transform: translateX(-104%);
+  transition: transform 0.22s ease;
+}
+.pos-sidebar--drawer-open {
+  transform: translateX(0) !important;
+}
+.pos-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 14px;
+  border-bottom: 1.5px dashed var(--line-crisp);
+}
+.pos-brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--neon-soft);
+  border: 1.5px solid var(--neon);
+  color: var(--neon);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: var(--fs-lg);
+  flex-shrink: 0;
+}
+.pos-brand-text b {
+  display: block;
+  color: var(--text-ink);
+  font-size: var(--fs-md);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.pos-brand-text small {
+  display: block;
+  color: var(--neon);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.pos-close-x {
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1.5px solid var(--line-bright);
+  background: var(--surface-elev);
+  color: var(--text-ink);
+  cursor: pointer;
+}
+.pos-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pos-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+.pos-nav-link:hover {
+  background: var(--surface-elev);
+  color: var(--text-ink);
+}
+.pos-nav-link.active {
+  background: var(--neon-soft);
+  color: var(--neon);
+  border-color: var(--neon-border);
+  font-weight: 700;
+}
+.pos-nav-link.active .pos-nav-icon svg {
+  color: var(--neon);
+}
+.pos-nav-icon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.pos-nav-icon svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  color: var(--text-dim);
+}
+.pos-nav-link:hover .pos-nav-icon svg {
+  color: var(--text-ink);
+}
+.nav-label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  font-family: var(--font-sans);
+}
+.nav-badge {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  background: var(--amber-soft);
+  color: var(--amber);
+  border: 1px solid var(--amber-border);
+}
+.pos-side-foot {
+  margin-top: auto;
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--surface-pos);
+  border: 1.5px dashed var(--line-crisp);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+.pos-side-foot b {
+  display: block;
+  color: var(--text-ink);
+  margin-bottom: 2px;
+}
+.pos-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pos-topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-topbar);
+  background: rgba(11, 15, 21, 0.96);
+  border-bottom: 1.5px solid var(--line-crisp);
+  padding: 10px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pos-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  max-width: 520px;
+}
+.pos-shell-btn {
+  padding: 7px 11px;
+  border-radius: 8px;
+  border: 1.5px solid var(--line-bright);
+  background: var(--surface-elev);
+  color: var(--text-ink);
+  cursor: pointer;
+  font-weight: 700;
+}
+.pos-search-box {
+  position: relative;
+  flex: 1 1 auto;
+}
+.pos-search {
+  width: 100%;
+  background: var(--surface-pos);
+  border: 1.5px solid var(--line-crisp);
+  border-radius: 8px;
+  padding: 8px 34px 8px 12px;
+  color: var(--text-ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  outline: none;
+}
+.pos-search:focus {
+  border-color: var(--neon);
+}
+.pos-kbd {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-pill);
+  border: 1px solid var(--line-bright);
+  font-size: var(--fs-2xs);
+  color: var(--text-sub);
+}
+.pos-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pos-action-primary {
+  padding: 8px 13px;
+  border-radius: 8px;
+  border: 1.5px solid var(--neon);
+  background: var(--neon);
+  color: #07110A;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  cursor: pointer;
+}
+.pos-cashier {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 8px;
+  background: var(--surface-pos);
+  border: 1.5px solid var(--line-crisp);
+}
+.pos-cashier-av {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--neon);
+  color: #07110A;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-xs);
+}
+.pos-cashier-meta b {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--text-ink);
+  line-height: 1.15;
+}
+.pos-cashier-meta span {
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+}
+.pos-content {
+  padding: 18px 22px 44px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+.pos-shell--mobile .pos-content {
+  padding: 14px 14px calc(var(--bottom-nav-h) + 24px);
+  overflow-y: auto;
+}
+.pos-bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-bottom-nav);
+  min-height: var(--bottom-nav-h);
+  padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: rgba(10, 14, 20, 0.98);
+  border-top: 1.5px dashed var(--line-bright);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 6px;
+}
+.pos-bnav-btn {
+  flex: 1 1 0;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid var(--line-crisp);
+  background: var(--surface-pos);
+  color: var(--text-sub);
+  font-family: var(--font-sans);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+.pos-bnav-btn.active {
+  color: var(--neon);
+  border-color: var(--neon-border);
+  background: var(--neon-soft);
+}
+</style>

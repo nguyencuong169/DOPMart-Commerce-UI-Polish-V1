@@ -1,26 +1,255 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
-import { staff } from "../auth";
+import { ref, computed, onMounted } from "vue";
+import { useRoute } from "vue-router";
 import { useAdmin } from "../store";
-import { money, type AdminProduct } from "../domain";
-const s = useAdmin();
-const canEdit = computed(() =>
-  ["SUPER_ADMIN", "STORE_MANAGER", "PRODUCT_MANAGER"].includes(
-    staff.value?.role || "",
-  ),
-);
-const busy = ref(false);
-const q = ref(""),
-  cat = ref(""),
-  error = ref("");
+import { money } from "../domain";
+import AdminShell from "../components/common/AdminShell.vue";
+import ReceiptTicket from "../components/common/ReceiptTicket.vue";
+import KpiTicketCard from "../components/common/KpiTicketCard.vue";
+import PosSelect from "../components/common/PosSelect.vue";
+import { useAutoFitPageSize } from "../composables/useAutoFitPageSize";
+import { useToast } from "../composables/useToast";
+import type { AdminProduct } from "../domain";
+import type {
+  ProductStatusFilter,
+  ProductSortMode,
+  KpiMetricItem,
+  NavItemConfig,
+} from "../types/admin";
+
+import colaBottleImg from "../assets/products/cola-bottle.webp";
+import laysImg from "../assets/products/lays.webp";
+import chocopieImg from "../assets/products/classic44.webp";
+import waterImg from "../assets/products/water.webp";
+import noodleImg from "../assets/products/noodle.webp";
+import peanutsImg from "../assets/products/peanuts.webp";
+import chinsuImg from "../assets/products/chinsu.webp";
+import modernImg from "../assets/products/modern.webp";
+import redbullImg from "../assets/products/redbull.webp";
+import spicyImg from "../assets/products/spicy.webp";
+import stingImg from "../assets/products/sting.webp";
+import comboOfficeImg from "../assets/products/deals/office.webp";
+import comboEnergyImg from "../assets/products/deals/energy.webp";
+import comboNoodleImg from "../assets/products/deals/noodles.webp";
+
+const IMAGE_MAP: Record<string, string> = {
+  drinks: colaBottleImg,
+  snacks: laysImg,
+  candy: chocopieImg,
+  noodles: noodleImg,
+  dry: peanutsImg,
+  combo: comboOfficeImg,
+};
+
+const route = useRoute();
+const catalog = useAdmin();
+const { showToast } = useToast();
+
+const searchQuery = ref<string>("");
+const categoryFilter = ref<string>("all");
+const statusFilter = ref<ProductStatusFilter>("all");
+const sortMode = ref<ProductSortMode>("urgent_first");
+const currentPage = ref<number>(1);
+const catalogCardRef = ref<HTMLElement | null>(null);
+const { pageSize, isAutoFit, setManualPageSize, enableAutoFit } =
+  useAutoFitPageSize(catalogCardRef, 5);
+
 const draft = ref<AdminProduct | null>(null);
-const rows = computed(() =>
-  s.products.filter(
-    (p) =>
-      p.name.toLowerCase().includes(q.value.toLowerCase()) &&
-      (!cat.value || p.category === cat.value),
-  ),
+const rightPanelOpen = ref(false);
+const rightPanelMode = ref<"detail" | "form">("detail");
+const rightPanelProduct = ref<AdminProduct | null>(null);
+const csvModalOpen = ref(false);
+const csvFile = ref<File | null>(null);
+const csvPreview = ref<any[]>([]);
+const toastMsg = ref("");
+const toastShow = ref(false);
+
+const error = ref("");
+
+const navItems = computed<NavItemConfig[]>(() => [
+  { key: "/", label: "Tổng quan", to: "/" },
+  {
+    key: "/products",
+    label: "Sản phẩm & Kho",
+    to: "/products",
+    badge: urgentCount.value,
+  },
+  { key: "/orders", label: "Đơn hàng", to: "/orders" },
+  { key: "/customers", label: "Khách hàng", to: "/customers" },
+  { key: "/reports", label: "Báo cáo", to: "/reports" },
+]);
+
+const kpiLowVal = computed(
+  () => catalog.products.filter((p) => p.stock < 10 && p.stock > 0).length,
 );
+const kpiOutVal = computed(
+  () => catalog.products.filter((p) => p.stock === 0).length,
+);
+const urgentCount = computed(() => kpiLowVal.value + kpiOutVal.value);
+const totalStockValue = computed(() =>
+  catalog.products.reduce((n, p) => n + p.stock * p.price, 0),
+);
+
+const kpiItems = computed<KpiMetricItem[]>(() => [
+  {
+    id: "all",
+    code: "KPI_01 // SKU",
+    tag: "CATALOG",
+    label: "Tổng mã sản phẩm",
+    value: `${catalog.products.length} SKU`,
+    delta: "ĐANG VẬN HÀNH",
+    deltaTone: "up",
+    tone: "neon",
+    hint: "Xem tất cả ›",
+  },
+  {
+    id: "urgent",
+    code: "KPI_02 // LOW",
+    tag: "REPLENISH",
+    label: "Tồn thấp / Hết hàng",
+    value: `${urgentCount.value} mã`,
+    delta: "CẦN NHẬP THÊM",
+    deltaTone: "warn",
+    tone: "amber",
+    hint: "Lọc ngay ›",
+  },
+  {
+    id: "out",
+    code: "KPI_03 // OUT",
+    tag: "ALERT",
+    label: "Mã hàng hết sạch",
+    value: `${kpiOutVal.value} mã`,
+    delta: "ƯU TIÊN CAO",
+    deltaTone: "coral",
+    tone: "coral",
+    hint: "Kiểm tra ›",
+  },
+  {
+    id: "val",
+    code: "KPI_04 // VAL",
+    tag: "VNĐ",
+    label: "Giá trị tồn kho ước tính",
+    value: formatVnd(totalStockValue.value),
+    delta: "THEO GIÁ BÁN",
+    deltaTone: "sky",
+    tone: "sky",
+    hint: "Real-time",
+  },
+]);
+
+const filteredProducts = computed<AdminProduct[]>(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  const list = catalog.products.filter((p) => {
+    const matchSearch =
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q);
+    const matchCat =
+      categoryFilter.value === "all" || p.category === categoryFilter.value;
+
+    let matchStatus = true;
+    if (statusFilter.value === "urgent") matchStatus = p.stock < 10;
+    else if (statusFilter.value === "low")
+      matchStatus = p.stock > 0 && p.stock < 10;
+    else if (statusFilter.value === "out") matchStatus = p.stock === 0;
+    else if (statusFilter.value === "active")
+      matchStatus = p.active && p.stock > 0;
+
+    return matchSearch && matchCat && matchStatus;
+  });
+
+  return [...list].sort((a, b) => {
+    if (sortMode.value === "urgent_first") {
+      const sa = b.stock === 0 ? 2 : b.stock < 10 ? 1 : 0;
+      const sb = a.stock === 0 ? 2 : a.stock < 10 ? 1 : 0;
+      if (sa !== sb) return sa - sb;
+      return a.stock - b.stock;
+    }
+    if (sortMode.value === "stock_asc") return a.stock - b.stock;
+    if (sortMode.value === "price_desc") return b.price - a.price;
+    if (sortMode.value === "name_asc")
+      return a.name.localeCompare(b.name, "vi");
+    return 0;
+  });
+});
+
+const totalPages = computed(() =>
+  Math.max(1, Math.ceil(filteredProducts.value.length / pageSize.value)),
+);
+const pagedProducts = computed(() => {
+  const safePage = Math.min(currentPage.value, totalPages.value);
+  const start = (safePage - 1) * pageSize.value;
+  return filteredProducts.value.slice(start, start + pageSize.value);
+});
+
+function formatVnd(amount: number): string {
+  return money(amount);
+}
+
+function getStockMeta(p: AdminProduct) {
+  const stock = Math.max(0, p.stock);
+  const target = Math.max(10, stock + 5);
+  const pct = Math.min(100, Math.round((stock / target) * 100));
+  const isOut = stock === 0;
+  const isLow = stock > 0 && pct < 50;
+  const suggestAdd = Math.max(5, target - stock);
+  return { stock, target, pct, isOut, isLow, suggestAdd };
+}
+
+function stockTone(stock: number): "neon" | "amber" | "coral" {
+  if (stock === 0) return "coral";
+  if (stock < 10) return "amber";
+  return "neon";
+}
+
+function stockLabel(stock: number): string {
+  if (stock === 0) return "Hết hàng";
+  if (stock < 10) return "Tồn thấp";
+  return "Đang bán";
+}
+
+function getProductImageSrc(p: {
+  category: string;
+  imageData?: string;
+}): string {
+  if (p.imageData) return p.imageData;
+  return IMAGE_MAP[p.category] || colaBottleImg;
+}
+
+async function save() {
+  if (!draft.value) return;
+  try {
+    await catalog.save(draft.value);
+    const savedName = draft.value.name;
+    draft.value = null;
+    rightPanelOpen.value = false;
+    showToast(`Lưu sản phẩm // ${savedName}`, "neon");
+  } catch (e) {
+    error.value = String(e);
+  }
+}
+
+async function remove(p: AdminProduct) {
+  if (!confirm(`Ngừng bán "${p.name}"?`)) return;
+  try {
+    await catalog.remove(p.id);
+    showToast(`Đã ngừng bán // ${p.name}`, "coral");
+  } catch (e) {
+    error.value = String(e);
+  }
+}
+
+function adjustStock(p: AdminProduct, delta: number) {
+  const meta = getStockMeta(p);
+  const qty = delta > 0 ? meta.suggestAdd : delta;
+  try {
+    catalog.adjust(p.id, qty, "Nhập kho nhanh từ bảng điều khiển");
+    showToast(`Nhập kho // +${qty} ${p.unit} ${p.id}`, "neon");
+  } catch (e) {
+    error.value = String(e);
+  }
+}
+
 function edit(p?: AdminProduct) {
   error.value = "";
   draft.value = p
@@ -28,9 +257,12 @@ function edit(p?: AdminProduct) {
     : {
         id: crypto.randomUUID(),
         name: "",
-        category: s.categories[0]?.id || "",
+        category: catalog.categories[0]?.name || "",
         price: 0,
         stock: 0,
+        target: 10,
+        selling: true,
+        sku: "",
         active: true,
         oldPrice: null,
         isNew: false,
@@ -47,143 +279,1472 @@ function edit(p?: AdminProduct) {
         artType: "",
         badge: "",
       };
+  rightPanelMode.value = "form";
+  rightPanelProduct.value = p ?? null;
+  rightPanelOpen.value = true;
 }
-async function save() {
-  if (!draft.value || busy.value) return;
-  busy.value = true;
-  try {
-    await s.save(draft.value);
-    draft.value = null;
-  } catch (e) {
-    error.value = String(e);
-  } finally {
-    busy.value = false;
+
+function viewDetail(p: AdminProduct) {
+  rightPanelProduct.value = p;
+  rightPanelMode.value = "detail";
+  rightPanelOpen.value = true;
+}
+
+function openFormMode() {
+  rightPanelMode.value = "form";
+  if (draft.value === null && rightPanelProduct.value !== null) {
+    draft.value = { ...rightPanelProduct.value };
   }
 }
-async function remove(p: AdminProduct) {
-  if (confirm("Ngừng bán " + p.name + "?"))
-    try {
-      await s.remove(p.id);
-    } catch (e) {
-      error.value = String(e);
-    }
+
+function closeRightPanel() {
+  rightPanelOpen.value = false;
+  draft.value = null;
+  rightPanelProduct.value = null;
 }
+
+function openCsvModal() {
+  csvModalOpen.value = true;
+}
+
+function closeCsvModal() {
+  csvModalOpen.value = false;
+  csvFile.value = null;
+  csvPreview.value = [];
+}
+
+function showToastMsg(
+  msg: string,
+  tone: "neon" | "amber" | "coral" | "sky" = "neon",
+) {
+  toastMsg.value = msg;
+  toastShow.value = true;
+  setTimeout(() => {
+    toastShow.value = false;
+  }, 2200);
+}
+
+function resetFilters() {
+  searchQuery.value = "";
+  categoryFilter.value = "all";
+  statusFilter.value = "all";
+  sortMode.value = "urgent_first";
+  currentPage.value = 1;
+}
+
+function handleCategoryChange(val: string) {
+  categoryFilter.value = val;
+  currentPage.value = 1;
+}
+
+function handleSortChange(val: string) {
+  sortMode.value = val as ProductSortMode;
+  currentPage.value = 1;
+}
+
+function handlePageSizeChange(val: string) {
+  setManualPageSize(Number(val));
+  currentPage.value = 1;
+}
+
+function changePage(dir: number) {
+  const next = currentPage.value + dir;
+  if (next >= 1 && next <= totalPages.value) currentPage.value = next;
+}
+
+onMounted(async () => {
+  try {
+    await catalog.load();
+  } catch {
+    error.value = "Không thể tải dữ liệu sản phẩm.";
+  }
+});
 </script>
+
 <template>
-  <div class="heading">
-    <div>
-      <h1>
-        {{
-          $route.path === "/inventory" ? "Quản lý tồn kho" : "Quản lý sản phẩm"
-        }}
-      </h1>
-      <p class="muted">
-        Dữ liệu PostgreSQL. Tồn kho điều chỉnh tại phân hệ kho.
-      </p>
+  <AdminShell
+    :nav-items="navItems"
+    search-placeholder="Tìm mã #DM, khách hàng, sản phẩm & tồn kho…"
+    terminal-code="POS_01 // INVENTORY"
+    cashier-name="Cường"
+    cashier-role="ADMIN_01"
+  >
+    <template #topbar-actions>
+      <span class="pos-terminal-chip">
+        <span class="pos-dot-live"></span>
+        POS_01 • STOCK SYNC
+      </span>
+      <button type="button" class="pos-btn" @click="openCsvModal">
+        ↑ Import / Edit CSV
+      </button>
+      <button type="button" class="pos-btn pos-btn--amber" @click="() => {}">
+        + Nhập mã cần gấp
+      </button>
+      <button type="button" class="pos-btn pos-btn--primary" @click="edit()">
+        + Đăng ký SKU
+      </button>
+    </template>
+
+    <!-- PAGE HEADER -->
+    <div class="pos-head-row">
+      <div>
+        <h1>Quản lý sản phẩm &amp; Kho hàng</h1>
+        <p>
+          Nhận diện nhanh bằng hình ảnh SKU, kiểm soát tồn kho &amp; thao tác
+          trực tiếp tại quầy
+        </p>
+      </div>
+      <div class="pos-head-controls">
+        <button type="button" class="pos-btn" @click="openCsvModal">
+          ↑ Import / Edit CSV
+        </button>
+        <button type="button" class="pos-btn" @click="resetFilters">
+          Đặt lại bộ lọc
+        </button>
+        <button type="button" class="pos-btn pos-btn--primary" @click="edit()">
+          + Thêm sản phẩm mới
+        </button>
+      </div>
     </div>
-    <button v-if="canEdit" class="primary" @click="edit()">
-      + Thêm sản phẩm
-    </button>
+
+    <!-- URGENT ALERT BAR -->
+    <div class="pos-alert-bar" v-if="urgentCount > 0">
+      <div class="flex flex-center gap-10">
+        <span class="pos-dot-urgent"></span>
+        <span id="urgentAlertText">
+          <b>Cần xử lý ngay:</b>
+          <span v-if="kpiOutVal > 0">{{ kpiOutVal }} mã hết hàng</span>
+          <span v-if="kpiLowVal > 0">{{ kpiLowVal }} mã tồn thấp</span>
+          cần bổ sung.
+        </span>
+      </div>
+      <div class="flex flex-center gap-8 flex-wrap">
+        <button
+          type="button"
+          class="act-btn act-btn--danger"
+          @click="statusFilter = 'urgent'"
+        >
+          Lọc cần nhập gấp
+        </button>
+        <button type="button" class="act-btn act-btn--go" @click="() => {}">
+          Nhập bổ sung ngay
+        </button>
+      </div>
+    </div>
+
+    <!-- 4 KPI TICKETS -->
+    <section class="pos-kpis" aria-label="Chỉ số vận hành">
+      <KpiTicketCard
+        v-for="kpi in kpiItems"
+        :key="kpi.id"
+        :item="kpi"
+        @select="
+          (id) => {
+            if (id === 'all') statusFilter = 'all';
+            else if (id === 'urgent') statusFilter = 'urgent';
+            else if (id === 'out') statusFilter = 'out';
+          }
+        "
+      />
+    </section>
+
+    <!-- MAIN CATALOG & INVENTORY TICKET -->
+    <section class="receipt-ticket" id="catalogSection" ref="catalogCardRef">
+      <div class="ticket-head">
+        <span class="tag-pos tag-pos--neon"
+          >{{ filteredProducts.length }} SKU hiển thị</span
+        >
+      </div>
+
+      <!-- FILTER TOOLBAR -->
+      <div class="filter-toolbar">
+        <div class="chip-group">
+          <button
+            type="button"
+            class="pos-chip"
+            :class="{ active: statusFilter === 'all' }"
+            @click="statusFilter = 'all'"
+          >
+            Tất cả
+          </button>
+          <button
+            type="button"
+            class="pos-chip"
+            :class="{ active: statusFilter === 'urgent' }"
+            @click="statusFilter = 'urgent'"
+          >
+            Cần xử lý ngay
+          </button>
+          <button
+            type="button"
+            class="pos-chip"
+            :class="{ active: statusFilter === 'low' }"
+            @click="statusFilter = 'low'"
+          >
+            Tồn thấp (&lt;50%)
+          </button>
+          <button
+            type="button"
+            class="pos-chip"
+            :class="{ active: statusFilter === 'out' }"
+            @click="statusFilter = 'out'"
+          >
+            Hết hàng
+          </button>
+          <button
+            type="button"
+            class="pos-chip"
+            :class="{ active: statusFilter === 'active' }"
+            @click="statusFilter = 'active'"
+          >
+            Đang bán
+          </button>
+        </div>
+
+        <div class="select-group">
+          <PosSelect
+            :model-value="categoryFilter"
+            :options="[
+              { label: 'Danh mục: Tất cả', value: 'all' },
+              ...catalog.categories.map((c) => ({
+                label: c.name,
+                value: c.name,
+              })),
+            ]"
+            @update:model-value="handleCategoryChange"
+          />
+          <PosSelect
+            :model-value="statusFilter"
+            :options="[
+              { label: 'Trạng thái: Tất cả', value: 'all' },
+              { label: 'Cần nhập gấp', value: 'urgent' },
+              { label: 'Tồn kho thấp', value: 'low' },
+              { label: 'Hết hàng', value: 'out' },
+              { label: 'Đang mở bán', value: 'active' },
+            ]"
+            @update:model-value="
+              (val) => (statusFilter = val as ProductStatusFilter)
+            "
+          />
+          <PosSelect
+            :model-value="sortMode"
+            :options="[
+              { label: 'Sắp xếp: Ưu tiên nhập gấp', value: 'urgent_first' },
+              { label: 'Tồn kho: Thấp đến cao', value: 'stock_asc' },
+              { label: 'Giá bán: Cao đến thấp', value: 'price_desc' },
+              { label: 'Tên sản phẩm: A → Z', value: 'name_asc' },
+            ]"
+            @update:model-value="handleSortChange"
+          />
+        </div>
+      </div>
+
+      <!-- DESKTOP TABLE -->
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Sản phẩm (Ảnh nhận diện)</th>
+              <th>Danh mục</th>
+              <th>Giá bán</th>
+              <th>Mức tồn kho</th>
+              <th>Trạng thái</th>
+              <th>Thao tác nhanh</th>
+            </tr>
+          </thead>
+          <tbody id="productTableBody">
+            <tr v-for="p in pagedProducts" :key="p.id" @click="viewDetail(p)">
+              <td>
+                <div class="prod-cell">
+                  <div class="prod-thumb">
+                    <img
+                      width="68"
+                      height="68"
+                      :src="getProductImageSrc(p)"
+                      :alt="p.name"
+                    />
+                  </div>
+                  <div>
+                    <div class="prod-name">{{ p.name }}</div>
+                    <div class="prod-sku mono">{{ p.id }}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="nowrap">{{ p.category }}</td>
+              <td class="mono price-cell">
+                {{ formatVnd(p.price) }}
+              </td>
+              <td>
+                <div class="stock-cell-box">
+                  <div class="stock-cell-top">
+                    <span
+                      >{{ getStockMeta(p).stock }} /
+                      {{ getStockMeta(p).target }}</span
+                    >
+                    <span>{{ getStockMeta(p).pct }}%</span>
+                  </div>
+                  <div class="stock-meter">
+                    <div
+                      class="stock-fill"
+                      :style="{ '--stock-pct': getStockMeta(p).pct + '%' }"
+                      :class="`stock-fill--${stockTone(p.stock)}`"
+                    />
+                  </div>
+                </div>
+              </td>
+              <td class="nowrap">
+                <span
+                  class="tag-pos"
+                  :class="`tag-pos--${stockTone(p.stock)}`"
+                  >{{ stockLabel(p.stock) }}</span
+                >
+              </td>
+              <td class="nowrap">
+                <div class="act-group">
+                  <button
+                    type="button"
+                    class="act-btn act-btn--go"
+                    @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)"
+                  >
+                    +{{ getStockMeta(p).suggestAdd }}
+                  </button>
+                  <button type="button" class="act-btn" @click.stop="edit(p)">
+                    Sửa
+                  </button>
+                  <button
+                    type="button"
+                    class="act-btn act-btn--danger"
+                    @click.stop="remove(p)"
+                  >
+                    Xóa
+                  </button>
+                </div>
+              </td>
+            </tr>
+            <tr v-if="pagedProducts.length === 0">
+              <td class="empty-td" colspan="6">
+                Không có sản phẩm khớp bộ lọc
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- MOBILE TOUCH CARDS -->
+      <div class="mobile-prod-list">
+        <div
+          v-for="p in pagedProducts"
+          :key="p.id"
+          class="m-prod-card"
+          :class="{ low: p.stock > 0 && p.stock < 10, out: p.stock === 0 }"
+          @click="viewDetail(p)"
+        >
+          <div class="m-prod-top">
+            <div class="prod-cell">
+              <div class="prod-thumb">
+                <img
+                  width="64"
+                  height="64"
+                  :src="getProductImageSrc(p)"
+                  :alt="p.name"
+                />
+              </div>
+              <div>
+                <div class="prod-name">{{ p.name }}</div>
+                <div class="prod-sku mono">{{ p.id }}</div>
+              </div>
+            </div>
+            <span class="tag-pos" :class="`tag-pos--${stockTone(p.stock)}`">{{
+              stockLabel(p.stock)
+            }}</span>
+          </div>
+          <div class="m-prod-foot">
+            <span class="mono text-ink fw-800">{{ formatVnd(p.price) }}</span>
+            <button
+              type="button"
+              class="act-btn act-btn--go"
+              @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)"
+            >
+              Nhập {{ getStockMeta(p).suggestAdd }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGINATION -->
+      <div class="pagination-bar">
+        <div class="flex flex-center gap-8">
+          <span class="text-dim">Hiển thị mỗi trang:</span>
+          <PosSelect
+            :model-value="pageSize"
+            @update:model-value="handlePageSizeChange"
+            :options="[
+              { label: '5 SKU', value: 5 },
+              { label: '8 SKU', value: 8 },
+              { label: '12 SKU', value: 12 },
+            ]"
+            compact
+          />
+        </div>
+        <div class="page-btns">
+          <button
+            type="button"
+            class="act-btn"
+            :disabled="currentPage <= 1"
+            @click="changePage(-1)"
+          >
+            ‹ Trước
+          </button>
+          <span class="mono text-ink fw-800 px-8"
+            >Trang {{ currentPage }} / {{ totalPages }}</span
+          >
+          <button
+            type="button"
+            class="act-btn"
+            :disabled="currentPage >= totalPages"
+            @click="changePage(1)"
+          >
+            Sau ›
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ERROR ALERT -->
+    <p v-if="error" role="alert" class="pos-error">{{ error }}</p>
+  </AdminShell>
+
+  <!-- RIGHT PANEL -->
+  <div
+    class="right-panel-backdrop"
+    :class="{ open: rightPanelOpen }"
+    @click.self="closeRightPanel"
+  >
+    <aside
+      class="right-panel-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rpTitle"
+    >
+      <div class="rp-head">
+        <h3 id="rpTitle">RIGHT_PANEL // {{ rightPanelProduct?.id || 'SKU' }}</h3>
+        <button type="button" class="act-btn" @click="closeRightPanel">
+          Đóng ✕
+        </button>
+      </div>
+
+      <div class="rp-mode-tabs">
+        <button
+          type="button"
+          class="rp-mode-tab"
+          :class="{ active: rightPanelMode === 'detail' }"
+          @click="rightPanelMode = 'detail'"
+        >
+          Chi tiết SKU
+        </button>
+        <button
+          type="button"
+          class="rp-mode-tab"
+          :class="{ active: rightPanelMode === 'form' }"
+          @click="openFormMode"
+        >
+          Đăng ký / Cập nhật
+        </button>
+      </div>
+
+      <!-- DETAIL VIEW -->
+      <div
+        v-if="rightPanelMode === 'detail' && rightPanelProduct"
+        class="detail-view"
+        id="rpDetailView"
+      >
+        <div>
+          <div
+            class="flex flex-center gap-8 flex-wrap"
+            style="justify-content: space-between"
+          >
+            <h4
+              class="mono"
+              style="
+                margin: 0;
+                font-size: 18px;
+                font-weight: 800;
+                color: var(--text-ink);
+              "
+            >
+              {{ rightPanelProduct.name }}
+            </h4>
+            <span
+              class="tag-pos"
+              :class="`tag-pos--${stockTone(rightPanelProduct.stock)}`"
+              >{{ stockLabel(rightPanelProduct.stock) }}</span
+            >
+          </div>
+          <div
+            class="mono"
+            style="
+              font-size: var(--fs-xs);
+              color: var(--text-dim);
+              margin-top: 3px;
+            "
+          >
+            {{ rightPanelProduct.id }}
+          </div>
+        </div>
+        <div class="detail-meta-list tabular">
+          <div class="detail-meta-row">
+            <span>Mã SKU</span><b>{{ rightPanelProduct.id }}</b>
+          </div>
+          <div class="detail-meta-row">
+            <span>Danh mục</span><b>{{ rightPanelProduct.category }}</b>
+          </div>
+          <div class="detail-meta-row">
+            <span>Giá bán</span
+            ><b class="mono">{{ formatVnd(rightPanelProduct.price) }}</b>
+          </div>
+          <div class="detail-meta-row">
+            <span>Tồn kho</span>
+            <b class="mono">{{ rightPanelProduct.stock }}</b>
+            <span
+              class="tag-pos tag-pos-small"
+              :class="`tag-pos--${stockTone(rightPanelProduct.stock)}`"
+              >{{ stockLabel(rightPanelProduct.stock) }}</span
+            >
+          </div>
+          <div class="detail-meta-row">
+            <span>Đơn vị</span><b>{{ rightPanelProduct.unit }}</b>
+          </div>
+          <div class="detail-meta-row">
+            <span>Thương hiệu</span><b>{{ rightPanelProduct.brand || "—" }}</b>
+          </div>
+          <div class="detail-meta-row">
+            <span>Xuất xứ</span><b>{{ rightPanelProduct.origin || "—" }}</b>
+          </div>
+        </div>
+        <div class="detail-hero-img">
+          <img
+            :src="getProductImageSrc(rightPanelProduct)"
+            :alt="rightPanelProduct.name"
+          />
+        </div>
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 4px;
+          "
+        >
+          <button
+            type="button"
+            class="pos-btn pos-btn--primary flex-1"
+            @click="
+              adjustStock(
+                rightPanelProduct,
+                getStockMeta(rightPanelProduct).suggestAdd,
+              )
+            "
+          >
+            + Nhập bổ sung nhanh
+          </button>
+          <button
+            type="button"
+            class="pos-btn"
+            @click="edit(rightPanelProduct)"
+          >
+            Chỉnh sửa SKU
+          </button>
+        </div>
+      </div>
+
+      <!-- FORM VIEW -->
+      <div
+        v-if="rightPanelMode === 'form' && draft"
+        class="form-view"
+        id="rpFormView"
+      >
+        <form @submit.prevent="save" class="pos-form-grid">
+          <div class="pos-field full">
+            <label>Tên sản phẩm *</label>
+            <input
+              type="text"
+              v-model="draft.name"
+              required
+              class="pos-input"
+              placeholder="VD: Trà Bí Đao Wonderfarm 310ml"
+            />
+          </div>
+          <div class="pos-field">
+            <label>Mã SKU</label>
+            <input
+              type="text"
+              v-model="draft.sku"
+              class="pos-input mono"
+              placeholder="SKU-DM-009"
+            />
+          </div>
+          <div class="pos-field">
+            <label>Danh mục</label>
+            <select v-model="draft.category" class="pos-select">
+              <option
+                v-for="c in catalog.categories"
+                :key="c.name"
+                :value="c.name"
+              >
+                {{ c.name }}
+              </option>
+            </select>
+          </div>
+          <div class="pos-field">
+            <label>Giá bán (VNĐ)</label>
+            <input
+              type="number"
+              v-model.number="draft.price"
+              min="500"
+              step="500"
+              required
+              class="pos-input mono"
+              placeholder="0"
+            />
+          </div>
+          <div class="pos-field">
+            <label>Đơn vị tính</label>
+            <input
+              type="text"
+              v-model="draft.unit"
+              class="pos-input"
+              placeholder="hộp / gói / chai"
+            />
+          </div>
+          <div class="pos-field">
+            <label>Tồn kho hiện tại</label>
+            <input
+              type="number"
+              v-model.number="draft.stock"
+              min="0"
+              class="pos-input mono"
+            />
+          </div>
+          <div class="pos-field">
+            <label>Định mức tồn chuẩn</label>
+            <input
+              type="number"
+              v-model.number="draft.target"
+              min="1"
+              class="pos-input mono"
+            />
+          </div>
+          <div class="pos-field full">
+            <label>Trạng thái kinh doanh</label>
+            <select
+              class="pos-select"
+              :value="draft?.selling ? '1' : '0'"
+              @change="
+                (e) => {
+                  const t = e.target as HTMLSelectElement;
+                  if (draft) draft.selling = t.value === '1';
+                }
+              "
+            >
+              <option value="1">Đang mở bán tại quầy &amp; app</option>
+              <option value="0">Tạm ngưng bán</option>
+            </select>
+          </div>
+          <div class="pos-field full upload-field-bottom">
+            <label>Ảnh sản phẩm (Upload hoặc dùng ảnh nhận diện sẵn)</label>
+            <div class="upload-box">
+              <div class="upload-preview">
+                <img
+                  width="72"
+                  height="72"
+                  :src="getProductImageSrc(draft)"
+                  :alt="draft.name"
+                />
+              </div>
+              <div
+                style="
+                  display: flex;
+                  align-items: center;
+                  justify-content: space-between;
+                  gap: 8px;
+                  flex-wrap: wrap;
+                  width: 100%;
+                "
+              >
+                <input type="file" accept="image/*" class="pos-input hidden" />
+                <span class="text-dim fs-2xs">Chưa chọn file ảnh mới</span>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                  <button
+                    type="button"
+                    class="act-btn act-btn--go"
+                    style="flex: 1"
+                  >
+                    Chọn ảnh tải lên
+                  </button>
+                  <button type="button" class="act-btn">
+                    Dùng ảnh mặc định
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 8px;
+              margin-top: 6px;
+              padding-top: 10px;
+              border-top: 1px dashed var(--line-crisp);
+            "
+          >
+            <button type="button" class="pos-btn" @click="draft = null">
+              Hủy
+            </button>
+            <button type="submit" class="pos-btn pos-btn--primary">
+              Lưu sản phẩm
+            </button>
+          </div>
+        </form>
+      </div>
+    </aside>
   </div>
-  <section class="panel">
-    <div class="filters">
-      <input
-        v-model="q"
-        placeholder="Tìm sản phẩm"
-        aria-label="Tìm sản phẩm"
-      /><select v-model="cat" aria-label="Danh mục">
-        <option value="">Tất cả danh mục</option>
-        <option v-for="c in s.categories" :key="c.id" :value="c.id">
-          {{ c.name }}
-        </option>
-      </select>
-    </div>
-    <p v-if="error && !draft" role="alert">{{ error }}</p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Tên sản phẩm</th>
-            <th>Giá bán</th>
-            <th>Tồn kho</th>
-            <th>Trạng thái</th>
-            <th>Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="p in rows" :key="p.id">
-            <td>{{ p.name }}</td>
-            <td>{{ money(p.price) }}</td>
-            <td>{{ p.stock }}</td>
-            <td>{{ p.active ? "Đang bán" : "Ẩn" }}</td>
-            <td>
-              <button v-if="canEdit" @click="edit(p)">Sửa</button>
-              <button v-if="canEdit" @click="remove(p)">Ngừng bán</button>
-            </td>
-          </tr>
-          <tr v-if="!rows.length">
-            <td colspan="5">Không có sản phẩm</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-  <section v-if="draft" class="panel">
-    <h2>Thông tin sản phẩm</h2>
-    <form class="wide-form" @submit.prevent="save">
-      <label>Tên<input v-model="draft.name" required /></label
-      ><label
-        >Danh mục<select v-model="draft.category">
-          <option v-for="c in s.categories" :key="c.id" :value="c.id">
-            {{ c.name }}
-          </option>
-        </select></label
-      ><label
-        >Giá<input
-          v-model.number="draft.price"
-          type="number"
-          min="0"
-          required /></label
-      ><label
-        >Giá gốc (để trống nếu không có)<input
-          type="number"
-          min="0"
-          :value="draft.oldPrice ?? ''"
-          @input="
-            draft.oldPrice =
-              ($event.target as HTMLInputElement).value === ''
-                ? null
-                : Number(($event.target as HTMLInputElement).value)
-          " /></label
-      ><label>Đơn vị<input v-model="draft.unit" maxlength="500" /></label
-      ><label>Thương hiệu<input v-model="draft.brand" maxlength="500" /></label
-      ><label>Xuất xứ<input v-model="draft.origin" maxlength="500" /></label
-      ><label
-        >Hạn sử dụng<input v-model="draft.shelfLife" maxlength="500" /></label
-      ><label
-        >Năng lượng<input v-model="draft.calories" maxlength="500" /></label
-      ><label>Đường<input v-model="draft.sugar" maxlength="500" /></label
-      ><label>Natri<input v-model="draft.sodium" maxlength="500" /></label
-      ><label>Protein<input v-model="draft.protein" maxlength="500" /></label
-      ><label>Mã artwork<input v-model="draft.artType" maxlength="500" /></label
-      ><label
-        >Nhãn hiển thị<input v-model="draft.badge" maxlength="500" /></label
-      ><label class="full"
-        >Mô tả<textarea v-model="draft.desc" maxlength="5000" rows="4" /></label
-      ><label><input type="checkbox" v-model="draft.isNew" /> DOP New</label
-      ><label
-        ><input type="checkbox" v-model="draft.isFeatured" /> Nổi bật</label
-      ><label
-        >Tồn kho<input
-          v-model.number="draft.stock"
-          readonly
-          type="number"
-          min="0"
-          required /></label
-      ><label><input v-model="draft.active" type="checkbox" /> Đang bán</label>
-      <p v-if="error" role="alert">{{ error }}</p>
-      <button class="primary" :disabled="busy">Lưu</button>
-      <button type="button" @click="draft = null">Hủy</button>
-    </form>
-  </section>
+
+  <!-- TOAST -->
+  <div class="pos-toast" :class="{ show: toastShow }">
+    <span v-if="toastMsg" class="mono">{{ toastMsg }}</span>
+  </div>
 </template>
+
+<style scoped>
+.pos-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pos-head-row h1 {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--text-ink);
+}
+.pos-head-row p {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.pos-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pos-alert-bar {
+  background: rgba(255, 107, 87, 0.09);
+  border-top: 2px dashed var(--line-coral);
+  border-right: 2px dashed var(--line-coral);
+  border-bottom: 2px dashed var(--line-coral);
+  border-left: 4px solid var(--coral);
+  border-radius: 10px;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-sub);
+}
+.pos-alert-bar b {
+  color: var(--text-ink);
+  font-weight: 800;
+}
+
+.pos-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+
+.filter-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.chip-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.pos-chip {
+  padding: 6px 11px;
+  border-radius: 7px;
+  border: 1.5px solid var(--line-crisp);
+  background: var(--surface-pos);
+  color: var(--text-sub);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+.pos-chip:hover,
+.pos-chip:focus-visible {
+  border-color: var(--line-bright);
+  color: var(--text-ink);
+}
+.pos-chip.active {
+  background: var(--neon-soft);
+  border-color: var(--neon);
+  color: var(--neon);
+}
+.select-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0 12px 10px;
+  border-bottom: 1.5px solid var(--line-crisp);
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--surface-pos);
+}
+td {
+  padding: 12px;
+  border-bottom: 1.5px dashed var(--line-crisp);
+  color: var(--text-sub);
+  font-weight: 600;
+  vertical-align: middle;
+}
+tbody tr {
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.prod-cell {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 245px;
+}
+.prod-thumb {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1.5px solid var(--line-bright);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.prod-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-drag: none;
+  -webkit-user-drag: none;
+}
+.prod-name {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text-ink);
+  line-height: 1.3;
+}
+.prod-sku {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+  margin-top: 3px;
+}
+.stock-cell-box {
+  min-width: 145px;
+}
+.stock-cell-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--text-ink);
+  margin-bottom: 5px;
+}
+.stock-meter {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--bg-pos);
+  border: 1px solid var(--line-crisp);
+  overflow: hidden;
+}
+.stock-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.2s ease;
+  width: var(--stock-pct, 0%);
+}
+.stock-fill--neon {
+  background: var(--neon);
+}
+.stock-fill--amber {
+  background: var(--amber);
+}
+.stock-fill--coral {
+  background: var(--coral);
+}
+.act-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.act-btn {
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1.5px solid var(--line-bright);
+  background: var(--surface-elev);
+  color: var(--text-ink);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+.act-btn:hover {
+  border-color: var(--neon);
+  color: var(--neon);
+}
+.act-btn--go {
+  background: var(--neon-soft);
+  border-color: var(--neon-border);
+  color: var(--neon);
+}
+.act-btn--go:hover {
+  background: var(--neon);
+  color: #07110a;
+}
+.act-btn--danger {
+  border-color: var(--coral-border);
+  color: var(--coral);
+  background: var(--coral-soft);
+}
+.act-btn--danger:hover {
+  background: var(--coral);
+  color: #ffffff;
+}
+
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--line-crisp);
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+}
+.page-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mobile-prod-list {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+.m-prod-card {
+  background: var(--surface-elev);
+  border-top: 1.5px dashed var(--line-neon);
+  border-right: 1.5px dashed var(--line-neon);
+  border-bottom: 1.5px dashed var(--line-neon);
+  border-left: 4px solid var(--neon);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+}
+.m-prod-card.low {
+  border-top-color: var(--line-amber);
+  border-right-color: var(--line-amber);
+  border-bottom-color: var(--line-amber);
+  border-left-color: var(--amber);
+}
+.m-prod-card.out {
+  border-top-color: var(--line-coral);
+  border-right-color: var(--line-coral);
+  border-bottom-color: var(--line-coral);
+  border-left-color: var(--coral);
+}
+.m-prod-card .prod-cell {
+  min-width: 0;
+  gap: 12px;
+}
+.m-prod-card .prod-thumb {
+  width: 64px;
+  height: 64px;
+}
+.m-prod-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.m-prod-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-crisp);
+  flex-wrap: wrap;
+}
+
+.right-panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(4, 6, 9, 0.72);
+  display: none;
+  justify-content: flex-end;
+}
+.right-panel-backdrop.open {
+  display: flex;
+}
+.right-panel-drawer {
+  position: fixed;
+  right: 0;
+  left: auto;
+  top: 0;
+  bottom: 0;
+  max-width: 470px;
+  height: 100vh;
+  background: var(--surface-pos);
+  border-left: 2px dashed var(--neon);
+  padding: 18px 20px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  box-shadow: -16px 0 42px rgba(0, 0, 0, 0.78);
+  animation: slideInRight 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  box-sizing: border-box;
+}
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.rp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1.5px dashed var(--line-crisp);
+}
+.rp-head h3 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  color: var(--neon);
+}
+.rp-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: var(--bg-pos);
+  padding: 4px;
+  border-radius: 9px;
+  border: 1.5px solid var(--line-crisp);
+}
+.rp-mode-tab {
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.rp-mode-tab.active {
+  background: var(--surface-elev);
+  color: var(--neon);
+  border: 1px solid var(--neon-border);
+}
+.detail-hero-img {
+  width: 100%;
+  height: 185px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-bright);
+  background: var(--surface-elev);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.detail-hero-img img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.detail-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface-elev);
+  border: 1.5px dashed var(--line-crisp);
+  border-radius: 9px;
+  padding: 12px 14px;
+  font-size: var(--fs-xs);
+}
+.detail-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.detail-meta-row span {
+  color: var(--text-dim);
+}
+.detail-meta-row b {
+  color: var(--text-ink);
+}
+.pos-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+}
+.pos-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.pos-field.full {
+  grid-column: 1 / -1;
+}
+.pos-field label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-sub);
+}
+.pos-input {
+  width: 100%;
+  background: var(--bg-pos);
+  border: 1.5px solid var(--line-crisp);
+  border-radius: 8px;
+  padding: 8px 11px;
+  color: var(--text-ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  outline: none;
+}
+.pos-input:focus {
+  border-color: var(--neon);
+}
+.upload-box {
+  border: 1.5px dashed var(--line-bright);
+  border-radius: 9px;
+  padding: 12px;
+  background: var(--surface-elev);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.upload-preview {
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  border: 1.5px solid var(--line-bright);
+  background: var(--bg-pos);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.upload-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pos-error {
+  background: rgba(255, 107, 87, 0.11);
+  border-left: 4px solid var(--coral);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--coral);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  margin: 0 0 14px;
+}
+
+@media (max-width: 980px) {
+  .pos-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .pos-kpis {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 10px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .pos-kpis::-webkit-scrollbar {
+    display: none;
+  }
+  .pos-kpis .receipt-ticket {
+    flex: 0 0 74%;
+    scroll-snap-align: start;
+  }
+  .table-wrap {
+    display: none;
+  }
+  .mobile-prod-list {
+    display: flex;
+  }
+  .pos-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .pos-kpis .receipt-ticket {
+    flex: 0 0 85%;
+  }
+  .pos-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .filter-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .select-group {
+    width: 100%;
+  }
+  .select-group .pos-select {
+    width: 100%;
+  }
+}
+
+.pos-toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 85;
+  background: var(--surface-elev);
+  border-top: 1.5px dashed var(--line-neon);
+  border-right: 1.5px dashed var(--line-neon);
+  border-bottom: 1.5px dashed var(--line-neon);
+  border-left: 4px solid var(--neon);
+  border-radius: 9px;
+  padding: 10px 15px;
+  color: var(--text-ink);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  transition: all 0.16s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pos-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+.pos-toast::before {
+  content: "✓";
+  color: var(--neon);
+  font-weight: 800;
+}
+
+/* --- TOKEN-BASED UTILITY CLASSES --- */
+.flex {
+  display: flex;
+}
+.flex-center {
+  display: flex;
+  align-items: center;
+}
+.flex-wrap {
+  flex-wrap: wrap;
+}
+.gap-10 {
+  gap: 10px;
+}
+.gap-8 {
+  gap: 8px;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.text-dim {
+  color: var(--text-dim);
+}
+.text-ink {
+  color: var(--text-ink);
+}
+.fw-800 {
+  font-weight: 800;
+}
+.pos-dot-urgent {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--coral);
+  flex-shrink: 0;
+}
+.empty-td {
+  text-align: center;
+  color: var(--text-dim);
+  padding: 24px;
+}
+.price-cell {
+  font-weight: 800;
+  color: var(--text-ink);
+  white-space: nowrap;
+}
+.px-8 {
+  padding: 0 8px;
+}
+.flex-1 {
+  flex: 1;
+}
+.hidden {
+  display: none;
+}
+.tag-pos-small {
+  font-size: var(--fs-2xs);
+  padding: 2px 6px;
+}
+.fs-xs {
+  font-size: var(--fs-xs);
+}
+.fs-2xs {
+  font-size: var(--fs-2xs);
+}
+.fw-700 {
+  font-weight: 700;
+}
+.text-sub {
+  color: var(--text-sub);
+}
+.mt-8 {
+  margin-top: 8px;
+}
+
+@media (min-width: 861px) {
+  #rpDetailView,
+  #rpFormView {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  #rpDetailView .detail-hero-img {
+    order: 2;
+    flex: 1 1 auto;
+    min-height: 190px;
+    height: auto;
+    margin-top: 2px;
+  }
+
+  #rpDetailView > div:nth-child(2) {
+    order: 0;
+  }
+
+  #rpDetailView .detail-meta-list {
+    order: 1;
+  }
+
+  #rpDetailView > div:last-child {
+    order: 3;
+    margin-top: 0;
+  }
+
+  #rpFormView .upload-field-bottom {
+    order: 2;
+    flex: 1 1 auto;
+    min-height: 165px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #rpFormView .upload-field-bottom .upload-box {
+    flex: 1 1 auto;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  #rpFormView .upload-field-bottom .upload-preview {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 120px;
+    height: auto;
+  }
+
+  #rpFormView > div:last-child {
+    order: 3;
+    margin-top: 0;
+  }
+}
+</style>

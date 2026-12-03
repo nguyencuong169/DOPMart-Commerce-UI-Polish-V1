@@ -1,0 +1,91 @@
+# DOP Mart Design System — Quản lý Đơn hàng (Cyber POS Receipt)
+
+Tài liệu đặc tả **Design System** cho màn hình **Quản lý Đơn hàng (`dop_mart_orders_cyber_pos_receipt.html`)** của hệ thống **DOP Mart**, kế thừa trọn vẹn bảng màu, typography và tinh thần **Cyber POS Receipt**, đồng bộ hóa quy tắc viền nét đứt, điều khiển Left Menu, bố cục danh sách Full Height, thao tác Right Panel và giao diện biên lai giấy nhiệt `80mm`.
+
+---
+
+## 1. Mục Tiêu & Đặc Điểm Màn Hình Quản Lý Đơn Hàng
+
+* **Điều hành hóa đơn & giao nhanh thời gian thực:** Hỗ trợ lọc nhanh theo trạng thái (`Tất cả`, `Chờ duyệt`, `Đang giao`, `Đã giao`, `Đã hủy`), kênh bán (`POS Quầy`, `DOP App`, `GrabFood`), hình thức thanh toán (`VietQR`, `Tiền mặt`, `Ví MoMo`) và tìm kiếm tức thì (`/`) theo mã `#DM`, tên/SĐT khách hàng hoặc tên sản phẩm.
+* **Danh sách hóa đơn Full Height:** Khối `[DANH_SACH_HOA_DON_POS]` (`.receipt-ticket--full-height`) sử dụng flex column để giãn đầy không gian chiều cao khả dụng của workspace, kèm dòng tổng kết giá trị bộ lọc ở cuối khối.
+* **Thao tác tập trung trên Right Panel:** Mọi thao tác **xem biên lai 80mm**, **tạo đơn POS mới** và **chỉnh sửa thông tin/trạng thái đơn hàng** đều mở **Right Panel** trượt từ phải sang (trên mobile tự chuyển thành **Bottom Sheet**).
+* **Biên lai giấy nhiệt 80mm chân thực:** Hiển thị đầy đủ mép xé răng cưa trên/dưới, header `DOP MART SYSTEM`, thông tin cửa hàng/MST/quầy `POS_01 (80MM)`, bảng 3 cột `TÊN HÀNG / ĐƠN GIÁ` — `SL` — `THÀNH TIỀN`, tổng kết tiền, mã vạch (Barcode SVG) và khẩu hiệu `★ SMALL MONEY - BIG HAPPY ★`.
+
+---
+
+## 2. Design Tokens & Độ Đậm Viền Nét Đứt Đồng Bộ
+
+### 2.1. Bảng Màu & Surfaces
+
+| Token | Giá trị | Vai trò sử dụng |
+| :--- | :--- | :--- |
+| `--bg-pos` | `#090C10` | Nền tổng thể kết hợp lưới chấm kỹ thuật `18px × 18px` |
+| `--surface-pos` | `#10151D` | Bề mặt thẻ biên lai (`.receipt-ticket`), Right Panel, ô tìm kiếm |
+| `--surface-elev` | `#151C27` | Nút hành động phụ, khung ảnh sản phẩm `44×44px`, thẻ mobile `.m-order-card`, Toast |
+| `--surface-pill` | `#1A2331` | Nút thao tác `.act-btn`, tab trạng thái đang chọn, badge số lượng |
+
+### 2.2. Quy Chuẩn Viền Biên Lai (`1.5px dashed` + `4px solid`)
+
+* **Độ đậm viền nét đứt thống nhất:** Toàn bộ các thẻ biên lai (`.receipt-ticket`), thanh cảnh báo (`.pos-alert-bar`), Right Panel (`.pos-right-panel`), thẻ hóa đơn di động (`.m-order-card`), thanh điều hướng dưới (`.pos-bottom-nav`) và thông báo Toast (`.pos-toast`) sử dụng nét đứt **`1.5px dashed`** kết hợp cạnh nhấn **`4px solid`** ở cạnh trái (hoặc cạnh trên khi biến thành Bottom Sheet trên mobile).
+* **Màu viền theo ngữ nghĩa:**
+  * `--line-neon` (`rgba(74, 222, 128, 0.45)`): Khối danh sách hóa đơn chính, KPI tổng đơn/hoàn tất, Right Panel, Bottom Nav, Toast.
+  * `--line-amber` (`rgba(251, 191, 36, 0.48)`): KPI đơn chờ duyệt & đang giao, badge trạng thái `Chờ duyệt`.
+  * `--line-coral` (`rgba(255, 107, 87, 0.48)`): Thanh cảnh báo ngoại lệ đầu trang, badge trạng thái `Đã hủy`, nút hủy đơn.
+  * `--line-sky` (`rgba(56, 189, 248, 0.45)`): Badge trạng thái `Đang giao`, chỉ báo phương thức thanh toán/tỷ lệ.
+  * `--line-bright` (`#3F4E66`) & `--line-crisp` (`#2A3546`): Đường phân cách nội dung, vạch kẻ bảng, khung chọn lọc.
+
+---
+
+## 3. Typography & Thang Cỡ Chữ (Type Scale)
+
+* **Font Sans:** `"Be Vietnam Pro"` (`500`, `600`, `700`, `800`) cho tiêu đề trang, tên khách hàng, tên sản phẩm, nhãn nút và mô tả.
+* **Font Mono:** `"JetBrains Mono"` (`600`, `700`, `800`, bật `font-variant-numeric: tabular-nums`) cho mã đơn (`#DM1086`), giờ giao dịch, số điện thoại, tổng tiền, bộ đếm trạng thái và nội dung biên lai giấy nhiệt `80mm`.
+
+| Biến / Cấp độ | Kích thước | Thành phần áp dụng |
+| :--- | :--- | :--- |
+| `--fs-2xl` | `24px` | Tiêu đề chính trang (`DOP Mart • Quản lý Đơn hàng`) |
+| `--fs-xl` | `22px` | Con số KPI chính (`88 đơn`, `3 đơn`, `12.890.000đ`) |
+| `--fs-lg` | `15px` | Tiêu đề khối `[DANH_SACH_HOA_DON_POS]` và tiêu đề Right Panel |
+| `--fs-md` | `14px` | Cỡ chữ nền chuẩn, tên thương hiệu sidebar |
+| `--fs-sm` | `13px` | Nội dung bảng hóa đơn, tên sản phẩm, ô tìm kiếm & form trong Right Panel |
+| `--fs-xs` | `12px` | Phụ đề khối, dòng tổng kết bảng, nhãn trường form, Toast |
+| `--fs-2xs` | `11px` | Mã KPI (`ORD_01 // TOTAL`), tab lọc trạng thái, nút `.act-btn`, badge, Bottom Nav |
+
+---
+
+## 4. Điều Hướng, Đóng/Mở Left Menu & Bố Cục Full Height
+
+### 4.1. Đóng / Mở Left Menu Chủ Động & Auto-Collapse
+* Trên màn hình Desktop (`> 860px`):
+  * Có nút chuyển trạng thái **Left Menu** (`#sidebarToggleBtn`) đặt ngay đầu thanh `pos-topbar`, bật/tắt class `.sidebar-manual-collapsed` (`248px` ↔ `74px`) bất cứ lúc nào.
+  * Khi chưa bật chế độ thu gọn thủ công, màn hình trung bình (`861px – 1259px`) tự động thu gọn thành rail `74px` (`.sidebar-auto-collapsed`) và mở tạm khi rê chuột vào sidebar.
+* Đồng bộ trạng thái chọn giữa **Sidebar** (`#sideNav`) và **Mobile Bottom Navigation** (`#mobileBottomNav`).
+
+### 4.2. Danh Sách Hóa Đơn Full Height (`[DANH_SACH_HOA_DON_POS]`)
+* `.pos-main` dùng `min-height: 100vh; display: flex; flex-direction: column;` và `.pos-workspace` dùng `flex: 1; display: flex; flex-direction: column;`.
+* Thẻ `.receipt-ticket--full-height` mang `flex: 1; display: flex; flex-direction: column; min-height: 440px;`, giúp bảng/thẻ hóa đơn giãn đều theo chiều cao màn hình và đẩy `.table-foot-summary` xuống đáy khối một cách gọn gàng.
+
+---
+
+## 5. Right Panel & Giao Diện Biên Lai Bán Lẻ `80mm`
+
+### 5.1. Cơ Chế Right Panel (`.pos-drawer-backdrop` & `.pos-right-panel`)
+* Trượt mượt từ cạnh phải (`transform: translateX(100%)` → `translateX(0)`), rộng tối đa `440px`, giữ viền `1.5px dashed var(--line-neon)` và cạnh trái `4px solid var(--neon)`.
+* Hỗ trợ 3 chế độ nội dung:
+  1. **Xem Biên lai 80mm (`openOrderDetail`):** Hiển thị tờ biên lai in nhiệt `80mm` hoàn chỉnh kèm nút `Sửa đơn`, `Đóng` và `In bill 80mm`.
+  2. **Chỉnh sửa đơn hàng (`openEditOrderPanel`):** Cập nhật tên khách hàng, số điện thoại, kênh bán, phương thức thanh toán và trạng thái xử lý (`Chờ duyệt`, `Đang giao`, `Đã giao`, `Đã hủy`).
+  3. **Tạo đơn POS mới (`openCreateOrderPanel`):** Tạo hóa đơn mới `#DMxxxx`, tự động cập nhật bộ đếm, bảng hóa đơn và lưu biên lai.
+
+### 5.2. Cấu Trúc Biên Lai Giấy Nhiệt `80mm` (`.receipt-80mm`)
+* **Mép xé răng cưa (`::before` & `::after`):** Tạo răng cưa đều trên cạnh trên và cạnh dưới trên nền giấy nhiệt sáng `#F8FAFC` (chữ tối `#0F172A` / `#090C10` để mô phỏng mực in nhiệt sắc nét).
+* **Khối đầu biên lai:** Badge `DOP MART SYSTEM`, tên cửa hàng, địa chỉ, hotline, MST, tiêu đề `PHIẾU THANH TOÁN BÁN LẺ` và lưới thông tin `Số HĐ`, `Ngày`, `Quầy: POS_01 (80MM)`, `Thu ngân`, `Khách`, `Kênh`.
+* **Bảng hàng hóa 3 cột:** `TÊN HÀNG / ĐƠN GIÁ` (kèm đơn giá/đv), `SL` (`x1`, `x2`...), `THÀNH TIỀN`.
+* **Tổng kết & Chân biên lai:** Tổng số lượng món, chiết khấu, VAT, dòng **TỔNG CỘNG** kẻ viền đôi đậm, hình thức thanh toán, trạng thái hóa đơn, mã vạch SVG (`*DMxxxx-20261203*`) và lời cảm ơn **`★ SMALL MONEY - BIG HAPPY ★`**.
+
+---
+
+## 6. Chuẩn Mobile App UI Pattern (`<= 860px`)
+
+* **KPI Strip vuốt ngang:** `.pos-kpis` chuyển sang cuộn ngang `scroll-snap-type: x mandatory` (`flex: 0 0 74%`, `84%` trên `<= 480px`), ẩn thanh cuộn.
+* **Touch Receipt Cards:** Ẩn `.pos-table-wrap` và hiển thị `.mobile-cards-list` với từng thẻ `.m-order-card` có viền `1.5px dashed var(--line-bright)` + cạnh trái `4px solid var(--neon)`, bấm vào thẻ mở Right Panel/Bottom Sheet.
+* **Bottom Sheet & Fixed Bottom Nav:** Right Panel neo sát đáy màn hình (`align-items: flex-end`, bo góc trên `16px`, viền trên `4px solid var(--neon)`), kết hợp thanh 5 nút `.pos-bottom-nav` cố định đáy với vùng chạm tối thiểu `44px` và chừa `env(safe-area-inset-bottom)`.

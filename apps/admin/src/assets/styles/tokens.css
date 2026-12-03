@@ -78,3 +78,120 @@
   --z-modal: 70;
   --z-toast: 85;
 }
+
+/* ── Primitives (semantic spine extension) ── */
+:root {
+  /* Neutral ramp */
+  --gray-50: #F7F5F0;
+  --gray-100: #EDEAE0;
+  --gray-200: #D9D6CA;
+  --gray-300: #BDB9AC;
+  --gray-400: #8F8B7E;
+  --gray-500: #6B675D;
+  --gray-600: #4B473F;
+  --gray-700: #2C2A23;
+  --gray-900: #12110D;
+  --gray-950: #0A0908;
+
+  /* Accent ramp (coral = brand, sRGB per project) */
+  --accent-50: #FFF4F1;
+  --accent-100: #FFE2DD;
+  --accent-200: #FFC8BF;
+  --accent-300: #FFAD9B;
+  --accent-400: #FF8E79;
+  --accent-500: #FF5B57;      /* brand accent */
+  --accent-600: #E5524F;
+  --accent-700: #B84340;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Type scale (extends existing --fs-*) */
+  --leading-tight: 1.15;
+  --leading-normal: 1.5;
+  --tracking-tight: -0.015em;
+  --tracking-normal: 0;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-full: 999px;
+
+  /* Shadows (ambient + direct) */
+  --shadow-ambient: rgba(0,0,0,0.25);
+  --shadow-direct: rgba(0,0,0,0.12);
+
+  /* Motion */
+  --duration-fast: 100ms;
+  --duration-normal: 150ms;
+  --duration-slow: 200ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Z-index (extends existing --z-*) */
+  --z-skip: 100;
+}
+
+/* ── Semantics: dark (existing block extended) ── */
+[data-theme="dark"],
+:root {
+  /* Surface stack */
+  --surface-canvas: var(--bg-pos);           /* #090C10 near-black tinted */
+  --surface-raised: var(--surface-elev);     /* #151C27 */
+  --surface-overlay: #FFFFFF;                /* white overlay for modal/drawer */
+  --surface-sunken: var(--surface-pos);      /* #10151D */
+  --surface-inverse: var(--gray-900);
+
+  /* Text roles */
+  --text-primary: var(--text-ink);           /* #FFFFFF */
+  --text-secondary: var(--text-sub);         /* #D8E1F0 */
+  --text-tertiary: var(--text-dim);          /* #9AA7BD */
+
+  /* Border roles */
+  --border-subtle: var(--line-crisp);        /* #2A3546 */
+  --border-bright: var(--line-bright);       /* #3F4E66 */
+
+  /* Accent roles */
+  --accent-base: var(--accent-500);          /* #FF5B57 */
+  --accent-soft: rgba(255, 91, 87, 0.14);
+
+  /* Status roles */
+  --status-success: var(--neon);
+  --status-warning: var(--amber);
+  --status-error: var(--coral);
+  --status-info: var(--sky);
+}
+
+/* ── Semantics: light ── */
+[data-theme="light"] {
+  --surface-canvas: var(--gray-50);          /* warm ivory canvas */
+  --surface-raised: #FFFFFF;
+  --surface-overlay: var(--gray-900);
+  --surface-sunken: var(--gray-100);
+  --surface-inverse: var(--gray-950);
+
+  --text-primary: var(--gray-900);
+  --text-secondary: var(--gray-600);
+  --text-tertiary: var(--gray-400);
+
+  --border-subtle: var(--gray-200);
+  --border-bright: var(--gray-300);
+
+  --accent-base: var(--accent-600);
+  --accent-soft: rgba(229, 82, 79, 0.14);
+
+  --status-success: var(--neon);
+  --status-warning: var(--amber);
+  --status-error: var(--coral);
+  --status-info: var(--sky);
+}
+
+/* ── Component tokens (deferred per skill; listed for reference only) ── */
+/* Not added yet — only add when a specific component is being built. */

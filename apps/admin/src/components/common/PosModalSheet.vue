@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, onMounted, onUnmounted, useSlots } from 'vue';
 import type { TicketTone } from '../../types/admin';
 
 withDefaults(
@@ -7,12 +7,14 @@ withDefaults(
     isOpen?: boolean;
     title?: string;
     width?: string;
+    tone?: TicketTone;
     footerActions?: boolean;
   }>(),
   {
     isOpen: true,
     title: 'CHI TIẾT',
     width: '440px',
+    tone: 'neon',
     footerActions: true
   }
 );
@@ -27,6 +29,7 @@ const props = defineProps<{
   isOpen?: boolean;
   title?: string;
   width?: string;
+  tone?: TicketTone;
   footerActions?: boolean;
 }>();
 
@@ -38,21 +41,31 @@ function handleKeydown(e: KeyboardEvent) {
     emit('update:isOpen', false);
   }
 }
-// Add global keydown listener
+
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown);
 });
+
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown);
 });
 </script>
 
 <template>
-  <div v-if="props.isOpen" class="pos-modal-backdrop" @click="props.isOpen ? emit('update:isOpen', false) : null">
+  <div
+    v-if="props.isOpen"
+    class="pos-modal-backdrop"
+    @click="props.isOpen ? emit('update:isOpen', false) : null"
+  >
     <div class="pos-modal-box" :style="{ width: props.width }">
       <div class="pos-modal-head">
         <h3 class="pos-modal-head-title">{{ props.title }}</h3>
-        <button type="button" class="pos-close-x mono" @click="emit('update:isOpen', false)" aria-label="Đóng">
+        <button
+          type="button"
+          class="pos-close-x mono"
+          @click="emit('update:isOpen', false)"
+          aria-label="Đóng"
+        >
           ✕
         </button>
       </div>
@@ -61,7 +74,9 @@ onUnmounted(() => {
       </div>
       <div v-if="props.footerActions" class="pos-modal-foot">
         <button type="button" class="pos-btn" @click="emit('cancel')">Hủy</button>
-        <button type="button" class="pos-btn pos-btn--neon" @click="emit('confirm')">Xác nhận</button>
+        <button type="button" class="pos-btn pos-btn--neon" @click="emit('confirm')">
+          Xác nhận
+        </button>
       </div>
     </div>
   </div>

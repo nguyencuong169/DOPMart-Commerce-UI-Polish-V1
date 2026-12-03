@@ -1,0 +1,69 @@
+export type TicketTone = 'neon' | 'amber' | 'coral' | 'sky';
+
+export type OrderStatus = 'done' | 'go' | 'wait';
+
+export type ProductStatusFilter = 'all' | 'urgent' | 'low' | 'out' | 'active';
+
+export type ProductSortMode = 'urgent_first' | 'stock_asc' | 'price_desc' | 'name_asc';
+
+export interface NavItemConfig {
+  key: string;
+  label: string;
+  to: string;
+  badge?: number | string;
+  badgeTone?: 'amber' | 'coral' | 'neon';
+}
+
+export interface KpiMetricItem {
+  id: string;
+  code: string;
+  tag: string;
+  label: string;
+  value: string;
+  delta: string;
+  deltaTone?: 'up' | 'warn' | 'coral' | 'sky';
+  tone?: TicketTone;
+  hint?: string;
+}
+
+export interface OrderRecord {
+  id: string;
+  code: string;
+  customer: string;
+  productsSummary: string;
+  itemsCountLabel: string;
+  productKey: string;
+  totalAmount: number;
+  totalFormatted: string;
+  status: OrderStatus;
+  statusLabel: string;
+  createdAtText: string;
+}
+
+export interface ProductSkuItem {
+  id: number;
+  sku: string;
+  name: string;
+  category: string;
+  price: number;
+  unit: string;
+  stock: number;
+  target: number;
+  selling: boolean;
+  imageData?: string;
+}
+
+export interface ProductStockMeta {
+  stock: number;
+  target: number;
+  pct: number;
+  isOut: boolean;
+  isLow: boolean;
+  suggestAdd: number;
+}
+
+export interface ToastMessageItem {
+  id: number;
+  text: string;
+  tone?: TicketTone;
+}

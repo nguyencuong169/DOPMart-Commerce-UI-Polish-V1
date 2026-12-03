@@ -1,25 +1,31 @@
-<script setup lang="ts">import { useAdmin } from './store';
-import router from './router';
-import { staff, logout } from './auth';
-import AdminShell from './components/common/AdminShell';
+<script setup lang="ts">
+import { useToast } from './composables/useToast';
 
-async function signOut() {
-  try {
-    await logout()
-  } finally {
-    await router.replace('/login')
-  }
+const { toastState } = useToast();
+</script>
+
+<template>
+  <router-view />
+  <div v-if="toastState" class="global-toast mono">
+    {{ toastState.text }}
+  </div>
+</template>
+
+<style scoped>
+.global-toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: var(--z-toast);
+  background: var(--surface-elev);
+  border-top: 1.5px dashed var(--line-neon);
+  border-right: 1.5px dashed var(--line-neon);
+  border-bottom: 1.5px dashed var(--line-neon);
+  border-left: 4px solid var(--neon);
+  border-radius: 9px;
+  padding: 10px 15px;
+  color: var(--text-ink);
+  font-size: var(--fs-xs);
+  font-weight: 700;
 }
-const catalog = useAdmin();
-watch(
-  () => staff.value?.id,
-  v => {
-    if (v) void catalog.load().catch(() => {})
-    else {
-      catalog.products = [];
-      catalog.categories = [];
-    }
-  },
-  { immediate: true }
-)
-</script></script><template><RouterView v-if="$route.path==='/login'"/><div v-else class="shell"><aside :class="{open}"><div class="brand">DOP<span> Mart</span><small>ADMIN CONSOLE</small></div><nav><RouterLink v-for="s in sections.filter(s=>canVisit(s.path))" :key="s.path" :to="s.path" @click="open=false">{{s.name}}</RouterLink></nav><p class="side-note">V19 RC5 · Admin Console</p></aside><main><header><button class="menu" @click="open=!open" aria-label="Menu">☰</button><strong>{{ $route.meta.title }}</strong><span class="tag">{{staff?.name}} · {{staff?.role}}</span><button @click="signOut">Đăng xuất</button></header><div class="body"><p v-if="catalog.error" role="alert">{{catalog.error}}</p><RouterView/></div></main></div></template>
+</style>

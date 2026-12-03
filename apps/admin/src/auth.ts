@@ -1,10 +1,73 @@
 import { ref } from 'vue';
-const base=import.meta.env.VITE_API_BASE_URL||'http://localhost:3000/api';
-export const staff=ref<{id:string;name:string;email:string;role:string}|null>(null);
-let access='',refresh='';
-async function request(path:string,body?:unknown){const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+access},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw Error('Yêu cầu thất bại ('+r.status+')');return r.json();}
-export async function login(email:string,password:string){const t=await request('/auth/login',{email,password});access=t.accessToken;refresh=t.refreshToken;staff.value=await request('/auth/session');}
-export async function checkSession(){if(!access)return false;try{staff.value=await request('/auth/session');return true;}catch{try{const t=await request('/auth/refresh',{refreshToken:refresh});access=t.accessToken;refresh=t.refreshToken;staff.value=await request('/auth/session');return true;}catch{access='';refresh='';staff.value=null;return false;}}}
-export async function logout(){try{await request('/auth/logout',{});}finally{access='';refresh='';staff.value=null;}}
-
-export async function adminRequest<T>(path:string,method='GET',body?:unknown):Promise<T>{if(!await checkSession())throw Error('Phiên đăng nhập hết hạn');const r=await fetch(base+ '/admin'+path,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+access},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw Error('API: '+r.status);return r.json() as Promise<T>;}
+const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+export const staff = ref<{ id: string; name: string; email: string; role: string } | null>(null);
+let access = localStorage.getItem('dopmart_access') || '';
+let refresh = localStorage.getItem('dopmart_refresh') || '';
+if (!staff.value && localStorage.getItem('dopmart_staff')) {
+  try { staff.value = JSON.parse(localStorage.getItem('dopmart_staff')!); } catch { staff.value = null; }
+}
+async function request(path: string, body?: unknown) {
+  const r = await fetch(base + path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  if (!r.ok) throw Error('Y\u00eau c\u1ea7u th\u1ea5t b\u1ea1i (' + r.status + ')');
+  return r.json();
+}
+export async function login(email: string, password: string) {
+  const t = await request('/auth/login', { email, password });
+  access = t.accessToken;
+  refresh = t.refreshToken;
+  localStorage.setItem('dopmart_access', access);
+  localStorage.setItem('dopmart_refresh', refresh);
+  staff.value = await request('/auth/session');
+  localStorage.setItem('dopmart_staff', JSON.stringify(staff.value));
+}
+export async function checkSession() {
+  if (!access) return false;
+  try {
+    staff.value = await request('/auth/session');
+    localStorage.setItem('dopmart_staff', JSON.stringify(staff.value));
+    return true;
+  } catch {
+    try {
+      const t = await request('/auth/refresh', { refreshToken: refresh });
+      access = t.accessToken;
+      refresh = t.refreshToken;
+      localStorage.setItem('dopmart_access', access);
+      localStorage.setItem('dopmart_refresh', refresh);
+      staff.value = await request('/auth/session');
+      localStorage.setItem('dopmart_staff', JSON.stringify(staff.value));
+      return true;
+    } catch {
+      access = '';
+      refresh = '';
+      staff.value = null;
+      localStorage.removeItem('dopmart_access');
+      localStorage.removeItem('dopmart_refresh');
+      localStorage.removeItem('dopmart_staff');
+      return false;
+    }
+  }
+}
+export async function logout() {
+  try { await request('/auth/logout', {}); } finally {
+    access = '';
+    refresh = '';
+    staff.value = null;
+    localStorage.removeItem('dopmart_access');
+    localStorage.removeItem('dopmart_refresh');
+    localStorage.removeItem('dopmart_staff');
+  }
+}
+export async function adminRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  if (!await checkSession()) throw Error('Ph\u00ean \u0111\u0103ng nh\u1eadp h\u1ebft h\u1ea1n');
+  const r = await fetch(base + '/admin' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  if (!r.ok) throw Error('API: ' + r.status);
+  return r.json() as Promise<T>;
+}

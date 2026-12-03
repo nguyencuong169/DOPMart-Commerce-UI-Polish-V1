@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>DOP Mart Admin — Quản lý Đơn hàng (Cyber POS Receipt)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%234ADE80'/%3E%3Ctext x='50' y='71' font-family='monospace' font-weight='900' font-size='60' fill='%2307100A' text-anchor='middle'%3ED%3C/text%3E%3C/svg%3E">
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --bg-pos: #090C10;
+    --surface-pos: #10151D;
+    --surface-elev: #151C27;
+    --surface-pill: #1A2331;
+
+    --line-crisp: #2A3546;
+    --line-bright: #3F4E66;
+    --line-neon: rgba(74, 222, 128, 0.45);
+    --line-amber: rgba(251, 191, 36, 0.48);
+    --line-coral: rgba(255, 107, 87, 0.48);
+
+    --text-ink: #FFFFFF;
+    --text-sub: #D6DFEE;
+    --text-dim: #9AA7BD;
+
+    --neon: #4ADE80;
+    --neon-soft: rgba(74, 222, 128, 0.14);
+    --amber: #FBBF24;
+    --amber-soft: rgba(251, 191, 36, 0.15);
+    --coral: #FF6B57;
+    --coral-soft: rgba(255, 107, 87, 0.15);
+    --sky: #38BDF8;
+    --sky-soft: rgba(56, 189, 248, 0.15);
+
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+    --fs-2xl: 24px;
+    --fs-xl: 22px;
+    --fs-lg: 15px;
+    --fs-md: 14px;
+    --fs-sm: 13px;
+    --fs-xs: 12px;
+    --fs-2xs: 11px;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    width: 100%;
+    max-width: 100%;
+    background-color: var(--bg-pos);
+    background-image: radial-gradient(#1B2331 1px, transparent 1px);
+    background-size: 18px 18px;
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-md);
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .pos-shell {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    width: 100%;
+    min-height: 100vh;
+    transition: grid-template-columns 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pos-shell.sidebar-auto-collapsed,
+  .pos-shell.sidebar-manual-collapsed {
+    grid-template-columns: 74px minmax(0, 1fr);
+  }
+
+  .pos-sidebar {
+    background: rgba(12, 16, 23, 0.96);
+    border-right: 1.5px dashed var(--line-bright);
+    padding: 18px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    z-index: 30;
+    transition: width 0.22s ease, padding 0.22s ease;
+  }
+
+  .pos-shell.sidebar-auto-collapsed .pos-sidebar,
+  .pos-shell.sidebar-manual-collapsed .pos-sidebar {
+    padding: 18px 10px;
+    align-items: center;
+  }
+
+  .pos-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--surface-pos);
+    border: 1.5px dashed var(--line-crisp);
+    width: 100%;
+    min-width: 0;
+    cursor: pointer;
+    color: var(--text-ink);
+    text-align: left;
+    transition: border-color 0.14s ease, transform 0.12s ease;
+  }
+
+  .pos-brand:hover {
+    border-color: var(--neon);
+    transform: translateY(-1px);
+  }
+
+  .pos-brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--neon);
+    color: #07100A;
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .pos-brand-text {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .pos-brand-text b {
+    display: block;
+    font-size: var(--fs-md);
+    font-weight: 800;
+    color: var(--text-ink);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .pos-brand-text small {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--neon);
+    white-space: nowrap;
+  }
+
+  .pos-shell.sidebar-auto-collapsed .pos-brand,
+  .pos-shell.sidebar-manual-collapsed .pos-brand {
+    justify-content: center;
+    padding: 8px 6px;
+  }
+
+  .pos-shell.sidebar-auto-collapsed .pos-brand-text,
+  .pos-shell.sidebar-auto-collapsed .pos-nav-label,
+  .pos-shell.sidebar-auto-collapsed .pos-nav-badge,
+  .pos-shell.sidebar-auto-collapsed .pos-sidebar-foot,
+  .pos-shell.sidebar-auto-collapsed .pos-sidebar-user,
+  .pos-shell.sidebar-manual-collapsed .pos-brand-text,
+  .pos-shell.sidebar-manual-collapsed .pos-nav-label,
+  .pos-shell.sidebar-manual-collapsed .pos-nav-badge,
+  .pos-shell.sidebar-manual-collapsed .pos-sidebar-foot,
+  .pos-shell.sidebar-manual-collapsed .pos-sidebar-user {
+    display: none;
+  }
+
+  .pos-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+  }
+
+  .pos-nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 11px;
+    border-radius: 9px;
+    text-decoration: none;
+    color: var(--text-sub);
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    border: 1.5px dashed transparent;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    white-space: nowrap;
+  }
+
+  .pos-shell.sidebar-auto-collapsed .pos-nav a,
+  .pos-shell.sidebar-manual-collapsed .pos-nav a {
+    justify-content: center;
+    padding: 10px;
+  }
+
+  .pos-nav a svg {
+    width: 17px;
+    height: 17px;
+    stroke-width: 2.2;
+    flex-shrink: 0;
+    color: var(--text-dim);
+  }
+
+  .pos-nav a:hover {
+    background: var(--surface-pos);
+    color: var(--text-ink);
+    border-color: var(--line-crisp);
+  }
+
+  .pos-nav a.active {
+    background: var(--surface-elev);
+    color: var(--neon);
+    border-style: solid;
+    border-color: var(--line-neon);
+  }
+
+  .pos-nav a.active svg {
+    color: var(--neon);
+  }
+
+  .pos-nav-badge {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--amber-soft);
+    color: var(--amber);
+    border: 1px dashed var(--line-amber);
+  }
+
+  .pos-sidebar-foot {
+    margin-top: auto;
+    padding: 11px 12px;
+    border-radius: 10px;
+    background: var(--surface-pos);
+    border: 1.5px dashed var(--line-crisp);
+    font-size: var(--fs-xs);
+    color: var(--text-dim);
+    width: 100%;
+  }
+
+  .pos-sidebar-foot b {
+    display: block;
+    color: var(--text-ink);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    margin-bottom: 2px;
+  }
+
+  .pos-sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--surface-elev);
+    border: 1.5px dashed var(--line-bright);
+    width: 100%;
+  }
+
+  .pos-admin-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    background: var(--surface-pill);
+    border: 1px solid var(--line-neon);
+    color: var(--neon);
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .pos-admin-meta {
+    line-height: 1.25;
+  }
+
+  .pos-admin-meta b {
+    display: block;
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    color: var(--text-ink);
+  }
+
+  .pos-admin-meta small {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: var(--text-dim);
+  }
+
+  .pos-main {
+    min-width: 0;
+    width: 100%;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pos-btn {
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 8px;
+    border: 1.5px dashed var(--line-bright);
+    background: var(--surface-elev);
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease;
+  }
+
+  .pos-btn:hover {
+    border-color: var(--neon);
+    transform: translateY(-1px);
+  }
+
+  .pos-btn--neon {
+    background: var(--neon);
+    color: #07100A;
+    border-style: solid;
+    border-color: var(--neon);
+    font-weight: 800;
+  }
+
+  .pos-btn--neon:hover {
+    background: #6EE79B;
+    border-color: #6EE79B;
+  }
+
+  .pos-workspace {
+    width: 100%;
+    flex: 1;
+    padding: 20px 24px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .pos-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .pos-head-row h1 {
+    margin: 0;
+    font-size: var(--fs-2xl);
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--text-ink);
+  }
+
+  .pos-head-row p {
+    margin: 2px 0 0;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-sub);
+  }
+
+  .pos-header-search {
+    position: relative;
+    flex: 1 1 280px;
+    min-width: 240px;
+    max-width: 390px;
+  }
+
+  .pos-header-search svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 15px;
+    height: 15px;
+    color: var(--text-dim);
+    pointer-events: none;
+  }
+
+  .pos-search {
+    width: 100%;
+    height: 36px;
+    background: var(--surface-pos);
+    border: 1.5px solid var(--line-crisp);
+    border-radius: 9px;
+    padding: 0 38px 0 35px;
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .pos-search::placeholder {
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .pos-search:focus {
+    border-color: var(--neon);
+  }
+
+  .pos-kbd {
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--surface-pill);
+    color: var(--text-sub);
+    border: 1px dashed var(--line-bright);
+    pointer-events: none;
+  }
+
+  .pos-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .pos-period-group {
+    display: inline-flex;
+    background: var(--surface-pos);
+    border: 1.5px dashed var(--line-bright);
+    border-radius: 9px;
+    padding: 3px;
+    gap: 3px;
+  }
+
+  .pos-period-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .pos-period-btn.active {
+    background: var(--neon);
+    color: #07100A;
+    font-weight: 800;
+  }
+
+  .receipt-ticket {
+    background: rgba(16, 21, 29, 0.96);
+    border-top: 1.5px dashed var(--line-neon);
+    border-right: 1.5px dashed var(--line-neon);
+    border-bottom: 1.5px dashed var(--line-neon);
+    border-left: 4px solid var(--neon);
+    border-radius: 11px;
+    padding: 16px 18px;
+    transition: border-color 0.16s ease, transform 0.16s ease;
+  }
+
+  .receipt-ticket:hover {
+    border-top-color: var(--neon);
+    border-right-color: var(--neon);
+    border-bottom-color: var(--neon);
+  }
+
+  .receipt-ticket--amber {
+    border-top-color: var(--line-amber);
+    border-right-color: var(--line-amber);
+    border-bottom-color: var(--line-amber);
+    border-left-color: var(--amber);
+  }
+
+  .receipt-ticket--full-height {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 440px;
+  }
+
+  .pos-alert-bar {
+    background: rgba(255, 107, 87, 0.09);
+    border-top: 1.5px dashed var(--line-coral);
+    border-right: 1.5px dashed var(--line-coral);
+    border-bottom: 1.5px dashed var(--line-coral);
+    border-left: 4px solid var(--coral);
+    border-radius: 10px;
+    padding: 11px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-sub);
+  }
+
+  .pos-alert-bar b { color: var(--text-ink); font-weight: 800; }
+
+  .pos-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    width: 100%;
+  }
+
+  .kpi-code {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .kpi-title {
+    margin: 5px 0 6px;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text-sub);
+  }
+
+  .kpi-num {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xl);
+    font-weight: 800;
+    color: var(--text-ink);
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+  }
+
+  .kpi-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line-crisp);
+    font-size: var(--fs-xs);
+  }
+
+  .tag-pos {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .tag-pos--neon { background: var(--neon-soft); color: var(--neon); border: 1px dashed var(--line-neon); }
+  .tag-pos--amber { background: var(--amber-soft); color: var(--amber); border: 1px dashed var(--line-amber); }
+  .tag-pos--coral { background: var(--coral-soft); color: var(--coral); border: 1px dashed var(--line-coral); }
+  .tag-pos--sky { background: var(--sky-soft); color: var(--sky); border: 1px dashed rgba(56, 189, 248, 0.45); }
+
+  .panel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    border-bottom: 1.5px dashed var(--line-crisp);
+    flex-wrap: wrap;
+  }
+
+  .panel-head h2 {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-lg);
+    font-weight: 800;
+    color: var(--text-ink);
+    letter-spacing: 0.02em;
+  }
+
+  .panel-head p {
+    margin: 2px 0 0;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--text-dim);
+  }
+
+  .filter-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .pos-mini-tabs {
+    display: inline-flex;
+    background: var(--bg-pos);
+    border: 1.5px dashed var(--line-crisp);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+
+  .pos-mini-tab {
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .pos-mini-tab.active {
+    background: var(--surface-pill);
+    color: var(--neon);
+  }
+
+  .pos-filter-select {
+    height: 33px;
+    background: var(--bg-pos);
+    border: 1.5px dashed var(--line-bright);
+    border-radius: 8px;
+    padding: 0 10px;
+    color: var(--text-ink);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    outline: none;
+  }
+
+  .pos-table-wrap {
+    width: 100%;
+    flex: 1;
+    overflow-x: auto;
+  }
+
+  .pos-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+  }
+
+  .pos-table th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    padding: 0 10px 10px;
+    border-bottom: 1.5px dashed var(--line-crisp);
+    white-space: nowrap;
+  }
+
+  .pos-table td {
+    padding: 11px 10px;
+    border-bottom: 1px dashed var(--line-crisp);
+    color: var(--text-sub);
+    font-weight: 600;
+    vertical-align: middle;
+  }
+
+  .pos-table tbody tr {
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+  }
+
+  .pos-table tbody tr:hover {
+    background: rgba(74, 222, 128, 0.04);
+  }
+
+  .act-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .act-btn {
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1.5px dashed var(--line-bright);
+    background: var(--surface-pill);
+    color: var(--text-ink);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .act-btn:hover { border-color: var(--neon); color: var(--neon); }
+  .act-btn--go { background: var(--neon); color: #07100A; border-style: solid; border-color: var(--neon); }
+  .act-btn--coral:hover { border-color: var(--coral); color: var(--coral); }
+
+  .table-foot-summary {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1.5px dashed var(--line-crisp);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    color: var(--text-dim);
+    flex-wrap: wrap;
+  }
+
+  .mobile-cards-list {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .m-order-card {
+    background: var(--surface-elev);
+    border-top: 1.5px dashed var(--line-bright);
+    border-right: 1.5px dashed var(--line-bright);
+    border-bottom: 1.5px dashed var(--line-bright);
+    border-left: 4px solid var(--neon);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .m-order-top, .m-order-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .m-order-foot {
+    padding-top: 8px;
+    border-top: 1px dashed var(--line-crisp);
+  }
+
+  .pos-bottom-nav {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    background: rgba(10, 14, 20, 0.98);
+    border-top: 1.5px dashed var(--line-neon);
+    padding: 6px 8px calc(6px + var(--safe-bottom));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px;
+  }
+
+  .pos-bnav-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--font-sans);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 2px;
+    border-radius: 8px;
+    cursor: pointer;
+    min-height: 44px;
+  }
+
+  .pos-bnav-btn svg { width: 18px; height: 18px; stroke-width: 2.2; }
+  .pos-bnav-btn.active { color: var(--neon); background: var(--neon-soft); }
+  .pos-bnav-fab { background: var(--neon); color: #07100A; font-family: var(--font-mono); font-weight: 800; border-radius: 11px; min-height: 44px; }
+
+  .pos-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(4, 6, 9, 0.78);
+    display: none;
+    justify-content: flex-end;
+  }
+
+  .pos-drawer-backdrop.open { display: flex; }
+
+  .pos-right-panel {
+    width: 100%;
+    max-width: 440px;
+    height: 100%;
+    background: var(--surface-pos);
+    border-top: 1.5px dashed var(--line-neon);
+    border-bottom: 1.5px dashed var(--line-neon);
+    border-right: 1.5px dashed var(--line-neon);
+    border-left: 4px solid var(--neon);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pos-drawer-backdrop.open .pos-right-panel { transform: translateX(0); }
+
+  .pos-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    border-bottom: 1.5px dashed var(--line-crisp);
+  }
+
+  .pos-panel-head h3 {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-lg);
+    font-weight: 800;
+    color: var(--neon);
+  }
+
+  .pos-panel-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .receipt-80mm {
+    position: relative;
+    background: #F8FAFC;
+    color: #0F172A;
+    padding: 22px 18px 24px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    border-left: 1px solid #CBD5E1;
+    border-right: 1px solid #CBD5E1;
+    margin-top: 10px;
+  }
+
+  .receipt-80mm::before,
+  .receipt-80mm::after {
+    content: "";
+    position: absolute;
+    left: -1px;
+    right: -1px;
+    height: 7px;
+    background-size: 12px 7px;
+    background-repeat: repeat-x;
+  }
+
+  .receipt-80mm::before {
+    top: -7px;
+    background-image: linear-gradient(135deg, transparent 50%, #F8FAFC 50%),
+                      linear-gradient(225deg, transparent 50%, #F8FAFC 50%);
+    background-position: 0 0, 6px 0;
+  }
+
+  .receipt-80mm::after {
+    bottom: -7px;
+    background-image: linear-gradient(45deg, transparent 50%, #F8FAFC 50%),
+                      linear-gradient(315deg, transparent 50%, #F8FAFC 50%);
+    background-position: 0 0, 6px 0;
+  }
+
+  .r80-store-head {
+    text-align: center;
+    padding-bottom: 12px;
+    border-bottom: 1.5px dashed #64748B;
+  }
+
+  .r80-logo-badge {
+    display: inline-block;
+    background: #0F172A;
+    color: #4ADE80;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+  }
+
+  .r80-title {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: #090C10;
+    margin: 12px 0 8px;
+  }
+
+  .r80-meta-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px 0 10px;
+    margin-bottom: 6px;
+    border-bottom: 1px dashed #94A3B8;
+    font-size: 11px;
+    color: #1E293B;
+  }
+
+  .r80-meta-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .r80-status-stamp {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 10px 0 8px;
+    padding: 7px 10px;
+    border-radius: 5px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    border: 1.5px dashed currentColor;
+  }
+
+  .r80-status-stamp--wait {
+    color: #92400E;
+    background: rgba(251, 191, 36, 0.16);
+  }
+
+  .r80-status-stamp--go {
+    color: #075985;
+    background: rgba(56, 189, 248, 0.16);
+  }
+
+  .r80-status-stamp--done {
+    color: #166534;
+    background: rgba(74, 222, 128, 0.18);
+  }
+
+  .r80-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px dotted #CBD5E1;
+  }
+
+  .r80-grand-total {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    margin: 10px 0 12px;
+    border-top: 1.5px solid #0F172A;
+    border-bottom: 1.5px solid #0F172A;
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  .r80-foot-note {
+    text-align: center;
+    padding-top: 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #0F172A;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .pos-field label {
+    display: block;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--text-sub);
+    margin-bottom: 5px;
+  }
+
+  .pos-input {
+    width: 100%;
+    background: var(--bg-pos);
+    border: 1.5px solid var(--line-crisp);
+    border-radius: 8px;
+    padding: 9px 11px;
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    outline: none;
+  }
+
+  .pos-panel-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 14px;
+    margin-top: 16px;
+    border-top: 1.5px dashed var(--line-crisp);
+  }
+
+  .pos-toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 80;
+    background: var(--surface-elev);
+    color: var(--neon);
+    border-top: 1.5px dashed var(--line-neon);
+    border-right: 1.5px dashed var(--line-neon);
+    border-bottom: 1.5px dashed var(--line-neon);
+    border-left: 4px solid var(--neon);
+    border-radius: 9px;
+    padding: 10px 14px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    transform: translateY(130%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+
+  .pos-toast.show { transform: translateY(0); opacity: 1; }
+
+  @media (max-width: 860px) {
+    .pos-shell,
+    .pos-shell.sidebar-auto-collapsed,
+    .pos-shell.sidebar-manual-collapsed {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .pos-sidebar { display: none; }
+    .pos-workspace { padding: 14px 14px calc(78px + var(--safe-bottom)); gap: 14px; }
+    .pos-header-search { max-width: 100%; flex: 1 1 100%; }
+    .receipt-ticket--full-height { min-height: 0; }
+    .pos-kpis { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; padding-bottom: 4px; scrollbar-width: none; }
+    .pos-kpis::-webkit-scrollbar { display: none; }
+    .pos-kpis .receipt-ticket { flex: 0 0 74%; scroll-snap-align: start; }
+    .pos-table-wrap { display: none; }
+    .mobile-cards-list { display: flex; }
+    .pos-bottom-nav { display: grid; }
+    .pos-drawer-backdrop { align-items: flex-end; }
+    .pos-right-panel {
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      max-height: 88vh;
+      border-left-width: 1.5px;
+      border-left-style: dashed;
+      border-top: 4px solid var(--neon);
+      border-radius: 16px 16px 0 0;
+      padding-bottom: calc(20px + var(--safe-bottom));
+      transform: translateY(100%);
+    }
+    .pos-drawer-backdrop.open .pos-right-panel { transform: translateY(0); }
+    .pos-toast { left: 14px; right: 14px; bottom: calc(68px + var(--safe-bottom)); text-align: center; }
+  }
+
+  @media (max-width: 480px) {
+    .pos-kpis .receipt-ticket { flex: 0 0 84%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="pos-shell" id="posShell">
+  <aside class="pos-sidebar" id="posSidebar" aria-label="Điều hướng trạm POS">
+    <button type="button" class="pos-brand" id="sidebarToggleBtn" title="Đóng / mở menu trái" aria-label="Đóng hoặc mở menu trái">
+      <span class="pos-brand-mark">D</span>
+      <span class="pos-brand-text">
+        <b>DOP MART</b>
+        <small>POS_01 // 80MM</small>
+      </span>
+    </button>
+
+    <nav class="pos-nav" id="sideNav">
+      <a href="#" data-nav="Tổng quan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span class="pos-nav-label">Tổng quan</span>
+      </a>
+      <a href="#" data-nav="Sản phẩm & Kho hàng">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        <span class="pos-nav-label">Sản phẩm &amp; Kho hàng</span>
+        <span class="pos-nav-badge">4</span>
+      </a>
+      <a href="#ordersSection" class="active" data-nav="Đơn hàng">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span class="pos-nav-label">Đơn hàng</span>
+        <span class="pos-nav-badge" id="sidePendingBadge">2</span>
+      </a>
+      <a href="#" data-nav="Khuyến mãi">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        <span class="pos-nav-label">Khuyến mãi</span>
+      </a>
+      <a href="#" data-nav="Báo cáo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span class="pos-nav-label">Báo cáo</span>
+      </a>
+    </nav>
+
+    <div class="pos-sidebar-foot">
+      <b>Small Money, Big Happy</b>
+      <span>Quầy POS_01 • Đang trực ca</span>
+    </div>
+    <div class="pos-sidebar-user">
+      <div class="pos-admin-avatar">C</div>
+      <div class="pos-admin-meta">
+        <b>Cường</b>
+        <small>ADMIN_01 • POS_01</small>
+      </div>
+    </div>
+  </aside>
+
+  <div class="pos-main">
+    <main class="pos-workspace">
+      <div class="pos-head-row">
+        <div>
+          <h1>DOP Mart • Quản lý Đơn hàng</h1>
+          <p>Duyệt đơn giao nhanh &amp; in biên lai bán lẻ <b>POS_01 (80MM)</b></p>
+        </div>
+
+        <div class="pos-header-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" class="pos-search" id="posSearch" placeholder="Tìm mã #DM, khách hàng, sản phẩm, kênh…">
+          <span class="pos-kbd">/</span>
+        </div>
+
+        <div class="pos-head-actions">
+          <div class="pos-period-group" id="periodGroup">
+            <button type="button" class="pos-period-btn active" data-period="today">Hôm nay</button>
+            <button type="button" class="pos-period-btn" data-period="week">7 ngày</button>
+            <button type="button" class="pos-period-btn" data-period="month">Tháng 12</button>
+          </div>
+          <button type="button" class="pos-btn" onclick="approveAllPending()">✓ Duyệt nhanh</button>
+          <button type="button" class="pos-btn pos-btn--neon" onclick="openCreateOrderPanel()">+ Tạo đơn POS</button>
+        </div>
+      </div>
+
+      <div class="pos-alert-bar">
+        <span><b>Cần xử lý ngay:</b> <span id="alertPendingCount">2 đơn chờ duyệt</span> (#DM1086, #DM1084) • 1 đơn đang giao nhanh.</span>
+        <button type="button" class="act-btn act-btn--go" onclick="setStatusTab('wait')">Lọc chờ duyệt</button>
+      </div>
+
+      <section class="pos-kpis" aria-label="Chỉ số đơn hàng">
+        <div class="receipt-ticket">
+          <div class="kpi-code"><span>ORD_01 // TOTAL</span><span>LIVE</span></div>
+          <div class="kpi-title">Tổng đơn hôm nay</div>
+          <div class="kpi-num" id="kpiTotalOrders">88 đơn</div>
+          <div class="kpi-foot"><span class="tag-pos tag-pos--neon">▲ +14% hôm qua</span></div>
+        </div>
+
+        <div class="receipt-ticket receipt-ticket--amber">
+          <div class="kpi-code"><span>ORD_02 // QUEUE</span><span style="color:var(--amber);">ACTION</span></div>
+          <div class="kpi-title">Chờ duyệt &amp; đang giao</div>
+          <div class="kpi-num" id="kpiQueueOrders">3 đơn</div>
+          <div class="kpi-foot"><span class="tag-pos tag-pos--amber">XỬ LÝ NGAY</span></div>
+        </div>
+
+        <div class="receipt-ticket">
+          <div class="kpi-code"><span>ORD_03 // SETTLED</span><span>80MM</span></div>
+          <div class="kpi-title">Doanh thu hoàn tất</div>
+          <div class="kpi-num" id="kpiSettledRev">12.890.000đ</div>
+          <div class="kpi-foot"><span class="tag-pos tag-pos--sky">QR 67% • TIỀN MẶT 33%</span></div>
+        </div>
+      </section>
+
+      <section class="receipt-ticket receipt-ticket--full-height" id="ordersSection">
+        <div class="panel-head">
+          <div>
+            <h2>[DANH_SACH_HOA_DON_POS]</h2>
+            <p>Bấm vào hóa đơn để mở Right Panel xem biên lai 80mm hoặc chỉnh sửa</p>
+          </div>
+          <span class="tag-pos tag-pos--neon" id="visibleCountBadge">HIỂN THỊ 5 / 5 ĐƠN</span>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="pos-mini-tabs" id="statusTabs">
+            <button type="button" class="pos-mini-tab active" data-status="all">Tất cả (<span id="cnt-all">5</span>)</button>
+            <button type="button" class="pos-mini-tab" data-status="wait">Chờ duyệt (<span id="cnt-wait">2</span>)</button>
+            <button type="button" class="pos-mini-tab" data-status="go">Đang giao (<span id="cnt-go">1</span>)</button>
+            <button type="button" class="pos-mini-tab" data-status="done">Đã giao (<span id="cnt-done">2</span>)</button>
+          </div>
+
+          <select id="channelFilter" class="pos-filter-select" aria-label="Lọc kênh bán">
+            <option value="all">Kênh: Tất cả</option>
+            <option value="POS Quầy">POS Quầy</option>
+            <option value="DOP App">DOP App</option>
+            <option value="GrabFood">GrabFood</option>
+          </select>
+        </div>
+
+        <div class="pos-table-wrap">
+          <table class="pos-table">
+            <thead>
+              <tr>
+                <th>Mã đơn</th>
+                <th>Giờ</th>
+                <th>Khách hàng</th>
+                <th>Sản phẩm</th>
+                <th>Kênh</th>
+                <th>Tổng tiền</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="ordersBody"></tbody>
+          </table>
+        </div>
+
+        <div class="mobile-cards-list" id="mobileOrdersList"></div>
+
+        <div class="table-foot-summary">
+          <span>Ca trực POS_01 • Admin: Cường</span>
+          <span style="color:var(--neon);">TỔNG GIÁ TRỊ LỌC: <b id="footFilteredTotal">277.000đ</b></span>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<nav class="pos-bottom-nav" id="mobileBottomNav" aria-label="Điều hướng di động">
+  <button type="button" class="pos-bnav-btn" data-nav="Tổng quan">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+    <span>Tổng quan</span>
+  </button>
+  <button type="button" class="pos-bnav-btn" data-nav="Sản phẩm & Kho hàng">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+    <span>SP &amp; Kho</span>
+  </button>
+  <button type="button" class="pos-bnav-btn pos-bnav-fab" onclick="openCreateOrderPanel()">
+    <span>+ POS</span>
+  </button>
+  <button type="button" class="pos-bnav-btn active" data-nav="Đơn hàng">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    <span>Đơn hàng</span>
+  </button>
+  <button type="button" class="pos-bnav-btn" data-nav="Khuyến mãi">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+    <span>Khuyến mãi</span>
+  </button>
+</nav>
+
+<div class="pos-drawer-backdrop" id="posDrawer" onclick="if(event.target===this) closeRightPanel()">
+  <aside class="pos-right-panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+    <div class="pos-panel-head">
+      <h3 id="panelTitle">BIEN_LAI_80MM</h3>
+      <button type="button" class="act-btn" onclick="closeRightPanel()">✕</button>
+    </div>
+    <div class="pos-panel-body" id="panelBody"></div>
+    <div class="pos-panel-foot" id="panelFoot">
+      <button type="button" class="pos-btn" onclick="closeRightPanel()">Đóng</button>
+      <button type="button" class="pos-btn pos-btn--neon" onclick="closeRightPanel()">In bill 80mm</button>
+    </div>
+  </aside>
+</div>
+
+<div class="pos-toast" id="posToast">POS_ORDERS_READY</div>
+
+<script>
+  let ordersData = [
+    { code: '#DM1086', time: '08:54', customer: 'Thu Trang', product: 'Combo Teabreak Văn Phòng', channel: 'DOP App', payment: 'VietQR', amount: 89000, status: 'wait' },
+    { code: '#DM1085', time: '08:41', customer: 'Hữu Phát', product: 'Choco Pie 12 cái, Lavie', channel: 'GrabFood', payment: 'Ví MoMo', amount: 54000, status: 'go' },
+    { code: '#DM1084', time: '08:30', customer: 'Lan Phương', product: 'Mì ly Hảo Hảo x3, Trà C2', channel: 'DOP App', payment: 'VietQR', amount: 48000, status: 'wait' },
+    { code: '#DM1083', time: '08:15', customer: 'Minh Anh', product: "Coca-Cola 330ml, Lay's 52g", channel: 'POS Quầy', payment: 'Tiền mặt', amount: 33000, status: 'done' },
+    { code: '#DM1082', time: '07:58', customer: 'Quốc Bảo', product: 'Trà Ô Long C2 (Lốc 6 chai)', channel: 'POS Quầy', payment: 'VietQR', amount: 68000, status: 'done' }
+  ];
+
+  let activeStatus = 'all';
+  let nextOrderNum = 1087;
+
+  function formatVnd(n) { return (Number(n) || 0).toLocaleString('vi-VN') + 'đ'; }
+
+  function badgeHtml(st) {
+    if (st === 'wait') return '<span class="tag-pos tag-pos--amber">Chờ duyệt</span>';
+    if (st === 'go') return '<span class="tag-pos tag-pos--sky">Đang giao</span>';
+    return '<span class="tag-pos tag-pos--neon">Đã giao</span>';
+  }
+
+  function renderOrders() {
+    const q = (document.getElementById('posSearch')?.value || '').trim().toLowerCase();
+    const ch = document.getElementById('channelFilter')?.value || 'all';
+    const list = ordersData.filter(o => {
+      const mSt = activeStatus === 'all' || o.status === activeStatus;
+      const mCh = ch === 'all' || o.channel === ch;
+      const mQ = !q || `${o.code} ${o.customer} ${o.product} ${o.channel}`.toLowerCase().includes(q);
+      return mSt && mCh && mQ;
+    });
+
+    const waitCount = ordersData.filter(o => o.status === 'wait').length;
+    const goCount = ordersData.filter(o => o.status === 'go').length;
+    const doneCount = ordersData.filter(o => o.status === 'done').length;
+
+    document.getElementById('cnt-all').textContent = ordersData.length;
+    document.getElementById('cnt-wait').textContent = waitCount;
+    document.getElementById('cnt-go').textContent = goCount;
+    document.getElementById('cnt-done').textContent = doneCount;
+    document.getElementById('sidePendingBadge').textContent = waitCount;
+    document.getElementById('kpiQueueOrders').textContent = `${waitCount + goCount} đơn`;
+    document.getElementById('alertPendingCount').textContent = `${waitCount} đơn chờ duyệt`;
+    document.getElementById('visibleCountBadge').textContent = `HIỂN THỊ ${list.length} / ${ordersData.length} ĐƠN`;
+    document.getElementById('footFilteredTotal').textContent = formatVnd(list.reduce((s, o) => s + o.amount, 0));
+
+    document.getElementById('ordersBody').innerHTML = list.map(o => `
+      <tr onclick="openOrderReceipt('${o.code}')">
+        <td class="mono" style="font-weight:800;color:var(--text-ink);">${o.code}</td>
+        <td class="mono" style="font-size:var(--fs-xs);color:var(--text-dim);">${o.time}</td>
+        <td style="font-weight:700;color:var(--text-ink);">${o.customer}</td>
+        <td>${o.product}</td>
+        <td>${o.channel}</td>
+        <td class="mono" style="font-weight:800;color:var(--text-ink);">${formatVnd(o.amount)}</td>
+        <td>${badgeHtml(o.status)}</td>
+        <td onclick="event.stopPropagation()">
+          <div class="act-group">
+            ${o.status === 'wait' ? `<button type="button" class="act-btn act-btn--go" onclick="updateStatus('${o.code}','go')">Duyệt</button>` : ''}
+            <button type="button" class="act-btn" onclick="openOrderReceipt('${o.code}')">Bill 80mm</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    document.getElementById('mobileOrdersList').innerHTML = list.map(o => `
+      <div class="m-order-card" onclick="openOrderReceipt('${o.code}')">
+        <div class="m-order-top">
+          <span class="mono" style="font-weight:800;color:var(--text-ink);">${o.code} • ${o.customer}</span>
+          ${badgeHtml(o.status)}
+        </div>
+        <div style="font-size:var(--fs-xs);color:var(--text-sub);">${o.product}</div>
+        <div class="m-order-foot" onclick="event.stopPropagation()">
+          <span class="mono" style="font-weight:800;color:var(--neon);">${formatVnd(o.amount)}</span>
+          <button type="button" class="act-btn" onclick="openOrderReceipt('${o.code}')">Bill 80mm</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function setStatusTab(st) {
+    activeStatus = st;
+    document.querySelectorAll('#statusTabs .pos-mini-tab').forEach(b => b.classList.toggle('active', b.dataset.status === st));
+    renderOrders();
+  }
+
+  document.querySelectorAll('#statusTabs .pos-mini-tab').forEach(b => b.addEventListener('click', () => setStatusTab(b.dataset.status)));
+  document.getElementById('channelFilter')?.addEventListener('change', renderOrders);
+  document.getElementById('posSearch')?.addEventListener('input', renderOrders);
+
+  function updateStatus(code, nextSt) {
+    const o = ordersData.find(item => item.code === code);
+    if (!o) return;
+    o.status = nextSt;
+    renderOrders();
+    showToast(`UPDATED // ${code} → ${nextSt.toUpperCase()}`);
+  }
+
+  function approveAllPending() {
+    let n = 0;
+    ordersData.forEach(o => { if (o.status === 'wait') { o.status = 'go'; n++; } });
+    renderOrders();
+    showToast(n > 0 ? `APPROVED ${n} ĐƠN` : 'KHÔNG CÓ ĐƠN CHỜ');
+  }
+
+  function openOrderReceipt(code) {
+    const o = ordersData.find(item => item.code === code);
+    if (!o) return;
+    const statusMap = {
+      wait: { cls: 'r80-status-stamp--wait', label: '● CHỜ DUYỆT', note: 'Chờ quầy POS_01 xác nhận & xuất giao' },
+      go: { cls: 'r80-status-stamp--go', label: '▶ ĐANG GIAO', note: 'Đơn đang trên đường giao nhanh' },
+      done: { cls: 'r80-status-stamp--done', label: '✓ ĐÃ GIAO', note: 'Đã thanh toán & hoàn tất hóa đơn' }
+    };
+    const stInfo = statusMap[o.status] || statusMap.done;
+
+    document.getElementById('panelTitle').textContent = `BIEN_LAI_80MM // ${o.code}`;
+    document.getElementById('panelBody').innerHTML = `
+      <div class="receipt-80mm">
+        <div class="r80-store-head">
+          <div class="r80-logo-badge">DOP MART SYSTEM</div>
+          <div style="font-size:10px;color:#334155;font-weight:700;">QUẦY POS_01 (80MM) • 128 NGUYỄN TRÃI</div>
+        </div>
+        <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
+        <div class="r80-status-stamp ${stInfo.cls}">
+          <span>TRẠNG THÁI BILL</span>
+          <span>${stInfo.label}</span>
+        </div>
+        <div class="r80-meta-grid">
+          <div class="r80-meta-row"><span>Số hóa đơn:</span><b>${o.code}</b></div>
+          <div class="r80-meta-row"><span>Thời gian / Kênh:</span><b>${o.time} • ${o.channel}</b></div>
+          <div class="r80-meta-row"><span>Khách hàng:</span><b>${o.customer}</b></div>
+          <div class="r80-meta-row"><span>Thanh toán:</span><b>${o.payment}</b></div>
+        </div>
+        <div class="r80-item">
+          <span>${o.product} (x1)</span>
+          <b>${formatVnd(o.amount)}</b>
+        </div>
+        <div class="r80-grand-total">
+          <span>TỔNG CỘNG</span>
+          <span>${formatVnd(o.amount)}</span>
+        </div>
+        <div class="r80-foot-note">
+          <span style="font-size:10px;color:#475569;font-weight:700;">${stInfo.note}</span>
+          <span>★ SMALL MONEY - BIG HAPPY ★</span>
+        </div>
+      </div>
+    `;
+    document.getElementById('panelFoot').innerHTML = `
+      <button type="button" class="pos-btn" onclick="closeRightPanel()">Đóng</button>
+      <button type="button" class="pos-btn pos-btn--neon" onclick="closeRightPanel();showToast('PRINTED_80MM // ${o.code}')">In bill 80mm</button>
+    `;
+    document.getElementById('posDrawer').classList.add('open');
+  }
+
+  function openCreateOrderPanel() {
+    document.getElementById('panelTitle').textContent = 'TAO_DON_POS_MOI';
+    document.getElementById('panelBody').innerHTML = `
+      <div class="pos-field"><label>Khách hàng</label><input type="text" class="pos-input" id="newOrdCust" value="Khách lẻ tại quầy"></div>
+      <div class="pos-field"><label>Mặt hàng / Combo</label><input type="text" class="pos-input" id="newOrdProd" value="Combo Mì Ly + Trà C2"></div>
+      <div class="pos-field"><label>Tổng tiền (đ)</label><input type="number" class="pos-input mono" id="newOrdAmt" value="22000"></div>
+    `;
+    document.getElementById('panelFoot').innerHTML = `
+      <button type="button" class="pos-btn" onclick="closeRightPanel()">Hủy</button>
+      <button type="button" class="pos-btn pos-btn--neon" onclick="submitNewOrder()">Tạo đơn</button>
+    `;
+    document.getElementById('posDrawer').classList.add('open');
+  }
+
+  function submitNewOrder() {
+    const cust = (document.getElementById('newOrdCust')?.value || '').trim() || 'Khách lẻ';
+    const prod = (document.getElementById('newOrdProd')?.value || '').trim() || 'Combo POS';
+    const amt = parseInt(document.getElementById('newOrdAmt')?.value, 10) || 22000;
+    const code = `#DM${nextOrderNum++}`;
+    ordersData.unshift({ code, time: '10:56', customer: cust, product: prod, channel: 'POS Quầy', payment: 'VietQR', amount: amt, status: 'done' });
+    renderOrders();
+    closeRightPanel();
+    showToast(`CREATED_ORDER // ${code}`);
+  }
+
+  function closeRightPanel() { document.getElementById('posDrawer').classList.remove('open'); }
+
+  document.querySelectorAll('#periodGroup .pos-period-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#periodGroup .pos-period-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      showToast(`PERIOD // ${btn.textContent.toUpperCase()}`);
+    });
+  });
+
+  document.querySelectorAll('#sideNav a, #mobileBottomNav .pos-bnav-btn[data-nav]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      const href = el.getAttribute('href');
+      if (el.tagName === 'A' && (!href || href === '#')) e.preventDefault();
+      const label = el.dataset.nav || 'Đơn hàng';
+      document.querySelectorAll('#sideNav a').forEach(a => a.classList.toggle('active', a.dataset.nav === label));
+      document.querySelectorAll('#mobileBottomNav .pos-bnav-btn[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === label));
+      showToast(`NAV // ${label.toUpperCase()}`);
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const searchInput = document.getElementById('posSearch');
+    if (e.key === '/' && document.activeElement !== searchInput && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+      e.preventDefault();
+      searchInput?.focus();
+    } else if (e.key === 'Escape') {
+      closeRightPanel();
+    }
+  });
+
+  let toastTimer;
+  function showToast(msg) {
+    const el = document.getElementById('posToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  const posShell = document.getElementById('posShell');
+  const posSidebar = document.getElementById('posSidebar');
+  const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
+  let hoverExpanded = false;
+  let manualCollapsed = false;
+
+  function updateAutoSidebar() {
+    if (!posShell) return;
+    if (window.innerWidth <= 860) {
+      posShell.classList.remove('sidebar-auto-collapsed', 'sidebar-manual-collapsed');
+      return;
+    }
+    if (manualCollapsed) {
+      posShell.classList.remove('sidebar-auto-collapsed');
+      posShell.classList.add('sidebar-manual-collapsed');
+      return;
+    }
+    posShell.classList.remove('sidebar-manual-collapsed');
+    const shouldCollapse = window.innerWidth < 1260 && !hoverExpanded;
+    posShell.classList.toggle('sidebar-auto-collapsed', shouldCollapse);
+  }
+
+  sidebarToggleBtn?.addEventListener('click', () => {
+    manualCollapsed = !manualCollapsed;
+    hoverExpanded = false;
+    updateAutoSidebar();
+    showToast(manualCollapsed ? 'SIDEBAR // THU GỌN' : 'SIDEBAR // MỞ RỘNG');
+  });
+
+  posSidebar?.addEventListener('mouseenter', () => {
+    if (window.innerWidth > 860 && window.innerWidth < 1260 && !manualCollapsed) {
+      hoverExpanded = true;
+      updateAutoSidebar();
+    }
+  });
+
+  posSidebar?.addEventListener('mouseleave', () => {
+    if (window.innerWidth > 860 && window.innerWidth < 1260 && !manualCollapsed) {
+      hoverExpanded = false;
+      updateAutoSidebar();
+    }
+  });
+
+  window.addEventListener('resize', updateAutoSidebar);
+  updateAutoSidebar();
+  renderOrders();
+</script>
+</body>
+</html>
