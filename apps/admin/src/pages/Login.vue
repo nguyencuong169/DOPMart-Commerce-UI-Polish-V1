@@ -976,4 +976,33 @@ document.addEventListener("keydown", (e) => {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.08s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
+  }
+}
+
+.pos-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+.skeleton-block {
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
 </style>

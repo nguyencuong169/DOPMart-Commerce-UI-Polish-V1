@@ -23,10 +23,14 @@ const form = reactive<Promo>({
   endsAt: null,
 });
 async function load() {
+  busy.value = true;
+  error.value = "";
   try {
     rows.value = await adminRequest<Promo[]>("/promotions");
   } catch (e) {
-    error.value = String(e);
+    error.value = "Không tải được danh sách khuyến mãi. Kiểm tra kết nối và thử lại.";
+  } finally {
+    busy.value = false;
   }
 }
 async function save() {
@@ -40,7 +44,7 @@ async function save() {
     );
     await load();
   } catch (e) {
-    error.value = String(e);
+    error.value = "Lưu khuyến mãi thất bại. Kiểm tra mã và giá trị, sau đó thử lại.";
   } finally {
     busy.value = false;
   }
@@ -50,8 +54,13 @@ onMounted(load);
 <template>
   <section>
     <h1>Khuyến mãi</h1>
-    <p role="alert">{{ error }}</p>
-    <form class="panel" @submit.prevent="save">
+    <div v-if="error" role="alert" class="pos-error">{{ error }}</div>
+    <div v-if="busy" class="pos-skeleton">
+      <div class="skeleton-line" style="width: 40%;"></div>
+      <div class="skeleton-line" style="width: 55%;"></div>
+      <div class="skeleton-block" style="height: 56px;"></div>
+    </div>
+    <form v-if="!busy && !error" class="panel" @submit.prevent="save">
       <label>Mã <input v-model="form.code" required /></label
       ><label
         >Loại
@@ -79,7 +88,7 @@ onMounted(load);
       ><label><input type="checkbox" v-model="form.active" /> Hoạt động</label
       ><button :disabled="busy">Lưu</button>
     </form>
-    <div class="panel">
+    <div v-if="!busy && !error" class="panel">
       <table>
         <thead>
           <tr>
@@ -103,3 +112,46 @@ onMounted(load);
     </div>
   </section>
 </template>
+
+<style scoped>
+.pos-error {
+  background: rgba(255, 107, 87, 0.11);
+  border-left: 4px solid var(--coral);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--coral);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  margin: 0 0 14px;
+}
+
+.pos-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+.skeleton-block {
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.08s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
+  }
+}
+</style>

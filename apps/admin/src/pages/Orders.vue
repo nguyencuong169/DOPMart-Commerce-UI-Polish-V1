@@ -35,24 +35,28 @@ const statusLabels: Record<string, { label: string; variant: string }> = {
   completed: { label: "Đã giao", variant: "neon" },
 };
 async function load() {
+  busy.value = true;
+  error.value = "";
   try {
     rows.value = await adminRequest<Order[]>("/orders");
-    error.value = "";
   } catch (e) {
-    error.value = String(e);
+    error.value = "Không tải được danh sách đơn hàng. Kiểm tra kết nối và nhấn Làm mới.";
+  } finally {
+    busy.value = false;
   }
 }
 async function change(id: string, status: string) {
   if (busy.value) return;
   if (status === "cancelled" && !confirm("Hủy đơn và hoàn tồn kho?")) return;
   busy.value = true;
+  error.value = "";
   try {
     await adminRequest("/orders/" + encodeURIComponent(id), "PATCH", {
       status,
     });
     await load();
   } catch (e) {
-    error.value = String(e);
+    error.value = `Cập nhật trạng thái đơn hàng thất bại. Thử lại hoặc liên hệ quản trị viên.`;
   } finally {
     busy.value = false;
   }
@@ -72,7 +76,7 @@ function filteredOrders() {
 function approveAllPending() {
   let n = 0;
     rows.value.forEach(o => { if (o.status === "pending") { o.status = "confirmed"; n++; } });
-  renderOrders();
+  load();
 }
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 function showToast(msg: string) {
@@ -141,7 +145,14 @@ onMounted(load);
             <button type="button" class="pos-btn pos-btn--neon" @click="openOrder({ id: '', status: 'pending', total: 0, recipient: '', address: '', phone: '', items: [] })">+ Tạo đơn POS</button>
           </div>
         </div>
-        <div v-if="error" class="pos-alert-bar pos-alert-bar--coral">
+        <div v-if="busy" class="pos-skeleton">
+          <div class="skeleton-line" style="width: 48%;"></div>
+          <div class="skeleton-line" style="width: 32%;"></div>
+          <div class="skeleton-line" style="width: 60%;"></div>
+          <div class="skeleton-block" style="height: 88px;"></div>
+          <div class="skeleton-block" style="height: 120px;"></div>
+        </div>
+        <div v-if="error && !busy" class="pos-alert-bar pos-alert-bar--coral">
           <span><b>Lỗi:</b> {{ error }}</span>
         </div>
         <div v-else-if="filteredOrders().some(o => o.status === 'pending')" class="pos-alert-bar pos-alert-bar--amber">
@@ -285,5 +296,62 @@ onMounted(load);
   border-top-color: var(--line-neon-hover);
   border-right-color: var(--line-neon-hover);
   border-bottom-color: var(--line-neon-hover);
+}
+
+.pos-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+.skeleton-block {
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+
+.pos-alert-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.pos-alert-bar--coral {
+  background: rgba(255, 107, 87, 0.11);
+  border-top: 1.5px dashed var(--line-coral);
+  border-right: 1.5px dashed var(--line-coral);
+  border-bottom: 1.5px dashed var(--line-coral);
+  border-left: 4px solid var(--coral);
+  color: var(--text-sub);
+}
+.pos-alert-bar--amber {
+  background: rgba(255, 196, 68, 0.11);
+  border-top: 1.5px dashed var(--line-amber);
+  border-right: 1.5px dashed var(--line-amber);
+  border-bottom: 1.5px dashed var(--line-amber);
+  border-left: 4px solid var(--amber);
+  color: var(--text-sub);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.08s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
+  }
 }
 </style>

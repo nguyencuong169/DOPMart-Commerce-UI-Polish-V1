@@ -14,10 +14,14 @@ const rows = ref<Banner[]>([]),
   error = ref(""),
   busy = ref(false);
 async function load() {
+  busy.value = true;
+  error.value = "";
   try {
     rows.value = await adminRequest<Banner[]>("/banners");
   } catch (e) {
-    error.value = String(e);
+    error.value = "Không tải được danh sách banner. Kiểm tra kết nối và thử lại.";
+  } finally {
+    busy.value = false;
   }
 }
 function edit(b?: Banner) {
@@ -46,7 +50,7 @@ async function save() {
     draft.value = null;
     await load();
   } catch (e) {
-    error.value = String(e);
+    error.value = "Lưu banner thất bại. Kiểm tra tiêu đề, ảnh và liên kết, sau đó thử lại.";
   } finally {
     busy.value = false;
   }
@@ -56,14 +60,19 @@ onMounted(load);
 <template>
   <div class="heading">
     <h1>Banner & Homepage</h1>
-    <button class="primary" @click="edit()">+ Banner</button>
+    <button class="primary" @click="edit()" :disabled="busy">+ Banner</button>
   </div>
   <p class="muted">
     Quản lý banner API. DOP New và Nổi bật được thiết lập tại Sản phẩm. Banner
     đang bật được tải trên Homepage khi mở trang.
   </p>
-  <p v-if="error" role="alert">{{ error }}</p>
-  <section v-if="draft" class="panel">
+  <div v-if="error" role="alert" class="pos-error">{{ error }}</div>
+  <div v-if="busy" class="pos-skeleton">
+    <div class="skeleton-line" style="width: 40%;"></div>
+    <div class="skeleton-line" style="width: 55%;"></div>
+    <div class="skeleton-block" style="height: 56px;"></div>
+  </div>
+  <section v-if="draft && !busy && !error" class="panel">
     <form class="wide-form" @submit.prevent="save">
       <label
         >Tiêu đề<input v-model="draft.title" required maxlength="200" /></label
@@ -87,7 +96,7 @@ onMounted(load);
       ><button type="button" @click="draft = null">Hủy</button>
     </form>
   </section>
-  <section class="panel table-wrap">
+  <section v-if="!busy && !error" class="panel table-wrap">
     <table>
       <thead>
         <tr>
@@ -113,3 +122,46 @@ onMounted(load);
     </table>
   </section>
 </template>
+
+<style scoped>
+.pos-error {
+  background: rgba(255, 107, 87, 0.11);
+  border-left: 4px solid var(--coral);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--coral);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  margin: 0 0 14px;
+}
+
+.pos-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+.skeleton-block {
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.08s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
+  }
+}
+</style>

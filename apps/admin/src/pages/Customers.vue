@@ -26,7 +26,7 @@ async function load() {
   try {
     rows.value = await adminRequest<Customer[]>("/customers");
   } catch (e) {
-    error.value = String(e);
+    error.value = "Không tải được danh sách khách hàng. Kiểm tra kết nối và nhấn Làm mới.";
   } finally {
     busy.value = false;
   }
@@ -36,11 +36,18 @@ onMounted(load);
 <template>
   <div class="heading">
     <h1>Khách hàng</h1>
-    <button @click="load" :disabled="busy">Làm mới</button>
+    <button @click="load" :disabled="busy">{{ busy ? "Đang tải…" : "Làm mới" }}</button>
   </div>
   <p class="muted">Dữ liệu API · tối đa 100 hồ sơ · chỉ đọc</p>
-  <p v-if="error" role="alert">{{ error }}</p>
-  <section class="panel">
+  <div v-if="error" role="alert" class="pos-error">{{ error }}</div>
+  <div v-if="busy" class="pos-skeleton">
+    <div class="skeleton-line" style="width: 40%;"></div>
+    <div class="skeleton-line" style="width: 55%;"></div>
+    <div class="skeleton-line" style="width: 30%;"></div>
+    <div class="skeleton-line" style="width: 20%;"></div>
+    <div class="skeleton-block" style="height: 56px;"></div>
+  </div>
+  <section v-if="!busy && !error" class="panel">
     <input
       v-model="q"
       placeholder="Tìm tên, email, điện thoại"
@@ -71,3 +78,46 @@ onMounted(load);
     </div>
   </section>
 </template>
+
+<style scoped>
+.pos-error {
+  background: rgba(255, 107, 87, 0.11);
+  border-left: 4px solid var(--coral);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--coral);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  margin: 0 0 14px;
+}
+
+.pos-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+.skeleton-block {
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.08s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
+  }
+}
+</style>

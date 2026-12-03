@@ -20,7 +20,15 @@ const rows = ref<Row[]>([]),
   busy = ref(false),
   form = ref({ email: "", name: "", role: "SALES_STAFF", password: "" });
 async function load() {
-  rows.value = await adminRequest<Row[]>("/staff");
+  busy.value = true;
+  error.value = "";
+  try {
+    rows.value = await adminRequest<Row[]>("/staff");
+  } catch (e) {
+    error.value = "Không tải được danh sách nhân viên. Kiểm tra kết nối và thử lại.";
+  } finally {
+    busy.value = false;
+  }
 }
 async function action(fn: () => Promise<unknown>) {
   busy.value = true;
@@ -29,7 +37,7 @@ async function action(fn: () => Promise<unknown>) {
     await fn();
     await load();
   } catch (e) {
-    error.value = String(e);
+    error.value = "Thao tác trên nhân viên thất bại. Thử lại hoặc liên hệ quản trị viên.";
   } finally {
     busy.value = false;
   }
@@ -52,8 +60,13 @@ onMounted(() => action(async () => {}));
 </script>
 <template>
   <div class="heading"><h1>Nhân viên & phân quyền</h1></div>
-  <p v-if="error" role="alert">{{ error }}</p>
-  <section class="panel">
+  <div v-if="error" role="alert" class="pos-error">{{ error }}</div>
+  <div v-if="busy" class="pos-skeleton">
+    <div class="skeleton-line" style="width: 40%;"></div>
+    <div class="skeleton-line" style="width: 55%;"></div>
+    <div class="skeleton-block" style="height: 56px;"></div>
+  </div>
+  <section v-if="!busy && !error" class="panel">
     <h2>Tạo tài khoản</h2>
     <form @submit.prevent="create">
       <label
@@ -76,7 +89,7 @@ onMounted(() => action(async () => {}));
       ><button :disabled="busy">Tạo tài khoản</button>
     </form>
   </section>
-  <section class="panel table-wrap">
+  <section v-if="!busy && !error" class="panel table-wrap">
     <table>
       <thead>
         <tr>
@@ -112,3 +125,46 @@ onMounted(() => action(async () => {}));
     </table>
   </section>
 </template>
+
+<style scoped>
+.pos-error {
+  background: rgba(255, 107, 87, 0.11);
+  border-left: 4px solid var(--coral);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--coral);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  margin: 0 0 14px;
+}
+
+.pos-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+.skeleton-block {
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.08s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
+  }
+}
+</style>

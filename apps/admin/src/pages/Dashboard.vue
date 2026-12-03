@@ -19,6 +19,7 @@ const stats = ref<{
   completedOrderRevenue: number;
 } | null>(null);
 const error = ref("");
+const loading = ref(false);
 
 const activeTab = ref<string>("all");
 
@@ -41,23 +42,36 @@ const totalStockValue = computed(() =>
 );
 const urgentSkuCount = computed(() => kpiLowVal.value + kpiOutVal.value);
 
-const periodLabels = {
+type PeriodKey = "today" | "week" | "month";
+
+const activePeriod = ref<PeriodKey>("today");
+
+const periodLabels = ref<Record<PeriodKey, string>>({
   today: "Hôm nay",
   week: "7 ngày",
   month: "Tháng 12",
-  value: "today",
-};
+});
+
+const periods: PeriodKey[] = ["today", "week", "month"];
+
+function setPeriod(period: PeriodKey): void {
+  activePeriod.value = period;
+}
 
 onMounted(async () => {
+  loading.value = true;
+  error.value = "";
   try {
     stats.value = await adminRequest("/dashboard");
   } catch {
-    stats.value = null;
+    error.value = "Không tải được tổng quan doanh thu. Kiểm tra kết nối và thử Làm mới.";
   }
   try {
     await catalog.load();
   } catch {
-    catalog.error = "Không thể tải dữ liệu bảng điều khiển.";
+    error.value = error.value || "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử lại.";
+  } finally {
+    loading.value = false;
   }
 });
 
@@ -163,17 +177,17 @@ const outStockProducts = computed(() =>
 type OrderStatus = "done" | "go" | "wait";
 type StatusTone = Record<OrderStatus, "neon" | "amber" | "coral" | "sky">;
 
-const statusTone: StatusTone = {
+const statusTone = ref<StatusTone>({
   done: "neon",
   go: "sky",
   wait: "amber",
-};
+});
 
-const statusLabelMap: Record<OrderStatus, string> = {
+const statusLabelMap = ref<Record<OrderStatus, string>>({
   done: "Đã giao",
   go: "Đang giao",
   wait: "Chờ duyệt",
-};
+});
 </script>
 
 <template>
@@ -222,6 +236,17 @@ const statusLabelMap: Record<OrderStatus, string> = {
     </template>
 
     <div class="dashboard-page">
+      <div v-if="loading" class="pos-skeleton">
+        <div class="skeleton-line" style="width: 48%;"></div>
+        <div class="skeleton-line" style="width: 32%;"></div>
+        <div class="skeleton-line" style="width: 60%;"></div>
+        <div class="skeleton-block" style="height: 88px;"></div>
+        <div class="skeleton-line" style="width: 44%;"></div>
+        <div class="skeleton-line" style="width: 28%;"></div>
+        <div class="skeleton-line" style="width: 52%;"></div>
+        <div class="skeleton-block" style="height: 120px;"></div>
+      </div>
+      <div v-if="error" role="alert" class="pos-error">{{ error }}</div>
       <!-- TIÊU ĐỀ & BỘ LỌC KỲ -->
       <div class="pos-head-row">
         <div>
@@ -234,18 +259,15 @@ const statusLabelMap: Record<OrderStatus, string> = {
         <div class="pos-head-actions">
           <div class="pos-period-group">
             <button
+              v-for="period in periods"
+              :key="period"
               type="button"
               class="pos-period-btn"
-              :class="{ active: true }"
-              data-period="today"
+              :class="{ active: activePeriod === period }"
+              :data-period="period"
+              @click="setPeriod(period)"
             >
-              {{ periodLabels.today }}
-            </button>
-            <button type="button" class="pos-period-btn" data-period="week">
-              {{ periodLabels.week }}
-            </button>
-            <button type="button" class="pos-period-btn" data-period="month">
-              {{ periodLabels.month }}
+              {{ periodLabels[period] }}
             </button>
           </div>
           <PosButton tone="primary" @click="null">
@@ -1649,6 +1671,47 @@ const statusLabelMap: Record<OrderStatus, string> = {
   }
   .pos-kpis .receipt-ticket {
     flex: 0 0 84%;
+  }
+}
+
+.pos-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+.skeleton-block {
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+
+.pos-error {
+  background: rgba(255, 107, 87, 0.11);
+  border-left: 4px solid var(--coral);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--coral);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  margin: 0 0 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.08s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
   }
 }
 </style>

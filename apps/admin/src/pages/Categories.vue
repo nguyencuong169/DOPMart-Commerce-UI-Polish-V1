@@ -8,8 +8,12 @@ const s = useAdmin(),
   icon = ref(""),
   sortOrder = ref(0),
   editing = ref(false),
-  error = ref("");
+  error = ref(""),
+  busy = ref(false);
 async function save() {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = "";
   try {
     await adminRequest(
       "/categories" + (editing.value ? "/" + encodeURIComponent(id.value) : ""),
@@ -29,22 +33,34 @@ async function save() {
     editing.value = false;
     error.value = "";
   } catch (e) {
-    error.value = String(e);
+    error.value = "Lưu danh mục thất bại. Kiểm tra mã và tên, sau đó thử lại.";
+  } finally {
+    busy.value = false;
   }
 }
 async function remove(key: string) {
   if (!confirm("Xóa danh mục?")) return;
+  busy.value = true;
+  error.value = "";
   try {
     await adminRequest("/categories/" + encodeURIComponent(key), "DELETE");
     await s.load();
   } catch (e) {
-    error.value = String(e);
+    error.value = `Xóa danh mục "${key}" thất bại. Thử lại hoặc liên hệ quản trị viên.`;
+  } finally {
+    busy.value = false;
   }
 }
 </script>
 <template>
   <h1>Danh mục sản phẩm</h1>
-  <section class="panel">
+  <div v-if="error" role="alert" class="pos-error">{{ error }}</div>
+  <div v-if="busy" class="pos-skeleton">
+    <div class="skeleton-line" style="width: 40%;"></div>
+    <div class="skeleton-line" style="width: 55%;"></div>
+    <div class="skeleton-block" style="height: 56px;"></div>
+  </div>
+  <section v-if="!busy && !error" class="panel">
     <form @submit.prevent="save">
       <label>Mã<input v-model="id" :readonly="editing" required /></label
       ><label>Tên<input v-model="name" required /></label
@@ -70,9 +86,8 @@ async function remove(key: string) {
         Hủy
       </button>
     </form>
-    <p role="alert">{{ error }}</p>
   </section>
-  <section class="panel table-wrap">
+  <section v-if="!busy && !error" class="panel table-wrap">
     <table>
       <thead>
         <tr>
@@ -107,3 +122,46 @@ async function remove(key: string) {
     </table>
   </section>
 </template>
+
+<style scoped>
+.pos-error {
+  background: rgba(255, 107, 87, 0.11);
+  border-left: 4px solid var(--coral);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--coral);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  margin: 0 0 14px;
+}
+
+.pos-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+.skeleton-block {
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.08s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
+  }
+}
+</style>

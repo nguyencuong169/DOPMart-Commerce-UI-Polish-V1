@@ -1,4 +1,3 @@
-// @ts-nocheck
 import * as customer from "../services/customer";
 import { calculateCartTotals } from "../utils/cartTotals";
 import { homeState } from "../stores/home";
@@ -12,7 +11,7 @@ import type { Product } from "../types";
 import { catalog } from "../stores/catalog";
 import { commerce, checkoutState } from "../stores/commerce";
 import { makeProductSvgDataUrl } from "../utils/productArtwork";
-import { CATEGORIES } from "../data/mockData";
+import { PRODUCTS } from "../data/mockData";
 import { products as catalogProducts } from "../stores/catalog";
 let navigation:
   | ((view: string, tab: string, productId: string) => void)
@@ -54,7 +53,9 @@ let selectedPayment = auth.payment;
 let cart = (() => {
   if (customer.remote) return [];
   try {
-    const saved = JSON.parse(localStorage.getItem("dop_v2_cart"));
+    const raw = localStorage.getItem("dop_v2_cart");
+    if (!raw) return [];
+    const saved = JSON.parse(raw);
     if (Array.isArray(saved)) return saved;
   } catch (_) {}
   return [
@@ -67,27 +68,30 @@ let cart = (() => {
 let wishlist = (() => {
   if (customer.remote) return [];
   try {
-    const saved = JSON.parse(localStorage.getItem("dop_v2_wish"));
+    const raw = localStorage.getItem("dop_v2_wish");
+    if (!raw) return ["p1", "p2", "p3", "p5"];
+    const saved = JSON.parse(raw);
     return Array.isArray(saved) ? saved : ["p1", "p2", "p3", "p5"];
   } catch (_) {
     return ["p1", "p2", "p3", "p5"];
   }
 })();
 
-function formatMoney(n) {
+function formatMoney(n: number) {
   return Number(n || 0).toLocaleString("vi-VN") + "đ";
 }
 
-function showToast(msg) {
+function showToast(msg: string) {
   const el = document.getElementById("toast");
   if (!el) return;
   el.textContent = msg;
   el.classList.add("show");
-  clearTimeout(window.__toastTimer);
-  window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+  const timer = (window as any).__toastTimer;
+  if (timer) clearTimeout(timer);
+  (window as any).__toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
 }
 
-function openStorefrontSection(sectionId) {
+function openStorefrontSection(sectionId: string) {
   switchView("storefront");
   setTimeout(() => scrollToSection(sectionId), 30);
 }
@@ -121,7 +125,7 @@ function computeCartTotals() {
   return calculateCartTotals(cart, catalogProducts, appliedCoupon);
 }
 
-function toggleCartItemCheck(id) {
+function toggleCartItemCheck(id: string) {
   const item = cart.find((x) => x.id === id);
   if (!item) return;
   item.checked = item.checked === false ? true : false;
@@ -138,7 +142,7 @@ function toggleAllCartChecks() {
   renderCartPage();
 }
 
-function removeCartItem(id) {
+function removeCartItem(id: string) {
   if (customer.remote) {
     void remoteMutation(id, 0, true);
     return;
@@ -211,7 +215,7 @@ function renderCheckoutPage() {
   refreshBadges();
 }
 
-function selectCheckoutPay(id) {
+function selectCheckoutPay(id: string) {
   checkoutPayMethod = id;
   renderCheckoutPage();
 }
@@ -224,7 +228,7 @@ function toggleAccountView() {
   }
 }
 
-function submitCheckoutOrder(form, payment) {
+function submitCheckoutOrder(form: {name:string;phone:string;street:string;ward?:string;city?:string;save?:boolean}, payment: string) {
   if (customer.remote) {
     showToast("Sử dụng nút đặt hàng tại trang thanh toán");
     return;
@@ -353,17 +357,17 @@ function renderAccountDashboard() {}
 function renderAccountSubtab() {
   return "";
 }
-function selectAccountTab(tab) {
+function selectAccountTab(tab: string) {
   if (tab === "orders") switchView("orders");
   else switchView("account", tab);
 }
 
-function choosePayment(method) {
+function choosePayment(method: string) {
   selectedPayment = method;
   auth.payment = method;
   localStorage.setItem("dop_v2_pay", method);
   renderAccountDashboard();
-  const labels = {
+  const labels: Record<string, string> = {
     qr: "Đã chọn Chuyển khoản ngân hàng (VietQR)",
     cod: "Đã chọn Thanh toán khi nhận hàng (COD)",
     ewallet: "Đã chọn Ví điện tử (MoMo / ZaloPay)",
@@ -389,8 +393,8 @@ function addAllWishlistToCart() {
   showToast(`Đã thêm ${items.length} sản phẩm yêu thích vào giỏ`);
 }
 
-function getCategorySvg(id) {
-  const map = {
+function getCategorySvg(id: string) {
+  const map: Record<string, string> = {
     drinks: `<svg width="36" height="36" viewBox="0 0 40 40" fill="none"><path d="M13 13H27L25 32C24.8 33.4 23.6 34.5 22.2 34.5H17.8C16.4 34.5 15.2 33.4 15 32L13 13Z" fill="#FF8A65" stroke="#17140D" stroke-width="2"/><path d="M11 13H29" stroke="#17140D" stroke-width="2.2" stroke-linecap="round"/><path d="M21 13L25 6H29" stroke="#17140D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     snacks: `<svg width="36" height="36" viewBox="0 0 40 40" fill="none"><rect x="11" y="7" width="18" height="26" rx="4" fill="#FFC531" stroke="#17140D" stroke-width="2"/><circle cx="20" cy="20" r="5" fill="#FF5B57"/></svg>`,
     noodles: `<svg width="36" height="36" viewBox="0 0 40 40" fill="none"><path d="M9 18H31L28 30C27.5 32 25.8 33.5 23.8 33.5H16.2C14.2 33.5 12.5 32 12 30L9 18Z" fill="#FF7043" stroke="#17140D" stroke-width="2"/><path d="M13 18C13 13 17 11 20 14C23 11 27 13 27 18" stroke="#FFC531" stroke-width="2.5" stroke-linecap="round"/></svg>`,
@@ -428,7 +432,7 @@ function getCheckoutBagSvg() {
 }
 
 /* Hero Red Shopping Basket Cutout matching 6341.jpg */
-function saveAndApplyVoucher(code, amount) {
+function saveAndApplyVoucher(code: string, amount: number) {
   if (customer.remote) {
     if (!dealsState.saved.includes(code)) dealsState.saved.push(code);
     appliedCoupon = { code, amount: 0 };
@@ -482,7 +486,7 @@ function renderGrid(targetId: string, items: Product[]) {
   mountedGrids.set(targetId, { app, el });
 }
 
-function addToCart(id, qty = 1) {
+function addToCart(id: string, qty = 1) {
   if (customer.remote) {
     void remoteMutation(id, qty);
     return;
@@ -511,7 +515,7 @@ function addToCart(id, qty = 1) {
   showToast("Đã thêm " + p.name + " vào giỏ");
 }
 
-function changeCart(id, d) {
+function changeCart(id: string, d: number) {
   if (customer.remote) {
     void remoteMutation(id, d);
     return;
@@ -548,7 +552,7 @@ function openWishlist() {
   switchView("account", "wishlist");
 }
 
-function openCollection(title, mode) {
+function openCollection(title: string, mode: string) {
   if (mode === "new") {
     catalog.category = "all";
     catalog.quick = "new";
@@ -577,11 +581,11 @@ function openCollection(title, mode) {
     switchView("catalog");
     return;
   }
-  document.getElementById("collection-title").textContent = title;
+  document.getElementById("collection-title")!.textContent = title;
   renderGrid("collection-grid", catalogProducts);
   openModal("collection-modal");
 }
-function toggleWish(id) {
+function toggleWish(id: string) {
   if (customer.remote) {
     void remoteWish(id);
     return;
@@ -601,9 +605,9 @@ function toggleWish(id) {
   if (activeView === "deals") renderDealsPage();
 }
 
-function handleSearch(val) {
-  const desktopInput = document.getElementById("desktop-search");
-  const mobileInput = document.getElementById("mobile-search");
+function handleSearch(val: string) {
+  const desktopInput = document.getElementById("desktop-search") as HTMLInputElement;
+  const mobileInput = document.getElementById("mobile-search") as HTMLInputElement;
   if (desktopInput && desktopInput.value !== val) desktopInput.value = val;
   if (mobileInput && mobileInput.value !== val) mobileInput.value = val;
 
@@ -622,25 +626,25 @@ function clearSearch() {
 
 function toggleMobileSearch() {
   const bar = document.getElementById("mobile-search-bar");
-  bar.classList.toggle("open");
-  if (bar.classList.contains("open")) {
-    setTimeout(() => document.getElementById("mobile-search").focus(), 50);
+  bar?.classList.toggle("open");
+  if (bar?.classList.contains("open")) {
+    setTimeout(() => document.getElementById("mobile-search")?.focus(), 50);
   }
 }
 
-function toggleDrawer(open) {
-  document.getElementById("drawer-backdrop").classList.toggle("open", open);
-  document.getElementById("mobile-drawer").classList.toggle("open", open);
+function toggleDrawer(open: boolean) {
+  document.getElementById("drawer-backdrop")?.classList.toggle("open", open);
+  document.getElementById("mobile-drawer")?.classList.toggle("open", open);
 }
 
-function setMobileNav(key) {
+function setMobileNav(key: string) {
   ["home", "products", "wishlist", "orders", "account"].forEach((k) => {
     const el = document.getElementById("mnav-" + k);
     if (el) el.classList.toggle("active", k === key);
   });
 }
 
-function handleMobileNav(key) {
+function handleMobileNav(key: string) {
   setMobileNav(key);
   if (key === "home") {
     switchView("storefront");
@@ -656,7 +660,7 @@ function handleMobileNav(key) {
   }
 }
 
-function scrollToSection(id) {
+function scrollToSection(id: string) {
   if (id === "top") {
     window.scrollTo({ top: 0, behavior: "smooth" });
     return;
@@ -681,8 +685,8 @@ function closeModal(id: string) {
   if (el) el.classList.remove("open");
 }
 
-function backdropClose(e, id) {
-  if (e.target && e.target.id === id) closeModal(id);
+function backdropClose(e: MouseEvent, id: string) {
+  if (e.target && (e.target as HTMLElement).id === id) closeModal(id);
 }
 
 function persist() {
@@ -699,7 +703,7 @@ function refreshBadges() {
   commerce.wishlist = [...wishlist];
 }
 
-function switchView(viewName, subTab = "overview") {
+function switchView(viewName: string, subTab = "overview") {
   activeView = viewName;
   checkoutState.view = viewName;
   navigation?.(viewName, subTab, activePdpId);
@@ -742,7 +746,7 @@ function switchView(viewName, subTab = "overview") {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function openDetail(id) {
+function openDetail(id: string) {
   if (!catalogProducts.length) {
     showToast("Chưa có sản phẩm");
     return;
@@ -765,7 +769,7 @@ function renderPdpPage() {
 }
 
 function renderOrdersPage() {}
-function rebuyOrder(orderId) {
+function rebuyOrder(orderId: string) {
   const ord = orders.find((o) => o.id === orderId);
   if (!ord || !Array.isArray(ord.items)) return;
   ord.items.forEach((it) => {
@@ -841,7 +845,7 @@ function saveNewAddress(label: string, detail: string) {
   showToast("Đã thêm địa chỉ nhận hàng mới");
 }
 
-function setDefaultAddress(id) {
+function setDefaultAddress(id: string) {
   addresses.forEach((a) => {
     a.isDefault = a.id === id;
   });
@@ -850,7 +854,7 @@ function setDefaultAddress(id) {
   showToast("Đã đặt làm địa chỉ mặc định");
 }
 
-function deleteAddress(id) {
+function deleteAddress(id: string) {
   if (addresses.length <= 1) {
     showToast("Cần giữ lại ít nhất 1 địa chỉ nhận hàng");
     return;
@@ -980,7 +984,7 @@ export function checkoutDefaults(): {
 }
 
 export async function reloadRemoteCart() {
-  const rows = await customer.request("/commerce/cart");
+  const rows = await customer.request<{productId:string;quantity:number}[]>("/commerce/cart");
   cart = rows.map((i) => ({
     id: i.productId,
     qty: i.quantity,
@@ -997,7 +1001,7 @@ export function clearRemoteCart() {
   appliedCoupon = null;
   refreshBadges();
 }
-async function remoteMutation(id, delta, absolute = false) {
+async function remoteMutation(id: string, delta: number, absolute = false) {
   if (!customer.connected.value) {
     switchView("login");
     return;
@@ -1019,11 +1023,11 @@ async function remoteMutation(id, delta, absolute = false) {
 }
 
 export async function reloadRemoteWishlist() {
-  const rows = await customer.request("/commerce/wishlist");
+  const rows = await customer.request<{productId:string}[]>("/commerce/wishlist");
   wishlist = rows.map((x) => x.productId);
   refreshBadges();
 }
-async function remoteWish(id) {
+async function remoteWish(id: string) {
   if (!customer.connected.value) {
     switchView("login");
     return;

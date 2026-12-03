@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, unref } from "vue";
 import { useRoute } from "vue-router";
 import { useAdmin } from "../store";
 import { money } from "../domain";
@@ -65,6 +65,7 @@ const toastMsg = ref("");
 const toastShow = ref(false);
 
 const error = ref("");
+const loading = ref(false);
 
 const navItems = computed<NavItemConfig[]>(() => [
   { key: "/", label: "Tổng quan", to: "/" },
@@ -218,6 +219,8 @@ function getProductImageSrc(p: {
 
 async function save() {
   if (!draft.value) return;
+  loading.value = true;
+  error.value = "";
   try {
     await catalog.save(draft.value);
     const savedName = draft.value.name;
@@ -225,17 +228,23 @@ async function save() {
     rightPanelOpen.value = false;
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
   } catch (e) {
-    error.value = String(e);
+    error.value = "Lưu sản phẩm không thành công. Kiểm tra lại thông tin và thử lại.";
+  } finally {
+    loading.value = false;
   }
 }
 
 async function remove(p: AdminProduct) {
   if (!confirm(`Ngừng bán "${p.name}"?`)) return;
+  loading.value = true;
+  error.value = "";
   try {
     await catalog.remove(p.id);
     showToast(`Đã ngừng bán // ${p.name}`, "coral");
   } catch (e) {
-    error.value = String(e);
+    error.value = `Không thể ngừng bán "${p.name}". Thử lại hoặc liên hệ quản trị viên.`;
+  } finally {
+    loading.value = false;
   }
 }
 
@@ -246,7 +255,7 @@ function adjustStock(p: AdminProduct, delta: number) {
     catalog.adjust(p.id, qty, "Nhập kho nhanh từ bảng điều khiển");
     showToast(`Nhập kho // +${qty} ${p.unit} ${p.id}`, "neon");
   } catch (e) {
-    error.value = String(e);
+    error.value = `Nhập kho "${p.name}" thất bại. Thử lại hoặc kiểm tra kết nối.`;
   }
 }
 
@@ -353,10 +362,14 @@ function changePage(dir: number) {
 }
 
 onMounted(async () => {
+  loading.value = true;
+  error.value = "";
   try {
     await catalog.load();
   } catch {
-    error.value = "Không thể tải dữ liệu sản phẩm.";
+    error.value = "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử Làm mới.";
+  } finally {
+    loading.value = false;
   }
 });
 </script>
@@ -384,6 +397,14 @@ onMounted(async () => {
         + Đăng ký SKU
       </button>
     </template>
+
+    <div v-if="loading" class="pos-skeleton">
+      <div class="skeleton-line" style="width: 48%;"></div>
+      <div class="skeleton-line" style="width: 32%;"></div>
+      <div class="skeleton-line" style="width: 60%;"></div>
+      <div class="skeleton-block" style="height: 88px;"></div>
+    </div>
+    <div v-if="error && !loading" role="alert" class="pos-error">{{ error }}</div>
 
     <!-- PAGE HEADER -->
     <div class="pos-head-row">
@@ -506,7 +527,7 @@ onMounted(async () => {
             :model-value="categoryFilter"
             :options="[
               { label: 'Danh mục: Tất cả', value: 'all' },
-              ...catalog.categories.map((c) => ({
+              ...unref(catalog.categories).map((c) => ({
                 label: c.name,
                 value: c.name,
               })),
@@ -1206,6 +1227,7 @@ tbody tr:hover td {
   justify-content: space-between;
   gap: 6px;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-xs);
   font-weight: 800;
   color: var(--text-ink);
@@ -1256,9 +1278,13 @@ tbody tr:hover td {
   border-color: var(--neon);
   color: var(--neon);
 }
+.act-btn:active {
+  transform: scale(0.97);
+  border-color: var(--neon);
+}
 .act-btn--go {
   background: var(--neon-soft);
-  border-color: var(--neon-border);
+  border-color: var(--line-neon-border);
   color: var(--neon);
 }
 .act-btn--go:hover {
@@ -1266,7 +1292,7 @@ tbody tr:hover td {
   color: #07110a;
 }
 .act-btn--danger {
-  border-color: var(--coral-border);
+  border-color: var(--line-coral-border);
   color: var(--coral);
   background: var(--coral-soft);
 }
@@ -1309,6 +1335,11 @@ tbody tr:hover td {
   flex-direction: column;
   gap: 10px;
   cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.m-prod-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
 }
 .m-prod-card.low {
   border-top-color: var(--line-amber);
@@ -1321,6 +1352,10 @@ tbody tr:hover td {
   border-right-color: var(--line-coral);
   border-bottom-color: var(--line-coral);
   border-left-color: var(--coral);
+}
+.m-prod-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
 }
 .m-prod-card .prod-cell {
   min-width: 0;
@@ -1423,7 +1458,7 @@ tbody tr:hover td {
 .rp-mode-tab.active {
   background: var(--surface-elev);
   color: var(--neon);
-  border: 1px solid var(--neon-border);
+  border: 1px solid var(--line-neon-border);
 }
 .detail-hero-img {
   width: 100%;
@@ -1441,6 +1476,8 @@ tbody tr:hover td {
   max-height: 100%;
   object-fit: contain;
   display: block;
+  user-drag: none;
+  -webkit-user-drag: none;
 }
 .detail-meta-list {
   display: flex;
@@ -1520,6 +1557,8 @@ tbody tr:hover td {
   height: 100%;
   object-fit: cover;
   display: block;
+  user-drag: none;
+  -webkit-user-drag: none;
 }
 .pos-error {
   background: rgba(255, 107, 87, 0.11);
@@ -1550,6 +1589,11 @@ tbody tr:hover td {
   .pos-kpis::-webkit-scrollbar {
     display: none;
   }
+  .act-btn,
+  .pos-chip,
+  .pos-input {
+    min-height: 44px;
+  }
   .pos-kpis .receipt-ticket {
     flex: 0 0 74%;
     scroll-snap-align: start;
@@ -1559,6 +1603,29 @@ tbody tr:hover td {
   }
   .mobile-prod-list {
     display: flex;
+  }
+  .right-panel-drawer {
+    right: auto;
+    left: 0;
+    width: 100%;
+    max-width: 100%;
+    top: auto;
+    bottom: 0;
+    height: auto;
+    max-height: 72vh;
+    border-radius: 16px 16px 0 0;
+    border-left: none;
+    border-top: 2px dashed var(--neon);
+    padding-bottom: calc(22px + var(--safe-bottom));
+    transform: translateY(100%);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .right-panel-backdrop.open .right-panel-drawer {
+    transform: translateY(0);
+  }
+  .right-panel-backdrop {
+    align-items: flex-end;
+    justify-content: center;
   }
   .pos-form-grid {
     grid-template-columns: 1fr;
@@ -1745,6 +1812,47 @@ tbody tr:hover td {
   #rpFormView > div:last-child {
     order: 3;
     margin-top: 0;
+  }
+}
+
+.pos-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+.skeleton-block {
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+
+.pos-error {
+  background: rgba(255, 107, 87, 0.11);
+  border-left: 4px solid var(--coral);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--coral);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  margin: 0 0 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.08s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
   }
 }
 </style>

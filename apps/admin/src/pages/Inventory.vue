@@ -13,13 +13,17 @@ const movements = ref<
       createdAt: string;
     }[]
   >([]),
-  historyError = ref("");
+  historyError = ref(""),
+  historyBusy = ref(false);
 async function history() {
+  historyBusy.value = true;
+  historyError.value = "";
   try {
     movements.value = await adminRequest("/inventory/movements");
-    historyError.value = "";
   } catch (e) {
-    historyError.value = String(e);
+    historyError.value = "Không tải được lịch sử nhập xuất. Kiểm tra kết nối và nhấn Làm mới.";
+  } finally {
+    historyBusy.value = false;
   }
 }
 onMounted(history);
@@ -44,13 +48,19 @@ async function apply() {
     delta.value = 0;
     await history();
   } catch (e) {
-    message.value = String(e);
+    message.value = `Cập nhật tồn kho "${p.name}" thất bại. Thử lại hoặc kiểm tra kết nối.`;
   }
 }
 </script>
 <template>
   <h1>Quản lý tồn kho</h1>
-  <section class="panel">
+  <div v-if="historyError" role="alert" class="pos-error">{{ historyError }}</div>
+  <div v-if="historyBusy" class="pos-skeleton">
+    <div class="skeleton-line" style="width: 40%;"></div>
+    <div class="skeleton-line" style="width: 55%;"></div>
+    <div class="skeleton-block" style="height: 56px;"></div>
+  </div>
+  <section v-if="!historyBusy && !historyError" class="panel">
     <form @submit.prevent="apply">
       <label
         >Sản phẩm<select v-model="id" required>
@@ -87,12 +97,11 @@ async function apply() {
       </tbody>
     </table>
   </section>
-  <section class="panel table-wrap">
+  <section v-if="!historyBusy && !historyError" class="panel table-wrap">
     <div class="heading">
       <h2>100 giao dịch gần nhất</h2>
-      <button @click="history">Làm mới</button>
+      <button @click="history" :disabled="historyBusy">{{ historyBusy ? "Đang tải…" : "Làm mới" }}</button>
     </div>
-    <p v-if="historyError" role="alert">{{ historyError }}</p>
     <table>
       <thead>
         <tr>
@@ -119,3 +128,46 @@ async function apply() {
     </table>
   </section>
 </template>
+
+<style scoped>
+.pos-error {
+  background: rgba(255, 107, 87, 0.11);
+  border-left: 4px solid var(--coral);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--coral);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  margin: 0 0 14px;
+}
+
+.pos-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+.skeleton-block {
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1px dashed var(--line-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.08s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
+  }
+}
+</style>
