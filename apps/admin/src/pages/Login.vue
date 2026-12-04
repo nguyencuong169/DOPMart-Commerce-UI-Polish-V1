@@ -12,6 +12,7 @@ const alertTitle = ref("");
 const alertMessage = ref("");
 const alertType = ref("neon");
 const resetModalOpen = ref(false);
+const resetModalBox = ref<HTMLDivElement | null>(null);
 const toastMsg = ref("");
 const toastShow = ref(false);
 const terminal = ref("POS_01");
@@ -62,10 +63,12 @@ function togglePassword() {
 
 function openResetModal() {
   resetModalOpen.value = true;
+  resetModalBox.value?.showPopover();
 }
 
 function closeResetModal() {
   resetModalOpen.value = false;
+  resetModalBox.value?.hidePopover();
 }
 
 async function submit() {
@@ -164,7 +167,7 @@ document.addEventListener("keydown", (e) => {
         </div>
         <div class="slogan-banner">
           <span>★ SMALL MONEY</span>
-          <span class="slogan-sub">- BIG HAPPY ★</span>
+          <span>- BIG HAPPY ★</span>
         </div>
       </div>
 
@@ -342,7 +345,7 @@ document.addEventListener("keydown", (e) => {
     id="resetModal"
     @click.self="closeResetModal"
   >
-    <div class="pos-modal-box">
+    <div class="pos-modal-box" ref="resetModalBox" popover="manual">
       <div class="pos-modal-head">
         <h3>KHOI_PHUC_MAT_KHAU</h3>
         <button type="button" class="act-btn" @click="closeResetModal">
@@ -394,6 +397,7 @@ document.addEventListener("keydown", (e) => {
 </template>
 
 <style scoped>
+/* ================= DESIGN TOKENS — CYBER POS RECEIPT (login) ================= */
 .pos-auth-shell {
   width: 100%;
   min-height: 100vh;
@@ -401,8 +405,53 @@ document.addEventListener("keydown", (e) => {
   display: flex;
   align-items: center;
   justify-content: center;
+  background-image: radial-gradient(#1b2331 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.tag-pos {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.tag-pos--neon {
+  background: var(--neon-soft);
+  color: var(--neon);
+  border: 1px dashed var(--line-neon);
+}
+
+.tag-pos--sky {
+  background: var(--sky-soft);
+  color: var(--sky);
+  border: 1px dashed rgba(56, 189, 248, 0.45);
+}
+
+.tag-pos--amber {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border: 1px dashed var(--line-amber);
+}
+
+.tag-pos--coral {
+  background: var(--coral-soft);
+  color: var(--coral);
+  border: 1px dashed var(--line-coral);
+}
+
+/* ================= RECEIPT TICKET CARD ================= */
 .receipt-ticket {
   background: rgba(16, 21, 29, 0.96);
   border-top: 2px dashed var(--line-neon);
@@ -411,9 +460,7 @@ document.addEventListener("keydown", (e) => {
   border-left: 4px solid var(--neon);
   border-radius: 11px;
   padding: 20px 22px;
-  transition:
-    border-color 0.16s ease,
-    transform 0.16s ease;
+  transition: border-color 0.16s ease, transform 0.16s ease;
   width: 100%;
   max-width: 480px;
   margin: 0 auto;
@@ -422,30 +469,21 @@ document.addEventListener("keydown", (e) => {
   gap: 16px;
 }
 
-.receipt-ticket.shake {
-  animation: receiptShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+.receipt-ticket--amber {
+  border-top-color: var(--line-amber);
+  border-right-color: var(--line-amber);
+  border-bottom-color: var(--line-amber);
+  border-left-color: var(--amber);
 }
 
-@keyframes receiptShake {
-  10%,
-  90% {
-    transform: translate3d(-2px, 0, 0);
-  }
-  20%,
-  80% {
-    transform: translate3d(3px, 0, 0);
-  }
-  30%,
-  50%,
-  70% {
-    transform: translate3d(-4px, 0, 0);
-  }
-  40%,
-  60% {
-    transform: translate3d(4px, 0, 0);
-  }
+.receipt-ticket--coral {
+  border-top-color: var(--line-coral);
+  border-right-color: var(--line-coral);
+  border-bottom-color: var(--line-coral);
+  border-left-color: var(--coral);
 }
 
+/* ================= BRAND HERO ================= */
 .receipt-brand-hero {
   background: var(--surface-elev);
   border: 1.5px dashed var(--line-neon);
@@ -524,6 +562,23 @@ document.addEventListener("keydown", (e) => {
   color: var(--amber);
 }
 
+/* ================= LOGIN RECEIPT TICKET ================= */
+.login-ticket-wrap {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.login-ticket {
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ================= PANEL HEAD ================= */
 .panel-head {
   display: flex;
   align-items: flex-start;
@@ -550,6 +605,7 @@ document.addEventListener("keydown", (e) => {
   color: var(--text-dim);
 }
 
+/* ================= ALERT BANNER ================= */
 .pos-alert-banner {
   display: none;
   padding: 11px 14px;
@@ -590,6 +646,7 @@ document.addEventListener("keydown", (e) => {
   margin-bottom: 2px;
 }
 
+/* ================= FORM FIELDS ================= */
 .pos-form {
   display: flex;
   flex-direction: column;
@@ -619,7 +676,8 @@ document.addEventListener("keydown", (e) => {
   text-underline-offset: 3px;
 }
 
-.pos-link-btn:hover {
+.pos-link-btn:hover,
+.pos-link-btn:focus-visible {
   color: #6ee79b;
 }
 
@@ -649,10 +707,9 @@ document.addEventListener("keydown", (e) => {
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
   font-weight: 600;
-  outline: none;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .pos-input--mono {
@@ -667,6 +724,15 @@ document.addEventListener("keydown", (e) => {
 .pos-input:focus {
   border-color: var(--neon);
   background: #0d1219;
+}
+
+.pos-input:focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: 2px;
+}
+
+.pos-input-wrap:focus-within .pos-input-icon {
+  color: var(--neon);
 }
 
 .pos-input.is-error {
@@ -709,6 +775,7 @@ document.addEventListener("keydown", (e) => {
   display: block;
 }
 
+/* ================= SHIFT SELECTOR ROW ================= */
 .pos-row-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -733,6 +800,7 @@ document.addEventListener("keydown", (e) => {
   border-color: var(--neon);
 }
 
+/* ================= CHECKBOX ================= */
 .pos-check-row {
   display: flex;
   align-items: center;
@@ -759,6 +827,7 @@ document.addEventListener("keydown", (e) => {
   cursor: pointer;
 }
 
+/* ================= BUTTONS ================= */
 .pos-btn {
   height: 42px;
   padding: 0 15px;
@@ -777,10 +846,7 @@ document.addEventListener("keydown", (e) => {
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  transition:
-    transform 0.12s ease,
-    border-color 0.14s ease,
-    background-color 0.14s ease;
+  transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease;
 }
 
 .pos-btn:hover:not(:disabled) {
@@ -788,18 +854,18 @@ document.addEventListener("keydown", (e) => {
   transform: translateY(-1px);
 }
 
-.pos-btn--neon {
+.pos-btn.pos-btn--neon {
   width: 100%;
-  background: var(--neon);
-  color: #07100a;
+  background-color: var(--neon) !important;
+  color: #07100a !important;
   border-style: solid;
   border-color: var(--neon);
   font-weight: 800;
   letter-spacing: 0.01em;
 }
 
-.pos-btn--neon:hover:not(:disabled) {
-  background: #6ee79b;
+.pos-btn.pos-btn--neon:hover:not(:disabled) {
+  background-color: #6ee79b !important;
   border-color: #6ee79b;
 }
 
@@ -819,9 +885,7 @@ document.addEventListener("keydown", (e) => {
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
-  transition:
-    border-color 0.14s ease,
-    color 0.14s ease;
+  transition: border-color 0.14s ease, color 0.14s ease;
 }
 
 .act-btn:hover {
@@ -829,6 +893,7 @@ document.addEventListener("keydown", (e) => {
   color: var(--neon);
 }
 
+/* ================= DEMO CREDENTIAL RECEIPT STRIP ================= */
 .demo-strip {
   background: var(--surface-elev);
   border: 1.5px dashed var(--line-amber);
@@ -864,6 +929,7 @@ document.addEventListener("keydown", (e) => {
   text-overflow: ellipsis;
 }
 
+/* ================= MODAL / BOTTOM SHEET (FORGOT PASSWORD) ================= */
 .pos-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -915,6 +981,7 @@ document.addEventListener("keydown", (e) => {
   margin-top: 16px;
 }
 
+/* ================= TOAST ================= */
 .pos-toast {
   position: fixed;
   right: 20px;
@@ -934,9 +1001,7 @@ document.addEventListener("keydown", (e) => {
   transform: translateY(130%);
   opacity: 0;
   pointer-events: none;
-  transition:
-    transform 0.2s ease,
-    opacity 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
 .pos-toast.show {
@@ -944,6 +1009,32 @@ document.addEventListener("keydown", (e) => {
   opacity: 1;
 }
 
+/* ================= SHAKE ANIMATION ================= */
+@keyframes receiptShake {
+  10%,
+  90% {
+    transform: translate3d(-2px, 0, 0);
+  }
+  20%,
+  80% {
+    transform: translate3d(3px, 0, 0);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  40%,
+  60% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+.receipt-ticket.shake {
+  animation: receiptShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* ================= RESPONSIVE BREAKPOINTS ================= */
 @media (max-width: 860px) {
   .pos-auth-shell {
     padding: calc(16px + var(--safe-top)) 14px calc(20px + var(--safe-bottom));
@@ -988,6 +1079,7 @@ document.addEventListener("keydown", (e) => {
   }
 }
 
+/* ================= UTILITIES ================= */
 .pos-skeleton {
   display: flex;
   flex-direction: column;

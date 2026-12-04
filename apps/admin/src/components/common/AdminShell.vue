@@ -3,6 +3,8 @@ import { ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useResponsiveShell } from '../../composables/useResponsiveShell';
 import { useKeyboardShortcuts } from '../../composables/useKeyboardShortcuts';
+import { logout } from '../../auth';
+import PosModalSheet from './PosModalSheet.vue';
 
 export interface NavItemConfig {
   key: string;
@@ -67,6 +69,20 @@ function navigateTo(to: string) {
 function toggleSide() {
   if (isMobile) openDrawer();
   else toggleSidebar();
+}
+
+const logoutMenuOpen = ref(false);
+const confirmDialogOpen = ref(false);
+
+async function openLogout() {
+  logoutMenuOpen.value = false;
+  confirmDialogOpen.value = true;
+}
+
+async function confirmLogout() {
+  confirmDialogOpen.value = false;
+  await logout();
+  router.push('/login');
 }
 </script>
 <template>
@@ -167,15 +183,6 @@ function toggleSide() {
         <b>DOP Mart • Small Money, Big Happy</b>
         <span>Auto-Rail &amp; Drawer đồng bộ</span>
       </div>
-
-      <!-- User info moved to bottom of sidebar -->
-      <div class="pos-sidebar-user">
-        <div class="pos-admin-avatar mono">{{ cashierName.charAt(0) }}</div>
-        <div class="pos-admin-meta">
-          <b>{{ cashierName }}</b>
-          <small class="mono">{{ cashierRole }}</small>
-        </div>
-      </div>
     </aside>
 
     <!-- Main Area -->
@@ -201,6 +208,34 @@ function toggleSide() {
               + Tạo đơn POS
             </button>
           </slot>
+
+          <!-- Cashier profile + logout menu (topbar, per design system) -->
+          <div
+            class="pos-cashier"
+            @click="logoutMenuOpen = !logoutMenuOpen"
+          >
+            <div class="pos-cashier-av mono">{{ cashierName.charAt(0) }}</div>
+            <div class="pos-cashier-meta">
+              <b>{{ cashierName }}</b>
+              <span class="mono">{{ cashierRole }}</span>
+            </div>
+            <span class="pos-cashier-arrow" :class="{ open: logoutMenuOpen }">▾</span>
+            <ul
+              v-if="logoutMenuOpen"
+              class="pos-logout-menu"
+              @click.self="logoutMenuOpen = false"
+            >
+              <li>
+                <button
+                  type="button"
+                  class="pos-logout-btn"
+                  @click.stop="openLogout"
+                >
+                  Đăng xuất
+                </button>
+              </li>
+            </ul>
+          </div>
         </div>
       </header>
 
@@ -226,6 +261,19 @@ function toggleSide() {
       </nav>
     </div>
   </div>
+
+  <!-- Logout confirmation dialog (PosModalSheet per design system) -->
+  <PosModalSheet
+    v-model:is-open="confirmDialogOpen"
+    title="Kết thúc phiên làm việc?"
+    width="340px"
+    tone="coral"
+    @confirm="confirmLogout"
+  >
+    <template #body>
+      <p class="pos-confirm-desc">Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?</p>
+    </template>
+  </PosModalSheet>
 </template>
 
 <style scoped>
@@ -260,12 +308,13 @@ function toggleSide() {
   height: 100vh;
   width: var(--sidebar-w);
   z-index: var(--z-sidebar);
-  transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+  transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
 }
 .pos-sidebar--rail {
   width: var(--sidebar-rail-w);
 }
-.pos-sidebar--rail:hover {
+.pos-sidebar--rail:hover,
+.pos-sidebar--rail:focus-visible {
   position: fixed;
   left: 0;
   top: 0;
@@ -408,28 +457,70 @@ function toggleSide() {
 }
 .pos-side-foot {
   margin-top: auto;
-  padding: 12px;
+  padding: 14px 12px 12px;
   border-radius: 9px;
   background: var(--surface-pos);
   border: 1.5px dashed var(--line-crisp);
   font-size: var(--fs-xs);
   color: var(--text-dim);
+  position: relative;
+}
+.pos-side-foot::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 70%;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--neon-soft) 0,
+    var(--neon-soft) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+  border-radius: 2px;
+  opacity: 0.55;
+  pointer-events: none;
 }
 .pos-side-foot b {
   display: block;
   color: var(--text-ink);
   margin-bottom: 2px;
 }
-.pos-sidebar-user {
-  padding: 12px;
-  border-radius: 9px;
-  background: var(--surface-pos);
-  border: 1.5px dashed var(--line-crisp);
+.pos-logout-btn {
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.pos-logout-btn:hover {
+  background: var(--surface-pill);
+  color: var(--coral);
+}
+
+/* Cashier profile in topbar (per design system) */
+.pos-cashier {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 8px;
+  background: var(--surface-pos);
+  border: 1.5px solid var(--line-crisp);
+  cursor: pointer;
 }
-.pos-admin-avatar {
+.pos-cashier-av {
   width: 28px;
   height: 28px;
   border-radius: 6px;
@@ -442,19 +533,45 @@ function toggleSide() {
   font-size: var(--fs-xs);
   font-family: var(--font-mono);
 }
-.pos-admin-meta {
+.pos-cashier-meta {
   line-height: 1.15;
 }
-.pos-admin-meta b {
+.pos-cashier-meta b {
   display: block;
   font-size: var(--fs-xs);
   color: var(--text-ink);
   line-height: 1.15;
 }
-.pos-admin-meta small {
+.pos-cashier-meta span {
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
+}
+.pos-cashier-arrow {
+  margin-left: 6px;
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+  transition: transform 0.14s ease;
+}
+.pos-cashier-arrow.open {
+  transform: rotate(180deg);
+}
+.pos-logout-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 150px;
+  background: var(--surface-elev);
+  border: 1.5px dashed var(--line-bright);
+  border-radius: 9px;
+  padding: 6px;
+  margin: 0;
+  list-style: none;
+  z-index: var(--z-overlay);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.pos-logout-menu li {
+  margin: 0;
 }
 .pos-main {
   min-width: 0;

@@ -85,8 +85,6 @@ function showToast(msg: string) {
   if (!el) return;
   el.textContent = msg;
   el.classList.add("show");
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
 }
 onMounted(load);
 </script>
@@ -164,7 +162,7 @@ onMounted(load);
               <button type="button" class="pos-mini-tab" :class="{ active: activeStatus === 'completed' }" data-status="completed" @click="activeStatus = 'completed'">Đã giao ({{ rows.filter(o => o.status === 'completed').length }})</button>
             </div>
           </div>
-          <div class="pos-table-wrap">
+          <div class="pos-table-wrap" style="overflow-x: auto">
             <table class="pos-table">
               <thead>
                 <tr>
@@ -245,7 +243,8 @@ onMounted(load);
 
 <style scoped>
 /* Orders row hover enhancement */
-.receipt-ticket--clickable:hover {
+.receipt-ticket--clickable:hover,
+.receipt-ticket--clickable:focus-visible {
   transform: translateY(-2px);
   border-top-color: var(--line-neon-hover);
   border-right-color: var(--line-neon-hover);
@@ -307,5 +306,16 @@ onMounted(load);
     transition-duration: 0.08s !important;
     transition-delay: 0s !important;
   }
+}
+
+.pos-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--surface-pos);
+}
+
+.pos-toast {
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 </style>

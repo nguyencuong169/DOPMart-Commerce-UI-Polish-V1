@@ -2,7 +2,7 @@
 import { ref, onMounted, onUnmounted, useSlots } from 'vue';
 import type { TicketTone } from '../../types/admin';
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     isOpen?: boolean;
     title?: string;
@@ -23,14 +23,6 @@ const emit = defineEmits<{
   (e: 'update:isOpen', val: boolean): void;
   (e: 'confirm'): void;
   (e: 'cancel'): void;
-}>();
-
-const props = defineProps<{
-  isOpen?: boolean;
-  title?: string;
-  width?: string;
-  tone?: TicketTone;
-  footerActions?: boolean;
 }>();
 
 const slots = useSlots();

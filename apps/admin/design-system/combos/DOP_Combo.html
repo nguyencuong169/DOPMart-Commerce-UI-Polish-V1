@@ -1,0 +1,3072 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>DOP Mart Admin — Quản lý Khuyến mãi &amp; Combo (Cyber POS Receipt)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%234ADE80'/%3E%3Ctext x='50' y='71' font-family='monospace' font-weight='900' font-size='60' fill='%2307100A' text-anchor='middle'%3ED%3C/text%3E%3C/svg%3E">
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --bg-pos: #090C10;
+    --surface-pos: #10151D;
+    --surface-elev: #151C27;
+    --surface-pill: #1A2331;
+
+    --line-crisp: #2A3546;
+    --line-bright: #3F4E66;
+    --line-neon: rgba(74, 222, 128, 0.45);
+    --line-amber: rgba(251, 191, 36, 0.48);
+    --line-coral: rgba(255, 107, 87, 0.48);
+
+    --text-ink: #FFFFFF;
+    --text-sub: #D6DFEE;
+    --text-dim: #9AA7BD;
+
+    --neon: #4ADE80;
+    --neon-soft: rgba(74, 222, 128, 0.14);
+    --amber: #FBBF24;
+    --amber-soft: rgba(251, 191, 36, 0.15);
+    --coral: #FF6B57;
+    --coral-soft: rgba(255, 107, 87, 0.15);
+    --sky: #38BDF8;
+    --sky-soft: rgba(56, 189, 248, 0.15);
+
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+    --fs-2xl: 24px;
+    --fs-xl: 22px;
+    --fs-lg: 15px;
+    --fs-md: 14px;
+    --fs-sm: 13px;
+    --fs-xs: 12px;
+    --fs-2xs: 11px;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    width: 100%;
+    max-width: 100%;
+    background-color: var(--bg-pos);
+    background-image: radial-gradient(#1B2331 1px, transparent 1px);
+    background-size: 18px 18px;
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-md);
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .pos-shell {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    width: 100%;
+    min-height: 100vh;
+    transition: grid-template-columns 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pos-shell.sidebar-auto-collapsed,
+  .pos-shell.sidebar-manual-collapsed {
+    grid-template-columns: 74px minmax(0, 1fr);
+  }
+
+  .pos-sidebar {
+    background: rgba(12, 16, 23, 0.96);
+    border-right: 1.5px dashed var(--line-bright);
+    padding: 18px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    z-index: 30;
+    transition: width 0.22s ease, padding 0.22s ease;
+  }
+
+  .pos-shell.sidebar-auto-collapsed .pos-sidebar,
+  .pos-shell.sidebar-manual-collapsed .pos-sidebar {
+    padding: 18px 10px;
+    align-items: center;
+  }
+
+  .pos-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--surface-pos);
+    border: 1.5px dashed var(--line-crisp);
+    width: 100%;
+    min-width: 0;
+    cursor: pointer;
+    color: var(--text-ink);
+    text-align: left;
+    transition: border-color 0.14s ease, transform 0.12s ease;
+  }
+
+  .pos-brand:hover {
+    border-color: var(--neon);
+    transform: translateY(-1px);
+  }
+
+  .pos-brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--neon);
+    color: #07100A;
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .pos-brand-text {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .pos-brand-text b {
+    display: block;
+    font-size: var(--fs-md);
+    font-weight: 800;
+    color: var(--text-ink);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .pos-brand-text small {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--neon);
+    white-space: nowrap;
+  }
+
+  .pos-shell.sidebar-auto-collapsed .pos-brand,
+  .pos-shell.sidebar-manual-collapsed .pos-brand {
+    justify-content: center;
+    padding: 8px 6px;
+  }
+
+  .pos-shell.sidebar-auto-collapsed .pos-brand-text,
+  .pos-shell.sidebar-auto-collapsed .pos-nav-label,
+  .pos-shell.sidebar-auto-collapsed .pos-nav-badge,
+  .pos-shell.sidebar-auto-collapsed .pos-sidebar-foot,
+  .pos-shell.sidebar-auto-collapsed .pos-sidebar-user,
+  .pos-shell.sidebar-manual-collapsed .pos-brand-text,
+  .pos-shell.sidebar-manual-collapsed .pos-nav-label,
+  .pos-shell.sidebar-manual-collapsed .pos-nav-badge,
+  .pos-shell.sidebar-manual-collapsed .pos-sidebar-foot,
+  .pos-shell.sidebar-manual-collapsed .pos-sidebar-user {
+    display: none;
+  }
+
+  .pos-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+  }
+
+  .pos-nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 11px;
+    border-radius: 9px;
+    text-decoration: none;
+    color: var(--text-sub);
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    border: 1.5px dashed transparent;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    white-space: nowrap;
+  }
+
+  .pos-shell.sidebar-auto-collapsed .pos-nav a,
+  .pos-shell.sidebar-manual-collapsed .pos-nav a {
+    justify-content: center;
+    padding: 10px;
+  }
+
+  .pos-nav a svg {
+    width: 17px;
+    height: 17px;
+    stroke-width: 2.2;
+    flex-shrink: 0;
+    color: var(--text-dim);
+  }
+
+  .pos-nav a:hover {
+    background: var(--surface-pos);
+    color: var(--text-ink);
+    border-color: var(--line-crisp);
+  }
+
+  .pos-nav a.active {
+    background: var(--surface-elev);
+    color: var(--neon);
+    border-style: solid;
+    border-color: var(--line-neon);
+  }
+
+  .pos-nav a.active svg {
+    color: var(--neon);
+  }
+
+  .pos-nav-badge {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--neon-soft);
+    color: var(--neon);
+    border: 1px dashed var(--line-neon);
+  }
+
+  .pos-sidebar-foot {
+    margin-top: auto;
+    padding: 11px 12px;
+    border-radius: 10px;
+    background: var(--surface-pos);
+    border: 1.5px dashed var(--line-crisp);
+    font-size: var(--fs-xs);
+    color: var(--text-dim);
+    width: 100%;
+  }
+
+  .pos-sidebar-foot b {
+    display: block;
+    color: var(--text-ink);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    margin-bottom: 2px;
+  }
+
+  .pos-sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--surface-elev);
+    border: 1.5px dashed var(--line-bright);
+    width: 100%;
+  }
+
+  .pos-main {
+    min-width: 0;
+    width: 100%;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pos-btn {
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 8px;
+    border: 1.5px dashed var(--line-bright);
+    background: var(--surface-elev);
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease;
+  }
+
+  .pos-btn:hover {
+    border-color: var(--neon);
+    transform: translateY(-1px);
+  }
+
+  .pos-btn--neon {
+    background: var(--neon);
+    color: #07100A;
+    border-style: solid;
+    border-color: var(--neon);
+    font-weight: 800;
+  }
+
+  .pos-btn--neon:hover {
+    background: #6EE79B;
+    border-color: #6EE79B;
+  }
+
+  .pos-btn--amber {
+    background: var(--amber);
+    color: #090C10;
+    border-style: solid;
+    border-color: var(--amber);
+    font-weight: 800;
+  }
+
+  .pos-btn--amber:hover {
+    background: #FCD34D;
+    border-color: #FCD34D;
+  }
+
+  .pos-admin-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    background: var(--surface-pill);
+    border: 1px solid var(--line-neon);
+    color: var(--neon);
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .pos-admin-meta {
+    line-height: 1.25;
+  }
+
+  .pos-admin-meta b {
+    display: block;
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    color: var(--text-ink);
+  }
+
+  .pos-admin-meta small {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: var(--text-dim);
+  }
+
+  .pos-workspace {
+    width: 100%;
+    flex: 1;
+    padding: 20px 24px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .pos-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .pos-head-row h1 {
+    margin: 0;
+    font-size: var(--fs-2xl);
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--text-ink);
+  }
+
+  .pos-head-row p {
+    margin: 2px 0 0;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-sub);
+  }
+
+  .pos-header-search {
+    position: relative;
+    flex: 1 1 260px;
+    min-width: 220px;
+    max-width: 360px;
+  }
+
+  .pos-header-search svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 15px;
+    height: 15px;
+    color: var(--text-dim);
+    pointer-events: none;
+  }
+
+  .pos-search {
+    width: 100%;
+    height: 36px;
+    background: var(--surface-pos);
+    border: 1.5px solid var(--line-crisp);
+    border-radius: 9px;
+    padding: 0 38px 0 35px;
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .pos-search::placeholder {
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .pos-search:focus {
+    border-color: var(--neon);
+  }
+
+  .pos-kbd {
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--surface-pill);
+    color: var(--text-sub);
+    border: 1px dashed var(--line-bright);
+    pointer-events: none;
+  }
+
+  .pos-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .pos-period-group {
+    display: inline-flex;
+    background: var(--surface-pos);
+    border: 1.5px dashed var(--line-bright);
+    border-radius: 9px;
+    padding: 3px;
+    gap: 3px;
+  }
+
+  .pos-period-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .pos-period-btn.active {
+    background: var(--neon);
+    color: #07100A;
+    font-weight: 800;
+  }
+
+  /* Module Switcher: Mã giảm giá & Sự kiện vs Gói Combo POS */
+  .module-switch-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .module-tabs {
+    display: inline-flex;
+    background: var(--surface-pos);
+    border: 1.5px dashed var(--line-neon);
+    border-radius: 10px;
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .module-tab-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-sub);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    padding: 8px 14px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.14s ease;
+  }
+
+  .module-tab-btn.active {
+    background: var(--neon);
+    color: #07100A;
+  }
+
+  .module-tab-btn .m-pill {
+    font-size: var(--fs-2xs);
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(9, 12, 16, 0.22);
+    color: inherit;
+  }
+
+  .receipt-ticket {
+    background: rgba(16, 21, 29, 0.96);
+    border-top: 1.5px dashed var(--line-neon);
+    border-right: 1.5px dashed var(--line-neon);
+    border-bottom: 1.5px dashed var(--line-neon);
+    border-left: 4px solid var(--neon);
+    border-radius: 11px;
+    padding: 16px 18px;
+    transition: border-color 0.16s ease, transform 0.16s ease;
+  }
+
+  .receipt-ticket:hover {
+    border-top-color: var(--neon);
+    border-right-color: var(--neon);
+    border-bottom-color: var(--neon);
+  }
+
+  .receipt-ticket--amber {
+    border-top-color: var(--line-amber);
+    border-right-color: var(--line-amber);
+    border-bottom-color: var(--line-amber);
+    border-left-color: var(--amber);
+  }
+
+  .receipt-ticket--amber:hover {
+    border-top-color: var(--amber);
+    border-right-color: var(--amber);
+    border-bottom-color: var(--amber);
+  }
+
+  .receipt-ticket--full-height {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 440px;
+  }
+
+  .pos-alert-bar {
+    background: rgba(251, 191, 36, 0.09);
+    border-top: 1.5px dashed var(--line-amber);
+    border-right: 1.5px dashed var(--line-amber);
+    border-bottom: 1.5px dashed var(--line-amber);
+    border-left: 4px solid var(--amber);
+    border-radius: 10px;
+    padding: 11px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-sub);
+  }
+
+  .pos-alert-bar b {
+    color: var(--text-ink);
+    font-weight: 800;
+  }
+
+  .pos-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    width: 100%;
+  }
+
+  .kpi-code {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .kpi-title {
+    margin: 5px 0 6px;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text-sub);
+  }
+
+  .kpi-num {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xl);
+    font-weight: 800;
+    color: var(--text-ink);
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+  }
+
+  .kpi-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line-crisp);
+    font-size: var(--fs-xs);
+  }
+
+  .tag-pos {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .tag-pos--neon {
+    background: var(--neon-soft);
+    color: var(--neon);
+    border: 1px dashed var(--line-neon);
+  }
+
+  .tag-pos--amber {
+    background: var(--amber-soft);
+    color: var(--amber);
+    border: 1px dashed var(--line-amber);
+  }
+
+  .tag-pos--coral {
+    background: var(--coral-soft);
+    color: var(--coral);
+    border: 1px dashed var(--line-coral);
+  }
+
+  .tag-pos--sky {
+    background: var(--sky-soft);
+    color: var(--sky);
+    border: 1px dashed rgba(56, 189, 248, 0.45);
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    border-bottom: 1.5px dashed var(--line-crisp);
+    flex-wrap: wrap;
+  }
+
+  .panel-head h2 {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-lg);
+    font-weight: 800;
+    color: var(--text-ink);
+    letter-spacing: 0.02em;
+  }
+
+  .panel-head p {
+    margin: 2px 0 0;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--text-dim);
+  }
+
+  .filter-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .pos-mini-tabs {
+    display: inline-flex;
+    background: var(--bg-pos);
+    border: 1.5px dashed var(--line-crisp);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+
+  .pos-mini-tab {
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .pos-mini-tab.active {
+    background: var(--surface-pill);
+    color: var(--neon);
+  }
+
+  .pos-filter-select {
+    height: 33px;
+    background: var(--bg-pos);
+    border: 1.5px dashed var(--line-bright);
+    border-radius: 8px;
+    padding: 0 10px;
+    color: var(--text-ink);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    outline: none;
+  }
+
+  .pos-filter-select:focus {
+    border-color: var(--neon);
+  }
+
+  .pos-table-wrap {
+    width: 100%;
+    flex: 1;
+    overflow-x: auto;
+  }
+
+  .pos-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+  }
+
+  .pos-table th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    padding: 0 10px 10px;
+    border-bottom: 1.5px dashed var(--line-crisp);
+    white-space: nowrap;
+  }
+
+  .pos-table td {
+    padding: 11px 10px;
+    border-bottom: 1px dashed var(--line-crisp);
+    color: var(--text-sub);
+    font-weight: 600;
+    vertical-align: middle;
+  }
+
+  .pos-table tbody tr {
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+  }
+
+  .pos-table tbody tr:hover {
+    background: rgba(74, 222, 128, 0.04);
+  }
+
+  .promo-box {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 190px;
+  }
+
+  .promo-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 9px;
+    background: var(--surface-elev);
+    border: 1.5px dashed var(--line-bright);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--neon);
+    flex-shrink: 0;
+  }
+
+  .promo-title {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text-ink);
+  }
+
+  .promo-meta {
+    font-size: var(--fs-xs);
+    color: var(--text-dim);
+  }
+
+  .combo-item-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    padding: 2px 7px;
+    margin: 2px 4px 2px 0;
+    border-radius: 5px;
+    background: var(--surface-elev);
+    border: 1px dashed var(--line-bright);
+    color: var(--text-sub);
+  }
+
+  .quota-wrap {
+    min-width: 118px;
+  }
+
+  .quota-top {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    color: var(--text-sub);
+    margin-bottom: 4px;
+  }
+
+  .quota-meter {
+    height: 6px;
+    border-radius: 4px;
+    background: var(--bg-pos);
+    border: 1px dashed var(--line-crisp);
+    overflow: hidden;
+  }
+
+  .quota-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--neon);
+  }
+
+  .act-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .act-btn {
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1.5px dashed var(--line-bright);
+    background: var(--surface-pill);
+    color: var(--text-ink);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .act-btn:hover {
+    border-color: var(--neon);
+    color: var(--neon);
+  }
+
+  .act-btn--go {
+    background: var(--neon);
+    color: #07100A;
+    border-style: solid;
+    border-color: var(--neon);
+  }
+
+  .act-btn--go:hover {
+    background: #6EE79B;
+    color: #07100A;
+  }
+
+  .table-foot-summary {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1.5px dashed var(--line-crisp);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    color: var(--text-dim);
+    flex-wrap: wrap;
+  }
+
+  .mobile-cards-list {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .m-promo-card {
+    background: var(--surface-elev);
+    border-top: 1.5px dashed var(--line-bright);
+    border-right: 1.5px dashed var(--line-bright);
+    border-bottom: 1.5px dashed var(--line-bright);
+    border-left: 4px solid var(--neon);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .m-promo-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .m-promo-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line-crisp);
+  }
+
+  .pos-bottom-nav {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    background: rgba(10, 14, 20, 0.98);
+    border-top: 1.5px dashed var(--line-neon);
+    padding: 6px 8px calc(6px + var(--safe-bottom));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px;
+  }
+
+  .pos-bnav-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--font-sans);
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 2px;
+    border-radius: 8px;
+    cursor: pointer;
+    min-height: 44px;
+  }
+
+  .pos-bnav-btn svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.2;
+  }
+
+  .pos-bnav-btn.active {
+    color: var(--neon);
+    background: var(--neon-soft);
+  }
+
+  .pos-bnav-fab {
+    background: var(--neon);
+    color: #07100A;
+    font-family: var(--font-mono);
+    font-weight: 800;
+    border-radius: 11px;
+    min-height: 44px;
+  }
+
+  .pos-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(4, 6, 9, 0.78);
+    display: none;
+    justify-content: flex-end;
+  }
+
+  .pos-drawer-backdrop.open {
+    display: flex;
+  }
+
+  .pos-right-panel {
+    width: 100%;
+    max-width: 490px;
+    height: 100%;
+    background: var(--surface-pos);
+    border-top: 1.5px dashed var(--line-neon);
+    border-bottom: 1.5px dashed var(--line-neon);
+    border-right: 1.5px dashed var(--line-neon);
+    border-left: 4px solid var(--neon);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pos-drawer-backdrop.open .pos-right-panel {
+    transform: translateX(0);
+  }
+
+  .pos-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    border-bottom: 1.5px dashed var(--line-crisp);
+  }
+
+  .pos-panel-head h3 {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-lg);
+    font-weight: 800;
+    color: var(--neon);
+  }
+
+  .pos-panel-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .pos-modal-kv {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 0;
+    border-bottom: 1px dashed var(--line-crisp);
+    font-size: var(--fs-sm);
+  }
+
+  .pos-modal-kv span {
+    color: var(--text-dim);
+  }
+
+  .pos-modal-kv b {
+    color: var(--text-ink);
+    text-align: right;
+  }
+
+  .thermal-paper-wrap {
+    margin-top: 8px;
+    padding: 0 2px;
+  }
+
+  .receipt-80mm {
+    position: relative;
+    background: #F8FAFC;
+    color: #0F172A;
+    padding: 22px 18px 24px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    border-left: 1px solid #CBD5E1;
+    border-right: 1px solid #CBD5E1;
+  }
+
+  .receipt-80mm::before,
+  .receipt-80mm::after {
+    content: "";
+    position: absolute;
+    left: -1px;
+    right: -1px;
+    height: 7px;
+    background-size: 12px 7px;
+    background-repeat: repeat-x;
+  }
+
+  .receipt-80mm::before {
+    top: -7px;
+    background-image: linear-gradient(135deg, transparent 50%, #F8FAFC 50%),
+                      linear-gradient(225deg, transparent 50%, #F8FAFC 50%);
+    background-position: 0 0, 6px 0;
+  }
+
+  .receipt-80mm::after {
+    bottom: -7px;
+    background-image: linear-gradient(45deg, transparent 50%, #F8FAFC 50%),
+                      linear-gradient(315deg, transparent 50%, #F8FAFC 50%);
+    background-position: 0 0, 6px 0;
+  }
+
+  .r80-store-head {
+    text-align: center;
+    padding-bottom: 12px;
+    border-bottom: 1.5px dashed #64748B;
+  }
+
+  .r80-logo-badge {
+    display: inline-block;
+    background: #0F172A;
+    color: #4ADE80;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    padding: 3px 10px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+  }
+
+  .r80-store-sub {
+    font-size: 10px;
+    color: #334155;
+    font-weight: 700;
+  }
+
+  .r80-title {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: #090C10;
+    margin: 12px 0 8px;
+  }
+
+  .r80-meta-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px 0 10px;
+    margin-bottom: 6px;
+    border-bottom: 1px dashed #94A3B8;
+    font-size: 11px;
+    color: #1E293B;
+  }
+
+  .r80-meta-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .r80-status-stamp {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 10px 0 8px;
+    padding: 7px 10px;
+    border-radius: 5px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    border: 1.5px dashed currentColor;
+  }
+
+  .r80-status-stamp--wait { color: #92400E; background: rgba(251, 191, 36, 0.16); }
+  .r80-status-stamp--go { color: #075985; background: rgba(56, 189, 248, 0.16); }
+  .r80-status-stamp--done { color: #166534; background: rgba(74, 222, 128, 0.18); }
+
+  .r80-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px dotted #CBD5E1;
+  }
+
+  .r80-grand-total {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    margin: 10px 0 12px;
+    border-top: 1.5px solid #0F172A;
+    border-bottom: 1.5px solid #0F172A;
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  .r80-foot-note {
+    text-align: center;
+    padding-top: 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #0F172A;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .pos-field {
+    margin-bottom: 4px;
+  }
+
+  .pos-field label {
+    display: block;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--text-sub);
+    margin-bottom: 5px;
+  }
+
+  .pos-input {
+    width: 100%;
+    background: var(--bg-pos);
+    border: 1.5px solid var(--line-crisp);
+    border-radius: 8px;
+    padding: 9px 11px;
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    outline: none;
+  }
+
+  .pos-input:focus {
+    border-color: var(--neon);
+  }
+
+  .combo-builder-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    background: rgba(9, 12, 16, 0.65);
+    border: 1.5px dashed var(--line-bright);
+    border-radius: 9px;
+    padding: 10px;
+  }
+
+  .combo-builder-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 68px;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: var(--surface-elev);
+    border: 1px dashed var(--line-crisp);
+    font-size: var(--fs-xs);
+  }
+
+  .combo-builder-row input[type="checkbox"] {
+    accent-color: var(--neon);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  .combo-qty-input {
+    width: 100%;
+    height: 28px;
+    background: var(--bg-pos);
+    border: 1px solid var(--line-bright);
+    border-radius: 6px;
+    color: var(--text-ink);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    text-align: center;
+  }
+
+  .sku-logic-box {
+    background: rgba(9, 12, 16, 0.78);
+    border: 1.5px dashed var(--line-neon);
+    border-radius: 9px;
+    padding: 11px 12px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: var(--text-sub);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    line-height: 1.5;
+  }
+
+  .sku-logic-box b {
+    color: var(--neon);
+    font-weight: 800;
+  }
+
+  .sku-logic-box.warn {
+    border-color: var(--line-coral);
+  }
+
+  .sku-logic-box.warn b {
+    color: var(--coral);
+  }
+
+  .pos-panel-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 14px;
+    margin-top: 16px;
+    border-top: 1.5px dashed var(--line-crisp);
+  }
+
+  .pos-toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 80;
+    background: var(--surface-elev);
+    color: var(--neon);
+    border-top: 1.5px dashed var(--line-neon);
+    border-right: 1.5px dashed var(--line-neon);
+    border-bottom: 1.5px dashed var(--line-neon);
+    border-left: 4px solid var(--neon);
+    border-radius: 9px;
+    padding: 10px 14px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    font-weight: 800;
+    transform: translateY(130%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+
+  .pos-toast.show {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  @media (max-width: 860px) {
+    .pos-shell,
+    .pos-shell.sidebar-auto-collapsed,
+    .pos-shell.sidebar-manual-collapsed {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .pos-sidebar {
+      display: none;
+    }
+    .pos-workspace {
+      padding: 14px 14px calc(78px + var(--safe-bottom));
+      gap: 14px;
+    }
+    .pos-header-search {
+      max-width: 100%;
+      flex: 1 1 100%;
+    }
+    .receipt-ticket--full-height {
+      min-height: 0;
+    }
+    .pos-kpis {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      gap: 10px;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .pos-kpis::-webkit-scrollbar {
+      display: none;
+    }
+    .pos-kpis .receipt-ticket {
+      flex: 0 0 74%;
+      scroll-snap-align: start;
+    }
+    .pos-table-wrap {
+      display: none;
+    }
+    .mobile-cards-list {
+      display: flex;
+    }
+    .pos-bottom-nav {
+      display: grid;
+    }
+    .pos-drawer-backdrop {
+      align-items: flex-end;
+    }
+    .pos-right-panel {
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      max-height: 88vh;
+      border-left-width: 1.5px;
+      border-left-style: dashed;
+      border-top: 4px solid var(--neon);
+      border-radius: 16px 16px 0 0;
+      padding-bottom: calc(20px + var(--safe-bottom));
+      transform: translateY(100%);
+    }
+    .pos-drawer-backdrop.open .pos-right-panel {
+      transform: translateY(0);
+    }
+    .pos-toast {
+      left: 14px;
+      right: 14px;
+      bottom: calc(68px + var(--safe-bottom));
+      text-align: center;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .pos-kpis .receipt-ticket {
+      flex: 0 0 84%;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="pos-shell" id="posShell">
+  <aside class="pos-sidebar" id="posSidebar" aria-label="Điều hướng trạm POS">
+    <button type="button" class="pos-brand" id="sidebarToggleBtn" title="Đóng / mở menu trái" aria-label="Đóng hoặc mở menu trái">
+      <span class="pos-brand-mark">D</span>
+      <span class="pos-brand-text">
+        <b>DOP MART</b>
+        <small>POS_01 // 80MM</small>
+      </span>
+    </button>
+
+    <nav class="pos-nav" id="sideNav">
+      <a href="#" data-nav="Tổng quan" title="Tổng quan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span class="pos-nav-label">Tổng quan</span>
+      </a>
+      <a href="#" data-nav="Sản phẩm & Kho hàng" title="Sản phẩm & Kho hàng">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        <span class="pos-nav-label">Sản phẩm &amp; Kho hàng</span>
+        <span class="pos-nav-badge" style="background:var(--amber-soft);color:var(--amber);border-color:var(--line-amber);">4</span>
+      </a>
+      <a href="#" data-nav="Đơn hàng" title="Đơn hàng">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span class="pos-nav-label">Đơn hàng</span>
+      </a>
+      <a href="#promoSection" class="active" data-nav="Khuyến mãi & Combo" title="Khuyến mãi & Combo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        <span class="pos-nav-label">Khuyến mãi &amp; Combo</span>
+        <span class="pos-nav-badge" id="sidePromoBadge">8</span>
+      </a>
+      <a href="#" data-nav="Báo cáo" title="Báo cáo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span class="pos-nav-label">Báo cáo</span>
+      </a>
+    </nav>
+
+    <div class="pos-sidebar-foot">
+      <b>Small Money, Big Happy</b>
+      <span>Quầy POS_01 • Đang trực ca</span>
+    </div>
+    <div class="pos-sidebar-user">
+      <div class="pos-admin-avatar">C</div>
+      <div class="pos-admin-meta">
+        <b>Cường</b>
+        <small>ADMIN_01 • POS_01</small>
+      </div>
+    </div>
+  </aside>
+
+  <div class="pos-main">
+    <main class="pos-workspace">
+      <div class="pos-head-row">
+        <div>
+          <h1>DOP Mart • Khuyến mãi &amp; Gói Combo</h1>
+          <p>Quản lý mã lễ hội, thành viên mới &amp; đóng gói Combo giảm giá từng món <b>POS_01 (80MM)</b></p>
+        </div>
+
+        <div class="pos-header-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" class="pos-search" id="posSearch" placeholder="Tìm mã voucher, tên combo, sản phẩm trong combo…">
+          <span class="pos-kbd">/</span>
+        </div>
+
+        <div class="pos-head-actions">
+          <div class="pos-period-group" id="periodGroup">
+            <button type="button" class="pos-period-btn active" data-period="today">Hôm nay</button>
+            <button type="button" class="pos-period-btn" data-period="week">7 ngày</button>
+            <button type="button" class="pos-period-btn" data-period="month">Tháng 12</button>
+          </div>
+          <button type="button" class="pos-btn" onclick="openPromoSimulator()">Mô phỏng Bill</button>
+          <button type="button" class="pos-btn pos-btn--amber" onclick="openCreateComboPanel()">+ Tạo Combo</button>
+          <button type="button" class="pos-btn pos-btn--neon" onclick="openCreatePromoPanel()">+ Tạo Voucher</button>
+        </div>
+      </div>
+
+      <!-- Chuyển đổi nhanh giữa Voucher Sự kiện & Gói Combo POS -->
+      <div class="module-switch-bar">
+        <div class="module-tabs" id="moduleTabs">
+          <button type="button" class="module-tab-btn active" data-mod="vouchers" onclick="switchWorkspaceModule('vouchers')">
+            <span>MÃ GIẢM GIÁ &amp; LỄ HỘI</span>
+            <span class="m-pill" id="modCountVouchers">7</span>
+          </button>
+          <button type="button" class="module-tab-btn" data-mod="combos" onclick="switchWorkspaceModule('combos')">
+            <span>GÓI COMBO POS (NHÓM SP)</span>
+            <span class="m-pill" id="modCountCombos">3</span>
+          </button>
+        </div>
+        <span class="tag-pos tag-pos--sky">PRO-RATA PRICING // PHÂN BỔ GIẢM GIÁ TỪNG MÓN</span>
+      </div>
+
+      <div class="pos-alert-bar" id="alertBar">
+        <span><b>Logic Combo &amp; Khuyến mãi:</b> Gói Combo phân bổ tiền giảm theo tỷ trọng giá từng SKU để trừ kho &amp; in bill <b>80mm</b> chuẩn xác • Tự bật/tắt theo khung giờ <b>Available</b>.</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="act-btn act-btn--go" onclick="switchWorkspaceModule('combos');openComboReceipt('CMB-SANG-01')">Xem bill Combo mẫu</button>
+          <button type="button" class="act-btn" onclick="openCreateComboPanel()">Đóng gói Combo mới</button>
+        </div>
+      </div>
+
+      <section class="pos-kpis" aria-label="Chỉ số khuyến mãi & combo">
+        <div class="receipt-ticket" style="cursor:pointer;" onclick="openRightDetail('Doanh thu gộp vs Doanh thu thuần', {'Doanh thu gộp (trước KM & Combo)': '15.520.000đ', 'Tổng chiết khấu KM & Combo': document.getElementById('kpiDiscountTotal').textContent, 'Doanh thu thuần (thực thu)': document.getElementById('kpiNetRev').textContent})">
+          <div class="kpi-code"><span>PRM_01 // NET_REV</span><span>ACCOUNTING</span></div>
+          <div class="kpi-title">Doanh thu thuần sau KM &amp; Combo</div>
+          <div class="kpi-num" id="kpiNetRev">12.570.000đ</div>
+          <div class="kpi-foot">
+            <span class="tag-pos tag-pos--neon">Gộp 15.520.000đ</span>
+            <span style="color:var(--text-dim);">Công thức ›</span>
+          </div>
+        </div>
+
+        <div class="receipt-ticket receipt-ticket--amber" style="cursor:pointer;" onclick="switchWorkspaceModule('combos')">
+          <div class="kpi-code"><span>PRM_02 // COMBO_LIVE</span><span style="color:var(--amber);">BUNDLE</span></div>
+          <div class="kpi-title">Gói Combo đang mở bán</div>
+          <div class="kpi-num" id="kpiComboStats">3 gói • 49 suất</div>
+          <div class="kpi-foot">
+            <span class="tag-pos tag-pos--amber">Tự khóa khi hết 1 SKU</span>
+            <span style="color:var(--text-dim);">Mở tab Combo ›</span>
+          </div>
+        </div>
+
+        <div class="receipt-ticket" style="cursor:pointer;" onclick="openPromoSimulator()">
+          <div class="kpi-code"><span>PRM_03 // SAVED</span><span>80MM</span></div>
+          <div class="kpi-title">Tổng chiết khấu đã cấp</div>
+          <div class="kpi-num" id="kpiDiscountTotal">2.950.000đ</div>
+          <div class="kpi-foot">
+            <span class="tag-pos tag-pos--sky">Voucher + Combo Pro-rata</span>
+            <span style="color:var(--text-dim);">Mô phỏng ›</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 1: DANH SÁCH VOUCHER & SỰ KIỆN -->
+      <section class="receipt-ticket receipt-ticket--full-height" id="promoSection">
+        <div class="panel-head">
+          <div>
+            <h2>[DANH_SACH_CHUONG_TRINH_KHUYEN_MAI]</h2>
+            <p>Hỗ trợ Lễ hội (Start–End), Thành viên mới đơn đầu, Theo số lượng &amp; Theo sản phẩm SKU</p>
+          </div>
+          <span class="tag-pos tag-pos--neon" id="visiblePromoBadge">HIỂN THỊ 7 / 7 MÃ</span>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="pos-mini-tabs" id="promoStatusTabs">
+            <button type="button" class="pos-mini-tab active" data-pstatus="all">Tất cả (<span id="pcnt-all">7</span>)</button>
+            <button type="button" class="pos-mini-tab" data-pstatus="active">Đang chạy (<span id="pcnt-active">5</span>)</button>
+            <button type="button" class="pos-mini-tab" data-pstatus="scheduled">Sắp diễn ra (<span id="pcnt-scheduled">1</span>)</button>
+            <button type="button" class="pos-mini-tab" data-pstatus="paused">Tạm dừng (<span id="pcnt-paused">1</span>)</button>
+          </div>
+
+          <select id="promoTypeFilter" class="pos-filter-select" aria-label="Lọc kịch bản khuyến mãi">
+            <option value="all">Kịch bản: Tất cả</option>
+            <option value="Lễ hội / Sự kiện">Lễ hội / Sự kiện (Xmas, Tết, Valentine)</option>
+            <option value="Thành viên mới">Thành viên mới (Đơn đầu)</option>
+            <option value="Theo số lượng">Theo số lượng mua</option>
+            <option value="Theo sản phẩm">Theo sản phẩm (SKU)</option>
+          </select>
+        </div>
+
+        <div class="pos-table-wrap">
+          <table class="pos-table" id="promoTable">
+            <thead>
+              <tr>
+                <th>Mã &amp; Sự kiện</th>
+                <th>Chương trình &amp; Phạm vi</th>
+                <th>Mức giảm &amp; Điều kiện</th>
+                <th>Hiệu lực (Start – End)</th>
+                <th>Lượt dùng</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="promoBody"></tbody>
+          </table>
+        </div>
+
+        <div class="mobile-cards-list" id="mobilePromoList"></div>
+
+        <div class="table-foot-summary">
+          <span id="footPromoSummary">Doanh thu thuần = Doanh thu gộp − Chiết khấu KM • In tách dòng trên biên lai 80mm</span>
+          <span style="color:var(--neon);">TỔNG CHIẾT KHẤU VOUCHER: <b id="footPromoTotal">2.630.000đ</b></span>
+        </div>
+      </section>
+
+      <!-- VIEW 2: DANH SÁCH GÓI COMBO POS -->
+      <section class="receipt-ticket receipt-ticket--amber receipt-ticket--full-height" id="comboSection" style="display:none;">
+        <div class="panel-head">
+          <div>
+            <h2>[DANH_SACH_GOI_COMBO_SAN_PHAM_POS]</h2>
+            <p>Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món • Khung giờ Available &amp; Tồn kho khả dụng</p>
+          </div>
+          <span class="tag-pos tag-pos--amber" id="visibleComboBadge">HIỂN THỊ 3 / 3 COMBO</span>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="pos-mini-tabs" id="comboStatusTabs">
+            <button type="button" class="pos-mini-tab active" data-cstatus="all">Tất cả (<span id="ccnt-all">3</span>)</button>
+            <button type="button" class="pos-mini-tab" data-cstatus="active">Đang mở bán (<span id="ccnt-active">2</span>)</button>
+            <button type="button" class="pos-mini-tab" data-cstatus="scheduled">Theo khung giờ (<span id="ccnt-scheduled">1</span>)</button>
+            <button type="button" class="pos-mini-tab" data-cstatus="paused">Tạm ngưng (<span id="ccnt-paused">0</span>)</button>
+          </div>
+
+          <button type="button" class="act-btn act-btn--go" onclick="openCreateComboPanel()">+ Tạo gói Combo mới</button>
+        </div>
+
+        <div class="pos-table-wrap">
+          <table class="pos-table" id="comboTable">
+            <thead>
+              <tr>
+                <th>Mã Combo</th>
+                <th>Tên gói &amp; Thành phần SKU</th>
+                <th>Giá lẻ → Giá Combo</th>
+                <th>Thời gian Available</th>
+                <th>Suất khả dụng</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="comboBody"></tbody>
+          </table>
+        </div>
+
+        <div class="mobile-cards-list" id="mobileComboList"></div>
+
+        <div class="table-foot-summary">
+          <span>Suất Combo khả dụng = MIN(Tồn kho từng SKU / Số lượng trong Combo) • Tự phân bổ giá từng món trên Bill 80mm</span>
+          <span style="color:var(--amber);">TIẾT KIỆM QUA COMBO HÔM NAY: <b id="footComboSaved">320.000đ</b></span>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<nav class="pos-bottom-nav" id="mobileBottomNav" aria-label="Điều hướng di động">
+  <button type="button" class="pos-bnav-btn" data-nav="Tổng quan">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+    <span>Tổng quan</span>
+  </button>
+  <button type="button" class="pos-bnav-btn" data-nav="Sản phẩm & Kho hàng">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+    <span>SP &amp; Kho</span>
+  </button>
+  <button type="button" class="pos-bnav-btn pos-bnav-fab" onclick="openCreateComboPanel()">
+    <span>+ COMBO</span>
+  </button>
+  <button type="button" class="pos-bnav-btn" data-nav="Đơn hàng">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    <span>Đơn hàng</span>
+  </button>
+  <button type="button" class="pos-bnav-btn active" data-nav="Khuyến mãi & Combo" onclick="switchWorkspaceModule(currentModule === 'vouchers' ? 'combos' : 'vouchers')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+    <span>KM &amp; Combo</span>
+  </button>
+</nav>
+
+<div class="pos-drawer-backdrop" id="posDrawer" onclick="if(event.target===this) closeRightPanel()">
+  <aside class="pos-right-panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+    <div class="pos-panel-head">
+      <h3 id="panelTitle">CHI_TIET_KHUYEN_MAI</h3>
+      <button type="button" class="act-btn" onclick="closeRightPanel()">✕</button>
+    </div>
+    <div class="pos-panel-body" id="panelBody"></div>
+    <div class="pos-panel-foot" id="panelFoot">
+      <button type="button" class="pos-btn" onclick="closeRightPanel()">Đóng</button>
+      <button type="button" class="pos-btn pos-btn--neon" id="panelConfirmBtn">Xác nhận</button>
+    </div>
+  </aside>
+</div>
+
+<div class="pos-toast" id="posToast">POS_PROMO_COMBO_READY</div>
+
+<script>
+  const posProductsCatalog = [
+    { sku: 'SKU-PIE-12', name: 'Choco Pie 12 cái', category: 'Bánh kẹo', retailPrice: 42000, costPrice: 29000, stock: 12, unit: 'hộp' },
+    { sku: 'SKU-LAYS-52', name: "Lay's Classic 52g", category: 'Snack', retailPrice: 15000, costPrice: 10000, stock: 24, unit: 'gói' },
+    { sku: 'SKU-C2-455', name: 'Trà Ô Long C2 455ml', category: 'Đồ uống', retailPrice: 12000, costPrice: 7500, stock: 18, unit: 'chai' },
+    { sku: 'SKU-HAOHAO-LY', name: 'Mì ly Hảo Hảo Tôm Chua Cay', category: 'Mì & ăn liền', retailPrice: 12000, costPrice: 8000, stock: 30, unit: 'ly' },
+    { sku: 'SKU-COKE-330', name: 'Lon Coca-Cola 330ml', category: 'Đồ uống', retailPrice: 18000, costPrice: 12500, stock: 28, unit: 'lon' }
+  ];
+
+  const categorySummaryMap = {
+    'Đồ uống': { skuCount: 2, minRetail: 12000, totalStock: 46, note: 'Nhóm bán chạy nhất (34% doanh thu)' },
+    'Snack': { skuCount: 1, minRetail: 15000, totalStock: 24, note: 'Nhóm ăn vặt nhanh (27% doanh thu)' },
+    'Mì & ăn liền': { skuCount: 1, minRetail: 12000, totalStock: 30, note: 'Phù hợp combo ăn sáng / trưa' },
+    'Bánh kẹo': { skuCount: 1, minRetail: 42000, totalStock: 12, note: 'Ưu tiên dịp lễ Xmas / Tết / Valentine' }
+  };
+
+  let promoData = [
+    {
+      code: 'XMAS2026',
+      tag: 'XMAS',
+      occasion: 'Giáng Sinh (Xmas)',
+      scenario: 'Lễ hội / Sự kiện',
+      targetMode: 'category',
+      targetSku: '',
+      targetCategory: 'Bánh kẹo',
+      name: 'Giáng Sinh An Lành — Giảm 15% Bánh kẹo',
+      scope: 'Nhóm: Bánh kẹo',
+      discountPct: 15,
+      maxDiscount: 35000,
+      benefit: 'Giảm 15% (tối đa 35.000đ)',
+      minOrder: 50000,
+      minQty: 1,
+      firstOrderOnly: false,
+      startDate: '01/12/2026 00:00',
+      endDate: '25/12/2026 23:59',
+      used: 42,
+      quota: 100,
+      savedToday: 680000,
+      status: 'active'
+    },
+    {
+      code: 'WELCOME20',
+      tag: 'NEW20%',
+      occasion: 'Thành viên mới',
+      scenario: 'Thành viên mới',
+      targetMode: 'all',
+      targetSku: '',
+      targetCategory: '',
+      name: 'Chào đón Thành viên mới — Giảm 20% đơn đầu',
+      scope: 'Toàn bộ sản phẩm (Đơn đầu tiên)',
+      discountPct: 20,
+      maxDiscount: 30000,
+      benefit: 'Giảm 20% toàn đơn đầu (tối đa 30K)',
+      minOrder: 0,
+      minQty: 1,
+      firstOrderOnly: true,
+      startDate: '01/12/2026 00:00',
+      endDate: '31/12/2026 23:59',
+      used: 36,
+      quota: 200,
+      savedToday: 540000,
+      status: 'active'
+    },
+    {
+      code: 'BUY3SNACK',
+      tag: 'QTY≥3',
+      occasion: 'Mua theo số lượng',
+      scenario: 'Theo số lượng',
+      targetMode: 'category',
+      targetSku: '',
+      targetCategory: 'Snack',
+      name: 'Mua từ 3 gói Snack bất kỳ giảm 15%',
+      scope: 'Nhóm: Snack (SL ≥ 3)',
+      discountPct: 15,
+      maxDiscount: 20000,
+      benefit: 'Giảm 15% khi mua ≥ 3 gói',
+      minOrder: 30000,
+      minQty: 3,
+      firstOrderOnly: false,
+      startDate: '01/12/2026 00:00',
+      endDate: '31/12/2026 23:59',
+      used: 54,
+      quota: 80,
+      savedToday: 490000,
+      status: 'active'
+    },
+    {
+      code: 'C2FLASH18',
+      tag: 'SKU-C2',
+      occasion: 'Khuyến mãi sản phẩm',
+      scenario: 'Theo sản phẩm',
+      targetMode: 'single',
+      targetSku: 'SKU-C2-455',
+      targetCategory: 'Đồ uống',
+      name: 'Ưu đãi riêng Trà Ô Long C2 455ml',
+      scope: 'SKU: Trà Ô Long C2 455ml',
+      discountPct: 18,
+      maxDiscount: 15000,
+      benefit: 'Giảm 18% / chai C2',
+      minOrder: 12000,
+      minQty: 1,
+      firstOrderOnly: false,
+      startDate: '03/12/2026 06:00',
+      endDate: '15/12/2026 22:00',
+      used: 28,
+      quota: 60,
+      savedToday: 320000,
+      status: 'active'
+    },
+    {
+      code: 'DOPALL10',
+      tag: 'ALL10%',
+      occasion: 'Happy Hour POS',
+      scenario: 'Lễ hội / Sự kiện',
+      targetMode: 'all',
+      targetSku: '',
+      targetCategory: '',
+      name: 'Giảm 10% toàn bộ cửa hàng khung trưa',
+      scope: 'Toàn bộ sản phẩm',
+      discountPct: 10,
+      maxDiscount: 25000,
+      benefit: 'Giảm 10% toàn bill (tối đa 25K)',
+      minOrder: 40000,
+      minQty: 1,
+      firstOrderOnly: false,
+      startDate: '01/12/2026 11:00',
+      endDate: '31/12/2026 14:00',
+      used: 8,
+      quota: 50,
+      savedToday: 600000,
+      status: 'active'
+    },
+    {
+      code: 'TET2027',
+      tag: 'TẾT',
+      occasion: 'Tết Nguyên Đán',
+      scenario: 'Lễ hội / Sự kiện',
+      targetMode: 'all',
+      targetSku: '',
+      targetCategory: '',
+      name: 'Sắm Tết DOP Mart — Giảm 18% toàn bộ sản phẩm',
+      scope: 'Toàn bộ sản phẩm',
+      discountPct: 18,
+      maxDiscount: 50000,
+      benefit: 'Giảm 18% (tối đa 50.000đ)',
+      minOrder: 80000,
+      minQty: 1,
+      firstOrderOnly: false,
+      startDate: '15/01/2027 00:00',
+      endDate: '05/02/2027 23:59',
+      used: 0,
+      quota: 300,
+      savedToday: 0,
+      status: 'scheduled'
+    },
+    {
+      code: 'VALENTINE14',
+      tag: 'LOVE14',
+      occasion: 'Valentine 14/02',
+      scenario: 'Lễ hội / Sự kiện',
+      targetMode: 'single',
+      targetSku: 'SKU-PIE-12',
+      targetCategory: 'Bánh kẹo',
+      name: 'Ngọt ngào Valentine — Giảm 20% Choco Pie',
+      scope: 'SKU: Choco Pie 12 cái',
+      discountPct: 20,
+      maxDiscount: 25000,
+      benefit: 'Giảm 20% hộp Choco Pie',
+      minOrder: 42000,
+      minQty: 1,
+      firstOrderOnly: false,
+      startDate: '10/02/2027 00:00',
+      endDate: '14/02/2027 23:59',
+      used: 0,
+      quota: 80,
+      savedToday: 0,
+      status: 'paused'
+    }
+  ];
+
+  // Dữ liệu Gói Combo POS (Nhóm sản phẩm + phân bổ giá giảm từng món + khung giờ available)
+  let comboData = [
+    {
+      code: 'CMB-SANG-01',
+      name: 'Combo Bữa Sáng Nạp Năng Lượng',
+      items: [
+        { sku: 'SKU-HAOHAO-LY', qty: 1 },
+        { sku: 'SKU-C2-455', qty: 1 }
+      ],
+      comboPrice: 20000,
+      startDate: '01/12/2026',
+      endDate: '31/12/2026',
+      dailyHours: '06:00 – 10:30',
+      soldToday: 26,
+      savedToday: 104000,
+      allowStackPromo: false,
+      status: 'active'
+    },
+    {
+      code: 'CMB-SNACK-02',
+      name: 'Combo Cày Phim Xế Chiều',
+      items: [
+        { sku: 'SKU-LAYS-52', qty: 2 },
+        { sku: 'SKU-COKE-330', qty: 1 }
+      ],
+      comboPrice: 41000,
+      startDate: '01/12/2026',
+      endDate: '31/12/2026',
+      dailyHours: '13:30 – 22:00',
+      soldToday: 18,
+      savedToday: 126000,
+      allowStackPromo: false,
+      status: 'active'
+    },
+    {
+      code: 'CMB-TEA-03',
+      name: 'Combo Teabreak Văn Phòng Xmas',
+      items: [
+        { sku: 'SKU-PIE-12', qty: 1 },
+        { sku: 'SKU-C2-455', qty: 2 },
+        { sku: 'SKU-LAYS-52', qty: 1 }
+      ],
+      comboPrice: 69000,
+      startDate: '15/12/2026',
+      endDate: '25/12/2026',
+      dailyHours: '08:00 – 18:00',
+      soldToday: 5,
+      savedToday: 90000,
+      allowStackPromo: false,
+      status: 'scheduled'
+    }
+  ];
+
+  let currentModule = 'vouchers';
+  let activePromoStatus = 'all';
+  let activeComboStatus = 'all';
+
+  function formatVnd(n) {
+    return (Number(n) || 0).toLocaleString('vi-VN') + 'đ';
+  }
+
+  // Tính toán chi tiết giá gốc, mức giảm & phân bổ giảm giá cho từng món trong Combo (Pro-rata Allocation)
+  function evaluateComboBreakdown(combo) {
+    const enriched = combo.items.map(it => {
+      const prod = posProductsCatalog.find(p => p.sku === it.sku) || posProductsCatalog[0];
+      const lineGross = prod.retailPrice * it.qty;
+      const lineCost = prod.costPrice * it.qty;
+      const maxBundlesBySku = Math.floor(prod.stock / Math.max(1, it.qty));
+      return {
+        sku: prod.sku,
+        name: prod.name,
+        unit: prod.unit,
+        qty: it.qty,
+        retailPrice: prod.retailPrice,
+        costPrice: prod.costPrice,
+        lineGross,
+        lineCost,
+        maxBundlesBySku
+      };
+    });
+
+    const totalRetail = enriched.reduce((s, x) => s + x.lineGross, 0);
+    const totalCost = enriched.reduce((s, x) => s + x.lineCost, 0);
+    const totalDiscount = Math.max(0, totalRetail - combo.comboPrice);
+    const availableSets = enriched.length ? Math.min(...enriched.map(x => x.maxBundlesBySku)) : 0;
+
+    let allocatedSum = 0;
+    const lines = enriched.map((item, idx) => {
+      let lineDiscount = 0;
+      if (totalRetail > 0 && totalDiscount > 0) {
+        if (idx === enriched.length - 1) {
+          lineDiscount = Math.max(0, totalDiscount - allocatedSum);
+        } else {
+          lineDiscount = Math.round((totalDiscount * item.lineGross) / totalRetail);
+          allocatedSum += lineDiscount;
+        }
+      }
+      const lineNet = Math.max(0, item.lineGross - lineDiscount);
+      const unitNet = Math.round(lineNet / Math.max(1, item.qty));
+      return {
+        ...item,
+        lineDiscount,
+        lineNet,
+        unitNet
+      };
+    });
+
+    return {
+      lines,
+      totalRetail,
+      totalCost,
+      totalDiscount,
+      comboPrice: combo.comboPrice,
+      grossProfit: combo.comboPrice - totalCost,
+      savePct: totalRetail > 0 ? Math.round((totalDiscount / totalRetail) * 100) : 0,
+      availableSets
+    };
+  }
+
+  function getPromoBadge(status) {
+    if (status === 'active') return '<span class="tag-pos tag-pos--neon">Đang chạy</span>';
+    if (status === 'scheduled') return '<span class="tag-pos tag-pos--sky">Sắp diễn ra</span>';
+    return '<span class="tag-pos tag-pos--amber">Tạm dừng</span>';
+  }
+
+  function switchWorkspaceModule(mod) {
+    currentModule = mod;
+    document.querySelectorAll('#moduleTabs .module-tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mod === mod);
+    });
+    document.getElementById('promoSection').style.display = mod === 'vouchers' ? 'flex' : 'none';
+    document.getElementById('comboSection').style.display = mod === 'combos' ? 'flex' : 'none';
+    if (mod === 'combos') renderCombos();
+    else renderPromotions();
+  }
+
+  function updateGlobalCounters() {
+    const voucherActive = promoData.filter(p => p.status === 'active').length;
+    const comboActive = comboData.filter(c => c.status === 'active').length;
+    const voucherSaved = promoData.reduce((s, p) => s + (Number(p.savedToday) || 0), 0);
+    const comboSaved = comboData.reduce((s, c) => s + (Number(c.savedToday) || 0), 0);
+    const totalSaved = voucherSaved + comboSaved;
+    const grossRev = 15520000;
+    const netRev = Math.max(0, grossRev - totalSaved);
+    const totalComboSold = comboData.reduce((s, c) => s + (Number(c.soldToday) || 0), 0);
+
+    document.getElementById('modCountVouchers').textContent = promoData.length;
+    document.getElementById('modCountCombos').textContent = comboData.length;
+    document.getElementById('sidePromoBadge').textContent = voucherActive + comboActive;
+    document.getElementById('kpiNetRev').textContent = formatVnd(netRev);
+    document.getElementById('kpiDiscountTotal').textContent = formatVnd(totalSaved);
+    document.getElementById('kpiComboStats').textContent = `${comboData.length} gói • ${totalComboSold} suất`;
+    document.getElementById('footPromoTotal').textContent = formatVnd(voucherSaved);
+    document.getElementById('footComboSaved').textContent = formatVnd(comboSaved);
+  }
+
+  function renderPromotions() {
+    updateGlobalCounters();
+    const all = promoData.length;
+    const active = promoData.filter(p => p.status === 'active').length;
+    const scheduled = promoData.filter(p => p.status === 'scheduled').length;
+    const paused = promoData.filter(p => p.status === 'paused').length;
+
+    document.getElementById('pcnt-all').textContent = all;
+    document.getElementById('pcnt-active').textContent = active;
+    document.getElementById('pcnt-scheduled').textContent = scheduled;
+    document.getElementById('pcnt-paused').textContent = paused;
+
+    const q = (document.getElementById('posSearch')?.value || '').trim().toLowerCase();
+    const typeFilter = document.getElementById('promoTypeFilter')?.value || 'all';
+
+    const list = promoData.filter(p => {
+      const mStatus = activePromoStatus === 'all' || p.status === activePromoStatus;
+      const mType = typeFilter === 'all' || p.scenario === typeFilter;
+      const hay = `${p.code} ${p.name} ${p.scope} ${p.scenario} ${p.occasion} ${p.benefit}`.toLowerCase();
+      const mQ = !q || hay.includes(q);
+      return mStatus && mType && mQ;
+    });
+
+    const tbody = document.getElementById('promoBody');
+    const mobileList = document.getElementById('mobilePromoList');
+
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-dim);">Không có chương trình khuyến mãi phù hợp.</td></tr>`;
+      mobileList.innerHTML = `<div class="m-promo-card" style="text-align:center;color:var(--text-dim);">Không có chương trình phù hợp.</div>`;
+    } else {
+      tbody.innerHTML = list.map(p => {
+        const pct = Math.min(100, Math.round((p.used / Math.max(1, p.quota)) * 100));
+        const barColor = pct >= 85 ? 'var(--amber)' : 'var(--neon)';
+        const condParts = [];
+        if (p.firstOrderOnly) condParts.push('Đơn đầu thành viên mới');
+        if (p.minQty > 1) condParts.push(`SL ≥ ${p.minQty}`);
+        if (p.minOrder > 0) condParts.push(`Đơn ≥ ${formatVnd(p.minOrder)}`);
+        const condText = condParts.length ? condParts.join(' • ') : 'Không giới hạn đơn tối thiểu';
+
+        return `
+          <tr onclick="openPromoCoupon('${p.code}')">
+            <td class="mono" style="white-space:nowrap;">
+              <div class="promo-box" style="min-width:0;">
+                <div class="promo-thumb">${p.tag}</div>
+                <div>
+                  <div style="font-weight:800;color:var(--neon);">${p.code}</div>
+                  <div style="font-size:var(--fs-2xs);color:var(--amber);">${p.occasion}</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="promo-title">${p.name}</div>
+              <div class="promo-meta">${p.scope}</div>
+            </td>
+            <td>
+              <div style="font-weight:700;color:var(--text-ink);">${p.benefit}</div>
+              <div class="mono" style="font-size:var(--fs-2xs);color:var(--text-dim);">${condText}</div>
+            </td>
+            <td class="mono" style="white-space:nowrap;font-size:var(--fs-2xs);">
+              <div style="color:var(--text-sub);">S: ${p.startDate}</div>
+              <div style="color:var(--text-dim);">E: ${p.endDate}</div>
+            </td>
+            <td>
+              <div class="quota-wrap">
+                <div class="quota-top"><span>${p.used}/${p.quota}</span><span>${pct}%</span></div>
+                <div class="quota-meter"><div class="quota-fill" style="width:${pct}%;background:${barColor};"></div></div>
+              </div>
+            </td>
+            <td style="white-space:nowrap;">${getPromoBadge(p.status)}</td>
+            <td style="white-space:nowrap;" onclick="event.stopPropagation()">
+              <div class="act-group">
+                <button type="button" class="act-btn act-btn--go" onclick="togglePromoStatus('${p.code}')">${p.status === 'active' ? 'Tạm dừng' : 'Kích hoạt'}</button>
+                <button type="button" class="act-btn" onclick="openEditPromoPanel('${p.code}')">Sửa</button>
+                <button type="button" class="act-btn" onclick="openPromoCoupon('${p.code}')">Tem 80mm</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      mobileList.innerHTML = list.map(p => {
+        const pct = Math.min(100, Math.round((p.used / Math.max(1, p.quota)) * 100));
+        return `
+          <div class="m-promo-card" onclick="openPromoCoupon('${p.code}')">
+            <div class="m-promo-top">
+              <span class="mono" style="font-weight:800;color:var(--neon);">${p.code} • ${p.occasion}</span>
+              ${getPromoBadge(p.status)}
+            </div>
+            <div>
+              <div class="promo-title">${p.name}</div>
+              <div class="promo-meta">${p.scope} • ${p.benefit}</div>
+              <div class="mono" style="font-size:var(--fs-2xs);color:var(--text-dim);margin-top:3px;">${p.startDate} → ${p.endDate} (${p.used}/${p.quota} • ${pct}%)</div>
+            </div>
+            <div class="m-promo-foot" onclick="event.stopPropagation()">
+              <button type="button" class="act-btn" onclick="openEditPromoPanel('${p.code}')">Sửa mã</button>
+              <button type="button" class="act-btn act-btn--go" onclick="togglePromoStatus('${p.code}')">${p.status === 'active' ? 'Tạm dừng' : 'Kích hoạt'}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('visiblePromoBadge').textContent = `HIỂN THỊ ${list.length} / ${promoData.length} MÃ`;
+  }
+
+  function renderCombos() {
+    updateGlobalCounters();
+    const all = comboData.length;
+    const active = comboData.filter(c => c.status === 'active').length;
+    const scheduled = comboData.filter(c => c.status === 'scheduled').length;
+    const paused = comboData.filter(c => c.status === 'paused').length;
+
+    document.getElementById('ccnt-all').textContent = all;
+    document.getElementById('ccnt-active').textContent = active;
+    document.getElementById('ccnt-scheduled').textContent = scheduled;
+    document.getElementById('ccnt-paused').textContent = paused;
+
+    const q = (document.getElementById('posSearch')?.value || '').trim().toLowerCase();
+    const list = comboData.filter(c => {
+      const mStatus = activeComboStatus === 'all' || c.status === activeComboStatus;
+      const calc = evaluateComboBreakdown(c);
+      const itemsText = calc.lines.map(l => `${l.sku} ${l.name}`).join(' ');
+      const mQ = !q || `${c.code} ${c.name} ${itemsText} ${c.dailyHours}`.toLowerCase().includes(q);
+      return mStatus && mQ;
+    });
+
+    const tbody = document.getElementById('comboBody');
+    const mobileList = document.getElementById('mobileComboList');
+
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-dim);">Chưa có gói Combo phù hợp bộ lọc.</td></tr>`;
+      mobileList.innerHTML = `<div class="m-promo-card" style="text-align:center;color:var(--text-dim);">Không tìm thấy gói Combo.</div>`;
+    } else {
+      tbody.innerHTML = list.map(c => {
+        const calc = evaluateComboBreakdown(c);
+        const chipsHtml = calc.lines.map(l => `
+          <span class="combo-item-chip" title="Giá gốc ${formatVnd(l.lineGross)} → Giảm ${formatVnd(l.lineDiscount)}">
+            <b>x${l.qty}</b> ${l.name} <span style="color:var(--neon);">(-${formatVnd(l.lineDiscount)})</span>
+          </span>
+        `).join('');
+
+        return `
+          <tr onclick="openComboReceipt('${c.code}')">
+            <td class="mono" style="white-space:nowrap;">
+              <div style="font-weight:800;color:var(--amber);">${c.code}</div>
+              <div style="font-size:var(--fs-2xs);color:var(--text-dim);">${calc.lines.length} món • Đã bán ${c.soldToday}</div>
+            </td>
+            <td>
+              <div class="promo-title">${c.name}</div>
+              <div style="margin-top:4px;">${chipsHtml}</div>
+            </td>
+            <td class="mono" style="white-space:nowrap;">
+              <div style="font-size:var(--fs-2xs);color:var(--text-dim);text-decoration:line-through;">Lẻ: ${formatVnd(calc.totalRetail)}</div>
+              <div style="font-weight:800;color:var(--neon);font-size:var(--fs-sm);">Combo: ${formatVnd(calc.comboPrice)}</div>
+              <div style="font-size:var(--fs-2xs);color:var(--amber);">Tiết kiệm ${formatVnd(calc.totalDiscount)} (-${calc.savePct}%)</div>
+            </td>
+            <td class="mono" style="white-space:nowrap;font-size:var(--fs-2xs);">
+              <div style="color:var(--text-ink);font-weight:700;">⏰ ${c.dailyHours}</div>
+              <div style="color:var(--text-dim);">${c.startDate} → ${c.endDate}</div>
+            </td>
+            <td class="mono" style="white-space:nowrap;">
+              <span class="tag-pos ${calc.availableSets > 5 ? 'tag-pos--neon' : 'tag-pos--amber'}">${calc.availableSets} suất</span>
+            </td>
+            <td style="white-space:nowrap;">${getPromoBadge(c.status)}</td>
+            <td style="white-space:nowrap;" onclick="event.stopPropagation()">
+              <div class="act-group">
+                <button type="button" class="act-btn act-btn--go" onclick="toggleComboStatus('${c.code}')">${c.status === 'active' ? 'Tạm ngưng' : 'Mở bán'}</button>
+                <button type="button" class="act-btn" onclick="openComboReceipt('${c.code}')">Bill 80mm</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      mobileList.innerHTML = list.map(c => {
+        const calc = evaluateComboBreakdown(c);
+        return `
+          <div class="m-promo-card" style="border-left-color:var(--amber);" onclick="openComboReceipt('${c.code}')">
+            <div class="m-promo-top">
+              <span class="mono" style="font-weight:800;color:var(--amber);">${c.code} • ${c.dailyHours}</span>
+              ${getPromoBadge(c.status)}
+            </div>
+            <div>
+              <div class="promo-title">${c.name}</div>
+              <div class="promo-meta">${calc.lines.map(l => `${l.name} (x${l.qty})`).join(' + ')}</div>
+              <div class="mono" style="font-size:var(--fs-xs);color:var(--neon);margin-top:4px;">Combo ${formatVnd(calc.comboPrice)} (Gốc ${formatVnd(calc.totalRetail)} • -${calc.savePct}%)</div>
+            </div>
+            <div class="m-promo-foot" onclick="event.stopPropagation()">
+              <span class="mono" style="font-size:var(--fs-2xs);color:var(--text-dim);">Còn ${calc.availableSets} suất</span>
+              <button type="button" class="act-btn act-btn--go" onclick="openComboReceipt('${c.code}')">Xem phân bổ 80mm</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('visibleComboBadge').textContent = `HIỂN THỊ ${list.length} / ${comboData.length} COMBO`;
+  }
+
+  function setPromoTab(status) {
+    activePromoStatus = status;
+    document.querySelectorAll('#promoStatusTabs .pos-mini-tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.pstatus === status);
+    });
+    renderPromotions();
+  }
+
+  document.querySelectorAll('#promoStatusTabs .pos-mini-tab').forEach(btn => {
+    btn.addEventListener('click', () => setPromoTab(btn.dataset.pstatus));
+  });
+
+  document.querySelectorAll('#comboStatusTabs .pos-mini-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeComboStatus = btn.dataset.cstatus;
+      document.querySelectorAll('#comboStatusTabs .pos-mini-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.cstatus === activeComboStatus);
+      });
+      renderCombos();
+    });
+  });
+
+  document.getElementById('promoTypeFilter')?.addEventListener('change', renderPromotions);
+  document.getElementById('posSearch')?.addEventListener('input', () => {
+    if (currentModule === 'combos') renderCombos();
+    else renderPromotions();
+  });
+
+  function togglePromoStatus(code) {
+    const p = promoData.find(item => item.code === code);
+    if (!p) return;
+    p.status = p.status === 'active' ? 'paused' : 'active';
+    renderPromotions();
+    showToast(`${p.code} → ${p.status === 'active' ? 'ĐANG CHẠY' : 'TẠM DỪNG'}`);
+  }
+
+  function toggleComboStatus(code) {
+    const c = comboData.find(item => item.code === code);
+    if (!c) return;
+    c.status = c.status === 'active' ? 'paused' : 'active';
+    renderCombos();
+    showToast(`${c.code} → ${c.status === 'active' ? 'ĐANG MỞ BÁN' : 'TẠM NGƯNG'}`);
+  }
+
+  // Hiển thị Biên lai 80mm cho Gói Combo kèm giá giảm phân bổ từng món
+  function openComboReceipt(code) {
+    const c = comboData.find(item => item.code === code);
+    if (!c) return;
+    const calc = evaluateComboBreakdown(c);
+    const isActive = c.status === 'active';
+    const stampCls = isActive ? 'r80-status-stamp--done' : c.status === 'scheduled' ? 'r80-status-stamp--go' : 'r80-status-stamp--wait';
+    const stampText = isActive ? '● ĐANG MỞ BÁN' : c.status === 'scheduled' ? '◷ THEO KHUNG GIỜ' : '❚❚ TẠM NGƯNG';
+
+    document.getElementById('panelTitle').textContent = `BILL_COMBO_80MM // ${c.code}`;
+    document.getElementById('panelBody').innerHTML = `
+      <div class="thermal-paper-wrap">
+        <div class="receipt-80mm">
+          <div class="r80-store-head">
+            <div class="r80-logo-badge">DOP MART SYSTEM</div>
+            <div class="r80-store-sub">QUẦY POS_01 (80MM) • 128 NGUYỄN TRÃI</div>
+          </div>
+
+          <div class="r80-title">CHI TIẾT GÓI COMBO BÁN LẺ</div>
+          <div class="r80-status-stamp ${stampCls}">
+            <span>TRẠNG THÁI COMBO</span>
+            <span>${stampText}</span>
+          </div>
+          <div class="r80-meta-grid">
+            <div class="r80-meta-row"><span>Mã / Tên gói:</span><b>${c.code}</b></div>
+            <div class="r80-meta-row"><span>Khung giờ bán:</span><b>${c.dailyHours}</b></div>
+            <div class="r80-meta-row"><span>Hiệu lực ngày:</span><b>${c.startDate} → ${c.endDate}</b></div>
+            <div class="r80-meta-row"><span>Suất khả dụng kho:</span><b>${calc.availableSets} suất</b></div>
+          </div>
+
+          ${calc.lines.map(l => `
+            <div class="r80-item">
+              <span>
+                <b>${l.name}</b> (x${l.qty})<br>
+                <small style="color:#475569;">Gốc: ${formatVnd(l.lineGross)} • Giảm món: -${formatVnd(l.lineDiscount)}</small>
+              </span>
+              <b>${formatVnd(l.lineNet)}</b>
+            </div>
+          `).join('')}
+
+          <div class="r80-item" style="border-bottom:none;padding-bottom:2px;">
+            <span>Tổng giá lẻ gốc:</span>
+            <span>${formatVnd(calc.totalRetail)}</span>
+          </div>
+          <div class="r80-item" style="padding-top:2px;">
+            <span>Tiết kiệm gói Combo (-${calc.savePct}%):</span>
+            <b>-${formatVnd(calc.totalDiscount)}</b>
+          </div>
+
+          <div class="r80-grand-total">
+            <span>GIÁ BÁN COMBO</span>
+            <span>${formatVnd(calc.comboPrice)}</span>
+          </div>
+          <div class="r80-foot-note">
+            <span style="font-size:10px;color:#475569;">Lãi gộp ước tính: ${formatVnd(calc.grossProfit)} / suất</span>
+            <span>★ SMALL MONEY - BIG HAPPY ★</span>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('panelFoot').innerHTML = `
+      <button type="button" class="pos-btn" onclick="closeRightPanel()">Đóng</button>
+      <button type="button" class="pos-btn pos-btn--neon" onclick="closeRightPanel();showToast('PRINTED_COMBO_80MM // ${c.code}')">In tem Combo 80mm</button>
+    `;
+    document.getElementById('posDrawer').classList.add('open');
+  }
+
+  // Trình tạo Combo mới: chọn nhóm sản phẩm, số lượng từng món, giá Combo & thời gian Available
+  function openCreateComboPanel() {
+    document.getElementById('panelTitle').textContent = 'DONG_GOI_COMBO_MOI';
+    document.getElementById('panelBody').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;">
+        <div class="pos-field">
+          <label>Mã Combo</label>
+          <input type="text" class="pos-input mono" id="newComboCode" value="CMB-TRUA-04">
+        </div>
+        <div class="pos-field">
+          <label>Tên gói Combo</label>
+          <input type="text" class="pos-input" id="newComboName" value="Combo Ăn Trưa Nhanh POS">
+        </div>
+      </div>
+
+      <div class="pos-field">
+        <label>Chọn nhóm sản phẩm &amp; số lượng trong Combo</label>
+        <div class="combo-builder-list" id="comboBuilderList">
+          ${posProductsCatalog.map((prod, idx) => `
+            <div class="combo-builder-row">
+              <input type="checkbox" class="cb-sku-check" data-sku="${prod.sku}" ${idx === 2 || idx === 3 ? 'checked' : ''} onchange="refreshComboBuilderPreview()">
+              <div>
+                <div style="font-weight:700;color:var(--text-ink);">${prod.name}</div>
+                <div class="mono" style="font-size:var(--fs-2xs);color:var(--text-dim);">${formatVnd(prod.retailPrice)}/${prod.unit} • Tồn: ${prod.stock}</div>
+              </div>
+              <input type="number" class="combo-qty-input cb-sku-qty" data-sku="${prod.sku}" value="1" min="1" max="20" oninput="refreshComboBuilderPreview()">
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="pos-field">
+          <label>Giá bán trọn gói Combo (đ)</label>
+          <input type="number" class="pos-input mono" id="newComboPrice" value="20000" oninput="refreshComboBuilderPreview()">
+        </div>
+        <div class="pos-field">
+          <label>Khung giờ Available trong ngày</label>
+          <input type="text" class="pos-input mono" id="newComboHours" value="11:00 – 14:00">
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="pos-field">
+          <label>Ngày bắt đầu (Start)</label>
+          <input type="text" class="pos-input mono" id="newComboStart" value="03/12/2026">
+        </div>
+        <div class="pos-field">
+          <label>Ngày kết thúc (End)</label>
+          <input type="text" class="pos-input mono" id="newComboEnd" value="31/12/2026">
+        </div>
+      </div>
+
+      <div class="sku-logic-box" id="comboBuilderPreview"></div>
+    `;
+    document.getElementById('panelFoot').innerHTML = `
+      <button type="button" class="pos-btn" onclick="closeRightPanel()">Hủy</button>
+      <button type="button" class="pos-btn pos-btn--amber" onclick="submitNewCombo()">Lưu &amp; Mở bán Combo</button>
+    `;
+    refreshComboBuilderPreview();
+    document.getElementById('posDrawer').classList.add('open');
+  }
+
+  function getSelectedComboItemsFromBuilder() {
+    const items = [];
+    document.querySelectorAll('#comboBuilderList .cb-sku-check').forEach(chk => {
+      if (chk.checked) {
+        const sku = chk.dataset.sku;
+        const qtyEl = document.querySelector(`.cb-sku-qty[data-sku="${sku}"]`);
+        const qty = Math.max(1, parseInt(qtyEl?.value, 10) || 1);
+        items.push({ sku, qty });
+      }
+    });
+    return items;
+  }
+
+  function refreshComboBuilderPreview() {
+    const box = document.getElementById('comboBuilderPreview');
+    if (!box) return;
+    const items = getSelectedComboItemsFromBuilder();
+    const comboPrice = Math.max(0, parseInt(document.getElementById('newComboPrice')?.value, 10) || 0);
+
+    if (items.length < 2) {
+      box.className = 'sku-logic-box warn';
+      box.innerHTML = `<div><b>⚠ CHỌN TỐI THIỂU 2 SẢN PHẨM:</b> Gói Combo cần ít nhất 2 SKU để tính phân bổ giảm giá.</div>`;
+      return;
+    }
+
+    const calc = evaluateComboBreakdown({ items, comboPrice });
+    const isLoss = calc.grossProfit < 0;
+    box.className = isLoss ? 'sku-logic-box warn' : 'sku-logic-box';
+    box.innerHTML = `
+      <div><b>PHÂN BỔ GIẢM GIÁ TỪNG MÓN (PRO-RATA):</b></div>
+      ${calc.lines.map(l => `
+        <div>• ${l.name} (x${l.qty}): Gốc ${formatVnd(l.lineGross)} − Giảm <b>${formatVnd(l.lineDiscount)}</b> = <b>${formatVnd(l.lineNet)}</b></div>
+      `).join('')}
+      <div style="border-top:1px dashed var(--line-bright);padding-top:4px;">
+        Tổng lẻ: <b>${formatVnd(calc.totalRetail)}</b> → Combo: <b>${formatVnd(calc.comboPrice)}</b> (Giảm ${formatVnd(calc.totalDiscount)} • Suất kho: <b>${calc.availableSets}</b>) ${isLoss ? '⚠ ÂM GIÁ VỐN!' : ''}
+      </div>
+    `;
+  }
+
+  function submitNewCombo() {
+    const items = getSelectedComboItemsFromBuilder();
+    if (items.length < 2) {
+      showToast('ERR // CẦN CHỌN TỐI THIỂU 2 SẢN PHẨM');
+      return;
+    }
+    const code = (document.getElementById('newComboCode')?.value || 'CMB-NEW').trim().toUpperCase().replace(/\s+/g, '-');
+    const name = (document.getElementById('newComboName')?.value || '').trim() || 'Combo POS Mới';
+    const comboPrice = Math.max(1000, parseInt(document.getElementById('newComboPrice')?.value, 10) || 20000);
+    const dailyHours = (document.getElementById('newComboHours')?.value || '').trim() || '06:00 – 22:00';
+    const startDate = (document.getElementById('newComboStart')?.value || '').trim() || '03/12/2026';
+    const endDate = (document.getElementById('newComboEnd')?.value || '').trim() || '31/12/2026';
+
+    comboData.unshift({
+      code,
+      name,
+      items,
+      comboPrice,
+      startDate,
+      endDate,
+      dailyHours,
+      soldToday: 0,
+      savedToday: 0,
+      allowStackPromo: false,
+      status: 'active'
+    });
+
+    closeRightPanel();
+    switchWorkspaceModule('combos');
+    showToast(`CREATED_COMBO // ${code}`);
+  }
+
+  function openPromoCoupon(code) {
+    const p = promoData.find(item => item.code === code);
+    if (!p) return;
+    const isActive = p.status === 'active';
+    const stampCls = isActive ? 'r80-status-stamp--done' : p.status === 'scheduled' ? 'r80-status-stamp--go' : 'r80-status-stamp--wait';
+    const stampText = isActive ? '● ĐANG CHẠY' : p.status === 'scheduled' ? '◷ SẮP DIỄN RA' : '❚❚ TẠM DỪNG';
+
+    document.getElementById('panelTitle').textContent = `BIEN_LAI_80MM // ${p.code}`;
+    document.getElementById('panelBody').innerHTML = `
+      <div class="thermal-paper-wrap">
+        <div class="receipt-80mm">
+          <div class="r80-store-head">
+            <div class="r80-logo-badge">DOP MART SYSTEM</div>
+            <div class="r80-store-sub">QUẦY POS_01 (80MM) • 128 NGUYỄN TRÃI</div>
+          </div>
+
+          <div class="r80-title">PHIẾU KHUYẾN MÃI BÁN LẺ</div>
+          <div class="r80-status-stamp ${stampCls}">
+            <span>TRẠNG THÁI MÃ</span>
+            <span>${stampText}</span>
+          </div>
+          <div class="r80-meta-grid">
+            <div class="r80-meta-row"><span>Mã voucher:</span><b>${p.code} (${p.occasion})</b></div>
+            <div class="r80-meta-row"><span>Bắt đầu:</span><b>${p.startDate}</b></div>
+            <div class="r80-meta-row"><span>Kết thúc:</span><b>${p.endDate}</b></div>
+            <div class="r80-meta-row"><span>Lượt đã dùng:</span><b>${p.used}/${p.quota}</b></div>
+          </div>
+          <div class="r80-item">
+            <span>${p.name}<br><small style="color:#475569;">${p.scope}</small></span>
+            <b>${p.benefit}</b>
+          </div>
+          <div class="r80-grand-total">
+            <span>ĐIỀU KIỆN ÁP DỤNG</span>
+            <span>${p.firstOrderOnly ? 'ĐƠN ĐẦU TV MỚI' : p.minQty > 1 ? `SL ≥ ${p.minQty} • ${formatVnd(p.minOrder)}` : formatVnd(p.minOrder)}</span>
+          </div>
+          <div class="r80-foot-note">
+            <span>★ SMALL MONEY - BIG HAPPY ★</span>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('panelFoot').innerHTML = `
+      <button type="button" class="pos-btn" onclick="openEditPromoPanel('${p.code}')">Sửa mã</button>
+      <button type="button" class="pos-btn" onclick="closeRightPanel()">Đóng</button>
+      <button type="button" class="pos-btn pos-btn--neon" onclick="closeRightPanel();showToast('PRINTED_COUPON_80MM // ${p.code}')">In tem 80mm</button>
+    `;
+    document.getElementById('posDrawer').classList.add('open');
+  }
+
+  function openEditPromoPanel(code) {
+    const p = promoData.find(item => item.code === code);
+    if (!p) return;
+    document.getElementById('panelTitle').textContent = `CHINH_SUA_KHUYEN_MAI // ${p.code}`;
+    document.getElementById('panelBody').innerHTML = `
+      <div class="pos-field">
+        <label>Tên chương trình</label>
+        <input type="text" class="pos-input" id="editPromoName" value="${p.name}">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="pos-field">
+          <label>Phần trăm giảm (%)</label>
+          <input type="number" class="pos-input mono" id="editPromoPct" value="${p.discountPct || 15}">
+        </div>
+        <div class="pos-field">
+          <label>Giảm tối đa (VNĐ)</label>
+          <input type="number" class="pos-input mono" id="editPromoMax" value="${p.maxDiscount || 30000}">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="pos-field">
+          <label>Thời gian Start</label>
+          <input type="text" class="pos-input mono" id="editPromoStart" value="${p.startDate}">
+        </div>
+        <div class="pos-field">
+          <label>Thời gian End</label>
+          <input type="text" class="pos-input mono" id="editPromoEnd" value="${p.endDate}">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="pos-field">
+          <label>Đơn tối thiểu (VNĐ)</label>
+          <input type="number" class="pos-input mono" id="editPromoMin" value="${p.minOrder}">
+        </div>
+        <div class="pos-field">
+          <label>Hạn mức lượt</label>
+          <input type="number" class="pos-input mono" id="editPromoQuota" value="${p.quota}">
+        </div>
+      </div>
+      <div class="pos-field">
+        <label>Trạng thái</label>
+        <select class="pos-input" id="editPromoStatus">
+          <option value="active" ${p.status === 'active' ? 'selected' : ''}>Đang chạy</option>
+          <option value="scheduled" ${p.status === 'scheduled' ? 'selected' : ''}>Sắp diễn ra</option>
+          <option value="paused" ${p.status === 'paused' ? 'selected' : ''}>Tạm dừng</option>
+        </select>
+      </div>
+    `;
+    document.getElementById('panelFoot').innerHTML = `
+      <button type="button" class="pos-btn" onclick="closeRightPanel()">Hủy</button>
+      <button type="button" class="pos-btn pos-btn--neon" onclick="saveEditedPromo('${p.code}')">Lưu thay đổi</button>
+    `;
+    document.getElementById('posDrawer').classList.add('open');
+  }
+
+  function saveEditedPromo(code) {
+    const p = promoData.find(item => item.code === code);
+    if (!p) return;
+    p.name = (document.getElementById('editPromoName')?.value || '').trim() || p.name;
+    p.discountPct = Math.max(1, Math.min(100, parseInt(document.getElementById('editPromoPct')?.value, 10) || p.discountPct));
+    p.maxDiscount = Math.max(0, parseInt(document.getElementById('editPromoMax')?.value, 10) || p.maxDiscount);
+    p.benefit = `Giảm ${p.discountPct}% (tối đa ${formatVnd(p.maxDiscount)})`;
+    p.startDate = (document.getElementById('editPromoStart')?.value || '').trim() || p.startDate;
+    p.endDate = (document.getElementById('editPromoEnd')?.value || '').trim() || p.endDate;
+    p.minOrder = Math.max(0, parseInt(document.getElementById('editPromoMin')?.value, 10) || 0);
+    p.quota = Math.max(1, parseInt(document.getElementById('editPromoQuota')?.value, 10) || p.quota);
+    p.status = document.getElementById('editPromoStatus')?.value || p.status;
+    renderPromotions();
+    closeRightPanel();
+    showToast(`UPDATED_PROMO // ${code}`);
+  }
+
+  function openCreatePromoPanel() {
+    document.getElementById('panelTitle').textContent = 'TAO_CHUONG_TRINH_KHUYEN_MAI';
+    document.getElementById('panelBody').innerHTML = `
+      <div class="pos-field">
+        <label>Kịch bản khuyến mãi</label>
+        <select class="pos-input" id="newScenario" onchange="applyScenarioPreset()">
+          <option value="Lễ hội / Sự kiện">Dịp lễ / Sự kiện (Xmas, Tết, Valentine...)</option>
+          <option value="Thành viên mới">Chào đón Thành viên mới (Giảm % đơn đầu)</option>
+          <option value="Theo số lượng">Chạy theo số lượng mua (SL tối thiểu)</option>
+          <option value="Theo sản phẩm">Khuyến mãi theo sản phẩm cụ thể (SKU)</option>
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="pos-field">
+          <label>Mã voucher (in hoa)</label>
+          <input type="text" class="pos-input mono" id="newPromoCode" value="XMAS25">
+        </div>
+        <div class="pos-field">
+          <label>Nhãn dịp / sự kiện</label>
+          <input type="text" class="pos-input" id="newOccasion" value="Giáng Sinh (Xmas)">
+        </div>
+      </div>
+      <div class="pos-field">
+        <label>Tên chương trình</label>
+        <input type="text" class="pos-input" id="newPromoName" value="Ưu đãi Giáng Sinh — Giảm 15% toàn bộ cửa hàng">
+      </div>
+      <div class="pos-field">
+        <label>Phạm vi áp dụng sản phẩm</label>
+        <select class="pos-input" id="newTargetMode" onchange="toggleTargetPicker()">
+          <option value="all">Toàn bộ sản phẩm (All Store)</option>
+          <option value="category">1 Nhóm sản phẩm (Theo Danh mục)</option>
+          <option value="single">1 Sản phẩm cụ thể (Theo SKU)</option>
+        </select>
+      </div>
+      <div class="pos-field" id="singleSkuField" style="display:none;">
+        <label>Chọn 1 sản phẩm trên bảng POS</label>
+        <select class="pos-input" id="newTargetSku" onchange="refreshPromoLogicPreview()">
+          ${posProductsCatalog.map(prod => `
+            <option value="${prod.sku}">[${prod.sku}] ${prod.name} — ${formatVnd(prod.retailPrice)}/${prod.unit} (Tồn: ${prod.stock})</option>
+          `).join('')}
+        </select>
+      </div>
+      <div class="pos-field" id="categoryField" style="display:none;">
+        <label>Chọn 1 nhóm sản phẩm</label>
+        <select class="pos-input" id="newTargetCategory" onchange="refreshPromoLogicPreview()">
+          ${Object.keys(categorySummaryMap).map(cat => `
+            <option value="${cat}">Nhóm: ${cat}</option>
+          `).join('')}
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="pos-field">
+          <label>Phần trăm giảm (%)</label>
+          <input type="number" class="pos-input mono" id="newDiscountPct" value="15" min="1" max="100" oninput="refreshPromoLogicPreview()">
+        </div>
+        <div class="pos-field">
+          <label>Giảm tối đa (VNĐ)</label>
+          <input type="number" class="pos-input mono" id="newMaxDiscount" value="30000" oninput="refreshPromoLogicPreview()">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="pos-field">
+          <label>Thời gian Start</label>
+          <input type="text" class="pos-input mono" id="newStartDate" value="20/12/2026 00:00">
+        </div>
+        <div class="pos-field">
+          <label>Thời gian End</label>
+          <input type="text" class="pos-input mono" id="newEndDate" value="26/12/2026 23:59">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+        <div class="pos-field">
+          <label>SL tối thiểu</label>
+          <input type="number" class="pos-input mono" id="newMinQty" value="1" min="1" oninput="refreshPromoLogicPreview()">
+        </div>
+        <div class="pos-field">
+          <label>Đơn tối thiểu (đ)</label>
+          <input type="number" class="pos-input mono" id="newPromoMin" value="40000" oninput="refreshPromoLogicPreview()">
+        </div>
+        <div class="pos-field">
+          <label>Hạn mức lượt</label>
+          <input type="number" class="pos-input mono" id="newPromoQuota" value="100" oninput="refreshPromoLogicPreview()">
+        </div>
+      </div>
+      <div class="sku-logic-box" id="promoLogicPreview"></div>
+    `;
+    document.getElementById('panelFoot').innerHTML = `
+      <button type="button" class="pos-btn" onclick="closeRightPanel()">Đóng</button>
+      <button type="button" class="pos-btn pos-btn--neon" onclick="submitNewPromo()">Lưu &amp; Kích hoạt</button>
+    `;
+    refreshPromoLogicPreview();
+    document.getElementById('posDrawer').classList.add('open');
+  }
+
+  function applyScenarioPreset() {
+    const sc = document.getElementById('newScenario')?.value || 'Lễ hội / Sự kiện';
+    const codeEl = document.getElementById('newPromoCode');
+    const occEl = document.getElementById('newOccasion');
+    const nameEl = document.getElementById('newPromoName');
+    const modeEl = document.getElementById('newTargetMode');
+    const pctEl = document.getElementById('newDiscountPct');
+    const qtyEl = document.getElementById('newMinQty');
+
+    if (sc === 'Thành viên mới') {
+      codeEl.value = 'NEWMEM25';
+      occEl.value = 'Thành viên mới';
+      nameEl.value = 'Chào thành viên mới — Giảm 25% toàn bộ đơn đầu tiên';
+      modeEl.value = 'all';
+      pctEl.value = 25;
+      qtyEl.value = 1;
+    } else if (sc === 'Theo số lượng') {
+      codeEl.value = 'COMBOQTY4';
+      occEl.value = 'Mua theo số lượng';
+      nameEl.value = 'Mua từ 4 sản phẩm giảm ngay 15% tổng nhóm';
+      modeEl.value = 'category';
+      pctEl.value = 15;
+      qtyEl.value = 4;
+    } else if (sc === 'Theo sản phẩm') {
+      codeEl.value = 'SKUDEAL20';
+      occEl.value = 'Khuyến mãi sản phẩm';
+      nameEl.value = 'Giảm 20% riêng cho sản phẩm chọn';
+      modeEl.value = 'single';
+      pctEl.value = 20;
+      qtyEl.value = 1;
+    } else {
+      codeEl.value = 'XMAS25';
+      occEl.value = 'Giáng Sinh (Xmas)';
+      nameEl.value = 'Ưu đãi Giáng Sinh — Giảm 15% toàn bộ cửa hàng';
+      modeEl.value = 'all';
+      pctEl.value = 15;
+      qtyEl.value = 1;
+    }
+    toggleTargetPicker();
+  }
+
+  function toggleTargetPicker() {
+    const mode = document.getElementById('newTargetMode')?.value || 'all';
+    const skuField = document.getElementById('singleSkuField');
+    const catField = document.getElementById('categoryField');
+    if (skuField) skuField.style.display = mode === 'single' ? 'block' : 'none';
+    if (catField) catField.style.display = mode === 'category' ? 'block' : 'none';
+    refreshPromoLogicPreview();
+  }
+
+  function refreshPromoLogicPreview() {
+    const box = document.getElementById('promoLogicPreview');
+    if (!box) return;
+    const sc = document.getElementById('newScenario')?.value || 'Lễ hội / Sự kiện';
+    const mode = document.getElementById('newTargetMode')?.value || 'all';
+    const pct = Math.max(1, Math.min(100, parseInt(document.getElementById('newDiscountPct')?.value, 10) || 15));
+    const maxDisc = Math.max(0, parseInt(document.getElementById('newMaxDiscount')?.value, 10) || 30000);
+    const minQty = Math.max(1, parseInt(document.getElementById('newMinQty')?.value, 10) || 1);
+
+    let sampleGross = 84000;
+    let sampleCost = 58000;
+    let scopeNote = 'Toàn bộ sản phẩm trong bill';
+
+    if (mode === 'single') {
+      const skuCode = document.getElementById('newTargetSku')?.value || posProductsCatalog[0].sku;
+      const prod = posProductsCatalog.find(item => item.sku === skuCode) || posProductsCatalog[0];
+      sampleGross = prod.retailPrice * minQty;
+      sampleCost = prod.costPrice * minQty;
+      scopeNote = `Chỉ tính trên ${prod.name} (${prod.sku})`;
+    } else if (mode === 'category') {
+      const catName = document.getElementById('newTargetCategory')?.value || 'Đồ uống';
+      const info = categorySummaryMap[catName] || { minRetail: 15000 };
+      sampleGross = Math.max(45000, info.minRetail * minQty);
+      sampleCost = Math.round(sampleGross * 0.68);
+      scopeNote = `Chỉ tính trên nhóm ${catName}`;
+    }
+
+    const rawDisc = Math.round((sampleGross * pct) / 100);
+    const actualDisc = Math.min(rawDisc, maxDisc, sampleGross);
+    const netBill = sampleGross - actualDisc;
+    const netProfit = netBill - sampleCost;
+    const isLoss = netProfit < 0;
+
+    box.className = isLoss ? 'sku-logic-box warn' : 'sku-logic-box';
+    box.innerHTML = `
+      <div><b>LOGIC TÍNH BILL (${sc.toUpperCase()}):</b> ${scopeNote}</div>
+      <div>• Tạm tính hàng hợp lệ: <b>${formatVnd(sampleGross)}</b> | Giảm ${pct}% (trần ${formatVnd(maxDisc)}): <b>-${formatVnd(actualDisc)}</b></div>
+      <div>• Khách thanh toán (Doanh thu thuần): <b>${formatVnd(netBill)}</b> | Lãi gộp sau KM: <b>${formatVnd(netProfit)}</b> ${isLoss ? '⚠ CẢNH BÁO ÂM BIÊN LỢI NHUẬN!' : ''}</div>
+      ${sc === 'Thành viên mới' ? '<div>• Ràng buộc: Chỉ kích hoạt khi <b>completedOrdersCount === 0</b> (1 lần/tài khoản).</div>' : ''}
+    `;
+  }
+
+  function openPromoSimulator() {
+    document.getElementById('panelTitle').textContent = 'MO_PHONG_TINH_BILL_&_DOANH_THU';
+    document.getElementById('panelBody').innerHTML = `
+      <div class="pos-field">
+        <label>Chọn mã khuyến mãi để mô phỏng trên bill 80mm</label>
+        <select class="pos-input" id="simPromoSelect" onchange="renderSimulatorReceipt()">
+          ${promoData.map(p => `<option value="${p.code}">[${p.code}] ${p.name}</option>`).join('')}
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="pos-field">
+          <label>Tổng tiền hàng gốc (Gross)</label>
+          <input type="number" class="pos-input mono" id="simGrossInput" value="100000" oninput="renderSimulatorReceipt()">
+        </div>
+        <div class="pos-field">
+          <label>Tổng số lượng SP trong bill</label>
+          <input type="number" class="pos-input mono" id="simQtyInput" value="4" min="1" oninput="renderSimulatorReceipt()">
+        </div>
+      </div>
+      <div class="pos-field">
+        <label>Trạng thái khách hàng</label>
+        <select class="pos-input" id="simCustomerType" onchange="renderSimulatorReceipt()">
+          <option value="new">Thành viên mới (Đơn hàng đầu tiên • 0 đơn cũ)</option>
+          <option value="repeat">Khách hàng thân thiết (Đã có ≥ 1 đơn)</option>
+        </select>
+      </div>
+      <div id="simResultBox"></div>
+    `;
+    document.getElementById('panelFoot').innerHTML = `
+      <button type="button" class="pos-btn" onclick="closeRightPanel()">Đóng</button>
+      <button type="button" class="pos-btn pos-btn--neon" onclick="closeRightPanel();showToast('SIMULATION_VERIFIED')">Xác nhận logic</button>
+    `;
+    renderSimulatorReceipt();
+    document.getElementById('posDrawer').classList.add('open');
+  }
+
+  function renderSimulatorReceipt() {
+    const code = document.getElementById('simPromoSelect')?.value || promoData[0].code;
+    const p = promoData.find(item => item.code === code) || promoData[0];
+    const gross = Math.max(0, parseInt(document.getElementById('simGrossInput')?.value, 10) || 0);
+    const qty = Math.max(1, parseInt(document.getElementById('simQtyInput')?.value, 10) || 1);
+    const custType = document.getElementById('simCustomerType')?.value || 'new';
+
+    let eligible = true;
+    let rejectReason = '';
+
+    if (p.firstOrderOnly && custType !== 'new') {
+      eligible = false;
+      rejectReason = 'Từ chối: Mã chỉ áp dụng cho đơn đầu tiên của Thành viên mới.';
+    } else if (qty < (p.minQty || 1)) {
+      eligible = false;
+      rejectReason = `Từ chối: Cần mua tối thiểu ${p.minQty} sản phẩm (hiện tại ${qty}).`;
+    } else if (gross < (p.minOrder || 0)) {
+      eligible = false;
+      rejectReason = `Từ chối: Giá trị đơn chưa đạt mức tối thiểu ${formatVnd(p.minOrder)}.`;
+    }
+
+    const rawDisc = eligible ? Math.round((gross * (p.discountPct || 10)) / 100) : 0;
+    const discountAmt = eligible ? Math.min(rawDisc, p.maxDiscount || rawDisc, gross) : 0;
+    const netPayable = Math.max(0, gross - discountAmt);
+
+    const box = document.getElementById('simResultBox');
+    if (!box) return;
+    box.innerHTML = `
+      <div class="thermal-paper-wrap">
+        <div class="receipt-80mm">
+          <div class="r80-store-head">
+            <div class="r80-logo-badge">DOP MART SYSTEM</div>
+            <div class="r80-store-sub">MÔ PHỎNG HẠCH TOÁN BILL &amp; DOANH THU</div>
+          </div>
+          <div class="r80-title">BIÊN LAI TẠM TÍNH 80MM</div>
+          <div class="r80-status-stamp ${eligible ? 'r80-status-stamp--done' : 'r80-status-stamp--wait'}">
+            <span>KẾT QUẢ ÁP MÃ</span>
+            <span>${eligible ? `✓ HỢP LỆ (${p.code})` : '✕ KHÔNG ĐỦ ĐK'}</span>
+          </div>
+          ${!eligible ? `<div style="font-size:10.5px;color:#991B1B;font-weight:700;padding:4px 0 8px;">${rejectReason}</div>` : ''}
+          <div class="r80-item">
+            <span>Doanh thu gộp (${qty} SP)</span>
+            <b>${formatVnd(gross)}</b>
+          </div>
+          <div class="r80-item">
+            <span>Chiết khấu [${p.code}] (-${p.discountPct}%)</span>
+            <b>-${formatVnd(discountAmt)}</b>
+          </div>
+          <div class="r80-grand-total">
+            <span>DOANH THU THUẦN (THỰC THU)</span>
+            <span>${formatVnd(netPayable)}</span>
+          </div>
+          <div class="r80-foot-note">
+            <span style="font-size:10px;color:#475569;">Báo cáo ghi nhận: DT Thuần ${formatVnd(netPayable)} | Chi phí KM ${formatVnd(discountAmt)}</span>
+            <span>★ SMALL MONEY - BIG HAPPY ★</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function submitNewPromo() {
+    const rawCode = (document.getElementById('newPromoCode')?.value || 'DOPNEW').trim().toUpperCase().replace(/\s+/g, '');
+    const code = rawCode || 'DOPNEW';
+    const scenario = document.getElementById('newScenario')?.value || 'Lễ hội / Sự kiện';
+    const occasion = (document.getElementById('newOccasion')?.value || '').trim() || scenario;
+    const name = (document.getElementById('newPromoName')?.value || '').trim() || 'Chương trình khuyến mãi POS';
+    const mode = document.getElementById('newTargetMode')?.value || 'all';
+    const discountPct = Math.max(1, Math.min(100, parseInt(document.getElementById('newDiscountPct')?.value, 10) || 15));
+    const maxDiscount = Math.max(0, parseInt(document.getElementById('newMaxDiscount')?.value, 10) || 30000);
+    const startDate = (document.getElementById('newStartDate')?.value || '').trim() || '03/12/2026 00:00';
+    const endDate = (document.getElementById('newEndDate')?.value || '').trim() || '31/12/2026 23:59';
+    const minQty = Math.max(1, parseInt(document.getElementById('newMinQty')?.value, 10) || 1);
+    const minOrder = Math.max(0, parseInt(document.getElementById('newPromoMin')?.value, 10) || 0);
+    const quota = Math.max(1, parseInt(document.getElementById('newPromoQuota')?.value, 10) || 100);
+
+    let scopeLabel = 'Toàn bộ sản phẩm';
+    let targetSku = '';
+    let targetCategory = '';
+    if (mode === 'single') {
+      targetSku = document.getElementById('newTargetSku')?.value || posProductsCatalog[0].sku;
+      const prod = posProductsCatalog.find(item => item.sku === targetSku) || posProductsCatalog[0];
+      scopeLabel = `SKU: ${prod.name} (${prod.sku})`;
+    } else if (mode === 'category') {
+      targetCategory = document.getElementById('newTargetCategory')?.value || 'Đồ uống';
+      scopeLabel = `Nhóm: ${targetCategory}`;
+    } else if (scenario === 'Thành viên mới') {
+      scopeLabel = 'Toàn bộ sản phẩm (Đơn đầu tiên)';
+    }
+
+    promoData.unshift({
+      code,
+      tag: `${discountPct}%`,
+      occasion,
+      scenario,
+      targetMode: mode,
+      targetSku,
+      targetCategory,
+      name,
+      scope: scopeLabel,
+      discountPct,
+      maxDiscount,
+      benefit: `Giảm ${discountPct}% (tối đa ${formatVnd(maxDiscount)})`,
+      minOrder,
+      minQty,
+      firstOrderOnly: scenario === 'Thành viên mới',
+      startDate,
+      endDate,
+      used: 0,
+      quota,
+      savedToday: 0,
+      status: 'active'
+    });
+
+    switchWorkspaceModule('vouchers');
+    closeRightPanel();
+    showToast(`CREATED_PROMO // ${code} (${occasion})`);
+  }
+
+  function openRightDetail(title, pairs) {
+    document.getElementById('panelTitle').textContent = title;
+    document.getElementById('panelBody').innerHTML = Object.entries(pairs)
+      .map(([k, v]) => `<div class="pos-modal-kv"><span>${k}</span><b>${v}</b></div>`)
+      .join('');
+    document.getElementById('panelFoot').innerHTML = `
+      <button type="button" class="pos-btn" onclick="closeRightPanel()">Đóng</button>
+      <button type="button" class="pos-btn pos-btn--neon" onclick="closeRightPanel()">Xác nhận</button>
+    `;
+    document.getElementById('posDrawer').classList.add('open');
+  }
+
+  function closeRightPanel() {
+    document.getElementById('posDrawer').classList.remove('open');
+  }
+
+  document.querySelectorAll('#periodGroup .pos-period-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#periodGroup .pos-period-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      showToast(`PERIOD // ${btn.textContent.toUpperCase()}`);
+    });
+  });
+
+  document.querySelectorAll('#sideNav a, #mobileBottomNav .pos-bnav-btn[data-nav]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      const href = el.getAttribute('href');
+      if (el.tagName === 'A' && (!href || href === '#')) e.preventDefault();
+      const label = el.dataset.nav || 'Khuyến mãi & Combo';
+      document.querySelectorAll('#sideNav a').forEach(a => a.classList.toggle('active', a.dataset.nav === label));
+      document.querySelectorAll('#mobileBottomNav .pos-bnav-btn[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === label));
+      showToast(`NAV // ${label.toUpperCase()}`);
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const searchInput = document.getElementById('posSearch');
+    if (e.key === '/' && document.activeElement !== searchInput && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+      e.preventDefault();
+      searchInput?.focus();
+    } else if (e.key === 'Escape') {
+      closeRightPanel();
+    }
+  });
+
+  let toastTimer;
+  function showToast(msg) {
+    const el = document.getElementById('posToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  const posShell = document.getElementById('posShell');
+  const posSidebar = document.getElementById('posSidebar');
+  const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
+  let hoverExpanded = false;
+  let manualCollapsed = false;
+
+  function updateAutoSidebar() {
+    if (!posShell) return;
+    if (window.innerWidth <= 860) {
+      posShell.classList.remove('sidebar-auto-collapsed', 'sidebar-manual-collapsed');
+      return;
+    }
+    if (manualCollapsed) {
+      posShell.classList.remove('sidebar-auto-collapsed');
+      posShell.classList.add('sidebar-manual-collapsed');
+      return;
+    }
+    posShell.classList.remove('sidebar-manual-collapsed');
+    const shouldCollapse = window.innerWidth < 1260 && !hoverExpanded;
+    posShell.classList.toggle('sidebar-auto-collapsed', shouldCollapse);
+  }
+
+  sidebarToggleBtn?.addEventListener('click', () => {
+    manualCollapsed = !manualCollapsed;
+    hoverExpanded = false;
+    updateAutoSidebar();
+    showToast(manualCollapsed ? 'SIDEBAR // THU GỌN' : 'SIDEBAR // MỞ RỘNG');
+  });
+
+  posSidebar?.addEventListener('mouseenter', () => {
+    if (window.innerWidth > 860 && window.innerWidth < 1260 && !manualCollapsed) {
+      hoverExpanded = true;
+      updateAutoSidebar();
+    }
+  });
+
+  posSidebar?.addEventListener('mouseleave', () => {
+    if (window.innerWidth > 860 && window.innerWidth < 1260 && !manualCollapsed) {
+      hoverExpanded = false;
+      updateAutoSidebar();
+    }
+  });
+
+  window.addEventListener('resize', updateAutoSidebar);
+  updateAutoSidebar();
+  renderPromotions();
+  renderCombos();
+</script>
+</body>
+</html>

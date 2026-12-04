@@ -885,9 +885,9 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
             </div>
           </div>
 
-          <div class="pos-table-wrap">
+          <div class="pos-table-wrap" style="overflow-x: auto">
             <table class="pos-table" id="ordersTable">
-              <thead>
+              <thead style="position: sticky; top: 0">
                 <tr>
                   <th>Mã đơn</th>
                   <th>Khách</th>
@@ -917,7 +917,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                   <td>
                     <div class="prod-box">
                       <div class="prod-thumb">
-                        <img :alt="o.products" />
+                        <img width="44" height="44" :alt="o.products" />
                       </div>
                       <div>
                         <div class="prod-title">{{ o.products }}</div>
@@ -1185,6 +1185,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 }
 
 .bar-col-group:hover rect,
+.bar-col-group:focus-visible rect,
 .bar-col-group.active rect {
   stroke-width: 2;
   filter: brightness(1.18);
@@ -1357,6 +1358,10 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   padding: 0 10px 10px;
   border-bottom: 1.5px dashed var(--line-crisp);
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--surface-pos);
 }
 
 .pos-table td {

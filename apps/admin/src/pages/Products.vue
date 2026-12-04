@@ -568,9 +568,9 @@ onMounted(async () => {
       </div>
 
       <!-- DESKTOP TABLE -->
-      <div class="table-wrap">
+      <div class="table-wrap" style="overflow-x: auto">
         <table>
-          <thead>
+          <thead style="position: sticky; top: 0">
             <tr>
               <th>Sản phẩm (Ảnh nhận diện)</th>
               <th>Danh mục</th>
@@ -1087,7 +1087,7 @@ onMounted(async () => {
   border-right: 2px dashed var(--line-coral);
   border-bottom: 2px dashed var(--line-coral);
   border-left: 4px solid var(--coral);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 11px 16px;
   display: flex;
   align-items: center;
@@ -1203,7 +1203,7 @@ tbody tr:hover td {
 .prod-thumb {
   width: 68px;
   height: 68px;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface-elev);
   border: 1.5px solid var(--line-bright);
   display: flex;
@@ -1277,7 +1277,7 @@ tbody tr:hover td {
 }
 .act-btn {
   padding: 5px 9px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1.5px solid var(--line-bright);
   background: var(--surface-elev);
   color: var(--text-ink);
@@ -1343,7 +1343,7 @@ tbody tr:hover td {
   border-right: 1.5px dashed var(--line-neon);
   border-bottom: 1.5px dashed var(--line-neon);
   border-left: 4px solid var(--neon);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -1400,7 +1400,7 @@ tbody tr:hover td {
 .right-panel-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 65;
+  z-index: var(--z-overlay);
   background: rgba(4, 6, 9, 0.72);
   display: none;
   justify-content: flex-end;
@@ -1457,12 +1457,12 @@ tbody tr:hover td {
   gap: 8px;
   background: var(--bg-pos);
   padding: 4px;
-  border-radius: 9px;
+  border-radius: var(--radius-lg);
   border: 1.5px solid var(--line-crisp);
 }
 .rp-mode-tab {
   padding: 7px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   border: none;
   background: transparent;
   color: var(--text-dim);
@@ -1480,7 +1480,7 @@ tbody tr:hover td {
 .detail-hero-img {
   width: 100%;
   height: var(--component-hero-height);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   border: 1.5px solid var(--line-bright);
   background: var(--surface-elev);
   overflow: hidden;
@@ -1502,7 +1502,7 @@ tbody tr:hover td {
   gap: 8px;
   background: var(--surface-elev);
   border: 1.5px dashed var(--line-crisp);
-  border-radius: 9px;
+  border-radius: var(--radius-lg);
   padding: 12px 14px;
   font-size: var(--fs-xs);
 }
@@ -1540,7 +1540,7 @@ tbody tr:hover td {
   width: 100%;
   background: var(--bg-pos);
   border: 1.5px solid var(--line-crisp);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 8px 11px;
   color: var(--text-ink);
   font-family: var(--font-sans);
@@ -1553,7 +1553,7 @@ tbody tr:hover td {
 }
 .upload-box {
   border: 1.5px dashed var(--line-bright);
-  border-radius: 9px;
+  border-radius: var(--radius-lg);
   padding: 12px;
   background: var(--surface-elev);
   display: flex;
@@ -1852,7 +1852,7 @@ tbody tr:hover td {
   border: 1px dashed var(--line-bright);
 }
 .skeleton-block {
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface-elev);
   border: 1px dashed var(--line-bright);
 }
