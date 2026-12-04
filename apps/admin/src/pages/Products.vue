@@ -3,7 +3,6 @@ import { ref, computed, onMounted, unref } from "vue";
 import { useRoute } from "vue-router";
 import { useAdmin } from "../store";
 import { money } from "../domain";
-import AdminShell from "../components/common/AdminShell.vue";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosSelect from "../components/common/PosSelect.vue";
@@ -377,29 +376,6 @@ onMounted(async () => {
 </script>
 
 <template>
-  <AdminShell
-    :nav-items="navItems"
-    search-placeholder="Tìm mã #DM, khách hàng, sản phẩm & tồn kho…"
-    terminal-code="POS_01 // INVENTORY"
-    cashier-name="Cường"
-    cashier-role="ADMIN_01"
-  >
-    <template #topbar-actions>
-      <span class="pos-terminal-chip">
-        <span class="pos-dot-live"></span>
-        POS_01 • STOCK SYNC
-      </span>
-      <button type="button" class="pos-btn" @click="openCsvModal">
-        ↑ Import / Edit CSV
-      </button>
-      <button type="button" class="pos-btn" @click="() => {}">
-        + Nhập mã cần gấp
-      </button>
-      <button type="button" class="pos-btn pos-btn--primary" @click="edit()">
-        + Đăng ký SKU
-      </button>
-    </template>
-
     <div v-if="loading" class="pos-skeleton pos-fade">
       <div class="skeleton-line" style="width: 48%"></div>
       <div class="skeleton-line" style="width: 32%"></div>
@@ -747,7 +723,6 @@ onMounted(async () => {
 
     <!-- ERROR ALERT -->
     <p v-if="error" role="alert" class="pos-error">{{ error }}</p>
-  </AdminShell>
 
   <!-- RIGHT PANEL -->
   <div

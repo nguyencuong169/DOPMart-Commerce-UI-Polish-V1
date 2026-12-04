@@ -146,11 +146,6 @@
                         linear-gradient(115deg, var(--primary-tint) 0%, var(--accent-soft) 54%, var(--surface-canvas) 100%);
     }
 
-    [data-theme="dark"] #hero-section {
-      background-image: radial-gradient(circle at 78% 44%, rgba(30, 111, 92, .12), transparent 34%),
-                        linear-gradient(115deg, rgba(255, 91, 87, .12) 0%, rgba(255, 197, 49, .08) 54%, var(--surface-canvas) 100%);
-    }
-
     #hero-section::after {
       content: "";
       position: absolute;
@@ -1250,12 +1245,6 @@
       outline: 1px solid oklch(0 0 0 / 0.1);
     }
 
-    @media (prefers-color-scheme: dark) {
-      #deals-view .combo-img {
-        outline: 1px solid oklch(1 0 0 / 0.1);
-      }
-    }
-
     /* ── Category art image ── */
     #deals-view .cat-img {
       height: 98px;
@@ -1266,12 +1255,6 @@
       -webkit-user-drag: none;
       pointer-events: none;
       outline: 1px solid oklch(0 0 0 / 0.1);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      #deals-view .cat-img {
-        outline: 1px solid oklch(1 0 0 / 0.1);
-      }
     }
 
     /* ── Reduced motion ── */

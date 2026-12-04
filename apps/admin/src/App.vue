@@ -1,11 +1,37 @@
 <script setup lang="ts">
 import { useToast } from './composables/useToast';
+import AdminShell from './components/common/AdminShell.vue';
 
 const { toastState } = useToast();
+
+const navItems = [
+  { key: '/', label: 'Tổng quan', to: '/' },
+  { key: '/products', label: 'Sản phẩm & Kho', to: '/products' },
+  { key: '/orders', label: 'Đơn hàng', to: '/orders' },
+  { key: '/customers', label: 'Khách hàng', to: '/customers' },
+  { key: '/reports', label: 'Báo cáo', to: '/reports' },
+];
 </script>
 
 <template>
-  <router-view />
+  <AdminShell
+    :nav-items="navItems"
+    search-placeholder="Tìm mã #DM, khách hàng, sản phẩm & tồn kho…"
+    terminal-code="POS_01 // 80MM"
+    cashier-name="Cường"
+    cashier-role="ADMIN_01"
+  >
+    <template #topbar-actions>
+      <span class="pos-status-chip">
+        <span class="pos-status-dot"></span>
+        POS ONLINE • 02/12/2026
+      </span>
+    </template>
+    <router-view v-slot="{ Component }">
+      <component :is="Component" />
+    </router-view>
+  </AdminShell>
+
   <div v-if="toastState" class="global-toast mono">
     {{ toastState.text }}
   </div>

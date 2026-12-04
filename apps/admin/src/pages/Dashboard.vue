@@ -4,7 +4,6 @@ import { useRoute, RouterLink } from "vue-router";
 import { adminRequest, staff } from "../auth";
 import { useAdmin } from "../store";
 import { money } from "../domain";
-import AdminShell from "../components/common/AdminShell.vue";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import PosButton from "../components/common/PosButton.vue";
 import type { ProductSkuItem } from "../types/admin";
@@ -191,43 +190,6 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 </script>
 
 <template>
-  <AdminShell
-    :nav-items="[
-      { key: '/', label: 'Tổng quan', to: '/' },
-      { key: '/products', label: 'Sản phẩm & Kho', to: '/products' },
-      { key: '/orders', label: 'Đơn hàng', to: '/orders' },
-      { key: '/customers', label: 'Khách hàng', to: '/customers' },
-      { key: '/reports', label: 'Báo cáo', to: '/reports' },
-    ]"
-    search-placeholder="Tìm mã #DM, khách hàng, sản phẩm & tồn kho…"
-    terminal-code="POS_01 // 80MM"
-    cashier-name="Cường"
-    cashier-role="ADMIN_01"
-  >
-    <template #topbar-actions>
-      <span class="pos-status-chip">
-        <span class="pos-status-dot"></span>
-        POS ONLINE • 02/12/2026
-      </span>
-      <PosButton tone="ghost" @click="null">
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.3"
-        >
-          <polyline points="23 4 23 10 17 10" />
-          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-        </svg>
-        <span class="mono pos-hide-sm">Đồng bộ</span>
-      </PosButton>
-      <PosButton tone="primary" @click="null">
-        <span>+ Tạo đơn POS</span>
-      </PosButton>
-    </template>
-
     <div class="dashboard-page">
       <div v-if="loading" class="pos-skeleton">
         <div class="skeleton-line" style="width: 48%;"></div>
@@ -1027,7 +989,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         </div>
       </div>
     </div>
-  </AdminShell>
+  </div>
 </template>
 
 <style scoped>

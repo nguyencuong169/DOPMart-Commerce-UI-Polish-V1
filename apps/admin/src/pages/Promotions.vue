@@ -3,7 +3,6 @@ import { ref, reactive, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAdmin } from "../store";
 import { money } from "../domain";
-import AdminShell from "../components/common/AdminShell.vue";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosSelect from "../components/common/PosSelect.vue";
@@ -867,59 +866,6 @@ onMounted(() => {
 });
 </script>
 <template>
-  <AdminShell
-    :nav-items="navItems"
-    search-placeholder="Tìm mã voucher, tên combo, sản phẩm trong combo…"
-    terminal-code="POS_01 // PROMOTIONS"
-    cashier-name="Cường"
-    cashier-role="ADMIN_01"
-  >
-    <template #topbar-actions>
-      <div class="pos-period-group">
-        <button
-          type="button"
-          class="pos-period-btn"
-          :class="{ active: period === 'today' }"
-          @click="period = 'today'"
-        >
-          Hôm nay
-        </button>
-        <button
-          type="button"
-          class="pos-period-btn"
-          :class="{ active: period === 'week' }"
-          @click="period = 'week'"
-        >
-          7 ngày
-        </button>
-        <button
-          type="button"
-          class="pos-period-btn"
-          :class="{ active: period === 'month' }"
-          @click="period = 'month'"
-        >
-          Tháng 12
-        </button>
-      </div>
-      <button type="button" class="pos-btn" @click="goOrders">
-        Mô phỏng Bill
-      </button>
-      <button
-        type="button"
-        class="pos-btn pos-btn--amber"
-        @click="promoModule = 'combos'"
-      >
-        + Tạo Combo
-      </button>
-      <button
-        type="button"
-        class="pos-btn pos-btn--neon"
-        @click="promoModule = 'vouchers'"
-      >
-        + Tạo Voucher
-      </button>
-    </template>
-
     <!-- PAGE HEADER -->
     <div class="pos-head-row">
       <div>
@@ -1520,7 +1466,6 @@ onMounted(() => {
         </span>
       </div>
     </section>
-  </AdminShell>
 
   <!-- RIGHT DRAWER PANEL -->
   <div

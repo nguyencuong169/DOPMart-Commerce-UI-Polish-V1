@@ -183,6 +183,20 @@ async function confirmLogout() {
         <b>DOP Mart • Small Money, Big Happy</b>
         <span>Auto-Rail &amp; Drawer đồng bộ</span>
       </div>
+      <div class="pos-sidebar-user">
+        <div class="pos-admin-avatar mono">{{ cashierName.charAt(0) }}</div>
+        <div class="pos-admin-meta">
+          <b>{{ cashierName }}</b>
+          <span class="mono">{{ cashierRole }}</span>
+        </div>
+        <button
+          type="button"
+          class="pos-sidebar-logout"
+          @click="openLogout"
+        >
+          Đăng xuất
+        </button>
+      </div>
     </aside>
 
     <!-- Main Area -->
@@ -208,34 +222,6 @@ async function confirmLogout() {
               + Tạo đơn POS
             </button>
           </slot>
-
-          <!-- Cashier profile + logout menu (topbar, per design system) -->
-          <div
-            class="pos-cashier"
-            @click="logoutMenuOpen = !logoutMenuOpen"
-          >
-            <div class="pos-cashier-av mono">{{ cashierName.charAt(0) }}</div>
-            <div class="pos-cashier-meta">
-              <b>{{ cashierName }}</b>
-              <span class="mono">{{ cashierRole }}</span>
-            </div>
-            <span class="pos-cashier-arrow" :class="{ open: logoutMenuOpen }">▾</span>
-            <ul
-              v-if="logoutMenuOpen"
-              class="pos-logout-menu"
-              @click.self="logoutMenuOpen = false"
-            >
-              <li>
-                <button
-                  type="button"
-                  class="pos-logout-btn"
-                  @click.stop="openLogout"
-                >
-                  Đăng xuất
-                </button>
-              </li>
-            </ul>
-          </div>
         </div>
       </header>
 
@@ -354,12 +340,20 @@ async function confirmLogout() {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 8px 14px;
-  border-bottom: 1.5px dashed var(--line-crisp);
-  background: transparent;
-  border: none;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-pos);
+  border: 1.5px dashed var(--line-crisp);
+  width: 100%;
+  min-width: 0;
   cursor: pointer;
-  color: inherit;
+  color: var(--text-ink);
+  text-align: left;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+.pos-brand:hover {
+  border-color: var(--neon);
+  transform: translateY(-1px);
 }
 .pos-brand-mark {
   width: 36px;
@@ -400,26 +394,29 @@ async function confirmLogout() {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 11px;
-  border-radius: 8px;
-  border: 1.5px solid transparent;
+  padding: 10px 11px;
+  border-radius: 9px;
+  border: 1.5px dashed transparent;
   background: transparent;
   color: var(--text-sub);
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   text-align: left;
   white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 .pos-nav-link:hover {
-  background: var(--surface-elev);
+  background: var(--surface-pos);
   color: var(--text-ink);
+  border-color: var(--line-crisp);
 }
 .pos-nav-link.active {
-  background: var(--neon-soft);
+  background: var(--surface-elev);
   color: var(--neon);
-  border-color: var(--neon-border);
+  border-style: solid;
+  border-color: var(--line-neon-border);
   font-weight: 700;
 }
 .pos-nav-link.active .pos-nav-icon svg {
@@ -508,71 +505,71 @@ async function confirmLogout() {
   color: var(--coral);
 }
 
-/* Cashier profile in topbar (per design system) */
-.pos-cashier {
-  position: relative;
+/* Cashier profile moved to sidebar bottom (per design system) */
+.pos-sidebar-user {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px 4px 5px;
-  border-radius: 8px;
-  background: var(--surface-pos);
-  border: 1.5px solid var(--line-crisp);
-  cursor: pointer;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1.5px dashed var(--line-bright);
+  width: 100%;
 }
-.pos-cashier-av {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  background: var(--neon);
-  color: #07110A;
+
+.pos-admin-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--surface-pill);
+  border: 1px solid var(--line-neon);
+  color: var(--neon);
+  font-family: var(--font-mono);
   font-weight: 800;
+  font-size: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--fs-xs);
-  font-family: var(--font-mono);
+  flex-shrink: 0;
 }
-.pos-cashier-meta {
-  line-height: 1.15;
+
+.pos-admin-meta {
+  line-height: 1.25;
+  min-width: 0;
 }
-.pos-cashier-meta b {
+
+.pos-admin-meta b {
   display: block;
   font-size: var(--fs-xs);
+  font-weight: 800;
   color: var(--text-ink);
-  line-height: 1.15;
 }
-.pos-cashier-meta span {
+
+.pos-admin-meta span {
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   color: var(--text-dim);
 }
-.pos-cashier-arrow {
-  margin-left: 6px;
+.pos-sidebar-logout {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1.5px dashed var(--line-crisp);
+  background: transparent;
+  color: var(--text-sub);
+  font-family: var(--font-mono);
   font-size: var(--fs-2xs);
-  color: var(--text-dim);
-  transition: transform 0.14s ease;
+  font-weight: 700;
+  cursor: pointer;
+  width: 100%;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
-.pos-cashier-arrow.open {
-  transform: rotate(180deg);
+.pos-sidebar-logout:hover {
+  background: var(--surface-pill);
+  color: var(--coral);
+  border-color: var(--line-coral);
 }
-.pos-logout-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  min-width: 150px;
-  background: var(--surface-elev);
-  border: 1.5px dashed var(--line-bright);
-  border-radius: 9px;
-  padding: 6px;
-  margin: 0;
-  list-style: none;
-  z-index: var(--z-overlay);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-}
-.pos-logout-menu li {
-  margin: 0;
-}
+
 .pos-main {
   min-width: 0;
   display: flex;

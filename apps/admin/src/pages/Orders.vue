@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { adminRequest } from "../auth";
-import AdminShell from "../components/common/AdminShell.vue";
 type Order = {
   id: string;
   status: string;
@@ -89,32 +88,6 @@ function showToast(msg: string) {
 onMounted(load);
 </script>
 <template>
-  <AdminShell
-    :nav-items="[
-      { key: '/', label: 'Tổng quan', to: '/' },
-      {
-        key: '/products',
-        label: 'Sản phẩm & Kho',
-        to: '/products',
-      },
-      { key: '/orders', label: 'Đơn hàng', to: '/orders' },
-      { key: '/customers', label: 'Khách hàng', to: '/customers' },
-      { key: '/reports', label: 'Báo cáo', to: '/reports' },
-    ]"
-    search-placeholder="Tìm mã #DM, khách hàng, sản phẩm, kênh…"
-    terminal-code="POS_01 // 80MM"
-    cashier-name="Cường"
-    cashier-role="ADMIN_01"
-  >
-    <template #topbar-actions>
-      <div class="pos-period-group" id="periodGroup">
-        <button type="button" class="pos-period-btn active" data-period="today">Hôm&nbsp;nay</button>
-        <button type="button" class="pos-period-btn" data-period="week">7&nbsp;ngày</button>
-      </div>
-      <button type="button" class="pos-btn" @click="load">Làm&nbsp;mới</button>
-      <button type="button" class="pos-btn pos-btn--neon" @click="openOrder({ id: '', status: 'pending', total: 0, recipient: '', address: '', phone: '', items: [] })">+ Tạo đơn POS</button>
-    </template>
-
     <div v-if="busy" class="pos-skeleton">
           <div class="skeleton-line" style="width: 48%;"></div>
           <div class="skeleton-line" style="width: 32%;"></div>
@@ -198,7 +171,7 @@ onMounted(load);
             <span style="color:var(--neon);">TỔNG GIÁ TRỊ LỌC: <b>{{ filteredOrders().reduce((s, o) => s + o.total, 0).toLocaleString("vi-VN") }}₫</b></span>
           </div>
         </section>
-      </AdminShell>
+      </div>
 
       <div class="pos-drawer-backdrop" id="posDrawer" :class="{ open: panelOpen }" @click.self="closePanel">
         <aside class="pos-right-panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
