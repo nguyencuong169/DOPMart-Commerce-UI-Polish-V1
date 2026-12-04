@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DOP MART — Ở Nhà Có Vợ • Ở Công Ty Có DOP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        paper: '#EFEAE1',
+                        paperDark: '#E5DFD3',
+                        ink: '#1A1817',
+                        dopRed: '#D9383A',
+                        dopOrange: '#DF8035',
+                        dopBlue: '#1D429B',
+                    },
+                    fontFamily: {
+                        display: ['Anton', 'sans-serif'],
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    maxWidth: {
+                        'screen-max': '1560px',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Chất liệu giấy kem vân hạt đặc trưng của DOP MART */
+        .paper-bg {
+            background-color: #EFEAE1;
+            background-image: radial-gradient(rgba(26, 24, 23, 0.055) 1px, transparent 0);
+            background-size: 16px 16px;
+        }
+
+        /* Đổ bóng cứng chuẩn Design System */
+        .card-hard-shadow {
+            box-shadow: 5px 5px 0px #1A1817;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .card-hard-shadow:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 7px 7px 0px #1A1817;
+        }
+
+        .card-hard-shadow-sm {
+            box-shadow: 3px 3px 0px #1A1817;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .card-hard-shadow-sm:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px #1A1817;
+        }
+
+        .pill-badge {
+            display: inline-flex;
+            align-items: center;
+            border: 1.5px solid #1A1817;
+            border-radius: 9999px;
+            white-space: nowrap;
+        }
+
+        /* Hệ thống nút 3 cấp nhất quán */
+        .btn-primary {
+            background-color: #1A1817;
+            color: #EFEAE1;
+            border: 1.5px solid #1A1817;
+            border-radius: 9999px;
+            box-shadow: 3px 3px 0px #1A1817;
+            transition: all 0.18s ease;
+        }
+        .btn-primary:hover {
+            background-color: #D9383A;
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px #1A1817;
+        }
+
+        .btn-secondary {
+            background-color: #EFEAE1;
+            color: #1A1817;
+            border: 1.5px solid #1A1817;
+            border-radius: 9999px;
+            box-shadow: 3px 3px 0px #1A1817;
+            transition: all 0.18s ease;
+        }
+        .btn-secondary:hover {
+            background-color: #1A1817;
+            color: #EFEAE1;
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px #1A1817;
+        }
+
+        /* Chuyển động quạt tròn 3D cho 3 gói bim bim Hero */
+        .hero-bag-card {
+            position: absolute;
+            left: 50%;
+            bottom: -14px;
+            transform-origin: bottom center;
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease;
+            will-change: transform;
+        }
+
+        .hero-snack-cutout {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            filter: drop-shadow(0 22px 26px rgba(26, 24, 23, 0.34));
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .hero-bag-card:hover .hero-snack-cutout {
+            transform: scale(1.04) translateY(-6px);
+        }
+
+        /* Hiệu ứng sản phẩm cutout nổi khối lan tỏa xuống toàn lưới danh mục */
+        .product-cutout-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            filter: drop-shadow(0 14px 16px rgba(26, 24, 23, 0.26));
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .group:hover .product-cutout-img {
+            transform: scale(1.08) translateY(-4px) rotate(-2deg);
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+
+    <!-- Bộ nạp ảnh thông minh: Ưu tiên GitHub Repo, tự động chuyển sang bao bì vector sắc nét nếu Repo Private/Offline -->
+    <script>
+        function buildPackDataURI(opts) {
+            const { bg, accent, title, sub, weight, kind } = opts;
+            let graphic = '';
+            if (kind === 'can') {
+                graphic = `
+                    <rect x="62" y="24" width="96" height="172" rx="18" fill="${bg}" stroke="#1A1817" stroke-width="5"/>
+                    <rect x="68" y="18" width="84" height="10" rx="5" fill="#E5DFD3" stroke="#1A1817" stroke-width="4"/>
+                    <rect x="68" y="192" width="84" height="10" rx="5" fill="#E5DFD3" stroke="#1A1817" stroke-width="4"/>
+                    <path d="M64 112 Q110 86 156 112 L156 142 Q110 116 64 142 Z" fill="${accent}"/>
+                    <text x="110" y="76" text-anchor="middle" font-family="Anton, Impact, sans-serif" font-size="24" fill="#FFFFFF" stroke="#1A1817" stroke-width="1.5">DOP</text>
+                    <text x="110" y="102" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="13" fill="#FFFFFF">${title}</text>
+                    <text x="110" y="164" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="11" fill="#EFEAE1">${sub}</text>
+                    <text x="110" y="182" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="10" fill="#FFFFFF">${weight}</text>
+                `;
+            } else if (kind === 'bottle') {
+                graphic = `
+                    <rect x="94" y="14" width="32" height="16" rx="4" fill="#D9383A" stroke="#1A1817" stroke-width="4"/>
+                    <path d="M88 30 L132 30 L144 64 L144 190 Q144 202 132 202 L88 202 Q76 202 76 190 L76 64 Z" fill="#E0F2FE" stroke="#1A1817" stroke-width="5"/>
+                    <rect x="78" y="88" width="64" height="58" fill="${bg}" stroke="#1A1817" stroke-width="4"/>
+                    <text x="110" y="114" text-anchor="middle" font-family="Anton, Impact, sans-serif" font-size="20" fill="#FFFFFF">${title}</text>
+                    <text x="110" y="133" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="10" fill="#EFEAE1">${sub}</text>
+                    <text x="110" y="176" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="11" fill="#1D429B">${weight}</text>
+                `;
+            } else if (kind === 'cup') {
+                graphic = `
+                    <polygon points="54,48 166,48 152,194 68,194" fill="${bg}" stroke="#1A1817" stroke-width="5" stroke-linejoin="round"/>
+                    <rect x="48" y="36" width="124" height="14" rx="6" fill="#EFEAE1" stroke="#1A1817" stroke-width="4"/>
+                    <circle cx="110" cy="126" r="36" fill="${accent}" stroke="#1A1817" stroke-width="4"/>
+                    <text x="110" y="80" text-anchor="middle" font-family="Anton, Impact, sans-serif" font-size="22" fill="#FFFFFF" stroke="#1A1817" stroke-width="1">DOP</text>
+                    <text x="110" y="124" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="12" fill="#1A1817">${title}</text>
+                    <text x="110" y="140" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="10" fill="#D9383A">${sub}</text>
+                    <text x="110" y="182" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="10" fill="#FFFFFF">${weight}</text>
+                `;
+            } else if (kind === 'combo') {
+                graphic = `
+                    <rect x="36" y="42" width="76" height="142" rx="12" transform="rotate(-8 74 113)" fill="${bg}" stroke="#1A1817" stroke-width="4.5"/>
+                    <rect x="108" y="38" width="76" height="142" rx="12" transform="rotate(8 146 109)" fill="${accent}" stroke="#1A1817" stroke-width="4.5"/>
+                    <rect x="64" y="64" width="92" height="128" rx="14" fill="#EFEAE1" stroke="#1A1817" stroke-width="5"/>
+                    <text x="110" y="106" text-anchor="middle" font-family="Anton, Impact, sans-serif" font-size="26" fill="#D9383A">DOP</text>
+                    <text x="110" y="128" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="11" fill="#1A1817">${title}</text>
+                    <text x="110" y="146" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="10" fill="#1D429B">${sub}</text>
+                    <rect x="76" y="158" width="68" height="20" rx="10" fill="#1A1817"/>
+                    <text x="110" y="172" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="10" fill="#EFEAE1">${weight}</text>
+                `;
+            } else {
+                // Gói bim bim phồng đặc trưng DOP Mart
+                graphic = `
+                    <path d="M46 22 L174 22 L166 56 L174 176 L178 198 L42 198 L46 176 L54 56 Z" fill="${bg}" stroke="#1A1817" stroke-width="5" stroke-linejoin="round"/>
+                    <line x1="46" y1="32" x2="174" y2="32" stroke="#1A1817" stroke-width="3"/>
+                    <line x1="44" y1="188" x2="176" y2="188" stroke="#1A1817" stroke-width="3"/>
+                    <text x="110" y="76" text-anchor="middle" font-family="Anton, Impact, sans-serif" font-size="34" fill="#FFFFFF" stroke="#1A1817" stroke-width="3" paint-order="stroke">DOP</text>
+                    <text x="110" y="96" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="13" fill="#FFFFFF" stroke="#1A1817" stroke-width="2" paint-order="stroke">Mart</text>
+                    <rect x="62" y="106" width="96" height="22" rx="11" fill="${accent}" stroke="#1A1817" stroke-width="2.5"/>
+                    <text x="110" y="121" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="11" fill="#1A1817">${title}</text>
+                    <circle cx="96" cy="154" r="14" fill="#FBBF24" stroke="#1A1817" stroke-width="2.5"/>
+                    <circle cx="122" cy="158" r="15" fill="#F59E0B" stroke="#1A1817" stroke-width="2.5"/>
+                    <circle cx="108" cy="144" r="12" fill="#FDE047" stroke="#1A1817" stroke-width="2.5"/>
+                    <text x="154" y="178" text-anchor="end" font-family="sans-serif" font-weight="800" font-size="11" fill="#FFFFFF">${weight}</text>
+                `;
+            }
+
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="440" height="440">${graphic}</svg>`;
+            return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+        }
+
+        const PACK_FALLBACKS = {
+            laysclassic: buildPackDataURI({ bg: '#DF8035', accent: '#FDE047', title: 'CLASSIC', sub: 'Khoai Tây Tự Nhiên', weight: '50 g', kind: 'bag' }),
+            bimbim: buildPackDataURI({ bg: '#D9383A', accent: '#FACC15', title: 'CAY ĐẶC BIỆT', sub: 'Spicy Snack', weight: '52 g', kind: 'bag' }),
+            layscay: buildPackDataURI({ bg: '#1D429B', accent: '#4ADE80', title: 'TẢO BIỂN', sub: 'Seaweed Crispy', weight: '50 g', kind: 'bag' }),
+            tantan: buildPackDataURI({ bg: '#DF8035', accent: '#FFFFFF', title: 'ĐẬU PHỘNG', sub: 'Tân Tân Cay', weight: '150 g', kind: 'bag' }),
+            coca: buildPackDataURI({ bg: '#D9383A', accent: '#EFEAE1', title: 'COCA-COLA', sub: 'Ướp Lạnh 4°C', weight: '330 ml', kind: 'can' }),
+            redbullblue: buildPackDataURI({ bg: '#1D429B', accent: '#FACC15', title: 'RED BULL', sub: 'Bật Năng Lượng', weight: '250 ml', kind: 'can' }),
+            modern: buildPackDataURI({ bg: '#D9383A', accent: '#FDE047', title: 'MÌ MODERN', sub: 'Lẩu Thái Tôm', weight: '65 g', kind: 'cup' }),
+            lavie: buildPackDataURI({ bg: '#1D429B', accent: '#FFFFFF', title: 'LAVIE', sub: 'Khoáng Thiên Nhiên', weight: '350 ml', kind: 'bottle' }),
+            combo1: buildPackDataURI({ bg: '#DF8035', accent: '#D9383A', title: 'COMBO XẾ', sub: 'Cả Phòng 2-3 Người', weight: '-20%', kind: 'combo' }),
+            combo2: buildPackDataURI({ bg: '#1D429B', accent: '#DF8035', title: 'SPRINT BOX', sub: 'Chạy Deadline', weight: '39K', kind: 'combo' }),
+            combo3: buildPackDataURI({ bg: '#D9383A', accent: '#1D429B', title: 'TRIO 3 VỊ', sub: 'Cam • Đỏ • Xanh', weight: 'SIGNATURE', kind: 'combo' }),
+            combo4: buildPackDataURI({ bg: '#1A1817', accent: '#DF8035', title: 'PARTY BOX', sub: 'Họp Team 5-8 Người', weight: '149K', kind: 'combo' })
+        };
+
+        window.handleImgFallback = function(imgEl, prodKey) {
+            const step = parseInt(imgEl.dataset.fallbackStep || '0', 10);
+            imgEl.dataset.fallbackStep = String(step + 1);
+
+            const fileMap = {
+                laysclassic: ['./assets/products/lays.webp'],
+                bimbim: ['./assets/products/spicy.webp'],
+                layscay: ['./assets/products/spicy.webp'],
+                tantan: ['./assets/products/peanuts.webp'],
+                coca: ['./assets/products/cola.webp'],
+                redbullblue: ['./assets/products/redbull.webp'],
+                modern: ['./assets/products/modern.webp'],
+                lavie: ['./assets/products/water.webp'],
+                combo1: ['./assets/products/deals/noodles.webp'],
+                combo2: ['./assets/products/deals/energy.webp'],
+                combo3: ['./assets/products/deals/office.webp'],
+                combo4: ['./assets/products/deals/noodles.webp']
+            };
+
+            const paths = fileMap[prodKey] || [];
+            if (step < paths.length) {
+                const altUrl = paths[step];
+                if (imgEl.src !== altUrl) {
+                    imgEl.src = altUrl;
+                    return;
+                }
+            }
+
+            // Chuyển sang bao bì tách nền vector chuẩn nhận diện DOP Mart (không bao giờ vỡ ảnh)
+            imgEl.onerror = null;
+            const fallbackSvg = PACK_FALLBACKS[prodKey] || PACK_FALLBACKS.bimbim;
+            imgEl.src = fallbackSvg;
+            if (window.PRODUCTS && window.PRODUCTS[prodKey]) {
+                window.PRODUCTS[prodKey].img = fallbackSvg;
+            }
+        };
+    </script>
+</head>
+<body class="paper-bg text-ink font-sans antialiased selection:bg-dopRed selection:text-paper overflow-x-hidden pb-24 lg:pb-0">
+
+    <!-- ==================== HEADER ĐIỀU HƯỚNG (MANG DẤU ẤN 3 MÀU DOP) ==================== -->
+    <header class="sticky top-0 z-40 w-full paper-bg border-b-[1.5px] border-ink">
+        <!-- Dải chỉ báo 3 yếu tố màu thương hiệu DOP trên đỉnh thanh điều hướng -->
+        <div class="w-full h-1.5 grid grid-cols-3 border-b border-ink/20">
+            <div class="bg-dopOrange"></div>
+            <div class="bg-dopRed"></div>
+            <div class="bg-dopBlue"></div>
+        </div>
+
+        <div class="w-full max-w-screen-max mx-auto px-3.5 sm:px-8 lg:px-14 2xl:px-20 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-3">
+            
+            <!-- Menu bên trái (Desktop) + Nút Giỏ hàng (Mobile >= 44px touch target) -->
+            <div class="flex items-center gap-6 shrink-0">
+                <button onclick="openCartDrawer()" class="lg:hidden relative w-11 h-11 rounded-full border-[1.5px] border-ink bg-paper flex items-center justify-center card-hard-shadow-sm shrink-0" aria-label="Mở giỏ hàng">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+                    <span id="mobile-bag-count" class="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-dopRed text-paper border-[1.5px] border-ink text-[11px] font-extrabold flex items-center justify-center">3</span>
+                </button>
+
+                <nav class="hidden lg:flex items-center gap-7 text-xs font-extrabold uppercase tracking-wider">
+                    <a href="#top-sellers" class="hover:text-dopRed transition flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-dopOrange border border-ink"></span>MENU ĂN VẶT</a>
+                    <a href="#combo-deals" class="hover:text-dopRed transition flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-dopRed border border-ink"></span>COMBO XẾ CHIỀU</a>
+                    <a href="#affiliate-stalls" class="hover:text-dopRed transition flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-dopBlue border border-ink"></span>SẠP ĐỒNG NGHIỆP</a>
+                </nav>
+            </div>
+
+            <!-- Logo trung tâm chuẩn 2 tầng DOP THE MART -->
+            <a href="#" class="inline-flex flex-col items-center justify-center select-none leading-none group">
+                <span class="flex items-start gap-1">
+                    <span class="font-display text-2xl sm:text-3xl tracking-tight leading-[0.88] group-hover:text-dopRed transition">DOP</span>
+                    <span class="text-[8px] sm:text-[9px] font-extrabold uppercase tracking-widest leading-none mt-0.5">THE<br>||||</span>
+                </span>
+                <span class="font-display text-2xl sm:text-3xl tracking-tight leading-[0.88] text-ink">MART</span>
+            </a>
+
+            <!-- Giỏ hàng & Menu bên phải -->
+            <div class="flex items-center gap-2.5 shrink-0">
+                <button onclick="openSplitBillModal()" class="hidden sm:inline-flex btn-secondary px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider">
+                    👥 SPLIT BILL
+                </button>
+                <button onclick="openCartDrawer()" class="hidden lg:inline-flex items-center gap-2 btn-primary px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider">
+                    <span>🛒 GIỎ HÀNG</span>
+                    <span id="desktop-bag-count" class="px-1.5 py-0.5 rounded-full bg-dopOrange text-ink text-[11px] font-extrabold">3</span>
+                </button>
+                <button onclick="toggleMobileNav()" class="lg:hidden w-11 h-11 rounded-full border-[1.5px] border-ink bg-paper flex items-center justify-center card-hard-shadow-sm shrink-0" aria-label="Mở menu">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Drawer Menu Mobile -->
+        <div id="mobile-nav-drawer" class="hidden lg:hidden border-t-[1.5px] border-ink paper-bg px-5 py-4 space-y-3 text-xs font-extrabold uppercase tracking-wider">
+            <a href="#top-sellers" onclick="toggleMobileNav()" class="block py-2 hover:text-dopRed">🔥 Menu Ăn Vặt</a>
+            <a href="#combo-deals" onclick="toggleMobileNav()" class="block py-2 hover:text-dopRed">⚡ Combo Xế Chiều</a>
+            <a href="#ai-care-section" onclick="toggleMobileNav()" class="block py-2 hover:text-dopRed">💝 AI DOP Chăm Bạn</a>
+            <a href="#affiliate-stalls" onclick="toggleMobileNav()" class="block py-2 hover:text-dopRed">🤝 Sạp Đồng Nghiệp</a>
+            <a href="#office-board" onclick="toggleMobileNav()" class="block py-2 hover:text-dopRed">📌 Bảng Rao Vặt DOP</a>
+        </div>
+    </header>
+
+    <main>
+        <!-- ==================== HERO BANNER FULL-BLEED 3 GÓI BIM BIM ==================== -->
+        <section class="relative w-full overflow-hidden border-b-[1.5px] border-ink pt-8 sm:pt-11 lg:pt-14">
+            <div class="w-full max-w-screen-max mx-auto px-3.5 sm:px-8 lg:px-14 2xl:px-20 text-center">
+                <!-- Tiêu đề H1 2 dòng chuẩn full-bleed -->
+                <h1 id="hero-dynamic-title" class="font-display uppercase tracking-tight leading-[0.95] text-ink mx-auto select-none text-[clamp(2.35rem,6.4vw,6rem)]">
+                    <span class="block whitespace-nowrap"><span class="text-dopRed">D</span>ELICIOUSLY <span class="text-dopRed">O</span>FFICE</span>
+                    <span class="block whitespace-nowrap"><span class="text-dopRed">P</span>OPCORN & SNACK</span>
+                </h1>
+
+                <!-- Gạch chân cong nét bút đặc trưng -->
+                <svg class="mx-auto mt-2.5 sm:mt-3.5 w-56 sm:w-96 lg:w-[460px] h-3.5 text-ink" viewBox="0 0 420 16" fill="none" preserveAspectRatio="none">
+                    <path d="M3 12C115 3 305 3 417 12" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+                </svg>
+
+                <!-- Mô tả ngắn -->
+                <p id="hero-dynamic-sub" class="mx-auto mt-4 max-w-2xl text-xs sm:text-sm md:text-base font-medium text-ink/85 leading-relaxed">
+                    Bimbim que giòn cay bùng vị — cứu đói giờ xế cả phòng chỉ 12k, giao tận bàn làm việc trong 15 phút.
+                </p>
+
+                <!-- Điều hướng Carousel có mũi tên trái/phải + vùng chạm đạt chuẩn ≥44px -->
+                <div class="mt-4 flex items-center justify-center gap-2">
+                    <button onclick="goToHeroSlide(currentHeroSlide - 1); restartHeroAutoSlide();" aria-label="Gói trước" class="w-10 h-10 rounded-full border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper flex items-center justify-center text-xs font-extrabold transition">
+                        ←
+                    </button>
+                    <button id="hero-dot-0" onclick="goToHeroSlide(0); restartHeroAutoSlide();" aria-label="Gói Cam" class="h-10 px-2 flex items-center justify-center">
+                        <span class="dot-pill h-2.5 w-2.5 rounded-full border-[1.5px] border-ink bg-paper transition-all duration-300"></span>
+                    </button>
+                    <button id="hero-dot-1" onclick="goToHeroSlide(1); restartHeroAutoSlide();" aria-label="Gói Đỏ" class="h-10 px-2 flex items-center justify-center">
+                        <span class="dot-pill h-2.5 w-8 rounded-full border-[1.5px] border-ink bg-dopRed transition-all duration-300"></span>
+                    </button>
+                    <button id="hero-dot-2" onclick="goToHeroSlide(2); restartHeroAutoSlide();" aria-label="Gói Xanh" class="h-10 px-2 flex items-center justify-center">
+                        <span class="dot-pill h-2.5 w-2.5 rounded-full border-[1.5px] border-ink bg-paper transition-all duration-300"></span>
+                    </button>
+                    <button onclick="goToHeroSlide(currentHeroSlide + 1); restartHeroAutoSlide();" aria-label="Gói tiếp theo" class="w-10 h-10 rounded-full border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper flex items-center justify-center text-xs font-extrabold transition">
+                        →
+                    </button>
+                </div>
+
+                <!-- Phân cấp CTA kép rõ ràng: 1 Nút Chính (Solid) + 1 Nút Phụ (Outline) -->
+                <div class="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+                    <button onclick="quickAddHeroProduct()" class="w-full sm:w-auto btn-primary px-7 py-3.5 text-xs sm:text-sm font-extrabold uppercase tracking-wider flex items-center justify-center gap-2">
+                        <span>⚡</span>
+                        <span id="hero-cta-label">CHỐT NHANH BIMBIM SPICY (12K)</span>
+                    </button>
+                    <button onclick="openSplitBillModal()" class="w-full sm:w-auto btn-secondary px-7 py-3.5 text-xs sm:text-sm font-extrabold uppercase tracking-wider flex items-center justify-center gap-2">
+                        <span>👥</span>
+                        <span>ĐẶT NHÓM (SPLIT BILL)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sân khấu Full-Bleed 3 Gói Bim Bim (Cam - Đỏ - Xanh) -->
+            <div id="hero-bags-stage" class="relative w-full h-[260px] sm:h-[340px] lg:h-[400px] mt-9 sm:mt-11 lg:mt-13 select-none touch-pan-y">
+
+                <!-- Gói 0: Gói Cam Classic -->
+                <div id="hero-bag-0" onclick="handleHeroBagClick(0, 'laysclassic')" class="hero-bag-card cursor-pointer w-[195px] sm:w-[280px] lg:w-[340px] h-[245px] sm:h-[325px] lg:h-[385px] flex items-end justify-center">
+                    <img id="hero-img-0" data-prod-key="laysclassic" src="./assets/products/lays.webp" onerror="handleImgFallback(this, 'laysclassic')" alt="DOP Mart Classic Cam" class="hero-snack-cutout">
+                </div>
+
+                <!-- Gói 1: Gói Đỏ Cay Đặc Biệt -->
+                <div id="hero-bag-1" onclick="handleHeroBagClick(1, 'bimbim')" class="hero-bag-card cursor-pointer w-[195px] sm:w-[280px] lg:w-[340px] h-[245px] sm:h-[325px] lg:h-[385px] flex items-end justify-center">
+                    <img id="hero-img-1" data-prod-key="bimbim" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'bimbim')" alt="DOP Mart Cay Đặc Biệt Đỏ" class="hero-snack-cutout">
+                </div>
+
+                <!-- Gói 2: Gói Xanh Tảo Biển -->
+                <div id="hero-bag-2" onclick="handleHeroBagClick(2, 'layscay')" class="hero-bag-card cursor-pointer w-[195px] sm:w-[280px] lg:w-[340px] h-[245px] sm:h-[325px] lg:h-[385px] flex items-end justify-center">
+                    <img id="hero-img-2" data-prod-key="layscay" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'layscay')" alt="DOP Mart Tảo Biển Xanh" class="hero-snack-cutout">
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ==================== DẢI VOUCHER CÔNG SỞ 1 CHẠM ==================== -->
+        <section class="w-full border-b-[1.5px] border-ink bg-paperDark/70 py-3.5">
+            <div class="w-full max-w-screen-max mx-auto px-3.5 sm:px-8 lg:px-14 2xl:px-20 flex items-center gap-3 overflow-x-auto no-scrollbar">
+                <span class="shrink-0 text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5">
+                    <span>🎟️</span> VOUCHER HÔM NAY:
+                </span>
+                <button onclick="copyVoucher('DOPXECHIEU')" class="shrink-0 pill-badge bg-paper hover:bg-ink hover:text-paper px-3.5 py-2 text-xs font-bold flex items-center gap-2 transition">
+                    <span class="text-dopRed font-extrabold">DOPXECHIEU</span>
+                    <span>Giảm 15k đơn từ 89k</span>
+                </button>
+                <button onclick="copyVoucher('FREESHIPVIP')" class="shrink-0 pill-badge bg-paper hover:bg-ink hover:text-paper px-3.5 py-2 text-xs font-bold flex items-center gap-2 transition">
+                    <span class="text-dopBlue font-extrabold">FREESHIPVIP</span>
+                    <span>Giao tận bàn tầng 1-25</span>
+                </button>
+                <button onclick="copyVoucher('TEAMHAPPY')" class="shrink-0 pill-badge bg-paper hover:bg-ink hover:text-paper px-3.5 py-2 text-xs font-bold flex items-center gap-2 transition">
+                    <span class="text-dopOrange font-extrabold">TEAMHAPPY</span>
+                    <span>Tặng 2 lon Coca đơn nhóm</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== KỆ 1: TOP BÁN CHẠY TẠI TÒA NHÀ ==================== -->
+        <section id="top-sellers" class="w-full max-w-screen-max mx-auto px-3.5 sm:px-8 lg:px-14 2xl:px-20 pt-12 sm:pt-16">
+            <div class="flex items-center justify-between gap-2 mb-7">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <h2 class="font-display uppercase tracking-tight text-ink truncate text-[clamp(1.25rem,3.2vw,2.75rem)]">
+                        🔥 TOP BÁN CHẠY
+                    </h2>
+                    <!-- Badge Đỏ = Ưu đãi / Khung giờ giới hạn -->
+                    <span id="timely-office-badge" class="hidden md:inline-flex pill-badge bg-dopRed text-paper px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider">
+                        ⚡ GIỜ VÀNG XẾ CHIỀU
+                    </span>
+                </div>
+                <button onclick="openCategoryModal('Top Bán Chạy Quanh Tòa Nhà')" class="shrink-0 text-xs font-extrabold uppercase tracking-wider underline underline-offset-4 hover:text-dopRed py-2 px-1 transition">
+                    XEM TẤT CẢ →
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Card 1: Bimbim Spicy -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(217,56,58,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('bimbim')">
+                            <!-- Badge Đỏ = Giới hạn / Hot -->
+                            <span class="absolute top-3 left-3 pill-badge bg-dopRed text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">#1 Best Seller</span>
+                            <!-- Badge Xanh = Thông tin dinh dưỡng -->
+                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">120 kcal</span>
+                            <img data-prod-key="bimbim" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'bimbim')" alt="Bimbim Spicy Snack" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopRed">Snack Giòn Cay</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Bimbim Que Cay Giòn Rụm</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">Cắn giòn rôm rốp, cay nhẹ kích thích tỉnh táo ngay giữa buổi chiều.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <span class="font-display text-xl tracking-wide">12.000đ</span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="adjustCardQty('bimbim', -1)" aria-label="Giảm số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper font-extrabold text-base transition">−</button>
+                            <span id="qty-bimbim" class="w-6 text-center text-xs font-extrabold">0</span>
+                            <button onclick="adjustCardQty('bimbim', 1)" aria-label="Tăng số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-ink text-paper hover:bg-dopRed font-extrabold text-base transition">+</button>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- Card 2: Đậu phộng Tân Tân -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(223,128,53,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('tantan')">
+                            <!-- Badge Cam = Vị đặc trưng / Khám phá -->
+                            <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Món Nhâm Nhi</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">150g</span>
+                            <img data-prod-key="tantan" src="./assets/products/peanuts.webp" onerror="handleImgFallback(this, 'tantan')" alt="Đậu Phộng Cay Tân Tân" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopOrange">Hạt Dinh Dưỡng</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Đậu Phộng Cay Tân Tân 150g</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">Túi zip tiện lợi bảo quản tại hộc bàn, nhâm nhi cả tuần không ỉu.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <span class="font-display text-xl tracking-wide">24.000đ</span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="adjustCardQty('tantan', -1)" aria-label="Giảm số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper font-extrabold text-base transition">−</button>
+                            <span id="qty-tantan" class="w-6 text-center text-xs font-extrabold">0</span>
+                            <button onclick="adjustCardQty('tantan', 1)" aria-label="Tăng số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-ink text-paper hover:bg-dopRed font-extrabold text-base transition">+</button>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- Card 3: Coca-Cola 330ml -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(217,56,58,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('coca')">
+                            <!-- Badge Đen = Trạng thái phục vụ -->
+                            <span class="absolute top-3 left-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Ướp Lạnh 4°C</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">330ml</span>
+                            <img data-prod-key="coca" src="./assets/products/cola.webp" onerror="handleImgFallback(this, 'coca')" alt="Coca-Cola 330ml" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopRed">Giải Khát Tức Thì</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Coca-Cola Original Lon 330ml</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">Giao kèm cốc đá viên sạch, xua tan cơn buồn ngủ sau giờ ăn trưa.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <span class="font-display text-xl tracking-wide">12.000đ</span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="adjustCardQty('coca', -1)" aria-label="Giảm số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper font-extrabold text-base transition">−</button>
+                            <span id="qty-coca" class="w-6 text-center text-xs font-extrabold">0</span>
+                            <button onclick="adjustCardQty('coca', 1)" aria-label="Tăng số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-ink text-paper hover:bg-dopRed font-extrabold text-base transition">+</button>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- Card 4: Lay's Vị Cay -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(29,66,155,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('layscay')">
+                            <!-- Badge Cam = Vị đặc trưng -->
+                            <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Vị Tảo Biển</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">52g</span>
+                            <img data-prod-key="layscay" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'layscay')" alt="Lay's Khoai Tây Vị Cay" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopBlue">Khoai Tây Chiên</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Lay's Khoai Tây Vị Cay 52g</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">Lát khoai mỏng giòn tan phủ gia vị đậm đà cho cả team chia nhau.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <span class="font-display text-xl tracking-wide">16.000đ</span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="adjustCardQty('layscay', -1)" aria-label="Giảm số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper font-extrabold text-base transition">−</button>
+                            <span id="qty-layscay" class="w-6 text-center text-xs font-extrabold">0</span>
+                            <button onclick="adjustCardQty('layscay', 1)" aria-label="Tăng số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-ink text-paper hover:bg-dopRed font-extrabold text-base transition">+</button>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- ==================== KỆ 2: SẢN PHẨM MỚI LÊN KỆ ==================== -->
+        <section id="new-arrivals" class="w-full max-w-screen-max mx-auto px-3.5 sm:px-8 lg:px-14 2xl:px-20 pt-14 sm:pt-16">
+            <div class="flex items-center justify-between gap-2 mb-7">
+                <h2 class="font-display uppercase tracking-tight text-ink truncate text-[clamp(1.25rem,3.2vw,2.75rem)]">
+                    🆕 MỚI LÊN KỆ
+                </h2>
+                <button onclick="openCategoryModal('Sản Phẩm Mới Lên Kệ Tuần Này')" class="shrink-0 text-xs font-extrabold uppercase tracking-wider underline underline-offset-4 hover:text-dopRed py-2 px-1 transition">
+                    XEM TẤT CẢ →
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- New 1: Red Bull Xanh -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(29,66,155,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('redbullblue')">
+                            <span class="absolute top-3 left-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Mới Về</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">250ml</span>
+                            <img data-prod-key="redbullblue" src="./assets/products/redbull.webp" onerror="handleImgFallback(this, 'redbullblue')" alt="Red Bull Energy Drink 250ml" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopBlue">Bật Năng Lượng</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Red Bull Nhập Khẩu 250ml</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">Cứu tinh cho những buổi chiều chạy sprint hoặc chuẩn bị pitch khách hàng.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <span class="font-display text-xl tracking-wide">18.000đ</span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="adjustCardQty('redbullblue', -1)" aria-label="Giảm số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper font-extrabold text-base transition">−</button>
+                            <span id="qty-redbullblue" class="w-6 text-center text-xs font-extrabold">0</span>
+                            <button onclick="adjustCardQty('redbullblue', 1)" aria-label="Tăng số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-ink text-paper hover:bg-dopRed font-extrabold text-base transition">+</button>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- New 2: Lay's Classic -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(223,128,53,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('laysclassic')">
+                            <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Vị Tự Nhiên</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">44g</span>
+                            <img data-prod-key="laysclassic" src="./assets/products/lays.webp" onerror="handleImgFallback(this, 'laysclassic')" alt="Lay's Classic" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopOrange">Snack Khoai Tây</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Lay's Classic Khoai Tây Tự Nhiên</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">Vị muối nguyên bản thanh nhẹ, ăn kèm trà đào hoặc soda cực hợp.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <span class="font-display text-xl tracking-wide">15.000đ</span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="adjustCardQty('laysclassic', -1)" aria-label="Giảm số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper font-extrabold text-base transition">−</button>
+                            <span id="qty-laysclassic" class="w-6 text-center text-xs font-extrabold">0</span>
+                            <button onclick="adjustCardQty('laysclassic', 1)" aria-label="Tăng số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-ink text-paper hover:bg-dopRed font-extrabold text-base transition">+</button>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- New 3: Mì Ly Modern Lẩu Thái -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(217,56,58,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('modern')">
+                            <span class="absolute top-3 left-3 pill-badge bg-dopRed text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Cứu Đói 3 Phút</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">65g</span>
+                            <img data-prod-key="modern" src="./assets/products/modern.webp" onerror="handleImgFallback(this, 'modern')" alt="Mì Ly Modern Lẩu Thái Tôm" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopRed">Bữa Xế Nóng Hổi</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Mì Ly Modern Lẩu Thái Tôm</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">Chỉ cần chế nước sôi tại pantry công ty, có ngay bữa xế chua cay ấm bụng.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <span class="font-display text-xl tracking-wide">11.000đ</span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="adjustCardQty('modern', -1)" aria-label="Giảm số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper font-extrabold text-base transition">−</button>
+                            <span id="qty-modern" class="w-6 text-center text-xs font-extrabold">0</span>
+                            <button onclick="adjustCardQty('modern', 1)" aria-label="Tăng số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-ink text-paper hover:bg-dopRed font-extrabold text-base transition">+</button>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- New 4: Nước Khoáng LaVie 350ml -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(29,66,155,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('lavie')">
+                            <span class="absolute top-3 left-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">0 Kcal</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">350ml</span>
+                            <img data-prod-key="lavie" src="./assets/products/water.webp" onerror="handleImgFallback(this, 'lavie')" alt="Nước Khoáng LaVie 350ml" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopBlue">Thanh Mát Phòng Họp</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Nước Khoáng LaVie Chai 350ml</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">Chai nhỏ gọn chuyên dụng cho phòng họp và bàn làm việc cá nhân.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <span class="font-display text-xl tracking-wide">7.000đ</span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="adjustCardQty('lavie', -1)" aria-label="Giảm số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper font-extrabold text-base transition">−</button>
+                            <span id="qty-lavie" class="w-6 text-center text-xs font-extrabold">0</span>
+                            <button onclick="adjustCardQty('lavie', 1)" aria-label="Tăng số lượng" class="w-10 h-10 border-[1.5px] border-ink bg-ink text-paper hover:bg-dopRed font-extrabold text-base transition">+</button>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- ==================== KỆ 3: COMBO XẾ & KHUYẾN MÃI ==================== -->
+        <section id="combo-deals" class="w-full max-w-screen-max mx-auto px-3.5 sm:px-8 lg:px-14 2xl:px-20 pt-14 sm:pt-16">
+            <div class="flex items-center justify-between gap-2 mb-7">
+                <h2 class="font-display uppercase tracking-tight text-ink truncate text-[clamp(1.25rem,3.2vw,2.75rem)]">
+                    ⚡ COMBO & KHUYẾN MÃI
+                </h2>
+                <button onclick="openCategoryModal('Tất Cả Combo Tiết Kiệm')" class="shrink-0 text-xs font-extrabold uppercase tracking-wider underline underline-offset-4 hover:text-dopRed py-2 px-1 transition">
+                    XEM TẤT CẢ →
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Combo 1 (Giảm giá mạnh nhất -20% nổi bật rõ rệt) -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(217,56,58,0.18),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('combo1')">
+                            <span class="absolute top-3 left-3 pill-badge bg-dopRed text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Tiết Kiệm 20%</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold">2-3 Người</span>
+                            <img data-prod-key="combo1" src="./assets/products/deals/noodles.webp" onerror="handleImgFallback(this, 'combo1')" alt="Combo Xế Chiều" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopRed">Ưu Đãi Thương Mại</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Combo Xế Chiều Cả Phòng</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">2 Túi Bỏng DOP + 2 Lon Coca-Cola ướp lạnh + 1 Đậu phộng Tân Tân.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <div>
+                            <span class="font-display text-xl tracking-wide text-dopRed">85.000đ</span>
+                            <span class="text-[11px] line-through text-ink/55 ml-1">106k</span>
+                        </div>
+                        <button onclick="quickAddCombo('Combo Xế Chiều Cả Phòng', 85000)" class="btn-primary px-4 py-2 text-xs font-extrabold uppercase">
+                            + CHỐT COMBO
+                        </button>
+                    </div>
+                </article>
+
+                <!-- Combo 2 -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(29,66,155,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('combo2')">
+                            <span class="absolute top-3 left-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Chạy Deadline</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold">Cá Nhân</span>
+                            <img data-prod-key="combo2" src="./assets/products/deals/energy.webp" onerror="handleImgFallback(this, 'combo2')" alt="Combo Chạy Deadline" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopBlue">Tỉnh Táo Tức Thì</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Combo Bật Năng Lượng Sprint</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">1 Red Bull Nhập Khẩu + 1 Lay's Vị Cay + 1 Mì Ly Modern Lẩu Thái.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <div>
+                            <span class="font-display text-xl tracking-wide text-dopBlue">39.000đ</span>
+                            <span class="text-[11px] line-through text-ink/55 ml-1">45k</span>
+                        </div>
+                        <button onclick="quickAddCombo('Combo Bật Năng Lượng Sprint', 39000)" class="btn-primary px-4 py-2 text-xs font-extrabold uppercase">
+                            + CHỐT COMBO
+                        </button>
+                    </div>
+                </article>
+
+                <!-- Combo 3 (Đồng bộ nền kem nhất quán) -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(223,128,53,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('combo3')">
+                            <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Trọn Bộ 3 Vị</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold">Signature</span>
+                            <img data-prod-key="combo3" src="./assets/products/deals/office.webp" onerror="handleImgFallback(this, 'combo3')" alt="Combo Trio Snack" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopOrange">Cam • Đỏ • Xanh</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Trio Snack Giòn Đủ 3 Hương Vị</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">Lay's Classic + Bimbim Cay + Snack Tảo Biển — chia sẻ cả bàn.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <div>
+                            <span class="font-display text-xl tracking-wide text-dopOrange">64.000đ</span>
+                            <span class="text-[11px] line-through text-ink/55 ml-1">90k</span>
+                        </div>
+                        <button onclick="quickAddCombo('Trio Snack Giòn Đủ 3 Hương Vị', 64000)" class="btn-primary px-4 py-2 text-xs font-extrabold uppercase">
+                            + CHỐT COMBO
+                        </button>
+                    </div>
+                </article>
+
+                <!-- Combo 4 -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(26,24,23,0.12),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('combo4')">
+                            <span class="absolute top-3 left-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Họp Team 5-8 Người</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">Party Box</span>
+                            <img data-prod-key="combo4" src="./assets/products/deals/noodles.webp" onerror="handleImgFallback(this, 'combo4')" alt="Party Box Meeting" class="product-cutout-img">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-ink">Brainstorm Box</span>
+                            <h3 class="mt-1 font-extrabold text-base leading-snug">Thùng Tiệc Nhẹ Brainstorm Team</h3>
+                            <p class="mt-1 text-xs text-ink/80 line-clamp-2">4 Túi Snack lớn + 6 Lon Nước ngọt/Khoáng + Giấy ướt vệ sinh.</p>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 flex items-center justify-between border-t-[1.5px] border-ink/15">
+                        <div>
+                            <span class="font-display text-xl tracking-wide">149.000đ</span>
+                            <span class="text-[11px] line-through text-ink/55 ml-1">185k</span>
+                        </div>
+                        <button onclick="quickAddCombo('Thùng Tiệc Nhẹ Brainstorm Team', 149000)" class="btn-primary px-4 py-2 text-xs font-extrabold uppercase">
+                            + CHỐT COMBO
+                        </button>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- ==================== AI DOP: THAY VỢ CHĂM BẠN & ĐẶT LẠI 1 CHẠM ==================== -->
+        <section id="ai-care-section" class="w-full max-w-screen-max mx-auto px-3.5 sm:px-8 lg:px-14 2xl:px-20 pt-14 sm:pt-16">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Trợ Lý AI DOP — Thay Vợ Chăm Bạn (8 cột) -->
+                <div class="lg:col-span-8 border-[1.5px] border-ink bg-paper p-5 sm:p-7 card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="pill-badge bg-dopRed text-paper px-3 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider">
+                                💝 AI DOP • THAY VỢ CHĂM BẠN
+                            </span>
+                            <span class="text-[11px] sm:text-xs font-bold text-ink/75">Trợ lý tâm trạng & dinh dưỡng</span>
+                        </div>
+                        <h2 class="mt-3 font-display uppercase tracking-tight text-ink truncate text-[clamp(1.25rem,3vw,2.5rem)]">
+                            HÔM NAY Ở CÔNG TY THẾ NÀO?
+                        </h2>
+
+                        <!-- Các nút chọn tâm trạng nhanh -->
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <button id="mood-btn-stress" onclick="selectMood('stress')" class="pill-badge bg-ink text-paper px-4 py-2 text-xs font-extrabold transition">🤯 Họp căng thẳng</button>
+                            <button id="mood-btn-sleepy" onclick="selectMood('sleepy')" class="pill-badge bg-paper text-ink hover:bg-ink hover:text-paper px-4 py-2 text-xs font-extrabold transition">😴 Buồn ngủ 2h chiều</button>
+                            <button id="mood-btn-deadline" onclick="selectMood('deadline')" class="pill-badge bg-paper text-ink hover:bg-ink hover:text-paper px-4 py-2 text-xs font-extrabold transition">🔥 Tăng ca chạy Deadline</button>
+                            <button id="mood-btn-gift" onclick="selectMood('gift')" class="pill-badge bg-paper text-ink hover:bg-ink hover:text-paper px-4 py-2 text-xs font-extrabold transition">🎁 Khao đồng nghiệp</button>
+                        </div>
+
+                        <!-- Ô nhập tâm sự tự nhiên với AI -->
+                        <form onsubmit="handleAIPrompt(event)" class="mt-4 flex flex-col sm:flex-row gap-2.5">
+                            <input id="ai-mood-input" type="text" placeholder="Nhắn cho DOP: VD 'Sếp vừa giao gấp task', 'Muốn gửi trà chiều cảm ơn chị HR'..." class="flex-1 border-[1.5px] border-ink bg-paperDark/40 px-4 py-3 text-xs sm:text-sm font-medium focus:outline-none focus:bg-paper">
+                            <button type="submit" class="border-[1.5px] border-ink bg-dopBlue text-paper hover:bg-ink px-5 py-3 text-xs font-extrabold uppercase tracking-wider transition shrink-0">
+                                ✨ AI KÊ ĐƠN
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Hộp phản hồi tâm lý từ AI DOP -->
+                    <div class="mt-5 border-[1.5px] border-ink bg-paperDark/60 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-16 h-16 sm:w-20 sm:h-20 shrink-0 border-[1.5px] border-ink bg-paper p-1.5 flex items-center justify-center card-hard-shadow-sm">
+                                <img id="ai-combo-img" src="" alt="Combo AI gợi ý" class="w-full h-full object-contain drop-shadow-[0_6px_8px_rgba(26,24,23,0.25)]">
+                            </div>
+                            <div class="space-y-1">
+                                <p id="ai-care-message" class="text-xs sm:text-sm font-bold text-ink leading-relaxed">
+                                    “Thở sâu 3 nhịp nào! DOP gửi bạn <span class="text-dopRed">Bỏng Truffle Phô Mai + Coca ướp lạnh</span> để hạ nhiệt cái đầu nóng ngay nhé.”
+                                </p>
+                                <p id="ai-combo-meta" class="text-xs font-extrabold text-dopBlue uppercase">
+                                    Gợi ý: Combo Hạ Nhiệt Cấp Tốc • 44.000đ
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                            <button onclick="addCurrentMoodCombo()" class="flex-1 sm:flex-initial btn-primary px-4 py-2.5 text-xs font-extrabold uppercase">
+                                + THÊM GIỎ
+                            </button>
+                            <button onclick="openGiftColleagueModal()" class="flex-1 sm:flex-initial btn-secondary px-4 py-2.5 text-xs font-extrabold uppercase">
+                                🎁 TẶNG ĐỒNG NGHIỆP
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Món Ruột Đặt Lại 1 Chạm (4 cột) -->
+                <div class="lg:col-span-4 border-[1.5px] border-ink bg-paperDark/70 p-5 sm:p-7 card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="pill-badge bg-ink text-paper px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider">
+                                ⚡ 1-TAP REORDER
+                            </span>
+                            <div class="flex -space-x-2">
+                                <img id="reorder-thumb-1" src="" alt="Bimbim" class="w-10 h-10 rounded-full border-[1.5px] border-ink bg-paper p-1 object-contain">
+                                <img id="reorder-thumb-2" src="" alt="Coca" class="w-10 h-10 rounded-full border-[1.5px] border-ink bg-paper p-1 object-contain">
+                            </div>
+                        </div>
+                        <h2 class="mt-3 font-display uppercase tracking-tight text-ink truncate text-[clamp(1.4rem,2.6vw,2.2rem)]">
+                            MÓN RUỘT CỦA BẠN
+                        </h2>
+                        <p class="mt-1.5 text-xs text-ink/80">Đơn đặt gần nhất hôm qua lúc 15:10 tại Tầng 12:</p>
+
+                        <ul class="mt-4 space-y-2.5 text-xs font-bold border-y-[1.5px] border-ink/20 py-3.5">
+                            <li class="flex justify-between">
+                                <span>1x Bỏng Pháp Caramel Salt</span>
+                                <span>29.000đ</span>
+                            </li>
+                            <li class="flex justify-between">
+                                <span>1x Coca-Cola 330ml (Kèm đá)</span>
+                                <span>12.000đ</span>
+                            </li>
+                            <li class="flex justify-between text-dopRed font-extrabold pt-1">
+                                <span>Tổng cộng (Freeship)</span>
+                                <span>41.000đ</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <button onclick="reorderYesterday()" class="mt-5 w-full btn-primary py-3.5 text-xs font-extrabold uppercase tracking-wider">
+                        🔄 ĐẶT LẠI Y HỆT TRONG 1 CHẠM
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== GIAN HÀNG LIÊN KẾT ĐỒNG NGHIỆP ==================== -->
+        <section id="affiliate-stalls" class="w-full max-w-screen-max mx-auto px-3.5 sm:px-8 lg:px-14 2xl:px-20 pt-14 sm:pt-16">
+            <div class="flex items-center justify-between gap-2 mb-7">
+                <div class="min-w-0">
+                    <h2 class="font-display uppercase tracking-tight text-ink truncate text-[clamp(1.25rem,3.2vw,2.75rem)]">
+                        🤝 GIAN HÀNG LIÊN KẾT
+                    </h2>
+                    <p class="text-xs sm:text-sm text-ink/80 font-medium mt-0.5 line-clamp-1">Đặc sản quê nhà & đồ bếp nhà làm do đồng nghiệp các tầng gửi bán</p>
+                </div>
+                <button onclick="showToast('Đã mở biểu mẫu đăng ký Sạp Đồng Nghiệp!')" class="shrink-0 btn-secondary px-4 py-2 text-xs font-extrabold uppercase tracking-wider">
+                    + MỞ SẠP
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Sạp 1 -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between overflow-hidden">
+                    <div>
+                        <div class="relative h-44 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(223,128,53,0.18),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden">
+                            <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-3 py-0.5 text-[10px] font-extrabold uppercase">Sạp Chị Lan • T8</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-dopRed text-paper px-2.5 py-0.5 text-[10px] font-extrabold">Còn 6 hộp</span>
+                            <img id="stall-img-1" src="" alt="Chân Gà Sả Tắc Nhà Làm" class="product-cutout-img">
+                        </div>
+                        <div class="p-5 sm:p-6 pb-2">
+                            <h3 class="font-extrabold text-lg leading-snug">Chân Gà Sả Tắc Nhà Làm (Hộp 500g)</h3>
+                            <p class="mt-2 text-xs sm:text-sm text-ink/80 leading-relaxed">
+                                Chị Lan tự tay rút xương, ngâm sả tắc tươi từ tối qua. Kèm muối tiêu chanh ớt xanh siêu cuốn cho team ăn xế.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="mx-5 sm:mx-6 mb-5 sm:mb-6 pt-4 border-t-[1.5px] border-ink/15 flex items-center justify-between">
+                        <span class="font-display text-2xl">55.000đ</span>
+                        <button onclick="quickAddCombo('Chân Gà Sả Tắc (Sạp Chị Lan T8)', 55000)" class="btn-primary px-4 py-2 text-xs font-extrabold uppercase">
+                            + ỦNG HỘ SẠP
+                        </button>
+                    </div>
+                </article>
+
+                <!-- Sạp 2 -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between overflow-hidden">
+                    <div>
+                        <div class="relative h-44 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(29,66,155,0.18),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden">
+                            <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-3 py-0.5 text-[10px] font-extrabold uppercase">Sạp Minh Dev • T15</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">Mới ra lò</span>
+                            <img id="stall-img-2" src="" alt="Cà Phê Muối Huế Ủ Lạnh" class="product-cutout-img">
+                        </div>
+                        <div class="p-5 sm:p-6 pb-2">
+                            <h3 class="font-extrabold text-lg leading-snug">Cà Phê Muối Huế Ủ Lạnh Chai 330ml</h3>
+                            <p class="mt-2 text-xs sm:text-sm text-ink/80 leading-relaxed">
+                                Hạt Robusta Đắk Lắk rang mộc kết hợp kem muối béo mặn nhẹ, giữ lạnh sẵn sàng tiếp sức team Dev chạy release.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="mx-5 sm:mx-6 mb-5 sm:mb-6 pt-4 border-t-[1.5px] border-ink/15 flex items-center justify-between">
+                        <span class="font-display text-2xl">32.000đ</span>
+                        <button onclick="quickAddCombo('Cà Phê Muối Huế (Sạp Minh T15)', 32000)" class="btn-primary px-4 py-2 text-xs font-extrabold uppercase">
+                            + ỦNG HỘ SẠP
+                        </button>
+                    </div>
+                </article>
+
+                <!-- Sạp 3 -->
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between overflow-hidden">
+                    <div>
+                        <div class="relative h-44 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(217,56,58,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden">
+                            <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-3 py-0.5 text-[10px] font-extrabold uppercase">Sạp Thảo HR • T10</span>
+                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">Healthy</span>
+                            <img id="stall-img-3" src="" alt="Bánh Biscotti Nguyên Cám" class="product-cutout-img">
+                        </div>
+                        <div class="p-5 sm:p-6 pb-2">
+                            <h3 class="font-extrabold text-lg leading-snug">Bánh Biscotti Nguyên Cám Hạnh Nhân</h3>
+                            <p class="mt-2 text-xs sm:text-sm text-ink/80 leading-relaxed">
+                                Nướng giòn không đường tinh luyện, giàu hạt dinh dưỡng dành riêng cho hội chị em văn phòng giữ dáng.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="mx-5 sm:mx-6 mb-5 sm:mb-6 pt-4 border-t-[1.5px] border-ink/15 flex items-center justify-between">
+                        <span class="font-display text-2xl">45.000đ</span>
+                        <button onclick="quickAddCombo('Bánh Biscotti Hạnh Nhân (Sạp Thảo T10)', 45000)" class="btn-primary px-4 py-2 text-xs font-extrabold uppercase">
+                            + ỦNG HỘ SẠP
+                        </button>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- ==================== BẢNG RAO VẶT DOP (THỐNG NHẤT KIỂU NÚT PHẢN HỒI + SNAPSHOT MÓN) ==================== -->
+        <section id="office-board" class="w-full max-w-screen-max mx-auto px-3.5 sm:px-8 lg:px-14 2xl:px-20 pt-14 sm:pt-16">
+            <div class="flex items-center justify-between gap-2 mb-7">
+                <div class="min-w-0">
+                    <h2 class="font-display uppercase tracking-tight text-ink truncate text-[clamp(1.25rem,3.2vw,2.75rem)]">
+                        📌 BẢNG RAO VẶT DOP
+                    </h2>
+                    <p class="text-xs sm:text-sm text-ink/80 font-medium mt-0.5 line-clamp-1">Gom đơn chung, rủ team trà chiều & nhắn gửi lời cảm ơn nội bộ</p>
+                </div>
+                <button onclick="showToast('Đã mở bảng đăng tin nhanh lên Bảng Rao Vặt DOP!')" class="shrink-0 btn-primary px-4 py-2 text-xs font-extrabold uppercase tracking-wider">
+                    ✍️ ĐĂNG TIN
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Tin 1 -->
+                <article class="border-[1.5px] border-ink bg-paperDark/65 p-5 sm:p-6 card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="pill-badge bg-dopRed text-paper px-3 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase">Gom Đơn Tầng 14</span>
+                            <span class="text-xs font-bold text-ink/65 shrink-0">10 phút trước</span>
+                        </div>
+                        <h3 class="mt-4 font-extrabold text-lg leading-snug">Thiếu 1 suất nữa đủ mã giảm 30k đơn nhóm!</h3>
+                        <p class="mt-2 text-xs sm:text-sm text-ink/80 leading-relaxed">
+                            Team Marketing Tầng 14 đang gom đơn Bỏng Pháp + Coca lúc 15:30. Ai ké đơn bấm nhận kèo để cùng chia freeship nhé!
+                        </p>
+                        <div class="mt-3.5 border-[1.5px] border-ink bg-paper p-2.5 flex items-center gap-3">
+                            <img id="board-img-1" src="" alt="Combo gom đơn" class="w-11 h-11 object-contain shrink-0">
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-extrabold uppercase text-dopRed block">Món đang gom</span>
+                                <span class="text-xs font-extrabold truncate block">Combo Xế Chiều + Coca Lạnh</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-5 pt-4 border-t-[1.5px] border-ink/15 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-7 h-7 rounded-full bg-dopRed text-paper border-[1.5px] border-ink text-[11px] font-extrabold flex items-center justify-center shrink-0">HM</span>
+                            <span class="text-xs font-extrabold truncate">@HuyMarketing</span>
+                        </div>
+                        <button onclick="openSplitBillModal()" class="shrink-0 btn-secondary px-3.5 py-2 text-xs font-extrabold uppercase">
+                            🙋‍♂️ KÉ ĐƠN
+                        </button>
+                    </div>
+                </article>
+
+                <!-- Tin 2 -->
+                <article class="border-[1.5px] border-ink bg-paperDark/65 p-5 sm:p-6 card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="pill-badge bg-dopBlue text-paper px-3 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase">Lời Cảm Ơn</span>
+                            <span class="text-xs font-bold text-ink/65 shrink-0">32 phút trước</span>
+                        </div>
+                        <h3 class="mt-4 font-extrabold text-lg leading-snug">Cảm ơn team IT đã cứu máy lúc sáng!</h3>
+                        <p class="mt-2 text-xs sm:text-sm text-ink/80 leading-relaxed">
+                            Phòng CSKH vừa gửi tặng team IT Tầng 3 một thùng Party Box qua DOP Mart. Chúc anh em buổi chiều tràn đầy năng lượng!
+                        </p>
+                        <div class="mt-3.5 border-[1.5px] border-ink bg-paper p-2.5 flex items-center gap-3">
+                            <img id="board-img-2" src="" alt="Party Box quà tặng" class="w-11 h-11 object-contain shrink-0">
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-extrabold uppercase text-dopBlue block">Quà đã gửi tới Tầng 3</span>
+                                <span class="text-xs font-extrabold truncate block">Thùng Tiệc Nhẹ Brainstorm Box</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-5 pt-4 border-t-[1.5px] border-ink/15 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-7 h-7 rounded-full bg-dopBlue text-paper border-[1.5px] border-ink text-[11px] font-extrabold flex items-center justify-center shrink-0">TC</span>
+                            <span class="text-xs font-extrabold truncate">@TrangCSKH</span>
+                        </div>
+                        <button onclick="showToast('Đã thả tim ❤️ cho lời nhắn của @TrangCSKH!')" class="shrink-0 btn-secondary px-3.5 py-2 text-xs font-extrabold uppercase">
+                            ❤️ THẢ TIM (19)
+                        </button>
+                    </div>
+                </article>
+
+                <!-- Tin 3 -->
+                <article class="border-[1.5px] border-ink bg-paperDark/65 p-5 sm:p-6 card-hard-shadow flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="pill-badge bg-dopOrange text-paper px-3 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase">Tìm Đồng Minh</span>
+                            <span class="text-xs font-bold text-ink/65 shrink-0">1 giờ trước</span>
+                        </div>
+                        <h3 class="mt-4 font-extrabold text-lg leading-snug">Ai ăn cay cấp độ 7 thử Bimbim + Mì Thái không?</h3>
+                        <p class="mt-2 text-xs sm:text-sm text-ink/80 leading-relaxed">
+                            16:00 xuống Pantry Tầng 12 giao lưu ăn xế giải stress cuối tuần. Ai tham gia bấm nhận kèo để mình đặt thêm phần nha.
+                        </p>
+                        <div class="mt-3.5 border-[1.5px] border-ink bg-paper p-2.5 flex items-center gap-3">
+                            <img id="board-img-3" src="" alt="Thử thách cay cấp 7" class="w-11 h-11 object-contain shrink-0">
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-extrabold uppercase text-dopOrange block">Thử thách Pantry 16:00</span>
+                                <span class="text-xs font-extrabold truncate block">Bimbim Cay + Mì Ly Lẩu Thái</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-5 pt-4 border-t-[1.5px] border-ink/15 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-7 h-7 rounded-full bg-dopOrange text-paper border-[1.5px] border-ink text-[11px] font-extrabold flex items-center justify-center shrink-0">NP</span>
+                            <span class="text-xs font-extrabold truncate">@NamProduct</span>
+                        </div>
+                        <button onclick="showToast('Đã gửi thông báo tham gia tới @NamProduct!')" class="shrink-0 btn-secondary px-3.5 py-2 text-xs font-extrabold uppercase">
+                            🔥 NHẬN KÈO
+                        </button>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- ==================== GÓI PANTRY VIP (CÓ MINH HỌA SẢN PHẨM ĐẦY ĐẶN) ==================== -->
+        <section id="pantry-vip" class="w-full max-w-screen-max mx-auto px-3.5 sm:px-8 lg:px-14 2xl:px-20 pt-14 sm:pt-16 pb-16">
+            <div class="border-[1.5px] border-ink bg-ink text-paper p-6 sm:p-10 card-hard-shadow flex flex-col lg:flex-row items-center justify-between gap-8 overflow-hidden relative">
+                <div class="max-w-2xl space-y-3 z-10">
+                    <span class="pill-badge border-paper bg-dopRed text-paper px-3.5 py-1 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider">
+                        🏢 DÀNH CHO HR & ADMIN
+                    </span>
+                    <h2 class="font-display uppercase tracking-tight text-paper truncate text-[clamp(1.3rem,3.5vw,3.1rem)]">
+                        GÓI PANTRY VĂN PHÒNG VIP
+                    </h2>
+                    <p class="text-xs sm:text-sm md:text-base text-paper/85 leading-relaxed">
+                        Tự động lấp đầy kệ đồ ăn vặt công ty mỗi thứ Hai & thứ Năm hàng tuần. Xuất hóa đơn VAT đầy đủ, chiết khấu đến 25% và miễn phí kệ trưng bày DOP Mart chuẩn đẹp.
+                    </p>
+                    <div class="pt-2 flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                        <button onclick="showToast('Đã gửi báo giá Gói Pantry VIP tới email của bạn!')" class="bg-dopOrange text-ink hover:bg-paper border-[1.5px] border-paper rounded-full px-7 py-3.5 text-xs sm:text-sm font-extrabold uppercase tracking-wider transition">
+                            NHẬN BÁO GIÁ PANTRY
+                        </button>
+                        <button onclick="openSplitBillModal()" class="bg-transparent text-paper hover:bg-paper hover:text-ink border-[1.5px] border-paper rounded-full px-7 py-3.5 text-xs sm:text-sm font-extrabold uppercase tracking-wider transition">
+                            ĐẶT THỬ CHO TEAM
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cụm minh họa kệ Pantry 3 gói DOP Mart nổi khối bên phải -->
+                <div class="relative flex items-center justify-center shrink-0 w-full lg:w-80 h-44 sm:h-52">
+                    <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(223,128,53,0.28),transparent_70%)]"></div>
+                    <img id="pantry-pack-left" src="" alt="Pantry Classic" class="w-28 sm:w-32 h-36 sm:h-40 object-contain -rotate-12 -mr-6 drop-shadow-[0_12px_18px_rgba(0,0,0,0.65)]">
+                    <img id="pantry-pack-center" src="" alt="Pantry Spicy" class="w-32 sm:w-36 h-40 sm:h-44 object-contain z-10 -translate-y-2 drop-shadow-[0_16px_22px_rgba(0,0,0,0.8)]">
+                    <img id="pantry-pack-right" src="" alt="Pantry Seaweed" class="w-28 sm:w-32 h-36 sm:h-40 object-contain rotate-12 -ml-6 drop-shadow-[0_12px_18px_rgba(0,0,0,0.65)]">
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="w-full border-t-[1.5px] border-ink bg-paperDark/80 py-10">
+        <div class="w-full max-w-screen-max mx-auto px-3.5 sm:px-8 lg:px-14 2xl:px-20 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-bold text-center sm:text-left">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <span class="font-display text-2xl tracking-tight">DOP MART</span>
+                <span>•</span>
+                <span>Ở Nhà Có Vợ • Ở Công Ty Có DOP</span>
+            </div>
+            <p class="text-ink/75">Giao siêu tốc 15 phút tận bàn làm việc • Hotline nội bộ: 1900-DOP-MART</p>
+        </div>
+    </footer>
+
+    <!-- ==================== STICKY FLOATING CART BAR (MOBILE & TABLET) ==================== -->
+    <div id="sticky-cart-bar" class="lg:hidden fixed bottom-3 left-3 right-3 z-40 border-[1.5px] border-ink bg-ink text-paper rounded-full px-4 sm:px-5 py-3 shadow-[0_10px_25px_rgba(26,24,23,0.35)] flex items-center justify-between gap-3 transition-transform duration-300">
+        <div class="flex items-center gap-2.5">
+            <span id="sticky-cart-qty" class="w-7 h-7 rounded-full bg-dopRed text-paper border border-paper text-xs font-extrabold flex items-center justify-center shrink-0">3</span>
+            <div class="text-xs">
+                <span class="text-paper/75 block leading-none">Tạm tính giỏ hàng</span>
+                <span id="sticky-cart-total" class="font-display text-base tracking-wide text-paper">36.000đ</span>
+            </div>
+        </div>
+        <button onclick="openCartDrawer()" class="bg-dopOrange text-ink hover:bg-paper rounded-full px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider transition shrink-0">
+            CHỐT ĐƠN NGAY →
+        </button>
+    </div>
+
+    <!-- ==================== DRAWER GIỎ HÀNG ==================== -->
+    <div id="cart-drawer" class="hidden fixed inset-0 z-50 bg-ink/50 backdrop-blur-[1px] flex justify-end">
+        <div class="w-full max-w-md paper-bg border-l-[1.5px] border-ink h-full flex flex-col justify-between p-5 sm:p-6">
+            <div>
+                <div class="flex items-center justify-between border-b-[1.5px] border-ink pb-4">
+                    <h3 class="font-display text-2xl uppercase tracking-tight">🛒 GIỎ HÀNG DOP MART</h3>
+                    <button onclick="closeCartDrawer()" class="w-10 h-10 border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper font-extrabold">✕</button>
+                </div>
+
+                <!-- Ghi chú bàn làm việc -->
+                <div class="mt-4 border-[1.5px] border-ink bg-paperDark/60 p-3 text-xs">
+                    <label class="font-extrabold uppercase block mb-1">📍 Vị trí nhận đồ tại công ty:</label>
+                    <input id="desk-location-input" type="text" value="Tầng 12 • Bàn số 08 (Team Product)" class="w-full border-[1.5px] border-ink bg-paper px-3 py-2 font-bold focus:outline-none">
+                </div>
+
+                <!-- Danh sách món trong giỏ -->
+                <div id="bag-items-list" class="mt-4 space-y-3 max-h-[48vh] overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="border-t-[1.5px] border-ink pt-4 space-y-3">
+                <div class="flex items-center justify-between text-sm font-extrabold">
+                    <span>TỔNG THANH TOÁN (FREESHIP):</span>
+                    <span id="bag-total-price" class="font-display text-2xl text-dopRed">36.000đ</span>
+                </div>
+                <button onclick="checkoutOrder()" class="w-full btn-primary py-3.5 text-xs sm:text-sm font-extrabold uppercase tracking-wider">
+                    ⚡ XÁC NHẬN ĐẶT HÀNG TẬN BÀN
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL SPLIT BILL (ĐẶT NHÓM) ==================== -->
+    <div id="split-bill-modal" class="hidden fixed inset-0 z-50 bg-ink/55 flex items-center justify-center p-4">
+        <div class="w-full max-w-md paper-bg border-[1.5px] border-ink p-6 card-hard-shadow space-y-4">
+            <div class="flex items-center justify-between border-b-[1.5px] border-ink pb-3">
+                <h3 class="font-display text-2xl uppercase">👥 TẠO LINK ĐẶT NHÓM</h3>
+                <button onclick="closeSplitBillModal()" class="w-10 h-10 border-[1.5px] border-ink font-extrabold">✕</button>
+            </div>
+            <p class="text-xs sm:text-sm text-ink/85 leading-relaxed">
+                Gửi link này vào nhóm Slack / Teams / Zalo công ty. Mỗi đồng nghiệp tự chọn món riêng, hệ thống tự động chia bill minh bạch và giao chung 1 lượt!
+            </p>
+            <div class="border-[1.5px] border-ink bg-paperDark/60 p-3 flex items-center justify-between gap-2">
+                <code class="text-xs font-extrabold text-dopBlue truncate">https://dopmart.vn/group/TEAM-T12-889</code>
+                <button onclick="copyGroupLink()" class="shrink-0 btn-primary px-3.5 py-2 text-xs font-extrabold uppercase">SAO CHÉP</button>
+            </div>
+            <button onclick="closeSplitBillModal()" class="w-full btn-primary py-3.5 text-xs font-extrabold uppercase tracking-wider">
+                XONG • BẮT ĐẦU CHỌN MÓN
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL CHI TIẾT SẢN PHẨM ==================== -->
+    <div id="product-modal" class="hidden fixed inset-0 z-50 bg-ink/55 flex items-center justify-center p-4" onclick="if(event.target === this) closeProductModal()">
+        <div class="w-full max-w-md paper-bg border-[1.5px] border-ink p-6 card-hard-shadow space-y-4">
+            <div class="flex items-center justify-between border-b-[1.5px] border-ink pb-3">
+                <span id="modal-prod-tag" class="pill-badge bg-dopRed text-paper px-3 py-0.5 text-[11px] font-extrabold uppercase">DOP MART</span>
+                <button onclick="closeProductModal()" class="w-10 h-10 border-[1.5px] border-ink bg-paper hover:bg-ink hover:text-paper font-extrabold transition">✕</button>
+            </div>
+            <div class="h-52 border-[1.5px] border-ink bg-paperDark/55 p-5 flex items-center justify-center overflow-hidden">
+                <img id="modal-prod-img" src="" alt="Chi tiết sản phẩm" class="w-full h-full object-contain drop-shadow-[0_14px_16px_rgba(26,24,23,0.28)]">
+            </div>
+            <div>
+                <h3 id="modal-prod-title" class="font-display text-2xl uppercase tracking-tight">Tên sản phẩm</h3>
+                <p id="modal-prod-desc" class="mt-1.5 text-xs sm:text-sm text-ink/85 leading-relaxed">Mô tả sản phẩm</p>
+            </div>
+            <div class="flex items-center justify-between pt-3 border-t-[1.5px] border-ink/20">
+                <span id="modal-prod-price" class="font-display text-2xl text-dopRed">29.000đ</span>
+                <button id="modal-prod-add-btn" class="btn-primary px-6 py-3 text-xs font-extrabold uppercase tracking-wider">
+                    + THÊM VÀO GIỎ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST THÔNG BÁO ==================== -->
+    <div id="dop-toast" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-50 border-[1.5px] border-ink bg-ink text-paper px-5 py-2.5 rounded-full text-xs font-extrabold shadow-[4px_4px_0px_#D9383A] whitespace-nowrap">
+        Thông báo
+    </div>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        const GH_RAW_MAIN = null;
+
+        window.PRODUCTS = {
+            laysclassic: {
+                id: 'laysclassic',
+                tag: 'Snack Khoai Tây • 50g',
+                name: 'DOP Mart Classic Khoai Tây Tự Nhiên',
+                price: 15000,
+                desc: 'Khoai tây tươi cắt lát mỏng giòn tan với vị muối nguyên bản thanh nhẹ, cực hợp cho giờ nghỉ giải lao.',
+                img: './assets/products/lays.webp'
+            },
+            bimbim: {
+                id: 'bimbim',
+                tag: '#1 Best Seller • 120 kcal',
+                name: 'DOP Mart Spicy Snack Cay Đặc Biệt',
+                price: 12000,
+                desc: 'Cắn giòn rôm rốp, cay nhẹ kích thích tỉnh táo ngay giữa buổi chiều làm việc căng thẳng.',
+                img: './assets/products/spicy.webp'
+            },
+            layscay: {
+                id: 'layscay',
+                tag: 'Vị Tảo Biển • 50g',
+                name: 'DOP Mart Seaweed Snack Tảo Biển',
+                price: 16000,
+                desc: 'Lát khoai mỏng giòn tan phủ gia vị rong biển xanh đậm đà cho cả team chia nhau.',
+                img: './assets/products/spicy.webp'
+            },
+            tantan: {
+                id: 'tantan',
+                tag: 'Món Nhâm Nhi • 150g',
+                name: 'Đậu Phộng Cay Tân Tân 150g',
+                price: 24000,
+                desc: 'Túi zip tiện lợi bảo quản ngay tại hộc bàn làm việc, nhâm nhi cả tuần không ỉu.',
+                img: './assets/products/peanuts.webp'
+            },
+            coca: {
+                id: 'coca',
+                tag: 'Ướp Lạnh 4°C • 330ml',
+                name: 'Coca-Cola Original Lon 330ml',
+                price: 12000,
+                desc: 'Giao kèm cốc đá viên sạch tận bàn, xua tan cơn buồn ngủ sau giờ ăn trưa.',
+                img: './assets/products/cola.webp'
+            },
+            redbullblue: {
+                id: 'redbullblue',
+                tag: 'Bật Năng Lượng • 250ml',
+                name: 'Red Bull Nhập Khẩu 250ml',
+                price: 18000,
+                desc: 'Cứu tinh cho những buổi chiều chạy sprint hoặc chuẩn bị pitch khách hàng.',
+                img: './assets/products/redbull.webp'
+            },
+            modern: {
+                id: 'modern',
+                tag: 'Cứu Đói 3 Phút • 65g',
+                name: 'Mì Ly Modern Lẩu Thái Tôm',
+                price: 11000,
+                desc: 'Chỉ cần chế nước sôi tại pantry công ty, có ngay bữa xế chua cay ấm bụng.',
+                img: './assets/products/modern.webp'
+            },
+            lavie: {
+                id: 'lavie',
+                tag: '0 Kcal • 350ml',
+                name: 'Nước Khoáng LaVie Chai 350ml',
+                price: 7000,
+                desc: 'Chai nhỏ gọn chuyên dụng cho phòng họp và bàn làm việc cá nhân.',
+                img: './assets/products/water.webp'
+            },
+            combo1: {
+                id: 'combo1',
+                tag: 'Tiết Kiệm 20% • 2-3 Người',
+                name: 'Combo Xế Chiều Cả Phòng',
+                price: 85000,
+                desc: '2 Túi Snack Lớn + 2 Lon Coca-Cola ướp lạnh + 1 Đậu phộng Tân Tân.',
+                img: './assets/products/deals/noodles.webp'
+            },
+            combo2: {
+                id: 'combo2',
+                tag: 'Chạy Deadline • Cá Nhân',
+                name: 'Combo Bật Năng Lượng Sprint',
+                price: 39000,
+                desc: '1 Red Bull Nhập Khẩu + 1 Snack Tảo Biển + 1 Mì Ly Modern Lẩu Thái.',
+                img: './assets/products/deals/energy.webp'
+            },
+            combo3: {
+                id: 'combo3',
+                tag: 'Signature • Trọn Bộ 3 Vị',
+                name: 'Trio Snack Giòn Đủ 3 Hương Vị',
+                price: 64000,
+                desc: 'DOP Classic Cam + DOP Cay Đặc Biệt Đỏ + DOP Tảo Biển Xanh — chia sẻ cả bàn.',
+                img: './assets/products/deals/office.webp'
+            },
+            combo4: {
+                id: 'combo4',
+                tag: 'Party Box • 5-8 Người',
+                name: 'Thùng Tiệc Nhẹ Brainstorm Team',
+                price: 149000,
+                desc: '4 Túi Snack lớn + 6 Lon Nước ngọt/Khoáng + Giấy ướt vệ sinh.',
+                img: './assets/products/deals/noodles.webp'
+            }
+        };
+
+        const HERO_SLIDES = [
+            {
+                dotBgClass: 'bg-dopOrange',
+                line1: '<span class="text-dopOrange">D</span>AILY <span class="text-dopOrange">O</span>FFICE',
+                line2: '<span class="text-dopOrange">P</span>LEASURE • CLASSIC',
+                sub: 'Khoai tây chiên DOP Classic lát mỏng giòn tan vị muối tự nhiên — nhâm nhi giờ nghỉ cực cuốn.',
+                cta: 'CHỐT NHANH DOP CLASSIC (15K)',
+                productKey: 'laysclassic'
+            },
+            {
+                dotBgClass: 'bg-dopRed',
+                line1: '<span class="text-dopRed">D</span>ELICIOUSLY <span class="text-dopRed">O</span>FFICE',
+                line2: '<span class="text-dopRed">P</span>OPCORN & SNACK',
+                sub: 'Bimbim que giòn cay bùng vị — cứu đói giờ xế cả phòng chỉ 12k, giao tận bàn làm việc trong 15 phút.',
+                cta: 'CHỐT NHANH BIMBIM SPICY (12K)',
+                productKey: 'bimbim'
+            },
+            {
+                dotBgClass: 'bg-dopBlue',
+                line1: '<span class="text-dopBlue">D</span>ELIVERY <span class="text-dopBlue">O</span>N-TIME',
+                line2: '<span class="text-dopBlue">P</span>ANTRY • SEAWEED',
+                sub: 'Snack khoai tây vị tảo biển giòn rụm kết hợp nước mát ướp lạnh — giao đúng giờ họp không lo trễ nhịp.',
+                cta: 'CHỐT NHANH VỊ TẢO BIỂN (16K)',
+                productKey: 'layscay'
+            }
+        ];
+
+        let currentHeroSlide = 1;
+        let heroAutoTimer = null;
+
+        let bag = [
+            { id: 'bimbim', name: 'DOP Mart Spicy Snack Cay Đặc Biệt', price: 12000, qty: 2 },
+            { id: 'coca', name: 'Coca-Cola Original Lon 330ml', price: 12000, qty: 1 }
+        ];
+
+        function goToHeroSlide(index) {
+            currentHeroSlide = (index + 3) % 3;
+            const slide = HERO_SLIDES[currentHeroSlide];
+
+            const titleEl = document.getElementById('hero-dynamic-title');
+            const subEl = document.getElementById('hero-dynamic-sub');
+            const ctaEl = document.getElementById('hero-cta-label');
+
+            if (titleEl) {
+                titleEl.innerHTML = `
+                    <span class="block whitespace-nowrap">${slide.line1}</span>
+                    <span class="block whitespace-nowrap">${slide.line2}</span>
+                `;
+            }
+            if (subEl) subEl.textContent = slide.sub;
+            if (ctaEl) ctaEl.textContent = slide.cta;
+
+            for (let i = 0; i < 3; i++) {
+                const dotBtn = document.getElementById(`hero-dot-${i}`);
+                if (!dotBtn) continue;
+                const pill = dotBtn.querySelector('.dot-pill');
+                if (!pill) continue;
+                if (i === currentHeroSlide) {
+                    pill.className = `dot-pill h-2.5 w-8 rounded-full border-[1.5px] border-ink ${HERO_SLIDES[i].dotBgClass} transition-all duration-300`;
+                } else {
+                    pill.className = 'dot-pill h-2.5 w-2.5 rounded-full border-[1.5px] border-ink bg-paper transition-all duration-300';
+                }
+            }
+
+            const vw = window.innerWidth;
+            const spreadX = vw < 380 ? 95 : (vw < 640 ? 115 : (vw < 1024 ? 195 : 265));
+
+            for (let i = 0; i < 3; i++) {
+                const bagEl = document.getElementById(`hero-bag-${i}`);
+                if (!bagEl) continue;
+
+                const rel = (i - currentHeroSlide + 3) % 3;
+                if (rel === 0) {
+                    bagEl.style.zIndex = '30';
+                    bagEl.style.transform = 'translate3d(-50%, -12px, 0) rotate(0deg) scale(1.06)';
+                    bagEl.style.filter = 'brightness(1)';
+                } else if (rel === 1) {
+                    bagEl.style.zIndex = '15';
+                    bagEl.style.transform = `translate3d(calc(-50% + ${spreadX}px), 16px, 0) rotate(14deg) scale(0.92)`;
+                    bagEl.style.filter = 'brightness(0.96)';
+                } else {
+                    bagEl.style.zIndex = '15';
+                    bagEl.style.transform = `translate3d(calc(-50% - ${spreadX}px), 16px, 0) rotate(-14deg) scale(0.92)`;
+                    bagEl.style.filter = 'brightness(0.96)';
+                }
+            }
+        }
+
+        function handleHeroBagClick(bagIndex, productKey) {
+            if (bagIndex !== currentHeroSlide) {
+                goToHeroSlide(bagIndex);
+                restartHeroAutoSlide();
+            } else {
+                openProductModal(productKey);
+            }
+        }
+
+        function quickAddHeroProduct() {
+            const slide = HERO_SLIDES[currentHeroSlide];
+            const prod = window.PRODUCTS[slide.productKey];
+            if (prod) {
+                addItemToBag(prod.id, prod.name, prod.price);
+            }
+        }
+
+        function startHeroAutoSlide() {
+            stopHeroAutoSlide();
+            heroAutoTimer = setInterval(() => {
+                goToHeroSlide(currentHeroSlide + 1);
+            }, 3800);
+        }
+
+        function stopHeroAutoSlide() {
+            if (heroAutoTimer) clearInterval(heroAutoTimer);
+        }
+
+        function restartHeroAutoSlide() {
+            startHeroAutoSlide();
+        }
+
+        function initHeroSwipe() {
+            const stage = document.getElementById('hero-bags-stage');
+            if (!stage) return;
+            let startX = 0;
+
+            stage.addEventListener('mouseenter', stopHeroAutoSlide);
+            stage.addEventListener('mouseleave', startHeroAutoSlide);
+
+            stage.addEventListener('touchstart', (e) => {
+                startX = e.touches[0].clientX;
+                stopHeroAutoSlide();
+            }, { passive: true });
+
+            stage.addEventListener('touchend', (e) => {
+                const diffX = e.changedTouches[0].clientX - startX;
+                if (Math.abs(diffX) > 36) {
+                    if (diffX < 0) goToHeroSlide(currentHeroSlide + 1);
+                    else goToHeroSlide(currentHeroSlide - 1);
+                }
+                startHeroAutoSlide();
+            }, { passive: true });
+        }
+
+        function formatVND(amount) {
+            return amount.toLocaleString('vi-VN') + 'đ';
+        }
+
+        function addItemToBag(id, name, price) {
+            const existing = bag.find(item => item.id === id);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                bag.push({ id, name, price, qty: 1 });
+            }
+            syncBagUI();
+            showToast(`Đã thêm "${name}" vào giỏ!`);
+        }
+
+        function adjustCardQty(id, delta) {
+            const prod = window.PRODUCTS[id];
+            if (!prod) return;
+            const existing = bag.find(item => item.id === id);
+
+            if (!existing && delta > 0) {
+                bag.push({ id: prod.id, name: prod.name, price: prod.price, qty: 1 });
+                showToast(`Đã thêm ${prod.name}`);
+            } else if (existing) {
+                existing.qty += delta;
+                if (existing.qty <= 0) {
+                    bag = bag.filter(item => item.id !== id);
+                }
+            }
+            syncBagUI();
+        }
+
+        function quickAddCombo(name, price) {
+            const id = 'combo_' + name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+            addItemToBag(id, name, price);
+        }
+
+        function changeBagQty(index, delta) {
+            if (!bag[index]) return;
+            bag[index].qty += delta;
+            if (bag[index].qty <= 0) {
+                bag.splice(index, 1);
+            }
+            syncBagUI();
+        }
+
+        function syncBagUI() {
+            const totalQty = bag.reduce((sum, item) => sum + item.qty, 0);
+            const totalPrice = bag.reduce((sum, item) => sum + item.price * item.qty, 0);
+
+            const mobileCount = document.getElementById('mobile-bag-count');
+            const desktopCount = document.getElementById('desktop-bag-count');
+            const stickyQty = document.getElementById('sticky-cart-qty');
+            const stickyTotal = document.getElementById('sticky-cart-total');
+            const stickyBar = document.getElementById('sticky-cart-bar');
+            const bagTotalEl = document.getElementById('bag-total-price');
+
+            if (mobileCount) mobileCount.textContent = totalQty;
+            if (desktopCount) desktopCount.textContent = totalQty;
+            if (stickyQty) stickyQty.textContent = totalQty;
+            if (stickyTotal) stickyTotal.textContent = formatVND(totalPrice);
+            if (bagTotalEl) bagTotalEl.textContent = formatVND(totalPrice);
+
+            if (stickyBar) {
+                if (totalQty > 0) stickyBar.classList.remove('translate-y-28');
+                else stickyBar.classList.add('translate-y-28');
+            }
+
+            Object.keys(window.PRODUCTS).forEach(key => {
+                const qtyEl = document.getElementById(`qty-${key}`);
+                if (qtyEl) {
+                    const found = bag.find(i => i.id === key);
+                    qtyEl.textContent = found ? found.qty : 0;
+                }
+            });
+
+            renderBagItems();
+        }
+
+        function renderBagItems() {
+            const listEl = document.getElementById('bag-items-list');
+            if (!listEl) return;
+
+            if (bag.length === 0) {
+                listEl.innerHTML = `<p class="text-center text-xs text-ink/70 py-8 font-bold">Giỏ hàng đang trống. Chọn vài món ăn vặt nhé!</p>`;
+                return;
+            }
+
+            listEl.innerHTML = bag.map((item, idx) => `
+                <div class="border-[1.5px] border-ink bg-paper p-3 flex items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-xs font-extrabold leading-snug">${item.name}</h4>
+                        <span class="text-xs font-bold text-dopRed">${formatVND(item.price * item.qty)}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="changeBagQty(${idx}, -1)" class="w-9 h-9 border-[1.5px] border-ink font-extrabold text-xs hover:bg-ink hover:text-paper">−</button>
+                        <span class="w-5 text-center text-xs font-extrabold">${item.qty}</span>
+                        <button onclick="changeBagQty(${idx}, 1)" class="w-9 h-9 border-[1.5px] border-ink bg-ink text-paper font-extrabold text-xs hover:bg-dopRed">+</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        const MOOD_PRESETS = {
+            stress: {
+                msg: '“Thở sâu 3 nhịp nào! DOP gửi bạn <span class="text-dopRed">Bỏng Truffle Phô Mai + Coca ướp lạnh</span> để hạ nhiệt cái đầu nóng ngay nhé.”',
+                meta: 'Gợi ý: Combo Hạ Nhiệt Cấp Tốc • 44.000đ',
+                comboName: 'Combo Hạ Nhiệt Cấp Tốc (AI Gợi Ý)',
+                price: 44000,
+                imgKey: 'combo1'
+            },
+            sleepy: {
+                msg: '“Mắt díp lại rồi đúng không? Làm ngay <span class="text-dopBlue">Red Bull Nhập Khẩu + Snack Tảo Biển</span> để bật tỉnh táo tức thì nhé!”',
+                meta: 'Gợi ý: Combo Đánh Thức 2h Chiều • 34.000đ',
+                comboName: 'Combo Đánh Thức 2h Chiều (AI Gợi Ý)',
+                price: 34000,
+                imgKey: 'redbullblue'
+            },
+            deadline: {
+                msg: '“Cố lên chiến binh! Ở nhà có vợ lo cơm, ở công ty có DOP tiếp tế <span class="text-dopRed">Mì Ly Modern + Bỏng Caramel</span> ấm bụng chạy sprint.”',
+                meta: 'Gợi ý: Combo Tiếp Sức Tăng Ca • 40.000đ',
+                comboName: 'Combo Tiếp Sức Tăng Ca (AI Gợi Ý)',
+                price: 40000,
+                imgKey: 'modern'
+            },
+            gift: {
+                msg: '“Ghi điểm tuyệt đối với đồng nghiệp bằng <span class="text-dopOrange">Combo Xế Chiều Cả Phòng</span> kèm thiệp cảm ơn viết tay từ DOP!”',
+                meta: 'Gợi ý: Combo Khao Đồng Nghiệp • 85.000đ',
+                comboName: 'Combo Khao Đồng Nghiệp (AI Gợi Ý)',
+                price: 85000,
+                imgKey: 'combo3'
+            }
+        };
+
+        let activeMoodKey = 'stress';
+
+        function selectMood(key) {
+            activeMoodKey = key;
+            const preset = MOOD_PRESETS[key];
+            if (!preset) return;
+
+            ['stress', 'sleepy', 'deadline', 'gift'].forEach(k => {
+                const btn = document.getElementById(`mood-btn-${k}`);
+                if (!btn) return;
+                if (k === key) {
+                    btn.className = 'pill-badge bg-ink text-paper px-4 py-2 text-xs font-extrabold transition';
+                } else {
+                    btn.className = 'pill-badge bg-paper text-ink hover:bg-ink hover:text-paper px-4 py-2 text-xs font-extrabold transition';
+                }
+            });
+
+            document.getElementById('ai-care-message').innerHTML = preset.msg;
+            document.getElementById('ai-combo-meta').textContent = preset.meta;
+            const aiImg = document.getElementById('ai-combo-img');
+            if (aiImg) {
+                aiImg.src = PACK_FALLBACKS[preset.imgKey] || PACK_FALLBACKS.combo1;
+            }
+        }
+        function initLowerSectionVisuals() {
+            const setImg = (id, uri) => {
+                const el = document.getElementById(id);
+                if (el) el.src = uri;
+            };
+
+            // Ảnh mặc định cho AI DOP & Món Ruột
+            setImg('ai-combo-img', PACK_FALLBACKS.combo1);
+            setImg('reorder-thumb-1', PACK_FALLBACKS.laysclassic);
+            setImg('reorder-thumb-2', PACK_FALLBACKS.coca);
+
+            // Ảnh cutout cho 3 Sạp Đồng Nghiệp
+            setImg('stall-img-1', buildPackDataURI({ bg: '#D9383A', accent: '#FACC15', title: 'CHÂN GÀ', sub: 'Sả Tắc Nhà Làm', weight: '500 g', kind: 'cup' }));
+            setImg('stall-img-2', buildPackDataURI({ bg: '#1D429B', accent: '#DF8035', title: 'CAFE MUỐI', sub: 'Huế Ủ Lạnh', weight: '330 ml', kind: 'bottle' }));
+            setImg('stall-img-3', buildPackDataURI({ bg: '#DF8035', accent: '#4ADE80', title: 'BISCOTTI', sub: 'Nguyên Cám Hạt', weight: '250 g', kind: 'bag' }));
+
+            // Ảnh snapshot trên Bảng Rao Vặt DOP
+            setImg('board-img-1', PACK_FALLBACKS.combo1);
+            setImg('board-img-2', PACK_FALLBACKS.combo4);
+            setImg('board-img-3', PACK_FALLBACKS.modern);
+
+            // Cụm 3 gói DOP Mart ở Gói Pantry VIP
+            setImg('pantry-pack-left', PACK_FALLBACKS.laysclassic);
+            setImg('pantry-pack-center', PACK_FALLBACKS.bimbim);
+            setImg('pantry-pack-right', PACK_FALLBACKS.layscay);
+        }
+
+        window.addEventListener('DOMContentLoaded', function () {
+            goToHeroSlide(1);
+            startHeroAutoSlide();
+            initHeroSwipe();
+            syncBagUI();
+            initLowerSectionVisuals();
+        });
+
+        function handleAIPrompt(e) {
+            e.preventDefault();
+            const input = document.getElementById('ai-mood-input');
+            const val = (input.value || '').trim();
+            if (!val) return;
+
+            document.getElementById('ai-care-message').innerHTML = `“DOP nghe thấy bạn nhắn: <em>"${val}"</em>. Thương lắm! Để DOP giao ngay <span class="text-dopRed">Combo Xế Chiều Cứu Đói</span> tận bàn bạn nhé!”`;
+            document.getElementById('ai-combo-meta').textContent = 'AI Cá Nhân Hóa • Combo Xế Chiều • 49.000đ';
+            const aiImg = document.getElementById('ai-combo-img');
+            if (aiImg) aiImg.src = PACK_FALLBACKS.combo1;
+            MOOD_PRESETS.custom = { comboName: 'Combo AI Cá Nhân Hóa', price: 49000, imgKey: 'combo1' };
+            activeMoodKey = 'custom';
+            input.value = '';
+        }
+
+        function addCurrentMoodCombo() {
+            const preset = MOOD_PRESETS[activeMoodKey] || MOOD_PRESETS.stress;
+            quickAddCombo(preset.comboName, preset.price);
+        }
+
+        function openGiftColleagueModal() {
+            const preset = MOOD_PRESETS[activeMoodKey] || MOOD_PRESETS.gift;
+            quickAddCombo(`🎁 Quà Tặng Đồng Nghiệp: ${preset.comboName}`, preset.price);
+            openCartDrawer();
+            showToast('Nhập tên & bàn đồng nghiệp nhận quà trong giỏ hàng!');
+        }
+
+        function reorderYesterday() {
+            addItemToBag('caramel', 'Bỏng Pháp Caramel Salt', 29000);
+            addItemToBag('coca', 'Coca-Cola Original Lon 330ml', 12000);
+            openCartDrawer();
+        }
+
+        function toggleMobileNav() {
+            document.getElementById('mobile-nav-drawer').classList.toggle('hidden');
+        }
+
+        function openCartDrawer() {
+            document.getElementById('cart-drawer').classList.remove('hidden');
+        }
+
+        function closeCartDrawer() {
+            document.getElementById('cart-drawer').classList.add('hidden');
+        }
+
+        function openSplitBillModal() {
+            document.getElementById('split-bill-modal').classList.remove('hidden');
+        }
+
+        function closeSplitBillModal() {
+            document.getElementById('split-bill-modal').classList.add('hidden');
+        }
+
+        function copyGroupLink() {
+            const temp = document.createElement('input');
+            temp.value = 'https://dopmart.vn/group/TEAM-T12-889';
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast('Đã sao chép link Đặt Nhóm gửi đồng nghiệp!');
+        }
+
+        function copyVoucher(code) {
+            const temp = document.createElement('input');
+            temp.value = code;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast(`Đã lưu mã ${code}!`);
+        }
+
+        function openProductModal(key) {
+            const prod = window.PRODUCTS[key];
+            if (!prod) return;
+            document.getElementById('modal-prod-tag').textContent = prod.tag;
+            document.getElementById('modal-prod-title').textContent = prod.name;
+            document.getElementById('modal-prod-desc').textContent = prod.desc;
+            document.getElementById('modal-prod-price').textContent = formatVND(prod.price);
+
+            const imgEl = document.getElementById('modal-prod-img');
+            if (imgEl) {
+                imgEl.dataset.fallbackStep = '0';
+                imgEl.onerror = function () {
+                    window.handleImgFallback(this, key);
+                };
+                imgEl.src = prod.img;
+                imgEl.alt = prod.name;
+            }
+
+            document.getElementById('modal-prod-add-btn').onclick = () => {
+                addItemToBag(prod.id, prod.name, prod.price);
+                closeProductModal();
+            };
+            document.getElementById('product-modal').classList.remove('hidden');
+        }
+
+        function closeProductModal() {
+            document.getElementById('product-modal').classList.add('hidden');
+        }
+
+        function openCategoryModal(title) {
+            showToast(`Đang hiển thị toàn bộ danh mục: ${title}`);
+        }
+
+        function checkoutOrder() {
+            if (bag.length === 0) {
+                showToast('Giỏ hàng đang trống!');
+                return;
+            }
+            const desk = document.getElementById('desk-location-input').value || 'Bàn làm việc';
+            bag = [];
+            syncBagUI();
+            closeCartDrawer();
+            showToast(`🎉 Chốt đơn thành công! Đang giao tới ${desk}`);
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('dop-toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2600);
+        }
+
+        window.addEventListener('resize', () => {
+            goToHeroSlide(currentHeroSlide);
+        });
+    </script>
+</body>
+</html>
