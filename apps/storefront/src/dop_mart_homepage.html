@@ -231,18 +231,18 @@
             imgEl.dataset.fallbackStep = String(step + 1);
 
             const fileMap = {
-                laysclassic: ['apps/storefront/src/assets/hero-snack-orange.webp', 'apps/storefront/src/assets/products/6347.png'],
-                bimbim: ['apps/storefront/src/assets/hero-snack-red.webp', 'apps/storefront/src/assets/products/6357.png'],
-                layscay: ['apps/storefront/src/assets/hero-snack-blue.webp', 'apps/storefront/src/assets/products/6350.png'],
-                tantan: ['apps/storefront/src/assets/products/6353.png'],
-                coca: ['apps/storefront/src/assets/products/6351.png'],
-                redbullblue: ['apps/storefront/src/assets/products/6352.png'],
-                modern: ['apps/storefront/src/assets/products/6367.png'],
-                lavie: ['apps/storefront/src/assets/products/6348.png'],
-                combo1: ['apps/storefront/src/assets/products/deals/combo-1.png'],
-                combo2: ['apps/storefront/src/assets/products/deals/combo-2.png'],
-                combo3: ['apps/storefront/src/assets/products/deals/combo-3.png'],
-                combo4: ['apps/storefront/src/assets/products/deals/combo-4.png']
+                laysclassic: ['apps/storefront/src/assets/products/lays.webp'],
+                bimbim: ['apps/storefront/src/assets/products/spicy.webp'],
+                layscay: ['apps/storefront/src/assets/products/spicy.webp'],
+                tantan: ['apps/storefront/src/assets/products/peanuts.webp'],
+                coca: ['apps/storefront/src/assets/products/cola.webp'],
+                redbullblue: ['apps/storefront/src/assets/products/redbull.webp'],
+                modern: ['apps/storefront/src/assets/products/modern.webp'],
+                lavie: ['apps/storefront/src/assets/products/water.webp'],
+                combo1: ['apps/storefront/src/assets/products/deals/noodles.webp'],
+                combo2: ['apps/storefront/src/assets/products/deals/energy.webp'],
+                combo3: ['apps/storefront/src/assets/products/deals/office.webp'],
+                combo4: ['apps/storefront/src/assets/products/deals/noodles.webp']
             };
 
             const paths = fileMap[prodKey] || [];
@@ -382,17 +382,17 @@
 
                 <!-- Gói 0: Gói Cam Classic -->
                 <div id="hero-bag-0" onclick="handleHeroBagClick(0, 'laysclassic')" class="hero-bag-card cursor-pointer w-[195px] sm:w-[280px] lg:w-[340px] h-[245px] sm:h-[325px] lg:h-[385px] flex items-end justify-center">
-                    <img id="hero-img-0" data-prod-key="laysclassic" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/6347.png" onerror="handleImgFallback(this, 'laysclassic')" alt="DOP Mart Classic Cam" class="hero-snack-cutout">
+                    <img id="hero-img-0" data-prod-key="laysclassic" src="./assets/products/lays.webp" onerror="handleImgFallback(this, 'laysclassic')" alt="DOP Mart Classic Cam" class="hero-snack-cutout">
                 </div>
 
                 <!-- Gói 1: Gói Đỏ Cay Đặc Biệt -->
                 <div id="hero-bag-1" onclick="handleHeroBagClick(1, 'bimbim')" class="hero-bag-card cursor-pointer w-[195px] sm:w-[280px] lg:w-[340px] h-[245px] sm:h-[325px] lg:h-[385px] flex items-end justify-center">
-                    <img id="hero-img-1" data-prod-key="bimbim" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/6357.png" onerror="handleImgFallback(this, 'bimbim')" alt="DOP Mart Cay Đặc Biệt Đỏ" class="hero-snack-cutout">
+                    <img id="hero-img-1" data-prod-key="bimbim" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'bimbim')" alt="DOP Mart Cay Đặc Biệt Đỏ" class="hero-snack-cutout">
                 </div>
 
                 <!-- Gói 2: Gói Xanh Tảo Biển -->
                 <div id="hero-bag-2" onclick="handleHeroBagClick(2, 'layscay')" class="hero-bag-card cursor-pointer w-[195px] sm:w-[280px] lg:w-[340px] h-[245px] sm:h-[325px] lg:h-[385px] flex items-end justify-center">
-                    <img id="hero-img-2" data-prod-key="layscay" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/6350.png" onerror="handleImgFallback(this, 'layscay')" alt="DOP Mart Tảo Biển Xanh" class="hero-snack-cutout">
+                    <img id="hero-img-2" data-prod-key="layscay" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'layscay')" alt="DOP Mart Tảo Biển Xanh" class="hero-snack-cutout">
                 </div>
 
             </div>
@@ -445,7 +445,7 @@
                             <span class="absolute top-3 left-3 pill-badge bg-dopRed text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">#1 Best Seller</span>
                             <!-- Badge Xanh = Thông tin dinh dưỡng -->
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">120 kcal</span>
-                            <img data-prod-key="bimbim" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/6357.png" onerror="handleImgFallback(this, 'bimbim')" alt="Bimbim Spicy Snack" class="product-cutout-img">
+                            <img data-prod-key="bimbim" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'bimbim')" alt="Bimbim Spicy Snack" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopRed">Snack Giòn Cay</span>
@@ -470,7 +470,7 @@
                             <!-- Badge Cam = Vị đặc trưng / Khám phá -->
                             <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Món Nhâm Nhi</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">150g</span>
-                            <img data-prod-key="tantan" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/6353.png" onerror="handleImgFallback(this, 'tantan')" alt="Đậu Phộng Cay Tân Tân" class="product-cutout-img">
+                            <img data-prod-key="tantan" src="./assets/products/peanuts.webp" onerror="handleImgFallback(this, 'tantan')" alt="Đậu Phộng Cay Tân Tân" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopOrange">Hạt Dinh Dưỡng</span>
@@ -495,7 +495,7 @@
                             <!-- Badge Đen = Trạng thái phục vụ -->
                             <span class="absolute top-3 left-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Ướp Lạnh 4°C</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">330ml</span>
-                            <img data-prod-key="coca" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/6351.png" onerror="handleImgFallback(this, 'coca')" alt="Coca-Cola 330ml" class="product-cutout-img">
+                            <img data-prod-key="coca" src="./assets/products/cola.webp" onerror="handleImgFallback(this, 'coca')" alt="Coca-Cola 330ml" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopRed">Giải Khát Tức Thì</span>
@@ -520,7 +520,7 @@
                             <!-- Badge Cam = Vị đặc trưng -->
                             <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Vị Tảo Biển</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">52g</span>
-                            <img data-prod-key="layscay" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/6350.png" onerror="handleImgFallback(this, 'layscay')" alt="Lay's Khoai Tây Vị Cay" class="product-cutout-img">
+                            <img data-prod-key="layscay" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'layscay')" alt="Lay's Khoai Tây Vị Cay" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopBlue">Khoai Tây Chiên</span>
@@ -558,7 +558,7 @@
                         <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(29,66,155,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('redbullblue')">
                             <span class="absolute top-3 left-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Mới Về</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">250ml</span>
-                            <img data-prod-key="redbullblue" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/6352.png" onerror="handleImgFallback(this, 'redbullblue')" alt="Red Bull Energy Drink 250ml" class="product-cutout-img">
+                            <img data-prod-key="redbullblue" src="./assets/products/redbull.webp" onerror="handleImgFallback(this, 'redbullblue')" alt="Red Bull Energy Drink 250ml" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopBlue">Bật Năng Lượng</span>
@@ -582,7 +582,7 @@
                         <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(223,128,53,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('laysclassic')">
                             <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Vị Tự Nhiên</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">44g</span>
-                            <img data-prod-key="laysclassic" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/6347.png" onerror="handleImgFallback(this, 'laysclassic')" alt="Lay's Classic" class="product-cutout-img">
+                            <img data-prod-key="laysclassic" src="./assets/products/lays.webp" onerror="handleImgFallback(this, 'laysclassic')" alt="Lay's Classic" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopOrange">Snack Khoai Tây</span>
@@ -606,7 +606,7 @@
                         <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(217,56,58,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('modern')">
                             <span class="absolute top-3 left-3 pill-badge bg-dopRed text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Cứu Đói 3 Phút</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">65g</span>
-                            <img data-prod-key="modern" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/6367.png" onerror="handleImgFallback(this, 'modern')" alt="Mì Ly Modern Lẩu Thái Tôm" class="product-cutout-img">
+                            <img data-prod-key="modern" src="./assets/products/modern.webp" onerror="handleImgFallback(this, 'modern')" alt="Mì Ly Modern Lẩu Thái Tôm" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopRed">Bữa Xế Nóng Hổi</span>
@@ -630,7 +630,7 @@
                         <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(29,66,155,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('lavie')">
                             <span class="absolute top-3 left-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">0 Kcal</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">350ml</span>
-                            <img data-prod-key="lavie" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/6348.png" onerror="handleImgFallback(this, 'lavie')" alt="Nước Khoáng LaVie 350ml" class="product-cutout-img">
+                            <img data-prod-key="lavie" src="./assets/products/water.webp" onerror="handleImgFallback(this, 'lavie')" alt="Nước Khoáng LaVie 350ml" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopBlue">Thanh Mát Phòng Họp</span>
@@ -668,7 +668,7 @@
                         <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(217,56,58,0.18),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('combo1')">
                             <span class="absolute top-3 left-3 pill-badge bg-dopRed text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Tiết Kiệm 20%</span>
                             <span class="absolute top-3 right-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold">2-3 Người</span>
-                            <img data-prod-key="combo1" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/deals/combo-1.png" onerror="handleImgFallback(this, 'combo1')" alt="Combo Xế Chiều" class="product-cutout-img">
+                            <img data-prod-key="combo1" src="./assets/products/deals/noodles.webp" onerror="handleImgFallback(this, 'combo1')" alt="Combo Xế Chiều" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopRed">Ưu Đãi Thương Mại</span>
@@ -693,7 +693,7 @@
                         <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(29,66,155,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('combo2')">
                             <span class="absolute top-3 left-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Chạy Deadline</span>
                             <span class="absolute top-3 right-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold">Cá Nhân</span>
-                            <img data-prod-key="combo2" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/deals/combo-2.png" onerror="handleImgFallback(this, 'combo2')" alt="Combo Chạy Deadline" class="product-cutout-img">
+                            <img data-prod-key="combo2" src="./assets/products/deals/energy.webp" onerror="handleImgFallback(this, 'combo2')" alt="Combo Chạy Deadline" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopBlue">Tỉnh Táo Tức Thì</span>
@@ -718,7 +718,7 @@
                         <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(223,128,53,0.16),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('combo3')">
                             <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Trọn Bộ 3 Vị</span>
                             <span class="absolute top-3 right-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold">Signature</span>
-                            <img data-prod-key="combo3" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/deals/combo-3.png" onerror="handleImgFallback(this, 'combo3')" alt="Combo Trio Snack" class="product-cutout-img">
+                            <img data-prod-key="combo3" src="./assets/products/deals/office.webp" onerror="handleImgFallback(this, 'combo3')" alt="Combo Trio Snack" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopOrange">Cam • Đỏ • Xanh</span>
@@ -743,7 +743,7 @@
                         <div class="relative h-56 border-b-[1.5px] border-ink bg-[radial-gradient(circle_at_center,rgba(26,24,23,0.12),transparent_72%)] pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('combo4')">
                             <span class="absolute top-3 left-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Họp Team 5-8 Người</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">Party Box</span>
-                            <img data-prod-key="combo4" src="https://raw.githubusercontent.com/nguyencuong169/DOPMart-Commerce-UI-Polish-V1/cc07b255a20a0642c68887b78483b85ba51b363c/apps/storefront/src/assets/products/deals/combo-4.png" onerror="handleImgFallback(this, 'combo4')" alt="Party Box Meeting" class="product-cutout-img">
+                            <img data-prod-key="combo4" src="./assets/products/deals/noodles.webp" onerror="handleImgFallback(this, 'combo4')" alt="Party Box Meeting" class="product-cutout-img">
                         </div>
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-ink">Brainstorm Box</span>
@@ -1149,7 +1149,7 @@
                 name: 'DOP Mart Classic Khoai Tây Tự Nhiên',
                 price: 15000,
                 desc: 'Khoai tây tươi cắt lát mỏng giòn tan với vị muối nguyên bản thanh nhẹ, cực hợp cho giờ nghỉ giải lao.',
-                img: `${GH_RAW_MAIN}/hero-snack-orange.webp`
+                img: './assets/products/lays.webp'
             },
             bimbim: {
                 id: 'bimbim',
@@ -1157,7 +1157,7 @@
                 name: 'DOP Mart Spicy Snack Cay Đặc Biệt',
                 price: 12000,
                 desc: 'Cắn giòn rôm rốp, cay nhẹ kích thích tỉnh táo ngay giữa buổi chiều làm việc căng thẳng.',
-                img: `${GH_RAW_MAIN}/hero-snack-red.webp`
+                img: './assets/products/spicy.webp'
             },
             layscay: {
                 id: 'layscay',
@@ -1165,7 +1165,7 @@
                 name: 'DOP Mart Seaweed Snack Tảo Biển',
                 price: 16000,
                 desc: 'Lát khoai mỏng giòn tan phủ gia vị rong biển xanh đậm đà cho cả team chia nhau.',
-                img: `${GH_RAW_MAIN}/hero-snack-blue.webp`
+                img: './assets/products/spicy.webp'
             },
             tantan: {
                 id: 'tantan',
@@ -1173,7 +1173,7 @@
                 name: 'Đậu Phộng Cay Tân Tân 150g',
                 price: 24000,
                 desc: 'Túi zip tiện lợi bảo quản ngay tại hộc bàn làm việc, nhâm nhi cả tuần không ỉu.',
-                img: `${GH_RAW_MAIN}/products/6353.png`
+                img: './assets/products/peanuts.webp'
             },
             coca: {
                 id: 'coca',
@@ -1181,7 +1181,7 @@
                 name: 'Coca-Cola Original Lon 330ml',
                 price: 12000,
                 desc: 'Giao kèm cốc đá viên sạch tận bàn, xua tan cơn buồn ngủ sau giờ ăn trưa.',
-                img: `${GH_RAW_MAIN}/products/6351.png`
+                img: './assets/products/cola.webp'
             },
             redbullblue: {
                 id: 'redbullblue',
@@ -1189,7 +1189,7 @@
                 name: 'Red Bull Nhập Khẩu 250ml',
                 price: 18000,
                 desc: 'Cứu tinh cho những buổi chiều chạy sprint hoặc chuẩn bị pitch khách hàng.',
-                img: `${GH_RAW_MAIN}/products/6352.png`
+                img: './assets/products/redbull.webp'
             },
             modern: {
                 id: 'modern',
@@ -1197,7 +1197,7 @@
                 name: 'Mì Ly Modern Lẩu Thái Tôm',
                 price: 11000,
                 desc: 'Chỉ cần chế nước sôi tại pantry công ty, có ngay bữa xế chua cay ấm bụng.',
-                img: `${GH_RAW_MAIN}/products/6367.png`
+                img: './assets/products/modern.webp'
             },
             lavie: {
                 id: 'lavie',
@@ -1205,7 +1205,7 @@
                 name: 'Nước Khoáng LaVie Chai 350ml',
                 price: 7000,
                 desc: 'Chai nhỏ gọn chuyên dụng cho phòng họp và bàn làm việc cá nhân.',
-                img: `${GH_RAW_MAIN}/products/6348.png`
+                img: './assets/products/water.webp'
             },
             combo1: {
                 id: 'combo1',
@@ -1213,7 +1213,7 @@
                 name: 'Combo Xế Chiều Cả Phòng',
                 price: 85000,
                 desc: '2 Túi Snack Lớn + 2 Lon Coca-Cola ướp lạnh + 1 Đậu phộng Tân Tân.',
-                img: `${GH_RAW_MAIN}/products/deals/combo-1.png`
+                img: './assets/products/deals/noodles.webp'
             },
             combo2: {
                 id: 'combo2',
@@ -1221,7 +1221,7 @@
                 name: 'Combo Bật Năng Lượng Sprint',
                 price: 39000,
                 desc: '1 Red Bull Nhập Khẩu + 1 Snack Tảo Biển + 1 Mì Ly Modern Lẩu Thái.',
-                img: `${GH_RAW_MAIN}/products/deals/combo-2.png`
+                img: './assets/products/deals/energy.webp'
             },
             combo3: {
                 id: 'combo3',
@@ -1229,7 +1229,7 @@
                 name: 'Trio Snack Giòn Đủ 3 Hương Vị',
                 price: 64000,
                 desc: 'DOP Classic Cam + DOP Cay Đặc Biệt Đỏ + DOP Tảo Biển Xanh — chia sẻ cả bàn.',
-                img: `${GH_RAW_MAIN}/products/deals/combo-3.png`
+                img: './assets/products/deals/office.webp'
             },
             combo4: {
                 id: 'combo4',
@@ -1237,7 +1237,7 @@
                 name: 'Thùng Tiệc Nhẹ Brainstorm Team',
                 price: 149000,
                 desc: '4 Túi Snack lớn + 6 Lon Nước ngọt/Khoáng + Giấy ướt vệ sinh.',
-                img: `${GH_RAW_MAIN}/products/deals/combo-4.png`
+                img: './assets/products/deals/noodles.webp'
             }
         };
 
