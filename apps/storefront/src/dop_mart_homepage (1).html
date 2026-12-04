@@ -138,13 +138,6 @@
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
-
-        /* Style 2: solid color background top half per product group */
-        .s2-color-top { display: none; }
-        .s2-product-img { display: none; }
-        .style-2-mode .s1-img-area { display: none; }
-        .style-2-mode .s2-color-top { display: block; }
-        .style-2-mode .s2-product-img { display: block; }
     </style>
 
     <!-- Bộ nạp ảnh thông minh: Ưu tiên GitHub Repo, tự động chuyển sang bao bì vector sắc nét nếu Repo Private/Offline -->
@@ -439,29 +432,15 @@
                 </button>
             </div>
 
-            <!-- Style toggle -->
-            <div class="flex flex-wrap gap-2 items-center mb-6">
-                <button id="btn-style-1" onclick="setCardStyle(1)" class="px-3 py-1.5 border-[1.5px] border-ink bg-paper font-extrabold text-[10px] sm:text-xs uppercase tracking-wider hover:bg-ink hover:text-paper transition">Style 1</button>
-                <button id="btn-style-2" onclick="setCardStyle(2)" class="px-3 py-1.5 border-[1.5px] border-ink bg-ink text-paper font-extrabold text-[10px] sm:text-xs uppercase tracking-wider">Style 2</button>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" id="top-sellers-grid">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 <!-- Card 1: Bimbim Spicy -->
-                <article class="group card-bimbim border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
                     <div>
-                        <!-- Style 1: tinted image area with image inside -->
-                        <div class="relative h-60 border-b-[1.5px] border-ink bg-dopRed/20 pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer s1-img-area" onclick="openProductModal('bimbim')">
+                        <div class="relative h-60 border-b-[1.5px] border-ink bg-dopRed/20 pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('bimbim')">
                             <span class="absolute top-3 left-3 pill-badge bg-dopRed text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">#1 Best Seller</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">120 kcal</span>
-                            <img data-prod-key="bimbim" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'bimbim')" alt="Bimbim Spicy Snack" class="product-cutout-img s1-img">
+                            <img data-prod-key="bimbim" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'bimbim')" alt="Bimbim Spicy Snack" class="product-cutout-img">
                         </div>
-                        <!-- Style 2: solid color top section -->
-                        <div class="relative h-24 border-b-[1.5px] border-ink bg-[#D9383A] flex items-center justify-center overflow-hidden s2-color-top s2-only" onclick="openProductModal('bimbim')">
-                            <span class="absolute top-3 left-3 pill-badge bg-dopRed text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">#1 Best Seller</span>
-                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">120 kcal</span>
-                        </div>
-                        <!-- Style 2: product image below color section -->
-                        <img data-prod-key="bimbim" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'bimbim')" alt="Bimbim Spicy Snack" class="product-cutout-img s2-product-img s2-only mx-auto mt-2 h-40">
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopRed">Snack Giòn Cay</span>
                             <h3 class="mt-1 font-extrabold text-base leading-snug">Bimbim Que Cay Giòn Rụm</h3>
@@ -479,21 +458,13 @@
                 </article>
 
                 <!-- Card 2: Đậu phộng Tân Tân -->
-                <article class="group card-tantan border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
                     <div>
-                        <!-- Style 1: tinted image area with image inside -->
-                        <div class="relative h-60 border-b-[1.5px] border-ink bg-dopOrange/20 pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer s1-img-area" onclick="openProductModal('tantan')">
+                        <div class="relative h-60 border-b-[1.5px] border-ink bg-dopOrange/20 pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('tantan')">
                             <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Món Nhâm Nhi</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">150g</span>
-                            <img data-prod-key="tantan" src="./assets/products/peanuts.webp" onerror="handleImgFallback(this, 'tantan')" alt="Đậu Phộng Cay Tân Tân" class="product-cutout-img s1-img">
+                            <img data-prod-key="tantan" src="./assets/products/peanuts.webp" onerror="handleImgFallback(this, 'tantan')" alt="Đậu Phộng Cay Tân Tân" class="product-cutout-img">
                         </div>
-                        <!-- Style 2: solid color top section -->
-                        <div class="relative h-24 border-b-[1.5px] border-ink bg-[#DF8035] flex items-center justify-center overflow-hidden s2-color-top s2-only" onclick="openProductModal('tantan')">
-                            <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Món Nhâm Nhi</span>
-                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">150g</span>
-                        </div>
-                        <!-- Style 2: product image below color section -->
-                        <img data-prod-key="tantan" src="./assets/products/peanuts.webp" onerror="handleImgFallback(this, 'tantan')" alt="Đậu Phộng Cay Tân Tân" class="product-cutout-img s2-product-img s2-only mx-auto mt-2 h-40">
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopOrange">Hạt Dinh Dưỡng</span>
                             <h3 class="mt-1 font-extrabold text-base leading-snug">Đậu Phộng Cay Tân Tân 150g</h3>
@@ -511,21 +482,13 @@
                 </article>
 
                 <!-- Card 3: Coca-Cola 330ml -->
-                <article class="group card-coca border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
                     <div>
-                        <!-- Style 1: tinted image area with image inside -->
-                        <div class="relative h-60 border-b-[1.5px] border-ink bg-dopBlue/20 pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer s1-img-area" onclick="openProductModal('coca')">
+                        <div class="relative h-60 border-b-[1.5px] border-ink bg-dopBlue/20 pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('coca')">
                             <span class="absolute top-3 left-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Ướp Lạnh 4°C</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">330ml</span>
-                            <img data-prod-key="coca" src="./assets/products/cola.webp" onerror="handleImgFallback(this, 'coca')" alt="Coca-Cola 330ml" class="product-cutout-img s1-img">
+                            <img data-prod-key="coca" src="./assets/products/cola.webp" onerror="handleImgFallback(this, 'coca')" alt="Coca-Cola 330ml" class="product-cutout-img">
                         </div>
-                        <!-- Style 2: solid color top section -->
-                        <div class="relative h-24 border-b-[1.5px] border-ink bg-[#1D429B] flex items-center justify-center overflow-hidden s2-color-top s2-only" onclick="openProductModal('coca')">
-                            <span class="absolute top-3 left-3 pill-badge bg-ink text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Ướp Lạnh 4°C</span>
-                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">330ml</span>
-                        </div>
-                        <!-- Style 2: product image below color section -->
-                        <img data-prod-key="coca" src="./assets/products/cola.webp" onerror="handleImgFallback(this, 'coca')" alt="Coca-Cola 330ml" class="product-cutout-img s2-product-img s2-only mx-auto mt-2 h-40">
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopRed">Giải Khát Tức Thì</span>
                             <h3 class="mt-1 font-extrabold text-base leading-snug">Coca-Cola Original Lon 330ml</h3>
@@ -543,21 +506,13 @@
                 </article>
 
                 <!-- Card 4: Lay's Vị Cay -->
-                <article class="group card-layscay border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
+                <article class="group border-[1.5px] border-ink bg-paper card-hard-shadow flex flex-col justify-between">
                     <div>
-                        <!-- Style 1: tinted image area with image inside -->
-                        <div class="relative h-60 border-b-[1.5px] border-ink bg-dopOrange/20 pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer s1-img-area" onclick="openProductModal('layscay')">
+                        <div class="relative h-60 border-b-[1.5px] border-ink bg-dopOrange/20 pt-10 pb-3 px-6 flex items-center justify-center overflow-hidden cursor-pointer" onclick="openProductModal('layscay')">
                             <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Vị Tảo Biển</span>
                             <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">52g</span>
-                            <img data-prod-key="layscay" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'layscay')" alt="Lay's Khoai Tây Vị Cay" class="product-cutout-img s1-img">
+                            <img data-prod-key="layscay" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'layscay')" alt="Lay's Khoai Tây Vị Cay" class="product-cutout-img">
                         </div>
-                        <!-- Style 2: solid color top section -->
-                        <div class="relative h-24 border-b-[1.5px] border-ink bg-[#DF8035] flex items-center justify-center overflow-hidden s2-color-top s2-only" onclick="openProductModal('layscay')">
-                            <span class="absolute top-3 left-3 pill-badge bg-dopOrange text-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase">Vị Tảo Biển</span>
-                            <span class="absolute top-3 right-3 pill-badge bg-dopBlue text-paper px-2.5 py-0.5 text-[10px] font-extrabold">52g</span>
-                        </div>
-                        <!-- Style 2: product image below color section -->
-                        <img data-prod-key="layscay" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'layscay')" alt="Lay's Khoai Tây Vị Cay" class="product-cutout-img s2-product-img s2-only mx-auto mt-2 h-40">
                         <div class="p-4">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-dopBlue">Khoai Tây Chiên</span>
                             <h3 class="mt-1 font-extrabold text-base leading-snug">Lay's Khoai Tây Vị Cay 52g</h3>
@@ -1661,22 +1616,6 @@
             setImg('pantry-pack-left', './assets/banner/DOP_Orange1.png');
             setImg('pantry-pack-center', './assets/banner/Banner_Red1.png');
             setImg('pantry-pack-right', './assets/banner/Banner_Blue1.png');
-        }
-
-        function setCardStyle(styleNum) {
-            const grid = document.getElementById('top-sellers-grid');
-            const btn1 = document.getElementById('btn-style-1');
-            const btn2 = document.getElementById('btn-style-2');
-
-            if (styleNum === 2) {
-                grid.classList.add('style-2-mode');
-                btn1.className = 'px-3 py-1.5 border-[1.5px] border-ink bg-paper font-extrabold text-[10px] sm:text-xs uppercase tracking-wider hover:bg-ink hover:text-paper transition';
-                btn2.className = 'px-3 py-1.5 border-[1.5px] border-ink bg-ink text-paper font-extrabold text-[10px] sm:text-xs uppercase tracking-wider';
-            } else {
-                grid.classList.remove('style-2-mode');
-                btn1.className = 'px-3 py-1.5 border-[1.5px] border-ink bg-ink text-paper font-extrabold text-[10px] sm:text-xs uppercase tracking-wider';
-                btn2.className = 'px-3 py-1.5 border-[1.5px] border-ink bg-paper font-extrabold text-[10px] sm:text-xs uppercase tracking-wider hover:bg-ink hover:text-paper transition';
-            }
         }
 
         window.addEventListener('DOMContentLoaded', function () {
