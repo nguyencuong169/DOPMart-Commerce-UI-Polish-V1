@@ -378,17 +378,17 @@
 
                 <!-- Gói 0: Gói Cam Classic -->
                 <div id="hero-bag-0" onclick="handleHeroBagClick(0, 'laysclassic')" class="hero-bag-card cursor-pointer w-[195px] sm:w-[280px] lg:w-[340px] h-[245px] sm:h-[325px] lg:h-[385px] flex items-end justify-center">
-                    <img id="hero-img-0" data-prod-key="laysclassic" src="./assets/products/lays.webp" onerror="handleImgFallback(this, 'laysclassic')" alt="DOP Mart Classic Cam" class="hero-snack-cutout">
+                    <img id="hero-img-0" data-prod-key="laysclassic" src="./assets/banner/DOP_Orange1.png" onerror="handleImgFallback(this, 'laysclassic')" alt="DOP Mart Classic Cam" class="hero-snack-cutout">
                 </div>
 
                 <!-- Gói 1: Gói Đỏ Cay Đặc Biệt -->
                 <div id="hero-bag-1" onclick="handleHeroBagClick(1, 'bimbim')" class="hero-bag-card cursor-pointer w-[195px] sm:w-[280px] lg:w-[340px] h-[245px] sm:h-[325px] lg:h-[385px] flex items-end justify-center">
-                    <img id="hero-img-1" data-prod-key="bimbim" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'bimbim')" alt="DOP Mart Cay Đặc Biệt Đỏ" class="hero-snack-cutout">
+                    <img id="hero-img-1" data-prod-key="bimbim" src="./assets/banner/Banner_Red1.png" onerror="handleImgFallback(this, 'bimbim')" alt="DOP Mart Cay Đặc Biệt Đỏ" class="hero-snack-cutout">
                 </div>
 
                 <!-- Gói 2: Gói Xanh Tảo Biển -->
                 <div id="hero-bag-2" onclick="handleHeroBagClick(2, 'layscay')" class="hero-bag-card cursor-pointer w-[195px] sm:w-[280px] lg:w-[340px] h-[245px] sm:h-[325px] lg:h-[385px] flex items-end justify-center">
-                    <img id="hero-img-2" data-prod-key="layscay" src="./assets/products/spicy.webp" onerror="handleImgFallback(this, 'layscay')" alt="DOP Mart Tảo Biển Xanh" class="hero-snack-cutout">
+                    <img id="hero-img-2" data-prod-key="layscay" src="./assets/banner/Banner_Blue1.png" onerror="handleImgFallback(this, 'layscay')" alt="DOP Mart Tảo Biển Xanh" class="hero-snack-cutout">
                 </div>
 
             </div>
@@ -1618,9 +1618,9 @@
             setImg('board-img-3', PACK_FALLBACKS.modern);
 
             // Cụm 3 gói DOP Mart ở Gói Pantry VIP
-            setImg('pantry-pack-left', PACK_FALLBACKS.laysclassic);
-            setImg('pantry-pack-center', PACK_FALLBACKS.bimbim);
-            setImg('pantry-pack-right', PACK_FALLBACKS.layscay);
+            setImg('pantry-pack-left', './assets/banner/DOP_Orange1.png');
+            setImg('pantry-pack-center', './assets/banner/Banner_Red1.png');
+            setImg('pantry-pack-right', './assets/banner/Banner_Blue1.png');
         }
 
         window.addEventListener('DOMContentLoaded', function () {
