@@ -20,7 +20,7 @@ const shelves = computed(() => {
   const highlighted = personalized.value&&recommended.value.length?recommended.value:products.filter(p => p.isFeatured && p.category !== 'combo');
   return [
   { id:'featured', kicker:personalized.value?'GỢI Ý CHO BẠN':'DOP PICKS', title:highlighted.length ? 'Món ngon dành cho bạn' : 'Khám phá sản phẩm', description:personalized.value?'Đề xuất dựa trên món bạn đã xem, yêu thích và giỏ hàng.':'Những lựa chọn cho giờ nghỉ văn phòng.', mode:personalized.value?'all':highlighted.length ? 'featured' : 'all', items:(highlighted.length ? highlighted : products.filter(p=>p.category!=='combo')).slice(0,5) },
-  { id:'combo', mode:'combo', kicker:'MUA CÙNG ĐỒNG NGHIỆP', title:'Combo văn phòng', description:'Kết hợp món yêu thích, thêm vui mỗi ngày.', items:products.filter(p=>p.category==='combo').slice(0,5) },
+  { id:'combo', mode:'combo', kicker:'MUA CÙNG ĐỒNG NGHIỆP', title:'Combo văn phòng', description:'Kết hợp món yêu thích, thêm vui mỗi ngày.', items:products.filter(p=>p.category==='combo').slice(0,4) },
   { id:'new', mode:'new', kicker:'VỪA LÊN KỆ', title:'Sản phẩm mới', description:'Khám phá những món vừa có tại DOP Mart.', items:products.filter(p=>p.isNew && p.category!=='combo').slice(0,5) },
 ];
 });
@@ -35,12 +35,12 @@ onMounted(loadHome);
     <div v-if="error" class="container"><EmptyState variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadHome"/></div>
     <template v-for="shelf in shelves" :key="shelf.id">
       <PromoBanner v-if="shelf.id==='combo'" :loading="loading" />
-      <section v-if="shelf.items.length || (loading && !products.length)" :id="shelf.id+'-shelf'" class="section-block commerce-shelf" :aria-labelledby="shelf.id+'-heading'">
+      <section v-if="shelf.items.length || (loading && !products.length)" :id="shelf.id+'-shelf'" class="section-block commerce-shelf" :class="{'commerce-combo-shelf':shelf.id==='combo'}" :aria-labelledby="shelf.id+'-heading'">
         <div class="container">
           <SectionHeader :kicker="shelf.kicker" :title="shelf.title" :heading-id="shelf.id+'-heading'" action-label="Xem tất cả →" @action="actions.openCollection(shelf.title,shelf.mode)" />
           <p class="shelf-description">{{ shelf.description }}</p>
-          <div class="product-grid commerce-shelf-grid" :aria-busy="loading">
-            <ProductGrid :items="shelf.items" :loading="loading" :skeleton-count="5" :empty-action-label="'Khám phá sản phẩm'" @empty-action="actions.openCollection(shelf.title,shelf.mode)" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" />
+          <div class="product-grid commerce-shelf-grid" :class="{'commerce-combo-grid':shelf.id==='combo'}" :aria-busy="loading">
+            <ProductGrid :items="shelf.items" :loading="loading" :skeleton-count="shelf.id==='combo'?4:5" :empty-action-label="'Khám phá sản phẩm'" @empty-action="actions.openCollection(shelf.title,shelf.mode)" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" />
           </div>
         </div>
       </section>
