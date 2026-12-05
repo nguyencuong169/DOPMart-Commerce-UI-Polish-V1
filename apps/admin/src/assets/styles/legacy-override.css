@@ -18,10 +18,6 @@ header,
 .metric-card,
 .table-wrap,
 table,
-button,
-input,
-select,
-textarea,
 .nav,
 .sidebar,
 .topbar,
@@ -30,6 +26,19 @@ textarea,
   color: var(--text-sub) !important;
   font-family: var(--font-sans) !important;
   border-color: var(--line-crisp) !important;
+}
+
+/* POS component inputs/buttons/selects keep their own receipt styles */
+.pos-input,
+.pos-btn,
+.pos-select,
+.pos-link-btn,
+.pos-eye-btn,
+.act-btn {
+  background-color: inherit !important;
+  color: inherit !important;
+  font-family: inherit !important;
+  border-color: inherit !important;
 }
 
 /* Ép overflow-x hidden tránh tràn ngang */

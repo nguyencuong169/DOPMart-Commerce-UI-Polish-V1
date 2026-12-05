@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useToast } from './composables/useToast';
 import { useRoute } from 'vue-router';
+import { computed } from 'vue';
 import AdminShell from './components/common/AdminShell.vue';
 
 const route = useRoute();
 const { toastState } = useToast();
 
-const isLogin = route.path === '/login';
+const isLogin = computed(() => route.path === '/login');
 
 const navItems = [
   { key: '/', label: 'Tổng quan', to: '/' },
@@ -63,5 +64,27 @@ const navItems = [
   color: var(--text-ink);
   font-size: var(--fs-xs);
   font-weight: 700;
+}
+
+/* Login page — full screen, no sidebar/header reserved space */
+:not(.admin-shell) > .pos-auth-shell,
+[class*="login-page"] {
+  width: 100%;
+  min-height: 100vh;
+  padding: 0;
+  margin: 0;
+  overflow-x: hidden;
+  background: var(--bg-auth, #0d1219);
+}
+
+/* Hide any layout chrome that might leak on login route */
+.login-page .sidebar,
+.login-page .header,
+.login-page .app-header,
+.login-page .app-sidebar,
+.login-page [role="navigation"],
+.login-page .admin-layout,
+.login-page .main-layout {
+  display: none !important;
 }
 </style>

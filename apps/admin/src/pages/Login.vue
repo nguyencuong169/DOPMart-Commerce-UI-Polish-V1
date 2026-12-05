@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { login } from "../auth";
 
@@ -26,52 +26,6 @@ const router = useRouter();
 
 const emailErr = ref(false);
 const passErr = ref(false);
-
-// ONLY hide sidebar/header from parent layout when on login route
-// Use a reactive flag based on route
-const isLoginPage = ref(false);
-
-router.afterEach((to) => {
-  isLoginPage.value = to.path === '/login' || to.path === '/admin/login';
-});
-
-onMounted(() => {
-  // Only hide if we're on login page
-  if (isLoginPage.value) {
-    hideParentLayoutElements();
-  }
-});
-
-function hideParentLayoutElements() {
-  const selectors = '.app-layout, .admin-layout, .main-layout, .sidebar, .app-sidebar, .main-sidebar, .side-nav, .header, .app-header, .main-header, [role="navigation"]';
-  const elements = document.querySelectorAll(selectors);
-
-  for (let i = 0; i < elements.length; i++) {
-    const el = elements[i] as HTMLElement;
-    if (el.closest('.login-page') || el.closest('.pos-auth-shell')) {
-      continue;
-    }
-    if (el.classList.contains('sidebar') || el.classList.contains('header') || el.getAttribute('role') === 'navigation') {
-      const computedStyle = window.getComputedStyle(el);
-      const width = parseFloat(computedStyle.width);
-      if (width > 50) {
-        el.style.display = 'none';
-        el.style.visibility = 'hidden';
-        el.style.width = '0';
-        el.style.height = '0';
-      }
-    }
-  }
-}
-
-
-
-// Keep router listener for route changes
-router.afterEach((to) => {
-  if (isLoginPage.value) {
-    hideParentLayoutElements();
-  }
-});
 
 function clearErrors() {
   emailErr.value = false;
@@ -404,30 +358,24 @@ document.addEventListener("keydown", (e) => {
 <style scoped>
 /* ================= LOGIN PAGE LAYOUT — No Sidebar/Header ================= */
 .login-page {
-  /* Ensure no sidebar/header space is reserved */
   width: 100%;
   min-height: 100vh;
   padding: 0;
   margin: 0;
   overflow-x: hidden;
+  background: var(--bg-pos);
+  background-image: radial-gradient(#1b2331 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.pos-auth-shell {
+  width: 100%;
+  min-height: 100vh;
+  padding: calc(20px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
   display: flex;
-  flex-direction: column;
-  background: var(--bg-auth, #0d1219);
+  align-items: center;
+  justify-content: center;
 }
-
-/* Ensure inputs maintain their background style */
-.login-page .pos-input {
-  background: var(--bg-pos) !important;
-  border: 1.5px solid var(--line-crisp) !important;
-}
-
-/* Ensure inputs keep their focus style */
-.login-page .pos-input:focus {
-  border-color: var(--neon) !important;
-  background: var(--bg-pos) !important;
-}
-
-/* Auth shell for login form remains unchanged from original styles */
 
 .mono {
   font-family: var(--font-mono);
@@ -482,11 +430,14 @@ document.addEventListener("keydown", (e) => {
   padding: 20px 22px;
   transition: border-color 0.16s ease, transform 0.16s ease;
   width: 100%;
-  max-width: 460px; /* Adjusted from 480px */
+  max-width: 480px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 14px; /* Adjusted from 16px */
+  gap: 16px;
+  transform: scale(1.5);
+  transform-origin: center;
+  will-change: transform;
 }
 
 .receipt-ticket--amber {
@@ -530,14 +481,14 @@ document.addEventListener("keydown", (e) => {
 }
 
 .pos-brand-mark {
-  width: 40px;
-  height: 40px;
-  border-radius: 9px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
   background: var(--neon);
   color: #07100a;
   font-family: var(--font-mono);
   font-weight: 800;
-  font-size: 20px;
+  font-size: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -546,11 +497,11 @@ document.addEventListener("keydown", (e) => {
 
 .pos-brand-text b {
   display: block;
-  font-size: 17px;
+  font-size: var(--fs-md);
   font-weight: 800;
   color: var(--text-ink);
-  letter-spacing: 0.02em;
-  line-height: 1.15;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 .pos-brand-text small {
@@ -670,7 +621,7 @@ document.addEventListener("keydown", (e) => {
 .pos-form {
   display: flex;
   flex-direction: column;
-  gap: 12px; /* Adjusted from 14px */
+  gap: 14px;
 }
 
 .pos-field label {
@@ -680,7 +631,7 @@ document.addEventListener("keydown", (e) => {
   font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--text-sub);
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 
 .pos-link-btn {
@@ -719,16 +670,15 @@ document.addEventListener("keydown", (e) => {
 .pos-input {
   width: 100%;
   height: 42px;
-  background: var(--bg-pos);
-  border: 1.5px solid var(--line-crisp);
+  background: var(--bg-pos) !important;
+  border: 1.5px solid var(--line-crisp) !important;
   border-radius: 9px;
   padding: 0 12px 0 38px;
-  color: var(--text-ink);
+  color: var(--text-ink) !important;
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
   font-weight: 600;
-  outline: 2px solid transparent;
-  outline-offset: 2px;
+  outline: none;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -742,8 +692,21 @@ document.addEventListener("keydown", (e) => {
 }
 
 .pos-input:focus {
-  border-color: var(--neon);
-  background: #0d1219;
+  border-color: var(--neon) !important;
+  background: #0d1219 !important;
+}
+
+.pos-input:focus-visible {
+  outline: 2px solid var(--neon) !important;
+  outline-offset: 2px;
+}
+
+.pos-input-wrap:focus-within .pos-input-icon {
+  color: var(--neon) !important;
+}
+
+.pos-input.is-error {
+  border-color: var(--coral) !important;
 }
 
 .pos-input:focus-visible {
@@ -876,17 +839,17 @@ document.addEventListener("keydown", (e) => {
 
 .pos-btn.pos-btn--neon {
   width: 100%;
-  background-color: var(--neon) !important;
+  background: var(--neon) !important;
   color: #07100a !important;
   border-style: solid;
-  border-color: var(--neon);
+  border-color: var(--neon) !important;
   font-weight: 800;
   letter-spacing: 0.01em;
 }
 
 .pos-btn.pos-btn--neon:hover:not(:disabled) {
-  background-color: #6ee79b !important;
-  border-color: #6ee79b;
+  background: #6ee79b !important;
+  border-color: #6ee79b !important;
 }
 
 .pos-btn:disabled {
@@ -1061,6 +1024,8 @@ document.addEventListener("keydown", (e) => {
   }
   .receipt-ticket {
     padding: 18px 16px;
+    transform: scale(1);
+    transform-origin: center;
   }
   .pos-modal-backdrop {
     align-items: flex-end;
