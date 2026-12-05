@@ -1,6 +1,16 @@
 <script setup lang="ts">
-const props=withDefaults(defineProps<{modelValue:number; min?:number; max?:number}>(),{min:1,max:Infinity});
+const props=withDefaults(defineProps<{modelValue:number; min?:number; max?:number; disabled?:boolean; label?:string}>(),{min:1,max:Infinity,label:'Số lượng'});
 const emit=defineEmits<{ 'update:modelValue':[value:number] }>();
-function change(delta:number){const next=Math.min(props.max,Math.max(props.min,props.modelValue+delta));if(next!==props.modelValue)emit('update:modelValue',next);}
+function change(delta:number){
+  if(props.disabled)return;
+  const next=Math.min(props.max,Math.max(props.min,props.modelValue+delta));
+  if(next!==props.modelValue && next>=props.min)emit('update:modelValue',next);
+}
 </script>
-<template><div><button type="button" aria-label="Giảm số lượng" @click="change(-1)">−</button><span>{{ modelValue }}</span><button type="button" aria-label="Tăng số lượng" @click="change(1)">+</button></div></template>
+<template>
+  <div class="purchase-quantity" role="group" :aria-label="label">
+    <button type="button" :disabled="disabled || modelValue<=min" :aria-label="'Giảm '+label.toLowerCase()" @click="change(-1)">−</button>
+    <output aria-live="polite">{{ modelValue }}</output>
+    <button type="button" :disabled="disabled || modelValue>=max" :aria-label="'Tăng '+label.toLowerCase()" @click="change(1)">+</button>
+  </div>
+</template>

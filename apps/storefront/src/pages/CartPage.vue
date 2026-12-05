@@ -1,174 +1,112 @@
 <script setup lang="ts">
-import { computed, ref, watch, reactive } from 'vue';
-import { actions, checkoutDefaults } from '../runtime/storefront';
+import { computed, ref } from 'vue';
+import { RouterLink } from 'vue-router';
+import { ArrowLeft, ArrowRight, ShoppingBasket, Trash2, Truck, Ticket, UsersRound, LockKeyhole, AlertCircle } from '@lucide/vue';
+import { actions } from '../runtime/storefront';
 import { commerce, checkoutState } from '../stores/commerce';
-import { remote } from "../services/customer";
-import { PRODUCTS } from '../data/mockData';
+import * as customer from '../services/customer';
 import { getProductArtwork } from '../utils/productArtwork';
 import { formatMoney } from '../utils/formatMoney';
+import { needsCartQuantityReview } from '../utils/cartTotals';
 import { useCartTotals } from '../composables/useCartTotals';
-import CommerceHeroCol from '../components/common/CommerceHeroCol.vue';
 import CheckoutSummary from '../components/common/CheckoutSummary.vue';
-import CommercePageShell from '../components/common/CommercePageShell.vue';
-import CheckboxToggle from '../components/common/CheckboxToggle.vue';
-const totals = useCartTotals();
-const enriched = computed(()=>totals.value.enriched);
-const selectedItems = computed(()=>totals.value.selectedItems);
-const subtotal = computed(()=>totals.value.subtotal);
-const shippingFee = computed(()=>totals.value.shippingFee);
-const shippingDiscount = computed(()=>totals.value.shippingDiscount);
-const couponDiscount = computed(()=>totals.value.couponDiscount);
-const grandTotal = computed(()=>totals.value.grandTotal);
-const appliedCoupon = computed(()=>checkoutState.coupon);
-const allChecked = computed(()=>enriched.value.length>0 && enriched.value.every((x: {checked:boolean})=>x.checked));
+import PurchaseSteps from '../components/common/PurchaseSteps.vue';
+import QuantitySelector from '../components/common/QuantitySelector.vue';
+
+const totals=useCartTotals();
+const enriched=computed(()=>totals.value.enriched);
+const selected=computed(()=>totals.value.selectedItems);
+const rawQty=(id:string)=>commerce.cart.find(i=>i.id===id)?.qty??0;
+const quantityNeedsReview=(id:string,stock:number)=>needsCartQuantityReview(rawQty(id),stock);
+const reviewRequired=computed(()=>selected.value.some(i=>quantityNeedsReview(i.id,i.stock)));
+const selectedCount=computed(()=>selected.value.reduce((sum,i)=>sum+i.qty,0));
+const allChecked=computed(()=>enriched.value.length>0 && enriched.value.every(i=>i.checked));
+const partlyChecked=computed(()=>selected.value.length>0 && !allChecked.value);
+const unavailable=computed(()=>commerce.cart.filter(i=>!enriched.value.some(x=>x.id===i.id)));
+const pending=ref(false);
+const busy=computed(()=>pending.value || customer.busy.value);
+const totalLabel=computed(()=>customer.remote?'Tạm tính':'Tổng cộng');
+const totalAmount=computed(()=>customer.remote?totals.value.subtotal:totals.value.grandTotal);
+function toggleAll(){
+  const next=!allChecked.value;
+  for(const item of enriched.value)if(item.checked!==next)actions.toggleCartItemCheck(item.id);
+}
+async function changeQty(id:string,old:number,next:number){
+  if(busy.value || next===old)return;
+  pending.value=true;
+  try{await actions.changeCart(id,next-old);}finally{pending.value=false;}
+}
+async function remove(id:string){
+  if(busy.value)return;
+  pending.value=true;
+  try{await actions.removeCartItem(id);}finally{pending.value=false;}
+}
+async function removeSelected(){
+  if(busy.value)return;
+  pending.value=true;
+  try{for(const item of [...selected.value])await actions.removeCartItem(item.id);}finally{pending.value=false;}
+}
 </script>
 <template>
-<section class="commerce-view active" id="cart-view">
-  <CommercePageShell>
-    <template #hero>
-      <CommerceHeroCol :subtitle="`Có ${enriched.length} sản phẩm trong giỏ`">
-        Giỏ hàng<br />
-        <span>của bạn</span>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5B57" stroke-width="2.5" stroke-linecap="round" style="vertical-align: middle; margin-left: 4px;">
-          <line x1="4" y1="6" x2="12" y2="8"></line>
-          <line x1="6" y1="12" x2="15" y2="12"></line>
-          <line x1="4" y1="18" x2="12" y2="16"></line>
-        </svg>
-        <template #mascot>
-          <div v-html="actions.getCartBasketSvg()"></div>
-        </template>
-      </CommerceHeroCol>
-    </template>
-
-    <template #center>
-      <!-- Center White Cart Table Card -->
-      <div class="commerce-card">
-        <div class="cart-table-head">
-          <div style="display: flex; align-items: center; gap: 12px; color: var(--text-main);">
-            <CheckboxToggle :checked="allChecked" label="Chọn tất cả" @toggle="actions.toggleAllCartChecks" />
-            <span>Sản phẩm ({{ enriched.length }})</span>
-          </div>
-          <div style="text-align: center;" class="desktop-only-icon">Đơn giá</div>
-          <div style="text-align: center;" class="desktop-only-icon">Số lượng</div>
-          <div style="text-align: right;" class="desktop-only-icon">Thành tiền</div>
-          <div></div>
-        </div>
-
-        <template v-if="enriched.length === 0">
-          <div style="text-align: center; padding: 36px 12px; color: var(--text-muted);">
-            <p style="margin-bottom: 14px;">Giỏ hàng của bạn đang trống.</p>
-            <button class="btn-pill-primary" @click="actions.switchView('storefront')">← Tiếp tục mua sắm</button>
-          </div>
-        </template>
-        <template v-else>
-          <template v-for="item in enriched" :key="item.id">
-            <div class="cart-item-row">
-              <div class="cart-item-prod">
-                <CheckboxToggle :checked="item.checked" :label="`Chọn ${item.product.name}`" @toggle="actions.toggleCartItemCheck(item.id)" />
-                <img class="cart-item-img" :src="`${getProductArtwork(item.product)}`" :alt="`${item.product.name}`" @click="actions.openDetail(item.id)" style="cursor:pointer;" />
-                <div style="min-width: 0;">
-                  <div style="font-size: 14px; font-weight: 700; color: var(--text-main); cursor: pointer;" @click="actions.openDetail(item.id)">{{ item.product.name }}</div>
-                  <div class="cart-stock-dot">Còn {{ item.stock }} sản phẩm</div>
-                </div>
-              </div>
-
-              <div class="cart-unit-price">{{ formatMoney(item.product.price) }}</div>
-
-              <div class="cart-mobile-metrics">
-                <div class="cart-qty-pill">
-                  <button @click="actions.changeCart(item.id, -1)">−</button>
-                  <span>{{ item.qty }}</span>
-                  <button @click="actions.changeCart(item.id, 1)">+</button>
-                </div>
-                <div class="cart-line-total">{{ formatMoney(item.lineTotal) }}</div>
-                <button class="cart-trash-btn" @click="actions.removeCartItem(item.id)" title="Xóa sản phẩm">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  </svg>
-                </button>
-              </div>
+  <main id="cart-view" class="commerce-view active purchase-page cart25" :class="{'has-purchase-rail':enriched.length}">
+    <div class="container">
+      <PurchaseSteps current="cart"/>
+      <div class="purchase-heading">
+        <div><p class="purchase-kicker">DOP MART · MUA SẮM</p><h1>Giỏ hàng của bạn</h1><p>{{enriched.length ? enriched.length+' loại sản phẩm trong giỏ' : 'Chọn món ngon cho giờ nghỉ của bạn.'}}</p></div>
+        <RouterLink to="/products" class="purchase-text-link"><ArrowLeft :size="17" aria-hidden="true"/> Tiếp tục mua sắm</RouterLink>
+      </div>
+      <div v-if="!commerce.cart.length" class="purchase-panel purchase-empty">
+        <ShoppingBasket :size="50" aria-hidden="true"/>
+        <h2>Giỏ hàng đang trống</h2><p>Khám phá snack, mì ly, đồ uống và combo tại DOP Mart.</p>
+        <RouterLink to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng <ArrowRight :size="18" aria-hidden="true"/></RouterLink>
+      </div>
+      <div v-else class="purchase-layout">
+        <div class="purchase-column">
+          <section v-if="enriched.length" class="purchase-panel cart25-items" aria-label="Sản phẩm trong giỏ hàng">
+            <div class="cart25-toolbar">
+              <label class="purchase-check"><input type="checkbox" :checked="allChecked" :indeterminate="partlyChecked" :disabled="busy" @change="toggleAll"/> <span>Chọn tất cả ({{enriched.length}})</span></label>
+              <button type="button" class="purchase-text-link cart25-remove-selected" :disabled="!selected.length || busy" @click="removeSelected"><Trash2 :size="16" aria-hidden="true"/> Xóa đã chọn</button>
             </div>
-          </template>
-        </template>
-
-        <div class="cart-table-footer">
-          <div style="display: flex; align-items: center; gap: 18px; flex-wrap: wrap;">
-            <button style="background:none; border:none; display:inline-flex; align-items:center; gap:9px; font-size:13px; font-weight:600; color:var(--text-main); cursor:pointer;" @click="actions.toggleAllCartChecks()">
-              <CheckboxToggle :checked="allChecked" label="Chọn tất cả" />
-              <span>Chọn tất cả ({{ enriched.length }})</span>
-            </button>
-            <button style="background:none; border:none; display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:500; color:var(--text-muted); cursor:pointer;" @click="actions.removeSelectedCartItems()">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-              </svg>
-              Xóa sản phẩm đã chọn
-            </button>
-          </div>
-
-          <button class="btn-pill-sm" @click="actions.switchView('storefront')">
-            <span style="color: var(--primary);">←</span> Tiếp tục mua sắm
-          </button>
+            <div class="cart25-table-head" aria-hidden="true"><span>Sản phẩm</span><span>Đơn giá</span><span>Số lượng</span><span>Thành tiền</span><span></span></div>
+            <article v-for="item in enriched" :key="item.id" class="cart25-row">
+              <div class="cart25-product">
+                <label class="purchase-check cart25-item-check"><input type="checkbox" :checked="item.checked" :aria-label="'Chọn '+item.product.name" :disabled="busy" @change="actions.toggleCartItemCheck(item.id)"/></label>
+                <RouterLink :to="{name:'pdp',query:{id:item.id}}" class="cart25-image" :aria-label="'Xem '+item.product.name"><img :src="getProductArtwork(item.product)" :alt="item.product.name" loading="lazy"/></RouterLink>
+                <div class="cart25-product-copy"><RouterLink :to="{name:'pdp',query:{id:item.id}}" class="cart25-product-name">{{item.product.name}}</RouterLink><small>{{item.product.unit}}</small><small class="cart25-stock" v-if="item.product.inventory">Còn {{item.stock}} sản phẩm</small><span class="cart25-mobile-price">{{formatMoney(item.product.price)}} / sản phẩm</span></div>
+              </div>
+              <div class="cart25-unit-price"><strong>{{formatMoney(item.product.price)}}</strong><del v-if="item.product.oldPrice && item.product.oldPrice>item.product.price">{{formatMoney(item.product.oldPrice)}}</del></div>
+              <div class="cart25-quantity"><QuantitySelector :model-value="rawQty(item.id)" :max="Math.min(99,item.stock)" :disabled="busy" :label="'Số lượng '+item.product.name" @update:model-value="changeQty(item.id,rawQty(item.id),$event)"/><button v-if="quantityNeedsReview(item.id,item.stock)" type="button" class="purchase-text-link cart25-stock-review" :disabled="busy" @click="changeQty(item.id,rawQty(item.id),Math.min(99,item.stock))">Cập nhật số lượng</button></div>
+              <strong class="cart25-line-total">{{formatMoney(item.lineTotal)}}</strong>
+              <button class="cart25-trash" type="button" :aria-label="'Xóa '+item.product.name" :disabled="busy" @click="remove(item.id)"><Trash2 :size="19" aria-hidden="true"/></button>
+            </article>
+            <div class="cart25-selection" aria-live="polite">Đã chọn <strong>{{selectedCount}}</strong> sản phẩm <span v-if="!selectedCount">· Chọn sản phẩm để thanh toán</span></div>
+          </section>
+          <section v-if="unavailable.length" class="purchase-panel" aria-label="Sản phẩm không khả dụng">
+            <div class="purchase-panel-heading"><h2><AlertCircle :size="20" aria-hidden="true"/> Sản phẩm không khả dụng</h2><p>Không tính vào đơn hàng. Bạn có thể xóa khỏi giỏ.</p></div>
+            <div v-for="item in unavailable" :key="item.id" class="cart25-unavailable"><span>{{item.product?.name || 'Sản phẩm không khả dụng'}}</span><button type="button" class="purchase-text-link" :disabled="busy" @click="remove(item.id)">Xóa</button></div>
+          </section>
+          <section class="purchase-panel cart25-team">
+            <div class="cart25-team-icon"><UsersRound :size="27" aria-hidden="true"/></div><div><h2>Gom đơn cùng đồng nghiệp</h2><p>Chia sẻ cửa hàng để mọi người cùng chọn món yêu thích.</p></div>
+            <button type="button" class="purchase-btn purchase-btn-outline" @click="actions.copyGroupOrderInvite()">Mời team</button>
+          </section>
         </div>
+        <aside class="purchase-panel purchase-summary" aria-label="Tóm tắt đơn hàng">
+          <div class="purchase-panel-heading"><h2>Tóm tắt đơn hàng</h2><p>{{selectedCount}} sản phẩm được chọn</p></div>
+          <div v-if="customer.remote" class="purchase-estimate"><span>Tạm tính</span><strong>{{formatMoney(totals.subtotal)}}</strong></div>
+          <CheckoutSummary v-else :subtotal="totals.subtotal" :shipping-fee="totals.shippingFee" :shipping-discount="totals.shippingDiscount" :coupon-discount="totals.couponDiscount" :coupon-code="checkoutState.coupon?.code" :grand-total="totals.grandTotal"/>
+          <p v-if="customer.remote" class="purchase-note"><Truck :size="18" aria-hidden="true"/> Phí giao hàng và ưu đãi sẽ được xác nhận tại bước thanh toán.</p>
+          <div v-else class="cart25-voucher">
+            <button type="button" class="purchase-text-link" @click="actions.openCouponModal()"><Ticket :size="20" aria-hidden="true"/>{{checkoutState.coupon?.code || 'Nhập mã ưu đãi'}}</button>
+            <button v-if="checkoutState.coupon" type="button" class="purchase-text-link" @click="actions.applyCouponCode('')">Bỏ mã</button>
+          </div>
+          <p v-if="reviewRequired" class="checkout25-error" role="alert">Vui lòng cập nhật số lượng sản phẩm theo tồn kho trước khi thanh toán.</p>
+          <div v-if="enriched.length" class="purchase-action-bar purchase-mobile-rail">
+            <div class="purchase-rail-amount"><small>{{totalLabel}}</small><strong>{{formatMoney(totalAmount)}}</strong></div>
+            <button class="purchase-btn purchase-btn-primary" type="button" :disabled="!selected.length || busy || reviewRequired" @click="actions.proceedToCheckout()">Thanh toán <ArrowRight :size="18" aria-hidden="true"/></button>
+          </div>
+          <p class="purchase-summary-foot"><LockKeyhole :size="16" aria-hidden="true"/> Kiểm tra đơn hàng trước khi xác nhận.</p>
+        </aside>
       </div>
-    </template>
-
-    <template #summary>
-      <!-- Right Summary Card -->
-      <div class="commerce-card">
-        <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 14px;">Tóm tắt đơn hàng</h2>
-        <CheckoutSummary v-if="!remote"
-          :itemCount="selectedItems.length"
-          :subtotal="subtotal"
-          :shippingFee="shippingFee"
-          :shippingDiscount="shippingDiscount"
-          :couponDiscount="couponDiscount"
-          :couponCode="appliedCoupon?.code"
-          totalLabel="Tổng cộng"
-          :grandTotal="grandTotal"
-        />
-
-        <div v-else class="summary-total-row"><span>Tạm tính</span><strong class="summary-total-amount">{{formatMoney(subtotal)}}</strong></div>
-        <p v-if="remote" class="cart-delivery-note">Phí giao hàng và voucher được xác nhận ở bước thanh toán.</p>
-        <button class="btn-pill-primary" style="width: 100%; margin-top: 14px; font-size: 15px;" :disabled="!selectedItems.length" @click="actions.proceedToCheckout()">
-          Thanh toán →
-        </button>
-
-        <div class="group-order-banner">
-          <div style="min-width: 0;">
-            <div style="font-size: 12px; font-weight: 800; color: var(--pantry-green);">🤝 Gom đơn cùng đồng nghiệp</div>
-            <div style="font-size: 11px; color: var(--text-muted); line-height: 1.35;">Chia sẻ cửa hàng để đồng nghiệp cùng chọn món.</div>
-          </div>
-          <button type="button" class="btn-pantry-share" @click="actions.copyGroupOrderInvite()">Mời team</button>
-        </div>
-
-        <button v-if="!remote" class="coupon-box-btn" @click="actions.openCouponModal()">
-          <span style="display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--text-main);">
-            <span style="background: var(--primary-soft); color: var(--primary); padding: 2px 6px; border-radius: 6px; font-weight: 800;">%</span>
-            Mã giảm giá
-          </span>
-          <span style="color: var(--primary); font-weight: 600;">
-            {{ appliedCoupon ? appliedCoupon.code : 'Chọn / Nhập mã' }} ›
-          </span>
-        </button>
-
-        <div class="summary-trust-row">
-          <div class="summary-trust-item">
-            <span>🚚</span>
-            <span>Giao tận văn phòng</span>
-          </div>
-          <div class="summary-trust-item">
-            <span>🛡️</span>
-            <span>Thanh toán an toàn</span>
-          </div>
-          <div class="summary-trust-item">
-            <span>🎧</span>
-            <span>8:30 – 17:30</span>
-          </div>
-        </div>
-      </div>
-    </template>
-  </CommercePageShell>
-</section>
+    </div>
+  </main>
 </template>

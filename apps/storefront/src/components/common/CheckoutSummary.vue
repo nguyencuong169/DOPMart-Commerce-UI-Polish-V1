@@ -18,10 +18,10 @@ defineProps<{
     <span style="font-weight: 700;">{{ formatMoney(subtotal) }}</span>
   </div>
   <div class="summary-row">
-    <span style="color: var(--text-muted);">Phí giao hàng ⓘ</span>
+    <span style="color: var(--text-muted);">Phí giao hàng</span>
     <span style="font-weight: 700;">{{ formatMoney(shippingFee) }}</span>
   </div>
-  <div class="summary-row">
+  <div v-if="shippingDiscount > 0" class="summary-row">
     <span style="color: #16A34A; font-weight: 600;">Ưu đãi vận chuyển</span>
     <span style="color: #16A34A; font-weight: 700;">-{{ formatMoney(shippingDiscount) }}</span>
   </div>

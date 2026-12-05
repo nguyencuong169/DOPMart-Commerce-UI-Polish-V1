@@ -89,6 +89,7 @@ async function toggleWish(id:string){
 function toggleDrawer(open:boolean){document.getElementById('drawer-backdrop')?.classList.toggle('open',open);document.getElementById('mobile-drawer')?.classList.toggle('open',open);}
 function scrollToSection(id:string){if(id==='top')window.scrollTo({top:0,behavior:'smooth'});else document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}
 async function openStorefrontSection(id='top'){if(router.currentRoute.value.name!=='storefront')await router.push({name:'storefront'});requestAnimationFrame(()=>scrollToSection(id));}
+function selectOnlyCartItem(id:string){commerce.cart.forEach(i=>i.checked=i.id===id);persist();}
 function toggleCartItemCheck(id:string){const item=commerce.cart.find(i=>i.id===id);if(item)item.checked=!item.checked;persist();}
 function toggleAllCartChecks(){const all=commerce.cart.every(i=>i.checked);commerce.cart.forEach(i=>i.checked=!all);persist();}
 function totals(){return calculateCartTotals(commerce.cart,customer.remote?products:PRODUCTS,checkoutState.coupon);}
@@ -131,7 +132,7 @@ function getCheckoutBagSvg() {
 
 
 export const actions={
-  switchView,openCatalogCategory,openCollection,openDetail,addToCart,changeCart,removeCartItem,removeSelectedCartItems,toggleWish,toggleCartItemCheck,toggleAllCartChecks,proceedToCheckout,applyCouponCode,submitCheckoutOrder,showToast,scrollToSection,openStorefrontSection,toggleDrawer,
+  switchView,openCatalogCategory,openCollection,openDetail,addToCart,changeCart,removeCartItem,removeSelectedCartItems,toggleWish,selectOnlyCartItem,toggleCartItemCheck,toggleAllCartChecks,proceedToCheckout,applyCouponCode,submitCheckoutOrder,showToast,scrollToSection,openStorefrontSection,toggleDrawer,
   openCart:()=>switchView('cart'),openWishlist:()=>switchView('account','wishlist'),toggleAccountView:()=>switchView('account'),
   handleSearch(value:string){homeState.query=value;void router.push({name:'catalog',query:value.trim()?{q:value.trim()}:{}});},
   clearSearch(){homeState.query='';void router.push({name:'catalog'});},
