@@ -5,9 +5,10 @@ import { actions } from '../../runtime/storefront';
 import { catalog, resetCatalog } from '../../stores/catalog';
 import { createHeroAutoplay } from '../../utils/heroAutoplay';
 import snackArtwork from '../../assets/banner/premium-snack.webp';
-import noodlesArtwork from '../../assets/banner/premium-noodles-v5.webp';
+import noodlesArtwork from '../../assets/banner/premium-noodles-modern-corrected.webp';
 import drinksArtwork from '../../assets/banner/premium-drinks-v2.webp';
 import ingredientAtlas from '../../assets/banner/premium-ingredient-atlas.webp';
+import noodleRibbon from '../../assets/banner/premium-noodle-ribbon.webp';
 import iceArc from '../../assets/banner/premium-ice-arc.webp';
 import crystalIce from '../../assets/banner/premium-crystal-ice.webp';
 
@@ -25,12 +26,13 @@ const snackPieces = [
   { sprite: 3, x: 5, y: 64, size: 10, tilt: -16, duration: 4.6, delay: -2.4 },
   { sprite: 1, x: 63, y: 81, size: 9, tilt: -30, duration: 5.0, delay: -1.5 },
 ];
-// Keep the animated accents small and outside the primary packshot.
 const noodlePieces = [
-  { sprite: 5, x: 4, y: 19, size: 9, tilt: -20, duration: 5.2, delay: -1.1 },
-  { sprite: 6, x: 83, y: 7, size: 8, tilt: 18, duration: 4.7, delay: -2.3 },
-  { sprite: 7, x: 92, y: 44, size: 6, tilt: 15, duration: 5.3, delay: -3.2 },
-  { sprite: 7, x: 6, y: 68, size: 5, tilt: -26, duration: 5.8, delay: -3.9 },
+  { sprite: 4, x: 2, y: 15, size: 14, tilt: -15, duration: 5.0, delay: -1.1 },
+  { sprite: 5, x: 28, y: 1, size: 11, tilt: -26, duration: 4.5, delay: -2.3 },
+  { sprite: 6, x: 82, y: 6, size: 12, tilt: 20, duration: 4.2, delay: -1.7 },
+  { sprite: 7, x: 91, y: 48, size: 9, tilt: 15, duration: 4.9, delay: -3.2 },
+  { sprite: 5, x: 4, y: 65, size: 11, tilt: 24, duration: 5.3, delay: -3.9 },
+  { sprite: 6, x: 78, y: 78, size: 10, tilt: -22, duration: 4.7, delay: -1.0 },
 ];
 const icePieces = [
   { sprite: 0, x: 2, y: 18, size: 12, tilt: -17, duration: 5.0, delay: -1.2 },
@@ -50,9 +52,7 @@ const condensationDrops = [
 ];
 const visuals = {
   brand: { artwork: snackArtwork, pieces: snackPieces, burst: null },
-  // The noodle vortex is baked into the transparent product cutout so
-  // the cup rims, garnish and shadows remain aligned as the artwork floats.
-  value: { artwork: noodlesArtwork, pieces: noodlePieces, burst: null },
+  value: { artwork: noodlesArtwork, pieces: noodlePieces, burst: noodleRibbon },
   break: { artwork: drinksArtwork, pieces: icePieces, burst: iceArc },
 };
 const visual = computed(() => visuals[slide.value.id]);
@@ -147,6 +147,9 @@ onUnmounted(() => {
             <img v-if="visual.burst" class="campaign-burst campaign-burst--back" :class="'campaign-burst--' + slide.id" :src="visual.burst" alt="" decoding="async" />
             <div class="campaign-floor"></div>
             <img class="campaign-pack" :src="visual.artwork" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" />
+            <!-- The lower noodle ribbon passes in front of the cups, while the
+                 matching upper portion remains behind. Both move in phase. -->
+            <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front campaign-burst--value" :src="noodleRibbon" alt="" decoding="async" />
             <span v-for="(piece, i) in visual.pieces" :key="i" class="campaign-ingredient" :class="{ 'campaign-ingredient--ice': slide.id === 'break' }"
               :style="{
                 '--piece-x': piece.x + '%', '--piece-y': piece.y + '%',
@@ -197,9 +200,9 @@ onUnmounted(() => {
   position: relative;
 }
 #hero-section.campaign-hero[data-theme="value"] {
-  --campaign-deep: #781e17;
-  --campaign-mid: #c04a1a;
-  --campaign-light: #ffc262;
+  --campaign-deep: #821c17;
+  --campaign-mid: #c93613;
+  --campaign-light: #ff9e32;
   --campaign-accent: #ffe393;
   --campaign-muted: #fff0da;
 }
@@ -227,10 +230,6 @@ onUnmounted(() => {
   isolation: isolate;
   color: var(--campaign-copy);
   background: linear-gradient(112deg, var(--campaign-deep) 8%, var(--campaign-mid) 65%, var(--campaign-deep) 125%);
-}
-/* A directional, warm studio stage rather than a flat graphic sunburst. */
-.campaign-banner[data-theme="value"] {
-  background: linear-gradient(112deg, var(--campaign-deep) 2%, #a33215 42%, var(--campaign-mid) 76%, #913015 120%);
 }
 .campaign-banner[data-theme="break"] {
   background: linear-gradient(112deg, var(--campaign-deep) 0%, #c34c0a 35%, var(--campaign-mid) 69%, #ffb62a 100%);
@@ -365,6 +364,18 @@ onUnmounted(() => {
   opacity: 1;
   animation: campaign-burst-drift 7s ease-in-out infinite alternate;
 }
+.campaign-burst--value {
+  inset: -3% -7% -5%;
+  width: 114%;
+  height: 108%;
+  animation-duration: 8s;
+}
+/* Only the lower strands cross the foreground; never cover product labels. */
+.campaign-burst--front {
+  z-index: 4;
+  mask-image: linear-gradient(to bottom, transparent 0%, transparent 75%, #000 85%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 75%, #000 85%, #000 100%);
+}
 .campaign-burst--break {
   inset: -5% -5% -3%;
   width: 110%;
@@ -373,10 +384,6 @@ onUnmounted(() => {
   /* The product artwork already includes a clear splash. Keep this moving
      arc secondary so it frames, rather than competes with, the three cans. */
   opacity: .72;
-}
-/* Keep the light soft and cinematic on the food slide. */
-.campaign-banner[data-theme="value"] .campaign-glow::after {
-  opacity: .22;
 }
 .campaign-banner[data-theme="break"] .campaign-glow::after {
   opacity: .48;
@@ -516,9 +523,6 @@ onUnmounted(() => {
     padding: 18px 16px 54px; gap: 4px;
     background: linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%);
   }
-  .campaign-banner[data-theme="value"] {
-    background: linear-gradient(165deg, var(--campaign-deep) 0%, #a33215 38%, var(--campaign-mid) 76%, #913015 120%);
-  }
   .campaign-banner[data-theme="break"] {
     background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%);
   }
@@ -538,6 +542,7 @@ onUnmounted(() => {
   .campaign-glow { inset: -48% -35%; }
   .campaign-condensation { top: 0; height: 100%; }
   .campaign-burst { inset: -2% -3%; width: 106%; height: 104%; }
+  .campaign-burst--value { inset: -2% -4%; width: 108%; height: 104%; }
   .campaign-navigation { right: 12px; bottom: 9px; gap: 4px; }
   .campaign-pagination { padding: 0 2px; }
   .campaign-dot { width: 27px; }

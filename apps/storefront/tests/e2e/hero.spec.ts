@@ -32,14 +32,15 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
       await expect(hero.locator('.campaign-droplet')).toHaveCount(6);
       await expect(hero).toHaveCSS('--campaign-mid', '#f39b13');
     } else {
-      await expect(hero.locator('.campaign-ingredient')).toHaveCount(item.cta === 'Khám phá mì ly' ? 4 : 6);
+      await expect(hero.locator('.campaign-ingredient')).toHaveCount(6);
       if (item.cta === 'Khám phá mì ly') {
-        await expect(hero.locator('.campaign-burst--back')).toHaveCount(0);
-        await expect(hero.locator('.campaign-burst--front')).toHaveCount(0);
-        await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-v5/);
+        await expect(hero.locator('.campaign-burst--back')).toHaveAttribute('src', /premium-noodle-ribbon/);
+        await expect(hero.locator('.campaign-burst--front')).toHaveAttribute('src', /premium-noodle-ribbon/);
+        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('z-index', '4');
+        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('mask-image', /75%.*85%/);
+        await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-modern-corrected/);
         await expect(hero.locator('.campaign-pack')).toHaveCSS('z-index', '3');
-        await expect(hero).toHaveCSS('--campaign-light', '#ffc262');
-        expect(await hero.locator('.campaign-glow').evaluate(el => getComputedStyle(el, '::after').opacity)).toBe('0.22');
+        await expect(hero).toHaveCSS('--campaign-light', '#ff9e32');
       }
     }
     await expect(hero.locator('.campaign-philosophy')).toHaveText('Ở nhà có vợ–Ở công ty có DOP');
@@ -91,8 +92,9 @@ for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
  await expect(hero.locator('.campaign-philosophy')).toBeVisible();
  const pack=await hero.locator('.campaign-pack').boundingBox();
  if (i === 1) {
-   await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-v5/);
-   await expect(hero.locator('.campaign-burst')).toHaveCount(0);
+   await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-modern-corrected/);
+   await expect(hero.locator('.campaign-burst')).toHaveCount(2);
+   await expect(hero.locator('.campaign-burst--front')).toHaveCSS('animation-name', 'none');
    await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-name', 'none');
  }
  const cta=await hero.locator('.campaign-cta').boundingBox();
@@ -153,13 +155,13 @@ test('autoplay continues with pointer hover and after manually selecting a slide
   await expect(hero.locator('.campaign-tab').nth(1)).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the integrated noodle artwork and ice effect have no opaque canvas border', async ({ page }) => {
+test('the original noodle ribbon and ice effect have no opaque canvas border', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const hero = page.locator('#hero-section');
   for (const index of [1, 2]) {
     await hero.locator('.campaign-tab').nth(index).click();
-    const effect = hero.locator(index === 1 ? '.campaign-pack' : '.campaign-burst--back');
+    const effect = hero.locator('.campaign-burst--back');
     await expect.poll(() => effect.evaluate(img => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0)).toBe(true);
     const maxEdgeAlpha = await effect.evaluate(el => {
       const image = el as HTMLImageElement;
