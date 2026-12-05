@@ -171,7 +171,6 @@ onMounted(load);
             <span style="color:var(--neon);">TỔNG GIÁ TRỊ LỌC: <b>{{ filteredOrders().reduce((s, o) => s + o.total, 0).toLocaleString("vi-VN") }}₫</b></span>
           </div>
         </section>
-      </div>
 
       <div class="pos-drawer-backdrop" id="posDrawer" :class="{ open: panelOpen }" @click.self="closePanel">
         <aside class="pos-right-panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">

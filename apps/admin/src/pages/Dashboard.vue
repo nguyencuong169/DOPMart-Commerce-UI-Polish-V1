@@ -989,7 +989,6 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         </div>
       </div>
     </div>
-  </div>
 </template>
 
 <style scoped>
