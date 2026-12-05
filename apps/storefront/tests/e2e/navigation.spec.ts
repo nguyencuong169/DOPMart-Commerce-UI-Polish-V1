@@ -87,3 +87,48 @@ test('catalog presents one category navigation, with compact filters on mobile',
   await expect(page).toHaveURL(/category=snacks/);
   await expect(page.locator('.commerce-discovery')).toHaveCount(0);
 });
+
+for (const width of [960, 1024, 1280, 1440, 1920]) {
+  test('desktop primary navigation stays in one header row at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    const header = page.locator('.commerce-header');
+    const nav = header.getByRole('navigation', { name: 'Điều hướng chính' });
+    await expect(nav).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Mở menu' })).toBeHidden();
+    await expect(nav.getByRole('link')).toHaveCount(4);
+    const fits = await header.evaluate(el => {
+      const bounds = el.getBoundingClientRect();
+      const children = Array.from(el.querySelector('.header-inner')!.children).map(child => child.getBoundingClientRect());
+      return children.every((child, i) => child.left >= bounds.left && child.right <= bounds.right &&
+        child.top >= bounds.top && child.bottom <= bounds.bottom &&
+        (!i || child.left >= children[i-1].right - 1));
+    });
+    expect(fits).toBe(true);
+    await expect(nav.getByRole('link', { name: 'Sản phẩm', exact: true })).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
+    await expect(page.locator('.storefront-layout')).toHaveAttribute('data-header-mode', 'standard');
+    await expect(nav).toBeVisible();
+    await nav.getByRole('link', { name: 'Sản phẩm', exact: true }).click();
+    await expect(page).toHaveURL(/\/products$/);
+    await expect(nav.getByRole('link', { name: 'Sản phẩm', exact: true })).toHaveAttribute('aria-current', 'page');
+    await nav.getByRole('link', { name: 'Combo', exact: true }).click();
+    await expect(page).toHaveURL(/\/products\?category=combo$/);
+    await expect(nav.getByRole('link', { name: 'Combo', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Sản phẩm', exact: true })).not.toHaveAttribute('aria-current', 'page');
+    await nav.getByRole('link', { name: 'Ưu đãi', exact: true }).click();
+    await expect(page).toHaveURL(/\/deals$/);
+    await nav.getByRole('link', { name: 'Về DOP Mart', exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('#about-dop')).toBeInViewport();
+  });
+}
+for (const width of [390, 768, 959]) {
+  test('compact header uses hamburger only at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await expect(page.locator('.commerce-primary-nav')).toBeHidden();
+    await expect(page.locator('.commerce-header').getByRole('button', { name: 'Mở menu' })).toBeVisible();
+  });
+}
