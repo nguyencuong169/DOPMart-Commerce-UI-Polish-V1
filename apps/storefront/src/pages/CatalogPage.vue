@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, watch, ref } from "vue";
+import { SlidersHorizontal } from "@lucide/vue";
 import {
   catalog,
   filtered,
@@ -14,10 +15,12 @@ import {
 } from "../stores/catalog";
 import { useRoute, useRouter } from "vue-router";
 import ProductGrid from "../components/ProductGrid.vue";
-import SectionHeader from "../components/common/SectionHeader.vue";
+
 import { actions } from "../runtime/storefront";
 const catList = categories;
 const route=useRoute(),router=useRouter();
+const mobileFiltersOpen=ref(false);
+const activeFilterCount=computed(()=>Number(catalog.quick!=='all')+Number(!!catalog.brand)+Number(!!catalog.maxPrice)+Number(catalog.inStock));
 const brands=computed(()=>[...new Set(products.map(p=>p.brand).filter(Boolean))].sort());
 watch(()=>route.fullPath,()=>{
   catalog.category=typeof route.query.category==='string'?route.query.category:'all';
@@ -33,9 +36,10 @@ function syncFilters(){
   void router.push({name:'catalog',query:{...(catalog.category!=='all'?{category:catalog.category}:{}),...(catalog.quick!=='all'?{quick:catalog.quick}:{}),...(catalog.query?{q:catalog.query}:{}),...(catalog.brand?{brand:catalog.brand}:{}),...(catalog.maxPrice?{maxPrice:catalog.maxPrice}:{}),...(catalog.inStock?{inStock:'1'}:{}),...(catalog.sort!=='popular'?{sort:catalog.sort}:{})}});
 }
 function clearFilters(){resetCatalog();catalog.sort='popular';syncFilters();}
+function clearExtraFilters(){Object.assign(catalog,{quick:'all',brand:'',maxPrice:0,inStock:false,page:1});syncFilters();}
 
 const quick = [
-  { id: "all", name: "Tất cả sản phẩm" },
+  { id: "all", name: "Mọi trạng thái" },
   { id: "new", name: "Hàng mới về" },
   { id: "sale", name: "Đang giảm giá" },
   { id: "featured", name: "Nổi bật" },
@@ -69,19 +73,20 @@ loadProducts();
     aria-label="Tất cả sản phẩm DOP Mart"
   >
     <div class="container">
+      <nav class="catalog-breadcrumb" aria-label="Đường dẫn">
+        <RouterLink to="/">Trang chủ</RouterLink><span aria-hidden="true">›</span><span aria-current="page">Sản phẩm</span>
+      </nav>
       <div class="catalog-layout">
-        <aside class="catalog-sidebar">
-          <div class="pdp-breadcrumb">
-            <button @click="actions.switchView('storefront')">Trang chủ</button
-            ><span>›</span><strong>Tất cả sản phẩm</strong>
-          </div>
+        <aside class="catalog-sidebar" aria-label="Danh mục và bộ lọc sản phẩm">
           <div class="catalog-side-group">
             <h2 class="catalog-side-heading">Danh mục sản phẩm</h2>
+            <button class="catalog-mchip" :class="{active:catalog.category==='all'}" :aria-pressed="catalog.category==='all'" @click="category('all')"><span>Tất cả sản phẩm</span><span class="catalog-count">{{count('all')}}</span></button>
               <button
                 v-for="c in catList"
                 :key="c.id"
                 class="catalog-mchip"
                 :class="{ active: catalog.category === c.id }"
+                :aria-pressed="catalog.category === c.id"
                 @click="category(c.id, true)"
               >
               <span>{{ c.name }}</span
@@ -95,6 +100,7 @@ loadProducts();
               :key="q.id"
               class="catalog-cat-btn catalog-quick-btn"
               :class="{ active: catalog.quick === q.id }"
+              :aria-pressed="catalog.quick === q.id"
               @click="filter(q.id)"
             >
               {{ q.name }}
@@ -102,15 +108,16 @@ loadProducts();
           </div>
         </aside>
         <div class="catalog-main">
-          <div class="catalog-toolbar">
-            <SectionHeader kicker="DOP MART"  :title="catalog.query ? `Kết quả cho “${catalog.query}”` : (categories.find(c=>c.id===catalog.category)?.name || 'Tất cả sản phẩm')" />
-            <div class="catalog-result-meta">
-              {{
-                filtered.length
-                  ? `Đang hiển thị ${start}–${end} trong ${filtered.length} sản phẩm`
-                  : "Không có sản phẩm phù hợp"
-              }}
+            <div class="catalog-heading-group">
+              <h1>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (categories.find(c=>c.id===catalog.category)?.name || 'Tất cả sản phẩm') }}</h1>
+              <p class="catalog-result-meta" aria-live="polite">{{ loading ? 'Đang tải sản phẩm…' : error ? 'Chưa tải được sản phẩm' : filtered.length ? `Hiển thị ${start}–${end} trong ${filtered.length} sản phẩm` : 'Không có sản phẩm phù hợp' }}</p>
             </div>
+          <nav class="catalog-mobile-pills" aria-label="Danh mục sản phẩm">
+            <button class="catalog-mchip" :class="{active:catalog.category==='all'}" :aria-pressed="catalog.category==='all'" @click="category('all')">Tất cả</button>
+            <button v-for="c in catList" :key="c.id" class="catalog-mchip" :class="{active:catalog.category===c.id}" :aria-pressed="catalog.category===c.id" @click="category(c.id,true)">{{c.name}}</button>
+          </nav>
+          <div class="catalog-controls-row">
+            <button class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen"><SlidersHorizontal :size="17" aria-hidden="true"/> Bộ lọc <span v-if="activeFilterCount" class="catalog-filter-count">{{activeFilterCount}}</span></button>
             <label class="catalog-sort-wrap"
               ><span>Sắp xếp</span
               ><select
@@ -125,38 +132,12 @@ loadProducts();
               </select></label
             >
           </div>
-          <div class="catalog-mobile-pills">
-            <button
-              class="catalog-mchip"
-              :class="{
-                active: catalog.category === 'all' && catalog.quick === 'all',
-              }"
-              @click="clearFilters"
-            >
-              Tất cả ({{ products.length }})</button
-            ><button
-              v-for="q in quick.slice(1)"
-              :key="q.id"
-              class="catalog-mchip"
-              :class="{ 'quick-active': catalog.quick === q.id }"
-              @click="filter(q.id, true)"
-            >
-              {{ q.name }}</button
-            ><button
-              v-for="c in catList"
-              :key="c.id"
-              class="catalog-mchip"
-              :class="{ active: catalog.category === c.id }"
-              @click="category(c.id, true)"
-            >
-              {{ c.name }}
-            </button>
-          </div>
-          <div class="catalog-extra-filters">
+          <div id="catalog-filter-panel" class="catalog-extra-filters" :class="{'mobile-open':mobileFiltersOpen}">
+              <label class="catalog-mobile-quick">Trạng thái <select v-model="catalog.quick" @change="syncFilters"><option v-for="q in quick" :key="q.id" :value="q.id">{{q.name}}</option></select></label>
               <label>Thương hiệu <select v-model="catalog.brand" @change="syncFilters"><option value="">Tất cả</option><option v-for="b in brands" :key="b" :value="b">{{b}}</option></select></label>
               <label>Khoảng giá <select v-model.number="catalog.maxPrice" @change="syncFilters"><option :value="0">Mọi mức giá</option><option :value="15000">Đến 15.000đ</option><option :value="30000">Đến 30.000đ</option><option :value="50000">Đến 50.000đ</option></select></label>
               <label v-if="products.some(p=>p.inventory)" class="stock-filter"><input type="checkbox" v-model="catalog.inStock" @change="syncFilters"/> Còn hàng</label>
-              <button class="inline-link" @click="clearFilters">Xóa bộ lọc</button>
+              <button v-if="activeFilterCount" class="inline-link catalog-reset-filters" @click="clearExtraFilters">Xóa bộ lọc</button>
             </div>
           <div v-if="loading" class="product-grid" aria-busy="true"><div v-for="n in 8" :key="n" class="shelf-skeleton skeleton-row"></div></div>
           <div v-else-if="error" class="commerce-load-error" role="alert">Không tải được sản phẩm. <button @click="loadProducts">Thử lại</button></div>
