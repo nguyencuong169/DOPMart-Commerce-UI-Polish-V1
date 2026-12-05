@@ -6,7 +6,7 @@ import * as customer from '../services/customer';
 import { actions, checkoutDefaults, reloadRemoteCart } from '../runtime/storefront';
 import { auth } from '../stores/auth';
 import { commerce, checkoutState } from '../stores/commerce';
-import { getProductArtwork } from '../utils/productArtwork';
+import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { formatMoney } from '../utils/formatMoney';
 import { needsCartQuantityReview } from '../utils/cartTotals';
 import { useCartTotals } from '../composables/useCartTotals';
@@ -137,7 +137,7 @@ async function submit(){
         <aside class="purchase-panel purchase-summary" aria-label="Đơn hàng của bạn">
           <div class="purchase-panel-heading checkout25-heading"><ShoppingBag :size="23" aria-hidden="true"/><div><h2>Đơn hàng của bạn</h2><p>{{selectedCount}} sản phẩm</p></div></div>
           <div class="checkout25-order-list">
-            <div v-for="item in selected" :key="item.id" class="checkout25-order-item"><div class="checkout25-order-image"><img :src="getProductArtwork(item.product)" :alt="item.product.name" loading="lazy"/><span>{{item.qty}}</span></div><div class="checkout25-order-copy"><strong>{{item.product.name}}</strong><small>{{item.product.unit}}</small></div><strong class="checkout25-order-price">{{formatMoney(item.lineTotal)}}</strong></div>
+            <div v-for="item in selected" :key="item.id" class="checkout25-order-item"><div class="checkout25-order-image"><ProductArtworkImage :product="item.product"/><span>{{item.qty}}</span></div><div class="checkout25-order-copy"><strong>{{item.product.name}}</strong><small>{{item.product.unit}}</small></div><strong class="checkout25-order-price">{{formatMoney(item.lineTotal)}}</strong></div>
           </div>
           <CheckoutSummary v-if="!customer.remote" :subtotal="totals.subtotal" :shipping-fee="totals.shippingFee" :shipping-discount="totals.shippingDiscount" :coupon-discount="totals.couponDiscount" :coupon-code="checkoutState.coupon?.code" :grand-total="totals.grandTotal" total-label="Tổng thanh toán"/>
           <CheckoutSummary v-else-if="serverQuote" :subtotal="serverQuote.subtotal" :shipping-fee="serverQuote.shippingFee" :shipping-discount="0" :coupon-discount="serverQuote.discount" :coupon-code="voucher || 'ưu đãi'" :grand-total="serverQuote.total" total-label="Tổng thanh toán"/>

@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, ShoppingBasket, Trash2, Truck, Ticket, UsersRoun
 import { actions } from '../runtime/storefront';
 import { commerce, checkoutState } from '../stores/commerce';
 import * as customer from '../services/customer';
-import { getProductArtwork } from '../utils/productArtwork';
+import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { formatMoney } from '../utils/formatMoney';
 import { needsCartQuantityReview } from '../utils/cartTotals';
 import { useCartTotals } from '../composables/useCartTotals';
@@ -71,7 +71,7 @@ async function removeSelected(){
             <article v-for="item in enriched" :key="item.id" class="cart25-row">
               <div class="cart25-product">
                 <label class="purchase-check cart25-item-check"><input type="checkbox" :checked="item.checked" :aria-label="'Chọn '+item.product.name" :disabled="busy" @change="actions.toggleCartItemCheck(item.id)"/></label>
-                <RouterLink :to="{name:'pdp',query:{id:item.id}}" class="cart25-image" :aria-label="'Xem '+item.product.name"><img :src="getProductArtwork(item.product)" :alt="item.product.name" loading="lazy"/></RouterLink>
+                <RouterLink :to="{name:'pdp',query:{id:item.id}}" class="cart25-image" :aria-label="'Xem '+item.product.name"><ProductArtworkImage :product="item.product"/></RouterLink>
                 <div class="cart25-product-copy"><RouterLink :to="{name:'pdp',query:{id:item.id}}" class="cart25-product-name">{{item.product.name}}</RouterLink><small>{{item.product.unit}}</small><small class="cart25-stock" v-if="item.product.inventory">Còn {{item.stock}} sản phẩm</small><span class="cart25-mobile-price">{{formatMoney(item.product.price)}} / sản phẩm</span></div>
               </div>
               <div class="cart25-unit-price"><strong>{{formatMoney(item.product.price)}}</strong><del v-if="item.product.oldPrice && item.product.oldPrice>item.product.price">{{formatMoney(item.product.oldPrice)}}</del></div>

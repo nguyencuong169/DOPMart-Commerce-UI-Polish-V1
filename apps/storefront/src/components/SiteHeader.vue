@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, nextTick } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Search, Menu, Heart, UserRound, ShoppingCart, X } from '@lucide/vue';
 import { cartCount, wishlistCount } from '../stores/commerce';
@@ -7,6 +7,7 @@ import { products } from '../stores/catalog';
 import { actions } from '../runtime/storefront';
 const route=useRoute(), router=useRouter();
 const query=ref(''), focused=ref(false);
+const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
 const primaryLinks = [
   { label: 'Sản phẩm', to: '/products', active: () => route.name === 'pdp' || (route.name === 'catalog' && route.query.category !== 'combo') },
   { label: 'Combo', to: '/products?category=combo', active: () => route.name === 'catalog' && route.query.category === 'combo' },
@@ -22,9 +23,18 @@ const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 const suggestions=computed(()=>query.value.trim()?products.filter(p=>normalize(p.name+' '+p.brand).includes(normalize(query.value.trim()))).slice(0,5):[]);
 function search(){focused.value=false;void router.push({name:'catalog',query:query.value.trim()?{q:query.value.trim()}: {}});}
 function select(id:string){focused.value=false;actions.openDetail(id);}
+async function navigateSuggestions(event:KeyboardEvent){
+  if(event.key==='Escape'){if(focused.value){focused.value=false;searchInput.value?.focus();focused.value=false;event.preventDefault();}return;}
+  if(!['ArrowDown','ArrowUp'].includes(event.key)||!suggestions.value.length)return;
+  event.preventDefault();focused.value=true;await nextTick();
+  const buttons=Array.from(searchForm.value?.querySelectorAll<HTMLButtonElement>('.commerce-suggestions button')??[]);
+  const index=buttons.indexOf(document.activeElement as HTMLButtonElement);
+  if(event.key==='ArrowDown')buttons[Math.min(index+1,buttons.length-1)]?.focus();
+  else if(index>0)buttons[index-1]?.focus();else if(index===0)searchInput.value?.focus();else buttons[buttons.length-1]?.focus();
+}
 </script>
 <template>
-<header class="site-header commerce-header" @keydown.esc="focused=false">
+<header class="site-header commerce-header">
   <div class="header-inner">
     <div class="header-left">
       <button class="mobile-menu-btn" aria-label="Mở menu" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
@@ -36,9 +46,9 @@ function select(id:string){focused.value=false;actions.openDetail(id);}
       </RouterLink>
       <a href="/#about-dop" @click="openAbout">Về DOP Mart</a>
     </nav>
-    <form class="header-search commerce-search" role="search" @submit.prevent="search" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
+    <form ref="searchForm" class="header-search commerce-search" role="search" @keydown="navigateSuggestions" @submit.prevent="search" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
       <Search class="commerce-search-icon" :size="19" aria-hidden="true"/>
-      <input id="desktop-search" v-model="query" class="search-field" type="search" aria-label="Tìm sản phẩm" placeholder="Tìm món ăn, đồ uống..." autocomplete="off" @focus="focused=true"/>
+      <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" aria-label="Tìm sản phẩm" placeholder="Tìm món ăn, đồ uống..." autocomplete="off" @focus="focused=true"/>
       <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="query='';search()"><X :size="17"/></button>
       <button type="submit" class="commerce-search-submit">Tìm</button>
       <div v-if="focused && suggestions.length" class="commerce-suggestions"><button v-for="p in suggestions" :key="p.id" type="button" @click="select(p.id)">{{p.name}}</button><button type="submit">Xem tất cả kết quả →</button></div>

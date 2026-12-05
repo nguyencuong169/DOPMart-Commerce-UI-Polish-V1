@@ -3,7 +3,8 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { Heart, Plus, Check } from '@lucide/vue';
 import type { Product } from '../types';
 import { commerce } from '../stores/commerce';
-import { getProductArtwork } from '../utils/productArtwork';
+import ProductArtworkImage from './common/ProductArtworkImage.vue';
+import { busy, remote } from '../services/customer';
 import { discountPercent } from '../utils/discountPercent';
 import PriceDisplay from './common/PriceDisplay.vue';
 
@@ -12,7 +13,9 @@ const emit = defineEmits<{ open: [id: string]; wish: [id: string]; add: [id: str
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const soldOut = computed(() => props.product.inventory?.quantity === 0);
 const discount = computed(() => discountPercent(props.product.price, props.product.oldPrice));
-const image = computed(() => getProductArtwork(props.product));
+const inCart=computed(()=>commerce.cart.find(i=>i.id===props.product.id)?.qty??0);
+const atLimit=computed(()=>inCart.value>=Math.min(99,props.product.inventory?.quantity??99));
+const waiting=computed(()=>remote&&busy.value);
 const added = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch(() => commerce.cart.find(i => i.id === props.product.id)?.qty || 0, (qty, previous) => {
@@ -29,14 +32,14 @@ onBeforeUnmount(() => clearTimeout(timer));
     <div class="commerce-card-visual">
       <button class="product-media" type="button" :disabled="loading" :aria-label="'Xem ' + product.name" @click="emit('open', product.id)">
         <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
-        <img v-else class="product-img" :src="image" :alt="product.name" loading="lazy" decoding="async" />
+        <ProductArtworkImage v-else class="product-img" :product="product"/>
       </button>
       <div class="product-top">
         <span v-if="discount > 0" class="badge badge-sale">−{{ discount }}%</span>
         <span v-else-if="product.isNew" class="badge badge-new">Mới</span>
         <span v-else-if="product.isFeatured" class="badge badge-hot">Nổi bật</span>
         <button type="button" class="wish-btn" :class="{ active: favorite }" :aria-pressed="favorite"
-          :aria-label="'Yêu thích ' + product.name" :disabled="loading" @click="emit('wish', product.id)">
+          :aria-label="'Yêu thích ' + product.name" :disabled="loading || waiting" @click="emit('wish', product.id)">
           <Heart :size="19" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
         </button>
       </div>
@@ -49,10 +52,10 @@ onBeforeUnmount(() => clearTimeout(timer));
     <div class="product-bottom">
       <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>
       <button type="button" class="cart-add-btn" :class="{ added }" :aria-label="'Thêm ' + product.name + ' vào giỏ'"
-        :disabled="soldOut || loading" @click="emit('add', product.id, 1)">
+        :disabled="soldOut || atLimit || loading || waiting" @click="emit('add', product.id, 1)">
         <Check v-if="added" :size="17" aria-hidden="true"/>
         <Plus v-else-if="!soldOut" :size="17" aria-hidden="true"/>
-        <span class="add-caption" aria-live="polite">{{ added ? 'Đã thêm' : soldOut ? 'Hết hàng' : 'Thêm vào giỏ' }}</span>
+        <span class="add-caption" aria-live="polite">{{ added ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : 'Thêm vào giỏ' }}</span>
       </button>
     </div>
   </article>

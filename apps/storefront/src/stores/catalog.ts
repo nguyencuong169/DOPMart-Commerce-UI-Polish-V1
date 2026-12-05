@@ -3,6 +3,7 @@ import { reactive, computed, watch, ref } from 'vue';
 import { CATEGORIES } from '../data/mockData';
 import { catalogService } from '../services/catalog';
 import { remote, request } from '../services/customer';
+import { createRequestGate } from '../utils/requestGate';
 import type { Product } from '../types';
 
 export const products = reactive<Product[]>([]);
@@ -39,27 +40,24 @@ export function resetCatalog() {
   Object.assign(catalog, { category: 'all', quick: 'all', page: 1, query: '', brand: '', maxPrice: 0, inStock: false });
 }
 
-export async function loadProducts() {
-  loading.value = true;
-  error.value = null;
-  try {
-    const data = await catalogService.list();
-    products.splice(0, products.length, ...data);
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  } finally {
-    loading.value = false;
-  }
+// Keep a short-lived catalog snapshot across routes; never duplicate in-flight reads.
+const productGate=createRequestGate(()=>catalogService.list(),15_000);
+const categoryGate=createRequestGate(()=>request<{id:string;name:string}[]>('/categories'),60_000);
+let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined;
+export function loadProducts():Promise<void> {
+  if(productTask)return productTask;
+  if(productGate.fresh()&&!error.value)return Promise.resolve();
+  loading.value=true;error.value=null;
+  productTask=productGate.get().then(data=>{
+    products.splice(0,products.length,...data);
+  }).catch(e=>{error.value=e instanceof Error?e.message:String(e);}).finally(()=>{loading.value=false;productTask=undefined;});
+  return productTask;
 }
-
-export async function loadCategories() {
-  if (!remote) return;
-  try {
-    const data = await request<{id:string;name:string}[]>('/categories');
-    categories.splice(0, categories.length, ...data);
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
+export function loadCategories():Promise<void> {
+  if(!remote||categoryGate.fresh())return Promise.resolve();
+  if(categoryTask)return categoryTask;
+  categoryTask=categoryGate.get().then(data=>{categories.splice(0,categories.length,...data);}).catch(e=>{console.error('loadCategories',e);}).finally(()=>{categoryTask=undefined;});
+  return categoryTask;
 }
 
 export const useCatalogStore = defineStore('catalog', () => ({

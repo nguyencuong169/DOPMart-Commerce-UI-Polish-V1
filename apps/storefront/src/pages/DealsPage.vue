@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { actions } from '../runtime/storefront';
-import { dealsState, hotItems, products, loadProducts, loading } from '../stores/deals';
+import { dealsState, hotItems, products, loadProducts, loading, error } from '../stores/deals';
 import { vouchers as demoVouchers, catDealCards } from '../data/dealsData';
 import { cartCount } from '../stores/commerce';
+import EmptyState from '../components/common/EmptyState.vue';
 import ProductGrid from '../components/ProductGrid.vue';
 import VoucherCard from '../components/deals/VoucherCard.vue';
 import DealsFilter from '../components/deals/DealsFilter.vue';
@@ -17,13 +18,15 @@ import * as customer from '../services/customer';
 
 const vouchers = ref(customer.remote ? [] : demoVouchers);
 const voucherError = ref(false);
+const vouchersLoading=ref(customer.remote);
 const comboDeals = computed(() => products.filter(p => p.category === 'combo'));
 const categoryCards = computed(() => catDealCards.map(card => ({ ...card, maxDiscount: Math.max(0, ...products.filter(p => p.category === card.id).map(p => discountPercent(p.price, p.oldPrice))) })));
 void loadProducts();
 
-onMounted(async () => {
-  if (customer.remote)
-    try {
+async function loadVouchers(){
+  if (!customer.remote)return;
+  vouchersLoading.value=true;voucherError.value=false;
+  try {
       const rows = await customer.request<{ code: string; kind: string; value: number; minimum: number }[]>('/promotions');
       vouchers.value = rows.map(p => ({
         code: p.code,
@@ -36,8 +39,9 @@ onMounted(async () => {
       }));
     } catch (e) {
       voucherError.value = true;
-    }
-});
+    }finally{vouchersLoading.value=false;}
+}
+onMounted(loadVouchers);
 
 function pick(id: string) {
   dealsState.category = id;
@@ -100,7 +104,9 @@ function pick(id: string) {
           </div>
         </div>
 
-        <div v-if="vouchers.length" class="voucher-strip">
+        <div v-if="vouchersLoading" class="commerce27-voucher-loading" role="status"><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span><span class="commerce27-sr-only">Đang tải mã ưu đãi</span></div>
+        <EmptyState v-else-if="voucherError" variant="error" message="Chưa tải được mã ưu đãi." action-label="Thử lại" @action="loadVouchers"/>
+        <div v-else-if="vouchers.length" class="voucher-strip">
           <VoucherCard v-for="v in vouchers" :key="v.code" :v="v" :is-saved="dealsState.saved.includes(v.code)" @save="actions.saveAndApplyVoucher"/>
         </div>
         <p v-else class="coupon-strip-empty">{{ voucherError ? "Chưa tải được mã ưu đãi. Vui lòng thử lại sau." : "Hiện chưa có mã ưu đãi nào." }}</p>
@@ -121,8 +127,7 @@ function pick(id: string) {
       </SectionHeader>
 
       <div class="product-grid commerce-deals-grid" id="deals-combos-grid" :aria-busy="loading">
-        <template v-if="loading"><div v-for="n in 4" :key="n" class="shelf-skeleton skeleton-row"></div></template>
-        <ProductGrid v-else :items="comboDeals" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/>
+        <ProductGrid :items="comboDeals" :loading="loading" :error="error" @retry="loadProducts" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/>
       </div>
     </div>
   </section>
@@ -165,17 +170,8 @@ function pick(id: string) {
       <DealsFilter v-model="dealsState.category"/>
 
       <div id="deals-hot-grid">
-        <div v-if="loading" class="hot-shelf-loading">
-          <div class="loading-skeleton"></div>
-          <div class="loading-skeleton"></div>
-          <div class="loading-skeleton"></div>
-          <div class="loading-skeleton"></div>
-        </div>
-        <div v-else-if="hotItems.length === 0" class="hot-shelf-empty">
-          <p class="empty-message">Hiện chưa có deal nào trong tuần.</p>
-        </div>
-        <div v-else class="product-grid">
-          <ProductGrid :items="hotItems" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/>
+        <div class="product-grid" :aria-busy="loading">
+          <ProductGrid :items="hotItems" :loading="loading" :error="error" empty-message="Hiện chưa có ưu đãi phù hợp." empty-action-label="Khám phá sản phẩm" @empty-action="actions.openCatalogCategory('all')" @retry="loadProducts" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/>
         </div>
       </div>
     </div>

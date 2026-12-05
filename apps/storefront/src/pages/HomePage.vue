@@ -6,6 +6,7 @@ import ProductGrid from '../components/ProductGrid.vue';
 import HeroBanner from '../components/home/HeroBanner.vue';
 import CategoryBar from '../components/home/CategoryBar.vue';
 import PromoBanner from '../components/home/PromoBanner.vue';
+import EmptyState from '../components/common/EmptyState.vue';
 import SectionHeader from '../components/common/SectionHeader.vue';
 import { Truck, ShoppingBasket, Clock3, HeartHandshake } from '@lucide/vue';
 const shelves = computed(() => {
@@ -24,7 +25,7 @@ onMounted(loadHome);
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />
-    <div v-if="error" class="container commerce-load-error" role="alert">Chưa tải được sản phẩm. <button @click="loadHome">Thử lại</button></div>
+    <div v-if="error" class="container"><EmptyState variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadHome"/></div>
     <template v-for="shelf in shelves" :key="shelf.id">
       <PromoBanner v-if="shelf.id==='combo'" :loading="loading" />
       <section v-if="shelf.items.length || (loading && !products.length)" :id="shelf.id+'-shelf'" class="section-block commerce-shelf" :aria-labelledby="shelf.id+'-heading'">
@@ -32,8 +33,7 @@ onMounted(loadHome);
           <SectionHeader :kicker="shelf.kicker" :title="shelf.title" :heading-id="shelf.id+'-heading'" action-label="Xem tất cả →" @action="actions.openCollection(shelf.title,shelf.mode)" />
           <p class="shelf-description">{{ shelf.description }}</p>
           <div class="product-grid commerce-shelf-grid" :aria-busy="loading">
-            <template v-if="loading && !products.length"><div v-for="n in 5" :key="n" class="shelf-skeleton skeleton-row" aria-hidden="true"></div></template>
-            <ProductGrid v-else :items="shelf.items" :empty-action-label="'Khám phá sản phẩm'" @empty-action="actions.openCollection(shelf.title,shelf.mode)" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" />
+            <ProductGrid :items="shelf.items" :loading="loading" :skeleton-count="5" :empty-action-label="'Khám phá sản phẩm'" @empty-action="actions.openCollection(shelf.title,shelf.mode)" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" />
           </div>
         </div>
       </section>

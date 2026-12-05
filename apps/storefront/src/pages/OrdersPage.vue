@@ -5,7 +5,7 @@ import { Package, Search, ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, 
 import { orderState, loadOrders, ordersLoading, ordersError, type Order } from '../stores/orders';
 import { products, loading as catalogLoading, loadProducts, error as catalogError, normalizeSearch } from '../stores/catalog';
 import { commerce } from '../stores/commerce';
-import { getProductArtwork } from '../utils/productArtwork';
+import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { actions } from '../runtime/storefront';
 import { formatMoney } from '../utils/formatMoney';
 import { orderStatuses, orderProgress, planRebuy } from '../utils/customerOrders';
@@ -52,7 +52,7 @@ onMounted(()=>{void loadOrders();if(!products.length&&!catalogLoading.value)void
             <div class="customer26-search-row"><label class="customer26-search"><Search :size="18"/><input v-model="search" aria-label="Tìm theo mã đơn hoặc sản phẩm" placeholder="Tìm mã đơn, tên sản phẩm..."/></label><select v-model="sort" class="checkout-input" aria-label="Sắp xếp đơn hàng"><option value="new">Mới nhất</option><option value="old">Cũ nhất</option></select></div>
             <p class="customer26-muted" aria-live="polite">{{filtered.length}} đơn hàng</p>
           </section>
-          <div v-if="ordersLoading" class="purchase-panel" aria-live="polite">Đang tải đơn hàng…</div>
+          <div v-if="ordersLoading" class="purchase-panel commerce27-order-skeleton" aria-busy="true"><span class="commerce27-sr-only" role="status">Đang tải đơn hàng…</span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span></div>
           <div v-else-if="ordersError" class="purchase-panel purchase-empty"><AlertCircle :size="35"/><p>{{ordersError}}</p><button class="purchase-btn purchase-btn-outline" @click="loadOrders">Thử lại</button></div>
           <div v-else-if="!items.length" class="purchase-panel purchase-empty"><Package :size="45"/><h2>{{orderState.orders.length?'Không tìm thấy đơn hàng':'Bạn chưa có đơn hàng'}}</h2><p>{{orderState.orders.length?'Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.':'Thêm món ngon vào giỏ để bắt đầu.'}}</p><button v-if="orderState.orders.length" class="purchase-btn purchase-btn-outline" @click="status='all';search=''">Xóa bộ lọc</button><RouterLink v-else to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng</RouterLink></div>
           <template v-else>
@@ -61,7 +61,7 @@ onMounted(()=>{void loadOrders();if(!products.length&&!catalogLoading.value)void
             <article v-for="o in items" :key="o.id" class="purchase-panel customer26-order">
               <div class="customer26-order-head"><div><p class="customer26-muted">{{o.dateLabel}}</p><h2>#{{o.id}}</h2></div><span class="customer26-status" :data-status="o.statusKey">{{o.status}}</span></div>
               <div class="customer26-order-products">
-                <component v-for="it in o.items.slice(0,3)" :key="it.id" :is="product(it.id)?RouterLink:'div'" :to="product(it.id)?{name:'pdp',query:{id:it.id}}:undefined" class="customer26-order-product" :aria-label="product(it.id)?.name||'Sản phẩm không còn bán'"><img :src="getProductArtwork(product(it.id))" :alt="product(it.id)?.name||''"/><div><strong>{{product(it.id)?.name||'Sản phẩm không còn bán'}}</strong><small>Số lượng: {{it.qty}}</small></div></component>
+                <component v-for="it in o.items.slice(0,3)" :key="it.id" :is="product(it.id)?RouterLink:'div'" :to="product(it.id)?{name:'pdp',query:{id:it.id}}:undefined" class="customer26-order-product" :aria-label="product(it.id)?.name||'Sản phẩm không còn bán'"><ProductArtworkImage :product="product(it.id)"/><div><strong>{{product(it.id)?.name||'Sản phẩm không còn bán'}}</strong><small>Số lượng: {{it.qty}}</small></div></component>
                 <span v-if="o.items.length>3" class="customer26-muted">+{{o.items.length-3}} loại sản phẩm khác</span>
               </div>
               <div class="customer26-order-footer"><div><small>{{quantity(o)}} sản phẩm · Tổng thanh toán</small><strong>{{formatMoney(o.total)}}</strong></div><div class="customer26-order-actions"><button type="button" class="purchase-btn purchase-btn-outline" :aria-expanded="expanded===o.id" @click="expanded=expanded===o.id?'':o.id">Chi tiết <ChevronDown :size="16"/></button><button class="purchase-btn purchase-btn-primary" type="button" :disabled="!!rebuying||busy||catalogLoading||!!catalogError" @click="rebuy(o)"><ShoppingCart :size="17"/>{{rebuying===o.id?'Đang thêm…':'Mua lại'}}</button></div></div>

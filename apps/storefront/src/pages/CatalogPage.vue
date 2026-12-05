@@ -15,6 +15,7 @@ import {
   loadCategories,
 } from "../stores/catalog";
 import { useRoute, useRouter } from "vue-router";
+import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 
 import { actions } from "../runtime/storefront";
@@ -140,8 +141,8 @@ loadProducts();
               <label v-if="products.some(p=>p.inventory)" class="stock-filter"><input type="checkbox" v-model="catalog.inStock" @change="syncFilters"/> Còn hàng</label>
               <button v-if="activeFilterCount" class="inline-link catalog-reset-filters" @click="clearExtraFilters">Xóa bộ lọc</button>
             </div>
-          <div v-if="loading" class="product-grid" aria-busy="true"><div v-for="n in 8" :key="n" class="shelf-skeleton skeleton-row"></div></div>
-          <div v-else-if="error" class="commerce-load-error" role="alert">Không tải được sản phẩm. <button @click="loadProducts">Thử lại</button></div>
+          <div v-if="loading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>
+          <EmptyState v-else-if="error" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
           <template v-else-if="filtered.length"
             ><div class="product-grid">
               <ProductGrid
@@ -183,29 +184,7 @@ loadProducts();
               </div>
             </div></template
           >
-          <div v-else class="catalog-empty-state">
-            <span class="catalog-empty-icon">
-              <svg
-                viewBox="0 0 24 24"
-                width="40"
-                height="40"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path
-                  d="M17 16V8a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2z"
-                />
-                <path d="M17 16H7" />
-                <path d="M7 20h10a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-1" />
-                <path d="M5 8l2 2M12 10l2 2M14 14l2 2" />
-              </svg> </span
-            ><strong>Chưa tìm thấy sản phẩm</strong>
-            <p class="catalog-empty-dek">Thử chọn danh mục hoặc bộ lọc khác.</p>
-            <button class="btn-pill-primary" @click="clearFilters">
-              Xem toàn bộ sản phẩm
-            </button>
-          </div>
+          <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác." action-label="Xem toàn bộ sản phẩm" @action="clearFilters"/>
         </div>
       </div>
     </div>

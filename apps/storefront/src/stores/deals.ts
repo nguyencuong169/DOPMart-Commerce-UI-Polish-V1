@@ -1,3 +1,7 @@
 import { defineStore } from 'pinia';
-import {reactive,computed,ref} from "vue";import {catalogService} from "../services/catalog";import type {Product} from "../types";import {PRODUCTS} from "../data/mockData";import {remote} from "../services/customer";export const dealsState=reactive({category:"all",saved:[] as string[]});export const products=reactive<Product[]>([]);export const loading=ref(false);export const error=ref<string|null>(null);export async function loadProducts(){loading.value=true;error.value=null;try{products.splice(0,products.length,...(await catalogService.list()));}catch(e){error.value=e instanceof Error?e.message:String(e);if(!remote)products.splice(0,products.length,...PRODUCTS);}finally{loading.value=false;}}export const hotItems=computed(()=>products.filter(p=>p.oldPrice!=null&&p.oldPrice>p.price&&(dealsState.category==="all"||p.category===dealsState.category)));
-export const useDealsStore = defineStore('deals', () => ({ dealsState, products, loading, error, hotItems, loadProducts }));
+import { reactive, computed } from 'vue';
+import { products, loading, error, loadProducts } from './catalog';
+export { products, loading, error, loadProducts };
+export const dealsState=reactive({category:'all',saved:[] as string[]});
+export const hotItems=computed(()=>products.filter(p=>p.oldPrice!=null&&p.oldPrice>p.price&&(dealsState.category==='all'||p.category===dealsState.category)));
+export const useDealsStore=defineStore('deals',()=>({dealsState,products,loading,error,hotItems,loadProducts}));

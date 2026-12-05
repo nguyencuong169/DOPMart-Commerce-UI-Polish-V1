@@ -7,7 +7,7 @@ import { actions } from '../runtime/storefront';
 import { commerce, checkoutState } from '../stores/commerce';
 import { products, categories, loadProducts, loadCategories } from '../stores/catalog';
 import { catalogService } from '../services/catalog';
-import { getProductArtwork } from '../utils/productArtwork';
+import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { discountPercent } from '../utils/discountPercent';
 import { formatMoney } from '../utils/formatMoney';
 import ProductGrid from '../components/ProductGrid.vue';
@@ -81,13 +81,13 @@ void loadProducts();void loadCategories();
         <template v-if="cat"><ChevronRight :size="14" aria-hidden="true"/><RouterLink :to="{name:'catalog',query:{category:cat.id}}">{{cat.name}}</RouterLink></template>
       </nav>
       <div v-if="loading" class="pdp25-hero" aria-busy="true" aria-label="Đang tải sản phẩm">
-        <div class="pdp25-stage skeleton-row"></div><div class="pdp25-info"><div v-for="n in 5" :key="n" class="purchase-skeleton-line skeleton-row"></div></div>
+        <div class="pdp25-stage commerce27-placeholder"></div><div class="pdp25-info"><div v-for="n in 5" :key="n" class="purchase-skeleton-line commerce27-placeholder"></div></div>
       </div>
       <template v-else-if="p">
         <div class="pdp25-hero">
           <div class="pdp25-stage">
             <span v-if="discount>0" class="pdp25-sale">−{{discount}}%</span><span v-else-if="p.isNew" class="pdp25-new">Mới</span>
-            <img :src="getProductArtwork(p)" :alt="p.name" decoding="async" fetchpriority="high"/>
+            <ProductArtworkImage :product="p" priority/>
           </div>
           <div class="pdp25-info">
             <div class="pdp25-meta"><span v-if="p.brand">{{p.brand}}</span><span v-if="p.inventory" class="pdp25-stock" :class="{'out':soldOut}">{{ soldOut ? 'Hết hàng' : 'Còn hàng' }}</span></div>
@@ -118,9 +118,9 @@ void loadProducts();void loadCategories();
         <section v-if="companion" class="purchase-panel pdp25-bundle" aria-labelledby="bundle-heading">
           <div class="purchase-panel-heading"><h2 id="bundle-heading">Gợi ý mua cùng</h2><p>Thêm món yêu thích cho giờ nghỉ.</p></div>
           <div class="pdp25-bundle-grid">
-            <div class="pdp25-bundle-item"><img :src="getProductArtwork(p)" :alt="p.name" loading="lazy"/><div><strong>{{p.name}}</strong><small>{{formatMoney(p.price)}}</small></div></div>
+            <div class="pdp25-bundle-item"><ProductArtworkImage :product="p"/><div><strong>{{p.name}}</strong><small>{{formatMoney(p.price)}}</small></div></div>
             <Plus :size="20" class="pdp25-plus" aria-hidden="true"/>
-            <button type="button" class="pdp25-bundle-item" @click="actions.openDetail(companion.id)"><img :src="getProductArtwork(companion)" :alt="companion.name" loading="lazy"/><div><strong>{{companion.name}}</strong><small>{{formatMoney(companion.price)}}</small></div></button>
+            <button type="button" class="pdp25-bundle-item" @click="actions.openDetail(companion.id)"><ProductArtworkImage :product="companion"/><div><strong>{{companion.name}}</strong><small>{{formatMoney(companion.price)}}</small></div></button>
             <div class="pdp25-bundle-total"><span>Tổng giá hai sản phẩm</span><strong>{{formatMoney(p.price+companion.price)}}</strong><button type="button" :disabled="busy || !maxQty" class="purchase-btn purchase-btn-primary" @click="addBundle">Thêm cả hai <Plus :size="16" aria-hidden="true"/></button></div>
           </div>
         </section>

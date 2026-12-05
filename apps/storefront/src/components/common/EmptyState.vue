@@ -1,47 +1,13 @@
 <script setup lang="ts">
-defineProps<{ message: string; actionLabel?: string }>();
-const emit = defineEmits<{ action: [] }>();
+import { PackageOpen, AlertCircle, Search, ArrowRight, RefreshCw } from '@lucide/vue';
+withDefaults(defineProps<{message:string;title?:string;actionLabel?:string;variant?:'empty'|'error'|'search'}>(),{variant:'empty'});
+const emit=defineEmits<{action:[]}>();
 </script>
 <template>
-  <div class="empty-state">
-    <p role="status">{{ message }}</p>
-    <button
-      v-if="actionLabel"
-      class="empty-action"
-      type="button"
-      @click="emit('action')"
-    >
-      {{ actionLabel }}
-    </button>
+  <div class="commerce27-state" :data-state="variant" :role="variant==='error'?'alert':'status'">
+    <span class="commerce27-state-icon" aria-hidden="true"><AlertCircle v-if="variant==='error'" :size="29"/><Search v-else-if="variant==='search'" :size="29"/><PackageOpen v-else :size="29"/></span>
+    <h3 v-if="title">{{title}}</h3>
+    <p>{{message}}</p>
+    <button v-if="actionLabel" type="button" class="purchase-btn purchase-btn-outline" @click="emit('action')"><RefreshCw v-if="variant==='error'" :size="17" aria-hidden="true"/>{{actionLabel}}<ArrowRight v-if="variant!=='error'" :size="17" aria-hidden="true"/></button>
   </div>
 </template>
-
-<style scoped>
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-6) var(--space-4);
-  text-align: center;
-  color: var(--text-secondary);
-}
-.empty-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--primary);
-  color: #fff;
-  border: none;
-  border-radius: var(--radius-pill);
-  font-weight: 700;
-  font-size: var(--text-sm);
-  padding: var(--space-1-5) var(--space-5);
-  min-height: var(--control-height-sm);
-  cursor: pointer;
-  transition: background-color var(--motion-fast) var(--ease-out);
-}
-.empty-action:hover {
-  background: var(--primary-hover);
-}
-</style>
