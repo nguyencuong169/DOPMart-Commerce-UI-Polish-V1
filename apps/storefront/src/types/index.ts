@@ -3,4 +3,4 @@ export interface Product { inventory?:{quantity:number}|null; id:string; name:st
 export interface CartItem { id:string; qty:number; checked:boolean; stock:number; product?: Product }
 export interface Coupon { code:string; amount:number }
 export interface UserProfile { name:string; phone:string; email:string; dob:string; tier:string; points:number }
-export interface Address { id:string; label:string; detail:string; isDefault:boolean; type:string }
+export interface Address { id:string; label:string; detail:string; isDefault:boolean; type:string; recipient?:string; phone?:string }

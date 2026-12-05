@@ -22,4 +22,4 @@ export const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ] });
 
-router.beforeEach(to=>remote&&['account','orders','checkout'].includes(String(to.name))&&!connected.value?{name:'login'}:true);
+router.beforeEach(to=>remote&&['account','orders','checkout'].includes(String(to.name))&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true);

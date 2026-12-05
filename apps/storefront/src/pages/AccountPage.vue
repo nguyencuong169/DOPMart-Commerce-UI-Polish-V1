@@ -1,23 +1,159 @@
 <script setup lang="ts">
 import * as customer from '../services/customer';
-import { clearRemoteCart } from '../runtime/storefront';
-import { computed, ref, onMounted } from 'vue';
+import { clearRemoteCart, actions } from '../runtime/storefront';
+import { computed, ref, reactive, watch, onMounted } from 'vue';
+import { RouterLink } from 'vue-router';
+import { ArrowRight, ChevronRight, Package, Heart, MapPin, UserRound, LogOut, ShoppingBag, Plus, Banknote, Bell, AlertCircle, Search, Check } from '@lucide/vue';
 import { auth } from '../stores/auth';
-import { orderState } from '../stores/orders';
+import { orderState, loadOrders, ordersLoading, ordersError } from '../stores/orders';
 import { commerce } from '../stores/commerce';
-import { products } from '../stores/catalog';
-import { actions } from '../runtime/storefront';
+import { products, loading as catalogLoading, error as catalogError, loadProducts, normalizeSearch } from '../stores/catalog';
+import { validateDelivery } from '../utils/checkoutValidation';
+import { formatMoney } from '../utils/formatMoney';
+import type { Address } from '../types';
 import ProductGrid from '../components/ProductGrid.vue';
-const tabs=[['overview','Tổng quan'],['orders','Đơn hàng của tôi'],['wishlist','Sản phẩm yêu thích'],['addresses','Địa chỉ nhận hàng'],['payments','Phương thức thanh toán'],['profile','Thông tin cá nhân'],['settings','Cài đặt tài khoản'],['notifications','Thông báo']].filter(t=>!customer.remote||!['payments','settings','notifications'].includes(t[0]));
-const payments=[['qr','Chuyển khoản ngân hàng (VietQR)'],['cod','Thanh toán khi nhận hàng (COD)'],['ewallet','Ví điện tử'],['card','Thẻ ATM / Visa / Mastercard']];
-const wishes=computed(()=>products.filter(p=>commerce.wishlist.includes(p.id))); const label=ref(''), detail=ref(''), editing=ref(''), recipient=ref(''), phone=ref('');const addressRows=ref<{id:string;recipient:string;phone:string;address:string}[]>([]);function editAddress(id:string){const a=addressRows.value.find(x=>x.id===id);if(a){editing.value=id;recipient.value=a.recipient;phone.value=a.phone;detail.value=a.address;}}function resetAddress(){editing.value='';recipient.value='';phone.value='';detail.value='';}
-function select(tab:string){if(tab==='orders')actions.switchView('orders');else actions.switchView('account',tab);}
-async function addAddress(){if(customer.remote){try{await customer.request('/commerce/addresses'+(editing.value?'/'+encodeURIComponent(editing.value):''),editing.value?'PATCH':'POST',{recipient:recipient.value||auth.profile.name,phone:phone.value||auth.profile.phone,address:detail.value});await loadAddresses();resetAddress();}catch(e){actions.showToast(String(e));}return;}if(!detail.value.trim())return;auth.addresses.push({id:'addr'+Date.now(),label:label.value.trim()||'Địa chỉ mới',detail:detail.value.trim(),isDefault:!auth.addresses.length,type:'home'});localStorage.setItem('dop_v2_addr',JSON.stringify(auth.addresses));label.value='';detail.value='';actions.showToast('Đã thêm địa chỉ');}
-async function loadAddresses(){const rows=await customer.request<{id:string;recipient:string;phone:string;address:string}[]>('/commerce/addresses');addressRows.value=rows;auth.addresses.splice(0,auth.addresses.length,...rows.map(a=>({id:a.id,label:a.recipient,detail:a.address,isDefault:false,type:'home'})));}
-async function saveProfile(){if(!customer.remote){actions.showToast('Đã lưu thông tin cá nhân');return;}try{await customer.request('/commerce/profile','PATCH',{name:auth.profile.name,phone:auth.profile.phone||null});actions.showToast('Đã lưu thông tin cá nhân');}catch(e){actions.showToast(String(e));}}
-async function removeAddress(id:string){if(!customer.remote){actions.deleteAddress(id);return;}try{await customer.request('/commerce/addresses/'+encodeURIComponent(id),'DELETE');await loadAddresses();}catch(e){actions.showToast(String(e));}}
-onMounted(()=>{if(customer.remote)void loadAddresses().catch(e=>actions.showToast(String(e)));});
-async function logout(){if(customer.remote){try{await customer.logout();}catch(e){actions.showToast(String(e));}clearRemoteCart();orderState.orders.splice(0);auth.addresses.splice(0);Object.assign(auth.profile,{name:"",phone:"",email:"",dob:"",tier:"",points:0});}auth.signedIn=false;actions.switchView('login');}
+import CustomerNav from '../components/common/CustomerNav.vue';
+const titles:Record<string,string>={overview:'Tài khoản của tôi',wishlist:'Sản phẩm yêu thích',addresses:'Sổ địa chỉ',profile:'Thông tin cá nhân',payments:'Phương thức thanh toán',settings:'Cài đặt tài khoản',notifications:'Thông báo'};
+const tab=computed(()=>Object.prototype.hasOwnProperty.call(titles,auth.tab)&&(!customer.remote||!['settings','notifications'].includes(auth.tab))?auth.tab:'overview');
+const wishes=computed(()=>products.filter(p=>commerce.wishlist.includes(p.id)));
+const search=ref(''),sort=ref('saved');
+const filteredWishes=computed(()=>{
+  const rows=wishes.value.filter(p=>normalizeSearch(p.name+' '+p.brand).includes(normalizeSearch(search.value.trim())));
+  return sort.value==='price-asc'?rows.sort((a,b)=>a.price-b.price):sort.value==='price-desc'?rows.sort((a,b)=>b.price-a.price):rows.sort((a,b)=>commerce.wishlist.indexOf(b.id)-commerce.wishlist.indexOf(a.id));
+});
+const recent=computed(()=>[...orderState.orders].sort((a,b)=>b.isoDate.localeCompare(a.isoDate)).slice(0,3));
+const activeOrders=computed(()=>orderState.orders.filter(o=>['pending','confirmed','shipping'].includes(o.statusKey)));
+const suggestions=computed(()=>{
+  const likedCategories=new Set(wishes.value.map(p=>p.category));
+  return products.filter(p=>!commerce.wishlist.includes(p.id)&&p.inventory?.quantity!==0).sort((a,b)=>Number(likedCategories.has(b.category))-Number(likedCategories.has(a.category))||Number(b.isFeatured)-Number(a.isFeatured)).slice(0,4);
+});
+const busy=ref(false),addressLoading=ref(false),addressError=ref(''),formError=ref(''),profileError=ref(''),profileNotice=ref('');
+const editing=ref(''),showAddressForm=ref(false),confirmDelete=ref('');
+const address=reactive({label:'',name:'',phone:'',street:''});
+const draft=reactive({name:'',phone:'',email:'',dob:''});
+function syncProfile(){Object.assign(draft,{name:auth.profile.name,phone:auth.profile.phone,email:auth.profile.email,dob:auth.profile.dob});}
+watch(tab,()=>{syncProfile();formError.value='';profileError.value='';profileNotice.value='';showAddressForm.value=false;confirmDelete.value='';});
+async function loadAddresses(){
+  if(!customer.remote)return;
+  addressLoading.value=true;addressError.value='';
+  try{
+    const rows=await customer.request<{id:string;recipient:string;phone:string;address:string}[]>('/commerce/addresses');
+    if(!customer.connected.value)return;
+    auth.addresses.splice(0,auth.addresses.length,...rows.map(a=>({id:a.id,label:a.recipient,recipient:a.recipient,phone:a.phone,detail:a.address,isDefault:false,type:'home'})));
+  }catch{addressError.value='Chưa tải được địa chỉ. Vui lòng thử lại.';}finally{addressLoading.value=false;}
+}
+function openAddress(a?:Address){
+  editing.value=a?.id||'';Object.assign(address,{label:a?.label||'',name:a?.recipient||auth.profile.name,phone:a?.phone||auth.profile.phone,street:a?.detail||''});formError.value='';showAddressForm.value=true;
+}
+function closeAddress(){showAddressForm.value=false;editing.value='';formError.value='';}
+function persistAddresses(){localStorage.setItem('dop_v2_addr',JSON.stringify(auth.addresses));}
+async function saveAddress(){
+  if(busy.value)return;formError.value='';
+  const errors=validateDelivery(address);
+  if(Object.keys(errors).length){formError.value=Object.values(errors)[0]||'';return;}
+  busy.value=true;
+  try{
+    if(customer.remote){
+      await customer.request('/commerce/addresses'+(editing.value?'/'+encodeURIComponent(editing.value):''),editing.value?'PATCH':'POST',{recipient:address.name.trim(),phone:address.phone.trim(),address:address.street.trim()});
+      await loadAddresses();
+    }else{
+      const existing=auth.addresses.find(a=>a.id===editing.value);
+      const fields={label:address.label.trim()||'Địa chỉ nhận hàng',recipient:address.name.trim(),phone:address.phone.trim(),detail:address.street.trim()};
+      if(existing)Object.assign(existing,fields);else auth.addresses.push({id:crypto.randomUUID(),...fields,type:'home',isDefault:!auth.addresses.length});
+      persistAddresses();
+    }
+    closeAddress();actions.showToast('Đã lưu địa chỉ');
+  }catch{formError.value='Không thể lưu địa chỉ. Vui lòng thử lại.';}finally{busy.value=false;}
+}
+async function removeAddress(id:string){
+  if(busy.value)return;busy.value=true;addressError.value='';
+  try{
+    if(customer.remote){await customer.request('/commerce/addresses/'+encodeURIComponent(id),'DELETE');await loadAddresses();}
+    else{actions.deleteAddress(id);if(auth.addresses.length&&!auth.addresses.some(a=>a.isDefault))actions.setDefaultAddress(auth.addresses[0].id);}
+    confirmDelete.value='';actions.showToast('Đã xóa địa chỉ');
+  }catch{addressError.value='Không thể xóa địa chỉ. Vui lòng thử lại.';}finally{busy.value=false;}
+}
+async function saveProfile(){
+  if(busy.value)return;profileNotice.value='';profileError.value='';
+  if(!draft.name.trim()||draft.name.trim().length>200){profileError.value='Nhập họ và tên hợp lệ.';return;}
+  if(draft.phone.trim()&&validateDelivery({name:draft.name,phone:draft.phone,street:'Địa chỉ'}).phone){profileError.value='Nhập số điện thoại hợp lệ.';return;}
+  busy.value=true;
+  try{
+    const update={name:draft.name.trim(),phone:draft.phone.trim()};
+    if(customer.remote){const saved=await customer.request<{name:string;email:string;phone:string|null}>('/commerce/profile','PATCH',{...update,phone:update.phone||null});Object.assign(auth.profile,{name:saved.name,phone:saved.phone||'',email:saved.email});}
+    else Object.assign(auth.profile,{...update,email:draft.email.trim(),dob:draft.dob});
+    syncProfile();profileNotice.value='Đã lưu thông tin cá nhân.';
+  }catch{profileError.value='Không thể lưu thông tin. Vui lòng thử lại.';}finally{busy.value=false;}
+}
+async function logout(){
+  if(busy.value)return;busy.value=true;
+  try{
+    if(customer.remote){try{await customer.logout();}catch{actions.showToast('Đã thoát phiên trên thiết bị. Không xác nhận được đăng xuất máy chủ.');}clearRemoteCart();orderState.orders.splice(0);auth.addresses.splice(0);Object.assign(auth.profile,{name:'',phone:'',email:'',dob:'',tier:'',points:0});}
+    auth.signedIn=false;actions.switchView('login');
+  }finally{busy.value=false;}
+}
+onMounted(()=>{syncProfile();void loadOrders();void loadAddresses();if(!products.length&&!catalogLoading.value)void loadProducts();});
 </script>
-<template><section class="account-view active" id="account-view"><div class="container"><div class="account-shell"><aside class="acc-sidebar"><h1 class="acc-sidebar-title">Tài khoản<br/>của tôi</h1><nav class="acc-nav-list"><button v-for="t in tabs" :key="t[0]" class="acc-nav-btn" :class="{active:auth.tab===t[0]}" @click="select(t[0])">{{t[1]}}</button></nav><div v-if="!customer.remote" class="member-promo-card"><h3 class="member-promo-title">Thành viên DOP Mart</h3><p class="member-promo-desc">Tích điểm, nhận ưu đãi đặc biệt mỗi đơn hàng!</p><button class="member-arrow-btn" @click="actions.switchView('deals')">→</button></div></aside><main class="v5-account-main"><div class="acc-subtab-card"><div class="acc-panel-head"><div><h2>{{auth.profile.name}}</h2><p v-if="!customer.remote">{{auth.profile.tier}} • {{auth.profile.points}} điểm</p></div><button class="btn-pill-sm" @click="auth.signedIn?logout():actions.switchView('login')">{{auth.signedIn?'Đăng xuất':'Đăng nhập'}}</button></div></div><nav class="v5-mobile-account-nav"><button v-for="t in tabs" :key="t[0]" class="btn-pill-sm" :class="{active:auth.tab===t[0]}" @click="select(t[0])">{{t[1]}}</button></nav><template v-if="auth.tab==='overview'"><div class="acc-subtab-card"><h3>Đơn hàng của tôi ({{orderState.orders.length}})</h3><div v-for="o in orderState.orders.slice(0,3)" :key="o.id" class="acc-addr-item"><strong>#{{o.id}}</strong><span>{{o.status}}</span></div><button class="acc-action-link" @click="select('orders')">Xem tất cả đơn hàng →</button></div><div class="acc-subtab-card"><h3>Sản phẩm yêu thích ({{wishes.length}})</h3><div class="product-grid"><ProductGrid :items="wishes.slice(0,4)" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/></div></div><div class="acc-subtab-card"><h3>Địa chỉ nhận hàng</h3><p>{{auth.addresses.find(a=>a.isDefault)?.detail}}</p><button class="acc-action-link" @click="select('addresses')">Quản lý địa chỉ</button></div></template><div v-else-if="auth.tab==='wishlist'" class="acc-subtab-card"><h3>Sản phẩm yêu thích</h3><div class="product-grid"><ProductGrid :items="wishes" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/></div></div><div v-else-if="auth.tab==='addresses'" class="acc-subtab-card"><h3>Địa chỉ nhận hàng</h3><div v-for="a in auth.addresses" :key="a.id" class="acc-addr-item"><div><strong>{{a.label}}</strong><p>{{a.detail}}</p><small v-if="a.isDefault">Mặc định</small></div><div><button v-if="!customer.remote" class="acc-action-link" @click="actions.setDefaultAddress(a.id)">Đặt mặc định</button> <button v-if="customer.remote" class="acc-action-link" @click="editAddress(a.id)">Sửa</button> <button class="acc-action-link" @click="removeAddress(a.id)">Xóa</button></div></div><form @submit.prevent="addAddress"><template v-if="customer.remote"><input class="form-input" v-model="recipient" :placeholder="auth.profile.name || 'Người nhận'"/><input class="form-input" v-model="phone" :placeholder="auth.profile.phone || 'Điện thoại'"/></template><input v-if="!customer.remote" class="form-input" v-model="label" placeholder="Tên địa chỉ"/><input class="form-input" v-model="detail" required placeholder="Địa chỉ chi tiết"/><button class="btn-pill-primary">{{editing ? 'Lưu địa chỉ' : '+ Thêm địa chỉ'}}</button><button v-if="editing" type="button" @click="resetAddress">Hủy</button></form></div><div v-else-if="auth.tab==='payments'" class="acc-subtab-card"><h3>Phương thức thanh toán</h3><label v-for="m in payments" :key="m[0]" class="acc-pay-option" :class="{selected:auth.payment===m[0]}"><input type="radio" name="account-payment" :checked="auth.payment===m[0]" @change="actions.choosePayment(m[0])"/> {{m[1]}}</label></div><form v-else-if="auth.tab==='profile'" class="acc-subtab-card" @submit.prevent="saveProfile"><h3>Thông tin cá nhân</h3><label class="form-label">Họ tên<input class="form-input" v-model="auth.profile.name" required/></label><label class="form-label">Điện thoại<input class="form-input" v-model="auth.profile.phone"/></label><label class="form-label">Email<input class="form-input" type="email" :readonly="customer.remote" v-model="auth.profile.email"/></label><label v-if="!customer.remote" class="form-label">Ngày sinh<input class="form-input" v-model="auth.profile.dob"/></label><button class="btn-pill-primary">Lưu thay đổi</button></form><div v-else-if="auth.tab==='settings'" class="acc-subtab-card"><h3>Cài đặt tài khoản</h3><label><input type="checkbox" v-model="auth.offers"/> Nhận thông báo ưu đãi mỗi tuần</label><p>Chế độ demo, chưa có xác thực bảo mật.</p></div><div v-else-if="auth.tab==='notifications'" class="acc-subtab-card"><h3>Thông báo của bạn</h3><p>Chào mừng thành viên DOP Mart! Bạn có {{auth.profile.points}} điểm thưởng.</p><p v-for="o in orderState.orders.filter(o=>o.statusKey==='shipping')" :key="o.id">Đơn #{{o.id}} đang được giao.</p></div></main></div></div></section></template>
-<style scoped>.v5-account-main{display:flex;flex-direction:column;gap:16px;min-width:0}.v5-mobile-account-nav{display:flex;gap:8px;overflow:auto}.v5-mobile-account-nav .active{color:var(--primary);border-color:var(--primary)}.acc-subtab-card h3{margin-bottom:12px}.acc-subtab-card form,.acc-subtab-card .form-input{margin-bottom:8px}.acc-addr-item{margin-bottom:8px}@media(min-width:960px){.v5-mobile-account-nav{display:none}}</style>
+<template>
+  <main id="account-view" class="account-view active customer26 purchase-page">
+    <div class="container">
+      <nav class="customer26-breadcrumb" aria-label="Đường dẫn"><RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14"/><RouterLink v-if="tab!=='overview'" to="/account">Tài khoản</RouterLink><ChevronRight v-if="tab!=='overview'" :size="14"/><span>{{tab==='overview'?'Tài khoản':titles[tab]}}</span></nav>
+      <div class="purchase-heading"><div><p class="purchase-kicker">DOP MART · YOUR SPACE</p><h1>{{titles[tab]}}</h1><p>Quản lý trải nghiệm mua sắm tại DOP Mart.</p></div><button v-if="auth.signedIn" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="logout"><LogOut :size="17"/> Đăng xuất</button><RouterLink v-else class="purchase-btn purchase-btn-outline" to="/login"><UserRound :size="17"/> Đăng nhập</RouterLink></div>
+      <div class="customer26-layout">
+        <CustomerNav :current="tab"/>
+        <div class="customer26-content">
+          <template v-if="tab==='overview'">
+            <section class="customer26-welcome"><div><p>GÓC RIÊNG CỦA BẠN</p><h2>{{auth.signedIn?'Xin chào, '+auth.profile.name+'!':'Chào mừng đến DOP Mart!'}}</h2><p>Ở nhà có vợ – Ở công ty có DOP.</p><p v-if="!customer.remote&&auth.signedIn" class="customer26-demo-tier">{{auth.profile.tier}} · {{auth.profile.points}} điểm (demo)</p><RouterLink class="purchase-btn customer26-welcome-cta" to="/products">Khám phá món ngon <ArrowRight :size="17"/></RouterLink></div><ShoppingBag class="customer26-welcome-art" :size="120" :stroke-width="1.2" aria-hidden="true"/></section>
+            <div class="customer26-stats">
+              <RouterLink to="/orders"><Package :size="25"/><strong>{{ordersLoading?'…':ordersError?'—':activeOrders.length}}</strong><span>Đơn đang xử lý</span><ChevronRight :size="16"/></RouterLink>
+              <RouterLink :to="{name:'account',query:{tab:'wishlist'}}"><Heart :size="25"/><strong>{{commerce.wishlist.length}}</strong><span>Món yêu thích</span><ChevronRight :size="16"/></RouterLink>
+              <RouterLink :to="{name:'account',query:{tab:'addresses'}}"><MapPin :size="25"/><strong>{{addressLoading?'…':addressError?'—':auth.addresses.length}}</strong><span>Địa chỉ đã lưu</span><ChevronRight :size="16"/></RouterLink>
+            </div>
+            <section class="purchase-panel">
+              <div class="customer26-section-heading"><div><h2>Đơn hàng gần đây</h2><p>Theo dõi những đơn bạn vừa đặt.</p></div><RouterLink class="purchase-text-link" to="/orders">Xem tất cả <ArrowRight :size="16"/></RouterLink></div>
+              <p v-if="ordersLoading" class="customer26-muted">Đang tải đơn hàng…</p>
+              <p v-else-if="ordersError" class="customer26-error">{{ordersError}} <button class="purchase-text-link" @click="loadOrders">Thử lại</button></p>
+              <div v-else-if="!recent.length" class="customer26-inline-empty"><Package :size="27"/><span>Chưa có đơn hàng.</span><RouterLink to="/products" class="purchase-text-link">Mua sắm ngay</RouterLink></div>
+              <RouterLink v-for="o in recent" :key="o.id" :to="{name:'orders',query:{order:o.id}}" class="customer26-recent"><span class="customer26-recent-icon"><Package :size="20"/></span><div><strong>#{{o.id}}</strong><small>{{o.dateLabel}}</small></div><span class="customer26-status" :data-status="o.statusKey">{{o.status}}</span><strong>{{formatMoney(o.total)}}</strong></RouterLink>
+            </section>
+            <section class="purchase-panel">
+              <div class="customer26-section-heading"><div><h2>Món dành cho bạn</h2><p>{{wishes.length?'Gợi ý theo danh mục bạn yêu thích.':'Khám phá các sản phẩm nổi bật tại DOP Mart.'}}</p></div><RouterLink to="/products" class="purchase-text-link">Xem cửa hàng <ArrowRight :size="16"/></RouterLink></div>
+              <p v-if="catalogLoading">Đang tải sản phẩm…</p><p v-else-if="catalogError" class="customer26-error">Chưa tải được gợi ý. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-else class="product-grid customer26-grid"><ProductGrid :items="suggestions" empty-message="Chưa có gợi ý phù hợp." @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/></div>
+            </section>
+          </template>
+          <section v-else-if="tab==='wishlist'" class="purchase-panel">
+            <div class="customer26-section-heading"><div><h2>Danh sách đã lưu</h2><p>{{commerce.wishlist.length}} sản phẩm yêu thích · thêm vào giỏ bất cứ lúc nào.</p></div><Heart :size="25" class="customer26-accent"/></div>
+            <div v-if="commerce.wishlist.length" class="customer26-search-row"><label class="customer26-search"><Search :size="18"/><input v-model="search" aria-label="Tìm sản phẩm yêu thích" placeholder="Tìm món yêu thích..."/></label><select v-model="sort" class="checkout-input" aria-label="Sắp xếp yêu thích"><option value="saved">Lưu gần nhất</option><option value="price-asc">Giá thấp đến cao</option><option value="price-desc">Giá cao đến thấp</option></select></div>
+            <p v-if="catalogLoading">Đang tải sản phẩm…</p>
+            <div v-else-if="catalogError" class="purchase-empty"><AlertCircle :size="30"/><p>Chưa tải được sản phẩm.</p><button class="purchase-btn purchase-btn-outline" @click="loadProducts">Thử lại</button></div>
+            <div v-else-if="!filteredWishes.length" class="purchase-empty"><Heart :size="44"/><h2>{{wishes.length?'Không tìm thấy món phù hợp':'Chưa có món yêu thích'}}</h2><p>{{wishes.length?'Thử tìm với từ khóa khác.':'Bấm trái tim trên sản phẩm để lưu lại cho lần sau.'}}</p><button v-if="wishes.length" class="purchase-btn purchase-btn-outline" @click="search=''">Xóa từ khóa</button><RouterLink v-else to="/products" class="purchase-btn purchase-btn-primary">Khám phá sản phẩm <ArrowRight :size="17"/></RouterLink></div>
+            <div v-else class="product-grid customer26-grid"><ProductGrid :items="filteredWishes" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/></div>
+            <p v-if="!catalogLoading&&!catalogError&&commerce.wishlist.length>wishes.length" class="purchase-note">Một số sản phẩm đã lưu không còn trong danh mục hiện tại.</p>
+          </section>
+          <section v-else-if="tab==='addresses'" class="purchase-panel">
+            <div class="customer26-section-heading"><div><h2>Địa chỉ nhận hàng</h2><p>Lưu thông tin văn phòng hoặc nơi nhận hàng thường dùng.</p></div><button v-if="!showAddressForm" class="purchase-btn purchase-btn-primary" @click="openAddress()"><Plus :size="17"/> Thêm địa chỉ</button></div>
+            <p v-if="addressLoading">Đang tải địa chỉ…</p><p v-if="addressError" class="customer26-error">{{addressError}} <button v-if="customer.remote" class="purchase-text-link" @click="loadAddresses">Thử lại</button></p>
+            <div v-for="a in auth.addresses" :key="a.id" class="customer26-address"><MapPin :size="23"/><div><div class="customer26-address-title"><strong>{{a.label}}</strong><span v-if="a.isDefault" class="customer26-status" data-status="delivered">Mặc định</span></div><p v-if="a.recipient||a.phone">{{[a.recipient,a.phone].filter(Boolean).join(' · ')}}</p><p>{{a.detail}}</p><div class="customer26-address-actions"><button v-if="!customer.remote&&!a.isDefault" class="purchase-text-link" :disabled="busy" @click="actions.setDefaultAddress(a.id)">Đặt mặc định</button><button class="purchase-text-link" :disabled="busy" @click="openAddress(a)">Chỉnh sửa</button><button class="purchase-text-link" :disabled="busy" @click="confirmDelete=a.id">Xóa</button></div><div v-if="confirmDelete===a.id" class="customer26-confirm"><span>Xóa địa chỉ này?</span><button class="purchase-btn purchase-btn-primary" :disabled="busy" @click="removeAddress(a.id)">Xác nhận</button><button class="purchase-btn purchase-btn-outline" @click="confirmDelete=''">Hủy</button></div></div></div>
+            <div v-if="!auth.addresses.length&&!addressLoading&&!showAddressForm" class="customer26-inline-empty"><MapPin :size="27"/><span>Chưa lưu địa chỉ nào.</span></div>
+            <form v-if="showAddressForm" class="customer26-form" @submit.prevent="saveAddress">
+              <h3>{{editing?'Chỉnh sửa địa chỉ':'Thêm địa chỉ mới'}}</h3><div class="customer26-fields">
+                <label v-if="!customer.remote">Tên địa chỉ<input class="checkout-input" v-model="address.label" maxlength="100" placeholder="Ví dụ: Văn phòng"/></label>
+                <label>Người nhận<input class="checkout-input" v-model="address.name" autocomplete="name" required maxlength="200"/></label>
+                <label>Điện thoại<input class="checkout-input" v-model="address.phone" autocomplete="tel" type="tel" required maxlength="30"/></label>
+                <label class="full">Địa chỉ chi tiết<textarea class="checkout-input" v-model="address.street" autocomplete="street-address" rows="3" required maxlength="500"/></label>
+              </div><p v-if="formError" class="customer26-error" role="alert">{{formError}}</p><div class="customer26-form-actions"><button class="purchase-btn purchase-btn-primary" :disabled="busy">{{busy?'Đang lưu…':'Lưu địa chỉ'}}</button><button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="closeAddress">Hủy</button></div>
+            </form>
+          </section>
+          <section v-else-if="tab==='profile'" class="purchase-panel">
+            <div class="customer26-section-heading"><div><h2>Hồ sơ của bạn</h2><p>Thông tin dùng để liên hệ và nhận hàng.</p></div><UserRound :size="25" class="customer26-accent"/></div>
+            <form class="customer26-form" @submit.prevent="saveProfile"><div class="customer26-fields"><label>Họ và tên<input class="checkout-input" v-model="draft.name" autocomplete="name" required maxlength="200"/></label><label>Điện thoại<input class="checkout-input" v-model="draft.phone" type="tel" autocomplete="tel" maxlength="30"/></label><label>Email<input class="checkout-input" v-model="draft.email" type="email" autocomplete="email" :readonly="customer.remote"/></label><label v-if="!customer.remote">Ngày sinh<input class="checkout-input" v-model="draft.dob" placeholder="DD/MM/YYYY" autocomplete="bday"/></label></div><p v-if="profileError" class="customer26-error" role="alert">{{profileError}}</p><p v-if="profileNotice" class="customer26-success" role="status"><Check :size="18"/> {{profileNotice}}</p><div class="customer26-form-actions"><button type="submit" class="purchase-btn purchase-btn-primary" :disabled="busy">{{busy?'Đang lưu…':'Lưu thay đổi'}}</button></div></form>
+          </section>
+          <section v-else-if="tab==='payments'" class="purchase-panel"><div class="customer26-section-heading"><div><h2>Thanh toán</h2><p>Phương thức hiện có tại cửa hàng.</p></div></div><div class="customer26-address"><Banknote :size="28"/><div><strong>Thanh toán khi nhận hàng (COD)</strong><p>Thanh toán cho đơn hàng khi nhận sản phẩm. Không cần lưu thông tin thẻ.</p></div></div></section>
+          <section v-else-if="tab==='settings'" class="purchase-panel"><div class="customer26-section-heading"><h2>Cài đặt</h2></div><label class="customer26-setting"><input type="checkbox" v-model="auth.offers"/> Nhận thông báo ưu đãi mỗi tuần</label><p class="customer26-muted">Tùy chọn lưu trên thiết bị trong chế độ demo; chưa gửi thông báo thật.</p></section>
+          <section v-else class="purchase-panel"><div class="customer26-section-heading"><h2>Thông báo</h2><Bell :size="24"/></div><p v-if="!activeOrders.length" class="customer26-muted">Chưa có cập nhật đơn hàng.</p><RouterLink v-for="o in activeOrders" :key="o.id" :to="{name:'orders',query:{order:o.id}}" class="customer26-recent"><Package :size="20"/><div><strong>#{{o.id}}</strong><small>{{o.status}}</small></div><ChevronRight :size="16"/></RouterLink></section>
+        </div>
+      </div>
+      <p v-if="!customer.remote" class="customer26-demo">Chế độ demo · dữ liệu chỉ lưu trên thiết bị này.</p>
+    </div>
+  </main>
+</template>

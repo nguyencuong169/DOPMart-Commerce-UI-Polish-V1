@@ -149,7 +149,6 @@ export const actions={
   choosePayment(id:string){auth.payment=id;localStorage.setItem('dop_v2_pay',id);},
   saveProfileModal(name?:string,phone?:string,email?:string,dob?:string){Object.assign(auth.profile,{name:name||auth.profile.name,phone:phone||auth.profile.phone,email:email||auth.profile.email,dob:dob||auth.profile.dob});closeModal();},
   saveNewAddress(label?:string,detail?:string){if(!label||!detail)return;auth.addresses.push({id:crypto.randomUUID(),label,detail,type:'home',isDefault:false});localStorage.setItem('dop_v2_addr',JSON.stringify(auth.addresses));closeModal();},
-  async rebuyOrder(id:string){const order=orderState.orders.find(o=>o.id===id);if(!order)return;for(const item of order.items)await addToCart(item.id,item.qty);switchView('cart');},
 };
 export function initializeStorefront(){
   if(!customer.remote){const stored=load<CartItem[]>('dop_v2_cart',[]);commerce.cart=Array.isArray(stored)?stored.filter(i=>i.qty>0&&PRODUCTS.some(p=>p.id===i.id)):[];const w=load<string[]>('dop_v2_wish',[]);commerce.wishlist=Array.isArray(w)?w:[];}

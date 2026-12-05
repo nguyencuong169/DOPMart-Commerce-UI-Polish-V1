@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router';
 import { ArrowLeft, ArrowRight, Banknote, Check, Clock3, MapPin, ShoppingBag, Ticket, LockKeyhole, AlertCircle } from '@lucide/vue';
 import * as customer from '../services/customer';
 import { actions, checkoutDefaults, reloadRemoteCart } from '../runtime/storefront';
+import { auth } from '../stores/auth';
 import { commerce, checkoutState } from '../stores/commerce';
 import { getProductArtwork } from '../utils/productArtwork';
 import { formatMoney } from '../utils/formatMoney';
@@ -23,7 +24,7 @@ const voucher=ref(checkoutState.coupon?.code||'');
 const serverQuote=ref<customer.Quote|null>(null);
 const quoteBusy=ref(false), quoteFailure=ref(''), failure=ref(''), addressFailure=ref(''), submitting=ref(false);
 let key=crypto.randomUUID(), quoteSequence=0;
-const savedAddresses=ref<{id:string;recipient:string;phone:string;address:string}[]>([]);
+const savedAddresses=ref<{id:string;recipient:string;phone:string;address:string}[]>(customer.remote?[]:auth.addresses.map(a=>({id:a.id,recipient:a.recipient||auth.profile.name,phone:a.phone||auth.profile.phone,address:a.detail})));
 const addressId=ref('');
 const signature=computed(()=>JSON.stringify(selected.value.map(i=>[i.id,i.qty,i.product.price,commerce.cart.find(x=>x.id===i.id)?.qty,i.stock])));
 const totalAmount=computed(()=>customer.remote?(serverQuote.value?.total??totals.value.subtotal):totals.value.grandTotal);
@@ -98,7 +99,7 @@ async function submit(){
         <form id="checkout-order-form" class="purchase-column" novalidate @submit.prevent="submit">
           <section class="purchase-panel">
             <div class="purchase-panel-heading checkout25-heading"><MapPin :size="23" aria-hidden="true"/><div><h2>Thông tin giao hàng</h2><p>Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.</p></div></div>
-            <div v-if="customer.remote && savedAddresses.length" class="checkout25-field">
+            <div v-if="savedAddresses.length" class="checkout25-field">
               <label for="checkout-saved">Địa chỉ đã lưu</label>
               <select class="checkout-select" id="checkout-saved" v-model="addressId" :disabled="submitting" @change="chooseAddress"><option value="">Nhập địa chỉ mới</option><option v-for="a in savedAddresses" :key="a.id" :value="a.id">{{a.address}}</option></select>
             </div>

@@ -2,9 +2,19 @@
 import * as customer from '../services/customer';
 import { reloadRemoteCart, reloadRemoteWishlist, actions } from '../runtime/storefront';
 import { ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { auth, signInDemo } from '../stores/auth';
 import { Eye, EyeOff, ShoppingBasket, HeartHandshake, ArrowRight } from '@lucide/vue';
 const isReg=ref(false), visible=ref(false), name=ref(''), contact=ref(''), password=ref(''), failure=ref('');
+const route=useRoute(), router=useRouter();
+function finishLogin(){
+  const redirect=route.query.redirect;
+  if(typeof redirect==='string' && redirect.startsWith('/') && !redirect.startsWith('//')){
+    const target=router.resolve(redirect);
+    if(['account','orders','checkout'].includes(String(target.name))){void router.replace(target.fullPath);return;}
+  }
+  actions.switchView('account');
+}
 async function submit(){
   failure.value='';
   if(!contact.value.trim() || password.value.length<6 || (isReg.value&&!name.value.trim())) { failure.value='Vui lòng nhập thông tin và mật khẩu tối thiểu 6 ký tự.'; return; }
@@ -16,12 +26,13 @@ async function submit(){
       const profile=await customer.request<{name:string;email:string;phone:string|null}>('/commerce/profile');
       Object.assign(auth.profile,{name:profile.name,email:profile.email,phone:profile.phone||''});
       auth.signedIn=true;
-      await Promise.all([reloadRemoteCart(),reloadRemoteWishlist()]);
-      password.value='';actions.switchView('account');
+      const results=await Promise.allSettled([reloadRemoteCart(),reloadRemoteWishlist()]);
+      if(results.some(x=>x.status==='rejected'))actions.showToast('Đã đăng nhập; một số dữ liệu mua sắm chưa tải được.');
+      password.value='';finishLogin();
     }catch(e){failure.value='Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại. ';}finally{customer.busy.value=false;}
     return;
   }
-  signInDemo(contact.value,isReg.value?name.value:undefined);password.value='';actions.switchView('account');
+  signInDemo(contact.value,isReg.value?name.value:undefined);password.value='';finishLogin();
 }
 function changeMode(){isReg.value=!isReg.value;failure.value='';password.value='';}
 </script>
