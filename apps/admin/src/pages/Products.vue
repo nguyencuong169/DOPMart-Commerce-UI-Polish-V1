@@ -557,6 +557,13 @@ onMounted(async () => {
                       :src="getProductImageSrc(p)"
                       :alt="p.name"
                     />
+                    <span class="img-popup">
+                      <img
+                        :src="getProductImageSrc(p)"
+                        :alt="p.name"
+                        aria-hidden="true"
+                      />
+                    </span>
                   </div>
                   <div>
                     <div class="prod-name">{{ p.name }}</div>
@@ -648,6 +655,13 @@ onMounted(async () => {
                   :src="getProductImageSrc(p)"
                   :alt="p.name"
                 />
+                <span class="img-popup">
+                  <img
+                    :src="getProductImageSrc(p)"
+                    :alt="p.name"
+                    aria-hidden="true"
+                  />
+                </span>
               </div>
               <div>
                 <div class="prod-name">{{ p.name }}</div>
@@ -1147,14 +1161,56 @@ tbody tr:hover td {
   justify-content: center;
   overflow: hidden;
   flex-shrink: 0;
+  position: relative;
 }
 .prod-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
   user-drag: none;
   -webkit-user-drag: none;
+  transition: transform 0.2s ease-out;
+}
+.img-popup {
+  display: none;
+  position: absolute;
+  top: -4px;
+  left: calc(100% + 12px);
+  width: 148px;
+  height: 148px;
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--line-neon-border);
+  background: var(--surface-raised);
+  box-shadow: var(--component-drawer-shadow);
+  overflow: hidden;
+  z-index: 20;
+  pointer-events: none;
+  animation: imgPopIn 0.16s ease-out;
+}
+.img-popup img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+@keyframes imgPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .prod-thumb:hover img {
+    transform: scale(1.05);
+  }
+  .prod-thumb:hover .img-popup {
+    display: block;
+  }
 }
 .prod-name {
   font-size: var(--fs-md);
@@ -1437,6 +1493,7 @@ tbody tr:hover td {
 }
 .detail-hero-img img {
   width: 100%;
+  max-width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
@@ -1535,9 +1592,8 @@ tbody tr:hover td {
 
   #rpDetailView .detail-hero-img {
     order: 2;
-    flex: 1 1 auto;
+    flex: 1 1 0px;
     min-height: 190px;
-    height: auto;
     margin-top: 2px;
   }
 
@@ -1739,6 +1795,7 @@ tbody tr:hover td {
   font-weight: 800;
   color: var(--text-ink);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .px-8 {
   padding: 0 8px;
@@ -1778,9 +1835,8 @@ tbody tr:hover td {
 
   #rpDetailView .detail-hero-img {
     order: 2;
-    flex: 1 1 auto;
+    flex: 1 1 0px;
     min-height: var(--component-hero-height-desktop);
-    height: auto;
     margin-top: 2px;
   }
 
@@ -1799,23 +1855,22 @@ tbody tr:hover td {
 
   #rpFormView .upload-field-bottom {
     order: 2;
-    flex: 1 1 auto;
+    flex: 1 1 0px;
     min-height: 165px;
     display: flex;
     flex-direction: column;
   }
 
   #rpFormView .upload-field-bottom .upload-box {
-    flex: 1 1 auto;
+    flex: 1 1 0px;
     align-items: stretch;
     flex-direction: column;
   }
 
   #rpFormView .upload-field-bottom .upload-preview {
     width: 100%;
-    flex: 1 1 auto;
+    flex: 1 1 0px;
     min-height: 120px;
-    height: auto;
   }
 
   #rpFormView > div:last-child {

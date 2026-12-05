@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import { useRoute, RouterLink } from "vue-router";
 import { adminRequest, staff } from "../auth";
@@ -15,6 +15,69 @@ import PosStatusTag from "../components/common/PosStatusTag.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { ProductSkuItem } from "../types/admin";
+import colaBottleImg from "../assets/products/cola-bottle.webp";
+import laysImg from "../assets/products/lays.webp";
+import chocopieImg from "../assets/products/classic44.webp";
+import waterImg from "../assets/products/water.webp";
+import noodleImg from "../assets/products/noodle.webp";
+import peanutsImg from "../assets/products/peanuts.webp";
+import chinsuImg from "../assets/products/chinsu.webp";
+import modernImg from "../assets/products/modern.webp";
+import redbullImg from "../assets/products/redbull.webp";
+import spicyImg from "../assets/products/spicy.webp";
+import stingImg from "../assets/products/sting.webp";
+import comboOfficeImg from "../assets/products/deals/office.webp";
+import comboEnergyImg from "../assets/products/deals/energy.webp";
+import comboNoodleImg from "../assets/products/deals/noodles.webp";
+
+const PRODUCT_IMG_MAP: Record<string, string> = {
+  coca: colaBottleImg,
+  cola: colaBottleImg,
+  lays: laysImg,
+  lay: laysImg,
+  choco: chocopieImg,
+  pie: chocopieImg,
+  lavie: waterImg,
+  "nước suối": waterImg,
+  noodle: noodleImg,
+  mì: noodleImg,
+  hảo: noodleImg,
+  peanuts: peanutsImg,
+  đậu: peanutsImg,
+  chinsu: chinsuImg,
+  c2: modernImg,
+  trà: modernImg,
+  redbull: redbullImg,
+  bò: redbullImg,
+  spicy: spicyImg,
+  cay: spicyImg,
+  sting: stingImg,
+  combo: comboOfficeImg,
+  teabreak: comboOfficeImg,
+  office: comboOfficeImg,
+  energy: comboEnergyImg,
+  noodles: comboNoodleImg,
+  "combo mì": comboNoodleImg,
+  "combo năng lượng": comboEnergyImg,
+};
+
+function getProductImageSrc(name: string): string {
+  const lower = name.toLowerCase();
+  for (const [key, img] of Object.entries(PRODUCT_IMG_MAP)) {
+    if (lower.includes(key)) return img;
+  }
+  return comboOfficeImg;
+}
+
+function getOrderProductItems(
+  products: string,
+): Array<{ name: string; img: string }> {
+  return products
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .map((name) => ({ name, img: getProductImageSrc(name) }));
+}
 
 const route = useRoute();
 const catalog = useAdmin();
@@ -27,6 +90,25 @@ const stats = ref<{
 } | null>(null);
 const error = ref("");
 const loading = ref(false);
+
+type RealOrder = {
+  id: string;
+  status: string;
+  total: number;
+  recipient: string;
+  createdAt: string;
+  items: { productId: string; quantity: number; unitPrice: number }[];
+};
+const realOrders = ref<RealOrder[]>([]);
+
+const realStatusToDashboard: Record<string, OrderStatus> = {
+  pending: "wait",
+  confirmed: "go",
+  shipping: "go",
+  completed: "done",
+  cancelled: "wait",
+};
+
 
 const activeTab = ref<string>("all");
 
@@ -68,17 +150,17 @@ function setPeriod(period: string): void {
 // Provide header actions for AdminShell
 provideHeaderActions([
   {
-    type: 'period-group',
-    periods: periods.map(p => ({ label: periodLabels.value[p], value: p })),
+    type: "period-group",
+    periods: periods.map((p) => ({ label: periodLabels.value[p], value: p })),
     activeValue: activePeriod.value,
-    onChange: setPeriod
+    onChange: setPeriod,
   },
   {
-    type: 'button',
+    type: "button",
     label: `+ Nhập kho ${urgentSkuCount.value} mã`,
-    variant: 'primary',
-    onClick: () => {}
-  }
+    variant: "primary",
+    onClick: () => {},
+  },
 ]);
 
 onMounted(async () => {
@@ -96,6 +178,13 @@ onMounted(async () => {
     error.value =
       error.value ||
       "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử lại.";
+  }
+  try {
+    realOrders.value = await adminRequest<RealOrder[]>("/orders");
+  } catch {
+    error.value =
+      error.value ||
+      "Không tải được danh sách đơn hàng. Kiểm tra kết nối và thử lại.";
   } finally {
     loading.value = false;
   }
@@ -115,6 +204,19 @@ const stockDelta = computed(() =>
 
 function formatVnd(amount: number): string {
   return money(amount);
+}
+
+function formatVndShort(amount: number): string {
+  const s = new Intl.NumberFormat("vi-VN").format(amount);
+  return `${s}đ`;
+}
+
+function weekdayLabel(iso: string): string {
+  const d = new Date(iso + "T00:00:00");
+  if (isNaN(d.getTime())) return iso;
+  const wd = d.getDay();
+  const labels = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+  return labels[wd];
 }
 
 function setBarHover(day: string, val: string, bills: string, note: string) {
@@ -137,56 +239,104 @@ function setTab(tab: string) {
   activeTab.value = tab;
 }
 
+// Bar chart data from real orders grouped by day (7 days)
+const barDays = computed(() => {
+  const byDay = new Map<string, { total: number; count: number }>();
+  realOrders.value.forEach((o) => {
+    const key = o.createdAt.slice(0, 10);
+    if (!byDay.has(key)) byDay.set(key, { total: 0, count: 0 });
+    const e = byDay.get(key)!;
+    e.total += o.total;
+    e.count++;
+  });
+  const days = [...byDay.entries()]
+    .map(([key, v]) => ({ key, ...v }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 7);
+  const maxTotal = Math.max(...days.map((d) => d.total), 1);
+  return days.map((d, i) => ({
+    key: d.key,
+    day: weekdayLabel(d.key),
+    val: formatVndShort(d.total),
+    valNum: d.total,
+    bills: `${d.count} đơn`,
+    note: i === 0 ? "Cao điểm nhất tuần" : "Doanh thu ổn định",
+    height: 44 + (d.total / maxTotal) * 60,
+    isPeak: i === 0,
+  }));
+});
+
+const barX = (i: number) => 34 + i * 54;
+const barY = (h: number) => 84 - (h - 44);
+
+// Donut segments from catalog categories (6 design categories)
+const categoryMap: Record<
+  string,
+  { label: string; color: string; order: number }
+> = {
+  drinks: { label: "Đồ uống", color: "var(--cat-drink)", order: 0 },
+  snacks: { label: "Snack", color: "var(--cat-snack)", order: 1 },
+  noodles: { label: "Mì & ăn liền", color: "var(--cat-noodle)", order: 2 },
+  candy: { label: "Bánh kẹo", color: "var(--cat-sweet)", order: 3 },
+  dry: { label: "Đồ khô", color: "var(--cat-dry)", order: 4 },
+  combo: { label: "Combo", color: "var(--cat-combo)", order: 5 },
+};
+
+const donutSegs = computed(() => {
+  const counts: Record<string, number> = {};
+  catalog.products.forEach((p) => {
+    if (categoryMap[p.category]) {
+      counts[p.category] = (counts[p.category] || 0) + 1;
+    }
+  });
+  const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
+  const C = 2 * Math.PI * 68;
+  let offset = 0;
+  return Object.entries(categoryMap)
+    .filter(([k]) => counts[k])
+    .sort((a, b) => a[1].order - b[1].order)
+    .map(([k, m]) => {
+      const cnt = counts[k];
+      const pct = Math.round((cnt / total) * 100);
+      const dash = (pct / 100) * C;
+      const gap = C - dash;
+      const seg = {
+        cat: m.label,
+        pct: `${pct}%`,
+        color: m.color,
+        dash,
+        gap,
+        offset: -offset,
+      };
+      offset += dash;
+      return seg;
+    });
+});
+
+const allRealOrders = computed(() =>
+  realOrders.value.map((o) => {
+    const status = realStatusToDashboard[o.status] || "wait";
+    const prodNames = o.items
+      .map((i) => {
+        const p = catalog.products.find((pp) => pp.id === i.productId);
+        return p ? p.name : i.productId;
+      })
+      .join(", ");
+    return {
+      id: o.id,
+      customer: o.recipient || "Khách lẻ",
+      products: prodNames || "Sản phẩm",
+      total: o.total,
+      status,
+      statusLabel: statusLabelMap.value[status],
+    };
+  }),
+);
+
 const filteredOrders = computed(() => {
-  const allOrders = [
-    {
-      id: "#DM1082",
-      customer: "Minh Anh",
-      products: "Coca-Cola, Lay's",
-      total: 33000,
-      status: "done" as const,
-      statusLabel: "Đã giao",
-      search: "#dm1082 minh anh coca-cola lay's đã giao",
-    },
-    {
-      id: "#DM1081",
-      customer: "Hữu Phát",
-      products: "Choco Pie, Lavie",
-      total: 52000,
-      status: "go" as const,
-      statusLabel: "Đang giao",
-      search: "#dm1081 hữu phát choco pie lavie đang giao",
-    },
-    {
-      id: "#DM1080",
-      customer: "Lan Hương",
-      products: "Bánh Choco Pie, Mì Hảo Hảo",
-      total: 89000,
-      status: "wait" as const,
-      statusLabel: "Chờ duyệt",
-      search: "#dm1080 lan hương choco pie mì hảo hảo chờ duyệt",
-    },
-    {
-      id: "#DM1079",
-      customer: "Trung Kiên",
-      products: "Trà Ô Long C2, Snack Lay's",
-      total: 26000,
-      status: "done" as const,
-      statusLabel: "Đã giao",
-      search: "#dm1079 trung kiên trà ô long snack lay's đã giao",
-    },
-    {
-      id: "#DM1078",
-      customer: "Mai Thuý",
-      products: "Nước Suối Lavie, Combo Teabreak",
-      total: 95000,
-      status: "go" as const,
-      statusLabel: "Đang giao",
-      search: "#dm1078 mai thuý nước suối combo teabreak đang giao",
-    },
-  ];
-  if (activeTab.value === "all") return allOrders;
-  return allOrders.filter((o) => o.status === activeTab.value);
+  const list = allRealOrders.value;
+  if (activeTab.value === "all") return list.slice(0, 5);
+  return list.filter((o) => o.status === activeTab.value).slice(0, 5);
 });
 
 const lowStockProducts = computed(() =>
@@ -292,7 +442,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         <PosPanelHead
           title="[DOANH_THU_7_NGAY]"
           subtitle="Rê chuột hoặc chạm từng cột để xem chi tiết ngày"
-          tagLabel="CN • 14.900.000đ"
+          :tagLabel="`CN • ${barDays[0]?.val || '14.900.000đ'}`"
           tagTone="neon"
         />
 
@@ -351,218 +501,38 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           />
 
           <g
+                      <g
+            v-for="(b, i) in barDays"
+            :key="b.key"
             class="bar-col-group"
-            data-day="Thứ 2"
-            data-val="7.200.000đ"
-            data-bills="52 đơn"
-            data-note="Ngày đầu tuần, ổn định"
-            @mouseenter="
-              setBarHover(
-                'Thứ 2',
-                '7.200.000đ',
-                '52 đơn',
-                'Ngày đầu tuần, ổn định',
-              )
-            "
+            :class="{ active: b.isPeak }"
+            :data-day="b.day"
+            :data-val="b.val"
+            :data-bills="b.bills"
+            :data-note="b.note"
+            @mouseenter="setBarHover(b.day, b.val, b.bills, b.note)"
             @mouseleave="clearBarHover"
           >
             <rect
-              x="34"
-              y="84"
+              :x="barX(i)"
+              :y="barY(b.height)"
               width="32"
-              height="44"
+              :height="b.height"
               rx="4"
-              fill="url(#posBarNeon)"
-              stroke="#4ADE80"
-              stroke-width="1.2"
+              :fill="b.isPeak ? 'url(#posBarPeak)' : 'url(#posBarNeon)'"
+              :stroke="b.isPeak ? '#FBBF24' : '#4ADE80'"
+              :stroke-width="b.isPeak ? 1.5 : 1.2"
             />
-            <text class="val-txt" x="50" y="77" text-anchor="middle">7.2</text>
-            <text x="50" y="147" text-anchor="middle">T2</text>
-          </g>
-
-          <g
-            class="bar-col-group"
-            data-day="Thứ 3"
-            data-val="8.800.000đ"
-            data-bills="64 đơn"
-            data-note="Tăng nhẹ nhờ combo trưa"
-            @mouseenter="
-              setBarHover(
-                'Thứ 3',
-                '8.800.000đ',
-                '64 đơn',
-                'Tăng nhẹ nhờ combo trưa',
-              )
-            "
-            @mouseleave="clearBarHover"
-          >
-            <rect
-              x="88"
-              y="72"
-              width="32"
-              height="56"
-              rx="4"
-              fill="url(#posBarNeon)"
-              stroke="#4ADE80"
-              stroke-width="1.2"
-            />
-            <text class="val-txt" x="104" y="65" text-anchor="middle">8.8</text>
-            <text x="104" y="147" text-anchor="middle">T3</text>
-          </g>
-
-          <g
-            class="bar-col-group"
-            data-day="Thứ 4"
-            data-val="6.400.000đ"
-            data-bills="47 đơn"
-            data-note="Thấp nhất tuần, ít đơn giao"
-            @mouseenter="
-              setBarHover(
-                'Thứ 4',
-                '6.400.000đ',
-                '47 đơn',
-                'Thấp nhất tuần, ít đơn giao',
-              )
-            "
-            @mouseleave="clearBarHover"
-          >
-            <rect
-              x="142"
-              y="90"
-              width="32"
-              height="38"
-              rx="4"
-              fill="url(#posBarNeon)"
-              stroke="#4ADE80"
-              stroke-width="1.2"
-            />
-            <text class="val-txt" x="158" y="83" text-anchor="middle">6.4</text>
-            <text x="158" y="147" text-anchor="middle">T4</text>
-          </g>
-
-          <g
-            class="bar-col-group"
-            data-day="Thứ 5"
-            data-val="9.600.000đ"
-            data-bills="70 đơn"
-            data-note="Đồ uống & snack bán chạy"
-            @mouseenter="
-              setBarHover(
-                'Thứ 5',
-                '9.600.000đ',
-                '70 đơn',
-                'Đồ uống & snack bán chạy',
-              )
-            "
-            @mouseleave="clearBarHover"
-          >
-            <rect
-              x="196"
-              y="64"
-              width="32"
-              height="64"
-              rx="4"
-              fill="url(#posBarNeon)"
-              stroke="#4ADE80"
-              stroke-width="1.2"
-            />
-            <text class="val-txt" x="212" y="57" text-anchor="middle">9.6</text>
-            <text x="212" y="147" text-anchor="middle">T5</text>
-          </g>
-
-          <g
-            class="bar-col-group"
-            data-day="Thứ 6"
-            data-val="11.400.000đ"
-            data-bills="81 đơn"
-            data-note="Sức mua cuối tuần tăng tốt"
-            @mouseenter="
-              setBarHover(
-                'Thứ 6',
-                '11.400.000đ',
-                '81 đơn',
-                'Sức mua cuối tuần tăng tốt',
-              )
-            "
-            @mouseleave="clearBarHover"
-          >
-            <rect
-              x="250"
-              y="48"
-              width="32"
-              height="80"
-              rx="4"
-              fill="url(#posBarNeon)"
-              stroke="#4ADE80"
-              stroke-width="1.2"
-            />
-            <text class="val-txt" x="266" y="41" text-anchor="middle">
-              11.4
-            </text>
-            <text x="266" y="147" text-anchor="middle">T6</text>
-          </g>
-
-          <g
-            class="bar-col-group"
-            data-day="Thứ 7"
-            data-val="10.200.000đ"
-            data-bills="74 đơn"
-            data-note="Khách mua lẻ & teabreak"
-            @mouseenter="
-              setBarHover(
-                'Thứ 7',
-                '10.200.000đ',
-                '74 đơn',
-                'Khách mua lẻ & teabreak',
-              )
-            "
-            @mouseleave="clearBarHover"
-          >
-            <rect
-              x="304"
-              y="58"
-              width="32"
-              height="70"
-              rx="4"
-              fill="url(#posBarNeon)"
-              stroke="#4ADE80"
-              stroke-width="1.2"
-            />
-            <text class="val-txt" x="320" y="51" text-anchor="middle">
-              10.2
-            </text>
-            <text x="320" y="147" text-anchor="middle">T7</text>
-          </g>
-
-          <g
-            class="bar-col-group active"
-            data-day="Chủ nhật"
-            data-val="14.900.000đ"
-            data-bills="98 đơn"
-            data-note="Cao điểm nhất tuần (14,9 Tr)"
-          >
-            <rect
-              x="358"
-              y="24"
-              width="32"
-              height="104"
-              rx="4"
-              fill="url(#posBarPeak)"
-              stroke="#FBBF24"
-              stroke-width="1.5"
-            />
-            <text class="val-txt" x="374" y="17" text-anchor="middle">
-              14.9
-            </text>
-            <text x="374" y="147" text-anchor="middle">CN</text>
+            <text class="val-txt" :x="barX(i)+16" :y="barY(b.height)-7" text-anchor="middle">{{ b.val }}</text>
+            <text :x="barX(i)+16" :y="147" text-anchor="middle">{{ b.day }}</text>
           </g>
         </svg>
 
         <div class="bar-hover-readout">
           <span>
-            <b>{{ barHover?.day || "Chủ nhật" }}</b>:{' '}
-            <span>{{ barHover?.val || "14.900.000đ" }}</span> (
-            <span>{{ barHover?.bills || "98 đơn" }}</span>
+            <b>{{ barHover?.day || barDays[0]?.day || "Chủ nhật" }}</b>:{' '}
+            <span>{{ barHover?.val || barDays[0]?.val || "14.900.000đ" }}</span> (
+            <span>{{ barHover?.bills || barDays[0]?.bills || "98 đơn" }}</span>
             )
           </span>
           <span style="color: var(--text-dim)">{{
@@ -576,7 +546,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         <PosPanelHead
           title="[TY_TRONG_DANH_MUC]"
           subtitle="Biểu đồ 2/3 trái • Giải thích 1/3 phải"
-          tagLabel="ĐỒ UỐNG • 32%"
+          :tagLabel="`ĐỒ UỐNG • ${donutSegs[0]?.pct || '32%'}`"
           tagTone="neon"
         />
 
@@ -597,95 +567,22 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 stroke-width="20"
                 stroke-dasharray="4 3"
               />
-              <g transform="rotate(-90 90 90)">
+                            <g transform="rotate(-90 90 90)">
                 <circle
+                  v-for="s in donutSegs"
+                  :key="s.cat"
                   class="seg"
-                  data-cat="Đồ uống"
-                  data-pct="32%"
+                  :data-cat="s.cat"
+                  :data-pct="s.pct"
                   cx="90"
                   cy="90"
                   r="68"
                   fill="none"
-                  stroke="var(--cat-drink)"
+                  :stroke="s.color"
                   stroke-width="20"
-                  stroke-dasharray="136.7 290.5"
-                  stroke-dashoffset="0"
-                  @mouseenter="setDonutHover('Đồ uống', '32%')"
-                  @mouseleave="clearDonutHover"
-                />
-                <circle
-                  class="seg"
-                  data-cat="Snack"
-                  data-pct="24%"
-                  cx="90"
-                  cy="90"
-                  r="68"
-                  fill="none"
-                  stroke="var(--cat-snack)"
-                  stroke-width="20"
-                  stroke-dasharray="102.5 324.7"
-                  stroke-dashoffset="-136.7"
-                  @mouseenter="setDonutHover('Snack', '24%')"
-                  @mouseleave="clearDonutHover"
-                />
-                <circle
-                  class="seg"
-                  data-cat="Mì & ăn liền"
-                  data-pct="18%"
-                  cx="90"
-                  cy="90"
-                  r="68"
-                  fill="none"
-                  stroke="var(--cat-noodle)"
-                  stroke-width="20"
-                  stroke-dasharray="76.9 350.3"
-                  stroke-dashoffset="-239.2"
-                  @mouseenter="setDonutHover('Mì & ăn liền', '18%')"
-                  @mouseleave="clearDonutHover"
-                />
-                <circle
-                  class="seg"
-                  data-cat="Bánh kẹo"
-                  data-pct="14%"
-                  cx="90"
-                  cy="90"
-                  r="68"
-                  fill="none"
-                  stroke="var(--cat-sweet)"
-                  stroke-width="20"
-                  stroke-dasharray="59.8 367.4"
-                  stroke-dashoffset="-316.1"
-                  @mouseenter="setDonutHover('Bánh kẹo', '14%')"
-                  @mouseleave="clearDonutHover"
-                />
-                <circle
-                  class="seg"
-                  data-cat="Đồ khô"
-                  data-pct="8%"
-                  cx="90"
-                  cy="90"
-                  r="68"
-                  fill="none"
-                  stroke="var(--cat-dry)"
-                  stroke-width="20"
-                  stroke-dasharray="34.2 393.0"
-                  stroke-dashoffset="-375.9"
-                  @mouseenter="setDonutHover('Đồ khô', '8%')"
-                  @mouseleave="clearDonutHover"
-                />
-                <circle
-                  class="seg"
-                  data-cat="Combo"
-                  data-pct="4%"
-                  cx="90"
-                  cy="90"
-                  r="68"
-                  fill="none"
-                  stroke="var(--cat-combo)"
-                  stroke-width="20"
-                  stroke-dasharray="17.1 410.1"
-                  stroke-dashoffset="-410.1"
-                  @mouseenter="setDonutHover('Combo', '4%')"
+                  :stroke-dasharray="s.dash.toFixed(1) + ' ' + s.gap.toFixed(1)"
+                  :stroke-dashoffset="s.offset.toFixed(1)"
+                  @mouseenter="setDonutHover(s.cat, s.pct)"
                   @mouseleave="clearDonutHover"
                 />
               </g>
@@ -693,96 +590,30 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 
             <div class="donut-center-readout">
               <div class="donut-center-pct">
-                {{ donutHover?.pct || "32%" }}
+                {{ donutHover?.pct || donutSegs[0]?.pct || "32%" }}
               </div>
               <div class="donut-center-name">
-                {{ donutHover?.cat || "Đồ uống" }}
+                {{ donutHover?.cat || donutSegs[0]?.cat || "Đồ uống" }}
               </div>
-              <div class="donut-center-sub">6 NHÓM</div>
+              <div class="donut-center-sub">{{ donutSegs.length }} NHÓM</div>
             </div>
           </div>
 
-          <div class="cat-chip-grid">
+                    <div class="cat-chip-grid">
             <button
+              v-for="s in donutSegs"
+              :key="s.cat"
               type="button"
               class="cat-chip"
-              :class="{ active: donutHover?.cat === 'Đồ uống' }"
-              data-cat="Đồ uống"
-              data-pct="32%"
-              @mouseenter="setDonutHover('Đồ uống', '32%')"
+              :class="{ active: donutHover?.cat === s.cat }"
+              data-cat="s.cat"
+              data-pct="s.pct"
+              @mouseenter="setDonutHover(s.cat, s.pct)"
               @mouseleave="clearDonutHover"
             >
-              <span class="cat-dot" style="background: var(--cat-drink)"></span>
-              <span class="cat-chip-name">Đồ uống</span>
-              <span class="cat-chip-pct">32%</span>
-            </button>
-            <button
-              type="button"
-              class="cat-chip"
-              :class="{ active: donutHover?.cat === 'Snack' }"
-              data-cat="Snack"
-              data-pct="24%"
-              @mouseenter="setDonutHover('Snack', '24%')"
-              @mouseleave="clearDonutHover"
-            >
-              <span class="cat-dot" style="background: var(--cat-snack)"></span>
-              <span class="cat-chip-name">Snack</span>
-              <span class="cat-chip-pct">24%</span>
-            </button>
-            <button
-              type="button"
-              class="cat-chip"
-              :class="{ active: donutHover?.cat === 'Mì & ăn liền' }"
-              data-cat="Mì & ăn liền"
-              data-pct="18%"
-              @mouseenter="setDonutHover('Mì & ăn liền', '18%')"
-              @mouseleave="clearDonutHover"
-            >
-              <span
-                class="cat-dot"
-                style="background: var(--cat-noodle)"
-              ></span>
-              <span class="cat-chip-name">Mì ăn liền</span>
-              <span class="cat-chip-pct">18%</span>
-            </button>
-            <button
-              type="button"
-              class="cat-chip"
-              :class="{ active: donutHover?.cat === 'Bánh kẹo' }"
-              data-cat="Bánh kẹo"
-              data-pct="14%"
-              @mouseenter="setDonutHover('Bánh kẹo', '14%')"
-              @mouseleave="clearDonutHover"
-            >
-              <span class="cat-dot" style="background: var(--cat-sweet)"></span>
-              <span class="cat-chip-name">Bánh kẹo</span>
-              <span class="cat-chip-pct">14%</span>
-            </button>
-            <button
-              type="button"
-              class="cat-chip"
-              :class="{ active: donutHover?.cat === 'Đồ khô' }"
-              data-cat="Đồ khô"
-              data-pct="8%"
-              @mouseenter="setDonutHover('Đồ khô', '8%')"
-              @mouseleave="clearDonutHover"
-            >
-              <span class="cat-dot" style="background: var(--cat-dry)"></span>
-              <span class="cat-chip-name">Đồ khô</span>
-              <span class="cat-chip-pct">8%</span>
-            </button>
-            <button
-              type="button"
-              class="cat-chip"
-              :class="{ active: donutHover?.cat === 'Combo' }"
-              data-cat="Combo"
-              data-pct="4%"
-              @mouseenter="setDonutHover('Combo', '4%')"
-              @mouseleave="clearDonutHover"
-            >
-              <span class="cat-dot" style="background: var(--cat-combo)"></span>
-              <span class="cat-chip-name">Combo</span>
-              <span class="cat-chip-pct">4%</span>
+              <span class="cat-dot" :style="{ background: s.color }"></span>
+              <span class="cat-chip-name">{{ s.cat }}</span>
+              <span class="cat-chip-pct">{{ s.pct }}</span>
             </button>
           </div>
         </div>
@@ -790,7 +621,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
     </section>
 
     <!-- HÀNG 3: ĐƠN HÀNG GẦN ĐÂY & SẢN PHẨM / KHO HÀNG CẦN NHẬP -->
-    <section class="pos-bento-2">
+    <section class="pos-bento-2 pos-bento-grow">
       <div class="receipt-ticket" id="ordersSection">
         <PosPanelHead
           title="[DON_HANG_GAN_DAY]"
@@ -846,8 +677,17 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 <td style="white-space: nowrap">{{ o.customer }}</td>
                 <td>
                   <div class="prod-box">
-                    <div class="prod-thumb">
-                      <img width="44" height="44" :alt="o.products" />
+                    <div
+                      v-for="item in getOrderProductItems(o.products)"
+                      :key="item.name"
+                      class="prod-thumb"
+                    >
+                      <img
+                        width="44"
+                        height="44"
+                        :src="item.img"
+                        :alt="o.products"
+                      />
                     </div>
                     <div>
                       <div class="prod-title">{{ o.products }}</div>
@@ -884,7 +724,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         </div>
       </div>
 
-      <div class="receipt-ticket">
+      <div class="receipt-ticket" id="stockSection">
         <PosPanelHead
           title="[TON_KHO_CAN_NHAP]"
           subtitle="Danh sách sản phẩm cần nhập kho"
@@ -1492,6 +1332,12 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   .pos-table-wrap {
     display: none;
   }
+}
+
+.pos-bento-grow {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
 }
 
 @media (max-width: 480px) {

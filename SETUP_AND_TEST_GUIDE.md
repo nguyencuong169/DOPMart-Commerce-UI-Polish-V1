@@ -113,34 +113,58 @@ npx prisma db execute --stdin -- <<< "SELECT 1;"
 
 ---
 
-## 6. Seed dữ liệu mẫu
+## 6. Seed dữ liệu mẫu (đầy đủ test case)
 
-Chạy script seed đã có sẵn:
+Chạy script seed tổng hợp đã bao gồm toàn bộ dữ liệu test:
 
 ```powershell
 npm run db:seed
 ```
 
-Nếu cần seed thêm banner và promotion (dành cho trang chủ):
-
-```powershell
-npx tsx prisma/seed-home.ts
-```
+Seed này tạo:
+- **18 sản phẩm** (p1–p18) theo `apps/api/prisma/mockData.ts`
+- **7 danh mục** (drinks, snacks, noodles, candy, dry, combo, sale)
+- **18 inventory** với các trường hợp test:
+  - LOW stock (< 10): 3 sản phẩm (p1=1, p5=4, p7=7)
+  - OUT stock (= 0): 2 sản phẩm (p2, p4)
+  - NORMAL: 13 sản phẩm còn lại
+- **30 đơn hàng** rải 7 ngày (30/11–6/12) với 5 trạng thái: pending, confirmed, shipping, completed, cancelled
+- **14 khách hàng** (8 test + 6 demo)
+- **7 staff** với 6 vai trò (SUPER_ADMIN, STORE_MANAGER, PRODUCT_MANAGER, WAREHOUSE_STAFF, SALES_STAFF, STAFF)
+- **6 promotions** (DEMO10, DEMO20K, DEMOFREE + 3 demo khác)
+- **26 stock movements** (từ việc tạo đơn)
 
 Kiểm tra dữ liệu đã nhập:
 
 ```powershell
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT count(*) FROM products;"
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT count(*) FROM categories;"
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT count(*) FROM banners;"
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT count(*) FROM promotions;"
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT count(*) FROM orders;"
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT count(*) FROM customers;"
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT count(*) FROM staff;"
+```
+
+Nếu cần seed thêm banner và promotion riêng (dành cho trang chủ storefront):
+
+```powershell
+npx tsx prisma/seed-home.ts
 ```
 
 ---
 
-## 7. Tạo SUPER_ADMIN user
+## 7. Tài khoản đăng nhập
 
-Chạy script tạo admin (đọc `ADMIN_EMAIL` và `ADMIN_PASSWORD` từ `.env`):
+Seed tổng hợp (Bước 6) đã tạo sẵn **7 staff** với mật khẩu `DemoPass123!`:
+
+| Vai trò | Email | Mật khẩu |
+|---------|-------|----------|
+| SUPER_ADMIN | super_admin@demo.invalid | DemoPass123! |
+| STORE_MANAGER | store_manager@demo.invalid | DemoPass123! |
+| PRODUCT_MANAGER | product_manager@demo.invalid | DemoPass123! |
+| WAREHOUSE_STAFF | warehouse_staff@demo.invalid | DemoPass123! |
+| SALES_STAFF | sales_staff@demo.invalid | DemoPass123! |
+| STAFF | staff@demo.invalid | DemoPass123! |
+
+Nếu cần tạo thêm SUPER_ADMIN riêng (đọc `ADMIN_EMAIL`/`ADMIN_PASSWORD` từ `.env`):
 
 ```powershell
 npm run admin:create
@@ -293,12 +317,11 @@ Phản hồi mong đợi: HTTP 200 với HTML trang chủ.
 | 4 | `npm install` đã chạy tại root | `node_modules` tồn tại |
 | 5 | `npx prisma generate` thành công | `@prisma/client` sinh ra |
 | 6 | `npx prisma migrate dev --name init` thành công | Migration áp dụng, bảng đã tạo |
-| 7 | `npm run db:seed` thành công | Dữ liệu mẫu đã nhập |
-| 8 | `npx tsx prisma/seed-home.ts` (nếu cần banner/promo) | Banners, promotions có dữ liệu |
-| 9 | `npm run admin:create` thành công | SUPER_ADMIN đã tạo |
-| 10 | API server chạy và `/api/health` trả về 200 | `Invoke-WebRequest` thành công |
-| 11 | Admin site chạy và truy cập được | `http://localhost:5174` trả về 200 |
-| 12 | Storefront chạy và gọi API thành công | `http://localhost:5175` trả về 200 |
+| 7 | `npm run db:seed` thành công (tạo đủ 18 sản phẩm, 30 đơn hàng, 7 staff, 6 promo) | Data count khớp |
+| 8 | `npx tsx prisma/seed-home.ts` (nếu cần banner/promo trang chủ) | Banners, promotions có dữ liệu |
+| 9 | API server chạy và `/api/health` trả về 200 | `Invoke-WebRequest` thành công |
+| 10 | Admin site chạy và truy cập được | `http://localhost:5174` trả về 200 |
+| 11 | Storefront chạy và gọi API thành công | `http://localhost:5175` trả về 200 |
 
 ---
 
@@ -346,17 +369,15 @@ cd apps\api
 npx prisma generate
 npx prisma migrate dev --name init
 
-# 3. Seed
+# 3. Seed (tổng hợp: products, inventory scenarios, orders 7 ngày, customers, staff, promotions)
 npm run db:seed
+# Tùy chọn: seed-home.ts cho banner trang chủ storefront
 npx tsx prisma/seed-home.ts
 
-# 4. Tạo admin
-npm run admin:create
-
-# 5. Khởi động API (background)
+# 4. Khởi động API (background)
 Start-Process -FilePath "npm" -ArgumentList "run dev" -WorkingDirectory "D:\Template\DOPMart-Commerce-UI-Polish-V1\apps\api"
 
-# 6. Chờ API sẵn sàng sau đó khởi động Admin & Storefront
+# 5. Chờ API sẵn sàng sau đó khởi động Admin & Storefront
 cd apps\admin
 Start-Process -FilePath "npm" -ArgumentList "run dev"
 

@@ -13,7 +13,7 @@ export const useAdmin = defineStore("admin", () => {
       name: p.name,
       category: p.category,
       price: p.price,
-      stock: 45,
+      stock: p.stock ?? 45,
       target: 0,
       selling: true,
       sku: p.id,
@@ -52,7 +52,7 @@ export const useAdmin = defineStore("admin", () => {
       ]);
       products.value = p.map((x) => ({
         ...x,
-        stock: x.inventory?.quantity ?? 0,
+        stock: x.inventory?.quantity ?? PRODUCTS.find((mp) => mp.id === x.id)?.stock ?? 0,
       }));
       categories.value = c;
       error.value = "";

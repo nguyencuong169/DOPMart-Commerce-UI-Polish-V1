@@ -25,6 +25,7 @@ const emit = defineEmits<{
   <div
     v-if="isOpen"
     class="pos-drawer-backdrop"
+    :class="{ open: isOpen }"
     @click="emit('update:isOpen', false)"
   >
     <aside
@@ -33,6 +34,7 @@ const emit = defineEmits<{
       :class="`pos-drawer--${tone}`"
       role="dialog"
       aria-modal="true"
+      @click.stop
     >
       <div class="pos-panel-head">
         <h3 class="pos-panel-head-title">{{ title }}</h3>

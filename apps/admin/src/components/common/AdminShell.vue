@@ -48,9 +48,15 @@ const searchInputRef = ref<HTMLInputElement | null>(null);
 const { isMobile, isAutoRail, isCollapsedManual, isDrawerOpen, openDrawer, closeDrawer, toggleSidebar } =
   useResponsiveShell();
 
+const confirmDialogOpen = ref(false);
+const userMenuOpen = ref(false);
+
 useKeyboardShortcuts({
   onFocusSearch: () => searchInputRef.value?.focus(),
-  onEscape: () => closeDrawer()
+  onEscape: () => {
+    userMenuOpen.value = false;
+    closeDrawer();
+  }
 });
 
 watch(
@@ -88,9 +94,6 @@ function toggleSide() {
   if (isMobile) openDrawer();
   else toggleSidebar();
 }
-
-const confirmDialogOpen = ref(false);
-const userMenuOpen = ref(false);
 
 function toggleUserMenu() {
   userMenuOpen.value = !userMenuOpen.value;
@@ -240,17 +243,27 @@ onUnmounted(() => {
         <b>DOP Mart • Small Money, Big Happy</b>
         <span>Auto-Rail &amp; Drawer đồng bộ</span>
       </div>
-      <div class="pos-sidebar-user" :class="{ open: userMenuOpen }" @click="toggleUserMenu" ref="userTriggerRef">
-        <div class="pos-admin-avatar mono">{{ cashierName.charAt(0) }}</div>
-        <div class="pos-admin-meta">
-          <b>{{ cashierName }}</b>
-          <span class="mono">{{ cashierRole }}</span>
-        </div>
-        <span class="pos-caret mono">▾</span>
-      </div>
+      <div class="pos-user-wrap">
+        <button
+          type="button"
+          class="pos-sidebar-user"
+          :class="{ open: userMenuOpen }"
+          aria-haspopup="menu"
+          :aria-expanded="userMenuOpen"
+          aria-label="Mở menu tài khoản"
+          @click="toggleUserMenu"
+          ref="userTriggerRef"
+        >
+          <span class="pos-admin-avatar mono">{{ cashierName.charAt(0) }}</span>
+          <span class="pos-admin-meta">
+            <b>{{ cashierName }}</b>
+            <span class="mono">{{ cashierRole }}</span>
+          </span>
+          <span class="pos-caret mono">▾</span>
+        </button>
 
-      <!-- User dropdown menu -->
-      <div v-if="userMenuOpen" class="pos-user-menu" ref="userMenuRef">
+        <!-- User dropdown menu -->
+        <div v-if="userMenuOpen" class="pos-user-menu" ref="userMenuRef" role="menu">
         <div class="pos-user-menu-header">
           <div class="pos-admin-avatar mono">{{ cashierName.charAt(0) }}</div>
           <div class="pos-user-info">
@@ -259,7 +272,7 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="pos-user-menu-divider"></div>
-        <button type="button" class="pos-user-menu-item" @click="openAccountSettings">
+        <button type="button" class="pos-user-menu-item" role="menuitem" @click="openAccountSettings">
           <svg class="pos-user-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
             <circle cx="12" cy="7" r="4"></circle>
@@ -267,7 +280,7 @@ onUnmounted(() => {
           <span class="pos-user-menu-label">Tài khoản</span>
           <span class="pos-user-menu-badge mono">Soon</span>
         </button>
-        <button type="button" class="pos-user-menu-item" @click="openSettings">
+        <button type="button" class="pos-user-menu-item" role="menuitem" @click="openSettings">
           <svg class="pos-user-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 21.49a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -276,7 +289,7 @@ onUnmounted(() => {
           <span class="pos-user-menu-badge mono">Soon</span>
         </button>
         <div class="pos-user-menu-divider"></div>
-        <button type="button" class="pos-user-menu-item pos-user-menu-item--danger" @click="openLogout">
+        <button type="button" class="pos-user-menu-item pos-user-menu-item--danger" role="menuitem" @click="openLogout">
           <svg class="pos-user-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
             <polyline points="16 17 21 12 16 7"></polyline>
@@ -284,6 +297,7 @@ onUnmounted(() => {
           </svg>
           <span class="pos-user-menu-label">Đăng xuất</span>
         </button>
+        </div>
       </div>
     </aside>
 
@@ -388,12 +402,12 @@ onUnmounted(() => {
   <PosModalSheet
     v-model:is-open="confirmDialogOpen"
     title="Kết thúc phiên làm việc?"
-    width="340px"
+    width="440px"
     tone="coral"
     @confirm="confirmLogout"
   >
     <template #body>
-      <p class="pos-confirm-desc">Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?</p>
+      <p class="pos-confirm-desc" style="white-space: nowrap">Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?</p>
     </template>
   </PosModalSheet>
 </template>
@@ -449,6 +463,7 @@ onUnmounted(() => {
 .pos-sidebar--rail:not(:hover) .nav-label,
 .pos-sidebar--rail:not(:hover) .nav-badge,
 .pos-sidebar--rail:not(:hover) .pos-side-foot,
+.pos-sidebar--rail:not(:hover) .pos-user-wrap,
 .pos-sidebar--rail:not(:hover) .pos-sidebar-user {
   display: none;
 }
@@ -644,6 +659,11 @@ onUnmounted(() => {
 }
 
 /* Cashier profile moved to sidebar bottom (per design system) */
+.pos-user-wrap {
+  position: relative;
+  width: 100%;
+}
+
 .pos-sidebar-user {
   display: flex;
   align-items: center;
@@ -654,6 +674,25 @@ onUnmounted(() => {
   border: 1.5px dashed var(--line-bright);
   width: 100%;
   position: relative;
+  cursor: pointer;
+  z-index: 100;
+  font-family: var(--font-sans);
+  color: var(--text-ink);
+  text-align: left;
+  appearance: none;
+  outline: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.pos-sidebar-user:hover {
+  background: var(--surface-pill);
+  border-color: var(--line-neon);
+}
+.pos-sidebar-user:focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: 2px;
+}
+.pos-sidebar-user.open {
+  border-color: var(--neon);
 }
 
 .pos-admin-avatar {
@@ -709,19 +748,11 @@ onUnmounted(() => {
   border-color: var(--line-coral);
 }
 
-/* Cashier profile moved to sidebar bottom (per design system) */
-.pos-sidebar-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 11px;
-  border-radius: 10px;
+.pos-user-menu-item:focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: -2px;
   background: var(--surface-elev);
-  border: 1.5px dashed var(--line-bright);
-  width: 100%;
-  position: relative;
-  cursor: pointer;
-  z-index: 100;
+  color: var(--neon);
 }
 
 /* Sidebar user dropdown menu */

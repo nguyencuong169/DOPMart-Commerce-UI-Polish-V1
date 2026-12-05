@@ -29,7 +29,8 @@ import type { Product } from './types';
         isNew: true,
         isFeatured: true,
         artType: 'coca',
-        desc: 'Nước giải khát có ga Coca-Cola lon 330ml hương vị nguyên bản sảng khoái tức thì cho mỗi bữa ăn.'
+        desc: 'Nước giải khát có ga Coca-Cola lon 330ml hương vị nguyên bản sảng khoái tức thì cho mỗi bữa ăn.',
+        stock: 3,
       },
       {
         id: 'p2',
@@ -49,7 +50,8 @@ import type { Product } from './types';
         isNew: true,
         isFeatured: true,
         artType: 'lays',
-        desc: 'Snack khoai tây tự nhiên Lay’s Classic lát mỏng giòn rụm, vị mặn dịu thơm ngon.'
+        desc: 'Snack khoai tây tự nhiên Lay’s Classic lát mỏng giòn rụm, vị mặn dịu thơm ngon.',
+        stock: 2,
       },
       {
         id: 'p3',
@@ -89,7 +91,8 @@ import type { Product } from './types';
         isNew: true,
         isFeatured: true,
         artType: 'lavie',
-        desc: 'Nước khoáng thiên nhiên La Vie 500ml thanh mát, bổ sung 6 khoáng chất thiết yếu mỗi ngày.'
+        desc: 'Nước khoáng thiên nhiên La Vie 500ml thanh mát, bổ sung 6 khoáng chất thiết yếu mỗi ngày.',
+        stock: 0,
       },
       {
         id: 'p5',
@@ -109,7 +112,8 @@ import type { Product } from './types';
         isNew: false,
         isFeatured: true,
         artType: 'haohao',
-        desc: 'Mì ly Hảo Hảo hương vị tôm chua cay trứ danh, tiện lợi chỉ sau 3 phút.'
+        desc: 'Mì ly Hảo Hảo hương vị tôm chua cay trứ danh, tiện lợi chỉ sau 3 phút.',
+        stock: 5,
       },
       {
         id: 'p6',
@@ -129,7 +133,8 @@ import type { Product } from './types';
         isNew: false,
         isFeatured: true,
         artType: 'dryjar',
-        desc: 'Đậu phộng da cá giòn rụm vị cay đậm đà, thích hợp nhâm nhi cùng bạn bè.'
+        desc: 'Đậu phộng da cá giòn rụm vị cay đậm đà, thích hợp nhâm nhi cùng bạn bè.',
+        stock: 8,
       },
       {
         id: 'p7',

@@ -172,6 +172,26 @@
   --status-warning: var(--amber);
   --status-error: var(--coral);
   --status-info: var(--sky);
+
+  /* ── Component tokens ── */
+  /* Drawer (right panel) */
+  --component-drawer-width: 470px;
+  --component-drawer-shadow: -8px 0 24px var(--shadow-ambient), -4px 0 12px var(--shadow-direct);
+
+  /* Hero image (right-panel detail) */
+  --component-hero-height: 185px;
+  --component-hero-height-desktop: 190px;
+
+  /* Skeleton */
+  --component-skeleton-line-height: 10px;
+  --component-skeleton-block-height: 88px;
+
+  /* Chips / meters */
+  --component-chip-radius: var(--radius-md);     /* 8px */
+  --component-meter-radius: var(--radius-sm);    /* 6px */
+
+  /* Mobile drawer */
+  --component-mobile-drawer-radius: var(--radius-2xl);
 }
 
 /* ── Semantics: light ── */
@@ -197,23 +217,3 @@
   --status-error: var(--coral);
   --status-info: var(--sky);
 }
-
-/* ── Component tokens ── */
-/* Drawer (right panel) */
---component-drawer-width: 470px;
---component-drawer-shadow: -8px 0 24px var(--shadow-ambient), -4px 0 12px var(--shadow-direct);
-
-/* Hero image (right-panel detail) */
---component-hero-height: 185px;
---component-hero-height-desktop: 190px;
-
-/* Skeleton */
---component-skeleton-line-height: 10px;
---component-skeleton-block-height: 88px;
-
-/* Chips / meters */
---component-chip-radius: var(--radius-md);     /* 8px */
---component-meter-radius: var(--radius-sm);    /* 6px */
-
-/* Mobile drawer */
---component-mobile-drawer-radius: var(--radius-2xl);
