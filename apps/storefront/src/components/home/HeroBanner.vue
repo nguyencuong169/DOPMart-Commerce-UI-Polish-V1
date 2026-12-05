@@ -5,11 +5,9 @@ import { actions } from '../../runtime/storefront';
 import { catalog, resetCatalog } from '../../stores/catalog';
 import { createHeroAutoplay } from '../../utils/heroAutoplay';
 import snackArtwork from '../../assets/banner/premium-snack.webp';
-import noodlesArtwork from '../../assets/banner/premium-noodles-v2.webp';
+import noodlesArtwork from '../../assets/banner/premium-noodles-v3.webp';
 import drinksArtwork from '../../assets/banner/premium-drinks-v2.webp';
 import ingredientAtlas from '../../assets/banner/premium-ingredient-atlas.webp';
-import noodleRibbon from '../../assets/banner/premium-noodle-ribbon.webp';
-import noodleForeground from '../../assets/banner/premium-noodle-foreground.webp';
 import iceArc from '../../assets/banner/premium-ice-arc.webp';
 import crystalIce from '../../assets/banner/premium-crystal-ice.webp';
 
@@ -32,8 +30,8 @@ const noodlePieces = [
   { sprite: 5, x: 28, y: 1, size: 11, tilt: -26, duration: 4.5, delay: -2.3 },
   { sprite: 6, x: 82, y: 6, size: 12, tilt: 20, duration: 4.2, delay: -1.7 },
   { sprite: 7, x: 91, y: 48, size: 9, tilt: 15, duration: 4.9, delay: -3.2 },
-  { sprite: 5, x: 4, y: 65, size: 11, tilt: 24, duration: 5.3, delay: -3.9 },
-  { sprite: 6, x: 78, y: 78, size: 10, tilt: -22, duration: 4.7, delay: -1.0 },
+  { sprite: 5, x: 2, y: 57, size: 9, tilt: 24, duration: 5.3, delay: -3.9 },
+  { sprite: 6, x: 89, y: 67, size: 8, tilt: -22, duration: 4.7, delay: -1.0 },
 ];
 const icePieces = [
   { sprite: 0, x: 2, y: 18, size: 12, tilt: -17, duration: 5.0, delay: -1.2 },
@@ -53,7 +51,9 @@ const condensationDrops = [
 ];
 const visuals = {
   brand: { artwork: snackArtwork, pieces: snackPieces, burst: null },
-  value: { artwork: noodlesArtwork, pieces: noodlePieces, burst: noodleRibbon },
+  // The noodle vortex is baked into the transparent product cutout so
+  // the cup rims, garnish and shadows remain aligned as the artwork floats.
+  value: { artwork: noodlesArtwork, pieces: noodlePieces, burst: null },
   break: { artwork: drinksArtwork, pieces: icePieces, burst: iceArc },
 };
 const visual = computed(() => visuals[slide.value.id]);
@@ -148,9 +148,6 @@ onUnmounted(() => {
             <img v-if="visual.burst" class="campaign-burst campaign-burst--back" :class="'campaign-burst--' + slide.id" :src="visual.burst" alt="" decoding="async" />
             <div class="campaign-floor"></div>
             <img class="campaign-pack" :src="visual.artwork" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" />
-            <!-- A distinct thin foreground ribbon overlaps only the cup rims at
-                 their base, instead of duplicating the full rear noodle ring. -->
-            <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front" :src="noodleForeground" alt="" decoding="async" />
             <span v-for="(piece, i) in visual.pieces" :key="i" class="campaign-ingredient" :class="{ 'campaign-ingredient--ice': slide.id === 'break' }"
               :style="{
                 '--piece-x': piece.x + '%', '--piece-y': piece.y + '%',
@@ -365,33 +362,6 @@ onUnmounted(() => {
   opacity: 1;
   animation: campaign-burst-drift 7s ease-in-out infinite alternate;
 }
-.campaign-burst--value {
-  inset: -3% -7% -5%;
-  width: 114%;
-  height: 108%;
-  animation-duration: 8s;
-}
-/* The rear ring ends above the feet, preventing a dense stack of noodles
-   between the cups. Its upper and lateral strands remain unchanged. */
-.campaign-burst--back.campaign-burst--value {
-  mask-image: linear-gradient(to bottom, #000 0%, #000 64%, transparent 79%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 64%, transparent 79%);
-}
-/* Independent narrow garnish, above the cups, aligned with their base.
-   Specificity keeps it independent of the general mobile burst sizing. */
-.campaign-art .campaign-burst--front {
-  inset: auto 9% .2%;
-  width: 82%;
-  height: 12%;
-  z-index: 4;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 2px #6d29054d);
-  animation: campaign-noodle-sway 6s ease-in-out infinite alternate;
-}
-@keyframes campaign-noodle-sway {
-  from { transform: translate(-.8%, 0) rotate(-.4deg); }
-  to { transform: translate(.8%, -3%) rotate(.4deg); }
-}
 .campaign-burst--break {
   inset: -5% -5% -3%;
   width: 110%;
@@ -558,7 +528,6 @@ onUnmounted(() => {
   .campaign-glow { inset: -48% -35%; }
   .campaign-condensation { top: 0; height: 100%; }
   .campaign-burst { inset: -2% -3%; width: 106%; height: 104%; }
-  .campaign-burst--value { inset: -2% -4%; width: 108%; height: 104%; }
   .campaign-navigation { right: 12px; bottom: 9px; gap: 4px; }
   .campaign-pagination { padding: 0 2px; }
   .campaign-dot { width: 27px; }
@@ -569,7 +538,7 @@ onUnmounted(() => {
   .campaign-description { min-height: 4.5em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .campaign-pack, .campaign-burst, .campaign-art .campaign-burst--front, .campaign-floor, .campaign-ingredient, .campaign-condensation, .campaign-droplet { animation: none; }
+  .campaign-pack, .campaign-burst, .campaign-floor, .campaign-ingredient, .campaign-condensation, .campaign-droplet { animation: none; }
   .campaign-droplet { opacity: .75; }
   .campaign-hero button { transition: none; }
 }

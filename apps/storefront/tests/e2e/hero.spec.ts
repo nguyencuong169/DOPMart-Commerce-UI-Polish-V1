@@ -34,16 +34,10 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
     } else {
       await expect(hero.locator('.campaign-ingredient')).toHaveCount(6);
       if (item.cta === 'Khám phá mì ly') {
-        await expect(hero.locator('.campaign-burst--back')).toHaveAttribute('src', /premium-noodle-ribbon/);
-        await expect(hero.locator('.campaign-burst--front')).toHaveAttribute('src', /premium-noodle-foreground/);
-        await expect(hero.locator('.campaign-burst--back')).toHaveCSS('opacity', '1');
-        await expect(hero.locator('.campaign-burst--back')).toHaveCSS('mask-image', /64%.*79%/);
-        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('z-index', '4');
+        await expect(hero.locator('.campaign-burst--back')).toHaveCount(0);
+        await expect(hero.locator('.campaign-burst--front')).toHaveCount(0);
+        await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-v3/);
         await expect(hero.locator('.campaign-pack')).toHaveCSS('z-index', '3');
-        const ribbon = await hero.locator('.campaign-burst--front').boundingBox();
-        const stage = await hero.locator('.campaign-art').boundingBox();
-        expect(ribbon!.height).toBeLessThanOrEqual(stage!.height * .13);
-        expect(ribbon!.y).toBeGreaterThan(stage!.y + stage!.height * .85);
       }
     }
     await expect(hero.locator('.campaign-philosophy')).toHaveText('Ở nhà có vợ–Ở công ty có DOP');
@@ -95,14 +89,9 @@ for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
  await expect(hero.locator('.campaign-philosophy')).toBeVisible();
  const pack=await hero.locator('.campaign-pack').boundingBox();
  if (i === 1) {
-   const stage = await hero.locator('.campaign-art').boundingBox();
-   const ribbon = hero.locator('.campaign-burst--front');
-   const box = await ribbon.boundingBox();
-   await expect(ribbon).toHaveCSS('animation-name', 'none');
-   await expect(ribbon).toHaveCSS('z-index', '4');
-   expect(box!.height).toBeLessThanOrEqual(stage!.height * .13);
-   expect(box!.y).toBeGreaterThan(stage!.y + stage!.height * .85);
-   expect(box!.y + box!.height).toBeLessThanOrEqual(stage!.y + stage!.height + 1);
+   await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-v3/);
+   await expect(hero.locator('.campaign-burst')).toHaveCount(0);
+   await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-name', 'none');
  }
  const cta=await hero.locator('.campaign-cta').boundingBox();
  const glow=await hero.locator('.campaign-glow').boundingBox();
@@ -135,6 +124,12 @@ test('artwork and independent effects move continuously and can be paused', asyn
   }
   await hero.getByRole('button', { name: 'Phát tự động', exact: true }).click();
   await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-play-state', 'running');
+  await hero.locator('.campaign-tab').nth(1).click();
+  await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-iteration-count', 'infinite');
+  await expect(hero.locator('.campaign-ingredient').first()).toHaveCSS('animation-play-state', 'running');
+  await hero.getByRole('button', { name: 'Tạm dừng tự động', exact: true }).click();
+  await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-play-state', 'paused');
+  await expect(hero.locator('.campaign-ingredient').first()).toHaveCSS('animation-play-state', 'paused');
 });
 
 test('autoplay continues with pointer hover and after manually selecting a slide', async ({ page }) => {
@@ -156,13 +151,13 @@ test('autoplay continues with pointer hover and after manually selecting a slide
   await expect(hero.locator('.campaign-tab').nth(1)).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the replacement noodle and ice effects have no opaque canvas border', async ({ page }) => {
+test('the integrated noodle artwork and ice effect have no opaque canvas border', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const hero = page.locator('#hero-section');
   for (const index of [1, 2]) {
     await hero.locator('.campaign-tab').nth(index).click();
-    const effect = hero.locator('.campaign-burst--back');
+    const effect = hero.locator(index === 1 ? '.campaign-pack' : '.campaign-burst--back');
     await expect.poll(() => effect.evaluate(img => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0)).toBe(true);
     const maxEdgeAlpha = await effect.evaluate(el => {
       const image = el as HTMLImageElement;
