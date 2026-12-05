@@ -70,12 +70,15 @@ onMounted(async () => {
   try {
     stats.value = await adminRequest("/dashboard");
   } catch {
-    error.value = "Không tải được tổng quan doanh thu. Kiểm tra kết nối và thử Làm mới.";
+    error.value =
+      "Không tải được tổng quan doanh thu. Kiểm tra kết nối và thử Làm mới.";
   }
   try {
     await catalog.load();
   } catch {
-    error.value = error.value || "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử lại.";
+    error.value =
+      error.value ||
+      "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử lại.";
   } finally {
     loading.value = false;
   }
@@ -197,739 +200,774 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 </script>
 
 <template>
-    <div class="dashboard-page">
-      <PosSkeleton v-if="loading" :lines="3" :blocks="2" />
-      <PosError v-if="error" :message="error" tone="coral" />
-      <!-- TIÊU ĐỀ & BỘ LỌC KỲ -->
-      <div class="pos-head-row">
-        <div>
-          <h1>DOP Mart • Bảng điều khiển POS</h1>
-          <p>
-            Quản trị viên: <b>{{ staff?.name || "Cường" }}</b> — Vận hành cửa
-            hàng tiện lợi &amp; ăn vặt ngày 02/12/2026
-          </p>
+  <div class="dashboard-page">
+    <PosSkeleton v-if="loading" :lines="3" :blocks="2" />
+    <PosError v-if="error" :message="error" tone="coral" />
+    <!-- TIÊU ĐỀ & BỘ LỌC KỲ -->
+    <div class="pos-head-row">
+      <div>
+        <h1>DOP Mart • Bảng điều khiển POS</h1>
+        <p>
+          Quản trị viên: <b>{{ staff?.name || "Cường" }}</b> — Vận hành cửa hàng
+          tiện lợi &amp; ăn vặt ngày 02/12/2026
+        </p>
+      </div>
+      <div class="pos-head-actions">
+        <div class="pos-period-group">
+          <button
+            v-for="period in periods"
+            :key="period"
+            type="button"
+            class="pos-period-btn"
+            :class="{ active: activePeriod === period }"
+            :data-period="period"
+            @click="setPeriod(period)"
+          >
+            {{ periodLabels[period] }}
+          </button>
         </div>
-        <div class="pos-head-actions">
-          <div class="pos-period-group">
-            <button
-              v-for="period in periods"
-              :key="period"
-              type="button"
-              class="pos-period-btn"
-              :class="{ active: activePeriod === period }"
-              :data-period="period"
-              @click="setPeriod(period)"
-            >
-              {{ periodLabels[period] }}
-            </button>
-          </div>
-          <PosButton tone="primary" @click="null">
-            <span>+ Nhập kho {{ urgentSkuCount }} mã</span>
-          </PosButton>
+        <PosButton tone="primary" @click="null">
+          <span>+ Nhập kho {{ urgentSkuCount }} mã</span>
+        </PosButton>
+      </div>
+    </div>
+
+    <!-- THANH CẦN XỬ LÝ NGAY -->
+    <PosAlertBar
+      v-if="urgentSkuCount > 0"
+      tone="coral"
+      :message="`Cần xử lý ngay: ${kpiOutVal > 0 ? kpiOutVal + ' mã hết hàng' : ''} ${kpiLowVal > 0 ? kpiLowVal + ' mã tồn kho thấp' : ''} cần bổ sung.`"
+    >
+      <template #actions>
+        <PosActGroup
+          :buttons="[
+            {
+              label: 'Lọc đơn chờ',
+              tone: 'primary',
+              handler: () => setTab('wait'),
+            },
+            { label: 'Lập phiếu nhập', tone: 'ghost' },
+          ]"
+        />
+      </template>
+    </PosAlertBar>
+
+    <!-- 3 KPI TICKETS (1 DÒNG) -->
+    <section class="pos-kpis" aria-label="Chỉ số vận hành">
+      <KpiTicketCard
+        :item="{
+          id: 'rev',
+          code: 'KPI_01 // REV',
+          tag: 'CATALOG',
+          label: 'Doanh thu hôm nay',
+          value: formatVnd(revenueToday),
+          delta: '▲ +18%',
+          deltaTone: 'up',
+          tone: 'neon',
+          hint: 'Chi tiết ›',
+        }"
+        @click="null"
+      />
+      <KpiTicketCard
+        :item="{
+          id: 'bills',
+          code: 'KPI_02 // BILLS',
+          tag: 'LIVE',
+          label: 'Đơn hàng mới',
+          value: ordersToday + ' đơn',
+          delta: '▲ +12%',
+          deltaTone: 'up',
+          tone: 'sky',
+          hint: 'Chi tiết ›',
+        }"
+        @click="null"
+      />
+      <KpiTicketCard
+        :item="{
+          id: 'stock',
+          code: 'KPI_03 // SKU_STOCK',
+          tag: 'REPLENISH',
+          label: 'Sản phẩm sắp hết',
+          value: urgentSkuCount + ' mã',
+          delta: 'NHẬP NGAY',
+          deltaTone: 'warn',
+          tone: 'amber',
+          hint: 'Xem kho ›',
+        }"
+        @click="null"
+      />
+    </section>
+
+    <!-- HÀNG 2: BIỂU ĐỒ DOANH THU 7 NGÀY & TỶ TRỌNG DANH MỤC -->
+    <section class="pos-bento-2">
+      <div class="receipt-ticket">
+        <PosPanelHead
+          title="[DOANH_THU_7_NGAY]"
+          subtitle="Rê chuột hoặc chạm từng cột để xem chi tiết ngày"
+          tagLabel="CN • 14.900.000đ"
+          tagTone="neon"
+        />
+
+        <svg
+          class="bar-chart-svg"
+          id="revenueBarSvg"
+          viewBox="0 0 420 165"
+          width="100%"
+          height="172"
+          role="img"
+          aria-label="Biểu đồ doanh thu 7 ngày qua"
+        >
+          <defs>
+            <linearGradient id="posBarNeon" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#4ADE80" />
+              <stop offset="100%" stop-color="#4ADE80" stop-opacity="0.22" />
+            </linearGradient>
+            <linearGradient id="posBarPeak" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FBBF24" />
+              <stop offset="100%" stop-color="#FBBF24" stop-opacity="0.26" />
+            </linearGradient>
+          </defs>
+
+          <line
+            x1="22"
+            y1="28"
+            x2="402"
+            y2="28"
+            stroke="#2A3546"
+            stroke-dasharray="3 3"
+          />
+          <line
+            x1="22"
+            y1="60"
+            x2="402"
+            y2="60"
+            stroke="#2A3546"
+            stroke-dasharray="3 3"
+          />
+          <line
+            x1="22"
+            y1="92"
+            x2="402"
+            y2="92"
+            stroke="#2A3546"
+            stroke-dasharray="3 3"
+          />
+          <line
+            x1="22"
+            y1="128"
+            x2="402"
+            y2="128"
+            stroke="#3F4E66"
+            stroke-width="1.5"
+            stroke-dasharray="4 3"
+          />
+
+          <g
+            class="bar-col-group"
+            data-day="Thứ 2"
+            data-val="7.200.000đ"
+            data-bills="52 đơn"
+            data-note="Ngày đầu tuần, ổn định"
+            @mouseenter="
+              setBarHover(
+                'Thứ 2',
+                '7.200.000đ',
+                '52 đơn',
+                'Ngày đầu tuần, ổn định',
+              )
+            "
+            @mouseleave="clearBarHover"
+          >
+            <rect
+              x="34"
+              y="84"
+              width="32"
+              height="44"
+              rx="4"
+              fill="url(#posBarNeon)"
+              stroke="#4ADE80"
+              stroke-width="1.2"
+            />
+            <text class="val-txt" x="50" y="77" text-anchor="middle">7.2</text>
+            <text x="50" y="147" text-anchor="middle">T2</text>
+          </g>
+
+          <g
+            class="bar-col-group"
+            data-day="Thứ 3"
+            data-val="8.800.000đ"
+            data-bills="64 đơn"
+            data-note="Tăng nhẹ nhờ combo trưa"
+            @mouseenter="
+              setBarHover(
+                'Thứ 3',
+                '8.800.000đ',
+                '64 đơn',
+                'Tăng nhẹ nhờ combo trưa',
+              )
+            "
+            @mouseleave="clearBarHover"
+          >
+            <rect
+              x="88"
+              y="72"
+              width="32"
+              height="56"
+              rx="4"
+              fill="url(#posBarNeon)"
+              stroke="#4ADE80"
+              stroke-width="1.2"
+            />
+            <text class="val-txt" x="104" y="65" text-anchor="middle">8.8</text>
+            <text x="104" y="147" text-anchor="middle">T3</text>
+          </g>
+
+          <g
+            class="bar-col-group"
+            data-day="Thứ 4"
+            data-val="6.400.000đ"
+            data-bills="47 đơn"
+            data-note="Thấp nhất tuần, ít đơn giao"
+            @mouseenter="
+              setBarHover(
+                'Thứ 4',
+                '6.400.000đ',
+                '47 đơn',
+                'Thấp nhất tuần, ít đơn giao',
+              )
+            "
+            @mouseleave="clearBarHover"
+          >
+            <rect
+              x="142"
+              y="90"
+              width="32"
+              height="38"
+              rx="4"
+              fill="url(#posBarNeon)"
+              stroke="#4ADE80"
+              stroke-width="1.2"
+            />
+            <text class="val-txt" x="158" y="83" text-anchor="middle">6.4</text>
+            <text x="158" y="147" text-anchor="middle">T4</text>
+          </g>
+
+          <g
+            class="bar-col-group"
+            data-day="Thứ 5"
+            data-val="9.600.000đ"
+            data-bills="70 đơn"
+            data-note="Đồ uống & snack bán chạy"
+            @mouseenter="
+              setBarHover(
+                'Thứ 5',
+                '9.600.000đ',
+                '70 đơn',
+                'Đồ uống & snack bán chạy',
+              )
+            "
+            @mouseleave="clearBarHover"
+          >
+            <rect
+              x="196"
+              y="64"
+              width="32"
+              height="64"
+              rx="4"
+              fill="url(#posBarNeon)"
+              stroke="#4ADE80"
+              stroke-width="1.2"
+            />
+            <text class="val-txt" x="212" y="57" text-anchor="middle">9.6</text>
+            <text x="212" y="147" text-anchor="middle">T5</text>
+          </g>
+
+          <g
+            class="bar-col-group"
+            data-day="Thứ 6"
+            data-val="11.400.000đ"
+            data-bills="81 đơn"
+            data-note="Sức mua cuối tuần tăng tốt"
+            @mouseenter="
+              setBarHover(
+                'Thứ 6',
+                '11.400.000đ',
+                '81 đơn',
+                'Sức mua cuối tuần tăng tốt',
+              )
+            "
+            @mouseleave="clearBarHover"
+          >
+            <rect
+              x="250"
+              y="48"
+              width="32"
+              height="80"
+              rx="4"
+              fill="url(#posBarNeon)"
+              stroke="#4ADE80"
+              stroke-width="1.2"
+            />
+            <text class="val-txt" x="266" y="41" text-anchor="middle">
+              11.4
+            </text>
+            <text x="266" y="147" text-anchor="middle">T6</text>
+          </g>
+
+          <g
+            class="bar-col-group"
+            data-day="Thứ 7"
+            data-val="10.200.000đ"
+            data-bills="74 đơn"
+            data-note="Khách mua lẻ & teabreak"
+            @mouseenter="
+              setBarHover(
+                'Thứ 7',
+                '10.200.000đ',
+                '74 đơn',
+                'Khách mua lẻ & teabreak',
+              )
+            "
+            @mouseleave="clearBarHover"
+          >
+            <rect
+              x="304"
+              y="58"
+              width="32"
+              height="70"
+              rx="4"
+              fill="url(#posBarNeon)"
+              stroke="#4ADE80"
+              stroke-width="1.2"
+            />
+            <text class="val-txt" x="320" y="51" text-anchor="middle">
+              10.2
+            </text>
+            <text x="320" y="147" text-anchor="middle">T7</text>
+          </g>
+
+          <g
+            class="bar-col-group active"
+            data-day="Chủ nhật"
+            data-val="14.900.000đ"
+            data-bills="98 đơn"
+            data-note="Cao điểm nhất tuần (14,9 Tr)"
+          >
+            <rect
+              x="358"
+              y="24"
+              width="32"
+              height="104"
+              rx="4"
+              fill="url(#posBarPeak)"
+              stroke="#FBBF24"
+              stroke-width="1.5"
+            />
+            <text class="val-txt" x="374" y="17" text-anchor="middle">
+              14.9
+            </text>
+            <text x="374" y="147" text-anchor="middle">CN</text>
+          </g>
+        </svg>
+
+        <div class="bar-hover-readout">
+          <span>
+            <b>{{ barHover?.day || "Chủ nhật" }}</b>:{' '}
+            <span>{{ barHover?.val || "14.900.000đ" }}</span> (
+            <span>{{ barHover?.bills || "98 đơn" }}</span>
+            )
+          </span>
+          <span style="color: var(--text-dim)">{{
+            barHover?.note || "Cao điểm nhất tuần (14,9 Tr)"
+          }}</span>
         </div>
       </div>
 
-      <!-- THANH CẦN XỬ LÝ NGAY -->
-      <PosAlertBar v-if="urgentSkuCount > 0" tone="coral" :message="`Cần xử lý ngay: ${kpiOutVal > 0 ? kpiOutVal + ' mã hết hàng' : ''} ${kpiLowVal > 0 ? kpiLowVal + ' mã tồn kho thấp' : ''} cần bổ sung.`">
-        <template #actions>
-          <PosActGroup :buttons="[
-            { label: 'Lọc đơn chờ', tone: 'primary', handler: () => setTab('wait') },
-            { label: 'Lập phiếu nhập', tone: 'ghost' },
-          ]" />
-        </template>
-      </PosAlertBar>
-
-      <!-- 3 KPI TICKETS (1 DÒNG) -->
-      <section class="pos-kpis" aria-label="Chỉ số vận hành">
-        <KpiTicketCard
-          :item="{ id: 'rev', code: 'KPI_01 // REV', tag: 'CATALOG', label: 'Doanh thu hôm nay', value: formatVnd(revenueToday), delta: '▲ +18%', deltaTone: 'up', tone: 'neon', hint: 'Chi tiết ›' }"
-          @click="null"
+      <!-- TỶ TRỌNG DANH MỤC -->
+      <div class="receipt-ticket">
+        <PosPanelHead
+          title="[TY_TRONG_DANH_MUC]"
+          subtitle="Biểu đồ 2/3 trái • Giải thích 1/3 phải"
+          tagLabel="ĐỒ UỐNG • 32%"
+          tagTone="neon"
         />
-        <KpiTicketCard
-          :item="{ id: 'bills', code: 'KPI_02 // BILLS', tag: 'LIVE', label: 'Đơn hàng mới', value: ordersToday + ' đơn', delta: '▲ +12%', deltaTone: 'up', tone: 'sky', hint: 'Chi tiết ›' }"
-          @click="null"
-        />
-        <KpiTicketCard
-          :item="{ id: 'stock', code: 'KPI_03 // SKU_STOCK', tag: 'REPLENISH', label: 'Sản phẩm sắp hết', value: urgentSkuCount + ' mã', delta: 'NHẬP NGAY', deltaTone: 'warn', tone: 'amber', hint: 'Xem kho ›' }"
-          @click="null"
-        />
-      </section>
 
-      <!-- HÀNG 2: BIỂU ĐỒ DOANH THU 7 NGÀY & TỶ TRỌNG DANH MỤC -->
-      <section class="pos-bento-2">
-        <div class="receipt-ticket">
-          <PosPanelHead
-            title="[DOANH_THU_7_NGAY]"
-            subtitle="Rê chuột hoặc chạm từng cột để xem chi tiết ngày"
-            tagLabel="CN • 14.900.000đ"
-            tagTone="neon"
-          />
-
-          <svg
-            class="bar-chart-svg"
-            id="revenueBarSvg"
-            viewBox="0 0 420 165"
-            width="100%"
-            height="172"
-            role="img"
-            aria-label="Biểu đồ doanh thu 7 ngày qua"
-          >
-            <defs>
-              <linearGradient id="posBarNeon" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#4ADE80" />
-                <stop offset="100%" stop-color="#4ADE80" stop-opacity="0.22" />
-              </linearGradient>
-              <linearGradient id="posBarPeak" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#FBBF24" />
-                <stop offset="100%" stop-color="#FBBF24" stop-opacity="0.26" />
-              </linearGradient>
-            </defs>
-
-            <line
-              x1="22"
-              y1="28"
-              x2="402"
-              y2="28"
-              stroke="#2A3546"
-              stroke-dasharray="3 3"
-            />
-            <line
-              x1="22"
-              y1="60"
-              x2="402"
-              y2="60"
-              stroke="#2A3546"
-              stroke-dasharray="3 3"
-            />
-            <line
-              x1="22"
-              y1="92"
-              x2="402"
-              y2="92"
-              stroke="#2A3546"
-              stroke-dasharray="3 3"
-            />
-            <line
-              x1="22"
-              y1="128"
-              x2="402"
-              y2="128"
-              stroke="#3F4E66"
-              stroke-width="1.5"
-              stroke-dasharray="4 3"
-            />
-
-            <g
-              class="bar-col-group"
-              data-day="Thứ 2"
-              data-val="7.200.000đ"
-              data-bills="52 đơn"
-              data-note="Ngày đầu tuần, ổn định"
-              @mouseenter="
-                setBarHover(
-                  'Thứ 2',
-                  '7.200.000đ',
-                  '52 đơn',
-                  'Ngày đầu tuần, ổn định',
-                )
-              "
-              @mouseleave="clearBarHover"
+        <div class="donut-split-2-1">
+          <div class="donut-stage">
+            <svg
+              class="donut-ring-svg"
+              viewBox="0 0 180 180"
+              role="img"
+              aria-label="Biểu đồ tỷ trọng 6 danh mục"
             >
-              <rect
-                x="34"
-                y="84"
-                width="32"
-                height="44"
-                rx="4"
-                fill="url(#posBarNeon)"
-                stroke="#4ADE80"
-                stroke-width="1.2"
+              <circle
+                cx="90"
+                cy="90"
+                r="68"
+                fill="none"
+                stroke="#182130"
+                stroke-width="20"
+                stroke-dasharray="4 3"
               />
-              <text class="val-txt" x="50" y="77" text-anchor="middle">
-                7.2
-              </text>
-              <text x="50" y="147" text-anchor="middle">T2</text>
-            </g>
-
-            <g
-              class="bar-col-group"
-              data-day="Thứ 3"
-              data-val="8.800.000đ"
-              data-bills="64 đơn"
-              data-note="Tăng nhẹ nhờ combo trưa"
-              @mouseenter="
-                setBarHover(
-                  'Thứ 3',
-                  '8.800.000đ',
-                  '64 đơn',
-                  'Tăng nhẹ nhờ combo trưa',
-                )
-              "
-              @mouseleave="clearBarHover"
-            >
-              <rect
-                x="88"
-                y="72"
-                width="32"
-                height="56"
-                rx="4"
-                fill="url(#posBarNeon)"
-                stroke="#4ADE80"
-                stroke-width="1.2"
-              />
-              <text class="val-txt" x="104" y="65" text-anchor="middle">
-                8.8
-              </text>
-              <text x="104" y="147" text-anchor="middle">T3</text>
-            </g>
-
-            <g
-              class="bar-col-group"
-              data-day="Thứ 4"
-              data-val="6.400.000đ"
-              data-bills="47 đơn"
-              data-note="Thấp nhất tuần, ít đơn giao"
-              @mouseenter="
-                setBarHover(
-                  'Thứ 4',
-                  '6.400.000đ',
-                  '47 đơn',
-                  'Thấp nhất tuần, ít đơn giao',
-                )
-              "
-              @mouseleave="clearBarHover"
-            >
-              <rect
-                x="142"
-                y="90"
-                width="32"
-                height="38"
-                rx="4"
-                fill="url(#posBarNeon)"
-                stroke="#4ADE80"
-                stroke-width="1.2"
-              />
-              <text class="val-txt" x="158" y="83" text-anchor="middle">
-                6.4
-              </text>
-              <text x="158" y="147" text-anchor="middle">T4</text>
-            </g>
-
-            <g
-              class="bar-col-group"
-              data-day="Thứ 5"
-              data-val="9.600.000đ"
-              data-bills="70 đơn"
-              data-note="Đồ uống & snack bán chạy"
-              @mouseenter="
-                setBarHover(
-                  'Thứ 5',
-                  '9.600.000đ',
-                  '70 đơn',
-                  'Đồ uống & snack bán chạy',
-                )
-              "
-              @mouseleave="clearBarHover"
-            >
-              <rect
-                x="196"
-                y="64"
-                width="32"
-                height="64"
-                rx="4"
-                fill="url(#posBarNeon)"
-                stroke="#4ADE80"
-                stroke-width="1.2"
-              />
-              <text class="val-txt" x="212" y="57" text-anchor="middle">
-                9.6
-              </text>
-              <text x="212" y="147" text-anchor="middle">T5</text>
-            </g>
-
-            <g
-              class="bar-col-group"
-              data-day="Thứ 6"
-              data-val="11.400.000đ"
-              data-bills="81 đơn"
-              data-note="Sức mua cuối tuần tăng tốt"
-              @mouseenter="
-                setBarHover(
-                  'Thứ 6',
-                  '11.400.000đ',
-                  '81 đơn',
-                  'Sức mua cuối tuần tăng tốt',
-                )
-              "
-              @mouseleave="clearBarHover"
-            >
-              <rect
-                x="250"
-                y="48"
-                width="32"
-                height="80"
-                rx="4"
-                fill="url(#posBarNeon)"
-                stroke="#4ADE80"
-                stroke-width="1.2"
-              />
-              <text class="val-txt" x="266" y="41" text-anchor="middle">
-                11.4
-              </text>
-              <text x="266" y="147" text-anchor="middle">T6</text>
-            </g>
-
-            <g
-              class="bar-col-group"
-              data-day="Thứ 7"
-              data-val="10.200.000đ"
-              data-bills="74 đơn"
-              data-note="Khách mua lẻ & teabreak"
-              @mouseenter="
-                setBarHover(
-                  'Thứ 7',
-                  '10.200.000đ',
-                  '74 đơn',
-                  'Khách mua lẻ & teabreak',
-                )
-              "
-              @mouseleave="clearBarHover"
-            >
-              <rect
-                x="304"
-                y="58"
-                width="32"
-                height="70"
-                rx="4"
-                fill="url(#posBarNeon)"
-                stroke="#4ADE80"
-                stroke-width="1.2"
-              />
-              <text class="val-txt" x="320" y="51" text-anchor="middle">
-                10.2
-              </text>
-              <text x="320" y="147" text-anchor="middle">T7</text>
-            </g>
-
-            <g
-              class="bar-col-group active"
-              data-day="Chủ nhật"
-              data-val="14.900.000đ"
-              data-bills="98 đơn"
-              data-note="Cao điểm nhất tuần (14,9 Tr)"
-            >
-              <rect
-                x="358"
-                y="24"
-                width="32"
-                height="104"
-                rx="4"
-                fill="url(#posBarPeak)"
-                stroke="#FBBF24"
-                stroke-width="1.5"
-              />
-              <text class="val-txt" x="374" y="17" text-anchor="middle">
-                14.9
-              </text>
-              <text x="374" y="147" text-anchor="middle">CN</text>
-            </g>
-          </svg>
-
-          <div class="bar-hover-readout">
-            <span>
-              <b>{{ barHover?.day || "Chủ nhật" }}</b
-              >:{' '} <span>{{ barHover?.val || "14.900.000đ" }}</span> (
-              <span>{{ barHover?.bills || "98 đơn" }}</span>
-              )
-            </span>
-            <span style="color: var(--text-dim)">{{
-              barHover?.note || "Cao điểm nhất tuần (14,9 Tr)"
-            }}</span>
-          </div>
-        </div>
-
-        <!-- TỶ TRỌNG DANH MỤC -->
-        <div class="receipt-ticket">
-          <PosPanelHead
-            title="[TY_TRONG_DANH_MUC]"
-            subtitle="Biểu đồ 2/3 trái • Giải thích 1/3 phải"
-            tagLabel="ĐỒ UỐNG • 32%"
-            tagTone="neon"
-          />
-
-          <div class="donut-split-2-1">
-            <div class="donut-stage">
-              <svg
-                class="donut-ring-svg"
-                viewBox="0 0 180 180"
-                role="img"
-                aria-label="Biểu đồ tỷ trọng 6 danh mục"
-              >
+              <g transform="rotate(-90 90 90)">
                 <circle
+                  class="seg"
+                  data-cat="Đồ uống"
+                  data-pct="32%"
                   cx="90"
                   cy="90"
                   r="68"
                   fill="none"
-                  stroke="#182130"
+                  stroke="var(--cat-drink)"
                   stroke-width="20"
-                  stroke-dasharray="4 3"
+                  stroke-dasharray="136.7 290.5"
+                  stroke-dashoffset="0"
+                  @mouseenter="setDonutHover('Đồ uống', '32%')"
+                  @mouseleave="clearDonutHover"
                 />
-                <g transform="rotate(-90 90 90)">
-                  <circle
-                    class="seg"
-                    data-cat="Đồ uống"
-                    data-pct="32%"
-                    cx="90"
-                    cy="90"
-                    r="68"
-                    fill="none"
-                    stroke="var(--cat-drink)"
-                    stroke-width="20"
-                    stroke-dasharray="136.7 290.5"
-                    stroke-dashoffset="0"
-                    @mouseenter="setDonutHover('Đồ uống', '32%')"
-                    @mouseleave="clearDonutHover"
-                  />
-                  <circle
-                    class="seg"
-                    data-cat="Snack"
-                    data-pct="24%"
-                    cx="90"
-                    cy="90"
-                    r="68"
-                    fill="none"
-                    stroke="var(--cat-snack)"
-                    stroke-width="20"
-                    stroke-dasharray="102.5 324.7"
-                    stroke-dashoffset="-136.7"
-                    @mouseenter="setDonutHover('Snack', '24%')"
-                    @mouseleave="clearDonutHover"
-                  />
-                  <circle
-                    class="seg"
-                    data-cat="Mì & ăn liền"
-                    data-pct="18%"
-                    cx="90"
-                    cy="90"
-                    r="68"
-                    fill="none"
-                    stroke="var(--cat-noodle)"
-                    stroke-width="20"
-                    stroke-dasharray="76.9 350.3"
-                    stroke-dashoffset="-239.2"
-                    @mouseenter="setDonutHover('Mì & ăn liền', '18%')"
-                    @mouseleave="clearDonutHover"
-                  />
-                  <circle
-                    class="seg"
-                    data-cat="Bánh kẹo"
-                    data-pct="14%"
-                    cx="90"
-                    cy="90"
-                    r="68"
-                    fill="none"
-                    stroke="var(--cat-sweet)"
-                    stroke-width="20"
-                    stroke-dasharray="59.8 367.4"
-                    stroke-dashoffset="-316.1"
-                    @mouseenter="setDonutHover('Bánh kẹo', '14%')"
-                    @mouseleave="clearDonutHover"
-                  />
-                  <circle
-                    class="seg"
-                    data-cat="Đồ khô"
-                    data-pct="8%"
-                    cx="90"
-                    cy="90"
-                    r="68"
-                    fill="none"
-                    stroke="var(--cat-dry)"
-                    stroke-width="20"
-                    stroke-dasharray="34.2 393.0"
-                    stroke-dashoffset="-375.9"
-                    @mouseenter="setDonutHover('Đồ khô', '8%')"
-                    @mouseleave="clearDonutHover"
-                  />
-                  <circle
-                    class="seg"
-                    data-cat="Combo"
-                    data-pct="4%"
-                    cx="90"
-                    cy="90"
-                    r="68"
-                    fill="none"
-                    stroke="var(--cat-combo)"
-                    stroke-width="20"
-                    stroke-dasharray="17.1 410.1"
-                    stroke-dashoffset="-410.1"
-                    @mouseenter="setDonutHover('Combo', '4%')"
-                    @mouseleave="clearDonutHover"
-                  />
-                </g>
-              </svg>
+                <circle
+                  class="seg"
+                  data-cat="Snack"
+                  data-pct="24%"
+                  cx="90"
+                  cy="90"
+                  r="68"
+                  fill="none"
+                  stroke="var(--cat-snack)"
+                  stroke-width="20"
+                  stroke-dasharray="102.5 324.7"
+                  stroke-dashoffset="-136.7"
+                  @mouseenter="setDonutHover('Snack', '24%')"
+                  @mouseleave="clearDonutHover"
+                />
+                <circle
+                  class="seg"
+                  data-cat="Mì & ăn liền"
+                  data-pct="18%"
+                  cx="90"
+                  cy="90"
+                  r="68"
+                  fill="none"
+                  stroke="var(--cat-noodle)"
+                  stroke-width="20"
+                  stroke-dasharray="76.9 350.3"
+                  stroke-dashoffset="-239.2"
+                  @mouseenter="setDonutHover('Mì & ăn liền', '18%')"
+                  @mouseleave="clearDonutHover"
+                />
+                <circle
+                  class="seg"
+                  data-cat="Bánh kẹo"
+                  data-pct="14%"
+                  cx="90"
+                  cy="90"
+                  r="68"
+                  fill="none"
+                  stroke="var(--cat-sweet)"
+                  stroke-width="20"
+                  stroke-dasharray="59.8 367.4"
+                  stroke-dashoffset="-316.1"
+                  @mouseenter="setDonutHover('Bánh kẹo', '14%')"
+                  @mouseleave="clearDonutHover"
+                />
+                <circle
+                  class="seg"
+                  data-cat="Đồ khô"
+                  data-pct="8%"
+                  cx="90"
+                  cy="90"
+                  r="68"
+                  fill="none"
+                  stroke="var(--cat-dry)"
+                  stroke-width="20"
+                  stroke-dasharray="34.2 393.0"
+                  stroke-dashoffset="-375.9"
+                  @mouseenter="setDonutHover('Đồ khô', '8%')"
+                  @mouseleave="clearDonutHover"
+                />
+                <circle
+                  class="seg"
+                  data-cat="Combo"
+                  data-pct="4%"
+                  cx="90"
+                  cy="90"
+                  r="68"
+                  fill="none"
+                  stroke="var(--cat-combo)"
+                  stroke-width="20"
+                  stroke-dasharray="17.1 410.1"
+                  stroke-dashoffset="-410.1"
+                  @mouseenter="setDonutHover('Combo', '4%')"
+                  @mouseleave="clearDonutHover"
+                />
+              </g>
+            </svg>
 
-              <div class="donut-center-readout">
-                <div class="donut-center-pct">
-                  {{ donutHover?.pct || "32%" }}
-                </div>
-                <div class="donut-center-name">
-                  {{ donutHover?.cat || "Đồ uống" }}
-                </div>
-                <div class="donut-center-sub">6 NHÓM</div>
+            <div class="donut-center-readout">
+              <div class="donut-center-pct">
+                {{ donutHover?.pct || "32%" }}
               </div>
-            </div>
-
-            <div class="cat-chip-grid">
-              <button
-                type="button"
-                class="cat-chip"
-                :class="{ active: donutHover?.cat === 'Đồ uống' }"
-                data-cat="Đồ uống"
-                data-pct="32%"
-                @mouseenter="setDonutHover('Đồ uống', '32%')"
-                @mouseleave="clearDonutHover"
-              >
-                <span class="cat-dot" style="background: var(--cat-drink)"></span>
-                <span class="cat-chip-name">Đồ uống</span>
-                <span class="cat-chip-pct">32%</span>
-              </button>
-              <button
-                type="button"
-                class="cat-chip"
-                :class="{ active: donutHover?.cat === 'Snack' }"
-                data-cat="Snack"
-                data-pct="24%"
-                @mouseenter="setDonutHover('Snack', '24%')"
-                @mouseleave="clearDonutHover"
-              >
-                <span class="cat-dot" style="background: var(--cat-snack)"></span>
-                <span class="cat-chip-name">Snack</span>
-                <span class="cat-chip-pct">24%</span>
-              </button>
-              <button
-                type="button"
-                class="cat-chip"
-                :class="{ active: donutHover?.cat === 'Mì & ăn liền' }"
-                data-cat="Mì & ăn liền"
-                data-pct="18%"
-                @mouseenter="setDonutHover('Mì & ăn liền', '18%')"
-                @mouseleave="clearDonutHover"
-              >
-                <span class="cat-dot" style="background: var(--cat-noodle)"></span>
-                <span class="cat-chip-name">Mì ăn liền</span>
-                <span class="cat-chip-pct">18%</span>
-              </button>
-              <button
-                type="button"
-                class="cat-chip"
-                :class="{ active: donutHover?.cat === 'Bánh kẹo' }"
-                data-cat="Bánh kẹo"
-                data-pct="14%"
-                @mouseenter="setDonutHover('Bánh kẹo', '14%')"
-                @mouseleave="clearDonutHover"
-              >
-                <span class="cat-dot" style="background: var(--cat-sweet)"></span>
-                <span class="cat-chip-name">Bánh kẹo</span>
-                <span class="cat-chip-pct">14%</span>
-              </button>
-              <button
-                type="button"
-                class="cat-chip"
-                :class="{ active: donutHover?.cat === 'Đồ khô' }"
-                data-cat="Đồ khô"
-                data-pct="8%"
-                @mouseenter="setDonutHover('Đồ khô', '8%')"
-                @mouseleave="clearDonutHover"
-              >
-                <span class="cat-dot" style="background: var(--cat-dry)"></span>
-                <span class="cat-chip-name">Đồ khô</span>
-                <span class="cat-chip-pct">8%</span>
-              </button>
-              <button
-                type="button"
-                class="cat-chip"
-                :class="{ active: donutHover?.cat === 'Combo' }"
-                data-cat="Combo"
-                data-pct="4%"
-                @mouseenter="setDonutHover('Combo', '4%')"
-                @mouseleave="clearDonutHover"
-              >
-                <span class="cat-dot" style="background: var(--cat-combo)"></span>
-                <span class="cat-chip-name">Combo</span>
-                <span class="cat-chip-pct">4%</span>
-              </button>
+              <div class="donut-center-name">
+                {{ donutHover?.cat || "Đồ uống" }}
+              </div>
+              <div class="donut-center-sub">6 NHÓM</div>
             </div>
           </div>
-        </div>
-      </section>
 
-      <!-- HÀNG 3: ĐƠN HÀNG GẦN ĐÂY & SẢN PHẨM / KHO HÀNG CẦN NHẬP -->
-      <section class="pos-bento-2">
-        <div class="receipt-ticket" id="ordersSection">
-          <PosPanelHead
-            title="[DON_HANG_GAN_DAY]"
-            subtitle="Duyệt &amp; hoàn tất hóa đơn trực tiếp tại quầy"
-          />
-          <div class="pos-mini-tabs">
+          <div class="cat-chip-grid">
             <button
               type="button"
-              class="pos-mini-tab"
-              :class="{ active: activeTab === 'all' }"
-              @click="setTab('all')"
+              class="cat-chip"
+              :class="{ active: donutHover?.cat === 'Đồ uống' }"
+              data-cat="Đồ uống"
+              data-pct="32%"
+              @mouseenter="setDonutHover('Đồ uống', '32%')"
+              @mouseleave="clearDonutHover"
             >
-              Tất cả
+              <span class="cat-dot" style="background: var(--cat-drink)"></span>
+              <span class="cat-chip-name">Đồ uống</span>
+              <span class="cat-chip-pct">32%</span>
             </button>
             <button
               type="button"
-              class="pos-mini-tab"
-              :class="{ active: activeTab === 'wait' }"
-              @click="setTab('wait')"
+              class="cat-chip"
+              :class="{ active: donutHover?.cat === 'Snack' }"
+              data-cat="Snack"
+              data-pct="24%"
+              @mouseenter="setDonutHover('Snack', '24%')"
+              @mouseleave="clearDonutHover"
             >
-              Cần xử lý
+              <span class="cat-dot" style="background: var(--cat-snack)"></span>
+              <span class="cat-chip-name">Snack</span>
+              <span class="cat-chip-pct">24%</span>
             </button>
-          </div>
-
-          <div class="pos-table-wrap" style="overflow-x: auto">
-            <table class="pos-table" id="ordersTable">
-              <thead style="position: sticky; top: 0">
-                <tr>
-                  <th>Mã đơn</th>
-                  <th>Khách</th>
-                  <th>Sản phẩm</th>
-                  <th>Tổng tiền</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody id="ordersBody">
-                <tr
-                  v-for="o in filteredOrders"
-                  :key="o.id"
-                  :data-status="o.status"
-                  class="mono"
-                >
-                  <td
-                    style="
-                      font-weight: 800;
-                      color: var(--text-ink);
-                      white-space: nowrap;
-                    "
-                  >
-                    {{ o.id }}
-                  </td>
-                  <td style="white-space: nowrap">{{ o.customer }}</td>
-                  <td>
-                    <div class="prod-box">
-                      <div class="prod-thumb">
-                        <img width="44" height="44" :alt="o.products" />
-                      </div>
-                      <div>
-                        <div class="prod-title">{{ o.products }}</div>
-                        <div class="prod-meta">
-                          {{ o.products.split(",").length }} sản phẩm
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td
-                    class="mono"
-                    style="
-                      font-weight: 800;
-                      color: var(--text-ink);
-                      white-space: nowrap;
-                    "
-                  >
-                    {{ formatVnd(o.total) }}
-                  </td>
-                  <td style="white-space: nowrap">
-                    <PosStatusTag
-                      :label="statusLabelMap[o.status]"
-                      :tone="statusTone[o.status]"
-                    />
-                  </td>
-                  <td style="white-space: nowrap">
-                    <button type="button" class="act-btn" @click="null">
-                      Xem ›
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="receipt-ticket">
-          <PosPanelHead
-            title="[TON_KHO_CAN_NHAP]"
-            subtitle="Danh sách sản phẩm cần nhập kho"
-            :tagLabel="urgentSkuCount + ' mã'"
-            tagTone="amber"
-          />
-
-          <div v-if="lowStockProducts.length > 0" class="stock-list">
-            <div v-for="p in lowStockProducts" :key="p.id" class="stock-row">
-              <div class="stock-main">
-                <div class="stock-top">
-                  <b>{{ p.name }}</b>
-                  <div class="stock-right">
-                    <span class="stock-sug"
-                      >+{{ p.stock < 5 ? 12 : 6 }} {{ p.unit }}</span
-                    >
-                    <span class="stock-qty"
-                      >{{ p.stock }} /
-                      {{ Math.max(10, Math.ceil(p.stock / 0.5)) }}
-                      {{ p.unit }}</span
-                    >
-                  </div>
-                </div>
-                <div class="stock-meter">
-                  <div
-                    class="stock-fill"
-                    :style="{
-                      width:
-                        Math.min(100, Math.round((p.stock / 10) * 100)) + '%',
-                      background: p.stock < 5 ? 'var(--coral)' : 'var(--amber)',
-                    }"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-          <div v-else class="empty-stock">
-            <p style="color: var(--text-dim); font-size: var(--fs-xs)">
-              Không có sản phẩm nào cần nhập kho.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Mobile cards list (hidden on desktop) -->
-      <div class="mobile-cards-list" v-if="false">
-        <div class="m-order-card">
-          <div class="m-order-top">
-            <span class="mono" style="font-weight: 800; color: var(--text-ink)"
-              >#DM1082</span
+            <button
+              type="button"
+              class="cat-chip"
+              :class="{ active: donutHover?.cat === 'Mì & ăn liền' }"
+              data-cat="Mì & ăn liền"
+              data-pct="18%"
+              @mouseenter="setDonutHover('Mì & ăn liền', '18%')"
+              @mouseleave="clearDonutHover"
             >
-            <span class="tag-pos tag-pos--neon">Đã giao</span>
-          </div>
-          <div>
-            <div style="font-weight: 700; color: var(--text-ink)">
-              Coca-Cola, Lay's
-            </div>
-            <div style="color: var(--text-dim); font-size: var(--fs-xs)">
-              Minh Anh • 33.000đ
-            </div>
-          </div>
-          <div class="m-order-foot">
-            <span style="color: var(--text-sub); font-size: var(--fs-xs)"
-              >Đã giao</span
+              <span
+                class="cat-dot"
+                style="background: var(--cat-noodle)"
+              ></span>
+              <span class="cat-chip-name">Mì ăn liền</span>
+              <span class="cat-chip-pct">18%</span>
+            </button>
+            <button
+              type="button"
+              class="cat-chip"
+              :class="{ active: donutHover?.cat === 'Bánh kẹo' }"
+              data-cat="Bánh kẹo"
+              data-pct="14%"
+              @mouseenter="setDonutHover('Bánh kẹo', '14%')"
+              @mouseleave="clearDonutHover"
             >
-            <button type="button" class="act-btn">Xem ›</button>
+              <span class="cat-dot" style="background: var(--cat-sweet)"></span>
+              <span class="cat-chip-name">Bánh kẹo</span>
+              <span class="cat-chip-pct">14%</span>
+            </button>
+            <button
+              type="button"
+              class="cat-chip"
+              :class="{ active: donutHover?.cat === 'Đồ khô' }"
+              data-cat="Đồ khô"
+              data-pct="8%"
+              @mouseenter="setDonutHover('Đồ khô', '8%')"
+              @mouseleave="clearDonutHover"
+            >
+              <span class="cat-dot" style="background: var(--cat-dry)"></span>
+              <span class="cat-chip-name">Đồ khô</span>
+              <span class="cat-chip-pct">8%</span>
+            </button>
+            <button
+              type="button"
+              class="cat-chip"
+              :class="{ active: donutHover?.cat === 'Combo' }"
+              data-cat="Combo"
+              data-pct="4%"
+              @mouseenter="setDonutHover('Combo', '4%')"
+              @mouseleave="clearDonutHover"
+            >
+              <span class="cat-dot" style="background: var(--cat-combo)"></span>
+              <span class="cat-chip-name">Combo</span>
+              <span class="cat-chip-pct">4%</span>
+            </button>
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- HÀNG 3: ĐƠN HÀNG GẦN ĐÂY & SẢN PHẨM / KHO HÀNG CẦN NHẬP -->
+    <section class="pos-bento-2">
+      <div class="receipt-ticket" id="ordersSection">
+        <PosPanelHead
+          title="[DON_HANG_GAN_DAY]"
+          subtitle="Duyệt &amp; hoàn tất hóa đơn trực tiếp tại quầy"
+        />
+        <div class="pos-mini-tabs">
+          <button
+            type="button"
+            class="pos-mini-tab"
+            :class="{ active: activeTab === 'all' }"
+            @click="setTab('all')"
+          >
+            Tất cả
+          </button>
+          <button
+            type="button"
+            class="pos-mini-tab"
+            :class="{ active: activeTab === 'wait' }"
+            @click="setTab('wait')"
+          >
+            Cần xử lý
+          </button>
+        </div>
+
+        <div class="pos-table-wrap" style="overflow-x: auto">
+          <table class="pos-table" id="ordersTable">
+            <thead style="position: sticky; top: 0">
+              <tr>
+                <th>Mã đơn</th>
+                <th>Khách</th>
+                <th>Sản phẩm</th>
+                <th>Tổng tiền</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="ordersBody">
+              <tr
+                v-for="o in filteredOrders"
+                :key="o.id"
+                :data-status="o.status"
+                class="mono"
+              >
+                <td
+                  style="
+                    font-weight: 800;
+                    color: var(--text-ink);
+                    white-space: nowrap;
+                  "
+                >
+                  {{ o.id }}
+                </td>
+                <td style="white-space: nowrap">{{ o.customer }}</td>
+                <td>
+                  <div class="prod-box">
+                    <div class="prod-thumb">
+                      <img width="44" height="44" :alt="o.products" />
+                    </div>
+                    <div>
+                      <div class="prod-title">{{ o.products }}</div>
+                      <div class="prod-meta">
+                        {{ o.products.split(",").length }} sản phẩm
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td
+                  class="mono"
+                  style="
+                    font-weight: 800;
+                    color: var(--text-ink);
+                    white-space: nowrap;
+                  "
+                >
+                  {{ formatVnd(o.total) }}
+                </td>
+                <td style="white-space: nowrap">
+                  <PosStatusTag
+                    :label="statusLabelMap[o.status]"
+                    :tone="statusTone[o.status]"
+                  />
+                </td>
+                <td style="white-space: nowrap">
+                  <button type="button" class="act-btn" @click="null">
+                    Xem ›
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="receipt-ticket">
+        <PosPanelHead
+          title="[TON_KHO_CAN_NHAP]"
+          subtitle="Danh sách sản phẩm cần nhập kho"
+          :tagLabel="urgentSkuCount + ' mã'"
+          tagTone="amber"
+        />
+
+        <div v-if="lowStockProducts.length > 0" class="stock-list">
+          <div v-for="p in lowStockProducts" :key="p.id" class="stock-row">
+            <div class="stock-main">
+              <div class="stock-top">
+                <b>{{ p.name }}</b>
+                <div class="stock-right">
+                  <span class="stock-sug"
+                    >+{{ p.stock < 5 ? 12 : 6 }} {{ p.unit }}</span
+                  >
+                  <span class="stock-qty"
+                    >{{ p.stock }} /
+                    {{ Math.max(10, Math.ceil(p.stock / 0.5)) }}
+                    {{ p.unit }}</span
+                  >
+                </div>
+              </div>
+              <div class="stock-meter">
+                <div
+                  class="stock-fill"
+                  :style="{
+                    width:
+                      Math.min(100, Math.round((p.stock / 10) * 100)) + '%',
+                    background: p.stock < 5 ? 'var(--coral)' : 'var(--amber)',
+                  }"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div v-else class="empty-stock">
+          <p style="color: var(--text-dim); font-size: var(--fs-xs)">
+            Không có sản phẩm nào cần nhập kho.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mobile cards list (hidden on desktop) -->
+    <div class="mobile-cards-list" v-if="false">
+      <div class="m-order-card">
+        <div class="m-order-top">
+          <span class="mono" style="font-weight: 800; color: var(--text-ink)"
+            >#DM1082</span
+          >
+          <span class="tag-pos tag-pos--neon">Đã giao</span>
+        </div>
+        <div>
+          <div style="font-weight: 700; color: var(--text-ink)">
+            Coca-Cola, Lay's
+          </div>
+          <div style="color: var(--text-dim); font-size: var(--fs-xs)">
+            Minh Anh • 33.000đ
+          </div>
+        </div>
+        <div class="m-order-foot">
+          <span style="color: var(--text-sub); font-size: var(--fs-xs)"
+            >Đã giao</span
+          >
+          <button type="button" class="act-btn">Xem ›</button>
+        </div>
+      </div>
     </div>
-  </template>
+  </div>
+</template>
 
 <style scoped>
 .dashboard-page {
