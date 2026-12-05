@@ -15,6 +15,8 @@ type Order = {
   recipient: string;
   address: string;
   phone: string;
+  channel: string;
+  time: string;
   items: {
     id: string;
     productId: string;
@@ -29,6 +31,10 @@ const rows = ref<Order[]>([]),
 const panelOpen = ref(false);
 const selectedOrder = ref<Order | null>(null);
 const activeStatus = ref("all");
+const searchQuery = ref("");
+const channelFilter = ref("all");
+const periodFilter = ref("today");
+
 const next: Record<string, string[]> = {
   pending: ["confirmed", "cancelled"],
   confirmed: ["shipping", "cancelled"],
@@ -41,6 +47,8 @@ const statusLabels: Record<string, { label: string; variant: string }> = {
   cancelled: { label: "Đã hủy", variant: "coral" },
   completed: { label: "Đã giao", variant: "neon" },
 };
+const channelOptions = ["all", "POS Quầy", "DOP App", "GrabFood"];
+
 async function load() {
   busy.value = true;
   error.value = "";
@@ -78,10 +86,30 @@ function closePanel() {
   selectedOrder.value = null;
 }
 function filteredOrders() {
-  const list = rows.value.filter(
-    (o) => activeStatus.value === "all" || o.status === activeStatus.value,
-  );
-  return list;
+  const q = searchQuery.value.trim().toLowerCase();
+  const ch = channelFilter.value;
+  return rows.value.filter((o) => {
+    const mSt = activeStatus.value === "all" || o.status === activeStatus.value;
+    const mCh = ch === "all" || o.channel === ch;
+    const mQ =
+      !q ||
+      `${o.id} ${o.recipient} ${o.items.map((i) => i.productId).join(" ")} ${o.channel}`
+        .toLowerCase()
+        .includes(q);
+    return mSt && mCh && mQ;
+  });
+}
+function pendingCount() {
+  return filteredOrders().filter((o) => o.status === "pending").length;
+}
+function filteredTotal() {
+  return filteredOrders().reduce((s, o) => s + o.total, 0);
+}
+function visibleCount() {
+  return filteredOrders().length;
+}
+function setStatusTab(st: string) {
+  activeStatus.value = st;
 }
 function approveAllPending() {
   let n = 0;
@@ -93,38 +121,126 @@ function approveAllPending() {
   });
   load();
 }
+function openCreateOrderPanel() {
+  selectedOrder.value = null;
+  panelOpen.value = true;
+}
 onMounted(load);
 </script>
 <template>
-  <div>
+  <div class="pos-workspace">
     <PosSkeleton v-if="busy" :lines="3" :blocks="2" />
     <PosError v-if="error && !busy" :message="error" tone="coral" />
+
     <PosAlertBar
-      v-else-if="filteredOrders().some((o) => o.status === 'pending')"
-      tone="amber"
-      :message="`Cần xử lý ngay: ${filteredOrders().filter((o) => o.status === 'pending').length} đơn chờ duyệt`"
+      v-else-if="pendingCount() > 0"
+      tone="coral"
     >
-      <template #actions>
+      <span>
+        <b>Cần xử lý ngay:</b>
+        <span>{{ pendingCount() }} đơn chờ duyệt</span>
+      </span>
+      <button
+        type="button"
+        class="act-btn act-btn--go"
+        @click="setStatusTab('pending')"
+      >
+        Lọc chờ duyệt
+      </button>
+    </PosAlertBar>
+
+    <div class="pos-head-row">
+      <div>
+        <h1>DOP Mart • Quản lý Đơn hàng</h1>
+        <p>
+          Duyệt đơn giao nhanh &amp; in biên lai bán lẻ
+          <b>POS_01 (80MM)</b>
+        </p>
+      </div>
+
+      <div class="pos-header-search">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="text"
+          class="pos-search"
+          v-model="searchQuery"
+          placeholder="Tìm mã #DM, khách hàng, sản phẩm, kênh…"
+        />
+        <span class="pos-kbd mono">/</span>
+      </div>
+
+      <div class="pos-head-actions">
+        <div class="pos-period-group">
+          <button
+            type="button"
+            class="pos-period-btn"
+            :class="{ active: periodFilter === 'today' }"
+            data-period="today"
+            @click="periodFilter = 'today'"
+          >
+            Hôm nay
+          </button>
+          <button
+            type="button"
+            class="pos-period-btn"
+            :class="{ active: periodFilter === 'week' }"
+            data-period="week"
+            @click="periodFilter = 'week'"
+          >
+            7 ngày
+          </button>
+          <button
+            type="button"
+            class="pos-period-btn"
+            :class="{ active: periodFilter === 'month' }"
+            data-period="month"
+            @click="periodFilter = 'month'"
+          >
+            Tháng 12
+          </button>
+        </div>
         <button
           type="button"
-          class="act-btn act-btn--go"
+          class="pos-btn act-btn--go"
           @click="approveAllPending"
         >
-          Lọc chờ duyệt
+          ✓ Duyệt nhanh
         </button>
-      </template>
-    </PosAlertBar>
+        <button
+          type="button"
+          class="pos-btn pos-btn--neon"
+          @click="openCreateOrderPanel"
+        >
+          + Tạo đơn POS
+        </button>
+      </div>
+    </div>
+
     <section class="pos-kpis" aria-label="Chỉ số đơn hàng">
       <div class="receipt-ticket">
         <div class="kpi-code">
-          <span>ORD_01 // TOTAL</span><span>LIVE</span>
+          <span>ORD_01 // TOTAL</span>
+          <span>LIVE</span>
         </div>
         <div class="kpi-title">Tổng đơn hôm nay</div>
-        <div class="kpi-num">{{ filteredOrders().length }} đơn</div>
+        <div class="kpi-num">{{ visibleCount() }} đơn</div>
+        <div class="kpi-foot">
+          <span class="tag-pos tag-pos--neon">▲ +14% hôm qua</span>
+        </div>
       </div>
+
       <div class="receipt-ticket receipt-ticket--amber">
         <div class="kpi-code">
-          <span>ORD_02 // QUEUE</span><span>ACTION</span>
+          <span>ORD_02 // QUEUE</span>
+          <span style="color: var(--amber)">ACTION</span>
         </div>
         <div class="kpi-title">Chờ duyệt &amp; đang giao</div>
         <div class="kpi-num">
@@ -138,29 +254,42 @@ onMounted(load);
           }}
           đơn
         </div>
+        <div class="kpi-foot">
+          <span class="tag-pos tag-pos--amber">XỬ LÝ NGAY</span>
+        </div>
       </div>
-      <div class="receipt-ticket receipt-ticket--neon">
+
+      <div class="receipt-ticket">
         <div class="kpi-code">
-          <span>ORD_03 // SETTLED</span><span>80MM</span>
+          <span>ORD_03 // SETTLED</span>
+          <span>80MM</span>
         </div>
         <div class="kpi-title">Doanh thu hoàn tất</div>
         <div class="kpi-num">
-          {{
-            filteredOrders()
-              .filter((o) => o.status === "completed")
-              .reduce((s, o) => s + o.total, 0)
-              .toLocaleString("vi-VN")
-          }}₫
+          {{ filteredTotal().toLocaleString("vi-VN") }}đ
+        </div>
+        <div class="kpi-foot">
+          <span class="tag-pos tag-pos--sky">QR 67% • TIỀN MẶT 33%</span>
         </div>
       </div>
     </section>
-    <section class="receipt-ticket receipt-ticket--fit" id="ordersSection">
-      <PosPanelHead
-        title="[DANH_SACH_HOA_DON_POS]"
-        subtitle="Bấm vào đơn hàng để mở biên lai 80mm hoặc chỉnh sửa"
-        :tagLabel="filteredOrders().length + ' / ' + rows.length + ' ĐƠN'"
-        tagTone="neon"
-      />
+
+    <section
+      class="receipt-ticket receipt-ticket--full-height"
+      id="ordersSection"
+    >
+      <div class="panel-head">
+        <div>
+          <h2>[DANH_SACH_HOA_DON_POS]</h2>
+          <p>
+            Bấm vào hóa đơn để mở Right Panel xem biên lai 80mm hoặc chỉnh sửa
+          </p>
+        </div>
+        <span class="tag-pos tag-pos--neon">
+          HIỂN THỊ {{ visibleCount() }} / {{ rows.length }} ĐƠN
+        </span>
+      </div>
+
       <div class="filter-toolbar">
         <div class="pos-mini-tabs" id="statusTabs">
           <button
@@ -170,7 +299,7 @@ onMounted(load);
             data-status="all"
             @click="activeStatus = 'all'"
           >
-            Tất cả ({{ rows.length }})
+            Tất cả (<span>{{ rows.length }}</span>)
           </button>
           <button
             type="button"
@@ -179,7 +308,7 @@ onMounted(load);
             data-status="pending"
             @click="activeStatus = 'pending'"
           >
-            Chờ duyệt ({{ rows.filter((o) => o.status === "pending").length }})
+            Chờ duyệt (<span>{{ rows.filter((o) => o.status === 'pending').length }}</span>)
           </button>
           <button
             type="button"
@@ -188,7 +317,7 @@ onMounted(load);
             data-status="shipping"
             @click="activeStatus = 'shipping'"
           >
-            Đang giao ({{ rows.filter((o) => o.status === "shipping").length }})
+            Đang giao (<span>{{ rows.filter((o) => o.status === 'shipping').length }}</span>)
           </button>
           <button
             type="button"
@@ -197,23 +326,38 @@ onMounted(load);
             data-status="completed"
             @click="activeStatus = 'completed'"
           >
-            Đã giao ({{ rows.filter((o) => o.status === "completed").length }})
+            Đã giao (<span>{{ rows.filter((o) => o.status === 'completed').length }}</span>)
           </button>
         </div>
+
+        <select
+          id="channelFilter"
+          class="pos-filter-select"
+          v-model="channelFilter"
+          aria-label="Lọc kênh bán"
+        >
+          <option value="all">Kênh: Tất cả</option>
+          <option value="POS Quầy">POS Quầy</option>
+          <option value="DOP App">DOP App</option>
+          <option value="GrabFood">GrabFood</option>
+        </select>
       </div>
-      <div class="pos-table-wrap" style="overflow-x: auto">
+
+      <div class="pos-table-wrap">
         <table class="pos-table">
           <thead>
             <tr>
               <th>Mã đơn</th>
+              <th>Giờ</th>
               <th>Khách hàng</th>
               <th>Sản phẩm</th>
+              <th>Kênh</th>
               <th>Tổng tiền</th>
               <th>Trạng thái</th>
               <th>Thao tác</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id="ordersBody">
             <tr
               v-for="o in filteredOrders()"
               :key="o.id"
@@ -223,16 +367,22 @@ onMounted(load);
               <td class="mono" style="font-weight: 800; color: var(--text-ink)">
                 {{ o.id }}
               </td>
+              <td class="mono" style="font-size: var(--fs-xs); color: var(--text-dim)">
+                {{ o.time || "08:54" }}
+              </td>
               <td style="font-weight: 700; color: var(--text-ink)">
                 {{ o.recipient }}
               </td>
               <td>{{ o.items.map((i) => i.productId).join(", ") }}</td>
+              <td>{{ o.channel || "POS Quầy" }}</td>
               <td class="mono" style="font-weight: 800; color: var(--text-ink)">
                 {{ o.total.toLocaleString("vi-VN") }}₫
               </td>
               <td>
                 <PosStatusTag
-                  :label="statusLabels[o.status]?.label || o.status"
+                  :label="
+                    statusLabels[o.status]?.label || o.status
+                  "
                   :tone="
                     statusLabels[o.status]?.variant as
                       'neon' | 'amber' | 'coral' | 'sky'
@@ -249,7 +399,11 @@ onMounted(load);
                   >
                     Duyệt
                   </button>
-                  <button type="button" class="act-btn" @click="openOrder(o)">
+                  <button
+                    type="button"
+                    class="act-btn"
+                    @click="openOrder(o)"
+                  >
                     Bill 80mm
                   </button>
                 </div>
@@ -258,18 +412,46 @@ onMounted(load);
           </tbody>
         </table>
       </div>
+
+      <div class="mobile-cards-list" id="mobileOrdersList">
+        <div
+          v-for="o in filteredOrders()"
+          :key="o.id"
+          class="m-order-card"
+          @click="openOrder(o)"
+        >
+          <div class="m-order-top">
+            <span class="mono" style="font-weight: 800; color: var(--text-ink)">
+              {{ o.id }} • {{ o.recipient }}
+            </span>
+            <PosStatusTag
+              :label="statusLabels[o.status]?.label || o.status"
+              :tone="
+                statusLabels[o.status]?.variant as
+                  'neon' | 'amber' | 'coral' | 'sky'
+              "
+            />
+          </div>
+          <div style="font-size: var(--fs-xs); color: var(--text-sub)">
+            {{ o.items.map((i) => i.productId).join(", ") }}
+          </div>
+          <div class="m-order-foot" @click.stop>
+            <span class="mono" style="font-weight: 800; color: var(--neon)">
+              {{ o.total.toLocaleString("vi-VN") }}₫
+            </span>
+            <button type="button" class="act-btn" @click="openOrder(o)">
+              Bill 80mm
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="table-foot-summary">
         <span>Ca trực POS_01 • Admin: Cường</span>
-        <span style="color: var(--neon)"
-          >TỔNG GIÁ TRỊ LỌC:
-          <b
-            >{{
-              filteredOrders()
-                .reduce((s, o) => s + o.total, 0)
-                .toLocaleString("vi-VN")
-            }}₫</b
-          ></span
-        >
+        <span style="color: var(--neon)">
+          TỔNG GIÁ TRỊ LỌC:
+          <b>{{ filteredTotal().toLocaleString("vi-VN") }}đ</b>
+        </span>
       </div>
     </section>
   </div>
@@ -290,56 +472,87 @@ onMounted(load);
         <h3 id="panelTitle">
           {{ selectedOrder ? "BIEN_LAI_80MM // " + selectedOrder.id : "" }}
         </h3>
-        <button type="button" class="act-btn" @click="closePanel">✕</button>
+        <button type="button" class="act-btn" @click="closePanel">
+          ✕
+        </button>
       </div>
       <div class="pos-panel-body" v-if="selectedOrder">
         <div class="receipt-80mm">
           <div class="r80-store-head">
             <div class="r80-logo-badge">DOP&nbsp;MART&nbsp;SYSTEM</div>
-            <div style="font-size: 10px; color: #334155; font-weight: 700">
+            <div
+              style="font-size: 10px; color: #334155; font-weight: 700"
+            >
               QUẦY POS_01 • 128 NGUYỄN TRÃI
             </div>
           </div>
           <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
           <div
             class="r80-status-stamp"
-            :class="`r80-status-stamp--${statusLabels[selectedOrder.status]?.variant || 'coral'}`"
+            :class="
+              'r80-status-stamp--' +
+              (statusLabels[selectedOrder.status]?.variant || 'coral')
+            "
           >
             <span>TRẠNG THÁI BILL</span>
-            <span>{{
-              statusLabels[selectedOrder.status]?.label || selectedOrder.status
-            }}</span>
+            <span>
+              {{
+                statusLabels[selectedOrder.status]?.label ||
+                  selectedOrder.status
+              }}
+            </span>
           </div>
           <div class="r80-meta-grid">
             <div class="r80-meta-row">
-              <span>Số hóa đơn:</span><b>{{ selectedOrder.id }}</b>
+              <span>Số hóa đơn:</span
+              ><b>{{ selectedOrder.id }}</b>
             </div>
             <div class="r80-meta-row">
-              <span>Khách hàng:</span><b>{{ selectedOrder.recipient }}</b>
+              <span>Khách hàng:</span
+              ><b>{{ selectedOrder.recipient }}</b>
             </div>
             <div class="r80-meta-row">
               <span>Tổng tiền:</span
-              ><b>{{ selectedOrder.total.toLocaleString("vi-VN") }}₫</b>
+              ><b>{{ selectedOrder.total.toLocaleString("vi-VN") }}đ</b>
             </div>
           </div>
-          <div v-for="i in selectedOrder.items" class="r80-item" :key="i.id">
+          <div
+            v-for="i in selectedOrder.items"
+            class="r80-item"
+            :key="i.id"
+          >
             <span>{{ i.productId }} (×{{ i.quantity }})</span>
-            <b>{{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}₫</b>
+            <b>{{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ</b>
           </div>
           <div class="r80-grand-total">
             <span>TỔNG CỘNG</span>
-            <span>{{ selectedOrder.total.toLocaleString("vi-VN") }}₫</span>
+            <span>{{ selectedOrder.total.toLocaleString("vi-VN") }}đ</span>
+          </div>
+          <div class="r80-foot-note">
+            <span
+              style="font-size: 10px; color: #475569; font-weight: 700"
+            >
+              Đã thanh toán &amp; hoàn tất hóa đơn
+            </span>
+            <span>★ SMALL MONEY - BIG HAPPY ★</span>
           </div>
         </div>
       </div>
       <div class="pos-panel-foot">
-        <button type="button" class="pos-btn" @click="closePanel">Đóng</button>
-        <button type="button" class="pos-btn pos-btn--neon" @click="closePanel">
+        <button type="button" class="pos-btn" @click="closePanel">
+          Đóng
+        </button>
+        <button
+          type="button"
+          class="pos-btn pos-btn--neon"
+          @click="closePanel"
+        >
           In bill 80mm
         </button>
       </div>
     </aside>
   </div>
+
   <div class="pos-toast" id="posToast">POS_ORDERS_READY</div>
 </template>
 
@@ -376,14 +589,14 @@ onMounted(load);
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
-  border-radius: 9px;
-  font-size: var(--fs-xs);
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   line-height: 1.45;
 }
 .pos-alert-bar--coral {
-  background: rgba(255, 107, 87, 0.11);
+  background: rgba(255, 107, 87, 0.09);
   border-top: 1.5px dashed var(--line-coral);
   border-right: 1.5px dashed var(--line-coral);
   border-bottom: 1.5px dashed var(--line-coral);
@@ -421,5 +634,431 @@ onMounted(load);
   transition:
     opacity 0.2s ease,
     transform 0.2s ease;
+}
+
+/* ---- Reference-aligned additions ---- */
+.pos-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.pos-head-row h1 {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--text-ink);
+}
+.pos-head-row p {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-sub);
+}
+.pos-header-search {
+  position: relative;
+  flex: 1 1 280px;
+  min-width: 240px;
+  max-width: 390px;
+}
+.pos-header-search svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+.pos-search {
+  width: 100%;
+  height: 36px;
+  background: var(--surface-pos);
+  border: 1.5px solid var(--line-crisp);
+  border-radius: 9px;
+  padding: 0 38px 0 35px;
+  color: var(--text-ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.pos-search::placeholder {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+.pos-search:focus {
+  border-color: var(--neon);
+}
+.pos-kbd {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--surface-pill);
+  color: var(--text-sub);
+  border: 1px dashed var(--line-bright);
+  pointer-events: none;
+}
+.pos-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pos-period-group {
+  display: inline-flex;
+  background: var(--surface-pos);
+  border: 1.5px dashed var(--line-bright);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 3px;
+}
+.pos-period-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  padding: 6px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.pos-period-btn.active {
+  background: var(--neon);
+  color: #07100A;
+  font-weight: 800;
+}
+
+.pos-filter-select {
+  height: 33px;
+  background: var(--bg-pos);
+  border: 1.5px dashed var(--line-bright);
+  border-radius: 8px;
+  padding: 0 10px;
+  color: var(--text-ink);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  outline: none;
+}
+
+.receipt-ticket--full-height {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 440px;
+}
+
+.pos-table th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  padding: 0 10px 10px;
+  border-bottom: 1.5px dashed var(--line-crisp);
+  white-space: nowrap;
+}
+.pos-table td {
+  padding: 11px 10px;
+  border-bottom: 1px dashed var(--line-crisp);
+  color: var(--text-sub);
+  font-weight: 600;
+  vertical-align: middle;
+}
+.pos-table tbody tr {
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+.pos-table tbody tr:hover {
+  background: rgba(74, 222, 128, 0.04);
+}
+
+.act-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.act-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1.5px dashed var(--line-bright);
+  background: var(--surface-pill);
+  color: var(--text-ink);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.act-btn:hover { border-color: var(--neon); color: var(--neon); }
+.act-btn--go { background: var(--neon); color: #07100A; border-style: solid; border-color: var(--neon); }
+.act-btn--coral:hover { border-color: var(--coral); color: var(--coral); }
+
+.table-foot-summary {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--line-crisp);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  flex-wrap: wrap;
+}
+
+.mobile-cards-list {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+.m-order-card {
+  background: var(--surface-elev);
+  border-top: 1.5px dashed var(--line-bright);
+  border-right: 1.5px dashed var(--line-bright);
+  border-bottom: 1.5px dashed var(--line-bright);
+  border-left: 4px solid var(--neon);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.m-order-top, .m-order-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.m-order-foot {
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-crisp);
+}
+
+.pos-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 6, 9, 0.78);
+  display: none;
+  justify-content: flex-end;
+}
+.pos-drawer-backdrop.open { display: flex; }
+.pos-right-panel {
+  width: 100%;
+  max-width: 440px;
+  height: 100%;
+  background: var(--surface-pos);
+  border-top: 1.5px dashed var(--line-neon);
+  border-bottom: 1.5px dashed var(--line-neon);
+  border-right: 1.5px dashed var(--line-neon);
+  border-left: 4px solid var(--neon);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  transform: translateX(100%);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pos-drawer-backdrop.open .pos-right-panel { transform: translateX(0); }
+
+.pos-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1.5px dashed var(--line-crisp);
+}
+.pos-panel-head h3 {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  color: var(--neon);
+}
+.pos-panel-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.receipt-80mm {
+  position: relative;
+  background: #F8FAFC;
+  color: #0F172A;
+  padding: 22px 18px 24px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  border-left: 1px solid #CBD5E1;
+  border-right: 1px solid #CBD5E1;
+  margin-top: 10px;
+}
+.receipt-80mm::before,
+.receipt-80mm::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  height: 7px;
+  background-size: 12px 7px;
+  background-repeat: repeat-x;
+}
+.receipt-80mm::before {
+  top: -7px;
+  background-image: linear-gradient(135deg, transparent 50%, #F8FAFC 50%),
+                    linear-gradient(225deg, transparent 50%, #F8FAFC 50%);
+  background-position: 0 0, 6px 0;
+}
+.receipt-80mm::after {
+  bottom: -7px;
+  background-image: linear-gradient(45deg, transparent 50%, #F8FAFC 50%),
+                    linear-gradient(315deg, transparent 50%, #F8FAFC 50%);
+  background-position: 0 0, 6px 0;
+}
+.r80-store-head {
+  text-align: center;
+  padding-bottom: 12px;
+  border-bottom: 1.5px dashed #64748B;
+}
+.r80-logo-badge {
+  display: inline-block;
+  background: #0F172A;
+  color: #4ADE80;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  padding: 3px 10px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+.r80-title {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #090C10;
+  margin: 12px 0 8px;
+}
+.r80-meta-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 0 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed #94A3B8;
+  font-size: 11px;
+  color: #1E293B;
+}
+.r80-meta-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.r80-status-stamp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 8px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border: 1.5px dashed currentColor;
+}
+.r80-status-stamp--wait {
+  color: #92400E;
+  background: rgba(251, 191, 36, 0.16);
+}
+.r80-status-stamp--go {
+  color: #075985;
+  background: rgba(56, 189, 248, 0.16);
+}
+.r80-status-stamp--done {
+  color: #166534;
+  background: rgba(74, 222, 128, 0.18);
+}
+.r80-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px dotted #CBD5E1;
+}
+.r80-grand-total {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  margin: 10px 0 12px;
+  border-top: 1.5px solid #0F172A;
+  border-bottom: 1.5px solid #0F172A;
+  font-size: 13px;
+  font-weight: 800;
+}
+.r80-foot-note {
+  text-align: center;
+  padding-top: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #0F172A;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pos-panel-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 14px;
+  margin-top: 16px;
+  border-top: 1.5px dashed var(--line-crisp);
+}
+
+@media (max-width: 860px) {
+  .pos-workspace { padding: 14px 14px calc(78px + var(--safe-bottom)); gap: 14px; }
+  .pos-header-search { max-width: 100%; flex: 1 1 100%; }
+  .receipt-ticket--full-height { min-height: 0; }
+  .pos-kpis { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; padding-bottom: 4px; scrollbar-width: none; }
+  .pos-kpis::-webkit-scrollbar { display: none; }
+  .pos-kpis .receipt-ticket { flex: 0 0 74%; scroll-snap-align: start; }
+  .pos-table-wrap { display: none; }
+  .mobile-cards-list { display: flex; }
+  .pos-drawer-backdrop { align-items: flex-end; }
+  .pos-right-panel {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 88vh;
+    border-left-width: 1.5px;
+    border-left-style: dashed;
+    border-top: 4px solid var(--neon);
+    border-radius: 16px 16px 0 0;
+    padding-bottom: calc(20px + var(--safe-bottom));
+    transform: translateY(100%);
+  }
+  .pos-drawer-backdrop.open .pos-right-panel { transform: translateY(0); }
+  .pos-toast { left: 14px; right: 14px; bottom: calc(68px + var(--safe-bottom)); text-align: center; }
+}
+@media (max-width: 480px) {
+  .pos-kpis .receipt-ticket { flex: 0 0 84%; }
 }
 </style>
