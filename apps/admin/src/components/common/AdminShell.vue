@@ -89,13 +89,11 @@ function toggleSide() {
   else toggleSidebar();
 }
 
-const logoutMenuOpen = ref(false);
 const confirmDialogOpen = ref(false);
 const userMenuOpen = ref(false);
 
 function toggleUserMenu() {
   userMenuOpen.value = !userMenuOpen.value;
-  if (userMenuOpen.value) logoutMenuOpen.value = false;
 }
 
 function openAccountSettings() {
@@ -112,7 +110,6 @@ function openSettings() {
 
 async function openLogout() {
   userMenuOpen.value = false;
-  logoutMenuOpen.value = false;
   confirmDialogOpen.value = true;
 }
 
@@ -123,9 +120,16 @@ async function confirmLogout() {
 }
 
 const userMenuRef = ref<HTMLElement | null>(null);
+const userTriggerRef = ref<HTMLElement | null>(null);
 
 function handleClickOutside(e: MouseEvent) {
-  if (userMenuOpen.value && userMenuRef.value && !userMenuRef.value.contains(e.target as Node)) {
+  if (
+    userMenuOpen.value &&
+    userMenuRef.value &&
+    userTriggerRef.value &&
+    !userMenuRef.value.contains(e.target as Node) &&
+    !userTriggerRef.value.contains(e.target as Node)
+  ) {
     userMenuOpen.value = false;
   }
 }
@@ -236,7 +240,7 @@ onUnmounted(() => {
         <b>DOP Mart • Small Money, Big Happy</b>
         <span>Auto-Rail &amp; Drawer đồng bộ</span>
       </div>
-      <div class="pos-sidebar-user" :class="{ open: userMenuOpen }" @click.stop="toggleUserMenu">
+      <div class="pos-sidebar-user" :class="{ open: userMenuOpen }" @click="toggleUserMenu" ref="userTriggerRef">
         <div class="pos-admin-avatar mono">{{ cashierName.charAt(0) }}</div>
         <div class="pos-admin-meta">
           <b>{{ cashierName }}</b>
