@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue';
+import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useResponsiveShell } from '../../composables/useResponsiveShell';
 import { useKeyboardShortcuts } from '../../composables/useKeyboardShortcuts';
@@ -98,6 +98,18 @@ function toggleUserMenu() {
   if (userMenuOpen.value) logoutMenuOpen.value = false;
 }
 
+function openAccountSettings() {
+  userMenuOpen.value = false;
+  // TODO: Implement account settings
+  console.log('Account settings clicked');
+}
+
+function openSettings() {
+  userMenuOpen.value = false;
+  // TODO: Implement settings
+  console.log('Settings clicked');
+}
+
 async function openLogout() {
   userMenuOpen.value = false;
   logoutMenuOpen.value = false;
@@ -109,6 +121,22 @@ async function confirmLogout() {
   await logout();
   router.push('/login');
 }
+
+const userMenuRef = ref<HTMLElement | null>(null);
+
+function handleClickOutside(e: MouseEvent) {
+  if (userMenuOpen.value && userMenuRef.value && !userMenuRef.value.contains(e.target as Node)) {
+    userMenuOpen.value = false;
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', handleClickOutside);
+});
+
+onUnmounted(() => {
+  document.removeEventListener('click', handleClickOutside);
+});
 </script>
 <template>
   <div
@@ -208,7 +236,7 @@ async function confirmLogout() {
         <b>DOP Mart • Small Money, Big Happy</b>
         <span>Auto-Rail &amp; Drawer đồng bộ</span>
       </div>
-      <div class="pos-sidebar-user" @click="toggleUserMenu">
+      <div class="pos-sidebar-user" :class="{ open: userMenuOpen }" @click="toggleUserMenu">
         <div class="pos-admin-avatar mono">{{ cashierName.charAt(0) }}</div>
         <div class="pos-admin-meta">
           <b>{{ cashierName }}</b>
@@ -217,10 +245,39 @@ async function confirmLogout() {
         <span class="pos-caret mono">▾</span>
       </div>
 
-      <!-- User dropdown menu (Team/Claude style) -->
-      <div v-if="userMenuOpen" class="pos-user-menu">
-        <button type="button" class="pos-user-menu-item" @click="openLogout">
-          <span class="pos-user-menu-icon mono">🚪</span>
+      <!-- User dropdown menu -->
+      <div v-if="userMenuOpen" class="pos-user-menu" ref="userMenuRef">
+        <div class="pos-user-menu-header">
+          <div class="pos-admin-avatar mono">{{ cashierName.charAt(0) }}</div>
+          <div class="pos-user-info">
+            <b>{{ cashierName }}</b>
+            <span class="mono">{{ cashierRole }}</span>
+          </div>
+        </div>
+        <div class="pos-user-menu-divider"></div>
+        <button type="button" class="pos-user-menu-item" @click="openAccountSettings">
+          <svg class="pos-user-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          <span class="pos-user-menu-label">Tài khoản</span>
+          <span class="pos-user-menu-badge mono">Soon</span>
+        </button>
+        <button type="button" class="pos-user-menu-item" @click="openSettings">
+          <svg class="pos-user-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 21.49a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span class="pos-user-menu-label">Cài đặt</span>
+          <span class="pos-user-menu-badge mono">Soon</span>
+        </button>
+        <div class="pos-user-menu-divider"></div>
+        <button type="button" class="pos-user-menu-item pos-user-menu-item--danger" @click="openLogout">
+          <svg class="pos-user-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
           <span class="pos-user-menu-label">Đăng xuất</span>
         </button>
       </div>
@@ -665,7 +722,7 @@ async function confirmLogout() {
   bottom: 0;
   left: 50%;
   transform: translatex(-50%) translatey(10px);
-  width: 170px;
+  width: 200px;
   background: var(--surface-pos);
   border: 1.5px dashed var(--line-bright);
   border-radius: 10px;
@@ -678,6 +735,49 @@ async function confirmLogout() {
 @keyframes posMenuFade {
   from { opacity: 0; transform: translatex(-50%) translatey(18px); }
   to   { opacity: 1; transform: translatex(-50%) translatey(10px); }
+}
+.pos-user-menu-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px dashed var(--line-crisp);
+}
+.pos-user-menu-header .pos-admin-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: var(--neon-soft);
+  border: 1.5px solid var(--neon);
+  color: var(--neon);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: var(--fs-xs);
+  flex-shrink: 0;
+}
+.pos-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pos-user-info b {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-ink);
+}
+.pos-user-info span {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.pos-user-menu-divider {
+  height: 1px;
+  background: var(--line-crisp);
+  margin: 4px 0;
 }
 .pos-user-menu-item {
   width: 100%;
@@ -697,14 +797,28 @@ async function confirmLogout() {
 }
 .pos-user-menu-item:hover {
   background: var(--surface-elev);
+  color: var(--neon);
+}
+.pos-user-menu-item--danger:hover {
   color: var(--coral);
-  border-left: 3px solid var(--coral);
-  padding-left: 11px;
 }
 .pos-user-menu-icon {
-  font-size: var(--fs-xs);
-  opacity: 0.7;
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
   flex-shrink: 0;
+  opacity: 0.7;
+}
+.pos-user-menu-badge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  background: var(--amber-soft);
+  color: var(--amber);
+  border: 1px solid var(--amber-border);
 }
 
 .pos-main {
