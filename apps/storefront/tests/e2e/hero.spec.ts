@@ -7,8 +7,8 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
 
   const slides = [
     { name: 'Slide 1: Chào DOP Mart', cta: 'Khám phá DOP Mart', url: '/products' },
-    { name: 'Slide 2: Tiêu chí DOP', cta: 'Khám phá mì ly', url: '/products' },
-    { name: 'Slide 3: Giờ nghỉ cùng DOP', cta: 'Khám phá đồ uống', url: '/products' },
+    { name: 'Slide 2: Tiêu chí DOP', cta: 'Khám phá mì ly', url: '/products?category=noodles' },
+    { name: 'Slide 3: Giờ nghỉ cùng DOP', cta: 'Khám phá đồ uống', url: '/products?category=drinks' },
   ];
   for (const item of slides) {
     await page.goto('/');
@@ -50,7 +50,7 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
     await expect(hero.locator('.campaign-banner .campaign-navigation')).toHaveCount(1);
 
     await hero.getByRole('button', { name: item.cta, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(item.url + '$'));
+    await expect(page).toHaveURL(url => url.pathname + url.search === item.url);
     if (item.cta === 'Khám phá đồ uống') {
       await expect(page.locator('#catalog-view .product-card').first()).toBeVisible();
 

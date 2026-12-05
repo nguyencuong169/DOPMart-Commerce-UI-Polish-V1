@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import {
   catalog,
   filtered,
+  matchingProducts,
+  loading, error, loadProducts,
   totalPages,
   pageItems,
   resetCatalog,
@@ -10,14 +12,32 @@ import {
   products,
   loadCategories,
 } from "../stores/catalog";
+import { useRoute, useRouter } from "vue-router";
 import ProductGrid from "../components/ProductGrid.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { actions } from "../runtime/storefront";
 const catList = categories;
+const route=useRoute(),router=useRouter();
+const brands=computed(()=>[...new Set(products.map(p=>p.brand).filter(Boolean))].sort());
+watch(()=>route.fullPath,()=>{
+  catalog.category=typeof route.query.category==='string'?route.query.category:'all';
+  catalog.quick=typeof route.query.quick==='string'?route.query.quick:'all';
+  catalog.query=typeof route.query.q==='string'?route.query.q:'';
+  catalog.brand=typeof route.query.brand==='string'?route.query.brand:'';
+  catalog.maxPrice=Math.max(0,Number(route.query.maxPrice)||0);
+  catalog.inStock=route.query.inStock==='1';
+  catalog.sort=typeof route.query.sort==='string'?route.query.sort:'popular';
+  catalog.page=1;
+},{immediate:true});
+function syncFilters(){
+  void router.push({name:'catalog',query:{...(catalog.category!=='all'?{category:catalog.category}:{}),...(catalog.quick!=='all'?{quick:catalog.quick}:{}),...(catalog.query?{q:catalog.query}:{}),...(catalog.brand?{brand:catalog.brand}:{}),...(catalog.maxPrice?{maxPrice:catalog.maxPrice}:{}),...(catalog.inStock?{inStock:'1'}:{}),...(catalog.sort!=='popular'?{sort:catalog.sort}:{})}});
+}
+function clearFilters(){resetCatalog();catalog.sort='popular';syncFilters();}
+
 const quick = [
   { id: "all", name: "Tất cả sản phẩm" },
-  { id: "new", name: "✨ Hàng mới về" },
-  { id: "sale", name: "🔥 Đang giảm giá" },
+  { id: "new", name: "Hàng mới về" },
+  { id: "sale", name: "Đang giảm giá" },
   { id: "featured", name: "Nổi bật" },
 ];
 const start = computed(() =>
@@ -27,17 +47,20 @@ const end = computed(() => Math.min(catalog.page * 8, filtered.value.length));
 function category(id: string, toggle = false) {
   catalog.category = toggle && catalog.category === id ? "all" : id;
   catalog.page = 1;
+  syncFilters();
 }
 function filter(id: string, toggle = false) {
   catalog.quick = toggle && catalog.quick === id ? "all" : id;
   catalog.page = 1;
+  syncFilters();
 }
 function count(id: string) {
   return id === "all"
-    ? filtered.value.length
-    : filtered.value.filter((p) => p.category === id).length;
+    ? matchingProducts.value.length
+    : matchingProducts.value.filter((p) => p.category === id).length;
 }
 loadCategories();
+loadProducts();
 </script>
 <template>
   <section
@@ -80,7 +103,7 @@ loadCategories();
         </aside>
         <div class="catalog-main">
           <div class="catalog-toolbar">
-            <SectionHeader kicker="DOP MART" title="Sản phẩm DOP Mart" />
+            <SectionHeader kicker="DOP MART"  :title="catalog.query ? `Kết quả cho “${catalog.query}”` : (categories.find(c=>c.id===catalog.category)?.name || 'Tất cả sản phẩm')" />
             <div class="catalog-result-meta">
               {{
                 filtered.length
@@ -93,9 +116,10 @@ loadCategories();
               ><select
                 v-model="catalog.sort"
                 class="orders-filter-select catalog-sort-select"
-                @change="catalog.page = 1"
+                @change="syncFilters"
               >
-                <option value="popular">Phổ biến nhất</option>
+                <option value="popular">Nổi bật</option>
+                <option value="new">Hàng mới về</option>
                 <option value="price-asc">Giá thấp đến cao</option>
                 <option value="price-desc">Giá cao đến thấp</option>
               </select></label
@@ -107,7 +131,7 @@ loadCategories();
               :class="{
                 active: catalog.category === 'all' && catalog.quick === 'all',
               }"
-              @click="resetCatalog"
+              @click="clearFilters"
             >
               Tất cả ({{ products.length }})</button
             ><button
@@ -128,7 +152,15 @@ loadCategories();
               {{ c.name }}
             </button>
           </div>
-          <template v-if="filtered.length"
+          <div class="catalog-extra-filters">
+              <label>Thương hiệu <select v-model="catalog.brand" @change="syncFilters"><option value="">Tất cả</option><option v-for="b in brands" :key="b" :value="b">{{b}}</option></select></label>
+              <label>Khoảng giá <select v-model.number="catalog.maxPrice" @change="syncFilters"><option :value="0">Mọi mức giá</option><option :value="15000">Đến 15.000đ</option><option :value="30000">Đến 30.000đ</option><option :value="50000">Đến 50.000đ</option></select></label>
+              <label v-if="products.some(p=>p.inventory)" class="stock-filter"><input type="checkbox" v-model="catalog.inStock" @change="syncFilters"/> Còn hàng</label>
+              <button class="inline-link" @click="clearFilters">Xóa bộ lọc</button>
+            </div>
+          <div v-if="loading" class="product-grid" aria-busy="true"><div v-for="n in 8" :key="n" class="shelf-skeleton skeleton-row"></div></div>
+          <div v-else-if="error" class="commerce-load-error" role="alert">Không tải được sản phẩm. <button @click="loadProducts">Thử lại</button></div>
+          <template v-else-if="filtered.length"
             ><div class="product-grid">
               <ProductGrid
                 :items="pageItems"
@@ -188,7 +220,7 @@ loadCategories();
               </svg> </span
             ><strong>Chưa tìm thấy sản phẩm</strong>
             <p class="catalog-empty-dek">Thử chọn danh mục hoặc bộ lọc khác.</p>
-            <button class="btn-pill-primary" @click="resetCatalog">
+            <button class="btn-pill-primary" @click="clearFilters">
               Xem toàn bộ sản phẩm
             </button>
           </div>

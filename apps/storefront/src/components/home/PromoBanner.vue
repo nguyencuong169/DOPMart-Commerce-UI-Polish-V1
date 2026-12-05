@@ -13,8 +13,8 @@ const props = defineProps<{ loading?: boolean }>();
       <div v-else class="promo-grid">
         <div class="promo-card red">
           <div>
-            <h3 class="promo-title">Combo<br />Tiết Kiệm</h3>
-            <p class="promo-sub">Mua theo combo, tiết kiệm hơn mỗi ngày.</p>
+            <h3 class="promo-title">Combo<br />văn phòng</h3>
+            <p class="promo-sub">Chọn món yêu thích cho cả phòng.</p>
             <button
               class="promo-cta"
               @click="openCollection('Combo Tiết Kiệm', 'combo')"
@@ -38,14 +38,14 @@ const props = defineProps<{ loading?: boolean }>();
           <div>
             <h3 class="promo-title">Ưu đãi tuần này</h3>
             <div class="promo-discount-line">
-              Giảm đến <span class="promo-discount-big">30%</span>
+              <span class="promo-discount-big">Giá tốt</span>
             </div>
-            <p class="promo-sub">Danh sách sản phẩm hot, ưu đãi có hạn!</p>
+            <p class="promo-sub">Khám phá các sản phẩm đang có ưu đãi.</p>
             <button
               class="promo-cta"
               @click="openCollection('Ưu đãi tuần này', 'sale')"
             >
-              Lấy mã →
+              Xem ưu đãi →
             </button>
           </div>
           <div

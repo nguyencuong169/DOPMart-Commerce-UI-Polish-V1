@@ -22,7 +22,7 @@ onMounted(() => {
     const target = { name: view, query };
     if (router.resolve(target).fullPath !== router.currentRoute.value.fullPath) void router.push(target);
   });
-  removeHook = router.afterEach((to, from, failure) => { if (!failure && to.fullPath !== from.fullPath) sync(); });
+  removeHook = router.afterEach((to, from, failure) => { if (!failure && to.fullPath !== from.fullPath) { sync(); if(to.name!==from.name)window.scrollTo(0,0); } });
   sync();
 });
 onBeforeUnmount(() => { removeHook?.(); setNavigation(undefined); });

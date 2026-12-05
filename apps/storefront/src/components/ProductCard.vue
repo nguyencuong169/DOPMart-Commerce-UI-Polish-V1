@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onBeforeUnmount } from "vue";
+import { computed, ref, watch, onBeforeUnmount } from "vue";
 import type { Product } from "../types";
 import { commerce } from "../stores/commerce";
 import { makeProductSvgDataUrl } from "../utils/productArtwork";
@@ -11,23 +11,28 @@ const emit = defineEmits<{
 }>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const added = ref(false);
+const soldOut = computed(()=>props.product.inventory?.quantity === 0);
 let timer: ReturnType<typeof setTimeout> | undefined;
 import PriceDisplay from "./common/PriceDisplay.vue";
 function add() {
+  if (soldOut.value) return;
   emit("add", props.product.id, 1);
+}
+watch(()=>commerce.cart.find(i=>i.id===props.product.id)?.qty||0,(qty,previous)=>{
+  if(qty<=previous)return;
   added.value = true;
   clearTimeout(timer);
   timer = setTimeout(() => (added.value = false), 650);
-}
+});
 onBeforeUnmount(() => clearTimeout(timer));
 </script>
 <template>
   <article
     class="product-card"
     :class="{ loading: props.loading }"
-    tabindex="0"
+    
     @click="emit('open', product.id)"
-    @keydown.enter.self="emit('open', product.id)"
+    
   >
     <div class="product-top">
       <span
@@ -35,19 +40,19 @@ onBeforeUnmount(() => clearTimeout(timer));
         class="badge badge-new"
         title="Mới"
       >
-        NEW
+        Mới
       </span>
       <span
         v-else-if="product.badge === 'Bán chạy' || product.isFeatured"
         class="badge badge-hot"
-        title="Bán chạy"
+        title="Nổi bật"
       >
-        HOT
+        Nổi bật
       </span>
       <span
         v-else-if="product.badge"
         class="badge badge-sale"
-        title="{{product.badge}}"
+        :title="product.badge"
       >{{ product.badge }}</span
       >
       <button
@@ -55,7 +60,7 @@ onBeforeUnmount(() => clearTimeout(timer));
         class="wish-btn"
         :class="{ active: favorite }"
         :aria-pressed="favorite"
-        aria-label="Yêu thích"
+        :aria-label="`Yêu thích ${product.name}`"
         @click.stop="emit('wish', product.id)"
       >
         <svg
@@ -83,14 +88,16 @@ onBeforeUnmount(() => clearTimeout(timer));
       />
     </div>
     <div class="product-size-tag">{{ product.unit || "" }}</div>
-    <div class="product-title" :title="product.name">{{ product.name }}</div>
+    <button type="button" class="product-title" :title="product.name" @click.stop="emit('open', product.id)">{{ product.name }}</button>
+    <span v-if="product.inventory" class="product-stock" :class="{ soldOut }">{{ soldOut ? 'Hết hàng' : 'Còn hàng' }}</span>
     <div class="product-bottom">
       <PriceDisplay :price="product.price" :old-price="product.oldPrice" />
       <button
         type="button"
         class="cart-add-btn"
         :class="{ added }"
-        aria-label="Thêm vào giỏ"
+        :aria-label="`Thêm ${product.name} vào giỏ`"
+        :disabled="soldOut"
         @click.stop="add"
       >
         <svg v-if="added" class="added-icon" viewBox="0 0 24 24">
@@ -103,6 +110,7 @@ onBeforeUnmount(() => clearTimeout(timer));
             d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"
           />
         </svg>
+      <span class="add-caption">{{ added ? 'Đã thêm' : soldOut ? 'Hết hàng' : 'Thêm' }}</span>
       </button>
     </div>
   </article>

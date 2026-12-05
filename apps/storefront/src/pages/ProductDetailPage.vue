@@ -18,29 +18,35 @@ const cat = computed(()=>{
   return c ?? {id:p.value.category,name:p.value.category};
 });
 const fav = computed(()=>commerce.wishlist.includes(p.value.id));
-const thumbs = computed(()=>[p.value.artType,p.value.artType,p.value.artType].filter(Boolean));
+const thumbs = computed(()=>[p.value.artType].filter(Boolean));
+const soldOut=computed(()=>p.value.inventory?.quantity===0);
+async function buyNow(){if(await actions.addToCart(p.value.id,pdpQty.value))actions.switchView("checkout");}
 const companion = computed(()=>products.find(x=>x.id!==p.value.id && ['snacks','drinks'].includes(x.category)) ?? emptyProduct);
 const bundleTotal = computed(()=> p.value.price + companion.value.price);
-const related = computed(()=>products.filter(x=>x.id!==p.value.id).slice(0,4));
-let loaded=false;
+const related = computed(()=>products.filter(x=>x.id!==p.value.id && x.category===p.value.category).slice(0,4));
+const loading=ref(true);
+let requestId=0;
 async function loadProduct(){
-  if(!checkoutState.productId || loaded) return;
-  loaded=true;
+  const seq=++requestId;
+  loading.value=true;
+  if(!checkoutState.productId){loading.value=false;return; }
+  currentProduct.value=null;
   try{
-    currentProduct.value = await catalogService.detail(checkoutState.productId);
+    const result=await catalogService.detail(checkoutState.productId);
+    if(seq===requestId) currentProduct.value=result;
   }catch(e){
     console.error('loadProduct',e);
-    currentProduct.value = null;
-  }
+    if(seq===requestId)currentProduct.value = null;
+  } finally {if(seq===requestId)loading.value=false;}
 }
-watch(()=>checkoutState.productId,async()=>{loaded=false;activePdpThumb.value=0;activePdpTab.value='desc';pdpQty.value=1;await loadProduct();});
+watch(()=>checkoutState.productId,async()=>{activePdpThumb.value=0;activePdpTab.value='desc';pdpQty.value=1;await loadProduct();});
 import QuantitySelector from '../components/common/QuantitySelector.vue';
 const activePdpThumb=ref(0), activePdpTab=ref('desc'), pdpQty=ref(1);
-if(checkoutState.productId) void loadProduct();
+void loadProduct();
 loadProducts(); loadCategories();
 </script>
 <template>
-<section v-if="p" class="pdp-view active" id="pdp-view"><div class="container">
+<section v-if="currentProduct" class="pdp-view active" id="pdp-view"><div class="container">
         <div class="pdp-breadcrumb">
           <button @click="actions.switchView('storefront')">Trang chủ</button>
           <span>›</span>
@@ -52,7 +58,7 @@ loadProducts(); loadCategories();
         <div class="pdp-main-card">
           <!-- Left Gallery -->
           <div class="pdp-gallery">
-            <div class="pdp-thumbs-col">
+            <div v-if="thumbs.length>1" class="pdp-thumbs-col">
               <template v-for="(art, idx) in thumbs" :key="idx">
                 <button :class="`pdp-thumb-btn ${activePdpThumb === idx ? 'active' : ''}`" @click="activePdpThumb=idx; ">
                   <img :src="`${makeProductSvgDataUrl(art)}`" :alt="`${p.name}`" style="max-height: 54px; width: auto;" />
@@ -61,7 +67,7 @@ loadProducts(); loadCategories();
             </div>
 
             <div class="pdp-stage">
-              <span :class="`${p.badge && p.badge.startsWith('-') ? 'pill-sale' : 'pill-new'}`" style="position: absolute; top: 16px; left: 16px;">{{ p.badge || 'Mới' }}</span>
+              <span v-if="p.badge" :class="`${p.badge && p.badge.startsWith('-') ? 'pill-sale' : 'pill-new'}`" style="position: absolute; top: 16px; left: 16px;">{{ p.badge }}</span>
               <img :src="`${makeProductSvgDataUrl(thumbs[activePdpThumb])}`" :alt="`${p.name}`" :style="`transform: ${activePdpThumb === 1 ? 'scale(1.06) rotate(-4deg)' : activePdpThumb === 2 ? 'scale(0.95) rotate(4deg)' : 'none'};`" />
             </div>
           </div>
@@ -70,7 +76,7 @@ loadProducts(); loadCategories();
           <div>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <span style="font-size: 12px; font-weight: 700; color: var(--primary); background: var(--primary-soft); padding: 3px 10px; border-radius: 999px;">{{ p.brand }}</span>
-              <span style="font-size: 12px; color: #16A34A; font-weight: 600;">● Còn hàng • Giao nhanh 2 giờ</span>
+              <span v-if="p.inventory" class="product-stock" :class="{soldOut}">● {{soldOut ? 'Hết hàng' : 'Còn hàng'}}</span>
             </div>
 
             <h1 style="font-size: 26px; font-weight: 800; line-height: 1.25; margin-top: 8px;">{{ p.name }}</h1>
@@ -78,20 +84,20 @@ loadProducts(); loadCategories();
 
             <div style="display: flex; align-items: baseline; gap: 12px; margin-top: 14px;">
               <span style="font-family: 'Be Vietnam Pro', 'Inter', sans-serif; font-size: 28px; font-weight: 800; color: var(--primary);">{{ formatMoney(p.price) }}</span>
-              <template v-if="p.oldPrice"><span style="font-size: 15px; color: var(--text-muted); text-decoration: line-through;">{{ formatMoney(p.oldPrice) }}</span></template>
+              <template v-if="p.oldPrice && p.oldPrice>p.price"><span style="font-size: 15px; color: var(--text-muted); text-decoration: line-through;">{{ formatMoney(p.oldPrice) }}</span></template>
             </div>
 
             <p style="font-size: 14px; color: var(--text-muted); line-height: 1.55; margin-top: 12px;">{{ p.desc }}</p>
 
             <!-- Quantity, Add to Cart, Buy Now, Wishlist -->
             <div class="pdp-cta-row">
-              <QuantitySelector class="comp-stepper" v-model="pdpQty"/>
+              <QuantitySelector class="comp-stepper" v-model="pdpQty" :max="p.inventory?.quantity || 99"/>
 
-              <button class="btn-add-outline-pill" @click="actions.addToCart(p.id, pdpQty)">
-                🛒 Thêm vào giỏ
+              <button class="btn-add-outline-pill" :disabled="soldOut" @click="actions.addToCart(p.id, pdpQty)">
+                Thêm vào giỏ
               </button>
 
-              <button class="pdp-cta-primary-pill" @click="actions.addToCart(p.id, pdpQty); actions.switchView('checkout');">
+              <button class="pdp-cta-primary-pill" :disabled="soldOut" @click="buyNow">
                 Mua ngay →
               </button>
 
@@ -116,7 +122,7 @@ loadProducts(); loadCategories();
               </div>
               <div class="pdp-nutri-pill">
                 <div style="font-size: 11px; color: var(--text-muted);">Hạn sử dụng</div>
-                <div style="font-size: 13px; font-weight: 700; margin-top: 2px;">{{ p.shelfLife.split(' ')[0] }} tháng</div>
+                <div style="font-size: 13px; font-weight: 700; margin-top: 2px;">{{ p.shelfLife || 'Xem bao bì' }}</div>
               </div>
             </div>
 
@@ -124,23 +130,23 @@ loadProducts(); loadCategories();
             <div class="pdp-perks-strip">
               <div class="pdp-perk-cell">
                 <span class="pdp-perk-badge">⚡</span>
-                <div><strong>Giao nhanh 2h</strong><div style="color:var(--text-muted);">Nội thành Hà Nội</div></div>
+                <div><strong>Giao tận văn phòng</strong><div style="color:var(--text-muted);">Xem phí tại checkout</div></div>
               </div>
               <div class="pdp-perk-cell">
                 <span class="pdp-perk-badge">✅</span>
-                <div><strong>100% Chính hãng</strong><div style="color:var(--text-muted);">Date mới mỗi ngày</div></div>
+                <div><strong>Thông tin sản phẩm</strong><div style="color:var(--text-muted);">Quy cách rõ ràng</div></div>
               </div>
               <div class="pdp-perk-cell">
                 <span class="pdp-perk-badge">🔄</span>
-                <div><strong>Đổi trả dễ dàng</strong><div style="color:var(--text-muted);">Trong vòng 24 giờ</div></div>
+                <div><strong>Giờ phục vụ</strong><div style="color:var(--text-muted);">8:30 – 17:30</div></div>
               </div>
             </div>
           </div>
         </div>
 
         <!-- Frequently Bought Together Bundle -->
-        <div v-if="!remote" class="pdp-bundle-card">
-          <div style="font-size: 16px; font-weight: 800; margin-bottom: 12px;">🎁 Combo mua kèm tiết kiệm 10%</div>
+        <div v-if="companion.id" class="pdp-bundle-card">
+          <div style="font-size: 16px; font-weight: 800; margin-bottom: 12px;">Gợi ý mua cùng</div>
           <div class="pdp-bundle-row">
             <div class="pdp-bundle-cards-wrap">
               <div class="pdp-bundle-card-slot">
@@ -178,10 +184,10 @@ loadProducts(); loadCategories();
           <div class="pdp-tab-bar">
             <button :class="`pdp-tab-btn ${activePdpTab === 'desc' ? 'active' : ''}`" @click="activePdpTab='desc'; ">Mô tả sản phẩm</button>
             <button :class="`pdp-tab-btn ${activePdpTab === 'info' ? 'active' : ''}`" @click="activePdpTab='info'; ">Thông tin chi tiết</button>
-            <button :class="`pdp-tab-btn ${activePdpTab === 'reviews' ? 'active' : ''}`" @click="activePdpTab='reviews'; ">Đánh giá (24)</button>
+            <button :class="`pdp-tab-btn ${activePdpTab === 'reviews' ? 'active' : ''}`" @click="activePdpTab='reviews'; ">Đánh giá</button>
           </div>
           <template v-if="activePdpTab === 'desc'">
-            <p style="font-size: 14px; color: var(--text-main); line-height: 1.65;">{{ p.desc }} Sản phẩm được bảo quản tiêu chuẩn tại kho lạnh/mát DOP Mart và giao tận tay khách hàng tại Hà Nội trong vòng 2 giờ.</p>
+            <p style="font-size: 14px; color: var(--text-main); line-height: 1.65;">{{ p.desc }}</p>
           </template><template v-else-if="activePdpTab === 'info'">
             <div style="display: grid; gap: 8px; font-size: 13.5px;">
               <div><strong>Thương hiệu:</strong> {{ p.brand }}</div>
@@ -191,8 +197,7 @@ loadProducts(); loadCategories();
             </div>
           </template><template v-else>
             <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13.5px;">
-              <div class="acc-addr-item"><div><strong>Minh Anh</strong> ⭐⭐⭐⭐⭐<div style="color:var(--text-muted); margin-top:2px;">Giao siêu nhanh trong 35 phút, đồ uống còn mát lạnh luôn!</div></div></div>
-              <div class="acc-addr-item"><div><strong>Hoàng Nam</strong> ⭐⭐⭐⭐⭐<div style="color:var(--text-muted); margin-top:2px;">Đóng gói cẩn thận, date mới tinh, giá rẻ hơn mua ngoài tiệm.</div></div></div>
+              <p>Chưa có đánh giá được xác thực cho sản phẩm này.</p>
             </div>
           </template>
         </div>
@@ -206,4 +211,5 @@ loadProducts(); loadCategories();
           />
           <div class="product-grid"><ProductGrid :items="related" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" /></div>
         </section></div></section>
+<section v-else id="pdp-view" class="container commerce-load-error" :aria-busy="loading"><p>{{loading?'Đang tải sản phẩm…':'Không tìm thấy sản phẩm.'}}</p><button @click="actions.openCatalogCategory('all')">Xem tất cả sản phẩm</button></section>
 </template>

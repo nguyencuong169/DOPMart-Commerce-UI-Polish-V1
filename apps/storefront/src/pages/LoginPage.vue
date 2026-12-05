@@ -1,63 +1,52 @@
 <script setup lang="ts">
 import * as customer from '../services/customer';
-import { reloadRemoteCart, reloadRemoteWishlist } from '../runtime/storefront';
+import { reloadRemoteCart, reloadRemoteWishlist, actions } from '../runtime/storefront';
 import { ref } from 'vue';
 import { auth, signInDemo } from '../stores/auth';
-import { actions } from '../runtime/storefront';
-const isReg=ref(false), visible=ref(false), name=ref(auth.profile.name), contact=ref(auth.profile.phone), password=ref('');
-async function submit(){ if(customer.remote){if(customer.busy.value)return;customer.busy.value=true;try{await customer.login(contact.value,password.value,isReg.value?name.value:undefined);const profile=await customer.request<{name:string;email:string;phone:string|null}>('/commerce/profile');Object.assign(auth.profile,{name:profile.name,email:profile.email,phone:profile.phone||''});auth.signedIn=true;await Promise.all([reloadRemoteCart(),reloadRemoteWishlist()]);password.value='';actions.switchView('account');}catch(e){actions.showToast(String(e));}finally{customer.busy.value=false;}return;} if(!contact.value.trim() || password.value.length<6 || (isReg.value&&!name.value.trim())) { actions.showToast('Vui lòng nhập thông tin và mật khẩu tối thiểu 6 ký tự'); return; } signInDemo(contact.value,isReg.value?name.value:undefined); password.value=''; actions.showToast('Đăng nhập mô phỏng thành công'); actions.switchView('account'); }
-</script><template><section class="login-view active" id="login-view"><div class="container">
-        <div class="login-grid">
-          <div>
-            <div><span class="slogan-ribbon-yellow">Small Money</span></div>
-            <div><span class="slogan-ribbon-red">Big Happy!</span></div>
-            <h2 style="font-size: 26px; font-weight: 800; margin-top: 22px; line-height: 1.3;">
-              Chào mừng bạn đến với <span style="color: var(--primary);">DOP Mart</span>
-            </h2>
-            <p style="font-size: 14.5px; color: var(--text-muted); margin-top: 8px; max-width: 440px;">
-              Đăng nhập để tích điểm thành viên, lưu địa chỉ giao nhanh 2 giờ và nhận mã ưu đãi độc quyền mỗi tuần.
-            </p>
-            <div class="login-perks-strip">
-              <span>⚡ Giao nhanh 2 giờ</span>
-              <span>🎁 Tích điểm đổi quà</span>
-              <span>🎟 Freeship đơn 199K</span>
-            </div>
-          </div>
-
-          <div class="login-card">
-            <h2 style="font-size: 22px; font-weight: 800; margin-bottom: 4px;">{{ isReg ? 'Đăng ký thành viên' : 'Đăng nhập tài khoản' }}</h2>
-            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 18px;">
-              {{ isReg ? 'Tạo tài khoản DOP Mart chỉ trong 30 giây' : 'Nhập số điện thoại hoặc email của bạn để tiếp tục' }}
-            </p>
-
-            <template v-if="isReg">
-              <div class="login-input-wrap">
-                <span class="login-input-icon">👤</span>
-                <input id="auth-name" class="login-input" type="text" placeholder="Họ và tên của bạn" v-model="name" />
-              </div>
-            </template>
-
-            <div class="login-input-wrap">
-              <span class="login-input-icon">📱</span>
-              <input id="auth-contact" class="login-input" type="text" placeholder="Email" v-model="contact" />
-            </div>
-
-            <div class="login-input-wrap">
-              <span class="login-input-icon">🔒</span>
-              <input id="auth-pass" class="login-input" :type="visible ? 'text' : 'password'" placeholder="Mật khẩu" v-model="password" required minlength="6" />
-              <button type="button" class="login-eye-btn" @click="visible=!visible">{{ visible ? '🙈' : '👁' }}</button>
-            </div>
-
-            <button class="btn-pill-primary" style="width: 100%; margin-top: 8px; font-size: 15px;" @click="submit">
-              {{ isReg ? 'Tạo tài khoản ngay →' : 'Đăng nhập →' }}
-            </button>
-
-            <div class="register-callout-box">
-              <span>{{ isReg ? 'Đã có tài khoản DOP Mart?' : 'Chưa có tài khoản DOP Mart?' }}</span>
-              <button type="button" class="acc-action-link" @click="isReg=!isReg">
-                {{ isReg ? 'Đăng nhập ngay' : 'Đăng ký miễn phí' }}
-              </button>
-            </div>
-          </div>
-        </div>
-<p v-if="!customer.remote" style="font-size:12px;color:var(--text-muted)">Chế độ demo — không xác thực máy chủ. Không sử dụng mật khẩu thật.</p></div></section></template>
+import { Eye, EyeOff, ShoppingBasket, HeartHandshake, ArrowRight } from '@lucide/vue';
+const isReg=ref(false), visible=ref(false), name=ref(''), contact=ref(''), password=ref(''), failure=ref('');
+async function submit(){
+  failure.value='';
+  if(!contact.value.trim() || password.value.length<6 || (isReg.value&&!name.value.trim())) { failure.value='Vui lòng nhập thông tin và mật khẩu tối thiểu 6 ký tự.'; return; }
+  if(customer.remote){
+    if(customer.busy.value)return;
+    customer.busy.value=true;
+    try{
+      await customer.login(contact.value.trim(),password.value,isReg.value?name.value.trim():undefined);
+      const profile=await customer.request<{name:string;email:string;phone:string|null}>('/commerce/profile');
+      Object.assign(auth.profile,{name:profile.name,email:profile.email,phone:profile.phone||''});
+      auth.signedIn=true;
+      await Promise.all([reloadRemoteCart(),reloadRemoteWishlist()]);
+      password.value='';actions.switchView('account');
+    }catch(e){failure.value='Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại. ';}finally{customer.busy.value=false;}
+    return;
+  }
+  signInDemo(contact.value,isReg.value?name.value:undefined);password.value='';actions.switchView('account');
+}
+function changeMode(){isReg.value=!isReg.value;failure.value='';password.value='';}
+</script>
+<template>
+<section class="login-view active commerce-login" id="login-view">
+  <div class="container login-grid">
+    <div class="login-intro">
+      <p class="section-kicker">DOP MART · FOR OFFICE, FOR YOU</p>
+      <h1>Small Money.<br/><span>Big Happy.</span></h1>
+      <h2>Giờ nghỉ vui hơn, mỗi ngày.</h2>
+      <p>Đăng nhập để lưu món yêu thích, quản lý giỏ hàng và theo dõi đơn hàng.</p>
+      <div class="login-benefits"><span><ShoppingBasket/> Mua sắm thuận tiện</span><span><HeartHandshake/> Dành cho đồng nghiệp</span></div>
+    </div>
+    <form class="login-card" @submit.prevent="submit">
+      <h2>{{isReg?'Tạo tài khoản':'Chào mừng trở lại'}}</h2>
+      <p class="login-description">{{isReg?'Tham gia DOP Mart ngay hôm nay.':'Đăng nhập để tiếp tục mua sắm.'}}</p>
+      <label v-if="isReg" class="commerce-auth-field" for="auth-name">Họ và tên<input id="auth-name" v-model="name" class="login-input" autocomplete="name" required/></label>
+      <label class="commerce-auth-field" for="auth-contact">{{customer.remote?'Email':'Email hoặc số điện thoại'}}<input id="auth-contact" v-model="contact" class="login-input" :type="customer.remote?'email':'text'" autocomplete="username" required/></label>
+      <label class="commerce-auth-field" for="auth-pass">Mật khẩu</label>
+      <div class="login-input-wrap"><input id="auth-pass" v-model="password" class="login-input" :type="visible?'text':'password'" :autocomplete="isReg?'new-password':'current-password'" required minlength="6"/><button type="button" class="login-eye-btn" :aria-label="visible?'Ẩn mật khẩu':'Hiện mật khẩu'" @click="visible=!visible"><EyeOff v-if="visible"/><Eye v-else/></button></div>
+      <p v-if="failure" class="commerce-auth-error" role="alert">{{failure}}</p>
+      <button class="btn-pill-primary commerce-auth-submit" type="submit" :disabled="customer.busy.value">{{isReg?'Tạo tài khoản':'Đăng nhập'}} <ArrowRight :size="18"/></button>
+      <div class="register-callout-box"><span>{{isReg?'Đã có tài khoản?':'Chưa có tài khoản?'}}</span><button type="button" class="acc-action-link" @click="changeMode">{{isReg?'Đăng nhập':'Đăng ký'}}</button></div>
+      <p v-if="!customer.remote" class="login-demo">Chế độ demo — không xác thực máy chủ. Không sử dụng mật khẩu thật.</p>
+    </form>
+  </div>
+</section>
+</template>

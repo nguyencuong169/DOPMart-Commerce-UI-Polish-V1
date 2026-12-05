@@ -1,283 +1,53 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from "vue";
-import { remote } from "../services/customer";
-import { actions } from "../runtime/storefront";
-import {
-  products,
-  loadProducts,
-  categories,
-  loadCategories,
-} from "../stores/catalog";
-import { homeState, searchResults, loadHomeProducts } from "../stores/home";
-import ProductGrid from "../components/ProductGrid.vue";
-import HeroBanner from "../components/home/HeroBanner.vue";
-import CategoryBar from "../components/home/CategoryBar.vue";
-import PromoBanner from "../components/home/PromoBanner.vue";
-import SectionHeader from "../components/common/SectionHeader.vue";
-const productsLoading = ref(true);
-const loadError = ref<string | null>(null);
-const showMoreNew = ref(false);
-const { clearSearch, openCollection } = actions;
-// DOP NEW: 7 sản phẩm mới nhất (chỉ lấy flag isNew)
-const newProducts = computed(() =>
-  [...products]
-    .filter((p) => p.isNew)
-    .sort((a, b) => b.id.localeCompare(a.id))
-    .slice(0, 7)
-    .map((p) => ({ ...p, isFeatured: false }) as typeof p),
-);
-// DOP BEST SELLER: top 4 sản phẩm được chọn nhiều nhất (isFeatured)
-// Override badge = 'Bán chạy' và isNew = false để shelf này chỉ hiển thị tag bán chạy.
-// Loại trừ sản phẩm đã nằm trong DOP NEW để tránh trùng lặp trên trang chủ.
-const bestSellerProducts = computed(() =>
-  products
-    .filter((p) => p.isFeatured && !p.isNew)
-    .slice(0, 4)
-    .map((p) => ({ ...p, badge: "Bán chạy", isNew: false }) as typeof p),
-);
-// DOP COMBO: top 4 combo mới nhất (category === 'combo', sort theo id mới nhất)
-const comboProducts = computed(() =>
-  [...products]
-    .filter((p) => p.category === "combo")
-    .sort((a, b) => b.id.localeCompare(a.id))
-    .slice(0, 4)
-    .map((p) => ({ ...p }) as typeof p),
-);
-// Mobile detection
-const mobileWidth = ref(
-  typeof window !== "undefined" && window.innerWidth < 768,
-);
-const isMobile = computed(() => mobileWidth.value);
-const visibleNewProducts = computed(() => {
-  if (showMoreNew.value || !isMobile.value) return newProducts.value;
-  return newProducts.value.slice(0, 4);
-});
-function toggleShowMoreNew() {
-  showMoreNew.value = !showMoreNew.value;
-}
-function onResize() {
-  mobileWidth.value = window.innerWidth < 768;
-}
-onMounted(() => {
-  loadHome();
-  window.addEventListener("resize", onResize);
-});
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", onResize);
-});
-async function loadHome() {
-  loadError.value = null;
-  productsLoading.value = true;
-  try {
-    await Promise.all([loadProducts(), loadCategories(), loadHomeProducts()]);
-  } catch (e) {
-    loadError.value = e instanceof Error ? e.message : "Không tải được dữ liệu";
-  } finally {
-    productsLoading.value = false;
-  }
-}
+import { computed, onMounted } from 'vue';
+import { products, loadProducts, loadCategories, loading, error } from '../stores/catalog';
+import { actions } from '../runtime/storefront';
+import ProductGrid from '../components/ProductGrid.vue';
+import HeroBanner from '../components/home/HeroBanner.vue';
+import CategoryBar from '../components/home/CategoryBar.vue';
+import PromoBanner from '../components/home/PromoBanner.vue';
+import SectionHeader from '../components/common/SectionHeader.vue';
+import { Truck, ShoppingBasket, Clock3, HeartHandshake } from '@lucide/vue';
+const shelves = computed(() => [
+  { id:'featured', kicker:'DOP PICKS', title:'Món ngon dành cho bạn', description:'Những lựa chọn nổi bật cho giờ nghỉ văn phòng.', items:products.filter(p=>p.isFeatured && p.category!=='combo').slice(0,5) },
+  { id:'combo', kicker:'MUA CÙNG ĐỒNG NGHIỆP', title:'Combo văn phòng', description:'Kết hợp món yêu thích, thêm vui mỗi ngày.', items:products.filter(p=>p.category==='combo').slice(0,5) },
+  { id:'new', kicker:'VỪA LÊN KỆ', title:'Sản phẩm mới', description:'Khám phá những món vừa có tại DOP Mart.', items:products.filter(p=>p.isNew && p.category!=='combo').slice(0,5) },
+]);
+function loadHome(){ void Promise.all([loadProducts(),loadCategories()]); }
+onMounted(loadHome);
 </script>
 <template>
-  <main id="storefront-view" lang="vi">
-    <!-- Skip link for keyboard users -->
-    <a href="#storefront-view" class="skip-link">Bỏ qua nội dung chính</a>
-
+  <main id="storefront-view" class="commerce-home" lang="vi">
     <div id="top" tabindex="-1"></div>
-
-    <!-- Page-level loading skeleton while the first data fetch is in flight -->
-    <div v-if="productsLoading" class="page-loading" aria-hidden="true">
-      <div class="skeleton-row skeleton-hero"></div>
-      <div class="skeleton-row skeleton-category"></div>
-      <div class="skeleton-row skeleton-promo"></div>
-      <div class="skeleton-row skeleton-shelf"></div>
-      <div class="skeleton-row skeleton-shelf"></div>
-      <div class="skeleton-row skeleton-shelf"></div>
-    </div>
-
-    <!-- Main content (revealed once the initial load completes) -->
-    <div v-if="!productsLoading">
-      <!-- 3. Editorial 2-Column Hero Banner -->
-      <HeroBanner :loading="productsLoading" />
-
-      <!-- 4. Category navigation row — core navigation, moved directly under hero -->
-      <CategoryBar :loading="productsLoading" />
-
-      <div
-        v-if="loadError && !productsLoading"
-        class="load-error"
-        role="alert"
-        aria-live="assertive"
-      >
-        <svg
-          class="load-error__icon"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path
-            d="M1 21h22L12 1 1 21zm12-3h7.2l-9.8-9.8L14 19l-5.6-5.6L12 7.8z"
-            stroke="currentColor"
-            stroke-width="2"
-            fill="none"
-          />
-        </svg>
-        <span class="load-error__msg">{{ loadError }}</span>
-        <button @click="loadHome" class="btn-pill-sm load-error__retry">
-          Thử lại
-        </button>
+    <HeroBanner />
+    <CategoryBar :loading="loading && !products.length" />
+    <div v-if="error" class="container commerce-load-error" role="alert">Chưa tải được sản phẩm. <button @click="loadHome">Thử lại</button></div>
+    <template v-for="shelf in shelves" :key="shelf.id">
+      <PromoBanner v-if="shelf.id==='combo'" :loading="loading" />
+      <section :id="shelf.id+'-shelf'" class="section-block commerce-shelf" :aria-labelledby="shelf.id+'-heading'">
+        <div class="container">
+          <SectionHeader :kicker="shelf.kicker" :title="shelf.title" :heading-id="shelf.id+'-heading'" action-label="Xem tất cả →" @action="actions.openCollection(shelf.title,shelf.id)" />
+          <p class="shelf-description">{{ shelf.description }}</p>
+          <div class="product-grid commerce-shelf-grid" :aria-busy="loading">
+            <template v-if="loading && !products.length"><div v-for="n in 5" :key="n" class="shelf-skeleton skeleton-row" aria-hidden="true"></div></template>
+            <ProductGrid v-else :items="shelf.items" :empty-action-label="'Khám phá sản phẩm'" @empty-action="actions.openCollection(shelf.title,shelf.id)" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" />
+          </div>
+        </div>
+      </section>
+    </template>
+    <section id="about-dop" class="commerce-about container" aria-labelledby="about-heading">
+      <div class="about-message">
+        <p class="about-eyebrow">DOP MART · FOR OFFICE, FOR YOU</p>
+        <h2 id="about-heading">Ở nhà có vợ.<br/>Ở công ty có DOP.</h2>
+        <p>Một góc pantry thân quen, nơi đồng nghiệp tìm thấy những món yêu thích cho mỗi giờ nghỉ.</p>
+        <button class="btn-pill-primary" @click="actions.openCatalogCategory('all')">Khám phá cửa hàng →</button>
       </div>
-
-      <!-- Live Search Results -->
-      <section
-        class="section-block"
-        id="search-section"
-        v-show="homeState.query.trim()"
-        aria-labelledby="search-heading"
-      >
-        <div class="container">
-          <SectionHeader
-            title="Kết quả cho “{{ homeState.query.trim() }}” ({{ searchResults.length }})"
-            headingId="search-heading"
-            actionLabel="Xóa tìm kiếm"
-            @action="clearSearch()"
-          />
-          <div class="product-grid" id="search-grid">
-            <ProductGrid
-              :items="searchResults"
-              :loading="productsLoading"
-              :empty-message="'Không tìm thấy sản phẩm phù hợp.'"
-              :empty-action-label="'Xóa tìm kiếm'"
-              @empty-action="clearSearch()"
-              @open="actions.openDetail"
-              @wish="actions.toggleWish"
-              @add="actions.addToCart"
-            />
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. 'Sản phẩm mới trên kệ' Editorial Intro + 4-Column Product Shelf -->
-      <section
-        class="section-block"
-        id="new-shelf"
-        aria-labelledby="new-shelf-heading"
-      >
-        <div class="container">
-          <div class="new-shelf-layout">
-            <!-- Left: Header Card (không sản phẩm, chỉ nội dung header) -->
-            <div class="shelf-header-card">
-              <SectionHeader
-                kicker="DOP NEW"
-                title="Sản phẩm mới trên kệ"
-                headingId="new-shelf-heading"
-                actionLabel="Xem tất cả →"
-                @action="openCollection('Sản phẩm mới trên kệ', 'new')"
-              >
-                <template #icon>
-                  <svg
-                    class="shelf-sparkle"
-                    fill="none"
-                    height="18"
-                    stroke="currentColor"
-                    stroke-linecap="round"
-                    stroke-width="2.4"
-                    viewBox="0 0 24 24"
-                    width="18"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <line x1="6" x2="12" y1="6" y2="12"></line>
-                    <line x1="14" x2="15" y1="4" y2="10"></line>
-                    <line x1="4" x2="10" y1="14" y2="15"></line>
-                  </svg>
-                </template>
-              </SectionHeader>
-              <p class="shelf-desc">
-                Cập nhật những sản phẩm vừa có tại DOP&nbsp;Mart.
-              </p>
-            </div>
-
-            <!-- Right: Product Grid 2 cột x 2 hàng trên mobile, 4 cột trên desktop -->
-            <div class="product-grid new-shelf-grid" id="new-products-grid">
-              <ProductGrid
-                :items="visibleNewProducts"
-                :loading="productsLoading"
-                :empty-action-label="'Xem tất cả'"
-                @empty-action="openCollection('Sản phẩm mới trên kệ', 'new')"
-                @open="actions.openDetail"
-                @wish="actions.toggleWish"
-                @add="actions.addToCart"
-              />
-            </div>
-            <button
-              v-if="isMobile && newProducts.length > 4 && !showMoreNew"
-              class="shelf-see-more"
-              :aria-expanded="showMoreNew"
-              aria-controls="new-products-grid"
-              @click="toggleShowMoreNew"
-            >
-              Xem thêm … ({{ newProducts.length - 4 }})
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- 6. Dual Promo Banners -->
-      <PromoBanner :loading="productsLoading" />
-
-      <!-- 7. 'Được chọn nhiều nhất' Shelf -->
-      <section
-        class="section-block"
-        id="featured-shelf"
-        aria-labelledby="featured-shelf-heading"
-      >
-        <div class="container">
-          <SectionHeader
-            kicker="BÁN CHẠY"
-            title="Được chọn nhiều nhất"
-            actionLabel="Xem tất cả →"
-            @action="openCollection('Được chọn nhiều nhất', 'featured')"
-          />
-          <div class="product-grid" id="featured-products-grid">
-            <ProductGrid
-              :items="bestSellerProducts"
-              :loading="productsLoading"
-              :empty-action-label="'Xem tất cả'"
-              @empty-action="openCollection('Được chọn nhiều nhất', 'featured')"
-              @open="actions.openDetail"
-              @wish="actions.toggleWish"
-              @add="actions.addToCart"
-            />
-          </div>
-        </div>
-      </section>
-
-      <!-- 8. 'DOP COMBO' Shelf -->
-      <section
-        class="section-block"
-        id="combo-shelf"
-        aria-labelledby="combo-shelf-heading"
-      >
-        <div class="container">
-          <SectionHeader
-            kicker="COMBO"
-            title="Combo siêu tiết kiệm"
-            actionLabel="Xem tất cả combo →"
-            @action="openCollection('Tất cả Combo tiết kiệm', 'combo')"
-          />
-          <div class="product-grid" id="combo-products-grid">
-            <ProductGrid
-              :items="comboProducts"
-              :loading="productsLoading"
-              :empty-action-label="'Xem tất cả combo'"
-              @empty-action="openCollection('Tất cả Combo tiết kiệm', 'combo')"
-              @open="actions.openDetail"
-              @wish="actions.toggleWish"
-              @add="actions.addToCart"
-            />
-          </div>
-        </div>
-      </section>
-    </div>
+      <div class="about-benefits">
+        <div><ShoppingBasket aria-hidden="true"/><h3>Đa dạng món ngon</h3><p>Snack, bánh kẹo, mì ly và đồ uống.</p></div>
+        <div><Truck aria-hidden="true"/><h3>Giao tận văn phòng</h3><p>Xem phí giao hàng trước khi đặt.</p></div>
+        <div><Clock3 aria-hidden="true"/><h3>Giờ phục vụ</h3><p>8:30 – 17:30.</p></div>
+        <div><HeartHandshake aria-hidden="true"/><h3>Mua sắm tiện lợi</h3><p>Chọn món, thêm vào giỏ, đặt hàng.</p></div>
+      </div>
+    </section>
   </main>
 </template>

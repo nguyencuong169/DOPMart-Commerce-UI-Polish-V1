@@ -1,94 +1,48 @@
 <script setup lang="ts">
-import { cartCount, wishlistCount } from "../stores/commerce";
-import { actions } from "../runtime/storefront";
-const delay = (fn: () => void, ms: number) => window.setTimeout(fn, ms);
-const { clearSearch, handleSearch, openCart, openStorefrontSection, openWishlist, scrollToSection, switchView, toggleAccountView, toggleDrawer, toggleMobileSearch } = actions;
+import { computed, ref, watch } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { Search, Menu, Heart, UserRound, ShoppingCart, ChevronDown, X } from '@lucide/vue';
+import { cartCount, wishlistCount } from '../stores/commerce';
+import { categories, products } from '../stores/catalog';
+import { CATEGORIES } from '../data/mockData';
+import { actions } from '../runtime/storefront';
+const route=useRoute(), router=useRouter();
+const query=ref(''), focused=ref(false), menu=ref(false);
+watch(()=>route.fullPath,()=>{query.value=typeof route.query.q==='string'?route.query.q:'';menu.value=false;focused.value=false;},{immediate:true});
+const list=computed(()=>categories.length?categories:CATEGORIES);
+const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+const suggestions=computed(()=>query.value.trim()?products.filter(p=>normalize(p.name+' '+p.brand).includes(normalize(query.value.trim()))).slice(0,5):[]);
+function search(){focused.value=false;void router.push({name:'catalog',query:query.value.trim()?{q:query.value.trim()}: {}});}
+function select(id:string){focused.value=false;actions.openDetail(id);}
 </script>
 <template>
-<header class="site-header">
-<div class="header-inner">
-<div class="header-left">
-<button aria-label="Menu" class="mobile-menu-btn" @click="toggleDrawer(true)">
-<svg fill="none" height="21" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" viewBox="0 0 24 24" width="21">
-<line x1="3" x2="21" y1="6" y2="6"></line>
-<line x1="3" x2="21" y1="12" y2="12"></line>
-<line x1="3" x2="21" y1="18" y2="18"></line>
-</svg>
-</button>
-<a class="brand-logo" href="#top" @click.prevent="switchView('storefront'); scrollToSection('top')">
-<span class="brand-dop">DOP</span>
-<span class="brand-mart">Mart</span>
-<span aria-hidden="true" class="brand-sparks">
-<svg fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" viewBox="0 0 18 18" width="14">
-<line x1="3" x2="11" y1="5" y2="3"></line>
-<line x1="4" x2="14" y1="9" y2="9"></line>
-<line x1="3" x2="11" y1="13" y2="15"></line>
-</svg>
-</span>
-</a>
-<nav aria-label="Điều hướng chính" class="nav-links">
-<a href="#products" id="nav-products-link" @click.prevent="switchView('catalog')">
-            Sản phẩm
-            <svg fill="none" height="12" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" width="12">
-<polyline points="6 9 12 15 18 9"></polyline>
-</svg>
-</a>
-<a href="#combo" @click.prevent="switchView('deals'); delay(() => scrollToSection('deals-combos-sec'), 40)">Combo</a>
-<a href="#deals" id="nav-deals-link" @click.prevent="switchView('deals')">Ưu đãi</a>
-<a href="#hero-section" @click.prevent="openStorefrontSection('hero-section')">Về DOP Mart</a>
-<a href="#login" @click.prevent="switchView('login')" class="nav-link-primary" title="Đăng nhập">Đăng nhập</a>
-</nav>
-</div>
-<div class="header-search">
-<span class="search-icon-pos">
-<svg fill="none" height="15" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" width="15">
-<circle cx="11" cy="11" r="7"></circle>
-<line x1="21" x2="16.65" y1="21" y2="16.65"></line>
-</svg>
-</span>
-<input class="search-field" id="desktop-search" @input="handleSearch(($event.target as HTMLInputElement).value)" placeholder="Tìm sản phẩm, danh mục, thương hiệu..." type="text"/>
-<button class="search-clear" id="desktop-search-clear" @click="clearSearch()" title="Xóa">×</button>
-</div>
-<div class="header-actions">
-<button aria-label="Tìm kiếm" class="icon-btn mobile-search-btn" @click="toggleMobileSearch()">
-<svg fill="none" height="19" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" width="19">
-<circle cx="11" cy="11" r="7"></circle>
-<line x1="21" x2="16.65" y1="21" y2="16.65"></line>
-</svg>
-</button>
-<button aria-label="Yêu thích" class="icon-btn desktop-only-icon" @click="openWishlist()">
-<svg fill="none" height="19" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="19">
-<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-</svg>
-<span class="badge-dot" id="hdr-fav-badge" :class="{show:wishlistCount>0}">{{wishlistCount}}</span>
-</button>
-<button aria-label="Tài khoản của tôi" class="icon-btn desktop-only-icon" id="hdr-account-btn" @click="toggleAccountView()" title="Tài khoản của tôi">
-<svg fill="none" height="19" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="19">
-<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-<circle cx="12" cy="7" r="4"></circle>
-</svg>
-</button>
-<button aria-label="Giỏ hàng" class="icon-btn" id="hdr-cart-btn" @click="openCart()">
-<svg fill="none" height="19" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" width="19">
-<circle cx="9" cy="21" r="1"></circle>
-<circle cx="20" cy="21" r="1"></circle>
-<path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-</svg>
-<span class="badge-dot" id="hdr-cart-badge" :class="{show:cartCount>0}">{{cartCount}}</span>
-</button>
-</div>
-</div>
-<div class="mobile-search-bar" id="mobile-search-bar">
-<div style="position: relative;">
-<span class="search-icon-pos">
-<svg fill="none" height="15" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" width="15">
-<circle cx="11" cy="11" r="7"></circle>
-<line x1="21" x2="16.65" y1="21" y2="16.65"></line>
-</svg>
-</span>
-<input class="search-field" id="mobile-search" @input="handleSearch(($event.target as HTMLInputElement).value)" placeholder="Tìm sản phẩm, danh mục..." type="text"/>
-<button class="search-clear" id="mobile-search-clear" @click="clearSearch()" title="Xóa">×</button>
-</div>
-</div>
+<header class="site-header commerce-header" @keydown.esc="menu=false;focused=false">
+  <div class="header-inner">
+    <div class="header-left">
+      <button class="mobile-menu-btn" aria-label="Mở menu" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
+      <RouterLink class="brand-logo" to="/" aria-label="DOP Mart — Trang chủ"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span><span class="brand-sparks" aria-hidden="true">✦</span></RouterLink>
+    </div>
+    <form class="header-search commerce-search" role="search" @submit.prevent="search" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
+      <Search class="commerce-search-icon" :size="19" aria-hidden="true"/>
+      <input id="desktop-search" v-model="query" class="search-field" type="search" aria-label="Tìm sản phẩm" placeholder="Tìm món ăn, đồ uống..." autocomplete="off" @focus="focused=true"/>
+      <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="query='';search()"><X :size="17"/></button>
+      <button type="submit" class="commerce-search-submit">Tìm</button>
+      <div v-if="focused && suggestions.length" class="commerce-suggestions"><button v-for="p in suggestions" :key="p.id" type="button" @click="select(p.id)">{{p.name}}</button><button type="submit">Xem tất cả kết quả →</button></div>
+    </form>
+    <div class="header-actions">
+      <button class="icon-btn desktop-only-icon" aria-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="22"/><span class="badge-dot" :class="{show:wishlistCount>0}">{{wishlistCount}}</span></button>
+      <button id="hdr-account-btn" class="icon-btn desktop-only-icon" aria-label="Tài khoản" @click="actions.toggleAccountView()"><UserRound :size="22"/></button>
+      <RouterLink id="hdr-cart-btn" to="/cart" class="icon-btn commerce-cart-link" :aria-label="`Giỏ hàng, ${cartCount} sản phẩm`"><ShoppingCart :size="22"/><span class="cart-link-label">Giỏ hàng</span><span class="badge-dot" :class="{show:cartCount>0}">{{cartCount}}</span></RouterLink>
+    </div>
+  </div>
+  <nav class="commerce-menu container" aria-label="Điều hướng chính">
+    <div class="commerce-category-menu">
+      <button class="commerce-menu-trigger" :aria-expanded="menu" aria-controls="commerce-category-panel" @click="menu=!menu"><Menu :size="18"/> Tất cả sản phẩm <ChevronDown :size="15"/></button>
+      <div v-if="menu" id="commerce-category-panel" class="commerce-category-panel"><RouterLink to="/products">Tất cả sản phẩm</RouterLink><RouterLink v-for="c in list" :key="c.id" :to="{name:'catalog',query:{category:c.id}}">{{c.name}}</RouterLink></div>
+    </div>
+    <RouterLink v-for="c in list.filter(x=>['snacks','noodles','drinks','candy','combo'].includes(x.id))" :key="c.id" :to="{name:'catalog',query:{category:c.id}}" :class="{active:route.name==='catalog' && route.query.category===c.id}">{{c.name}}</RouterLink>
+    <RouterLink class="menu-deals" to="/deals">Ưu đãi</RouterLink>
+    <button class="menu-about" @click="actions.openStorefrontSection('about-dop')">Về DOP Mart</button>
+  </nav>
 </header>
 </template>

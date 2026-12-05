@@ -86,7 +86,7 @@ function primary() {
   resetCatalog();
   if (slide.value.id === 'value') catalog.category = 'noodles';
   if (slide.value.id === 'break') catalog.category = 'drinks';
-  actions.switchView('catalog');
+  actions.openCatalogCategory(slide.value.id === 'value' ? 'noodles' : slide.value.id === 'break' ? 'drinks' : 'all');
 }
 
 onMounted(() => {

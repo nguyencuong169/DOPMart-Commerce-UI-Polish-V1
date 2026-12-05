@@ -13,7 +13,8 @@ import { makeProductSvgDataUrl } from '../utils/productArtwork';
 import { computed, ref, onMounted } from 'vue';
 import * as customer from '../services/customer';
 
-const vouchers = ref(demoVouchers);
+const vouchers = ref(customer.remote ? [] : demoVouchers);
+const voucherError = ref(false);
 const comboDeals = computed(() => products.filter(p => p.category === 'combo'));
 void loadProducts();
 
@@ -31,7 +32,7 @@ onMounted(async () => {
         iconBg: 'var(--primary-tint)',
       }));
     } catch (e) {
-      /* keep demo vouchers when promotions API is unreachable */
+      voucherError.value = true;
     }
 });
 
@@ -62,7 +63,7 @@ function pick(id: string) {
           </h1>
           <span class="deals-slogan">Shop Happy. Live Colorful.</span>
           <p class="deals-hero-desc">
-            Hàng ngàn ưu đãi, combo siêu hời mỗi tuần chỉ có tại DOP Mart!
+            Khám phá combo và các sản phẩm đang có giá ưu đãi tại DOP Mart.
           </p>
           <div class="deals-hero-actions">
             <button class="btn-pill-primary" @click="actions.scrollToSection('deals-combos-sec')">
@@ -99,7 +100,7 @@ function pick(id: string) {
         <div v-if="vouchers.length" class="voucher-strip">
           <VoucherCard v-for="v in vouchers" :key="v.code" :v="v" :is-saved="dealsState.saved.includes(v.code)" @save="actions.saveAndApplyVoucher"/>
         </div>
-        <p v-else class="coupon-strip-empty">Hiện chưa có mã ưu đãi nào.</p>
+        <p v-else class="coupon-strip-empty">{{ voucherError ? "Chưa tải được mã ưu đãi. Vui lòng thử lại sau." : "Hiện chưa có mã ưu đãi nào." }}</p>
       </div>
     </div>
   </section>
@@ -136,7 +137,7 @@ function pick(id: string) {
               />
             </div>
             <div class="combo-card-price-row">
-              <div v-if="c.oldPrice" class="combo-card-price-was">{{ formatMoney(c.oldPrice) }}</div>
+              <div v-if="c.oldPrice && c.oldPrice > c.price" class="combo-card-price-was">{{ formatMoney(c.oldPrice) }}</div>
               <div class="combo-card-price-now">{{ formatMoney(c.price) }}</div>
             </div>
             <button class="combo-card-cta" @click.stop="actions.addToCart(c.id, 1)" aria-label="Thêm vào giỏ">
@@ -165,7 +166,7 @@ function pick(id: string) {
       <div class="cat-deals-grid" id="deals-category-grid">
         <div v-for="card in catDealCards" :key="card.id" class="cat-deal-card" :class="card.tone" role="button" tabindex="0" @click="pick(card.id)" @keydown.enter="pick(card.id)" @keydown.space="pick(card.id)">
           <div class="cat-deal-content">
-            <div class="cat-deal-badge">{{ card.prefix }} {{ card.discount }}</div>
+            <div class="cat-deal-badge">{{ customer.remote ? "Khám phá" : card.prefix + " " + card.discount }}</div>
             <div class="cat-deal-title">{{ card.title }}</div>
           </div>
           <div class="cat-deal-art">
@@ -182,10 +183,10 @@ function pick(id: string) {
     <div class="container">
       <SectionHeader
         title="Săn deal hot trong tuần"
-        actionLabel="Đến giỏ hàng ({{cartCount}}) →"
+        :action-label="`Đến giỏ hàng (${cartCount}) →`"
         @action="actions.switchView('cart')"
       >
-        <template #eyebrow>Số lượng ưu đãi có hạn — Giao nhanh trong 2 giờ tại Hà Nội</template>
+        <template #eyebrow>Khám phá các sản phẩm đang được giảm giá</template>
       </SectionHeader>
 
       <DealsFilter v-model="dealsState.category"/>

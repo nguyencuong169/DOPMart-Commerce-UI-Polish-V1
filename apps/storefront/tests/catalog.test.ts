@@ -6,3 +6,18 @@ describe('catalog', () => {
   it('returns null for unknown products', async () => { expect(await mockCatalog.detail('unknown')).toBeNull(); });
   it('formats VND', () => { expect(formatMoney(25000)).toBe('25.000đ'); });
 });
+
+import { catalog, products, filtered, normalizeSearch, resetCatalog } from '../src/stores/catalog';
+describe('Commerce V2 catalog discovery', () => {
+  it('normalizes Vietnamese names for accent-insensitive search', () => {
+    expect(normalizeSearch('Đồ uống Hảo Hảo')).toBe('do uong hao hao');
+  });
+  it('respects price, category, and real stock together', async () => {
+    resetCatalog();
+    const [p] = await mockCatalog.list();
+    products.splice(0, products.length, {...p,id:'available',price:10000,inventory:{quantity:5}}, {...p,id:'sold-out',price:10000,inventory:{quantity:0}}, {...p,id:'expensive',price:50000,inventory:{quantity:2}});
+    catalog.category=p.category; catalog.maxPrice=20000;catalog.inStock=true;
+    expect(filtered.value.map(x=>x.id)).toEqual(['available']);
+    resetCatalog(); products.splice(0);
+  });
+});
