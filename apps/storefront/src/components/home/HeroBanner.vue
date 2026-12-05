@@ -10,6 +10,7 @@ import drinksArtwork from '../../assets/banner/premium-drinks.webp';
 import ingredientAtlas from '../../assets/banner/premium-ingredient-atlas.webp';
 import noodleRibbon from '../../assets/banner/premium-noodle-ribbon.webp';
 import iceArc from '../../assets/banner/premium-ice-arc.webp';
+import crystalIce from '../../assets/banner/premium-crystal-ice.webp';
 
 defineProps<{ loading?: boolean }>();
 
@@ -33,10 +34,26 @@ const noodlePieces = [
   { sprite: 5, x: 4, y: 65, size: 11, tilt: 24, duration: 5.3, delay: -3.9 },
   { sprite: 6, x: 78, y: 78, size: 10, tilt: -22, duration: 4.7, delay: -1.0 },
 ];
+const icePieces = [
+  { sprite: 0, x: 3, y: 18, size: 15, tilt: -17, duration: 5.0, delay: -1.2 },
+  { sprite: 1, x: 75, y: 1, size: 14, tilt: 16, duration: 5.8, delay: -3.0 },
+  { sprite: 2, x: 88, y: 44, size: 12, tilt: -12, duration: 4.8, delay: -2.0 },
+  { sprite: 3, x: 7, y: 71, size: 15, tilt: 19, duration: 5.4, delay: -3.5 },
+  { sprite: 1, x: 76, y: 78, size: 12, tilt: -25, duration: 4.9, delay: -1.8 },
+];
+// Positions follow the three cans inside the 4:3 image, not the viewport.
+const condensationDrops = [
+  { x: 19, y: 23, size: .85, fall: 570, duration: 4.4, delay: -2.7 },
+  { x: 36.5, y: 35, size: .65, fall: 610, duration: 5.1, delay: -1.6 },
+  { x: 39.4, y: 39, size: .8, fall: 560, duration: 4.8, delay: -3.4 },
+  { x: 62.8, y: 44, size: .65, fall: 650, duration: 5.2, delay: -.9 },
+  { x: 68.6, y: 24, size: .75, fall: 600, duration: 4.5, delay: -2.2 },
+  { x: 85.2, y: 35, size: .8, fall: 640, duration: 5.4, delay: -4.2 },
+];
 const visuals = {
   brand: { artwork: snackArtwork, pieces: snackPieces, burst: null },
   value: { artwork: noodlesArtwork, pieces: noodlePieces, burst: noodleRibbon },
-  break: { artwork: drinksArtwork, pieces: [], burst: iceArc },
+  break: { artwork: drinksArtwork, pieces: icePieces, burst: iceArc },
 };
 const visual = computed(() => visuals[slide.value.id]);
 const { start: startTimer, stop: stopTimer } = createHeroAutoplay(
@@ -133,15 +150,23 @@ onUnmounted(() => {
             <!-- The lower noodle ribbon passes in front of the cups, while the
                  matching upper portion remains behind. Both move in phase. -->
             <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front campaign-burst--value" :src="noodleRibbon" alt="" decoding="async" />
-            <span v-for="(piece, i) in visual.pieces" :key="i" class="campaign-ingredient"
+            <span v-for="(piece, i) in visual.pieces" :key="i" class="campaign-ingredient" :class="{ 'campaign-ingredient--ice': slide.id === 'break' }"
               :style="{
                 '--piece-x': piece.x + '%', '--piece-y': piece.y + '%',
                 '--piece-size': piece.size + '%', '--piece-tilt': piece.tilt + 'deg',
                 '--piece-duration': piece.duration + 's', '--piece-delay': piece.delay + 's',
-                '--piece-bg-x': (piece.sprite % 4) * 100 / 3 + '%',
-                '--piece-bg-y': Math.floor(piece.sprite / 4) * 100 + '%',
-                '--piece-image': 'url(' + ingredientAtlas + ')'
+                '--piece-bg-x': (slide.id === 'break' ? (piece.sprite % 2) * 100 : (piece.sprite % 4) * 100 / 3) + '%',
+                '--piece-bg-y': Math.floor(piece.sprite / (slide.id === 'break' ? 2 : 4)) * 100 + '%',
+                '--piece-image': 'url(' + (slide.id === 'break' ? crystalIce : ingredientAtlas) + ')'
               }"></span>
+            <div v-if="slide.id === 'break'" class="campaign-condensation">
+              <span v-for="(drop, i) in condensationDrops" :key="i" class="campaign-droplet"
+                :style="{
+                  '--drop-x': drop.x + '%', '--drop-y': drop.y + '%', '--drop-size': drop.size + '%',
+                  '--drop-travel': drop.fall + '%', '--drop-duration': drop.duration + 's',
+                  '--drop-delay': drop.delay + 's'
+                }"></span>
+            </div>
           </div>
           <div class="campaign-navigation" role="group" aria-label="Điều khiển banner">
             <button type="button" class="campaign-pause" :aria-label="paused ? 'Phát tự động' : 'Tạm dừng tự động'" @click="togglePause">
@@ -182,11 +207,11 @@ onUnmounted(() => {
   --campaign-muted: #fff0da;
 }
 #hero-section.campaign-hero[data-theme="break"] {
-  --campaign-deep: #053d51;
-  --campaign-mid: #047c9c;
-  --campaign-light: #76ceea;
-  --campaign-accent: #ddfbff;
-  --campaign-muted: #e6fbff;
+  --campaign-deep: #063d23;
+  --campaign-mid: #08783a;
+  --campaign-light: #a5dc39;
+  --campaign-accent: #f5fa96;
+  --campaign-muted: #edffdf;
 }
 #hero-section.campaign-hero::after { content: none; }
 .campaign-shell { width: 100%; }
@@ -297,23 +322,29 @@ onUnmounted(() => {
   margin-left: -2%;
 }
 .campaign-glow {
-  /* Spotlight and rays share the center of the art, not a fixed viewport percentage. */
+  /* Overscan the art so the radial stage light fades away on every side
+     before reaching the layer perimeter, even on tall mobile viewports. */
   position: absolute;
-  inset: -18% -12%;
+  inset: -65% -56%;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at 47% 49%, var(--campaign-light), transparent 68%);
-  background: radial-gradient(ellipse at 47% 49%,
-    var(--campaign-light) 0%, color-mix(in srgb, var(--campaign-light) 55%, transparent) 29%, transparent 68%);
+  background: radial-gradient(ellipse closest-side at 49% 49%,
+    var(--campaign-light) 0%, transparent 94%);
+  background: radial-gradient(ellipse closest-side at 49% 49%,
+    var(--campaign-light) 0%,
+    color-mix(in srgb, var(--campaign-light) 58%, transparent) 28%,
+    color-mix(in srgb, var(--campaign-light) 19%, transparent) 62%,
+    transparent 94%);
 }
 .campaign-glow::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-conic-gradient(from 13deg at 47% 49%, #ffffff16 0deg, #ffffff09 1deg, transparent 2.4deg 13deg);
-  mask-image: radial-gradient(ellipse at 47% 49%, #000 0%, #000 20%, transparent 69%);
-  -webkit-mask-image: radial-gradient(ellipse at 47% 49%, #000 0%, #000 20%, transparent 69%);
-  opacity: .8;
+  background: repeating-conic-gradient(from 13deg at 49% 49%,
+    #ffffff29 0deg, #ffffff10 1.15deg, transparent 3.6deg 15deg);
+  mask-image: radial-gradient(ellipse closest-side at 49% 49%, #000 0%, #000 20%, #0009 54%, transparent 94%);
+  -webkit-mask-image: radial-gradient(ellipse closest-side at 49% 49%, #000 0%, #000 20%, #0009 54%, transparent 94%);
+  opacity: .88;
 }
 /* Both effect assets have transparent perimeter padding. Neither is clipped
     against a hard image edge or stretched to fill an arbitrary box. */
@@ -337,8 +368,8 @@ onUnmounted(() => {
 /* Only the lower strands cross the foreground; never cover product labels. */
 .campaign-burst--front {
   z-index: 4;
-  mask-image: linear-gradient(to bottom, transparent 0%, transparent 75%, #000 85%, #000 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 75%, #000 85%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, transparent 63%, #000 67%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 63%, #000 67%, #000 100%);
 }
 .campaign-burst--break {
   inset: -5% -5% -3%;
@@ -380,6 +411,52 @@ onUnmounted(() => {
   animation: campaign-ingredient-drift var(--piece-duration) var(--piece-delay) ease-in-out infinite;
   will-change: transform;
 }
+.campaign-ingredient--ice {
+  background-size: 200% 200%;
+  clip-path: none;
+  filter: drop-shadow(2px 6px 4px #072c2755);
+}
+.campaign-condensation {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 1%;
+  height: 98%;
+  aspect-ratio: 4 / 3;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: campaign-float 6s ease-in-out infinite;
+}
+.campaign-droplet {
+  position: absolute;
+  left: var(--drop-x);
+  top: var(--drop-y);
+  width: clamp(3px, var(--drop-size), 8px);
+  aspect-ratio: .62;
+  border-radius: 51% 51% 58% 58%;
+  background:
+    radial-gradient(ellipse at 32% 18%, #fff 0%, #ffffffda 10%, transparent 37%),
+    radial-gradient(ellipse at 55% 74%, #dffffa9e, #ffffff32 47%, #162d363b 85%);
+  box-shadow: inset 0 -1px 1px #fff8, 0 1px 2px #05272c8c;
+  animation: campaign-condensation-fall var(--drop-duration) var(--drop-delay) linear infinite;
+  will-change: transform, opacity;
+}
+.campaign-droplet::before {
+  content: "";
+  position: absolute;
+  width: 32%;
+  height: 170%;
+  left: 34%;
+  bottom: 72%;
+  border-radius: 100%;
+  background: linear-gradient(transparent, #ffffff52 74%, #ffffffa0);
+}
+@keyframes campaign-condensation-fall {
+  0%, 10% { transform: translateY(0) scale(.65); opacity: 0; }
+  20% { opacity: .9; }
+  72% { opacity: .95; }
+  88%, 100% { transform: translateY(var(--drop-travel)) scale(.88, 1.18); opacity: 0; }
+}
 @keyframes campaign-ingredient-drift {
   0%, 100% { transform: translate(-8%, 3%) rotate(var(--piece-tilt)); }
   50% { transform: translate(10%, -28%) rotate(calc(var(--piece-tilt) + 24deg)); }
@@ -419,7 +496,9 @@ onUnmounted(() => {
 [data-motion-paused="true"] .campaign-pack,
 [data-motion-paused="true"] .campaign-burst,
 [data-motion-paused="true"] .campaign-floor,
-[data-motion-paused="true"] .campaign-ingredient { animation-play-state: paused; }
+[data-motion-paused="true"] .campaign-ingredient,
+[data-motion-paused="true"] .campaign-condensation,
+[data-motion-paused="true"] .campaign-droplet { animation-play-state: paused; }
 @media (min-width: 768px) and (max-width: 1050px) {
   .campaign-banner { min-height: 420px; padding: 20px 26px 56px; grid-template-columns: 42% 58%; }
   .campaign-copy { padding: 12px 0; gap: 16px; }
@@ -446,7 +525,8 @@ onUnmounted(() => {
   .campaign-art { margin-left: 0; width: 100%; aspect-ratio: 1.33; }
   .campaign-pack { inset: 0; width: 100%; height: 100%; }
   .campaign-floor { bottom: 3%; }
-  .campaign-glow { inset: -10% -6%; }
+  .campaign-glow { inset: -48% -35%; }
+  .campaign-condensation { top: 0; height: 100%; }
   .campaign-burst { inset: -2% -3%; width: 106%; height: 104%; }
   .campaign-burst--value { inset: -2% -4%; width: 108%; height: 104%; }
   .campaign-navigation { right: 12px; bottom: 9px; gap: 4px; }
@@ -459,7 +539,8 @@ onUnmounted(() => {
   .campaign-description { min-height: 4.5em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .campaign-pack, .campaign-burst, .campaign-floor, .campaign-ingredient { animation: none; }
+  .campaign-pack, .campaign-burst, .campaign-floor, .campaign-ingredient, .campaign-condensation, .campaign-droplet { animation: none; }
+  .campaign-droplet { opacity: .75; }
   .campaign-hero button { transition: none; }
 }
 </style>
