@@ -753,6 +753,7 @@ onMounted(async () => {
         v-if="rightPanelMode === 'detail' && rightPanelProduct"
         class="detail-view"
         id="rpDetailView"
+        style="display:flex;flex-direction:column;gap:12px;"
       >
         <div>
           <div
@@ -859,6 +860,7 @@ onMounted(async () => {
         v-if="rightPanelMode === 'form' && draft"
         class="form-view"
         id="rpFormView"
+        style="display:flex;flex-direction:column;gap:12px;"
       >
         <form @submit.prevent="save" class="pos-form-grid">
           <div class="pos-field full">
@@ -1411,6 +1413,17 @@ tbody tr:hover td {
   color: var(--neon);
   border: 1px solid var(--line-neon-border);
 }
+.detail-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .detail-hero-img {
   width: 100%;
   height: var(--component-hero-height);
@@ -1510,6 +1523,62 @@ tbody tr:hover td {
   display: block;
   user-drag: none;
   -webkit-user-drag: none;
+}
+
+/* Desktop Right Panel: ảnh hiển thị lấp đầy phần không gian trống bên dưới thông tin */
+@media (min-width: 861px) {
+  #rpDetailView,
+  #rpFormView {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  #rpDetailView .detail-hero-img {
+    order: 2;
+    flex: 1 1 auto;
+    min-height: 190px;
+    height: auto;
+    margin-top: 2px;
+  }
+
+  #rpDetailView > div:nth-child(1) {
+    order: 0;
+  }
+
+  #rpDetailView .detail-meta-list {
+    order: 1;
+  }
+
+  #rpDetailView .detail-actions {
+    order: 3;
+    margin-top: 0;
+  }
+
+  #rpFormView .upload-field-bottom {
+    order: 2;
+    flex: 1 1 auto;
+    min-height: 165px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #rpFormView .upload-field-bottom .upload-box {
+    flex: 1 1 auto;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  #rpFormView .upload-field-bottom .upload-preview {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 120px;
+    height: auto;
+  }
+
+  #rpFormView > div:last-child {
+    order: 3;
+    margin-top: 0;
+  }
 }
 
 @media (max-width: 980px) {
