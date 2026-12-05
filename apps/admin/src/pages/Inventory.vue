@@ -1,50 +1,46 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import { adminRequest } from "../auth";
-import { useAdmin } from "../store";
+import { ref, onMounted } from 'vue';
+import { adminRequest } from '../auth';
+import { useAdmin } from '../store';
+import PosError from '../components/common/PosError.vue';
+import PosSkeleton from '../components/common/PosSkeleton.vue';
+
 const s = useAdmin();
-const movements = ref<
-    {
-      id: string;
-      productId: string;
-      delta: number;
-      reason: string;
-      staffId: string;
-      createdAt: string;
-    }[]
-  >([]),
-  historyError = ref(""),
-  historyBusy = ref(false);
+const movements = ref<{
+  id: string;
+  productId: string;
+  delta: number;
+  reason: string;
+  staffId: string;
+  createdAt: string;
+}[]>([]);
+const historyError = ref('');
+const historyBusy = ref(false);
 async function history() {
   historyBusy.value = true;
-  historyError.value = "";
+  historyError.value = '';
   try {
-    movements.value = await adminRequest("/inventory/movements");
+    movements.value = await adminRequest('/inventory/movements');
   } catch (e) {
-    historyError.value = "Không tải được lịch sử nhập xuất. Kiểm tra kết nối và nhấn Làm mới.";
+    historyError.value = 'Không tải được lịch sử nhập xuất. Kiểm tra kết nối và nhấn Làm mới.';
   } finally {
     historyBusy.value = false;
   }
 }
 onMounted(history);
-const id = ref(""),
-  delta = ref(0),
-  message = ref(""),
-  reason = ref("");
+const id = ref('');
+const delta = ref(0);
+const reason = ref('');
+const message = ref('');
 async function apply() {
   const p = s.products.find((p) => p.id === id.value);
-  if (
-    !p ||
-    !Number.isSafeInteger(delta.value) ||
-    delta.value === 0 ||
-    p.stock + delta.value < 0
-  ) {
-    message.value = "Số lượng hoặc sản phẩm không hợp lệ";
+  if (!p || !Number.isSafeInteger(delta.value) || delta.value === 0 || p.stock + delta.value < 0) {
+    message.value = 'Số lượng hoặc sản phẩm không hợp lệ';
     return;
   }
   try {
     await s.adjust(p.id, delta.value, reason.value);
-    message.value = "Đã cập nhật tồn kho";
+    message.value = 'Đã cập nhật tồn kho';
     delta.value = 0;
     await history();
   } catch (e) {
@@ -53,29 +49,28 @@ async function apply() {
 }
 </script>
 <template>
-  <h1>Quản lý tồn kho</h1>
-  <div v-if="historyError" role="alert" class="pos-error">{{ historyError }}</div>
-  <div v-if="historyBusy" class="pos-skeleton">
-    <div class="skeleton-line" style="width: 40%;"></div>
-    <div class="skeleton-line" style="width: 55%;"></div>
-    <div class="skeleton-block" style="height: 56px;"></div>
+  <div class="heading">
+    <h1>Quản lý tồn kho</h1>
   </div>
+  <PosError :message="historyError" tone="coral" />
+  <PosSkeleton v-if="historyBusy" :lines="2" :blocks="1" />
   <section v-if="!historyBusy && !historyError" class="panel">
     <form @submit.prevent="apply">
-      <label
-        >Sản phẩm<select v-model="id" required>
+      <label>
+        Sản phẩm
+        <select v-model="id" required>
           <option value="">Chọn sản phẩm</option>
           <option v-for="p in s.products" :key="p.id" :value="p.id">
             {{ p.name }}
           </option>
-        </select></label
-      ><label
-        >Điều chỉnh (+ nhập, − xuất)<input
-          v-model.number="delta"
-          type="number"
-          required /></label
-      ><label>Lý do<input v-model="reason" required /></label
-      ><button class="primary">Cập nhật</button>
+        </select>
+      </label>
+      <label>
+        Điều chỉnh (+ nhập, − xuất)
+        <input v-model.number="delta" type="number" required />
+      </label>
+      <label>Lý do<input v-model="reason" required /></label>
+      <button class="primary">Cập nhật</button>
       <p role="status">{{ message }}</p>
     </form>
   </section>
@@ -92,7 +87,7 @@ async function apply() {
         <tr v-for="p in s.products" :key="p.id">
           <td>{{ p.name }}</td>
           <td>{{ p.stock }}</td>
-          <td>{{ p.stock < 10 ? "Tồn thấp" : "Bình thường" }}</td>
+          <td>{{ p.stock < 10 ? 'Tồn thấp' : 'Bình thường' }}</td>
         </tr>
       </tbody>
     </table>
@@ -100,7 +95,7 @@ async function apply() {
   <section v-if="!historyBusy && !historyError" class="panel table-wrap">
     <div class="heading">
       <h2>100 giao dịch gần nhất</h2>
-      <button @click="history" :disabled="historyBusy">{{ historyBusy ? "Đang tải…" : "Làm mới" }}</button>
+      <button @click="history" :disabled="historyBusy">{{ historyBusy ? 'Đang tải…' : 'Làm mới' }}</button>
     </div>
     <table>
       <thead>
@@ -114,13 +109,9 @@ async function apply() {
       </thead>
       <tbody>
         <tr v-for="m in movements" :key="m.id">
-          <td>{{ new Date(m.createdAt).toLocaleString("vi-VN") }}</td>
-          <td>
-            {{
-              s.products.find((p) => p.id === m.productId)?.name || m.productId
-            }}
-          </td>
-          <td>{{ m.delta > 0 ? "+" : "" }}{{ m.delta }}</td>
+          <td>{{ new Date(m.createdAt).toLocaleString('vi-VN') }}</td>
+          <td>{{ s.products.find((p) => p.id === m.productId)?.name || m.productId }}</td>
+          <td>{{ m.delta > 0 ? '+' : '' }}{{ m.delta }}</td>
           <td>{{ m.reason }}</td>
           <td>{{ m.staffId }}</td>
         </tr>
@@ -141,7 +132,6 @@ async function apply() {
   font-weight: 700;
   margin: 0 0 14px;
 }
-
 .pos-skeleton {
   display: flex;
   flex-direction: column;
@@ -159,11 +149,8 @@ async function apply() {
   background: var(--surface-elev);
   border: 1px dashed var(--line-bright);
 }
-
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.08s !important;
     animation-delay: 0s !important;
     transition-duration: 0.08s !important;

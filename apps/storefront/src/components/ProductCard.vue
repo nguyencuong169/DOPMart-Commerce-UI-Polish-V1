@@ -158,7 +158,7 @@ onBeforeUnmount(() => clearTimeout(timer));
   white-space: nowrap;
 }
 .badge-new {
-  background-color: var(--pantry-green);
+  background-color: #059669;
   color: #fff;
 }
 .badge-hot {
@@ -166,8 +166,9 @@ onBeforeUnmount(() => clearTimeout(timer));
   color: #fff;
 }
 .badge-sale {
-  background-color: var(--accent);
-  color: var(--text-primary);
+  background-color: #FEE2E2;
+  color: #DC2626;
+  font-weight: 600;
 }
 
 .wish-btn {

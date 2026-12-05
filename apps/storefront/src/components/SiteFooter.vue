@@ -15,7 +15,7 @@ const { scrollToSection, switchView } = actions;
 <span class="footer-pill-badge">🚚 Freeship từ 199.000đ</span>
 </div>
 <div class="footer-meta-group">
-  <span>CSKH: <strong class="footer-phone">1900 6335</strong> (7:00 – 22:00)</span>
+  <span>CSKH: <strong class="footer-phone">1900 6335</strong> (8:30 – 17:30)</span>
   <span>|</span>
   <span>Powered by <strong class="footer-powered">DOP Mart SaaS</strong></span>
   <span>|</span>

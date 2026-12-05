@@ -6,6 +6,13 @@ import { useAdmin } from "../store";
 import { money } from "../domain";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import PosButton from "../components/common/PosButton.vue";
+import PosError from "../components/common/PosError.vue";
+import PosSkeleton from "../components/common/PosSkeleton.vue";
+import PosPanelHead from "../components/common/PosPanelHead.vue";
+import PosAlertBar from "../components/common/PosAlertBar.vue";
+import PosActGroup from "../components/common/PosActGroup.vue";
+import PosStatusTag from "../components/common/PosStatusTag.vue";
+import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import type { ProductSkuItem } from "../types/admin";
 
 const route = useRoute();
@@ -191,17 +198,8 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 
 <template>
     <div class="dashboard-page">
-      <div v-if="loading" class="pos-skeleton">
-        <div class="skeleton-line" style="width: 48%;"></div>
-        <div class="skeleton-line" style="width: 32%;"></div>
-        <div class="skeleton-line" style="width: 60%;"></div>
-        <div class="skeleton-block" style="height: 88px;"></div>
-        <div class="skeleton-line" style="width: 44%;"></div>
-        <div class="skeleton-line" style="width: 28%;"></div>
-        <div class="skeleton-line" style="width: 52%;"></div>
-        <div class="skeleton-block" style="height: 120px;"></div>
-      </div>
-      <div v-if="error" role="alert" class="pos-error">{{ error }}</div>
+      <PosSkeleton v-if="loading" :lines="3" :blocks="2" />
+      <PosError v-if="error" :message="error" tone="coral" />
       <!-- TIÊU ĐỀ & BỘ LỌC KỲ -->
       <div class="pos-head-row">
         <div>
@@ -232,78 +230,40 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
       </div>
 
       <!-- THANH CẦN XỬ LÝ NGAY -->
-      <div class="pos-alert-bar" v-if="urgentSkuCount > 0">
-        <span>
-          <b>Cần xử lý ngay:</b>
-          <span v-if="kpiOutVal > 0">{{ kpiOutVal }} mã hàng hết hàng</span>
-          <span v-if="kpiLowVal > 0">{{ kpiLowVal }} mã tồn kho thấp</span>
-          cần bổ sung.
-        </span>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap">
-          <button
-            type="button"
-            class="act-btn act-btn--go"
-            @click="setTab('wait')"
-          >
-            Lọc đơn chờ
-          </button>
-          <button type="button" class="act-btn" @click="null">
-            Lập phiếu nhập
-          </button>
-        </div>
-      </div>
+      <PosAlertBar v-if="urgentSkuCount > 0" tone="coral" :message="`Cần xử lý ngay: ${kpiOutVal > 0 ? kpiOutVal + ' mã hết hàng' : ''} ${kpiLowVal > 0 ? kpiLowVal + ' mã tồn kho thấp' : ''} cần bổ sung.`">
+        <template #actions>
+          <PosActGroup :buttons="[
+            { label: 'Lọc đơn chờ', tone: 'primary', handler: () => setTab('wait') },
+            { label: 'Lập phiếu nhập', tone: 'ghost' },
+          ]" />
+        </template>
+      </PosAlertBar>
 
       <!-- 3 KPI TICKETS (1 DÒNG) -->
       <section class="pos-kpis" aria-label="Chỉ số vận hành">
-        <div class="receipt-ticket" style="cursor: pointer">
-          <div class="kpi-code">
-            <span>KPI_01 // REV</span><span>02/12</span>
-          </div>
-          <div class="kpi-title">Doanh thu hôm nay</div>
-          <div class="kpi-num">{{ formatVnd(revenueToday) }}</div>
-          <div class="kpi-foot">
-            <span class="tag-pos tag-pos--neon">{{ revenueDelta }}</span>
-            <span style="color: var(--text-dim)">Chi tiết ›</span>
-          </div>
-        </div>
-        <div class="receipt-ticket" style="cursor: pointer">
-          <div class="kpi-code">
-            <span>KPI_02 // BILLS</span><span>LIVE</span>
-          </div>
-          <div class="kpi-title">Đơn hàng mới</div>
-          <div class="kpi-num">{{ ordersToday }} đơn</div>
-          <div class="kpi-foot">
-            <span class="tag-pos tag-pos--sky">{{ ordersDelta }}</span>
-            <span style="color: var(--text-dim)">Chi tiết ›</span>
-          </div>
-        </div>
-        <div
-          class="receipt-ticket receipt-ticket--amber"
-          style="cursor: pointer"
-        >
-          <div class="kpi-code">
-            <span>KPI_03 // SKU_STOCK</span
-            ><span style="color: var(--amber)">LOW</span>
-          </div>
-          <div class="kpi-title">Sản phẩm sắp hết</div>
-          <div class="kpi-num">{{ urgentSkuCount }} mã</div>
-          <div class="kpi-foot">
-            <span class="tag-pos tag-pos--amber">NHẬP NGAY</span>
-            <span style="color: var(--text-dim)">Xem kho ›</span>
-          </div>
-        </div>
+        <KpiTicketCard
+          :item="{ id: 'rev', code: 'KPI_01 // REV', tag: 'CATALOG', label: 'Doanh thu hôm nay', value: formatVnd(revenueToday), delta: '▲ +18%', deltaTone: 'up', tone: 'neon', hint: 'Chi tiết ›' }"
+          @click="null"
+        />
+        <KpiTicketCard
+          :item="{ id: 'bills', code: 'KPI_02 // BILLS', tag: 'LIVE', label: 'Đơn hàng mới', value: ordersToday + ' đơn', delta: '▲ +12%', deltaTone: 'up', tone: 'sky', hint: 'Chi tiết ›' }"
+          @click="null"
+        />
+        <KpiTicketCard
+          :item="{ id: 'stock', code: 'KPI_03 // SKU_STOCK', tag: 'REPLENISH', label: 'Sản phẩm sắp hết', value: urgentSkuCount + ' mã', delta: 'NHẬP NGAY', deltaTone: 'warn', tone: 'amber', hint: 'Xem kho ›' }"
+          @click="null"
+        />
       </section>
 
       <!-- HÀNG 2: BIỂU ĐỒ DOANH THU 7 NGÀY & TỶ TRỌNG DANH MỤC -->
       <section class="pos-bento-2">
         <div class="receipt-ticket">
-          <div class="panel-head">
-            <div>
-              <h2>[DOANH_THU_7_NGAY]</h2>
-              <p>Rê chuột hoặc chạm từng cột để xem chi tiết ngày</p>
-            </div>
-            <span class="tag-pos tag-pos--neon">CN • 14.900.000đ</span>
-          </div>
+          <PosPanelHead
+            title="[DOANH_THU_7_NGAY]"
+            subtitle="Rê chuột hoặc chạm từng cột để xem chi tiết ngày"
+            tagLabel="CN • 14.900.000đ"
+            tagTone="neon"
+          />
 
           <svg
             class="bar-chart-svg"
@@ -590,13 +550,12 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 
         <!-- TỶ TRỌNG DANH MỤC -->
         <div class="receipt-ticket">
-          <div class="panel-head">
-            <div>
-              <h2>[TY_TRONG_DANH_MUC]</h2>
-              <p>Biểu đồ 2/3 trái • Giải thích 1/3 phải</p>
-            </div>
-            <span class="tag-pos tag-pos--neon">ĐỒ UỐNG • 32%</span>
-          </div>
+          <PosPanelHead
+            title="[TY_TRONG_DANH_MUC]"
+            subtitle="Biểu đồ 2/3 trái • Giải thích 1/3 phải"
+            tagLabel="ĐỒ UỐNG • 32%"
+            tagTone="neon"
+          />
 
           <div class="donut-split-2-1">
             <div class="donut-stage">
@@ -730,10 +689,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 @mouseenter="setDonutHover('Đồ uống', '32%')"
                 @mouseleave="clearDonutHover"
               >
-                <span
-                  class="cat-dot"
-                  style="background: var(--cat-drink)"
-                ></span>
+                <span class="cat-dot" style="background: var(--cat-drink)"></span>
                 <span class="cat-chip-name">Đồ uống</span>
                 <span class="cat-chip-pct">32%</span>
               </button>
@@ -746,10 +702,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 @mouseenter="setDonutHover('Snack', '24%')"
                 @mouseleave="clearDonutHover"
               >
-                <span
-                  class="cat-dot"
-                  style="background: var(--cat-snack)"
-                ></span>
+                <span class="cat-dot" style="background: var(--cat-snack)"></span>
                 <span class="cat-chip-name">Snack</span>
                 <span class="cat-chip-pct">24%</span>
               </button>
@@ -762,10 +715,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 @mouseenter="setDonutHover('Mì & ăn liền', '18%')"
                 @mouseleave="clearDonutHover"
               >
-                <span
-                  class="cat-dot"
-                  style="background: var(--cat-noodle)"
-                ></span>
+                <span class="cat-dot" style="background: var(--cat-noodle)"></span>
                 <span class="cat-chip-name">Mì ăn liền</span>
                 <span class="cat-chip-pct">18%</span>
               </button>
@@ -778,10 +728,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 @mouseenter="setDonutHover('Bánh kẹo', '14%')"
                 @mouseleave="clearDonutHover"
               >
-                <span
-                  class="cat-dot"
-                  style="background: var(--cat-sweet)"
-                ></span>
+                <span class="cat-dot" style="background: var(--cat-sweet)"></span>
                 <span class="cat-chip-name">Bánh kẹo</span>
                 <span class="cat-chip-pct">14%</span>
               </button>
@@ -807,10 +754,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 @mouseenter="setDonutHover('Combo', '4%')"
                 @mouseleave="clearDonutHover"
               >
-                <span
-                  class="cat-dot"
-                  style="background: var(--cat-combo)"
-                ></span>
+                <span class="cat-dot" style="background: var(--cat-combo)"></span>
                 <span class="cat-chip-name">Combo</span>
                 <span class="cat-chip-pct">4%</span>
               </button>
@@ -822,29 +766,27 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
       <!-- HÀNG 3: ĐƠN HÀNG GẦN ĐÂY & SẢN PHẨM / KHO HÀNG CẦN NHẬP -->
       <section class="pos-bento-2">
         <div class="receipt-ticket" id="ordersSection">
-          <div class="panel-head">
-            <div>
-              <h2>[DON_HANG_GAN_DAY]</h2>
-              <p>Duyệt &amp; hoàn tất hóa đơn trực tiếp tại quầy</p>
-            </div>
-            <div class="pos-mini-tabs">
-              <button
-                type="button"
-                class="pos-mini-tab"
-                :class="{ active: activeTab === 'all' }"
-                @click="setTab('all')"
-              >
-                Tất cả
-              </button>
-              <button
-                type="button"
-                class="pos-mini-tab"
-                :class="{ active: activeTab === 'wait' }"
-                @click="setTab('wait')"
-              >
-                Cần xử lý
-              </button>
-            </div>
+          <PosPanelHead
+            title="[DON_HANG_GAN_DAY]"
+            subtitle="Duyệt &amp; hoàn tất hóa đơn trực tiếp tại quầy"
+          />
+          <div class="pos-mini-tabs">
+            <button
+              type="button"
+              class="pos-mini-tab"
+              :class="{ active: activeTab === 'all' }"
+              @click="setTab('all')"
+            >
+              Tất cả
+            </button>
+            <button
+              type="button"
+              class="pos-mini-tab"
+              :class="{ active: activeTab === 'wait' }"
+              @click="setTab('wait')"
+            >
+              Cần xử lý
+            </button>
           </div>
 
           <div class="pos-table-wrap" style="overflow-x: auto">
@@ -900,11 +842,10 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                     {{ formatVnd(o.total) }}
                   </td>
                   <td style="white-space: nowrap">
-                    <span
-                      class="tag-pos"
-                      :class="`tag-pos--${statusTone[o.status]}`"
-                      >{{ statusLabelMap[o.status] }}</span
-                    >
+                    <PosStatusTag
+                      :label="statusLabelMap[o.status]"
+                      :tone="statusTone[o.status]"
+                    />
                   </td>
                   <td style="white-space: nowrap">
                     <button type="button" class="act-btn" @click="null">
@@ -918,13 +859,12 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         </div>
 
         <div class="receipt-ticket">
-          <div class="panel-head">
-            <div>
-              <h2>[TON_KHO_CAN_NHAP]</h2>
-              <p>Danh sách sản phẩm cần nhập kho</p>
-            </div>
-            <span class="tag-pos tag-pos--amber">{{ urgentSkuCount }} mã</span>
-          </div>
+          <PosPanelHead
+            title="[TON_KHO_CAN_NHAP]"
+            subtitle="Danh sách sản phẩm cần nhập kho"
+            :tagLabel="urgentSkuCount + ' mã'"
+            tagTone="amber"
+          />
 
           <div v-if="lowStockProducts.length > 0" class="stock-list">
             <div v-for="p in lowStockProducts" :key="p.id" class="stock-row">
@@ -989,8 +929,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         </div>
       </div>
     </div>
-  </div>
-</template>
+  </template>
 
 <style scoped>
 .dashboard-page {
@@ -1063,29 +1002,6 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
-}
-
-.pos-alert-bar {
-  background: rgba(255, 107, 87, 0.09);
-  border-top: 2px dashed var(--line-coral);
-  border-right: 2px dashed var(--line-coral);
-  border-bottom: 2px dashed var(--line-coral);
-  border-left: 4px solid var(--coral);
-  border-radius: 10px;
-  padding: 11px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-sub);
-}
-
-.pos-alert-bar b {
-  color: var(--text-ink);
-  font-weight: 800;
 }
 
 .pos-bento-2 {

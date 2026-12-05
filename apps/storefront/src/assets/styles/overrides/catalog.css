@@ -177,8 +177,8 @@
       color: var(--primary);
     }
     .catalog-page-btn.active {
-      background: var(--primary);
-      border-color: var(--primary);
+      background: #18181B;
+      border-color: #18181B;
       color: #fff;
     }
     .catalog-page-btn:disabled {

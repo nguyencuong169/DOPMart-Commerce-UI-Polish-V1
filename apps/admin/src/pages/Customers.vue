@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
-import { adminRequest } from "../auth";
+import { ref, computed, onMounted } from 'vue';
+import { adminRequest } from '../auth';
+import PosError from '../components/common/PosError.vue';
+import PosSkeleton from '../components/common/PosSkeleton.vue';
+
 type Customer = {
   id: string;
   name: string;
@@ -8,25 +11,25 @@ type Customer = {
   phone: string | null;
   _count: { orders: number };
 };
-const rows = ref<Customer[]>([]),
-  q = ref(""),
-  error = ref(""),
-  busy = ref(false);
+const rows = ref<Customer[]>([]);
+const q = ref('');
+const error = ref('');
+const busy = ref(false);
 const filtered = computed(() =>
   rows.value.filter((x) =>
     [x.name, x.email, x.phone]
-      .join(" ")
+      .join(' ')
       .toLowerCase()
       .includes(q.value.toLowerCase()),
   ),
 );
 async function load() {
   busy.value = true;
-  error.value = "";
+  error.value = '';
   try {
-    rows.value = await adminRequest<Customer[]>("/customers");
+    rows.value = await adminRequest<Customer[]>('/customers');
   } catch (e) {
-    error.value = "Không tải được danh sách khách hàng. Kiểm tra kết nối và nhấn Làm mới.";
+    error.value = 'Không tải được danh sách khách hàng. Kiểm tra kết nối và nhấn Làm mới.';
   } finally {
     busy.value = false;
   }
@@ -35,24 +38,16 @@ onMounted(load);
 </script>
 <template>
   <div class="heading">
-    <h1>Khách hàng</h1>
-    <button @click="load" :disabled="busy">{{ busy ? "Đang tải…" : "Làm mới" }}</button>
+    <div>
+      <h1>Khách hàng</h1>
+      <button @click="load" :disabled="busy">{{ busy ? 'Đang tải…' : 'Làm mới' }}</button>
+    </div>
+    <p class="muted">Dữ liệu API · tối đa 100 hồ sơ · chỉ đọc</p>
   </div>
-  <p class="muted">Dữ liệu API · tối đa 100 hồ sơ · chỉ đọc</p>
-  <div v-if="error" role="alert" class="pos-error">{{ error }}</div>
-  <div v-if="busy" class="pos-skeleton">
-    <div class="skeleton-line" style="width: 40%;"></div>
-    <div class="skeleton-line" style="width: 55%;"></div>
-    <div class="skeleton-line" style="width: 30%;"></div>
-    <div class="skeleton-line" style="width: 20%;"></div>
-    <div class="skeleton-block" style="height: 56px;"></div>
-  </div>
+  <PosError :message="error" tone="coral" />
+  <PosSkeleton v-if="busy" :lines="4" :blocks="1" />
   <section v-if="!busy && !error" class="panel">
-    <input
-      v-model="q"
-      placeholder="Tìm tên, email, điện thoại"
-      aria-label="Tìm khách hàng"
-    />
+    <input v-model="q" placeholder="Tìm tên, email, điện thoại" aria-label="Tìm khách hàng" />
     <div class="table-wrap">
       <table>
         <thead>
@@ -67,11 +62,11 @@ onMounted(load);
           <tr v-for="x in filtered" :key="x.id">
             <td>{{ x.name }}</td>
             <td>{{ x.email }}</td>
-            <td>{{ x.phone || "—" }}</td>
+            <td>{{ x.phone || '—' }}</td>
             <td>{{ x._count.orders }}</td>
           </tr>
           <tr v-if="!filtered.length">
-            <td colspan="4">{{ busy ? "Đang tải…" : "Không có dữ liệu" }}</td>
+            <td colspan="4">{{ busy ? 'Đang tải…' : 'Không có dữ liệu' }}</td>
           </tr>
         </tbody>
       </table>
@@ -91,7 +86,6 @@ onMounted(load);
   font-weight: 700;
   margin: 0 0 14px;
 }
-
 .pos-skeleton {
   display: flex;
   flex-direction: column;
@@ -109,11 +103,8 @@ onMounted(load);
   background: var(--surface-elev);
   border: 1px dashed var(--line-bright);
 }
-
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.08s !important;
     animation-delay: 0s !important;
     transition-duration: 0.08s !important;

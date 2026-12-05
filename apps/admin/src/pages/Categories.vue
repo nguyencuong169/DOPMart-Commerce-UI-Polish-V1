@@ -1,23 +1,27 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { useAdmin } from "../store";
-import { adminRequest } from "../auth";
-const s = useAdmin(),
-  id = ref(""),
-  name = ref(""),
-  icon = ref(""),
-  sortOrder = ref(0),
-  editing = ref(false),
-  error = ref(""),
-  busy = ref(false);
+import { ref } from 'vue';
+import { useAdmin } from '../store';
+import { adminRequest } from '../auth';
+import PosError from '../components/common/PosError.vue';
+import PosSkeleton from '../components/common/PosSkeleton.vue';
+import PosPanelHead from '../components/common/PosPanelHead.vue';
+
+const s = useAdmin();
+const id = ref('');
+const name = ref('');
+const icon = ref('');
+const sortOrder = ref(0);
+const editing = ref(false);
+const error = ref('');
+const busy = ref(false);
 async function save() {
   if (busy.value) return;
   busy.value = true;
-  error.value = "";
+  error.value = '';
   try {
     await adminRequest(
-      "/categories" + (editing.value ? "/" + encodeURIComponent(id.value) : ""),
-      editing.value ? "PATCH" : "POST",
+      '/categories' + (editing.value ? '/' + encodeURIComponent(id.value) : ''),
+      editing.value ? 'PATCH' : 'POST',
       {
         id: id.value,
         name: name.value,
@@ -26,24 +30,27 @@ async function save() {
       },
     );
     await s.load();
-    id.value = "";
-    name.value = "";
-    icon.value = "";
-    sortOrder.value = 0;
-    editing.value = false;
-    error.value = "";
+    resetForm();
+    error.value = '';
   } catch (e) {
-    error.value = "Lưu danh mục thất bại. Kiểm tra mã và tên, sau đó thử lại.";
+    error.value = 'Lưu danh mục thất bại. Kiểm tra mã và tên, sau đó thử lại.';
   } finally {
     busy.value = false;
   }
 }
+function resetForm() {
+  id.value = '';
+  name.value = '';
+  icon.value = '';
+  sortOrder.value = 0;
+  editing.value = false;
+}
 async function remove(key: string) {
-  if (!confirm("Xóa danh mục?")) return;
+  if (!confirm('Xóa danh mục?')) return;
   busy.value = true;
-  error.value = "";
+  error.value = '';
   try {
-    await adminRequest("/categories/" + encodeURIComponent(key), "DELETE");
+    await adminRequest('/categories/' + encodeURIComponent(key), 'DELETE');
     await s.load();
   } catch (e) {
     error.value = `Xóa danh mục "${key}" thất bại. Thử lại hoặc liên hệ quản trị viên.`;
@@ -51,43 +58,45 @@ async function remove(key: string) {
     busy.value = false;
   }
 }
+function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: number }) {
+  id.value = c.id;
+  name.value = c.name;
+  icon.value = c.icon ?? '';
+  sortOrder.value = c.sortOrder ?? 0;
+  editing.value = true;
+}
 </script>
 <template>
-  <h1>Danh mục sản phẩm</h1>
-  <div v-if="error" role="alert" class="pos-error">{{ error }}</div>
-  <div v-if="busy" class="pos-skeleton">
-    <div class="skeleton-line" style="width: 40%;"></div>
-    <div class="skeleton-line" style="width: 55%;"></div>
-    <div class="skeleton-block" style="height: 56px;"></div>
+  <div class="heading">
+    <div>
+      <h1>Danh mục sản phẩm</h1>
+      <p class="muted">Dữ liệu mô phỏng · lưu cục bộ, chưa đồng bộ API</p>
+    </div>
   </div>
+  <PosError :message="error" tone="coral" />
+  <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
   <section v-if="!busy && !error" class="panel">
+    <PosPanelHead
+      title="Tạo / Cập nhật danh mục"
+      tagLabel="DANH MỤC"
+      tagTone="neon"
+    />
     <form @submit.prevent="save">
-      <label>Mã<input v-model="id" :readonly="editing" required /></label
-      ><label>Tên<input v-model="name" required /></label
-      ><label>Icon<input v-model="icon" maxlength="100" /></label
-      ><label
-        >Thứ tự<input
-          v-model.number="sortOrder"
-          type="number"
-          min="0"
-          max="100000"
-          required /></label
-      ><button class="primary">Lưu</button
-      ><button
-        type="button"
-        @click="
-          id = '';
-          name = '';
-          icon = '';
-          sortOrder = 0;
-          editing = false;
-        "
-      >
-        Hủy
-      </button>
+      <label>Mã<input v-model="id" :readonly="editing" required /></label>
+      <label>Tên<input v-model="name" required /></label>
+      <label>Icon<input v-model="icon" maxlength="100" /></label>
+      <label>
+        Thứ tự
+        <input v-model.number="sortOrder" type="number" min="0" max="100000" required />
+      </label>
+      <div class="act-group">
+        <button type="button" class="act-btn act-btn--primary" @click="save">Lưu</button>
+        <button type="button" class="act-btn act-btn--ghost" @click="resetForm">Hủy</button>
+      </div>
     </form>
   </section>
   <section v-if="!busy && !error" class="panel table-wrap">
+    <PosPanelHead title="Danh sách danh mục" :tagLabel="s.categories.length + ' mục'" tagTone="sky" />
     <table>
       <thead>
         <tr>
@@ -105,17 +114,10 @@ async function remove(key: string) {
           <td>{{ c.icon }} / {{ c.sortOrder }}</td>
           <td>{{ s.products.filter((p) => p.category === c.id).length }}</td>
           <td>
-            <button
-              @click="
-                id = c.id;
-                name = c.name;
-                icon = c.icon ?? '';
-                sortOrder = c.sortOrder ?? 0;
-                editing = true;
-              "
-            >
-              Sửa</button
-            ><button @click="remove(c.id)">Xóa</button>
+            <div class="act-group">
+              <button type="button" class="act-btn act-btn--primary" @click="startEdit(c)">Sửa</button>
+              <button type="button" class="act-btn act-btn--coral" @click="remove(c.id)">Xóa</button>
+            </div>
           </td>
         </tr>
       </tbody>
@@ -135,7 +137,6 @@ async function remove(key: string) {
   font-weight: 700;
   margin: 0 0 14px;
 }
-
 .pos-skeleton {
   display: flex;
   flex-direction: column;
@@ -153,11 +154,8 @@ async function remove(key: string) {
   background: var(--surface-elev);
   border: 1px dashed var(--line-bright);
 }
-
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.08s !important;
     animation-delay: 0s !important;
     transition-duration: 0.08s !important;

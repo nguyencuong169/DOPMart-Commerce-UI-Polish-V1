@@ -8,6 +8,7 @@ import { catalogService } from '../services/catalog';
 import { makeProductSvgDataUrl } from '../utils/productArtwork';
 import { formatMoney } from '../utils/formatMoney';
 import ProductGrid from '../components/ProductGrid.vue';
+import SectionHeader from '../components/common/SectionHeader.vue';
 import type { Product } from '../types';
 const emptyProduct: Product = { id:'', name:'', price:0, oldPrice:null, category:'', artType:'', badge:'', desc:'', unit:'', brand:'', origin:'', shelfLife:'', calories:'', sugar:'', sodium:'', protein:'', isNew:false, isFeatured:false };
 const currentProduct = ref<Product | null>(null);
@@ -198,10 +199,11 @@ loadProducts(); loadCategories();
 
         <!-- Related Products -->
         <section class="section-block">
-          <div class="section-head">
-            <h2 class="section-heading">Có thể bạn cũng thích</h2>
-            <button class="inline-link" @click="actions.switchView('catalog')">Xem tất cả →</button>
-          </div>
+          <SectionHeader
+            title="Có thể bạn cũng thích"
+            actionLabel="Xem tất cả →"
+            @action="actions.switchView('catalog')"
+          />
           <div class="product-grid"><ProductGrid :items="related" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" /></div>
         </section></div></section>
 </template>

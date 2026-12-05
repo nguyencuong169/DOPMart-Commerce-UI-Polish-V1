@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import { adminRequest, staff } from "../auth";
+import { ref, onMounted } from 'vue';
+import { adminRequest, staff } from '../auth';
+import PosError from '../components/common/PosError.vue';
+import PosSkeleton from '../components/common/PosSkeleton.vue';
+
 const roles = [
-  "SUPER_ADMIN",
-  "STORE_MANAGER",
-  "PRODUCT_MANAGER",
-  "WAREHOUSE_STAFF",
-  "SALES_STAFF",
+  'SUPER_ADMIN',
+  'STORE_MANAGER',
+  'PRODUCT_MANAGER',
+  'WAREHOUSE_STAFF',
+  'SALES_STAFF',
 ];
 type Row = {
   id: string;
@@ -15,42 +18,42 @@ type Row = {
   role: string;
   active: boolean;
 };
-const rows = ref<Row[]>([]),
-  error = ref(""),
-  busy = ref(false),
-  form = ref({ email: "", name: "", role: "SALES_STAFF", password: "" });
+const rows = ref<Row[]>([]);
+const error = ref('');
+const busy = ref(false);
+const form = ref({ email: '', name: '', role: 'SALES_STAFF', password: '' });
 async function load() {
   busy.value = true;
-  error.value = "";
+  error.value = '';
   try {
-    rows.value = await adminRequest<Row[]>("/staff");
+    rows.value = await adminRequest<Row[]>('/staff');
   } catch (e) {
-    error.value = "Không tải được danh sách nhân viên. Kiểm tra kết nối và thử lại.";
+    error.value = 'Không tải được danh sách nhân viên. Kiểm tra kết nối và thử lại.';
   } finally {
     busy.value = false;
   }
 }
 async function action(fn: () => Promise<unknown>) {
   busy.value = true;
-  error.value = "";
+  error.value = '';
   try {
     await fn();
     await load();
   } catch (e) {
-    error.value = "Thao tác trên nhân viên thất bại. Thử lại hoặc liên hệ quản trị viên.";
+    error.value = 'Thao tác trên nhân viên thất bại. Thử lại hoặc liên hệ quản trị viên.';
   } finally {
     busy.value = false;
   }
 }
 function create() {
   void action(async () => {
-    await adminRequest("/staff", "POST", form.value);
-    form.value = { email: "", name: "", role: "SALES_STAFF", password: "" };
+    await adminRequest('/staff', 'POST', form.value);
+    form.value = { email: '', name: '', role: 'SALES_STAFF', password: '' };
   });
 }
 function save(row: Row) {
   void action(() =>
-    adminRequest("/staff/" + encodeURIComponent(row.id), "PATCH", {
+    adminRequest('/staff/' + encodeURIComponent(row.id), 'PATCH', {
       role: row.role,
       active: row.active,
     }),
@@ -59,34 +62,31 @@ function save(row: Row) {
 onMounted(() => action(async () => {}));
 </script>
 <template>
-  <div class="heading"><h1>Nhân viên & phân quyền</h1></div>
-  <div v-if="error" role="alert" class="pos-error">{{ error }}</div>
-  <div v-if="busy" class="pos-skeleton">
-    <div class="skeleton-line" style="width: 40%;"></div>
-    <div class="skeleton-line" style="width: 55%;"></div>
-    <div class="skeleton-block" style="height: 56px;"></div>
-  </div>
+  <div class="heading"><h1>Nhân viên &amp; phân quyền</h1></div>
+  <PosError :message="error" tone="coral" />
+  <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
   <section v-if="!busy && !error" class="panel">
     <h2>Tạo tài khoản</h2>
     <form @submit.prevent="create">
-      <label
-        >Họ tên <input v-model="form.name" required maxlength="120" /></label
-      ><label>Email <input v-model="form.email" type="email" required /></label
-      ><label
-        >Vai trò
+      <label>Họ tên <input v-model="form.name" required maxlength="120" /></label>
+      <label>Email <input v-model="form.email" type="email" required /></label>
+      <label>
+        Vai trò
         <select v-model="form.role">
           <option v-for="r in roles" :key="r">{{ r }}</option>
-        </select></label
-      ><label
-        >Mật khẩu
+        </select>
+      </label>
+      <label>
+        Mật khẩu
         <input
           v-model="form.password"
           type="password"
           minlength="12"
           maxlength="256"
           required
-          autocomplete="new-password" /></label
-      ><button :disabled="busy">Tạo tài khoản</button>
+          autocomplete="new-password" />
+      </label>
+      <button :disabled="busy">Tạo tài khoản</button>
     </form>
   </section>
   <section v-if="!busy && !error" class="panel table-wrap">
@@ -112,8 +112,7 @@ onMounted(() => action(async () => {}));
               type="checkbox"
               v-model="row.active"
               :disabled="busy || row.id === staff?.id"
-              aria-label="Hoạt động"
-            />
+              aria-label="Hoạt động" />
           </td>
           <td>
             <button :disabled="busy || row.id === staff?.id" @click="save(row)">
@@ -138,7 +137,6 @@ onMounted(() => action(async () => {}));
   font-weight: 700;
   margin: 0 0 14px;
 }
-
 .pos-skeleton {
   display: flex;
   flex-direction: column;
@@ -156,11 +154,8 @@ onMounted(() => action(async () => {}));
   background: var(--surface-elev);
   border: 1px dashed var(--line-bright);
 }
-
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.08s !important;
     animation-delay: 0s !important;
     transition-duration: 0.08s !important;

@@ -6,6 +6,12 @@ import { money } from "../domain";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosSelect from "../components/common/PosSelect.vue";
+import PosError from "../components/common/PosError.vue";
+import PosSkeleton from "../components/common/PosSkeleton.vue";
+import PosPanelHead from "../components/common/PosPanelHead.vue";
+import PosAlertBar from "../components/common/PosAlertBar.vue";
+import PosActGroup from "../components/common/PosActGroup.vue";
+import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useToast } from "../composables/useToast";
 import type {
   ProductStatusFilter,
@@ -905,30 +911,34 @@ onMounted(() => {
     </div>
 
     <!-- ALERT BAR -->
-    <div class="pos-alert-bar">
-      <span>
-        <b>Logic Combo &amp; Khuyến mãi:</b>
-        Gói Combo phân bổ tiền giảm theo tỷ trọng giá từng SKU để trừ kho
-        &amp; in bill <b>80mm</b> chuẩn xác • Tự bật/tắt theo khung giờ
-        <b>Available</b>.
-      </span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button
-          type="button"
-          class="act-btn act-btn--go"
-          @click="promoModule = 'combos'"
-        >
-          Xem bill Combo mẫu
-        </button>
-        <button
-          type="button"
-          class="act-btn"
-          @click="promoModule = 'combos'"
-        >
-          Đóng gói Combo mới
-        </button>
-      </div>
-    </div>
+    <PosAlertBar tone="amber">
+      <template #message>
+        <span>
+          <b>Logic Combo &amp; Khuyến mãi:</b>
+          Gói Combo phân bổ tiền giảm theo tỷ trọng giá từng SKU để trừ kho
+          &amp; in bill <b>80mm</b> chuẩn xác • Tự bật/tắt theo khung giờ
+          <b>Available</b>.
+        </span>
+      </template>
+      <template #actions>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button
+            type="button"
+            class="act-btn act-btn--go"
+            @click="promoModule = 'combos'"
+          >
+            Xem bill Combo mẫu
+          </button>
+          <button
+            type="button"
+            class="act-btn"
+            @click="promoModule = 'combos'"
+          >
+            Đóng gói Combo mới
+          </button>
+        </div>
+      </template>
+    </PosAlertBar>
 
     <!-- KPI STRIP -->
     <section class="pos-kpis" aria-label="Chỉ số khuyến mãi & combo">
@@ -950,18 +960,12 @@ onMounted(() => {
       class="receipt-ticket receipt-ticket--full-height"
       id="promoSection"
     >
-      <div class="panel-head">
-        <div>
-          <h2>[DANH_SACH_CHUONG_TRINH_KHUYEN_MAI]</h2>
-          <p>
-            Hỗ trợ Lễ hội (Start–End), Thành viên mới đơn đầu, Theo số lượng
-            &amp; Theo sản phẩm SKU
-          </p>
-        </div>
-        <span class="tag-pos tag-pos--neon" id="visiblePromoBadge"
-          >HIỂN THỊ 7 / 7 MÃ</span
-        >
-      </div>
+      <PosPanelHead
+        title="[DANH_SACH_CHUONG_TRINH_KHUYEN_MAI]"
+        subtitle="Hỗ trợ Lễ hội (Start–End), Thành viên mới đơn đầu, Theo số lượng &amp; Theo sản phẩm SKU"
+        tagLabel="HIỂN THỊ 7 / 7 MÃ"
+        tagTone="neon"
+      />
 
       <div class="filter-toolbar">
         <div class="pos-mini-tabs" id="promoStatusTabs">
@@ -1090,16 +1094,16 @@ onMounted(() => {
                 </div>
               </td>
               <td style="white-space: nowrap;">
-                <span
-                  class="tag-pos"
-                  :class="
-                    `tag-pos--${
-                      p.status === 'active' ? 'neon' : p.status === 'scheduled' ? 'sky' : 'amber'
-                    }`
+                <PosStatusTag
+                  :label="
+                    p.status === 'active' ? 'Đang chạy' :
+                    p.status === 'scheduled' ? 'Sắp diễn ra' : 'Tạm dừng'
                   "
-                >
-                  {{ p.status === 'active' ? 'Đang chạy' : p.status === 'scheduled' ? 'Sắp diễn ra' : 'Tạm dừng' }}
-                </span>
+                  :tone="
+                    p.status === 'active' ? 'neon' :
+                    p.status === 'scheduled' ? 'sky' : 'amber'
+                  "
+                />
               </td>
               <td style="white-space: nowrap;">
                 <div class="act-group">
@@ -1205,18 +1209,12 @@ onMounted(() => {
       class="receipt-ticket receipt-ticket--amber receipt-ticket--full-height"
       id="comboSection"
     >
-      <div class="panel-head">
-        <div>
-          <h2>[DANH_SACH_GOI_COMBO_SAN_PHAM_POS]</h2>
-          <p>
-            Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món •
-            Khung giờ Available &amp; Tồn kho khả dụng
-          </p>
-        </div>
-        <span class="tag-pos tag-pos--amber" id="visibleComboBadge"
-          >HIỂN THỊ 3 / 3 COMBO</span
-        >
-      </div>
+      <PosPanelHead
+        title="[DANH_SACH_GOI_COMBO_SAN_PHAM_POS]"
+        subtitle="Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món • Khung giờ Available &amp; Tồn kho khả dụng"
+        tagLabel="HIỂN THỊ 3 / 3 COMBO"
+        tagTone="amber"
+      />
 
       <div class="filter-toolbar">
         <div class="pos-mini-tabs" id="comboStatusTabs">

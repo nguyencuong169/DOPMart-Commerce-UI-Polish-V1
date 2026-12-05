@@ -49,7 +49,7 @@
     }
 
     .catalog-side-group {
-      background-color: var(--bg-surface);
+      background-color: var(--surface-sidebar);
       border: 1px solid var(--border-hairline);
       border-radius: 18px;
       padding: 16px 14px;
@@ -84,9 +84,10 @@
     }
 
     .catalog-cat-btn.active {
-      background-color: var(--primary-soft);
-      color: var(--primary);
+      background-color: #F3F1EC;
+      color: #18181B;
       font-weight: 700;
+      box-shadow: inset 3px 0 0 #18181B;
     }
 
     .catalog-toolbar {

@@ -13,8 +13,8 @@
       --pantry-green-soft: #E9F5F1;
 
       /* Neutral ramp */
-      --gray-50: #F7F5F0;
-      --gray-100: #EAE6DC;
+      --gray-50: #F6F5F0;
+      --gray-100: #E5E2DC;
       --gray-200: #D7D1C5;
       --gray-300: #B7AE9E;
       --gray-400: #817A6F;
@@ -37,16 +37,28 @@
       --bg-surface: var(--surface-raised);
 
       /* Text roles */
-      --text-primary: var(--gray-900);
-      --text-secondary: var(--gray-500);
+      --text-primary: #18181B;
+      --text-secondary: #52525B;
       --text-tertiary: var(--gray-400);
       --text-inverse: var(--gray-50);
+      --text-placeholder: #6B7280;
 
       /* Border roles */
-      --border-hairline: var(--gray-100);
-      --border-strong: var(--gray-200);
+      --border-hairline: #E5E2DC;
+      --border-strong: #D7D1C5;
       --border-subtle: oklch(0% 0 0 / 0.06);
       --pantry-green-border: rgba(30, 111, 92, 0.35);
+
+      /* Light-mode surface roles */
+      --surface-card: #FFFFFF;
+      --surface-sidebar: #EFECE6;
+      --surface-search: #F3F1EC;
+
+      /* Badge roles (light mode, high contrast) */
+      --emerald: #059669;
+      --emerald-hover: #10B981;
+      --badge-sale-bg: #FEE2E2;
+      --badge-sale-text: #DC2626;
 
       /* ── Colorize: accent tint (lifted from PromoBanner hover) ── */
       --color-accent-tint: #FDF3E7;
@@ -111,8 +123,8 @@
       --success-soft: var(--pantry-green-soft);
       --warning: var(--accent);
       --warning-soft: var(--accent-soft);
-      --error: #D9433F;
-      --error-soft: var(--danger-soft);
+      --error: #DC2626;
+      --error-soft: #FEE2E2;
 
       /* ── Typography ── */
       --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;

@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import { adminRequest } from "../auth";
+import { ref, onMounted } from 'vue';
+import { adminRequest } from '../auth';
+import PosError from '../components/common/PosError.vue';
+import PosSkeleton from '../components/common/PosSkeleton.vue';
+
 type Banner = {
   id: string;
   title: string;
@@ -9,30 +12,30 @@ type Banner = {
   sortOrder: number;
   active: boolean;
 };
-const rows = ref<Banner[]>([]),
-  draft = ref<Banner | null>(null),
-  error = ref(""),
-  busy = ref(false);
+const rows = ref<Banner[]>([]);
+const draft = ref<Banner | null>(null);
+const error = ref('');
+const busy = ref(false);
 async function load() {
   busy.value = true;
-  error.value = "";
+  error.value = '';
   try {
-    rows.value = await adminRequest<Banner[]>("/banners");
+    rows.value = await adminRequest<Banner[]>('/banners');
   } catch (e) {
-    error.value = "Không tải được danh sách banner. Kiểm tra kết nối và thử lại.";
+    error.value = 'Không tải được danh sách banner. Kiểm tra kết nối và thử lại.';
   } finally {
     busy.value = false;
   }
 }
 function edit(b?: Banner) {
-  error.value = "";
+  error.value = '';
   draft.value = b
     ? { ...b }
     : {
         id: crypto.randomUUID(),
-        title: "",
-        image: "/assets/",
-        href: "",
+        title: '',
+        image: '/assets/',
+        href: '',
         sortOrder: 0,
         active: false,
       };
@@ -40,17 +43,17 @@ function edit(b?: Banner) {
 async function save() {
   if (!draft.value || busy.value) return;
   busy.value = true;
-  error.value = "";
+  error.value = '';
   try {
     await adminRequest(
-      "/banners/" + encodeURIComponent(draft.value.id),
-      "PUT",
+      '/banners/' + encodeURIComponent(draft.value.id),
+      'PUT',
       draft.value,
     );
     draft.value = null;
     await load();
   } catch (e) {
-    error.value = "Lưu banner thất bại. Kiểm tra tiêu đề, ảnh và liên kết, sau đó thử lại.";
+    error.value = 'Lưu banner thất bại. Kiểm tra tiêu đề, ảnh và liên kết, sau đó thử lại.';
   } finally {
     busy.value = false;
   }
@@ -59,41 +62,32 @@ onMounted(load);
 </script>
 <template>
   <div class="heading">
-    <h1>Banner & Homepage</h1>
-    <button class="primary" @click="edit()" :disabled="busy">+ Banner</button>
+    <div>
+      <h1>Banner &amp; Homepage</h1>
+      <button class="primary" @click="edit()" :disabled="busy">+ Banner</button>
+    </div>
+    <p class="muted">
+      Quản lý banner API. DOP New và Nổi bật được thiết lập tại Sản phẩm. Banner
+      đang bật được tải trên Homepage khi mở trang.
+    </p>
   </div>
-  <p class="muted">
-    Quản lý banner API. DOP New và Nổi bật được thiết lập tại Sản phẩm. Banner
-    đang bật được tải trên Homepage khi mở trang.
-  </p>
-  <div v-if="error" role="alert" class="pos-error">{{ error }}</div>
-  <div v-if="busy" class="pos-skeleton">
-    <div class="skeleton-line" style="width: 40%;"></div>
-    <div class="skeleton-line" style="width: 55%;"></div>
-    <div class="skeleton-block" style="height: 56px;"></div>
-  </div>
+  <PosError :message="error" tone="coral" />
+  <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
   <section v-if="draft && !busy && !error" class="panel">
     <form class="wide-form" @submit.prevent="save">
-      <label
-        >Tiêu đề<input v-model="draft.title" required maxlength="200" /></label
-      ><label
-        >Ảnh nội bộ<input
-          v-model="draft.image"
-          required
-          pattern="/assets/.*"
-          maxlength="500" /></label
-      ><label
-        >Liên kết nội bộ<input v-model="draft.href" maxlength="500" /></label
-      ><label
-        >Thứ tự<input
-          v-model.number="draft.sortOrder"
-          type="number"
-          min="0"
-          max="100000"
-          required /></label
-      ><label><input type="checkbox" v-model="draft.active" /> Hiển thị</label
-      ><button class="primary" :disabled="busy">Lưu</button
-      ><button type="button" @click="draft = null">Hủy</button>
+      <label>Tiêu đề<input v-model="draft.title" required maxlength="200" /></label>
+      <label>
+        Ảnh nội bộ
+        <input v-model="draft.image" required pattern="/assets/.*" maxlength="500" />
+      </label>
+      <label>Liên kết nội bộ<input v-model="draft.href" maxlength="500" /></label>
+      <label>
+        Thứ tự
+        <input v-model.number="draft.sortOrder" type="number" min="0" max="100000" required />
+      </label>
+      <label><input type="checkbox" v-model="draft.active" /> Hiển thị</label>
+      <button class="primary" :disabled="busy">Lưu</button>
+      <button type="button" @click="draft = null">Hủy</button>
     </form>
   </section>
   <section v-if="!busy && !error" class="panel table-wrap">
@@ -112,7 +106,7 @@ onMounted(load);
           <td>{{ b.title }}</td>
           <td>{{ b.image }}</td>
           <td>{{ b.sortOrder }}</td>
-          <td>{{ b.active ? "Hiện" : "Ẩn" }}</td>
+          <td>{{ b.active ? 'Hiện' : 'Ẩn' }}</td>
           <td><button @click="edit(b)">Sửa</button></td>
         </tr>
         <tr v-if="!rows.length">
@@ -135,7 +129,6 @@ onMounted(load);
   font-weight: 700;
   margin: 0 0 14px;
 }
-
 .pos-skeleton {
   display: flex;
   flex-direction: column;
@@ -153,11 +146,8 @@ onMounted(load);
   background: var(--surface-elev);
   border: 1px dashed var(--line-bright);
 }
-
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.08s !important;
     animation-delay: 0s !important;
     transition-duration: 0.08s !important;

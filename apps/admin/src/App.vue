@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { useToast } from './composables/useToast';
+import { useRoute } from 'vue-router';
 import AdminShell from './components/common/AdminShell.vue';
 
+const route = useRoute();
 const { toastState } = useToast();
+
+const isLogin = route.path === '/login';
 
 const navItems = [
   { key: '/', label: 'Tổng quan', to: '/' },
@@ -14,7 +18,13 @@ const navItems = [
 </script>
 
 <template>
+  <div v-if="isLogin">
+    <router-view v-slot="{ Component }">
+      <component :is="Component" />
+    </router-view>
+  </div>
   <AdminShell
+    v-else
     :nav-items="navItems"
     search-placeholder="Tìm mã #DM, khách hàng, sản phẩm & tồn kho…"
     terminal-code="POS_01 // 80MM"

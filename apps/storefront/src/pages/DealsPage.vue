@@ -7,6 +7,7 @@ import ProductGrid from '../components/ProductGrid.vue';
 import VoucherCard from '../components/deals/VoucherCard.vue';
 import DealsFilter from '../components/deals/DealsFilter.vue';
 import DealsArtwork from '../components/deals/DealsArtwork.vue';
+import SectionHeader from '../components/common/SectionHeader.vue';
 import { formatMoney } from '../utils/formatMoney';
 import { makeProductSvgDataUrl } from '../utils/productArtwork';
 import { computed, ref, onMounted } from 'vue';
@@ -106,22 +107,14 @@ function pick(id: string) {
   <!-- 3. 'Combo ưu đãi — Tiết kiệm hơn mỗi ngày' -->
   <section id="deals-combos-sec" class="section-block" aria-labelledby="deals-combos-heading">
     <div class="container">
-      <div class="section-head section-head--end">
-        <div class="section-head-content">
-          <h2 class="section-heading section-heading--icon" id="deals-combos-heading">
-            <span>Combo ưu đãi</span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false">
-              <line x1="4" y1="6" x2="12" y2="8"></line>
-              <line x1="6" y1="12" x2="15" y2="12"></line>
-              <line x1="4" y1="18" x2="12" y2="16"></line>
-            </svg>
-          </h2>
-          <div class="section-eyebrow">Tiết kiệm hơn mỗi ngày</div>
-        </div>
-        <button class="inline-link" @click="actions.openCollection('Tất cả Combo tiết kiệm', 'combo')">
-          Xem tất cả combo →
-        </button>
-      </div>
+      <SectionHeader
+        title="Combo ưu đãi"
+        headingId="deals-combos-heading"
+        actionLabel="Xem tất cả combo →"
+        @action="actions.openCollection('Tất cả Combo tiết kiệm', 'combo')"
+      >
+        <template #eyebrow>Tiết kiệm hơn mỗi ngày</template>
+      </SectionHeader>
 
       <div class="combo-deals-grid" id="deals-combos-grid">
         <article
@@ -163,19 +156,11 @@ function pick(id: string) {
   <!-- 4. 'Ưu đãi theo danh mục' Category Cards -->
   <section id="deals-category-sec" class="section-block" aria-labelledby="deals-category-heading">
     <div class="container">
-      <div class="section-head">
-        <h2 class="section-heading section-heading--icon" id="deals-category-heading">
-          <span>Ưu đãi theo danh mục</span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false">
-            <line x1="4" y1="6" x2="12" y2="8"></line>
-            <line x1="6" y1="12" x2="15" y2="12"></line>
-            <line x1="4" y1="18" x2="12" y2="16"></line>
-          </svg>
-        </h2>
-        <button class="inline-link" @click="actions.scrollToSection('deals-hot-shelf')">
-          Xem tất cả ưu đãi →
-        </button>
-      </div>
+      <SectionHeader
+        title="Ưu đãi theo danh mục"
+        actionLabel="Xem tất cả ưu đãi →"
+        @action="actions.scrollToSection('deals-hot-shelf')"
+      />
 
       <div class="cat-deals-grid" id="deals-category-grid">
         <div v-for="card in catDealCards" :key="card.id" class="cat-deal-card" :class="card.tone" role="button" tabindex="0" @click="pick(card.id)" @keydown.enter="pick(card.id)" @keydown.space="pick(card.id)">
@@ -195,15 +180,13 @@ function pick(id: string) {
   <!-- 5. 'Săn deal hot trong tuần' with Filter Chips -->
   <section id="deals-hot-shelf" class="section-block" aria-labelledby="deals-hot-heading">
     <div class="container">
-      <div class="section-head section-head--wrap">
-        <div>
-          <h2 class="section-heading" id="deals-hot-heading">Săn deal hot trong tuần</h2>
-          <div class="section-eyebrow">Số lượng ưu đãi có hạn — Giao nhanh trong 2 giờ tại Hà Nội</div>
-        </div>
-        <button class="inline-link" @click="actions.switchView('cart')">
-          Đến giỏ hàng ({{cartCount}}) →
-        </button>
-      </div>
+      <SectionHeader
+        title="Săn deal hot trong tuần"
+        actionLabel="Đến giỏ hàng ({{cartCount}}) →"
+        @action="actions.switchView('cart')"
+      >
+        <template #eyebrow>Số lượng ưu đãi có hạn — Giao nhanh trong 2 giờ tại Hà Nội</template>
+      </SectionHeader>
 
       <DealsFilter v-model="dealsState.category"/>
 

@@ -11,6 +11,7 @@ import {
   loadCategories,
 } from "../stores/catalog";
 import ProductGrid from "../components/ProductGrid.vue";
+import SectionHeader from "../components/common/SectionHeader.vue";
 import { actions } from "../runtime/storefront";
 const catList = categories;
 const quick = [
@@ -79,16 +80,13 @@ loadCategories();
         </aside>
         <div class="catalog-main">
           <div class="catalog-toolbar">
-            <div class="catalog-heading-group">
-              <span class="catalog-kicker">DOP MART</span>
-              <h1 class="catalog-h1">Sản phẩm DOP Mart</h1>
-              <div class="catalog-result-meta">
-                {{
-                  filtered.length
-                    ? `Đang hiển thị ${start}–${end} trong ${filtered.length} sản phẩm`
-                    : "Không có sản phẩm phù hợp"
-                }}
-              </div>
+            <SectionHeader kicker="DOP MART" title="Sản phẩm DOP Mart" />
+            <div class="catalog-result-meta">
+              {{
+                filtered.length
+                  ? `Đang hiển thị ${start}–${end} trong ${filtered.length} sản phẩm`
+                  : "Không có sản phẩm phù hợp"
+              }}
             </div>
             <label class="catalog-sort-wrap"
               ><span>Sắp xếp</span

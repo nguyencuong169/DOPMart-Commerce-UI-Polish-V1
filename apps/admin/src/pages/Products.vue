@@ -6,6 +6,12 @@ import { money } from "../domain";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosSelect from "../components/common/PosSelect.vue";
+import PosError from "../components/common/PosError.vue";
+import PosSkeleton from "../components/common/PosSkeleton.vue";
+import PosPanelHead from "../components/common/PosPanelHead.vue";
+import PosAlertBar from "../components/common/PosAlertBar.vue";
+import PosActGroup from "../components/common/PosActGroup.vue";
+import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useAutoFitPageSize } from "../composables/useAutoFitPageSize";
 import { useToast } from "../composables/useToast";
 import type { AdminProduct } from "../domain";
@@ -43,6 +49,8 @@ const IMAGE_MAP: Record<string, string> = {
 const route = useRoute();
 const catalog = useAdmin();
 const { showToast } = useToast();
+const toastMsg = ref("");
+const toastShow = ref(false);
 
 const searchQuery = ref<string>("");
 const categoryFilter = ref<string>("all");
@@ -60,8 +68,6 @@ const rightPanelProduct = ref<AdminProduct | null>(null);
 const csvModalOpen = ref(false);
 const csvFile = ref<File | null>(null);
 const csvPreview = ref<any[]>([]);
-const toastMsg = ref("");
-const toastShow = ref(false);
 
 const error = ref("");
 const loading = ref(false);
@@ -322,17 +328,6 @@ function closeCsvModal() {
   csvPreview.value = [];
 }
 
-function showToastMsg(
-  msg: string,
-  tone: "neon" | "amber" | "coral" | "sky" = "neon",
-) {
-  toastMsg.value = msg;
-  toastShow.value = true;
-  setTimeout(() => {
-    toastShow.value = false;
-  }, 2200);
-}
-
 function resetFilters() {
   searchQuery.value = "";
   categoryFilter.value = "all";
@@ -376,18 +371,8 @@ onMounted(async () => {
 </script>
 
 <template>
-    <div v-if="loading" class="pos-skeleton pos-fade">
-      <div class="skeleton-line" style="width: 48%"></div>
-      <div class="skeleton-line" style="width: 32%"></div>
-      <div class="skeleton-line" style="width: 60%"></div>
-      <div
-        class="skeleton-block"
-        style="height: var(--component-skeleton-block-height)"
-      ></div>
-    </div>
-    <div v-if="error && !loading" role="alert" class="pos-error pos-fade">
-      {{ error }}
-    </div>
+    <PosSkeleton v-if="loading" :lines="3" :blocks="1" class="pos-fade" />
+    <PosError v-if="error && !loading" :message="error" tone="coral" class="pos-fade" />
 
     <!-- PAGE HEADER -->
     <div class="pos-head-row">
@@ -412,29 +397,33 @@ onMounted(async () => {
     </div>
 
     <!-- URGENT ALERT BAR -->
-    <div class="pos-alert-bar" v-if="urgentCount > 0">
-      <div class="flex flex-center gap-10">
-        <span class="pos-dot-urgent"></span>
-        <span id="urgentAlertText">
-          <b>Cần xử lý ngay:</b>
-          <span v-if="kpiOutVal > 0">{{ kpiOutVal }} mã hết hàng</span>
-          <span v-if="kpiLowVal > 0">{{ kpiLowVal }} mã tồn thấp</span>
-          cần bổ sung.
+    <PosAlertBar v-if="urgentCount > 0" tone="coral">
+      <template #message>
+        <span class="flex flex-center gap-10">
+          <span class="pos-dot-urgent"></span>
+          <span id="urgentAlertText">
+            <b>Cần xử lý ngay:</b>
+            <span v-if="kpiOutVal > 0">{{ kpiOutVal }} mã hết hàng</span>
+            <span v-if="kpiLowVal > 0">{{ kpiLowVal }} mã tồn thấp</span>
+            cần bổ sung.
+          </span>
         </span>
-      </div>
-      <div class="flex flex-center gap-8 flex-wrap">
-        <button
-          type="button"
-          class="act-btn act-btn--danger"
-          @click="statusFilter = 'urgent'"
-        >
-          Lọc cần nhập gấp
-        </button>
-        <button type="button" class="act-btn act-btn--go" @click="() => {}">
-          Nhập bổ sung ngay
-        </button>
-      </div>
-    </div>
+      </template>
+      <template #actions>
+        <div class="flex flex-center gap-8 flex-wrap">
+          <button
+            type="button"
+            class="act-btn act-btn--danger"
+            @click="statusFilter = 'urgent'"
+          >
+            Lọc cần nhập gấp
+          </button>
+          <button type="button" class="act-btn act-btn--go" @click="() => {}">
+            Nhập bổ sung ngay
+          </button>
+        </div>
+      </template>
+    </PosAlertBar>
 
     <!-- 4 KPI TICKETS -->
     <section class="pos-kpis" aria-label="Chỉ số vận hành">
@@ -597,11 +586,10 @@ onMounted(async () => {
                 </div>
               </td>
               <td class="nowrap">
-                <span
-                  class="tag-pos"
-                  :class="`tag-pos--${stockTone(p.stock)}`"
-                  >{{ stockLabel(p.stock) }}</span
-                >
+                <PosStatusTag
+                  :label="stockLabel(p.stock)"
+                  :tone="stockTone(p.stock)"
+                />
               </td>
               <td class="nowrap">
                 <div class="act-group">
@@ -720,9 +708,6 @@ onMounted(async () => {
         </div>
       </div>
     </section>
-
-    <!-- ERROR ALERT -->
-    <p v-if="error" role="alert" class="pos-error">{{ error }}</p>
 
   <!-- RIGHT PANEL -->
   <div
@@ -1552,17 +1537,6 @@ tbody tr:hover td {
   user-drag: none;
   -webkit-user-drag: none;
 }
-.pos-error {
-  background: rgba(255, 107, 87, 0.11);
-  border-left: 4px solid var(--coral);
-  border-radius: 8px;
-  padding: 11px 14px;
-  color: var(--coral);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  margin: 0 0 14px;
-}
 
 @media (max-width: 980px) {
   .pos-kpis {
@@ -1812,36 +1786,6 @@ tbody tr:hover td {
     opacity 0.14s ease-out,
     transform 0.14s ease-out;
   opacity: 1;
-}
-
-.pos-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px 0;
-}
-.skeleton-line {
-  height: var(--component-skeleton-line-height);
-  border-radius: 5px;
-  background: var(--surface-elev);
-  border: 1px dashed var(--line-bright);
-}
-.skeleton-block {
-  border-radius: var(--radius-lg);
-  background: var(--surface-elev);
-  border: 1px dashed var(--line-bright);
-}
-
-.pos-error {
-  background: rgba(255, 107, 87, 0.11);
-  border-left: 4px solid var(--coral);
-  border-radius: 8px;
-  padding: 11px 14px;
-  color: var(--coral);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  margin: 0 0 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -9,6 +9,7 @@ import HeroBanner from "../components/home/HeroBanner.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
 import PromoCarousel from "../components/home/PromoCarousel.vue";
 import PromoBanner from "../components/home/PromoBanner.vue";
+import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
 import { makeProductSvgDataUrl } from "../utils/productArtwork";
 const productsLoading = ref(true);
@@ -206,19 +207,13 @@ async function loadHome() {
       id="featured-shelf"
       aria-labelledby="featured-shelf-heading"
     >
-      <div class="container">
-        <div class="section-head">
-          <h2 class="section-heading" id="featured-shelf-heading">
-            Được chọn nhiều nhất
-          </h2>
-          <button
-            class="inline-link"
-            @click="openCollection('Được chọn nhiều nhất', 'featured')"
-          >
-            Xem tất cả →
-          </button>
-        </div>
-        <div class="product-grid" id="featured-products-grid">
+        <div class="container">
+          <SectionHeader
+            title="Được chọn nhiều nhất"
+            actionLabel="Xem tất cả →"
+            @action="openCollection('Được chọn nhiều nhất', 'featured')"
+          />
+          <div class="product-grid" id="featured-products-grid">
           <ProductGrid
             :items="bestSellerProducts"
             :loading="productsLoading"
@@ -234,19 +229,14 @@ async function loadHome() {
 
     <!-- 8. 'DOP COMBO' Shelf -->
     <section class="section-block" id="combo-shelf" aria-labelledby="combo-shelf-heading">
-      <div class="container">
-        <div class="section-head section-head--combo">
-          <h2 class="section-heading" id="combo-shelf-heading">
-            Combo siêu tiết kiệm
-          </h2>
-          <button
-            class="inline-link"
-            @click="openCollection('Tất cả Combo tiết kiệm', 'combo')"
-          >
-            Xem tất cả combo →
-          </button>
-        </div>
-        <div class="combo-cards-grid" id="combo-cards-grid">
+        <div class="container">
+          <SectionHeader
+            kicker="COMBO"
+            title="Combo siêu tiết kiệm"
+            actionLabel="Xem tất cả combo →"
+            @action="openCollection('Tất cả Combo tiết kiệm', 'combo')"
+          />
+          <div class="combo-cards-grid" id="combo-cards-grid">
           <article
             v-for="c in comboProducts"
             :key="c.id"
