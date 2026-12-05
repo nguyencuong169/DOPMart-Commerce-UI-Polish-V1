@@ -1,0 +1,51 @@
+// All catalog navigation state is shareable in the URL, including the result page.
+export interface CatalogFilters {
+  category: string; quick: string; query: string; brand: string;
+  maxPrice: number; inStock: boolean; sort: string; page: number;
+}
+export const PAGE_SIZE = 8;
+export const DEFAULT_FILTERS: CatalogFilters = {
+  category:'all', quick:'all', query:'', brand:'', maxPrice:0, inStock:false, sort:'popular', page:1,
+};
+const stringOf = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+const integerOf = (value: unknown, fallback: number) => {
+  const raw = stringOf(value);
+  if (!/^\d+$/.test(raw)) return fallback;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n > 0 ? n : fallback;
+};
+export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters {
+  const quick = stringOf(query.quick), sort = stringOf(query.sort);
+  return {
+    category: stringOf(query.category) || 'all',
+    quick: ['new','sale','featured'].includes(quick) ? quick : 'all',
+    query: stringOf(query.q).slice(0,120),
+    brand: stringOf(query.brand),
+    maxPrice: integerOf(query.maxPrice,0),
+    inStock: query.inStock === '1',
+    sort: ['new','price-asc','price-desc'].includes(sort) ? sort : 'popular',
+    page: integerOf(query.page,1),
+  };
+}
+export function writeCatalogQuery(filters: CatalogFilters): Record<string,string> {
+  return {
+    ...(filters.category !== 'all' ? {category:filters.category}:{}),
+    ...(filters.quick !== 'all' ? {quick:filters.quick}:{}),
+    ...(filters.query ? {q:filters.query}:{}),
+    ...(filters.brand ? {brand:filters.brand}:{}),
+    ...(filters.maxPrice ? {maxPrice:String(filters.maxPrice)}:{}),
+    ...(filters.inStock ? {inStock:'1'}:{}),
+    ...(filters.sort !== 'popular' ? {sort:filters.sort}:{}),
+    ...(filters.page > 1 ? {page:String(filters.page)}:{}),
+  };
+}
+export function clampPage(page: number, total: number) {
+  return Math.max(1,Math.min(total,Math.floor(page)||1));
+}
+export function pageWindow(page: number, total: number): (number|'before'|'after')[] {
+  page = clampPage(page,total);
+  if(total <= 5) return Array.from({length:total},(_,i)=>i+1);
+  const from = Math.max(2,Math.min(page-1,total-3));
+  const to = Math.min(total-1,from+2);
+  return [1,...(from>2?['before' as const]:[]),...Array.from({length:to-from+1},(_,i)=>from+i),...(to<total-1?['after' as const]:[]),total];
+}

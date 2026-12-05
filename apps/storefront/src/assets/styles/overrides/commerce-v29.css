@@ -1,0 +1,46 @@
+/* V2.9 — catalog browsing: one control hierarchy, visible filters and basket context. */
+#catalog-view .catalog-heading-group { scroll-margin-top:calc(var(--commerce-sticky-height, 74px) + 18px); }
+#catalog-view .catalog29-kicker { margin:0 0 5px; color:var(--commerce-action); font-size:11px; font-weight:750; letter-spacing:.095em; }
+#catalog-view .catalog-heading-group h1 { font-size:clamp(23px,2.5vw,34px); line-height:1.2; overflow-wrap:anywhere; }
+#catalog-view .catalog29-active {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; margin:0 0 16px;
+}
+.catalog29-active-label { color:var(--text-secondary); font-size:12px; font-weight:650; }
+.catalog29-chip {
+  display:inline-flex; align-items:center; justify-content:space-between; gap:8px; max-width:100%;
+  min-height:36px; padding:6px 11px; border:1px solid #edd3ce; border-radius:8px;
+  background:#fff4f0; color:#863b35; font-size:12px; font-weight:650; text-align:left; cursor:pointer;
+}
+.catalog29-chip span { min-width:0; overflow-wrap:anywhere; }
+.catalog29-chip svg { flex:none; }
+.catalog29-chip:hover { background:#fce6e0; border-color:#d8aaa4; }
+.catalog29-clear { color:var(--commerce-action); background:none; border:none; font-size:12px; font-weight:700; padding:8px; min-height:36px; cursor:pointer; }
+.catalog29-clear:hover { text-decoration:underline; }
+.catalog29-basket {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; min-width:0;
+  padding:12px 14px; margin-bottom:20px; border:1px solid #ead9ce; border-radius:12px; background:#fff8f1;
+}
+.catalog29-basket-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:10px; color:#9c3d34; background:#f8e4d9; }
+.catalog29-basket-copy { display:grid; gap:3px; min-width:0; line-height:1.35; }
+.catalog29-basket-copy strong { font-size:14px; color:#392e28; overflow-wrap:anywhere; }
+.catalog29-basket-copy span { font-size:12px; color:#725d50; overflow-wrap:anywhere; }
+.catalog29-basket-link {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 14px;
+  border-radius:8px; background:var(--commerce-action); color:white; font-size:13px; font-weight:700; text-decoration:none; white-space:nowrap;
+}
+.catalog29-basket-link:hover { background:var(--commerce-action-hover); color:white; }
+#catalog-view .catalog-page-btn { min-width:44px; height:44px; border-radius:8px; }
+#catalog-view .catalog-page-btn.active { background:var(--commerce-action); border-color:var(--commerce-action); color:#fff; }
+.catalog29-ellipsis { color:var(--text-secondary); padding-inline:2px; }
+@media (max-width:959px) {
+  #catalog-view .catalog29-chip,#catalog-view .catalog29-clear { min-height:44px; }
+  .catalog29-basket { padding:10px; gap:9px; margin-bottom:16px; }
+  .catalog29-basket-copy strong { font-size:13px; }
+  .catalog29-basket-link { padding:0 10px; font-size:12px; }
+  #catalog-view .catalog-pagination { flex-wrap:wrap; }
+}
+@media (max-width:359px) {
+  .catalog29-basket { grid-template-columns:minmax(0,1fr) auto; }
+  .catalog29-basket-icon { display:none; }
+  #catalog-view .catalog29-active-label { flex-basis:100%; }
+}

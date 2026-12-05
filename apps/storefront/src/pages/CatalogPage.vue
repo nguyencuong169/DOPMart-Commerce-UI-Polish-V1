@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, watch, ref } from "vue";
-import { SlidersHorizontal } from "@lucide/vue";
+import { computed, watch, ref, nextTick } from "vue";
+import { SlidersHorizontal, X, ShoppingCart, ArrowRight } from "@lucide/vue";
 import {
   catalog,
   filtered,
@@ -10,7 +10,6 @@ import {
   loading, error, loadProducts,
   totalPages,
   pageItems,
-  resetCatalog,
   categories,
   products,
   loadCategories,
@@ -18,6 +17,9 @@ import {
 import { useRoute, useRouter } from "vue-router";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
+import { cartCount, commerce } from "../stores/commerce";
+import { formatMoney } from "../utils/formatMoney";
+import { DEFAULT_FILTERS, PAGE_SIZE, clampPage, pageWindow, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from "../utils/catalogNavigation";
 
 import { actions } from "../runtime/storefront";
 const catList = categories;
@@ -25,50 +27,68 @@ const route=useRoute(),router=useRouter();
 const mobileFiltersOpen=ref(false);
 const activeFilterCount=computed(()=>Number(catalog.quick!=='all')+Number(!!catalog.brand)+Number(!!catalog.maxPrice)+Number(catalog.inStock));
 const brands=computed(()=>[...new Set(products.map(p=>p.brand).filter(Boolean))].sort());
-watch(()=>route.fullPath,()=>{
-  catalog.category=typeof route.query.category==='string'?route.query.category:'all';
-  catalog.quick=typeof route.query.quick==='string'?route.query.quick:'all';
-  catalog.query=typeof route.query.q==='string'?route.query.q:'';
-  catalog.brand=typeof route.query.brand==='string'?route.query.brand:'';
-  catalog.maxPrice=Math.max(0,Number(route.query.maxPrice)||0);
-  catalog.inStock=route.query.inStock==='1';
-  catalog.sort=typeof route.query.sort==='string'?route.query.sort:'popular';
-  catalog.page=1;
-},{immediate:true});
-function syncFilters(){
-  void router.push({name:'catalog',query:{...(catalog.category!=='all'?{category:catalog.category}:{}),...(catalog.quick!=='all'?{quick:catalog.quick}:{}),...(catalog.query?{q:catalog.query}:{}),...(catalog.brand?{brand:catalog.brand}:{}),...(catalog.maxPrice?{maxPrice:catalog.maxPrice}:{}),...(catalog.inStock?{inStock:'1'}:{}),...(catalog.sort!=='popular'?{sort:catalog.sort}:{})}});
+const resultsHeading=ref<HTMLElement|null>(null);
+loadCategories();
+loadProducts();
+function readRoute(){
+  if(route.name!=='catalog')return;
+  const state=readCatalogQuery(route.query);
+  Object.assign(catalog,state);
+  if(!loading.value&&!error.value){
+    catalog.page=clampPage(state.page,totalPages.value);
+    if(state.page!==catalog.page)void router.replace({name:'catalog',query:writeCatalogQuery(catalog)});
+  }
 }
-function clearFilters(){resetCatalog();catalog.sort='popular';syncFilters();}
-function clearExtraFilters(){Object.assign(catalog,{quick:'all',brand:'',maxPrice:0,inStock:false,page:1});syncFilters();}
-
+watch(()=>route.fullPath,readRoute,{immediate:true});
+watch(loading,(busy)=>{if(!busy)readRoute();});
+function navigate(patch:Partial<CatalogFilters>,pageChange=false){
+  const next={...catalog,...patch,page:pageChange?clampPage(patch.page??1,totalPages.value):1};
+  return router.push({name:'catalog',query:writeCatalogQuery(next)});
+}
+function syncFilters(){void navigate({});}
+function clearFilters(){void navigate(DEFAULT_FILTERS);}
+function clearExtraFilters(){void navigate({quick:'all',brand:'',maxPrice:0,inStock:false});}
+async function goToPage(page:number){
+  if(page===catalog.page)return;
+  await navigate({page},true);
+  await nextTick();
+  resultsHeading.value?.focus({preventScroll:true});
+  resultsHeading.value?.scrollIntoView({block:'start',behavior:'instant'});
+}
+const cartSubtotal=computed(()=>commerce.cart.reduce((sum,item)=>{
+  const p=item.product??products.find(p=>p.id===item.id);
+  return sum+(p?p.price*item.qty:0);
+},0));
+const cartPricesKnown=computed(()=>commerce.cart.every(item=>item.product||products.some(p=>p.id===item.id)));
 const quick = [
   { id: "all", name: "Mọi trạng thái" },
   { id: "new", name: "Hàng mới về" },
   { id: "sale", name: "Đang giảm giá" },
   { id: "featured", name: "Nổi bật" },
 ];
+const activeChips=computed(()=>{
+  const list:{key:keyof CatalogFilters;label:string;reset:Partial<CatalogFilters>}[]=[];
+  if(catalog.query)list.push({key:'query',label:'“'+catalog.query+'”',reset:{query:''}});
+  if(catalog.category!=='all')list.push({key:'category',label:categories.find(c=>c.id===catalog.category)?.name??catalog.category,reset:{category:'all'}});
+  if(catalog.quick!=='all')list.push({key:'quick',label:quick.find(q=>q.id===catalog.quick)?.name??catalog.quick,reset:{quick:'all'}});
+  if(catalog.brand)list.push({key:'brand',label:catalog.brand,reset:{brand:''}});
+  if(catalog.maxPrice)list.push({key:'maxPrice',label:'Đến '+formatMoney(catalog.maxPrice),reset:{maxPrice:0}});
+  if(catalog.inStock)list.push({key:'inStock',label:'Còn hàng',reset:{inStock:false}});
+  return list;
+});
+const pages=computed(()=>pageWindow(catalog.page,totalPages.value));
 const approximate=computed(()=>catalog.query.trim()&&filtered.value.length>0&&searchHits.value.some(hit=>hit.approximate&&filtered.value.some(p=>p.id===hit.product.id)));
 const start = computed(() =>
-  filtered.value.length ? (catalog.page - 1) * 8 + 1 : 0,
+  filtered.value.length ? (catalog.page - 1) * PAGE_SIZE + 1 : 0,
 );
-const end = computed(() => Math.min(catalog.page * 8, filtered.value.length));
-function category(id: string, toggle = false) {
-  catalog.category = toggle && catalog.category === id ? "all" : id;
-  catalog.page = 1;
-  syncFilters();
-}
-function filter(id: string, toggle = false) {
-  catalog.quick = toggle && catalog.quick === id ? "all" : id;
-  catalog.page = 1;
-  syncFilters();
-}
+const end = computed(() => Math.min(catalog.page * PAGE_SIZE, filtered.value.length));
+function category(id:string,toggle=false){void navigate({category:toggle&&catalog.category===id?'all':id});}
+function filter(id:string){void navigate({quick:id});}
 function count(id: string) {
   return id === "all"
     ? matchingProducts.value.length
     : matchingProducts.value.filter((p) => matchesCategory(p, id)).length;
 }
-loadCategories();
-loadProducts();
 </script>
 <template>
   <section
@@ -112,7 +132,8 @@ loadProducts();
           </div>
         </aside>
         <div class="catalog-main">
-            <div class="catalog-heading-group">
+            <div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
+              <p class="catalog29-kicker">DOP MART · CỬA HÀNG</p>
               <h1>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (categories.find(c=>c.id===catalog.category)?.name || 'Tất cả sản phẩm') }}</h1>
               <p class="catalog-result-meta" aria-live="polite">{{ loading ? 'Đang tải sản phẩm…' : error ? 'Chưa tải được sản phẩm' : filtered.length ? `Hiển thị ${start}–${end} trong ${filtered.length} sản phẩm` : 'Không có sản phẩm phù hợp' }}</p>
             </div>
@@ -144,6 +165,16 @@ loadProducts();
               <label v-if="products.some(p=>p.inventory)" class="stock-filter"><input type="checkbox" v-model="catalog.inStock" @change="syncFilters"/> Còn hàng</label>
               <button v-if="activeFilterCount" class="inline-link catalog-reset-filters" @click="clearExtraFilters">Xóa bộ lọc</button>
             </div>
+          <div v-if="activeChips.length" class="catalog29-active" aria-label="Bộ lọc đang áp dụng">
+            <span class="catalog29-active-label">Đang lọc</span>
+            <button v-for="chip in activeChips" :key="chip.key" type="button" class="catalog29-chip" :aria-label="'Bỏ lọc '+chip.label" @click="navigate(chip.reset)"><span>{{chip.label}}</span><X :size="14" aria-hidden="true"/></button>
+            <button type="button" class="catalog29-clear" @click="clearFilters">Xóa tất cả</button>
+          </div>
+          <div v-if="cartCount" class="catalog29-basket" aria-label="Giỏ hàng hiện tại">
+            <span class="catalog29-basket-icon"><ShoppingCart :size="20" aria-hidden="true"/></span>
+            <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount}} món trong giỏ</strong><span v-if="cartPricesKnown">Tạm tính {{formatMoney(cartSubtotal)}}</span></div>
+            <RouterLink class="catalog29-basket-link" to="/cart">Xem giỏ <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+          </div>
           <div v-if="loading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>
           <EmptyState v-else-if="error" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
           <template v-else-if="filtered.length"
@@ -155,7 +186,7 @@ loadProducts();
                 @add="actions.addToCart"
               />
             </div>
-            <div class="catalog-pagination">
+            <nav v-if="totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">
               <span class="catalog-page-summary"
                 >{{ start }}–{{ end }} / {{ filtered.length }}</span
               >
@@ -164,28 +195,22 @@ loadProducts();
                   class="catalog-page-btn catalog-page-arrow"
                   aria-label="Trang trước"
                   :disabled="catalog.page === 1"
-                  @click="catalog.page--"
+                  @click="goToPage(catalog.page-1)"
                 >
                   ‹</button
-                ><button
-                  v-for="n in totalPages"
-                  :key="n"
-                  class="catalog-page-btn"
-                  :class="{ active: catalog.page === n }"
-                  :aria-current="catalog.page === n ? 'page' : undefined"
-                  @click="catalog.page = n"
-                >
-                  {{ n }}</button
-                ><button
+                ><template v-for="n in pages" :key="n">
+                  <button v-if="typeof n==='number'" class="catalog-page-btn" :class="{active:catalog.page===n}" :aria-current="catalog.page===n?'page':undefined" :aria-label="'Trang '+n" @click="goToPage(n)">{{n}}</button>
+                  <span v-else class="catalog29-ellipsis" aria-hidden="true">…</span>
+                </template><button
                   class="catalog-page-btn catalog-page-arrow"
                   aria-label="Trang sau"
                   :disabled="catalog.page === totalPages"
-                  @click="catalog.page++"
+                  @click="goToPage(catalog.page+1)"
                 >
                   ›
                 </button>
               </div>
-            </div></template
+            </nav></template
           >
           <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác." action-label="Xem toàn bộ sản phẩm" @action="clearFilters"/>
         </div>

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { reactive, computed, watch, ref } from 'vue';
+import { reactive, computed, ref } from 'vue';
 import { CATEGORIES } from '../data/mockData';
 import { catalogService } from '../services/catalog';
 import { remote, request } from '../services/customer';
@@ -7,13 +7,14 @@ import { rankProducts, normalizeSearch } from '../utils/smartSearch';
 export { normalizeSearch };
 import { createRequestGate } from '../utils/requestGate';
 import type { Product } from '../types';
+import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
 
 export const products = reactive<Product[]>([]);
 export const categories = reactive<{id:string;name:string}[]>(CATEGORIES.map(c=>({...c})));
 export const loading = ref(false);
 export const error = ref<string | null>(null);
 
-export const catalog = reactive({ category: 'all', sort: 'popular', quick: 'all', page: 1, query: '', brand: '', maxPrice: 0, inStock: false });
+export const catalog = reactive({...DEFAULT_FILTERS});
 
 export const searchHits=computed(()=>rankProducts(products,catalog.query,categories));
 export const matchingProducts = computed(() => searchHits.value.map(hit=>hit.product).filter(p =>
@@ -31,14 +32,11 @@ export const filtered = computed(() => {
   const list = matchingProducts.value.filter(p=>matchesCategory(p, catalog.category));
   return catalog.sort==='price-asc'?list.sort((a,b)=>a.price-b.price):catalog.sort==='price-desc'?list.sort((a,b)=>b.price-a.price):catalog.sort==='new'?list.sort((a,b)=>Number(b.isNew)-Number(a.isNew)):catalog.query.trim()?list:list.sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
 });
-export const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / 8)));
-watch(totalPages, (n) => {
-  catalog.page = Math.min(Math.max(1, catalog.page), n);
-});
-export const pageItems = computed(() => filtered.value.slice((catalog.page - 1) * 8, catalog.page * 8));
+export const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)));
+export const pageItems = computed(() => filtered.value.slice((catalog.page - 1) * PAGE_SIZE, catalog.page * PAGE_SIZE));
 
 export function resetCatalog() {
-  Object.assign(catalog, { category: 'all', quick: 'all', page: 1, query: '', brand: '', maxPrice: 0, inStock: false });
+  Object.assign(catalog, DEFAULT_FILTERS);
 }
 
 // Keep a short-lived catalog snapshot across routes; never duplicate in-flight reads.

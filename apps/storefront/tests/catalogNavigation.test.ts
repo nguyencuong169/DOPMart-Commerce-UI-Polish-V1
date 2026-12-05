@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { clampPage, DEFAULT_FILTERS, pageWindow, readCatalogQuery, writeCatalogQuery } from '../src/utils/catalogNavigation';
+
+describe('catalog navigation', () => {
+  it('round trips filters, sorting and page without default parameters', () => {
+    const state = {...DEFAULT_FILTERS, category:'drinks', quick:'sale', query:'Coca', brand:'Coca-Cola', maxPrice:30000, inStock:true, sort:'price-asc', page:3};
+    expect(readCatalogQuery(writeCatalogQuery(state))).toEqual(state);
+    expect(writeCatalogQuery(DEFAULT_FILTERS)).toEqual({});
+  });
+  it('rejects invalid numbers, repeated values and unsupported options', () => {
+    expect(readCatalogQuery({page:'1.5',maxPrice:'Infinity',q:['a','b'],quick:'fake',sort:'fake',inStock:'true'})).toEqual(DEFAULT_FILTERS);
+    expect(readCatalogQuery({page:'9999999999999999999999'}).page).toBe(1);
+    expect(clampPage(9,2)).toBe(2);
+    expect(clampPage(-2,5)).toBe(1);
+  });
+  it('keeps a bounded pagination window with stable first and last buttons', () => {
+    expect(pageWindow(1,3)).toEqual([1,2,3]);
+    expect(pageWindow(1,20)).toEqual([1,2,3,4,'after',20]);
+    expect(pageWindow(10,20)).toEqual([1,'before',9,10,11,'after',20]);
+    expect(pageWindow(20,20)).toEqual([1,'before',17,18,19,20]);
+  });
+});
