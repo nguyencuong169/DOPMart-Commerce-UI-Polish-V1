@@ -3,54 +3,58 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { HERO_SLIDES } from '../../data/homeData';
 import { actions } from '../../runtime/storefront';
 import { catalog, resetCatalog } from '../../stores/catalog';
+import { createHeroAutoplay } from '../../utils/heroAutoplay';
 import snackArtwork from '../../assets/banner/premium-snack.webp';
 import noodlesArtwork from '../../assets/banner/premium-noodles.webp';
 import drinksArtwork from '../../assets/banner/premium-drinks.webp';
-import chipBurst from '../../assets/banner/hero-chip-burst.webp';
-import noodleBurst from '../../assets/banner/premium-noodle-burst.webp';
+import ingredientAtlas from '../../assets/banner/premium-ingredient-atlas.webp';
 import iceBurst from '../../assets/banner/hero-ice-burst.webp';
 
 defineProps<{ loading?: boolean }>();
 
 const index = ref(0);
 const paused = ref(false);
-const hovering = ref(false);
-const focused = ref(false);
 const slide = computed(() => HERO_SLIDES[index.value]!);
+// Positions are relative to the art stage, never to the viewport.
+const snackPieces = [
+  { sprite: 0, x: 3, y: 20, size: 13, tilt: -22, duration: 4.1, delay: -1.0 },
+  { sprite: 1, x: 23, y: 1, size: 12, tilt: 19, duration: 4.8, delay: -2.8 },
+  { sprite: 2, x: 83, y: 8, size: 13, tilt: -24, duration: 4.3, delay: -1.9 },
+  { sprite: 0, x: 89, y: 57, size: 11, tilt: 22, duration: 5.2, delay: -3.6 },
+  { sprite: 3, x: 5, y: 64, size: 10, tilt: -16, duration: 4.6, delay: -2.4 },
+  { sprite: 1, x: 63, y: 81, size: 9, tilt: -30, duration: 5.0, delay: -1.5 },
+];
+const noodlePieces = [
+  { sprite: 4, x: 2, y: 15, size: 14, tilt: -15, duration: 5.0, delay: -1.1 },
+  { sprite: 5, x: 28, y: 1, size: 11, tilt: -26, duration: 4.5, delay: -2.3 },
+  { sprite: 6, x: 82, y: 6, size: 12, tilt: 20, duration: 4.2, delay: -1.7 },
+  { sprite: 7, x: 91, y: 48, size: 9, tilt: 15, duration: 4.9, delay: -3.2 },
+  { sprite: 5, x: 4, y: 65, size: 11, tilt: 24, duration: 5.3, delay: -3.9 },
+  { sprite: 6, x: 78, y: 78, size: 10, tilt: -22, duration: 4.7, delay: -1.0 },
+];
 const visuals = {
-  brand: { artwork: snackArtwork, burst: chipBurst },
-  value: { artwork: noodlesArtwork, burst: noodleBurst },
-  break: { artwork: drinksArtwork, burst: iceBurst },
+  brand: { artwork: snackArtwork, pieces: snackPieces, burst: null },
+  value: { artwork: noodlesArtwork, pieces: noodlePieces, burst: null },
+  break: { artwork: drinksArtwork, pieces: [], burst: iceBurst },
 };
 const visual = computed(() => visuals[slide.value.id]);
-let timer: ReturnType<typeof setInterval> | undefined;
+const { start: startTimer, stop: stopTimer } = createHeroAutoplay(
+  () => !paused.value && !document.hidden,
+  () => { index.value = (index.value + 1) % HERO_SLIDES.length; },
+);
 let reduceMotion: MediaQueryList | undefined;
 
-function stopTimer() {
-  if (timer !== undefined) clearInterval(timer);
-  timer = undefined;
-}
-function startTimer() {
-  stopTimer();
-  if (paused.value || hovering.value || focused.value) return;
-  timer = setInterval(() => {
-    if (!document.hidden) index.value = (index.value + 1) % HERO_SLIDES.length;
-  }, 8500);
-}
 function select(i: number) {
   index.value = (i + HERO_SLIDES.length) % HERO_SLIDES.length;
   startTimer();
 }
-function setHover(value: boolean) {
-  hovering.value = value;
-  startTimer();
-}
-function setFocus(value: boolean) {
-  focused.value = value;
-  startTimer();
-}
-function onFocusOut(event: FocusEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) setFocus(false);
+// Pointer hover/click must not indefinitely suspend the carousel.
+function onKeyboardFocus(event: FocusEvent) {
+  const target = event.target as HTMLElement | null;
+  if (target?.matches(':focus-visible') && !target.closest('.campaign-navigation')) {
+    paused.value = true;
+    stopTimer();
+  }
 }
 function togglePause() {
   paused.value = !paused.value;
@@ -71,11 +75,13 @@ onMounted(() => {
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   paused.value = reduceMotion.matches;
   reduceMotion.addEventListener('change', motionPreferenceChanged);
+  document.addEventListener('visibilitychange', startTimer);
   startTimer();
 });
 onUnmounted(() => {
   stopTimer();
   reduceMotion?.removeEventListener('change', motionPreferenceChanged);
+  document.removeEventListener('visibilitychange', startTimer);
 });
 </script>
 
@@ -87,16 +93,13 @@ onUnmounted(() => {
     :data-motion-paused="paused"
     aria-label="Khám phá DOP Mart"
     aria-roledescription="carousel"
-    @mouseenter="setHover(true)"
-    @mouseleave="setHover(false)"
-    @focusin="setFocus(true)"
-    @focusout="onFocusOut"
+    @focusin="onKeyboardFocus"
   >
     <div class="campaign-shell">
       <div v-if="loading" class="skeleton-row skeleton-hero" aria-hidden="true"></div>
       <template v-else>
         <div class="campaign-banner" :data-theme="slide.id" role="group" aria-roledescription="slide" :aria-label="(index + 1) + ' / ' + HERO_SLIDES.length">
-          <div class="campaign-copy" :key="slide.id" :aria-live="paused || focused || hovering ? 'polite' : 'off'">
+          <div class="campaign-copy" :key="slide.id" :aria-live="paused ? 'polite' : 'off'">
             <header class="campaign-header">
               <span class="campaign-mark">DOP<span>Mart</span></span>
               <span class="campaign-header-divider" aria-hidden="true"></span>
@@ -114,13 +117,27 @@ onUnmounted(() => {
                 <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
             </div>
-            <p class="campaign-note"><span aria-hidden="true">✳</span> {{ slide.note }}</p>
+            <div class="campaign-signature">
+              <p class="campaign-philosophy">
+                <span>Ở nhà có vợ</span><span class="campaign-philosophy-separator" aria-hidden="true">–</span><strong>Ở công ty có DOP</strong>
+              </p>
+              <p class="campaign-note">{{ slide.note }}</p>
+            </div>
           </div>
           <div class="campaign-art" :key="slide.id + '-art'" aria-hidden="true">
             <div class="campaign-glow"></div>
-            <img class="campaign-burst" :src="visual.burst" alt="" decoding="async" />
+            <img v-if="visual.burst" class="campaign-burst" :src="visual.burst" alt="" decoding="async" />
             <div class="campaign-floor"></div>
             <img class="campaign-pack" :src="visual.artwork" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" />
+            <span v-for="(piece, i) in visual.pieces" :key="i" class="campaign-ingredient"
+              :style="{
+                '--piece-x': piece.x + '%', '--piece-y': piece.y + '%',
+                '--piece-size': piece.size + '%', '--piece-tilt': piece.tilt + 'deg',
+                '--piece-duration': piece.duration + 's', '--piece-delay': piece.delay + 's',
+                '--piece-bg-x': (piece.sprite % 4) * 100 / 3 + '%',
+                '--piece-bg-y': Math.floor(piece.sprite / 4) * 100 + '%',
+                '--piece-image': 'url(' + ingredientAtlas + ')'
+              }"></span>
           </div>
           <div class="campaign-navigation" role="group" aria-label="Điều khiển banner">
             <button type="button" class="campaign-pause" :aria-label="paused ? 'Phát tự động' : 'Tạm dừng tự động'" @click="togglePause">
@@ -172,8 +189,11 @@ onUnmounted(() => {
 .campaign-banner {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 46%) minmax(0, 54%);
-  min-height: clamp(490px, 39vw, 630px);
+  grid-template-columns: minmax(0, 40%) minmax(0, 60%);
+  align-items: center;
+  min-height: clamp(460px, 38vw, 640px);
+  padding: 18px max(clamp(22px, 3.8vw, 64px), calc((100% - 1500px) / 2)) 58px;
+  box-sizing: border-box;
   width: 100%;
   overflow: hidden;
   isolation: isolate;
@@ -193,13 +213,12 @@ onUnmounted(() => {
 }
 .campaign-copy {
   min-width: 0;
-  padding: clamp(28px, 5vw, 72px) 12px clamp(26px, 3.6vw, 52px)
-    clamp(22px, 5vw, 96px);
+  padding: 12px 0 8px;
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 20px;
+  justify-content: center;
+  gap: clamp(18px, 2.2vw, 34px);
   position: relative;
   z-index: 4;
 }
@@ -220,7 +239,7 @@ onUnmounted(() => {
 .campaign-title {
   font-family: 'Be Vietnam Pro', 'Inter', sans-serif;
   font-size: clamp(30px, 3.8vw, 66px);
-  font-size: clamp(20px, 11cqi, 76px);
+  font-size: clamp(20px, 12.4cqi, 76px);
   line-height: .99;
   font-weight: 900;
   font-style: italic;
@@ -234,9 +253,8 @@ onUnmounted(() => {
 .campaign-description {
   font-size: clamp(14px, 1.15vw, 17px);
   line-height: 1.65;
-  max-width: 35ch;
-  min-height: 4.95em;
-  margin: 20px 0 24px;
+  max-width: 39ch;
+  margin: 16px 0 20px;
   color: var(--campaign-muted);
   font-weight: 500;
   text-wrap: pretty;
@@ -260,15 +278,30 @@ onUnmounted(() => {
 }
 .campaign-cta:hover { background: #981920; transform: translateY(-2px); }
 .campaign-cta:active { transform: translateY(1px); }
-.campaign-note { color: var(--campaign-muted); font-weight: 600; font-size: 11px; display: flex; gap: 8px; align-items: center; }
-.campaign-note span { color: var(--campaign-accent); font-size: 16px; font-family: sans-serif; }
+.campaign-signature { display: grid; gap: 5px; }
+.campaign-note { margin: 0; color: var(--campaign-muted); font-size: 11px; line-height: 1.4; }
+.campaign-philosophy {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  margin: 0;
+  color: var(--campaign-muted);
+  font-size: clamp(11px, 1.1vw, 15px);
+  font-weight: 650;
+  line-height: 1.35;
+}
+.campaign-philosophy strong { color: var(--campaign-accent); font-weight: 850; }
+.campaign-philosophy-separator { color: var(--campaign-accent); }
 .campaign-art {
   position: relative;
   min-width: 0;
-  min-height: 100%;
+  width: 100%;
+  aspect-ratio: 1.39;
   isolation: isolate;
   pointer-events: none;
-  overflow: hidden;
+  overflow: visible;
+  margin-left: -2%;
 }
 .campaign-glow {
   position: absolute;
@@ -285,26 +318,46 @@ onUnmounted(() => {
   object-fit: contain;
   pointer-events: none;
   z-index: 1;
-  opacity: .34;
+  opacity: .8;
   animation: campaign-burst-drift 7s ease-in-out infinite alternate;
 }
 .campaign-floor {
   position: absolute;
-  left: 12%; right: 9%; bottom: 13%; height: 15%;
+  left: 8%; right: 9%; bottom: 4%; height: 15%;
   background: radial-gradient(ellipse at center, #0005, transparent 68%);
   filter: blur(12px);
   animation: campaign-shadow 6s ease-in-out infinite;
 }
 .campaign-pack {
   position: absolute;
-  inset: 2% 3% 12% 1%;
-  width: 96%;
-  height: 86%;
+  inset: 1% 0 1%;
+  width: 100%;
+  height: 98%;
   z-index: 3;
   object-fit: contain;
   filter: drop-shadow(0 9px 14px #0003);
   animation: campaign-float 6s ease-in-out infinite;
   will-change: transform;
+}
+.campaign-ingredient {
+  position: absolute;
+  z-index: 4;
+  left: var(--piece-x);
+  top: var(--piece-y);
+  width: var(--piece-size);
+  aspect-ratio: 1;
+  background-image: var(--piece-image);
+  background-size: 400% 200%;
+  background-position: var(--piece-bg-x) var(--piece-bg-y);
+  background-repeat: no-repeat;
+  clip-path: inset(3%);
+  filter: drop-shadow(2px 5px 3px #0003);
+  animation: campaign-ingredient-drift var(--piece-duration) var(--piece-delay) ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes campaign-ingredient-drift {
+  0%, 100% { transform: translate(-8%, 3%) rotate(var(--piece-tilt)); }
+  50% { transform: translate(10%, -28%) rotate(calc(var(--piece-tilt) + 24deg)); }
 }
 .campaign-navigation {
   position: absolute; right: clamp(16px, 4vw, 72px); bottom: 16px; z-index: 6;
@@ -340,10 +393,11 @@ onUnmounted(() => {
 }
 [data-motion-paused="true"] .campaign-pack,
 [data-motion-paused="true"] .campaign-burst,
-[data-motion-paused="true"] .campaign-floor { animation-play-state: paused; }
+[data-motion-paused="true"] .campaign-floor,
+[data-motion-paused="true"] .campaign-ingredient { animation-play-state: paused; }
 @media (min-width: 768px) and (max-width: 1050px) {
-  .campaign-banner { min-height: 420px; grid-template-columns: 45% 55%; }
-  .campaign-copy { padding: 28px 12px 28px 34px; gap: 17px; }
+  .campaign-banner { min-height: 420px; padding: 20px 26px 56px; grid-template-columns: 42% 58%; }
+  .campaign-copy { padding: 12px 0; gap: 16px; }
   .campaign-description { font-size: 13px; }
   .campaign-navigation { right: 16px; bottom: 12px; }
 }
@@ -351,6 +405,7 @@ onUnmounted(() => {
   #hero-section.campaign-hero { padding: 0; }
   .campaign-banner {
     grid-template-columns: 1fr; border-radius: 0; min-height: 0;
+    padding: 18px 16px 54px; gap: 4px;
     background: radial-gradient(ellipse at 54% 78%, var(--campaign-light), transparent 42%),
       linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%);
   }
@@ -358,18 +413,19 @@ onUnmounted(() => {
     mask-image: linear-gradient(180deg, transparent 27%, #000 70%);
     background: repeating-conic-gradient(from 13deg at 50% 78%, #ffffff10 0deg 1deg, transparent 2deg 13deg);
   }
-  .campaign-copy { padding: 19px 20px 2px; gap: 15px; }
+  .campaign-copy { padding: 0 4px; gap: 12px; }
   .campaign-mark { font-size: 25px; }
   .campaign-series { font-size: 9px; }
   .campaign-header-divider { height: 23px; }
   .campaign-eyebrow { font-size: 9px; margin-bottom: 8px; }
-  .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 11cqi, 52px); }
+  .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }
   .campaign-description { font-size: 13px; line-height: 1.5; margin: 10px 0 12px; min-height: 3em; max-width: 48ch; }
+  .campaign-philosophy { font-size: 12px; }
   .campaign-note { display: none; }
   .campaign-cta { min-height: 44px; font-size: 12px; padding: 10px 14px; }
-  .campaign-art { min-height: 0; height: auto; aspect-ratio: 1.24; }
-  .campaign-pack { inset: 0 3% 15%; width: 94%; height: 85%; }
-  .campaign-floor { bottom: 16%; }
+  .campaign-art { margin-left: 0; width: 100%; aspect-ratio: 1.33; }
+  .campaign-pack { inset: 0; width: 100%; height: 100%; }
+  .campaign-floor { bottom: 3%; }
   .campaign-burst { height: 80%; top: 0; }
   .campaign-navigation { right: 12px; bottom: 9px; gap: 4px; }
   .campaign-pagination { padding: 0 2px; }
@@ -377,11 +433,11 @@ onUnmounted(() => {
   .campaign-arrow, .campaign-pause { width: 42px; height: 42px; }
 }
 @media (max-width: 359px) {
-  .campaign-copy { padding-inline: 18px; }
+  .campaign-copy { padding-inline: 0; }
   .campaign-description { min-height: 4.5em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .campaign-pack, .campaign-burst, .campaign-floor { animation: none; }
+  .campaign-pack, .campaign-burst, .campaign-floor, .campaign-ingredient { animation: none; }
   .campaign-hero button { transition: none; }
 }
 </style>

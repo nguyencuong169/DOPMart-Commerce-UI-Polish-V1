@@ -24,7 +24,12 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
     const banner = await hero.locator('.campaign-banner').boundingBox();
     expect(banner?.x).toBeCloseTo(0, 0);
     expect(banner?.width).toBeCloseTo(page.viewportSize()!.width, 0);
-    await expect(hero.locator('.campaign-burst')).toBeVisible();
+    if (item.cta === 'Khám phá đồ uống') {
+      await expect(hero.locator('.campaign-burst')).toBeVisible();
+    } else {
+      await expect(hero.locator('.campaign-ingredient')).toHaveCount(6);
+    }
+    await expect(hero.locator('.campaign-philosophy')).toHaveText('Ở nhà có vợ–Ở công ty có DOP');
     await expect(hero.locator('.campaign-pack')).toHaveCount(1);
     await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-(snack|noodles|drinks)/);
     await expect(hero.locator('.campaign-floor')).toHaveCount(1);
@@ -51,7 +56,7 @@ test('carousel arrows wrap and reduced motion disables autoplay initially', asyn
   await expect(hero.getByRole('button', { name: 'Slide 1: Chào DOP Mart', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
-for (const width of [320,360,390,430,768,1024,1280,1440,1920]) {
+for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
  test('hero layout at '+width, async ({page})=>{
  await page.setViewportSize({width,height:900});
  await page.emulateMedia({reducedMotion:'reduce'});
@@ -70,6 +75,18 @@ for (const width of [320,360,390,430,768,1024,1280,1440,1920]) {
  const nav=await hero.locator('.campaign-navigation').boundingBox();
  const banner=await hero.locator('.campaign-banner').boundingBox();
  expect(nav!.y+nav!.height).toBeLessThanOrEqual(banner!.y+banner!.height+1);
+ await expect(hero.locator('.campaign-philosophy')).toBeVisible();
+ const pack=await hero.locator('.campaign-pack').boundingBox();
+ const cta=await hero.locator('.campaign-cta').boundingBox();
+ expect(pack!.width).toBeGreaterThan(width < 768 ? width * .75 : Math.min(width, 1500) * .35);
+ expect(pack!.x + pack!.width).toBeLessThanOrEqual(width + 1);
+ if (width < 768) {
+   expect(pack!.y).toBeGreaterThanOrEqual(cta!.y + cta!.height);
+ } else {
+   // Column gap based on the actual content region.
+   const copy=await hero.locator('.campaign-copy').boundingBox();
+   expect(pack!.x - (copy!.x + copy!.width)).toBeLessThanOrEqual(24);
+ }
  }
  });
 }
@@ -77,14 +94,33 @@ for (const width of [320,360,390,430,768,1024,1280,1440,1920]) {
 test('artwork and independent effects move continuously and can be paused', async ({ page }) => {
   await page.goto('/');
   const hero = page.locator('#hero-section');
-  for (const selector of ['.campaign-pack', '.campaign-burst', '.campaign-floor']) {
-    await expect(hero.locator(selector)).toHaveCSS('animation-iteration-count', 'infinite');
-    await expect(hero.locator(selector)).toHaveCSS('animation-play-state', 'running');
+  for (const selector of ['.campaign-pack', '.campaign-ingredient', '.campaign-floor']) {
+    await expect(hero.locator(selector).first()).toHaveCSS('animation-iteration-count', 'infinite');
+    await expect(hero.locator(selector).first()).toHaveCSS('animation-play-state', 'running');
   }
   await hero.getByRole('button', { name: 'Tạm dừng tự động', exact: true }).click();
-  for (const selector of ['.campaign-pack', '.campaign-burst', '.campaign-floor']) {
-    await expect(hero.locator(selector)).toHaveCSS('animation-play-state', 'paused');
+  for (const selector of ['.campaign-pack', '.campaign-ingredient', '.campaign-floor']) {
+    await expect(hero.locator(selector).first()).toHaveCSS('animation-play-state', 'paused');
   }
   await hero.getByRole('button', { name: 'Phát tự động', exact: true }).click();
   await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-play-state', 'running');
+});
+
+test('autoplay continues with pointer hover and after manually selecting a slide', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await page.goto('/');
+  const hero = page.locator('#hero-section');
+  await hero.locator('.campaign-cta').hover();
+  await page.clock.fastForward(6600);
+  await expect(hero.locator('.campaign-tab').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await hero.locator('.campaign-tab').nth(2).click();
+  await page.clock.fastForward(6600);
+  await expect(hero.locator('.campaign-tab').nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await hero.getByRole('button', { name: 'Tạm dừng tự động', exact: true }).click();
+  await page.clock.fastForward(6600);
+  await expect(hero.locator('.campaign-tab').nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await hero.getByRole('button', { name: 'Phát tự động', exact: true }).click();
+  await page.clock.fastForward(6600);
+  await expect(hero.locator('.campaign-tab').nth(1)).toHaveAttribute('aria-pressed', 'true');
 });
