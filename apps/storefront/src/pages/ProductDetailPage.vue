@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowRight, ChevronRight, Clock3, Heart, PackageCheck, ShoppingCart, Truck, Plus, Check } from '@lucide/vue';
 import * as customer from '../services/customer';
@@ -13,6 +13,9 @@ import { formatMoney } from '../utils/formatMoney';
 import ProductGrid from '../components/ProductGrid.vue';
 import SectionHeader from '../components/common/SectionHeader.vue';
 import QuantitySelector from '../components/common/QuantitySelector.vue';
+import { discovery, recordProductView, clearViewed } from '../stores/discovery';
+import { recommendations, resolveRecent } from '../utils/recommendations';
+import DiscoveryShelf from '../components/common/DiscoveryShelf.vue';
 import type { Product } from '../types';
 
 const currentProduct = ref<Product | null>(null);
@@ -26,8 +29,9 @@ const maxQty=computed(()=>Math.max(0,Math.min(99,p.value?.inventory?.quantity??9
 const soldOut=computed(()=>p.value?.inventory?.quantity===0);
 const busy=computed(()=>pending.value || customer.busy.value);
 const discount=computed(()=>p.value ? discountPercent(p.value.price,p.value.oldPrice) : 0);
-const companion=computed(()=>products.find(x=>x.id!==p.value?.id && ['snacks','drinks'].includes(x.category) && (x.inventory?.quantity??99)>(commerce.cart.find(i=>i.id===x.id)?.qty||0)));
-const related=computed(()=>products.filter(x=>x.id!==p.value?.id && x.category===p.value?.category).slice(0,4));
+const companion=computed(()=>p.value?recommendations(products,{mode:'pair',anchor:[p.value],cart:commerce.cart,limit:1})[0]:undefined);
+const related=computed(()=>p.value?recommendations(products,{mode:'related',anchor:[p.value],cart:commerce.cart,exclude:companion.value?[companion.value.id]:[],limit:4}):[]);
+const recentlyViewed=computed(()=>resolveRecent(products,discovery.viewed,p.value?.id,4));
 const details=computed(()=>p.value ? [
   ['Thương hiệu',p.value.brand],['Quy cách',p.value.unit],['Xuất xứ',p.value.origin],['Hạn sử dụng',p.value.shelfLife],
   ['Năng lượng',p.value.calories],['Đường',p.value.sugar],['Natri',p.value.sodium],['Protein',p.value.protein]
@@ -41,11 +45,12 @@ async function loadProduct(){
   if(!id){loading.value=false;return;}
   try {
     const result=await catalogService.detail(id);
-    if(seq===requestId)currentProduct.value=result;
+    if(seq===requestId){currentProduct.value=result;if(result)recordProductView(result.id);}
   } catch { if(seq===requestId)loadError.value=true; }
   finally {if(seq===requestId)loading.value=false;}
 }
 watch(()=>checkoutState.productId,loadProduct,{immediate:true});
+onBeforeUnmount(()=>{requestId++;});
 watch(maxQty,max=>{qty.value=Math.max(1,Math.min(qty.value,max));});
 watch(qty,()=>{added.value=false;});
 async function addProduct(buy=false){
@@ -147,6 +152,7 @@ void loadProducts();void loadCategories();
         <button v-if="loadError" type="button" class="purchase-btn purchase-btn-outline" @click="loadProduct">Thử lại</button>
         <RouterLink to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
       </div>
+      <DiscoveryShelf v-if="p" :items="recentlyViewed" title="Sản phẩm đã xem gần đây" description="Quay lại các món bạn vừa khám phá." kind="recent" clearable @clear="clearViewed"/>
     </div>
   </main>
 </template>

@@ -5,6 +5,7 @@ import {
   catalog,
   filtered,
   matchingProducts,
+  searchHits,
   matchesCategory,
   loading, error, loadProducts,
   totalPages,
@@ -46,6 +47,7 @@ const quick = [
   { id: "sale", name: "Đang giảm giá" },
   { id: "featured", name: "Nổi bật" },
 ];
+const approximate=computed(()=>catalog.query.trim()&&filtered.value.length>0&&searchHits.value.some(hit=>hit.approximate&&filtered.value.some(p=>p.id===hit.product.id)));
 const start = computed(() =>
   filtered.value.length ? (catalog.page - 1) * 8 + 1 : 0,
 );
@@ -118,6 +120,7 @@ loadProducts();
             <button class="catalog-mchip" :class="{active:catalog.category==='all'}" :aria-pressed="catalog.category==='all'" @click="category('all')">Tất cả</button>
             <button v-for="c in catList" :key="c.id" class="catalog-mchip" :class="{active:catalog.category===c.id}" :aria-pressed="catalog.category===c.id" @click="category(c.id,true)">{{c.name}}</button>
           </nav>
+          <p v-if="approximate" class="commerce28-match-note">Bao gồm kết quả gần đúng theo từ khóa của bạn.</p>
           <div class="catalog-controls-row">
             <button class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen"><SlidersHorizontal :size="17" aria-hidden="true"/> Bộ lọc <span v-if="activeFilterCount" class="catalog-filter-count">{{activeFilterCount}}</span></button>
             <label class="catalog-sort-wrap"
@@ -127,7 +130,7 @@ loadProducts();
                 class="orders-filter-select catalog-sort-select"
                 @change="syncFilters"
               >
-                <option value="popular">Nổi bật</option>
+                <option value="popular">{{catalog.query.trim()?'Phù hợp nhất':'Nổi bật'}}</option>
                 <option value="new">Hàng mới về</option>
                 <option value="price-asc">Giá thấp đến cao</option>
                 <option value="price-desc">Giá cao đến thấp</option>

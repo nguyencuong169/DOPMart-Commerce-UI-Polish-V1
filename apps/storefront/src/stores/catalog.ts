@@ -3,6 +3,8 @@ import { reactive, computed, watch, ref } from 'vue';
 import { CATEGORIES } from '../data/mockData';
 import { catalogService } from '../services/catalog';
 import { remote, request } from '../services/customer';
+import { rankProducts, normalizeSearch } from '../utils/smartSearch';
+export { normalizeSearch };
 import { createRequestGate } from '../utils/requestGate';
 import type { Product } from '../types';
 
@@ -13,22 +15,21 @@ export const error = ref<string | null>(null);
 
 export const catalog = reactive({ category: 'all', sort: 'popular', quick: 'all', page: 1, query: '', brand: '', maxPrice: 0, inStock: false });
 
-export const normalizeSearch = (s:string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
-export const matchingProducts = computed(() => products.filter(p =>
+export const searchHits=computed(()=>rankProducts(products,catalog.query,categories));
+export const matchingProducts = computed(() => searchHits.value.map(hit=>hit.product).filter(p =>
   (catalog.quick !== 'featured' || p.isFeatured) &&
   (catalog.quick !== 'new' || p.isNew) &&
   (catalog.quick !== 'sale' || (p.oldPrice != null && p.oldPrice > p.price)) &&
   (!catalog.brand || p.brand === catalog.brand) &&
   (!catalog.maxPrice || p.price <= catalog.maxPrice) &&
-  (!catalog.inStock || (p.inventory != null && p.inventory.quantity > 0)) &&
-  (!catalog.query.trim() || normalizeSearch([p.name,p.brand,p.unit,p.category,categories.find(c=>c.id===p.category)?.name||''].join(' ')).includes(normalizeSearch(catalog.query.trim())))
+  (!catalog.inStock || (p.inventory != null && p.inventory.quantity > 0))
 ));
 export function matchesCategory(p: Product, id: string) {
   return id === 'all' || (id === 'sale' ? p.oldPrice != null && p.oldPrice > p.price : p.category === id);
 }
 export const filtered = computed(() => {
   const list = matchingProducts.value.filter(p=>matchesCategory(p, catalog.category));
-  return catalog.sort==='price-asc'?list.sort((a,b)=>a.price-b.price):catalog.sort==='price-desc'?list.sort((a,b)=>b.price-a.price):catalog.sort==='new'?list.sort((a,b)=>Number(b.isNew)-Number(a.isNew)):list.sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
+  return catalog.sort==='price-asc'?list.sort((a,b)=>a.price-b.price):catalog.sort==='price-desc'?list.sort((a,b)=>b.price-a.price):catalog.sort==='new'?list.sort((a,b)=>Number(b.isNew)-Number(a.isNew)):catalog.query.trim()?list:list.sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
 });
 export const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / 8)));
 watch(totalPages, (n) => {

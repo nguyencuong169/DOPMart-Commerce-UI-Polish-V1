@@ -12,6 +12,9 @@ import { validateDelivery } from '../utils/checkoutValidation';
 import { formatMoney } from '../utils/formatMoney';
 import type { Address } from '../types';
 import ProductGrid from '../components/ProductGrid.vue';
+import { discovery, clearViewed, clearDiscovery } from '../stores/discovery';
+import { recommendations, resolveRecent } from '../utils/recommendations';
+import DiscoveryShelf from '../components/common/DiscoveryShelf.vue';
 import CustomerNav from '../components/common/CustomerNav.vue';
 const titles:Record<string,string>={overview:'Tài khoản của tôi',wishlist:'Sản phẩm yêu thích',addresses:'Sổ địa chỉ',profile:'Thông tin cá nhân',payments:'Phương thức thanh toán',settings:'Cài đặt tài khoản',notifications:'Thông báo'};
 const tab=computed(()=>Object.prototype.hasOwnProperty.call(titles,auth.tab)&&(!customer.remote||!['settings','notifications'].includes(auth.tab))?auth.tab:'overview');
@@ -23,10 +26,8 @@ const filteredWishes=computed(()=>{
 });
 const recent=computed(()=>[...orderState.orders].sort((a,b)=>b.isoDate.localeCompare(a.isoDate)).slice(0,3));
 const activeOrders=computed(()=>orderState.orders.filter(o=>['pending','confirmed','shipping'].includes(o.statusKey)));
-const suggestions=computed(()=>{
-  const likedCategories=new Set(wishes.value.map(p=>p.category));
-  return products.filter(p=>!commerce.wishlist.includes(p.id)&&p.inventory?.quantity!==0).sort((a,b)=>Number(likedCategories.has(b.category))-Number(likedCategories.has(a.category))||Number(b.isFeatured)-Number(a.isFeatured)).slice(0,4);
-});
+const suggestions=computed(()=>recommendations(products,{mode:'personal',viewed:discovery.viewed,wishlist:commerce.wishlist,cart:commerce.cart,limit:4}));
+const recentlyViewed=computed(()=>resolveRecent(products,discovery.viewed,'',4));
 const busy=ref(false),addressLoading=ref(false),addressError=ref(''),formError=ref(''),profileError=ref(''),profileNotice=ref('');
 const editing=ref(''),showAddressForm=ref(false),confirmDelete=ref('');
 const address=reactive({label:'',name:'',phone:'',street:''});
@@ -89,7 +90,7 @@ async function logout(){
   if(busy.value)return;busy.value=true;
   try{
     if(customer.remote){try{await customer.logout();}catch{actions.showToast('Đã thoát phiên trên thiết bị. Không xác nhận được đăng xuất máy chủ.');}clearRemoteCart();orderState.orders.splice(0);auth.addresses.splice(0);Object.assign(auth.profile,{name:'',phone:'',email:'',dob:'',tier:'',points:0});}
-    auth.signedIn=false;actions.switchView('login');
+    clearDiscovery();auth.signedIn=false;actions.switchView('login');
   }finally{busy.value=false;}
 }
 onMounted(()=>{syncProfile();void loadOrders();void loadAddresses();if(!products.length&&!catalogLoading.value)void loadProducts();});
@@ -117,9 +118,10 @@ onMounted(()=>{syncProfile();void loadOrders();void loadAddresses();if(!products
               <RouterLink v-for="o in recent" :key="o.id" :to="{name:'orders',query:{order:o.id}}" class="customer26-recent"><span class="customer26-recent-icon"><Package :size="20"/></span><div><strong>#{{o.id}}</strong><small>{{o.dateLabel}}</small></div><span class="customer26-status" :data-status="o.statusKey">{{o.status}}</span><strong>{{formatMoney(o.total)}}</strong></RouterLink>
             </section>
             <section class="purchase-panel">
-              <div class="customer26-section-heading"><div><h2>Món dành cho bạn</h2><p>{{wishes.length?'Gợi ý theo danh mục bạn yêu thích.':'Khám phá các sản phẩm nổi bật tại DOP Mart.'}}</p></div><RouterLink to="/products" class="purchase-text-link">Xem cửa hàng <ArrowRight :size="16"/></RouterLink></div>
+              <div class="customer26-section-heading"><div><h2>Món dành cho bạn</h2><p>{{wishes.length||discovery.viewed.length||commerce.cart.length?'Gợi ý dựa trên món bạn đã xem, yêu thích và giỏ hàng.':'Khám phá các sản phẩm nổi bật tại DOP Mart.'}}</p></div><RouterLink to="/products" class="purchase-text-link">Xem cửa hàng <ArrowRight :size="16"/></RouterLink></div>
               <div class="product-grid customer26-grid" :aria-busy="catalogLoading"><ProductGrid :items="suggestions" :loading="catalogLoading" :error="catalogError" @retry="loadProducts" empty-message="Chưa có gợi ý phù hợp." @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/></div>
             </section>
+            <DiscoveryShelf :items="recentlyViewed" title="Sản phẩm đã xem gần đây" description="Lịch sử xem trong phiên trình duyệt này." kind="recent" clearable @clear="clearViewed"/>
           </template>
           <section v-else-if="tab==='wishlist'" class="purchase-panel">
             <div class="customer26-section-heading"><div><h2>Danh sách đã lưu</h2><p>{{commerce.wishlist.length}} sản phẩm yêu thích · thêm vào giỏ bất cứ lúc nào.</p></div><Heart :size="25" class="customer26-accent"/></div>

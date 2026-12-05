@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 import { products, loadProducts, loadCategories, loading, error } from '../stores/catalog';
+import { discovery, clearViewed } from '../stores/discovery';
+import { commerce } from '../stores/commerce';
+import { recommendations, resolveRecent } from '../utils/recommendations';
+import DiscoveryShelf from '../components/common/DiscoveryShelf.vue';
 import { actions } from '../runtime/storefront';
 import ProductGrid from '../components/ProductGrid.vue';
 import HeroBanner from '../components/home/HeroBanner.vue';
@@ -9,10 +13,13 @@ import PromoBanner from '../components/home/PromoBanner.vue';
 import EmptyState from '../components/common/EmptyState.vue';
 import SectionHeader from '../components/common/SectionHeader.vue';
 import { Truck, ShoppingBasket, Clock3, HeartHandshake } from '@lucide/vue';
+const recent=computed(()=>resolveRecent(products,discovery.viewed,'',5));
+const personalized=computed(()=>discovery.viewed.length>0||commerce.wishlist.length>0||commerce.cart.length>0);
+const recommended=computed(()=>recommendations(products.filter(p=>p.category!=='combo'),{mode:'personal',viewed:discovery.viewed,wishlist:commerce.wishlist,cart:commerce.cart,limit:5}));
 const shelves = computed(() => {
-  const highlighted = products.filter(p => p.isFeatured && p.category !== 'combo');
+  const highlighted = personalized.value&&recommended.value.length?recommended.value:products.filter(p => p.isFeatured && p.category !== 'combo');
   return [
-  { id:'featured', kicker:'DOP PICKS', title:highlighted.length ? 'Món ngon dành cho bạn' : 'Khám phá sản phẩm', description:'Những lựa chọn cho giờ nghỉ văn phòng.', mode:highlighted.length ? 'featured' : 'all', items:(highlighted.length ? highlighted : products.filter(p=>p.category!=='combo')).slice(0,5) },
+  { id:'featured', kicker:personalized.value?'GỢI Ý CHO BẠN':'DOP PICKS', title:highlighted.length ? 'Món ngon dành cho bạn' : 'Khám phá sản phẩm', description:personalized.value?'Đề xuất dựa trên món bạn đã xem, yêu thích và giỏ hàng.':'Những lựa chọn cho giờ nghỉ văn phòng.', mode:personalized.value?'all':highlighted.length ? 'featured' : 'all', items:(highlighted.length ? highlighted : products.filter(p=>p.category!=='combo')).slice(0,5) },
   { id:'combo', mode:'combo', kicker:'MUA CÙNG ĐỒNG NGHIỆP', title:'Combo văn phòng', description:'Kết hợp món yêu thích, thêm vui mỗi ngày.', items:products.filter(p=>p.category==='combo').slice(0,5) },
   { id:'new', mode:'new', kicker:'VỪA LÊN KỆ', title:'Sản phẩm mới', description:'Khám phá những món vừa có tại DOP Mart.', items:products.filter(p=>p.isNew && p.category!=='combo').slice(0,5) },
 ];
@@ -38,6 +45,7 @@ onMounted(loadHome);
         </div>
       </section>
     </template>
+    <div class="container commerce28-home-recent"><DiscoveryShelf :items="recent" title="Sản phẩm đã xem gần đây" description="Tiếp tục khám phá các món bạn đã xem trong phiên này." kind="recent" clearable @clear="clearViewed"/></div>
     <section id="about-dop" class="commerce-about container" aria-labelledby="about-heading">
       <div class="about-message">
         <p class="about-eyebrow">DOP MART · FOR OFFICE, FOR YOU</p>

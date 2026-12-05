@@ -3,6 +3,10 @@ import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowLeft, ArrowRight, ShoppingBasket, Trash2, Truck, Ticket, UsersRound, LockKeyhole, AlertCircle } from '@lucide/vue';
 import { actions } from '../runtime/storefront';
+import { products, loadProducts } from '../stores/catalog';
+import { discovery } from '../stores/discovery';
+import { recommendations } from '../utils/recommendations';
+import DiscoveryShelf from '../components/common/DiscoveryShelf.vue';
 import { commerce, checkoutState } from '../stores/commerce';
 import * as customer from '../services/customer';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
@@ -19,6 +23,8 @@ const selected=computed(()=>totals.value.selectedItems);
 const rawQty=(id:string)=>commerce.cart.find(i=>i.id===id)?.qty??0;
 const quantityNeedsReview=(id:string,stock:number)=>needsCartQuantityReview(rawQty(id),stock);
 const reviewRequired=computed(()=>selected.value.some(i=>quantityNeedsReview(i.id,i.stock)));
+const cartSuggestions=computed(()=>recommendations(products,{mode:enriched.value.length?'pair':'personal',anchor:enriched.value.map(i=>i.product),cart:commerce.cart,viewed:discovery.viewed,wishlist:commerce.wishlist,limit:4}));
+void loadProducts();
 const selectedCount=computed(()=>selected.value.reduce((sum,i)=>sum+i.qty,0));
 const allChecked=computed(()=>enriched.value.length>0 && enriched.value.every(i=>i.checked));
 const partlyChecked=computed(()=>selected.value.length>0 && !allChecked.value);
@@ -107,6 +113,7 @@ async function removeSelected(){
           <p class="purchase-summary-foot"><LockKeyhole :size="16" aria-hidden="true"/> Kiểm tra đơn hàng trước khi xác nhận.</p>
         </aside>
       </div>
+      <DiscoveryShelf :items="cartSuggestions" :title="enriched.length?'Mua kèm cho giờ nghỉ':'Món ngon dành cho bạn'" :description="enriched.length?'Gợi ý dựa trên các món trong giỏ hàng của bạn.':'Khám phá những món nổi bật và gợi ý phù hợp tại DOP Mart.'"/>
     </div>
   </main>
 </template>

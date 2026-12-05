@@ -1,0 +1,41 @@
+/* V2.8 Smart Commerce — discovery surfaces. No change to campaign/masthead geometry. */
+.commerce28-search-results.commerce-suggestions { max-height:min(480px,65dvh); overflow-y:auto; overscroll-behavior:contain; padding:6px; min-width: min(340px,calc(100vw - 32px)); border:1px solid var(--border-hairline); border-radius:14px; background:white; color:var(--text-main); box-shadow:0 10px 35px #30251c26; }
+.commerce28-search-head { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; font-size:12px; color:var(--text-secondary); }
+.commerce28-search-head strong { font-weight:750; color:var(--text-main); }
+.commerce28-search-head small { font-size:11px; }
+.commerce28-search-results .commerce28-search-head button { width:auto; min-height:34px; font-weight:700; color:var(--commerce-action); padding:4px 7px; }
+.commerce28-search-results button.commerce28-search-product { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:9px; min-height:62px; padding:7px; border-radius:8px; text-align:left; }
+.commerce28-search-product img { width:44px; height:44px; object-fit:contain; background:#f6f3ef; mix-blend-mode:multiply; border-radius:6px; }
+.commerce28-search-product span { min-width:0; }
+.commerce28-search-product strong { font-size:12px; line-height:1.4; display:block; overflow-wrap:anywhere; }
+.commerce28-search-product small { display:block; color:var(--text-secondary); font-size:11px; }
+.commerce28-search-product b { color:var(--commerce-action); font-size:12px; white-space:nowrap; }
+.commerce28-search-results button.commerce28-search-all { display:flex; justify-content:center; align-items:center; gap:8px; min-height:44px; font-size:13px; font-weight:750; color:var(--commerce-action); border-top:1px solid var(--border-hairline); }
+.commerce28-search-results button.commerce28-history-row { display:flex; align-items:center; gap:9px; min-height:44px; border-radius:8px; }
+.commerce28-history-row span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.commerce28-history-row svg { flex:none; color:var(--text-secondary); }
+.commerce28-search-note { color:var(--text-secondary); font-size:12px; line-height:1.5; padding:12px; }
+.commerce28-match-note { color:var(--text-secondary); font-size:13px; padding:8px 12px; border-radius:9px; background:#fff4df; margin:6px 0 12px; }
+.commerce28-shelf { background:#fff; border:1px solid var(--border-hairline); border-radius:var(--commerce-panel-radius); padding:clamp(16px,2.25vw,28px); margin-top:24px; min-width:0; }
+.commerce28-shelf-head { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; margin-bottom:18px; }
+.commerce28-eyebrow { display:flex; align-items:center; gap:7px; color:var(--commerce-action); font-size:11px; font-weight:750; letter-spacing:.07em; margin:0 0 7px; }
+.commerce28-shelf-head h2 { font:750 clamp(20px,2.4vw,28px)/1.25 var(--font-heading); letter-spacing:-.035em; color:var(--text-main); }
+.commerce28-description { color:var(--text-secondary); font-size:13px; line-height:1.5; margin-top:5px; }
+.commerce28-shelf-head .purchase-text-link { min-height:40px; }
+.commerce28-shelf .commerce28-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(8px,1.4vw,16px); margin:0; }
+.commerce28-grid > * { min-width:0; }
+.commerce28-home-recent:empty { display:none; }
+.commerce28-home-recent { padding-block:clamp(10px,2vw,24px); }
+.commerce28-home-recent .commerce28-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.customer26-content .commerce28-shelf { margin-top:0; }
+@media(max-width:1100px){.commerce28-home-recent .commerce28-grid{grid-template-columns:repeat(4,minmax(0,1fr));}}
+@media(max-width:900px){.commerce28-shelf .commerce28-grid {grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:600px){
+  .commerce28-shelf .commerce28-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .commerce28-shelf {padding:12px; margin-top:16px;}
+  .commerce28-shelf-head h2 {font-size:20px;}
+  .commerce28-search-results.commerce-suggestions {min-width:0; width:100%; max-height:min(400px,60dvh);}
+  .commerce28-search-results button.commerce28-search-product {grid-template-columns:38px minmax(0,1fr); gap:5px 9px;}
+  .commerce28-search-product img {grid-row:1/3; width:38px;height:38px;}
+  .commerce28-search-product b {grid-column:2;}
+}
