@@ -7,6 +7,11 @@ import bluePack from '../../assets/banner/DOP_Blue.webp';
 import redPack from '../../assets/banner/Banner_Red.webp';
 import orangePack from '../../assets/banner/DOP_Orange.webp';
 import cola from '../../assets/products/cola.webp';
+import haohao from '../../assets/products/noodle.webp';
+import modern from '../../assets/products/modern.webp';
+import redbull from '../../assets/products/redbull.webp';
+import sprite from '../../assets/banner/hero-sprite.svg';
+import noodles from '../../assets/banner/hero-noodles.svg';
 import chipBurst from '../../assets/banner/hero-chip-burst.webp';
 import iceBurst from '../../assets/banner/hero-ice-burst.webp';
 
@@ -19,8 +24,8 @@ const focused = ref(false);
 const slide = computed(() => HERO_SLIDES[index.value]!);
 const visuals = {
   brand: [redPack, bluePack, orangePack],
-  value: [redPack, orangePack],
-  break: [redPack, orangePack, cola],
+  value: [haohao, modern],
+  break: [redbull, cola, sprite],
 };
 let timer: ReturnType<typeof setInterval> | undefined;
 let reduceMotion: MediaQueryList | undefined;
@@ -60,12 +65,9 @@ function motionPreferenceChanged(event: MediaQueryListEvent) {
   startTimer();
 }
 function primary() {
-  if (slide.value.destination === 'deals') {
-    actions.switchView('deals');
-    return;
-  }
   resetCatalog();
-  if (slide.value.destination === 'combo') catalog.category = 'combo';
+  if (slide.value.id === 'value') catalog.category = 'noodles';
+  if (slide.value.id === 'break') catalog.category = 'drinks';
   actions.switchView('catalog');
 }
 
@@ -120,7 +122,8 @@ onUnmounted(() => {
           <div class="campaign-art" :key="slide.id + '-art'" aria-hidden="true">
             <div class="campaign-glow"></div>
             
-            <img class="campaign-burst campaign-burst--chips" :src="chipBurst" alt="" decoding="async" />
+            <img v-if="slide.id === 'brand'" class="campaign-burst campaign-burst--chips" :src="chipBurst" alt="" decoding="async" />
+            <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--noodles" :src="noodles" alt="" />
             <img v-if="slide.id === 'break'" class="campaign-burst campaign-burst--ice" :src="iceBurst" alt="" decoding="async" />
             <div class="campaign-pack-stage">
               <img v-for="(image, i) in visuals[slide.id]" :key="image" :src="image" :class="['campaign-pack', 'campaign-pack--' + i]" alt="" decoding="async" :fetchpriority="index === 0 ? 'high' : 'auto'" />
@@ -412,4 +415,20 @@ onUnmounted(() => {
 @keyframes shadow-pulse { 0%,100% { scale:1; opacity:.85; } 50% { scale:.9; opacity:.55; } }
 @media(max-width:767px) { .campaign-banner { grid-template-columns:1fr; padding-bottom:48px; } .campaign-copy { padding:22px 20px 8px; } .campaign-title { font-size:clamp(24px,11cqi,54px); } .campaign-navigation { bottom:5px; right:12px; } }
 @media(prefers-reduced-motion:reduce) { .campaign-pack,.campaign-burst,.campaign-pack-stage::before { animation:none; } }
+
+[data-theme="break"] .campaign-burst--ice { width:100%; height:100%; inset:0; object-fit:contain; mask-image:none; }
+[data-theme="break"] .campaign-pack--0 { left:5%; top:10%; width:33%; height:84%; transform:rotate(-13deg); }
+[data-theme="break"] .campaign-pack--1 { left:32%; top:0; width:36%; height:96%; transform:rotate(3deg); }
+[data-theme="break"] .campaign-pack--2 { right:0; top:10%; width:35%; height:84%; transform:rotate(13deg); z-index:1; }
+.campaign-burst--noodles { z-index:1; }
+.campaign-navigation { flex-direction:row; }
+.campaign-controls { display:contents; }
+.campaign-controls button:first-child { order:0; }
+.campaign-controls button:nth-child(2) { order:1; }
+.campaign-tabs { order:2; }
+.campaign-controls button:nth-child(3) { order:3; }
+.campaign-tab:not(.is-active):hover { background:#ffffff22; }
+.campaign-pack-stage { bottom:15%; }
+.campaign-title { font-size:clamp(20px,11cqi,76px); }
+@media(max-width:767px){ .campaign-title { font-size:clamp(20px,11cqi,54px); } }
 </style>
