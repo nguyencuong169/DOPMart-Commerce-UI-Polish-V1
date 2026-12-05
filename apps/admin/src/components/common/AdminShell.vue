@@ -236,7 +236,7 @@ onUnmounted(() => {
         <b>DOP Mart • Small Money, Big Happy</b>
         <span>Auto-Rail &amp; Drawer đồng bộ</span>
       </div>
-      <div class="pos-sidebar-user" :class="{ open: userMenuOpen }" @click="toggleUserMenu">
+      <div class="pos-sidebar-user" :class="{ open: userMenuOpen }" @click.stop="toggleUserMenu">
         <div class="pos-admin-avatar mono">{{ cashierName.charAt(0) }}</div>
         <div class="pos-admin-meta">
           <b>{{ cashierName }}</b>
@@ -428,6 +428,7 @@ onUnmounted(() => {
   width: var(--sidebar-w);
   z-index: var(--z-sidebar);
   transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+  overflow: visible;
 }
 .pos-sidebar--rail {
   width: var(--sidebar-rail-w);
@@ -648,6 +649,7 @@ onUnmounted(() => {
   background: var(--surface-elev);
   border: 1.5px dashed var(--line-bright);
   width: 100%;
+  position: relative;
 }
 
 .pos-admin-avatar {
@@ -703,9 +705,35 @@ onUnmounted(() => {
   border-color: var(--line-coral);
 }
 
-/* Sidebar user dropdown menu */
+/* Cashier profile moved to sidebar bottom (per design system) */
 .pos-sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--surface-elev);
+  border: 1.5px dashed var(--line-bright);
+  width: 100%;
+  position: relative;
   cursor: pointer;
+  z-index: 100;
+}
+
+/* Sidebar user dropdown menu */
+.pos-user-menu {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translatex(-50%) translatey(-8px);
+  width: 200px;
+  background: var(--surface-pos);
+  border: 1.5px dashed var(--line-bright);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  z-index: 200;
+  overflow: hidden;
+  animation: posMenuFade 0.16s ease-out both;
 }
 .pos-caret {
   font-size: var(--fs-2xs);
@@ -717,21 +745,6 @@ onUnmounted(() => {
   transform: rotate(180deg);
 }
 
-.pos-user-menu {
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translatex(-50%) translatey(-8px);
-  width: 200px;
-  background: var(--surface-pos);
-  border: 1.5px dashed var(--line-bright);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-  z-index: var(--z-overlay);
-  overflow: hidden;
-  margin-bottom: 8px;
-  animation: posMenuFade 0.16s ease-out both;
-}
 @keyframes posMenuFade {
   from { opacity: 0; transform: translatex(-50%) translatey(-2px); }
   to   { opacity: 1; transform: translatex(-50%) translatey(-8px); }
