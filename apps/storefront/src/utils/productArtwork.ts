@@ -1,4 +1,8 @@
 import colaImg from '../assets/products/cola.webp';
+import pepsi330Img from '../assets/products/pepsi-330.webp';
+import oreo100Img from '../assets/products/oreo-100.webp';
+import chocoPie12Img from '../assets/products/choco-pie-12.webp';
+import danisa200Img from '../assets/products/danisa-200.webp';
 import laysImg from '../assets/products/lays.webp';
 import classicImg from '../assets/products/classic44.webp';
 import waterImg from '../assets/products/water.webp';
@@ -17,6 +21,8 @@ import type { Product } from '../types';
 
 const IMAGE_MAP: Record<string, string> = {
   coca: colaImg, cola: colaImg, 'cola-bottle': colaBottleImg,
+  'pepsi-330': pepsi330Img, 'oreo-100': oreo100Img,
+  'choco-pie-12': chocoPie12Img, 'danisa-200': danisa200Img,
   lays: laysImg, classic44: classicImg, lavie: waterImg, water: waterImg,
   haohao: haohaoImg, modern: modernImg, dryjar: peanutsImg, peanuts: peanutsImg,
   chinsu: chinsuImg, redbull: redbullImg, spicy: spicyImg, sting: stingImg,
@@ -36,7 +42,13 @@ export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'art
   if (!product) return NO_PRODUCT_ARTWORK;
   const name = product.name.toLowerCase();
   const unit = product.unit.toLowerCase();
-  if (/pepsi|choco\s*pie|danisa/.test(name)) return NO_PRODUCT_ARTWORK;
+  // Legacy API fixtures reuse Coca-Cola and Choco Pie art codes for other brands.
+  // Resolve these exact retail sizes from the product name/unit before using the code.
+  const label = name + ' ' + unit;
+  if (/pepsi/.test(name)) return /330\s*ml/.test(label) && !/zero|black|không đường|chanh/.test(name) ? pepsi330Img : NO_PRODUCT_ARTWORK;
+  if (/oreo/.test(name)) return /100\s*g/.test(label) && !/dâu|socola|sô cô la|matcha|double/.test(name) ? oreo100Img : NO_PRODUCT_ARTWORK;
+  if (/choco[\s-]*pie/.test(name)) return /12\s*cái|396\s*g/.test(label) ? chocoPie12Img : NO_PRODUCT_ARTWORK;
+  if (/danisa/.test(name)) return /200\s*g/.test(label) ? danisa200Img : NO_PRODUCT_ARTWORK;
   if (/lay['’]?s/.test(name) && /classic/.test(name) && product.artType !== 'combo') return classicImg;
   if (/coca.cola/.test(name) && !name.startsWith('combo')) return unit.includes('chai') ? colaBottleImg : colaImg;
   if (product.artType === 'chocopie') return NO_PRODUCT_ARTWORK;

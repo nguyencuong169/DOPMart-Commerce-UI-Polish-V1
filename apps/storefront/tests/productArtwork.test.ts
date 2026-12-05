@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getProductArtwork, makeProductSvgDataUrl, NO_PRODUCT_ARTWORK } from '../src/utils/productArtwork';
 import { discountPercent } from '../src/utils/discountPercent';
+import { PRODUCTS } from '../src/data/mockData';
+import { PRODUCTS as API_PRODUCTS } from '../../api/prisma/mockData';
 
 describe('product artwork', () => {
   it('resolves real catalog assets instead of an unrelated brand', () => {
@@ -8,9 +10,26 @@ describe('product artwork', () => {
     expect(getProductArtwork({ name: "Lay’s Classic 44g", unit: 'Gói', artType: 'chocopie' })).toBe(makeProductSvgDataUrl('classic44'));
     expect(makeProductSvgDataUrl('peanuts')).not.toBe(NO_PRODUCT_ARTWORK);
   });
-  it('uses an honest placeholder if matching artwork is missing', () => {
-    expect(getProductArtwork({ name: 'Pepsi 330ml', unit: 'Lon', artType: 'coca' })).toBe(NO_PRODUCT_ARTWORK);
-    expect(getProductArtwork({ name: 'Choco Pie 12 cái', unit: 'Hộp', artType: 'chocopie' })).toBe(NO_PRODUCT_ARTWORK);
+  it('resolves the four new packshots even with legacy artwork codes', () => {
+    const cases = [
+      { name: 'Pepsi 330ml', unit: 'Lon 330ml', artType: 'cola-bottle', key: 'pepsi-330' },
+      { name: 'Bánh Quy Oreo 100g', unit: 'Hộp 100g', artType: 'chocopie', key: 'oreo-100' },
+      { name: 'Choco Pie 12 cái', unit: 'Hộp 12 cái (396g)', artType: 'chocopie', key: 'choco-pie-12' },
+      { name: 'Bánh Quy Bơ Danisa 200g', unit: 'Hộp 200g', artType: 'chocopie', key: 'danisa-200' },
+    ];
+    for (const product of cases) {
+      expect(getProductArtwork(product)).toBe(makeProductSvgDataUrl(product.key));
+      expect(getProductArtwork(product)).not.toBe(NO_PRODUCT_ARTWORK);
+    }
+  });
+  it('has artwork for every existing mock and API fixture product', () => {
+    for (const product of [...PRODUCTS, ...API_PRODUCTS]) {
+      expect(getProductArtwork(product), product.name).not.toBe(NO_PRODUCT_ARTWORK);
+    }
+  });
+  it('preserves the placeholder for unknown pack sizes and unmapped products', () => {
+    expect(getProductArtwork({ name: 'Pepsi 1.5L', unit: 'Chai', artType: 'coca' })).toBe(NO_PRODUCT_ARTWORK);
+    expect(getProductArtwork({ name: 'Oreo 50g', unit: 'Gói', artType: 'chocopie' })).toBe(NO_PRODUCT_ARTWORK);
     expect(makeProductSvgDataUrl('unknown')).toBe(NO_PRODUCT_ARTWORK);
   });
 });
