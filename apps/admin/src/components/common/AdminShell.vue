@@ -73,8 +73,15 @@ function toggleSide() {
 
 const logoutMenuOpen = ref(false);
 const confirmDialogOpen = ref(false);
+const userMenuOpen = ref(false);
+
+function toggleUserMenu() {
+  userMenuOpen.value = !userMenuOpen.value;
+  if (userMenuOpen.value) logoutMenuOpen.value = false;
+}
 
 async function openLogout() {
+  userMenuOpen.value = false;
   logoutMenuOpen.value = false;
   confirmDialogOpen.value = true;
 }
@@ -183,18 +190,20 @@ async function confirmLogout() {
         <b>DOP Mart • Small Money, Big Happy</b>
         <span>Auto-Rail &amp; Drawer đồng bộ</span>
       </div>
-      <div class="pos-sidebar-user">
+      <div class="pos-sidebar-user" @click="toggleUserMenu">
         <div class="pos-admin-avatar mono">{{ cashierName.charAt(0) }}</div>
         <div class="pos-admin-meta">
           <b>{{ cashierName }}</b>
           <span class="mono">{{ cashierRole }}</span>
         </div>
-        <button
-          type="button"
-          class="pos-sidebar-logout"
-          @click="openLogout"
-        >
-          Đăng xuất
+        <span class="pos-caret mono">▾</span>
+      </div>
+
+      <!-- User dropdown menu (Team/Claude style) -->
+      <div v-if="userMenuOpen" class="pos-user-menu">
+        <button type="button" class="pos-user-menu-item" @click="openLogout">
+          <span class="pos-user-menu-icon mono">🚪</span>
+          <span class="pos-user-menu-label">Đăng xuất</span>
         </button>
       </div>
     </aside>
@@ -290,6 +299,7 @@ async function confirmLogout() {
   flex-direction: column;
   gap: 18px;
   position: sticky;
+  position: relative;
   top: 0;
   height: 100vh;
   width: var(--sidebar-w);
@@ -568,6 +578,63 @@ async function confirmLogout() {
   background: var(--surface-pill);
   color: var(--coral);
   border-color: var(--line-coral);
+}
+
+/* Sidebar user dropdown menu */
+.pos-sidebar-user {
+  cursor: pointer;
+}
+.pos-caret {
+  font-size: var(--fs-2xs);
+  margin-left: 6px;
+  opacity: 0.6;
+  transition: transform 0.14s ease;
+}
+.pos-sidebar-user.open .pos-caret {
+  transform: rotate(180deg);
+}
+
+.pos-user-menu {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translatex(-50%) translatey(10px);
+  width: 160px;
+  background: var(--surface-pos);
+  border: 1.5px dashed var(--line-bright);
+  border-radius: 9px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  z-index: var(--z-overlay);
+  overflow: hidden;
+  margin-bottom: 10px;
+  animation: posMenuFade 0.14s ease-out both;
+}
+@keyframes posMenuFade {
+  from { opacity: 0; transform: translatex(-50%) translatey(18px); }
+  to   { opacity: 1; transform: translatex(-50%) translatey(10px); }
+}
+.pos-user-menu-item {
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.pos-user-menu-item:hover {
+  background: var(--surface-pill);
+  color: var(--coral);
+}
+.pos-user-menu-icon {
+  opacity: 0.8;
 }
 
 .pos-main {
