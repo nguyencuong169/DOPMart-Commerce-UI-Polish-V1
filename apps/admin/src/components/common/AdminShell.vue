@@ -719,9 +719,9 @@ onUnmounted(() => {
 
 .pos-user-menu {
   position: absolute;
-  bottom: 0;
+  bottom: 100%;
   left: 50%;
-  transform: translatex(-50%) translatey(10px);
+  transform: translatex(-50%) translatey(-8px);
   width: 200px;
   background: var(--surface-pos);
   border: 1.5px dashed var(--line-bright);
@@ -729,12 +729,12 @@ onUnmounted(() => {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
   z-index: var(--z-overlay);
   overflow: hidden;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   animation: posMenuFade 0.16s ease-out both;
 }
 @keyframes posMenuFade {
-  from { opacity: 0; transform: translatex(-50%) translatey(18px); }
-  to   { opacity: 1; transform: translatex(-50%) translatey(10px); }
+  from { opacity: 0; transform: translatex(-50%) translatey(-2px); }
+  to   { opacity: 1; transform: translatex(-50%) translatey(-8px); }
 }
 .pos-user-menu-header {
   display: flex;
