@@ -147,8 +147,8 @@ onUnmounted(() => {
             <img v-if="visual.burst" class="campaign-burst campaign-burst--back" :class="'campaign-burst--' + slide.id" :src="visual.burst" alt="" decoding="async" />
             <div class="campaign-floor"></div>
             <img class="campaign-pack" :src="visual.artwork" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" />
-            <!-- The lower noodle ribbon passes in front of the cups, while the
-                 matching upper portion remains behind. Both move in phase. -->
+            <!-- Lower the decorative ribbon beneath the cups so their bases
+                 stay crisp and unobstructed throughout the animation. -->
             <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front campaign-burst--value" :src="noodleRibbon" alt="" decoding="async" />
             <span v-for="(piece, i) in visual.pieces" :key="i" class="campaign-ingredient" :class="{ 'campaign-ingredient--ice': slide.id === 'break' }"
               :style="{
@@ -207,11 +207,13 @@ onUnmounted(() => {
   --campaign-muted: #fff0da;
 }
 #hero-section.campaign-hero[data-theme="break"] {
-  --campaign-deep: #063d23;
-  --campaign-mid: #08783a;
-  --campaign-light: #a5dc39;
-  --campaign-accent: #f5fa96;
-  --campaign-muted: #edffdf;
+  /* Champagne citrus tones contrast with the red, gold and green cans.
+     A pale lemon halo keeps the ice bright without tinting the Sprite green. */
+  --campaign-deep: #37382a;
+  --campaign-mid: #79663e;
+  --campaign-light: #f4efcc;
+  --campaign-accent: #fff0a3;
+  --campaign-muted: #fff8e7;
 }
 #hero-section.campaign-hero::after { content: none; }
 .campaign-shell { width: 100%; }
@@ -365,11 +367,13 @@ onUnmounted(() => {
   height: 108%;
   animation-duration: 8s;
 }
-/* Only the lower strands cross the foreground; never cover product labels. */
+/* Position the lower strands beneath the cup silhouettes. Individual
+   translate composes with the existing animated transform at every size. */
 .campaign-burst--front {
-  z-index: 4;
-  mask-image: linear-gradient(to bottom, transparent 0%, transparent 63%, #000 67%, #000 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 63%, #000 67%, #000 100%);
+  z-index: 2;
+  translate: 0 12%;
+  mask-image: linear-gradient(to bottom, transparent 0%, transparent 69%, #000 72%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 69%, #000 72%, #000 100%);
 }
 .campaign-burst--break {
   inset: -5% -5% -3%;

@@ -29,15 +29,17 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
       await expect(hero.locator('.campaign-burst--front')).toHaveCount(0);
       await expect(hero.locator('.campaign-ingredient--ice')).toHaveCount(5);
       await expect(hero.locator('.campaign-droplet')).toHaveCount(6);
-      await expect(hero).toHaveCSS('--campaign-mid', '#08783a');
+      await expect(hero).toHaveCSS('--campaign-mid', '#79663e');
     } else {
       await expect(hero.locator('.campaign-ingredient')).toHaveCount(6);
       if (item.cta === 'Khám phá mì ly') {
         await expect(hero.locator('.campaign-burst--back')).toHaveAttribute('src', /premium-noodle-ribbon/);
         await expect(hero.locator('.campaign-burst--front')).toHaveAttribute('src', /premium-noodle-ribbon/);
         await expect(hero.locator('.campaign-burst--back')).toHaveCSS('opacity', '1');
-        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('z-index', '4');
-        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('mask-image', /63%.*67%/);
+        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('z-index', '2');
+        await expect(hero.locator('.campaign-pack')).toHaveCSS('z-index', '3');
+        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('translate', /12%/);
+        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('mask-image', /69%.*72%/);
       }
     }
     await expect(hero.locator('.campaign-philosophy')).toHaveText('Ở nhà có vợ–Ở công ty có DOP');
