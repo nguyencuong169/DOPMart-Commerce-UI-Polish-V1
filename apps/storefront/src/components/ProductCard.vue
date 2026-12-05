@@ -348,6 +348,16 @@ onBeforeUnmount(() => clearTimeout(timer));
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-img {
+    animation: none;
+    opacity: 0.5;
+  }
+  .cart-add-btn.added .added-icon {
+    animation: none;
+  }
+}
+
 @media (max-width: 767px) {
   .cart-add-btn {
     width: 44px;

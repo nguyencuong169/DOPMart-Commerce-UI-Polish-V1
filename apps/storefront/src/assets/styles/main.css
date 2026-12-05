@@ -1,6 +1,6 @@
 /* Preserve original cascade order. */
-@import "./tokens/design-tokens.css";
 @import "./base/global.css";
+@import "./tokens/design-tokens.css";
 @import "./layouts/announcement.css";
 @import "./layouts/header.css";
 @import "./layouts/drawer.css";

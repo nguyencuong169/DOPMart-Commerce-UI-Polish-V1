@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { login } from "../auth";
 
@@ -7,6 +7,7 @@ const email = ref("");
 const password = ref("");
 const error = ref("");
 const busy = ref(false);
+const isLogin = ref(false); // Tracks login state
 const alertShow = ref(false);
 const alertTitle = ref("");
 const alertMessage = ref("");
@@ -25,6 +26,52 @@ const router = useRouter();
 
 const emailErr = ref(false);
 const passErr = ref(false);
+
+// ONLY hide sidebar/header from parent layout when on login route
+// Use a reactive flag based on route
+const isLoginPage = ref(false);
+
+router.afterEach((to) => {
+  isLoginPage.value = to.path === '/login' || to.path === '/admin/login';
+});
+
+onMounted(() => {
+  // Only hide if we're on login page
+  if (isLoginPage.value) {
+    hideParentLayoutElements();
+  }
+});
+
+function hideParentLayoutElements() {
+  const selectors = '.app-layout, .admin-layout, .main-layout, .sidebar, .app-sidebar, .main-sidebar, .side-nav, .header, .app-header, .main-header, [role="navigation"]';
+  const elements = document.querySelectorAll(selectors);
+
+  for (let i = 0; i < elements.length; i++) {
+    const el = elements[i] as HTMLElement;
+    if (el.closest('.login-page') || el.closest('.pos-auth-shell')) {
+      continue;
+    }
+    if (el.classList.contains('sidebar') || el.classList.contains('header') || el.getAttribute('role') === 'navigation') {
+      const computedStyle = window.getComputedStyle(el);
+      const width = parseFloat(computedStyle.width);
+      if (width > 50) {
+        el.style.display = 'none';
+        el.style.visibility = 'hidden';
+        el.style.width = '0';
+        el.style.height = '0';
+      }
+    }
+  }
+}
+
+
+
+// Keep router listener for route changes
+router.afterEach((to) => {
+  if (isLoginPage.value) {
+    hideParentLayoutElements();
+  }
+});
 
 function clearErrors() {
   emailErr.value = false;
@@ -99,6 +146,7 @@ async function submit() {
   busy.value = true;
   try {
     await login(e, p);
+    isLogin.value = true; // ADD: Set login state to true on success
     showAlert(
       "neon",
       `XÁC THỰC THÀNH CÔNG // ${terminal.value} • ${shift.value}`,
@@ -107,6 +155,7 @@ async function submit() {
     showToast(`AUTH_OK // ${terminal.value} ONLINE`);
     await router.replace("/");
   } catch {
+    isLogin.value = false; // ADD: Set login state to false on failure
     triggerShake();
     showAlert(
       "coral",
@@ -148,7 +197,9 @@ document.addEventListener("keydown", (e) => {
 </script>
 
 <template>
-  <main class="pos-auth-shell" aria-label="Đăng nhập quản trị DOP Mart">
+  <!-- Login Page Wrapper — ensures no sidebar/header is displayed -->
+  <div class="login-page">
+    <main class="pos-auth-shell" aria-label="Đăng nhập quản trị DOP Mart">
     <div
       :class="['receipt-ticket login-ticket', { shake: loginTicketShake }]"
       id="loginTicket"
@@ -169,14 +220,6 @@ document.addEventListener("keydown", (e) => {
           <span>★ SMALL MONEY</span>
           <span>- BIG HAPPY ★</span>
         </div>
-      </div>
-
-      <div class="panel-head">
-        <div>
-          <h2>[DANG_NHAP_QUAN_TRI]</h2>
-          <p>Xác thực tài khoản Admin / Thu ngân trưởng DOP Mart</p>
-        </div>
-        <span class="tag-pos tag-pos--sky">ADMIN_AUTH</span>
       </div>
 
       <!-- Alert Banner -->
@@ -274,45 +317,6 @@ document.addEventListener("keydown", (e) => {
           </div>
         </div>
 
-        <!-- Terminal & Shift Selection -->
-        <div class="pos-row-2">
-          <div class="pos-field">
-            <label for="terminalSelect"><span>Quầy POS</span></label>
-            <select id="terminalSelect" class="pos-select" v-model="terminal">
-              <option value="POS_01">POS_01 // Quầy chính</option>
-              <option value="POS_02">POS_02 // Giao nhanh</option>
-              <option value="WAREHOUSE_01">KHO_01 // Nhập xuất</option>
-            </select>
-          </div>
-          <div class="pos-field">
-            <label for="shiftSelect"><span>Ca làm việc</span></label>
-            <select id="shiftSelect" class="pos-select" v-model="shift">
-              <option value="CA_SANG">CA_01 (06:00 - 14:00)</option>
-              <option value="CA_CHIEU">CA_02 (14:00 - 22:00)</option>
-              <option value="FULL_DAY">FULL_DAY // Quản lý</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Remember Session -->
-        <div class="pos-check-row">
-          <label class="pos-check">
-            <input
-              type="checkbox"
-              id="rememberMe"
-              v-model="rememberMe"
-              checked
-            />
-            <span>Ghi nhớ phiên làm việc trên trạm này</span>
-          </label>
-          <span
-            class="mono"
-            style="font-size: var(--fs-2xs); color: var(--text-dim)"
-          >
-            TLS 1.3
-          </span>
-        </div>
-
         <!-- Submit Button -->
         <button
           type="submit"
@@ -338,6 +342,7 @@ document.addEventListener("keydown", (e) => {
       </div>
     </div>
   </main>
+  </div>
 
   <!-- Forgot Password Modal / Bottom Sheet -->
   <div
@@ -397,17 +402,32 @@ document.addEventListener("keydown", (e) => {
 </template>
 
 <style scoped>
-/* ================= DESIGN TOKENS — CYBER POS RECEIPT (login) ================= */
-.pos-auth-shell {
+/* ================= LOGIN PAGE LAYOUT — No Sidebar/Header ================= */
+.login-page {
+  /* Ensure no sidebar/header space is reserved */
   width: 100%;
   min-height: 100vh;
-  padding: calc(20px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
+  padding: 0;
+  margin: 0;
+  overflow-x: hidden;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background-image: radial-gradient(#1b2331 1px, transparent 1px);
-  background-size: 18px 18px;
+  flex-direction: column;
+  background: var(--bg-auth, #0d1219);
 }
+
+/* Ensure inputs maintain their background style */
+.login-page .pos-input {
+  background: var(--bg-pos) !important;
+  border: 1.5px solid var(--line-crisp) !important;
+}
+
+/* Ensure inputs keep their focus style */
+.login-page .pos-input:focus {
+  border-color: var(--neon) !important;
+  background: var(--bg-pos) !important;
+}
+
+/* Auth shell for login form remains unchanged from original styles */
 
 .mono {
   font-family: var(--font-mono);
@@ -462,11 +482,11 @@ document.addEventListener("keydown", (e) => {
   padding: 20px 22px;
   transition: border-color 0.16s ease, transform 0.16s ease;
   width: 100%;
-  max-width: 480px;
+  max-width: 460px; /* Adjusted from 480px */
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px; /* Adjusted from 16px */
 }
 
 .receipt-ticket--amber {
@@ -650,7 +670,7 @@ document.addEventListener("keydown", (e) => {
 .pos-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px; /* Adjusted from 14px */
 }
 
 .pos-field label {
@@ -660,7 +680,7 @@ document.addEventListener("keydown", (e) => {
   font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--text-sub);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .pos-link-btn {

@@ -128,6 +128,25 @@
       vertical-align: middle;
     }
 
+    /* ── Prominent section kickers ── */
+    /* DOP NEW kicker - emerald green */
+    #new-shelf .section-kicker {
+      color: var(--emerald);
+      background: var(--emerald-soft);
+    }
+
+    /* Best Seller kicker - match DOP NEW style */
+    #featured-shelf .section-kicker {
+      color: var(--emerald);
+      background: var(--emerald-soft);
+    }
+
+    /* DOP COMBO kicker - match DOP NEW style */
+    #combo-shelf .section-kicker {
+      color: var(--emerald);
+      background: var(--emerald-soft);
+    }
+
     /* Shelf description readability */
     .shelf-desc {
       color: var(--text-secondary);
@@ -364,6 +383,7 @@
   .shelf-see-more {
     margin-top: var(--space-3);
     padding: var(--space-2) var(--space-4);
+    min-height: 44px;
     font-size: var(--text-sm);
     font-weight: 600;
     color: var(--primary);
@@ -373,6 +393,7 @@
     cursor: pointer;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: var(--space-1);
     transition: background-color var(--motion-fast) var(--ease-out);
   }
@@ -384,12 +405,12 @@
 /* ── Đồng bộ width card sản phẩm trên trang chủ (các section khác) ── */
 #storefront-view .product-grid:not(.new-shelf-grid) {
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  justify-items: center;
+  justify-items: stretch;
 }
 
 #storefront-view .product-grid:not(.new-shelf-grid) .product-card {
   width: 100%;
-  max-width: 250px;
+  max-width: none;
 }
 
     /* Promotions: consistent height, readable copy and balanced artwork. */
@@ -487,7 +508,8 @@
 
     /* ── Focus-visible polish for all interactive elements ── */
     .shelf-cta:focus-visible,
-    .inline-link:focus-visible {
+    .inline-link:focus-visible,
+    .shelf-see-more:focus-visible {
       outline: 2px solid var(--primary);
       outline-offset: 2px;
       box-shadow: var(--focus-ring);
@@ -497,6 +519,9 @@
     /* ── Reduced motion ── */
     @media (prefers-reduced-motion: reduce) {
       .banner-link {
+        transition: none;
+      }
+      .shelf-see-more {
         transition: none;
       }
     }
