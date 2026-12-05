@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useResponsiveShell } from '../../composables/useResponsiveShell';
 import { useKeyboardShortcuts } from '../../composables/useKeyboardShortcuts';
 import { logout } from '../../auth';
+import { useHeaderActions, type HeaderActionItem } from '../../composables/useHeaderActions';
 import PosModalSheet from './PosModalSheet.vue';
 
 export interface NavItemConfig {
@@ -63,6 +64,19 @@ watch(
       isCollapsedManual.value = false;
     }
   }
+);
+
+const { actions: headerActions } = useHeaderActions();
+const hasHeaderActions = computed(() => headerActions.value.length > 0);
+
+const periodGroupActions = computed(() => 
+  headerActions.value.filter(a => a.type === 'period-group') as { type: 'period-group'; periods: { label: string; value: string }[]; activeValue: string; onChange: (value: string) => void }[]
+);
+const chipActions = computed(() => 
+  headerActions.value.filter(a => a.type === 'chip') as { type: 'chip'; label: string; variant?: 'filter' | 'action' | 'primary'; active?: boolean; onClick: () => void; class?: string }[]
+);
+const buttonActions = computed(() => 
+  headerActions.value.filter(a => a.type === 'button') as { type: 'button'; label: string; variant?: 'filter' | 'action' | 'primary'; onClick: () => void; class?: string }[]
 );
 
 function navigateTo(to: string) {
@@ -233,16 +247,49 @@ async function confirmLogout() {
           </div>
         </div>
         <div class="pos-topbar-right">
-          <!-- Route-specific header actions (Orders: filters + actions) -->
-          <div v-if="route.path === '/orders'" class="pos-header-actions">
-            <div class="pos-period-group">
-              <button type="button" class="pos-chip pos-chip--filter pos-chip--active">Hôm nay</button>
-              <button type="button" class="pos-chip pos-chip--filter">7 ngày</button>
-              <button type="button" class="pos-chip pos-chip--filter">Tháng 12</button>
+          <!-- Dynamic header actions from pages -->
+          <div v-if="hasHeaderActions" class="pos-header-actions">
+            <!-- Period group (Dashboard, Orders) -->
+            <div v-for="action in periodGroupActions" :key="'period-' + action.activeValue" class="pos-period-group">
+              <button
+                v-for="period in action.periods"
+                :key="period.value"
+                type="button"
+                class="pos-chip pos-chip--filter"
+                :class="{ 'pos-chip--active': action.activeValue === period.value }"
+                @click="action.onChange(period.value)"
+              >
+                {{ period.label }}
+              </button>
             </div>
-            <button type="button" class="pos-chip pos-chip--action">Đuyệt nhánh</button>
-            <button type="button" class="pos-action-primary">+ Tạo đơn POS</button>
+            <!-- Filter/action chips -->
+            <button
+              v-for="action in chipActions"
+              :key="action.label"
+              type="button"
+              class="pos-chip"
+              :class="[
+                'pos-chip--' + (action.variant || 'filter'),
+                { 'pos-chip--active': action.active },
+                action.class
+              ]"
+              @click="action.onClick"
+            >
+              {{ action.label }}
+            </button>
+            <!-- Primary action buttons -->
+            <button
+              v-for="action in buttonActions"
+              :key="action.label"
+              type="button"
+              class="pos-action-primary"
+              :class="action.class"
+              @click="action.onClick"
+            >
+              {{ action.label }}
+            </button>
           </div>
+          <!-- Fallback to slot for backward compatibility -->
           <div v-else>
             <slot name="topbar-actions">
               <button type="button" class="pos-action-primary" @click="emit('quickAction')">

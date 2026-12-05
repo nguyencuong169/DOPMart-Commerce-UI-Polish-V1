@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, computed } from "vue";
 import { adminRequest } from "../auth";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
@@ -7,6 +7,7 @@ import PosPanelHead from "../components/common/PosPanelHead.vue";
 import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
+import { provideHeaderActions } from "../composables/useHeaderActions";
 
 type Order = {
   id: string;
@@ -33,6 +34,41 @@ const selectedOrder = ref<Order | null>(null);
 const activeStatus = ref("all");
 const searchQuery = ref("");
 const channelFilter = ref("all");
+
+type PeriodKey = "today" | "week" | "month";
+const activePeriod = ref<PeriodKey>("today");
+const periodLabels = ref<Record<PeriodKey, string>>({
+  today: "Hôm nay",
+  week: "7 ngày",
+  month: "Tháng 12",
+});
+const periods: PeriodKey[] = ["today", "week", "month"];
+
+function setPeriod(period: string): void {
+  activePeriod.value = period as PeriodKey;
+}
+
+// Provide header actions for AdminShell
+provideHeaderActions([
+  {
+    type: 'period-group',
+    periods: periods.map(p => ({ label: periodLabels.value[p], value: p })),
+    activeValue: activePeriod.value,
+    onChange: setPeriod
+  },
+  {
+    type: 'chip',
+    label: 'Đuyệt nhánh',
+    variant: 'action',
+    onClick: () => {}
+  },
+  {
+    type: 'button',
+    label: '+ Tạo đơn POS',
+    variant: 'primary',
+    onClick: () => {}
+  }
+]);
 
 const next: Record<string, string[]> = {
   pending: ["confirmed", "cancelled"],
@@ -556,27 +592,6 @@ onMounted(load);
 }
 
 /* ---- Reference-aligned additions ---- */
-.pos-head-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.pos-head-row h1 {
-  margin: 0;
-  font-size: var(--fs-2xl);
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  color: var(--text-ink);
-}
-.pos-head-row p {
-  margin: 2px 0 0;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-sub);
-}
 .pos-header-search {
   position: relative;
   flex: 1 1 280px;

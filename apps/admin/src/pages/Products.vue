@@ -14,6 +14,7 @@ import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useAutoFitPageSize } from "../composables/useAutoFitPageSize";
 import { useToast } from "../composables/useToast";
+import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { AdminProduct } from "../domain";
 import type {
   ProductStatusFilter,
@@ -356,6 +357,28 @@ function changePage(dir: number) {
   if (next >= 1 && next <= totalPages.value) currentPage.value = next;
 }
 
+// Provide header actions for AdminShell
+provideHeaderActions([
+  {
+    type: 'button',
+    label: '↑ Import / Edit CSV',
+    variant: 'primary',
+    onClick: openCsvModal
+  },
+  {
+    type: 'button',
+    label: 'Đặt lại bộ lọc',
+    variant: 'primary',
+    onClick: resetFilters
+  },
+  {
+    type: 'button',
+    label: '+ Thêm sản phẩm mới',
+    variant: 'primary',
+    onClick: () => edit()
+  }
+]);
+
 onMounted(async () => {
   loading.value = true;
   error.value = "";
@@ -373,28 +396,6 @@ onMounted(async () => {
 <template>
     <PosSkeleton v-if="loading" :lines="3" :blocks="1" class="pos-fade" />
     <PosError v-if="error && !loading" :message="error" tone="coral" class="pos-fade" />
-
-    <!-- PAGE HEADER -->
-    <div class="pos-head-row">
-      <div>
-        <h1>Quản lý sản phẩm &amp; Kho hàng</h1>
-        <p>
-          Nhận diện nhanh bằng hình ảnh SKU, kiểm soát tồn kho &amp; thao tác
-          trực tiếp tại quầy
-        </p>
-      </div>
-      <div class="pos-head-controls">
-        <button type="button" class="pos-btn" @click="openCsvModal">
-          ↑ Import / Edit CSV
-        </button>
-        <button type="button" class="pos-btn" @click="resetFilters">
-          Đặt lại bộ lọc
-        </button>
-        <button type="button" class="pos-btn pos-btn--primary" @click="edit()">
-          + Thêm sản phẩm mới
-        </button>
-      </div>
-    </div>
 
     <!-- URGENT ALERT BAR -->
     <PosAlertBar v-if="urgentCount > 0" tone="coral">
@@ -1014,33 +1015,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.pos-head-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.pos-head-row h1 {
-  margin: 0;
-  font-size: var(--fs-2xl);
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  color: var(--text-ink);
-}
-.pos-head-row p {
-  margin: 2px 0 0;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-dim);
-}
-.pos-head-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .pos-alert-bar {
   background: rgba(255, 107, 87, 0.09);
   border-top: 2px dashed var(--line-coral);

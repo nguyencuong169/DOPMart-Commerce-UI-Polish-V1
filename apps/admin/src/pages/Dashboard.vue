@@ -13,6 +13,7 @@ import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
+import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { ProductSkuItem } from "../types/admin";
 
 const route = useRoute();
@@ -60,9 +61,25 @@ const periodLabels = ref<Record<PeriodKey, string>>({
 
 const periods: PeriodKey[] = ["today", "week", "month"];
 
-function setPeriod(period: PeriodKey): void {
-  activePeriod.value = period;
+function setPeriod(period: string): void {
+  activePeriod.value = period as PeriodKey;
 }
+
+// Provide header actions for AdminShell
+provideHeaderActions([
+  {
+    type: 'period-group',
+    periods: periods.map(p => ({ label: periodLabels.value[p], value: p })),
+    activeValue: activePeriod.value,
+    onChange: setPeriod
+  },
+  {
+    type: 'button',
+    label: `+ Nhập kho ${urgentSkuCount.value} mã`,
+    variant: 'primary',
+    onClick: () => {}
+  }
+]);
 
 onMounted(async () => {
   loading.value = true;
@@ -203,34 +220,6 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   <div class="dashboard-page">
     <PosSkeleton v-if="loading" :lines="3" :blocks="2" />
     <PosError v-if="error" :message="error" tone="coral" />
-    <!-- TIÊU ĐỀ & BỘ LỌC KỲ -->
-    <div class="pos-head-row">
-      <div>
-        <h1>DOP Mart • Bảng điều khiển POS</h1>
-        <p>
-          Quản trị viên: <b>{{ staff?.name || "Cường" }}</b> — Vận hành cửa hàng
-          tiện lợi &amp; ăn vặt ngày 02/12/2026
-        </p>
-      </div>
-      <div class="pos-head-actions">
-        <div class="pos-period-group">
-          <button
-            v-for="period in periods"
-            :key="period"
-            type="button"
-            class="pos-period-btn"
-            :class="{ active: activePeriod === period }"
-            :data-period="period"
-            @click="setPeriod(period)"
-          >
-            {{ periodLabels[period] }}
-          </button>
-        </div>
-        <PosButton tone="primary" @click="null">
-          <span>+ Nhập kho {{ urgentSkuCount }} mã</span>
-        </PosButton>
-      </div>
-    </div>
 
     <!-- THANH CẦN XỬ LÝ NGAY -->
     <PosAlertBar
@@ -976,63 +965,6 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   display: flex;
   flex-direction: column;
   gap: 18px;
-}
-
-.pos-head-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.pos-head-row h1 {
-  margin: 0;
-  font-size: var(--fs-2xl);
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  color: var(--text-ink);
-}
-
-.pos-head-row p {
-  margin: 2px 0 0;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-sub);
-}
-
-.pos-head-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.pos-period-group {
-  display: inline-flex;
-  background: var(--surface-pos);
-  border: 1.5px dashed var(--line-bright);
-  border-radius: 9px;
-  padding: 3px;
-  gap: 3px;
-}
-
-.pos-period-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-sub);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  padding: 6px 11px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.pos-period-btn.active {
-  background: var(--neon);
-  color: #07100a;
-  font-weight: 800;
 }
 
 .pos-kpis {

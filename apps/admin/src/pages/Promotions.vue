@@ -13,6 +13,7 @@ import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useToast } from "../composables/useToast";
+import { provideHeaderActions } from "../composables/useHeaderActions";
 import type {
   ProductStatusFilter,
   ProductSortMode,
@@ -867,21 +868,14 @@ async function loadPromotions() {
   }
 }
 
+// Provide header actions for AdminShell
+provideHeaderActions([]);
+
 onMounted(() => {
   loadPromotions();
 });
 </script>
 <template>
-    <!-- PAGE HEADER -->
-    <div class="pos-head-row">
-      <div>
-        <h1>DOP Mart • Khuyến mãi & Gói Combo</h1>
-        <p>
-          Quản lý mã lễ hội, thành viên mới &amp; đóng gói Combo giảm giá từng
-          món <b>POS_01 (80MM)</b>
-        </p>
-      </div>
-    </div>
 
     <!-- MODULE SWITCHER -->
     <div class="module-switch-bar">
@@ -1488,27 +1482,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.pos-head-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.pos-head-row h1 {
-  margin: 0;
-  font-size: var(--fs-2xl);
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  color: var(--text-ink);
-}
-.pos-head-row p {
-  margin: 2px 0 0;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-dim);
-}
-
 .module-switch-bar {
   display: flex;
   align-items: center;
