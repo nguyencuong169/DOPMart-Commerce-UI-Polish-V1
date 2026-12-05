@@ -119,21 +119,19 @@ onUnmounted(() => {
           </div>
           <div class="campaign-art" :key="slide.id + '-art'" aria-hidden="true">
             <div class="campaign-glow"></div>
-            <div class="campaign-art-text">{{ slide.artwork }}</div>
+            
             <img class="campaign-burst campaign-burst--chips" :src="chipBurst" alt="" decoding="async" />
             <img v-if="slide.id === 'break'" class="campaign-burst campaign-burst--ice" :src="iceBurst" alt="" decoding="async" />
             <div class="campaign-pack-stage">
               <img v-for="(image, i) in visuals[slide.id]" :key="image" :src="image" :class="['campaign-pack', 'campaign-pack--' + i]" alt="" decoding="async" :fetchpriority="index === 0 ? 'high' : 'auto'" />
             </div>
-            <div class="campaign-art-footer">
-              <span>THE DOP MART CLUB</span><span>SNACK EDITION / 0{{ index + 1 }}</span>
-            </div>
+            
           </div>
         </div>
         <div class="campaign-navigation">
           <div class="campaign-tabs" role="group" aria-label="Chọn thông điệp">
             <button v-for="(item, i) in HERO_SLIDES" :key="item.id" type="button" class="campaign-tab" :class="{ 'is-active': i === index }" :aria-label="'Slide ' + (i + 1) + ': ' + item.label" :aria-pressed="i === index" @click="select(i)">
-              <span class="campaign-tab-index">0{{ i + 1 }}</span><span class="campaign-tab-label">{{ item.label }}</span>
+              <span class="campaign-dot" aria-hidden="true"></span>
             </button>
           </div>
           <div class="campaign-controls" role="group" aria-label="Điều khiển banner">
@@ -393,4 +391,25 @@ onUnmounted(() => {
   .campaign-pack, .campaign-burst { animation: none; }
   .campaign-hero button { transition: none; }
 }
+
+.campaign-shell { position: relative; }
+.campaign-banner { grid-template-columns: minmax(0,46%) minmax(0,54%); }
+.campaign-copy { padding-left: clamp(22px,5vw,96px); container-type: inline-size; }
+.campaign-title { font-size: clamp(24px, 12cqi, 76px); }
+.campaign-title span { white-space: nowrap; }
+.campaign-navigation { position:absolute; bottom:12px; right:clamp(12px,3vw,48px); z-index:8; margin:0; padding:0; gap:8px; }
+.campaign-tabs { flex:none; gap:0; }
+.campaign-tab, .campaign-tab.is-active { background:transparent; border:0; min-width:30px; padding:0; justify-content:center; }
+.campaign-dot { width:9px; height:9px; border-radius:50%; background:#ffffff66; }
+.is-active .campaign-dot { background:white; }
+.campaign-controls button { color:white; background:#0002; border-color:#ffffff55; }
+.campaign-controls button:hover { background:#0005; }
+.campaign-pack-stage::before { content:""; position:absolute; left:10%; right:8%; bottom:0; height:12%; background:radial-gradient(ellipse,#00112699,transparent 70%); filter:blur(8px); animation:shadow-pulse 4s ease-in-out infinite; }
+.campaign-pack { animation:float-pack 4s ease-in-out infinite; }
+.campaign-burst { animation:float-burst 7s ease-in-out infinite; }
+@keyframes float-pack { 0%,100% { translate:0 0; } 50% { translate:0 -12px; } }
+@keyframes float-burst { 0%,100% { scale:1; rotate:-2deg; } 50% { scale:1.04; rotate:2deg; } }
+@keyframes shadow-pulse { 0%,100% { scale:1; opacity:.85; } 50% { scale:.9; opacity:.55; } }
+@media(max-width:767px) { .campaign-banner { grid-template-columns:1fr; padding-bottom:48px; } .campaign-copy { padding:22px 20px 8px; } .campaign-title { font-size:clamp(24px,11cqi,54px); } .campaign-navigation { bottom:5px; right:12px; } }
+@media(prefers-reduced-motion:reduce) { .campaign-pack,.campaign-burst,.campaign-pack-stage::before { animation:none; } }
 </style>
