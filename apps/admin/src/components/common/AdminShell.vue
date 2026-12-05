@@ -22,13 +22,17 @@ const props = withDefaults(
     terminalCode?: string;
     cashierName?: string;
     cashierRole?: string;
+    pageTitle?: string;
+    pageSubtitle?: string;
   }>(),
   {
-    searchPlaceholder: 'Tìm mã đơn #DM, sản phẩm, khách hàng...',
+    searchPlaceholder: 'Tìm mã #DM, khách hàng, sản phẩm & tồn kho…',
     searchValue: '',
-    terminalCode: 'POS_01 // ADMIN',
+    terminalCode: 'POS_01 // 80MM',
     cashierName: 'Cường',
-    cashierRole: 'ADMIN_01'
+    cashierRole: 'ADMIN_01',
+    pageTitle: '',
+    pageSubtitle: ''
   }
 );
 
@@ -212,6 +216,10 @@ async function confirmLogout() {
     <div class="pos-main">
       <header class="pos-topbar">
         <div class="pos-topbar-left">
+          <h1 class="pos-page-title">{{ pageTitle }}</h1>
+          <p v-if="pageSubtitle" class="pos-page-subtitle">{{ pageSubtitle }}</p>
+        </div>
+        <div class="pos-topbar-center">
           <div class="pos-search-box">
             <input
               ref="searchInputRef"
@@ -224,13 +232,22 @@ async function confirmLogout() {
             <span class="pos-kbd mono">/</span>
           </div>
         </div>
-
         <div class="pos-topbar-right">
-          <slot name="topbar-actions">
-            <button type="button" class="pos-action-primary" @click="emit('quickAction')">
-              + Tạo đơn POS
-            </button>
-          </slot>
+          <!-- Route-specific header actions (Orders: filters + actions) -->
+          <div v-if="route.path === '/orders'" class="pos-header-actions">
+            <button type="button" class="pos-chip pos-chip--filter">Hôm nay</button>
+            <button type="button" class="pos-chip pos-chip--filter">7 ngày</button>
+            <button type="button" class="pos-chip pos-chip--filter">Tháng 12</button>
+            <button type="button" class="pos-chip pos-chip--action">Đuyệt nhánh</button>
+            <button type="button" class="pos-action-primary">+ Tạo đơn POS</button>
+          </div>
+          <div v-else>
+            <slot name="topbar-actions">
+              <button type="button" class="pos-action-primary" @click="emit('quickAction')">
+                + Tạo đơn POS
+              </button>
+            </slot>
+          </div>
         </div>
       </header>
 
@@ -599,15 +616,15 @@ async function confirmLogout() {
   bottom: 0;
   left: 50%;
   transform: translatex(-50%) translatey(10px);
-  width: 160px;
+  width: 170px;
   background: var(--surface-pos);
   border: 1.5px dashed var(--line-bright);
-  border-radius: 9px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
   z-index: var(--z-overlay);
   overflow: hidden;
   margin-bottom: 10px;
-  animation: posMenuFade 0.14s ease-out both;
+  animation: posMenuFade 0.16s ease-out both;
 }
 @keyframes posMenuFade {
   from { opacity: 0; transform: translatex(-50%) translatey(18px); }
@@ -615,26 +632,30 @@ async function confirmLogout() {
 }
 .pos-user-menu-item {
   width: 100%;
-  padding: 9px 12px;
+  padding: 10px 14px;
   border: none;
   background: transparent;
   color: var(--text-sub);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
   cursor: pointer;
   text-align: left;
   display: flex;
   align-items: center;
-  gap: 8px;
-  transition: background 0.12s ease, color 0.12s ease;
+  gap: 10px;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 .pos-user-menu-item:hover {
-  background: var(--surface-pill);
+  background: var(--surface-elev);
   color: var(--coral);
+  border-left: 3px solid var(--coral);
+  padding-left: 11px;
 }
 .pos-user-menu-icon {
-  opacity: 0.8;
+  font-size: var(--fs-xs);
+  opacity: 0.7;
+  flex-shrink: 0;
 }
 
 .pos-main {
@@ -653,18 +674,45 @@ async function confirmLogout() {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 .pos-topbar-left {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 260px;
-  max-width: 520px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.pos-page-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  color: var(--text-ink);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pos-page-subtitle {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pos-topbar-center {
+  flex: 1 1 300px;
+  max-width: 560px;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
 }
 .pos-search-box {
   position: relative;
-  flex: 1 1 auto;
+  width: 100%;
 }
 .pos-search {
   width: 100%;
@@ -697,6 +745,7 @@ async function confirmLogout() {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 .pos-action-primary {
   padding: 8px 13px;
@@ -708,6 +757,46 @@ async function confirmLogout() {
   font-size: var(--fs-xs);
   font-weight: 800;
   cursor: pointer;
+}
+
+/* Header filter/action chips (Orders page) */
+.pos-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.pos-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1.5px solid var(--line-crisp);
+  background: transparent;
+  color: var(--text-sub);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.pos-chip:hover {
+  background: var(--surface-pill);
+  color: var(--text-ink);
+  border-color: var(--line-bright);
+}
+.pos-chip--filter.pos-chip--active,
+.pos-chip--action {
+  background: var(--neon-soft);
+  color: var(--neon);
+  border-color: var(--line-neon-border);
+}
+.pos-chip--action:hover {
+  background: var(--neon);
+  color: #07110A;
 }
 .pos-content {
   padding: 18px 22px 44px;

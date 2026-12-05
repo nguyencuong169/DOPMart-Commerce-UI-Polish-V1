@@ -9,6 +9,17 @@ const { toastState } = useToast();
 
 const isLogin = computed(() => route.path === '/login');
 
+const pageSubtitle = computed(() => {
+  const subtitles: Record<string, string> = {
+    '/orders': 'Duyệt đơn giao nhanh & in biên lai tại POS_01 (80MM)',
+    '/products': 'Quản lý sản phẩm & tồn kho tại quầy',
+    '/customers': 'Danh sách khách hàng & lịch sử mua hàng',
+    '/reports': 'Báo cáo doanh thu & hiệu suất bán hàng',
+    '/': 'Tổng quan hoạt động trạm POS hôm nay',
+  };
+  return subtitles[route.path] || '';
+});
+
 const navItems = [
   { key: '/', label: 'Tổng quan', to: '/' },
   { key: '/products', label: 'Sản phẩm & Kho', to: '/products' },
@@ -31,6 +42,8 @@ const navItems = [
     terminal-code="POS_01 // 80MM"
     cashier-name="Cường"
     cashier-role="ADMIN_01"
+    :page-title="String(route.meta?.title || '')"
+    :page-subtitle="pageSubtitle"
   >
     <template #topbar-actions>
       <span class="pos-status-chip">
