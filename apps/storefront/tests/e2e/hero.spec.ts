@@ -7,8 +7,8 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
 
   const slides = [
     { name: 'Slide 1: Chào DOP Mart', cta: 'Khám phá DOP Mart', url: '/products' },
-    { name: 'Slide 2: Tiêu chí DOP', cta: 'Khám phá ưu đãi', url: '/deals' },
-    { name: 'Slide 3: Giờ nghỉ cùng DOP', cta: 'Khám phá combo', url: '/products' },
+    { name: 'Slide 2: Tiêu chí DOP', cta: 'Khám phá mì ly', url: '/products' },
+    { name: 'Slide 3: Giờ nghỉ cùng DOP', cta: 'Khám phá đồ uống', url: '/products' },
   ];
   for (const item of slides) {
     await page.goto('/');
@@ -24,14 +24,14 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
     const banner = await hero.locator('.campaign-banner').boundingBox();
     expect(banner?.x).toBeCloseTo(0, 0);
     expect(banner?.width).toBeCloseTo(page.viewportSize()!.width, 0);
-    await expect(hero.locator('.campaign-burst--chips')).toBeVisible();
-    if (item.cta === 'Khám phá combo') await expect(hero.locator('.campaign-burst--ice')).toBeVisible();
+    await expect(hero.locator('.campaign-burst')).toBeVisible();
+    if (item.cta === 'Khám phá đồ uống') await expect(hero.locator('.campaign-burst--ice')).toBeVisible();
 
     await hero.getByRole('button', { name: item.cta, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(item.url + '$'));
-    if (item.cta === 'Khám phá combo') {
+    if (item.cta === 'Khám phá đồ uống') {
       await expect(page.locator('#catalog-view .product-card').first()).toBeVisible();
-      await expect(page.locator('#catalog-view .product-card')).toHaveCount(4);
+
     }
   }
   expect(errors).toEqual([]);
@@ -47,3 +47,22 @@ test('carousel arrows wrap and reduced motion disables autoplay initially', asyn
   await hero.getByRole('button', { name: 'Slide sau', exact: true }).click();
   await expect(hero.getByRole('button', { name: 'Slide 1: Chào DOP Mart', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+for (const width of [320,360,390,430,768,1024,1280,1440,1920]) {
+ test('hero layout at '+width, async ({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/');
+ const hero=page.locator('#hero-section');
+ for(let i=0;i<3;i++){
+ await hero.locator('.campaign-tab').nth(i).click();
+ await expect(hero.locator('.campaign-art-text')).toHaveCount(0);
+ await expect(hero.locator('.campaign-tab-index')).toHaveCount(0);
+ const fits=await hero.locator('.campaign-title span').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1));
+ expect(fits).toBe(true);
+ const nav=await hero.locator('.campaign-navigation').boundingBox();
+ const banner=await hero.locator('.campaign-banner').boundingBox();
+ expect(nav!.y+nav!.height).toBeLessThanOrEqual(banner!.y+banner!.height+1);
+ }
+ });
+}
