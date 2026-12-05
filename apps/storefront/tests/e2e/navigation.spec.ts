@@ -1,21 +1,45 @@
 import { test, expect } from '@playwright/test';
 
-test('homepage discovery navigation scrolls away while only utility header remains sticky', async ({ page }) => {
+test('homepage has one category navigation and a campaign-colored masthead that becomes sticky on scroll', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
+  const layout = page.locator('.storefront-layout');
   const header = page.locator('.commerce-header');
-  const menu = page.locator('.commerce-discovery');
-  await expect(header).toBeVisible();
-  await expect(header.locator('.commerce-menu')).toHaveCount(0);
-  if (page.viewportSize()!.width >= 960) {
-    await expect(menu).toBeVisible();
-    await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
-    await expect.poll(async () => (await menu.boundingBox())!.y + (await menu.boundingBox())!.height).toBeLessThanOrEqual(0);
-    await expect.poll(async () => Math.abs((await header.boundingBox())!.y)).toBeLessThanOrEqual(1);
-    expect((await header.boundingBox())!.height).toBeLessThan(70);
-  } else {
-    await expect(menu).toBeHidden();
+  const strip = page.locator('.top-strip');
+  const hero = page.locator('#hero-section');
+  await expect(header).toHaveCount(1);
+  await expect(page.locator('.commerce-discovery, .commerce-menu')).toHaveCount(0);
+  await expect(page.locator('#categories-bar')).toBeVisible();
+  const colors: string[] = [];
+  for (const [index, theme] of ['brand', 'value', 'break'].entries()) {
+    await hero.locator('.campaign-tab').nth(index).click();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(layout).toHaveAttribute('data-home-theme', theme);
+    await expect(layout).toHaveAttribute('data-header-mode', 'campaign');
+    await expect(header).toBeVisible();
+    const background = await header.evaluate(el => getComputedStyle(el).backgroundImage);
+    colors.push(background);
+    expect(background).toContain('linear-gradient');
+    expect(await strip.evaluate(el => getComputedStyle(el).backgroundImage)).toBe(background);
+    expect(await hero.locator('.campaign-banner').evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toBe(background);
+    const headerBox = (await header.boundingBox())!;
+    const heroBox = (await hero.boundingBox())!;
+    expect(Math.abs(heroBox.y - (headerBox.y + headerBox.height))).toBeLessThanOrEqual(1);
   }
+  expect(new Set(colors).size).toBe(3);
+  await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
+  await expect(layout).toHaveAttribute('data-header-mode', 'standard');
+  await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect.poll(async () => Math.abs((await header.boundingBox())!.y)).toBeLessThanOrEqual(1);
+  await expect.poll(async () => (await strip.boundingBox())!.y + (await strip.boundingBox())!.height).toBeLessThanOrEqual(0);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(layout).toHaveAttribute('data-header-mode', 'campaign');
+  await header.getByRole('searchbox', { name: 'Tìm sản phẩm' }).fill('Coca');
+  await header.getByRole('button', { name: 'Tìm', exact: true }).click();
+  await expect(page).toHaveURL(/products\?q=Coca/);
+  await expect(layout).not.toHaveAttribute('data-home-theme', /.+/);
+  await expect(layout).toHaveAttribute('data-header-mode', 'standard');
+  await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
 
 test('catalog presents one category navigation, with compact filters on mobile', async ({ page }) => {

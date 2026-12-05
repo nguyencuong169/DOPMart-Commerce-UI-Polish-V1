@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { HERO_SLIDES } from '../../data/homeData';
+import { activeHeroTheme } from '../../stores/home';
 import { actions } from '../../runtime/storefront';
 import { catalog, resetCatalog } from '../../stores/catalog';
 import { createHeroAutoplay } from '../../utils/heroAutoplay';
@@ -17,6 +18,7 @@ defineProps<{ loading?: boolean }>();
 const index = ref(0);
 const paused = ref(false);
 const slide = computed(() => HERO_SLIDES[index.value]!);
+watch(() => slide.value.id, theme => { activeHeroTheme.value = theme; }, { immediate: true, flush: 'sync' });
 // Positions are relative to the art stage, never to the viewport.
 const snackPieces = [
   { sprite: 0, x: 3, y: 20, size: 13, tilt: -22, duration: 4.1, delay: -1.0 },
@@ -98,6 +100,7 @@ onMounted(() => {
 });
 onUnmounted(() => {
   stopTimer();
+  activeHeroTheme.value = 'brand';
   reduceMotion?.removeEventListener('change', motionPreferenceChanged);
   document.removeEventListener('visibilitychange', startTimer);
 });
@@ -118,11 +121,9 @@ onUnmounted(() => {
       <template v-else>
         <div class="campaign-banner" :data-theme="slide.id" role="group" aria-roledescription="slide" :aria-label="(index + 1) + ' / ' + HERO_SLIDES.length">
           <div class="campaign-copy" :key="slide.id" :aria-live="paused ? 'polite' : 'off'">
-            <header class="campaign-header">
-              <span class="campaign-mark">DOP<span>Mart</span></span>
-              <span class="campaign-header-divider" aria-hidden="true"></span>
-              <span class="campaign-series">For office<br />For you.</span>
-            </header>
+            <div class="campaign-header">
+              <span class="campaign-series">For office. For you.</span>
+            </div>
             <div class="campaign-message">
               <p class="campaign-eyebrow">{{ slide.eyebrow }}</p>
               <h1 class="campaign-title" :aria-label="slide.id === 'brand' ? 'Small Money – Big Happy' : undefined">
@@ -234,6 +235,17 @@ onUnmounted(() => {
 .campaign-banner[data-theme="break"] {
   background: linear-gradient(112deg, var(--campaign-deep) 0%, #c34c0a 35%, var(--campaign-mid) 69%, #ffb62a 100%);
 }
+.campaign-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(72px, 13vw, 150px);
+  background-image: var(--campaign-masthead-gradient, none);
+  mask-image: linear-gradient(to bottom, #000, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+  pointer-events: none;
+  z-index: -1;
+}
 .campaign-copy {
   min-width: 0;
   padding: 12px 0 8px;
@@ -246,17 +258,6 @@ onUnmounted(() => {
   z-index: 4;
 }
 .campaign-header { display: flex; align-items: center; gap: 14px; }
-.campaign-mark {
-  font-family: 'Be Vietnam Pro', 'Inter', sans-serif;
-  color: #fff;
-  font-size: 31px;
-  font-weight: 900;
-  letter-spacing: -.085em;
-  line-height: .95;
-  white-space: nowrap;
-}
-.campaign-mark span { font-size: .72em; color: var(--campaign-accent); letter-spacing: -.08em; }
-.campaign-header-divider { height: 28px; width: 1px; background: #ffffff55; }
 .campaign-series { font-size: 10px; font-weight: 700; line-height: 1.16; letter-spacing: .09em; text-transform: uppercase; color: var(--campaign-muted); }
 .campaign-eyebrow { font-size: 10px; font-weight: 800; letter-spacing: .15em; margin-bottom: 16px; color: var(--campaign-accent); }
 .campaign-title {
@@ -534,9 +535,7 @@ onUnmounted(() => {
     background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%);
   }
   .campaign-copy { padding: 0 4px; gap: 12px; }
-  .campaign-mark { font-size: 25px; }
   .campaign-series { font-size: 9px; }
-  .campaign-header-divider { height: 23px; }
   .campaign-eyebrow { font-size: 9px; margin-bottom: 8px; }
   .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }
   .campaign-description { font-size: 13px; line-height: 1.5; margin: 10px 0 12px; min-height: 3em; max-width: 48ch; }

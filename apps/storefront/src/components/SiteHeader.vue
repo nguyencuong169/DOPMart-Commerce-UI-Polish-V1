@@ -3,15 +3,12 @@ import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Search, Menu, Heart, UserRound, ShoppingCart, LayoutGrid, X } from '@lucide/vue';
 import { cartCount, wishlistCount } from '../stores/commerce';
-import { categories, products } from '../stores/catalog';
-import { CATEGORIES } from '../data/mockData';
+import { products } from '../stores/catalog';
 import { actions } from '../runtime/storefront';
 const route=useRoute(), router=useRouter();
 const query=ref(''), focused=ref(false);
-const isHome=computed(()=>route.name==='storefront');
 const showShopShortcut=computed(()=>!['storefront','catalog'].includes(String(route.name)));
 watch(()=>route.fullPath,()=>{query.value=typeof route.query.q==='string'?route.query.q:'';focused.value=false;},{immediate:true});
-const list=computed(()=>categories.length?categories:CATEGORIES);
 const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 const suggestions=computed(()=>query.value.trim()?products.filter(p=>normalize(p.name+' '+p.brand).includes(normalize(query.value.trim()))).slice(0,5):[]);
 function search(){focused.value=false;void router.push({name:'catalog',query:query.value.trim()?{q:query.value.trim()}: {}});}
@@ -39,13 +36,4 @@ function select(id:string){focused.value=false;actions.openDetail(id);}
     </div>
   </div>
 </header>
-<!-- The discovery menu belongs to the homepage document flow, never to the sticky bar. -->
-<div v-if="isHome" class="commerce-discovery">
-  <nav class="commerce-menu container" aria-label="Khám phá cửa hàng">
-    <RouterLink class="commerce-menu-trigger" to="/products"><LayoutGrid :size="18" aria-hidden="true"/> Tất cả sản phẩm</RouterLink>
-    <RouterLink v-for="c in list.filter(x=>['snacks','noodles','drinks','candy','combo'].includes(x.id))" :key="c.id" :to="{name:'catalog',query:{category:c.id}}">{{c.name}}</RouterLink>
-    <RouterLink class="menu-deals" to="/deals">Ưu đãi</RouterLink>
-    <button class="menu-about" @click="actions.openStorefrontSection('about-dop')">Về DOP Mart</button>
-  </nav>
-</div>
 </template>

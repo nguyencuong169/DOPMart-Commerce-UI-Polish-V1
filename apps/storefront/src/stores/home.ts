@@ -1,8 +1,11 @@
 import { defineStore } from 'pinia';
 import { reactive, computed, ref } from 'vue';
 import { catalogService } from '../services/catalog';
-import { PANTRY_RITUALS } from '../data/homeData';
+import { PANTRY_RITUALS, HERO_SLIDES } from '../data/homeData';
 import type { Product } from '../types';
+
+// The masthead follows the carousel without duplicating any header controls.
+export const activeHeroTheme = ref<(typeof HERO_SLIDES)[number]['id']>('brand');
 
 export const homeState = reactive<{ category: string | null; ritual: string | null; query: string }>({ category: null, ritual: null, query: '' });
 
