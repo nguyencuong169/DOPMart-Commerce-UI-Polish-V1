@@ -431,4 +431,24 @@ onUnmounted(() => {
 .campaign-pack-stage { bottom:15%; }
 .campaign-title { font-size:clamp(20px,11cqi,76px); }
 @media(max-width:767px){ .campaign-title { font-size:clamp(20px,11cqi,54px); } }
+
+/* Campaign art direction: studio lighting, warm stage and dimensional typography. */
+#hero-section.campaign-hero[data-theme="brand"] { --campaign-deep:#78090e; --campaign-mid:#c51019; --campaign-light:#ff922e; --campaign-accent:#ffdc49; --campaign-muted:#fff5e8; }
+.campaign-banner { background:radial-gradient(ellipse at 74% 85%,var(--campaign-light),transparent 37%),linear-gradient(115deg,var(--campaign-deep) 12%,var(--campaign-mid) 75%,var(--campaign-deep)); }
+.campaign-banner::before { background:linear-gradient(165deg,transparent 65%,#ffffff18 76%,transparent 90%); mask-image:none; opacity:1; }
+.campaign-title { font-style:italic; letter-spacing:-.055em; text-shadow:0 3px 0 #0004,0 8px 22px #0005; }
+.campaign-accent { text-shadow:0 3px 0 #8c3700,0 8px 20px #0004; }
+.campaign-cta { border:2px solid #fff; border-radius:999px; background:#e51020; box-shadow:0 6px 0 #760b17,0 14px 24px #0004; }
+.campaign-art::after { content:""; position:absolute; inset:75% 0 0; background:linear-gradient(180deg,transparent,#ffffff15 50%,transparent); transform:skewY(-5deg); z-index:0; }
+.campaign-glow { background:radial-gradient(ellipse at 52% 72%,#fff8 0,transparent 55%); }
+.campaign-pack { filter:drop-shadow(4px 12px 7px #0005) drop-shadow(12px 24px 16px #0004); }
+.campaign-pack-stage::before { height:17%; bottom:-3%; background:radial-gradient(ellipse,#23050bcc 0%,#23050b55 38%,transparent 72%); }
+.campaign-pack--0 { animation-duration:4.7s; }
+.campaign-pack--1 { animation-duration:5.3s; animation-delay:-1.4s; }
+.campaign-pack--2 { animation-duration:4.2s; animation-delay:-2.2s; }
+.campaign-burst { filter:drop-shadow(0 9px 8px #0004); }
+.campaign-navigation { gap:4px; }
+.campaign-controls button { background:#0003; border:1px solid #fff9; }
+.campaign-tab { min-width:24px; }
+@media(max-width:767px){ .campaign-banner { background:radial-gradient(ellipse at 50% 78%,var(--campaign-light),transparent 42%),linear-gradient(160deg,var(--campaign-deep),var(--campaign-mid)); } .campaign-title { font-style:italic; } }
 </style>
