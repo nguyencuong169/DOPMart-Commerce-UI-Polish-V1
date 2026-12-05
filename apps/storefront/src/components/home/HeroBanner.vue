@@ -5,7 +5,7 @@ import { actions } from '../../runtime/storefront';
 import { catalog, resetCatalog } from '../../stores/catalog';
 import { createHeroAutoplay } from '../../utils/heroAutoplay';
 import snackArtwork from '../../assets/banner/premium-snack.webp';
-import noodlesArtwork from '../../assets/banner/premium-noodles-v3.webp';
+import noodlesArtwork from '../../assets/banner/premium-noodles-v4.webp';
 import drinksArtwork from '../../assets/banner/premium-drinks-v2.webp';
 import ingredientAtlas from '../../assets/banner/premium-ingredient-atlas.webp';
 import iceArc from '../../assets/banner/premium-ice-arc.webp';

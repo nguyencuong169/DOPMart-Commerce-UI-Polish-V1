@@ -36,7 +36,7 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
       if (item.cta === 'Khám phá mì ly') {
         await expect(hero.locator('.campaign-burst--back')).toHaveCount(0);
         await expect(hero.locator('.campaign-burst--front')).toHaveCount(0);
-        await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-v3/);
+        await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-v4/);
         await expect(hero.locator('.campaign-pack')).toHaveCSS('z-index', '3');
       }
     }
@@ -89,7 +89,7 @@ for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
  await expect(hero.locator('.campaign-philosophy')).toBeVisible();
  const pack=await hero.locator('.campaign-pack').boundingBox();
  if (i === 1) {
-   await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-v3/);
+   await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-v4/);
    await expect(hero.locator('.campaign-burst')).toHaveCount(0);
    await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-name', 'none');
  }
