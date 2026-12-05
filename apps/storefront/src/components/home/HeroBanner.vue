@@ -5,8 +5,8 @@ import { actions } from '../../runtime/storefront';
 import { catalog, resetCatalog } from '../../stores/catalog';
 import { createHeroAutoplay } from '../../utils/heroAutoplay';
 import snackArtwork from '../../assets/banner/premium-snack.webp';
-import noodlesArtwork from '../../assets/banner/premium-noodles.webp';
-import drinksArtwork from '../../assets/banner/premium-drinks.webp';
+import noodlesArtwork from '../../assets/banner/premium-noodles-v2.webp';
+import drinksArtwork from '../../assets/banner/premium-drinks-v2.webp';
 import ingredientAtlas from '../../assets/banner/premium-ingredient-atlas.webp';
 import noodleRibbon from '../../assets/banner/premium-noodle-ribbon.webp';
 import iceArc from '../../assets/banner/premium-ice-arc.webp';
@@ -35,11 +35,11 @@ const noodlePieces = [
   { sprite: 6, x: 78, y: 78, size: 10, tilt: -22, duration: 4.7, delay: -1.0 },
 ];
 const icePieces = [
-  { sprite: 0, x: 3, y: 18, size: 15, tilt: -17, duration: 5.0, delay: -1.2 },
-  { sprite: 1, x: 75, y: 1, size: 14, tilt: 16, duration: 5.8, delay: -3.0 },
-  { sprite: 2, x: 88, y: 44, size: 12, tilt: -12, duration: 4.8, delay: -2.0 },
-  { sprite: 3, x: 7, y: 71, size: 15, tilt: 19, duration: 5.4, delay: -3.5 },
-  { sprite: 1, x: 76, y: 78, size: 12, tilt: -25, duration: 4.9, delay: -1.8 },
+  { sprite: 0, x: 2, y: 18, size: 12, tilt: -17, duration: 5.0, delay: -1.2 },
+  { sprite: 1, x: 80, y: 0, size: 12, tilt: 16, duration: 5.8, delay: -3.0 },
+  { sprite: 2, x: 90, y: 44, size: 10, tilt: -12, duration: 4.8, delay: -2.0 },
+  { sprite: 3, x: 2, y: 72, size: 12, tilt: 19, duration: 5.4, delay: -3.5 },
+  { sprite: 1, x: 88, y: 78, size: 10, tilt: -25, duration: 4.9, delay: -1.8 },
 ];
 // Positions follow the three cans inside the 4:3 image, not the viewport.
 const condensationDrops = [
@@ -209,9 +209,9 @@ onUnmounted(() => {
 #hero-section.campaign-hero[data-theme="break"] {
   /* Champagne citrus tones contrast with the red, gold and green cans.
      A pale lemon halo keeps the ice bright without tinting the Sprite green. */
-  --campaign-deep: #37382a;
-  --campaign-mid: #79663e;
-  --campaign-light: #f4efcc;
+  --campaign-deep: #30372f;
+  --campaign-mid: #716749;
+  --campaign-light: #edf3dc;
   --campaign-accent: #fff0a3;
   --campaign-muted: #fff8e7;
 }
@@ -367,6 +367,12 @@ onUnmounted(() => {
   height: 108%;
   animation-duration: 8s;
 }
+/* No doubled strands at the base: the upper ring gives way to the lower
+   ribbon behind the product silhouettes. */
+.campaign-burst--back.campaign-burst--value {
+  mask-image: linear-gradient(to bottom, #000 0%, #000 75%, transparent 88%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 75%, transparent 88%);
+}
 /* Position the lower strands beneath the cup silhouettes. Individual
    translate composes with the existing animated transform at every size. */
 .campaign-burst--front {
@@ -380,6 +386,12 @@ onUnmounted(() => {
   width: 110%;
   height: 108%;
   animation-duration: 6s;
+  /* The product artwork already includes a clear splash. Keep this moving
+     arc secondary so it frames, rather than competes with, the three cans. */
+  opacity: .72;
+}
+.campaign-banner[data-theme="break"] .campaign-glow::after {
+  opacity: .48;
 }
 .campaign-floor {
   position: absolute;
