@@ -235,9 +235,11 @@ async function confirmLogout() {
         <div class="pos-topbar-right">
           <!-- Route-specific header actions (Orders: filters + actions) -->
           <div v-if="route.path === '/orders'" class="pos-header-actions">
-            <button type="button" class="pos-chip pos-chip--filter">Hôm nay</button>
-            <button type="button" class="pos-chip pos-chip--filter">7 ngày</button>
-            <button type="button" class="pos-chip pos-chip--filter">Tháng 12</button>
+            <div class="pos-period-group">
+              <button type="button" class="pos-chip pos-chip--filter pos-chip--active">Hôm nay</button>
+              <button type="button" class="pos-chip pos-chip--filter">7 ngày</button>
+              <button type="button" class="pos-chip pos-chip--filter">Tháng 12</button>
+            </div>
             <button type="button" class="pos-chip pos-chip--action">Đuyệt nhánh</button>
             <button type="button" class="pos-action-primary">+ Tạo đơn POS</button>
           </div>
@@ -767,6 +769,17 @@ async function confirmLogout() {
   flex-wrap: wrap;
   min-width: 0;
 }
+
+/* Period group container — single dashed border wrapping all buttons (image 2) */
+.pos-period-group {
+  display: inline-flex;
+  background: var(--surface-pos);
+  border: 1.5px dashed var(--line-bright);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 3px;
+}
+
 .pos-chip {
   display: inline-flex;
   align-items: center;
@@ -790,13 +803,15 @@ async function confirmLogout() {
 }
 .pos-chip--filter.pos-chip--active,
 .pos-chip--action {
-  background: var(--neon-soft);
-  color: var(--neon);
-  border-color: var(--line-neon-border);
+  background: var(--neon);
+  color: #07100A;
+  border-style: solid;
+  border-color: var(--neon);
+  font-weight: 800;
 }
 .pos-chip--action:hover {
-  background: var(--neon);
-  color: #07110A;
+  background: #6ee79b;
+  border-color: #6ee79b;
 }
 .pos-content {
   padding: 18px 22px 44px;
