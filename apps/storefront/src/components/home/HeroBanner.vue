@@ -5,7 +5,7 @@ import { actions } from '../../runtime/storefront';
 import { catalog, resetCatalog } from '../../stores/catalog';
 import { createHeroAutoplay } from '../../utils/heroAutoplay';
 import snackArtwork from '../../assets/banner/premium-snack.webp';
-import noodlesArtwork from '../../assets/banner/premium-noodles-v4.webp';
+import noodlesArtwork from '../../assets/banner/premium-noodles-v5.webp';
 import drinksArtwork from '../../assets/banner/premium-drinks-v2.webp';
 import ingredientAtlas from '../../assets/banner/premium-ingredient-atlas.webp';
 import iceArc from '../../assets/banner/premium-ice-arc.webp';
@@ -25,13 +25,12 @@ const snackPieces = [
   { sprite: 3, x: 5, y: 64, size: 10, tilt: -16, duration: 4.6, delay: -2.4 },
   { sprite: 1, x: 63, y: 81, size: 9, tilt: -30, duration: 5.0, delay: -1.5 },
 ];
+// Keep the animated accents small and outside the primary packshot.
 const noodlePieces = [
-  { sprite: 4, x: 2, y: 15, size: 14, tilt: -15, duration: 5.0, delay: -1.1 },
-  { sprite: 5, x: 28, y: 1, size: 11, tilt: -26, duration: 4.5, delay: -2.3 },
-  { sprite: 6, x: 82, y: 6, size: 12, tilt: 20, duration: 4.2, delay: -1.7 },
-  { sprite: 7, x: 91, y: 48, size: 9, tilt: 15, duration: 4.9, delay: -3.2 },
-  { sprite: 5, x: 2, y: 57, size: 9, tilt: 24, duration: 5.3, delay: -3.9 },
-  { sprite: 6, x: 89, y: 67, size: 8, tilt: -22, duration: 4.7, delay: -1.0 },
+  { sprite: 5, x: 4, y: 19, size: 9, tilt: -20, duration: 5.2, delay: -1.1 },
+  { sprite: 6, x: 83, y: 7, size: 8, tilt: 18, duration: 4.7, delay: -2.3 },
+  { sprite: 7, x: 92, y: 44, size: 6, tilt: 15, duration: 5.3, delay: -3.2 },
+  { sprite: 7, x: 6, y: 68, size: 5, tilt: -26, duration: 5.8, delay: -3.9 },
 ];
 const icePieces = [
   { sprite: 0, x: 2, y: 18, size: 12, tilt: -17, duration: 5.0, delay: -1.2 },
@@ -198,9 +197,9 @@ onUnmounted(() => {
   position: relative;
 }
 #hero-section.campaign-hero[data-theme="value"] {
-  --campaign-deep: #821c17;
-  --campaign-mid: #c93613;
-  --campaign-light: #ff9e32;
+  --campaign-deep: #781e17;
+  --campaign-mid: #c04a1a;
+  --campaign-light: #ffc262;
   --campaign-accent: #ffe393;
   --campaign-muted: #fff0da;
 }
@@ -228,6 +227,10 @@ onUnmounted(() => {
   isolation: isolate;
   color: var(--campaign-copy);
   background: linear-gradient(112deg, var(--campaign-deep) 8%, var(--campaign-mid) 65%, var(--campaign-deep) 125%);
+}
+/* A directional, warm studio stage rather than a flat graphic sunburst. */
+.campaign-banner[data-theme="value"] {
+  background: linear-gradient(112deg, var(--campaign-deep) 2%, #a33215 42%, var(--campaign-mid) 76%, #913015 120%);
 }
 .campaign-banner[data-theme="break"] {
   background: linear-gradient(112deg, var(--campaign-deep) 0%, #c34c0a 35%, var(--campaign-mid) 69%, #ffb62a 100%);
@@ -371,6 +374,10 @@ onUnmounted(() => {
      arc secondary so it frames, rather than competes with, the three cans. */
   opacity: .72;
 }
+/* Keep the light soft and cinematic on the food slide. */
+.campaign-banner[data-theme="value"] .campaign-glow::after {
+  opacity: .22;
+}
 .campaign-banner[data-theme="break"] .campaign-glow::after {
   opacity: .48;
 }
@@ -508,6 +515,9 @@ onUnmounted(() => {
     grid-template-columns: 1fr; border-radius: 0; min-height: 0;
     padding: 18px 16px 54px; gap: 4px;
     background: linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%);
+  }
+  .campaign-banner[data-theme="value"] {
+    background: linear-gradient(165deg, var(--campaign-deep) 0%, #a33215 38%, var(--campaign-mid) 76%, #913015 120%);
   }
   .campaign-banner[data-theme="break"] {
     background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%);
