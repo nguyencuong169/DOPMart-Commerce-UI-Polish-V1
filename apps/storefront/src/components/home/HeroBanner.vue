@@ -235,17 +235,6 @@ onUnmounted(() => {
 .campaign-banner[data-theme="break"] {
   background: linear-gradient(112deg, var(--campaign-deep) 0%, #c34c0a 35%, var(--campaign-mid) 69%, #ffb62a 100%);
 }
-.campaign-banner::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: clamp(72px, 13vw, 150px);
-  background-image: var(--campaign-masthead-gradient, none);
-  mask-image: linear-gradient(to bottom, #000, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
-  pointer-events: none;
-  z-index: -1;
-}
 .campaign-copy {
   min-width: 0;
   padding: 12px 0 8px;
@@ -328,29 +317,10 @@ onUnmounted(() => {
   margin-left: -2%;
 }
 .campaign-glow {
-  /* Overscan the art so the radial stage light fades away on every side
-     before reaching the layer perimeter, even on tall mobile viewports. */
   position: absolute;
   inset: -65% -56%;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse closest-side at 49% 49%,
-    var(--campaign-light) 0%, transparent 94%);
-  background: radial-gradient(ellipse closest-side at 49% 49%,
-    var(--campaign-light) 0%,
-    color-mix(in srgb, var(--campaign-light) 58%, transparent) 28%,
-    color-mix(in srgb, var(--campaign-light) 19%, transparent) 62%,
-    transparent 94%);
-}
-.campaign-glow::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-conic-gradient(from 13deg at 49% 49%,
-    #ffffff29 0deg, #ffffff10 1.15deg, transparent 3.6deg 15deg);
-  mask-image: radial-gradient(ellipse closest-side at 49% 49%, #000 0%, #000 20%, #0009 54%, transparent 94%);
-  -webkit-mask-image: radial-gradient(ellipse closest-side at 49% 49%, #000 0%, #000 20%, #0009 54%, transparent 94%);
-  opacity: .88;
 }
 /* Both effect assets have transparent perimeter padding. Neither is clipped
     against a hard image edge or stretched to fill an arbitrary box. */
@@ -385,9 +355,6 @@ onUnmounted(() => {
   /* The product artwork already includes a clear splash. Keep this moving
      arc secondary so it frames, rather than competes with, the three cans. */
   opacity: .72;
-}
-.campaign-banner[data-theme="break"] .campaign-glow::after {
-  opacity: .48;
 }
 .campaign-floor {
   position: absolute;

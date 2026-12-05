@@ -239,30 +239,87 @@ body{overflow-x:clip}
   #catalog-view .catalog-sort-select{width:clamp(128px,43vw,185px)}
 }
 
-/* V2.2 — the homepage masthead shares the active campaign's color surface.
-   An identical horizontal gradient feathers into the hero stage; all three
-   original artwork layers, animation and CTA behavior remain independent. */
+/* V2.3 — one continuous canvas from the top strip down to the hero floor.
+   The masthead itself is transparent until the header becomes sticky. */
+.storefront-layout[data-home-theme]{
+  position:relative;
+  isolation:isolate;
+}
 .storefront-layout[data-home-theme="brand"]{
-  --campaign-masthead-gradient:linear-gradient(90deg,#78090e 0%,#9b1118 62%,#a91019 100%);
+  --campaign-stage-gradient:linear-gradient(112deg,#78090e 8%,#c51019 65%,#78090e 125%);
   --campaign-masthead-ink:#78090e;
+  --campaign-light:#ff922e;
+  --campaign-ray-opacity:.88;
+  --campaign-top-shade:#25050066;
 }
 .storefront-layout[data-home-theme="value"]{
-  --campaign-masthead-gradient:linear-gradient(90deg,#821c17 0%,#a32d13 62%,#a93416 100%);
+  --campaign-stage-gradient:linear-gradient(112deg,#821c17 8%,#c93613 65%,#821c17 125%);
   --campaign-masthead-ink:#821c17;
+  --campaign-light:#ff9e32;
+  --campaign-ray-opacity:.88;
+  --campaign-top-shade:#300b0070;
 }
 .storefront-layout[data-home-theme="break"]{
-  --campaign-masthead-gradient:linear-gradient(90deg,#8c3008 0%,#9d3d08 62%,#a84808 100%);
+  --campaign-stage-gradient:linear-gradient(112deg,#a73b08 0%,#c34c0a 35%,#f39b13 69%,#ffb62a 100%);
   --campaign-masthead-ink:#8c3008;
+  --campaign-light:#fff0ad;
+  --campaign-ray-opacity:.48;
+  --campaign-top-shade:#361000b0;
 }
+.campaign-surface{
+  position:absolute;
+  inset:0 0 auto;
+  height:calc(var(--commerce-sticky-height) + 32px);
+  background:var(--campaign-stage-gradient);
+  overflow:hidden;
+  z-index:-1;
+  pointer-events:none;
+}
+.campaign-surface-glow{position:absolute;z-index:0;pointer-events:none}
+.campaign-glow,.campaign-surface-glow{
+  background:radial-gradient(ellipse closest-side at 49% 49%,var(--campaign-light) 0%,transparent 94%);
+  background:radial-gradient(ellipse closest-side at 49% 49%,
+    var(--campaign-light) 0%,color-mix(in srgb,var(--campaign-light) 58%,transparent) 28%,
+    color-mix(in srgb,var(--campaign-light) 19%,transparent) 62%,transparent 94%);
+}
+.campaign-glow::after,.campaign-surface-glow::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:repeating-conic-gradient(from 13deg at 49% 49%,#ffffff29 0deg,#ffffff10 1.15deg,transparent 3.6deg 15deg);
+  mask-image:radial-gradient(ellipse closest-side at 49% 49%,#000 0%,#000 20%,#0009 54%,transparent 94%);
+  -webkit-mask-image:radial-gradient(ellipse closest-side at 49% 49%,#000 0%,#000 20%,#0009 54%,transparent 94%);
+  opacity:var(--campaign-ray-opacity,.88);
+}
+/* A soft continuous falloff, not an extra masthead panel, keeps controls legible. */
+.campaign-surface::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(to bottom,var(--campaign-top-shade) 0,var(--campaign-top-shade) 70px,transparent 290px);
+  pointer-events:none;
+}
+.storefront-layout[data-surface-ready="true"] #hero-section .campaign-banner{background:transparent}
+.storefront-layout[data-surface-ready="true"] #hero-section .campaign-glow{visibility:hidden}
 .storefront-layout[data-home-theme] .top-strip{
-  background:var(--campaign-masthead-gradient);color:#fff;
-  border-bottom:1px solid #ffffff20;
+  background:transparent;
+  color:#fff;
+  border:0;
+  box-shadow:none;
 }
 .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header{
-  background:var(--campaign-masthead-gradient);
+  background:transparent;
   color:#fff;
   border-color:transparent;
   box-shadow:none;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+@media(max-width:767px){
+  .storefront-layout[data-home-theme="brand"]{--campaign-stage-gradient:linear-gradient(165deg,#78090e 7%,#c51019 72%,#78090e 125%)}
+  .storefront-layout[data-home-theme="value"]{--campaign-stage-gradient:linear-gradient(165deg,#821c17 7%,#c93613 72%,#821c17 125%)}
+  .storefront-layout[data-home-theme="break"]{--campaign-stage-gradient:linear-gradient(165deg,#a73b08 0%,#bb480a 34%,#f39b13 73%,#ffb62a 100%)}
+  .campaign-surface::after{background:linear-gradient(to bottom,var(--campaign-top-shade) 0,var(--campaign-top-shade) 105px,transparent 310px)}
 }
 .storefront-layout[data-header-mode="campaign"] .commerce-header .brand-dop{background:#fff;color:var(--campaign-masthead-ink)}
 .storefront-layout[data-header-mode="campaign"] .commerce-header .brand-mart,

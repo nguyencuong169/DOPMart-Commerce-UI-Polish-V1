@@ -17,11 +17,26 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     await expect(layout).toHaveAttribute('data-home-theme', theme);
     await expect(layout).toHaveAttribute('data-header-mode', 'campaign');
     await expect(header).toBeVisible();
-    const background = await header.evaluate(el => getComputedStyle(el).backgroundImage);
+    await expect(layout).toHaveAttribute('data-surface-ready', 'true');
+    const surface = page.locator('.campaign-surface');
+    await expect(surface).toHaveCount(1);
+    const background = await surface.evaluate(el => getComputedStyle(el).backgroundImage);
     colors.push(background);
     expect(background).toContain('linear-gradient');
-    expect(await strip.evaluate(el => getComputedStyle(el).backgroundImage)).toBe(background);
-    expect(await hero.locator('.campaign-banner').evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toBe(background);
+    for (const el of [strip, header, hero.locator('.campaign-banner')]) {
+      await expect(el).toHaveCSS('background-image', 'none');
+      await expect(el).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    }
+    await expect(strip).toHaveCSS('border-bottom-width', '0px');
+    await expect(header).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
+    await expect(header).toHaveCSS('box-shadow', 'none');
+    const surfaceBox = (await surface.boundingBox())!;
+    const heroEnd = (await hero.boundingBox())!;
+    expect(Math.abs(surfaceBox.y - (await strip.boundingBox())!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(surfaceBox.y + surfaceBox.height - heroEnd.y - heroEnd.height)).toBeLessThanOrEqual(1);
+    const stageGlow = (await hero.locator('.campaign-glow').boundingBox())!;
+    const sharedGlow = (await surface.locator('.campaign-surface-glow').boundingBox())!;
+    for(const key of ['x','y','width','height'] as const) expect(Math.abs(sharedGlow[key] - stageGlow[key])).toBeLessThanOrEqual(1);
     const headerBox = (await header.boundingBox())!;
     const heroBox = (await hero.boundingBox())!;
     expect(Math.abs(heroBox.y - (headerBox.y + headerBox.height))).toBeLessThanOrEqual(1);
@@ -38,6 +53,7 @@ test('homepage has one category navigation and a campaign-colored masthead that 
   await header.getByRole('button', { name: 'Tìm', exact: true }).click();
   await expect(page).toHaveURL(/products\?q=Coca/);
   await expect(layout).not.toHaveAttribute('data-home-theme', /.+/);
+  await expect(page.locator('.campaign-surface')).toHaveCount(0);
   await expect(layout).toHaveAttribute('data-header-mode', 'standard');
   await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
