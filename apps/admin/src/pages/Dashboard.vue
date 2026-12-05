@@ -217,11 +217,10 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 </script>
 
 <template>
-  <div class="dashboard-page">
-    <PosSkeleton v-if="loading" :lines="3" :blocks="2" />
-    <PosError v-if="error" :message="error" tone="coral" />
+  <PosSkeleton v-if="loading" :lines="3" :blocks="2" />
+  <PosError v-if="error" :message="error" tone="coral" />
 
-    <!-- THANH CẦN XỬ LÝ NGAY -->
+  <!-- THANH CẦN XỬ LÝ NGAY -->
     <PosAlertBar
       v-if="urgentSkuCount > 0"
       tone="coral"
@@ -955,18 +954,9 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         </div>
       </div>
     </div>
-  </div>
 </template>
 
 <style scoped>
-.dashboard-page {
-  width: 100%;
-  padding: 20px 24px 44px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
 .pos-kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1480,10 +1470,6 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 }
 
 @media (max-width: 860px) {
-  .dashboard-page {
-    padding: 14px 14px calc(78px + var(--safe-bottom));
-    gap: 14px;
-  }
   .pos-status-chip,
   .pos-admin-pill .pos-admin-meta {
     display: none;

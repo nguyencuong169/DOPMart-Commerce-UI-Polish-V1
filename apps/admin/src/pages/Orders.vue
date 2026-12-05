@@ -158,11 +158,10 @@ function approveAllPending() {
 onMounted(load);
 </script>
 <template>
-  <div class="pos-workspace">
-    <PosSkeleton v-if="busy" :lines="3" :blocks="2" />
-    <PosError v-if="error && !busy" :message="error" tone="coral" />
+  <PosSkeleton v-if="busy" :lines="3" :blocks="2" />
+  <PosError v-if="error && !busy" :message="error" tone="coral" />
 
-    <PosAlertBar
+  <PosAlertBar
       v-else-if="pendingCount() > 0"
       tone="coral"
     >
@@ -409,7 +408,6 @@ onMounted(load);
         </span>
       </div>
     </section>
-  </div>
 
   <div
     class="pos-drawer-backdrop"
@@ -968,7 +966,6 @@ onMounted(load);
 }
 
 @media (max-width: 860px) {
-  .pos-workspace { padding: 14px 14px calc(78px + var(--safe-bottom)); gap: 14px; }
   .pos-header-search { max-width: 100%; flex: 1 1 100%; }
   .receipt-ticket--full-height { min-height: 0; }
   .pos-kpis { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; padding-bottom: 4px; scrollbar-width: none; }
