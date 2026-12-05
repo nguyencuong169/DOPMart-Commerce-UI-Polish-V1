@@ -373,8 +373,8 @@ onUnmounted(() => {
 /* Only the lower strands cross the foreground; never cover product labels. */
 .campaign-burst--front {
   z-index: 4;
-  mask-image: linear-gradient(to bottom, transparent 0%, transparent 75%, #000 85%, #000 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 75%, #000 85%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, transparent 70%, #000 75%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 70%, #000 75%, #000 100%);
 }
 .campaign-burst--break {
   inset: -5% -5% -3%;
@@ -405,6 +405,13 @@ onUnmounted(() => {
   filter: drop-shadow(0 9px 14px #0003);
   animation: campaign-float 6s ease-in-out infinite;
   will-change: transform;
+}
+/* Center the noodle cups inside the original orbit; the front arc
+   now naturally overlaps their feet. Sizes are proportional to the stage. */
+.campaign-banner[data-theme="value"] .campaign-pack {
+  inset: 2% 4% auto;
+  width: 92%;
+  height: 88%;
 }
 .campaign-ingredient {
   position: absolute;

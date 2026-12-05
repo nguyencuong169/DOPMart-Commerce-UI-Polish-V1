@@ -37,7 +37,7 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
         await expect(hero.locator('.campaign-burst--back')).toHaveAttribute('src', /premium-noodle-ribbon/);
         await expect(hero.locator('.campaign-burst--front')).toHaveAttribute('src', /premium-noodle-ribbon/);
         await expect(hero.locator('.campaign-burst--front')).toHaveCSS('z-index', '4');
-        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('mask-image', /75%.*85%/);
+        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('mask-image', /70%.*75%/);
         await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-modern-corrected/);
         await expect(hero.locator('.campaign-pack')).toHaveCSS('z-index', '3');
         await expect(hero).toHaveCSS('--campaign-light', '#ff9e32');
@@ -96,6 +96,15 @@ for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
    await expect(hero.locator('.campaign-burst')).toHaveCount(2);
    await expect(hero.locator('.campaign-burst--front')).toHaveCSS('animation-name', 'none');
    await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-name', 'none');
+   const stage = await hero.locator('.campaign-art').boundingBox();
+   const ribbon = await hero.locator('.campaign-burst--front').boundingBox();
+   expect(pack!.height / stage!.height).toBeCloseTo(.88, 2);
+   expect(pack!.width / stage!.width).toBeCloseTo(.92, 2);
+   expect(Math.abs((pack!.x + pack!.width / 2) - (ribbon!.x + ribbon!.width / 2))).toBeLessThan(2);
+   // The pack ends inside the fully visible lower half of its orbit.
+   const base = pack!.y + pack!.height * .95;
+   expect(base).toBeGreaterThan(ribbon!.y + ribbon!.height * .75);
+   expect(base).toBeLessThan(ribbon!.y + ribbon!.height * .9);
  }
  const cta=await hero.locator('.campaign-cta').boundingBox();
  const glow=await hero.locator('.campaign-glow').boundingBox();
