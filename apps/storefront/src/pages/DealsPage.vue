@@ -11,11 +11,14 @@ import SectionHeader from '../components/common/SectionHeader.vue';
 import { formatMoney } from '../utils/formatMoney';
 import { makeProductSvgDataUrl } from '../utils/productArtwork';
 import { computed, ref, onMounted } from 'vue';
+import { Cookie } from '@lucide/vue';
+import { discountPercent } from '../utils/discountPercent';
 import * as customer from '../services/customer';
 
 const vouchers = ref(customer.remote ? [] : demoVouchers);
 const voucherError = ref(false);
 const comboDeals = computed(() => products.filter(p => p.category === 'combo'));
+const categoryCards = computed(() => catDealCards.map(card => ({ ...card, maxDiscount: Math.max(0, ...products.filter(p => p.category === card.id).map(p => discountPercent(p.price, p.oldPrice))) })));
 void loadProducts();
 
 onMounted(async () => {
@@ -117,39 +120,9 @@ function pick(id: string) {
         <template #eyebrow>Tiết kiệm hơn mỗi ngày</template>
       </SectionHeader>
 
-      <div class="combo-deals-grid" id="deals-combos-grid">
-        <article
-          v-for="c in comboDeals"
-          :key="c.id"
-          class="combo-card"
-          @click="actions.openDetail(c.id)"
-        >
-          <div class="combo-card-body">
-            <div class="combo-card-badge">{{ c.badge }}</div>
-            <div class="combo-card-name">{{ c.name }}</div>
-            <div class="combo-card-media">
-              <img
-                :src="makeProductSvgDataUrl(c.artType)"
-                :alt="c.name"
-                class="combo-card-img"
-                width="160"
-                height="150"
-              />
-            </div>
-            <div class="combo-card-price-row">
-              <div v-if="c.oldPrice && c.oldPrice > c.price" class="combo-card-price-was">{{ formatMoney(c.oldPrice) }}</div>
-              <div class="combo-card-price-now">{{ formatMoney(c.price) }}</div>
-            </div>
-            <button class="combo-card-cta" @click.stop="actions.addToCart(c.id, 1)" aria-label="Thêm vào giỏ">
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <circle cx="9" cy="21" r="1.1"></circle>
-                <circle cx="20" cy="21" r="1.1"></circle>
-                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-              </svg>
-            </button>
-            <div class="combo-card-corner"></div>
-          </div>
-        </article>
+      <div class="product-grid commerce-deals-grid" id="deals-combos-grid" :aria-busy="loading">
+        <template v-if="loading"><div v-for="n in 4" :key="n" class="shelf-skeleton skeleton-row"></div></template>
+        <ProductGrid v-else :items="comboDeals" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/>
       </div>
     </div>
   </section>
@@ -158,19 +131,19 @@ function pick(id: string) {
   <section id="deals-category-sec" class="section-block" aria-labelledby="deals-category-heading">
     <div class="container">
       <SectionHeader
-        title="Ưu đãi theo danh mục"
+        title="Ưu đãi theo danh mục" heading-id="deals-category-heading"
         actionLabel="Xem tất cả ưu đãi →"
         @action="actions.scrollToSection('deals-hot-shelf')"
       />
 
       <div class="cat-deals-grid" id="deals-category-grid">
-        <div v-for="card in catDealCards" :key="card.id" class="cat-deal-card" :class="card.tone" role="button" tabindex="0" @click="pick(card.id)" @keydown.enter="pick(card.id)" @keydown.space="pick(card.id)">
+        <div v-for="card in categoryCards" :key="card.id" class="cat-deal-card" :class="card.tone" role="button" tabindex="0" @click="pick(card.id)" @keydown.enter="pick(card.id)" @keydown.space.prevent="pick(card.id)">
           <div class="cat-deal-content">
-            <div class="cat-deal-badge">{{ customer.remote ? "Khám phá" : card.prefix + " " + card.discount }}</div>
+            <div class="cat-deal-badge">{{ card.maxDiscount ? "Giảm đến " + card.maxDiscount + "%" : "Khám phá" }}</div>
             <div class="cat-deal-title">{{ card.title }}</div>
           </div>
           <div class="cat-deal-art">
-            <img :src="makeProductSvgDataUrl(card.art)" :alt="card.title" class="cat-img" width="84" height="72" />
+            <Cookie v-if="card.id === 'candy'" :size="42" aria-hidden="true"/><img v-else :src="makeProductSvgDataUrl(card.art)" :alt="card.title" class="cat-img" width="84" height="72" />
           </div>
           <span class="cat-deal-arrow">→</span>
         </div>
@@ -182,7 +155,7 @@ function pick(id: string) {
   <section id="deals-hot-shelf" class="section-block" aria-labelledby="deals-hot-heading">
     <div class="container">
       <SectionHeader
-        title="Săn deal hot trong tuần"
+        title="Săn deal hot trong tuần" heading-id="deals-hot-heading"
         :action-label="`Đến giỏ hàng (${cartCount}) →`"
         @action="actions.switchView('cart')"
       >

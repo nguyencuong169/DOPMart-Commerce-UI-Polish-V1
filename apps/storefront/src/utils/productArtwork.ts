@@ -1,42 +1,44 @@
-import cocaImg from '../assets/products/cola-bottle.webp';
+import colaImg from '../assets/products/cola.webp';
 import laysImg from '../assets/products/lays.webp';
-import chocopieImg from '../assets/products/classic44.webp';
-import lavieImg from '../assets/products/water.webp';
+import classicImg from '../assets/products/classic44.webp';
+import waterImg from '../assets/products/water.webp';
 import haohaoImg from '../assets/products/noodle.webp';
-import dryjarImg from '../assets/products/peanuts.webp';
+import peanutsImg from '../assets/products/peanuts.webp';
 import chinsuImg from '../assets/products/chinsu.webp';
 import colaBottleImg from '../assets/products/cola-bottle.webp';
 import modernImg from '../assets/products/modern.webp';
 import redbullImg from '../assets/products/redbull.webp';
 import spicyImg from '../assets/products/spicy.webp';
 import stingImg from '../assets/products/sting.webp';
-import waterImg from '../assets/products/water.webp';
-// Combo images
-import comboImg from '../assets/products/deals/office.webp';
 import comboOfficeImg from '../assets/products/deals/office.webp';
 import comboEnergyImg from '../assets/products/deals/energy.webp';
 import comboNoodleImg from '../assets/products/deals/noodles.webp';
+import type { Product } from '../types';
 
 const IMAGE_MAP: Record<string, string> = {
-  coca: colaBottleImg,
-  lays: laysImg,
-  chocopie: chocopieImg,
-  lavie: waterImg,
-  haohao: haohaoImg,
-  dryjar: dryjarImg,
-  chinsu: chinsuImg,
-  'cola-bottle': colaBottleImg,
-  modern: modernImg,
-  redbull: redbullImg,
-  spicy: spicyImg,
-  sting: stingImg,
-  water: waterImg,
-  combo: comboImg,
-  combo_office: comboOfficeImg,
-  combo_energy: comboEnergyImg,
-  combo_noodle: comboNoodleImg,
+  coca: colaImg, cola: colaImg, 'cola-bottle': colaBottleImg,
+  lays: laysImg, classic44: classicImg, lavie: waterImg, water: waterImg,
+  haohao: haohaoImg, modern: modernImg, dryjar: peanutsImg, peanuts: peanutsImg,
+  chinsu: chinsuImg, redbull: redbullImg, spicy: spicyImg, sting: stingImg,
+  combo: comboOfficeImg, combo_office: comboOfficeImg, combo_energy: comboEnergyImg, combo_noodle: comboNoodleImg,
 };
 
-export function makeProductSvgDataUrl(artType: string) {
-  return IMAGE_MAP[artType] || cocaImg;
+export const NO_PRODUCT_ARTWORK = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><g fill="none" stroke="#b9afa3" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M77 95l43-23 43 23v48l-43 23-43-23zM77 95l43 24 43-24m-43 24v47M98 84l43 24"/><path d="M105 132l-12-7"/></g><text x="120" y="195" font-family="sans-serif" font-size="11" fill="#71695e" text-anchor="middle">Chưa có ảnh</text></svg>'
+);
+
+export function makeProductSvgDataUrl(artType: string): string {
+  return IMAGE_MAP[artType] || NO_PRODUCT_ARTWORK;
+}
+
+/** Legacy catalog art codes are not always accurate. Resolve known mismatches without changing inventory. */
+export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'artType'> | null): string {
+  if (!product) return NO_PRODUCT_ARTWORK;
+  const name = product.name.toLowerCase();
+  const unit = product.unit.toLowerCase();
+  if (/pepsi|choco\s*pie|danisa/.test(name)) return NO_PRODUCT_ARTWORK;
+  if (/lay['’]?s/.test(name) && /classic/.test(name) && product.artType !== 'combo') return classicImg;
+  if (/coca.cola/.test(name) && !name.startsWith('combo')) return unit.includes('chai') ? colaBottleImg : colaImg;
+  if (product.artType === 'chocopie') return NO_PRODUCT_ARTWORK;
+  return makeProductSvgDataUrl(product.artType);
 }

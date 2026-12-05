@@ -5,6 +5,7 @@ import {
   catalog,
   filtered,
   matchingProducts,
+  matchesCategory,
   loading, error, loadProducts,
   totalPages,
   pageItems,
@@ -61,7 +62,7 @@ function filter(id: string, toggle = false) {
 function count(id: string) {
   return id === "all"
     ? matchingProducts.value.length
-    : matchingProducts.value.filter((p) => p.category === id).length;
+    : matchingProducts.value.filter((p) => matchesCategory(p, id)).length;
 }
 loadCategories();
 loadProducts();

@@ -12,6 +12,14 @@ describe('Commerce V2 catalog discovery', () => {
   it('normalizes Vietnamese names for accent-insensitive search', () => {
     expect(normalizeSearch('Đồ uống Hảo Hảo')).toBe('do uong hao hao');
   });
+  it('opens the sale category based on actual discounted prices', async () => {
+    resetCatalog();
+    const [p] = await mockCatalog.list();
+    products.splice(0, products.length, {...p,id:'discounted',price:10000,oldPrice:12000}, {...p,id:'full-price',price:10000,oldPrice:null});
+    catalog.category='sale';
+    expect(filtered.value.map(x=>x.id)).toEqual(['discounted']);
+    resetCatalog(); products.splice(0);
+  });
   it('respects price, category, and real stock together', async () => {
     resetCatalog();
     const [p] = await mockCatalog.list();

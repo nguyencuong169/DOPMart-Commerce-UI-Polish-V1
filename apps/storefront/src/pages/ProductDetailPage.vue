@@ -5,7 +5,7 @@ import { actions, checkoutDefaults } from '../runtime/storefront';
 import { commerce, checkoutState } from '../stores/commerce';
 import { products, categories, loadProducts, loadCategories } from '../stores/catalog';
 import { catalogService } from '../services/catalog';
-import { makeProductSvgDataUrl } from '../utils/productArtwork';
+import { getProductArtwork } from '../utils/productArtwork';
 import { formatMoney } from '../utils/formatMoney';
 import ProductGrid from '../components/ProductGrid.vue';
 import SectionHeader from '../components/common/SectionHeader.vue';
@@ -18,7 +18,7 @@ const cat = computed(()=>{
   return c ?? {id:p.value.category,name:p.value.category};
 });
 const fav = computed(()=>commerce.wishlist.includes(p.value.id));
-const thumbs = computed(()=>[p.value.artType].filter(Boolean));
+const thumbs = computed(()=>[getProductArtwork(p.value)]);
 const soldOut=computed(()=>p.value.inventory?.quantity===0);
 async function buyNow(){if(await actions.addToCart(p.value.id,pdpQty.value))actions.switchView("checkout");}
 const companion = computed(()=>products.find(x=>x.id!==p.value.id && ['snacks','drinks'].includes(x.category)) ?? emptyProduct);
@@ -61,14 +61,14 @@ loadProducts(); loadCategories();
             <div v-if="thumbs.length>1" class="pdp-thumbs-col">
               <template v-for="(art, idx) in thumbs" :key="idx">
                 <button :class="`pdp-thumb-btn ${activePdpThumb === idx ? 'active' : ''}`" @click="activePdpThumb=idx; ">
-                  <img :src="`${makeProductSvgDataUrl(art)}`" :alt="`${p.name}`" style="max-height: 54px; width: auto;" />
+                  <img :src="`${art}`" :alt="`${p.name}`" style="max-height: 54px; width: auto;" />
                 </button>
               </template>
             </div>
 
             <div class="pdp-stage">
               <span v-if="p.badge" :class="`${p.badge && p.badge.startsWith('-') ? 'pill-sale' : 'pill-new'}`" style="position: absolute; top: 16px; left: 16px;">{{ p.badge }}</span>
-              <img :src="`${makeProductSvgDataUrl(thumbs[activePdpThumb])}`" :alt="`${p.name}`" :style="`transform: ${activePdpThumb === 1 ? 'scale(1.06) rotate(-4deg)' : activePdpThumb === 2 ? 'scale(0.95) rotate(4deg)' : 'none'};`" />
+              <img :src="`${thumbs[activePdpThumb]}`" :alt="`${p.name}`" :style="`transform: ${activePdpThumb === 1 ? 'scale(1.06) rotate(-4deg)' : activePdpThumb === 2 ? 'scale(0.95) rotate(4deg)' : 'none'};`" />
             </div>
           </div>
 
@@ -151,7 +151,7 @@ loadProducts(); loadCategories();
             <div class="pdp-bundle-cards-wrap">
               <div class="pdp-bundle-card-slot">
                 <div class="product-card" style="cursor: default;">
-                  <div class="product-media" style="height: 86px;"><img class="product-img" style="max-height: 76px;" :src="`${makeProductSvgDataUrl(p.artType)}`" :alt="`${p.name}`" /></div>
+                  <div class="product-media" style="height: 86px;"><img class="product-img" style="max-height: 76px;" :src="`${getProductArtwork(p)}`" :alt="`${p.name}`" /></div>
                   <div class="product-title">{{ p.name }}</div>
                   <div class="price-now">{{ formatMoney(p.price) }}</div>
                 </div>
@@ -159,7 +159,7 @@ loadProducts(); loadCategories();
               <span class="pdp-bundle-plus">+</span>
               <div class="pdp-bundle-card-slot">
                 <div class="product-card" @click="actions.openDetail(companion.id)">
-                  <div class="product-media" style="height: 86px;"><img class="product-img" style="max-height: 76px;" :src="`${makeProductSvgDataUrl(companion.artType)}`" :alt="`${companion.name}`" /></div>
+                  <div class="product-media" style="height: 86px;"><img class="product-img" style="max-height: 76px;" :src="`${getProductArtwork(companion)}`" :alt="`${companion.name}`" /></div>
                   <div class="product-title">{{ companion.name }}</div>
                   <div class="price-now">{{ formatMoney(companion.price) }}</div>
                 </div>

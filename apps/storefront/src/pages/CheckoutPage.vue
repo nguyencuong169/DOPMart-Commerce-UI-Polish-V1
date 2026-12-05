@@ -4,7 +4,7 @@ import { reloadRemoteCart } from '../runtime/storefront';
 import { computed, ref, watch, reactive } from 'vue';
 import { actions, checkoutDefaults } from '../runtime/storefront';
 import { commerce, checkoutState } from '../stores/commerce';
-import { makeProductSvgDataUrl } from '../utils/productArtwork';
+import { getProductArtwork } from '../utils/productArtwork';
 import { formatMoney } from '../utils/formatMoney';
 import { useCartTotals } from '../composables/useCartTotals';
 import CommerceHeroCol from '../components/common/CommerceHeroCol.vue';
@@ -141,7 +141,7 @@ async function submit(){if(!form.name.trim()||!form.phone.trim()||!form.street.t
           <template v-for="item in selectedItems" :key="item.id">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0;">
               <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-                <img :src="`${makeProductSvgDataUrl(item.product.artType)}`" :alt="`${item.product.name}`" style="width: 38px; height: 38px; object-fit: contain; flex-shrink: 0;" />
+                <img :src="`${getProductArtwork(item.product)}`" :alt="`${item.product.name}`" style="width: 38px; height: 38px; object-fit: contain; flex-shrink: 0;" />
                 <div style="min-width: 0;">
                   <div style="font-size: 12.5px; font-weight: 700; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.product.name }}</div>
                   <div style="font-size: 11.5px; color: var(--text-muted);">x {{ item.qty }}</div>

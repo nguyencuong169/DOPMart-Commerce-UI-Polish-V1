@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { CartItem } from '../types';
 import { PRODUCTS } from '../data/mockData';
-import { makeProductSvgDataUrl } from '../utils/productArtwork';
+import { getProductArtwork } from '../utils/productArtwork';
 const props = defineProps<{ items: CartItem[]; applied: { code:string;amount:number}|null }>();
 const emit = defineEmits<{ change: [id:string, delta:number]; order: []; close: []; gotoShelf: [] }>();
 
@@ -17,7 +17,7 @@ function itemPrice(id: string) {
 function itemThumb(id: string) {
   const item = props.items.find(x => x.id === id);
   const product = (item as any)?.product ?? PRODUCTS.find(p => p.id === id);
-  if (product) return makeProductSvgDataUrl(product.artType);
+  if (product) return getProductArtwork(product);
   return `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#E8E1D6"/><text x="20" y="24" font-size="10" text-anchor="middle" fill="#999">'+id+'</text></svg>')}`;
 }
 

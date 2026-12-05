@@ -22,8 +22,11 @@ export const matchingProducts = computed(() => products.filter(p =>
   (!catalog.inStock || (p.inventory != null && p.inventory.quantity > 0)) &&
   (!catalog.query.trim() || normalizeSearch([p.name,p.brand,p.unit,p.category,categories.find(c=>c.id===p.category)?.name||''].join(' ')).includes(normalizeSearch(catalog.query.trim())))
 ));
+export function matchesCategory(p: Product, id: string) {
+  return id === 'all' || (id === 'sale' ? p.oldPrice != null && p.oldPrice > p.price : p.category === id);
+}
 export const filtered = computed(() => {
-  const list = matchingProducts.value.filter(p=>catalog.category==='all'||p.category===catalog.category);
+  const list = matchingProducts.value.filter(p=>matchesCategory(p, catalog.category));
   return catalog.sort==='price-asc'?list.sort((a,b)=>a.price-b.price):catalog.sort==='price-desc'?list.sort((a,b)=>b.price-a.price):catalog.sort==='new'?list.sort((a,b)=>Number(b.isNew)-Number(a.isNew)):list.sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
 });
 export const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / 8)));
