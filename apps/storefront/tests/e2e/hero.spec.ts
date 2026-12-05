@@ -18,9 +18,14 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
     await expect(tab).toHaveAttribute('aria-pressed', 'true');
     await expect(hero.locator('.campaign-cta')).toHaveCount(1);
     await expect(hero.getByRole('button', { name: item.cta, exact: true })).toBeVisible();
-    await expect.poll(() => hero.locator('.campaign-pack').evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+    await expect.poll(() => hero.locator('img').evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
     const fitsViewport = await hero.evaluate(el => el.scrollWidth <= el.clientWidth);
     expect(fitsViewport).toBe(true);
+    const banner = await hero.locator('.campaign-banner').boundingBox();
+    expect(banner?.x).toBeCloseTo(0, 0);
+    expect(banner?.width).toBeCloseTo(page.viewportSize()!.width, 0);
+    await expect(hero.locator('.campaign-burst--chips')).toBeVisible();
+    if (item.cta === 'Khám phá combo') await expect(hero.locator('.campaign-burst--ice')).toBeVisible();
 
     await hero.getByRole('button', { name: item.cta, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(item.url + '$'));
