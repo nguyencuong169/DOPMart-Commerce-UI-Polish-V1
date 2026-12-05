@@ -30,18 +30,20 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
       await expect(hero.locator('.campaign-burst--back')).toHaveCSS('opacity', '0.72');
       await expect(hero.locator('.campaign-ingredient--ice')).toHaveCount(5);
       await expect(hero.locator('.campaign-droplet')).toHaveCount(6);
-      await expect(hero).toHaveCSS('--campaign-mid', '#716749');
+      await expect(hero).toHaveCSS('--campaign-mid', '#f39b13');
     } else {
       await expect(hero.locator('.campaign-ingredient')).toHaveCount(6);
       if (item.cta === 'Khám phá mì ly') {
         await expect(hero.locator('.campaign-burst--back')).toHaveAttribute('src', /premium-noodle-ribbon/);
-        await expect(hero.locator('.campaign-burst--front')).toHaveAttribute('src', /premium-noodle-ribbon/);
+        await expect(hero.locator('.campaign-burst--front')).toHaveAttribute('src', /premium-noodle-foreground/);
         await expect(hero.locator('.campaign-burst--back')).toHaveCSS('opacity', '1');
-        await expect(hero.locator('.campaign-burst--back')).toHaveCSS('mask-image', /75%.*88%/);
-        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('z-index', '2');
+        await expect(hero.locator('.campaign-burst--back')).toHaveCSS('mask-image', /64%.*79%/);
+        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('z-index', '4');
         await expect(hero.locator('.campaign-pack')).toHaveCSS('z-index', '3');
-        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('translate', /12%/);
-        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('mask-image', /69%.*72%/);
+        const ribbon = await hero.locator('.campaign-burst--front').boundingBox();
+        const stage = await hero.locator('.campaign-art').boundingBox();
+        expect(ribbon!.height).toBeLessThanOrEqual(stage!.height * .13);
+        expect(ribbon!.y).toBeGreaterThan(stage!.y + stage!.height * .85);
       }
     }
     await expect(hero.locator('.campaign-philosophy')).toHaveText('Ở nhà có vợ–Ở công ty có DOP');
@@ -92,6 +94,16 @@ for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
  expect(nav!.y+nav!.height).toBeLessThanOrEqual(banner!.y+banner!.height+1);
  await expect(hero.locator('.campaign-philosophy')).toBeVisible();
  const pack=await hero.locator('.campaign-pack').boundingBox();
+ if (i === 1) {
+   const stage = await hero.locator('.campaign-art').boundingBox();
+   const ribbon = hero.locator('.campaign-burst--front');
+   const box = await ribbon.boundingBox();
+   await expect(ribbon).toHaveCSS('animation-name', 'none');
+   await expect(ribbon).toHaveCSS('z-index', '4');
+   expect(box!.height).toBeLessThanOrEqual(stage!.height * .13);
+   expect(box!.y).toBeGreaterThan(stage!.y + stage!.height * .85);
+   expect(box!.y + box!.height).toBeLessThanOrEqual(stage!.y + stage!.height + 1);
+ }
  const cta=await hero.locator('.campaign-cta').boundingBox();
  const glow=await hero.locator('.campaign-glow').boundingBox();
  // Both spotlights stay centered on the artwork as copy width and layout change.

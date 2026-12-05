@@ -9,6 +9,7 @@ import noodlesArtwork from '../../assets/banner/premium-noodles-v2.webp';
 import drinksArtwork from '../../assets/banner/premium-drinks-v2.webp';
 import ingredientAtlas from '../../assets/banner/premium-ingredient-atlas.webp';
 import noodleRibbon from '../../assets/banner/premium-noodle-ribbon.webp';
+import noodleForeground from '../../assets/banner/premium-noodle-foreground.webp';
 import iceArc from '../../assets/banner/premium-ice-arc.webp';
 import crystalIce from '../../assets/banner/premium-crystal-ice.webp';
 
@@ -147,9 +148,9 @@ onUnmounted(() => {
             <img v-if="visual.burst" class="campaign-burst campaign-burst--back" :class="'campaign-burst--' + slide.id" :src="visual.burst" alt="" decoding="async" />
             <div class="campaign-floor"></div>
             <img class="campaign-pack" :src="visual.artwork" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" />
-            <!-- Lower the decorative ribbon beneath the cups so their bases
-                 stay crisp and unobstructed throughout the animation. -->
-            <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front campaign-burst--value" :src="noodleRibbon" alt="" decoding="async" />
+            <!-- A distinct thin foreground ribbon overlaps only the cup rims at
+                 their base, instead of duplicating the full rear noodle ring. -->
+            <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front" :src="noodleForeground" alt="" decoding="async" />
             <span v-for="(piece, i) in visual.pieces" :key="i" class="campaign-ingredient" :class="{ 'campaign-ingredient--ice': slide.id === 'break' }"
               :style="{
                 '--piece-x': piece.x + '%', '--piece-y': piece.y + '%',
@@ -207,11 +208,11 @@ onUnmounted(() => {
   --campaign-muted: #fff0da;
 }
 #hero-section.campaign-hero[data-theme="break"] {
-  /* Champagne citrus tones contrast with the red, gold and green cans.
-     A pale lemon halo keeps the ice bright without tinting the Sprite green. */
-  --campaign-deep: #30372f;
-  --campaign-mid: #716749;
-  --campaign-light: #edf3dc;
+  /* Golden-orange stage with a pale lemon spotlight. The deeper orange
+     behind the copy preserves white text contrast while the cans stay bright. */
+  --campaign-deep: #a73b08;
+  --campaign-mid: #f39b13;
+  --campaign-light: #fff0ad;
   --campaign-accent: #fff0a3;
   --campaign-muted: #fff8e7;
 }
@@ -230,6 +231,9 @@ onUnmounted(() => {
   isolation: isolate;
   color: var(--campaign-copy);
   background: linear-gradient(112deg, var(--campaign-deep) 8%, var(--campaign-mid) 65%, var(--campaign-deep) 125%);
+}
+.campaign-banner[data-theme="break"] {
+  background: linear-gradient(112deg, var(--campaign-deep) 0%, #c34c0a 35%, var(--campaign-mid) 69%, #ffb62a 100%);
 }
 .campaign-copy {
   min-width: 0;
@@ -367,19 +371,26 @@ onUnmounted(() => {
   height: 108%;
   animation-duration: 8s;
 }
-/* No doubled strands at the base: the upper ring gives way to the lower
-   ribbon behind the product silhouettes. */
+/* The rear ring ends above the feet, preventing a dense stack of noodles
+   between the cups. Its upper and lateral strands remain unchanged. */
 .campaign-burst--back.campaign-burst--value {
-  mask-image: linear-gradient(to bottom, #000 0%, #000 75%, transparent 88%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 75%, transparent 88%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 64%, transparent 79%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 64%, transparent 79%);
 }
-/* Position the lower strands beneath the cup silhouettes. Individual
-   translate composes with the existing animated transform at every size. */
-.campaign-burst--front {
-  z-index: 2;
-  translate: 0 12%;
-  mask-image: linear-gradient(to bottom, transparent 0%, transparent 69%, #000 72%, #000 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 69%, #000 72%, #000 100%);
+/* Independent narrow garnish, above the cups, aligned with their base.
+   Specificity keeps it independent of the general mobile burst sizing. */
+.campaign-art .campaign-burst--front {
+  inset: auto 9% .2%;
+  width: 82%;
+  height: 12%;
+  z-index: 4;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px #6d29054d);
+  animation: campaign-noodle-sway 6s ease-in-out infinite alternate;
+}
+@keyframes campaign-noodle-sway {
+  from { transform: translate(-.8%, 0) rotate(-.4deg); }
+  to { transform: translate(.8%, -3%) rotate(.4deg); }
 }
 .campaign-burst--break {
   inset: -5% -5% -3%;
@@ -528,6 +539,9 @@ onUnmounted(() => {
     padding: 18px 16px 54px; gap: 4px;
     background: linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%);
   }
+  .campaign-banner[data-theme="break"] {
+    background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%);
+  }
   .campaign-copy { padding: 0 4px; gap: 12px; }
   .campaign-mark { font-size: 25px; }
   .campaign-series { font-size: 9px; }
@@ -555,7 +569,7 @@ onUnmounted(() => {
   .campaign-description { min-height: 4.5em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .campaign-pack, .campaign-burst, .campaign-floor, .campaign-ingredient, .campaign-condensation, .campaign-droplet { animation: none; }
+  .campaign-pack, .campaign-burst, .campaign-art .campaign-burst--front, .campaign-floor, .campaign-ingredient, .campaign-condensation, .campaign-droplet { animation: none; }
   .campaign-droplet { opacity: .75; }
   .campaign-hero button { transition: none; }
 }
