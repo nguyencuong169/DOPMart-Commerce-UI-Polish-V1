@@ -33,7 +33,6 @@ const selectedOrder = ref<Order | null>(null);
 const activeStatus = ref("all");
 const searchQuery = ref("");
 const channelFilter = ref("all");
-const periodFilter = ref("today");
 
 const next: Record<string, string[]> = {
   pending: ["confirmed", "cancelled"],
@@ -47,7 +46,6 @@ const statusLabels: Record<string, { label: string; variant: string }> = {
   cancelled: { label: "Đã hủy", variant: "coral" },
   completed: { label: "Đã giao", variant: "neon" },
 };
-const channelOptions = ["all", "POS Quầy", "DOP App", "GrabFood"];
 
 async function load() {
   busy.value = true;
@@ -121,10 +119,6 @@ function approveAllPending() {
   });
   load();
 }
-function openCreateOrderPanel() {
-  selectedOrder.value = null;
-  panelOpen.value = true;
-}
 onMounted(load);
 </script>
 <template>
@@ -148,81 +142,6 @@ onMounted(load);
         Lọc chờ duyệt
       </button>
     </PosAlertBar>
-
-    <div class="pos-head-row">
-      <div>
-        <h1>DOP Mart • Quản lý Đơn hàng</h1>
-        <p>
-          Duyệt đơn giao nhanh &amp; in biên lai bán lẻ
-          <b>POS_01 (80MM)</b>
-        </p>
-      </div>
-
-      <div class="pos-header-search">
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.2"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
-        <input
-          type="text"
-          class="pos-search"
-          v-model="searchQuery"
-          placeholder="Tìm mã #DM, khách hàng, sản phẩm, kênh…"
-        />
-        <span class="pos-kbd mono">/</span>
-      </div>
-
-      <div class="pos-head-actions">
-        <div class="pos-period-group">
-          <button
-            type="button"
-            class="pos-period-btn"
-            :class="{ active: periodFilter === 'today' }"
-            data-period="today"
-            @click="periodFilter = 'today'"
-          >
-            Hôm nay
-          </button>
-          <button
-            type="button"
-            class="pos-period-btn"
-            :class="{ active: periodFilter === 'week' }"
-            data-period="week"
-            @click="periodFilter = 'week'"
-          >
-            7 ngày
-          </button>
-          <button
-            type="button"
-            class="pos-period-btn"
-            :class="{ active: periodFilter === 'month' }"
-            data-period="month"
-            @click="periodFilter = 'month'"
-          >
-            Tháng 12
-          </button>
-        </div>
-        <button
-          type="button"
-          class="pos-btn act-btn--go"
-          @click="approveAllPending"
-        >
-          ✓ Duyệt nhanh
-        </button>
-        <button
-          type="button"
-          class="pos-btn pos-btn--neon"
-          @click="openCreateOrderPanel"
-        >
-          + Tạo đơn POS
-        </button>
-      </div>
-    </div>
 
     <section class="pos-kpis" aria-label="Chỉ số đơn hàng">
       <div class="receipt-ticket">
