@@ -25,9 +25,16 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
     expect(banner?.x).toBeCloseTo(0, 0);
     expect(banner?.width).toBeCloseTo(page.viewportSize()!.width, 0);
     if (item.cta === 'Khám phá đồ uống') {
-      await expect(hero.locator('.campaign-burst')).toBeVisible();
+      await expect(hero.locator('.campaign-burst--back')).toHaveAttribute('src', /premium-ice-arc/);
+      await expect(hero.locator('.campaign-burst--front')).toHaveCount(0);
     } else {
       await expect(hero.locator('.campaign-ingredient')).toHaveCount(6);
+      if (item.cta === 'Khám phá mì ly') {
+        await expect(hero.locator('.campaign-burst--back')).toHaveAttribute('src', /premium-noodle-ribbon/);
+        await expect(hero.locator('.campaign-burst--front')).toHaveAttribute('src', /premium-noodle-ribbon/);
+        await expect(hero.locator('.campaign-burst--back')).toHaveCSS('opacity', '1');
+        await expect(hero.locator('.campaign-burst--front')).toHaveCSS('z-index', '4');
+      }
     }
     await expect(hero.locator('.campaign-philosophy')).toHaveText('Ở nhà có vợ–Ở công ty có DOP');
     await expect(hero.locator('.campaign-pack')).toHaveCount(1);
@@ -78,6 +85,10 @@ for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
  await expect(hero.locator('.campaign-philosophy')).toBeVisible();
  const pack=await hero.locator('.campaign-pack').boundingBox();
  const cta=await hero.locator('.campaign-cta').boundingBox();
+ const glow=await hero.locator('.campaign-glow').boundingBox();
+ // Both spotlights stay centered on the artwork as copy width and layout change.
+ expect(Math.abs((glow!.x + glow!.width*.47) - (pack!.x + pack!.width/2))).toBeLessThan(pack!.width*.08);
+ expect(Math.abs((glow!.y + glow!.height*.49) - (pack!.y + pack!.height/2))).toBeLessThan(pack!.height*.08);
  expect(pack!.width).toBeGreaterThan(width < 768 ? width * .75 : Math.min(width, 1500) * .35);
  expect(pack!.x + pack!.width).toBeLessThanOrEqual(width + 1);
  if (width < 768) {
@@ -123,4 +134,32 @@ test('autoplay continues with pointer hover and after manually selecting a slide
   await hero.getByRole('button', { name: 'Phát tự động', exact: true }).click();
   await page.clock.fastForward(6600);
   await expect(hero.locator('.campaign-tab').nth(1)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the replacement noodle and ice effects have no opaque canvas border', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const hero = page.locator('#hero-section');
+  for (const index of [1, 2]) {
+    await hero.locator('.campaign-tab').nth(index).click();
+    const effect = hero.locator('.campaign-burst--back');
+    await expect.poll(() => effect.evaluate(img => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0)).toBe(true);
+    const maxEdgeAlpha = await effect.evaluate(el => {
+      const image = el as HTMLImageElement;
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const { width: w, height: h } = canvas;
+      const edges = [context.getImageData(0, 0, w, 1), context.getImageData(0, h - 1, w, 1),
+        context.getImageData(0, 0, 1, h), context.getImageData(w - 1, 0, 1, h)];
+      let max = 0;
+      for (const edge of edges) {
+        for (let i = 3; i < edge.data.length; i += 4) max = Math.max(max, edge.data[i]!);
+      }
+      return max;
+    });
+    expect(maxEdgeAlpha).toBeLessThanOrEqual(2);
+  }
 });

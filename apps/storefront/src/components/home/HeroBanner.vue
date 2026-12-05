@@ -8,7 +8,8 @@ import snackArtwork from '../../assets/banner/premium-snack.webp';
 import noodlesArtwork from '../../assets/banner/premium-noodles.webp';
 import drinksArtwork from '../../assets/banner/premium-drinks.webp';
 import ingredientAtlas from '../../assets/banner/premium-ingredient-atlas.webp';
-import iceBurst from '../../assets/banner/hero-ice-burst.webp';
+import noodleRibbon from '../../assets/banner/premium-noodle-ribbon.webp';
+import iceArc from '../../assets/banner/premium-ice-arc.webp';
 
 defineProps<{ loading?: boolean }>();
 
@@ -34,8 +35,8 @@ const noodlePieces = [
 ];
 const visuals = {
   brand: { artwork: snackArtwork, pieces: snackPieces, burst: null },
-  value: { artwork: noodlesArtwork, pieces: noodlePieces, burst: null },
-  break: { artwork: drinksArtwork, pieces: [], burst: iceBurst },
+  value: { artwork: noodlesArtwork, pieces: noodlePieces, burst: noodleRibbon },
+  break: { artwork: drinksArtwork, pieces: [], burst: iceArc },
 };
 const visual = computed(() => visuals[slide.value.id]);
 const { start: startTimer, stop: stopTimer } = createHeroAutoplay(
@@ -126,9 +127,12 @@ onUnmounted(() => {
           </div>
           <div class="campaign-art" :key="slide.id + '-art'" aria-hidden="true">
             <div class="campaign-glow"></div>
-            <img v-if="visual.burst" class="campaign-burst" :src="visual.burst" alt="" decoding="async" />
+            <img v-if="visual.burst" class="campaign-burst campaign-burst--back" :class="'campaign-burst--' + slide.id" :src="visual.burst" alt="" decoding="async" />
             <div class="campaign-floor"></div>
             <img class="campaign-pack" :src="visual.artwork" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" />
+            <!-- The lower noodle ribbon passes in front of the cups, while the
+                 matching upper portion remains behind. Both move in phase. -->
+            <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front campaign-burst--value" :src="noodleRibbon" alt="" decoding="async" />
             <span v-for="(piece, i) in visual.pieces" :key="i" class="campaign-ingredient"
               :style="{
                 '--piece-x': piece.x + '%', '--piece-y': piece.y + '%',
@@ -198,18 +202,7 @@ onUnmounted(() => {
   overflow: hidden;
   isolation: isolate;
   color: var(--campaign-copy);
-  background:
-    radial-gradient(ellipse at 77% 49%, var(--campaign-light) 0%, transparent 43%),
-    linear-gradient(112deg, var(--campaign-deep) 8%, var(--campaign-mid) 65%, var(--campaign-deep) 125%);
-}
-.campaign-banner::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-conic-gradient(from 13deg at 77% 51%, #ffffff0f 0deg 1deg, transparent 2deg 13deg);
-  mask-image: linear-gradient(90deg, transparent 29%, #000 72%, #000);
-  opacity: .5;
-  pointer-events: none;
+  background: linear-gradient(112deg, var(--campaign-deep) 8%, var(--campaign-mid) 65%, var(--campaign-deep) 125%);
 }
 .campaign-copy {
   min-width: 0;
@@ -304,22 +297,54 @@ onUnmounted(() => {
   margin-left: -2%;
 }
 .campaign-glow {
+  /* Spotlight and rays share the center of the art, not a fixed viewport percentage. */
+  position: absolute;
+  inset: -18% -12%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 47% 49%, var(--campaign-light), transparent 68%);
+  background: radial-gradient(ellipse at 47% 49%,
+    var(--campaign-light) 0%, color-mix(in srgb, var(--campaign-light) 55%, transparent) 29%, transparent 68%);
+}
+.campaign-glow::after {
+  content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 50%, #fff6 0, transparent 54%);
-  opacity: .7;
+  background: repeating-conic-gradient(from 13deg at 47% 49%, #ffffff16 0deg, #ffffff09 1deg, transparent 2.4deg 13deg);
+  mask-image: radial-gradient(ellipse at 47% 49%, #000 0%, #000 20%, transparent 69%);
+  -webkit-mask-image: radial-gradient(ellipse at 47% 49%, #000 0%, #000 20%, transparent 69%);
+  opacity: .8;
 }
-/* Artwork, independent effects and text/control layers remain separate. */
+/* Both effect assets have transparent perimeter padding. Neither is clipped
+    against a hard image edge or stretched to fill an arbitrary box. */
 .campaign-burst {
   position: absolute;
-  inset: 4% 0 10%;
-  width: 100%;
-  height: 86%;
+  inset: -5% -5%;
+  width: 110%;
+  height: 110%;
   object-fit: contain;
   pointer-events: none;
   z-index: 1;
-  opacity: .8;
+  opacity: 1;
   animation: campaign-burst-drift 7s ease-in-out infinite alternate;
+}
+.campaign-burst--value {
+  inset: -3% -7% -5%;
+  width: 114%;
+  height: 108%;
+  animation-duration: 8s;
+}
+/* Only the lower strands cross the foreground; never cover product labels. */
+.campaign-burst--front {
+  z-index: 4;
+  mask-image: linear-gradient(to bottom, transparent 0%, transparent 75%, #000 85%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 75%, #000 85%, #000 100%);
+}
+.campaign-burst--break {
+  inset: -5% -5% -3%;
+  width: 110%;
+  height: 108%;
+  animation-duration: 6s;
 }
 .campaign-floor {
   position: absolute;
@@ -406,12 +431,7 @@ onUnmounted(() => {
   .campaign-banner {
     grid-template-columns: 1fr; border-radius: 0; min-height: 0;
     padding: 18px 16px 54px; gap: 4px;
-    background: radial-gradient(ellipse at 54% 78%, var(--campaign-light), transparent 42%),
-      linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%);
-  }
-  .campaign-banner::before {
-    mask-image: linear-gradient(180deg, transparent 27%, #000 70%);
-    background: repeating-conic-gradient(from 13deg at 50% 78%, #ffffff10 0deg 1deg, transparent 2deg 13deg);
+    background: linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%);
   }
   .campaign-copy { padding: 0 4px; gap: 12px; }
   .campaign-mark { font-size: 25px; }
@@ -426,7 +446,9 @@ onUnmounted(() => {
   .campaign-art { margin-left: 0; width: 100%; aspect-ratio: 1.33; }
   .campaign-pack { inset: 0; width: 100%; height: 100%; }
   .campaign-floor { bottom: 3%; }
-  .campaign-burst { height: 80%; top: 0; }
+  .campaign-glow { inset: -10% -6%; }
+  .campaign-burst { inset: -2% -3%; width: 106%; height: 104%; }
+  .campaign-burst--value { inset: -2% -4%; width: 108%; height: 104%; }
   .campaign-navigation { right: 12px; bottom: 9px; gap: 4px; }
   .campaign-pagination { padding: 0 2px; }
   .campaign-dot { width: 27px; }
