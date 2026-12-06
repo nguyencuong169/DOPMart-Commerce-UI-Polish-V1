@@ -40,8 +40,7 @@ onMounted(loadHome);
       <PromoBanner v-if="shelf.id==='combo'" :loading="initialLoading" />
       <section v-if="shelf.items.length || initialLoading" :id="shelf.id+'-shelf'" class="section-block commerce-shelf" :class="{'commerce-combo-shelf':shelf.id==='combo'}" :aria-labelledby="shelf.id+'-heading'">
         <div class="container">
-          <SectionHeader :kicker="shelf.kicker" :title="shelf.title" :heading-id="shelf.id+'-heading'" action-label="Xem tất cả →" @action="actions.openCollection(shelf.title,shelf.mode)" />
-          <p class="shelf-description">{{ shelf.description }}</p>
+          <SectionHeader :kicker="shelf.kicker" :title="shelf.title" :description="shelf.description" :heading-id="shelf.id+'-heading'" action-label="Xem tất cả →" @action="actions.openCollection(shelf.title,shelf.mode)" />
           <div class="product-grid commerce-shelf-grid" :class="{'commerce-combo-grid':shelf.id==='combo'}" :aria-busy="loading">
             <ProductGrid :items="shelf.items" :loading="initialLoading" :skeleton-count="4" :empty-action-label="'Khám phá sản phẩm'" @empty-action="actions.openCollection(shelf.title,shelf.mode)" @wish="actions.toggleWish" />
           </div>

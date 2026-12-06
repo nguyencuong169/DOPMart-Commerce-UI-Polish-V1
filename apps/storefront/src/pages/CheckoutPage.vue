@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CommercePageHeading from '../components/common/CommercePageHeading.vue';
 import { computed, ref, watch, reactive, nextTick, onUnmounted } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowLeft, ArrowRight, Banknote, Check, Clock3, MapPin, ShoppingBag, Ticket, LockKeyhole, AlertCircle } from '@lucide/vue';
@@ -105,10 +106,9 @@ async function submit(){
   <main id="checkout-view" class="commerce-view active purchase-page checkout25" :class="{'has-purchase-rail':selected.length}">
     <div class="container">
       <PurchaseSteps current="checkout"/>
-      <div class="purchase-heading">
-        <div><p class="purchase-kicker">DOP MART · ĐẶT HÀNG</p><h1>Thanh toán</h1><p>Chốt món yêu thích, nhận hàng tại văn phòng.</p></div>
-        <RouterLink to="/cart" class="purchase-text-link"><ArrowLeft :size="17" aria-hidden="true"/> Quay lại giỏ hàng</RouterLink>
-      </div>
+      <CommercePageHeading kicker="DOP MART · ĐẶT HÀNG" title="Thanh toán" description="Chốt món yêu thích, nhận hàng tại văn phòng.">
+        <template #action><RouterLink to="/cart" class="purchase-text-link"><ArrowLeft :size="17" aria-hidden="true"/> Quay lại giỏ hàng</RouterLink></template>
+      </CommercePageHeading>
       <div v-if="!selected.length" class="purchase-panel purchase-empty">
         <ShoppingBag :size="46" aria-hidden="true"/><h2>Chưa có sản phẩm để thanh toán</h2><p>Quay lại giỏ hàng để chọn những món bạn muốn đặt.</p><RouterLink to="/cart" class="purchase-btn purchase-btn-primary">Về giỏ hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
       </div>

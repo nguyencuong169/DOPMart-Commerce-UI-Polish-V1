@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CommercePageHeading from '../components/common/CommercePageHeading.vue';
 import { computed, ref, watch, onMounted, nextTick } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { Package, Search, ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, ArrowRight, Check, Truck, AlertCircle, CheckCircle2, RefreshCw, X, Copy } from '@lucide/vue';
@@ -65,7 +66,9 @@ onMounted(()=>{void loadOrders();if(!products.length&&!catalogLoading.value)void
   <main id="orders-view" class="account-view active customer26 purchase-page">
     <div class="container">
       <nav class="customer26-breadcrumb" aria-label="Đường dẫn"><RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14"/><RouterLink to="/account">Tài khoản</RouterLink><ChevronRight :size="14"/><span>Đơn hàng</span></nav>
-      <div class="purchase-heading"><div><p class="purchase-kicker">DOP MART · ĐƠN HÀNG</p><h1>Đơn hàng của tôi</h1><p>Theo dõi tiến độ, xem chi tiết và mua lại món quen thuộc.</p></div><RouterLink to="/products" class="purchase-btn purchase-btn-primary">Mua sắm <ArrowRight :size="17"/></RouterLink></div>
+      <CommercePageHeading kicker="DOP MART · ĐƠN HÀNG" title="Đơn hàng của tôi" description="Theo dõi tiến độ, xem chi tiết và mua lại món quen thuộc.">
+        <template #action><RouterLink to="/products" class="purchase-btn purchase-btn-primary">Mua sắm <ArrowRight :size="17"/></RouterLink></template>
+      </CommercePageHeading>
       <section v-if="justCreated" class="purchase-panel order210-confirmation" aria-label="Xác nhận đơn hàng"><CheckCircle2 :size="42" aria-hidden="true"/><div><p class="purchase-kicker">HOÀN TẤT ĐẶT HÀNG</p><h2>Cảm ơn bạn đã mua sắm!</h2><p>Đơn #{{justCreated.id}} · {{justCreated.status}} · {{formatMoney(justCreated.total)}}</p></div><RouterLink to="/products" class="purchase-btn purchase-btn-outline">Tiếp tục khám phá <ArrowRight :size="16"/></RouterLink></section>
       <div class="customer26-layout">
         <CustomerNav current="orders"/>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CommercePageHeading from '../components/common/CommercePageHeading.vue';
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowLeft, ArrowRight, ShoppingBasket, Trash2, Truck, Ticket, UsersRound, LockKeyhole, AlertCircle } from '@lucide/vue';
@@ -62,10 +63,9 @@ async function removeSelected(){
   <main id="cart-view" class="commerce-view active purchase-page cart25" :class="{'has-purchase-rail':enriched.length}">
     <div class="container">
       <PurchaseSteps current="cart"/>
-      <div class="purchase-heading">
-        <div><p class="purchase-kicker">DOP MART · MUA SẮM</p><h1>Giỏ hàng của bạn</h1><p>{{enriched.length ? enriched.length+' loại sản phẩm trong giỏ' : 'Chọn món ngon cho giờ nghỉ của bạn.'}}</p></div>
-        <RouterLink to="/products" class="purchase-text-link"><ArrowLeft :size="17" aria-hidden="true"/> Tiếp tục mua sắm</RouterLink>
-      </div>
+      <CommercePageHeading kicker="DOP MART · MUA SẮM" title="Giỏ hàng của bạn" :description="enriched.length ? enriched.length+' loại sản phẩm trong giỏ' : 'Chọn món ngon cho giờ nghỉ của bạn.'">
+        <template #action><RouterLink to="/products" class="purchase-text-link"><ArrowLeft :size="17" aria-hidden="true"/> Tiếp tục mua sắm</RouterLink></template>
+      </CommercePageHeading>
       <div v-if="!commerce.cart.length" class="purchase-panel purchase-empty">
         <ShoppingBasket :size="50" aria-hidden="true"/>
         <h2>Giỏ hàng đang trống</h2><p>Khám phá snack, mì ly, đồ uống và combo tại DOP Mart.</p>

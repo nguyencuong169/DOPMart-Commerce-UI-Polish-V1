@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CommercePageHeading from '../components/common/CommercePageHeading.vue';
 import * as customer from '../services/customer';
 import { clearRemoteCart, actions, reloadRemoteWishlist } from '../runtime/storefront';
 import { computed, ref, reactive, watch, onMounted } from 'vue';
@@ -134,7 +135,9 @@ onMounted(()=>{syncProfile();void loadOrders();void loadAddresses();if(tab.value
   <main id="account-view" class="account-view active customer26 purchase-page">
     <div class="container">
       <nav class="customer26-breadcrumb" aria-label="Đường dẫn"><RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14"/><RouterLink v-if="tab!=='overview'" to="/account">Tài khoản</RouterLink><ChevronRight v-if="tab!=='overview'" :size="14"/><span>{{tab==='overview'?'Tài khoản':titles[tab]}}</span></nav>
-      <div class="purchase-heading"><div><p class="purchase-kicker">DOP MART · YOUR SPACE</p><h1>{{titles[tab]}}</h1><p>Quản lý trải nghiệm mua sắm tại DOP Mart.</p></div><button v-if="auth.signedIn" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="logout"><LogOut :size="17"/> Đăng xuất</button><RouterLink v-else class="purchase-btn purchase-btn-outline" to="/login"><UserRound :size="17"/> Đăng nhập</RouterLink></div>
+      <CommercePageHeading kicker="DOP MART · YOUR SPACE" :title="titles[tab]" description="Quản lý trải nghiệm mua sắm tại DOP Mart.">
+        <template #action><button v-if="auth.signedIn" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="logout"><LogOut :size="17"/> Đăng xuất</button><RouterLink v-else class="purchase-btn purchase-btn-outline" to="/login"><UserRound :size="17"/> Đăng nhập</RouterLink></template>
+      </CommercePageHeading>
       <div class="customer26-layout">
         <CustomerNav :current="tab"/>
         <div class="customer26-content">

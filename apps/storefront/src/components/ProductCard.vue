@@ -9,14 +9,15 @@ import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import { busy, remote } from '../services/customer';
 import { discountPercent } from '../utils/discountPercent';
 import PriceDisplay from './common/PriceDisplay.vue';
+import { stockLimit } from '../utils/guestCart';
 
 const props = defineProps<{ product: Product; loading?: boolean; eager?: boolean }>();
 const emit = defineEmits<{ wish: [id: string] }>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
-const soldOut = computed(() => props.product.inventory?.quantity === 0);
+const soldOut = computed(() => stockLimit(props.product)===0);
 const discount = computed(() => discountPercent(props.product.price, props.product.oldPrice));
 const inCart=computed(()=>commerce.cart.find(i=>i.id===props.product.id)?.qty??0);
-const atLimit=computed(()=>inCart.value>=Math.min(99,props.product.inventory?.quantity??99));
+const atLimit=computed(()=>inCart.value>=stockLimit(props.product));
 const waiting=computed(()=>remote&&busy.value);
 const added = ref(false), adding=ref(false);
 async function addOne(){
@@ -50,10 +51,10 @@ onBeforeUnmount(() => clearTimeout(timer));
           <Heart :size="19" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
         </button>
       </div>
+      <span v-if="soldOut || atLimit" class="commerce218-card-status" :data-sold-out="soldOut">{{soldOut?'Hết hàng':'Đã đạt giới hạn'}}</span>
     </div>
     <div class="commerce-card-copy">
       <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ product.name }}</RouterLink>
-      <span v-if="soldOut" class="product-stock soldOut">Hết hàng</span><span v-else-if="atLimit" class="product-stock">Đã đạt giới hạn</span>
     </div>
     <div class="product-bottom">
       <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>

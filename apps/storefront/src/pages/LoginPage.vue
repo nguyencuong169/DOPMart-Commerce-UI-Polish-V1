@@ -48,16 +48,16 @@ function changeMode(){isReg.value=!isReg.value;failure.value='';password.value='
       <p>Đăng nhập để lưu món yêu thích, quản lý giỏ hàng và theo dõi đơn hàng.</p>
       <div class="login-benefits"><span><ShoppingBasket/> Mua sắm thuận tiện</span><span><HeartHandshake/> Dành cho đồng nghiệp</span></div>
     </div>
-    <form class="login-card" @submit.prevent="submit">
+    <form class="login-card" :aria-busy="customer.busy.value || undefined" @submit.prevent="submit">
       <h2>{{isReg?'Tạo tài khoản':'Chào mừng trở lại'}}</h2>
       <p class="login-description">{{isReg?'Tham gia DOP Mart ngay hôm nay.':'Đăng nhập để tiếp tục mua sắm.'}}</p>
-      <label v-if="isReg" class="commerce-auth-field" for="auth-name">Họ và tên<input id="auth-name" v-model="name" class="login-input" autocomplete="name" required/></label>
-      <label class="commerce-auth-field" for="auth-contact">{{customer.remote?'Email':'Email hoặc số điện thoại'}}<input id="auth-contact" v-model="contact" class="login-input" :type="customer.remote?'email':'text'" autocomplete="username" required/></label>
+      <label v-if="isReg" class="commerce-auth-field" for="auth-name">Họ và tên<input id="auth-name" v-model="name" class="login-input" :disabled="customer.busy.value" autocomplete="name" required/></label>
+      <label class="commerce-auth-field" for="auth-contact">{{customer.remote?'Email':'Email hoặc số điện thoại'}}<input id="auth-contact" v-model="contact" class="login-input" :disabled="customer.busy.value" :type="customer.remote?'email':'text'" autocomplete="username" required/></label>
       <label class="commerce-auth-field" for="auth-pass">Mật khẩu</label>
-      <div class="login-input-wrap"><input id="auth-pass" v-model="password" class="login-input" :type="visible?'text':'password'" :autocomplete="isReg?'new-password':'current-password'" required minlength="6"/><button type="button" class="login-eye-btn" :aria-label="visible?'Ẩn mật khẩu':'Hiện mật khẩu'" @click="visible=!visible"><EyeOff v-if="visible"/><Eye v-else/></button></div>
+      <div class="login-input-wrap"><input id="auth-pass" v-model="password" class="login-input" :disabled="customer.busy.value" :type="visible?'text':'password'" :autocomplete="isReg?'new-password':'current-password'" required minlength="6"/><button type="button" class="login-eye-btn" :aria-label="visible?'Ẩn mật khẩu':'Hiện mật khẩu'" :aria-pressed="visible" @click="visible=!visible"><EyeOff v-if="visible"/><Eye v-else/></button></div>
       <p v-if="failure" class="commerce-auth-error" role="alert">{{failure}}</p>
-      <button class="btn-pill-primary commerce-auth-submit" type="submit" :disabled="customer.busy.value">{{isReg?'Tạo tài khoản':'Đăng nhập'}} <ArrowRight :size="18"/></button>
-      <div class="register-callout-box"><span>{{isReg?'Đã có tài khoản?':'Chưa có tài khoản?'}}</span><button type="button" class="acc-action-link" @click="changeMode">{{isReg?'Đăng nhập':'Đăng ký'}}</button></div>
+      <button class="btn-pill-primary commerce-auth-submit" type="submit" :disabled="customer.busy.value">{{customer.busy.value?'Đang xử lý…':isReg?'Tạo tài khoản':'Đăng nhập'}} <ArrowRight :size="18"/></button>
+      <div class="register-callout-box"><span>{{isReg?'Đã có tài khoản?':'Chưa có tài khoản?'}}</span><button type="button" class="acc-action-link" :disabled="customer.busy.value" @click="changeMode">{{isReg?'Đăng nhập':'Đăng ký'}}</button></div>
       <p v-if="!customer.remote" class="login-demo">Chế độ demo — không xác thực máy chủ. Không sử dụng mật khẩu thật.</p>
     </form>
   </div>

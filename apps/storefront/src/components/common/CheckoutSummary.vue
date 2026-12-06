@@ -14,25 +14,25 @@ defineProps<{
 </script>
 <template>
   <div class="summary-row">
-    <span style="color: var(--text-muted);">{{ subtotalLabel || 'Tạm tính' }}{{ itemCount !== undefined ? ' (' + itemCount + ' sản phẩm)' : '' }}</span>
-    <span style="font-weight: 700;">{{ formatMoney(subtotal) }}</span>
+    <span class="commerce218-summary-label">{{ subtotalLabel || 'Tạm tính' }}{{ itemCount !== undefined ? ' (' + itemCount + ' sản phẩm)' : '' }}</span>
+    <span class="commerce218-summary-value">{{ formatMoney(subtotal) }}</span>
   </div>
   <div class="summary-row">
-    <span style="color: var(--text-muted);">Phí giao hàng</span>
-    <span style="font-weight: 700;">{{ formatMoney(shippingFee) }}</span>
+    <span class="commerce218-summary-label">Phí giao hàng</span>
+    <span class="commerce218-summary-value">{{ formatMoney(shippingFee) }}</span>
   </div>
   <div v-if="shippingDiscount > 0" class="summary-row">
-    <span style="color: #16A34A; font-weight: 600;">Ưu đãi vận chuyển</span>
-    <span style="color: #16A34A; font-weight: 700;">-{{ formatMoney(shippingDiscount) }}</span>
+    <span class="commerce218-summary-savings">Ưu đãi vận chuyển</span>
+    <span class="commerce218-summary-savings commerce218-summary-value">-{{ formatMoney(shippingDiscount) }}</span>
   </div>
   <template v-if="couponDiscount > 0 && couponCode">
     <div class="summary-row">
-      <span style="color: var(--primary); font-weight: 600;">Mã {{ couponCode }}</span>
-      <span style="color: var(--primary); font-weight: 700;">-{{ formatMoney(couponDiscount) }}</span>
+      <span class="commerce218-summary-savings">Mã {{ couponCode }}</span>
+      <span class="commerce218-summary-savings commerce218-summary-value">-{{ formatMoney(couponDiscount) }}</span>
     </div>
   </template>
   <div class="summary-total-row">
-    <span style="font-size: 15px; font-weight: 700;">{{ totalLabel || 'Tổng cộng' }}</span>
+    <span class="commerce218-summary-total-label">{{ totalLabel || 'Tổng cộng' }}</span>
     <span class="summary-total-amount">{{ formatMoney(grandTotal) }}</span>
   </div>
 </template>
