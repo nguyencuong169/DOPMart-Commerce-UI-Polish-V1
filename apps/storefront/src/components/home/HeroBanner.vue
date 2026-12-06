@@ -298,10 +298,11 @@ onUnmounted(() => {
   overflow: hidden;
   isolation: isolate;
   color: var(--campaign-copy);
-  background: linear-gradient(112deg, var(--campaign-deep) 8%, var(--campaign-mid) 65%, var(--campaign-deep) 125%);
+  background-color: var(--campaign-deep);
+  background: linear-gradient(112deg, var(--campaign-deep) 8%, var(--campaign-mid) 65%, var(--campaign-deep) 125%) !important;
 }
 .campaign-banner[data-theme="break"] {
-  background: linear-gradient(112deg, var(--campaign-deep) 0%, #c34c0a 35%, var(--campaign-mid) 69%, #ffb62a 100%);
+  background: linear-gradient(112deg, var(--campaign-deep) 0%, #c34c0a 35%, var(--campaign-mid) 69%, #ffb62a 100%) !important;
 }
 .campaign-copy {
   min-width: 0;
@@ -564,10 +565,10 @@ onUnmounted(() => {
   .campaign-banner {
     grid-template-columns: 1fr; border-radius: 0; min-height: 0;
     padding: 18px 16px 54px; gap: 4px;
-    background: linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%);
+    background: linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%) !important;
   }
   .campaign-banner[data-theme="break"] {
-    background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%);
+    background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%) !important;
   }
   .campaign-copy { padding: 0 4px; gap: 12px; }
   .campaign-series { font-size: 9px; }
