@@ -3,7 +3,6 @@ import { computed, watch, ref, nextTick } from "vue";
 import { SlidersHorizontal, X, ShoppingCart, ArrowRight, Check } from "@lucide/vue";
 import {
   catalog,
-  combos,
   filtered,
   matchingProducts, availableBrands,
   searchHits,
@@ -21,7 +20,6 @@ import ProductGrid from "../components/ProductGrid.vue";
 import { cartCount, commerce } from "../stores/commerce";
 import { catalogBasketSummary } from "../utils/cartTotals";
 import { formatMoney } from "../utils/formatMoney";
-import { getProductArtwork } from "../utils/productArtwork";
 import { DEFAULT_FILTERS, PAGE_SIZE, clampPage, pageWindow, catalogPriceOptions, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from "../utils/catalogNavigation";
 
 import { actions } from "../runtime/storefront";
@@ -36,6 +34,7 @@ const priceOptions=computed(()=>catalogPriceOptions(catalog.maxPrice));
 const resultsHeading=ref<HTMLElement|null>(null);
 loadCategories();
 loadProducts();
+void loadCombos();
 function readRoute(){
   if(route.name!=='catalog')return;
   const state=readCatalogQuery(route.query);
@@ -58,7 +57,6 @@ async function navigate(patch:Partial<CatalogFilters>,pageChange=false){
   try { await router.push({name:'catalog',query:writeCatalogQuery(next)}); }
   finally {if(revision===navigationRevision)pendingFilters=undefined;}
 }
-}
 function changeFilter(patch:Partial<CatalogFilters>){void navigate(patch);}
 function clearFilters(){void navigate(DEFAULT_FILTERS);}
 function clearExtraFilters(){void navigate({quick:'all',brand:'',maxPrice:0,inStock:false});}
@@ -69,29 +67,7 @@ async function goToPage(page:number){
   resultsHeading.value?.focus({preventScroll:true});
   resultsHeading.value?.scrollIntoView({block:'start',behavior:'instant'});
 }
-const cartSubtotal=computed(()=>commerce.cart.reduce((sum,item)=>{
-  const p=item.product??products.find(p=>p.id===item.id);
-  return sum+(p?p.price*item.qty:0);
-},0));
-const cartPricesKnown=computed(()=>commerce.cart.every(item=>item.product||products.some(p=>p.id===item.id)));
 const isComboView=computed(()=>catalog.category==='combo');
-const comboItems=computed(()=>combos.map((c:any)=>{
-  const comps=(c.items||[]).map((it:any)=>{
-    const prod=products.find((p:any)=>p.id===it.productId);
-    return prod?getProductArtwork(prod):undefined;
-  }).filter(Boolean) as string[];
-  return {
-    id:c.id,name:c.name,price:c.comboPrice,oldPrice:c.totalRetail??null,category:'combo',
-    inventory:{quantity:c.availableSets??99},isNew:false,isFeatured:false,desc:c.code??'',
-    unit:'gói',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',
-    artType:'combo',badge:'',_comboImages:comps,
-  };
-}));
-const comboImagesMap=computed(()=>{
-  const m:Record<string,string[]>={};
-  comboItems.value.forEach((it:any)=>{ if(it._comboImages?.length)m[it.id]=it._comboImages; });
-  return m;
-});
 const basket=computed(()=>catalogBasketSummary(commerce.cart,products));
 const quick = [
   { id: "all", name: "Mọi trạng thái" },
@@ -118,7 +94,6 @@ const end = computed(() => Math.min(catalog.page * PAGE_SIZE, filtered.value.len
 function category(id:string,toggle=false){void navigate({category:toggle&&catalog.category===id?'all':id});}
 function filter(id:string){void navigate({quick:id});}
 function count(id: string) {
-  if(id==='combo')return comboItems.value.length;
   return id === "all"
     ? matchingProducts.value.length
     : matchingProducts.value.filter((p) => matchesCategory(p, id)).length;
@@ -169,7 +144,7 @@ function count(id: string) {
             <div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
               <p class="catalog29-kicker">DOP MART · CỬA HÀNG</p>
               <h1>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)?.name || 'Tất cả sản phẩm')) }}</h1>
-              <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : isComboView ? `Hiển thị ${comboItems.length} combo` : filtered.length ? `Hiển thị ${start}–${end} trong ${filtered.length} sản phẩm` : 'Không có sản phẩm phù hợp' }}</p>
+              <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : filtered.length ? `Hiển thị ${start}–${end} trong ${filtered.length} sản phẩm` : 'Không có sản phẩm phù hợp' }}</p>
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
           <nav class="catalog-mobile-pills" aria-label="Danh mục sản phẩm">
@@ -216,13 +191,7 @@ function count(id: string) {
           </div>
           <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>
           <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
-          <div v-else-if="isComboView&&comboItems.length" class="product-grid">
-              <ProductGrid
-                :items="comboItems" :eager-count="4" :combo-images-map="comboImagesMap"
-                @wish="actions.toggleWish"
-              />
-            </div>
-            <div v-else-if="filtered.length" class="product-grid">
+          <div v-else-if="filtered.length" class="product-grid">
               <ProductGrid
                 :items="pageItems" :eager-count="4"
                 @wish="actions.toggleWish"
