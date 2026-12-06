@@ -11,10 +11,12 @@ import { discountPercent } from '../utils/discountPercent';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { stockLimit } from '../utils/guestCart';
 
+import { comboComponents } from '../stores/catalog';
+import ComboArtwork from './common/ComboArtwork.vue';
 import QuickPurchaseDialog from './common/QuickPurchaseDialog.vue';
 const quickOpen=ref(false), quickTrigger=ref<HTMLButtonElement|null>(null);
 function closeQuick(){quickOpen.value=false;void nextTick(()=>quickTrigger.value?.focus({preventScroll:true}));}
-const props = defineProps<{ product: Product; loading?: boolean; eager?: boolean; comboImages?: string[] }>();
+const props = defineProps<{ product: Product; loading?: boolean; eager?: boolean }>();
 const emit = defineEmits<{ wish: [id: string] }>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const soldOut = computed(() => stockLimit(props.product)===0);
@@ -23,7 +25,7 @@ const inCart=computed(()=>commerce.cart.find(i=>i.id===props.product.id)?.qty??0
 const atLimit=computed(()=>inCart.value>=stockLimit(props.product));
 const waiting=computed(()=>remote&&busy.value);
 const added = ref(false), adding=ref(false);
-const isCombo = computed(() => Boolean(props.comboImages && props.comboImages.length > 0));
+const components = computed(()=>comboComponents.value.get(props.product.id)??[]);
 async function addOne(){
   if(adding.value||waiting.value||props.loading||soldOut.value||atLimit.value)return;
   adding.value=true;
@@ -44,21 +46,8 @@ onBeforeUnmount(() => clearTimeout(timer));
       <div class="commerce-card-visual">
         <RouterLink class="product-media" :to="{name:'pdp',query:{id:product.id}}" :aria-label="'Xem ' + product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">
           <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
-          <template v-if="isCombo">
-            <div class="combo-media-grid">
-              <img
-                v-for="(imgSrc, idx) in props.comboImages"
-                :key="idx"
-                class="combo-thumb-img"
-                :src="imgSrc"
-                :alt="product.name + ' thành phần ' + (idx+1)"
-                :loading="idx===0&&eager?'eager':'lazy'"
-              />
-            </div>
-          </template>
-          <template v-else>
-            <ProductArtworkImage class="product-img" :product="product" :eager="eager"/>
-          </template>
+          <ComboArtwork v-if="components.length" :items="components" :eager="eager"/>
+          <ProductArtworkImage v-else class="product-img" :product="product" :eager="eager"/>
         </RouterLink>
       <div class="product-top">
         <span v-if="discount > 0" class="badge badge-sale">−{{ discount }}%</span>

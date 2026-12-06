@@ -2,6 +2,7 @@
 import { onMounted, onBeforeUnmount } from 'vue';
 import { router, routePending } from './router';
 import { actions, initializeStorefront, installHandlers, setNavigation } from './runtime/storefront';
+import { loadCombos } from './stores/catalog';
 import DefaultLayout from './layouts/DefaultLayout.vue';
 let syncing = false;
 let removeHook: (() => void) | undefined;
@@ -15,7 +16,7 @@ function sync() {
   } finally { syncing = false; }
 }
 onMounted(() => {
-  installHandlers(); initializeStorefront();
+  installHandlers(); initializeStorefront(); void loadCombos();
   setNavigation((view, tab, productId) => {
     if (syncing) return;
     const query = view === 'account' ? { tab } : view === 'pdp' ? { id: productId } : {};

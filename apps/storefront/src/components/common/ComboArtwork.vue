@@ -1,0 +1,13 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { Product } from '../../types';
+import ProductArtworkImage from './ProductArtworkImage.vue';
+const props=defineProps<{items:Product[];eager?:boolean}>();
+const visible=computed(()=>props.items.slice(0,4));
+</script>
+<template>
+  <div class="commerce223-combo-art" :data-count="visible.length">
+    <ProductArtworkImage v-for="item in visible" :key="item.id" :product="item" :eager="eager"/>
+    <span v-if="items.length>4" class="commerce223-combo-more">+{{items.length-4}} món</span>
+  </div>
+</template>

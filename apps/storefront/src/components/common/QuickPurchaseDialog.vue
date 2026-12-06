@@ -9,11 +9,14 @@ import { busy as customerBusy } from '../../services/customer';
 import { purchasePlan } from '../../utils/productPurchase';
 import { formatMoney } from '../../utils/formatMoney';
 import ProductArtworkImage from './ProductArtworkImage.vue';
+import { comboComponents } from '../../stores/catalog';
+import ComboArtwork from './ComboArtwork.vue';
 import QuantitySelector from './QuantitySelector.vue';
 import PriceDisplay from './PriceDisplay.vue';
 
 const props=defineProps<{product:Product}>();
 const emit=defineEmits<{close:[]}>();
+const components=computed(()=>comboComponents.value.get(props.product.id)??[]);
 const titleId=useId(), dialog=ref<HTMLDialogElement|null>(null);
 const quantity=ref(1), pending=ref(false), notice=ref(''), failed=ref(false);
 const plan=computed(()=>purchasePlan(props.product,commerce.cart,quantity.value));
@@ -59,7 +62,7 @@ async function purchase(buy=false){
           <button type="button" class="commerce219-close" aria-label="Đóng mua nhanh" :disabled="pending" @click="close"><X :size="22" aria-hidden="true"/></button>
         </div>
         <div class="commerce219-quick-layout">
-          <div class="commerce219-quick-photo"><ProductArtworkImage :product="product" eager priority/></div>
+          <div class="commerce219-quick-photo"><ComboArtwork v-if="components.length" :items="components" eager/><ProductArtworkImage v-else :product="product" eager priority/></div>
           <div class="commerce219-quick-info">
             <p v-if="product.brand" class="commerce219-brand">{{product.brand}}</p>
             <h2 :id="titleId">{{product.name}}</h2>

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
-import { products, combos, loadProducts, loadCategories, loadCombos, loading, error, hasCatalogSnapshot, initialLoading } from '../stores/catalog';
+import { products, loadProducts, loadCategories, loadCombos, loading, error, hasCatalogSnapshot, initialLoading } from '../stores/catalog';
 import { discovery, clearViewed } from '../stores/discovery';
 import { commerce } from '../stores/commerce';
 import { recommendations, resolveRecent } from '../utils/recommendations';
-import { getProductArtwork } from '../utils/productArtwork';
 import DiscoveryShelf from '../components/common/DiscoveryShelf.vue';
 import { actions } from '../runtime/storefront';
 import ProductGrid from '../components/ProductGrid.vue';
@@ -19,23 +18,8 @@ const recent=computed(()=>resolveRecent(products,discovery.viewed,'',4));
 const personalization={viewed:[...discovery.viewed],wishlist:[...commerce.wishlist],cart:commerce.cart.map(item=>({...item}))};
 const personalized=computed(()=>personalization.viewed.length>0||personalization.wishlist.length>0||personalization.cart.length>0);
 const recommended=computed(()=>recommendations(products.filter(p=>p.category!=='combo'),{mode:'personal',...personalization,limit:4}));
-const comboItems=computed(()=>combos.map((c:any)=>{
-  const comps=(c.items||[]).map((it:any)=>{
-    const prod=products.find((p:any)=>p.id===it.productId);
-    return prod?getProductArtwork(prod):undefined;
-  }).filter(Boolean) as string[];
-  return {
-    id:c.id,name:c.name,price:c.comboPrice,oldPrice:c.totalRetail??null,category:'combo',
-    inventory:{quantity:c.availableSets??99},isNew:false,isFeatured:false,desc:c.code??'',
-    unit:'gói',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',
-    artType:'combo',badge:'',_comboImages:comps,
-  };
-}));
-const comboImagesMap=computed(()=>{
-  const m:Record<string,string[]>={};
-  comboItems.value.forEach((it:any)=>{ if(it._comboImages?.length)m[it.id]=it._comboImages; });
-  return m;
-});
+// Only sell real catalog SKUs: combo definitions have a separate backend ID.
+const comboItems=computed(()=>products.filter(p=>p.category==='combo'));
 const shelves = computed(() => {
   const highlighted = personalized.value&&recommended.value.length?recommended.value:products.filter(p => p.isFeatured && p.category !== 'combo');
   return [
@@ -60,7 +44,7 @@ onMounted(loadHome);
         <div class="container">
           <SectionHeader :kicker="shelf.kicker" :title="shelf.title" :description="shelf.description" :heading-id="shelf.id+'-heading'" action-label="Xem tất cả →" @action="actions.openCollection(shelf.title,shelf.mode)" />
           <div class="product-grid commerce-shelf-grid" :class="{'commerce-combo-grid':shelf.id==='combo'}" :aria-busy="loading">
-            <ProductGrid :items="shelf.items" :loading="initialLoading" :skeleton-count="4" :empty-action-label="'Khám phá sản phẩm'" :combo-images-map="shelf.id==='combo'?comboImagesMap:undefined" @empty-action="actions.openCollection(shelf.title,shelf.mode)" @wish="actions.toggleWish" />
+            <ProductGrid :items="shelf.items" :loading="initialLoading" :skeleton-count="4" :empty-action-label="'Khám phá sản phẩm'" @empty-action="actions.openCollection(shelf.title,shelf.mode)" @wish="actions.toggleWish" />
           </div>
         </div>
       </section>

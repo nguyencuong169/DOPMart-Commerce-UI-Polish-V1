@@ -1,0 +1,25 @@
+import {describe,it,expect} from 'vitest';
+import {PRODUCTS} from '../src/data/mockData';
+import {resolveComboComponents} from '../src/utils/comboComponents';
+
+const sku=PRODUCTS.find(p=>p.category==='combo')!;
+const items=PRODUCTS.filter(p=>p.category!=='combo').slice(0,2);
+const definition={id:'separate-definition',name:sku.name,comboPrice:sku.price,items:items.map(p=>({productId:p.id,qty:1}))};
+describe('V2.23 catalog-backed combo artwork',()=>{
+  it('keys components by the real purchasable product, not the definition',()=>{
+    const map=resolveComboComponents(PRODUCTS,[definition]);
+    expect(map.get(sku.id)).toEqual(items);
+    expect(map.has(definition.id)).toBe(false);
+  });
+  it('does not introduce unmatched or ambiguous combo offers',()=>{
+    expect(resolveComboComponents(PRODUCTS,[{...definition,name:'Other combo'}]).size).toBe(0);
+    expect(resolveComboComponents(PRODUCTS,[{...definition,comboPrice:sku.price+1000}]).size).toBe(0);
+    expect(resolveComboComponents(PRODUCTS,[definition,{...definition,id:'duplicate'}]).size).toBe(0);
+    expect(resolveComboComponents(PRODUCTS,[{...definition,isActive:false}]).size).toBe(0);
+    expect(resolveComboComponents(PRODUCTS,[{...definition,items:[definition.items[0]!,{productId:'unknown',qty:1}]}]).size).toBe(0);
+  });
+  it('preserves mock catalog combos when no definitions are available',()=>{
+    expect(PRODUCTS.filter(p=>p.category==='combo')).toHaveLength(4);
+    expect(resolveComboComponents(PRODUCTS,[]).size).toBe(0);
+  });
+});

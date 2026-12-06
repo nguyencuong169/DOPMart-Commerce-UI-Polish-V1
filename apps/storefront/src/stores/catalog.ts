@@ -7,10 +7,12 @@ import { rankProducts, normalizeSearch } from '../utils/smartSearch';
 export { normalizeSearch };
 import { createRequestGate } from '../utils/requestGate';
 import type { Product } from '../types';
+import { resolveComboComponents, type ComboDefinition } from '../utils/comboComponents';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
 
 export const products = reactive<Product[]>([]);
-export const combos = reactive<any[]>([]);
+export const combos = reactive<ComboDefinition[]>([]);
+export const comboComponents = computed(()=>resolveComboComponents(products,combos));
 export const categories = reactive<{id:string;name:string}[]>(CATEGORIES.map(c=>({...c})));
 export const loading = ref(false);
 export const error = ref<string | null>(null);
@@ -46,7 +48,7 @@ export function resetCatalog() {
 // Keep a short-lived catalog snapshot across routes; never duplicate in-flight reads.
 const productGate=createRequestGate(()=>catalogService.list(),15_000);
 const categoryGate=createRequestGate(()=>request<{id:string;name:string}[]>('/categories'),60_000);
-const comboGate=createRequestGate(()=>request<any[]>('/combos'),30_000);
+const comboGate=createRequestGate(()=>request<ComboDefinition[]>('/combos'),30_000);
 let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined, comboTask:Promise<void>|undefined;
 export function loadProducts():Promise<void> {
   if(productTask)return productTask;
