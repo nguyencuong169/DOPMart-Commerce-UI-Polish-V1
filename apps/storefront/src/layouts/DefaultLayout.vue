@@ -18,6 +18,33 @@ const route=useRoute();
 const isHome=computed(()=>route.name==='storefront');
 const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
+const content=ref<HTMLElement|null>(null);
+let bottomObserver:ResizeObserver|undefined;
+let routeObserver:MutationObserver|undefined;
+let navElement:HTMLElement|null=null;
+let railElement:HTMLElement|null=null;
+
+// Reserve the actual height of fixed mobile controls exactly once. A rail may
+// appear/disappear after a cart update, an async product load or navigation.
+function measureBottomControls(){
+  const height=(element:HTMLElement|null)=>element&&getComputedStyle(element).position==='fixed'
+    ? Math.ceil(element.getBoundingClientRect().height) : 0;
+  const root=document.documentElement.style;
+  const nav=height(navElement)+'px',rail=height(railElement)+'px';
+  if(root.getPropertyValue('--commerce-nav-measured')!==nav)root.setProperty('--commerce-nav-measured',nav);
+  if(root.getPropertyValue('--commerce-rail-measured')!==rail)root.setProperty('--commerce-rail-measured',rail);
+}
+function refreshBottomControls(){
+  const nav=layout.value?.querySelector<HTMLElement>('.mobile-bnav')??null;
+  const rail=content.value?.querySelector<HTMLElement>('.purchase-mobile-rail')??null;
+  if(nav!==navElement||rail!==railElement){
+    bottomObserver?.disconnect();
+    navElement=nav;railElement=rail;
+    if(nav)bottomObserver?.observe(nav);
+    if(rail)bottomObserver?.observe(rail);
+  }
+  measureBottomControls();
+}
 const surface=ref<{height:number; glow:{left:string;top:string;width:string;height:string}}|null>(null);
 let observer:ResizeObserver|undefined;
 function updateScroll(){scrolled.value=window.scrollY>24;}
@@ -46,15 +73,27 @@ onMounted(()=>{
   updateScroll();
   if(typeof ResizeObserver!=='undefined')observer=new ResizeObserver(measureSurface);
   refreshSurface();
+  if(typeof ResizeObserver!=='undefined')bottomObserver=new ResizeObserver(measureBottomControls);
+  if(typeof MutationObserver!=='undefined'&&content.value){
+    routeObserver=new MutationObserver(refreshBottomControls);
+    routeObserver.observe(content.value,{childList:true,subtree:true});
+  }
+  refreshBottomControls();
+  window.addEventListener('resize',refreshBottomControls,{passive:true});
   window.addEventListener('resize',measureSurface,{passive:true});
   window.addEventListener('scroll',updateScroll,{passive:true});
 });
 onUnmounted(()=>{
   observer?.disconnect();
+  bottomObserver?.disconnect();
+  routeObserver?.disconnect();
+  document.documentElement.style.removeProperty('--commerce-nav-measured');
+  document.documentElement.style.removeProperty('--commerce-rail-measured');
+  window.removeEventListener('resize',refreshBottomControls);
   window.removeEventListener('resize',measureSurface);
   window.removeEventListener('scroll',updateScroll);
 });
-watch(()=>route.name,updateScroll,{flush:'post'});
+watch(()=>route.name,()=>{updateScroll();refreshBottomControls();},{flush:'post'});
 watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 </script>
 <template>
@@ -66,7 +105,7 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 <SiteHeader />
 <DrawerBackdrop />
 <MobileDrawer />
-<RouterView />
+<div ref="content" class="storefront-content"><RouterView /></div>
 <SiteFooter />
 <MobileBnav />
 <DetailModal />

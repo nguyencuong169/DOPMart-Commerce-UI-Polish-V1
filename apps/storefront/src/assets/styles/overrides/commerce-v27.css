@@ -61,7 +61,6 @@
 .commerce-footer nav a:hover,.commerce-footer nav button:hover { text-decoration:underline; text-underline-offset:3px; }
 @media(max-width:767px) {
   .commerce27-toast.toast-msg { bottom:calc(76px + env(safe-area-inset-bottom)); }
-  .storefront-layout:has(.has-purchase-rail) .commerce27-toast.toast-msg { bottom:calc(145px + env(safe-area-inset-bottom)); }
   .commerce27-state { min-height:200px; }
   .commerce27-voucher-loading { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .commerce27-voucher-loading > :nth-child(3) { display:none; }

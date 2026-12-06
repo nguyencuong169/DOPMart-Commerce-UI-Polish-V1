@@ -96,8 +96,6 @@
   #pdp-view .pdp25-actions.purchase-mobile-rail { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px; }
   .pdp211-mobile-price { display:flex;grid-column:1/-1;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--text-secondary); }
   .pdp211-mobile-price strong { color:var(--commerce-action);font-size:17px;font-weight:800;white-space:nowrap; }
-  .storefront-layout:has(#pdp-view.has-purchase-rail) { padding-bottom:105px; }
-  html:has(#pdp-view.has-purchase-rail) { scroll-padding-bottom:180px; }
   .pdp211-bundle-layout { grid-template-columns:minmax(0,1fr);gap:12px; }
   #pdp-view .pdp211-pair-primary .pdp25-bundle-item { flex-direction:row;align-items:center; }
   #pdp-view .pdp211-pair-primary img { width:70px;height:70px; }
