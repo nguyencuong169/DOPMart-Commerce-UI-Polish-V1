@@ -33,3 +33,25 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 .pos-route-frame select, .pos-route-frame textarea { max-width: 100%; }
 @media (max-width: 860px) { .pos-route-frame { gap: 14px; } }
 @media (max-width: 560px) { .pos-route-frame { gap: 12px; } }
+
+/* Page-level layout normalization: horizontal scrolling stays inside data regions. */
+.pos-route-frame > .heading,
+.pos-route-frame > .pos-head-row {
+  margin: 0;
+}
+.pos-route-frame > .heading { width: 100%; }
+.pos-route-frame .panel,
+.pos-route-frame .receipt-ticket,
+.pos-route-frame .pos-workspace,
+.pos-route-frame .pos-page-wrap {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.pos-route-frame .table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.pos-route-frame table { max-width: 100%; }
