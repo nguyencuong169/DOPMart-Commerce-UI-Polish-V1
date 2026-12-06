@@ -26,10 +26,14 @@ const navItems = [
   { key: '/', label: 'Tổng quan', to: '/' },
   { key: '/products', label: 'Sản phẩm & Kho', to: '/products' },
   { key: '/combos', label: 'Combo', to: '/combos' },
+  { key: '/categories', label: 'Danh mục', to: '/categories' },
+  { key: '/inventory', label: 'Tồn kho', to: '/inventory' },
   { key: '/orders', label: 'Đơn hàng', to: '/orders' },
   { key: '/customers', label: 'Khách hàng', to: '/customers' },
-  { key: '/promotions', label: 'Promotions', to: '/promotions' },
+  { key: '/promotions', label: 'Khuyến mãi', to: '/promotions' },
+  { key: '/content', label: 'Nội dung', to: '/content' },
   { key: '/reports', label: 'Báo cáo', to: '/reports' },
+  { key: '/staff', label: 'Nhân viên', to: '/staff' },
 ];
 </script>
 
