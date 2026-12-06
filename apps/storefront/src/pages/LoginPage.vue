@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import * as customer from '../services/customer';
-import { reloadRemoteCart, reloadRemoteWishlist, actions } from '../runtime/storefront';
+import { claimGuestCart, reloadRemoteWishlist, actions } from '../runtime/storefront';
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { auth, signInDemo } from '../stores/auth';
@@ -26,9 +26,11 @@ async function submit(){
       const profile=await customer.request<{name:string;email:string;phone:string|null}>('/commerce/profile');
       Object.assign(auth.profile,{name:profile.name,email:profile.email,phone:profile.phone||''});
       auth.signedIn=true;
-      const results=await Promise.allSettled([reloadRemoteCart(),reloadRemoteWishlist()]);
-      if(results.some(x=>x.status==='rejected'))actions.showToast('Đã đăng nhập; một số dữ liệu mua sắm chưa tải được.');
-      password.value='';finishLogin();
+      const results=await Promise.allSettled([claimGuestCart(),reloadRemoteWishlist()]);
+      if(results.some(x=>x.status==='rejected'))actions.showToast('Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.');
+      password.value='';
+      if(results[0].status==='rejected'||results[0].value===false){void router.replace({name:'cart'});return;}
+      finishLogin();
     }catch(e){failure.value='Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại. ';}finally{customer.busy.value=false;}
     return;
   }

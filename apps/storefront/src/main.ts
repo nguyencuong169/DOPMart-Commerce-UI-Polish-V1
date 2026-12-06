@@ -5,7 +5,6 @@ import { router } from './router';
 import { initializeStores } from './stores';
 import './assets/styles/main.css';
 import { loadProducts } from './stores/catalog';
-import { useCatalogStore } from './stores/catalog';
 import { loadHomeProducts } from './stores/home';
 import { CATEGORIES } from './data/mockData';
 
@@ -29,10 +28,7 @@ async function bootstrap() {
     }
   }
   initializeStores(pinia);
-  const catalogStore = useCatalogStore();
-  router.beforeEach((to) => (to.name === 'pdp' && !catalogStore.products.length ? { name: 'catalog' } : true));
   await router.isReady();
-  if (router.currentRoute.value.name === 'pdp' && !catalogStore.products.length) await router.replace({ name: 'catalog' });
   app.mount('#app');
 }
 void bootstrap();

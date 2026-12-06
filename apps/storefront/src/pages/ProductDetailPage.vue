@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { ArrowRight, ChevronRight, Clock3, Heart, PackageCheck, ShoppingCart, Truck, Plus, Check } from '@lucide/vue';
 import * as customer from '../services/customer';
 import { actions } from '../runtime/storefront';
-import { commerce, checkoutState } from '../stores/commerce';
+import { commerce } from '../stores/commerce';
 import { products, categories, loadProducts, loadCategories } from '../stores/catalog';
 import { catalogService } from '../services/catalog';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
@@ -18,6 +18,7 @@ import { recommendations, resolveRecent } from '../utils/recommendations';
 import DiscoveryShelf from '../components/common/DiscoveryShelf.vue';
 import type { Product } from '../types';
 
+const route=useRoute();
 const currentProduct = ref<Product | null>(null);
 const p = computed(() => currentProduct.value);
 const loading = ref(true), loadError=ref(false), qty=ref(1), pending=ref(false), added=ref(false);
@@ -41,15 +42,15 @@ async function loadProduct(){
   const seq=++requestId;
   loading.value=true;loadError.value=false;currentProduct.value=null;
   qty.value=1;added.value=false;activeTab.value='details';
-  const id=checkoutState.productId;
+  const id=typeof route.query.id==='string'?route.query.id:'';
   if(!id){loading.value=false;return;}
   try {
     const result=await catalogService.detail(id);
-    if(seq===requestId){currentProduct.value=result;if(result)recordProductView(result.id);}
+    if(seq===requestId){currentProduct.value=result;if(result){if(!products.some(p=>p.id===result.id))products.push(result);recordProductView(result.id);}}
   } catch { if(seq===requestId)loadError.value=true; }
   finally {if(seq===requestId)loading.value=false;}
 }
-watch(()=>checkoutState.productId,loadProduct,{immediate:true});
+watch(()=>route.query.id,loadProduct,{immediate:true});
 onBeforeUnmount(()=>{requestId++;});
 watch(maxQty,max=>{qty.value=Math.max(1,Math.min(qty.value,max));});
 watch(qty,()=>{added.value=false;});
@@ -144,7 +145,7 @@ void loadProducts();void loadCategories();
         </section>
         <section v-if="related.length" class="pdp25-related" aria-label="Sản phẩm liên quan">
           <SectionHeader title="Có thể bạn cũng thích" actionLabel="Xem tất cả →" @action="actions.openCatalogCategory(p.category)"/>
-          <div class="product-grid"><ProductGrid :items="related" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart"/></div>
+          <div class="product-grid"><ProductGrid :items="related" @wish="actions.toggleWish"/></div>
         </section>
       </template>
       <div v-else class="purchase-empty purchase-panel" role="status">

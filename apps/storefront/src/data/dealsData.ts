@@ -1,8 +1,7 @@
 import {PRODUCTS} from "./mockData";
       export const vouchers = [
         { code: 'FREESHIP', title: 'FREESHIP', desc: 'Đơn từ 199.000đ', amount: 20000, tone: 'peach', icon: 'ticket', iconBg: 'var(--primary-tint)' },
-        { code: 'DOP10', title: '-10%', desc: 'Đơn từ 299.000đ • Tối đa 30.000đ', amount: 30000, tone: 'cream-yellow', icon: '%', iconBg: 'var(--accent-soft)' },
-        { code: 'COMBO30', title: '-30%', desc: 'Combo chọn lọc Giảm đến 30%', amount: 15000, tone: 'blush', icon: 'gift', iconBg: 'var(--primary-tint)' }
+        { code: 'DOP10K', title: 'Giảm 10.000đ', desc: 'Mã ưu đãi dùng thử', amount: 10000, tone: 'cream-yellow', icon: '%', iconBg: 'var(--accent-soft)' },
       ];
 
       export const comboDeals = PRODUCTS.filter(p => ['p9', 'p10', 'p11'].includes(p.id));

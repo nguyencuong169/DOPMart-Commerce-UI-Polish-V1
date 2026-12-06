@@ -13,15 +13,17 @@ import PromoBanner from '../components/home/PromoBanner.vue';
 import EmptyState from '../components/common/EmptyState.vue';
 import SectionHeader from '../components/common/SectionHeader.vue';
 import { Truck, ShoppingBasket, Clock3, HeartHandshake } from '@lucide/vue';
-const recent=computed(()=>resolveRecent(products,discovery.viewed,'',5));
-const personalized=computed(()=>discovery.viewed.length>0||commerce.wishlist.length>0||commerce.cart.length>0);
-const recommended=computed(()=>recommendations(products.filter(p=>p.category!=='combo'),{mode:'personal',viewed:discovery.viewed,wishlist:commerce.wishlist,cart:commerce.cart,limit:5}));
+const recent=computed(()=>resolveRecent(products,discovery.viewed,'',4));
+// Keep a shelf stable while the customer clicks its cards. Refresh recommendations on re-entry.
+const personalization={viewed:[...discovery.viewed],wishlist:[...commerce.wishlist],cart:commerce.cart.map(item=>({...item}))};
+const personalized=computed(()=>personalization.viewed.length>0||personalization.wishlist.length>0||personalization.cart.length>0);
+const recommended=computed(()=>recommendations(products.filter(p=>p.category!=='combo'),{mode:'personal',...personalization,limit:4}));
 const shelves = computed(() => {
   const highlighted = personalized.value&&recommended.value.length?recommended.value:products.filter(p => p.isFeatured && p.category !== 'combo');
   return [
-  { id:'featured', kicker:personalized.value?'GỢI Ý CHO BẠN':'DOP PICKS', title:highlighted.length ? 'Món ngon dành cho bạn' : 'Khám phá sản phẩm', description:personalized.value?'Đề xuất dựa trên món bạn đã xem, yêu thích và giỏ hàng.':'Những lựa chọn cho giờ nghỉ văn phòng.', mode:personalized.value?'all':highlighted.length ? 'featured' : 'all', items:(highlighted.length ? highlighted : products.filter(p=>p.category!=='combo')).slice(0,5) },
+  { id:'featured', kicker:personalized.value?'GỢI Ý CHO BẠN':'DOP PICKS', title:highlighted.length ? 'Món ngon dành cho bạn' : 'Khám phá sản phẩm', description:personalized.value?'Đề xuất dựa trên món bạn đã xem, yêu thích và giỏ hàng.':'Những lựa chọn cho giờ nghỉ văn phòng.', mode:personalized.value?'all':highlighted.length ? 'featured' : 'all', items:(highlighted.length ? highlighted : products.filter(p=>p.category!=='combo')).slice(0,4) },
   { id:'combo', mode:'combo', kicker:'MUA CÙNG ĐỒNG NGHIỆP', title:'Combo văn phòng', description:'Kết hợp món yêu thích, thêm vui mỗi ngày.', items:products.filter(p=>p.category==='combo').slice(0,4) },
-  { id:'new', mode:'new', kicker:'VỪA LÊN KỆ', title:'Sản phẩm mới', description:'Khám phá những món vừa có tại DOP Mart.', items:products.filter(p=>p.isNew && p.category!=='combo').slice(0,5) },
+  { id:'new', mode:'new', kicker:'VỪA LÊN KỆ', title:'Sản phẩm mới', description:'Khám phá những món vừa có tại DOP Mart.', items:products.filter(p=>p.isNew && p.category!=='combo').slice(0,4) },
 ];
 });
 function loadHome(){ void Promise.all([loadProducts(),loadCategories()]); }
@@ -40,7 +42,7 @@ onMounted(loadHome);
           <SectionHeader :kicker="shelf.kicker" :title="shelf.title" :heading-id="shelf.id+'-heading'" action-label="Xem tất cả →" @action="actions.openCollection(shelf.title,shelf.mode)" />
           <p class="shelf-description">{{ shelf.description }}</p>
           <div class="product-grid commerce-shelf-grid" :class="{'commerce-combo-grid':shelf.id==='combo'}" :aria-busy="loading">
-            <ProductGrid :items="shelf.items" :loading="loading" :skeleton-count="shelf.id==='combo'?4:5" :empty-action-label="'Khám phá sản phẩm'" @empty-action="actions.openCollection(shelf.title,shelf.mode)" @open="actions.openDetail" @wish="actions.toggleWish" @add="actions.addToCart" />
+            <ProductGrid :items="shelf.items" :loading="loading" :skeleton-count="4" :empty-action-label="'Khám phá sản phẩm'" @empty-action="actions.openCollection(shelf.title,shelf.mode)" @wish="actions.toggleWish" />
           </div>
         </div>
       </section>

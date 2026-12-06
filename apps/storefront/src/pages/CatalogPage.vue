@@ -181,9 +181,7 @@ function count(id: string) {
             ><div class="product-grid">
               <ProductGrid
                 :items="pageItems"
-                @open="actions.openDetail"
                 @wish="actions.toggleWish"
-                @add="actions.addToCart"
               />
             </div>
             <nav v-if="totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">

@@ -12,8 +12,8 @@ test('Homepage card rhythm, shared price/cart row and responsive grid', async ({
     await expect(comboGrid.locator('.commerce-combo-card')).toHaveCount(4);
     await expect(page.locator('.commerce-product-card .product-size-tag')).toHaveCount(0);
     const columns = (el: Element) => getComputedStyle(el).gridTemplateColumns.split(' ').length;
-    expect(await regularGrid.evaluate(columns)).toBe(width >= 1024 ? 5 : width >= 768 ? 4 : 2);
-    expect(await comboGrid.evaluate(columns)).toBe(width >= 1024 ? 4 : 2);
+    expect(await regularGrid.evaluate(columns)).toBe(width >= 768 ? 4 : 2);
+    expect(await comboGrid.evaluate(columns)).toBe(width >= 768 ? 4 : 2);
     for (const card of [regularGrid.locator('.commerce-product-card').first(), comboGrid.locator('.commerce-product-card').first()]) {
       const row = card.locator('.product-bottom');
       const price = row.locator('.price-col');
@@ -32,13 +32,21 @@ test('Homepage card rhythm, shared price/cart row and responsive grid', async ({
     if (width >= 1024) {
       const regular = await regularGrid.locator('.commerce-product-card').first().boundingBox();
       const bundle = await comboGrid.locator('.commerce-product-card').first().boundingBox();
-      expect(bundle!.width).toBeGreaterThan(regular!.width);
+      expect(Math.abs(bundle!.width-regular!.width)).toBeLessThan(1);
+      expect(Math.abs(bundle!.height-regular!.height)).toBeLessThan(2);
     }
     const promo = page.locator('#promo-banners');
-    await expect(promo).toHaveCSS('background-color', 'rgb(255, 242, 235)');
-    await expect(combo).toHaveCSS('background-color', 'rgb(255, 242, 235)');
+    await expect(promo).toHaveCSS('background-color', 'rgb(255, 248, 239)');
+    await expect(combo).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(featured).toHaveCSS('background-color', 'rgb(247, 245, 241)');
     expect(Math.abs((await promo.boundingBox())!.y + (await promo.boundingBox())!.height - (await combo.boundingBox())!.y)).toBeLessThan(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const homeCard=await regularGrid.locator('.commerce-product-card').first().boundingBox();
+    await expect(comboGrid.locator('.product-img').first()).toHaveCSS('mix-blend-mode','normal');
+    await page.goto('/products');
+    const catalogCard=page.locator('#catalog-view .catalog-main .commerce-product-card').first();
+    await expect(catalogCard).toBeVisible();
+    const catalogBox=await catalogCard.boundingBox();
+    expect(Math.abs(homeCard!.width-catalogBox!.width)).toBeLessThan(2);
   }
 });

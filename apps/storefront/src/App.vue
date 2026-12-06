@@ -10,7 +10,7 @@ function sync() {
   if (!route.name) return;
   syncing = true;
   try {
-    if (route.name === 'pdp') actions.openDetail(typeof route.query.id === 'string' ? route.query.id : 'p1');
+    if (route.name === 'pdp') actions.openDetail(typeof route.query.id === 'string' ? route.query.id : '');
     else actions.switchView(String(route.name), String(route.query.tab || 'overview'));
   } finally { syncing = false; }
 }

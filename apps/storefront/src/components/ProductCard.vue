@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
+import { RouterLink } from 'vue-router';
 import { Heart, ShoppingCart, Check } from '@lucide/vue';
 import type { Product } from '../types';
 import { commerce } from '../stores/commerce';
+import { actions } from '../runtime/storefront';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import { busy, remote } from '../services/customer';
 import { discountPercent } from '../utils/discountPercent';
 import PriceDisplay from './common/PriceDisplay.vue';
 
 const props = defineProps<{ product: Product; loading?: boolean }>();
-const emit = defineEmits<{ open: [id: string]; wish: [id: string]; add: [id: string, qty: number] }>();
+const emit = defineEmits<{ wish: [id: string] }>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const soldOut = computed(() => props.product.inventory?.quantity === 0);
 const discount = computed(() => discountPercent(props.product.price, props.product.oldPrice));
@@ -30,10 +32,10 @@ onBeforeUnmount(() => clearTimeout(timer));
 <template>
   <article class="product-card commerce-product-card" :class="{ loading, 'commerce-combo-card':product.category==='combo' }" :aria-busy="loading || undefined">
     <div class="commerce-card-visual">
-      <button class="product-media" type="button" :disabled="loading" :aria-label="'Xem ' + product.name" @click="emit('open', product.id)">
+      <RouterLink class="product-media" :to="{name:'pdp',query:{id:product.id}}" :aria-label="'Xem ' + product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">
         <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
         <ProductArtworkImage v-else class="product-img" :product="product"/>
-      </button>
+      </RouterLink>
       <div class="product-top">
         <span v-if="discount > 0" class="badge badge-sale">−{{ discount }}%</span>
         <span v-else-if="product.isNew" class="badge badge-new">Mới</span>
@@ -45,13 +47,13 @@ onBeforeUnmount(() => clearTimeout(timer));
       </div>
     </div>
     <div class="commerce-card-copy">
-      <button type="button" class="product-title" :title="product.name" :disabled="loading" @click="emit('open', product.id)">{{ product.name }}</button>
+      <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ product.name }}</RouterLink>
       <span v-if="soldOut" class="product-stock soldOut">Hết hàng</span><span v-else-if="atLimit" class="product-stock">Đã đạt giới hạn</span>
     </div>
     <div class="product-bottom">
       <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>
       <button type="button" class="cart-add-btn" :class="{ added }" :aria-label="'Thêm ' + product.name + ' vào giỏ'"
-        :title="soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':'Thêm vào giỏ'" :disabled="soldOut || atLimit || loading || waiting" @click="emit('add', product.id, 1)">
+        :title="soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':'Thêm vào giỏ'" :disabled="soldOut || atLimit || loading || waiting" @click="actions.addToCart(product.id,1)">
         <Check v-if="added" :size="17" aria-hidden="true"/>
         <ShoppingCart v-else :size="19" aria-hidden="true"/>
         <span class="add-caption" aria-live="polite">{{ added ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : 'Thêm' }}</span>
