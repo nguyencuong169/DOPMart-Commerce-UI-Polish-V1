@@ -31,9 +31,7 @@ const navItems = [
   { key: '/categories', label: 'Danh mục', to: '/categories' },
   { key: '/inventory', label: 'Tồn kho', to: '/inventory' },
   { key: '/promotions', label: 'Khuyến mãi', to: '/promotions' },
-  { key: '/content', label: 'Nội dung', to: '/content' },
   { key: '/reports', label: 'Báo cáo', to: '/reports' },
-  { key: '/staff', label: 'Nhân viên', to: '/staff' },
 ];
 </script>
 
