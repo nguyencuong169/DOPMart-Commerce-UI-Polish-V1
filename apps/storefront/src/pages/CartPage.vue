@@ -26,7 +26,14 @@ const selected=computed(()=>totals.value.selectedItems);
 const rawQty=(id:string)=>commerce.cart.find(i=>i.id===id)?.qty??0;
 const quantityNeedsReview=(id:string,stock:number)=>needsCartQuantityReview(rawQty(id),stock);
 const reviewRequired=computed(()=>selected.value.some(i=>quantityNeedsReview(i.id,i.stock)));
-const cartSuggestions=computed(()=>recommendations(products,{mode:enriched.value.length?'pair':'personal',anchor:enriched.value.map(i=>i.product),cart:commerce.cart,viewed:discovery.viewed,wishlist:commerce.wishlist,limit:4}));
+const budget=ref(0);
+const cartSuggestions=computed(()=>recommendations(products.filter(p=>!budget.value||p.price<=budget.value),{mode:enriched.value.length?'pair':'personal',anchor:enriched.value.map(i=>i.product),cart:commerce.cart,viewed:discovery.viewed,wishlist:commerce.wishlist,limit:8}));
+const chosen=ref<string[]>([]);
+const chosenProducts=computed(()=>cartSuggestions.value.filter(p=>chosen.value.includes(p.id)));
+const extraTotal=computed(()=>chosenProducts.value.reduce((sum,p)=>sum+p.price,0));
+function toggleSuggestion(id:string){chosen.value=chosen.value.includes(id)?chosen.value.filter(x=>x!==id):[...chosen.value,id];}
+const suggestionNotice=ref('');
+async function addSuggestions(){if(busy.value)return;const items=[...chosenProducts.value];pending.value=true;let count=0;try{for(const p of items){if(commerce.cart.some(i=>i.id===p.id)||!cartSuggestions.value.some(x=>x.id===p.id))continue;if(await actions.addToCart(p.id,1))count++;}}catch{suggestionNotice.value='Không thể thêm tất cả món. Vui lòng kiểm tra giỏ.';return;}finally{pending.value=false;chosen.value=[];}suggestionNotice.value=`Đã thêm ${count}/${items.length} món.`;}
 void loadProducts();
 const savings=computed(()=>selected.value.reduce((sum,i)=>sum+Math.max(0,(i.product.oldPrice??i.product.price)-i.product.price)*i.qty,0));
 const selectedCount=computed(()=>selected.value.reduce((sum,i)=>sum+i.qty,0));
@@ -128,7 +135,14 @@ async function removeSelected(){
           <p class="purchase-summary-foot"><LockKeyhole :size="16" aria-hidden="true"/> Kiểm tra đơn hàng trước khi xác nhận.</p>
         </aside>
       </div>
-      <DiscoveryShelf :items="cartSuggestions" :title="enriched.length?'Mua kèm cho giờ nghỉ':'Món ngon dành cho bạn'" :description="enriched.length?'Gợi ý dựa trên các món trong giỏ hàng của bạn.':'Khám phá những món nổi bật và gợi ý phù hợp tại DOP Mart.'"/>
+      <section v-if="enriched.length" class="purchase-panel" aria-label="Chọn món mua kèm">
+<div class="purchase-panel-heading"><h2>Chọn món mua kèm</h2><p>Gợi ý theo nhóm sản phẩm trong giỏ.</p></div>
+<label>Ngân sách mỗi món <select v-model.number="budget" :disabled="busy" @change="chosen=[]"><option :value="0">Mọi mức giá</option><option :value="15000">Đến 15.000đ</option><option :value="30000">Đến 30.000đ</option><option :value="50000">Đến 50.000đ</option></select></label>
+<div v-for="p in cartSuggestions" :key="p.id" class="cart25-selection"><label class="purchase-check"><input type="checkbox" :checked="chosen.includes(p.id)" :disabled="busy" @change="toggleSuggestion(p.id)"/> {{p.name}} · {{formatMoney(p.price)}}</label><small v-if="p.oldPrice && p.oldPrice>p.price"> · Tiết kiệm {{formatMoney(p.oldPrice-p.price)}} so với giá gốc</small></div>
+<p v-if="!cartSuggestions.length">Chưa có món phù hợp.</p><p aria-live="polite">Đã chọn {{chosenProducts.length}} món · {{formatMoney(extraTotal)}}</p>
+<button type="button" class="purchase-btn purchase-btn-primary" :disabled="busy||!chosenProducts.length" @click="addSuggestions">Thêm món đã chọn</button><p v-if="suggestionNotice" role="status">{{suggestionNotice}}</p>
+</section>
+<DiscoveryShelf v-else :items="cartSuggestions" :title="enriched.length?'Mua kèm cho giờ nghỉ':'Món ngon dành cho bạn'" :description="enriched.length?'Gợi ý dựa trên các món trong giỏ hàng của bạn.':'Khám phá những món nổi bật và gợi ý phù hợp tại DOP Mart.'"/>
     </div>
   </main>
 </template>
