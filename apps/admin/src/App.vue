@@ -15,7 +15,9 @@ const pageSubtitle = computed(() => {
     '/products': 'Quản lý sản phẩm & tồn kho tại quầy',
     '/combos': 'Bộ combo & gói món đã thiết lập sẵn',
     '/customers': 'Danh sách khách hàng & lịch sử mua hàng',
-    '/reports': 'Báo cáo doanh thu & hiệu suất bán hàng',
+    '/categories': 'Quản lý danh mục và phân loại sản phẩm',
+    '/inventory': 'Theo dõi tồn kho và lịch sử nhập xuất',
+    '/reports': 'Phân tích tồn kho theo danh mục và giá trị hàng hóa',
     '/promotions': 'Quản lý khuyến mãi & gói combo',
     '/': 'Tổng quan hoạt động trạm POS hôm nay',
   };
