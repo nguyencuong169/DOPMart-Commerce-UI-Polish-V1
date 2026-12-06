@@ -23,7 +23,7 @@ import { filterWishProducts, planWishlistSelection, type WishlistFilter } from '
 import { dealsState } from '../stores/deals';
 import { checkoutDraft } from '../stores/checkoutDraft';
 const router=useRouter();
-import snackArtwork from '../assets/banner/premium-snack.webp';
+import snackArtwork from '../assets/banner/compact/premium-snack-mobile.webp';
 const titles:Record<string,string>={overview:'Tài khoản của tôi',wishlist:'Sản phẩm yêu thích',vouchers:'Ưu đãi đã lưu',addresses:'Sổ địa chỉ',profile:'Thông tin cá nhân',payments:'Phương thức thanh toán',settings:'Cài đặt tài khoản',notifications:'Thông báo'};
 const tab=computed(()=>Object.prototype.hasOwnProperty.call(titles,auth.tab)&&(!customer.remote||!['settings','notifications'].includes(auth.tab))?auth.tab:'overview');
 const wishes=computed(()=>products.filter(p=>commerce.wishlist.includes(p.id)));
@@ -139,7 +139,7 @@ onMounted(()=>{syncProfile();void loadOrders();void loadAddresses();if(tab.value
         <CustomerNav :current="tab"/>
         <div class="customer26-content">
           <template v-if="tab==='overview'">
-            <section class="customer26-welcome"><div><p>GÓC RIÊNG CỦA BẠN</p><h2>{{auth.signedIn?'Xin chào, '+auth.profile.name+'!':'Chào mừng đến DOP Mart!'}}</h2><p>Ở nhà có vợ – Ở công ty có DOP.</p><p v-if="!customer.remote&&auth.signedIn" class="customer26-demo-tier">{{auth.profile.tier}} · {{auth.profile.points}} điểm (demo)</p><RouterLink class="purchase-btn customer26-welcome-cta" to="/products">Khám phá món ngon <ArrowRight :size="17"/></RouterLink></div><img class="customer212-welcome-art" :src="snackArtwork" alt="" decoding="async"/></section>
+            <section class="customer26-welcome"><div><p>GÓC RIÊNG CỦA BẠN</p><h2>{{auth.signedIn?'Xin chào, '+auth.profile.name+'!':'Chào mừng đến DOP Mart!'}}</h2><p>Ở nhà có vợ – Ở công ty có DOP.</p><p v-if="!customer.remote&&auth.signedIn" class="customer26-demo-tier">{{auth.profile.tier}} · {{auth.profile.points}} điểm (demo)</p><RouterLink class="purchase-btn customer26-welcome-cta" to="/products">Khám phá món ngon <ArrowRight :size="17"/></RouterLink></div><img class="customer212-welcome-art" :src="snackArtwork" alt="" width="768" height="576" decoding="async"/></section>
             <div class="customer26-stats">
               <RouterLink to="/orders?status=active"><Package :size="25"/><strong>{{ordersLoading?'…':ordersError?'—':activeOrders.length}}</strong><span>Đơn đang xử lý</span><ChevronRight :size="16"/></RouterLink>
               <RouterLink :to="{name:'account',query:{tab:'wishlist'}}"><Heart :size="25"/><strong>{{commerce.wishlist.length}}</strong><span>Món yêu thích</span><ChevronRight :size="16"/></RouterLink>

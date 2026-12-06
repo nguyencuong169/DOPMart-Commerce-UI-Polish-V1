@@ -12,6 +12,11 @@ import ingredientAtlas from '../../assets/banner/premium-ingredient-atlas.webp';
 import noodleRibbon from '../../assets/banner/premium-noodle-ribbon.webp';
 import iceArc from '../../assets/banner/premium-ice-arc.webp';
 import crystalIce from '../../assets/banner/premium-crystal-ice.webp';
+import snackCompact from '../../assets/banner/compact/premium-snack-mobile.webp';
+import noodleCompact from '../../assets/banner/compact/premium-noodles-modern-corrected-mobile.webp';
+import drinksCompact from '../../assets/banner/compact/premium-drinks-v2-mobile.webp';
+import ribbonCompact from '../../assets/banner/compact/premium-noodle-ribbon-mobile.webp';
+import iceCompact from '../../assets/banner/compact/premium-ice-arc-mobile.webp';
 
 defineProps<{ loading?: boolean }>();
 
@@ -61,6 +66,10 @@ const visuals = {
   break: { artwork: drinksArtwork, pieces: icePieces, burst: iceArc },
 };
 const visual = computed(() => visuals[slide.value.id]);
+const compactArtwork=new Map([[snackArtwork,snackCompact],[noodlesArtwork,noodleCompact],[drinksArtwork,drinksCompact],[noodleRibbon,ribbonCompact],[iceArc,iceCompact]]);
+const heroSizes='(max-width: 767px) calc(100vw - 32px), (min-width: 1600px) 900px, 60vw';
+function heroSrcset(source:string){const small=compactArtwork.get(source);return small?`${small} 768w, ${source} 1448w`:undefined;}
+
 const { start: startTimer, stop: stopTimer } = createHeroAutoplay(
   () => !motionPaused.value,
   () => { index.value = (index.value + 1) % HERO_SLIDES.length; },
@@ -87,6 +96,7 @@ function warmNext(){
       const image=new Image();image.decoding='async';image.fetchPriority='low';preloadImages.add(image);
       image.onload=()=>{warmed.add(src);warming.delete(src);preloadImages.delete(image);};
       image.onerror=()=>{warming.delete(src);preloadImages.delete(image);};
+      const srcset=heroSrcset(src);if(srcset){image.sizes=heroSizes;image.srcset=srcset;}
       image.src=src;
     }
   },350);
@@ -105,6 +115,7 @@ function onKeyboardFocus(event: FocusEvent) {
   if (target?.matches(':focus-visible') && !target.closest('.campaign-navigation')) {
     paused.value = true;
     stopTimer();
+    cancelPrefetch();
   }
 }
 function togglePause() {
@@ -192,12 +203,12 @@ onUnmounted(() => {
           </div>
           <div class="campaign-art" :key="slide.id + '-art'" aria-hidden="true">
             <div class="campaign-glow"></div>
-            <img v-if="visual.burst" class="campaign-burst campaign-burst--back" :class="'campaign-burst--' + slide.id" :src="visual.burst" alt="" decoding="async" />
+            <img v-if="visual.burst" class="campaign-burst campaign-burst--back" :class="'campaign-burst--' + slide.id" :src="visual.burst" :srcset="heroSrcset(visual.burst)" :sizes="heroSizes" alt="" decoding="async" />
             <div class="campaign-floor"></div>
-            <img class="campaign-pack" :src="visual.artwork" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" @load="warmNext" />
+            <img class="campaign-pack" :src="visual.artwork" :srcset="heroSrcset(visual.artwork)" :sizes="heroSizes" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" @load="warmNext" />
             <!-- The lower noodle ribbon passes in front of the cups, while the
                  matching upper portion remains behind. Both move in phase. -->
-            <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front campaign-burst--value" :src="noodleRibbon" alt="" decoding="async" />
+            <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front campaign-burst--value" :src="noodleRibbon" :srcset="heroSrcset(noodleRibbon)" :sizes="heroSizes" alt="" decoding="async" />
             <span v-for="(piece, i) in visual.pieces" :key="i" class="campaign-ingredient" :class="{ 'campaign-ingredient--ice': slide.id === 'break' }"
               :style="{
                 '--piece-x': piece.x + '%', '--piece-y': piece.y + '%',
@@ -531,7 +542,7 @@ onUnmounted(() => {
 [data-motion-paused="true"] .campaign-floor,
 [data-motion-paused="true"] .campaign-ingredient,
 [data-motion-paused="true"] .campaign-condensation,
-[data-motion-paused="true"] .campaign-droplet { animation-play-state: paused; }
+[data-motion-paused="true"] .campaign-droplet { animation-play-state: paused; will-change: auto; }
 @media (min-width: 768px) and (max-width: 1050px) {
   .campaign-banner { min-height: 420px; padding: 20px 26px 56px; grid-template-columns: 42% 58%; }
   .campaign-copy { padding: 12px 0; gap: 16px; }

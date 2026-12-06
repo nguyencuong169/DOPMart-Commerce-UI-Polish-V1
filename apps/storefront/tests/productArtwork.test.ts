@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getProductArtwork, makeProductSvgDataUrl, NO_PRODUCT_ARTWORK } from '../src/utils/productArtwork';
+import { getProductArtwork, makeProductSvgDataUrl, getProductThumbnail, makeProductThumbnailUrl, compactProductArtwork, NO_PRODUCT_ARTWORK } from '../src/utils/productArtwork';
 import { discountPercent } from '../src/utils/discountPercent';
 import { PRODUCTS } from '../src/data/mockData';
 import { PRODUCTS as API_PRODUCTS } from '../../api/prisma/mockData';
@@ -40,5 +40,21 @@ describe('actual discount', () => {
     expect(discountPercent(20000, 15000)).toBe(0);
     expect(discountPercent(20000, null)).toBe(0);
     expect(discountPercent(-1, 20000)).toBe(0);
+  });
+});
+
+describe('V2.17 compact product artwork',()=>{
+  it('uses matching compact packshots for every catalog entry',()=>{
+    for(const product of [...PRODUCTS,...API_PRODUCTS]){
+      const original=getProductArtwork(product);
+      const compact=getProductThumbnail(product);
+      expect(compact,product.name).not.toBe(original);
+      expect(compact,product.name).toContain('-card.webp');
+    }
+  });
+  it('keeps fallback branding and unknown pack sizes safe',()=>{
+    expect(getProductThumbnail({name:'Pepsi 1.5L',unit:'Chai',artType:'coca'})).toBe(NO_PRODUCT_ARTWORK);
+    expect(compactProductArtwork(NO_PRODUCT_ARTWORK)).toBe(NO_PRODUCT_ARTWORK);
+    expect(makeProductThumbnailUrl('combo_office')).toContain('combo-office-card');
   });
 });

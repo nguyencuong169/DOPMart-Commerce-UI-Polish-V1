@@ -42,8 +42,9 @@ const bundle=computed(()=>pairPlan(p.value,companion.value,commerce.cart));
 const related=computed(()=>p.value?recommendations(products,{mode:'related',anchor:[p.value],exclude:pairChoices.value.map(item=>item.id),limit:4}):[]);
 const hasArtwork=computed(()=>getProductArtwork(p.value)!==NO_PRODUCT_ARTWORK);
 const zoomDialog=ref<HTMLDialogElement|null>(null);
-function showZoom(){if(hasArtwork.value&&zoomDialog.value&&!zoomDialog.value.open)zoomDialog.value.showModal();}
-function closeZoom(){if(zoomDialog.value?.open)zoomDialog.value.close();}
+const zoomOpen=ref(false);
+function showZoom(){if(hasArtwork.value&&zoomDialog.value&&!zoomDialog.value.open){zoomOpen.value=true;zoomDialog.value.showModal();}}
+function closeZoom(){zoomOpen.value=false;if(zoomDialog.value?.open)zoomDialog.value.close();}
 function jumpDetails(){activeTab.value='details';document.getElementById('pdp211-details')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
 const recentlyViewed=computed(()=>resolveRecent(products,discovery.viewed,p.value?.id,4));
 const details=computed(()=>p.value ? [
@@ -120,7 +121,7 @@ void loadProducts();void loadCategories();
           </div>
           <div class="pdp211-photo-caption"><span>{{hasArtwork?'Hình ảnh sản phẩm':'Chưa có hình ảnh sản phẩm'}}</span><button v-if="hasArtwork" type="button" class="purchase-text-link" @click="showZoom">Xem ảnh lớn <ZoomIn :size="15"/></button></div>
           <div class="pdp211-quick-facts"><span v-if="p.unit"><PackageCheck :size="17"/>{{p.unit}}</span><span v-if="p.origin"><Info :size="17"/>{{p.origin}}</span></div>
-          <dialog ref="zoomDialog" class="pdp211-dialog" aria-label="Ảnh sản phẩm phóng to" @click.self="closeZoom"><div class="pdp211-dialog-inner"><button type="button" class="pdp211-dialog-close" aria-label="Đóng ảnh" @click="closeZoom" autofocus><X :size="22"/></button><ProductArtworkImage :product="p" priority/><p>{{p.name}}</p></div></dialog>
+          <dialog ref="zoomDialog" @close="zoomOpen=false" class="pdp211-dialog" aria-label="Ảnh sản phẩm phóng to" @click.self="closeZoom"><div class="pdp211-dialog-inner"><button type="button" class="pdp211-dialog-close" aria-label="Đóng ảnh" @click="closeZoom" autofocus><X :size="22"/></button><ProductArtworkImage v-if="zoomOpen" :product="p" priority/><p>{{p.name}}</p></div></dialog>
           </div>
           <div class="pdp25-info">
             <div class="pdp25-meta"><span v-if="p.brand">{{p.brand}}</span><span v-if="p.inventory" class="pdp25-stock" :class="{'out':soldOut}"><span class="pdp211-stock-dot"></span>{{ soldOut ? 'Hết hàng' : 'Còn hàng' }}</span></div>

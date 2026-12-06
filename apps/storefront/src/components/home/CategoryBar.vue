@@ -3,15 +3,15 @@ import { computed } from 'vue';
 import { ArrowRight, Tag, Cookie, Package } from '@lucide/vue';
 import { categories, products } from '../../stores/catalog';
 import { actions } from '../../runtime/storefront';
-import { makeProductSvgDataUrl, getProductArtwork, NO_PRODUCT_ARTWORK } from '../../utils/productArtwork';
+import { makeProductThumbnailUrl, getProductThumbnail, NO_PRODUCT_ARTWORK } from '../../utils/productArtwork';
 import { CATEGORIES } from '../../data/mockData';
 defineProps<{ loading?: boolean }>();
 const list = computed(() => categories.length ? categories : CATEGORIES);
 const art: Record<string,string> = { drinks:'cola', snacks:'classic44', noodles:'haohao', dry:'peanuts', combo:'combo' };
 function artwork(id: string) {
   if (id === 'sale') return null;
-  if (art[id]) return makeProductSvgDataUrl(art[id]);
-  const image = getProductArtwork(products.find(p => p.category === id));
+  if (art[id]) return makeProductThumbnailUrl(art[id]);
+  const image = getProductThumbnail(products.find(p => p.category === id));
   return image === NO_PRODUCT_ARTWORK ? null : image;
 }
 function openCategory(id: string) {
@@ -28,7 +28,7 @@ function openCategory(id: string) {
       <div class="category-row" id="category-list">
         <button v-for="c in list" :key="c.id" type="button" class="cat-card" :data-category="c.id" @click="openCategory(c.id)">
           <span class="cat-art">
-            <img v-if="artwork(c.id)" :src="artwork(c.id)!" alt="" loading="lazy" decoding="async"/>
+            <img v-if="artwork(c.id)" :src="artwork(c.id)!" alt="" width="84" height="72" loading="lazy" decoding="async"/>
             <Tag v-else-if="c.id==='sale'" aria-hidden="true"/>
             <Cookie v-else-if="c.id==='candy'" aria-hidden="true"/>
             <Package v-else aria-hidden="true"/>

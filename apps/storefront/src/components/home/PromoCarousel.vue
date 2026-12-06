@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { actions } from "../../runtime/storefront";
-import { makeProductSvgDataUrl } from "../../utils/productArtwork";
+import { makeProductThumbnailUrl } from "../../utils/productArtwork";
 
 type CarouselSlide = {
   id: string;
@@ -97,7 +97,7 @@ onBeforeUnmount(() => stopTimer());
           </div>
           <div class="carousel-art">
             <img
-              :src="makeProductSvgDataUrl(s.artType)"
+              :src="makeProductThumbnailUrl(s.artType)"
               :alt="s.title"
               loading="lazy"
               decoding="async"

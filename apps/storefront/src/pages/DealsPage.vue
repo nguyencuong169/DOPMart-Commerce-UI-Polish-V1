@@ -7,10 +7,10 @@ import EmptyState from '../components/common/EmptyState.vue';
 import ProductGrid from '../components/ProductGrid.vue';
 import VoucherCard from '../components/deals/VoucherCard.vue';
 import DealsFilter from '../components/deals/DealsFilter.vue';
-import snackArtwork from '../assets/banner/premium-snack.webp';
+import snackArtwork from '../assets/banner/compact/premium-snack-mobile.webp';
 import SectionHeader from '../components/common/SectionHeader.vue';
 import { formatMoney } from '../utils/formatMoney';
-import { makeProductSvgDataUrl } from '../utils/productArtwork';
+import { makeProductThumbnailUrl } from '../utils/productArtwork';
 import { computed, ref, onMounted } from 'vue';
 import { Cookie } from '@lucide/vue';
 import { initialLoading, hasCatalogSnapshot } from '../stores/catalog';
@@ -78,7 +78,7 @@ function pick(id: string) {
         </div>
 
         <div class="deals-hero-visual">
-          <img :src="snackArtwork" alt="" width="1448" height="1086" decoding="async"/>
+          <img :src="snackArtwork" alt="" width="768" height="576" decoding="async" fetchpriority="high"/>
         </div>
       </div>
 
@@ -147,7 +147,7 @@ function pick(id: string) {
             <div class="cat-deal-title">{{ card.title }}</div>
           </div>
           <div class="cat-deal-art">
-            <Cookie v-if="card.id === 'candy'" :size="42" aria-hidden="true"/><img v-else :src="makeProductSvgDataUrl(card.art)" alt="" class="cat-img" width="84" height="72" />
+            <Cookie v-if="card.id === 'candy'" :size="42" aria-hidden="true"/><img v-else :src="makeProductThumbnailUrl(card.art)" alt="" class="cat-img" width="84" height="72" loading="lazy" decoding="async" />
           </div>
           <span class="cat-deal-arrow" aria-hidden="true">→</span>
         </button>

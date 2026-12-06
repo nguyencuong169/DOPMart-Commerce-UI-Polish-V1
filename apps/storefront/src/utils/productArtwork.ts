@@ -17,7 +17,48 @@ import stingImg from '../assets/products/sting.webp';
 import comboOfficeImg from '../assets/products/deals/office.webp';
 import comboEnergyImg from '../assets/products/deals/energy.webp';
 import comboNoodleImg from '../assets/products/deals/noodles.webp';
+import colaImgCard from '../assets/products/compact/cola-card.webp';
+import pepsi330ImgCard from '../assets/products/compact/pepsi-330-card.webp';
+import oreo100ImgCard from '../assets/products/compact/oreo-100-card.webp';
+import chocoPie12ImgCard from '../assets/products/compact/choco-pie-12-card.webp';
+import danisa200ImgCard from '../assets/products/compact/danisa-200-card.webp';
+import laysImgCard from '../assets/products/compact/lays-card.webp';
+import classicImgCard from '../assets/products/compact/classic44-card.webp';
+import waterImgCard from '../assets/products/compact/water-card.webp';
+import haohaoImgCard from '../assets/products/compact/noodle-card.webp';
+import peanutsImgCard from '../assets/products/compact/peanuts-card.webp';
+import chinsuImgCard from '../assets/products/compact/chinsu-card.webp';
+import colaBottleImgCard from '../assets/products/compact/cola-bottle-card.webp';
+import modernImgCard from '../assets/products/compact/modern-card.webp';
+import redbullImgCard from '../assets/products/compact/redbull-card.webp';
+import spicyImgCard from '../assets/products/compact/spicy-card.webp';
+import stingImgCard from '../assets/products/compact/sting-card.webp';
+import comboOfficeImgCard from '../assets/products/compact/combo-office-card.webp';
+import comboEnergyImgCard from '../assets/products/compact/combo-energy-card.webp';
+import comboNoodleImgCard from '../assets/products/compact/combo-noodles-card.webp';
 import type { Product } from '../types';
+
+const THUMBNAILS=new Map<string,string>([
+  [colaImg,colaImgCard],
+  [pepsi330Img,pepsi330ImgCard],
+  [oreo100Img,oreo100ImgCard],
+  [chocoPie12Img,chocoPie12ImgCard],
+  [danisa200Img,danisa200ImgCard],
+  [laysImg,laysImgCard],
+  [classicImg,classicImgCard],
+  [waterImg,waterImgCard],
+  [haohaoImg,haohaoImgCard],
+  [peanutsImg,peanutsImgCard],
+  [chinsuImg,chinsuImgCard],
+  [colaBottleImg,colaBottleImgCard],
+  [modernImg,modernImgCard],
+  [redbullImg,redbullImgCard],
+  [spicyImg,spicyImgCard],
+  [stingImg,stingImgCard],
+  [comboOfficeImg,comboOfficeImgCard],
+  [comboEnergyImg,comboEnergyImgCard],
+  [comboNoodleImg,comboNoodleImgCard],
+]);
 
 const IMAGE_MAP: Record<string, string> = {
   coca: colaImg, cola: colaImg, 'cola-bottle': colaBottleImg,
@@ -53,4 +94,16 @@ export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'art
   if (/coca.cola/.test(name) && !name.startsWith('combo')) return unit.includes('chai') ? colaBottleImg : colaImg;
   if (product.artType === 'chocopie') return NO_PRODUCT_ARTWORK;
   return makeProductSvgDataUrl(product.artType);
+}
+
+
+// Keep original artwork for detail/zoom; compact assets share the same brand mapping.
+export function compactProductArtwork(source:string):string {
+  return THUMBNAILS.get(source)??source;
+}
+export function getProductThumbnail(product?:Pick<Product,'name'|'unit'|'artType'>|null):string {
+  return compactProductArtwork(getProductArtwork(product));
+}
+export function makeProductThumbnailUrl(artType:string):string {
+  return compactProductArtwork(makeProductSvgDataUrl(artType));
 }
