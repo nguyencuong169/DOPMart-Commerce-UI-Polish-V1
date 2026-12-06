@@ -100,8 +100,10 @@ function measureSurface(){
   const glow=hero?.querySelector<HTMLElement>('.campaign-glow');
   if(!isHome.value || !root || !hero || !glow){surface.value=null;return;}
   const origin=root.getBoundingClientRect(), end=hero.getBoundingClientRect(), light=glow.getBoundingClientRect();
+  const height=end.bottom-origin.top;
+  if(height<=0||light.width<=0||light.height<=0){surface.value=null;return;}
   surface.value={
-    height:end.bottom-origin.top,
+    height,
     glow:{left:(light.left-origin.left)+'px',top:(light.top-origin.top)+'px',width:light.width+'px',height:light.height+'px'},
   };
 }
@@ -118,7 +120,7 @@ onMounted(()=>{
   refreshSurface();
   if(typeof ResizeObserver!=='undefined')bottomObserver=new ResizeObserver(measureBottomControls);
   if(typeof MutationObserver!=='undefined'&&content.value){
-    routeObserver=new MutationObserver(scheduleBottomControls);
+    routeObserver=new MutationObserver(()=>{scheduleBottomControls();if(isHome.value&&!surface.value)refreshSurface();});
     routeObserver.observe(content.value,{childList:true,subtree:true});
   }
   refreshBottomControls();

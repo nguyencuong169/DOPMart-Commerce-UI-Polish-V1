@@ -187,7 +187,15 @@ export function checkoutDefaults(){return {name:auth.profile.name||'',phone:auth
 export async function reloadRemoteCart(){
   const rows=await customer.request<customer.ServerCart>('/commerce/cart');
   if(!products.length)await loadProducts();
-  commerce.cart=rows.map(i=>({id:i.productId,qty:i.quantity,checked:commerce.cart.find(x=>x.id===i.productId)?.checked??true,stock:product(i.productId)?.inventory?.quantity??i.quantity,product:product(i.productId)}));
+  commerce.cart=rows.map(i=>{
+    const cached=product(i.productId);
+    const fresh=i.product;
+    const index=products.findIndex(p=>p.id===i.productId);
+    if(fresh?.active===true&&index>=0)products.splice(index,1,{...fresh,inventory:fresh.inventory??cached?.inventory});
+    else if(fresh?.active===false&&index>=0)products.splice(index,1);
+    const current=fresh?{...fresh,inventory:fresh.inventory??cached?.inventory}:cached;
+    return {id:i.productId,qty:i.quantity,checked:commerce.cart.find(x=>x.id===i.productId)?.checked??true,stock:fresh?.active===false||!current?0:stockLimit(current),product:current};
+  });
 }
 // Transfer guest quantities only after authentication; the server still enforces available stock.
 export async function claimGuestCart(reviewExistingCart=false){

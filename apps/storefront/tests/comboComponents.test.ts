@@ -31,3 +31,9 @@ it('retains actual component quantities and rejects invalid or duplicate rows',(
   expect(resolveComboComposition(PRODUCTS,[{...definition,items:[{...lines[0]!,qty:0},lines[1]!]}]).size).toBe(0);
   expect(resolveComboComposition(PRODUCTS,[{...definition,items:[lines[0]!,lines[0]!]}]).size).toBe(0);
 });
+
+it('uses server composition for the canonical managed offer without name matching',()=>{
+ const offer={...sku,id:'combo:admin-id',name:'New admin offer',comboItems:[{productId:items[0]!.id,qty:2},{productId:items[1]!.id,qty:1}]};
+ const result=resolveComboComposition([...PRODUCTS,offer],[]);
+ expect(result.get(offer.id)?.map(x=>[x.product.id,x.quantity])).toEqual([[items[0]!.id,2],[items[1]!.id,1]]);
+});

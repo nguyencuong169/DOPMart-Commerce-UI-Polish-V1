@@ -3,6 +3,9 @@ import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
 import {digest,randomToken,hashPassword,verifyPassword} from './security';
 import {quote,transition} from './commerce-domain';
+import {comboOrderLines,comboProduct,comboIsVisible,managedComboId} from './combo-domain';
+import {ensureComboReference,findCombo} from './combo-offers';
+import type {Prisma} from '@prisma/client';
 function selection(b:any){if(b?.productIds===undefined)return {};if(!Array.isArray(b.productIds)||!b.productIds.length||b.productIds.length>100||b.productIds.some((x:unknown)=>typeof x!=='string'||!x||x.length>200))throw new BadRequestException('Invalid product selection');return {productId:{in:[...new Set<string>(b.productIds)]}};}
 const sales=['SUPER_ADMIN','STORE_MANAGER','SALES_STAFF'];
 const managers=['SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER'];
@@ -25,14 +28,105 @@ export class CommerceController {
  @Post('addresses') async addAddress(@Headers('authorization') h:string,@Body() b:any){return this.db.customerAddress.create({data:{customerId:await this.customer(h),recipient:str(b?.recipient,200),phone:str(b?.phone,30),address:str(b?.address,500)}});}
  @Patch('addresses/:id') async editAddress(@Headers('authorization') h:string,@Param('id') id:string,@Body() b:any){const r=await this.db.customerAddress.updateMany({where:{id,customerId:await this.customer(h)},data:{recipient:str(b?.recipient,200),phone:str(b?.phone,30),address:str(b?.address,500)}});if(!r.count)throw new NotFoundException();return {ok:true};}
  @Delete('addresses/:id') async deleteAddress(@Headers('authorization') h:string,@Param('id') id:string){await this.db.customerAddress.deleteMany({where:{id,customerId:await this.customer(h)}});return {ok:true};}
- @Get('wishlist') async wishlist(@Headers('authorization') h:string){return this.db.wishlistItem.findMany({where:{customerId:await this.customer(h),product:{active:true}},include:{product:true}});}
- @Put('wishlist/:id') async favorite(@Headers('authorization') h:string,@Param('id') productId:string){const customerId=await this.customer(h);if(!await this.db.product.findFirst({where:{id:productId,active:true}}))throw new NotFoundException();return this.db.wishlistItem.upsert({where:{customerId_productId:{customerId,productId}},create:{customerId,productId},update:{}});}
+ @Get('wishlist') async wishlist(@Headers('authorization') h:string){
+  const rows=await this.db.wishlistItem.findMany({where:{customerId:await this.customer(h)},include:{product:true}});
+  return (await Promise.all(rows.map(async row=>{
+   const id=managedComboId(row.productId);
+   if(id===null)return row.product.active?row:null;
+   const c=await findCombo(this.db,id);
+   return c&&comboIsVisible(c)?{...row,product:comboProduct(c)}:null;
+  }))).filter(row=>row!==null);
+ }
+ @Put('wishlist/:id') async favorite(@Headers('authorization') h:string,@Param('id') productId:string){
+  const customerId=await this.customer(h);
+  if(!await ensureComboReference(this.db,productId)&&!await this.db.product.findFirst({where:{id:productId,active:true}}))throw new NotFoundException();
+  return this.db.wishlistItem.upsert({where:{customerId_productId:{customerId,productId}},create:{customerId,productId},update:{}});
+ }
  @Delete('wishlist/:id') async unfavorite(@Headers('authorization') h:string,@Param('id') productId:string){await this.db.wishlistItem.deleteMany({where:{customerId:await this.customer(h),productId}});return {ok:true};}
- @Post('quote') async preview(@Headers('authorization') h:string,@Body() b:any){const customerId=await this.customer(h);const cart=await this.db.cartItem.findMany({where:{customerId,...selection(b)},include:{product:true}});if(!cart.length||(b?.productIds&&cart.length!==new Set(b.productIds).size)||cart.some(i=>!i.product.active))throw new ConflictException('Invalid cart');const promotion=b?.code?await this.db.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;if(b?.code&&!promotion)throw new BadRequestException('Unknown voucher');try{return quote(cart.reduce((n,i)=>n+i.quantity*i.product.price,0),promotion);}catch{throw new BadRequestException('Invalid voucher');}}
- @Get('cart') async cart(@Headers('authorization') h?:string){return this.db.cartItem.findMany({where:{customerId:await this.customer(h)},include:{product:true}});}
- @Put('cart/:id') async set(@Headers('authorization') h:string,@Param('id') productId:string,@Body() b:any){const customerId=await this.customer(h),quantity=int(b?.quantity,0,99);if(!quantity){await this.db.cartItem.deleteMany({where:{customerId,productId}});return {ok:true};}if(!await this.db.product.findFirst({where:{id:productId,active:true}}))throw new NotFoundException();return this.db.cartItem.upsert({where:{customerId_productId:{customerId,productId}},create:{customerId,productId,quantity},update:{quantity}});}
+ @Post('quote') async preview(@Headers('authorization') h:string,@Body() b:any){
+  const customerId=await this.customer(h);
+  const plan=await this.planOrder(this.db,customerId,b);
+  const promotion=b?.code?await this.db.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;
+  if(b?.code&&!promotion)throw new BadRequestException('Unknown voucher');
+  try{return quote(plan.subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher');}
+ }
+ @Get('cart') async cart(@Headers('authorization') h?:string){
+  const rows=await this.db.cartItem.findMany({where:{customerId:await this.customer(h)},include:{product:{include:{inventory:true}}}});
+  return Promise.all(rows.map(async row=>{
+   const id=managedComboId(row.productId);
+   if(id===null)return {...row,product:{...row.product,inventory:{quantity:row.product.active?row.product.inventory?.quantity??0:0}}};
+   const c=await findCombo(this.db,id);
+   return {...row,product:c?comboProduct(c):{...row.product,active:false,inventory:{quantity:0}}};
+  }));
+ }
+ @Put('cart/:id') async set(@Headers('authorization') h:string,@Param('id') productId:string,@Body() b:any){
+  const customerId=await this.customer(h),quantity=int(b?.quantity,0,99);
+  if(!quantity){await this.db.cartItem.deleteMany({where:{customerId,productId}});return {ok:true};}
+  if(!await ensureComboReference(this.db,productId,quantity)&&!await this.db.product.findFirst({where:{id:productId,active:true}}))throw new NotFoundException();
+  return this.db.cartItem.upsert({where:{customerId_productId:{customerId,productId}},create:{customerId,productId,quantity},update:{quantity}});
+ }
+ /** Quote and checkout share a single server-authoritative price, selection and stock plan.
+  * Legacy comboIds requests are still supported and counted as one set per occurrence. */
+ private async planOrder(tx:Prisma.TransactionClient,customerId:string,b:any){
+  const cart=await tx.cartItem.findMany({where:{customerId,...selection(b)},include:{product:true},orderBy:{productId:'asc'}});
+  if(b?.productIds&&cart.length!==new Set(b.productIds).size)throw new ConflictException('Invalid cart selection');
+  const managed=new Map<string,number>();
+  const lines:{productId:string;quantity:number;unitPrice:number}[]=[];
+  for(const i of cart){
+   const id=managedComboId(i.productId);
+   if(id!==null){managed.set(id,(managed.get(id)??0)+i.quantity);continue;}
+   if(!i.product.active)throw new ConflictException('Inactive product');
+   lines.push({productId:i.productId,quantity:i.quantity,unitPrice:i.product.price});
+  }
+  if(b?.comboIds!==undefined){
+   if(!Array.isArray(b.comboIds)||b.comboIds.length>100||b.comboIds.some((id:unknown)=>typeof id!=='string'||!id||id.length>200))throw new BadRequestException('Invalid combos');
+   for(const id of b.comboIds as string[])managed.set(id,(managed.get(id)??0)+1);
+  }
+  const now=new Date();
+  for(const [id,qty] of managed){
+   const c=await findCombo(tx,id);
+   if(!c)throw new ConflictException('Combo unavailable');
+   try{lines.push(...comboOrderLines(c,qty,now));}catch{throw new ConflictException('Combo unavailable or insufficient stock');}
+  }
+  if(!lines.length)throw new ConflictException('Empty cart');
+  const subtotal=lines.reduce((n,i)=>n+i.quantity*i.unitPrice,0);
+  const deductions=new Map<string,number>();
+  for(const i of lines)deductions.set(i.productId,(deductions.get(i.productId)??0)+i.quantity);
+  const stocks=await tx.inventory.findMany({where:{productId:{in:[...deductions.keys()]}}});
+  const available=new Map(stocks.map(i=>[i.productId,i.quantity]));
+  for(const [id,qty] of deductions)if(qty>(available.get(id)??0))throw new ConflictException('Insufficient stock');
+  return {cart,managed,lines,subtotal,deductions};
+ }
  @Get('orders') async orders(@Headers('authorization') h?:string){return this.db.order.findMany({where:{customerId:await this.customer(h)},include:{items:true},orderBy:{createdAt:'desc'}});}
- @Post('checkout') async checkout(@Headers('authorization') h:string,@Body() b:any){const customerId=await this.customer(h),key=str(b?.key,100),address=str(b?.address,500),phone=str(b?.phone,30),recipient=str(b?.recipient,200);if(b?.payment!=='cod')throw new BadRequestException('COD only');const comboIds=Array.isArray(b?.comboIds)?b.comboIds.filter((x:unknown)=>typeof x==='string'&&x):[];try{return await this.db.$transaction(async tx=>{const existing=await tx.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:key}},include:{items:true}});if(existing)return existing;const cart=await tx.cartItem.findMany({where:{customerId,...selection(b)},include:{product:true},orderBy:{productId:'asc'}});const comboMap=new Map();let comboSubtotal=0;const comboOrderItems=[];const comboDeductions=[];for(const cid of comboIds){const combo=await tx.combo.findUnique({where:{id:cid},include:{items:{include:{product:true}}}});if(!combo||!combo.isActive||combo.status!=='active')continue;const now=new Date();if(combo.startDate&&now<combo.startDate)continue;if(combo.endDate&&now>combo.endDate)continue;if(combo.quantityLimit>0&&combo.quantitySold>=combo.quantityLimit)continue;for(const it of combo.items){if(!it.product.active)continue;comboSubtotal+=it.product.price*it.qty;comboOrderItems.push({productId:it.productId,quantity:it.qty,unitPrice:it.product.price});comboDeductions.push({productId:it.productId,quantity:it.qty});}await tx.combo.update({where:{id:cid},data:{quantitySold:{increment:1}}});}const allItems=[...cart.map(i=>({productId:i.productId,quantity:i.quantity,unitPrice:i.product.price})),...comboOrderItems];if(!allItems.length)throw new ConflictException('Empty cart or inactive product');const subtotal=cart.reduce((s,i)=>s+i.quantity*i.product.price,0)+comboSubtotal;const promotion=b.code?await tx.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;if(b.code&&!promotion)throw new BadRequestException('Unknown voucher');let totals;try{totals=quote(subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher or total');}const order=await tx.order.create({data:{customerId,checkoutKey:key,address,phone,recipient,payment:'cod',...totals,items:{create:allItems}},include:{items:true}});const dedMap=new Map();for(const d of [...cart.map(i=>({productId:i.productId,quantity:i.quantity})),...comboDeductions]){dedMap.set(d.productId,(dedMap.get(d.productId)||0)+d.quantity);}for(const [productId,quantity] of dedMap){const r=await tx.inventory.updateMany({where:{productId,quantity:{gte:quantity}},data:{quantity:{decrement:quantity}}});if(r.count!==1)throw new ConflictException('Insufficient stock');await tx.stockMovement.create({data:{productId,delta:-quantity,reason:'ORDER:'+order.id,staffId:'SYSTEM'}});}await tx.cartItem.deleteMany({where:{customerId,productId:{in:cart.map(i=>i.productId)}}});return order;},{isolationLevel:'Serializable'});}catch(e){const code=(e as {code?:string})?.code;if(code==='P2002'||code==='P2034'){const existing=await this.db.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:key}},include:{items:true}});if(existing)return existing;}throw e;}}
+ @Post('checkout') async checkout(@Headers('authorization') h:string,@Body() b:any){
+  const customerId=await this.customer(h),key=str(b?.key,100),address=str(b?.address,500),phone=str(b?.phone,30),recipient=str(b?.recipient,200);
+  if(b?.payment!=='cod')throw new BadRequestException('COD only');
+  try{return await this.db.$transaction(async tx=>{
+   const existing=await tx.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:key}},include:{items:true}});
+   if(existing)return existing;
+   const plan=await this.planOrder(tx,customerId,b);
+   const promotion=b.code?await tx.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;
+   if(b.code&&!promotion)throw new BadRequestException('Unknown voucher');
+   let totals;try{totals=quote(plan.subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher or total');}
+   const order=await tx.order.create({data:{customerId,checkoutKey:key,address,phone,recipient,payment:'cod',...totals,items:{create:plan.lines}},include:{items:true}});
+   for(const [id,qty] of plan.managed)await tx.combo.update({where:{id},data:{quantitySold:{increment:qty}}});
+   for(const [productId,quantity] of plan.deductions){
+    const r=await tx.inventory.updateMany({where:{productId,quantity:{gte:quantity}},data:{quantity:{decrement:quantity}}});
+    if(r.count!==1)throw new ConflictException('Insufficient stock');
+    await tx.stockMovement.create({data:{productId,delta:-quantity,reason:'ORDER:'+order.id,staffId:'SYSTEM'}});
+   }
+   await tx.cartItem.deleteMany({where:{customerId,productId:{in:plan.cart.map(i=>i.productId)}}});
+   return order;
+  },{isolationLevel:'Serializable'});}catch(e){
+   const code=(e as {code?:string})?.code;
+   if(code==='P2002'||code==='P2034'){
+    const existing=await this.db.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:key}},include:{items:true}});
+    if(existing)return existing;
+    if(code==='P2034')throw new ConflictException('Cart changed; retry');
+   }
+   throw e;
+  }
+ }
 }
 @Controller('admin') @UseGuards(StaffGuard)
 export class CommerceAdminController {

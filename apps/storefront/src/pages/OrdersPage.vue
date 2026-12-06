@@ -485,8 +485,8 @@ onMounted(() => {
               </p>
               <div class="customer26-order-products">
                 <component
-                  v-for="it in o.items.slice(0, 3)"
-                  :key="it.id"
+                  v-for="(it,index) in o.items.slice(0, 3)"
+                  :key="it.id+':'+index"
                   :is="product(it.id) ? RouterLink : 'div'"
                   :to="
                     product(it.id) ? { name: 'pdp', query: { id: it.id } } : {}
@@ -631,8 +631,8 @@ onMounted(() => {
                 </p>
                 <h3>Danh sách sản phẩm</h3>
                 <div
-                  v-for="it in o.items"
-                  :key="it.id"
+                  v-for="(it,index) in o.items"
+                  :key="it.id+':'+index"
                   class="customer26-detail-line"
                 >
                   <span

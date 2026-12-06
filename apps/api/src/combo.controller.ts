@@ -1,5 +1,7 @@
-import { Controller, Get, Post, Put, Delete, Param, Body, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Param, Body, NotFoundException, BadRequestException, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { StaffGuard, RequireRoles } from './auth';
+import { comboAvailable, comboHoursValid } from './combo-domain';
 import { PrismaService } from './prisma.service';
 
 class CreateComboDto {
@@ -30,6 +32,13 @@ class UpdateComboDto {
   items?: { productId: string; qty: number }[];
 }
 
+function validateSchedule(data:CreateComboDto|UpdateComboDto){
+ if(data.quantityLimit!==undefined&&(!Number.isSafeInteger(data.quantityLimit)||data.quantityLimit<0||data.quantityLimit>2147483647))throw new BadRequestException('Invalid combo limit');
+ if(data.dailyHours!==undefined&&(typeof data.dailyHours!=='string'||(data.dailyHours.trim()&&!comboHoursValid(data.dailyHours))))throw new BadRequestException('Invalid daily hours');
+ for(const d of [data.startDate,data.endDate])if(d!==undefined&&(typeof d!=='string'||!Number.isFinite(new Date(d).getTime())))throw new BadRequestException('Invalid combo dates');
+ if(data.startDate&&data.endDate&&new Date(data.startDate)>new Date(data.endDate))throw new BadRequestException('Invalid combo date range');
+}
+
 @ApiTags('Combo')
 @Controller('combos')
 export class ComboController {
@@ -49,7 +58,7 @@ export class ComboController {
       },
       orderBy: { createdAt: 'desc' },
     });
-    return combos.map(this.resolveCombo);
+    return combos.map(c=>this.resolveCombo(c));
   }
 
   @Get(':id')
@@ -70,11 +79,16 @@ export class ComboController {
   }
 
   @Post()
+  @UseGuards(StaffGuard)
+  @RequireRoles('SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER')
   @ApiOperation({ summary: 'Create new combo' })
   async create(@Body() data: CreateComboDto) {
     const { code, name, desc, items, comboPrice, discountPct, quantityLimit, startDate, endDate, dailyHours, status } = data;
+    if(typeof code!=='string'||!code.trim()||typeof name!=='string'||!name.trim())throw new BadRequestException('Invalid combo name or code');
+    validateSchedule(data);
 
-    if (!items || items.length < 2) {
+
+    if (!Array.isArray(items) || items.length < 2 || items.length > 100 || items.some(i=>!i || typeof i.productId!=='string' || !Number.isSafeInteger(i.qty) || i.qty<1 || i.qty>99)) {
       throw new BadRequestException('Combo cần ít nhất 2 sản phẩm');
     }
 
@@ -87,12 +101,12 @@ export class ComboController {
     for (const item of items) {
       const product = await this.db.product.findUnique({ where: { id: item.productId } });
       if (!product) throw new BadRequestException(`Sản phẩm ${item.productId} không tồn tại`);
-      if (!product.active) throw new BadRequestException(`Sản phẩm ${product.name} không hoạt động`);
+      if (!product.active || product.category==='combo') throw new BadRequestException(`Sản phẩm ${product.name} không hoạt động`);
     }
 
-    if (comboPrice <= 0) throw new BadRequestException('Giá combo phải lớn hơn 0');
+    if (!Number.isSafeInteger(comboPrice) || comboPrice <= 0 || comboPrice > 2_000_000_000) throw new BadRequestException('Giá combo phải lớn hơn 0');
 
-    const existing = await this.db.combo.findUnique({ where: { code } });
+    const existing = await this.db.combo.findUnique({ where: { code: code.toUpperCase() } });
     if (existing) throw new BadRequestException('Mã combo đã tồn tại');
 
     const combo = await this.db.combo.create({
@@ -123,13 +137,17 @@ export class ComboController {
   }
 
   @Put(':id')
+  @UseGuards(StaffGuard)
+  @RequireRoles('SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER')
   @ApiOperation({ summary: 'Update combo' })
   async update(@Param('id') id: string, @Body() data: UpdateComboDto) {
     const existing = await this.db.combo.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Combo not found');
 
+    validateSchedule(data);
+    if (data.comboPrice!==undefined && (!Number.isSafeInteger(data.comboPrice)||data.comboPrice<=0||data.comboPrice>2_000_000_000)) throw new BadRequestException('Invalid combo price');
     if (data.items) {
-      if (data.items.length < 2) {
+      if (!Array.isArray(data.items) || data.items.length < 2 || data.items.length > 100 || data.items.some(i=>!i || typeof i.productId!=='string' || !Number.isSafeInteger(i.qty) || i.qty<1 || i.qty>99)) {
         throw new BadRequestException('Combo cần ít nhất 2 sản phẩm');
       }
       const productIds = data.items.map(i => i.productId);
@@ -139,9 +157,9 @@ export class ComboController {
       }
       for (const item of data.items) {
         const product = await this.db.product.findUnique({ where: { id: item.productId } });
-        if (!product) throw new BadRequestException(`Sản phẩm ${item.productId} không tồn tại`);
+        if (!product || !product.active || product.category==='combo') throw new BadRequestException(`Sản phẩm ${item.productId} không khả dụng`);
       }
-      await this.db.comboItem.deleteMany({ where: { comboId: id } });
+
     }
 
     const combo = await this.db.combo.update({
@@ -158,6 +176,7 @@ export class ComboController {
         dailyHours: data.dailyHours,
         isActive: data.isActive,
         items: data.items ? {
+          deleteMany: {},
           create: data.items.map((item) => ({
             productId: item.productId,
             qty: item.qty || 1,
@@ -173,6 +192,8 @@ export class ComboController {
   }
 
   @Delete(':id')
+  @UseGuards(StaffGuard)
+  @RequireRoles('SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER')
   @ApiOperation({ summary: 'Delete combo (soft delete: isActive=false)' })
   async delete(@Param('id') id: string) {
     const existing = await this.db.combo.findUnique({ where: { id } });
@@ -212,9 +233,7 @@ export class ComboController {
     const totalRetail = itemsResolved.reduce((s: number, x: any) => s + x.lineGross, 0);
     const totalCost = itemsResolved.reduce((s: number, x: any) => s + x.lineCost, 0);
     const totalDiscount = Math.max(0, totalRetail - combo.comboPrice);
-    const availableSets = itemsResolved.length
-      ? Math.min(...itemsResolved.map((x: any) => x.maxBundlesBySku))
-      : 0;
+    const availableSets = comboAvailable(combo,new Date(),Number.MAX_SAFE_INTEGER);
 
     let allocatedSum = 0;
     const lines = itemsResolved.map((item: any, idx: number) => {

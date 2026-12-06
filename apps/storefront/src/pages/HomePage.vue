@@ -41,7 +41,7 @@ const recommended = computed(() =>
     { mode: "personal", ...personalization, limit: 4 },
   ),
 );
-// Only sell real catalog SKUs: combo definitions have a separate backend ID.
+// Managed combo offers and ordinary SKUs use the same catalog API.
 const comboItems = computed(() =>
   products.filter((p) => p.category === "combo"),
 );

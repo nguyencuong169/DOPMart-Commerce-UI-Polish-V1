@@ -18,11 +18,11 @@ export function resolveComboComposition(products: readonly Product[], definition
     if (product.category !== 'combo') continue;
     const matches = definitions.filter(c => c.isActive !== false && c.comboPrice === product.price &&
       (c.id === product.id || c.name.trim() === product.name.trim()));
-    if (matches.length !== 1) continue;
+    if (!product.comboItems && matches.length !== 1) continue;
     const definition = matches[0];
     // Ambiguous name matches across actual SKUs must not imply shared contents.
-    if (definition.id !== product.id && products.filter(p => p.category === 'combo' && p.name.trim() === product.name.trim() && p.price === product.price).length !== 1) continue;
-    const items = definition.items ?? [];
+    if (!product.comboItems && definition.id !== product.id && products.filter(p => p.category === 'combo' && p.name.trim() === product.name.trim() && p.price === product.price).length !== 1) continue;
+    const items = product.comboItems ?? definition?.items ?? [];
     if (items.length < 2 || new Set(items.map(item=>item.productId)).size !== items.length ||
       items.some(item=>!Number.isSafeInteger(item.qty)||item.qty<=0)) continue;
     const components = items.map(item=>({product:byId.get(item.productId),quantity:item.qty}));

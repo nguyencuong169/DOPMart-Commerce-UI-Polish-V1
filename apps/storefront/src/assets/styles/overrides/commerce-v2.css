@@ -269,9 +269,10 @@ body{overflow-x:clip}
   position:absolute;
   inset:0 0 auto;
   height:calc(var(--commerce-sticky-height) + 32px);
-  background:var(--campaign-stage-gradient);
+  background-color:var(--campaign-masthead-ink,#78090e);
+  background-image:var(--campaign-stage-gradient,linear-gradient(112deg,#78090e,#c51019));
   overflow:hidden;
-  z-index:-1;
+  z-index:0;
   pointer-events:none;
 }
 .campaign-surface-glow{position:absolute;z-index:0;pointer-events:none}
@@ -298,7 +299,14 @@ body{overflow-x:clip}
   background:linear-gradient(to bottom,var(--campaign-top-shade) 0,var(--campaign-top-shade) 70px,transparent 290px);
   pointer-events:none;
 }
-.storefront-layout[data-surface-ready="true"] #hero-section .campaign-banner{background:transparent}
+/* The measured stage owns the shared masthead/hero gradient; unmeasured
+   heroes still use the local component fallback. Keep the shared canvas
+   above the root background but behind all content and navigation. */
+.storefront-layout[data-home-theme] > .storefront-content,
+.storefront-layout[data-home-theme] > .top-strip{position:relative;z-index:1;background-color:transparent}
+.storefront-layout[data-home-theme] #storefront-view.commerce-home,
+.storefront-layout[data-home-theme] #hero-section.campaign-hero{background:transparent}
+.storefront-layout[data-surface-ready="true"] #hero-section .campaign-banner{background:transparent!important}
 .storefront-layout[data-surface-ready="true"] #hero-section .campaign-glow{visibility:hidden}
 .storefront-layout[data-home-theme] .top-strip{
   background:transparent;

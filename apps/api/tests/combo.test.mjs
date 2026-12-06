@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {comboAvailable,comboIsVisible,comboOrderLines,comboProduct,managedComboId} from '../src/combo-domain.ts';
+const now=new Date('2026-12-06T10:00:00Z');
+const make=()=>({id:'offer',name:'Lunch combo',desc:null,comboPrice:29999,isActive:true,status:'active',startDate:null,endDate:null,quantityLimit:4,quantitySold:1,items:[
+ {productId:'a',qty:2,product:{id:'a',name:'A',price:10000,active:true,category:'snack',inventory:{quantity:8}}},
+ {productId:'b',qty:1,product:{id:'b',name:'B',price:20000,active:true,category:'drink',inventory:{quantity:5}}}
+]});
+test('managed offer identity, retail and stock',()=>{
+ const c=make(),p=comboProduct(c,now);
+ assert.equal(managedComboId(p.id),c.id);assert.equal(managedComboId('legacy'),null);
+ assert.equal(p.price,29999);assert.equal(p.oldPrice,40000);assert.equal(p.inventory.quantity,3);
+ assert.deepEqual(p.comboItems,[{productId:'a',qty:2},{productId:'b',qty:1}]);
+});
+test('exact discounted price and physical stock expansion',()=>{
+ const c=make(),lines=comboOrderLines(c,2,now);
+ assert.equal(lines.reduce((s,l)=>s+l.quantity*l.unitPrice,0),59998);
+ assert.equal(lines.filter(l=>l.productId==='a').reduce((s,l)=>s+l.quantity,0),4);
+ assert.equal(lines.filter(l=>l.productId==='b').reduce((s,l)=>s+l.quantity,0),2);
+ assert.throws(()=>comboOrderLines(c,4,now));
+});
+test('expired, scheduled, inactive, invalid or exhausted offers cannot be bought',()=>{
+ for(const patch of [{isActive:false},{status:'paused'},{startDate:new Date('2027-01-01')},{endDate:new Date('2026-12-01')},{quantitySold:4}]){
+  const c={...make(),...patch};assert.equal(comboAvailable(c,now),0);assert.throws(()=>comboOrderLines(c,1,now));
+ }
+ const c=make();c.items[0].product.active=false;assert.equal(comboIsVisible(c,now),false);
+ c.items[0].product.active=true;c.items[0].qty=0;assert.equal(comboIsVisible(c,now),false);
+});
+test('daily windows follow Vietnam local time, including overnight windows',()=>{
+ const c={...make(),dailyHours:'16:00 – 18:00'};
+ assert.equal(comboAvailable(c,now),3);
+ assert.equal(comboAvailable(c,new Date('2026-12-06T12:00:00Z')),0);
+ assert.equal(comboAvailable({...c,dailyHours:'22:00 – 06:00'},new Date('2026-12-06T19:00:00Z')),3);
+});

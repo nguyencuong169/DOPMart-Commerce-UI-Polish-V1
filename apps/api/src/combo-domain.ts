@@ -1,0 +1,59 @@
+/** A managed combo is a purchasable offer, not an independent inventory SKU. */
+export const COMBO_PREFIX='combo:';
+export const comboProductId=(id:string)=>COMBO_PREFIX+id;
+export const managedComboId=(id:string)=>id.startsWith(COMBO_PREFIX)?id.slice(COMBO_PREFIX.length):null;
+
+type Component={productId:string;qty:number;product:{id:string;name:string;price:number;active:boolean;category:string;inventory?:{quantity:number}|null}};
+export type ComboOffer={id:string;name:string;desc:string|null;comboPrice:number;isActive:boolean;status:string;startDate:Date|null;endDate:Date|null;quantityLimit:number;quantitySold:number;dailyHours?:string|null;items:Component[]};
+
+export function comboHoursValid(hours:string){
+ return /^([01]\d|2[0-3]):[0-5]\d\s*[-–—]\s*([01]\d|2[0-3]):[0-5]\d$/.test(hours.trim());
+}
+function withinDailyHours(hours:string|null|undefined,now:Date){
+ if(!hours?.trim())return true;
+ if(!comboHoursValid(hours))return false;
+ const [start,end]=hours.trim().split(/\s*[-–—]\s*/).map(t=>{const [h,m]=t.split(':').map(Number);return h*60+m;});
+ const local=new Date(now.getTime()+7*3600000),minute=local.getUTCHours()*60+local.getUTCMinutes();
+ return start<=end?minute>=start&&minute<=end:minute>=start||minute<=end;
+}
+export function comboIsVisible(c:ComboOffer,now=new Date()){
+ return c.isActive&&c.status==='active'&&withinDailyHours(c.dailyHours,now)&&(!c.startDate||c.startDate<=now)&&(!c.endDate||c.endDate>=now)&&
+  Number.isSafeInteger(c.comboPrice)&&c.comboPrice>0&&c.items.length>=2&&
+  new Set(c.items.map(i=>i.productId)).size===c.items.length&&
+  c.items.every(i=>i.product.active&&i.product.category!=='combo'&&Number.isSafeInteger(i.qty)&&i.qty>0&&Number.isSafeInteger(i.product.price)&&i.product.price>=0);
+}
+export function comboAvailable(c:ComboOffer,now=new Date(),cap=99){
+ if(!comboIsVisible(c,now))return 0;
+ return Math.max(0,Math.min(cap,c.quantityLimit>0?c.quantityLimit-c.quantitySold:cap,...c.items.map(i=>Math.floor((i.product.inventory?.quantity??0)/i.qty))));
+}
+export function comboProduct(c:ComboOffer,now=new Date()){
+ const retail=c.items.reduce((n,i)=>n+i.product.price*i.qty,0);
+ return {id:comboProductId(c.id),name:c.name,price:c.comboPrice,oldPrice:retail>c.comboPrice?retail:null,
+  category:'combo',artType:'combo',badge:'',isNew:false,isFeatured:false,desc:c.desc??'',unit:'gói',
+  brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',
+  active:comboIsVisible(c,now),inventory:{quantity:comboAvailable(c,now)},
+  comboItems:c.items.map(i=>({productId:i.productId,qty:i.qty}))};
+}
+
+/** Expand an offer into physical stock/order lines, preserving its exact sale price.
+ * Whole-VND rounding can require two unit prices for the same component. */
+export function comboOrderLines(c:ComboOffer,quantity:number,now=new Date()){
+ if(!Number.isSafeInteger(quantity)||quantity<1||quantity>comboAvailable(c,now))throw Error('Combo unavailable');
+ const total=c.comboPrice*quantity;
+ if(!Number.isSafeInteger(total)||total>2_000_000_000)throw Error('Combo total');
+ const weights=c.items.map(i=>i.product.price*i.qty);
+ const retail=weights.reduce((n,w)=>n+w,0);
+ if(!Number.isSafeInteger(retail))throw Error('Combo retail');
+ let allocated=0;
+ return c.items.flatMap((i,index)=>{
+  const count=i.qty*quantity;
+  if(!Number.isSafeInteger(count)||count>2147483647)throw Error('Combo quantity');
+  const lineTotal=index===c.items.length-1?total-allocated:Number(BigInt(total)*BigInt(retail?weights[index]:1)/BigInt(retail||c.items.length));
+  allocated+=lineTotal;
+  const unit=Math.floor(lineTotal/count), remainder=lineTotal%count;
+  return [
+   ...(count>remainder?[{productId:i.productId,quantity:count-remainder,unitPrice:unit}]:[]),
+   ...(remainder?[{productId:i.productId,quantity:remainder,unitPrice:unit+1}]:[]),
+  ];
+ });
+}

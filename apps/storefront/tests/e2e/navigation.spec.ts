@@ -23,6 +23,8 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     const background = await surface.evaluate(el => getComputedStyle(el).backgroundImage);
     colors.push(background);
     expect(background).toContain('linear-gradient');
+    await expect(surface).toHaveCSS('z-index','0');
+    await expect(page.locator('.storefront-content')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     for (const el of [strip, header, hero.locator('.campaign-banner')]) {
       await expect(el).toHaveCSS('background-image', 'none');
       await expect(el).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
+import { useRoute } from 'vue-router';
 import { useAdmin } from '../store';
 import { money } from '../domain';
 import { useToast } from '../composables/useToast';
@@ -15,6 +16,7 @@ import ReceiptTicket from '../components/common/ReceiptTicket.vue';
 import type { Combo } from '../store';
 
 const s = useAdmin();
+const route=useRoute();
 const { showToast } = useToast();
 
 const combos = computed(() => s.combos);
@@ -28,6 +30,19 @@ const filterStatus = ref<'all' | 'active' | 'scheduled' | 'paused'>('all');
 const searchQuery = ref('');
 const panelOpen = ref(false);
 const selectedCombo = ref<Combo | null>(null);
+const saving=ref(false), formError=ref('');
+const form=ref({code:'',name:'',comboPrice:0,quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[] as {productId:string;qty:number}[]});
+const eligible=computed(()=>s.products.filter(p=>p.active&&p.category!=='combo'));
+const retail=computed(()=>form.value.items.reduce((n,i)=>n+(eligible.value.find(p=>p.id===i.productId)?.price??0)*i.qty,0));
+const valid=computed(()=>!!form.value.code.trim()&&!!form.value.name.trim()&&Number.isSafeInteger(form.value.comboPrice)&&form.value.comboPrice>0&&Number.isSafeInteger(form.value.quantityLimit)&&form.value.quantityLimit>=0&&(!form.value.startDate||!form.value.endDate||form.value.startDate<=form.value.endDate)&&(!form.value.dailyHours||/^([01]\d|2[0-3]):[0-5]\d\s*[-–]\s*([01]\d|2[0-3]):[0-5]\d$/.test(form.value.dailyHours))&&form.value.items.length>=2&&new Set(form.value.items.map(i=>i.productId)).size===form.value.items.length&&form.value.items.every(i=>eligible.value.some(p=>p.id===i.productId)&&Number.isSafeInteger(i.qty)&&i.qty>=1&&i.qty<=99));
+function addComponent(){const p=eligible.value.find(p=>!form.value.items.some(i=>i.productId===p.id));if(p)form.value.items.push({productId:p.id,qty:1});}
+async function createCombo(){
+ if(!valid.value||saving.value)return;
+ saving.value=true;formError.value='';
+ try{await s.saveCombo({...form.value,code:form.value.code.trim().toUpperCase(),name:form.value.name.trim(),startDate:form.value.startDate?form.value.startDate+'T00:00:00+07:00':undefined,endDate:form.value.endDate?form.value.endDate+'T23:59:59+07:00':undefined,dailyHours:form.value.dailyHours||undefined,status:'active'});closePanel();showToast('Đã tạo combo','neon');}
+ catch(e){formError.value=String(e);showToast('Không lưu được combo','coral');}
+ finally{saving.value=false;}
+}
 
 const filteredCombos = computed(() => {
   return combos.value.filter((c) => {
@@ -35,8 +50,8 @@ const filteredCombos = computed(() => {
       const q = searchQuery.value.toLowerCase();
       if (!c.code?.toLowerCase().includes(q) && !c.name?.toLowerCase().includes(q)) return false;
     }
-    if (filterStatus.value === 'active' && !c.isActive) return false;
-    if (filterStatus.value === 'paused' && c.isActive) return false;
+    if (filterStatus.value === 'active' && (!c.isActive||c.status!=='active')) return false;
+    if (filterStatus.value === 'paused' && c.isActive && c.status!=='paused') return false;
     if (filterStatus.value === 'scheduled' && (!c.startDate || !c.endDate)) return false;
     return true;
   });
@@ -69,7 +84,7 @@ const emptyCombo: Combo = {
 
 async function load() {
   try {
-    await s.loadCombos();
+    await Promise.all([s.loadCombos(),s.load()]);
   } catch {
     // comboError already set by store
   } finally {
@@ -87,6 +102,7 @@ function formatTimeRange(c: Combo): string {
 
 function openDetail(c: Combo | null) {
   selectedCombo.value = c ?? emptyCombo;
+  if(!selectedCombo.value.id){form.value={code:'',name:'',comboPrice:0,quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[]};formError.value='';addComponent();addComponent();}
   panelOpen.value = true;
 }
 
@@ -95,9 +111,9 @@ function closePanel() {
   selectedCombo.value = null;
 }
 
-function toggleCombo(c: Combo) {
-  s.updateCombo(c.id, { isActive: !c.isActive });
-  showToast(c.isActive ? 'Đã tắt combo' : 'Đã mở bán combo', 'neon');
+async function toggleCombo(c: Combo) {
+  const opening=!c.isActive||c.status==='paused';
+  try{await s.updateCombo(c.id,{isActive:true,status:opening?'active':'paused'});showToast(opening?'Đã mở bán combo':'Đã tắt combo','neon');}catch{showToast('Không cập nhật được combo','coral');}
 }
 
 async function removeCombo(c: Combo) {
@@ -106,7 +122,7 @@ async function removeCombo(c: Combo) {
   showToast('Đã xoá combo', 'neon');
 }
 
-onMounted(load);
+onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)openDetail(emptyCombo);});
 </script>
 <template>
   <PosToast />
@@ -202,12 +218,12 @@ onMounted(load);
               <td class="mono" style="font-size:var(--fs-2xs);color:var(--text-sub);">{{ formatTimeRange(c) }}</td>
               <td class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.availableSets }} suất</td>
               <td>
-                <PosStatusTag :label="c.isActive ? 'Còn hàng' : 'Hết hàng'" :tone="c.isActive ? 'neon' : 'coral'" />
+                <PosStatusTag :label="!c.isActive||c.status==='paused' ? 'Tạm ngừng' : c.availableSets>0 ? 'Còn hàng' : 'Hết hàng'" :tone="c.isActive&&c.status==='active'&&c.availableSets>0 ? 'neon' : 'coral'" />
               </td>
               <td>
                 <div class="act-group">
                   <button type="button" class="act-btn act-btn--go" @click="openDetail(c)">Xem chi tiết</button>
-                  <button type="button" class="act-btn" @click="toggleCombo(c)">{{ c.isActive ? 'Tắt bán' : 'Mở bán' }}</button>
+                  <button type="button" class="act-btn" @click="toggleCombo(c)">{{ c.isActive&&c.status!=='paused' ? 'Tắt bán' : 'Mở bán' }}</button>
                   <button type="button" class="act-btn act-btn--coral" @click="removeCombo(c)">Xoá</button>
                 </div>
               </td>
@@ -225,7 +241,7 @@ onMounted(load);
           <div style="font-size:var(--fs-xs);color:var(--text-dim);">Tạo gói Combo đầu tiên từ danh mục sản phẩm.</div>
           <div class="m-order-foot">
             <span class="mono" style="font-weight:800;color:var(--neon);">0 suất</span>
-            <button type="button" class="act-btn act-btn--go">+ Tạo Combo</button>
+            <button type="button" class="act-btn act-btn--go" @click="openDetail(emptyCombo)">+ Tạo Combo</button>
           </div>
         </div>
       </div>
@@ -233,7 +249,7 @@ onMounted(load);
         <div v-for="c in filteredCombos" :key="c.id" class="m-order-card">
           <div class="m-order-top">
             <span class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.code }} • {{ c.name }}</span>
-            <PosStatusTag :label="c.isActive ? 'Còn hàng' : 'Hết hàng'" :tone="c.isActive ? 'neon' : 'coral'" size="sm" />
+            <PosStatusTag :label="!c.isActive||c.status==='paused' ? 'Tạm ngừng' : c.availableSets>0 ? 'Còn hàng' : 'Hết hàng'" :tone="c.isActive&&c.status==='active'&&c.availableSets>0 ? 'neon' : 'coral'" size="sm" />
           </div>
           <div style="font-size:var(--fs-xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).length }} SKU • {{ money(c.comboPrice) }}</div>
           <div class="m-order-foot">
@@ -249,9 +265,29 @@ onMounted(load);
       </div>
     </section>
 
-    <PosRightPanel v-model:is-open="panelOpen" title="CHI TIẾT COMBO" tone="amber" width="460px">
+    <PosRightPanel v-model:is-open="panelOpen"  :title="selectedCombo?.id ? 'CHI TIẾT COMBO' : 'TẠO COMBO'" tone="amber" width="460px">
       <template #body>
-        <div v-if="selectedCombo" class="pos-panel-body-inner">
+        <form v-if="selectedCombo&&!selectedCombo.id" id="combo-create-form" class="combo-create-form" @submit.prevent="createCombo">
+          <label>Mã combo<input v-model="form.code" required maxlength="80" class="pos-input" /></label>
+          <label>Tên combo<input v-model="form.name" required maxlength="200" class="pos-input" /></label>
+          <label>Giá bán (đ)<input v-model.number="form.comboPrice" required type="number" min="1" max="2000000000" class="pos-input" /></label>
+          <label>Giới hạn suất (0 = không giới hạn)<input v-model.number="form.quantityLimit" required type="number" min="0" class="pos-input" /></label>
+          <label>Bắt đầu (không bắt buộc)<input v-model="form.startDate" type="date" class="pos-input" /></label>
+          <label>Kết thúc (không bắt buộc)<input v-model="form.endDate" type="date" class="pos-input" /></label>
+          <label>Khung giờ Việt Nam (tùy chọn)<input v-model="form.dailyHours" placeholder="08:00 – 17:30" class="pos-input" /></label>
+          <h4>Sản phẩm thành phần</h4>
+          <div v-for="(item,idx) in form.items" :key="idx" class="combo-create-row">
+            <select v-model="item.productId" class="pos-input" :aria-label="'Sản phẩm '+(idx+1)">
+              <option v-for="p in eligible" :key="p.id" :value="p.id" :disabled="form.items.some((i,j)=>j!==idx&&i.productId===p.id)">{{p.name}}</option>
+            </select>
+            <input v-model.number="item.qty" type="number" min="1" max="99" class="pos-input" :aria-label="'Số lượng '+(idx+1)" />
+            <button type="button" class="act-btn" :aria-label="'Xóa dòng '+(idx+1)" @click="form.items.splice(idx,1)">×</button>
+          </div>
+          <button type="button" class="act-btn" :disabled="form.items.length>=eligible.length" @click="addComponent">+ Thêm sản phẩm</button>
+          <p>Giá lẻ: <b>{{money(retail)}}</b> · Tiết kiệm: <b>{{money(Math.max(0,retail-form.comboPrice))}}</b></p>
+          <p v-if="formError" role="alert">{{formError}}</p>
+        </form>
+        <div v-else-if="selectedCombo" class="pos-panel-body-inner">
           <div class="pos-modal-kv">
             <span>Mã combo</span><b class="mono">{{ selectedCombo.code }}</b>
           </div>
@@ -292,13 +328,15 @@ onMounted(load);
       </template>
       <template #foot>
         <button type="button" class="pos-btn" @click="closePanel">Đóng</button>
-        <button type="button" class="pos-btn pos-btn--neon" @click="closePanel">Xác nhận</button>
+        <button v-if="selectedCombo&&!selectedCombo.id" type="submit" form="combo-create-form" class="pos-btn pos-btn--neon" :disabled="!valid||saving">{{saving?'Đang lưu…':'Lưu & mở bán'}}</button>
       </template>
     </PosRightPanel>
   </div>
 </template>
 
 <style scoped>
+.combo-create-form{display:grid;gap:12px;padding:12px;min-width:0}.combo-create-form label{display:grid;gap:4px}.combo-create-row{display:grid;grid-template-columns:minmax(0,1fr) 64px auto;gap:6px;align-items:center}.combo-create-form .pos-input{width:100%;min-width:0;box-sizing:border-box}
+
 .pos-workspace {
   width: 100%;
   flex: 1;
