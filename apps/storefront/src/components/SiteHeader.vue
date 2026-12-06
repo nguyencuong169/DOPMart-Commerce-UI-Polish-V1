@@ -3,6 +3,7 @@ import { computed, ref, watch, nextTick } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Search, Menu, Heart, UserRound, ShoppingCart, X, Clock3, ArrowRight } from '@lucide/vue';
 import { cartCount, wishlistCount } from '../stores/commerce';
+import { drawerOpen } from '../stores/mobileUi';
 import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot } from '../stores/catalog';
 import { clearCatalogSearch } from '../utils/catalogNavigation';
 import { rankProducts } from '../utils/smartSearch';
@@ -65,7 +66,7 @@ async function navigateSuggestions(event:KeyboardEvent){
 <header class="site-header commerce-header">
   <div class="header-inner">
     <div class="header-left">
-      <button class="mobile-menu-btn" aria-label="Mở menu" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
+      <button type="button" class="mobile-menu-btn" aria-label="Mở menu" aria-controls="mobile-drawer" :aria-expanded="drawerOpen" aria-haspopup="dialog" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
       <RouterLink class="brand-logo" to="/" aria-label="DOP Mart — Trang chủ"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span><span class="brand-sparks" aria-hidden="true">✦</span></RouterLink>
     </div>
     <nav class="commerce-primary-nav" aria-label="Điều hướng chính">
@@ -76,7 +77,7 @@ async function navigateSuggestions(event:KeyboardEvent){
     </nav>
     <form ref="searchForm" class="header-search commerce-search" role="search" @keydown="navigateSuggestions" @submit.prevent="search()" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
       <Search class="commerce-search-icon" :size="19" aria-hidden="true"/>
-      <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" aria-label="Tìm sản phẩm" placeholder="Tìm món ăn, đồ uống..." autocomplete="off" @focus="focused=true" @input="focused=true" :aria-controls="showSuggestions?'commerce28-search-suggestions':undefined" maxlength="120"/>
+      <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" enterkeyhint="search" aria-label="Tìm sản phẩm" placeholder="Tìm món ăn, đồ uống..." autocomplete="off" @focus="focused=true" @input="focused=true" :aria-controls="showSuggestions?'commerce28-search-suggestions':undefined" maxlength="120"/>
       <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="clearQuery"><X :size="17"/></button>
       <button type="submit" class="commerce-search-submit">Tìm</button>
       <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results">

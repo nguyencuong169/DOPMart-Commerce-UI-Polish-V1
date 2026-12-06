@@ -5,6 +5,7 @@ import { catalog, products, loadProducts, resetCatalog } from '../stores/catalog
 import { auth, load } from '../stores/auth';
 import { orderState } from '../stores/orders';
 import { modalState } from '../stores/modal';
+import { setDrawerOpen } from '../stores/mobileUi';
 import { homeState } from '../stores/home';
 import { formatMoney } from '../utils/formatMoney';
 import { makeProductSvgDataUrl } from '../utils/productArtwork';
@@ -91,7 +92,7 @@ async function toggleWish(id:string){
     catch(e){showToast(String(e),'error');}finally{customer.busy.value=false;}
   }else{const index=commerce.wishlist.indexOf(id);if(index>=0)commerce.wishlist.splice(index,1);else commerce.wishlist.push(id);persist();}
 }
-function toggleDrawer(open:boolean){document.getElementById('drawer-backdrop')?.classList.toggle('open',open);document.getElementById('mobile-drawer')?.classList.toggle('open',open);}
+function toggleDrawer(open:boolean){setDrawerOpen(open);}
 function scrollToSection(id:string){if(id==='top')window.scrollTo({top:0,behavior:'smooth'});else document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}
 async function openStorefrontSection(id='top'){if(router.currentRoute.value.name!=='storefront')await router.push({name:'storefront'});requestAnimationFrame(()=>scrollToSection(id));}
 function selectOnlyCartItem(id:string){commerce.cart.forEach(i=>i.checked=i.id===id);persist();}
