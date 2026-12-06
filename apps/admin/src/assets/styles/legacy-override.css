@@ -1,79 +1,6 @@
-/* ============================================================
-   LEGACY OVERRIDE — Ghi đè toàn bộ CSS cũ của dự án admin
-   Import CUỐI CÙNG trong main.ts sau mọi style/framework cũ.
-   ============================================================ */
-
-/* Reset mọi nền sáng/tối cũ, font, border, spacing */
-body,
-#app,
-.shell,
-aside,
-header,
-.main,
-.content,
-.body,
-.panel,
-.card,
-.metrics,
-.metric-card,
-.table-wrap,
-table,
-.nav,
-.sidebar,
-.topbar,
-.brand {
-  background-color: var(--bg-pos) !important;
-  color: var(--text-sub) !important;
-  font-family: var(--font-sans) !important;
-  border-color: var(--line-crisp) !important;
-}
-
-/* POS component inputs/buttons/selects keep their own receipt styles */
-.pos-input,
-.pos-btn,
-.pos-select,
-.pos-link-btn,
-.pos-eye-btn,
-.act-btn {
-  background-color: inherit !important;
-  color: inherit !important;
-  font-family: inherit !important;
-  border-color: inherit !important;
-}
-
-/* Ép overflow-x hidden tránh tràn ngang */
-html,
-body,
-#app,
-.shell,
-aside,
-.pos-main,
-.main,
-.content {
-  overflow-x: hidden !important;
-  max-width: 100% !important;
-}
-
-/* Ghi đè font cũ sang Be Vietnam Pro + JetBrains Mono */
-.mono,
-.tabular,
-.receipt-ticket,
-.pos-nav-link,
-.pos-bnav-btn,
-.pos-search,
-.pos-input,
-.pos-select,
-.kpi-code,
-.kpi-val,
-.kpi-delta,
-.pos-modal-head h3,
-.pos-modal-kv b,
-.panel-head h2 {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
-}
-
-/* Z-index stack chuẩn để không bị che khuất */
+/* Admin legacy compatibility layer.
+   Do not globally target semantic header/aside/content elements: they are shared
+   by AdminShell and page content in the current Vue application. */
 :root {
   --z-topbar: 22;
   --z-sidebar: 30;
@@ -83,13 +10,26 @@ aside,
   --z-modal: 70;
   --z-toast: 85;
 }
+html, body, #app { min-width: 320px; width: 100%; max-width: 100%; }
+body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family: var(--font-sans); }
+#app { min-height: 100vh; overflow-x: clip; }
 
-/* Ẩn các thành phần layout cũ nếu còn sót */
-.shell,
-aside[style*="#164c40"],
-header[style*="background: white"],
-.body,
-.main,
-.content {
-  display: none !important;
+/* Explicit legacy selectors only; POS components keep their own tokens. */
+.legacy-shell, .legacy-main, .legacy-content, .legacy-sidebar, .legacy-topbar {
+  box-sizing: border-box; max-width: 100%; background-color: var(--bg-pos);
+  color: var(--text-sub); font-family: var(--font-sans);
 }
+.mono, .tabular, .receipt-ticket, .pos-nav-link, .pos-bnav-btn, .pos-search,
+.pos-input, .pos-select, .kpi-code, .kpi-val, .kpi-delta,
+.pos-modal-head h3, .pos-modal-kv b, .panel-head h2 {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+.pos-shell, .pos-main, .pos-content, .pos-route-frame, .pos-route-frame > * {
+  min-width: 0; max-width: 100%; box-sizing: border-box;
+}
+.pos-route-frame { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+.pos-route-frame img, .pos-route-frame table, .pos-route-frame input,
+.pos-route-frame select, .pos-route-frame textarea { max-width: 100%; }
+@media (max-width: 860px) { .pos-route-frame { gap: 14px; } }
+@media (max-width: 560px) { .pos-route-frame { gap: 12px; } }
