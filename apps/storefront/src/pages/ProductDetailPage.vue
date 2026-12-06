@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { ArrowRight, ChevronRight, Clock3, Heart, PackageCheck, ShoppingCart, Truck, Plus, Check } from '@lucide/vue';
+import { ArrowRight, ChevronRight, Clock3, Heart, PackageCheck, ShoppingCart, Truck, Plus, Check, ZoomIn, X, ChevronDown, Info, CheckCircle2 } from '@lucide/vue';
 import * as customer from '../services/customer';
 import { actions } from '../runtime/storefront';
 import { commerce } from '../stores/commerce';
 import { products, categories, loadProducts, loadCategories } from '../stores/catalog';
 import { catalogService } from '../services/catalog';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
+import { getProductArtwork, NO_PRODUCT_ARTWORK } from '../utils/productArtwork';
+import { purchasePlan, pairPlan } from '../utils/productPurchase';
 import { discountPercent } from '../utils/discountPercent';
 import { formatMoney } from '../utils/formatMoney';
 import ProductGrid from '../components/ProductGrid.vue';
@@ -25,54 +27,73 @@ const loading = ref(true), loadError=ref(false), qty=ref(1), pending=ref(false),
 const activeTab=ref<'details'|'reviews'>('details');
 const cat=computed(()=> categories.find(c=>c.id===p.value?.category));
 const favorite=computed(()=> !!p.value && commerce.wishlist.includes(p.value.id));
-const inCart=computed(()=>commerce.cart.find(i=>i.id===p.value?.id)?.qty||0);
-const maxQty=computed(()=>Math.max(0,Math.min(99,p.value?.inventory?.quantity??99)-inCart.value));
+const plan=computed(()=>purchasePlan(p.value,commerce.cart,qty.value));
+const inCart=computed(()=>plan.value.inCart);
+const maxQty=computed(()=>plan.value.maxAdd);
 const soldOut=computed(()=>p.value?.inventory?.quantity===0);
 const busy=computed(()=>pending.value || customer.busy.value);
 const discount=computed(()=>p.value ? discountPercent(p.value.price,p.value.oldPrice) : 0);
-const companion=computed(()=>p.value?recommendations(products,{mode:'pair',anchor:[p.value],cart:commerce.cart,limit:1})[0]:undefined);
-const related=computed(()=>p.value?recommendations(products,{mode:'related',anchor:[p.value],cart:commerce.cart,exclude:companion.value?[companion.value.id]:[],limit:4}):[]);
+// Keep pair recommendations stable as the customer adds them; only availability changes.
+const pairChoices=computed(()=>p.value?recommendations(products,{mode:'pair',anchor:[p.value],limit:3}):[]);
+const selectedPairId=ref('');
+watch(pairChoices,choices=>{if(!choices.some(item=>item.id===selectedPairId.value))selectedPairId.value=(choices.find(item=>purchasePlan(item,commerce.cart,1).canAdd)??choices[0])?.id??'';});
+const companion=computed(()=>pairChoices.value.find(item=>item.id===selectedPairId.value)??pairChoices.value.find(item=>purchasePlan(item,commerce.cart,1).canAdd)??pairChoices.value[0]);
+const bundle=computed(()=>pairPlan(p.value,companion.value,commerce.cart));
+const related=computed(()=>p.value?recommendations(products,{mode:'related',anchor:[p.value],exclude:pairChoices.value.map(item=>item.id),limit:4}):[]);
+const hasArtwork=computed(()=>getProductArtwork(p.value)!==NO_PRODUCT_ARTWORK);
+const zoomDialog=ref<HTMLDialogElement|null>(null);
+function showZoom(){if(hasArtwork.value&&zoomDialog.value&&!zoomDialog.value.open)zoomDialog.value.showModal();}
+function closeZoom(){if(zoomDialog.value?.open)zoomDialog.value.close();}
+function jumpDetails(){activeTab.value='details';document.getElementById('pdp211-details')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}
 const recentlyViewed=computed(()=>resolveRecent(products,discovery.viewed,p.value?.id,4));
 const details=computed(()=>p.value ? [
-  ['Thương hiệu',p.value.brand],['Quy cách',p.value.unit],['Xuất xứ',p.value.origin],['Hạn sử dụng',p.value.shelfLife],
-  ['Năng lượng',p.value.calories],['Đường',p.value.sugar],['Natri',p.value.sodium],['Protein',p.value.protein]
+  ['Thương hiệu',p.value.brand],['Quy cách',p.value.unit],['Xuất xứ',p.value.origin],['Hạn sử dụng',p.value.shelfLife]
 ].filter(([,value])=>value?.trim()) : []);
+const nutrition=computed(()=>p.value ? [['Năng lượng',p.value.calories],['Đường',p.value.sugar],['Natri',p.value.sodium],['Protein',p.value.protein]].filter(([,value])=>value?.trim()) : []);
 let requestId=0;
 async function loadProduct(){
   const seq=++requestId;
   loading.value=true;loadError.value=false;currentProduct.value=null;
-  qty.value=1;added.value=false;activeTab.value='details';
+  closeZoom();qty.value=0;added.value=false;activeTab.value='details';selectedPairId.value='';
   const id=typeof route.query.id==='string'?route.query.id:'';
   if(!id){loading.value=false;return;}
   try {
+    const snapshot=loadProducts();
     const result=await catalogService.detail(id);
-    if(seq===requestId){currentProduct.value=result;if(result){if(!products.some(p=>p.id===result.id))products.push(result);recordProductView(result.id);}}
+    if(seq!==requestId)return;
+    currentProduct.value=result;
+    if(result){
+      const upsert=()=>{const index=products.findIndex(item=>item.id===result.id);if(index<0)products.push(result);else products.splice(index,1,result);};
+      upsert();recordProductView(result.id);
+      // Detail is authoritative for this product even when the catalog list was still loading.
+      void snapshot.then(()=>{if(seq===requestId)upsert();});
+    }
   } catch { if(seq===requestId)loadError.value=true; }
   finally {if(seq===requestId)loading.value=false;}
 }
 watch(()=>route.query.id,loadProduct,{immediate:true});
-onBeforeUnmount(()=>{requestId++;});
-watch(maxQty,max=>{qty.value=Math.max(1,Math.min(qty.value,max));});
+onBeforeUnmount(()=>{requestId++;closeZoom();});
+watch(maxQty,max=>{qty.value=max?Math.max(1,Math.min(qty.value,max)):0;});
 watch(qty,()=>{added.value=false;});
 async function addProduct(buy=false){
-  const product=p.value;
-  if(!product || busy.value || maxQty.value===0)return;
+  const product=p.value, intent=plan.value, seq=requestId;
+  if(!product||busy.value||(buy?!intent.canBuy:!intent.canAdd))return;
   pending.value=true;
   try {
-    if(await actions.addToCart(product.id,qty.value)){
-      if(buy){actions.selectOnlyCartItem(product.id);actions.proceedToCheckout();}
-      else added.value=true;
-    }
+    if(intent.addQuantity>0&&!await actions.addToCart(product.id,intent.addQuantity))return;
+    if(seq!==requestId)return; // Do not redirect a customer who navigated to another item.
+    if(buy){actions.selectOnlyCartItem(product.id);actions.proceedToCheckout();}
+    else added.value=true;
   } finally {pending.value=false;}
 }
 async function addBundle(){
   const product=p.value, other=companion.value;
-  if(!product||!other||busy.value||maxQty.value===0)return;
+  if(!product||!other||busy.value||!bundle.value.canAdd)return;
   pending.value=true;
   try{
     if(await actions.addToCart(product.id,1)){
-      if(await actions.addToCart(other.id,1))actions.showToast('Đã thêm cả hai sản phẩm vào giỏ');
-      else actions.showToast('Đã thêm '+product.name+'; sản phẩm mua cùng chưa được thêm');
+      if(await actions.addToCart(other.id,1))actions.showToast('Đã thêm cả hai sản phẩm vào giỏ','success');
+      else actions.showToast('Đã thêm '+product.name+'; sản phẩm mua cùng chưa được thêm. Vui lòng kiểm tra giỏ hàng.','info');
     }
   }finally{pending.value=false;}
 }
@@ -91,26 +112,33 @@ void loadProducts();void loadCategories();
       </div>
       <template v-else-if="p">
         <div class="pdp25-hero">
+          <div class="pdp211-gallery">
           <div class="pdp25-stage">
-            <span v-if="discount>0" class="pdp25-sale">−{{discount}}%</span><span v-else-if="p.isNew" class="pdp25-new">Mới</span>
+            <span v-if="p.isNew" class="pdp25-new">Mới</span>
             <ProductArtworkImage :product="p" priority/>
+            <button v-if="hasArtwork" type="button" class="pdp211-zoom" @click="showZoom" aria-label="Phóng to ảnh sản phẩm"><ZoomIn :size="20"/></button>
+          </div>
+          <div class="pdp211-photo-caption"><span>{{hasArtwork?'Hình ảnh sản phẩm':'Chưa có hình ảnh sản phẩm'}}</span><button v-if="hasArtwork" type="button" class="purchase-text-link" @click="showZoom">Xem ảnh lớn <ZoomIn :size="15"/></button></div>
+          <div class="pdp211-quick-facts"><span v-if="p.unit"><PackageCheck :size="17"/>{{p.unit}}</span><span v-if="p.origin"><Info :size="17"/>{{p.origin}}</span></div>
+          <dialog ref="zoomDialog" class="pdp211-dialog" aria-label="Ảnh sản phẩm phóng to" @click.self="closeZoom"><div class="pdp211-dialog-inner"><button type="button" class="pdp211-dialog-close" aria-label="Đóng ảnh" @click="closeZoom" autofocus><X :size="22"/></button><ProductArtworkImage :product="p" priority/><p>{{p.name}}</p></div></dialog>
           </div>
           <div class="pdp25-info">
-            <div class="pdp25-meta"><span v-if="p.brand">{{p.brand}}</span><span v-if="p.inventory" class="pdp25-stock" :class="{'out':soldOut}">{{ soldOut ? 'Hết hàng' : 'Còn hàng' }}</span></div>
+            <div class="pdp25-meta"><span v-if="p.brand">{{p.brand}}</span><span v-if="p.inventory" class="pdp25-stock" :class="{'out':soldOut}"><span class="pdp211-stock-dot"></span>{{ soldOut ? 'Hết hàng' : 'Còn hàng' }}</span></div>
             <h1>{{p.name}}</h1>
-            <p v-if="p.unit || p.origin" class="pdp25-unit">{{[p.unit,p.origin].filter(Boolean).join(' · ')}}</p>
-            <div class="pdp25-prices"><strong>{{formatMoney(p.price)}}</strong><del v-if="p.oldPrice && p.oldPrice>p.price">{{formatMoney(p.oldPrice)}}</del></div>
-            <p v-if="discount>0" class="pdp25-saving">Tiết kiệm {{formatMoney(p.oldPrice!-p.price)}} / sản phẩm</p>
-            <p class="pdp25-desc">{{p.desc || 'Thông tin chi tiết đang được cập nhật.'}}</p>
+            <div class="pdp211-price-panel"><span class="pdp211-price-label">Giá bán</span><div class="pdp25-prices"><strong>{{formatMoney(p.price)}}</strong><del v-if="p.oldPrice && p.oldPrice>p.price">{{formatMoney(p.oldPrice)}}</del><span v-if="discount>0" class="pdp211-discount">−{{discount}}%</span></div>
+            <p v-if="discount>0" class="pdp25-saving">Tiết kiệm {{formatMoney(p.oldPrice!-p.price)}} / sản phẩm</p></div>
+            <p class="pdp25-desc">{{p.desc || 'Thông tin chi tiết đang được cập nhật.'}}</p><button class="purchase-text-link pdp211-details-link" type="button" @click="jumpDetails">Xem thông tin sản phẩm <ChevronDown :size="15"/></button>
             <div class="pdp25-quantity-row">
-              <span>Số lượng</span><QuantitySelector v-model="qty" :max="maxQty" :disabled="busy || !maxQty"/>
+              <span>Số lượng thêm</span><QuantitySelector v-model="qty" :max="maxQty" :disabled="busy || !maxQty"/>
               <small v-if="p.inventory && maxQty>0">{{maxQty}} có thể thêm</small>
             </div>
-            <p v-if="!maxQty" class="pdp25-unavailable">{{soldOut?'Sản phẩm hiện đã hết hàng.':'Bạn đã đạt số lượng có thể thêm vào giỏ.'}} <RouterLink v-if="inCart" to="/cart">Xem giỏ hàng</RouterLink></p>
-            <div class="pdp25-subtotal"><span>Tạm tính</span><strong>{{formatMoney(p.price*qty)}}</strong></div>
-            <div class="pdp25-actions purchase-mobile-rail">
+            <div v-if="inCart" class="pdp211-in-cart"><CheckCircle2 :size="18" aria-hidden="true"/><span>Đã có <strong>{{inCart}} sản phẩm</strong> trong giỏ</span><RouterLink to="/cart">Xem giỏ →</RouterLink></div>
+            <p v-if="!maxQty" class="pdp25-unavailable">{{soldOut?'Sản phẩm hiện đã hết hàng.':inCart>plan.limit?'Số lượng trong giỏ vượt tồn kho. Vui lòng kiểm tra lại.':'Bạn đã đạt số lượng có thể thêm vào giỏ.'}} <RouterLink v-if="inCart" to="/cart">Xem giỏ hàng</RouterLink></p>
+            <div v-if="plan.canAdd" class="pdp25-subtotal" aria-live="polite"><span>Tạm tính · {{plan.addQuantity}} sản phẩm</span><strong>{{formatMoney(plan.addSubtotal)}}</strong></div>
+            <p v-if="inCart && plan.canBuy" class="pdp211-buy-note">Mua ngay sẽ thanh toán {{plan.checkoutQuantity}} sản phẩm này · {{formatMoney(plan.checkoutSubtotal)}} (chưa gồm giao hàng).</p>
+            <div class="pdp25-actions purchase-mobile-rail"><div class="pdp211-mobile-price"><span>{{!plan.canBuy?(soldOut?'Hết hàng':'Kiểm tra giỏ hàng'):inCart?'Mua ngay · '+plan.checkoutQuantity+' món':'Tạm tính · '+plan.addQuantity+' món'}}</span><strong>{{plan.canBuy?formatMoney(plan.checkoutSubtotal):'—'}}</strong></div>
               <button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy || !maxQty" @click="addProduct()"><Check v-if="added" :size="19" aria-hidden="true"/><ShoppingCart v-else :size="19" aria-hidden="true"/>{{added?'Đã thêm':'Thêm vào giỏ'}}</button>
-              <button type="button" class="purchase-btn purchase-btn-primary" :disabled="busy || !maxQty" @click="addProduct(true)">Mua ngay <ArrowRight :size="18" aria-hidden="true"/></button>
+              <button type="button" class="purchase-btn purchase-btn-primary" :disabled="busy || !plan.canBuy" @click="addProduct(true)">Mua ngay <ArrowRight :size="18" aria-hidden="true"/></button>
               <button type="button" class="purchase-btn pdp25-favorite" :aria-pressed="favorite" :aria-label="'Yêu thích '+p.name" :disabled="busy" @click="actions.toggleWish(p.id)"><Heart :size="21" :fill="favorite?'currentColor':'none'" aria-hidden="true"/></button>
             </div>
             <div class="pdp25-benefits">
@@ -122,30 +150,35 @@ void loadProducts();void loadCategories();
         </div>
 
         <section v-if="companion" class="purchase-panel pdp25-bundle" aria-labelledby="bundle-heading">
-          <div class="purchase-panel-heading"><h2 id="bundle-heading">Gợi ý mua cùng</h2><p>Thêm món yêu thích cho giờ nghỉ.</p></div>
-          <div class="pdp25-bundle-grid">
-            <div class="pdp25-bundle-item"><ProductArtworkImage :product="p"/><div><strong>{{p.name}}</strong><small>{{formatMoney(p.price)}}</small></div></div>
-            <Plus :size="20" class="pdp25-plus" aria-hidden="true"/>
-            <button type="button" class="pdp25-bundle-item" @click="actions.openDetail(companion.id)"><ProductArtworkImage :product="companion"/><div><strong>{{companion.name}}</strong><small>{{formatMoney(companion.price)}}</small></div></button>
-            <div class="pdp25-bundle-total"><span>Tổng giá hai sản phẩm</span><strong>{{formatMoney(p.price+companion.price)}}</strong><button type="button" :disabled="busy || !maxQty" class="purchase-btn purchase-btn-primary" @click="addBundle">Thêm cả hai <Plus :size="16" aria-hidden="true"/></button></div>
+          <div class="purchase-panel-heading"><p class="purchase-kicker">DOP MART · COMBINE & ENJOY</p><h2 id="bundle-heading">Gợi ý mua cùng</h2><p>Chọn một món đi kèm, thêm cả hai vào giỏ chỉ với một thao tác.</p></div>
+          <div class="pdp211-bundle-layout">
+            <div class="pdp211-pair-primary"><p class="pdp211-pair-label">SẢN PHẨM ĐANG XEM</p><div class="pdp25-bundle-item"><ProductArtworkImage :product="p"/><div><strong>{{p.name}}</strong><small>{{formatMoney(p.price)}}</small></div></div></div>
+            <div class="pdp211-pair-choices" role="group" aria-label="Chọn món mua cùng"><p class="pdp211-pair-label">CHỌN 1 MÓN ĐI KÈM</p>
+              <div v-for="option in pairChoices" :key="option.id" class="pdp211-pair-option" :class="{selected:companion?.id===option.id,unavailable:!purchasePlan(option,commerce.cart,1).canAdd}"><label>
+                <input type="radio" name="pdp-pair" :aria-label="option.name" :value="option.id" :checked="companion?.id===option.id" :disabled="busy || !purchasePlan(option,commerce.cart,1).canAdd" @change="selectedPairId=option.id"/>
+                <ProductArtworkImage :product="option" alt=""/><span><strong>{{option.name}}</strong><small>{{formatMoney(option.price)}}</small><small v-if="!purchasePlan(option,commerce.cart,1).canAdd">Không thể thêm</small></span>
+                </label><RouterLink :to="{name:'pdp',query:{id:option.id}}" class="pdp211-pair-link" :aria-label="'Xem '+option.name"><ChevronRight :size="18"/></RouterLink>
+              </div>
+            </div>
+            <div class="pdp211-bundle-summary"><span>Tổng 2 sản phẩm</span><strong>{{formatMoney(bundle.subtotal)}}</strong><p>Giá bán hiện tại · mỗi loại 1 sản phẩm</p><p v-if="!bundle.canAdd" class="pdp211-pair-warning">Kiểm tra số lượng trong giỏ hoặc chọn món khác.</p><button type="button" :disabled="busy || !bundle.canAdd" class="purchase-btn purchase-btn-primary" @click="addBundle">Thêm cả hai <Plus :size="16" aria-hidden="true"/></button><RouterLink to="/cart" class="purchase-text-link">Xem giỏ hàng <ArrowRight :size="15"/></RouterLink></div>
           </div>
         </section>
 
-        <section class="purchase-panel pdp25-details" aria-labelledby="details-heading">
+        <section id="pdp211-details" class="purchase-panel pdp25-details" aria-labelledby="details-heading">
           <div class="purchase-panel-heading"><h2 id="details-heading">Thông tin sản phẩm</h2></div>
           <div class="pdp25-tabs" role="group" aria-label="Nội dung sản phẩm">
             <button type="button" :aria-pressed="activeTab==='details'" @click="activeTab='details'">Chi tiết sản phẩm</button>
             <button type="button" :aria-pressed="activeTab==='reviews'" @click="activeTab='reviews'">Đánh giá</button>
           </div>
           <div v-if="activeTab==='details'" class="pdp25-detail-grid">
-            <div><h3>Mô tả</h3><p>{{p.desc || 'Thông tin đang được cập nhật.'}}</p></div>
-            <dl v-if="details.length"><div v-for="[label,value] in details" :key="label"><dt>{{label}}</dt><dd>{{value}}</dd></div></dl>
+            <div><h3>Mô tả sản phẩm</h3><p>{{p.desc || 'Thông tin đang được cập nhật.'}}</p><div v-if="nutrition.length" class="pdp211-nutrition"><h3>Thông tin dinh dưỡng</h3><dl><div v-for="[label,value] in nutrition" :key="label"><dt>{{label}}</dt><dd>{{value}}</dd></div></dl></div></div>
+            <div v-if="details.length"><h3>Thông tin trên sản phẩm</h3><dl><div v-for="[label,value] in details" :key="label"><dt>{{label}}</dt><dd>{{value}}</dd></div></dl></div>
           </div>
           <p v-else class="purchase-muted">Chưa có đánh giá được xác thực cho sản phẩm này.</p>
         </section>
         <section v-if="related.length" class="pdp25-related" aria-label="Sản phẩm liên quan">
           <SectionHeader title="Có thể bạn cũng thích" actionLabel="Xem tất cả →" @action="actions.openCatalogCategory(p.category)"/>
-          <div class="product-grid"><ProductGrid :items="related" @wish="actions.toggleWish"/></div>
+          <div class="product-grid pdp211-related-grid"><ProductGrid :items="related" @wish="actions.toggleWish"/></div>
         </section>
       </template>
       <div v-else class="purchase-empty purchase-panel" role="status">
