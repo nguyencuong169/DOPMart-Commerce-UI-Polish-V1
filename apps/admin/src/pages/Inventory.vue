@@ -88,7 +88,7 @@ async function apply() {
           <input v-model="reason" required placeholder="Ví dụ: Nhập hàng từ nhà cung cấp" />
         </label>
         <div class="pos-admin-form-actions">
-          <button class="pos-action-primary" type="submit">Cập nhật tồn kho</button>
+          <button class="pos-btn pos-btn--neon" type="submit">Cập nhật tồn kho</button>
           <p v-if="message" class="pos-inline-status" role="status">{{ message }}</p>
         </div>
       </form>
@@ -135,7 +135,7 @@ async function apply() {
           <h2>[LICH_SU_NHAP_XUAT]</h2>
           <p>100 giao dịch gần nhất được ghi nhận trên hệ thống</p>
         </div>
-        <button class="pos-chip" type="button" @click="history" :disabled="historyBusy">
+        <button class="pos-btn" type="button" @click="history" :disabled="historyBusy">
           {{ historyBusy ? 'Đang tải…' : 'Làm mới' }}
         </button>
       </div>
