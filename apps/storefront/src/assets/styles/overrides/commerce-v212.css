@@ -1,0 +1,46 @@
+/* V2.12: customer experience — account/order surfaces only. */
+.customer26 .purchase-panel{border:1px solid #e5e1db;box-shadow:none;border-radius:14px}
+.customer26 .customer26-welcome{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);background:radial-gradient(ellipse at 78% 38%,#ed7746 0%,transparent 65%),linear-gradient(115deg,#801b2e,#be2937 75%);gap:12px}
+.customer212-welcome-art{width:100%;height:clamp(115px,20vw,220px);object-fit:contain;filter:drop-shadow(0 12px 14px #55101755);pointer-events:none}
+.customer26 .customer26-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.customer26 .customer26-stats a{min-width:0;padding:14px;transition:border-color .15s,background .15s}
+.customer26 .customer26-stats a:hover{background:#fffaf6}
+.customer212-active-order .purchase-text-link{display:inline-flex;margin-top:12px;min-height:44px;align-items:center}
+.customer212-tracking{padding:14px 12px;background:#f8f6f2;border-radius:10px;display:grid;gap:12px}
+.customer212-tracking-message{display:flex;align-items:center;gap:7px;font-size:13px;line-height:1.5;color:var(--text-secondary)}
+.customer212-tracking-message svg{flex:none}
+.customer212-tracking .customer26-timeline [aria-current=step] span{box-shadow:0 0 0 4px #eed7d2}
+.customer212-actions,.customer212-order-filter-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.customer212-order-filter-bottom button{min-height:44px}
+.customer212-wish-card{min-width:0;display:flex;flex-direction:column;gap:4px}
+.customer212-wish-card>.commerce-product-card,.customer212-wish-card>.product-card{flex:1}
+.customer212-select{display:flex;align-items:center;gap:7px;min-height:44px;border:1px solid var(--border-hairline);border-radius:9px;padding:7px 9px;font-size:12px;line-height:1.3;cursor:pointer}
+.customer212-select input{width:17px;height:17px;flex:none;accent-color:var(--primary)}
+.customer212-wish-card.selected .customer212-select{background:var(--primary-soft);border-color:var(--primary);color:var(--primary)}
+.customer212-selection{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;border-radius:10px;background:#f8f5f1;padding:14px}
+.customer212-selection strong,.customer212-selection small{display:block;line-height:1.5}
+.customer212-selection small{font-size:12px;color:var(--text-secondary)}
+.customer212-feedback{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px;background:#eaf4ee;color:#236943;border-radius:9px;font-size:13px}
+.customer212-vouchers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.customer212-voucher{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:15px;border:1px dashed #e1b1a9;background:#fff6ef;border-radius:10px;color:#a1262f}
+.customer212-voucher>div{min-width:0}
+.customer212-voucher small{display:block;font-size:10px;font-weight:700;letter-spacing:.06em}
+.customer212-voucher strong{display:block;overflow-wrap:anywhere;font-size:16px}
+.customer212-voucher button{min-height:44px}
+.customer212-order-status-note{margin-top:12px;font-size:13px;line-height:1.5;color:var(--text-secondary)}
+.customer212-total{border-top:1px solid var(--border-hairline);padding-top:12px;color:var(--primary);font-weight:700}
+@media(max-width:1100px){.customer26 .customer26-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:767px){
+ .customer26 .customer26-welcome{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);padding:18px;gap:6px}
+ .customer212-welcome-art{height:clamp(95px,27vw,165px)}
+ .customer26 .customer26-welcome h2{font-size:clamp(20px,5vw,28px)}
+ .customer26 .customer26-welcome .purchase-btn{white-space:normal;min-height:44px}
+ .customer26 .customer26-stats{gap:8px}
+ .customer26 .customer26-stats a{padding:12px}
+ .customer212-vouchers{grid-template-columns:minmax(0,1fr)}
+ .customer212-tracking{padding:12px 6px}
+ .customer212-tracking .customer26-timeline small{overflow-wrap:anywhere;font-size:11px}
+ .customer212-selection>.purchase-btn{flex:1 0 100%}
+}
+@media(max-width:359px){.customer26 .customer26-welcome{grid-template-columns:minmax(0,1fr)}.customer212-welcome-art{height:110px}.customer212-voucher{gap:6px;padding:10px}}
+@media(prefers-reduced-motion:reduce){.customer26 .customer26-stats a{transition:none}}

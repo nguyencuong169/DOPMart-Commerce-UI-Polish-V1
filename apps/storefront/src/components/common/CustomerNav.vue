@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, nextTick } from 'vue';
 import { RouterLink } from 'vue-router';
-import { LayoutDashboard, Package, Heart, MapPin, UserRound, Banknote, Settings, Bell, ChevronRight } from '@lucide/vue';
+import { LayoutDashboard, Package, Heart, MapPin, UserRound, Banknote, Settings, Bell, ChevronRight, Ticket } from '@lucide/vue';
 import { remote } from '../../services/customer';
 import { auth } from '../../stores/auth';
 const props=defineProps<{current:string}>();
@@ -20,6 +20,7 @@ const links=computed(()=>[
  {key:'overview',label:'Tổng quan',icon:LayoutDashboard},
  {key:'orders',label:'Đơn hàng',icon:Package},
  {key:'wishlist',label:'Yêu thích',icon:Heart},
+ {key:'vouchers',label:'Mã ưu đãi',icon:Ticket},
  {key:'addresses',label:'Sổ địa chỉ',icon:MapPin},
  {key:'profile',label:'Thông tin cá nhân',icon:UserRound},
  {key:'payments',label:'Thanh toán',icon:Banknote},

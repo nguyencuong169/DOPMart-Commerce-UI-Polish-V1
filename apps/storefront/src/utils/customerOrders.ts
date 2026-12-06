@@ -20,3 +20,20 @@ export function planRebuy(items:{id:string;qty:number}[], products:Product[], ca
     return {id,name:p?.name??'Sản phẩm không còn bán',requested:qty,quantity:Math.min(qty,available)};
   });
 }
+
+export function isActiveOrder(status:string){
+  return ['pending','confirmed','shipping'].includes(normalizeOrderStatus(status).key);
+}
+export function matchesOrderStatus(status:string,filter:string){
+  return filter==='all'||(filter==='active'?isActiveOrder(status):normalizeOrderStatus(status).key===filter);
+}
+export function orderStatusMessage(status:string){
+  switch(normalizeOrderStatus(status).key){
+    case 'pending':return 'Đơn hàng đã được tiếp nhận, đang chờ cửa hàng xác nhận.';
+    case 'confirmed':return 'Cửa hàng đã xác nhận đơn hàng.';
+    case 'shipping':return 'Đơn hàng đang trên đường giao đến bạn.';
+    case 'delivered':return 'Đơn hàng đã được giao.';
+    case 'cancelled':return 'Đơn hàng đã được hủy.';
+    default:return 'Chưa có thông tin trạng thái mới.';
+  }
+}

@@ -1,27 +1,30 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted } from 'vue';
+import { computed, ref, watch, onMounted, nextTick } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { Package, Search, ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, ArrowRight, Check, Truck, AlertCircle, CheckCircle2 } from '@lucide/vue';
+import { Package, Search, ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, ArrowRight, Check, Truck, AlertCircle, CheckCircle2, RefreshCw } from '@lucide/vue';
 import { orderState, loadOrders, ordersLoading, ordersError, type Order } from '../stores/orders';
 import { products, loading as catalogLoading, loadProducts, error as catalogError, normalizeSearch } from '../stores/catalog';
 import { commerce } from '../stores/commerce';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { actions } from '../runtime/storefront';
 import { formatMoney } from '../utils/formatMoney';
-import { orderStatuses, orderProgress, planRebuy } from '../utils/customerOrders';
-import { busy } from '../services/customer';
+import { orderStatuses, matchesOrderStatus, planRebuy, orderStatusMessage } from '../utils/customerOrders';
+import { busy, remote } from '../services/customer';
 import CustomerNav from '../components/common/CustomerNav.vue';
-const tabs=[['all','Tất cả'],...orderStatuses];
+import OrderTracking from '../components/common/OrderTracking.vue';
+const tabs=[['all','Tất cả'],['active','Đang xử lý'],...orderStatuses];
 const route=useRoute();
-const status=ref('all'),search=ref(typeof route.query.order==='string'?route.query.order:''), sort=ref('new'),page=ref(1),expanded=ref(typeof route.query.order==='string'?route.query.order:''),rebuying=ref(''),rebuyMessage=ref('');
+const initialStatus=()=>typeof route.query.status==='string'&&tabs.some(([key])=>key===route.query.status)?route.query.status:'all';
+const status=ref(initialStatus()),search=ref(typeof route.query.order==='string'?route.query.order:''), sort=ref('new'),page=ref(1),expanded=ref(typeof route.query.order==='string'?route.query.order:''),rebuying=ref(''),rebuyMessage=ref('');
 const product=(id:string)=>products.find(p=>p.id===id);
-const filtered=computed(()=>orderState.orders.filter(o=>(status.value==='all'||o.statusKey===status.value)&&normalizeSearch([o.id,...o.items.map(i=>product(i.id)?.name??'')].join(' ')).includes(normalizeSearch(search.value.trim()))).sort((a,b)=>sort.value==='old'?a.isoDate.localeCompare(b.isoDate):b.isoDate.localeCompare(a.isoDate)));
+const filtered=computed(()=>orderState.orders.filter(o=>matchesOrderStatus(o.statusKey,status.value)&&normalizeSearch([o.id,...o.items.map(i=>product(i.id)?.name??'')].join(' ')).includes(normalizeSearch(search.value.trim()))).sort((a,b)=>sort.value==='old'?a.isoDate.localeCompare(b.isoDate):b.isoDate.localeCompare(a.isoDate)));
 const justCreated=computed(()=>route.query.created==='1'&&typeof route.query.order==='string'?orderState.orders.find(o=>o.id===route.query.order):undefined);
 const pages=computed(()=>Math.max(1,Math.ceil(filtered.value.length/5)));
 const items=computed(()=>filtered.value.slice((page.value-1)*5,page.value*5));
 watch([status,search,sort],()=>{page.value=1;expanded.value='';});
+watch(()=>route.fullPath,async()=>{status.value=initialStatus();search.value=typeof route.query.order==='string'?route.query.order:'';page.value=1;await nextTick();expanded.value=typeof route.query.order==='string'?route.query.order:'';});
 watch(pages,n=>page.value=Math.min(page.value,n));
-const count=(key:string)=>key==='all'?orderState.orders.length:orderState.orders.filter(o=>o.statusKey===key).length;
+const count=(key:string)=>orderState.orders.filter(o=>matchesOrderStatus(o.statusKey,key)).length;
 const quantity=(o:Order)=>o.items.reduce((sum,i)=>sum+i.qty,0);
 const delivery=(o:Order)=>[o.delivery?.name,o.delivery?.phone,o.delivery?.street].filter(v=>typeof v==='string'&&v.trim()).join(' · ');
 async function rebuy(o:Order){
@@ -52,7 +55,7 @@ onMounted(()=>{void loadOrders();if(!products.length&&!catalogLoading.value)void
           <section class="purchase-panel customer26-orders-filter">
             <div class="customer26-filters" aria-label="Lọc trạng thái đơn"><button v-for="[key,label] in tabs" :key="key" type="button" :aria-pressed="status===key" @click="status=key">{{label}} <span>{{count(key)}}</span></button></div>
             <div class="customer26-search-row"><label class="customer26-search"><Search :size="18"/><input v-model="search" aria-label="Tìm theo mã đơn hoặc sản phẩm" placeholder="Tìm mã đơn, tên sản phẩm..."/></label><select v-model="sort" class="checkout-input" aria-label="Sắp xếp đơn hàng"><option value="new">Mới nhất</option><option value="old">Cũ nhất</option></select></div>
-            <p class="customer26-muted" aria-live="polite">{{filtered.length}} đơn hàng</p>
+            <div class="customer212-order-filter-bottom"><p class="customer26-muted" aria-live="polite">{{filtered.length}} đơn hàng</p><button v-if="remote" class="purchase-text-link" :disabled="ordersLoading" @click="loadOrders"><RefreshCw :size="16"/> Làm mới trạng thái</button></div>
           </section>
           <div v-if="ordersLoading" class="purchase-panel commerce27-order-skeleton" aria-busy="true"><span class="commerce27-sr-only" role="status">Đang tải đơn hàng…</span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span></div>
           <div v-else-if="ordersError" class="purchase-panel purchase-empty"><AlertCircle :size="35"/><p>{{ordersError}}</p><button class="purchase-btn purchase-btn-outline" @click="loadOrders">Thử lại</button></div>
@@ -62,16 +65,18 @@ onMounted(()=>{void loadOrders();if(!products.length&&!catalogLoading.value)void
             <p v-if="catalogError" class="purchase-note">Chưa tải được danh mục. <button class="purchase-text-link" @click="loadProducts">Tải lại sản phẩm</button></p>
             <article v-for="o in items" :key="o.id" class="purchase-panel customer26-order">
               <div class="customer26-order-head"><div><p class="customer26-muted">{{o.dateLabel}}</p><h2>#{{o.id}}</h2></div><span class="customer26-status" :data-status="o.statusKey">{{o.status}}</span></div>
+              <p class="customer212-order-status-note">{{orderStatusMessage(o.statusKey)}}</p>
               <div class="customer26-order-products">
                 <component v-for="it in o.items.slice(0,3)" :key="it.id" :is="product(it.id)?RouterLink:'div'" :to="product(it.id)?{name:'pdp',query:{id:it.id}}:undefined" class="customer26-order-product" :aria-label="product(it.id)?.name||'Sản phẩm không còn bán'"><ProductArtworkImage :product="product(it.id)"/><div><strong>{{product(it.id)?.name||'Sản phẩm không còn bán'}}</strong><small>Số lượng: {{it.qty}}</small></div></component>
                 <span v-if="o.items.length>3" class="customer26-muted">+{{o.items.length-3}} loại sản phẩm khác</span>
               </div>
               <div class="customer26-order-footer"><div><small>{{quantity(o)}} sản phẩm · Tổng thanh toán</small><strong>{{formatMoney(o.total)}}</strong></div><div class="customer26-order-actions"><button type="button" class="purchase-btn purchase-btn-outline" :aria-expanded="expanded===o.id" @click="expanded=expanded===o.id?'':o.id">Chi tiết <ChevronDown :size="16"/></button><button class="purchase-btn purchase-btn-primary" type="button" :disabled="!!rebuying||busy||catalogLoading||!!catalogError" @click="rebuy(o)"><ShoppingCart :size="17"/>{{rebuying===o.id?'Đang thêm…':'Mua lại'}}</button></div></div>
               <div v-if="expanded===o.id" class="customer26-order-detail">
-                <h3>Trạng thái đơn hàng</h3><div v-if="orderProgress(o.statusKey)>=0" class="customer26-timeline"><div v-for="([key,label],i) in orderStatuses.slice(0,4)" :key="key" :class="{done:i<=orderProgress(o.statusKey)}" :aria-current="i===orderProgress(o.statusKey)?'step':undefined"><span><Check v-if="i<=orderProgress(o.statusKey)" :size="15"/><template v-else>{{i+1}}</template></span><small>{{label}}</small></div></div><p v-else class="customer26-muted">{{o.status}}</p>
+                <h3>Trạng thái đơn hàng</h3><OrderTracking :status="o.statusKey"/>
                 <p v-if="o.statusNote" class="customer26-muted">{{o.statusNote}}</p>
                 <h3>Danh sách sản phẩm</h3><div v-for="it in o.items" :key="it.id" class="customer26-detail-line"><span>{{product(it.id)?.name||'Sản phẩm không còn bán'}} × {{it.qty}}</span><strong v-if="it.unitPrice!=null">{{formatMoney(it.unitPrice*it.qty)}}</strong></div>
                 <template v-if="o.subtotal!=null"><h3>Chi phí đơn hàng</h3><div class="customer26-detail-line"><span>Tạm tính</span><strong>{{formatMoney(o.subtotal)}}</strong></div><div v-if="o.shippingFee!=null" class="customer26-detail-line"><span>Phí giao hàng</span><strong>{{formatMoney(o.shippingFee)}}</strong></div><div v-if="o.discount" class="customer26-detail-line"><span>Ưu đãi</span><strong>−{{formatMoney(o.discount)}}</strong></div></template>
+                <div class="customer26-detail-line customer212-total"><span>Tổng thanh toán</span><strong>{{formatMoney(o.total)}}</strong></div>
                 <div v-if="delivery(o)" class="purchase-note"><Truck :size="18"/> {{delivery(o)}}</div>
                 <p v-if="o.payment" class="customer26-muted">Thanh toán: {{o.payment==='cod'?'Khi nhận hàng (COD)':o.payment}}</p>
               </div>
