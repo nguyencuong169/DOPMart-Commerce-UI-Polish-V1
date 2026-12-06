@@ -91,8 +91,12 @@ function navigateTo(to: string) {
 }
 
 function toggleSide() {
-  if (isMobile) openDrawer();
-  else toggleSidebar();
+  if (isMobile) {
+    if (isDrawerOpen.value) closeDrawer();
+    else openDrawer();
+  } else {
+    toggleSidebar();
+  }
 }
 
 function toggleUserMenu() {
@@ -173,6 +177,8 @@ onUnmounted(() => {
         type="button"
         class="pos-brand"
         aria-label="Đóng / mở menu trái"
+        :aria-expanded="isMobile ? isDrawerOpen : !(isAutoRail || isCollapsedManual)"
+        title="Đóng / mở menu"
         @click="toggleSide"
       >
         <span class="pos-brand-mark mono">D</span>
@@ -1105,4 +1111,38 @@ onUnmounted(() => {
   .pos-content { padding: 14px 12px calc(var(--bottom-nav-h) + 24px); gap: 12px; }
 }
 
+</style>
+
+<style scoped>
+/* Keep the admin viewport fixed while exposing a real, visible content scrollbar. */
+.pos-shell {
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+.pos-main {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.pos-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: auto;
+  scrollbar-color: var(--line-bright) var(--bg-pos);
+}
+.pos-content::-webkit-scrollbar { width: 10px; }
+.pos-content::-webkit-scrollbar-track { background: var(--bg-pos); }
+.pos-content::-webkit-scrollbar-thumb {
+  background: var(--line-bright);
+  border: 2px solid var(--bg-pos);
+  border-radius: 8px;
+}
+.pos-shell--mobile .pos-main { height: 100dvh; }
+.pos-shell--mobile .pos-content {
+  overscroll-behavior-y: contain;
+  padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 18px);
+}
 </style>
