@@ -24,7 +24,7 @@ const totals=useCartTotals();
 const freeShipGap=computed(()=>Math.max(0,199000-totals.value.subtotal));
 const freeShipProgress=computed(()=>Math.min(100,Math.max(0,totals.value.subtotal/199000*100)));
 const comboOffers=computed(()=>products.filter(p=>p.category==='combo'&&(p.inventory?.quantity??99)>0&&(p.oldPrice??0)>p.price&&!commerce.cart.some(i=>i.id===p.id)).sort((a,b)=>((b.oldPrice??b.price)-b.price)-((a.oldPrice??a.price)-a.price)).slice(0,3));
-function chooseShippingVoucher(){checkoutDraft.voucher='FREESHIP';}
+function chooseShippingVoucher(){if(!customer.remote&&!freeShipGap.value&&!busy.value)checkoutDraft.voucher='FREESHIP';}
 
 const enriched=computed(()=>totals.value.enriched);
 const selected=computed(()=>totals.value.selectedItems);
@@ -38,7 +38,7 @@ const chosenProducts=computed(()=>cartSuggestions.value.filter(p=>chosen.value.i
 const extraTotal=computed(()=>chosenProducts.value.reduce((sum,p)=>sum+p.price,0));
 function toggleSuggestion(id:string){chosen.value=chosen.value.includes(id)?chosen.value.filter(x=>x!==id):[...chosen.value,id];}
 const suggestionNotice=ref('');
-async function addSuggestions(){if(busy.value)return;const items=[...chosenProducts.value];pending.value=true;let count=0;try{for(const p of items){if(commerce.cart.some(i=>i.id===p.id)||!cartSuggestions.value.some(x=>x.id===p.id))continue;if(await actions.addToCart(p.id,1))count++;}}catch{suggestionNotice.value='Không thể thêm tất cả món. Vui lòng kiểm tra giỏ.';return;}finally{pending.value=false;chosen.value=[];}suggestionNotice.value=`Đã thêm ${count}/${items.length} món.`;}
+async function addSuggestions(){if(busy.value)return;const items=[...chosenProducts.value];pending.value=true;let count=0;try{for(const p of items){const current=products.find(x=>x.id===p.id);if(!current||commerce.cart.some(i=>i.id===p.id)||(current.inventory?.quantity??99)<1||current.price!==p.price)continue;await actions.addToCart(p.id,1);if(commerce.cart.some(i=>i.id===p.id&&i.qty>0))count++;}}catch{suggestionNotice.value='Không thể thêm tất cả món. Vui lòng kiểm tra giỏ.';return;}finally{pending.value=false;chosen.value=[];}suggestionNotice.value=`Đã thêm ${count}/${items.length} món.`;}
 void loadProducts();
 const savings=computed(()=>selected.value.reduce((sum,i)=>sum+Math.max(0,(i.product.oldPrice??i.product.price)-i.product.price)*i.qty,0));
 const selectedCount=computed(()=>selected.value.reduce((sum,i)=>sum+i.qty,0));
@@ -129,8 +129,8 @@ async function removeSelected(){
             <div class="cart215-voucher-heading"><strong><Truck :size="17" aria-hidden="true"/> Ưu đãi giao hàng</strong></div>
             <progress :value="freeShipProgress" max="100" aria-label="Tiến độ đạt điều kiện miễn phí giao hàng" style="width:100%;accent-color:var(--commerce-action)"></progress>
             <p class="purchase-note">{{freeShipGap ? 'Còn '+formatMoney(freeShipGap)+' để đạt điều kiện FREESHIP (đơn từ 199.000đ).' : 'Đã đạt mức đơn tối thiểu cho FREESHIP.'}}</p>
-            <button v-if="!freeShipGap && checkoutState.coupon?.code!=='FREESHIP' && checkoutDraft.voucher!=='FREESHIP'" type="button" class="purchase-text-link" @click="chooseShippingVoucher">Chọn FREESHIP để kiểm tra khi thanh toán</button>
-            <p class="purchase-note">Không tự áp dụng hoặc thay thế mã hiện tại.</p>
+            <button v-if="!freeShipGap && checkoutState.coupon?.code!=='FREESHIP' && checkoutDraft.voucher!=='FREESHIP'" type="button" class="purchase-text-link"  :disabled="busy" @click="chooseShippingVoucher">Chọn FREESHIP để kiểm tra khi thanh toán</button>
+            <p class="purchase-note">Chỉ chọn mã dự kiến; mã áp dụng được xác nhận khi thanh toán.</p>
           </section>
           <section class="cart215-vouchers" aria-label="Ưu đãi của bạn">
             <div class="cart215-voucher-heading"><strong><Ticket :size="17" aria-hidden="true"/> Ưu đãi của bạn</strong><RouterLink to="/deals" class="purchase-text-link">Xem ưu đãi</RouterLink></div>
