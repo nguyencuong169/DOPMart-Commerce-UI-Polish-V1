@@ -130,6 +130,7 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 }
 .pos-route-frame .pos-data-panel { min-width: 0; overflow: hidden; }
 .pos-route-frame .pos-data-panel > .panel-head {
+  margin-bottom: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -254,7 +255,7 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
   .pos-route-frame .pos-data-panel > .panel-head { padding: 14px; }
   .pos-route-frame .pos-admin-form,
   .pos-route-frame .pos-admin-form--categories { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; }
-  .pos-route-frame .pos-simple-page .pos-table-wrap { max-height: 54vh; }
+  .pos-route-frame .pos-simple-page .pos-table-wrap { display: block; max-height: 54vh; }
 }
 @media (max-width: 560px) {
   .pos-route-frame .pos-simple-page { gap: 12px; }
@@ -269,5 +270,5 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
   }
   .pos-route-frame .pos-admin-form-actions { align-items: stretch; }
   .pos-route-frame .pos-admin-form-actions > button { flex: 1 1 auto; }
-  .pos-route-frame .pos-simple-page .pos-table-wrap { max-height: 50vh; }
+  .pos-route-frame .pos-simple-page .pos-table-wrap { display: block; max-height: 50vh; }
 }
