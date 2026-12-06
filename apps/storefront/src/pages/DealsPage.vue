@@ -13,6 +13,7 @@ import { formatMoney } from '../utils/formatMoney';
 import { makeProductSvgDataUrl } from '../utils/productArtwork';
 import { computed, ref, onMounted } from 'vue';
 import { Cookie } from '@lucide/vue';
+import { initialLoading, hasCatalogSnapshot } from '../stores/catalog';
 import { discountPercent } from '../utils/discountPercent';
 import * as customer from '../services/customer';
 
@@ -123,8 +124,9 @@ function pick(id: string) {
         <template #eyebrow>Tiết kiệm hơn mỗi ngày</template>
       </SectionHeader>
 
+      <p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được sản phẩm mới. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p>
       <div class="product-grid commerce-deals-grid" id="deals-combos-grid" :aria-busy="loading">
-        <ProductGrid :items="comboDeals" :loading="loading" :error="error" @retry="loadProducts" @wish="actions.toggleWish"/>
+        <ProductGrid :items="comboDeals" :loading="initialLoading" :error="hasCatalogSnapshot?null:error" @retry="loadProducts" @wish="actions.toggleWish"/>
       </div>
     </div>
   </section>
@@ -167,7 +169,7 @@ function pick(id: string) {
       <DealsFilter v-model="dealsState.category"/>
 
       <div id="deals-hot-grid" class="product-grid commerce-deals-grid" :aria-busy="loading">
-          <ProductGrid :items="hotItems" :loading="loading" :error="error" empty-message="Hiện chưa có ưu đãi phù hợp." empty-action-label="Khám phá sản phẩm" @empty-action="actions.openCatalogCategory('all')" @retry="loadProducts" @wish="actions.toggleWish"/>
+          <ProductGrid :items="hotItems" :loading="initialLoading" :error="hasCatalogSnapshot?null:error" empty-message="Hiện chưa có ưu đãi phù hợp." empty-action-label="Khám phá sản phẩm" @empty-action="actions.openCatalogCategory('all')" @retry="loadProducts" @wish="actions.toggleWish"/>
       </div>
     </div>
   </section>

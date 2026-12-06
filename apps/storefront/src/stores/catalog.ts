@@ -13,6 +13,9 @@ export const products = reactive<Product[]>([]);
 export const categories = reactive<{id:string;name:string}[]>(CATEGORIES.map(c=>({...c})));
 export const loading = ref(false);
 export const error = ref<string | null>(null);
+export const hasCatalogSnapshot=ref(false);
+export const refreshing=computed(()=>loading.value&&hasCatalogSnapshot.value);
+export const initialLoading=computed(()=>loading.value&&!hasCatalogSnapshot.value);
 
 export const catalog = reactive({...DEFAULT_FILTERS});
 
@@ -49,6 +52,7 @@ export function loadProducts():Promise<void> {
   loading.value=true;error.value=null;
   productTask=productGate.get().then(data=>{
     products.splice(0,products.length,...data);
+    hasCatalogSnapshot.value=true;
   }).catch(e=>{error.value=e instanceof Error?e.message:String(e);}).finally(()=>{loading.value=false;productTask=undefined;});
   return productTask;
 }
@@ -67,6 +71,7 @@ export const useCatalogStore = defineStore('catalog', () => ({
   totalPages,
   pageItems,
   loading,
+  hasCatalogSnapshot,refreshing,initialLoading,
   error,
   loadProducts,
   loadCategories,

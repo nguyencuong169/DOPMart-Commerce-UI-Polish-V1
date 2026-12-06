@@ -1,0 +1,36 @@
+import {describe,it,expect,vi,afterEach} from 'vitest';
+import {catalogService} from '../src/services/catalog';
+import {PRODUCTS} from '../src/data/mockData';
+import {products,loadProducts,hasCatalogSnapshot,refreshing,initialLoading,error,loading} from '../src/stores/catalog';
+import {loadHomeProducts,products as homeProducts} from '../src/stores/home';
+afterEach(()=>{vi.restoreAllMocks();vi.useRealTimers();});
+describe('V2.14 shared progressive catalog',()=>{
+  it('coalesces initial reads, preserves the snapshot through refresh failure and supports an empty successful catalog',async()=>{
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const read=vi.spyOn(catalogService,'list').mockResolvedValueOnce([PRODUCTS[0]!]).mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce([]);
+    const first=loadProducts(),second=loadHomeProducts();
+    expect(first).toBe(second);
+    expect(initialLoading.value).toBe(true);
+    expect(refreshing.value).toBe(false);
+    await first;
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(hasCatalogSnapshot.value).toBe(true);
+    expect(homeProducts.value).toBe(products);
+    expect(products).toHaveLength(1);
+    vi.setSystemTime(16000);
+    const refresh=loadProducts();
+    expect(refreshing.value).toBe(true);
+    expect(initialLoading.value).toBe(false);
+    expect(products).toHaveLength(1);
+    await refresh;
+    expect(error.value).toBe('Offline');
+    expect(products).toHaveLength(1);
+    await loadProducts();
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(loading.value).toBe(false);
+    expect(error.value).toBeNull();
+    expect(hasCatalogSnapshot.value).toBe(true);
+    expect(products).toHaveLength(0);
+  });
+});

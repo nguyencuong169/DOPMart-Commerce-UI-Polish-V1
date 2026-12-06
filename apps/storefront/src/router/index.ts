@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { ref } from 'vue';
 import {remote,connected} from '../services/customer';
 const HomePage = () => import('../pages/HomePage.vue');
 const AccountPage = () => import('../pages/AccountPage.vue');
@@ -9,7 +10,13 @@ const LoginPage = () => import('../pages/LoginPage.vue');
 const DealsPage = () => import('../pages/DealsPage.vue');
 const CatalogPage = () => import('../pages/CatalogPage.vue');
 const ProductDetailPage = () => import('../pages/ProductDetailPage.vue');
-export const router = createRouter({ history: createWebHistory(), routes: [
+export const router = createRouter({ history: createWebHistory(),
+  scrollBehavior(to,from,savedPosition){
+    if(savedPosition)return savedPosition;
+    if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id))return {top:0,left:0};
+    return false;
+  },
+  routes: [
   { name: 'storefront', path: '/', component: HomePage },
   { name: 'account', path: '/account', component: AccountPage },
   { name: 'cart', path: '/cart', component: CartPage },
@@ -23,3 +30,15 @@ export const router = createRouter({ history: createWebHistory(), routes: [
 ] });
 
 router.beforeEach(to=>remote&&['account','orders','checkout'].includes(String(to.name))&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true);
+
+// Display a lightweight progress line only when loading a route actually takes time.
+export const routePending=ref(false);
+let pendingRoute:string|undefined;
+let progressTimer:ReturnType<typeof setTimeout>|undefined;
+function finishRoute(path:string){if(pendingRoute!==path)return;clearTimeout(progressTimer);pendingRoute=undefined;routePending.value=false;}
+router.beforeEach(to=>{
+  clearTimeout(progressTimer);routePending.value=false;pendingRoute=to.fullPath;
+  progressTimer=setTimeout(()=>{if(pendingRoute===to.fullPath)routePending.value=true;},160);
+});
+router.afterEach(to=>finishRoute(to.fullPath));
+router.onError((_err,to)=>finishRoute(to.fullPath));

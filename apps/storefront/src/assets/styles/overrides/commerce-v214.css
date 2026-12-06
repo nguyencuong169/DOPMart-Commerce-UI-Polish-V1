@@ -1,0 +1,14 @@
+/* V2.14 — progressive data loading, lightweight route feedback and motion safety. */
+.commerce214-route-progress { position:fixed; inset:0 0 auto; height:3px; z-index:9999; pointer-events:none; overflow:hidden; background:#ffffff55; }
+.commerce214-route-progress span { display:block; width:35%; height:100%; background:var(--commerce-action); animation:commerce214-progress 1.05s ease-in-out infinite; }
+@keyframes commerce214-progress { from{transform:translateX(-100%)} to{transform:translateX(300%)} }
+.commerce214-refresh-label { color:var(--text-secondary); font-size:11px; font-weight:600; white-space:nowrap; margin-left:8px; }
+#catalog-view .catalog-result-meta { display:inline-block; }
+.commerce214-stale { display:flex; gap:6px 12px; flex-wrap:wrap; align-items:center; background:#fff8e7; color:#735014; padding:10px 12px; border:1px solid #eaddbc; border-radius:8px; font-size:12px; line-height:1.5; margin:0 0 14px; }
+.commerce214-stale .purchase-text-link { min-height:32px; color:#8a421b; font-weight:700; }
+@media(max-width:767px){.commerce214-stale .purchase-text-link{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.commerce214-route-progress span { animation:none; width:100%; }}
+.commerce214-spinner { animation:commerce214-spin .8s linear infinite; }
+@keyframes commerce214-spin { to { transform:rotate(1turn); } }
+.commerce-product-card .cart-add-btn[aria-busy=true] { background:var(--commerce-action-hover); color:#fff; border-color:var(--commerce-action-hover); opacity:1; cursor:wait; }
+@media(prefers-reduced-motion:reduce){.commerce214-spinner{animation:none}}

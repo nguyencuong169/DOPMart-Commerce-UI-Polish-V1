@@ -15,8 +15,11 @@ import crystalIce from '../../assets/banner/premium-crystal-ice.webp';
 
 defineProps<{ loading?: boolean }>();
 
+const hero=ref<HTMLElement|null>(null);
+const inView=ref(true), pageVisible=ref(true);
 const index = ref(0);
 const paused = ref(false);
+const motionPaused=computed(()=>paused.value||!inView.value||!pageVisible.value);
 const slide = computed(() => HERO_SLIDES[index.value]!);
 watch(() => slide.value.id, theme => { activeHeroTheme.value = theme; }, { immediate: true, flush: 'sync' });
 // Positions are relative to the art stage, never to the viewport.
@@ -59,12 +62,40 @@ const visuals = {
 };
 const visual = computed(() => visuals[slide.value.id]);
 const { start: startTimer, stop: stopTimer } = createHeroAutoplay(
-  () => !paused.value && !document.hidden,
+  () => !motionPaused.value,
   () => { index.value = (index.value + 1) % HERO_SLIDES.length; },
 );
 let reduceMotion: MediaQueryList | undefined;
+let observer:IntersectionObserver|undefined;
+let prefetchTimer:ReturnType<typeof setTimeout>|undefined;
+const warmed=new Set<string>(),warming=new Set<string>();
+const preloadImages=new Set<HTMLImageElement>();
+function cancelPrefetch(){clearTimeout(prefetchTimer);}
+function warmNext(){
+  cancelPrefetch();
+  if(motionPaused.value)return;
+  const connection=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+  if(connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType??''))return;
+  const next=HERO_SLIDES[(index.value+1)%HERO_SLIDES.length];
+  if(!next)return;
+  prefetchTimer=setTimeout(()=>{
+    if(motionPaused.value)return;
+    const upcoming=visuals[next.id];
+    for(const src of [upcoming.artwork,upcoming.burst,next.id==='break'?crystalIce:ingredientAtlas]){
+      if(!src||warmed.has(src)||warming.has(src))continue;
+      warming.add(src);
+      const image=new Image();image.decoding='async';image.fetchPriority='low';preloadImages.add(image);
+      image.onload=()=>{warmed.add(src);warming.delete(src);preloadImages.delete(image);};
+      image.onerror=()=>{warming.delete(src);preloadImages.delete(image);};
+      image.src=src;
+    }
+  },350);
+}
+function visibilityChanged(){pageVisible.value=!document.hidden;startTimer();if(motionPaused.value)cancelPrefetch();else warmNext();}
+
 
 function select(i: number) {
+  cancelPrefetch();
   index.value = (i + HERO_SLIDES.length) % HERO_SLIDES.length;
   startTimer();
 }
@@ -79,6 +110,7 @@ function onKeyboardFocus(event: FocusEvent) {
 function togglePause() {
   paused.value = !paused.value;
   startTimer();
+  if(paused.value)cancelPrefetch();else warmNext();
 }
 function motionPreferenceChanged(event: MediaQueryListEvent) {
   if (event.matches) paused.value = true;
@@ -95,23 +127,38 @@ onMounted(() => {
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   paused.value = reduceMotion.matches;
   reduceMotion.addEventListener('change', motionPreferenceChanged);
-  document.addEventListener('visibilitychange', startTimer);
+  pageVisible.value=!document.hidden;
+  document.addEventListener('visibilitychange', visibilityChanged);
+  if(hero.value&&typeof IntersectionObserver!=='undefined'){
+    observer=new IntersectionObserver(([entry])=>{
+      if(!entry)return;
+      const visible=entry.isIntersecting;
+      if(inView.value===visible)return;
+      inView.value=visible;startTimer();
+      if(!visible)cancelPrefetch();else warmNext();
+    },{threshold:0});
+    observer.observe(hero.value);
+  }
   startTimer();
+  if(hero.value?.querySelector<HTMLImageElement>('.campaign-pack')?.complete)warmNext();
 });
 onUnmounted(() => {
   stopTimer();
   activeHeroTheme.value = 'brand';
   reduceMotion?.removeEventListener('change', motionPreferenceChanged);
-  document.removeEventListener('visibilitychange', startTimer);
+  document.removeEventListener('visibilitychange', visibilityChanged);
+  observer?.disconnect();cancelPrefetch();
+  for(const img of preloadImages){img.onload=null;img.onerror=null;}
+  preloadImages.clear();
 });
 </script>
 
 <template>
   <section
-    id="hero-section"
+    id="hero-section" ref="hero"
     class="campaign-hero"
     :data-theme="slide.id"
-    :data-motion-paused="paused"
+    :data-motion-paused="motionPaused"
     aria-label="Khám phá DOP Mart"
     aria-roledescription="carousel"
     @focusin="onKeyboardFocus"
@@ -147,7 +194,7 @@ onUnmounted(() => {
             <div class="campaign-glow"></div>
             <img v-if="visual.burst" class="campaign-burst campaign-burst--back" :class="'campaign-burst--' + slide.id" :src="visual.burst" alt="" decoding="async" />
             <div class="campaign-floor"></div>
-            <img class="campaign-pack" :src="visual.artwork" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" />
+            <img class="campaign-pack" :src="visual.artwork" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" @load="warmNext" />
             <!-- The lower noodle ribbon passes in front of the cups, while the
                  matching upper portion remains behind. Both move in phase. -->
             <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front campaign-burst--value" :src="noodleRibbon" alt="" decoding="async" />

@@ -1,5 +1,5 @@
 /** Coalesce concurrent reads and reuse a recent successful read. Failures are never cached. */
-export function createRequestGate<T>(read:()=>Promise<T>, ttlMs:number, now=Date.now) {
+export function createRequestGate<T>(read:()=>Promise<T>, ttlMs:number, now=()=>Date.now()) {
   let pending:Promise<T>|undefined;
   let cached:{value:T;at:number}|undefined;
   return {

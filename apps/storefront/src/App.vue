@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount } from 'vue';
-import { router } from './router';
+import { router, routePending } from './router';
 import { actions, initializeStorefront, installHandlers, setNavigation } from './runtime/storefront';
 import DefaultLayout from './layouts/DefaultLayout.vue';
 let syncing = false;
@@ -22,9 +22,9 @@ onMounted(() => {
     const target = { name: view, query };
     if (router.resolve(target).fullPath !== router.currentRoute.value.fullPath) void router.push(target);
   });
-  removeHook = router.afterEach((to, from, failure) => { if (!failure && to.fullPath !== from.fullPath) { sync(); if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id))window.scrollTo(0,0); } });
+  removeHook = router.afterEach((to, from, failure) => { if (!failure && to.fullPath !== from.fullPath) { sync(); } });
   sync();
 });
 onBeforeUnmount(() => { removeHook?.(); setNavigation(undefined); });
 </script>
-<template><DefaultLayout /></template>
+<template><div v-if="routePending" class="commerce214-route-progress" role="status" aria-label="Đang chuyển trang"><span></span></div><DefaultLayout /></template>

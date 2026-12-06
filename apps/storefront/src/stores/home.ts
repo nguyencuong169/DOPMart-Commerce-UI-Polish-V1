@@ -1,17 +1,16 @@
 import { defineStore } from 'pinia';
 import { reactive, computed, ref } from 'vue';
-import { catalogService } from '../services/catalog';
+import { products as sharedProducts, loading, error, loadProducts } from './catalog';
 import { PANTRY_RITUALS, HERO_SLIDES } from '../data/homeData';
-import type { Product } from '../types';
 
 // The masthead follows the carousel without duplicating any header controls.
 export const activeHeroTheme = ref<(typeof HERO_SLIDES)[number]['id']>('brand');
 
 export const homeState = reactive<{ category: string | null; ritual: string | null; query: string }>({ category: null, ritual: null, query: '' });
 
-export const products = ref<Product[]>([]);
-export const loading = ref(false);
-export const error = ref<string | null>(null);
+// Legacy home consumers use the same catalog snapshot, not another API request.
+export const products = computed(()=>sharedProducts);
+export {loading,error};
 
 export const searchResults = computed(() => {
   const q = homeState.query.trim().toLowerCase();
@@ -31,18 +30,7 @@ export const shelfItems = computed(() => {
   return list;
 });
 
-export async function loadHomeProducts() {
-  loading.value = true;
-  error.value = null;
-  try {
-    products.value = await catalogService.list();
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-    products.value = [];
-  } finally {
-    loading.value = false;
-  }
-}
+export const loadHomeProducts = loadProducts;
 
 export const useHomeStore = defineStore('home', () => ({
   homeState,

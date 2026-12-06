@@ -7,7 +7,7 @@ import { ArrowRight, ChevronRight, Package, Heart, MapPin, UserRound, LogOut, Sh
 import { auth } from '../stores/auth';
 import { orderState, loadOrders, ordersLoading, ordersError } from '../stores/orders';
 import { commerce } from '../stores/commerce';
-import { products, loading as catalogLoading, error as catalogError, loadProducts, normalizeSearch } from '../stores/catalog';
+import { products, loading as catalogLoading, initialLoading, hasCatalogSnapshot, error as catalogError, loadProducts, normalizeSearch } from '../stores/catalog';
 import { validateDelivery } from '../utils/checkoutValidation';
 import { formatMoney } from '../utils/formatMoney';
 import type { Address } from '../types';
@@ -156,17 +156,17 @@ onMounted(()=>{syncProfile();void loadOrders();void loadAddresses();if(tab.value
             </section>
             <section class="purchase-panel">
               <div class="customer26-section-heading"><div><h2>Món dành cho bạn</h2><p>{{wishes.length||discovery.viewed.length||commerce.cart.length?'Gợi ý dựa trên món bạn đã xem, yêu thích và giỏ hàng.':'Khám phá các sản phẩm nổi bật tại DOP Mart.'}}</p></div><RouterLink to="/products" class="purchase-text-link">Xem cửa hàng <ArrowRight :size="16"/></RouterLink></div>
-              <div class="product-grid customer26-grid" :aria-busy="catalogLoading"><ProductGrid :items="suggestions" :loading="catalogLoading" :error="catalogError" @retry="loadProducts" empty-message="Chưa có gợi ý phù hợp." @wish="actions.toggleWish"/></div>
+              <div class="product-grid customer26-grid" :aria-busy="catalogLoading"><ProductGrid :items="suggestions" :loading="initialLoading" :error="hasCatalogSnapshot?null:catalogError" @retry="loadProducts" empty-message="Chưa có gợi ý phù hợp." @wish="actions.toggleWish"/></div>
             </section>
             <DiscoveryShelf :items="recentlyViewed" title="Sản phẩm đã xem gần đây" description="Lịch sử xem trong phiên trình duyệt này." kind="recent" clearable @clear="clearViewed"/>
           </template>
           <section v-else-if="tab==='wishlist'" class="purchase-panel">
             <div class="customer26-section-heading"><div><h2>Danh sách đã lưu</h2><p>{{commerce.wishlist.length}} sản phẩm yêu thích · thêm vào giỏ bất cứ lúc nào.</p></div><div class="customer212-actions"><button v-if="customer.remote" class="purchase-btn purchase-btn-outline" :disabled="wishLoading" @click="refreshWishes"><RefreshCw :size="16"/> Làm mới</button><button v-if="wishes.length" class="purchase-btn purchase-btn-outline" :disabled="bulkBusy" @click="selecting?stopSelecting():selecting=true">{{selecting?'Hủy chọn':'Chọn món'}}</button></div></div>
-            <p v-if="wishError" class="customer26-error" role="alert">{{wishError}}</p>
+            <p v-if="catalogError&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được tồn kho. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><p v-if="wishError" class="customer26-error" role="alert">{{wishError}}</p>
             <div v-if="wishes.length" class="customer26-filters" aria-label="Lọc món yêu thích"><button v-for="[key,label] in wishFilters" :key="key" :aria-pressed="wishFilter===key" @click="wishFilter=key">{{label}}</button></div>
             <div v-if="commerce.wishlist.length" class="customer26-search-row"><label class="customer26-search"><Search :size="18"/><input v-model="search" aria-label="Tìm sản phẩm yêu thích" placeholder="Tìm món yêu thích..."/></label><select v-model="sort" class="checkout-input" aria-label="Sắp xếp yêu thích"><option value="saved">Lưu gần nhất</option><option value="price-asc">Giá thấp đến cao</option><option value="price-desc">Giá cao đến thấp</option></select></div>
-            <div v-if="catalogLoading" class="product-grid customer26-grid" aria-busy="true"><ProductGrid :items="[]" loading/></div>
-            <div v-else-if="catalogError" class="purchase-empty"><AlertCircle :size="30"/><p>Chưa tải được sản phẩm.</p><button class="purchase-btn purchase-btn-outline" @click="loadProducts">Thử lại</button></div>
+            <div v-if="initialLoading" class="product-grid customer26-grid" aria-busy="true"><ProductGrid :items="[]" loading/></div>
+            <div v-else-if="catalogError&&!hasCatalogSnapshot" class="purchase-empty"><AlertCircle :size="30"/><p>Chưa tải được sản phẩm.</p><button class="purchase-btn purchase-btn-outline" @click="loadProducts">Thử lại</button></div>
             <div v-else-if="!filteredWishes.length" class="purchase-empty"><Heart :size="44"/><h2>{{wishes.length?'Không tìm thấy món phù hợp':'Chưa có món yêu thích'}}</h2><p>{{wishes.length?'Thử tìm với từ khóa khác.':'Bấm trái tim trên sản phẩm để lưu lại cho lần sau.'}}</p><button v-if="wishes.length" class="purchase-btn purchase-btn-outline" @click="search='';wishFilter='all'">{{wishFilter==='all'?'Xóa từ khóa':'Xóa bộ lọc'}}</button><RouterLink v-else to="/products" class="purchase-btn purchase-btn-primary">Khám phá sản phẩm <ArrowRight :size="17"/></RouterLink></div>
             <div v-else class="product-grid customer26-grid"><div v-for="p in filteredWishes" :key="p.id" class="customer212-wish-card" :class="{selected:selectedIds.includes(p.id)}"><label v-if="selecting" class="customer212-select"><input type="checkbox" :aria-label="'Chọn '+p.name" :checked="selectedIds.includes(p.id)" :disabled="bulkBusy||(!eligible(p.id)&&!selectedIds.includes(p.id))" @change="selectWish(p.id,($event.target as HTMLInputElement).checked)"/>{{eligible(p.id)?'Chọn món':'Không thể thêm'}}</label><ProductCard :product="p" @wish="actions.toggleWish"/></div></div>
             <div v-if="selecting" class="customer212-selection"><div><strong>Đã chọn {{selectedIds.length}} món</strong><small>{{selectedPlan.eligible.length}} món có thể thêm · {{formatMoney(selectedPlan.total)}}</small></div><button class="purchase-btn purchase-btn-primary" :disabled="bulkBusy||customer.busy.value||!selectedPlan.eligible.length" @click="addSelected">{{bulkBusy?'Đang thêm…':'Thêm đã chọn'}}</button></div>

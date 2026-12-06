@@ -7,7 +7,7 @@ import {
   matchingProducts,
   searchHits,
   matchesCategory,
-  loading, error, loadProducts,
+  loading, error, loadProducts, hasCatalogSnapshot, refreshing, initialLoading,
   totalPages,
   pageItems,
   categories,
@@ -34,7 +34,7 @@ function readRoute(){
   if(route.name!=='catalog')return;
   const state=readCatalogQuery(route.query);
   Object.assign(catalog,state);
-  if(!loading.value&&!error.value){
+  if(hasCatalogSnapshot.value||(!loading.value&&!error.value)){
     catalog.page=clampPage(state.page,totalPages.value);
     if(state.page!==catalog.page)void router.replace({name:'catalog',query:writeCatalogQuery(catalog)});
   }
@@ -135,7 +135,8 @@ function count(id: string) {
             <div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
               <p class="catalog29-kicker">DOP MART · CỬA HÀNG</p>
               <h1>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (categories.find(c=>c.id===catalog.category)?.name || 'Tất cả sản phẩm') }}</h1>
-              <p class="catalog-result-meta" aria-live="polite">{{ loading ? 'Đang tải sản phẩm…' : error ? 'Chưa tải được sản phẩm' : filtered.length ? `Hiển thị ${start}–${end} trong ${filtered.length} sản phẩm` : 'Không có sản phẩm phù hợp' }}</p>
+              <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : filtered.length ? `Hiển thị ${start}–${end} trong ${filtered.length} sản phẩm` : 'Không có sản phẩm phù hợp' }}</p>
+              <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
           <nav class="catalog-mobile-pills" aria-label="Danh mục sản phẩm">
             <button class="catalog-mchip" :class="{active:catalog.category==='all'}" :aria-pressed="catalog.category==='all'" @click="category('all')">Tất cả</button>
@@ -177,17 +178,17 @@ function count(id: string) {
             <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount}} món trong giỏ</strong><span v-if="cartPricesKnown">Tạm tính {{formatMoney(cartSubtotal)}}</span></div>
             <RouterLink class="catalog29-basket-link" to="/cart">Xem giỏ <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
           </div>
-          <div class="catalog213-results"><div v-if="loading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>
-          <EmptyState v-else-if="error" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
+          <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>
+          <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
           <div v-else-if="filtered.length" class="product-grid">
               <ProductGrid
-                :items="pageItems"
+                :items="pageItems" :eager-count="4"
                 @wish="actions.toggleWish"
               />
             </div>
             <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác." action-label="Xem toàn bộ sản phẩm" @action="clearFilters"/>
           </div>
-          <div class="catalog213-pagination"><nav v-if="!loading&&!error&&filtered.length&&totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">
+          <div class="catalog213-pagination"><nav v-if="hasCatalogSnapshot&&filtered.length&&totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">
               <span class="catalog-page-summary"
                 >{{ start }}–{{ end }} / {{ filtered.length }}</span
               >
