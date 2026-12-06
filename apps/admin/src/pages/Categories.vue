@@ -70,7 +70,7 @@ function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: num
   <div class="heading">
     <div>
       <h1>Danh mục sản phẩm</h1>
-      <p class="muted">Dữ liệu mô phỏng · lưu cục bộ, chưa đồng bộ API</p>
+      <p class="muted">Danh mục sản phẩm được quản lý và đồng bộ qua API</p>
     </div>
   </div>
   <PosError :message="error" tone="coral" />
