@@ -15,6 +15,8 @@ test('Homepage card rhythm, shared price/cart row and responsive grid', async ({
     expect(await regularGrid.evaluate(columns)).toBe(width >= 768 ? 4 : 2);
     expect(await comboGrid.evaluate(columns)).toBe(width >= 768 ? 4 : 2);
     for (const card of [regularGrid.locator('.commerce-product-card').first(), comboGrid.locator('.commerce-product-card').first()]) {
+      await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(card.locator('.product-media')).toHaveCSS('background-color', 'rgb(245, 244, 240)');
       const row = card.locator('.product-bottom');
       const price = row.locator('.price-col');
       const button = row.locator('.cart-add-btn');
@@ -36,9 +38,11 @@ test('Homepage card rhythm, shared price/cart row and responsive grid', async ({
       expect(Math.abs(bundle!.height-regular!.height)).toBeLessThan(2);
     }
     const promo = page.locator('#promo-banners');
-    await expect(promo).toHaveCSS('background-color', 'rgb(255, 248, 239)');
+    await expect(promo).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(combo).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(featured).toHaveCSS('background-color', 'rgb(247, 245, 241)');
+    await expect(page.locator('#new-shelf')).toHaveCSS('background-color', 'rgb(247, 245, 241)');
+    await expect(page.locator('.commerce219-quick-trigger')).toHaveCount(0);
     expect(Math.abs((await promo.boundingBox())!.y + (await promo.boundingBox())!.height - (await combo.boundingBox())!.y)).toBeLessThan(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const homeCard=await regularGrid.locator('.commerce-product-card').first().boundingBox();

@@ -1,12 +1,5 @@
 /* V2.19: quick merchandising interaction without changing tile or grid geometry. */
-.commerce-product-card .commerce219-quick-trigger {
-  position:absolute;right:6px;bottom:6px;z-index:3;display:grid;place-items:center;
-  width:44px;height:44px;min-width:44px;padding:0;border:1px solid var(--commerce-control-line);
-  border-radius:10px;background:#fff;color:var(--commerce-ink);cursor:pointer;
-}
-.commerce-product-card .commerce219-quick-trigger:hover {color:var(--commerce-action);border-color:var(--commerce-action);}
-.commerce-product-card .commerce219-quick-trigger:disabled {opacity:.6;cursor:not-allowed;}
-.commerce-product-card .commerce218-card-status {max-width:calc(100% - 62px);overflow-wrap:anywhere;}
+.commerce-product-card .commerce218-card-status {overflow-wrap:anywhere;}
 .commerce-product-card .commerce218-card-status[data-in-cart=true] {color:var(--commerce-success);background:var(--commerce-success-bg);border-color:#c5e1cd;}
 .commerce219-basket {min-height:70px;background:#fff;border-color:var(--border-hairline);}
 .commerce219-basket[data-empty=true] .catalog29-basket-icon {background:var(--commerce-neutral);color:var(--commerce-muted);}
@@ -50,7 +43,7 @@ body:has(.commerce219-quick[open]) {overflow:hidden;}
 .commerce219-notice[data-error=true] {background:#fff2e8;color:#873d26;}
 .commerce219-links {display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;}
 .commerce219-links a {display:flex;align-items:center;gap:5px;min-height:44px;font-size:13px;font-weight:700;color:var(--commerce-action);}
-.commerce219-quick :is(button,a):focus-visible,.commerce219-quick-trigger:focus-visible {outline:2px solid var(--commerce-focus);outline-offset:2px;}
+.commerce219-quick :is(button,a):focus-visible {outline:2px solid var(--commerce-focus);outline-offset:2px;}
 @media(max-width:600px) {
   .commerce219-quick {inset:auto 0 0;width:100%;max-width:100%;max-height:calc(100dvh - 18px);border-radius:18px 18px 0 0;}
   .commerce219-quick-inner {padding:16px 16px max(16px,env(safe-area-inset-bottom));}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount, nextTick } from 'vue';
+import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Heart, ShoppingCart, Check, LoaderCircle, Eye } from '@lucide/vue';
+import { Heart, ShoppingCart, Check, LoaderCircle } from '@lucide/vue';
 import type { Product } from '../types';
 import { commerce } from '../stores/commerce';
 import { actions } from '../runtime/storefront';
@@ -13,9 +13,6 @@ import { stockLimit } from '../utils/guestCart';
 
 import { comboComponents } from '../stores/catalog';
 import ComboArtwork from './common/ComboArtwork.vue';
-import QuickPurchaseDialog from './common/QuickPurchaseDialog.vue';
-const quickOpen=ref(false), quickTrigger=ref<HTMLButtonElement|null>(null);
-function closeQuick(){quickOpen.value=false;void nextTick(()=>quickTrigger.value?.focus({preventScroll:true}));}
 const props = defineProps<{ product: Product; loading?: boolean; eager?: boolean }>();
 const emit = defineEmits<{ wish: [id: string] }>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
@@ -59,7 +56,6 @@ onBeforeUnmount(() => clearTimeout(timer));
         </button>
       </div>
       <span v-if="soldOut || atLimit || inCart" class="commerce218-card-status" :data-sold-out="soldOut" :data-in-cart="!soldOut&&!atLimit&&inCart>0">{{soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':inCart+' trong giỏ'}}</span>
-      <button ref="quickTrigger" type="button" class="commerce219-quick-trigger" :disabled="loading || waiting" :aria-label="'Mua nhanh '+product.name" aria-haspopup="dialog" title="Mua nhanh" @click="quickOpen=true"><Eye :size="19" aria-hidden="true"/></button>
     </div>
     <div class="commerce-card-copy">
       <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ product.name }}</RouterLink>
@@ -74,6 +70,5 @@ onBeforeUnmount(() => clearTimeout(timer));
         <span class="add-caption" aria-live="polite">{{ adding ? 'Đang thêm' : added ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : 'Thêm' }}</span>
       </button>
     </div>
-    <QuickPurchaseDialog v-if="quickOpen" :product="product" @close="closeQuick"/>
   </article>
 </template>
