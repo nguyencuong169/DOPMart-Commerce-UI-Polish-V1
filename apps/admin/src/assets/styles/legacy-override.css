@@ -55,3 +55,45 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
   overscroll-behavior-x: contain;
 }
 .pos-route-frame table { max-width: 100%; }
+
+/* Shared page rhythm and contained data grids for remaining admin screens. */
+.pos-route-frame {
+  gap: 16px;
+  padding: 0;
+}
+.pos-route-frame > .heading,
+.pos-route-frame > .pos-head-row,
+.pos-route-frame > .panel,
+.pos-route-frame > .table-wrap,
+.pos-route-frame > .pos-workspace {
+  margin-block: 0;
+}
+.pos-route-frame > .heading { min-height: 42px; align-items: center; }
+.pos-route-frame > .panel { padding: 16px 18px; }
+.pos-route-frame .table-wrap {
+  max-height: min(64vh, 700px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: auto;
+}
+.pos-route-frame .table-wrap::-webkit-scrollbar { width: 10px; height: 10px; }
+.pos-route-frame .table-wrap::-webkit-scrollbar-thumb {
+  background: var(--line-bright);
+  border: 2px solid var(--surface-pos);
+  border-radius: 8px;
+}
+.pos-route-frame .table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-pos);
+}
+@media (max-width: 860px) {
+  .pos-route-frame { gap: 14px; }
+  .pos-route-frame > .panel { padding: 14px; }
+  .pos-route-frame .table-wrap { max-height: 58vh; }
+}
+@media (max-width: 560px) {
+  .pos-route-frame { gap: 12px; }
+  .pos-route-frame > .panel { padding: 12px; }
+}
