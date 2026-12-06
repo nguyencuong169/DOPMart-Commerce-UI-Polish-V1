@@ -9,6 +9,8 @@ test('V2.6 filters, expands and rebuys a historical mock order',async({page})=>{
   await page.getByRole('button',{name:'Chi tiết',exact:true}).click();
   await expect(page.locator('.customer26-timeline [aria-current="step"]')).toContainText('Đã giao');
   await page.getByRole('button',{name:'Mua lại',exact:true}).click();
+  await expect(page.locator('.customer216-rebuy')).toBeVisible();
+  await page.getByRole('button',{name:'Thêm món đã chọn',exact:true}).click();
   await expect(page).toHaveURL(/\/cart/);
   await expect(page.locator('.cart25-row')).toHaveCount(5);
 });

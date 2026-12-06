@@ -1,4 +1,5 @@
 import type { Product, CartItem } from '../types';
+import { stockLimit } from './guestCart';
 export const orderStatuses = [
   ['pending','Chờ xác nhận'], ['confirmed','Đã xác nhận'], ['shipping','Đang giao'],
   ['delivered','Đã giao'], ['cancelled','Đã hủy']
@@ -16,9 +17,15 @@ export function planRebuy(items:{id:string;qty:number}[], products:Product[], ca
   for(const item of items)if(Number.isInteger(item.qty)&&item.qty>0)requested.set(item.id,(requested.get(item.id)??0)+item.qty);
   return [...requested].map(([id,qty])=>{
     const p=products.find(x=>x.id===id);
-    const available=p?Math.max(0,Math.min(99,p.inventory?.quantity??99)-(cart.find(x=>x.id===id)?.qty??0)):0;
-    return {id,name:p?.name??'Sản phẩm không còn bán',requested:qty,quantity:Math.min(qty,available)};
+    const available=p?Math.max(0,stockLimit(p)-(cart.find(x=>x.id===id)?.qty??0)):0;
+    return {id,name:p?.name??'Sản phẩm không còn bán',requested:qty,quantity:Math.min(qty,available),unitPrice:p?.price??null};
   });
+}
+
+export function summarizeRebuy(plan:ReturnType<typeof planRebuy>,excluded:readonly string[]=[]){
+  const selected=plan.filter(row=>row.quantity>0&&!excluded.includes(row.id));
+  return {selected,quantity:selected.reduce((sum,row)=>sum+row.quantity,0),
+    subtotal:selected.reduce((sum,row)=>sum+row.quantity*(row.unitPrice??0),0)};
 }
 
 export function isActiveOrder(status:string){

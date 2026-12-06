@@ -8,7 +8,11 @@ const steps=[Clock3,Package,Truck,CircleCheck];
 </script>
 <template>
   <div class="customer212-tracking" :class="{compact}" aria-label="Tiến trình đơn hàng">
-    <div v-if="progress>=0" class="customer26-timeline">
+    <div v-if="compact&&progress>=0" class="customer216-tracking-compact">
+      <div class="customer216-track-label"><strong>{{orderStatuses[progress]?.[1]}}</strong><span>Bước {{progress+1}}/4</span></div>
+      <div class="customer216-track-bar" role="progressbar" :aria-valuenow="progress+1" :aria-valuemin="0" :aria-valuemax="4" :aria-label="orderStatuses[progress]?.[1]"><span v-for="n in 4" :key="n" :class="{done:n<=progress+1}"></span></div>
+    </div>
+    <div v-else-if="progress>=0" class="customer26-timeline">
       <div v-for="([key,label],i) in orderStatuses.slice(0,4)" :key="key" :class="{done:i<=progress}" :aria-current="i===progress?'step':undefined">
         <span><Check v-if="i<progress" :size="15" aria-hidden="true"/><component v-else :is="steps[i]" :size="16" aria-hidden="true"/></span><small>{{label}}</small>
       </div>

@@ -1,0 +1,39 @@
+/* V2.16: purchase history, repeat order and account actions. */
+.customer216-order-code{display:flex;align-items:center;gap:6px;min-width:0}
+.customer216-copy,.customer216-clear{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;background:transparent;border-radius:8px;color:var(--text-secondary)}
+.customer216-copy:hover,.customer216-clear:hover{color:var(--primary);background:#f4f1ec}
+.customer216-inline-tracking{margin-top:12px}
+.customer216-tracking-compact{display:grid;gap:8px}
+.customer216-track-label{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--text-secondary)}
+.customer216-track-label strong{color:var(--text-main)}
+.customer216-track-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.customer216-track-bar span{height:5px;border-radius:5px;background:#dedbd5}
+.customer216-track-bar span.done{background:#b7282e}
+.customer216-rebuy{margin-top:16px;padding:16px;background:#faf8f4;border:1px solid #e5e1db;border-radius:12px;min-width:0}
+.customer216-rebuy-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}
+.customer216-rebuy-head h3,.customer216-repeat-card h2{font-weight:750;font-size:18px;line-height:1.4;letter-spacing:-.02em;color:var(--text-main)}
+.customer216-rebuy-head p:not(.purchase-kicker),.customer216-repeat-card p{font-size:13px;line-height:1.5;color:var(--text-secondary);margin-top:4px;overflow-wrap:anywhere}
+.customer216-rebuy-line{display:grid;grid-template-columns:20px 52px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:70px;padding:8px 0;border-top:1px solid #e5e1db;font-size:13px}
+.customer216-rebuy-line input{accent-color:var(--primary);width:18px;height:18px}
+.customer216-rebuy-line img{width:52px;height:52px;padding:3px;object-fit:contain;background:#fff;border-radius:8px}
+.customer216-rebuy-line strong,.customer216-rebuy-line small{display:block;line-height:1.4;overflow-wrap:anywhere}
+.customer216-rebuy-line small{color:var(--text-secondary);font-size:12px;margin-top:3px}
+.customer216-rebuy-line.unavailable{opacity:.68}
+.customer216-rebuy-line>strong{white-space:nowrap}
+.customer216-rebuy-total{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:14px;margin-top:6px;border-top:1px solid #e5e1db}
+.customer216-rebuy-total small{display:block;font-size:12px;color:var(--text-secondary);line-height:1.5}
+.customer216-rebuy-total strong{display:block;font-size:23px;color:var(--primary);line-height:1.4}
+.customer216-repeat-card{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+.customer216-repeat-icon{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:11px;color:var(--primary);background:#f3efe8}
+.customer216-repeat-card>div:nth-child(2){flex:1;min-width:0}
+.customer216-voucher-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.customer216-voucher-actions .purchase-btn{min-height:44px;padding:9px 12px;font-size:12px}
+.customer212-voucher:has(.customer216-voucher-actions){grid-template-columns:auto minmax(0,1fr)}
+.customer212-voucher .customer216-voucher-actions{grid-column:2/-1}
+@media(max-width:600px){
+ .customer216-rebuy{padding:12px}
+ .customer216-rebuy-line{grid-template-columns:20px 42px minmax(0,1fr);gap:8px}
+ .customer216-rebuy-line img{width:42px;height:42px}
+ .customer216-rebuy-line>strong{grid-column:3;justify-self:end}
+ .customer216-rebuy-total .purchase-btn,.customer216-repeat-card .purchase-btn{flex:1 0 100%}
+}

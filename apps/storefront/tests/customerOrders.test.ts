@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeOrderStatus, orderProgress, planRebuy, matchesOrderStatus, orderStatusMessage } from '../src/utils/customerOrders';
+import { normalizeOrderStatus, orderProgress, planRebuy, summarizeRebuy, matchesOrderStatus, orderStatusMessage } from '../src/utils/customerOrders';
 import { PRODUCTS } from '../src/data/mockData';
 describe('customer order experience',()=>{
   it('normalizes server states and keeps confirmed visible',()=>{
@@ -32,5 +32,23 @@ describe('V2.12 order tracking',()=>{
     expect(orderStatusMessage('cancelled')).toContain('đã được hủy');
     expect(orderStatusMessage('unknown')).toContain('Chưa có thông tin');
     expect(orderStatusMessage('shipping')).toContain('đang trên đường');
+  });
+});
+
+describe('V2.16 reorder review',()=>{
+  it('uses current prices, excludes unchecked and unavailable lines, and caps quantities',()=>{
+    const [first,second]=PRODUCTS;
+    const plan=planRebuy([{id:first.id,qty:5},{id:second.id,qty:2},{id:'missing',qty:3}],[
+      {...first,price:12000,inventory:{quantity:4}},
+      {...second,price:15000,inventory:{quantity:6}},
+    ],[{id:first.id,qty:2,stock:4,checked:true}]);
+    expect(plan[0]).toMatchObject({requested:5,quantity:2,unitPrice:12000});
+    expect(summarizeRebuy(plan,[second.id])).toMatchObject({quantity:2,subtotal:24000});
+    expect(summarizeRebuy(plan,[first.id,second.id])).toMatchObject({quantity:0,subtotal:0,selected:[]});
+    expect(summarizeRebuy(plan).subtotal).toBe(54000);
+  });
+  it('shares the integer stock limit with cart mutations',()=>{
+    const product={...PRODUCTS[0],inventory:{quantity:3.8}};
+    expect(planRebuy([{id:product.id,qty:5}],[product],[])[0].quantity).toBe(3);
   });
 });

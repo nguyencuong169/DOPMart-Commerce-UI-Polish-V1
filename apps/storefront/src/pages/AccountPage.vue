@@ -2,7 +2,7 @@
 import * as customer from '../services/customer';
 import { clearRemoteCart, actions, reloadRemoteWishlist } from '../runtime/storefront';
 import { computed, ref, reactive, watch, onMounted } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import { ArrowRight, ChevronRight, Package, Heart, MapPin, UserRound, LogOut, ShoppingBag, Plus, Banknote, Bell, AlertCircle, Search, Check, Ticket, RefreshCw } from '@lucide/vue';
 import { auth } from '../stores/auth';
 import { orderState, loadOrders, ordersLoading, ordersError } from '../stores/orders';
@@ -21,6 +21,8 @@ import OrderTracking from '../components/common/OrderTracking.vue';
 import { isActiveOrder } from '../utils/customerOrders';
 import { filterWishProducts, planWishlistSelection, type WishlistFilter } from '../utils/wishlistSelection';
 import { dealsState } from '../stores/deals';
+import { checkoutDraft } from '../stores/checkoutDraft';
+const router=useRouter();
 import snackArtwork from '../assets/banner/premium-snack.webp';
 const titles:Record<string,string>={overview:'Tài khoản của tôi',wishlist:'Sản phẩm yêu thích',vouchers:'Ưu đãi đã lưu',addresses:'Sổ địa chỉ',profile:'Thông tin cá nhân',payments:'Phương thức thanh toán',settings:'Cài đặt tài khoản',notifications:'Thông báo'};
 const tab=computed(()=>Object.prototype.hasOwnProperty.call(titles,auth.tab)&&(!customer.remote||!['settings','notifications'].includes(auth.tab))?auth.tab:'overview');
@@ -43,13 +45,15 @@ async function addSelected(){
     bulkMessage.value=added.length===ids.length?'Đã thêm '+added.length+' món vào giỏ hàng.': 'Đã thêm '+added.length+'/'+ids.length+' món. Một số món không thể thêm do tồn kho hoặc kết nối.';
   }finally{bulkBusy.value=false;}
 }
-function removeVoucher(code:string){dealsState.saved=dealsState.saved.filter(c=>c!==code);actions.showToast('Đã bỏ lưu mã '+code);}
+function removeVoucher(code:string){dealsState.saved=dealsState.saved.filter(c=>c!==code);if(checkoutDraft.voucher===code)checkoutDraft.voucher=null;actions.showToast('Đã bỏ lưu mã '+code);}
+function chooseVoucher(code:string){checkoutDraft.voucher=code;void router.push('/cart');}
 
 const filteredWishes=computed(()=>{
   const rows=filterWishProducts(wishes.value,wishFilter.value,commerce.cart).filter(p=>normalizeSearch(p.name+' '+p.brand).includes(normalizeSearch(search.value.trim())));
   return sort.value==='price-asc'?rows.sort((a,b)=>a.price-b.price):sort.value==='price-desc'?rows.sort((a,b)=>b.price-a.price):rows.sort((a,b)=>commerce.wishlist.indexOf(b.id)-commerce.wishlist.indexOf(a.id));
 });
 const recent=computed(()=>[...orderState.orders].sort((a,b)=>b.isoDate.localeCompare(a.isoDate)).slice(0,3));
+const latestDelivered=computed(()=>[...orderState.orders].filter(o=>o.statusKey==='delivered'||o.statusKey==='completed').sort((a,b)=>b.isoDate.localeCompare(a.isoDate))[0]);
 const activeOrders=computed(()=>[...orderState.orders].filter(o=>isActiveOrder(o.statusKey)).sort((a,b)=>b.isoDate.localeCompare(a.isoDate)));
 const suggestions=computed(()=>recommendations(products,{mode:'personal',viewed:discovery.viewed,wishlist:commerce.wishlist,cart:commerce.cart,limit:4}));
 const recentlyViewed=computed(()=>resolveRecent(products,discovery.viewed,'',4));
@@ -147,6 +151,9 @@ onMounted(()=>{syncProfile();void loadOrders();void loadAddresses();if(tab.value
               <OrderTracking :status="activeOrders[0].statusKey"/>
               <RouterLink :to="{name:'orders',query:{order:activeOrders[0].id}}" class="purchase-text-link">Xem chi tiết đơn hàng <ArrowRight :size="16"/></RouterLink>
             </section>
+            <section v-if="!ordersLoading&&!ordersError&&latestDelivered" class="purchase-panel customer216-repeat-card">
+              <div class="customer216-repeat-icon"><ShoppingBag :size="26" aria-hidden="true"/></div><div><h2>Món quen, đặt lại nhanh</h2><p>Chọn lại món từ đơn #{{latestDelivered.id}} với giá và tồn kho hiện tại.</p></div><RouterLink :to="{name:'orders',query:{order:latestDelivered.id,rebuy:'1'}}" class="purchase-btn purchase-btn-primary">Chọn món mua lại <ArrowRight :size="16"/></RouterLink>
+            </section>
             <section class="purchase-panel">
               <div class="customer26-section-heading"><div><h2>Đơn hàng gần đây</h2><p>Theo dõi những đơn bạn vừa đặt.</p></div><RouterLink class="purchase-text-link" to="/orders">Xem tất cả <ArrowRight :size="16"/></RouterLink></div>
               <p v-if="ordersLoading" class="customer26-muted">Đang tải đơn hàng…</p>
@@ -176,7 +183,7 @@ onMounted(()=>{syncProfile();void loadOrders();void loadAddresses();if(tab.value
           <section v-else-if="tab==='vouchers'" class="purchase-panel">
             <div class="customer26-section-heading"><div><h2>Kho mã ưu đãi</h2><p>Mã đã lưu trên thiết bị. Điều kiện và hiệu lực được kiểm tra khi thanh toán.</p></div><RouterLink to="/deals" class="purchase-text-link">Khám phá ưu đãi <ArrowRight :size="16"/></RouterLink></div>
             <div v-if="!dealsState.saved.length" class="purchase-empty"><Ticket :size="44"/><h2>Chưa có mã đã lưu</h2><p>Lưu mã yêu thích tại trang ưu đãi để dùng khi đặt hàng.</p><RouterLink to="/deals" class="purchase-btn purchase-btn-primary">Xem ưu đãi</RouterLink></div>
-            <div v-else class="customer212-vouchers"><article v-for="code in dealsState.saved" :key="code" class="customer212-voucher"><Ticket :size="24"/><div><small>MÃ ĐÃ LƯU</small><strong>{{code}}</strong></div><button class="purchase-text-link" :aria-label="'Bỏ lưu '+code" @click="removeVoucher(code)">Bỏ lưu</button></article></div>
+            <div v-else class="customer212-vouchers"><article v-for="code in dealsState.saved" :key="code" class="customer212-voucher"><Ticket :size="24"/><div><small>MÃ ĐÃ LƯU</small><strong>{{code}}</strong></div><div class="customer216-voucher-actions"><button class="purchase-btn purchase-btn-primary" type="button" :aria-label="'Chọn mã '+code" @click="chooseVoucher(code)">Chọn mã</button><button class="purchase-text-link" :aria-label="'Bỏ lưu '+code" @click="removeVoucher(code)">Bỏ lưu</button></div></article></div>
             <p v-if="dealsState.saved.length" class="purchase-note">Bạn có thể chọn các mã đã lưu tại bước thanh toán. <RouterLink to="/cart" class="purchase-text-link">Xem giỏ hàng</RouterLink></p>
           </section>
           <section v-else-if="tab==='addresses'" class="purchase-panel">
