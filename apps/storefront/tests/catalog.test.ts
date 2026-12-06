@@ -29,3 +29,12 @@ describe('Commerce V2 catalog discovery', () => {
     resetCatalog(); products.splice(0);
   });
 });
+
+it('ranks actual discounts first and sorts equally discounted items by price',async()=>{
+  resetCatalog();
+  const [p]=await mockCatalog.list();
+  products.splice(0,products.length,{...p,id:'none',price:15000,oldPrice:10000},{...p,id:'small',price:18000,oldPrice:20000},{...p,id:'large',price:10000,oldPrice:20000},{...p,id:'large-cheaper',price:5000,oldPrice:10000});
+  catalog.sort='discount-desc';
+  expect(filtered.value.map(p=>p.id)).toEqual(['large-cheaper','large','small','none']);
+  resetCatalog();products.splice(0);
+});

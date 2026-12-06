@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch, ref, nextTick } from "vue";
-import { SlidersHorizontal, X, ShoppingCart, ArrowRight } from "@lucide/vue";
+import { SlidersHorizontal, X, ShoppingCart, ArrowRight, Check } from "@lucide/vue";
 import {
   catalog,
   filtered,
@@ -25,6 +25,8 @@ import { actions } from "../runtime/storefront";
 const catList = categories;
 const route=useRoute(),router=useRouter();
 const mobileFiltersOpen=ref(false);
+const filterToggle=ref<HTMLButtonElement|null>(null);
+async function closeFilters(){if(!mobileFiltersOpen.value)return;mobileFiltersOpen.value=false;await nextTick();filterToggle.value?.focus({preventScroll:true});}
 const activeFilterCount=computed(()=>Number(catalog.quick!=='all')+Number(!!catalog.brand)+Number(!!catalog.maxPrice)+Number(catalog.inStock));
 const brands=computed(()=>[...new Set(products.map(p=>p.brand).filter(Boolean))].sort());
 const resultsHeading=ref<HTMLElement|null>(null);
@@ -45,7 +47,7 @@ function navigate(patch:Partial<CatalogFilters>,pageChange=false){
   const next={...catalog,...patch,page:pageChange?clampPage(patch.page??1,totalPages.value):1};
   return router.push({name:'catalog',query:writeCatalogQuery(next)});
 }
-function syncFilters(){void navigate({});}
+function changeFilter(patch:Partial<CatalogFilters>){void navigate(patch);}
 function clearFilters(){void navigate(DEFAULT_FILTERS);}
 function clearExtraFilters(){void navigate({quick:'all',brand:'',maxPrice:0,inStock:false});}
 async function goToPage(page:number){
@@ -144,27 +146,29 @@ function count(id: string) {
           </nav>
           <p v-if="approximate" class="commerce28-match-note">Bao gồm kết quả gần đúng theo từ khóa của bạn.</p>
           <div class="catalog-controls-row">
-            <button class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen"><SlidersHorizontal :size="17" aria-hidden="true"/> Bộ lọc <span v-if="activeFilterCount" class="catalog-filter-count">{{activeFilterCount}}</span></button>
+            <button ref="filterToggle" type="button" class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen"><SlidersHorizontal :size="17" aria-hidden="true"/> Bộ lọc <span v-if="activeFilterCount" class="catalog-filter-count">{{activeFilterCount}}</span></button>
             <label class="catalog-sort-wrap"
               ><span>Sắp xếp</span
               ><select
-                v-model="catalog.sort"
+                 :value="catalog.sort"
                 class="orders-filter-select catalog-sort-select"
-                @change="syncFilters"
+                @change="changeFilter({sort:($event.target as HTMLSelectElement).value})"
               >
                 <option value="popular">{{catalog.query.trim()?'Phù hợp nhất':'Nổi bật'}}</option>
                 <option value="new">Hàng mới về</option>
                 <option value="price-asc">Giá thấp đến cao</option>
                 <option value="price-desc">Giá cao đến thấp</option>
+                <option value="discount-desc">Ưu đãi cao nhất</option>
               </select></label
             >
           </div>
-          <div id="catalog-filter-panel" class="catalog-extra-filters" :class="{'mobile-open':mobileFiltersOpen}">
-              <label class="catalog-mobile-quick">Trạng thái <select v-model="catalog.quick" @change="syncFilters"><option v-for="q in quick" :key="q.id" :value="q.id">{{q.name}}</option></select></label>
-              <label>Thương hiệu <select v-model="catalog.brand" @change="syncFilters"><option value="">Tất cả</option><option v-for="b in brands" :key="b" :value="b">{{b}}</option></select></label>
-              <label>Khoảng giá <select v-model.number="catalog.maxPrice" @change="syncFilters"><option :value="0">Mọi mức giá</option><option :value="15000">Đến 15.000đ</option><option :value="30000">Đến 30.000đ</option><option :value="50000">Đến 50.000đ</option></select></label>
-              <label v-if="products.some(p=>p.inventory)" class="stock-filter"><input type="checkbox" v-model="catalog.inStock" @change="syncFilters"/> Còn hàng</label>
+          <div id="catalog-filter-panel" class="catalog-extra-filters" :class="{'mobile-open':mobileFiltersOpen}" @keydown.esc="closeFilters">
+              <label class="catalog-mobile-quick">Trạng thái <select  :value="catalog.quick" @change="changeFilter({quick:($event.target as HTMLSelectElement).value})"><option v-for="q in quick" :key="q.id" :value="q.id">{{q.name}}</option></select></label>
+              <label>Thương hiệu <select  :value="catalog.brand" @change="changeFilter({brand:($event.target as HTMLSelectElement).value})"><option value="">Tất cả</option><option v-for="b in brands" :key="b" :value="b">{{b}}</option></select></label>
+              <label>Khoảng giá <select  :value="catalog.maxPrice" @change="changeFilter({maxPrice:Number(($event.target as HTMLSelectElement).value)})"><option :value="0">Mọi mức giá</option><option :value="15000">Đến 15.000đ</option><option :value="30000">Đến 30.000đ</option><option :value="50000">Đến 50.000đ</option></select></label>
+              <label v-if="products.some(p=>p.inventory)" class="stock-filter"><input type="checkbox" :checked="catalog.inStock" @change="changeFilter({inStock:($event.target as HTMLInputElement).checked})"/> Còn hàng</label>
               <button :class="{'catalog213-hidden-reset':!activeFilterCount}" :disabled="!activeFilterCount" class="inline-link catalog-reset-filters" @click="clearExtraFilters">Xóa bộ lọc</button>
+              <button type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} sản phẩm</button>
             </div>
           <div class="catalog213-filter-slot"><div v-if="activeChips.length" class="catalog29-active" aria-label="Bộ lọc đang áp dụng">
             <span class="catalog29-active-label">Đang lọc</span>

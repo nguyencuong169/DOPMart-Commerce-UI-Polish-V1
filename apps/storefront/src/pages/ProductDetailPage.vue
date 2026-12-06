@@ -5,8 +5,9 @@ import { ArrowRight, ChevronRight, Clock3, Heart, PackageCheck, ShoppingCart, Tr
 import * as customer from '../services/customer';
 import { actions } from '../runtime/storefront';
 import { commerce } from '../stores/commerce';
-import { products, categories, loadProducts, loadCategories } from '../stores/catalog';
+import { products, categories, loadProducts, loadCategories, comboComposition, loadCombos } from '../stores/catalog';
 import { catalogService } from '../services/catalog';
+import ComboArtwork from '../components/common/ComboArtwork.vue';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { getProductArtwork, NO_PRODUCT_ARTWORK } from '../utils/productArtwork';
 import { purchasePlan, pairPlan } from '../utils/productPurchase';
@@ -40,7 +41,9 @@ watch(pairChoices,choices=>{if(!choices.some(item=>item.id===selectedPairId.valu
 const companion=computed(()=>pairChoices.value.find(item=>item.id===selectedPairId.value)??pairChoices.value.find(item=>purchasePlan(item,commerce.cart,1).canAdd)??pairChoices.value[0]);
 const bundle=computed(()=>pairPlan(p.value,companion.value,commerce.cart));
 const related=computed(()=>p.value?recommendations(products,{mode:'related',anchor:[p.value],exclude:pairChoices.value.map(item=>item.id),limit:4}):[]);
-const hasArtwork=computed(()=>getProductArtwork(p.value)!==NO_PRODUCT_ARTWORK);
+const comboLines=computed(()=>p.value?comboComposition.value.get(p.value.id)??[]:[]);
+const comboArt=computed(()=>comboLines.value.map(line=>line.product));
+const hasArtwork=computed(()=>comboArt.value.length>0||getProductArtwork(p.value)!==NO_PRODUCT_ARTWORK);
 const zoomDialog=ref<HTMLDialogElement|null>(null);
 const zoomOpen=ref(false);
 function showZoom(){if(hasArtwork.value&&zoomDialog.value&&!zoomDialog.value.open){zoomOpen.value=true;zoomDialog.value.showModal();}}
@@ -98,7 +101,7 @@ async function addBundle(){
     }
   }finally{pending.value=false;}
 }
-void loadProducts();void loadCategories();
+void loadProducts();void loadCategories();void loadCombos();
 </script>
 <template>
   <main id="pdp-view" class="pdp-view active purchase-page pdp25" :class="{'has-purchase-rail':p}">
@@ -116,12 +119,12 @@ void loadProducts();void loadCategories();
           <div class="pdp211-gallery">
           <div class="pdp25-stage">
             <span v-if="p.isNew" class="pdp25-new">Mới</span>
-            <ProductArtworkImage :product="p" priority/>
+            <ComboArtwork v-if="comboArt.length" :items="comboArt" priority/><ProductArtworkImage v-else :product="p" priority/>
             <button v-if="hasArtwork" type="button" class="pdp211-zoom" @click="showZoom" aria-label="Phóng to ảnh sản phẩm"><ZoomIn :size="20"/></button>
           </div>
-          <div class="pdp211-photo-caption"><span>{{hasArtwork?'Hình ảnh sản phẩm':'Chưa có hình ảnh sản phẩm'}}</span><button v-if="hasArtwork" type="button" class="purchase-text-link" @click="showZoom">Xem ảnh lớn <ZoomIn :size="15"/></button></div>
+          <div class="pdp211-photo-caption"><span>{{comboArt.length?'Hình ảnh các món trong combo':hasArtwork?'Hình ảnh sản phẩm':'Chưa có hình ảnh sản phẩm'}}</span><button v-if="hasArtwork" type="button" class="purchase-text-link" @click="showZoom">Xem ảnh lớn <ZoomIn :size="15"/></button></div>
           <div class="pdp211-quick-facts"><span v-if="p.unit"><PackageCheck :size="17"/>{{p.unit}}</span><span v-if="p.origin"><Info :size="17"/>{{p.origin}}</span></div>
-          <dialog ref="zoomDialog" @close="zoomOpen=false" class="pdp211-dialog" aria-label="Ảnh sản phẩm phóng to" @click.self="closeZoom"><div class="pdp211-dialog-inner"><button type="button" class="pdp211-dialog-close" aria-label="Đóng ảnh" @click="closeZoom" autofocus><X :size="22"/></button><ProductArtworkImage v-if="zoomOpen" :product="p" priority/><p>{{p.name}}</p></div></dialog>
+          <dialog ref="zoomDialog" @close="zoomOpen=false" class="pdp211-dialog" aria-label="Ảnh sản phẩm phóng to" @click.self="closeZoom"><div class="pdp211-dialog-inner"><button type="button" class="pdp211-dialog-close" aria-label="Đóng ảnh" @click="closeZoom" autofocus><X :size="22"/></button><ComboArtwork v-if="zoomOpen&&comboArt.length" :items="comboArt" priority/><ProductArtworkImage v-else-if="zoomOpen" :product="p" priority/><p>{{p.name}}</p></div></dialog>
           </div>
           <div class="pdp25-info">
             <div class="pdp25-meta"><span v-if="p.brand">{{p.brand}}</span><span v-if="p.inventory" class="pdp25-stock" :class="{'out':soldOut}"><span class="pdp211-stock-dot"></span>{{ soldOut ? 'Hết hàng' : 'Còn hàng' }}</span></div>
@@ -149,6 +152,16 @@ void loadProducts();void loadCategories();
             </div>
           </div>
         </div>
+
+        <section v-if="comboLines.length" class="purchase-panel commerce225-combo" aria-labelledby="combo-contents-heading">
+          <div class="purchase-panel-heading"><p class="purchase-kicker">DOP MART · COMBO</p><h2 id="combo-contents-heading">Trong combo có gì?</h2><p>{{comboLines.length}} loại sản phẩm · {{comboLines.reduce((sum,line)=>sum+line.quantity,0)}} món mỗi combo</p></div>
+          <div class="commerce225-combo-grid">
+            <RouterLink v-for="line in comboLines" :key="line.product.id" :to="{name:'pdp',query:{id:line.product.id}}" class="commerce225-combo-item">
+              <ProductArtworkImage :product="line.product" alt=""/>
+              <span><strong>{{line.product.name}}</strong><small>Số lượng: {{line.quantity}}</small></span><ChevronRight :size="18" aria-hidden="true"/>
+            </RouterLink>
+          </div>
+        </section>
 
         <section v-if="companion" class="purchase-panel pdp25-bundle" aria-labelledby="bundle-heading">
           <div class="purchase-panel-heading"><p class="purchase-kicker">DOP MART · COMBINE & ENJOY</p><h2 id="bundle-heading">Gợi ý mua cùng</h2><p>Chọn một món đi kèm, thêm cả hai vào giỏ chỉ với một thao tác.</p></div>

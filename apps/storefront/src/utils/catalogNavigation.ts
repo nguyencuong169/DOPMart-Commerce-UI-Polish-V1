@@ -23,7 +23,7 @@ export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters
     brand: stringOf(query.brand),
     maxPrice: integerOf(query.maxPrice,0),
     inStock: query.inStock === '1',
-    sort: ['new','price-asc','price-desc'].includes(sort) ? sort : 'popular',
+    sort: ['new','price-asc','price-desc','discount-desc'].includes(sort) ? sort : 'popular',
     page: integerOf(query.page,1),
   };
 }

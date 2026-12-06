@@ -7,12 +7,14 @@ import { rankProducts, normalizeSearch } from '../utils/smartSearch';
 export { normalizeSearch };
 import { createRequestGate } from '../utils/requestGate';
 import type { Product } from '../types';
-import { resolveComboComponents, type ComboDefinition } from '../utils/comboComponents';
+import { resolveComboComposition, type ComboDefinition } from '../utils/comboComponents';
+import { discountPercent } from '../utils/discountPercent';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
 
 export const products = reactive<Product[]>([]);
 export const combos = reactive<ComboDefinition[]>([]);
-export const comboComponents = computed(()=>resolveComboComponents(products,combos));
+export const comboComposition = computed(()=>resolveComboComposition(products,combos));
+export const comboComponents = computed(()=>new Map([...comboComposition.value].map(([id,lines])=>[id,lines.map(line=>line.product)])));
 export const categories = reactive<{id:string;name:string}[]>(CATEGORIES.map(c=>({...c})));
 export const loading = ref(false);
 export const error = ref<string | null>(null);
@@ -36,7 +38,7 @@ export function matchesCategory(p: Product, id: string) {
 }
 export const filtered = computed(() => {
   const list = matchingProducts.value.filter(p=>matchesCategory(p, catalog.category));
-  return catalog.sort==='price-asc'?list.sort((a,b)=>a.price-b.price):catalog.sort==='price-desc'?list.sort((a,b)=>b.price-a.price):catalog.sort==='new'?list.sort((a,b)=>Number(b.isNew)-Number(a.isNew)):catalog.query.trim()?list:list.sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
+  return catalog.sort==='discount-desc'?list.sort((a,b)=>discountPercent(b.price,b.oldPrice)-discountPercent(a.price,a.oldPrice)||a.price-b.price):catalog.sort==='price-asc'?list.sort((a,b)=>a.price-b.price):catalog.sort==='price-desc'?list.sort((a,b)=>b.price-a.price):catalog.sort==='new'?list.sort((a,b)=>Number(b.isNew)-Number(a.isNew)):catalog.query.trim()?list:list.sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
 });
 export const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)));
 export const pageItems = computed(() => filtered.value.slice((catalog.page - 1) * PAGE_SIZE, catalog.page * PAGE_SIZE));

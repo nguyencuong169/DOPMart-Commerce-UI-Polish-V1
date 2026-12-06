@@ -20,3 +20,7 @@ describe('catalog navigation', () => {
     expect(pageWindow(20,20)).toEqual([1,'before',17,18,19,20]);
   });
 });
+
+it('round trips highest discount sort',()=>{
+  expect(readCatalogQuery(writeCatalogQuery({...DEFAULT_FILTERS,sort:'discount-desc'})).sort).toBe('discount-desc');
+});
