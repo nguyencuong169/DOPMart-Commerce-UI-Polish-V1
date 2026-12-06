@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch, reactive, nextTick, onUnmounted } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import { ArrowLeft, ArrowRight, Banknote, Check, Clock3, MapPin, ShoppingBag, Ticket, LockKeyhole, AlertCircle } from '@lucide/vue';
 import * as customer from '../services/customer';
 import { actions, checkoutDefaults, reloadRemoteCart } from '../runtime/storefront';
 import { auth } from '../stores/auth';
+import { rememberServerOrder } from '../stores/orders';
+import { dealsState } from '../stores/deals';
+import { normalizeVoucher } from '../utils/savedVouchers';
 import { commerce, checkoutState } from '../stores/commerce';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { formatMoney } from '../utils/formatMoney';
@@ -14,6 +17,7 @@ import { validateDelivery, type DeliveryErrors } from '../utils/checkoutValidati
 import CheckoutSummary from '../components/common/CheckoutSummary.vue';
 import PurchaseSteps from '../components/common/PurchaseSteps.vue';
 
+const router=useRouter();
 const totals=useCartTotals();
 const selected=computed(()=>totals.value.selectedItems);
 const reviewRequired=computed(()=>selected.value.some(i=>needsCartQuantityReview(commerce.cart.find(x=>x.id===i.id)?.qty??0,i.stock)));
@@ -21,6 +25,10 @@ const selectedCount=computed(()=>selected.value.reduce((sum,i)=>sum+i.qty,0));
 const form=reactive({...checkoutDefaults(),city:'',ward:'',save:false});
 const fieldErrors=ref<DeliveryErrors>({});
 const voucher=ref(checkoutState.coupon?.code||'');
+const appliedCode=ref(checkoutState.coupon?.code||'');
+const couponBelowMinimum=computed(()=>!customer.remote&&appliedCode.value==='FREESHIP'&&totals.value.subtotal<199000);
+const voucherDirty=computed(()=>normalizeVoucher(voucher.value)!==appliedCode.value);
+const savedCodes=computed(()=>dealsState.saved.filter(code=>code!==appliedCode.value));
 const serverQuote=ref<customer.Quote|null>(null);
 const quoteBusy=ref(false), quoteFailure=ref(''), failure=ref(''), addressFailure=ref(''), submitting=ref(false);
 let key=crypto.randomUUID(), quoteSequence=0;
@@ -29,37 +37,42 @@ const addressId=ref('');
 const signature=computed(()=>JSON.stringify(selected.value.map(i=>[i.id,i.qty,i.product.price,commerce.cart.find(x=>x.id===i.id)?.qty,i.stock])));
 const totalAmount=computed(()=>customer.remote?(serverQuote.value?.total??totals.value.subtotal):totals.value.grandTotal);
 const totalLabel=computed(()=>customer.remote&&!serverQuote.value?'Tạm tính':'Tổng thanh toán');
-const canOrder=computed(()=>selected.value.length>0 && !reviewRequired.value && !submitting.value && !customer.busy.value && (!customer.remote || (!!serverQuote.value && !quoteBusy.value)));
+const canOrder=computed(()=>!voucherDirty.value && !couponBelowMinimum.value && !quoteFailure.value && selected.value.length>0 && !reviewRequired.value && !submitting.value && !customer.busy.value && (!customer.remote || (!!serverQuote.value && !quoteBusy.value)));
 function chooseAddress(){
   const a=savedAddresses.value.find(x=>x.id===addressId.value);
   if(a){Object.assign(form,{name:a.recipient,phone:a.phone,street:a.address});fieldErrors.value={};}
 }
 if(customer.remote)void customer.request<typeof savedAddresses.value>('/commerce/addresses').then(rows=>savedAddresses.value=rows).catch(()=>addressFailure.value='Chưa tải được địa chỉ đã lưu. Bạn vẫn có thể nhập địa chỉ mới.');
 function invalidateQuote(){quoteSequence++;serverQuote.value=null;quoteBusy.value=false;quoteFailure.value='';}
-async function preview(){
+async function preview(code=appliedCode.value){
   if(!customer.remote || !selected.value.length || reviewRequired.value || submitting.value)return;
   const seq=++quoteSequence;
-  const ids=selected.value.map(i=>i.id), code=voucher.value.trim().toUpperCase();
+  const ids=selected.value.map(i=>i.id);
   serverQuote.value=null;quoteFailure.value='';quoteBusy.value=true;
   try{
     const result=await customer.request<customer.Quote>('/commerce/quote','POST',{productIds:ids,code:code||undefined});
-    if(seq===quoteSequence)serverQuote.value=result;
+    if(seq===quoteSequence){serverQuote.value=result;appliedCode.value=code;}
   }catch(e){if(seq===quoteSequence)quoteFailure.value=code?'Chưa áp dụng được mã ưu đãi. Kiểm tra mã hoặc xóa mã và thử lại.':'Chưa tính được tổng tiền. Vui lòng thử lại.';}
   finally{if(seq===quoteSequence)quoteBusy.value=false;}
 }
 watch(signature,()=>{invalidateQuote();if(customer.remote && selected.value.length)void preview();},{immediate:true});
-watch(voucher,()=>{if(customer.remote)invalidateQuote();else quoteFailure.value='';});
+watch(voucher,()=>{quoteSequence++;quoteBusy.value=false;quoteFailure.value='';if(customer.remote&&voucherDirty.value)serverQuote.value=null;});
 onUnmounted(()=>{quoteSequence++;});
-function applyVoucher(){
-  if(customer.remote){void preview();return;}
-  const code=voucher.value.trim().toUpperCase();
+async function applyVoucher(){
+  const code=normalizeVoucher(voucher.value);
+  voucher.value=code;
+  await nextTick();
+  if(customer.remote){void preview(code);return;}
   actions.applyCouponCode(code);
-  quoteFailure.value=code && checkoutState.coupon?.code!==code?'Mã ưu đãi không hợp lệ.':'';
+  appliedCode.value=checkoutState.coupon?.code||'';
+  quoteFailure.value=code!==appliedCode.value?'Mã ưu đãi không hợp lệ hoặc chưa đủ điều kiện.':'';
 }
+async function useSaved(code:string){voucher.value=code;await nextTick();void applyVoucher();}
 async function removeVoucher(){
   voucher.value='';
-  if(customer.remote){await nextTick();void preview();}
-  else actions.applyCouponCode('');
+  appliedCode.value='';
+  if(customer.remote){await nextTick();void preview('');}
+  else {actions.applyCouponCode('');quoteFailure.value='';}
 }
 function clearField(field:keyof DeliveryErrors){delete fieldErrors.value[field];}
 async function submit(){
@@ -73,14 +86,15 @@ async function submit(){
   try{
     const order=await customer.request<customer.ServerOrder>('/commerce/checkout','POST',{
       key,recipient:form.name.trim(),phone:form.phone.trim(),address:form.street.trim(),payment:'cod',
-      productIds:selected.value.map(i=>i.id),code:voucher.value.trim().toUpperCase()||undefined,
+      productIds:selected.value.map(i=>i.id),code:appliedCode.value||undefined,
     });
+    rememberServerOrder(order);
     key=crypto.randomUUID();serverQuote.value=null;checkoutState.coupon=null;
     actions.showToast('Đã tạo đơn '+order.id);
     // The order is already committed; a cart refresh failure must not offer a duplicate order.
     try{await reloadRemoteCart();}catch{actions.showToast('Đơn hàng đã được tạo. Vui lòng tải lại giỏ hàng.');}
-    actions.switchView('orders');
-  }catch{failure.value='Chưa xác nhận được đơn hàng. Vui lòng kiểm tra thông tin và thử lại.';}
+    void router.push({name:'orders',query:{order:order.id,created:'1'}});
+  }catch{failure.value='Chưa xác nhận được đơn hàng. Thử lại với thông tin hiện tại hoặc kiểm tra đơn hàng trước khi đặt mới.';}
   finally{submitting.value=false;customer.busy.value=false;}
 }
 </script>
@@ -89,7 +103,7 @@ async function submit(){
     <div class="container">
       <PurchaseSteps current="checkout"/>
       <div class="purchase-heading">
-        <div><p class="purchase-kicker">DOP MART · ĐẶT HÀNG</p><h1>Thanh toán</h1><p>Kiểm tra thông tin giao hàng và đơn hàng của bạn.</p></div>
+        <div><p class="purchase-kicker">DOP MART · ĐẶT HÀNG</p><h1>Thanh toán</h1><p>Chốt món yêu thích, nhận hàng tại văn phòng.</p></div>
         <RouterLink to="/cart" class="purchase-text-link"><ArrowLeft :size="17" aria-hidden="true"/> Quay lại giỏ hàng</RouterLink>
       </div>
       <div v-if="!selected.length" class="purchase-panel purchase-empty">
@@ -129,25 +143,30 @@ async function submit(){
           </section>
           <section class="purchase-panel">
             <div class="purchase-panel-heading checkout25-heading"><Ticket :size="23" aria-hidden="true"/><div><h2>Mã ưu đãi</h2><p>Nếu có mã giảm giá, nhập mã để kiểm tra đơn hàng.</p></div></div>
-            <div class="checkout25-voucher"><input id="checkout-voucher" aria-label="Mã ưu đãi" class="checkout-input" v-model="voucher" placeholder="Nhập mã ưu đãi" :disabled="submitting"/><button type="button" class="purchase-btn purchase-btn-outline" :disabled="quoteBusy || submitting || reviewRequired" @click="applyVoucher">{{quoteBusy?'Đang kiểm tra…':'Áp dụng'}}</button></div>
-            <div v-if="voucher || checkoutState.coupon" class="checkout25-voucher-status"><span v-if="customer.remote ? serverQuote : checkoutState.coupon">Đã áp dụng {{customer.remote?voucher:checkoutState.coupon?.code}}</span><button class="purchase-text-link" type="button" :disabled="submitting" @click="removeVoucher">Xóa mã</button></div>
+            <div v-if="savedCodes.length" class="checkout210-saved"><p>Mã bạn đã lưu</p><div><button v-for="code in savedCodes" :key="code" type="button" class="checkout210-code" :disabled="submitting || quoteBusy" @click="useSaved(code)"><Ticket :size="15" aria-hidden="true"/>{{code}} <span>Áp dụng</span></button></div></div>
+            <div class="checkout25-voucher"><input id="checkout-voucher" aria-label="Mã ưu đãi" class="checkout-input" v-model="voucher" placeholder="Nhập mã ưu đãi" maxlength="50" :disabled="submitting || quoteBusy"/><button type="button" class="purchase-btn purchase-btn-outline" :disabled="quoteBusy || submitting || reviewRequired" @click="applyVoucher">{{quoteBusy?'Đang kiểm tra…':'Áp dụng'}}</button></div>
+            <div v-if="voucher || checkoutState.coupon" class="checkout25-voucher-status"><span v-if="!voucherDirty && !couponBelowMinimum && appliedCode && (customer.remote ? serverQuote : checkoutState.coupon)">Đã áp dụng {{appliedCode}}</span><span v-else-if="voucherDirty && !quoteFailure" class="checkout210-pending">Áp dụng hoặc xóa mã để tiếp tục.</span><button class="purchase-text-link" type="button" :disabled="submitting" @click="removeVoucher">Xóa mã</button></div>
+            <p v-if="couponBelowMinimum" class="checkout25-error" role="alert">Đơn hàng chưa đủ 199.000đ để dùng FREESHIP. Hãy xóa mã hoặc điều chỉnh giỏ hàng.</p>
             <p v-if="quoteFailure" class="checkout25-error" role="alert">{{quoteFailure}}</p>
           </section>
         </form>
         <aside class="purchase-panel purchase-summary" aria-label="Đơn hàng của bạn">
           <div class="purchase-panel-heading checkout25-heading"><ShoppingBag :size="23" aria-hidden="true"/><div><h2>Đơn hàng của bạn</h2><p>{{selectedCount}} sản phẩm</p></div></div>
           <div class="checkout25-order-list">
-            <div v-for="item in selected" :key="item.id" class="checkout25-order-item"><div class="checkout25-order-image"><ProductArtworkImage :product="item.product"/><span>{{item.qty}}</span></div><div class="checkout25-order-copy"><strong>{{item.product.name}}</strong><small>{{item.product.unit}}</small></div><strong class="checkout25-order-price">{{formatMoney(item.lineTotal)}}</strong></div>
+            <div v-for="item in selected" :key="item.id" class="checkout25-order-item"><div class="checkout25-order-image"><ProductArtworkImage :product="item.product"/><span>{{item.qty}}</span></div><div class="checkout25-order-copy"><strong>{{item.product.name}}</strong><small>× {{item.qty}}</small></div><strong class="checkout25-order-price">{{formatMoney(item.lineTotal)}}</strong></div>
           </div>
           <CheckoutSummary v-if="!customer.remote" :subtotal="totals.subtotal" :shipping-fee="totals.shippingFee" :shipping-discount="totals.shippingDiscount" :coupon-discount="totals.couponDiscount" :coupon-code="checkoutState.coupon?.code" :grand-total="totals.grandTotal" total-label="Tổng thanh toán"/>
-          <CheckoutSummary v-else-if="serverQuote" :subtotal="serverQuote.subtotal" :shipping-fee="serverQuote.shippingFee" :shipping-discount="0" :coupon-discount="serverQuote.discount" :coupon-code="voucher || 'ưu đãi'" :grand-total="serverQuote.total" total-label="Tổng thanh toán"/>
-          <template v-else>
+          <p v-if="customer.remote && serverQuote && serverQuote.subtotal!==totals.subtotal" class="purchase-note" role="status">Giá sản phẩm vừa được cập nhật. Tổng thanh toán bên dưới được tính theo hệ thống.</p>
+          <CheckoutSummary v-if="customer.remote && serverQuote" :subtotal="serverQuote.subtotal" :shipping-fee="serverQuote.shippingFee" :shipping-discount="0" :coupon-discount="serverQuote.discount" :coupon-code="appliedCode || 'ưu đãi'" :grand-total="serverQuote.total" total-label="Tổng thanh toán"/>
+          <template v-else-if="customer.remote">
             <div class="purchase-estimate"><span>Tạm tính</span><strong>{{formatMoney(totals.subtotal)}}</strong></div>
             <p class="purchase-note" aria-live="polite">{{quoteBusy?'Đang xác nhận phí giao hàng và tổng tiền…':'Xác nhận tổng tiền để tiếp tục đặt hàng.'}}</p>
-            <button type="button" class="purchase-btn purchase-btn-outline checkout25-quote-retry" :disabled="quoteBusy || submitting || reviewRequired" @click="preview">{{quoteBusy?'Đang kiểm tra…':'Kiểm tra tổng tiền'}}</button>
+            <button type="button" class="purchase-btn purchase-btn-outline checkout25-quote-retry" :disabled="quoteBusy || submitting || reviewRequired || voucherDirty" @click="preview()">{{quoteBusy?'Đang kiểm tra…':'Kiểm tra tổng tiền'}}</button>
           </template>
+          <p v-if="voucherDirty" class="purchase-note checkout210-pending" aria-live="polite">Áp dụng hoặc xóa mã ưu đãi trước khi đặt hàng.</p>
           <p v-if="reviewRequired" class="checkout25-error" role="alert">Số lượng vượt tồn kho. <RouterLink to="/cart" class="purchase-text-link">Cập nhật giỏ hàng</RouterLink></p>
           <p v-if="failure" class="checkout25-error checkout25-submit-error" role="alert"><AlertCircle :size="17" aria-hidden="true"/>{{failure}}</p>
+          <RouterLink v-if="failure" to="/orders" class="purchase-text-link">Kiểm tra đơn hàng của tôi <ArrowRight :size="16"/></RouterLink>
           <div class="purchase-action-bar purchase-mobile-rail">
             <div class="purchase-rail-amount"><small>{{totalLabel}}</small><strong>{{formatMoney(totalAmount)}}</strong></div>
             <button class="purchase-btn purchase-btn-primary" type="submit" form="checkout-order-form" :disabled="!canOrder">{{submitting?'Đang đặt hàng…':'Xác nhận đặt hàng'}} <ArrowRight v-if="!submitting" :size="18" aria-hidden="true"/></button>

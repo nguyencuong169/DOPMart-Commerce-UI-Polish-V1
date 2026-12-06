@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { actions } from '../runtime/storefront';
-import { dealsState, hotItems, products, loadProducts, loading, error } from '../stores/deals';
+import { dealsState, hotItems, products, loadProducts, loading, error, saveVoucher as storeVoucher } from '../stores/deals';
 import { vouchers as demoVouchers, catDealCards } from '../data/dealsData';
 import { cartCount } from '../stores/commerce';
 import EmptyState from '../components/common/EmptyState.vue';
@@ -31,7 +31,7 @@ async function loadVouchers(){
       vouchers.value = rows.map(p => ({
         code: p.code,
         title: p.code,
-        desc: `${p.kind === 'percent' ? p.value + '%' : formatMoney(p.value)} · Đơn từ ${formatMoney(p.minimum)}`,
+        desc: `${p.kind === 'percent' ? 'Giảm '+p.value+'%' : p.kind === 'shipping' ? 'Giảm phí giao tối đa '+formatMoney(p.value) : 'Giảm '+formatMoney(p.value)} · Đơn từ ${formatMoney(p.minimum)}`,
         amount: p.kind === 'percent' ? 0 : p.value,
         tone: 'peach',
         icon: 'ticket',
@@ -44,8 +44,8 @@ async function loadVouchers(){
 onMounted(loadVouchers);
 
 function saveVoucher(code:string){
-  if(!dealsState.saved.includes(code))dealsState.saved.push(code);
-  actions.showToast('Đã lưu mã '+code+'. Nhập mã tại trang thanh toán.','success');
+  storeVoucher(code);
+  actions.showToast('Đã lưu mã '+code+'. Chọn mã đã lưu tại trang thanh toán.','success');
 }
 function pick(id: string) {
   dealsState.category = id;

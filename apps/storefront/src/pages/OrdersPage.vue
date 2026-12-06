@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { Package, Search, ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, ArrowRight, Check, Truck, AlertCircle } from '@lucide/vue';
+import { Package, Search, ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, ArrowRight, Check, Truck, AlertCircle, CheckCircle2 } from '@lucide/vue';
 import { orderState, loadOrders, ordersLoading, ordersError, type Order } from '../stores/orders';
 import { products, loading as catalogLoading, loadProducts, error as catalogError, normalizeSearch } from '../stores/catalog';
 import { commerce } from '../stores/commerce';
@@ -16,6 +16,7 @@ const route=useRoute();
 const status=ref('all'),search=ref(typeof route.query.order==='string'?route.query.order:''), sort=ref('new'),page=ref(1),expanded=ref(typeof route.query.order==='string'?route.query.order:''),rebuying=ref(''),rebuyMessage=ref('');
 const product=(id:string)=>products.find(p=>p.id===id);
 const filtered=computed(()=>orderState.orders.filter(o=>(status.value==='all'||o.statusKey===status.value)&&normalizeSearch([o.id,...o.items.map(i=>product(i.id)?.name??'')].join(' ')).includes(normalizeSearch(search.value.trim()))).sort((a,b)=>sort.value==='old'?a.isoDate.localeCompare(b.isoDate):b.isoDate.localeCompare(a.isoDate)));
+const justCreated=computed(()=>route.query.created==='1'&&typeof route.query.order==='string'?orderState.orders.find(o=>o.id===route.query.order):undefined);
 const pages=computed(()=>Math.max(1,Math.ceil(filtered.value.length/5)));
 const items=computed(()=>filtered.value.slice((page.value-1)*5,page.value*5));
 watch([status,search,sort],()=>{page.value=1;expanded.value='';});
@@ -44,6 +45,7 @@ onMounted(()=>{void loadOrders();if(!products.length&&!catalogLoading.value)void
     <div class="container">
       <nav class="customer26-breadcrumb" aria-label="Đường dẫn"><RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14"/><RouterLink to="/account">Tài khoản</RouterLink><ChevronRight :size="14"/><span>Đơn hàng</span></nav>
       <div class="purchase-heading"><div><p class="purchase-kicker">DOP MART · ĐƠN HÀNG</p><h1>Đơn hàng của tôi</h1><p>Theo dõi tiến độ, xem chi tiết và mua lại món quen thuộc.</p></div><RouterLink to="/products" class="purchase-btn purchase-btn-primary">Mua sắm <ArrowRight :size="17"/></RouterLink></div>
+      <section v-if="justCreated" class="purchase-panel order210-confirmation" aria-label="Xác nhận đơn hàng"><CheckCircle2 :size="42" aria-hidden="true"/><div><p class="purchase-kicker">HOÀN TẤT ĐẶT HÀNG</p><h2>Cảm ơn bạn đã mua sắm!</h2><p>Đơn #{{justCreated.id}} · {{justCreated.status}} · {{formatMoney(justCreated.total)}}</p></div><RouterLink to="/products" class="purchase-btn purchase-btn-outline">Tiếp tục khám phá <ArrowRight :size="16"/></RouterLink></section>
       <div class="customer26-layout">
         <CustomerNav current="orders"/>
         <div class="customer26-content">

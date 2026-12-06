@@ -92,8 +92,8 @@ function selectOnlyCartItem(id:string){commerce.cart.forEach(i=>i.checked=i.id==
 function toggleCartItemCheck(id:string){const item=commerce.cart.find(i=>i.id===id);if(item)item.checked=!item.checked;persist();}
 function toggleAllCartChecks(){const all=commerce.cart.every(i=>i.checked);commerce.cart.forEach(i=>i.checked=!all);persist();}
 function totals(){return calculateCartTotals(commerce.cart,customer.remote?products:PRODUCTS,checkoutState.coupon);}
-function proceedToCheckout(){if(!totals().selectedItems.length){showToast('Vui lòng chọn sản phẩm để thanh toán');return;}switchView('checkout');}
-function applyCouponCode(code:string){if(customer.remote){showToast('Nhập voucher tại trang thanh toán');return;}const c=String(code||'').trim().toUpperCase();if(!c)checkoutState.coupon=null;else if(c==='DOP10K'||c==='FREESHIP')checkoutState.coupon={code:c,amount:c==='DOP10K'?10000:20000};else{showToast('Mã giảm giá không hợp lệ','error');return;}modalState.active=null;}
+function proceedToCheckout(){if(!totals().selectedItems.length){showToast('Vui lòng chọn sản phẩm để thanh toán');return;}if(customer.remote&&!customer.connected.value){void router.push({name:'login',query:{redirect:'/checkout'}});return;}switchView('checkout');}
+function applyCouponCode(code:string){if(customer.remote){showToast('Nhập voucher tại trang thanh toán');return;}const c=String(code||'').trim().toUpperCase();if(!c)checkoutState.coupon=null;else if(c==='FREESHIP'&&totals().subtotal<199000){showToast('Mã FREESHIP áp dụng cho đơn từ 199.000đ','error');return;}else if(c==='DOP10K'||c==='FREESHIP')checkoutState.coupon={code:c,amount:c==='DOP10K'?10000:20000};else{showToast('Mã giảm giá không hợp lệ','error');return;}modalState.active=null;}
 function closeModal(_id?:string){modalState.active=null;modalState.mode=null;}
 function submitCheckoutOrder(form:{name:string;phone:string;street:string;city?:string;ward?:string;save?:boolean},payment:string){
   if(customer.remote)return;
@@ -102,7 +102,7 @@ function submitCheckoutOrder(form:{name:string;phone:string;street:string;city?:
   const id='DOP-'+crypto.randomUUID().slice(0,8).toUpperCase();
   orderState.orders.unshift({id,dateLabel:new Date().toLocaleDateString('vi-VN'),isoDate:new Date().toISOString(),statusKey:'pending',status:'Chờ xác nhận',statusNote:'Đơn hàng mô phỏng',items:t.selectedItems.map(i=>({id:i.id,qty:i.qty})),total:t.grandTotal,payment,delivery:{...form}});
   try{localStorage.setItem('dop_v2_orders',JSON.stringify(orderState.orders));}catch{}
-  const ids=new Set(t.selectedItems.map(i=>i.id));commerce.cart=commerce.cart.filter(i=>!ids.has(i.id));checkoutState.coupon=null;persist();showToast('Đã tạo đơn '+id,'success');switchView('orders');
+  const ids=new Set(t.selectedItems.map(i=>i.id));commerce.cart=commerce.cart.filter(i=>!ids.has(i.id));checkoutState.coupon=null;persist();showToast('Đã tạo đơn '+id,'success');void router.push({name:'orders',query:{order:id,created:'1'}});
 }
 function getCartBasketSvg() {
   return `<svg width="215" height="150" viewBox="0 0 240 165" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -165,9 +165,10 @@ export async function reloadRemoteCart(){
   commerce.cart=rows.map(i=>({id:i.productId,qty:i.quantity,checked:commerce.cart.find(x=>x.id===i.productId)?.checked??true,stock:product(i.productId)?.inventory?.quantity??i.quantity,product:product(i.productId)}));
 }
 // Transfer guest quantities only after authentication; the server still enforces available stock.
-export async function claimGuestCart(){
+export async function claimGuestCart(reviewExistingCart=false){
   const guest=readGuestCart(localStorage);
   await reloadRemoteCart();
+  const serverIds=new Set(commerce.cart.map(i=>i.id));
   let remaining=[...guest];
   let adjusted=false;
   try{for(const item of guest){
@@ -179,9 +180,9 @@ export async function claimGuestCart(){
     if(quantity>current)await customer.request('/commerce/cart/'+encodeURIComponent(item.id),'PUT',{quantity});
     remaining=remaining.filter(x=>x.id!==item.id);
     writeGuestCart(localStorage,remaining);
-  }}finally{if(customer.connected.value)await reloadRemoteCart();}
+  }}finally{if(customer.connected.value){await reloadRemoteCart();for(const item of guest){if(!serverIds.has(item.id)){const line=commerce.cart.find(i=>i.id===item.id);if(line)line.checked=item.checked;}}}}
   if(adjusted)showToast('Một số món chưa thể chuyển đủ vào giỏ do tồn kho. Vui lòng kiểm tra lại.','info');
-  return !adjusted;
+  return !adjusted && !(reviewExistingCart && serverIds.size>0 && guest.length>0);
 }
 export async function reloadRemoteWishlist(){const rows=await customer.request<{productId:string}[]>('/commerce/wishlist');commerce.wishlist=rows.map(i=>i.productId);}
 export function renderLoginPage(){switchView('login');}

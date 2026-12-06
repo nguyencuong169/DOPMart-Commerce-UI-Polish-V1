@@ -50,6 +50,21 @@ describe('guest shopping and product navigation',()=>{
     expect(commerce.cart[0].qty).toBe(3);
     expect(readGuestCart(fakeStorage)).toEqual([]);
   });
+  it('requires review if a guest checkout merges into an existing account cart',async()=>{
+    const id=products[0].id;await actions.addToCart(id);connected.value=true;let quantity=1;
+    server.request.mockImplementation(async(_path:string,method?:string,body?:{quantity:number})=>{if(method==='PUT'){quantity=body!.quantity;return {};}return [{productId:id,quantity}];});
+    expect(await claimGuestCart(true)).toBe(false);expect(commerce.cart[0].qty).toBe(2);
+  });
+  it('preserves the unchecked guest selection on login',async()=>{
+    const id=products[0].id;await actions.addToCart(id);actions.toggleCartItemCheck(id);
+    connected.value=true;let quantity=0;
+    server.request.mockImplementation(async(_path:string,method?:string,body?:{quantity:number})=>{if(method==='PUT'){quantity=body!.quantity;return {};}return quantity?[{productId:id,quantity}]:[];});
+    expect(await claimGuestCart()).toBe(true);expect(commerce.cart[0].checked).toBe(false);
+  });
+  it('sends a guest to sign in with a checkout return path',async()=>{
+    await actions.addToCart(products[0].id);actions.proceedToCheckout();
+    expect(server.push).toHaveBeenCalledWith({name:'login',query:{redirect:'/checkout'}});
+  });
   it('validates local storage and bounds quantity against stock',()=>{
     fakeStorage.setItem(GUEST_CART_KEY,JSON.stringify([{id:'p1',qty:200,stock:120},{id:'bad',qty:-3,stock:5}]));
     expect(readGuestCart(fakeStorage)).toEqual([{id:'p1',qty:99,stock:99,checked:true}]);

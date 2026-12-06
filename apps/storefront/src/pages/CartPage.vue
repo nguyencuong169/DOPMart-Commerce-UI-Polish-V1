@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowLeft, ArrowRight, ShoppingBasket, Trash2, Truck, Ticket, UsersRound, LockKeyhole, AlertCircle } from '@lucide/vue';
 import { actions } from '../runtime/storefront';
-import { products, loadProducts } from '../stores/catalog';
+import { products, loadProducts, loading as catalogLoading, error as catalogError } from '../stores/catalog';
 import { discovery } from '../stores/discovery';
 import { recommendations } from '../utils/recommendations';
 import DiscoveryShelf from '../components/common/DiscoveryShelf.vue';
@@ -25,6 +25,7 @@ const quantityNeedsReview=(id:string,stock:number)=>needsCartQuantityReview(rawQ
 const reviewRequired=computed(()=>selected.value.some(i=>quantityNeedsReview(i.id,i.stock)));
 const cartSuggestions=computed(()=>recommendations(products,{mode:enriched.value.length?'pair':'personal',anchor:enriched.value.map(i=>i.product),cart:commerce.cart,viewed:discovery.viewed,wishlist:commerce.wishlist,limit:4}));
 void loadProducts();
+const savings=computed(()=>selected.value.reduce((sum,i)=>sum+Math.max(0,(i.product.oldPrice??i.product.price)-i.product.price)*i.qty,0));
 const selectedCount=computed(()=>selected.value.reduce((sum,i)=>sum+i.qty,0));
 const allChecked=computed(()=>enriched.value.length>0 && enriched.value.every(i=>i.checked));
 const partlyChecked=computed(()=>selected.value.length>0 && !allChecked.value);
@@ -78,7 +79,7 @@ async function removeSelected(){
               <div class="cart25-product">
                 <label class="purchase-check cart25-item-check"><input type="checkbox" :checked="item.checked" :aria-label="'Chọn '+item.product.name" :disabled="busy" @change="actions.toggleCartItemCheck(item.id)"/></label>
                 <RouterLink :to="{name:'pdp',query:{id:item.id}}" class="cart25-image" :aria-label="'Xem '+item.product.name"><ProductArtworkImage :product="item.product"/></RouterLink>
-                <div class="cart25-product-copy"><RouterLink :to="{name:'pdp',query:{id:item.id}}" class="cart25-product-name">{{item.product.name}}</RouterLink><small>{{item.product.unit}}</small><small class="cart25-stock" v-if="item.product.inventory">Còn {{item.stock}} sản phẩm</small><span class="cart25-mobile-price">{{formatMoney(item.product.price)}} / sản phẩm</span></div>
+                <div class="cart25-product-copy"><RouterLink :to="{name:'pdp',query:{id:item.id}}" class="cart25-product-name">{{item.product.name}}</RouterLink><small class="cart25-stock" v-if="item.product.inventory">Còn {{item.stock}} sản phẩm</small><span class="cart25-mobile-price">{{formatMoney(item.product.price)}} / sản phẩm</span></div>
               </div>
               <div class="cart25-unit-price"><strong>{{formatMoney(item.product.price)}}</strong><del v-if="item.product.oldPrice && item.product.oldPrice>item.product.price">{{formatMoney(item.product.oldPrice)}}</del></div>
               <div class="cart25-quantity"><QuantitySelector :model-value="rawQty(item.id)" :max="Math.min(99,item.stock)" :disabled="busy" :label="'Số lượng '+item.product.name" @update:model-value="changeQty(item.id,rawQty(item.id),$event)"/><button v-if="quantityNeedsReview(item.id,item.stock)" type="button" class="purchase-text-link cart25-stock-review" :disabled="busy" @click="changeQty(item.id,rawQty(item.id),Math.min(99,item.stock))">Cập nhật số lượng</button></div>
@@ -87,9 +88,11 @@ async function removeSelected(){
             </article>
             <div class="cart25-selection" aria-live="polite">Đã chọn <strong>{{selectedCount}}</strong> sản phẩm <span v-if="!selectedCount">· Chọn sản phẩm để thanh toán</span></div>
           </section>
-          <section v-if="unavailable.length" class="purchase-panel" aria-label="Sản phẩm không khả dụng">
+          <section v-if="catalogLoading && unavailable.length" class="purchase-panel" role="status">Đang kiểm tra thông tin sản phẩm…</section>
+          <section v-else-if="catalogError && unavailable.length" class="purchase-panel" role="alert">Chưa tải được thông tin sản phẩm. <button class="purchase-text-link" type="button" @click="loadProducts">Thử lại</button></section>
+          <section v-else-if="unavailable.length" class="purchase-panel" aria-label="Sản phẩm không khả dụng">
             <div class="purchase-panel-heading"><h2><AlertCircle :size="20" aria-hidden="true"/> Sản phẩm không khả dụng</h2><p>Không tính vào đơn hàng. Bạn có thể xóa khỏi giỏ.</p></div>
-            <div v-for="item in unavailable" :key="item.id" class="cart25-unavailable"><span>{{item.product?.name || 'Sản phẩm không khả dụng'}}</span><button type="button" class="purchase-text-link" :disabled="busy" @click="remove(item.id)">Xóa</button></div>
+            <div v-for="item in unavailable" :key="item.id" class="cart25-unavailable"><span>{{item.product?.name || products.find(p=>p.id===item.id)?.name || 'Sản phẩm không khả dụng'}}</span><button type="button" class="purchase-text-link" :disabled="busy" @click="remove(item.id)">Xóa</button></div>
           </section>
           <section class="purchase-panel cart25-team">
             <div class="cart25-team-icon"><UsersRound :size="27" aria-hidden="true"/></div><div><h2>Gom đơn cùng đồng nghiệp</h2><p>Chia sẻ cửa hàng để mọi người cùng chọn món yêu thích.</p></div>
@@ -98,6 +101,7 @@ async function removeSelected(){
         </div>
         <aside class="purchase-panel purchase-summary" aria-label="Tóm tắt đơn hàng">
           <div class="purchase-panel-heading"><h2>Tóm tắt đơn hàng</h2><p>{{selectedCount}} sản phẩm được chọn</p></div>
+          <div v-if="savings>0" class="cart210-savings"><Ticket :size="18" aria-hidden="true"/><span>Tiết kiệm so với giá gốc</span><strong>{{formatMoney(savings)}}</strong></div>
           <div v-if="customer.remote" class="purchase-estimate"><span>Tạm tính</span><strong>{{formatMoney(totals.subtotal)}}</strong></div>
           <CheckoutSummary v-else :subtotal="totals.subtotal" :shipping-fee="totals.shippingFee" :shipping-discount="totals.shippingDiscount" :coupon-discount="totals.couponDiscount" :coupon-code="checkoutState.coupon?.code" :grand-total="totals.grandTotal"/>
           <p v-if="customer.remote" class="purchase-note"><Truck :size="18" aria-hidden="true"/> Phí giao hàng và ưu đãi sẽ được xác nhận tại bước thanh toán.</p>
@@ -105,6 +109,7 @@ async function removeSelected(){
             <button type="button" class="purchase-text-link" @click="actions.openCouponModal()"><Ticket :size="20" aria-hidden="true"/>{{checkoutState.coupon?.code || 'Nhập mã ưu đãi'}}</button>
             <button v-if="checkoutState.coupon" type="button" class="purchase-text-link" @click="actions.applyCouponCode('')">Bỏ mã</button>
           </div>
+          <p v-if="customer.remote && !customer.connected.value" class="purchase-note checkout210-guest"><LockKeyhole :size="17" aria-hidden="true"/> Đăng nhập ở bước tiếp theo. Giỏ hàng của bạn vẫn được giữ lại.</p>
           <p v-if="reviewRequired" class="checkout25-error" role="alert">Vui lòng cập nhật số lượng sản phẩm theo tồn kho trước khi thanh toán.</p>
           <div v-if="enriched.length" class="purchase-action-bar purchase-mobile-rail">
             <div class="purchase-rail-amount"><small>{{totalLabel}}</small><strong>{{formatMoney(totalAmount)}}</strong></div>
