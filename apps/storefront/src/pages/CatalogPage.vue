@@ -173,9 +173,9 @@ function count(id: string) {
           </div>
           <p v-else class="catalog213-filter-idle">Đang xem toàn bộ sản phẩm</p>
           </div>
-          <div v-if="cartCount" class="catalog29-basket" aria-label="Giỏ hàng hiện tại">
+          <div class="catalog29-basket commerce219-basket" :data-empty="!cartCount" aria-label="Giỏ hàng hiện tại">
             <span class="catalog29-basket-icon"><ShoppingCart :size="20" aria-hidden="true"/></span>
-            <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount}} món trong giỏ</strong><span v-if="cartPricesKnown">Tạm tính {{formatMoney(cartSubtotal)}}</span></div>
+            <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount ? cartCount+' món trong giỏ' : 'Giỏ hàng của bạn'}}</strong><span>{{!cartCount?'Chưa có sản phẩm':cartPricesKnown?'Tạm tính '+formatMoney(cartSubtotal):'Xem giỏ để kiểm tra giá'}}</span></div>
             <RouterLink class="catalog29-basket-link" to="/cart">Xem giỏ <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
           </div>
           <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>
