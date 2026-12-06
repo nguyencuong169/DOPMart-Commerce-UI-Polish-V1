@@ -5,6 +5,9 @@ import { router } from './router';
 import { initializeStores } from './stores';
 import './assets/styles/main.css';
 import { loadProducts, loadCategories } from './stores/catalog';
+import { preloadLandingHero } from './utils/heroArtwork';
+
+preloadLandingHero(window.location.pathname);
 
 const app = createApp(App);
 const pinia = createPinia();

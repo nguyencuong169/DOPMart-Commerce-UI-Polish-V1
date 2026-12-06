@@ -120,7 +120,7 @@ void loadProducts();void loadCategories();void loadCombos();
           <div class="pdp211-gallery">
           <div class="pdp25-stage">
             <span v-if="p.isNew" class="pdp25-new">Mới</span>
-            <ComboArtwork v-if="comboArt.length" :items="comboArt" priority/><ProductArtworkImage v-else :product="p" priority/>
+            <ComboArtwork v-if="comboArt.length" :items="comboArt" eager/><ProductArtworkImage v-else :product="p" priority/>
             <button v-if="hasArtwork" type="button" class="pdp211-zoom" @click="showZoom" aria-label="Phóng to ảnh sản phẩm"><ZoomIn :size="20"/></button>
           </div>
           <div class="pdp211-photo-caption"><span>{{comboArt.length?'Hình ảnh các món trong combo':hasArtwork?'Hình ảnh sản phẩm':'Chưa có hình ảnh sản phẩm'}}</span><button v-if="hasArtwork" type="button" class="purchase-text-link" @click="showZoom">Xem ảnh lớn <ZoomIn :size="15"/></button></div>

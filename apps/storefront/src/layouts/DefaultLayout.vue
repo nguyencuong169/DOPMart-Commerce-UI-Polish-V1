@@ -59,6 +59,11 @@ watch(keyboardOpen,async()=>{await nextTick();refreshBottomControls();});
 
 let bottomObserver:ResizeObserver|undefined;
 let routeObserver:MutationObserver|undefined;
+let bottomFrame=0;
+function scheduleBottomControls(){
+  if(bottomFrame)return;
+  bottomFrame=requestAnimationFrame(()=>{bottomFrame=0;refreshBottomControls();});
+}
 let navElement:HTMLElement|null=null;
 let railElement:HTMLElement|null=null;
 
@@ -113,7 +118,7 @@ onMounted(()=>{
   refreshSurface();
   if(typeof ResizeObserver!=='undefined')bottomObserver=new ResizeObserver(measureBottomControls);
   if(typeof MutationObserver!=='undefined'&&content.value){
-    routeObserver=new MutationObserver(refreshBottomControls);
+    routeObserver=new MutationObserver(scheduleBottomControls);
     routeObserver.observe(content.value,{childList:true,subtree:true});
   }
   refreshBottomControls();
@@ -124,7 +129,7 @@ onMounted(()=>{
   window.addEventListener('scroll',scheduleViewport,{passive:true});
   document.addEventListener('focusin',scheduleViewport);
   document.addEventListener('focusout',scheduleViewport);
-  window.addEventListener('resize',refreshBottomControls,{passive:true});
+  window.addEventListener('resize',scheduleBottomControls,{passive:true});
   window.addEventListener('resize',measureSurface,{passive:true});
   window.addEventListener('scroll',updateScroll,{passive:true});
 });
@@ -141,11 +146,12 @@ onUnmounted(()=>{
   routeObserver?.disconnect();
   document.documentElement.style.removeProperty('--commerce-nav-measured');
   document.documentElement.style.removeProperty('--commerce-rail-measured');
-  window.removeEventListener('resize',refreshBottomControls);
+  window.removeEventListener('resize',scheduleBottomControls);
+  cancelAnimationFrame(bottomFrame);bottomFrame=0;
   window.removeEventListener('resize',measureSurface);
   window.removeEventListener('scroll',updateScroll);
 });
-watch(()=>route.name,()=>{updateScroll();refreshBottomControls();},{flush:'post'});
+watch(()=>route.name,()=>{updateScroll();scheduleBottomControls();},{flush:'post'});
 watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 </script>
 <template>
