@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/common/EmptyState.vue';
 import CommercePageHeading from '../components/common/CommercePageHeading.vue';
 import { computed, ref, watch, reactive, nextTick, onUnmounted } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
@@ -128,9 +129,9 @@ async function submit(){
       <CommercePageHeading kicker="DOP MART · ĐẶT HÀNG" title="Thanh toán" description="Chốt món yêu thích, nhận hàng tại văn phòng.">
         <template #action><RouterLink to="/cart" class="purchase-text-link"><ArrowLeft :size="17" aria-hidden="true"/> Quay lại giỏ hàng</RouterLink></template>
       </CommercePageHeading>
-      <div v-if="!selected.length" class="purchase-panel purchase-empty">
-        <ShoppingBag :size="46" aria-hidden="true"/><h2>Chưa có sản phẩm để thanh toán</h2><p>Quay lại giỏ hàng để chọn những món bạn muốn đặt.</p><RouterLink to="/cart" class="purchase-btn purchase-btn-primary">Về giỏ hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
-      </div>
+      <EmptyState v-if="!selected.length" class="purchase-panel purchase-empty" icon="checkout" heading-level="h2" title="Chưa có sản phẩm để thanh toán" message="Quay lại giỏ hàng để chọn những món bạn muốn đặt.">
+        <template #actions><RouterLink to="/cart" class="purchase-btn purchase-btn-primary">Về giỏ hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink></template>
+      </EmptyState>
       <div v-else class="purchase-layout">
         <form id="checkout-order-form" class="purchase-column" novalidate @submit.prevent="submit">
           <section class="purchase-panel">

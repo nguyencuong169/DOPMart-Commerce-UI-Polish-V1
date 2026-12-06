@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import EmptyState from '../components/common/EmptyState.vue';
 import CommercePageHeading from '../components/common/CommercePageHeading.vue';
 import { computed, ref, watch, onMounted, nextTick } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { Package, Search, ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, ArrowRight, Check, Truck, AlertCircle, CheckCircle2, RefreshCw, X, Copy } from '@lucide/vue';
+import { Search, ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, ArrowRight, Check, Truck, CheckCircle2, RefreshCw, X, Copy } from '@lucide/vue';
 import { orderState, loadOrders, ordersLoading, ordersError, type Order } from '../stores/orders';
 import { products, loading as catalogLoading, loadProducts, error as catalogError, normalizeSearch } from '../stores/catalog';
 import { checkoutDraft, clearCheckoutDraft } from '../stores/checkoutDraft';
@@ -103,8 +104,10 @@ onMounted(()=>{void refreshOrders();if(!products.length&&!catalogLoading.value)v
           <p v-if="ordersLoading&&orderState.orders.length" class="commerce214-stale" role="status">Đang cập nhật trạng thái đơn hàng…</p>
           <p v-if="ordersError&&orderState.orders.length" class="commerce214-stale" role="status">Chưa cập nhật được trạng thái. Đang hiển thị dữ liệu gần nhất. <button type="button" class="purchase-text-link" @click="refreshOrders">Thử lại</button></p>
           <div v-if="ordersLoading&&!orderState.orders.length" class="purchase-panel commerce27-order-skeleton" aria-busy="true"><span class="commerce27-sr-only" role="status">Đang tải đơn hàng…</span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span></div>
-          <div v-else-if="ordersError&&!orderState.orders.length" class="purchase-panel purchase-empty"><AlertCircle :size="35"/><p>{{ordersError}}</p><button class="purchase-btn purchase-btn-outline" @click="refreshOrders">Thử lại</button></div>
-          <div v-else-if="!items.length" class="purchase-panel purchase-empty"><Package :size="45"/><h2>{{orderState.orders.length?'Không tìm thấy đơn hàng':'Bạn chưa có đơn hàng'}}</h2><p>{{orderState.orders.length?'Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.':'Thêm món ngon vào giỏ để bắt đầu.'}}</p><button v-if="orderState.orders.length" class="purchase-btn purchase-btn-outline" @click="status='all';search=''">Xóa bộ lọc</button><RouterLink v-else to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng</RouterLink></div>
+          <EmptyState v-else-if="ordersError&&!orderState.orders.length" class="purchase-panel purchase-empty" variant="error" heading-level="h2" title="Chưa tải được đơn hàng" :message="ordersError" action-label="Thử lại" @action="refreshOrders"/>
+          <EmptyState v-else-if="!items.length" class="purchase-panel purchase-empty" heading-level="h2" :variant="orderState.orders.length?'search':'empty'" :title="orderState.orders.length?'Không tìm thấy đơn hàng':'Bạn chưa có đơn hàng'" :message="orderState.orders.length?'Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.':'Thêm món ngon vào giỏ để bắt đầu.'">
+            <template #actions><button v-if="orderState.orders.length" type="button" class="purchase-btn purchase-btn-outline" @click="status='all';search=''">Xóa bộ lọc</button><RouterLink v-else to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng</RouterLink></template>
+          </EmptyState>
           <template v-else>
 
             <p v-if="catalogError" class="purchase-note">Chưa tải được danh mục. <button class="purchase-text-link" @click="loadProducts">Tải lại sản phẩm</button></p>

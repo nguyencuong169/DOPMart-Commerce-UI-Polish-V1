@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '../components/common/EmptyState.vue';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { ArrowRight, ChevronRight, Clock3, Heart, PackageCheck, ShoppingCart, Truck, Plus, Check, ZoomIn, X, ChevronDown, Info, CheckCircle2 } from '@lucide/vue';
@@ -195,11 +196,12 @@ void loadProducts();void loadCategories();void loadCombos();
           <div class="product-grid pdp211-related-grid"><ProductGrid :items="related" @wish="actions.toggleWish"/></div>
         </section>
       </template>
-      <div v-else class="purchase-empty purchase-panel" role="status">
-        <PackageCheck :size="42" aria-hidden="true"/><h1>{{loadError?'Chưa tải được sản phẩm':'Không tìm thấy sản phẩm'}}</h1>
-        <button v-if="loadError" type="button" class="purchase-btn purchase-btn-outline" @click="loadProduct">Thử lại</button>
-        <RouterLink to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
-      </div>
+      <EmptyState v-else class="purchase-empty purchase-panel" :variant="loadError?'error':'search'" heading-level="h1" :title="loadError?'Chưa tải được sản phẩm':'Không tìm thấy sản phẩm'" :message="loadError?'Kiểm tra kết nối và thử lại.':'Sản phẩm có thể không còn trong danh mục. Hãy khám phá các món khác.'">
+        <template #actions>
+          <button v-if="loadError" type="button" class="purchase-btn purchase-btn-outline" @click="loadProduct">Thử lại</button>
+          <RouterLink to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
+        </template>
+      </EmptyState>
       <DiscoveryShelf v-if="p" :items="recentlyViewed" title="Sản phẩm đã xem gần đây" description="Quay lại các món bạn vừa khám phá." kind="recent" clearable @clear="clearViewed"/>
     </div>
   </main>

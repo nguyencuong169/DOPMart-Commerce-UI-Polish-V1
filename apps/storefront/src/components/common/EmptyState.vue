@@ -1,13 +1,34 @@
 <script setup lang="ts">
-import { PackageOpen, AlertCircle, Search, ArrowRight, RefreshCw } from '@lucide/vue';
-withDefaults(defineProps<{message:string;title?:string;actionLabel?:string;variant?:'empty'|'error'|'search'}>(),{variant:'empty'});
+import { PackageOpen, AlertCircle, Search, ArrowRight, RefreshCw, ShoppingBasket, ShoppingBag, Heart, Ticket } from '@lucide/vue';
+withDefaults(defineProps<{
+  message:string;
+  title?:string;
+  actionLabel?:string;
+  variant?:'empty'|'error'|'search';
+  icon?:'package'|'cart'|'checkout'|'wishlist'|'voucher';
+  headingLevel?:'h1'|'h2'|'h3';
+}>(),{variant:'empty',icon:'package',headingLevel:'h3'});
 const emit=defineEmits<{action:[]}>();
 </script>
 <template>
-  <div class="commerce27-state" :data-state="variant" :role="variant==='error'?'alert':'status'">
-    <span class="commerce27-state-icon" aria-hidden="true"><AlertCircle v-if="variant==='error'" :size="29"/><Search v-else-if="variant==='search'" :size="29"/><PackageOpen v-else :size="29"/></span>
-    <h3 v-if="title">{{title}}</h3>
-    <p>{{message}}</p>
-    <button v-if="actionLabel" type="button" class="purchase-btn purchase-btn-outline" @click="emit('action')"><RefreshCw v-if="variant==='error'" :size="17" aria-hidden="true"/>{{actionLabel}}<ArrowRight v-if="variant!=='error'" :size="17" aria-hidden="true"/></button>
+  <div class="commerce27-state commerce29-state" :data-state="variant">
+    <div class="commerce29-state-copy" :role="variant==='error'?'alert':'status'">
+      <span class="commerce27-state-icon" aria-hidden="true">
+        <AlertCircle v-if="variant==='error'" :size="28"/>
+        <Search v-else-if="variant==='search'" :size="28"/>
+        <ShoppingBasket v-else-if="icon==='cart'" :size="28"/>
+        <ShoppingBag v-else-if="icon==='checkout'" :size="28"/>
+        <Heart v-else-if="icon==='wishlist'" :size="28"/>
+        <Ticket v-else-if="icon==='voucher'" :size="28"/>
+        <PackageOpen v-else :size="28"/>
+      </span>
+      <component :is="headingLevel" v-if="title" class="commerce29-state-title">{{title}}</component>
+      <p>{{message}}</p>
+    </div>
+    <div v-if="actionLabel || $slots.actions" class="commerce29-state-actions">
+      <slot name="actions">
+        <button v-if="actionLabel" type="button" class="purchase-btn purchase-btn-outline" @click="emit('action')"><RefreshCw v-if="variant==='error'" :size="17" aria-hidden="true"/>{{actionLabel}}<ArrowRight v-if="variant!=='error'" :size="17" aria-hidden="true"/></button>
+      </slot>
+    </div>
   </div>
 </template>

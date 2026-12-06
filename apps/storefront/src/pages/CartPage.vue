@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import EmptyState from '../components/common/EmptyState.vue';
 import CommercePageHeading from '../components/common/CommercePageHeading.vue';
 import { computed, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
-import { ArrowLeft, ArrowRight, ShoppingBasket, Trash2, Truck, Ticket, UsersRound, LockKeyhole, AlertCircle, Plus, Check } from '@lucide/vue';
+import { ArrowLeft, ArrowRight, Trash2, Truck, Ticket, UsersRound, LockKeyhole, AlertCircle, Plus, Check } from '@lucide/vue';
 import { actions } from '../runtime/storefront';
 import { products, loadProducts, loading as catalogLoading, error as catalogError } from '../stores/catalog';
 import { discovery } from '../stores/discovery';
@@ -96,11 +97,9 @@ async function removeSelected(){
       <CommercePageHeading kicker="DOP MART · MUA SẮM" title="Giỏ hàng của bạn" :description="enriched.length ? enriched.length+' loại sản phẩm trong giỏ' : 'Chọn món ngon cho giờ nghỉ của bạn.'">
         <template #action><RouterLink to="/products" class="purchase-text-link"><ArrowLeft :size="17" aria-hidden="true"/> Tiếp tục mua sắm</RouterLink></template>
       </CommercePageHeading>
-      <div v-if="!commerce.cart.length" class="purchase-panel purchase-empty">
-        <ShoppingBasket :size="50" aria-hidden="true"/>
-        <h2>Giỏ hàng đang trống</h2><p>Khám phá snack, mì ly, đồ uống và combo tại DOP Mart.</p>
-        <RouterLink to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng <ArrowRight :size="18" aria-hidden="true"/></RouterLink>
-      </div>
+      <EmptyState v-if="!commerce.cart.length" class="purchase-panel purchase-empty" icon="cart" heading-level="h2" title="Giỏ hàng đang trống" message="Khám phá snack, mì ly, đồ uống và combo tại DOP Mart.">
+        <template #actions><RouterLink to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng <ArrowRight :size="18" aria-hidden="true"/></RouterLink></template>
+      </EmptyState>
       <div v-else class="purchase-layout">
         <div class="purchase-column">
           <section v-if="enriched.length" class="purchase-panel cart25-items" aria-label="Sản phẩm trong giỏ hàng">

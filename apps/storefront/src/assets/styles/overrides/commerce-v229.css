@@ -1,0 +1,138 @@
+/* V2.29 — shared visual rhythm. Keep V2.28 palette, hero, merchandising grids and footer positioning. */
+:root {
+  --commerce-body-size:14px;
+  --commerce-caption-size:12px;
+  --commerce-body-leading:1.55;
+  --commerce-panel-heading-size:clamp(18px,1.7vw,22px);
+  --commerce-card-leading:1.4;
+  --commerce-card-title-height:calc(var(--commerce-card-title) * var(--commerce-card-leading) * 2);
+  --commerce-state-height:clamp(224px,25vw,280px);
+}
+
+/* All non-campaign page/section headings share the same scale and descriptive copy. */
+.purchase-page .commerce218-page-heading h1,
+#catalog-view .catalog-heading-group h1,
+#pdp-view .pdp25-info h1 {
+  font-size:var(--commerce-title-size); line-height:1.18; letter-spacing:-.035em;
+}
+#storefront-view.commerce-home .commerce28-shelf-head h2,
+.purchase-page .commerce28-shelf-head h2 {
+  font:750 var(--commerce-section-size)/1.25 var(--font-heading); letter-spacing:-.025em; margin:0;
+}
+.purchase-page .purchase-panel-heading h2,
+.customer26 .customer26-section-heading h2,
+.commerce-login .login-card h2 {
+  font:750 var(--commerce-panel-heading-size)/1.35 var(--font-heading); letter-spacing:-.02em;
+}
+:is(#storefront-view.commerce-home,#deals-view,.purchase-page) .commerce218-section-head .section-eyebrow,
+.commerce218-page-heading p:not(.purchase-kicker),
+.purchase-page .purchase-panel-heading p,
+.customer26 .customer26-section-heading p,
+.commerce28-description,
+.commerce-login .login-description {
+  font-size:var(--commerce-body-size); line-height:var(--commerce-body-leading); color:var(--commerce-muted);
+  overflow-wrap:anywhere;
+}
+.commerce28-shelf-head { gap:8px 14px; margin-bottom:var(--commerce-section-gap); }
+.commerce28-shelf-head > div,.customer26-section-heading > div { min-width:0; }
+.commerce28-shelf-head .purchase-text-link { min-height:var(--commerce-touch); }
+.purchase-page .purchase-column { gap:var(--commerce-section-gap); }
+.purchase-page .purchase-panel-heading,
+.customer26 .customer26-section-heading { margin-bottom:var(--commerce-section-gap); }
+.purchase-page .purchase-panel { min-width:0; }
+
+/* Equal tile geometry at each card width, including while loading or reaching stock limits. */
+.product-card.commerce-product-card {
+  border-radius:var(--commerce-panel-radius); gap:10px;
+}
+.commerce-product-card .product-media,
+.commerce-product-card.commerce-combo-card .product-media {
+  padding:20px 12px 12px; box-sizing:border-box;
+  aspect-ratio:1; overflow:hidden;
+}
+.commerce-product-card .product-img { width:100%; height:100%; object-fit:contain; object-position:center; }
+.commerce-product-card .product-title,
+.commerce-product-card.commerce-combo-card .product-title {
+  font:650 var(--commerce-card-title)/var(--commerce-card-leading) var(--font-body);
+  height:var(--commerce-card-title-height); min-height:var(--commerce-card-title-height); max-height:var(--commerce-card-title-height);
+}
+.commerce-product-card .commerce-card-copy { min-width:0; }
+.commerce-product-card .price-col { min-width:0; }
+.commerce-product-card .price-was { font-size:var(--commerce-caption-size); line-height:1.2; }
+.commerce-product-card .badge { font:700 11px/1.2 var(--font-body); padding:5px 7px; border-radius:6px; }
+.commerce-product-card .wish-btn { border-radius:var(--commerce-control-radius); }
+.commerce-product-card .cart-add-btn:disabled {
+  opacity:1; background:#eeece9; color:#675f55; border-color:#e0ddd8;
+}
+.commerce27-card-skeleton .commerce27-skeleton-copy {
+  box-sizing:border-box; height:var(--commerce-card-title-height); min-height:var(--commerce-card-title-height);
+  max-height:var(--commerce-card-title-height); padding:0 2px;
+}
+.commerce27-card-skeleton .commerce-card-skeleton-footer {
+  grid-template-columns:minmax(0,1fr) 94px; min-height:var(--commerce-touch); gap:6px;
+}
+.commerce27-card-skeleton .commerce-card-skeleton-footer .commerce27-skeleton-button {
+  width:100%; height:var(--commerce-touch); border-radius:var(--commerce-control-radius);
+}
+.commerce-product-card .commerce223-combo-art {
+  padding:0; gap:4px; overflow:hidden;
+}
+.commerce223-combo-art[data-count="1"] { grid-template-columns:minmax(0,1fr); }
+.commerce-product-card .commerce223-combo-art:has(.commerce223-combo-more) { padding-bottom:20px; }
+.commerce-product-card .commerce223-combo-more { left:auto; right:2px; bottom:1px; }
+.commerce-product-card .commerce-card-visual:has(.commerce218-card-status) .commerce223-combo-more {
+  bottom:31px;
+}
+.commerce-product-card .commerce218-card-status { max-width:calc(100% - 12px); line-height:1.2; }
+@container commerce-card (max-width:209px) {
+  .commerce-product-card .product-media,.commerce-product-card.commerce-combo-card .product-media { padding:16px 6px 8px; }
+  .commerce-product-card .badge { font-size:10px; padding:4px 5px; }
+  .commerce27-card-skeleton .commerce-card-skeleton-footer { grid-template-columns:minmax(0,1fr) var(--commerce-touch); }
+}
+@media(max-width:767px) {
+  .product-card.commerce-product-card { gap:8px; border-radius:var(--commerce-panel-radius); }
+  .commerce-product-card .product-media,.commerce-product-card.commerce-combo-card .product-media { padding:16px 6px 8px; }
+  .commerce27-card-skeleton .commerce-card-skeleton-footer { grid-template-columns:minmax(0,1fr) var(--commerce-touch); }
+  .commerce-product-card .price-was { font-size:11px; }
+}
+
+/* One state component for empty carts, search results, wishlist, orders, and failures. */
+.commerce29-state,
+.purchase-page .purchase-empty.commerce29-state {
+  min-height:var(--commerce-state-height); padding:clamp(16px,3vw,32px);
+  gap:16px; background:var(--commerce-paper); border:1px solid var(--commerce-line);
+  border-radius:var(--commerce-panel-radius); box-shadow:none;
+}
+.commerce29-state-copy {
+  display:flex; flex-direction:column; align-items:center; gap:8px; width:100%; min-width:0;
+}
+.commerce29-state .commerce27-state-icon {
+  width:56px; height:56px; border-radius:var(--commerce-panel-radius);
+  background:var(--commerce-neutral); color:var(--commerce-muted); margin:0 0 4px;
+}
+.commerce29-state[data-state=error] .commerce27-state-icon { background:var(--commerce-neutral); color:var(--commerce-action); }
+.commerce29-state .commerce29-state-title {
+  font:750 var(--commerce-panel-heading-size)/1.35 var(--font-heading);
+  letter-spacing:-.02em; margin:0; color:var(--commerce-ink); overflow-wrap:anywhere;
+}
+.commerce29-state p { font-size:var(--commerce-body-size); line-height:var(--commerce-body-leading); margin:0; }
+.commerce29-state-actions {
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; max-width:100%;
+}
+.commerce29-state .commerce29-state-actions .purchase-btn {
+  min-height:var(--commerce-touch); margin:0; white-space:normal; text-align:center; max-width:100%;
+}
+.customer26 .purchase-panel > .commerce29-state { border:0; background:transparent; }
+@media(max-width:359px) {
+  .commerce29-state-actions { width:100%; }
+  .commerce29-state-actions .purchase-btn { width:100%; }
+}
+
+/* Clear keyboard focus without changing header/hero campaign aesthetics or sticky geometry. */
+:is(.commerce-product-card,.commerce29-state,.commerce28-shelf,.commerce-login) :is(a,button,input):focus-visible {
+  outline:2px solid var(--commerce-focus); outline-offset:2px;
+}
+@media(prefers-reduced-motion:reduce) {
+  .commerce-product-card .product-img,.commerce-product-card .wish-btn { transition:none; }
+  .commerce-product-card .product-media:hover img { transform:none; }
+}

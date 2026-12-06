@@ -22,6 +22,7 @@ const inCart=computed(()=>commerce.cart.find(i=>i.id===props.product.id)?.qty??0
 const atLimit=computed(()=>inCart.value>=stockLimit(props.product));
 const waiting=computed(()=>remote&&busy.value);
 const added = ref(false), adding=ref(false);
+const showAdded = computed(()=>added.value&&!soldOut.value&&!atLimit.value);
 const components = computed(()=>comboComponents.value.get(props.product.id)??[]);
 async function addOne(){
   if(adding.value||waiting.value||props.loading||soldOut.value||atLimit.value)return;
@@ -62,12 +63,12 @@ onBeforeUnmount(() => clearTimeout(timer));
     </div>
     <div class="product-bottom">
       <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>
-      <button type="button" class="cart-add-btn" :class="{ added }" :aria-label="'Thêm ' + product.name + ' vào giỏ'"
+      <button type="button" class="cart-add-btn" :class="{ added: showAdded }" :aria-label="'Thêm ' + product.name + ' vào giỏ'"
         :title="soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':'Thêm vào giỏ'" :disabled="soldOut || atLimit || loading || waiting || adding" :aria-busy="adding || undefined" @click="addOne">
         <LoaderCircle v-if="adding" class="commerce214-spinner" :size="19" aria-hidden="true"/>
-        <Check v-else-if="added" :size="17" aria-hidden="true"/>
+        <Check v-else-if="showAdded" :size="17" aria-hidden="true"/>
         <ShoppingCart v-else :size="19" aria-hidden="true"/>
-        <span class="add-caption" aria-live="polite">{{ adding ? 'Đang thêm' : added ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : 'Thêm' }}</span>
+        <span class="add-caption" aria-live="polite">{{ soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : 'Thêm' }}</span>
       </button>
     </div>
   </article>
