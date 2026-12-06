@@ -1002,3 +1002,34 @@ onMounted(load);
   .pos-kpis .receipt-ticket { flex: 0 0 84%; }
 }
 </style>
+<style scoped>
+/* Orders: cap the list panel and let its data region scroll independently. */
+.receipt-ticket--full-height {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 260px;
+  max-height: min(62vh, 680px);
+  overflow: hidden;
+  margin: 0;
+}
+.pos-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: auto;
+}
+.mobile-cards-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 860px) {
+  .receipt-ticket--full-height { max-height: 58vh; min-height: 220px; }
+  .mobile-cards-list { max-height: 100%; }
+}
+</style>
