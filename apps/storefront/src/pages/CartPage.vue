@@ -8,6 +8,8 @@ import { discovery } from '../stores/discovery';
 import { recommendations } from '../utils/recommendations';
 import DiscoveryShelf from '../components/common/DiscoveryShelf.vue';
 import { commerce, checkoutState } from '../stores/commerce';
+import { checkoutDraft } from '../stores/checkoutDraft';
+import { dealsState } from '../stores/deals';
 import * as customer from '../services/customer';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { formatMoney } from '../utils/formatMoney';
@@ -27,6 +29,8 @@ const cartSuggestions=computed(()=>recommendations(products,{mode:enriched.value
 void loadProducts();
 const savings=computed(()=>selected.value.reduce((sum,i)=>sum+Math.max(0,(i.product.oldPrice??i.product.price)-i.product.price)*i.qty,0));
 const selectedCount=computed(()=>selected.value.reduce((sum,i)=>sum+i.qty,0));
+const unselectedCount=computed(()=>enriched.value.filter(i=>!i.checked).length);
+const savedCodes=computed(()=>dealsState.saved.filter(code=>code!==checkoutState.coupon?.code).slice(0,3));
 const allChecked=computed(()=>enriched.value.length>0 && enriched.value.every(i=>i.checked));
 const partlyChecked=computed(()=>selected.value.length>0 && !allChecked.value);
 const unavailable=computed(()=>commerce.cart.filter(i=>!enriched.value.some(x=>x.id===i.id)));
@@ -86,7 +90,7 @@ async function removeSelected(){
               <strong class="cart25-line-total">{{formatMoney(item.lineTotal)}}</strong>
               <button class="cart25-trash" type="button" :aria-label="'Xóa '+item.product.name" :disabled="busy" @click="remove(item.id)"><Trash2 :size="19" aria-hidden="true"/></button>
             </article>
-            <div class="cart25-selection" aria-live="polite">Đã chọn <strong>{{selectedCount}}</strong> sản phẩm <span v-if="!selectedCount">· Chọn sản phẩm để thanh toán</span></div>
+            <div class="cart25-selection" aria-live="polite">Đã chọn <strong>{{selectedCount}}</strong> sản phẩm <span v-if="!selectedCount">· Chọn sản phẩm để thanh toán</span><span v-else-if="unselectedCount">· {{unselectedCount}} loại chưa chọn, vẫn được giữ trong giỏ</span></div>
           </section>
           <section v-if="catalogLoading && unavailable.length" class="purchase-panel" role="status">Đang kiểm tra thông tin sản phẩm…</section>
           <section v-else-if="catalogError && unavailable.length" class="purchase-panel" role="alert">Chưa tải được thông tin sản phẩm. <button class="purchase-text-link" type="button" @click="loadProducts">Thử lại</button></section>
@@ -109,6 +113,12 @@ async function removeSelected(){
             <button type="button" class="purchase-text-link" @click="actions.openCouponModal()"><Ticket :size="20" aria-hidden="true"/>{{checkoutState.coupon?.code || 'Nhập mã ưu đãi'}}</button>
             <button v-if="checkoutState.coupon" type="button" class="purchase-text-link" @click="actions.applyCouponCode('')">Bỏ mã</button>
           </div>
+          <section class="cart215-vouchers" aria-label="Ưu đãi của bạn">
+            <div class="cart215-voucher-heading"><strong><Ticket :size="17" aria-hidden="true"/> Ưu đãi của bạn</strong><RouterLink to="/deals" class="purchase-text-link">Xem ưu đãi</RouterLink></div>
+            <div v-if="savedCodes.length" class="cart215-code-list"><button v-for="code in savedCodes" :key="code" type="button" :aria-pressed="checkoutDraft.voucher===code" :disabled="busy" @click="checkoutDraft.voucher=checkoutDraft.voucher===code?null:code">{{code}}</button></div>
+            <div v-if="checkoutDraft.voucher && checkoutDraft.voucher!==checkoutState.coupon?.code" class="cart215-voucher-note" role="status"><span>Đã chọn {{checkoutDraft.voucher}}. Kiểm tra mã tại thanh toán.</span><button class="purchase-text-link" type="button" @click="checkoutDraft.voucher=null">Bỏ chọn</button></div>
+            <p v-else class="purchase-note">{{savedCodes.length?'Chọn mã đã lưu để kiểm tra tại thanh toán.':'Khám phá và lưu mã ưu đãi cho lần mua này.'}}</p>
+          </section>
           <p v-if="customer.remote && !customer.connected.value" class="purchase-note checkout210-guest"><LockKeyhole :size="17" aria-hidden="true"/> Đăng nhập ở bước tiếp theo. Giỏ hàng của bạn vẫn được giữ lại.</p>
           <p v-if="reviewRequired" class="checkout25-error" role="alert">Vui lòng cập nhật số lượng sản phẩm theo tồn kho trước khi thanh toán.</p>
           <div v-if="enriched.length" class="purchase-action-bar purchase-mobile-rail">

@@ -9,6 +9,7 @@ import { rememberServerOrder } from '../stores/orders';
 import { dealsState } from '../stores/deals';
 import { normalizeVoucher } from '../utils/savedVouchers';
 import { commerce, checkoutState } from '../stores/commerce';
+import { checkoutDraft, saveDeliveryDraft, clearCheckoutDraft } from '../stores/checkoutDraft';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { formatMoney } from '../utils/formatMoney';
 import { needsCartQuantityReview } from '../utils/cartTotals';
@@ -22,9 +23,11 @@ const totals=useCartTotals();
 const selected=computed(()=>totals.value.selectedItems);
 const reviewRequired=computed(()=>selected.value.some(i=>needsCartQuantityReview(commerce.cart.find(x=>x.id===i.id)?.qty??0,i.stock)));
 const selectedCount=computed(()=>selected.value.reduce((sum,i)=>sum+i.qty,0));
-const form=reactive({...checkoutDefaults(),city:'',ward:'',save:false});
+const form=reactive({...checkoutDefaults(),...checkoutDraft.delivery,city:'',ward:'',save:false});
+const deliveryProgress=computed(()=>3-Object.keys(validateDelivery(form)).length);
+watch(()=>[form.name,form.phone,form.street],()=>{if(!customer.remote||customer.connected.value)saveDeliveryDraft(form);},{flush:'sync'});
 const fieldErrors=ref<DeliveryErrors>({});
-const voucher=ref(checkoutState.coupon?.code||'');
+const voucher=ref(checkoutDraft.voucher ?? checkoutState.coupon?.code ?? '');
 const appliedCode=ref(checkoutState.coupon?.code||'');
 const couponBelowMinimum=computed(()=>!customer.remote&&appliedCode.value==='FREESHIP'&&totals.value.subtotal<199000);
 const voucherDirty=computed(()=>normalizeVoucher(voucher.value)!==appliedCode.value);
@@ -56,7 +59,7 @@ async function preview(code=appliedCode.value){
   finally{if(seq===quoteSequence)quoteBusy.value=false;}
 }
 watch(signature,()=>{invalidateQuote();if(customer.remote && selected.value.length)void preview();},{immediate:true});
-watch(voucher,()=>{quoteSequence++;quoteBusy.value=false;quoteFailure.value='';if(customer.remote&&voucherDirty.value)serverQuote.value=null;});
+watch(voucher,()=>{checkoutDraft.voucher=normalizeVoucher(voucher.value);quoteSequence++;quoteBusy.value=false;quoteFailure.value='';if(customer.remote&&voucherDirty.value)serverQuote.value=null;});
 onUnmounted(()=>{quoteSequence++;});
 async function applyVoucher(){
   const code=normalizeVoucher(voucher.value);
@@ -89,7 +92,7 @@ async function submit(){
       productIds:selected.value.map(i=>i.id),code:appliedCode.value||undefined,
     });
     rememberServerOrder(order);
-    key=crypto.randomUUID();serverQuote.value=null;checkoutState.coupon=null;
+    key=crypto.randomUUID();serverQuote.value=null;checkoutState.coupon=null;clearCheckoutDraft();
     actions.showToast('Đã tạo đơn '+order.id);
     // The order is already committed; a cart refresh failure must not offer a duplicate order.
     try{await reloadRemoteCart();}catch{actions.showToast('Đơn hàng đã được tạo. Vui lòng tải lại giỏ hàng.');}
@@ -112,7 +115,7 @@ async function submit(){
       <div v-else class="purchase-layout">
         <form id="checkout-order-form" class="purchase-column" novalidate @submit.prevent="submit">
           <section class="purchase-panel">
-            <div class="purchase-panel-heading checkout25-heading"><MapPin :size="23" aria-hidden="true"/><div><h2>Thông tin giao hàng</h2><p>Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.</p></div></div>
+            <div class="purchase-panel-heading checkout25-heading"><MapPin :size="23" aria-hidden="true"/><div><h2>Thông tin giao hàng</h2><p>Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.</p></div><span class="checkout215-progress" :data-complete="deliveryProgress===3"><Check v-if="deliveryProgress===3" :size="15" aria-hidden="true"/><template v-if="deliveryProgress===3">Đầy đủ</template><template v-else>{{deliveryProgress}}/3 mục</template></span></div>
             <div v-if="savedAddresses.length" class="checkout25-field">
               <label for="checkout-saved">Địa chỉ đã lưu</label>
               <select class="checkout-select" id="checkout-saved" v-model="addressId" :disabled="submitting" @change="chooseAddress"><option value="">Nhập địa chỉ mới</option><option v-for="a in savedAddresses" :key="a.id" :value="a.id">{{a.address}}</option></select>
