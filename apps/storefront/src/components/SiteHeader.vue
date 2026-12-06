@@ -95,9 +95,9 @@ async function navigateSuggestions(event:KeyboardEvent){
       </div>
     </form>
     <div class="header-actions">
-      <button class="icon-btn desktop-only-icon" aria-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="22"/><span class="badge-dot" :class="{show:wishlistCount>0}">{{wishlistCount}}</span></button>
+      <button class="icon-btn desktop-only-icon" aria-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="22"/><span class="badge-dot commerce233-count" :key="wishlistCount" :class="{show:wishlistCount>0}" aria-hidden="true">{{wishlistCount>99?'99+':wishlistCount}}</span></button>
       <button id="hdr-account-btn" class="icon-btn desktop-only-icon" aria-label="Tài khoản" @click="actions.toggleAccountView()"><UserRound :size="22"/></button>
-      <RouterLink id="hdr-cart-btn" to="/cart" class="icon-btn commerce-cart-link" :aria-label="`Giỏ hàng, ${cartCount} sản phẩm`"><ShoppingCart :size="22"/><span class="cart-link-label">Giỏ hàng</span><span class="badge-dot" :class="{show:cartCount>0}">{{cartCount}}</span></RouterLink>
+      <RouterLink id="hdr-cart-btn" to="/cart" class="icon-btn commerce-cart-link" :aria-label="`Giỏ hàng, ${cartCount} sản phẩm`"><ShoppingCart :size="22"/><span class="cart-link-label">Giỏ hàng</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
     </div>
   </div>
 </header>

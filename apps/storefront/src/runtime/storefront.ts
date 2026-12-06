@@ -1,6 +1,6 @@
 import { notify, type FeedbackTone, type FeedbackAction } from '../stores/feedback';
 import { checkoutDraft, clearCheckoutDraft } from '../stores/checkoutDraft';
-import { commerce, checkoutState } from '../stores/commerce';
+import { commerce, checkoutState, wishlistPending } from '../stores/commerce';
 import { catalog, products, loadProducts, resetCatalog } from '../stores/catalog';
 import { auth, load } from '../stores/auth';
 import { orderState } from '../stores/orders';
@@ -85,12 +85,29 @@ async function changeCart(id:string,delta:number){
 async function removeCartItem(id:string){if(customer.remote&&customer.connected.value){await remoteMutation(id,0,true);return;}commerce.cart=commerce.cart.filter(i=>i.id!==id);persist();}
 async function removeSelectedCartItems(){for(const i of [...commerce.cart].filter(i=>i.checked))await removeCartItem(i.id);}
 async function toggleWish(id:string){
-  if(customer.remote){
-    if(!customer.connected.value){switchView('login');return;}
-    if(customer.busy.value)return;customer.busy.value=true;
-    try{await customer.request('/commerce/wishlist/'+encodeURIComponent(id),commerce.wishlist.includes(id)?'DELETE':'PUT');await reloadRemoteWishlist();}
-    catch(e){showToast(String(e),'error');}finally{customer.busy.value=false;}
-  }else{const index=commerce.wishlist.indexOf(id);if(index>=0)commerce.wishlist.splice(index,1);else commerce.wishlist.push(id);persist();}
+  if(wishlistPending.value!==null)return false;
+  if(customer.remote&&!customer.connected.value){switchView('login');return false;}
+  if(customer.remote&&customer.busy.value)return false;
+  wishlistPending.value=id;
+  const wasSaved=commerce.wishlist.includes(id);
+  try{
+    if(customer.remote){
+      customer.busy.value=true;
+      await customer.request('/commerce/wishlist/'+encodeURIComponent(id),wasSaved?'DELETE':'PUT');
+      await reloadRemoteWishlist();
+      if(commerce.wishlist.includes(id)===wasSaved){
+        showToast('Chưa cập nhật được danh sách yêu thích. Vui lòng thử lại.','error');return false;
+      }
+    }else{
+      if(wasSaved)commerce.wishlist.splice(commerce.wishlist.indexOf(id),1);
+      else commerce.wishlist.push(id);
+      persist();
+    }
+    const name=product(id)?.name??'Sản phẩm';
+    showToast(wasSaved?'Đã bỏ '+name+' khỏi yêu thích':'Đã lưu '+name+' vào yêu thích','success',wasSaved?null:'wishlist');
+    return true;
+  }catch(e){showToast(String(e),'error');return false;}
+  finally{wishlistPending.value=null;if(customer.remote)customer.busy.value=false;}
 }
 function toggleDrawer(open:boolean){setDrawerOpen(open);}
 function scrollToSection(id:string){if(id==='top')window.scrollTo({top:0,behavior:'smooth'});else document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}

@@ -3,7 +3,8 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Heart, ShoppingCart, Check, LoaderCircle } from '@lucide/vue';
 import type { Product } from '../types';
-import { commerce } from '../stores/commerce';
+import { commerce, wishlistPending } from '../stores/commerce';
+import { useTransientConfirmation } from '../composables/useTransientConfirmation';
 import { actions } from '../runtime/storefront';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import { busy, remote } from '../services/customer';
@@ -21,26 +22,23 @@ const discount = computed(() => discountPercent(props.product.price, props.produ
 const inCart=computed(()=>commerce.cart.find(i=>i.id===props.product.id)?.qty??0);
 const atLimit=computed(()=>inCart.value>=stockLimit(props.product));
 const waiting=computed(()=>remote&&busy.value);
-const added = ref(false), adding=ref(false);
-const showAdded = computed(()=>added.value&&!soldOut.value&&!atLimit.value);
+const adding=ref(false);
+const {confirmed:showAdded,confirm,clear}=useTransientConfirmation();
+const wishing=computed(()=>wishlistPending.value===props.product.id);
+let alive=true;
+watch(()=>props.product.id,clear);
 const components = computed(()=>comboComponents.value.get(props.product.id)??[]);
 async function addOne(){
   if(adding.value||waiting.value||props.loading||soldOut.value||atLimit.value)return;
-  adding.value=true;
-  try{await actions.addToCart(props.product.id,1);}finally{adding.value=false;}
+  const id=props.product.id;clear();adding.value=true;
+  try{if(await actions.addToCart(id,1)&&alive&&props.product.id===id)confirm();}
+  finally{adding.value=false;}
 }
-let timer: ReturnType<typeof setTimeout> | undefined;
-watch(() => commerce.cart.find(i => i.id === props.product.id)?.qty || 0, (qty, previous) => {
-  if (qty <= previous) return;
-  added.value = true;
-  clearTimeout(timer);
-  timer = setTimeout(() => (added.value = false), 1000);
-});
-onBeforeUnmount(() => clearTimeout(timer));
+onBeforeUnmount(()=>{alive=false;});
 </script>
 
 <template>
-  <article class="product-card commerce-product-card" :class="{ loading, 'commerce-combo-card':product.category==='combo' }" :aria-busy="loading || adding || undefined">
+  <article class="product-card commerce-product-card" :class="{ loading, 'commerce-combo-card':product.category==='combo' }" :aria-busy="loading || adding || wishing || undefined">
       <div class="commerce-card-visual">
         <RouterLink class="product-media" :to="{name:'pdp',query:{id:product.id}}" :aria-label="'Xem ' + product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">
           <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
@@ -52,8 +50,8 @@ onBeforeUnmount(() => clearTimeout(timer));
         <span v-else-if="product.isNew" class="badge badge-new">Mới</span>
         <span v-else-if="product.isFeatured" class="badge badge-hot">Nổi bật</span>
         <button type="button" class="wish-btn" :class="{ active: favorite }" :aria-pressed="favorite"
-          :aria-label="'Yêu thích ' + product.name" :disabled="loading || waiting" @click="emit('wish', product.id)">
-          <Heart :size="19" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
+          :aria-label="'Yêu thích ' + product.name" :disabled="loading || waiting || wishlistPending!==null" :aria-busy="wishing || undefined" @click="emit('wish', product.id)">
+          <LoaderCircle v-if="wishing" class="commerce214-spinner" :size="19" aria-hidden="true"/><Heart v-else :size="19" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
         </button>
       </div>
       <span v-if="soldOut || atLimit || inCart" class="commerce218-card-status" :data-sold-out="soldOut" :data-in-cart="!soldOut&&!atLimit&&inCart>0">{{soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':inCart+' trong giỏ'}}</span>
@@ -68,7 +66,7 @@ onBeforeUnmount(() => clearTimeout(timer));
         <LoaderCircle v-if="adding" class="commerce214-spinner" :size="19" aria-hidden="true"/>
         <Check v-else-if="showAdded" :size="17" aria-hidden="true"/>
         <ShoppingCart v-else :size="19" aria-hidden="true"/>
-        <span class="add-caption" aria-live="polite">{{ soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : 'Thêm' }}</span>
+        <span class="add-caption" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : 'Thêm' }}</span>
       </button>
     </div>
   </article>

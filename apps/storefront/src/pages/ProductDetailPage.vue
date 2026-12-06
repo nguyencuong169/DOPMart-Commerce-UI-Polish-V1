@@ -2,10 +2,11 @@
 import EmptyState from '../components/common/EmptyState.vue';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { ArrowRight, ChevronRight, Clock3, Heart, PackageCheck, ShoppingCart, Truck, Plus, Check, ZoomIn, X, ChevronDown, Info, CheckCircle2 } from '@lucide/vue';
+import { ArrowRight, ChevronRight, Clock3, Heart, PackageCheck, ShoppingCart, Truck, Plus, Check, ZoomIn, X, ChevronDown, Info, CheckCircle2, LoaderCircle } from '@lucide/vue';
 import * as customer from '../services/customer';
 import { actions } from '../runtime/storefront';
-import { commerce } from '../stores/commerce';
+import { commerce, wishlistPending } from '../stores/commerce';
+import { useTransientConfirmation } from '../composables/useTransientConfirmation';
 import { products, categories, loadProducts, loadCategories, comboComposition, loadCombos } from '../stores/catalog';
 import { catalogService } from '../services/catalog';
 import ComboArtwork from '../components/common/ComboArtwork.vue';
@@ -25,7 +26,10 @@ import type { Product } from '../types';
 const route=useRoute();
 const currentProduct = ref<Product | null>(null);
 const p = computed(() => currentProduct.value);
-const loading = ref(true), loadError=ref(false), qty=ref(1), pending=ref(false), added=ref(false);
+const loading = ref(true), loadError=ref(false), qty=ref(1), pending=ref(false);
+const pendingAction=ref<'add'|'buy'|'bundle'|null>(null);
+const {confirmed:added,confirm,clear:clearAdded}=useTransientConfirmation();
+const wishing=computed(()=>wishlistPending.value===p.value?.id);
 const activeTab=ref<'details'|'reviews'>('details');
 const cat=computed(()=> categories.find(c=>c.id===p.value?.category));
 const favorite=computed(()=> !!p.value && commerce.wishlist.includes(p.value.id));
@@ -59,7 +63,7 @@ let requestId=0;
 async function loadProduct(){
   const seq=++requestId;
   loading.value=true;loadError.value=false;currentProduct.value=null;
-  closeZoom();qty.value=0;added.value=false;activeTab.value='details';selectedPairId.value='';
+  closeZoom();qty.value=0;clearAdded();activeTab.value='details';selectedPairId.value='';
   const id=typeof route.query.id==='string'?route.query.id:'';
   if(!id){loading.value=false;return;}
   try {
@@ -79,28 +83,28 @@ async function loadProduct(){
 watch(()=>route.query.id,loadProduct,{immediate:true});
 onBeforeUnmount(()=>{requestId++;closeZoom();});
 watch(maxQty,max=>{qty.value=max?Math.max(1,Math.min(qty.value,max)):0;});
-watch(qty,()=>{added.value=false;});
+watch(qty,()=>{clearAdded();});
 async function addProduct(buy=false){
   const product=p.value, intent=plan.value, seq=requestId;
   if(!product||busy.value||(buy?!intent.canBuy:!intent.canAdd))return;
-  pending.value=true;
+  pending.value=true;pendingAction.value=buy?'buy':'add';clearAdded();
   try {
     if(intent.addQuantity>0&&!await actions.addToCart(product.id,intent.addQuantity))return;
     if(seq!==requestId)return; // Do not redirect a customer who navigated to another item.
     if(buy){actions.selectOnlyCartItem(product.id);actions.proceedToCheckout();}
-    else added.value=true;
-  } finally {pending.value=false;}
+    else confirm();
+  } finally {pending.value=false;pendingAction.value=null;}
 }
 async function addBundle(){
   const product=p.value, other=companion.value;
   if(!product||!other||busy.value||!bundle.value.canAdd)return;
-  pending.value=true;
+  pending.value=true;pendingAction.value='bundle';
   try{
     if(await actions.addToCart(product.id,1)){
       if(await actions.addToCart(other.id,1))actions.showToast('Đã thêm cả hai sản phẩm vào giỏ','success');
       else actions.showToast('Đã thêm '+product.name+'; sản phẩm mua cùng chưa được thêm. Vui lòng kiểm tra giỏ hàng.','info');
     }
-  }finally{pending.value=false;}
+  }finally{pending.value=false;pendingAction.value=null;}
 }
 void loadProducts();void loadCategories();void loadCombos();
 </script>
@@ -142,9 +146,9 @@ void loadProducts();void loadCategories();void loadCombos();
             <div v-if="plan.canAdd" class="pdp25-subtotal" aria-live="polite"><span>Tạm tính · {{plan.addQuantity}} sản phẩm</span><strong>{{formatMoney(plan.addSubtotal)}}</strong></div>
             <p v-if="inCart && plan.canBuy" class="pdp211-buy-note">Mua ngay sẽ thanh toán {{plan.checkoutQuantity}} sản phẩm này · {{formatMoney(plan.checkoutSubtotal)}} (chưa gồm giao hàng).</p>
             <div class="pdp25-actions purchase-mobile-rail"><div class="pdp211-mobile-price"><span>{{!plan.canBuy?(soldOut?'Hết hàng':'Kiểm tra giỏ hàng'):inCart?'Mua ngay · '+plan.checkoutQuantity+' món':'Tạm tính · '+plan.addQuantity+' món'}}</span><strong>{{plan.canBuy?formatMoney(plan.checkoutSubtotal):'—'}}</strong></div>
-              <button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy || !maxQty" @click="addProduct()"><Check v-if="added" :size="19" aria-hidden="true"/><ShoppingCart v-else :size="19" aria-hidden="true"/>{{added?'Đã thêm':'Thêm vào giỏ'}}</button>
-              <button type="button" class="purchase-btn purchase-btn-primary" :disabled="busy || !plan.canBuy" @click="addProduct(true)">Mua ngay <ArrowRight :size="18" aria-hidden="true"/></button>
-              <button type="button" class="purchase-btn pdp25-favorite" :aria-pressed="favorite" :aria-label="'Yêu thích '+p.name" :disabled="busy" @click="actions.toggleWish(p.id)"><Heart :size="21" :fill="favorite?'currentColor':'none'" aria-hidden="true"/></button>
+              <button type="button" class="purchase-btn purchase-btn-outline" :class="{'commerce233-confirmed':added}" :disabled="busy || !maxQty" :aria-busy="pendingAction==='add' || undefined" @click="addProduct()"><LoaderCircle v-if="pendingAction==='add'" class="commerce214-spinner" :size="19" aria-hidden="true"/><Check v-else-if="added" :size="19" aria-hidden="true"/><ShoppingCart v-else :size="19" aria-hidden="true"/>{{pendingAction==='add'?'Đang thêm':added?'Đã thêm':'Thêm vào giỏ'}}</button>
+              <button type="button" class="purchase-btn purchase-btn-primary" :disabled="busy || !plan.canBuy" :aria-busy="pendingAction==='buy' || undefined" @click="addProduct(true)">{{pendingAction==='buy'?'Đang xử lý':'Mua ngay'}} <LoaderCircle v-if="pendingAction==='buy'" class="commerce214-spinner" :size="18" aria-hidden="true"/><ArrowRight v-else :size="18" aria-hidden="true"/></button>
+              <button type="button" class="purchase-btn pdp25-favorite" :aria-pressed="favorite" :aria-label="'Yêu thích '+p.name" :disabled="busy || wishlistPending!==null" :aria-busy="wishing || undefined" @click="actions.toggleWish(p.id)"><LoaderCircle v-if="wishing" class="commerce214-spinner" :size="21" aria-hidden="true"/><Heart v-else :size="21" :fill="favorite?'currentColor':'none'" aria-hidden="true"/></button>
             </div>
             <div class="pdp25-benefits">
               <div><Truck :size="22" aria-hidden="true"/><span><strong>Giao tận văn phòng</strong><small>Phí giao hàng tại thanh toán</small></span></div>
@@ -175,7 +179,7 @@ void loadProducts();void loadCategories();void loadCombos();
                 </label><RouterLink :to="{name:'pdp',query:{id:option.id}}" class="pdp211-pair-link" :aria-label="'Xem '+option.name"><ChevronRight :size="18"/></RouterLink>
               </div>
             </div>
-            <div class="pdp211-bundle-summary"><span>Tổng 2 sản phẩm</span><strong>{{formatMoney(bundle.subtotal)}}</strong><p>Giá bán hiện tại · mỗi loại 1 sản phẩm</p><p v-if="!bundle.canAdd" class="pdp211-pair-warning">Kiểm tra số lượng trong giỏ hoặc chọn món khác.</p><button type="button" :disabled="busy || !bundle.canAdd" class="purchase-btn purchase-btn-primary" @click="addBundle">Thêm cả hai <Plus :size="16" aria-hidden="true"/></button><RouterLink to="/cart" class="purchase-text-link">Xem giỏ hàng <ArrowRight :size="15"/></RouterLink></div>
+            <div class="pdp211-bundle-summary"><span>Tổng 2 sản phẩm</span><strong>{{formatMoney(bundle.subtotal)}}</strong><p>Giá bán hiện tại · mỗi loại 1 sản phẩm</p><p v-if="!bundle.canAdd" class="pdp211-pair-warning">Kiểm tra số lượng trong giỏ hoặc chọn món khác.</p><button type="button" :disabled="busy || !bundle.canAdd" class="purchase-btn purchase-btn-primary" :aria-busy="pendingAction==='bundle' || undefined" @click="addBundle">{{pendingAction==='bundle'?'Đang thêm':'Thêm cả hai'}} <LoaderCircle v-if="pendingAction==='bundle'" class="commerce214-spinner" :size="16" aria-hidden="true"/><Plus v-else :size="16" aria-hidden="true"/></button><RouterLink to="/cart" class="purchase-text-link">Xem giỏ hàng <ArrowRight :size="15"/></RouterLink></div>
           </div>
         </section>
 

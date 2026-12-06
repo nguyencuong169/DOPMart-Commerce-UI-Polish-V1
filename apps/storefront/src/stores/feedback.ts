@@ -1,12 +1,26 @@
 import { reactive } from 'vue';
 export type FeedbackTone='success'|'error'|'info';
-export type FeedbackAction='cart';
+export type FeedbackAction='cart'|'wishlist';
 export const feedback=reactive<{message:string;tone:FeedbackTone;visible:boolean;sequence:number;action:FeedbackAction|null}>({message:'',tone:'info',visible:false,sequence:0,action:null});
 let timeout:ReturnType<typeof setTimeout>|undefined;
-export function dismissFeedback(){clearTimeout(timeout);feedback.visible=false;feedback.action=null;}
-export function pauseFeedback(){clearTimeout(timeout);}
-export function resumeFeedback(){clearTimeout(timeout);if(feedback.visible)timeout=setTimeout(dismissFeedback,feedback.action?8000:feedback.tone==='error'?6000:4200);}
+let remaining=0,deadline=0;
+const pausedReasons=new Set<string>();
+function stopClock(){
+  if(timeout!==undefined){clearTimeout(timeout);timeout=undefined;remaining=Math.max(0,deadline-Date.now());}
+}
+export function dismissFeedback(){
+  stopClock();remaining=0;feedback.visible=false;feedback.action=null;
+}
+function startClock(){
+  if(!feedback.visible||pausedReasons.size||timeout!==undefined)return;
+  deadline=Date.now()+remaining;
+  timeout=setTimeout(()=>{timeout=undefined;dismissFeedback();},remaining);
+}
+/** Multiple independent reasons may overlap (keyboard focus, hover, hidden tab). */
+export function pauseFeedback(reason='interaction'){pausedReasons.add(reason);stopClock();}
+export function resumeFeedback(reason='interaction'){pausedReasons.delete(reason);startClock();}
 export function notify(message:string,tone:FeedbackTone='info',action:FeedbackAction|null=null){
+  stopClock();remaining=action?8000:tone==='error'?6000:4200;
   Object.assign(feedback,{message,tone,action,visible:true,sequence:feedback.sequence+1});
-  resumeFeedback();
+  startClock();
 }

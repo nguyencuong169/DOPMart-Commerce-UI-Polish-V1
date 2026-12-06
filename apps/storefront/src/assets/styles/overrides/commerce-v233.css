@@ -1,0 +1,42 @@
+/* V2.33 — responsive, confirmed interaction states; no campaign changes. */
+.commerce-product-card .cart-add-btn[aria-busy=true],
+#pdp-view .purchase-btn[aria-busy=true] {
+  cursor:progress;
+}
+.commerce-product-card .cart-add-btn[aria-busy=true] {
+  background:var(--commerce-action);color:#fff;border-color:var(--commerce-action);
+}
+.commerce-product-card .wish-btn[aria-busy=true],
+#pdp-view .pdp25-favorite[aria-busy=true] {
+  color:var(--commerce-action);background:var(--commerce-paper);cursor:progress;
+}
+#pdp-view .purchase-btn.commerce233-confirmed,
+.commerce-product-card .cart-add-btn.added:disabled {
+  background:var(--commerce-success-bg);color:var(--commerce-success);border-color:#bdddc8;
+}
+#pdp-view .pdp25-actions .purchase-btn-primary[aria-busy=true],
+#pdp-view .pdp211-bundle-summary .purchase-btn-primary[aria-busy=true] {
+  background:var(--commerce-action);color:#fff;border-color:var(--commerce-action);
+}
+#pdp-view .purchase-btn svg,.commerce-product-card .cart-add-btn svg {flex-shrink:0;}
+.commerce233-feedback {display:contents;}
+.commerce27-toast.toast-msg:not(.show) {visibility:hidden;}
+.commerce27-toast.toast-msg.show {visibility:visible;}
+.commerce27-toast .commerce27-toast-content {flex:1;min-width:0;}
+.commerce27-toast .commerce27-toast-content span {overflow-wrap:anywhere;}
+.commerce27-toast :is(button,a):focus-visible {outline:2px solid #fff;outline-offset:2px;}
+@media(max-width:359px) {
+  .commerce27-toast.toast-msg.show {gap:8px;padding:9px;max-width:calc(100vw - 20px);}
+  .commerce-product-card .cart-add-btn[aria-busy=true] .add-caption {font-size:10px;}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .commerce233-count.show {animation:commerce233-count-in 240ms var(--ease-out) both;}
+  #pdp-view .commerce233-confirmed svg,
+  #pdp-view .pdp25-favorite[aria-pressed=true]:not([aria-busy=true]) svg {animation:commerce233-confirm-in 210ms var(--ease-out) both;}
+  @keyframes commerce233-count-in {0%{scale:.8;} 65%{scale:1.12;} 100%{scale:1;}}
+  @keyframes commerce233-confirm-in {from{scale:.82;}to{scale:1;}}
+}
+@media(prefers-reduced-motion:reduce) {
+  .commerce27-toast.toast-msg {transition:none;}
+  .commerce233-count.show {animation:none;}
+}
