@@ -1,80 +1,22 @@
 <script setup lang="ts">
-import { actions } from "../runtime/storefront";
-const { scrollToSection, switchView, toggleDrawer } = actions;
+import { RouterLink, useRoute } from 'vue-router';
+import { actions } from '../runtime/storefront';
+const route=useRoute();
+const links=[
+  {to:'/',label:'Trang chủ',names:['storefront']},
+  {to:'/products',label:'Sản phẩm',names:['catalog','pdp']},
+  {to:'/deals',label:'Ưu đãi & Khuyến mãi',names:['deals']},
+  {to:'/orders',label:'Đơn hàng của tôi',names:['orders']},
+  {to:'/account',label:'Tài khoản của tôi',names:['account']},
+  {to:'/login',label:'Đăng nhập tài khoản',names:['login']},
+];
 </script>
 <template>
   <aside aria-label="Menu di động" class="mobile-drawer" id="mobile-drawer">
-    <div
-      style="
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding-bottom: 12px;
-        border-bottom: 1px solid var(--border-hairline);
-      "
-    >
-      <span class="brand-logo">
-        <span class="brand-dop">DOP</span>
-        <span class="brand-mart">Mart</span>
-      </span>
-      <button class="modal-close" @click="toggleDrawer(false)">×</button>
+    <div class="drawer213-heading">
+      <RouterLink class="brand-logo" to="/" @click="actions.toggleDrawer(false)"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span></RouterLink>
+      <button type="button" aria-label="Đóng menu" class="modal-close" @click="actions.toggleDrawer(false)">×</button>
     </div>
-    <a
-      class="drawer-link"
-      href="#top"
-      @click.prevent="
-        toggleDrawer(false);
-        switchView('storefront');
-        scrollToSection('top');
-      "
-      >Trang chủ <span>→</span></a
-    >
-    <a
-      class="drawer-link"
-      href="#products"
-      @click.prevent="
-        toggleDrawer(false);
-        switchView('catalog');
-      "
-      >Sản phẩm <span>→</span></a
-    >
-    <a
-      class="drawer-link"
-      href="#deals"
-      @click.prevent="
-        toggleDrawer(false);
-        switchView('deals');
-      "
-      style="color: var(--primary)"
-      >Ưu đãi &amp; Khuyến mãi <span>→</span></a
-    >
-    <a
-      class="drawer-link"
-      href="#orders"
-      @click.prevent="
-        toggleDrawer(false);
-        switchView('orders');
-      "
-      >Đơn hàng của tôi <span>→</span></a
-    >
-    <a
-      class="drawer-link"
-      href="#account"
-      @click.prevent="
-        toggleDrawer(false);
-        switchView('account', 'overview');
-      "
-      >Tài khoản của tôi <span>→</span></a
-    >
-    <a
-      class="drawer-link"
-      href="#login"
-      @click.prevent="
-        toggleDrawer(false);
-        switchView('login');
-      "
-      style="color: var(--primary)"
-      >Đăng nhập tài khoản <span>→</span></a
-    >
+    <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="drawer-link" :aria-current="link.names.includes(String(route.name))?'page':undefined" @click="actions.toggleDrawer(false);if(link.to==='/'&&route.name==='storefront')actions.scrollToSection('top')">{{link.label}} <span aria-hidden="true">→</span></RouterLink>
   </aside>
 </template>

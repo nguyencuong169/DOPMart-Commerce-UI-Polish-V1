@@ -163,28 +163,31 @@ function count(id: string) {
               <label>Thương hiệu <select v-model="catalog.brand" @change="syncFilters"><option value="">Tất cả</option><option v-for="b in brands" :key="b" :value="b">{{b}}</option></select></label>
               <label>Khoảng giá <select v-model.number="catalog.maxPrice" @change="syncFilters"><option :value="0">Mọi mức giá</option><option :value="15000">Đến 15.000đ</option><option :value="30000">Đến 30.000đ</option><option :value="50000">Đến 50.000đ</option></select></label>
               <label v-if="products.some(p=>p.inventory)" class="stock-filter"><input type="checkbox" v-model="catalog.inStock" @change="syncFilters"/> Còn hàng</label>
-              <button v-if="activeFilterCount" class="inline-link catalog-reset-filters" @click="clearExtraFilters">Xóa bộ lọc</button>
+              <button :class="{'catalog213-hidden-reset':!activeFilterCount}" :disabled="!activeFilterCount" class="inline-link catalog-reset-filters" @click="clearExtraFilters">Xóa bộ lọc</button>
             </div>
-          <div v-if="activeChips.length" class="catalog29-active" aria-label="Bộ lọc đang áp dụng">
+          <div class="catalog213-filter-slot"><div v-if="activeChips.length" class="catalog29-active" aria-label="Bộ lọc đang áp dụng">
             <span class="catalog29-active-label">Đang lọc</span>
             <button v-for="chip in activeChips" :key="chip.key" type="button" class="catalog29-chip" :aria-label="'Bỏ lọc '+chip.label" @click="navigate(chip.reset)"><span>{{chip.label}}</span><X :size="14" aria-hidden="true"/></button>
             <button type="button" class="catalog29-clear" @click="clearFilters">Xóa tất cả</button>
+          </div>
+          <p v-else class="catalog213-filter-idle">Đang xem toàn bộ sản phẩm</p>
           </div>
           <div v-if="cartCount" class="catalog29-basket" aria-label="Giỏ hàng hiện tại">
             <span class="catalog29-basket-icon"><ShoppingCart :size="20" aria-hidden="true"/></span>
             <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount}} món trong giỏ</strong><span v-if="cartPricesKnown">Tạm tính {{formatMoney(cartSubtotal)}}</span></div>
             <RouterLink class="catalog29-basket-link" to="/cart">Xem giỏ <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
           </div>
-          <div v-if="loading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>
+          <div class="catalog213-results"><div v-if="loading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>
           <EmptyState v-else-if="error" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
-          <template v-else-if="filtered.length"
-            ><div class="product-grid">
+          <div v-else-if="filtered.length" class="product-grid">
               <ProductGrid
                 :items="pageItems"
                 @wish="actions.toggleWish"
               />
             </div>
-            <nav v-if="totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">
+            <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác." action-label="Xem toàn bộ sản phẩm" @action="clearFilters"/>
+          </div>
+          <div class="catalog213-pagination"><nav v-if="!loading&&!error&&filtered.length&&totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">
               <span class="catalog-page-summary"
                 >{{ start }}–{{ end }} / {{ filtered.length }}</span
               >
@@ -208,9 +211,7 @@ function count(id: string) {
                   ›
                 </button>
               </div>
-            </nav></template
-          >
-          <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác." action-label="Xem toàn bộ sản phẩm" @action="clearFilters"/>
+            </nav></div>
         </div>
       </div>
     </div>

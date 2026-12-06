@@ -48,7 +48,7 @@ onMounted(loadHome);
       </section>
     </template>
     <div class="container commerce28-home-recent"><DiscoveryShelf :items="recent" title="Sản phẩm đã xem gần đây" description="Tiếp tục khám phá các món bạn đã xem trong phiên này." kind="recent" clearable @clear="clearViewed"/></div>
-    <section id="about-dop" class="commerce-about container" aria-labelledby="about-heading">
+    <div class="container commerce213-about-wrap"><section id="about-dop" class="commerce-about" aria-labelledby="about-heading">
       <div class="about-message">
         <p class="about-eyebrow">DOP MART · FOR OFFICE, FOR YOU</p>
         <h2 id="about-heading">Ở nhà có vợ.<br/>Ở công ty có DOP.</h2>
@@ -61,6 +61,6 @@ onMounted(loadHome);
         <div><Clock3 aria-hidden="true"/><h3>Giờ phục vụ</h3><p>8:30 – 17:30.</p></div>
         <div><HeartHandshake aria-hidden="true"/><h3>Mua sắm tiện lợi</h3><p>Chọn món, thêm vào giỏ, đặt hàng.</p></div>
       </div>
-    </section>
+    </section></div>
   </main>
 </template>
