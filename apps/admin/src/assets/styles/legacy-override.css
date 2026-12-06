@@ -97,3 +97,177 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
   .pos-route-frame { gap: 12px; }
   .pos-route-frame > .panel { padding: 12px; }
 }
+
+
+/* Shared POS page kit for secondary admin screens (Reports, Inventory, Categories). */
+.pos-route-frame .pos-simple-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+.pos-route-frame .pos-simple-page .pos-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.pos-route-frame .pos-section-title {
+  margin: 0;
+  color: var(--text-ink);
+  font-size: var(--fs-lg);
+  line-height: 1.3;
+  font-weight: 800;
+}
+.pos-route-frame .pos-section-subtitle {
+  margin: 5px 0 0;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+.pos-route-frame .pos-data-panel { min-width: 0; overflow: hidden; }
+.pos-route-frame .pos-data-panel > .panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px dashed var(--line-bright);
+}
+.pos-route-frame .pos-data-panel > .panel-head h2 {
+  margin: 0;
+  color: var(--text-ink);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+.pos-route-frame .pos-data-panel > .panel-head p {
+  margin: 5px 0 0;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+.pos-route-frame .pos-simple-page .pos-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  max-height: min(58vh, 560px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: auto;
+  scrollbar-color: var(--line-bright) var(--surface-pos);
+}
+.pos-route-frame .pos-simple-page .pos-table-wrap::-webkit-scrollbar { width: 10px; height: 10px; }
+.pos-route-frame .pos-simple-page .pos-table-wrap::-webkit-scrollbar-thumb {
+  background: var(--line-bright);
+  border: 2px solid var(--surface-pos);
+  border-radius: 8px;
+}
+.pos-route-frame .pos-simple-page .pos-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.pos-route-frame .pos-simple-page .pos-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-pos);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-align: left;
+  white-space: nowrap;
+}
+.pos-route-frame .pos-simple-page .pos-table th,
+.pos-route-frame .pos-simple-page .pos-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line-crisp);
+}
+.pos-route-frame .pos-simple-page .pos-table td {
+  color: var(--text-sub);
+  font-size: var(--fs-xs);
+  vertical-align: middle;
+}
+.pos-route-frame .pos-simple-page .pos-table tbody tr:last-child td { border-bottom: 0; }
+.pos-route-frame .pos-simple-page .pos-table tbody tr:hover td { background: rgba(255,255,255,.025); }
+.pos-route-frame .pos-empty-cell {
+  padding: 26px 16px !important;
+  text-align: center;
+  color: var(--text-dim) !important;
+}
+.pos-route-frame .pos-admin-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 18px;
+}
+.pos-route-frame .pos-admin-form--categories { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pos-route-frame .pos-admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  color: var(--text-sub);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.pos-route-frame .pos-admin-field > span { color: var(--text-dim); }
+.pos-route-frame .pos-admin-field input,
+.pos-route-frame .pos-admin-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-bright);
+  border-radius: 8px;
+  padding: 9px 11px;
+  background: var(--surface-pos);
+  color: var(--text-ink);
+  font: inherit;
+  outline: none;
+}
+.pos-route-frame .pos-admin-field input:focus,
+.pos-route-frame .pos-admin-field select:focus {
+  border-color: var(--neon);
+  box-shadow: 0 0 0 2px var(--neon-soft);
+}
+.pos-route-frame .pos-admin-field input:read-only { opacity: .7; cursor: not-allowed; }
+.pos-route-frame .pos-admin-form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.pos-route-frame .pos-admin-form-actions p { margin: 0; color: var(--text-dim); font-size: var(--fs-xs); }
+.pos-route-frame .pos-inline-status { color: var(--neon) !important; }
+.pos-route-frame .pos-stock-in { color: var(--neon) !important; font-weight: 800; }
+.pos-route-frame .pos-stock-out { color: var(--coral) !important; font-weight: 800; }
+@media (max-width: 860px) {
+  .pos-route-frame .pos-simple-page { gap: 14px; }
+  .pos-route-frame .pos-data-panel > .panel-head { padding: 14px; }
+  .pos-route-frame .pos-admin-form,
+  .pos-route-frame .pos-admin-form--categories { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; }
+  .pos-route-frame .pos-simple-page .pos-table-wrap { max-height: 54vh; }
+}
+@media (max-width: 560px) {
+  .pos-route-frame .pos-simple-page { gap: 12px; }
+  .pos-route-frame .pos-simple-page .pos-head-row { align-items: flex-start; }
+  .pos-route-frame .pos-section-title { font-size: var(--fs-md); }
+  .pos-route-frame .pos-data-panel > .panel-head { padding: 12px; }
+  .pos-route-frame .pos-admin-form,
+  .pos-route-frame .pos-admin-form--categories {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    gap: 12px;
+  }
+  .pos-route-frame .pos-admin-form-actions { align-items: stretch; }
+  .pos-route-frame .pos-admin-form-actions > button { flex: 1 1 auto; }
+  .pos-route-frame .pos-simple-page .pos-table-wrap { max-height: 50vh; }
+}
