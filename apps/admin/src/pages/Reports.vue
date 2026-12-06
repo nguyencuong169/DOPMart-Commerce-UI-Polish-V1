@@ -37,7 +37,7 @@ function download() {
         <h2 class="pos-section-title">Báo cáo tồn kho</h2>
         <p class="pos-section-subtitle">Giá trị tồn kho theo giá bán, không phải doanh thu.</p>
       </div>
-      <button class="pos-action-primary" type="button" @click="download">Xuất CSV</button>
+      <button class="pos-btn pos-btn--neon" type="button" @click="download">Xuất CSV</button>
     </div>
 
     <PosError tone="coral" />
