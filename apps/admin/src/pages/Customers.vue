@@ -998,3 +998,51 @@ onUnmounted(() => {
   margin: 4px 0;
 }
 </style>
+
+<style scoped>
+/* Customers: remove the page-level clipping and constrain only the member grid. */
+.pos-page-wrap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  padding-bottom: 0;
+  gap: 14px;
+}
+.pos-page-wrap > .pos-kpis { margin: 0; }
+.pos-page-wrap > .pos-alert-bar { margin: 0; }
+.pos-page-wrap > .receipt-ticket--full-height {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 260px;
+  max-height: min(62vh, 680px);
+  overflow: hidden;
+  margin: 0;
+}
+.pos-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: auto;
+}
+.mobile-cards-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 860px) {
+  .pos-page-wrap { gap: 12px; }
+  .pos-page-wrap > .receipt-ticket--full-height {
+    max-height: 58vh;
+    min-height: 220px;
+  }
+}
+</style>
