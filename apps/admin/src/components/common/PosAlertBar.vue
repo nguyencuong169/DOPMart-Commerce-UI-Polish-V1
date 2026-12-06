@@ -41,6 +41,7 @@ withDefaults(
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.45;
+  margin-bottom: 4px;
 }
 .pos-alert-bar--coral {
   background: rgba(255, 107, 87, 0.11);

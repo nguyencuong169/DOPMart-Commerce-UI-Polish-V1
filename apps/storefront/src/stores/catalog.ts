@@ -10,6 +10,7 @@ import type { Product } from '../types';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
 
 export const products = reactive<Product[]>([]);
+export const combos = reactive<any[]>([]);
 export const categories = reactive<{id:string;name:string}[]>(CATEGORIES.map(c=>({...c})));
 export const loading = ref(false);
 export const error = ref<string | null>(null);
@@ -45,7 +46,8 @@ export function resetCatalog() {
 // Keep a short-lived catalog snapshot across routes; never duplicate in-flight reads.
 const productGate=createRequestGate(()=>catalogService.list(),15_000);
 const categoryGate=createRequestGate(()=>request<{id:string;name:string}[]>('/categories'),60_000);
-let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined;
+const comboGate=createRequestGate(()=>request<any[]>('/combos'),30_000);
+let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined, comboTask:Promise<void>|undefined;
 export function loadProducts():Promise<void> {
   if(productTask)return productTask;
   if(productGate.fresh()&&!error.value)return Promise.resolve();
@@ -62,9 +64,16 @@ export function loadCategories():Promise<void> {
   categoryTask=categoryGate.get().then(data=>{categories.splice(0,categories.length,...data);}).catch(e=>{console.error('loadCategories',e);}).finally(()=>{categoryTask=undefined;});
   return categoryTask;
 }
+export function loadCombos():Promise<void> {
+  if(!remote||comboGate.fresh())return Promise.resolve();
+  if(comboTask)return comboTask;
+  comboTask=comboGate.get().then(data=>{combos.splice(0,combos.length,...(data||[]));}).catch(e=>{console.error('loadCombos',e);}).finally(()=>{comboTask=undefined;});
+  return comboTask;
+}
 
 export const useCatalogStore = defineStore('catalog', () => ({
   products,
+  combos,
   categories,
   catalog,
   filtered,
@@ -75,5 +84,6 @@ export const useCatalogStore = defineStore('catalog', () => ({
   error,
   loadProducts,
   loadCategories,
+  loadCombos,
   resetCatalog,
 }));

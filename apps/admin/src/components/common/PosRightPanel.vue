@@ -138,4 +138,11 @@ const emit = defineEmits<{
   padding: 16px 20px;
   border-top: 1.5px dashed var(--line-crisp);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-right-panel {
+    transition-duration: 0.08s !important;
+    transition-delay: 0s !important;
+  }
+}
 </style>

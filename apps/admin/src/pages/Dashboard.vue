@@ -1,9 +1,10 @@
 ﻿<script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
-import { useRoute, RouterLink } from "vue-router";
-import { adminRequest, staff } from "../auth";
+import { useRouter } from "vue-router";
+import { adminRequest } from "../auth";
 import { useAdmin } from "../store";
 import { money } from "../domain";
+import { useToast } from "../composables/useToast";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import PosButton from "../components/common/PosButton.vue";
 import PosError from "../components/common/PosError.vue";
@@ -13,6 +14,7 @@ import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
+import PosStockInModal from "../components/common/PosStockInModal.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { ProductSkuItem } from "../types/admin";
 import colaBottleImg from "../assets/products/cola-bottle.webp";
@@ -79,8 +81,9 @@ function getOrderProductItems(
     .map((name) => ({ name, img: getProductImageSrc(name) }));
 }
 
-const route = useRoute();
 const catalog = useAdmin();
+const router = useRouter();
+const { showToast } = useToast();
 
 const stats = ref<{
   products: number;
@@ -112,6 +115,44 @@ const realStatusToDashboard: Record<string, OrderStatus> = {
 
 const activeTab = ref<string>("all");
 
+const stockInModalOpen = ref<boolean>(false);
+const preselectProductId = ref<string>("");
+
+const selectedOrder = ref<RealOrder | null>(null);
+const detailPanelOpen = ref(false);
+
+function openOrderDetail(o: { id: string }) {
+  const real = realOrders.value.find((r) => r.id === o.id) || null;
+  if (real) {
+    selectedOrder.value = real;
+    detailPanelOpen.value = true;
+    showToast("Đang mở chi tiết đơn hàng...", "neon", 1800);
+  }
+}
+
+function closeOrderDetail() {
+  detailPanelOpen.value = false;
+  selectedOrder.value = null;
+}
+
+function openReport(kpi: string) {
+  if (kpi === "Doanh thu") {
+    router.push("/reports");
+    showToast("Báo cáo doanh thu hôm nay", "neon", 1800);
+  } else if (kpi === "Đơn hàng") {
+    router.push("/orders");
+    showToast("Báo cáo đơn hàng mới", "sky", 1800);
+  } else {
+    router.push("/inventory");
+    showToast("Báo cáo tồn kho thấp", "amber", 1800);
+  }
+}
+
+function openStockInModal(productId?: string) {
+  preselectProductId.value = productId ?? "";
+  stockInModalOpen.value = true;
+}
+
 const barHover = ref<{
   day: string;
   val: string;
@@ -125,9 +166,6 @@ const kpiLowVal = computed(
 );
 const kpiOutVal = computed(
   () => catalog.products.filter((p) => p.stock === 0).length,
-);
-const totalStockValue = computed(() =>
-  catalog.products.reduce((n, p) => n + p.stock * p.price, 0),
 );
 const urgentSkuCount = computed(() => kpiLowVal.value + kpiOutVal.value);
 
@@ -143,9 +181,32 @@ const periodLabels = ref<Record<PeriodKey, string>>({
 
 const periods: PeriodKey[] = ["today", "week", "month"];
 
+const periodFlash = ref(false);
+let periodFlashTimer: ReturnType<typeof setTimeout> | null = null;
+
 function setPeriod(period: string): void {
   activePeriod.value = period as PeriodKey;
+  periodFlash.value = true;
+  if (periodFlashTimer) clearTimeout(periodFlashTimer);
+  periodFlashTimer = setTimeout(() => {
+    periodFlash.value = false;
+  }, 700);
 }
+
+const periodOrders = computed(() =>
+  realOrders.value.filter((o) => {
+    const key = o.createdAt.slice(0, 10);
+    const now = new Date();
+    if (activePeriod.value === "today") {
+      return key === now.toISOString().slice(0, 10);
+    }
+    if (activePeriod.value === "week") {
+      const d = new Date(key + "T00:00:00").getTime();
+      return now.getTime() - d < 7 * 86400000;
+    }
+    return o.createdAt.slice(0, 7) === now.toISOString().slice(0, 7);
+  }),
+);
 
 // Provide header actions for AdminShell
 provideHeaderActions([
@@ -159,7 +220,7 @@ provideHeaderActions([
     type: "button",
     label: `+ Nhập kho ${urgentSkuCount.value} mã`,
     variant: "primary",
-    onClick: () => {},
+    onClick: () => openStockInModal(),
   },
 ]);
 
@@ -194,13 +255,6 @@ const revenueToday = computed(
   () => stats.value?.completedOrderRevenue ?? 12450000,
 );
 const ordersToday = computed(() => stats.value?.orders ?? 86);
-const revenueDelta = computed(() => "▲ +18%");
-const ordersDelta = computed(() => "▲ +12%");
-const stockDelta = computed(() =>
-  urgentSkuCount.value > 0
-    ? `Cần nhập ${urgentSkuCount.value} mã`
-    : "Tồn kho ổn định",
-);
 
 function formatVnd(amount: number): string {
   return money(amount);
@@ -242,7 +296,7 @@ function setTab(tab: string) {
 // Bar chart data from real orders grouped by day (7 days)
 const barDays = computed(() => {
   const byDay = new Map<string, { total: number; count: number }>();
-  realOrders.value.forEach((o) => {
+  periodOrders.value.forEach((o) => {
     const key = o.createdAt.slice(0, 10);
     if (!byDay.has(key)) byDay.set(key, { total: 0, count: 0 });
     const e = byDay.get(key)!;
@@ -314,7 +368,7 @@ const donutSegs = computed(() => {
 });
 
 const allRealOrders = computed(() =>
-  realOrders.value.map((o) => {
+  periodOrders.value.map((o) => {
     const status = realStatusToDashboard[o.status] || "wait";
     const prodNames = o.items
       .map((i) => {
@@ -339,15 +393,20 @@ const filteredOrders = computed(() => {
   return list.filter((o) => o.status === activeTab.value).slice(0, 5);
 });
 
+function productName(productId: string): string {
+  const p = catalog.products.find((pp) => pp.id === productId);
+  return p ? p.name : productId;
+}
+
+function mappedOrderStatus(o: RealOrder): OrderStatus {
+  return realStatusToDashboard[o.status] || "wait";
+}
+
 const lowStockProducts = computed(() =>
   catalog.products
-    .filter((p) => p.stock < 10 && p.stock > 0)
+    .filter((p) => p.stock < 10)
     .sort((a, b) => a.stock - b.stock)
     .slice(0, 6),
-);
-
-const outStockProducts = computed(() =>
-  catalog.products.filter((p) => p.stock === 0).slice(0, 6),
 );
 
 type OrderStatus = "done" | "go" | "wait";
@@ -386,6 +445,9 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
             },
             { label: 'Lập phiếu nhập', tone: 'ghost' },
           ]"
+          @click="(btn) => {
+            if (btn.label === 'Lập phiếu nhập') openStockInModal();
+          }"
         />
       </template>
     </PosAlertBar>
@@ -404,7 +466,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           tone: 'neon',
           hint: 'Chi tiết ›',
         }"
-        @click="null"
+        @click="openReport('Doanh thu')"
       />
       <KpiTicketCard
         :item="{
@@ -418,7 +480,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           tone: 'sky',
           hint: 'Chi tiết ›',
         }"
-        @click="null"
+        @click="openReport('Đơn hàng')"
       />
       <KpiTicketCard
         :item="{
@@ -432,15 +494,15 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           tone: 'amber',
           hint: 'Xem kho ›',
         }"
-        @click="null"
+        @click="openReport('Tồn kho')"
       />
     </section>
 
     <!-- HÀNG 2: BIỂU ĐỒ DOANH THU 7 NGÀY & TỶ TRỌNG DANH MỤC -->
     <section class="pos-bento-2">
-      <div class="receipt-ticket">
-        <PosPanelHead
-          title="[DOANH_THU_7_NGAY]"
+        <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
+          <PosPanelHead
+            title="[DOANH_THU_7_NGAY]"
           subtitle="Rê chuột hoặc chạm từng cột để xem chi tiết ngày"
           :tagLabel="`CN • ${barDays[0]?.val || '14.900.000đ'}`"
           tagTone="neon"
@@ -500,8 +562,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
             stroke-dasharray="4 3"
           />
 
-          <g
-                      <g
+                       <g
             v-for="(b, i) in barDays"
             :key="b.key"
             class="bar-col-group"
@@ -510,6 +571,9 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
             :data-val="b.val"
             :data-bills="b.bills"
             :data-note="b.note"
+            :tabindex="0"
+            @focus="setBarHover(b.day, b.val, b.bills, b.note)"
+            @blur="clearBarHover"
             @mouseenter="setBarHover(b.day, b.val, b.bills, b.note)"
             @mouseleave="clearBarHover"
           >
@@ -542,9 +606,9 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
       </div>
 
       <!-- TỶ TRỌNG DANH MỤC -->
-      <div class="receipt-ticket">
-        <PosPanelHead
-          title="[TY_TRONG_DANH_MUC]"
+        <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
+          <PosPanelHead
+            title="[TY_TRONG_DANH_MUC]"
           subtitle="Biểu đồ 2/3 trái • Giải thích 1/3 phải"
           :tagLabel="`ĐỒ UỐNG • ${donutSegs[0]?.pct || '32%'}`"
           tagTone="neon"
@@ -581,10 +645,13 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                   :stroke="s.color"
                   stroke-width="20"
                   :stroke-dasharray="s.dash.toFixed(1) + ' ' + s.gap.toFixed(1)"
-                  :stroke-dashoffset="s.offset.toFixed(1)"
-                  @mouseenter="setDonutHover(s.cat, s.pct)"
-                  @mouseleave="clearDonutHover"
-                />
+                   :stroke-dashoffset="s.offset.toFixed(1)"
+                   :tabindex="0"
+                   @focus="setDonutHover(s.cat, s.pct)"
+                   @blur="clearDonutHover"
+                   @mouseenter="setDonutHover(s.cat, s.pct)"
+                   @mouseleave="clearDonutHover"
+                 />
               </g>
             </svg>
 
@@ -664,6 +731,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 :key="o.id"
                 :data-status="o.status"
                 class="mono"
+                @click="openOrderDetail(o)"
               >
                 <td
                   style="
@@ -714,7 +782,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                   />
                 </td>
                 <td style="white-space: nowrap">
-                  <button type="button" class="act-btn" @click="null">
+                  <button type="button" class="act-btn" @click.stop="openOrderDetail(o)">
                     Xem ›
                   </button>
                 </td>
@@ -733,7 +801,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         />
 
         <div v-if="lowStockProducts.length > 0" class="stock-list">
-          <div v-for="p in lowStockProducts" :key="p.id" class="stock-row">
+          <div v-for="p in lowStockProducts" :key="p.id" class="stock-row" @click="openStockInModal(p.id)">
             <div class="stock-main">
               <div class="stock-top">
                 <b>{{ p.name }}</b>
@@ -769,32 +837,118 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
       </div>
     </section>
 
-    <!-- Mobile cards list (hidden on desktop) -->
-    <div class="mobile-cards-list" v-if="false">
-      <div class="m-order-card">
-        <div class="m-order-top">
-          <span class="mono" style="font-weight: 800; color: var(--text-ink)"
-            >#DM1082</span
+    <div
+      v-if="detailPanelOpen"
+      class="pos-drawer-backdrop"
+      @click.self="closeOrderDetail"
+    >
+      <div
+        class="pos-drawer-panel"
+        :class="`pos-drawer--${selectedOrder ? statusTone[mappedOrderStatus(selectedOrder)] || 'neon' : 'neon'}`"
+      >
+        <div class="pos-drawer-head">
+          <h3 class="pos-drawer-head-title">
+            BIÊN LAI 80MM // {{ selectedOrder?.id || '' }}
+          </h3>
+          <button
+            type="button"
+            class="act-btn"
+            @click="closeOrderDetail"
+            aria-label="Đóng"
           >
-          <span class="tag-pos tag-pos--neon">Đã giao</span>
+            ✕
+          </button>
         </div>
-        <div>
-          <div style="font-weight: 700; color: var(--text-ink)">
-            Coca-Cola, Lay's
-          </div>
-          <div style="color: var(--text-dim); font-size: var(--fs-xs)">
-            Minh Anh • 33.000đ
+        <div class="pos-drawer-body">
+          <div v-if="selectedOrder" class="receipt-80mm">
+            <div class="r80-store-head">
+              <div class="r80-logo-badge">DOP&nbsp;MART&nbsp;SYSTEM</div>
+              <div
+                style="font-size: 10px; color: #334155; font-weight: 700"
+              >
+                QUẦY POS_01 • 128 NGUYỄN TRÃI
+              </div>
+            </div>
+            <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
+            <div
+              class="r80-status-stamp"
+              :class="
+                'r80-status-stamp--' +
+                  (mappedOrderStatus(selectedOrder) as any)
+              "
+            >
+              <span>TRẠNG THÁI BILL</span>
+              <span>
+                {{
+                  statusLabelMap[mappedOrderStatus(selectedOrder)] ||
+                    selectedOrder.status
+                }}
+              </span>
+            </div>
+            <div class="r80-meta-grid">
+              <div class="r80-meta-row">
+                <span>Số hóa đơn:</span
+              ><b>{{ selectedOrder.id }}</b>
+              </div>
+              <div class="r80-meta-row">
+                <span>Khách hàng:</span
+              ><b>{{ selectedOrder.recipient }}</b>
+              </div>
+              <div class="r80-meta-row">
+                <span>Tổng tiền:</span
+              ><b>
+                {{ selectedOrder.total.toLocaleString("vi-VN") }}đ
+              </b>
+              </div>
+            </div>
+            <div
+              v-for="i in selectedOrder.items"
+              class="r80-item"
+              :key="`item-${i.productId}`"
+            >
+              <span>{{ productName(i.productId) }} (×{{ i.quantity }})</span>
+              <b>
+                {{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ
+              </b>
+            </div>
+            <div class="r80-grand-total">
+              <span>TỔNG CỘNG</span>
+              <span>
+                {{ selectedOrder.total.toLocaleString("vi-VN") }}đ
+              </span>
+            </div>
+            <div class="r80-foot-note">
+              <span
+                style="font-size: 10px; color: #475569; font-weight: 700"
+              >
+                Đã thanh toán &amp; hoàn tất hóa đơn
+              </span>
+              <span>★ SMALL MONEY - BIG HAPPY ★</span>
+            </div>
           </div>
         </div>
-        <div class="m-order-foot">
-          <span style="color: var(--text-sub); font-size: var(--fs-xs)"
-            >Đã giao</span
+        <div class="pos-drawer-foot">
+          <button type="button" class="pos-btn" @click="closeOrderDetail">
+            Đóng
+          </button>
+          <button
+            type="button"
+            class="pos-btn pos-btn--neon"
+            @click="closeOrderDetail"
           >
-          <button type="button" class="act-btn">Xem ›</button>
+            In bill 80mm
+          </button>
         </div>
       </div>
     </div>
-</template>
+
+    <PosStockInModal
+      :is-open="stockInModalOpen"
+      :preselect-product-id="preselectProductId"
+      @update:is-open="stockInModalOpen = $event"
+      @submitted="async () => { await catalog.load(); }"
+    />
+  </template>
 
 <style scoped>
 .pos-kpis {
@@ -802,13 +956,15 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
+  margin-bottom: 4px;
 }
 
 .pos-bento-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 4px;
   width: 100%;
+  margin-bottom: 4px;
 }
 
 .panel-head {
@@ -922,6 +1078,11 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   transition:
     stroke-width 0.16s ease,
     opacity 0.16s ease;
+}
+
+.donut-ring-svg circle.seg:focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: 2px;
 }
 
 .donut-center-readout {
@@ -1082,7 +1243,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 .prod-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 
@@ -1297,6 +1458,252 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   height: 7px;
   border-radius: 50%;
   background: var(--neon);
+}
+
+/* ---- Order detail drawer ---- */
+.pos-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 6, 9, 0.78);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.pos-drawer-panel {
+  width: 100%;
+  max-width: 440px;
+  height: 100%;
+  background: var(--surface-pos);
+  border-top: 1.5px dashed var(--line-neon);
+  border-bottom: 1.5px dashed var(--line-neon);
+  border-right: 1.5px dashed var(--line-neon);
+  border-left: 4px solid var(--neon);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  animation: posDrawerIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-left-color 0.18s ease;
+}
+
+.pos-drawer--amber { border-left-color: var(--amber); }
+.pos-drawer--coral { border-left-color: var(--coral); }
+.pos-drawer--sky { border-left-color: var(--sky); }
+
+@keyframes posDrawerIn {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.pos-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1.5px dashed var(--line-crisp);
+}
+
+.pos-drawer-head-title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  color: var(--neon);
+}
+
+.pos-drawer-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pos-drawer-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 14px;
+  margin-top: 16px;
+  border-top: 1.5px dashed var(--line-crisp);
+}
+
+.receipt-80mm {
+  position: relative;
+  background: #f8fafc;
+  color: #0f172a;
+  padding: 22px 18px 24px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  border-left: 1px solid #cbd5e1;
+  border-right: 1px solid #cbd5e1;
+  margin-top: 10px;
+}
+
+.receipt-80mm::before,
+.receipt-80mm::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  height: 7px;
+  background-size: 12px 7px;
+  background-repeat: repeat-x;
+}
+
+.receipt-80mm::before {
+  top: -7px;
+  background-image:
+    linear-gradient(135deg, transparent 50%, #f8fafc 50%),
+    linear-gradient(225deg, transparent 50%, #f8fafc 50%);
+  background-position: 0 0, 6px 0;
+}
+
+.receipt-80mm::after {
+  bottom: -7px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #f8fafc 50%),
+    linear-gradient(315deg, transparent 50%, #f8fafc 50%);
+  background-position: 0 0, 6px 0;
+}
+
+.r80-store-head {
+  text-align: center;
+  padding-bottom: 12px;
+  border-bottom: 1.5px dashed #64748b;
+}
+
+.r80-logo-badge {
+  display: inline-block;
+  background: #0f172a;
+  color: #4ade80;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  padding: 3px 10px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+
+.r80-title {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #090c10;
+  margin: 12px 0 8px;
+}
+
+.r80-meta-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 0 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed #94a3b8;
+  font-size: 11px;
+  color: #1e293b;
+}
+
+.r80-meta-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.r80-status-stamp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 8px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border: 1.5px dashed currentColor;
+}
+
+.r80-status-stamp--wait {
+  color: #92400e;
+  background: rgba(251, 191, 36, 0.16);
+}
+
+.r80-status-stamp--go {
+  color: #075985;
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.r80-status-stamp--done {
+  color: #166534;
+  background: rgba(74, 222, 128, 0.18);
+}
+
+.r80-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px dotted #cbd5e1;
+}
+
+.r80-grand-total {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  margin: 10px 0 12px;
+  border-top: 1.5px solid #0f172a;
+  border-bottom: 1.5px solid #0f172a;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.r80-foot-note {
+  text-align: center;
+  padding-top: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* ---- Time-limited period-change feedback ---- */
+.period-flash {
+  animation: periodFlash 0.6s ease;
+}
+
+@keyframes periodFlash {
+  0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.4); }
+  40% { box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.22); }
+  100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+}
+
+@media (max-width: 860px) {
+  .pos-drawer-backdrop {
+    align-items: flex-end;
+  }
+  .pos-drawer-panel {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 88vh;
+    border-left-width: 1.5px;
+    border-left-style: dashed;
+    border-top: 4px solid var(--neon);
+    border-radius: 16px 16px 0 0;
+    padding-bottom: calc(20px + var(--safe-bottom));
+    animation: posDrawerInMobile 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes posDrawerInMobile {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
 }
 
 /* Mobile breakpoints */

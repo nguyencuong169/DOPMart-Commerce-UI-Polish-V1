@@ -1,5 +1,5 @@
 import { randomBytes, scryptSync, timingSafeEqual, createHmac, createHash } from 'node:crypto';
-export const roles = ['SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER','WAREHOUSE_STAFF','SALES_STAFF'] as const;
+export const roles = ['SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER','WAREHOUSE_STAFF','SALES_STAFF','STAFF'] as const;
 export const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
 export const randomToken=()=>randomBytes(32).toString('base64url');
 export function hashPassword(password:string){const salt=randomBytes(16).toString('hex');return salt+':'+scryptSync(password,salt,64).toString('hex');}

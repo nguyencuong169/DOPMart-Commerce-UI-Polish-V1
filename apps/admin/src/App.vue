@@ -13,6 +13,7 @@ const pageSubtitle = computed(() => {
   const subtitles: Record<string, string> = {
     '/orders': 'Duyệt đơn giao nhanh & in biên lai tại POS_01 (80MM)',
     '/products': 'Quản lý sản phẩm & tồn kho tại quầy',
+    '/combos': 'Bộ combo & gói món đã thiết lập sẵn',
     '/customers': 'Danh sách khách hàng & lịch sử mua hàng',
     '/reports': 'Báo cáo doanh thu & hiệu suất bán hàng',
     '/': 'Tổng quan hoạt động trạm POS hôm nay',
@@ -23,6 +24,7 @@ const pageSubtitle = computed(() => {
 const navItems = [
   { key: '/', label: 'Tổng quan', to: '/' },
   { key: '/products', label: 'Sản phẩm & Kho', to: '/products' },
+  { key: '/combos', label: 'Combo', to: '/combos' },
   { key: '/orders', label: 'Đơn hàng', to: '/orders' },
   { key: '/customers', label: 'Khách hàng', to: '/customers' },
   { key: '/reports', label: 'Báo cáo', to: '/reports' },

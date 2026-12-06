@@ -49,7 +49,7 @@ onUnmounted(() => {
     class="pos-modal-backdrop"
     @click="props.isOpen ? emit('update:isOpen', false) : null"
   >
-    <div class="pos-modal-box" :style="{ width: props.width }">
+    <div class="pos-modal-box" :style="{ width: props.width }" @click.stop>
       <div class="pos-modal-head">
         <h3 class="pos-modal-head-title">{{ props.title }}</h3>
         <button

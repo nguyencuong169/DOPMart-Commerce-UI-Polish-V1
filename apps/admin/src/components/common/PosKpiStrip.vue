@@ -27,5 +27,6 @@ const emit = defineEmits<{
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
+  margin-bottom: 4px;
 }
 </style>

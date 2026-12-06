@@ -163,17 +163,24 @@ const navItems = computed(() => [
     to: "/promotions",
     badge: urgentCount.value,
   },
+  { key: "/promotions", label: "Promotions", to: "/promotions" },
   { key: "/reports", label: "Báo cáo", to: "/reports" },
 ]);
 
-// ── Mock data (mirrors DOP_Combo.html design system) ──
-const posProductsCatalog = ref([
-  { sku: "SKU-PIE-12", name: "Choco Pie 12 cái", category: "Bánh kẹo", retailPrice: 42000, costPrice: 29000, stock: 12, unit: "hộp" },
-  { sku: "SKU-LAYS-52", name: "Lay's Classic 52g", category: "Snack", retailPrice: 15000, costPrice: 10000, stock: 24, unit: "gói" },
-  { sku: "SKU-C2-455", name: "Trà Ô Long C2 455ml", category: "Đồ uống", retailPrice: 12000, costPrice: 7500, stock: 18, unit: "chai" },
-  { sku: "SKU-HAOHAO-LY", name: "Mì ly Hảo Hảo Tôm Chua Cay", category: "Mì & ăn liền", retailPrice: 12000, costPrice: 8000, stock: 30, unit: "ly" },
-  { sku: "SKU-COKE-330", name: "Lon Coca-Cola 330ml", category: "Đồ uống", retailPrice: 18000, costPrice: 12500, stock: 28, unit: "lon" },
-]);
+// ── Combo builder dùng catalog sản phẩm thật từ API ──
+const posProductsCatalog = computed(() =>
+  catalog.products
+    .filter((p) => p.active && p.category !== "combo")
+    .map((p) => ({
+      sku: p.id,
+      name: p.name,
+      category: p.category,
+      retailPrice: p.price,
+      costPrice: p.price,
+      stock: p.stock,
+      unit: p.unit || "món",
+    })),
+);
 
 const categorySummaryMap = ref({
   "Đồ uống": { skuCount: 2, minRetail: 12000, totalStock: 46, note: "Nhóm bán chạy nhất (34% doanh thu)" },
@@ -395,6 +402,22 @@ const comboData = ref<Combo[]>([
     savedToday: 90000,
     allowStackPromo: false,
     status: "scheduled",
+  },
+  {
+    code: "CMB-BHC-KC",
+    name: "Combo Bò Húc & Coca-Cola",
+    items: [
+      { sku: "SKU-REDBULL-250", qty: 1 },
+      { sku: "SKU-COCACOLA-330", qty: 1 },
+    ],
+    comboPrice: 20400,
+    startDate: "06/12/2026",
+    endDate: "31/12/2026",
+    dailyHours: "08:30 – 17:30",
+    soldToday: 0,
+    savedToday: 0,
+    allowStackPromo: false,
+    status: "active",
   },
 ]);
 
@@ -732,32 +755,27 @@ function openCreateComboPanel() {
     <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;">
       <div class="pos-field">
         <label>Mã Combo</label>
-        <input type="text" class="pos-input mono" id="newComboCode" value="CMB-TRUA-04">
+        <input type="text" class="pos-input mono" id="newComboCode" value="CMB-MOI-01">
       </div>
       <div class="pos-field">
         <label>Tên gói Combo</label>
-        <input type="text" class="pos-input" id="newComboName" value="Combo Ăn Trưa Nhanh POS">
-      </div>
-    </div>
-    <div class="pos-field">
-      <label>Chọn nhóm sản phẩm &amp; số lượng trong Combo</label>
-      <div class="combo-builder-list" id="comboBuilderList">
-        ${posProductsCatalog.value.map((prod, idx) => `
-          <div class="combo-builder-row">
-            <input type="checkbox" class="cb-sku-check" data-sku="${prod.sku}" ${idx === 2 || idx === 3 ? "checked" : ""} onchange="window.__refreshComboPreview && window.__refreshComboPreview()">
-            <div>
-              <div style="font-weight:700;color:var(--text-ink);">${prod.name}</div>
-              <div class="mono" style="font-size:var(--fs-2xs);color:var(--text-dim);">${formatVnd(prod.retailPrice)}/${prod.unit} • Tồn: ${prod.stock}</div>
-            </div>
-            <input type="number" class="combo-qty-input cb-sku-qty" data-sku="${prod.sku}" value="1" min="1" max="20" oninput="window.__refreshComboPreview && window.__refreshComboPreview()">
-          </div>
-        `).join("")}
+        <input type="text" class="pos-input" id="newComboName" value="Combo Mới">
       </div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <div class="pos-field">
-        <label>Giá bán trọn gói Combo (đ)</label>
-        <input type="number" class="pos-input mono" id="newComboPrice" value="20000" oninput="window.__refreshComboPreview && window.__refreshComboPreview()">
+        <label>Tổng giá trị sản phẩm (đ)</label>
+        <input type="number" class="pos-input mono" id="newComboTotal" readonly> <!-- auto -->
+      </div>
+      <div class="pos-field">
+        <label>Giảm giá (%)</label>
+        <input type="number" class="pos-input mono" id="newComboPct" value="15" min="0" max="100" oninput="window.__refreshComboPreview && window.__refreshComboPreview()"> <!-- auto compute post price -->
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div class="pos-field">
+        <label>Giá bán Combo (đ) — tự tính: Tổng × (1 - %/100)</label>
+        <input type="number" class="pos-input mono" id="newComboPrice" readonly> <!-- auto -->
       </div>
       <div class="pos-field">
         <label>Khung giờ Available trong ngày</label>
@@ -774,6 +792,28 @@ function openCreateComboPanel() {
         <input type="text" class="pos-input mono" id="newComboEnd" value="31/12/2026">
       </div>
     </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <div class="pos-field">
+        <label>Số lượng giới hạn (set)</label>
+        <input type="number" class="pos-input mono" id="newComboQuantity" value="9999" min="0">
+      </div>
+      <div class="pos-field">
+        <label>Số lượng sản phẩm đầu tiên</label>
+        <input type="number" class="pos-input mono" id="newComboQty1" value="1" min="1" max="20">
+      </div>
+    </div>
+    <div class="combo-builder-list" id="comboBuilderList">
+      ${posProductsCatalog.value.map((prod, idx) => `
+        <div class="combo-builder-row">
+          <input type="checkbox" class="cb-sku-check" data-sku="${prod.sku}" ${idx < 3 ? "checked" : ""} onchange="window.__refreshComboPreview && window.__refreshComboPreview()">
+          <div>
+            <div style="font-weight:700;color:var(--text-ink);">${prod.name}</div>
+            <div class="mono" style="font-size:var(--fs-2xs);color:var(--text-dim);">${formatVnd(prod.retailPrice)}/${prod.unit} • Tồn: ${prod.stock}</div>
+          </div>
+          <input type="number" class="combo-qty-input cb-sku-qty" data-sku="${prod.sku}" value="1" min="1" max="20" oninput="window.__refreshComboPreview && window.__refreshComboPreview()">
+        </div>
+      `).join("")}
+    </div>
     <div class="sku-logic-box" id="comboBuilderPreview"></div>
   `;
   drawerFoot.value = `
@@ -787,22 +827,30 @@ function openCreateComboPanel() {
     const box = document.getElementById("comboBuilderPreview");
     if (!box) return;
     const items: { sku: string; qty: number }[] = [];
+    let totalRetail = 0;
     document.querySelectorAll("#comboBuilderList .cb-sku-check").forEach((chk) => {
       if ((chk as HTMLInputElement).checked) {
         const sku = chk.getAttribute("data-sku")!;
         const qtyEl = document.querySelector(`.cb-sku-qty[data-sku="${sku}"]`) as HTMLInputElement | null;
-      const qty = Math.max(1, parseInt((qtyEl?.value || ""), 10) || 1);
+        const qty = Math.max(1, parseInt((qtyEl?.value || ""), 10) || 1);
         items.push({ sku, qty });
+        const prod = posProductsCatalog.value.find((p) => p.sku === sku);
+        if (prod) totalRetail += prod.retailPrice * qty;
       }
     });
-    const comboPrice = Math.max(0, parseInt(((document.getElementById("newComboPrice") as HTMLInputElement)?.value || ""), 10) || 0);
+    // Compute discount % and post price
+    const discountPct = Math.min(99, parseInt(((document.getElementById("newComboPct") as HTMLInputElement)?.value || ""), 10) || 15);
+    const postPrice = Math.max(1, Math.round(totalRetail * (1 - discountPct / 100)));
+    ((document.getElementById("newComboTotal") as HTMLInputElement) || {}).value = formatVnd(totalRetail);
+    ((document.getElementById("newComboPrice") as HTMLInputElement) || {}).value = formatVnd(postPrice);
+
     if (items.length < 2) {
       box.className = "sku-logic-box warn";
       box.innerHTML = `<div><b>⚠ CHỌN TỐI THIỂU 2 SẢN PHẨM:</b> Gói Combo cần ít nhất 2 SKU để tính phân bổ giảm giá.</div>`;
       return;
     }
-    const calc = evaluateComboBreakdown({ items, comboPrice } as Combo);
-    const isLoss = calc.comboPrice - (calc.itemsResolved?.reduce((s, l) => s + l.lineCost, 0) || 0) < 0;
+    const calc = evaluateComboBreakdown({ items, comboPrice: postPrice } as Combo);
+    const isLoss = postPrice - (calc.itemsResolved?.reduce((s, l) => s + l.lineCost, 0) || 0) < 0;
     box.className = isLoss ? "sku-logic-box warn" : "sku-logic-box";
     box.innerHTML = `
       <div><b>PHÂN BỔ GIẢM GIÁ TỪNG MÓN (PRO-RATA):</b></div>
@@ -810,7 +858,7 @@ function openCreateComboPanel() {
         <div>• ${l.name} (x${l.qty}): Gốc ${formatVnd(l.lineGross)} − Giảm <b>${formatVnd(l.lineDiscount)}</b> = <b>${formatVnd(l.lineNet)}</b></div>
       `).join("")}
       <div style="border-top:1px dashed var(--line-bright);padding-top:4px;">
-        Tổng lẻ: <b>${formatVnd(calc.totalRetail ?? 0)}</b> → Combo: <b>${formatVnd(calc.comboPrice)}</b> (Giảm ${formatVnd(calc.totalDiscount ?? 0)} • Suất kho: <b>${calc.availableSets ?? 0}</b>) ${isLoss ? "⚠ ÂM GIÁ VỐN!" : ""}
+        Tổng lẻ: <b>${formatVnd(calc.totalRetail ?? 0)}</b> → Combo: <b>${formatVnd(postPrice)}</b> (Giảm ${formatVnd(calc.totalDiscount ?? 0)} • Suất kho: <b>${calc.availableSets ?? 0}</b>) ${isLoss ? "⚠ ÂM GIÁ VỐN!" : ""}
       </div>
     `;
   };
@@ -833,35 +881,44 @@ function submitNewCombo() {
   }
   const codeInput = document.getElementById("newComboCode") as HTMLInputElement | null;
   const nameInput = document.getElementById("newComboName") as HTMLInputElement | null;
+  const pctInput = document.getElementById("newComboPct") as HTMLInputElement | null;
   const priceInput = document.getElementById("newComboPrice") as HTMLInputElement | null;
   const hoursInput = document.getElementById("newComboHours") as HTMLInputElement | null;
   const startInput = document.getElementById("newComboStart") as HTMLInputElement | null;
   const endInput = document.getElementById("newComboEnd") as HTMLInputElement | null;
+  const qtyLimitInput = document.getElementById("newComboQuantity") as HTMLInputElement | null;
   const code = ((codeInput?.value || "CMB-NEW").trim().toUpperCase().replace(/\s+/g, "-"));
   const name = (nameInput?.value || "").trim() || "Combo POS Mới";
+  const discountPct = Math.max(0, Math.min(100, parseInt((pctInput?.value || ""), 10) || 15));
   const comboPrice = Math.max(1000, parseInt((priceInput?.value || ""), 10) || 20000);
   const dailyHours = (hoursInput?.value || "").trim() || "06:00 – 22:00";
   const startDate = (startInput?.value || "").trim() || "03/12/2026";
   const endDate = (endInput?.value || "").trim() || "31/12/2026";
-  comboData.value.unshift({
+  const quantityLimit = Math.max(0, parseInt((qtyLimitInput?.value || ""), 10) || 9999);
+  catalog.saveCombo({
     code,
     name,
-    items,
+    items: items.map((it) => ({ productId: it.sku, qty: it.qty })),
     comboPrice,
+    discountPct,
+    quantityLimit,
     startDate,
     endDate,
     dailyHours,
-    soldToday: 0,
-    savedToday: 0,
-    allowStackPromo: false,
     status: "active",
+  }).then(() => {
+    catalog.loadCombos();
+    closeDrawer();
+    showToast(`CREATED_COMBO // ${code}`, "neon");
+  }).catch((err) => {
+    showToast("ERR // " + err, "coral");
   });
-  closeDrawer();
-  showToast(`CREATED_COMBO // ${code}`, "neon");
 }
 
 async function loadPromotions() {
   try {
+    await catalog.load();
+    await catalog.loadCombos();
     showToast(`Tải ${promoData.value.length} chương trình KM`, "neon");
   } catch {
     showToast("Không tải được danh sách khuyến mãi", "coral");
@@ -1540,6 +1597,7 @@ onMounted(() => {
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-sub);
+  margin-bottom: 4px;
 }
 .pos-alert-bar b {
   color: var(--text-ink);
@@ -1551,6 +1609,7 @@ onMounted(() => {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
+  margin-bottom: 4px;
 }
 
 .panel-head {

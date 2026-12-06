@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { adminRequest } from '../auth';
 import PosError from '../components/common/PosError.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
@@ -22,9 +22,10 @@ const error = ref('');
 const busy = ref(false);
 const activeTier = ref<'all' | 'vip' | 'reg' | 'new'>('all');
 const panelOpen = ref(false);
-const panelMode = ref<'create' | 'receipt'>('create');
+const panelMode = ref<'create' | 'edit' | 'receipt'>('create');
 const selected = ref<Customer | null>(null);
 const newForm = ref({ name: '', phone: '', channel: 'POS Quầy' as const });
+const searchInput = ref<HTMLInputElement | null>(null);
 
 function tierOf(orders: number): 'vip' | 'reg' | 'new' {
   if (orders >= 10) return 'vip';
@@ -88,6 +89,37 @@ function openCreate() {
   newForm.value = { name: '', phone: '', channel: 'POS Quầy' };
 }
 
+function openEdit(customer: Customer) {
+  panelMode.value = 'edit';
+  panelOpen.value = true;
+  selected.value = customer;
+  newForm.value = {
+    name: customer.name,
+    phone: customer.phone || '',
+    channel: 'POS Quầy',
+  };
+}
+
+async function submitEdit() {
+  if (!selected.value) return;
+  if (busy.value) return;
+  try {
+    await adminRequest(`/customers/${encodeURIComponent(selected.value.id)}`, 'PATCH', {
+      name: newForm.value.name,
+      phone: newForm.value.phone,
+      channel: newForm.value.channel,
+    });
+    const idx = rows.value.findIndex((x) => x.id === selected.value!.id);
+    if (idx !== -1) {
+      rows.value[idx].name = newForm.value.name;
+      rows.value[idx].phone = newForm.value.phone;
+    }
+    closePanel();
+  } catch (e) {
+    error.value = 'Không cập nhật được thông tin khách hàng. Vui lòng thử lại.';
+  }
+}
+
 function openReceipt(customer: Customer) {
   panelMode.value = 'receipt';
   panelOpen.value = true;
@@ -99,23 +131,34 @@ function closePanel() {
   selected.value = null;
 }
 
-function submitCreate() {
+async function submitCreate() {
   const name = newForm.value.name.trim() || 'Khách mới';
   const phone = newForm.value.phone.trim() || '0900 000 000';
-  const id = `#KH${String(Math.floor(Math.random() * 9000 + 1000))}`;
-  rows.value.unshift({
-    id,
-    name,
-    email: '',
-    phone,
-    _count: { orders: 0 },
-  });
-  closePanel();
+  try {
+    const created = await adminRequest<Customer>('/customers', 'POST', {
+      name,
+      phone,
+      email: '',
+      channel: newForm.value.channel,
+    });
+    rows.value.unshift(created);
+    closePanel();
+  } catch (e) {
+    error.value = 'Không tạo được khách hàng. Kiểm tra kết nối và thử lại.';
+  }
 }
 
-function addOrders(customer: Customer, n: number) {
-  customer._count.orders += n;
-  closePanel();
+async function addOrders(customer: Customer, n: number) {
+  if (busy.value) return;
+  try {
+    await adminRequest(`/customers/${encodeURIComponent(customer.id)}`, 'PATCH', {
+      _count: { orders: customer._count.orders + n },
+    });
+    customer._count.orders += n;
+    closePanel();
+  } catch (e) {
+    error.value = 'Không cập nhật được điểm. Vui lòng thử lại.';
+  }
 }
 
 provideHeaderActions([
@@ -134,10 +177,25 @@ provideHeaderActions([
   },
 ]);
 
-onMounted(load);
+function handleKeydown(e: KeyboardEvent) {
+  if (e.key === '/') {
+    e.preventDefault();
+    searchInput.value?.focus();
+  }
+}
+
+onMounted(() => {
+  load();
+  window.addEventListener('keydown', handleKeydown);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown);
+});
 </script>
 
 <template>
+  <div class="pos-page-wrap">
   <PosSkeleton v-if="busy" :lines="4" :blocks="1" />
   <PosError v-if="error && !busy" :message="error" tone="coral" />
 
@@ -149,6 +207,15 @@ onMounted(load);
       </div>
       <div class="kpi-title">Tổng khách hàng đăng ký</div>
       <div class="kpi-num">{{ rows.length }} khách</div>
+      <div class="sparkline">
+        <div class="spark-bar" style="height: 28%"></div>
+        <div class="spark-bar" style="height: 62%"></div>
+        <div class="spark-bar" style="height: 44%"></div>
+        <div class="spark-bar" style="height: 80%"></div>
+        <div class="spark-bar" style="height: 55%"></div>
+        <div class="spark-bar" style="height: 90%"></div>
+        <div class="spark-bar" style="height: 70%"></div>
+      </div>
       <div class="kpi-foot"><span class="tag-pos tag-pos--neon">▲ +2 tuần này</span></div>
     </div>
 
@@ -162,10 +229,10 @@ onMounted(load);
       <div class="kpi-foot"><span class="tag-pos tag-pos--amber">TÍCH ĐIỂM 2X</span></div>
     </div>
 
-    <div class="receipt-ticket">
+    <div class="receipt-ticket receipt-ticket--sky">
       <div class="kpi-code">
         <span>CST_03 // SPEND</span>
-        <span>80MM</span>
+        <span style="color: var(--sky)">80MM</span>
       </div>
       <div class="kpi-title">Tổng đơn hàng</div>
       <div class="kpi-num">{{ totalOrders }} đơn</div>
@@ -173,7 +240,7 @@ onMounted(load);
     </div>
   </section>
 
-  <PosAlertBar tone="neon">
+  <PosAlertBar v-if="rows.length > 0" tone="neon">
     <span>
       <b>Hội viên tích cực:</b>
       <b>{{ topCustomer }}</b>
@@ -185,11 +252,11 @@ onMounted(load);
   <section class="receipt-ticket receipt-ticket--full-height">
     <div class="panel-head">
       <div>
-        <h2>[DANH_SACH_HOI_VIEN_POS]</h2>
+        <h2>[Danh sách hội viên POS]</h2>
         <p>Bấm vào từng khách hàng để xem biên lai 80mm hoặc cộng điểm nhanh</p>
       </div>
       <span class="tag-pos tag-pos--neon">
-        HIỂN THỊ {{ filtered.length }} / {{ rows.length }} KHÁCH
+        Hiển thị {{ filtered.length }} / {{ rows.length }} khách
       </span>
     </div>
 
@@ -235,6 +302,7 @@ onMounted(load);
           <line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
         <input
+          ref="searchInput"
           v-model="q"
           type="text"
           class="pos-search"
@@ -258,7 +326,7 @@ onMounted(load);
           </tr>
         </thead>
         <tbody>
-          <tr v-for="x in filtered" :key="x.id" @click="openReceipt(x)">
+          <tr v-for="x in filtered" :key="x.id" @click="openReceipt(x)" tabindex="0" role="button" @keydown.enter="openReceipt(x)">
             <td>
               <div class="cust-identity">
                 <div class="cust-avatar">{{ initials(x.name) }}</div>
@@ -276,13 +344,22 @@ onMounted(load);
             </td>
             <td style="white-space: nowrap">
               <div class="act-group">
-                <button type="button" class="act-btn act-btn--go" @click.stop="addOrders(x, 20)">+20đ</button>
-                <button type="button" class="act-btn" @click.stop="openReceipt(x)">Bill 80mm</button>
+                <button type="button" class="act-btn act-btn--go" @click.stop="addOrders(x, 20)">+20 điểm</button>
+                <button type="button" class="act-btn" @click.stop="openReceipt(x)">Xem phiếu 80mm</button>
+                <button type="button" class="act-btn" @click.stop="openEdit(x)">Sửa</button>
               </div>
             </td>
           </tr>
           <tr v-if="!filtered.length && !busy">
-            <td colspan="6">Không có dữ liệu</td>
+            <td colspan="6" class="empty-state">
+              <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M20 12H4" />
+                <path d="M12 20V4" />
+              </svg>
+              <div class="empty-title">Chưa có khách hàng</div>
+              <div class="empty-desc">Tạo khách hàng đầu tiên để bắt đầu tích điểm.</div>
+              <button type="button" class="act-btn act-btn--go" @click="openCreate">+ Thêm khách</button>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -295,43 +372,62 @@ onMounted(load);
         class="m-cust-card"
         @click="openReceipt(x)"
       >
-        <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="m-card-top">
           <span class="mono" style="font-weight: 800; color: var(--text-ink)">{{ x.id }} • {{ x.name }}</span>
           <PosStatusTag :label="tierLabel(tierOf(x._count.orders))" :tone="tierTone(tierOf(x._count.orders))" size="sm" />
         </div>
         <div style="font-size: var(--fs-xs); color: var(--text-sub)">{{ x.phone || '—' }} • {{ x.email || '—' }}</div>
-        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 6px; border-top: 1px dashed var(--line-crisp);">
+        <div class="m-card-foot">
           <span class="mono" style="font-weight: 800; color: var(--neon)">{{ x._count.orders }} đơn</span>
-          <button type="button" class="act-btn act-btn--go" @click.stop="addOrders(x, 20)">+20đ</button>
+          <button type="button" class="act-btn act-btn--go" @click.stop="addOrders(x, 20)">+20 điểm</button>
+          <button type="button" class="act-btn" @click.stop="openEdit(x)">Sửa</button>
         </div>
       </div>
     </div>
 
     <div class="table-foot-summary">
       <span>Trạm tích điểm POS_01 • Quy đổi: 100 điểm = 10.000đ</span>
-      <span style="color: var(--neon)">TỔNG ĐƠN LỌC: <b>{{ filtered.reduce((s, x) => s + x._count.orders, 0) }} đơn</b></span>
+      <span style="color: var(--neon)">Tổng đơn lọc: <b>{{ filtered.reduce((s, x) => s + x._count.orders, 0) }} đơn</b></span>
     </div>
   </section>
 
   <PosRightPanel
     v-model:is-open="panelOpen"
-    :title="panelMode === 'create' ? 'THEM_HOI_VIEN_POS' : `THE_HOI_VIEN_80MM // ${selected?.id}`"
+    :title="panelMode === 'create' ? 'Thêm hội viên POS' : panelMode === 'edit' ? 'Sửa thông tin khách hàng' : `Phiếu 80MM // ${selected?.id}`"
     tone="neon"
     @update:is-open="closePanel"
   >
     <template #body>
       <div v-if="panelMode === 'create'">
         <div class="pos-field">
-          <label>Họ tên khách hàng</label>
-          <input v-model="newForm.name" type="text" class="pos-input" placeholder="Hoàng Nam" />
+          <label for="newCustName">Họ tên khách hàng</label>
+          <input id="newCustName" v-model="newForm.name" type="text" class="pos-input" placeholder="Hoàng Nam" />
         </div>
         <div class="pos-field">
-          <label>Số điện thoại</label>
-          <input v-model="newForm.phone" type="text" class="pos-input mono" placeholder="0909 887 654" />
+          <label for="newCustPhone">Số điện thoại</label>
+          <input id="newCustPhone" v-model="newForm.phone" type="text" class="pos-input mono" placeholder="0909 887 654" />
         </div>
         <div class="pos-field">
-          <label>Kênh mua sắm</label>
-          <select v-model="newForm.channel" class="pos-input">
+          <label for="newCustChannel">Kênh mua sắm</label>
+          <select id="newCustChannel" v-model="newForm.channel" class="pos-input">
+            <option>POS Quầy</option>
+            <option>DOP App</option>
+            <option>GrabFood</option>
+          </select>
+        </div>
+      </div>
+      <div v-else-if="panelMode === 'edit' && selected">
+        <div class="pos-field">
+          <label for="editCustName">Họ tên khách hàng</label>
+          <input id="editCustName" v-model="newForm.name" type="text" class="pos-input" placeholder="Hoàng Nam" />
+        </div>
+        <div class="pos-field">
+          <label for="editCustPhone">Số điện thoại</label>
+          <input id="editCustPhone" v-model="newForm.phone" type="text" class="pos-input mono" placeholder="0909 887 654" />
+        </div>
+        <div class="pos-field">
+          <label for="editCustChannel">Kênh mua sắm</label>
+          <select id="editCustChannel" v-model="newForm.channel" class="pos-input">
             <option>POS Quầy</option>
             <option>DOP App</option>
             <option>GrabFood</option>
@@ -343,9 +439,9 @@ onMounted(load);
           <div class="r80-logo-badge">DOP MART SYSTEM</div>
           <div style="font-size: 10px; color: #334155; font-weight: 700;">QUẦY POS_01 (80MM) • 128 NGUYỄN TRÃI</div>
         </div>
-        <div class="r80-title">PHIẾU TÍCH ĐIỂM HỘI VIÊN</div>
+        <div class="r80-title">Phiếu tích điểm hội viên</div>
         <div class="r80-status-stamp" :class="`r80-status-stamp--${tierOf(selected._count.orders)}`">
-          <span>HẠNG THÀNH VIÊN</span>
+          <span>Hạng thành viên</span>
           <span>{{ tierLabel(tierOf(selected._count.orders)) }}</span>
         </div>
         <div class="r80-meta-grid">
@@ -356,7 +452,7 @@ onMounted(load);
         </div>
         <div class="r80-item"><span>Chi tiêu tích lũy</span><b>{{ selected._count.orders }} đơn</b></div>
         <div class="r80-item"><span>Điểm khả dụng</span><b>{{ selected._count.orders * 100 }} điểm</b></div>
-        <div class="r80-grand-total"><span>ƯU ĐÃI QUY ĐỔI</span><b>{{ (selected._count.orders * 10000).toLocaleString('vi-VN') }}đ</b></div>
+        <div class="r80-grand-total"><span>Ưu đãi quy đổi</span><b>{{ (selected._count.orders * 10000).toLocaleString('vi-VN') }}đ</b></div>
         <div class="r80-foot-note"><span>★ SMALL MONEY - BIG HAPPY ★</span></div>
       </div>
     </template>
@@ -365,15 +461,34 @@ onMounted(load);
         <button type="button" class="pos-btn" @click="closePanel">Hủy</button>
         <button type="button" class="pos-btn pos-btn--neon" @click="submitCreate">Lưu hội viên</button>
       </template>
+      <template v-else-if="panelMode === 'edit'">
+        <button type="button" class="pos-btn" @click="closePanel">Hủy</button>
+        <button type="button" class="pos-btn pos-btn--neon" @click="submitEdit">Cập nhật</button>
+      </template>
       <template v-else>
         <button type="button" class="pos-btn" @click="closePanel">Đóng</button>
         <button type="button" class="pos-btn pos-btn--neon" @click="selected && addOrders(selected, 20); closePanel()">+20 điểm</button>
       </template>
     </template>
   </PosRightPanel>
+  </div>
 </template>
 
 <style scoped>
+.pos-page-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  padding-bottom: 24px;
+}
+.receipt-ticket--full-height {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
 .cust-identity {
   display: flex;
   align-items: center;
@@ -400,7 +515,7 @@ onMounted(load);
   gap: 6px;
 }
 .act-btn {
-  padding: 5px 10px;
+  padding: 8px 12px;
   border-radius: 7px;
   border: 1.5px dashed var(--line-bright);
   background: var(--surface-pill);
@@ -418,6 +533,21 @@ onMounted(load);
 .act-btn:active {
   transform: scale(0.98);
 }
+.sparkline {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 24px;
+  margin-top: 6px;
+}
+.spark-bar {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--line-bright);
+}
+.spark-bar:nth-child(2) { background: var(--neon); }
+.spark-bar:nth-child(4) { background: var(--neon); }
+.spark-bar:nth-child(6) { background: var(--neon); }
 .act-btn--go {
   background: var(--neon);
   color: #07100A;
@@ -445,6 +575,37 @@ onMounted(load);
   flex-direction: column;
   gap: 8px;
   cursor: pointer;
+}
+.m-card-top,
+.m-card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.m-card-foot {
+  padding-top: 6px;
+  border-top: 1px dashed var(--line-crisp);
+}
+.empty-state {
+  text-align: center;
+  padding: 32px 0;
+  color: var(--text-dim);
+}
+.empty-icon {
+  width: 32px;
+  height: 32px;
+  margin: 0 0 10px;
+  opacity: 0.5;
+  display: block;
+}
+.empty-title {
+  font-weight: 700;
+  color: var(--text-sub);
+  margin: 0 0 6px;
+}
+.empty-desc {
+  font-size: var(--fs-xs);
+  margin: 0 0 14px;
 }
 .receipt-80mm {
   position: relative;
@@ -512,8 +673,8 @@ onMounted(load);
   border: 1.5px dashed currentColor;
 }
 .r80-status-stamp--vip { color: #92400E; background: rgba(251, 191, 36, 0.16); }
-.r80-status-stamp--reg { color: #075985; background: rgba(56, 189, 248, 0.16); }
-.r80-status-stamp--new { color: #166534; background: rgba(74, 222, 128, 0.18); }
+.r80-status-stamp--reg { color: #166534; background: rgba(74, 222, 128, 0.18); }
+.r80-status-stamp--new { color: #075985; background: rgba(56, 189, 248, 0.16); }
 .r80-item {
   display: flex;
   justify-content: space-between;
@@ -565,6 +726,22 @@ onMounted(load);
 }
 .pos-input:focus {
   border-color: var(--neon);
+}
+.pos-input:focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: 2px;
+}
+.pos-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-pos);
+}
+.pos-table-wrap {
+  overflow-x: auto;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
 }
 @media (max-width: 860px) {
   .pos-table-wrap { display: none; }

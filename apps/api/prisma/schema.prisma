@@ -38,6 +38,7 @@ model Product {
   items OrderItem[]
   movements StockMovement[]
   wishlist WishlistItem[]
+  comboItems ComboItem[]
   @@index([category, active])
 }
 model Inventory {
@@ -106,6 +107,35 @@ model Promotion {
   active Boolean @default(false)
   startsAt DateTime?
   endsAt DateTime?
+}
+
+model Combo {
+  id String @id @default(cuid())
+  code String @unique
+  name String
+  desc String?
+  status String @default("active")
+  quantityLimit Int @default(0)
+  quantitySold Int @default(0)
+  startDate DateTime?
+  endDate DateTime?
+  dailyHours String?
+  comboPrice Int
+  discountPct Int @default(0)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  items ComboItem[]
+  @@index([isActive, status])
+}
+
+model ComboItem {
+  id String @id @default(cuid())
+  combo Combo @relation(fields: [comboId], references: [id], onDelete: Cascade)
+  comboId String
+  productId String
+  product Product @relation(fields: [productId], references: [id])
+  qty Int @default(1)
+  @@unique([comboId, productId])
 }
 
 model StaffSession {

@@ -3,9 +3,40 @@ import { ref, computed } from "vue";
 import { validateProduct, type AdminProduct } from "./domain";
 import { PRODUCTS } from "./mockData";
 import { adminRequest } from "./auth";
+
 type Row = Omit<AdminProduct, "stock"> & {
   inventory?: { quantity: number } | null;
 };
+
+export type ComboItem = {
+  productId: string;
+  qty: number;
+};
+
+export type Combo = {
+  id: string;
+  code: string;
+  name: string;
+  desc?: string;
+  status: string;
+  comboPrice: number;
+  discountPct: number;
+  quantityLimit: number;
+  quantitySold: number;
+  quantityRemaining: number;
+  startDate?: string;
+  endDate?: string;
+  dailyHours?: string;
+  isActive: boolean;
+  items: { productId: string; qty: number }[];
+  itemsResolved: any[];
+  totalRetail: number;
+  totalDiscount: number;
+  savePct: number;
+  availableSets: number;
+  createdAt: string;
+};
+
 export const useAdmin = defineStore("admin", () => {
   const products = ref<AdminProduct[]>(
     PRODUCTS.map((p) => ({
@@ -37,11 +68,13 @@ export const useAdmin = defineStore("admin", () => {
     categories = ref<
       { id: string; name: string; icon?: string; sortOrder?: number }[]
     >([]),
+    combos = ref<Combo[]>([]),
+    comboError = ref(""),
     error = ref("");
-  const lowStock = computed(
-      () => products.value.filter((p) => p.stock < 10).length,
-    ),
+
+  const lowStock = computed(() => products.value.filter((p) => p.stock < 10).length),
     activeCount = computed(() => products.value.filter((p) => p.active).length);
+
   async function load() {
     try {
       const [p, c] = await Promise.all([
@@ -61,6 +94,48 @@ export const useAdmin = defineStore("admin", () => {
       throw e;
     }
   }
+
+  async function loadCombos() {
+    try {
+      const data = await adminRequest<any[]>("/combos");
+      combos.value = data;
+      comboError.value = "";
+    } catch (e) {
+      comboError.value = String(e);
+      throw e;
+    }
+  }
+
+  async function saveCombo(data: {
+    code: string;
+    name: string;
+    desc?: string;
+    items: ComboItem[];
+    comboPrice: number;
+    discountPct?: number;
+    quantityLimit?: number;
+    startDate?: string;
+    endDate?: string;
+    dailyHours?: string;
+    status?: string;
+  }) {
+    const res = await adminRequest<Combo>("/combos", "POST", data);
+    combos.value.unshift(res);
+    return res;
+  }
+
+  async function updateCombo(id: string, data: Partial<Combo>) {
+    const res = await adminRequest<Combo>(`/combos/${id}`, "PUT", data);
+    const idx = combos.value.findIndex((c) => c.id === id);
+    if (idx >= 0) combos.value[idx] = res;
+    return res;
+  }
+
+  async function removeCombo(id: string) {
+    await adminRequest(`/combos/${id}`, "DELETE");
+    combos.value = combos.value.filter((c) => c.id !== id);
+  }
+
   async function save(p: AdminProduct) {
     const e = validateProduct(p);
     if (e) throw Error(e);
@@ -89,10 +164,16 @@ export const useAdmin = defineStore("admin", () => {
   return {
     products,
     categories,
+    combos,
+    comboError,
     error,
     lowStock,
     activeCount,
     load,
+    loadCombos,
+    saveCombo,
+    updateCombo,
+    removeCombo,
     save,
     remove,
     adjust,

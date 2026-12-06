@@ -217,6 +217,8 @@ function stockLabel(stock: number): string {
 
 function getProductImageSrc(p: {
   category: string;
+  artType?: string;
+  name?: string;
   imageData?: string;
 }): string {
   if (p.imageData) return p.imageData;
@@ -1047,6 +1049,7 @@ onMounted(async () => {
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-sub);
+  margin-bottom: 4px;
 }
 .pos-alert-bar b {
   color: var(--text-ink);
@@ -1058,6 +1061,7 @@ onMounted(async () => {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
+  margin-bottom: 4px;
 }
 
 .filter-toolbar {
