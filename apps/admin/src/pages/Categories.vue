@@ -104,8 +104,8 @@ function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: num
           <input v-model.number="sortOrder" type="number" min="0" max="100000" required />
         </label>
         <div class="pos-admin-form-actions">
-          <button type="submit" class="pos-action-primary" :disabled="busy">Lưu danh mục</button>
-          <button type="button" class="pos-chip" @click="resetForm">Hủy</button>
+          <button type="submit" class="pos-btn pos-btn--neon" :disabled="busy">Lưu danh mục</button>
+          <button type="button" class="pos-btn" @click="resetForm">Hủy</button>
         </div>
       </form>
     </section>
