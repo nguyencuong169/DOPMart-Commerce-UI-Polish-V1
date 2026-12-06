@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import EmptyState from '../components/common/EmptyState.vue';
 import CommercePageHeading from '../components/common/CommercePageHeading.vue';
+import { shoppingReturn } from '../stores/shoppingJourney';
 import { computed, ref, watch, onMounted, nextTick } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Search, ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, ArrowRight, Check, Truck, CheckCircle2, RefreshCw, X, Copy } from '@lucide/vue';
@@ -90,7 +91,7 @@ onMounted(()=>{void refreshOrders();if(!products.length&&!catalogLoading.value)v
       <section v-if="justCreated" class="purchase-panel order210-confirmation commerce226-confirmation" aria-label="Xác nhận đơn hàng">
         <div class="commerce226-confirm-icon"><CheckCircle2 :size="32" aria-hidden="true"/></div>
         <div class="commerce226-confirm-copy"><p class="purchase-kicker">HOÀN TẤT ĐẶT HÀNG</p><h2>Cảm ơn bạn đã mua sắm!</h2><p>{{orderStatusMessage(justCreated.statusKey)}}</p><div class="commerce226-confirm-code"><strong>#{{justCreated.id}}</strong><button type="button" class="customer216-copy" :aria-label="'Sao chép mã đơn vừa tạo '+justCreated.id" @click="copyOrder(justCreated.id)"><Copy :size="16" aria-hidden="true"/></button></div></div>
-        <div class="commerce226-confirm-total"><span>{{quantity(justCreated)}} sản phẩm · Tổng thanh toán</span><strong>{{formatMoney(justCreated.total)}}</strong><RouterLink to="/products" class="purchase-btn purchase-btn-outline">Tiếp tục mua sắm <ArrowRight :size="16"/></RouterLink></div>
+        <div class="commerce226-confirm-total"><span>{{quantity(justCreated)}} sản phẩm · Tổng thanh toán</span><strong>{{formatMoney(justCreated.total)}}</strong><RouterLink :to="shoppingReturn" class="purchase-btn purchase-btn-outline">Tiếp tục mua sắm <ArrowRight :size="16"/></RouterLink></div>
       </section>
       <p v-if="recoveryNotice" class="commerce214-stale" role="status">{{recoveryNotice}} <button type="button" class="purchase-text-link" @click="refreshOrders">Làm mới đơn hàng</button></p>
       <div class="customer26-layout">

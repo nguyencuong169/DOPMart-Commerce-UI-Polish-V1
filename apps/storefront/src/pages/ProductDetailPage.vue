@@ -7,6 +7,7 @@ import * as customer from '../services/customer';
 import { actions } from '../runtime/storefront';
 import { commerce, wishlistPending } from '../stores/commerce';
 import { useTransientConfirmation } from '../composables/useTransientConfirmation';
+import { browseOrigin,catalogReturn } from '../stores/shoppingJourney';
 import { products, categories, loadProducts, loadCategories, comboComposition, loadCombos } from '../stores/catalog';
 import { catalogService } from '../services/catalog';
 import ComboArtwork from '../components/common/ComboArtwork.vue';
@@ -113,9 +114,10 @@ void loadProducts();void loadCategories();void loadCombos();
     <div class="container">
       <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
         <RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14" aria-hidden="true"/>
-        <RouterLink to="/products">Sản phẩm</RouterLink>
+        <RouterLink :to="catalogReturn">Sản phẩm</RouterLink>
         <template v-if="cat"><ChevronRight :size="14" aria-hidden="true"/><RouterLink :to="{name:'catalog',query:{category:cat.id}}">{{cat.name}}</RouterLink></template>
       </nav>
+      <RouterLink v-if="browseOrigin && browseOrigin.path!=='/products'" :to="browseOrigin.path" class="commerce234-browse-return purchase-text-link"><ArrowRight :size="16" aria-hidden="true"/>{{browseOrigin.kind==='deals'?'Quay lại ưu đãi':'Quay lại kết quả sản phẩm'}}</RouterLink>
       <div v-if="loading" class="pdp25-hero" aria-busy="true" aria-label="Đang tải sản phẩm">
         <div class="pdp25-stage commerce27-placeholder"></div><div class="pdp25-info"><div v-for="n in 5" :key="n" class="purchase-skeleton-line commerce27-placeholder"></div></div>
       </div>

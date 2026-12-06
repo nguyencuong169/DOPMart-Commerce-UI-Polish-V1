@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import * as customer from '../services/customer';
 import { claimGuestCart, reloadRemoteWishlist, actions } from '../runtime/storefront';
-import { ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { computed,ref } from 'vue';
+import { isSafeJourneyRedirect } from '../utils/shoppingJourney';
+import { RouterLink,useRoute, useRouter } from 'vue-router';
 import { auth, signInDemo } from '../stores/auth';
 import { Eye, EyeOff, ShoppingBasket, HeartHandshake, ArrowRight } from '@lucide/vue';
 const isReg=ref(false), visible=ref(false), name=ref(''), contact=ref(''), password=ref(''), failure=ref('');
 const route=useRoute(), router=useRouter();
+const redirectPath=computed(()=>isSafeJourneyRedirect(route.query.redirect)?route.query.redirect:null);
+const purchaseLogin=computed(()=>redirectPath.value==='/checkout');
+const wishlistLogin=computed(()=>route.query.intent==='wishlist'&&!!redirectPath.value);
 function finishLogin(){
-  const redirect=route.query.redirect;
-  if(typeof redirect==='string' && redirect.startsWith('/') && !redirect.startsWith('//')){
-    const target=router.resolve(redirect);
-    if(['account','orders','checkout'].includes(String(target.name))){void router.replace(target.fullPath);return;}
-  }
+  const redirect=redirectPath.value;
+  if(redirect){void router.replace(redirect);return;}
   actions.switchView('account');
 }
 async function submit(){
@@ -26,7 +27,7 @@ async function submit(){
       const profile=await customer.request<{name:string;email:string;phone:string|null}>('/commerce/profile');
       Object.assign(auth.profile,{name:profile.name,email:profile.email,phone:profile.phone||''});
       auth.signedIn=true;
-      const results=await Promise.allSettled([claimGuestCart(route.query.redirect==='/checkout'),reloadRemoteWishlist()]);
+      const results=await Promise.allSettled([claimGuestCart(purchaseLogin.value),reloadRemoteWishlist()]);
       if(results.some(x=>x.status==='rejected'))actions.showToast('Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.');
       password.value='';
       if(results[0].status==='rejected'||results[0].value===false){actions.showToast('Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.');void router.replace({name:'cart'});return;}
@@ -50,7 +51,7 @@ function changeMode(){isReg.value=!isReg.value;failure.value='';password.value='
     </div>
     <form class="login-card" :aria-busy="customer.busy.value || undefined" @submit.prevent="submit">
       <h2>{{isReg?'Tạo tài khoản':'Chào mừng trở lại'}}</h2>
-      <p class="login-description">{{isReg?'Tham gia DOP Mart ngay hôm nay.':'Đăng nhập để tiếp tục mua sắm.'}}</p>
+      <p class="login-description">{{purchaseLogin?'Đăng nhập để tiếp tục thanh toán. Giỏ hàng được giữ lại.':wishlistLogin?'Đăng nhập để lưu món yêu thích, sau đó quay lại trang đang xem.':isReg?'Tham gia DOP Mart ngay hôm nay.':'Đăng nhập để tiếp tục mua sắm.'}}</p>
       <label v-if="isReg" class="commerce-auth-field" for="auth-name">Họ và tên<input id="auth-name" v-model="name" class="login-input" :disabled="customer.busy.value" autocomplete="name" required/></label>
       <label class="commerce-auth-field" for="auth-contact">{{customer.remote?'Email':'Email hoặc số điện thoại'}}<input id="auth-contact" v-model="contact" class="login-input" :disabled="customer.busy.value" :type="customer.remote?'email':'text'" autocomplete="username" required/></label>
       <label class="commerce-auth-field" for="auth-pass">Mật khẩu</label>
@@ -58,6 +59,7 @@ function changeMode(){isReg.value=!isReg.value;failure.value='';password.value='
       <p v-if="failure" class="commerce-auth-error" role="alert">{{failure}}</p>
       <button class="btn-pill-primary commerce-auth-submit" type="submit" :disabled="customer.busy.value">{{customer.busy.value?'Đang xử lý…':isReg?'Tạo tài khoản':'Đăng nhập'}} <ArrowRight :size="18"/></button>
       <div class="register-callout-box"><span>{{isReg?'Đã có tài khoản?':'Chưa có tài khoản?'}}</span><button type="button" class="acc-action-link" :disabled="customer.busy.value" @click="changeMode">{{isReg?'Đăng nhập':'Đăng ký'}}</button></div>
+      <RouterLink v-if="purchaseLogin" to="/cart" class="commerce234-login-back purchase-text-link">Quay lại giỏ hàng</RouterLink><RouterLink v-else-if="wishlistLogin && redirectPath" :to="redirectPath" class="commerce234-login-back purchase-text-link">Tiếp tục xem sản phẩm</RouterLink>
       <p v-if="!customer.remote" class="login-demo">Chế độ demo — không xác thực máy chủ. Không sử dụng mật khẩu thật.</p>
     </form>
   </div>

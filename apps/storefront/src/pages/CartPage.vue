@@ -16,6 +16,7 @@ import * as customer from '../services/customer';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import PriceDisplay from '../components/common/PriceDisplay.vue';
 import { stockLimit } from '../utils/guestCart';
+import { shoppingReturn } from '../stores/shoppingJourney';
 import { formatMoney } from '../utils/formatMoney';
 import { needsCartQuantityReview } from '../utils/cartTotals';
 import { useCartTotals } from '../composables/useCartTotals';
@@ -95,7 +96,7 @@ async function removeSelected(){
     <div class="container">
       <PurchaseSteps current="cart"/>
       <CommercePageHeading kicker="DOP MART · MUA SẮM" title="Giỏ hàng của bạn" :description="enriched.length ? enriched.length+' loại sản phẩm trong giỏ' : 'Chọn món ngon cho giờ nghỉ của bạn.'">
-        <template #action><RouterLink to="/products" class="purchase-text-link"><ArrowLeft :size="17" aria-hidden="true"/> Tiếp tục mua sắm</RouterLink></template>
+        <template #action><RouterLink :to="shoppingReturn" class="purchase-text-link"><ArrowLeft :size="17" aria-hidden="true"/> Tiếp tục mua sắm</RouterLink></template>
       </CommercePageHeading>
       <EmptyState v-if="!commerce.cart.length" class="purchase-panel purchase-empty" icon="cart" heading-level="h2" title="Giỏ hàng đang trống" message="Khám phá snack, mì ly, đồ uống và combo tại DOP Mart.">
         <template #actions><RouterLink to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng <ArrowRight :size="18" aria-hidden="true"/></RouterLink></template>
@@ -156,6 +157,7 @@ async function removeSelected(){
             <p v-else class="purchase-note">{{savedCodes.length?'Chọn mã đã lưu để kiểm tra tại thanh toán.':'Khám phá và lưu mã ưu đãi cho lần mua này.'}}</p>
           </section>
           <p v-if="customer.remote && !customer.connected.value" class="purchase-note checkout210-guest"><LockKeyhole :size="17" aria-hidden="true"/> Đăng nhập ở bước tiếp theo. Giỏ hàng của bạn vẫn được giữ lại.</p>
+          <div v-if="enriched.length && !selected.length" class="commerce234-cart-selection"><span role="status">Chọn sản phẩm muốn thanh toán. Các món khác sẽ được giữ lại.</span><button type="button" class="purchase-text-link" :disabled="busy" @click="toggleAll">Chọn tất cả</button></div>
           <p v-if="reviewRequired" class="checkout25-error" role="alert">Vui lòng cập nhật số lượng sản phẩm theo tồn kho trước khi thanh toán.</p>
           <div v-if="enriched.length" class="purchase-action-bar purchase-mobile-rail">
             <div class="purchase-rail-amount"><small>{{totalLabel}}</small><strong>{{formatMoney(totalAmount)}}</strong></div>

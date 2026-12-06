@@ -86,7 +86,7 @@ async function removeCartItem(id:string){if(customer.remote&&customer.connected.
 async function removeSelectedCartItems(){for(const i of [...commerce.cart].filter(i=>i.checked))await removeCartItem(i.id);}
 async function toggleWish(id:string){
   if(wishlistPending.value!==null)return false;
-  if(customer.remote&&!customer.connected.value){switchView('login');return false;}
+  if(customer.remote&&!customer.connected.value){void router.push({name:'login',query:{redirect:router.currentRoute.value.fullPath,intent:'wishlist'}});return false;}
   if(customer.remote&&customer.busy.value)return false;
   wishlistPending.value=id;
   const wasSaved=commerce.wishlist.includes(id);

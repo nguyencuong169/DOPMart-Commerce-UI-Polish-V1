@@ -17,7 +17,7 @@ import { formatMoney } from '../utils/formatMoney';
 import { needsCartQuantityReview } from '../utils/cartTotals';
 import { useCartTotals } from '../composables/useCartTotals';
 import { checkoutFingerprint, canRetryCheckout } from '../utils/checkoutAttempt';
-import { validateDelivery, type DeliveryErrors } from '../utils/checkoutValidation';
+import { validateDelivery, deliveryMatchesAddress, firstInvalidDeliveryField, type DeliveryErrors, type DeliveryFields } from '../utils/checkoutValidation';
 import CheckoutSummary from '../components/common/CheckoutSummary.vue';
 import PurchaseSteps from '../components/common/PurchaseSteps.vue';
 
@@ -38,8 +38,10 @@ const savedCodes=computed(()=>dealsState.saved.filter(code=>code!==appliedCode.v
 const serverQuote=ref<customer.Quote|null>(null);
 const quoteBusy=ref(false), quoteFailure=ref(''), failure=ref(''), addressFailure=ref(''), submitting=ref(false);
 let quoteSequence=0;
+let activeQuoteKey='';
 const savedAddresses=ref<{id:string;recipient:string;phone:string;address:string}[]>(customer.remote?[]:auth.addresses.map(a=>({id:a.id,recipient:a.recipient||auth.profile.name,phone:a.phone||auth.profile.phone,address:a.detail})));
 const addressId=ref('');
+const touched=new Set<keyof DeliveryFields>();
 const signature=computed(()=>JSON.stringify(selected.value.map(i=>[i.id,i.qty,i.product.price,commerce.cart.find(x=>x.id===i.id)?.qty,i.stock])));
 const fingerprint=computed(()=>checkoutFingerprint(form,appliedCode.value,signature.value));
 const retryAllowed=computed(()=>canRetryCheckout(checkoutDraft.attempt,fingerprint.value));
@@ -49,12 +51,23 @@ const canOrder=computed(()=>retryAllowed.value && !voucherDirty.value && !coupon
 const priceReady=computed(()=>!voucherDirty.value&&!couponBelowMinimum.value&&!quoteFailure.value&&!reviewRequired.value&&(!customer.remote||!!serverQuote.value));
 function chooseAddress(){
   const a=savedAddresses.value.find(x=>x.id===addressId.value);
-  if(a){Object.assign(form,{name:a.recipient,phone:a.phone,street:a.address});fieldErrors.value={};}
+  if(a){Object.assign(form,{name:a.recipient,phone:a.phone,street:a.address});fieldErrors.value={};touched.clear();}
 }
+watch(savedAddresses,rows=>{
+  // A restored in-memory draft may already match a saved address. Never overwrite it.
+  if(!addressId.value)addressId.value=rows.find(a=>deliveryMatchesAddress(form,a))?.id??'';
+},{immediate:true});
+watch(()=>[form.name,form.phone,form.street],()=>{
+  const a=savedAddresses.value.find(x=>x.id===addressId.value);
+  if(a&&!deliveryMatchesAddress(form,a))addressId.value='';
+});
 if(customer.remote)void customer.request<typeof savedAddresses.value>('/commerce/addresses').then(rows=>savedAddresses.value=rows).catch(()=>addressFailure.value='Chưa tải được địa chỉ đã lưu. Bạn vẫn có thể nhập địa chỉ mới.');
-function invalidateQuote(){quoteSequence++;serverQuote.value=null;quoteBusy.value=false;quoteFailure.value='';}
+function invalidateQuote(){quoteSequence++;activeQuoteKey='';serverQuote.value=null;quoteBusy.value=false;quoteFailure.value='';}
 async function preview(code=appliedCode.value){
   if(!customer.remote || !selected.value.length || reviewRequired.value || submitting.value)return;
+  const key=JSON.stringify([signature.value,code]);
+  if(quoteBusy.value&&activeQuoteKey===key)return;
+  activeQuoteKey=key;
   const seq=++quoteSequence;
   const ids=selected.value.map(i=>i.id);
   serverQuote.value=null;quoteFailure.value='';quoteBusy.value=true;
@@ -62,7 +75,7 @@ async function preview(code=appliedCode.value){
     const result=await customer.request<customer.Quote>('/commerce/quote','POST',{productIds:ids,code:code||undefined});
     if(seq===quoteSequence){serverQuote.value=result;appliedCode.value=code;}
   }catch(e){if(seq===quoteSequence)quoteFailure.value=code?'Chưa áp dụng được mã ưu đãi. Kiểm tra mã hoặc xóa mã và thử lại.':'Chưa tính được tổng tiền. Vui lòng thử lại.';}
-  finally{if(seq===quoteSequence)quoteBusy.value=false;}
+  finally{if(seq===quoteSequence){quoteBusy.value=false;activeQuoteKey='';}}
 }
 watch(signature,()=>{invalidateQuote();if(customer.remote && selected.value.length&&!voucherDirty.value)void preview();},{immediate:true});
 watch(()=>normalizeVoucher(voucher.value),code=>{
@@ -74,6 +87,7 @@ watch(()=>normalizeVoucher(voucher.value),code=>{
 });
 onUnmounted(()=>{quoteSequence++;});
 async function applyVoucher(){
+  if(submitting.value||quoteBusy.value||reviewRequired.value)return;
   const code=normalizeVoucher(voucher.value);
   voucher.value=code;
   await nextTick();
@@ -89,13 +103,28 @@ async function removeVoucher(){
   if(customer.remote){await nextTick();if(!quoteBusy.value)void preview('');}
   else {actions.applyCouponCode('');quoteFailure.value='';}
 }
-function clearField(field:keyof DeliveryErrors){delete fieldErrors.value[field];}
+function validateField(field:keyof DeliveryFields){
+  touched.add(field);
+  const error=validateDelivery(form)[field];
+  if(error)fieldErrors.value[field]=error;else delete fieldErrors.value[field];
+}
+function updateField(field:keyof DeliveryFields){
+  if(touched.has(field))validateField(field);
+}
+function focusNext(event:KeyboardEvent,field:keyof DeliveryFields){if(event.isComposing)return;event.preventDefault();document.getElementById('chk-'+field)?.focus();}
+function applyVoucherFromKeyboard(event:KeyboardEvent){if(event.isComposing)return;event.preventDefault();void applyVoucher();}
+async function focusDeliveryField(field=firstInvalidDeliveryField(form)){
+  if(!field)return;
+  validateField(field);
+  await nextTick();
+  document.getElementById('chk-'+field)?.focus();
+}
 async function submit(){
   if(!canOrder.value)return;
   fieldErrors.value=validateDelivery(form);
   failure.value='';
-  const first=Object.keys(fieldErrors.value)[0];
-  if(first){await nextTick();document.getElementById('chk-'+first)?.focus();return;}
+  const first=firstInvalidDeliveryField(form);
+  if(first){for(const field of Object.keys(fieldErrors.value) as (keyof DeliveryFields)[])touched.add(field);await focusDeliveryField(first);return;}
   if(!customer.remote){actions.submitCheckoutOrder(form,'cod');return;}
   submitting.value=true;customer.busy.value=true;
   const previousAttempt=checkoutDraft.attempt;
@@ -144,17 +173,17 @@ async function submit(){
             <div class="checkout25-fields">
               <div class="checkout25-field">
                 <label for="chk-name">Họ và tên <span>*</span></label>
-                <input id="chk-name" class="checkout-input" type="text" autocomplete="name" placeholder="Tên người nhận" maxlength="200" required v-model="form.name" :aria-invalid="!!fieldErrors.name" :aria-describedby="fieldErrors.name?'chk-name-error':undefined" :disabled="submitting" @input="clearField('name')"/>
+                <input id="chk-name" class="checkout-input" type="text" autocomplete="name" placeholder="Tên người nhận" maxlength="200" required v-model="form.name" :aria-invalid="!!fieldErrors.name" :aria-describedby="fieldErrors.name?'chk-name-error':undefined" :disabled="submitting" enterkeyhint="next" @input="updateField('name')" @blur="validateField('name')" @keydown.enter="focusNext($event,'phone')"/>
                 <small v-if="fieldErrors.name" id="chk-name-error" class="checkout25-error">{{fieldErrors.name}}</small>
               </div>
               <div class="checkout25-field">
                 <label for="chk-phone">Số điện thoại <span>*</span></label>
-                <input id="chk-phone" class="checkout-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="Số điện thoại liên hệ" maxlength="30" required v-model="form.phone" :aria-invalid="!!fieldErrors.phone" :aria-describedby="fieldErrors.phone?'chk-phone-error':undefined" :disabled="submitting" @input="clearField('phone')"/>
+                <input id="chk-phone" class="checkout-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="Số điện thoại liên hệ" maxlength="30" required v-model="form.phone" :aria-invalid="!!fieldErrors.phone" :aria-describedby="fieldErrors.phone?'chk-phone-error':undefined" :disabled="submitting" enterkeyhint="next" @input="updateField('phone')" @blur="validateField('phone')" @keydown.enter="focusNext($event,'street')"/>
                 <small v-if="fieldErrors.phone" id="chk-phone-error" class="checkout25-error">{{fieldErrors.phone}}</small>
               </div>
               <div class="checkout25-field full">
                 <label for="chk-street">Địa chỉ nhận hàng <span>*</span></label>
-                <textarea id="chk-street" rows="3" class="checkout-input" autocomplete="street-address" maxlength="500" required v-model="form.street" placeholder="Số nhà, đường, phường, tỉnh/thành, tòa nhà hoặc phòng ban..." :aria-invalid="!!fieldErrors.street" :aria-describedby="fieldErrors.street?'chk-street-error':undefined" :disabled="submitting" @input="clearField('street')"/>
+                <textarea id="chk-street" rows="3" class="checkout-input" autocomplete="street-address" maxlength="500" required v-model="form.street" placeholder="Số nhà, đường, phường, tỉnh/thành, tòa nhà hoặc phòng ban..." :aria-invalid="!!fieldErrors.street" :aria-describedby="fieldErrors.street?'chk-street-error':undefined" :disabled="submitting" @input="updateField('street')" @blur="validateField('street')"/>
                 <small v-if="fieldErrors.street" id="chk-street-error" class="checkout25-error">{{fieldErrors.street}}</small>
               </div>
             </div>
@@ -167,7 +196,7 @@ async function submit(){
           <section class="purchase-panel">
             <div class="purchase-panel-heading checkout25-heading"><Ticket :size="23" aria-hidden="true"/><div><h2>Mã ưu đãi</h2><p>Nếu có mã giảm giá, nhập mã để kiểm tra đơn hàng.</p></div></div>
             <div v-if="savedCodes.length" class="checkout210-saved"><p>Mã bạn đã lưu</p><div><button v-for="code in savedCodes" :key="code" type="button" class="checkout210-code" :disabled="submitting || quoteBusy" @click="useSaved(code)"><Ticket :size="15" aria-hidden="true"/>{{code}} <span>Áp dụng</span></button></div></div>
-            <div class="checkout25-voucher"><input id="checkout-voucher" aria-label="Mã ưu đãi" class="checkout-input" v-model="voucher" placeholder="Nhập mã ưu đãi" maxlength="50" :disabled="submitting || quoteBusy"/><button type="button" class="purchase-btn purchase-btn-outline" :disabled="quoteBusy || submitting || reviewRequired" @click="applyVoucher">{{quoteBusy?'Đang kiểm tra…':'Áp dụng'}}</button></div>
+            <div class="checkout25-voucher"><input id="checkout-voucher" aria-label="Mã ưu đãi" class="checkout-input" v-model="voucher" placeholder="Nhập mã ưu đãi" maxlength="50" enterkeyhint="done" :disabled="submitting || quoteBusy" @keydown.enter="applyVoucherFromKeyboard"/><button type="button" class="purchase-btn purchase-btn-outline" :disabled="quoteBusy || submitting || reviewRequired" @click="applyVoucher">{{quoteBusy?'Đang kiểm tra…':'Áp dụng'}}</button></div>
             <div v-if="voucher || checkoutState.coupon" class="checkout25-voucher-status"><span v-if="!voucherDirty && !couponBelowMinimum && appliedCode && (customer.remote ? serverQuote : checkoutState.coupon)">Đã áp dụng {{appliedCode}}</span><span v-else-if="voucherDirty && !quoteFailure" class="checkout210-pending">Áp dụng hoặc xóa mã để tiếp tục.</span><button class="purchase-text-link" type="button" :disabled="submitting" @click="removeVoucher">Xóa mã</button></div>
             <p v-if="couponBelowMinimum" class="checkout25-error" role="alert">Đơn hàng chưa đủ 199.000đ để dùng FREESHIP. Hãy xóa mã hoặc điều chỉnh giỏ hàng.</p>
             <p v-if="quoteFailure" class="checkout25-error" role="alert">{{quoteFailure}}</p>
@@ -191,7 +220,7 @@ async function submit(){
           <p v-if="failure" class="checkout25-error checkout25-submit-error" role="alert"><AlertCircle :size="17" aria-hidden="true"/>{{failure}}</p>
           <RouterLink v-if="failure" to="/orders" class="purchase-text-link">Kiểm tra đơn hàng của tôi <ArrowRight :size="16"/></RouterLink>
           <div class="commerce226-ready" aria-label="Kiểm tra trước khi đặt hàng">
-            <div :data-ready="deliveryProgress===3"><component :is="deliveryProgress===3?CheckCircle2:CircleAlert" :size="18" aria-hidden="true"/><span>Thông tin giao hàng</span><strong>{{deliveryProgress===3?'Đầy đủ':deliveryProgress+'/3 mục'}}</strong></div>
+            <div :data-ready="deliveryProgress===3"><component :is="deliveryProgress===3?CheckCircle2:CircleAlert" :size="18" aria-hidden="true"/><span>Thông tin giao hàng</span><strong v-if="deliveryProgress===3">Đầy đủ</strong><button v-else class="commerce234-ready-action purchase-text-link" type="button" :disabled="submitting" @click="focusDeliveryField()">Bổ sung · {{deliveryProgress}}/3</button></div>
             <div :data-ready="priceReady"><component :is="priceReady?CheckCircle2:CircleAlert" :size="18" aria-hidden="true"/><span>Giá và ưu đãi</span><strong>{{priceReady?'Đã kiểm tra':quoteBusy?'Đang kiểm tra':'Cần kiểm tra'}}</strong></div>
             <div data-ready="true"><CheckCircle2 :size="18" aria-hidden="true"/><span>Thanh toán</span><strong>Khi nhận hàng</strong></div>
           </div>
