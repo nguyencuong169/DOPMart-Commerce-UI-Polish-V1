@@ -90,7 +90,7 @@ export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'art
   if (/oreo/.test(name)) return /100\s*g/.test(label) && !/dâu|socola|sô cô la|matcha|double/.test(name) ? oreo100Img : NO_PRODUCT_ARTWORK;
   if (/choco[\s-]*pie/.test(name)) return /12\s*cái|396\s*g/.test(label) ? chocoPie12Img : NO_PRODUCT_ARTWORK;
   if (/danisa/.test(name)) return /200\s*g/.test(label) ? danisa200Img : NO_PRODUCT_ARTWORK;
-  if (/lay[''']?s/.test(name) && /classic/.test(name) && product.artType !== 'combo') return classicImg;
+  if (/lay['’]?s/.test(name) && /classic/.test(name) && product.artType !== 'combo') return classicImg;
   if (/coca.cola/.test(name) && !name.startsWith('combo')) return unit.includes('chai') ? colaBottleImg : colaImg;
   if (product.artType === 'chocopie') return NO_PRODUCT_ARTWORK;
   if (product.artType === 'combo') {

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import CommercePageHeading from '../components/common/CommercePageHeading.vue';
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
-import { ArrowLeft, ArrowRight, ShoppingBasket, Trash2, Truck, Ticket, UsersRound, LockKeyhole, AlertCircle } from '@lucide/vue';
+import { ArrowLeft, ArrowRight, ShoppingBasket, Trash2, Truck, Ticket, UsersRound, LockKeyhole, AlertCircle, Plus, Check } from '@lucide/vue';
 import { actions } from '../runtime/storefront';
 import { products, loadProducts, loading as catalogLoading, error as catalogError } from '../stores/catalog';
 import { discovery } from '../stores/discovery';
@@ -13,6 +13,8 @@ import { checkoutDraft } from '../stores/checkoutDraft';
 import { dealsState } from '../stores/deals';
 import * as customer from '../services/customer';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
+import PriceDisplay from '../components/common/PriceDisplay.vue';
+import { stockLimit } from '../utils/guestCart';
 import { formatMoney } from '../utils/formatMoney';
 import { needsCartQuantityReview } from '../utils/cartTotals';
 import { useCartTotals } from '../composables/useCartTotals';
@@ -32,13 +34,29 @@ const rawQty=(id:string)=>commerce.cart.find(i=>i.id===id)?.qty??0;
 const quantityNeedsReview=(id:string,stock:number)=>needsCartQuantityReview(rawQty(id),stock);
 const reviewRequired=computed(()=>selected.value.some(i=>quantityNeedsReview(i.id,i.stock)));
 const budget=ref(0);
+const budgetId=useId();
 const cartSuggestions=computed(()=>recommendations(products.filter(p=>!budget.value||p.price<=budget.value),{mode:enriched.value.length?'pair':'personal',anchor:enriched.value.map(i=>i.product),cart:commerce.cart,viewed:discovery.viewed,wishlist:commerce.wishlist,limit:8}));
 const chosen=ref<string[]>([]);
 const chosenProducts=computed(()=>cartSuggestions.value.filter(p=>chosen.value.includes(p.id)));
 const extraTotal=computed(()=>chosenProducts.value.reduce((sum,p)=>sum+p.price,0));
 function toggleSuggestion(id:string){chosen.value=chosen.value.includes(id)?chosen.value.filter(x=>x!==id):[...chosen.value,id];}
 const suggestionNotice=ref('');
-async function addSuggestions(){if(busy.value)return;const items=[...chosenProducts.value];pending.value=true;let count=0;try{for(const p of items){const current=products.find(x=>x.id===p.id);if(!current||commerce.cart.some(i=>i.id===p.id)||(current.inventory?.quantity??99)<1||current.price!==p.price)continue;await actions.addToCart(p.id,1);if(commerce.cart.some(i=>i.id===p.id&&i.qty>0))count++;}}catch{suggestionNotice.value='Không thể thêm tất cả món. Vui lòng kiểm tra giỏ.';return;}finally{pending.value=false;chosen.value=[];}suggestionNotice.value=`Đã thêm ${count}/${items.length} món.`;}
+async function addSuggestions(){
+  if(busy.value||!chosenProducts.value.length)return;
+  const items=[...chosenProducts.value];pending.value=true;suggestionNotice.value='';
+  let count=0;
+  try{
+    for(const p of items){
+      const current=products.find(x=>x.id===p.id);
+      if(!current||commerce.cart.some(i=>i.id===p.id)||stockLimit(current)<1||current.price!==p.price)continue;
+      if(await actions.addToCart(p.id,1))count++;
+    }
+  }catch{
+    suggestionNotice.value=`Đã thêm ${count}/${items.length} món. Kiểm tra giỏ hàng và thử lại các món còn lại.`;
+    return;
+  }finally{pending.value=false;chosen.value=[];}
+  suggestionNotice.value=count===items.length?`Đã thêm ${count} món vào giỏ hàng.`:`Đã thêm ${count}/${items.length} món. Một số món đã thay đổi giá hoặc không còn khả dụng.`;
+}
 void loadProducts();
 const savings=computed(()=>selected.value.reduce((sum,i)=>sum+Math.max(0,(i.product.oldPrice??i.product.price)-i.product.price)*i.qty,0));
 const selectedCount=computed(()=>selected.value.reduce((sum,i)=>sum+i.qty,0));
@@ -127,10 +145,10 @@ async function removeSelected(){
           </div>
           <section v-if="!customer.remote && selectedCount" class="cart215-vouchers" aria-label="Điều kiện miễn phí giao hàng">
             <div class="cart215-voucher-heading"><strong><Truck :size="17" aria-hidden="true"/> Ưu đãi giao hàng</strong></div>
-            <progress :value="freeShipProgress" max="100" aria-label="Tiến độ đạt điều kiện miễn phí giao hàng" style="width:100%;accent-color:var(--commerce-action)"></progress>
+            <progress class="commerce224-progress" :value="freeShipProgress" max="100" aria-label="Tiến độ đạt điều kiện miễn phí giao hàng"></progress>
             <p class="purchase-note">{{freeShipGap ? 'Còn '+formatMoney(freeShipGap)+' để đạt điều kiện FREESHIP (đơn từ 199.000đ).' : 'Đã đạt mức đơn tối thiểu cho FREESHIP.'}}</p>
             <button v-if="!freeShipGap && checkoutState.coupon?.code!=='FREESHIP' && checkoutDraft.voucher!=='FREESHIP'" type="button" class="purchase-text-link"  :disabled="busy" @click="chooseShippingVoucher">Chọn FREESHIP để kiểm tra khi thanh toán</button>
-            <p class="purchase-note">Chỉ chọn mã dự kiến; mã áp dụng được xác nhận khi thanh toán.</p>
+
           </section>
           <section class="cart215-vouchers" aria-label="Ưu đãi của bạn">
             <div class="cart215-voucher-heading"><strong><Ticket :size="17" aria-hidden="true"/> Ưu đãi của bạn</strong><RouterLink to="/deals" class="purchase-text-link">Xem ưu đãi</RouterLink></div>
@@ -147,14 +165,36 @@ async function removeSelected(){
           <p class="purchase-summary-foot"><LockKeyhole :size="16" aria-hidden="true"/> Kiểm tra đơn hàng trước khi xác nhận.</p>
         </aside>
       </div>
-      <section v-if="enriched.length" class="purchase-panel" aria-label="Chọn món mua kèm">
-<div class="purchase-panel-heading"><h2>Chọn món mua kèm</h2><p>Gợi ý theo nhóm sản phẩm trong giỏ.</p></div>
-<label>Ngân sách mỗi món <select v-model.number="budget" :disabled="busy" @change="chosen=[]"><option :value="0">Mọi mức giá</option><option :value="15000">Đến 15.000đ</option><option :value="30000">Đến 30.000đ</option><option :value="50000">Đến 50.000đ</option></select></label>
-<div v-for="p in cartSuggestions" :key="p.id" class="cart25-selection"><label class="purchase-check"><input type="checkbox" :checked="chosen.includes(p.id)" :disabled="busy" @change="toggleSuggestion(p.id)"/> {{p.name}} · {{formatMoney(p.price)}}</label><small v-if="p.oldPrice && p.oldPrice>p.price"> · Tiết kiệm {{formatMoney(p.oldPrice-p.price)}} so với giá gốc</small></div>
-<p v-if="!cartSuggestions.length">Chưa có món phù hợp.</p><p aria-live="polite">Đã chọn {{chosenProducts.length}} món · {{formatMoney(extraTotal)}}</p>
-<button type="button" class="purchase-btn purchase-btn-primary" :disabled="busy||!chosenProducts.length" @click="addSuggestions">Thêm món đã chọn</button><p v-if="suggestionNotice" role="status">{{suggestionNotice}}</p>
-</section>
-<DiscoveryShelf v-if="enriched.length && comboOffers.length" :items="comboOffers" title="Combo đang ưu đãi" description="So sánh với giá gốc niêm yết của từng combo. Không tự thay thế sản phẩm trong giỏ."/>
+      <section v-if="enriched.length" class="purchase-panel commerce224-cross-sell" aria-label="Chọn món mua kèm">
+        <header class="commerce224-head">
+          <div class="purchase-panel-heading"><h2>Chọn món mua kèm</h2><p>Thêm chút ngon cho giờ nghỉ, theo các món trong giỏ.</p></div>
+          <div class="commerce224-budget">
+            <label :for="budgetId">Ngân sách mỗi món</label>
+            <select :id="budgetId" v-model.number="budget" :disabled="busy" @change="chosen=[]">
+              <option :value="0">Mọi mức giá</option><option :value="15000">Đến 15.000đ</option><option :value="30000">Đến 30.000đ</option><option :value="50000">Đến 50.000đ</option>
+            </select>
+          </div>
+        </header>
+        <div v-if="cartSuggestions.length" class="commerce224-grid">
+          <article v-for="p in cartSuggestions" :key="p.id" class="commerce224-item" :data-selected="chosen.includes(p.id)">
+            <RouterLink :to="{name:'pdp',query:{id:p.id}}" class="commerce224-photo" :aria-label="'Xem '+p.name"><ProductArtworkImage :product="p"/></RouterLink>
+            <div class="commerce224-copy">
+              <RouterLink :to="{name:'pdp',query:{id:p.id}}" class="commerce224-name">{{p.name}}</RouterLink>
+              <PriceDisplay :price="p.price" :old-price="p.oldPrice"/>
+            </div>
+            <button type="button" class="commerce224-select" :aria-pressed="chosen.includes(p.id)" :aria-label="'Chọn '+p.name" :disabled="busy" @click="toggleSuggestion(p.id)">
+              <Check v-if="chosen.includes(p.id)" :size="19" aria-hidden="true"/><Plus v-else :size="19" aria-hidden="true"/>
+            </button>
+          </article>
+        </div>
+        <p v-else class="commerce224-empty">Chưa có món phù hợp với ngân sách này.</p>
+        <div class="commerce224-selection">
+          <div aria-live="polite"><span>Đã chọn {{chosenProducts.length}} món</span><strong>{{formatMoney(extraTotal)}}</strong></div>
+          <button type="button" class="purchase-btn purchase-btn-primary" :disabled="busy||!chosenProducts.length" @click="addSuggestions">{{pending?'Đang cập nhật…':'Thêm món đã chọn'}} <ArrowRight :size="17" aria-hidden="true"/></button>
+        </div>
+        <p v-if="suggestionNotice" class="commerce224-feedback" role="status">{{suggestionNotice}}</p>
+      </section>
+      <DiscoveryShelf v-if="enriched.length && comboOffers.length" :items="comboOffers" title="Combo đang ưu đãi" description="So sánh với giá gốc niêm yết của từng combo. Không tự thay thế sản phẩm trong giỏ."/>
       <DiscoveryShelf v-if="!enriched.length" :items="cartSuggestions" :title="enriched.length?'Mua kèm cho giờ nghỉ':'Món ngon dành cho bạn'" :description="enriched.length?'Gợi ý dựa trên các món trong giỏ hàng của bạn.':'Khám phá những món nổi bật và gợi ý phù hợp tại DOP Mart.'"/>
     </div>
   </main>

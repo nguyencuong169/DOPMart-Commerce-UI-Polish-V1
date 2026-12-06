@@ -28,10 +28,11 @@ test('V2.8 cart cross sell excludes products already added',async({page})=>{
   await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();
   await expect(page.getByRole('button',{name:'Đã thêm',exact:true})).toBeVisible();
   await page.goto('/cart');
-  const shelf=page.locator('[data-discovery=suggested]');
+  const shelf=page.getByRole('region',{name:'Chọn món mua kèm'});
   await expect(shelf).toBeVisible();
-  await expect(shelf.locator('.commerce-product-card').filter({hasText:'Mì Hảo Hảo tôm chua cay'})).toHaveCount(0);
-  await shelf.locator('.cart-add-btn').first().click();
+  await expect(shelf.locator('.commerce224-item').filter({hasText:'Mì Hảo Hảo tôm chua cay'})).toHaveCount(0);
+  await shelf.locator('.commerce224-select').first().click();
+  await shelf.getByRole('button',{name:'Thêm món đã chọn'}).click();
   await expect(page.locator('.cart25-row')).toHaveCount(2);
 });
 for(const width of [320,390,768,1024,1440,1920]){
