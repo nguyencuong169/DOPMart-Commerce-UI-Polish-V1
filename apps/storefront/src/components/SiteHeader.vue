@@ -3,7 +3,8 @@ import { computed, ref, watch, nextTick } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Search, Menu, Heart, UserRound, ShoppingCart, X, Clock3, ArrowRight } from '@lucide/vue';
 import { cartCount, wishlistCount } from '../stores/commerce';
-import { products, categories, loading as catalogLoading } from '../stores/catalog';
+import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot } from '../stores/catalog';
+import { clearCatalogSearch } from '../utils/catalogNavigation';
 import { rankProducts } from '../utils/smartSearch';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
 import { formatMoney } from '../utils/formatMoney';
@@ -26,8 +27,29 @@ watch(()=>route.fullPath,()=>{query.value=typeof route.query.q==='string'?route.
 const hits=computed(()=>query.value.trim()?rankProducts(products,query.value,categories):[]);
 const suggestions=computed(()=>hits.value.slice(0,5));
 const showSuggestions=computed(()=>focused.value&&(!!query.value.trim()||discovery.queries.length>0));
-function search(value=query.value){query.value=value;recordSearch(value);focused.value=false;void router.push({name:'catalog',query:value.trim()?{q:value.trim()}: {}});}
-function select(id:string){recordSearch(query.value);focused.value=false;actions.openDetail(id);}
+async function search(value=query.value){
+  const term=value.trim();
+  query.value=term;recordSearch(term);
+  const wasCatalog=route.name==='catalog';
+  focused.value=false;
+  // Dismiss the software keyboard on submit/select, not while navigating suggestions.
+  if(searchForm.value?.contains(document.activeElement)) (document.activeElement as HTMLElement)?.blur();
+  await router.push({name:'catalog',query:term?{q:term}:{}});
+  if(wasCatalog&&route.name==='catalog'){
+    await nextTick();
+    const heading=document.querySelector<HTMLElement>('#catalog-view .catalog-heading-group');
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView({block:'start',behavior:'instant'});
+  }
+}
+async function clearQuery(){
+  query.value='';
+  if(route.name==='catalog'&&typeof route.query.q==='string'&&route.query.q.trim()){
+    await router.push({name:'catalog',query:clearCatalogSearch(route.query)});
+  }
+  await nextTick();searchInput.value?.focus();focused.value=false;
+}
+function select(id:string){recordSearch(query.value);focused.value=false;if(searchForm.value?.contains(document.activeElement))(document.activeElement as HTMLElement)?.blur();actions.openDetail(id);}
 function clearHistory(){clearSearchHistory();searchInput.value?.focus();}
 async function navigateSuggestions(event:KeyboardEvent){
   if(event.key==='Escape'){if(focused.value){focused.value=false;searchInput.value?.focus();focused.value=false;event.preventDefault();}return;}
@@ -55,7 +77,7 @@ async function navigateSuggestions(event:KeyboardEvent){
     <form ref="searchForm" class="header-search commerce-search" role="search" @keydown="navigateSuggestions" @submit.prevent="search()" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
       <Search class="commerce-search-icon" :size="19" aria-hidden="true"/>
       <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" aria-label="Tìm sản phẩm" placeholder="Tìm món ăn, đồ uống..." autocomplete="off" @focus="focused=true" @input="focused=true" :aria-controls="showSuggestions?'commerce28-search-suggestions':undefined" maxlength="120"/>
-      <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="query='';search()"><X :size="17"/></button>
+      <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="clearQuery"><X :size="17"/></button>
       <button type="submit" class="commerce-search-submit">Tìm</button>
       <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results">
         <template v-if="!query.trim()">
@@ -63,9 +85,10 @@ async function navigateSuggestions(event:KeyboardEvent){
           <button v-for="term in discovery.queries" :key="term" type="button" class="commerce28-history-row" @click="search(term)"><Clock3 :size="17" aria-hidden="true"/><span>{{term}}</span><ArrowRight :size="15" aria-hidden="true"/></button>
         </template>
         <template v-else>
-          <div class="commerce28-search-head"><strong>{{catalogLoading?'Đang tải sản phẩm…':hits.length?'Sản phẩm phù hợp':'Chưa tìm thấy sản phẩm'}}</strong><small v-if="hits.length">{{hits.length}} kết quả</small></div>
-          <button v-for="hit in suggestions" :key="hit.product.id" class="commerce28-search-product" type="button" @click="select(hit.product.id)"><ProductArtworkImage :product="hit.product" alt=""/><span><strong>{{hit.product.name}}</strong><small>{{hit.product.unit}}</small></span><b>{{formatMoney(hit.product.price)}}</b></button>
-          <p v-if="!hits.length&&!catalogLoading" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
+          <div class="commerce28-search-head"><strong>{{catalogLoading&&!hasCatalogSnapshot?'Đang tải sản phẩm…':catalogError&&!hasCatalogSnapshot?'Chưa tải được sản phẩm':hits.length?'Sản phẩm phù hợp':'Chưa tìm thấy sản phẩm'}}</strong><small v-if="hits.length">{{hits.length}} kết quả</small></div>
+          <button v-for="hit in suggestions" :key="hit.product.id" class="commerce28-search-product" type="button" @click="select(hit.product.id)"><ProductArtworkImage :product="hit.product" alt=""/><span><strong>{{hit.product.name}}</strong><small v-if="hit.product.inventory?.quantity===0" class="commerce230-search-stock">Hết hàng</small><small v-else-if="hit.approximate">Kết quả gần đúng</small></span><b>{{formatMoney(hit.product.price)}}</b></button>
+          <p v-if="!hits.length&&!catalogLoading&&!catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
+          <p v-if="catalogError&&!hasCatalogSnapshot" class="commerce28-search-note">Mở trang sản phẩm để thử tải lại danh mục.</p>
           <button type="submit" class="commerce28-search-all">Xem tất cả kết quả <ArrowRight :size="16" aria-hidden="true"/></button>
         </template>
       </div>

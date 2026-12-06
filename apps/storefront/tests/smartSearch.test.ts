@@ -25,3 +25,9 @@ describe('Smart Commerce search',()=>{
     expect(hits('lays 44g')[0].product.id).toBe('p15');
   });
 });
+
+it('finds category aliases while typing partial words, without relaxing unit matching',()=>{
+  expect(hits('kho').some(h=>h.product.category==='snacks')).toBe(true);
+  expect(hits('bim bi').some(h=>h.product.category==='snacks')).toBe(false);
+  expect(hits('pepsi 331ml')).toHaveLength(0);
+});

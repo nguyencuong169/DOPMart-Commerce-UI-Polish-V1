@@ -12,3 +12,11 @@ export function calculateCartTotals(cart: CartItem[], products: Product[], coupo
   const couponDiscount = selectedItems.length ? Math.min(subtotal,Math.max(0,coupon?.code === 'FREESHIP' ? 0 : (Number.isFinite(coupon?.amount) ? coupon!.amount : 0))) : 0;
   return {enriched,selectedItems,subtotal,shippingFee,shippingDiscount,couponDiscount,grandTotal:Math.max(0,subtotal+shippingFee-shippingDiscount-couponDiscount)};
 }
+
+/** Catalog basket preview represents all lines, not only selected checkout lines.
+ * Do not display a misleading subtotal when a line or its quantity needs review. */
+export function catalogBasketSummary(cart:CartItem[], products:Product[]) {
+  const {enriched}=calculateCartTotals(cart,products,null);
+  const reviewRequired=enriched.length!==cart.length||cart.some(row=>!enriched.some(item=>item.id===row.id&&item.qty===row.qty));
+  return {subtotal:enriched.reduce((sum,row)=>sum+row.lineTotal,0),reviewRequired};
+}

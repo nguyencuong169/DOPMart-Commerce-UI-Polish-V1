@@ -4,7 +4,7 @@ import { SlidersHorizontal, X, ShoppingCart, ArrowRight, Check } from "@lucide/v
 import {
   catalog,
   filtered,
-  matchingProducts,
+  matchingProducts, availableBrands,
   searchHits,
   matchesCategory,
   loading, error, loadProducts, hasCatalogSnapshot, refreshing, initialLoading,
@@ -18,8 +18,9 @@ import { useRoute, useRouter } from "vue-router";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import { cartCount, commerce } from "../stores/commerce";
+import { catalogBasketSummary } from "../utils/cartTotals";
 import { formatMoney } from "../utils/formatMoney";
-import { DEFAULT_FILTERS, PAGE_SIZE, clampPage, pageWindow, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from "../utils/catalogNavigation";
+import { DEFAULT_FILTERS, PAGE_SIZE, clampPage, pageWindow, catalogPriceOptions, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from "../utils/catalogNavigation";
 
 import { actions } from "../runtime/storefront";
 const catList = categories;
@@ -28,7 +29,8 @@ const mobileFiltersOpen=ref(false);
 const filterToggle=ref<HTMLButtonElement|null>(null);
 async function closeFilters(){if(!mobileFiltersOpen.value)return;mobileFiltersOpen.value=false;await nextTick();filterToggle.value?.focus({preventScroll:true});}
 const activeFilterCount=computed(()=>Number(catalog.quick!=='all')+Number(!!catalog.brand)+Number(!!catalog.maxPrice)+Number(catalog.inStock));
-const brands=computed(()=>[...new Set(products.map(p=>p.brand).filter(Boolean))].sort());
+const brands=availableBrands;
+const priceOptions=computed(()=>catalogPriceOptions(catalog.maxPrice));
 const resultsHeading=ref<HTMLElement|null>(null);
 loadCategories();
 loadProducts();
@@ -43,9 +45,14 @@ function readRoute(){
 }
 watch(()=>route.fullPath,readRoute,{immediate:true});
 watch(loading,(busy)=>{if(!busy)readRoute();});
-function navigate(patch:Partial<CatalogFilters>,pageChange=false){
-  const next={...catalog,...patch,page:pageChange?clampPage(patch.page??1,totalPages.value):1};
-  return router.push({name:'catalog',query:writeCatalogQuery(next)});
+let pendingFilters:CatalogFilters|undefined;
+let navigationRevision=0;
+async function navigate(patch:Partial<CatalogFilters>,pageChange=false){
+  const next={...(pendingFilters??catalog),...patch,page:pageChange?clampPage(patch.page??1,totalPages.value):1};
+  const revision=++navigationRevision;
+  pendingFilters=next;
+  try { await router.push({name:'catalog',query:writeCatalogQuery(next)}); }
+  finally {if(revision===navigationRevision)pendingFilters=undefined;}
 }
 function changeFilter(patch:Partial<CatalogFilters>){void navigate(patch);}
 function clearFilters(){void navigate(DEFAULT_FILTERS);}
@@ -57,11 +64,7 @@ async function goToPage(page:number){
   resultsHeading.value?.focus({preventScroll:true});
   resultsHeading.value?.scrollIntoView({block:'start',behavior:'instant'});
 }
-const cartSubtotal=computed(()=>commerce.cart.reduce((sum,item)=>{
-  const p=item.product??products.find(p=>p.id===item.id);
-  return sum+(p?p.price*item.qty:0);
-},0));
-const cartPricesKnown=computed(()=>commerce.cart.every(item=>item.product||products.some(p=>p.id===item.id)));
+const basket=computed(()=>catalogBasketSummary(commerce.cart,products));
 const quick = [
   { id: "all", name: "Mọi trạng thái" },
   { id: "new", name: "Hàng mới về" },
@@ -165,7 +168,7 @@ function count(id: string) {
           <div id="catalog-filter-panel" class="catalog-extra-filters" :class="{'mobile-open':mobileFiltersOpen}" @keydown.esc="closeFilters">
               <label class="catalog-mobile-quick">Trạng thái <select  :value="catalog.quick" @change="changeFilter({quick:($event.target as HTMLSelectElement).value})"><option v-for="q in quick" :key="q.id" :value="q.id">{{q.name}}</option></select></label>
               <label>Thương hiệu <select  :value="catalog.brand" @change="changeFilter({brand:($event.target as HTMLSelectElement).value})"><option value="">Tất cả</option><option v-for="b in brands" :key="b" :value="b">{{b}}</option></select></label>
-              <label>Khoảng giá <select  :value="catalog.maxPrice" @change="changeFilter({maxPrice:Number(($event.target as HTMLSelectElement).value)})"><option :value="0">Mọi mức giá</option><option :value="15000">Đến 15.000đ</option><option :value="30000">Đến 30.000đ</option><option :value="50000">Đến 50.000đ</option></select></label>
+              <label>Khoảng giá <select  :value="catalog.maxPrice" @change="changeFilter({maxPrice:Number(($event.target as HTMLSelectElement).value)})"><option :value="0">Mọi mức giá</option><option v-for="price in priceOptions" :key="price" :value="price">Đến {{formatMoney(price)}}</option></select></label>
               <label v-if="products.some(p=>p.inventory)" class="stock-filter"><input type="checkbox" :checked="catalog.inStock" @change="changeFilter({inStock:($event.target as HTMLInputElement).checked})"/> Còn hàng</label>
               <button :class="{'catalog213-hidden-reset':!activeFilterCount}" :disabled="!activeFilterCount" class="inline-link catalog-reset-filters" @click="clearExtraFilters">Xóa bộ lọc</button>
               <button type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} sản phẩm</button>
@@ -179,7 +182,7 @@ function count(id: string) {
           </div>
           <div class="catalog29-basket commerce219-basket" :data-empty="!cartCount" aria-label="Giỏ hàng hiện tại">
             <span class="catalog29-basket-icon"><ShoppingCart :size="20" aria-hidden="true"/></span>
-            <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount ? cartCount+' món trong giỏ' : 'Giỏ hàng của bạn'}}</strong><span>{{!cartCount?'Chưa có sản phẩm':cartPricesKnown?'Tạm tính '+formatMoney(cartSubtotal):'Xem giỏ để kiểm tra giá'}}</span></div>
+            <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount ? cartCount+' món trong giỏ' : 'Giỏ hàng của bạn'}}</strong><span>{{!cartCount?'Chưa có sản phẩm':!basket.reviewRequired?'Tạm tính '+formatMoney(basket.subtotal):'Xem giỏ để kiểm tra số lượng và giá'}}</span></div>
             <RouterLink class="catalog29-basket-link" to="/cart">Xem giỏ <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
           </div>
           <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>

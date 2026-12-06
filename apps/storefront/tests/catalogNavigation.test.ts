@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampPage, DEFAULT_FILTERS, pageWindow, readCatalogQuery, writeCatalogQuery } from '../src/utils/catalogNavigation';
+import { clearCatalogSearch, catalogPriceOptions, clampPage, DEFAULT_FILTERS, pageWindow, readCatalogQuery, writeCatalogQuery } from '../src/utils/catalogNavigation';
 
 describe('catalog navigation', () => {
   it('round trips filters, sorting and page without default parameters', () => {
@@ -23,4 +23,13 @@ describe('catalog navigation', () => {
 
 it('round trips highest discount sort',()=>{
   expect(readCatalogQuery(writeCatalogQuery({...DEFAULT_FILTERS,sort:'discount-desc'})).sort).toBe('discount-desc');
+});
+
+it('clears the submitted search without losing other filters or sort',()=>{
+  expect(clearCatalogSearch({q:'coca',category:'drinks',maxPrice:'20000',quick:'sale',sort:'price-asc',page:'2'}))
+    .toEqual({category:'drinks',quick:'sale',maxPrice:'20000',sort:'price-asc'});
+});
+it('keeps custom budget URLs selectable',()=>{
+  expect(catalogPriceOptions(20000)).toEqual([10000,15000,20000,30000,50000,100000]);
+  expect(catalogPriceOptions(15000).filter(n=>n===15000)).toHaveLength(1);
 });

@@ -49,3 +49,13 @@ export function pageWindow(page: number, total: number): (number|'before'|'after
   const to = Math.min(total-1,from+2);
   return [1,...(from>2?['before' as const]:[]),...Array.from({length:to-from+1},(_,i)=>from+i),...(to<total-1?['after' as const]:[]),total];
 }
+
+/** Removing a search term must not silently remove price/category/stock/sort filters. */
+export function clearCatalogSearch(query:Record<string,unknown>):Record<string,string> {
+  return writeCatalogQuery({...readCatalogQuery(query),query:'',page:1});
+}
+
+/** Include custom deep-linked budgets even when they are not a preset. */
+export function catalogPriceOptions(selected:number):number[] {
+  return [...new Set([10000,15000,30000,50000,100000,...(selected>0?[selected]:[])])].sort((a,b)=>a-b);
+}

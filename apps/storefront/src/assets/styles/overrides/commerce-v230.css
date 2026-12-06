@@ -1,0 +1,16 @@
+/* V2.30 shopping experience: consistent search and filter feedback, unchanged layout/hero. */
+#catalog-view .catalog29-chip {
+  color:var(--commerce-ink); background:var(--commerce-paper); border-color:var(--commerce-control-line);
+  min-height:44px;
+}
+#catalog-view .catalog29-chip svg { color:var(--commerce-action); }
+#catalog-view .catalog29-chip:hover { border-color:var(--commerce-action); background:var(--commerce-neutral); color:var(--commerce-action); }
+#catalog-view .catalog29-clear { min-height:44px; }
+#catalog-view .catalog29-basket .catalog29-basket-icon { background:var(--commerce-neutral); color:var(--commerce-action); }
+#catalog-view .catalog29-basket-copy span { color:var(--commerce-muted); }
+.commerce28-search-product img { background:var(--commerce-neutral); mix-blend-mode:normal; }
+.commerce28-search-product .commerce230-search-stock { color:var(--commerce-action); font-weight:650; }
+.commerce28-search-product strong { font-size:13px; font-weight:650; }
+.commerce28-search-product b { font-size:13px; font-variant-numeric:tabular-nums; }
+.commerce-header .commerce28-search-results button:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:-2px; }
+#catalog-view .catalog29-chip:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }

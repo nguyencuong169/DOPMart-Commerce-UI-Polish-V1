@@ -18,3 +18,8 @@ describe('discovery activity',()=>{
     clearSearchHistory();expect(discovery.queries).toEqual([]);
   });
 });
+
+it('deduplicates Vietnamese search history regardless of case, accents and punctuation',()=>{
+  recordSearch('Hảo Hảo');recordSearch('hao hao');recordSearch('HẢO-HAO');
+  expect(discovery.queries).toEqual(['HẢO-HAO']);
+});

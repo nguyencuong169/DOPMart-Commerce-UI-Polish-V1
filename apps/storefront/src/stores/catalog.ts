@@ -25,14 +25,20 @@ export const initialLoading=computed(()=>loading.value&&!hasCatalogSnapshot.valu
 export const catalog = reactive({...DEFAULT_FILTERS});
 
 export const searchHits=computed(()=>rankProducts(products,catalog.query,categories));
-export const matchingProducts = computed(() => searchHits.value.map(hit=>hit.product).filter(p =>
+// Facet counts and the result set use the same predicates. Brand options
+// depend on the other active filters, but keep the selected value removable.
+const matchingWithoutBrand = computed(() => searchHits.value.map(hit=>hit.product).filter(p =>
   (catalog.quick !== 'featured' || p.isFeatured) &&
   (catalog.quick !== 'new' || p.isNew) &&
   (catalog.quick !== 'sale' || (p.oldPrice != null && p.oldPrice > p.price)) &&
-  (!catalog.brand || p.brand === catalog.brand) &&
   (!catalog.maxPrice || p.price <= catalog.maxPrice) &&
   (!catalog.inStock || (p.inventory != null && p.inventory.quantity > 0))
 ));
+export const matchingProducts = computed(()=>matchingWithoutBrand.value.filter(p=>!catalog.brand||p.brand===catalog.brand));
+export const availableBrands = computed(()=>[...new Set([
+  ...matchingWithoutBrand.value.filter(p=>matchesCategory(p,catalog.category)).map(p=>p.brand).filter(Boolean),
+  ...(catalog.brand?[catalog.brand]:[]),
+])].sort((a,b)=>a.localeCompare(b,'vi')));
 export function matchesCategory(p: Product, id: string) {
   return id === 'all' || (id === 'sale' ? p.oldPrice != null && p.oldPrice > p.price : p.category === id);
 }

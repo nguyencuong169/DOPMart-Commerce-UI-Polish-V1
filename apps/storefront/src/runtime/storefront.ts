@@ -59,6 +59,11 @@ async function addToCart(id:string,qty=1){
   if(!p){showToast('Chưa tìm thấy sản phẩm. Vui lòng thử lại.','error');return false;}
   if(stockLimit(p)===0){showToast('Sản phẩm đã hết hàng','error');return false;}
   qty=Math.max(1,Math.floor(qty)||1);
+  const current=commerce.cart.find(i=>i.id===id)?.qty??0;
+  if(qty>Math.max(0,stockLimit(p)-current)){
+    showToast('Không đủ số lượng để thêm vào giỏ. Vui lòng kiểm tra tồn kho.','error');
+    return false;
+  }
   if(customer.remote&&customer.connected.value){if(!await remoteMutation(id,qty))return false;}
   else {
     const stock=stockLimit(p);
@@ -67,7 +72,7 @@ async function addToCart(id:string,qty=1){
     else commerce.cart.push({id,qty:Math.min(stock,qty),stock,checked:true});
     persist();
   }
-  showToast('Đã thêm '+p.name+' vào giỏ','success','cart');return true;
+  showToast('Đã thêm '+(qty>1?qty+' × ':'')+p.name+' vào giỏ','success','cart');return true;
 }
 async function changeCart(id:string,delta:number){
   if(customer.remote&&customer.connected.value){await remoteMutation(id,delta);return;}
