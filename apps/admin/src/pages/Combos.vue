@@ -153,7 +153,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
     </div>
 
     <PosAlertBar message="Logic Combo: Suất khả dụng = MIN(Tồn kho từng SKU / Số lượng trong gói) • Tự khóa khi bất kỳ SKU thành phần nào hết hàng" tone="amber" />
-    <div class="filter-toolbar" style="margin-top:8px;">
+    <div class="filter-toolbar">
         <button type="button" class="act-btn act-btn--go" @click="openDetail(emptyCombo)">Xem bill Combo mẫu</button>
         <button type="button" class="act-btn act-btn--ghost" @click="openDetail(emptyCombo)">Đóng gói Combo mới</button>
     </div>
@@ -593,5 +593,32 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
     transition-duration: 0.08s !important;
     transition-delay: 0s !important;
   }
+}
+</style>
+
+<style scoped>
+/* Combos sits inside AdminShell padding: use one spacing system, not nested gutters. */
+.pos-workspace {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  gap: 16px;
+}
+.pos-workspace > .pos-head-row,
+.pos-workspace > .filter-toolbar,
+.pos-workspace > .pos-kpis,
+.pos-workspace > .receipt-ticket {
+  margin: 0;
+}
+.pos-workspace > .pos-head-row { gap: 16px; }
+.pos-workspace > .filter-toolbar { justify-content: flex-start; }
+.pos-workspace > .pos-kpis { gap: 12px; }
+.pos-workspace > .receipt-ticket { min-width: 0; }
+@media (max-width: 860px) {
+  .pos-workspace { gap: 14px; }
+  .pos-workspace > .pos-head-row { align-items: stretch; }
+}
+@media (max-width: 560px) {
+  .pos-workspace { gap: 12px; }
 }
 </style>
