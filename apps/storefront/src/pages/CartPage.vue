@@ -21,6 +21,11 @@ import PurchaseSteps from '../components/common/PurchaseSteps.vue';
 import QuantitySelector from '../components/common/QuantitySelector.vue';
 
 const totals=useCartTotals();
+const freeShipGap=computed(()=>Math.max(0,199000-totals.value.subtotal));
+const freeShipProgress=computed(()=>Math.min(100,Math.max(0,totals.value.subtotal/199000*100)));
+const comboOffers=computed(()=>products.filter(p=>p.category==='combo'&&(p.inventory?.quantity??99)>0&&(p.oldPrice??0)>p.price&&!commerce.cart.some(i=>i.id===p.id)).sort((a,b)=>((b.oldPrice??b.price)-b.price)-((a.oldPrice??a.price)-a.price)).slice(0,3));
+function chooseShippingVoucher(){checkoutDraft.voucher='FREESHIP';}
+
 const enriched=computed(()=>totals.value.enriched);
 const selected=computed(()=>totals.value.selectedItems);
 const rawQty=(id:string)=>commerce.cart.find(i=>i.id===id)?.qty??0;
@@ -120,6 +125,13 @@ async function removeSelected(){
             <button type="button" class="purchase-text-link" @click="actions.openCouponModal()"><Ticket :size="20" aria-hidden="true"/>{{checkoutState.coupon?.code || 'Nhập mã ưu đãi'}}</button>
             <button v-if="checkoutState.coupon" type="button" class="purchase-text-link" @click="actions.applyCouponCode('')">Bỏ mã</button>
           </div>
+          <section v-if="!customer.remote && selectedCount" class="cart215-vouchers" aria-label="Điều kiện miễn phí giao hàng">
+            <div class="cart215-voucher-heading"><strong><Truck :size="17" aria-hidden="true"/> Ưu đãi giao hàng</strong></div>
+            <progress :value="freeShipProgress" max="100" aria-label="Tiến độ đạt điều kiện miễn phí giao hàng" style="width:100%;accent-color:var(--commerce-action)"></progress>
+            <p class="purchase-note">{{freeShipGap ? 'Còn '+formatMoney(freeShipGap)+' để đạt điều kiện FREESHIP (đơn từ 199.000đ).' : 'Đã đạt mức đơn tối thiểu cho FREESHIP.'}}</p>
+            <button v-if="!freeShipGap && checkoutState.coupon?.code!=='FREESHIP' && checkoutDraft.voucher!=='FREESHIP'" type="button" class="purchase-text-link" @click="chooseShippingVoucher">Chọn FREESHIP để kiểm tra khi thanh toán</button>
+            <p class="purchase-note">Không tự áp dụng hoặc thay thế mã hiện tại.</p>
+          </section>
           <section class="cart215-vouchers" aria-label="Ưu đãi của bạn">
             <div class="cart215-voucher-heading"><strong><Ticket :size="17" aria-hidden="true"/> Ưu đãi của bạn</strong><RouterLink to="/deals" class="purchase-text-link">Xem ưu đãi</RouterLink></div>
             <div v-if="savedCodes.length" class="cart215-code-list"><button v-for="code in savedCodes" :key="code" type="button" :aria-pressed="checkoutDraft.voucher===code" :disabled="busy" @click="checkoutDraft.voucher=checkoutDraft.voucher===code?null:code">{{code}}</button></div>
@@ -142,7 +154,8 @@ async function removeSelected(){
 <p v-if="!cartSuggestions.length">Chưa có món phù hợp.</p><p aria-live="polite">Đã chọn {{chosenProducts.length}} món · {{formatMoney(extraTotal)}}</p>
 <button type="button" class="purchase-btn purchase-btn-primary" :disabled="busy||!chosenProducts.length" @click="addSuggestions">Thêm món đã chọn</button><p v-if="suggestionNotice" role="status">{{suggestionNotice}}</p>
 </section>
-<DiscoveryShelf v-else :items="cartSuggestions" :title="enriched.length?'Mua kèm cho giờ nghỉ':'Món ngon dành cho bạn'" :description="enriched.length?'Gợi ý dựa trên các món trong giỏ hàng của bạn.':'Khám phá những món nổi bật và gợi ý phù hợp tại DOP Mart.'"/>
+<DiscoveryShelf v-if="enriched.length && comboOffers.length" :items="comboOffers" title="Combo đang ưu đãi" description="So sánh với giá gốc niêm yết của từng combo. Không tự thay thế sản phẩm trong giỏ."/>
+      <DiscoveryShelf v-if="!enriched.length" :items="cartSuggestions" :title="enriched.length?'Mua kèm cho giờ nghỉ':'Món ngon dành cho bạn'" :description="enriched.length?'Gợi ý dựa trên các món trong giỏ hàng của bạn.':'Khám phá những món nổi bật và gợi ý phù hợp tại DOP Mart.'"/>
     </div>
   </main>
 </template>
