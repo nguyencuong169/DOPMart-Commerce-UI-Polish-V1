@@ -289,8 +289,7 @@ onUnmounted(() => {
     <section class="receipt-ticket receipt-ticket--full-height">
       <div class="panel-head">
         <div>
-          <h2>[Danh sách hội viên POS]</h2>
-          <p>
+          <p class="panel-head-desc">
             Bấm vào từng khách hàng để xem biên lai 80mm hoặc cộng điểm nhanh
           </p>
         </div>
@@ -702,17 +701,36 @@ onUnmounted(() => {
 .pos-page-wrap {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
-  padding-bottom: 24px;
+  padding-bottom: 0;
+  gap: 14px;
 }
-.receipt-ticket--full-height {
+.pos-page-wrap > .pos-kpis { margin: 0; }
+.pos-page-wrap > .pos-alert-bar { margin: 0; }
+.pos-page-wrap > .receipt-ticket--full-height {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  margin-top: 16px;
+  margin: 0;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.panel-head-desc {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-dim);
 }
 .cust-identity {
   display: flex;
@@ -978,12 +996,13 @@ onUnmounted(() => {
   background: var(--bg-pos);
 }
 .pos-table-wrap {
-  overflow-x: auto;
-  overflow-y: auto;
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 @media (max-width: 860px) {
+  .pos-page-wrap { gap: 12px; }
   .pos-table-wrap {
     display: none;
   }
@@ -996,53 +1015,5 @@ onUnmounted(() => {
 }
 .pos-alert-bar {
   margin: 4px 0;
-}
-</style>
-
-<style scoped>
-/* Customers: remove the page-level clipping and constrain only the member grid. */
-.pos-page-wrap {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-width: 0;
-  height: auto;
-  min-height: 0;
-  overflow: visible;
-  padding-bottom: 0;
-  gap: 14px;
-}
-.pos-page-wrap > .pos-kpis { margin: 0; }
-.pos-page-wrap > .pos-alert-bar { margin: 0; }
-.pos-page-wrap > .receipt-ticket--full-height {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 260px;
-  max-height: min(62vh, 680px);
-  overflow: hidden;
-  margin: 0;
-}
-.pos-table-wrap {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: 100%;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: auto;
-}
-.mobile-cards-list {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-@media (max-width: 860px) {
-  .pos-page-wrap { gap: 12px; }
-  .pos-page-wrap > .receipt-ticket--full-height {
-    max-height: 58vh;
-    min-height: 220px;
-  }
 }
 </style>

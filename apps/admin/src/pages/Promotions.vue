@@ -19,9 +19,12 @@ import type {
   ProductSortMode,
   KpiMetricItem,
   NavItemConfig,
+  Promotion,
+  PromotionUpsert,
 } from "../types/admin";
 
-type Promo = {
+type PromoView = {
+  id: string;
   code: string;
   tag: string;
   occasion: string;
@@ -181,183 +184,88 @@ const posProductsCatalog = computed(() =>
     })),
 );
 
-const categorySummaryMap = ref({
-  "Đồ uống": { skuCount: 2, minRetail: 12000, totalStock: 46, note: "Nhóm bán chạy nhất (34% doanh thu)" },
-  "Snack": { skuCount: 1, minRetail: 15000, totalStock: 24, note: "Nhóm ăn vặt nhanh (27% doanh thu)" },
-  "Mì & ăn liền": { skuCount: 1, minRetail: 12000, totalStock: 30, note: "Phù hợp combo ăn sáng / trưa" },
-  "Bánh kẹo": { skuCount: 1, minRetail: 42000, totalStock: 12, note: "Ưu tiên dịp lễ Xmas / Tết / Valentine" },
-});
+function fmtDate(iso: string | null): string {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
 
-const promoData = ref<Promo[]>([
-  {
-    code: "XMAS2026",
-    tag: "XMAS",
-    occasion: "Giáng Sinh (Xmas)",
-    scenario: "Lễ hội / Sự kiện",
-    targetMode: "category",
-    targetSku: "",
-    targetCategory: "Bánh kẹo",
-    name: "Giáng Sinh An Lành — Giảm 15% Bánh kẹo",
-    scope: "Nhóm: Bánh kẹo",
-    discountPct: 15,
-    maxDiscount: 35000,
-    benefit: "Giảm 15% (tối đa 35.000đ)",
-    minOrder: 50000,
-    minQty: 1,
-    firstOrderOnly: false,
-    startDate: "01/12/2026 00:00",
-    endDate: "25/12/2026 23:59",
-    used: 42,
-    quota: 100,
-    savedToday: 680000,
-    status: "active",
-  },
-  {
-    code: "WELCOME20",
-    tag: "NEW20%",
-    occasion: "Thành viên mới",
-    scenario: "Thành viên mới",
+function mapPromotion(p: Promotion): PromoView {
+  const isPercent = p.kind === "percent";
+  const status = p.active ? "active" : "paused";
+  return {
+    id: p.id,
+    code: p.code,
+    tag: p.kind.toUpperCase(),
+    occasion: p.kind === "shipping" ? "Miễn phí ship" : isPercent ? "Giảm phần trăm" : "Giảm cố định",
+    scenario: "Chương trình hệ thống",
     targetMode: "all",
     targetSku: "",
     targetCategory: "",
-    name: "Chào đón Thành viên mới — Giảm 20% đơn đầu",
-    scope: "Toàn bộ sản phẩm (Đơn đầu tiên)",
-    discountPct: 20,
-    maxDiscount: 30000,
-    benefit: "Giảm 20% toàn đơn đầu (tối đa 30K)",
-    minOrder: 0,
-    minQty: 1,
-    firstOrderOnly: true,
-    startDate: "01/12/2026 00:00",
-    endDate: "31/12/2026 23:59",
-    used: 36,
-    quota: 200,
-    savedToday: 540000,
-    status: "active",
-  },
-  {
-    code: "BUY3SNACK",
-    tag: "QTY≥3",
-    occasion: "Mua theo số lượng",
-    scenario: "Theo số lượng",
-    targetMode: "category",
-    targetSku: "",
-    targetCategory: "Snack",
-    name: "Mua từ 3 gói Snack bất kỳ giảm 15%",
-    scope: "Nhóm: Snack (SL ≥ 3)",
-    discountPct: 15,
-    maxDiscount: 20000,
-    benefit: "Giảm 15% khi mua ≥ 3 gói",
-    minOrder: 30000,
-    minQty: 3,
-    firstOrderOnly: false,
-    startDate: "01/12/2026 00:00",
-    endDate: "31/12/2026 23:59",
-    used: 54,
-    quota: 80,
-    savedToday: 490000,
-    status: "active",
-  },
-  {
-    code: "C2FLASH18",
-    tag: "SKU-C2",
-    occasion: "Khuyến mãi sản phẩm",
-    scenario: "Theo sản phẩm",
-    targetMode: "single",
-    targetSku: "SKU-C2-455",
-    targetCategory: "Đồ uống",
-    name: "Ưu đãi riêng Trà Ô Long C2 455ml",
-    scope: "SKU: Trà Ô Long C2 455ml",
-    discountPct: 18,
-    maxDiscount: 15000,
-    benefit: "Giảm 18% / chai C2",
-    minOrder: 12000,
+    name: `Mã ${p.code}`,
+    scope: p.minimum > 0 ? `Đơn tối thiểu ${formatVnd(p.minimum)}` : "Toàn bộ đơn hàng",
+    discountPct: isPercent ? p.value : 0,
+    maxDiscount: !isPercent ? p.value : 0,
+    benefit:
+      p.kind === "shipping"
+        ? "Miễn phí vận chuyển"
+        : isPercent
+          ? `Giảm ${p.value}%${p.minimum > 0 ? ` (tối đa ${formatVnd(p.value)})` : ""}`
+          : `Giảm ${formatVnd(p.value)}${p.minimum > 0 ? ` (đơn từ ${formatVnd(p.minimum)})` : ""}`,
+    minOrder: p.minimum,
     minQty: 1,
     firstOrderOnly: false,
-    startDate: "01/12/2026 00:00",
-    endDate: "15/12/2026 22:00",
-    used: 28,
-    quota: 60,
-    savedToday: 320000,
-    status: "active",
-  },
-  {
-    code: "DOPALL10",
-    tag: "ALL10%",
-    occasion: "Happy Hour POS",
-    scenario: "Lễ hội / Sự kiện",
-    targetMode: "all",
-    targetSku: "",
-    targetCategory: "",
-    name: "Giảm 10% toàn bộ cửa hàng khung trưa",
-    scope: "Toàn bộ sản phẩm",
-    discountPct: 10,
-    maxDiscount: 25000,
-    benefit: "Giảm 10% toàn bill (tối đa 25K)",
-    minOrder: 40000,
-    minQty: 1,
-    firstOrderOnly: false,
-    startDate: "01/12/2026 11:00",
-    endDate: "31/12/2026 14:00",
-    used: 8,
-    quota: 50,
-    savedToday: 600000,
-    status: "active",
-  },
-  {
-    code: "TET2027",
-    tag: "TẾT",
-    occasion: "Tết Nguyên Đán",
-    scenario: "Lễ hội / Sự kiện",
-    targetMode: "all",
-    targetSku: "",
-    targetCategory: "",
-    name: "Sắm Tết DOP Mart — Giảm 18% toàn bộ sản phẩm",
-    scope: "Toàn bộ sản phẩm",
-    discountPct: 18,
-    maxDiscount: 50000,
-    benefit: "Giảm 18% (tối đa 50.000đ)",
-    minOrder: 80000,
-    minQty: 1,
-    firstOrderOnly: false,
-    startDate: "15/01/2027 00:00",
-    endDate: "05/02/2027 23:59",
+    startDate: fmtDate(p.startsAt),
+    endDate: fmtDate(p.endsAt),
     used: 0,
-    quota: 300,
+    quota: 0,
     savedToday: 0,
-    status: "scheduled",
-  },
-  {
-    code: "VALENTINE14",
-    tag: "LOVE14",
-    occasion: "Valentine 14/02",
-    scenario: "Lễ hội / Sự kiện",
-    targetMode: "single",
-    targetSku: "SKU-PIE-12",
-    targetCategory: "Bánh kẹo",
-    name: "Ngọt ngào Valentine — Giảm 20% Choco Pie",
-    scope: "SKU: Choco Pie 12 cái",
-    discountPct: 20,
-    maxDiscount: 25000,
-    benefit: "Giảm 20% hộp Choco Pie",
-    minOrder: 42000,
-    minQty: 1,
-    firstOrderOnly: false,
-    startDate: "10/02/2027 00:00",
-    endDate: "14/02/2027 23:59",
-    used: 0,
-    quota: 80,
-    savedToday: 0,
-    status: "paused",
-  },
-]);
+    status,
+  };
+}
 
-const comboData = computed<Combo[]>(()=>catalog.combos.map(c=>({
- code:c.code,name:c.name,items:c.items.map(i=>({sku:i.productId,qty:i.qty})),comboPrice:c.comboPrice,
- startDate:c.startDate?new Date(c.startDate).toLocaleDateString('vi-VN'):'',endDate:c.endDate?new Date(c.endDate).toLocaleDateString('vi-VN'):'',
- dailyHours:c.dailyHours??'',soldToday:c.quantitySold,savedToday:c.quantitySold*c.totalDiscount,allowStackPromo:false,
- status:c.isActive?c.status:'paused',itemsResolved:c.itemsResolved,totalRetail:c.totalRetail,totalDiscount:c.totalDiscount,savePct:c.savePct,availableSets:c.availableSets,
+const promoList = computed<PromoView[]>(() => catalog.promotions.map(mapPromotion));
+
+const promoCount = computed(() => promoList.value.length);
+const activePromoCount = computed(() => promoList.value.filter((p) => p.status === "active").length);
+const pausedPromoCount = computed(() => promoList.value.filter((p) => p.status === "paused").length);
+const totalPromoValue = computed(() =>
+  promoList.value.reduce((n, p) => n + (p.status === "active" ? p.discountPct || p.maxDiscount : 0), 0),
+);
+
+const comboData = computed<Combo[]>(() => catalog.combos.map((c) => ({
+  code: c.code,
+  name: c.name,
+  items: c.items.map((i) => ({ sku: i.productId, qty: i.qty })),
+  comboPrice: c.comboPrice,
+  startDate: c.startDate ? new Date(c.startDate).toLocaleDateString("vi-VN") : "",
+  endDate: c.endDate ? new Date(c.endDate).toLocaleDateString("vi-VN") : "",
+  dailyHours: c.dailyHours ?? "",
+  soldToday: c.quantitySold,
+  savedToday: c.quantitySold * c.totalDiscount,
+  allowStackPromo: false,
+  status: c.isActive ? c.status : "paused",
+  itemsResolved: c.itemsResolved,
+  totalRetail: c.totalRetail,
+  totalDiscount: c.totalDiscount,
+  savePct: c.savePct,
+  availableSets: c.availableSets,
 })));
+
+const comboCount = computed(() => catalog.combos.length);
+const activeComboCount = computed(() => catalog.combos.filter((c) => c.isActive && c.status === "active").length);
+const totalComboSaved = computed(() =>
+  catalog.combos.reduce((n, c) => n + (c.totalDiscount ?? 0), 0),
+);
 
 function formatVnd(amount: number): string {
   return money(amount);
@@ -440,7 +348,7 @@ function evaluateComboBreakdown(combo: Combo): Combo {
 const filteredVouchers = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   const typeFilter = categoryFilter.value;
-  return promoData.value.filter((p) => {
+  return promoList.value.filter((p) => {
     const mStatus = statusFilter.value === "all" || p.status === statusFilter.value;
     const mType = typeFilter === "all" || p.scenario === typeFilter;
     const hay = `${p.code} ${p.name} ${p.scope} ${p.scenario} ${p.occasion} ${p.benefit}`.toLowerCase();
@@ -484,58 +392,64 @@ const pagedCombos = computed(() => {
   return list.slice(start, start + pageSize.value).map((c) => evaluateComboBreakdown(c));
 });
 
-function togglePromoStatus(code: string) {
-  const p = promoData.value.find((item) => item.code === code);
-  if (!p) return;
-  p.status = p.status === "active" ? "paused" : "active";
-  showToast(`${p.code} → ${p.status === "active" ? "ĐANG CHẠY" : "TẠM DỪNG"}`, p.status === "active" ? "neon" : "amber");
+async function togglePromoStatus(code: string) {
+  const current = promoList.value.find((item) => item.code === code);
+  if (!current) return;
+  try {
+    await catalog.updatePromotion(code, {
+      kind: current.tag === "PERCENT" ? "percent" : current.tag === "FIXED" ? "fixed" : "shipping",
+      value: current.tag === "PERCENT" ? current.discountPct : current.maxDiscount,
+      minimum: current.minOrder,
+      active: current.status !== "active",
+      startsAt: current.startDate || null,
+      endsAt: current.endDate || null,
+    });
+    await catalog.loadPromotions();
+    showToast(`${code} → ${current.status === "active" ? "TẠM DỪNG" : "ĐANG CHẠY"}`, "neon");
+  } catch {
+    showToast("Không cập nhật được khuyến mãi", "coral");
+  }
 }
 
-function editPromo(code: string) {
-  const p = promoData.value.find((item) => item.code === code);
+async function editPromo(code: string) {
+  const p = catalog.promotions.find((item) => item.code === code);
   if (!p) return;
+  const isPercent = p.kind === "percent";
   drawerTitle.value = `CHỈNH SỬA KHUYẾN MÃI // ${p.code}`;
   drawerBody.value = `
     <div class="pos-field">
-      <label>Tên chương trình</label>
-      <input type="text" class="pos-input" id="editPromoName" value="${p.name}">
+      <label>Loại khuyến mãi</label>
+      <select class="pos-input" id="editPromoKind">
+        <option value="percent" ${p.kind === "percent" ? "selected" : ""}>Giảm phần trăm (%)</option>
+        <option value="fixed" ${p.kind === "fixed" ? "selected" : ""}>Giảm cố định (VNĐ)</option>
+        <option value="shipping" ${p.kind === "shipping" ? "selected" : ""}>Miễn phí vận chuyển</option>
+      </select>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <div class="pos-field">
-        <label>Phần trăm giảm (%)</label>
-        <input type="number" class="pos-input mono" id="editPromoPct" value="${p.discountPct || 15}">
+        <label>Giá trị giảm</label>
+        <input type="number" class="pos-input mono" id="editPromoValue" value="${p.value}">
       </div>
       <div class="pos-field">
-        <label>Giảm tối đa (VNĐ)</label>
-        <input type="number" class="pos-input mono" id="editPromoMax" value="${p.maxDiscount || 30000}">
+        <label>Đơn tối thiểu (VNĐ)</label>
+        <input type="number" class="pos-input mono" id="editPromoMin" value="${p.minimum}">
       </div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <div class="pos-field">
         <label>Thời gian Start</label>
-        <input type="text" class="pos-input mono" id="editPromoStart" value="${p.startDate}">
+        <input type="text" class="pos-input mono" id="editPromoStart" value="${p.startsAt ? new Date(p.startsAt).toISOString().slice(0, 16) : ""}">
       </div>
       <div class="pos-field">
         <label>Thời gian End</label>
-        <input type="text" class="pos-input mono" id="editPromoEnd" value="${p.endDate}">
-      </div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <div class="pos-field">
-        <label>Đơn tối thiểu (VNĐ)</label>
-        <input type="number" class="pos-input mono" id="editPromoMin" value="${p.minOrder}">
-      </div>
-      <div class="pos-field">
-        <label>Hạn mức lượt</label>
-        <input type="number" class="pos-input mono" id="editPromoQuota" value="${p.quota}">
+        <input type="text" class="pos-input mono" id="editPromoEnd" value="${p.endsAt ? new Date(p.endsAt).toISOString().slice(0, 16) : ""}">
       </div>
     </div>
     <div class="pos-field">
       <label>Trạng thái</label>
-      <select class="pos-input" id="editPromoStatus">
-        <option value="active" ${p.status === "active" ? "selected" : ""}>Đang chạy</option>
-        <option value="scheduled" ${p.status === "scheduled" ? "selected" : ""}>Sắp diễn ra</option>
-        <option value="paused" ${p.status === "paused" ? "selected" : ""}>Tạm dừng</option>
+      <select class="pos-input" id="editPromoActive">
+        <option value="true" ${p.active === true ? "selected" : ""}>Hoạt động</option>
+        <option value="false" ${p.active === false ? "selected" : ""}>Ngừng hoạt động</option>
       </select>
     </div>
   `;
@@ -546,35 +460,33 @@ function editPromo(code: string) {
   drawerOpen.value = true;
 }
 
-function saveEditedPromo(code: string) {
-  const p = promoData.value.find((item) => item.code === code);
+async function saveEditedPromo(code: string) {
+  const p = catalog.promotions.find((item) => item.code === code);
   if (!p) return;
-  const nameInput = document.getElementById("editPromoName") as HTMLInputElement | null;
-  const pctInput = document.getElementById("editPromoPct") as HTMLInputElement | null;
-  const maxInput = document.getElementById("editPromoMax") as HTMLInputElement | null;
+  const kindSelect = document.getElementById("editPromoKind") as HTMLSelectElement | null;
+  const valueInput = document.getElementById("editPromoValue") as HTMLInputElement | null;
+  const minInput = document.getElementById("editPromoMin") as HTMLInputElement | null;
   const startInput = document.getElementById("editPromoStart") as HTMLInputElement | null;
   const endInput = document.getElementById("editPromoEnd") as HTMLInputElement | null;
-  const minInput = document.getElementById("editPromoMin") as HTMLInputElement | null;
-  const quotaInput = document.getElementById("editPromoQuota") as HTMLInputElement | null;
-  const statusSelect = document.getElementById("editPromoStatus") as HTMLSelectElement | null;
-  p.name = (nameInput?.value || "").trim() || p.name;
-  p.discountPct = Math.max(
-    1,
-    Math.min(100, parseInt((pctInput?.value || ""), 10) || p.discountPct),
-  );
-  p.maxDiscount = Math.max(0, parseInt((maxInput?.value || ""), 10) || p.maxDiscount);
-  p.benefit = `Giảm ${p.discountPct}% (tối đa ${formatVnd(p.maxDiscount)})`;
-  p.startDate = (startInput?.value || "").trim() || p.startDate;
-  p.endDate = (endInput?.value || "").trim() || p.endDate;
-  p.minOrder = Math.max(0, parseInt((minInput?.value || ""), 10) || 0);
-  p.quota = Math.max(1, parseInt((quotaInput?.value || ""), 10) || p.quota);
-  p.status = statusSelect?.value || p.status;
-  closeDrawer();
-  showToast(`UPDATED_PROMO // ${code}`, "neon");
+  const activeSelect = document.getElementById("editPromoActive") as HTMLSelectElement | null;
+  const kind = (kindSelect?.value || p.kind) as "fixed" | "percent" | "shipping";
+  const value = Math.max(0, parseInt((valueInput?.value || "0"), 10) || p.value);
+  const minimum = Math.max(0, parseInt((minInput?.value || "0"), 10) || p.minimum);
+  const startsAt = (startInput?.value || "").trim() || null;
+  const endsAt = (endInput?.value || "").trim() || null;
+  const active = (activeSelect?.value || String(p.active)) === "true";
+  try {
+    await catalog.updatePromotion(code, { kind, value, minimum, active, startsAt, endsAt });
+    await catalog.loadPromotions();
+    closeDrawer();
+    showToast(`UPDATED_PROMO // ${code}`, "neon");
+  } catch {
+    showToast("Không lưu được khuyến mãi", "coral");
+  }
 }
 
 function openPromoCoupon(code: string) {
-  const p = promoData.value.find((item) => item.code === code);
+  const p = promoList.value.find((item) => item.code === code);
   if (!p) return;
   const isActive = p.status === "active";
   const stampCls = isActive ? "r80-status-stamp--done" : p.status === "scheduled" ? "r80-status-stamp--go" : "r80-status-stamp--wait";
@@ -696,7 +608,8 @@ async function loadPromotions() {
   try {
     await catalog.load();
     await catalog.loadCombos();
-    showToast(`Tải ${promoData.value.length} chương trình KM`, "neon");
+    await catalog.loadPromotions();
+    showToast(`Tải ${catalog.promotions.length} chương trình KM`, "neon");
   } catch {
     showToast("Không tải được danh sách khuyến mãi", "coral");
   }
@@ -721,7 +634,7 @@ onMounted(() => {
           @click="promoModule = 'vouchers'"
         >
           <span>MÃ GIẢM GIÁ &amp; LỄ HỘI</span>
-          <span class="m-pill">7</span>
+          <span class="m-pill">{{ promoCount }}</span>
         </button>
         <button
           type="button"
@@ -730,7 +643,7 @@ onMounted(() => {
           @click="promoModule = 'combos'"
         >
           <span>GÓI COMBO POS (NHÓM SP)</span>
-          <span class="m-pill">3</span>
+          <span class="m-pill">{{ comboCount }}</span>
         </button>
       </div>
       <span class="tag-pos tag-pos--sky"
@@ -790,8 +703,8 @@ onMounted(() => {
     >
       <PosPanelHead
         title="[DANH_SACH_CHUONG_TRINH_KHUYEN_MAI]"
-        subtitle="Hỗ trợ Lễ hội (Start–End), Thành viên mới đơn đầu, Theo số lượng &amp; Theo sản phẩm SKU"
-        tagLabel="HIỂN THỊ 7 / 7 MÃ"
+        subtitle="Hỗ trợ Giảm phần trăm, Giảm cố định, Miễn phí ship • Theo mã & thời gian hiệu lực từ database"
+        :tagLabel="`HIỂN THỊ ${promoCount} MÃ`"
         tagTone="neon"
       />
 
@@ -803,7 +716,7 @@ onMounted(() => {
             :class="{ active: statusFilter === 'all' }"
             @click="statusFilter = 'all'"
           >
-            Tất cả (<span id="pcnt-all">7</span>)
+            Tất cả (<span id="pcnt-all">{{ promoCount }}</span>)
           </button>
           <button
             type="button"
@@ -811,15 +724,7 @@ onMounted(() => {
             :class="{ active: statusFilter === 'active' }"
             @click="statusFilter = 'active'"
           >
-            Đang chạy (<span id="pcnt-active">5</span>)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: statusFilter === 'scheduled' }"
-            @click="statusFilter = 'scheduled'"
-          >
-            Sắp diễn ra (<span id="pcnt-scheduled">1</span>)
+            Đang chạy (<span id="pcnt-active">{{ activePromoCount }}</span>)
           </button>
           <button
             type="button"
@@ -827,7 +732,7 @@ onMounted(() => {
             :class="{ active: statusFilter === 'paused' }"
             @click="statusFilter = 'paused'"
           >
-            Tạm dừng (<span id="pcnt-paused">1</span>)
+            Tạm dừng (<span id="pcnt-paused">{{ pausedPromoCount }}</span>)
           </button>
         </div>
 
@@ -1026,7 +931,7 @@ onMounted(() => {
           biên lai 80mm
         </span>
         <span style="color: var(--neon);">
-          TỔNG CHIẾT KHẤU VOUCHER: <b id="footPromoTotal">2.630.000đ</b>
+          TỔNG GIÁ TRỊ KM: <b id="footPromoTotal">{{ totalPromoValue > 0 ? formatVnd(totalPromoValue) : '0đ' }}</b>
         </span>
       </div>
     </section>
@@ -1040,7 +945,7 @@ onMounted(() => {
       <PosPanelHead
         title="[DANH_SACH_GOI_COMBO_SAN_PHAM_POS]"
         subtitle="Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món • Khung giờ Available &amp; Tồn kho khả dụng"
-        tagLabel="HIỂN THỊ 3 / 3 COMBO"
+        :tagLabel="`HIỂN THỊ ${comboCount} COMBO`"
         tagTone="amber"
       />
 
@@ -1052,7 +957,7 @@ onMounted(() => {
             :class="{ active: statusFilter === 'all' }"
             @click="statusFilter = 'all'"
           >
-            Tất cả (<span id="ccnt-all">3</span>)
+            Tất cả (<span id="ccnt-all">{{ comboCount }}</span>)
           </button>
           <button
             type="button"
@@ -1060,7 +965,7 @@ onMounted(() => {
             :class="{ active: statusFilter === 'active' }"
             @click="statusFilter = 'active'"
           >
-            Đang mở bán (<span id="ccnt-active">2</span>)
+            Đang mở bán (<span id="ccnt-active">{{ activeComboCount }}</span>)
           </button>
           <button
             type="button"
@@ -1068,7 +973,7 @@ onMounted(() => {
             :class="{ active: statusFilter === 'scheduled' }"
             @click="statusFilter = 'scheduled'"
           >
-            Theo khung giờ (<span id="ccnt-scheduled">1</span>)
+            Theo khung giờ (<span id="ccnt-scheduled">0</span>)
           </button>
           <button
             type="button"
@@ -1076,7 +981,7 @@ onMounted(() => {
             :class="{ active: statusFilter === 'paused' }"
             @click="statusFilter = 'paused'"
           >
-            Tạm ngưng (<span id="ccnt-paused">0</span>)
+            Tạm ngưng (<span id="ccnt-paused">{{ comboCount - activeComboCount }}</span>)
           </button>
         </div>
 
@@ -1288,7 +1193,7 @@ onMounted(() => {
         </span>
         <span style="color: var(--amber);">
           TIẾT KIỆM QUA COMBO HÔM NAY:
-          <b id="footComboSaved">320.000đ</b>
+          <b id="footComboSaved">{{ totalComboSaved > 0 ? formatVnd(totalComboSaved) : '0đ' }}</b>
         </span>
       </div>
     </section>
@@ -1648,7 +1553,7 @@ onMounted(() => {
   border-radius: 11px;
   padding: 16px 18px;
   transition: border-color 0.16s ease, transform 0.16s ease;
-  min-height: 440px;
+  min-height: auto;
   display: flex;
   flex-direction: column;
 }

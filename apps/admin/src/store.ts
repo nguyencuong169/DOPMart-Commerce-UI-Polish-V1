@@ -3,6 +3,7 @@ import { ref, computed } from "vue";
 import { validateProduct, type AdminProduct } from "./domain";
 import { PRODUCTS } from "./mockData";
 import { adminRequest } from "./auth";
+import type { Promotion, PromotionUpsert } from "./types/admin";
 
 type Row = Omit<AdminProduct, "stock"> & {
   inventory?: { quantity: number } | null;
@@ -70,6 +71,8 @@ export const useAdmin = defineStore("admin", () => {
     >([]),
     combos = ref<Combo[]>([]),
     comboError = ref(""),
+    promotions = ref<Promotion[]>([]),
+    promotionError = ref(""),
     error = ref("");
 
   const lowStock = computed(() => products.value.filter((p) => p.stock < 10).length),
@@ -104,6 +107,25 @@ export const useAdmin = defineStore("admin", () => {
       comboError.value = String(e);
       throw e;
     }
+  }
+
+  async function loadPromotions() {
+    try {
+      const data = await adminRequest<Promotion[]>("/promotions");
+      promotions.value = data;
+      promotionError.value = "";
+    } catch (e) {
+      promotionError.value = String(e);
+      throw e;
+    }
+  }
+
+  async function updatePromotion(code: string, data: PromotionUpsert) {
+    const res = await adminRequest<Promotion>(`/promotions/${encodeURIComponent(code)}`, "PUT", data);
+    const idx = promotions.value.findIndex((p) => p.code === code);
+    if (idx >= 0) promotions.value[idx] = res;
+    else promotions.value.unshift(res);
+    return res;
   }
 
   async function saveCombo(data: {
@@ -166,13 +188,17 @@ export const useAdmin = defineStore("admin", () => {
     categories,
     combos,
     comboError,
+    promotions,
+    promotionError,
     error,
     lowStock,
     activeCount,
     load,
     loadCombos,
+    loadPromotions,
     saveCombo,
     updateCombo,
+    updatePromotion,
     removeCombo,
     save,
     remove,

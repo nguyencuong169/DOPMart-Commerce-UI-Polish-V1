@@ -67,3 +67,23 @@ export interface ToastMessageItem {
   text: string;
   tone?: TicketTone;
 }
+
+export interface Promotion {
+  id: string;
+  code: string;
+  kind: 'fixed' | 'percent' | 'shipping';
+  value: number;
+  minimum: number;
+  active: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+export interface PromotionUpsert {
+  kind: 'fixed' | 'percent' | 'shipping';
+  value: number;
+  minimum: number;
+  active: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+}
