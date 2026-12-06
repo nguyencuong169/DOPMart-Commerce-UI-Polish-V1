@@ -1,177 +1,342 @@
 <script setup lang="ts">
-import { actions } from '../runtime/storefront';
-import { dealsState, hotItems, products, loadProducts, loading, error, saveVoucher as storeVoucher } from '../stores/deals';
-import { vouchers as demoVouchers, catDealCards } from '../data/dealsData';
-import { cartCount } from '../stores/commerce';
-import EmptyState from '../components/common/EmptyState.vue';
-import ProductGrid from '../components/ProductGrid.vue';
-import VoucherCard from '../components/deals/VoucherCard.vue';
-import DealsFilter from '../components/deals/DealsFilter.vue';
-import snackArtwork from '../assets/banner/compact/premium-snack-mobile.webp';
-import SectionHeader from '../components/common/SectionHeader.vue';
-import { formatMoney } from '../utils/formatMoney';
-import { makeProductThumbnailUrl } from '../utils/productArtwork';
-import { computed, ref, onMounted } from 'vue';
-import { Cookie } from '@lucide/vue';
-import { initialLoading, hasCatalogSnapshot } from '../stores/catalog';
-import { discountPercent } from '../utils/discountPercent';
-import * as customer from '../services/customer';
+import { actions } from "../runtime/storefront";
+import {
+  dealsState,
+  hotItems,
+  products,
+  loadProducts,
+  loading,
+  error,
+  saveVoucher as storeVoucher,
+} from "../stores/deals";
+import { vouchers as demoVouchers, catDealCards } from "../data/dealsData";
+import { cartCount } from "../stores/commerce";
+import EmptyState from "../components/common/EmptyState.vue";
+import ProductGrid from "../components/ProductGrid.vue";
+import VoucherCard from "../components/deals/VoucherCard.vue";
+import DealsFilter from "../components/deals/DealsFilter.vue";
+import snackArtwork from "../assets/banner/compact/premium-snack-mobile.webp";
+import SectionHeader from "../components/common/SectionHeader.vue";
+import { formatMoney } from "../utils/formatMoney";
+import { makeProductThumbnailUrl } from "../utils/productArtwork";
+import { computed, ref, onMounted } from "vue";
+import { Cookie } from "@lucide/vue";
+import { initialLoading, hasCatalogSnapshot } from "../stores/catalog";
+import { discountPercent } from "../utils/discountPercent";
+import * as customer from "../services/customer";
 
 const vouchers = ref(customer.remote ? [] : demoVouchers);
 const voucherError = ref(false);
-const vouchersLoading=ref(customer.remote);
-const comboDeals = computed(() => products.filter(p => p.category === 'combo' && discountPercent(p.price,p.oldPrice)>0).slice(0,4));
-const categoryCards = computed(() => catDealCards.map(card => ({ ...card, maxDiscount: Math.max(0, ...products.filter(p => p.category === card.id).map(p => discountPercent(p.price, p.oldPrice))) })));
+const vouchersLoading = ref(customer.remote);
+const comboDeals = computed(() =>
+  products
+    .filter(
+      (p) => p.category === "combo" && discountPercent(p.price, p.oldPrice) > 0,
+    )
+    .slice(0, 4),
+);
+const categoryCards = computed(() =>
+  catDealCards.map((card) => ({
+    ...card,
+    maxDiscount: Math.max(
+      0,
+      ...products
+        .filter((p) => p.category === card.id)
+        .map((p) => discountPercent(p.price, p.oldPrice)),
+    ),
+  })),
+);
 void loadProducts();
 
-async function loadVouchers(){
-  if (!customer.remote)return;
-  vouchersLoading.value=true;voucherError.value=false;
+async function loadVouchers() {
+  if (!customer.remote) return;
+  vouchersLoading.value = true;
+  voucherError.value = false;
   try {
-      const rows = await customer.request<{ code: string; kind: string; value: number; minimum: number }[]>('/promotions');
-      vouchers.value = rows.map(p => ({
-        code: p.code,
-        title: p.code,
-        desc: `${p.kind === 'percent' ? 'Giảm '+p.value+'%' : p.kind === 'shipping' ? 'Giảm phí giao tối đa '+formatMoney(p.value) : 'Giảm '+formatMoney(p.value)} · Đơn từ ${formatMoney(p.minimum)}`,
-        amount: p.kind === 'percent' ? 0 : p.value,
-        tone: 'peach',
-        icon: 'ticket',
-        iconBg: 'var(--primary-tint)',
-      }));
-    } catch (e) {
-      voucherError.value = true;
-    }finally{vouchersLoading.value=false;}
+    const rows =
+      await customer.request<
+        { code: string; kind: string; value: number; minimum: number }[]
+      >("/promotions");
+    vouchers.value = rows.map((p) => ({
+      code: p.code,
+      title: p.code,
+      desc: `${p.kind === "percent" ? "Giảm " + p.value + "%" : p.kind === "shipping" ? "Giảm phí giao tối đa " + formatMoney(p.value) : "Giảm " + formatMoney(p.value)} · Đơn từ ${formatMoney(p.minimum)}`,
+      amount: p.kind === "percent" ? 0 : p.value,
+      tone: "peach",
+      icon: "ticket",
+      iconBg: "var(--primary-tint)",
+    }));
+  } catch (e) {
+    voucherError.value = true;
+  } finally {
+    vouchersLoading.value = false;
+  }
 }
 onMounted(loadVouchers);
 
-function saveVoucher(code:string){
+function saveVoucher(code: string) {
   storeVoucher(code);
-  actions.showToast('Đã lưu mã '+code+'. Chọn mã đã lưu tại trang thanh toán.','success');
+  actions.showToast(
+    "Đã lưu mã " + code + ". Chọn mã đã lưu tại trang thanh toán.",
+    "success",
+  );
 }
 function pick(id: string) {
   dealsState.category = id;
-  actions.scrollToSection('deals-hot-shelf');
+  actions.scrollToSection("deals-hot-shelf");
 }
 </script>
 
 <template>
-  <section aria-label="Ưu đãi và khuyến mãi DOP Mart" class="deals-view active" id="deals-view" lang="vi">
-  <!-- Skip link for keyboard users -->
-  <a href="#deals-view" class="skip-link">Bỏ qua nội dung chính</a>
+  <section
+    aria-label="Ưu đãi và khuyến mãi DOP Mart"
+    class="deals-view active"
+    id="deals-view"
+    lang="vi"
+  >
+    <!-- Skip link for keyboard users -->
+    <a href="#deals-view" class="skip-link">Bỏ qua nội dung chính</a>
 
-  <!-- 1. Hero Banner -->
-  <section class="deals-hero" id="deals-hero" aria-labelledby="deals-hero-heading">
-    <div class="container">
-      <div class="deals-hero-grid">
-        <div class="deals-hero-copy">
-          <div class="deals-kicker">Ưu đãi đặc biệt</div>
-          <h1 class="deals-hero-brand" id="deals-hero-heading">Món ngon,<br/><span>giá hời.</span></h1>
-          <span class="deals-slogan">Thêm vui cho giờ nghỉ văn phòng.</span>
-          <p class="deals-hero-desc">
-            Khám phá combo và các sản phẩm đang có giá ưu đãi tại DOP Mart.
-          </p>
-          <div class="deals-hero-actions">
-            <button class="btn-pill-primary" @click="pick('all')">
-              Khám phá ưu đãi →
-            </button>
-          </div>
-        </div>
-
-        <div class="deals-hero-visual">
-          <img :src="snackArtwork" alt="" width="768" height="576" decoding="async" fetchpriority="high"/>
-        </div>
-      </div>
-
-      <!-- 2. Today's Promo Vouchers Strip -->
-      <div class="coupon-strip-card" id="deals-vouchers" aria-labelledby="deals-vouchers-heading">
-        <div class="coupon-strip-head">
-          <svg class="coupon-strip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <rect x="3" y="4" width="18" height="16" rx="2" ry="2"></rect>
-            <line x1="7" y1="8" x2="7" y2="8.01"></line>
-            <line x1="7" y1="12" x2="7" y2="12.01"></line>
-            <line x1="7" y1="16" x2="7" y2="16.01"></line>
-            <line x1="11" y1="8" x2="11" y2="8.01"></line>
-            <line x1="11" y1="12" x2="11" y2="12.01"></line>
-            <line x1="11" y1="16" x2="11" y2="16.01"></line>
-          </svg>
-          <div>
-            <h2 class="coupon-strip-title" id="deals-vouchers-heading">Mã ưu đãi</h2>
-            <p class="coupon-strip-desc">
-              Lưu mã để sử dụng khi thanh toán.
+    <!-- 1. Hero Banner -->
+    <section
+      class="deals-hero"
+      id="deals-hero"
+      aria-labelledby="deals-hero-heading"
+    >
+      <div class="container">
+        <div class="deals-hero-grid">
+          <div class="deals-hero-copy">
+            <div class="deals-kicker">Ưu đãi đặc biệt</div>
+            <h1 class="deals-hero-brand" id="deals-hero-heading">
+              Món ngon,<br /><span>giá hời.</span>
+            </h1>
+            <span class="deals-slogan">Thêm vui cho giờ nghỉ văn phòng.</span>
+            <p class="deals-hero-desc">
+              Khám phá combo và các sản phẩm đang có giá ưu đãi tại DOP Mart.
             </p>
+            <div class="deals-hero-actions">
+              <button class="btn-pill-primary" @click="pick('all')">
+                Khám phá ưu đãi →
+              </button>
+            </div>
+          </div>
+
+          <div class="deals-hero-visual">
+            <img
+              :src="snackArtwork"
+              alt=""
+              width="768"
+              height="576"
+              decoding="async"
+              fetchpriority="high"
+            />
           </div>
         </div>
 
-        <div v-if="vouchersLoading" class="commerce27-voucher-loading" role="status"><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span><span class="commerce27-sr-only">Đang tải mã ưu đãi</span></div>
-        <EmptyState v-else-if="voucherError" variant="error" message="Chưa tải được mã ưu đãi." action-label="Thử lại" @action="loadVouchers"/>
-        <div v-else-if="vouchers.length" class="voucher-strip">
-          <VoucherCard v-for="v in vouchers" :key="v.code" :v="v" :is-saved="dealsState.saved.includes(v.code)" @save="saveVoucher"/>
+        <!-- 2. Today's Promo Vouchers Strip -->
+        <div
+          class="coupon-strip-card"
+          id="deals-vouchers"
+          aria-labelledby="deals-vouchers-heading"
+        >
+          <div class="coupon-strip-head">
+            <svg
+              class="coupon-strip-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="3" y="4" width="18" height="16" rx="2" ry="2"></rect>
+              <line x1="7" y1="8" x2="7" y2="8.01"></line>
+              <line x1="7" y1="12" x2="7" y2="12.01"></line>
+              <line x1="7" y1="16" x2="7" y2="16.01"></line>
+              <line x1="11" y1="8" x2="11" y2="8.01"></line>
+              <line x1="11" y1="12" x2="11" y2="12.01"></line>
+              <line x1="11" y1="16" x2="11" y2="16.01"></line>
+            </svg>
+            <div>
+              <h2 class="coupon-strip-title" id="deals-vouchers-heading">
+                Mã ưu đãi
+              </h2>
+              <p class="coupon-strip-desc">Lưu mã để sử dụng khi thanh toán.</p>
+            </div>
+          </div>
+
+          <div
+            v-if="vouchersLoading"
+            class="commerce27-voucher-loading"
+            role="status"
+          >
+            <span class="commerce27-placeholder"></span
+            ><span class="commerce27-placeholder"></span
+            ><span class="commerce27-placeholder"></span
+            ><span class="commerce27-sr-only">Đang tải mã ưu đãi</span>
+          </div>
+          <EmptyState
+            v-else-if="voucherError"
+            variant="error"
+            message="Chưa tải được mã ưu đãi."
+            action-label="Thử lại"
+            @action="loadVouchers"
+          />
+          <div v-else-if="vouchers.length" class="voucher-strip">
+            <VoucherCard
+              v-for="v in vouchers"
+              :key="v.code"
+              :v="v"
+              :is-saved="dealsState.saved.includes(v.code)"
+              @save="saveVoucher"
+            />
+          </div>
+          <p v-else class="coupon-strip-empty">
+            {{
+              voucherError
+                ? "Chưa tải được mã ưu đãi. Vui lòng thử lại sau."
+                : "Hiện chưa có mã ưu đãi nào."
+            }}
+          </p>
         </div>
-        <p v-else class="coupon-strip-empty">{{ voucherError ? "Chưa tải được mã ưu đãi. Vui lòng thử lại sau." : "Hiện chưa có mã ưu đãi nào." }}</p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 3. 'Combo ưu đãi — Tiết kiệm hơn mỗi ngày' -->
-  <section id="deals-combos-sec" class="section-block" aria-labelledby="deals-combos-heading">
-    <div class="container">
-      <SectionHeader
-        title="Combo ưu đãi"
-        headingId="deals-combos-heading"
-        actionLabel="Xem tất cả combo →"
-        @action="actions.openCollection('Tất cả Combo tiết kiệm', 'combo')"
-      >
-        <template #eyebrow>Tiết kiệm hơn mỗi ngày</template>
-      </SectionHeader>
+    <!-- 3. 'Combo ưu đãi — Tiết kiệm hơn mỗi ngày' -->
+    <section
+      id="deals-combos-sec"
+      class="section-block"
+      aria-labelledby="deals-combos-heading"
+    >
+      <div class="container">
+        <SectionHeader
+          title="Combo ưu đãi"
+          headingId="deals-combos-heading"
+          actionLabel="Xem tất cả combo →"
+          @action="actions.openCollection('Tất cả Combo tiết kiệm', 'combo')"
+        >
+          <template #eyebrow>Tiết kiệm hơn mỗi ngày</template>
+        </SectionHeader>
 
-      <p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được sản phẩm mới. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p>
-      <div class="product-grid commerce-deals-grid" id="deals-combos-grid" :aria-busy="loading">
-        <ProductGrid :items="comboDeals" :loading="initialLoading" :error="hasCatalogSnapshot?null:error" @retry="loadProducts" @wish="actions.toggleWish"/>
+        <p
+          v-if="error && hasCatalogSnapshot"
+          class="commerce214-stale"
+          role="status"
+        >
+          Chưa cập nhật được sản phẩm mới.
+          <button class="purchase-text-link" @click="loadProducts">
+            Thử lại
+          </button>
+        </p>
+        <div
+          class="product-grid commerce-deals-grid"
+          id="deals-combos-grid"
+          :aria-busy="loading"
+        >
+          <ProductGrid
+            :items="comboDeals"
+            :loading="initialLoading"
+            :error="hasCatalogSnapshot ? null : error"
+            @retry="loadProducts"
+            @wish="actions.toggleWish"
+          />
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 4. 'Ưu đãi theo danh mục' Category Cards -->
-  <section id="deals-category-sec" class="section-block" aria-labelledby="deals-category-heading">
-    <div class="container">
-      <SectionHeader
-        title="Ưu đãi theo danh mục" heading-id="deals-category-heading"
-        actionLabel="Xem tất cả ưu đãi →"
-        @action="pick('all')"
-      />
+    <!-- 4. 'Ưu đãi theo danh mục' Category Cards -->
+    <section
+      id="deals-category-sec"
+      class="section-block"
+      aria-labelledby="deals-category-heading"
+    >
+      <div class="container">
+        <SectionHeader
+          title="Ưu đãi theo danh mục"
+          heading-id="deals-category-heading"
+          actionLabel="Xem tất cả ưu đãi →"
+          @action="pick('all')"
+        />
 
-      <div class="cat-deals-grid" id="deals-category-grid">
-        <button v-for="card in categoryCards" :key="card.id" type="button" class="cat-deal-card" :class="card.tone" :aria-pressed="dealsState.category===card.id" @click="pick(card.id)">
-          <div class="cat-deal-content">
-            <div class="cat-deal-badge">{{ card.maxDiscount ? "Giảm đến " + card.maxDiscount + "%" : "Khám phá" }}</div>
-            <div class="cat-deal-title">{{ card.title }}</div>
-          </div>
-          <div class="cat-deal-art">
-            <Cookie v-if="card.id === 'candy'" :size="42" aria-hidden="true"/><img v-else :src="makeProductThumbnailUrl(card.art)" alt="" class="cat-img" width="84" height="72" loading="lazy" decoding="async" />
-          </div>
-          <span class="cat-deal-arrow" aria-hidden="true">→</span>
-        </button>
+        <div class="cat-deals-grid" id="deals-category-grid">
+          <button
+            v-for="card in categoryCards"
+            :key="card.id"
+            type="button"
+            class="cat-deal-card"
+            :class="card.tone"
+            :aria-pressed="dealsState.category === card.id"
+            @click="pick(card.id)"
+          >
+            <div class="cat-deal-content">
+              <div class="cat-deal-badge">
+                {{
+                  card.maxDiscount
+                    ? "Giảm đến " + card.maxDiscount + "%"
+                    : "Khám phá"
+                }}
+              </div>
+              <div class="cat-deal-title">{{ card.title }}</div>
+            </div>
+            <div class="cat-deal-art">
+              <Cookie
+                v-if="card.id === 'candy'"
+                :size="42"
+                aria-hidden="true"
+              /><img
+                v-else
+                :src="makeProductThumbnailUrl(card.art)"
+                alt=""
+                class="cat-img"
+                width="84"
+                height="72"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+            <span class="cat-deal-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- 5. 'Sản phẩm đang giảm giá' with Filter Chips -->
-  <section id="deals-hot-shelf" class="section-block" aria-labelledby="deals-hot-heading">
-    <div class="container">
-      <SectionHeader
-        title="Sản phẩm đang giảm giá" heading-id="deals-hot-heading"
-        :action-label="`Đến giỏ hàng (${cartCount}) →`"
-        @action="actions.switchView('cart')"
-      >
-        <template #eyebrow>Giá ưu đãi theo danh mục</template>
-      </SectionHeader>
+    <!-- 5. 'Sản phẩm đang giảm giá' with Filter Chips -->
+    <section
+      id="deals-hot-shelf"
+      class="section-block"
+      aria-labelledby="deals-hot-heading"
+    >
+      <div class="container">
+        <SectionHeader
+          title="Sản phẩm đang giảm giá"
+          heading-id="deals-hot-heading"
+          :action-label="`Đến giỏ hàng (${cartCount}) →`"
+          @action="actions.switchView('cart')"
+        >
+          <template #eyebrow>Giá ưu đãi theo danh mục</template>
+        </SectionHeader>
 
-      <DealsFilter v-model="dealsState.category"/>
+        <DealsFilter v-model="dealsState.category" />
 
-      <div id="deals-hot-grid" class="product-grid commerce-deals-grid" :aria-busy="loading">
-          <ProductGrid :items="hotItems" :loading="initialLoading" :error="hasCatalogSnapshot?null:error" empty-message="Hiện chưa có ưu đãi phù hợp." empty-action-label="Khám phá sản phẩm" @empty-action="actions.openCatalogCategory('all')" @retry="loadProducts" @wish="actions.toggleWish"/>
+        <div
+          id="deals-hot-grid"
+          class="product-grid commerce-deals-grid"
+          :aria-busy="loading"
+        >
+          <ProductGrid
+            :items="hotItems"
+            :loading="initialLoading"
+            :error="hasCatalogSnapshot ? null : error"
+            empty-message="Hiện chưa có ưu đãi phù hợp."
+            empty-action-label="Khám phá sản phẩm"
+            @empty-action="actions.openCatalogCategory('all')"
+            @retry="loadProducts"
+            @wish="actions.toggleWish"
+          />
+        </div>
       </div>
-    </div>
+    </section>
   </section>
-</section>
 </template>
