@@ -2,7 +2,7 @@
 import CommercePageHeading from '../components/common/CommercePageHeading.vue';
 import { computed, ref, watch, reactive, nextTick, onUnmounted } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { ArrowLeft, ArrowRight, Banknote, Check, Clock3, MapPin, ShoppingBag, Ticket, LockKeyhole, AlertCircle } from '@lucide/vue';
+import { ArrowLeft, ArrowRight, Banknote, Check, Clock3, MapPin, ShoppingBag, Ticket, LockKeyhole, AlertCircle, CheckCircle2, CircleAlert } from '@lucide/vue';
 import * as customer from '../services/customer';
 import { actions, checkoutDefaults, reloadRemoteCart } from '../runtime/storefront';
 import { auth } from '../stores/auth';
@@ -15,6 +15,7 @@ import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { formatMoney } from '../utils/formatMoney';
 import { needsCartQuantityReview } from '../utils/cartTotals';
 import { useCartTotals } from '../composables/useCartTotals';
+import { checkoutFingerprint, canRetryCheckout } from '../utils/checkoutAttempt';
 import { validateDelivery, type DeliveryErrors } from '../utils/checkoutValidation';
 import CheckoutSummary from '../components/common/CheckoutSummary.vue';
 import PurchaseSteps from '../components/common/PurchaseSteps.vue';
@@ -35,13 +36,16 @@ const voucherDirty=computed(()=>normalizeVoucher(voucher.value)!==appliedCode.va
 const savedCodes=computed(()=>dealsState.saved.filter(code=>code!==appliedCode.value));
 const serverQuote=ref<customer.Quote|null>(null);
 const quoteBusy=ref(false), quoteFailure=ref(''), failure=ref(''), addressFailure=ref(''), submitting=ref(false);
-let key=crypto.randomUUID(), quoteSequence=0;
+let quoteSequence=0;
 const savedAddresses=ref<{id:string;recipient:string;phone:string;address:string}[]>(customer.remote?[]:auth.addresses.map(a=>({id:a.id,recipient:a.recipient||auth.profile.name,phone:a.phone||auth.profile.phone,address:a.detail})));
 const addressId=ref('');
 const signature=computed(()=>JSON.stringify(selected.value.map(i=>[i.id,i.qty,i.product.price,commerce.cart.find(x=>x.id===i.id)?.qty,i.stock])));
+const fingerprint=computed(()=>checkoutFingerprint(form,appliedCode.value,signature.value));
+const retryAllowed=computed(()=>canRetryCheckout(checkoutDraft.attempt,fingerprint.value));
 const totalAmount=computed(()=>customer.remote?(serverQuote.value?.total??totals.value.subtotal):totals.value.grandTotal);
 const totalLabel=computed(()=>customer.remote&&!serverQuote.value?'Tạm tính':'Tổng thanh toán');
-const canOrder=computed(()=>!voucherDirty.value && !couponBelowMinimum.value && !quoteFailure.value && selected.value.length>0 && !reviewRequired.value && !submitting.value && !customer.busy.value && (!customer.remote || (!!serverQuote.value && !quoteBusy.value)));
+const canOrder=computed(()=>retryAllowed.value && !voucherDirty.value && !couponBelowMinimum.value && !quoteFailure.value && selected.value.length>0 && !reviewRequired.value && !submitting.value && !customer.busy.value && (!customer.remote || (!!serverQuote.value && !quoteBusy.value)));
+const priceReady=computed(()=>!voucherDirty.value&&!couponBelowMinimum.value&&!quoteFailure.value&&!reviewRequired.value&&(!customer.remote||!!serverQuote.value));
 function chooseAddress(){
   const a=savedAddresses.value.find(x=>x.id===addressId.value);
   if(a){Object.assign(form,{name:a.recipient,phone:a.phone,street:a.address});fieldErrors.value={};}
@@ -59,8 +63,14 @@ async function preview(code=appliedCode.value){
   }catch(e){if(seq===quoteSequence)quoteFailure.value=code?'Chưa áp dụng được mã ưu đãi. Kiểm tra mã hoặc xóa mã và thử lại.':'Chưa tính được tổng tiền. Vui lòng thử lại.';}
   finally{if(seq===quoteSequence)quoteBusy.value=false;}
 }
-watch(signature,()=>{invalidateQuote();if(customer.remote && selected.value.length)void preview();},{immediate:true});
-watch(voucher,()=>{checkoutDraft.voucher=normalizeVoucher(voucher.value);quoteSequence++;quoteBusy.value=false;quoteFailure.value='';if(customer.remote&&voucherDirty.value)serverQuote.value=null;});
+watch(signature,()=>{invalidateQuote();if(customer.remote && selected.value.length&&!voucherDirty.value)void preview();},{immediate:true});
+watch(()=>normalizeVoucher(voucher.value),code=>{
+  checkoutDraft.voucher=code;
+  if(customer.remote){
+    invalidateQuote();
+    if(!voucherDirty.value)void preview(code);
+  }else quoteFailure.value='';
+});
 onUnmounted(()=>{quoteSequence++;});
 async function applyVoucher(){
   const code=normalizeVoucher(voucher.value);
@@ -75,7 +85,7 @@ async function useSaved(code:string){voucher.value=code;await nextTick();void ap
 async function removeVoucher(){
   voucher.value='';
   appliedCode.value='';
-  if(customer.remote){await nextTick();void preview('');}
+  if(customer.remote){await nextTick();if(!quoteBusy.value)void preview('');}
   else {actions.applyCouponCode('');quoteFailure.value='';}
 }
 function clearField(field:keyof DeliveryErrors){delete fieldErrors.value[field];}
@@ -87,18 +97,27 @@ async function submit(){
   if(first){await nextTick();document.getElementById('chk-'+first)?.focus();return;}
   if(!customer.remote){actions.submitCheckoutOrder(form,'cod');return;}
   submitting.value=true;customer.busy.value=true;
+  const previousAttempt=checkoutDraft.attempt;
+  const attempt=previousAttempt??{key:crypto.randomUUID(),fingerprint:fingerprint.value};
+  checkoutDraft.attempt=attempt;
   try{
     const order=await customer.request<customer.ServerOrder>('/commerce/checkout','POST',{
-      key,recipient:form.name.trim(),phone:form.phone.trim(),address:form.street.trim(),payment:'cod',
+      key:attempt.key,recipient:form.name.trim(),phone:form.phone.trim(),address:form.street.trim(),payment:'cod',
       productIds:selected.value.map(i=>i.id),code:appliedCode.value||undefined,
     });
     rememberServerOrder(order);
-    key=crypto.randomUUID();serverQuote.value=null;checkoutState.coupon=null;clearCheckoutDraft();
+    serverQuote.value=null;checkoutState.coupon=null;clearCheckoutDraft();
     actions.showToast('Đã tạo đơn '+order.id);
     // The order is already committed; a cart refresh failure must not offer a duplicate order.
     try{await reloadRemoteCart();}catch{actions.showToast('Đơn hàng đã được tạo. Vui lòng tải lại giỏ hàng.');}
     void router.push({name:'orders',query:{order:order.id,created:'1'}});
-  }catch{failure.value='Chưa xác nhận được đơn hàng. Thử lại với thông tin hiện tại hoặc kiểm tra đơn hàng trước khi đặt mới.';}
+  }catch(e){
+    // A validation/stock rejection rolls back the server transaction. Network or
+    // unexpected errors may have committed it, so retain the original attempt.
+    const rejected=e instanceof Error&&/^API (400|409)$/.test(e.message);
+    if(rejected&&!previousAttempt){checkoutDraft.attempt=null;invalidateQuote();await reloadRemoteCart().catch(()=>{});failure.value='Đơn hàng chưa được tạo. Kiểm tra lại số lượng, giá và mã ưu đãi trước khi thử lại.';}
+    else failure.value='Chưa xác nhận được đơn hàng. Hãy kiểm tra đơn hàng của bạn hoặc thử lại với đúng thông tin ban đầu.';
+  }
   finally{submitting.value=false;customer.busy.value=false;}
 }
 </script>
@@ -170,6 +189,13 @@ async function submit(){
           <p v-if="reviewRequired" class="checkout25-error" role="alert">Số lượng vượt tồn kho. <RouterLink to="/cart" class="purchase-text-link">Cập nhật giỏ hàng</RouterLink></p>
           <p v-if="failure" class="checkout25-error checkout25-submit-error" role="alert"><AlertCircle :size="17" aria-hidden="true"/>{{failure}}</p>
           <RouterLink v-if="failure" to="/orders" class="purchase-text-link">Kiểm tra đơn hàng của tôi <ArrowRight :size="16"/></RouterLink>
+          <div class="commerce226-ready" aria-label="Kiểm tra trước khi đặt hàng">
+            <div :data-ready="deliveryProgress===3"><component :is="deliveryProgress===3?CheckCircle2:CircleAlert" :size="18" aria-hidden="true"/><span>Thông tin giao hàng</span><strong>{{deliveryProgress===3?'Đầy đủ':deliveryProgress+'/3 mục'}}</strong></div>
+            <div :data-ready="priceReady"><component :is="priceReady?CheckCircle2:CircleAlert" :size="18" aria-hidden="true"/><span>Giá và ưu đãi</span><strong>{{priceReady?'Đã kiểm tra':quoteBusy?'Đang kiểm tra':'Cần kiểm tra'}}</strong></div>
+            <div data-ready="true"><CheckCircle2 :size="18" aria-hidden="true"/><span>Thanh toán</span><strong>Khi nhận hàng</strong></div>
+          </div>
+          <p v-if="checkoutDraft.attempt&&!retryAllowed" class="checkout25-error" role="alert">Thông tin đã thay đổi sau lần đặt hàng chưa xác nhận. Kiểm tra đơn cũ trước khi đặt mới hoặc khôi phục thông tin ban đầu.</p>
+          <RouterLink v-if="checkoutDraft.attempt&&!retryAllowed&&!failure" to="/orders" class="purchase-text-link">Kiểm tra đơn hàng <ArrowRight :size="16"/></RouterLink>
           <div class="purchase-action-bar purchase-mobile-rail">
             <div class="purchase-rail-amount"><small>{{totalLabel}}</small><strong>{{formatMoney(totalAmount)}}</strong></div>
             <button class="purchase-btn purchase-btn-primary" type="submit" form="checkout-order-form" :disabled="!canOrder">{{submitting?'Đang đặt hàng…':'Xác nhận đặt hàng'}} <ArrowRight v-if="!submitting" :size="18" aria-hidden="true"/></button>
