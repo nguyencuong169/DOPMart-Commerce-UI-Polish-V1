@@ -55,9 +55,11 @@ const navItems = [
         POS ONLINE • 02/12/2026
       </span>
     </template>
-    <router-view v-slot="{ Component }">
-      <component :is="Component" />
-    </router-view>
+    <div class="pos-route-frame">
+      <router-view v-slot="{ Component }">
+        <component :is="Component" />
+      </router-view>
+    </div>
   </AdminShell>
 
   <div v-if="toastState" class="global-toast mono">
