@@ -12,12 +12,82 @@ import CollectionModal from "../components/CollectionModal.vue"
 import AccountModal from "../components/AccountModal.vue"
 import Toast from "../components/Toast.vue"
 import { RouterView, useRoute } from "vue-router";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch, nextTick } from "vue";
 import { activeHeroTheme } from "../stores/home";
+import { drawerOpen } from "../stores/mobileUi";
+import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewport";
 const route=useRoute();
 const isHome=computed(()=>route.name==='storefront');
 const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
+const content=ref<HTMLElement|null>(null);
+const keyboardOpen=ref(false);
+let baselineHeight=0, lastViewportWidth=0, viewportFrame=0;
+function isEditing(){
+  const element=document.activeElement;
+  return element instanceof HTMLTextAreaElement||
+    (element instanceof HTMLInputElement&&['text','search','email','tel','url','password','number'].includes(element.type))||
+    (element instanceof HTMLElement&&element.isContentEditable);
+}
+function measureViewport(){
+  const viewport=window.visualViewport;
+  const visibleHeight=viewport?.height??window.innerHeight;
+  const width=window.innerWidth, scale=viewport?.scale??1;
+  const editing=isEditing();
+  // Rotation/viewport width changes reset the pre-keyboard height.
+  if(width!==lastViewportWidth||!baselineHeight){
+    baselineHeight=window.innerHeight;lastViewportWidth=width;
+  }
+  keyboardOpen.value=mobileKeyboardVisible({width,layoutHeight:window.innerHeight,visibleHeight,baselineHeight,editing,scale});
+  if(!editing&&Math.abs(scale-1)<.05&&visibleHeight>=baselineHeight-100)baselineHeight=window.innerHeight;
+  const search=layout.value?.querySelector<HTMLElement>('.commerce-search');
+  if(search&&width<960){
+    const visibleBottom=(viewport?.offsetTop??0)+visibleHeight;
+    const space=searchDropdownSpace(visibleBottom,search.getBoundingClientRect().bottom)+'px';
+    if(layout.value?.style.getPropertyValue('--commerce-search-space')!==space)
+      layout.value?.style.setProperty('--commerce-search-space',space);
+    const inset=Math.max(0,Math.round(window.innerHeight-visibleBottom))+'px';
+    if(layout.value?.style.getPropertyValue('--commerce-keyboard-inset')!==inset)
+      layout.value?.style.setProperty('--commerce-keyboard-inset',inset);
+  }
+}
+function scheduleViewport(){
+  cancelAnimationFrame(viewportFrame);
+  viewportFrame=requestAnimationFrame(measureViewport);
+}
+watch(keyboardOpen,async()=>{await nextTick();refreshBottomControls();});
+
+let bottomObserver:ResizeObserver|undefined;
+let routeObserver:MutationObserver|undefined;
+let bottomFrame=0;
+function scheduleBottomControls(){
+  if(bottomFrame)return;
+  bottomFrame=requestAnimationFrame(()=>{bottomFrame=0;refreshBottomControls();});
+}
+let navElement:HTMLElement|null=null;
+let railElement:HTMLElement|null=null;
+
+// Reserve the actual height of fixed mobile controls exactly once. A rail may
+// appear/disappear after a cart update, an async product load or navigation.
+function measureBottomControls(){
+  const height=(element:HTMLElement|null)=>element&&getComputedStyle(element).position==='fixed'
+    ? Math.ceil(element.getBoundingClientRect().height) : 0;
+  const root=document.documentElement.style;
+  const nav=height(navElement)+'px',rail=height(railElement)+'px';
+  if(root.getPropertyValue('--commerce-nav-measured')!==nav)root.setProperty('--commerce-nav-measured',nav);
+  if(root.getPropertyValue('--commerce-rail-measured')!==rail)root.setProperty('--commerce-rail-measured',rail);
+}
+function refreshBottomControls(){
+  const nav=layout.value?.querySelector<HTMLElement>('.mobile-bnav')??null;
+  const rail=content.value?.querySelector<HTMLElement>('.purchase-mobile-rail')??null;
+  if(nav!==navElement||rail!==railElement){
+    bottomObserver?.disconnect();
+    navElement=nav;railElement=rail;
+    if(nav)bottomObserver?.observe(nav);
+    if(rail)bottomObserver?.observe(rail);
+  }
+  measureBottomControls();
+}
 const surface=ref<{height:number; glow:{left:string;top:string;width:string;height:string}}|null>(null);
 let observer:ResizeObserver|undefined;
 function updateScroll(){scrolled.value=window.scrollY>24;}
@@ -46,34 +116,61 @@ onMounted(()=>{
   updateScroll();
   if(typeof ResizeObserver!=='undefined')observer=new ResizeObserver(measureSurface);
   refreshSurface();
+  if(typeof ResizeObserver!=='undefined')bottomObserver=new ResizeObserver(measureBottomControls);
+  if(typeof MutationObserver!=='undefined'&&content.value){
+    routeObserver=new MutationObserver(scheduleBottomControls);
+    routeObserver.observe(content.value,{childList:true,subtree:true});
+  }
+  refreshBottomControls();
+  measureViewport();
+  window.visualViewport?.addEventListener('resize',scheduleViewport,{passive:true});
+  window.visualViewport?.addEventListener('scroll',scheduleViewport,{passive:true});
+  window.addEventListener('resize',scheduleViewport,{passive:true});
+  window.addEventListener('scroll',scheduleViewport,{passive:true});
+  document.addEventListener('focusin',scheduleViewport);
+  document.addEventListener('focusout',scheduleViewport);
+  window.addEventListener('resize',scheduleBottomControls,{passive:true});
   window.addEventListener('resize',measureSurface,{passive:true});
   window.addEventListener('scroll',updateScroll,{passive:true});
 });
 onUnmounted(()=>{
+  cancelAnimationFrame(viewportFrame);
+  window.visualViewport?.removeEventListener('resize',scheduleViewport);
+  window.visualViewport?.removeEventListener('scroll',scheduleViewport);
+  window.removeEventListener('resize',scheduleViewport);
+  window.removeEventListener('scroll',scheduleViewport);
+  document.removeEventListener('focusin',scheduleViewport);
+  document.removeEventListener('focusout',scheduleViewport);
   observer?.disconnect();
+  bottomObserver?.disconnect();
+  routeObserver?.disconnect();
+  document.documentElement.style.removeProperty('--commerce-nav-measured');
+  document.documentElement.style.removeProperty('--commerce-rail-measured');
+  window.removeEventListener('resize',scheduleBottomControls);
+  cancelAnimationFrame(bottomFrame);bottomFrame=0;
   window.removeEventListener('resize',measureSurface);
   window.removeEventListener('scroll',updateScroll);
 });
-watch(()=>route.name,updateScroll,{flush:'post'});
+watch(()=>route.name,()=>{updateScroll();scheduleBottomControls();},{flush:'post'});
 watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 </script>
 <template>
-<div ref="layout" class="storefront-layout" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface">
+<div ref="layout" class="storefront-layout" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
 <div v-if="isHome" class="campaign-surface" aria-hidden="true" :style="surface ? {height: surface.height + 'px'} : undefined">
   <div v-if="surface" class="campaign-surface-glow" :style="surface.glow"></div>
 </div>
-<TopStrip />
-<SiteHeader />
+<TopStrip :inert="drawerOpen" />
+<SiteHeader :inert="drawerOpen" />
 <DrawerBackdrop />
 <MobileDrawer />
-<RouterView />
-<SiteFooter />
-<MobileBnav />
-<DetailModal />
-<CartModal />
-<WishlistModal />
-<CollectionModal />
-<AccountModal />
-<Toast />
+<div ref="content" class="storefront-content" :inert="drawerOpen"><RouterView /></div>
+<SiteFooter :inert="drawerOpen" />
+<MobileBnav :inert="drawerOpen" />
+<DetailModal :inert="drawerOpen" />
+<CartModal :inert="drawerOpen" />
+<WishlistModal :inert="drawerOpen" />
+<CollectionModal :inert="drawerOpen" />
+<AccountModal :inert="drawerOpen" />
+<Toast :inert="drawerOpen" />
 </div>
 </template>

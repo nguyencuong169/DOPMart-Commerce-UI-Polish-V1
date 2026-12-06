@@ -33,3 +33,34 @@ describe('commerce feedback',()=>{
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('V2.33 feedback clock',()=>{
+  it('preserves the remaining lifetime and waits for every pause reason',()=>{
+    vi.useFakeTimers();
+    notify('Đã lưu sản phẩm','success','wishlist');
+    vi.advanceTimersByTime(3000);
+    pauseFeedback('hover');
+    pauseFeedback('hidden');
+    vi.advanceTimersByTime(20000);
+    resumeFeedback('hover');
+    vi.advanceTimersByTime(10000);
+    expect(feedback.visible).toBe(true);
+    resumeFeedback('hidden');
+    vi.advanceTimersByTime(4999);
+    expect(feedback.visible).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(feedback.visible).toBe(false);
+  });
+  it('gives a replacement notification a full lifetime without losing pause state',()=>{
+    vi.useFakeTimers();
+    notify('Đã thêm sản phẩm','success','cart');
+    pauseFeedback('focus');
+    vi.advanceTimersByTime(10000);
+    notify('Đã lưu yêu thích','success','wishlist');
+    vi.advanceTimersByTime(10000);
+    expect(feedback).toMatchObject({visible:true,action:'wishlist'});
+    resumeFeedback('focus');
+    vi.advanceTimersByTime(8000);
+    expect(feedback.visible).toBe(false);
+  });
+});

@@ -1,20 +1,43 @@
 <script setup lang="ts">
 import { CheckCircle2, AlertCircle, Info, X } from '@lucide/vue';
-import { watch } from 'vue';
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { feedback, dismissFeedback, pauseFeedback, resumeFeedback } from '../stores/feedback';
-let hovered=false,focused=false;
-function syncTimer(){if(hovered||focused)pauseFeedback();else resumeFeedback();}
-function onMouseEnter(){hovered=true;syncTimer();}
-function onMouseLeave(){hovered=false;syncTimer();}
-function onFocusIn(){focused=true;syncTimer();}
-watch(()=>feedback.visible,visible=>{if(!visible){hovered=false;focused=false;}});
-watch(()=>feedback.sequence,()=>{if(hovered||focused)pauseFeedback();});
-function onFocusOut(event:FocusEvent){focused=event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget);syncTimer();}
+const toast=ref<HTMLElement|null>(null);
+const target=computed(()=>feedback.action==='wishlist'?'/account?tab=wishlist':'/cart');
+const actionLabel=computed(()=>feedback.action==='wishlist'?'Xem yêu thích':'Xem giỏ');
+let returnFocus:HTMLElement|null=null;
+function onFocusIn(event:FocusEvent){
+  if(event.relatedTarget instanceof HTMLElement&&!toast.value?.contains(event.relatedTarget))returnFocus=event.relatedTarget;
+  pauseFeedback('toast-focus');
+}
+function onFocusOut(event:FocusEvent){if(!(event.relatedTarget instanceof Node&&toast.value?.contains(event.relatedTarget)))resumeFeedback('toast-focus');}
+function onVisibility(){if(document.hidden)pauseFeedback('document-hidden');else resumeFeedback('document-hidden');}
+function close(){
+  const restore=toast.value?.contains(document.activeElement)?returnFocus:null;
+  dismissFeedback();
+  if(restore?.isConnected)void nextTick(()=>restore.focus({preventScroll:true}));
+}
+watch(()=>feedback.sequence,async()=>{
+  await nextTick();
+  if(!toast.value?.contains(document.activeElement))resumeFeedback('toast-focus');
+});
+watch(()=>feedback.visible,visible=>{
+  if(!visible){resumeFeedback('toast-hover');resumeFeedback('toast-focus');returnFocus=null;}
+});
+onMounted(()=>{onVisibility();document.addEventListener('visibilitychange',onVisibility);});
+onBeforeUnmount(()=>{
+  document.removeEventListener('visibilitychange',onVisibility);
+  for(const reason of ['toast-hover','toast-focus','document-hidden'])resumeFeedback(reason);
+});
 </script>
 <template>
-  <div id="toast" class="toast-msg commerce27-toast" :class="{show:feedback.visible}" :data-tone="feedback.tone" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave" @focusin="onFocusIn" @focusout="onFocusOut">
-    <div class="commerce27-toast-content" :role="feedback.tone==='error'?'alert':'status'" :aria-live="feedback.tone==='error'?'assertive':'polite'" aria-atomic="true">
+  <div class="commerce233-feedback">
+  <!-- Keep live regions mounted independently of the animated, visual toast. -->
+  <div class="commerce27-sr-only" role="status" aria-live="polite" aria-atomic="true"><span v-if="feedback.visible&&feedback.tone!=='error'" :key="feedback.sequence">{{feedback.message}}</span></div>
+  <div class="commerce27-sr-only" role="alert" aria-atomic="true"><span v-if="feedback.visible&&feedback.tone==='error'" :key="feedback.sequence">{{feedback.message}}</span></div>
+  <div ref="toast" id="toast" class="toast-msg commerce27-toast" :class="{show:feedback.visible}" :data-tone="feedback.tone" :aria-hidden="!feedback.visible" :inert="!feedback.visible" @mouseenter="pauseFeedback('toast-hover')" @mouseleave="resumeFeedback('toast-hover')" @focusin="onFocusIn" @focusout="onFocusOut" @keydown.esc.stop.prevent="close">
+    <div class="commerce27-toast-content">
       <template v-if="feedback.visible">
         <CheckCircle2 v-if="feedback.tone==='success'" :size="21" aria-hidden="true"/>
         <AlertCircle v-else-if="feedback.tone==='error'" :size="21" aria-hidden="true"/>
@@ -22,7 +45,8 @@ function onFocusOut(event:FocusEvent){focused=event.relatedTarget instanceof Nod
         <span :key="feedback.sequence">{{feedback.message}}</span>
       </template>
     </div>
-    <RouterLink v-if="feedback.visible && feedback.action==='cart'" to="/cart" class="commerce215-toast-action" @click="dismissFeedback">Xem giỏ</RouterLink>
-    <button v-if="feedback.visible" type="button" aria-label="Đóng thông báo" @click="dismissFeedback"><X :size="18" aria-hidden="true"/></button>
+    <RouterLink v-if="feedback.visible && feedback.action" :to="target" class="commerce215-toast-action" @click="dismissFeedback">{{actionLabel}}</RouterLink>
+    <button v-if="feedback.visible" type="button" aria-label="Đóng thông báo" @click="close"><X :size="18" aria-hidden="true"/></button>
+  </div>
   </div>
 </template>

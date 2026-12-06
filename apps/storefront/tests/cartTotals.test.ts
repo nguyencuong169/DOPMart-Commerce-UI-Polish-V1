@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {calculateCartTotals} from '../src/utils/cartTotals';
+import {calculateCartTotals,catalogBasketSummary} from '../src/utils/cartTotals';
 import {PRODUCTS} from '../src/data/mockData';
 const p=PRODUCTS[0]; const item={id:p.id,qty:2,checked:true,stock:45};
 describe('cart totals',()=>{
@@ -20,4 +20,12 @@ describe('cart totals',()=>{
    expect(total.enriched[0].qty).toBe(1);expect(total.subtotal).toBe(21000);
  });
  it('excludes a newly sold-out product',()=>expect(calculateCartTotals([{...item,product:p}],[{...p,inventory:{quantity:0}}],null).enriched).toEqual([]));
+});
+
+it('shows all basket lines including unchecked items, without shipping and discounts',()=>{
+  expect(catalogBasketSummary([{...item,checked:false}],PRODUCTS)).toEqual({subtotal:p.price*2,reviewRequired:false});
+});
+it('flags the basket for review if stock or product data changed',()=>{
+  expect(catalogBasketSummary([{...item,product:p}],[{...p,inventory:{quantity:1}}])).toEqual({subtotal:p.price,reviewRequired:true});
+  expect(catalogBasketSummary([{...item,id:'missing'}],PRODUCTS).reviewRequired).toBe(true);
 });

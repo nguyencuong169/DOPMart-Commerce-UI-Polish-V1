@@ -1,20 +1,39 @@
 <script setup lang="ts">
+import EmptyState from '../components/common/EmptyState.vue';
 import CommercePageHeading from '../components/common/CommercePageHeading.vue';
+import { shoppingReturn } from '../stores/shoppingJourney';
 import { computed, ref, watch, onMounted, nextTick } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
-import { Package, Search, ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, ArrowRight, Check, Truck, AlertCircle, CheckCircle2, RefreshCw, X, Copy } from '@lucide/vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { Search, ChevronDown, ChevronLeft, ChevronRight, ShoppingCart, ArrowRight, Check, Truck, CheckCircle2, RefreshCw, X, Copy } from '@lucide/vue';
 import { orderState, loadOrders, ordersLoading, ordersError, type Order } from '../stores/orders';
 import { products, loading as catalogLoading, loadProducts, error as catalogError, normalizeSearch } from '../stores/catalog';
-import { commerce } from '../stores/commerce';
+import { checkoutDraft, clearCheckoutDraft } from '../stores/checkoutDraft';
+import { commerce, checkoutState } from '../stores/commerce';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
-import { actions } from '../runtime/storefront';
+import { actions, reloadRemoteCart } from '../runtime/storefront';
 import { formatMoney } from '../utils/formatMoney';
 import { orderStatuses, matchesOrderStatus, planRebuy, summarizeRebuy, orderStatusMessage, isActiveOrder } from '../utils/customerOrders';
 import { busy, remote, connected } from '../services/customer';
 import CustomerNav from '../components/common/CustomerNav.vue';
 import OrderTracking from '../components/common/OrderTracking.vue';
 const tabs=[['all','Tất cả'],['active','Đang xử lý'],...orderStatuses];
-const route=useRoute();
+const route=useRoute(),router=useRouter();
+const recoveryNotice=ref('');
+async function refreshOrders(){
+  const rows=await loadOrders();
+  const attempt=checkoutDraft.attempt;
+  if(!rows||!attempt||!connected.value||busy.value)return;
+  const match=rows.find(order=>order.checkoutKey===attempt.key);
+  if(!match)return;
+  busy.value=true;
+  try{
+    await reloadRemoteCart();
+    if(!connected.value||checkoutDraft.attempt?.key!==attempt.key)return;
+    clearCheckoutDraft();checkoutState.coupon=null;recoveryNotice.value='';
+    await router.replace({name:'orders',query:{order:match.id,created:'1'}});
+  }catch{recoveryNotice.value='Đã tìm thấy đơn hàng trước đó nhưng chưa đồng bộ được giỏ hàng. Vui lòng làm mới.';}
+  finally{busy.value=false;}
+}
 const initialStatus=()=>typeof route.query.status==='string'&&tabs.some(([key])=>key===route.query.status)?route.query.status:'all';
 const status=ref(initialStatus()),search=ref(typeof route.query.order==='string'?route.query.order:''), sort=ref('new'),page=ref(1),expanded=ref(route.query.rebuy!=='1'&&typeof route.query.order==='string'?route.query.order:''),rebuying=ref(''),rebuyMessage=ref('');
 const product=(id:string)=>products.find(p=>p.id===id);
@@ -28,7 +47,7 @@ function closeRebuy(){if(rebuying.value)return;rebuyId.value='';excluded.value=[
 async function openRebuy(o:Order){if(rebuying.value)return;rebuyId.value=o.id;excluded.value=[];rebuyMessage.value='';await nextTick();document.getElementById('rebuy-heading')?.focus();}
 async function copyOrder(id:string){try{await navigator.clipboard.writeText(id);actions.showToast('Đã sao chép mã đơn','success');}catch{actions.showToast('Chưa sao chép được mã đơn. Bạn có thể chọn mã để sao chép.','error');}}
 
-const filtered=computed(()=>orderState.orders.filter(o=>matchesOrderStatus(o.statusKey,status.value)&&normalizeSearch([o.id,...o.items.map(i=>product(i.id)?.name??'')].join(' ')).includes(normalizeSearch(search.value.trim()))).sort((a,b)=>sort.value==='old'?a.isoDate.localeCompare(b.isoDate):b.isoDate.localeCompare(a.isoDate)));
+const filtered=computed(()=>orderState.orders.filter(o=>matchesOrderStatus(o.statusKey,status.value)&&normalizeSearch([o.id,...o.items.map(i=>product(i.id)?.name??i.id)].join(' ')).includes(normalizeSearch(search.value.trim()))).sort((a,b)=>sort.value==='old'?a.isoDate.localeCompare(b.isoDate):b.isoDate.localeCompare(a.isoDate)));
 const justCreated=computed(()=>route.query.created==='1'&&typeof route.query.order==='string'?orderState.orders.find(o=>o.id===route.query.order):undefined);
 const pages=computed(()=>Math.max(1,Math.ceil(filtered.value.length/5)));
 const items=computed(()=>filtered.value.slice((page.value-1)*5,page.value*5));
@@ -60,7 +79,7 @@ async function rebuy(o:Order){
     else rebuyMessage.value='Không thể thêm sản phẩm từ đơn này. Có thể sản phẩm đã hết hàng hoặc đạt giới hạn giỏ hàng.';
   }finally{rebuying.value='';}
 }
-onMounted(()=>{void loadOrders();if(!products.length&&!catalogLoading.value)void loadProducts();});
+onMounted(()=>{void refreshOrders();if(!products.length&&!catalogLoading.value)void loadProducts();});
 </script>
 <template>
   <main id="orders-view" class="account-view active customer26 purchase-page">
@@ -69,18 +88,27 @@ onMounted(()=>{void loadOrders();if(!products.length&&!catalogLoading.value)void
       <CommercePageHeading kicker="DOP MART · ĐƠN HÀNG" title="Đơn hàng của tôi" description="Theo dõi tiến độ, xem chi tiết và mua lại món quen thuộc.">
         <template #action><RouterLink to="/products" class="purchase-btn purchase-btn-primary">Mua sắm <ArrowRight :size="17"/></RouterLink></template>
       </CommercePageHeading>
-      <section v-if="justCreated" class="purchase-panel order210-confirmation" aria-label="Xác nhận đơn hàng"><CheckCircle2 :size="42" aria-hidden="true"/><div><p class="purchase-kicker">HOÀN TẤT ĐẶT HÀNG</p><h2>Cảm ơn bạn đã mua sắm!</h2><p>Đơn #{{justCreated.id}} · {{justCreated.status}} · {{formatMoney(justCreated.total)}}</p></div><RouterLink to="/products" class="purchase-btn purchase-btn-outline">Tiếp tục khám phá <ArrowRight :size="16"/></RouterLink></section>
+      <section v-if="justCreated" class="purchase-panel order210-confirmation commerce226-confirmation" aria-label="Xác nhận đơn hàng">
+        <div class="commerce226-confirm-icon"><CheckCircle2 :size="32" aria-hidden="true"/></div>
+        <div class="commerce226-confirm-copy"><p class="purchase-kicker">HOÀN TẤT ĐẶT HÀNG</p><h2>Cảm ơn bạn đã mua sắm!</h2><p>{{orderStatusMessage(justCreated.statusKey)}}</p><div class="commerce226-confirm-code"><strong>#{{justCreated.id}}</strong><button type="button" class="customer216-copy" :aria-label="'Sao chép mã đơn vừa tạo '+justCreated.id" @click="copyOrder(justCreated.id)"><Copy :size="16" aria-hidden="true"/></button></div></div>
+        <div class="commerce226-confirm-total"><span>{{quantity(justCreated)}} sản phẩm · Tổng thanh toán</span><strong>{{formatMoney(justCreated.total)}}</strong><RouterLink :to="shoppingReturn" class="purchase-btn purchase-btn-outline">Tiếp tục mua sắm <ArrowRight :size="16"/></RouterLink></div>
+      </section>
+      <p v-if="recoveryNotice" class="commerce214-stale" role="status">{{recoveryNotice}} <button type="button" class="purchase-text-link" @click="refreshOrders">Làm mới đơn hàng</button></p>
       <div class="customer26-layout">
         <CustomerNav current="orders"/>
         <div class="customer26-content">
           <section class="purchase-panel customer26-orders-filter">
             <div class="customer26-filters" aria-label="Lọc trạng thái đơn"><button v-for="[key,label] in tabs" :key="key" type="button" :aria-pressed="status===key" @click="status=key">{{label}} <span>{{count(key)}}</span></button></div>
             <div class="customer26-search-row"><label class="customer26-search"><Search :size="18"/><input v-model="search" aria-label="Tìm theo mã đơn hoặc sản phẩm" placeholder="Tìm mã đơn, tên sản phẩm..."/><button v-if="search" type="button" class="customer216-clear" aria-label="Xóa từ khóa tìm đơn" @click="search=''"><X :size="17"/></button></label><select v-model="sort" class="checkout-input" aria-label="Sắp xếp đơn hàng"><option value="new">Mới nhất</option><option value="old">Cũ nhất</option></select></div>
-            <div class="customer212-order-filter-bottom"><p class="customer26-muted" aria-live="polite">{{filtered.length}} đơn hàng</p><button v-if="remote" class="purchase-text-link" :disabled="ordersLoading" @click="loadOrders"><RefreshCw :size="16"/> Làm mới trạng thái</button></div>
+            <div class="customer212-order-filter-bottom"><p class="customer26-muted" aria-live="polite">{{filtered.length}} đơn hàng</p><button v-if="remote" class="purchase-text-link" :disabled="ordersLoading" @click="refreshOrders"><RefreshCw :size="16"/> Làm mới trạng thái</button></div>
           </section>
-          <div v-if="ordersLoading" class="purchase-panel commerce27-order-skeleton" aria-busy="true"><span class="commerce27-sr-only" role="status">Đang tải đơn hàng…</span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span></div>
-          <div v-else-if="ordersError" class="purchase-panel purchase-empty"><AlertCircle :size="35"/><p>{{ordersError}}</p><button class="purchase-btn purchase-btn-outline" @click="loadOrders">Thử lại</button></div>
-          <div v-else-if="!items.length" class="purchase-panel purchase-empty"><Package :size="45"/><h2>{{orderState.orders.length?'Không tìm thấy đơn hàng':'Bạn chưa có đơn hàng'}}</h2><p>{{orderState.orders.length?'Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.':'Thêm món ngon vào giỏ để bắt đầu.'}}</p><button v-if="orderState.orders.length" class="purchase-btn purchase-btn-outline" @click="status='all';search=''">Xóa bộ lọc</button><RouterLink v-else to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng</RouterLink></div>
+          <p v-if="ordersLoading&&orderState.orders.length" class="commerce214-stale" role="status">Đang cập nhật trạng thái đơn hàng…</p>
+          <p v-if="ordersError&&orderState.orders.length" class="commerce214-stale" role="status">Chưa cập nhật được trạng thái. Đang hiển thị dữ liệu gần nhất. <button type="button" class="purchase-text-link" @click="refreshOrders">Thử lại</button></p>
+          <div v-if="ordersLoading&&!orderState.orders.length" class="purchase-panel commerce27-order-skeleton" aria-busy="true"><span class="commerce27-sr-only" role="status">Đang tải đơn hàng…</span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span></div>
+          <EmptyState v-else-if="ordersError&&!orderState.orders.length" class="purchase-panel purchase-empty" variant="error" heading-level="h2" title="Chưa tải được đơn hàng" :message="ordersError" action-label="Thử lại" @action="refreshOrders"/>
+          <EmptyState v-else-if="!items.length" class="purchase-panel purchase-empty" heading-level="h2" :variant="orderState.orders.length?'search':'empty'" :title="orderState.orders.length?'Không tìm thấy đơn hàng':'Bạn chưa có đơn hàng'" :message="orderState.orders.length?'Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.':'Thêm món ngon vào giỏ để bắt đầu.'">
+            <template #actions><button v-if="orderState.orders.length" type="button" class="purchase-btn purchase-btn-outline" @click="status='all';search=''">Xóa bộ lọc</button><RouterLink v-else to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng</RouterLink></template>
+          </EmptyState>
           <template v-else>
 
             <p v-if="catalogError" class="purchase-note">Chưa tải được danh mục. <button class="purchase-text-link" @click="loadProducts">Tải lại sản phẩm</button></p>

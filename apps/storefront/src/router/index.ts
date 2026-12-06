@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { ref } from 'vue';
 import {remote,connected} from '../services/customer';
+import {browseOrigin} from '../stores/shoppingJourney';
+import {captureBrowseOrigin,resumeBrowseScroll} from '../utils/shoppingJourney';
 const HomePage = () => import('../pages/HomePage.vue');
 const AccountPage = () => import('../pages/AccountPage.vue');
 const CartPage = () => import('../pages/CartPage.vue');
@@ -13,6 +15,8 @@ const ProductDetailPage = () => import('../pages/ProductDetailPage.vue');
 export const router = createRouter({ history: createWebHistory(),
   scrollBehavior(to,from,savedPosition){
     if(savedPosition)return savedPosition;
+    const resumeTop=resumeBrowseScroll(browseOrigin.value,from,to);
+    if(resumeTop!==null)return {top:resumeTop,left:0,behavior:'instant'};
     if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id))return {top:0,left:0};
     return false;
   },
@@ -40,5 +44,8 @@ router.beforeEach(to=>{
   clearTimeout(progressTimer);routePending.value=false;pendingRoute=to.fullPath;
   progressTimer=setTimeout(()=>{if(pendingRoute===to.fullPath)routePending.value=true;},160);
 });
-router.afterEach(to=>finishRoute(to.fullPath));
+router.afterEach((to,from,failure)=>{
+  finishRoute(to.fullPath);
+  if(!failure)browseOrigin.value=captureBrowseOrigin(browseOrigin.value,from,to,window.scrollY);
+});
 router.onError((_err,to)=>finishRoute(to.fullPath));

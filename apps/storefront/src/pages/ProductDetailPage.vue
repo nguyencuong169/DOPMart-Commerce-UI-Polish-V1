@@ -1,12 +1,16 @@
 <script setup lang="ts">
+import EmptyState from '../components/common/EmptyState.vue';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { ArrowRight, ChevronRight, Clock3, Heart, PackageCheck, ShoppingCart, Truck, Plus, Check, ZoomIn, X, ChevronDown, Info, CheckCircle2 } from '@lucide/vue';
+import { ArrowRight, ChevronRight, Clock3, Heart, PackageCheck, ShoppingCart, Truck, Plus, Check, ZoomIn, X, ChevronDown, Info, CheckCircle2, LoaderCircle } from '@lucide/vue';
 import * as customer from '../services/customer';
 import { actions } from '../runtime/storefront';
-import { commerce } from '../stores/commerce';
-import { products, categories, loadProducts, loadCategories } from '../stores/catalog';
+import { commerce, wishlistPending } from '../stores/commerce';
+import { useTransientConfirmation } from '../composables/useTransientConfirmation';
+import { browseOrigin,catalogReturn } from '../stores/shoppingJourney';
+import { products, categories, loadProducts, loadCategories, comboComposition, loadCombos } from '../stores/catalog';
 import { catalogService } from '../services/catalog';
+import ComboArtwork from '../components/common/ComboArtwork.vue';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { getProductArtwork, NO_PRODUCT_ARTWORK } from '../utils/productArtwork';
 import { purchasePlan, pairPlan } from '../utils/productPurchase';
@@ -23,7 +27,10 @@ import type { Product } from '../types';
 const route=useRoute();
 const currentProduct = ref<Product | null>(null);
 const p = computed(() => currentProduct.value);
-const loading = ref(true), loadError=ref(false), qty=ref(1), pending=ref(false), added=ref(false);
+const loading = ref(true), loadError=ref(false), qty=ref(1), pending=ref(false);
+const pendingAction=ref<'add'|'buy'|'bundle'|null>(null);
+const {confirmed:added,confirm,clear:clearAdded}=useTransientConfirmation();
+const wishing=computed(()=>wishlistPending.value===p.value?.id);
 const activeTab=ref<'details'|'reviews'>('details');
 const cat=computed(()=> categories.find(c=>c.id===p.value?.category));
 const favorite=computed(()=> !!p.value && commerce.wishlist.includes(p.value.id));
@@ -40,7 +47,9 @@ watch(pairChoices,choices=>{if(!choices.some(item=>item.id===selectedPairId.valu
 const companion=computed(()=>pairChoices.value.find(item=>item.id===selectedPairId.value)??pairChoices.value.find(item=>purchasePlan(item,commerce.cart,1).canAdd)??pairChoices.value[0]);
 const bundle=computed(()=>pairPlan(p.value,companion.value,commerce.cart));
 const related=computed(()=>p.value?recommendations(products,{mode:'related',anchor:[p.value],exclude:pairChoices.value.map(item=>item.id),limit:4}):[]);
-const hasArtwork=computed(()=>getProductArtwork(p.value)!==NO_PRODUCT_ARTWORK);
+const comboLines=computed(()=>p.value?comboComposition.value.get(p.value.id)??[]:[]);
+const comboArt=computed(()=>comboLines.value.map(line=>line.product));
+const hasArtwork=computed(()=>comboArt.value.length>0||getProductArtwork(p.value)!==NO_PRODUCT_ARTWORK);
 const zoomDialog=ref<HTMLDialogElement|null>(null);
 const zoomOpen=ref(false);
 function showZoom(){if(hasArtwork.value&&zoomDialog.value&&!zoomDialog.value.open){zoomOpen.value=true;zoomDialog.value.showModal();}}
@@ -55,7 +64,7 @@ let requestId=0;
 async function loadProduct(){
   const seq=++requestId;
   loading.value=true;loadError.value=false;currentProduct.value=null;
-  closeZoom();qty.value=0;added.value=false;activeTab.value='details';selectedPairId.value='';
+  closeZoom();qty.value=0;clearAdded();activeTab.value='details';selectedPairId.value='';
   const id=typeof route.query.id==='string'?route.query.id:'';
   if(!id){loading.value=false;return;}
   try {
@@ -75,39 +84,40 @@ async function loadProduct(){
 watch(()=>route.query.id,loadProduct,{immediate:true});
 onBeforeUnmount(()=>{requestId++;closeZoom();});
 watch(maxQty,max=>{qty.value=max?Math.max(1,Math.min(qty.value,max)):0;});
-watch(qty,()=>{added.value=false;});
+watch(qty,()=>{clearAdded();});
 async function addProduct(buy=false){
   const product=p.value, intent=plan.value, seq=requestId;
   if(!product||busy.value||(buy?!intent.canBuy:!intent.canAdd))return;
-  pending.value=true;
+  pending.value=true;pendingAction.value=buy?'buy':'add';clearAdded();
   try {
     if(intent.addQuantity>0&&!await actions.addToCart(product.id,intent.addQuantity))return;
     if(seq!==requestId)return; // Do not redirect a customer who navigated to another item.
     if(buy){actions.selectOnlyCartItem(product.id);actions.proceedToCheckout();}
-    else added.value=true;
-  } finally {pending.value=false;}
+    else confirm();
+  } finally {pending.value=false;pendingAction.value=null;}
 }
 async function addBundle(){
   const product=p.value, other=companion.value;
   if(!product||!other||busy.value||!bundle.value.canAdd)return;
-  pending.value=true;
+  pending.value=true;pendingAction.value='bundle';
   try{
     if(await actions.addToCart(product.id,1)){
       if(await actions.addToCart(other.id,1))actions.showToast('Đã thêm cả hai sản phẩm vào giỏ','success');
       else actions.showToast('Đã thêm '+product.name+'; sản phẩm mua cùng chưa được thêm. Vui lòng kiểm tra giỏ hàng.','info');
     }
-  }finally{pending.value=false;}
+  }finally{pending.value=false;pendingAction.value=null;}
 }
-void loadProducts();void loadCategories();
+void loadProducts();void loadCategories();void loadCombos();
 </script>
 <template>
   <main id="pdp-view" class="pdp-view active purchase-page pdp25" :class="{'has-purchase-rail':p}">
     <div class="container">
       <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
         <RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14" aria-hidden="true"/>
-        <RouterLink to="/products">Sản phẩm</RouterLink>
+        <RouterLink :to="catalogReturn">Sản phẩm</RouterLink>
         <template v-if="cat"><ChevronRight :size="14" aria-hidden="true"/><RouterLink :to="{name:'catalog',query:{category:cat.id}}">{{cat.name}}</RouterLink></template>
       </nav>
+      <RouterLink v-if="browseOrigin && browseOrigin.path!=='/products'" :to="browseOrigin.path" class="commerce234-browse-return purchase-text-link"><ArrowRight :size="16" aria-hidden="true"/>{{browseOrigin.kind==='deals'?'Quay lại ưu đãi':'Quay lại kết quả sản phẩm'}}</RouterLink>
       <div v-if="loading" class="pdp25-hero" aria-busy="true" aria-label="Đang tải sản phẩm">
         <div class="pdp25-stage commerce27-placeholder"></div><div class="pdp25-info"><div v-for="n in 5" :key="n" class="purchase-skeleton-line commerce27-placeholder"></div></div>
       </div>
@@ -116,12 +126,12 @@ void loadProducts();void loadCategories();
           <div class="pdp211-gallery">
           <div class="pdp25-stage">
             <span v-if="p.isNew" class="pdp25-new">Mới</span>
-            <ProductArtworkImage :product="p" priority/>
+            <ComboArtwork v-if="comboArt.length" :items="comboArt" eager/><ProductArtworkImage v-else :product="p" priority/>
             <button v-if="hasArtwork" type="button" class="pdp211-zoom" @click="showZoom" aria-label="Phóng to ảnh sản phẩm"><ZoomIn :size="20"/></button>
           </div>
-          <div class="pdp211-photo-caption"><span>{{hasArtwork?'Hình ảnh sản phẩm':'Chưa có hình ảnh sản phẩm'}}</span><button v-if="hasArtwork" type="button" class="purchase-text-link" @click="showZoom">Xem ảnh lớn <ZoomIn :size="15"/></button></div>
+          <div class="pdp211-photo-caption"><span>{{comboArt.length?'Hình ảnh các món trong combo':hasArtwork?'Hình ảnh sản phẩm':'Chưa có hình ảnh sản phẩm'}}</span><button v-if="hasArtwork" type="button" class="purchase-text-link" @click="showZoom">Xem ảnh lớn <ZoomIn :size="15"/></button></div>
           <div class="pdp211-quick-facts"><span v-if="p.unit"><PackageCheck :size="17"/>{{p.unit}}</span><span v-if="p.origin"><Info :size="17"/>{{p.origin}}</span></div>
-          <dialog ref="zoomDialog" @close="zoomOpen=false" class="pdp211-dialog" aria-label="Ảnh sản phẩm phóng to" @click.self="closeZoom"><div class="pdp211-dialog-inner"><button type="button" class="pdp211-dialog-close" aria-label="Đóng ảnh" @click="closeZoom" autofocus><X :size="22"/></button><ProductArtworkImage v-if="zoomOpen" :product="p" priority/><p>{{p.name}}</p></div></dialog>
+          <dialog ref="zoomDialog" @close="zoomOpen=false" class="pdp211-dialog" aria-label="Ảnh sản phẩm phóng to" @click.self="closeZoom"><div class="pdp211-dialog-inner"><button type="button" class="pdp211-dialog-close" aria-label="Đóng ảnh" @click="closeZoom" autofocus><X :size="22"/></button><ComboArtwork v-if="zoomOpen&&comboArt.length" :items="comboArt" priority/><ProductArtworkImage v-else-if="zoomOpen" :product="p" priority/><p>{{p.name}}</p></div></dialog>
           </div>
           <div class="pdp25-info">
             <div class="pdp25-meta"><span v-if="p.brand">{{p.brand}}</span><span v-if="p.inventory" class="pdp25-stock" :class="{'out':soldOut}"><span class="pdp211-stock-dot"></span>{{ soldOut ? 'Hết hàng' : 'Còn hàng' }}</span></div>
@@ -138,9 +148,9 @@ void loadProducts();void loadCategories();
             <div v-if="plan.canAdd" class="pdp25-subtotal" aria-live="polite"><span>Tạm tính · {{plan.addQuantity}} sản phẩm</span><strong>{{formatMoney(plan.addSubtotal)}}</strong></div>
             <p v-if="inCart && plan.canBuy" class="pdp211-buy-note">Mua ngay sẽ thanh toán {{plan.checkoutQuantity}} sản phẩm này · {{formatMoney(plan.checkoutSubtotal)}} (chưa gồm giao hàng).</p>
             <div class="pdp25-actions purchase-mobile-rail"><div class="pdp211-mobile-price"><span>{{!plan.canBuy?(soldOut?'Hết hàng':'Kiểm tra giỏ hàng'):inCart?'Mua ngay · '+plan.checkoutQuantity+' món':'Tạm tính · '+plan.addQuantity+' món'}}</span><strong>{{plan.canBuy?formatMoney(plan.checkoutSubtotal):'—'}}</strong></div>
-              <button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy || !maxQty" @click="addProduct()"><Check v-if="added" :size="19" aria-hidden="true"/><ShoppingCart v-else :size="19" aria-hidden="true"/>{{added?'Đã thêm':'Thêm vào giỏ'}}</button>
-              <button type="button" class="purchase-btn purchase-btn-primary" :disabled="busy || !plan.canBuy" @click="addProduct(true)">Mua ngay <ArrowRight :size="18" aria-hidden="true"/></button>
-              <button type="button" class="purchase-btn pdp25-favorite" :aria-pressed="favorite" :aria-label="'Yêu thích '+p.name" :disabled="busy" @click="actions.toggleWish(p.id)"><Heart :size="21" :fill="favorite?'currentColor':'none'" aria-hidden="true"/></button>
+              <button type="button" class="purchase-btn purchase-btn-outline" :class="{'commerce233-confirmed':added}" :disabled="busy || !maxQty" :aria-busy="pendingAction==='add' || undefined" @click="addProduct()"><LoaderCircle v-if="pendingAction==='add'" class="commerce214-spinner" :size="19" aria-hidden="true"/><Check v-else-if="added" :size="19" aria-hidden="true"/><ShoppingCart v-else :size="19" aria-hidden="true"/>{{pendingAction==='add'?'Đang thêm':added?'Đã thêm':'Thêm vào giỏ'}}</button>
+              <button type="button" class="purchase-btn purchase-btn-primary" :disabled="busy || !plan.canBuy" :aria-busy="pendingAction==='buy' || undefined" @click="addProduct(true)">{{pendingAction==='buy'?'Đang xử lý':'Mua ngay'}} <LoaderCircle v-if="pendingAction==='buy'" class="commerce214-spinner" :size="18" aria-hidden="true"/><ArrowRight v-else :size="18" aria-hidden="true"/></button>
+              <button type="button" class="purchase-btn pdp25-favorite" :aria-pressed="favorite" :aria-label="'Yêu thích '+p.name" :disabled="busy || wishlistPending!==null" :aria-busy="wishing || undefined" @click="actions.toggleWish(p.id)"><LoaderCircle v-if="wishing" class="commerce214-spinner" :size="21" aria-hidden="true"/><Heart v-else :size="21" :fill="favorite?'currentColor':'none'" aria-hidden="true"/></button>
             </div>
             <div class="pdp25-benefits">
               <div><Truck :size="22" aria-hidden="true"/><span><strong>Giao tận văn phòng</strong><small>Phí giao hàng tại thanh toán</small></span></div>
@@ -149,6 +159,16 @@ void loadProducts();void loadCategories();
             </div>
           </div>
         </div>
+
+        <section v-if="comboLines.length" class="purchase-panel commerce225-combo" aria-labelledby="combo-contents-heading">
+          <div class="purchase-panel-heading"><p class="purchase-kicker">DOP MART · COMBO</p><h2 id="combo-contents-heading">Trong combo có gì?</h2><p>{{comboLines.length}} loại sản phẩm · {{comboLines.reduce((sum,line)=>sum+line.quantity,0)}} món mỗi combo</p></div>
+          <div class="commerce225-combo-grid">
+            <RouterLink v-for="line in comboLines" :key="line.product.id" :to="{name:'pdp',query:{id:line.product.id}}" class="commerce225-combo-item">
+              <ProductArtworkImage :product="line.product" alt=""/>
+              <span><strong>{{line.product.name}}</strong><small>Số lượng: {{line.quantity}}</small></span><ChevronRight :size="18" aria-hidden="true"/>
+            </RouterLink>
+          </div>
+        </section>
 
         <section v-if="companion" class="purchase-panel pdp25-bundle" aria-labelledby="bundle-heading">
           <div class="purchase-panel-heading"><p class="purchase-kicker">DOP MART · COMBINE & ENJOY</p><h2 id="bundle-heading">Gợi ý mua cùng</h2><p>Chọn một món đi kèm, thêm cả hai vào giỏ chỉ với một thao tác.</p></div>
@@ -161,7 +181,7 @@ void loadProducts();void loadCategories();
                 </label><RouterLink :to="{name:'pdp',query:{id:option.id}}" class="pdp211-pair-link" :aria-label="'Xem '+option.name"><ChevronRight :size="18"/></RouterLink>
               </div>
             </div>
-            <div class="pdp211-bundle-summary"><span>Tổng 2 sản phẩm</span><strong>{{formatMoney(bundle.subtotal)}}</strong><p>Giá bán hiện tại · mỗi loại 1 sản phẩm</p><p v-if="!bundle.canAdd" class="pdp211-pair-warning">Kiểm tra số lượng trong giỏ hoặc chọn món khác.</p><button type="button" :disabled="busy || !bundle.canAdd" class="purchase-btn purchase-btn-primary" @click="addBundle">Thêm cả hai <Plus :size="16" aria-hidden="true"/></button><RouterLink to="/cart" class="purchase-text-link">Xem giỏ hàng <ArrowRight :size="15"/></RouterLink></div>
+            <div class="pdp211-bundle-summary"><span>Tổng 2 sản phẩm</span><strong>{{formatMoney(bundle.subtotal)}}</strong><p>Giá bán hiện tại · mỗi loại 1 sản phẩm</p><p v-if="!bundle.canAdd" class="pdp211-pair-warning">Kiểm tra số lượng trong giỏ hoặc chọn món khác.</p><button type="button" :disabled="busy || !bundle.canAdd" class="purchase-btn purchase-btn-primary" :aria-busy="pendingAction==='bundle' || undefined" @click="addBundle">{{pendingAction==='bundle'?'Đang thêm':'Thêm cả hai'}} <LoaderCircle v-if="pendingAction==='bundle'" class="commerce214-spinner" :size="16" aria-hidden="true"/><Plus v-else :size="16" aria-hidden="true"/></button><RouterLink to="/cart" class="purchase-text-link">Xem giỏ hàng <ArrowRight :size="15"/></RouterLink></div>
           </div>
         </section>
 
@@ -182,11 +202,12 @@ void loadProducts();void loadCategories();
           <div class="product-grid pdp211-related-grid"><ProductGrid :items="related" @wish="actions.toggleWish"/></div>
         </section>
       </template>
-      <div v-else class="purchase-empty purchase-panel" role="status">
-        <PackageCheck :size="42" aria-hidden="true"/><h1>{{loadError?'Chưa tải được sản phẩm':'Không tìm thấy sản phẩm'}}</h1>
-        <button v-if="loadError" type="button" class="purchase-btn purchase-btn-outline" @click="loadProduct">Thử lại</button>
-        <RouterLink to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
-      </div>
+      <EmptyState v-else class="purchase-empty purchase-panel" :variant="loadError?'error':'search'" heading-level="h1" :title="loadError?'Chưa tải được sản phẩm':'Không tìm thấy sản phẩm'" :message="loadError?'Kiểm tra kết nối và thử lại.':'Sản phẩm có thể không còn trong danh mục. Hãy khám phá các món khác.'">
+        <template #actions>
+          <button v-if="loadError" type="button" class="purchase-btn purchase-btn-outline" @click="loadProduct">Thử lại</button>
+          <RouterLink to="/products" class="purchase-btn purchase-btn-primary">Khám phá cửa hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
+        </template>
+      </EmptyState>
       <DiscoveryShelf v-if="p" :items="recentlyViewed" title="Sản phẩm đã xem gần đây" description="Quay lại các món bạn vừa khám phá." kind="recent" clearable @clear="clearViewed"/>
     </div>
   </main>

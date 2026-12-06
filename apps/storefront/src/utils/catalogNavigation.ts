@@ -23,7 +23,7 @@ export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters
     brand: stringOf(query.brand),
     maxPrice: integerOf(query.maxPrice,0),
     inStock: query.inStock === '1',
-    sort: ['new','price-asc','price-desc'].includes(sort) ? sort : 'popular',
+    sort: ['new','price-asc','price-desc','discount-desc'].includes(sort) ? sort : 'popular',
     page: integerOf(query.page,1),
   };
 }
@@ -48,4 +48,14 @@ export function pageWindow(page: number, total: number): (number|'before'|'after
   const from = Math.max(2,Math.min(page-1,total-3));
   const to = Math.min(total-1,from+2);
   return [1,...(from>2?['before' as const]:[]),...Array.from({length:to-from+1},(_,i)=>from+i),...(to<total-1?['after' as const]:[]),total];
+}
+
+/** Removing a search term must not silently remove price/category/stock/sort filters. */
+export function clearCatalogSearch(query:Record<string,unknown>):Record<string,string> {
+  return writeCatalogQuery({...readCatalogQuery(query),query:'',page:1});
+}
+
+/** Include custom deep-linked budgets even when they are not a preset. */
+export function catalogPriceOptions(selected:number):number[] {
+  return [...new Set([10000,15000,30000,50000,100000,...(selected>0?[selected]:[])])].sort((a,b)=>a-b);
 }

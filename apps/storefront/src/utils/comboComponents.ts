@@ -8,9 +8,11 @@ export interface ComboDefinition {
   items?: { productId: string; qty: number }[];
 }
 
+export interface ComboComponentLine { product: Product; quantity: number }
+
 /** Metadata can decorate an existing purchasable SKU but cannot create one. */
-export function resolveComboComponents(products: readonly Product[], definitions: readonly ComboDefinition[]) {
-  const result = new Map<string, Product[]>();
+export function resolveComboComposition(products: readonly Product[], definitions: readonly ComboDefinition[]) {
+  const result = new Map<string, ComboComponentLine[]>();
   const byId = new Map(products.map(p => [p.id, p]));
   for (const product of products) {
     if (product.category !== 'combo') continue;
@@ -20,11 +22,17 @@ export function resolveComboComponents(products: readonly Product[], definitions
     const definition = matches[0];
     // Ambiguous name matches across actual SKUs must not imply shared contents.
     if (definition.id !== product.id && products.filter(p => p.category === 'combo' && p.name.trim() === product.name.trim() && p.price === product.price).length !== 1) continue;
-    const ids = [...new Set((definition.items ?? []).map(item => item.productId))];
-    const components = ids.map(id => byId.get(id));
-    if (components.length >= 2 && components.every((p): p is Product => !!p && p.category !== 'combo')) {
+    const items = definition.items ?? [];
+    if (items.length < 2 || new Set(items.map(item=>item.productId)).size !== items.length ||
+      items.some(item=>!Number.isSafeInteger(item.qty)||item.qty<=0)) continue;
+    const components = items.map(item=>({product:byId.get(item.productId),quantity:item.qty}));
+    if (components.every((line): line is ComboComponentLine => !!line.product && line.product.category !== 'combo')) {
       result.set(product.id, components);
     }
   }
   return result;
+}
+
+export function resolveComboComponents(products: readonly Product[], definitions: readonly ComboDefinition[]) {
+  return new Map([...resolveComboComposition(products, definitions)].map(([id,lines])=>[id,lines.map(line=>line.product)]));
 }

@@ -43,6 +43,7 @@ export function rankProducts(products:readonly Product[],query:string,categories
       if(core.has(token))score+=12;
       else if(terms.has(token))score+=7;
       else if(token.length>=2&&/^[a-z]+$/.test(token)&&[...core].some(word=>word.startsWith(token)))score+=5;
+      else if(token.length>=3&&/^[a-z]+$/.test(token)&&category.split(' ').some(word=>word.startsWith(token)))score+=3;
       else if([...core].some(word=>oneTypo(token,word))){score+=2;approximate=true;}
       else if(tokens.length===1&&token.length>=4&&/^[a-z]+$/.test(token)&&name.replace(/ /g,'').includes(token)){score+=9;}
       else{miss=true;break;}

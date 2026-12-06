@@ -5,6 +5,7 @@ import { activeHeroTheme } from '../../stores/home';
 import { actions } from '../../runtime/storefront';
 import { catalog, resetCatalog } from '../../stores/catalog';
 import { createHeroAutoplay } from '../../utils/heroAutoplay';
+import { heroArtworkSizes as heroSizes, responsiveHeroSrcset, canWarmHero } from '../../utils/heroArtwork';
 import snackArtwork from '../../assets/banner/premium-snack.webp';
 import noodlesArtwork from '../../assets/banner/premium-noodles-modern-corrected.webp';
 import drinksArtwork from '../../assets/banner/premium-drinks-v2.webp';
@@ -67,8 +68,7 @@ const visuals = {
 };
 const visual = computed(() => visuals[slide.value.id]);
 const compactArtwork=new Map([[snackArtwork,snackCompact],[noodlesArtwork,noodleCompact],[drinksArtwork,drinksCompact],[noodleRibbon,ribbonCompact],[iceArc,iceCompact]]);
-const heroSizes='(max-width: 767px) calc(100vw - 32px), (min-width: 1600px) 900px, 60vw';
-function heroSrcset(source:string){const small=compactArtwork.get(source);return small?`${small} 768w, ${source} 1448w`:undefined;}
+function heroSrcset(source:string){return responsiveHeroSrcset(source,compactArtwork.get(source));}
 
 const { start: startTimer, stop: stopTimer } = createHeroAutoplay(
   () => !motionPaused.value,
@@ -77,18 +77,21 @@ const { start: startTimer, stop: stopTimer } = createHeroAutoplay(
 let reduceMotion: MediaQueryList | undefined;
 let observer:IntersectionObserver|undefined;
 let prefetchTimer:ReturnType<typeof setTimeout>|undefined;
+let idleHandle:number|undefined;
 const warmed=new Set<string>(),warming=new Set<string>();
 const preloadImages=new Set<HTMLImageElement>();
-function cancelPrefetch(){clearTimeout(prefetchTimer);}
+function cancelPrefetch(){clearTimeout(prefetchTimer);if(idleHandle!==undefined)window.cancelIdleCallback?.(idleHandle);idleHandle=undefined;}
+function activeArtworkReady(){const image=hero.value?.querySelector<HTMLImageElement>('.campaign-pack');return !!image?.complete&&image.naturalWidth>0;}
 function warmNext(){
   cancelPrefetch();
-  if(motionPaused.value)return;
+  if(motionPaused.value||!activeArtworkReady())return;
   const connection=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection;
-  if(connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType??''))return;
+  if(!canWarmHero(connection))return;
   const next=HERO_SLIDES[(index.value+1)%HERO_SLIDES.length];
   if(!next)return;
-  prefetchTimer=setTimeout(()=>{
-    if(motionPaused.value)return;
+  const prefetch=()=>{
+    idleHandle=undefined;
+    if(motionPaused.value||!activeArtworkReady())return;
     const upcoming=visuals[next.id];
     for(const src of [upcoming.artwork,upcoming.burst,next.id==='break'?crystalIce:ingredientAtlas]){
       if(!src||warmed.has(src)||warming.has(src))continue;
@@ -99,7 +102,13 @@ function warmNext(){
       const srcset=heroSrcset(src);if(srcset){image.sizes=heroSizes;image.srcset=srcset;}
       image.src=src;
     }
-  },350);
+  };
+  // Give LCP, catalog content and first interaction priority. Idle work is
+  // cancellable when the slide changes, the page hides or scrolling leaves hero.
+  prefetchTimer=setTimeout(()=>{
+    if(typeof window.requestIdleCallback==='function')idleHandle=window.requestIdleCallback(prefetch,{timeout:1000});
+    else prefetch();
+  },1000);
 }
 function visibilityChanged(){pageVisible.value=!document.hidden;startTimer();if(motionPaused.value)cancelPrefetch();else warmNext();}
 
@@ -126,6 +135,7 @@ function togglePause() {
 function motionPreferenceChanged(event: MediaQueryListEvent) {
   if (event.matches) paused.value = true;
   startTimer();
+  if(motionPaused.value)cancelPrefetch();else warmNext();
 }
 function primary() {
   resetCatalog();

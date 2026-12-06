@@ -23,3 +23,11 @@ describe('V2.23 catalog-backed combo artwork',()=>{
     expect(resolveComboComponents(PRODUCTS,[]).size).toBe(0);
   });
 });
+
+import {resolveComboComposition} from '../src/utils/comboComponents';
+it('retains actual component quantities and rejects invalid or duplicate rows',()=>{
+  const lines=[{productId:items[0]!.id,qty:2},{productId:items[1]!.id,qty:3}];
+  expect(resolveComboComposition(PRODUCTS,[{...definition,items:lines}]).get(sku.id)?.map(line=>line.quantity)).toEqual([2,3]);
+  expect(resolveComboComposition(PRODUCTS,[{...definition,items:[{...lines[0]!,qty:0},lines[1]!]}]).size).toBe(0);
+  expect(resolveComboComposition(PRODUCTS,[{...definition,items:[lines[0]!,lines[0]!]}]).size).toBe(0);
+});

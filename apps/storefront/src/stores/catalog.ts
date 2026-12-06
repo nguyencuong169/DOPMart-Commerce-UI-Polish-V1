@@ -7,12 +7,14 @@ import { rankProducts, normalizeSearch } from '../utils/smartSearch';
 export { normalizeSearch };
 import { createRequestGate } from '../utils/requestGate';
 import type { Product } from '../types';
-import { resolveComboComponents, type ComboDefinition } from '../utils/comboComponents';
+import { resolveComboComposition, type ComboDefinition } from '../utils/comboComponents';
+import { discountPercent } from '../utils/discountPercent';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
 
 export const products = reactive<Product[]>([]);
 export const combos = reactive<ComboDefinition[]>([]);
-export const comboComponents = computed(()=>resolveComboComponents(products,combos));
+export const comboComposition = computed(()=>resolveComboComposition(products,combos));
+export const comboComponents = computed(()=>new Map([...comboComposition.value].map(([id,lines])=>[id,lines.map(line=>line.product)])));
 export const categories = reactive<{id:string;name:string}[]>(CATEGORIES.map(c=>({...c})));
 export const loading = ref(false);
 export const error = ref<string | null>(null);
@@ -23,20 +25,26 @@ export const initialLoading=computed(()=>loading.value&&!hasCatalogSnapshot.valu
 export const catalog = reactive({...DEFAULT_FILTERS});
 
 export const searchHits=computed(()=>rankProducts(products,catalog.query,categories));
-export const matchingProducts = computed(() => searchHits.value.map(hit=>hit.product).filter(p =>
+// Facet counts and the result set use the same predicates. Brand options
+// depend on the other active filters, but keep the selected value removable.
+const matchingWithoutBrand = computed(() => searchHits.value.map(hit=>hit.product).filter(p =>
   (catalog.quick !== 'featured' || p.isFeatured) &&
   (catalog.quick !== 'new' || p.isNew) &&
   (catalog.quick !== 'sale' || (p.oldPrice != null && p.oldPrice > p.price)) &&
-  (!catalog.brand || p.brand === catalog.brand) &&
   (!catalog.maxPrice || p.price <= catalog.maxPrice) &&
   (!catalog.inStock || (p.inventory != null && p.inventory.quantity > 0))
 ));
+export const matchingProducts = computed(()=>matchingWithoutBrand.value.filter(p=>!catalog.brand||p.brand===catalog.brand));
+export const availableBrands = computed(()=>[...new Set([
+  ...matchingWithoutBrand.value.filter(p=>matchesCategory(p,catalog.category)).map(p=>p.brand).filter(Boolean),
+  ...(catalog.brand?[catalog.brand]:[]),
+])].sort((a,b)=>a.localeCompare(b,'vi')));
 export function matchesCategory(p: Product, id: string) {
   return id === 'all' || (id === 'sale' ? p.oldPrice != null && p.oldPrice > p.price : p.category === id);
 }
 export const filtered = computed(() => {
   const list = matchingProducts.value.filter(p=>matchesCategory(p, catalog.category));
-  return catalog.sort==='price-asc'?list.sort((a,b)=>a.price-b.price):catalog.sort==='price-desc'?list.sort((a,b)=>b.price-a.price):catalog.sort==='new'?list.sort((a,b)=>Number(b.isNew)-Number(a.isNew)):catalog.query.trim()?list:list.sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
+  return catalog.sort==='discount-desc'?list.sort((a,b)=>discountPercent(b.price,b.oldPrice)-discountPercent(a.price,a.oldPrice)||a.price-b.price):catalog.sort==='price-asc'?list.sort((a,b)=>a.price-b.price):catalog.sort==='price-desc'?list.sort((a,b)=>b.price-a.price):catalog.sort==='new'?list.sort((a,b)=>Number(b.isNew)-Number(a.isNew)):catalog.query.trim()?list:list.sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
 });
 export const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)));
 export const pageItems = computed(() => filtered.value.slice((catalog.page - 1) * PAGE_SIZE, catalog.page * PAGE_SIZE));

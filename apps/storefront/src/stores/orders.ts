@@ -21,6 +21,7 @@ export async function loadOrders(){
     const rows=await request<ServerOrder[]>('/commerce/orders');
     if(!connected.value||epoch!==requestEpoch)return;
     orderState.orders.splice(0,orderState.orders.length,...rows.map(normalizeServerOrder));
+    return rows;
   }catch{if(epoch===requestEpoch)ordersError.value='Chưa tải được đơn hàng. Vui lòng thử lại.';}
   finally{if(epoch===requestEpoch)ordersLoading.value=false;}
 }

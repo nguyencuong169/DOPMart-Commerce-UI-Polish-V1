@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import EmptyState from '../components/common/EmptyState.vue';
 import CommercePageHeading from '../components/common/CommercePageHeading.vue';
 import * as customer from '../services/customer';
 import { clearRemoteCart, actions, reloadRemoteWishlist } from '../runtime/storefront';
 import { computed, ref, reactive, watch, onMounted } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { ArrowRight, ChevronRight, Package, Heart, MapPin, UserRound, LogOut, ShoppingBag, Plus, Banknote, Bell, AlertCircle, Search, Check, Ticket, RefreshCw } from '@lucide/vue';
+import { ArrowRight, ChevronRight, Package, Heart, MapPin, UserRound, LogOut, ShoppingBag, Plus, Banknote, Bell, Search, Check, Ticket, RefreshCw } from '@lucide/vue';
 import { auth } from '../stores/auth';
 import { orderState, loadOrders, ordersLoading, ordersError } from '../stores/orders';
 import { commerce } from '../stores/commerce';
@@ -176,8 +177,10 @@ onMounted(()=>{syncProfile();void loadOrders();void loadAddresses();if(tab.value
             <div v-if="wishes.length" class="customer26-filters" aria-label="Lọc món yêu thích"><button v-for="[key,label] in wishFilters" :key="key" :aria-pressed="wishFilter===key" @click="wishFilter=key">{{label}}</button></div>
             <div v-if="commerce.wishlist.length" class="customer26-search-row"><label class="customer26-search"><Search :size="18"/><input v-model="search" aria-label="Tìm sản phẩm yêu thích" placeholder="Tìm món yêu thích..."/></label><select v-model="sort" class="checkout-input" aria-label="Sắp xếp yêu thích"><option value="saved">Lưu gần nhất</option><option value="price-asc">Giá thấp đến cao</option><option value="price-desc">Giá cao đến thấp</option></select></div>
             <div v-if="initialLoading" class="product-grid customer26-grid" aria-busy="true"><ProductGrid :items="[]" loading/></div>
-            <div v-else-if="catalogError&&!hasCatalogSnapshot" class="purchase-empty"><AlertCircle :size="30"/><p>Chưa tải được sản phẩm.</p><button class="purchase-btn purchase-btn-outline" @click="loadProducts">Thử lại</button></div>
-            <div v-else-if="!filteredWishes.length" class="purchase-empty"><Heart :size="44"/><h2>{{wishes.length?'Không tìm thấy món phù hợp':'Chưa có món yêu thích'}}</h2><p>{{wishes.length?'Thử tìm với từ khóa khác.':'Bấm trái tim trên sản phẩm để lưu lại cho lần sau.'}}</p><button v-if="wishes.length" class="purchase-btn purchase-btn-outline" @click="search='';wishFilter='all'">{{wishFilter==='all'?'Xóa từ khóa':'Xóa bộ lọc'}}</button><RouterLink v-else to="/products" class="purchase-btn purchase-btn-primary">Khám phá sản phẩm <ArrowRight :size="17"/></RouterLink></div>
+            <EmptyState v-else-if="catalogError&&!hasCatalogSnapshot" class="purchase-empty" variant="error" heading-level="h3" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
+            <EmptyState v-else-if="!filteredWishes.length" class="purchase-empty" icon="wishlist" heading-level="h3" :variant="wishes.length?'search':'empty'" :title="wishes.length?'Không tìm thấy món phù hợp':'Chưa có món yêu thích'" :message="wishes.length?'Thử tìm với từ khóa khác.':'Bấm trái tim trên sản phẩm để lưu lại cho lần sau.'">
+              <template #actions><button v-if="wishes.length" type="button" class="purchase-btn purchase-btn-outline" @click="search='';wishFilter='all'">{{wishFilter==='all'?'Xóa từ khóa':'Xóa bộ lọc'}}</button><RouterLink v-else to="/products" class="purchase-btn purchase-btn-primary">Khám phá sản phẩm <ArrowRight :size="17" aria-hidden="true"/></RouterLink></template>
+            </EmptyState>
             <div v-else class="product-grid customer26-grid"><div v-for="p in filteredWishes" :key="p.id" class="customer212-wish-card" :class="{selected:selectedIds.includes(p.id)}"><label v-if="selecting" class="customer212-select"><input type="checkbox" :aria-label="'Chọn '+p.name" :checked="selectedIds.includes(p.id)" :disabled="bulkBusy||(!eligible(p.id)&&!selectedIds.includes(p.id))" @change="selectWish(p.id,($event.target as HTMLInputElement).checked)"/>{{eligible(p.id)?'Chọn món':'Không thể thêm'}}</label><ProductCard :product="p" @wish="actions.toggleWish"/></div></div>
             <div v-if="selecting" class="customer212-selection"><div><strong>Đã chọn {{selectedIds.length}} món</strong><small>{{selectedPlan.eligible.length}} món có thể thêm · {{formatMoney(selectedPlan.total)}}</small></div><button class="purchase-btn purchase-btn-primary" :disabled="bulkBusy||customer.busy.value||!selectedPlan.eligible.length" @click="addSelected">{{bulkBusy?'Đang thêm…':'Thêm đã chọn'}}</button></div>
             <div v-if="bulkMessage" class="customer212-feedback" role="status">{{bulkMessage}} <RouterLink to="/cart" class="purchase-text-link">Xem giỏ hàng <ArrowRight :size="16"/></RouterLink></div>
@@ -185,7 +188,9 @@ onMounted(()=>{syncProfile();void loadOrders();void loadAddresses();if(tab.value
           </section>
           <section v-else-if="tab==='vouchers'" class="purchase-panel">
             <div class="customer26-section-heading"><div><h2>Kho mã ưu đãi</h2><p>Mã đã lưu trên thiết bị. Điều kiện và hiệu lực được kiểm tra khi thanh toán.</p></div><RouterLink to="/deals" class="purchase-text-link">Khám phá ưu đãi <ArrowRight :size="16"/></RouterLink></div>
-            <div v-if="!dealsState.saved.length" class="purchase-empty"><Ticket :size="44"/><h2>Chưa có mã đã lưu</h2><p>Lưu mã yêu thích tại trang ưu đãi để dùng khi đặt hàng.</p><RouterLink to="/deals" class="purchase-btn purchase-btn-primary">Xem ưu đãi</RouterLink></div>
+            <EmptyState v-if="!dealsState.saved.length" class="purchase-empty" icon="voucher" heading-level="h3" title="Chưa có mã đã lưu" message="Lưu mã yêu thích tại trang ưu đãi để dùng khi đặt hàng.">
+              <template #actions><RouterLink to="/deals" class="purchase-btn purchase-btn-primary">Xem ưu đãi</RouterLink></template>
+            </EmptyState>
             <div v-else class="customer212-vouchers"><article v-for="code in dealsState.saved" :key="code" class="customer212-voucher"><Ticket :size="24"/><div><small>MÃ ĐÃ LƯU</small><strong>{{code}}</strong></div><div class="customer216-voucher-actions"><button class="purchase-btn purchase-btn-primary" type="button" :aria-label="'Chọn mã '+code" @click="chooseVoucher(code)">Chọn mã</button><button class="purchase-text-link" :aria-label="'Bỏ lưu '+code" @click="removeVoucher(code)">Bỏ lưu</button></div></article></div>
             <p v-if="dealsState.saved.length" class="purchase-note">Bạn có thể chọn các mã đã lưu tại bước thanh toán. <RouterLink to="/cart" class="purchase-text-link">Xem giỏ hàng</RouterLink></p>
           </section>

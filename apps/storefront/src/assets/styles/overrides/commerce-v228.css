@@ -1,0 +1,84 @@
+/* V2.28: one merchandise palette; campaign hero and footer retain their own identities. */
+:root {
+  --commerce-canvas:#f7f5f1;
+  --commerce-neutral:#f5f4f0;
+  --commerce-paper:#fff;
+  --commerce-promo-warm:#fff0d8;
+  --commerce-promo-gold:#ffe6ad;
+  --commerce-action-soft:var(--commerce-neutral);
+  --surface-canvas:var(--commerce-canvas);
+  --border-hairline:#e5e2dc;
+}
+
+/* Alternate white and warm canvas; color belongs to the campaign cards, not the entire shelf. */
+#storefront-view.commerce-home > #categories-bar.commerce-categories.section-block,
+#storefront-view.commerce-home > #promo-banners.section-block,
+#storefront-view.commerce-home > #combo-shelf.section-block { background:var(--commerce-paper); }
+#storefront-view.commerce-home > #featured-shelf.section-block,
+#storefront-view.commerce-home > #new-shelf.section-block { background:var(--commerce-canvas); }
+:is(#storefront-view.commerce-home,#catalog-view,#deals-view,.purchase-page,.commerce-login) {
+  background-color:var(--commerce-canvas);
+}
+#storefront-view.commerce-home > :not(#hero-section) {
+  --primary:var(--commerce-action);
+  --primary-hover:var(--commerce-action-hover);
+  --primary-soft:var(--commerce-neutral);
+  --primary-tint:var(--commerce-neutral);
+}
+#storefront-view.commerce-home .commerce-promo.combo-promo {
+  background:linear-gradient(125deg,#fff5e5,var(--commerce-promo-warm));
+  color:#57331b; border-color:#ebd9bd;
+}
+#storefront-view.commerce-home .commerce-promo.sale-promo {
+  background:linear-gradient(125deg,#fff7df,var(--commerce-promo-gold));
+  color:#573d12; border-color:#ebd9bd;
+}
+#storefront-view.commerce-home .commerce-promo-copy button {
+  background:var(--commerce-action); color:white;
+}
+#storefront-view.commerce-home .commerce-promo-copy button:hover {
+  background:var(--commerce-action-hover); text-decoration:none;
+}
+#storefront-view.commerce-home .commerce-promo > img { mix-blend-mode:normal; }
+
+/* Ordinary items and bundles share exactly the same white tile and neutral artwork well. */
+.product-card.commerce-product-card,
+.product-card.commerce-product-card.commerce-combo-card,
+.product-card.commerce-product-card:hover,
+.product-card.commerce-product-card.commerce-combo-card:hover {
+  background:var(--commerce-paper); border-color:var(--commerce-line);
+}
+.product-card.commerce-product-card:not(.commerce27-card-skeleton):hover {
+  border-color:var(--commerce-control-line);
+}
+.commerce-product-card .product-media,
+.commerce-product-card.commerce-combo-card .product-media,
+#combo-shelf .commerce27-skeleton-media,
+.pdp25-stage,
+.cart25-image,
+.checkout25-order-image,
+.pdp211-pair-option img,
+.pdp25-bundle-item img { background:var(--commerce-neutral); }
+.commerce-product-card .product-media img { mix-blend-mode:normal; opacity:1; filter:none; }
+.commerce-product-card .product-title { color:var(--commerce-ink); }
+.commerce-product-card .product-title:hover { color:var(--commerce-action); }
+.commerce-product-card .price-now { color:var(--commerce-action); }
+.commerce-product-card .badge-sale { color:white; background:var(--commerce-action); }
+.commerce-product-card .cart-add-btn:not(:disabled):not(.added) {
+  background:var(--commerce-action); color:white; border-color:var(--commerce-action);
+}
+.commerce-product-card .cart-add-btn:not(:disabled):not(.added):hover {
+  background:var(--commerce-action-hover); color:white; border-color:var(--commerce-action-hover);
+}
+.commerce-product-card .cart-add-btn.added {
+  background:var(--commerce-success-bg); color:var(--commerce-success); border-color:#bdddc8;
+}
+.commerce-product-card .wish-btn:not(.active),
+.pdp25-favorite[aria-pressed=false] { background:var(--commerce-paper); color:var(--commerce-muted); border-color:var(--commerce-line); }
+.commerce-product-card .wish-btn:not(.active):hover,
+.pdp25-favorite[aria-pressed=false]:hover:not(:disabled) { background:var(--commerce-paper); color:var(--commerce-action); border-color:var(--commerce-action); }
+.pdp25-favorite[aria-pressed=true] { background:var(--commerce-action); color:white; border-color:var(--commerce-action); }
+.pdp25-favorite[aria-pressed=true]:hover:not(:disabled) { background:var(--commerce-action-hover); color:white; border-color:var(--commerce-action-hover); }
+.pdp211-pair-option.selected { background:var(--commerce-neutral); border-color:var(--commerce-action); }
+.pdp211-price-panel,.pdp211-buy-note,.pdp211-bundle-summary { background:var(--commerce-neutral); }
+#deals-view .voucher-ticket,.customer212-voucher { background:#fffaf0; border-color:#e3d4ba; }

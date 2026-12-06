@@ -25,12 +25,10 @@
       font-size: 14px;
       line-height: 1.5;
       overflow-x: hidden;
-      padding-bottom: 76px;
     }
 
     @media (min-width: 768px) {
       body {
-        padding-bottom: 185px;
         font-size: 16px;
       }
 

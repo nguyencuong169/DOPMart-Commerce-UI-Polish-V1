@@ -7,7 +7,7 @@ describe('catalog', () => {
   it('formats VND', () => { expect(formatMoney(25000)).toBe('25.000đ'); });
 });
 
-import { catalog, products, filtered, normalizeSearch, resetCatalog } from '../src/stores/catalog';
+import { catalog, products, filtered, availableBrands, normalizeSearch, resetCatalog } from '../src/stores/catalog';
 describe('Commerce V2 catalog discovery', () => {
   it('normalizes Vietnamese names for accent-insensitive search', () => {
     expect(normalizeSearch('Đồ uống Hảo Hảo')).toBe('do uong hao hao');
@@ -28,4 +28,28 @@ describe('Commerce V2 catalog discovery', () => {
     expect(filtered.value.map(x=>x.id)).toEqual(['available']);
     resetCatalog(); products.splice(0);
   });
+});
+
+it('ranks actual discounts first and sorts equally discounted items by price',async()=>{
+  resetCatalog();
+  const [p]=await mockCatalog.list();
+  products.splice(0,products.length,{...p,id:'none',price:15000,oldPrice:10000},{...p,id:'small',price:18000,oldPrice:20000},{...p,id:'large',price:10000,oldPrice:20000},{...p,id:'large-cheaper',price:5000,oldPrice:10000});
+  catalog.sort='discount-desc';
+  expect(filtered.value.map(p=>p.id)).toEqual(['large-cheaper','large','small','none']);
+  resetCatalog();products.splice(0);
+});
+
+it('offers brands matching other active facets and keeps a selected unavailable brand removable',async()=>{
+  resetCatalog();
+  const [p]=await mockCatalog.list();
+  products.splice(0,products.length,
+    {...p,id:'one',category:'drinks',brand:'Brand A',price:10000},
+    {...p,id:'two',category:'drinks',brand:'Brand B',price:40000},
+    {...p,id:'three',category:'snacks',brand:'Brand C',price:10000});
+  catalog.category='drinks';catalog.maxPrice=15000;
+  expect(availableBrands.value).toEqual(['Brand A']);
+  catalog.brand='Brand B';
+  expect(availableBrands.value).toEqual(['Brand A','Brand B']);
+  expect(filtered.value).toHaveLength(0);
+  resetCatalog();products.splice(0);
 });

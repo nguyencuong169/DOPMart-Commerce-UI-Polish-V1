@@ -263,8 +263,6 @@ button.pdp25-bundle-item:hover { border-color: var(--primary); }
   .purchase-action-bar .purchase-btn { min-height: 46px; font-size: 13px; padding-inline: 9px; }
   .pdp25-actions.purchase-mobile-rail { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; gap: 6px; }
   .pdp25-actions .purchase-btn { min-height: 46px; gap: 5px; padding-inline: 6px; }
-  .storefront-layout:has(.purchase-page.has-purchase-rail) { padding-bottom: 72px; }
-  html:has(.purchase-page.has-purchase-rail) { scroll-padding-bottom: 145px; }
 }
 @media (max-width: 359px) {
   .purchase-steps { gap: 4px; }
