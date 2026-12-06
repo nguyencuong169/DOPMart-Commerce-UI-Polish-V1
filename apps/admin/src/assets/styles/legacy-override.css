@@ -128,7 +128,7 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
   font-size: var(--fs-xs);
   line-height: 1.5;
 }
-.pos-route-frame .pos-data-panel { min-width: 0; overflow: hidden; }
+.pos-route-frame .pos-data-panel { min-width: 0; padding: 0; overflow: hidden; }
 .pos-route-frame .pos-data-panel > .panel-head {
   margin-bottom: 0;
   display: flex;
