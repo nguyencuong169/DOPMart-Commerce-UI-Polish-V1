@@ -691,7 +691,15 @@ onMounted(load);
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: 440px;
+  overflow-y: auto;
+}
+
+.pos-table-wrap {
+  min-height: 0;
+}
+
+.pos-workspace {
+  flex: none;
 }
 
 .pos-table th {

@@ -16,6 +16,7 @@ const pageSubtitle = computed(() => {
     '/combos': 'Bộ combo & gói món đã thiết lập sẵn',
     '/customers': 'Danh sách khách hàng & lịch sử mua hàng',
     '/reports': 'Báo cáo doanh thu & hiệu suất bán hàng',
+    '/promotions': 'Quản lý khuyến mãi & gói combo',
     '/': 'Tổng quan hoạt động trạm POS hôm nay',
   };
   return subtitles[route.path] || '';
@@ -27,6 +28,7 @@ const navItems = [
   { key: '/combos', label: 'Combo', to: '/combos' },
   { key: '/orders', label: 'Đơn hàng', to: '/orders' },
   { key: '/customers', label: 'Khách hàng', to: '/customers' },
+  { key: '/promotions', label: 'Promotions', to: '/promotions' },
   { key: '/reports', label: 'Báo cáo', to: '/reports' },
 ];
 </script>

@@ -21,6 +21,7 @@ defineExpose({ showToast });
 
 <template>
   <div v-if="toastState" class="pos-toast mono" :class="{ show: toastState }">
+    <span v-if="toastState.tone === 'neon'" class="toast-check">✓</span>
     {{ toastState.text }}
   </div>
 </template>
@@ -42,10 +43,17 @@ defineExpose({ showToast });
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   transform: translateY(130%);
   opacity: 0;
   pointer-events: none;
   transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.toast-check {
+  font-size: var(--fs-2xs);
+  line-height: 1;
 }
 .pos-toast.show {
   transform: translateY(0);

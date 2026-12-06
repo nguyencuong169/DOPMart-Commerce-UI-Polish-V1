@@ -163,7 +163,6 @@ const navItems = computed(() => [
     to: "/promotions",
     badge: urgentCount.value,
   },
-  { key: "/promotions", label: "Promotions", to: "/promotions" },
   { key: "/reports", label: "Báo cáo", to: "/reports" },
 ]);
 
