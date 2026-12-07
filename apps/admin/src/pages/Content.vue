@@ -17,6 +17,7 @@ type Banner = {
 const rows = ref<Banner[]>([]);
 const draft = ref<Banner | null>(null);
 const error = ref('');
+const previewError = ref('');
 const busy = ref(false);
 async function load() {
   if (busy.value) return;
@@ -31,7 +32,9 @@ async function load() {
   }
 }
 function edit(b?: Banner) {
+  if (busy.value || draft.value) return;
   error.value = '';
+  previewError.value = '';
   draft.value = b
     ? { ...b }
     : {
@@ -43,6 +46,7 @@ function edit(b?: Banner) {
         active: false,
       };
 }
+function cancelEdit() { draft.value = null; previewError.value = ''; }
 async function save() {
   if (!draft.value || busy.value) return;
   const payload = { ...draft.value, title: draft.value.title.trim(), image: draft.value.image.trim(), href: draft.value.href.trim() };
@@ -84,7 +88,7 @@ async function save() {
 }
 onMounted(load);
 const shellActions=provideHeaderActions();
-watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}},{type:'button',label:'+ Banner',variant:'primary',disabled:busy.value,onClick:()=>{void edit();}}]));
+watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}},{type:'button',label:'+ Banner',variant:'primary',disabled:busy.value || !!draft.value,onClick:()=>{void edit();}}]));
 </script>
 <template>
   <div class="heading" :aria-busy="busy">
@@ -99,7 +103,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
   </div>
   <PosError :message="error" tone="coral" />
   <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
-  <section v-if="draft && !busy && !error" class="panel">
+  <section v-if="draft && !busy" class="panel">
     <form class="wide-form" @submit.prevent="save">
       <label>Tiêu đề<input v-model="draft.title" :disabled="busy" required maxlength="200" /></label>
       <label>
@@ -114,10 +118,11 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
       <label><input type="checkbox" v-model="draft.active" :disabled="busy" /> Hiển thị</label>
       <div class="banner-preview" v-if="draft.image.trim().startsWith('/assets/') && !draft.image.includes('..')">
         <span>Xem trước ảnh</span>
-        <img :src="draft.image" :alt="draft.title || 'Ảnh banner xem trước'" @error="error = 'Không tải được ảnh xem trước. Kiểm tra lại đường dẫn trong /assets/.'" />
+        <img :src="draft.image" :alt="draft.title || 'Ảnh banner xem trước'" @error="previewError = 'Không tải được ảnh xem trước. Kiểm tra lại đường dẫn trong /assets/.'" />
       </div>
+      <p v-if="previewError" class="preview-error" role="status">{{ previewError }}</p>
       <button type="submit" class="pos-btn pos-btn--primary" :disabled="busy">{{ busy ? 'Đang lưu…' : 'Lưu' }}</button>
-      <button type="button" class="pos-btn pos-btn--ghost" :disabled="busy" @click="draft = null">Hủy</button>
+      <button type="button" class="pos-btn pos-btn--ghost" :disabled="busy" @click="cancelEdit">Hủy</button>
     </form>
   </section>
   <section v-if="!busy && !error" class="panel table-wrap">
@@ -137,7 +142,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
           <td><div class="banner-image-cell"><img :src="b.image" :alt="b.title" loading="lazy" /><span>{{ b.image }}</span></div></td>
           <td>{{ b.sortOrder }}</td>
           <td>{{ b.active ? 'Hiện' : 'Ẩn' }}</td>
-          <td><button type="button" class="act-btn" :disabled="busy" @click="edit(b)">Sửa</button></td>
+          <td><button type="button" class="act-btn" :disabled="busy || !!draft" @click="edit(b)">Sửa</button></td>
         </tr>
         <tr v-if="!rows.length">
           <td colspan="5">Chưa có banner</td>
@@ -148,7 +153,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
 </template>
 
 <style scoped>
-.banner-preview{display:grid;gap:8px;grid-column:1/-1;max-width:520px}.banner-preview img{display:block;width:100%;max-height:220px;object-fit:contain;background:var(--surface-elev);border:1px solid var(--line-bright);border-radius:10px}.banner-image-cell{display:flex;align-items:center;gap:8px;min-width:180px}.banner-image-cell img{width:64px;height:40px;object-fit:cover;border-radius:6px;background:var(--surface-elev)}.banner-image-cell span{overflow-wrap:anywhere;font-size:var(--fs-xs)}
+.preview-error{grid-column:1/-1;color:var(--coral);font-size:var(--fs-xs)}.banner-preview{display:grid;gap:8px;grid-column:1/-1;max-width:520px}.banner-preview img{display:block;width:100%;max-height:220px;object-fit:contain;background:var(--surface-elev);border:1px solid var(--line-bright);border-radius:10px}.banner-image-cell{display:flex;align-items:center;gap:8px;min-width:180px}.banner-image-cell img{width:64px;height:40px;object-fit:cover;border-radius:6px;background:var(--surface-elev)}.banner-image-cell span{overflow-wrap:anywhere;font-size:var(--fs-xs)}
 .pos-error {
   background: rgba(255, 107, 87, 0.11);
   border-left: 4px solid var(--coral);
