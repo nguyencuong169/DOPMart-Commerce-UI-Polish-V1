@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { useToast } from './composables/useToast';
 import { useRoute } from 'vue-router';
-import { computed } from 'vue';
+import { computed, provide, ref } from 'vue';
 import AdminShell from './components/common/AdminShell.vue';
 
 const route = useRoute();
 const { toastState } = useToast();
+const globalSearch = ref('');
+provide('adminHeaderSearch', globalSearch);
+function updateGlobalSearch(value: string) { globalSearch.value = value; }
 
 const isLogin = computed(() => route.path === '/login');
 
@@ -46,7 +49,9 @@ const navItems = [
   <AdminShell
     v-else
     :nav-items="navItems"
-    search-placeholder="Tìm mã #DM, khách hàng, sản phẩm & tồn kho…"
+    :search-value="globalSearch"
+    @update:search-value="updateGlobalSearch"
+    :search-placeholder="route.path === '/combos' ? 'Tìm mã hoặc tên Combo…' : 'Tìm mã #DM, khách hàng, sản phẩm & tồn kho…'"
     terminal-code="POS_01 // 80MM"
     cashier-name="Cường"
     cashier-role="ADMIN_01"
