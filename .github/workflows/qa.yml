@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Storefront color guard self-tests
+        run: npm run lint:colors -- --self-test
       - name: Storefront color token regression check
         env:
           COLOR_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
