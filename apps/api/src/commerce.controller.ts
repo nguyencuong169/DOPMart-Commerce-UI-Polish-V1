@@ -116,9 +116,9 @@ export class CommerceController {
   const group=await this.db.$transaction(async tx=>{
    const row=await tx.groupOrder.create({data:{inviteCode:randomToken(),name,ownerId,expiresAt:new Date(Date.now()+duration*60000)}});
    const member=await tx.groupOrderMember.create({data:{groupId:row.id,customerId:ownerId}});
-   const cart=await tx.cartItem.findMany({where:{customerId:ownerId},include:{product:true}});
-   const initial=cart.filter(i=>i.product.active&&i.product.category!=='combo');
-   if(initial.length)await tx.groupOrderItem.createMany({data:initial.map(i=>({groupId:row.id,memberId:member.id,productId:i.productId,quantity:i.quantity}))});
+   const cart=await tx.cartItem.findMany({where:{customerId:ownerId},include:{product:{include:{inventory:true}}}});
+   const initial=cart.map(i=>({...i,groupQuantity:Math.min(i.quantity,i.product.inventory?.quantity??0)})).filter(i=>i.product.active&&i.product.category!=='combo'&&i.groupQuantity>0);
+   if(initial.length)await tx.groupOrderItem.createMany({data:initial.map(i=>({groupId:row.id,memberId:member.id,productId:i.productId,quantity:i.groupQuantity}))});
    return row;
   });
   return {...await this.groupView(group.id,ownerId),inviteUrl:'/group-order/'+group.inviteCode};
