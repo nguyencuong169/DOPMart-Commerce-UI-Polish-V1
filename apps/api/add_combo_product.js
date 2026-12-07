@@ -11,31 +11,48 @@ const db = new PrismaClient();
   }
   const retail = 9000 + 15000; // Red Bull 250ml + Coca-Cola 330ml
   const price = Math.round(retail * 0.85); // 15% off
-  const newProduct = await db.product.create({
-    data: {
-      id: 'p19',
-      name: 'Combo Bò Húc & Coca-Cola',
-      unit: 'Combo 2 món',
-      brand: 'DOP Mart Combo',
-      origin: 'Việt Nam',
-      shelfLife: '6 tháng kể từ NSX',
-      calories: '350 kcal / combo',
-      sugar: '45g',
-      sodium: '210mg',
-      protein: '2.5g',
-      category: 'combo',
-      artType: 'combo',
-      badge: '-15%',
-      desc: 'Combo tiết kiệm gồm 1 lon Red Bull 250ml và 1 lon Coca-Cola 330ml, giảm 15% so với mua lẻ.',
-      price,
-      oldPrice: retail,
-      isNew: true,
-      isFeatured: true,
-      active: true,
-    },
+  await db.$transaction(async (tx) => {
+    const newProduct = await tx.product.create({
+      data: {
+        id: 'p19',
+        name: 'Combo Bò Húc & Coca-Cola',
+        unit: 'Combo 2 món',
+        brand: 'DOP Mart Combo',
+        origin: 'Việt Nam',
+        shelfLife: '6 tháng kể từ NSX',
+        calories: '350 kcal / combo',
+        sugar: '45g',
+        sodium: '210mg',
+        protein: '2.5g',
+        category: 'combo',
+        artType: 'combo',
+        badge: '-15%',
+        desc: 'Combo tiết kiệm gồm 1 lon Red Bull 250ml và 1 lon Coca-Cola 330ml, giảm 15% so với mua lẻ.',
+        price,
+        oldPrice: retail,
+        isNew: true,
+        isFeatured: true,
+        active: true,
+      },
+    });
+    await tx.inventory.create({
+      data: { productId: newProduct.id, quantity: 100 },
+    });
+    await tx.stockMovement.create({
+      data: {
+        productId: newProduct.id,
+        delta: 100,
+        reason: 'Tồn kho ban đầu khi tạo sản phẩm bằng script',
+        staffId: 'SYSTEM',
+      },
+    });
+    console.log('CREATED', JSON.stringify({
+      id: newProduct.id,
+      name: newProduct.name,
+      price: newProduct.price,
+      oldPrice: newProduct.oldPrice,
+    }));
+    console.log('INVENTORY_AND_MOVEMENT_RECORDED');
   });
-  console.log('CREATED', JSON.stringify({ id: newProduct.id, name: newProduct.name, price: newProduct.price, oldPrice: newProduct.oldPrice }));
-  await db.inventory.create({ data: { productId: newProduct.id, quantity: 100 } });
-  console.log('INVENTORY_SET_100');
   await db.$disconnect();
 })();
