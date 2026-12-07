@@ -10,7 +10,7 @@ class CreateComboDto {
   code!: string;
   name!: string;
   desc?: string;
-  items!: { productId: string; qty: number }[];
+  items!: { productId: string; qty: number; discountPct?: number }[];
   comboPrice!: number;
   discountPct?: number;
   quantityLimit?: number;
@@ -31,7 +31,7 @@ class UpdateComboDto {
   endDate?: string;
   dailyHours?: string;
   isActive?: boolean;
-  items?: { productId: string; qty: number }[];
+  items?: { productId: string; qty: number; discountPct?: number }[];
 }
 
 function validateSchedule(data:CreateComboDto|UpdateComboDto){
@@ -93,7 +93,7 @@ export class ComboAdminController {
     validateSchedule(data);
 
 
-    if (!Array.isArray(items) || items.length < 2 || items.length > 100 || items.some(i=>!i || typeof i.productId!=='string' || !Number.isSafeInteger(i.qty) || i.qty<1 || i.qty>99)) {
+    if (!Array.isArray(items) || items.length < 2 || items.length > 100 || items.some(i=>!i || typeof i.productId!=='string' || !Number.isSafeInteger(i.qty) || i.qty<1 || i.qty>99 || (i.discountPct!==undefined&&(!Number.isInteger(i.discountPct)||i.discountPct<0||i.discountPct>100)))) {
       throw new BadRequestException('Combo cần ít nhất 2 sản phẩm');
     }
 
@@ -109,6 +109,14 @@ export class ComboAdminController {
       if (!product.active || product.category==='combo') throw new BadRequestException(`Sản phẩm ${product.name} không hoạt động`);
     }
 
+    if (items.every(item => item.discountPct !== undefined)) {
+      let calculated = 0;
+      for (const item of items) {
+        const product = await this.db.product.findUniqueOrThrow({ where: { id: item.productId } });
+        calculated += Math.round(product.price * item.qty * (100 - item.discountPct!) / 100);
+      }
+      if (calculated !== comboPrice) throw new BadRequestException('Giá combo không khớp tổng giá sau khi áp dụng % giảm từng sản phẩm');
+    }
     if (!Number.isSafeInteger(comboPrice) || comboPrice <= 0 || comboPrice > 2_000_000_000) throw new BadRequestException('Giá combo phải lớn hơn 0');
 
     const existing = await this.db.combo.findUnique({ where: { code: code.toUpperCase() } });
@@ -130,6 +138,7 @@ export class ComboAdminController {
           create: items.map((item) => ({
             productId: item.productId,
             qty: item.qty || 1,
+            discountPct: item.discountPct ?? null,
           })),
         },
       },
@@ -151,7 +160,7 @@ export class ComboAdminController {
     validateSchedule(data);
     if (data.comboPrice!==undefined && (!Number.isSafeInteger(data.comboPrice)||data.comboPrice<=0||data.comboPrice>2_000_000_000)) throw new BadRequestException('Invalid combo price');
     if (data.items) {
-      if (!Array.isArray(data.items) || data.items.length < 2 || data.items.length > 100 || data.items.some(i=>!i || typeof i.productId!=='string' || !Number.isSafeInteger(i.qty) || i.qty<1 || i.qty>99)) {
+      if (!Array.isArray(data.items) || data.items.length < 2 || data.items.length > 100 || data.items.some(i=>!i || typeof i.productId!=='string' || !Number.isSafeInteger(i.qty) || i.qty<1 || i.qty>99 || (i.discountPct!==undefined&&(!Number.isInteger(i.discountPct)||i.discountPct<0||i.discountPct>100)))) {
         throw new BadRequestException('Combo cần ít nhất 2 sản phẩm');
       }
       const productIds = data.items.map((i) => i.productId);
@@ -184,6 +193,7 @@ export class ComboAdminController {
           create: data.items.map((item) => ({
             productId: item.productId,
             qty: item.qty || 1,
+            discountPct: item.discountPct ?? null,
           })),
         } : undefined,
       },
@@ -211,6 +221,7 @@ export class ComboAdminController {
       const qty = item.qty;
       const retailPrice = product.price;
       const lineGross = retailPrice * qty;
+      const discountPct = item.discountPct;
       const stock = product.inventory?.quantity ?? 0;
       const maxBundlesBySku = qty > 0 ? Math.floor(stock / qty) : 0;
       return {
@@ -223,8 +234,9 @@ export class ComboAdminController {
         costPrice: product.price,
         lineGross,
         lineCost: product.price * qty,
-        lineDiscount: 0,
-        lineNet: lineGross,
+        discountPct,
+        lineDiscount: discountPct === null || discountPct === undefined ? 0 : Math.round(lineGross * discountPct / 100),
+        lineNet: discountPct === null || discountPct === undefined ? lineGross : lineGross - Math.round(lineGross * discountPct / 100),
         maxBundlesBySku,
         imageData: product.imageData,
         artType: product.artType,
@@ -233,11 +245,15 @@ export class ComboAdminController {
 
     const totalRetail = itemsResolved.reduce((s: number, x: any) => s + x.lineGross, 0);
     const totalCost = itemsResolved.reduce((s: number, x: any) => s + x.lineCost, 0);
-    const totalDiscount = Math.max(0, totalRetail - combo.comboPrice);
+    const explicitDiscounts = itemsResolved.every((x: any) => x.discountPct !== null && x.discountPct !== undefined);
+    const totalDiscount = explicitDiscounts
+      ? itemsResolved.reduce((n: number, x: any) => n + x.lineDiscount, 0)
+      : Math.max(0, totalRetail - combo.comboPrice);
     const availableSets = comboAvailable(combo,new Date(),Number.MAX_SAFE_INTEGER);
 
     let allocatedSum = 0;
     const lines = itemsResolved.map((item: any, idx: number) => {
+      if (explicitDiscounts) return { ...item, lineNet: item.lineGross - item.lineDiscount };
       let lineDiscount = 0;
       if (totalRetail > 0 && totalDiscount > 0) {
         if (idx === itemsResolved.length - 1) {
