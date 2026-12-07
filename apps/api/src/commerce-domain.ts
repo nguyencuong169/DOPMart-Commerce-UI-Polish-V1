@@ -20,3 +20,13 @@ export function groupOwnerCartCleanupIds(snapshot:unknown,currentCart:{productId
  }
  return [...new Set(ids)];
 }
+
+export function groupIsOpen(status:string,expiresAt:Date,now=new Date()){
+ return status==='OPEN'&&expiresAt.getTime()>now.getTime();
+}
+export function groupCanEditOwnItems(status:string,expiresAt:Date,isMember:boolean,now=new Date()){
+ return isMember&&groupIsOpen(status,expiresAt,now);
+}
+export function groupCanCheckout(status:string,isOwner:boolean){
+ return status==='LOCKED'&&isOwner;
+}
