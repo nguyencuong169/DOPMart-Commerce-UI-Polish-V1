@@ -76,7 +76,7 @@ export const useAdmin = defineStore("admin", () => {
     promotionError = ref(""),
     error = ref("");
 
-  const lowStock = computed(() => products.value.filter((p) => p.stock < 10).length),
+  const lowStock = computed(() => products.value.filter((p) => p.active && p.stock < 10).length),
     activeCount = computed(() => products.value.filter((p) => p.active).length);
 
   async function load() {
@@ -89,7 +89,7 @@ export const useAdmin = defineStore("admin", () => {
       ]);
       products.value = p.map((x) => ({
         ...x,
-        stock: x.inventory?.quantity ?? PRODUCTS.find((mp) => mp.id === x.id)?.stock ?? 0,
+        stock: x.inventory?.quantity ?? 0,
       }));
       categories.value = c;
       error.value = "";
