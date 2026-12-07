@@ -24,23 +24,23 @@
   box-shadow: none;
   transition: transform 180ms ease;
 }
-#categories-bar.commerce-categories .cat-card[data-category="drinks"] { --category-color: #e8f2f9; }
-#categories-bar.commerce-categories .cat-card[data-category="snacks"] { --category-color: #fff2cc; }
-#categories-bar.commerce-categories .cat-card[data-category="noodles"] { --category-color: #ffede3; }
-#categories-bar.commerce-categories .cat-card[data-category="candy"] { --category-color: #fbe9ef; }
-#categories-bar.commerce-categories .cat-card[data-category="dry"] { --category-color: #f0eee2; }
-#categories-bar.commerce-categories .cat-card[data-category="combo"] { --category-color: #e9f3e7; }
-#categories-bar.commerce-categories .cat-card[data-category="sale"] { --category-color: #ffe8e6; }
-#categories-bar.commerce-categories .cat-art {
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="drinks"] { --category-color: #e8f2f9; }
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="snacks"] { --category-color: #fff2cc; }
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="noodles"] { --category-color: #ffede3; }
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="candy"] { --category-color: #fbe9ef; }
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="dry"] { --category-color: #f0eee2; }
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="combo"] { --category-color: #e9f3e7; }
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="sale"] { --category-color: #ffe8e6; }
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-art {
   width: 100%; height: auto; aspect-ratio: 1.28;
   border-radius: 16px; background: var(--category-color);
   padding: 10px; position: relative;
 }
-#categories-bar.commerce-categories .cat-art img {
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-art img {
   width: 100%; height: 100%; max-width: none; max-height: none;
   mix-blend-mode: multiply; object-fit: contain;
 }
-#categories-bar.commerce-categories .cat-art svg { width: 42%; height: 52%; color: #a95747; stroke-width: 1.55; }
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-art svg { width: 42%; height: 52%; color: #a95747; stroke-width: 1.55; }
 #categories-bar.commerce-categories .cat-label { line-height: 1.35; font-size: 14px; }
 #categories-bar.commerce-categories .cat-card:hover { box-shadow: none; color: var(--primary); }
 #categories-bar.commerce-categories .cat-card:hover .cat-label { color: var(--primary); }
