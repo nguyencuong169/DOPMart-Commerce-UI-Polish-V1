@@ -579,10 +579,11 @@ export class CommerceController {
     return { items, managed, lines, snapshots, subtotal, deductions };
   }
   private async expireGroup(id: string) {
-    await this.db.groupOrder.updateMany({
+    const expired = await this.db.groupOrder.updateMany({
       where: { id, status: "OPEN", expiresAt: { lte: new Date() } },
       data: { status: "EXPIRED", revision: { increment: 1 } },
     });
+    if(expired.count)invalidateGroup(id);
   }
   @Post("group-orders") async createGroupOrder(
     @Headers("authorization") h: string,
