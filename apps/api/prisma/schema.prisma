@@ -85,6 +85,7 @@ model Order {
   total Int
   createdAt DateTime @default(now())
   items OrderItem[]
+  combos OrderCombo[]
   @@unique([customerId, checkoutKey])
   @@index([customerId, createdAt])
   @@index([status, createdAt])
@@ -98,6 +99,7 @@ model OrderItem {
   product Product @relation(fields: [productId], references: [id])
   quantity Int
   unitPrice Int
+  sourceComboId String?
 }
 model Promotion {
   id String @id @default(cuid())
@@ -126,6 +128,7 @@ model Combo {
   isActive Boolean @default(true)
   createdAt DateTime @default(now())
   items ComboItem[]
+  orders OrderCombo[]
   @@index([isActive, status])
 }
 
@@ -234,4 +237,16 @@ model Banner {
  href String @default("")
  active Boolean @default(false)
  sortOrder Int @default(0)
+}
+
+model OrderCombo {
+  orderId String
+  comboId String
+  name String
+  quantity Int
+  unitPrice Int
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  combo Combo @relation(fields: [comboId], references: [id])
+  @@id([orderId, comboId])
+  @@index([comboId])
 }

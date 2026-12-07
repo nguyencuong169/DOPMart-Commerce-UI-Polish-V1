@@ -102,9 +102,15 @@ const excluded = ref<string[]>([]);
 const rebuyOrder = computed(() =>
   orderState.orders.find((o) => o.id === rebuyId.value),
 );
+function rebuyItems(o:Order){
+  if(!o.combos?.length)return o.items;
+  const offers=o.combos.map(c=>({id:'combo:'+c.comboId,qty:c.quantity}));
+  // Transitional snapshots without provenance cannot distinguish standalone lines safely.
+  return [...offers,...(o.items.some(i=>i.sourceComboId)?o.items.filter(i=>!i.sourceComboId):[])];
+}
 const rebuyPlan = computed(() =>
   rebuyOrder.value
-    ? planRebuy(rebuyOrder.value.items, products, commerce.cart)
+    ? planRebuy(rebuyItems(rebuyOrder.value), products, commerce.cart)
     : [],
 );
 const rebuySummary = computed(() =>
@@ -147,7 +153,7 @@ const filtered = computed(() =>
       (o) =>
         matchesOrderStatus(o.statusKey, status.value) &&
         normalizeSearch(
-          [o.id, ...o.items.map((i) => product(i.id)?.name ?? i.id)].join(" "),
+          [o.id, ...(o.combos??[]).map(c=>c.name), ...o.items.map((i) => product(i.id)?.name ?? i.id)].join(" "),
         ).includes(normalizeSearch(search.value.trim())),
     )
     .sort((a, b) =>
@@ -483,6 +489,7 @@ onMounted(() => {
               <p v-else class="customer212-order-status-note">
                 {{ orderStatusMessage(o.statusKey) }}
               </p>
+              <div v-if="o.combos?.length" class="purchase-note"><strong>Combo đã mua</strong><div v-for="c in o.combos" :key="c.comboId">{{ c.name }} × {{ c.quantity }} · {{ formatMoney(c.unitPrice*c.quantity) }}</div><small>Giá combo đã nằm trong tổng đơn; bên dưới là các sản phẩm thành phần và sản phẩm lẻ.</small></div>
               <div class="customer26-order-products">
                 <component
                   v-for="(it,index) in o.items.slice(0, 3)"

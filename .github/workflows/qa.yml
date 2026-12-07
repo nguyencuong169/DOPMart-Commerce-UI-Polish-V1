@@ -25,7 +25,7 @@ jobs:
           node-version: '22'
       - run: npm install
       - run: npm run db:generate
-      - run: npm exec -w @dopmart/api -- prisma db push
+      - run: npm exec -w @dopmart/api -- prisma migrate deploy
       - run: npm run db:seed
       - run: npm run typecheck
       - run: npm run test
@@ -44,7 +44,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Storefront browser QA
         if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
-        run: npm run test:e2e -w @dopmart/storefront
+        run: |
+          VITE_API_MODE=mock npm run build -w @dopmart/storefront
+          npm run test:e2e -w @dopmart/storefront
       - uses: actions/upload-artifact@v4
         if: always()
         with:

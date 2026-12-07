@@ -41,7 +41,7 @@ export function comboOrderLines(c:ComboOffer,quantity:number,now=new Date()){
  if(!Number.isSafeInteger(quantity)||quantity<1||quantity>comboAvailable(c,now))throw Error('Combo unavailable');
  const total=c.comboPrice*quantity;
  if(!Number.isSafeInteger(total)||total>2_000_000_000)throw Error('Combo total');
- const explicit=c.items.every(i=>i.discountPct!==null&&i.discountPct!==undefined);
+
  const weights=c.items.map(i=>i.product.price*i.qty);
  const retail=weights.reduce((n,w)=>n+w,0);
  if(!Number.isSafeInteger(retail))throw Error('Combo retail');
@@ -49,12 +49,7 @@ export function comboOrderLines(c:ComboOffer,quantity:number,now=new Date()){
  return c.items.flatMap((i,index)=>{
   const count=i.qty*quantity;
   if(!Number.isSafeInteger(count)||count>2147483647)throw Error('Combo quantity');
-  let lineTotal:number;
-  if(explicit){
-   lineTotal=Math.round(i.product.price*i.qty*(100-(i.discountPct as number))/100)*quantity;
-  } else {
-   lineTotal=index===c.items.length-1?total-allocated:Number(BigInt(total)*BigInt(retail?weights[index]:1)/BigInt(retail||c.items.length));
-  }
+  const lineTotal=index===c.items.length-1?total-allocated:Number(BigInt(total)*BigInt(retail?weights[index]:1)/BigInt(retail||c.items.length));
   allocated+=lineTotal;
   const unit=Math.floor(lineTotal/count), remainder=lineTotal%count;
   return [

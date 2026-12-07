@@ -39,7 +39,7 @@ export class CommerceController {
  }
  @Put('wishlist/:id') async favorite(@Headers('authorization') h:string,@Param('id') productId:string){
   const customerId=await this.customer(h);
-  if(!await ensureComboReference(this.db,productId)&&!await this.db.product.findFirst({where:{id:productId,active:true}}))throw new NotFoundException();
+  if(!await ensureComboReference(this.db,productId)&&!await this.db.product.findFirst({where:{id:productId,active:true,category:{not:'combo'}}}))throw new NotFoundException();
   return this.db.wishlistItem.upsert({where:{customerId_productId:{customerId,productId}},create:{customerId,productId},update:{}});
  }
  @Delete('wishlist/:id') async unfavorite(@Headers('authorization') h:string,@Param('id') productId:string){await this.db.wishlistItem.deleteMany({where:{customerId:await this.customer(h),productId}});return {ok:true};}
@@ -62,7 +62,7 @@ export class CommerceController {
  @Put('cart/:id') async set(@Headers('authorization') h:string,@Param('id') productId:string,@Body() b:any){
   const customerId=await this.customer(h),quantity=int(b?.quantity,0,99);
   if(!quantity){await this.db.cartItem.deleteMany({where:{customerId,productId}});return {ok:true};}
-  if(!await ensureComboReference(this.db,productId,quantity)&&!await this.db.product.findFirst({where:{id:productId,active:true}}))throw new NotFoundException();
+  if(!await ensureComboReference(this.db,productId,quantity)&&!await this.db.product.findFirst({where:{id:productId,active:true,category:{not:'combo'}}}))throw new NotFoundException();
   return this.db.cartItem.upsert({where:{customerId_productId:{customerId,productId}},create:{customerId,productId,quantity},update:{quantity}});
  }
  /** Quote and checkout share a single server-authoritative price, selection and stock plan.
@@ -71,22 +71,23 @@ export class CommerceController {
   const cart=await tx.cartItem.findMany({where:{customerId,...selection(b)},include:{product:true},orderBy:{productId:'asc'}});
   if(b?.productIds&&cart.length!==new Set(b.productIds).size)throw new ConflictException('Invalid cart selection');
   const managed=new Map<string,number>();
-  const lines:{productId:string;quantity:number;unitPrice:number}[]=[];
+  const lines:{productId:string;quantity:number;unitPrice:number;sourceComboId?:string}[]=[];
   for(const i of cart){
    const id=managedComboId(i.productId);
    if(id!==null){managed.set(id,(managed.get(id)??0)+i.quantity);continue;}
-   if(!i.product.active)throw new ConflictException('Inactive product');
+   if(!i.product.active||i.product.category==='combo')throw new ConflictException('Inactive product');
    lines.push({productId:i.productId,quantity:i.quantity,unitPrice:i.product.price});
   }
   if(b?.comboIds!==undefined){
    if(!Array.isArray(b.comboIds)||b.comboIds.length>100||b.comboIds.some((id:unknown)=>typeof id!=='string'||!id||id.length>200))throw new BadRequestException('Invalid combos');
    for(const id of b.comboIds as string[])managed.set(id,(managed.get(id)??0)+1);
   }
+  const snapshots:{comboId:string;name:string;quantity:number;unitPrice:number}[]=[];
   const now=new Date();
   for(const [id,qty] of managed){
    const c=await findCombo(tx,id);
    if(!c)throw new ConflictException('Combo unavailable');
-   try{lines.push(...comboOrderLines(c,qty,now));}catch{throw new ConflictException('Combo unavailable or insufficient stock');}
+   try{lines.push(...comboOrderLines(c,qty,now).map(line=>({...line,sourceComboId:id})));snapshots.push({comboId:id,name:c.name,quantity:qty,unitPrice:c.comboPrice});}catch{throw new ConflictException('Combo unavailable or insufficient stock');}
   }
   if(!lines.length)throw new ConflictException('Empty cart');
   const subtotal=lines.reduce((n,i)=>n+i.quantity*i.unitPrice,0);
@@ -95,20 +96,20 @@ export class CommerceController {
   const stocks=await tx.inventory.findMany({where:{productId:{in:[...deductions.keys()]}}});
   const available=new Map(stocks.map(i=>[i.productId,i.quantity]));
   for(const [id,qty] of deductions)if(qty>(available.get(id)??0))throw new ConflictException('Insufficient stock');
-  return {cart,managed,lines,subtotal,deductions};
+  return {cart,managed,lines,subtotal,deductions,snapshots};
  }
- @Get('orders') async orders(@Headers('authorization') h?:string){return this.db.order.findMany({where:{customerId:await this.customer(h)},include:{items:true},orderBy:{createdAt:'desc'}});}
+ @Get('orders') async orders(@Headers('authorization') h?:string){return this.db.order.findMany({where:{customerId:await this.customer(h)},include:{items:true,combos:true},orderBy:{createdAt:'desc'}});}
  @Post('checkout') async checkout(@Headers('authorization') h:string,@Body() b:any){
   const customerId=await this.customer(h),key=str(b?.key,100),address=str(b?.address,500),phone=str(b?.phone,30),recipient=str(b?.recipient,200);
   if(b?.payment!=='cod')throw new BadRequestException('COD only');
   try{return await this.db.$transaction(async tx=>{
-   const existing=await tx.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:key}},include:{items:true}});
+   const existing=await tx.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:key}},include:{items:true,combos:true}});
    if(existing)return existing;
    const plan=await this.planOrder(tx,customerId,b);
    const promotion=b.code?await tx.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;
    if(b.code&&!promotion)throw new BadRequestException('Unknown voucher');
    let totals;try{totals=quote(plan.subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher or total');}
-   const order=await tx.order.create({data:{customerId,checkoutKey:key,address,phone,recipient,payment:'cod',...totals,items:{create:plan.lines}},include:{items:true}});
+   const order=await tx.order.create({data:{customerId,checkoutKey:key,address,phone,recipient,payment:'cod',...totals,items:{create:plan.lines},combos:{create:plan.snapshots}},include:{items:true,combos:true}});
    for(const [id,qty] of plan.managed)await tx.combo.update({where:{id},data:{quantitySold:{increment:qty}}});
    for(const [productId,quantity] of plan.deductions){
     const r=await tx.inventory.updateMany({where:{productId,quantity:{gte:quantity}},data:{quantity:{decrement:quantity}}});
@@ -120,7 +121,7 @@ export class CommerceController {
   },{isolationLevel:'Serializable'});}catch(e){
    const code=(e as {code?:string})?.code;
    if(code==='P2002'||code==='P2034'){
-    const existing=await this.db.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:key}},include:{items:true}});
+    const existing=await this.db.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:key}},include:{items:true,combos:true}});
     if(existing)return existing;
     if(code==='P2034')throw new ConflictException('Cart changed; retry');
    }
@@ -131,8 +132,8 @@ export class CommerceController {
 @Controller('admin') @UseGuards(StaffGuard)
 export class CommerceAdminController {
  constructor(private db:PrismaService){}
- @Get('orders') @RequireRoles(...sales) orders(){return this.db.order.findMany({include:{items:true,customer:{select:{name:true,email:true}}},orderBy:{createdAt:'desc'},take:100});}
- @Patch('orders/:id') @RequireRoles(...sales) async status(@Param('id') id:string,@Body() b:any,@Req() req:any){return this.db.$transaction(async tx=>{const o=await tx.order.findUnique({where:{id},include:{items:true}});if(!o)throw new NotFoundException();const status=str(b?.status);if(!transition(o.status,status))throw new ConflictException('Invalid transition');const r=await tx.order.updateMany({where:{id,status:o.status},data:{status}});if(r.count!==1)throw new ConflictException();if(status==='cancelled')for(const i of o.items){const restored=await tx.inventory.updateMany({where:{productId:i.productId,quantity:{lte:2147483647-i.quantity}},data:{quantity:{increment:i.quantity}}});if(restored.count!==1)throw new ConflictException('Cannot restore stock');await tx.stockMovement.create({data:{productId:i.productId,delta:i.quantity,reason:'CANCEL:'+id,staffId:req.staff.id}});}await tx.auditLog.create({data:{staffId:req.staff.id,action:'ORDER:'+id+':'+status}});return {ok:true};},{isolationLevel:'Serializable'});}
+ @Get('orders') @RequireRoles(...sales) orders(){return this.db.order.findMany({include:{items:true,combos:true,customer:{select:{name:true,email:true}}},orderBy:{createdAt:'desc'},take:100});}
+ @Patch('orders/:id') @RequireRoles(...sales) async status(@Param('id') id:string,@Body() b:any,@Req() req:any){return this.db.$transaction(async tx=>{const o=await tx.order.findUnique({where:{id},include:{items:true,combos:true}});if(!o)throw new NotFoundException();const status=str(b?.status);if(!transition(o.status,status))throw new ConflictException('Invalid transition');const r=await tx.order.updateMany({where:{id,status:o.status},data:{status}});if(r.count!==1)throw new ConflictException();if(status==='cancelled')for(const combo of o.combos){const restored=await tx.combo.updateMany({where:{id:combo.comboId,quantitySold:{gte:combo.quantity}},data:{quantitySold:{decrement:combo.quantity}}});if(restored.count!==1)throw new ConflictException('Cannot restore combo quota');}if(status==='cancelled')for(const i of o.items){const restored=await tx.inventory.updateMany({where:{productId:i.productId,quantity:{lte:2147483647-i.quantity}},data:{quantity:{increment:i.quantity}}});if(restored.count!==1)throw new ConflictException('Cannot restore stock');await tx.stockMovement.create({data:{productId:i.productId,delta:i.quantity,reason:'CANCEL:'+id,staffId:req.staff.id}});}await tx.auditLog.create({data:{staffId:req.staff.id,action:'ORDER:'+id+':'+status}});return {ok:true};},{isolationLevel:'Serializable'});}
  @Get('promotions') @RequireRoles(...managers) promotions(){return this.db.promotion.findMany();}
  @Put('promotions/:code') @RequireRoles(...managers) async promotion(@Param('code') raw:string,@Body() b:any,@Req() req:any){const code=str(raw,50).toUpperCase(),kind=str(b?.kind),value=int(b?.value,1,kind==='percent'?100:100000000),minimum=int(b?.minimum);if(!['fixed','percent','shipping'].includes(kind)||typeof b.active!=='boolean')throw new BadRequestException();const startsAt=b.startsAt?new Date(str(b.startsAt)):null,endsAt=b.endsAt?new Date(str(b.endsAt)):null;if((startsAt&&!Number.isFinite(+startsAt))||(endsAt&&!Number.isFinite(+endsAt))||(startsAt&&endsAt&&startsAt>=endsAt))throw new BadRequestException('Invalid dates');const data={kind,value,minimum,active:b.active as boolean,startsAt,endsAt};return this.db.$transaction(async tx=>{const p=await tx.promotion.upsert({where:{code},create:{code,...data},update:data});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PROMOTION:'+code}});return p;});}
 }

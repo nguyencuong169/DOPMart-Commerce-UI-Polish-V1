@@ -10,7 +10,7 @@ export class CatalogController {
  @Get('products') @ApiOperation({summary:'List active products and managed combos'})
  async list(){
   const [products,combos]=await Promise.all([
-   this.db.product.findMany({where:{active:true,NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true},orderBy:{id:'asc'}}),
+   this.db.product.findMany({where:{active:true,category:{not:'combo'},NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true},orderBy:{id:'asc'}}),
    listComboProducts(this.db),
   ]);
   return [...combos,...products];
@@ -19,7 +19,7 @@ export class CatalogController {
  async detail(@Param('id') id:string){
   const comboId=managedComboId(id);
   if(comboId!==null){const c=await findCombo(this.db,comboId);if(c&&comboIsVisible(c))return comboProduct(c);throw new NotFoundException('Combo not found');}
-  const p=await this.db.product.findFirst({where:{id,active:true},include:{inventory:true}});
+  const p=await this.db.product.findFirst({where:{id,active:true,category:{not:'combo'}},include:{inventory:true}});
   if(!p)throw new NotFoundException('Product not found');return p;
  }
  @Get('categories') async categories(){

@@ -10,4 +10,4 @@ export function createRemoteCatalog(baseUrl: string): CatalogService {
   const request = createHttpClient(baseUrl);
   return { list: () => request<Product[]>('/products'), detail: id => request<Product | null>('/products/' + encodeURIComponent(id)) };
 }
-export const catalogService = import.meta.env.VITE_API_MODE === 'remote' ? createRemoteCatalog(import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api') : mockCatalog;
+export const catalogService = import.meta.env.VITE_API_MODE !== 'mock' ? createRemoteCatalog(import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api') : mockCatalog;
