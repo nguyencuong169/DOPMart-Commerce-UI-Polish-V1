@@ -98,6 +98,128 @@ export class CommerceController {
   for(const [id,qty] of deductions)if(qty>(available.get(id)??0))throw new ConflictException('Insufficient stock');
   return {cart,managed,lines,subtotal,deductions,snapshots};
  }
+
+ private async groupView(id:string,customerId:string){
+  const group=await this.db.groupOrder.findUnique({where:{id},include:{owner:{select:{id:true,name:true}},members:{include:{customer:{select:{id:true,name:true}},items:{include:{product:{select:{id:true,name:true,price:true,artType:true,active:true,inventory:{select:{quantity:true}}}}}}},orderBy:{joinedAt:'asc'}},items:{include:{product:{select:{id:true,name:true,price:true,artType:true,active:true,inventory:{select:{quantity:true}}}},member:{select:{customerId:true}}}}}});
+  if(!group)throw new NotFoundException('Group order not found');
+  const isMember=group.members.some(m=>m.customerId===customerId);
+  if(!isMember)throw new UnauthorizedException('Join this group first');
+  return {...group,isOwner:group.ownerId===customerId,isMember,total:group.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0),itemCount:group.items.reduce((sum,i)=>sum+i.quantity,0)};
+ }
+ private async expireGroup(id:string){
+  await this.db.groupOrder.updateMany({where:{id,status:'OPEN',expiresAt:{lte:new Date()}},data:{status:'EXPIRED'}});
+ }
+ @Post('group-orders') async createGroupOrder(@Headers('authorization') h:string,@Body() b:any){
+  const ownerId=await this.customer(h),duration=int(b?.durationMinutes??30,15,60);
+  if(![15,30,60].includes(duration))throw new BadRequestException('Duration must be 15, 30 or 60 minutes');
+  const name=typeof b?.name==='string'&&b.name.trim()?str(b.name,100):'Đơn nhóm DOP Mart';
+  const group=await this.db.$transaction(async tx=>{
+   const row=await tx.groupOrder.create({data:{inviteCode:randomToken(),name,ownerId,expiresAt:new Date(Date.now()+duration*60000)}});
+   await tx.groupOrderMember.create({data:{groupId:row.id,customerId:ownerId}});
+   return row;
+  });
+  return {...await this.groupView(group.id,ownerId),inviteUrl:'/group-order/'+group.inviteCode};
+ }
+ @Get('group-orders/invite/:code') async groupInvite(@Headers('authorization') h:string,@Param('code') code:string){
+  const customerId=await this.customer(h),group=await this.db.groupOrder.findUnique({where:{inviteCode:code},select:{id:true}});
+  if(!group)throw new NotFoundException('Invite link not found');
+  await this.expireGroup(group.id);
+  const row=await this.db.groupOrder.findUnique({where:{id:group.id},include:{owner:{select:{id:true,name:true}},members:{select:{customerId:true}}}});
+  if(!row)throw new NotFoundException();
+  const isMember=row.members.some(m=>m.customerId===customerId);
+  return {...row,isOwner:row.ownerId===customerId,isMember,inviteUrl:'/group-order/'+code};
+ }
+ @Post('group-orders/join') async joinGroupOrder(@Headers('authorization') h:string,@Body() b:any){
+  const customerId=await this.customer(h),code=str(b?.inviteCode,200);
+  const group=await this.db.groupOrder.findUnique({where:{inviteCode:code}});
+  if(!group)throw new NotFoundException('Invite link not found');
+  await this.expireGroup(group.id);
+  const current=await this.db.groupOrder.findUniqueOrThrow({where:{id:group.id}});
+  if(current.status!=='OPEN')throw new ConflictException('Group is no longer accepting members');
+  await this.db.groupOrderMember.upsert({where:{groupId_customerId:{groupId:group.id,customerId}},create:{groupId:group.id,customerId},update:{}});
+  return this.groupView(group.id,customerId);
+ }
+ @Get('group-orders/:id') async getGroupOrder(@Headers('authorization') h:string,@Param('id') id:string){
+  const customerId=await this.customer(h);await this.expireGroup(id);return this.groupView(id,customerId);
+ }
+ @Put('group-orders/:id/items/:productId') async setGroupOrderItem(@Headers('authorization') h:string,@Param('id') id:string,@Param('productId') productId:string,@Body() b:any){
+  const customerId=await this.customer(h),quantity=int(b?.quantity,0,99);
+  return this.db.$transaction(async tx=>{
+   const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
+   if(!group)throw new NotFoundException();
+   if(group.status!=='OPEN'||group.expiresAt<=new Date())throw new ConflictException('Group is closed');
+   const member=group.members.find(m=>m.customerId===customerId);
+   if(!member)throw new UnauthorizedException('Join this group first');
+   if(quantity===0){await tx.groupOrderItem.deleteMany({where:{memberId:member.id,productId}});return {ok:true};}
+   const product=await tx.product.findFirst({where:{id:productId,active:true,category:{not:'combo'}},include:{inventory:true}});
+   if(!product)throw new NotFoundException('Product unavailable');
+   const existing=await tx.groupOrderItem.findMany({where:{groupId:id,productId}});
+   const others=existing.filter(i=>i.memberId!==member.id).reduce((sum,i)=>sum+i.quantity,0);
+   if(others+quantity>(product.inventory?.quantity??0))throw new ConflictException('Insufficient stock for group quantity');
+   await tx.groupOrderItem.upsert({where:{memberId_productId:{memberId:member.id,productId}},create:{groupId:id,memberId:member.id,productId,quantity},update:{quantity}});
+   return {ok:true};
+  },{isolationLevel:'Serializable'});
+ }
+ @Post('group-orders/:id/close') async closeGroupOrder(@Headers('authorization') h:string,@Param('id') id:string){
+  const customerId=await this.customer(h),group=await this.db.groupOrder.findUnique({where:{id}});
+  if(!group)throw new NotFoundException();
+  if(group.ownerId!==customerId)throw new UnauthorizedException('Only the group owner can close it');
+  if(group.status==='OPEN'&&group.expiresAt<=new Date()){await this.db.groupOrder.update({where:{id},data:{status:'EXPIRED'}});throw new ConflictException('Group has expired');}
+  if(group.status==='OPEN')await this.db.groupOrder.updateMany({where:{id,status:'OPEN'},data:{status:'LOCKED',closedAt:new Date()}});
+  return this.groupView(id,customerId);
+ }
+ @Post('group-orders/:id/extend') async extendGroupOrder(@Headers('authorization') h:string,@Param('id') id:string,@Body() b:any){
+  const customerId=await this.customer(h),minutes=int(b?.minutes??30,15,60);
+  if(![15,30,60].includes(minutes))throw new BadRequestException('Duration must be 15, 30 or 60 minutes');
+  const group=await this.db.groupOrder.findUnique({where:{id}});
+  if(!group)throw new NotFoundException();
+  if(group.ownerId!==customerId)throw new UnauthorizedException();
+  if(group.status!=='OPEN'||group.expiresAt<=new Date())throw new ConflictException('Group cannot be extended');
+  await this.db.groupOrder.update({where:{id},data:{expiresAt:new Date(Date.now()+minutes*60000)}});
+  return this.groupView(id,customerId);
+ }
+ @Post('group-orders/:id/quote') async quoteGroupOrder(@Headers('authorization') h:string,@Param('id') id:string,@Body() b:any){
+  const customerId=await this.customer(h),group=await this.db.groupOrder.findUnique({where:{id},include:{items:{include:{product:true}}}});
+  if(!group)throw new NotFoundException();
+  if(group.ownerId!==customerId)throw new UnauthorizedException();
+  if(group.status!=='LOCKED')throw new ConflictException('Close the group before checkout');
+  if(!group.items.length)throw new ConflictException('Group cart is empty');
+  const quantities=new Map<string,{quantity:number;price:number}>();
+  for(const item of group.items){if(!item.product.active||item.product.category==='combo')throw new ConflictException('A product is unavailable');const row=quantities.get(item.productId)||{quantity:0,price:item.product.price};row.quantity+=item.quantity;row.price=item.product.price;quantities.set(item.productId,row);}
+  const stock=await this.db.inventory.findMany({where:{productId:{in:[...quantities.keys()]}}});
+  for(const [productId,row] of quantities)if(row.quantity>(stock.find(x=>x.productId===productId)?.quantity??0))throw new ConflictException('Insufficient stock');
+  const subtotal=[...quantities.values()].reduce((sum,row)=>sum+row.quantity*row.price,0);
+  const promotion=b?.code?await this.db.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;
+  if(b?.code&&!promotion)throw new BadRequestException('Unknown voucher');
+  try{return quote(subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher');}
+ }
+ @Post('group-orders/:id/checkout') async checkoutGroupOrder(@Headers('authorization') h:string,@Param('id') id:string,@Body() b:any){
+  const customerId=await this.customer(h),key=str(b?.key,100),address=str(b?.address,500),phone=str(b?.phone,30),recipient=str(b?.recipient,200);
+  if(b?.payment!=='cod')throw new BadRequestException('COD only');
+  try{return await this.db.$transaction(async tx=>{
+   const group=await tx.groupOrder.findUnique({where:{id},include:{items:{include:{product:true}}}});
+   if(!group)throw new NotFoundException();
+   if(group.ownerId!==customerId)throw new UnauthorizedException();
+   if(group.status==='ORDERED'&&group.orderId){const done=await tx.order.findUnique({where:{id:group.orderId},include:{items:true,combos:true}});if(done)return done;}
+   if(group.status!=='LOCKED')throw new ConflictException('Group must be locked before checkout');
+   const existing=await tx.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:key}},include:{items:true,combos:true}});
+   if(existing){await tx.groupOrder.update({where:{id},data:{status:'ORDERED',orderId:existing.id}});return existing;}
+   if(!group.items.length)throw new ConflictException('Group cart is empty');
+   const quantities=new Map<string,{quantity:number;price:number}>();
+   for(const item of group.items){if(!item.product.active||item.product.category==='combo')throw new ConflictException('A product is unavailable');const row=quantities.get(item.productId)||{quantity:0,price:item.product.price};row.quantity+=item.quantity;row.price=item.product.price;quantities.set(item.productId,row);}
+   const ids=[...quantities.keys()],stocks=await tx.inventory.findMany({where:{productId:{in:ids}}}),available=new Map(stocks.map(x=>[x.productId,x.quantity]));
+   for(const [productId,row] of quantities)if(row.quantity>(available.get(productId)??0))throw new ConflictException('Insufficient stock');
+   const lines=[...quantities].map(([productId,row])=>({productId,quantity:row.quantity,unitPrice:row.price}));
+   const subtotal=lines.reduce((sum,line)=>sum+line.quantity*line.unitPrice,0);
+   const promotion=b?.code?await tx.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;
+   if(b?.code&&!promotion)throw new BadRequestException('Unknown voucher');
+   let totals;try{totals=quote(subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher or total');}
+   const order=await tx.order.create({data:{customerId,checkoutKey:key,address,phone,recipient,payment:'cod',...totals,items:{create:lines}},include:{items:true,combos:true}});
+   for(const line of lines){const updated=await tx.inventory.updateMany({where:{productId:line.productId,quantity:{gte:line.quantity}},data:{quantity:{decrement:line.quantity}}});if(updated.count!==1)throw new ConflictException('Insufficient stock');await tx.stockMovement.create({data:{productId:line.productId,delta:-line.quantity,reason:'GROUP_ORDER:'+id+':'+order.id,staffId:'SYSTEM'}});}
+   await tx.groupOrder.update({where:{id},data:{status:'ORDERED',orderId:order.id,closedAt:new Date()}});
+   return order;
+  },{isolationLevel:'Serializable'});}catch(e){const code=(e as {code?:string})?.code;if(code==='P2002'||code==='P2034'){const group=await this.db.groupOrder.findUnique({where:{id}});if(group?.orderId){const order=await this.db.order.findUnique({where:{id:group.orderId},include:{items:true,combos:true}});if(order)return order;}if(code==='P2034')throw new ConflictException('Group changed; retry');}throw e;}
+ }
  @Get('orders') async orders(@Headers('authorization') h?:string){return this.db.order.findMany({where:{customerId:await this.customer(h)},include:{items:true,combos:true},orderBy:{createdAt:'desc'}});}
  @Post('checkout') async checkout(@Headers('authorization') h:string,@Body() b:any){
   const customerId=await this.customer(h),key=str(b?.key,100),address=str(b?.address,500),phone=str(b?.phone,30),recipient=str(b?.recipient,200);
