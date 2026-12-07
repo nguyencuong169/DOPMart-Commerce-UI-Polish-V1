@@ -93,3 +93,10 @@ Before marking work complete:
 - Standard desktop button height is 36px; compact row actions are at least 30px; mobile touch actions are at least 44px. All variants share focus-visible, active, disabled and hover behavior.
 - All Admin confirmations use `PosModalSheet.vue`: neutral cancel, tone-matched confirm, clear consequence text, pending/disabled state, Escape/backdrop cancellation without mutation, focus trap and focus restoration. Destructive confirmations use coral; caution confirmations use amber; normal save/continue uses primary.
 - Do not create page-specific button palettes or duplicate modal implementations. Document any justified exception while keeping semantic colors and interaction states consistent.
+
+
+### Admin button audit addendum (2026-12-07)
+- Every actionable Admin button must use `pos-btn` for normal/form/modal actions or `act-btn` for compact table/row actions. Never leave a native unclassified `<button>` or use legacy generic classes such as `.primary`.
+- Specialized controls (filter tabs, period selectors, chips, navigation, pagination and icon-only close/remove controls) may retain their semantic component class, but must have a visible keyboard focus, disabled state and adequate hit area. Target at least 44px on mobile.
+- Pagination arrows use the shared compact action style. Period selectors and mini filter tabs use the shared global styles in `receipt-base.css`; do not redefine them in page-scoped CSS.
+- Keep destructive actions coral, warning actions amber, normal progression primary/neon, and cancel/back/secondary actions neutral. Confirm dialogs continue to use `useConfirmDialog` + `PosModalSheet`, not browser-native dialogs.
