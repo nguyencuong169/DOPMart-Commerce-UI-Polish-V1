@@ -95,6 +95,7 @@ const stats = ref<{
 } | null>(null);
 const error = ref("");
 const loading = ref(false);
+const catalogLoaded = ref(false);
 
 type RealOrder = {
   id: string;
@@ -164,10 +165,10 @@ const barHover = ref<{
 const donutHover = ref<{ cat: string; pct: string } | null>(null);
 
 const kpiLowVal = computed(
-  () => catalog.products.filter((p) => p.active && p.stock > 0 && p.stock < 10).length,
+  () => catalogLoaded.value ? catalog.products.filter((p) => p.active && p.stock > 0 && p.stock < 10).length : 0,
 );
 const kpiOutVal = computed(
-  () => catalog.products.filter((p) => p.active && p.stock === 0).length,
+  () => catalogLoaded.value ? catalog.products.filter((p) => p.active && p.stock === 0).length : 0,
 );
 const urgentSkuCount = computed(() => kpiLowVal.value + kpiOutVal.value);
 
@@ -266,7 +267,9 @@ onMounted(async () => {
   }
   try {
     await catalog.load();
+    catalogLoaded.value = true;
   } catch {
+    catalogLoaded.value = false;
     error.value =
       error.value ||
       "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử lại.";
@@ -369,6 +372,7 @@ const categoryMap: Record<
 };
 
 const donutSegs = computed(() => {
+  if (!catalogLoaded.value) return [];
   const counts: Record<string, number> = {};
   catalog.products.filter((p) => p.active).forEach((p) => {
     if (categoryMap[p.category]) {
@@ -435,10 +439,10 @@ function mappedOrderStatus(o: RealOrder): OrderStatus {
 }
 
 const lowStockProducts = computed(() =>
-  catalog.products
+  catalogLoaded.value ? catalog.products
     .filter((p) => p.active && p.stock < 10)
     .sort((a, b) => a.stock - b.stock)
-    .slice(0, 6),
+    .slice(0, 6) : [],
 );
 
 type OrderStatus = "done" | "go" | "wait";
@@ -520,8 +524,8 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           code: 'KPI_03 // SKU_STOCK',
           tag: 'REPLENISH',
           label: 'Sản phẩm sắp hết',
-          value: urgentSkuCount + ' mã',
-          delta: 'NHẬP NGAY',
+          value: catalogLoaded ? urgentSkuCount + ' mã' : '—',
+          delta: catalogLoaded ? 'NHẬP NGAY' : 'CHƯA CÓ DỮ LIỆU',
           deltaTone: 'warn',
           tone: 'amber',
           hint: 'Xem kho ›',
