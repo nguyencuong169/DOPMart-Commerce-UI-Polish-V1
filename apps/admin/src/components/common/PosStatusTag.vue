@@ -22,7 +22,7 @@ withDefaults(
     class="tag-pos"
     :class="[
       `tag-pos--${tone}`,
-      size === 'sm' ? 'tag-pos-small' : '',
+      size === 'sm' || small ? 'tag-pos-small' : '',
     ]"
   >
     {{ label }}
