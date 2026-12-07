@@ -212,7 +212,8 @@ function stockTone(stock: number): "neon" | "amber" | "coral" {
   return "neon";
 }
 
-function stockLabel(stock: number): string {
+function stockLabel(stock: number, active = true): string {
+  if (!active) return "Ngừng bán";
   if (stock === 0) return "Hết hàng";
   if (stock < 10) return "Tồn thấp";
   return "Đang bán";
@@ -230,8 +231,8 @@ function getProductImageSrc(p: {
 
 async function save() {
   if (!draft.value || loading.value) return;
-  const payload = { ...draft.value, name: draft.value.name.trim(), active: draft.value.selling };
-  if (!payload.name || !catalog.categories.some(c => c.id === payload.category) || !Number.isSafeInteger(payload.price) || payload.price < 0) { error.value = "Kiểm tra tên, danh mục và giá bán."; return; }
+  const payload = { ...draft.value, id: draft.value.id.trim(), name: draft.value.name.trim(), active: draft.value.selling };
+  if (!payload.id || !payload.name || !catalog.categories.some(c => c.id === payload.category) || !Number.isSafeInteger(payload.price) || payload.price < 0) { error.value = "Kiểm tra tên, danh mục và giá bán."; return; }
   if (editingId.value !== null && payload.id !== editingId.value) { error.value = "SKU chỉnh sửa không hợp lệ."; return; }
   if (editingId.value === null && catalog.products.some(p => p.id === payload.id)) { error.value = "SKU đã tồn tại."; return; }
   const normalized = normalizeName(draft.value.name);
@@ -288,7 +289,7 @@ function edit(p?: AdminProduct) {
   draft.value = p
     ? { ...p, sku: p.id, selling: p.active }
     : {
-        id: crypto.randomUUID(),
+        id: "",
         name: "",
         category: "",
         price: 0,
@@ -391,14 +392,14 @@ function onCsvFile(event:Event){
     const category=categoryRecord?.id??categoryInput;
     const errors:string[]=[],warnings:string[]=[];
     if(!id||!name||!category)errors.push('Thiếu ID/SKU, tên hoặc danh mục');
-    if(!Number.isSafeInteger(price)||price<0)errors.push('Giá bán không hợp lệ');
+    if(!get('price')||!Number.isSafeInteger(price)||price<0)errors.push('Giá bán không hợp lệ');
     if(!Number.isSafeInteger(target)||target<1)errors.push('Định mức tồn không hợp lệ');
     if(!categoryRecord)errors.push('Danh mục không tồn tại. Hãy chọn danh mục từ file mẫu mới nhất');
     if(seen.has(id))errors.push('SKU bị lặp trong file');seen.add(id);
     const existing=catalog.products.find(p=>p.id===id);
     const sameName=catalog.products.find(p=>normalizeName(p.name)===normalizeName(name)&&p.id!==id);
     if(sameName)warnings.push('Tên trùng sản phẩm '+sameName.id);
-    const product:AdminProduct={id,name,category,price,stock:existing?.stock??0,target,selling:existing?.selling??true,sku:id,active:existing?.active??true,unit:get('unit'),brand:get('brand'),origin:get('origin'),desc:get('desc')};
+    const product:AdminProduct={...existing,id,name,category,price,stock:existing?.stock??0,target,selling:existing?.selling??true,sku:id,active:existing?.active??true,unit:idx.unit>=0?get('unit'):existing?.unit,brand:idx.brand>=0?get('brand'):existing?.brand,origin:idx.origin>=0?get('origin'):existing?.origin,desc:idx.desc>=0?get('desc'):existing?.desc};
     return {row:i+2,product,errors,warnings,action:existing?'update':'create'} as ImportRow;
    });
   }catch(e){error.value=e instanceof Error?e.message:'Không đọc được CSV';}
@@ -414,7 +415,7 @@ async function confirmCsvImport(){
  importing.value=true;const result={created:0,updated:0,skipped:0,failed:0};
  try{
   for(const row of valid){
-   try{await catalog.save(row.product);if(row.action==='create')result.created++;else result.updated++;}
+   try{await catalog.save(row.product, row.action === "create" ? "create" : "update");if(row.action==='create')result.created++;else result.updated++;}
    catch{result.failed++;}
   }
   result.skipped=rows.length-valid.length;importResult.value=result;
@@ -680,7 +681,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
               </td>
               <td class="nowrap">
                 <PosStatusTag
-                  :label="stockLabel(p.stock)"
+                  :label="stockLabel(p.stock, p.active)"
                   :tone="stockTone(p.stock)"
                 />
               </td>
@@ -754,7 +755,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
               </div>
             </div>
             <span class="tag-pos" :class="`tag-pos--${stockTone(p.stock)}`">{{
-              stockLabel(p.stock)
+              stockLabel(p.stock, p.active)
             }}</span>
           </div>
           <div class="m-prod-foot">
@@ -896,7 +897,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <span
               class="tag-pos"
               :class="`tag-pos--${stockTone(rightPanelProduct.stock)}`"
-              >{{ stockLabel(rightPanelProduct.stock) }}</span
+              >{{ stockLabel(rightPanelProduct.stock, rightPanelProduct.active) }}</span
             >
           </div>
           <div
@@ -927,7 +928,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <span
               class="tag-pos tag-pos-small"
               :class="`tag-pos--${stockTone(rightPanelProduct.stock)}`"
-              >{{ stockLabel(rightPanelProduct.stock) }}</span
+              >{{ stockLabel(rightPanelProduct.stock, rightPanelProduct.active) }}</span
             >
           </div>
           <div class="detail-meta-row">
@@ -984,7 +985,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
         id="rpFormView"
         style="display:flex;flex-direction:column;gap:12px;"
       >
-        <form :key="editingId ?? draft.id" @submit.prevent="save" class="pos-form-grid">
+        <form :key="editingId ?? 'new-product'" @submit.prevent="save" class="pos-form-grid">
           <p v-if="error" class="full" role="alert">{{ error }}</p>
           <div class="pos-field full">
             <label>Tên sản phẩm *</label>
