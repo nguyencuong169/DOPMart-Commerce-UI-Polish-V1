@@ -100,6 +100,9 @@ function measureSurface(){
   const glow=hero?.querySelector<HTMLElement>('.campaign-glow');
   if(!isHome.value || !root || !hero || !glow){surface.value=null;return;}
   const origin=root.getBoundingClientRect(), end=hero.getBoundingClientRect(), light=glow.getBoundingClientRect();
+  const masthead=Math.max(0,hero.getBoundingClientRect().top-origin.top);
+  const offset=Math.ceil(masthead)+'px';
+  if(root.style.getPropertyValue('--commerce-hero-offset')!==offset)root.style.setProperty('--commerce-hero-offset',offset);
   const height=end.bottom-origin.top;
   if(height<=0||light.width<=0||light.height<=0){surface.value=null;return;}
   surface.value={
