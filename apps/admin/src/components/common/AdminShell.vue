@@ -417,7 +417,7 @@ onUnmounted(() => {
     @confirm="confirmLogout"
   >
     <template #body>
-      <p class="pos-confirm-desc" style="white-space: nowrap">Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?</p>
+      <p class="pos-confirm-desc">Bạn có chắc chắn muốn đăng xuất khỏi hệ thống?</p>
     </template>
   </PosModalSheet>
 </template>
