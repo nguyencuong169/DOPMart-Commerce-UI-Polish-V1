@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, unref } from "vue";
+import { ref, computed, onMounted, onUnmounted, unref } from "vue";
 import { useRoute } from "vue-router";
 import { useAdmin } from "../store";
 import { money } from "../domain";
@@ -14,6 +14,7 @@ import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useAutoFitPageSize } from "../composables/useAutoFitPageSize";
 import { useToast } from "../composables/useToast";
+import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { AdminProduct } from "../domain";
 import { downloadProductImportTemplate } from "../utils/productImportTemplate";
 import type {
@@ -405,6 +406,29 @@ async function confirmCsvImport(){
   showToast('Đã xử lý import CSV','neon');
  }finally{importing.value=false;}
 }
+const { clearActions: clearHeaderActions } = provideHeaderActions([
+  {
+    type: "chip",
+    label: "Đặt lại bộ lọc",
+    variant: "filter",
+    onClick: () => resetFilters(),
+  },
+  {
+    type: "button",
+    label: "↑ Import CSV",
+    variant: "primary",
+    onClick: openCsvModal,
+    class: "product-header-import",
+  },
+  {
+    type: "button",
+    label: "+ Thêm sản phẩm",
+    variant: "primary",
+    onClick: () => edit(),
+    class: "product-header-add",
+  },
+]);
+
 function resetFilters() {
   searchQuery.value = "";
   categoryFilter.value = "all";
@@ -445,6 +469,8 @@ onMounted(async () => {
     loading.value = false;
   }
 });
+
+onUnmounted(() => clearHeaderActions());
 </script>
 
 <template>
@@ -452,18 +478,6 @@ onMounted(async () => {
 
     <PosSkeleton v-if="loading" :lines="3" :blocks="1" class="pos-fade" />
     <PosError v-if="error && !loading" :message="error" tone="coral" class="pos-fade" />
-
-    <div class="product-page-actions" aria-label="Thao tác sản phẩm">
-      <button type="button" class="act-btn act-btn--go" @click="openCsvModal">
-        ↑ Import sản phẩm bằng CSV
-      </button>
-      <button type="button" class="act-btn" @click="resetFilters">
-        Đặt lại bộ lọc
-      </button>
-      <button type="button" class="act-btn product-add-action" @click="edit()">
-        + Thêm sản phẩm mới
-      </button>
-    </div>
 
     <!-- URGENT ALERT BAR -->
     <PosAlertBar v-if="urgentCount > 0" tone="coral">
