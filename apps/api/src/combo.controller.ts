@@ -104,6 +104,14 @@ export class ComboController {
       if (!product.active || product.category==='combo') throw new BadRequestException(`Sản phẩm ${product.name} không hoạt động`);
     }
 
+    if (items.every(item => item.discountPct !== undefined)) {
+      let calculated = 0;
+      for (const item of items) {
+        const product = await this.db.product.findUniqueOrThrow({ where: { id: item.productId } });
+        calculated += Math.round(product.price * item.qty * (100 - item.discountPct!) / 100);
+      }
+      if (calculated !== comboPrice) throw new BadRequestException('Giá combo không khớp tổng giá sau khi áp dụng % giảm từng sản phẩm');
+    }
     if (!Number.isSafeInteger(comboPrice) || comboPrice <= 0 || comboPrice > 2_000_000_000) throw new BadRequestException('Giá combo phải lớn hơn 0');
 
     const existing = await this.db.combo.findUnique({ where: { code: code.toUpperCase() } });
