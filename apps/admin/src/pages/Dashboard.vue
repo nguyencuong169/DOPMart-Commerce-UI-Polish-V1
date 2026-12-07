@@ -446,7 +446,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
             { label: 'Lập phiếu nhập', tone: 'ghost' },
           ]"
           @click="(btn) => {
-            if (btn.label === 'Lập phiếu nhập') openStockInModal();
+            if (btn.label === 'Lập phiếu nhập') router.push('/receipts');
           }"
         />
       </template>
