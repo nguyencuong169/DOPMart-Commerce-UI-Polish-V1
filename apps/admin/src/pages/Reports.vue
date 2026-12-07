@@ -8,15 +8,14 @@ import PosSkeleton from '../components/common/PosSkeleton.vue';
 const s = useAdmin();
 const loading = ref(true);
 const error = ref('');
-onMounted(async () => {
-  try {
-    await s.load();
-  } catch {
-    error.value = 'Không tải được dữ liệu báo cáo. Kiểm tra kết nối và thử lại.';
-  } finally {
-    loading.value = false;
-  }
-});
+async function refreshReport() {
+  loading.value = true;
+  error.value = '';
+  try { await s.load(); }
+  catch { error.value = 'Không tải được dữ liệu báo cáo. Kiểm tra kết nối và thử lại.'; }
+  finally { loading.value = false; }
+}
+onMounted(refreshReport);
 const rows = computed(() =>
   s.categories.map((c) => ({
     name: c.name,
@@ -54,7 +53,7 @@ function download() {
           <h2>[GIA_TRI_TON_KHO_THEO_DANH_MUC]</h2>
           <p>Chỉ tính sản phẩm đang kinh doanh · giá trị = tồn kho × giá bán hiện tại (không phải giá vốn)</p>
         </div>
-        <span class="tag-pos tag-pos--sky">{{ rows.length }} DANH MỤC</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ rows.length }} DANH MỤC</span><button type="button" class="pos-btn" @click="refreshReport" :disabled="loading">{{ loading ? "Đang tải…" : "↻ Làm mới" }}</button><button type="button" class="pos-btn" @click="download" :disabled="loading">↓ Xuất CSV</button></div>
       </div>
       <div class="pos-table-wrap">
         <table class="pos-table">
