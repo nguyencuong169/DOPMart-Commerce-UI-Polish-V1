@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, nextTick, onUnmounted } from 'vue';
 import type { TicketTone } from '../../types/admin';
+import PosButton from './PosButton.vue';
 
 const props = withDefaults(defineProps<{
   isOpen?: boolean;
@@ -100,19 +101,8 @@ onUnmounted(() => previous?.focus());
         <slot name="body" />
       </div>
       <div class="pos-drawer-foot">
-        <button type="button" class="pos-btn pos-btn--ghost" :disabled="props.busy" @click="close">{{ props.cancelLabel }}</button>
-        <button
-          type="button"
-          class="pos-btn"
-          :class="{
-            'pos-btn--primary': props.tone === 'neon',
-            'pos-btn--amber': props.tone === 'amber',
-            'pos-btn--coral': props.tone === 'coral',
-            'pos-btn--sky': props.tone === 'sky'
-          }"
-          :disabled="props.busy"
-          @click="!props.busy && emit('confirm')"
-        >{{ props.busy ? 'Đang xử lý…' : props.confirmLabel }}</button>
+        <PosButton tone="ghost" :disabled="props.busy" @click="close">{{ props.cancelLabel }}</PosButton>
+        <PosButton :tone="props.tone" :loading="props.busy" @click="emit('confirm')">{{ props.confirmLabel }}</PosButton>
       </div>
     </section>
   </div>
