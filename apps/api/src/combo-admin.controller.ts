@@ -89,6 +89,9 @@ export class ComboAdminController {
   async create(@Body() data: CreateComboDto) {
     const { name, desc, items, comboPrice, discountPct, quantityLimit, startDate, endDate, dailyHours, status } = data;
     if(typeof name!=='string'||!name.trim()||name.trim().length>200)throw new BadRequestException('Tên Combo không hợp lệ');
+    if(desc!==undefined&&(typeof desc!=='string'||desc.length>2000))throw new BadRequestException('Mô tả Combo không hợp lệ');
+    if(status!==undefined&&!['active','paused'].includes(status))throw new BadRequestException('Trạng thái Combo không hợp lệ');
+    if(discountPct!==undefined&&(!Number.isSafeInteger(discountPct)||discountPct<0||discountPct>100))throw new BadRequestException('Mức giảm Combo không hợp lệ');
     validateSchedule(data);
 
 
@@ -163,6 +166,9 @@ export class ComboAdminController {
     validateSchedule(data);
     if(data.name!==undefined&&(typeof data.name!=='string'||!data.name.trim()||data.name.trim().length>200))throw new BadRequestException('Tên Combo không hợp lệ');
     if(data.desc!==undefined&&(typeof data.desc!=='string'||data.desc.length>2000))throw new BadRequestException('Mô tả Combo không hợp lệ');
+    if(data.status!==undefined&&!['active','paused'].includes(data.status))throw new BadRequestException('Trạng thái Combo không hợp lệ');
+    if(data.discountPct!==undefined&&(!Number.isSafeInteger(data.discountPct)||data.discountPct<0||data.discountPct>100))throw new BadRequestException('Mức giảm Combo không hợp lệ');
+    if(data.isActive!==undefined&&typeof data.isActive!=='boolean')throw new BadRequestException('Cờ hoạt động Combo không hợp lệ');
     const effectiveStart=data.startDate!==undefined?(data.startDate?new Date(data.startDate):null):existing.startDate;
     const effectiveEnd=data.endDate!==undefined?(data.endDate?new Date(data.endDate):null):existing.endDate;
     if(effectiveStart&&effectiveEnd&&effectiveStart>effectiveEnd)throw new BadRequestException('Invalid combo date range');
