@@ -20,7 +20,7 @@ import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
 import { makeProductThumbnailUrl } from "../utils/productArtwork";
 import { computed, ref, onMounted } from "vue";
-import { Cookie } from "@lucide/vue";
+
 import { initialLoading, hasCatalogSnapshot } from "../stores/catalog";
 import { discountPercent } from "../utils/discountPercent";
 import * as customer from "../services/customer";
@@ -281,17 +281,12 @@ function pick(id: string) {
               <div class="cat-deal-title">{{ card.title }}</div>
             </div>
             <div class="cat-deal-art">
-              <Cookie
-                v-if="card.id === 'candy'"
-                :size="42"
-                aria-hidden="true"
-              /><img
-                v-else
+              <img
                 :src="makeProductThumbnailUrl(card.art)"
                 alt=""
-                class="cat-img"
-                width="84"
-                height="72"
+                class="category-offer-image"
+                width="320"
+                height="240"
                 loading="lazy"
                 decoding="async"
               />
