@@ -11,7 +11,7 @@ import { createId } from "../utils/createId";
 
 type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;artType:string;unit:string;imageData?:string|null;active:boolean;inventory?:{quantity:number}} };
 type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:string|null; customer:{id:string;name:string}; items:GroupItem[] };
-type Group = { id:string; inviteCode:string; revision?:number; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null };
+type Group = { id:string; inviteCode:string; revision?:number; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null; order?:{id:string;status:string;total:number}|null };
 type Quote = {subtotal:number;shippingFee:number;discount:number;merchandiseDiscount:number;shippingDiscount:number;total:number};
 const route=useRoute(),router=useRouter();
 const code=computed(()=>String(route.params.code||""));
@@ -37,8 +37,12 @@ const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quant
 const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"};
 const statusLabel=computed(()=>statusLabels[group.value?.status||""]||"Không xác định");
 let refreshing=false;
+let refreshAgain=false;
+const checkoutKey=ref(createId());
+const fulfillmentLabels:Record<string,string>={pending:"Chờ duyệt",confirmed:"Đã xác nhận",shipping:"Đang giao",completed:"Đã giao",cancelled:"Đã hủy"};
 async function loadGroup(silent=false){
-  if(!code.value||refreshing)return;
+  if(!code.value)return;
+  if(refreshing){refreshAgain=true;return;}
   refreshing=true;
   if(!group.value)loading.value=true;
   if(!silent)failure.value="";
@@ -51,6 +55,7 @@ async function loadGroup(silent=false){
   }finally{
     loading.value=false;
     refreshing=false;
+    if(refreshAgain){refreshAgain=false;void loadGroup(true);}
   }
 }
 async function joinGroup(){
@@ -100,7 +105,7 @@ async function copyInvite(){
   } catch { failure.value="Hãy sao chép thủ công link mời đang hiển thị bên dưới."; }
 }
 async function previewQuote(){
-  if(!group.value||!group.value.isOwner||group.value.status!=="LOCKED")return;
+  if(!group.value||!group.value.isOwner||group.value.status!=="LOCKED"||busy.value)return;
   busy.value=true;failure.value="";quote.value=null;
   try{quote.value=await customer.request<Quote>("/commerce/group-orders/"+group.value.id+"/quote","POST",{code:voucher.value.trim()||undefined});}
   catch{failure.value="Chưa xác nhận được giá hoặc tồn kho. Kiểm tra sản phẩm trong nhóm.";}
@@ -111,10 +116,10 @@ async function checkout(){
   if(!delivery.value.recipient.trim()||delivery.value.recipient.trim().length>200||!/^\+?[0-9\s.-]{8,16}$/.test(delivery.value.phone.trim())||!delivery.value.address.trim()||delivery.value.address.trim().length>500){failure.value="Kiểm tra lại người nhận, số điện thoại (8–16 ký tự) và địa chỉ giao hàng.";return;}
   busy.value=true;failure.value="";
   try{
-    const order=await customer.request<customer.ServerOrder>("/commerce/group-orders/"+group.value.id+"/checkout","POST",{key:createId(),recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",code:voucher.value.trim()||undefined,expectedTotal:quote.value.total});
+    const order=await customer.request<customer.ServerOrder>("/commerce/group-orders/"+group.value.id+"/checkout","POST",{key:checkoutKey.value,recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",code:voucher.value.trim()||undefined,expectedTotal:quote.value.total});
     actions.showToast("Đã đặt đơn nhóm "+order.id,"success");
-    await router.push({name:"orders",query:{order:order.id,created:"1"}});
-  }catch{failure.value="Đơn nhóm chưa được tạo. Giá, tồn kho hoặc mã ưu đãi có thể đã thay đổi. Hãy kiểm tra lại.";}
+    await loadGroup();
+  }catch{await loadGroup(true);if(group.value?.status!=="ORDERED")failure.value="Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và thử lại.";}
   finally{busy.value=false;}
 }
 onMounted(()=>{void loadProducts();void loadGroup();ticker=window.setInterval(()=>{now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible")void loadGroup(true);},2500);});
@@ -182,7 +187,7 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
               <button class="purchase-btn purchase-btn-primary" :disabled="busy||!quote" @click="checkout"><Check :size="17"/> Xác nhận đặt và thanh toán toàn bộ</button>
             </div>
           </section>
-          <section v-if="group.status==='ORDERED'" class="purchase-panel group-order-panel" role="status"><h2>Đơn nhóm đã được đặt thành công</h2><p>Mã đơn: {{ group.orderId }}</p><RouterLink v-if="group.isOwner" to="/orders" class="purchase-text-link">Xem đơn hàng</RouterLink></section>
+          <section v-if="group.status==='ORDERED'" class="purchase-panel group-order-panel" role="status"><h2>Đơn nhóm đã được đặt thành công</h2><p>Mã đơn: {{ group.orderId }}</p><template v-if="group.order"><p>Trạng thái: {{ fulfillmentLabels[group.order.status] || group.order.status }}</p><p>Tổng thanh toán COD: {{ formatMoney(group.order.total) }}</p></template><RouterLink v-if="group.isOwner" to="/orders" class="purchase-text-link">Xem đơn hàng</RouterLink></section>
           <section v-if="group.status==='EXPIRED'" class="purchase-panel group-order-panel"><h2>Nhóm đã hết thời gian</h2><p>Nhóm đã tự khóa, không tự động tạo đơn. Liên hệ chủ nhóm để tạo phiên mới.</p></section>
         </template>
       </template>
