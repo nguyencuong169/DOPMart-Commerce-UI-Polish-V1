@@ -223,7 +223,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
           <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'scheduled' }" @click="filterStatus = 'scheduled'">Theo khung giờ (<span>{{ filteredCombos.filter(c => c.startDate || c.endDate).length }}</span>)</button>
           <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'paused' }" @click="filterStatus = 'paused'">Tạm ngừng (<span>{{ filteredCombos.filter(c => !c.isActive).length }}</span>)</button>
         </div>
-        <button type="button" class="act-btn act-btn--go" @click="openDetail(emptyCombo)">+ Tạo gói Combo mới</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="act-btn" @click="load">↻ Làm mới</button><button type="button" class="act-btn act-btn--go" @click="openDetail(emptyCombo)">+ Tạo gói Combo mới</button></div>
       </div>
 
       <div class="pos-table-wrap" style="overflow-x: auto">
