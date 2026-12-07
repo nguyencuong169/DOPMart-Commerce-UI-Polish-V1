@@ -118,7 +118,7 @@ const kpiItems = computed<KpiMetricItem[]>(() => {
     promotion.active && (!promotion.startsAt || new Date(promotion.startsAt).getTime() <= now) &&
     (!promotion.endsAt || new Date(promotion.endsAt).getTime() > now),
   ).length;
-  const activeCombos = catalog.combos.filter((combo) => combo.isActive && combo.status === "active").length;
+  const activeCombos = comboData.value.filter((combo) => combo.status === "active").length;
 
   return [
     {
