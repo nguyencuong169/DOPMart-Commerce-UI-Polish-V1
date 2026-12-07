@@ -532,7 +532,7 @@ onUnmounted(() => {
               DOP MART • HÓA ĐƠN ĐIỆN TỬ
             </div>
           </div>
-          <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
+          <div class="r80-title">PHIẾU ĐƠN HÀNG</div>
           <div
             class="r80-status-stamp"
             :class="
