@@ -14,4 +14,4 @@ const options:{value:PeriodKey;label:string}[]=[{value:'today',label:'Hôm nay'}
     gap: 3px;
   }
 
-  .pos-period-group{max-width:100%;overflow-x:auto}.pos-period-btn{white-space:nowrap;min-height:32px}@media(max-width:640px){.pos-period-btn{min-height:44px}}</style>
+  .pos-period-group{max-width:100%;overflow-x:auto}</style>
