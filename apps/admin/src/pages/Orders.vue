@@ -7,7 +7,7 @@ import { watchEffect } from "vue";
 import { inPeriod } from '../composables/periodFilter';
 
 
-import { ref, onMounted, onUnmounted, computed } from "vue";
+import { ref, onMounted, onUnmounted, computed, inject, type Ref } from "vue";
 import { adminRequest } from "../auth";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
@@ -44,7 +44,7 @@ const rows = ref<Order[]>([]),
 const panelOpen = ref(false);
 const selectedOrder = ref<Order | null>(null);
 const activeStatus = ref("all");
-const searchQuery = ref("");
+const searchQuery = inject<Ref<string>>("adminHeaderSearch", ref(""));
 const channelFilter = ref("all");
 
 type PeriodKey = "today" | "week" | "month";
