@@ -303,10 +303,10 @@ onUnmounted(clearHeaderActions);
               </td>
               <td>
                 <div class="act-group">
-                  <button type="button" class="act-btn act-btn--go" @click="openDetail(c)">Xem chi tiết</button>
-                  <button type="button" class="act-btn" @click="openEdit(c)">Sửa</button>
-                  <button type="button" class="act-btn" @click="toggleCombo(c)">{{ c.isActive&&c.status!=='paused' ? 'Tắt bán' : 'Mở bán' }}</button>
-                  <button type="button" class="act-btn act-btn--coral" @click="removeCombo(c)">Xoá</button>
+                  <button type="button" class="act-btn act-btn--go" :disabled="saving" @click="openDetail(c)">Xem chi tiết</button>
+                  <button type="button" class="act-btn" :disabled="saving" @click="openEdit(c)">Sửa</button>
+                  <button type="button" class="act-btn" :disabled="saving" @click="toggleCombo(c)">{{ c.isActive&&c.status!=='paused' ? 'Tắt bán' : 'Mở bán' }}</button>
+                  <button type="button" class="act-btn act-btn--coral" :disabled="saving" @click="removeCombo(c)">Xoá</button>
                 </div>
               </td>
             </tr>
@@ -336,8 +336,10 @@ onUnmounted(clearHeaderActions);
           <div style="font-size:var(--fs-xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).length }} SKU • {{ money(c.comboPrice) }}</div>
           <div class="m-order-foot">
             <span class="mono" style="font-weight:800;color:var(--neon);">{{ c.availableSets }} suất • tiết kiệm {{ money(c.totalDiscount ?? 0) }} / gói</span>
-            <button type="button" class="act-btn act-btn--go" @click="openDetail(c)">Chi tiết</button>
-            <button type="button" class="act-btn" @click="openEdit(c)">Sửa</button>
+            <button type="button" class="act-btn act-btn--go" :disabled="saving" @click="openDetail(c)">Chi tiết</button>
+            <button type="button" class="act-btn" :disabled="saving" @click="openEdit(c)">Sửa</button>
+            <button type="button" class="act-btn" :disabled="saving" @click="toggleCombo(c)">{{ c.isActive&&c.status!=='paused' ? 'Tắt bán' : 'Mở bán' }}</button>
+            <button type="button" class="act-btn act-btn--coral" :disabled="saving" @click="removeCombo(c)">Xoá</button>
           </div>
         </div>
       </div>
@@ -348,7 +350,7 @@ onUnmounted(clearHeaderActions);
       </div>
     </section>
 
-    <PosRightPanel v-model:is-open="panelOpen"  :title="editing ? 'SỬA COMBO' : selectedCombo?.id ? 'CHI TIẾT COMBO' : 'TẠO COMBO'" tone="amber" width="820px" max-width="96vw">
+    <PosRightPanel v-model:is-open="panelOpen" :busy="saving" :title="editing ? 'SỬA COMBO' : selectedCombo?.id ? 'CHI TIẾT COMBO' : 'TẠO COMBO'" tone="amber" width="820px" max-width="96vw">
       <template #body>
         <form v-if="selectedCombo&&(!selectedCombo.id||editing)" id="combo-create-form" class="combo-create-form" @submit.prevent="saveComboForm">
           <section class="combo-form-section">
