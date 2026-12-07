@@ -93,20 +93,33 @@ const statusLabels: Record<string, { label: string; variant: string }> = {
   completed: { label: "Đã giao", variant: "neon" },
 };
 
+let orderLoadInFlight: Promise<void> | null = null;
 async function load(silent = false) {
+  if (orderLoadInFlight) {
+    if (silent) return orderLoadInFlight;
+    await orderLoadInFlight;
+  }
   if (!silent) busy.value = true;
   error.value = "";
-  try {
-    rows.value = await adminRequest<Order[]>("/orders");
-    if (selectedOrder.value) {
-      selectedOrder.value = rows.value.find((o) => o.id === selectedOrder.value?.id) || null;
-      if (!selectedOrder.value) panelOpen.value = false;
+  const task = (async () => {
+    try {
+      rows.value = await adminRequest<Order[]>("/orders");
+      if (selectedOrder.value) {
+        selectedOrder.value = rows.value.find((o) => o.id === selectedOrder.value?.id) || null;
+        if (!selectedOrder.value) panelOpen.value = false;
+      }
+    } catch (e) {
+      error.value =
+        "Không tải được danh sách đơn hàng. Kiểm tra kết nối và nhấn Làm mới.";
+    } finally {
+      if (!silent) busy.value = false;
     }
-  } catch (e) {
-    error.value =
-      "Không tải được danh sách đơn hàng. Kiểm tra kết nối và nhấn Làm mới.";
+  })();
+  orderLoadInFlight = task;
+  try {
+    await task;
   } finally {
-    if (!silent) busy.value = false;
+    if (orderLoadInFlight === task) orderLoadInFlight = null;
   }
 }
 async function change(id: string, status: string) {
