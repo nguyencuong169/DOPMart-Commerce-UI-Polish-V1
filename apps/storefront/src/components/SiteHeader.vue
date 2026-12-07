@@ -11,7 +11,12 @@ import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery
 import { formatMoney } from '../utils/formatMoney';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import { actions } from '../runtime/storefront';
+import { remote, connected } from '../services/customer';
+import { auth } from '../stores/auth';
+import { Check } from '@lucide/vue';
 const route=useRoute(), router=useRouter();
+const isSignedIn=computed(()=>remote?connected.value:auth.signedIn);
+const accountLabel=computed(()=>isSignedIn.value?'Tài khoản của bạn':'Đăng nhập');
 const query=ref(''), focused=ref(false);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
 const primaryLinks = [
@@ -96,7 +101,7 @@ async function navigateSuggestions(event:KeyboardEvent){
     </form>
     <div class="header-actions">
       <button class="icon-btn desktop-only-icon" aria-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="22"/><span class="badge-dot commerce233-count" :key="wishlistCount" :class="{show:wishlistCount>0}" aria-hidden="true">{{wishlistCount>99?'99+':wishlistCount}}</span></button>
-      <button id="hdr-account-btn" class="icon-btn desktop-only-icon" aria-label="Tài khoản" @click="actions.toggleAccountView()"><UserRound :size="22"/></button>
+      <button id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :title="accountLabel" :aria-pressed="isSignedIn" @click="actions.toggleAccountView()"><span class="commerce-account-icon"><UserRound :size="22"/><Check v-if="isSignedIn" :size="11" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
       <RouterLink id="hdr-cart-btn" to="/cart" class="icon-btn commerce-cart-link" :aria-label="`Giỏ hàng, ${cartCount} sản phẩm`"><ShoppingCart :size="22"/><span class="cart-link-label">Giỏ hàng</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
     </div>
   </div>
