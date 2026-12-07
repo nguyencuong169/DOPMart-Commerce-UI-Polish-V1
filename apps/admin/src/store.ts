@@ -47,7 +47,7 @@ export const useAdmin = defineStore("admin", () => {
       category: p.category,
       price: p.price,
       stock: p.stock ?? 45,
-      target: 0,
+      target: 10,
       selling: true,
       sku: p.id,
       active: true,
@@ -76,7 +76,7 @@ export const useAdmin = defineStore("admin", () => {
     promotionError = ref(""),
     error = ref("");
 
-  const lowStock = computed(() => products.value.filter((p) => p.active && p.stock < 10).length),
+  const lowStock = computed(() => products.value.filter((p) => p.active && p.stock < p.target).length),
     activeCount = computed(() => products.value.filter((p) => p.active).length);
 
   async function load() {
@@ -92,7 +92,8 @@ export const useAdmin = defineStore("admin", () => {
         stock: x.inventory?.quantity ?? 0,
         sku: x.id,
         selling: x.active,
-        target: x.target ?? 10,
+        target: x.target > 0 ? x.target : 10,
+        imageData: x.imageData ?? undefined,
       }));
       categories.value = c;
       error.value = "";
@@ -170,7 +171,7 @@ export const useAdmin = defineStore("admin", () => {
     await adminRequest(
       "/products" + (exists ? "/" + encodeURIComponent(p.id) : ""),
       exists ? "PATCH" : "POST",
-      exists ? payload : { ...payload, initialStock: stock },
+      exists ? { ...payload, imageData: p.imageData ?? null } : { ...payload, initialStock: stock, imageData: p.imageData ?? null },
     );
     await load();
   }
