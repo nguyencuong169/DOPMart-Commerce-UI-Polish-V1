@@ -2,7 +2,7 @@
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import { shoppingReturn } from "../stores/shoppingJourney";
-import { computed, ref, watch, onMounted, nextTick } from "vue";
+import { computed, ref, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   Search,
@@ -257,9 +257,28 @@ async function rebuy(o: Order) {
     rebuying.value = "";
   }
 }
+const ORDER_REFRESH_INTERVAL = 15_000;
+let orderRefreshTimer: number | undefined;
+function refreshWhenVisible() {
+  if (document.visibilityState === "visible") void refreshOrders();
+}
 onMounted(() => {
   void refreshOrders();
   if (!products.length && !catalogLoading.value) void loadProducts();
+  if (remote) {
+    orderRefreshTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible" && connected.value) {
+        void loadOrders();
+      }
+    }, ORDER_REFRESH_INTERVAL);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
+  }
+});
+onUnmounted(() => {
+  if (orderRefreshTimer !== undefined) window.clearInterval(orderRefreshTimer);
+  document.removeEventListener("visibilitychange", refreshWhenVisible);
+  window.removeEventListener("focus", refreshWhenVisible);
 });
 </script>
 <template>
