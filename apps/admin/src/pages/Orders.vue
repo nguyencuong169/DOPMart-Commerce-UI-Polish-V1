@@ -280,7 +280,7 @@ onUnmounted(() => {
     >
       <div class="panel-head">
         <div>
-          <h2>[DANH_SACH_HOA_DON_POS]</h2>
+          <h2>Danh sách đơn hàng</h2>
           <p>
             Bấm vào hóa đơn để mở Right Panel xem biên lai 80mm hoặc chỉnh sửa
           </p>
