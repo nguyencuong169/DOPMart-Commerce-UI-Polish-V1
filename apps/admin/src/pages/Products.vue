@@ -263,7 +263,7 @@ async function save() {
   if (!Number.isInteger(payload.target) || payload.target < 1 || payload.target > 1000000) { error.value = "Định mức tồn phải từ 1 đến 1.000.000."; return; }
   const normalized = normalizeName(draft.value.name);
   const similar = catalog.products.find(p => p.id !== draft.value!.id && normalizeName(p.name) === normalized);
-  if (similar && !await askConfirm("Xác nhận sản phẩm trùng tên", `Đã có sản phẩm "${similar.name}" (SKU ${similar.id}). Bạn xác nhận vẫn tạo/cập nhật SKU khác?`)) return;
+  if (similar && !await askConfirm("Xác nhận sản phẩm trùng tên", `Đã có sản phẩm "${similar.name}" (SKU ${similar.id}). Bạn xác nhận vẫn tạo/cập nhật SKU khác?`, "amber")) return;
   if (loading.value || importing.value) return;
   loading.value = true;
   error.value = "";
@@ -445,7 +445,7 @@ async function confirmCsvImport(){
  if(importing.value)return;
  const rows=csvPreview.value as ImportRow[];const valid=rows.filter(r=>!r.errors.length);
  const warnings=valid.filter(r=>r.warnings.length);
- if(warnings.length&&!await askConfirm("Xác nhận import", `${warnings.length} dòng có tên trùng/tương tự sản phẩm hiện có. Vẫn tiếp tục import các dòng này?`))return;
+ if(warnings.length&&!await askConfirm("Xác nhận import", `${warnings.length} dòng có tên trùng/tương tự sản phẩm hiện có. Vẫn tiếp tục import các dòng này?`, "amber"))return;
  importing.value=true;const result={created:0,updated:0,skipped:0,failed:0};
  try{
   for(const row of valid){
