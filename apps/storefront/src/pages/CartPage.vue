@@ -2,7 +2,7 @@
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import { computed, ref, useId } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import {
   ArrowLeft,
   ArrowRight,
@@ -40,6 +40,9 @@ import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 import PurchaseSteps from "../components/common/PurchaseSteps.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 
+const router = useRouter();
+const groupDuration = ref(30);
+const groupBusy = ref(false);
 const totals = useCartTotals();
 const freeShipGap = computed(() => Math.max(0, 199000 - totals.value.subtotal));
 const freeShipProgress = computed(() =>
@@ -60,6 +63,30 @@ const comboOffers = computed(() =>
     )
     .slice(0, 3),
 );
+async function createGroupOrder() {
+  if (groupBusy.value) return;
+  if (!customer.remote) {
+    actions.showToast("Đặt nhóm cần kết nối API và tài khoản khách hàng.", "error");
+    return;
+  }
+  if (!customer.connected.value) {
+    void router.push({ name: "login", query: { redirect: "/cart" } });
+    return;
+  }
+  groupBusy.value = true;
+  try {
+    const group = await customer.request<{ inviteCode: string }>(
+      "/commerce/group-orders",
+      "POST",
+      { name: "Đơn nhóm DOP Mart", durationMinutes: groupDuration.value },
+    );
+    await router.push({ name: "group-order", params: { code: group.inviteCode } });
+  } catch {
+    actions.showToast("Chưa tạo được nhóm đặt hàng. Vui lòng thử lại.", "error");
+  } finally {
+    groupBusy.value = false;
+  }
+}
 function chooseShippingVoucher() {
   if (!customer.remote && !freeShipGap.value && !busy.value)
     checkoutDraft.voucher = "FREESHIP";
@@ -414,15 +441,23 @@ async function removeSelected() {
             </div>
             <div>
               <h2>Gom đơn cùng đồng nghiệp</h2>
-              <p>Chia sẻ cửa hàng để mọi người cùng chọn món yêu thích.</p>
+              <p>Tạo một nhóm riêng, mời đồng nghiệp cùng chọn món. Chủ nhóm chốt và thanh toán toàn bộ đơn.</p>
             </div>
-            <button
-              type="button"
-              class="purchase-btn purchase-btn-outline"
-              @click="actions.copyGroupOrderInvite()"
-            >
-              Mời team
-            </button>
+            <div class="cart25-team-controls">
+              <select v-model.number="groupDuration" aria-label="Thời gian mở nhóm" :disabled="groupBusy">
+                <option :value="15">15 phút</option>
+                <option :value="30">30 phút</option>
+                <option :value="60">60 phút</option>
+              </select>
+              <button
+                type="button"
+                class="purchase-btn purchase-btn-outline"
+                :disabled="groupBusy"
+                @click="createGroupOrder"
+              >
+                {{ groupBusy ? "Đang tạo nhóm…" : "Tạo nhóm đặt hàng" }}
+              </button>
+            </div>
           </section>
         </div>
         <aside
