@@ -365,7 +365,7 @@ function onCsvFile(event:Event){
    if(lines.length<2)throw new Error('File CSV không có dữ liệu');
    const headers=parseCsvLine(lines[0]).map(x=>x.toLocaleLowerCase('vi-VN'));
    const col=(...names:string[])=>headers.findIndex(h=>names.includes(h));
-   const idx={id:col('id','sku','mã sku'),name:col('name','tên sản phẩm'),category:col('category','danh mục'),price:col('price','giá bán'),unit:col('unit','đơn vị'),target:col('target','định mức tồn'),brand:col('brand','thương hiệu'),origin:col('origin','xuất xứ'),desc:col('desc','description','mô tả')};
+   const idx={id:col('id','sku','mã sku'),name:col('name','tên sản phẩm'),category:col('category','danh mục'),price:col('price','giá bán','giá bán (vnd)'),unit:col('unit','đơn vị'),target:col('target','định mức tồn'),brand:col('brand','thương hiệu'),origin:col('origin','xuất xứ'),desc:col('desc','description','mô tả')};
    if(idx.id<0||idx.name<0||idx.category<0||idx.price<0)throw new Error('Thiếu cột bắt buộc: id, name, category, price');
    const seen=new Set<string>();
    csvPreview.value=lines.slice(1).map((line,i)=>({line,i})).filter(({line})=>parseCsvLine(line)[0]?.trim()!=='__EXAMPLE__').map(({line,i})=>{
