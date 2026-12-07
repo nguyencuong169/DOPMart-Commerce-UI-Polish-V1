@@ -441,7 +441,7 @@ async function removeSelected() {
             </div>
             <div>
               <h2>Gom đơn cùng đồng nghiệp</h2>
-              <p>Tạo nhóm riêng để cùng chọn món. Giỏ hiện tại được sao chép làm phần chọn ban đầu; giỏ cá nhân vẫn được giữ nguyên. Chủ nhóm chốt và thanh toán toàn bộ đơn.</p>
+              <p>Tạo nhóm riêng để cùng chọn món. Các sản phẩm lẻ trong giỏ được sao chép làm phần chọn ban đầu; combo và giỏ cá nhân vẫn được giữ nguyên. Chủ nhóm chốt và thanh toán toàn bộ đơn.</p>
             </div>
             <div class="cart25-team-controls">
               <select v-model.number="groupDuration" aria-label="Thời gian mở nhóm" :disabled="groupBusy">
