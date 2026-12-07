@@ -122,12 +122,12 @@ async function submit() {
   }
 }
 
-function fillDemo() {
-  email.value = "admin@dopmart.local";
-  password.value = "DopmartAdmin123!";
+async function fillDemo() {
+  email.value = "super_admin@demo.invalid";
+  password.value = "DemoPass123!";
   clearErrors();
   hideAlert();
-  showToast("FILLED // ADMIN_01 (CƯỜNG)");
+  showToast("FILLED // SUPER_ADMIN (DEMO)");
 }
 
 async function handleResetSubmit(e: Event) {
@@ -287,8 +287,8 @@ document.addEventListener("keydown", (e) => {
       <!-- Quick Fill Demo Credential Box -->
       <div class="demo-strip">
         <div class="demo-strip-info">
-          <b>TÀI KHOẢN DEMO // ADMIN_01 (CƯỜNG)</b>
-          <span>cuong.admin@dopmart.vn / dopmart123</span>
+          <b>TÀI KHOẢN DEMO // SUPER_ADMIN</b>
+          <span>super_admin@demo.invalid / DemoPass123!</span>
         </div>
         <button type="button" class="act-btn" @click="fillDemo">
           Điền nhanh
