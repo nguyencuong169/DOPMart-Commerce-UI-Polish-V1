@@ -71,7 +71,7 @@ export class CommerceController {
   const cart=await tx.cartItem.findMany({where:{customerId,...selection(b)},include:{product:true},orderBy:{productId:'asc'}});
   if(b?.productIds&&cart.length!==new Set(b.productIds).size)throw new ConflictException('Invalid cart selection');
   const managed=new Map<string,number>();
-  const lines:{productId:string;quantity:number;unitPrice:number;sourceComboId?:string}[]=[];
+  const lines:{productId:string;quantity:number;unitPrice:number;sourceComboId?:string;unitCostAtSale?:number|null}[]=[];
   for(const i of cart){
    const id=managedComboId(i.productId);
    if(id!==null){managed.set(id,(managed.get(id)??0)+i.quantity);continue;}
@@ -96,6 +96,7 @@ export class CommerceController {
   const stocks=await tx.inventory.findMany({where:{productId:{in:[...deductions.keys()]}}});
   const available=new Map(stocks.map(i=>[i.productId,i.quantity]));
   for(const [id,qty] of deductions)if(qty>(available.get(id)??0))throw new ConflictException('Insufficient stock');
+  const costRows=await tx.product.findMany({where:{id:{in:[...deductions.keys()]}},select:{id:true,costPrice:true,costKnown:true}});const costById=new Map(costRows.map(p=>[p.id,p.costKnown?p.costPrice:null]));for(const line of lines)line.unitCostAtSale=costById.get(line.productId)??null;
   return {cart,managed,lines,subtotal,deductions,snapshots};
  }
 
@@ -143,6 +144,7 @@ export class CommerceController {
   const stocks=await tx.inventory.findMany({where:{productId:{in:[...deductions.keys()]}}});
   const available=new Map(stocks.map(row=>[row.productId,row.quantity]));
   for(const [productId,quantity] of deductions)if(quantity>(available.get(productId)??0))throw new ConflictException('Insufficient stock');
+  const costRows=await tx.product.findMany({where:{id:{in:[...deductions.keys()]}},select:{id:true,costPrice:true,costKnown:true}});const costById=new Map(costRows.map(p=>[p.id,p.costKnown?p.costPrice:null]));for(const line of lines)line.unitCostAtSale=costById.get(line.productId)??null;
   return {items,managed,lines,snapshots,subtotal,deductions};
  }
  private async expireGroup(id:string){
