@@ -52,6 +52,7 @@ function selection(b: any) {
     throw new BadRequestException("Invalid product selection");
   return { productId: { in: [...new Set<string>(b.productIds)] } };
 }
+const activeGroupCheckouts = new Set<string>();
 const sales = ["SUPER_ADMIN", "STORE_MANAGER", "SALES_STAFF"];
 const managers = ["SUPER_ADMIN", "STORE_MANAGER", "PRODUCT_MANAGER"];
 function str(v: unknown, max = 254) {
@@ -425,7 +426,7 @@ export class CommerceController {
     const group = await this.db.groupOrder.findUnique({
       where: { id },
       include: {
-        order: { select: { id:true,status:true,total:true } },
+        order: { select: { id:true,status:true,total:true,subtotal:true,shippingFee:true,merchandiseDiscount:true,shippingDiscount:true } },
         owner: { select: { id: true, name: true } },
         members: {
           include: {
@@ -482,6 +483,7 @@ export class CommerceController {
     return {
       ...group,
       ownerCartSnapshot: undefined,
+      checkoutInProgress: group.status==="LOCKED" && activeGroupCheckouts.has(id),
       members,
       items,
       isOwner: group.ownerId === customerId,
@@ -914,6 +916,12 @@ export class CommerceController {
       phone = str(b?.phone, 30),
       recipient = str(b?.recipient, 200);
     if (b?.payment !== "cod") throw new BadRequestException("COD only");
+    const before=await this.db.groupOrder.findUnique({where:{id},select:{ownerId:true,status:true}});
+    if(!before)throw new NotFoundException();
+    if(before.ownerId!==customerId)throw new UnauthorizedException();
+    if(activeGroupCheckouts.has(id))throw new ConflictException("Checkout already in progress");
+    activeGroupCheckouts.add(id);
+    invalidateGroup(id);
     try {
       const result = await this.db.$transaction(
         async (tx) => {
@@ -1081,6 +1089,9 @@ export class CommerceController {
           throw new ConflictException("Group changed; retry");
       }
       throw e;
+    } finally {
+      activeGroupCheckouts.delete(id);
+      invalidateGroup(id);
     }
   }
   @Get("orders") async orders(@Headers("authorization") h?: string) {
