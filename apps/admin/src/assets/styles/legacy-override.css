@@ -359,9 +359,13 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 .pos-right-panel .pos-input[aria-invalid="true"],
 .pos-right-panel .pos-select[aria-invalid="true"],
 .pos-modal-box .pos-input[aria-invalid="true"],
+.pos-modal-box .pos-input.is-error,
 .pos-modal-box .pos-select[aria-invalid="true"],
+.pos-modal-box .pos-select.is-error,
 .pos-drawer-panel .pos-input[aria-invalid="true"],
-.pos-drawer-panel .pos-select[aria-invalid="true"] {
+.pos-drawer-panel .pos-input.is-error,
+.pos-drawer-panel .pos-select[aria-invalid="true"],
+.pos-drawer-panel .pos-select.is-error {
   border-color: var(--coral);
   box-shadow: 0 0 0 2px var(--coral-soft);
 }
@@ -435,8 +439,10 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
   .pos-route-frame .pos-admin-field textarea,
   .pos-right-panel .pos-input,
   .pos-right-panel .pos-select,
-  .pos-modal-sheet .pos-input,
-  .pos-modal-sheet .pos-select {
+  .pos-modal-box .pos-input,
+  .pos-modal-box .pos-select,
+  .pos-drawer-panel .pos-input,
+  .pos-drawer-panel .pos-select {
     transition: none;
   }
 }
