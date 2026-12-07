@@ -18,14 +18,18 @@ function text(v:unknown,max:number){if(typeof v!=='string'||v.length>max)throw n
   const from=parseDate(fromRaw),to=parseDate(toRaw),chartFrom=parseDate(chartFromRaw),chartTo=parseDate(chartToRaw);
   if(from>=to||chartFrom>=chartTo||to.getTime()-from.getTime()>366*86400000||chartTo.getTime()-chartFrom.getTime()>10*86400000)throw new BadRequestException('Invalid dashboard date range');
   const periodWhere={createdAt:{gte:from,lt:to}};
-  const [products,customers,orders,completedOrders,revenue,dailyCompletedOrders]=await Promise.all([
+  const [products,customers,orders,completedOrders,revenue,dailyCompletedOrders,completedOrderLines]=await Promise.all([
    this.db.product.count({where:{active:true}}),
    this.db.customer.count(),
    this.db.order.count({where:periodWhere}),
    this.db.order.count({where:{...periodWhere,status:'completed'}}),
    this.db.order.aggregate({where:{...periodWhere,status:'completed'},_sum:{total:true}}),
-   this.db.order.findMany({where:{status:'completed',createdAt:{gte:chartFrom,lt:chartTo}},select:{createdAt:true,total:true},orderBy:{createdAt:'asc'}})
+   this.db.order.findMany({where:{status:'completed',createdAt:{gte:chartFrom,lt:chartTo}},select:{createdAt:true,total:true},orderBy:{createdAt:'asc'}}),
+   this.db.orderItem.findMany({where:{order:{...periodWhere,status:'completed'}},select:{quantity:true,unitPrice:true,unitCostAtSale:true}})
   ]);
-  return {products,customers,orders,completedOrders,completedOrderRevenue:revenue._sum.total??0,dailyCompletedOrders};
+  const completedOrderCogs=completedOrderLines.reduce((sum,line)=>sum+(line.unitCostAtSale??0)*line.quantity,0);
+  const completedOrderCostComplete=completedOrderLines.every(line=>line.unitCostAtSale!==null);
+  const completedOrderGrossProfitBeforeVoucher=completedOrderCostComplete?completedOrderLines.reduce((sum,line)=>sum+(line.unitPrice-line.unitCostAtSale!)*line.quantity,0):null;
+  return {products,customers,orders,completedOrders,completedOrderRevenue:revenue._sum.total??0,completedOrderCogs,completedOrderCostComplete,completedOrderGrossProfitBeforeVoucher,dailyCompletedOrders};
  }
 }
