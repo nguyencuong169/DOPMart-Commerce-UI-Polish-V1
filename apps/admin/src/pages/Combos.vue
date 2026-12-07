@@ -623,27 +623,32 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
 </style>
 
 
-/* Combo list owns the remaining viewport height; only its data area scrolls. */
+<style scoped>
+/* The combo route uses the remaining viewport height; only the list data scrolls. */
 :global(.pos-content:has(.pos-combos-workspace)) {
   min-height: 0;
   overflow: hidden;
-  padding-bottom: 20px;
 }
 :global(.pos-content:has(.pos-combos-workspace) .pos-route-frame) {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
   min-height: 0;
+  width: 100%;
   overflow: hidden;
 }
 .pos-combos-workspace {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
   min-height: 0;
   overflow: hidden;
 }
 .pos-combo-list {
-  flex: 1 1 auto;
-  min-height: 0;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-height: 0;
   overflow: hidden;
 }
 .pos-combo-list > .pos-table-wrap {
@@ -668,7 +673,13 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.pos-combo-list > .table-foot-summary {
+  flex: 0 0 auto;
+}
 @media (max-width: 860px) {
-  :global(.pos-content:has(.pos-combos-workspace)) { padding-bottom: 0; }
+  :global(.pos-content:has(.pos-combos-workspace)) {
+    padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 18px);
+  }
   .pos-combo-list > .mobile-cards-list { padding-bottom: 8px; }
 }
+</style>
