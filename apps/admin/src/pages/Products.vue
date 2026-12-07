@@ -2029,11 +2029,12 @@ tbody tr:hover td {
   .pos-products-page #catalogSection .mobile-prod-list { overflow-y: auto; }
 }
 
-.product-page-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;flex:0 0 auto}
-.product-page-actions .act-btn{min-height:40px}
-.product-page-actions .product-add-action{background:var(--neon);border-color:var(--neon);color:#07110a}
-.product-page-actions .product-add-action:hover{background:#6ee79b;border-color:#6ee79b;color:#07110a}
-@media(max-width:600px){.product-page-actions{display:grid;grid-template-columns:1fr 1fr}.product-page-actions .act-btn:first-child{grid-column:1/-1}.product-page-actions .act-btn{width:100%;justify-content:center}}
+:global(.pos-header-actions .product-header-import){background:var(--surface-pill);border:1.5px dashed var(--line-bright);color:var(--text-ink)}
+:global(.pos-header-actions .product-header-import:hover){border-color:var(--neon);color:var(--neon)}
+:global(.pos-header-actions .product-header-add){background:var(--neon);border-color:var(--neon);color:#07110a}
+:global(.pos-header-actions .product-header-add:hover){background:#6ee79b;border-color:#6ee79b;color:#07110a}
+@media(max-width:860px){.pos-products-page{gap:12px}:global(.pos-topbar-right){min-width:0}:global(.pos-header-actions){justify-content:flex-end;gap:6px;flex-wrap:wrap}}
+@media(max-width:600px){:global(.pos-header-actions .product-header-import),:global(.pos-header-actions .product-header-add){min-height:38px;padding:7px 9px}}
 .csv-import-backdrop{position:fixed;inset:0;z-index:var(--z-overlay);display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,6,9,.76)}
 .csv-import-panel{display:flex;flex-direction:column;gap:14px;width:min(1180px,96vw);max-height:90vh;min-height:0;padding:18px;background:var(--surface-pos);border:1px solid var(--line-bright);border-radius:var(--radius-lg);box-shadow:var(--component-drawer-shadow);color:var(--text-ink)}
 .csv-import-head,.csv-import-foot,.csv-import-tools,.csv-import-counts{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
