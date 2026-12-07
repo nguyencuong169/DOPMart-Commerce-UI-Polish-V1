@@ -116,6 +116,8 @@ export function downloadProductImportTemplate(categories: TemplateCategory[]) {
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = "dopmart-product-import-template.xlsx";
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
