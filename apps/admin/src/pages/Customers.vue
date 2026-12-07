@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { watchEffect } from "vue";
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed, onMounted, onUnmounted, inject, type Ref } from "vue";
 import { adminRequest } from "../auth";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
@@ -18,7 +18,7 @@ type Customer = {
 };
 
 const rows = ref<Customer[]>([]);
-const q = ref("");
+const q = inject<Ref<string>>("adminHeaderSearch", ref(""));
 const error = ref("");
 const busy = ref(false);
 const activeTier = ref<"all" | "vip" | "reg" | "new">("all");
