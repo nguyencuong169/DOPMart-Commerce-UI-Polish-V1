@@ -68,6 +68,14 @@ export async function adminRequest<T>(path: string, method = 'GET', body?: unkno
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
-  if (!r.ok) throw Error('API: ' + r.status);
+  if (!r.ok) {
+    let message = 'API: ' + r.status;
+    try {
+      const payload = await r.json();
+      const detail = Array.isArray(payload?.message) ? payload.message.join(', ') : payload?.message;
+      if (typeof detail === 'string' && detail.trim()) message = detail;
+    } catch { /* keep status fallback */ }
+    throw Error(message);
+  }
   return r.json() as Promise<T>;
 }
