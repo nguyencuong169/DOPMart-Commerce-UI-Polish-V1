@@ -13,6 +13,6 @@ const items=[{to:'/',label:'Trang chủ',icon:Home,names:['storefront']},{to:'/p
 
 <style scoped>
 .bnav-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center}
-.bnav-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border-radius:50%;background:#b92c32;color:#fff;box-sizing:content-box}
-.bnav-account-icon.is-signed-in{color:#b92c32}
+.bnav-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border-radius:50%;background:var(--commerce-action);color:var(--commerce-paper);box-sizing:content-box}
+.bnav-account-icon.is-signed-in{color:var(--commerce-action)}
 </style>
