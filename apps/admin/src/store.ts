@@ -176,11 +176,13 @@ export const useAdmin = defineStore("admin", () => {
       exists ? "PATCH" : "POST",
       exists ? { ...payload, imageData: p.imageData ?? null } : { ...payload, initialStock: stock, imageData: p.imageData ?? null },
     );
-    await load();
+    try { await load(); return { refreshFailed: false }; }
+    catch { return { refreshFailed: true }; }
   }
   async function remove(id: string) {
     await adminRequest("/products/" + encodeURIComponent(id), "DELETE");
-    await load();
+    try { await load(); return { refreshFailed: false }; }
+    catch { return { refreshFailed: true }; }
   }
   async function adjust(id: string, delta: number, reason: string) {
     await adminRequest(
@@ -188,7 +190,8 @@ export const useAdmin = defineStore("admin", () => {
       "POST",
       { delta, reason },
     );
-    await load();
+    try { await load(); return { refreshFailed: false }; }
+    catch { return { refreshFailed: true }; }
   }
   return {
     products,
