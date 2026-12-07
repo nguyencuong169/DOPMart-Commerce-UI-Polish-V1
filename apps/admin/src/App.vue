@@ -2,6 +2,8 @@
 import PosToast from './components/common/PosToast.vue';
 import { useRoute } from 'vue-router';
 import { computed, provide, ref, watch } from 'vue';
+import { staff } from './auth';
+import { canVisit } from './router';
 import { provideHeaderRoot } from './composables/useHeaderActions';
 import AdminShell from './components/common/AdminShell.vue';
 
@@ -30,7 +32,7 @@ const pageSubtitle = computed(() => {
   return subtitles[route.path] || '';
 });
 
-const navItems = [
+const allNavItems = [
   { key: '/', label: 'Tổng quan', to: '/' },
   { key: '/products', label: 'Sản phẩm & Kho', to: '/products' },
   { key: '/combos', label: 'Combo', to: '/combos' },
@@ -39,8 +41,27 @@ const navItems = [
   { key: '/categories', label: 'Danh mục', to: '/categories' },
   { key: '/inventory', label: 'Tồn kho', to: '/inventory' },
   { key: '/promotions', label: 'Khuyến mãi', to: '/promotions' },
+  { key: '/receipts', label: 'Phiếu nhập kho', to: '/receipts' },
+  { key: '/content', label: 'Nội dung', to: '/content' },
   { key: '/reports', label: 'Báo cáo', to: '/reports' },
+  { key: '/staff', label: 'Nhân viên', to: '/staff' },
 ];
+
+const navItems = computed(() => allNavItems.filter(item => canVisit(item.to)));
+const searchPlaceholders: Record<string, string> = {
+  '/products': 'Tìm mã SKU, tên sản phẩm hoặc thương hiệu…',
+  '/combos': 'Tìm mã hoặc tên Combo…',
+  '/orders': 'Tìm mã đơn, khách hàng hoặc sản phẩm…',
+  '/customers': 'Tìm tên, số điện thoại hoặc email khách hàng…',
+  '/promotions': 'Tìm mã hoặc tên khuyến mãi, Combo…',
+};
+const searchPlaceholder = computed(() => searchPlaceholders[route.path] || '');
+const cashierName = computed(() => staff.value?.name || staff.value?.email || 'Tài khoản');
+const cashierRole = computed(() => {
+  const roles: Record<string, string> = { SUPER_ADMIN: 'Quản trị hệ thống', STORE_MANAGER: 'Quản lý cửa hàng', PRODUCT_MANAGER: 'Quản lý sản phẩm', WAREHOUSE_STAFF: 'Nhân viên kho', SALES_STAFF: 'Nhân viên bán hàng', STAFF: 'Nhân viên' };
+  return roles[staff.value?.role || ''] || 'Chưa xác định vai trò';
+});
+const currentDate = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(new Date());
 </script>
 
 <template>
@@ -54,17 +75,16 @@ const navItems = [
     :nav-items="navItems"
     :search-value="globalSearch"
     @update:search-value="updateGlobalSearch"
-    :search-placeholder="route.path === '/combos' ? 'Tìm mã hoặc tên Combo…' : 'Tìm mã #DM, khách hàng, sản phẩm & tồn kho…'"
-    terminal-code="POS_01 // 80MM"
-    cashier-name="Cường"
-    cashier-role="ADMIN_01"
+     :search-placeholder="searchPlaceholder"
+    terminal-code="ADMIN CONSOLE"
+    :cashier-name="cashierName"
+    :cashier-role="cashierRole"
     :page-title="String(route.meta?.title || '')"
     :page-subtitle="pageSubtitle"
   >
     <template #topbar-actions>
       <span class="pos-status-chip">
-        <span class="pos-status-dot"></span>
-        POS ONLINE • 02/12/2026
+        {{ currentDate }}
       </span>
     </template>
     <div class="pos-route-frame">
