@@ -396,6 +396,8 @@ onMounted(async () => {
 </script>
 
 <template>
+  <div class="pos-products-page">
+
     <PosSkeleton v-if="loading" :lines="3" :blocks="1" class="pos-fade" />
     <PosError v-if="error && !loading" :message="error" tone="coral" class="pos-fade" />
 
@@ -1029,6 +1031,7 @@ onMounted(async () => {
   <!-- TOAST -->
   <div class="pos-toast" :class="{ show: toastShow }">
     <span v-if="toastMsg" class="mono">{{ toastMsg }}</span>
+  </div>
   </div>
 </template>
 
@@ -1899,5 +1902,33 @@ tbody tr:hover td {
     transition-duration: 0.08s !important;
     transition-delay: 0s !important;
   }
+}
+
+/* Fill the remaining admin viewport; catalog rows scroll inside the panel. */
+.pos-products-page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.pos-products-page #catalogSection {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.pos-products-page #catalogSection .table-wrap,
+.pos-products-page #catalogSection .mobile-prod-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 860px) {
+  .pos-products-page #catalogSection .mobile-prod-list { overflow-y: auto; }
 }
 </style>
