@@ -32,3 +32,9 @@ test('daily windows follow Vietnam local time, including overnight windows',()=>
  assert.equal(comboAvailable(c,new Date('2026-12-06T12:00:00Z')),0);
  assert.equal(comboAvailable({...c,dailyHours:'22:00 – 06:00'},new Date('2026-12-06T19:00:00Z')),3);
 });
+
+test('published combo price remains authoritative after component price changes',()=>{
+ const c=make();c.items=c.items.map(i=>({...i,discountPct:10}));c.items[0].product.price=19000;
+ const lines=comboOrderLines(c,2,now);
+ assert.equal(lines.reduce((sum,l)=>sum+l.quantity*l.unitPrice,0),c.comboPrice*2);
+});
