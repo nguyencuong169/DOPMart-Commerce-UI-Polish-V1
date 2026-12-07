@@ -510,43 +510,25 @@ body,
   font-weight: 800;
 }
 
-/* ── Buttons ── */
-.pos-btn {
-  height: 36px;
-  padding: 0 13px;
-  border-radius: 8px;
-  border: 1.5px dashed var(--line-bright);
-  background: var(--surface-elev);
-  color: var(--text-ink);
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease;
-}
-
-.pos-btn:hover {
-  border-color: var(--line-neon-border);
-  transform: translateY(-1px);
-}
-
-.pos-btn--neon {
-  background: var(--neon);
-  color: #07100A;
-  border-style: solid;
-  border-color: var(--neon);
-  font-weight: 800;
-}
-
-.pos-btn--neon:hover {
-  background: #6EE79B;
-  border-color: #6EE79B;
-}
+/* ── Canonical Admin buttons ── */
+.pos-btn,.pos-shell-action{min-height:36px;padding:0 13px;border:1.5px dashed var(--line-bright);border-radius:8px;background:var(--surface-elev);color:var(--text-ink);font-family:var(--font-sans);font-size:var(--fs-xs);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer;transition:transform var(--duration-fast) ease,border-color var(--duration-normal) ease,background-color var(--duration-normal) ease,color var(--duration-normal) ease}
+.pos-btn:not(:disabled):hover,.pos-shell-action:not(:disabled):hover{border-color:var(--line-neon-hover);color:var(--neon);transform:translateY(-1px)}
+.pos-btn--primary,.pos-btn--neon,.pos-shell-action.pos-action-primary,.act-btn--primary,.act-btn--go{background:var(--neon);color:#07110A;border:1.5px solid var(--neon);font-weight:800}
+.pos-btn--primary:hover:not(:disabled),.pos-btn--neon:hover:not(:disabled),.pos-shell-action.pos-action-primary:hover:not(:disabled),.act-btn--primary:hover:not(:disabled),.act-btn--go:hover:not(:disabled){background:#6EE79B;border-color:#6EE79B;color:#07110A}
+.pos-btn--amber,.act-btn--amber{background:var(--amber-soft);color:var(--amber);border:1.5px solid var(--line-amber-border)}
+.pos-btn--amber:hover:not(:disabled),.act-btn--amber:hover:not(:disabled){background:var(--amber);border-color:var(--amber);color:#17130A}
+.pos-btn--coral,.act-btn--coral,.act-btn--danger{background:var(--coral-soft);color:var(--coral);border:1.5px solid var(--line-coral-border)}
+.pos-btn--coral:hover:not(:disabled),.act-btn--coral:hover:not(:disabled),.act-btn--danger:hover:not(:disabled){background:var(--coral);border-color:var(--coral);color:#160806}
+.pos-btn--sky,.act-btn--sky{background:var(--sky-soft);color:var(--sky);border:1.5px solid var(--line-sky-border)}
+.pos-btn--sky:hover:not(:disabled),.act-btn--sky:hover:not(:disabled){background:var(--sky);border-color:var(--sky);color:#07110A}
+.pos-btn--ghost{background:transparent;color:var(--text-sub)}
+.pos-btn--ghost:hover:not(:disabled){background:var(--surface-elev)}
+.pos-btn:disabled,.pos-shell-action:disabled,.act-btn:disabled{opacity:.48;cursor:not-allowed;transform:none}
+.pos-btn:focus-visible,.pos-shell-action:focus-visible,.act-btn:focus-visible,.pos-close-x:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.act-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.act-btn{min-height:30px;padding:4px 10px;border:1.5px dashed var(--line-bright);border-radius:7px;background:var(--surface-pill);color:var(--text-ink);font-family:var(--font-mono);font-size:var(--fs-2xs);font-weight:800;cursor:pointer;white-space:nowrap;transition:transform var(--duration-fast) ease,border-color var(--duration-normal) ease,background-color var(--duration-normal) ease,color var(--duration-normal) ease}
+.act-btn:hover:not(:disabled){border-color:var(--line-neon-hover);color:var(--neon)}
+@media(max-width:640px){.pos-btn,.pos-shell-action{min-height:44px}.act-btn{min-height:40px;padding-inline:11px}}
 
 /* ── Alert bar ── */
 .pos-alert-bar {
@@ -753,37 +735,7 @@ body,
   background: rgba(74, 222, 128, 0.04);
 }
 
-/* ── Action buttons ── */
-.act-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.act-btn {
-  padding: 5px 10px;
-  border-radius: 7px;
-  border: 1.5px dashed var(--line-bright);
-  background: var(--surface-pill);
-  color: var(--text-ink);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.act-btn:hover {
-  border-color: var(--line-neon-border);
-  color: var(--neon);
-}
-
-.act-btn--go {
-  background: var(--neon);
-  color: #07100A;
-  border-style: solid;
-  border-color: var(--neon);
-}
+/* ── Action button styles are centralized above ── */
 
 /* ── Table foot summary ── */
 .table-foot-summary {
