@@ -140,7 +140,7 @@ function count(id: string) {
             </button>
           </div>
         </aside>
-        <div class="catalog-main">
+        <div class="catalog-main catalog-compact">
             <div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
               <p class="catalog29-kicker">DOP MART · CỬA HÀNG</p>
               <h1>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)?.name || 'Tất cả sản phẩm')) }}</h1>
@@ -177,14 +177,14 @@ function count(id: string) {
               <button :class="{'catalog213-hidden-reset':!activeFilterCount}" :disabled="!activeFilterCount" class="inline-link catalog-reset-filters" @click="clearExtraFilters">Xóa bộ lọc</button>
               <button type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} sản phẩm</button>
             </div>
-          <div class="catalog213-filter-slot"><div v-if="activeChips.length" class="catalog29-active" aria-label="Bộ lọc đang áp dụng">
+          <div v-if="activeChips.length" class="catalog213-filter-slot"><div v-if="activeChips.length" class="catalog29-active" aria-label="Bộ lọc đang áp dụng">
             <span class="catalog29-active-label">Đang lọc</span>
             <button v-for="chip in activeChips" :key="chip.key" type="button" class="catalog29-chip" :aria-label="'Bỏ lọc '+chip.label" @click="navigate(chip.reset)"><span>{{chip.label}}</span><X :size="14" aria-hidden="true"/></button>
             <button type="button" class="catalog29-clear" @click="clearFilters">Xóa tất cả</button>
           </div>
-          <p v-else class="catalog213-filter-idle">Đang xem toàn bộ sản phẩm</p>
+          
           </div>
-          <div class="catalog29-basket commerce219-basket" :data-empty="!cartCount" aria-label="Giỏ hàng hiện tại">
+          <div v-if="cartCount" class="catalog29-basket commerce219-basket" :data-empty="!cartCount" aria-label="Giỏ hàng hiện tại">
             <span class="catalog29-basket-icon"><ShoppingCart :size="20" aria-hidden="true"/></span>
             <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount ? cartCount+' món trong giỏ' : 'Giỏ hàng của bạn'}}</strong><span>{{!cartCount?'Chưa có sản phẩm':!basket.reviewRequired?'Tạm tính '+formatMoney(basket.subtotal):'Xem giỏ để kiểm tra số lượng và giá'}}</span></div>
             <RouterLink class="catalog29-basket-link" to="/cart">Xem giỏ <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
