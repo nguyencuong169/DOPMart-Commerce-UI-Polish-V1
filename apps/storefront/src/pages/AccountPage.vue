@@ -45,6 +45,7 @@ import {
 } from "../stores/catalog";
 import { validateDelivery } from "../utils/checkoutValidation";
 import { formatMoney } from "../utils/formatMoney";
+import { createId } from "../utils/createId";
 import type { Address } from "../types";
 import ProductGrid from "../components/ProductGrid.vue";
 import { discovery, clearViewed, clearDiscovery } from "../stores/discovery";
@@ -341,7 +342,7 @@ async function saveAddress() {
       if (existing) Object.assign(existing, fields);
       else
         auth.addresses.push({
-          id: crypto.randomUUID(),
+          id: createId(),
           ...fields,
           type: "home",
           isDefault: !auth.addresses.length,
