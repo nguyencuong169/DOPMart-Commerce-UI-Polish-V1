@@ -28,6 +28,7 @@ const { showToast } = useToast();
 const combos = computed(() => s.combos);
 const comboError = computed(() => s.comboError);
 const comboCount = computed(() => combos.value.length);
+function comboStatusLabel(c: {isActive:boolean;status:string;availableSets:number;availabilityReason?:string}) { return !c.isActive||c.status==='paused'?'Tạm ngừng':c.availabilityReason==='scheduled'?'Theo khung giờ':c.availabilityReason==='invalid'?'Cấu hình không khả dụng':c.availabilityReason==='limit'?'Hết suất giới hạn':c.availableSets>0?'Còn hàng':'Thiếu tồn kho thành phần'; }
 const comboSets = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.availableSets ?? 0), 0));
 const comboSavings = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.totalDiscount ?? 0), 0));
 
@@ -276,7 +277,7 @@ onUnmounted(clearHeaderActions);
               <td class="mono" style="font-size:var(--fs-2xs);color:var(--text-sub);">{{ formatTimeRange(c) }}</td>
               <td class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.availableSets }} suất</td>
               <td>
-                <PosStatusTag :label="!c.isActive||c.status==='paused' ? 'Tạm ngừng' : c.availableSets>0 ? 'Còn hàng' : 'Hết hàng'" :tone="c.isActive&&c.status==='active'&&c.availableSets>0 ? 'neon' : 'coral'" />
+                <PosStatusTag :label="comboStatusLabel(c)" :tone="c.availableSets>0 ? 'neon' : c.availabilityReason==='scheduled' ? 'amber' : 'coral'" />
               </td>
               <td>
                 <div class="act-group">
@@ -308,7 +309,7 @@ onUnmounted(clearHeaderActions);
         <div v-for="c in filteredCombos" :key="c.id" class="m-order-card">
           <div class="m-order-top">
             <span class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.code }} • {{ c.name }}</span>
-            <PosStatusTag :label="!c.isActive||c.status==='paused' ? 'Tạm ngừng' : c.availableSets>0 ? 'Còn hàng' : 'Hết hàng'" :tone="c.isActive&&c.status==='active'&&c.availableSets>0 ? 'neon' : 'coral'" size="sm" />
+            <PosStatusTag :label="comboStatusLabel(c)" :tone="c.availableSets>0 ? 'neon' : c.availabilityReason==='scheduled' ? 'amber' : 'coral'" size="sm" />
           </div>
           <div style="font-size:var(--fs-xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).length }} SKU • {{ money(c.comboPrice) }}</div>
           <div class="m-order-foot">
@@ -416,7 +417,7 @@ onUnmounted(clearHeaderActions);
             <span>Tiết kiệm/gói</span><b class="mono">{{ money(selectedCombo.totalDiscount ?? 0) }}</b>
           </div>
           <div class="pos-modal-kv">
-            <span>Giới hạn suất</span><b class="mono">{{ selectedCombo.quantityLimit }} gói</b>
+            <span>Giới hạn suất</span><b class="mono">{{ selectedCombo.quantityLimit > 0 ? selectedCombo.quantityLimit + ' gói' : 'Không giới hạn' }}</b>
           </div>
           <div class="pos-modal-kv">
             <span>Đã bán</span><b class="mono">{{ selectedCombo.quantitySold }} gói</b>
