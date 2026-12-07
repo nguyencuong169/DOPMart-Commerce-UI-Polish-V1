@@ -294,7 +294,7 @@ onUnmounted(clearHeaderActions);
           <div style="font-size:var(--fs-xs);color:var(--text-dim);">Tạo gói Combo đầu tiên từ danh mục sản phẩm.</div>
           <div class="m-order-foot">
             <span class="mono" style="font-weight:800;color:var(--neon);">0 suất</span>
-            <button type="button" class="act-btn act-btn--go" @click="openDetail(emptyCombo)">+ Tạo Combo</button>
+            
           </div>
         </div>
       </div>
