@@ -90,6 +90,8 @@ export const useAdmin = defineStore("admin", () => {
       products.value = p.map((x) => ({
         ...x,
         stock: x.inventory?.quantity ?? 0,
+        costPrice: x.costPrice ?? 0,
+        costKnown: x.costKnown ?? false,
         sku: x.id,
         selling: x.active,
         target: x.target > 0 ? x.target : 10,
