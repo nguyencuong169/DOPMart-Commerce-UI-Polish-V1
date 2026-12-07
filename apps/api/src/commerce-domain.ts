@@ -7,18 +7,30 @@ export function quote(subtotal:number,p:{kind:string;value:number;minimum:number
 export function transition(from:string,to:string){return ({pending:['confirmed','cancelled'],confirmed:['shipping','cancelled'],shipping:['completed']} as Record<string,string[]>)[from]?.includes(to)??false;}
 
 
-/** Return only owner-cart rows that are unchanged since they were copied into a group. */
-export function groupOwnerCartCleanupIds(snapshot:unknown,currentCart:{productId:string;quantity:number}[]){
- if(!Array.isArray(snapshot)||!currentCart.length)return [];
+/** Subtract only the owner's copied-and-purchased quantity, and only if their personal cart line was not edited since group creation. */
+export function groupOwnerCartCleanupPlan(
+ snapshot:unknown,
+ currentCart:{productId:string;quantity:number}[],
+ ownerGroupItems:{productId:string;quantity:number}[],
+){
+ if(!Array.isArray(snapshot)||!currentCart.length||!ownerGroupItems.length)return [];
  const current=new Map(currentCart.map(item=>[item.productId,item.quantity]));
- const ids:string[]=[];
+ const purchased=new Map<string,number>();
+ for(const item of ownerGroupItems){
+  if(typeof item.productId==='string'&&item.productId&&Number.isSafeInteger(item.quantity)&&item.quantity>0)
+   purchased.set(item.productId,(purchased.get(item.productId)??0)+item.quantity);
+ }
+ const changes:{productId:string;remainingQuantity:number}[]=[];
  for(const entry of snapshot){
   if(!entry||typeof entry!=='object')continue;
-  const row=entry as {productId?:unknown;quantity?:unknown};
-  if(typeof row.productId!=='string'||!row.productId||!Number.isSafeInteger(row.quantity)||Number(row.quantity)<1)continue;
-  if(current.get(row.productId)===row.quantity)ids.push(row.productId);
+  const row=entry as {productId?:unknown;quantity?:unknown;copiedQuantity?:unknown};
+  if(typeof row.productId!=='string'||!row.productId||!Number.isSafeInteger(row.quantity)||Number(row.quantity)<1||!Number.isSafeInteger(row.copiedQuantity)||Number(row.copiedQuantity)<1)continue;
+  if(current.get(row.productId)!==row.quantity)continue;
+  const bought=Math.min(Number(row.copiedQuantity),purchased.get(row.productId)??0);
+  if(bought<=0)continue;
+  changes.push({productId:row.productId,remainingQuantity:Math.max(0,row.quantity-bought)});
  }
- return [...new Set(ids)];
+ return [...new Map(changes.map(change=>[change.productId,change])).values()];
 }
 
 export function groupIsOpen(status:string,expiresAt:Date,now=new Date()){
