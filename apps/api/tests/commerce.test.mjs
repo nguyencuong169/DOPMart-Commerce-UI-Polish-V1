@@ -16,7 +16,6 @@ assert.throws(() => quote(100000, { ...p, minimum: 200000 }));
 assert.equal(transition("pending", "cancelled"), true);
 assert.equal(transition("cancelled", "cancelled"), false);
 assert.equal(transition("shipping", "cancelled"), false);
-console.log("8 assertions passed");
 
 const originalCart = [
   { productId: "unchanged", quantity: 2 },
@@ -39,7 +38,6 @@ assert.deepEqual(
 );
 assert.deepEqual(groupOwnerCartCleanupIds(null, originalCart), []);
 assert.deepEqual(groupOwnerCartCleanupIds([{ productId: "unchanged", quantity: 2 }], []), []);
-console.log("11 assertions passed");
 
 const now = new Date("2026-12-07T08:00:00.000Z");
 const expiresLater = new Date("2026-12-07T08:30:00.000Z");
