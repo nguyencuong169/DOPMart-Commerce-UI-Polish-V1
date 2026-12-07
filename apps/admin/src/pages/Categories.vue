@@ -34,6 +34,21 @@ function isMissingCategoryError(e: unknown) {
 }
 async function save() {
   if (busy.value) return;
+  const normalizedId = id.value.trim().toLowerCase();
+  const normalizedName = name.value.trim();
+  const normalizedIcon = icon.value.trim();
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedId)) {
+    error.value = 'Mã danh mục chỉ gồm chữ thường không dấu, số và dấu gạch ngang.';
+    return;
+  }
+  if (!normalizedName || normalizedName.length > 100) {
+    error.value = 'Tên danh mục không được để trống và tối đa 100 ký tự.';
+    return;
+  }
+  if (!Number.isSafeInteger(sortOrder.value) || sortOrder.value < 0 || sortOrder.value > 100000) {
+    error.value = 'Thứ tự hiển thị phải là số nguyên từ 0 đến 100.000.';
+    return;
+  }
   busy.value = true;
   error.value = '';
   try {
@@ -41,9 +56,9 @@ async function save() {
       '/categories' + (editing.value ? '/' + encodeURIComponent(id.value) : ''),
       editing.value ? 'PATCH' : 'POST',
       {
-        id: id.value,
-        name: name.value,
-        icon: icon.value,
+        id: normalizedId,
+        name: normalizedName,
+        icon: normalizedIcon,
         sortOrder: sortOrder.value,
       },
     );
@@ -102,6 +117,8 @@ async function remove(key: string) {
   }
 }
 function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: number }) {
+  if (busy.value) return;
+  error.value = '';
   id.value = c.id;
   name.value = c.name;
   icon.value = c.icon ?? '';
@@ -112,7 +129,7 @@ const shellActions=provideHeaderActions();
 watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void refreshCategories();}}]));
 </script>
 <template>
-  <div class="pos-workspace pos-simple-page pos-categories-page">
+  <div class="pos-workspace pos-simple-page pos-categories-page" :aria-busy="busy">
 
     <PosError :message="error" tone="coral" />
     <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
@@ -120,7 +137,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
     <section v-if="!busy" class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
-          <h2>[TAO_HOAC_CAP_NHAT_DANH_MUC]</h2>
+          <h2>{{ editing ? 'Cập nhật danh mục' : 'Tạo danh mục mới' }}</h2>
           <p>Thông tin danh mục được quản lý và đồng bộ qua API</p>
         </div>
         <span class="tag-pos tag-pos--neon">{{ editing ? 'ĐANG CHỈNH SỬA' : 'DANH MỤC MỚI' }}</span>
@@ -128,23 +145,23 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
       <form class="pos-admin-form pos-admin-form--categories" @submit.prevent="save">
         <label class="pos-admin-field">
           <span>Mã danh mục</span>
-          <input v-model="id" :readonly="editing" required placeholder="Ví dụ: snacks" />
+          <input v-model="id" :readonly="editing" :disabled="busy" required maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="Ví dụ: snacks" />
         </label>
         <label class="pos-admin-field">
           <span>Tên danh mục</span>
-          <input v-model="name" required placeholder="Tên hiển thị" />
+          <input v-model="name" :disabled="busy" required maxlength="100" placeholder="Tên hiển thị" />
         </label>
         <label class="pos-admin-field">
           <span>Icon</span>
-          <input v-model="icon" maxlength="100" placeholder="Emoji hoặc mã icon" />
+          <input v-model="icon" :disabled="busy" maxlength="100" placeholder="Emoji hoặc mã icon" />
         </label>
         <label class="pos-admin-field">
           <span>Thứ tự hiển thị</span>
-          <input v-model.number="sortOrder" type="number" min="0" max="100000" required />
+          <input v-model.number="sortOrder" :disabled="busy" type="number" min="0" max="100000" step="1" required />
         </label>
         <div class="pos-admin-form-actions">
           <button type="submit" class="pos-btn pos-btn--neon" :disabled="busy">Lưu danh mục</button>
-          <button type="button" class="pos-btn" @click="resetForm">Hủy</button>
+          <button type="button" class="pos-btn" :disabled="busy" @click="resetForm">Hủy</button>
         </div>
       </form>
     </section>
@@ -152,7 +169,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
     <section v-if="!busy" class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
-          <h2>[DANH_SACH_DANH_MUC]</h2>
+          <h2>Danh sách danh mục</h2>
           <p>Danh mục đang được sử dụng trong catalog sản phẩm</p>
         </div>
         <div class="act-group"><span class="tag-pos tag-pos--sky">{{ s.categories.length }} MỤC</span></div>
@@ -176,8 +193,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
               <td class="mono">{{ s.products.filter((p) => p.category === c.id).length }}</td>
               <td>
                 <div class="act-group">
-                  <button type="button" class="act-btn act-btn--primary" @click="startEdit(c)">Sửa</button>
-                  <button type="button" class="act-btn act-btn--coral" @click="remove(c.id)">Xóa</button>
+                  <button type="button" class="act-btn act-btn--primary" :disabled="busy" @click="startEdit(c)">Sửa</button>
+                  <button type="button" class="act-btn act-btn--coral" :disabled="busy" @click="remove(c.id)">Xóa</button>
                 </div>
               </td>
             </tr>
