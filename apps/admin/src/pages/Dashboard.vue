@@ -1383,35 +1383,6 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   border-radius: 3px;
 }
 
-.act-btn {
-  padding: 5px 10px;
-  border-radius: 7px;
-  border: 1.5px dashed var(--line-bright);
-  background: var(--surface-pill);
-  color: var(--text-ink);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    border-color 0.14s ease,
-    background-color 0.14s ease,
-    color 0.14s ease;
-}
-
-.act-btn:hover {
-  border-color: var(--neon);
-  color: var(--neon);
-}
-
-.act-btn--go {
-  background: var(--neon);
-  color: #07100a;
-  border-style: solid;
-  border-color: var(--neon);
-}
-
 .pos-admin-pill {
   display: flex;
   align-items: center;
