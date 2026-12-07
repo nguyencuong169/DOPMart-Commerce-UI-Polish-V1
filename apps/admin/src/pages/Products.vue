@@ -7,6 +7,7 @@ import { useAdmin } from "../store";
 import { money } from "../domain";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
+import PosModalSheet from "../components/common/PosModalSheet.vue";
 import PosSelect from "../components/common/PosSelect.vue";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
@@ -73,6 +74,39 @@ const csvModalOpen = ref(false);
 const csvFile = ref<File | null>(null);
 const csvPreview = ref<any[]>([]);
 
+const imageInput = ref<HTMLInputElement | null>(null);
+const imageBusy = ref(false);
+const imageName = ref("");
+const confirmOpen = ref(false);
+const confirmTitle = ref("");
+const confirmMessage = ref("");
+let resolveConfirm: ((value: boolean) => void) | undefined;
+function askConfirm(title: string, message: string): Promise<boolean> {
+  if (resolveConfirm) return Promise.resolve(false);
+  confirmTitle.value = title; confirmMessage.value = message; confirmOpen.value = true;
+  return new Promise(resolve => { resolveConfirm = resolve; });
+}
+function finishConfirm(value: boolean) { confirmOpen.value = false; const resolve = resolveConfirm; resolveConfirm = undefined; resolve?.(value); }
+async function chooseImage(event: Event) {
+  const input = event.target as HTMLInputElement; const file = input.files?.[0]; const current = draft.value;
+  input.value = ""; if (!file || !current || imageBusy.value) return;
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 10000000) { error.value = "Chọn ảnh JPG, PNG hoặc WebP dưới 10 MB."; return; }
+  imageBusy.value = true; error.value = "";
+  try {
+    const bitmap = await createImageBitmap(file);
+    try {
+      const canvas = document.createElement("canvas"); const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext("2d"); if (!ctx) throw Error("Không thể xử lý ảnh");
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      let data = canvas.toDataURL("image/webp", .8);
+      for (const quality of [.65,.5,.35,.2]) { if (data.length <= 80000) break; data = canvas.toDataURL("image/webp", quality); }
+      if (data.length > 80000) throw Error("Ảnh quá lớn sau khi nén");
+      if (draft.value === current) { current.imageData = data; imageName.value = file.name; }
+    } finally { bitmap.close(); }
+  } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
+}
+function clearImage() { if (draft.value) draft.value.imageData = undefined; imageName.value = ""; }
 const error = ref("");
 const loading = ref(false);
 
@@ -90,7 +124,7 @@ const navItems = computed<NavItemConfig[]>(() => [
 ]);
 
 const kpiLowVal = computed(
-  () => catalog.products.filter((p) => p.active && p.stock < 10 && p.stock > 0).length,
+  () => catalog.products.filter((p) => p.active && p.stock < p.target && p.stock > 0).length,
 );
 const kpiOutVal = computed(
   () => catalog.products.filter((p) => p.active && p.stock === 0).length,
@@ -159,9 +193,9 @@ const filteredProducts = computed<AdminProduct[]>(() => {
       categoryFilter.value === "all" || p.category === categoryFilter.value;
 
     let matchStatus = true;
-    if (statusFilter.value === "urgent") matchStatus = p.stock < 10;
+    if (statusFilter.value === "urgent") matchStatus = p.stock < p.target;
     else if (statusFilter.value === "low")
-      matchStatus = p.stock > 0 && p.stock < 10;
+      matchStatus = p.stock > 0 && p.stock < p.target;
     else if (statusFilter.value === "out") matchStatus = p.stock === 0;
     else if (statusFilter.value === "active")
       matchStatus = p.active && p.stock > 0;
@@ -171,8 +205,8 @@ const filteredProducts = computed<AdminProduct[]>(() => {
 
   return [...list].sort((a, b) => {
     if (sortMode.value === "urgent_first") {
-      const sa = b.stock === 0 ? 2 : b.stock < 10 ? 1 : 0;
-      const sb = a.stock === 0 ? 2 : a.stock < 10 ? 1 : 0;
+      const sa = b.stock === 0 ? 2 : b.stock < b.target ? 1 : 0;
+      const sb = a.stock === 0 ? 2 : a.stock < a.target ? 1 : 0;
       if (sa !== sb) return sa - sb;
       return a.stock - b.stock;
     }
@@ -199,24 +233,24 @@ function formatVnd(amount: number): string {
 
 function getStockMeta(p: AdminProduct) {
   const stock = Math.max(0, p.stock);
-  const target = Math.max(10, stock + 5);
+  const target = Math.max(1, p.target || 10);
   const pct = Math.min(100, Math.round((stock / target) * 100));
   const isOut = stock === 0;
-  const isLow = stock > 0 && pct < 50;
-  const suggestAdd = Math.max(5, target - stock);
+  const isLow = stock > 0 && stock < target;
+  const suggestAdd = Math.max(0, target - stock);
   return { stock, target, pct, isOut, isLow, suggestAdd };
 }
 
-function stockTone(stock: number): "neon" | "amber" | "coral" {
+function stockTone(stock: number, target = 10): "neon" | "amber" | "coral" {
   if (stock === 0) return "coral";
-  if (stock < 10) return "amber";
+  if (stock < target) return "amber";
   return "neon";
 }
 
-function stockLabel(stock: number, active = true): string {
+function stockLabel(stock: number, active = true, target = 10): string {
   if (!active) return "Ngừng bán";
   if (stock === 0) return "Hết hàng";
-  if (stock < 10) return "Tồn thấp";
+  if (stock < target) return "Tồn thấp";
   return "Đang bán";
 }
 
@@ -231,15 +265,16 @@ function getProductImageSrc(p: {
 }
 
 async function save() {
-  if (!draft.value || loading.value) return;
+  if (!draft.value || loading.value || imageBusy.value || confirmOpen.value) return;
   const payload = { ...draft.value, id: draft.value.id.trim(), name: draft.value.name.trim(), active: draft.value.selling };
   if (!payload.id || !payload.name || !catalog.categories.some(c => c.id === payload.category) || !Number.isSafeInteger(payload.price) || payload.price < 0) { error.value = "Kiểm tra tên, danh mục và giá bán."; return; }
   if (editingId.value === null && (!Number.isInteger(payload.stock) || payload.stock < 0 || payload.stock > 1000000)) { error.value = "Số lượng tồn kho ban đầu phải là số nguyên từ 0 đến 1.000.000."; return; }
   if (editingId.value !== null && payload.id !== editingId.value) { error.value = "SKU chỉnh sửa không hợp lệ."; return; }
   if (editingId.value === null && catalog.products.some(p => p.id === payload.id)) { error.value = "SKU đã tồn tại."; return; }
+  if (!Number.isInteger(payload.target) || payload.target < 1 || payload.target > 1000000) { error.value = "Định mức tồn phải từ 1 đến 1.000.000."; return; }
   const normalized = normalizeName(draft.value.name);
   const similar = catalog.products.find(p => p.id !== draft.value!.id && normalizeName(p.name) === normalized);
-  if (similar && !confirm(`Đã có sản phẩm "${similar.name}" (SKU ${similar.id}). Bạn xác nhận vẫn tạo/cập nhật SKU khác?`)) return;
+  if (similar && !await askConfirm("Xác nhận sản phẩm trùng tên", `Đã có sản phẩm "${similar.name}" (SKU ${similar.id}). Bạn xác nhận vẫn tạo/cập nhật SKU khác?`)) return;
   loading.value = true;
   error.value = "";
   try {
@@ -257,7 +292,7 @@ async function save() {
 
 async function remove(p: AdminProduct) {
   if (loading.value || !p.active) return;
-  if (!confirm(`Xóa "${p.name}" khỏi danh sách đang bán? Lịch sử giao dịch vẫn được giữ.`)) return;
+  if (!await askConfirm("Xác nhận xóa sản phẩm", `Xóa "${p.name}" khỏi danh sách đang bán? Lịch sử giao dịch vẫn được giữ.`)) return;
   loading.value = true;
   error.value = "";
   try {
@@ -277,6 +312,7 @@ async function adjustStock(p: AdminProduct, delta: number) {
   if (!p.active || loading.value) return;
   const meta = getStockMeta(p);
   const qty = delta > 0 ? meta.suggestAdd : delta;
+  if (!qty) return;
   try {
     await catalog.adjust(p.id, qty, "Nhập kho nhanh từ danh sách sản phẩm");
     showToast(`Đã nhập kho +${qty} ${p.unit} · ${p.id}`, "neon");
@@ -289,6 +325,7 @@ async function adjustStock(p: AdminProduct, delta: number) {
 function edit(p?: AdminProduct) {
   if (loading.value) return;
   error.value = "";
+  imageName.value = "";
   editingId.value = p?.id ?? null;
   draft.value = p
     ? { ...p, sku: p.id, selling: p.active }
@@ -415,7 +452,7 @@ async function confirmCsvImport(){
  if(importing.value)return;
  const rows=csvPreview.value as ImportRow[];const valid=rows.filter(r=>!r.errors.length);
  const warnings=valid.filter(r=>r.warnings.length);
- if(warnings.length&&!confirm(`${warnings.length} dòng có tên trùng/tương tự sản phẩm hiện có. Vẫn tiếp tục import các dòng này?`))return;
+ if(warnings.length&&!await askConfirm("Xác nhận import", `${warnings.length} dòng có tên trùng/tương tự sản phẩm hiện có. Vẫn tiếp tục import các dòng này?`))return;
  importing.value=true;const result={created:0,updated:0,skipped:0,failed:0};
  try{
   for(const row of valid){
@@ -684,15 +721,15 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                     <div
                       class="stock-fill"
                       :style="{ '--stock-pct': getStockMeta(p).pct + '%' }"
-                      :class="`stock-fill--${stockTone(p.stock)}`"
+                      :class="`stock-fill--${stockTone(p.stock, p.target)}`"
                     />
                   </div>
                 </div>
               </td>
               <td class="nowrap">
                 <PosStatusTag
-                  :label="stockLabel(p.stock, p.active)"
-                  :tone="p.active ? stockTone(p.stock) : 'coral'"
+                  :label="stockLabel(p.stock, p.active, p.target)"
+                  :tone="p.active ? stockTone(p.stock, p.target) : 'coral'"
                 />
               </td>
               <td class="nowrap">
@@ -700,7 +737,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                   <button
                     type="button"
                     class="act-btn act-btn--go"
-                    @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)" :disabled="loading || !p.active"
+                    @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)" :disabled="loading || !p.active || getStockMeta(p).suggestAdd === 0"
                   >
                     +{{ getStockMeta(p).suggestAdd }}
                   </button>
@@ -710,7 +747,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                   <button
                     type="button"
                     class="act-btn act-btn--danger"
-                    @click.stop="remove(p)" :disabled="loading || !p.active"
+                    @click.stop="remove(p)" :disabled="loading || !p.active || getStockMeta(p).suggestAdd === 0"
                   >
                     Xóa
                   </button>
@@ -739,7 +776,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
           v-for="p in pagedProducts"
           :key="p.id"
           class="m-prod-card"
-          :class="{ low: p.stock > 0 && p.stock < 10, out: p.stock === 0 }"
+          :class="{ low: p.stock > 0 && p.stock < p.target, out: p.stock === 0 }"
           @click="viewDetail(p)"
         >
           <div class="m-prod-top">
@@ -764,8 +801,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 <div class="prod-sku mono">{{ p.id }}</div>
               </div>
             </div>
-            <span class="tag-pos" :class="`tag-pos--${p.active ? stockTone(p.stock) : 'coral'}`">{{
-              stockLabel(p.stock, p.active)
+            <span class="tag-pos" :class="`tag-pos--${p.active ? stockTone(p.stock, p.target) : 'coral'}`">{{
+              stockLabel(p.stock, p.active, p.target)
             }}</span>
           </div>
           <div class="m-prod-foot">
@@ -773,7 +810,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <button
               type="button"
               class="act-btn act-btn--go"
-              @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)" :disabled="loading || !p.active"
+              @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)" :disabled="loading || !p.active || getStockMeta(p).suggestAdd === 0"
             >
               Nhập {{ getStockMeta(p).suggestAdd }}
             </button>
@@ -909,8 +946,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             </h3>
             <span
               class="tag-pos"
-              :class="`tag-pos--${stockTone(rightPanelProduct.stock)}`"
-              >{{ stockLabel(rightPanelProduct.stock, rightPanelProduct.active) }}</span
+              :class="`tag-pos--${stockTone(rightPanelProduct.stock, rightPanelProduct.target)}`"
+              >{{ stockLabel(rightPanelProduct.stock, rightPanelProduct.active, rightPanelProduct.target) }}</span
             >
           </div>
           <div
@@ -940,8 +977,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <b class="mono">{{ rightPanelProduct.stock }}</b>
             <span
               class="tag-pos tag-pos-small"
-              :class="`tag-pos--${stockTone(rightPanelProduct.stock)}`"
-              >{{ stockLabel(rightPanelProduct.stock, rightPanelProduct.active) }}</span
+              :class="`tag-pos--${stockTone(rightPanelProduct.stock, rightPanelProduct.target)}`"
+              >{{ stockLabel(rightPanelProduct.stock, rightPanelProduct.active, rightPanelProduct.target) }}</span
             >
           </div>
           <div class="detail-meta-row">
@@ -1070,12 +1107,14 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             />
           </div>
           <div class="pos-field">
-            <label>Định mức tồn (chưa hỗ trợ lưu)</label>
+            <label>Định mức tồn</label>
             <input
               type="number"
               v-model.number="draft.target"
-              readonly
               min="1"
+              max="1000000"
+              step="1"
+              required
               class="pos-input mono"
             />
           </div>
@@ -1117,17 +1156,19 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                   width: 100%;
                 "
               >
-                <input type="file" accept="image/*" class="pos-input hidden" />
-                <span class="text-dim fs-2xs">Chưa chọn file ảnh mới</span>
+                <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="chooseImage" />
+                <span class="text-dim fs-2xs">{{ imageBusy ? "Đang xử lý ảnh…" : imageName || (draft.imageData ? "Đã có ảnh sản phẩm" : "Chưa chọn file ảnh mới") }}</span>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap">
                   <button
                     type="button"
                     class="act-btn act-btn--go"
+                    :disabled="imageBusy || loading"
+                    @click="imageInput?.click()"
                     style="flex: 1"
                   >
                     Chọn ảnh tải lên
                   </button>
-                  <button type="button" class="act-btn">
+                  <button type="button" class="act-btn" :disabled="imageBusy || loading" @click="clearImage">
                     Dùng ảnh mặc định
                   </button>
                 </div>
@@ -1148,7 +1189,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <button type="button" class="pos-btn" @click="closeRightPanel">
               Hủy
             </button>
-            <button type="submit" class="pos-btn pos-btn--primary" :disabled="loading">
+            <button type="submit" class="pos-btn pos-btn--primary" :disabled="loading || imageBusy">
               {{ loading ? "Đang lưu…" : "Lưu sản phẩm" }}
             </button>
           </div>
@@ -1157,6 +1198,11 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
     </aside>
   </div>
 
+  </Teleport>
+  <Teleport to="body">
+    <PosModalSheet :is-open="confirmOpen" :title="confirmTitle" width="440px" tone="coral" @update:is-open="finishConfirm(false)" @cancel="finishConfirm(false)" @confirm="finishConfirm(true)">
+      <template #body><p class="pos-confirm-desc">{{ confirmMessage }}</p></template>
+    </PosModalSheet>
   </Teleport>
   <!-- TOAST -->
   <div class="pos-toast" :class="{ show: toastShow }">
