@@ -1,0 +1,51 @@
+name: Group order QA
+on:
+  push:
+    branches: [feature/group-order-realtime]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa
+          POSTGRES_DB: dopmart_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://qa:qa@localhost:5432/dopmart_qa
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Prisma validate
+        working-directory: apps/api
+        run: npx prisma validate
+      - name: Prisma generate
+        run: npm run db:generate
+      - name: Apply migrations to disposable database
+        run: npm run db:deploy
+      - name: Workspace typecheck
+        run: npm run typecheck
+      - name: Workspace unit tests
+        run: npm test
+      - name: Workspace build
+        run: npm run build
+      - name: Storefront color contract
+        run: npm run lint:colors -- "$(git merge-base origin/master HEAD)" HEAD
