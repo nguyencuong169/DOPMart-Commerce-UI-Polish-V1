@@ -308,8 +308,8 @@ function pick(id: string) {
 
 <style scoped>
 #deals-category-sec #deals-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;width:100%;max-width:none;overflow:visible;justify-items:stretch}
-#deals-category-sec #deals-category-grid :deep(.cat-card){width:100%;max-width:none;min-width:0;height:auto;min-height:148px;box-sizing:border-box;justify-content:center}
-#deals-category-sec #deals-category-grid :deep(.cat-art){background:var(--commerce-neutral);border-radius:10px;display:grid;place-items:center;width:100%;max-width:120px;height:88px;margin-inline:auto}
-#deals-category-sec #deals-category-grid :deep(.cat-art img){object-fit:contain;max-width:100%;max-height:100%}
+#deals-category-sec #deals-category-grid :deep(.cat-card){width:100%;max-width:none;min-width:0;height:auto;min-height:148px;box-sizing:border-box;justify-content:flex-start;gap:8px}
+#deals-category-sec #deals-category-grid :deep(.cat-art){display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 auto;width:100%;max-width:none;height:auto;aspect-ratio:1.28;box-sizing:border-box;overflow:hidden;margin:0}
+#deals-category-sec #deals-category-grid :deep(.cat-art img){position:static;display:block;width:100%;height:100%;min-height:0;max-width:100%;max-height:100%;object-fit:contain;transform:none;box-sizing:border-box}
 @media(max-width:767px){#deals-category-sec #deals-category-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px}}
 </style>
