@@ -109,9 +109,13 @@ async function navigateSuggestions(event:KeyboardEvent){
 </template>
 
 <style scoped>
-.commerce-account-trigger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:48px;position:relative}
-.commerce-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center}
+.commerce-account-trigger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:48px;position:relative;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease}
+.commerce-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;transition:color .18s ease,transform .18s ease}
 .commerce-account-check{position:absolute;right:-6px;bottom:-4px;padding:1px;border:1.5px solid #fff;border-radius:50%;background:#b92c32;color:#fff;box-sizing:content-box}
-.commerce-account-label{font-size:10px;line-height:1.2;font-weight:600;white-space:nowrap}
+.commerce-account-label{font-size:10px;line-height:1.2;font-weight:600;white-space:nowrap;transition:color .18s ease}
 .commerce-account-trigger.is-signed-in .commerce-account-icon{color:#b92c32}
+.commerce-account-trigger:hover,.commerce-account-trigger:focus-visible{background-color:#fff0ef;color:#b92c32;box-shadow:0 3px 10px rgba(185,44,50,.14)}
+.commerce-account-trigger:hover .commerce-account-icon,.commerce-account-trigger:focus-visible .commerce-account-icon{color:#b92c32;transform:translateY(-1px)}
+.commerce-account-trigger:hover .commerce-account-label,.commerce-account-trigger:focus-visible .commerce-account-label{color:#9f2028}
+.commerce-account-trigger:focus-visible{outline:2px solid rgba(185,44,50,.45);outline-offset:2px}
 </style>
