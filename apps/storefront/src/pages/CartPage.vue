@@ -451,11 +451,11 @@ async function removeSelected() {
               </select>
               <button
                 type="button"
-                class="purchase-btn purchase-btn-outline"
+                class="purchase-btn purchase-btn-primary cart-group-cta"
                 :disabled="groupBusy"
                 @click="createGroupOrder"
               >
-                {{ groupBusy ? "Đang tạo nhóm…" : "Tạo nhóm đặt hàng" }}
+                <UsersRound :size="18" aria-hidden="true"/> {{ groupBusy ? "Đang tạo nhóm…" : "Đặt nhóm" }} <ArrowRight :size="17" aria-hidden="true"/>
               </button>
             </div>
           </section>
@@ -759,4 +759,10 @@ async function removeSelected() {
 .cart25-team-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cart25-team-controls select{min-height:40px;padding:0 12px;border:1px solid var(--line,#dedede);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#20242b)}
 @media(max-width:640px){.cart25-team-controls{width:100%}.cart25-team-controls select,.cart25-team-controls button{flex:1;min-width:0}}
+.cart25-team{background:#fff8f0;color:#29221e;border:1px solid #e9d9cb;border-radius:18px;padding:20px;gap:16px}
+.cart25-team h2{color:#29221e;font-weight:800}.cart25-team p{color:#61534b;line-height:1.55}.cart25-team-icon{color:#b92c32;background:#fbe4df;border-radius:14px}
+.cart25-team-controls select{background:#fff;color:#29221e;min-height:46px;border-color:#cdbdb0}
+.cart25-team-controls .cart-group-cta{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 20px;border:1px solid #a51f29;border-radius:999px;background:#b92c32;color:#fff;font-weight:800;white-space:nowrap}
+.cart25-team-controls .cart-group-cta:hover:not(:disabled){background:#92202a;color:#fff}
+@media(max-width:640px){.cart25-team{padding:16px}.cart25-team-controls{display:grid;grid-template-columns:1fr 1.5fr}.cart25-team-controls .cart-group-cta{padding:0 12px}}
 </style>
