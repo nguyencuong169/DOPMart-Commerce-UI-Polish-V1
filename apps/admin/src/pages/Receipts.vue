@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import PosModalSheet from '../components/common/PosModalSheet.vue';
+import {useConfirmDialog} from '../composables/useConfirmDialog';
+const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
+
 import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { inPeriod, type PeriodKey } from '../composables/periodFilter';
@@ -22,7 +26,7 @@ async function load(){busy.value=true;error.value='';try{rows.value=await adminR
 function addLine(){lines.value.push({productId:'',quantity:1,unitCost:0});}
 function removeLine(i:number){if(lines.value.length>1)lines.value.splice(i,1);}
 async function saveDraft(){message.value='';if(!reference.value.trim()||!supplierName.value.trim()||lines.value.some(l=>!l.productId||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unitCost)||l.unitCost<0)){error.value='Kiểm tra mã phiếu, nhà cung cấp và các dòng sản phẩm';return;}saving.value=true;error.value='';try{await adminRequest('/inventory/receipts','POST',{reference:reference.value,supplierName:supplierName.value,notes:notes.value,items:lines.value});reference.value='';supplierName.value='';notes.value='';lines.value=[{productId:'',quantity:1,unitCost:0}];message.value='Đã lưu phiếu nháp. Tồn kho chưa thay đổi.';await load();}catch(e){error.value=e instanceof Error?e.message:'Không lưu được phiếu';}finally{saving.value=false;}}
-async function confirmReceipt(row:Receipt){if(!window.confirm('Xác nhận phiếu '+row.reference+'? Tồn kho sẽ được cộng ngay.'))return;saving.value=true;error.value='';try{await adminRequest('/inventory/receipts/'+encodeURIComponent(row.id)+'/confirm','POST',{});message.value='Đã xác nhận phiếu '+row.reference;await load();}catch(e){error.value=e instanceof Error?e.message:'Xác nhận phiếu thất bại';}finally{saving.value=false;}}
+async function confirmReceipt(row:Receipt){if(saving.value||!await askConfirm('Xác nhận nhập kho','Xác nhận phiếu '+row.reference+'? Tồn kho sẽ được cộng ngay.','neon')||saving.value)return;saving.value=true;error.value='';try{await adminRequest('/inventory/receipts/'+encodeURIComponent(row.id)+'/confirm','POST',{});message.value='Đã xác nhận phiếu '+row.reference;await load();}catch(e){error.value=e instanceof Error?e.message:'Xác nhận phiếu thất bại';}finally{saving.value=false;}}
 onMounted(load);
 const shellActions=provideHeaderActions();
 watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'Hôm nay',value:'today'},{label:'7 ngày',value:'week'},{label:'Tháng này',value:'month'}],activeValue:quickPeriod.value,onChange:(v)=>{quickPeriod.value=v as typeof quickPeriod.value;}},{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}}]));
@@ -57,6 +61,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
   </tbody></table></div>
  </section>
 </div>
+<Teleport to="body"><PosModalSheet :is-open="confirmOpen" :title="confirmTitle" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)"><template #body><p class="pos-confirm-desc">{{confirmMessage}}</p></template></PosModalSheet></Teleport>
 </template>
 <style scoped>
 .receipt-message{padding:10px 12px;border-left:3px solid var(--neon);background:var(--surface-elev);color:var(--text-ink);border-radius:8px}
