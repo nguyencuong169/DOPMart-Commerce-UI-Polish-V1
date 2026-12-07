@@ -1,22 +1,34 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useAdmin } from '../store';
 import { money } from '../domain';
 import PosError from '../components/common/PosError.vue';
+import PosSkeleton from '../components/common/PosSkeleton.vue';
 
 const s = useAdmin();
+const loading = ref(true);
+const error = ref('');
+onMounted(async () => {
+  try {
+    await s.load();
+  } catch {
+    error.value = 'Không tải được dữ liệu báo cáo. Kiểm tra kết nối và thử lại.';
+  } finally {
+    loading.value = false;
+  }
+});
 const rows = computed(() =>
   s.categories.map((c) => ({
     name: c.name,
-    count: s.products.filter((p) => p.category === c.id).length,
+    count: s.products.filter((p) => p.active && p.category === c.id).length,
     value: s.products
-      .filter((p) => p.category === c.id)
+      .filter((p) => p.active && p.category === c.id)
       .reduce((n, p) => n + p.price * p.stock, 0),
   })),
 );
 function download() {
   const csv =
-    'Danh mục,Số sản phẩm,Giá trị tồn kho\n' +
+    'Danh mục,Số sản phẩm,Giá trị tồn theo giá bán\n' +
     rows.value
       .map((r) => [JSON.stringify(r.name), r.count, r.value].join(','))
       .join('\n');
@@ -33,13 +45,14 @@ function download() {
 <template>
   <div class="pos-workspace pos-simple-page pos-report-page">
 
-    <PosError tone="coral" />
+    <PosError v-if="error" :message="error" tone="coral" />
+    <PosSkeleton v-if="loading" :lines="2" :blocks="1" />
 
     <section class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
           <h2>[GIA_TRI_TON_KHO_THEO_DANH_MUC]</h2>
-          <p>Tổng hợp số lượng sản phẩm và giá trị hàng hóa đang lưu kho</p>
+          <p>Chỉ tính sản phẩm đang kinh doanh · giá trị = tồn kho × giá bán hiện tại (không phải giá vốn)</p>
         </div>
         <span class="tag-pos tag-pos--sky">{{ rows.length }} DANH MỤC</span>
       </div>
@@ -49,10 +62,10 @@ function download() {
             <tr>
               <th>Danh mục</th>
               <th>Sản phẩm</th>
-              <th>Giá trị tồn kho</th>
+              <th>Giá trị tồn theo giá bán</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody v-if="!loading && !error">
             <tr v-for="r in rows" :key="r.name">
               <td>{{ r.name }}</td>
               <td>{{ r.count }}</td>
