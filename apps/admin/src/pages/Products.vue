@@ -269,9 +269,10 @@ async function save() {
   loading.value = true;
   error.value = "";
   try {
-    await catalog.save(editingId.value === null ? {...payload,id:"",sku:""} : payload, editingId.value === null ? "create" : "update");
+    const result = await catalog.save(editingId.value === null ? {...payload,id:"",sku:""} : payload, editingId.value === null ? "create" : "update");
     const savedName = payload.name;
     resetPanel();
+    if (result.refreshFailed) error.value = "Sản phẩm đã được lưu nhưng danh sách chưa làm mới được. Vui lòng nhấn Làm mới trước khi tiếp tục chỉnh sửa.";
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
   } catch (e) {
     error.value = e instanceof Error ? `Lưu sản phẩm thất bại: ${e.message}` : "Lưu sản phẩm không thành công. Vui lòng thử lại.";
@@ -286,9 +287,10 @@ async function remove(p: AdminProduct) {
   loading.value = true;
   error.value = "";
   try {
-    await catalog.remove(p.id);
+    const result = await catalog.remove(p.id);
     if (rightPanelProduct.value?.id === p.id || editingId.value === p.id) resetPanel();
     currentPage.value = Math.min(currentPage.value, totalPages.value);
+    if (result.refreshFailed) error.value = "Đã ngừng bán sản phẩm nhưng danh sách chưa làm mới được. Vui lòng nhấn Làm mới.";
     showToast(`Đã ngừng bán // ${p.name}`, "neon");
   } catch (e) {
     error.value = `Không thể xóa "${p.name}": ${e instanceof Error ? e.message : "Lỗi không xác định"}`;
@@ -305,7 +307,8 @@ async function adjustStock(p: AdminProduct, delta: number) {
   if (!qty) return;
   loading.value = true;
   try {
-    await catalog.adjust(p.id, qty, "Nhập kho nhanh từ danh sách sản phẩm");
+    const result = await catalog.adjust(p.id, qty, "Nhập kho nhanh từ danh sách sản phẩm");
+    if (result.refreshFailed) error.value = "Đã ghi nhận nhập kho nhưng danh sách chưa làm mới được. Vui lòng nhấn Làm mới.";
     showToast(`Đã nhập kho +${qty} ${p.unit} · ${p.id}`, "neon");
   } catch (e) {
     error.value = `Nhập kho "${p.name}" thất bại: ${e instanceof Error ? e.message : "Vui lòng thử lại"}`;
@@ -473,12 +476,14 @@ async function confirmCsvImport(){
  if(importing.value||loading.value||importResult.value)return;
  importing.value=true;const result={created:0,updated:0,skipped:0,failed:0};
  try{
+  let refreshFailed=false;
   for(const row of valid){
-   try{await catalog.save(row.product, row.action === "create" ? "create" : "update");if(row.action==='create')result.created++;else result.updated++;}
+   try{const saved=await catalog.save(row.product, row.action === "create" ? "create" : "update");if(saved.refreshFailed){refreshFailed=true;row.warnings.push('Đã lưu thành công nhưng chưa làm mới được danh sách.');}if(row.action==='create')result.created++;else result.updated++;}
    catch(e){result.failed++;row.errors.push(e instanceof Error?e.message:'Lưu thất bại');}
   }
   result.skipped=rows.length-valid.length;importResult.value=result;
-  showToast(`Import CSV: ${result.created} tạo mới, ${result.updated} cập nhật, ${result.failed} lỗi, ${result.skipped} bỏ qua`, result.failed ? 'coral' : result.skipped ? 'amber' : 'neon');
+  if(refreshFailed)error.value='Một số dòng đã lưu thành công nhưng danh sách chưa làm mới được. Hãy nhấn Làm mới sau khi đóng hộp import.';
+  showToast(`Import CSV: ${result.created} tạo mới, ${result.updated} cập nhật, ${result.failed} lỗi, ${result.skipped} bỏ qua`, result.failed ? 'coral' : result.skipped || refreshFailed ? 'amber' : 'neon');
  }finally{importing.value=false;}
 }
 async function refreshProducts() {
