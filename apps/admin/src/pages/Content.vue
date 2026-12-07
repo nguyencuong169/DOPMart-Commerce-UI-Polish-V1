@@ -64,7 +64,7 @@ onMounted(load);
   <div class="heading">
     <div>
       <h1>Banner &amp; Homepage</h1>
-      <button class="primary" @click="edit()" :disabled="busy">+ Banner</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" @click="load" :disabled="busy">{{ busy ? "Đang tải…" : "↻ Làm mới" }}</button><button class="primary" @click="edit()" :disabled="busy">+ Banner</button></div>
     </div>
     <p class="muted">
       Quản lý banner API. DOP New và Nổi bật được thiết lập tại Sản phẩm. Banner
