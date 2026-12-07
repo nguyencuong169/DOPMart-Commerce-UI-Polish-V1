@@ -546,7 +546,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
         <div class="flex flex-center gap-8 flex-wrap">
           <button
             type="button"
-            class="act-btn act-btn--danger"
+            class="act-btn act-btn--amber"
             @click="statusFilter = 'urgent'"
           >
             Lọc cần nhập gấp
