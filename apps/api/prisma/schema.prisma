@@ -268,6 +268,7 @@ model GroupOrder {
   ownerId String
   owner Customer @relation("GroupOrderOwner", fields:[ownerId], references:[id])
   status String @default("OPEN")
+  ownerCartSnapshot Json?
   expiresAt DateTime
   createdAt DateTime @default(now())
   closedAt DateTime?
