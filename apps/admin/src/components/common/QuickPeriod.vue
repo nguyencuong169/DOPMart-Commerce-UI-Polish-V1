@@ -14,21 +14,4 @@ const options:{value:PeriodKey;label:string}[]=[{value:'today',label:'Hôm nay'}
     gap: 3px;
   }
 
-  .pos-period-btn {
-    border: none;
-    background: transparent;
-    color: var(--text-sub);
-    font-family: var(--font-mono);
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    padding: 6px 11px;
-    border-radius: 6px;
-    cursor: pointer;
-  }
-
-  .pos-period-btn.active {
-    background: var(--neon);
-    color: #07100A;
-    font-weight: 800;
-  }
-.pos-period-group{max-width:100%;overflow-x:auto}.pos-period-btn{white-space:nowrap;min-height:32px}@media(max-width:640px){.pos-period-btn{min-height:44px}}</style>
+  .pos-period-group{max-width:100%;overflow-x:auto}.pos-period-btn{white-space:nowrap;min-height:32px}@media(max-width:640px){.pos-period-btn{min-height:44px}}</style>
