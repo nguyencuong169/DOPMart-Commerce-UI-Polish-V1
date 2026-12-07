@@ -115,7 +115,10 @@ export class CommerceController {
   const name=typeof b?.name==='string'&&b.name.trim()?str(b.name,100):'Đơn nhóm DOP Mart';
   const group=await this.db.$transaction(async tx=>{
    const row=await tx.groupOrder.create({data:{inviteCode:randomToken(),name,ownerId,expiresAt:new Date(Date.now()+duration*60000)}});
-   await tx.groupOrderMember.create({data:{groupId:row.id,customerId:ownerId}});
+   const member=await tx.groupOrderMember.create({data:{groupId:row.id,customerId:ownerId}});
+   const cart=await tx.cartItem.findMany({where:{customerId:ownerId},include:{product:true}});
+   const initial=cart.filter(i=>i.product.active&&i.product.category!=='combo');
+   if(initial.length)await tx.groupOrderItem.createMany({data:initial.map(i=>({groupId:row.id,memberId:member.id,productId:i.productId,quantity:i.quantity}))});
    return row;
   });
   return {...await this.groupView(group.id,ownerId),inviteUrl:'/group-order/'+group.inviteCode};
@@ -127,6 +130,7 @@ export class CommerceController {
   const row=await this.db.groupOrder.findUnique({where:{id:group.id},include:{owner:{select:{id:true,name:true}},members:{select:{customerId:true}}}});
   if(!row)throw new NotFoundException();
   const isMember=row.members.some(m=>m.customerId===customerId);
+  if(isMember)return this.groupView(group.id,customerId);
   return {...row,isOwner:row.ownerId===customerId,isMember,inviteUrl:'/group-order/'+code};
  }
  @Post('group-orders/join') async joinGroupOrder(@Headers('authorization') h:string,@Body() b:any){
