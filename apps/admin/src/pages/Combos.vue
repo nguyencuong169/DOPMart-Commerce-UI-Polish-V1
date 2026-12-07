@@ -17,7 +17,7 @@ import PosRightPanel from '../components/common/PosRightPanel.vue';
 import PosPanelHead from '../components/common/PosPanelHead.vue';
 import PosActGroup from '../components/common/PosActGroup.vue';
 import PosStatusTag from '../components/common/PosStatusTag.vue';
-import PosToast from '../components/common/PosToast.vue';
+
 import ReceiptTicket from '../components/common/ReceiptTicket.vue';
 import type { Combo } from '../store';
 
@@ -206,7 +206,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
 onUnmounted(clearHeaderActions);
 </script>
 <template>
-  <PosToast />
+
 
   <div v-if="comboError" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><PosError :message="comboError" tone="coral" /><button type="button" class="act-btn" @click="load">↻ Thử tải lại</button></div>
 
