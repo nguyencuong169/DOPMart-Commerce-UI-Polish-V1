@@ -273,25 +273,18 @@ export class ComboAdminController {
 
     const totalRetail = itemsResolved.reduce((s: number, x: any) => s + x.lineGross, 0);
     const explicitDiscounts = itemsResolved.every((x: any) => x.discountPct !== null && x.discountPct !== undefined);
-    const totalDiscount = explicitDiscounts
-      ? itemsResolved.reduce((n: number, x: any) => n + x.lineDiscount, 0)
-      : Math.max(0, totalRetail - combo.comboPrice);
-    const availableSets = comboAvailable(combo,new Date(),Number.MAX_SAFE_INTEGER);
-
+    const totalDiscount = Math.max(0, totalRetail - combo.comboPrice);
+    const allocationWeights = itemsResolved.map((item: any) =>
+      explicitDiscounts ? item.lineNet : item.lineGross,
+    );
+    const allocationBase = allocationWeights.reduce((sum: number, weight: number) => sum + weight, 0);
     let allocatedSum = 0;
     const lines = itemsResolved.map((item: any, idx: number) => {
-      if (explicitDiscounts) return { ...item, lineNet: item.lineGross - item.lineDiscount };
-      let lineDiscount = 0;
-      if (totalRetail > 0 && totalDiscount > 0) {
-        if (idx === itemsResolved.length - 1) {
-          lineDiscount = Math.max(0, totalDiscount - allocatedSum);
-        } else {
-          lineDiscount = Math.round((totalDiscount * item.lineGross) / totalRetail);
-          allocatedSum += lineDiscount;
-        }
-      }
-      const lineNet = Math.max(0, item.lineGross - lineDiscount);
-      return { ...item, lineDiscount, lineNet };
+      const lineNet = idx === itemsResolved.length - 1
+        ? combo.comboPrice - allocatedSum
+        : Number(BigInt(combo.comboPrice) * BigInt(allocationWeights[idx] || (allocationBase ? 0 : 1)) / BigInt(allocationBase || itemsResolved.length));
+      allocatedSum += lineNet;
+      return { ...item, lineNet, lineDiscount: item.lineGross - lineNet };
     });
 
     const savePct = totalRetail > 0 ? Math.round((totalDiscount / totalRetail) * 100) : 0;
