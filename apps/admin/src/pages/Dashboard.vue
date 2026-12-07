@@ -174,7 +174,7 @@ const barHover = ref<{
 const donutHover = ref<{ cat: string; pct: string } | null>(null);
 
 const kpiLowVal = computed(
-  () => catalogLoaded.value ? catalog.products.filter((p) => p.active && p.stock > 0 && p.stock < 10).length : 0,
+  () => catalogLoaded.value ? catalog.products.filter((p) => p.active && p.stock > 0 && p.stock < p.target).length : 0,
 );
 const kpiOutVal = computed(
   () => catalogLoaded.value ? catalog.products.filter((p) => p.active && p.stock === 0).length : 0,
@@ -466,7 +466,7 @@ function mappedOrderStatus(o: RealOrder): OrderStatus {
 
 const lowStockProducts = computed(() =>
   catalogLoaded.value ? catalog.products
-    .filter((p) => p.active && p.stock < 10)
+    .filter((p) => p.active && p.stock < p.target)
     .sort((a, b) => a.stock - b.stock)
     : [],
 );
@@ -853,11 +853,11 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 <b>{{ p.name }}</b>
                 <div class="stock-right">
                   <span class="stock-sug"
-                    >+{{ p.stock < 5 ? 12 : 6 }} {{ p.unit }}</span
+                    >+{{ Math.max(1, p.target - p.stock) }} {{ p.unit }}</span
                   >
                   <span class="stock-qty"
                     >{{ p.stock }} /
-                    {{ Math.max(10, Math.ceil(p.stock / 0.5)) }}
+                    {{ p.target }}
                     {{ p.unit }}</span
                   >
                 </div>
@@ -867,8 +867,8 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                   class="stock-fill"
                   :style="{
                     width:
-                      Math.min(100, Math.round((p.stock / 10) * 100)) + '%',
-                    background: p.stock < 5 ? 'var(--coral)' : 'var(--amber)',
+                      Math.min(100, Math.round((p.stock / p.target) * 100)) + '%',
+                    background: p.stock < p.target / 2 ? 'var(--coral)' : 'var(--amber)',
                   }"
                 />
               </div>
