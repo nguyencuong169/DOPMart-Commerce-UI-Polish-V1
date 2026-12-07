@@ -117,3 +117,5 @@ Before marking work complete:
 ### Admin print and inventory interaction (2026-12-07)
 - A control labeled “In” or “Print” must invoke the browser print flow for the actual printable artifact; closing a drawer or showing a success toast is not printing. For 80mm receipts, isolate the receipt in print media and hide application chrome, drawer controls and unrelated content.
 - Inventory mutation forms must prevent duplicate submissions, expose a pending state, disable editable controls while saving, and keep history/refresh controls available with an explicit loading state. Refresh history only after a successful audited stock movement; do not hide the history section while it is loading.
+
+- Content rendered with Vue `v-html` does not compile Vue directives such as `@click`; use real Vue template controls or explicit event delegation with stable `data-action` attributes. Never assume event directives embedded in HTML strings are interactive.
