@@ -467,7 +467,7 @@ onUnmounted(clearHeaderActions);
       </template>
       <template #foot>
         <PosButton :disabled="saving" @click="closePanel">Đóng</PosButton>
-        <PosButton v-if="selectedCombo&&(!selectedCombo.id||editing)" type="submit" tone="neon" :disabled="!!validationMessage||confirmOpen" :loading="saving" @click="saveComboForm">{{editing?'Lưu thay đổi':availablePreview===0||scheduleWarning?'Lưu cấu hình':'Lưu & mở bán'}}</PosButton>
+        <PosButton v-if="selectedCombo&&(!selectedCombo.id||editing)" type="submit" form="combo-create-form" tone="neon" :disabled="!!validationMessage||confirmOpen" :loading="saving">{{editing?'Lưu thay đổi':availablePreview===0||scheduleWarning?'Lưu cấu hình':'Lưu & mở bán'}}</PosButton>
         <PosButton v-if="selectedCombo?.id&&!editing" tone="neon" :disabled="saving" @click="openEdit(selectedCombo)">Sửa Combo</PosButton>
       </template>
     </PosRightPanel>
