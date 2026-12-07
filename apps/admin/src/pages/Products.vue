@@ -14,7 +14,6 @@ import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useAutoFitPageSize } from "../composables/useAutoFitPageSize";
 import { useToast } from "../composables/useToast";
-import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { AdminProduct } from "../domain";
 import { downloadProductImportTemplate } from "../utils/productImportTemplate";
 import type {
@@ -406,28 +405,20 @@ async function confirmCsvImport(){
   showToast('Đã xử lý import CSV','neon');
  }finally{importing.value=false;}
 }
-const { clearActions: clearHeaderActions } = provideHeaderActions([
-  {
-    type: "chip",
-    label: "Đặt lại bộ lọc",
-    variant: "filter",
-    onClick: () => resetFilters(),
-  },
-  {
-    type: "button",
-    label: "↑ Import CSV",
-    variant: "primary",
-    onClick: openCsvModal,
-    class: "product-header-import",
-  },
-  {
-    type: "button",
-    label: "+ Thêm sản phẩm",
-    variant: "primary",
-    onClick: () => edit(),
-    class: "product-header-add",
-  },
-]);
+async function refreshProducts() {
+  if (loading.value) return;
+  loading.value = true;
+  error.value = "";
+  try {
+    await catalog.load();
+    currentPage.value = Math.min(currentPage.value, totalPages.value);
+    showToast("Đã cập nhật danh sách sản phẩm và danh mục", "neon");
+  } catch {
+    error.value = "Không tải được dữ liệu sản phẩm & kho. Vui lòng thử lại.";
+  } finally {
+    loading.value = false;
+  }
+}
 
 function resetFilters() {
   searchQuery.value = "";
@@ -470,7 +461,6 @@ onMounted(async () => {
   }
 });
 
-onUnmounted(() => clearHeaderActions());
 </script>
 
 <template>
@@ -526,12 +516,6 @@ onUnmounted(() => clearHeaderActions());
 
     <!-- MAIN CATALOG & INVENTORY TICKET -->
     <section class="receipt-ticket" id="catalogSection" ref="catalogCardRef">
-      <div class="ticket-head">
-        <span class="tag-pos tag-pos--neon"
-          >{{ filteredProducts.length }} SKU hiển thị</span
-        >
-      </div>
-
       <!-- FILTER TOOLBAR -->
       <div class="filter-toolbar">
         <div class="chip-group">
@@ -612,6 +596,14 @@ onUnmounted(() => clearHeaderActions());
             ]"
             @update:model-value="handleSortChange"
           />
+        </div>
+        <div class="product-filter-actions">
+          <button type="button" class="act-btn" @click="resetFilters">Đặt lại lọc</button>
+          <button type="button" class="act-btn" @click="refreshProducts" :disabled="loading">
+            {{ loading ? "Đang tải…" : "↻ Làm mới" }}
+          </button>
+          <button type="button" class="act-btn product-import-btn" @click="openCsvModal">↑ Import hàng loạt</button>
+          <button type="button" class="act-btn act-btn--go product-add-btn" @click="edit">+ Thêm sản phẩm</button>
         </div>
       </div>
 
@@ -769,6 +761,10 @@ onUnmounted(() => clearHeaderActions());
 
       <!-- PAGINATION -->
       <div class="pagination-bar">
+        <div class="pagination-summary">
+          <b>{{ filteredProducts.length }} SKU</b>
+          <span>· Hiển thị {{ pagedProducts.length }} sản phẩm · Trang {{ currentPage }} / {{ totalPages }}</span>
+        </div>
         <div class="flex flex-center gap-8">
           <span class="text-dim">Hiển thị mỗi trang:</span>
           <PosSelect
@@ -1172,6 +1168,29 @@ onUnmounted(() => clearHeaderActions());
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
+.product-filter-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.product-filter-actions .act-btn { white-space: nowrap; }
+.product-import-btn {
+  background: var(--surface-pill);
+  border: 1.5px dashed var(--line-bright);
+  color: var(--text-ink);
+}
+.product-import-btn:hover { border-color: var(--neon); color: var(--neon); }
+.product-add-btn { border-color: var(--neon); }
+.pagination-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+}
+.pagination-summary b { color: var(--text-ink); }
 .chip-group {
   display: flex;
   align-items: center;
@@ -1810,6 +1829,12 @@ tbody tr:hover td {
   .filter-toolbar {
     flex-direction: column;
     align-items: stretch;
+  }
+  .product-filter-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
   .select-group {
     width: 100%;
