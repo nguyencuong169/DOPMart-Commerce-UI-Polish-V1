@@ -48,8 +48,20 @@ async function action(fn: () => Promise<unknown>) {
   }
 }
 function create() {
+  if (busy.value) return;
+  const name = form.value.name.trim();
+  const email = form.value.email.trim();
+  if (!name) { error.value = 'Vui lòng nhập họ tên nhân viên.'; return; }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    error.value = 'Vui lòng nhập địa chỉ email hợp lệ.';
+    return;
+  }
+  if (form.value.password.length < 12) {
+    error.value = 'Mật khẩu phải có ít nhất 12 ký tự.';
+    return;
+  }
   void action(async () => {
-    await adminRequest('/staff', 'POST', form.value);
+    await adminRequest('/staff', 'POST', { ...form.value, name, email });
     form.value = { email: '', name: '', role: 'SALES_STAFF', password: '' };
   });
 }
@@ -90,7 +102,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
           required
           autocomplete="new-password" />
       </label>
-      <button type="submit" class="pos-btn pos-btn--primary" :disabled="busy">Tạo tài khoản</button>
+      <PosButton type="submit" tone="primary" :loading="busy">Tạo tài khoản</PosButton>
     </form>
   </section>
   <section v-if="!busy && !error" class="panel table-wrap">
