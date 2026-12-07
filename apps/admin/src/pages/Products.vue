@@ -559,9 +559,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
           >
             Lọc cần nhập gấp
           </button>
-          <button type="button" class="act-btn act-btn--go" @click="() => {}">
-            Nhập bổ sung ngay
-          </button>
         </div>
       </template>
     </PosAlertBar>
