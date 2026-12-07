@@ -305,28 +305,78 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
     <PosRightPanel v-model:is-open="panelOpen"  :title="editing ? 'SỬA COMBO' : selectedCombo?.id ? 'CHI TIẾT COMBO' : 'TẠO COMBO'" tone="amber" width="460px">
       <template #body>
         <form v-if="selectedCombo&&(!selectedCombo.id||editing)" id="combo-create-form" class="combo-create-form" @submit.prevent="saveComboForm">
-          <label>Mã combo<input v-model="form.code" :readonly="editing" required maxlength="80" class="pos-input" /></label>
-          <label>Tên combo<input v-model="form.name" required maxlength="200" class="pos-input" /></label>
-          <label>Mô tả<input v-model="form.desc" maxlength="500" class="pos-input" /></label>
-          <div class="pos-modal-kv"><span>Giá combo sau giảm</span><b class="mono">{{ money(comboTotal) }}</b></div>
-          <label>Giới hạn suất (0 = không giới hạn)<input v-model.number="form.quantityLimit" required type="number" min="0" class="pos-input" /></label>
-          <label>Bắt đầu (không bắt buộc)<input v-model="form.startDate" type="date" class="pos-input" /></label>
-          <label>Kết thúc (không bắt buộc)<input v-model="form.endDate" type="date" class="pos-input" /></label>
-          <label>Khung giờ Việt Nam (tùy chọn)<input v-model="form.dailyHours" placeholder="08:00 – 17:30" class="pos-input" /></label>
-          <h4>Sản phẩm thành phần</h4>
-          <div v-for="(item,idx) in form.items" :key="idx" class="combo-create-row">
-            <select v-model="item.productId" class="pos-input" :aria-label="'Sản phẩm '+(idx+1)">
-              <option v-for="p in eligible" :key="p.id" :value="p.id" :disabled="form.items.some((i,j)=>j!==idx&&i.productId===p.id)">{{p.name}}</option>
-            </select>
-            <input v-model.number="item.qty" type="number" min="1" max="99" class="pos-input" :aria-label="'Số lượng '+(idx+1)" />
-            <label class="combo-discount-field">Giảm %<input v-model.number="item.discountPct" type="number" min="0" max="100" class="pos-input" :aria-label="'Phần trăm giảm '+(idx+1)" /></label>
-            <button type="button" class="act-btn" :aria-label="'Xóa dòng '+(idx+1)" @click="form.items.splice(idx,1)">×</button>
-          </div>
-          <button type="button" class="act-btn" :disabled="form.items.length>=eligible.length" @click="addComponent">+ Thêm sản phẩm</button>
-          <p>Giá lẻ: <b>{{money(retail)}}</b> · Giá combo: <b>{{money(comboTotal)}}</b> · Tiết kiệm: <b>{{money(retail-comboTotal)}}</b></p>
-          <p v-if="formError" role="alert">{{formError}}</p>
-        </form>
-        <div v-else-if="selectedCombo" class="pos-panel-body-inner">
+          <section class="combo-form-section">
+            <div class="combo-form-section-head">
+              <span class="combo-form-step">01</span>
+              <div><h4>Thông tin Combo</h4><p>Định danh và mô tả gói bán</p></div>
+            </div>
+            <div class="combo-form-grid">
+              <label class="combo-form-field">Mã Combo
+                <input v-model="form.code" :readonly="editing" required maxlength="80" class="pos-input" placeholder="VD: COMBO-001" />
+                <small v-if="editing">Mã Combo được giữ nguyên sau khi tạo</small>
+              </label>
+              <label class="combo-form-field">Tên Combo
+                <input v-model="form.name" required maxlength="200" class="pos-input" placeholder="Nhập tên Combo" />
+              </label>
+              <label class="combo-form-field combo-form-field--full">Mô tả
+                <textarea v-model="form.desc" maxlength="500" class="pos-input combo-form-textarea" rows="2" placeholder="Mô tả ngắn về Combo (không bắt buộc)"></textarea>
+              </label>
+            </div>
+          </section>
+
+          <section class="combo-form-section">
+            <div class="combo-form-section-head">
+              <span class="combo-form-step">02</span>
+              <div><h4>Sản phẩm thành phần</h4><p>Chọn SKU, số lượng và mức giảm riêng cho từng sản phẩm</p></div>
+            </div>
+            <div class="combo-form-items">
+              <div v-for="(item,idx) in form.items" :key="idx" class="combo-create-row">
+                <label class="combo-form-field combo-form-product">Sản phẩm {{idx+1}}
+                  <select v-model="item.productId" class="pos-input" :aria-label="'Sản phẩm '+(idx+1)">
+                    <option value="" disabled>Chọn sản phẩm</option>
+                    <option v-for="p in eligible" :key="p.id" :value="p.id" :disabled="form.items.some((i,j)=>j!==idx&&i.productId===p.id)">{{p.name}}</option>
+                  </select>
+                </label>
+                <label class="combo-form-field combo-form-qty">Số lượng
+                  <input v-model.number="item.qty" type="number" min="1" max="99" class="pos-input" :aria-label="'Số lượng '+(idx+1)" />
+                </label>
+                <label class="combo-form-field combo-form-discount">Giảm giá (%)
+                  <input v-model.number="item.discountPct" type="number" min="0" max="100" class="pos-input" :aria-label="'Phần trăm giảm '+(idx+1)" />
+                </label>
+                <button type="button" class="combo-remove-item" :aria-label="'Xóa dòng '+(idx+1)" :disabled="form.items.length<=1" @click="form.items.splice(idx,1)">×</button>
+              </div>
+            </div>
+            <button type="button" class="combo-add-item" :disabled="form.items.length>=eligible.length" @click="addComponent">+ Thêm sản phẩm thành phần</button>
+            <div class="combo-price-summary">
+              <div><span>Giá bán lẻ</span><b>{{money(retail)}}</b></div>
+              <div><span>Giá Combo sau giảm</span><b class="combo-price-total">{{money(comboTotal)}}</b></div>
+              <div><span>Khách tiết kiệm</span><b class="combo-price-saving">{{money(retail-comboTotal)}}</b></div>
+            </div>
+          </section>
+
+          <section class="combo-form-section">
+            <div class="combo-form-section-head">
+              <span class="combo-form-step">03</span>
+              <div><h4>Điều kiện áp dụng</h4><p>Thiết lập số suất và thời gian bán Combo</p></div>
+            </div>
+            <div class="combo-form-grid">
+              <label class="combo-form-field">Giới hạn suất
+                <input v-model.number="form.quantityLimit" required type="number" min="0" class="pos-input" />
+                <small>Nhập 0 nếu không giới hạn số lượng</small>
+              </label>
+              <label class="combo-form-field">Khung giờ bán (tùy chọn)
+                <input v-model="form.dailyHours" placeholder="08:00 – 17:30" class="pos-input" />
+              </label>
+              <label class="combo-form-field">Ngày bắt đầu
+                <input v-model="form.startDate" type="date" class="pos-input" />
+              </label>
+              <label class="combo-form-field">Ngày kết thúc
+                <input v-model="form.endDate" type="date" class="pos-input" />
+              </label>
+            </div>
+          </section>
+          <p v-if="formError" class="combo-form-error" role="alert">{{formError}}</p>
+        </form>        <div v-else-if="selectedCombo" class="pos-panel-body-inner">
           <div class="pos-modal-kv">
             <span>Mã combo</span><b class="mono">{{ selectedCombo.code }}</b>
           </div>
@@ -719,5 +769,189 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
     padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 18px);
   }
   .pos-combo-list > .mobile-cards-list { padding-bottom: 8px; }
+}
+
+/* Combo create/update drawer form — consistent POS control system. */
+.combo-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding: 2px 2px 12px;
+  color: var(--text-ink);
+}
+.combo-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  background: var(--surface-elev);
+  border: 1px solid var(--line-crisp);
+  border-left: 3px solid var(--amber);
+  border-radius: var(--radius-lg);
+}
+.combo-form-section-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--line-crisp);
+}
+.combo-form-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-amber);
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  color: var(--amber);
+  font: 800 var(--fs-xs)/1 var(--font-mono);
+}
+.combo-form-section-head h4 {
+  margin: 0;
+  color: var(--text-ink);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+.combo-form-section-head p {
+  margin: 3px 0 0;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  line-height: 1.45;
+}
+.combo-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.combo-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-sub);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.combo-form-field--full { grid-column: 1 / -1; }
+.combo-form-field small {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+}
+.combo-create-form .pos-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 9px 11px;
+  appearance: none;
+  border: 1px solid var(--line-bright);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-pos);
+  color: var(--text-ink);
+  font: 600 var(--fs-sm)/1.35 var(--font-sans);
+  color-scheme: dark;
+  transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
+}
+.combo-create-form select.pos-input {
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23aeb8c8' stroke-width='1.5'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+.combo-create-form select option { background: var(--surface-pos); color: var(--text-ink); }
+.combo-create-form .pos-input::placeholder { color: var(--text-dim); opacity: 1; }
+.combo-create-form .pos-input:focus {
+  outline: none;
+  border-color: var(--amber);
+  box-shadow: 0 0 0 3px var(--amber-soft);
+}
+.combo-create-form .pos-input:read-only {
+  opacity: .7;
+  cursor: not-allowed;
+}
+.combo-form-textarea { resize: vertical; min-height: 68px; }
+.combo-form-items { display: flex; flex-direction: column; gap: 10px; }
+.combo-create-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 82px 96px 34px;
+  align-items: end;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg-pos);
+  border: 1px dashed var(--line-crisp);
+  border-radius: var(--radius-md);
+}
+.combo-form-product { min-width: 0; }
+.combo-form-qty,.combo-form-discount { min-width: 0; }
+.combo-remove-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 40px;
+  border: 1px solid var(--line-coral-border);
+  border-radius: var(--radius-md);
+  background: var(--coral-soft);
+  color: var(--coral);
+  font-size: 20px;
+  cursor: pointer;
+}
+.combo-remove-item:disabled { opacity: .35; cursor: not-allowed; }
+.combo-add-item {
+  align-self: flex-start;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px dashed var(--line-amber);
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  color: var(--amber);
+  font: 700 var(--fs-xs) var(--font-mono);
+  cursor: pointer;
+}
+.combo-add-item:disabled { opacity: .4; cursor: not-allowed; }
+.combo-price-summary {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line-amber);
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+}
+.combo-price-summary > div { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.combo-price-summary span { color: var(--text-sub); font-size: var(--fs-2xs); }
+.combo-price-summary b { color: var(--text-ink); font: 800 var(--fs-sm) var(--font-mono); overflow-wrap: anywhere; }
+.combo-price-summary .combo-price-total { color: var(--amber); }
+.combo-price-summary .combo-price-saving { color: var(--neon); }
+.combo-form-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-coral-border);
+  border-left: 3px solid var(--coral);
+  border-radius: var(--radius-md);
+  background: var(--coral-soft);
+  color: var(--coral);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .combo-form-section { padding: 11px; }
+  .combo-form-grid { grid-template-columns: 1fr; }
+  .combo-form-field--full { grid-column: auto; }
+  .combo-create-row {
+    grid-template-columns: minmax(0,1fr) 74px 84px 32px;
+    gap: 6px;
+    padding: 8px;
+  }
+  .combo-create-row .pos-input { padding: 8px 7px; font-size: var(--fs-xs); }
+  .combo-price-summary { grid-template-columns: 1fr; }
+  .combo-price-summary > div { flex-direction: row; align-items: center; justify-content: space-between; }
 }
 </style>
