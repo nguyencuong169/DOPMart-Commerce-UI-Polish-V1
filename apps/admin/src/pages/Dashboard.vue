@@ -117,7 +117,7 @@ const realStatusToDashboard: Record<string, OrderStatus> = {
 };
 
 
-const activeTab = ref<string>("all");
+const RECENT_ORDER_LIMIT = 10;
 
 const stockInModalOpen = ref<boolean>(false);
 const preselectProductId = ref<string>("");
@@ -346,9 +346,6 @@ function clearDonutHover() {
   donutHover.value = null;
 }
 
-function setTab(tab: string) {
-  activeTab.value = tab;
-}
 
 // Bar chart data from real orders grouped by day (7 days)
 const barDays = computed(() => {
@@ -429,7 +426,7 @@ const donutSegs = computed(() => {
 });
 
 const allRealOrders = computed(() =>
-  periodOrders.value.map((o) => {
+  [...realOrders.value].sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, RECENT_ORDER_LIMIT).map((o) => {
     const status = realStatusToDashboard[o.status] || "wait";
     const prodNames = o.items
       .map((i) => {
@@ -448,11 +445,7 @@ const allRealOrders = computed(() =>
   }),
 );
 
-const filteredOrders = computed(() => {
-  const list = allRealOrders.value;
-  if (activeTab.value === "all") return list;
-  return list.filter((o) => o.status === activeTab.value);
-});
+
 
 function productName(productId: string): string {
   const p = catalog.products.find((pp) => pp.id === productId);
@@ -500,14 +493,15 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         <PosActGroup
           :buttons="[
             {
-              label: 'Lọc đơn chờ',
+              label: 'Quản lý đơn hàng',
               tone: 'primary',
-              handler: () => setTab('wait'),
+              handler: () => router.push('/orders'),
             },
             { label: 'Lập phiếu nhập', tone: 'ghost' },
           ]"
           @click="(btn) => {
             if (btn.label === 'Lập phiếu nhập') router.push('/receipts');
+            if (btn.label === 'Quản lý đơn hàng') router.push('/orders');
           }"
         />
       </template>
@@ -753,27 +747,8 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
       <div class="receipt-ticket" id="ordersSection">
         <PosPanelHead
           title="[DON_HANG_GAN_DAY]"
-          subtitle="Duyệt &amp; hoàn tất hóa đơn trực tiếp tại quầy"
+          subtitle="10 đơn hàng mới nhất"
         />
-        <div class="pos-mini-tabs">
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: activeTab === 'all' }"
-            @click="setTab('all')"
-          >
-            Tất cả
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: activeTab === 'wait' }"
-            @click="setTab('wait')"
-          >
-            Cần xử lý
-          </button>
-        </div>
-
         <div class="pos-table-wrap dashboard-scroll" tabindex="0" role="region" aria-label="Đơn hàng gần đây">
           <table class="pos-table" id="ordersTable">
             <thead style="position: sticky; top: 0">
@@ -787,8 +762,9 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
               </tr>
             </thead>
             <tbody id="ordersBody">
+              <tr v-if="!allRealOrders.length"><td colspan="6" class="recent-empty">Chưa có đơn hàng.</td></tr>
               <tr
-                v-for="o in filteredOrders"
+                v-for="o in allRealOrders"
                 :key="o.id"
                 :data-status="o.status"
                 class="mono"
@@ -851,6 +827,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
             </tbody>
           </table>
         </div>
+        <div class="recent-orders-footer"><span>{{ allRealOrders.length }} đơn gần nhất</span><button type="button" class="act-btn" @click="router.push('/orders')">Xem tất cả đơn hàng ›</button></div>
       </div>
 
       <div class="receipt-ticket" id="stockSection">
@@ -1323,31 +1300,6 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   white-space: nowrap;
 }
 
-.pos-mini-tabs {
-  display: inline-flex;
-  background: var(--bg-pos);
-  border: 1.5px dashed var(--line-crisp);
-  border-radius: 8px;
-  padding: 2px;
-  gap: 2px;
-}
-
-.pos-mini-tab {
-  border: none;
-  background: transparent;
-  color: var(--text-sub);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  padding: 5px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.pos-mini-tab.active {
-  background: var(--surface-pill);
-  color: var(--neon);
-}
 
 .stock-list {
   display: flex;
@@ -1886,4 +1838,13 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 #ordersSection .dashboard-scroll:focus-visible, #stockSection .dashboard-scroll:focus-visible { outline:2px solid var(--neon); outline-offset:-2px; }
 @media(max-width:980px){.pos-bento-grow{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){#ordersSection .dashboard-scroll,#stockSection .dashboard-scroll{max-height:320px;max-height:min(320px,55dvh)}}
+
+.pos-bento-grow{gap:14px;align-items:stretch}
+#ordersSection .dashboard-scroll,#stockSection .dashboard-scroll{flex:0 1 auto}
+#ordersSection .pos-table th{padding-top:10px}
+#ordersSection .pos-table tbody tr:last-child td{border-bottom:0}
+.recent-orders-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:12px;border-top:1px dashed var(--line-crisp);color:var(--text-sub);font-size:var(--fs-xs)}
+.recent-orders-footer .act-btn{min-height:36px;white-space:normal}
+.recent-empty{text-align:center;padding:24px!important;color:var(--text-dim)}
+@media(max-width:860px){.pos-bento-grow{gap:10px}.recent-orders-footer .act-btn{min-height:44px}}
 </style>
