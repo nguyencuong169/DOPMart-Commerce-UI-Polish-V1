@@ -180,7 +180,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
         <p>Cùng chọn món trong một nhóm. Mỗi thành viên chốt phần của mình. Chủ nhóm đặt toàn bộ đơn.</p>
       </header>
       <section v-if="loading" class="purchase-panel group-order-panel">Đang tải thông tin nhóm…</section>
-      <section v-else-if="failure&&!group" class="purchase-panel group-order-panel" role="alert">{{ failure }} <button class="purchase-btn purchase-btn-outline" @click="loadGroup">Thử lại</button></section>
+      <section v-else-if="failure&&!group" class="purchase-panel group-order-panel" role="alert">{{ failure }} <button class="purchase-btn purchase-btn-outline" @click="loadGroup()">Thử lại</button></section>
       <template v-else-if="group">
         <section class="purchase-panel group-order-status">
           <div><span class="group-order-state" :data-status="group.status">{{ statusLabel }}</span><p><Clock3 :size="16"/> {{ group.status==="OPEN" ? "Còn thời gian tham gia" : "Thời hạn nhóm" }}: <strong>{{ group.status==="OPEN" ? remainingLabel : new Date(group.expiresAt).toLocaleString("vi-VN") }}</strong></p></div>
