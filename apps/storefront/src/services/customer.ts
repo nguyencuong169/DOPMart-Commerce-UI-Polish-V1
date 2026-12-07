@@ -23,3 +23,29 @@ export type ServerOrder={id:string;checkoutKey?:string|null;createdAt:string;sta
 export async function request<T>(path:string,method='GET',body?:unknown):Promise<T>{const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){if(r.status===401){token='';localStorage.removeItem(TOKEN_KEY);connected.value=false;}throw Error('API '+r.status);}return r.json() as Promise<T>;}
 export async function login(email:string,password:string,name?:string){if(name)await request('/customer/register','POST',{email,password,name});const result=await request<{token:string}>('/customer/login','POST',{email,password});token=result.token;localStorage.setItem(TOKEN_KEY,result.token);connected.value=true;sessionReady.value=true;}
 export async function logout(){try{await request('/commerce/logout','POST');}finally{token='';localStorage.removeItem(TOKEN_KEY);connected.value=false;}}
+
+export async function streamGroupEvents(id:string,signal:AbortSignal,onEvent:(kind:string)=>void){
+  const response=await fetch(base+'/commerce/group-orders/'+encodeURIComponent(id)+'/events',{
+    headers:{Accept:'text/event-stream',Authorization:'Bearer '+token},signal,cache:'no-store',
+  });
+  if(!response.ok||!response.body||!response.headers.get('content-type')?.includes('text/event-stream'))throw Error('Group stream unavailable');
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let buffer='';
+  try{
+    while(!signal.aborted){
+      const {done,value}=await reader.read();
+      if(done)break;
+      buffer+=decoder.decode(value,{stream:true});
+      let boundary:RegExpExecArray|null;
+      while((boundary=/\r?\n\r?\n/.exec(buffer))){
+        const frame=buffer.slice(0,boundary.index);
+        buffer=buffer.slice(boundary.index+boundary[0].length);
+        const data=frame.split(/\r?\n/).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trimStart()).join('\n');
+        if(!data)continue;
+        const event=JSON.parse(data) as {kind?:string};
+        if(event.kind==='sync'||event.kind==='heartbeat')onEvent(event.kind);
+      }
+      if(buffer.length>65536)throw Error('Invalid group event frame');
+    }
+  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+}
