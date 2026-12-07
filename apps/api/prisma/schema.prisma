@@ -28,6 +28,8 @@ model Product {
   badge String
   desc String
   price Int
+  target Int @default(10)
+  imageData String?
   oldPrice Int?
   isNew Boolean @default(false)
   isFeatured Boolean @default(false)
