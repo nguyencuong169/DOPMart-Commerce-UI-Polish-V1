@@ -201,7 +201,7 @@ export class CommerceController {
  }
  @Put('group-orders/:id/items/:productId') async setGroupOrderItem(@Headers('authorization') h:string,@Param('id') id:string,@Param('productId') productId:string,@Body() b:any){
   const customerId=await this.customer(h),quantity=int(b?.quantity,0,99);
-  return this.db.$transaction(async tx=>{
+  try{return await this.db.$transaction(async tx=>{
    const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
    if(!group)throw new NotFoundException();
    if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException('Group is closed');
@@ -223,7 +223,7 @@ export class CommerceController {
    }
    await tx.groupOrderItem.upsert({where:{memberId_productId:{memberId:member.id,productId}},create:{groupId:id,memberId:member.id,productId,quantity},update:{quantity}});
    return {ok:true};
-  },{isolationLevel:'Serializable'});
+  },{isolationLevel:'Serializable'});}catch(e){if((e as {code?:string})?.code==='P2034')throw new ConflictException('Group changed while updating; refresh and retry');throw e;}
  }
  @Post('group-orders/:id/close') async closeGroupOrder(@Headers('authorization') h:string,@Param('id') id:string){
   const customerId=await this.customer(h),group=await this.db.groupOrder.findUnique({where:{id}});
