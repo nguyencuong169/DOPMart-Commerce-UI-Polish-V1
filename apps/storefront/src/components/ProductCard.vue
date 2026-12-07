@@ -38,7 +38,7 @@ onBeforeUnmount(()=>{alive=false;});
 </script>
 
 <template>
-  <article class="product-card commerce-product-card" :class="{ loading, 'commerce-combo-card':product.category==='combo' }" :aria-busy="loading || adding || wishing || undefined">
+  <article class="product-card commerce-product-card" :class="{ loading, 'commerce-combo-card':product.category==='combo', 'commerce-sold-out':soldOut&&!loading }" :aria-busy="loading || adding || wishing || undefined">
       <div class="commerce-card-visual">
         <RouterLink class="product-media" :to="{name:'pdp',query:{id:product.id}}" :aria-label="'Xem ' + product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">
           <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
@@ -54,7 +54,8 @@ onBeforeUnmount(()=>{alive=false;});
           <LoaderCircle v-if="wishing" class="commerce214-spinner" :size="19" aria-hidden="true"/><Heart v-else :size="19" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
         </button>
       </div>
-      <span v-if="soldOut || atLimit || inCart" class="commerce218-card-status" :data-sold-out="soldOut" :data-in-cart="!soldOut&&!atLimit&&inCart>0">{{soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':inCart+' trong giỏ'}}</span>
+      <div v-if="soldOut && !loading" class="commerce-stock-ribbon"><strong>DOP Mart · Out of stock</strong><span>Nhắn DOP để yêu cầu nhập hàng</span></div>
+      <span v-if="!soldOut && (atLimit || inCart)" class="commerce218-card-status" :data-sold-out="soldOut" :data-in-cart="!soldOut&&!atLimit&&inCart>0">{{soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':inCart+' trong giỏ'}}</span>
     </div>
     <div class="commerce-card-copy">
       <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ product.name }}</RouterLink>
