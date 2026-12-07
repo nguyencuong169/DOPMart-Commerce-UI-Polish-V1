@@ -78,8 +78,8 @@ function sheetXml(rows: unknown[][], validation = false) {
 export function downloadProductImportTemplate(categories: TemplateCategory[]) {
   const activeCategories = categories.filter((category) => category.id && category.name);
   const inputRows: unknown[][] = [
-    ["SKU", "Tên sản phẩm", "Danh mục", "Giá bán (VND)", "Giá vốn ban đầu (VND)", "Đơn vị", "Thương hiệu", "Xuất xứ", "Mô tả", "Ghi chú"],
-    ["__EXAMPLE__", "Nước suối 500ml", activeCategories[0]?.name ?? "", 7000, 4500, "Chai 500ml", "Thương hiệu mẫu", "Việt Nam", "Mô tả ngắn về sản phẩm", "DÒNG MẪU - XÓA TRƯỚC KHI IMPORT"],
+    ["SKU", "Tên sản phẩm", "Danh mục", "Giá bán (VND)", "Giá vốn ban đầu (VND)", "Đơn vị", "Thương hiệu", "Xuất xứ", "Mô tả", "Định mức tồn", "Ghi chú"],
+    ["__EXAMPLE__", "Nước suối 500ml", activeCategories[0]?.name ?? "", 7000, 4500, "Chai 500ml", "Thương hiệu mẫu", "Việt Nam", "Mô tả ngắn về sản phẩm", 10, "DÒNG MẪU - XÓA TRƯỚC KHI IMPORT"],
   ];
   const categoryRows: unknown[][] = [
     ["Tên danh mục (dùng trong dropdown)", "Category ID (hệ thống)"],
@@ -88,7 +88,7 @@ export function downloadProductImportTemplate(categories: TemplateCategory[]) {
   const guideRows: unknown[][] = [
     ["HƯỚNG DẪN NHẬP SẢN PHẨM HÀNG LOẠT"],
     ["Cột", "Bắt buộc", "Giải thích / cách nhập", "Ví dụ"],
-    ["SKU", "Có", "Mã sản phẩm duy nhất. Dùng SKU hiện có để cập nhật; SKU mới để tạo mới.", "SP-001"],
+    ["SKU", "Không", "Để trống để hệ thống tự cấp SKU-IDxx khi tạo mới. Chỉ nhập SKU đang tồn tại để cập nhật; mã không tồn tại bị báo lỗi.", "SKU-ID01 (cập nhật)"],
     ["Tên sản phẩm", "Có", "Tên hiển thị trên hệ thống. Tên trùng SKU khác sẽ được cảnh báo.", "Nước suối 500ml"],
     ["Danh mục", "Có", "Chọn từ dropdown. Danh sách được lấy từ hệ thống tại thời điểm tải file.", activeCategories[0]?.name ?? "Chọn danh mục"],
     ["Giá bán (VND)", "Có", "Giá bán niêm yết cho khách hàng.", "7000"],
@@ -98,6 +98,7 @@ export function downloadProductImportTemplate(categories: TemplateCategory[]) {
     ["Xuất xứ", "Không", "Nơi sản xuất / xuất xứ.", "Việt Nam"],
     ["Mô tả", "Không", "Mô tả sản phẩm, tối đa 5.000 ký tự.", "Nước khoáng thiên nhiên"],
     ["Lưu ý", "", "Dòng __EXAMPLE__ là dòng minh họa và tự động bỏ qua. Xóa dòng này trước khi nhập dữ liệu thật.", ""],
+    ["Định mức tồn", "Không", "Số nguyên từ 1 đến 1.000.000; mặc định 10 khi tạo mới, giữ nguyên khi cập nhật nếu bỏ trống.", "10"],
     ["Lưu ý", "", "Tồn kho thực tế không được cập nhật qua file import. Dùng chức năng nhập kho để điều chỉnh tồn.", ""],
     ["Lưu ý", "", "Sau khi điền Excel, chọn Save As / CSV UTF-8 rồi tải file CSV vào màn hình Import.", ""],
     ["Lưu ý", "", "Tên danh mục trong dropdown phải giữ nguyên; không tự gõ tên khác.", ""],
