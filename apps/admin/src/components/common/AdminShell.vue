@@ -27,7 +27,7 @@ const props = withDefaults(
     pageSubtitle?: string;
   }>(),
   {
-    searchPlaceholder: 'Tìm mã #DM, khách hàng, sản phẩm & tồn kho…',
+    searchPlaceholder: '',
     searchValue: '',
     terminalCode: 'POS_01 // 80MM',
     cashierName: 'Cường',
@@ -308,12 +308,13 @@ onUnmounted(() => {
           <h1 class="pos-page-title">{{ pageTitle }}</h1>
           <p v-if="pageSubtitle" class="pos-page-subtitle">{{ pageSubtitle }}</p>
         </div>
-        <div class="pos-topbar-center">
+        <div v-if="searchPlaceholder" class="pos-topbar-center">
           <div class="pos-search-box">
             <input
               ref="searchInputRef"
-              type="text"
+              type="search"
               class="pos-search"
+              aria-label="Tìm kiếm trong màn hình hiện tại"
               :value="searchValue"
               :placeholder="searchPlaceholder"
               @input="$emit('update:searchValue', ($event.target as HTMLInputElement).value)"
