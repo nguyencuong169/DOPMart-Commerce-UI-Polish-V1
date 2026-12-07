@@ -62,7 +62,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
      <label><span>Sản phẩm</span><select v-model="line.productId" required :disabled="saving"><option value="">Chọn SKU</option><option v-for="p in catalog.products" :key="p.id" :value="p.id">{{p.id}} — {{p.name}}</option></select></label>
      <label><span>Số lượng</span><input v-model.number="line.quantity" type="number" min="1" step="1" required :disabled="saving"/></label>
      <label><span>Giá nhập/đơn vị</span><input v-model.number="line.unitCost" type="number" min="0" step="1" required :disabled="saving"/></label>
-     <PosButton type="button" size="sm" :disabled="saving || lines.length===1" @click="removeLine(i)">Xóa</PosButton>
+     <PosButton type="button" :disabled="saving || lines.length===1" @click="removeLine(i)">Xóa</PosButton>
     </div>
    </div>
    <PosButton type="button" :disabled="saving" @click="addLine">+ Thêm sản phẩm</PosButton>
