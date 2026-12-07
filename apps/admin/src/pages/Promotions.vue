@@ -540,7 +540,7 @@ function openPromoCoupon(code: string) {
   `;
   drawerFoot.value = `
     <button type="button" class="pos-btn" data-drawer-action="edit-promo" data-code="${p.code}">Sửa mã</button>
-    <button type="button" class="pos-btn" @click="closeDrawer">Đóng</button>
+    <button type="button" class="pos-btn" data-drawer-action="close">Đóng</button>
     <button type="button" class="pos-btn pos-btn--neon" data-drawer-action="print">In tem 80mm</button>
   `;
   drawerOpen.value = true;
