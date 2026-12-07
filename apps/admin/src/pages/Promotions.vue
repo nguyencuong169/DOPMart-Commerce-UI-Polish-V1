@@ -102,8 +102,7 @@ const drawerOpen = ref(false);
 const drawerTitle = ref<string>("");
 const drawerBody = ref<string>("");
 const drawerFoot = ref<string>("");
-const toastMsg = ref("");
-const toastShow = ref(false);
+
 
 const kpiLowVal = computed(
   () => catalog.products.filter((p) => p.stock < 10 && p.stock > 0).length,
@@ -1221,9 +1220,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   </div>
 
   <!-- TOAST -->
-  <div class="pos-toast" :class="{ show: toastShow }">
-    <span v-if="toastMsg" class="mono">{{ toastMsg }}</span>
-  </div>
+  
 </template>
 
 <style scoped>
