@@ -140,6 +140,7 @@ Before marking work complete:
 
 
 ## Inventory and order KPI integrity
+- Weighted-average inventory cost must use exact integer arithmetic for quantity × unit-cost products; JavaScript floating-point multiplication can lose precision near the database `Int` limits. Round the positive weighted average to the nearest VND using half-up rounding.
 - Dashboard low-stock counts, replenishment lists, progress meters, and target quantities must use each product's persisted `target` (with the store's existing fallback), never a global hard-coded threshold.
 - Order-list monetary totals must exclude cancelled orders and must not display fabricated growth rates or payment-channel splits when those metrics are not persisted and calculated from source data.
 
