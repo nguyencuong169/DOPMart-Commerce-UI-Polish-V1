@@ -2,7 +2,7 @@ import {Controller,Get,Post,Put,Patch,Delete,Body,Param,Req,Headers,UseGuards,Ba
 import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
 import {digest,randomToken,hashPassword,verifyPassword} from './security';
-import {quote,transition,groupOwnerCartCleanupIds} from './commerce-domain';
+import {quote,transition,groupOwnerCartCleanupIds,groupIsOpen,groupCanEditOwnItems,groupCanCheckout} from './commerce-domain';
 import {comboOrderLines,comboProduct,comboIsVisible,comboAvailable,managedComboId} from './combo-domain';
 import {ensureComboReference,findCombo} from './combo-offers';
 import type {Prisma} from '@prisma/client';
@@ -192,7 +192,7 @@ export class CommerceController {
   if(!group)throw new NotFoundException('Invite link not found');
   await this.expireGroup(group.id);
   const current=await this.db.groupOrder.findUniqueOrThrow({where:{id:group.id}});
-  if(current.status!=='OPEN')throw new ConflictException('Group is no longer accepting members');
+  if(!groupIsOpen(current.status,current.expiresAt))throw new ConflictException('Group is no longer accepting members');
   await this.db.groupOrderMember.upsert({where:{groupId_customerId:{groupId:group.id,customerId}},create:{groupId:group.id,customerId},update:{}});
   return this.groupView(group.id,customerId);
  }
@@ -204,9 +204,9 @@ export class CommerceController {
   return this.db.$transaction(async tx=>{
    const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
    if(!group)throw new NotFoundException();
-   if(group.status!=='OPEN'||group.expiresAt<=new Date())throw new ConflictException('Group is closed');
+   if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException('Group is closed');
    const member=group.members.find(m=>m.customerId===customerId);
-   if(!member)throw new UnauthorizedException('Join this group first');
+   if(!groupCanEditOwnItems(group.status,group.expiresAt,Boolean(member)))throw new UnauthorizedException('Join this group first');
    if(quantity===0){await tx.groupOrderItem.deleteMany({where:{memberId:member.id,productId}});return {ok:true};}
    const comboId=managedComboId(productId);
    const existing=await tx.groupOrderItem.findMany({where:{groupId:id,productId}});
@@ -247,7 +247,7 @@ export class CommerceController {
   const customerId=await this.customer(h),group=await this.db.groupOrder.findUnique({where:{id}});
   if(!group)throw new NotFoundException();
   if(group.ownerId!==customerId)throw new UnauthorizedException();
-  if(group.status!=='LOCKED')throw new ConflictException('Close the group before checkout');
+  if(!groupCanCheckout(group.status,true))throw new ConflictException('Close the group before checkout');
   const plan=await this.planGroupOrder(this.db,id);
   const promotion=b?.code?await this.db.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;
   if(b?.code&&!promotion)throw new BadRequestException('Unknown voucher');
@@ -270,7 +270,7 @@ export class CommerceController {
     if(removable.length)await tx.cartItem.deleteMany({where:{customerId,productId:{in:removable}}});
    };
    if(group.status==='ORDERED'&&group.orderId){const done=await tx.order.findUnique({where:{id:group.orderId},include:{items:true,combos:true}});if(done){await clearUnchangedOwnerCartItems();return done;}}
-   if(group.status!=='LOCKED')throw new ConflictException('Group must be locked before checkout');
+   if(!groupCanCheckout(group.status,group.ownerId===customerId))throw new ConflictException('Group must be locked before checkout');
    const checkoutKey='GROUP:'+id+':'+key;
    const existing=await tx.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey}},include:{items:true,combos:true}});
    if(existing){await clearUnchangedOwnerCartItems();await tx.groupOrder.update({where:{id},data:{status:'ORDERED',orderId:existing.id}});return existing;}
