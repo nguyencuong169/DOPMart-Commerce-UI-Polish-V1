@@ -12,7 +12,7 @@ import { createId } from "../utils/createId";
 type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;artType:string;unit:string;imageData?:string|null;active:boolean;inventory?:{quantity:number}} };
 type GroupMember = { id:string; customerId:string; isMe?:boolean; customer:{id:string;name:string}; items:GroupItem[] };
 type Group = { id:string; inviteCode:string; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null };
-type Quote = {subtotal:number;shippingFee:number;discount:number;total:number};
+type Quote = {subtotal:number;shippingFee:number;discount:number;merchandiseDiscount:number;shippingDiscount:number;total:number};
 const route=useRoute(),router=useRouter();
 const code=computed(()=>String(route.params.code||""));
 const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
@@ -172,7 +172,7 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
             <div class="group-order-checkout">
               <label>Mã ưu đãi<input v-model="voucher" @input="quote=null" class="checkout-input" maxlength="50" placeholder="Không bắt buộc"/></label>
               <button class="purchase-btn purchase-btn-outline" :disabled="busy" @click="previewQuote">Kiểm tra tổng tiền</button>
-              <div v-if="quote" class="group-order-total"><span>Tổng thanh toán (COD)</span><strong>{{ formatMoney(quote.total) }}</strong></div>
+              <div v-if="quote" class="group-order-total"><span>Tạm tính</span><strong>{{ formatMoney(quote.subtotal) }}</strong><span>Phí giao hàng</span><strong>{{ formatMoney(quote.shippingFee) }}</strong><span v-if="quote.merchandiseDiscount>0">Ưu đãi sản phẩm</span><strong v-if="quote.merchandiseDiscount>0">-{{ formatMoney(quote.merchandiseDiscount) }}</strong><span v-if="quote.shippingDiscount>0">Ưu đãi vận chuyển</span><strong v-if="quote.shippingDiscount>0">-{{ formatMoney(quote.shippingDiscount) }}</strong><span>Tổng thanh toán (COD)</span><strong>{{ formatMoney(quote.total) }}</strong></div>
               <label>Người nhận<input v-model="delivery.recipient" class="checkout-input" maxlength="200"/></label>
               <label>Số điện thoại<input v-model="delivery.phone" class="checkout-input" maxlength="30" inputmode="tel"/></label>
               <label>Địa chỉ giao hàng<textarea v-model="delivery.address" class="checkout-input" rows="3" maxlength="500"></textarea></label>
