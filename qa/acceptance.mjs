@@ -71,6 +71,22 @@ assert.equal((await call('/admin/combos/'+combo.id,'GET',undefined,staff)).quant
 await call('/admin/combos/'+combo.id,'PUT',{status:'paused'},staff);
 await call('/products/'+offerPath,'GET',undefined,undefined,404);
 assert.ok(!(await call('/products')).some(p=>p.id===offerId));
+// Stock receipt draft/confirm lifecycle: draft must not affect stock; confirm exactly once.
+const receiptRef='QA-RECEIPT-'+id;
+const beforeReceiptStock=await stock();
+const draft=await call('/admin/inventory/receipts','POST',{reference:receiptRef,supplierName:'QA supplier',notes:'acceptance',items:[{productId:product,quantity:2,unitCost:15000}]},staff);
+assert.equal(draft.status,'DRAFT');
+assert.equal(await stock(),beforeReceiptStock);
+assert.ok((await call('/admin/inventory/receipts','GET',undefined,staff)).some(r=>r.id===draft.id));
+const confirmed=await call('/admin/inventory/receipts/'+draft.id+'/confirm','POST',{},staff);
+assert.equal(confirmed.status,'CONFIRMED');
+assert.equal(await stock(),beforeReceiptStock+2);
+await call('/admin/inventory/receipts/'+draft.id+'/confirm','POST',{},staff,409);
+assert.equal(await stock(),beforeReceiptStock+2);
+const receiptMovements=await call('/admin/inventory/movements','GET',undefined,staff);
+assert.ok(receiptMovements.some(m=>m.receiptId===draft.id&&m.delta===2));
+await call('/admin/inventory/receipts','POST',{reference:receiptRef,supplierName:'Duplicate',items:[{productId:product,quantity:1,unitCost:1}]},staff,409);
+console.log('PASS: stock receipt draft, confirm, duplicate protection and stock movement');
 console.log('PASS: managed combo catalog, authorization, discounted checkout, shared stock and limits');
 await call('/commerce/logout','POST',undefined,token);await call('/commerce/profile','GET',undefined,token,401);
 console.log('PASS: API commerce, authorization, idempotency and stock restoration');
