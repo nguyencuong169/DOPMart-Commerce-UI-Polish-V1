@@ -365,10 +365,10 @@ onUnmounted(() => {
               {{ action.label }}
             </button>
           </div>
-          <!-- Fallback to slot for backward compatibility -->
-          <div v-else>
+          <!-- Persistent topbar slot (date/session metadata) -->
+          <div class="pos-topbar-slot">
             <slot name="topbar-actions">
-              <button type="button" class="pos-btn pos-action-primary pos-btn--primary" @click="emit('quickAction')">
+              <button v-if="!hasHeaderActions" type="button" class="pos-btn pos-action-primary pos-btn--primary" @click="emit('quickAction')">
                 + Tạo đơn POS
               </button>
             </slot>
