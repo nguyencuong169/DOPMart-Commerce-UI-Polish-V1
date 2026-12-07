@@ -150,14 +150,8 @@ function handleCancel() {
     </template>
 
     <template #footer>
-      <div class="pos-modal-foot" style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px">
-        <button type="button" class="pos-btn" style="height: 36px; padding: 0 13px; border-radius: 8px; border: 1.5px solid var(--line-bright); border-top-style: dashed; border-right-style: dashed; border-bottom-style: dashed; background: var(--surface-elev); color: var(--text-ink); font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; transition: transform 0.12s ease;" @click="handleCancel">
-          Hủy
-        </button>
-        <button type="button" class="pos-btn pos-btn--primary" style="height: 36px; padding: 0 13px; border-radius: 8px; border: 1.5px solid var(--neon); background: var(--neon); color: #07110A; font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;" :disabled="loading" @click="handleConfirm">
-          {{ loading ? 'Đang lưu...' : 'Xác nhận nhập' }}
-        </button>
-      </div>
+        <button type="button" class="pos-btn" :disabled="loading" @click="handleCancel">Hủy</button>
+        <button type="button" class="pos-btn pos-btn--neon" :disabled="loading" @click="handleConfirm">{{ loading ? 'Đang lưu...' : 'Xác nhận nhập' }}</button>
     </template>
   </PosModalSheet>
 </template>
