@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { watchEffect } from "vue";
+import { provideHeaderActions } from "../composables/useHeaderActions";
 import { computed, onMounted, ref } from 'vue';
 import { useAdmin } from '../store';
 import { money } from '../domain';
@@ -40,6 +42,8 @@ function download() {
   a.click();
   URL.revokeObjectURL(url);
 }
+const shellActions=provideHeaderActions();
+watchEffect(()=>shellActions.setActions([{type:'button',label:loading.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:loading.value,onClick:()=>{void refreshReport();}},{type:'button',label:'↓ Xuất CSV',variant:'filter',disabled:loading.value,onClick:()=>{void download();}}]));
 </script>
 <template>
   <div class="pos-workspace pos-simple-page pos-report-page">
@@ -53,7 +57,7 @@ function download() {
           <h2>[GIA_TRI_TON_KHO_THEO_DANH_MUC]</h2>
           <p>Chỉ tính sản phẩm đang kinh doanh · giá trị = tồn kho × giá bán hiện tại (không phải giá vốn)</p>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ rows.length }} DANH MỤC</span><button type="button" class="pos-btn" @click="refreshReport" :disabled="loading">{{ loading ? "Đang tải…" : "↻ Làm mới" }}</button><button type="button" class="pos-btn" @click="download" :disabled="loading">↓ Xuất CSV</button></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ rows.length }} DANH MỤC</span></div>
       </div>
       <div class="pos-table-wrap">
         <table class="pos-table">

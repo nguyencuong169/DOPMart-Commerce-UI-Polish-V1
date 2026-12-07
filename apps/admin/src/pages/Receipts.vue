@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { watchEffect } from "vue";
+import { provideHeaderActions } from "../composables/useHeaderActions";
 import { inPeriod, type PeriodKey } from '../composables/periodFilter';
-import QuickPeriod from '../components/common/QuickPeriod.vue';
+
 
 import {ref,onMounted,computed} from 'vue';
 import {adminRequest} from '../auth';
@@ -22,6 +24,8 @@ function removeLine(i:number){if(lines.value.length>1)lines.value.splice(i,1);}
 async function saveDraft(){message.value='';if(!reference.value.trim()||!supplierName.value.trim()||lines.value.some(l=>!l.productId||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unitCost)||l.unitCost<0)){error.value='Kiểm tra mã phiếu, nhà cung cấp và các dòng sản phẩm';return;}saving.value=true;error.value='';try{await adminRequest('/inventory/receipts','POST',{reference:reference.value,supplierName:supplierName.value,notes:notes.value,items:lines.value});reference.value='';supplierName.value='';notes.value='';lines.value=[{productId:'',quantity:1,unitCost:0}];message.value='Đã lưu phiếu nháp. Tồn kho chưa thay đổi.';await load();}catch(e){error.value=e instanceof Error?e.message:'Không lưu được phiếu';}finally{saving.value=false;}}
 async function confirmReceipt(row:Receipt){if(!window.confirm('Xác nhận phiếu '+row.reference+'? Tồn kho sẽ được cộng ngay.'))return;saving.value=true;error.value='';try{await adminRequest('/inventory/receipts/'+encodeURIComponent(row.id)+'/confirm','POST',{});message.value='Đã xác nhận phiếu '+row.reference;await load();}catch(e){error.value=e instanceof Error?e.message:'Xác nhận phiếu thất bại';}finally{saving.value=false;}}
 onMounted(load);
+const shellActions=provideHeaderActions();
+watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'Hôm nay',value:'today'},{label:'7 ngày',value:'week'},{label:'Tháng này',value:'month'}],activeValue:quickPeriod.value,onChange:(v)=>{quickPeriod.value=v as typeof quickPeriod.value;}},{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}}]));
 </script>
 <template>
 <div class="pos-workspace pos-simple-page">
@@ -46,7 +50,7 @@ onMounted(load);
   </form>
  </section>
  <section class="receipt-ticket pos-data-panel">
-  <div class="panel-head"><div><h2>[DANH_SACH_PHIEU_NHAP]</h2><p>100 phiếu gần nhất · lọc theo ngày tạo</p><QuickPeriod v-model="quickPeriod" /></div><button class="pos-btn" @click="load" :disabled="busy">Làm mới</button></div>
+  <div class="panel-head"><div><h2>[DANH_SACH_PHIEU_NHAP]</h2><p>100 phiếu gần nhất · lọc theo ngày tạo</p></div></div>
   <div class="pos-table-wrap"><table class="pos-table"><thead><tr><th>Mã phiếu</th><th>Nhà cung cấp</th><th>Số dòng</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>
    <tr v-for="r in filteredRows" :key="r.id"><td class="mono">{{r.reference}}</td><td>{{r.supplierName}}</td><td>{{r.items.length}}</td><td><span class="tag-pos" :class="r.status==='CONFIRMED'?'tag-pos--neon':'tag-pos--amber'">{{r.status==='CONFIRMED'?'Đã xác nhận':'Nháp'}}</span></td><td>{{new Date(r.createdAt).toLocaleString('vi-VN')}}</td><td><button v-if="r.status==='DRAFT'" class="pos-btn pos-btn--neon" :disabled="saving" @click="confirmReceipt(r)">Xác nhận nhập</button><span v-else>Đã ghi kho</span></td></tr>
    <tr v-if="!filteredRows.length"><td colspan="6" class="pos-empty-cell">Chưa có phiếu nhập kho</td></tr>

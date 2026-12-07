@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, unref } from "vue";
+import { watchEffect } from "vue";
+import { provideHeaderActions } from "../composables/useHeaderActions";
+import { ref, computed, onMounted, unref, inject, type Ref } from "vue";
 import { useRoute } from "vue-router";
 import { useAdmin } from "../store";
 import { money } from "../domain";
@@ -53,7 +55,7 @@ const { showToast } = useToast();
 const toastMsg = ref("");
 const toastShow = ref(false);
 
-const searchQuery = ref<string>("");
+const searchQuery = inject<Ref<string>>("adminHeaderSearch",ref(""));
 const categoryFilter = ref<string>("all");
 const statusFilter = ref<ProductStatusFilter>("all");
 const sortMode = ref<ProductSortMode>("urgent_first");
@@ -461,6 +463,8 @@ onMounted(async () => {
   }
 });
 
+const shellActions=provideHeaderActions();
+watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọc',variant:'filter',disabled:false,onClick:()=>{void resetFilters();}},{type:'button',label:loading.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:loading.value,onClick:()=>{void refreshProducts();}},{type:'button',label:'↑ Import hàng loạt',variant:'filter',disabled:false,onClick:()=>{void openCsvModal();}},{type:'button',label:'+ Thêm sản phẩm',variant:'primary',disabled:false,onClick:()=>{void edit();}}]));
 </script>
 
 <template>
@@ -597,14 +601,7 @@ onMounted(async () => {
             @update:model-value="handleSortChange"
           />
         </div>
-        <div class="product-filter-actions">
-          <button type="button" class="act-btn" @click="resetFilters">Đặt lại lọc</button>
-          <button type="button" class="act-btn" @click="refreshProducts" :disabled="loading">
-            {{ loading ? "Đang tải…" : "↻ Làm mới" }}
-          </button>
-          <button type="button" class="act-btn product-import-btn" @click="openCsvModal">↑ Import hàng loạt</button>
-          <button type="button" class="act-btn act-btn--go product-add-btn" @click="edit">+ Thêm sản phẩm</button>
-        </div>
+        
       </div>
 
       <!-- DESKTOP TABLE -->

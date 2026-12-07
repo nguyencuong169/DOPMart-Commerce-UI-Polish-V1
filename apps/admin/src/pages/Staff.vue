@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { watchEffect } from "vue";
+import { provideHeaderActions } from "../composables/useHeaderActions";
 import { ref, onMounted } from 'vue';
 import { adminRequest, staff } from '../auth';
 import PosError from '../components/common/PosError.vue';
@@ -60,9 +62,11 @@ function save(row: Row) {
   );
 }
 onMounted(() => action(async () => {}));
+const shellActions=provideHeaderActions();
+watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}}]));
 </script>
 <template>
-  <div class="heading" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h1>Nhân viên &amp; phân quyền</h1><button type="button" :disabled="busy" @click="load">{{ busy ? "Đang tải…" : "↻ Làm mới" }}</button></div>
+  <div class="heading" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h1>Nhân viên &amp; phân quyền</h1></div>
   <PosError :message="error" tone="coral" />
   <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
   <section v-if="!busy && !error" class="panel">

@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { useToast } from './composables/useToast';
 import { useRoute } from 'vue-router';
-import { computed, provide, ref } from 'vue';
+import { computed, provide, ref, watch } from 'vue';
+import { provideHeaderRoot } from './composables/useHeaderActions';
 import AdminShell from './components/common/AdminShell.vue';
 
 const route = useRoute();
+provideHeaderRoot();
 const { toastState } = useToast();
 const globalSearch = ref('');
+watch(()=>route.path,()=>{globalSearch.value='';});
 provide('adminHeaderSearch', globalSearch);
 function updateGlobalSearch(value: string) { globalSearch.value = value; }
 

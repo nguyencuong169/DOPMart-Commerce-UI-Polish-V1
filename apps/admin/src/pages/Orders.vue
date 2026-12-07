@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { watchEffect } from "vue";
 import { inPeriod } from '../composables/periodFilter';
-import QuickPeriod from '../components/common/QuickPeriod.vue';
+
 
 import { ref, onMounted, onUnmounted, computed } from "vue";
 import { adminRequest } from "../auth";
@@ -54,26 +55,16 @@ function setPeriod(period: string): void {
 }
 
 // Provide header actions for AdminShell
-provideHeaderActions([
+const shellActions=provideHeaderActions();
+watchEffect(()=>shellActions.setActions([
   {
     type: 'period-group',
     periods: periods.map(p => ({ label: periodLabels.value[p], value: p })),
     activeValue: activePeriod.value,
     onChange: setPeriod
   },
-  {
-    type: 'chip',
-    label: 'Đuyệt nhánh',
-    variant: 'action',
-    onClick: () => {}
-  },
-  {
-    type: 'button',
-    label: '+ Tạo đơn POS',
-    variant: 'primary',
-    onClick: () => {}
-  }
-]);
+  {type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}}
+]));
 
 const next: Record<string, string[]> = {
   pending: ["confirmed", "cancelled"],
@@ -296,7 +287,7 @@ onUnmounted(() => {
       </div>
 
       <div class="filter-toolbar">
-        <QuickPeriod v-model="activePeriod" />
+        
         <div class="pos-mini-tabs" id="statusTabs">
           <button
             type="button"
@@ -365,7 +356,7 @@ onUnmounted(() => {
           <option value="DOP App">DOP App</option>
           <option value="GrabFood">GrabFood</option>
         </select>
-        <button type="button" class="act-btn" @click="load()" :disabled="busy">{{ busy ? "Đang tải…" : "↻ Làm mới" }}</button>
+        
       </div>
 
       <div class="pos-table-wrap">

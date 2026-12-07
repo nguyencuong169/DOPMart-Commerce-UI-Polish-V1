@@ -1,60 +1,9 @@
-import { ref, type Ref, provide, inject, computed, type ComputedRef } from 'vue';
-
-export interface HeaderAction {
-  type: 'chip' | 'button' | 'period-group';
-  label: string;
-  variant?: 'filter' | 'action' | 'primary';
-  active?: boolean;
-  onClick: () => void;
-  class?: string;
-}
-
-export interface PeriodGroupAction {
-  type: 'period-group';
-  periods: { label: string; value: string }[];
-  activeValue: string;
-  onChange: (value: string | 'today' | 'week' | 'month') => void;
-}
-
-export type HeaderActionItem = HeaderAction | PeriodGroupAction;
-
-const headerActionsKey = Symbol('headerActions');
-
-export function provideHeaderActions(initialActions: HeaderActionItem[] = []) {
-  const actions = ref<HeaderActionItem[]>(initialActions);
-  
-  provide(headerActionsKey, {
-    actions,
-    setActions: (newActions: HeaderActionItem[]) => {
-      actions.value = newActions;
-    },
-    clearActions: () => {
-      actions.value = [];
-    }
-  });
-  
-  return {
-    actions,
-    setActions: (newActions: HeaderActionItem[]) => {
-      actions.value = newActions;
-    },
-    clearActions: () => {
-      actions.value = [];
-    }
-  };
-}
-
-export function useHeaderActions() {
-  const context = inject(headerActionsKey, null);
-  
-  if (!context) {
-    const emptyActions = ref<HeaderActionItem[]>([]);
-    return {
-      actions: computed(() => emptyActions.value),
-      setActions: () => {},
-      clearActions: () => {}
-    };
-  }
-  
-  return context;
-}
+import { ref, provide, inject, onMounted, onBeforeUnmount, watch, type Ref } from 'vue';
+export interface HeaderAction {type:'chip'|'button';label:string;variant?:'filter'|'action'|'primary';active?:boolean;disabled?:boolean;onClick:()=>void;class?:string}
+export interface PeriodGroupAction {type:'period-group';label?:string;periods:{label:string;value:string}[];activeValue:string;onChange:(value:string)=>void}
+export type HeaderActionItem=HeaderAction|PeriodGroupAction;
+const key=Symbol('headerActions');
+type Root={actions:Ref<HeaderActionItem[]>;owner:symbol|null};
+export function provideHeaderRoot(){const root:Root={actions:ref([]),owner:null};provide(key,root);}
+export function provideHeaderActions(initialActions:HeaderActionItem[]=[]){const root=inject<Root|null>(key,null);const owner=Symbol();const actions=ref(initialActions);const sync=()=>{if(root?.owner===owner)root.actions.value=actions.value;};onMounted(()=>{if(root){root.owner=owner;sync();}});watch(actions,sync,{flush:'sync'});const clearActions=()=>{actions.value=[];if(root?.owner===owner){root.owner=null;root.actions.value=[];}};onBeforeUnmount(clearActions);return {actions,setActions:(a:HeaderActionItem[])=>{actions.value=a;},clearActions};}
+export function useHeaderActions(){return {actions:inject<Root|null>(key,null)?.actions??ref<HeaderActionItem[]>([])};}

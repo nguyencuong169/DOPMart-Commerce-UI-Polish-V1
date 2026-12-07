@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { watchEffect } from "vue";
+import { provideHeaderActions } from "../composables/useHeaderActions";
 import { inPeriod, type PeriodKey } from '../composables/periodFilter';
-import QuickPeriod from '../components/common/QuickPeriod.vue';
+
 
 import { ref, onMounted, computed } from 'vue';
 import { adminRequest } from '../auth';
@@ -60,6 +62,8 @@ async function apply() {
     message.value = `Cập nhật tồn kho "${p.name}" thất bại. Thử lại hoặc kiểm tra kết nối.`;
   }
 }
+const shellActions=provideHeaderActions();
+watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'Hôm nay',value:'today'},{label:'7 ngày',value:'week'},{label:'Tháng này',value:'month'}],activeValue:quickPeriod.value,onChange:(v)=>{quickPeriod.value=v as typeof quickPeriod.value;}},{type:'button',label:historyBusy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:historyBusy.value,onClick:()=>{void refreshInventory();}}]));
 </script>
 <template>
   <div class="pos-workspace pos-simple-page pos-inventory-page">
@@ -106,7 +110,7 @@ async function apply() {
           <h2>[TON_KHO_HIEN_TAI]</h2>
           <p>Danh sách tồn kho theo từng sản phẩm</p>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ s.products.length }} SKU</span><button class="pos-btn" type="button" @click="refreshInventory" :disabled="historyBusy">{{ historyBusy ? "Đang tải…" : "↻ Làm mới kho" }}</button></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ s.products.length }} SKU</span></div>
       </div>
       <div class="pos-table-wrap">
         <table class="pos-table">
@@ -139,7 +143,7 @@ async function apply() {
       <div class="panel-head">
         <div>
           <h2>[LICH_SU_NHAP_XUAT]</h2>
-          <p>100 giao dịch gần nhất được ghi nhận trên hệ thống</p><QuickPeriod v-model="quickPeriod" />
+          <p>100 giao dịch gần nhất được ghi nhận trên hệ thống</p>
         </div>
         <button class="pos-btn" type="button" @click="history" :disabled="historyBusy">
           {{ historyBusy ? 'Đang tải…' : 'Làm mới' }}

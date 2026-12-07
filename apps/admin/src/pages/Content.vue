@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { watchEffect } from "vue";
+import { provideHeaderActions } from "../composables/useHeaderActions";
 import { ref, onMounted } from 'vue';
 import { adminRequest } from '../auth';
 import PosError from '../components/common/PosError.vue';
@@ -59,12 +61,14 @@ async function save() {
   }
 }
 onMounted(load);
+const shellActions=provideHeaderActions();
+watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}},{type:'button',label:'+ Banner',variant:'primary',disabled:busy.value,onClick:()=>{void edit();}}]));
 </script>
 <template>
   <div class="heading">
     <div>
       <h1>Banner &amp; Homepage</h1>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" @click="load" :disabled="busy">{{ busy ? "Đang tải…" : "↻ Làm mới" }}</button><button class="primary" @click="edit()" :disabled="busy">+ Banner</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"></div>
     </div>
     <p class="muted">
       Quản lý banner API. DOP New và Nổi bật được thiết lập tại Sản phẩm. Banner

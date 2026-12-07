@@ -1,4 +1,5 @@
 ﻿<script setup lang="ts">
+import { watchEffect } from "vue";
 import { ref, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
 import { adminRequest } from "../auth";
@@ -259,7 +260,8 @@ async function refreshDashboard() {
 }
 
 // Provide header actions for AdminShell
-provideHeaderActions([
+const shellActions=provideHeaderActions();
+watchEffect(()=>shellActions.setActions([
   {
     type: "period-group",
     periods: periods.map((p) => ({ label: periodLabels.value[p], value: p })),
@@ -278,7 +280,7 @@ provideHeaderActions([
     variant: "primary",
     onClick: () => openStockInModal(),
   },
-]);
+]));
 
 onMounted(async () => {
   loading.value = true;

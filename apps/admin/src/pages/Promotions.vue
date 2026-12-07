@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { watchEffect } from "vue";
 import { ref, reactive, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAdmin } from "../store";
@@ -621,11 +622,13 @@ async function loadPromotions() {
 }
 
 // Provide header actions for AdminShell
-provideHeaderActions([]);
+
 
 onMounted(() => {
   loadPromotions();
 });
+const shellActions=provideHeaderActions();
+watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:refreshing.value,onClick:()=>{void loadPromotions();}}]));
 </script>
 <template>
 
@@ -651,7 +654,7 @@ onMounted(() => {
           <span class="m-pill">{{ comboCount }}</span>
         </button>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">PRO-RATA PRICING // PHÂN BỔ GIẢM GIÁ TỪNG MÓN</span><button type="button" class="act-btn" @click="loadPromotions" :disabled="refreshing">{{ refreshing ? "Đang tải…" : "↻ Làm mới dữ liệu" }}</button></div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">PRO-RATA PRICING // PHÂN BỔ GIẢM GIÁ TỪNG MÓN</span></div>
     </div>
 
     <!-- ALERT BAR -->

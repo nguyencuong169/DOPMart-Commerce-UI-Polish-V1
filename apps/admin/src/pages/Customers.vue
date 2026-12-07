@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { watchEffect } from "vue";
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { adminRequest } from "../auth";
 import PosError from "../components/common/PosError.vue";
@@ -183,7 +184,9 @@ async function addOrders(customer: Customer, n: number) {
   }
 }
 
-provideHeaderActions([
+const shellActions=provideHeaderActions();
+watchEffect(()=>shellActions.setActions([
+  {type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}},
   {
     type: "button",
     label: "+ Thêm khách",
@@ -191,7 +194,7 @@ provideHeaderActions([
     onClick: openCreate,
     class: "pos-action-primary",
   },
-]);
+]));
 
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === "/") {
@@ -355,7 +358,7 @@ onUnmounted(() => {
           />
           <span class="pos-kbd mono">/</span>
         </div>
-        <button type="button" class="act-btn" @click="load" :disabled="busy">{{ busy ? "Đang tải…" : "↻ Làm mới" }}</button>
+        
       </div>
 
       <div class="pos-table-wrap">

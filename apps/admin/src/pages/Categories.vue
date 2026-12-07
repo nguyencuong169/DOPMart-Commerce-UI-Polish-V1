@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { watchEffect } from "vue";
+import { provideHeaderActions } from "../composables/useHeaderActions";
 import { ref, onMounted } from 'vue';
 import { useAdmin } from '../store';
 import { adminRequest } from '../auth';
@@ -73,6 +75,8 @@ function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: num
   sortOrder.value = c.sortOrder ?? 0;
   editing.value = true;
 }
+const shellActions=provideHeaderActions();
+watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void refreshCategories();}}]));
 </script>
 <template>
   <div class="pos-workspace pos-simple-page pos-categories-page">
@@ -118,7 +122,7 @@ function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: num
           <h2>[DANH_SACH_DANH_MUC]</h2>
           <p>Danh mục đang được sử dụng trong catalog sản phẩm</p>
         </div>
-        <div class="act-group"><span class="tag-pos tag-pos--sky">{{ s.categories.length }} MỤC</span><button type="button" class="pos-btn" @click="refreshCategories" :disabled="busy">{{ busy ? "Đang tải…" : "↻ Làm mới" }}</button></div>
+        <div class="act-group"><span class="tag-pos tag-pos--sky">{{ s.categories.length }} MỤC</span></div>
       </div>
       <div class="pos-table-wrap">
         <table class="pos-table">
