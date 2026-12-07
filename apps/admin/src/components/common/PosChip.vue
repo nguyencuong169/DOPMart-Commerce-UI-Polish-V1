@@ -32,6 +32,7 @@ const emit = defineEmits<{
   gap: 6px;
 }
 .pos-chip-btn {
+  min-height: 36px;
   padding: 6px 12px;
   border-radius: 20px;
   border: 1px solid var(--line-crisp);
@@ -51,4 +52,5 @@ const emit = defineEmits<{
   color: #07110A;
   border-color: var(--neon);
 }
+@media (max-width: 640px) { .pos-chip-btn { min-height: 44px; } }
 </style>
