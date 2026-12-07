@@ -1,60 +1,92 @@
 <script setup lang="ts">
+import { ref, watch, nextTick, onUnmounted } from 'vue';
 import type { TicketTone } from '../../types/admin';
 
-withDefaults(
-  defineProps<{
-    isOpen?: boolean;
-    title?: string;
-    width?: string;
-    maxWidth?: string;
-    tone?: TicketTone;
-  }>(),
-  {
-    isOpen: false,
-    title: 'CHI TIẾT',
-    width: '420px',
-    maxWidth: '90vw',
-    tone: 'neon',
-  }
-);
+const props = withDefaults(defineProps<{
+  isOpen?: boolean;
+  title?: string;
+  width?: string;
+  maxWidth?: string;
+  tone?: TicketTone;
+}>(), {
+  isOpen: false,
+  title: 'CHI TIẾT',
+  width: '420px',
+  maxWidth: '90vw',
+  tone: 'neon',
+});
 
-const emit = defineEmits<{
-  (e: 'update:isOpen', val: boolean): void;
-}>();
+const emit = defineEmits<{ (e: 'update:isOpen', value: boolean): void }>();
+const panel = ref<HTMLElement | null>(null);
+let previousFocus: HTMLElement | null = null;
+
+function close() {
+  emit('update:isOpen', false);
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if (!props.isOpen) return;
+  if (event.key === 'Escape') {
+    event.stopPropagation();
+    close();
+    return;
+  }
+  if (event.key !== 'Tab' || !panel.value) return;
+
+  const focusable = Array.from(panel.value.querySelectorAll<HTMLElement>(
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )).filter(node => node.getClientRects().length);
+  if (!focusable.length) {
+    event.preventDefault();
+    panel.value.focus();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.value)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+watch(() => props.isOpen, async open => {
+  if (open) {
+    previousFocus = document.activeElement as HTMLElement | null;
+    await nextTick();
+    panel.value?.focus();
+  } else {
+    await nextTick();
+    previousFocus?.focus();
+    previousFocus = null;
+  }
+}, { immediate: true });
+
+onUnmounted(() => previousFocus?.focus());
 </script>
 
 <template>
-  <div
-    v-if="isOpen"
-    class="pos-drawer-backdrop"
-    :class="{ open: isOpen }"
-    @click="emit('update:isOpen', false)"
-  >
+  <div v-if="isOpen" class="pos-drawer-backdrop" @click.self="close">
     <aside
+      ref="panel"
       class="pos-right-panel"
-      :style="{ width: width, maxWidth: maxWidth }"
+      :style="{ width, maxWidth }"
       :class="`pos-drawer--${tone}`"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="pos-right-panel-title"
+      tabindex="-1"
+      @keydown="handleKeydown"
       @click.stop
     >
       <div class="pos-panel-head">
-        <h3 class="pos-panel-head-title">{{ title }}</h3>
-        <button
-          type="button"
-          class="pos-close-x mono"
-          @click="emit('update:isOpen', false)"
-          aria-label="Đóng"
-        >
-          ✕
-        </button>
+        <h3 id="pos-right-panel-title" class="pos-panel-head-title">{{ title }}</h3>
+        <button type="button" class="pos-close-x mono" @click="close" aria-label="Đóng">✕</button>
       </div>
-      <div class="pos-panel-body">
-        <slot name="body" />
-      </div>
-      <div class="pos-panel-foot">
-        <slot name="foot" />
-      </div>
+      <div class="pos-panel-body"><slot name="body" /></div>
+      <div class="pos-panel-foot"><slot name="foot" /></div>
     </aside>
   </div>
 </template>
@@ -66,48 +98,40 @@ const emit = defineEmits<{
   z-index: var(--z-overlay);
   background: rgba(4, 6, 9, 0.6);
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: flex-end;
 }
 .pos-right-panel {
   width: var(--width, 420px);
-  max-width: 90vw;
-  height: 100vh;
+  max-width: min(90vw, 620px);
+  min-width: 0;
+  height: 100%;
+  max-height: 100dvh;
   background: var(--surface-pos);
   border-left: 4px solid var(--neon);
   border-top: 1.5px dashed var(--line-neon);
   border-bottom: 1.5px dashed var(--line-neon);
   border-right: 1.5px dashed var(--line-neon);
-  border-radius: 0 12px 12px 0;
+  border-radius: 12px 0 0 12px;
   display: flex;
   flex-direction: column;
-  transform: translateX(100%);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  min-height: 0;
   box-sizing: border-box;
-}
-.pos-drawer-backdrop.open .pos-right-panel,
-.pos-right-panel[data-open="true"] {
+  outline: none;
   transform: translateX(0);
 }
-.pos-drawer--neon {
-  border-left-color: var(--neon);
-}
-.pos-drawer--amber {
-  border-left-color: var(--amber);
-}
-.pos-drawer--coral {
-  border-left-color: var(--coral);
-}
-.pos-drawer--sky {
-  border-left-color: var(--sky);
-}
+.pos-drawer--amber { border-left-color: var(--amber); }
+.pos-drawer--coral { border-left-color: var(--coral); }
+.pos-drawer--sky { border-left-color: var(--sky); }
 .pos-panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 10px;
-  margin-bottom: 14px;
+  gap: 12px;
+  padding: 16px 20px 10px;
+  margin-bottom: 0;
   border-bottom: 1.5px dashed var(--line-crisp);
+  flex-shrink: 0;
 }
 .pos-panel-head-title {
   margin: 0;
@@ -116,35 +140,51 @@ const emit = defineEmits<{
   font-weight: 800;
   color: var(--neon);
 }
+.pos-drawer--amber .pos-panel-head-title { color: var(--amber); }
+.pos-drawer--coral .pos-panel-head-title { color: var(--coral); }
+.pos-drawer--sky .pos-panel-head-title { color: var(--sky); }
 .pos-close-x {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  min-height: 36px;
   border-radius: 7px;
   border: 1.5px solid var(--line-bright);
   background: var(--surface-elev);
   color: var(--text-ink);
   cursor: pointer;
 }
+.pos-close-x:focus-visible, .pos-right-panel:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
 .pos-panel-body {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-height: 0;
   overflow-y: auto;
-  padding: 0 20px;
+  overscroll-behavior: contain;
+  padding: 16px 20px;
 }
 .pos-panel-foot {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 16px 20px;
   border-top: 1.5px dashed var(--line-crisp);
+  flex-shrink: 0;
 }
-
-@media (prefers-reduced-motion: reduce) {
+@media (max-width: 640px) {
   .pos-right-panel {
-    transition-duration: 0.08s !important;
-    transition-delay: 0s !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 16px 16px 0 0;
   }
+  .pos-panel-foot .pos-btn, .pos-close-x { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pos-right-panel { transition: none; }
 }
 </style>
