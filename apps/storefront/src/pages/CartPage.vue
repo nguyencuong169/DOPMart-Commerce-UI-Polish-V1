@@ -754,3 +754,9 @@ async function removeSelected() {
     </div>
   </main>
 </template>
+
+<style scoped>
+.cart25-team-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cart25-team-controls select{min-height:40px;padding:0 12px;border:1px solid var(--line,#dedede);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#20242b)}
+@media(max-width:640px){.cart25-team-controls{width:100%}.cart25-team-controls select,.cart25-team-controls button{flex:1;min-width:0}}
+</style>
