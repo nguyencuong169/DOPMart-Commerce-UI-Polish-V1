@@ -1604,28 +1604,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   color: #07100a;
   font-weight: 800;
 }
-.pos-btn--neon {
-  background: var(--neon);
-  color: #07100a;
-  border-style: solid;
-  border-color: var(--neon);
-  font-weight: 800;
-}
-.pos-btn--neon:hover {
-  background: #6ee79b;
-  border-color: #6ee79b;
-}
-.pos-btn--amber {
-  background: var(--amber);
-  color: #090c10;
-  border-style: solid;
-  border-color: var(--amber);
-  font-weight: 800;
-}
-.pos-btn--amber:hover {
-  background: #fcd34d;
-  border-color: #fcd34d;
-}
 
 /* DRAWER PANEL */
 .pos-drawer-backdrop {
