@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { inPeriod } from '../composables/periodFilter';
+import QuickPeriod from '../components/common/QuickPeriod.vue';
+
 import { ref, onMounted, onUnmounted, computed } from "vue";
 import { adminRequest } from "../auth";
 import PosError from "../components/common/PosError.vue";
@@ -18,6 +21,7 @@ type Order = {
   phone: string;
   channel: string;
   time: string;
+  createdAt: string;
   combos?: {comboId:string;name:string;quantity:number;unitPrice:number}[];
   items: {
     id: string;
@@ -41,7 +45,7 @@ const activePeriod = ref<PeriodKey>("today");
 const periodLabels = ref<Record<PeriodKey, string>>({
   today: "Hôm nay",
   week: "7 ngày",
-  month: "Tháng 12",
+  month: "Tháng này",
 });
 const periods: PeriodKey[] = ["today", "week", "month"];
 
@@ -150,6 +154,7 @@ function filteredOrders() {
   const q = searchQuery.value.trim().toLowerCase();
   const ch = channelFilter.value;
   return rows.value.filter((o) => {
+    if(!inPeriod(o.createdAt,activePeriod.value))return false;
     const mSt = activeStatus.value === "all" || o.status === activeStatus.value;
     const mCh = ch === "all" || o.channel === ch;
     const mQ =
@@ -230,7 +235,7 @@ onUnmounted(() => {
           <span>ORD_01 // TOTAL</span>
           <span>LIVE</span>
         </div>
-        <div class="kpi-title">Tổng đơn hôm nay</div>
+        <div class="kpi-title">Tổng đơn trong kỳ</div>
         <div class="kpi-num">{{ visibleCount() }} đơn</div>
         <div class="kpi-foot">
           <span class="tag-pos tag-pos--neon">▲ +14% hôm qua</span>
@@ -264,7 +269,7 @@ onUnmounted(() => {
           <span>ORD_03 // SETTLED</span>
           <span>80MM</span>
         </div>
-        <div class="kpi-title">Doanh thu hoàn tất</div>
+        <div class="kpi-title">Tổng giá trị đơn lọc</div>
         <div class="kpi-num">
           {{ filteredTotal().toLocaleString("vi-VN") }}đ
         </div>
@@ -291,6 +296,7 @@ onUnmounted(() => {
       </div>
 
       <div class="filter-toolbar">
+        <QuickPeriod v-model="activePeriod" />
         <div class="pos-mini-tabs" id="statusTabs">
           <button
             type="button"

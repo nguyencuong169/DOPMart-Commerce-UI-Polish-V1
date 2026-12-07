@@ -772,7 +772,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           </button>
         </div>
 
-        <div class="pos-table-wrap" style="overflow-x: auto">
+        <div class="pos-table-wrap dashboard-scroll" tabindex="0" role="region" aria-label="Đơn hàng gần đây">
           <table class="pos-table" id="ordersTable">
             <thead style="position: sticky; top: 0">
               <tr>
@@ -859,7 +859,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           tagTone="amber"
         />
 
-        <div v-if="lowStockProducts.length > 0" class="stock-list">
+        <div v-if="lowStockProducts.length > 0" class="stock-list dashboard-scroll" tabindex="0" role="region" aria-label="Tồn kho cần nhập">
           <div v-for="p in lowStockProducts" :key="p.id" class="stock-row" @click="openStockInModal(p.id)">
             <div class="stock-main">
               <div class="stock-top">
@@ -1858,4 +1858,13 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
     transition-delay: 0s !important;
   }
 }
+
+.pos-bento-grow { grid-template-columns: repeat(2,minmax(0,1fr)); min-width:0; }
+.pos-bento-grow > .receipt-ticket { min-width:0; min-height:0; overflow:hidden; }
+#ordersSection .dashboard-scroll, #stockSection .dashboard-scroll { max-height:clamp(240px,40vh,440px); min-height:0; min-width:0; max-width:100%; overflow:auto !important; overscroll-behavior:contain; scrollbar-width:thin; }
+#ordersSection .pos-table { min-width:680px; }
+#stockSection .stock-main { min-width:0; flex:1; }
+#stockSection .stock-top { flex-wrap:wrap; gap:6px; }
+#stockSection .stock-top b { overflow-wrap:anywhere; min-width:0; }
+@media(max-width:900px){.pos-bento-grow{grid-template-columns:minmax(0,1fr);} }
 </style>

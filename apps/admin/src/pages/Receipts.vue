@@ -1,12 +1,18 @@
 <script setup lang="ts">
+import { inPeriod, type PeriodKey } from '../composables/periodFilter';
+import QuickPeriod from '../components/common/QuickPeriod.vue';
+
 import {ref,onMounted,computed} from 'vue';
 import {adminRequest} from '../auth';
 import {useAdmin} from '../store';
 import PosError from '../components/common/PosError.vue';
 const catalog=useAdmin();
+const quickPeriod = ref<PeriodKey>('month');
+
 type Line={productId:string;quantity:number;unitCost:number};
 type Receipt={id:string;reference:string;supplierName:string;notes:string;status:string;createdAt:string;confirmedAt?:string|null;items:Array<Line & {product?:{name:string;unit:string}}>};
 const rows=ref<Receipt[]>([]),busy=ref(false),saving=ref(false),error=ref(''),message=ref('');
+const filteredRows=computed(()=>rows.value.filter(r=>inPeriod(r.createdAt,quickPeriod.value)));
 const reference=ref(''),supplierName=ref(''),notes=ref('');
 const lines=ref<Line[]>([{productId:'',quantity:1,unitCost:0}]);
 const total= computed(()=>lines.value.reduce((sum,l)=>sum+(l.quantity||0)*(l.unitCost||0),0));
@@ -40,10 +46,10 @@ onMounted(load);
   </form>
  </section>
  <section class="receipt-ticket pos-data-panel">
-  <div class="panel-head"><div><h2>[DANH_SACH_PHIEU_NHAP]</h2><p>100 phiếu gần nhất</p></div><button class="pos-btn" @click="load" :disabled="busy">Làm mới</button></div>
+  <div class="panel-head"><div><h2>[DANH_SACH_PHIEU_NHAP]</h2><p>100 phiếu gần nhất · lọc theo ngày tạo</p><QuickPeriod v-model="quickPeriod" /></div><button class="pos-btn" @click="load" :disabled="busy">Làm mới</button></div>
   <div class="pos-table-wrap"><table class="pos-table"><thead><tr><th>Mã phiếu</th><th>Nhà cung cấp</th><th>Số dòng</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>
-   <tr v-for="r in rows" :key="r.id"><td class="mono">{{r.reference}}</td><td>{{r.supplierName}}</td><td>{{r.items.length}}</td><td><span class="tag-pos" :class="r.status==='CONFIRMED'?'tag-pos--neon':'tag-pos--amber'">{{r.status==='CONFIRMED'?'Đã xác nhận':'Nháp'}}</span></td><td>{{new Date(r.createdAt).toLocaleString('vi-VN')}}</td><td><button v-if="r.status==='DRAFT'" class="pos-btn pos-btn--neon" :disabled="saving" @click="confirmReceipt(r)">Xác nhận nhập</button><span v-else>Đã ghi kho</span></td></tr>
-   <tr v-if="!rows.length"><td colspan="6" class="pos-empty-cell">Chưa có phiếu nhập kho</td></tr>
+   <tr v-for="r in filteredRows" :key="r.id"><td class="mono">{{r.reference}}</td><td>{{r.supplierName}}</td><td>{{r.items.length}}</td><td><span class="tag-pos" :class="r.status==='CONFIRMED'?'tag-pos--neon':'tag-pos--amber'">{{r.status==='CONFIRMED'?'Đã xác nhận':'Nháp'}}</span></td><td>{{new Date(r.createdAt).toLocaleString('vi-VN')}}</td><td><button v-if="r.status==='DRAFT'" class="pos-btn pos-btn--neon" :disabled="saving" @click="confirmReceipt(r)">Xác nhận nhập</button><span v-else>Đã ghi kho</span></td></tr>
+   <tr v-if="!filteredRows.length"><td colspan="6" class="pos-empty-cell">Chưa có phiếu nhập kho</td></tr>
   </tbody></table></div>
  </section>
 </div>

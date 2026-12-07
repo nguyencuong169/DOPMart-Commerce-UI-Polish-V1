@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { inPeriod, type PeriodKey } from '../composables/periodFilter';
+import QuickPeriod from '../components/common/QuickPeriod.vue';
+
+import { ref, onMounted, computed } from 'vue';
 import { adminRequest } from '../auth';
 import { useAdmin } from '../store';
 import PosError from '../components/common/PosError.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 
 const s = useAdmin();
+const quickPeriod = ref<PeriodKey>('month');
+
 const movements = ref<{
   id: string;
   productId: string;
@@ -14,6 +19,7 @@ const movements = ref<{
   staffId: string;
   createdAt: string;
 }[]>([]);
+const filteredMovements=computed(()=>movements.value.filter(m=>inPeriod(m.createdAt,quickPeriod.value)));
 const historyError = ref('');
 const historyBusy = ref(false);
 async function history() {
@@ -133,7 +139,7 @@ async function apply() {
       <div class="panel-head">
         <div>
           <h2>[LICH_SU_NHAP_XUAT]</h2>
-          <p>100 giao dịch gần nhất được ghi nhận trên hệ thống</p>
+          <p>100 giao dịch gần nhất được ghi nhận trên hệ thống</p><QuickPeriod v-model="quickPeriod" />
         </div>
         <button class="pos-btn" type="button" @click="history" :disabled="historyBusy">
           {{ historyBusy ? 'Đang tải…' : 'Làm mới' }}
@@ -151,7 +157,7 @@ async function apply() {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="m in movements" :key="m.id">
+            <tr v-for="m in filteredMovements" :key="m.id">
               <td class="mono">{{ new Date(m.createdAt).toLocaleString('vi-VN') }}</td>
               <td>{{ s.products.find((p) => p.id === m.productId)?.name || m.productId }}</td>
               <td class="mono" :class="m.delta > 0 ? 'pos-stock-in' : 'pos-stock-out'">
@@ -160,7 +166,7 @@ async function apply() {
               <td>{{ m.reason }}</td>
               <td>{{ m.staffId }}</td>
             </tr>
-            <tr v-if="movements.length === 0">
+            <tr v-if="filteredMovements.length === 0">
               <td colspan="5" class="pos-empty-cell">Chưa có giao dịch nhập xuất</td>
             </tr>
           </tbody>

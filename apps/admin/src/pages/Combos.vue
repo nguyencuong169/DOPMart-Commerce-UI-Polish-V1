@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { inPeriod, type PeriodKey } from '../composables/periodFilter';
+import QuickPeriod from '../components/common/QuickPeriod.vue';
+
 import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAdmin } from '../store';
@@ -28,6 +31,8 @@ const comboSavings = computed(() => combos.value.reduce((n, c) => n + Math.max(0
 const loaded = ref(false);
 const filterStatus = ref<'all' | 'active' | 'scheduled' | 'paused'>('all');
 const searchQuery = ref('');
+const quickPeriod = ref<PeriodKey>('month');
+
 const panelOpen = ref(false);
 const editing = ref(false);
 const selectedCombo = ref<Combo | null>(null);
@@ -57,6 +62,7 @@ async function saveComboForm(){
 
 const filteredCombos = computed(() => {
   return combos.value.filter((c) => {
+    if (!inPeriod(c.createdAt,quickPeriod.value)) return false;
     if (searchQuery.value) {
       const q = searchQuery.value.toLowerCase();
       if (!c.code?.toLowerCase().includes(q) && !c.name?.toLowerCase().includes(q)) return false;
@@ -168,21 +174,13 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
 
   <div v-if="loaded && !comboError" class="pos-workspace pos-combos-workspace">
     <div class="pos-head-row">
-      <div>
-        <h1 style="text-wrap: balance;">DOP&nbsp;Mart • Gói Combo</h1>
-        <p>Đóng gói nhiều SKU thành gói Combo bán nhanh tại quầy • Nhập % giảm riêng từng SKU • Hạch toán từng món trên Bill&nbsp;80mm</p>
-      </div>
       <div class="pos-header-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input type="text" class="pos-search" v-model="searchQuery" aria-label="Tìm tên combo, mã SKU thành phần…" placeholder="Tìm tên combo, mã SKU thành phần…">
         <span class="pos-kbd">/</span>
       </div>
       <div class="pos-head-actions">
-        <div class="pos-period-group">
-          <button type="button" class="pos-period-btn active" data-period="today">Hôm nay</button>
-          <button type="button" class="pos-period-btn" data-period="week">7 ngày</button>
-          <button type="button" class="pos-period-btn" data-period="month">Tháng 12</button>
-        </div>
+        <QuickPeriod v-model="quickPeriod" />
         <button type="button" class="pos-btn pos-btn--amber" @click="openDetail(emptyCombo)">+ Tạo Combo</button>
       </div>
     </div>
@@ -196,7 +194,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
     <section class="pos-kpis" aria-label="Chỉ số gói Combo">
       <div class="receipt-ticket" style="cursor:default">
         <div class="kpi-code mono"><span>COM_01 // LIVE</span><span>POS_01</span></div>
-        <p class="kpi-label">Gói Combo đang mở bán</p>
+        <p class="kpi-label">Tổng gói Combo</p>
         <div class="kpi-val mono">{{ comboCount }} gói</div>
         <div class="kpi-foot"><span class="tag-pos tag-pos--neon">MỞ BÁN</span></div>
       </div>
@@ -208,7 +206,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
       </div>
       <div class="receipt-ticket" style="cursor:default">
         <div class="kpi-code mono"><span>COM_03 // SAVED</span><span>80MM</span></div>
-        <p class="kpi-label">Tiết kiệm qua Combo hôm nay</p>
+        <p class="kpi-label">Tổng giảm giá cấu hình (mỗi gói)</p>
         <div class="kpi-val mono">{{ money(comboSavings) }}</div>
         <div class="kpi-foot"><span class="tag-pos tag-pos--sky">PHÂN BỔ TỪNG MÓN</span></div>
       </div>
@@ -992,4 +990,9 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
     padding: 7px;
   }
 }
+
+.pos-combos-workspace > .pos-head-row { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; min-width:0; }
+.pos-combos-workspace .pos-header-search { flex:1 1 220px; min-width:0; max-width:420px; }
+.pos-combos-workspace .pos-head-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:flex-end; min-width:0; }
+@media(max-width:640px){.pos-combos-workspace .pos-header-search{flex-basis:100%;max-width:none}.pos-combos-workspace .pos-head-actions{width:100%;justify-content:space-between}}
 </style>
