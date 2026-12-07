@@ -65,6 +65,7 @@ const { pageSize, isAutoFit, setManualPageSize, enableAutoFit } =
   useAutoFitPageSize(catalogCardRef, 5);
 
 const draft = ref<AdminProduct | null>(null);
+const editingId = ref<string | null>(null);
 const rightPanelOpen = ref(false);
 const rightPanelMode = ref<"detail" | "form">("detail");
 const rightPanelProduct = ref<AdminProduct | null>(null);
@@ -228,17 +229,20 @@ function getProductImageSrc(p: {
 }
 
 async function save() {
-  if (!draft.value) return;
+  if (!draft.value || loading.value) return;
+  const payload = { ...draft.value, name: draft.value.name.trim(), active: draft.value.selling };
+  if (!payload.name || !catalog.categories.some(c => c.id === payload.category) || !Number.isSafeInteger(payload.price) || payload.price < 0) { error.value = "Kiểm tra tên, danh mục và giá bán."; return; }
+  if (editingId.value !== null && payload.id !== editingId.value) { error.value = "SKU chỉnh sửa không hợp lệ."; return; }
+  if (editingId.value === null && catalog.products.some(p => p.id === payload.id)) { error.value = "SKU đã tồn tại."; return; }
   const normalized = normalizeName(draft.value.name);
   const similar = catalog.products.find(p => p.id !== draft.value!.id && normalizeName(p.name) === normalized);
   if (similar && !confirm(`Đã có sản phẩm "${similar.name}" (SKU ${similar.id}). Bạn xác nhận vẫn tạo/cập nhật SKU khác?`)) return;
   loading.value = true;
   error.value = "";
   try {
-    await catalog.save(draft.value);
-    const savedName = draft.value.name;
-    draft.value = null;
-    rightPanelOpen.value = false;
+    await catalog.save(payload, editingId.value === null ? "create" : "update");
+    const savedName = payload.name;
+    resetPanel();
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
   } catch (e) {
     error.value =
@@ -249,11 +253,14 @@ async function save() {
 }
 
 async function remove(p: AdminProduct) {
+  if (loading.value || !p.active) return;
   if (!confirm(`Ngừng bán "${p.name}"?`)) return;
   loading.value = true;
   error.value = "";
   try {
     await catalog.remove(p.id);
+    if (rightPanelProduct.value?.id === p.id || editingId.value === p.id) resetPanel();
+    currentPage.value = Math.min(currentPage.value, totalPages.value);
     showToast(`Đã ngừng bán // ${p.name}`, "coral");
   } catch (e) {
     error.value = `Không thể ngừng bán "${p.name}". Thử lại hoặc liên hệ quản trị viên.`;
@@ -275,13 +282,15 @@ async function adjustStock(p: AdminProduct, delta: number) {
 }
 
 function edit(p?: AdminProduct) {
+  if (loading.value) return;
   error.value = "";
+  editingId.value = p?.id ?? null;
   draft.value = p
-    ? { ...p }
+    ? { ...p, sku: p.id, selling: p.active }
     : {
         id: crypto.randomUUID(),
         name: "",
-        category: catalog.categories[0]?.name || "",
+        category: "",
         price: 0,
         stock: 0,
         target: 10,
@@ -309,22 +318,27 @@ function edit(p?: AdminProduct) {
 }
 
 function viewDetail(p: AdminProduct) {
+  if (loading.value) return;
+  draft.value = null;
+  editingId.value = null;
+  error.value = "";
   rightPanelProduct.value = p;
   rightPanelMode.value = "detail";
   rightPanelOpen.value = true;
 }
 
 function openFormMode() {
-  rightPanelMode.value = "form";
-  if (draft.value === null && rightPanelProduct.value !== null) {
-    draft.value = { ...rightPanelProduct.value };
-  }
+  if (rightPanelProduct.value && rightPanelMode.value !== "form") edit(rightPanelProduct.value);
 }
-
-function closeRightPanel() {
+function resetPanel() {
   rightPanelOpen.value = false;
+  rightPanelMode.value = "detail";
   draft.value = null;
+  editingId.value = null;
   rightPanelProduct.value = null;
+}
+function closeRightPanel() {
+  if (!loading.value) resetPanel();
 }
 
 function openCsvModal() {
@@ -464,7 +478,7 @@ onMounted(async () => {
 });
 
 const shellActions=provideHeaderActions();
-watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọc',variant:'filter',disabled:false,onClick:()=>{void resetFilters();}},{type:'button',label:loading.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:loading.value,onClick:()=>{void refreshProducts();}},{type:'button',label:'↑ Import hàng loạt',variant:'filter',disabled:false,onClick:()=>{void openCsvModal();}},{type:'button',label:'+ Thêm sản phẩm',variant:'primary',disabled:false,onClick:()=>{void edit();}}]));
+watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọc',variant:'filter',disabled:false,onClick:()=>{void resetFilters();}},{type:'button',label:loading.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:loading.value,onClick:()=>{void refreshProducts();}},{type:'button',label:'↑ Import hàng loạt',variant:'filter',disabled:false,onClick:()=>{void openCsvModal();}},{type:'button',label:'+ Thêm sản phẩm',variant:'primary',disabled:loading.value,onClick:()=>{void edit();}}]));
 </script>
 
 <template>
@@ -831,18 +845,18 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
       aria-labelledby="rpTitle"
     >
       <div class="rp-head">
-        <h2 id="rpTitle">PHẦN CHI TIẾT {{ rightPanelProduct?.id || "SKU" }}</h2>
+        <h2 id="rpTitle">{{ rightPanelMode === "form" ? (editingId ? "CẬP NHẬT " + editingId : "THÊM SẢN PHẨM MỚI") : "PHẦN CHI TIẾT " + (rightPanelProduct?.id || "SKU") }}</h2>
         <button type="button" class="act-btn" @click="closeRightPanel">
           Đóng ✕
         </button>
       </div>
 
-      <div class="rp-mode-tabs">
+      <div v-if="rightPanelProduct" class="rp-mode-tabs">
         <button
           type="button"
           class="rp-mode-tab"
           :class="{ active: rightPanelMode === 'detail' }"
-          @click="rightPanelMode = 'detail'"
+          @click="draft = null; rightPanelMode = 'detail'"
         >
           Chi tiết SKU
         </button>
@@ -956,7 +970,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
           <button
             type="button"
             class="pos-btn"
-            @click="edit(rightPanelProduct)"
+            @click="edit(rightPanelProduct ?? undefined)"
           >
             Chỉnh sửa SKU
           </button>
@@ -970,7 +984,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
         id="rpFormView"
         style="display:flex;flex-direction:column;gap:12px;"
       >
-        <form @submit.prevent="save" class="pos-form-grid">
+        <form :key="editingId ?? draft.id" @submit.prevent="save" class="pos-form-grid">
+          <p v-if="error" class="full" role="alert">{{ error }}</p>
           <div class="pos-field full">
             <label>Tên sản phẩm *</label>
             <input
@@ -985,18 +1000,21 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <label>Mã SKU</label>
             <input
               type="text"
-              v-model="draft.sku"
+              v-model="draft.id"
+              :readonly="editingId !== null"
+              required
               class="pos-input mono"
               placeholder="SKU-DM-009"
             />
           </div>
           <div class="pos-field">
             <label>Danh mục</label>
-            <select v-model="draft.category" class="pos-select">
+            <select v-model="draft.category" class="pos-select" required>
+              <option disabled value="">Chọn danh mục</option>
               <option
                 v-for="c in catalog.categories"
-                :key="c.name"
-                :value="c.name"
+                :key="c.id"
+                :value="c.id"
               >
                 {{ c.name }}
               </option>
@@ -1007,8 +1025,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <input
               type="number"
               v-model.number="draft.price"
-              min="500"
-              step="500"
+              min="0"
+              step="1"
               required
               class="pos-input mono"
               placeholder="0"
@@ -1024,19 +1042,21 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             />
           </div>
           <div class="pos-field">
-            <label>Tồn kho hiện tại</label>
+            <label>Tồn kho hiện tại (qua nghiệp vụ nhập kho)</label>
             <input
               type="number"
               v-model.number="draft.stock"
+              readonly
               min="0"
               class="pos-input mono"
             />
           </div>
           <div class="pos-field">
-            <label>Định mức tồn chuẩn</label>
+            <label>Định mức tồn (chưa hỗ trợ lưu)</label>
             <input
               type="number"
               v-model.number="draft.target"
+              readonly
               min="1"
               class="pos-input mono"
             />
@@ -1064,7 +1084,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 <img
                   width="72"
                   height="72"
-                  :src="getProductImageSrc(draft)"
+                  :src="draft.imageData || (draft.category ? getProductImageSrc(draft) : undefined)"
+                  v-if="draft.imageData || draft.category"
                   :alt="draft.name"
                 />
               </div>
@@ -1106,11 +1127,11 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
               border-top: 1px dashed var(--line-crisp);
             "
           >
-            <button type="button" class="pos-btn" @click="draft = null">
+            <button type="button" class="pos-btn" @click="closeRightPanel">
               Hủy
             </button>
-            <button type="submit" class="pos-btn pos-btn--primary">
-              Lưu sản phẩm
+            <button type="submit" class="pos-btn pos-btn--primary" :disabled="loading">
+              {{ loading ? "Đang lưu…" : "Lưu sản phẩm" }}
             </button>
           </div>
         </form>
