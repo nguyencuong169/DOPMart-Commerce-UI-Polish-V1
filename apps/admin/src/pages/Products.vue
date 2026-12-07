@@ -426,7 +426,7 @@ function normalizeName(value:string){return value.normalize('NFC').trim().replac
 function onCsvFile(event:Event){
  if(importing.value||confirmOpen.value)return;
  const fileInput=event.target as HTMLInputElement;const file=fileInput.files?.[0];if(!file)return;
- if(file.size>5*1024*1024){error.value='File CSV vượt quá 5 MB. Hãy chia nhỏ file rồi import lại.';fileInput.value='';return;}
+ if(file.size>5*1024*1024){csvFile.value=null;csvPreview.value=[];importResult.value=null;error.value='File CSV vượt quá 5 MB. Hãy chia nhỏ file rồi import lại.';fileInput.value='';return;}
  error.value='';csvFile.value=file;csvPreview.value=[];importResult.value=null;
  const reader=new FileReader();
  reader.onload=()=>{
