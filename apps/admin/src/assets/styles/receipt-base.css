@@ -1117,3 +1117,45 @@ body,
     flex: 0 0 84%;
   }
 }
+
+/* ── Shared interaction and touch-target contract for non-action controls ── */
+.pos-mini-tab,.pos-chip,.rp-mode-tab,.module-tab-btn,.cat-chip,
+.pos-user-menu-item,.pos-bnav-btn,.combo-remove-item,.combo-add-item,
+.pos-link-btn,.pos-eye-btn,.page-nav button {
+  font-family: inherit;
+}
+.pos-mini-tab,.pos-chip,.rp-mode-tab,.module-tab-btn,.cat-chip,
+.combo-remove-item,.combo-add-item,.page-nav button {
+  transition: background-color var(--duration-normal) ease,
+    border-color var(--duration-normal) ease,
+    color var(--duration-normal) ease,
+    transform var(--duration-fast) ease;
+}
+.pos-mini-tab:focus-visible,.pos-chip:focus-visible,.rp-mode-tab:focus-visible,
+.module-tab-btn:focus-visible,.cat-chip:focus-visible,
+.pos-user-menu-item:focus-visible,.pos-bnav-btn:focus-visible,
+.combo-remove-item:focus-visible,.combo-add-item:focus-visible,
+.pos-link-btn:focus-visible,.pos-eye-btn:focus-visible,
+.page-nav button:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+.pos-mini-tab:disabled,.pos-chip:disabled,.rp-mode-tab:disabled,
+.module-tab-btn:disabled,.cat-chip:disabled,.combo-remove-item:disabled,
+.combo-add-item:disabled,.page-nav button:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+  transform: none;
+}
+.pos-mini-tab { min-height: 34px; }
+.pos-chip,.rp-mode-tab,.module-tab-btn { min-height: 36px; }
+.combo-remove-item { min-width: 36px; min-height: 36px; }
+.combo-add-item { min-height: 38px; }
+.pos-user-menu-item { min-height: 44px; }
+@media(max-width:640px) {
+  .pos-mini-tab,.pos-chip,.rp-mode-tab,.module-tab-btn,
+  .cat-chip,.combo-remove-item,.combo-add-item,.page-nav button {
+    min-height: 44px;
+  }
+  .combo-remove-item { min-width: 44px; }
+}
