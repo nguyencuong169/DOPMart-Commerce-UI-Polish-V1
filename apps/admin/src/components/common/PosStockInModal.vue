@@ -64,7 +64,8 @@ watch(
 );
 
 async function handleConfirm() {
-  if (!form.value.productId || form.value.quantity <= 0) {
+  if (loading.value) return;
+  if (!form.value.productId || !Number.isSafeInteger(form.value.quantity) || form.value.quantity <= 0) {
     error.value = 'Chọn sản phẩm và nhập số lượng > 0';
     return;
   }
@@ -84,6 +85,7 @@ async function handleConfirm() {
 }
 
 function handleCancel() {
+  if (loading.value) return;
   emit('update:isOpen', false);
   form.value = { productId: '', quantity: 1, note: '' };
   error.value = '';
@@ -96,7 +98,7 @@ function handleCancel() {
     title="NHẬP KHO"
     width="480px"
     tone="neon"
-    :footer-actions="false"
+    :footer-actions="false" :busy="loading"
     @update:is-open="handleCancel"
   >
     <template #body>
