@@ -229,8 +229,15 @@ export class CommerceController {
   const customerId=await this.customer(h),group=await this.db.groupOrder.findUnique({where:{id}});
   if(!group)throw new NotFoundException();
   if(group.ownerId!==customerId)throw new UnauthorizedException('Only the group owner can close it');
-  if(group.status==='OPEN'&&group.expiresAt<=new Date()){await this.db.groupOrder.update({where:{id},data:{status:'EXPIRED'}});throw new ConflictException('Group has expired');}
-  if(group.status==='OPEN')await this.db.groupOrder.updateMany({where:{id,status:'OPEN'},data:{status:'LOCKED',closedAt:new Date()}});
+  if(group.status!=='OPEN')throw new ConflictException('Group is no longer open');
+  const now=new Date();
+  if(group.expiresAt<=now){
+   await this.db.groupOrder.updateMany({where:{id,status:'OPEN',expiresAt:{lte:now}},data:{status:'EXPIRED'}});
+   throw new ConflictException('Group has expired');
+  }
+  if(!await this.db.groupOrderItem.count({where:{groupId:id}}))throw new ConflictException('Cannot close an empty group');
+  const locked=await this.db.groupOrder.updateMany({where:{id,status:'OPEN',expiresAt:{gt:now}},data:{status:'LOCKED',closedAt:now}});
+  if(!locked.count)throw new ConflictException('Group changed or expired; refresh and try again');
   return this.groupView(id,customerId);
  }
  @Post('group-orders/:id/extend') async extendGroupOrder(@Headers('authorization') h:string,@Param('id') id:string,@Body() b:any){
