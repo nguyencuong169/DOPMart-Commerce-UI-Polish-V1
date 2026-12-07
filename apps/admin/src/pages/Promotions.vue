@@ -282,6 +282,20 @@ function closeDrawer() {
   drawerFoot.value = "";
 }
 
+function handleDrawerAction(event: MouseEvent) {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  const button = target.closest<HTMLButtonElement>('button[data-drawer-action]');
+  if (!button || button.disabled) return;
+  const code = button.dataset.code || '';
+  switch (button.dataset.drawerAction) {
+    case 'close': closeDrawer(); break;
+    case 'edit-promo': void editPromo(code); break;
+    case 'save-promo': void saveEditedPromo(code); break;
+    case 'print': if (drawerOpen.value) window.print(); break;
+  }
+}
+
 function getPromoBadge(status: string): string {
   if (status === "active") return "Đang chạy";
   if (status === "scheduled") return "Sắp diễn ra";
@@ -454,8 +468,8 @@ async function editPromo(code: string) {
     </div>
   `;
   drawerFoot.value = `
-    <button type="button" class="pos-btn" @click="closeDrawer">Hủy</button>
-    <button type="button" class="pos-btn pos-btn--neon" @click="saveEditedPromo('${p.code}')">Lưu thay đổi</button>
+    <button type="button" class="pos-btn" data-drawer-action="close">Hủy</button>
+    <button type="button" class="pos-btn pos-btn--neon" data-drawer-action="save-promo" data-code="${p.code}">Lưu thay đổi</button>
   `;
   drawerOpen.value = true;
 }
@@ -525,9 +539,9 @@ function openPromoCoupon(code: string) {
     </div>
   `;
   drawerFoot.value = `
-    <button type="button" class="pos-btn" @click="editPromo(p.code)">Sửa mã</button>
+    <button type="button" class="pos-btn" data-drawer-action="edit-promo" data-code="${p.code}">Sửa mã</button>
     <button type="button" class="pos-btn" @click="closeDrawer">Đóng</button>
-    <button type="button" class="pos-btn pos-btn--neon" @click="closeDrawer; showToast('PRINTED_COUPON_80MM // ${p.code}', 'neon')">In tem 80mm</button>
+    <button type="button" class="pos-btn pos-btn--neon" data-drawer-action="print">In tem 80mm</button>
   `;
   drawerOpen.value = true;
 }
@@ -595,7 +609,7 @@ function openComboReceipt(code: string) {
   `;
   drawerFoot.value = `
     <button type="button" class="pos-btn" @click="closeDrawer">Đóng</button>
-    <button type="button" class="pos-btn pos-btn--neon" @click="closeDrawer; showToast('PRINTED_COMBO_80MM // ${c.code}', 'neon')">In tem Combo 80mm</button>
+    <button type="button" class="pos-btn pos-btn--neon" data-drawer-action="print">In tem Combo 80mm</button>
   `;
   drawerOpen.value = true;
 }
@@ -1215,7 +1229,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
         <button type="button" class="act-btn" @click="closeDrawer">✕</button>
       </div>
       <div class="pos-panel-body" v-html="drawerBody"></div>
-      <div class="pos-panel-foot" v-html="drawerFoot"></div>
+      <div class="pos-panel-foot" v-html="drawerFoot" @click="handleDrawerAction"></div>
     </aside>
   </div>
 
@@ -1913,5 +1927,19 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   .pos-kpis .receipt-ticket {
     flex: 0 0 84%;
   }
+}
+</style>
+
+<style scoped>
+@media print {
+  @page { size: 80mm auto; margin: 3mm; }
+  :global(html), :global(body) { background: #fff !important; margin: 0 !important; }
+  :global(body *) { visibility: hidden !important; }
+  :global(.pos-drawer-backdrop), :global(.pos-right-panel), :global(.pos-panel-body), :global(.thermal-paper-wrap), :global(.receipt-80mm), :global(.receipt-80mm *) { visibility: visible !important; }
+  :global(.pos-drawer-backdrop) { display: block !important; position: static !important; inset: auto !important; background: transparent !important; }
+  :global(.pos-right-panel) { display: block !important; position: static !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; padding: 0 !important; overflow: visible !important; transform: none !important; border: 0 !important; background: transparent !important; }
+  :global(.pos-panel-head), :global(.pos-panel-foot) { display: none !important; }
+  :global(.pos-panel-body), :global(.thermal-paper-wrap) { display: block !important; overflow: visible !important; }
+  :global(.receipt-80mm) { width: 80mm !important; max-width: 80mm !important; margin: 0 auto !important; padding: 3mm !important; box-shadow: none !important; border: 0 !important; break-inside: avoid; }
 }
 </style>
