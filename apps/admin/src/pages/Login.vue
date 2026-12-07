@@ -744,36 +744,6 @@ function handleResetSubmit() {
 }
 
 /* ================= BUTTONS ================= */
-.pos-btn {
-  height: 42px;
-  padding: 0 15px;
-  border-radius: 9px;
-  border: 1.5px solid var(--line-bright);
-  border-top-style: dashed;
-  border-right-style: dashed;
-  border-bottom-style: dashed;
-  background: var(--surface-elev);
-  color: var(--text-ink);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease;
-}
-
-.pos-btn:hover:not(:disabled) {
-  border-color: var(--neon);
-  transform: translateY(-1px);
-}.pos-btn.pos-btn--neon { width:100%; font-weight:800; letter-spacing:0.01em; }
-
-.pos-btn.pos-btn--neon:hover:not(:disabled) {
-  background: #6ee79b !important;
-  border-color: #6ee79b !important;
-}
 
 /* ================= DEMO CREDENTIAL RECEIPT STRIP ================= */
 .demo-strip {
