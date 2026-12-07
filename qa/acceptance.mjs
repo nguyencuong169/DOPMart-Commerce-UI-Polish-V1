@@ -132,6 +132,53 @@ await call('/admin/orders/'+comboGroupOrder.id,'PATCH',{status:'cancelled'},staf
 assert.equal(await stock(),beforeGroupStock-3);
 assert.equal((await call('/admin/combos/'+groupCombo.id,'GET',undefined,staff)).quantitySold,0);
 console.log('PASS: group invite, member carts, owner lock, quoted single checkout and stock deduction');
+// Concurrency regression: two different groups compete for the final unit.
+// Exactly one checkout may win; the other must receive a conflict and leave stock untouched.
+const raceProduct=product+'-race-stock';
+await call('/admin/products','POST',{id:raceProduct,name:'QA race stock product',category,price:19000,active:true},staff);
+await call(`/admin/inventory/${raceProduct}/movements`,'POST',{delta:1,reason:'QA concurrent group checkout'},staff);
+await call('/commerce/cart/'+raceProduct,'PUT',{quantity:1},token);
+await call('/commerce/cart/'+raceProduct,'PUT',{quantity:1},groupToken);
+const raceGroupA=await call('/commerce/group-orders','POST',{name:'QA stock race A',durationMinutes:30},token);
+const raceGroupB=await call('/commerce/group-orders','POST',{name:'QA stock race B',durationMinutes:30},groupToken);
+assert.equal(raceGroupA.itemCount,1);assert.equal(raceGroupB.itemCount,1);
+await call('/commerce/group-orders/'+raceGroupA.id+'/close','POST',{},token);
+await call('/commerce/group-orders/'+raceGroupB.id+'/close','POST',{},groupToken);
+const raceQuoteA=await call('/commerce/group-orders/'+raceGroupA.id+'/quote','POST',{},token);
+const raceQuoteB=await call('/commerce/group-orders/'+raceGroupB.id+'/quote','POST',{},groupToken);
+const raceBodyA={key:id+'-race-a',address:'QA race address',phone:'0900000000',recipient:'QA owner A',payment:'cod',expectedTotal:raceQuoteA.total};
+const raceBodyB={key:id+'-race-b',address:'QA race address',phone:'0900000001',recipient:'QA owner B',payment:'cod',expectedTotal:raceQuoteB.total};
+const raceResponses=await Promise.all([
+ fetch(base+'/commerce/group-orders/'+raceGroupA.id+'/checkout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(raceBodyA)}),
+ fetch(base+'/commerce/group-orders/'+raceGroupB.id+'/checkout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+groupToken},body:JSON.stringify(raceBodyB)}),
+]);
+const raceResults=await Promise.all(raceResponses.map(async r=>({status:r.status,data:await r.json()})));
+assert.deepEqual(raceResults.map(r=>r.status).sort((a,b)=>a-b),[200,409],JSON.stringify(raceResults));
+assert.equal((await call('/products/'+raceProduct)).inventory.quantity,0);
+const raceOrders=[await call('/commerce/orders','GET',undefined,token),await call('/commerce/orders','GET',undefined,groupToken)].flat();
+assert.equal(raceOrders.filter(o=>o.checkoutKey?.includes(id+'-race-')).length,1);
+
+// Concurrency regression: member edit races with owner lock.
+// The edit may commit before lock or be rejected after lock, but it must never
+// mutate a locked group or leak an unhandled serialization error.
+const editRaceProduct=product+'-race-edit';
+await call('/admin/products','POST',{id:editRaceProduct,name:'QA race edit product',category,price:11000,active:true},staff);
+await call(`/admin/inventory/${editRaceProduct}/movements`,'POST',{delta:2,reason:'QA concurrent group edit'},staff);
+await call('/commerce/cart/'+editRaceProduct,'PUT',{quantity:1},token);
+const editRaceGroup=await call('/commerce/group-orders','POST',{name:'QA member edit race',durationMinutes:30},token);
+await call('/commerce/group-orders/invite/'+editRaceGroup.inviteCode,'GET',undefined,groupToken);
+await call('/commerce/group-orders/join','POST',{inviteCode:editRaceGroup.inviteCode},groupToken);
+const concurrentEdit=fetch(base+'/commerce/group-orders/'+editRaceGroup.id+'/items/'+editRaceProduct,{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+groupToken},body:JSON.stringify({quantity:1})});
+const concurrentLock=fetch(base+'/commerce/group-orders/'+editRaceGroup.id+'/close',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:'{}'});
+const [editResponse,lockResponse]=await Promise.all([concurrentEdit,concurrentLock]);
+const [editResult,lockResult]=await Promise.all([editResponse.json(),lockResponse.json()]);
+assert.ok([200,409].includes(editResponse.status),`concurrent edit should succeed or conflict, got ${editResponse.status}: ${JSON.stringify(editResult)}`);
+assert.equal(lockResponse.status,200,JSON.stringify(lockResult));
+const lockedAfterRace=await call('/commerce/group-orders/'+editRaceGroup.id,'GET',undefined,token);
+assert.equal(lockedAfterRace.status,'LOCKED');
+await call('/commerce/group-orders/'+editRaceGroup.id+'/items/'+editRaceProduct,'PUT',{quantity:2},groupToken,409);
+console.log('PASS: concurrent group checkouts cannot oversell the final stock unit');
+console.log('PASS: member item update racing with owner lock returns a safe result');
 await call('/commerce/logout','POST',undefined,groupToken);
 await call('/commerce/logout','POST',undefined,token);await call('/commerce/profile','GET',undefined,token,401);
 console.log('PASS: API commerce, authorization, idempotency and stock restoration');
