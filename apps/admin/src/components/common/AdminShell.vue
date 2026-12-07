@@ -82,7 +82,7 @@ const chipActions = computed(() =>
   headerActions.value.filter(a => a.type === 'chip') as { type: 'chip'; label: string; variant?: 'filter' | 'action' | 'primary'; active?: boolean; onClick: () => void; class?: string; disabled?: boolean }[]
 );
 const buttonActions = computed(() => 
-  headerActions.value.filter(a => a.type === 'button') as { type: 'button'; label: string; variant?: 'filter' | 'action' | 'primary'; onClick: () => void; class?: string }[]
+  headerActions.value.filter(a => a.type === 'button') as { type: 'button'; label: string; variant?: 'filter' | 'action' | 'primary'; onClick: () => void; class?: string; disabled?: boolean }[]
 );
 
 function navigateTo(to: string) {
@@ -335,7 +335,7 @@ onUnmounted(() => {
           <!-- Dynamic header actions from pages -->
           <div v-if="hasHeaderActions" class="pos-header-actions">
             <!-- Period group (Dashboard, Orders) -->
-            <div v-for="action in periodGroupActions" :key="'period-' + action.activeValue" class="pos-period-group">
+            <div v-for="action in periodGroupActions" :key="action.periods.map(p => p.value).join('-')" class="pos-period-group">
               <button
                 v-for="period in action.periods"
                 :key="period.value"
@@ -368,7 +368,7 @@ onUnmounted(() => {
               :key="action.label"
               type="button"
               class="pos-shell-action"
-              :class="[action.variant === 'primary' ? 'pos-action-primary' : 'pos-chip', action.class]" :disabled="action.disabled"
+              :class="[action.variant === 'primary' ? 'pos-action-primary' : '', action.class]" :disabled="action.disabled"
               @click="action.onClick"
             >
               {{ action.label }}
@@ -1199,4 +1199,30 @@ onUnmounted(() => {
     font-weight: 800;
   }
 .pos-period-btn{white-space:nowrap;min-height:32px}.pos-header-actions{flex-wrap:wrap;justify-content:flex-end;min-width:0}.pos-shell-action:disabled{opacity:.5;cursor:not-allowed}.pos-shell-action{white-space:nowrap}@media(max-width:640px){.pos-header-actions{flex-direction:row;justify-content:flex-start}.pos-header-actions>.pos-shell-action{width:auto;min-height:44px;flex:1 1 auto}.pos-period-btn{min-height:44px}.pos-period-group{max-width:100%;overflow-x:auto}}
+
+.pos-shell-action {
+    padding: 8px 13px;
+    border-radius: 8px;
+    border: 1.5px solid var(--line-bright);
+    background: var(--surface-elev);
+    color: var(--text-ink);
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+.pos-shell-action.pos-action-primary {
+    background: var(--neon);
+    border-color: var(--neon);
+    color: #07110A;
+    font-weight: 800;
+  }
+.pos-shell-action:not(:disabled):hover { border-color: var(--neon); }
+@media (max-width: 640px) { .pos-shell-action { min-height: 44px; } }
 </style>
