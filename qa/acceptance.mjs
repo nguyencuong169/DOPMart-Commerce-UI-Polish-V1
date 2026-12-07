@@ -92,6 +92,25 @@ await call('/admin/orders/'+marginOrder.id,'PATCH',{status:'cancelled'},staff);
 await call('/admin/combos/'+marginCombo.id,'PUT',{comboPrice:140000},staff,400);
 console.log('PASS: explicit combo discounts match persisted SKU sale prices and reject inconsistent combo price edits');
 
+// Voucher quote breakdown and immutable checkout-time promotion snapshots.
+const voucherProduct=product+'-voucher-snapshot';
+await call('/admin/products','POST',{id:voucherProduct,name:'QA voucher snapshot product',category,price:100000,active:true},staff);
+await call(`/admin/inventory/${voucherProduct}/movements`,'POST',{delta:2,reason:'QA voucher snapshot'},staff);
+await call('/commerce/cart/'+voucherProduct,'PUT',{quantity:1},token);
+const shippingQuote=await call('/commerce/quote','POST',{productIds:[voucherProduct],code:'DEMOFREE'},token);
+assert.equal(shippingQuote.discount,15000);assert.equal(shippingQuote.merchandiseDiscount,0);assert.equal(shippingQuote.shippingDiscount,15000);
+const shippingOrder=await call('/commerce/checkout','POST',{...body,key:id+'-shipping-voucher',productIds:[voucherProduct],code:'DEMOFREE'},token);
+assert.equal(shippingOrder.promotionCode,'DEMOFREE');assert.equal(shippingOrder.promotionKind,'shipping');assert.equal(shippingOrder.promotionValue,15000);
+assert.equal(shippingOrder.merchandiseDiscount,0);assert.equal(shippingOrder.shippingDiscount,15000);assert.equal(shippingOrder.discount,15000);
+await call('/admin/orders/'+shippingOrder.id,'PATCH',{status:'cancelled'},staff);
+await call('/commerce/cart/'+voucherProduct,'PUT',{quantity:1},token);
+const fixedQuote=await call('/commerce/quote','POST',{productIds:[voucherProduct],code:'DEMO20K'},token);
+assert.equal(fixedQuote.merchandiseDiscount,20000);assert.equal(fixedQuote.shippingDiscount,0);
+const fixedOrder=await call('/commerce/checkout','POST',{...body,key:id+'-fixed-voucher',productIds:[voucherProduct],code:'DEMO20K'},token);
+assert.equal(fixedOrder.promotionCode,'DEMO20K');assert.equal(fixedOrder.promotionKind,'fixed');assert.equal(fixedOrder.promotionValue,20000);assert.equal(fixedOrder.merchandiseDiscount,20000);assert.equal(fixedOrder.shippingDiscount,0);
+await call('/admin/orders/'+fixedOrder.id,'PATCH',{status:'cancelled'},staff);
+console.log('PASS: voucher breakdown and immutable snapshots for shipping and fixed vouchers');
+
 // Stock receipt draft/confirm lifecycle: draft must not affect stock; confirm exactly once.
 const receiptRef='QA-RECEIPT-'+id;
 const beforeReceiptStock=await stock();
