@@ -122,6 +122,14 @@ await call('/commerce/group-orders/'+sharedGroup.id+'/quote','POST',{},token,409
 assert.equal((await call('/products/'+sharedSku)).inventory.quantity,3);
 console.log('PASS: multiple combos sharing one SKU cannot overcommit stock in cart or group checkout');
 
+// The legacy /combos writer must reject the same invalid status and date range
+// that the current /admin/combos writer rejects.
+await call('/combos','POST',{code:'QA-INVALID-'+id,name:'QA invalid combo status',items:[],comboPrice:1000,status:'bogus'},staff,400);
+const legacyValidationCombo=await call('/admin/combos','POST',{name:'QA legacy validation combo',items:[{productId:sharedPartA,qty:1},{productId:sharedPartB,qty:1}],comboPrice:10000,startDate:'2027-01-01T00:00:00.000Z',endDate:'2027-01-02T00:00:00.000Z'},staff);
+await call('/combos/'+legacyValidationCombo.id,'PUT',{endDate:'2026-12-31T00:00:00.000Z'},staff,400);
+await call('/combos/'+legacyValidationCombo.id,'PUT',{status:'bogus'},staff,400);
+console.log('PASS: legacy combo API rejects invalid status and partial date-range updates');
+
 // Group order: owner creates a timed group, members contribute separate quantities,
 // only the owner can lock and pay once, and stock is deducted once for the aggregate.
 const groupCustomerEmail=`qa-group-${id}@example.test`;
