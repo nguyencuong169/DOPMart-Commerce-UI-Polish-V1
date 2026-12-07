@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import PosModalSheet from "../components/common/PosModalSheet.vue";
+import {useToast} from "../composables/useToast";
+const {showToast}=useToast();
 import { useRouter } from "vue-router";
 import { login } from "../auth";
 
@@ -13,9 +16,7 @@ const alertTitle = ref("");
 const alertMessage = ref("");
 const alertType = ref("neon");
 const resetModalOpen = ref(false);
-const resetModalBox = ref<HTMLDivElement | null>(null);
-const toastMsg = ref("");
-const toastShow = ref(false);
+const resetEmail = ref("");
 const terminal = ref("POS_01");
 const shift = ref("CA_SANG");
 const rememberMe = ref(true);
@@ -43,13 +44,7 @@ function showAlert(type: string, title: string, msg: string) {
   alertShow.value = true;
 }
 
-function showToast(msg: string) {
-  toastMsg.value = msg;
-  toastShow.value = true;
-  setTimeout(() => {
-    toastShow.value = false;
-  }, 2200);
-}
+
 
 function triggerShake() {
   loginTicketShake.value = false;
@@ -64,12 +59,10 @@ function togglePassword() {
 
 function openResetModal() {
   resetModalOpen.value = true;
-  resetModalBox.value?.showPopover();
 }
 
 function closeResetModal() {
   resetModalOpen.value = false;
-  resetModalBox.value?.hidePopover();
 }
 
 async function submit() {
@@ -93,7 +86,7 @@ async function submit() {
 
   if (!valid) {
     triggerShake();
-    showToast("ERR_VALIDATION // KIỂM TRA LẠI THÔNG TIN");
+    showToast("Kiểm tra lại thông tin", "amber");
     return;
   }
 
@@ -116,7 +109,7 @@ async function submit() {
       "TỪ CHỐI TRUY CẬP // AUTH_FAILED",
       'Sai email quản trị hoặc mật khẩu. Nhấn "Điền nhanh" để dùng tài khoản Admin mẫu.',
     );
-    showToast("AUTH_FAILED // SAI THÔNG TIN");
+    showToast("Sai thông tin đăng nhập", "coral");
   } finally {
     busy.value = false;
   }
@@ -130,24 +123,12 @@ async function fillDemo() {
   showToast("FILLED // SUPER_ADMIN (DEMO)");
 }
 
-async function handleResetSubmit(e: Event) {
-  e.preventDefault();
-  const target = (
-    document.getElementById("resetEmail") as HTMLInputElement
-  ).value.trim();
-  if (!target) return;
+function handleResetSubmit() {
+  if(!resetEmail.value.trim())return;
   closeResetModal();
-  showAlert(
-    "neon",
-    "OTP_SENT // KHÔI PHỤC MẬT KHẨU",
-    `Mã OTP đặt lại mật khẩu ca trực đã gửi tới ${target}.`,
-  );
-  showToast(`OTP_SENT → ${target}`);
+  showAlert("amber","KHÔI PHỤC MẬT KHẨU","Chức năng gửi OTP chưa được kết nối. Vui lòng liên hệ quản trị viên để đặt lại mật khẩu.");
+  showToast("Chưa hỗ trợ gửi OTP", "amber");
 }
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeResetModal();
-});
 </script>
 
 <template>
@@ -298,61 +279,15 @@ document.addEventListener("keydown", (e) => {
   </main>
   </div>
 
-  <!-- Forgot Password Modal / Bottom Sheet -->
-  <div
-    :class="['pos-modal-backdrop', { open: resetModalOpen }]"
-    id="resetModal"
-    @click.self="closeResetModal"
-  >
-    <div class="pos-modal-box" ref="resetModalBox" popover="manual">
-      <div class="pos-modal-head">
-        <h3>KHOI_PHUC_MAT_KHAU</h3>
-        <button type="button" class="act-btn" @click="closeResetModal">
-          ✕
-        </button>
-      </div>
-      <p
-        style="
-          margin: 0 0 12px;
-          font-size: var(--fs-xs);
-          color: var(--text-sub);
-        "
-      >
-        Nhập email quản trị viên DOP Mart để nhận mã OTP cấp lại quyền truy cập
-        trạm POS.
-      </p>
-      <form @submit.prevent="handleResetSubmit" id="resetForm">
-        <div class="pos-field">
-          <label for="resetEmail"><span>Email quản trị viên</span></label>
-          <input
-            type="email"
-            id="resetEmail"
-            class="pos-input pos-input--mono"
-            style="padding-left: 12px"
-            placeholder="cuong.admin@dopmart.vn"
-            required
-          />
-        </div>
-        <div class="pos-modal-foot">
-          <button type="button" class="pos-btn" @click="closeResetModal">
-            Đóng
-          </button>
-          <button
-            type="submit"
-            class="pos-btn pos-btn--neon"
-            style="width: auto"
-          >
-            Gửi mã OTP
-          </button>
-        </div>
+  <PosModalSheet v-model:is-open="resetModalOpen" title="Khôi phục mật khẩu" tone="neon">
+    <template #body>
+      <p>Nhập email quản trị viên. Chức năng gửi OTP chưa được kết nối; vui lòng liên hệ quản trị viên để đặt lại mật khẩu.</p>
+      <form id="resetForm" @submit.prevent="handleResetSubmit">
+        <div class="pos-field"><label for="resetEmail">Email quản trị viên</label><input id="resetEmail" v-model="resetEmail" type="email" class="pos-input pos-input--mono" required /></div>
       </form>
-    </div>
-  </div>
-
-  <!-- Toast -->
-  <div :class="['pos-toast', { show: toastShow }]" id="posToast">
-    {{ toastMsg }}
-  </div>
+    </template>
+    <template #footer><button type="button" class="pos-btn" @click="closeResetModal">Đóng</button><button type="submit" form="resetForm" class="pos-btn pos-btn--neon">Kiểm tra hỗ trợ</button></template>
+  </PosModalSheet>
 </template>
 
 <style scoped>
