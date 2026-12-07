@@ -108,7 +108,7 @@ export class CommerceController {
   }));
  }
  private async groupView(id:string,customerId:string){
-  const group=await this.db.groupOrder.findUnique({where:{id},include:{owner:{select:{id:true,name:true}},members:{include:{customer:{select:{id:true,name:true}},items:{include:{product:{select:{id:true,name:true,price:true,artType:true,active:true,inventory:{select:{quantity:true}}}}}}},orderBy:{joinedAt:'asc'}},items:{include:{product:{select:{id:true,name:true,price:true,artType:true,active:true,inventory:{select:{quantity:true}}}},member:{select:{customerId:true}}}}}});
+  const group=await this.db.groupOrder.findUnique({where:{id},include:{owner:{select:{id:true,name:true}},members:{include:{customer:{select:{id:true,name:true}},items:{include:{product:{select:{id:true,name:true,price:true,artType:true,unit:true,imageData:true,active:true,inventory:{select:{quantity:true}}}}}}},orderBy:{joinedAt:'asc'}},items:{include:{product:{select:{id:true,name:true,price:true,artType:true,unit:true,imageData:true,active:true,inventory:{select:{quantity:true}}}},member:{select:{customerId:true}}}}}});
   if(!group)throw new NotFoundException('Group order not found');
   const isMember=group.members.some(m=>m.customerId===customerId);
   if(!isMember)throw new UnauthorizedException('Join this group first');
