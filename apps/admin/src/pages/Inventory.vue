@@ -132,8 +132,11 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
               <td>{{ p.name }}</td>
               <td class="mono">{{ p.stock }}</td>
               <td>
-                <span class="tag-pos" :class="p.stock < 10 ? 'tag-pos--amber' : 'tag-pos--neon'">
-                  {{ p.stock < 10 ? 'Tồn thấp' : 'Bình thường' }}
+                <span
+                  class="tag-pos"
+                  :class="p.stock === 0 ? 'tag-pos--coral' : p.stock < p.target ? 'tag-pos--amber' : 'tag-pos--neon'"
+                >
+                  {{ p.stock === 0 ? 'Hết hàng' : p.stock < p.target ? 'Tồn thấp' : 'Bình thường' }}
                 </span>
               </td>
             </tr>
