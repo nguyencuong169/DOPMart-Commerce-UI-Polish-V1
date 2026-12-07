@@ -153,7 +153,7 @@ const raceResponses=await Promise.all([
  fetch(base+'/commerce/group-orders/'+raceGroupB.id+'/checkout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+groupToken},body:JSON.stringify(raceBodyB)}),
 ]);
 const raceResults=await Promise.all(raceResponses.map(async r=>({status:r.status,data:await r.json()})));
-assert.deepEqual(raceResults.map(r=>r.status).sort((a,b)=>a-b),[200,409],JSON.stringify(raceResults));
+assert.deepEqual(raceResults.map(r=>r.status).sort((a,b)=>a-b),[201,409],JSON.stringify(raceResults));
 assert.equal((await call('/products/'+raceProduct)).inventory.quantity,0);
 const raceOrders=[await call('/commerce/orders','GET',undefined,token),await call('/commerce/orders','GET',undefined,groupToken)].flat();
 assert.equal(raceOrders.filter(o=>o.checkoutKey?.includes(id+'-race-')).length,1);
@@ -173,7 +173,7 @@ const concurrentLock=fetch(base+'/commerce/group-orders/'+editRaceGroup.id+'/clo
 const [editResponse,lockResponse]=await Promise.all([concurrentEdit,concurrentLock]);
 const [editResult,lockResult]=await Promise.all([editResponse.json(),lockResponse.json()]);
 assert.ok([200,409].includes(editResponse.status),`concurrent edit should succeed or conflict, got ${editResponse.status}: ${JSON.stringify(editResult)}`);
-assert.equal(lockResponse.status,200,JSON.stringify(lockResult));
+assert.equal(lockResponse.status,201,JSON.stringify(lockResult));
 const lockedAfterRace=await call('/commerce/group-orders/'+editRaceGroup.id,'GET',undefined,token);
 assert.equal(lockedAfterRace.status,'LOCKED');
 await call('/commerce/group-orders/'+editRaceGroup.id+'/items/'+editRaceProduct,'PUT',{quantity:2},groupToken,409);
