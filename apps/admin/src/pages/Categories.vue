@@ -80,7 +80,7 @@ function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: num
     <PosError :message="error" tone="coral" />
     <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
 
-    <section v-if="!busy && !error" class="receipt-ticket pos-data-panel">
+    <section v-if="!busy" class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
           <h2>[TAO_HOAC_CAP_NHAT_DANH_MUC]</h2>
