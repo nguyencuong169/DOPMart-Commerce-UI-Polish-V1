@@ -222,6 +222,31 @@ onUnmounted(() => {
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
                 <path d="M12 9v6M9 12h6" />
               </template>
+              <template v-else-if="item.key === '/categories'">
+                <path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <path d="M3 10h18" />
+              </template>
+              <template v-else-if="item.key === '/inventory'">
+                <path d="m12 3 9 5-9 5-9-5 9-5z" />
+                <path d="m3 12 9 5 9-5M3 16l9 5 9-5M12 8v5" />
+              </template>
+              <template v-else-if="item.key === '/promotions'">
+                <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V4h9l8.6 8.6a.6.6 0 0 1 0 .8z" />
+                <circle cx="7.5" cy="8.5" r="1.2" />
+              </template>
+              <template v-else-if="item.key === '/receipts'">
+                <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+                <path d="M9 8h6M9 12h6M9 16h3" />
+              </template>
+              <template v-else-if="item.key === '/content'">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <circle cx="8.5" cy="9" r="1.5" />
+                <path d="m21 15-5-5L5 20" />
+              </template>
+              <template v-else-if="item.key === '/staff'">
+                <circle cx="9" cy="8" r="3.5" />
+                <path d="M2.5 21v-1.5A5.5 5.5 0 0 1 8 14h2a5.5 5.5 0 0 1 5.5 5.5V21M16 4.8a3.5 3.5 0 0 1 0 6.4M17 14.2a5.5 5.5 0 0 1 4.5 5.3V21" />
+              </template>
               <template v-else>
                 <line x1="18" y1="20" x2="18" y2="10" />
                 <line x1="12" y1="20" x2="12" y2="4" />
