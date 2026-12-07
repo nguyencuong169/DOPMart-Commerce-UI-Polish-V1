@@ -150,3 +150,7 @@ Before marking work complete:
 - Dashboard completed-order revenue is the persisted order total for completed orders: after voucher discount and including the shipping fee. Label it as customer-paid amount, not merchandise sales or net revenue.
 - Dashboard gross profit before voucher is calculated from order-item sale-price allocations minus `unitCostAtSale`; it excludes voucher effects and shipping income/cost. Label those exclusions explicitly and show no gross-profit value if any completed line has unknown cost.
 - The Dashboard revenue KPI must open the order list for reconciliation; `/reports` currently presents inventory valuation, not a sales report.
+
+### Seed inventory and ledger consistency
+- The repeatable API seed must create opening inventory and its opening StockMovement only when an Inventory row is first created. Re-running seed must never overwrite live/test stock balances while retaining historical orders and movements.
+- Seed orders that deduct stock must validate every line before creating the order, then update balances and create matching StockMovement rows in the same transaction. Insufficient stock must abort the seed transaction rather than leave an order without its stock deduction.
