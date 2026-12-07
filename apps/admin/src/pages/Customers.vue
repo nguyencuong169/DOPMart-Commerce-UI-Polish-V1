@@ -361,6 +361,7 @@ onUnmounted(() => {
           />
           <span class="pos-kbd mono">/</span>
         </div>
+        <button type="button" class="act-btn" @click="load" :disabled="busy">{{ busy ? "Đang tải…" : "↻ Làm mới" }}</button>
       </div>
 
       <div class="pos-table-wrap">
