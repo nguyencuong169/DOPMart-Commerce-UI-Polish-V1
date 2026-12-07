@@ -270,7 +270,6 @@ export class ComboAdminController {
     });
 
     const totalRetail = itemsResolved.reduce((s: number, x: any) => s + x.lineGross, 0);
-    const totalCost = itemsResolved.reduce((s: number, x: any) => s + x.lineCost, 0);
     const explicitDiscounts = itemsResolved.every((x: any) => x.discountPct !== null && x.discountPct !== undefined);
     const totalDiscount = explicitDiscounts
       ? itemsResolved.reduce((n: number, x: any) => n + x.lineDiscount, 0)
