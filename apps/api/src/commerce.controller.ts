@@ -1,6 +1,9 @@
-import { invalidateGroup } from "./group-order-events";
+import { merge, of, interval, filter, map, takeUntil, timer, concatMap, takeWhile } from "rxjs";
+import { invalidateGroup, groupInvalidations } from "./group-order-events";
 import {
   Controller,
+  Sse,
+  Header,
   Get,
   Post,
   Put,
@@ -729,6 +732,27 @@ export class CommerceController {
     invalidateGroup(id);
     return this.groupView(id,customerId);
   }
+  @Sse("group-orders/:id/events")
+  @Header("X-Accel-Buffering", "no")
+  async groupEvents(@Headers("authorization") h:string,@Param("id") id:string){
+    const customerId=await this.customer(h);
+    const member=await this.db.groupOrderMember.findUnique({where:{groupId_customerId:{groupId:id,customerId}}});
+    if(!member)throw new UnauthorizedException("Join this group first");
+    const hash=digest(h.slice(7));
+    return merge(
+      of("sync"),
+      groupInvalidations.pipe(filter(event=>event.groupId===id),map(()=>"sync")),
+      interval(15000).pipe(map(()=>"heartbeat")),
+    ).pipe(
+      concatMap(async kind=>{
+        const session=await this.db.customerSession.findUnique({where:{hash}});
+        return session && session.customerId===customerId && session.expiresAt>new Date()?kind:null;
+      }),
+      takeWhile(kind=>kind!==null),
+      map(kind=>({data:{kind}})),
+      takeUntil(timer(300000)),
+    );
+  }
   @Get("group-orders/:id") async getGroupOrder(
     @Headers("authorization") h: string,
     @Param("id") id: string,
@@ -852,6 +876,7 @@ export class CommerceController {
       if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group cannot be extended");
       await tx.groupOrder.update({where:{id},data:{expiresAt:new Date(group.expiresAt.getTime()+minutes*60000),revision:{increment:1}}});
     });
+    invalidateGroup(id);
     return this.groupView(id,customerId);
   }
   @Post("group-orders/:id/quote") async quoteGroupOrder(
