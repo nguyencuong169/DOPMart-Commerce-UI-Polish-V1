@@ -570,7 +570,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
     <section class="pos-bento-2">
         <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
           <PosPanelHead
-            title="[GIA_TRI_DON_HOAN_THANH_7_NGAY]"
+            title="Doanh thu đơn hoàn thành 7 ngày"
           subtitle="Khách thanh toán sau khuyến mãi, gồm phí vận chuyển · đủ 7 ngày"
           :tagLabel="`Hôm nay • ${barDays[6]?.val || '0đ'}`"
           tagTone="neon"
@@ -676,7 +676,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
       <!-- TỶ TRỌNG DANH MỤC -->
         <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
           <PosPanelHead
-            title="[CO_CAU_SAN_PHAM_THEO_DANH_MUC]"
+            title="Cơ cấu sản phẩm theo danh mục"
           subtitle="Tỷ lệ số sản phẩm đang kinh doanh theo danh mục"
           :tagLabel="`${donutSegs[0]?.pct || '0%'} cơ cấu`"
           tagTone="neon"
@@ -759,7 +759,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
     <section class="pos-bento-2 pos-bento-grow">
       <div class="receipt-ticket" id="ordersSection">
         <PosPanelHead
-          title="[DON_HANG_GAN_DAY]"
+          title="Đơn hàng gần đây"
           subtitle="10 đơn hàng mới nhất"
         />
         <div class="pos-table-wrap dashboard-scroll" tabindex="0" role="region" aria-label="Đơn hàng gần đây">
@@ -845,7 +845,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 
       <div class="receipt-ticket" id="stockSection">
         <PosPanelHead
-          title="[TON_KHO_CAN_NHAP]"
+          title="Tồn kho cần nhập"
           subtitle="Danh sách sản phẩm cần nhập kho"
           :tagLabel="urgentSkuCount + ' mã'"
           tagTone="amber"
