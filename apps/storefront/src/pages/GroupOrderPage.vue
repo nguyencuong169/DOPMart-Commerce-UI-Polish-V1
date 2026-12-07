@@ -33,15 +33,22 @@ const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity
 const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity,0)||0);
 const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"};
 const statusLabel=computed(()=>statusLabels[group.value?.status||""]||"Không xác định");
-async function loadGroup(){
-  if(!code.value)return;
-  if(!group.value)loading.value=true;failure.value="";
+let refreshing=false;
+async function loadGroup(silent=false){
+  if(!code.value||refreshing)return;
+  refreshing=true;
+  if(!group.value)loading.value=true;
+  if(!silent)failure.value="";
   try{
-    const preview=await customer.request<any>("/commerce/group-orders/invite/"+encodeURIComponent(code.value));
+    const preview=await customer.request<Group>("/commerce/group-orders/invite/"+encodeURIComponent(code.value));
     group.value=preview;
-
-  }catch{if(customer.remote&&!customer.connected.value){void router.push({name:"login",query:{redirect:route.fullPath}});return;}failure.value="Không tải được nhóm. Link có thể không còn hợp lệ hoặc phiên đăng nhập đã hết hạn.";}
-  finally{loading.value=false;}
+  }catch{
+    if(customer.remote&&!customer.connected.value){void router.push({name:"login",query:{redirect:route.fullPath}});return;}
+    if(!silent)failure.value="Không tải được nhóm. Link có thể không còn hợp lệ hoặc phiên đăng nhập đã hết hạn.";
+  }finally{
+    loading.value=false;
+    refreshing=false;
+  }
 }
 async function joinGroup(){
   busy.value=true;failure.value="";
@@ -107,7 +114,7 @@ async function checkout(){
   }catch{failure.value="Đơn nhóm chưa được tạo. Giá, tồn kho hoặc mã ưu đãi có thể đã thay đổi. Hãy kiểm tra lại.";}
   finally{busy.value=false;}
 }
-onMounted(()=>{void loadProducts();void loadGroup();ticker=window.setInterval(()=>{now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value)void loadGroup();},10000);});
+onMounted(()=>{void loadProducts();void loadGroup();ticker=window.setInterval(()=>{now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible")void loadGroup(true);},2500);});
 onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>
 
@@ -147,7 +154,7 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
             </div>
           </section>
           <section class="purchase-panel group-order-panel">
-            <div class="purchase-panel-heading"><h2><UsersRound :size="20"/> Thành viên và sản phẩm</h2><p>{{ group.members?.length||0 }} thành viên · {{ groupQuantity }} sản phẩm</p></div>
+            <div class="purchase-panel-heading"><h2><UsersRound :size="20"/> Giỏ hàng nhóm</h2><p>{{ group.members?.length||0 }} thành viên · {{ groupQuantity }} sản phẩm · tự cập nhật khoảng 2–3 giây</p></div>
             <div v-for="member in group.members" :key="member.id" class="group-order-member">
               <div class="group-order-member-head"><div class="group-member-identity"><span class="group-member-avatar" aria-hidden="true">{{ member.customer.name.slice(0,1).toUpperCase() }}</span><strong>{{ member.customer.name }} <span v-if="member.customerId===group.ownerId" class="group-role">Chủ nhóm</span><span v-if="member.isMe" class="group-role group-role-me">Bạn</span></strong></div><small>{{ formatMoney(member.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0)) }}</small></div>
               <div v-if="member.items.length" class="group-order-lines">
