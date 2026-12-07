@@ -1,0 +1,29 @@
+/* Responsive containment: preserve campaign art and intentional horizontal carousels. */
+.storefront-layout,.storefront-content,.storefront-content > *, .storefront-content .container {min-inline-size:0;max-inline-size:100%}
+.storefront-content :is(.purchase-layout,.purchase-column,.purchase-panel,.catalog-layout,.catalog-main,.catalog-sidebar,.customer26-layout,.customer26-content,.login-grid,.login-card,.login-intro,.pdp25-hero,.pdp25-info,.pdp211-gallery,.deals-hero-grid,.deals-hero-copy,.deals-hero-visual,.product-grid,.cart25-row,.cart25-product,.checkout25-order-item,.group-order-member,.group-order-line) {min-inline-size:0;max-inline-size:100%}
+.storefront-content :is(.purchase-layout,.catalog-layout,.customer26-layout,.login-grid,.pdp25-hero,.deals-hero-grid,.product-grid,.checkout25-fields,.customer26-fields,.cart25-row) > * {min-inline-size:0}
+.storefront-content :is(.cart25-product-copy,.checkout25-order-copy,.group-item-copy,.customer26-order-head,.customer26-welcome,.catalog-heading-group,.purchase-panel-heading) {min-inline-size:0;overflow-wrap:anywhere}
+.storefront-content :is(.purchase-panel,.login-card,.catalog-main,.pdp25-info) :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {min-inline-size:0;max-inline-size:100%}
+.storefront-content :is(.cart25-image,.checkout25-order-image,.group-order-photo,.pdp25-stage) img {max-inline-size:100%;max-block-size:100%;object-fit:contain}
+.storefront-content :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta) {max-inline-size:100%;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.storefront-content :is(.purchase-btn,.cart-group-cta) svg {flex-shrink:0}
+.storefront-content :is(.cart25-toolbar,.cart25-selection,.checkout25-voucher,.group-order-actions,.customer26-order-head,.customer212-actions,.customer216-voucher-actions,.catalog-controls-row) {flex-wrap:wrap;min-inline-size:0}
+.storefront-content :is(.cart25-toolbar,.checkout25-voucher,.group-order-actions,.customer212-actions,.catalog-controls-row) > * {min-inline-size:0;max-inline-size:100%}
+@media(max-width:767px){
+ .storefront-content :is(.purchase-layout,.customer26-layout,.login-grid,.pdp25-hero,.deals-hero-grid){grid-template-columns:minmax(0,1fr)}
+ .storefront-content :is(.checkout25-fields,.customer26-fields){grid-template-columns:minmax(0,1fr)}
+ .storefront-content :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta){min-height:44px;height:auto}
+ .storefront-content :is(.checkout-input,.checkout-select,.login-input){font-size:16px}
+ .storefront-content .group-order-line button{min-width:44px;min-height:44px}
+ .storefront-content .group-order-add-row{flex-wrap:wrap;min-width:0}
+ .storefront-content .group-order-add-row select{flex:1 1 160px;min-width:0}
+ .storefront-content .cart25-team-controls{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+ .storefront-content .cart25-team-controls > *{min-width:0;max-width:100%}
+ .storefront-content .purchase-mobile-rail{max-width:100%;box-sizing:border-box}
+ .storefront-content .purchase-mobile-rail > *{min-width:0}
+}
+@media(max-width:359px){
+ .storefront-content .cart25-team-controls{grid-template-columns:minmax(0,1fr)}
+ .storefront-content .group-order-actions > button{flex-basis:100%}
+ .storefront-content .checkout25-voucher > *{flex-basis:100%}
+}
