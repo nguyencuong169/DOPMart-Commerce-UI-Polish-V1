@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import { useAdmin } from '../store';
 import { adminRequest } from '../auth';
 import PosError from '../components/common/PosError.vue';
@@ -13,6 +13,15 @@ const sortOrder = ref(0);
 const editing = ref(false);
 const error = ref('');
 const busy = ref(false);
+async function refreshCategories() {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = '';
+  try { await s.load(); }
+  catch { error.value = 'Không tải được danh mục và sản phẩm. Vui lòng thử lại.'; }
+  finally { busy.value = false; }
+}
+onMounted(refreshCategories);
 async function save() {
   if (busy.value) return;
   busy.value = true;
@@ -109,7 +118,7 @@ function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: num
           <h2>[DANH_SACH_DANH_MUC]</h2>
           <p>Danh mục đang được sử dụng trong catalog sản phẩm</p>
         </div>
-        <span class="tag-pos tag-pos--sky">{{ s.categories.length }} MỤC</span>
+        <div class="act-group"><span class="tag-pos tag-pos--sky">{{ s.categories.length }} MỤC</span><button type="button" class="pos-btn" @click="refreshCategories" :disabled="busy">{{ busy ? "Đang tải…" : "↻ Làm mới" }}</button></div>
       </div>
       <div class="pos-table-wrap">
         <table class="pos-table">
