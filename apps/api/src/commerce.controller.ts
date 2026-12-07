@@ -60,6 +60,10 @@ function int(v: unknown, min = 0, max = 100000000) {
     throw new BadRequestException("Invalid number");
   return v;
 }
+function weightedAverageCost(oldQuantity: number, oldCost: number, addedQuantity: number, addedCostTotal: bigint, totalQuantity: number) {
+  const numerator = BigInt(oldQuantity) * BigInt(oldCost) + addedCostTotal;
+  return Number((numerator + BigInt(totalQuantity) / 2n) / BigInt(totalQuantity));
+}
 @Controller("customer")
 export class CustomerController {
   constructor(private db: PrismaService) {}
@@ -1248,26 +1252,82 @@ export class CommerceAdminController {
             if (restored.count !== 1)
               throw new ConflictException("Cannot restore combo quota");
           }
-        if (status === "cancelled")
-          for (const i of o.items) {
+        if (status === "cancelled") {
+          const returnedByProduct = new Map<string, typeof o.items>();
+          for (const item of o.items) {
+            const lines = returnedByProduct.get(item.productId) ?? [];
+            lines.push(item);
+            returnedByProduct.set(item.productId, lines);
+          }
+          for (const [productId, lines] of returnedByProduct) {
+            const returnedQuantity = lines.reduce((sum, line) => sum + line.quantity, 0);
+            const allReturnedCostsKnown = lines.every(
+              (line) => line.unitCostAtSale !== null && line.unitCostAtSale !== undefined,
+            );
+            const returnedCostTotal = allReturnedCostsKnown
+              ? lines.reduce(
+                  (sum, line) => sum + BigInt(line.quantity) * BigInt(line.unitCostAtSale!),
+                  0n,
+                )
+              : null;
+            const current = await tx.inventory.findUnique({
+              where: { productId },
+              include: { product: { select: { costPrice: true, costKnown: true } } },
+            });
+            if (!current || current.quantity > 2147483647 - returnedQuantity)
+              throw new ConflictException("Cannot restore stock");
             const restored = await tx.inventory.updateMany({
               where: {
-                productId: i.productId,
-                quantity: { lte: 2147483647 - i.quantity },
+                productId,
+                quantity: { lte: 2147483647 - returnedQuantity },
               },
-              data: { quantity: { increment: i.quantity } },
+              data: { quantity: { increment: returnedQuantity } },
             });
             if (restored.count !== 1)
               throw new ConflictException("Cannot restore stock");
+            if (allReturnedCostsKnown && returnedCostTotal !== null) {
+              const nextQuantity = current.quantity + returnedQuantity;
+              if (current.quantity === 0) {
+                const restoredAverage = weightedAverageCost(
+                  0,
+                  0,
+                  returnedCostTotal,
+                  returnedCostTotal,
+                  returnedQuantity,
+                );
+                await tx.product.update({
+                  where: { id: productId },
+                  data: { costPrice: restoredAverage, costKnown: true },
+                });
+              } else if (current.product.costKnown) {
+                const nextCost = weightedAverageCost(
+                  current.quantity,
+                  current.product.costPrice,
+                  returnedQuantity,
+                  returnedCostTotal,
+                  nextQuantity,
+                );
+                await tx.product.update({
+                  where: { id: productId },
+                  data: { costPrice: nextCost, costKnown: true },
+                });
+              }
+            } else {
+              await tx.product.update({
+                where: { id: productId },
+                data: { costKnown: false },
+              });
+            }
             await tx.stockMovement.create({
               data: {
-                productId: i.productId,
-                delta: i.quantity,
+                productId,
+                delta: returnedQuantity,
                 reason: "CANCEL:" + id,
                 staffId: req.staff.id,
               },
             });
           }
+        }
         await tx.auditLog.create({
           data: { staffId: req.staff.id, action: "ORDER:" + id + ":" + status },
         });
