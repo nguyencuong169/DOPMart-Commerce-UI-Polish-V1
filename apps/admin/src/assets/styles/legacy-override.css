@@ -313,14 +313,16 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 }
 .pos-route-frame textarea.pos-input,
 .pos-right-panel textarea.pos-input,
-.pos-modal-sheet textarea.pos-input,
+.pos-modal-box textarea.pos-input,
+.pos-drawer-panel textarea.pos-input,
 .pos-route-frame .pos-admin-field textarea {
   min-height: 88px;
   resize: vertical;
 }
 .pos-route-frame select.pos-input,
 .pos-right-panel select.pos-input,
-.pos-modal-sheet select.pos-input {
+.pos-modal-box select.pos-input,
+.pos-drawer-panel select.pos-input {
   cursor: pointer;
 }
 .pos-route-frame .pos-input::placeholder,
@@ -355,8 +357,11 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 .pos-route-frame .pos-admin-field select[aria-invalid="true"],
 .pos-route-frame .pos-admin-field textarea[aria-invalid="true"],
 .pos-right-panel .pos-input[aria-invalid="true"],
+.pos-right-panel .pos-select[aria-invalid="true"],
 .pos-modal-box .pos-input[aria-invalid="true"],
-.pos-drawer-panel .pos-input[aria-invalid="true"] {
+.pos-modal-box .pos-select[aria-invalid="true"],
+.pos-drawer-panel .pos-input[aria-invalid="true"],
+.pos-drawer-panel .pos-select[aria-invalid="true"] {
   border-color: var(--coral);
   box-shadow: 0 0 0 2px var(--coral-soft);
 }
@@ -396,7 +401,7 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 }
 .pos-route-frame input[type="checkbox"]:disabled,
 .pos-right-panel input[type="checkbox"]:disabled,
-.pos-modal-box input[type="checkbox"],
+.pos-modal-box input[type="checkbox"]:disabled,
 .pos-drawer-panel input[type="checkbox"]:disabled {
   opacity: .5;
   cursor: not-allowed;
@@ -414,8 +419,10 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
   .pos-route-frame .pos-admin-field textarea,
   .pos-right-panel .pos-input,
   .pos-right-panel .pos-select,
-  .pos-modal-sheet .pos-input,
-  .pos-modal-sheet .pos-select {
+  .pos-modal-box .pos-input,
+  .pos-modal-box .pos-select,
+  .pos-drawer-panel .pos-input,
+  .pos-drawer-panel .pos-select {
     min-height: 44px;
     font-size: 16px;
   }
