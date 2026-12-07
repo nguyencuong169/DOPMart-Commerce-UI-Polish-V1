@@ -446,7 +446,7 @@ onMounted(async () => {
       <button type="button" class="act-btn" @click="resetFilters">
         Đặt lại bộ lọc
       </button>
-      <button type="button" class="act-btn act-btn--primary" @click="edit()">
+      <button type="button" class="act-btn product-add-action" @click="edit()">
         + Thêm sản phẩm mới
       </button>
     </div>
@@ -2003,6 +2003,8 @@ tbody tr:hover td {
 
 .product-page-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;flex:0 0 auto}
 .product-page-actions .act-btn{min-height:40px}
+.product-page-actions .product-add-action{background:var(--neon);border-color:var(--neon);color:#07110a}
+.product-page-actions .product-add-action:hover{background:#6ee79b;border-color:#6ee79b;color:#07110a}
 @media(max-width:600px){.product-page-actions{display:grid;grid-template-columns:1fr 1fr}.product-page-actions .act-btn:first-child{grid-column:1/-1}.product-page-actions .act-btn{width:100%;justify-content:center}}
 .csv-import-backdrop{position:fixed;inset:0;z-index:var(--z-overlay);display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,6,9,.76)}
 .csv-import-panel{display:flex;flex-direction:column;gap:14px;width:min(1180px,96vw);max-height:90vh;min-height:0;padding:18px;background:var(--surface-pos);border:1px solid var(--line-bright);border-radius:var(--radius-lg);box-shadow:var(--component-drawer-shadow);color:var(--text-ink)}
