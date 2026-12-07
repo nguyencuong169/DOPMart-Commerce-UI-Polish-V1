@@ -63,6 +63,7 @@ import {
 import { dealsState } from "../stores/deals";
 import { checkoutDraft } from "../stores/checkoutDraft";
 const router = useRouter();
+const isSignedIn = computed(() => customer.remote ? customer.connected.value : auth.signedIn);
 import snackArtwork from "../assets/banner/compact/premium-snack-mobile.webp";
 const titles: Record<string, string> = {
   overview: "Tài khoản của tôi",
@@ -495,12 +496,12 @@ onMounted(() => {
       >
         <template #action
           ><button
-            v-if="auth.signedIn"
+            v-if="isSignedIn"
             class="purchase-btn purchase-btn-outline"
             :disabled="busy"
             @click="logout"
           >
-            <LogOut :size="17" /> Đăng xuất</button
+            <LogOut :size="17" /> {{ busy ? "Đang đăng xuất…" : "Đăng xuất" }}</button
           ><RouterLink
             v-else
             class="purchase-btn purchase-btn-outline"
@@ -518,7 +519,7 @@ onMounted(() => {
                 <p>GÓC RIÊNG CỦA BẠN</p>
                 <h2>
                   {{
-                    auth.signedIn
+                    isSignedIn
                       ? "Xin chào, " + auth.profile.name + "!"
                       : "Chào mừng đến DOP Mart!"
                   }}
