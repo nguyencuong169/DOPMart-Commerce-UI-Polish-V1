@@ -1034,6 +1034,52 @@ onUnmounted(() => {
 .pos-kpis {
   margin-bottom: 4px;
 }
+
+/* Compact KPI cards on Customers without changing the shared receipt-card system. */
+.pos-page-wrap > .pos-kpis {
+  gap: 10px;
+  margin-bottom: 0;
+}
+.pos-page-wrap > .pos-kpis > .receipt-ticket {
+  min-height: 0;
+  padding: 10px 13px;
+}
+.pos-page-wrap > .pos-kpis .kpi-code {
+  font-size: 9px;
+  line-height: 1.25;
+}
+.pos-page-wrap > .pos-kpis .kpi-title {
+  margin: 3px 0 4px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.pos-page-wrap > .pos-kpis .kpi-num {
+  margin-bottom: 4px;
+  font-size: clamp(18px, 1.65vw, 22px);
+  line-height: 1.2;
+}
+.pos-page-wrap > .pos-kpis .kpi-foot {
+  margin-top: 2px;
+}
+.pos-page-wrap > .pos-kpis .sparkline {
+  height: 22px;
+  margin: 3px 0;
+}
+@media (max-width: 860px) {
+  .pos-page-wrap > .pos-kpis {
+    gap: 8px;
+  }
+  .pos-page-wrap > .pos-kpis > .receipt-ticket {
+    flex-basis: 68%;
+    padding: 9px 11px;
+  }
+}
+@media (max-width: 480px) {
+  .pos-page-wrap > .pos-kpis > .receipt-ticket {
+    flex-basis: 72%;
+  }
+}
+
 .pos-alert-bar {
   margin: 4px 0;
 }
