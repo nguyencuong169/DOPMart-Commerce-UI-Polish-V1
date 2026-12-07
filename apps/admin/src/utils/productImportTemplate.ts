@@ -78,8 +78,8 @@ function sheetXml(rows: unknown[][], validation = false) {
 export function downloadProductImportTemplate(categories: TemplateCategory[]) {
   const activeCategories = categories.filter((category) => category.id && category.name);
   const inputRows: unknown[][] = [
-    ["SKU", "Tên sản phẩm", "Danh mục", "Giá bán (VND)", "Đơn vị", "Định mức tồn", "Thương hiệu", "Xuất xứ", "Mô tả", "Ghi chú"],
-    ["__EXAMPLE__", "Nước suối 500ml", activeCategories[0]?.name ?? "", 7000, "Chai 500ml", 10, "Thương hiệu mẫu", "Việt Nam", "Mô tả ngắn về sản phẩm", "DÒNG MẪU - XÓA TRƯỚC KHI IMPORT"],
+    ["SKU", "Tên sản phẩm", "Danh mục", "Giá bán (VND)", "Đơn vị", "Thương hiệu", "Xuất xứ", "Mô tả", "Ghi chú"],
+    ["__EXAMPLE__", "Nước suối 500ml", activeCategories[0]?.name ?? "", 7000, "Chai 500ml", "Thương hiệu mẫu", "Việt Nam", "Mô tả ngắn về sản phẩm", "DÒNG MẪU - XÓA TRƯỚC KHI IMPORT"],
   ];
   const categoryRows: unknown[][] = [
     ["Tên danh mục (dùng trong dropdown)", "Category ID (hệ thống)"],
@@ -93,7 +93,6 @@ export function downloadProductImportTemplate(categories: TemplateCategory[]) {
     ["Danh mục", "Có", "Chọn từ dropdown. Danh sách được lấy từ hệ thống tại thời điểm tải file.", activeCategories[0]?.name ?? "Chọn danh mục"],
     ["Giá bán (VND)", "Có", "Số nguyên, không nhập ký hiệu tiền tệ hoặc dấu phân cách.", "7000"],
     ["Đơn vị", "Không", "Đơn vị / quy cách bán.", "Chai 500ml"],
-    ["Định mức tồn", "Không", "Số nguyên từ 1 trở lên; là thông tin định mức, không phải số lượng tồn thực tế.", "10"],
     ["Thương hiệu", "Không", "Tên thương hiệu.", "La Vie"],
     ["Xuất xứ", "Không", "Nơi sản xuất / xuất xứ.", "Việt Nam"],
     ["Mô tả", "Không", "Mô tả sản phẩm, tối đa 5.000 ký tự.", "Nước khoáng thiên nhiên"],
