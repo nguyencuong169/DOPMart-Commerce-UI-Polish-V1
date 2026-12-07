@@ -18,6 +18,7 @@ type Order = {
   phone: string;
   channel: string;
   time: string;
+  combos?: {comboId:string;name:string;quantity:number;unitPrice:number}[];
   items: {
     id: string;
     productId: string;
@@ -470,6 +471,11 @@ onMounted(load);
               <span>Tổng tiền:</span
               ><b>{{ selectedOrder.total.toLocaleString("vi-VN") }}đ</b>
             </div>
+          </div>
+          <div v-if="selectedOrder.combos?.length" class="r80-meta-grid">
+            <strong>Combo đã mua (đã tính trong tổng đơn)</strong>
+            <div v-for="c in selectedOrder.combos" :key="c.comboId" class="r80-meta-row"><span>{{ c.name }} × {{ c.quantity }}</span><b>{{ (c.unitPrice*c.quantity).toLocaleString("vi-VN") }}đ</b></div>
+            <small>Chi tiết thành phần và sản phẩm lẻ bên dưới.</small>
           </div>
           <div
             v-for="i in selectedOrder.items"
