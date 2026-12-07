@@ -59,7 +59,7 @@ const emit = defineEmits<{
   font-weight: 700;
   cursor: pointer;
   outline: none;
-  min-height: 35px;
+  min-height: 40px;
 }
 .pos-select:focus-visible {
   border-color: var(--neon);
@@ -76,6 +76,10 @@ const emit = defineEmits<{
 .pos-select--compact {
   min-height: 31px;
   padding: 4px 28px 4px 10px;
+}
+@media (max-width: 640px) {
+  .pos-select { min-height: 44px; font-size: 16px; }
+  .pos-select--compact { min-height: 40px; }
 }
 .pos-select option {
   background-color: #10151D;
