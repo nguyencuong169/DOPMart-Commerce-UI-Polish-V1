@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Put, Delete, Param, Body, NotFoundException, BadRequestException, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { comboAvailable, comboHoursValid } from './combo-domain';
+import { comboAvailable, comboHoursValid, comboAvailabilityReason } from './combo-domain';
 import { PrismaService } from './prisma.service';
 import { StaffGuard, RequireRoles } from './auth';
 
@@ -287,7 +287,8 @@ export class ComboAdminController {
       totalDiscount,
       savePct,
       availableSets,
-      quantityRemaining: Math.max(0, combo.quantityLimit - combo.quantitySold),
+      availabilityReason: comboAvailabilityReason(combo),
+      quantityRemaining: combo.quantityLimit > 0 ? Math.max(0, combo.quantityLimit - combo.quantitySold) : availableSets,
     };
   }
 }
