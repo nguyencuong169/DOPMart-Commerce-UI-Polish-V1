@@ -67,13 +67,6 @@ function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: num
 </script>
 <template>
   <div class="pos-workspace pos-simple-page pos-categories-page">
-    <div class="pos-head-row">
-      <div>
-        <h2 class="pos-section-title">Danh mục sản phẩm</h2>
-        <p class="pos-section-subtitle">Quản lý cấu trúc phân loại và thứ tự hiển thị danh mục.</p>
-      </div>
-      <span class="tag-pos tag-pos--sky">{{ s.categories.length }} DANH MỤC</span>
-    </div>
 
     <PosError :message="error" tone="coral" />
     <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
