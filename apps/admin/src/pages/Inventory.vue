@@ -27,9 +27,13 @@ async function history() {
     historyBusy.value = false;
   }
 }
-onMounted(async () => { await Promise.all([s.load(), history()]); });
+onMounted(async () => {
+  try { await Promise.all([s.load(), history()]); }
+  catch { historyError.value = 'Không tải được dữ liệu kho. Vui lòng thử làm mới.'; }
+});
 async function refreshInventory() {
-  await Promise.all([s.load(), history()]);
+  try { await Promise.all([s.load(), history()]); }
+  catch { historyError.value = 'Không tải được dữ liệu kho. Vui lòng thử lại.'; }
 }
 const id = ref('');
 const delta = ref(0);
