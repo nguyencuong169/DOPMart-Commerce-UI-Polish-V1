@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { getProductArtwork, compactProductArtwork, NO_PRODUCT_ARTWORK } from '../../utils/productArtwork';
 import type { Product } from '../../types';
-const props=withDefaults(defineProps<{product?:Product|null;priority?:boolean;eager?:boolean;alt?:string}>(),{priority:false});
+const props=withDefaults(defineProps<{product?:Pick<Product,'name'|'unit'|'artType'|'imageData'>|null;priority?:boolean;eager?:boolean;alt?:string}>(),{priority:false});
 const source=computed(()=>getProductArtwork(props.product));
 const compact=computed(()=>props.priority?source.value:compactProductArtwork(source.value));
 const failureLevel=ref(0);
