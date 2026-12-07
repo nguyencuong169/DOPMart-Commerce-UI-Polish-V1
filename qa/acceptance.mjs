@@ -116,6 +116,21 @@ assert.equal(groupOrderAgain.id,groupOrder.id);assert.equal(await stock(),before
 const groupSnapshot=await call('/commerce/group-orders/invite/'+group.inviteCode,'GET',undefined,groupToken);
 assert.equal(groupSnapshot.status,'ORDERED');assert.equal(groupSnapshot.orderId,groupOrder.id);
 assert.ok((await call('/commerce/orders','GET',undefined,token)).some(o=>o.id===groupOrder.id));
+// Managed combos remain a single group selection but expand to component stock at checkout.
+const groupCombo=await call('/admin/combos','POST',{code:'QA-GROUP-'+id,name:'QA group combo',items:[{productId:product,qty:1},{productId:product2,qty:1}],comboPrice:30000,quantityLimit:1},staff);
+const groupComboPath=encodeURIComponent('combo:'+groupCombo.id);
+await call('/commerce/cart/'+groupComboPath,'PUT',{quantity:1},token);
+const comboGroup=await call('/commerce/group-orders','POST',{name:'QA combo group',durationMinutes:30},token);
+assert.ok(comboGroup.items.some(i=>i.productId==='combo:'+groupCombo.id));
+await call('/commerce/group-orders/'+comboGroup.id+'/close','POST',{},token);
+const comboGroupQuote=await call('/commerce/group-orders/'+comboGroup.id+'/quote','POST',{},token);
+assert.equal(comboGroupQuote.subtotal,30000);
+const comboGroupOrder=await call('/commerce/group-orders/'+comboGroup.id+'/checkout','POST',{key:id+'-group-combo',address:'QA combo address',phone:'0900000000',recipient:'QA group owner',payment:'cod',expectedTotal:comboGroupQuote.total},token);
+assert.equal(comboGroupOrder.combos[0].comboId,groupCombo.id);
+assert.equal(await stock(),beforeGroupStock-4);
+await call('/admin/orders/'+comboGroupOrder.id,'PATCH',{status:'cancelled'},staff);
+assert.equal(await stock(),beforeGroupStock-3);
+assert.equal((await call('/admin/combos/'+groupCombo.id,'GET',undefined,staff)).quantitySold,0);
 console.log('PASS: group invite, member carts, owner lock, quoted single checkout and stock deduction');
 await call('/commerce/logout','POST',undefined,groupToken);
 await call('/commerce/logout','POST',undefined,token);await call('/commerce/profile','GET',undefined,token,401);
