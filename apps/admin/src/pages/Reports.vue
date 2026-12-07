@@ -30,7 +30,7 @@ const rows = computed(() =>
 );
 function download() {
   const csv =
-    'Danh mục,Số sản phẩm,Giá trị tồn theo giá bán\n' +
+    'Danh mục,Số sản phẩm,Giá trị tồn theo giá vốn,SKU thiếu giá vốn\n' +
     rows.value
       .map((r) => [JSON.stringify(r.name), r.count, r.unknownCostCount ? '' : r.value, r.unknownCostCount].join(','))
       .join('\n');
