@@ -201,6 +201,14 @@ function fmtDate(iso: string | null): string {
   }
 }
 
+function toLocalDateTimeInput(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return "";
+  const localTime = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return localTime.toISOString().slice(0, 16);
+}
+
 function mapPromotion(p: Promotion): PromoView {
   const isPercent = p.kind === "percent";
   const status = p.active ? "active" : "paused";
@@ -456,11 +464,11 @@ async function editPromo(code: string) {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <div class="pos-field">
         <label>Thời gian Start</label>
-        <input type="text" class="pos-input mono" id="editPromoStart" value="${p.startsAt ? new Date(p.startsAt).toISOString().slice(0, 16) : ""}">
+        <input type="datetime-local" step="60" class="pos-input mono" id="editPromoStart" value="${toLocalDateTimeInput(p.startsAt)}">
       </div>
       <div class="pos-field">
         <label>Thời gian End</label>
-        <input type="text" class="pos-input mono" id="editPromoEnd" value="${p.endsAt ? new Date(p.endsAt).toISOString().slice(0, 16) : ""}">
+        <input type="datetime-local" step="60" class="pos-input mono" id="editPromoEnd" value="${toLocalDateTimeInput(p.endsAt)}">
       </div>
     </div>
     <div class="pos-field">
@@ -490,8 +498,21 @@ async function saveEditedPromo(code: string) {
   const kind = (kindSelect?.value || p.kind) as "fixed" | "percent" | "shipping";
   const value = Math.max(0, parseInt((valueInput?.value || "0"), 10) || p.value);
   const minimum = Math.max(0, parseInt((minInput?.value || "0"), 10) || p.minimum);
-  const startsAt = (startInput?.value || "").trim() || null;
-  const endsAt = (endInput?.value || "").trim() || null;
+  const startValue = (startInput?.value || "").trim();
+  const endValue = (endInput?.value || "").trim();
+  const startDate = startValue ? new Date(startValue) : null;
+  const endDate = endValue ? new Date(endValue) : null;
+  if ((startValue && (!startDate || !Number.isFinite(startDate.getTime()))) ||
+      (endValue && (!endDate || !Number.isFinite(endDate.getTime())))) {
+    showToast("Thời gian khuyến mãi không hợp lệ", "coral");
+    return;
+  }
+  if (startDate && endDate && startDate >= endDate) {
+    showToast("Thời gian kết thúc phải sau thời gian bắt đầu", "coral");
+    return;
+  }
+  const startsAt = startDate ? startDate.toISOString() : null;
+  const endsAt = endDate ? endDate.toISOString() : null;
   const active = (activeSelect?.value || String(p.active)) === "true";
   try {
     await catalog.updatePromotion(code, { kind, value, minimum, active, startsAt, endsAt });
