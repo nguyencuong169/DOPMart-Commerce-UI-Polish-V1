@@ -448,6 +448,13 @@ function resetFilters() {
   currentPage.value = 1;
 }
 
+function handleStatusChange(val: string) {
+  if (val === "all" || val === "urgent" || val === "low" || val === "out" || val === "active" || val === "archived") {
+    statusFilter.value = val;
+    currentPage.value = 1;
+  }
+}
+
 function handleCategoryChange(val: string) {
   categoryFilter.value = val;
   currentPage.value = 1;
@@ -605,9 +612,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
               { label: 'Đang mở bán', value: 'active' },
               { label: 'Đã ngừng bán', value: 'archived' },
             ]"
-            @update:model-value="
-              (val) => (statusFilter = val as ProductStatusFilter | "archived")
-            "
+            @update:model-value="handleStatusChange"
           />
           <PosSelect
             :model-value="sortMode"
