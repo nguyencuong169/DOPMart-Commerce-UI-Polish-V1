@@ -305,8 +305,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
     <PosRightPanel v-model:is-open="panelOpen"  :title="editing ? 'SỬA COMBO' : selectedCombo?.id ? 'CHI TIẾT COMBO' : 'TẠO COMBO'" tone="amber" width="460px">
       <template #body>
         <form v-if="selectedCombo&&(!selectedCombo.id||editing)" id="combo-create-form" class="combo-create-form" @submit.prevent="saveComboForm">
-          <label>Mã combo<input :value="form.code" readonly class="pos-input" /></label>
-          <label>Mã combo<input v-model="form.code" required maxlength="80" class="pos-input" /></label>
+          <label>Mã combo<input v-model="form.code" :readonly="editing" required maxlength="80" class="pos-input" /></label>
           <label>Tên combo<input v-model="form.name" required maxlength="200" class="pos-input" /></label>
           <label>Mô tả<input v-model="form.desc" maxlength="500" class="pos-input" /></label>
           <div class="pos-modal-kv"><span>Giá combo sau giảm</span><b class="mono">{{ money(comboTotal) }}</b></div>
