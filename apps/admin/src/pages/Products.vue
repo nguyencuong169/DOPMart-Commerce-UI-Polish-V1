@@ -740,13 +740,13 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                   >
                     +{{ getStockMeta(p).suggestAdd }}
                   </button>
-                  <button type="button" class="act-btn" @click.stop="edit(p)">
+                  <button type="button" class="act-btn" :disabled="loading" @click.stop="edit(p)">
                     Sửa
                   </button>
                   <button
                     type="button"
                     class="act-btn act-btn--danger"
-                    @click.stop="remove(p)" :disabled="loading || !p.active || getStockMeta(p).suggestAdd === 0"
+                    @click.stop="remove(p)" :disabled="loading || !p.active"
                   >
                     Xóa
                   </button>
