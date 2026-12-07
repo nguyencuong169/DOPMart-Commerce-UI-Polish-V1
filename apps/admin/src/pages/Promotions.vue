@@ -1339,25 +1339,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   gap: 3px;
   flex-wrap: wrap;
 }
-.pos-mini-tab {
-  border: none;
-  background: transparent;
-  color: var(--text-sub);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  padding: 5px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.pos-mini-tab.active {
-  background: var(--surface-pill);
-  color: var(--neon);
-}
-
 /* TABLE WITH OVERFLOW + STICKY HEADER (fixes detector findings) */
 .pos-table-wrap {
   width: 100%;
