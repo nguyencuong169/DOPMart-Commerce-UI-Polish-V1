@@ -797,7 +797,7 @@ export class CommerceController {
           if (quantity === 0) {
             const own = await tx.groupOrderItem.findUnique({where:{memberId_productId:{memberId:member.id,productId}}});
             if(b?.expectedQuantity!==undefined && int(b.expectedQuantity,0,99)!==(own?.quantity??0))throw new ConflictException("Quantity changed; refresh and retry");
-            const remaining=await tx.groupOrderItem.count({where:{groupId:id,NOT:{memberId:member.id,productId}}});
+            const remaining=await tx.groupOrderItem.count({where:{groupId:id,NOT:{AND:[{memberId:member.id},{productId}]}}});
             if(!remaining && group.members.some(m=>m.readyAt))throw new ConflictException("Cannot empty a group with ready members");
             await tx.groupOrderItem.deleteMany({
               where: { memberId: member.id, productId },
