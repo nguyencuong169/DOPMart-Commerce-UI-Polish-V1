@@ -14,7 +14,7 @@ FM-012,PDP,Reviews tab,none,none,none,GAP,Review data and moderation or explicit
 FM-013,PDP/Card/Wishlist,Favorite toggle and list,none,none,none,GAP,Customer wishlist endpoints and ownership,Favorite persists across sessions
 FM-014,Cart,Add / quantity / remove,GET commerce/cart; PUT commerce/cart/:id,CartItem,Inventory,PARTIAL,Stock validation and authoritative cart state,Add/remove and reload
 FM-015,Cart,Select lines / bulk delete,none for selection,CartItem,none needed,GAP,Define selected checkout or explicitly disable controls,Checkout only selected items
-FM-016,Cart,Group order invite,none,none,none,GAP,Define shared-cart semantics or remove unsupported action,Invite second customer
+FM-016,Cart,Group order invite,POST commerce/group-orders; join; items; close; quote; checkout,GroupOrder/GroupOrderMember/GroupOrderItem,Orders,PARTIAL,Owner-created shared group with invite link, 15/30/60-minute expiry, member carts and single owner COD checkout; pending runtime QA,Invite second customer; close group; verify one order and stock deduction
 FM-017,Cart/Checkout,Voucher selection,POST commerce/quote,Promotion,Promotions,PARTIAL,Public eligible vouchers and actual quote,Apply valid and invalid voucher
 FM-018,Checkout,Address / recipient / phone,POST commerce/checkout,Order,Orders,PARTIAL,Validate fields and save-address option,Reject invalid address; persist valid
 FM-019,Checkout,COD / online payment,POST commerce/checkout,Order.payment,Settings local,PARTIAL,COD only; provider integration required for online,COD succeeds; unsupported method blocked
