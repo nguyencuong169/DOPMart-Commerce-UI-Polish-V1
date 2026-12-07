@@ -86,7 +86,9 @@ export class ComboController {
     const { code, name, desc, items, comboPrice, discountPct, quantityLimit, startDate, endDate, dailyHours, status } = data;
     if(typeof code!=='string'||!code.trim()||typeof name!=='string'||!name.trim())throw new BadRequestException('Invalid combo name or code');
     validateSchedule(data);
-
+    if(desc!==undefined&&(typeof desc!=='string'||desc.length>2000))throw new BadRequestException('Invalid combo description');
+    if(status!==undefined&&!['active','paused'].includes(status))throw new BadRequestException('Invalid combo status');
+    if(discountPct!==undefined&&(!Number.isSafeInteger(discountPct)||discountPct<0||discountPct>100))throw new BadRequestException('Invalid combo discount');
 
     if (!Array.isArray(items) || items.length < 2 || items.length > 100 || items.some(i=>!i || typeof i.productId!=='string' || !Number.isSafeInteger(i.qty) || i.qty<1 || i.qty>99 || (i.discountPct!==undefined&&(!Number.isInteger(i.discountPct)||i.discountPct<0||i.discountPct>100)))) {
       throw new BadRequestException('Combo cần ít nhất 2 sản phẩm');
@@ -154,6 +156,14 @@ export class ComboController {
     if (!existing) throw new NotFoundException('Combo not found');
 
     validateSchedule(data);
+    if(data.name!==undefined&&(typeof data.name!=='string'||!data.name.trim()||data.name.trim().length>200))throw new BadRequestException('Invalid combo name');
+    if(data.desc!==undefined&&(typeof data.desc!=='string'||data.desc.length>2000))throw new BadRequestException('Invalid combo description');
+    if(data.status!==undefined&&!['active','paused'].includes(data.status))throw new BadRequestException('Invalid combo status');
+    if(data.discountPct!==undefined&&(!Number.isSafeInteger(data.discountPct)||data.discountPct<0||data.discountPct>100))throw new BadRequestException('Invalid combo discount');
+    if(data.isActive!==undefined&&typeof data.isActive!=='boolean')throw new BadRequestException('Invalid combo active flag');
+    const effectiveStart=data.startDate!==undefined?(data.startDate?new Date(data.startDate):null):existing.startDate;
+    const effectiveEnd=data.endDate!==undefined?(data.endDate?new Date(data.endDate):null):existing.endDate;
+    if(effectiveStart&&effectiveEnd&&effectiveStart>effectiveEnd)throw new BadRequestException('Invalid combo date range');
     if (data.comboPrice!==undefined && (!Number.isSafeInteger(data.comboPrice)||data.comboPrice<=0||data.comboPrice>2_000_000_000)) throw new BadRequestException('Invalid combo price');
     if (data.items) {
       if (!Array.isArray(data.items) || data.items.length < 2 || data.items.length > 100 || data.items.some(i=>!i || typeof i.productId!=='string' || !Number.isSafeInteger(i.qty) || i.qty<1 || i.qty>99 || (i.discountPct!==undefined&&(!Number.isInteger(i.discountPct)||i.discountPct<0||i.discountPct>100)))) {
@@ -185,7 +195,7 @@ export class ComboController {
     const combo = await this.db.combo.update({
       where: { id },
       data: {
-        name: data.name,
+        name: data.name!==undefined?data.name.trim():undefined,
         desc: data.desc,
         status: data.status,
         comboPrice: data.comboPrice,
