@@ -90,7 +90,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
           required
           autocomplete="new-password" />
       </label>
-      <button :disabled="busy">Tạo tài khoản</button>
+      <button type="submit" class="pos-btn pos-btn--primary" :disabled="busy">Tạo tài khoản</button>
     </form>
   </section>
   <section v-if="!busy && !error" class="panel table-wrap">
@@ -119,7 +119,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
               aria-label="Hoạt động" />
           </td>
           <td>
-            <button :disabled="busy || row.id === staff?.id" @click="save(row)">
+            <button type="button" class="act-btn act-btn--primary" :disabled="busy || row.id === staff?.id" @click="save(row)">
               Lưu
             </button>
           </td>
