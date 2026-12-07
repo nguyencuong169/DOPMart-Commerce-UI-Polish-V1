@@ -483,7 +483,7 @@ onUnmounted(() => {
       </div>
 
       <div class="table-foot-summary">
-        <span>Ca trực POS_01 • Admin: Cường</span>
+        <span>Danh sách đơn hàng theo bộ lọc hiện tại</span>
         <span style="color: var(--neon)">
           TỔNG GIÁ TRỊ ĐƠN CHƯA HỦY:
           <b>{{ filteredTotal().toLocaleString("vi-VN") }}đ</b>
@@ -529,7 +529,7 @@ onUnmounted(() => {
             <div
               style="font-size: 10px; color: #334155; font-weight: 700"
             >
-              QUẦY POS_01 • 128 NGUYỄN TRÃI
+              DOP MART • HÓA ĐƠN ĐIỆN TỬ
             </div>
           </div>
           <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
@@ -598,7 +598,7 @@ onUnmounted(() => {
             <span
               style="font-size: 10px; color: #475569; font-weight: 700"
             >
-              Đã thanh toán &amp; hoàn tất hóa đơn
+              {{ selectedOrder.status === 'completed' ? 'Đơn hàng đã hoàn thành' : selectedOrder.status === 'cancelled' ? 'Đơn hàng đã hủy' : 'Phiếu đơn hàng · Chưa hoàn tất' }}
             </span>
             <span>★ SMALL MONEY - BIG HAPPY ★</span>
           </div>
