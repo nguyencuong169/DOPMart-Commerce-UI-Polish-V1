@@ -92,6 +92,9 @@ const stats = ref<{
   orders: number;
   completedOrders: number;
   completedOrderRevenue: number;
+  completedOrderCogs: number;
+  completedOrderCostComplete: boolean;
+  completedOrderGrossProfitBeforeVoucher: number | null;
   dailyCompletedOrders: { createdAt: string; total: number }[];
 } | null>(null);
 const error = ref("");
@@ -516,7 +519,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           tag: 'CATALOG',
           label: activePeriod === 'today' ? 'Giá trị đơn hoàn thành hôm nay' : activePeriod === 'week' ? 'Giá trị đơn hoàn thành 7 ngày' : 'Giá trị đơn hoàn thành tháng này',
           value: revenueToday === null ? '—' : formatVnd(revenueToday),
-          delta: 'ĐƠN HOÀN THÀNH',
+          delta: stats?.completedOrderCostComplete ? 'LN GỘP TRƯỚC VOUCHER: ' + formatVnd(stats.completedOrderGrossProfitBeforeVoucher ?? 0) : 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN',
           deltaTone: 'sky',
           tone: 'neon',
           hint: 'Chi tiết ›',
