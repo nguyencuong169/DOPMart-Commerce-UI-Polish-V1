@@ -2009,6 +2009,12 @@ tbody tr:hover td {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
+  gap: 14px;
+}
+.pos-products-page > .pos-alert-bar,
+.pos-products-page > .pos-kpis {
+  flex: 0 0 auto;
+  margin: 0;
 }
 .pos-products-page #catalogSection {
   display: flex;
