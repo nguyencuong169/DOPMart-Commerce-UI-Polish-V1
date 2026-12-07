@@ -121,7 +121,7 @@ export class CommerceController {
   const items=await tx.groupOrderItem.findMany({where:{groupId},include:{product:true},orderBy:{productId:'asc'}});
   if(!items.length)throw new ConflictException('Group cart is empty');
   const managed=new Map<string,number>();
-  const lines:{productId:string;quantity:number;unitPrice:number;sourceComboId?:string}[]=[];
+  const lines:{productId:string;quantity:number;unitPrice:number;sourceComboId?:string;unitCostAtSale?:number|null}[]=[];
   const snapshots:{comboId:string;name:string;quantity:number;unitPrice:number}[]=[];
   for(const item of items){
    const comboId=managedComboId(item.productId);
