@@ -604,7 +604,10 @@ function openCreateComboPanel() {
   void router.push({path:'/combos',query:{create:'1'}});
 }
 
+const refreshing = ref(false);
 async function loadPromotions() {
+  if (refreshing.value) return;
+  refreshing.value = true;
   try {
     await catalog.load();
     await catalog.loadCombos();
@@ -612,6 +615,8 @@ async function loadPromotions() {
     showToast(`Tải ${catalog.promotions.length} chương trình KM`, "neon");
   } catch {
     showToast("Không tải được danh sách khuyến mãi", "coral");
+  } finally {
+    refreshing.value = false;
   }
 }
 
@@ -646,9 +651,7 @@ onMounted(() => {
           <span class="m-pill">{{ comboCount }}</span>
         </button>
       </div>
-      <span class="tag-pos tag-pos--sky"
-        >PRO-RATA PRICING // PHÂN BỔ GIẢM GIÁ TỪNG MÓN</span
-      >
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">PRO-RATA PRICING // PHÂN BỔ GIẢM GIÁ TỪNG MÓN</span><button type="button" class="act-btn" @click="loadPromotions" :disabled="refreshing">{{ refreshing ? "Đang tải…" : "↻ Làm mới dữ liệu" }}</button></div>
     </div>
 
     <!-- ALERT BAR -->
