@@ -149,8 +149,8 @@ function printDashboardReceipt() {
 
 function openReport(kpi: string) {
   if (kpi === "Doanh thu") {
-    router.push("/reports");
-    showToast("Báo cáo doanh thu hôm nay", "neon", 1800);
+    router.push("/orders");
+    showToast("Mở danh sách đơn hàng để đối chiếu doanh thu", "neon", 1800);
   } else if (kpi === "Đơn hàng") {
     router.push("/orders");
     showToast("Báo cáo đơn hàng mới", "sky", 1800);
@@ -522,9 +522,9 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           id: 'rev',
           code: 'KPI_01 // REV',
           tag: 'CATALOG',
-          label: activePeriod === 'today' ? 'Giá trị đơn hoàn thành hôm nay' : activePeriod === 'week' ? 'Giá trị đơn hoàn thành 7 ngày' : 'Giá trị đơn hoàn thành tháng này',
+          label: activePeriod === 'today' ? 'Khách thanh toán từ đơn hoàn thành hôm nay' : activePeriod === 'week' ? 'Khách thanh toán từ đơn hoàn thành 7 ngày' : 'Khách thanh toán từ đơn hoàn thành tháng này',
           value: revenueToday === null ? '—' : formatVnd(revenueToday),
-          delta: stats?.completedOrderCostComplete ? 'LN GỘP TRƯỚC VOUCHER: ' + formatVnd(stats.completedOrderGrossProfitBeforeVoucher ?? 0) : 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN',
+          delta: stats?.completedOrderCostComplete ? 'LÃI GỘP HÀNG HÓA TRƯỚC VOUCHER · CHƯA GỒM SHIP: ' + formatVnd(stats.completedOrderGrossProfitBeforeVoucher ?? 0) : 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN',
           deltaTone: 'sky',
           tone: 'neon',
           hint: 'Chi tiết ›',
