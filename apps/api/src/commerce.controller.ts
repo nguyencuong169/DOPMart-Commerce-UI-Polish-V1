@@ -2,7 +2,7 @@ import {Controller,Get,Post,Put,Patch,Delete,Body,Param,Req,Headers,UseGuards,Ba
 import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
 import {digest,randomToken,hashPassword,verifyPassword} from './security';
-import {quote,transition} from './commerce-domain';
+import {quote,transition,groupOwnerCartCleanupIds} from './commerce-domain';
 import {comboOrderLines,comboProduct,comboIsVisible,comboAvailable,managedComboId} from './combo-domain';
 import {ensureComboReference,findCombo} from './combo-offers';
 import type {Prisma} from '@prisma/client';
@@ -258,11 +258,20 @@ export class CommerceController {
    const group=await tx.groupOrder.findUnique({where:{id}});
    if(!group)throw new NotFoundException();
    if(group.ownerId!==customerId)throw new UnauthorizedException();
-   if(group.status==='ORDERED'&&group.orderId){const done=await tx.order.findUnique({where:{id:group.orderId},include:{items:true,combos:true}});if(done)return done;}
+   const clearUnchangedOwnerCartItems=async()=>{
+    const snapshot=group.ownerCartSnapshot;
+    if(!Array.isArray(snapshot)||!snapshot.length)return;
+    const productIds=snapshot.flatMap((entry:any)=>entry&&typeof entry.productId==='string'?[entry.productId]:[]);
+    if(!productIds.length)return;
+    const current=await tx.cartItem.findMany({where:{customerId,productId:{in:[...new Set(productIds)]}},select:{productId:true,quantity:true}});
+    const removable=groupOwnerCartCleanupIds(snapshot,current);
+    if(removable.length)await tx.cartItem.deleteMany({where:{customerId,productId:{in:removable}}});
+   };
+   if(group.status==='ORDERED'&&group.orderId){const done=await tx.order.findUnique({where:{id:group.orderId},include:{items:true,combos:true}});if(done){await clearUnchangedOwnerCartItems();return done;}}
    if(group.status!=='LOCKED')throw new ConflictException('Group must be locked before checkout');
    const checkoutKey='GROUP:'+id+':'+key;
    const existing=await tx.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey}},include:{items:true,combos:true}});
-   if(existing){await tx.groupOrder.update({where:{id},data:{status:'ORDERED',orderId:existing.id}});return existing;}
+   if(existing){await clearUnchangedOwnerCartItems();await tx.groupOrder.update({where:{id},data:{status:'ORDERED',orderId:existing.id}});return existing;}
    const plan=await this.planGroupOrder(tx,id);
    const promotion=b?.code?await tx.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;
    if(b?.code&&!promotion)throw new BadRequestException('Unknown voucher');
@@ -271,6 +280,7 @@ export class CommerceController {
    const order=await tx.order.create({data:{customerId,checkoutKey,address,phone,recipient,payment:'cod',...totals,items:{create:plan.lines},combos:{create:plan.snapshots}},include:{items:true,combos:true}});
    for(const [comboId,quantity] of plan.managed)await tx.combo.update({where:{id:comboId},data:{quantitySold:{increment:quantity}}});
    for(const [productId,quantity] of plan.deductions){const updated=await tx.inventory.updateMany({where:{productId,quantity:{gte:quantity}},data:{quantity:{decrement:quantity}}});if(updated.count!==1)throw new ConflictException('Insufficient stock');await tx.stockMovement.create({data:{productId,delta:-quantity,reason:'GROUP_ORDER:'+id+':'+order.id,staffId:'SYSTEM'}});}
+   await clearUnchangedOwnerCartItems();
    await tx.groupOrder.update({where:{id},data:{status:'ORDERED',orderId:order.id,closedAt:new Date()}});
    return order;
   },{isolationLevel:'Serializable'});}catch(e){const code=(e as {code?:string})?.code;if(code==='P2002'||code==='P2034'){const group=await this.db.groupOrder.findUnique({where:{id}});if(group?.orderId){const order=await this.db.order.findUnique({where:{id:group.orderId},include:{items:true,combos:true}});if(order)return order;}if(code==='P2034')throw new ConflictException('Group changed; retry');}throw e;}
