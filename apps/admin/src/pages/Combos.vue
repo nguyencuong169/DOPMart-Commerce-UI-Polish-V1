@@ -352,7 +352,7 @@ onUnmounted(clearHeaderActions);
 
     <PosRightPanel v-model:is-open="panelOpen" :busy="saving" :title="editing ? 'SỬA COMBO' : selectedCombo?.id ? 'CHI TIẾT COMBO' : 'TẠO COMBO'" tone="amber" width="820px" max-width="96vw">
       <template #body>
-        <form v-if="selectedCombo&&(!selectedCombo.id||editing)" id="combo-create-form" class="combo-create-form" @submit.prevent="saveComboForm">
+        <form v-if="selectedCombo&&(!selectedCombo.id||editing)" id="combo-create-form" class="combo-create-form" @submit.prevent="saveComboForm" :aria-busy="saving">
           <section class="combo-form-section">
             <div class="combo-form-section-head">
               <span class="combo-form-step">01</span>
@@ -364,10 +364,10 @@ onUnmounted(clearHeaderActions);
                 <small v-if="editing">Mã Combo được giữ nguyên sau khi tạo</small>
               </label>
               <label class="combo-form-field" :class="{'combo-form-field--full':!editing}">Tên Combo
-                <input v-model="form.name" required maxlength="200" class="pos-input" placeholder="Nhập tên Combo" />
+                <input v-model="form.name" required maxlength="200" class="pos-input" placeholder="Nhập tên Combo" :disabled="saving" />
               </label>
               <label class="combo-form-field combo-form-field--full">Mô tả
-                <textarea v-model="form.desc" maxlength="500" class="pos-input combo-form-textarea" rows="2" placeholder="Mô tả ngắn về Combo (không bắt buộc)"></textarea>
+                <textarea v-model="form.desc" maxlength="500" class="pos-input combo-form-textarea" rows="2" :disabled="saving" placeholder="Mô tả ngắn về Combo (không bắt buộc)"></textarea>
               </label>
             </div>
           </section>
@@ -380,21 +380,21 @@ onUnmounted(clearHeaderActions);
             <div class="combo-form-items">
               <div v-for="(item,idx) in form.items" :key="idx" class="combo-create-row">
                 <label class="combo-form-field combo-form-product">Sản phẩm {{idx+1}}
-                  <select v-model="item.productId" class="pos-input" :aria-label="'Sản phẩm '+(idx+1)">
+                  <select v-model="item.productId" class="pos-input" :disabled="saving" :aria-label="'Sản phẩm '+(idx+1)">
                     <option value="" disabled>Chọn sản phẩm</option>
                     <option v-for="p in eligible" :key="p.id" :value="p.id" :disabled="form.items.some((i,j)=>j!==idx&&i.productId===p.id)">{{p.name}} · tồn {{p.stock}}</option>
                   </select>
                 </label>
                 <label class="combo-form-field combo-form-qty">Số lượng
-                  <input v-model.number="item.qty" type="number" min="1" max="99" class="pos-input" :aria-label="'Số lượng '+(idx+1)" />
+                  <input v-model.number="item.qty" type="number" min="1" max="99" class="pos-input" :disabled="saving" :aria-label="'Số lượng '+(idx+1)" />
                 </label>
                 <label class="combo-form-field combo-form-discount">Giảm giá (%)
-                  <input v-model.number="item.discountPct" type="number" min="0" max="100" class="pos-input" :aria-label="'Phần trăm giảm '+(idx+1)" />
+                  <input v-model.number="item.discountPct" type="number" min="0" max="100" class="pos-input" :disabled="saving" :aria-label="'Phần trăm giảm '+(idx+1)" />
                 </label>
-                <button type="button" class="combo-remove-item" :aria-label="'Xóa dòng '+(idx+1)" :disabled="form.items.length<=1" @click="form.items.splice(idx,1)">×</button>
+                <button type="button" class="combo-remove-item" :aria-label="'Xóa dòng '+(idx+1)" :disabled="saving || form.items.length<=1" @click="form.items.splice(idx,1)">×</button>
               </div>
             </div>
-            <button type="button" class="combo-add-item" :disabled="form.items.length>=eligible.length" @click="addComponent">+ Thêm sản phẩm thành phần</button>
+            <button type="button" class="combo-add-item" :disabled="saving || form.items.length>=eligible.length" @click="addComponent">+ Thêm sản phẩm thành phần</button>
             <div aria-live="polite"><PosAlertBar :message="stockWarning ? 'Thiếu tồn kho: '+stockWarning+' — nhập kho hoặc giảm số lượng mỗi gói.' : 'Tồn kho dự kiến: '+stockSets+' suất'" :tone="stockWarning?'coral':'neon'" /></div>
             <div class="combo-price-summary">
               <div><span>Giá bán lẻ</span><b>{{money(retail)}}</b></div>
@@ -410,17 +410,17 @@ onUnmounted(clearHeaderActions);
             </div>
             <div class="combo-form-grid">
               <label class="combo-form-field">Giới hạn suất
-                <input v-model.number="form.quantityLimit" required type="number" min="0" class="pos-input" />
+                <input v-model.number="form.quantityLimit" required type="number" min="0" class="pos-input" :disabled="saving" />
                 <small>Nhập 0 nếu không giới hạn số lượng</small>
               </label>
               <label class="combo-form-field">Khung giờ bán (tùy chọn)
-                <input v-model="form.dailyHours" placeholder="08:00 – 17:30" class="pos-input" />
+                <input v-model="form.dailyHours" placeholder="08:00 – 17:30" class="pos-input" :disabled="saving" />
               </label>
               <label class="combo-form-field">Ngày bắt đầu
-                <input v-model="form.startDate" type="date" class="pos-input" />
+                <input v-model="form.startDate" type="date" class="pos-input" :disabled="saving" />
               </label>
               <label class="combo-form-field">Ngày kết thúc
-                <input v-model="form.endDate" type="date" class="pos-input" />
+                <input v-model="form.endDate" type="date" class="pos-input" :disabled="saving" />
               </label>
             </div>
           </section>
@@ -466,9 +466,9 @@ onUnmounted(clearHeaderActions);
         </div>
       </template>
       <template #foot>
-        <button type="button" class="pos-btn" @click="closePanel">Đóng</button>
-        <button v-if="selectedCombo&&(!selectedCombo.id||editing)" type="submit" form="combo-create-form" class="pos-btn pos-btn--neon" :disabled="!!validationMessage||saving||confirmOpen">{{saving?'Đang lưu…':editing?'Lưu thay đổi':availablePreview===0||scheduleWarning?'Lưu cấu hình':'Lưu & mở bán'}}</button>
-        <button v-if="selectedCombo?.id&&!editing" type="button" class="pos-btn pos-btn--neon" @click="openEdit(selectedCombo)">Sửa Combo</button>
+        <PosButton :disabled="saving" @click="closePanel">Đóng</PosButton>
+        <PosButton v-if="selectedCombo&&(!selectedCombo.id||editing)" type="submit" tone="neon" :disabled="!!validationMessage||confirmOpen" :loading="saving" @click="saveComboForm">{{editing?'Lưu thay đổi':availablePreview===0||scheduleWarning?'Lưu cấu hình':'Lưu & mở bán'}}</PosButton>
+        <PosButton v-if="selectedCombo?.id&&!editing" tone="neon" :disabled="saving" @click="openEdit(selectedCombo)">Sửa Combo</PosButton>
       </template>
     </PosRightPanel>
   </div>
