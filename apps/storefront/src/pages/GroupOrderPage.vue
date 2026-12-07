@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";
 import { ArrowLeft, Check, Clock3, Copy, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
@@ -10,8 +10,8 @@ import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
 
 type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;artType:string;unit:string;imageData?:string|null;active:boolean;inventory?:{quantity:number}} };
-type GroupMember = { id:string; customerId:string; isMe?:boolean; customer:{id:string;name:string}; items:GroupItem[] };
-type Group = { id:string; inviteCode:string; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null };
+type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:string|null; customer:{id:string;name:string}; items:GroupItem[] };
+type Group = { id:string; inviteCode:string; revision?:number; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null; checkoutInProgress?:boolean; order?:{id:string;status:string;total:number;subtotal:number;shippingFee:number;merchandiseDiscount:number;shippingDiscount:number}|null };
 type Quote = {subtotal:number;shippingFee:number;discount:number;merchandiseDiscount:number;shippingDiscount:number;total:number};
 const route=useRoute(),router=useRouter();
 const code=computed(()=>String(route.params.code||""));
@@ -27,40 +27,87 @@ const remainingLabel=computed(()=>{const seconds=Math.ceil(remaining.value/1000)
 const isOpen=computed(()=>group.value?.status==="OPEN"&&remaining.value>0);
 const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
 const selectedArtwork=computed(()=>products.find(p=>p.id===selectedProduct.value));
+const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value&&!myMember.value.readyAt);
+const readyCount=computed(()=>group.value?.members?.filter(m=>m.readyAt).length||0);
+const readyConfirm=ref(false);
 const myItems=computed(()=>myMember.value?.items||[]);
 const eligibleProducts=computed(()=>products.filter(p=>(p.inventory?.quantity??0)>0));
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
 const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity,0)||0);
 const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"};
 const statusLabel=computed(()=>statusLabels[group.value?.status||""]||"Không xác định");
-let refreshing=false;
-async function loadGroup(silent=false){
-  if(!code.value||refreshing)return;
-  refreshing=true;
-  if(!group.value)loading.value=true;
-  if(!silent)failure.value="";
-  try{
-    const preview=await customer.request<Group>("/commerce/group-orders/invite/"+encodeURIComponent(code.value));
-    group.value=preview;
-  }catch{
-    if(customer.remote&&!customer.connected.value){void router.push({name:"login",query:{redirect:route.fullPath}});return;}
-    if(!silent)failure.value="Không tải được nhóm. Link có thể không còn hợp lệ hoặc phiên đăng nhập đã hết hạn.";
-  }finally{
-    loading.value=false;
-    refreshing=false;
-  }
+let inFlight:Promise<void>|null=null;
+let disposed=false;
+const realtime=ref(false);
+let streamAbort:AbortController|undefined;
+let retryTimer:number|undefined;
+let heartbeatTimer:number|undefined;
+let lastEvent=0;
+let lastSnapshot=0;
+let retryDelay=1000;
+function stopStream(){
+  streamAbort?.abort();streamAbort=undefined;
+  if(retryTimer!==undefined)clearTimeout(retryTimer);
+  retryTimer=undefined;realtime.value=false;
+}
+function startStream(){
+  stopStream();
+  const id=group.value?.id;
+  if(disposed||!id||!group.value?.isMember||!customer.connected.value)return;
+  const controller=new AbortController();streamAbort=controller;lastEvent=Date.now();
+  void customer.streamGroupEvents(id,controller.signal,kind=>{
+    if(controller.signal.aborted||streamAbort!==controller)return;
+    lastEvent=Date.now();realtime.value=true;retryDelay=1000;
+    if(kind==="sync")void loadGroup(true);
+  }).catch(()=>{}).finally(()=>{
+    if(streamAbort!==controller||disposed)return;
+    realtime.value=false;streamAbort=undefined;
+    void loadGroup(true);
+    retryTimer=window.setTimeout(startStream,retryDelay);
+    retryDelay=Math.min(retryDelay*2,15000);
+  });
+}
+const synchronized=ref(false);
+function acceptSnapshot(next:Group){
+  if(disposed||next.inviteCode!==code.value)return;
+  if(!group.value||next.id!==group.value.id||(next.revision??0)>=(group.value.revision??0))group.value=next;
+}
+const checkoutKey=ref(createId());
+const fulfillmentLabels:Record<string,string>={pending:"Chờ duyệt",confirmed:"Đã xác nhận",shipping:"Đang giao",completed:"Đã giao",cancelled:"Đã hủy"};
+async function loadGroup(silent=false):Promise<void>{
+  if(!code.value||disposed)return;
+  if(inFlight)await inFlight;
+  if(disposed)return;
+  if(inFlight)return loadGroup(silent);
+  const requestedCode=code.value;
+  const task=async()=>{
+    if(!group.value)loading.value=true;
+    if(!silent)failure.value="";
+    try{
+      const preview=await customer.request<Group>("/commerce/group-orders/invite/"+encodeURIComponent(requestedCode));
+      if(requestedCode===code.value&&!disposed){acceptSnapshot(preview);synchronized.value=true;lastSnapshot=Date.now();}
+    }catch{
+      if(requestedCode!==code.value||disposed)return;
+      synchronized.value=false;
+      if(customer.remote&&!customer.connected.value){void router.push({name:"login",query:{redirect:route.fullPath}});return;}
+      if(!silent)failure.value="Không tải được nhóm. Hãy kiểm tra kết nối và thử lại.";
+    }finally{if(requestedCode===code.value)loading.value=false;}
+  };
+  inFlight=task();
+  try{await inFlight;}finally{inFlight=null;}
 }
 async function joinGroup(){
+  if(busy.value||!synchronized.value||!isOpen.value)return;
   busy.value=true;failure.value="";
-  try{group.value=await customer.request<Group>("/commerce/group-orders/join","POST",{inviteCode:code.value});}
+  try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/join","POST",{inviteCode:code.value}));}
   catch{failure.value="Nhóm đã đóng hoặc link mời không còn hợp lệ.";}
   finally{busy.value=false;}
 }
 async function setQuantity(productId:string,quantity:number){
-  if(!group.value||!isOpen.value||busy.value)return;
+  if(!group.value||!canEdit.value||busy.value)return;
   busy.value=true;failure.value="";
-  try{await customer.request("/commerce/group-orders/"+group.value.id+"/items/"+encodeURIComponent(productId),"PUT",{quantity});await loadGroup();}
-  catch{failure.value="Không cập nhật được số lượng. Có thể tồn kho không đủ hoặc nhóm đã chốt.";}
+  try{await customer.request("/commerce/group-orders/"+group.value.id+"/items/"+encodeURIComponent(productId),"PUT",{quantity,expectedQuantity:myItems.value.find(i=>i.productId===productId)?.quantity??0});await loadGroup();}
+  catch{await loadGroup(true);failure.value="Không cập nhật được số lượng. Có thể tồn kho không đủ hoặc nhóm đã chốt.";}
   finally{busy.value=false;}
 }
 async function addSelected(){
@@ -69,17 +116,17 @@ async function addSelected(){
   await setQuantity(selectedProduct.value,current+1);
 }
 async function closeGroup(){
-  if(!group.value?.isOwner||!isOpen.value||busy.value)return;
-  if(!window.confirm("Chốt nhóm sẽ khóa sản phẩm và số lượng của tất cả thành viên. Tiếp tục?"))return;
-  busy.value=true;
-  try{group.value=await customer.request<Group>("/commerce/group-orders/"+group.value.id+"/close","POST",{});await previewQuote();}
-  catch{failure.value="Chưa thể chốt nhóm. Kiểm tra thời hạn và thử lại.";}
+  if(!group.value||!canEdit.value||busy.value)return;
+  if(!readyConfirm.value){readyConfirm.value=true;return;}
+  busy.value=true;failure.value="";
+  try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+group.value.id+"/ready","POST",{}));readyConfirm.value=false;}
+  catch{await loadGroup(true);failure.value="Chưa thể chốt phần của bạn. Hãy kiểm tra tồn kho và trạng thái nhóm trước khi thử lại.";}
   finally{busy.value=false;}
 }
 async function extendGroup(){
-  if(!group.value?.isOwner||!isOpen.value||busy.value)return;
+  if(!group.value?.isOwner||!isOpen.value||busy.value||!synchronized.value)return;
   busy.value=true;
-  try{group.value=await customer.request<Group>("/commerce/group-orders/"+group.value.id+"/extend","POST",{minutes:30});}
+  try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+group.value.id+"/extend","POST",{minutes:30}));}
   catch{failure.value="Không thể gia hạn nhóm.";}
   finally{busy.value=false;}
 }
@@ -97,25 +144,30 @@ async function copyInvite(){
   } catch { failure.value="Hãy sao chép thủ công link mời đang hiển thị bên dưới."; }
 }
 async function previewQuote(){
-  if(!group.value||!group.value.isOwner||group.value.status!=="LOCKED")return;
+  if(!group.value||!group.value.isOwner||group.value.status!=="LOCKED"||busy.value||!synchronized.value||group.value.checkoutInProgress)return;
   busy.value=true;failure.value="";quote.value=null;
   try{quote.value=await customer.request<Quote>("/commerce/group-orders/"+group.value.id+"/quote","POST",{code:voucher.value.trim()||undefined});}
   catch{failure.value="Chưa xác nhận được giá hoặc tồn kho. Kiểm tra sản phẩm trong nhóm.";}
   finally{busy.value=false;}
 }
 async function checkout(){
-  if(!group.value?.isOwner||group.value.status!=="LOCKED"||!quote.value||busy.value)return;
+  if(!group.value?.isOwner||group.value.status!=="LOCKED"||!quote.value||busy.value||group.value.checkoutInProgress||!synchronized.value)return;
   if(!delivery.value.recipient.trim()||delivery.value.recipient.trim().length>200||!/^\+?[0-9\s.-]{8,16}$/.test(delivery.value.phone.trim())||!delivery.value.address.trim()||delivery.value.address.trim().length>500){failure.value="Kiểm tra lại người nhận, số điện thoại (8–16 ký tự) và địa chỉ giao hàng.";return;}
   busy.value=true;failure.value="";
   try{
-    const order=await customer.request<customer.ServerOrder>("/commerce/group-orders/"+group.value.id+"/checkout","POST",{key:createId(),recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",code:voucher.value.trim()||undefined,expectedTotal:quote.value.total});
+    const order=await customer.request<customer.ServerOrder>("/commerce/group-orders/"+group.value.id+"/checkout","POST",{key:checkoutKey.value,recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",code:voucher.value.trim()||undefined,expectedTotal:quote.value.total});
     actions.showToast("Đã đặt đơn nhóm "+order.id,"success");
-    await router.push({name:"orders",query:{order:order.id,created:"1"}});
-  }catch{failure.value="Đơn nhóm chưa được tạo. Giá, tồn kho hoặc mã ưu đãi có thể đã thay đổi. Hãy kiểm tra lại.";}
+    await loadGroup();
+  }catch{await loadGroup(true);if(String(group.value?.status)!=="ORDERED"){quote.value=null;failure.value="Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và tồn kho trước khi thử lại.";}}
   finally{busy.value=false;}
 }
-onMounted(()=>{void loadProducts();void loadGroup();ticker=window.setInterval(()=>{now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible")void loadGroup(true);},2500);});
-onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
+onMounted(()=>{void loadProducts();void loadGroup();ticker=window.setInterval(()=>{now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
+function refreshVisible(){if(document.visibilityState==="visible"){void loadGroup(true);if(!realtime.value)startStream();}}
+watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
+onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
+watch(code,()=>{stopStream();group.value=null;quote.value=null;readyConfirm.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
+onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);});
+onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>
 
 <template>
@@ -125,28 +177,29 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
         <RouterLink to="/cart" class="purchase-text-link"><ArrowLeft :size="17"/> Quay lại giỏ hàng</RouterLink>
         <span class="group-order-kicker"><UsersRound :size="16"/> DOP MART · ĐẶT NHÓM</span>
         <h1>{{ group?.name || "Đơn hàng nhóm" }}</h1>
-        <p>Cùng chọn món trong một nhóm. Chủ nhóm là người chốt và thanh toán toàn bộ đơn.</p>
+        <p>Cùng chọn món trong một nhóm. Mỗi thành viên chốt phần của mình. Chủ nhóm đặt toàn bộ đơn.</p>
       </header>
       <section v-if="loading" class="purchase-panel group-order-panel">Đang tải thông tin nhóm…</section>
-      <section v-else-if="failure&&!group" class="purchase-panel group-order-panel" role="alert">{{ failure }} <button class="purchase-btn purchase-btn-outline" @click="loadGroup">Thử lại</button></section>
+      <section v-else-if="failure&&!group" class="purchase-panel group-order-panel" role="alert">{{ failure }} <button class="purchase-btn purchase-btn-outline" @click="loadGroup()">Thử lại</button></section>
       <template v-else-if="group">
         <section class="purchase-panel group-order-status">
           <div><span class="group-order-state" :data-status="group.status">{{ statusLabel }}</span><p><Clock3 :size="16"/> {{ group.status==="OPEN" ? "Còn thời gian tham gia" : "Thời hạn nhóm" }}: <strong>{{ group.status==="OPEN" ? remainingLabel : new Date(group.expiresAt).toLocaleString("vi-VN") }}</strong></p></div>
           <div class="group-order-actions">
+            <span v-if="!synchronized" role="status">Mất đồng bộ · đang kết nối lại</span>
             <button class="purchase-btn purchase-btn-outline" @click="copyInvite"><Copy :size="16"/> Sao chép link mời</button>
-            <button v-if="group.isOwner&&isOpen" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="extendGroup">Gia hạn 30 phút</button>
-            <button v-if="group.isOwner&&isOpen" class="purchase-btn purchase-btn-primary" :disabled="busy||!group.items?.length" @click="closeGroup"><LockKeyhole :size="16"/> Chốt nhóm</button>
+            <button v-if="group.isOwner&&isOpen" class="purchase-btn purchase-btn-outline" :disabled="busy||!synchronized" @click="extendGroup">Gia hạn 30 phút</button>
+            <button v-if="canEdit" class="purchase-btn purchase-btn-primary" :disabled="busy" @click="closeGroup"><LockKeyhole :size="16"/> Chốt phần của tôi</button>
           </div>
         </section>
-        <div class="group-invite-link"><label for="group-invite-url">Link mời tham gia nhóm</label><input id="group-invite-url" ref="inviteInput" :value="inviteLink" readonly class="checkout-input" @focus="inviteInput?.select()"/></div>
+        <section v-if="readyConfirm&&canEdit" class="purchase-panel group-order-panel" role="group" aria-label="Xác nhận chốt món"><p>Hãy đảm bảo những người được mời đã tham gia nhóm. Sau khi chốt, bạn không thể sửa món. Khi mọi thành viên đã chốt, nhóm sẽ khóa và không nhận thêm người.</p><div class="group-order-actions"><button class="purchase-btn purchase-btn-outline" :disabled="busy" @click="readyConfirm=false">Quay lại</button><button class="purchase-btn purchase-btn-primary" :disabled="busy" @click="closeGroup">Xác nhận chốt</button></div></section><div class="group-invite-link"><label for="group-invite-url">Link mời tham gia nhóm</label><input id="group-invite-url" ref="inviteInput" :value="inviteLink" readonly class="checkout-input" @focus="inviteInput?.select()"/></div>
         <section v-if="!group.isMember" class="purchase-panel group-order-join">
           <h2>{{ group.owner?.name || "Chủ nhóm" }} mời bạn tham gia</h2>
           <p>Tham gia để chọn sản phẩm. Bạn chỉ chỉnh sửa được phần sản phẩm của mình.</p>
-          <button class="purchase-btn purchase-btn-primary" :disabled="busy||group.status!=='OPEN'" @click="joinGroup">Tham gia nhóm</button>
+          <button class="purchase-btn purchase-btn-primary" :disabled="busy||!synchronized||!isOpen" @click="joinGroup">Tham gia nhóm</button>
         </section>
         <template v-else>
-          <section class="purchase-panel group-order-panel" v-if="isOpen">
-            <div class="purchase-panel-heading"><h2><Plus :size="19"/> Thêm sản phẩm của bạn</h2><p>Nhóm sẽ khóa khi chủ nhóm chốt hoặc hết thời hạn.</p></div>
+          <section class="purchase-panel group-order-panel" v-if="canEdit">
+            <div class="purchase-panel-heading"><h2><Plus :size="19"/> Thêm sản phẩm của bạn</h2><p>Nhóm khóa khi tất cả thành viên chốt.</p></div>
             <div class="group-order-add-row">
               <div v-if="selectedArtwork" class="group-order-photo"><ProductArtworkImage :product="selectedArtwork"/></div>
               <select v-model="selectedProduct" class="checkout-select"><option value="">Chọn sản phẩm</option><option v-for="p in eligibleProducts" :key="p.id" :value="p.id">{{ p.name }} · {{ formatMoney(p.price) }}</option></select>
@@ -154,32 +207,32 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
             </div>
           </section>
           <section class="purchase-panel group-order-panel">
-            <div class="purchase-panel-heading"><h2><UsersRound :size="20"/> Giỏ hàng nhóm</h2><p>{{ group.members?.length||0 }} thành viên · {{ groupQuantity }} sản phẩm · tự cập nhật khoảng 2–3 giây</p></div>
+            <div class="purchase-panel-heading"><h2><UsersRound :size="20"/> Giỏ hàng nhóm</h2><p>{{ readyCount }}/{{ group.members?.length||0 }} đã chốt · {{ groupQuantity }} sản phẩm · {{ realtime ? "Đồng bộ trực tiếp" : "Đồng bộ định kỳ" }}</p></div>
             <div v-for="member in group.members" :key="member.id" class="group-order-member">
-              <div class="group-order-member-head"><div class="group-member-identity"><span class="group-member-avatar" aria-hidden="true">{{ member.customer.name.slice(0,1).toUpperCase() }}</span><strong>{{ member.customer.name }} <span v-if="member.customerId===group.ownerId" class="group-role">Chủ nhóm</span><span v-if="member.isMe" class="group-role group-role-me">Bạn</span></strong></div><small>{{ formatMoney(member.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0)) }}</small></div>
+              <div class="group-order-member-head"><div class="group-member-identity"><span class="group-member-avatar" aria-hidden="true">{{ member.customer.name.slice(0,1).toUpperCase() }}</span><strong>{{ member.customer.name }} <span v-if="member.customerId===group.ownerId" class="group-role">Chủ nhóm</span><span v-if="member.isMe" class="group-role group-role-me">Bạn</span><span class="group-role">{{ member.readyAt ? "Đã chốt" : "Đang chọn" }}</span></strong></div><small>{{ formatMoney(member.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0)) }}</small></div>
               <div v-if="member.items.length" class="group-order-lines">
                 <div v-for="item in member.items" :key="item.id" class="group-order-line">
                   <div class="group-item-identity"><div class="group-order-photo"><ProductArtworkImage :product="item.product"/></div><div class="group-item-copy"><strong>{{ item.product.name }}</strong><small>{{ formatMoney(item.product.price) }} · SL {{ item.quantity }}</small></div></div>
-                  <div><strong>{{ formatMoney(item.quantity*item.product.price) }}</strong><template v-if="isOpen&&member.isMe"><button type="button" :aria-label="'Giảm số lượng '+item.product.name" @click="setQuantity(item.productId,item.quantity-1)" :disabled="busy">−</button><button type="button" :aria-label="'Tăng số lượng '+item.product.name" @click="setQuantity(item.productId,item.quantity+1)" :disabled="busy">+</button></template></div>
+                  <div><strong>{{ formatMoney(item.quantity*item.product.price) }}</strong><template v-if="canEdit&&member.isMe"><button type="button" :aria-label="'Giảm số lượng '+item.product.name" @click="setQuantity(item.productId,item.quantity-1)" :disabled="busy">−</button><button type="button" :aria-label="'Tăng số lượng '+item.product.name" @click="setQuantity(item.productId,item.quantity+1)" :disabled="busy">+</button></template></div>
                 </div>
               </div>
               <p v-else class="purchase-note">Chưa chọn sản phẩm.</p>
             </div>
-            <div class="group-order-total"><span>Tổng đơn nhóm</span><strong>{{ formatMoney(groupTotal) }}</strong></div>
+            <div class="group-order-total"><span>Tổng đơn nhóm</span><strong>{{ formatMoney(group.order?.subtotal??groupTotal) }}</strong></div>
           </section>
-          <section v-if="group.isOwner&&group.status==='LOCKED'" class="purchase-panel group-order-panel">
+          <section v-if="!group.isOwner&&group.status==='LOCKED'" class="purchase-panel group-order-panel" role="status"><h2>Giỏ hàng đã khóa</h2><p>{{ group.checkoutInProgress ? "Chủ nhóm đang gửi đơn hàng. Vui lòng chờ kết quả." : "Đang chờ chủ nhóm hoàn tất đặt hàng." }}</p></section><section v-if="group.isOwner&&group.status==='LOCKED'" class="purchase-panel group-order-panel">
             <div class="purchase-panel-heading"><h2><ShoppingBag :size="20"/> Xác nhận và thanh toán</h2><p>Chủ nhóm kiểm tra tổng tiền, nhập thông tin giao hàng và đặt một đơn duy nhất.</p></div>
             <div class="group-order-checkout">
               <label>Mã ưu đãi<input v-model="voucher" @input="quote=null" class="checkout-input" maxlength="50" placeholder="Không bắt buộc"/></label>
-              <button class="purchase-btn purchase-btn-outline" :disabled="busy" @click="previewQuote">Kiểm tra tổng tiền</button>
+              <button class="purchase-btn purchase-btn-outline" :disabled="busy||!synchronized||group.checkoutInProgress" @click="previewQuote">Kiểm tra tổng tiền</button>
               <div v-if="quote" class="group-order-total group-order-quote-breakdown"><div class="group-order-quote-lines"><div><span>Tạm tính</span><strong>{{ formatMoney(quote.subtotal) }}</strong></div><div><span>Phí giao hàng</span><strong>{{ formatMoney(quote.shippingFee) }}</strong></div><div v-if="quote.merchandiseDiscount>0"><span>Ưu đãi sản phẩm</span><strong>-{{ formatMoney(quote.merchandiseDiscount) }}</strong></div><div v-if="quote.shippingDiscount>0"><span>Ưu đãi vận chuyển</span><strong>-{{ formatMoney(quote.shippingDiscount) }}</strong></div></div><div class="group-order-quote-final"><span>Tổng thanh toán (COD)</span><strong>{{ formatMoney(quote.total) }}</strong></div></div>
               <label>Người nhận<input v-model="delivery.recipient" class="checkout-input" maxlength="200"/></label>
               <label>Số điện thoại<input v-model="delivery.phone" class="checkout-input" maxlength="30" inputmode="tel"/></label>
               <label>Địa chỉ giao hàng<textarea v-model="delivery.address" class="checkout-input" rows="3" maxlength="500"></textarea></label>
-              <button class="purchase-btn purchase-btn-primary" :disabled="busy||!quote" @click="checkout"><Check :size="17"/> Xác nhận đặt và thanh toán toàn bộ</button>
+              <button class="purchase-btn purchase-btn-primary" :disabled="busy||!quote||group.checkoutInProgress||!synchronized" @click="checkout"><Check :size="17"/> {{ group.checkoutInProgress || busy ? "Đang xử lý…" : "Xác nhận đặt hàng (COD)" }}</button>
             </div>
           </section>
-          <section v-if="group.status==='ORDERED'" class="purchase-panel group-order-panel" role="status"><h2>Đơn nhóm đã được đặt thành công</h2><p>Mã đơn: {{ group.orderId }}</p><RouterLink to="/orders" class="purchase-text-link">Xem đơn hàng</RouterLink></section>
+          <section v-if="group.status==='ORDERED'" class="purchase-panel group-order-panel" role="status"><h2>Đơn nhóm đã được đặt thành công</h2><p>Mã đơn: {{ group.orderId }}</p><template v-if="group.order"><p>Trạng thái: {{ fulfillmentLabels[group.order.status] || group.order.status }}</p><div class="group-order-quote-lines"><div><span>Tạm tính</span><strong>{{ formatMoney(group.order.subtotal) }}</strong></div><div><span>Phí giao hàng</span><strong>{{ formatMoney(group.order.shippingFee) }}</strong></div><div v-if="group.order.merchandiseDiscount"><span>Ưu đãi sản phẩm</span><strong>-{{ formatMoney(group.order.merchandiseDiscount) }}</strong></div><div v-if="group.order.shippingDiscount"><span>Ưu đãi vận chuyển</span><strong>-{{ formatMoney(group.order.shippingDiscount) }}</strong></div></div><div class="group-order-total"><span>Tổng thanh toán COD</span><strong>{{ formatMoney(group.order.total) }}</strong></div></template><RouterLink v-if="group.isOwner" to="/orders" class="purchase-text-link">Xem đơn hàng</RouterLink></section>
           <section v-if="group.status==='EXPIRED'" class="purchase-panel group-order-panel"><h2>Nhóm đã hết thời gian</h2><p>Nhóm đã tự khóa, không tự động tạo đơn. Liên hệ chủ nhóm để tạo phiên mới.</p></section>
         </template>
       </template>

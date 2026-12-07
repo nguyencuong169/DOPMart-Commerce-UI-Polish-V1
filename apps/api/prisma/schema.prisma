@@ -273,6 +273,7 @@ model GroupOrder {
   ownerId String
   owner Customer @relation("GroupOrderOwner", fields:[ownerId], references:[id])
   status String @default("OPEN")
+  revision Int @default(1)
   ownerCartSnapshot Json?
   expiresAt DateTime
   createdAt DateTime @default(now())
@@ -290,6 +291,7 @@ model GroupOrderMember {
   groupId String
   customerId String
   joinedAt DateTime @default(now())
+  readyAt DateTime?
   group GroupOrder @relation(fields:[groupId], references:[id], onDelete:Cascade)
   customer Customer @relation(fields:[customerId], references:[id], onDelete:Cascade)
   items GroupOrderItem[]

@@ -1,0 +1,83 @@
+name: Group order QA
+on:
+  push:
+    branches: [feature/group-order-realtime]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: qa
+          POSTGRES_PASSWORD: qa
+          POSTGRES_DB: dopmart_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://qa:qa@localhost:5432/dopmart_qa
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm ci 2>&1 | tee qa-logs/install.log
+      - name: Prisma validate
+        working-directory: apps/api
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npx prisma validate 2>&1 | tee qa-logs/prisma-validate.log
+      - name: Prisma generate
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm run db:generate 2>&1 | tee qa-logs/prisma-generate.log
+      - name: Apply migrations to disposable database
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm run db:deploy 2>&1 | tee qa-logs/migration.log
+      - name: Workspace typecheck
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm run typecheck 2>&1 | tee qa-logs/typecheck.log
+      - name: Workspace unit tests
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm test 2>&1 | tee qa-logs/tests.log
+      - name: Workspace build
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm run build 2>&1 | tee qa-logs/build.log
+      - name: Storefront color contract
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm run lint:colors -- "$(git merge-base origin/master HEAD)" HEAD 2>&1 | tee qa-logs/colors.log
+
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: group-order-qa-logs
+          path: '**/qa-logs/*.log'
+          if-no-files-found: warn
