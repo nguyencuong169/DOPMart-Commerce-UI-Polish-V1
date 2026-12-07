@@ -93,7 +93,7 @@ onUnmounted(() => {
     <div class="page-nav">
       <button
         type="button"
-        class="btn-row mono"
+        class="act-btn"
         :disabled="props.currentPage <= 1"
         @click="goPrev"
       >
@@ -102,7 +102,7 @@ onUnmounted(() => {
       <span class="mono">Trang {{ props.currentPage }} / {{ props.totalPages }}</span>
       <button
         type="button"
-        class="btn-row mono"
+        class="act-btn"
         :disabled="props.currentPage >= props.totalPages"
         @click="goNext"
       >
