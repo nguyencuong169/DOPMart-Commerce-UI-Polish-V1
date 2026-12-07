@@ -162,3 +162,8 @@ Before marking work complete:
 - Managed combos are offers over physical product SKUs, never independent inventory balances. Checkout and group checkout must aggregate component demand across standalone items and every selected combo before any stock deduction.
 - A combo order stores component OrderItems and an OrderCombo snapshot. Cancellation restores the stored component quantities and combo sold quota exactly once, independent of later combo edits.
 - Legacy `/combos` and admin `/admin/combos` write endpoints must enforce equivalent validation for status, discount, dates, names, and item composition; partial date updates must preserve a valid effective date range.
+
+### Combo SKU revenue allocation and gross profit
+- When every combo component has an explicit discount percentage, allocate the persisted combo sale price across components in proportion to their discounted component totals; otherwise allocate by retail component totals. Use exact integer arithmetic and assign the final rounding remainder to the last component so saved OrderItem line totals equal the combo price exactly.
+- The combo admin preview and checkout OrderItems must use the same allocation rule. Updating a combo price while explicit component discounts are stored must preserve the exact sum of those discounted component totals; reject inconsistent edits.
+- `unitCostAtSale` is captured from each component SKU at checkout and is the cost basis for completed-order gross-profit reporting; combo edits and later product price changes must not rewrite historical order line amounts.
