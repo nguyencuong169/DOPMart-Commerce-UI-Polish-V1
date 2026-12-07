@@ -60,7 +60,7 @@ function int(v: unknown, min = 0, max = 100000000) {
     throw new BadRequestException("Invalid number");
   return v;
 }
-function weightedAverageCost(oldQuantity: number, oldCost: number, addedQuantity: number, addedCostTotal: bigint, totalQuantity: number) {
+function weightedAverageCost(oldQuantity: number, oldCost: number, addedCostTotal: bigint, totalQuantity: number) {
   const numerator = BigInt(oldQuantity) * BigInt(oldCost) + addedCostTotal;
   return Number((numerator + BigInt(totalQuantity) / 2n) / BigInt(totalQuantity));
 }
@@ -1292,7 +1292,6 @@ export class CommerceAdminController {
                   0,
                   0,
                   returnedCostTotal,
-                  returnedCostTotal,
                   returnedQuantity,
                 );
                 await tx.product.update({
@@ -1303,8 +1302,7 @@ export class CommerceAdminController {
                 const nextCost = weightedAverageCost(
                   current.quantity,
                   current.product.costPrice,
-                  returnedQuantity,
-                  returnedCostTotal,
+                  BigInt(returnedCostTotal),
                   nextQuantity,
                 );
                 await tx.product.update({
