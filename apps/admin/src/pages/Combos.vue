@@ -647,9 +647,19 @@ onUnmounted(clearHeaderActions);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   padding-top: 8px;
   border-top: 1px dashed var(--line-crisp);
+}
+.m-order-foot > span {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.m-order-foot > .act-btn {
+  flex: 1 1 calc(50% - 8px);
+  min-width: 0;
+  justify-content: center;
 }
 .receipt-ticket {
   padding: 16px 18px;
