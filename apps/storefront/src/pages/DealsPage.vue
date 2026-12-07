@@ -249,7 +249,7 @@ function pick(id: string) {
     <!-- 4. 'Ưu đãi theo danh mục' Category Cards -->
     <section
       id="deals-category-sec"
-      class="section-block"
+      class="section-block commerce-categories"
       aria-labelledby="deals-category-heading"
     >
       <div class="container">
@@ -260,38 +260,21 @@ function pick(id: string) {
           @action="pick('all')"
         />
 
-        <div class="cat-deals-grid" id="deals-category-grid">
+        <div class="category-row" id="deals-category-grid">
           <button
             v-for="card in categoryCards"
             :key="card.id"
             type="button"
-            class="cat-deal-card"
-            :class="card.tone"
+            class="cat-card"
+            :data-category="card.id"
             :aria-pressed="dealsState.category === card.id"
             @click="pick(card.id)"
           >
-            <div class="cat-deal-content">
-              <div class="cat-deal-badge">
-                {{
-                  card.maxDiscount
-                    ? "Giảm đến " + card.maxDiscount + "%"
-                    : "Khám phá"
-                }}
-              </div>
-              <div class="cat-deal-title">{{ card.title }}</div>
-            </div>
-            <div class="cat-deal-art">
-              <img
-                :src="makeProductThumbnailUrl(card.art)"
-                alt=""
-                class="category-offer-image"
-                width="320"
-                height="240"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-            <span class="cat-deal-arrow" aria-hidden="true">→</span>
+            <span class="cat-art">
+              <img :src="makeProductThumbnailUrl(card.art)" alt="" width="84" height="72" loading="lazy" decoding="async"/>
+            </span>
+            <span class="cat-label">{{card.title}}</span>
+            <span class="category-offer-caption">{{card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'}}</span>
           </button>
         </div>
       </div>
@@ -335,3 +318,8 @@ function pick(id: string) {
     </section>
   </section>
 </template>
+
+<style scoped>
+.category-offer-caption{font-size:12px;color:var(--commerce-action);line-height:1.3;text-align:center}
+.cat-card[aria-pressed="true"]{outline:2px solid var(--commerce-action);outline-offset:-2px}
+</style>
