@@ -241,6 +241,23 @@ const periodOrders = computed(() =>
   }),
 );
 
+async function refreshDashboard() {
+  if (loading.value) return;
+  loading.value = true;
+  error.value = "";
+  try {
+    await Promise.all([
+      loadDashboardStats(),
+      catalog.load().then(() => { catalogLoaded.value = true; }),
+      adminRequest<RealOrder[]>("/orders").then((orders) => { realOrders.value = orders; }),
+    ]);
+  } catch {
+    error.value = "Không thể làm mới đầy đủ dữ liệu tổng quan. Vui lòng thử lại.";
+  } finally {
+    loading.value = false;
+  }
+}
+
 // Provide header actions for AdminShell
 provideHeaderActions([
   {
@@ -248,6 +265,12 @@ provideHeaderActions([
     periods: periods.map((p) => ({ label: periodLabels.value[p], value: p })),
     activeValue: activePeriod.value,
     onChange: setPeriod,
+  },
+  {
+    type: "button",
+    label: "↻ Làm mới",
+    variant: "filter",
+    onClick: refreshDashboard,
   },
   {
     type: "button",
