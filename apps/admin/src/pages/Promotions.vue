@@ -43,8 +43,6 @@ type PromoView = {
   firstOrderOnly: boolean;
   startDate: string;
   endDate: string;
-  used: number;
-  quota: number;
   savedToday: number;
   enabled: boolean;
   status: string;
@@ -249,8 +247,6 @@ function mapPromotion(p: Promotion): PromoView {
     firstOrderOnly: false,
     startDate: fmtDate(p.startsAt),
     endDate: fmtDate(p.endsAt),
-    used: 0,
-    quota: 0,
     savedToday: 0,
     enabled: p.active,
     status,
@@ -409,14 +405,12 @@ const pagedVouchers = computed(() => {
   const list = filteredVouchers.value;
   const start = (currentPage.value - 1) * pageSize.value;
   return list.slice(start, start + pageSize.value).map((p) => {
-    const pct = Math.min(100, Math.round((p.used / Math.max(1, p.quota)) * 100));
-    const barColor = pct >= 85 ? "var(--amber)" : "var(--neon)";
     const condParts: string[] = [];
     if (p.firstOrderOnly) condParts.push("Đơn đầu thành viên mới");
     if (p.minQty > 1) condParts.push(`SL ≥ ${p.minQty}`);
     if (p.minOrder > 0) condParts.push(`Đơn ≥ ${formatVnd(p.minOrder)}`);
     const conditionText = condParts.length ? condParts.join(" • ") : "Không giới hạn đơn tối thiểu";
-    return { ...p, pct, barColor, conditionText };
+    return { ...p, conditionText };
   });
 });
 
@@ -557,7 +551,7 @@ function openPromoCoupon(code: string) {
           <div class="r80-meta-row"><span>Mã voucher:</span><b>${p.code} (${p.occasion})</b></div>
           <div class="r80-meta-row"><span>Bắt đầu:</span><b>${p.startDate}</b></div>
           <div class="r80-meta-row"><span>Kết thúc:</span><b>${p.endDate}</b></div>
-          <div class="r80-meta-row"><span>Lượt đã dùng:</span><b>${p.used}/${p.quota}</b></div>
+          <div class="r80-meta-row"><span>Lượt đã dùng:</span><b>Chưa ghi nhận trên hệ thống</b></div>
         </div>
         <div class="r80-item">
           <span>${p.name}<br><small style="color:#475569;">${p.scope}</small></span>
@@ -871,18 +865,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                 <div style="color: var(--text-dim);">E: {{ p.endDate }}</div>
               </td>
               <td>
-                <div class="quota-wrap">
-                  <div class="quota-top">
-                    <span>{{ p.used }} / {{ p.quota }}</span>
-                    <span>{{ p.pct }}%</span>
-                  </div>
-                  <div class="quota-meter">
-                    <div
-                      class="quota-fill"
-                      :style="{ width: p.pct + '%', background: p.barColor }"
-                    />
-                  </div>
-                </div>
+                <span class="text-dim">Chưa ghi nhận</span>
               </td>
               <td style="white-space: nowrap;">
                 <PosStatusTag
@@ -961,7 +944,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
               style="font-size: var(--fs-2xs); color: var(--text-dim); margin-top: 3px;"
             >
               {{ p.startDate }} → {{ p.endDate }}
-              ({{ p.used }} / {{ p.quota }} • {{ p.pct }}%)
+              (Lượt sử dụng: chưa ghi nhận)
             </div>
           </div>
           <div class="m-promo-foot" @click.stop>
