@@ -22,6 +22,14 @@ export function comboIsVisible(c:ComboOffer,now=new Date()){
   new Set(c.items.map(i=>i.productId)).size===c.items.length&&
   c.items.every(i=>i.product.active&&i.product.category!=='combo'&&Number.isSafeInteger(i.qty)&&i.qty>0&&Number.isSafeInteger(i.product.price)&&i.product.price>=0);
 }
+export function comboAvailabilityReason(c:ComboOffer,now=new Date()){
+ if(!c.isActive||c.status!=='active')return 'paused';
+ if((c.startDate&&c.startDate>now)||(c.endDate&&c.endDate<now)||!withinDailyHours(c.dailyHours,now))return 'scheduled';
+ if(!comboIsVisible(c,now))return 'invalid';
+ if(c.quantityLimit>0&&c.quantitySold>=c.quantityLimit)return 'limit';
+ if(c.items.some(i=>(i.product.inventory?.quantity??0)<i.qty))return 'stock';
+ return 'available';
+}
 export function comboAvailable(c:ComboOffer,now=new Date(),cap=99){
  if(!comboIsVisible(c,now))return 0;
  return Math.max(0,Math.min(cap,c.quantityLimit>0?c.quantityLimit-c.quantitySold:cap,...c.items.map(i=>Math.floor((i.product.inventory?.quantity??0)/i.qty))));
