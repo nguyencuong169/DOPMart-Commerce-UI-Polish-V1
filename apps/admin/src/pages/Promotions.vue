@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { watchEffect } from "vue";
-import { ref, reactive, onMounted, computed } from "vue";
+import { ref, reactive, onMounted, computed, inject, type Ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAdmin } from "../store";
 import { money } from "../domain";
@@ -93,7 +93,7 @@ const router = useRouter();
 const catalog = useAdmin();
 const { showToast } = useToast();
 
-const searchQuery = ref<string>("");
+const searchQuery = inject<Ref<string>>("adminHeaderSearch", ref(""));
 const categoryFilter = ref<string>("all");
 const statusFilter = ref<string>("all");
 const promoModule = ref<"vouchers" | "combos">("vouchers");
