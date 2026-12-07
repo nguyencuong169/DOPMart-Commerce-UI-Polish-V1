@@ -29,19 +29,29 @@ const loaded = ref(false);
 const filterStatus = ref<'all' | 'active' | 'scheduled' | 'paused'>('all');
 const searchQuery = ref('');
 const panelOpen = ref(false);
+const editing = ref(false);
 const selectedCombo = ref<Combo | null>(null);
 const saving=ref(false), formError=ref('');
-const form=ref({code:'',name:'',quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[] as {productId:string;qty:number;discountPct:number}[]});
+const form=ref({code:'',name:'',desc:'',quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[] as {productId:string;qty:number;discountPct:number}[]});
 const eligible=computed(()=>s.products.filter(p=>p.active&&p.category!=='combo'));
 const retail=computed(()=>form.value.items.reduce((n,i)=>n+(eligible.value.find(p=>p.id===i.productId)?.price??0)*i.qty,0));
 const comboTotal=computed(()=>form.value.items.reduce((n,i)=>{const p=eligible.value.find(p=>p.id===i.productId);return n+Math.round((p?.price??0)*i.qty*(100-i.discountPct)/100);},0));
 const valid=computed(()=>!!form.value.code.trim()&&!!form.value.name.trim()&&Number.isSafeInteger(comboTotal.value)&&comboTotal.value>0&&Number.isSafeInteger(form.value.quantityLimit)&&form.value.quantityLimit>=0&&(!form.value.startDate||!form.value.endDate||form.value.startDate<=form.value.endDate)&&(!form.value.dailyHours||/^([01]\d|2[0-3]):[0-5]\d\s*[-–]\s*([01]\d|2[0-3]):[0-5]\d$/.test(form.value.dailyHours))&&form.value.items.length>=2&&new Set(form.value.items.map(i=>i.productId)).size===form.value.items.length&&form.value.items.every(i=>eligible.value.some(p=>p.id===i.productId)&&Number.isSafeInteger(i.qty)&&i.qty>=1&&i.qty<=99&&Number.isInteger(i.discountPct)&&i.discountPct>=0&&i.discountPct<=100));
 function addComponent(){const p=eligible.value.find(p=>!form.value.items.some(i=>i.productId===p.id));if(p)form.value.items.push({productId:p.id,qty:1,discountPct:0});}
-async function createCombo(){
+async function saveComboForm(){
  if(!valid.value||saving.value)return;
  saving.value=true;formError.value='';
- try{await s.saveCombo({...form.value,comboPrice:comboTotal.value,code:form.value.code.trim().toUpperCase(),name:form.value.name.trim(),startDate:form.value.startDate?form.value.startDate+'T00:00:00+07:00':undefined,endDate:form.value.endDate?form.value.endDate+'T23:59:59+07:00':undefined,dailyHours:form.value.dailyHours||undefined,status:'active'});closePanel();showToast('Đã tạo combo','neon');}
- catch(e){formError.value=String(e);showToast('Không lưu được combo','coral');}
+ const payload={...form.value,comboPrice:comboTotal.value,code:form.value.code.trim().toUpperCase(),name:form.value.name.trim(),desc:form.value.desc.trim(),startDate:form.value.startDate?form.value.startDate+'T00:00:00+07:00':'',endDate:form.value.endDate?form.value.endDate+'T23:59:59+07:00':'',dailyHours:form.value.dailyHours.trim()};
+ try{
+   if(editing.value&&selectedCombo.value?.id){
+     await s.updateCombo(selectedCombo.value.id,{name:payload.name,desc:payload.desc,comboPrice:payload.comboPrice,quantityLimit:payload.quantityLimit,startDate:payload.startDate,endDate:payload.endDate,dailyHours:payload.dailyHours,items:payload.items});
+     showToast('Đã cập nhật combo','neon');
+   }else{
+     await s.saveCombo({...payload,startDate:payload.startDate||undefined,endDate:payload.endDate||undefined,dailyHours:payload.dailyHours||undefined,status:'active'});
+     showToast('Đã tạo combo','neon');
+   }
+   closePanel();
+ }catch(e){formError.value=String(e);showToast('Không lưu được combo','coral');}
  finally{saving.value=false;}
 }
 
@@ -101,15 +111,39 @@ function formatTimeRange(c: Combo): string {
   return parts.length ? parts.join(' ') : '—';
 }
 
+function dateInput(value?: string) {
+  if(!value)return '';
+  const d=new Date(value);
+  if(!Number.isFinite(d.getTime()))return '';
+  return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
 function openDetail(c: Combo | null) {
   selectedCombo.value = c ?? emptyCombo;
-  if(!selectedCombo.value.id){form.value={code:'',name:'',quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[]};formError.value='';addComponent();addComponent();}
+  editing.value=false;
+  if(!selectedCombo.value.id){form.value={code:'',name:'',desc:'',quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[]};formError.value='';addComponent();addComponent();}
   panelOpen.value = true;
+}
+function openEdit(c: Combo) {
+  selectedCombo.value=c;
+  editing.value=true;
+  formError.value='';
+  form.value={
+    code:c.code,
+    name:c.name,
+    desc:c.desc??'',
+    quantityLimit:c.quantityLimit??0,
+    startDate:dateInput(c.startDate),
+    endDate:dateInput(c.endDate),
+    dailyHours:c.dailyHours??'',
+    items:(c.items??[]).map(i=>({productId:i.productId,qty:i.qty,discountPct:i.discountPct??0})),
+  };
+  panelOpen.value=true;
 }
 
 function closePanel() {
   panelOpen.value = false;
   selectedCombo.value = null;
+  editing.value = false;
 }
 
 async function toggleCombo(c: Combo) {
@@ -224,6 +258,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
               <td>
                 <div class="act-group">
                   <button type="button" class="act-btn act-btn--go" @click="openDetail(c)">Xem chi tiết</button>
+                  <button type="button" class="act-btn" @click="openEdit(c)">Sửa</button>
                   <button type="button" class="act-btn" @click="toggleCombo(c)">{{ c.isActive&&c.status!=='paused' ? 'Tắt bán' : 'Mở bán' }}</button>
                   <button type="button" class="act-btn act-btn--coral" @click="removeCombo(c)">Xoá</button>
                 </div>
@@ -255,7 +290,8 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
           <div style="font-size:var(--fs-xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).length }} SKU • {{ money(c.comboPrice) }}</div>
           <div class="m-order-foot">
             <span class="mono" style="font-weight:800;color:var(--neon);">{{ c.availableSets }} suất • tiết kiệm {{ money(c.totalDiscount ?? 0) }} / gói</span>
-            <button type="button" class="act-btn act-btn--go" @click="openDetail(c)">Ứng dụng</button>
+            <button type="button" class="act-btn act-btn--go" @click="openDetail(c)">Chi tiết</button>
+            <button type="button" class="act-btn" @click="openEdit(c)">Sửa</button>
           </div>
         </div>
       </div>
@@ -266,11 +302,13 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
       </div>
     </section>
 
-    <PosRightPanel v-model:is-open="panelOpen"  :title="selectedCombo?.id ? 'CHI TIẾT COMBO' : 'TẠO COMBO'" tone="amber" width="460px">
+    <PosRightPanel v-model:is-open="panelOpen"  :title="editing ? 'SỬA COMBO' : selectedCombo?.id ? 'CHI TIẾT COMBO' : 'TẠO COMBO'" tone="amber" width="460px">
       <template #body>
-        <form v-if="selectedCombo&&!selectedCombo.id" id="combo-create-form" class="combo-create-form" @submit.prevent="createCombo">
+        <form v-if="selectedCombo&&(!selectedCombo.id||editing)" id="combo-create-form" class="combo-create-form" @submit.prevent="saveComboForm">
+          <label>Mã combo<input :value="form.code" readonly class="pos-input" /></label>
           <label>Mã combo<input v-model="form.code" required maxlength="80" class="pos-input" /></label>
           <label>Tên combo<input v-model="form.name" required maxlength="200" class="pos-input" /></label>
+          <label>Mô tả<input v-model="form.desc" maxlength="500" class="pos-input" /></label>
           <div class="pos-modal-kv"><span>Giá combo sau giảm</span><b class="mono">{{ money(comboTotal) }}</b></div>
           <label>Giới hạn suất (0 = không giới hạn)<input v-model.number="form.quantityLimit" required type="number" min="0" class="pos-input" /></label>
           <label>Bắt đầu (không bắt buộc)<input v-model="form.startDate" type="date" class="pos-input" /></label>
@@ -330,7 +368,8 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
       </template>
       <template #foot>
         <button type="button" class="pos-btn" @click="closePanel">Đóng</button>
-        <button v-if="selectedCombo&&!selectedCombo.id" type="submit" form="combo-create-form" class="pos-btn pos-btn--neon" :disabled="!valid||saving">{{saving?'Đang lưu…':'Lưu & mở bán'}}</button>
+        <button v-if="selectedCombo&&(!selectedCombo.id||editing)" type="submit" form="combo-create-form" class="pos-btn pos-btn--neon" :disabled="!valid||saving">{{saving?'Đang lưu…':editing?'Lưu thay đổi':'Lưu & mở bán'}}</button>
+        <button v-if="selectedCombo?.id&&!editing" type="button" class="pos-btn pos-btn--neon" @click="openEdit(selectedCombo)">Sửa Combo</button>
       </template>
     </PosRightPanel>
   </div>
