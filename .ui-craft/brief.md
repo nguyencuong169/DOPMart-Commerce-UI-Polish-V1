@@ -37,3 +37,44 @@ Quản trị viên ca trực / thu ngân trưởng vận hành trực tiếp t�
 - Ordinary header buttons follow `.pos-btn` from `products/dop_mart_design_system_products.html`; primary actions follow `.pos-btn--primary`. Chips are reserved for actual filter choices.
 - Period selectors follow `.pos-period-group`, `.pos-period-btn` and `.active` from `customer/customer.html`: one dashed container, mono labels, neon selected state. Use Hôm nay / 7 ngày / Tháng này and preserve existing filtering logic. Do not add date filters to screens without meaningful date data.
 - At narrow widths allow wrapping and 44px touch targets; never clip search or actions. Verify loading/disabled states and avoid duplicate page-level controls.
+
+## Mandatory engineering contract — Admin (2026-12-07)
+
+These rules apply to every new feature, bug fix, refactor, UI change and business-logic change affecting Admin, including related API, database and shared code. MUST read this document before implementation. MUST NOT introduce a divergent design or behavior silently. Explicit product requirements take precedence; document approved exceptions here.
+
+### 1. Source of truth and reuse
+- Inspect the current AdminShell, existing common components under `apps/admin/src/components/common`, shared styles/tokens, and the corresponding HTML template under `apps/admin/design-system` before editing.
+- HTML templates define visual intent; existing common components define reusable implementation and interaction contracts. If they conflict, reconcile in the shared layer after checking affected screens; do not copy CSS into each page.
+- Preserve existing POS visual language, typography, spacing, borders, icon sizes, semantic colors and responsive breakpoints. No arbitrary hex colors, new fonts, duplicate components or page-specific overrides without a documented reason.
+- Use existing semantic tokens: primary/neon for main actions and success where appropriate, amber for warnings/pending, coral for destructive/error, sky for informational states, neutral/ghost for secondary actions. Match actual template/component variants; do not invent variant names.
+
+### 2. Confirmation dialogs and feedback
+- MUST reuse `PosModalSheet.vue` and the existing logout confirmation in `AdminShell.vue` as the canonical interaction and visual reference. Inspect actual props, slots, emits, focus and stacking behavior before integration.
+- NEVER use native `window.confirm`, `window.alert`, `window.prompt` or custom duplicate confirmation markup for Admin actions.
+- Confirm destructive or irreversible actions (delete/archive, cancel, sensitive state transitions, bulk mutations) with clear Vietnamese title, consequence, cancel and confirm actions. Use existing destructive tone where supported.
+- Cancel, close, Escape and backdrop dismissal must not mutate data. Confirmation runs once; prevent double submissions, keep pending state visible, report API errors, and only show success after the server confirms. Restore focus after closing.
+- Reuse existing toast, error, skeleton, empty-state and loading components. Do not replace a useful inline validation message with a generic toast.
+
+### 3. Buttons, forms and layout
+- Reuse `PosActGroup`, existing `.pos-btn` variants, `PosSelect`, common modal/form controls and shared tokens as applicable. Match the Combos form for input height, padding, border, focus, disabled/read-only and error styling; verify against the corresponding HTML.
+- Page actions belong in AdminShell via `provideHeaderActions`; row actions remain in rows, form actions in form footers. Primary create/save, secondary cancel/reset and destructive delete must be visually distinct and consistent.
+- Use existing period control style and Vietnamese labels; only add filters with meaningful data. Keep Dashboard recent orders as latest 10 by creation time, no status tabs; link to Orders for full management.
+- One outer gutter owner (AdminShell). Tables and long lists scroll inside their cards; headers remain visible where appropriate. No clipped content or unintended document horizontal scroll. On mobile use existing card/bottom-sheet patterns, wrap actions, and maintain at least 44px touch targets.
+- Use actual product artwork with fallback, accessible labels, keyboard focus, and adequate contrast. Never encode status solely by color.
+
+### 4. Business logic and data integrity
+- Trace UI -> store -> API -> database before changing behavior. Preserve API contracts, permissions, validation, transaction boundaries, audit history and existing workflows unless explicitly changing them.
+- Remote mode uses server data as source of truth; do not silently substitute mock data. Keep loading, empty, failure and success distinct.
+- Create/edit/delete must have explicit modes and correct IDs; create starts clean, edit loads selected record, cancel discards draft. Soft archive must not erase history. Inventory adjustments must use audited stock movements; initial stock and target must be validated, and progress/KPI/filter calculations must share the same definition.
+- Validate both client and server; protect against duplicate submission, stale responses and race conditions. Persist changes and refresh affected views only after successful mutation. Do not report success for failed API requests.
+- Any schema change requires a committed migration, regenerated client and migration verification on disposable data. Never reset production data.
+- Deployment URLs must derive from configured environment or actual browser origin as appropriate; no hardcoded localhost in user-facing production links.
+
+### 5. Mandatory acceptance gate
+Before marking work complete:
+1. Read this file and relevant HTML/common component implementations; inspect latest target branch.
+2. Review diff for unrelated changes, broken template expressions, imports, types, event handlers, duplicate CSS and regressions.
+3. Run affected workspace typecheck/build and relevant unit/integration tests using actual package scripts. For UI changes verify desktop, tablet and mobile (including 375px), keyboard/focus, scroll, loading, empty, error, success, and confirmation cancel/confirm. For CRUD verify create/edit/archive and reload; for API/schema changes verify migration and authorization.
+4. Record test commands/results, files changed, assumptions, migration/deploy needs and known limitations in handoff. If a test cannot run, explicitly mark it NOT RUN and explain why; never claim visual/runtime verification based on source review alone.
+5. Do not merge or deploy an unverified change as production-ready. If explicitly asked to commit unverified work, disclose blockers and remaining checks.
+6. Update this document when an approved shared pattern or business invariant changes; keep relevant design-system Markdown in sync. Do not weaken the rules to make a change pass.
