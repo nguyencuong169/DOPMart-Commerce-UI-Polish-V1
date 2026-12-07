@@ -354,22 +354,22 @@ function onCsvFile(event:Event){
    if(lines.length<2)throw new Error('File CSV không có dữ liệu');
    const headers=parseCsvLine(lines[0]).map(x=>x.toLocaleLowerCase('vi-VN'));
    const col=(...names:string[])=>headers.findIndex(h=>names.includes(h));
-   const idx={id:col('id','sku','mã sku'),name:col('name','tên sản phẩm'),category:col('category','danh mục'),price:col('price','giá bán'),unit:col('unit','đơn vị'),stock:col('stock','tồn kho'),target:col('target','định mức tồn'),brand:col('brand','thương hiệu'),origin:col('origin','xuất xứ'),desc:col('desc','description','mô tả')};
+   const idx={id:col('id','sku','mã sku'),name:col('name','tên sản phẩm'),category:col('category','danh mục'),price:col('price','giá bán'),unit:col('unit','đơn vị'),target:col('target','định mức tồn'),brand:col('brand','thương hiệu'),origin:col('origin','xuất xứ'),desc:col('desc','description','mô tả')};
    if(idx.id<0||idx.name<0||idx.category<0||idx.price<0)throw new Error('Thiếu cột bắt buộc: id, name, category, price');
    const seen=new Set<string>();
    csvPreview.value=lines.slice(1).map((line,i)=>{
     const v=parseCsvLine(line),get=(k:keyof typeof idx)=>idx[k]>=0?(v[idx[k]]??''):'';
-    const id=get('id'),name=get('name'),category=get('category'),price=Number(get('price')),stock=get('stock')===''?0:Number(get('stock')),target=get('target')===''?10:Number(get('target'));
+    const id=get('id'),name=get('name'),category=get('category'),price=Number(get('price')),target=get('target')===''?10:Number(get('target'));
     const errors:string[]=[],warnings:string[]=[];
     if(!id||!name||!category)errors.push('Thiếu ID/SKU, tên hoặc danh mục');
     if(!Number.isSafeInteger(price)||price<0)errors.push('Giá bán không hợp lệ');
-    if(!Number.isSafeInteger(stock)||stock<0||!Number.isSafeInteger(target)||target<1)errors.push('Tồn kho/định mức không hợp lệ');
+    if(!Number.isSafeInteger(target)||target<1)errors.push('Định mức tồn không hợp lệ');
     if(!catalog.categories.some(c=>c.name===category))errors.push('Danh mục không tồn tại');
     if(seen.has(id))errors.push('SKU bị lặp trong file');seen.add(id);
     const existing=catalog.products.find(p=>p.id===id);
     const sameName=catalog.products.find(p=>normalizeName(p.name)===normalizeName(name)&&p.id!==id);
     if(sameName)warnings.push('Tên trùng sản phẩm '+sameName.id);
-    const product:AdminProduct={id,name,category,price,stock,target,selling:existing?.selling??true,sku:id,active:existing?.active??true,unit:get('unit'),brand:get('brand'),origin:get('origin'),desc:get('desc')};
+    const product:AdminProduct={id,name,category,price,stock:existing?.stock??0,target,selling:existing?.selling??true,sku:id,active:existing?.active??true,unit:get('unit'),brand:get('brand'),origin:get('origin'),desc:get('desc')};
     return {row:i+2,product,errors,warnings,action:existing?'update':'create'} as ImportRow;
    });
   }catch(e){error.value=e instanceof Error?e.message:'Không đọc được CSV';}
@@ -794,7 +794,7 @@ onMounted(async () => {
     <section class="csv-import-panel" role="dialog" aria-modal="true" aria-labelledby="csvImportTitle">
       <header class="csv-import-head"><div><h2 id="csvImportTitle">IMPORT SẢN PHẨM HÀNG LOẠT</h2><p>CSV UTF-8 · Cột bắt buộc: id, name, category, price</p></div><button type="button" class="act-btn" @click="closeCsvModal">Đóng ✕</button></header>
       <div class="csv-import-tools">
-        <a class="act-btn" href="data:text/csv;charset=utf-8,%EF%BB%BFid%2Cname%2Ccategory%2Cprice%2Cunit%2Cstock%2Ctarget%2Cbrand%2Corigin%2Cdesc%0ASKU-001%2CNuoc%20suoi%20500ml%2CDo%20uong%2C5000%2Cchai%2C0%2C10%2CBrand%2CViet%20Nam%2CMo%20ta" download="dop-products-template.csv">Tải CSV mẫu</a>
+        <a class="act-btn" href="data:text/csv;charset=utf-8,%EF%BB%BFid%2Cname%2Ccategory%2Cprice%2Cunit%2Ctarget%2Cbrand%2Corigin%2Cdesc%0ASKU-001%2CNuoc%20suoi%20500ml%2CDo%20uong%2C5000%2Cchai%2C0%2C10%2CBrand%2CViet%20Nam%2CMo%20ta" download="dop-products-template.csv">Tải CSV mẫu</a>
         <label class="act-btn act-btn--go">Chọn file CSV<input type="file" accept=".csv,text/csv" hidden @change="onCsvFile" /></label>
         <span v-if="csvFile" class="csv-file-name">{{csvFile.name}}</span>
       </div>
