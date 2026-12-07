@@ -130,3 +130,10 @@ Before marking work complete:
 ### Promotion data integrity and KPI accuracy (2026-12-07)
 - KPI cards must use the domain metric they claim to represent. Do not substitute inventory counts/value for promotion revenue, combo counts, or realized discount totals. If reliable transaction aggregates are unavailable, show truthful counts from persisted promotion/combo records instead of estimating financial values.
 - Keep API values separate from display formatting. Date strings formatted for locale display must never be sent back in mutation payloads; status toggles and edits should use the persisted ISO timestamps from the source record.
+
+
+### Cost accounting and stock receipt concurrency (2026-12-07)
+- Combo margin must use the product's persisted average cost only when `costKnown=true`. Never substitute retail price for cost; if any component cost is unknown, show margin as unavailable rather than a fabricated estimate.
+- Stock receipt confirmation updates both inventory quantity and weighted-average cost. Serialize confirmations so concurrent receipts cannot overwrite one another; on a serialization conflict, ask the operator to refresh and retry.
+- Do not display voucher usage, quota progress, realized savings, or other financial aggregates unless the backend persists enough transaction data to calculate them. Use an explicit “not recorded” state instead of placeholder zeroes or mixed-unit totals.
+- Admin combo availability counts must use the server-resolved availability reason (date range, daily hours, stock and quantity limit), not only the persisted `status` / `isActive` flags.
