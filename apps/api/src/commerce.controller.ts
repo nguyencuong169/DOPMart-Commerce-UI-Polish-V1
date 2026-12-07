@@ -2,7 +2,7 @@ import {Controller,Get,Post,Put,Patch,Delete,Body,Param,Req,Headers,UseGuards,Ba
 import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
 import {digest,randomToken,hashPassword,verifyPassword} from './security';
-import {quote,transition,groupOwnerCartCleanupIds,groupIsOpen,groupCanEditOwnItems,groupCanCheckout} from './commerce-domain';
+import {quote,transition,groupOwnerCartCleanupPlan,groupIsOpen,groupCanEditOwnItems,groupCanCheckout} from './commerce-domain';
 import {comboOrderLines,comboProduct,comboIsVisible,comboAvailable,managedComboId} from './combo-domain';
 import {ensureComboReference,findCombo} from './combo-offers';
 import type {Prisma} from '@prisma/client';
@@ -170,7 +170,7 @@ export class CommerceController {
     }
    }
    if(initial.length)await tx.groupOrderItem.createMany({data:initial.map(i=>({groupId:row.id,memberId:member.id,...i}))});
-   const ownerCartSnapshot=initial.flatMap(i=>{const original=cart.find(item=>item.productId===i.productId);return original?[{productId:i.productId,quantity:original.quantity}]:[];});
+   const ownerCartSnapshot=initial.flatMap(i=>{const original=cart.find(item=>item.productId===i.productId);return original?[{productId:i.productId,quantity:original.quantity,copiedQuantity:i.quantity}]:[];});
    if(ownerCartSnapshot.length)await tx.groupOrder.update({where:{id:row.id},data:{ownerCartSnapshot}});
    return row;
   });
@@ -265,9 +265,16 @@ export class CommerceController {
     if(!Array.isArray(snapshot)||!snapshot.length)return;
     const productIds=snapshot.flatMap((entry:any)=>entry&&typeof entry.productId==='string'?[entry.productId]:[]);
     if(!productIds.length)return;
-    const current=await tx.cartItem.findMany({where:{customerId,productId:{in:[...new Set(productIds)]}},select:{productId:true,quantity:true}});
-    const removable=groupOwnerCartCleanupIds(snapshot,current);
-    if(removable.length)await tx.cartItem.deleteMany({where:{customerId,productId:{in:removable}}});
+    const [current,ownerMember]=await Promise.all([
+     tx.cartItem.findMany({where:{customerId,productId:{in:[...new Set(productIds)]}},select:{productId:true,quantity:true}}),
+     tx.groupOrderMember.findUnique({where:{groupId_customerId:{groupId:id,customerId}},include:{items:{select:{productId:true,quantity:true}}}}),
+    ]);
+    const changes=groupOwnerCartCleanupPlan(snapshot,current,ownerMember?.items??[]);
+    for(const change of changes){
+     const where={customerId_productId:{customerId,productId:change.productId}};
+     if(change.remainingQuantity===0)await tx.cartItem.deleteMany({where:{customerId,productId:change.productId}});
+     else await tx.cartItem.updateMany({where:{customerId,productId:change.productId},data:{quantity:change.remainingQuantity}});
+    }
    };
    if(group.status==='ORDERED'&&group.orderId){const done=await tx.order.findUnique({where:{id:group.orderId},include:{items:true,combos:true}});if(done){await clearUnchangedOwnerCartItems();return done;}}
    if(!groupCanCheckout(group.status,group.ownerId===customerId))throw new ConflictException('Group must be locked before checkout');
