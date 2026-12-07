@@ -27,3 +27,23 @@
  .storefront-content .group-order-actions > button{flex-basis:100%}
  .storefront-content .checkout25-voucher > *{flex-basis:100%}
 }
+
+/* Shared interaction palette. Existing commerce tokens are authoritative. */
+.storefront-layout :is(.purchase-page,.commerce-login,.commerce27-state,.commerce-home,.deals-view) :is(.purchase-btn-primary,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary):not(:disabled):not([aria-busy=true]):not(.commerce233-confirmed) {
+ background:var(--commerce-action);border-color:var(--commerce-action);color:var(--commerce-paper);
+}
+@media(hover:hover){
+ .storefront-layout :is(.purchase-page,.commerce-login,.commerce27-state,.commerce-home,.deals-view) :is(.purchase-btn-primary,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary):not(:disabled):not([aria-busy=true]):not(.commerce233-confirmed):hover {
+ background:var(--commerce-action-hover);border-color:var(--commerce-action-hover);color:var(--commerce-paper);
+ }
+ .storefront-layout .purchase-page .purchase-btn-outline:not(:disabled):hover{background:var(--commerce-action-soft);color:var(--commerce-action);border-color:var(--commerce-action)}
+}
+.storefront-layout :is(.purchase-page,.commerce-login,.commerce27-state,.commerce-home,.deals-view) :is(.purchase-btn-primary,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary):not(:disabled):not([aria-busy=true]):not(.commerce233-confirmed):active{
+ background:var(--commerce-action-hover);border-color:var(--commerce-action-hover);color:var(--commerce-paper);
+}
+.storefront-layout :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary,.cart-add-btn):disabled{
+ background:var(--commerce-disabled-bg);color:var(--commerce-disabled-ink);border-color:var(--commerce-line);opacity:1;
+}
+.storefront-layout :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary,.cart-add-btn,.wish-btn):focus-visible{
+ outline:2px solid var(--commerce-focus);outline-offset:2px;
+}
