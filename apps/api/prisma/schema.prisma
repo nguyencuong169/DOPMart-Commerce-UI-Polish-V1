@@ -39,6 +39,7 @@ model Product {
   movements StockMovement[]
   receiptItems StockReceiptItem[]
   wishlist WishlistItem[]
+  groupItems GroupOrderItem[]
   comboItems ComboItem[]
   @@index([category, active])
 }
@@ -59,6 +60,8 @@ model Customer {
   orders Order[]
   addresses CustomerAddress[]
   wishlist WishlistItem[]
+  ownedGroupOrders GroupOrder[] @relation("GroupOrderOwner")
+  groupMemberships GroupOrderMember[]
 }
 model Staff {
   id String @id @default(cuid())
@@ -249,4 +252,48 @@ model OrderCombo {
   combo Combo @relation(fields: [comboId], references: [id])
   @@id([orderId, comboId])
   @@index([comboId])
+}
+
+
+model GroupOrder {
+  id String @id @default(cuid())
+  inviteCode String @unique
+  name String
+  ownerId String
+  owner Customer @relation("GroupOrderOwner", fields:[ownerId], references:[id])
+  status String @default("OPEN")
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  closedAt DateTime?
+  orderId String? @unique
+  order Order? @relation(fields:[orderId], references:[id])
+  members GroupOrderMember[]
+  items GroupOrderItem[]
+  @@index([ownerId, createdAt])
+  @@index([status, expiresAt])
+}
+
+model GroupOrderMember {
+  id String @id @default(cuid())
+  groupId String
+  customerId String
+  joinedAt DateTime @default(now())
+  group GroupOrder @relation(fields:[groupId], references:[id], onDelete:Cascade)
+  customer Customer @relation(fields:[customerId], references:[id], onDelete:Cascade)
+  items GroupOrderItem[]
+  @@unique([groupId, customerId])
+  @@index([customerId, joinedAt])
+}
+
+model GroupOrderItem {
+  id String @id @default(cuid())
+  groupId String
+  memberId String
+  productId String
+  quantity Int
+  group GroupOrder @relation(fields:[groupId], references:[id], onDelete:Cascade)
+  member GroupOrderMember @relation(fields:[memberId], references:[id], onDelete:Cascade)
+  product Product @relation(fields:[productId], references:[id])
+  @@unique([memberId, productId])
+  @@index([groupId, productId])
 }
