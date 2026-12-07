@@ -79,10 +79,11 @@ export function makeProductSvgDataUrl(artType: string): string {
 }
 
 /** Legacy catalog art codes are not always accurate. Resolve known mismatches without changing inventory. */
-export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'artType'> | null): string {
+export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'artType' | 'imageData'> | null): string {
   if (!product) return NO_PRODUCT_ARTWORK;
-  const name = product.name.toLowerCase();
-  const unit = product.unit.toLowerCase();
+  if (product.imageData && /^data:image\/(jpeg|png|webp);base64,/.test(product.imageData)) return product.imageData;
+  const name = (product.name || '').toLowerCase();
+  const unit = (product.unit || '').toLowerCase();
   // Legacy API fixtures reuse Coca-Cola and Choco Pie art codes for other brands.
   // Resolve these exact retail sizes from the product name/unit before using the code.
   const label = name + ' ' + unit;
@@ -107,7 +108,7 @@ export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'art
 export function compactProductArtwork(source:string):string {
   return THUMBNAILS.get(source)??source;
 }
-export function getProductThumbnail(product?:Pick<Product,'name'|'unit'|'artType'>|null):string {
+export function getProductThumbnail(product?:Pick<Product,'name'|'unit'|'artType'|'imageData'>|null):string {
   return compactProductArtwork(getProductArtwork(product));
 }
 export function makeProductThumbnailUrl(artType:string):string {
