@@ -8,6 +8,7 @@ const props = withDefaults(defineProps<{
   width?: string;
   maxWidth?: string;
   tone?: TicketTone;
+  busy?: boolean;
 }>(), {
   isOpen: false,
   title: 'CHI TIẾT',
@@ -21,7 +22,7 @@ const panel = ref<HTMLElement | null>(null);
 let previousFocus: HTMLElement | null = null;
 
 function close() {
-  emit('update:isOpen', false);
+  if (!props.busy) emit('update:isOpen', false);
 }
 
 function handleKeydown(event: KeyboardEvent) {
@@ -83,7 +84,7 @@ onUnmounted(() => previousFocus?.focus());
     >
       <div class="pos-panel-head">
         <h3 id="pos-right-panel-title" class="pos-panel-head-title">{{ title }}</h3>
-        <button type="button" class="pos-close-x mono" @click="close" aria-label="Đóng">✕</button>
+        <button type="button" class="pos-close-x mono" :disabled="busy" @click="close" aria-label="Đóng">✕</button>
       </div>
       <div class="pos-panel-body"><slot name="body" /></div>
       <div class="pos-panel-foot"><slot name="foot" /></div>
@@ -134,6 +135,8 @@ onUnmounted(() => previousFocus?.focus());
   flex-shrink: 0;
 }
 .pos-panel-head-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--fs-lg);
@@ -144,6 +147,7 @@ onUnmounted(() => previousFocus?.focus());
 .pos-drawer--coral .pos-panel-head-title { color: var(--coral); }
 .pos-drawer--sky .pos-panel-head-title { color: var(--sky); }
 .pos-close-x {
+  flex-shrink: 0;
   width: 36px;
   min-height: 36px;
   border-radius: 7px;
