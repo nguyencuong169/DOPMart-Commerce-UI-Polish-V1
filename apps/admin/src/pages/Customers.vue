@@ -185,11 +185,6 @@ async function addOrders(customer: Customer, n: number) {
 
 provideHeaderActions([
   {
-    type: "button",
-    label: "Làm mới",
-    variant: "filter",
-    onClick: load,
-  },
   {
     type: "button",
     label: "+ Thêm khách",
