@@ -108,6 +108,9 @@ Before marking work complete:
 - Destructive or irreversible decisions still use `useConfirmDialog` + `PosModalSheet`; do not promote drawer footer buttons into a second confirmation pattern.
 
 ### Admin shared component polish (2026-12-08)
+- CRUD forms must reject blank/whitespace-only required values and show field/form feedback without silently substituting demo customer data. Disable editable controls and close actions during pending saves; use `PosButton` loading/disabled states for primary form actions.
+- Promotion numeric fields must distinguish a deliberate `0` from an empty or invalid value. Validate safe integers and business bounds before submitting; never use truthy fallback (`||`) for numeric form values.
+
 - Form controls share one Admin contract in `legacy-override.css`: 40px desktop / 44px mobile minimum height, consistent border/radius/padding, visible focus ring, explicit invalid, disabled and read-only states, and reduced-motion handling. Keep login/auth styles isolated from the Admin workspace.
 - `PosSelect` supports `id`, `name`, `required`, `disabled` and `invalid` props with matching accessible attributes; use it for shared select UI rather than adding page-specific select chrome.
 
