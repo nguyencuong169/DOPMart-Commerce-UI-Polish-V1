@@ -108,7 +108,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
       <label>Tiêu đề<input v-model="draft.title" :disabled="busy" required maxlength="200" /></label>
       <label>
         Ảnh nội bộ
-        <input v-model="draft.image" :disabled="busy" required maxlength="500" placeholder="/assets/banners/home.webp" />
+        <input v-model="draft.image" :disabled="busy" @input="previewError = ''" required maxlength="500" placeholder="/assets/banners/home.webp" />
       </label>
       <label>Liên kết nội bộ<input v-model="draft.href" :disabled="busy" maxlength="500" placeholder="/products" /></label>
       <label>
