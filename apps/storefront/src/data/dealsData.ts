@@ -10,7 +10,7 @@ import {PRODUCTS} from "./mockData";
         { id: 'drinks', title: 'Đồ uống', discount: '20%', prefix: 'Giảm đến', tone: 'rose', art: 'coca' },
         { id: 'snacks', title: 'Snack', discount: '30%', prefix: 'Giảm đến', tone: 'gold', art: 'lays' },
         { id: 'noodles', title: 'Mì & Ăn liền', discount: '25%', prefix: 'Giảm đến', tone: 'lilac', art: 'haohao' },
-        { id: 'candy', title: 'Bánh kẹo', discount: '20%', prefix: 'Giảm đến', tone: 'mint', art: 'chocopie' },
+        { id: 'candy', title: 'Bánh kẹo', discount: '20%', prefix: 'Giảm đến', tone: 'mint', art: 'danisa-200' },
         { id: 'combo', title: 'Combo', discount: '30%', prefix: 'Siêu tiết kiệm đến', tone: 'sky', art: 'combo' }
       ];
 
