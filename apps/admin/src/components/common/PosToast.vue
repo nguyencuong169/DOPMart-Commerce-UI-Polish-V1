@@ -1,26 +1,11 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
-
-const toastState = ref<{ text: string; tone: string } | null>(null);
-let timer: ReturnType<typeof setTimeout> | null = null;
-
-onMounted(() => {
-  // Check for initial toast state if any
-});
-
-function showToast(text: string, tone: string = 'neon', durationMs = 2200) {
-  toastState.value = { text, tone };
-  if (timer) clearTimeout(timer);
-  timer = setTimeout(() => {
-    toastState.value = null;
-  }, durationMs);
-}
-
-defineExpose({ showToast });
+import { useToast } from '../../composables/useToast';
+const {toastState,showToast}=useToast();
+defineExpose({showToast});
 </script>
 
 <template>
-  <div v-if="toastState" class="pos-toast mono" :class="{ show: toastState }">
+  <div v-if="toastState" class="pos-toast mono" :class="['show', 'tone-'+(toastState.tone || 'neon')]" :role="toastState.tone==='coral'?'alert':'status'">
     <span v-if="toastState.tone === 'neon'" class="toast-check">✓</span>
     {{ toastState.text }}
   </div>
@@ -59,4 +44,9 @@ defineExpose({ showToast });
   transform: translateY(0);
   opacity: 1;
 }
+.pos-toast{max-width:calc(100vw - 40px);box-sizing:border-box;overflow-wrap:anywhere}
+.pos-toast.tone-coral{color:var(--coral);border-color:var(--coral)}
+.pos-toast.tone-amber{color:var(--amber);border-color:var(--amber)}
+.pos-toast.tone-sky{color:var(--sky);border-color:var(--sky)}
+@media(max-width:600px){.pos-toast{left:14px;right:14px;max-width:none;bottom:calc(68px + env(safe-area-inset-bottom))}}
 </style>
