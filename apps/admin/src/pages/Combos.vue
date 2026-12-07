@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { inPeriod, type PeriodKey } from '../composables/periodFilter';
-import QuickPeriod from '../components/common/QuickPeriod.vue';
-
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
+import { provideHeaderActions } from '../composables/useHeaderActions';
 import { useRoute } from 'vue-router';
 import { useAdmin } from '../store';
 import { money } from '../domain';
@@ -30,7 +29,8 @@ const comboSavings = computed(() => combos.value.reduce((n, c) => n + Math.max(0
 
 const loaded = ref(false);
 const filterStatus = ref<'all' | 'active' | 'scheduled' | 'paused'>('all');
-const searchQuery = ref('');
+const headerSearch = inject<Ref<string>>('adminHeaderSearch', ref(''));
+const { setActions: setHeaderActions, clearActions: clearHeaderActions } = provideHeaderActions();
 const quickPeriod = ref<PeriodKey>('month');
 
 const panelOpen = ref(false);
@@ -63,8 +63,9 @@ async function saveComboForm(){
 const filteredCombos = computed(() => {
   return combos.value.filter((c) => {
     if (!inPeriod(c.createdAt,quickPeriod.value)) return false;
-    if (searchQuery.value) {
-      const q = searchQuery.value.toLowerCase();
+    const query = headerSearch.value.trim().toLowerCase();
+    if (query) {
+      const q = query;
       if (!c.code?.toLowerCase().includes(q) && !c.name?.toLowerCase().includes(q)) return false;
     }
     if (filterStatus.value === 'active' && (!c.isActive||c.status!=='active')) return false;
@@ -99,15 +100,49 @@ const emptyCombo: Combo = {
   availableSets: 0,
 };
 
+const refreshing = ref(false);
 async function load() {
+  if (refreshing.value) return;
+  refreshing.value = true;
   try {
-    await Promise.all([s.loadCombos(),s.load()]);
+    await Promise.all([s.loadCombos(), s.load()]);
   } catch {
     // comboError already set by store
   } finally {
     loaded.value = true;
+    refreshing.value = false;
   }
 }
+
+function syncHeaderActions() {
+  setHeaderActions([
+    {
+      type: 'period-group',
+      label: 'Khoảng thời gian',
+      periods: [
+        { label: 'Hôm nay', value: 'today' },
+        { label: '7 ngày', value: 'week' },
+        { label: 'Tháng này', value: 'month' },
+      ],
+      activeValue: quickPeriod.value,
+      onChange: (value) => { quickPeriod.value = value as PeriodKey; },
+    },
+    {
+      type: 'button',
+      label: refreshing.value ? 'Đang tải…' : '↻ Làm mới',
+      variant: 'filter',
+      onClick: () => { void load(); },
+    },
+    {
+      type: 'button',
+      label: '+ Tạo Combo',
+      variant: 'primary',
+      onClick: () => openDetail(emptyCombo),
+    },
+  ]);
+}
+watch([quickPeriod, refreshing], syncHeaderActions, { flush: 'sync' });
+syncHeaderActions();
 
 function formatTimeRange(c: Combo): string {
   const parts: string[] = [];
@@ -164,6 +199,7 @@ async function removeCombo(c: Combo) {
 }
 
 onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)openDetail(emptyCombo);});
+onUnmounted(clearHeaderActions);
 </script>
 <template>
   <PosToast />
@@ -173,23 +209,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
   <PosSkeleton v-if="!loaded && !comboError" :lines="2" :blocks="1" />
 
   <div v-if="loaded && !comboError" class="pos-workspace pos-combos-workspace">
-    <div class="pos-head-row">
-      <div class="pos-header-search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" class="pos-search" v-model="searchQuery" aria-label="Tìm tên combo, mã SKU thành phần…" placeholder="Tìm tên combo, mã SKU thành phần…">
-        <span class="pos-kbd">/</span>
-      </div>
-      <div class="pos-head-actions">
-        <QuickPeriod v-model="quickPeriod" />
-        <button type="button" class="pos-btn pos-btn--amber" @click="openDetail(emptyCombo)">+ Tạo Combo</button>
-      </div>
-    </div>
-
     <PosAlertBar message="Logic Combo: Suất khả dụng = MIN(Tồn kho từng SKU / Số lượng trong gói) • Tự khóa khi bất kỳ SKU thành phần nào hết hàng" tone="amber" />
-    <div class="filter-toolbar">
-        <button type="button" class="act-btn act-btn--go" @click="openDetail(emptyCombo)">Xem bill Combo mẫu</button>
-        <button type="button" class="act-btn act-btn--ghost" @click="openDetail(emptyCombo)">Đóng gói Combo mới</button>
-    </div>
 
     <section class="pos-kpis" aria-label="Chỉ số gói Combo">
       <div class="receipt-ticket" style="cursor:default">
@@ -221,7 +241,6 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
           <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'scheduled' }" @click="filterStatus = 'scheduled'">Theo khung giờ (<span>{{ filteredCombos.filter(c => c.startDate || c.endDate).length }}</span>)</button>
           <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'paused' }" @click="filterStatus = 'paused'">Tạm ngừng (<span>{{ filteredCombos.filter(c => !c.isActive).length }}</span>)</button>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="act-btn" @click="load">↻ Làm mới</button><button type="button" class="act-btn act-btn--go" @click="openDetail(emptyCombo)">+ Tạo gói Combo mới</button></div>
       </div>
 
       <div class="pos-table-wrap" style="overflow-x: auto">
