@@ -646,7 +646,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           <PosPanelHead
             title="[CO_CAU_SAN_PHAM_THEO_DANH_MUC]"
           subtitle="Tỷ lệ số sản phẩm đang kinh doanh theo danh mục"
-          :tagLabel="${donutSegs[0]?.pct || '0%'} cơ cấu"
+          :tagLabel="`${donutSegs[0]?.pct || '0%'} cơ cấu`"
           tagTone="neon"
         />
 
