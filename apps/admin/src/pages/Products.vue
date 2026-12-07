@@ -234,6 +234,7 @@ async function save() {
   if (!draft.value || loading.value) return;
   const payload = { ...draft.value, id: draft.value.id.trim(), name: draft.value.name.trim(), active: draft.value.selling };
   if (!payload.id || !payload.name || !catalog.categories.some(c => c.id === payload.category) || !Number.isSafeInteger(payload.price) || payload.price < 0) { error.value = "Kiểm tra tên, danh mục và giá bán."; return; }
+  if (editingId.value === null && (!Number.isInteger(payload.stock) || payload.stock < 0 || payload.stock > 1000000)) { error.value = "Số lượng tồn kho ban đầu phải là số nguyên từ 0 đến 1.000.000."; return; }
   if (editingId.value !== null && payload.id !== editingId.value) { error.value = "SKU chỉnh sửa không hợp lệ."; return; }
   if (editingId.value === null && catalog.products.some(p => p.id === payload.id)) { error.value = "SKU đã tồn tại."; return; }
   const normalized = normalizeName(draft.value.name);
@@ -1055,12 +1056,16 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             />
           </div>
           <div class="pos-field">
-            <label>Tồn kho hiện tại (qua nghiệp vụ nhập kho)</label>
+            <label>{{ editingId === null ? "Số lượng tồn kho ban đầu" : "Tồn kho hiện tại (qua nghiệp vụ nhập kho)" }}</label>
             <input
               type="number"
               v-model.number="draft.stock"
-              readonly
+              :readonly="editingId !== null"
               min="0"
+              max="1000000"
+              step="1"
+              required
+              inputmode="numeric"
               class="pos-input mono"
             />
           </div>
@@ -2161,4 +2166,10 @@ tbody tr:hover td {
 .filter-toolbar,.select-group,.chip-group,.pagination-bar{min-width:0;max-width:100%;flex-wrap:wrap}
 .upload-box{flex-wrap:wrap}.rp-head h2{min-width:0;overflow-wrap:anywhere}
 }
+
+#rpFormView .upload-field-bottom {min-height:220px;flex-shrink:0}
+#rpFormView .upload-box {flex-direction:column;align-items:stretch;min-width:0}
+#rpFormView .upload-preview {width:100%;height:clamp(180px,25vh,260px);min-height:180px;flex:0 0 auto;box-sizing:border-box}
+#rpFormView .upload-preview img {object-fit:contain}
+@media(max-width:860px){#rpFormView .upload-field-bottom{min-height:0}#rpFormView .upload-preview{height:180px;min-height:180px}}
 </style>
