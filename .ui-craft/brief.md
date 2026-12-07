@@ -100,3 +100,9 @@ Before marking work complete:
 - Specialized controls (filter tabs, period selectors, chips, navigation, pagination and icon-only close/remove controls) may retain their semantic component class, but must have a visible keyboard focus, disabled state and adequate hit area. Target at least 44px on mobile.
 - Pagination arrows use the shared compact action style. Period selectors and mini filter tabs use the shared global styles in `receipt-base.css`; do not redefine them in page-scoped CSS.
 - Keep destructive actions coral, warning actions amber, normal progression primary/neon, and cancel/back/secondary actions neutral. Confirm dialogs continue to use `useConfirmDialog` + `PosModalSheet`, not browser-native dialogs.
+
+### Admin action-state and drawer audit addendum (2026-12-07)
+- Shared `PosButton`, `PosActGroup` and `PosDataTable` actions support explicit disabled/loading states; loading prevents repeat activation and exposes `aria-busy`. Use the loading state for asynchronous mutations instead of changing labels alone.
+- Row actions may use boolean or row-derived `disabled` / `loading` states. Keep action visibility (`condition`) separate from permission/availability (`disabled`).
+- `PosRightDrawer` is a detail/edit panel, not a confirmation-dialog substitute. Its footer follows the shared neutral cancel + tone-matched confirm pattern; while busy, close/cancel/confirm controls are disabled. Clicking inside the panel must not dismiss it; Escape/backdrop close without confirming, and keyboard focus stays within the panel and returns to the trigger.
+- Destructive or irreversible decisions still use `useConfirmDialog` + `PosModalSheet`; do not promote drawer footer buttons into a second confirmation pattern.
