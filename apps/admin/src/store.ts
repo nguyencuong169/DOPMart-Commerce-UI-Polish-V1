@@ -12,6 +12,7 @@ type Row = Omit<AdminProduct, "stock"> & {
 export type ComboItem = {
   productId: string;
   qty: number;
+  discountPct?: number | null;
 };
 
 export type Combo = {
@@ -29,7 +30,7 @@ export type Combo = {
   endDate?: string;
   dailyHours?: string;
   isActive: boolean;
-  items: { productId: string; qty: number }[];
+  items: { productId: string; qty: number; discountPct?: number | null }[];
   itemsResolved: any[];
   totalRetail: number;
   totalDiscount: number;
