@@ -24,7 +24,9 @@ const movements = ref<{
 const filteredMovements=computed(()=>movements.value.filter(m=>inPeriod(m.createdAt,quickPeriod.value)));
 const historyError = ref('');
 const historyBusy = ref(false);
+const applying = ref(false);
 async function history() {
+  if (historyBusy.value) return;
   historyBusy.value = true;
   historyError.value = '';
   try {
@@ -48,11 +50,13 @@ const delta = ref(0);
 const reason = ref('');
 const message = ref('');
 async function apply() {
+  if (applying.value) return;
   const p = s.products.find((p) => p.id === id.value);
   if (!p || !Number.isSafeInteger(delta.value) || delta.value === 0 || p.stock + delta.value < 0) {
     message.value = 'Số lượng hoặc sản phẩm không hợp lệ';
     return;
   }
+  applying.value = true;
   try {
     await s.adjust(p.id, delta.value, reason.value);
     message.value = 'Đã cập nhật tồn kho';
@@ -60,6 +64,8 @@ async function apply() {
     await history();
   } catch (e) {
     message.value = `Cập nhật tồn kho "${p.name}" thất bại. Thử lại hoặc kiểm tra kết nối.`;
+  } finally {
+    applying.value = false;
   }
 }
 const shellActions=provideHeaderActions();
@@ -79,10 +85,10 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
         </div>
         <span class="tag-pos tag-pos--amber">CẬP NHẬT KHO</span>
       </div>
-      <form class="pos-admin-form" @submit.prevent="apply">
+      <form class="pos-admin-form" @submit.prevent="apply" :aria-busy="applying">
         <label class="pos-admin-field">
           <span>Sản phẩm</span>
-          <select v-model="id" required>
+          <select v-model="id" required :disabled="applying">
             <option value="">Chọn sản phẩm</option>
             <option v-for="p in s.products" :key="p.id" :value="p.id">
               {{ p.name }}
@@ -91,14 +97,14 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
         </label>
         <label class="pos-admin-field">
           <span>Điều chỉnh (+ nhập, − xuất)</span>
-          <input v-model.number="delta" type="number" step="1" required />
+          <input v-model.number="delta" type="number" step="1" required :disabled="applying" />
         </label>
         <label class="pos-admin-field pos-admin-field--wide">
           <span>Lý do điều chỉnh</span>
-          <input v-model="reason" required placeholder="Ví dụ: Nhập hàng từ nhà cung cấp" />
+          <input v-model="reason" required placeholder="Ví dụ: Nhập hàng từ nhà cung cấp" :disabled="applying" />
         </label>
         <div class="pos-admin-form-actions">
-          <button class="pos-btn pos-btn--neon" type="submit">Cập nhật tồn kho</button>
+          <button class="pos-btn pos-btn--neon" type="submit" :disabled="applying">{{ applying ? "Đang cập nhật…" : "Cập nhật tồn kho" }}</button>
           <p v-if="message" class="pos-inline-status" role="status">{{ message }}</p>
         </div>
       </form>
@@ -139,13 +145,13 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
       </div>
     </section>
 
-    <section v-if="!historyBusy" class="receipt-ticket pos-data-panel">
+    <section class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
           <h2>[LICH_SU_NHAP_XUAT]</h2>
           <p>100 giao dịch gần nhất được ghi nhận trên hệ thống</p>
         </div>
-        <button class="pos-btn" type="button" @click="history" :disabled="historyBusy">
+        <button class="pos-btn" type="button" @click="history" :disabled="historyBusy || applying">
           {{ historyBusy ? 'Đang tải…' : 'Làm mới' }}
         </button>
       </div>
