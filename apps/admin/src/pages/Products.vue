@@ -343,14 +343,14 @@ function parseCsvLine(line:string):string[] {
  for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===','&&!quoted){out.push(value.trim());value='';}else value+=ch;}
  out.push(value.trim());return out;
 }
-function normalizeName(value:string){return value.normalize('NFC').trim().replace(/\\s+/g,' ').toLocaleLowerCase('vi-VN');}
+function normalizeName(value:string){return value.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi-VN');}
 function onCsvFile(event:Event){
  const file=(event.target as HTMLInputElement).files?.[0];if(!file)return;
  csvFile.value=file;csvPreview.value=[];importResult.value=null;
  const reader=new FileReader();
  reader.onload=()=>{
   try{
-   const lines=String(reader.result??'').replace(/^\\uFEFF/,'').split(/\\r?\\n/).filter(x=>x.trim());
+   const lines=String(reader.result??'').replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());
    if(lines.length<2)throw new Error('File CSV không có dữ liệu');
    const headers=parseCsvLine(lines[0]).map(x=>x.toLocaleLowerCase('vi-VN'));
    const col=(...names:string[])=>headers.findIndex(h=>names.includes(h));
