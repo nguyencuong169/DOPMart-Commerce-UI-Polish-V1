@@ -49,6 +49,7 @@ const { isMobile, isAutoRail, isCollapsedManual, isDrawerOpen, openDrawer, close
   useResponsiveShell();
 
 const confirmDialogOpen = ref(false);
+const logoutBusy = ref(false);
 const userMenuOpen = ref(false);
 
 useKeyboardShortcuts({
@@ -121,9 +122,10 @@ async function openLogout() {
 }
 
 async function confirmLogout() {
-  confirmDialogOpen.value = false;
-  await logout();
-  router.push('/login');
+  if (logoutBusy.value) return;
+  logoutBusy.value = true;
+  try { await logout(); } catch { /* auth.logout clears local credentials even if remote logout fails */ }
+  finally { confirmDialogOpen.value = false; logoutBusy.value = false; await router.replace('/login'); }
 }
 
 const userMenuRef = ref<HTMLElement | null>(null);
@@ -410,7 +412,7 @@ onUnmounted(() => {
 
   <!-- Logout confirmation dialog (PosModalSheet per design system) -->
   <PosModalSheet
-    v-model:is-open="confirmDialogOpen"
+    v-model:is-open="confirmDialogOpen" :busy="logoutBusy"
     title="Kết thúc phiên làm việc?"
     width="440px"
     tone="coral"
