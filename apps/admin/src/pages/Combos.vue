@@ -33,7 +33,14 @@ const comboSets = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c
 const comboSavings = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.totalDiscount ?? 0), 0));
 
 const loaded = ref(false);
-const filterStatus = ref<'all' | 'active' | 'scheduled' | 'paused'>('all');
+type ComboFilter = 'all' | 'active' | 'scheduled' | 'paused' | 'unavailable';
+const filterStatus = ref<ComboFilter>('all');
+function comboFilterKey(c: Combo): Exclude<ComboFilter,'all'> {
+ if(!c.isActive || c.status==='paused') return 'paused';
+ if(c.availabilityReason==='scheduled') return 'scheduled';
+ if(c.status==='active' && c.availableSets>0) return 'active';
+ return 'unavailable';
+}
 const headerSearch = inject<Ref<string>>('adminHeaderSearch', ref(''));
 const { setActions: setHeaderActions, clearActions: clearHeaderActions } = provideHeaderActions();
 const quickPeriod = ref<PeriodKey>('month');
@@ -80,7 +87,7 @@ async function saveComboForm(){
  finally{saving.value=false;}
 }
 
-const filteredCombos = computed(() => {
+const scopedCombos = computed(() => {
   return combos.value.filter((c) => {
     if (!inPeriod(c.createdAt,quickPeriod.value)) return false;
     const query = headerSearch.value.trim().toLowerCase();
@@ -88,13 +95,12 @@ const filteredCombos = computed(() => {
       const q = query;
       if (!c.code?.toLowerCase().includes(q) && !c.name?.toLowerCase().includes(q)) return false;
     }
-    if (filterStatus.value === 'active' && (!c.isActive||c.status!=='active')) return false;
-    if (filterStatus.value === 'paused' && c.isActive && c.status!=='paused') return false;
-    if (filterStatus.value === 'scheduled' && (!c.startDate || !c.endDate)) return false;
     return true;
   });
 });
-const badgeLabel = computed(() => `${filteredCombos.value.length} / ${comboCount.value} COMBO`);
+const statusCounts = computed(()=>{const counts={all:scopedCombos.value.length,active:0,scheduled:0,paused:0,unavailable:0};for(const c of scopedCombos.value)counts[comboFilterKey(c)]++;return counts;});
+const filteredCombos=computed(()=>scopedCombos.value.filter(c=>filterStatus.value==='all'||comboFilterKey(c)===filterStatus.value));
+const badgeLabel = computed(() => `${filteredCombos.value.length} / ${scopedCombos.value.length} COMBO`);
 
 const emptyCombo: Combo = {
   id: '',
@@ -211,7 +217,7 @@ async function toggleCombo(c: Combo) {
   if(saving.value||confirmOpen.value)return;
   saving.value=true;
   const opening=!c.isActive||c.status==='paused';
-  try{await s.updateCombo(c.id,{isActive:true,status:opening?'active':'paused'});showToast(opening?'Đã mở bán combo':'Đã tắt combo','neon');}catch{showToast('Không cập nhật được combo','coral');}finally{saving.value=false;}
+  try{const updated=await s.updateCombo(c.id,{isActive:true,status:opening?'active':'paused'});if(selectedCombo.value?.id===updated.id)selectedCombo.value=updated;showToast(opening?(comboFilterKey(updated)==='active'?'Đã mở bán combo':'Đã bật combo · '+comboStatusLabel(updated)):'Đã tắt combo',opening&&comboFilterKey(updated)!=='active'?'amber':'neon');}catch{showToast('Không cập nhật được combo','coral');}finally{saving.value=false;}
 }
 
 async function removeCombo(c: Combo) {
@@ -258,10 +264,11 @@ onUnmounted(clearHeaderActions);
       <PosPanelHead title="[DANH_SACH_GOI_COMBO_SAN_PHAM_POS]" subtitle="Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món • Khung giờ Available &amp; Tồn kho khả dụng" :tag-label="badgeLabel" tagTone="amber" />
       <div class="filter-toolbar">
         <div class="pos-mini-tabs">
-          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'all' }" @click="filterStatus = 'all'">Tất cả (<span>{{ filteredCombos.length }}</span>)</button>
-          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'active' }" @click="filterStatus = 'active'">Đang mở bán (<span>{{ filteredCombos.filter(c => c.isActive).length }}</span>)</button>
-          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'scheduled' }" @click="filterStatus = 'scheduled'">Theo khung giờ (<span>{{ filteredCombos.filter(c => c.startDate || c.endDate).length }}</span>)</button>
-          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'paused' }" @click="filterStatus = 'paused'">Tạm ngừng (<span>{{ filteredCombos.filter(c => !c.isActive).length }}</span>)</button>
+          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'all' }" @click="filterStatus = 'all'">Tất cả (<span>{{ statusCounts.all }}</span>)</button>
+          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'active' }" @click="filterStatus = 'active'">Đang mở bán (<span>{{ statusCounts.active }}</span>)</button>
+          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'scheduled' }" @click="filterStatus = 'scheduled'">Theo khung giờ (<span>{{ statusCounts.scheduled }}</span>)</button>
+          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'paused' }" @click="filterStatus = 'paused'">Tạm ngừng (<span>{{ statusCounts.paused }}</span>)</button>
+          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'unavailable' }" @click="filterStatus = 'unavailable'">Chưa khả dụng (<span>{{ statusCounts.unavailable }}</span>)</button>
         </div>
       </div>
 
@@ -292,7 +299,7 @@ onUnmounted(clearHeaderActions);
               <td class="mono" style="font-size:var(--fs-2xs);color:var(--text-sub);">{{ formatTimeRange(c) }}</td>
               <td class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.availableSets }} suất</td>
               <td>
-                <PosStatusTag :label="comboStatusLabel(c)" :tone="c.availableSets>0 ? 'neon' : c.availabilityReason==='scheduled' ? 'amber' : 'coral'" />
+                <PosStatusTag :label="comboStatusLabel(c)" :tone="comboFilterKey(c)==='active' ? 'neon' : comboFilterKey(c)==='scheduled' ? 'amber' : 'coral'" />
               </td>
               <td>
                 <div class="act-group">
@@ -324,7 +331,7 @@ onUnmounted(clearHeaderActions);
         <div v-for="c in filteredCombos" :key="c.id" class="m-order-card">
           <div class="m-order-top">
             <span class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.code }} • {{ c.name }}</span>
-            <PosStatusTag :label="comboStatusLabel(c)" :tone="c.availableSets>0 ? 'neon' : c.availabilityReason==='scheduled' ? 'amber' : 'coral'" size="sm" />
+            <PosStatusTag :label="comboStatusLabel(c)" :tone="comboFilterKey(c)==='active' ? 'neon' : comboFilterKey(c)==='scheduled' ? 'amber' : 'coral'" size="sm" />
           </div>
           <div style="font-size:var(--fs-xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).length }} SKU • {{ money(c.comboPrice) }}</div>
           <div class="m-order-foot">
