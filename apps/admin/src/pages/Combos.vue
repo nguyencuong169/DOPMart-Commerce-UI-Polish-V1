@@ -31,7 +31,7 @@ const searchQuery = ref('');
 const panelOpen = ref(false);
 const selectedCombo = ref<Combo | null>(null);
 const saving=ref(false), formError=ref('');
-const form=ref({code:'',name:'',comboPrice:0,quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[] as {productId:string;qty:number;discountPct:number}[]});
+const form=ref({code:'',name:'',quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[] as {productId:string;qty:number;discountPct:number}[]});
 const eligible=computed(()=>s.products.filter(p=>p.active&&p.category!=='combo'));
 const retail=computed(()=>form.value.items.reduce((n,i)=>n+(eligible.value.find(p=>p.id===i.productId)?.price??0)*i.qty,0));
 const comboTotal=computed(()=>form.value.items.reduce((n,i)=>{const p=eligible.value.find(p=>p.id===i.productId);return n+Math.round((p?.price??0)*i.qty*(100-i.discountPct)/100);},0));
@@ -136,7 +136,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
     <div class="pos-head-row">
       <div>
         <h1 style="text-wrap: balance;">DOP&nbsp;Mart • Gói Combo</h1>
-        <p>Đóng gói nhiều SKU thành gói Combo bán nhanh tại quầy • Tự phân bổ giá từng món trên Bill&nbsp;80mm</p>
+        <p>Đóng gói nhiều SKU thành gói Combo bán nhanh tại quầy • Nhập % giảm riêng từng SKU • Hạch toán từng món trên Bill&nbsp;80mm</p>
       </div>
       <div class="pos-header-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -261,7 +261,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
       </div>
 
       <div class="table-foot-summary">
-        <span>Suất Combo khả dụng = MIN(Tồn kho từng SKU / Số lượng trong Combo) • Tự phân bổ giá từng món trên Bill&nbsp;80mm</span>
+        <span>Suất Combo khả dụng = MIN(Tồn kho từng SKU / Số lượng trong Combo) • Giá từng món theo % giảm đã cấu hình</span>
         <span style="color:var(--amber);">TIẾT KIỆM QUA COMBO: <b>{{ money(comboSavings) }}</b></span>
       </div>
     </section>
@@ -323,7 +323,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
           <div class="pos-modal-kv">
             <span>Thành phần</span>
             <div style="margin-top:4px;">
-              <span v-for="(it, idx) in (selectedCombo.itemsResolved ?? [])" :key="idx" class="combo-item-chip">{{ it.name }} ×{{ it.qty }}</span>
+              <span v-for="(it, idx) in (selectedCombo.itemsResolved ?? [])" :key="idx" class="combo-item-chip">{{ it.name }} ×{{ it.qty }} · giảm {{ it.discountPct ?? 'theo cơ chế cũ' }}{{ it.discountPct !== null && it.discountPct !== undefined ? '%' : '' }}</span>
             </div>
           </div>
         </div>
