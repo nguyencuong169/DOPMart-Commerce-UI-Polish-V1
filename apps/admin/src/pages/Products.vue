@@ -54,8 +54,7 @@ const IMAGE_MAP: Record<string, string> = {
 const route = useRoute();
 const catalog = useAdmin();
 const { showToast } = useToast();
-const toastMsg = ref("");
-const toastShow = ref(false);
+
 
 const searchQuery = inject<Ref<string>>("adminHeaderSearch",ref(""));
 const categoryFilter = ref<string>("all");
@@ -290,7 +289,7 @@ async function remove(p: AdminProduct) {
     await catalog.remove(p.id);
     if (rightPanelProduct.value?.id === p.id || editingId.value === p.id) resetPanel();
     currentPage.value = Math.min(currentPage.value, totalPages.value);
-    showToast(`Đã ngừng bán // ${p.name}`, "coral");
+    showToast(`Đã ngừng bán // ${p.name}`, "neon");
   } catch (e) {
     error.value = `Không thể xóa "${p.name}": ${e instanceof Error ? e.message : "Lỗi không xác định"}`;
     showToast(error.value, "coral");
@@ -1196,9 +1195,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
     </PosModalSheet>
   </Teleport>
   <!-- TOAST -->
-  <div class="pos-toast" :class="{ show: toastShow }">
-    <span v-if="toastMsg" class="mono">{{ toastMsg }}</span>
-  </div>
+  
   </div>
 </template>
 
