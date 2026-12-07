@@ -153,7 +153,7 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
               <div v-if="quote" class="group-order-total"><span>Tổng thanh toán (COD)</span><strong>{{ formatMoney(quote.total) }}</strong></div>
               <label>Người nhận<input v-model="delivery.recipient" class="checkout-input" maxlength="200"/></label>
               <label>Số điện thoại<input v-model="delivery.phone" class="checkout-input" maxlength="30" inputmode="tel"/></label>
-              <label>Địa chỉ giao hàng<textarea v-model="delivery.address" class="checkout-input" rows="3" maxlength="500"/></label>
+              <label>Địa chỉ giao hàng<textarea v-model="delivery.address" class="checkout-input" rows="3" maxlength="500"></textarea></label>
               <button class="purchase-btn purchase-btn-primary" :disabled="busy||!quote" @click="checkout"><Check :size="17"/> Xác nhận đặt và thanh toán toàn bộ</button>
             </div>
           </section>
