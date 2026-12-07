@@ -550,28 +550,6 @@ onUnmounted(clearHeaderActions);
   color: #07100A;
   font-weight: 800;
 }
-.pos-btn {
-  height: 36px;
-  padding: 0 13px;
-  border-radius: 8px;
-  border: 1.5px dashed var(--line-bright);
-  background: var(--surface-elev);
-  color: var(--text-ink);
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease;
-}
-.pos-btn:hover {
-  border-color: var(--neon);
-  transform: translateY(-1px);
-}
 .pos-btn--neon {
   background: var(--neon);
   color: #07100A;
