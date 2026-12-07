@@ -24,7 +24,7 @@ const remainingLabel=computed(()=>{const seconds=Math.ceil(remaining.value/1000)
 const isOpen=computed(()=>group.value?.status==="OPEN"&&remaining.value>0);
 const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
 const myItems=computed(()=>myMember.value?.items||[]);
-const eligibleProducts=computed(()=>products.filter(p=>p.category!=="combo"&&(p.inventory?.quantity??0)>0));
+const eligibleProducts=computed(()=>products.filter(p=>(p.inventory?.quantity??0)>0));
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
 const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity,0)||0);
 const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"};
