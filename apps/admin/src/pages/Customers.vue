@@ -778,25 +778,6 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
 }
-.act-btn {
-  padding: 8px 12px;
-  border-radius: 7px;
-  border: 1.5px dashed var(--line-bright);
-  background: var(--surface-pill);
-  color: var(--text-ink);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.act-btn:hover {
-  border-color: var(--neon);
-  color: var(--neon);
-}
-.act-btn:active {
-  transform: scale(0.98);
-}
 .sparkline {
   display: flex;
   align-items: flex-end;
@@ -817,16 +798,6 @@ onUnmounted(() => {
 }
 .spark-bar:nth-child(6) {
   background: var(--neon);
-}
-.act-btn--go {
-  background: var(--neon);
-  color: #07100a;
-  border-style: solid;
-  border-color: var(--neon);
-}
-.act-btn--go:hover {
-  background: #6ee79b;
-  border-color: #6ee79b;
 }
 .mobile-cards-list {
   display: none;
