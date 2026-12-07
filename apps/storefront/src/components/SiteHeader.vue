@@ -111,7 +111,7 @@ async function navigateSuggestions(event:KeyboardEvent){
 <style scoped>
 .commerce-account-trigger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:48px;position:relative}
 .commerce-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center}
-.commerce-account-check{position:absolute;right:-6px;bottom:-4px;padding:1px;border:1.5px solid #fff;border-radius:50%;background:#16a34a;color:#fff;box-sizing:content-box}
+.commerce-account-check{position:absolute;right:-6px;bottom:-4px;padding:1px;border:1.5px solid #fff;border-radius:50%;background:#b92c32;color:#fff;box-sizing:content-box}
 .commerce-account-label{font-size:10px;line-height:1.2;font-weight:600;white-space:nowrap}
-.commerce-account-trigger.is-signed-in .commerce-account-icon{color:#16a34a}
+.commerce-account-trigger.is-signed-in .commerce-account-icon{color:#b92c32}
 </style>
