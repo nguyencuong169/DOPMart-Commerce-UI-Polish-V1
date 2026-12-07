@@ -109,13 +109,25 @@ async function navigateSuggestions(event:KeyboardEvent){
 </template>
 
 <style scoped>
-.commerce-account-trigger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:48px;position:relative;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease}
+.commerce-account-trigger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:48px;position:relative;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease}
 .commerce-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;transition:color .18s ease,transform .18s ease}
-.commerce-account-check{position:absolute;right:-6px;bottom:-4px;padding:1px;border:1.5px solid var(--commerce-paper);border-radius:50%;background:var(--commerce-action);color:var(--commerce-paper);box-sizing:content-box}
+.commerce-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border:1.5px solid var(--commerce-paper);border-radius:50%;background:var(--commerce-action);color:var(--commerce-paper);box-sizing:content-box}
 .commerce-account-label{font-size:10px;line-height:1.2;font-weight:600;white-space:nowrap;transition:color .18s ease}
 .commerce-account-trigger.is-signed-in .commerce-account-icon{color:var(--commerce-action)}
 .commerce-account-trigger:hover,.commerce-account-trigger:focus-visible{background-color:var(--commerce-action-soft);color:var(--commerce-action);box-shadow:0 3px 10px color-mix(in srgb,var(--commerce-action) 14%,transparent)}
 .commerce-account-trigger:hover .commerce-account-icon,.commerce-account-trigger:focus-visible .commerce-account-icon{color:var(--commerce-action);transform:translateY(-1px)}
 .commerce-account-trigger:hover .commerce-account-label,.commerce-account-trigger:focus-visible .commerce-account-label{color:var(--commerce-action-hover)}
-.commerce-account-trigger:focus-visible{outline:2px solid rgba(185,44,50,.45);outline-offset:2px}
+.commerce-account-trigger:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+/* Keep account interactions within the shared commerce palette. */
+.site-header.commerce-header .header-actions{gap:clamp(8px,1vw,16px);align-items:center}
+.site-header .header-actions .icon-btn{flex-shrink:0}
+.commerce-account-trigger.is-signed-in{color:var(--commerce-action)}
+@media(hover:hover){
+ .commerce-account-trigger.is-signed-in:hover{background:var(--commerce-action-soft);color:var(--commerce-action-hover);box-shadow:none}
+ .commerce-account-trigger.is-signed-in:hover .commerce-account-icon{color:var(--commerce-action-hover);transform:none}
+ .commerce-account-trigger.is-signed-in:hover .commerce-account-check{background:var(--commerce-action-hover);color:var(--commerce-paper)}
+}
+.commerce-account-trigger.is-signed-in:active{background:var(--commerce-action-soft);color:var(--commerce-action-hover)}
+.commerce-account-trigger.is-signed-in:active .commerce-account-icon{color:var(--commerce-action-hover);transform:none}
+@media(max-width:767px){.site-header.commerce-header .header-actions{gap:8px}}
 </style>
