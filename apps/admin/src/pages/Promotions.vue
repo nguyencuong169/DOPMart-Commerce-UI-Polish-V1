@@ -1472,34 +1472,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   align-items: center;
   gap: 6px;
 }
-.act-btn {
-  padding: 5px 10px;
-  border-radius: 7px;
-  border: 1.5px dashed var(--line-bright);
-  background: var(--surface-pill);
-  color: var(--text-ink);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.14s ease, background-color 0.14s ease,
-    color 0.14s ease;
-}
-.act-btn:hover {
-  border-color: var(--neon);
-  color: var(--neon);
-}
-.act-btn--go {
-  background: var(--neon);
-  color: #07100a;
-  border-style: solid;
-  border-color: var(--neon);
-}
-.act-btn--go:hover {
-  background: #6ee79b;
-  color: #07100a;
-}
 .table-foot-summary {
   margin-top: auto;
   padding-top: 12px;
@@ -1631,31 +1603,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   background: var(--neon);
   color: #07100a;
   font-weight: 800;
-}
-
-.pos-pos-btn,
-.pos-btn {
-  height: 36px;
-  padding: 0 13px;
-  border-radius: 8px;
-  border: 1.5px dashed var(--line-bright);
-  background: var(--surface-elev);
-  color: var(--text-ink);
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.12s ease, border-color 0.14s ease,
-    background-color 0.14s ease;
-}
-.pos-btn:hover {
-  border-color: var(--neon);
-  transform: translateY(-1px);
 }
 .pos-btn--neon {
   background: var(--neon);
