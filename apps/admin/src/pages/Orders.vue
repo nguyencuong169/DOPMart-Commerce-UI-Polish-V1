@@ -174,7 +174,7 @@ function pendingCount() {
   return filteredOrders().filter((o) => o.status === "pending").length;
 }
 function filteredTotal() {
-  return filteredOrders().reduce((s, o) => s + o.total, 0);
+  return filteredOrders().filter((o) => o.status !== 'cancelled').reduce((s, o) => s + o.total, 0);
 }
 function visibleCount() {
   return filteredOrders().length;
@@ -233,7 +233,7 @@ onUnmounted(() => {
         <div class="kpi-title">Tổng đơn trong kỳ</div>
         <div class="kpi-num">{{ visibleCount() }} đơn</div>
         <div class="kpi-foot">
-          <span class="tag-pos tag-pos--neon">▲ +14% hôm qua</span>
+          <span class="tag-pos tag-pos--neon">DỮ LIỆU ĐƠN HÀNG</span>
         </div>
       </div>
 
@@ -264,12 +264,12 @@ onUnmounted(() => {
           <span>ORD_03 // SETTLED</span>
           <span>80MM</span>
         </div>
-        <div class="kpi-title">Tổng giá trị đơn lọc</div>
+        <div class="kpi-title">Giá trị đơn chưa hủy</div>
         <div class="kpi-num">
           {{ filteredTotal().toLocaleString("vi-VN") }}đ
         </div>
         <div class="kpi-foot">
-          <span class="tag-pos tag-pos--sky">QR 67% • TIỀN MẶT 33%</span>
+          <span class="tag-pos tag-pos--sky">THEO BỘ LỌC HIỆN TẠI</span>
         </div>
       </div>
     </section>
@@ -485,7 +485,7 @@ onUnmounted(() => {
       <div class="table-foot-summary">
         <span>Ca trực POS_01 • Admin: Cường</span>
         <span style="color: var(--neon)">
-          TỔNG GIÁ TRỊ LỌC:
+          TỔNG GIÁ TRỊ ĐƠN CHƯA HỦY:
           <b>{{ filteredTotal().toLocaleString("vi-VN") }}đ</b>
         </span>
       </div>
