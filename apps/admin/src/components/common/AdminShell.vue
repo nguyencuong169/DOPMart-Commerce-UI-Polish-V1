@@ -847,6 +847,8 @@ onUnmounted(() => {
   background: var(--surface-elev);
   color: var(--neon);
 }
+.pos-user-menu-item:disabled { opacity: .45; cursor: not-allowed; }
+.pos-user-menu-item:disabled:hover { background: transparent; color: var(--text-sub); }
 .pos-user-menu-item--danger:hover {
   color: var(--coral);
 }
