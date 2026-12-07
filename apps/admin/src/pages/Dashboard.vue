@@ -506,15 +506,15 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         <PosActGroup
           :buttons="[
             {
-              label: 'Quản lý đơn hàng',
+              label: 'Quản lý tồn kho',
               tone: 'primary',
-              handler: () => router.push('/orders'),
+              handler: () => router.push('/inventory'),
             },
             { label: 'Lập phiếu nhập', tone: 'ghost' },
           ]"
           @click="(btn) => {
             if (btn.label === 'Lập phiếu nhập') router.push('/receipts');
-            if (btn.label === 'Quản lý đơn hàng') router.push('/orders');
+            if (btn.label === 'Quản lý tồn kho') router.push('/inventory');
           }"
         />
       </template>
@@ -526,7 +526,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         :item="{
           id: 'rev',
           code: 'KPI_01 // REV',
-          tag: 'CATALOG',
+          tag: 'REVENUE',
           label: activePeriod === 'today' ? 'Khách thanh toán từ đơn hoàn thành hôm nay' : activePeriod === 'week' ? 'Khách thanh toán từ đơn hoàn thành 7 ngày' : 'Khách thanh toán từ đơn hoàn thành tháng này',
           value: revenueToday === null ? '—' : formatVnd(revenueToday),
           delta: stats?.completedOrderCostComplete ? 'LÃI GỘP HÀNG HÓA TRƯỚC VOUCHER · CHƯA GỒM SHIP: ' + formatVnd(stats.completedOrderGrossProfitBeforeVoucher ?? 0) : 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN',
@@ -555,7 +555,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           id: 'stock',
           code: 'KPI_03 // SKU_STOCK',
           tag: 'REPLENISH',
-          label: 'Sản phẩm sắp hết',
+          label: 'Tồn thấp / hết hàng',
           value: catalogLoaded ? urgentSkuCount + ' mã' : '—',
           delta: catalogLoaded ? 'NHẬP NGAY' : 'CHƯA CÓ DỮ LIỆU',
           deltaTone: 'warn',
