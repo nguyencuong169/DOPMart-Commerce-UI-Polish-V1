@@ -39,7 +39,7 @@ export class CommerceController {
  }
  @Put('wishlist/:id') async favorite(@Headers('authorization') h:string,@Param('id') productId:string){
   const customerId=await this.customer(h);
-  if(!await ensureComboReference(this.db,productId)&&!await this.db.product.findFirst({where:{id:productId,active:true}}))throw new NotFoundException();
+  if(!await ensureComboReference(this.db,productId)&&!await this.db.product.findFirst({where:{id:productId,active:true,category:{not:'combo'}}}))throw new NotFoundException();
   return this.db.wishlistItem.upsert({where:{customerId_productId:{customerId,productId}},create:{customerId,productId},update:{}});
  }
  @Delete('wishlist/:id') async unfavorite(@Headers('authorization') h:string,@Param('id') productId:string){await this.db.wishlistItem.deleteMany({where:{customerId:await this.customer(h),productId}});return {ok:true};}
@@ -62,7 +62,7 @@ export class CommerceController {
  @Put('cart/:id') async set(@Headers('authorization') h:string,@Param('id') productId:string,@Body() b:any){
   const customerId=await this.customer(h),quantity=int(b?.quantity,0,99);
   if(!quantity){await this.db.cartItem.deleteMany({where:{customerId,productId}});return {ok:true};}
-  if(!await ensureComboReference(this.db,productId,quantity)&&!await this.db.product.findFirst({where:{id:productId,active:true}}))throw new NotFoundException();
+  if(!await ensureComboReference(this.db,productId,quantity)&&!await this.db.product.findFirst({where:{id:productId,active:true,category:{not:'combo'}}}))throw new NotFoundException();
   return this.db.cartItem.upsert({where:{customerId_productId:{customerId,productId}},create:{customerId,productId,quantity},update:{quantity}});
  }
  /** Quote and checkout share a single server-authoritative price, selection and stock plan.
