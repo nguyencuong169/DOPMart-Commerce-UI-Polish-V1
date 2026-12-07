@@ -257,14 +257,15 @@ async function remove(p: AdminProduct) {
   }
 }
 
-function adjustStock(p: AdminProduct, delta: number) {
+async function adjustStock(p: AdminProduct, delta: number) {
   const meta = getStockMeta(p);
   const qty = delta > 0 ? meta.suggestAdd : delta;
   try {
-    catalog.adjust(p.id, qty, "Nhập kho nhanh từ bảng điều khiển");
-    showToast(`Nhập kho // +${qty} ${p.unit} ${p.id}`, "neon");
+    await catalog.adjust(p.id, qty, "Nhập kho nhanh từ danh sách sản phẩm");
+    showToast(`Đã nhập kho +${qty} ${p.unit} · ${p.id}`, "neon");
   } catch (e) {
-    error.value = `Nhập kho "${p.name}" thất bại. Thử lại hoặc kiểm tra kết nối.`;
+    error.value = `Nhập kho "${p.name}" thất bại: ${e instanceof Error ? e.message : "Vui lòng thử lại"}`;
+    showToast(`Nhập kho "${p.name}" thất bại`, "coral");
   }
 }
 
