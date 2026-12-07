@@ -371,9 +371,6 @@ function handleResetSubmit() {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  transform: scale(1.5);
-  transform-origin: center;
-  will-change: transform;
 }
 
 .receipt-ticket--amber {
@@ -960,8 +957,6 @@ function handleResetSubmit() {
   }
   .receipt-ticket {
     padding: 18px 16px;
-    transform: scale(1);
-    transform-origin: center;
   }
   .pos-modal-backdrop {
     align-items: flex-end;
