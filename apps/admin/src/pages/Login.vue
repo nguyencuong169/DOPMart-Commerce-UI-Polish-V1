@@ -66,6 +66,7 @@ function closeResetModal() {
 }
 
 async function submit() {
+  if(busy.value)return;
   clearErrors();
   hideAlert();
 
