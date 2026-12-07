@@ -90,6 +90,9 @@ export const useAdmin = defineStore("admin", () => {
       products.value = p.map((x) => ({
         ...x,
         stock: x.inventory?.quantity ?? 0,
+        sku: x.id,
+        selling: x.active,
+        target: x.target ?? 10,
       }));
       categories.value = c;
       error.value = "";
@@ -159,10 +162,10 @@ export const useAdmin = defineStore("admin", () => {
     combos.value = combos.value.filter((c) => c.id !== id);
   }
 
-  async function save(p: AdminProduct) {
+  async function save(p: AdminProduct, mode?: "create" | "update") {
     const e = validateProduct(p);
     if (e) throw Error(e);
-    const exists = products.value.some((x) => x.id === p.id);
+    const exists = mode ? mode === "update" : products.value.some((x) => x.id === p.id);
     const { stock, ...payload } = p;
     void stock;
     await adminRequest(
