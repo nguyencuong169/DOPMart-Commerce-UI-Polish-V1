@@ -50,13 +50,6 @@ async function apply() {
 </script>
 <template>
   <div class="pos-workspace pos-simple-page pos-inventory-page">
-    <div class="pos-head-row">
-      <div>
-        <h2 class="pos-section-title">Quản lý tồn kho</h2>
-        <p class="pos-section-subtitle">Điều chỉnh số lượng và theo dõi lịch sử nhập xuất sản phẩm.</p>
-      </div>
-      <span class="tag-pos tag-pos--neon">KHO HÀNG</span>
-    </div>
 
     <PosError :message="historyError" tone="coral" />
     <PosSkeleton v-if="historyBusy" :lines="2" :blocks="1" />
