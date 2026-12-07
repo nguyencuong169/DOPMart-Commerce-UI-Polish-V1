@@ -532,6 +532,8 @@ body,
 .act-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
  .act-btn{min-height:32px;padding:4px 10px;border:1.5px dashed var(--line-bright);border-radius:7px;background:var(--surface-pill);color:var(--text-ink);font-family:var(--font-mono);font-size:var(--fs-2xs);font-weight:800;cursor:pointer;white-space:nowrap;transition:transform var(--duration-fast) ease,border-color var(--duration-normal) ease,background-color var(--duration-normal) ease,color var(--duration-normal) ease}
 .act-btn:hover:not(:disabled){border-color:var(--line-neon-hover);color:var(--neon)}
+.act-btn--ghost{background:transparent;color:var(--text-sub);border-color:var(--line-crisp)}
+.act-btn--ghost:hover:not(:disabled){background:var(--surface-elev);border-color:var(--line-bright);color:var(--text-ink)}
 @media(max-width:640px){.pos-btn,.pos-shell-action{min-height:44px} .act-btn{min-height:44px;padding-inline:11px}}
 
 /* ── Alert bar ── */
