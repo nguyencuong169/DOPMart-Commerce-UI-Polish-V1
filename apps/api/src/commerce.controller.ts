@@ -1232,7 +1232,7 @@ export class CommerceAdminController {
     @Body() b: any,
     @Req() req: any,
   ) {
-    return this.db.$transaction(
+    const result = await this.db.$transaction(
       async (tx) => {
         const o = await tx.order.findUnique({
           where: { id },
@@ -1336,10 +1336,14 @@ export class CommerceAdminController {
         await tx.auditLog.create({
           data: { staffId: req.staff.id, action: "ORDER:" + id + ":" + status },
         });
-        return { ok: true };
+        const group = await tx.groupOrder.findUnique({where:{orderId:id},select:{id:true}});
+        if(group)await tx.groupOrder.update({where:{id:group.id},data:{revision:{increment:1}}});
+        return { ok: true, groupId:group?.id };
       },
       { isolationLevel: "Serializable" },
     );
+    if(result.groupId)invalidateGroup(result.groupId);
+    return {ok:true};
   }
   @Get("promotions") @RequireRoles(...managers) promotions() {
     return this.db.promotion.findMany();
