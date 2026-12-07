@@ -145,7 +145,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
       </form>
     </section>
 
-    <section v-if="!busy && !error" class="receipt-ticket pos-data-panel">
+    <section v-if="!busy" class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
           <h2>[DANH_SACH_DANH_MUC]</h2>
