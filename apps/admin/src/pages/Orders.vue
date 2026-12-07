@@ -857,21 +857,6 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
 }
-.act-btn {
-  padding: 5px 10px;
-  border-radius: 7px;
-  border: 1.5px dashed var(--line-bright);
-  background: var(--surface-pill);
-  color: var(--text-ink);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.act-btn:hover { border-color: var(--neon); color: var(--neon); }
-.act-btn--go { background: var(--neon); color: #07100A; border-style: solid; border-color: var(--neon); }
-.act-btn--coral:hover { border-color: var(--coral); color: var(--coral); }
 
 .table-foot-summary {
   margin-top: auto;
@@ -1132,8 +1117,6 @@ onUnmounted(() => {
 .m-order-actions{justify-content:flex-end}
 .order-panel-actions{width:100%;padding:0 0 10px}
 .m-order-actions .act-btn,.order-panel-actions .act-btn{white-space:normal}
-.act-btn--danger{border-color:var(--line-coral-border);background:var(--coral-soft);color:var(--coral)}
-.act-btn--danger:hover{background:var(--coral);color:#fff}
 @media(max-width:600px){.m-order-actions{width:100%;justify-content:stretch}.m-order-actions .act-btn{flex:1 1 auto}.m-order-foot{align-items:flex-start;flex-direction:column}}
 .order-actor{display:block;color:var(--text-sub);font-size:var(--fs-xs);margin-top:4px;overflow-wrap:anywhere}
 .order-history{padding:12px;margin-bottom:12px;border:1px dashed var(--line-bright);border-radius:8px;background:var(--surface-pos);color:var(--text-ink)}
