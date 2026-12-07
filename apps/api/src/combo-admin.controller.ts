@@ -193,6 +193,7 @@ export class ComboAdminController {
           create: data.items.map((item) => ({
             productId: item.productId,
             qty: item.qty || 1,
+            discountPct: item.discountPct ?? null,
           })),
         } : undefined,
       },
