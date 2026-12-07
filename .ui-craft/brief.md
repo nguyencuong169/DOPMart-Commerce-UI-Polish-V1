@@ -125,3 +125,8 @@ Before marking work complete:
 - Desktop table actions and mobile combo-card actions must expose the same available operations (detail, edit, enable/pause, delete). While a mutation is pending, disable all row actions to prevent duplicate requests.
 - Mobile action groups must wrap within the card width; metadata should occupy its own row and action buttons should use a two-column layout without horizontal overflow.
 - Combo edit APIs must validate the effective date range after merging partial updates with persisted dates. Validate edited names/descriptions at the API boundary and normalize names before persistence.
+
+
+### Promotion data integrity and KPI accuracy (2026-12-07)
+- KPI cards must use the domain metric they claim to represent. Do not substitute inventory counts/value for promotion revenue, combo counts, or realized discount totals. If reliable transaction aggregates are unavailable, show truthful counts from persisted promotion/combo records instead of estimating financial values.
+- Keep API values separate from display formatting. Date strings formatted for locale display must never be sent back in mutation payloads; status toggles and edits should use the persisted ISO timestamps from the source record.
