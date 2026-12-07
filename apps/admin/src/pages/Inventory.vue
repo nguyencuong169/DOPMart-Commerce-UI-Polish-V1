@@ -70,9 +70,15 @@ async function apply() {
     message.value = 'Đã cập nhật tồn kho';
     delta.value = 0;
     reason.value = '';
-    await Promise.all([history(), s.load()]);
   } catch (e) {
     formError.value = e instanceof Error ? e.message : `Cập nhật tồn kho "${p.name}" thất bại. Vui lòng thử lại.`;
+    applying.value = false;
+    return;
+  }
+  try {
+    await Promise.all([history(), s.load()]);
+  } catch {
+    historyError.value = 'Đã cập nhật tồn kho nhưng chưa làm mới được toàn bộ dữ liệu. Vui lòng nhấn Làm mới.';
   } finally {
     applying.value = false;
   }
