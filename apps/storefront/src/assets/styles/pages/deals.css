@@ -81,7 +81,7 @@
       font-family: var(--font-heading);
       font-style: italic;
       font-weight: 800;
-      font-size: clamp(var(--text-xl), 5vw, var(--text-3xl));
+      font-size: clamp(var(--text-xl), 4vw, var(--text-2xl));
       line-height: 1.02;
       letter-spacing: -0.03em;
       color: var(--text-primary);
@@ -804,7 +804,7 @@
 
     .section-heading {
       font-family: var(--font-heading);
-      font-size: var(--text-2xl);
+      font-size: var(--text-xl);
       font-weight: 800;
       color: var(--text-primary);
       line-height: 1.2;
