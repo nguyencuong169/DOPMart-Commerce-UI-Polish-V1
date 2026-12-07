@@ -45,6 +45,7 @@ assert.deepEqual(
   ),
   [
     { productId: "unchanged", remainingQuantity: 0 },
+    { productId: "changed", remainingQuantity: 2 },
     { productId: "partial", remainingQuantity: 3 },
     { productId: "removed", remainingQuantity: 0 },
   ],
