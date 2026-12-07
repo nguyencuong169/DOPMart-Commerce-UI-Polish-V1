@@ -142,6 +142,11 @@ function closeOrderDetail() {
   selectedOrder.value = null;
 }
 
+function printDashboardReceipt() {
+  if (!selectedOrder.value || !detailPanelOpen.value) return;
+  window.print();
+}
+
 function openReport(kpi: string) {
   if (kpi === "Doanh thu") {
     router.push("/reports");
@@ -975,7 +980,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           <button
             type="button"
             class="pos-btn pos-btn--neon"
-            @click="closeOrderDetail"
+            @click="printDashboardReceipt"
           >
             In bill 80mm
           </button>
@@ -1821,4 +1826,17 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 .recent-orders-footer .act-btn{white-space:normal}
 .recent-empty{text-align:center;padding:24px!important;color:var(--text-dim)}
 @media(max-width:860px){.pos-bento-grow{gap:10px}}
+</style>
+<style scoped>
+@media print {
+  @page { size: 80mm auto; margin: 3mm; }
+  :global(html), :global(body) { background: #fff !important; margin: 0 !important; }
+  :global(body *) { visibility: hidden !important; }
+  :global(.pos-drawer-backdrop), :global(.pos-drawer-panel), :global(.pos-drawer-body), :global(.receipt-80mm), :global(.receipt-80mm *) { visibility: visible !important; }
+  :global(.pos-drawer-backdrop) { display: block !important; position: static !important; inset: auto !important; background: transparent !important; }
+  :global(.pos-drawer-panel) { display: block !important; position: static !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; padding: 0 !important; overflow: visible !important; transform: none !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+  :global(.pos-drawer-head), :global(.pos-drawer-foot) { display: none !important; }
+  :global(.pos-drawer-body) { display: block !important; overflow: visible !important; }
+  :global(.receipt-80mm) { width: 80mm !important; max-width: 80mm !important; margin: 0 auto !important; padding: 3mm !important; box-shadow: none !important; border: 0 !important; break-inside: avoid; }
+}
 </style>
