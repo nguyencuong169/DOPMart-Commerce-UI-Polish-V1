@@ -122,3 +122,16 @@
 #catalog-view .catalog-toolbar-surface .catalog213-filter-slot{flex:1 0 100%;min-width:0}
 @media(hover:hover){#catalog-view .catalog-toolbar-surface select:hover{border-color:var(--commerce-action)}}
 @media(max-width:767px){#catalog-view .catalog-compact .catalog-toolbar-surface{padding:10px}#catalog-view .catalog-toolbar-surface .catalog-controls-row{flex:1 1 100%}#catalog-view .catalog-toolbar-surface select{height:44px;font-size:16px}}
+
+/* Full-width merchandise surfaces, with consistent inner gutters. */
+.storefront-layout .brand-logo .brand-dop{background:var(--commerce-action)!important;color:var(--commerce-paper)!important}
+.storefront-layout .storefront-content #storefront-view.commerce-home #hero-section.campaign-hero{width:100%;max-width:none;margin:0;padding:0}
+.storefront-layout #hero-section .campaign-shell{width:100%;max-width:none}
+.storefront-layout #hero-section .campaign-banner{min-height:max(0px,calc(100vh - var(--commerce-hero-offset,120px) - var(--commerce-nav-measured,0px)));min-height:max(0px,calc(100dvh - var(--commerce-hero-offset,120px) - var(--commerce-nav-measured,0px)))}
+.storefront-layout .storefront-content #storefront-view.commerce-home > .section-block > .container,
+.storefront-layout .storefront-content #storefront-view.commerce-home > .container,
+.storefront-layout .storefront-content .deals-view > .section-block > .container{width:100%;max-width:none;max-inline-size:none;box-sizing:border-box;padding-inline:clamp(16px,3vw,48px);margin-inline:auto}
+@media(min-width:768px){
+.storefront-layout #hero-section .campaign-art{max-width:calc(max(280px,100dvh - var(--commerce-hero-offset,120px) - 90px) * 1.39);justify-self:center}
+.storefront-layout .storefront-content #storefront-view.commerce-home .commerce-shelf-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
