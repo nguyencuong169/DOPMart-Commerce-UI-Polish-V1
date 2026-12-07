@@ -47,3 +47,37 @@
 .storefront-layout :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary,.cart-add-btn,.wish-btn):focus-visible{
  outline:2px solid var(--commerce-focus);outline-offset:2px;
 }
+
+/* Compact catalog and matching category offer artwork; keep existing palette. */
+#catalog-view .catalog-main.catalog-compact{gap:10px;align-content:start}
+#catalog-view .catalog-compact .catalog-heading-group{min-height:0;margin:0;padding:0}
+#catalog-view .catalog-compact .catalog-heading-group h1{font-size:clamp(22px,2.2vw,30px);margin:2px 0 4px;line-height:1.2}
+#catalog-view .catalog-compact :is(.catalog29-kicker,.catalog-result-meta){margin:0;line-height:1.4}
+#catalog-view .catalog-compact .catalog-controls-row{margin:0;min-height:0;gap:8px}
+#catalog-view .catalog-compact .catalog-extra-filters{margin:0;padding:8px 12px;gap:8px 12px}
+#catalog-view .catalog-compact .catalog213-filter-slot{min-height:0;margin:0}
+#catalog-view .catalog-compact .catalog29-active{min-height:0;margin:0;padding:0;gap:6px;flex-wrap:wrap}
+#catalog-view .catalog-compact .catalog29-basket{margin:0;padding:8px 12px;gap:8px}
+#catalog-view .catalog-compact .catalog29-basket-icon{width:36px;height:36px}
+#catalog-view .catalog-compact .catalog213-results{margin:0;min-width:0}
+@media(min-width:768px){
+ #catalog-view .catalog-compact{grid-template-columns:minmax(0,1fr) auto}
+ #catalog-view .catalog-compact > *{grid-column:1/-1}
+ #catalog-view .catalog-compact .catalog-heading-group{grid-column:1;grid-row:1}
+ #catalog-view .catalog-compact .catalog-controls-row{grid-column:2;grid-row:1;align-self:center}
+}
+#deals-view .cat-deals-grid .cat-deal-card{display:flex;flex-direction:column;align-items:stretch;position:relative;overflow:hidden;padding:0;gap:0;min-width:0;background:var(--commerce-paper);border:1px solid var(--commerce-line);border-radius:12px;box-shadow:none}
+#deals-view .cat-deals-grid .cat-deal-card .cat-deal-art{order:-1;position:relative;inset:auto;width:100%;height:auto;aspect-ratio:4/3;display:grid;place-items:center;background:var(--commerce-neutral);border:0;border-radius:0;box-shadow:none;margin:0;padding:12px;overflow:hidden}
+#deals-view .cat-deal-card .cat-deal-art .cat-img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;background:transparent;border:0;border-radius:0;box-shadow:none}
+#deals-view .cat-deal-card .cat-deal-content{position:relative;inset:auto;display:grid;gap:6px;padding:12px 34px 12px 12px;min-width:0}
+#deals-view .cat-deal-card .cat-deal-title{overflow-wrap:anywhere}
+#deals-view .cat-deal-card .cat-deal-arrow{position:absolute;inset:auto 12px 12px auto;color:var(--commerce-action)}
+#deals-view .cat-deals-grid .cat-deal-card[aria-pressed=true]{border-color:var(--commerce-action);outline:1px solid var(--commerce-action);outline-offset:-1px}
+#deals-view .cat-deals-grid .cat-deal-card:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+@media(hover:hover){#deals-view .cat-deals-grid .cat-deal-card:hover{border-color:var(--commerce-action);transform:none}}
+@media(max-width:767px){
+ #catalog-view .catalog-main.catalog-compact{gap:8px}
+ #catalog-view .catalog-compact .catalog-extra-filters.mobile-open{padding:10px;gap:8px}
+ #deals-view .cat-deal-card .cat-deal-content{padding:10px 28px 10px 10px}
+ #deals-view .cat-deal-card .cat-deal-art{padding:8px}
+}
