@@ -189,13 +189,15 @@ export class ComboAdminController {
 
     }
 
-    if (data.items && data.items.every(item => item.discountPct !== undefined)) {
+    const effectiveItems = data.items ?? await this.db.comboItem.findMany({where:{comboId:id},select:{productId:true,qty:true,discountPct:true}});
+    const effectiveComboPrice = data.comboPrice ?? existing.comboPrice;
+    if (effectiveItems.length && effectiveItems.every(item => item.discountPct !== null && item.discountPct !== undefined)) {
       let calculated = 0;
-      for (const item of data.items) {
+      for (const item of effectiveItems) {
         const product = await this.db.product.findUniqueOrThrow({ where: { id: item.productId } });
         calculated += Math.round(product.price * item.qty * (100 - item.discountPct!) / 100);
       }
-      if (data.comboPrice === undefined || calculated !== data.comboPrice) {
+      if (calculated !== effectiveComboPrice) {
         throw new BadRequestException('Giá combo không khớp tổng giá sau khi áp dụng % giảm từng sản phẩm');
       }
     }
