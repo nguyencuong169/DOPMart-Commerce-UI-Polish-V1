@@ -22,7 +22,8 @@ import PromoBanner from "../components/home/PromoBanner.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { Truck, ShoppingBasket, Clock3, HeartHandshake } from "@lucide/vue";
-const recent = computed(() => resolveRecent(products, discovery.viewed, "", 4));
+const HOME_SHELF_LIMIT = 5;
+const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
 // Keep a shelf stable while the customer clicks its cards. Refresh recommendations on re-entry.
 const personalization = {
   viewed: [...discovery.viewed],
@@ -38,7 +39,7 @@ const personalized = computed(
 const recommended = computed(() =>
   recommendations(
     products.filter((p) => p.category !== "combo"),
-    { mode: "personal", ...personalization, limit: 4 },
+    { mode: "personal", ...personalization, limit: HOME_SHELF_LIMIT },
   ),
 );
 // Managed combo offers and ordinary SKUs use the same catalog API.
@@ -66,7 +67,7 @@ const shelves = computed(() => {
       items: (highlighted.length
         ? highlighted
         : products.filter((p) => p.category !== "combo")
-      ).slice(0, 4),
+      ).slice(0, HOME_SHELF_LIMIT),
     },
     {
       id: "combo",
@@ -74,7 +75,7 @@ const shelves = computed(() => {
       kicker: "MUA CÙNG ĐỒNG NGHIỆP",
       title: "Combo văn phòng",
       description: "Kết hợp món yêu thích, thêm vui mỗi ngày.",
-      items: comboItems.value.slice(0, 4),
+      items: comboItems.value.slice(0, HOME_SHELF_LIMIT),
     },
     {
       id: "new",
@@ -84,7 +85,7 @@ const shelves = computed(() => {
       description: "Khám phá những món vừa có tại DOP Mart.",
       items: products
         .filter((p) => p.isNew && p.category !== "combo")
-        .slice(0, 4),
+        .slice(0, HOME_SHELF_LIMIT),
     },
   ];
 });
@@ -139,7 +140,7 @@ onMounted(loadHome);
             <ProductGrid
               :items="shelf.items"
               :loading="initialLoading"
-              :skeleton-count="4"
+              :skeleton-count="HOME_SHELF_LIMIT"
               :empty-action-label="'Khám phá sản phẩm'"
               @empty-action="actions.openCollection(shelf.title, shelf.mode)"
               @wish="actions.toggleWish"
