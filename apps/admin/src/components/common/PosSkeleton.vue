@@ -22,7 +22,7 @@ function skeletonHeight(i: number): string {
 </script>
 
 <template>
-  <div class="pos-skeleton">
+  <div class="pos-skeleton" role="status" aria-live="polite" aria-label="Đang tải dữ liệu">
     <div
       v-for="i in lines"
       :key="i"
