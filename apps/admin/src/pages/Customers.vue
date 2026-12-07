@@ -504,9 +504,11 @@ onUnmounted(() => {
             : `Phiếu 80MM // ${selected?.id}`
       "
       tone="neon"
+      :busy="savingCustomer"
       @update:is-open="closePanel"
     >
       <template #body>
+        <PosError :message="formError" tone="coral" />
         <div v-if="panelMode === 'create'">
           <div class="pos-field">
             <label for="newCustName">Họ tên khách hàng</label>
@@ -516,6 +518,7 @@ onUnmounted(() => {
               type="text"
               class="pos-input"
               placeholder="Hoàng Nam"
+              required maxlength="120" :disabled="savingCustomer"
             />
           </div>
           <div class="pos-field">
@@ -523,9 +526,10 @@ onUnmounted(() => {
             <input
               id="newCustPhone"
               v-model="newForm.phone"
-              type="text"
+              type="tel"
               class="pos-input mono"
               placeholder="0909 887 654"
+              required minlength="8" maxlength="30" :disabled="savingCustomer"
             />
           </div>
           <div class="pos-field">
@@ -534,6 +538,7 @@ onUnmounted(() => {
               id="newCustChannel"
               v-model="newForm.channel"
               class="pos-input"
+              :disabled="savingCustomer"
             >
               <option>POS Quầy</option>
               <option>DOP App</option>
@@ -550,6 +555,7 @@ onUnmounted(() => {
               type="text"
               class="pos-input"
               placeholder="Hoàng Nam"
+              required maxlength="120" :disabled="savingCustomer"
             />
           </div>
           <div class="pos-field">
@@ -557,9 +563,10 @@ onUnmounted(() => {
             <input
               id="editCustPhone"
               v-model="newForm.phone"
-              type="text"
+              type="tel"
               class="pos-input mono"
               placeholder="0909 887 654"
+              minlength="8" maxlength="30" :disabled="savingCustomer"
             />
           </div>
           <div class="pos-field">
@@ -568,6 +575,7 @@ onUnmounted(() => {
               id="editCustChannel"
               v-model="newForm.channel"
               class="pos-input"
+              :disabled="savingCustomer"
             >
               <option>POS Quầy</option>
               <option>DOP App</option>
@@ -627,24 +635,12 @@ onUnmounted(() => {
       </template>
       <template #foot>
         <template v-if="panelMode === 'create'">
-          <button type="button" class="pos-btn" @click="closePanel">Hủy</button>
-          <button
-            type="button"
-            class="pos-btn pos-btn--neon"
-            @click="submitCreate"
-          >
-            Lưu hội viên
-          </button>
+          <PosButton :disabled="savingCustomer" @click="closePanel">Hủy</PosButton>
+          <PosButton tone="neon" :loading="savingCustomer" @click="submitCreate">Lưu hội viên</PosButton>
         </template>
         <template v-else-if="panelMode === 'edit'">
-          <button type="button" class="pos-btn" @click="closePanel">Hủy</button>
-          <button
-            type="button"
-            class="pos-btn pos-btn--neon"
-            @click="submitEdit"
-          >
-            Cập nhật
-          </button>
+          <PosButton :disabled="savingCustomer" @click="closePanel">Hủy</PosButton>
+          <PosButton tone="neon" :loading="savingCustomer" @click="submitEdit">Cập nhật</PosButton>
         </template>
         <template v-else>
           <button type="button" class="pos-btn" @click="closePanel">
