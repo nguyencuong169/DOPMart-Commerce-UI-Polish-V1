@@ -27,7 +27,10 @@ async function history() {
     historyBusy.value = false;
   }
 }
-onMounted(history);
+onMounted(async () => { await Promise.all([s.load(), history()]); });
+async function refreshInventory() {
+  await Promise.all([s.load(), history()]);
+}
 const id = ref('');
 const delta = ref(0);
 const reason = ref('');
@@ -93,7 +96,7 @@ async function apply() {
           <h2>[TON_KHO_HIEN_TAI]</h2>
           <p>Danh sách tồn kho theo từng sản phẩm</p>
         </div>
-        <span class="tag-pos tag-pos--sky">{{ s.products.length }} SKU</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ s.products.length }} SKU</span><button class="pos-btn" type="button" @click="refreshInventory" :disabled="historyBusy">{{ historyBusy ? "Đang tải…" : "↻ Làm mới kho" }}</button></div>
       </div>
       <div class="pos-table-wrap">
         <table class="pos-table">
