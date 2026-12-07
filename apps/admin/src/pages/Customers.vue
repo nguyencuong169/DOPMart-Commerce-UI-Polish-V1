@@ -7,6 +7,7 @@ import PosSkeleton from "../components/common/PosSkeleton.vue";
 import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import PosRightPanel from "../components/common/PosRightPanel.vue";
+import PosButton from "../components/common/PosButton.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 
 type Customer = {
@@ -21,6 +22,8 @@ const rows = ref<Customer[]>([]);
 const q = inject<Ref<string>>("adminHeaderSearch", ref(""));
 const error = ref("");
 const busy = ref(false);
+const savingCustomer = ref(false);
+const formError = ref("");
 const activeTier = ref<"all" | "vip" | "reg" | "new">("all");
 const panelOpen = ref(false);
 const panelMode = ref<"create" | "edit" | "receipt">("create");
@@ -97,6 +100,7 @@ function initials(name: string) {
 }
 
 function openCreate() {
+  formError.value = "";
   panelMode.value = "create";
   panelOpen.value = true;
   selected.value = null;
@@ -104,6 +108,7 @@ function openCreate() {
 }
 
 function openEdit(customer: Customer) {
+  formError.value = "";
   panelMode.value = "edit";
   panelOpen.value = true;
   selected.value = customer;
@@ -115,27 +120,19 @@ function openEdit(customer: Customer) {
 }
 
 async function submitEdit() {
-  if (!selected.value) return;
-  if (busy.value) return;
+  if (!selected.value || savingCustomer.value) return;
+  const name = newForm.value.name.trim();
+  const phone = newForm.value.phone.trim();
+  if (!name) { formError.value = "Vui lòng nhập họ tên khách hàng."; return; }
+  if (phone && !/^[0-9+().\s-]{8,30}$/.test(phone)) { formError.value = "Số điện thoại không hợp lệ. Vui lòng kiểm tra lại."; return; }
+  savingCustomer.value = true; formError.value = "";
   try {
-    await adminRequest(
-      `/customers/${encodeURIComponent(selected.value.id)}`,
-      "PATCH",
-      {
-        name: newForm.value.name,
-        phone: newForm.value.phone,
-        channel: newForm.value.channel,
-      },
-    );
+    await adminRequest("/customers/" + encodeURIComponent(selected.value.id), "PATCH", { name, phone, channel: newForm.value.channel });
     const idx = rows.value.findIndex((x) => x.id === selected.value!.id);
-    if (idx !== -1) {
-      rows.value[idx].name = newForm.value.name;
-      rows.value[idx].phone = newForm.value.phone;
-    }
+    if (idx !== -1) { rows.value[idx].name = name; rows.value[idx].phone = phone || null; }
     closePanel();
-  } catch (e) {
-    error.value = "Không cập nhật được thông tin khách hàng. Vui lòng thử lại.";
-  }
+  } catch (e) { formError.value = "Không cập nhật được thông tin khách hàng. Vui lòng thử lại."; }
+  finally { savingCustomer.value = false; }
 }
 
 function openReceipt(customer: Customer) {
@@ -150,20 +147,18 @@ function closePanel() {
 }
 
 async function submitCreate() {
-  const name = newForm.value.name.trim() || "Khách mới";
-  const phone = newForm.value.phone.trim() || "0900 000 000";
+  if (savingCustomer.value) return;
+  const name = newForm.value.name.trim();
+  const phone = newForm.value.phone.trim();
+  if (!name) { formError.value = "Vui lòng nhập họ tên khách hàng."; return; }
+  if (!phone) { formError.value = "Vui lòng nhập số điện thoại khách hàng."; return; }
+  if (!/^[0-9+().\s-]{8,30}$/.test(phone)) { formError.value = "Số điện thoại không hợp lệ. Vui lòng kiểm tra lại."; return; }
+  savingCustomer.value = true; formError.value = "";
   try {
-    const created = await adminRequest<Customer>("/customers", "POST", {
-      name,
-      phone,
-      email: "",
-      channel: newForm.value.channel,
-    });
-    rows.value.unshift(created);
-    closePanel();
-  } catch (e) {
-    error.value = "Không tạo được khách hàng. Kiểm tra kết nối và thử lại.";
-  }
+    const created = await adminRequest<Customer>("/customers", "POST", { name, phone, email: "", channel: newForm.value.channel });
+    rows.value.unshift(created); closePanel();
+  } catch (e) { formError.value = "Không tạo được khách hàng. Kiểm tra kết nối và thử lại."; }
+  finally { savingCustomer.value = false; }
 }
 
 async function addOrders(customer: Customer, n: number) {
