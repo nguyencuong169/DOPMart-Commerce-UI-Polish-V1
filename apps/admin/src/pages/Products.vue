@@ -14,7 +14,6 @@ import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useAutoFitPageSize } from "../composables/useAutoFitPageSize";
 import { useToast } from "../composables/useToast";
-import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { AdminProduct } from "../domain";
 import type {
   ProductStatusFilter,
@@ -420,28 +419,6 @@ function changePage(dir: number) {
   if (next >= 1 && next <= totalPages.value) currentPage.value = next;
 }
 
-// Provide header actions for AdminShell
-provideHeaderActions([
-  {
-    type: 'button',
-    label: '↑ Import / Edit CSV',
-    variant: 'primary',
-    onClick: openCsvModal
-  },
-  {
-    type: 'button',
-    label: 'Đặt lại bộ lọc',
-    variant: 'primary',
-    onClick: resetFilters
-  },
-  {
-    type: 'button',
-    label: '+ Thêm sản phẩm mới',
-    variant: 'primary',
-    onClick: () => edit()
-  }
-]);
-
 onMounted(async () => {
   loading.value = true;
   error.value = "";
@@ -461,6 +438,18 @@ onMounted(async () => {
 
     <PosSkeleton v-if="loading" :lines="3" :blocks="1" class="pos-fade" />
     <PosError v-if="error && !loading" :message="error" tone="coral" class="pos-fade" />
+
+    <div class="product-page-actions" aria-label="Thao tác sản phẩm">
+      <button type="button" class="act-btn act-btn--go" @click="openCsvModal">
+        ↑ Import sản phẩm bằng CSV
+      </button>
+      <button type="button" class="act-btn" @click="resetFilters">
+        Đặt lại bộ lọc
+      </button>
+      <button type="button" class="act-btn act-btn--primary" @click="edit()">
+        + Thêm sản phẩm mới
+      </button>
+    </div>
 
     <!-- URGENT ALERT BAR -->
     <PosAlertBar v-if="urgentCount > 0" tone="coral">
@@ -2012,6 +2001,9 @@ tbody tr:hover td {
   .pos-products-page #catalogSection .mobile-prod-list { overflow-y: auto; }
 }
 
+.product-page-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;flex:0 0 auto}
+.product-page-actions .act-btn{min-height:40px}
+@media(max-width:600px){.product-page-actions{display:grid;grid-template-columns:1fr 1fr}.product-page-actions .act-btn:first-child{grid-column:1/-1}.product-page-actions .act-btn{width:100%;justify-content:center}}
 .csv-import-backdrop{position:fixed;inset:0;z-index:var(--z-overlay);display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,6,9,.76)}
 .csv-import-panel{display:flex;flex-direction:column;gap:14px;width:min(1180px,96vw);max-height:90vh;min-height:0;padding:18px;background:var(--surface-pos);border:1px solid var(--line-bright);border-radius:var(--radius-lg);box-shadow:var(--component-drawer-shadow);color:var(--text-ink)}
 .csv-import-head,.csv-import-foot,.csv-import-tools,.csv-import-counts{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
