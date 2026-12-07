@@ -132,7 +132,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
 
   <PosSkeleton v-if="!loaded && !comboError" :lines="2" :blocks="1" />
 
-  <div v-if="loaded && !comboError" class="pos-workspace">
+  <div v-if="loaded && !comboError" class="pos-workspace pos-combos-workspace">
     <div class="pos-head-row">
       <div>
         <h1 style="text-wrap: balance;">DOP&nbsp;Mart • Gói Combo</h1>
@@ -180,7 +180,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
       </div>
     </section>
 
-    <section class="receipt-ticket receipt-ticket--amber receipt-ticket--fit">
+    <section class="receipt-ticket receipt-ticket--amber receipt-ticket--fit pos-combo-list">
       <PosPanelHead title="[DANH_SACH_GOI_COMBO_SAN_PHAM_POS]" subtitle="Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món • Khung giờ Available &amp; Tồn kho khả dụng" :tag-label="badgeLabel" tagTone="amber" />
       <div class="filter-toolbar">
         <div class="pos-mini-tabs">
@@ -621,3 +621,54 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
   .pos-workspace { gap: 12px; }
 }
 </style>
+
+
+/* Combo list owns the remaining viewport height; only its data area scrolls. */
+:global(.pos-content:has(.pos-combos-workspace)) {
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 20px;
+}
+:global(.pos-content:has(.pos-combos-workspace) .pos-route-frame) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.pos-combos-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.pos-combo-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pos-combo-list > .pos-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: auto;
+  scrollbar-color: var(--line-bright) var(--surface-pos);
+}
+.pos-combo-list > .pos-table-wrap::-webkit-scrollbar,
+.pos-combo-list > .mobile-cards-list::-webkit-scrollbar { width: 10px; }
+.pos-combo-list > .pos-table-wrap::-webkit-scrollbar-thumb,
+.pos-combo-list > .mobile-cards-list::-webkit-scrollbar-thumb {
+  background: var(--line-bright);
+  border: 2px solid var(--surface-pos);
+  border-radius: 8px;
+}
+.pos-combo-list > .mobile-cards-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 860px) {
+  :global(.pos-content:has(.pos-combos-workspace)) { padding-bottom: 0; }
+  .pos-combo-list > .mobile-cards-list { padding-bottom: 8px; }
+}
