@@ -1,3 +1,4 @@
+import { invalidateGroup } from "./group-order-events";
 import {
   Controller,
   Get,
@@ -700,6 +701,7 @@ export class CommerceController {
       await tx.groupOrder.update({where:{id:group.id},data:{revision:{increment:1}}});
       return group.id;
     });
+    invalidateGroup(id);
     return this.groupView(id,customerId);
   }
   private async groupMutation<T>(fn:(tx:Prisma.TransactionClient)=>Promise<T>):Promise<T>{
@@ -724,6 +726,7 @@ export class CommerceController {
       await tx.groupOrderMember.update({where:{id:member.id},data:{readyAt:now}});
       await tx.groupOrder.update({where:{id},data:{revision:{increment:1},...(allReady?{status:"LOCKED",closedAt:now}:{})}});
     });
+    invalidateGroup(id);
     return this.groupView(id,customerId);
   }
   @Get("group-orders/:id") async getGroupOrder(
@@ -743,7 +746,7 @@ export class CommerceController {
     const customerId = await this.customer(h),
       quantity = int(b?.quantity, 0, 99);
     try {
-      return await this.db.$transaction(
+      const result = await this.db.$transaction(
         async (tx) => {
           const group = await tx.groupOrder.findUnique({
             where: { id },
@@ -818,6 +821,8 @@ export class CommerceController {
         },
         { isolationLevel: "Serializable" },
       );
+      invalidateGroup(id);
+      return result;
     } catch (e) {
       if ((e as { code?: string })?.code === "P2034")
         throw new ConflictException(
@@ -885,7 +890,7 @@ export class CommerceController {
       recipient = str(b?.recipient, 200);
     if (b?.payment !== "cod") throw new BadRequestException("COD only");
     try {
-      return await this.db.$transaction(
+      const result = await this.db.$transaction(
         async (tx) => {
           const group = await tx.groupOrder.findUnique({ where: { id } });
           if (!group) throw new NotFoundException();
@@ -1034,16 +1039,18 @@ export class CommerceController {
         },
         { isolationLevel: "Serializable" },
       );
+      invalidateGroup(id);
+      return result;
     } catch (e) {
       const code = (e as { code?: string })?.code;
       if (code === "P2002" || code === "P2034") {
         const group = await this.db.groupOrder.findUnique({ where: { id } });
-        if (group?.orderId) {
+        if (group?.ownerId === customerId && group.orderId) {
           const order = await this.db.order.findUnique({
             where: { id: group.orderId },
             include: { items: true, combos: true },
           });
-          if (order) return order;
+          if (order) { invalidateGroup(id); return order; }
         }
         if (code === "P2034")
           throw new ConflictException("Group changed; retry");
