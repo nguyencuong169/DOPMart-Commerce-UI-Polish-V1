@@ -71,7 +71,7 @@ export class CommerceController {
   const cart=await tx.cartItem.findMany({where:{customerId,...selection(b)},include:{product:true},orderBy:{productId:'asc'}});
   if(b?.productIds&&cart.length!==new Set(b.productIds).size)throw new ConflictException('Invalid cart selection');
   const managed=new Map<string,number>();
-  const lines:{productId:string;quantity:number;unitPrice:number}[]=[];
+  const lines:{productId:string;quantity:number;unitPrice:number;sourceComboId?:string}[]=[];
   for(const i of cart){
    const id=managedComboId(i.productId);
    if(id!==null){managed.set(id,(managed.get(id)??0)+i.quantity);continue;}
@@ -87,7 +87,7 @@ export class CommerceController {
   for(const [id,qty] of managed){
    const c=await findCombo(tx,id);
    if(!c)throw new ConflictException('Combo unavailable');
-   try{lines.push(...comboOrderLines(c,qty,now));snapshots.push({comboId:id,name:c.name,quantity:qty,unitPrice:c.comboPrice});}catch{throw new ConflictException('Combo unavailable or insufficient stock');}
+   try{lines.push(...comboOrderLines(c,qty,now).map(line=>({...line,sourceComboId:id})));snapshots.push({comboId:id,name:c.name,quantity:qty,unitPrice:c.comboPrice});}catch{throw new ConflictException('Combo unavailable or insufficient stock');}
   }
   if(!lines.length)throw new ConflictException('Empty cart');
   const subtotal=lines.reduce((n,i)=>n+i.quantity*i.unitPrice,0);

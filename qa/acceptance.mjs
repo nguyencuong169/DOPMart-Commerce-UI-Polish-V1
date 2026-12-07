@@ -56,6 +56,7 @@ assert.deepEqual(co.combos.map(({comboId,name,quantity,unitPrice})=>({comboId,na
 assert.ok((await call('/admin/orders','GET',undefined,staff)).find(o=>o.id===co.id).combos.some(c=>c.comboId===combo.id));
 assert.ok((await call('/commerce/orders','GET',undefined,token)).find(o=>o.id===co.id).combos.some(c=>c.comboId===combo.id));assert.equal(await stock(),1);
 assert.equal((await call('/products/'+product2)).inventory.quantity,3);
+assert.ok(co.items.every(i=>i.sourceComboId===combo.id));
 assert.equal(co.items.reduce((s,i)=>s+i.quantity*i.unitPrice,0),34999);
 assert.equal((await call('/commerce/checkout','POST',cb,token)).id,co.id);
 assert.equal((await call('/products/'+offerPath)).inventory.quantity,0);

@@ -98,6 +98,7 @@ model OrderItem {
   product Product @relation(fields: [productId], references: [id])
   quantity Int
   unitPrice Int
+  sourceComboId String?
 }
 model Promotion {
   id String @id @default(cuid())

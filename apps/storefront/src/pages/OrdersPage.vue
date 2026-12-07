@@ -102,9 +102,15 @@ const excluded = ref<string[]>([]);
 const rebuyOrder = computed(() =>
   orderState.orders.find((o) => o.id === rebuyId.value),
 );
+function rebuyItems(o:Order){
+  if(!o.combos?.length)return o.items;
+  const offers=o.combos.map(c=>({id:'combo:'+c.comboId,qty:c.quantity}));
+  // Transitional snapshots without provenance cannot distinguish standalone lines safely.
+  return [...offers,...(o.items.some(i=>i.sourceComboId)?o.items.filter(i=>!i.sourceComboId):[])];
+}
 const rebuyPlan = computed(() =>
   rebuyOrder.value
-    ? planRebuy(rebuyOrder.value.items, products, commerce.cart)
+    ? planRebuy(rebuyItems(rebuyOrder.value), products, commerce.cart)
     : [],
 );
 const rebuySummary = computed(() =>
