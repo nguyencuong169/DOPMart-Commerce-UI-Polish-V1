@@ -29,3 +29,11 @@ Quản trị viên ca trực / thu ngân trưởng vận hành trực tiếp t�
 - Keep a consistent 16px vertical rhythm between sections (14px tablet, 12px narrow mobile). Internal card/table padding remains owned by the component.
 - Reports, Categories, Inventory, and Combos use this single-gutter rule. Avoid adding page-specific horizontal margins or padding unless a documented layout requires it.
 - Data tables scroll inside their own table/list region; the browser document must not become the scroll container.
+
+
+## AdminShell action and period controls
+- HTML files under `apps/admin/design-system` are the visual source of truth; reuse their button styles, not new page-specific variants.
+- Register page-level actions through `provideHeaderActions` in the upper-right AdminShell, on the search row at desktop widths. Keep reset, refresh, bulk import and create actions out of product filter toolbars. Keep contextual row, modal and empty-state actions local.
+- Ordinary header buttons follow `.pos-btn` from `products/dop_mart_design_system_products.html`; primary actions follow `.pos-btn--primary`. Chips are reserved for actual filter choices.
+- Period selectors follow `.pos-period-group`, `.pos-period-btn` and `.active` from `customer/customer.html`: one dashed container, mono labels, neon selected state. Use Hôm nay / 7 ngày / Tháng này and preserve existing filtering logic. Do not add date filters to screens without meaningful date data.
+- At narrow widths allow wrapping and 44px touch targets; never clip search or actions. Verify loading/disabled states and avoid duplicate page-level controls.
