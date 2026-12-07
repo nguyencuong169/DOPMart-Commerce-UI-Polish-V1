@@ -566,7 +566,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
           <PosPanelHead
             title="[GIA_TRI_DON_HOAN_THANH_7_NGAY]"
-          subtitle="Tổng giá trị đơn hoàn thành · đủ 7 ngày theo thứ tự thời gian"
+          subtitle="Khách thanh toán sau khuyến mãi, gồm phí vận chuyển · đủ 7 ngày"
           :tagLabel="`Hôm nay • ${barDays[6]?.val || '0đ'}`"
           tagTone="neon"
         />
