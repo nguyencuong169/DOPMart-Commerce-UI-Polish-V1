@@ -2,7 +2,7 @@
 import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { ref, onMounted } from 'vue';
-import { adminRequest, staff } from '../auth';
+import { adminRequest } from '../auth';
 import PosError from '../components/common/PosError.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 
@@ -61,7 +61,7 @@ function save(row: Row) {
     }),
   );
 }
-onMounted(() => action(async () => {}));
+onMounted(load);
 const shellActions=provideHeaderActions();
 watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}}]));
 </script>
