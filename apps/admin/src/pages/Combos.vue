@@ -550,20 +550,6 @@ onUnmounted(clearHeaderActions);
   color: #07100A;
   font-weight: 800;
 }
-.pos-btn--neon {
-  background: var(--neon);
-  color: #07100A;
-  border-style: solid;
-  border-color: var(--neon);
-  font-weight: 800;
-}
-.pos-btn--amber {
-  background: var(--amber);
-  color: #090C10;
-  border-style: solid;
-  border-color: var(--amber);
-  font-weight: 800;
-}
 .filter-toolbar {
   display: flex;
   align-items: center;
