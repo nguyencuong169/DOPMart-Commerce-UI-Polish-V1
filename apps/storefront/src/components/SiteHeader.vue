@@ -122,12 +122,20 @@ async function navigateSuggestions(event:KeyboardEvent){
 .site-header.commerce-header .header-actions{gap:clamp(8px,1vw,16px);align-items:center}
 .site-header .header-actions .icon-btn{flex-shrink:0}
 .commerce-account-trigger.is-signed-in{color:var(--commerce-action)}
-@media(hover:hover){
- .commerce-account-trigger.is-signed-in:hover{background:var(--commerce-action-soft);color:var(--commerce-action-hover);box-shadow:none}
- .commerce-account-trigger.is-signed-in:hover .commerce-account-icon{color:var(--commerce-action-hover);transform:none}
- .commerce-account-trigger.is-signed-in:hover .commerce-account-check{background:var(--commerce-action-hover);color:var(--commerce-paper)}
+/* Account foreground and background must change together, including global header hover overrides. */
+.site-header #hdr-account-btn.commerce-account-trigger.is-signed-in:is(:hover,:active,:focus-visible){
+ background:var(--commerce-action-hover) !important;
+ color:var(--commerce-paper) !important;
+ box-shadow:none;
 }
-.commerce-account-trigger.is-signed-in:active{background:var(--commerce-action-soft);color:var(--commerce-action-hover)}
-.commerce-account-trigger.is-signed-in:active .commerce-account-icon{color:var(--commerce-action-hover);transform:none}
+.site-header #hdr-account-btn.commerce-account-trigger.is-signed-in:is(:hover,:active,:focus-visible) :is(.commerce-account-icon,.commerce-account-label){
+ color:var(--commerce-paper) !important;
+ transform:none;
+}
+.site-header #hdr-account-btn.commerce-account-trigger.is-signed-in:is(:hover,:active,:focus-visible) .commerce-account-check{
+ background:var(--commerce-paper) !important;
+ color:var(--commerce-action-hover) !important;
+ border-color:var(--commerce-action-hover);
+}
 @media(max-width:767px){.site-header.commerce-header .header-actions{gap:8px}}
 </style>
