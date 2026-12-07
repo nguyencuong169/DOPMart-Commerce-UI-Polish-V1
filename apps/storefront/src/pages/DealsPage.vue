@@ -9,7 +9,7 @@ import {
   error,
   saveVoucher as storeVoucher,
 } from "../stores/deals";
-import { vouchers as demoVouchers, catDealCards } from "../data/dealsData";
+import { vouchers as demoVouchers } from "../data/dealsData";
 import { cartCount } from "../stores/commerce";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
@@ -18,10 +18,10 @@ import DealsFilter from "../components/deals/DealsFilter.vue";
 import snackArtwork from "../assets/banner/compact/premium-snack-mobile.webp";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
-import { makeProductThumbnailUrl } from "../utils/productArtwork";
+import CategoryTile from "../components/common/CategoryTile.vue";
 import { computed, ref, onMounted } from "vue";
 
-import { initialLoading, hasCatalogSnapshot } from "../stores/catalog";
+import { initialLoading, hasCatalogSnapshot, categories, loadCategories } from "../stores/catalog";
 import { discountPercent } from "../utils/discountPercent";
 import * as customer from "../services/customer";
 
@@ -36,17 +36,18 @@ const comboDeals = computed(() =>
     .slice(0, 4),
 );
 const categoryCards = computed(() =>
-  catDealCards.map((card) => ({
+  categories.map((card) => ({
     ...card,
     maxDiscount: Math.max(
       0,
       ...products
-        .filter((p) => p.category === card.id)
+        .filter((p) => card.id === 'sale' || p.category === card.id)
         .map((p) => discountPercent(p.price, p.oldPrice)),
     ),
   })),
 );
 void loadProducts();
+void loadCategories();
 
 async function loadVouchers() {
   if (!customer.remote) return;
@@ -82,7 +83,7 @@ function saveVoucher(code: string) {
   );
 }
 function pick(id: string) {
-  dealsState.category = id;
+  dealsState.category = id === 'sale' ? 'all' : id;
   actions.scrollToSection("deals-hot-shelf");
 }
 </script>
@@ -261,21 +262,7 @@ function pick(id: string) {
         />
 
         <div class="category-row" id="deals-category-grid">
-          <button
-            v-for="card in categoryCards"
-            :key="card.id"
-            type="button"
-            class="cat-card"
-            :data-category="card.id"
-            :aria-pressed="dealsState.category === card.id"
-            @click="pick(card.id)"
-          >
-            <span class="cat-art">
-              <img :src="makeProductThumbnailUrl(card.art)" alt="" width="84" height="72" loading="lazy" decoding="async"/>
-            </span>
-            <span class="cat-label">{{card.title}}</span>
-            <span class="category-offer-caption">{{card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'}}</span>
-          </button>
+          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :selected="dealsState.category === card.id || (card.id === 'sale' && dealsState.category === 'all')" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'" @select="pick"/>
         </div>
       </div>
     </section>
@@ -320,6 +307,9 @@ function pick(id: string) {
 </template>
 
 <style scoped>
-.category-offer-caption{font-size:12px;color:var(--commerce-action);line-height:1.3;text-align:center}
-.cat-card[aria-pressed="true"]{outline:2px solid var(--commerce-action);outline-offset:-2px}
+#deals-category-sec #deals-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;width:100%;max-width:none;overflow:visible;justify-items:stretch}
+#deals-category-sec #deals-category-grid :deep(.cat-card){width:100%;max-width:none;min-width:0;height:auto;min-height:148px;box-sizing:border-box;justify-content:center}
+#deals-category-sec #deals-category-grid :deep(.cat-art){background:var(--commerce-neutral);border-radius:10px;display:grid;place-items:center;width:100%;max-width:120px;height:88px;margin-inline:auto}
+#deals-category-sec #deals-category-grid :deep(.cat-art img){object-fit:contain;max-width:100%;max-height:100%}
+@media(max-width:767px){#deals-category-sec #deals-category-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px}}
 </style>
