@@ -6,12 +6,14 @@ withDefaults(
     isOpen?: boolean;
     title?: string;
     width?: string;
+    maxWidth?: string;
     tone?: TicketTone;
   }>(),
   {
     isOpen: false,
     title: 'CHI TIẾT',
     width: '420px',
+    maxWidth: '90vw',
     tone: 'neon',
   }
 );
@@ -30,7 +32,7 @@ const emit = defineEmits<{
   >
     <aside
       class="pos-right-panel"
-      :style="{ width: width }"
+      :style="{ width: width, maxWidth: maxWidth }"
       :class="`pos-drawer--${tone}`"
       role="dialog"
       aria-modal="true"
