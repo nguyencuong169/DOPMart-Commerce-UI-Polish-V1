@@ -3,7 +3,7 @@
   "version": "19.0.0-rc.5.2",
   "private": true,
   "scripts": {
-    "dev": "nest start --watch",
+    "dev": "nest start --watch --host",
     "build": "nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
