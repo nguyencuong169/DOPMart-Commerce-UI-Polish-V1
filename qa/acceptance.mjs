@@ -73,6 +73,25 @@ assert.equal((await call('/admin/combos/'+combo.id,'GET',undefined,staff)).quant
 await call('/admin/combos/'+combo.id,'PUT',{status:'paused'},staff);
 await call('/products/'+offerPath,'GET',undefined,undefined,404);
 assert.ok(!(await call('/products')).some(p=>p.id===offerId));
+// Explicit per-component discounts must be preserved in saved OrderItem revenue
+// allocations so SKU-level gross profit matches the combo editor's line net values.
+const marginA=product+'-margin-a',marginB=product+'-margin-b';
+await call('/admin/products','POST',{id:marginA,name:'QA margin A',category,price:100000,costPrice:20000,initialStock:5,active:true},staff);
+await call('/admin/products','POST',{id:marginB,name:'QA margin B',category,price:100000,costPrice:20000,initialStock:5,active:true},staff);
+const marginCombo=await call('/admin/combos','POST',{name:'QA explicit component discounts',items:[{productId:marginA,qty:1,discountPct:50},{productId:marginB,qty:1,discountPct:0}],comboPrice:150000},staff);
+assert.deepEqual(marginCombo.itemsResolved.map(i=>i.lineNet),[50000,100000]);
+const marginOffer='combo:'+marginCombo.id;
+await call('/commerce/cart/'+encodeURIComponent(marginOffer),'PUT',{quantity:1},token);
+const marginOrder=await call('/commerce/checkout','POST',{...body,key:id+'-explicit-margin',productIds:[marginOffer]},token);
+assert.deepEqual(marginOrder.items.map(i=>({productId:i.productId,unitPrice:i.unitPrice,unitCostAtSale:i.unitCostAtSale})).sort((x,y)=>x.productId.localeCompare(y.productId)),[
+ {productId:marginA,unitPrice:50000,unitCostAtSale:20000},
+ {productId:marginB,unitPrice:100000,unitCostAtSale:20000},
+].sort((x,y)=>x.productId.localeCompare(y.productId)));
+assert.equal(marginOrder.items.reduce((sum,i)=>sum+i.quantity*i.unitPrice,0),150000);
+await call('/admin/orders/'+marginOrder.id,'PATCH',{status:'cancelled'},staff);
+await call('/admin/combos/'+marginCombo.id,'PUT',{comboPrice:140000},staff,400);
+console.log('PASS: explicit combo discounts match persisted SKU sale prices and reject inconsistent combo price edits');
+
 // Stock receipt draft/confirm lifecycle: draft must not affect stock; confirm exactly once.
 const receiptRef='QA-RECEIPT-'+id;
 const beforeReceiptStock=await stock();
