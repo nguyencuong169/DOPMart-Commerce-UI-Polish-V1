@@ -119,3 +119,9 @@ Before marking work complete:
 - Inventory mutation forms must prevent duplicate submissions, expose a pending state, disable editable controls while saving, and keep history/refresh controls available with an explicit loading state. Refresh history only after a successful audited stock movement; do not hide the history section while it is loading.
 
 - Content rendered with Vue `v-html` does not compile Vue directives such as `@click`; use real Vue template controls or explicit event delegation with stable `data-action` attributes. Never assume event directives embedded in HTML strings are interactive.
+
+
+### Combo management parity and validation (2026-12-07)
+- Desktop table actions and mobile combo-card actions must expose the same available operations (detail, edit, enable/pause, delete). While a mutation is pending, disable all row actions to prevent duplicate requests.
+- Mobile action groups must wrap within the card width; metadata should occupy its own row and action buttons should use a two-column layout without horizontal overflow.
+- Combo edit APIs must validate the effective date range after merging partial updates with persisted dates. Validate edited names/descriptions at the API boundary and normalize names before persistence.
