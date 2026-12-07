@@ -22,8 +22,3 @@ const emit = defineEmits<{ (e: 'click', btn: ActionButton): void }>();
     <slot name="after" />
   </div>
 </template>
-<style scoped>
-.act-btn__loading{display:inline-block;width:11px;height:11px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:act-button-spin .7s linear infinite;vertical-align:-1px}
-@keyframes act-button-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.act-btn__loading{animation-duration:1.8s}}
-</style>
