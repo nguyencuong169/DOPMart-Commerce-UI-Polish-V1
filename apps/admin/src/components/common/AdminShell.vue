@@ -185,6 +185,7 @@ onUnmounted(() => {
           type="button"
           class="pos-nav-link"
           :class="{ active: route.path === item.to }"
+          :aria-current="route.path === item.to ? 'page' : undefined"
           @click="navigateTo(item.to)"
         >
           <span class="pos-nav-icon" :class="`pos-nav-icon--${item.key}`">
