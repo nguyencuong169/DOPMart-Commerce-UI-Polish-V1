@@ -430,7 +430,7 @@ function onCsvFile(event:Event){
     if(!categoryRecord)errors.push('Danh mục không tồn tại. Hãy chọn danh mục từ file mẫu mới nhất');
     if(seen.has(id))errors.push('SKU bị lặp trong file');seen.add(id);
     const sameName=catalog.products.find(p=>normalizeName(p.name)===normalizeName(name)&&p.id!==id);
-    if(sameName)warnings.push('Tên trùng sản phẩm '+sameName.id);
+    if(sameName)warnings.push('Tên trùng sản phẩm '+sameName.id);\n    if(existing&&idx.costPrice>=0&&get('costPrice')!=='')warnings.push('Giá vốn SKU hiện có không cập nhật qua import; hãy dùng phiếu nhập kho để tính lại giá vốn bình quân.');
     const product:AdminProduct={...existing,id,name,category,price,costPrice,stock:existing?.stock??0,target,selling:existing?.selling??true,sku:id,active:existing?.active??true,unit:idx.unit>=0?get('unit'):existing?.unit,brand:idx.brand>=0?get('brand'):existing?.brand,origin:idx.origin>=0?get('origin'):existing?.origin,desc:idx.desc>=0?get('desc'):existing?.desc};
     return {row:i+2,product,errors,warnings,action:existing?'update':'create'} as ImportRow;
    });
