@@ -458,7 +458,7 @@ async function editPromo(code: string) {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <div class="pos-field">
         <label>Giá trị giảm</label>
-        <input type="number" class="pos-input mono" id="editPromoValue" value="${p.value}" min="0" ${p.kind === "percent" ? 'max="100"' : ""} required>
+        <input type="number" class="pos-input mono" id="editPromoValue" value="${p.value}" min="0" required>
       </div>
       <div class="pos-field">
         <label>Đơn tối thiểu (VNĐ)</label>
