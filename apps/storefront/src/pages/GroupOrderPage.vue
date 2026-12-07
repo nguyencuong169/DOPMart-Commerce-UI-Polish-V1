@@ -15,6 +15,8 @@ type Group = { id:string; inviteCode:string; name:string; status:string; expires
 type Quote = {subtotal:number;shippingFee:number;discount:number;total:number};
 const route=useRoute(),router=useRouter();
 const code=computed(()=>String(route.params.code||""));
+const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
+const inviteInput=ref<HTMLInputElement|null>(null);
 const group=ref<Group|null>(null),loading=ref(true),busy=ref(false),failure=ref("");
 const selectedProduct=ref(""),voucher=ref(""),quote=ref<Quote|null>(null);
 const delivery=ref({recipient:"",phone:"",address:""});
@@ -75,8 +77,17 @@ async function extendGroup(){
   finally{busy.value=false;}
 }
 async function copyInvite(){
-  try{await navigator.clipboard.writeText(window.location.origin+"/group-order/"+code.value);actions.showToast("Đã sao chép link mời nhóm","success");}
-  catch{failure.value="Không sao chép được link. Hãy sao chép địa chỉ trên thanh trình duyệt.";}
+  failure.value="";
+  try {
+    if (window.isSecureContext && navigator.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText(inviteLink.value); actions.showToast("Đã sao chép link mời nhóm","success"); return; } catch { /* fallback */ }
+    }
+    const input=inviteInput.value;
+    if (!input) throw Error("Invite input unavailable");
+    input.focus(); input.select(); input.setSelectionRange(0,input.value.length);
+    if (!document.execCommand("copy")) throw Error("Copy unavailable");
+    actions.showToast("Đã sao chép link mời nhóm","success");
+  } catch { failure.value="Hãy sao chép thủ công link mời đang hiển thị bên dưới."; }
 }
 async function previewQuote(){
   if(!group.value||!group.value.isOwner||group.value.status!=="LOCKED")return;
@@ -120,6 +131,7 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
             <button v-if="group.isOwner&&isOpen" class="purchase-btn purchase-btn-primary" :disabled="busy||!group.items?.length" @click="closeGroup"><LockKeyhole :size="16"/> Chốt nhóm</button>
           </div>
         </section>
+        <div class="group-invite-link"><label for="group-invite-url">Link mời tham gia nhóm</label><input id="group-invite-url" ref="inviteInput" :value="inviteLink" readonly class="checkout-input" @focus="inviteInput?.select()"/></div>
         <section v-if="!group.isMember" class="purchase-panel group-order-join">
           <h2>{{ group.owner?.name || "Chủ nhóm" }} mời bạn tham gia</h2>
           <p>Tham gia để chọn sản phẩm. Bạn chỉ chỉnh sửa được phần sản phẩm của mình.</p>
@@ -198,4 +210,5 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
 .group-order-line button{width:36px;height:36px;color:var(--group-ink);background:#fff;border-color:#cdbfb3;font-weight:800}
 .group-order-total{background:#fff5ef;padding:14px;border:0;border-radius:12px;color:var(--group-ink)}.group-order-total strong{color:var(--group-red)}
 @media(max-width:640px){.group-order-heading{padding:18px 0}.group-order-member{padding:10px}.group-order-line{flex-wrap:wrap;gap:8px}.group-order-line>div:last-child{margin-left:auto}.group-order-photo{width:52px;height:52px;flex-basis:52px}.group-order-add-row .group-order-photo{flex-basis:auto}.group-order-actions button{flex:1 1 140px}.group-order-member-head{align-items:flex-start}.group-order-page .purchase-btn{white-space:normal}}
+.group-invite-link{display:grid;gap:6px;margin:0 0 14px;padding:12px 16px;background:#fff;border:1px solid #e7ddd3;border-radius:12px;color:#29221e}.group-invite-link label{font-size:13px;font-weight:700}.group-invite-link input{width:100%;min-width:0;box-sizing:border-box;font-size:14px}
 </style>
