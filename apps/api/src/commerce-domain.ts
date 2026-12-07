@@ -5,3 +5,18 @@ export function quote(subtotal:number,p:{kind:string;value:number;minimum:number
  return {subtotal,shippingFee,discount,total:subtotal+shippingFee-discount};
 }
 export function transition(from:string,to:string){return ({pending:['confirmed','cancelled'],confirmed:['shipping','cancelled'],shipping:['completed']} as Record<string,string[]>)[from]?.includes(to)??false;}
+
+
+/** Return only owner-cart rows that are unchanged since they were copied into a group. */
+export function groupOwnerCartCleanupIds(snapshot:unknown,currentCart:{productId:string;quantity:number}[]){
+ if(!Array.isArray(snapshot)||!currentCart.length)return [];
+ const current=new Map(currentCart.map(item=>[item.productId,item.quantity]));
+ const ids:string[]=[];
+ for(const entry of snapshot){
+  if(!entry||typeof entry!=='object')continue;
+  const row=entry as {productId?:unknown;quantity?:unknown};
+  if(typeof row.productId!=='string'||!row.productId||!Number.isSafeInteger(row.quantity)||Number(row.quantity)<1)continue;
+  if(current.get(row.productId)===row.quantity)ids.push(row.productId);
+ }
+ return [...new Set(ids)];
+}
