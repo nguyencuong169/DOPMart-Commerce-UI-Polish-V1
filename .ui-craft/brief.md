@@ -155,3 +155,5 @@ Before marking work complete:
 - The repeatable API seed must create opening inventory and its opening StockMovement only when an Inventory row is first created. Re-running seed must never overwrite live/test stock balances while retaining historical orders and movements.
 - Any retained one-off product/inventory setup script must create the product, opening Inventory row and matching positive StockMovement in one transaction; no direct inventory write may bypass the ledger.
 - Seed orders that deduct stock must validate every line before creating the order, then update balances and create matching StockMovement rows in the same transaction. Insufficient stock must abort the seed transaction rather than leave an order without its stock deduction.
+
+- Order fulfillment acceptance coverage must verify that checkout deducts stock once, transitions through confirmed/shipping/completed do not mutate stock, and cancellation attempts from shipping/completed are rejected without restoring stock.
