@@ -554,6 +554,21 @@ onUnmounted(() => {
               ><b>{{ selectedOrder.total.toLocaleString("vi-VN") }}đ</b>
             </div>
           </div>
+          <div class="r80-meta-grid r80-delivery-info">
+            <strong>THÔNG TIN GIAO HÀNG</strong>
+            <div class="r80-meta-row">
+              <span>Người nhận:</span>
+              <b>{{ selectedOrder.recipient || "Chưa có thông tin" }}</b>
+            </div>
+            <div class="r80-meta-row">
+              <span>Điện thoại:</span>
+              <b>{{ selectedOrder.phone || "Chưa có thông tin" }}</b>
+            </div>
+            <div class="r80-meta-row r80-meta-row--address">
+              <span>Địa chỉ:</span>
+              <b>{{ selectedOrder.address || "Chưa có địa chỉ giao hàng" }}</b>
+            </div>
+          </div>
           <div v-if="selectedOrder.combos?.length" class="r80-meta-grid">
             <strong>Combo đã mua (đã tính trong tổng đơn)</strong>
             <div v-for="c in selectedOrder.combos" :key="c.comboId" class="r80-meta-row"><span>{{ c.name }} × {{ c.quantity }}</span><b>{{ (c.unitPrice*c.quantity).toLocaleString("vi-VN") }}đ</b></div>
@@ -1002,6 +1017,9 @@ onUnmounted(() => {
   color: #090C10;
   margin: 12px 0 8px;
 }
+.r80-delivery-info { overflow-wrap: anywhere; }
+.r80-delivery-info > strong { display: block; margin-bottom: 6px; }
+.r80-meta-row--address b { max-width: 65%; text-align: right; white-space: normal; overflow-wrap: anywhere; }
 .r80-meta-grid {
   display: flex;
   flex-direction: column;
