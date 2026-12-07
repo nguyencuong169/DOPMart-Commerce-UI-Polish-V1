@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { ref } from 'vue';
-import {remote,connected} from '../services/customer';
+import {remote,connected,restoreSession} from '../services/customer';
 import {browseOrigin} from '../stores/shoppingJourney';
 import {captureBrowseOrigin,resumeBrowseScroll} from '../utils/shoppingJourney';
 const HomePage = () => import('../pages/HomePage.vue');
@@ -35,7 +35,10 @@ export const router = createRouter({ history: createWebHistory(),
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ] });
 
-router.beforeEach(to=>remote&&['account','orders','checkout','group-order'].includes(String(to.name))&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true);
+router.beforeEach(async to=>{
+  if(remote)await restoreSession();
+  return remote&&['account','orders','checkout','group-order'].includes(String(to.name))&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
+});
 
 // Display a lightweight progress line only when loading a route actually takes time.
 export const routePending=ref(false);
