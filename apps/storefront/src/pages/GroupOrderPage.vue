@@ -85,7 +85,7 @@ async function previewQuote(){
 }
 async function checkout(){
   if(!group.value?.isOwner||group.value.status!=="LOCKED"||!quote.value||busy.value)return;
-  if(!delivery.value.recipient.trim()||!delivery.value.phone.trim()||!delivery.value.address.trim()){failure.value="Vui lòng nhập người nhận, số điện thoại và địa chỉ giao hàng.";return;}
+  if(!delivery.value.recipient.trim()||delivery.value.recipient.trim().length>200||!/^\\+?[0-9\\s.-]{8,16}$/.test(delivery.value.phone.trim())||!delivery.value.address.trim()||delivery.value.address.trim().length>500){failure.value="Kiểm tra lại người nhận, số điện thoại (8–16 ký tự) và địa chỉ giao hàng.";return;}
   busy.value=true;failure.value="";
   try{
     const order=await customer.request<customer.ServerOrder>("/commerce/group-orders/"+group.value.id+"/checkout","POST",{key:createId(),recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",code:voucher.value.trim()||undefined,expectedTotal:quote.value.total});
