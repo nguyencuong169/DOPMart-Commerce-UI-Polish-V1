@@ -399,29 +399,45 @@ function closeCsvModal() {
 type ImportRow = { row:number; product:AdminProduct; errors:string[]; warnings:string[]; action:'create'|'update'|'skip' };
 const importing=ref(false);
 const importResult=ref<{created:number;updated:number;skipped:number;failed:number}|null>(null);
-function parseCsvLine(line:string):string[] {
- const out:string[]=[];let value='';let quoted=false;
- for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===','&&!quoted){out.push(value.trim());value='';}else value+=ch;}
- out.push(value.trim());return out;
+function parseCsvRecords(source:string):string[][] {
+ const records:string[][]=[];let row:string[]=[];let value='';let quoted=false;
+ for(let i=0;i<source.length;i++){
+  const ch=source[i];
+  if(ch==='"'){
+   if(quoted&&source[i+1]==='"'){value+='"';i++;}
+   else quoted=!quoted;
+  }else if(ch===','&&!quoted){row.push(value.trim());value='';}
+  else if((ch==='\n'||ch==='\r')&&!quoted){
+   if(ch==='\r'&&source[i+1]==='\n')i++;
+   row.push(value.trim());value='';
+   if(row.some(cell=>cell!==''))records.push(row);
+   row=[];
+  }else value+=ch;
+ }
+ if(quoted)throw new Error('CSV có dấu ngoặc kép chưa đóng. Kiểm tra lại file trước khi import.');
+ row.push(value.trim());
+ if(row.some(cell=>cell!==''))records.push(row);
+ return records;
 }
 function normalizeName(value:string){return value.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi-VN');}
 function onCsvFile(event:Event){
  if(importing.value||confirmOpen.value)return;
- const file=(event.target as HTMLInputElement).files?.[0];if(!file)return;
- csvFile.value=file;csvPreview.value=[];importResult.value=null;
+ const fileInput=event.target as HTMLInputElement;const file=fileInput.files?.[0];if(!file)return;
+ if(file.size>5*1024*1024){error.value='File CSV vượt quá 5 MB. Hãy chia nhỏ file rồi import lại.';fileInput.value='';return;}
+ error.value='';csvFile.value=file;csvPreview.value=[];importResult.value=null;
  const reader=new FileReader();
  reader.onload=()=>{
   if(csvFile.value!==file)return;
   try{
-   const lines=String(reader.result??'').replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());
-   if(lines.length<2)throw new Error('File CSV không có dữ liệu');
-   const headers=parseCsvLine(lines[0]).map(x=>x.toLocaleLowerCase('vi-VN'));
+   const records=parseCsvRecords(String(reader.result??'').replace(/^\uFEFF/,''));
+   if(records.length<2)throw new Error('File CSV không có dữ liệu');
+   const headers=records[0].map(x=>x.toLocaleLowerCase('vi-VN'));
    const col=(...names:string[])=>headers.findIndex(h=>names.includes(h));
    const idx={id:col('id','sku','mã sku'),name:col('name','tên sản phẩm'),category:col('category','danh mục'),price:col('price','giá bán','giá bán (vnd)'),costPrice:col('costprice','giá vốn','giá vốn ban đầu (vnd)'),unit:col('unit','đơn vị'),target:col('target','định mức tồn'),brand:col('brand','thương hiệu'),origin:col('origin','xuất xứ'),desc:col('desc','description','mô tả')};
    if(idx.name<0||idx.category<0||idx.price<0)throw new Error('Thiếu cột bắt buộc: name, category, price');
    const seen=new Set<string>();const names=new Set<string>();
-   csvPreview.value=lines.slice(1).map((line,i)=>({line,i})).filter(({line})=>idx.id<0||parseCsvLine(line)[idx.id]?.trim()!=='__EXAMPLE__').map(({line,i})=>{
-    const v=parseCsvLine(line),get=(k:keyof typeof idx)=>idx[k]>=0?(v[idx[k]]??''):'';
+   csvPreview.value=records.slice(1).map((v,i)=>({v,i})).filter(({v})=>idx.id<0||v[idx.id]?.trim()!=='__EXAMPLE__').map(({v,i})=>{
+    const get=(k:keyof typeof idx)=>idx[k]>=0?(v[idx[k]]??''):'';
     const id=get('id'),name=get('name'),categoryInput=get('category'),price=Number(get('price')),targetInput=get('target');
     const existing=id?catalog.products.find(p=>p.id===id):undefined;
     const target=targetInput===''?(existing?.target??10):Number(targetInput);
@@ -864,11 +880,11 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
 
   <!-- CSV IMPORT -->
   <div v-if="csvModalOpen" class="csv-import-backdrop" @click.self="closeCsvModal">
-    <section class="csv-import-panel" role="dialog" aria-modal="true" aria-labelledby="csvImportTitle">
-      <header class="csv-import-head"><div><h2 id="csvImportTitle">IMPORT SẢN PHẨM HÀNG LOẠT</h2><p>Excel mẫu có dropdown danh mục và hướng dẫn · Điền xong lưu thành CSV UTF-8 để import</p></div><button type="button" class="act-btn" @click="closeCsvModal">Đóng ✕</button></header>
+    <section class="csv-import-panel" role="dialog" aria-modal="true" aria-labelledby="csvImportTitle" :aria-busy="importing">
+      <header class="csv-import-head"><div><h2 id="csvImportTitle">IMPORT SẢN PHẨM HÀNG LOẠT</h2><p>Excel mẫu có dropdown danh mục và hướng dẫn · Điền xong lưu thành CSV UTF-8 để import</p></div><button type="button" class="act-btn" :disabled="importing" @click="closeCsvModal">Đóng ✕</button></header>
       <div class="csv-import-tools">
-        <button type="button" class="act-btn" @click="downloadImportTemplate">Tải mẫu Excel (.xlsx) · Dropdown danh mục</button>
-        <label class="act-btn act-btn--go">Chọn file CSV<input type="file" accept=".csv,text/csv" hidden @change="onCsvFile" /></label>
+        <button type="button" class="act-btn" :disabled="importing" @click="downloadImportTemplate">Tải mẫu Excel (.xlsx) · Dropdown danh mục</button>
+        <label class="act-btn act-btn--go">Chọn file CSV<input type="file" accept=".csv,text/csv" :disabled="importing" hidden @change="onCsvFile" /></label>
         <span v-if="csvFile" class="csv-file-name">{{csvFile.name}}</span>
       </div>
       <p v-if="error" class="csv-import-error">{{error}}</p>
@@ -877,7 +893,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
         <table class="csv-preview-table"><thead><tr><th>Dòng</th><th>SKU</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Giá bán</th><th>Giá vốn</th><th>Hành động</th><th>Kiểm tra</th></tr></thead><tbody><tr v-for="r in csvPreview" :key="r.row"><td>{{r.row}}</td><td>{{r.product.id || 'Tự động cấp'}}</td><td>{{r.product.name}}</td><td>{{r.product.category}}</td><td>{{formatVnd(r.product.price)}}</td><td>{{r.product.costPrice ? formatVnd(r.product.costPrice) : "Chưa xác định"}}</td><td>{{r.action==='create'?'Thêm mới':'Cập nhật'}}</td><td><span v-if="r.errors.length" class="csv-count-bad">{{r.errors.join('; ')}}</span><span v-else-if="r.warnings.length" class="csv-count-warn">{{r.warnings.join('; ')}}</span><span v-else class="csv-count-ok">Hợp lệ</span></td></tr></tbody></table>
       </div>
       <div v-if="importResult" class="csv-import-result">Hoàn tất: {{importResult.created}} thêm mới · {{importResult.updated}} cập nhật · {{importResult.skipped}} bỏ qua do lỗi · {{importResult.failed}} thất bại</div>
-      <footer class="csv-import-foot"><button type="button" class="pos-btn" @click="closeCsvModal">Đóng</button><button type="button" class="pos-btn pos-btn--primary" :disabled="importing||!!importResult||!csvPreview.length||!csvPreview.some(r=>!r.errors.length)" @click="confirmCsvImport">{{importing?'Đang import…':'Xác nhận Import'}}</button></footer>
+      <footer class="csv-import-foot"><button type="button" class="pos-btn" :disabled="importing" @click="closeCsvModal">Đóng</button><button type="button" class="pos-btn pos-btn--primary" :disabled="importing||!!importResult||!csvPreview.length||!csvPreview.some(r=>!r.errors.length)" @click="confirmCsvImport">{{importing?'Đang import…':'Xác nhận Import'}}</button></footer>
     </section>
   </div>
 
