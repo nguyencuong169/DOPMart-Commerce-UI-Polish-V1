@@ -11,6 +11,10 @@ const p = {
 assert.equal(quote(100000, null).total, 115000);
 assert.equal(quote(100000, p).total, 100000);
 assert.equal(quote(100000, { ...p, kind: "percent", value: 10 }).total, 105000);
+assert.deepEqual(quote(100000, null), { subtotal: 100000, shippingFee: 15000, discount: 0, merchandiseDiscount: 0, shippingDiscount: 0, total: 115000 });
+assert.deepEqual(quote(100000, p), { subtotal: 100000, shippingFee: 15000, discount: 15000, merchandiseDiscount: 0, shippingDiscount: 15000, total: 100000 });
+assert.deepEqual(quote(100000, { ...p, kind: "fixed", value: 20000 }), { subtotal: 100000, shippingFee: 15000, discount: 20000, merchandiseDiscount: 20000, shippingDiscount: 0, total: 95000 });
+assert.deepEqual(quote(100000, { ...p, kind: "percent", value: 10 }), { subtotal: 100000, shippingFee: 15000, discount: 10000, merchandiseDiscount: 10000, shippingDiscount: 0, total: 105000 });
 assert.throws(() => quote(100000, { ...p, active: false }));
 assert.throws(() => quote(100000, { ...p, minimum: 200000 }));
 assert.equal(transition("pending", "cancelled"), true);
