@@ -8,6 +8,7 @@ import { useAdmin } from "../store";
 import { money } from "../domain";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
+import PosRightPanel from "../components/common/PosRightPanel.vue";
 import PosModalSheet from "../components/common/PosModalSheet.vue";
 import PosSelect from "../components/common/PosSelect.vue";
 import PosError from "../components/common/PosError.vue";
@@ -370,7 +371,7 @@ function resetPanel() {
   rightPanelProduct.value = null;
 }
 function closeRightPanel() {
-  if (!loading.value) resetPanel();
+  if (!loading.value && !imageBusy.value && !confirmOpen.value) resetPanel();
 }
 
 function openCsvModal() {
@@ -882,32 +883,16 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
 
   <!-- RIGHT PANEL -->
   <Teleport to="body">
-  <div
-    class="right-panel-backdrop"
-    :class="{ open: rightPanelOpen }"
-    @click.self="closeRightPanel"
-  >
-    <aside
-      class="right-panel-drawer"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="rpTitle"
-    >
-      <div class="rp-head">
-        <h2 id="rpTitle">{{ rightPanelMode === "form" ? (editingId ? "CẬP NHẬT " + editingId : "THÊM SẢN PHẨM MỚI") : "PHẦN CHI TIẾT " + (rightPanelProduct?.id || "SKU") }}</h2>
-        <button type="button" class="act-btn" @click="closeRightPanel">
-          Đóng ✕
-        </button>
-      </div>
-
-      <div v-if="rightPanelProduct" class="rp-mode-tabs">
+  <PosRightPanel :is-open="rightPanelOpen" :title="rightPanelMode === 'form' ? (editingId ? 'Cập nhật · ' + (rightPanelProduct?.name || draft?.name || 'Sản phẩm') : 'Thêm sản phẩm mới') : (rightPanelProduct?.name || 'Chi tiết sản phẩm')" width="720px" max-width="96vw" tone="neon" @update:is-open="closeRightPanel">
+<template #body>
+<div v-if="rightPanelProduct" class="rp-mode-tabs">
         <button
           type="button"
           class="rp-mode-tab"
           :class="{ active: rightPanelMode === 'detail' }"
           @click="draft = null; rightPanelMode = 'detail'"
         >
-          Chi tiết SKU
+          Chi tiết sản phẩm
         </button>
         <button
           type="button"
@@ -915,7 +900,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
           :class="{ active: rightPanelMode === 'form' }"
           @click="openFormMode"
         >
-          Đăng ký / Cập nhật
+          Chỉnh sửa
         </button>
       </div>
 
@@ -1036,7 +1021,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
         id="rpFormView"
         style="display:flex;flex-direction:column;gap:12px;"
       >
-        <form :key="editingId ?? 'new-product'" @submit.prevent="save" class="pos-form-grid">
+        <form :key="editingId ?? 'new-product'" @submit.prevent="save" id="product-edit-form" class="pos-form-grid">
           <p v-if="error" class="full" role="alert">{{ error }}</p>
           <div class="pos-field full">
             <label>Tên sản phẩm *</label>
@@ -1084,7 +1069,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             />
           </div>
           <div class="pos-field">
-            <label>Giá vốn ban đầu (VNĐ) · để trống/0 nếu chưa xác định</label>
+            <label>{{ editingId === null ? "Giá vốn ban đầu (VNĐ)" : "Giá vốn bình quân (VNĐ)" }}</label>
             <input
               type="number"
               v-model.number="draft.costPrice"
@@ -1094,7 +1079,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
               class="pos-input mono"
               placeholder="Nhập giá vốn"
             />
-            <small v-if="editingId !== null" class="text-dim">Giá vốn hiện tại được hệ thống tự tính từ phiếu nhập; không sửa trực tiếp.</small>
+            <small v-if="editingId !== null" class="text-dim">Tự tính từ phiếu nhập kho.</small>
           </div>
           <div class="pos-field">
             <label>Đơn vị tính</label>
@@ -1106,7 +1091,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             />
           </div>
           <div class="pos-field">
-            <label>{{ editingId === null ? "Số lượng tồn kho ban đầu" : "Tồn kho hiện tại (qua nghiệp vụ nhập kho)" }}</label>
+            <label>{{ editingId === null ? "Số lượng tồn kho ban đầu" : "Tồn kho hiện tại" }}</label>
             <input
               type="number"
               v-model.number="draft.stock"
@@ -1174,43 +1159,29 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 <div style="display: flex; gap: 6px; flex-wrap: wrap">
                   <button
                     type="button"
-                    class="act-btn act-btn--go"
+                    class="pos-btn"
                     :disabled="imageBusy || loading"
                     @click="imageInput?.click()"
                     style="flex: 1"
                   >
                     Chọn ảnh tải lên
                   </button>
-                  <button type="button" class="act-btn" :disabled="imageBusy || loading" @click="clearImage">
+                  <button type="button" class="pos-btn" :disabled="imageBusy || loading" @click="clearImage">
                     Dùng ảnh mặc định
                   </button>
                 </div>
               </div>
             </div>
           </div>
-          <div
-            class="full"
-            style="
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              gap: 8px;
-              margin-top: 6px;
-              padding-top: 10px;
-              border-top: 1px dashed var(--line-crisp);
-            "
-          >
-            <button type="button" class="pos-btn" :disabled="loading || imageBusy" @click="closeRightPanel">
-              Hủy
-            </button>
-            <button type="submit" class="pos-btn pos-btn--primary" :disabled="loading || imageBusy">
-              {{ loading ? "Đang lưu…" : "Lưu sản phẩm" }}
-            </button>
-          </div>
-        </form>
+</form>
       </div>
-    </aside>
-  </div>
+    
+</template>
+<template #foot>
+<button type="button" class="pos-btn" :disabled="loading || imageBusy" @click="closeRightPanel">{{ rightPanelMode === 'form' ? 'Hủy' : 'Đóng' }}</button>
+<button v-if="rightPanelMode === 'form'" type="submit" form="product-edit-form" class="pos-btn pos-btn--primary" :disabled="loading || imageBusy || confirmOpen">{{ loading ? 'Đang lưu…' : 'Lưu sản phẩm' }}</button>
+</template>
+</PosRightPanel>
 
   </Teleport>
   <Teleport to="body">
@@ -2179,4 +2150,14 @@ tbody tr:hover td {
 #rpFormView .upload-preview {width:100%;height:clamp(180px,25vh,260px);min-height:180px;flex:0 0 auto;box-sizing:border-box}
 #rpFormView .upload-preview img {object-fit:contain}
 @media(max-width:860px){#rpFormView .upload-field-bottom{min-height:0}#rpFormView .upload-preview{height:180px;min-height:180px}}
+/* Product form: natural reading order; shared panel owns scrolling and footer. */
+#rpFormView{flex:0 0 auto;min-width:0}
+#rpFormView .pos-form-grid{align-items:start;gap:14px 16px}
+#rpFormView .pos-form-grid > *{order:0;min-width:0}
+#rpFormView .pos-field label{line-height:1.35;overflow-wrap:anywhere}
+#rpFormView .upload-field-bottom{order:0;min-height:0;flex:none}
+#rpFormView .upload-box{flex-direction:row;align-items:center;flex-wrap:wrap}
+#rpFormView .upload-preview{width:112px;height:112px;min-height:112px;flex:0 0 112px}
+#rpFormView .upload-preview img{object-fit:contain}
+@media(max-width:640px){#rpFormView .pos-form-grid{grid-template-columns:minmax(0,1fr);gap:12px}#rpFormView .upload-preview{width:100%;height:150px;flex:0 0 auto}}
 </style>
