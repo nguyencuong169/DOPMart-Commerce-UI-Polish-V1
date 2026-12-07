@@ -107,6 +107,12 @@ Before marking work complete:
 - `PosRightDrawer` is a detail/edit panel, not a confirmation-dialog substitute. Its footer follows the shared neutral cancel + tone-matched confirm pattern; while busy, close/cancel/confirm controls are disabled. Clicking inside the panel must not dismiss it; Escape/backdrop close without confirming, and keyboard focus stays within the panel and returns to the trigger.
 - Destructive or irreversible decisions still use `useConfirmDialog` + `PosModalSheet`; do not promote drawer footer buttons into a second confirmation pattern.
 
+### Admin shared component polish (2026-12-08)
+- `PosButton.vue` is the single button implementation used by confirmation and detail-drawer default footers. Keep semantic tones (`primary/neon`, `amber`, `coral`, `sky`, `ghost`) and explicit `disabled` / `loading` states; do not add parallel button variants.
+- Shared loading indicators for `.pos-btn__loading` and `.act-btn__loading` live in `receipt-base.css`. `PosActGroup` and `PosDataTable` consume the same global spinner styling; component-scoped duplicate spinner rules are not allowed.
+- Modal, drawer and right-panel roots expose `aria-busy` while a mutation is pending. Default confirm actions use `PosButton` so disabled/loading semantics stay consistent.
+- `PosSkeleton` announces loading through a polite status region. `PosStatusTag` honors both supported compact-size props (`size="sm"` and legacy `small`).
+
 ### Admin overlay and action consistency audit (2026-12-07)
 - `PosRightPanel`, `PosRightDrawer` and `PosModalSheet` are modal interaction surfaces: provide a visible-heading accessible name, `aria-modal`, Escape/backdrop dismissal where appropriate, focus containment, and focus restoration. Use `PosRightPanel` for the established page detail/edit panels; use `PosModalSheet` for short confirmations and focused forms. Do not create one-off overlay behavior in pages.
 - `PosRightPanel` footer actions must follow the same hierarchy as modal footers: neutral/ghost for close or cancel, semantic primary/tone action for commit. Keep the footer wrapping on narrow screens and the body independently scrollable.
