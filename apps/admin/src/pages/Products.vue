@@ -162,7 +162,7 @@ const kpiItems = computed<KpiMetricItem[]>(() => [
     id: "val",
     code: "KPI_04 // VAL",
     tag: "VNĐ",
-    label: "Giá trị tồn kho ước tính",
+    label: "Giá trị tồn kho theo giá vốn",
     value: unknownCostStock.value ? "Chưa đủ dữ liệu" : formatVnd(totalStockValue.value),
     delta: unknownCostStock.value ? `${unknownCostStock.value} SKU chưa có giá vốn` : "THEO GIÁ VỐN",
     deltaTone: "sky",
@@ -867,7 +867,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
       <p v-if="error" class="csv-import-error">{{error}}</p>
       <div v-if="csvPreview.length" class="csv-preview-wrap">
         <div class="csv-import-counts"><span>{{csvPreview.length}} dòng</span><span class="csv-count-ok">{{csvPreview.filter(r=>!r.errors.length).length}} hợp lệ</span><span class="csv-count-bad">{{csvPreview.filter(r=>r.errors.length).length}} lỗi</span></div>
-        <table class="csv-preview-table"><thead><tr><th>Dòng</th><th>SKU</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Giá</th><th>Hành động</th><th>Kiểm tra</th></tr></thead><tbody><tr v-for="r in csvPreview" :key="r.row"><td>{{r.row}}</td><td>{{r.product.id}}</td><td>{{r.product.name}}</td><td>{{r.product.category}}</td><td>{{formatVnd(r.product.price)}}</td><td>{{r.action==='create'?'Thêm mới':'Cập nhật'}}</td><td><span v-if="r.errors.length" class="csv-count-bad">{{r.errors.join('; ')}}</span><span v-else-if="r.warnings.length" class="csv-count-warn">{{r.warnings.join('; ')}}</span><span v-else class="csv-count-ok">Hợp lệ</span></td></tr></tbody></table>
+        <table class="csv-preview-table"><thead><tr><th>Dòng</th><th>SKU</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Giá bán</th><th>Giá vốn</th><th>Hành động</th><th>Kiểm tra</th></tr></thead><tbody><tr v-for="r in csvPreview" :key="r.row"><td>{{r.row}}</td><td>{{r.product.id}}</td><td>{{r.product.name}}</td><td>{{r.product.category}}</td><td>{{formatVnd(r.product.price)}}</td><td>{{r.product.costPrice ? formatVnd(r.product.costPrice) : "Chưa xác định"}}</td><td>{{r.action==='create'?'Thêm mới':'Cập nhật'}}</td><td><span v-if="r.errors.length" class="csv-count-bad">{{r.errors.join('; ')}}</span><span v-else-if="r.warnings.length" class="csv-count-warn">{{r.warnings.join('; ')}}</span><span v-else class="csv-count-ok">Hợp lệ</span></td></tr></tbody></table>
       </div>
       <div v-if="importResult" class="csv-import-result">Hoàn tất: {{importResult.created}} thêm mới · {{importResult.updated}} cập nhật · {{importResult.skipped}} bỏ qua do lỗi · {{importResult.failed}} thất bại</div>
       <footer class="csv-import-foot"><button type="button" class="pos-btn" @click="closeCsvModal">Đóng</button><button type="button" class="pos-btn pos-btn--primary" :disabled="importing||!csvPreview.length||!csvPreview.some(r=>!r.errors.length)" @click="confirmCsvImport">{{importing?'Đang import…':'Xác nhận Import'}}</button></footer>
