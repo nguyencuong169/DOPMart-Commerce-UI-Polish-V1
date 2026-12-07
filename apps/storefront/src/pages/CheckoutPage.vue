@@ -35,6 +35,7 @@ import {
 } from "../stores/checkoutDraft";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import { formatMoney } from "../utils/formatMoney";
+import { createId } from "../utils/createId";
 import { needsCartQuantityReview } from "../utils/cartTotals";
 import { useCartTotals } from "../composables/useCartTotals";
 import {
@@ -347,7 +348,7 @@ async function submit() {
   customer.busy.value = true;
   const previousAttempt = checkoutDraft.attempt;
   const attempt = previousAttempt ?? {
-    key: crypto.randomUUID(),
+    key: createId(),
     fingerprint: fingerprint.value,
   };
   checkoutDraft.attempt = attempt;
