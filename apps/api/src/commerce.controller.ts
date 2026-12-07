@@ -421,6 +421,7 @@ export class CommerceController {
     const group = await this.db.groupOrder.findUnique({
       where: { id },
       include: {
+        order: { select: { id:true,status:true,total:true } },
         owner: { select: { id: true, name: true } },
         members: {
           include: {
@@ -476,6 +477,7 @@ export class CommerceController {
     const items = await this.decorateGroupItems(group.items);
     return {
       ...group,
+      ownerCartSnapshot: undefined,
       members,
       items,
       isOwner: group.ownerId === customerId,
@@ -611,6 +613,7 @@ export class CommerceController {
           const combo = await findCombo(tx, comboId),
             available = combo ? comboAvailable(combo) : 0,
             quantity = Math.min(item.quantity, available);
+          if(quantity!==item.quantity)throw new ConflictException("Cart stock changed; review your cart");
           if (quantity > 0)
             initial.push({ productId: item.productId, quantity });
         } else if (item.product.active && item.product.category !== "combo") {
@@ -620,7 +623,7 @@ export class CommerceController {
           );
           if (quantity > 0)
             initial.push({ productId: item.productId, quantity });
-        }
+        } else { throw new ConflictException("Cart product unavailable"); }
       }
       if (initial.length)
         await tx.groupOrderItem.createMany({
@@ -630,6 +633,7 @@ export class CommerceController {
             ...i,
           })),
         });
+      if(initial.length)await this.planGroupOrder(tx,row.id);
       const ownerCartSnapshot = initial.flatMap((i) => {
         const original = cart.find((item) => item.productId === i.productId);
         return original
@@ -676,7 +680,7 @@ export class CommerceController {
     const isMember = row.members.some((m) => m.customerId === customerId);
     if (isMember) return this.groupView(group.id, customerId);
     return {
-      ...row,
+      id:row.id, name:row.name, inviteCode:row.inviteCode, ownerId:row.ownerId, owner:row.owner, status:row.status, expiresAt:row.expiresAt, revision:row.revision,
       isOwner: row.ownerId === customerId,
       isMember,
       inviteUrl: "/group-order/" + code,
@@ -801,6 +805,7 @@ export class CommerceController {
             create: { groupId: id, memberId: member.id, productId, quantity },
             update: { quantity },
           });
+          await this.planGroupOrder(tx,id);
           return { ok: true };
         },
         { isolationLevel: "Serializable" },
@@ -823,26 +828,18 @@ export class CommerceController {
     return this.readyGroupOrder(h,id);
   }
   @Post("group-orders/:id/extend") async extendGroupOrder(
-    @Headers("authorization") h: string,
-    @Param("id") id: string,
-    @Body() b: any,
-  ) {
-    const customerId = await this.customer(h),
-      minutes = int(b?.minutes ?? 30, 15, 60);
-    if (![15, 30, 60].includes(minutes))
-      throw new BadRequestException("Duration must be 15, 30 or 60 minutes");
-    const group = await this.db.groupOrder.findUnique({ where: { id } });
-    if (!group) throw new NotFoundException();
-    if (group.ownerId !== customerId) throw new UnauthorizedException();
-    if (group.status !== "OPEN" || group.expiresAt <= new Date())
-      throw new ConflictException("Group cannot be extended");
-    await this.db.groupOrder.update({
-      where: { id },
-      data: {
-        expiresAt: new Date(group.expiresAt.getTime() + minutes * 60000),
-      },
+    @Headers("authorization") h:string,@Param("id") id:string,@Body() b:any,
+  ){
+    const customerId=await this.customer(h),minutes=int(b?.minutes??30,15,60);
+    if(![15,30,60].includes(minutes))throw new BadRequestException("Invalid duration");
+    await this.groupMutation(async tx=>{
+      const group=await tx.groupOrder.findUnique({where:{id}});
+      if(!group)throw new NotFoundException();
+      if(group.ownerId!==customerId)throw new UnauthorizedException();
+      if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group cannot be extended");
+      await tx.groupOrder.update({where:{id},data:{expiresAt:new Date(group.expiresAt.getTime()+minutes*60000),revision:{increment:1}}});
     });
-    return this.groupView(id, customerId);
+    return this.groupView(id,customerId);
   }
   @Post("group-orders/:id/quote") async quoteGroupOrder(
     @Headers("authorization") h: string,
