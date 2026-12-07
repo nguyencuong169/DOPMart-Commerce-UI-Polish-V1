@@ -19,6 +19,7 @@ const draft = ref<Banner | null>(null);
 const error = ref('');
 const busy = ref(false);
 async function load() {
+  if (busy.value) return;
   busy.value = true;
   error.value = '';
   try {
@@ -44,18 +45,39 @@ function edit(b?: Banner) {
 }
 async function save() {
   if (!draft.value || busy.value) return;
+  const payload = { ...draft.value, title: draft.value.title.trim(), image: draft.value.image.trim(), href: draft.value.href.trim() };
+  if (!payload.title || payload.title.length > 200) {
+    error.value = 'Tiêu đề không được để trống và tối đa 200 ký tự.';
+    return;
+  }
+  if (!/^\/assets\/[\w./-]+\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(payload.image) || payload.image.includes('..')) {
+    error.value = 'Ảnh phải là đường dẫn nội bộ hợp lệ trong /assets/ (JPG, PNG, SVG, GIF, AVIF hoặc WebP).';
+    return;
+  }
+  if (payload.href && (!payload.href.startsWith('/') || payload.href.startsWith('//') || payload.href.includes('\\'))) {
+    error.value = 'Liên kết phải là đường dẫn nội bộ bắt đầu bằng /.';
+    return;
+  }
+  if (!Number.isSafeInteger(payload.sortOrder) || payload.sortOrder < 0 || payload.sortOrder > 100000) {
+    error.value = 'Thứ tự phải là số nguyên từ 0 đến 100.000.';
+    return;
+  }
   busy.value = true;
   error.value = '';
   try {
     await adminRequest(
       '/banners/' + encodeURIComponent(draft.value.id),
       'PUT',
-      draft.value,
+      payload,
     );
     draft.value = null;
-    await load();
+    try {
+      rows.value = await adminRequest<Banner[]>('/banners');
+    } catch {
+      error.value = 'Banner đã được lưu nhưng danh sách chưa làm mới được. Nhấn Làm mới để đồng bộ.';
+    }
   } catch (e) {
-    error.value = 'Lưu banner thất bại. Kiểm tra tiêu đề, ảnh và liên kết, sau đó thử lại.';
+    error.value = e instanceof Error ? `Lưu banner thất bại: ${e.message}` : 'Lưu banner thất bại. Kiểm tra tiêu đề, ảnh và liên kết, sau đó thử lại.';
   } finally {
     busy.value = false;
   }
@@ -65,7 +87,7 @@ const shellActions=provideHeaderActions();
 watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}},{type:'button',label:'+ Banner',variant:'primary',disabled:busy.value,onClick:()=>{void edit();}}]));
 </script>
 <template>
-  <div class="heading">
+  <div class="heading" :aria-busy="busy">
     <div>
       <h1>Banner &amp; Homepage</h1>
       <div style="display:flex;gap:8px;flex-wrap:wrap"></div>
@@ -79,18 +101,22 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
   <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
   <section v-if="draft && !busy && !error" class="panel">
     <form class="wide-form" @submit.prevent="save">
-      <label>Tiêu đề<input v-model="draft.title" required maxlength="200" /></label>
+      <label>Tiêu đề<input v-model="draft.title" :disabled="busy" required maxlength="200" /></label>
       <label>
         Ảnh nội bộ
-        <input v-model="draft.image" required pattern="/assets/.*" maxlength="500" />
+        <input v-model="draft.image" :disabled="busy" required maxlength="500" placeholder="/assets/banners/home.webp" />
       </label>
-      <label>Liên kết nội bộ<input v-model="draft.href" maxlength="500" /></label>
+      <label>Liên kết nội bộ<input v-model="draft.href" :disabled="busy" maxlength="500" placeholder="/products" /></label>
       <label>
         Thứ tự
-        <input v-model.number="draft.sortOrder" type="number" min="0" max="100000" required />
+        <input v-model.number="draft.sortOrder" :disabled="busy" type="number" min="0" max="100000" step="1" required />
       </label>
-      <label><input type="checkbox" v-model="draft.active" /> Hiển thị</label>
-      <button type="submit" class="pos-btn pos-btn--primary" :disabled="busy">Lưu</button>
+      <label><input type="checkbox" v-model="draft.active" :disabled="busy" /> Hiển thị</label>
+      <div class="banner-preview" v-if="draft.image.trim().startsWith('/assets/') && !draft.image.includes('..')">
+        <span>Xem trước ảnh</span>
+        <img :src="draft.image" :alt="draft.title || 'Ảnh banner xem trước'" @error="error = 'Không tải được ảnh xem trước. Kiểm tra lại đường dẫn trong /assets/.'" />
+      </div>
+      <button type="submit" class="pos-btn pos-btn--primary" :disabled="busy">{{ busy ? 'Đang lưu…' : 'Lưu' }}</button>
       <button type="button" class="pos-btn pos-btn--ghost" :disabled="busy" @click="draft = null">Hủy</button>
     </form>
   </section>
@@ -108,10 +134,10 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
       <tbody>
         <tr v-for="b in rows" :key="b.id">
           <td>{{ b.title }}</td>
-          <td>{{ b.image }}</td>
+          <td><div class="banner-image-cell"><img :src="b.image" :alt="b.title" loading="lazy" /><span>{{ b.image }}</span></div></td>
           <td>{{ b.sortOrder }}</td>
           <td>{{ b.active ? 'Hiện' : 'Ẩn' }}</td>
-          <td><button type="button" class="act-btn" @click="edit(b)">Sửa</button></td>
+          <td><button type="button" class="act-btn" :disabled="busy" @click="edit(b)">Sửa</button></td>
         </tr>
         <tr v-if="!rows.length">
           <td colspan="5">Chưa có banner</td>
@@ -122,6 +148,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
 </template>
 
 <style scoped>
+.banner-preview{display:grid;gap:8px;grid-column:1/-1;max-width:520px}.banner-preview img{display:block;width:100%;max-height:220px;object-fit:contain;background:var(--surface-elev);border:1px solid var(--line-bright);border-radius:10px}.banner-image-cell{display:flex;align-items:center;gap:8px;min-width:180px}.banner-image-cell img{width:64px;height:40px;object-fit:cover;border-radius:6px;background:var(--surface-elev)}.banner-image-cell span{overflow-wrap:anywhere;font-size:var(--fs-xs)}
 .pos-error {
   background: rgba(255, 107, 87, 0.11);
   border-left: 4px solid var(--coral);
