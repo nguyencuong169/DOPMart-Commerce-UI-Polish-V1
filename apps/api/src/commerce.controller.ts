@@ -104,7 +104,7 @@ export class CommerceController {
   if(!group)throw new NotFoundException('Group order not found');
   const isMember=group.members.some(m=>m.customerId===customerId);
   if(!isMember)throw new UnauthorizedException('Join this group first');
-  return {...group,isOwner:group.ownerId===customerId,isMember,total:group.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0),itemCount:group.items.reduce((sum,i)=>sum+i.quantity,0)};
+  return {...group,members:group.members.map(m=>({...m,isMe:m.customerId===customerId})),isOwner:group.ownerId===customerId,isMember,total:group.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0),itemCount:group.items.reduce((sum,i)=>sum+i.quantity,0)};
  }
  private async expireGroup(id:string){
   await this.db.groupOrder.updateMany({where:{id,status:'OPEN',expiresAt:{lte:new Date()}},data:{status:'EXPIRED'}});
