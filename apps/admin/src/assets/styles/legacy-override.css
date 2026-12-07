@@ -294,8 +294,10 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 .pos-route-frame .pos-admin-field textarea,
 .pos-right-panel .pos-input,
 .pos-right-panel .pos-select,
-.pos-modal-sheet .pos-input,
-.pos-modal-sheet .pos-select {
+.pos-modal-box .pos-input,
+.pos-modal-box .pos-select,
+.pos-drawer-panel .pos-input,
+.pos-drawer-panel .pos-select {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -323,7 +325,8 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 }
 .pos-route-frame .pos-input::placeholder,
 .pos-right-panel .pos-input::placeholder,
-.pos-modal-sheet .pos-input::placeholder,
+.pos-modal-box .pos-input::placeholder,
+.pos-drawer-panel .pos-input::placeholder,
 .pos-route-frame .pos-admin-field input::placeholder,
 .pos-route-frame .pos-admin-field textarea::placeholder {
   color: var(--text-dim);
@@ -336,8 +339,10 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 .pos-route-frame .pos-admin-field textarea:focus,
 .pos-right-panel .pos-input:focus,
 .pos-right-panel .pos-select:focus,
-.pos-modal-sheet .pos-input:focus,
-.pos-modal-sheet .pos-select:focus {
+.pos-modal-box .pos-input:focus,
+.pos-modal-box .pos-select:focus,
+.pos-drawer-panel .pos-input:focus,
+.pos-drawer-panel .pos-select:focus {
   outline: none;
   border-color: var(--neon);
   box-shadow: 0 0 0 2px var(--neon-soft);
@@ -350,7 +355,8 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 .pos-route-frame .pos-admin-field select[aria-invalid="true"],
 .pos-route-frame .pos-admin-field textarea[aria-invalid="true"],
 .pos-right-panel .pos-input[aria-invalid="true"],
-.pos-modal-sheet .pos-input[aria-invalid="true"] {
+.pos-modal-box .pos-input[aria-invalid="true"],
+.pos-drawer-panel .pos-input[aria-invalid="true"] {
   border-color: var(--coral);
   box-shadow: 0 0 0 2px var(--coral-soft);
 }
@@ -361,22 +367,26 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 .pos-route-frame .pos-admin-field textarea:disabled,
 .pos-right-panel .pos-input:disabled,
 .pos-right-panel .pos-select:disabled,
-.pos-modal-sheet .pos-input:disabled,
-.pos-modal-sheet .pos-select:disabled {
+.pos-modal-box .pos-input:disabled,
+.pos-modal-box .pos-select:disabled,
+.pos-drawer-panel .pos-input:disabled,
+.pos-drawer-panel .pos-select:disabled {
   opacity: .55;
   cursor: not-allowed;
   background-color: var(--surface-elev);
 }
 .pos-route-frame .pos-input:read-only,
 .pos-right-panel .pos-input:read-only,
-.pos-modal-sheet .pos-input:read-only,
+.pos-modal-box .pos-input:read-only,
+.pos-drawer-panel .pos-input:read-only,
 .pos-route-frame .pos-admin-field input:read-only {
   opacity: .72;
   cursor: default;
 }
 .pos-route-frame input[type="checkbox"],
 .pos-right-panel input[type="checkbox"],
-.pos-modal-sheet input[type="checkbox"] {
+.pos-modal-box input[type="checkbox"],
+.pos-drawer-panel input[type="checkbox"] {
   width: 16px;
   height: 16px;
   min-width: 16px;
@@ -386,7 +396,8 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 }
 .pos-route-frame input[type="checkbox"]:disabled,
 .pos-right-panel input[type="checkbox"]:disabled,
-.pos-modal-sheet input[type="checkbox"]:disabled {
+.pos-modal-box input[type="checkbox"],
+.pos-drawer-panel input[type="checkbox"]:disabled {
   opacity: .5;
   cursor: not-allowed;
 }
