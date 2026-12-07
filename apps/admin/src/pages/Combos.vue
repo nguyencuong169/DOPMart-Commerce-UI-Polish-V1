@@ -162,7 +162,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
 <template>
   <PosToast />
 
-  <PosError v-if="comboError" :message="comboError" tone="coral" />
+  <div v-if="comboError" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><PosError :message="comboError" tone="coral" /><button type="button" class="act-btn" @click="load">↻ Thử tải lại</button></div>
 
   <PosSkeleton v-if="!loaded && !comboError" :lines="2" :blocks="1" />
 
