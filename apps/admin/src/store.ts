@@ -167,11 +167,10 @@ export const useAdmin = defineStore("admin", () => {
     if (e) throw Error(e);
     const exists = mode ? mode === "update" : products.value.some((x) => x.id === p.id);
     const { stock, ...payload } = p;
-    void stock;
     await adminRequest(
       "/products" + (exists ? "/" + encodeURIComponent(p.id) : ""),
       exists ? "PATCH" : "POST",
-      payload,
+      exists ? payload : { ...payload, initialStock: stock },
     );
     await load();
   }
