@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useConfirmDialog} from "../composables/useConfirmDialog";
 import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { ref, computed, onMounted, unref, inject, type Ref } from "vue";
@@ -77,16 +78,7 @@ const csvPreview = ref<any[]>([]);
 const imageInput = ref<HTMLInputElement | null>(null);
 const imageBusy = ref(false);
 const imageName = ref("");
-const confirmOpen = ref(false);
-const confirmTitle = ref("");
-const confirmMessage = ref("");
-let resolveConfirm: ((value: boolean) => void) | undefined;
-function askConfirm(title: string, message: string): Promise<boolean> {
-  if (resolveConfirm) return Promise.resolve(false);
-  confirmTitle.value = title; confirmMessage.value = message; confirmOpen.value = true;
-  return new Promise(resolve => { resolveConfirm = resolve; });
-}
-function finishConfirm(value: boolean) { confirmOpen.value = false; const resolve = resolveConfirm; resolveConfirm = undefined; resolve?.(value); }
+const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
 async function chooseImage(event: Event) {
   const input = event.target as HTMLInputElement; const file = input.files?.[0]; const current = draft.value;
   input.value = ""; if (!file || !current || imageBusy.value) return;
@@ -1199,7 +1191,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
 
   </Teleport>
   <Teleport to="body">
-    <PosModalSheet :is-open="confirmOpen" :title="confirmTitle" width="440px" tone="coral" @update:is-open="finishConfirm(false)" @cancel="finishConfirm(false)" @confirm="finishConfirm(true)">
+    <PosModalSheet :is-open="confirmOpen" :title="confirmTitle" width="440px" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)">
       <template #body><p class="pos-confirm-desc">{{ confirmMessage }}</p></template>
     </PosModalSheet>
   </Teleport>
