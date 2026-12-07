@@ -112,3 +112,8 @@ Before marking work complete:
 - `PosRightPanel` footer actions must follow the same hierarchy as modal footers: neutral/ghost for close or cancel, semantic primary/tone action for commit. Keep the footer wrapping on narrow screens and the body independently scrollable.
 - Action tone `ghost` is supported by both shared button families; it must remain visually neutral rather than inheriting primary styling. Keep `primary/neon`, `amber`, `coral/danger`, and `sky` semantics consistent.
 - Do not ship visible action controls with empty handlers. If an action is not implemented, remove it or clearly present it as unavailable; never label a no-op control as a working action.
+
+
+### Admin print and inventory interaction (2026-12-07)
+- A control labeled “In” or “Print” must invoke the browser print flow for the actual printable artifact; closing a drawer or showing a success toast is not printing. For 80mm receipts, isolate the receipt in print media and hide application chrome, drawer controls and unrelated content.
+- Inventory mutation forms must prevent duplicate submissions, expose a pending state, disable editable controls while saving, and keep history/refresh controls available with an explicit loading state. Refresh history only after a successful audited stock movement; do not hide the history section while it is loading.
