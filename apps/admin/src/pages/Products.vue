@@ -389,6 +389,7 @@ async function downloadImportTemplate() {
 }
 
 function closeCsvModal() {
+  if (importing.value || confirmOpen.value) return;
   csvModalOpen.value = false;
   csvFile.value = null;
   csvPreview.value = [];
@@ -404,34 +405,39 @@ function parseCsvLine(line:string):string[] {
 }
 function normalizeName(value:string){return value.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi-VN');}
 function onCsvFile(event:Event){
+ if(importing.value||confirmOpen.value)return;
  const file=(event.target as HTMLInputElement).files?.[0];if(!file)return;
  csvFile.value=file;csvPreview.value=[];importResult.value=null;
  const reader=new FileReader();
  reader.onload=()=>{
+  if(csvFile.value!==file)return;
   try{
    const lines=String(reader.result??'').replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());
    if(lines.length<2)throw new Error('File CSV không có dữ liệu');
    const headers=parseCsvLine(lines[0]).map(x=>x.toLocaleLowerCase('vi-VN'));
    const col=(...names:string[])=>headers.findIndex(h=>names.includes(h));
    const idx={id:col('id','sku','mã sku'),name:col('name','tên sản phẩm'),category:col('category','danh mục'),price:col('price','giá bán','giá bán (vnd)'),costPrice:col('costprice','giá vốn','giá vốn ban đầu (vnd)'),unit:col('unit','đơn vị'),target:col('target','định mức tồn'),brand:col('brand','thương hiệu'),origin:col('origin','xuất xứ'),desc:col('desc','description','mô tả')};
-   if(idx.id<0||idx.name<0||idx.category<0||idx.price<0)throw new Error('Thiếu cột bắt buộc: id, name, category, price');
-   const seen=new Set<string>();
-   csvPreview.value=lines.slice(1).map((line,i)=>({line,i})).filter(({line})=>parseCsvLine(line)[0]?.trim()!=='__EXAMPLE__').map(({line,i})=>{
+   if(idx.name<0||idx.category<0||idx.price<0)throw new Error('Thiếu cột bắt buộc: name, category, price');
+   const seen=new Set<string>();const names=new Set<string>();
+   csvPreview.value=lines.slice(1).map((line,i)=>({line,i})).filter(({line})=>idx.id<0||parseCsvLine(line)[idx.id]?.trim()!=='__EXAMPLE__').map(({line,i})=>{
     const v=parseCsvLine(line),get=(k:keyof typeof idx)=>idx[k]>=0?(v[idx[k]]??''):'';
-    const id=get('id'),name=get('name'),categoryInput=get('category'),price=Number(get('price')),target=get('target')===''?10:Number(get('target'));
-    const existing=catalog.products.find(p=>p.id===id);
+    const id=get('id'),name=get('name'),categoryInput=get('category'),price=Number(get('price')),targetInput=get('target');
+    const existing=id?catalog.products.find(p=>p.id===id):undefined;
+    const target=targetInput===''?(existing?.target??10):Number(targetInput);
     const costPrice=idx.costPrice>=0&&get('costPrice')!==''?Number(get('costPrice')):existing?.costPrice??0;
     const categoryRecord=catalog.categories.find(c=>c.id===categoryInput||normalizeName(c.name)===normalizeName(categoryInput));
     const category=categoryRecord?.id??categoryInput;
     const errors:string[]=[],warnings:string[]=[];
-    if(!id||!name||!category)errors.push('Thiếu ID/SKU, tên hoặc danh mục');
+    if(!name||!category)errors.push('Thiếu tên hoặc danh mục');
+    if(id&&!existing)errors.push('SKU không tồn tại; để trống SKU để tạo mới');
     if(!get('price')||!Number.isSafeInteger(price)||price<0)errors.push('Giá bán không hợp lệ');
     if(idx.costPrice>=0&&get('costPrice')!==''&&(!Number.isSafeInteger(costPrice)||costPrice<0))errors.push('Giá vốn không hợp lệ');
-    if(!Number.isSafeInteger(target)||target<1)errors.push('Định mức tồn không hợp lệ');
+    if(!Number.isSafeInteger(target)||target<1||target>1000000)errors.push('Định mức tồn không hợp lệ');
     if(!categoryRecord)errors.push('Danh mục không tồn tại. Hãy chọn danh mục từ file mẫu mới nhất');
-    if(seen.has(id))errors.push('SKU bị lặp trong file');seen.add(id);
+    if(id){if(seen.has(id))errors.push('SKU bị lặp trong file');seen.add(id);}
     const sameName=catalog.products.find(p=>normalizeName(p.name)===normalizeName(name)&&p.id!==id);
     if(sameName)warnings.push('Tên trùng sản phẩm '+sameName.id);
+    const normalizedName=normalizeName(name);if(names.has(normalizedName))warnings.push('Tên lặp trong file');names.add(normalizedName);
     if(existing&&idx.costPrice>=0&&get('costPrice')!=='')warnings.push('Giá vốn SKU hiện có không cập nhật qua import; hãy dùng phiếu nhập kho để tính lại giá vốn bình quân.');
     const product:AdminProduct={...existing,id,name,category,price,costPrice,stock:existing?.stock??0,target,selling:existing?.selling??true,sku:id,active:existing?.active??true,unit:idx.unit>=0?get('unit'):existing?.unit,brand:idx.brand>=0?get('brand'):existing?.brand,origin:idx.origin>=0?get('origin'):existing?.origin,desc:idx.desc>=0?get('desc'):existing?.desc};
     return {row:i+2,product,errors,warnings,action:existing?'update':'create'} as ImportRow;
@@ -442,15 +448,17 @@ function onCsvFile(event:Event){
  reader.readAsText(file,'UTF-8');
 }
 async function confirmCsvImport(){
- if(importing.value)return;
+ if(importing.value||loading.value||confirmOpen.value||importResult.value)return;
  const rows=csvPreview.value as ImportRow[];const valid=rows.filter(r=>!r.errors.length);
  const warnings=valid.filter(r=>r.warnings.length);
- if(warnings.length&&!await askConfirm("Xác nhận import", `${warnings.length} dòng có tên trùng/tương tự sản phẩm hiện có. Vẫn tiếp tục import các dòng này?`, "amber"))return;
+ if(!valid.length)return;
+ if(!await askConfirm('Xác nhận import', `Thêm ${valid.filter(r=>r.action==='create').length} sản phẩm, cập nhật ${valid.filter(r=>r.action==='update').length} sản phẩm; ${rows.length-valid.length} dòng lỗi bỏ qua, ${warnings.length} dòng cảnh báo. Tiếp tục?`, warnings.length?'amber':'neon'))return;
+ if(importing.value||loading.value||importResult.value)return;
  importing.value=true;const result={created:0,updated:0,skipped:0,failed:0};
  try{
   for(const row of valid){
    try{await catalog.save(row.product, row.action === "create" ? "create" : "update");if(row.action==='create')result.created++;else result.updated++;}
-   catch{result.failed++;}
+   catch(e){result.failed++;row.errors.push(e instanceof Error?e.message:'Lưu thất bại');}
   }
   result.skipped=rows.length-valid.length;importResult.value=result;
   showToast(`Import CSV: ${result.created} tạo mới, ${result.updated} cập nhật, ${result.failed} lỗi, ${result.skipped} bỏ qua`, result.failed ? 'coral' : result.skipped ? 'amber' : 'neon');
@@ -868,10 +876,10 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
       <p v-if="error" class="csv-import-error">{{error}}</p>
       <div v-if="csvPreview.length" class="csv-preview-wrap">
         <div class="csv-import-counts"><span>{{csvPreview.length}} dòng</span><span class="csv-count-ok">{{csvPreview.filter(r=>!r.errors.length).length}} hợp lệ</span><span class="csv-count-bad">{{csvPreview.filter(r=>r.errors.length).length}} lỗi</span></div>
-        <table class="csv-preview-table"><thead><tr><th>Dòng</th><th>SKU</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Giá bán</th><th>Giá vốn</th><th>Hành động</th><th>Kiểm tra</th></tr></thead><tbody><tr v-for="r in csvPreview" :key="r.row"><td>{{r.row}}</td><td>{{r.product.id}}</td><td>{{r.product.name}}</td><td>{{r.product.category}}</td><td>{{formatVnd(r.product.price)}}</td><td>{{r.product.costPrice ? formatVnd(r.product.costPrice) : "Chưa xác định"}}</td><td>{{r.action==='create'?'Thêm mới':'Cập nhật'}}</td><td><span v-if="r.errors.length" class="csv-count-bad">{{r.errors.join('; ')}}</span><span v-else-if="r.warnings.length" class="csv-count-warn">{{r.warnings.join('; ')}}</span><span v-else class="csv-count-ok">Hợp lệ</span></td></tr></tbody></table>
+        <table class="csv-preview-table"><thead><tr><th>Dòng</th><th>SKU</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Giá bán</th><th>Giá vốn</th><th>Hành động</th><th>Kiểm tra</th></tr></thead><tbody><tr v-for="r in csvPreview" :key="r.row"><td>{{r.row}}</td><td>{{r.product.id || 'Tự động cấp'}}</td><td>{{r.product.name}}</td><td>{{r.product.category}}</td><td>{{formatVnd(r.product.price)}}</td><td>{{r.product.costPrice ? formatVnd(r.product.costPrice) : "Chưa xác định"}}</td><td>{{r.action==='create'?'Thêm mới':'Cập nhật'}}</td><td><span v-if="r.errors.length" class="csv-count-bad">{{r.errors.join('; ')}}</span><span v-else-if="r.warnings.length" class="csv-count-warn">{{r.warnings.join('; ')}}</span><span v-else class="csv-count-ok">Hợp lệ</span></td></tr></tbody></table>
       </div>
       <div v-if="importResult" class="csv-import-result">Hoàn tất: {{importResult.created}} thêm mới · {{importResult.updated}} cập nhật · {{importResult.skipped}} bỏ qua do lỗi · {{importResult.failed}} thất bại</div>
-      <footer class="csv-import-foot"><button type="button" class="pos-btn" @click="closeCsvModal">Đóng</button><button type="button" class="pos-btn pos-btn--primary" :disabled="importing||!csvPreview.length||!csvPreview.some(r=>!r.errors.length)" @click="confirmCsvImport">{{importing?'Đang import…':'Xác nhận Import'}}</button></footer>
+      <footer class="csv-import-foot"><button type="button" class="pos-btn" @click="closeCsvModal">Đóng</button><button type="button" class="pos-btn pos-btn--primary" :disabled="importing||!!importResult||!csvPreview.length||!csvPreview.some(r=>!r.errors.length)" @click="confirmCsvImport">{{importing?'Đang import…':'Xác nhận Import'}}</button></footer>
     </section>
   </div>
 
@@ -919,7 +927,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
         v-if="rightPanelMode === 'detail' && rightPanelProduct"
         class="detail-view"
         id="rpDetailView"
-        style="display:flex;flex-direction:column;gap:12px;"
+        
       >
         <div>
           <div
@@ -1043,18 +1051,18 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
               placeholder="VD: Trà Bí Đao Wonderfarm 310ml"
             />
           </div>
-          <div class="pos-field">
+          <div v-if="editingId !== null" class="pos-field">
             <label>Mã SKU</label>
             <input
               type="text"
               v-model="draft.id"
               readonly
               class="pos-input mono"
-              placeholder="Tự động cấp khi lưu"
+              
             />
           </div>
-          <div class="pos-field">
-            <label>Danh mục</label>
+          <div class="pos-field" :class="{ full: editingId === null }">
+            <label>Danh mục *</label>
             <select v-model="draft.category" class="pos-input" required>
               <option disabled value="">Chọn danh mục</option>
               <option
@@ -1184,6 +1192,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             </div>
           </div>
           <div
+            class="full"
             style="
               display: flex;
               align-items: center;
@@ -1194,7 +1203,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
               border-top: 1px dashed var(--line-crisp);
             "
           >
-            <button type="button" class="pos-btn" @click="closeRightPanel">
+            <button type="button" class="pos-btn" :disabled="loading || imageBusy" @click="closeRightPanel">
               Hủy
             </button>
             <button type="submit" class="pos-btn pos-btn--primary" :disabled="loading || imageBusy">
