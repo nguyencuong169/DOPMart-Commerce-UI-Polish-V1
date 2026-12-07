@@ -76,6 +76,15 @@ const next: Record<string, string[]> = {
   confirmed: ["shipping", "cancelled"],
   shipping: ["completed"],
 };
+const transitionLabels: Record<string, string> = {
+  confirmed: "Xác nhận đơn",
+  shipping: "Chuyển sang đang giao",
+  completed: "Xác nhận đã giao",
+  cancelled: "Hủy đơn",
+};
+function availableActions(status: string): string[] {
+  return next[status] || [];
+}
 const statusLabels: Record<string, { label: string; variant: string }> = {
   pending: { label: "Chờ duyệt", variant: "amber" },
   confirmed: { label: "Xác nhận", variant: "sky" },
@@ -89,6 +98,10 @@ async function load() {
   error.value = "";
   try {
     rows.value = await adminRequest<Order[]>("/orders");
+    if (selectedOrder.value) {
+      selectedOrder.value = rows.value.find((o) => o.id === selectedOrder.value?.id) || null;
+      if (!selectedOrder.value) panelOpen.value = false;
+    }
   } catch (e) {
     error.value =
       "Không tải được danh sách đơn hàng. Kiểm tra kết nối và nhấn Làm mới.";
@@ -270,11 +283,29 @@ onMounted(load);
           <button
             type="button"
             class="pos-mini-tab"
+            :class="{ active: activeStatus === 'confirmed' }"
+            data-status="confirmed"
+            @click="activeStatus = 'confirmed'"
+          >
+            Đã xác nhận (<span>{{ rows.filter((o) => o.status === 'confirmed').length }}</span>)
+          </button>
+          <button
+            type="button"
+            class="pos-mini-tab"
             :class="{ active: activeStatus === 'shipping' }"
             data-status="shipping"
             @click="activeStatus = 'shipping'"
           >
             Đang giao (<span>{{ rows.filter((o) => o.status === 'shipping').length }}</span>)
+          </button>
+          <button
+            type="button"
+            class="pos-mini-tab"
+            :class="{ active: activeStatus === 'cancelled' }"
+            data-status="cancelled"
+            @click="activeStatus = 'cancelled'"
+          >
+            Đã hủy (<span>{{ rows.filter((o) => o.status === 'cancelled').length }}</span>)
           </button>
           <button
             type="button"
@@ -349,12 +380,15 @@ onMounted(load);
               <td @click.stop>
                 <div class="act-group">
                   <button
-                    v-if="o.status === 'pending'"
+                    v-for="status in availableActions(o.status)"
+                    :key="status"
                     type="button"
-                    class="act-btn act-btn--go"
-                    @click="change(o.id, 'confirmed')"
+                    class="act-btn"
+                    :class="{ 'act-btn--go': status !== 'cancelled', 'act-btn--danger': status === 'cancelled' }"
+                    :disabled="busy"
+                    @click="change(o.id, status)"
                   >
-                    Duyệt
+                    {{ transitionLabels[status] }}
                   </button>
                   <button
                     type="button"
@@ -396,9 +430,20 @@ onMounted(load);
             <span class="mono" style="font-weight: 800; color: var(--neon)">
               {{ o.total.toLocaleString("vi-VN") }}₫
             </span>
-            <button type="button" class="act-btn" @click="openOrder(o)">
-              Bill 80mm
-            </button>
+            <div class="m-order-actions">
+              <button
+                v-for="status in availableActions(o.status)"
+                :key="status"
+                type="button"
+                class="act-btn"
+                :class="{ 'act-btn--go': status !== 'cancelled', 'act-btn--danger': status === 'cancelled' }"
+                :disabled="busy"
+                @click="change(o.id, status)"
+              >
+                {{ transitionLabels[status] }}
+              </button>
+              <button type="button" class="act-btn" @click="openOrder(o)">Bill 80mm</button>
+            </div>
           </div>
         </div>
       </div>
@@ -499,7 +544,20 @@ onMounted(load);
           </div>
         </div>
       </div>
-      <div class="pos-panel-foot">
+      <div class="pos-panel-foot" v-if="selectedOrder">
+        <div class="order-panel-actions">
+          <button
+            v-for="status in availableActions(selectedOrder.status)"
+            :key="status"
+            type="button"
+            class="act-btn"
+            :class="{ 'act-btn--go': status !== 'cancelled', 'act-btn--danger': status === 'cancelled' }"
+            :disabled="busy"
+            @click="change(selectedOrder.id, status)"
+          >
+            {{ transitionLabels[status] }}
+          </button>
+        </div>
         <button type="button" class="pos-btn" @click="closePanel">
           Đóng
         </button>
@@ -1010,6 +1068,13 @@ onMounted(load);
 @media (max-width: 480px) {
   .pos-kpis .receipt-ticket { flex: 0 0 84%; }
 }
+.m-order-actions,.order-panel-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.m-order-actions{justify-content:flex-end}
+.order-panel-actions{width:100%;padding:0 0 10px}
+.m-order-actions .act-btn,.order-panel-actions .act-btn{white-space:normal}
+.act-btn--danger{border-color:var(--line-coral-border);background:var(--coral-soft);color:var(--coral)}
+.act-btn--danger:hover{background:var(--coral);color:#fff}
+@media(max-width:600px){.m-order-actions{width:100%;justify-content:stretch}.m-order-actions .act-btn{flex:1 1 auto}.m-order-foot{align-items:flex-start;flex-direction:column}}
 </style>
 <style scoped>
 /* Orders: cap the list panel and let its data region scroll independently. */
