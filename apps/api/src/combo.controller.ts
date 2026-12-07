@@ -84,7 +84,7 @@ export class ComboController {
   @ApiOperation({ summary: 'Create new combo' })
   async create(@Body() data: CreateComboDto) {
     const { code, name, desc, items, comboPrice, discountPct, quantityLimit, startDate, endDate, dailyHours, status } = data;
-    if(typeof code!=='string'||!code.trim()||typeof name!=='string'||!name.trim())throw new BadRequestException('Invalid combo name or code');
+    if(typeof code!=='string'||!code.trim()||code.trim().length>100||typeof name!=='string'||!name.trim()||name.trim().length>200)throw new BadRequestException('Invalid combo name or code');
     validateSchedule(data);
     if(desc!==undefined&&(typeof desc!=='string'||desc.length>2000))throw new BadRequestException('Invalid combo description');
     if(status!==undefined&&!['active','paused'].includes(status))throw new BadRequestException('Invalid combo status');
@@ -121,8 +121,8 @@ export class ComboController {
 
     const combo = await this.db.combo.create({
       data: {
-        code: code.toUpperCase(),
-        name,
+        code: code.trim().toUpperCase(),
+        name: name.trim(),
         desc,
         status: status || 'active',
         comboPrice,
