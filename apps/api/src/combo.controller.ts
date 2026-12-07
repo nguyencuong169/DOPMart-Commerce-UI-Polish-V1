@@ -35,7 +35,7 @@ class UpdateComboDto {
 function validateSchedule(data:CreateComboDto|UpdateComboDto){
  if(data.quantityLimit!==undefined&&(!Number.isSafeInteger(data.quantityLimit)||data.quantityLimit<0||data.quantityLimit>2147483647))throw new BadRequestException('Invalid combo limit');
  if(data.dailyHours!==undefined&&(typeof data.dailyHours!=='string'||(data.dailyHours.trim()&&!comboHoursValid(data.dailyHours))))throw new BadRequestException('Invalid daily hours');
- for(const d of [data.startDate,data.endDate])if(d!==undefined&&(typeof d!=='string'||!Number.isFinite(new Date(d).getTime())))throw new BadRequestException('Invalid combo dates');
+ for(const d of [data.startDate,data.endDate])if(d!==undefined&&(typeof d!=='string'||(d.trim()&&!Number.isFinite(new Date(d).getTime()))))throw new BadRequestException('Invalid combo dates');
  if(data.startDate&&data.endDate&&new Date(data.startDate)>new Date(data.endDate))throw new BadRequestException('Invalid combo date range');
 }
 
@@ -171,6 +171,17 @@ export class ComboController {
 
     }
 
+    if (data.items && data.items.every(item => item.discountPct !== undefined)) {
+      let calculated = 0;
+      for (const item of data.items) {
+        const product = await this.db.product.findUniqueOrThrow({ where: { id: item.productId } });
+        calculated += Math.round(product.price * item.qty * (100 - item.discountPct!) / 100);
+      }
+      if (data.comboPrice === undefined || calculated !== data.comboPrice) {
+        throw new BadRequestException('Giá combo không khớp tổng giá sau khi áp dụng % giảm từng sản phẩm');
+      }
+    }
+
     const combo = await this.db.combo.update({
       where: { id },
       data: {
@@ -180,8 +191,8 @@ export class ComboController {
         comboPrice: data.comboPrice,
         discountPct: data.discountPct,
         quantityLimit: data.quantityLimit,
-        startDate: data.startDate ? new Date(data.startDate) : undefined,
-        endDate: data.endDate ? new Date(data.endDate) : undefined,
+        startDate: data.startDate !== undefined ? (data.startDate ? new Date(data.startDate) : null) : undefined,
+        endDate: data.endDate !== undefined ? (data.endDate ? new Date(data.endDate) : null) : undefined,
         dailyHours: data.dailyHours,
         isActive: data.isActive,
         items: data.items ? {
