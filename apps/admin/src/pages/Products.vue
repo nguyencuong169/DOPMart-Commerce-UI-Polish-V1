@@ -431,7 +431,7 @@ function onCsvFile(event:Event){
     const errors:string[]=[],warnings:string[]=[];
     if(!name||!category)errors.push('Thiếu tên hoặc danh mục');
     if(id&&!existing)errors.push('SKU không tồn tại; để trống SKU để tạo mới');
-    if(!get('price')||!Number.isSafeInteger(price)||price<0)errors.push('Giá bán không hợp lệ');
+    if(get('price').trim()===''||!Number.isSafeInteger(price)||price<0)errors.push('Giá bán không hợp lệ');
     if(idx.costPrice>=0&&get('costPrice')!==''&&(!Number.isSafeInteger(costPrice)||costPrice<0))errors.push('Giá vốn không hợp lệ');
     if(!Number.isSafeInteger(target)||target<1||target>1000000)errors.push('Định mức tồn không hợp lệ');
     if(!categoryRecord)errors.push('Danh mục không tồn tại. Hãy chọn danh mục từ file mẫu mới nhất');
