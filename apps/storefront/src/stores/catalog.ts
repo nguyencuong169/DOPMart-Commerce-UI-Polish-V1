@@ -1,3 +1,4 @@
+import { stockLimit } from '../utils/guestCart';
 import { defineStore } from 'pinia';
 import { reactive, computed, ref } from 'vue';
 import { CATEGORIES } from '../data/mockData';
@@ -32,7 +33,7 @@ const matchingWithoutBrand = computed(() => searchHits.value.map(hit=>hit.produc
   (catalog.quick !== 'new' || p.isNew) &&
   (catalog.quick !== 'sale' || (p.oldPrice != null && p.oldPrice > p.price)) &&
   (!catalog.maxPrice || p.price <= catalog.maxPrice) &&
-  (!catalog.inStock || (p.inventory != null && p.inventory.quantity > 0))
+  (!catalog.inStock || stockLimit(p)>0) && (!catalog.outOfStock || stockLimit(p)===0)
 ));
 export const matchingProducts = computed(()=>matchingWithoutBrand.value.filter(p=>!catalog.brand||p.brand===catalog.brand));
 export const availableBrands = computed(()=>[...new Set([
