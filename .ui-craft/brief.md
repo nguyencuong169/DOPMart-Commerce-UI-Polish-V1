@@ -108,6 +108,9 @@ Before marking work complete:
 - Destructive or irreversible decisions still use `useConfirmDialog` + `PosModalSheet`; do not promote drawer footer buttons into a second confirmation pattern.
 
 ### Admin shared component polish (2026-12-08)
+- Inventory adjustments and stock receipts must trim required text, validate integer quantities/costs and safe totals, and lock all editable controls while a mutation is pending. Separate a successful stock mutation from a later refresh failure so users are never prompted to repeat an already-applied adjustment.
+- Combo editor inputs and panel actions remain disabled while saving; its footer submit action must retain the explicit `form="combo-create-form"` association when rendered outside the form.
+
 - CRUD forms must reject blank/whitespace-only required values and show field/form feedback without silently substituting demo customer data. Disable editable controls and close actions during pending saves; use `PosButton` loading/disabled states for primary form actions.
 - Promotion numeric fields must distinguish a deliberate `0` from an empty or invalid value. Validate safe integers and business bounds before submitting; never use truthy fallback (`||`) for numeric form values.
 
