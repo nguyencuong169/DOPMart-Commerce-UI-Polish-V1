@@ -255,7 +255,7 @@ function getProductImageSrc(p: {
 }
 
 async function save() {
-  if (!draft.value || loading.value || imageBusy.value || confirmOpen.value) return;
+  if (!draft.value || loading.value || importing.value || imageBusy.value || confirmOpen.value) return;
   const payload = { ...draft.value, id: draft.value.id.trim(), name: draft.value.name.trim(), active: draft.value.selling };
   if (!payload.id || !payload.name || !catalog.categories.some(c => c.id === payload.category) || !Number.isSafeInteger(payload.price) || payload.price < 0 || !Number.isSafeInteger(payload.costPrice ?? 0) || (payload.costPrice ?? 0) < 0) { error.value = "Kiểm tra tên, danh mục, giá bán và giá vốn."; return; }
   if (editingId.value === null && (!Number.isInteger(payload.stock) || payload.stock < 0 || payload.stock > 1000000)) { error.value = "Số lượng tồn kho ban đầu phải là số nguyên từ 0 đến 1.000.000."; return; }
@@ -265,6 +265,7 @@ async function save() {
   const normalized = normalizeName(draft.value.name);
   const similar = catalog.products.find(p => p.id !== draft.value!.id && normalizeName(p.name) === normalized);
   if (similar && !await askConfirm("Xác nhận sản phẩm trùng tên", `Đã có sản phẩm "${similar.name}" (SKU ${similar.id}). Bạn xác nhận vẫn tạo/cập nhật SKU khác?`)) return;
+  if (loading.value || importing.value) return;
   loading.value = true;
   error.value = "";
   try {
@@ -280,7 +281,7 @@ async function save() {
 }
 
 async function remove(p: AdminProduct) {
-  if (loading.value || !p.active) return;
+  if (loading.value || importing.value || confirmOpen.value || !p.active) return;
   if (!await askConfirm("Xác nhận xóa sản phẩm", `Xóa "${p.name}" khỏi danh sách đang bán? Lịch sử giao dịch vẫn được giữ.`)) return;
   loading.value = true;
   error.value = "";
@@ -298,17 +299,18 @@ async function remove(p: AdminProduct) {
 }
 
 async function adjustStock(p: AdminProduct, delta: number) {
-  if (!p.active || loading.value) return;
+  if (!p.active || loading.value || importing.value || confirmOpen.value) return;
   const meta = getStockMeta(p);
   const qty = delta > 0 ? meta.suggestAdd : delta;
   if (!qty) return;
+  loading.value = true;
   try {
     await catalog.adjust(p.id, qty, "Nhập kho nhanh từ danh sách sản phẩm");
     showToast(`Đã nhập kho +${qty} ${p.unit} · ${p.id}`, "neon");
   } catch (e) {
     error.value = `Nhập kho "${p.name}" thất bại: ${e instanceof Error ? e.message : "Vui lòng thử lại"}`;
     showToast(`Nhập kho "${p.name}" thất bại`, "coral");
-  }
+  } finally { loading.value = false; }
 }
 
 function edit(p?: AdminProduct) {
@@ -452,7 +454,7 @@ async function confirmCsvImport(){
    catch{result.failed++;}
   }
   result.skipped=rows.length-valid.length;importResult.value=result;
-  showToast('Đã xử lý import CSV','neon');
+  showToast(`Import CSV: ${result.created} tạo mới, ${result.updated} cập nhật, ${result.failed} lỗi, ${result.skipped} bỏ qua`, result.failed ? 'coral' : result.skipped ? 'amber' : 'neon');
  }finally{importing.value=false;}
 }
 async function refreshProducts() {
