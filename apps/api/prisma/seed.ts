@@ -219,16 +219,18 @@ async function seed() {
       const exists = await tx.order.findUnique({ where: { customerId_checkoutKey: { customerId, checkoutKey: o.key } } });
       if (exists) continue;
 
-      // Validate all stock before creating the order so a failed fixture
-      // cannot leave an order without its corresponding stock movements.
-      for (const item of items) {
-        const inv = await tx.inventory.findUnique({
-          where: { productId: item.productId },
-        });
-        if (!inv || inv.quantity < item.quantity) {
-          throw new Error(
-            `Insufficient seed stock for ${item.productId}: need ${item.quantity}, have ${inv?.quantity ?? 0}`,
-          );
+      // Validate all stock before creating a non-cancelled order so a failed
+      // fixture cannot leave an order without its corresponding movements.
+      if (o.status !== 'cancelled') {
+        for (const item of items) {
+          const inv = await tx.inventory.findUnique({
+            where: { productId: item.productId },
+          });
+          if (!inv || inv.quantity < item.quantity) {
+            throw new Error(
+              `Insufficient seed stock for ${item.productId}: need ${item.quantity}, have ${inv?.quantity ?? 0}`,
+            );
+          }
         }
       }
 
