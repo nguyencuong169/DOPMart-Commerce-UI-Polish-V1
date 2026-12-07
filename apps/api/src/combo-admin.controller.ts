@@ -7,7 +7,6 @@ import { StaffGuard, RequireRoles } from './auth';
 const managers = ['SUPER_ADMIN', 'STORE_MANAGER', 'PRODUCT_MANAGER'];
 
 class CreateComboDto {
-  code!: string;
   name!: string;
   desc?: string;
   items!: { productId: string; qty: number; discountPct?: number }[];
@@ -88,8 +87,8 @@ export class ComboAdminController {
   @RequireRoles(...managers)
   @ApiOperation({ summary: 'Create new combo' })
   async create(@Body() data: CreateComboDto) {
-    const { code, name, desc, items, comboPrice, discountPct, quantityLimit, startDate, endDate, dailyHours, status } = data;
-    if(typeof code!=='string'||!code.trim()||typeof name!=='string'||!name.trim())throw new BadRequestException('Invalid combo name or code');
+    const { name, desc, items, comboPrice, discountPct, quantityLimit, startDate, endDate, dailyHours, status } = data;
+    if(typeof name!=='string'||!name.trim()||name.trim().length>200)throw new BadRequestException('Tên Combo không hợp lệ');
     validateSchedule(data);
 
 
@@ -119,13 +118,16 @@ export class ComboAdminController {
     }
     if (!Number.isSafeInteger(comboPrice) || comboPrice <= 0 || comboPrice > 2_000_000_000) throw new BadRequestException('Giá combo phải lớn hơn 0');
 
-    const existing = await this.db.combo.findUnique({ where: { code: code.toUpperCase() } });
-    if (existing) throw new BadRequestException('Mã combo đã tồn tại');
-
-    const combo = await this.db.combo.create({
+    const combo = await this.db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(742019, 2)`;
+      const existing = await tx.combo.findMany({where:{code:{startsWith:'COMBO-ID'}},select:{code:true}});
+      let max=0n;
+      for(const row of existing){const match=/^COMBO-ID(\d+)$/.exec(row.code);if(match){const n=BigInt(match[1]);if(n>max)max=n;}}
+      const code='COMBO-ID'+String(max+1n).padStart(2,'0');
+      return tx.combo.create({
       data: {
-        code: code.toUpperCase(),
-        name,
+        code,
+        name: name.trim(),
         desc,
         status: status || 'active',
         comboPrice,
@@ -145,6 +147,7 @@ export class ComboAdminController {
       include: {
         items: { include: { product: { include: { inventory: true } } } },
       },
+      });
     });
 
     return this.resolveCombo(combo);
