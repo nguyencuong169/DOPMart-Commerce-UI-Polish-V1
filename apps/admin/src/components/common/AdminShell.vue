@@ -1145,4 +1145,30 @@ onUnmounted(() => {
   overscroll-behavior-y: contain;
   padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 18px);
 }
+
+/* Every admin route is constrained to the remaining viewport below the topbar.
+   Non-combo pages scroll inside their route frame, never on the browser body. */
+.pos-content {
+  min-height: 0;
+  overflow: hidden;
+}
+.pos-content :deep(.pos-route-frame) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: auto;
+  scrollbar-color: var(--line-bright) var(--bg-pos);
+}
+.pos-content :deep(.pos-route-frame::-webkit-scrollbar) { width: 10px; }
+.pos-content :deep(.pos-route-frame::-webkit-scrollbar-track) { background: var(--bg-pos); }
+.pos-content :deep(.pos-route-frame::-webkit-scrollbar-thumb) {
+  background: var(--line-bright);
+  border: 2px solid var(--bg-pos);
+  border-radius: 8px;
+}
 </style>
