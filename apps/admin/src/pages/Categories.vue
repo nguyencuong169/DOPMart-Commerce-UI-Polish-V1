@@ -65,8 +65,18 @@ function resetForm() {
   sortOrder.value = 0;
   editing.value = false;
 }
+function isCategoryInUseError(e: unknown) {
+  const message = e instanceof Error ? e.message : String(e ?? '');
+  return /sản phẩm|product|foreign.?key|constraint|referenced|in use|đang sử dụng|ràng buộc/i.test(message);
+}
+const categoryInUseMessage = 'Không thể xóa danh mục này vì vẫn còn sản phẩm thuộc danh mục. Vui lòng chuyển sản phẩm sang danh mục khác hoặc xóa sản phẩm trước.';
 async function remove(key: string) {
   if (!confirm('Xóa danh mục?')) return;
+  error.value = '';
+  if (s.products.some((product) => product.category === key)) {
+    error.value = categoryInUseMessage;
+    return;
+  }
   busy.value = true;
   error.value = '';
   try {
@@ -78,6 +88,8 @@ async function remove(key: string) {
       if (editing.value && id.value === key) resetForm();
       try { await s.load(); } catch { /* Keep the missing-category message visible. */ }
       error.value = 'Danh mục không tồn tại';
+    } else if (isCategoryInUseError(e)) {
+      error.value = categoryInUseMessage;
     } else {
       error.value = `Xóa danh mục "${key}" thất bại. Thử lại hoặc liên hệ quản trị viên.`;
     }
