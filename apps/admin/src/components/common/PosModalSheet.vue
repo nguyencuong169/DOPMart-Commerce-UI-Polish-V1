@@ -61,8 +61,8 @@ onUnmounted(()=>{if(props.isOpen)previous?.focus();});
       </div>
       <div v-if="props.footerActions || $slots.footer" class="pos-modal-foot">
         <slot name="footer">
-        <button type="button" class="pos-btn" :disabled="props.busy" @click="close">Hủy</button>
-        <button type="button" class="pos-btn" :class="props.tone==='coral'?'pos-btn--coral':'pos-btn--neon'" :disabled="props.busy" @click="!props.busy && emit('confirm')">
+        <button type="button" class="pos-btn pos-btn--ghost" :disabled="props.busy" @click="close">Hủy</button>
+        <button type="button" class="pos-btn" :class="props.tone==='coral'?'pos-btn--coral':'pos-btn--primary'" :disabled="props.busy" @click="!props.busy && emit('confirm')">
           {{ props.busy ? "Đang xử lý…" : "Xác nhận" }}
         </button>
         </slot>
