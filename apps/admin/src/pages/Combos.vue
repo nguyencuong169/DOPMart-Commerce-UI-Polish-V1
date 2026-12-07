@@ -534,22 +534,6 @@ onUnmounted(clearHeaderActions);
   padding: 3px;
   gap: 3px;
 }
-.pos-period-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-sub);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  padding: 6px 11px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.pos-period-btn.active {
-  background: var(--neon);
-  color: #07100A;
-  font-weight: 800;
-}
 .filter-toolbar {
   display: flex;
   align-items: center;
