@@ -55,9 +55,10 @@ type ComboItem = {
   unit: string;
   qty: number;
   retailPrice: number;
-  costPrice: number;
+  costPrice: number | null;
+  costKnown?: boolean;
   lineGross: number;
-  lineCost: number;
+  lineCost: number | null;
   lineDiscount: number;
   lineNet: number;
   maxBundlesBySku: number;
@@ -180,7 +181,7 @@ const posProductsCatalog = computed(() =>
       name: p.name,
       category: p.category,
       retailPrice: p.price,
-      costPrice: p.price,
+      costPrice: p.costKnown ? p.costPrice : null,
       stock: p.stock,
       unit: p.unit || "món",
     })),
@@ -318,7 +319,7 @@ function evaluateComboBreakdown(combo: Combo): Combo {
     const prod = posProductsCatalog.value.find((p) => p.sku === it.sku);
     if(!prod)return [];
     const lineGross = prod.retailPrice * it.qty;
-    const lineCost = prod.costPrice * it.qty;
+    const lineCost = prod.costPrice === null ? null : prod.costPrice * it.qty;
     const maxBundlesBySku = Math.floor(prod.stock / Math.max(1, it.qty));
     return [{
       sku: prod.sku,
@@ -327,6 +328,7 @@ function evaluateComboBreakdown(combo: Combo): Combo {
       qty: it.qty,
       retailPrice: prod.retailPrice,
       costPrice: prod.costPrice,
+      costKnown: prod.costPrice !== null,
       lineGross,
       lineCost,
       lineDiscount: 0,
@@ -582,6 +584,10 @@ function openComboReceipt(code: string) {
   const c = comboData.value.find((item) => item.code === code);
   if (!c) return;
   const calc = evaluateComboBreakdown(c);
+  const comboCostKnown = Boolean(calc.itemsResolved?.length) && calc.itemsResolved!.every((line) => line.lineCost !== null);
+  const comboGrossProfit = comboCostKnown
+    ? calc.comboPrice - calc.itemsResolved!.reduce((sum, line) => sum + (line.lineCost ?? 0), 0)
+    : null;
   const isActive = c.status === "active";
   const stampCls = isActive ? "r80-status-stamp--done" : c.status === "scheduled" ? "r80-status-stamp--go" : "r80-status-stamp--wait";
   const stampText = isActive ? "● ĐANG MỞ BÁN" : c.status === "scheduled" ? "◷ THEO KHUNG GIỜ" : "❚❚ TẠM NGƯNG";
@@ -626,7 +632,7 @@ function openComboReceipt(code: string) {
           <span>${formatVnd(calc.comboPrice)}</span>
         </div>
         <div class="r80-foot-note">
-          <span style="font-size:10px;color:#475569;">Lãi gộp ước tính: ${formatVnd(calc.comboPrice - (calc.itemsResolved?.reduce((s, l) => s + l.lineCost, 0) || 0))} / suất</span>
+          <span style="font-size:10px;color:#475569;">${comboGrossProfit === null ? "Chưa đủ dữ liệu giá vốn để tính lãi gộp" : `Lãi gộp ước tính: ${formatVnd(comboGrossProfit)} / suất`}</span>
           <span>★ SMALL MONEY - BIG HAPPY ★</span>
         </div>
       </div>
