@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";
-import { ArrowLeft, Check, Clock3, Copy, LockKeyhole, Plus, Share2, ShoppingBag, UsersRound } from "@lucide/vue";
+import { ArrowLeft, Check, Clock3, Copy, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
 import * as customer from "../services/customer";
 import { products, loadProducts } from "../stores/catalog";
 import { actions } from "../runtime/storefront";
@@ -27,7 +27,8 @@ const myItems=computed(()=>myMember.value?.items||[]);
 const eligibleProducts=computed(()=>products.filter(p=>p.active&&p.category!=="combo"&&(p.inventory?.quantity??0)>0));
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
 const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity,0)||0);
-const statusLabel=computed(()=>({OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"}[group.value?.status||""]||"Không xác định"));
+const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"};
+const statusLabel=computed(()=>statusLabels[group.value?.status||""]||"Không xác định");
 async function loadGroup(){
   if(!code.value)return;
   if(!group.value)loading.value=true;failure.value="";
