@@ -151,6 +151,10 @@ function closePanel() {
   panelOpen.value = false;
   selectedOrder.value = null;
 }
+function printOrderReceipt() {
+  if (!selectedOrder.value || !panelOpen.value) return;
+  window.print();
+}
 function filteredOrders() {
   const q = searchQuery.value.trim().toLowerCase();
   const ch = channelFilter.value;
@@ -620,7 +624,7 @@ onUnmounted(() => {
         <button
           type="button"
           class="pos-btn pos-btn--neon"
-          @click="closePanel"
+          @click="printOrderReceipt"
         >
           In bill 80mm
         </button>
@@ -1161,5 +1165,19 @@ onUnmounted(() => {
   max-height: none;
   overflow: auto;
   overscroll-behavior: contain;
+}
+</style>
+
+<style scoped>
+@media print {
+  @page { size: 80mm auto; margin: 3mm; }
+  :global(html), :global(body) { background: #fff !important; margin: 0 !important; }
+  :global(body *) { visibility: hidden !important; }
+  :global(.pos-drawer-backdrop), :global(.pos-right-panel), :global(.pos-panel-body), :global(.receipt-80mm), :global(.receipt-80mm *) { visibility: visible !important; }
+  :global(.pos-drawer-backdrop) { display: block !important; position: static !important; inset: auto !important; background: transparent !important; }
+  :global(.pos-right-panel) { display: block !important; position: static !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; padding: 0 !important; overflow: visible !important; transform: none !important; border: 0 !important; background: transparent !important; }
+  :global(.pos-panel-head), :global(.order-history), :global(.pos-panel-foot) { display: none !important; }
+  :global(.pos-panel-body) { display: block !important; overflow: visible !important; }
+  :global(.receipt-80mm) { width: 80mm !important; max-width: 80mm !important; margin: 0 auto !important; padding: 3mm !important; box-shadow: none !important; border: 0 !important; break-inside: avoid; }
 }
 </style>
