@@ -179,7 +179,7 @@ export class CommerceController {
   if(!group)throw new NotFoundException();
   if(group.ownerId!==customerId)throw new UnauthorizedException();
   if(group.status!=='OPEN'||group.expiresAt<=new Date())throw new ConflictException('Group cannot be extended');
-  await this.db.groupOrder.update({where:{id},data:{expiresAt:new Date(Date.now()+minutes*60000)}});
+  await this.db.groupOrder.update({where:{id},data:{expiresAt:new Date(group.expiresAt.getTime()+minutes*60000)}});
   return this.groupView(id,customerId);
  }
  @Post('group-orders/:id/quote') async quoteGroupOrder(@Headers('authorization') h:string,@Param('id') id:string,@Body() b:any){
