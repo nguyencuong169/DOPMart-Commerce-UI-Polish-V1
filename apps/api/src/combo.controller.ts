@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Put, Delete, Param, Body, NotFoundException, BadRequestException, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { StaffGuard, RequireRoles } from './auth';
-import { comboAvailable, comboHoursValid } from './combo-domain';
+import { comboAvailable, comboHoursValid, comboAvailabilityReason } from './combo-domain';
 import { PrismaService } from './prisma.service';
 
 class CreateComboDto {
@@ -286,7 +286,8 @@ export class ComboController {
       totalDiscount,
       savePct,
       availableSets,
-      quantityRemaining: Math.max(0, combo.quantityLimit - combo.quantitySold),
+      availabilityReason: comboAvailabilityReason(combo),
+      quantityRemaining: combo.quantityLimit > 0 ? Math.max(0, combo.quantityLimit - combo.quantitySold) : availableSets,
     };
   }
 }
