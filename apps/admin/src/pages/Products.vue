@@ -425,7 +425,8 @@ function onCsvFile(event:Event){
     const errors:string[]=[],warnings:string[]=[];
     if(!id||!name||!category)errors.push('Thiếu ID/SKU, tên hoặc danh mục');
     if(!get('price')||!Number.isSafeInteger(price)||price<0)errors.push('Giá bán không hợp lệ');
-    if(idx.costPrice>=0&&get('costPrice')!==''&&(!Number.isSafeInteger(costPrice)||costPrice<0))errors.push('Giá vốn không hợp lệ');\n    if(!Number.isSafeInteger(target)||target<1)errors.push('Định mức tồn không hợp lệ');
+    if(idx.costPrice>=0&&get('costPrice')!==''&&(!Number.isSafeInteger(costPrice)||costPrice<0))errors.push('Giá vốn không hợp lệ');
+    if(!Number.isSafeInteger(target)||target<1)errors.push('Định mức tồn không hợp lệ');
     if(!categoryRecord)errors.push('Danh mục không tồn tại. Hãy chọn danh mục từ file mẫu mới nhất');
     if(seen.has(id))errors.push('SKU bị lặp trong file');seen.add(id);
     const sameName=catalog.products.find(p=>normalizeName(p.name)===normalizeName(name)&&p.id!==id);
