@@ -93,8 +93,8 @@ const statusLabels: Record<string, { label: string; variant: string }> = {
   completed: { label: "Đã giao", variant: "neon" },
 };
 
-async function load() {
-  busy.value = true;
+async function load(silent = false) {
+  if (!silent) busy.value = true;
   error.value = "";
   try {
     rows.value = await adminRequest<Order[]>("/orders");
@@ -106,7 +106,7 @@ async function load() {
     error.value =
       "Không tải được danh sách đơn hàng. Kiểm tra kết nối và nhấn Làm mới.";
   } finally {
-    busy.value = false;
+    if (!silent) busy.value = false;
   }
 }
 async function change(id: string, status: string) {
@@ -172,12 +172,12 @@ function approveAllPending() {
 const ORDER_REFRESH_INTERVAL = 15_000;
 let orderRefreshTimer: number | undefined;
 function refreshOrdersWhenVisible() {
-  if (document.visibilityState === "visible" && !busy.value) void load();
+  if (document.visibilityState === "visible" && !busy.value) void load(true);
 }
 onMounted(() => {
   void load();
   orderRefreshTimer = window.setInterval(() => {
-    if (document.visibilityState === "visible" && !busy.value) void load();
+    if (document.visibilityState === "visible" && !busy.value) void load(true);
   }, ORDER_REFRESH_INTERVAL);
   document.addEventListener("visibilitychange", refreshOrdersWhenVisible);
   window.addEventListener("focus", refreshOrdersWhenVisible);
