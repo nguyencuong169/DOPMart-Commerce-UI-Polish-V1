@@ -16,7 +16,8 @@ const props = withDefaults(
     title: 'CHI TIẾT',
     width: '440px',
     tone: 'neon',
-    footerActions: true
+    footerActions: true,
+    busy: false
   }
 );
 
@@ -44,9 +45,9 @@ onUnmounted(()=>{if(props.isOpen)previous?.focus();});
     class="pos-modal-backdrop"
     @click.self="close"
   >
-    <div ref="box" class="pos-modal-box" :class="`tone-${props.tone}`" :style="{ width: props.width }" role="dialog" aria-modal="true" :aria-label="props.title" tabindex="-1" @keydown="handleKeydown" @click.stop>
+    <div ref="box" class="pos-modal-box" :class="`tone-${props.tone}`" :style="{ width: props.width }" role="dialog" aria-modal="true" aria-labelledby="pos-modal-title" :aria-busy="props.busy ? 'true' : undefined" tabindex="-1" @keydown="handleKeydown" @click.stop>
       <div class="pos-modal-head">
-        <h3 class="pos-modal-head-title">{{ props.title }}</h3>
+        <h3 id="pos-modal-title" class="pos-modal-head-title">{{ props.title }}</h3>
         <button
           type="button"
           class="pos-close-x mono"
