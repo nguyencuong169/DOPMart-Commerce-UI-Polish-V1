@@ -89,6 +89,7 @@ model Order {
   createdAt DateTime @default(now())
   items OrderItem[]
   combos OrderCombo[]
+  groupOrder GroupOrder?
   @@unique([customerId, checkoutKey])
   @@index([customerId, createdAt])
   @@index([status, createdAt])
