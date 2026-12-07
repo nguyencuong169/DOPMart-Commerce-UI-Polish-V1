@@ -458,11 +458,11 @@ async function editPromo(code: string) {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <div class="pos-field">
         <label>Giá trị giảm</label>
-        <input type="number" class="pos-input mono" id="editPromoValue" value="${p.value}">
+        <input type="number" class="pos-input mono" id="editPromoValue" value="${p.value}" min="0" ${p.kind === "percent" ? 'max="100"' : ""} required>
       </div>
       <div class="pos-field">
         <label>Đơn tối thiểu (VNĐ)</label>
-        <input type="number" class="pos-input mono" id="editPromoMin" value="${p.minimum}">
+        <input type="number" class="pos-input mono" id="editPromoMin" value="${p.minimum}" min="0" required>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -500,8 +500,16 @@ async function saveEditedPromo(code: string) {
   const endInput = document.getElementById("editPromoEnd") as HTMLInputElement | null;
   const activeSelect = document.getElementById("editPromoActive") as HTMLSelectElement | null;
   const kind = (kindSelect?.value || p.kind) as "fixed" | "percent" | "shipping";
-  const value = Math.max(0, parseInt((valueInput?.value || "0"), 10) || p.value);
-  const minimum = Math.max(0, parseInt((minInput?.value || "0"), 10) || p.minimum);
+  const value = valueInput?.value.trim() === "" ? Number.NaN : Number(valueInput?.value ?? p.value);
+  const minimum = minInput?.value.trim() === "" ? Number.NaN : Number(minInput?.value ?? p.minimum);
+  if (!Number.isSafeInteger(value) || value < 0 || (kind === "percent" && value > 100)) {
+    showToast(kind === "percent" ? "Giá trị giảm phải từ 0 đến 100%" : "Giá trị giảm phải là số nguyên không âm", "coral");
+    return;
+  }
+  if (!Number.isSafeInteger(minimum) || minimum < 0) {
+    showToast("Đơn tối thiểu phải là số nguyên không âm", "coral");
+    return;
+  }
   const startValue = (startInput?.value || "").trim();
   const endValue = (endInput?.value || "").trim();
   const startDate = startValue ? new Date(startValue) : null;
