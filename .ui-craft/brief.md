@@ -21,3 +21,11 @@ Quản trị viên ca trực / thu ngân trưởng vận hành trực tiếp t�
 - Không xử lý thanh toán cổng ngân hàng/ví điện tử thật hay tích hợp phần cứng máy in nhiệt vật lý trực tiếp từ trình duyệt.
 - Không quản lý chi tiết tồn kho SKU, công thức/hạn mức khuyến mãi hay báo cáo tài chính chuyên sâu (đã tách riêng ở các phân hệ Sản phẩm, Khuyến mãi, Báo cáo).
 - Không phân quyền chỉnh sửa hệ thống cấp cao, cấu hình máy chủ hoặc quản lý nhân sự đa chi nhánh trong giao diện quản lý đơn này.
+
+
+## Shared Admin page spacing (2026-12-07)
+- AdminShell `.pos-content` is the single owner of the page's outer gutters.
+- Direct page roots using `.pos-workspace` must not add a second outer padding layer; normalize them with `.pos-route-frame > .pos-workspace { padding: 0; }`.
+- Keep a consistent 16px vertical rhythm between sections (14px tablet, 12px narrow mobile). Internal card/table padding remains owned by the component.
+- Reports, Categories, Inventory, and Combos use this single-gutter rule. Avoid adding page-specific horizontal margins or padding unless a documented layout requires it.
+- Data tables scroll inside their own table/list region; the browser document must not become the scroll container.
