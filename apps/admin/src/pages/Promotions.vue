@@ -46,6 +46,7 @@ type PromoView = {
   used: number;
   quota: number;
   savedToday: number;
+  enabled: boolean;
   status: string;
 };
 
@@ -72,10 +73,10 @@ type Combo = {
   startDate: string;
   endDate: string;
   dailyHours: string;
-  soldToday: number;
-  savedToday: number;
+  quantitySold: number;
   allowStackPromo: boolean;
   status: string;
+  availabilityReason?: string;
   itemsResolved?: ComboItem[];
   totalRetail?: number;
   totalDiscount?: number;
@@ -114,7 +115,11 @@ const kpiOutVal = computed(
 const urgentCount = computed(() => kpiLowVal.value + kpiOutVal.value);
 
 const kpiItems = computed<KpiMetricItem[]>(() => {
-  const activePromotions = catalog.promotions.filter((promotion) => promotion.active).length;
+  const now = Date.now();
+  const activePromotions = catalog.promotions.filter((promotion) =>
+    promotion.active && (!promotion.startsAt || new Date(promotion.startsAt).getTime() <= now) &&
+    (!promotion.endsAt || new Date(promotion.endsAt).getTime() > now),
+  ).length;
   const activeCombos = catalog.combos.filter((combo) => combo.isActive && combo.status === "active").length;
 
   return [
@@ -212,7 +217,14 @@ function toLocalDateTimeInput(iso: string | null): string {
 
 function mapPromotion(p: Promotion): PromoView {
   const isPercent = p.kind === "percent";
-  const status = p.active ? "active" : "paused";
+  const now = Date.now();
+  const startsAt = p.startsAt ? new Date(p.startsAt).getTime() : null;
+  const endsAt = p.endsAt ? new Date(p.endsAt).getTime() : null;
+  const status = !p.active || (endsAt !== null && endsAt <= now)
+    ? "paused"
+    : startsAt !== null && startsAt > now
+      ? "scheduled"
+      : "active";
   return {
     id: p.id,
     code: p.code,
@@ -240,6 +252,7 @@ function mapPromotion(p: Promotion): PromoView {
     used: 0,
     quota: 0,
     savedToday: 0,
+    enabled: p.active,
     status,
   };
 }
@@ -261,10 +274,10 @@ const comboData = computed<Combo[]>(() => catalog.combos.map((c) => ({
   startDate: c.startDate ? new Date(c.startDate).toLocaleDateString("vi-VN") : "",
   endDate: c.endDate ? new Date(c.endDate).toLocaleDateString("vi-VN") : "",
   dailyHours: c.dailyHours ?? "",
-  soldToday: c.quantitySold,
-  savedToday: c.quantitySold * c.totalDiscount,
+  quantitySold: c.quantitySold,
   allowStackPromo: false,
-  status: c.isActive ? c.status : "paused",
+  status: c.availabilityReason === "available" ? "active" : c.availabilityReason === "scheduled" ? "scheduled" : "paused",
+  availabilityReason: c.availabilityReason,
   itemsResolved: c.itemsResolved,
   totalRetail: c.totalRetail,
   totalDiscount: c.totalDiscount,
@@ -273,10 +286,9 @@ const comboData = computed<Combo[]>(() => catalog.combos.map((c) => ({
 })));
 
 const comboCount = computed(() => catalog.combos.length);
-const activeComboCount = computed(() => catalog.combos.filter((c) => c.isActive && c.status === "active").length);
-const totalComboSaved = computed(() =>
-  catalog.combos.reduce((n, c) => n + (c.totalDiscount ?? 0), 0),
-);
+const activeComboCount = computed(() => comboData.value.filter((c) => c.status === "active").length);
+const scheduledComboCount = computed(() => comboData.value.filter((c) => c.status === "scheduled").length);
+const totalComboSold = computed(() => catalog.combos.reduce((n, c) => n + c.quantitySold, 0));
 
 function formatVnd(amount: number): string {
   return money(amount);
@@ -895,7 +907,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                     class="act-btn act-btn--go"
                     @click.stop="togglePromoStatus(p.code)"
                   >
-                    {{ p.status === 'active' ? 'Tạm dừng' : 'Kích hoạt' }}
+                    {{ p.enabled ? 'Tạm dừng' : 'Kích hoạt' }}
                   </button>
                   <button
                     type="button"
@@ -1023,7 +1035,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
             :class="{ active: statusFilter === 'scheduled' }"
             @click="statusFilter = 'scheduled'"
           >
-            Theo khung giờ (<span id="ccnt-scheduled">0</span>)
+            Theo khung giờ (<span id="ccnt-scheduled">{{ scheduledComboCount }}</span>)
           </button>
           <button
             type="button"
@@ -1031,7 +1043,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
             :class="{ active: statusFilter === 'paused' }"
             @click="statusFilter = 'paused'"
           >
-            Tạm ngưng (<span id="ccnt-paused">{{ comboCount - activeComboCount }}</span>)
+            Tạm ngưng (<span id="ccnt-paused">{{ comboCount - activeComboCount - scheduledComboCount }}</span>)
           </button>
         </div>
 
@@ -1071,7 +1083,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                 <div
                   style="font-size: var(--fs-2xs); color: var(--text-dim);"
                 >
-                  {{ c.items.length }} món • Đã bán {{ c.soldToday }}
+                  {{ c.items.length }} món • Đã bán {{ c.quantitySold }} suất
                 </div>
               </td>
               <td>
@@ -1242,8 +1254,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
           Tự phân bổ giá từng món trên Bill 80mm
         </span>
         <span style="color: var(--amber);">
-          TIẾT KIỆM QUA COMBO HÔM NAY:
-          <b id="footComboSaved">{{ totalComboSaved > 0 ? formatVnd(totalComboSaved) : '0đ' }}</b>
+          SỐ SUẤT COMBO ĐÃ BÁN (LŨY KẾ):
+          <b id="footComboSaved">{{ totalComboSold }}</b>
         </span>
       </div>
     </section>
