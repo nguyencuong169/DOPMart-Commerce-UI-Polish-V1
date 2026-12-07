@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, unref } from "vue";
+import { ref, computed, onMounted, unref } from "vue";
 import { useRoute } from "vue-router";
 import { useAdmin } from "../store";
 import { money } from "../domain";
@@ -1168,6 +1168,9 @@ onMounted(async () => {
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
+.select-group { order: 1; }
+.product-filter-actions { order: 2; }
+.chip-group { order: 3; flex-basis: 100%; }
 .product-filter-actions {
   display: flex;
   align-items: center;
