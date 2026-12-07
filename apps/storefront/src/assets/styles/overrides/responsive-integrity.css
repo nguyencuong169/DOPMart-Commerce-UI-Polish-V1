@@ -133,5 +133,19 @@
 .storefront-layout .storefront-content .deals-view > .section-block > .container{width:100%;max-width:none;max-inline-size:none;box-sizing:border-box;padding-inline:clamp(16px,3vw,48px);margin-inline:auto}
 @media(min-width:768px){
 .storefront-layout #hero-section .campaign-art{max-width:calc(max(280px,100dvh - var(--commerce-hero-offset,120px) - 90px) * 1.39);justify-self:center}
-.storefront-layout .storefront-content #storefront-view.commerce-home .commerce-shelf-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+}
+
+/* Homepage merchandise uses one full-width gutter and a shared shelf rhythm. */
+.storefront-layout .storefront-content #storefront-view.commerce-home{width:100%;max-width:none;max-inline-size:none;margin-inline:0;padding-inline:0}
+.storefront-layout .storefront-content #storefront-view.commerce-home > :is(.section-block,.commerce28-home-recent,.commerce213-about-wrap){width:100%;max-width:none;max-inline-size:none;box-sizing:border-box;margin-inline:0}
+.storefront-layout .storefront-content #storefront-view.commerce-home > .section-block:not(#hero-section) > .container{width:100%;max-width:none;max-inline-size:none;padding-inline:clamp(16px,2vw,32px);box-sizing:border-box}
+.storefront-layout #storefront-view.commerce-home :is(.commerce-shelf-grid,.commerce28-grid){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,1.2vw,18px);width:100%;max-width:none;max-inline-size:none}
+@media(min-width:768px){
+.storefront-layout #storefront-view.commerce-home :is(.commerce-shelf-grid,.commerce28-grid){grid-template-columns:repeat(3,minmax(0,1fr))}
+.storefront-layout #storefront-view.commerce-home #categories-bar .category-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));width:100%;max-width:none;gap:12px}
+.storefront-layout #storefront-view.commerce-home #categories-bar .category-row > *{width:100%;max-width:none;min-width:0}
+}
+@media(min-width:1100px){
+.storefront-layout #storefront-view.commerce-home :is(.commerce-shelf-grid,.commerce28-grid){grid-template-columns:repeat(5,minmax(0,1fr))}
 }
