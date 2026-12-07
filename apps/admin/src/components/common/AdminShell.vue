@@ -369,8 +369,8 @@ onUnmounted(() => {
               v-for="action in buttonActions"
               :key="action.label"
               type="button"
-              class="pos-shell-action"
-              :class="[action.variant === 'primary' ? 'pos-action-primary' : '', action.class]" :disabled="action.disabled"
+              class="pos-btn pos-shell-action"
+              :class="[action.variant === 'primary' ? 'pos-action-primary pos-btn--primary' : 'pos-btn--ghost', action.class]" :disabled="action.disabled"
               @click="action.onClick"
             >
               {{ action.label }}
