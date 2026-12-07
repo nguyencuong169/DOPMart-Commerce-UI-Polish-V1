@@ -78,6 +78,7 @@ onUnmounted(() => previousFocus?.focus());
       role="dialog"
       aria-modal="true"
       aria-labelledby="pos-right-panel-title"
+      :aria-busy="busy ? 'true' : undefined"
       tabindex="-1"
       @keydown="handleKeydown"
       @click.stop
