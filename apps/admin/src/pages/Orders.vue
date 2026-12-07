@@ -17,7 +17,9 @@ import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 
+type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string|null;createdAt:string};
 type Order = {
+  statusHistory?: StatusEvent[];
   id: string;
   status: string;
   total: number;
@@ -92,6 +94,9 @@ const statusLabels: Record<string, { label: string; variant: string }> = {
   completed: { label: "Đã giao", variant: "neon" },
 };
 
+function actorName(event?:StatusEvent){return event?.staffName || (event?.staffId ? 'Nhân viên ('+event.staffId+')' : 'Chưa ghi nhận người xử lý');}
+function latestActor(order:Order){const events=order.statusHistory?.filter(e=>e.status===order.status)??[];return actorName(events[events.length-1]);}
+function historyTime(value:string){return new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});}
 let orderLoadInFlight: Promise<void> | null = null;
 async function load(silent = false) {
   if (orderLoadInFlight) {
@@ -172,16 +177,6 @@ function visibleCount() {
 }
 function setStatusTab(st: string) {
   activeStatus.value = st;
-}
-function approveAllPending() {
-  let n = 0;
-  rows.value.forEach((o) => {
-    if (o.status === "pending") {
-      o.status = "confirmed";
-      n++;
-    }
-  });
-  load();
 }
 const ORDER_REFRESH_INTERVAL = 15_000;
 let orderRefreshTimer: number | undefined;
@@ -409,6 +404,7 @@ onUnmounted(() => {
                       'neon' | 'amber' | 'coral' | 'sky'
                   "
                 />
+                <small v-if="o.status!=='pending'" class="order-actor">{{ latestActor(o) }}</small>
               </td>
               <td @click.stop>
                 <div class="act-group">
@@ -456,6 +452,7 @@ onUnmounted(() => {
               "
             />
           </div>
+          <small v-if="o.status!=='pending'" class="order-actor">{{ latestActor(o) }}</small>
           <div style="font-size: var(--fs-xs); color: var(--text-sub)">
             {{ o.items.map((i) => i.productId).join(", ") }}
           </div>
@@ -511,6 +508,17 @@ onUnmounted(() => {
         </button>
       </div>
       <div class="pos-panel-body" v-if="selectedOrder">
+        <section class="order-history" aria-label="Lịch sử xử lý đơn hàng">
+          <h3>Lịch sử xử lý đơn hàng</h3>
+          <p v-if="!selectedOrder.statusHistory?.length" class="order-actor">Chưa có lịch sử xử lý được ghi nhận.</p>
+          <ol v-else class="order-history-list">
+            <li v-for="event in selectedOrder.statusHistory" :key="event.id">
+              <PosStatusTag :label="statusLabels[event.status]?.label || event.status" :tone="(statusLabels[event.status]?.variant || 'sky') as 'neon'|'amber'|'coral'|'sky'" />
+              <strong>{{ actorName(event) }}</strong>
+              <time :datetime="event.createdAt">{{ historyTime(event.createdAt) }}</time>
+            </li>
+          </ol>
+        </section>
         <div class="receipt-80mm">
           <div class="r80-store-head">
             <div class="r80-logo-badge">DOP&nbsp;MART&nbsp;SYSTEM</div>
@@ -1127,6 +1135,13 @@ onUnmounted(() => {
 .act-btn--danger{border-color:var(--line-coral-border);background:var(--coral-soft);color:var(--coral)}
 .act-btn--danger:hover{background:var(--coral);color:#fff}
 @media(max-width:600px){.m-order-actions{width:100%;justify-content:stretch}.m-order-actions .act-btn{flex:1 1 auto}.m-order-foot{align-items:flex-start;flex-direction:column}}
+.order-actor{display:block;color:var(--text-sub);font-size:var(--fs-xs);margin-top:4px;overflow-wrap:anywhere}
+.order-history{padding:12px;margin-bottom:12px;border:1px dashed var(--line-bright);border-radius:8px;background:var(--surface-pos);color:var(--text-ink)}
+.order-history h3{font-size:var(--fs-sm);margin:0 0 10px}
+.order-history-list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.order-history-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-bottom:1px dashed var(--line-bright);overflow-wrap:anywhere}
+.order-history-list li:last-child{border-bottom:0}
+.order-history-list time{color:var(--text-sub);font-size:var(--fs-xs);flex-basis:100%}
 </style>
 <style scoped>
 /* Orders: cap the list panel and let its data region scroll independently. */
