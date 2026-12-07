@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import PosModalSheet from '../components/common/PosModalSheet.vue';
+import {useConfirmDialog} from '../composables/useConfirmDialog';
+const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
+
 import { watchEffect } from "vue";
 import { inPeriod } from '../composables/periodFilter';
 
@@ -119,7 +123,8 @@ async function load(silent = false) {
 }
 async function change(id: string, status: string) {
   if (busy.value) return;
-  if (status === "cancelled" && !confirm("Hủy đơn và hoàn tồn kho?")) return;
+  if (status === "cancelled" && !await askConfirm("Xác nhận hủy đơn", `Hủy đơn ${id} và hoàn tồn kho?`)) return;
+  if (busy.value) return;
   busy.value = true;
   error.value = "";
   try {
@@ -617,6 +622,7 @@ onUnmounted(() => {
 
   <div class="pos-toast" id="posToast">POS_ORDERS_READY</div>
   </div>
+<Teleport to="body"><PosModalSheet :is-open="confirmOpen" :title="confirmTitle" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)"><template #body><p class="pos-confirm-desc">{{confirmMessage}}</p></template></PosModalSheet></Teleport>
 </template>
 
 <style scoped>
