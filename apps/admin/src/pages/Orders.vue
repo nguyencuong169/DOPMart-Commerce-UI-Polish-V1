@@ -359,6 +359,7 @@ onUnmounted(() => {
           <option value="DOP App">DOP App</option>
           <option value="GrabFood">GrabFood</option>
         </select>
+        <button type="button" class="act-btn" @click="load()" :disabled="busy">{{ busy ? "Đang tải…" : "↻ Làm mới" }}</button>
       </div>
 
       <div class="pos-table-wrap">
