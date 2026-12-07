@@ -109,6 +109,14 @@ assert.equal(fixedQuote.merchandiseDiscount,20000);assert.equal(fixedQuote.shipp
 const fixedOrder=await call('/commerce/checkout','POST',{...body,key:id+'-fixed-voucher',productIds:[voucherProduct],code:'DEMO20K'},token);
 assert.equal(fixedOrder.promotionCode,'DEMO20K');assert.equal(fixedOrder.promotionKind,'fixed');assert.equal(fixedOrder.promotionValue,20000);assert.equal(fixedOrder.merchandiseDiscount,20000);assert.equal(fixedOrder.shippingDiscount,0);
 await call('/admin/orders/'+fixedOrder.id,'PATCH',{status:'cancelled'},staff);
+const voucherGroup=await call('/commerce/group-orders','POST',{name:'QA group voucher snapshot',durationMinutes:30},token);
+await call('/commerce/group-orders/'+voucherGroup.id+'/items/'+voucherProduct,'PUT',{quantity:1},token);
+await call('/commerce/group-orders/'+voucherGroup.id+'/close','POST',{},token);
+const voucherGroupQuote=await call('/commerce/group-orders/'+voucherGroup.id+'/quote','POST',{code:'DEMOFREE'},token);
+assert.equal(voucherGroupQuote.shippingDiscount,15000);assert.equal(voucherGroupQuote.merchandiseDiscount,0);
+const voucherGroupOrder=await call('/commerce/group-orders/'+voucherGroup.id+'/checkout','POST',{key:id+'-group-shipping-voucher',address:'QA group address',phone:'0900000000',recipient:'QA group owner',payment:'cod',code:'DEMOFREE',expectedTotal:voucherGroupQuote.total},token);
+assert.equal(voucherGroupOrder.promotionCode,'DEMOFREE');assert.equal(voucherGroupOrder.promotionKind,'shipping');assert.equal(voucherGroupOrder.shippingDiscount,15000);assert.equal(voucherGroupOrder.merchandiseDiscount,0);
+await call('/admin/orders/'+voucherGroupOrder.id,'PATCH',{status:'cancelled'},staff);
 console.log('PASS: voucher breakdown and immutable snapshots for shipping and fixed vouchers');
 
 // Stock receipt draft/confirm lifecycle: draft must not affect stock; confirm exactly once.
