@@ -22,16 +22,17 @@ const rows = computed(() =>
   s.categories.map((c) => ({
     name: c.name,
     count: s.products.filter((p) => p.active && p.category === c.id).length,
+    unknownCostCount: s.products.filter((p) => p.active && p.category === c.id && p.stock > 0 && !p.costKnown).length,
     value: s.products
-      .filter((p) => p.active && p.category === c.id)
-      .reduce((n, p) => n + p.price * p.stock, 0),
+      .filter((p) => p.active && p.category === c.id && p.costKnown)
+      .reduce((n, p) => n + (p.costPrice ?? 0) * p.stock, 0),
   })),
 );
 function download() {
   const csv =
     'Danh mục,Số sản phẩm,Giá trị tồn theo giá bán\n' +
     rows.value
-      .map((r) => [JSON.stringify(r.name), r.count, r.value].join(','))
+      .map((r) => [JSON.stringify(r.name), r.count, r.unknownCostCount ? '' : r.value, r.unknownCostCount].join(','))
       .join('\n');
   const url = URL.createObjectURL(
     new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }),
@@ -55,7 +56,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:loading.value?'Đa
       <div class="panel-head">
         <div>
           <h2>[GIA_TRI_TON_KHO_THEO_DANH_MUC]</h2>
-          <p>Chỉ tính sản phẩm đang kinh doanh · giá trị = tồn kho × giá bán hiện tại (không phải giá vốn)</p>
+          <p>Chỉ tính sản phẩm đang kinh doanh · giá trị = tồn kho × giá vốn bình quân. Danh mục còn SKU thiếu giá vốn sẽ không hiển thị tổng giá trị.</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ rows.length }} DANH MỤC</span></div>
       </div>
@@ -65,17 +66,17 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:loading.value?'Đa
             <tr>
               <th>Danh mục</th>
               <th>Sản phẩm</th>
-              <th>Giá trị tồn theo giá bán</th>
+              <th>Giá trị tồn theo giá vốn</th><th>SKU thiếu giá vốn</th>
             </tr>
           </thead>
           <tbody v-if="!loading && !error">
             <tr v-for="r in rows" :key="r.name">
               <td>{{ r.name }}</td>
               <td>{{ r.count }}</td>
-              <td class="mono">{{ money(r.value) }}</td>
+              <td class="mono">{{ r.unknownCostCount ? 'Chưa đủ dữ liệu' : money(r.value) }}</td><td>{{ r.unknownCostCount }}</td>
             </tr>
             <tr v-if="rows.length === 0">
-              <td colspan="3" class="pos-empty-cell">Chưa có dữ liệu báo cáo</td>
+              <td colspan="4" class="pos-empty-cell">Chưa có dữ liệu báo cáo</td>
             </tr>
           </tbody>
         </table>
