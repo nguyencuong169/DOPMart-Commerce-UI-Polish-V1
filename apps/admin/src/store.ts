@@ -137,7 +137,7 @@ export const useAdmin = defineStore("admin", () => {
   }
 
   async function saveCombo(data: {
-    code: string;
+    code?: string;
     name: string;
     desc?: string;
     items: ComboItem[];
