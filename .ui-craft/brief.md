@@ -108,6 +108,9 @@ Before marking work complete:
 - Destructive or irreversible decisions still use `useConfirmDialog` + `PosModalSheet`; do not promote drawer footer buttons into a second confirmation pattern.
 
 ### Admin shared component polish (2026-12-08)
+- Form controls share one Admin contract in `legacy-override.css`: 40px desktop / 44px mobile minimum height, consistent border/radius/padding, visible focus ring, explicit invalid, disabled and read-only states, and reduced-motion handling. Keep login/auth styles isolated from the Admin workspace.
+- `PosSelect` supports `id`, `name`, `required`, `disabled` and `invalid` props with matching accessible attributes; use it for shared select UI rather than adding page-specific select chrome.
+
 - `PosButton.vue` is the single button implementation used by confirmation and detail-drawer default footers. Keep semantic tones (`primary/neon`, `amber`, `coral`, `sky`, `ghost`) and explicit `disabled` / `loading` states; do not add parallel button variants.
 - Shared loading indicators for `.pos-btn__loading` and `.act-btn__loading` live in `receipt-base.css`. `PosActGroup` and `PosDataTable` consume the same global spinner styling; component-scoped duplicate spinner rules are not allowed.
 - Modal, drawer and right-panel roots expose `aria-busy` while a mutation is pending. Default confirm actions use `PosButton` so disabled/loading semantics stay consistent.
