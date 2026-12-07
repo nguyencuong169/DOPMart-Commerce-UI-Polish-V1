@@ -9,6 +9,7 @@ import { setDrawerOpen } from '../stores/mobileUi';
 import { homeState } from '../stores/home';
 import { formatMoney } from '../utils/formatMoney';
 import { makeProductSvgDataUrl } from '../utils/productArtwork';
+import { createId } from '../utils/createId';
 import { calculateCartTotals } from '../utils/cartTotals';
 import { PRODUCTS } from '../data/mockData';
 import * as customer from '../services/customer';
@@ -123,7 +124,7 @@ function submitCheckoutOrder(form:{name:string;phone:string;street:string;city?:
   if(customer.remote)return;
   if(!form.name.trim()||!/^\+?[0-9\s.-]{8,16}$/.test(form.phone.trim())||!form.street.trim()){showToast('Vui lòng kiểm tra tên, số điện thoại và địa chỉ');return;}
   const t=totals();if(!t.selectedItems.length){showToast('Giỏ hàng chưa có sản phẩm được chọn');return;}
-  const id='DOP-'+crypto.randomUUID().slice(0,8).toUpperCase();
+  const id='DOP-'+createId().slice(0,8).toUpperCase();
   orderState.orders.unshift({id,dateLabel:new Date().toLocaleDateString('vi-VN'),isoDate:new Date().toISOString(),statusKey:'pending',status:'Chờ xác nhận',statusNote:'Đơn hàng mô phỏng',items:t.selectedItems.map(i=>({id:i.id,qty:i.qty})),total:t.grandTotal,payment,delivery:{...form}});
   try{localStorage.setItem('dop_v2_orders',JSON.stringify(orderState.orders));}catch{}
   const ids=new Set(t.selectedItems.map(i=>i.id));commerce.cart=commerce.cart.filter(i=>!ids.has(i.id));checkoutState.coupon=null;clearCheckoutDraft();persist();showToast('Đã tạo đơn '+id,'success');void router.push({name:'orders',query:{order:id,created:'1'}});
