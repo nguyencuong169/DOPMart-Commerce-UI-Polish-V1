@@ -20,6 +20,6 @@ async function bootstrap(){
  app.enableShutdownHooks();
  const config=new DocumentBuilder().setTitle('DOP Mart API').setVersion('18.0.0').addBearerAuth().build();
  if(process.env.NODE_ENV!=='production'||process.env.ENABLE_SWAGGER==='true')SwaggerModule.setup('docs',app,SwaggerModule.createDocument(app,config));
- await app.listen(Number(process.env.PORT||3000),'127.0.0.1');
+  await app.listen(Number(process.env.PORT||3000),'0.0.0.0');
 }
 bootstrap().catch(e=>{console.error(e);process.exitCode=1});
