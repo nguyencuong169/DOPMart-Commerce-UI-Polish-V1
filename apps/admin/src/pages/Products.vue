@@ -57,7 +57,7 @@ const toastShow = ref(false);
 
 const searchQuery = inject<Ref<string>>("adminHeaderSearch",ref(""));
 const categoryFilter = ref<string>("all");
-const statusFilter = ref<ProductStatusFilter>("all");
+const statusFilter = ref<ProductStatusFilter | "archived">("all");
 const sortMode = ref<ProductSortMode>("urgent_first");
 const currentPage = ref<number>(1);
 const catalogCardRef = ref<HTMLElement | null>(null);
@@ -150,6 +150,7 @@ const kpiItems = computed<KpiMetricItem[]>(() => [
 const filteredProducts = computed<AdminProduct[]>(() => {
   const q = searchQuery.value.trim().toLowerCase();
   const list = catalog.products.filter((p) => {
+    if (statusFilter.value === "archived" ? p.active : !p.active) return false;
     const matchSearch =
       !q ||
       p.name.toLowerCase().includes(q) ||
@@ -255,7 +256,7 @@ async function save() {
 
 async function remove(p: AdminProduct) {
   if (loading.value || !p.active) return;
-  if (!confirm(`Ngừng bán "${p.name}"?`)) return;
+  if (!confirm(`Xóa "${p.name}" khỏi danh sách đang bán? Lịch sử giao dịch vẫn được giữ.`)) return;
   loading.value = true;
   error.value = "";
   try {
@@ -264,7 +265,8 @@ async function remove(p: AdminProduct) {
     currentPage.value = Math.min(currentPage.value, totalPages.value);
     showToast(`Đã ngừng bán // ${p.name}`, "coral");
   } catch (e) {
-    error.value = `Không thể ngừng bán "${p.name}". Thử lại hoặc liên hệ quản trị viên.`;
+    error.value = `Không thể xóa "${p.name}": ${e instanceof Error ? e.message : "Lỗi không xác định"}`;
+    showToast(error.value, "coral");
   } finally {
     loading.value = false;
   }
@@ -587,7 +589,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
               { label: 'Danh mục: Tất cả', value: 'all' },
               ...unref(catalog.categories).map((c) => ({
                 label: c.name,
-                value: c.name,
+                value: c.id,
               })),
             ]"
             @update:model-value="handleCategoryChange"
@@ -600,9 +602,10 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
               { label: 'Tồn kho thấp', value: 'low' },
               { label: 'Hết hàng', value: 'out' },
               { label: 'Đang mở bán', value: 'active' },
+              { label: 'Đã ngừng bán', value: 'archived' },
             ]"
             @update:model-value="
-              (val) => (statusFilter = val as ProductStatusFilter)
+              (val) => (statusFilter = val as ProductStatusFilter | "archived")
             "
           />
           <PosSelect
@@ -700,7 +703,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                   <button
                     type="button"
                     class="act-btn act-btn--danger"
-                    @click.stop="remove(p)"
+                    @click.stop="remove(p)" :disabled="loading || !p.active"
                   >
                     Xóa
                   </button>
@@ -767,6 +770,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             >
               Nhập {{ getStockMeta(p).suggestAdd }}
             </button>
+            <button type="button" class="act-btn" :disabled="loading" @click.stop="edit(p)">Sửa</button>
+            <button type="button" class="act-btn act-btn--danger" :disabled="loading || !p.active" @click.stop="remove(p)">Xóa</button>
           </div>
         </div>
       </div>
@@ -834,6 +839,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
   </div>
 
   <!-- RIGHT PANEL -->
+  <Teleport to="body">
   <div
     class="right-panel-backdrop"
     :class="{ open: rightPanelOpen }"
@@ -1010,7 +1016,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
           </div>
           <div class="pos-field">
             <label>Danh mục</label>
-            <select v-model="draft.category" class="pos-select" required>
+            <select v-model="draft.category" class="pos-input" required>
               <option disabled value="">Chọn danh mục</option>
               <option
                 v-for="c in catalog.categories"
@@ -1065,7 +1071,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
           <div class="pos-field full">
             <label>Trạng thái kinh doanh</label>
             <select
-              class="pos-select"
+              class="pos-input"
               :value="draft?.selling ? '1' : '0'"
               @change="
                 (e) => {
@@ -1140,6 +1146,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
     </aside>
   </div>
 
+  </Teleport>
   <!-- TOAST -->
   <div class="pos-toast" :class="{ show: toastShow }">
     <span v-if="toastMsg" class="mono">{{ toastMsg }}</span>
@@ -2098,4 +2105,54 @@ tbody tr:hover td {
 .csv-count-ok{color:var(--neon)}.csv-count-bad,.csv-import-error{color:var(--coral)}.csv-count-warn{color:var(--amber)}.csv-import-error{margin:0;font-size:var(--fs-xs)}.csv-import-result{padding:10px;background:var(--neon-soft);border-radius:var(--radius-md);font-size:var(--fs-xs)}
 .csv-import-foot{justify-content:flex-end;padding-top:10px;border-top:1px dashed var(--line-crisp)}.csv-import-foot button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:600px){.csv-import-backdrop{padding:6px}.csv-import-panel{width:100%;max-height:94vh;padding:12px}.csv-preview-table{min-width:760px}}
+
+.pos-form-grid .pos-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 9px 11px;
+  appearance: none;
+  border: 1px solid var(--line-bright);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-pos);
+  color: var(--text-ink);
+  font: 600 var(--fs-sm)/1.35 var(--font-sans);
+  color-scheme: dark;
+  transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
+}
+.pos-form-grid select.pos-input {
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23aeb8c8' stroke-width='1.5'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+.pos-form-grid select option { background: var(--surface-pos); color: var(--text-ink); }
+.pos-form-grid .pos-input::placeholder { color: var(--text-dim); opacity: 1; }
+.pos-form-grid .pos-input:focus {
+  outline: none;
+  border-color: var(--amber);
+  box-shadow: 0 0 0 3px var(--amber-soft);
+}
+.pos-form-grid input.pos-input[readonly] {
+  opacity: .7;
+  cursor: not-allowed;
+}
+
+.pos-form-grid {grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:12px}
+.pos-field {min-width:0;gap:6px}
+.right-panel-drawer {max-width:100vw; height:100dvh; overflow-x:hidden; overscroll-behavior:contain}
+@media(max-width:860px){
+.pos-products-page{overflow:visible;flex:0 0 auto;width:100%;max-width:100%}
+.pos-products-page #catalogSection{overflow:visible;flex:0 0 auto;min-width:0}
+.pos-products-page #catalogSection .table-wrap{display:none}
+.pos-products-page #catalogSection .mobile-prod-list{display:flex;overflow:visible;flex:0 0 auto;min-width:0}
+.right-panel-drawer{height:auto;max-height:calc(100dvh - 12px);padding:14px 12px calc(20px + env(safe-area-inset-bottom,0px));animation:none}
+.pos-form-grid{grid-template-columns:minmax(0,1fr)}
+.pos-form-grid .pos-input{min-height:44px;font-size:16px}
+.m-prod-card,.m-prod-top,.prod-cell,.prod-name{min-width:0;overflow-wrap:anywhere}
+.m-prod-top{flex-wrap:wrap}.m-prod-foot .act-btn{min-height:44px}
+.filter-toolbar,.select-group,.chip-group,.pagination-bar{min-width:0;max-width:100%;flex-wrap:wrap}
+.upload-box{flex-wrap:wrap}.rp-head h2{min-width:0;overflow-wrap:anywhere}
+}
 </style>
