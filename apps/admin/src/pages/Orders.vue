@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
+import { ref, onMounted, onUnmounted, computed } from "vue";
 import { adminRequest } from "../auth";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
@@ -169,7 +169,24 @@ function approveAllPending() {
   });
   load();
 }
-onMounted(load);
+const ORDER_REFRESH_INTERVAL = 15_000;
+let orderRefreshTimer: number | undefined;
+function refreshOrdersWhenVisible() {
+  if (document.visibilityState === "visible" && !busy.value) void load();
+}
+onMounted(() => {
+  void load();
+  orderRefreshTimer = window.setInterval(() => {
+    if (document.visibilityState === "visible" && !busy.value) void load();
+  }, ORDER_REFRESH_INTERVAL);
+  document.addEventListener("visibilitychange", refreshOrdersWhenVisible);
+  window.addEventListener("focus", refreshOrdersWhenVisible);
+});
+onUnmounted(() => {
+  if (orderRefreshTimer !== undefined) window.clearInterval(orderRefreshTimer);
+  document.removeEventListener("visibilitychange", refreshOrdersWhenVisible);
+  window.removeEventListener("focus", refreshOrdersWhenVisible);
+});
 </script>
 <template>
   <div class="pos-orders-page">
