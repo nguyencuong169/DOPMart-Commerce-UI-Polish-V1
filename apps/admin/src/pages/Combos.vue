@@ -48,7 +48,7 @@ const comboTotal=computed(()=>form.value.items.reduce((n,i)=>{const p=eligible.v
 const valid=computed(()=>!!form.value.code.trim()&&!!form.value.name.trim()&&Number.isSafeInteger(comboTotal.value)&&comboTotal.value>0&&Number.isSafeInteger(form.value.quantityLimit)&&form.value.quantityLimit>=0&&(!form.value.startDate||!form.value.endDate||form.value.startDate<=form.value.endDate)&&(!form.value.dailyHours||/^([01]\d|2[0-3]):[0-5]\d\s*[-–]\s*([01]\d|2[0-3]):[0-5]\d$/.test(form.value.dailyHours))&&form.value.items.length>=2&&new Set(form.value.items.map(i=>i.productId)).size===form.value.items.length&&form.value.items.every(i=>eligible.value.some(p=>p.id===i.productId)&&Number.isSafeInteger(i.qty)&&i.qty>=1&&i.qty<=99&&Number.isInteger(i.discountPct)&&i.discountPct>=0&&i.discountPct<=100));
 function addComponent(){const p=eligible.value.find(p=>!form.value.items.some(i=>i.productId===p.id));if(p)form.value.items.push({productId:p.id,qty:1,discountPct:0});}
 async function saveComboForm(){
- if(!valid.value||saving.value)return;
+ if(!valid.value||saving.value||confirmOpen.value)return;
  saving.value=true;formError.value='';
  const payload={...form.value,comboPrice:comboTotal.value,code:form.value.code.trim().toUpperCase(),name:form.value.name.trim(),desc:form.value.desc.trim(),startDate:form.value.startDate?form.value.startDate+'T00:00:00+07:00':'',endDate:form.value.endDate?form.value.endDate+'T23:59:59+07:00':'',dailyHours:form.value.dailyHours.trim()};
  try{
@@ -192,8 +192,10 @@ function closePanel() {
 }
 
 async function toggleCombo(c: Combo) {
+  if(saving.value||confirmOpen.value)return;
+  saving.value=true;
   const opening=!c.isActive||c.status==='paused';
-  try{await s.updateCombo(c.id,{isActive:true,status:opening?'active':'paused'});showToast(opening?'Đã mở bán combo':'Đã tắt combo','neon');}catch{showToast('Không cập nhật được combo','coral');}
+  try{await s.updateCombo(c.id,{isActive:true,status:opening?'active':'paused'});showToast(opening?'Đã mở bán combo':'Đã tắt combo','neon');}catch{showToast('Không cập nhật được combo','coral');}finally{saving.value=false;}
 }
 
 async function removeCombo(c: Combo) {
