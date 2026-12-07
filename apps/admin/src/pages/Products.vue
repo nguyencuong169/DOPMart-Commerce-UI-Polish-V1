@@ -257,10 +257,9 @@ function getProductImageSrc(p: {
 async function save() {
   if (!draft.value || loading.value || importing.value || imageBusy.value || confirmOpen.value) return;
   const payload = { ...draft.value, id: draft.value.id.trim(), name: draft.value.name.trim(), active: draft.value.selling };
-  if (!payload.id || !payload.name || !catalog.categories.some(c => c.id === payload.category) || !Number.isSafeInteger(payload.price) || payload.price < 0 || !Number.isSafeInteger(payload.costPrice ?? 0) || (payload.costPrice ?? 0) < 0) { error.value = "Kiểm tra tên, danh mục, giá bán và giá vốn."; return; }
+  if (!payload.name || !catalog.categories.some(c => c.id === payload.category) || !Number.isSafeInteger(payload.price) || payload.price < 0 || !Number.isSafeInteger(payload.costPrice ?? 0) || (payload.costPrice ?? 0) < 0) { error.value = "Kiểm tra tên, danh mục, giá bán và giá vốn."; return; }
   if (editingId.value === null && (!Number.isInteger(payload.stock) || payload.stock < 0 || payload.stock > 1000000)) { error.value = "Số lượng tồn kho ban đầu phải là số nguyên từ 0 đến 1.000.000."; return; }
   if (editingId.value !== null && payload.id !== editingId.value) { error.value = "SKU chỉnh sửa không hợp lệ."; return; }
-  if (editingId.value === null && catalog.products.some(p => p.id === payload.id)) { error.value = "SKU đã tồn tại."; return; }
   if (!Number.isInteger(payload.target) || payload.target < 1 || payload.target > 1000000) { error.value = "Định mức tồn phải từ 1 đến 1.000.000."; return; }
   const normalized = normalizeName(draft.value.name);
   const similar = catalog.products.find(p => p.id !== draft.value!.id && normalizeName(p.name) === normalized);
@@ -269,7 +268,7 @@ async function save() {
   loading.value = true;
   error.value = "";
   try {
-    await catalog.save(payload, editingId.value === null ? "create" : "update");
+    await catalog.save(editingId.value === null ? {...payload,id:"",sku:""} : payload, editingId.value === null ? "create" : "update");
     const savedName = payload.name;
     resetPanel();
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
@@ -1049,10 +1048,9 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <input
               type="text"
               v-model="draft.id"
-              :readonly="editingId !== null"
-              required
+              readonly
               class="pos-input mono"
-              placeholder="SKU-DM-009"
+              placeholder="Tự động cấp khi lưu"
             />
           </div>
           <div class="pos-field">
