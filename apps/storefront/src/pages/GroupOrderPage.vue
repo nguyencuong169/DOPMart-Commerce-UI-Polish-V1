@@ -87,7 +87,7 @@ async function checkout(){
   if(!delivery.value.recipient.trim()||!delivery.value.phone.trim()||!delivery.value.address.trim()){failure.value="Vui lòng nhập người nhận, số điện thoại và địa chỉ giao hàng.";return;}
   busy.value=true;failure.value="";
   try{
-    const order=await customer.request<customer.ServerOrder>("/commerce/group-orders/"+group.value.id+"/checkout","POST",{key:createId(),recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",code:voucher.value.trim()||undefined});
+    const order=await customer.request<customer.ServerOrder>("/commerce/group-orders/"+group.value.id+"/checkout","POST",{key:createId(),recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",code:voucher.value.trim()||undefined,expectedTotal:quote.value.total});
     actions.showToast("Đã đặt đơn nhóm "+order.id,"success");
     await router.push({name:"orders",query:{order:order.id,created:"1"}});
   }catch{failure.value="Đơn nhóm chưa được tạo. Giá, tồn kho hoặc mã ưu đãi có thể đã thay đổi. Hãy kiểm tra lại.";}
@@ -147,7 +147,7 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
           <section v-if="group.isOwner&&group.status==='LOCKED'" class="purchase-panel group-order-panel">
             <div class="purchase-panel-heading"><h2><ShoppingBag :size="20"/> Xác nhận và thanh toán</h2><p>Chủ nhóm kiểm tra tổng tiền, nhập thông tin giao hàng và đặt một đơn duy nhất.</p></div>
             <div class="group-order-checkout">
-              <label>Mã ưu đãi<input v-model="voucher" class="checkout-input" maxlength="50" placeholder="Không bắt buộc"/></label>
+              <label>Mã ưu đãi<input v-model="voucher" @input="quote=null" class="checkout-input" maxlength="50" placeholder="Không bắt buộc"/></label>
               <button class="purchase-btn purchase-btn-outline" :disabled="busy" @click="previewQuote">Kiểm tra tổng tiền</button>
               <div v-if="quote" class="group-order-total"><span>Tổng thanh toán (COD)</span><strong>{{ formatMoney(quote.total) }}</strong></div>
               <label>Người nhận<input v-model="delivery.recipient" class="checkout-input" maxlength="200"/></label>
