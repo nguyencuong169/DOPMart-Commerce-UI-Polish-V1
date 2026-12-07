@@ -225,7 +225,7 @@ export class CommerceController {
    return order;
   },{isolationLevel:'Serializable'});}catch(e){const code=(e as {code?:string})?.code;if(code==='P2002'||code==='P2034'){const group=await this.db.groupOrder.findUnique({where:{id}});if(group?.orderId){const order=await this.db.order.findUnique({where:{id:group.orderId},include:{items:true,combos:true}});if(order)return order;}if(code==='P2034')throw new ConflictException('Group changed; retry');}throw e;}
  }
- @Get('orders') async orders(@Headers('authorization') h?:string){return this.db.order.findMany({where:{customerId:await this.customer(h)},include:{items:true,combos:true},orderBy:{createdAt:'desc'}});}
+ @Get('orders') async orders(@Headers('authorization') h?:string){return this.db.order.findMany({where:{customerId:await this.customer(h)},include:{items:true,combos:true,groupOrder:{select:{id:true,name:true}}},orderBy:{createdAt:'desc'}});}
  @Post('checkout') async checkout(@Headers('authorization') h:string,@Body() b:any){
   const customerId=await this.customer(h),key=str(b?.key,100),address=str(b?.address,500),phone=str(b?.phone,30),recipient=str(b?.recipient,200);
   if(b?.payment!=='cod')throw new BadRequestException('COD only');
