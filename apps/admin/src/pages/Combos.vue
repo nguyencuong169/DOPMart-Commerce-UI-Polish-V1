@@ -233,7 +233,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
         </table>
       </div>
 
-      <div class="mobile-cards-list pos-empty-state" v-if="filteredCombos.length === 0">
+      <div class="mobile-cards-list" v-if="filteredCombos.length === 0">
         <div class="m-order-card">
           <div class="m-order-top">
             <span class="mono" style="font-weight:800;color:var(--text-ink);">Chưa có combo</span>
@@ -246,7 +246,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
           </div>
         </div>
       </div>
-      <div class="mobile-cards-list pos-empty-state" v-else>
+      <div class="mobile-cards-list" v-else>
         <div v-for="c in filteredCombos" :key="c.id" class="m-order-card">
           <div class="m-order-top">
             <span class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.code }} • {{ c.name }}</span>
@@ -555,9 +555,6 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
   font-size: var(--fs-xs);
   color: var(--text-dim);
   flex-wrap: wrap;
-}
-.pos-empty-state {
-  display: flex !important;
 }
 .m-order-card {
   background: var(--surface-elev);
