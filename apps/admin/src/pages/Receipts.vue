@@ -54,20 +54,20 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
  <p v-if="message" role="status" class="receipt-message">{{message}}</p>
  <section class="receipt-ticket pos-data-panel">
   <div class="panel-head"><div><h2>[TAO_PHIEU_NHAP_KHO]</h2><p>Lưu nháp không thay đổi tồn kho; chỉ xác nhận mới ghi nhận nhập kho</p></div><strong>{{total.toLocaleString('vi-VN')}} đ</strong></div>
-  <form class="pos-admin-form" @submit.prevent="saveDraft">
-   <label class="pos-admin-field"><span>Mã phiếu</span><input v-model="reference" required maxlength="80" placeholder="PN-2026-001"/></label>
-   <label class="pos-admin-field"><span>Nhà cung cấp</span><input v-model="supplierName" required maxlength="160" placeholder="Tên nhà cung cấp"/></label>
+  <form class="pos-admin-form" @submit.prevent="saveDraft" :aria-busy="saving">
+   <label class="pos-admin-field"><span>Mã phiếu</span><input v-model="reference" required maxlength="80" :disabled="saving" placeholder="PN-2026-001"/></label>
+   <label class="pos-admin-field"><span>Nhà cung cấp</span><input v-model="supplierName" required maxlength="160" :disabled="saving" placeholder="Tên nhà cung cấp"/></label>
    <div class="receipt-lines">
     <div v-for="(line,i) in lines" :key="i" class="receipt-line">
-     <label><span>Sản phẩm</span><select v-model="line.productId" required><option value="">Chọn SKU</option><option v-for="p in catalog.products" :key="p.id" :value="p.id">{{p.id}} — {{p.name}}</option></select></label>
-     <label><span>Số lượng</span><input v-model.number="line.quantity" type="number" min="1" step="1"/></label>
-     <label><span>Giá nhập/đơn vị</span><input v-model.number="line.unitCost" type="number" min="0" step="1"/></label>
-     <button type="button" class="pos-btn" @click="removeLine(i)" :disabled="lines.length===1">Xóa</button>
+     <label><span>Sản phẩm</span><select v-model="line.productId" required :disabled="saving"><option value="">Chọn SKU</option><option v-for="p in catalog.products" :key="p.id" :value="p.id">{{p.id}} — {{p.name}}</option></select></label>
+     <label><span>Số lượng</span><input v-model.number="line.quantity" type="number" min="1" step="1" required :disabled="saving"/></label>
+     <label><span>Giá nhập/đơn vị</span><input v-model.number="line.unitCost" type="number" min="0" step="1" required :disabled="saving"/></label>
+     <PosButton type="button" size="sm" :disabled="saving || lines.length===1" @click="removeLine(i)">Xóa</PosButton>
     </div>
    </div>
-   <button type="button" class="pos-btn" @click="addLine">+ Thêm sản phẩm</button>
-   <label class="pos-admin-field pos-admin-field--wide"><span>Ghi chú</span><input v-model="notes" maxlength="1000" placeholder="Số hóa đơn, ghi chú giao nhận..."/></label>
-   <div class="pos-admin-form-actions"><button class="pos-btn pos-btn--neon" type="submit" :disabled="saving">{{saving?'Đang lưu…':'Lưu phiếu nháp'}}</button></div>
+   <PosButton type="button" :disabled="saving" @click="addLine">+ Thêm sản phẩm</PosButton>
+   <label class="pos-admin-field pos-admin-field--wide"><span>Ghi chú</span><input v-model="notes" maxlength="1000" :disabled="saving" placeholder="Số hóa đơn, ghi chú giao nhận..."/></label>
+   <div class="pos-admin-form-actions"><PosButton type="submit" tone="neon" :loading="saving">Lưu phiếu nháp</PosButton></div>
   </form>
  </section>
  <section class="receipt-ticket pos-data-panel">
