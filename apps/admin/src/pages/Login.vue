@@ -790,25 +790,6 @@ function handleResetSubmit() {
   cursor: not-allowed;
 }
 
-.act-btn {
-  padding: 6px 11px;
-  border-radius: 7px;
-  border: 1.5px dashed var(--line-bright);
-  background: var(--surface-pill);
-  color: var(--text-ink);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.14s ease, color 0.14s ease;
-}
-
-.act-btn:hover {
-  border-color: var(--neon);
-  color: var(--neon);
-}
-
 /* ================= DEMO CREDENTIAL RECEIPT STRIP ================= */
 .demo-strip {
   background: var(--surface-elev);
