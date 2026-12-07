@@ -26,21 +26,6 @@ assert.ok((await call('/commerce/orders','GET',undefined,token)).some(o=>o.id===
 await call('/admin/orders/'+order.id,'PATCH',{status:'cancelled'},staff);assert.equal(await stock(),3);
 await call('/admin/orders/'+order.id,'PATCH',{status:'cancelled'},staff,409);assert.equal(await stock(),3);
 
-// A normal fulfillment lifecycle must not touch inventory after checkout.
-// Cancellation is no longer allowed once the order has entered shipping.
-await call('/commerce/cart/'+product,'PUT',{quantity:1},token);
-const fulfillmentOrder=await call('/commerce/checkout','POST',{...body,key:id+'-fulfillment'},token);
-assert.equal(await stock(),2);
-await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'confirmed'},staff);
-assert.equal(await stock(),2);
-await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'shipping'},staff);
-assert.equal(await stock(),2);
-await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'cancelled'},staff,409);
-assert.equal(await stock(),2);
-await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'completed'},staff);
-assert.equal(await stock(),2);
-await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'cancelled'},staff,409);
-assert.equal(await stock(),2);
 
 // Managed combos created by staff must be discoverable and purchasable as a catalog item.
 const product2=product+'-second';
@@ -196,6 +181,24 @@ assert.equal(lockedAfterRace.status,'LOCKED');
 await call('/commerce/group-orders/'+editRaceGroup.id+'/items/'+editRaceProduct,'PUT',{quantity:2},groupToken,409);
 console.log('PASS: concurrent group checkouts cannot oversell the final stock unit');
 console.log('PASS: member item update racing with owner lock returns a safe result');
+// A normal fulfillment lifecycle must not touch inventory after checkout.
+// Cancellation is no longer allowed once the order has entered shipping.
+const stockBeforeFulfillment=await stock();
+await call('/commerce/cart/'+product,'PUT',{quantity:1},token);
+const fulfillmentOrder=await call('/commerce/checkout','POST',{...body,key:id+'-fulfillment'},token);
+assert.equal(await stock(),stockBeforeFulfillment-1);
+await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'confirmed'},staff);
+assert.equal(await stock(),stockBeforeFulfillment-1);
+await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'shipping'},staff);
+assert.equal(await stock(),stockBeforeFulfillment-1);
+await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'cancelled'},staff,409);
+assert.equal(await stock(),stockBeforeFulfillment-1);
+await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'completed'},staff);
+assert.equal(await stock(),stockBeforeFulfillment-1);
+await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'cancelled'},staff,409);
+assert.equal(await stock(),stockBeforeFulfillment-1);
+console.log('PASS: fulfillment status transitions do not mutate stock and shipping orders cannot be cancelled');
+
 await call('/commerce/logout','POST',undefined,groupToken);
 await call('/commerce/logout','POST',undefined,token);await call('/commerce/profile','GET',undefined,token,401);
 console.log('PASS: API commerce, authorization, idempotency and stock restoration');
