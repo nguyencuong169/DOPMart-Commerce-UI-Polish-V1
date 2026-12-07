@@ -89,6 +89,11 @@ model Order {
   subtotal Int @default(0)
   shippingFee Int @default(0)
   discount Int @default(0)
+  promotionCode String?
+  promotionKind String?
+  promotionValue Int?
+  merchandiseDiscount Int @default(0)
+  shippingDiscount Int @default(0)
   total Int
   createdAt DateTime @default(now())
   items OrderItem[]
