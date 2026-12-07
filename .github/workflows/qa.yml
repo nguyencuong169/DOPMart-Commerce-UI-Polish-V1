@@ -20,9 +20,18 @@ jobs:
       JWT_SECRET: ci-only-not-for-production-123456789
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Storefront color token regression check
+        env:
+          COLOR_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          BASE="$COLOR_BASE"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE=$(git rev-parse HEAD^); fi
+          npm run lint:colors -- "$BASE" HEAD
       - run: npm install
       - run: npm run db:generate
       - run: npm exec -w @dopmart/api -- prisma migrate deploy
