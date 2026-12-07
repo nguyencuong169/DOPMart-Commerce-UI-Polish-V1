@@ -961,6 +961,9 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <span>Giá vốn bình quân</span><b class="mono">{{ rightPanelProduct.costKnown ? formatVnd(rightPanelProduct.costPrice ?? 0) : "Chưa xác định" }}</b>
           </div>
           <div class="detail-meta-row">
+            <span>Giá vốn bình quân</span><b class="mono">{{ rightPanelProduct.costKnown ? formatVnd(rightPanelProduct.costPrice ?? 0) : "Chưa xác định" }}</b>
+          </div>
+          <div class="detail-meta-row">
             <span>Giá bán</span
             ><b class="mono">{{ formatVnd(rightPanelProduct.price) }}</b>
           </div>
