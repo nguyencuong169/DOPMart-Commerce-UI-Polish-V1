@@ -46,14 +46,13 @@ const form=ref({code:'',name:'',desc:'',quantityLimit:0,startDate:'',endDate:'',
 const eligible=computed(()=>s.products.filter(p=>p.active&&p.category!=='combo'));
 const retail=computed(()=>form.value.items.reduce((n,i)=>n+(eligible.value.find(p=>p.id===i.productId)?.price??0)*i.qty,0));
 const comboTotal=computed(()=>form.value.items.reduce((n,i)=>{const p=eligible.value.find(p=>p.id===i.productId);return n+Math.round((p?.price??0)*i.qty*(100-i.discountPct)/100);},0));
-const valid=computed(()=>!!form.value.code.trim()&&!!form.value.name.trim()&&Number.isSafeInteger(comboTotal.value)&&comboTotal.value>0&&Number.isSafeInteger(form.value.quantityLimit)&&form.value.quantityLimit>=0&&(!form.value.startDate||!form.value.endDate||form.value.startDate<=form.value.endDate)&&(!form.value.dailyHours||/^([01]\d|2[0-3]):[0-5]\d\s*[-–]\s*([01]\d|2[0-3]):[0-5]\d$/.test(form.value.dailyHours))&&form.value.items.length>=2&&new Set(form.value.items.map(i=>i.productId)).size===form.value.items.length&&form.value.items.every(i=>eligible.value.some(p=>p.id===i.productId)&&Number.isSafeInteger(i.qty)&&i.qty>=1&&i.qty<=99&&Number.isInteger(i.discountPct)&&i.discountPct>=0&&i.discountPct<=100));
+const valid=computed(()=>!!form.value.name.trim()&&Number.isSafeInteger(comboTotal.value)&&comboTotal.value>0&&Number.isSafeInteger(form.value.quantityLimit)&&form.value.quantityLimit>=0&&(!form.value.startDate||!form.value.endDate||form.value.startDate<=form.value.endDate)&&(!form.value.dailyHours||/^([01]\d|2[0-3]):[0-5]\d\s*[-–]\s*([01]\d|2[0-3]):[0-5]\d$/.test(form.value.dailyHours))&&form.value.items.length>=2&&new Set(form.value.items.map(i=>i.productId)).size===form.value.items.length&&form.value.items.every(i=>eligible.value.some(p=>p.id===i.productId)&&Number.isSafeInteger(i.qty)&&i.qty>=1&&i.qty<=99&&Number.isInteger(i.discountPct)&&i.discountPct>=0&&i.discountPct<=100));
 const stockRows=computed(()=>form.value.items.map(i=>{const p=eligible.value.find(p=>p.id===i.productId);return {name:p?.name??'Sản phẩm chưa chọn',stock:p?.stock??0,qty:i.qty,sets:p&&Number.isSafeInteger(i.qty)&&i.qty>0?Math.max(0,Math.floor(p.stock/i.qty)):0};}));
 const stockSets=computed(()=>stockRows.value.length>=2?Math.min(...stockRows.value.map(i=>i.sets)):0);
 const availablePreview=computed(()=>Math.min(stockSets.value,form.value.quantityLimit>0?Math.max(0,form.value.quantityLimit-(editing.value?selectedCombo.value?.quantitySold??0:0)):Infinity));
 const validationMessage=computed(()=>{
  if(s.error)return 'Không tải được tồn kho thực tế. Hãy làm mới trước khi lưu.';
- if(!form.value.code.trim()||!form.value.name.trim())return 'Nhập mã và tên Combo.';
- if(!editing.value&&combos.value.some(c=>c.code.toUpperCase()===form.value.code.trim().toUpperCase()))return 'Mã Combo đã tồn tại.';
+ if(!form.value.name.trim())return 'Nhập tên Combo.';
  if(!valid.value)return 'Kiểm tra ít nhất 2 sản phẩm khác nhau, số lượng 1–99, giảm giá 0–100%, giá bán dương và lịch áp dụng hợp lệ.';
  if(form.value.endDate&&new Date(form.value.endDate+'T23:59:59+07:00')<new Date())return 'Ngày kết thúc đã qua. Hãy chọn lại thời gian bán.';
  return '';
@@ -66,14 +65,15 @@ async function saveComboForm(){
  if(availablePreview.value===0||scheduleWarning.value){if(!await askConfirm('Combo chưa thể bán ngay', (stockWarning.value||scheduleWarning.value||'Đã hết giới hạn suất')+'. Bạn vẫn muốn lưu cấu hình?', 'amber'))return;}
  if(saving.value||validationMessage.value)return;
  saving.value=true;formError.value='';
- const payload={...form.value,comboPrice:comboTotal.value,code:form.value.code.trim().toUpperCase(),name:form.value.name.trim(),desc:form.value.desc.trim(),startDate:form.value.startDate?form.value.startDate+'T00:00:00+07:00':'',endDate:form.value.endDate?form.value.endDate+'T23:59:59+07:00':'',dailyHours:form.value.dailyHours.trim()};
+ const payload={...form.value,comboPrice:comboTotal.value,name:form.value.name.trim(),desc:form.value.desc.trim(),startDate:form.value.startDate?form.value.startDate+'T00:00:00+07:00':'',endDate:form.value.endDate?form.value.endDate+'T23:59:59+07:00':'',dailyHours:form.value.dailyHours.trim()};
  try{
    if(editing.value&&selectedCombo.value?.id){
      await s.updateCombo(selectedCombo.value.id,{name:payload.name,desc:payload.desc,comboPrice:payload.comboPrice,quantityLimit:payload.quantityLimit,startDate:payload.startDate,endDate:payload.endDate,dailyHours:payload.dailyHours,items:payload.items});
      showToast('Đã cập nhật combo','neon');
    }else{
-     const saved=await s.saveCombo({...payload,startDate:payload.startDate||undefined,endDate:payload.endDate||undefined,dailyHours:payload.dailyHours||undefined,status:'active'});
-     showToast(saved.availableSets>0?'Đã tạo combo · '+saved.availableSets+' suất khả dụng':'Đã lưu combo nhưng chưa thể bán: '+comboStatusLabel(saved),saved.availableSets>0?'neon':'amber');
+     const {code: _code,...createPayload}=payload;
+     const saved=await s.saveCombo({...createPayload,startDate:payload.startDate||undefined,endDate:payload.endDate||undefined,dailyHours:payload.dailyHours||undefined,status:'active'});
+     showToast(saved.availableSets>0?'Đã tạo '+saved.code+' · '+saved.availableSets+' suất khả dụng':'Đã lưu combo nhưng chưa thể bán: '+comboStatusLabel(saved),saved.availableSets>0?'neon':'amber');
    }
    closePanel();
  }catch(e){formError.value=String(e);showToast('Không lưu được combo','coral');}
@@ -350,11 +350,11 @@ onUnmounted(clearHeaderActions);
               <div><h4>Thông tin Combo</h4><p>Định danh và mô tả gói bán</p></div>
             </div>
             <div class="combo-form-grid">
-              <label class="combo-form-field">Mã Combo
-                <input v-model="form.code" :readonly="editing" required maxlength="80" class="pos-input" placeholder="VD: COMBO-001" />
+              <label v-if="editing" class="combo-form-field">Mã Combo
+                <input :value="form.code" readonly class="pos-input" />
                 <small v-if="editing">Mã Combo được giữ nguyên sau khi tạo</small>
               </label>
-              <label class="combo-form-field">Tên Combo
+              <label class="combo-form-field" :class="{'combo-form-field--full':!editing}">Tên Combo
                 <input v-model="form.name" required maxlength="200" class="pos-input" placeholder="Nhập tên Combo" />
               </label>
               <label class="combo-form-field combo-form-field--full">Mô tả
