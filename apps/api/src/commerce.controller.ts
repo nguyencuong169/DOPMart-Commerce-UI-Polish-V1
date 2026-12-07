@@ -267,7 +267,7 @@ export class CommerceController {
    let totals;try{totals=quote(plan.subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher or total');}
    if(b?.expectedTotal!==undefined&&int(b.expectedTotal,0)!==totals.total)throw new ConflictException('Group total changed; review the quote again');
    const order=await tx.order.create({data:{customerId,checkoutKey,address,phone,recipient,payment:'cod',...totals,items:{create:plan.lines},combos:{create:plan.snapshots}},include:{items:true,combos:true}});
-   for(const [comboId,quantity] of plan.managed)await tx.combo.update({where:{id:comboId},data:{quantitySold:{increment:quantity}});
+   for(const [comboId,quantity] of plan.managed)await tx.combo.update({where:{id:comboId},data:{quantitySold:{increment:quantity}}});
    for(const [productId,quantity] of plan.deductions){const updated=await tx.inventory.updateMany({where:{productId,quantity:{gte:quantity}},data:{quantity:{decrement:quantity}}});if(updated.count!==1)throw new ConflictException('Insufficient stock');await tx.stockMovement.create({data:{productId,delta:-quantity,reason:'GROUP_ORDER:'+id+':'+order.id,staffId:'SYSTEM'}});}
    await tx.groupOrder.update({where:{id},data:{status:'ORDERED',orderId:order.id,closedAt:new Date()}});
    return order;
