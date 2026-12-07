@@ -1484,45 +1484,6 @@ tbody tr:hover td {
   gap: 6px;
   flex-wrap: wrap;
 }
-.act-btn {
-  padding: 5px 9px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid var(--line-bright);
-  background: var(--surface-elev);
-  color: var(--text-ink);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.14s ease;
-  white-space: nowrap;
-}
-.act-btn:hover {
-  border-color: var(--neon);
-  color: var(--neon);
-}
-.act-btn:active {
-  transform: scale(0.97);
-  border-color: var(--neon);
-}
-.act-btn--go {
-  background: var(--neon-soft);
-  border-color: var(--line-neon-border);
-  color: var(--neon);
-}
-.act-btn--go:hover {
-  background: var(--neon);
-  color: #07110a;
-}
-.act-btn--danger {
-  border-color: var(--line-coral-border);
-  color: var(--coral);
-  background: var(--coral-soft);
-}
-.act-btn--danger:hover {
-  background: var(--coral);
-  color: #ffffff;
-}
 
 .pagination-bar {
   display: flex;
@@ -1870,11 +1831,6 @@ tbody tr:hover td {
   }
   .pos-kpis::-webkit-scrollbar {
     display: none;
-  }
-  .act-btn,
-  .pos-chip,
-  .pos-input {
-    min-height: 44px;
   }
   .pos-kpis .receipt-ticket {
     flex: 0 0 74%;
