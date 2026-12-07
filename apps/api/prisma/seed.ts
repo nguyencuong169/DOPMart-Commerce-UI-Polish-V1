@@ -96,11 +96,24 @@ async function seed() {
     for (const p of PRODUCTS) {
       await tx.product.upsert({ where: { id: p.id }, create: p, update: {} });
       const qty = STOCK_OVERRIDES[p.id] ?? 45;
-      await tx.inventory.upsert({
+      const existingInventory = await tx.inventory.findUnique({
         where: { productId: p.id },
-        create: { productId: p.id, quantity: qty },
-        update: { quantity: qty },
       });
+      if (!existingInventory) {
+        await tx.inventory.create({
+          data: { productId: p.id, quantity: qty },
+        });
+        if (qty > 0) {
+          await tx.stockMovement.create({
+            data: {
+              productId: p.id,
+              delta: qty,
+              reason: "Tồn kho ban đầu từ seed dữ liệu kiểm thử",
+              staffId: "SYSTEM",
+            },
+          });
+        }
+      }
     }
 
     // 3. Test Customers
@@ -206,7 +219,20 @@ async function seed() {
       const exists = await tx.order.findUnique({ where: { customerId_checkoutKey: { customerId, checkoutKey: o.key } } });
       if (exists) continue;
 
-      // Create order
+      // Validate all stock before creating the order so a failed fixture
+      // cannot leave an order without its corresponding stock movements.
+      for (const item of items) {
+        const inv = await tx.inventory.findUnique({
+          where: { productId: item.productId },
+        });
+        if (!inv || inv.quantity < item.quantity) {
+          throw new Error(
+            `Insufficient seed stock for ${item.productId}: need ${item.quantity}, have ${inv?.quantity ?? 0}`,
+          );
+        }
+      }
+
+      // Create order only after every line can be deducted atomically.
       const createdOrder = await tx.order.create({
         data: {
           customerId,
@@ -223,24 +249,28 @@ async function seed() {
         },
       });
 
-      // Adjust inventory for non-cancelled orders
+      // Adjust inventory for non-cancelled orders. The enclosing transaction
+      // rolls back the order if any stock update or movement write fails.
       if (o.status !== 'cancelled') {
         for (const item of items) {
-          const inv = await tx.inventory.findUnique({ where: { productId: item.productId } });
-          if (inv && inv.quantity >= item.quantity) {
-            await tx.inventory.update({
-              where: { productId: item.productId },
-              data: { quantity: { decrement: item.quantity } },
-            });
-            await tx.stockMovement.create({
-              data: {
-                productId: item.productId,
-                delta: -item.quantity,
-                reason: `ORDER:${createdOrder.id}`,
-                staffId: 'SYSTEM',
-              },
-            });
+          const changed = await tx.inventory.updateMany({
+            where: {
+              productId: item.productId,
+              quantity: { gte: item.quantity },
+            },
+            data: { quantity: { decrement: item.quantity } },
+          });
+          if (changed.count !== 1) {
+            throw new Error(`Insufficient seed stock for ${item.productId}`);
           }
+          await tx.stockMovement.create({
+            data: {
+              productId: item.productId,
+              delta: -item.quantity,
+              reason: `ORDER:${createdOrder.id}`,
+              staffId: 'SYSTEM',
+            },
+          });
         }
       }
     }
