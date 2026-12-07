@@ -142,3 +142,9 @@ Before marking work complete:
 ## Inventory and order KPI integrity
 - Dashboard low-stock counts, replenishment lists, progress meters, and target quantities must use each product's persisted `target` (with the store's existing fallback), never a global hard-coded threshold.
 - Order-list monetary totals must exclude cancelled orders and must not display fabricated growth rates or payment-channel splits when those metrics are not persisted and calculated from source data.
+
+
+## Revenue and gross-profit metric definitions
+- Dashboard completed-order revenue is the persisted order total for completed orders: after voucher discount and including the shipping fee. Label it as customer-paid amount, not merchandise sales or net revenue.
+- Dashboard gross profit before voucher is calculated from order-item sale-price allocations minus `unitCostAtSale`; it excludes voucher effects and shipping income/cost. Label those exclusions explicitly and show no gross-profit value if any completed line has unknown cost.
+- The Dashboard revenue KPI must open the order list for reconciliation; `/reports` currently presents inventory valuation, not a sales report.
