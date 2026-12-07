@@ -37,6 +37,7 @@ model Product {
   cart CartItem[]
   items OrderItem[]
   movements StockMovement[]
+  receiptItems StockReceiptItem[]
   wishlist WishlistItem[]
   comboItems ComboItem[]
   @@index([category, active])
@@ -156,15 +157,41 @@ model AuditLog {
  @@index([staffId, createdAt])
 }
 
+model StockReceipt {
+ id String @id @default(cuid())
+ reference String @unique
+ supplierName String
+ notes String @default("")
+ status String @default("DRAFT")
+ createdBy String
+ createdAt DateTime @default(now())
+ confirmedAt DateTime?
+ items StockReceiptItem[]
+ movements StockMovement[]
+ @@index([status, createdAt])
+}
+model StockReceiptItem {
+ id String @id @default(cuid())
+ receiptId String
+ productId String
+ quantity Int
+ unitCost Int
+ receipt StockReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+ product Product @relation(fields: [productId], references: [id])
+ @@unique([receiptId, productId])
+}
 model StockMovement {
  id String @id @default(cuid())
  productId String
  delta Int
  reason String
  staffId String
+ receiptId String?
  createdAt DateTime @default(now())
  product Product @relation(fields: [productId], references: [id])
+ receipt StockReceipt? @relation(fields: [receiptId], references: [id])
  @@index([productId, createdAt])
+ @@index([receiptId])
 }
 
 model CustomerSession {
