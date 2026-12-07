@@ -90,6 +90,38 @@ assert.ok(receiptMovements.some(m=>m.receiptId===draft.id&&m.delta===2));
 await call('/admin/inventory/receipts','POST',{reference:receiptRef,supplierName:'Duplicate',items:[{productId:product,quantity:1,unitCost:1}]},staff,409);
 console.log('PASS: stock receipt draft, confirm, duplicate protection and stock movement');
 console.log('PASS: managed combo catalog, authorization, discounted checkout, shared stock and limits');
+
+// Two independently available combos share the same physical SKU. Each combo
+// fits the current stock alone, but their combined checkout must be rejected.
+const sharedSku=product+'-combo-shared';
+const sharedPartA=product+'-combo-part-a';
+const sharedPartB=product+'-combo-part-b';
+for (const [sku,name,qty] of [[sharedSku,'QA shared combo SKU',3],[sharedPartA,'QA combo part A',2],[sharedPartB,'QA combo part B',2]]) {
+  await call('/admin/products','POST',{id:sku,name,category,price:10000,active:true},staff);
+  await call(`/admin/inventory/${sku}/movements`,'POST',{delta:qty,reason:'QA shared combo stock'},staff);
+}
+const sharedComboA=await call('/admin/combos','POST',{code:'QA-SHARED-A-'+id,name:'QA shared stock combo A',items:[{productId:sharedSku,qty:2},{productId:sharedPartA,qty:1}],comboPrice:15000},staff);
+const sharedComboB=await call('/admin/combos','POST',{code:'QA-SHARED-B-'+id,name:'QA shared stock combo B',items:[{productId:sharedSku,qty:2},{productId:sharedPartB,qty:1}],comboPrice:15000},staff);
+const sharedPathA=encodeURIComponent('combo:'+sharedComboA.id);
+const sharedPathB=encodeURIComponent('combo:'+sharedComboB.id);
+assert.equal((await call('/products/'+sharedPathA)).inventory.quantity,1);
+assert.equal((await call('/products/'+sharedPathB)).inventory.quantity,1);
+await call('/commerce/cart/'+sharedPathA,'PUT',{quantity:1},token);
+await call('/commerce/cart/'+sharedPathB,'PUT',{quantity:1},token);
+await call('/commerce/quote','POST',{},token,409);
+assert.equal((await call('/products/'+sharedSku)).inventory.quantity,3);
+await call('/commerce/cart/'+sharedPathA,'PUT',{quantity:0},token);
+await call('/commerce/cart/'+sharedPathB,'PUT',{quantity:0},token);
+
+// The group-order planner must aggregate shared component demand in the same way.
+const sharedGroup=await call('/commerce/group-orders','POST',{name:'QA shared combo stock group',durationMinutes:30},token);
+await call('/commerce/group-orders/'+sharedGroup.id+'/items/'+sharedPathA,'PUT',{quantity:1},token);
+await call('/commerce/group-orders/'+sharedGroup.id+'/items/'+sharedPathB,'PUT',{quantity:1},token);
+await call('/commerce/group-orders/'+sharedGroup.id+'/close','POST',{},token);
+await call('/commerce/group-orders/'+sharedGroup.id+'/quote','POST',{},token,409);
+assert.equal((await call('/products/'+sharedSku)).inventory.quantity,3);
+console.log('PASS: multiple combos sharing one SKU cannot overcommit stock in cart or group checkout');
+
 // Group order: owner creates a timed group, members contribute separate quantities,
 // only the owner can lock and pay once, and stock is deducted once for the aggregate.
 const groupCustomerEmail=`qa-group-${id}@example.test`;
