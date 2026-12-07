@@ -620,7 +620,7 @@ onUnmounted(() => {
     </aside>
   </div>
 
-  <div class="pos-toast" id="posToast">POS_ORDERS_READY</div>
+  
   </div>
 <Teleport to="body"><PosModalSheet :is-open="confirmOpen" :title="confirmTitle" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)"><template #body><p class="pos-confirm-desc">{{confirmMessage}}</p></template></PosModalSheet></Teleport>
 </template>
