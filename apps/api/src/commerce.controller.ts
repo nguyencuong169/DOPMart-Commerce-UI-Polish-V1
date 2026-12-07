@@ -170,6 +170,8 @@ export class CommerceController {
     }
    }
    if(initial.length)await tx.groupOrderItem.createMany({data:initial.map(i=>({groupId:row.id,memberId:member.id,...i}))});
+   const ownerCartSnapshot=initial.flatMap(i=>{const original=cart.find(item=>item.productId===i.productId);return original?[{productId:i.productId,quantity:original.quantity}]:[];});
+   if(ownerCartSnapshot.length)await tx.groupOrder.update({where:{id:row.id},data:{ownerCartSnapshot}});
    return row;
   });
   return {...await this.groupView(group.id,ownerId),inviteUrl:'/group-order/'+group.inviteCode};
