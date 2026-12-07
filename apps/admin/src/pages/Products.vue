@@ -883,13 +883,13 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
 
   <!-- RIGHT PANEL -->
   <Teleport to="body">
-  <PosRightPanel :is-open="rightPanelOpen" :title="rightPanelMode === 'form' ? (editingId ? 'Cập nhật · ' + (rightPanelProduct?.name || draft?.name || 'Sản phẩm') : 'Thêm sản phẩm mới') : (rightPanelProduct?.name || 'Chi tiết sản phẩm')" width="720px" max-width="96vw" tone="neon" @update:is-open="closeRightPanel">
+  <PosRightPanel :is-open="rightPanelOpen" :title="rightPanelMode === 'form' ? (editingId ? 'Cập nhật · ' + (rightPanelProduct?.name || draft?.name || 'Sản phẩm') : 'Thêm sản phẩm mới') : (rightPanelProduct?.name || 'Chi tiết sản phẩm')" width="720px" max-width="96vw" tone="neon" :busy="loading || imageBusy || confirmOpen" @update:is-open="closeRightPanel">
 <template #body>
 <div v-if="rightPanelProduct" class="rp-mode-tabs">
         <button
           type="button"
           class="rp-mode-tab"
-          :class="{ active: rightPanelMode === 'detail' }"
+          :class="{ active: rightPanelMode === 'detail' }" :disabled="loading || imageBusy || confirmOpen"
           @click="draft = null; rightPanelMode = 'detail'"
         >
           Chi tiết sản phẩm
@@ -897,7 +897,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
         <button
           type="button"
           class="rp-mode-tab"
-          :class="{ active: rightPanelMode === 'form' }"
+          :class="{ active: rightPanelMode === 'form' }" :disabled="loading || imageBusy || confirmOpen"
           @click="openFormMode"
         >
           Chỉnh sửa
