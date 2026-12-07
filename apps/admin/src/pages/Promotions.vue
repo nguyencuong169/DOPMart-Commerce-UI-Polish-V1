@@ -350,7 +350,6 @@ function evaluateComboBreakdown(combo: Combo): Combo {
   });
 
   const totalRetail = enriched.reduce((s, x) => s + x.lineGross, 0);
-  const totalCost = enriched.reduce((s, x) => s + x.lineCost, 0);
   const totalDiscount = Math.max(0, totalRetail - combo.comboPrice);
   const availableSets = enriched.length
     ? Math.min(...enriched.map((x) => x.maxBundlesBySku))
@@ -981,7 +980,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
               class="act-btn act-btn--go"
               @click.stop="togglePromoStatus(p.code)"
             >
-              {{ p.status === 'active' ? 'Tạm dừng' : 'Kích hoạt' }}
+              {{ p.enabled ? 'Tạm dừng' : 'Kích hoạt' }}
             </button>
           </div>
         </div>
@@ -1255,7 +1254,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
         </span>
         <span style="color: var(--amber);">
           SỐ SUẤT COMBO ĐÃ BÁN (LŨY KẾ):
-          <b id="footComboSaved">{{ totalComboSold }}</b>
+          <b id="footComboSold">{{ totalComboSold }}</b>
         </span>
       </div>
     </section>
