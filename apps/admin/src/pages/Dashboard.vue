@@ -89,7 +89,9 @@ const stats = ref<{
   products: number;
   customers: number;
   orders: number;
+  completedOrders: number;
   completedOrderRevenue: number;
+  dailyCompletedOrders: { createdAt: string; total: number }[];
 } | null>(null);
 const error = ref("");
 const loading = ref(false);
@@ -162,10 +164,10 @@ const barHover = ref<{
 const donutHover = ref<{ cat: string; pct: string } | null>(null);
 
 const kpiLowVal = computed(
-  () => catalog.products.filter((p) => p.stock < 10 && p.stock > 0).length,
+  () => catalog.products.filter((p) => p.active && p.stock > 0 && p.stock < 10).length,
 );
 const kpiOutVal = computed(
-  () => catalog.products.filter((p) => p.stock === 0).length,
+  () => catalog.products.filter((p) => p.active && p.stock === 0).length,
 );
 const urgentSkuCount = computed(() => kpiLowVal.value + kpiOutVal.value);
 
@@ -176,7 +178,7 @@ const activePeriod = ref<PeriodKey>("today");
 const periodLabels = ref<Record<PeriodKey, string>>({
   today: "Hôm nay",
   week: "7 ngày",
-  month: "Tháng 12",
+  month: "Tháng này",
 });
 
 const periods: PeriodKey[] = ["today", "week", "month"];
@@ -184,27 +186,57 @@ const periods: PeriodKey[] = ["today", "week", "month"];
 const periodFlash = ref(false);
 let periodFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
+function dateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function selectedDateRange() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (activePeriod.value === "week") start.setDate(start.getDate() - 6);
+  if (activePeriod.value === "month") start.setDate(1);
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return { from: start.toISOString(), to: end.toISOString() };
+}
+
+async function loadDashboardStats() {
+  const { from, to } = selectedDateRange();
+  const chartStart = new Date();
+  chartStart.setHours(0, 0, 0, 0);
+  chartStart.setDate(chartStart.getDate() - 6);
+  const chartEnd = new Date();
+  chartEnd.setHours(0, 0, 0, 0);
+  chartEnd.setDate(chartEnd.getDate() + 1);
+  stats.value = await adminRequest(`/dashboard?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&chartFrom=${encodeURIComponent(chartStart.toISOString())}&chartTo=${encodeURIComponent(chartEnd.toISOString())}`);
+}
+
 function setPeriod(period: string): void {
+  if (!["today", "week", "month"].includes(period)) return;
   activePeriod.value = period as PeriodKey;
+  stats.value = null;
   periodFlash.value = true;
   if (periodFlashTimer) clearTimeout(periodFlashTimer);
   periodFlashTimer = setTimeout(() => {
     periodFlash.value = false;
   }, 700);
+  loadDashboardStats().catch(() => {
+    error.value = "Không tải được thống kê theo kỳ đã chọn. Vui lòng thử lại.";
+  });
 }
 
 const periodOrders = computed(() =>
   realOrders.value.filter((o) => {
-    const key = o.createdAt.slice(0, 10);
+    const date = new Date(o.createdAt);
     const now = new Date();
-    if (activePeriod.value === "today") {
-      return key === now.toISOString().slice(0, 10);
-    }
+    if (activePeriod.value === "today") return dateKey(date) === dateKey(now);
     if (activePeriod.value === "week") {
-      const d = new Date(key + "T00:00:00").getTime();
-      return now.getTime() - d < 7 * 86400000;
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+      return date >= start && date <= now;
     }
-    return o.createdAt.slice(0, 7) === now.toISOString().slice(0, 7);
+    return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
   }),
 );
 
@@ -228,10 +260,9 @@ onMounted(async () => {
   loading.value = true;
   error.value = "";
   try {
-    stats.value = await adminRequest("/dashboard");
+    await loadDashboardStats();
   } catch {
-    error.value =
-      "Không tải được tổng quan doanh thu. Kiểm tra kết nối và thử Làm mới.";
+    error.value = "Không tải được thống kê tổng quan. Kiểm tra kết nối và thử lại.";
   }
   try {
     await catalog.load();
@@ -251,10 +282,8 @@ onMounted(async () => {
   }
 });
 
-const revenueToday = computed(
-  () => stats.value?.completedOrderRevenue ?? 12450000,
-);
-const ordersToday = computed(() => stats.value?.orders ?? 86);
+const revenueToday = computed(() => stats.value?.completedOrderRevenue ?? null);
+const ordersToday = computed(() => stats.value?.orders ?? null);
 
 function formatVnd(amount: number): string {
   return money(amount);
@@ -296,27 +325,30 @@ function setTab(tab: string) {
 // Bar chart data from real orders grouped by day (7 days)
 const barDays = computed(() => {
   const byDay = new Map<string, { total: number; count: number }>();
-  periodOrders.value.forEach((o) => {
-    const key = o.createdAt.slice(0, 10);
-    if (!byDay.has(key)) byDay.set(key, { total: 0, count: 0 });
-    const e = byDay.get(key)!;
-    e.total += o.total;
-    e.count++;
+  (stats.value?.dailyCompletedOrders ?? []).forEach((o) => {
+    const key = dateKey(new Date(o.createdAt));
+    const item = byDay.get(key) ?? { total: 0, count: 0 };
+    item.total += o.total;
+    item.count += 1;
+    byDay.set(key, item);
   });
-  const days = [...byDay.entries()]
-    .map(([key, v]) => ({ key, ...v }))
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 7);
-  const maxTotal = Math.max(...days.map((d) => d.total), 1);
-  return days.map((d, i) => ({
-    key: d.key,
-    day: weekdayLabel(d.key),
-    val: formatVndShort(d.total),
-    valNum: d.total,
-    bills: `${d.count} đơn`,
-    note: i === 0 ? "Cao điểm nhất tuần" : "Doanh thu ổn định",
-    height: 44 + (d.total / maxTotal) * 60,
-    isPeak: i === 0,
+  const today = new Date();
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + index);
+    const key = dateKey(date);
+    return { key, ...(byDay.get(key) ?? { total: 0, count: 0 }) };
+  });
+  const maxTotal = Math.max(...days.map((day) => day.total), 1);
+  const peak = Math.max(...days.map((day) => day.total));
+  return days.map((day) => ({
+    key: day.key,
+    day: weekdayLabel(day.key),
+    val: formatVndShort(day.total),
+    valNum: day.total,
+    bills: `${day.count} đơn hoàn thành`,
+    note: day.total > 0 && day.total === peak ? "Giá trị cao nhất" : "Giá trị trong ngày",
+    height: 44 + (day.total / maxTotal) * 60,
+    isPeak: day.total > 0 && day.total === peak,
   }));
 });
 
@@ -338,7 +370,7 @@ const categoryMap: Record<
 
 const donutSegs = computed(() => {
   const counts: Record<string, number> = {};
-  catalog.products.forEach((p) => {
+  catalog.products.filter((p) => p.active).forEach((p) => {
     if (categoryMap[p.category]) {
       counts[p.category] = (counts[p.category] || 0) + 1;
     }
@@ -404,7 +436,7 @@ function mappedOrderStatus(o: RealOrder): OrderStatus {
 
 const lowStockProducts = computed(() =>
   catalog.products
-    .filter((p) => p.stock < 10)
+    .filter((p) => p.active && p.stock < 10)
     .sort((a, b) => a.stock - b.stock)
     .slice(0, 6),
 );
@@ -459,10 +491,10 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           id: 'rev',
           code: 'KPI_01 // REV',
           tag: 'CATALOG',
-          label: 'Doanh thu hôm nay',
-          value: formatVnd(revenueToday),
-          delta: '▲ +18%',
-          deltaTone: 'up',
+          label: activePeriod === 'today' ? 'Giá trị đơn hoàn thành hôm nay' : activePeriod === 'week' ? 'Giá trị đơn hoàn thành 7 ngày' : 'Giá trị đơn hoàn thành tháng này',
+          value: revenueToday === null ? '—' : formatVnd(revenueToday),
+          delta: 'ĐƠN HOÀN THÀNH',
+          deltaTone: 'sky',
           tone: 'neon',
           hint: 'Chi tiết ›',
         }"
@@ -473,10 +505,10 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
           id: 'bills',
           code: 'KPI_02 // BILLS',
           tag: 'LIVE',
-          label: 'Đơn hàng mới',
-          value: ordersToday + ' đơn',
-          delta: '▲ +12%',
-          deltaTone: 'up',
+          label: activePeriod === 'today' ? 'Đơn phát sinh hôm nay' : activePeriod === 'week' ? 'Đơn phát sinh 7 ngày' : 'Đơn phát sinh tháng này',
+          value: ordersToday === null ? '—' : ordersToday + ' đơn',
+          delta: stats ? stats.completedOrders + ' đơn hoàn thành' : 'CHƯA CÓ DỮ LIỆU',
+          deltaTone: 'sky',
           tone: 'sky',
           hint: 'Chi tiết ›',
         }"
@@ -502,9 +534,9 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
     <section class="pos-bento-2">
         <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
           <PosPanelHead
-            title="[DOANH_THU_7_NGAY]"
-          subtitle="Rê chuột hoặc chạm từng cột để xem chi tiết ngày"
-          :tagLabel="`CN • ${barDays[0]?.val || '14.900.000đ'}`"
+            title="[GIA_TRI_DON_HOAN_THANH_7_NGAY]"
+          subtitle="Tổng giá trị đơn hoàn thành · đủ 7 ngày theo thứ tự thời gian"
+          :tagLabel="`Hôm nay • ${barDays[6]?.val || '0đ'}`"
           tagTone="neon"
         />
 
@@ -594,13 +626,13 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 
         <div class="bar-hover-readout">
           <span>
-            <b>{{ barHover?.day || barDays[0]?.day || "Chủ nhật" }}</b>:{' '}
-            <span>{{ barHover?.val || barDays[0]?.val || "14.900.000đ" }}</span> (
-            <span>{{ barHover?.bills || barDays[0]?.bills || "98 đơn" }}</span>
+            <b>{{ barHover?.day || barDays[6]?.day || "Hôm nay" }}</b>:{' '}
+            <span>{{ barHover?.val || barDays[6]?.val || "0đ" }}</span> (
+            <span>{{ barHover?.bills || barDays[6]?.bills || "0 đơn hoàn thành" }}</span>
             )
           </span>
           <span style="color: var(--text-dim)">{{
-            barHover?.note || "Cao điểm nhất tuần (14,9 Tr)"
+            barHover?.note || "Tổng giá trị đơn hoàn thành"
           }}</span>
         </div>
       </div>
@@ -608,9 +640,9 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
       <!-- TỶ TRỌNG DANH MỤC -->
         <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
           <PosPanelHead
-            title="[TY_TRONG_DANH_MUC]"
-          subtitle="Biểu đồ 2/3 trái • Giải thích 1/3 phải"
-          :tagLabel="`ĐỒ UỐNG • ${donutSegs[0]?.pct || '32%'}`"
+            title="[CO_CAU_SAN_PHAM_THEO_DANH_MUC]"
+          subtitle="Tỷ lệ số sản phẩm đang kinh doanh theo danh mục"
+          :tagLabel="${donutSegs[0]?.pct || '0%'} cơ cấu"
           tagTone="neon"
         />
 
@@ -620,7 +652,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
               class="donut-ring-svg"
               viewBox="0 0 180 180"
               role="img"
-              aria-label="Biểu đồ tỷ trọng 6 danh mục"
+              aria-label="Biểu đồ cơ cấu sản phẩm theo danh mục"
             >
               <circle
                 cx="90"
