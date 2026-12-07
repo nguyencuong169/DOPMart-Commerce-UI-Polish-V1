@@ -8,6 +8,7 @@ import { ref, onMounted, computed } from 'vue';
 import { adminRequest } from '../auth';
 import { useAdmin } from '../store';
 import PosError from '../components/common/PosError.vue';
+import PosButton from '../components/common/PosButton.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 
 const s = useAdmin();
@@ -49,21 +50,29 @@ const id = ref('');
 const delta = ref(0);
 const reason = ref('');
 const message = ref('');
+const formError = ref('');
 async function apply() {
   if (applying.value) return;
   const p = s.products.find((p) => p.id === id.value);
-  if (!p || !Number.isSafeInteger(delta.value) || delta.value === 0 || p.stock + delta.value < 0) {
-    message.value = 'Số lượng hoặc sản phẩm không hợp lệ';
+  const adjustmentReason = reason.value.trim();
+  const nextStock = p ? p.stock + delta.value : Number.NaN;
+  formError.value = '';
+  message.value = '';
+  if (!p) { formError.value = 'Vui lòng chọn sản phẩm cần điều chỉnh.'; return; }
+  if (!Number.isSafeInteger(delta.value) || delta.value === 0 || !Number.isSafeInteger(nextStock) || nextStock < 0) {
+    formError.value = 'Số lượng điều chỉnh phải là số nguyên khác 0 và không được làm tồn kho âm.';
     return;
   }
+  if (!adjustmentReason) { formError.value = 'Vui lòng nhập lý do điều chỉnh tồn kho.'; return; }
   applying.value = true;
   try {
-    await s.adjust(p.id, delta.value, reason.value);
+    await s.adjust(p.id, delta.value, adjustmentReason);
     message.value = 'Đã cập nhật tồn kho';
     delta.value = 0;
-    await history();
+    reason.value = '';
+    await Promise.all([history(), s.load()]);
   } catch (e) {
-    message.value = `Cập nhật tồn kho "${p.name}" thất bại. Thử lại hoặc kiểm tra kết nối.`;
+    formError.value = e instanceof Error ? e.message : `Cập nhật tồn kho "${p.name}" thất bại. Vui lòng thử lại.`;
   } finally {
     applying.value = false;
   }
@@ -86,6 +95,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
         <span class="tag-pos tag-pos--amber">CẬP NHẬT KHO</span>
       </div>
       <form class="pos-admin-form" @submit.prevent="apply" :aria-busy="applying">
+        <PosError :message="formError" tone="coral" />
         <label class="pos-admin-field">
           <span>Sản phẩm</span>
           <select v-model="id" required :disabled="applying">
@@ -101,10 +111,10 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
         </label>
         <label class="pos-admin-field pos-admin-field--wide">
           <span>Lý do điều chỉnh</span>
-          <input v-model="reason" required placeholder="Ví dụ: Nhập hàng từ nhà cung cấp" :disabled="applying" />
+          <input v-model="reason" required maxlength="500" placeholder="Ví dụ: Nhập hàng từ nhà cung cấp" :disabled="applying" />
         </label>
         <div class="pos-admin-form-actions">
-          <button class="pos-btn pos-btn--neon" type="submit" :disabled="applying">{{ applying ? "Đang cập nhật…" : "Cập nhật tồn kho" }}</button>
+          <PosButton type="submit" tone="neon" :loading="applying">Cập nhật tồn kho</PosButton>
           <p v-if="message" class="pos-inline-status" role="status">{{ message }}</p>
         </div>
       </form>
@@ -154,9 +164,9 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
           <h2>[LICH_SU_NHAP_XUAT]</h2>
           <p>100 giao dịch gần nhất được ghi nhận trên hệ thống</p>
         </div>
-        <button class="pos-btn" type="button" @click="history" :disabled="historyBusy || applying">
+        <PosButton type="button" :disabled="historyBusy || applying" @click="history">
           {{ historyBusy ? 'Đang tải…' : 'Làm mới' }}
-        </button>
+        </PosButton>
       </div>
       <div class="pos-table-wrap">
         <table class="pos-table">
