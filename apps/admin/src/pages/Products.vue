@@ -417,7 +417,9 @@ function onCsvFile(event:Event){
    const seen=new Set<string>();
    csvPreview.value=lines.slice(1).map((line,i)=>({line,i})).filter(({line})=>parseCsvLine(line)[0]?.trim()!=='__EXAMPLE__').map(({line,i})=>{
     const v=parseCsvLine(line),get=(k:keyof typeof idx)=>idx[k]>=0?(v[idx[k]]??''):'';
-    const id=get('id'),name=get('name'),categoryInput=get('category'),price=Number(get('price')),costPrice=idx.costPrice>=0&&get('costPrice')!==''?Number(get('costPrice')):existing?.costPrice??0,target=get('target')===''?10:Number(get('target'));
+    const id=get('id'),name=get('name'),categoryInput=get('category'),price=Number(get('price')),target=get('target')===''?10:Number(get('target'));
+    const existing=catalog.products.find(p=>p.id===id);
+    const costPrice=idx.costPrice>=0&&get('costPrice')!==''?Number(get('costPrice')):existing?.costPrice??0;
     const categoryRecord=catalog.categories.find(c=>c.id===categoryInput||normalizeName(c.name)===normalizeName(categoryInput));
     const category=categoryRecord?.id??categoryInput;
     const errors:string[]=[],warnings:string[]=[];
@@ -426,7 +428,6 @@ function onCsvFile(event:Event){
     if(idx.costPrice>=0&&get('costPrice')!==''&&(!Number.isSafeInteger(costPrice)||costPrice<0))errors.push('Giá vốn không hợp lệ');\n    if(!Number.isSafeInteger(target)||target<1)errors.push('Định mức tồn không hợp lệ');
     if(!categoryRecord)errors.push('Danh mục không tồn tại. Hãy chọn danh mục từ file mẫu mới nhất');
     if(seen.has(id))errors.push('SKU bị lặp trong file');seen.add(id);
-    const existing=catalog.products.find(p=>p.id===id);
     const sameName=catalog.products.find(p=>normalizeName(p.name)===normalizeName(name)&&p.id!==id);
     if(sameName)warnings.push('Tên trùng sản phẩm '+sameName.id);
     const product:AdminProduct={...existing,id,name,category,price,costPrice,stock:existing?.stock??0,target,selling:existing?.selling??true,sku:id,active:existing?.active??true,unit:idx.unit>=0?get('unit'):existing?.unit,brand:idx.brand>=0?get('brand'):existing?.brand,origin:idx.origin>=0?get('origin'):existing?.origin,desc:idx.desc>=0?get('desc'):existing?.desc};
@@ -956,9 +957,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
           </div>
           <div class="detail-meta-row">
             <span>Danh mục</span><b>{{ rightPanelProduct.category }}</b>
-          </div>
-          <div class="detail-meta-row">
-            <span>Giá vốn bình quân</span><b class="mono">{{ rightPanelProduct.costKnown ? formatVnd(rightPanelProduct.costPrice ?? 0) : "Chưa xác định" }}</b>
           </div>
           <div class="detail-meta-row">
             <span>Giá vốn bình quân</span><b class="mono">{{ rightPanelProduct.costKnown ? formatVnd(rightPanelProduct.costPrice ?? 0) : "Chưa xác định" }}</b>
