@@ -409,19 +409,21 @@ const pagedCombos = computed(() => {
 });
 
 async function togglePromoStatus(code: string) {
-  const current = promoList.value.find((item) => item.code === code);
+  // Use the persisted API record: promoList formats dates for display and must
+  // never be used as the source of values for a write operation.
+  const current = catalog.promotions.find((item) => item.code === code);
   if (!current) return;
   try {
     await catalog.updatePromotion(code, {
-      kind: current.tag === "PERCENT" ? "percent" : current.tag === "FIXED" ? "fixed" : "shipping",
-      value: current.tag === "PERCENT" ? current.discountPct : current.maxDiscount,
-      minimum: current.minOrder,
-      active: current.status !== "active",
-      startsAt: current.startDate || null,
-      endsAt: current.endDate || null,
+      kind: current.kind,
+      value: current.value,
+      minimum: current.minimum,
+      active: !current.active,
+      startsAt: current.startsAt,
+      endsAt: current.endsAt,
     });
     await catalog.loadPromotions();
-    showToast(`${code} → ${current.status === "active" ? "TẠM DỪNG" : "ĐANG CHẠY"}`, "neon");
+    showToast(`${code} → ${current.active ? "TẠM DỪNG" : "ĐANG CHẠY"}`, "neon");
   } catch {
     showToast("Không cập nhật được khuyến mãi", "coral");
   }
