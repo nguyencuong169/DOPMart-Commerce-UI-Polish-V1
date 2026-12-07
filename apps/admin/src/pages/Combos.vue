@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import PosModalSheet from '../components/common/PosModalSheet.vue';
+import {useConfirmDialog} from '../composables/useConfirmDialog';
+const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
+
 import { inPeriod, type PeriodKey } from '../composables/periodFilter';
 import { ref, computed, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
 import { provideHeaderActions } from '../composables/useHeaderActions';
@@ -193,9 +197,9 @@ async function toggleCombo(c: Combo) {
 }
 
 async function removeCombo(c: Combo) {
-  if (!confirm(`Xoá combo ${c.code}?`)) return;
-  await s.removeCombo(c.id);
-  showToast('Đã xoá combo', 'neon');
+  if (saving.value || !await askConfirm('Xác nhận xóa combo', `Xóa combo ${c.code} khỏi danh sách?`) || saving.value) return;
+  saving.value=true;
+  try { await s.removeCombo(c.id); showToast('Đã xoá combo', 'neon'); } catch { showToast('Không thể xóa combo. Vui lòng thử lại.', 'coral'); } finally { saving.value=false; }
 }
 
 onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)openDetail(emptyCombo);});
@@ -439,6 +443,7 @@ onUnmounted(clearHeaderActions);
       </template>
     </PosRightPanel>
   </div>
+<Teleport to="body"><PosModalSheet :is-open="confirmOpen" :title="confirmTitle" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)"><template #body><p class="pos-confirm-desc">{{confirmMessage}}</p></template></PosModalSheet></Teleport>
 </template>
 
 <style scoped>
