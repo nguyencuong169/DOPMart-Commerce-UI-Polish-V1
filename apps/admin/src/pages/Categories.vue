@@ -24,6 +24,10 @@ async function refreshCategories() {
   finally { busy.value = false; }
 }
 onMounted(refreshCategories);
+function isMissingCategoryError(e: unknown) {
+  const message = e instanceof Error ? e.message : String(e ?? '');
+  return /\b404\b|not found|không tồn tại/i.test(message);
+}
 async function save() {
   if (busy.value) return;
   busy.value = true;
@@ -43,7 +47,13 @@ async function save() {
     resetForm();
     error.value = '';
   } catch (e) {
-    error.value = 'Lưu danh mục thất bại. Kiểm tra mã và tên, sau đó thử lại.';
+    if (editing.value && isMissingCategoryError(e)) {
+      resetForm();
+      try { await s.load(); } catch { /* Keep the missing-category message visible. */ }
+      error.value = 'Danh mục không tồn tại';
+    } else {
+      error.value = 'Lưu danh mục thất bại. Kiểm tra mã và tên, sau đó thử lại.';
+    }
   } finally {
     busy.value = false;
   }
@@ -61,9 +71,16 @@ async function remove(key: string) {
   error.value = '';
   try {
     await adminRequest('/categories/' + encodeURIComponent(key), 'DELETE');
+    if (editing.value && id.value === key) resetForm();
     await s.load();
   } catch (e) {
-    error.value = `Xóa danh mục "${key}" thất bại. Thử lại hoặc liên hệ quản trị viên.`;
+    if (isMissingCategoryError(e)) {
+      if (editing.value && id.value === key) resetForm();
+      try { await s.load(); } catch { /* Keep the missing-category message visible. */ }
+      error.value = 'Danh mục không tồn tại';
+    } else {
+      error.value = `Xóa danh mục "${key}" thất bại. Thử lại hoặc liên hệ quản trị viên.`;
+    }
   } finally {
     busy.value = false;
   }
