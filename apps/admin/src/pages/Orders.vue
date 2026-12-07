@@ -158,6 +158,8 @@ function approveAllPending() {
 onMounted(load);
 </script>
 <template>
+  <div class="pos-orders-page">
+
   <PosSkeleton v-if="busy" :lines="3" :blocks="2" />
   <PosError v-if="error && !busy" :message="error" tone="coral" />
 
@@ -507,6 +509,7 @@ onMounted(load);
   </div>
 
   <div class="pos-toast" id="posToast">POS_ORDERS_READY</div>
+  </div>
 </template>
 
 <style scoped>
@@ -1009,7 +1012,7 @@ onMounted(load);
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 260px;
-  max-height: min(62vh, 680px);
+  max-height: none;
   overflow: hidden;
   margin: 0;
 }
@@ -1029,7 +1032,30 @@ onMounted(load);
   overscroll-behavior: contain;
 }
 @media (max-width: 860px) {
-  .receipt-ticket--full-height { max-height: 58vh; min-height: 220px; }
+  .receipt-ticket--full-height { max-height: none; min-height: 220px; }
   .mobile-cards-list { max-height: 100%; }
+}
+
+/* Keep order KPIs and filters fixed while the order list uses remaining height. */
+.pos-orders-page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.pos-orders-page #ordersSection {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+.pos-orders-page #ordersSection > .pos-table-wrap,
+.pos-orders-page #ordersSection > .mobile-cards-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 </style>
