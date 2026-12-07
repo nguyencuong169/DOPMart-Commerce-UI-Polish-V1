@@ -1269,13 +1269,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
   margin-left: auto;
 }
 .product-filter-actions .act-btn { white-space: nowrap; }
-.product-import-btn {
-  background: var(--surface-pill);
-  border: 1.5px dashed var(--line-bright);
-  color: var(--text-ink);
-}
-.product-import-btn:hover { border-color: var(--neon); color: var(--neon); }
-.product-add-btn { border-color: var(--neon); }
 .pagination-summary {
   display: flex;
   align-items: center;
@@ -2170,7 +2163,7 @@ tbody tr:hover td {
 .pos-form-grid{grid-template-columns:minmax(0,1fr)}
 .pos-form-grid .pos-input{min-height:44px;font-size:16px}
 .m-prod-card,.m-prod-top,.prod-cell,.prod-name{min-width:0;overflow-wrap:anywhere}
-.m-prod-top{flex-wrap:wrap}.m-prod-foot .act-btn{min-height:44px}
+.m-prod-top{flex-wrap:wrap}
 .filter-toolbar,.select-group,.chip-group,.pagination-bar{min-width:0;max-width:100%;flex-wrap:wrap}
 .upload-box{flex-wrap:wrap}.rp-head h2{min-width:0;overflow-wrap:anywhere}
 }
