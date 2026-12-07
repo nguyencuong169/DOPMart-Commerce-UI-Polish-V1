@@ -31,15 +31,16 @@ const searchQuery = ref('');
 const panelOpen = ref(false);
 const selectedCombo = ref<Combo | null>(null);
 const saving=ref(false), formError=ref('');
-const form=ref({code:'',name:'',comboPrice:0,quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[] as {productId:string;qty:number}[]});
+const form=ref({code:'',name:'',comboPrice:0,quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[] as {productId:string;qty:number;discountPct:number}[]});
 const eligible=computed(()=>s.products.filter(p=>p.active&&p.category!=='combo'));
 const retail=computed(()=>form.value.items.reduce((n,i)=>n+(eligible.value.find(p=>p.id===i.productId)?.price??0)*i.qty,0));
-const valid=computed(()=>!!form.value.code.trim()&&!!form.value.name.trim()&&Number.isSafeInteger(form.value.comboPrice)&&form.value.comboPrice>0&&Number.isSafeInteger(form.value.quantityLimit)&&form.value.quantityLimit>=0&&(!form.value.startDate||!form.value.endDate||form.value.startDate<=form.value.endDate)&&(!form.value.dailyHours||/^([01]\d|2[0-3]):[0-5]\d\s*[-–]\s*([01]\d|2[0-3]):[0-5]\d$/.test(form.value.dailyHours))&&form.value.items.length>=2&&new Set(form.value.items.map(i=>i.productId)).size===form.value.items.length&&form.value.items.every(i=>eligible.value.some(p=>p.id===i.productId)&&Number.isSafeInteger(i.qty)&&i.qty>=1&&i.qty<=99));
-function addComponent(){const p=eligible.value.find(p=>!form.value.items.some(i=>i.productId===p.id));if(p)form.value.items.push({productId:p.id,qty:1});}
+const comboTotal=computed(()=>form.value.items.reduce((n,i)=>{const p=eligible.value.find(p=>p.id===i.productId);return n+Math.round((p?.price??0)*i.qty*(100-i.discountPct)/100);},0));
+const valid=computed(()=>!!form.value.code.trim()&&!!form.value.name.trim()&&Number.isSafeInteger(comboTotal.value)&&comboTotal.value>0&&Number.isSafeInteger(form.value.quantityLimit)&&form.value.quantityLimit>=0&&(!form.value.startDate||!form.value.endDate||form.value.startDate<=form.value.endDate)&&(!form.value.dailyHours||/^([01]\d|2[0-3]):[0-5]\d\s*[-–]\s*([01]\d|2[0-3]):[0-5]\d$/.test(form.value.dailyHours))&&form.value.items.length>=2&&new Set(form.value.items.map(i=>i.productId)).size===form.value.items.length&&form.value.items.every(i=>eligible.value.some(p=>p.id===i.productId)&&Number.isSafeInteger(i.qty)&&i.qty>=1&&i.qty<=99&&Number.isInteger(i.discountPct)&&i.discountPct>=0&&i.discountPct<=100));
+function addComponent(){const p=eligible.value.find(p=>!form.value.items.some(i=>i.productId===p.id));if(p)form.value.items.push({productId:p.id,qty:1,discountPct:0});}
 async function createCombo(){
  if(!valid.value||saving.value)return;
  saving.value=true;formError.value='';
- try{await s.saveCombo({...form.value,code:form.value.code.trim().toUpperCase(),name:form.value.name.trim(),startDate:form.value.startDate?form.value.startDate+'T00:00:00+07:00':undefined,endDate:form.value.endDate?form.value.endDate+'T23:59:59+07:00':undefined,dailyHours:form.value.dailyHours||undefined,status:'active'});closePanel();showToast('Đã tạo combo','neon');}
+ try{await s.saveCombo({...form.value,comboPrice:comboTotal.value,code:form.value.code.trim().toUpperCase(),name:form.value.name.trim(),startDate:form.value.startDate?form.value.startDate+'T00:00:00+07:00':undefined,endDate:form.value.endDate?form.value.endDate+'T23:59:59+07:00':undefined,dailyHours:form.value.dailyHours||undefined,status:'active'});closePanel();showToast('Đã tạo combo','neon');}
  catch(e){formError.value=String(e);showToast('Không lưu được combo','coral');}
  finally{saving.value=false;}
 }
@@ -102,7 +103,7 @@ function formatTimeRange(c: Combo): string {
 
 function openDetail(c: Combo | null) {
   selectedCombo.value = c ?? emptyCombo;
-  if(!selectedCombo.value.id){form.value={code:'',name:'',comboPrice:0,quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[]};formError.value='';addComponent();addComponent();}
+  if(!selectedCombo.value.id){form.value={code:'',name:'',quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[]};formError.value='';addComponent();addComponent();}
   panelOpen.value = true;
 }
 
@@ -270,7 +271,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
         <form v-if="selectedCombo&&!selectedCombo.id" id="combo-create-form" class="combo-create-form" @submit.prevent="createCombo">
           <label>Mã combo<input v-model="form.code" required maxlength="80" class="pos-input" /></label>
           <label>Tên combo<input v-model="form.name" required maxlength="200" class="pos-input" /></label>
-          <label>Giá bán (đ)<input v-model.number="form.comboPrice" required type="number" min="1" max="2000000000" class="pos-input" /></label>
+          <div class="pos-modal-kv"><span>Giá combo sau giảm</span><b class="mono">{{ money(comboTotal) }}</b></div>
           <label>Giới hạn suất (0 = không giới hạn)<input v-model.number="form.quantityLimit" required type="number" min="0" class="pos-input" /></label>
           <label>Bắt đầu (không bắt buộc)<input v-model="form.startDate" type="date" class="pos-input" /></label>
           <label>Kết thúc (không bắt buộc)<input v-model="form.endDate" type="date" class="pos-input" /></label>
@@ -281,10 +282,11 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
               <option v-for="p in eligible" :key="p.id" :value="p.id" :disabled="form.items.some((i,j)=>j!==idx&&i.productId===p.id)">{{p.name}}</option>
             </select>
             <input v-model.number="item.qty" type="number" min="1" max="99" class="pos-input" :aria-label="'Số lượng '+(idx+1)" />
+            <label class="combo-discount-field">Giảm %<input v-model.number="item.discountPct" type="number" min="0" max="100" class="pos-input" :aria-label="'Phần trăm giảm '+(idx+1)" /></label>
             <button type="button" class="act-btn" :aria-label="'Xóa dòng '+(idx+1)" @click="form.items.splice(idx,1)">×</button>
           </div>
           <button type="button" class="act-btn" :disabled="form.items.length>=eligible.length" @click="addComponent">+ Thêm sản phẩm</button>
-          <p>Giá lẻ: <b>{{money(retail)}}</b> · Tiết kiệm: <b>{{money(Math.max(0,retail-form.comboPrice))}}</b></p>
+          <p>Giá lẻ: <b>{{money(retail)}}</b> · Giá combo: <b>{{money(comboTotal)}}</b> · Tiết kiệm: <b>{{money(retail-comboTotal)}}</b></p>
           <p v-if="formError" role="alert">{{formError}}</p>
         </form>
         <div v-else-if="selectedCombo" class="pos-panel-body-inner">
@@ -335,7 +337,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
 </template>
 
 <style scoped>
-.combo-create-form{display:grid;gap:12px;padding:12px;min-width:0}.combo-create-form label{display:grid;gap:4px}.combo-create-row{display:grid;grid-template-columns:minmax(0,1fr) 64px auto;gap:6px;align-items:center}.combo-create-form .pos-input{width:100%;min-width:0;box-sizing:border-box}
+.combo-create-form{display:grid;gap:12px;padding:12px;min-width:0}.combo-create-form label{display:grid;gap:4px}.combo-create-row{display:grid;grid-template-columns:minmax(0,1fr) 58px 94px auto;gap:6px;align-items:center}.combo-discount-field{display:grid;gap:3px;font-size:11px;color:var(--text-sub)}.combo-create-form .pos-input{width:100%;min-width:0;box-sizing:border-box}
 
 .pos-workspace {
   width: 100%;
