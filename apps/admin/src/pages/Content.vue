@@ -90,8 +90,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
         <input v-model.number="draft.sortOrder" type="number" min="0" max="100000" required />
       </label>
       <label><input type="checkbox" v-model="draft.active" /> Hiển thị</label>
-      <button class="primary" :disabled="busy">Lưu</button>
-      <button type="button" @click="draft = null">Hủy</button>
+      <button type="submit" class="pos-btn pos-btn--primary" :disabled="busy">Lưu</button>
+      <button type="button" class="pos-btn pos-btn--ghost" :disabled="busy" @click="draft = null">Hủy</button>
     </form>
   </section>
   <section v-if="!busy && !error" class="panel table-wrap">
@@ -111,7 +111,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
           <td>{{ b.image }}</td>
           <td>{{ b.sortOrder }}</td>
           <td>{{ b.active ? 'Hiện' : 'Ẩn' }}</td>
-          <td><button @click="edit(b)">Sửa</button></td>
+          <td><button type="button" class="act-btn" @click="edit(b)">Sửa</button></td>
         </tr>
         <tr v-if="!rows.length">
           <td colspan="5">Chưa có banner</td>
