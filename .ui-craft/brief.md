@@ -106,3 +106,9 @@ Before marking work complete:
 - Row actions may use boolean or row-derived `disabled` / `loading` states. Keep action visibility (`condition`) separate from permission/availability (`disabled`).
 - `PosRightDrawer` is a detail/edit panel, not a confirmation-dialog substitute. Its footer follows the shared neutral cancel + tone-matched confirm pattern; while busy, close/cancel/confirm controls are disabled. Clicking inside the panel must not dismiss it; Escape/backdrop close without confirming, and keyboard focus stays within the panel and returns to the trigger.
 - Destructive or irreversible decisions still use `useConfirmDialog` + `PosModalSheet`; do not promote drawer footer buttons into a second confirmation pattern.
+
+### Admin overlay and action consistency audit (2026-12-07)
+- `PosRightPanel`, `PosRightDrawer` and `PosModalSheet` are modal interaction surfaces: provide a visible-heading accessible name, `aria-modal`, Escape/backdrop dismissal where appropriate, focus containment, and focus restoration. Use `PosRightPanel` for the established page detail/edit panels; use `PosModalSheet` for short confirmations and focused forms. Do not create one-off overlay behavior in pages.
+- `PosRightPanel` footer actions must follow the same hierarchy as modal footers: neutral/ghost for close or cancel, semantic primary/tone action for commit. Keep the footer wrapping on narrow screens and the body independently scrollable.
+- Action tone `ghost` is supported by both shared button families; it must remain visually neutral rather than inheriting primary styling. Keep `primary/neon`, `amber`, `coral/danger`, and `sky` semantics consistent.
+- Do not ship visible action controls with empty handlers. If an action is not implemented, remove it or clearly present it as unavailable; never label a no-op control as a working action.
