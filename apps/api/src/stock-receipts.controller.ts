@@ -6,7 +6,7 @@ const roles=['SUPER_ADMIN','STORE_MANAGER','WAREHOUSE_STAFF'];
 function text(v:unknown,max=200){if(typeof v!=='string'||!v.trim()||v.trim().length>max)throw new BadRequestException('Invalid text');return v.trim();}
 function int(v:unknown,min=0,max=2147483647){if(typeof v!=='number'||!Number.isSafeInteger(v)||v<min||v>max)throw new BadRequestException('Invalid number');return v;}
 
-@Controller('admin/inventory/receipts') @UseGuards(StaffGuard) @RequireRoles(...roles)
+@Controller('inventory/receipts') @UseGuards(StaffGuard) @RequireRoles(...roles)
 export class StockReceiptsController {
  constructor(private db:PrismaService){}
  @Get() list(){return this.db.stockReceipt.findMany({include:{items:{include:{product:{select:{id:true,name:true,unit:true}}}}},orderBy:{createdAt:'desc'},take:100});}
