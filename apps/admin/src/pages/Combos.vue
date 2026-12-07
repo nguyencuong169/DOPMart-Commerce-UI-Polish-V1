@@ -47,9 +47,24 @@ const eligible=computed(()=>s.products.filter(p=>p.active&&p.category!=='combo')
 const retail=computed(()=>form.value.items.reduce((n,i)=>n+(eligible.value.find(p=>p.id===i.productId)?.price??0)*i.qty,0));
 const comboTotal=computed(()=>form.value.items.reduce((n,i)=>{const p=eligible.value.find(p=>p.id===i.productId);return n+Math.round((p?.price??0)*i.qty*(100-i.discountPct)/100);},0));
 const valid=computed(()=>!!form.value.code.trim()&&!!form.value.name.trim()&&Number.isSafeInteger(comboTotal.value)&&comboTotal.value>0&&Number.isSafeInteger(form.value.quantityLimit)&&form.value.quantityLimit>=0&&(!form.value.startDate||!form.value.endDate||form.value.startDate<=form.value.endDate)&&(!form.value.dailyHours||/^([01]\d|2[0-3]):[0-5]\d\s*[-–]\s*([01]\d|2[0-3]):[0-5]\d$/.test(form.value.dailyHours))&&form.value.items.length>=2&&new Set(form.value.items.map(i=>i.productId)).size===form.value.items.length&&form.value.items.every(i=>eligible.value.some(p=>p.id===i.productId)&&Number.isSafeInteger(i.qty)&&i.qty>=1&&i.qty<=99&&Number.isInteger(i.discountPct)&&i.discountPct>=0&&i.discountPct<=100));
+const stockRows=computed(()=>form.value.items.map(i=>{const p=eligible.value.find(p=>p.id===i.productId);return {name:p?.name??'Sản phẩm chưa chọn',stock:p?.stock??0,qty:i.qty,sets:p&&Number.isSafeInteger(i.qty)&&i.qty>0?Math.max(0,Math.floor(p.stock/i.qty)):0};}));
+const stockSets=computed(()=>stockRows.value.length>=2?Math.min(...stockRows.value.map(i=>i.sets)):0);
+const availablePreview=computed(()=>Math.min(stockSets.value,form.value.quantityLimit>0?Math.max(0,form.value.quantityLimit-(editing.value?selectedCombo.value?.quantitySold??0:0)):Infinity));
+const validationMessage=computed(()=>{
+ if(s.error)return 'Không tải được tồn kho thực tế. Hãy làm mới trước khi lưu.';
+ if(!form.value.code.trim()||!form.value.name.trim())return 'Nhập mã và tên Combo.';
+ if(!editing.value&&combos.value.some(c=>c.code.toUpperCase()===form.value.code.trim().toUpperCase()))return 'Mã Combo đã tồn tại.';
+ if(!valid.value)return 'Kiểm tra ít nhất 2 sản phẩm khác nhau, số lượng 1–99, giảm giá 0–100%, giá bán dương và lịch áp dụng hợp lệ.';
+ if(form.value.endDate&&new Date(form.value.endDate+'T23:59:59+07:00')<new Date())return 'Ngày kết thúc đã qua. Hãy chọn lại thời gian bán.';
+ return '';
+});
+const stockWarning=computed(()=>stockRows.value.filter(i=>i.sets===0).map(i=>i.name+': tồn '+i.stock+', cần '+i.qty+' mỗi gói').join('; '));
+const scheduleWarning=computed(()=>{const f=form.value,now=new Date();if(f.startDate&&new Date(f.startDate+'T00:00:00+07:00')>now)return 'Combo chưa đến ngày mở bán.';if(f.dailyHours&&/^([01]\d|2[0-3]):[0-5]\d\s*[-–]\s*([01]\d|2[0-3]):[0-5]\d$/.test(f.dailyHours)){const [a,b]=f.dailyHours.split(/\s*[-–]\s*/).map(t=>{const [h,m]=t.split(':').map(Number);return h*60+m;});const d=new Date(now.getTime()+7*3600000),m=d.getUTCHours()*60+d.getUTCMinutes();if(!(a<=b?m>=a&&m<=b:m>=a||m<=b))return 'Hiện ngoài khung giờ mở bán.';}return '';});
 function addComponent(){const p=eligible.value.find(p=>!form.value.items.some(i=>i.productId===p.id));if(p)form.value.items.push({productId:p.id,qty:1,discountPct:0});}
 async function saveComboForm(){
- if(!valid.value||saving.value||confirmOpen.value)return;
+ if(validationMessage.value||saving.value||confirmOpen.value)return;
+ if(availablePreview.value===0||scheduleWarning.value){if(!await askConfirm('Combo chưa thể bán ngay', (stockWarning.value||scheduleWarning.value||'Đã hết giới hạn suất')+'. Bạn vẫn muốn lưu cấu hình?', 'amber'))return;}
+ if(saving.value||validationMessage.value)return;
  saving.value=true;formError.value='';
  const payload={...form.value,comboPrice:comboTotal.value,code:form.value.code.trim().toUpperCase(),name:form.value.name.trim(),desc:form.value.desc.trim(),startDate:form.value.startDate?form.value.startDate+'T00:00:00+07:00':'',endDate:form.value.endDate?form.value.endDate+'T23:59:59+07:00':'',dailyHours:form.value.dailyHours.trim()};
  try{
@@ -57,8 +72,8 @@ async function saveComboForm(){
      await s.updateCombo(selectedCombo.value.id,{name:payload.name,desc:payload.desc,comboPrice:payload.comboPrice,quantityLimit:payload.quantityLimit,startDate:payload.startDate,endDate:payload.endDate,dailyHours:payload.dailyHours,items:payload.items});
      showToast('Đã cập nhật combo','neon');
    }else{
-     await s.saveCombo({...payload,startDate:payload.startDate||undefined,endDate:payload.endDate||undefined,dailyHours:payload.dailyHours||undefined,status:'active'});
-     showToast('Đã tạo combo','neon');
+     const saved=await s.saveCombo({...payload,startDate:payload.startDate||undefined,endDate:payload.endDate||undefined,dailyHours:payload.dailyHours||undefined,status:'active'});
+     showToast(saved.availableSets>0?'Đã tạo combo · '+saved.availableSets+' suất khả dụng':'Đã lưu combo nhưng chưa thể bán: '+comboStatusLabel(saved),saved.availableSets>0?'neon':'amber');
    }
    closePanel();
  }catch(e){formError.value=String(e);showToast('Không lưu được combo','coral');}
@@ -358,7 +373,7 @@ onUnmounted(clearHeaderActions);
                 <label class="combo-form-field combo-form-product">Sản phẩm {{idx+1}}
                   <select v-model="item.productId" class="pos-input" :aria-label="'Sản phẩm '+(idx+1)">
                     <option value="" disabled>Chọn sản phẩm</option>
-                    <option v-for="p in eligible" :key="p.id" :value="p.id" :disabled="form.items.some((i,j)=>j!==idx&&i.productId===p.id)">{{p.name}}</option>
+                    <option v-for="p in eligible" :key="p.id" :value="p.id" :disabled="form.items.some((i,j)=>j!==idx&&i.productId===p.id)">{{p.name}} · tồn {{p.stock}}</option>
                   </select>
                 </label>
                 <label class="combo-form-field combo-form-qty">Số lượng
@@ -371,6 +386,7 @@ onUnmounted(clearHeaderActions);
               </div>
             </div>
             <button type="button" class="combo-add-item" :disabled="form.items.length>=eligible.length" @click="addComponent">+ Thêm sản phẩm thành phần</button>
+            <div aria-live="polite"><PosAlertBar :message="stockWarning ? 'Thiếu tồn kho: '+stockWarning+' — nhập kho hoặc giảm số lượng mỗi gói.' : 'Tồn kho dự kiến: '+stockSets+' suất'" :tone="stockWarning?'coral':'neon'" /></div>
             <div class="combo-price-summary">
               <div><span>Giá bán lẻ</span><b>{{money(retail)}}</b></div>
               <div><span>Giá Combo sau giảm</span><b class="combo-price-total">{{money(comboTotal)}}</b></div>
@@ -399,6 +415,7 @@ onUnmounted(clearHeaderActions);
               </label>
             </div>
           </section>
+          <div aria-live="polite"><PosAlertBar v-if="validationMessage" :message="validationMessage" tone="coral" /><PosAlertBar v-else :message="'Suất dự kiến: '+availablePreview+(scheduleWarning?' · '+scheduleWarning:availablePreview===0?' · Chưa thể bán ngay':'')" :tone="availablePreview===0||scheduleWarning?'amber':'neon'" /></div>
           <p v-if="formError" class="combo-form-error" role="alert">{{formError}}</p>
         </form>        <div v-else-if="selectedCombo" class="pos-panel-body-inner">
           <div class="pos-modal-kv">
@@ -441,7 +458,7 @@ onUnmounted(clearHeaderActions);
       </template>
       <template #foot>
         <button type="button" class="pos-btn" @click="closePanel">Đóng</button>
-        <button v-if="selectedCombo&&(!selectedCombo.id||editing)" type="submit" form="combo-create-form" class="pos-btn pos-btn--neon" :disabled="!valid||saving">{{saving?'Đang lưu…':editing?'Lưu thay đổi':'Lưu & mở bán'}}</button>
+        <button v-if="selectedCombo&&(!selectedCombo.id||editing)" type="submit" form="combo-create-form" class="pos-btn pos-btn--neon" :disabled="!!validationMessage||saving||confirmOpen">{{saving?'Đang lưu…':editing?'Lưu thay đổi':availablePreview===0||scheduleWarning?'Lưu cấu hình':'Lưu & mở bán'}}</button>
         <button v-if="selectedCombo?.id&&!editing" type="button" class="pos-btn pos-btn--neon" @click="openEdit(selectedCombo)">Sửa Combo</button>
       </template>
     </PosRightPanel>
