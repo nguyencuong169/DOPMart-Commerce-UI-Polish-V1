@@ -2,13 +2,14 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";
 import { ArrowLeft, Check, Clock3, Copy, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
+import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import * as customer from "../services/customer";
 import { products, loadProducts } from "../stores/catalog";
 import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
 
-type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;artType:string;active:boolean;inventory?:{quantity:number}} };
+type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;artType:string;unit:string;imageData?:string|null;active:boolean;inventory?:{quantity:number}} };
 type GroupMember = { id:string; customerId:string; isMe?:boolean; customer:{id:string;name:string}; items:GroupItem[] };
 type Group = { id:string; inviteCode:string; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null };
 type Quote = {subtotal:number;shippingFee:number;discount:number;total:number};
@@ -23,6 +24,7 @@ const remaining=computed(()=>Math.max(0,new Date(group.value?.expiresAt||0).getT
 const remainingLabel=computed(()=>{const seconds=Math.ceil(remaining.value/1000);return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");});
 const isOpen=computed(()=>group.value?.status==="OPEN"&&remaining.value>0);
 const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
+const selectedArtwork=computed(()=>products.find(p=>p.id===selectedProduct.value));
 const myItems=computed(()=>myMember.value?.items||[]);
 const eligibleProducts=computed(()=>products.filter(p=>(p.inventory?.quantity??0)>0));
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
@@ -127,6 +129,7 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
           <section class="purchase-panel group-order-panel" v-if="isOpen">
             <div class="purchase-panel-heading"><h2><Plus :size="19"/> Thêm sản phẩm của bạn</h2><p>Nhóm sẽ khóa khi chủ nhóm chốt hoặc hết thời hạn.</p></div>
             <div class="group-order-add-row">
+              <div v-if="selectedArtwork" class="group-order-photo"><ProductArtworkImage :product="selectedArtwork"/></div>
               <select v-model="selectedProduct" class="checkout-select"><option value="">Chọn sản phẩm</option><option v-for="p in eligibleProducts" :key="p.id" :value="p.id">{{ p.name }} · {{ formatMoney(p.price) }}</option></select>
               <button class="purchase-btn purchase-btn-primary" :disabled="busy||!selectedProduct" @click="addSelected"><Plus :size="17"/> Thêm món</button>
             </div>
@@ -134,11 +137,11 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
           <section class="purchase-panel group-order-panel">
             <div class="purchase-panel-heading"><h2><UsersRound :size="20"/> Thành viên và sản phẩm</h2><p>{{ group.members?.length||0 }} thành viên · {{ groupQuantity }} sản phẩm</p></div>
             <div v-for="member in group.members" :key="member.id" class="group-order-member">
-              <div class="group-order-member-head"><strong>{{ member.customer.name }} <span v-if="member.customerId===group.ownerId">(Chủ nhóm)</span></strong><small>{{ formatMoney(member.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0)) }}</small></div>
+              <div class="group-order-member-head"><div class="group-member-identity"><span class="group-member-avatar" aria-hidden="true">{{ member.customer.name.slice(0,1).toUpperCase() }}</span><strong>{{ member.customer.name }} <span v-if="member.customerId===group.ownerId" class="group-role">Chủ nhóm</span><span v-if="member.isMe" class="group-role group-role-me">Bạn</span></strong></div><small>{{ formatMoney(member.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0)) }}</small></div>
               <div v-if="member.items.length" class="group-order-lines">
                 <div v-for="item in member.items" :key="item.id" class="group-order-line">
-                  <span>{{ item.product.name }} <small>× {{ item.quantity }}</small></span>
-                  <div><strong>{{ formatMoney(item.quantity*item.product.price) }}</strong><template v-if="group.status==='OPEN'&&member.customerId===customerId"><button @click="setQuantity(item.productId,item.quantity-1)" :disabled="busy">−</button><button @click="setQuantity(item.productId,item.quantity+1)" :disabled="busy">+</button></template></div>
+                  <div class="group-item-identity"><div class="group-order-photo"><ProductArtworkImage :product="item.product"/></div><div class="group-item-copy"><strong>{{ item.product.name }}</strong><small>{{ formatMoney(item.product.price) }} · SL {{ item.quantity }}</small></div></div>
+                  <div><strong>{{ formatMoney(item.quantity*item.product.price) }}</strong><template v-if="isOpen&&member.isMe"><button type="button" :aria-label="'Giảm số lượng '+item.product.name" @click="setQuantity(item.productId,item.quantity-1)" :disabled="busy">−</button><button type="button" :aria-label="'Tăng số lượng '+item.product.name" @click="setQuantity(item.productId,item.quantity+1)" :disabled="busy">+</button></template></div>
                 </div>
               </div>
               <p v-else class="purchase-note">Chưa chọn sản phẩm.</p>
@@ -168,4 +171,31 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
 
 <style scoped>
 .group-order-page{padding-bottom:48px}.group-order-heading{padding:24px 0 18px}.group-order-heading h1{margin:14px 0 6px;font-size:clamp(26px,4vw,36px);font-weight:850;color:var(--ink,#20242b)}.group-order-heading p{margin:0;color:var(--muted,#687080)}.group-order-kicker{display:flex;align-items:center;gap:7px;margin-top:18px;color:var(--brand,#e94343);font-size:12px;font-weight:800;letter-spacing:.08em}.group-order-panel,.group-order-status,.group-order-join{padding:20px;margin-bottom:14px}.group-order-status{display:flex;justify-content:space-between;align-items:center;gap:16px}.group-order-state{display:inline-flex;padding:6px 10px;border-radius:999px;background:#edf5ef;color:#267343;font-size:12px;font-weight:800}.group-order-state[data-status="LOCKED"]{background:#fff4df;color:#98620b}.group-order-state[data-status="ORDERED"]{background:#e9f2ff;color:#245da7}.group-order-state[data-status="EXPIRED"]{background:#f1f1f1;color:#777}.group-order-status p{display:flex;align-items:center;gap:7px;margin:8px 0 0;color:var(--muted,#687080)}.group-order-actions{display:flex;flex-wrap:wrap;gap:8px}.group-order-add-row{display:flex;gap:10px}.group-order-add-row select{flex:1;min-width:0}.group-order-member{padding:14px 0;border-top:1px solid var(--line,#e8e8e8)}.group-order-member-head,.group-order-line,.group-order-total{display:flex;justify-content:space-between;align-items:center;gap:12px}.group-order-member-head strong span{font-size:12px;color:var(--muted,#687080);font-weight:500}.group-order-member-head small{font-weight:800}.group-order-lines{margin-top:8px}.group-order-line{padding:7px 0;color:var(--muted,#687080)}.group-order-line>div{display:flex;align-items:center;gap:8px}.group-order-line button{width:28px;height:28px;border:1px solid var(--line,#ddd);border-radius:8px;background:transparent}.group-order-total{padding-top:14px;margin-top:12px;border-top:1px solid var(--line,#ddd);font-weight:800}.group-order-total strong{font-size:20px;color:var(--brand,#d93636)}.group-order-checkout{display:grid;gap:12px}.group-order-checkout label{display:grid;gap:6px;font-size:13px;font-weight:700}.group-order-checkout .purchase-btn{justify-self:start}@media(max-width:640px){.group-order-status{align-items:flex-start;flex-direction:column}.group-order-actions{width:100%}.group-order-actions button{flex:1}.group-order-add-row{flex-direction:column}.group-order-add-row button{width:100%}.group-order-panel,.group-order-status,.group-order-join{padding:15px}}
+
+.group-order-page{--group-ink:#29221e;--group-muted:#615750;--group-red:#b92c32;--group-line:#e7ddd3;color:var(--group-ink);background:#faf7f2}
+.group-order-page .container{max-width:1100px}
+.group-order-heading{padding:28px 0 22px}.group-order-heading h1{color:var(--group-ink);overflow-wrap:anywhere}.group-order-heading p,.group-order-page .purchase-panel-heading p,.group-order-page .purchase-note,.group-order-status p{color:var(--group-muted)}
+.group-order-kicker,.group-order-page .purchase-text-link{color:var(--group-red)}
+.group-order-page .purchase-panel{background:#fff;color:var(--group-ink);border:1px solid var(--group-line);border-radius:18px;box-shadow:0 3px 12px #34231708}
+.group-order-page h2,.group-order-page .purchase-panel-heading h2{color:var(--group-ink);font-size:19px;font-weight:800}
+.group-order-status{background:#fff8ef!important}.group-order-status p strong{font-variant-numeric:tabular-nums;color:var(--group-ink)}
+.group-order-page .purchase-btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;font-weight:750}
+.group-order-page .purchase-btn-primary{background:var(--group-red);color:#fff;border:1px solid #a51f29}
+.group-order-page .purchase-btn-outline{background:#fff;color:var(--group-ink);border:1px solid #cdbfb3}
+.group-order-page button:disabled{opacity:.55;cursor:not-allowed}
+.group-order-page :is(.checkout-input,.checkout-select){background:#fff;color:var(--group-ink);border:1px solid #cdbfb3;border-radius:10px;min-height:44px}
+.group-order-page :is(button,a,input,select,textarea):focus-visible{outline:2px solid #b92c32;outline-offset:3px}
+.group-order-member{border:1px solid var(--group-line);border-radius:14px;padding:14px;margin:12px 0;background:#fff}
+.group-order-member-head{padding-bottom:10px;border-bottom:1px solid #eee5dd}.group-member-identity{display:flex;align-items:center;gap:10px;min-width:0}.group-member-identity strong{overflow-wrap:anywhere}
+.group-member-avatar{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:50%;background:#fbe5df;color:#a52730;font-weight:800}
+.group-order-member-head .group-role{display:inline-block;padding:3px 7px;margin:2px 3px;border-radius:999px;background:#fbe5df;color:#9b2630;font-weight:750;font-size:11px}.group-order-member-head .group-role-me{background:#e9f2ff;color:#245da7}
+.group-order-member-head small,.group-order-line strong{color:var(--group-ink);font-variant-numeric:tabular-nums}
+.group-order-line{padding:10px 0;border-bottom:1px solid #f1ebe5}.group-order-line:last-child{border:0}
+.group-order-line .group-item-identity{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
+.group-order-photo{width:64px;height:64px;flex:0 0 64px;border-radius:10px;background:#faf6f0;border:1px solid #eee5dd;overflow:hidden;display:grid;place-items:center}
+.group-order-photo img{width:100%;height:100%;object-fit:contain;padding:4px}
+.group-item-copy{display:grid;gap:4px;min-width:0}.group-item-copy strong{font-size:14px;overflow-wrap:anywhere}.group-item-copy small{color:var(--group-muted);font-size:12px}
+.group-order-line button{width:36px;height:36px;color:var(--group-ink);background:#fff;border-color:#cdbfb3;font-weight:800}
+.group-order-total{background:#fff5ef;padding:14px;border:0;border-radius:12px;color:var(--group-ink)}.group-order-total strong{color:var(--group-red)}
+@media(max-width:640px){.group-order-heading{padding:18px 0}.group-order-member{padding:10px}.group-order-line{flex-wrap:wrap;gap:8px}.group-order-line>div:last-child{margin-left:auto}.group-order-photo{width:52px;height:52px;flex-basis:52px}.group-order-add-row .group-order-photo{flex-basis:auto}.group-order-actions button{flex:1 1 140px}.group-order-member-head{align-items:flex-start}.group-order-page .purchase-btn{white-space:normal}}
 </style>
