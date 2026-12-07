@@ -9,7 +9,7 @@ import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
 
 type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;artType:string;active:boolean;inventory?:{quantity:number}} };
-type GroupMember = { id:string; customerId:string; customer:{id:string;name:string}; items:GroupItem[] };
+type GroupMember = { id:string; customerId:string; isMe?:boolean; customer:{id:string;name:string}; items:GroupItem[] };
 type Group = { id:string; inviteCode:string; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null };
 type Quote = {subtotal:number;shippingFee:number;discount:number;total:number};
 const route=useRoute(),router=useRouter();
@@ -22,8 +22,7 @@ let ticker:number|undefined,poller:number|undefined;
 const remaining=computed(()=>Math.max(0,new Date(group.value?.expiresAt||0).getTime()-now.value));
 const remainingLabel=computed(()=>{const seconds=Math.ceil(remaining.value/1000);return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");});
 const isOpen=computed(()=>group.value?.status==="OPEN"&&remaining.value>0);
-const myMember=computed(()=>group.value?.members?.find(m=>m.customerId===group.value?.ownerId&&group.value?.isOwner) || group.value?.members?.find(m=>m.customerId===customerId.value));
-const customerId=ref("");
+const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
 const myItems=computed(()=>myMember.value?.items||[]);
 const eligibleProducts=computed(()=>products.filter(p=>p.active&&p.category!=="combo"&&(p.inventory?.quantity??0)>0));
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
@@ -31,11 +30,11 @@ const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quant
 const statusLabel=computed(()=>({OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"}[group.value?.status||""]||"Không xác định"));
 async function loadGroup(){
   if(!code.value)return;
-  loading.value=true;failure.value="";
+  if(!group.value)loading.value=true;failure.value="";
   try{
     const preview=await customer.request<any>("/commerce/group-orders/invite/"+encodeURIComponent(code.value));
     group.value=preview;
-    if(preview.isMember&&preview.members)customerId.value=preview.members.find((m:any)=>m.isMe)?.customerId||customerId.value;
+
   }catch(e){failure.value="Không tải được nhóm. Link có thể không còn hợp lệ hoặc phiên đăng nhập đã hết hạn.";}
   finally{loading.value=false;}
 }
