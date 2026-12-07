@@ -163,6 +163,11 @@ Before marking work complete:
 - A combo order stores component OrderItems and an OrderCombo snapshot. Cancellation restores the stored component quantities and combo sold quota exactly once, independent of later combo edits.
 - Legacy `/combos` and admin `/admin/combos` write endpoints must enforce equivalent validation for status, discount, dates, names, and item composition; partial date updates must preserve a valid effective date range.
 
+### Voucher and order financial snapshots
+- Quote responses expose total discount plus separate merchandise and shipping discounts. Storefront must render each reduction in its matching summary row; shipping vouchers must not appear as merchandise coupon savings.
+- Every newly created order stores voucher code, kind, configured value and split discount amounts as immutable checkout-time snapshots. Historical orders predating this migration retain a legacy fallback classification only; original voucher identity/type cannot be reconstructed reliably.
+- Keep Order.discount equal to merchandiseDiscount + shippingDiscount. Quote, normal checkout and group checkout use the same server-side calculation and persist the same snapshot.
+
 ### Combo SKU revenue allocation and gross profit
 - When every combo component has an explicit discount percentage, allocate the persisted combo sale price across components in proportion to their discounted component totals; otherwise allocate by retail component totals. Use exact integer arithmetic and assign the final rounding remainder to the last component so saved OrderItem line totals equal the combo price exactly.
 - The combo admin preview and checkout OrderItems must use the same allocation rule. Updating a combo price while explicit component discounts are stored must preserve the exact sum of those discounted component totals; reject inconsistent edits.
