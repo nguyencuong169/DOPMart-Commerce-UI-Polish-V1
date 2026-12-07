@@ -62,7 +62,7 @@ function save(row: Row) {
 onMounted(() => action(async () => {}));
 </script>
 <template>
-  <div class="heading"><h1>Nhân viên &amp; phân quyền</h1></div>
+  <div class="heading" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h1>Nhân viên &amp; phân quyền</h1><button type="button" :disabled="busy" @click="load">{{ busy ? "Đang tải…" : "↻ Làm mới" }}</button></div>
   <PosError :message="error" tone="coral" />
   <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
   <section v-if="!busy && !error" class="panel">
