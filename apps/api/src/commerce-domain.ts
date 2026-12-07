@@ -28,7 +28,7 @@ export function groupOwnerCartCleanupPlan(
   if(current.get(row.productId)!==row.quantity)continue;
   const bought=Math.min(Number(row.copiedQuantity),purchased.get(row.productId)??0);
   if(bought<=0)continue;
-  changes.push({productId:row.productId,remainingQuantity:Math.max(0,row.quantity-bought)});
+  changes.push({productId:row.productId,remainingQuantity:Math.max(0,Number(row.quantity)-bought)});
  }
  return [...new Map(changes.map(change=>[change.productId,change])).values()];
 }
