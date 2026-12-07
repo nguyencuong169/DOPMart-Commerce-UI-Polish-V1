@@ -9,6 +9,11 @@ defineProps<{
   options: SelectOption[];
   ariaLabel?: string;
   compact?: boolean;
+  disabled?: boolean;
+  invalid?: boolean;
+  required?: boolean;
+  id?: string;
+  name?: string;
 }>();
 
 const emit = defineEmits<{
@@ -19,9 +24,14 @@ const emit = defineEmits<{
 <template>
   <select
     class="pos-select"
-    :class="{ 'pos-select--compact': compact }"
+    :class="{ 'pos-select--compact': compact, 'is-error': invalid }"
+    :id="id"
+    :name="name"
     :value="modelValue"
     :aria-label="ariaLabel"
+    :aria-invalid="invalid ? 'true' : undefined"
+    :required="required"
+    :disabled="disabled"
     @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
   >
     <option v-for="opt in options" :key="String(opt.value)" :value="opt.value">
@@ -51,8 +61,17 @@ const emit = defineEmits<{
   outline: none;
   min-height: 35px;
 }
-.pos-select:focus {
+.pos-select:focus-visible {
   border-color: var(--neon);
+  box-shadow: 0 0 0 2px var(--neon-soft);
+}
+.pos-select:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.pos-select.is-error,
+.pos-select[aria-invalid="true"] {
+  border-color: var(--coral);
 }
 .pos-select--compact {
   min-height: 31px;
