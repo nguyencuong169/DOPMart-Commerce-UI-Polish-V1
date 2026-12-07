@@ -9,6 +9,7 @@ const props = withDefaults(
     width?: string;
     tone?: TicketTone;
     footerActions?: boolean;
+    busy?: boolean;
   }>(),
   {
     isOpen: true,
@@ -27,7 +28,7 @@ const emit = defineEmits<{
 
 const box = ref<HTMLElement|null>(null);
 let previous: HTMLElement|null = null;
-function close(){ emit('cancel'); emit('update:isOpen', false); }
+function close(){ if(props.busy)return; emit('cancel'); emit('update:isOpen', false); }
 watch(()=>props.isOpen, async open=>{ if(open){previous=document.activeElement as HTMLElement; await nextTick(); if(props.isOpen) box.value?.focus();}else{await nextTick();previous?.focus();previous=null;} },{immediate:true});
 
 function handleKeydown(e: KeyboardEvent) {
@@ -50,19 +51,19 @@ onUnmounted(()=>{if(props.isOpen)previous?.focus();});
           type="button"
           class="pos-close-x mono"
           @click="close"
-          aria-label="Đóng"
+          aria-label="Đóng" :disabled="props.busy"
         >
           ✕
         </button>
       </div>
       <div class="pos-modal-body">
-        <slot name="body" />
+        <slot name="body" /><slot />
       </div>
       <div v-if="props.footerActions || $slots.footer" class="pos-modal-foot">
         <slot name="footer">
-        <button type="button" class="pos-btn" @click="close">Hủy</button>
-        <button type="button" class="pos-btn" :class="props.tone==='coral'?'pos-btn--coral':'pos-btn--neon'" @click="emit('confirm')">
-          Xác nhận
+        <button type="button" class="pos-btn" :disabled="props.busy" @click="close">Hủy</button>
+        <button type="button" class="pos-btn" :class="props.tone==='coral'?'pos-btn--coral':'pos-btn--neon'" :disabled="props.busy" @click="!props.busy && emit('confirm')">
+          {{ props.busy ? "Đang xử lý…" : "Xác nhận" }}
         </button>
         </slot>
       </div>
