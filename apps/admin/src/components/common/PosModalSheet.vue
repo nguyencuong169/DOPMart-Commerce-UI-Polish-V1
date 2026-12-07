@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, useSlots } from 'vue';
+import { ref, watch, nextTick, onUnmounted } from 'vue';
 import type { TicketTone } from '../../types/admin';
 
 const props = withDefaults(
@@ -25,37 +25,31 @@ const emit = defineEmits<{
   (e: 'cancel'): void;
 }>();
 
-const slots = useSlots();
+const box = ref<HTMLElement|null>(null);
+let previous: HTMLElement|null = null;
+function close(){ emit('cancel'); emit('update:isOpen', false); }
+watch(()=>props.isOpen, async open=>{ if(open){previous=document.activeElement as HTMLElement; await nextTick(); if(props.isOpen) box.value?.focus();}else{await nextTick();previous?.focus();previous=null;} },{immediate:true});
 
-// Close on Esc
 function handleKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') {
-    emit('update:isOpen', false);
-  }
+  if(e.key==='Escape'){e.stopPropagation();close();}
+  if(e.key==='Tab'&&box.value){const nodes=Array.from(box.value.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex="0"]')).filter(n=>n.getClientRects().length);if(!nodes.length){e.preventDefault();return;}const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&(document.activeElement===first||document.activeElement===box.value)){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
 }
-
-onMounted(() => {
-  window.addEventListener('keydown', handleKeydown);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown);
-});
+onUnmounted(()=>{if(props.isOpen)previous?.focus();});
 </script>
 
 <template>
   <div
     v-if="props.isOpen"
     class="pos-modal-backdrop"
-    @click="props.isOpen ? emit('update:isOpen', false) : null"
+    @click.self="close"
   >
-    <div class="pos-modal-box" :style="{ width: props.width }" @click.stop>
+    <div ref="box" class="pos-modal-box" :class="`tone-${props.tone}`" :style="{ width: props.width }" role="dialog" aria-modal="true" :aria-label="props.title" tabindex="-1" @keydown="handleKeydown" @click.stop>
       <div class="pos-modal-head">
         <h3 class="pos-modal-head-title">{{ props.title }}</h3>
         <button
           type="button"
           class="pos-close-x mono"
-          @click="emit('update:isOpen', false)"
+          @click="close"
           aria-label="Đóng"
         >
           ✕
@@ -64,11 +58,13 @@ onUnmounted(() => {
       <div class="pos-modal-body">
         <slot name="body" />
       </div>
-      <div v-if="props.footerActions" class="pos-modal-foot">
-        <button type="button" class="pos-btn" @click="emit('cancel')">Hủy</button>
-        <button type="button" class="pos-btn pos-btn--neon" @click="emit('confirm')">
+      <div v-if="props.footerActions || $slots.footer" class="pos-modal-foot">
+        <slot name="footer">
+        <button type="button" class="pos-btn" @click="close">Hủy</button>
+        <button type="button" class="pos-btn" :class="props.tone==='coral'?'pos-btn--coral':'pos-btn--neon'" @click="emit('confirm')">
           Xác nhận
         </button>
+        </slot>
       </div>
     </div>
   </div>
@@ -127,4 +123,12 @@ onUnmounted(() => {
   gap: 10px;
   margin-top: 16px;
 }
+
+.pos-modal-box{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box;display:flex;flex-direction:column;outline:none}
+.pos-modal-body{overflow:auto;min-height:0;overflow-wrap:anywhere}
+.pos-modal-head,.pos-modal-foot{flex-shrink:0}
+.pos-modal-box.tone-coral{border-color:var(--coral)}
+.tone-coral .pos-modal-head-title{color:var(--coral)}
+.tone-coral .pos-btn--coral{color:var(--coral);border-color:var(--coral)}
+@media(max-width:600px){.pos-modal-backdrop{align-items:flex-end}.pos-modal-box{max-width:100%;width:100%!important;border-radius:16px 16px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));}.pos-modal-foot button,.pos-close-x{min-height:44px}}
 </style>
