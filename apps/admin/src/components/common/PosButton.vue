@@ -19,8 +19,3 @@ const emit = defineEmits<{ (e: 'click'): void }>();
     <slot />
   </button>
 </template>
-<style scoped>
-.pos-btn__loading { width:13px;height:13px;flex:0 0 13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:pos-button-spin .7s linear infinite; }
-@keyframes pos-button-spin { to { transform:rotate(360deg); } }
-@media(prefers-reduced-motion:reduce){.pos-btn__loading{animation-duration:1.8s}}
-</style>
