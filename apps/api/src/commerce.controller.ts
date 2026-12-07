@@ -218,7 +218,8 @@ export class CommerceController {
    const promotion=b?.code?await tx.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;
    if(b?.code&&!promotion)throw new BadRequestException('Unknown voucher');
    let totals;try{totals=quote(subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher or total');}
-   const order=await tx.order.create({data:{customerId,checkoutKey:key,address,phone,recipient,payment:'cod',...totals,items:{create:lines}},include:{items:true,combos:true}});
+   if(b?.expectedTotal!==undefined&&int(b.expectedTotal,0)!==totals.total)throw new ConflictException('Group total changed; review the quote again');
+   const order=await tx.order.create({data:{customerId,checkoutKey:'GROUP:'+id+':'+key,address,phone,recipient,payment:'cod',...totals,items:{create:lines}},include:{items:true,combos:true}});
    for(const line of lines){const updated=await tx.inventory.updateMany({where:{productId:line.productId,quantity:{gte:line.quantity}},data:{quantity:{decrement:line.quantity}}});if(updated.count!==1)throw new ConflictException('Insufficient stock');await tx.stockMovement.create({data:{productId:line.productId,delta:-line.quantity,reason:'GROUP_ORDER:'+id+':'+order.id,staffId:'SYSTEM'}});}
    await tx.groupOrder.update({where:{id},data:{status:'ORDERED',orderId:order.id,closedAt:new Date()}});
    return order;
