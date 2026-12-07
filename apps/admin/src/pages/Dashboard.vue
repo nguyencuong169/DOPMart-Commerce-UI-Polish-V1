@@ -1818,7 +1818,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 #ordersSection .pos-table th{padding-top:10px}
 #ordersSection .pos-table tbody tr:last-child td{border-bottom:0}
 .recent-orders-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:12px;border-top:1px dashed var(--line-crisp);color:var(--text-sub);font-size:var(--fs-xs)}
-.recent-orders-footer .act-btn{min-height:36px;white-space:normal}
+.recent-orders-footer .act-btn{white-space:normal}
 .recent-empty{text-align:center;padding:24px!important;color:var(--text-dim)}
-@media(max-width:860px){.pos-bento-grow{gap:10px}.recent-orders-footer .act-btn{min-height:44px}}
+@media(max-width:860px){.pos-bento-grow{gap:10px}}
 </style>
