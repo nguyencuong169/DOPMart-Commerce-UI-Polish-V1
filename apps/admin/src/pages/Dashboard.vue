@@ -212,7 +212,8 @@ function selectedDateRange() {
   return { from: start.toISOString(), to: end.toISOString() };
 }
 
-async function loadDashboardStats() {
+let dashboardStatsRequestId = 0;
+async function loadDashboardStats(requestId = ++dashboardStatsRequestId) {
   const { from, to } = selectedDateRange();
   const chartStart = new Date();
   chartStart.setHours(0, 0, 0, 0);
@@ -220,7 +221,8 @@ async function loadDashboardStats() {
   const chartEnd = new Date();
   chartEnd.setHours(0, 0, 0, 0);
   chartEnd.setDate(chartEnd.getDate() + 1);
-  stats.value = await adminRequest(`/dashboard?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&chartFrom=${encodeURIComponent(chartStart.toISOString())}&chartTo=${encodeURIComponent(chartEnd.toISOString())}`);
+  const result = await adminRequest(`/dashboard?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&chartFrom=${encodeURIComponent(chartStart.toISOString())}&chartTo=${encodeURIComponent(chartEnd.toISOString())}`);
+  if (requestId === dashboardStatsRequestId) stats.value = result;
 }
 
 function setPeriod(period: string): void {
@@ -232,8 +234,11 @@ function setPeriod(period: string): void {
   periodFlashTimer = setTimeout(() => {
     periodFlash.value = false;
   }, 700);
-  loadDashboardStats().catch(() => {
-    error.value = "Không tải được thống kê theo kỳ đã chọn. Vui lòng thử lại.";
+  const requestId = ++dashboardStatsRequestId;
+  loadDashboardStats(requestId).then(() => {
+    if (requestId === dashboardStatsRequestId) error.value = '';
+  }).catch(() => {
+    if (requestId === dashboardStatsRequestId) error.value = "Không tải được thống kê theo kỳ đã chọn. Vui lòng thử lại.";
   });
 }
 
