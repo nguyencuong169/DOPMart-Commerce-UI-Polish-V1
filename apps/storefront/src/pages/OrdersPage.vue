@@ -48,7 +48,7 @@ import {
 import { busy, remote, connected } from "../services/customer";
 import CustomerNav from "../components/common/CustomerNav.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
-const tabs = [["all", "Tất cả"], ["active", "Đang xử lý"], ...orderStatuses];
+const tabs = [["all", "Tất cả"], ...orderStatuses];
 const route = useRoute(),
   router = useRouter();
 const recoveryNotice = ref("");
