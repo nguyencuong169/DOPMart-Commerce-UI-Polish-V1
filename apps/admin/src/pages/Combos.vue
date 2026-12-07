@@ -302,7 +302,7 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
       </div>
     </section>
 
-    <PosRightPanel v-model:is-open="panelOpen"  :title="editing ? 'SỬA COMBO' : selectedCombo?.id ? 'CHI TIẾT COMBO' : 'TẠO COMBO'" tone="amber" width="460px">
+    <PosRightPanel v-model:is-open="panelOpen"  :title="editing ? 'SỬA COMBO' : selectedCombo?.id ? 'CHI TIẾT COMBO' : 'TẠO COMBO'" tone="amber" width="820px" max-width="96vw">
       <template #body>
         <form v-if="selectedCombo&&(!selectedCombo.id||editing)" id="combo-create-form" class="combo-create-form" @submit.prevent="saveComboForm">
           <section class="combo-form-section">
@@ -953,5 +953,43 @@ onMounted(async()=>{await load();if(route.query.create==='1'&&!comboError.value)
   .combo-create-row .pos-input { padding: 8px 7px; font-size: var(--fs-xs); }
   .combo-price-summary { grid-template-columns: 1fr; }
   .combo-price-summary > div { flex-direction: row; align-items: center; justify-content: space-between; }
+}
+
+/* Combo editor uses a wider drawer with a compact, balanced content gutter. */
+:global(.pos-panel-body:has(.combo-create-form)) {
+  padding: 0 14px;
+  gap: 8px;
+}
+:global(.pos-panel-body:has(.combo-create-form)) .combo-create-form {
+  padding: 0 0 14px;
+  gap: 14px;
+}
+.combo-form-section { padding: 12px; }
+.combo-form-grid { gap: 10px 12px; }
+.combo-create-row {
+  grid-template-columns: minmax(0,1fr) 96px 112px 36px;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.combo-form-product .pos-input {
+  text-overflow: clip;
+  white-space: normal;
+}
+@media (max-width: 860px) {
+  :global(.pos-panel-body:has(.combo-create-form)) { padding: 0 10px; }
+  .combo-create-row {
+    grid-template-columns: minmax(0,1fr) 86px 96px 34px;
+    gap: 7px;
+    padding: 9px;
+  }
+}
+@media (max-width: 560px) {
+  :global(.pos-panel-body:has(.combo-create-form)) { padding: 0 8px; }
+  .combo-form-section { padding: 10px; }
+  .combo-create-row {
+    grid-template-columns: minmax(0,1fr) 72px 82px 30px;
+    gap: 5px;
+    padding: 7px;
+  }
 }
 </style>
