@@ -7,7 +7,7 @@ import { makeProductThumbnailUrl, getProductThumbnail, NO_PRODUCT_ARTWORK } from
 import { CATEGORIES } from '../../data/mockData';
 defineProps<{ loading?: boolean }>();
 const list = computed(() => categories.length ? categories : CATEGORIES);
-const art: Record<string,string> = { drinks:'cola', snacks:'classic44', noodles:'haohao', dry:'peanuts', combo:'combo' };
+const art: Record<string,string> = { drinks:'cola', snacks:'classic44', noodles:'haohao', dry:'peanuts', candy:'danisa-200', combo:'combo' };
 function artwork(id: string) {
   if (id === 'sale') return null;
   if (art[id]) return makeProductThumbnailUrl(art[id]);
