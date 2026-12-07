@@ -36,7 +36,7 @@ async function loadGroup(){
     const preview=await customer.request<any>("/commerce/group-orders/invite/"+encodeURIComponent(code.value));
     group.value=preview;
 
-  }catch(e){failure.value="Không tải được nhóm. Link có thể không còn hợp lệ hoặc phiên đăng nhập đã hết hạn.";}
+  }catch{if(customer.remote&&!customer.connected.value){void router.push({name:"login",query:{redirect:route.fullPath}});return;}failure.value="Không tải được nhóm. Link có thể không còn hợp lệ hoặc phiên đăng nhập đã hết hạn.";}
   finally{loading.value=false;}
 }
 async function joinGroup(){
