@@ -153,7 +153,7 @@ const filtered = computed(() =>
       (o) =>
         matchesOrderStatus(o.statusKey, status.value) &&
         normalizeSearch(
-          [o.id, ...(o.combos??[]).map(c=>c.name), ...o.items.map((i) => product(i.id)?.name ?? i.id)].join(" "),
+          [o.id, o.groupOrder?.name||'', ...(o.combos??[]).map(c=>c.name), ...o.items.map((i) => product(i.id)?.name ?? i.id)].join(" "),
         ).includes(normalizeSearch(search.value.trim())),
     )
     .sort((a, b) =>
@@ -311,7 +311,7 @@ onUnmounted(() => {
         <div class="commerce226-confirm-copy">
           <p class="purchase-kicker">HOÀN TẤT ĐẶT HÀNG</p>
           <h2>Cảm ơn bạn đã mua sắm!</h2>
-          <p>{{ orderStatusMessage(justCreated.statusKey) }}</p>
+          <p>{{ orderStatusMessage(justCreated.statusKey) }}</p><p v-if="justCreated.groupOrder" class="customer26-group-order-tag">Đơn nhóm · {{ justCreated.groupOrder.name }}</p>
           <div class="commerce226-confirm-code">
             <strong>#{{ justCreated.id }}</strong
             ><button
@@ -482,7 +482,7 @@ onUnmounted(() => {
             >
               <div class="customer26-order-head">
                 <div>
-                  <p class="customer26-muted">{{ o.dateLabel }}</p>
+                  <p class="customer26-muted">{{ o.dateLabel }}</p><span v-if="o.groupOrder" class="customer26-group-order-tag">Đơn nhóm · {{ o.groupOrder.name }}</span>
                   <div class="customer216-order-code">
                     <h2>#{{ o.id }}</h2>
                     <button
