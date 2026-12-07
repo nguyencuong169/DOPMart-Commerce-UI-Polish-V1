@@ -1,0 +1,59 @@
+<script setup lang="ts">
+import {ref,onMounted,computed} from 'vue';
+import {adminRequest} from '../auth';
+import {useAdmin} from '../store';
+import PosError from '../components/common/PosError.vue';
+const catalog=useAdmin();
+type Line={productId:string;quantity:number;unitCost:number};
+type Receipt={id:string;reference:string;supplierName:string;notes:string;status:string;createdAt:string;confirmedAt?:string|null;items:Array<Line & {product?:{name:string;unit:string}}>};
+const rows=ref<Receipt[]>([]),busy=ref(false),saving=ref(false),error=ref(''),message=ref('');
+const reference=ref(''),supplierName=ref(''),notes=ref('');
+const lines=ref<Line[]>([{productId:'',quantity:1,unitCost:0}]);
+const total= computed(()=>lines.value.reduce((sum,l)=>sum+(l.quantity||0)*(l.unitCost||0),0));
+async function load(){busy.value=true;error.value='';try{rows.value=await adminRequest<Receipt[]>('/inventory/receipts');await catalog.load();}catch{error.value='Không tải được phiếu nhập kho';}finally{busy.value=false;}}
+function addLine(){lines.value.push({productId:'',quantity:1,unitCost:0});}
+function removeLine(i:number){if(lines.value.length>1)lines.value.splice(i,1);}
+async function saveDraft(){message.value='';if(!reference.value.trim()||!supplierName.value.trim()||lines.value.some(l=>!l.productId||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unitCost)||l.unitCost<0)){error.value='Kiểm tra mã phiếu, nhà cung cấp và các dòng sản phẩm';return;}saving.value=true;error.value='';try{await adminRequest('/inventory/receipts','POST',{reference:reference.value,supplierName:supplierName.value,notes:notes.value,items:lines.value});reference.value='';supplierName.value='';notes.value='';lines.value=[{productId:'',quantity:1,unitCost:0}];message.value='Đã lưu phiếu nháp. Tồn kho chưa thay đổi.';await load();}catch(e){error.value=e instanceof Error?e.message:'Không lưu được phiếu';}finally{saving.value=false;}}
+async function confirmReceipt(row:Receipt){if(!window.confirm('Xác nhận phiếu '+row.reference+'? Tồn kho sẽ được cộng ngay.'))return;saving.value=true;error.value='';try{await adminRequest('/inventory/receipts/'+encodeURIComponent(row.id)+'/confirm','POST',{});message.value='Đã xác nhận phiếu '+row.reference;await load();}catch(e){error.value=e instanceof Error?e.message:'Xác nhận phiếu thất bại';}finally{saving.value=false;}}
+onMounted(load);
+</script>
+<template>
+<div class="pos-workspace pos-simple-page">
+ <PosError :message="error" tone="coral"/>
+ <p v-if="message" role="status" class="receipt-message">{{message}}</p>
+ <section class="receipt-ticket pos-data-panel">
+  <div class="panel-head"><div><h2>[TAO_PHIEU_NHAP_KHO]</h2><p>Lưu nháp không thay đổi tồn kho; chỉ xác nhận mới ghi nhận nhập kho</p></div><strong>{{total.toLocaleString('vi-VN')}} đ</strong></div>
+  <form class="pos-admin-form" @submit.prevent="saveDraft">
+   <label class="pos-admin-field"><span>Mã phiếu</span><input v-model="reference" required maxlength="80" placeholder="PN-2026-001"/></label>
+   <label class="pos-admin-field"><span>Nhà cung cấp</span><input v-model="supplierName" required maxlength="160" placeholder="Tên nhà cung cấp"/></label>
+   <div class="receipt-lines">
+    <div v-for="(line,i) in lines" :key="i" class="receipt-line">
+     <label><span>Sản phẩm</span><select v-model="line.productId" required><option value="">Chọn SKU</option><option v-for="p in catalog.products" :key="p.id" :value="p.id">{{p.id}} — {{p.name}}</option></select></label>
+     <label><span>Số lượng</span><input v-model.number="line.quantity" type="number" min="1" step="1"/></label>
+     <label><span>Giá nhập/đơn vị</span><input v-model.number="line.unitCost" type="number" min="0" step="1"/></label>
+     <button type="button" class="pos-btn" @click="removeLine(i)" :disabled="lines.length===1">Xóa</button>
+    </div>
+   </div>
+   <button type="button" class="pos-btn" @click="addLine">+ Thêm sản phẩm</button>
+   <label class="pos-admin-field pos-admin-field--wide"><span>Ghi chú</span><input v-model="notes" maxlength="1000" placeholder="Số hóa đơn, ghi chú giao nhận..."/></label>
+   <div class="pos-admin-form-actions"><button class="pos-btn pos-btn--neon" type="submit" :disabled="saving">{{saving?'Đang lưu…':'Lưu phiếu nháp'}}</button></div>
+  </form>
+ </section>
+ <section class="receipt-ticket pos-data-panel">
+  <div class="panel-head"><div><h2>[DANH_SACH_PHIEU_NHAP]</h2><p>100 phiếu gần nhất</p></div><button class="pos-btn" @click="load" :disabled="busy">Làm mới</button></div>
+  <div class="pos-table-wrap"><table class="pos-table"><thead><tr><th>Mã phiếu</th><th>Nhà cung cấp</th><th>Số dòng</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>
+   <tr v-for="r in rows" :key="r.id"><td class="mono">{{r.reference}}</td><td>{{r.supplierName}}</td><td>{{r.items.length}}</td><td><span class="tag-pos" :class="r.status==='CONFIRMED'?'tag-pos--neon':'tag-pos--amber'">{{r.status==='CONFIRMED'?'Đã xác nhận':'Nháp'}}</span></td><td>{{new Date(r.createdAt).toLocaleString('vi-VN')}}</td><td><button v-if="r.status==='DRAFT'" class="pos-btn pos-btn--neon" :disabled="saving" @click="confirmReceipt(r)">Xác nhận nhập</button><span v-else>Đã ghi kho</span></td></tr>
+   <tr v-if="!rows.length"><td colspan="6" class="pos-empty-cell">Chưa có phiếu nhập kho</td></tr>
+  </tbody></table></div>
+ </section>
+</div>
+</template>
+<style scoped>
+.receipt-message{padding:10px 12px;border-left:3px solid var(--neon);background:var(--surface-elev);color:var(--text-ink);border-radius:8px}
+.receipt-lines{display:flex;flex-direction:column;gap:10px;width:100%}
+.receipt-line{display:grid;grid-template-columns:minmax(180px,2fr) minmax(90px,.7fr) minmax(120px,1fr) auto;gap:10px;align-items:end}
+.receipt-line label{display:flex;flex-direction:column;gap:5px;min-width:0}
+.receipt-line label span{font-size:var(--fs-xs);color:var(--text-dim)}
+.receipt-line input,.receipt-line select{width:100%;min-width:0;box-sizing:border-box}
+@media(max-width:700px){.receipt-line{grid-template-columns:1fr 1fr}.receipt-line label:first-child{grid-column:1/-1}}
+</style>
