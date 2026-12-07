@@ -3,7 +3,7 @@ import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
 import {digest,randomToken,hashPassword,verifyPassword} from './security';
 import {quote,transition} from './commerce-domain';
-import {comboOrderLines,comboProduct,comboIsVisible,managedComboId} from './combo-domain';
+import {comboOrderLines,comboProduct,comboIsVisible,comboAvailable,managedComboId} from './combo-domain';
 import {ensureComboReference,findCombo} from './combo-offers';
 import type {Prisma} from '@prisma/client';
 function selection(b:any){if(b?.productIds===undefined)return {};if(!Array.isArray(b.productIds)||!b.productIds.length||b.productIds.length>100||b.productIds.some((x:unknown)=>typeof x!=='string'||!x||x.length>200))throw new BadRequestException('Invalid product selection');return {productId:{in:[...new Set<string>(b.productIds)]}};}
@@ -99,12 +99,51 @@ export class CommerceController {
   return {cart,managed,lines,subtotal,deductions,snapshots};
  }
 
+ private async decorateGroupItems(items:any[]){
+  return Promise.all(items.map(async item=>{
+   const comboId=managedComboId(item.productId);
+   if(comboId===null)return item;
+   const combo=await findCombo(this.db,comboId);
+   return combo&&comboIsVisible(combo)?{...item,product:comboProduct(combo)}:{...item,product:{...item.product,active:false,inventory:{quantity:0}}};
+  }));
+ }
  private async groupView(id:string,customerId:string){
   const group=await this.db.groupOrder.findUnique({where:{id},include:{owner:{select:{id:true,name:true}},members:{include:{customer:{select:{id:true,name:true}},items:{include:{product:{select:{id:true,name:true,price:true,artType:true,active:true,inventory:{select:{quantity:true}}}}}}},orderBy:{joinedAt:'asc'}},items:{include:{product:{select:{id:true,name:true,price:true,artType:true,active:true,inventory:{select:{quantity:true}}}},member:{select:{customerId:true}}}}}});
   if(!group)throw new NotFoundException('Group order not found');
   const isMember=group.members.some(m=>m.customerId===customerId);
   if(!isMember)throw new UnauthorizedException('Join this group first');
-  return {...group,members:group.members.map(m=>({...m,isMe:m.customerId===customerId})),isOwner:group.ownerId===customerId,isMember,total:group.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0),itemCount:group.items.reduce((sum,i)=>sum+i.quantity,0)};
+  const members=await Promise.all(group.members.map(async m=>({...m,isMe:m.customerId===customerId,items:await this.decorateGroupItems(m.items)})));
+  const items=await this.decorateGroupItems(group.items);
+  return {...group,members,items,isOwner:group.ownerId===customerId,isMember,total:items.reduce((sum,i)=>sum+i.quantity*i.product.price,0),itemCount:items.reduce((sum,i)=>sum+i.quantity,0)};
+ }
+ private async planGroupOrder(tx:Prisma.TransactionClient,groupId:string){
+  const items=await tx.groupOrderItem.findMany({where:{groupId},include:{product:true},orderBy:{productId:'asc'}});
+  if(!items.length)throw new ConflictException('Group cart is empty');
+  const managed=new Map<string,number>();
+  const lines:{productId:string;quantity:number;unitPrice:number;sourceComboId?:string}[]=[];
+  const snapshots:{comboId:string;name:string;quantity:number;unitPrice:number}[]=[];
+  for(const item of items){
+   const comboId=managedComboId(item.productId);
+   if(comboId!==null){managed.set(comboId,(managed.get(comboId)??0)+item.quantity);continue;}
+   if(!item.product.active||item.product.category==='combo')throw new ConflictException('A product is unavailable');
+   lines.push({productId:item.productId,quantity:item.quantity,unitPrice:item.product.price});
+  }
+  const now=new Date();
+  for(const [comboId,quantity] of managed){
+   const combo=await findCombo(tx,comboId);
+   if(!combo)throw new ConflictException('Combo unavailable');
+   try{
+    lines.push(...comboOrderLines(combo,quantity,now).map(line=>({...line,sourceComboId:comboId})));
+    snapshots.push({comboId,name:combo.name,quantity,unitPrice:combo.comboPrice});
+   }catch{throw new ConflictException('Combo unavailable or insufficient stock');}
+  }
+  const subtotal=lines.reduce((sum,line)=>sum+line.quantity*line.unitPrice,0);
+  const deductions=new Map<string,number>();
+  for(const line of lines)deductions.set(line.productId,(deductions.get(line.productId)??0)+line.quantity);
+  const stocks=await tx.inventory.findMany({where:{productId:{in:[...deductions.keys()]}}});
+  const available=new Map(stocks.map(row=>[row.productId,row.quantity]));
+  for(const [productId,quantity] of deductions)if(quantity>(available.get(productId)??0))throw new ConflictException('Insufficient stock');
+  return {items,managed,lines,snapshots,subtotal,deductions};
  }
  private async expireGroup(id:string){
   await this.db.groupOrder.updateMany({where:{id,status:'OPEN',expiresAt:{lte:new Date()}},data:{status:'EXPIRED'}});
@@ -117,8 +156,18 @@ export class CommerceController {
    const row=await tx.groupOrder.create({data:{inviteCode:randomToken(),name,ownerId,expiresAt:new Date(Date.now()+duration*60000)}});
    const member=await tx.groupOrderMember.create({data:{groupId:row.id,customerId:ownerId}});
    const cart=await tx.cartItem.findMany({where:{customerId:ownerId},include:{product:{include:{inventory:true}}}});
-   const initial=cart.map(i=>({...i,groupQuantity:Math.min(i.quantity,i.product.inventory?.quantity??0)})).filter(i=>i.product.active&&i.product.category!=='combo'&&i.groupQuantity>0);
-   if(initial.length)await tx.groupOrderItem.createMany({data:initial.map(i=>({groupId:row.id,memberId:member.id,productId:i.productId,quantity:i.groupQuantity}))});
+   const initial:{productId:string;quantity:number}[]=[];
+   for(const item of cart){
+    const comboId=managedComboId(item.productId);
+    if(comboId!==null){
+     const combo=await findCombo(tx,comboId),available=combo?comboAvailable(combo):0,quantity=Math.min(item.quantity,available);
+     if(quantity>0)initial.push({productId:item.productId,quantity});
+    }else if(item.product.active&&item.product.category!=='combo'){
+     const quantity=Math.min(item.quantity,item.product.inventory?.quantity??0);
+     if(quantity>0)initial.push({productId:item.productId,quantity});
+    }
+   }
+   if(initial.length)await tx.groupOrderItem.createMany({data:initial.map(i=>({groupId:row.id,memberId:member.id,...i}))});
    return row;
   });
   return {...await this.groupView(group.id,ownerId),inviteUrl:'/group-order/'+group.inviteCode};
@@ -155,11 +204,19 @@ export class CommerceController {
    const member=group.members.find(m=>m.customerId===customerId);
    if(!member)throw new UnauthorizedException('Join this group first');
    if(quantity===0){await tx.groupOrderItem.deleteMany({where:{memberId:member.id,productId}});return {ok:true};}
-   const product=await tx.product.findFirst({where:{id:productId,active:true,category:{not:'combo'}},include:{inventory:true}});
-   if(!product)throw new NotFoundException('Product unavailable');
+   const comboId=managedComboId(productId);
    const existing=await tx.groupOrderItem.findMany({where:{groupId:id,productId}});
    const others=existing.filter(i=>i.memberId!==member.id).reduce((sum,i)=>sum+i.quantity,0);
-   if(others+quantity>(product.inventory?.quantity??0))throw new ConflictException('Insufficient stock for group quantity');
+   if(comboId!==null){
+    const combo=await findCombo(tx,comboId);
+    if(!combo||!comboIsVisible(combo))throw new NotFoundException('Combo unavailable');
+    if(others+quantity>comboAvailable(combo))throw new ConflictException('Insufficient combo stock for group quantity');
+    await ensureComboReference(tx,productId,quantity);
+   }else{
+    const product=await tx.product.findFirst({where:{id:productId,active:true,category:{not:'combo'}},include:{inventory:true}});
+    if(!product)throw new NotFoundException('Product unavailable');
+    if(others+quantity>(product.inventory?.quantity??0))throw new ConflictException('Insufficient stock for group quantity');
+   }
    await tx.groupOrderItem.upsert({where:{memberId_productId:{memberId:member.id,productId}},create:{groupId:id,memberId:member.id,productId,quantity},update:{quantity}});
    return {ok:true};
   },{isolationLevel:'Serializable'});
@@ -183,44 +240,35 @@ export class CommerceController {
   return this.groupView(id,customerId);
  }
  @Post('group-orders/:id/quote') async quoteGroupOrder(@Headers('authorization') h:string,@Param('id') id:string,@Body() b:any){
-  const customerId=await this.customer(h),group=await this.db.groupOrder.findUnique({where:{id},include:{items:{include:{product:true}}}});
+  const customerId=await this.customer(h),group=await this.db.groupOrder.findUnique({where:{id}});
   if(!group)throw new NotFoundException();
   if(group.ownerId!==customerId)throw new UnauthorizedException();
   if(group.status!=='LOCKED')throw new ConflictException('Close the group before checkout');
-  if(!group.items.length)throw new ConflictException('Group cart is empty');
-  const quantities=new Map<string,{quantity:number;price:number}>();
-  for(const item of group.items){if(!item.product.active||item.product.category==='combo')throw new ConflictException('A product is unavailable');const row=quantities.get(item.productId)||{quantity:0,price:item.product.price};row.quantity+=item.quantity;row.price=item.product.price;quantities.set(item.productId,row);}
-  const stock=await this.db.inventory.findMany({where:{productId:{in:[...quantities.keys()]}}});
-  for(const [productId,row] of quantities)if(row.quantity>(stock.find(x=>x.productId===productId)?.quantity??0))throw new ConflictException('Insufficient stock');
-  const subtotal=[...quantities.values()].reduce((sum,row)=>sum+row.quantity*row.price,0);
+  const plan=await this.planGroupOrder(this.db,id);
   const promotion=b?.code?await this.db.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;
   if(b?.code&&!promotion)throw new BadRequestException('Unknown voucher');
-  try{return quote(subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher');}
+  try{return quote(plan.subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher');}
  }
  @Post('group-orders/:id/checkout') async checkoutGroupOrder(@Headers('authorization') h:string,@Param('id') id:string,@Body() b:any){
   const customerId=await this.customer(h),key=str(b?.key,100),address=str(b?.address,500),phone=str(b?.phone,30),recipient=str(b?.recipient,200);
   if(b?.payment!=='cod')throw new BadRequestException('COD only');
   try{return await this.db.$transaction(async tx=>{
-   const group=await tx.groupOrder.findUnique({where:{id},include:{items:{include:{product:true}}}});
+   const group=await tx.groupOrder.findUnique({where:{id}});
    if(!group)throw new NotFoundException();
    if(group.ownerId!==customerId)throw new UnauthorizedException();
    if(group.status==='ORDERED'&&group.orderId){const done=await tx.order.findUnique({where:{id:group.orderId},include:{items:true,combos:true}});if(done)return done;}
    if(group.status!=='LOCKED')throw new ConflictException('Group must be locked before checkout');
-   const existing=await tx.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:'GROUP:'+id+':'+key}},include:{items:true,combos:true}});
+   const checkoutKey='GROUP:'+id+':'+key;
+   const existing=await tx.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey}},include:{items:true,combos:true}});
    if(existing){await tx.groupOrder.update({where:{id},data:{status:'ORDERED',orderId:existing.id}});return existing;}
-   if(!group.items.length)throw new ConflictException('Group cart is empty');
-   const quantities=new Map<string,{quantity:number;price:number}>();
-   for(const item of group.items){if(!item.product.active||item.product.category==='combo')throw new ConflictException('A product is unavailable');const row=quantities.get(item.productId)||{quantity:0,price:item.product.price};row.quantity+=item.quantity;row.price=item.product.price;quantities.set(item.productId,row);}
-   const ids=[...quantities.keys()],stocks=await tx.inventory.findMany({where:{productId:{in:ids}}}),available=new Map(stocks.map(x=>[x.productId,x.quantity]));
-   for(const [productId,row] of quantities)if(row.quantity>(available.get(productId)??0))throw new ConflictException('Insufficient stock');
-   const lines=[...quantities].map(([productId,row])=>({productId,quantity:row.quantity,unitPrice:row.price}));
-   const subtotal=lines.reduce((sum,line)=>sum+line.quantity*line.unitPrice,0);
+   const plan=await this.planGroupOrder(tx,id);
    const promotion=b?.code?await tx.promotion.findUnique({where:{code:str(b.code).toUpperCase()}}):null;
    if(b?.code&&!promotion)throw new BadRequestException('Unknown voucher');
-   let totals;try{totals=quote(subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher or total');}
+   let totals;try{totals=quote(plan.subtotal,promotion);}catch{throw new BadRequestException('Invalid voucher or total');}
    if(b?.expectedTotal!==undefined&&int(b.expectedTotal,0)!==totals.total)throw new ConflictException('Group total changed; review the quote again');
-   const order=await tx.order.create({data:{customerId,checkoutKey:'GROUP:'+id+':'+key,address,phone,recipient,payment:'cod',...totals,items:{create:lines}},include:{items:true,combos:true}});
-   for(const line of lines){const updated=await tx.inventory.updateMany({where:{productId:line.productId,quantity:{gte:line.quantity}},data:{quantity:{decrement:line.quantity}}});if(updated.count!==1)throw new ConflictException('Insufficient stock');await tx.stockMovement.create({data:{productId:line.productId,delta:-line.quantity,reason:'GROUP_ORDER:'+id+':'+order.id,staffId:'SYSTEM'}});}
+   const order=await tx.order.create({data:{customerId,checkoutKey,address,phone,recipient,payment:'cod',...totals,items:{create:plan.lines},combos:{create:plan.snapshots}},include:{items:true,combos:true}});
+   for(const [comboId,quantity] of plan.managed)await tx.combo.update({where:{id:comboId},data:{quantitySold:{increment:quantity}});
+   for(const [productId,quantity] of plan.deductions){const updated=await tx.inventory.updateMany({where:{productId,quantity:{gte:quantity}},data:{quantity:{decrement:quantity}}});if(updated.count!==1)throw new ConflictException('Insufficient stock');await tx.stockMovement.create({data:{productId,delta:-quantity,reason:'GROUP_ORDER:'+id+':'+order.id,staffId:'SYSTEM'}});}
    await tx.groupOrder.update({where:{id},data:{status:'ORDERED',orderId:order.id,closedAt:new Date()}});
    return order;
   },{isolationLevel:'Serializable'});}catch(e){const code=(e as {code?:string})?.code;if(code==='P2002'||code==='P2034'){const group=await this.db.groupOrder.findUnique({where:{id}});if(group?.orderId){const order=await this.db.order.findUnique({where:{id:group.orderId},include:{items:true,combos:true}});if(order)return order;}if(code==='P2034')throw new ConflictException('Group changed; retry');}throw e;}
