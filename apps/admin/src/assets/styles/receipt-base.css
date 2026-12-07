@@ -492,8 +492,9 @@ body,
   gap: 3px;
 }
 
-.pos-period-btn {
+ .pos-period-btn {
   min-height: 32px;
+  white-space: nowrap;
   white-space: nowrap;
   transition: background-color var(--duration-normal) ease, color var(--duration-normal) ease;
   border: none;
@@ -1168,8 +1169,6 @@ body,
 button:focus-visible {
   outline: 2px solid var(--sky);
   outline-offset: 2px;
-}
-.pos-period-btn { min-height: 32px; white-space: nowrap; }
-@media(max-width:640px) {
+}@media(max-width:640px) {
   .pos-period-btn,.pos-chip-btn,.btn-row { min-height: 44px; }
 }
