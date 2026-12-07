@@ -86,14 +86,14 @@ onUnmounted(() => previous?.focus());
       :class="[`pos-drawer--${props.tone || 'neon'}`, { 'is-busy': props.busy }]"
       role="dialog"
       aria-modal="true"
-      :aria-label="props.title"
+      aria-labelledby="pos-right-drawer-title"
       :aria-busy="props.busy ? 'true' : undefined"
       tabindex="-1"
       @keydown="handleKeydown"
       @click.stop
     >
       <div class="pos-drawer-head">
-        <h3 class="pos-drawer-head-title">{{ props.title }}</h3>
+        <h3 id="pos-right-drawer-title" class="pos-drawer-head-title">{{ props.title }}</h3>
         <button type="button" class="pos-close-x mono" @click="close" aria-label="Đóng" :disabled="props.busy">✕</button>
       </div>
       <div class="pos-drawer-body">
