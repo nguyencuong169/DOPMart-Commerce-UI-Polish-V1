@@ -540,7 +540,7 @@ onUnmounted(() => {
               (statusLabels[selectedOrder.status]?.variant || 'coral')
             "
           >
-            <span>TRẠNG THÁI BILL</span>
+            <span>TRẠNG THÁI ĐƠN</span>
             <span>
               {{
                 statusLabels[selectedOrder.status]?.label ||
@@ -550,7 +550,7 @@ onUnmounted(() => {
           </div>
           <div class="r80-meta-grid">
             <div class="r80-meta-row">
-              <span>Số hóa đơn:</span
+              <span>Mã đơn hàng:</span
               ><b>{{ selectedOrder.id }}</b>
             </div>
             <div class="r80-meta-row">
