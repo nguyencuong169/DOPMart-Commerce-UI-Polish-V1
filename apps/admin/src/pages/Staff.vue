@@ -81,7 +81,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
   <div class="heading" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h1>Nhân viên &amp; phân quyền</h1></div>
   <PosError :message="error" tone="coral" />
   <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
-  <section v-if="!busy && !error" class="panel">
+  <section v-if="!busy" class="panel">
     <h2>Tạo tài khoản</h2>
     <form @submit.prevent="create">
       <label>Họ tên <input v-model="form.name" required maxlength="120" /></label>
@@ -105,7 +105,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
       <PosButton type="submit" tone="primary" :loading="busy">Tạo tài khoản</PosButton>
     </form>
   </section>
-  <section v-if="!busy && !error" class="panel table-wrap">
+  <section v-if="!busy" class="panel table-wrap">
     <table>
       <thead>
         <tr>
