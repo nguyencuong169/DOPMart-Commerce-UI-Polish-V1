@@ -137,3 +137,8 @@ Before marking work complete:
 - Stock receipt confirmation updates both inventory quantity and weighted-average cost. Serialize confirmations so concurrent receipts cannot overwrite one another; on a serialization conflict, ask the operator to refresh and retry.
 - Do not display voucher usage, quota progress, realized savings, or other financial aggregates unless the backend persists enough transaction data to calculate them. Use an explicit “not recorded” state instead of placeholder zeroes or mixed-unit totals.
 - Admin combo availability counts must use the server-resolved availability reason (date range, daily hours, stock and quantity limit), not only the persisted `status` / `isActive` flags.
+
+
+## Inventory and order KPI integrity
+- Dashboard low-stock counts, replenishment lists, progress meters, and target quantities must use each product's persisted `target` (with the store's existing fallback), never a global hard-coded threshold.
+- Order-list monetary totals must exclude cancelled orders and must not display fabricated growth rates or payment-channel splits when those metrics are not persisted and calculated from source data.
