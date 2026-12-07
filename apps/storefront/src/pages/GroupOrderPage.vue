@@ -38,6 +38,35 @@ const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt 
 const statusLabel=computed(()=>statusLabels[group.value?.status||""]||"Không xác định");
 let inFlight:Promise<void>|null=null;
 let disposed=false;
+const realtime=ref(false);
+let streamAbort:AbortController|undefined;
+let retryTimer:number|undefined;
+let heartbeatTimer:number|undefined;
+let lastEvent=0;
+let lastSnapshot=0;
+let retryDelay=1000;
+function stopStream(){
+  streamAbort?.abort();streamAbort=undefined;
+  if(retryTimer!==undefined)clearTimeout(retryTimer);
+  retryTimer=undefined;realtime.value=false;
+}
+function startStream(){
+  stopStream();
+  const id=group.value?.id;
+  if(disposed||!id||!group.value?.isMember||!customer.connected.value)return;
+  const controller=new AbortController();streamAbort=controller;lastEvent=Date.now();
+  void customer.streamGroupEvents(id,controller.signal,kind=>{
+    if(controller.signal.aborted||streamAbort!==controller)return;
+    lastEvent=Date.now();realtime.value=true;retryDelay=1000;
+    if(kind==="sync")void loadGroup(true);
+  }).catch(()=>{}).finally(()=>{
+    if(streamAbort!==controller||disposed)return;
+    realtime.value=false;streamAbort=undefined;
+    void loadGroup(true);
+    retryTimer=window.setTimeout(startStream,retryDelay);
+    retryDelay=Math.min(retryDelay*2,15000);
+  });
+}
 const synchronized=ref(false);
 function acceptSnapshot(next:Group){
   if(disposed||next.inviteCode!==code.value)return;
@@ -56,7 +85,7 @@ async function loadGroup(silent=false){
     if(!silent)failure.value="";
     try{
       const preview=await customer.request<Group>("/commerce/group-orders/invite/"+encodeURIComponent(requestedCode));
-      if(requestedCode===code.value&&!disposed){acceptSnapshot(preview);synchronized.value=true;}
+      if(requestedCode===code.value&&!disposed){acceptSnapshot(preview);synchronized.value=true;lastSnapshot=Date.now();}
     }catch{
       if(requestedCode!==code.value||disposed)return;
       synchronized.value=false;
@@ -132,11 +161,13 @@ async function checkout(){
   }catch{await loadGroup(true);if(String(group.value?.status)!=="ORDERED")failure.value="Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và thử lại.";}
   finally{busy.value=false;}
 }
-onMounted(()=>{void loadProducts();void loadGroup();ticker=window.setInterval(()=>{now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible")void loadGroup(true);},2500);});
-function refreshVisible(){if(document.visibilityState==="visible")void loadGroup(true);}
-watch(code,()=>{group.value=null;quote.value=null;readyConfirm.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
+onMounted(()=>{void loadProducts();void loadGroup();ticker=window.setInterval(()=>{now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
+function refreshVisible(){if(document.visibilityState==="visible"){void loadGroup(true);if(!realtime.value)startStream();}}
+watch(()=>[group.value?.id,group.value?.isMember,customer.connected.value],()=>startStream());
+onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
+watch(code,()=>{stopStream();group.value=null;quote.value=null;readyConfirm.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
 onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);});
-onUnmounted(()=>{disposed=true;document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
+onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>
 
 <template>
@@ -176,7 +207,7 @@ onUnmounted(()=>{disposed=true;document.removeEventListener("visibilitychange",r
             </div>
           </section>
           <section class="purchase-panel group-order-panel">
-            <div class="purchase-panel-heading"><h2><UsersRound :size="20"/> Giỏ hàng nhóm</h2><p>{{ readyCount }}/{{ group.members?.length||0 }} đã chốt · {{ groupQuantity }} sản phẩm · tự cập nhật khoảng 2–3 giây</p></div>
+            <div class="purchase-panel-heading"><h2><UsersRound :size="20"/> Giỏ hàng nhóm</h2><p>{{ readyCount }}/{{ group.members?.length||0 }} đã chốt · {{ groupQuantity }} sản phẩm · {{ realtime ? "Đồng bộ trực tiếp" : "Đồng bộ định kỳ" }}</p></div>
             <div v-for="member in group.members" :key="member.id" class="group-order-member">
               <div class="group-order-member-head"><div class="group-member-identity"><span class="group-member-avatar" aria-hidden="true">{{ member.customer.name.slice(0,1).toUpperCase() }}</span><strong>{{ member.customer.name }} <span v-if="member.customerId===group.ownerId" class="group-role">Chủ nhóm</span><span v-if="member.isMe" class="group-role group-role-me">Bạn</span><span class="group-role">{{ member.readyAt ? "Đã chốt" : "Đang chọn" }}</span></strong></div><small>{{ formatMoney(member.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0)) }}</small></div>
               <div v-if="member.items.length" class="group-order-lines">
