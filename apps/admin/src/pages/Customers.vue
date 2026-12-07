@@ -26,7 +26,6 @@ const panelOpen = ref(false);
 const panelMode = ref<"create" | "edit" | "receipt">("create");
 const selected = ref<Customer | null>(null);
 const newForm = ref({ name: "", phone: "", channel: "POS Quầy" as const });
-const searchInput = ref<HTMLInputElement | null>(null);
 
 function tierOf(orders: number): "vip" | "reg" | "new" {
   if (orders >= 10) return "vip";
@@ -335,29 +334,6 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <div
-          class="pos-header-search"
-          style="flex: 1 1 260px; max-width: 360px; min-width: 0"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            ref="searchInput"
-            v-model="q"
-            type="text"
-            class="pos-search"
-            placeholder="Tìm mã #KH, tên, email, SĐT…"
-            aria-label="Tìm khách hàng"
-          />
-          <span class="pos-kbd mono">/</span>
-        </div>
         
       </div>
 
