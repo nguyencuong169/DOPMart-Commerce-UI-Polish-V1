@@ -100,8 +100,8 @@ async function chooseImage(event: Event) {
       const ctx = canvas.getContext("2d"); if (!ctx) throw Error("Không thể xử lý ảnh");
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       let data = canvas.toDataURL("image/webp", .8);
-      for (const quality of [.65,.5,.35,.2]) { if (data.length <= 80000) break; data = canvas.toDataURL("image/webp", quality); }
-      if (data.length > 80000) throw Error("Ảnh quá lớn sau khi nén");
+      for (const quality of [.65,.5,.35,.2]) { if (data.length <= 240000) break; data = canvas.toDataURL("image/webp", quality); }
+      if (data.length > 240000) throw Error("Ảnh vẫn quá lớn sau khi nén. Hãy chọn ảnh khác có dung lượng nhỏ hơn.");
       if (draft.value === current) { current.imageData = data; imageName.value = file.name; }
     } finally { bitmap.close(); }
   } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
@@ -283,8 +283,7 @@ async function save() {
     resetPanel();
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
   } catch (e) {
-    error.value =
-      "Lưu sản phẩm không thành công. Kiểm tra lại thông tin và thử lại.";
+    error.value = e instanceof Error ? `Lưu sản phẩm thất bại: ${e.message}` : "Lưu sản phẩm không thành công. Vui lòng thử lại.";
   } finally {
     loading.value = false;
   }
