@@ -111,45 +111,47 @@ const kpiOutVal = computed(
   () => catalog.products.filter((p) => p.stock === 0).length,
 );
 const urgentCount = computed(() => kpiLowVal.value + kpiOutVal.value);
-const totalStockValue = computed(() =>
-  catalog.products.reduce((n, p) => n + p.stock * p.price, 0),
-);
 
-const kpiItems = computed<KpiMetricItem[]>(() => [
-  {
-    id: "net",
-    code: "PRM_01 // NET_REV",
-    tag: "ACCOUNTING",
-    label: "Doanh thu thuần sau KM & Combo",
-    value: `${money(totalStockValue.value)}`,
-    delta: "THEO GIÁ BÁN",
-    deltaTone: "up",
-    tone: "neon",
-    hint: "Công thức ›",
-  },
-  {
-    id: "combo",
-    code: "PRM_02 // COMBO_LIVE",
-    tag: "BUNDLE",
-    label: "Gói Combo đang mở bán",
-    value: `${catalog.products.filter((p) => p.stock > 0).length} gói`,
-    delta: "TỰ KHÓA KHI HẾT 1 SKU",
-    deltaTone: "warn",
-    tone: "amber",
-    hint: "Mở tab Combo ›",
-  },
-  {
-    id: "saved",
-    code: "PRM_03 // SAVED",
-    tag: "80MM",
-    label: "Tổng chiết khấu đã cấp",
-    value: `${money(urgentCount.value * 10000)}`,
-    delta: "Voucher + Combo Pro-rata",
-    deltaTone: "up",
-    tone: "sky",
-    hint: "Mô phỏng ›",
-  },
-]);
+const kpiItems = computed<KpiMetricItem[]>(() => {
+  const activePromotions = catalog.promotions.filter((promotion) => promotion.active).length;
+  const activeCombos = catalog.combos.filter((combo) => combo.isActive && combo.status === "active").length;
+
+  return [
+    {
+      id: "active-promotions",
+      code: "PRM_01 // PROMO_ACTIVE",
+      tag: "VOUCHER",
+      label: "Khuyến mãi đang hoạt động",
+      value: `${activePromotions} mã`,
+      delta: "THEO TRẠNG THÁI API",
+      deltaTone: "up",
+      tone: "neon",
+      hint: "Mã đang áp dụng",
+    },
+    {
+      id: "active-combos",
+      code: "PRM_02 // COMBO_LIVE",
+      tag: "BUNDLE",
+      label: "Combo đang mở bán",
+      value: `${activeCombos} gói`,
+      delta: "THEO TRẠNG THÁI API",
+      deltaTone: "up",
+      tone: "amber",
+      hint: "Mở tab Combo ›",
+    },
+    {
+      id: "total-combos",
+      code: "PRM_03 // COMBO_TOTAL",
+      tag: "CATALOG",
+      label: "Tổng Combo đã tạo",
+      value: `${catalog.combos.length} gói`,
+      delta: "BAO GỒM ĐANG BÁN & TẠM DỪNG",
+      deltaTone: "sky",
+      tone: "sky",
+      hint: "Danh mục Combo",
+    },
+  ];
+});
 
 const navItems = computed(() => [
   { key: "/", label: "Tổng quan", to: "/" },
