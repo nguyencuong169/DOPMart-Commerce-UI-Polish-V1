@@ -161,6 +161,11 @@ export class ComboAdminController {
     if (!existing) throw new NotFoundException('Combo not found');
 
     validateSchedule(data);
+    if(data.name!==undefined&&(typeof data.name!=='string'||!data.name.trim()||data.name.trim().length>200))throw new BadRequestException('Tên Combo không hợp lệ');
+    if(data.desc!==undefined&&(typeof data.desc!=='string'||data.desc.length>2000))throw new BadRequestException('Mô tả Combo không hợp lệ');
+    const effectiveStart=data.startDate!==undefined?(data.startDate?new Date(data.startDate):null):existing.startDate;
+    const effectiveEnd=data.endDate!==undefined?(data.endDate?new Date(data.endDate):null):existing.endDate;
+    if(effectiveStart&&effectiveEnd&&effectiveStart>effectiveEnd)throw new BadRequestException('Invalid combo date range');
     if (data.comboPrice!==undefined && (!Number.isSafeInteger(data.comboPrice)||data.comboPrice<=0||data.comboPrice>2_000_000_000)) throw new BadRequestException('Invalid combo price');
     if (data.items) {
       if (!Array.isArray(data.items) || data.items.length < 2 || data.items.length > 100 || data.items.some(i=>!i || typeof i.productId!=='string' || !Number.isSafeInteger(i.qty) || i.qty<1 || i.qty>99 || (i.discountPct!==undefined&&(!Number.isInteger(i.discountPct)||i.discountPct<0||i.discountPct>100)))) {
@@ -192,7 +197,7 @@ export class ComboAdminController {
     const combo = await this.db.combo.update({
       where: { id },
       data: {
-        name: data.name,
+        name: data.name!==undefined?data.name.trim():undefined,
         desc: data.desc,
         status: data.status,
         comboPrice: data.comboPrice,
