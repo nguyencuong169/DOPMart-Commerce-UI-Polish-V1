@@ -62,9 +62,13 @@ async function save() {
         sortOrder: sortOrder.value,
       },
     );
-    await s.load();
     resetForm();
-    error.value = '';
+    try {
+      await s.load();
+      error.value = '';
+    } catch {
+      error.value = 'Danh mục đã được lưu nhưng danh sách chưa làm mới được. Vui lòng nhấn Làm mới.';
+    }
   } catch (e) {
     if (editing.value && isMissingCategoryError(e)) {
       resetForm();
@@ -101,7 +105,11 @@ async function remove(key: string) {
   try {
     await adminRequest('/categories/' + encodeURIComponent(key), 'DELETE');
     if (editing.value && id.value === key) resetForm();
-    await s.load();
+    try {
+      await s.load();
+    } catch {
+      error.value = 'Danh mục đã được xóa nhưng danh sách chưa làm mới được. Vui lòng nhấn Làm mới.';
+    }
   } catch (e) {
     if (isMissingCategoryError(e)) {
       if (editing.value && id.value === key) resetForm();
