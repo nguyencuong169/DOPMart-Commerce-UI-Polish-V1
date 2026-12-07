@@ -206,7 +206,7 @@ export class CommerceController {
    if(group.ownerId!==customerId)throw new UnauthorizedException();
    if(group.status==='ORDERED'&&group.orderId){const done=await tx.order.findUnique({where:{id:group.orderId},include:{items:true,combos:true}});if(done)return done;}
    if(group.status!=='LOCKED')throw new ConflictException('Group must be locked before checkout');
-   const existing=await tx.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:key}},include:{items:true,combos:true}});
+   const existing=await tx.order.findUnique({where:{customerId_checkoutKey:{customerId,checkoutKey:'GROUP:'+id+':'+key}},include:{items:true,combos:true}});
    if(existing){await tx.groupOrder.update({where:{id},data:{status:'ORDERED',orderId:existing.id}});return existing;}
    if(!group.items.length)throw new ConflictException('Group cart is empty');
    const quantities=new Map<string,{quantity:number;price:number}>();
