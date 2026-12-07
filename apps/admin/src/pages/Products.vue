@@ -90,10 +90,10 @@ const navItems = computed<NavItemConfig[]>(() => [
 ]);
 
 const kpiLowVal = computed(
-  () => catalog.products.filter((p) => p.stock < 10 && p.stock > 0).length,
+  () => catalog.products.filter((p) => p.active && p.stock < 10 && p.stock > 0).length,
 );
 const kpiOutVal = computed(
-  () => catalog.products.filter((p) => p.stock === 0).length,
+  () => catalog.products.filter((p) => p.active && p.stock === 0).length,
 );
 const urgentCount = computed(() => kpiLowVal.value + kpiOutVal.value);
 const totalStockValue = computed(() =>
@@ -106,7 +106,7 @@ const kpiItems = computed<KpiMetricItem[]>(() => [
     code: "KPI_01 // SKU",
     tag: "CATALOG",
     label: "Tổng mã sản phẩm",
-    value: `${catalog.products.length} SKU`,
+    value: `${catalog.products.filter(p => p.active).length} SKU`,
     delta: "ĐANG VẬN HÀNH",
     deltaTone: "up",
     tone: "neon",
@@ -273,6 +273,7 @@ async function remove(p: AdminProduct) {
 }
 
 async function adjustStock(p: AdminProduct, delta: number) {
+  if (!p.active || loading.value) return;
   const meta = getStockMeta(p);
   const qty = delta > 0 ? meta.suggestAdd : delta;
   try {
@@ -685,7 +686,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
               <td class="nowrap">
                 <PosStatusTag
                   :label="stockLabel(p.stock, p.active)"
-                  :tone="stockTone(p.stock)"
+                  :tone="p.active ? stockTone(p.stock) : 'coral'"
                 />
               </td>
               <td class="nowrap">
@@ -693,7 +694,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                   <button
                     type="button"
                     class="act-btn act-btn--go"
-                    @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)"
+                    @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)" :disabled="loading || !p.active"
                   >
                     +{{ getStockMeta(p).suggestAdd }}
                   </button>
@@ -757,7 +758,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 <div class="prod-sku mono">{{ p.id }}</div>
               </div>
             </div>
-            <span class="tag-pos" :class="`tag-pos--${stockTone(p.stock)}`">{{
+            <span class="tag-pos" :class="`tag-pos--${p.active ? stockTone(p.stock) : 'coral'}`">{{
               stockLabel(p.stock, p.active)
             }}</span>
           </div>
@@ -766,7 +767,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <button
               type="button"
               class="act-btn act-btn--go"
-              @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)"
+              @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)" :disabled="loading || !p.active"
             >
               Nhập {{ getStockMeta(p).suggestAdd }}
             </button>
