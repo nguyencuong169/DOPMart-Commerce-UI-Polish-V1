@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { quote, transition, groupOwnerCartCleanupIds } from "../src/commerce-domain.ts";
+import { quote, transition, groupOwnerCartCleanupIds, groupIsOpen, groupCanEditOwnItems, groupCanCheckout } from "../src/commerce-domain.ts";
 const p = {
   kind: "shipping",
   value: 20000,
@@ -40,3 +40,17 @@ assert.deepEqual(
 assert.deepEqual(groupOwnerCartCleanupIds(null, originalCart), []);
 assert.deepEqual(groupOwnerCartCleanupIds([{ productId: "unchanged", quantity: 2 }], []), []);
 console.log("11 assertions passed");
+
+const now = new Date("2026-12-07T08:00:00.000Z");
+const expiresLater = new Date("2026-12-07T08:30:00.000Z");
+const alreadyExpired = new Date("2026-12-07T07:59:00.000Z");
+assert.equal(groupIsOpen("OPEN", expiresLater, now), true);
+assert.equal(groupIsOpen("OPEN", alreadyExpired, now), false);
+assert.equal(groupIsOpen("LOCKED", expiresLater, now), false);
+assert.equal(groupCanEditOwnItems("OPEN", expiresLater, true, now), true);
+assert.equal(groupCanEditOwnItems("OPEN", expiresLater, false, now), false);
+assert.equal(groupCanEditOwnItems("LOCKED", expiresLater, true, now), false);
+assert.equal(groupCanCheckout("LOCKED", true), true);
+assert.equal(groupCanCheckout("LOCKED", false), false);
+assert.equal(groupCanCheckout("OPEN", true), false);
+console.log("20 assertions passed");
