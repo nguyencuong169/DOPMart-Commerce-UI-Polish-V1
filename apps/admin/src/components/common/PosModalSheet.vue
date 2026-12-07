@@ -130,6 +130,12 @@ onUnmounted(()=>{if(props.isOpen)previous?.focus();});
 .pos-modal-head,.pos-modal-foot{flex-shrink:0}
 .pos-modal-box.tone-coral{border-color:var(--coral)}
 .tone-coral .pos-modal-head-title{color:var(--coral)}
+.pos-modal-box.tone-amber{border-color:var(--amber)}
+.tone-amber .pos-modal-head-title{color:var(--amber)}
+.pos-modal-box.tone-sky{border-color:var(--sky)}
+.tone-sky .pos-modal-head-title{color:var(--sky)}
 .tone-coral .pos-btn--coral{color:var(--coral);border-color:var(--coral)}
+.tone-amber .pos-btn--amber{color:var(--amber);border-color:var(--amber)}
+.tone-sky .pos-btn--sky{color:var(--sky);border-color:var(--sky)}
 @media(max-width:600px){.pos-modal-backdrop{align-items:flex-end}.pos-modal-box{max-width:100%;width:100%!important;border-radius:16px 16px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));}.pos-modal-foot button,.pos-close-x{min-height:44px}}
 </style>
