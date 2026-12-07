@@ -700,24 +700,47 @@ onUnmounted(() => {
 <style scoped>
 .pos-page-wrap {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   width: 100%;
   min-width: 0;
-  height: 100%;
   min-height: 0;
+  height: 100%;
   overflow: hidden;
   padding-bottom: 0;
   gap: 14px;
 }
-.pos-page-wrap > .pos-kpis { margin: 0; }
-.pos-page-wrap > .pos-alert-bar { margin: 0; }
+.pos-page-wrap > .pos-kpis,
+.pos-page-wrap > .pos-alert-bar {
+  flex: 0 0 auto;
+  margin: 0;
+}
 .pos-page-wrap > .receipt-ticket--full-height {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  margin: 0;
+}
+.pos-page-wrap .pos-table-wrap,
+.pos-page-wrap .mobile-cards-list {
   flex: 1 1 auto;
   min-height: 0;
+  overscroll-behavior: contain;
+}
+.pos-page-wrap .pos-table-wrap {
   overflow: auto;
-  margin: 0;
+  scrollbar-width: auto;
+  scrollbar-color: var(--line-bright) var(--surface-pos);
+}
+.pos-page-wrap .mobile-cards-list {
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+.pos-page-wrap .table-foot-summary {
+  flex: 0 0 auto;
 }
 .panel-head {
   display: flex;
