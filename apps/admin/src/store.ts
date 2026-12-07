@@ -36,6 +36,7 @@ export type Combo = {
   totalDiscount: number;
   savePct: number;
   availableSets: number;
+  availabilityReason?: 'paused'|'scheduled'|'invalid'|'limit'|'stock'|'available';
   createdAt: string;
 };
 
