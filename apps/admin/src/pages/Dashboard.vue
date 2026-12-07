@@ -946,7 +946,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
       :is-open="stockInModalOpen"
       :preselect-product-id="preselectProductId"
       @update:is-open="stockInModalOpen = $event"
-      @submitted="async () => { await catalog.load(); }"
+      @submitted="() => showToast('Đã cập nhật tồn kho', 'neon')"
     />
   </template>
 
