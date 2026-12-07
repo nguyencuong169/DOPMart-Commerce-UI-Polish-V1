@@ -450,8 +450,8 @@ const allRealOrders = computed(() =>
 
 const filteredOrders = computed(() => {
   const list = allRealOrders.value;
-  if (activeTab.value === "all") return list.slice(0, 5);
-  return list.filter((o) => o.status === activeTab.value).slice(0, 5);
+  if (activeTab.value === "all") return list;
+  return list.filter((o) => o.status === activeTab.value);
 });
 
 function productName(productId: string): string {
@@ -467,7 +467,7 @@ const lowStockProducts = computed(() =>
   catalogLoaded.value ? catalog.products
     .filter((p) => p.active && p.stock < 10)
     .sort((a, b) => a.stock - b.stock)
-    .slice(0, 6) : [],
+    : [],
 );
 
 type OrderStatus = "done" | "go" | "wait";
@@ -1798,7 +1798,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
     scroll-snap-align: start;
   }
   .pos-table-wrap {
-    display: none;
+    display: block;
   }
 }
 
@@ -1869,4 +1869,21 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 #stockSection .stock-top { flex-wrap:wrap; gap:6px; }
 #stockSection .stock-top b { overflow-wrap:anywhere; min-width:0; }
 @media(max-width:900px){.pos-bento-grow{grid-template-columns:minmax(0,1fr);} }
+
+/* Keep the card header outside the scrollport; constrain the actual list. */
+.pos-bento-grow { align-items: start; }
+#ordersSection, #stockSection { display:flex; flex-direction:column; min-width:0; min-height:0; max-width:100%; }
+#ordersSection > :not(.dashboard-scroll), #stockSection > :not(.dashboard-scroll) { flex-shrink:0; }
+#ordersSection .dashboard-scroll, #stockSection .dashboard-scroll {
+  display:block; flex:0 1 auto; width:100%; box-sizing:border-box;
+  max-height:clamp(200px,36vh,380px); max-height:clamp(200px,36dvh,380px);
+  overflow-y:auto !important; overflow-x:auto !important;
+  overscroll-behavior:auto; touch-action:pan-x pan-y; scrollbar-gutter:stable;
+  scrollbar-color:var(--line-bright) transparent;
+}
+#ordersSection .pos-table thead { position:sticky; top:0; z-index:2; background:var(--surface-pos); }
+#stockSection .stock-row { flex-shrink:0; }
+#ordersSection .dashboard-scroll:focus-visible, #stockSection .dashboard-scroll:focus-visible { outline:2px solid var(--neon); outline-offset:-2px; }
+@media(max-width:980px){.pos-bento-grow{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){#ordersSection .dashboard-scroll,#stockSection .dashboard-scroll{max-height:320px;max-height:min(320px,55dvh)}}
 </style>
