@@ -99,6 +99,19 @@ body { margin: 0; background: var(--bg-pos); color: var(--text-sub); font-family
 }
 
 
+/* Match Combo's single-gutter layout: AdminShell owns page padding. */
+.pos-route-frame > .pos-workspace {
+  padding: 0;
+  gap: 16px;
+  min-width: 0;
+}
+@media (max-width: 860px) {
+  .pos-route-frame > .pos-workspace { gap: 14px; }
+}
+@media (max-width: 560px) {
+  .pos-route-frame > .pos-workspace { gap: 12px; }
+}
+
 /* Shared POS page kit for secondary admin screens (Reports, Inventory, Categories). */
 .pos-route-frame .pos-simple-page {
   display: flex;
