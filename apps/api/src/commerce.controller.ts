@@ -590,7 +590,7 @@ export class CommerceController {
       typeof b?.name === "string" && b.name.trim()
         ? str(b.name, 100)
         : "Đơn nhóm DOP Mart";
-    const group = await this.db.$transaction(async (tx) => {
+    const group = await this.groupMutation(async (tx) => {
       const row = await tx.groupOrder.create({
         data: {
           inviteCode: randomToken(),
@@ -621,6 +621,7 @@ export class CommerceController {
             item.quantity,
             item.product.inventory?.quantity ?? 0,
           );
+          if(quantity!==item.quantity)throw new ConflictException("Cart stock changed; review your cart");
           if (quantity > 0)
             initial.push({ productId: item.productId, quantity });
         } else { throw new ConflictException("Cart product unavailable"); }
@@ -717,7 +718,8 @@ export class CommerceController {
       if(member.readyAt)return;
       if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
       const allReady=group.members.every(m=>m.id===member.id||m.readyAt!==null);
-      if(allReady&&!(await tx.groupOrderItem.count({where:{groupId:id}})))throw new ConflictException("Cannot lock an empty group");
+      if(!(await tx.groupOrderItem.count({where:{groupId:id}})))throw new ConflictException("Cannot ready an empty group");
+      if(allReady)await this.planGroupOrder(tx,id);
       const now=new Date();
       await tx.groupOrderMember.update({where:{id:member.id},data:{readyAt:now}});
       await tx.groupOrder.update({where:{id},data:{revision:{increment:1},...(allReady?{status:"LOCKED",closedAt:now}:{})}});
@@ -764,11 +766,17 @@ export class CommerceController {
           if (member.readyAt) throw new ConflictException("Member already ready");
           await tx.groupOrder.update({where:{id},data:{revision:{increment:1}}});
           if (quantity === 0) {
+            const own = await tx.groupOrderItem.findUnique({where:{memberId_productId:{memberId:member.id,productId}}});
+            if(b?.expectedQuantity!==undefined && int(b.expectedQuantity,0,99)!==(own?.quantity??0))throw new ConflictException("Quantity changed; refresh and retry");
+            const remaining=await tx.groupOrderItem.count({where:{groupId:id,NOT:{memberId:member.id,productId}}});
+            if(!remaining && group.members.some(m=>m.readyAt))throw new ConflictException("Cannot empty a group with ready members");
             await tx.groupOrderItem.deleteMany({
               where: { memberId: member.id, productId },
             });
             return { ok: true };
           }
+          const own = await tx.groupOrderItem.findUnique({where:{memberId_productId:{memberId:member.id,productId}}});
+          if(b?.expectedQuantity!==undefined && int(b.expectedQuantity,0,99)!==(own?.quantity??0))throw new ConflictException("Quantity changed; refresh and retry");
           const comboId = managedComboId(productId);
           const existing = await tx.groupOrderItem.findMany({
             where: { groupId: id, productId },
@@ -935,7 +943,6 @@ export class CommerceController {
               include: { items: true, combos: true },
             });
             if (done) {
-              await clearUnchangedOwnerCartItems();
               return done;
             }
           }
