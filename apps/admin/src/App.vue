@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useToast } from './composables/useToast';
+import PosToast from './components/common/PosToast.vue';
 import { useRoute } from 'vue-router';
 import { computed, provide, ref, watch } from 'vue';
 import { provideHeaderRoot } from './composables/useHeaderActions';
@@ -7,7 +7,7 @@ import AdminShell from './components/common/AdminShell.vue';
 
 const route = useRoute();
 provideHeaderRoot();
-const { toastState } = useToast();
+
 const globalSearch = ref('');
 watch(()=>route.path,()=>{globalSearch.value='';});
 provide('adminHeaderSearch', globalSearch);
@@ -74,28 +74,11 @@ const navItems = [
     </div>
   </AdminShell>
 
-  <div v-if="toastState" class="global-toast mono">
-    {{ toastState.text }}
-  </div>
+  <PosToast />
 </template>
 
 <style scoped>
-.global-toast {
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  z-index: var(--z-toast);
-  background: var(--surface-elev);
-  border-top: 1.5px dashed var(--line-neon);
-  border-right: 1.5px dashed var(--line-neon);
-  border-bottom: 1.5px dashed var(--line-neon);
-  border-left: 4px solid var(--neon);
-  border-radius: 9px;
-  padding: 10px 15px;
-  color: var(--text-ink);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-}
+
 
 /* Login page — full screen, no sidebar/header reserved space */
 :not(.admin-shell) > .pos-auth-shell,
