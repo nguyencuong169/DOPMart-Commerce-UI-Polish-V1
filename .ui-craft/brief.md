@@ -157,3 +157,8 @@ Before marking work complete:
 - Seed orders that deduct stock must validate every line before creating the order, then update balances and create matching StockMovement rows in the same transaction. Insufficient stock must abort the seed transaction rather than leave an order without its stock deduction.
 
 - Order fulfillment acceptance coverage must verify that checkout deducts stock once, transitions through confirmed/shipping/completed do not mutate stock, and cancellation attempts from shipping/completed are rejected without restoring stock.
+
+### Managed combo stock and validation invariants
+- Managed combos are offers over physical product SKUs, never independent inventory balances. Checkout and group checkout must aggregate component demand across standalone items and every selected combo before any stock deduction.
+- A combo order stores component OrderItems and an OrderCombo snapshot. Cancellation restores the stored component quantities and combo sold quota exactly once, independent of later combo edits.
+- Legacy `/combos` and admin `/admin/combos` write endpoints must enforce equivalent validation for status, discount, dates, names, and item composition; partial date updates must preserve a valid effective date range.
