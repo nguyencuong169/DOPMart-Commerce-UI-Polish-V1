@@ -725,9 +725,9 @@ async function submit() {
             v-if="customer.remote && serverQuote"
             :subtotal="serverQuote.subtotal"
             :shipping-fee="serverQuote.shippingFee"
-            :shipping-discount="0"
-            :coupon-discount="serverQuote.discount"
-            :coupon-code="appliedCode || 'ưu đãi'"
+            :shipping-discount="serverQuote.shippingDiscount"
+            :coupon-discount="serverQuote.merchandiseDiscount"
+            :coupon-code="serverQuote.merchandiseDiscount > 0 ? (appliedCode || 'ưu đãi') : undefined"
             :grand-total="serverQuote.total"
             total-label="Tổng thanh toán"
           />
