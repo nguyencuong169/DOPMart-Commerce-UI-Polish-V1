@@ -332,6 +332,61 @@ function closeCsvModal() {
   csvPreview.value = [];
 }
 
+type ImportRow = { row:number; product:AdminProduct; errors:string[]; warnings:string[]; action:'create'|'update'|'skip' };
+const importing=ref(false);
+const importResult=ref<{created:number;updated:number;skipped:number;failed:number}|null>(null);
+function parseCsvLine(line:string):string[] {
+ const out:string[]=[];let value='';let quoted=false;
+ for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===','&&!quoted){out.push(value.trim());value='';}else value+=ch;}
+ out.push(value.trim());return out;
+}
+function normalizeName(value:string){return value.normalize('NFC').trim().replace(/\\s+/g,' ').toLocaleLowerCase('vi-VN');}
+function onCsvFile(event:Event){
+ const file=(event.target as HTMLInputElement).files?.[0];if(!file)return;
+ csvFile.value=file;csvPreview.value=[];importResult.value=null;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const lines=String(reader.result??'').replace(/^\\uFEFF/,'').split(/\\r?\\n/).filter(x=>x.trim());
+   if(lines.length<2)throw new Error('File CSV không có dữ liệu');
+   const headers=parseCsvLine(lines[0]).map(x=>x.toLocaleLowerCase('vi-VN'));
+   const col=(...names:string[])=>headers.findIndex(h=>names.includes(h));
+   const idx={id:col('id','sku','mã sku'),name:col('name','tên sản phẩm'),category:col('category','danh mục'),price:col('price','giá bán'),unit:col('unit','đơn vị'),stock:col('stock','tồn kho'),target:col('target','định mức tồn'),brand:col('brand','thương hiệu'),origin:col('origin','xuất xứ'),desc:col('desc','description','mô tả')};
+   if(idx.id<0||idx.name<0||idx.category<0||idx.price<0)throw new Error('Thiếu cột bắt buộc: id, name, category, price');
+   const seen=new Set<string>();
+   csvPreview.value=lines.slice(1).map((line,i)=>{
+    const v=parseCsvLine(line),get=(k:keyof typeof idx)=>idx[k]>=0?(v[idx[k]]??''):'';
+    const id=get('id'),name=get('name'),category=get('category'),price=Number(get('price')),stock=get('stock')===''?0:Number(get('stock')),target=get('target')===''?10:Number(get('target'));
+    const errors:string[]=[],warnings:string[]=[];
+    if(!id||!name||!category)errors.push('Thiếu ID/SKU, tên hoặc danh mục');
+    if(!Number.isSafeInteger(price)||price<0)errors.push('Giá bán không hợp lệ');
+    if(!Number.isSafeInteger(stock)||stock<0||!Number.isSafeInteger(target)||target<1)errors.push('Tồn kho/định mức không hợp lệ');
+    if(!catalog.categories.some(c=>c.name===category))errors.push('Danh mục không tồn tại');
+    if(seen.has(id))errors.push('SKU bị lặp trong file');seen.add(id);
+    const existing=catalog.products.find(p=>p.id===id);
+    const sameName=catalog.products.find(p=>normalizeName(p.name)===normalizeName(name)&&p.id!==id);
+    if(sameName)warnings.push('Tên trùng sản phẩm '+sameName.id);
+    const product:AdminProduct={id,name,category,price,stock,target,selling:existing?.selling??true,sku:id,active:existing?.active??true,unit:get('unit'),brand:get('brand'),origin:get('origin'),desc:get('desc')};
+    return {row:i+2,product,errors,warnings,action:existing?'update':'create'} as ImportRow;
+   });
+  }catch(e){error.value=e instanceof Error?e.message:'Không đọc được CSV';}
+ };
+ reader.onerror=()=>{error.value='Không thể đọc file CSV';};
+ reader.readAsText(file,'UTF-8');
+}
+async function confirmCsvImport(){
+ if(importing.value)return;
+ const rows=csvPreview.value as ImportRow[];const valid=rows.filter(r=>!r.errors.length);
+ importing.value=true;const result={created:0,updated:0,skipped:0,failed:0};
+ try{
+  for(const row of valid){
+   try{await catalog.save(row.product);if(row.action==='create')result.created++;else result.updated++;}
+   catch{result.failed++;}
+  }
+  result.skipped=rows.length-valid.length;importResult.value=result;
+  showToast('Đã xử lý import CSV','neon');
+ }finally{importing.value=false;}
+}
 function resetFilters() {
   searchQuery.value = "";
   categoryFilter.value = "all";
@@ -728,6 +783,25 @@ onMounted(async () => {
         </div>
       </div>
     </section>
+
+  <!-- CSV IMPORT -->
+  <div v-if="csvModalOpen" class="csv-import-backdrop" @click.self="closeCsvModal">
+    <section class="csv-import-panel" role="dialog" aria-modal="true" aria-labelledby="csvImportTitle">
+      <header class="csv-import-head"><div><h2 id="csvImportTitle">IMPORT SẢN PHẨM HÀNG LOẠT</h2><p>CSV UTF-8 · Cột bắt buộc: id, name, category, price</p></div><button type="button" class="act-btn" @click="closeCsvModal">Đóng ✕</button></header>
+      <div class="csv-import-tools">
+        <a class="act-btn" href="data:text/csv;charset=utf-8,%EF%BB%BFid%2Cname%2Ccategory%2Cprice%2Cunit%2Cstock%2Ctarget%2Cbrand%2Corigin%2Cdesc%0ASKU-001%2CNuoc%20suoi%20500ml%2CDo%20uong%2C5000%2Cchai%2C0%2C10%2CBrand%2CViet%20Nam%2CMo%20ta" download="dop-products-template.csv">Tải CSV mẫu</a>
+        <label class="act-btn act-btn--go">Chọn file CSV<input type="file" accept=".csv,text/csv" hidden @change="onCsvFile" /></label>
+        <span v-if="csvFile" class="csv-file-name">{{csvFile.name}}</span>
+      </div>
+      <p v-if="error" class="csv-import-error">{{error}}</p>
+      <div v-if="csvPreview.length" class="csv-preview-wrap">
+        <div class="csv-import-counts"><span>{{csvPreview.length}} dòng</span><span class="csv-count-ok">{{csvPreview.filter(r=>!r.errors.length).length}} hợp lệ</span><span class="csv-count-bad">{{csvPreview.filter(r=>r.errors.length).length}} lỗi</span></div>
+        <table class="csv-preview-table"><thead><tr><th>Dòng</th><th>SKU</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Giá</th><th>Hành động</th><th>Kiểm tra</th></tr></thead><tbody><tr v-for="r in csvPreview" :key="r.row"><td>{{r.row}}</td><td>{{r.product.id}}</td><td>{{r.product.name}}</td><td>{{r.product.category}}</td><td>{{formatVnd(r.product.price)}}</td><td>{{r.action==='create'?'Thêm mới':'Cập nhật'}}</td><td><span v-if="r.errors.length" class="csv-count-bad">{{r.errors.join('; ')}}</span><span v-else-if="r.warnings.length" class="csv-count-warn">{{r.warnings.join('; ')}}</span><span v-else class="csv-count-ok">Hợp lệ</span></td></tr></tbody></table>
+      </div>
+      <div v-if="importResult" class="csv-import-result">Hoàn tất: {{importResult.created}} thêm mới · {{importResult.updated}} cập nhật · {{importResult.skipped}} bỏ qua do lỗi · {{importResult.failed}} thất bại</div>
+      <footer class="csv-import-foot"><button type="button" class="pos-btn" @click="closeCsvModal">Đóng</button><button type="button" class="pos-btn pos-btn--primary" :disabled="importing||!csvPreview.length||!csvPreview.some(r=>!r.errors.length)" @click="confirmCsvImport">{{importing?'Đang import…':'Xác nhận Import'}}</button></footer>
+    </section>
+  </div>
 
   <!-- RIGHT PANEL -->
   <div
@@ -1932,4 +2006,15 @@ tbody tr:hover td {
 @media (max-width: 860px) {
   .pos-products-page #catalogSection .mobile-prod-list { overflow-y: auto; }
 }
+
+.csv-import-backdrop{position:fixed;inset:0;z-index:var(--z-overlay);display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,6,9,.76)}
+.csv-import-panel{display:flex;flex-direction:column;gap:14px;width:min(1180px,96vw);max-height:90vh;min-height:0;padding:18px;background:var(--surface-pos);border:1px solid var(--line-bright);border-radius:var(--radius-lg);box-shadow:var(--component-drawer-shadow);color:var(--text-ink)}
+.csv-import-head,.csv-import-foot,.csv-import-tools,.csv-import-counts{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.csv-import-head h2{margin:0;font-size:var(--fs-md);font-weight:800}.csv-import-head p{margin:4px 0 0;color:var(--text-dim);font-size:var(--fs-xs)}
+.csv-import-tools{justify-content:flex-start}.csv-import-tools a{color:var(--text-ink);text-decoration:none}.csv-file-name{color:var(--text-sub);font-size:var(--fs-xs)}
+.csv-preview-wrap{min-height:0;overflow:auto;border:1px solid var(--line-crisp);border-radius:var(--radius-md)}
+.csv-preview-table{width:100%;border-collapse:collapse;font-size:var(--fs-xs)}.csv-preview-table th,.csv-preview-table td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line-crisp);vertical-align:top}.csv-preview-table td{white-space:normal;overflow-wrap:anywhere}
+.csv-count-ok{color:var(--neon)}.csv-count-bad,.csv-import-error{color:var(--coral)}.csv-count-warn{color:var(--amber)}.csv-import-error{margin:0;font-size:var(--fs-xs)}.csv-import-result{padding:10px;background:var(--neon-soft);border-radius:var(--radius-md);font-size:var(--fs-xs)}
+.csv-import-foot{justify-content:flex-end;padding-top:10px;border-top:1px dashed var(--line-crisp)}.csv-import-foot button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){.csv-import-backdrop{padding:6px}.csv-import-panel{width:100%;max-height:94vh;padding:12px}.csv-preview-table{min-width:760px}}
 </style>
