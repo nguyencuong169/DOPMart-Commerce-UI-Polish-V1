@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import PosModalSheet from '../components/common/PosModalSheet.vue';
+import {useConfirmDialog} from '../composables/useConfirmDialog';
+const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
+
 import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { ref, onMounted } from 'vue';
@@ -71,7 +75,7 @@ function isCategoryInUseError(e: unknown) {
 }
 const categoryInUseMessage = 'Không thể xóa danh mục này vì vẫn còn sản phẩm thuộc danh mục. Vui lòng chuyển sản phẩm sang danh mục khác hoặc xóa sản phẩm trước.';
 async function remove(key: string) {
-  if (!confirm('Xóa danh mục?')) return;
+  if (busy.value || !await askConfirm('Xác nhận xóa danh mục', `Xóa danh mục ${key}? Danh mục đang có sản phẩm sẽ không được xóa.`) || busy.value) return;
   error.value = '';
   if (s.products.some((product) => product.category === key)) {
     error.value = categoryInUseMessage;
@@ -185,6 +189,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
       </div>
     </section>
   </div>
+<Teleport to="body"><PosModalSheet :is-open="confirmOpen" :title="confirmTitle" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)"><template #body><p class="pos-confirm-desc">{{confirmMessage}}</p></template></PosModalSheet></Teleport>
 </template>
 
 <style scoped>
