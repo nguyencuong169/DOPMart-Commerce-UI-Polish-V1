@@ -121,9 +121,8 @@ const kpiOutVal = computed(
   () => catalog.products.filter((p) => p.active && p.stock === 0).length,
 );
 const urgentCount = computed(() => kpiLowVal.value + kpiOutVal.value);
-const totalStockValue = computed(() =>
-  catalog.products.reduce((n, p) => n + p.stock * p.price, 0),
-);
+const unknownCostStock = computed(() => catalog.products.filter(p => p.active && p.stock > 0 && !p.costKnown).length);
+const totalStockValue = computed(() => catalog.products.reduce((n, p) => n + (p.costKnown ? p.stock * (p.costPrice ?? 0) : 0), 0));
 
 const kpiItems = computed<KpiMetricItem[]>(() => [
   {
@@ -164,8 +163,8 @@ const kpiItems = computed<KpiMetricItem[]>(() => [
     code: "KPI_04 // VAL",
     tag: "VNĐ",
     label: "Giá trị tồn kho ước tính",
-    value: formatVnd(totalStockValue.value),
-    delta: "THEO GIÁ BÁN",
+    value: unknownCostStock.value ? "Chưa đủ dữ liệu" : formatVnd(totalStockValue.value),
+    delta: unknownCostStock.value ? `${unknownCostStock.value} SKU chưa có giá vốn` : "THEO GIÁ VỐN",
     deltaTone: "sky",
     tone: "sky",
     hint: "Real-time",
@@ -957,6 +956,9 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
           </div>
           <div class="detail-meta-row">
             <span>Danh mục</span><b>{{ rightPanelProduct.category }}</b>
+          </div>
+          <div class="detail-meta-row">
+            <span>Giá vốn bình quân</span><b class="mono">{{ rightPanelProduct.costKnown ? formatVnd(rightPanelProduct.costPrice ?? 0) : "Chưa xác định" }}</b>
           </div>
           <div class="detail-meta-row">
             <span>Giá bán</span
