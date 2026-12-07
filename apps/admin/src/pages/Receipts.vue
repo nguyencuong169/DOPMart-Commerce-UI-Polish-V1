@@ -12,6 +12,7 @@ import {ref,onMounted,computed} from 'vue';
 import {adminRequest} from '../auth';
 import {useAdmin} from '../store';
 import PosError from '../components/common/PosError.vue';
+import PosButton from '../components/common/PosButton.vue';
 const catalog=useAdmin();
 const quickPeriod = ref<PeriodKey>('month');
 
@@ -21,11 +22,27 @@ const rows=ref<Receipt[]>([]),busy=ref(false),saving=ref(false),error=ref(''),me
 const filteredRows=computed(()=>rows.value.filter(r=>inPeriod(r.createdAt,quickPeriod.value)));
 const reference=ref(''),supplierName=ref(''),notes=ref('');
 const lines=ref<Line[]>([{productId:'',quantity:1,unitCost:0}]);
-const total= computed(()=>lines.value.reduce((sum,l)=>sum+(l.quantity||0)*(l.unitCost||0),0));
+const total= computed(()=>lines.value.reduce((sum,l)=>sum+l.quantity*l.unitCost,0));
 async function load(){busy.value=true;error.value='';try{rows.value=await adminRequest<Receipt[]>('/inventory/receipts');await catalog.load();}catch{error.value='Không tải được phiếu nhập kho';}finally{busy.value=false;}}
-function addLine(){lines.value.push({productId:'',quantity:1,unitCost:0});}
-function removeLine(i:number){if(lines.value.length>1)lines.value.splice(i,1);}
-async function saveDraft(){if(saving.value||confirmOpen.value)return;message.value='';if(!reference.value.trim()||!supplierName.value.trim()||lines.value.some(l=>!l.productId||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unitCost)||l.unitCost<0)){error.value='Kiểm tra mã phiếu, nhà cung cấp và các dòng sản phẩm';return;}saving.value=true;error.value='';try{await adminRequest('/inventory/receipts','POST',{reference:reference.value,supplierName:supplierName.value,notes:notes.value,items:lines.value});reference.value='';supplierName.value='';notes.value='';lines.value=[{productId:'',quantity:1,unitCost:0}];message.value='Đã lưu phiếu nháp. Tồn kho chưa thay đổi.';await load();}catch(e){error.value=e instanceof Error?e.message:'Không lưu được phiếu';}finally{saving.value=false;}}
+function addLine(){if(!saving.value)lines.value.push({productId:'',quantity:1,unitCost:0});}
+function removeLine(i:number){if(!saving.value&&lines.value.length>1)lines.value.splice(i,1);}
+async function saveDraft(){
+ if(saving.value||confirmOpen.value)return;
+ message.value='';error.value='';
+ const normalizedReference=reference.value.trim(),normalizedSupplier=supplierName.value.trim(),normalizedNotes=notes.value.trim();
+ if(!normalizedReference||!normalizedSupplier){error.value='Vui lòng nhập mã phiếu và tên nhà cung cấp.';return;}
+ if(normalizedReference.length>80||normalizedSupplier.length>160||normalizedNotes.length>1000){error.value='Kiểm tra độ dài mã phiếu, nhà cung cấp và ghi chú.';return;}
+ if(!lines.value.length||lines.value.some(l=>!catalog.products.some(p=>p.id===l.productId)||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unitCost)||l.unitCost<0||!Number.isSafeInteger(l.quantity*l.unitCost))){error.value='Mỗi dòng cần chọn sản phẩm hợp lệ, số lượng nguyên dương và giá nhập là số nguyên không âm.';return;}
+ const receiptTotal=lines.value.reduce((sum,l)=>sum+l.quantity*l.unitCost,0);
+ if(!Number.isSafeInteger(receiptTotal)){error.value='Tổng giá trị phiếu vượt giới hạn tính toán an toàn.';return;}
+ saving.value=true;
+ try{
+  await adminRequest('/inventory/receipts','POST',{reference:normalizedReference,supplierName:normalizedSupplier,notes:normalizedNotes,items:lines.value.map(l=>({...l}))});
+  reference.value='';supplierName.value='';notes.value='';lines.value=[{productId:'',quantity:1,unitCost:0}];
+  message.value='Đã lưu phiếu nháp. Tồn kho chưa thay đổi.';await load();
+ }catch(e){error.value=e instanceof Error?e.message:'Không lưu được phiếu';}
+ finally{saving.value=false;}
+}
 async function confirmReceipt(row:Receipt){if(saving.value||!await askConfirm('Xác nhận nhập kho','Xác nhận phiếu '+row.reference+'? Tồn kho sẽ được cộng ngay.','neon')||saving.value)return;saving.value=true;error.value='';try{await adminRequest('/inventory/receipts/'+encodeURIComponent(row.id)+'/confirm','POST',{});message.value='Đã xác nhận phiếu '+row.reference;await load();}catch(e){error.value=e instanceof Error?e.message:'Xác nhận phiếu thất bại';}finally{saving.value=false;}}
 onMounted(load);
 const shellActions=provideHeaderActions();
