@@ -379,7 +379,7 @@ onUnmounted(() => {
           <!-- Fallback to slot for backward compatibility -->
           <div v-else>
             <slot name="topbar-actions">
-              <button type="button" class="pos-action-primary" @click="emit('quickAction')">
+              <button type="button" class="pos-btn pos-action-primary pos-btn--primary" @click="emit('quickAction')">
                 + Tạo đơn POS
               </button>
             </slot>
