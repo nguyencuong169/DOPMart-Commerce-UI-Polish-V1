@@ -33,19 +33,51 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm ci 2>&1 | tee qa-logs/install.log
       - name: Prisma validate
         working-directory: apps/api
-        run: npx prisma validate
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npx prisma validate 2>&1 | tee qa-logs/prisma-validate.log
       - name: Prisma generate
-        run: npm run db:generate
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm run db:generate 2>&1 | tee qa-logs/prisma-generate.log
       - name: Apply migrations to disposable database
-        run: npm run db:deploy
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm run db:deploy 2>&1 | tee qa-logs/migration.log
       - name: Workspace typecheck
-        run: npm run typecheck
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm run typecheck 2>&1 | tee qa-logs/typecheck.log
       - name: Workspace unit tests
-        run: npm test
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm test 2>&1 | tee qa-logs/tests.log
       - name: Workspace build
-        run: npm run build
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm run build 2>&1 | tee qa-logs/build.log
       - name: Storefront color contract
-        run: npm run lint:colors -- "$(git merge-base origin/master HEAD)" HEAD
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm run lint:colors -- "$(git merge-base origin/master HEAD)" HEAD 2>&1 | tee qa-logs/colors.log
+
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: group-order-qa-logs
+          path: '**/qa-logs/*.log'
+          if-no-files-found: warn
