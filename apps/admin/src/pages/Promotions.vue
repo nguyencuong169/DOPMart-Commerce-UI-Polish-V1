@@ -262,9 +262,6 @@ const promoList = computed<PromoView[]>(() => catalog.promotions.map(mapPromotio
 const promoCount = computed(() => promoList.value.length);
 const activePromoCount = computed(() => promoList.value.filter((p) => p.status === "active").length);
 const pausedPromoCount = computed(() => promoList.value.filter((p) => p.status === "paused").length);
-const totalPromoValue = computed(() =>
-  promoList.value.reduce((n, p) => n + (p.status === "active" ? p.discountPct || p.maxDiscount : 0), 0),
-);
 
 const comboData = computed<Combo[]>(() => catalog.combos.map((c) => ({
   code: c.code,
@@ -992,7 +989,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
           biên lai 80mm
         </span>
         <span style="color: var(--neon);">
-          TỔNG GIÁ TRỊ KM: <b id="footPromoTotal">{{ totalPromoValue > 0 ? formatVnd(totalPromoValue) : '0đ' }}</b>
+          SỐ MÃ KHUYẾN MÃI ĐANG ÁP DỤNG: <b id="footPromoTotal">{{ activePromoCount }}</b>
         </span>
       </div>
     </section>
