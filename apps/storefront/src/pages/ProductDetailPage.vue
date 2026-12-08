@@ -402,15 +402,13 @@ void loadCombos();
                 Tiết kiệm {{ formatMoney(p.oldPrice! - p.price) }} / sản phẩm
               </p>
             </div>
-            <p class="pdp25-desc">
-              {{ p.desc || "Thông tin chi tiết đang được cập nhật." }}
-            </p>
+            <p v-if="p.desc" class="pdp25-desc pdp-phase3-preview">{{ p.desc }}</p>
             <button
               class="purchase-text-link pdp211-details-link"
               type="button"
               @click="jumpDetails"
             >
-              Xem thông tin sản phẩm <ChevronDown :size="15" />
+              Chi tiết sản phẩm <ChevronDown :size="15" />
             </button>
             <div class="pdp25-quantity-row">
               <span>Số lượng thêm</span
@@ -575,7 +573,7 @@ void loadCombos();
         </section>
 
         <section
-          v-if="companion"
+          v-if="companion && !soldOut"
           class="purchase-panel pdp25-bundle"
           aria-labelledby="bundle-heading"
         >
@@ -776,3 +774,10 @@ void loadCombos();
     </div>
   </main>
 </template>
+
+<style scoped>
+.pdp-phase3-preview{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.pdp25-info,.pdp211-gallery,.pdp25-detail-grid > div{min-width:0}
+.pdp25-info h1,.pdp25-detail-grid dd,.pdp211-pair-option strong{overflow-wrap:anywhere}
+.pdp25-prices{flex-wrap:wrap}
+</style>
