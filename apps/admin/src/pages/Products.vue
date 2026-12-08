@@ -21,6 +21,7 @@ import { useAutoFitPageSize } from "../composables/useAutoFitPageSize";
 import { useToast } from "../composables/useToast";
 import type { AdminProduct } from "../domain";
 import { downloadProductImportTemplate } from "../utils/productImportTemplate";
+import { resolveAdminProductImageUrl } from "../utils/productImage";
 import type {
   ProductStatusFilter,
   ProductSortMode,
@@ -272,10 +273,7 @@ function stockLabel(stock: number, active = true, target = 10): string {
 
 function getProductImageSrc(p: { imagePreviewUrl?: string; imagePath?: string | null }): string {
   if (p.imagePreviewUrl?.startsWith("blob:")) return p.imagePreviewUrl;
-  if (!p.imagePath?.startsWith("uploads/products/") || p.imagePath.includes("\\") || p.imagePath.split("/").includes("..")) return "";
-  const apiBase = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api").replace(/\/+$/, "");
-  const origin = apiBase.replace(/\/api$/i, "");
-  return origin + "/" + p.imagePath.replace(/^\/+/, "");
+  return resolveAdminProductImageUrl(p.imagePath);
 }
 
 async function save() {
