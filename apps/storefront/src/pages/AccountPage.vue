@@ -492,13 +492,15 @@ onMounted(() => {
       <CommercePageHeading
         kicker="DOP MART · YOUR SPACE"
         :title="titles[tab]"
-        description="Quản lý trải nghiệm mua sắm tại DOP Mart."
+        description="Đơn hàng, món yêu thích và thông tin nhận hàng."
       >
         <template #action
           ><button
             v-if="isSignedIn"
             class="purchase-btn purchase-btn-outline"
+            type="button"
             :disabled="busy"
+            :aria-busy="busy"
             @click="logout"
           >
             <LogOut :size="17" /> {{ busy ? "Đang đăng xuất…" : "Đăng xuất" }}</button
@@ -629,7 +631,7 @@ onMounted(() => {
               <div class="customer26-section-heading">
                 <div>
                   <h2>Đơn hàng gần đây</h2>
-                  <p>Theo dõi những đơn bạn vừa đặt.</p>
+                  
                 </div>
                 <RouterLink class="purchase-text-link" to="/orders"
                   >Xem tất cả <ArrowRight :size="16"
@@ -677,7 +679,7 @@ onMounted(() => {
                       wishes.length ||
                       discovery.viewed.length ||
                       commerce.cart.length
-                        ? "Gợi ý dựa trên món bạn đã xem, yêu thích và giỏ hàng."
+                        ? "Gợi ý từ lịch sử xem, yêu thích và giỏ hàng."
                         : "Khám phá các sản phẩm nổi bật tại DOP Mart."
                     }}
                   </p>
@@ -701,6 +703,7 @@ onMounted(() => {
               </div>
             </section>
             <DiscoveryShelf
+              v-if="recentlyViewed.length"
               :items="recentlyViewed"
               title="Sản phẩm đã xem gần đây"
               description="Lịch sử xem trong phiên trình duyệt này."
@@ -723,6 +726,7 @@ onMounted(() => {
                   v-if="customer.remote"
                   class="purchase-btn purchase-btn-outline"
                   :disabled="wishLoading"
+                  :aria-busy="wishLoading"
                   @click="refreshWishes"
                 >
                   <RefreshCw :size="16" /> Làm mới</button
@@ -1229,3 +1233,13 @@ onMounted(() => {
     </div>
   </main>
 </template>
+
+<style scoped>
+.customer26-content,.customer26-section-heading>div,.customer212-wish-card,.customer26-recent>div,.customer26-address>div{min-width:0}
+.customer26-welcome h2,.customer26-recent strong,.customer26-address p,.customer212-voucher strong{overflow-wrap:anywhere}
+.customer26-section-heading,.customer212-actions,.customer212-selection,.customer26-address-actions{flex-wrap:wrap}
+.customer26-search-row .customer26-search{min-width:0;flex:1 1 180px}
+.customer26-search-row input{min-width:0}
+.customer26-filters button:focus-visible,.customer26-recent:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+@media(max-width:767px){.customer26-search-row{flex-wrap:wrap}.customer26-filters button,.customer26-address-actions button{min-height:44px}.customer212-selection .purchase-btn{flex:1 1 180px}.customer26-recent{grid-template-columns:auto minmax(0,1fr);gap:8px}.customer26-recent>.customer26-status{justify-self:start}}
+</style>
