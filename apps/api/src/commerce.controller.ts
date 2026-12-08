@@ -1201,6 +1201,7 @@ export class CommerceController {
           } catch {
             throw new BadRequestException("Invalid voucher or total");
           }
+          if (b.expectedTotal !== undefined && (!Number.isSafeInteger(b.expectedTotal) || b.expectedTotal !== totals.total)) throw new ConflictException("Total changed; review the quote again");
           const order = await tx.order.create({
             data: {
               customerId,

@@ -1,0 +1,19 @@
+<script setup lang="ts">
+import {ref,computed,onMounted} from 'vue';
+import * as customer from '../../services/customer';
+import {formatMoney} from '../../utils/formatMoney';
+import {dealsState} from '../../stores/deals';
+type Promotion={code:string;kind:string;value:number;minimum:number};
+const props=defineProps<{subtotal:number;appliedCode:string;disabled:boolean}>();
+const emit=defineEmits<{choose:[code:string]}>();
+const rows=ref<Promotion[]>([]),loading=ref(false),failed=ref(false),expanded=ref(false);
+const sorted=computed(()=>[...rows.value].sort((a,b)=>Number(b.code===props.appliedCode)-Number(a.code===props.appliedCode)||Number(b.minimum<=props.subtotal)-Number(a.minimum<=props.subtotal)||Number(dealsState.saved.includes(b.code))-Number(dealsState.saved.includes(a.code))||a.code.localeCompare(b.code)));
+async function load(){if(loading.value)return;loading.value=true;failed.value=false;try{rows.value=await customer.request<Promotion[]>('/promotions');}catch{failed.value=true;}finally{loading.value=false;}}
+function toggle(){expanded.value=!expanded.value;if(expanded.value)void load();}
+function description(p:Promotion){return p.kind==='percent'?'Giảm '+p.value+'% tiền hàng':p.kind==='shipping'?'Giảm phí giao tối đa '+formatMoney(p.value):'Giảm '+formatMoney(p.value);}
+onMounted(load);
+</script>
+<template><div class="voucher-picker"><button type="button" class="voucher-picker-toggle" :aria-expanded="expanded" @click="toggle"><span>{{appliedCode?'Đã áp dụng '+appliedCode:'Chọn mã ưu đãi'}}</span><span>{{expanded?'Thu gọn':loading?'Đang tải…':rows.length+' mã'}}</span></button><div v-if="expanded" class="voucher-picker-list" aria-live="polite"><p v-if="loading">Đang tải ưu đãi…</p><div v-else-if="failed"><p>Chưa tải được danh sách. Bạn vẫn có thể nhập mã.</p><button type="button" class="purchase-text-link" @click="load">Thử lại</button></div><p v-else-if="!rows.length">Hiện chưa có mã ưu đãi.</p><article v-for="p in sorted" :key="p.code" class="voucher-picker-row" :class="{selected:p.code===appliedCode}"><div><strong>{{p.code}}</strong><span>{{description(p)}}</span><small>Đơn từ {{formatMoney(p.minimum)}}</small><small v-if="subtotal<p.minimum">Cần thêm {{formatMoney(p.minimum-subtotal)}}</small></div><button type="button" class="purchase-btn purchase-btn-outline" :disabled="disabled||(p.code!==appliedCode&&subtotal<p.minimum)" @click="emit('choose',p.code===appliedCode?'':p.code)">{{p.code===appliedCode?'Bỏ mã':subtotal<p.minimum?'Chưa đủ':'Áp dụng'}}</button></article></div></div></template>
+<style scoped>
+.voucher-picker{margin:12px 0;min-width:0}.voucher-picker-toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--commerce-line);border-radius:8px;background:var(--commerce-paper);color:var(--commerce-ink);font:inherit;cursor:pointer;text-align:left}.voucher-picker-toggle span:last-child{font-size:12px;color:var(--commerce-muted)}.voucher-picker-list{display:grid;gap:8px;margin-top:10px;max-height:320px;overflow:auto}.voucher-picker-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--commerce-line);border-radius:8px}.voucher-picker-row.selected{border-color:var(--primary)}.voucher-picker-row>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}.voucher-picker-row span,.voucher-picker-row small,.voucher-picker-list p{font-size:13px;color:var(--commerce-muted)}.voucher-picker-row .purchase-btn{flex:none;min-height:40px;padding:6px 12px;font-size:12px}@media(max-width:360px){.voucher-picker-row{flex-wrap:wrap}}
+</style>

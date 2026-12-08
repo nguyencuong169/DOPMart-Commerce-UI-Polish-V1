@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   CircleAlert,
 } from "@lucide/vue";
+import CheckoutVoucher from "../components/common/CheckoutVoucher.vue";
 import * as customer from "../services/customer";
 import {
   actions,
@@ -364,6 +365,7 @@ async function submit() {
         payment: "cod",
         productIds: selected.value.map((i) => i.id),
         code: appliedCode.value || undefined,
+        expectedTotal: serverQuote.value?.total,
       },
     );
     rememberServerOrder(order);
@@ -598,7 +600,8 @@ async function submit() {
                 <p>Nếu có mã giảm giá, nhập mã để kiểm tra đơn hàng.</p>
               </div>
             </div>
-            <div v-if="savedCodes.length" class="checkout210-saved">
+            <CheckoutVoucher v-if="customer.remote" :subtotal="serverQuote?.subtotal ?? totals.subtotal" :applied-code="serverQuote ? appliedCode : ''" :disabled="submitting || quoteBusy || reviewRequired" @choose="useSaved"/>
+            <div v-if="!customer.remote && savedCodes.length" class="checkout210-saved">
               <p>Mã bạn đã lưu</p>
               <div>
                 <button
