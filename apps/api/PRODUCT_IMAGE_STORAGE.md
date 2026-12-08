@@ -5,11 +5,11 @@ Product images are stored as files on the API host. The database's `Product.imag
 ## Runtime configuration
 
 - `PRODUCT_IMAGES_ROOT`: absolute path on a persistent volume, e.g. `/var/lib/dopmart/uploads/products`.
-- The API serves that directory at `/uploads/products/`.
-- Configure the reverse proxy/domain so the API host serves `/uploads/products/*` publicly over HTTPS.
+- The API serves that directory at `uploads/products/`.
+- Configure the reverse proxy/domain so the API host serves `uploads/products/*` publicly over HTTPS.
 - Keep the volume persistent across deployments and backups. Do not use an ephemeral container filesystem in production.
 
-The stored path is relative to the API host, e.g. `/uploads/products/<32-char-sha256-prefix>/<uuid>.webp`. Admin and storefront resolve this path against `VITE_API_BASE_URL`'s API origin.
+The stored path is relative to the API host, e.g. `uploads/products/<32-char-sha256-prefix>/<uuid>.webp`. Admin and storefront resolve this path against `VITE_API_BASE_URL`'s API origin.
 
 ## One-time setup / legacy data cutover
 
