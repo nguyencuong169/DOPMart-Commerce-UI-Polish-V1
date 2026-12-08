@@ -79,8 +79,16 @@ export function makeProductSvgDataUrl(artType: string): string {
 }
 
 /** Legacy catalog art codes are not always accurate. Resolve known mismatches without changing inventory. */
-export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'artType' | 'imageData'> | null): string {
+function productImageUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+  const apiOrigin = apiBase.replace(/\/api\/?$/i, '').replace(/\/$/, '');
+  return apiOrigin + (path.startsWith('/') ? path : '/' + path);
+}
+
+export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'artType' | 'imageData' | 'imagePath'> | null): string {
   if (!product) return NO_PRODUCT_ARTWORK;
+  if (product.imagePath && product.imagePath.startsWith('/uploads/products/')) return productImageUrl(product.imagePath);
   if (product.imageData && /^data:image\/(jpeg|png|webp);base64,/.test(product.imageData)) return product.imageData;
   const name = (product.name || '').toLowerCase();
   const unit = (product.unit || '').toLowerCase();
@@ -108,7 +116,7 @@ export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'art
 export function compactProductArtwork(source:string):string {
   return THUMBNAILS.get(source)??source;
 }
-export function getProductThumbnail(product?:Pick<Product,'name'|'unit'|'artType'|'imageData'>|null):string {
+export function getProductThumbnail(product?:Pick<Product,'name'|'unit'|'artType'|'imageData'|'imagePath'>|null):string {
   return compactProductArtwork(getProductArtwork(product));
 }
 export function makeProductThumbnailUrl(artType:string):string {

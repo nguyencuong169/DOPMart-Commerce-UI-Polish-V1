@@ -51,6 +51,7 @@ export interface ProductSkuItem {
   target: number;
   selling: boolean;
   imageData?: string;
+  imagePath?: string | null;
 }
 
 export interface ProductStockMeta {

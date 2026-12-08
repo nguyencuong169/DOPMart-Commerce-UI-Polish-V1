@@ -267,6 +267,7 @@ export class ComboAdminController {
         lineNet: discountPct === null || discountPct === undefined ? lineGross : lineGross - Math.round(lineGross * discountPct / 100),
         maxBundlesBySku,
         imageData: product.imageData,
+        imagePath: product.imagePath,
         artType: product.artType,
       };
     });

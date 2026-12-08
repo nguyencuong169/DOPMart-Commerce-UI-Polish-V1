@@ -2,7 +2,7 @@
 import { watchEffect } from "vue";
 import { ref, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
-import { adminRequest } from "../auth";
+import { adminRequest, adminImageUrl } from "../auth";
 import { useAdmin } from "../store";
 import { money } from "../domain";
 import { useToast } from "../composables/useToast";
@@ -65,7 +65,14 @@ const PRODUCT_IMG_MAP: Record<string, string> = {
 };
 
 function getProductImageSrc(name: string): string {
-  const lower = name.toLowerCase();
+  const lower = name.trim().toLocaleLowerCase('vi-VN');
+  const combo = catalog.combos.find(c => c.name.trim().toLocaleLowerCase('vi-VN') === lower);
+  const component = combo?.itemsResolved?.[0];
+  if (component?.imagePath) return adminImageUrl(component.imagePath);
+  if (component?.imageData) return component.imageData;
+  const product = catalog.products.find(p => p.name.trim().toLocaleLowerCase('vi-VN') === lower);
+  if (product?.imagePath) return adminImageUrl(product.imagePath);
+  if (product?.imageData) return product.imageData;
   for (const [key, img] of Object.entries(PRODUCT_IMG_MAP)) {
     if (lower.includes(key)) return img;
   }
@@ -258,6 +265,7 @@ async function refreshDashboard() {
     await Promise.all([
       loadDashboardStats(),
       catalog.load().then(() => { catalogLoaded.value = true; }),
+      catalog.loadCombos().catch(() => {}),
       adminRequest<RealOrder[]>("/orders").then((orders) => { realOrders.value = orders; }),
     ]);
   } catch {

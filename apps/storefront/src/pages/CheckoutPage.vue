@@ -33,7 +33,7 @@ import {
   saveDeliveryDraft,
   clearCheckoutDraft,
 } from "../stores/checkoutDraft";
-import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
+import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
 import { needsCartQuantityReview } from "../utils/cartTotals";
@@ -686,7 +686,7 @@ async function submit() {
               class="checkout25-order-item"
             >
               <div class="checkout25-order-image">
-                <ProductArtworkImage :product="item.product" /><span>{{
+                <CatalogProductArtwork :product="item.product" /><span>{{
                   item.qty
                 }}</span>
               </div>

@@ -11,8 +11,43 @@ await call('/customer/register','POST',{email,password,name:'QA customer'});
 const token=(await call('/customer/login','POST',{email,password})).token;
 await call('/admin/orders','GET',undefined,token,401);
 const category='qa-'+id, product='qa-product-'+id;
+async function uploadProductImage(productId, bytes, mime = 'image/png') {
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: mime }), 'product-image.' + (mime === 'image/jpeg' ? 'jpg' : 'png'));
+  const response = await fetch(base + '/admin/products/' + encodeURIComponent(productId) + '/images', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + staff },
+    body: form,
+  });
+  const data = await response.json();
+  assert.ok(response.ok, 'product image upload: ' + response.status + ' ' + JSON.stringify(data));
+  return data;
+}
+async function imageResponse(path) {
+  const origin = base.replace(/\/api\/?$/i, '');
+  return fetch(origin + path);
+}
 await call('/admin/categories','POST',{id:category,name:'QA category'},staff);
 await call('/admin/products','POST',{id:product,name:'QA product',category,price:25000,active:true},staff);
+const firstImage = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1WQAAAAASUVORK5CYII=', 'base64');
+const firstImageResult = await uploadProductImage(product, firstImage);
+assert.match(firstImageResult.imagePath, /^\/uploads\/products\//);
+assert.deepEqual([...new Uint8Array(await (await imageResponse(firstImageResult.imagePath)).arrayBuffer())], [...firstImage]);
+const firstImagePath = firstImageResult.imagePath;
+assert.equal((await call('/products/'+product)).imagePath,firstImagePath,'public product detail must return the current API image path');
+assert.equal((await call('/products')).find(p=>p.id===product).imagePath,firstImagePath,'public catalog must return the current API image path');
+await call('/admin/products/'+product,'PATCH',{name:'QA product metadata updated',category,price:25000,active:true},staff);
+assert.equal((await call('/admin/products','GET',undefined,staff)).find(p=>p.id===product).imagePath,firstImagePath,'metadata edits must preserve the stored image path');
+const secondImage = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9k=', 'base64');
+const secondImageResult = await uploadProductImage(product, secondImage, 'image/jpeg');
+assert.notEqual(secondImageResult.imagePath,firstImagePath,'replace must create a new immutable file path');
+assert.equal((await imageResponse(firstImagePath)).status,404,'replaced image file must be removed after the DB path changes');
+assert.equal((await imageResponse(secondImageResult.imagePath)).status,200);
+assert.equal((await call('/products/'+product)).imagePath,secondImageResult.imagePath,'public product detail must expose replacement path');
+const invalidImageForm = new FormData();
+invalidImageForm.append('file',new Blob(['not an image'],{type:'image/png'}),'invalid.png');
+const invalidImageResponse = await fetch(base+'/admin/products/'+encodeURIComponent(product)+'/images',{method:'POST',headers:{Authorization:'Bearer '+staff},body:invalidImageForm});
+assert.equal(invalidImageResponse.status,400,'invalid image signatures must be rejected');
 await call(`/admin/inventory/${product}/movements`,'POST',{delta:3,reason:'QA'},staff);
 const stock=async()=> (await call('/products/'+product)).inventory.quantity;
 assert.equal(await stock(),3);
@@ -35,6 +70,17 @@ const comboBody={code:'QA-'+id,name:'QA managed combo',items:[{productId:product
 await call('/combos','POST',comboBody,undefined,401);
 await call('/admin/combos','POST',comboBody,token,401);
 const combo=await call('/admin/combos','POST',comboBody,staff);
+assert.equal(combo.itemsResolved.find(i=>i.productId===product).imagePath,secondImageResult.imagePath,'combo component must expose the current product image path');
+const thirdImage = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1WQAAAAASUVORK5CYII=', 'base64');
+const thirdImageResult = await uploadProductImage(product, thirdImage);
+const comboAfterReplace = await call('/admin/combos/'+combo.id,'GET',undefined,staff);
+assert.equal(comboAfterReplace.itemsResolved.find(i=>i.productId===product).imagePath,thirdImageResult.imagePath,'combo image mapping must follow the latest component product path');
+assert.equal((await imageResponse(secondImageResult.imagePath)).status,404);
+await call('/admin/products/'+product+'/images','DELETE',undefined,staff);
+assert.equal((await call('/admin/products','GET',undefined,staff)).find(p=>p.id===product).imagePath,null);
+assert.equal((await call('/products/'+product)).imagePath,null,'public product detail must clear the deleted path');
+assert.equal((await call('/admin/combos/'+combo.id,'GET',undefined,staff)).itemsResolved.find(i=>i.productId===product).imagePath,null,'combo must fall back when a component image is removed');
+assert.equal((await imageResponse(thirdImageResult.imagePath)).status,404);
 const offerId='combo:'+combo.id, offerPath=encodeURIComponent(offerId);
 const offer=await call('/products/'+offerPath);
 assert.equal(offer.price,34999);assert.equal(offer.oldPrice,62000);assert.equal(offer.inventory.quantity,1);

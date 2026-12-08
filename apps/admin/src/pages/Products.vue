@@ -2,9 +2,10 @@
 import {useConfirmDialog} from "../composables/useConfirmDialog";
 import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
-import { ref, computed, onMounted, unref, inject, type Ref } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, unref, inject, type Ref } from "vue";
 import { useRoute } from "vue-router";
 import { useAdmin } from "../store";
+import { adminImageUrl } from "../auth";
 import { money } from "../domain";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
@@ -78,27 +79,27 @@ const csvPreview = ref<any[]>([]);
 const imageInput = ref<HTMLInputElement | null>(null);
 const imageBusy = ref(false);
 const imageName = ref("");
+const pendingImage = ref<File | null>(null);
+const imagePreviewUrl = ref<string | null>(null);
+const imageClearRequested = ref(false);
+function resetPendingImage() { if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value); imagePreviewUrl.value = null; pendingImage.value = null; imageClearRequested.value = false; }
+onBeforeUnmount(resetPendingImage);
 const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
 async function chooseImage(event: Event) {
   const input = event.target as HTMLInputElement; const file = input.files?.[0]; const current = draft.value;
   input.value = ""; if (!file || !current || imageBusy.value) return;
-  if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 10000000) { error.value = "Chọn ảnh JPG, PNG hoặc WebP dưới 10 MB."; return; }
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) { error.value = "Chọn ảnh JPG, PNG hoặc WebP không quá 5 MB."; return; }
   imageBusy.value = true; error.value = "";
   try {
-    const bitmap = await createImageBitmap(file);
-    try {
-      const canvas = document.createElement("canvas"); const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height));
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      const ctx = canvas.getContext("2d"); if (!ctx) throw Error("Không thể xử lý ảnh");
-      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      let data = canvas.toDataURL("image/webp", .8);
-      for (const quality of [.65,.5,.35,.2]) { if (data.length <= 240000) break; data = canvas.toDataURL("image/webp", quality); }
-      if (data.length > 240000) throw Error("Ảnh vẫn quá lớn sau khi nén. Hãy chọn ảnh khác có dung lượng nhỏ hơn.");
-      if (draft.value === current) { current.imageData = data; imageName.value = file.name; }
-    } finally { bitmap.close(); }
+    if (draft.value !== current) return;
+    if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value);
+    imagePreviewUrl.value = URL.createObjectURL(file);
+    pendingImage.value = file;
+    imageClearRequested.value = false;
+    imageName.value = file.name;
   } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
 }
-function clearImage() { if (draft.value) draft.value.imageData = undefined; imageName.value = ""; }
+function clearImage() { if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value); imagePreviewUrl.value = null; pendingImage.value = null; imageClearRequested.value = true; if (draft.value) { draft.value.imageData = undefined; draft.value.imagePath = null; } imageName.value = ""; }
 const error = ref("");
 const loading = ref(false);
 
@@ -250,13 +251,16 @@ function getProductImageSrc(p: {
   artType?: string;
   name?: string;
   imageData?: string;
+  imagePath?: string | null;
 }): string {
+  if (p.imagePath) return adminImageUrl(p.imagePath);
   if (p.imageData) return p.imageData;
   return IMAGE_MAP[p.category] || colaBottleImg;
 }
 
 async function save() {
   if (!draft.value || loading.value || importing.value || imageBusy.value || confirmOpen.value) return;
+  if (pendingImage.value && draft.value.category === 'combo') { error.value = 'Ảnh Combo được ghép từ ảnh sản phẩm thành phần, không tải ảnh riêng.'; return; }
   const payload = { ...draft.value, id: draft.value.id.trim(), name: draft.value.name.trim(), active: draft.value.selling };
   if (!payload.name || !catalog.categories.some(c => c.id === payload.category) || !Number.isSafeInteger(payload.price) || payload.price < 0 || !Number.isSafeInteger(payload.costPrice ?? 0) || (payload.costPrice ?? 0) < 0) { error.value = "Kiểm tra tên, danh mục, giá bán và giá vốn."; return; }
   if (editingId.value === null && (!Number.isInteger(payload.stock) || payload.stock < 0 || payload.stock > 1000000)) { error.value = "Số lượng tồn kho ban đầu phải là số nguyên từ 0 đến 1.000.000."; return; }
@@ -268,13 +272,19 @@ async function save() {
   if (loading.value || importing.value) return;
   loading.value = true;
   error.value = "";
+  let metadataSaved = false;
   try {
-    await catalog.save(editingId.value === null ? {...payload,id:"",sku:""} : payload, editingId.value === null ? "create" : "update");
+    const saved = await catalog.save(editingId.value === null ? {...payload,id:"",sku:""} : payload, editingId.value === null ? "create" : "update");
+    metadataSaved = true;
+    const savedId = (saved as { id?: string } | undefined)?.id || payload.id;
+    if (editingId.value === null && savedId) { editingId.value = savedId; if (draft.value) { draft.value.id = savedId; draft.value.sku = savedId; } }
+    if (pendingImage.value && savedId) { await catalog.uploadProductImage(savedId, pendingImage.value); resetPendingImage(); }
+    else if (imageClearRequested.value && savedId) { await catalog.deleteProductImage(savedId); resetPendingImage(); }
     const savedName = payload.name;
     resetPanel();
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
   } catch (e) {
-    error.value = e instanceof Error ? `Lưu sản phẩm thất bại: ${e.message}` : "Lưu sản phẩm không thành công. Vui lòng thử lại.";
+    error.value = metadataSaved ? `Đã lưu thông tin sản phẩm nhưng thao tác ảnh chưa hoàn tất: ${e instanceof Error ? e.message : 'Vui lòng thử lại.'}` : e instanceof Error ? `Lưu sản phẩm thất bại: ${e.message}` : "Lưu sản phẩm không thành công. Vui lòng thử lại.";
   } finally {
     loading.value = false;
   }
@@ -316,6 +326,7 @@ async function adjustStock(p: AdminProduct, delta: number) {
 function edit(p?: AdminProduct) {
   if (loading.value) return;
   error.value = "";
+  resetPendingImage();
   imageName.value = "";
   editingId.value = p?.id ?? null;
   draft.value = p
@@ -364,6 +375,8 @@ function openFormMode() {
   if (rightPanelProduct.value && rightPanelMode.value !== "form") edit(rightPanelProduct.value);
 }
 function resetPanel() {
+  resetPendingImage();
+  imageName.value = "";
   rightPanelOpen.value = false;
   rightPanelMode.value = "detail";
   draft.value = null;
@@ -1133,14 +1146,14 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             </select>
           </div>
           <div class="pos-field full upload-field-bottom">
-            <label>Ảnh sản phẩm (Upload hoặc dùng ảnh nhận diện sẵn)</label>
+            <label>{{ draft.category === 'combo' ? 'Ảnh Combo' : 'Ảnh sản phẩm (Upload hoặc dùng ảnh nhận diện sẵn)' }}</label>
             <div class="upload-box">
               <div class="upload-preview">
                 <img
                   width="72"
                   height="72"
-                  :src="draft.imageData || (draft.category ? getProductImageSrc(draft) : undefined)"
-                  v-if="draft.imageData || draft.category"
+                  :src="imagePreviewUrl || (draft.category ? getProductImageSrc(draft) : undefined)"
+                  v-if="draft.category !== 'combo' && (imagePreviewUrl || draft.imagePath || draft.imageData || draft.category)"
                   :alt="draft.name"
                 />
               </div>
@@ -1155,12 +1168,12 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 "
               >
                 <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="chooseImage" />
-                <span class="text-dim fs-2xs">{{ imageBusy ? "Đang xử lý ảnh…" : imageName || (draft.imageData ? "Đã có ảnh sản phẩm" : "Chưa chọn file ảnh mới") }}</span>
+                <span class="text-dim fs-2xs">{{ draft.category === 'combo' ? 'Ảnh Combo được ghép từ các sản phẩm thành phần.' : imageBusy ? "Đang chuẩn bị ảnh…" : imageName || (draft.imagePath || draft.imageData ? "Đã có ảnh sản phẩm" : "Chưa chọn file ảnh mới") }}</span>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap">
                   <button
                     type="button"
                     class="pos-btn"
-                    :disabled="imageBusy || loading"
+                    :disabled="imageBusy || loading || draft.category === 'combo'"
                     @click="imageInput?.click()"
                     style="flex: 1"
                   >
