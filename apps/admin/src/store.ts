@@ -172,14 +172,23 @@ export const useAdmin = defineStore("admin", () => {
     const exists = mode ? mode === "update" : products.value.some((x) => x.id === p.id);
     const { stock, imageData: _previewOnly, ...payload } = p;
     const saved = await adminRequest<Row>("/products" + (exists ? "/" + encodeURIComponent(p.id) : ""), exists ? "PATCH" : "POST", exists ? payload : { ...payload, initialStock: stock });
-    if (imageFile) {
-      const form = new FormData();
-      form.append("file", imageFile);
-      await adminRequest("/products/" + encodeURIComponent(saved.id) + "/images", "POST", form);
-    } else if (clearImage && exists) {
-      await adminRequest("/products/" + encodeURIComponent(saved.id) + "/images", "DELETE");
+    try {
+      if (imageFile) {
+        const form = new FormData();
+        form.append("file", imageFile);
+        await adminRequest("/products/" + encodeURIComponent(saved.id) + "/images", "POST", form);
+      } else if (clearImage && exists) {
+        await adminRequest("/products/" + encodeURIComponent(saved.id) + "/images", "DELETE");
+      }
+    } catch (error) {
+      // Metadata creation already committed. Preserve the generated ID so retry edits
+      // the same SKU instead of creating a duplicate after an upload failure.
+      const failure = new Error(error instanceof Error ? error.message : String(error)) as Error & { savedProductId: string };
+      failure.savedProductId = saved.id;
+      throw failure;
     }
-    await load();
+    // A successful mutation must not be reported as failed just because refresh failed.
+    await load().catch(() => undefined);
     return saved;
   }
   async function remove(id: string) {
