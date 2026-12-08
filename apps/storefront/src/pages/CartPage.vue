@@ -685,7 +685,7 @@ async function removeSelected() {
             </select>
           </div>
         </header>
-        <div v-if="cartSuggestions.length" class="commerce224-grid">
+        <div v-if="cartSuggestions.length" class="commerce224-grid" tabindex="0" role="region" aria-label="Danh sách món mua kèm, cuộn ngang để xem thêm">
           <article
             v-for="p in cartSuggestions"
             :key="p.id"
@@ -776,4 +776,30 @@ async function removeSelected() {
 .cart25-team-controls .cart-group-cta{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 20px;border:1px solid var(--commerce-action);border-radius:999px;background:var(--commerce-action);color:var(--commerce-paper);font-weight:800;white-space:nowrap}
 .cart25-team-controls .cart-group-cta:hover:not(:disabled){background:var(--commerce-action-hover);color:var(--commerce-paper)}
 @media(max-width:640px){.cart25-team{padding:16px}.cart25-team-controls{display:grid;grid-template-columns:1fr 1.5fr}.cart25-team-controls .cart-group-cta{padding:0 12px}}
+
+/* Single-row cross-sell shelf, independent of the number of suggestions. */
+#cart-view .commerce224-grid {
+  display:grid;grid-template-columns:none;grid-auto-flow:column;
+  grid-auto-columns:calc((100% - 48px)/5);gap:12px;
+  overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;
+  overscroll-behavior-inline:contain;padding:4px 2px 12px;
+  scrollbar-width:thin;min-width:0;
+}
+#cart-view .commerce224-grid:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+#cart-view .commerce224-item {
+  grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:auto 1fr;
+  align-items:center;gap:12px;padding:12px;scroll-snap-align:start;
+  background:var(--commerce-paper);
+}
+#cart-view .commerce224-photo {
+  grid-column:1/-1;width:100%;height:clamp(110px,11vw,160px);
+  box-sizing:border-box;padding:10px;
+}
+#cart-view .commerce224-copy{align-self:stretch;align-content:space-between}
+#cart-view .commerce224-name{font-size:15px;line-height:1.4}
+#cart-view .commerce224-copy .price-now{font-size:17px}
+#cart-view .commerce224-select{align-self:end}
+@media(max-width:1099px){#cart-view .commerce224-grid{grid-auto-columns:calc((100% - 24px)/3)}}
+@media(max-width:767px){#cart-view .commerce224-grid{grid-auto-columns:calc((100% - 12px)/2)}}
+@media(max-width:380px){#cart-view .commerce224-grid{grid-auto-columns:72%}}
 </style>
