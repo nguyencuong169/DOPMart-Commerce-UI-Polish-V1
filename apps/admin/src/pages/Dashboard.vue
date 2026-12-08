@@ -30,7 +30,7 @@ function getProductImageSrc(name: string): string | undefined {
 
 function getOrderProductItems(
   products: string,
-): Array<{ name: string; img: string }> {
+): Array<{ name: string; img?: string }> {
   return products
     .split(",")
     .map((s) => s.trim())
