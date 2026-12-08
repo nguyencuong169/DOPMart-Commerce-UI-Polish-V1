@@ -200,6 +200,50 @@
 
 /* All purchase routes share the same outer rail as the header and catalog. Inner grids retain their own proportions. */
 .storefront-layout .storefront-content :is(.purchase-page,#pdp-view,.group-order-page) > .container{box-sizing:border-box;width:100%;max-width:var(--commerce-content-max);max-inline-size:var(--commerce-content-max);padding-inline:var(--commerce-content-gutter);margin-inline:auto}
-.storefront-layout .storefront-content .purchase-page > .container > .page-header-surface{box-sizing:border-box;width:100%;min-width:0;background:var(--commerce-paper);border:1px solid var(--commerce-line);border-radius:var(--radius-card,12px);padding:clamp(14px,2vw,24px);margin:0 0 16px}
+.storefront-layout .storefront-content .purchase-page > .container > .page-header-surface,
+.storefront-layout .storefront-content .group-history-page > .page-header-surface{box-sizing:border-box;width:100%;min-width:0;background:var(--commerce-paper);border:1px solid var(--commerce-line);border-radius:var(--radius-card,12px);padding:clamp(14px,2vw,24px);margin:0 0 16px}
+.storefront-layout .storefront-content .group-history-page > .page-header-surface{margin:0}
 .storefront-layout .storefront-content .page-header-surface > .commerce218-page-heading{margin:0;padding:0;background:transparent;border:0;box-shadow:none}
 .storefront-layout .storefront-content .page-header-surface > .customer26-breadcrumb{margin:0 0 12px}
+
+/* Shared field states: preserve native validation and route-specific layouts. */
+.storefront-layout :is(.checkout-input,.checkout-select,.login-input):not([type=checkbox]):not([type=radio]) {
+ min-block-size:var(--commerce-touch);border-radius:var(--commerce-control-radius);
+}
+.storefront-layout :is(.checkout-input,.checkout-select,.login-input):focus-visible {
+ outline:2px solid var(--commerce-focus);outline-offset:2px;
+}
+.storefront-layout :is(.checkout-input,.checkout-select,.login-input)[aria-invalid=true] {border-color:var(--error)}
+.storefront-layout :is(.checkout-input,.checkout-select,.login-input):disabled {
+ background:var(--commerce-disabled-bg);color:var(--commerce-disabled-ink);cursor:not-allowed;opacity:1;
+}
+.storefront-layout :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta):disabled {cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){
+ .storefront-layout :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta,.checkout-input,.checkout-select,.login-input){transition:none}
+}
+
+/* Shared feedback surfaces; quick purchase is teleported outside the layout. */
+.commerce29-state .commerce29-state-copy{min-inline-size:0;overflow-wrap:anywhere}
+.commerce29-state .commerce29-state-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-2);max-inline-size:100%}
+.commerce29-state .commerce29-state-actions > *{max-inline-size:100%;white-space:normal}
+.commerce219-quick :is(.commerce219-close,.commerce219-action):focus-visible,
+.commerce27-toast :is(button,a):focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+.commerce219-quick .commerce219-action{min-block-size:var(--commerce-touch);border-radius:var(--commerce-control-radius);white-space:normal}
+.commerce219-quick .commerce219-close,.commerce27-toast button{min-inline-size:var(--commerce-touch);min-block-size:var(--commerce-touch);flex-shrink:0}
+.commerce219-quick .commerce219-action:disabled{background:var(--commerce-disabled-bg);color:var(--commerce-disabled-ink);border-color:var(--commerce-line);cursor:not-allowed;opacity:1}
+.commerce27-toast .commerce27-toast-content{min-inline-size:0;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){
+ .commerce27-card-skeleton .commerce27-placeholder{animation:none}
+ .commerce219-quick,.commerce27-toast{animation:none;transition:none}
+}
+
+/* Scroll affordance for existing overflow regions only; do not create new scrolling rails. */
+.storefront-layout .dop-select-list,
+.storefront-layout #categories-bar .category-row {
+ scrollbar-width:thin;
+ scrollbar-color:var(--commerce-control-line) var(--commerce-paper);
+}
+@media(forced-colors:active){
+ .storefront-layout .dop-select-list,
+ .storefront-layout #categories-bar .category-row{scrollbar-color:auto}
+}
