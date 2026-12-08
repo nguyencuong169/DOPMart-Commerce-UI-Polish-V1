@@ -288,6 +288,7 @@ export class ComboAdminController {
     });
 
     const savePct = totalRetail > 0 ? Math.round((totalDiscount / totalRetail) * 100) : 0;
+    const availableSets = comboAvailable(combo);
 
     return {
       ...combo,
