@@ -81,8 +81,10 @@ async function createGroupOrder() {
       { name: "Đơn nhóm DOP Mart", durationMinutes: groupDuration.value },
     );
     await router.push({ name: "group-order", params: { code: group.inviteCode } });
-  } catch {
-    actions.showToast("Chưa tạo được nhóm đặt hàng. Vui lòng thử lại.", "error");
+  } catch (error) {
+    const status = error instanceof Error ? error.message : "";
+    const message = status === "API 409" ? "Giỏ hàng hoặc tồn kho đã thay đổi. Hãy kiểm tra số lượng từng món và thử lại." : status === "API 401" ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : status === "API 404" ? "API đặt nhóm chưa khả dụng. Kiểm tra phiên bản máy chủ." : status === "API 500" ? "Máy chủ gặp lỗi khi tạo nhóm (500). Kiểm tra log API và migration cơ sở dữ liệu." : "Chưa tạo được nhóm đặt hàng. Kiểm tra kết nối và thử lại.";
+    actions.showToast(message, "error");
   } finally {
     groupBusy.value = false;
   }
