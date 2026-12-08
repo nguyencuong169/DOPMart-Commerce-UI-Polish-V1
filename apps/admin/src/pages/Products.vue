@@ -29,30 +29,6 @@ import type {
   NavItemConfig,
 } from "../types/admin";
 
-import colaBottleImg from "../assets/products/cola-bottle.webp";
-import laysImg from "../assets/products/lays.webp";
-import chocopieImg from "../assets/products/classic44.webp";
-import waterImg from "../assets/products/water.webp";
-import noodleImg from "../assets/products/noodle.webp";
-import peanutsImg from "../assets/products/peanuts.webp";
-import chinsuImg from "../assets/products/chinsu.webp";
-import modernImg from "../assets/products/modern.webp";
-import redbullImg from "../assets/products/redbull.webp";
-import spicyImg from "../assets/products/spicy.webp";
-import stingImg from "../assets/products/sting.webp";
-import comboOfficeImg from "../assets/products/deals/office.webp";
-import comboEnergyImg from "../assets/products/deals/energy.webp";
-import comboNoodleImg from "../assets/products/deals/noodles.webp";
-
-const IMAGE_MAP: Record<string, string> = {
-  drinks: colaBottleImg,
-  snacks: laysImg,
-  candy: chocopieImg,
-  noodles: noodleImg,
-  dry: peanutsImg,
-  combo: comboOfficeImg,
-};
-
 const route = useRoute();
 const catalog = useAdmin();
 const { showToast } = useToast();
@@ -246,14 +222,9 @@ function stockLabel(stock: number, active = true, target = 10): string {
   return "Đang bán";
 }
 
-function getProductImageSrc(p: {
-  category: string;
-  artType?: string;
-  name?: string;
-  imagePath?: string | null;
-}): string {
-  if (p.imagePath) return adminImageUrl(p.imagePath);
-  return IMAGE_MAP[p.category] || colaBottleImg;
+function getProductImageSrc(p: { category: string; imagePath?: string | null }): string | undefined {
+  if (p.category === 'combo' || !p.imagePath) return undefined;
+  return adminImageUrl(p.imagePath);
 }
 
 async function save() {
@@ -1144,14 +1115,14 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             </select>
           </div>
           <div class="pos-field full upload-field-bottom">
-            <label>{{ draft.category === 'combo' ? 'Ảnh Combo' : 'Ảnh sản phẩm (Upload hoặc dùng ảnh nhận diện sẵn)' }}</label>
+            <label>{{ draft.category === 'combo' ? 'Ảnh Combo' : 'Ảnh sản phẩm (lưu trên server)' }}</label>
             <div class="upload-box">
               <div class="upload-preview">
                 <img
                   width="72"
                   height="72"
-                  :src="imagePreviewUrl || (draft.category ? getProductImageSrc(draft) : undefined)"
-                  v-if="draft.category !== 'combo' && (imagePreviewUrl || draft.imagePath || draft.category)"
+                  :src="imagePreviewUrl || (getProductImageSrc(draft))"
+                  v-if="draft.category !== 'combo' && (imagePreviewUrl || draft.imagePath)"
                   :alt="draft.name"
                 />
               </div>
@@ -1178,7 +1149,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                     Chọn ảnh tải lên
                   </button>
                   <button type="button" class="pos-btn" :disabled="imageBusy || loading" @click="clearImage">
-                    Dùng ảnh mặc định
+                    Xóa ảnh
                   </button>
                 </div>
               </div>
