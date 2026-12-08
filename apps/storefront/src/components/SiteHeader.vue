@@ -20,6 +20,10 @@ const isSignedIn=computed(()=>remote?connected.value:auth.signedIn);
 const wishlistActive=computed(()=>route.name==='account'&&(route.query.tab==='wishlist'||(!route.query.tab&&auth.tab==='wishlist')));
 const accountActive=computed(()=>route.name==='login'||(route.name==='account'&&!wishlistActive.value)||route.name==='orders');
 const accountLabel=computed(()=>isSignedIn.value?'Tài khoản của bạn':'Đăng nhập');
+async function openAccountMenu(tab:'overview'|'wishlist'){
+  auth.tab=tab;
+  await router.push({name:'account',query:tab==='wishlist'?{tab:'wishlist'}:{}});
+}
 const query=ref(''), focused=ref(false);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
 const primaryLinks = [
@@ -103,8 +107,8 @@ async function navigateSuggestions(event:KeyboardEvent){
       </div>
     </form>
     <div class="header-actions">
-      <button class="icon-btn desktop-only-icon commerce-wishlist-trigger" :aria-current="wishlistActive?'page':undefined" aria-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="22"/><span class="badge-dot commerce233-count" :key="wishlistCount" :class="{show:wishlistCount>0}" aria-hidden="true">{{wishlistCount>99?'99+':wishlistCount}}</span></button>
-      <button id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :title="accountLabel" :aria-current="accountActive?'page':undefined" @click="actions.toggleAccountView()"><span class="commerce-account-icon"><UserRound :size="22"/><Check v-if="isSignedIn" :size="11" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
+      <button type="button" class="icon-btn desktop-only-icon commerce-wishlist-trigger" :aria-current="wishlistActive?'page':undefined" aria-label="Yêu thích" @click="openAccountMenu('wishlist')"><Heart :size="22"/><span class="badge-dot commerce233-count" :key="wishlistCount" :class="{show:wishlistCount>0}" aria-hidden="true">{{wishlistCount>99?'99+':wishlistCount}}</span></button>
+      <button type="button" id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :title="accountLabel" :aria-current="accountActive?'page':undefined" @click="openAccountMenu('overview')"><span class="commerce-account-icon"><UserRound :size="22"/><Check v-if="isSignedIn" :size="11" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
       <RouterLink id="hdr-cart-btn" :aria-current="route.name==='cart'||route.name==='checkout'?'page':undefined" to="/cart" @click="setShoppingMode('personal')" class="icon-btn commerce-cart-link" :aria-label="`Giỏ hàng cá nhân, ${cartCount} sản phẩm`"><ShoppingCart :size="22"/><span class="cart-link-label">{{groupMenuVisible?"Giỏ cá nhân":"Giỏ hàng"}}</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
       <RouterLink v-if="groupMenuVisible" :to="activeGroup?{name:'group-order',params:{code:activeGroup.inviteCode}}:'/group-orders'" class="icon-btn commerce-cart-link group-header-link" :aria-current="route.name==='group-orders'||route.name==='group-order'?'page':undefined" :aria-label="activeGroup?'Giỏ nhóm, '+groupCount+' sản phẩm':'Lịch sử đơn nhóm'"><UsersRound :size="22"/><span class="cart-link-label">{{activeGroup?'Giỏ nhóm':'Đơn nhóm'}}</span><span v-if="activeGroup&&groupCount" class="badge-dot show" aria-hidden="true">{{groupCount>99?'99+':groupCount}}</span></RouterLink>
     </div>
@@ -164,4 +168,5 @@ async function navigateSuggestions(event:KeyboardEvent){
 .site-header.commerce-header .header-actions .icon-btn[aria-current="page"] .badge-dot{background:var(--commerce-paper)!important;color:var(--commerce-action-hover)!important}
 .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn):focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn){transition:none}}
+.site-header.commerce-header .header-actions{position:relative;pointer-events:auto}.site-header.commerce-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn){pointer-events:auto;cursor:pointer}
 </style>
