@@ -44,7 +44,7 @@ const categoryCards = computed(() =>
         .filter((p) => card.id === 'sale' || p.category === card.id)
         .map((p) => discountPercent(p.price, p.oldPrice)),
     ),
-  })).filter(card => card.maxDiscount > 0),
+  })),
 );
 void loadProducts();
 void loadCategories();
@@ -265,7 +265,7 @@ function pick(id: string) {
         />
 
         <div class="category-row" id="deals-category-grid">
-          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :selected="card.id === 'sale' ? dealsState.category === 'all' : dealsState.category === card.id" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'" @select="pick"/>
+          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :selected="card.id === 'sale' ? dealsState.category === 'all' : dealsState.category === card.id" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Chưa có ưu đãi'" @select="pick"/>
         </div>
       </div>
     </section>
@@ -299,7 +299,7 @@ function pick(id: string) {
             :error="hasCatalogSnapshot ? null : error"
             empty-message="Hiện chưa có ưu đãi phù hợp."
             empty-action-label="Khám phá sản phẩm"
-            @empty-action="actions.openCatalogCategory('all')"
+            @empty-action="actions.openCatalogCategory(dealsState.category)"
             @retry="loadProducts"
             @wish="actions.toggleWish"
           />
