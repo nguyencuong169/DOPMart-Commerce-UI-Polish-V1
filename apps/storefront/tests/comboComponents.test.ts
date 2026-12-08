@@ -58,3 +58,24 @@ it('prefers an exact canonical ID even if another combo shares the name',()=>{
   const other={...definition,id:'other-id',name:'Nhức nách'};
   expect(resolveComboComponents([...PRODUCTS,offer],[exact,other]).get(offer.id)).toEqual(items);
 });
+
+
+describe('combo artwork image path coverage',()=>{
+  it.each([2,3,4])('resolves every component image for a %i-product combo',count=>{
+    const selected=PRODUCTS.filter(p=>p.category!=='combo').slice(0,count);
+    const offer={...sku,id:'combo:count-'+count,name:'Combo '+count,comboItems:[]};
+    const definition={id:'count-'+count,name:offer.name,comboPrice:offer.price,items:selected.map(p=>({productId:p.id,qty:1})),itemsResolved:selected.map((p,index)=>({productId:p.id,imagePath:'/uploads/products/component-'+index+'.webp'}))};
+    const lines=resolveComboComposition([...PRODUCTS,offer],[definition]).get(offer.id)!;
+    expect(lines).toHaveLength(count);
+    expect(lines.map(line=>line.product.imagePath)).toEqual(selected.map((_,index)=>'/uploads/products/component-'+index+'.webp'));
+  });
+  it('keeps the composition when one component has no image path and never invents a fallback',()=>{
+    const selected=PRODUCTS.filter(p=>p.category!=='combo').slice(0,2);
+    const offer={...sku,id:'combo:no-image',name:'Combo no image',comboItems:[]};
+    const definition={id:'no-image',name:offer.name,comboPrice:offer.price,items:selected.map(p=>({productId:p.id,qty:1})),itemsResolved:[{productId:selected[0]!.id,imagePath:null},{productId:selected[1]!.id,imagePath:'/uploads/products/second.webp'}]};
+    const lines=resolveComboComposition([...PRODUCTS,offer],[definition]).get(offer.id)!;
+    expect(lines).toHaveLength(2);
+    expect(lines[0]!.product.imagePath).toBeNull();
+    expect(lines[1]!.product.imagePath).toBe('/uploads/products/second.webp');
+  });
+});
