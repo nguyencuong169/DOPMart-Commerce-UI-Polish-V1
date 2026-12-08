@@ -36,7 +36,8 @@ import {
 import { catalogService } from "../services/catalog";
 import ComboArtwork from "../components/common/ComboArtwork.vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
-import { getProductArtwork, NO_PRODUCT_ARTWORK } from "../utils/productArtwork";
+import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
+import { getProductArtwork } from "../utils/productArtwork";
 import { purchasePlan, pairPlan } from "../utils/productPurchase";
 import { discountPercent } from "../utils/discountPercent";
 import { formatMoney } from "../utils/formatMoney";
@@ -119,7 +120,7 @@ const comboArt = computed(() => comboLines.value.map((line) => line.product));
 const hasArtwork = computed(
   () =>
     comboArt.value.length > 0 ||
-    getProductArtwork(p.value) !== NO_PRODUCT_ARTWORK,
+    (p.value?.category !== "combo" && !!getProductArtwork(p.value)),
 );
 const zoomDialog = ref<HTMLDialogElement | null>(null);
 const zoomOpen = ref(false);
@@ -323,7 +324,7 @@ void loadCombos();
                 v-if="comboArt.length"
                 :items="comboArt"
                 eager
-              /><ProductArtworkImage v-else :product="p" priority />
+              /><ProductArtworkImage v-else-if="p.category !== 'combo'" :product="p" priority />
               <button
                 v-if="hasArtwork"
                 type="button"
@@ -375,7 +376,7 @@ void loadCombos();
                   :items="comboArt"
                   priority
                 /><ProductArtworkImage
-                  v-else-if="zoomOpen"
+                  v-else-if="zoomOpen && p.category !== 'combo'"
                   :product="p"
                   priority
                 />
@@ -594,7 +595,7 @@ void loadCombos();
             <div class="pdp211-pair-primary">
               <p class="pdp211-pair-label">SẢN PHẨM ĐANG XEM</p>
               <div class="pdp25-bundle-item">
-                <ProductArtworkImage :product="p" />
+                <ProductArtworkImage v-if="p.category !== &quot;combo&quot;" :product="p" />
                 <div>
                   <strong>{{ p.name }}</strong><small>{{
                     formatMoney(p.price)
@@ -629,7 +630,7 @@ void loadCombos();
                     "
                     @change="selectedPairId = option.id"
                   />
-                  <ProductArtworkImage :product="option" alt="" /><span
+                  <CatalogProductArtwork :product="option" alt="" /><span
                     ><strong>{{ option.name }}</strong
                     ><small>{{ formatMoney(option.price) }}</small
                     ><small

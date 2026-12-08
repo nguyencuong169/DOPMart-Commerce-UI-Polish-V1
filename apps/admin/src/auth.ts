@@ -79,3 +79,27 @@ export async function adminRequest<T>(path: string, method = 'GET', body?: unkno
   }
   return r.json() as Promise<T>;
 }
+
+export async function adminUpload<T>(path: string, file: File): Promise<T> {
+  if (!await checkSession()) throw Error('Phiên đăng nhập hết hạn');
+  const form = new FormData();
+  form.append('file', file);
+  const r = await fetch(base + '/admin' + path, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + access },
+    body: form,
+  });
+  if (!r.ok) {
+    let message = 'API: ' + r.status;
+    try { const payload = await r.json(); if (typeof payload?.message === 'string') message = payload.message; } catch {}
+    throw Error(message);
+  }
+  return r.json() as Promise<T>;
+}
+const PRODUCT_IMAGE_PATH = /^\/uploads\/products\/[a-f0-9]{32}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(?:jpg|png|webp)$/i;
+export function adminImageUrl(path?: string | null): string {
+  const normalized = typeof path === 'string' ? path.trim() : '';
+  if (!normalized || !PRODUCT_IMAGE_PATH.test(normalized)) return '';
+  const origin = base.replace(/\/api\/?$/i, '').replace(/\/$/, '');
+  return origin + normalized;
+}
