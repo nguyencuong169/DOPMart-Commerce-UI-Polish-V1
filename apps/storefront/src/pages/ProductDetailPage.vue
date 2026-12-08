@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shoppingMode, myGroupMember } from '../stores/groupShopping';
 import EmptyState from "../components/common/EmptyState.vue";
 import { computed, ref, watch, onBeforeUnmount } from "vue";
 import { RouterLink, useRoute } from "vue-router";
@@ -66,7 +67,8 @@ const cat = computed(() => categories.find((c) => c.id === p.value?.category));
 const favorite = computed(
   () => !!p.value && commerce.wishlist.includes(p.value.id),
 );
-const plan = computed(() => purchasePlan(p.value, commerce.cart, qty.value));
+const shoppingCart=computed(()=>shoppingMode.value==='group'?(myGroupMember.value?.items??[]).map(i=>({id:i.productId,qty:i.quantity,stock:99,checked:true})):commerce.cart);
+const plan = computed(() => purchasePlan(p.value, shoppingCart.value, qty.value));
 const inCart = computed(() => plan.value.inCart);
 const maxQty = computed(() => plan.value.maxAdd);
 const soldOut = computed(() => p.value?.inventory?.quantity === 0);
@@ -85,7 +87,7 @@ watch(pairChoices, (choices) => {
   if (!choices.some((item) => item.id === selectedPairId.value))
     selectedPairId.value =
       (
-        choices.find((item) => purchasePlan(item, commerce.cart, 1).canAdd) ??
+        choices.find((item) => purchasePlan(item, shoppingCart.value, 1).canAdd) ??
         choices[0]
       )?.id ?? "";
 });
@@ -93,12 +95,12 @@ const companion = computed(
   () =>
     pairChoices.value.find((item) => item.id === selectedPairId.value) ??
     pairChoices.value.find(
-      (item) => purchasePlan(item, commerce.cart, 1).canAdd,
+      (item) => purchasePlan(item, shoppingCart.value, 1).canAdd,
     ) ??
     pairChoices.value[0],
 );
 const bundle = computed(() =>
-  pairPlan(p.value, companion.value, commerce.cart),
+  pairPlan(p.value, companion.value, shoppingCart.value),
 );
 const related = computed(() =>
   p.value
@@ -215,6 +217,7 @@ watch(qty, () => {
   clearAdded();
 });
 async function addProduct(buy = false) {
+  if(buy&&shoppingMode.value==='group')return;
   const product = p.value,
     intent = plan.value,
     seq = requestId;
@@ -480,7 +483,7 @@ void loadCombos();
                     ? "Đang thêm"
                     : added
                       ? "Đã thêm"
-                      : "Thêm vào giỏ"
+                      : (shoppingMode === 'group' ? "Thêm vào nhóm" : "Thêm vào giỏ")
                 }}
               </button>
               <button
@@ -608,7 +611,7 @@ void loadCombos();
                 class="pdp211-pair-option"
                 :class="{
                   selected: companion?.id === option.id,
-                  unavailable: !purchasePlan(option, commerce.cart, 1).canAdd,
+                  unavailable: !purchasePlan(option, shoppingCart, 1).canAdd,
                 }"
               >
                 <label>
@@ -619,7 +622,7 @@ void loadCombos();
                     :value="option.id"
                     :checked="companion?.id === option.id"
                     :disabled="
-                      busy || !purchasePlan(option, commerce.cart, 1).canAdd
+                      busy || !purchasePlan(option, shoppingCart, 1).canAdd
                     "
                     @change="selectedPairId = option.id"
                   />
@@ -627,7 +630,7 @@ void loadCombos();
                     ><strong>{{ option.name }}</strong
                     ><small>{{ formatMoney(option.price) }}</small
                     ><small
-                      v-if="!purchasePlan(option, commerce.cart, 1).canAdd"
+                      v-if="!purchasePlan(option, shoppingCart, 1).canAdd"
                       >Không thể thêm</small
                     ></span
                   > </label
