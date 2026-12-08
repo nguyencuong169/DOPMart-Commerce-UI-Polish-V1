@@ -11,7 +11,7 @@ test('product image storage validates signatures, writes atomically and deletes 
   process.env.PRODUCT_IMAGES_ROOT = root;
   try {
     const storage = new ProductImageStorage();
-    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1WQAAAAASUVORK5CYII=', 'base64');
+    const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da63fcff1f0003030200efbfd5640000000049454e44ae426082', 'hex');
     const path = await storage.save('SKU-ID01', png);
     assert.match(path, /^\/uploads\/products\/[0-9a-f]{32}\/[0-9a-f-]+\.png$/i);
     const file = resolve(root, path.slice('/uploads/products/'.length));
