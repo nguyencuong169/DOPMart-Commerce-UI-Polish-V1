@@ -7,7 +7,7 @@ import { AlertTriangle, X, MapPin, Banknote, Ticket, ArrowLeft, Check, Clock3, C
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import * as customer from "../services/customer";
 import { loadProducts } from "../stores/catalog";
-import { actions } from "../runtime/storefront";
+import { actions, reloadRemoteCart } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { activeGroup, rememberGroup, setShoppingMode, forgetGroup } from "../stores/groupShopping";
 import { createId } from "../utils/createId";
@@ -208,7 +208,8 @@ async function checkout(){
     const order=await customer.request<customer.ServerOrder>("/commerce/group-orders/"+group.value.id+"/checkout","POST",{key:checkoutKey.value,recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",code:voucher.value.trim()||undefined,expectedTotal:quote.value.total});
     actions.showToast("Đã đặt đơn nhóm "+order.id,"success");
     await loadGroup();
-  }catch{await loadGroup(true);if(String(group.value?.status)!=="ORDERED"){quote.value=null;failure.value="Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và tồn kho trước khi thử lại.";}}
+    await reloadRemoteCart().catch(()=>{actions.showToast("Đơn nhóm đã đặt. Chưa đồng bộ được giỏ cá nhân, vui lòng tải lại giỏ hàng.","info");});
+  }catch{await loadGroup(true);if(String(group.value?.status)==="ORDERED"){await reloadRemoteCart().catch(()=>{});}if(String(group.value?.status)!=="ORDERED"){quote.value=null;failure.value="Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và tồn kho trước khi thử lại.";}}
   finally{busy.value=false;}
 }
 onMounted(()=>{void loadProducts();void loadGroup();ticker=window.setInterval(()=>{now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
