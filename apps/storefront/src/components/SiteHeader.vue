@@ -161,10 +161,10 @@ async function navigateSuggestions(event:KeyboardEvent){
 .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn){color:var(--header-menu-ink,var(--commerce-ink))!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important;border-radius:10px;text-decoration:none;transition:background-color .18s ease,color .18s ease}
 .site-header.commerce-header .commerce-primary-nav a{display:inline-flex;align-items:center;justify-content:center;padding:10px 12px;min-height:44px;white-space:nowrap}
 .site-header.commerce-header .header-actions #hdr-account-btn :is(.commerce-account-icon,.commerce-account-label){color:inherit!important;transform:none}
-.site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn):hover{background:var(--header-menu-hover-bg,var(--commerce-action-soft))!important;color:var(--header-menu-hover-ink,var(--commerce-action-hover))!important}
+.site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn):hover{background:var(--primary)!important;color:var(--commerce-paper)!important}
 .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn)[aria-current="page"],.site-header.commerce-header .header-actions #hdr-account-btn[aria-current="page"]{background:var(--commerce-action-fill)!important;color:var(--commerce-paper)!important}
 .site-header.commerce-header .header-actions #hdr-account-btn:not([aria-current="page"]){background:transparent!important;color:var(--header-menu-ink,var(--commerce-ink))!important}
-.site-header.commerce-header .header-actions #hdr-account-btn:not([aria-current="page"]):hover{background:var(--header-menu-hover-bg,var(--commerce-action-soft))!important;color:var(--header-menu-hover-ink,var(--commerce-action-hover))!important}
+.site-header.commerce-header .header-actions #hdr-account-btn:not([aria-current="page"]):hover{background:var(--primary)!important;color:var(--commerce-paper)!important}
 .site-header.commerce-header .header-actions .icon-btn[aria-current="page"] .badge-dot{background:var(--commerce-paper)!important;color:var(--commerce-action-hover)!important}
 .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn):focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn){transition:none}}
@@ -178,4 +178,5 @@ async function navigateSuggestions(event:KeyboardEvent){
 }
 .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn):focus-visible{outline-color:var(--commerce-paper)}
 .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn)[aria-current="page"]{background:var(--commerce-action-fill)!important;color:var(--commerce-paper)!important}
+.site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn):is(:hover,:focus-visible) :is(svg,.commerce-account-label,.commerce-account-icon,.cart-link-label){color:inherit!important}
 </style>

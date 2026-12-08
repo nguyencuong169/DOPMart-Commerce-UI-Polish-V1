@@ -927,7 +927,7 @@ export class CommerceController {
       if(!group)throw new NotFoundException();
       if(group.ownerId!==customerId)throw new UnauthorizedException();
       if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group cannot be extended");
-      await tx.groupOrder.update({where:{id},data:{expiresAt:new Date(group.expiresAt.getTime()+minutes*60000),revision:{increment:1}}});
+      await tx.groupOrder.update({where:{id},data:{expiresAt:new Date(Date.now()+minutes*60000),revision:{increment:1}}});
     });
     invalidateGroup(id);
     return this.groupView(id,customerId);

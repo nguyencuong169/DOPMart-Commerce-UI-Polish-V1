@@ -197,3 +197,6 @@
  box-sizing:border-box;width:100%;max-width:var(--commerce-content-max);max-inline-size:var(--commerce-content-max);
  margin-inline:auto;padding-inline:var(--commerce-content-gutter);
 }
+
+/* Shared purchase content width, aligned with the storefront container. */
+.storefront-layout .storefront-content :is(#pdp-view,.group-order-page) > .container{width:100%;max-width:var(--container-max-width);padding-inline:clamp(16px,3vw,48px);box-sizing:border-box;margin-inline:auto}
