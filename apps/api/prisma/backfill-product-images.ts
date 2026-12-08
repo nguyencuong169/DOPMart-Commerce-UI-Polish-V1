@@ -7,25 +7,40 @@ const storage = new ProductImageStorage();
 
 async function main() {
   const rows = await prisma.product.findMany({
-    where: { imageData: { not: null }, imagePath: null, category: { not: 'combo' }, NOT: { id: { startsWith: 'combo:' } } },
-    select: { id: true, imageData: true },
+    where: { imageData: { not: null }, category: { not: 'combo' }, NOT: { id: { startsWith: 'combo:' } } },
+    select: { id: true, imageData: true, imagePath: true },
     orderBy: { id: 'asc' },
   });
   let migrated = 0;
+  let verifiedExisting = 0;
   let skipped = 0;
+
   for (const row of rows) {
-    const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(row.imageData || '');
-    if (!match) {
-      skipped++;
-      process.stderr.write('SKIP invalid legacy image: ' + row.id + '\n');
+    // Never discard a legacy payload merely because imagePath is populated:
+    // verify the actual file first, and repair missing files from the legacy data.
+    if (row.imagePath && await storage.exists(row.imagePath)) {
+      const cleared = await prisma.product.updateMany({
+        where: { id: row.id, imagePath: row.imagePath, imageData: row.imageData },
+        data: { imageData: null },
+      });
+      if (cleared.count === 1) verifiedExisting++;
+      else skipped++;
       continue;
     }
+
+    const match = /^data:image\\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(row.imageData || '');
+    if (!match) {
+      skipped++;
+      process.stderr.write('SKIP invalid legacy image: ' + row.id + '\\n');
+      continue;
+    }
+
     let path: string | undefined;
     try {
       const buffer = Buffer.from(match[2], 'base64');
       path = await storage.save(row.id, buffer);
       const result = await prisma.product.updateMany({
-        where: { id: row.id, imagePath: null, imageData: row.imageData },
+        where: { id: row.id, imagePath: row.imagePath, imageData: row.imageData },
         data: { imagePath: path, imageData: null },
       });
       if (result.count !== 1) {
@@ -34,6 +49,10 @@ async function main() {
         continue;
       }
       migrated++;
+      if (row.imagePath && row.imagePath !== path) {
+        const references = await prisma.product.count({ where: { imagePath: row.imagePath } });
+        if (!references) await storage.remove(row.imagePath);
+      }
     } catch (error) {
       if (path) {
         try {
@@ -42,26 +61,35 @@ async function main() {
         } catch { /* Keep the file if commit status cannot be confirmed. */ }
       }
       skipped++;
-      process.stderr.write('SKIP failed legacy image: ' + row.id + ' — ' + String(error) + '\n');
+      process.stderr.write('SKIP failed legacy image: ' + row.id + ' — ' + String(error) + '\\n');
     }
   }
-  // Images already stored as files no longer need the legacy database payload.
-  const clearedExistingPaths = await prisma.product.updateMany({
-    where: { imageData: { not: null }, imagePath: { not: null } },
-    data: { imageData: null },
-  });
-  // Combo artwork is derived from component products and must never own a Base64 image.
-  const clearedComboImages = await prisma.product.updateMany({
+
+  // Combo artwork is derived from component Products and must never own image data.
+  const combos = await prisma.product.findMany({
     where: { imageData: { not: null }, OR: [{ category: 'combo' }, { id: { startsWith: 'combo:' } }] },
-    data: { imageData: null },
+    select: { id: true, imagePath: true },
   });
-  const remainingLegacyImages = await prisma.product.count({ where: { imageData: { not: null } } });
-  const summary = { scanned: rows.length, migrated, skipped, clearedExistingPaths: clearedExistingPaths.count, clearedComboImages: clearedComboImages.count, remainingLegacyImages };
-  process.stdout.write(JSON.stringify(summary) + '\n');
-  if (remainingLegacyImages > 0) {
-    throw new Error('Legacy image migration incomplete. Resolve invalid or skipped Base64 images before deployment can be considered complete.');
+  let clearedComboImages = 0;
+  for (const combo of combos) {
+    const result = await prisma.product.updateMany({
+      where: { id: combo.id, imageData: { not: null }, imagePath: combo.imagePath },
+      data: { imageData: null, imagePath: null },
+    });
+    if (result.count === 1) {
+      clearedComboImages++;
+      if (combo.imagePath && !(await prisma.product.count({ where: { imagePath: combo.imagePath } }))) {
+        await storage.remove(combo.imagePath);
+      }
+    } else skipped++;
   }
-}
+
+  const remainingLegacyImages = await prisma.product.count({ where: { imageData: { not: null } } });
+  const summary = { scanned: rows.length, migrated, verifiedExisting, clearedComboImages, skipped, remainingLegacyImages };
+  process.stdout.write(JSON.stringify(summary) + '\\n');
+  if (remainingLegacyImages > 0 || skipped > 0) {
+    throw new Error('Legacy image migration incomplete. Resolve invalid, skipped, or remaining Base64 images before deployment can be considered complete.');
+  }
 
 main().catch(error => {
   process.stderr.write(String(error) + '\n');
