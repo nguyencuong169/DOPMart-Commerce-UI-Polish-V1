@@ -125,16 +125,16 @@ async function navigateSuggestions(event:KeyboardEvent){
 .site-header .header-actions .icon-btn{flex-shrink:0}
 .commerce-account-trigger.is-signed-in{color:var(--commerce-action)}
 /* Account foreground and background must change together, including global header hover overrides. */
-.site-header #hdr-account-btn.commerce-account-trigger.is-signed-in:is(:hover,:active,:focus-visible){
+.site-header #hdr-account-btn.commerce-account-trigger:is(:hover,:active,:focus-visible){
  background:var(--commerce-action-hover) !important;
  color:var(--commerce-paper) !important;
  box-shadow:none;
 }
-.site-header #hdr-account-btn.commerce-account-trigger.is-signed-in:is(:hover,:active,:focus-visible) :is(.commerce-account-icon,.commerce-account-label){
+.site-header #hdr-account-btn.commerce-account-trigger:is(:hover,:active,:focus-visible) :is(.commerce-account-icon,.commerce-account-label){
  color:var(--commerce-paper) !important;
  transform:none;
 }
-.site-header #hdr-account-btn.commerce-account-trigger.is-signed-in:is(:hover,:active,:focus-visible) .commerce-account-check{
+.site-header #hdr-account-btn.commerce-account-trigger:is(:hover,:active,:focus-visible) .commerce-account-check{
  background:var(--commerce-paper) !important;
  color:var(--commerce-action-hover) !important;
  border-color:var(--commerce-action-hover);
