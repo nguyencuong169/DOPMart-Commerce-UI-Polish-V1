@@ -46,3 +46,12 @@ Home and Deals use Vue templates, reactive filters, slider lifecycle and shared 
 
 ## RC2 QA
 Fixed stock cap and duplicate FREESHIP discount in cartTotals. Independent strict TypeScript compilation and 11 Node assertions passed. Full build and browser tests blocked by npm registry DNS (EAI_AGAIN) and missing offline cache (ENOTCACHED). Shipping remains free by default as in RC1; voucher minimum order policy not implemented.
+
+
+## Storefront UI consistency (Phase 1–2)
+
+- Use `--commerce-content-max` and `--commerce-content-gutter` for outer content rails; retain full-bleed campaign artwork and existing inner checkout grids.
+- Use `CommercePageHeading` and `SectionHeader` for standard headings; campaign and auth artwork retain their own hierarchy.
+- Use `DopSelect` for custom selects, preserving keyboard interaction and existing change events. Shared controls use `--commerce-touch`, `--commerce-control-radius`, `--commerce-control-line`, and `--commerce-focus`.
+- Preserve `VoucherTicket` and existing eligibility/checkout logic; do not duplicate voucher presentation.
+- Verify desktop and mobile routes, keyboard focus, reduced motion, sticky header and fixed purchase rails before merging. Visual QA and CI are required; source inspection alone is not acceptance.
