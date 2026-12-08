@@ -55,9 +55,9 @@ export function resetCatalog() {
 }
 
 // Keep a short-lived catalog snapshot across routes; never duplicate in-flight reads.
-const productGate=createRequestGate(()=>catalogService.list(),15_000);
+const productGate=createRequestGate(()=>catalogService.list(),5_000);
 const categoryGate=createRequestGate(()=>request<{id:string;name:string}[]>('/categories'),60_000);
-const comboGate=createRequestGate(()=>request<ComboDefinition[]>('/combos'),30_000);
+const comboGate=createRequestGate(()=>request<ComboDefinition[]>('/combos'),5_000);
 let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined, comboTask:Promise<void>|undefined;
 export function loadProducts():Promise<void> {
   if(productTask)return productTask;
