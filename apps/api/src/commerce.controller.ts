@@ -440,7 +440,7 @@ export class CommerceController {
                     price: true,
                     artType: true,
                     unit: true,
-                    imageData: true,
+                    imagePath: true,
                     active: true,
                     inventory: { select: { quantity: true } },
                   },
