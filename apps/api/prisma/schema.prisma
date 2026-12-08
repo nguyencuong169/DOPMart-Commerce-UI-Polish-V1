@@ -47,6 +47,7 @@ model Product {
   groupItems GroupOrderItem[]
   comboItems ComboItem[]
   @@index([category, active])
+  @@index([imagePath])
 }
 model Inventory {
   productId String @id
