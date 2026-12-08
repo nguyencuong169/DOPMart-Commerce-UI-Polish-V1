@@ -36,8 +36,8 @@ async function request(path: string, body?: unknown) {
   }
   const r = await fetch(base + path, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Authorization: 'Bearer ' + access },
+    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)
   });
   if (!r.ok) throw Error('Y\u00eau c\u1ea7u th\u1ea5t b\u1ea1i (' + r.status + ')');
   return r.json();
@@ -95,8 +95,8 @@ export async function adminRequest<T>(path: string, method = 'GET', body?: unkno
   }
   const r = await fetch(base + '/admin' + path, {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Authorization: 'Bearer ' + access },
+    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)
   });
   if (!r.ok) {
     let message = 'API: ' + r.status;
