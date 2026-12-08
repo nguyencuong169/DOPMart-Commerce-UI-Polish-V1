@@ -5,13 +5,12 @@ import { PRODUCTS } from '../src/data/mockData';
 import { PRODUCTS as API_PRODUCTS } from '../../api/prisma/mockData';
 
 describe('product artwork', () => {
-  it('uses the API image path ahead of legacy Base64 and static artwork', () => {
+  it('uses the API image path ahead of static artwork', () => {
     const path = '/uploads/products/SKU-ID01/current.webp';
     expect(getProductArtwork({ name: 'Coca-Cola 330ml', unit: 'Lon 330ml', artType: 'cola-bottle', imagePath: path })).toBe('http://localhost:3000' + path);
   });
-  it('keeps legacy Base64 artwork visible when no server path exists', () => {
-    const legacy = 'data:image/webp;base64,AA==';
-    expect(getProductArtwork({ name: 'Legacy product', unit: 'Gói', artType: 'unknown', imageData: legacy })).toBe(legacy);
+  it('uses static artwork or a placeholder when no server image path exists', () => {
+    expect(getProductArtwork({ name: 'Unknown product', unit: 'Gói', artType: 'unknown' })).toBe(NO_PRODUCT_ARTWORK);
   });
   it('resolves real catalog assets instead of an unrelated brand', () => {
     expect(getProductArtwork({ name: 'Coca-Cola 330ml', unit: 'Lon 330ml', artType: 'cola-bottle' })).toBe(makeProductSvgDataUrl('cola'));
