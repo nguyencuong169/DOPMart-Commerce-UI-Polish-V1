@@ -34,6 +34,7 @@ model Product {
   imageData String?
   imagePath String?
   imagePath String?
+  imagePath String?
   oldPrice Int?
   isNew Boolean @default(false)
   isFeatured Boolean @default(false)
