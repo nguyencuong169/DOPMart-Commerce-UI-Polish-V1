@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopSelect from "../components/common/DopSelect.vue";
 import { activeGroup } from '../stores/groupShopping';
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
@@ -465,11 +466,7 @@ async function removeSelected() {
               <p>Rủ đồng nghiệp chọn món từ giỏ hiện tại. Giỏ cá nhân vẫn được giữ nguyên khi tạo nhóm; chủ nhóm đặt và thanh toán chung.</p>
             </div>
             <div class="cart25-team-controls">
-              <label class="cart-team-duration"><span>Thời gian mở nhóm</span><select v-model.number="groupDuration" aria-label="Thời gian mở nhóm" :disabled="groupBusy">
-                <option :value="15">15 phút</option>
-                <option :value="30">30 phút</option>
-                <option :value="60">60 phút</option>
-              </select></label>
+              <DopSelect class="cart-team-duration" label="Thời gian mở nhóm" :model-value="groupDuration" :options="[{value:15,label:'15 phút'},{value:30,label:'30 phút'},{value:60,label:'60 phút'}]" :disabled="groupBusy" @change="groupDuration=Number($event)"/>
               <button
                 type="button"
                 class="purchase-btn purchase-btn-primary cart-group-cta"
@@ -706,37 +703,12 @@ async function removeSelected() {
           <article
             v-for="p in cartSuggestions"
             :key="p.id"
-            class="commerce224-item"
+            class="product-card commerce-product-card cart-addon-card"
             :data-selected="chosen.includes(p.id)"
           >
-            <RouterLink
-              :to="{ name: 'pdp', query: { id: p.id } }"
-              class="commerce224-photo"
-              :aria-label="'Xem ' + p.name"
-              ><ProductArtworkImage :product="p"
-            /></RouterLink>
-            <div class="commerce224-copy">
-              <RouterLink
-                :to="{ name: 'pdp', query: { id: p.id } }"
-                class="commerce224-name"
-                >{{ p.name }}</RouterLink
-              >
-              <PriceDisplay :price="p.price" :old-price="p.oldPrice" />
-            </div>
-            <button
-              type="button"
-              class="commerce224-select"
-              :aria-pressed="chosen.includes(p.id)"
-              :aria-label="'Chọn ' + p.name"
-              :disabled="busy"
-              @click="toggleSuggestion(p.id)"
-            >
-              <Check
-                v-if="chosen.includes(p.id)"
-                :size="19"
-                aria-hidden="true"
-              /><Plus v-else :size="19" aria-hidden="true" />
-            </button>
+            <div class="commerce-card-visual"><RouterLink :to="{name:'pdp',query:{id:p.id}}" class="product-media" :aria-label="'Xem '+p.name"><ProductArtworkImage class="product-img" :product="p"/></RouterLink></div>
+            <div class="commerce-card-copy"><RouterLink :to="{name:'pdp',query:{id:p.id}}" class="product-title">{{p.name}}</RouterLink></div>
+            <div class="product-bottom"><PriceDisplay :price="p.price" :old-price="p.oldPrice"/><button type="button" class="cart-add-btn" :class="{added:chosen.includes(p.id)}" :aria-pressed="chosen.includes(p.id)" :aria-label="'Chọn '+p.name" :disabled="busy" @click="toggleSuggestion(p.id)"><Check v-if="chosen.includes(p.id)" :size="19" aria-hidden="true"/><Plus v-else :size="19" aria-hidden="true"/><span class="add-caption">{{chosen.includes(p.id)?'Đã chọn':'Chọn'}}</span></button></div>
           </article>
         </div>
         <p v-else class="commerce224-empty">
@@ -875,4 +847,15 @@ async function removeSelected() {
 #cart-view .commerce224-budget select{min-height:44px}
 @media(max-width:640px){#cart-view .cart-main-heading{padding:14px}#cart-view .cart25-team-controls{grid-column:1/-1}#cart-view .commerce224-item{grid-template-rows:112px minmax(80px,auto)}}
 @media(max-width:380px){#cart-view .cart25-team-controls{grid-template-columns:1fr}#cart-view .commerce224-item{flex-basis:72%}}
+/* Shared product-card structure; only the horizontal rail controls sizing. */
+#cart-view .commerce224-grid{gap:var(--commerce-grid-gap,12px);align-items:stretch;padding:4px 0 12px}
+#cart-view .commerce224-grid>.cart-addon-card{flex:0 0 calc((100% - 4 * var(--commerce-grid-gap,12px))/5);min-width:0;box-sizing:border-box;scroll-snap-align:start}
+#cart-view .cart-addon-card[data-selected=true]{outline:2px solid var(--primary);outline-offset:-2px}
+#cart-view .cart25-team-controls{display:grid;grid-template-columns:minmax(120px,1fr) minmax(140px,1fr);align-items:end;gap:12px;width:100%;max-width:420px}
+#cart-view .cart-team-duration{width:100%;min-width:0}
+#cart-view .cart-team-duration :deep(.dop-select-trigger),#cart-view .cart25-team-controls .cart-group-cta{height:44px;min-height:44px;border-radius:10px}
+#cart-view .cart25-team-controls .cart-group-cta{background:var(--primary);border-color:var(--primary);font-size:13px}
+@media(max-width:1099px){#cart-view .commerce224-grid>.cart-addon-card{flex-basis:calc((100% - 2 * var(--commerce-grid-gap,12px))/3)}}
+@media(max-width:767px){#cart-view .commerce224-grid>.cart-addon-card{flex-basis:calc((100% - var(--commerce-grid-gap,12px))/2)}}
+@media(max-width:380px){#cart-view .cart25-team-controls{grid-template-columns:1fr}}
 </style>
