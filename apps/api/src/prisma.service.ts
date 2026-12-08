@@ -5,11 +5,6 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   constructor() {
     super({
       omit: { product: { imageData: true } },
-      datasources: {
-        db: {
-          url: 'postgresql://dopmart:dopmart_local@127.0.0.1:5432/dopmart?schema=public',
-        },
-      },
     });
   }
   async onModuleInit(){ await this.$connect(); }
