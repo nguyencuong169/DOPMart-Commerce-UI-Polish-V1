@@ -3,7 +3,12 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { PrismaService } from './prisma.service';
 import { COMBO_PREFIX, comboIsVisible, comboProduct, managedComboId } from './combo-domain';
 import { findCombo, listComboProducts } from './combo-offers';
-function withoutLegacyImageData<T extends object>(row: T): Omit<T, 'imageData'> {\n const result: Record<string, unknown> = { ...row };\n delete result.imageData;\n return result as Omit<T, 'imageData'>;\n}\n@ApiTags('Catalog')
+function withoutLegacyImageData<T extends object>(row: T): Omit<T, 'imageData'> {
+ const result: Record<string, unknown> = { ...row };
+ delete result.imageData;
+ return result as Omit<T, 'imageData'>;
+}
+@ApiTags('Catalog')
 @Controller()
 export class CatalogController {
  constructor(private readonly db: PrismaService) {}
