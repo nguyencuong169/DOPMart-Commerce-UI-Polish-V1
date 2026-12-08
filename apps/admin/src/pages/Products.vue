@@ -233,9 +233,9 @@ function getProductImageSrc(p: {
 }): string {
   if (p.imagePreviewUrl?.startsWith('blob:')) return p.imagePreviewUrl;
   if (!p.imagePath) return '';
-  const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api').replace(/\\/+$/, '');
-  const origin = apiBase.replace(/\\/api$/i, '');
-  return /^https?:\\/\\//i.test(p.imagePath) ? p.imagePath : origin + '/' + p.imagePath.replace(/^\\/+/, '');
+  const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api').replace(/\/+$/, '');
+  const origin = apiBase.replace(/\/api$/i, '');
+  return /^https?:\/\//i.test(p.imagePath) ? p.imagePath : origin + '/' + p.imagePath.replace(/^\/+/, '');
 }
 
 async function save() {
