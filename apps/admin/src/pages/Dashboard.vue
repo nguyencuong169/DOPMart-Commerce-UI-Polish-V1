@@ -753,22 +753,11 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 <td class="dash-cust-cell">{{ o.customer }}</td>
                 <td>
                   <div class="prod-box">
-                    <div
-                      v-for="item in getOrderProductItems(o.products).slice(0, 1)"
-                      :key="item.name"
-                      v-if="item.images.length"
-                      class="prod-thumb"
-                      :class="{ 'prod-thumb--combo': item.images.length > 1 }"
-                    >
-                      <img
-                        v-for="(src, index) in item.images"
-                        :key="index"
-                        width="36"
-                        height="36"
-                        :src="src"
-                        :alt="item.name"
-                      />
-                    </div>
+                    <template v-for="item in getOrderProductItems(o.products).slice(0, 1)" :key="item.name">
+                      <div v-if="item.images.length" class="prod-thumb" :class="{ 'prod-thumb--combo': item.images.length > 1 }">
+                        <img v-for="(src, index) in item.images" :key="index" width="36" height="36" :src="src" :alt="item.name" />
+                      </div>
+                    </template>
                     <div>
                       <div class="prod-title">{{ o.products }}</div>
                       <div class="prod-meta">
