@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { computed, watchEffect } from 'vue';
+import { computed, onMounted } from 'vue';
 import { ArrowRight, Tag } from '@lucide/vue';
 import { actions } from '../../runtime/storefront';
 import { products, loadProducts, loadCombos } from '../../stores/catalog';
 import CatalogProductArtwork from '../common/CatalogProductArtwork.vue';
 const props = defineProps<{ loading?: boolean }>();
 const featuredCombo = computed(() => products.find(product => product.category === 'combo') ?? null);
-watchEffect(() => {
-  if (!featuredCombo.value) {
-    void loadProducts();
-    void loadCombos();
-  }
+onMounted(() => {
+  void loadProducts();
+  void loadCombos();
 });
 </script>
 <template>
