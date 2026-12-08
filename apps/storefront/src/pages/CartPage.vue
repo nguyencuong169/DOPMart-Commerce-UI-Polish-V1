@@ -3,9 +3,11 @@ import DopSelect from "../components/common/DopSelect.vue";
 import { activeGroup } from '../stores/groupShopping';
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
-import { computed, ref, useId } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import {
+  ChevronLeft,
+  ChevronRight,
   ArrowLeft,
   ArrowRight,
   Trash2,
@@ -43,9 +45,38 @@ import PurchaseSteps from "../components/common/PurchaseSteps.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 
 const suggestionRail = ref<HTMLElement | null>(null);
+const canScrollBack = ref(false);
+const canScrollForward = ref(false);
+function updateSuggestionNav() {
+  const rail = suggestionRail.value;
+  canScrollBack.value = !!rail && rail.scrollLeft > 2;
+  canScrollForward.value = !!rail && rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 2;
+}
+watch(suggestionRail, (rail, _, cleanup) => {
+  updateSuggestionNav();
+  if (!rail) return;
+  const observer = new ResizeObserver(updateSuggestionNav);
+  observer.observe(rail);
+  const mutations = new MutationObserver(updateSuggestionNav);
+  mutations.observe(rail, {childList:true});
+  cleanup(() => { observer.disconnect(); mutations.disconnect(); });
+}, {flush:"post"});
 function scrollSuggestions(direction: number) {
   const rail = suggestionRail.value;
-  if (rail) rail.scrollBy({ left: direction * rail.clientWidth, behavior: "auto" });
+  if (!rail) return;
+  const card = rail.querySelector<HTMLElement>(".cart-addon-card");
+  const gap = parseFloat(getComputedStyle(rail).columnGap) || 0;
+  const stride = card ? card.getBoundingClientRect().width + gap : rail.clientWidth;
+  if (stride <= 0) return;
+  const count = Math.max(1, Math.floor((rail.clientWidth + gap + 2) / stride));
+  const target = (Math.round(rail.scrollLeft / stride) + direction * count) * stride;
+  rail.scrollTo({left:Math.max(0,Math.min(target,rail.scrollWidth-rail.clientWidth)),behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+}
+function suggestionKey(event: KeyboardEvent) {
+  if(event.target !== suggestionRail.value) return;
+  if(event.key==="ArrowLeft" || event.key==="ArrowRight"){
+    event.preventDefault();scrollSuggestions(event.key==="ArrowLeft"?-1:1);
+  }
 }
 const router = useRouter();
 const groupDuration = ref(30);
@@ -693,13 +724,13 @@ async function removeSelected() {
               <option :value="50000">Đến 50.000đ</option>
             </select>
           </div>
-        <div v-if="cartSuggestions.length" class="commerce224-nav">
-          <button type="button" aria-label="Xem món trước" @click="scrollSuggestions(-1)"><ArrowLeft :size="18" aria-hidden="true"/></button>
-          <button type="button" aria-label="Xem món tiếp theo" @click="scrollSuggestions(1)"><ArrowRight :size="18" aria-hidden="true"/></button>
+        <div v-if="canScrollBack || canScrollForward" class="commerce224-nav">
+          <button type="button" aria-label="Xem món trước" :disabled="!canScrollBack" @click="scrollSuggestions(-1)"><ChevronLeft :size="18" aria-hidden="true"/></button>
+          <button type="button" aria-label="Xem món tiếp theo" :disabled="!canScrollForward" @click="scrollSuggestions(1)"><ChevronRight :size="18" aria-hidden="true"/></button>
         </div>
           </div>
         </header>
-        <div v-if="cartSuggestions.length" ref="suggestionRail" class="commerce224-grid" tabindex="0" role="region" aria-label="Danh sách món mua kèm, cuộn ngang để xem thêm">
+        <div v-if="cartSuggestions.length" ref="suggestionRail" @scroll.passive="updateSuggestionNav" @keydown="suggestionKey" class="commerce224-grid" tabindex="0" role="region" aria-label="Danh sách món mua kèm, cuộn ngang để xem thêm">
           <article
             v-for="p in cartSuggestions"
             :key="p.id"
@@ -858,4 +889,10 @@ async function removeSelected() {
 @media(max-width:1099px){#cart-view .commerce224-grid>.cart-addon-card{flex-basis:calc((100% - 2 * var(--commerce-grid-gap,12px))/3)}}
 @media(max-width:767px){#cart-view .commerce224-grid>.cart-addon-card{flex-basis:calc((100% - var(--commerce-grid-gap,12px))/2)}}
 @media(max-width:380px){#cart-view .cart25-team-controls{grid-template-columns:1fr}}
+#cart-view .commerce224-grid{scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x mandatory}
+#cart-view .commerce224-grid::-webkit-scrollbar{display:none}
+#cart-view .commerce224-nav button{transition:background .16s ease,color .16s ease,border-color .16s ease}
+#cart-view .commerce224-nav button:hover:not(:disabled){background:var(--primary);border-color:var(--primary);color:var(--commerce-paper)}
+#cart-view .commerce224-nav button:disabled,#cart-view .commerce224-nav button:disabled:hover{opacity:.4;cursor:default;background:var(--commerce-paper);color:var(--commerce-muted);border-color:var(--commerce-line)}
+@media(prefers-reduced-motion:reduce){#cart-view .commerce224-nav button{transition:none}}
 </style>
