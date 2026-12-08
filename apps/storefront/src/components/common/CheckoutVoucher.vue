@@ -33,10 +33,12 @@ onMounted(load);
 </template>
 <style scoped>
 .voucher-picker{margin:12px 0;min-width:0;container-type:inline-size}
-.voucher-picker-toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--commerce-line);border-radius:8px;background:var(--commerce-paper);color:var(--commerce-ink);font:inherit;cursor:pointer;text-align:left}
+.voucher-picker-toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:var(--commerce-touch);padding:10px 12px;border:1px solid var(--commerce-control-line);border-radius:var(--commerce-control-radius);background:var(--commerce-paper);color:var(--commerce-ink);font:inherit;cursor:pointer;text-align:left}
 .voucher-picker-toggle span{display:flex;align-items:center;gap:8px}.voucher-picker-toggle span:first-child svg{color:var(--commerce-action)}.voucher-picker-toggle span:last-child{font-size:12px;color:var(--commerce-muted)}.rotated{transform:rotate(180deg)}
 .voucher-picker-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;max-height:none;overflow:visible}
 .voucher-message{grid-column:1/-1;font-size:13px;color:var(--commerce-muted)}
 @container (max-width:580px){.voucher-picker-list{grid-template-columns:minmax(0,1fr)}}
-@container (max-width:300px){.checkout-coupon{grid-template-columns:72px minmax(0,1fr)}.coupon-stub strong{font-size:13px}.coupon-body{padding:9px}}
+.voucher-picker-toggle:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+.voucher-picker-toggle span:first-child{min-width:0;overflow-wrap:anywhere}.voucher-picker-toggle svg{flex-shrink:0}.voucher-picker-toggle span:last-child{flex-shrink:0}
+.voucher-picker-toggle:hover{border-color:var(--commerce-action)}
 </style>
