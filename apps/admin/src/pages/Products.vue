@@ -99,7 +99,7 @@ async function chooseImage(event: Event) {
     imageName.value = file.name;
   } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
 }
-function clearImage() { if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value); imagePreviewUrl.value = null; pendingImage.value = null; imageClearRequested.value = true; if (draft.value) { draft.value.imageData = undefined; draft.value.imagePath = null; } imageName.value = ""; }
+function clearImage() { if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value); imagePreviewUrl.value = null; pendingImage.value = null; imageClearRequested.value = true; if (draft.value) draft.value.imagePath = null; imageName.value = ""; }
 const error = ref("");
 const loading = ref(false);
 
@@ -250,11 +250,9 @@ function getProductImageSrc(p: {
   category: string;
   artType?: string;
   name?: string;
-  imageData?: string;
   imagePath?: string | null;
 }): string {
   if (p.imagePath) return adminImageUrl(p.imagePath);
-  if (p.imageData) return p.imageData;
   return IMAGE_MAP[p.category] || colaBottleImg;
 }
 
@@ -1153,7 +1151,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                   width="72"
                   height="72"
                   :src="imagePreviewUrl || (draft.category ? getProductImageSrc(draft) : undefined)"
-                  v-if="draft.category !== 'combo' && (imagePreviewUrl || draft.imagePath || draft.imageData || draft.category)"
+                  v-if="draft.category !== 'combo' && (imagePreviewUrl || draft.imagePath || draft.category)"
                   :alt="draft.name"
                 />
               </div>
