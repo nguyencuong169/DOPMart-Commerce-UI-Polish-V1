@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { CartItem } from '../types';
+import { PRODUCTS } from '../data/mockData';
 import { getProductThumbnail } from '../utils/productArtwork';
 const props = defineProps<{ items: CartItem[]; applied: { code:string;amount:number}|null }>();
 const emit = defineEmits<{ change: [id:string, delta:number]; order: []; close: []; gotoShelf: [] }>();
@@ -9,7 +10,7 @@ function formatMoney(n: number) { return Number(n || 0).toLocaleString('vi-VN') 
 
 function itemPrice(id: string) {
   const item = props.items.find(x => x.id === id);
-  const product = item?.product;
+  const product = item?.product ?? PRODUCTS.find(p => p.id === id);
   return product ? product.price : 0;
 }
 
