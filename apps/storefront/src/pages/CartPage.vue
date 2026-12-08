@@ -284,7 +284,7 @@ async function removeSelected() {
     :class="{ 'has-purchase-rail': enriched.length }"
   >
     <div class="container">
-      <section class="purchase-panel cart-main-heading">
+      <section class="purchase-panel cart-main-heading page-header-surface">
       <RouterLink v-if="activeGroup" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" class="purchase-text-link">Xem giỏ nhóm · {{activeGroup.name}}</RouterLink>
 
       <PurchaseSteps current="cart" />
