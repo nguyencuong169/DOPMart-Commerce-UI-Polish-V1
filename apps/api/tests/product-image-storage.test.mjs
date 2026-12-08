@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ProductImageStorage } from '../src/product-image-storage.ts';
@@ -52,5 +52,31 @@ test('does not treat a corrupted stored file as a valid product image', async ()
     if (previous === undefined) delete process.env.PRODUCT_IMAGES_ROOT;
     else process.env.PRODUCT_IMAGES_ROOT = previous;
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('rejects symlink targets, external URLs and data URLs without touching outside files', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dop-product-images-symlink-'));
+  const previous = process.env.PRODUCT_IMAGES_ROOT;
+  process.env.PRODUCT_IMAGES_ROOT = root;
+  const outside = join(root, '..', 'dop-product-image-outside-' + Date.now() + '.webp');
+  try {
+    const storage = new ProductImageStorage();
+    await writeFile(outside, Buffer.from('outside-safe'));
+    await mkdir(join(root, 'folder'), { recursive: true });
+    await symlink(outside, join(root, 'folder', 'link.webp'));
+    assert.equal(await storage.exists('uploads/products/folder/link.webp'), false);
+    await storage.remove('uploads/products/folder/link.webp');
+    assert.deepEqual(await readFile(outside), Buffer.from('outside-safe'));
+    assert.equal(await storage.exists('https://example.com/image.webp'), false);
+    assert.equal(await storage.exists('data:image/webp;base64,AAAA'), false);
+    await storage.remove('https://example.com/image.webp');
+    await storage.remove('data:image/webp;base64,AAAA');
+    assert.deepEqual(await readFile(outside), Buffer.from('outside-safe'));
+  } finally {
+    if (previous === undefined) delete process.env.PRODUCT_IMAGES_ROOT;
+    else process.env.PRODUCT_IMAGES_ROOT = previous;
+    await rm(root, { recursive: true, force: true });
+    await rm(outside, { force: true });
   }
 });
