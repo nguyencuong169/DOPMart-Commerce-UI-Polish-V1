@@ -257,6 +257,7 @@ onMounted(async () => {
   }
   try {
     await catalog.load();
+    await catalog.loadCombos();
     catalogLoaded.value = true;
   } catch {
     catalogLoaded.value = false;
