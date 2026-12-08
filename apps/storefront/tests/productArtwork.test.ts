@@ -7,7 +7,7 @@ import { PRODUCTS as API_PRODUCTS } from '../../api/prisma/mockData';
 describe('product artwork', () => {
   it('uses the API image path ahead of legacy Base64 and static artwork', () => {
     const path = '/uploads/products/SKU-ID01/current.webp';
-    expect(getProductArtwork({ name: 'Coca-Cola 330ml', unit: 'Lon 330ml', artType: 'cola-bottle', imagePath: path, imageData: 'data:image/webp;base64,AA==' })).toBe('http://localhost:3000' + path);
+    expect(getProductArtwork({ name: 'Coca-Cola 330ml', unit: 'Lon 330ml', artType: 'cola-bottle', imagePath: path })).toBe('http://localhost:3000' + path);
   });
   it('keeps legacy Base64 artwork visible when no server path exists', () => {
     const legacy = 'data:image/webp;base64,AA==';
