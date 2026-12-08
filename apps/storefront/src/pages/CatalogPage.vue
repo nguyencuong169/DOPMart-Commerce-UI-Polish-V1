@@ -58,7 +58,7 @@ async function navigate(patch:Partial<CatalogFilters>,pageChange=false){
   finally {if(revision===navigationRevision)pendingFilters=undefined;}
 }
 function changeFilter(patch:Partial<CatalogFilters>){void navigate(patch);}
-function clearFilters(){void navigate(DEFAULT_FILTERS);}
+function clearFilters(){void navigate({...DEFAULT_FILTERS,category:isComboView.value?"combo":"all"});}
 async function goToPage(page:number){
   if(page===catalog.page)return;
   await navigate({page},true);
@@ -77,7 +77,7 @@ const quick = [
 const activeChips=computed(()=>{
   const list:{key:keyof CatalogFilters;label:string;reset:Partial<CatalogFilters>}[]=[];
   if(catalog.query)list.push({key:'query',label:'“'+catalog.query+'”',reset:{query:''}});
-  if(catalog.category!=='all')list.push({key:'category',label:categories.find(c=>c.id===catalog.category)?.name??catalog.category,reset:{category:'all'}});
+  if(catalog.category!=='all'&&!isComboView.value)list.push({key:'category',label:categories.find(c=>c.id===catalog.category)?.name??catalog.category,reset:{category:'all'}});
   if(catalog.quick!=='all')list.push({key:'quick',label:quick.find(q=>q.id===catalog.quick)?.name??catalog.quick,reset:{quick:'all'}});
   if(catalog.brand)list.push({key:'brand',label:catalog.brand,reset:{brand:''}});
   if(catalog.maxPrice)list.push({key:'maxPrice',label:'Đến '+formatMoney(catalog.maxPrice),reset:{maxPrice:0}});
@@ -107,7 +107,7 @@ function count(id: string) {
   >
     <div class="container">
       <nav class="catalog-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink><span aria-hidden="true">›</span><span aria-current="page">Sản phẩm</span>
+        <RouterLink to="/">Trang chủ</RouterLink><span aria-hidden="true">›</span><span aria-current="page">{{ isComboView ? "Combo" : "Sản phẩm" }}</span>
       </nav>
       <div class="catalog-layout">
         <aside class="catalog-sidebar" aria-label="Danh mục và bộ lọc sản phẩm">
@@ -177,7 +177,7 @@ function count(id: string) {
               </select></label
             >
           </div>
-          <div v-if="activeChips.length" class="catalog213-filter-slot"><div v-if="activeChips.length" class="catalog29-active" aria-label="Bộ lọc đang áp dụng">
+          <div v-if="activeChips.length" class="catalog213-filter-slot"><div class="catalog29-active" aria-label="Bộ lọc đang áp dụng">
             <span class="catalog29-active-label">Đang lọc</span>
             <button v-for="chip in activeChips" :key="chip.key" type="button" class="catalog29-chip" :aria-label="'Bỏ lọc '+chip.label" @click="navigate(chip.reset)"><span>{{chip.label}}</span><X :size="14" aria-hidden="true"/></button>
             <button type="button" class="catalog29-clear" @click="clearFilters">Xóa tất cả</button>
@@ -198,9 +198,9 @@ function count(id: string) {
                 @wish="actions.toggleWish"
               />
             </div>
-            <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác." action-label="Xem toàn bộ sản phẩm" @action="clearFilters"/>
+            <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác."  :action-label="isComboView ? 'Xóa bộ lọc combo' : 'Xem toàn bộ sản phẩm'" @action="clearFilters"/>
           </div>
-          <div class="catalog213-pagination"><nav v-if="hasCatalogSnapshot&&filtered.length&&totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">
+          <div v-if="hasCatalogSnapshot&&filtered.length&&totalPages>1" class="catalog213-pagination"><nav class="catalog-pagination" aria-label="Phân trang sản phẩm">
               <span class="catalog-page-summary"
                 >{{ start }}–{{ end }} / {{ filtered.length }}</span
               >
@@ -230,3 +230,12 @@ function count(id: string) {
     </div>
   </section>
 </template>
+
+<style scoped>
+.catalog-heading-group,.catalog-main,.catalog-controls-row{min-width:0}
+.catalog-heading-group h1,.catalog29-chip span{overflow-wrap:anywhere}
+.catalog29-chip{max-width:100%}
+.catalog29-chip svg{flex:none}
+.catalog213-pagination{margin-top:var(--commerce-section-gap)}
+@media(max-width:767px){.catalog29-active{gap:6px;flex-wrap:wrap}.catalog29-chip,.catalog29-clear{min-height:var(--commerce-touch)}}
+</style>
