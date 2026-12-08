@@ -259,7 +259,7 @@ function changeMode() {
   border-radius: 20px;
   background: var(--commerce-paper);
 }
-#login-view .login-card h2 { font-size: 26px; line-height: 1.25; }
+#login-view .login-card h2 { font-size: var(--commerce-title-size); line-height: 1.25; }
 #login-view .login-description { margin: 8px 0 24px; line-height: 1.6; }
 #login-view .commerce-auth-field {
   display: block;
@@ -299,7 +299,7 @@ function changeMode() {
 @media (max-width: 480px) {
   #login-view .login-grid { padding-inline: 16px; gap: 24px; }
   #login-view .login-card { padding: 22px 18px; }
-  #login-view .login-card h2 { font-size: 23px; }
+  #login-view .login-card h2 { font-size: var(--commerce-title-size); }
   #login-view .login-benefits { gap: 8px 14px; }
 }
 </style>
