@@ -4,11 +4,7 @@ import { PrismaClient } from '@prisma/client';
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
     super({
-      datasources: {
-        db: {
-          url: 'postgresql://dopmart:dopmart_local@127.0.0.1:5432/dopmart?schema=public',
-        },
-      },
+      omit: { product: { imageData: true } },
     });
   }
   async onModuleInit(){ await this.$connect(); }

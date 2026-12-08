@@ -8,6 +8,7 @@ import { ref, computed, onMounted, onUnmounted, inject, watch, type Ref } from '
 import { provideHeaderActions } from '../composables/useHeaderActions';
 import { useRoute } from 'vue-router';
 import { useAdmin } from '../store';
+import { adminImageUrl } from '../auth';
 import { money } from '../domain';
 import { useToast } from '../composables/useToast';
 import PosError from '../components/common/PosError.vue';
@@ -28,6 +29,7 @@ const { showToast } = useToast();
 const combos = computed(() => s.combos);
 const comboError = computed(() => s.comboError);
 const comboCount = computed(() => combos.value.length);
+function comboImagePaths(c: Combo): string[] { return (c.itemsResolved ?? []).filter((item: any) => !!item.imagePath).slice(0, 4).map((item: any) => adminImageUrl(item.imagePath)); }
 function comboStatusLabel(c: {isActive:boolean;status:string;availableSets:number;availabilityReason?:string}) { return !c.isActive||c.status==='paused'?'Tạm ngừng':c.availabilityReason==='scheduled'?'Theo khung giờ':c.availabilityReason==='invalid'?'Cấu hình không khả dụng':c.availabilityReason==='limit'?'Hết suất giới hạn':c.availableSets>0?'Còn hàng':'Thiếu tồn kho thành phần'; }
 const comboSets = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.availableSets ?? 0), 0));
 const comboSavings = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.totalDiscount ?? 0), 0));
@@ -289,7 +291,7 @@ onUnmounted(clearHeaderActions);
             <tr v-for="c in filteredCombos" :key="c.id">
               <td class="mono" style="color:var(--neon);font-weight:800;">{{ c.code }}</td>
               <td>
-                <div style="font-weight:700;color:var(--text-ink);">{{ c.name }}</div>
+                <div class="combo-name-cell"><div class="combo-product-images"><img v-for="(src, idx) in comboImagePaths(c)" :key="idx" :src="src" alt="" width="32" height="32" /></div><div style="font-weight:700;color:var(--text-ink);">{{ c.name }}</div></div>
                 <div class="mono" style="font-size:var(--fs-2xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).map((i: any) => i.name).join(' + ') || '—' }}</div>
               </td>
               <td>
@@ -330,7 +332,7 @@ onUnmounted(clearHeaderActions);
       <div class="mobile-cards-list" v-else>
         <div v-for="c in filteredCombos" :key="c.id" class="m-order-card">
           <div class="m-order-top">
-            <span class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.code }} • {{ c.name }}</span>
+            <span class="mono" style="font-weight:800;color:var(--text-ink);"><span class="combo-product-images"><img v-for="(src, idx) in comboImagePaths(c)" :key="idx" :src="src" alt="" width="28" height="28" /></span>{{ c.code }} • {{ c.name }}</span>
             <PosStatusTag :label="comboStatusLabel(c)" :tone="comboFilterKey(c)==='active' ? 'neon' : comboFilterKey(c)==='scheduled' ? 'amber' : 'coral'" size="sm" />
           </div>
           <div style="font-size:var(--fs-xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).length }} SKU • {{ money(c.comboPrice) }}</div>
@@ -852,7 +854,6 @@ onUnmounted(clearHeaderActions);
 }
 .combo-create-form select.pos-input {
   padding-right: 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23aeb8c8' stroke-width='1.5'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
@@ -988,4 +989,7 @@ onUnmounted(clearHeaderActions);
 .pos-combos-workspace .pos-header-search { flex:1 1 220px; min-width:0; max-width:420px; }
 .pos-combos-workspace .pos-head-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:flex-end; min-width:0; }
 @media(max-width:640px){.pos-combos-workspace .pos-header-search{flex-basis:100%;max-width:none}.pos-combos-workspace .pos-head-actions{width:100%;justify-content:space-between}}
+</style>
+<style scoped>
+.combo-name-cell{display:flex;align-items:center;gap:10px;min-width:0}.combo-product-images{display:flex;align-items:center;flex:none}.combo-product-images img{width:32px;height:32px;object-fit:contain;border-radius:6px;background:var(--surface-elev);margin-left:-5px;border:1px solid var(--line-crisp)}.combo-product-images img:first-child{margin-left:0}.mobile-cards-list .combo-product-images img{width:28px;height:28px}
 </style>

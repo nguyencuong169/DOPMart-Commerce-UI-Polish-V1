@@ -37,3 +37,12 @@ it('uses server composition for the canonical managed offer without name matchin
  const result=resolveComboComposition([...PRODUCTS,offer],[]);
  expect(result.get(offer.id)?.map(x=>[x.product.id,x.quantity])).toEqual([[items[0]!.id,2],[items[1]!.id,1]]);
 });
+
+it('keeps current API image paths on combo component products',()=>{
+ const path='/uploads/products/0123456789abcdef0123456789abcdef/current.webp';
+ const component={...items[0]!,imagePath:path};
+ const rows=PRODUCTS.map(p=>p.id===component.id?component:p);
+ const offer={...sku,id:'combo:image-path',name:'Path-backed combo',comboItems:[{productId:component.id,qty:1},{productId:items[1]!.id,qty:1}]};
+ const resolved=resolveComboComposition([...rows,offer],[]);
+ expect(resolved.get(offer.id)?.[0]?.product.imagePath).toBe(path);
+});

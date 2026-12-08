@@ -15,7 +15,6 @@ import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import VoucherCard from "../components/deals/VoucherCard.vue";
 import DealsFilter from "../components/deals/DealsFilter.vue";
-import snackArtwork from "../assets/banner/compact/premium-snack-mobile.webp";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
 import CategoryTile from "../components/common/CategoryTile.vue";
@@ -122,16 +121,6 @@ function pick(id: string) {
             </div>
           </div>
 
-          <div class="deals-hero-visual">
-            <img
-              :src="snackArtwork"
-              alt=""
-              width="768"
-              height="576"
-              decoding="async"
-              fetchpriority="high"
-            />
-          </div>
         </div>
 
         <!-- 2. Today's Promo Vouchers Strip -->

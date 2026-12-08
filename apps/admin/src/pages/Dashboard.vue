@@ -2,7 +2,7 @@
 import { watchEffect } from "vue";
 import { ref, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
-import { adminRequest } from "../auth";
+import { adminRequest, adminImageUrl } from "../auth";
 import { useAdmin } from "../store";
 import { money } from "../domain";
 import { useToast } from "../composables/useToast";
@@ -18,63 +18,19 @@ import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosStockInModal from "../components/common/PosStockInModal.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { ProductSkuItem } from "../types/admin";
-import colaBottleImg from "../assets/products/cola-bottle.webp";
-import laysImg from "../assets/products/lays.webp";
-import chocopieImg from "../assets/products/classic44.webp";
-import waterImg from "../assets/products/water.webp";
-import noodleImg from "../assets/products/noodle.webp";
-import peanutsImg from "../assets/products/peanuts.webp";
-import chinsuImg from "../assets/products/chinsu.webp";
-import modernImg from "../assets/products/modern.webp";
-import redbullImg from "../assets/products/redbull.webp";
-import spicyImg from "../assets/products/spicy.webp";
-import stingImg from "../assets/products/sting.webp";
-import comboOfficeImg from "../assets/products/deals/office.webp";
-import comboEnergyImg from "../assets/products/deals/energy.webp";
-import comboNoodleImg from "../assets/products/deals/noodles.webp";
-
-const PRODUCT_IMG_MAP: Record<string, string> = {
-  coca: colaBottleImg,
-  cola: colaBottleImg,
-  lays: laysImg,
-  lay: laysImg,
-  choco: chocopieImg,
-  pie: chocopieImg,
-  lavie: waterImg,
-  "nước suối": waterImg,
-  noodle: noodleImg,
-  mì: noodleImg,
-  hảo: noodleImg,
-  peanuts: peanutsImg,
-  đậu: peanutsImg,
-  chinsu: chinsuImg,
-  c2: modernImg,
-  trà: modernImg,
-  redbull: redbullImg,
-  bò: redbullImg,
-  spicy: spicyImg,
-  cay: spicyImg,
-  sting: stingImg,
-  combo: comboOfficeImg,
-  teabreak: comboOfficeImg,
-  office: comboOfficeImg,
-  energy: comboEnergyImg,
-  noodles: comboNoodleImg,
-  "combo mì": comboNoodleImg,
-  "combo năng lượng": comboEnergyImg,
-};
-
-function getProductImageSrc(name: string): string {
-  const lower = name.toLowerCase();
-  for (const [key, img] of Object.entries(PRODUCT_IMG_MAP)) {
-    if (lower.includes(key)) return img;
-  }
-  return comboOfficeImg;
+function getProductImageSrc(name: string): string | undefined {
+  const lower = name.trim().toLocaleLowerCase('vi-VN');
+  const combo = catalog.combos.find(c => c.name.trim().toLocaleLowerCase('vi-VN') === lower);
+  const component = combo?.itemsResolved?.[0];
+  if (component?.imagePath) return adminImageUrl(component.imagePath);
+  const product = catalog.products.find(p => p.name.trim().toLocaleLowerCase('vi-VN') === lower);
+  if (product?.category !== 'combo' && product?.imagePath) return adminImageUrl(product.imagePath);
+  return undefined;
 }
 
 function getOrderProductItems(
   products: string,
-): Array<{ name: string; img: string }> {
+): Array<{ name: string; img?: string }> {
   return products
     .split(",")
     .map((s) => s.trim())
@@ -258,6 +214,7 @@ async function refreshDashboard() {
     await Promise.all([
       loadDashboardStats(),
       catalog.load().then(() => { catalogLoaded.value = true; }),
+      catalog.loadCombos().catch(() => {}),
       adminRequest<RealOrder[]>("/orders").then((orders) => { realOrders.value = orders; }),
     ]);
   } catch {

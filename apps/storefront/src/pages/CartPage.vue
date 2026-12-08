@@ -33,7 +33,7 @@ import { commerce, checkoutState } from "../stores/commerce";
 import { checkoutDraft } from "../stores/checkoutDraft";
 import { dealsState } from "../stores/deals";
 import * as customer from "../services/customer";
-import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
+import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import PriceDisplay from "../components/common/PriceDisplay.vue";
 import { stockLimit } from "../utils/guestCart";
 import { shoppingReturn } from "../stores/shoppingJourney";
@@ -364,7 +364,7 @@ async function removeSelected() {
                   :to="{ name: 'pdp', query: { id: item.id } }"
                   class="cart25-image"
                   :aria-label="'Xem ' + item.product.name"
-                  ><ProductArtworkImage :product="item.product"
+                  ><CatalogProductArtwork :product="item.product"
                 /></RouterLink>
                 <div class="cart25-product-copy">
                   <RouterLink
@@ -727,7 +727,7 @@ async function removeSelected() {
             class="product-card commerce-product-card cart-addon-card"
             :data-selected="chosen.includes(p.id)"
           >
-            <div class="commerce-card-visual"><RouterLink :to="{name:'pdp',query:{id:p.id}}" class="product-media" :aria-label="'Xem '+p.name"><ProductArtworkImage class="product-img" :product="p"/></RouterLink></div>
+            <div class="commerce-card-visual"><RouterLink :to="{name:'pdp',query:{id:p.id}}" class="product-media" :aria-label="'Xem '+p.name"><CatalogProductArtwork class="product-img" :product="p"/></RouterLink></div>
             <div class="commerce-card-copy"><RouterLink :to="{name:'pdp',query:{id:p.id}}" class="product-title">{{p.name}}</RouterLink></div>
             <div class="product-bottom"><PriceDisplay :price="p.price" :old-price="p.oldPrice"/><button type="button" class="cart-add-btn" :class="{added:chosen.includes(p.id)}" :aria-pressed="chosen.includes(p.id)" :aria-label="'Chọn '+p.name" :disabled="busy" @click="toggleSuggestion(p.id)"><Check v-if="chosen.includes(p.id)" :size="19" aria-hidden="true"/><Plus v-else :size="19" aria-hidden="true"/><span class="add-caption">{{chosen.includes(p.id)?'Đã chọn':'Chọn'}}</span></button></div>
           </article>
