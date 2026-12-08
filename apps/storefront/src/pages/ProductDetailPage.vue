@@ -466,8 +466,8 @@ void loadCombos();
               </div>
               <button
                 type="button"
-                class="purchase-btn purchase-btn-outline"
-                :class="{ 'commerce233-confirmed': added }"
+                class="purchase-btn"
+                :class="{ 'commerce233-confirmed': added, 'purchase-btn-primary': shoppingMode==='group', 'purchase-btn-outline': shoppingMode==='personal' }"
                 :disabled="busy || !maxQty"
                 :aria-busy="pendingAction === 'add' || undefined"
                 @click="addProduct()"
