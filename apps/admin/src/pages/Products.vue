@@ -1142,8 +1142,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 <img
                   width="72"
                   height="72"
-                  :src="draft.imageData || (draft.category ? getProductImageSrc(draft) : undefined)"
-                  v-if="draft.imageData || draft.category"
+                  :src="draft.imageData || getProductImageSrc(draft)"
+                  v-if="draft.imageData || draft.imagePath"
                   :alt="draft.name"
                 />
               </div>
