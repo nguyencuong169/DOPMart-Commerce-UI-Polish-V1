@@ -439,6 +439,7 @@ async function submit() {
           id="checkout-order-form"
           class="purchase-column"
           novalidate
+          :aria-busy="submitting"
           @submit.prevent="submit"
         >
           <section class="purchase-panel">
@@ -446,7 +447,7 @@ async function submit() {
               <MapPin :size="23" aria-hidden="true" />
               <div>
                 <h2>Thông tin giao hàng</h2>
-                <p>Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.</p>
+                <p>Địa chỉ nhận hàng của bạn.</p>
               </div>
               <span
                 class="checkout215-progress"
@@ -843,6 +844,7 @@ async function submit() {
               type="submit"
               form="checkout-order-form"
               :disabled="!canOrder"
+              :aria-busy="submitting"
             >
               {{ submitting ? "Đang đặt hàng…" : "Xác nhận đặt hàng" }}
               <ArrowRight v-if="!submitting" :size="18" aria-hidden="true" />
@@ -857,3 +859,14 @@ async function submit() {
     </div>
   </main>
 </template>
+
+<style scoped>
+.checkout25 .purchase-column,.checkout25 .purchase-summary,.checkout25-field,.checkout25-order-copy{min-width:0}
+.checkout25-order-copy,.checkout25-error{overflow-wrap:anywhere}
+.checkout25-heading{gap:var(--space-2);flex-wrap:wrap}
+.checkout25-heading > div{flex:1;min-width:0}
+.checkout25-heading > svg{flex:none}
+.checkout25-voucher{flex-wrap:wrap}
+.checkout25-voucher .checkout-input{min-width:0;flex:1 1 160px}
+@media(max-width:480px){.checkout25-voucher .purchase-btn{flex:1 1 100%}.checkout25 .checkout-input,.checkout25 .checkout-select{min-height:44px}}
+</style>
