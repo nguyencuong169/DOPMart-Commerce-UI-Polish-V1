@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { Search, Menu, Heart, UserRound, ShoppingCart, X, Clock3, ArrowRight } from '@lucide/vue';
-import { activeGroup } from '../stores/groupShopping';
+import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, ArrowRight } from '@lucide/vue';
+import { activeGroup, groupMenuVisible, groupCount, setShoppingMode } from '../stores/groupShopping';
 import { cartCount, wishlistCount } from '../stores/commerce';
 import { drawerOpen } from '../stores/mobileUi';
 import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot } from '../stores/catalog';
@@ -105,7 +105,8 @@ async function navigateSuggestions(event:KeyboardEvent){
     <div class="header-actions">
       <button class="icon-btn desktop-only-icon commerce-wishlist-trigger" :aria-current="wishlistActive?'page':undefined" aria-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="22"/><span class="badge-dot commerce233-count" :key="wishlistCount" :class="{show:wishlistCount>0}" aria-hidden="true">{{wishlistCount>99?'99+':wishlistCount}}</span></button>
       <button id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :title="accountLabel" :aria-current="accountActive?'page':undefined" @click="actions.toggleAccountView()"><span class="commerce-account-icon"><UserRound :size="22"/><Check v-if="isSignedIn" :size="11" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
-      <RouterLink id="hdr-cart-btn" to="/cart" class="icon-btn commerce-cart-link" :aria-label="`Giỏ hàng cá nhân, ${cartCount} sản phẩm`"><ShoppingCart :size="22"/><span class="cart-link-label">{{activeGroup?"Giỏ cá nhân":"Giỏ hàng"}}</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
+      <RouterLink id="hdr-cart-btn" to="/cart" @click="setShoppingMode('personal')" class="icon-btn commerce-cart-link" :aria-label="`Giỏ hàng cá nhân, ${cartCount} sản phẩm`"><ShoppingCart :size="22"/><span class="cart-link-label">{{groupMenuVisible?"Giỏ cá nhân":"Giỏ hàng"}}</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
+      <RouterLink v-if="groupMenuVisible" to="/group-orders" class="icon-btn commerce-cart-link group-header-link" :aria-current="route.name==='group-orders'||route.name==='group-order'?'page':undefined" :aria-label="activeGroup?'Giỏ nhóm, '+groupCount+' sản phẩm':'Lịch sử đơn nhóm'"><UsersRound :size="22"/><span class="cart-link-label">{{activeGroup?'Giỏ nhóm':'Đơn nhóm'}}</span><span v-if="activeGroup&&groupCount" class="badge-dot show" aria-hidden="true">{{groupCount>99?'99+':groupCount}}</span></RouterLink>
     </div>
   </div>
 </header>
@@ -151,4 +152,5 @@ async function navigateSuggestions(event:KeyboardEvent){
 .site-header #hdr-account-btn .commerce-account-icon{flex-shrink:0}
 }
 @media(prefers-reduced-motion:reduce){.commerce-account-trigger,.commerce-account-icon,.commerce-account-label{transition:none}}
+.site-header .group-header-link{position:relative;white-space:nowrap;min-width:44px}.site-header .group-header-link[aria-current=page]{background:var(--commerce-action);color:var(--commerce-paper)}@media(max-width:1100px){.site-header .group-header-link .cart-link-label{display:none}}
 </style>
