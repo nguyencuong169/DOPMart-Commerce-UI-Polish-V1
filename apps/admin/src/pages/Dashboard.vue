@@ -18,13 +18,7 @@ import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosStockInModal from "../components/common/PosStockInModal.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { ProductSkuItem } from "../types/admin";
-function resolveAdminProductImage(imagePath?: string | null): string {
-  if (!imagePath || !imagePath.startsWith("uploads/products/") || imagePath.includes("\\") || imagePath.split("/").includes("..")) return "";
-  const base = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api").replace(/\/+$/, "");
-  const origin = base.replace(/\/api$/i, "");
-  return origin + "/" + imagePath;
-}
-
+import { resolveAdminProductImageUrl } from "../utils/productImage";
 function normalizeOrderProductName(value: string): string {
   return value.trim().replace(/\s*[x×]\s*\d+$/i, "").toLocaleLowerCase("vi");
 }
@@ -33,7 +27,7 @@ function getOrderProductItems(value: string): Array<{ name: string; images: stri
   return value.split(",").map((name) => name.trim()).filter(Boolean).map((name) => {
     const normalized = normalizeOrderProductName(name);
     const product = catalog.products.find((item) => item.name.trim().toLocaleLowerCase("vi") === normalized);
-    if (product) return { name, images: [resolveAdminProductImage(product.imagePath)].filter(Boolean) };
+    if (product) return { name, images: [resolveAdminProductImageUrl(product.imagePath)].filter(Boolean) };
     const combo = catalog.combos.find((item) => item.name.trim().toLocaleLowerCase("vi") === normalized);
     const images = combo
       ? combo.items.map((line) => catalog.products.find((item) => item.id === line.productId)?.imagePath)
