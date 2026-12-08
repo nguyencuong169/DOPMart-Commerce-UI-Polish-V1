@@ -666,6 +666,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 <div class="prod-cell">
                   <div class="prod-thumb">
                     <img
+                      v-if="getProductImageSrc(p)"
                       width="68"
                       height="68"
                       :src="getProductImageSrc(p)"
@@ -673,6 +674,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                     />
                     <span class="img-popup">
                       <img
+                        v-if="getProductImageSrc(p)"
                         :src="getProductImageSrc(p)"
                         :alt="p.name"
                         aria-hidden="true"
@@ -764,6 +766,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <div class="prod-cell">
               <div class="prod-thumb">
                 <img
+                  v-if="getProductImageSrc(p)"
                   width="64"
                   height="64"
                   :src="getProductImageSrc(p)"
@@ -771,6 +774,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 />
                 <span class="img-popup">
                   <img
+                    v-if="getProductImageSrc(p)"
                     :src="getProductImageSrc(p)"
                     :alt="p.name"
                     aria-hidden="true"
@@ -961,6 +965,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
         </div>
         <div class="detail-hero-img">
           <img
+            v-if="getProductImageSrc(rightPanelProduct)"
             :src="getProductImageSrc(rightPanelProduct)"
             :alt="rightPanelProduct.name"
           />
@@ -2094,7 +2099,6 @@ tbody tr:hover td {
 }
 .pos-form-grid select.pos-input {
   padding-right: 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23aeb8c8' stroke-width='1.5'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
