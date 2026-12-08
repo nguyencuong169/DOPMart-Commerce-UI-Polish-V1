@@ -30,13 +30,13 @@ watchEffect(() => {
 
 <template>
   <ComboArtwork
-    v-if="components.length"
+    v-if="isCombo && components.length"
     :items="components"
     :eager="eager"
     :priority="priority"
   />
   <ProductArtworkImage
-    v-else
+    v-else-if="!isCombo"
     :product="product"
     :eager="eager"
     :priority="priority"
