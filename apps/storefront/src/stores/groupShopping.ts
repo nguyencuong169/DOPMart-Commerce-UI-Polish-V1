@@ -9,6 +9,8 @@ export const groupBusy=ref(false);
 export const groupFresh=ref(false);
 let generation=0;
 let pendingCode='';
+let restoreTask:Promise<void>|undefined;
+export const groupRestoring=ref(false);
 let stream:AbortController|undefined;
 let refreshSequence=0;
 function stopStream(){stream?.abort();stream=undefined;}
@@ -34,16 +36,19 @@ export async function refreshGroup(code=activeGroup.value?.inviteCode??pendingCo
  const version=generation,sequence=++refreshSequence;
  try{const next=await customer.request<Snapshot>('/commerce/group-orders/invite/'+encodeURIComponent(code));
  if(version!==generation||sequence!==refreshSequence||!customer.connected.value)return;
- if(!next.isMember){groupFresh.value=false;stopStream();return;}
+ if(!next.isMember){if(activeGroup.value)forgetGroup(activeGroup.value.id);else{pendingCode='';shoppingMode.value='personal';save();}return;}
  if(!activeGroup.value||activeGroup.value.inviteCode===code)rememberGroup(next);
  }catch{if(version===generation&&sequence===refreshSequence)groupFresh.value=false;}
 }
-export async function restoreGroup(){
- if(!customer.connected.value)return;
- try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(!saved?.code)return;pendingCode=saved.code;await refreshGroup(saved.code);if(activeGroup.value&&saved.mode==='group')setShoppingMode('group');}catch{}
+export function restoreGroup(){
+ if(restoreTask)return restoreTask;
+ if(!customer.connected.value)return Promise.resolve();
+ groupRestoring.value=true;
+ restoreTask=(async()=>{try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(!saved?.code)return;pendingCode=saved.code;if(saved.mode==='group')shoppingMode.value='group';await refreshGroup(saved.code);if(activeGroup.value?.inviteCode===saved.code&&saved.mode==='group'){shoppingMode.value='group';save();}}catch{}finally{groupRestoring.value=false;}})().finally(()=>{restoreTask=undefined;});
+ return restoreTask;
 }
 export async function addGroupProduct(id:string,qty:number){
- if(groupBusy.value)return false;
+ if(groupBusy.value||groupRestoring.value)return false;
  groupBusy.value=true;
  try{const group=activeGroup.value;if(!group)return false;
  await refreshGroup(group.inviteCode);
