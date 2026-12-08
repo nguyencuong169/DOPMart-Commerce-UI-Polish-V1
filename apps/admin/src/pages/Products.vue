@@ -75,7 +75,7 @@ async function chooseImage(event: Event) {
     imageName.value = file.name;
   } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
 }
-function clearImage() { if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value); imagePreviewUrl.value = null; pendingImage.value = null; imageClearRequested.value = true; if (draft.value) draft.value.imagePath = null; imageName.value = ""; }
+function clearImage() { if (draft.value?.category === 'combo') return; if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value); imagePreviewUrl.value = null; pendingImage.value = null; imageClearRequested.value = true; if (draft.value) draft.value.imagePath = null; imageName.value = ""; }
 const error = ref("");
 const loading = ref(false);
 
@@ -1133,7 +1133,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                   width="72"
                   height="72"
                   :src="imagePreviewUrl || (getProductImageSrc(draft))"
-                  v-if="draft.category !== 'combo' && (imagePreviewUrl || draft.imagePath)"
+                  v-if="imagePreviewUrl || getProductImageSrc(draft)"
                   :alt="draft.name"
                 />
               </div>
@@ -1159,7 +1159,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                   >
                     Chọn ảnh tải lên
                   </button>
-                  <button type="button" class="pos-btn" :disabled="imageBusy || loading" @click="clearImage">
+                  <button v-if="draft.category !== 'combo'" type="button" class="pos-btn" :disabled="imageBusy || loading" @click="clearImage">
                     Xóa ảnh
                   </button>
                 </div>
