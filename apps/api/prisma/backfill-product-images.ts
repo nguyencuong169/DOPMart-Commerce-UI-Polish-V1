@@ -67,13 +67,16 @@ async function main() {
 
   // Combo artwork is derived from component Products and must never own image data.
   const combos = await prisma.product.findMany({
-    where: { imageData: { not: null }, OR: [{ category: 'combo' }, { id: { startsWith: 'combo:' } }] },
-    select: { id: true, imagePath: true },
+    where: {
+      OR: [{ category: 'combo' }, { id: { startsWith: 'combo:' } }],
+      AND: [{ OR: [{ imageData: { not: null } }, { imagePath: { not: null } }] }],
+    },
+    select: { id: true, imageData: true, imagePath: true },
   });
   let clearedComboImages = 0;
   for (const combo of combos) {
     const result = await prisma.product.updateMany({
-      where: { id: combo.id, imageData: { not: null }, imagePath: combo.imagePath },
+      where: { id: combo.id, imageData: combo.imageData, imagePath: combo.imagePath },
       data: { imageData: null, imagePath: null },
     });
     if (result.count === 1) {
