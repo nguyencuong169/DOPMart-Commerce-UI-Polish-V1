@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdir, writeFile, unlink, rename } from 'node:fs/promises';
+import { mkdir, writeFile, unlink, rename, access } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
 
@@ -46,6 +46,13 @@ export class ProductImageStorage {
       throw error;
     }
     return '/uploads/products/' + folderKey + '/' + filename;
+  }
+
+  async exists(path?: string | null): Promise<boolean> {
+    if (!path || !path.startsWith('/uploads/products/')) return false;
+    const target = resolve(this.root, path.slice('/uploads/products/'.length));
+    if (!target.startsWith(this.root + sep)) return false;
+    try { await access(target); return true; } catch { return false; }
   }
 
   async remove(path?: string | null): Promise<void> {
