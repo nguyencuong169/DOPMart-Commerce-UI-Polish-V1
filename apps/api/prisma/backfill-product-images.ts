@@ -45,7 +45,22 @@ async function main() {
       process.stderr.write('SKIP failed legacy image: ' + row.id + ' — ' + String(error) + '\n');
     }
   }
-  process.stdout.write(JSON.stringify({ scanned: rows.length, migrated, skipped }) + '\n');
+  // Images already stored as files no longer need the legacy database payload.
+  const clearedExistingPaths = await prisma.product.updateMany({
+    where: { imageData: { not: null }, imagePath: { not: null } },
+    data: { imageData: null },
+  });
+  // Combo artwork is derived from component products and must never own a Base64 image.
+  const clearedComboImages = await prisma.product.updateMany({
+    where: { imageData: { not: null }, OR: [{ category: 'combo' }, { id: { startsWith: 'combo:' } }] },
+    data: { imageData: null },
+  });
+  const remainingLegacyImages = await prisma.product.count({ where: { imageData: { not: null } } });
+  const summary = { scanned: rows.length, migrated, skipped, clearedExistingPaths: clearedExistingPaths.count, clearedComboImages: clearedComboImages.count, remainingLegacyImages };
+  process.stdout.write(JSON.stringify(summary) + '\\n');
+  if (skipped > 0 || remainingLegacyImages > 0) {
+    throw new Error('Legacy image migration incomplete. Resolve invalid or skipped Base64 images before deployment can be considered complete.');
+  }
 }
 
 main().catch(error => {
