@@ -666,6 +666,10 @@ export class CommerceController {
       inviteUrl: "/group-order/" + group.inviteCode,
     };
   }
+  @Get("group-orders") async listMyGroupOrders(@Headers("authorization") h:string){
+    const customerId=await this.customer(h);
+    return this.db.groupOrder.findMany({where:{OR:[{ownerId:customerId},{members:{some:{customerId}},status:{in:["OPEN","LOCKED","ORDERED"]}}]},orderBy:{createdAt:"desc"},select:{id:true,inviteCode:true,name:true,status:true,expiresAt:true,ownerId:true,order:{select:{status:true,total:true}},createdAt:true}}).then(rows=>rows.map(({ownerId,...row})=>({...row,isOwner:ownerId===customerId})));
+  }
   @Get("group-orders/invite/:code") async groupInvite(
     @Headers("authorization") h: string,
     @Param("code") code: string,
