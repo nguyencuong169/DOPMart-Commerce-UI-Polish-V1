@@ -58,6 +58,13 @@
 }
 .commerce-product-card .commerce-card-copy { min-width:0; }
 .commerce-product-card .price-col { min-width:0; }
+.commerce-product-card .commerce-card-visual{min-width:0}
+.commerce-product-card .product-bottom{min-width:0;align-items:center}
+.commerce27-card-skeleton .commerce27-skeleton-media{box-sizing:border-box;aspect-ratio:1;width:100%;height:auto;border-radius:var(--commerce-media-radius)}
+.commerce-footer .footer-group summary{min-height:var(--commerce-touch);align-items:center}
+.commerce-footer .footer-group summary:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+.commerce-footer .footer-service-content p{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.commerce27-placeholder::after{animation:none}}
 .commerce-product-card .price-was { font-size:var(--commerce-caption-size); line-height:1.2; }
 .commerce-product-card .badge { font:700 11px/1.2 var(--font-body); padding:5px 7px; border-radius:6px; }
 .commerce-product-card .wish-btn { border-radius:var(--commerce-control-radius); }
