@@ -50,7 +50,7 @@ export class ProductImageStorage {
       await unlink(temporary).catch(() => {});
       throw error;
     }
-    return '/uploads/products/' + folderKey + '/' + filename;
+    return 'uploads/products/' + folderKey + '/' + filename;
   }
 
   private async safeFile(path?: string | null): Promise<string | null> {
