@@ -1,8 +1,17 @@
 <script setup lang="ts">
+import { computed, watchEffect } from 'vue';
 import { ArrowRight, Tag } from '@lucide/vue';
 import { actions } from '../../runtime/storefront';
-import { makeProductThumbnailUrl } from '../../utils/productArtwork';
-defineProps<{ loading?: boolean }>();
+import { products, loadProducts, loadCombos } from '../../stores/catalog';
+import CatalogProductArtwork from '../common/CatalogProductArtwork.vue';
+const props = defineProps<{ loading?: boolean }>();
+const featuredCombo = computed(() => products.find(product => product.category === 'combo') ?? null);
+watchEffect(() => {
+  if (!featuredCombo.value) {
+    void loadProducts();
+    void loadCombos();
+  }
+});
 </script>
 <template>
   <section class="section-block" id="promo-banners" aria-label="Gợi ý mua sắm">
@@ -18,7 +27,9 @@ defineProps<{ loading?: boolean }>();
             <p>Chọn combo cho những phút nghỉ vui hơn.</p>
             <button type="button" @click="actions.openCollection('Combo Tiết Kiệm','combo')">Khám phá combo <ArrowRight :size="17" aria-hidden="true"/></button>
           </div>
-          <img :src="makeProductThumbnailUrl('combo_office')" alt="" loading="lazy" decoding="async"/>
+          <div v-if="featuredCombo" class="commerce-promo-art">
+            <CatalogProductArtwork :product="featuredCombo" eager />
+          </div>
         </article>
         <article class="commerce-promo sale-promo">
           <div class="commerce-promo-copy">
@@ -33,3 +44,18 @@ defineProps<{ loading?: boolean }>();
     </div>
   </section>
 </template>
+<style scoped>
+.commerce-promo-art {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.commerce-promo-art :deep(.commerce223-combo-art),
+.commerce-promo-art :deep(img) {
+  width: 100%;
+  height: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+</style>
