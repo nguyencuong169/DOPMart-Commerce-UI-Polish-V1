@@ -236,3 +236,14 @@
  .commerce27-card-skeleton .commerce27-placeholder{animation:none}
  .commerce219-quick,.commerce27-toast{animation:none;transition:none}
 }
+
+/* Scroll affordance for existing overflow regions only; do not create new scrolling rails. */
+.storefront-layout .dop-select-list,
+.storefront-layout #categories-bar .category-row {
+ scrollbar-width:thin;
+ scrollbar-color:var(--commerce-control-line) var(--commerce-paper);
+}
+@media(forced-colors:active){
+ .storefront-layout .dop-select-list,
+ .storefront-layout #categories-bar .category-row{scrollbar-color:auto}
+}
