@@ -97,7 +97,6 @@ export const useAdmin = defineStore("admin", () => {
         sku: x.id,
         selling: x.active,
         target: x.target > 0 ? x.target : 10,
-        imageData: x.imageData ?? undefined,
         imagePath: x.imagePath ?? null,
       }));
       categories.value = c;
@@ -172,7 +171,7 @@ export const useAdmin = defineStore("admin", () => {
     const e = validateProduct(p);
     if (e) throw Error(e);
     const exists = mode ? mode === "update" : products.value.some((x) => x.id === p.id);
-    const { stock, imageData, imagePath, ...payload } = p;
+    const { stock, imagePath, ...payload } = p;
     const saved = await adminRequest<Row>(
       "/products" + (exists ? "/" + encodeURIComponent(p.id) : ""),
       exists ? "PATCH" : "POST",
