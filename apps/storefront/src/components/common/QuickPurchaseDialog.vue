@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shoppingMode, myGroupMember } from '../../stores/groupShopping';
 import { computed, onMounted, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowRight, CheckCircle2, ShoppingCart, X } from '@lucide/vue';
@@ -19,7 +20,8 @@ const emit=defineEmits<{close:[]}>();
 const components=computed(()=>comboComponents.value.get(props.product.id)??[]);
 const titleId=useId(), dialog=ref<HTMLDialogElement|null>(null);
 const quantity=ref(1), pending=ref(false), notice=ref(''), failed=ref(false);
-const plan=computed(()=>purchasePlan(props.product,commerce.cart,quantity.value));
+const shoppingCart=computed(()=>shoppingMode.value==='group'?(myGroupMember.value?.items??[]).map(i=>({id:i.productId,qty:i.quantity,stock:99,checked:true})):commerce.cart);
+const plan=computed(()=>purchasePlan(props.product,shoppingCart.value,quantity.value));
 const busy=computed(()=>pending.value||customerBusy.value);
 let active=true;
 watch(()=>plan.value.maxAdd,max=>{quantity.value=max?Math.max(1,Math.min(max,quantity.value)):0;},{immediate:true});
@@ -29,6 +31,7 @@ function backdrop(event:MouseEvent){if(event.target===dialog.value)close();}
 onMounted(()=>dialog.value?.showModal());
 onBeforeUnmount(()=>{active=false;if(dialog.value?.open)dialog.value.close();});
 async function purchase(buy=false){
+  if(buy&&shoppingMode.value==='group')return;
   if(busy.value)return;
   const intent=plan.value,id=props.product.id;
   if(buy?!intent.canBuy:!intent.canAdd)return;
@@ -77,8 +80,8 @@ async function purchase(buy=false){
             <p v-else class="commerce219-stock">{{plan.limit?'Đã đạt giới hạn số lượng.':'Chưa thể đặt thêm sản phẩm này.'}}</p>
             <div v-if="plan.maxAdd" class="commerce219-amount"><span>Tạm tính phần thêm</span><strong>{{formatMoney(plan.addSubtotal)}}</strong></div>
             <div class="commerce219-quick-actions">
-              <button type="button" class="commerce219-action commerce219-outline" :disabled="busy||!plan.canAdd" @click="purchase()"><ShoppingCart :size="18" aria-hidden="true"/> {{pending?'Đang xử lý…':'Thêm vào giỏ'}}</button>
-              <button type="button" class="commerce219-action commerce219-primary" :disabled="busy||!plan.canBuy" @click="purchase(true)">Mua ngay <ArrowRight :size="18" aria-hidden="true"/></button>
+              <button type="button" class="commerce219-action commerce219-outline" :disabled="busy||!plan.canAdd" @click="purchase()"><ShoppingCart :size="18" aria-hidden="true"/> {{pending?'Đang xử lý…':(shoppingMode==='group'?'Thêm vào nhóm':'Thêm vào giỏ')}}</button>
+              <button type="button" class="commerce219-action commerce219-primary" :disabled="busy||!plan.canBuy||shoppingMode==='group'" @click="purchase(true)">Mua ngay <ArrowRight :size="18" aria-hidden="true"/></button>
             </div>
             <p v-if="plan.canBuy" class="commerce219-checkout-note">Mua ngay chỉ thanh toán món này: {{plan.checkoutQuantity}} sản phẩm · {{formatMoney(plan.checkoutSubtotal)}}. Các món khác vẫn được giữ trong giỏ.</p>
             <p v-if="notice" class="commerce219-notice" :data-error="failed" :role="failed?'alert':'status'">{{notice}}</p>
