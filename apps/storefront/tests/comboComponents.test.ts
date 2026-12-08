@@ -42,14 +42,14 @@ it('matches managed combo:<id> SKU to the API Combo.id and uses API composition 
     id:'managed-id',name:'Nhức nách',comboPrice:offer.price+5000,
     items:[{productId:redBull.id,qty:1},{productId:coca.id,qty:1}],
     itemsResolved:[
-      {productId:redBull.id,name:redBull.name,imageData:'data:image/png;base64,UkVEQlVMTA==',artType:redBull.artType},
-      {productId:coca.id,name:coca.name,imageData:'data:image/png;base64,Q09DQQ==',artType:coca.artType},
+      {productId:redBull.id,name:redBull.name,imagePath:'/uploads/products/red-bull.webp'},
+      {productId:coca.id,name:coca.name,imagePath:'/uploads/products/coca.webp'},
     ],
   }]);
   const lines=result.get(offer.id)!;
   expect(lines.map(line=>line.product.id)).toEqual([redBull.id,coca.id]);
-  expect(lines.map(line=>line.product.imageData)).toEqual(['data:image/png;base64,UkVEQlVMTA==','data:image/png;base64,Q09DQQ==']);
-  expect(lines.map(line=>line.product.artType)).toEqual([redBull.artType,coca.artType]);
+  expect(lines.map(line=>line.product.imagePath)).toEqual(['/uploads/products/red-bull.webp','/uploads/products/coca.webp']);
+  
 });
 
 it('prefers an exact canonical ID even if another combo shares the name',()=>{
