@@ -66,11 +66,16 @@ function goToSlide(i: number) {
   current.value = i;
 }
 function startTimer() {
+  stopTimer();
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) return;
   timer = setInterval(nextSlide, 5000);
 }
 function stopTimer() {
   if (timer) clearInterval(timer);
   timer = null;
+}
+function onFocusOut(event: FocusEvent) {
+  if (!(event.currentTarget instanceof HTMLElement) || !event.currentTarget.contains(event.relatedTarget as Node | null)) startTimer();
 }
 onMounted(() => startTimer());
 onBeforeUnmount(() => stopTimer());
@@ -79,7 +84,7 @@ onBeforeUnmount(() => stopTimer());
   <section class="section-block" id="promo-carousel" aria-labelledby="promo-carousel-heading">
     <div class="container">
       <h2 id="promo-carousel-heading" class="visually-hidden">Ưu đãi cửa hàng</h2>
-      <div class="carousel-wrap" @mouseenter="stopTimer" @mouseleave="startTimer">
+      <div class="carousel-wrap" @mouseenter="stopTimer" @mouseleave="startTimer" @focusin="stopTimer" @focusout="onFocusOut">
         <div
           v-for="s in slides"
           :key="s.id"
@@ -110,7 +115,7 @@ onBeforeUnmount(() => stopTimer());
         <button
           class="carousel-nav carousel-prev"
           @click="prevSlide"
-          :aria-label="`Slide trước (${current})`"
+          aria-label="Slide trước" type="button"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -119,7 +124,7 @@ onBeforeUnmount(() => stopTimer());
         <button
           class="carousel-nav carousel-next"
           @click="nextSlide"
-          :aria-label="`Slide kế tiếp (${current + 2})`"
+          aria-label="Slide kế tiếp" type="button"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -335,4 +340,6 @@ onBeforeUnmount(() => stopTimer());
     animation: none;
   }
 }
+.carousel-nav:focus-visible,.carousel-dot:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:3px;opacity:1}
+.carousel-nav:hover{background:var(--commerce-action-fill-hover);border-color:var(--commerce-action-fill-hover);color:var(--commerce-paper)}
 </style>
