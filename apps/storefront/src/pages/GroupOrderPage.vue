@@ -4,10 +4,10 @@ import { useRoute, useRouter, RouterLink } from "vue-router";
 import { ArrowLeft, Check, Clock3, Copy, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import * as customer from "../services/customer";
-import { products, loadProducts } from "../stores/catalog";
+import { loadProducts } from "../stores/catalog";
 import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
-import { rememberGroup, setShoppingMode } from "../stores/groupShopping";
+import { activeGroup, rememberGroup, setShoppingMode } from "../stores/groupShopping";
 import { createId } from "../utils/createId";
 
 type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;artType:string;unit:string;imageData?:string|null;active:boolean;inventory?:{quantity:number}} };
@@ -19,7 +19,7 @@ const code=computed(()=>String(route.params.code||""));
 const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
 const inviteInput=ref<HTMLInputElement|null>(null);
 const group=ref<Group|null>(null),loading=ref(true),busy=ref(false),failure=ref("");
-const selectedProduct=ref(""),voucher=ref(""),quote=ref<Quote|null>(null);
+const voucher=ref(""),quote=ref<Quote|null>(null);
 const delivery=ref({recipient:"",phone:"",address:""});
 const now=ref(Date.now());
 let ticker:number|undefined,poller:number|undefined;
@@ -27,12 +27,10 @@ const remaining=computed(()=>Math.max(0,new Date(group.value?.expiresAt||0).getT
 const remainingLabel=computed(()=>{const seconds=Math.ceil(remaining.value/1000);return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");});
 const isOpen=computed(()=>group.value?.status==="OPEN"&&remaining.value>0);
 const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
-const selectedArtwork=computed(()=>products.find(p=>p.id===selectedProduct.value));
 const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value&&!myMember.value.readyAt);
 const readyCount=computed(()=>group.value?.members?.filter(m=>m.readyAt).length||0);
 const readyConfirm=ref(false);
 const myItems=computed(()=>myMember.value?.items||[]);
-const eligibleProducts=computed(()=>products.filter(p=>(p.inventory?.quantity??0)>0));
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
 const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity,0)||0);
 const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"};
@@ -99,6 +97,7 @@ async function loadGroup(silent=false):Promise<void>{
 }
 async function joinGroup(){
   if(busy.value||!synchronized.value||!isOpen.value)return;
+  if(activeGroup.value&&activeGroup.value.inviteCode!==code.value&&!window.confirm("Chuyển sang nhóm mới? Giỏ cá nhân và món trong nhóm cũ vẫn được giữ."))return;
   busy.value=true;failure.value="";
   try{const next=await customer.request<Group>("/commerce/group-orders/join","POST",{inviteCode:code.value});acceptSnapshot(next);rememberGroup(next,true);}
   catch{failure.value="Nhóm đã đóng hoặc link mời không còn hợp lệ.";}
@@ -111,11 +110,7 @@ async function setQuantity(productId:string,quantity:number){
   catch{await loadGroup(true);failure.value="Không cập nhật được số lượng. Có thể tồn kho không đủ hoặc nhóm đã chốt.";}
   finally{busy.value=false;}
 }
-async function addSelected(){
-  if(!selectedProduct.value)return;
-  const current=myItems.value.find(i=>i.productId===selectedProduct.value)?.quantity||0;
-  await setQuantity(selectedProduct.value,current+1);
-}
+
 async function closeGroup(){
   if(!group.value||!canEdit.value||busy.value)return;
   if(!readyConfirm.value){readyConfirm.value=true;return;}
@@ -203,11 +198,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           <section class="purchase-panel group-order-panel" v-if="canEdit">
             <div class="purchase-panel-heading"><h2><Plus :size="19"/> Thêm sản phẩm của bạn</h2><p>Nhóm khóa khi tất cả thành viên chốt.</p></div>
             <RouterLink :to="{name:'catalog'}" class="purchase-btn purchase-btn-outline" @click="group && rememberGroup(group,true);setShoppingMode('group')">Tiếp tục chọn món trong cửa hàng</RouterLink>
-            <div class="group-order-add-row">
-              <div v-if="selectedArtwork" class="group-order-photo"><ProductArtworkImage :product="selectedArtwork"/></div>
-              <select v-model="selectedProduct" class="checkout-select" aria-label="Chọn sản phẩm thêm vào nhóm"><option value="">Chọn sản phẩm</option><option v-for="p in eligibleProducts" :key="p.id" :value="p.id">{{ p.name }} · {{ formatMoney(p.price) }}</option></select>
-              <button class="purchase-btn purchase-btn-primary" :disabled="busy||!selectedProduct" @click="addSelected"><Plus :size="17"/> Thêm món</button>
-            </div>
+            
           </section>
           <section class="purchase-panel group-order-panel">
             <div class="purchase-panel-heading"><h2><UsersRound :size="20"/> Giỏ hàng nhóm</h2><p>{{ readyCount }}/{{ group.members?.length||0 }} đã chốt · {{ groupQuantity }} sản phẩm · {{ realtime ? "Đồng bộ trực tiếp" : "Đồng bộ định kỳ" }}</p></div>
