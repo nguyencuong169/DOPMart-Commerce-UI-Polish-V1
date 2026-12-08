@@ -22,6 +22,8 @@ import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewp
 const route=useRoute();
 const isHome=computed(()=>route.name==='storefront');
 const scrolled=ref(false);
+const groupExpanded=ref(false);
+watch(scrolled,()=>{groupExpanded.value=false;});
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);
 const keyboardOpen=ref(false);
@@ -177,8 +179,9 @@ watch([isHome,activeHeroTheme,()=>!!activeGroup.value],refreshSurface,{flush:'po
 </div>
 <TopStrip :inert="drawerOpen" />
 <SiteHeader :inert="drawerOpen" />
-<div v-if="activeGroup" class="group-shopping-bar" :data-unavailable="!groupFresh||!groupRemaining||activeGroup.status!=='OPEN'" :inert="drawerOpen">
+<div v-if="activeGroup" class="group-shopping-bar" :data-compact="scrolled&&!groupExpanded" :data-unavailable="!groupFresh||!groupRemaining||activeGroup.status!=='OPEN'" :inert="drawerOpen">
   <div class="container group-shopping-inner">
+    <button v-if="scrolled" class="group-compact-toggle" type="button" :aria-expanded="groupExpanded" @click="groupExpanded=!groupExpanded"><UsersRound :size="16" aria-hidden="true"/><span>{{shoppingMode==='group'?'Mua nhóm':'Mua cá nhân'}} · {{groupStatus}}</span><ChevronRight :size="16" aria-hidden="true"/></button>
     <RouterLink class="group-shopping-link" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}">
       <UsersRound :size="20" aria-hidden="true"/><span class="group-shopping-name"><strong>{{ activeGroup.name }}</strong><small>{{ groupStatus }}</small></span><ChevronRight :size="16" aria-hidden="true"/>
     </RouterLink>
@@ -201,7 +204,7 @@ watch([isHome,activeHeroTheme,()=>!!activeGroup.value],refreshSurface,{flush:'po
 </template>
 
 <style scoped>
-.group-shopping-bar{position:relative;background:var(--commerce-paper);color:var(--commerce-ink);border-bottom:1px solid var(--commerce-line)}
+.group-shopping-bar{position:sticky;top:var(--commerce-sticky-height);z-index:var(--z-sticky);background:var(--commerce-paper);color:var(--commerce-ink);border-bottom:1px solid var(--commerce-line)}
 .group-shopping-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:8px;min-width:0}
 .group-shopping-link{display:flex;align-items:center;gap:8px;min-width:0;color:var(--commerce-action);text-decoration:none}
 .group-shopping-link:focus-visible{outline:2px solid var(--commerce-action);outline-offset:3px;border-radius:6px}.group-shopping-link>svg{flex-shrink:0}.group-shopping-name{display:grid;min-width:0;gap:2px}.group-shopping-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.group-shopping-name small{font-size:12px;font-variant-numeric:tabular-nums;color:var(--commerce-muted)}
@@ -211,5 +214,6 @@ watch([isHome,activeHeroTheme,()=>!!activeGroup.value],refreshSurface,{flush:'po
 @media(max-width:480px){.group-shopping-inner{gap:6px;flex-wrap:wrap}.group-shopping-link{flex:1 1 100%}.group-shopping-switch{width:100%}.group-shopping-switch button{flex:1;min-width:0;min-height:44px;padding-inline:6px}}
 .group-shopping-notice{margin-block:0;padding-bottom:8px;font-size:12px;color:var(--commerce-muted);line-height:1.4}
 .group-shopping-switch button[aria-pressed=true]:disabled{opacity:1;outline:1px dashed currentColor;outline-offset:-3px}
+.group-compact-toggle{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;border:0;background:transparent;color:var(--commerce-ink);text-align:left;font-size:12px}.group-compact-toggle span{flex:1;min-width:0}.group-shopping-bar[data-compact=true] .group-shopping-inner{padding-block:0}.group-shopping-bar[data-compact=true] :is(.group-shopping-link,.group-shopping-switch,.group-shopping-notice){display:none}.group-shopping-bar:has(.group-compact-toggle) .group-shopping-inner{flex-wrap:wrap}.group-shopping-bar:has(.group-compact-toggle) .group-compact-toggle{flex-basis:100%}.group-shopping-bar[data-compact=true] .group-compact-toggle{flex-basis:100%}.group-shopping-bar[data-compact=false] .group-compact-toggle>svg:last-child{transform:rotate(90deg)}
 @media(prefers-reduced-motion:reduce){.group-shopping-switch button{transition:none}}
 </style>
