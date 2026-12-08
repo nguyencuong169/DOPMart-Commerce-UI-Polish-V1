@@ -2,12 +2,11 @@
 import { computed } from 'vue';
 import { Tag, Cookie, Package, ArrowRight } from '@lucide/vue';
 import { products } from '../../stores/catalog';
-import { makeProductThumbnailUrl, getProductThumbnail, NO_PRODUCT_ARTWORK } from '../../utils/productArtwork';
+import { getProductThumbnail } from '../../utils/productArtwork';
 import dopVoucherImg from '../../assets/icons/dop-voucher-realistic.webp';
 const props=defineProps<{id:string;name:string;caption?:string;selected?:boolean}>();
 const emit=defineEmits<{select:[id:string]}>();
-const art:Record<string,string>={drinks:'cola',snacks:'classic44',noodles:'haohao',dry:'peanuts',candy:'danisa-200',combo:'combo'};
-const image=computed(()=>{if(props.id==='sale')return dopVoucherImg;if(art[props.id])return makeProductThumbnailUrl(art[props.id]);const url=getProductThumbnail(products.find(p=>p.category===props.id));return url===NO_PRODUCT_ARTWORK?null:url;});
+const image=computed(()=>{if(props.id==='sale')return dopVoucherImg;return getProductThumbnail(products.find(p=>p.category===props.id)) || null;});
 </script>
 <template>
 <button type="button" class="cat-card shared-category-tile" :data-category="id" :aria-pressed="selected" @click="emit('select',id)">
