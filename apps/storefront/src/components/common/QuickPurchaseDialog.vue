@@ -83,11 +83,11 @@ async function purchase(buy=false){
               <button type="button" class="commerce219-action commerce219-outline" :disabled="busy||!plan.canAdd" @click="purchase()"><ShoppingCart :size="18" aria-hidden="true"/> {{pending?'Đang xử lý…':(shoppingMode==='group'?'Thêm vào nhóm':'Thêm vào giỏ')}}</button>
               <button type="button" class="commerce219-action commerce219-primary" :disabled="busy||!plan.canBuy||shoppingMode==='group'" @click="purchase(true)">Mua ngay <ArrowRight :size="18" aria-hidden="true"/></button>
             </div>
-            <p v-if="plan.canBuy" class="commerce219-checkout-note">Mua ngay chỉ thanh toán món này: {{plan.checkoutQuantity}} sản phẩm · {{formatMoney(plan.checkoutSubtotal)}}. Các món khác vẫn được giữ trong giỏ.</p>
+            <p v-if="plan.canBuy && shoppingMode==='personal'" class="commerce219-checkout-note">Mua ngay chỉ thanh toán món này: {{plan.checkoutQuantity}} sản phẩm · {{formatMoney(plan.checkoutSubtotal)}}. Các món khác vẫn được giữ trong giỏ.</p>
             <p v-if="notice" class="commerce219-notice" :data-error="failed" :role="failed?'alert':'status'">{{notice}}</p>
             <div class="commerce219-links">
               <RouterLink :to="{name:'pdp',query:{id:product.id}}" @click="close">Xem chi tiết <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
-              <RouterLink v-if="plan.inCart" to="/cart" @click="close">Xem giỏ hàng <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
+              <RouterLink v-if="plan.inCart && shoppingMode==='personal'" to="/cart" @click="close">Xem giỏ hàng <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
             </div>
           </div>
         </div>
