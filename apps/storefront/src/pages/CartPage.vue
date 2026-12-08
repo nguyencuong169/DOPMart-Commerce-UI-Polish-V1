@@ -40,6 +40,11 @@ import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 import PurchaseSteps from "../components/common/PurchaseSteps.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 
+const suggestionRail = ref<HTMLElement | null>(null);
+function scrollSuggestions(direction: number) {
+  const rail = suggestionRail.value;
+  if (rail) rail.scrollBy({ left: direction * rail.clientWidth, behavior: "auto" });
+}
 const router = useRouter();
 const groupDuration = ref(30);
 const groupBusy = ref(false);
@@ -685,7 +690,11 @@ async function removeSelected() {
             </select>
           </div>
         </header>
-        <div v-if="cartSuggestions.length" class="commerce224-grid" tabindex="0" role="region" aria-label="Danh sách món mua kèm, cuộn ngang để xem thêm">
+        <div v-if="cartSuggestions.length" class="commerce224-nav">
+          <button type="button" aria-label="Xem món trước" @click="scrollSuggestions(-1)"><ArrowLeft :size="18" aria-hidden="true"/></button>
+          <button type="button" aria-label="Xem món tiếp theo" @click="scrollSuggestions(1)"><ArrowRight :size="18" aria-hidden="true"/></button>
+        </div>
+        <div v-if="cartSuggestions.length" ref="suggestionRail" class="commerce224-grid" tabindex="0" role="region" aria-label="Danh sách món mua kèm, cuộn ngang để xem thêm">
           <article
             v-for="p in cartSuggestions"
             :key="p.id"
@@ -802,4 +811,16 @@ async function removeSelected() {
 @media(max-width:1099px){#cart-view .commerce224-grid{grid-auto-columns:calc((100% - 24px)/3)}}
 @media(max-width:767px){#cart-view .commerce224-grid{grid-auto-columns:calc((100% - 12px)/2)}}
 @media(max-width:380px){#cart-view .commerce224-grid{grid-auto-columns:72%}}
+
+#cart-view .commerce224-cross-sell{min-width:0;max-width:100%;box-sizing:border-box}
+#cart-view .commerce224-grid{display:flex;flex-wrap:nowrap;width:100%;max-width:100%;box-sizing:border-box;touch-action:pan-x pan-y}
+#cart-view .commerce224-item{flex:0 0 calc((100% - 48px)/5);box-sizing:border-box;min-width:0;overflow:hidden;grid-template-rows:160px minmax(76px,auto)}
+#cart-view .commerce224-photo{position:relative;display:block;overflow:hidden;min-width:0;min-height:0;height:100%;max-height:160px;padding:10px}
+#cart-view .commerce224-photo :deep(img){position:static;display:block;width:100%;height:100%;max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:contain;transform:none;aspect-ratio:auto}
+#cart-view .commerce224-nav{display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px}
+#cart-view .commerce224-nav button{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--commerce-line);border-radius:10px;background:var(--commerce-paper);color:var(--commerce-action);cursor:pointer}
+#cart-view .commerce224-nav button:hover{background:var(--commerce-action);color:var(--commerce-paper)}
+@media(max-width:1099px){#cart-view .commerce224-item{flex-basis:calc((100% - 24px)/3)}}
+@media(max-width:767px){#cart-view .commerce224-item{flex-basis:calc((100% - 12px)/2);grid-template-rows:120px minmax(76px,auto)}}
+@media(max-width:380px){#cart-view .commerce224-item{flex-basis:72%}}
 </style>
