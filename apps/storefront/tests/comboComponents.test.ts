@@ -78,4 +78,14 @@ describe('combo artwork image path coverage',()=>{
     expect(lines[0]!.product.imagePath).toBeNull();
     expect(lines[1]!.product.imagePath).toBe('/uploads/products/second.webp');
   });
+  it('does not retain a stale catalog image when the authoritative API omits that component path',()=>{
+    const selected=PRODUCTS.filter(p=>p.category!=='combo').slice(0,2);
+    const offer={...sku,id:'combo:stale-image',name:'Combo stale',comboItems:[]};
+    const definition={id:'stale-image',name:offer.name,comboPrice:offer.price,items:selected.map(p=>({productId:p.id,qty:1})),itemsResolved:[{productId:selected[1]!.id,imagePath:'/uploads/products/current.webp'}]};
+    const catalogWithStalePath=PRODUCTS.map(p=>p.id===selected[0]!.id?{...p,imagePath:'/uploads/products/stale.webp'}:p);
+    const lines=resolveComboComposition([...catalogWithStalePath,offer],[definition]).get(offer.id)!;
+    expect(lines[0]!.product.imagePath).toBeNull();
+    expect(lines[1]!.product.imagePath).toBe('/uploads/products/current.webp');
+  });
+  });
 });
