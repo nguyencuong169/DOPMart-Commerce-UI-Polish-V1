@@ -29,7 +29,7 @@ async function imageResponse(path) {
 }
 await call('/admin/categories','POST',{id:category,name:'QA category'},staff);
 await call('/admin/products','POST',{id:product,name:'QA product',category,price:25000,active:true},staff);
-const firstImage = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1WQAAAAASUVORK5CYII=', 'base64');
+const firstImage = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da63fcff1f0003030200efbfd5640000000049454e44ae426082', 'hex');
 const firstImageResult = await uploadProductImage(product, firstImage);
 assert.match(firstImageResult.imagePath, /^\/uploads\/products\//);
 assert.deepEqual([...new Uint8Array(await (await imageResponse(firstImageResult.imagePath)).arrayBuffer())], [...firstImage]);
@@ -77,7 +77,7 @@ await call('/combos','POST',comboBody,undefined,401);
 await call('/admin/combos','POST',comboBody,token,401);
 const combo=await call('/admin/combos','POST',comboBody,staff);
 assert.equal(combo.itemsResolved.find(i=>i.productId===product).imagePath,secondImageResult.imagePath,'combo component must expose the current product image path');
-const thirdImage = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1WQAAAAASUVORK5CYII=', 'base64');
+const thirdImage = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da63fcff1f0003030200efbfd5640000000049454e44ae426082', 'hex');
 const thirdImageResult = await uploadProductImage(product, thirdImage);
 const comboAfterReplace = await call('/admin/combos/'+combo.id,'GET',undefined,staff);
 assert.equal(comboAfterReplace.itemsResolved.find(i=>i.productId===product).imagePath,thirdImageResult.imagePath,'combo image mapping must follow the latest component product path');
@@ -85,7 +85,7 @@ assert.equal((await imageResponse(secondImageResult.imagePath)).status,404);
 await call('/admin/products/'+product+'/images','DELETE',undefined,staff);
 assert.equal((await call('/admin/products','GET',undefined,staff)).find(p=>p.id===product).imagePath,null);
 assert.equal((await call('/products/'+product)).imagePath,null,'public product detail must clear the deleted path');
-assert.equal((await call('/admin/combos/'+combo.id,'GET',undefined,staff)).itemsResolved.find(i=>i.productId===product).imagePath,null,'combo must fall back when a component image is removed');
+assert.equal((await call('/admin/combos/'+combo.id,'GET',undefined,staff)).itemsResolved.find(i=>i.productId===product).imagePath,null,'combo must reflect the cleared component product image path');
 assert.equal((await imageResponse(thirdImageResult.imagePath)).status,404);
 const offerId='combo:'+combo.id, offerPath=encodeURIComponent(offerId);
 const offer=await call('/products/'+offerPath);
