@@ -725,15 +725,41 @@ export class CommerceController {
       if(!member)throw new UnauthorizedException();
       if(member.readyAt)return;
       if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
-      const allReady=group.members.every(m=>m.id===member.id||m.readyAt!==null);
       if(!(await tx.groupOrderItem.count({where:{groupId:id}})))throw new ConflictException("Cannot ready an empty group");
-      if(allReady)await this.planGroupOrder(tx,id);
       const now=new Date();
       await tx.groupOrderMember.update({where:{id:member.id},data:{readyAt:now}});
-      await tx.groupOrder.update({where:{id},data:{revision:{increment:1},...(allReady?{status:"LOCKED",closedAt:now}:{})}});
+      await tx.groupOrder.update({where:{id},data:{revision:{increment:1},}});
     });
     invalidateGroup(id);
     return this.groupView(id,customerId);
+  }
+  @Post("group-orders/:id/unready") async unreadyGroupOrder(@Headers("authorization") h:string,@Param("id") id:string){
+    const customerId=await this.customer(h);
+    await this.groupMutation(async tx=>{
+      const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
+      if(!group)throw new NotFoundException();
+      const member=group.members.find(m=>m.customerId===customerId);
+      if(!member)throw new UnauthorizedException();
+      if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
+      await tx.groupOrderMember.update({where:{id:member.id},data:{readyAt:null}});
+      await tx.groupOrder.update({where:{id},data:{revision:{increment:1}}});
+    });
+    invalidateGroup(id);return this.groupView(id,customerId);
+  }
+  @Post("group-orders/:id/leave") async leaveGroupOrder(@Headers("authorization") h:string,@Param("id") id:string){
+    const customerId=await this.customer(h);
+    await this.groupMutation(async tx=>{
+      const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
+      if(!group)throw new NotFoundException();
+      if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
+      if(group.ownerId===customerId)throw new ConflictException("Owner cannot leave without transferring ownership");
+      const member=group.members.find(m=>m.customerId===customerId);
+      if(!member)return;
+      await tx.groupOrderItem.deleteMany({where:{memberId:member.id}});
+      await tx.groupOrderMember.delete({where:{id:member.id}});
+      await tx.groupOrder.update({where:{id},data:{revision:{increment:1}}});
+    });
+    invalidateGroup(id);return {ok:true};
   }
   @Sse("group-orders/:id/events")
   @Header("X-Accel-Buffering", "no")
@@ -793,13 +819,11 @@ export class CommerceController {
             )
           )
             throw new UnauthorizedException("Join this group first");
-          if (member.readyAt) throw new ConflictException("Member already ready");
+          if (member.readyAt) await tx.groupOrderMember.update({where:{id:member.id},data:{readyAt:null}});
           await tx.groupOrder.update({where:{id},data:{revision:{increment:1}}});
           if (quantity === 0) {
             const own = await tx.groupOrderItem.findUnique({where:{memberId_productId:{memberId:member.id,productId}}});
             if(b?.expectedQuantity!==undefined && int(b.expectedQuantity,0,99)!==(own?.quantity??0))throw new ConflictException("Quantity changed; refresh and retry");
-            const remaining=await tx.groupOrderItem.count({where:{groupId:id,NOT:{AND:[{memberId:member.id},{productId}]}}});
-            if(!remaining && group.members.some(m=>m.readyAt))throw new ConflictException("Cannot empty a group with ready members");
             await tx.groupOrderItem.deleteMany({
               where: { memberId: member.id, productId },
             });
@@ -862,10 +886,17 @@ export class CommerceController {
     @Headers("authorization") h:string,@Param("id") id:string,
   ){
     const customerId=await this.customer(h);
-    const group=await this.db.groupOrder.findUnique({where:{id}});
-    if(!group)throw new NotFoundException();
-    if(group.ownerId!==customerId)throw new UnauthorizedException();
-    return this.readyGroupOrder(h,id);
+    await this.groupMutation(async tx=>{
+      const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
+      if(!group)throw new NotFoundException();
+      if(group.ownerId!==customerId)throw new UnauthorizedException();
+      if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
+      if(!group.members.every(m=>m.readyAt))throw new ConflictException("Members are not ready");
+      await this.planGroupOrder(tx,id);
+      await tx.groupOrder.update({where:{id},data:{status:"LOCKED",closedAt:new Date(),revision:{increment:1}}});
+    });
+    invalidateGroup(id);
+    return this.groupView(id,customerId);
   }
   @Post("group-orders/:id/extend") async extendGroupOrder(
     @Headers("authorization") h:string,@Param("id") id:string,@Body() b:any,

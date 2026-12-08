@@ -112,3 +112,8 @@
  .pdp211-photo-caption { font-size:11px; }
  .pdp211-photo-caption .purchase-text-link { font-size:11px; }
 }
+
+/* Group purchase has one primary action; retain the existing rail footprint. */
+#pdp-view .pdp25-actions[data-group-mode="true"] {grid-template-columns:minmax(0,1fr) 44px;}
+#pdp-view .pdp25-actions[data-group-mode="true"] .pdp211-mobile-price {grid-column:1/-1;}
+#pdp-view .pdp25-actions[data-group-mode="true"] .purchase-btn-primary {min-width:0;}

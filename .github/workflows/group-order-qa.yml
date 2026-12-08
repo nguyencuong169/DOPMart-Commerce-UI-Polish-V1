@@ -1,7 +1,7 @@
 name: Group order QA
 on:
   push:
-    branches: [feature/group-order-realtime]
+    branches: [feature/group-order-realtime, feature/persistent-group-shopping]
 permissions:
   contents: read
 jobs:

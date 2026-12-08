@@ -2,10 +2,11 @@
 import { CheckCircle2, AlertCircle, Info, X } from '@lucide/vue';
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
+import { activeGroup } from '../stores/groupShopping';
 import { feedback, dismissFeedback, pauseFeedback, resumeFeedback } from '../stores/feedback';
 const toast=ref<HTMLElement|null>(null);
-const target=computed(()=>feedback.action==='wishlist'?'/account?tab=wishlist':'/cart');
-const actionLabel=computed(()=>feedback.action==='wishlist'?'Xem yêu thích':'Xem giỏ');
+const target=computed(()=>feedback.action==='group'&&activeGroup.value?'/group-order/'+encodeURIComponent(activeGroup.value.inviteCode):feedback.action==='wishlist'?'/account?tab=wishlist':'/cart');
+const actionLabel=computed(()=>feedback.action==='group'?'Xem nhóm':feedback.action==='wishlist'?'Xem yêu thích':'Xem giỏ');
 let returnFocus:HTMLElement|null=null;
 function onFocusIn(event:FocusEvent){
   if(event.relatedTarget instanceof HTMLElement&&!toast.value?.contains(event.relatedTarget))returnFocus=event.relatedTarget;
@@ -45,7 +46,7 @@ onBeforeUnmount(()=>{
         <span :key="feedback.sequence">{{feedback.message}}</span>
       </template>
     </div>
-    <RouterLink v-if="feedback.visible && feedback.action" :to="target" class="commerce215-toast-action" @click="dismissFeedback">{{actionLabel}}</RouterLink>
+    <RouterLink v-if="feedback.visible && feedback.action && (feedback.action!=='group'||activeGroup)" :to="target" class="commerce215-toast-action" @click="dismissFeedback">{{actionLabel}}</RouterLink>
     <button v-if="feedback.visible" type="button" aria-label="Đóng thông báo" @click="close"><X :size="18" aria-hidden="true"/></button>
   </div>
   </div>
