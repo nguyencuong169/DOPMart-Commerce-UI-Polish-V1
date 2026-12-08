@@ -2,21 +2,19 @@
 import { computed } from 'vue';
 import type { CartItem } from '../types';
 import { products } from '../stores/catalog';
-import { getProductThumbnail } from '../utils/productArtwork';
+import CatalogProductArtwork from './common/CatalogProductArtwork.vue';
 const props = defineProps<{ items: CartItem[]; applied: { code:string;amount:number}|null }>();
 const emit = defineEmits<{ change: [id:string, delta:number]; order: []; close: []; gotoShelf: [] }>();
 
 function formatMoney(n: number) { return Number(n || 0).toLocaleString('vi-VN') + 'đ'; }
 
 function itemPrice(id: string) {
-  const item = props.items.find(x => x.id === id);
-  const product = item?.product ?? products.find(p => p.id === id);
+  const product = itemProduct(id);
   return product ? product.price : 0;
 }
 
-function itemThumb(id: string) {
-  const item = props.items.find(x => x.id === id);
-  return getProductThumbnail(item?.product ?? products.find(p => p.id === id));
+function itemProduct(id: string) {
+  return products.find(product => product.id === id) ?? props.items.find(item => item.id === id)?.product;
 }
 
 const total = computed(() => props.items.reduce((sum, it) => sum + itemPrice(it.id) * it.qty, 0));
@@ -34,7 +32,7 @@ function placeOrder() { emit('order'); }
     <div class="cart-freeship" :class="{reached: freeshipLeft === 0}">{{ freeshipMessage }}</div>
     <div class="cart-rows">
       <div v-for="item in props.items" :key="item.id" class="cart-row">
-        <img v-if="itemThumb(item.id)" class="cart-thumb" :src="itemThumb(item.id)" :alt="item.id" />
+        <div v-if="itemProduct(item.id)" class="cart-thumb"><CatalogProductArtwork :product="itemProduct(item.id)" eager /></div>
         <div class="cart-row-info">
           <div class="cart-row-name">{{ item.id }}</div>
           <div class="cart-row-price">{{ formatMoney(itemPrice(item.id)) }}</div>
@@ -65,7 +63,7 @@ function placeOrder() { emit('order'); }
 .cart-freeship.reached { color: var(--primary); font-weight: 700; }
 .cart-rows { display: flex; flex-direction: column; gap: 8px; }
 .cart-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-hairline); }
-.cart-thumb { width: 48px; height: 48px; object-fit: contain; background: var(--bg-page); border-radius: 10px; flex-shrink: 0; }
+.cart-thumb { width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; background: var(--bg-page); border-radius: 10px; flex-shrink: 0; }\n.cart-thumb :deep(img), .cart-thumb :deep(.commerce223-combo-art) { width: 100%; height: 100%; object-fit: contain; }
 .cart-row-info { flex: 1; min-width: 0; }
 .cart-row-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cart-row-price { font-size: 12.5px; color: var(--primary); font-weight: 700; }
