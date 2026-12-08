@@ -69,10 +69,8 @@ function getProductImageSrc(name: string): string {
   const combo = catalog.combos.find(c => c.name.trim().toLocaleLowerCase('vi-VN') === lower);
   const component = combo?.itemsResolved?.[0];
   if (component?.imagePath) return adminImageUrl(component.imagePath);
-  if (component?.imageData) return component.imageData;
   const product = catalog.products.find(p => p.name.trim().toLocaleLowerCase('vi-VN') === lower);
   if (product?.imagePath) return adminImageUrl(product.imagePath);
-  if (product?.imageData) return product.imageData;
   for (const [key, img] of Object.entries(PRODUCT_IMG_MAP)) {
     if (lower.includes(key)) return img;
   }
