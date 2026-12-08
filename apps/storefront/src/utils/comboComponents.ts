@@ -28,7 +28,7 @@ export function resolveComboComposition(products: readonly Product[], definition
     else if (idMatches.length === 0 && nameMatches.length === 1 &&
       products.filter(product => product.category === 'combo' && product.name.trim() === comboProduct.name.trim()).length === 1) definition = nameMatches[0];
 
-    const items = definition?.items?.length ? definition.items : comboProduct.comboItems ?? [];
+    const items = definition ? definition.items ?? [] : comboProduct.comboItems ?? [];
     if (items.length < 2 || new Set(items.map(item => item.productId)).size !== items.length ||
       items.some(item => !Number.isSafeInteger(item.qty) || item.qty <= 0)) continue;
 
