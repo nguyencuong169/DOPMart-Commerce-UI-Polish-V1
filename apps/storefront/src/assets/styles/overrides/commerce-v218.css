@@ -13,11 +13,18 @@
   --commerce-control-line:#d7d1c8;
   --commerce-success:#216846;
   --commerce-success-bg:#e9f4ed;
-  --commerce-title-size:clamp(24px,3vw,40px);
-  --commerce-section-size:clamp(20px,2.4vw,30px);
-  --commerce-page-gutter:clamp(16px,3vw,44px);
-  --commerce-section-gap:clamp(14px,2vw,22px);
+  --commerce-title-size:clamp(24px,2.25vw,32px);
+  --commerce-section-size:clamp(18px,1.6vw,22px);
+  --commerce-content-max:1440px;
+  --commerce-purchase-max:1200px;
+  --commerce-page-gutter:clamp(16px,2.5vw,32px);
+  --commerce-content-gutter:var(--commerce-page-gutter);
+  --commerce-panel-padding:clamp(16px,2vw,24px);
+  --commerce-grid-gap:clamp(12px,1.2vw,16px);
+  --commerce-section-gap:clamp(12px,1.2vw,16px);
 }
+@media(max-width:359px){:root{--commerce-page-gutter:12px}}
+@media(min-width:1920px){:root{--commerce-content-max:1600px;--commerce-page-gutter:40px}}
 :is(.purchase-page,#catalog-view,#deals-view,.commerce-login) {
   --primary:var(--commerce-action);
   --primary-hover:var(--commerce-action-hover);
@@ -28,7 +35,7 @@
 .commerce218-heading-copy h1,.commerce218-heading-copy h2 { overflow-wrap:anywhere; }
 .purchase-page .purchase-heading.commerce218-page-heading {
   display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:8px 20px;
-  margin:20px 0 var(--commerce-section-gap);
+  margin:var(--space-4) 0 var(--commerce-section-gap);
 }
 .commerce218-page-heading .commerce218-heading-copy { flex:1 1 260px; }
 .commerce218-page-heading .commerce218-heading-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; max-width:100%; }
