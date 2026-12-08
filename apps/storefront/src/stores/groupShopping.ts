@@ -30,12 +30,12 @@ export function rememberGroup(next:Snapshot,activate=false){
  if(!next.isMember||!customer.connected.value)return;
  if(activeGroup.value?.id===next.id&&(next.revision??0)<(activeGroup.value.revision??0))return;
  if(activeGroup.value?.id!==next.id){if(!activate&&activeGroup.value)return;generation++;stopStream();shoppingMode.value='personal';}
- if(finished(next)){if(activeGroup.value?.id===next.id)forgetGroup(next.id);void refreshGroupHistory();return;}
+ if(finished(next)){if(activeGroup.value?.id===next.id)forgetGroup(next.id);else if(!activeGroup.value&&pendingCode===next.inviteCode){pendingCode='';shoppingMode.value='personal';save();}void refreshGroupHistory();return;}
  activeGroup.value=next;groupFresh.value=true;
  if(next.status!=='OPEN')shoppingMode.value='personal';
- if(next.status==='ORDERED')void refreshGroupHistory();
- if(!stream&&['OPEN','LOCKED'].includes(next.status))startStream(next.id);
- if(!['OPEN','LOCKED'].includes(next.status))stopStream();
+ if(next.status==='ORDERED'&&!groupHistory.value.some(g=>g.id===next.id))void refreshGroupHistory();
+ if(!stream&&['OPEN','LOCKED','ORDERED'].includes(next.status))startStream(next.id);
+ if(!['OPEN','LOCKED','ORDERED'].includes(next.status))stopStream();
  if(activate&&canAddGroup())shoppingMode.value='group';
  save();
 }
