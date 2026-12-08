@@ -21,7 +21,7 @@ async function main() {
     if (row.imagePath && await storage.exists(row.imagePath)) {
       const cleared = await prisma.product.updateMany({
         where: { id: row.id, imagePath: row.imagePath, imageData: row.imageData },
-        data: { imagePath: row.imagePath.replace(/^\\/+/, ''), imageData: null },
+        data: { imagePath: row.imagePath.startsWith('/') ? row.imagePath.slice(1) : row.imagePath, imageData: null },
       });
       if (cleared.count === 1) verifiedExisting++;
       else skipped++;
@@ -41,7 +41,7 @@ async function main() {
       path = await storage.save(row.id, buffer);
       const result = await prisma.product.updateMany({
         where: { id: row.id, imagePath: row.imagePath, imageData: row.imageData },
-        data: { imagePath: path.replace(/^\\/+/, ''), imageData: null },
+        data: { imagePath: path, imageData: null },
       });
       if (result.count !== 1) {
         await storage.remove(path);
