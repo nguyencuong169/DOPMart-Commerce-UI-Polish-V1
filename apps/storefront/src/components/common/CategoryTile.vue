@@ -2,11 +2,10 @@
 import { computed } from 'vue';
 import { Tag, Cookie, Package, ArrowRight } from '@lucide/vue';
 import { products } from '../../stores/catalog';
-import { getProductThumbnail } from '../../utils/productArtwork';
-import dopVoucherImg from '../../assets/icons/dop-voucher-realistic.webp';
+import { resolveProductImageUrl } from '../../utils/productArtwork';
 const props=defineProps<{id:string;name:string;caption?:string;selected?:boolean}>();
 const emit=defineEmits<{select:[id:string]}>();
-const image=computed(()=>{if(props.id==='sale')return dopVoucherImg;return getProductThumbnail(products.find(p=>p.category===props.id)) || null;});
+const image=computed(()=>resolveProductImageUrl(products.find(p=>p.category===props.id)?.imagePath));
 </script>
 <template>
 <button type="button" class="cat-card shared-category-tile" :data-category="id" :aria-pressed="selected" @click="emit('select',id)">
