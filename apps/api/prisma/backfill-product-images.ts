@@ -108,9 +108,8 @@ async function main() {
     }
     if (imagePath.startsWith('/') || !(await storage.exists(imagePath))) {
       missingImageFiles++;
-      process.stderr.write('MISSING image file: ' + product.id + ' -> ' + imagePath + '\\n');
+      process.stderr.write('MISSING image file: ' + product.id + ' -> ' + imagePath + '\n');
     }
-  }
   }
   const summary = { scanned: rows.length, migrated, verifiedExisting, clearedComboImages, skipped, remainingLegacyImages, comboImagePaths, missingImageFiles };
   process.stdout.write(JSON.stringify(summary) + '\n');
