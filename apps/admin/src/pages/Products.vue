@@ -28,30 +28,6 @@ import type {
   NavItemConfig,
 } from "../types/admin";
 
-import colaBottleImg from "../assets/products/cola-bottle.webp";
-import laysImg from "../assets/products/lays.webp";
-import chocopieImg from "../assets/products/classic44.webp";
-import waterImg from "../assets/products/water.webp";
-import noodleImg from "../assets/products/noodle.webp";
-import peanutsImg from "../assets/products/peanuts.webp";
-import chinsuImg from "../assets/products/chinsu.webp";
-import modernImg from "../assets/products/modern.webp";
-import redbullImg from "../assets/products/redbull.webp";
-import spicyImg from "../assets/products/spicy.webp";
-import stingImg from "../assets/products/sting.webp";
-import comboOfficeImg from "../assets/products/deals/office.webp";
-import comboEnergyImg from "../assets/products/deals/energy.webp";
-import comboNoodleImg from "../assets/products/deals/noodles.webp";
-
-const IMAGE_MAP: Record<string, string> = {
-  drinks: colaBottleImg,
-  snacks: laysImg,
-  candy: chocopieImg,
-  noodles: noodleImg,
-  dry: peanutsImg,
-  combo: comboOfficeImg,
-};
-
 const route = useRoute();
 const catalog = useAdmin();
 const { showToast } = useToast();
