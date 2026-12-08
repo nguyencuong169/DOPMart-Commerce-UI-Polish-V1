@@ -258,8 +258,7 @@ export class ComboController {
         lineDiscount: discountPct === null || discountPct === undefined ? 0 : Math.round(lineGross * discountPct / 100),
         lineNet: discountPct === null || discountPct === undefined ? lineGross : lineGross - Math.round(lineGross * discountPct / 100),
         maxBundlesBySku,
-        imageData: product.imageData,
-        artType: product.artType,
+        imagePath: product.imagePath,
       };
     });
 
