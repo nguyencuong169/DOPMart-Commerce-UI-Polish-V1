@@ -69,10 +69,11 @@ async function chooseImage(event: Event) {
       canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
       const ctx = canvas.getContext("2d"); if (!ctx) throw Error("Không thể xử lý ảnh");
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      let data = canvas.toDataURL("image/webp", .8);
-      for (const quality of [.65,.5,.35,.2]) { if (data.length <= 240000) break; data = canvas.toDataURL("image/webp", quality); }
-      if (data.length > 240000) throw Error("Ảnh vẫn quá lớn sau khi nén. Hãy chọn ảnh khác có dung lượng nhỏ hơn.");
-      if (draft.value === current) { const blob = await (await fetch(data)).blob(); if (current.imageData?.startsWith('blob:')) URL.revokeObjectURL(current.imageData); current.imageData = URL.createObjectURL(blob); pendingImageFile.value = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' }); clearImageRequested.value = false; imageName.value = file.name; }
+      const encode = (quality: number) => new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("Không thể mã hóa ảnh")), "image/webp", quality));
+      let blob = await encode(.8);
+      for (const quality of [.65,.5,.35,.2]) { if (blob.size <= 240000) break; blob = await encode(quality); }
+      if (blob.size > 5 * 1024 * 1024) throw Error("Ảnh vẫn quá lớn sau khi nén. Hãy chọn ảnh khác.");
+      if (draft.value === current) { if (current.imageData?.startsWith('blob:')) URL.revokeObjectURL(current.imageData); current.imageData = URL.createObjectURL(blob); pendingImageFile.value = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' }); clearImageRequested.value = false; imageName.value = file.name; }
     } finally { bitmap.close(); }
   } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
 }
