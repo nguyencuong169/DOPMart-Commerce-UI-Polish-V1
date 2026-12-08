@@ -15,8 +15,9 @@ function stopStream(){stream?.abort();stream=undefined;}
 function startStream(id:string){stopStream();const controller=new AbortController();stream=controller;void customer.streamGroupEvents(id,controller.signal,kind=>{if(kind==='sync'&&!controller.signal.aborted)void refreshGroup();}).catch(()=>{}).finally(()=>{if(stream===controller)stream=undefined;});}
 export const myGroupMember=computed(()=>activeGroup.value?.members.find(m=>m.isMe));
 export const groupCount=computed(()=>myGroupMember.value?.items.reduce((n,i)=>n+i.quantity,0)??0);
-export function canAddGroup(){const g=activeGroup.value;return !!(customer.connected.value&&groupFresh.value&&g?.isMember&&g.status==='OPEN'&&Date.parse(g.expiresAt)>Date.now()&&myGroupMember.value&&!myGroupMember.value.readyAt);}
+export function canAddGroup(){const g=activeGroup.value;return !!(customer.connected.value&&groupFresh.value&&g?.isMember&&g.status==='OPEN'&&Date.parse(g.expiresAt)>Date.now()&&myGroupMember.value);}
 function save(){try{if(activeGroup.value)localStorage.setItem(key,JSON.stringify({code:activeGroup.value.inviteCode,mode:shoppingMode.value}));else localStorage.removeItem(key);}catch{}}
+export function forgetGroup(id:string){if(activeGroup.value?.id!==id)return;generation++;stopStream();pendingCode='';activeGroup.value=null;groupFresh.value=false;shoppingMode.value='personal';save();}
 export function setShoppingMode(mode:'personal'|'group'){if(mode==='group'&&!canAddGroup())return;shoppingMode.value=mode;save();}
 export function rememberGroup(next:Snapshot,activate=false){
  if(!next.isMember||!customer.connected.value)return;
