@@ -78,6 +78,10 @@ describe('combo artwork image path coverage',()=>{
     expect(lines[0]!.product.imagePath).toBeNull();
     expect(lines[1]!.product.imagePath).toBe('/uploads/products/second.webp');
   });
+  it('does not fall back to stale catalog composition when a matched API definition has no items',()=>{
+    const offer={...sku,id:'combo:empty-api-items',name:'Combo empty API',comboItems:[{productId:items[0]!.id,qty:1},{productId:items[1]!.id,qty:1}]};
+    expect(resolveComboComposition([...PRODUCTS,offer],[{id:'empty-api-items',name:offer.name,comboPrice:offer.price,items:[]}]).has(offer.id)).toBe(false);
+  });
   it('does not retain a stale catalog image when the authoritative API omits that component path',()=>{
     const selected=PRODUCTS.filter(p=>p.category!=='combo').slice(0,2);
     const offer={...sku,id:'combo:stale-image',name:'Combo stale',comboItems:[]};
