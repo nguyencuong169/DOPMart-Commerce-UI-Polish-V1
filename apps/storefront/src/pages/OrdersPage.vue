@@ -284,6 +284,7 @@ onUnmounted(() => {
 <template>
   <main id="orders-view" class="account-view active customer26 purchase-page">
     <div class="container">
+      <section class="page-header-surface">
       <nav class="customer26-breadcrumb" aria-label="Đường dẫn">
         <RouterLink to="/">Trang chủ</RouterLink
         ><ChevronRight :size="14" /><RouterLink to="/account"
@@ -300,6 +301,7 @@ onUnmounted(() => {
             >Mua sắm <ArrowRight :size="17" /></RouterLink
         ></template>
       </CommercePageHeading>
+      </section>
       <section
         v-if="justCreated"
         class="purchase-panel order210-confirmation commerce226-confirmation"

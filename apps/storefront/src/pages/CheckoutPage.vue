@@ -409,6 +409,7 @@ async function submit() {
     :class="{ 'has-purchase-rail': selected.length }"
   >
     <div class="container">
+      <section class="page-header-surface">
       <PurchaseSteps current="checkout" />
       <CommercePageHeading
         kicker="DOP MART · ĐẶT HÀNG"
@@ -422,6 +423,7 @@ async function submit() {
           ></template
         >
       </CommercePageHeading>
+      </section>
       <EmptyState
         v-if="!selected.length"
         class="purchase-panel purchase-empty"

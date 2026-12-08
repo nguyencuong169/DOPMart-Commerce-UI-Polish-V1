@@ -479,6 +479,7 @@ onMounted(() => {
 <template>
   <main id="account-view" class="account-view active customer26 purchase-page">
     <div class="container">
+      <section class="page-header-surface">
       <nav class="customer26-breadcrumb" aria-label="Đường dẫn">
         <RouterLink to="/">Trang chủ</RouterLink
         ><ChevronRight :size="14" /><RouterLink
@@ -512,6 +513,7 @@ onMounted(() => {
           ></template
         >
       </CommercePageHeading>
+      </section>
       <div class="customer26-layout">
         <CustomerNav :current="tab" />
         <div class="customer26-content">
