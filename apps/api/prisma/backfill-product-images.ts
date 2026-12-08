@@ -88,10 +88,24 @@ async function main() {
   }
 
   const remainingLegacyImages = await prisma.product.count({ where: { imageData: { not: null } } });
-  const summary = { scanned: rows.length, migrated, verifiedExisting, clearedComboImages, skipped, remainingLegacyImages };
+  const comboImagePaths = await prisma.product.count({
+    where: { OR: [{ category: 'combo' }, { id: { startsWith: 'combo:' } }], imagePath: { not: null } },
+  });
+  const productsWithPaths = await prisma.product.findMany({
+    where: { imagePath: { not: null }, category: { not: 'combo' }, NOT: { id: { startsWith: 'combo:' } } },
+    select: { id: true, imagePath: true },
+  });
+  let missingImageFiles = 0;
+  for (const product of productsWithPaths) {
+    if (!(await storage.exists(product.imagePath))) {
+      missingImageFiles++;
+      process.stderr.write('MISSING image file: ' + product.id + ' -> ' + product.imagePath + '\\n');
+    }
+  }
+  const summary = { scanned: rows.length, migrated, verifiedExisting, clearedComboImages, skipped, remainingLegacyImages, comboImagePaths, missingImageFiles };
   process.stdout.write(JSON.stringify(summary) + '\n');
-  if (remainingLegacyImages > 0 || skipped > 0) {
-    throw new Error('Legacy image migration incomplete. Resolve invalid, skipped, or remaining Base64 images before deployment can be considered complete.');
+  if (remainingLegacyImages > 0 || skipped > 0 || comboImagePaths > 0 || missingImageFiles > 0) {
+    throw new Error('Legacy image migration incomplete. Resolve invalid, skipped, missing files, combo-owned paths, or remaining Base64 images before deployment can be considered complete.');
   }
 }
 
