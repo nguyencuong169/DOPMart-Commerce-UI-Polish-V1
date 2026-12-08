@@ -7,6 +7,7 @@ import * as customer from "../services/customer";
 import { products, loadProducts } from "../stores/catalog";
 import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
+import { rememberGroup, setShoppingMode } from "../stores/groupShopping";
 import { createId } from "../utils/createId";
 
 type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;artType:string;unit:string;imageData?:string|null;active:boolean;inventory?:{quantity:number}} };
@@ -70,7 +71,7 @@ function startStream(){
 const synchronized=ref(false);
 function acceptSnapshot(next:Group){
   if(disposed||next.inviteCode!==code.value)return;
-  if(!group.value||next.id!==group.value.id||(next.revision??0)>=(group.value.revision??0))group.value=next;
+  if(!group.value||next.id!==group.value.id||(next.revision??0)>=(group.value.revision??0)){group.value=next;rememberGroup(next);}
 }
 const checkoutKey=ref(createId());
 const fulfillmentLabels:Record<string,string>={pending:"Chờ duyệt",confirmed:"Đã xác nhận",shipping:"Đang giao",completed:"Đã giao",cancelled:"Đã hủy"};
@@ -99,7 +100,7 @@ async function loadGroup(silent=false):Promise<void>{
 async function joinGroup(){
   if(busy.value||!synchronized.value||!isOpen.value)return;
   busy.value=true;failure.value="";
-  try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/join","POST",{inviteCode:code.value}));}
+  try{const next=await customer.request<Group>("/commerce/group-orders/join","POST",{inviteCode:code.value});acceptSnapshot(next);rememberGroup(next,true);}
   catch{failure.value="Nhóm đã đóng hoặc link mời không còn hợp lệ.";}
   finally{busy.value=false;}
 }
@@ -201,6 +202,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
         <template v-else>
           <section class="purchase-panel group-order-panel" v-if="canEdit">
             <div class="purchase-panel-heading"><h2><Plus :size="19"/> Thêm sản phẩm của bạn</h2><p>Nhóm khóa khi tất cả thành viên chốt.</p></div>
+            <RouterLink :to="{name:'catalog'}" class="purchase-btn purchase-btn-outline" @click="group && rememberGroup(group,true);setShoppingMode('group')">Tiếp tục chọn món trong cửa hàng</RouterLink>
             <div class="group-order-add-row">
               <div v-if="selectedArtwork" class="group-order-photo"><ProductArtworkImage :product="selectedArtwork"/></div>
               <select v-model="selectedProduct" class="checkout-select" aria-label="Chọn sản phẩm thêm vào nhóm"><option value="">Chọn sản phẩm</option><option v-for="p in eligibleProducts" :key="p.id" :value="p.id">{{ p.name }} · {{ formatMoney(p.price) }}</option></select>
