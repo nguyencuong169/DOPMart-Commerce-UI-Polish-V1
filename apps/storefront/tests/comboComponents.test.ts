@@ -35,20 +35,21 @@ it('retains component quantities and rejects invalid or duplicate rows',()=>{
 });
 
 it('matches managed combo:<id> SKU to the API Combo.id and uses API composition over stale comboItems',()=>{
-  const [redBull,coca]=items;
-  const offer={...sku,id:'combo:managed-id',name:'Nhức nách',comboItems:[{productId:coca!.id,qty:1}]};
+  const redBull=PRODUCTS.find(product=>product.name.toLowerCase().includes('red bull'))!;
+  const coca=PRODUCTS.find(product=>product.name.toLowerCase().includes('coca-cola'))!;
+  const offer={...sku,id:'combo:managed-id',name:'Nhức nách',comboItems:[{productId:coca.id,qty:1}]};
   const result=resolveComboComposition([...PRODUCTS,offer],[{
     id:'managed-id',name:'Nhức nách',comboPrice:offer.price+5000,
-    items:[{productId:redBull!.id,qty:1},{productId:coca!.id,qty:1}],
+    items:[{productId:redBull.id,qty:1},{productId:coca.id,qty:1}],
     itemsResolved:[
-      {productId:redBull!.id,name:redBull!.name,imageData:'data:image/png;base64,UkVEQlVMTA==',artType:'redbull'},
-      {productId:coca!.id,name:coca!.name,imageData:'data:image/png;base64,Q09DQQ==',artType:'coca'},
+      {productId:redBull.id,name:redBull.name,imageData:'data:image/png;base64,UkVEQlVMTA==',artType:redBull.artType},
+      {productId:coca.id,name:coca.name,imageData:'data:image/png;base64,Q09DQQ==',artType:coca.artType},
     ],
   }]);
   const lines=result.get(offer.id)!;
-  expect(lines.map(line=>line.product.id)).toEqual([redBull!.id,coca!.id]);
+  expect(lines.map(line=>line.product.id)).toEqual([redBull.id,coca.id]);
   expect(lines.map(line=>line.product.imageData)).toEqual(['data:image/png;base64,UkVEQlVMTA==','data:image/png;base64,Q09DQQ==']);
-  expect(lines.map(line=>line.product.artType)).toEqual(['redbull','coca']);
+  expect(lines.map(line=>line.product.artType)).toEqual([redBull.artType,coca.artType]);
 });
 
 it('prefers an exact canonical ID even if another combo shares the name',()=>{
