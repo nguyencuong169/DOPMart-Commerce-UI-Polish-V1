@@ -54,8 +54,10 @@ export class ProductImageStorage {
   }
 
   private async safeFile(path?: string | null): Promise<string | null> {
-    if (!path || !path.startsWith('/uploads/products/') || path.includes('\\')) return null;
-    const relative = path.slice('/uploads/products/'.length);
+    if (!path || path.includes('\\')) return null;
+    const normalized = path.startsWith('/uploads/products/') ? path.slice(1) : path;
+    if (!normalized.startsWith('uploads/products/')) return null;
+    const relative = normalized.slice('uploads/products/'.length);
     const target = resolve(this.root, relative);
     if (!target.startsWith(this.root + sep)) return null;
     try {
