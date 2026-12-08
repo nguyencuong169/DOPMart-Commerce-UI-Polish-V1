@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { activeGroup } from '../stores/groupShopping';
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import { computed, ref, useId } from "vue";
@@ -160,7 +161,7 @@ async function addSuggestions() {
         current.price !== p.price
       )
         continue;
-      if (await actions.addToCart(p.id, 1)) count++;
+      if (await actions.addToCart(p.id, 1, 'personal')) count++;
     }
   } catch {
     suggestionNotice.value = `Đã thêm ${count}/${items.length} món. Kiểm tra giỏ hàng và thử lại các món còn lại.`;
@@ -251,10 +252,12 @@ async function removeSelected() {
     :class="{ 'has-purchase-rail': enriched.length }"
   >
     <div class="container">
+      <RouterLink v-if="activeGroup" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" class="purchase-text-link">Xem giỏ nhóm · {{activeGroup.name}}</RouterLink>
+
       <PurchaseSteps current="cart" />
       <CommercePageHeading
         kicker="DOP MART · MUA SẮM"
-        title="Giỏ hàng của bạn"
+        title="Giỏ hàng cá nhân"
         :description="
           enriched.length
             ? enriched.length + ' loại sản phẩm trong giỏ'
