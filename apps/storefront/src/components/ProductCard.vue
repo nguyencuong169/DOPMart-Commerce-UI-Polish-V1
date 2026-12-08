@@ -7,14 +7,13 @@ import type { Product } from '../types';
 import { commerce, wishlistPending } from '../stores/commerce';
 import { useTransientConfirmation } from '../composables/useTransientConfirmation';
 import { actions } from '../runtime/storefront';
-import ProductArtworkImage from './common/ProductArtworkImage.vue';
+import CatalogProductArtwork from './common/CatalogProductArtwork.vue';
 import { busy, remote } from '../services/customer';
 import { discountPercent } from '../utils/discountPercent';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { stockLimit } from '../utils/guestCart';
 
 import { comboComponents } from '../stores/catalog';
-import ComboArtwork from './common/ComboArtwork.vue';
 const props = defineProps<{ product: Product; loading?: boolean; eager?: boolean }>();
 const emit = defineEmits<{ wish: [id: string] }>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
