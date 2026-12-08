@@ -675,6 +675,7 @@ async function removeSelected() {
             <h2>Chọn món mua kèm</h2>
             <p>Thêm chút ngon cho giờ nghỉ, theo các món trong giỏ.</p>
           </div>
+          <div class="commerce224-tools">
           <div class="commerce224-budget">
             <label :for="budgetId">Ngân sách mỗi món</label>
             <select
@@ -689,11 +690,12 @@ async function removeSelected() {
               <option :value="50000">Đến 50.000đ</option>
             </select>
           </div>
-        </header>
         <div v-if="cartSuggestions.length" class="commerce224-nav">
           <button type="button" aria-label="Xem món trước" @click="scrollSuggestions(-1)"><ArrowLeft :size="18" aria-hidden="true"/></button>
           <button type="button" aria-label="Xem món tiếp theo" @click="scrollSuggestions(1)"><ArrowRight :size="18" aria-hidden="true"/></button>
         </div>
+          </div>
+        </header>
         <div v-if="cartSuggestions.length" ref="suggestionRail" class="commerce224-grid" tabindex="0" role="region" aria-label="Danh sách món mua kèm, cuộn ngang để xem thêm">
           <article
             v-for="p in cartSuggestions"
@@ -823,4 +825,16 @@ async function removeSelected() {
 @media(max-width:1099px){#cart-view .commerce224-item{flex-basis:calc((100% - 24px)/3)}}
 @media(max-width:767px){#cart-view .commerce224-item{flex-basis:calc((100% - 12px)/2);grid-template-rows:120px minmax(76px,auto)}}
 @media(max-width:380px){#cart-view .commerce224-item{flex-basis:72%}}
+
+/* Keep filter and navigation on the same compact header rail. */
+#cart-view .commerce224-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#cart-view .commerce224-head .purchase-panel-heading{margin:0;min-width:0;flex:1 1 240px}
+#cart-view .commerce224-tools{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;min-width:0}
+#cart-view .commerce224-budget{display:flex;align-items:center;gap:8px;margin:0}
+#cart-view .commerce224-budget label{white-space:nowrap;margin:0}
+#cart-view .commerce224-budget select{height:40px;min-height:40px}
+#cart-view .commerce224-nav{margin:0;gap:6px;flex:none}
+#cart-view .commerce224-nav button{width:40px;height:40px}
+#cart-view .commerce224-nav button:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+@media(max-width:767px){#cart-view .commerce224-tools{width:100%;justify-content:space-between;gap:8px}#cart-view .commerce224-budget{flex:1;flex-wrap:wrap}#cart-view .commerce224-budget label{font-size:12px}#cart-view .commerce224-budget select{max-width:100%}}
 </style>
