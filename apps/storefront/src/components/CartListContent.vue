@@ -64,7 +64,8 @@ function placeOrder() { emit('order'); }
 .cart-freeship.reached { color: var(--primary); font-weight: 700; }
 .cart-rows { display: flex; flex-direction: column; gap: 8px; }
 .cart-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-hairline); }
-.cart-thumb { width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; background: var(--bg-page); border-radius: 10px; flex-shrink: 0; }\n.cart-thumb :deep(img), .cart-thumb :deep(.commerce223-combo-art) { width: 100%; height: 100%; object-fit: contain; }
+.cart-thumb { width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; background: var(--bg-page); border-radius: 10px; flex-shrink: 0; }
+.cart-thumb :deep(img), .cart-thumb :deep(.commerce223-combo-art) { width: 100%; height: 100%; object-fit: contain; }
 .cart-row-info { flex: 1; min-width: 0; }
 .cart-row-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cart-row-price { font-size: 12.5px; color: var(--primary); font-weight: 700; }
