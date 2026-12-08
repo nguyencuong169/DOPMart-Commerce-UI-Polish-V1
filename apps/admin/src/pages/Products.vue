@@ -96,7 +96,7 @@ async function chooseImage(event: Event) {
       let data = canvas.toDataURL("image/webp", .8);
       for (const quality of [.65,.5,.35,.2]) { if (data.length <= 240000) break; data = canvas.toDataURL("image/webp", quality); }
       if (data.length > 240000) throw Error("Ảnh vẫn quá lớn sau khi nén. Hãy chọn ảnh khác có dung lượng nhỏ hơn.");
-      if (draft.value === current) { current.imageData = data; pendingImageFile.value = new File([await (await fetch(data)).blob()], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' }); clearImageRequested.value = false; imageName.value = file.name; }
+      if (draft.value === current) { const blob = await (await fetch(data)).blob(); if (current.imageData?.startsWith('blob:')) URL.revokeObjectURL(current.imageData); current.imageData = URL.createObjectURL(blob); pendingImageFile.value = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' }); clearImageRequested.value = false; imageName.value = file.name; }
     } finally { bitmap.close(); }
   } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
 }
