@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdir, writeFile, unlink, rename, access } from 'node:fs/promises';
+import { mkdir, writeFile, unlink, rename, lstat, realpath } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
 
@@ -32,11 +32,16 @@ export class ProductImageStorage {
       throw new BadRequestException('Image must be between 1 byte and 5 MB');
     const image = detectImage(buffer);
     const folderKey = createHash('sha256').update(productId).digest('hex').slice(0, 32);
-    const folder = resolve(this.root, folderKey);
-    const filename = randomUUID() + '.' + image.extension;
-    const destination = resolve(folder, filename);
-    if (!destination.startsWith(this.root + sep)) throw new BadRequestException('Invalid image path');
+    await mkdir(this.root, { recursive: true });
+    const rootReal = await realpath(this.root);
+    const folder = resolve(rootReal, folderKey);
     await mkdir(folder, { recursive: true });
+    const folderInfo = await lstat(folder);
+    const folderReal = await realpath(folder);
+    if (folderInfo.isSymbolicLink() || !folderInfo.isDirectory() || !folderReal.startsWith(rootReal + sep))
+      throw new BadRequestException('Invalid image storage directory');
+    const filename = randomUUID() + '.' + image.extension;
+    const destination = resolve(folderReal, filename);
     const temporary = destination + '.tmp';
     try {
       await writeFile(temporary, buffer, { flag: 'wx' });
@@ -48,18 +53,27 @@ export class ProductImageStorage {
     return '/uploads/products/' + folderKey + '/' + filename;
   }
 
+  private async safeFile(path?: string | null): Promise<string | null> {
+    if (!path || !path.startsWith('/uploads/products/') || path.includes('\\\\')) return null;
+    const relative = path.slice('/uploads/products/'.length);
+    const target = resolve(this.root, relative);
+    if (!target.startsWith(this.root + sep)) return null;
+    try {
+      const rootReal = await realpath(this.root);
+      const info = await lstat(target);
+      const targetReal = await realpath(target);
+      if (info.isSymbolicLink() || !info.isFile() || !targetReal.startsWith(rootReal + sep)) return null;
+      return target;
+    } catch { return null; }
+  }
+
   async exists(path?: string | null): Promise<boolean> {
-    if (!path || !path.startsWith('/uploads/products/')) return false;
-    const target = resolve(this.root, path.slice('/uploads/products/'.length));
-    if (!target.startsWith(this.root + sep)) return false;
-    try { await access(target); return true; } catch { return false; }
+    return (await this.safeFile(path)) !== null;
   }
 
   async remove(path?: string | null): Promise<void> {
-    if (!path || !path.startsWith('/uploads/products/')) return;
-    const relative = path.slice('/uploads/products/'.length);
-    const target = resolve(this.root, relative);
-    if (!target.startsWith(this.root + sep)) return;
+    const target = await this.safeFile(path);
+    if (!target) return;
     await unlink(target).catch(error => {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     });
