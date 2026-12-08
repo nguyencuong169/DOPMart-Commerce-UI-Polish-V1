@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { activeGroup, shoppingMode, groupCount, setShoppingMode, canAddGroup, refreshGroup, restoreGroup } from "../stores/groupShopping";
+import { activeGroup, shoppingMode, groupCount, groupFresh, groupRestoring, setShoppingMode, canAddGroup, refreshGroup, restoreGroup } from "../stores/groupShopping";
 import { UsersRound, ChevronRight } from '@lucide/vue';
 import { cartCount } from '../stores/commerce';
 import TopStrip from "../components/TopStrip.vue"
@@ -25,7 +25,11 @@ const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);
 const keyboardOpen=ref(false);
-let groupPoll:number|undefined;
+let groupPoll:number|undefined, groupClock:number|undefined;
+const groupNow=ref(Date.now());
+const groupRemaining=computed(()=>Math.max(0,Math.ceil((Date.parse(activeGroup.value?.expiresAt??'')-groupNow.value)/1000)||0));
+const groupTime=computed(()=>Math.floor(groupRemaining.value/60)+':'+String(groupRemaining.value%60).padStart(2,'0'));
+const groupStatus=computed(()=>groupRestoring.value?'Đang khôi phục nhóm':!groupFresh.value?'Đang kết nối lại':activeGroup.value?.status==='OPEN'?(groupRemaining.value?'Còn '+groupTime.value:'Đã hết thời gian'):activeGroup.value?.status==='LOCKED'?'Nhóm đã khóa':activeGroup.value?.status==='ORDERED'?'Đã đặt hàng':'Nhóm đã kết thúc');
 let baselineHeight=0, lastViewportWidth=0, viewportFrame=0;
 function isEditing(){
   const element=document.activeElement;
@@ -122,7 +126,7 @@ function refreshSurface(){
   measureSurface();
 }
 onMounted(()=>{
-  void restoreGroup();groupPoll=window.setInterval(()=>{if(document.visibilityState==="visible")void refreshGroup();},2500);
+  void restoreGroup();groupClock=window.setInterval(()=>{groupNow.value=Date.now();},1000);groupPoll=window.setInterval(()=>{if(document.visibilityState==="visible")void refreshGroup();},2500);
   updateScroll();
   if(typeof ResizeObserver!=='undefined')observer=new ResizeObserver(measureSurface);
   refreshSurface();
@@ -145,6 +149,7 @@ onMounted(()=>{
 });
 onUnmounted(()=>{
   if(groupPoll!==undefined)clearInterval(groupPoll);
+  if(groupClock!==undefined)clearInterval(groupClock);
   cancelAnimationFrame(viewportFrame);
   window.visualViewport?.removeEventListener('resize',scheduleViewport);
   window.visualViewport?.removeEventListener('scroll',scheduleViewport);
@@ -175,9 +180,9 @@ watch([isHome,activeHeroTheme,activeGroup],refreshSurface,{flush:'post'});
 <div v-if="activeGroup" class="group-shopping-bar" :inert="drawerOpen">
   <div class="container group-shopping-inner">
     <RouterLink class="group-shopping-link" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}">
-      <UsersRound :size="20" aria-hidden="true"/><span class="group-shopping-name"><strong>{{ activeGroup.name }}</strong><small>{{ activeGroup.status==='OPEN'?'Đang đặt nhóm':activeGroup.status==='LOCKED'?'Nhóm đã khóa':activeGroup.status==='ORDERED'?'Đã đặt hàng':'Nhóm đã kết thúc' }}</small></span><ChevronRight :size="16" aria-hidden="true"/>
+      <UsersRound :size="20" aria-hidden="true"/><span class="group-shopping-name"><strong>{{ activeGroup.name }}</strong><small>{{ groupStatus }}</small></span><ChevronRight :size="16" aria-hidden="true"/>
     </RouterLink>
-    <div class="group-shopping-switch" role="group" aria-label="Chế độ mua hàng"><button type="button" :aria-pressed="shoppingMode==='personal'" @click="setShoppingMode('personal')">Cá nhân · {{cartCount}}</button><button type="button" :aria-pressed="shoppingMode==='group'" :disabled="!canAddGroup()" @click="setShoppingMode('group')">Nhóm · {{groupCount}}</button></div>
+    <div class="group-shopping-switch" role="group" aria-label="Chế độ mua hàng"><button type="button" :aria-pressed="shoppingMode==='personal'" @click="setShoppingMode('personal')">Cá nhân · {{cartCount}}</button><button type="button" :aria-pressed="shoppingMode==='group'" :disabled="groupRestoring||!groupRemaining||!canAddGroup()" @click="setShoppingMode('group')">Nhóm · {{groupCount}}</button></div>
   </div>
 </div>
 <DrawerBackdrop />
@@ -198,10 +203,10 @@ watch([isHome,activeHeroTheme,activeGroup],refreshSurface,{flush:'post'});
 .group-shopping-bar{position:relative;background:var(--commerce-paper);color:var(--commerce-ink);border-bottom:1px solid var(--commerce-line)}
 .group-shopping-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:8px;min-width:0}
 .group-shopping-link{display:flex;align-items:center;gap:8px;min-width:0;color:var(--commerce-action);text-decoration:none}
-.group-shopping-link>svg{flex-shrink:0}.group-shopping-name{display:grid;min-width:0;gap:2px}.group-shopping-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.group-shopping-name small{font-size:11px;color:var(--commerce-muted)}
+.group-shopping-link>svg{flex-shrink:0}.group-shopping-name{display:grid;min-width:0;gap:2px}.group-shopping-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.group-shopping-name small{font-size:12px;font-variant-numeric:tabular-nums;color:var(--commerce-muted)}
 .group-shopping-switch{display:flex;flex-shrink:0;gap:3px;padding:3px;border:1px solid var(--commerce-line);border-radius:12px}
 .group-shopping-switch button{min-height:36px;padding:6px 12px;border:0;border-radius:9px;background:transparent;color:var(--commerce-ink);font-size:12px;font-weight:650;white-space:nowrap;transition:background-color .18s,color .18s}
 .group-shopping-switch button[aria-pressed=true]{background:var(--commerce-action);color:white}.group-shopping-switch button:disabled{opacity:.5}.group-shopping-switch button:focus-visible{outline:2px solid var(--commerce-action);outline-offset:2px}
-@media(max-width:480px){.group-shopping-inner{gap:6px;flex-wrap:wrap}.group-shopping-link{flex:1 1 100%}.group-shopping-switch{width:100%}.group-shopping-switch button{flex:1;min-height:40px}}
+@media(max-width:480px){.group-shopping-inner{gap:6px;flex-wrap:wrap}.group-shopping-link{flex:1 1 100%}.group-shopping-switch{width:100%}.group-shopping-switch button{flex:1;min-height:44px}}
 @media(prefers-reduced-motion:reduce){.group-shopping-switch button{transition:none}}
 </style>
