@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdir, writeFile, unlink, rename, lstat, realpath } from 'node:fs/promises';
+import { mkdir, writeFile, unlink, rename, lstat, realpath, readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
 
@@ -70,7 +70,14 @@ export class ProductImageStorage {
   }
 
   async exists(path?: string | null): Promise<boolean> {
-    return (await this.safeFile(path)) !== null;
+    const target = await this.safeFile(path);
+    if (!target) return false;
+    try {
+      detectImage(await readFile(target));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async remove(path?: string | null): Promise<void> {
