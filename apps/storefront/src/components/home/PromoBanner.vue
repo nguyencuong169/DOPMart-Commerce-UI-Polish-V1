@@ -14,7 +14,7 @@ onMounted(() => {
 <template>
   <section class="section-block" id="promo-banners" aria-label="Gợi ý mua sắm">
     <div class="container">
-      <div v-if="loading" class="promo-skeleton" aria-busy="true">
+      <div v-if="props.loading" class="promo-skeleton" aria-busy="true">
         <div class="skeleton-row skeleton-promo"></div><div class="skeleton-row skeleton-promo"></div>
       </div>
       <div v-else class="commerce-promo-grid">
