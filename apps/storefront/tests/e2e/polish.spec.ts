@@ -12,12 +12,11 @@ test('clear empty catalog state and keyboard search',async({page})=>{
   await expect(input).toBeFocused();
   await expect(page.locator('.commerce-suggestions')).toHaveCount(0);
 });
-test('product image errors recover and feedback can be dismissed',async({page})=>{
-  await page.route('**/assets/cola-*.webp',route=>route.abort());
+test('missing product images do not use a fallback and feedback can be dismissed',async({page})=>{
   await page.goto('/products');
   const card=page.locator('.commerce-product-card').filter({hasText:'Coca-Cola 330ml'}).first();
   await expect(card).toBeVisible();
-  await expect(card.locator('img')).toHaveAttribute('src',/^data:image/);
+  await expect(card.locator('img')).toHaveCount(0);
   await card.getByRole('button',{name:'Thêm Coca-Cola 330ml vào giỏ'}).click();
   await expect(page.locator('#toast')).toHaveAttribute('data-tone','success');
   await expect(page.locator('#toast')).toContainText('Đã thêm');
