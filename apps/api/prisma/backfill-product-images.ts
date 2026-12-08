@@ -28,10 +28,10 @@ async function main() {
       continue;
     }
 
-    const match = /^data:image\\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(row.imageData || '');
+    const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(row.imageData || '');
     if (!match) {
       skipped++;
-      process.stderr.write('SKIP invalid legacy image: ' + row.id + '\\n');
+      process.stderr.write('SKIP invalid legacy image: ' + row.id + '\n');
       continue;
     }
 
@@ -61,7 +61,7 @@ async function main() {
         } catch { /* Keep the file if commit status cannot be confirmed. */ }
       }
       skipped++;
-      process.stderr.write('SKIP failed legacy image: ' + row.id + ' — ' + String(error) + '\\n');
+      process.stderr.write('SKIP failed legacy image: ' + row.id + ' — ' + String(error) + '\n');
     }
   }
 
@@ -86,7 +86,7 @@ async function main() {
 
   const remainingLegacyImages = await prisma.product.count({ where: { imageData: { not: null } } });
   const summary = { scanned: rows.length, migrated, verifiedExisting, clearedComboImages, skipped, remainingLegacyImages };
-  process.stdout.write(JSON.stringify(summary) + '\\n');
+  process.stdout.write(JSON.stringify(summary) + '\n');
   if (remainingLegacyImages > 0 || skipped > 0) {
     throw new Error('Legacy image migration incomplete. Resolve invalid, skipped, or remaining Base64 images before deployment can be considered complete.');
   }
