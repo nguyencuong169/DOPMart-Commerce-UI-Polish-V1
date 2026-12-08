@@ -28,30 +28,6 @@ import type {
   NavItemConfig,
 } from "../types/admin";
 
-import colaBottleImg from "../assets/products/cola-bottle.webp";
-import laysImg from "../assets/products/lays.webp";
-import chocopieImg from "../assets/products/classic44.webp";
-import waterImg from "../assets/products/water.webp";
-import noodleImg from "../assets/products/noodle.webp";
-import peanutsImg from "../assets/products/peanuts.webp";
-import chinsuImg from "../assets/products/chinsu.webp";
-import modernImg from "../assets/products/modern.webp";
-import redbullImg from "../assets/products/redbull.webp";
-import spicyImg from "../assets/products/spicy.webp";
-import stingImg from "../assets/products/sting.webp";
-import comboOfficeImg from "../assets/products/deals/office.webp";
-import comboEnergyImg from "../assets/products/deals/energy.webp";
-import comboNoodleImg from "../assets/products/deals/noodles.webp";
-
-const IMAGE_MAP: Record<string, string> = {
-  drinks: colaBottleImg,
-  snacks: laysImg,
-  candy: chocopieImg,
-  noodles: noodleImg,
-  dry: peanutsImg,
-  combo: comboOfficeImg,
-};
-
 const route = useRoute();
 const catalog = useAdmin();
 const { showToast } = useToast();
@@ -76,6 +52,8 @@ const csvFile = ref<File | null>(null);
 const csvPreview = ref<any[]>([]);
 
 const imageInput = ref<HTMLInputElement | null>(null);
+const pendingImageFile = ref<File | null>(null);
+const clearImageRequested = ref(false);
 const imageBusy = ref(false);
 const imageName = ref("");
 const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
@@ -91,14 +69,15 @@ async function chooseImage(event: Event) {
       canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
       const ctx = canvas.getContext("2d"); if (!ctx) throw Error("Không thể xử lý ảnh");
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      let data = canvas.toDataURL("image/webp", .8);
-      for (const quality of [.65,.5,.35,.2]) { if (data.length <= 240000) break; data = canvas.toDataURL("image/webp", quality); }
-      if (data.length > 240000) throw Error("Ảnh vẫn quá lớn sau khi nén. Hãy chọn ảnh khác có dung lượng nhỏ hơn.");
-      if (draft.value === current) { current.imageData = data; imageName.value = file.name; }
+      const encode = (quality: number) => new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("Không thể mã hóa ảnh")), "image/webp", quality));
+      let blob = await encode(.8);
+      for (const quality of [.65,.5,.35,.2]) { if (blob.size <= 240000) break; blob = await encode(quality); }
+      if (blob.size > 5 * 1024 * 1024) throw Error("Ảnh vẫn quá lớn sau khi nén. Hãy chọn ảnh khác.");
+      if (draft.value === current) { if (current.imagePreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(current.imagePreviewUrl); current.imagePreviewUrl = URL.createObjectURL(blob); pendingImageFile.value = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' }); clearImageRequested.value = false; imageName.value = file.name; }
     } finally { bitmap.close(); }
   } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
 }
-function clearImage() { if (draft.value) draft.value.imageData = undefined; imageName.value = ""; }
+function clearImage() { if (draft.value?.imagePreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.value.imagePreviewUrl); if (draft.value) draft.value.imagePreviewUrl = undefined; pendingImageFile.value = null; clearImageRequested.value = true; imageName.value = ""; }
 const error = ref("");
 const loading = ref(false);
 
@@ -249,10 +228,14 @@ function getProductImageSrc(p: {
   category: string;
   artType?: string;
   name?: string;
-  imageData?: string;
+  imagePreviewUrl?: string;
+  imagePath?: string | null;
 }): string {
-  if (p.imageData) return p.imageData;
-  return IMAGE_MAP[p.category] || colaBottleImg;
+  if (p.imagePreviewUrl?.startsWith('blob:')) return p.imagePreviewUrl;
+  if (!p.imagePath) return '';
+  const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api').replace(/\/+$/, '');
+  const origin = apiBase.replace(/\/api$/i, '');
+  return /^https?:\/\//i.test(p.imagePath) ? p.imagePath : origin + '/' + p.imagePath.replace(/^\/+/, '');
 }
 
 async function save() {
@@ -269,12 +252,21 @@ async function save() {
   loading.value = true;
   error.value = "";
   try {
-    await catalog.save(editingId.value === null ? {...payload,id:"",sku:""} : payload, editingId.value === null ? "create" : "update");
+    await catalog.save(editingId.value === null ? {...payload,id:"",sku:""} : payload, editingId.value === null ? "create" : "update", pendingImageFile.value, clearImageRequested.value);
     const savedName = payload.name;
     resetPanel();
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
   } catch (e) {
-    error.value = e instanceof Error ? `Lưu sản phẩm thất bại: ${e.message}` : "Lưu sản phẩm không thành công. Vui lòng thử lại.";
+    const savedProductId = (e as Error & { savedProductId?: string })?.savedProductId;
+    if (savedProductId && draft.value) {
+      const wasNewProduct = editingId.value === null;
+      editingId.value = savedProductId;
+      draft.value.id = savedProductId;
+      draft.value.sku = savedProductId;
+      error.value = wasNewProduct ? `Đã tạo sản phẩm ${savedProductId}, nhưng tải ảnh chưa thành công. Hãy lưu lại để thử lần nữa. (${e instanceof Error ? e.message : "Lỗi không xác định"})` : `Đã lưu sản phẩm ${savedProductId}, nhưng tải ảnh chưa thành công. Hãy lưu lại để thử lần nữa. (${e instanceof Error ? e.message : "Lỗi không xác định"})`;
+    } else {
+      error.value = e instanceof Error ? `Lưu sản phẩm thất bại: ${e.message}` : "Lưu sản phẩm không thành công. Vui lòng thử lại.";
+    }
   } finally {
     loading.value = false;
   }
@@ -317,6 +309,8 @@ function edit(p?: AdminProduct) {
   if (loading.value) return;
   error.value = "";
   imageName.value = "";
+  pendingImageFile.value = null;
+  clearImageRequested.value = false;
   editingId.value = p?.id ?? null;
   draft.value = p
     ? { ...p, sku: p.id, selling: p.active }
@@ -366,7 +360,10 @@ function openFormMode() {
 function resetPanel() {
   rightPanelOpen.value = false;
   rightPanelMode.value = "detail";
+  if (draft.value?.imagePreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.value.imagePreviewUrl);
   draft.value = null;
+  pendingImageFile.value = null;
+  clearImageRequested.value = false;
   editingId.value = null;
   rightPanelProduct.value = null;
 }
@@ -1131,8 +1128,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 <img
                   width="72"
                   height="72"
-                  :src="draft.imageData || (draft.category ? getProductImageSrc(draft) : undefined)"
-                  v-if="draft.imageData || draft.category"
+                  :src="draft.imagePreviewUrl || getProductImageSrc(draft)"
+                  v-if="draft.imagePreviewUrl || draft.imagePath"
                   :alt="draft.name"
                 />
               </div>
@@ -1147,7 +1144,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 "
               >
                 <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="chooseImage" />
-                <span class="text-dim fs-2xs">{{ imageBusy ? "Đang xử lý ảnh…" : imageName || (draft.imageData ? "Đã có ảnh sản phẩm" : "Chưa chọn file ảnh mới") }}</span>
+                <span class="text-dim fs-2xs">{{ imageBusy ? "Đang xử lý ảnh…" : imageName || (draft.imagePreviewUrl ? "Đã có ảnh sản phẩm" : "Chưa chọn file ảnh mới") }}</span>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap">
                   <button
                     type="button"
