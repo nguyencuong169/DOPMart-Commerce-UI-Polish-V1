@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";
+import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 import { MapPin, Banknote, Ticket, ArrowLeft, Check, Clock3, Copy, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
@@ -28,6 +29,7 @@ const remaining=computed(()=>Math.max(0,new Date(group.value?.expiresAt||0).getT
 const remainingLabel=computed(()=>{const seconds=Math.ceil(remaining.value/1000);return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");});
 const isOpen=computed(()=>group.value?.status==="OPEN"&&remaining.value>0);
 const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
+const synchronized=ref(false);
 const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value);
 const readyCount=computed(()=>group.value?.members?.filter(m=>m.readyAt).length||0);
 const readyConfirm=ref(false);
@@ -73,7 +75,7 @@ function startStream(){
     retryDelay=Math.min(retryDelay*2,15000);
   });
 }
-const synchronized=ref(false);
+
 function acceptSnapshot(next:Group){
   if(disposed||next.inviteCode!==code.value)return;
   if(!group.value||next.id!==group.value.id||(next.revision??0)>=(group.value.revision??0)){group.value=next;rememberGroup(next);}
@@ -215,14 +217,9 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 </script>
 
 <template>
-  <main class="commerce-view active purchase-page group-order-page">
+  <main class="commerce-view active purchase-page cart25 group-order-page">
     <div class="container">
-      <header class="group-order-heading">
-        <div class="group-heading-nav"><RouterLink to="/products" class="purchase-text-link" @click="isOpen&&group?.isMember&&setShoppingMode('group')"><ArrowLeft :size="17"/> Tiếp tục mua sắm</RouterLink><RouterLink v-if="groupHistory.some(g=>g.isOwner&&g.status==='ORDERED')" to="/group-orders" class="purchase-text-link">Lịch sử đơn nhóm</RouterLink></div>
-        <span class="group-order-kicker"><UsersRound :size="16"/> DOP MART · ĐẶT NHÓM</span>
-        <h1>{{ group?.name || "Đơn hàng nhóm" }}</h1>
-        <p>{{ group?.status==='LOCKED' ? (group.isOwner ? "Nhóm đã khóa. Hoàn tất thông tin giao hàng để đặt đơn." : "Nhóm đã khóa. Đang chờ chủ nhóm đặt hàng.") : group?.status==='ORDERED' ? "Theo dõi đơn hàng chung của nhóm." : "Chọn món của bạn. Chủ nhóm khóa và đặt hàng chung." }}</p>
-      </header>
+      <CommercePageHeading kicker="DOP MART · ĐẶT NHÓM" :title="group?.name || 'Giỏ hàng nhóm'" :description='group?.status===&apos;LOCKED&apos; ? (group.isOwner ? "Nhóm đã khóa. Hoàn tất thông tin giao hàng để đặt đơn." : "Nhóm đã khóa. Đang chờ chủ nhóm đặt hàng.") : group?.status===&apos;ORDERED&apos; ? "Theo dõi đơn hàng chung của nhóm." : "Chọn món của bạn. Chủ nhóm khóa và đặt hàng chung."'><template #action><div class="group-heading-nav"><RouterLink to="/products" class="purchase-text-link" @click="isOpen&&group?.isMember&&setShoppingMode('group')"><ArrowLeft :size="17"/> Tiếp tục mua sắm</RouterLink><RouterLink v-if="groupHistory.some(g=>g.isOwner&&g.status==='ORDERED')" to="/group-orders" class="purchase-text-link">Lịch sử đơn nhóm</RouterLink></div></template></CommercePageHeading>
       <section v-if="loading" class="purchase-panel group-order-panel" role="status" aria-busy="true">Đang tải thông tin nhóm…</section>
       <section v-else-if="failure&&!group" class="purchase-panel group-order-panel" role="alert">{{ failure }} <button class="purchase-btn purchase-btn-outline" @click="loadGroup()">Thử lại</button></section>
       <template v-else-if="group">
@@ -362,4 +359,5 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 .group-fulfillment{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:16px 0}.group-fulfillment li{display:grid;justify-items:center;text-align:center;gap:6px;font-size:12px;color:var(--commerce-muted);border-top:3px solid var(--commerce-line);padding-top:8px}.group-fulfillment li[data-done=true]{border-color:var(--commerce-success);color:var(--commerce-success)}.group-fulfillment li[aria-current=step]{font-weight:750}.group-fulfillment li span{font-variant-numeric:tabular-nums}.group-payment-summary h3{margin:0 0 10px;font-size:16px}
 .group-phase4-steps{grid-template-columns:repeat(3,minmax(0,1fr))}.group-phase4-steps li{padding:0;display:grid;place-items:center;min-height:44px}.group-phase4-steps button{width:100%;min-height:44px;border:0;background:none;color:inherit;font:inherit;cursor:pointer}.group-phase4-steps button:disabled{cursor:default}.group-order-page .purchase-summary .group-submit{width:100%;margin-block:12px}.group-order-page .checkout25-heading>div{flex:1;min-width:0}
 .group-heading-nav,.group-context-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.group-heading-nav{justify-content:space-between}.group-context-tools{font-size:12px;margin:0 0 8px;color:var(--group-muted)}.group-context-tools button{min-height:44px;background:none;border:0}.group-context-tools button:last-child{margin-left:auto}.group-order-page .group-order-status{padding:12px 16px;margin-bottom:4px}.group-order-page .group-own-member{border:0;background:var(--commerce-paper);padding:8px 0}.group-order-page .group-order-photo{width:52px;height:52px;flex-basis:52px}.group-order-page .group-invite-toggle{min-height:36px}.group-confirm-dialog{width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;box-sizing:border-box;border:1px solid var(--commerce-line);border-radius:18px;padding:24px;background:var(--commerce-paper);color:var(--commerce-ink);margin:auto}.group-confirm-dialog::backdrop{background:rgba(0,0,0,.48)}.group-confirm-dialog h2{margin:12px 0 8px}.group-confirm-dialog p{font-size:14px;line-height:1.55}.group-confirm-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--commerce-action-soft);color:var(--commerce-action)}.group-confirm-summary{display:flex;justify-content:space-between;gap:12px;padding:12px;background:var(--commerce-neutral);border-radius:10px;margin:16px 0}.group-confirm-dialog .group-order-actions{display:flex;gap:8px;flex-wrap:wrap}.group-confirm-dialog .group-order-actions button{flex:1;min-width:120px}.group-confirm-dialog[open]{animation:group-dialog-in .16s ease-out}@keyframes group-dialog-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.group-confirm-dialog[open]{animation:none}}
+.group-order-page .group-order-status{background:var(--commerce-paper)!important;border-color:var(--commerce-line);padding:12px 16px}.group-order-page .group-order-panel{margin-bottom:12px}.group-order-page .group-context-tools{margin:0;gap:8px 12px}.group-order-page .group-own-cart{border-color:var(--commerce-line);border-inline-start:3px solid var(--commerce-action)}.group-order-page .group-own-heading{margin-bottom:4px}.group-order-page .group-phase4-steps{margin-bottom:12px}.group-order-page .group-order-state{padding:4px 8px}.group-order-page .group-order-status p{margin-top:4px}.group-order-page .group-heading-nav{justify-content:flex-end}.group-order-page .group-order-line{padding-block:8px}
 </style>
