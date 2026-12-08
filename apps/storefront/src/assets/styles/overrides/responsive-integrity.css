@@ -196,3 +196,9 @@
 
 .commerce-product-card .commerce-stock-ribbon:hover{background:var(--commerce-action-hover);color:var(--commerce-paper)}
 .commerce-product-card .commerce-stock-ribbon:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+
+/* Cart and account share the merchandise content rail; checkout remains compact. */
+.storefront-layout .storefront-content :is(#cart-view,#account-view).purchase-page > .container {
+ box-sizing:border-box;width:100%;max-width:var(--commerce-content-max);max-inline-size:var(--commerce-content-max);
+ margin-inline:auto;padding-inline:var(--commerce-content-gutter);
+}
