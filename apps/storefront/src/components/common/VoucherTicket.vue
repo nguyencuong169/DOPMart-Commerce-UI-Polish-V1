@@ -1,0 +1,21 @@
+<script setup lang="ts">
+import {Ticket,Truck,Percent,Check} from '@lucide/vue';
+defineProps<{code:string;title:string;valueLabel:string;kind:string;condition:string;note?:string;selected?:boolean;unavailable?:boolean;disabled?:boolean;action:string}>();
+const emit=defineEmits<{action:[]}>();
+</script>
+<template><article class="checkout-coupon" :class="{selected,unavailable}"><div class="coupon-stub"><Truck v-if="kind==='shipping'" :size="20"/><Percent v-else-if="kind==='percent'" :size="20"/><Ticket v-else :size="20"/><strong>{{valueLabel}}</strong><small>{{kind==='shipping'?'PHÍ SHIP':'GIẢM GIÁ'}}</small></div><div class="coupon-body"><strong class="coupon-title">{{title}}</strong><span class="coupon-code">{{code}}</span><small>{{condition}}</small><div class="coupon-footer"><small v-if="note" :class="{'coupon-applied':selected}"><Check v-if="selected" :size="13"/>{{note}}</small><button type="button" class="coupon-action" :disabled="disabled" @click="emit('action')">{{action}}</button></div></div></article></template>
+<style scoped>
+.checkout-coupon{--coupon-accent:var(--commerce-action);--coupon-fill:color-mix(in srgb,var(--primary) 9%,var(--commerce-paper));display:grid;grid-template-columns:88px minmax(0,1fr);position:relative;min-width:0;min-height:116px;border:1px solid color-mix(in srgb,var(--coupon-accent) 35%,var(--commerce-line));border-radius:9px;background:var(--commerce-paper);overflow:hidden;box-sizing:border-box}
+.coupon-stub{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:10px 9px;background:var(--coupon-fill);color:var(--coupon-accent);border-right:1px dashed color-mix(in srgb,var(--coupon-accent) 45%,var(--commerce-line));text-align:center}
+.coupon-stub::before{content:"";position:absolute;left:-4px;top:0;bottom:0;width:8px;background:radial-gradient(circle at center,var(--commerce-paper) 3px,transparent 3.5px) center top/8px 12px repeat-y;pointer-events:none}
+.coupon-stub::after,.coupon-body::after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:var(--commerce-paper);border:1px solid var(--commerce-line);pointer-events:none;z-index:1}
+.coupon-stub::after{right:-7px;top:-7px}.coupon-body::after{left:-7px;bottom:-7px}
+.coupon-stub strong{font-size:16px;line-height:1.2;overflow-wrap:anywhere}.coupon-stub small{font-size:9px;font-weight:750;letter-spacing:.04em}
+.coupon-body{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+.coupon-title{font-size:13px;line-height:1.35;color:var(--commerce-ink)}.coupon-code{font-size:10px;font-weight:750;letter-spacing:.04em;color:var(--coupon-accent);border:1px dashed currentColor;border-radius:4px;padding:2px 5px}
+.coupon-body small{font-size:11px;color:var(--commerce-muted);line-height:1.35}.coupon-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;width:100%;margin-top:auto}.coupon-footer .coupon-applied{display:flex;align-items:center;gap:3px;color:var(--commerce-success)}
+.coupon-action{margin-left:auto;min-height:32px;padding:5px 10px;border:1px solid var(--primary);border-radius:7px;background:var(--primary);color:white;font:inherit;font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap}.coupon-action:hover:not(:disabled){background:var(--primary-hover)}.coupon-action:focus-visible,.voucher-picker-toggle:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+.checkout-coupon.selected{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}.selected .coupon-action{background:var(--commerce-paper);color:var(--commerce-action)}
+.checkout-coupon.unavailable{--coupon-accent:var(--commerce-muted);--coupon-fill:var(--commerce-neutral);border-color:var(--commerce-line)}.coupon-action:disabled{background:var(--commerce-neutral);border-color:var(--commerce-line);color:var(--commerce-muted);cursor:not-allowed;opacity:1}
+
+</style>
