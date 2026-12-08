@@ -19,7 +19,7 @@ import PosStockInModal from "../components/common/PosStockInModal.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { ProductSkuItem } from "../types/admin";
 function resolveAdminProductImage(imagePath?: string | null): string {
-  if (!imagePath || !imagePath.startsWith("uploads/products/") || imagePath.includes("\\\\") || imagePath.split("/").includes("..")) return "";
+  if (!imagePath || !imagePath.startsWith("uploads/products/") || imagePath.includes("\\") || imagePath.split("/").includes("..")) return "";
   const base = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api").replace(/\\/+$/, "");
   const origin = base.replace(/\\/api$/i, "");
   return origin + "/" + imagePath;
