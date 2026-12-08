@@ -917,6 +917,19 @@ export class CommerceController {
     invalidateGroup(id);
     return this.groupView(id,customerId);
   }
+  @Post("group-orders/:id/cancel") async cancelGroupOrder(@Headers("authorization") h:string,@Param("id") id:string){
+    const customerId=await this.customer(h);
+    await this.groupMutation(async tx=>{
+      const group=await tx.groupOrder.findUnique({where:{id}});
+      if(!group)throw new NotFoundException();
+      if(group.ownerId!==customerId)throw new UnauthorizedException();
+      if(group.status==="CANCELLED")return;
+      if(!["OPEN","LOCKED"].includes(group.status)||group.orderId||activeGroupCheckouts.has(id))throw new ConflictException("Group cannot be cancelled");
+      await tx.groupOrder.update({where:{id},data:{status:"CANCELLED",closedAt:new Date(),revision:{increment:1}}});
+    });
+    invalidateGroup(id);
+    return this.groupView(id,customerId);
+  }
   @Post("group-orders/:id/extend") async extendGroupOrder(
     @Headers("authorization") h:string,@Param("id") id:string,@Body() b:any,
   ){
