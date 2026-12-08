@@ -293,7 +293,7 @@ onUnmounted(() => {
       <CommercePageHeading
         kicker="DOP MART · ĐƠN HÀNG"
         title="Đơn hàng của tôi"
-        description="Theo dõi tiến độ, xem chi tiết và mua lại món quen thuộc."
+        description="Theo dõi đơn hàng và mua lại món quen."
       >
         <template #action
           ><RouterLink to="/products" class="purchase-btn purchase-btn-primary"
@@ -304,6 +304,7 @@ onUnmounted(() => {
         v-if="justCreated"
         class="purchase-panel order210-confirmation commerce226-confirmation"
         aria-label="Xác nhận đơn hàng"
+        role="status"
       >
         <div class="commerce226-confirm-icon">
           <CheckCircle2 :size="32" aria-hidden="true" />
@@ -385,6 +386,7 @@ onUnmounted(() => {
                 v-if="remote"
                 class="purchase-text-link"
                 :disabled="ordersLoading"
+                :aria-busy="ordersLoading"
                 @click="refreshOrders"
               >
                 <RefreshCw :size="16" /> Làm mới trạng thái
@@ -542,7 +544,7 @@ onUnmounted(() => {
                     :aria-expanded="expanded === o.id"
                     @click="expanded = expanded === o.id ? '' : o.id"
                   >
-                    Chi tiết <ChevronDown :size="16" /></button
+                    {{ expanded === o.id ? "Thu gọn" : "Chi tiết" }} <ChevronDown :size="16" :class="{'phase5-chevron-open':expanded===o.id}" /></button
                   ><button
                     class="purchase-btn purchase-btn-primary"
                     type="button"
@@ -730,4 +732,13 @@ onUnmounted(() => {
 
 <style scoped>
 .customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:999px;background:var(--commerce-status-info-bg);color:var(--commerce-status-info);font-size:11px;font-weight:750;overflow-wrap:anywhere}
+
+.customer26-content,.customer26-order-head>div,.customer26-order-product>div,.commerce226-confirm-copy,.customer26-search{min-width:0}
+.customer216-order-code h2,.customer26-order-product strong,.customer26-detail-line span,.commerce226-confirm-code strong{overflow-wrap:anywhere}
+.customer26-order-head,.customer26-order-footer,.customer26-order-actions,.customer26-search-row,.customer216-rebuy-total{flex-wrap:wrap}
+.customer26-search-row .customer26-search{flex:1 1 180px}
+.customer26-search input{min-width:0}
+.phase5-chevron-open{transform:rotate(180deg)}
+.customer216-copy:focus-visible,.customer26-filters button:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+@media(max-width:767px){.customer26-filters button,.customer216-copy,.customer216-clear{min-height:44px;min-width:44px}.customer26-order-actions{width:100%}.customer26-order-actions .purchase-btn{flex:1 1 120px}.customer216-rebuy-total .purchase-btn{flex:1 1 180px}.commerce226-confirm-total{min-width:0}}
 </style>
