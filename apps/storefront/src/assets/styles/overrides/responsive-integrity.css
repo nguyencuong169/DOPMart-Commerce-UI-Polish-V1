@@ -221,3 +221,18 @@
 @media(prefers-reduced-motion:reduce){
  .storefront-layout :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta,.checkout-input,.checkout-select,.login-input){transition:none}
 }
+
+/* Shared feedback surfaces; quick purchase is teleported outside the layout. */
+.commerce29-state .commerce29-state-copy{min-inline-size:0;overflow-wrap:anywhere}
+.commerce29-state .commerce29-state-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-2);max-inline-size:100%}
+.commerce29-state .commerce29-state-actions > *{max-inline-size:100%;white-space:normal}
+.commerce219-quick :is(.commerce219-close,.commerce219-action):focus-visible,
+.commerce27-toast :is(button,a):focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+.commerce219-quick .commerce219-action{min-block-size:var(--commerce-touch);border-radius:var(--commerce-control-radius);white-space:normal}
+.commerce219-quick .commerce219-close,.commerce27-toast button{min-inline-size:var(--commerce-touch);min-block-size:var(--commerce-touch);flex-shrink:0}
+.commerce219-quick .commerce219-action:disabled{background:var(--commerce-disabled-bg);color:var(--commerce-disabled-ink);border-color:var(--commerce-line);cursor:not-allowed;opacity:1}
+.commerce27-toast .commerce27-toast-content{min-inline-size:0;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){
+ .commerce27-card-skeleton .commerce27-placeholder{animation:none}
+ .commerce219-quick,.commerce27-toast{animation:none;transition:none}
+}
