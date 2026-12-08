@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopSelect from "../components/common/DopSelect.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import * as customer from "../services/customer";
@@ -775,15 +776,7 @@ onMounted(() => {
                   v-model="search"
                   aria-label="Tìm sản phẩm yêu thích"
                   placeholder="Tìm món yêu thích..." /></label
-              ><select
-                v-model="sort"
-                class="checkout-input"
-                aria-label="Sắp xếp yêu thích"
-              >
-                <option value="saved">Lưu gần nhất</option>
-                <option value="price-asc">Giá thấp đến cao</option>
-                <option value="price-desc">Giá cao đến thấp</option>
-              </select>
+              ><DopSelect class="customer-sort-select" label="Sắp xếp yêu thích" :show-label="false" :model-value="sort" :options="[{value:'saved',label:'Lưu gần nhất'},{value:'price-asc',label:'Giá thấp đến cao'},{value:'price-desc',label:'Giá cao đến thấp'}]" @change="sort=String($event)"/>
             </div>
             <div
               v-if="initialLoading"
@@ -1244,4 +1237,5 @@ onMounted(() => {
 .customer26-search-row input{min-width:0}
 .customer26-filters button:focus-visible,.customer26-recent:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
 @media(max-width:767px){.customer26-search-row{flex-wrap:wrap}.customer26-filters button,.customer26-address-actions button{min-height:44px}.customer212-selection .purchase-btn{flex:1 1 180px}.customer26-recent{grid-template-columns:auto minmax(0,1fr);gap:8px}.customer26-recent>.customer26-status{justify-self:start}}
+.customer-sort-select{width:auto;min-width:136px;max-width:100%}
 </style>

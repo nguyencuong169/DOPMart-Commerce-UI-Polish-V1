@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopSelect from "../components/common/DopSelect.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import { shoppingReturn } from "../stores/shoppingJourney";
@@ -371,14 +372,7 @@ onUnmounted(() => {
                   @click="search = ''"
                 >
                   <X :size="17" /></button></label
-              ><select
-                v-model="sort"
-                class="checkout-input"
-                aria-label="Sắp xếp đơn hàng"
-              >
-                <option value="new">Mới nhất</option>
-                <option value="old">Cũ nhất</option>
-              </select>
+              ><DopSelect class="customer-sort-select" label="Sắp xếp đơn hàng" :show-label="false" :model-value="sort" :options="[{value:'new',label:'Mới nhất'},{value:'old',label:'Cũ nhất'}]" @change="sort=String($event)"/>
             </div>
             <div class="customer212-order-filter-bottom">
               <p class="customer26-muted" aria-live="polite">
@@ -743,4 +737,5 @@ onUnmounted(() => {
 .phase5-chevron-open{transform:rotate(180deg)}
 .customer216-copy:focus-visible,.customer26-filters button:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
 @media(max-width:767px){.customer26-filters button,.customer216-copy,.customer216-clear{min-height:44px;min-width:44px}.customer26-order-actions{width:100%}.customer26-order-actions .purchase-btn{flex:1 1 120px}.customer216-rebuy-total .purchase-btn{flex:1 1 180px}.commerce226-confirm-total{min-width:0}}
+.customer-sort-select{width:auto;min-width:136px;max-width:100%}
 </style>

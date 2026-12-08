@@ -3,7 +3,7 @@ import DopSelect from "../components/common/DopSelect.vue";
 import { activeGroup } from '../stores/groupShopping';
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
-import { computed, ref, useId, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import {
   ChevronLeft,
@@ -150,7 +150,7 @@ const reviewRequired = computed(() =>
   selected.value.some((i) => quantityNeedsReview(i.id, i.stock)),
 );
 const budget = ref(0);
-const budgetId = useId();
+
 const cartSuggestions = computed(() =>
   recommendations(
     products.filter((p) => !budget.value || p.price <= budget.value),
@@ -711,18 +711,8 @@ async function removeSelected() {
           </div>
           <div class="commerce224-tools">
           <div class="commerce224-budget">
-            <label :for="budgetId">Ngân sách mỗi món</label>
-            <select
-              :id="budgetId"
-              v-model.number="budget"
-              :disabled="busy"
-              @change="chosen = []"
-            >
-              <option :value="0">Mọi mức giá</option>
-              <option :value="15000">Đến 15.000đ</option>
-              <option :value="30000">Đến 30.000đ</option>
-              <option :value="50000">Đến 50.000đ</option>
-            </select>
+            
+            <DopSelect label="Ngân sách mỗi món" :model-value="budget" :options="[{value:0,label:'Mọi mức giá'},{value:15000,label:'Đến 15.000đ'},{value:30000,label:'Đến 30.000đ'},{value:50000,label:'Đến 50.000đ'}]" :disabled="busy" @change="budget=Number($event);chosen=[]"/>
           </div>
         <div v-if="canScrollBack || canScrollForward" class="commerce224-nav">
           <button type="button" aria-label="Xem món trước" :disabled="!canScrollBack" @click="scrollSuggestions(-1)"><ChevronLeft :size="18" aria-hidden="true"/></button>
