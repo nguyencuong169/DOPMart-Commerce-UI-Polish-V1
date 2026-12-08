@@ -1,6 +1,6 @@
 # Product image storage
 
-Product images are stored on the API host. The database stores only `Product.imagePath` for migrated/new images. `Product.imageData` remains temporarily as a read-only compatibility fallback for any legacy image that could not be migrated.
+Product images are stored as files on the API host. The database's `Product.imagePath` is the only image field used by the running application. Admin uploads use multipart file transfer; storefront and admin render the API path. Product image Base64 is never accepted, returned, or used as a display fallback.
 
 ## Runtime configuration
 
@@ -11,21 +11,31 @@ Product images are stored on the API host. The database stores only `Product.ima
 
 The stored path is relative to the API host, e.g. `/uploads/products/<32-char-sha256-prefix>/<uuid>.webp`. Admin and storefront resolve this path against `VITE_API_BASE_URL`'s API origin.
 
-## Database and legacy image migration
+## One-time setup / legacy data cutover
 
-1. Deploy the schema migration that adds `Product.imagePath`.
-2. Deploy the API and admin/storefront code.
-3. Set `PRODUCT_IMAGES_ROOT` to the persistent directory and ensure the API process can write to it.
-4. Run `npm run db:images:backfill -w @dopmart/api` once against the intended database and persistent volume.
-5. Review the printed scanned/migrated/skipped totals. Skipped legacy Base64 values remain in `imageData` and continue to display through the compatibility fallback; investigate them before removing that column.
-6. Back up the database and image volume together.
+Run this from the repository root against the target database and the persistent image volume:
 
-The backfill is safe to retry: it selects only rows with `imageData` and no `imagePath`, and uses a conditional update so it will not overwrite an image changed while the file is being copied.
+```bash
+npm run db:images:setup
+```
+
+This runs, in order:
+
+1. `prisma migrate deploy` to add `Product.imagePath`.
+2. `prisma generate` to refresh the API Prisma client.
+3. `db:images:backfill` to move all existing valid product Base64 images into files and update `imagePath`.
+
+The backfill is safe to retry. It uses conditional updates so concurrent image replacements are not overwritten. It clears legacy payloads for products already mapped to files and for Combo records (Combo images are derived from component products). **The command exits with an error if any invalid, skipped, or remaining legacy image payload is found. Do not consider deployment complete until it exits successfully and reports `remainingLegacyImages: 0`.**
+
+The Prisma `imageData` column is retained temporarily only as a migration source for this cutover; it is not part of the runtime image contract and API responses recursively omit it. After a successful backfill has been verified in the production database, a follow-up schema migration can safely drop that legacy column.
+
+Back up the database and image volume together. Configure `PRODUCT_IMAGES_ROOT` identically for every API instance sharing the same database.
 
 ## API contract
 
 - `POST /api/admin/products/:id/images` (staff manager roles; multipart field `file`): upload or replace the product image.
 - `DELETE /api/admin/products/:id/images` (staff manager roles): remove the custom image and return to category artwork.
 - JPEG, PNG and WebP signatures are validated; maximum upload size is 5 MB.
-- Product metadata endpoints do not accept new Base64 image writes.
+- Product metadata endpoints reject legacy `imageData` writes.
+- API responses never expose the legacy Base64 field.
 - Combo images are composed from the current images of their component products; Combo has no independent image path.
