@@ -11,12 +11,6 @@ export function resolveProductImageUrl(imagePath?: string | null): string {
 }
 
 export const NO_PRODUCT_ARTWORK = '';
-export function makeProductSvgDataUrl(_artType: string): string { return ''; }
 export function getProductArtwork(product?: Pick<Product, 'imagePath'> | null): string {
   return resolveProductImageUrl(product?.imagePath);
 }
-export function compactProductArtwork(source: string): string { return source; }
-export function getProductThumbnail(product?: Pick<Product, 'imagePath'> | null): string {
-  return getProductArtwork(product);
-}
-export function makeProductThumbnailUrl(_artType: string): string { return ''; }
