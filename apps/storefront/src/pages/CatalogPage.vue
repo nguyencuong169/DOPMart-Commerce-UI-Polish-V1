@@ -228,7 +228,15 @@ function count(id: string) {
 .catalog-controls-row .catalog-sort-wrap{display:grid;min-width:0;width:100%;align-items:stretch;white-space:normal}
 .catalog-controls-row .catalog-sort-wrap :deep(.dop-select-label){display:block}
 @media(min-width:768px){
-#catalog-view .catalog-controls-row{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,1fr);align-items:end;gap:10px;width:100%;min-width:0}
+#catalog-view .catalog-toolbar-surface{display:flex!important;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+#catalog-view .catalog-heading-group{flex:1 1 180px;min-width:0}
+#catalog-view .catalog-controls-row{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,1fr);align-items:end;gap:8px;width:min(100%,600px);max-width:100%;min-width:0;flex:0 1 600px;margin-left:auto}
+#catalog-view .catalog-controls-row :deep(.dop-select){display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+#catalog-view .catalog-controls-row :deep(.dop-select-label){display:block;white-space:nowrap}
+#catalog-view .catalog-controls-row :deep(.dop-select-trigger){min-height:44px}
+#catalog-view .catalog213-filter-slot,#catalog-view .commerce28-match-note{flex:0 0 100%}
+#catalog-view .catalog-mobile-pills{display:none}
+@media(min-width:768px) and (max-width:1100px){#catalog-view .catalog-controls-row{flex-basis: min(100%,560px);width:min(100%,560px)}}
 #catalog-view .catalog-extra-filters{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:10px;width:100%;min-width:0}
 #catalog-view .catalog-extra-filters :deep(.dop-select){width:100%;min-width:0;max-width:none}
 #catalog-view .catalog-extra-filters :deep(.catalog-mobile-quick),#catalog-view .catalog-filter-toggle,#catalog-view .commerce225-filter-done{display:none!important}
