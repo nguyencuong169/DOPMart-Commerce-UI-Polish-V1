@@ -437,13 +437,13 @@ void loadCombos();
                     ? "Số lượng trong giỏ vượt tồn kho. Vui lòng kiểm tra lại."
                     : "Bạn đã đạt số lượng có thể thêm vào giỏ."
               }}
-              <RouterLink v-if="inCart" to="/cart">Xem giỏ hàng</RouterLink>
+              <RouterLink v-if="inCart && shoppingMode==='personal'" to="/cart">Xem giỏ hàng</RouterLink>
             </p>
             <div v-if="plan.canAdd" class="pdp25-subtotal" aria-live="polite">
               <span>Tạm tính · {{ plan.addQuantity }} sản phẩm</span
               ><strong>{{ formatMoney(plan.addSubtotal) }}</strong>
             </div>
-            <p v-if="inCart && plan.canBuy" class="pdp211-buy-note">
+            <p v-if="inCart && plan.canBuy && shoppingMode==='personal'" class="pdp211-buy-note">
               Mua ngay sẽ thanh toán {{ plan.checkoutQuantity }} sản phẩm này ·
               {{ formatMoney(plan.checkoutSubtotal) }} (chưa gồm giao hàng).
             </p>
@@ -489,7 +489,7 @@ void loadCombos();
               <button
                 type="button"
                 class="purchase-btn purchase-btn-primary"
-                :disabled="busy || !plan.canBuy"
+                :disabled="busy || !plan.canBuy || shoppingMode==='group'"
                 :aria-busy="pendingAction === 'buy' || undefined"
                 @click="addProduct(true)"
               >
