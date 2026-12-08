@@ -19,12 +19,16 @@ export function resolveComboComposition(products: readonly Product[], definition
   const byId = new Map(products.map(p => [p.id, p]));
   for (const product of products) {
     if (product.category !== 'combo') continue;
-    const matches = definitions.filter(c => c.isActive !== false && c.comboPrice === product.price &&
+    // The catalog SKU price can differ from Combo.comboPrice (e.g. a
+    // promotion/price snapshot). Match the offer by stable ID or unique name;
+    // requiring price equality prevents itemsResolved from being applied.
+    const matches = definitions.filter(c => c.isActive !== false &&
       (c.id === product.id || c.name.trim() === product.name.trim()));
     if (!product.comboItems && matches.length !== 1) continue;
     const definition = matches[0];
     // Ambiguous name matches across actual SKUs must not imply shared contents.
-    if (!product.comboItems && definition.id !== product.id && products.filter(p => p.category === 'combo' && p.name.trim() === product.name.trim() && p.price === product.price).length !== 1) continue;
+    if (!product.comboItems && definition.id !== product.id &&
+      products.filter(p => p.category === 'combo' && p.name.trim() === product.name.trim()).length !== 1) continue;
     const items = product.comboItems ?? definition?.items ?? [];
     if (items.length < 2 || new Set(items.map(item=>item.productId)).size !== items.length ||
       items.some(item=>!Number.isSafeInteger(item.qty)||item.qty<=0)) continue;

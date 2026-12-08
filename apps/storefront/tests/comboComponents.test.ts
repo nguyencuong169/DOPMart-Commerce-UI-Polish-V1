@@ -11,9 +11,12 @@ describe('V2.23 catalog-backed combo artwork',()=>{
     expect(map.get(sku.id)).toEqual(items);
     expect(map.has(definition.id)).toBe(false);
   });
+  it('matches a unique combo name even when the catalog SKU price snapshot differs',()=>{
+    const map=resolveComboComponents(PRODUCTS,[{...definition,comboPrice:sku.price+1000}]);
+    expect(map.get(sku.id)).toEqual(items);
+  });
   it('does not introduce unmatched or ambiguous combo offers',()=>{
     expect(resolveComboComponents(PRODUCTS,[{...definition,name:'Other combo'}]).size).toBe(0);
-    expect(resolveComboComponents(PRODUCTS,[{...definition,comboPrice:sku.price+1000}]).size).toBe(0);
     expect(resolveComboComponents(PRODUCTS,[definition,{...definition,id:'duplicate'}]).size).toBe(0);
     expect(resolveComboComponents(PRODUCTS,[{...definition,isActive:false}]).size).toBe(0);
     expect(resolveComboComponents(PRODUCTS,[{...definition,items:[definition.items[0]!,{productId:'unknown',qty:1}]}]).size).toBe(0);
@@ -47,14 +50,14 @@ it('keeps current API image paths on combo component products',()=>{
  expect(resolved.get(offer.id)?.[0]?.product.imagePath).toBe(path);
 });
 
-it('uses both current image paths from resolved combo components when catalog cache is stale',()=>{
+it('uses both current API image paths when catalog cache and price snapshot are stale',()=>{
  const first=items[0]!,second=items[1]!;
  const staleProducts=PRODUCTS.map(p=>p.id===first.id?{...p,imagePath:null}:p.id===second.id?{...p,imagePath:null}:p);
  const firstPath='/uploads/products/redbull/current.webp';
  const secondPath='/uploads/products/coca/current.webp';
  const offer={...sku,id:'combo:resolved-images',name:'Resolved image combo',comboItems:[{productId:first.id,qty:1},{productId:second.id,qty:1}]};
  const resolved=resolveComboComposition([...staleProducts,offer],[{
-   id:'resolved-images',name:offer.name,comboPrice:offer.price,
+   id:'resolved-images',name:offer.name,comboPrice:offer.price+1000,
    items:[{productId:first.id,qty:1},{productId:second.id,qty:1}],
    itemsResolved:[
      {productId:first.id,name:first.name,imagePath:firstPath},
