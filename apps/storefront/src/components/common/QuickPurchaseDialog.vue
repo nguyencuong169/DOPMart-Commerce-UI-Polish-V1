@@ -10,13 +10,11 @@ import { busy as customerBusy } from '../../services/customer';
 import { purchasePlan } from '../../utils/productPurchase';
 import { formatMoney } from '../../utils/formatMoney';
 import CatalogProductArtwork from './CatalogProductArtwork.vue';
-import { comboComponents } from '../../stores/catalog';
 import QuantitySelector from './QuantitySelector.vue';
 import PriceDisplay from './PriceDisplay.vue';
 
 const props=defineProps<{product:Product}>();
 const emit=defineEmits<{close:[]}>();
-const components=computed(()=>comboComponents.value.get(props.product.id)??[]);
 const titleId=useId(), dialog=ref<HTMLDialogElement|null>(null);
 const quantity=ref(1), pending=ref(false), notice=ref(''), failed=ref(false);
 const shoppingCart=computed(()=>shoppingMode.value==='group'?(myGroupMember.value?.items??[]).map(i=>({id:i.productId,qty:i.quantity,stock:99,checked:true})):commerce.cart);
