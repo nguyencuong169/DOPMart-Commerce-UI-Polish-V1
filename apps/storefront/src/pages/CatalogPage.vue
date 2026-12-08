@@ -225,5 +225,14 @@ function count(id: string) {
 .catalog29-chip svg{flex:none}
 .catalog213-pagination{margin-top:var(--commerce-section-gap)}
 @media(max-width:767px){.catalog29-active{gap:6px;flex-wrap:wrap}.catalog29-chip,.catalog29-clear{min-height:var(--commerce-touch)}}
-.catalog-controls-row .catalog-sort-wrap{display:grid;min-width:138px;width:auto;align-items:stretch}.catalog-controls-row .catalog-sort-wrap :deep(.dop-select-list){left:auto;right:0}.catalog-toolbar-surface,.catalog-controls-row,.catalog-extra-filters{overflow:visible}.catalog-extra-filters :deep(.dop-select){min-width:0}@media(min-width:768px){.catalog-extra-filters :deep(.catalog-mobile-quick){display:none}}@media(max-width:767px){.catalog-extra-filters :deep(.dop-select-list){width:100%;max-width:100%}}
+.catalog-controls-row .catalog-sort-wrap{display:grid;min-width:0;width:100%;align-items:stretch;white-space:normal}
+.catalog-controls-row .catalog-sort-wrap :deep(.dop-select-label){display:block}
+@media(min-width:768px){
+#catalog-view .catalog-controls-row{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,1fr);align-items:end;gap:10px;width:100%;min-width:0}
+#catalog-view .catalog-extra-filters{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:10px;width:100%;min-width:0}
+#catalog-view .catalog-extra-filters :deep(.dop-select){width:100%;min-width:0;max-width:none}
+#catalog-view .catalog-extra-filters :deep(.catalog-mobile-quick),#catalog-view .catalog-filter-toggle,#catalog-view .commerce225-filter-done{display:none!important}
+}
+@media(max-width:767px){#catalog-view .catalog-controls-row .catalog-sort-wrap{width:auto;min-width:138px;max-width:50%}}
+.catalog-controls-row .catalog-sort-wrap :deep(.dop-select-list){left:auto;right:0}.catalog-toolbar-surface,.catalog-controls-row,.catalog-extra-filters{overflow:visible}.catalog-extra-filters :deep(.dop-select){min-width:0}@media(min-width:768px){.catalog-extra-filters :deep(.catalog-mobile-quick){display:none}}@media(max-width:767px){.catalog-extra-filters :deep(.dop-select-list){width:100%;max-width:100%}}
 </style>
