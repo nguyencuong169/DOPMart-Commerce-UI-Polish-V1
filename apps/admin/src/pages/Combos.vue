@@ -29,7 +29,12 @@ const { showToast } = useToast();
 const combos = computed(() => s.combos);
 const comboError = computed(() => s.comboError);
 const comboCount = computed(() => combos.value.length);
-function comboImagePaths(c: Combo): string[] { return (c.itemsResolved ?? []).filter((item: any) => !!item.imagePath).slice(0, 4).map((item: any) => adminImageUrl(item.imagePath)); }
+function comboImagePaths(c: Combo): string[] {
+  return (c.itemsResolved ?? [])
+    .map((item: any) => adminImageUrl(item.imagePath))
+    .filter((url: string) => !!url)
+    .slice(0, 4);
+}
 function comboStatusLabel(c: {isActive:boolean;status:string;availableSets:number;availabilityReason?:string}) { return !c.isActive||c.status==='paused'?'Tạm ngừng':c.availabilityReason==='scheduled'?'Theo khung giờ':c.availabilityReason==='invalid'?'Cấu hình không khả dụng':c.availabilityReason==='limit'?'Hết suất giới hạn':c.availableSets>0?'Còn hàng':'Thiếu tồn kho thành phần'; }
 const comboSets = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.availableSets ?? 0), 0));
 const comboSavings = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.totalDiscount ?? 0), 0));

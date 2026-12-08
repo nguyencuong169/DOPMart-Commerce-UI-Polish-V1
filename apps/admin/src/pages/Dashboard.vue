@@ -21,10 +21,12 @@ import type { ProductSkuItem } from "../types/admin";
 function getProductImageSrc(name: string): string | undefined {
   const lower = name.trim().toLocaleLowerCase('vi-VN');
   const combo = catalog.combos.find(c => c.name.trim().toLocaleLowerCase('vi-VN') === lower);
-  const component = combo?.itemsResolved?.[0];
-  if (component?.imagePath) return adminImageUrl(component.imagePath);
+  const componentImage = (combo?.itemsResolved ?? [])
+    .map((item: any) => adminImageUrl(item.imagePath))
+    .find((url: string) => !!url);
+  if (componentImage) return componentImage;
   const product = catalog.products.find(p => p.name.trim().toLocaleLowerCase('vi-VN') === lower);
-  if (product?.category !== 'combo' && product?.imagePath) return adminImageUrl(product.imagePath);
+  if (product?.category !== 'combo' && product?.imagePath) return adminImageUrl(product.imagePath) || undefined;
   return undefined;
 }
 
@@ -257,6 +259,7 @@ onMounted(async () => {
   }
   try {
     await catalog.load();
+    await catalog.loadCombos().catch(() => {});
     catalogLoaded.value = true;
   } catch {
     catalogLoaded.value = false;

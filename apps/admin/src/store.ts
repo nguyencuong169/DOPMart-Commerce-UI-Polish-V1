@@ -182,12 +182,12 @@ export const useAdmin = defineStore("admin", () => {
   }
   async function uploadProductImage(id: string, file: File) {
     const result = await adminUpload<{ productId: string; imagePath: string }>(`/products/${encodeURIComponent(id)}/images`, file);
-    await load();
+    await Promise.all([load(), loadCombos()]);
     return result;
   }
   async function deleteProductImage(id: string) {
     await adminRequest(`/products/${encodeURIComponent(id)}/images`, 'DELETE');
-    await load();
+    await Promise.all([load(), loadCombos()]);
   }
   async function remove(id: string) {
     await adminRequest("/products/" + encodeURIComponent(id), "DELETE");

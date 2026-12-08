@@ -225,10 +225,11 @@ function stockLabel(stock: number, active = true, target = 10): string {
 function getProductImageSrc(p: { id?: string; name?: string; category: string; imagePath?: string | null }): string | undefined {
   if (p.category === 'combo') {
     const combo = catalog.combos.find(c => c.id === p.id || c.name === p.name);
-    const component = combo?.itemsResolved?.find((item: any) => item.imagePath);
-    return component?.imagePath ? adminImageUrl(component.imagePath) : undefined;
+    return (combo?.itemsResolved ?? [])
+      .map((item: any) => adminImageUrl(item.imagePath))
+      .find((url: string) => !!url) || undefined;
   }
-  return p.imagePath ? adminImageUrl(p.imagePath) : undefined;
+  return p.imagePath ? adminImageUrl(p.imagePath) || undefined : undefined;
 }
 
 async function save() {

@@ -27,7 +27,7 @@ export class InventoryController {
  @Delete('products/:id/images') @RequireRoles(...managers) async deleteImage(@Param('id') id:string,@Req() req:any){
   if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Managed combo images are derived from products');
   let previousPath:string|null=null;
-  await this.db.$transaction(async tx=>{const rows=await tx.$queryRaw<{imagePath:string|null}[]>`SELECT \"imagePath\" FROM \"Product\" WHERE id=${id} FOR UPDATE`;if(!rows.length)throw new NotFoundException('Product not found');previousPath=rows[0].imagePath;await tx.product.update({where:{id},data:{imagePath:null}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_IMAGE_DELETE:'+id}});});
+  await this.db.$transaction(async tx=>{const rows=await tx.$queryRaw<{imagePath:string|null;category:string}[]>`SELECT \"imagePath\", \"category\" FROM \"Product\" WHERE id=${id} FOR UPDATE`;if(!rows.length)throw new NotFoundException('Product not found');if(rows[0].category==='combo')throw new BadRequestException('Combo images are derived from component products');previousPath=rows[0].imagePath;await tx.product.update({where:{id},data:{imagePath:null}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_IMAGE_DELETE:'+id}});});
   if(previousPath){try{if(await this.db.product.count({where:{imagePath:previousPath}})===0)await this.images.remove(previousPath);}catch{}}
   return {productId:id,imagePath:null};
  }

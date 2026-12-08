@@ -96,9 +96,10 @@ export async function adminUpload<T>(path: string, file: File): Promise<T> {
   }
   return r.json() as Promise<T>;
 }
+const PRODUCT_IMAGE_PATH = /^\/uploads\/products\/[a-f0-9]{32}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(?:jpg|png|webp)$/i;
 export function adminImageUrl(path?: string | null): string {
-  if (!path) return '';
-  if (/^https?:\/\//i.test(path)) return path;
+  const normalized = typeof path === 'string' ? path.trim() : '';
+  if (!normalized || !PRODUCT_IMAGE_PATH.test(normalized)) return '';
   const origin = base.replace(/\/api\/?$/i, '').replace(/\/$/, '');
-  return origin + (path.startsWith('/') ? path : '/' + path);
+  return origin + normalized;
 }
