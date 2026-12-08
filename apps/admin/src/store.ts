@@ -166,17 +166,21 @@ export const useAdmin = defineStore("admin", () => {
     combos.value = combos.value.filter((c) => c.id !== id);
   }
 
-  async function save(p: AdminProduct, mode?: "create" | "update") {
+  async function save(p: AdminProduct, mode?: "create" | "update", imageFile?: File | null, clearImage = false) {
     const e = validateProduct(p);
     if (e) throw Error(e);
     const exists = mode ? mode === "update" : products.value.some((x) => x.id === p.id);
-    const { stock, ...payload } = p;
-    await adminRequest(
-      "/products" + (exists ? "/" + encodeURIComponent(p.id) : ""),
-      exists ? "PATCH" : "POST",
-      exists ? { ...payload, imageData: p.imageData ?? null } : { ...payload, initialStock: stock, imageData: p.imageData ?? null },
-    );
+    const { stock, imageData: _previewOnly, ...payload } = p;
+    const saved = await adminRequest<Row>("/products" + (exists ? "/" + encodeURIComponent(p.id) : ""), exists ? "PATCH" : "POST", exists ? payload : { ...payload, initialStock: stock });
+    if (imageFile) {
+      const form = new FormData();
+      form.append("file", imageFile);
+      await adminRequest("/products/" + encodeURIComponent(saved.id) + "/images", "POST", form);
+    } else if (clearImage && exists) {
+      await adminRequest("/products/" + encodeURIComponent(saved.id) + "/images", "DELETE");
+    }
     await load();
+    return saved;
   }
   async function remove(id: string) {
     await adminRequest("/products/" + encodeURIComponent(id), "DELETE");
