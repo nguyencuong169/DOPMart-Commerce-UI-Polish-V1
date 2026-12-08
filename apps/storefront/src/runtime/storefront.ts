@@ -65,7 +65,7 @@ async function addToCart(id:string,qty=1,destination:'personal'|'group'=shopping
   qty=Math.max(1,Math.floor(qty)||1);
   if(destination==='group'){
     if(!await addGroupProduct(id,qty)){showToast('Không thể thêm vào nhóm. Kiểm tra trạng thái nhóm và tồn kho.','error');return false;}
-    showToast('Đã thêm '+p.name+' vào nhóm','success');return true;
+    showToast('Đã thêm '+p.name+' vào nhóm','success','group');return true;
   }
   const current=commerce.cart.find(i=>i.id===id)?.qty??0;
   if(qty>Math.max(0,stockLimit(p)-current)){
