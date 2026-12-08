@@ -21,7 +21,7 @@ async function main() {
     if (row.imagePath && await storage.exists(row.imagePath)) {
       const cleared = await prisma.product.updateMany({
         where: { id: row.id, imagePath: row.imagePath, imageData: row.imageData },
-        data: { imageData: null },
+        data: { imagePath: row.imagePath.replace(/^\\/+/, ''), imageData: null },
       });
       if (cleared.count === 1) verifiedExisting++;
       else skipped++;
@@ -41,7 +41,7 @@ async function main() {
       path = await storage.save(row.id, buffer);
       const result = await prisma.product.updateMany({
         where: { id: row.id, imagePath: row.imagePath, imageData: row.imageData },
-        data: { imagePath: path, imageData: null },
+        data: { imagePath: path.replace(/^\\/+/, ''), imageData: null },
       });
       if (result.count !== 1) {
         await storage.remove(path);
@@ -97,7 +97,7 @@ async function main() {
   });
   let missingImageFiles = 0;
   for (const product of productsWithPaths) {
-    if (!(await storage.exists(product.imagePath))) {
+    if (product.imagePath.startsWith('/') || !(await storage.exists(product.imagePath))) {
       missingImageFiles++;
       process.stderr.write('MISSING image file: ' + product.id + ' -> ' + product.imagePath + '\n');
     }
