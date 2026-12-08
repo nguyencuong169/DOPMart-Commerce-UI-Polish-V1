@@ -1,3 +1,4 @@
+import { shoppingMode, addGroupProduct } from '../stores/groupShopping';
 import { notify, type FeedbackTone, type FeedbackAction } from '../stores/feedback';
 import { checkoutDraft, clearCheckoutDraft } from '../stores/checkoutDraft';
 import { commerce, checkoutState, wishlistPending } from '../stores/commerce';
@@ -62,6 +63,10 @@ async function addToCart(id:string,qty=1){
   if(!p){showToast('Chưa tìm thấy sản phẩm. Vui lòng thử lại.','error');return false;}
   if(stockLimit(p)===0){showToast('Sản phẩm đã hết hàng','error');return false;}
   qty=Math.max(1,Math.floor(qty)||1);
+  if(shoppingMode.value==='group'){
+    if(!await addGroupProduct(id,qty)){showToast('Không thể thêm vào nhóm. Kiểm tra trạng thái nhóm và tồn kho.','error');return false;}
+    showToast('Đã thêm '+p.name+' vào nhóm','success');return true;
+  }
   const current=commerce.cart.find(i=>i.id===id)?.qty??0;
   if(qty>Math.max(0,stockLimit(p)-current)){
     showToast('Không đủ số lượng để thêm vào giỏ. Vui lòng kiểm tra tồn kho.','error');
