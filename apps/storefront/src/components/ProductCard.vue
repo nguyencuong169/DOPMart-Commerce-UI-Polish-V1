@@ -54,7 +54,7 @@ onBeforeUnmount(()=>{alive=false;});
           <LoaderCircle v-if="wishing" class="commerce214-spinner" :size="19" aria-hidden="true"/><Heart v-else :size="19" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
         </button>
       </div>
-      <div v-if="soldOut && !loading" class="commerce-stock-ribbon"><strong><WifiOff :size="15" aria-hidden="true"/> Hết hàng</strong><span>Nhắn DOP để yêu cầu nhập hàng</span></div>
+      <RouterLink v-if="soldOut && !loading" class="commerce-stock-ribbon" :to="{name:'pdp',query:{id:product.id}}" :aria-label="'Hết hàng – xem chi tiết ' + product.name"><strong><WifiOff :size="15" aria-hidden="true"/> Hết hàng</strong><span>Xem chi tiết →</span></RouterLink>
       <span v-if="!soldOut && (atLimit || inCart)" class="commerce218-card-status" :data-sold-out="soldOut" :data-in-cart="!soldOut&&!atLimit&&inCart>0">{{soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':inCart+' trong giỏ'}}</span>
     </div>
     <div class="commerce-card-copy">
