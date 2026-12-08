@@ -109,7 +109,7 @@
 .commerce-product-card.commerce-sold-out .product-top .badge{visibility:hidden}
 .commerce-product-card.commerce-sold-out .wish-btn:not(.active){background:var(--commerce-disabled-bg);color:var(--commerce-disabled-ink)}
 .commerce-product-card.commerce-sold-out .commerce-card-visual{position:relative}
-.commerce-product-card .commerce-stock-ribbon{position:absolute;inset:auto 6px 8px;z-index:2;display:grid;gap:4px;padding:9px 6px;background:var(--commerce-disabled-bg);color:var(--commerce-disabled-ink);border:1px solid var(--commerce-line);border-radius:8px;text-align:center;line-height:1.35;pointer-events:none;overflow-wrap:anywhere}
+.commerce-product-card .commerce-stock-ribbon{position:absolute;inset:auto 6px 8px;z-index:2;display:grid;gap:4px;padding:9px 6px;background:var(--commerce-action);color:var(--commerce-paper);border:1px solid var(--commerce-action);border-radius:8px;text-align:center;line-height:1.35;pointer-events:auto;cursor:pointer;min-height:44px;text-decoration:none;align-content:center;overflow-wrap:anywhere}
 .commerce-stock-ribbon strong{display:flex;align-items:center;justify-content:center;gap:5px}
 .commerce-stock-ribbon svg{flex:none}
 .commerce-stock-ribbon strong{font-size:clamp(10px,1vw,13px)}
@@ -193,3 +193,6 @@
  .storefront-layout #storefront-view.commerce-home #categories-bar .category-row{display:flex;overflow-x:auto}
  .storefront-layout #storefront-view.commerce-home #categories-bar .category-row > *{flex:0 0 112px}
 }
+
+.commerce-product-card .commerce-stock-ribbon:hover{background:var(--commerce-action-hover);color:var(--commerce-paper)}
+.commerce-product-card .commerce-stock-ribbon:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
