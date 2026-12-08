@@ -3,11 +3,11 @@ import type { Product } from '../types';
 /** Product image paths are relative API paths; invalid and missing values have no artwork. */
 export function resolveProductImageUrl(imagePath?: string | null): string {
   const path = typeof imagePath === 'string' ? imagePath.trim() : '';
-  if (!path.startsWith('/uploads/products/') || path.includes('\\') || path.split('/').includes('..')) return '';
+  if (!path.startsWith('uploads/products/') || path.includes('\\') || path.split('/').includes('..')) return '';
   let apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
   while (apiBase.endsWith('/')) apiBase = apiBase.slice(0, -1);
   const origin = apiBase.toLowerCase().endsWith('/api') ? apiBase.slice(0, -4) : apiBase;
-  return origin + path;
+  return origin + '/' + path;
 }
 
 export const NO_PRODUCT_ARTWORK = '';
