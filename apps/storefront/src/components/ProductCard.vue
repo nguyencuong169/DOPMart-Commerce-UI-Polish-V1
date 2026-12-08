@@ -13,7 +13,6 @@ import { discountPercent } from '../utils/discountPercent';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { stockLimit } from '../utils/guestCart';
 
-import { comboComponents } from '../stores/catalog';
 const props = defineProps<{ product: Product; loading?: boolean; eager?: boolean }>();
 const emit = defineEmits<{ wish: [id: string] }>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
@@ -27,7 +26,6 @@ const {confirmed:showAdded,confirm,clear}=useTransientConfirmation();
 const wishing=computed(()=>wishlistPending.value===props.product.id);
 let alive=true;
 watch(()=>props.product.id,clear);
-const components = computed(()=>comboComponents.value.get(props.product.id)??[]);
 async function addOne(){
   if(adding.value||waiting.value||props.loading||soldOut.value||atLimit.value)return;
   const id=props.product.id;clear();adding.value=true;
@@ -42,8 +40,7 @@ onBeforeUnmount(()=>{alive=false;});
       <div class="commerce-card-visual">
         <RouterLink class="product-media" :to="{name:'pdp',query:{id:product.id}}" :aria-label="'Xem ' + product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">
           <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
-          <ComboArtwork v-if="components.length" :items="components" :eager="eager"/>
-          <ProductArtworkImage v-else class="product-img" :product="product" :eager="eager"/>
+          <CatalogProductArtwork class="product-img" :product="product" :eager="eager"/>
         </RouterLink>
       <div class="product-top">
         <span v-if="discount > 0" class="badge badge-sale">−{{ discount }}%</span>
