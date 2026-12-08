@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watchEffect } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { Tag } from "@lucide/vue";
 import { products, loadProducts, loadCombos } from "../../stores/catalog";
 import CatalogProductArtwork from "../common/CatalogProductArtwork.vue";
@@ -44,11 +44,9 @@ const slides: CarouselSlide[] = [
 
 const comboProduct = computed(() => products.find(product => product.category === "combo") ?? null);
 const newProduct = computed(() => products.find(product => product.isNew) ?? null);
-watchEffect(() => {
-  if (!comboProduct.value || !newProduct.value) {
-    void loadProducts();
-    void loadCombos();
-  }
+onMounted(() => {
+  void loadProducts();
+  void loadCombos();
 });
 
 const current = ref(0);
