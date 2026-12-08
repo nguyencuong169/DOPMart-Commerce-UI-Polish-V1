@@ -83,7 +83,7 @@
 .customer26 .customer212-tracking .customer26-timeline [aria-current=step] span {
   box-shadow:0 0 0 4px var(--commerce-paper);
 }
-.customer26 .customer216-track-bar span.done { background:var(--commerce-action); }
+.customer26 .customer216-track-bar span.done { background:var(--commerce-action-fill); }
 
 /* Meaningful status colors for orders only; no pink fills for ordinary actions. */
 .customer26-status {

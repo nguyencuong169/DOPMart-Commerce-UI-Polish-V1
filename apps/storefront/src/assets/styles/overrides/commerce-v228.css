@@ -34,10 +34,10 @@
   color:#573d12; border-color:#ebd9bd;
 }
 #storefront-view.commerce-home .commerce-promo-copy button {
-  background:var(--commerce-action); color:white;
+  background:var(--commerce-action-fill); color:white;
 }
 #storefront-view.commerce-home .commerce-promo-copy button:hover {
-  background:var(--commerce-action-hover); text-decoration:none;
+  background:var(--commerce-action-fill-hover); text-decoration:none;
 }
 #storefront-view.commerce-home .commerce-promo > img { mix-blend-mode:normal; }
 
@@ -63,12 +63,12 @@
 .commerce-product-card .product-title { color:var(--commerce-ink); }
 .commerce-product-card .product-title:hover { color:var(--commerce-action); }
 .commerce-product-card .price-now { color:var(--commerce-action); }
-.commerce-product-card .badge-sale { color:white; background:var(--commerce-action); }
+.commerce-product-card .badge-sale { color:white; background:var(--commerce-action-fill); }
 .commerce-product-card .cart-add-btn:not(:disabled):not(.added) {
-  background:var(--commerce-action); color:white; border-color:var(--commerce-action);
+  background:var(--commerce-action-fill); color:white; border-color:var(--commerce-action);
 }
 .commerce-product-card .cart-add-btn:not(:disabled):not(.added):hover {
-  background:var(--commerce-action-hover); color:white; border-color:var(--commerce-action-hover);
+  background:var(--commerce-action-fill-hover); color:white; border-color:var(--commerce-action-hover);
 }
 .commerce-product-card .cart-add-btn.added {
   background:var(--commerce-success-bg); color:var(--commerce-success); border-color:#bdddc8;
@@ -77,8 +77,8 @@
 .pdp25-favorite[aria-pressed=false] { background:var(--commerce-paper); color:var(--commerce-muted); border-color:var(--commerce-line); }
 .commerce-product-card .wish-btn:not(.active):hover,
 .pdp25-favorite[aria-pressed=false]:hover:not(:disabled) { background:var(--commerce-paper); color:var(--commerce-action); border-color:var(--commerce-action); }
-.pdp25-favorite[aria-pressed=true] { background:var(--commerce-action); color:white; border-color:var(--commerce-action); }
-.pdp25-favorite[aria-pressed=true]:hover:not(:disabled) { background:var(--commerce-action-hover); color:white; border-color:var(--commerce-action-hover); }
+.pdp25-favorite[aria-pressed=true] { background:var(--commerce-action-fill); color:white; border-color:var(--commerce-action); }
+.pdp25-favorite[aria-pressed=true]:hover:not(:disabled) { background:var(--commerce-action-fill-hover); color:white; border-color:var(--commerce-action-hover); }
 .pdp211-pair-option.selected { background:var(--commerce-neutral); border-color:var(--commerce-action); }
 .pdp211-price-panel,.pdp211-buy-note,.pdp211-bundle-summary { background:var(--commerce-neutral); }
 #deals-view .voucher-ticket,.customer212-voucher { background:#fffaf0; border-color:#e3d4ba; }

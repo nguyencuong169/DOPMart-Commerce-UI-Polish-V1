@@ -2,6 +2,8 @@
    Campaign artwork, hero and masthead geometry are intentionally untouched. */
 :root {
   --commerce-action: #b82d35;
+  --commerce-action-fill: var(--primary);
+  --commerce-action-fill-hover: var(--primary-hover);
   --commerce-action-hover: #98232b;
   --commerce-action-soft: #fff1ef;
   --commerce-panel-radius: 16px;
@@ -31,8 +33,8 @@
 .commerce27-voucher-loading { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
 .commerce27-voucher-loading .commerce27-placeholder { height:100px; }
 .purchase-panel,.customer26-sidebar { border-radius:var(--commerce-panel-radius); }
-:is(.purchase-page,.commerce27-state) .purchase-btn-primary { background:var(--commerce-action); }
-:is(.purchase-page,.commerce27-state) .purchase-btn-primary:not(:disabled):hover { background:var(--commerce-action-hover); }
+:is(.purchase-page,.commerce27-state) .purchase-btn-primary { background:var(--commerce-action-fill); }
+:is(.purchase-page,.commerce27-state) .purchase-btn-primary:not(:disabled):hover { background:var(--commerce-action-fill-hover); }
 :is(.purchase-page,.commerce27-state) .purchase-btn-outline { color:var(--commerce-action); border-color:#e9babe; }
 .purchase-page .purchase-text-link, .purchase-kicker { color:var(--commerce-action); }
 .commerce-product-card .cart-add-btn:not(:disabled):not(.added) { color:var(--commerce-action); }

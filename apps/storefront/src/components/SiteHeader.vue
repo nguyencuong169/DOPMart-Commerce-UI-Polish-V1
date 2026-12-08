@@ -119,7 +119,7 @@ async function navigateSuggestions(event:KeyboardEvent){
 <style scoped>
 .commerce-account-trigger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:48px;min-height:var(--commerce-touch);position:relative;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease}
 .commerce-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;transition:color .18s ease,transform .18s ease}
-.commerce-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border:1.5px solid var(--commerce-paper);border-radius:50%;background:var(--commerce-action);color:var(--commerce-paper);box-sizing:content-box}
+.commerce-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border:1.5px solid var(--commerce-paper);border-radius:50%;background:var(--commerce-action-fill);color:var(--commerce-paper);box-sizing:content-box}
 .commerce-account-label{font-size:10px;line-height:1.2;font-weight:600;white-space:nowrap;transition:color .18s ease}
 .commerce-account-trigger.is-signed-in .commerce-account-icon{color:var(--commerce-action)}
 .commerce-account-trigger:hover,.commerce-account-trigger:focus-visible{background-color:var(--commerce-action-soft);color:var(--commerce-action);box-shadow:0 3px 10px color-mix(in srgb,var(--commerce-action) 14%,transparent)}
@@ -132,7 +132,7 @@ async function navigateSuggestions(event:KeyboardEvent){
 .commerce-account-trigger.is-signed-in{color:var(--commerce-action)}
 /* Account foreground and background must change together, including global header hover overrides. */
 .site-header #hdr-account-btn.commerce-account-trigger:is(:hover,:active,:focus-visible){
- background:var(--commerce-action-hover) !important;
+ background:var(--commerce-action-fill) !important;
  color:var(--commerce-paper) !important;
  box-shadow:none;
 }
@@ -146,8 +146,8 @@ async function navigateSuggestions(event:KeyboardEvent){
  border-color:var(--commerce-action-hover);
 }
 @media(max-width:767px){.site-header.commerce-header .header-actions{gap:8px}}
-.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn)[aria-current="page"]{background:var(--commerce-action)!important;color:var(--commerce-paper)!important}
-.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn)[aria-current="page"]:hover{background:var(--commerce-action-hover)!important}
+.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn)[aria-current="page"]{background:var(--commerce-action-fill)!important;color:var(--commerce-paper)!important}
+.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn)[aria-current="page"]:hover{background:var(--commerce-action-fill-hover)!important}
 .site-header #hdr-account-btn[aria-current="page"] :is(.commerce-account-icon,.commerce-account-label){color:var(--commerce-paper)!important}
 .site-header #hdr-account-btn[aria-current="page"] .commerce-account-check{background:var(--commerce-paper)!important;color:var(--commerce-action)!important;border-color:var(--commerce-action)}
 @media(min-width:768px){
@@ -156,13 +156,13 @@ async function navigateSuggestions(event:KeyboardEvent){
 .site-header #hdr-account-btn .commerce-account-icon{flex-shrink:0}
 }
 @media(prefers-reduced-motion:reduce){.commerce-account-trigger,.commerce-account-icon,.commerce-account-label{transition:none}}
-.site-header .group-header-link{position:relative;white-space:nowrap;min-width:44px}.site-header .group-header-link[aria-current=page]{background:var(--commerce-action);color:var(--commerce-paper)}@media(max-width:1100px){.site-header .group-header-link .cart-link-label{display:none}}
+.site-header .group-header-link{position:relative;white-space:nowrap;min-width:44px}.site-header .group-header-link[aria-current=page]{background:var(--commerce-action-fill);color:var(--commerce-paper)}@media(max-width:1100px){.site-header .group-header-link .cart-link-label{display:none}}
 /* Shared navigation state: authentication is not selection. */
 .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn){color:var(--header-menu-ink,var(--commerce-ink))!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important;border-radius:10px;text-decoration:none;transition:background-color .18s ease,color .18s ease}
 .site-header.commerce-header .commerce-primary-nav a{display:inline-flex;align-items:center;justify-content:center;padding:10px 12px;min-height:44px;white-space:nowrap}
 .site-header.commerce-header .header-actions #hdr-account-btn :is(.commerce-account-icon,.commerce-account-label){color:inherit!important;transform:none}
 .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn):hover{background:var(--header-menu-hover-bg,var(--commerce-action-soft))!important;color:var(--header-menu-hover-ink,var(--commerce-action-hover))!important}
-.site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn)[aria-current="page"],.site-header.commerce-header .header-actions #hdr-account-btn[aria-current="page"]{background:var(--commerce-action-hover)!important;color:var(--commerce-paper)!important}
+.site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn)[aria-current="page"],.site-header.commerce-header .header-actions #hdr-account-btn[aria-current="page"]{background:var(--commerce-action-fill)!important;color:var(--commerce-paper)!important}
 .site-header.commerce-header .header-actions #hdr-account-btn:not([aria-current="page"]){background:transparent!important;color:var(--header-menu-ink,var(--commerce-ink))!important}
 .site-header.commerce-header .header-actions #hdr-account-btn:not([aria-current="page"]):hover{background:var(--header-menu-hover-bg,var(--commerce-action-soft))!important;color:var(--header-menu-hover-ink,var(--commerce-action-hover))!important}
 .site-header.commerce-header .header-actions .icon-btn[aria-current="page"] .badge-dot{background:var(--commerce-paper)!important;color:var(--commerce-action-hover)!important}
@@ -177,5 +177,5 @@ async function navigateSuggestions(event:KeyboardEvent){
   --header-menu-hover-bg:color-mix(in srgb,var(--commerce-paper) 18%,transparent);
 }
 .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn):focus-visible{outline-color:var(--commerce-paper)}
-.storefront-layout[data-header-mode="campaign"] .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn)[aria-current="page"]{background:var(--commerce-action-hover)!important;color:var(--commerce-paper)!important}
+.storefront-layout[data-header-mode="campaign"] .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn)[aria-current="page"]{background:var(--commerce-action-fill)!important;color:var(--commerce-paper)!important}
 </style>
