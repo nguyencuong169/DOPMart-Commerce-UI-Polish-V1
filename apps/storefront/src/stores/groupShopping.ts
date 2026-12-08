@@ -9,6 +9,10 @@ export const groupBusy=ref(false);
 export const groupFresh=ref(false);
 let generation=0;
 let pendingCode='';
+let stream:AbortController|undefined;
+let refreshSequence=0;
+function stopStream(){stream?.abort();stream=undefined;}
+function startStream(id:string){stopStream();const controller=new AbortController();stream=controller;void customer.streamGroupEvents(id,controller.signal,kind=>{if(kind==='sync'&&!controller.signal.aborted)void refreshGroup();}).catch(()=>{}).finally(()=>{if(stream===controller)stream=undefined;});}
 export const myGroupMember=computed(()=>activeGroup.value?.members.find(m=>m.isMe));
 export const groupCount=computed(()=>myGroupMember.value?.items.reduce((n,i)=>n+i.quantity,0)??0);
 export function canAddGroup(){const g=activeGroup.value;return !!(customer.connected.value&&groupFresh.value&&g?.isMember&&g.status==='OPEN'&&Date.parse(g.expiresAt)>Date.now()&&myGroupMember.value&&!myGroupMember.value.readyAt);}
@@ -17,19 +21,21 @@ export function setShoppingMode(mode:'personal'|'group'){if(mode==='group'&&!can
 export function rememberGroup(next:Snapshot,activate=false){
  if(!next.isMember||!customer.connected.value)return;
  if(activeGroup.value?.id===next.id&&(next.revision??0)<(activeGroup.value.revision??0))return;
- if(activeGroup.value?.id!==next.id){if(!activate&&activeGroup.value)return;generation++;shoppingMode.value='personal';}
+ if(activeGroup.value?.id!==next.id){if(!activate&&activeGroup.value)return;generation++;stopStream();shoppingMode.value='personal';}
  activeGroup.value=next;groupFresh.value=true;
+ if(!stream&&['OPEN','LOCKED'].includes(next.status))startStream(next.id);
+ if(!['OPEN','LOCKED'].includes(next.status))stopStream();
  if(activate&&canAddGroup())shoppingMode.value='group';
  save();
 }
 export async function refreshGroup(code=activeGroup.value?.inviteCode??pendingCode){
  if(!code||!customer.connected.value)return;
- const version=generation;
+ const version=generation,sequence=++refreshSequence;
  try{const next=await customer.request<Snapshot>('/commerce/group-orders/invite/'+encodeURIComponent(code));
- if(version!==generation||!customer.connected.value)return;
- if(!next.isMember){groupFresh.value=false;return;}
+ if(version!==generation||sequence!==refreshSequence||!customer.connected.value)return;
+ if(!next.isMember){groupFresh.value=false;stopStream();return;}
  if(!activeGroup.value||activeGroup.value.inviteCode===code)rememberGroup(next);
- }catch{if(version===generation)groupFresh.value=false;}
+ }catch{if(version===generation&&sequence===refreshSequence)groupFresh.value=false;}
 }
 export async function restoreGroup(){
  if(!customer.connected.value)return;
@@ -46,4 +52,4 @@ export async function addGroupProduct(id:string,qty:number){
  await refreshGroup(group.inviteCode);return true;
  }catch{await refreshGroup();return false;}finally{groupBusy.value=false;}
 }
-watch(customer.connected,(connected)=>{if(connected){void restoreGroup();}else{generation++;pendingCode='';activeGroup.value=null;groupFresh.value=false;shoppingMode.value='personal';save();}});
+watch(customer.connected,(connected)=>{if(connected){void restoreGroup();}else{generation++;stopStream();pendingCode='';activeGroup.value=null;groupFresh.value=false;shoppingMode.value='personal';save();}});
