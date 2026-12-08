@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { activeGroup, shoppingMode, groupCount, setShoppingMode, canAddGroup, refreshGroup, restoreGroup } from "../stores/groupShopping";
 import TopStrip from "../components/TopStrip.vue"
 import SiteHeader from "../components/SiteHeader.vue"
 import DrawerBackdrop from "../components/DrawerBackdrop.vue"
@@ -22,6 +23,7 @@ const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);
 const keyboardOpen=ref(false);
+let groupPoll:number|undefined;
 let baselineHeight=0, lastViewportWidth=0, viewportFrame=0;
 function isEditing(){
   const element=document.activeElement;
@@ -118,6 +120,7 @@ function refreshSurface(){
   measureSurface();
 }
 onMounted(()=>{
+  void restoreGroup();groupPoll=window.setInterval(()=>{if(document.visibilityState==="visible")void refreshGroup();},2500);
   updateScroll();
   if(typeof ResizeObserver!=='undefined')observer=new ResizeObserver(measureSurface);
   refreshSurface();
@@ -139,6 +142,7 @@ onMounted(()=>{
   window.addEventListener('scroll',updateScroll,{passive:true});
 });
 onUnmounted(()=>{
+  if(groupPoll!==undefined)clearInterval(groupPoll);
   cancelAnimationFrame(viewportFrame);
   window.visualViewport?.removeEventListener('resize',scheduleViewport);
   window.visualViewport?.removeEventListener('scroll',scheduleViewport);
@@ -166,6 +170,7 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 </div>
 <TopStrip :inert="drawerOpen" />
 <SiteHeader :inert="drawerOpen" />
+<div v-if="activeGroup" class="group-shopping-bar" :inert="drawerOpen"><RouterLink :to="{name:'group-order',params:{code:activeGroup.inviteCode}}">{{ activeGroup.name }} · {{ groupCount }} món của bạn</RouterLink><div role="group" aria-label="Chế độ mua hàng"><button type="button" :aria-pressed="shoppingMode==='personal'" @click="setShoppingMode('personal')">Cá nhân</button><button type="button" :aria-pressed="shoppingMode==='group'" :disabled="!canAddGroup()" @click="setShoppingMode('group')">Nhóm</button></div></div>
 <DrawerBackdrop />
 <MobileDrawer />
 <div ref="content" class="storefront-content" :inert="drawerOpen"><RouterView /></div>
@@ -179,3 +184,7 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 <Toast :inert="drawerOpen" />
 </div>
 </template>
+
+<style scoped>
+.group-shopping-bar{position:relative;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 16px;background:var(--commerce-paper);color:var(--commerce-ink);border-bottom:1px solid var(--commerce-line)}.group-shopping-bar a{font-weight:700;color:var(--commerce-action);overflow-wrap:anywhere}.group-shopping-bar button{padding:8px 12px;border:1px solid var(--commerce-line);border-radius:999px;background:var(--commerce-paper);color:var(--commerce-ink)}.group-shopping-bar button[aria-pressed=true]{background:var(--commerce-action);color:white}.group-shopping-bar button:disabled{opacity:.5}
+</style>
