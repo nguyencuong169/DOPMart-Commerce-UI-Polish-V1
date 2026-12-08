@@ -36,6 +36,7 @@ import {
 import { catalogService } from "../services/catalog";
 import ComboArtwork from "../components/common/ComboArtwork.vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
+import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import { getProductArtwork } from "../utils/productArtwork";
 import { purchasePlan, pairPlan } from "../utils/productPurchase";
 import { discountPercent } from "../utils/discountPercent";
@@ -323,7 +324,7 @@ void loadCombos();
                 v-if="comboArt.length"
                 :items="comboArt"
                 eager
-              /><ProductArtworkImage v-else-if="p.category !== &quot;combo&quot;" :product="p" priority />
+              /><ProductArtworkImage v-else-if="p.category !== 'combo'" :product="p" priority />
               <button
                 v-if="hasArtwork"
                 type="button"
@@ -375,7 +376,7 @@ void loadCombos();
                   :items="comboArt"
                   priority
                 /><ProductArtworkImage
-                  v-else-if="zoomOpen && p.category !== &quot;combo&quot;"
+                  v-else-if="zoomOpen && p.category !== 'combo'"
                   :product="p"
                   priority
                 />
@@ -629,7 +630,7 @@ void loadCombos();
                     "
                     @change="selectedPairId = option.id"
                   />
-                  <ProductArtworkImage :product="option" alt="" /><span
+                  <CatalogProductArtwork :product="option" alt="" /><span
                     ><strong>{{ option.name }}</strong
                     ><small>{{ formatMoney(option.price) }}</small
                     ><small
