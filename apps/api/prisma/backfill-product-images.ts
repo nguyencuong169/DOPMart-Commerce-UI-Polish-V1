@@ -97,10 +97,20 @@ async function main() {
   });
   let missingImageFiles = 0;
   for (const product of productsWithPaths) {
-    if (product.imagePath.startsWith('/') || !(await storage.exists(product.imagePath))) {
-      missingImageFiles++;
-      process.stderr.write('MISSING image file: ' + product.id + ' -> ' + product.imagePath + '\n');
+    let imagePath = product.imagePath;
+    if (imagePath.startsWith('/') && await storage.exists(imagePath)) {
+      const normalized = imagePath.slice(1);
+      const changed = await prisma.product.updateMany({
+        where: { id: product.id, imagePath },
+        data: { imagePath: normalized },
+      });
+      if (changed.count === 1) imagePath = normalized;
     }
+    if (imagePath.startsWith('/') || !(await storage.exists(imagePath))) {
+      missingImageFiles++;
+      process.stderr.write('MISSING image file: ' + product.id + ' -> ' + imagePath + '\\n');
+    }
+  }
   }
   const summary = { scanned: rows.length, migrated, verifiedExisting, clearedComboImages, skipped, remainingLegacyImages, comboImagePaths, missingImageFiles };
   process.stdout.write(JSON.stringify(summary) + '\n');
