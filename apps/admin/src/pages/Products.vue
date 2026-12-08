@@ -280,7 +280,15 @@ async function save() {
     resetPanel();
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
   } catch (e) {
-    error.value = e instanceof Error ? `Lưu sản phẩm thất bại: ${e.message}` : "Lưu sản phẩm không thành công. Vui lòng thử lại.";
+    const savedProductId = (e as Error & { savedProductId?: string })?.savedProductId;
+    if (savedProductId && draft.value) {
+      editingId.value = savedProductId;
+      draft.value.id = savedProductId;
+      draft.value.sku = savedProductId;
+      error.value = `Đã tạo sản phẩm ${savedProductId}, nhưng tải ảnh chưa thành công. Hãy lưu lại để thử tải ảnh lần nữa. (${e instanceof Error ? e.message : "Lỗi không xác định"})`;
+    } else {
+      error.value = e instanceof Error ? `Lưu sản phẩm thất bại: ${e.message}` : "Lưu sản phẩm không thành công. Vui lòng thử lại.";
+    }
   } finally {
     loading.value = false;
   }
