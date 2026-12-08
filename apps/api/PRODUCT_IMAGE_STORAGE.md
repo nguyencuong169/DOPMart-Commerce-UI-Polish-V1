@@ -27,14 +27,14 @@ This runs, in order:
 
 The backfill is safe to retry. It uses conditional updates so concurrent image replacements are not overwritten. It clears legacy payloads for products already mapped to files and for Combo records (Combo images are derived from component products). **The command exits with an error if any invalid, skipped, or remaining legacy image payload is found. Do not consider deployment complete until it exits successfully and reports `remainingLegacyImages: 0`.**
 
-The Prisma `imageData` column is retained temporarily only as a migration source for this cutover; it is not part of the runtime image contract and API responses recursively omit it. After a successful backfill has been verified in the production database, a follow-up schema migration can safely drop that legacy column.
+The Prisma `imageData` column is retained temporarily only as a migration source for this cutover; it is not part of the runtime image contract and API responses recursively omit it. After a successful backfill has been verified in the target database, deploy a separate follow-up release that removes `imageData` from the Prisma schema and drops the column. Do not include that drop migration in the same release as the backfill: `prisma migrate deploy` applies every pending migration before the backfill can run.
 
 Back up the database and image volume together. Configure `PRODUCT_IMAGES_ROOT` identically for every API instance sharing the same database.
 
 ## API contract
 
 - `POST /api/admin/products/:id/images` (staff manager roles; multipart field `file`): upload or replace the product image.
-- `DELETE /api/admin/products/:id/images` (staff manager roles): remove the custom image and return to category artwork.
+- `DELETE /api/admin/products/:id/images` (staff manager roles): clear `imagePath`; the UI shows no image until a Product image is uploaded again. No stock, SVG, or generated image fallback is used.
 - JPEG, PNG and WebP signatures are validated; maximum upload size is 5 MB.
 - Product metadata endpoints reject legacy `imageData` writes.
 - API responses never expose the legacy Base64 field.
