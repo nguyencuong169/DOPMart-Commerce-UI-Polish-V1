@@ -15,7 +15,7 @@ import {
   Plus,
   Check,
 } from "@lucide/vue";
-import { actions } from "../runtime/storefront";
+import { actions, reloadRemoteCart } from "../runtime/storefront";
 import {
   products,
   loadProducts,
@@ -64,7 +64,7 @@ const comboOffers = computed(() =>
     .slice(0, 3),
 );
 async function createGroupOrder() {
-  if (groupBusy.value) return;
+  if (groupBusy.value || customer.busy.value) return;
   if (!customer.remote) {
     actions.showToast("Đặt nhóm cần kết nối API và tài khoản khách hàng.", "error");
     return;
@@ -74,7 +74,14 @@ async function createGroupOrder() {
     return;
   }
   groupBusy.value = true;
+  customer.busy.value = true;
   try {
+    await reloadRemoteCart();
+    const invalid = commerce.cart.filter(i => i.qty > i.stock);
+    if (invalid.length) {
+      actions.showToast('Cần điều chỉnh tồn kho: ' + invalid.map(i => i.product?.name ?? i.id).join(', '), 'error');
+      return;
+    }
     const group = await customer.request<{ inviteCode: string }>(
       "/commerce/group-orders",
       "POST",
@@ -84,8 +91,10 @@ async function createGroupOrder() {
   } catch (error) {
     const status = error instanceof Error ? error.message : "";
     const message = status === "API 409" ? "Giỏ hàng hoặc tồn kho đã thay đổi. Hãy kiểm tra số lượng từng món và thử lại." : status === "API 401" ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : status === "API 404" ? "API đặt nhóm chưa khả dụng. Kiểm tra phiên bản máy chủ." : status === "API 500" ? "Máy chủ gặp lỗi khi tạo nhóm (500). Kiểm tra log API và migration cơ sở dữ liệu." : "Chưa tạo được nhóm đặt hàng. Kiểm tra kết nối và thử lại.";
+    if (status === "API 409" && customer.connected.value) await reloadRemoteCart().catch(() => {});
     actions.showToast(message, "error");
   } finally {
+    customer.busy.value = false;
     groupBusy.value = false;
   }
 }
