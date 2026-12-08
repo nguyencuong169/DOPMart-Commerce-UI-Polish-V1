@@ -252,6 +252,7 @@ async function removeSelected() {
     :class="{ 'has-purchase-rail': enriched.length }"
   >
     <div class="container">
+      <section class="purchase-panel cart-main-heading">
       <RouterLink v-if="activeGroup" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" class="purchase-text-link">Xem giỏ nhóm · {{activeGroup.name}}</RouterLink>
 
       <PurchaseSteps current="cart" />
@@ -271,6 +272,7 @@ async function removeSelected() {
           ></template
         >
       </CommercePageHeading>
+      </section>
       <EmptyState
         v-if="!commerce.cart.length"
         class="purchase-panel purchase-empty"
@@ -458,16 +460,16 @@ async function removeSelected() {
             <div class="cart25-team-icon">
               <UsersRound :size="27" aria-hidden="true" />
             </div>
-            <div>
+            <div class="cart-team-copy">
               <h2>Gom đơn cùng đồng nghiệp</h2>
               <p>Rủ đồng nghiệp chọn món từ giỏ hiện tại. Giỏ cá nhân vẫn được giữ nguyên khi tạo nhóm; chủ nhóm đặt và thanh toán chung.</p>
             </div>
             <div class="cart25-team-controls">
-              <select v-model.number="groupDuration" aria-label="Thời gian mở nhóm" :disabled="groupBusy">
+              <label class="cart-team-duration"><span>Thời gian mở nhóm</span><select v-model.number="groupDuration" aria-label="Thời gian mở nhóm" :disabled="groupBusy">
                 <option :value="15">15 phút</option>
                 <option :value="30">30 phút</option>
                 <option :value="60">60 phút</option>
-              </select>
+              </select></label>
               <button
                 type="button"
                 class="purchase-btn purchase-btn-primary cart-group-cta"
@@ -848,4 +850,29 @@ async function removeSelected() {
 #cart-view .commerce224-item{grid-template-columns:minmax(0,1fr) 44px}
 #cart-view .commerce224-nav button{width:44px;height:44px}
 @media(max-width:767px){#cart-view .commerce224-selection{flex-wrap:wrap;gap:12px}#cart-view .commerce224-selection .purchase-btn{flex:1 1 180px}#cart-view .cart25-team-controls select{min-height:44px}}
+
+#cart-view .cart-main-heading{background:var(--commerce-paper);padding:20px 24px;margin-bottom:16px;min-width:0}
+#cart-view .cart-main-heading :deep(.purchase-heading){margin:0;padding:0}
+#cart-view .cart25-row{align-items:center;min-width:0;padding-block:12px}
+#cart-view .cart25-image{flex-shrink:0;overflow:hidden;border-radius:12px;background:var(--commerce-neutral)}
+#cart-view .cart25-image :deep(img){width:100%;height:100%;object-fit:contain}
+#cart-view .cart25-product-name{font-weight:700;line-height:1.4}
+#cart-view .cart25-team{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:12px;background:var(--commerce-paper);padding:16px}
+#cart-view .cart25-team-icon{width:44px;height:44px;display:grid;place-items:center}
+#cart-view .cart-team-copy{min-width:0}
+#cart-view .cart-team-copy h2,#cart-view .cart-team-copy p{margin:0}
+#cart-view .cart-team-copy p{margin-top:4px;font-size:13px}
+#cart-view .cart25-team-controls{grid-column:2;display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.4fr);align-items:end;gap:10px;width:100%;min-width:0}
+#cart-view .cart-team-duration{display:grid;gap:4px;min-width:0;font-size:12px;color:var(--commerce-muted)}
+#cart-view .cart-team-duration select,#cart-view .cart25-team-controls .cart-group-cta{width:100%;height:46px;min-height:46px;box-sizing:border-box;margin:0}
+#cart-view .cart25-team-controls .cart-group-cta{padding-inline:10px;border-radius:10px}
+#cart-view .commerce224-item{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:clamp(100px,10vw,150px) minmax(80px,auto);gap:10px;border:1px solid var(--commerce-line);border-radius:14px;padding:10px;align-items:stretch}
+#cart-view .commerce224-item[data-selected=true]{border-color:var(--commerce-action);background:var(--commerce-action-soft)}
+#cart-view .commerce224-photo{background:var(--commerce-neutral);border-radius:10px;max-height:none}
+#cart-view .commerce224-copy{display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+#cart-view .commerce224-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;min-height:2.8em}
+#cart-view .commerce224-select{width:44px;height:44px;align-self:end;border-radius:10px}
+#cart-view .commerce224-budget select{min-height:44px}
+@media(max-width:640px){#cart-view .cart-main-heading{padding:14px}#cart-view .cart25-team-controls{grid-column:1/-1}#cart-view .commerce224-item{grid-template-rows:112px minmax(80px,auto)}}
+@media(max-width:380px){#cart-view .cart25-team-controls{grid-template-columns:1fr}#cart-view .commerce224-item{flex-basis:72%}}
 </style>
