@@ -16,10 +16,13 @@ test('product image storage validates signatures, writes atomically and deletes 
     assert.match(path, /^\/uploads\/products\/[0-9a-f]{32}\/[0-9a-f-]+\.png$/i);
     const file = resolve(root, path.slice('/uploads/products/'.length));
     assert.deepEqual(await readFile(file), png);
+    assert.equal(await storage.exists(path), true);
+    assert.equal(await storage.exists('/uploads/products/../../outside.txt'), false);
     await storage.remove('/uploads/products/../../outside.txt');
     assert.deepEqual(await readFile(file), png);
     await storage.remove(path);
     await assert.rejects(stat(file), { code: 'ENOENT' });
+    assert.equal(await storage.exists(path), false);
     const safePathForUnusualId = await storage.save('../escape', png);
     assert.match(safePathForUnusualId, /^\/uploads\/products\/[0-9a-f]{32}\//);
     await storage.remove(safePathForUnusualId);
