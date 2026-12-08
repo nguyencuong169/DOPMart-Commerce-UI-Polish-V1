@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ProductImageStorage } from '../src/product-image-storage.ts';
@@ -29,6 +29,25 @@ test('product image storage validates signatures, writes atomically and deletes 
     await storage.remove(safePathForUnusualId);
     await assert.rejects(storage.save('SKU-ID02', Buffer.from('not an image')));
     await assert.rejects(storage.save('SKU-ID03', Buffer.alloc(5 * 1024 * 1024 + 1)));
+  } finally {
+    if (previous === undefined) delete process.env.PRODUCT_IMAGES_ROOT;
+    else process.env.PRODUCT_IMAGES_ROOT = previous;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('does not treat a corrupted stored file as a valid product image', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dop-product-images-corrupt-'));
+  const previous = process.env.PRODUCT_IMAGES_ROOT;
+  process.env.PRODUCT_IMAGES_ROOT = root;
+  try {
+    const storage = new ProductImageStorage();
+    const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da63fcff1f0003030200efbfd5640000000049454e44ae426082', 'hex');
+    const path = await storage.save('SKU-CORRUPT', png);
+    const file = resolve(root, path.slice('uploads/products/'.length));
+    await writeFile(file, Buffer.from('not an image'));
+    assert.equal(await storage.exists(path), false);
+    await storage.remove(path);
   } finally {
     if (previous === undefined) delete process.env.PRODUCT_IMAGES_ROOT;
     else process.env.PRODUCT_IMAGES_ROOT = previous;
