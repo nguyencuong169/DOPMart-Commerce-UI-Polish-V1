@@ -57,7 +57,7 @@ async function main() {
   });
   const remainingLegacyImages = await prisma.product.count({ where: { imageData: { not: null } } });
   const summary = { scanned: rows.length, migrated, skipped, clearedExistingPaths: clearedExistingPaths.count, clearedComboImages: clearedComboImages.count, remainingLegacyImages };
-  process.stdout.write(JSON.stringify(summary) + '\\n');
+  process.stdout.write(JSON.stringify(summary) + '\n');
   if (remainingLegacyImages > 0) {
     throw new Error('Legacy image migration incomplete. Resolve invalid or skipped Base64 images before deployment can be considered complete.');
   }
