@@ -101,6 +101,7 @@ model Order {
   groupOrder GroupOrder?
   @@unique([customerId, checkoutKey])
   @@index([customerId, createdAt])
+  @@index([promotionCode, status])
   @@index([status, createdAt])
   @@index([createdAt])
 }
@@ -121,6 +122,7 @@ model Promotion {
   kind String
   value Int
   minimum Int @default(0)
+  quantityLimit Int @default(0)
   active Boolean @default(false)
   startsAt DateTime?
   endsAt DateTime?

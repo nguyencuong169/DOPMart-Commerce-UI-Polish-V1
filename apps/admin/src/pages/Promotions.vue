@@ -475,6 +475,7 @@ async function editPromo(code: string) {
         <input type="datetime-local" step="60" class="pos-input mono" id="editPromoEnd" value="${toLocalDateTimeInput(p.endsAt)}">
       </div>
     </div>
+    <div class="pos-field"><label>Giới hạn lượt sử dụng (0 = không giới hạn)</label><input type="number" min="0" step="1" class="pos-input mono" id="editPromoLimit" value="${p.quantityLimit ?? 0}"></div>
     <div class="pos-field">
       <label>Trạng thái</label>
       <select class="pos-input" id="editPromoActive">
@@ -519,7 +520,9 @@ async function saveEditedPromo(code: string) {
   const endsAt = endDate ? endDate.toISOString() : null;
   const active = (activeSelect?.value || String(p.active)) === "true";
   try {
-    await catalog.updatePromotion(code, { kind, value, minimum, active, startsAt, endsAt });
+    const quantityLimit = Number((document.getElementById("editPromoLimit") as HTMLInputElement | null)?.value ?? p.quantityLimit ?? 0);
+    if(!Number.isSafeInteger(quantityLimit)||quantityLimit<0||quantityLimit>100000000){showToast("Giới hạn lượt không hợp lệ","coral");return;}
+    await catalog.updatePromotion(code, { kind, value, minimum, active, startsAt, endsAt, quantityLimit });
     await catalog.loadPromotions();
     closeDrawer();
     showToast(`UPDATED_PROMO // ${code}`, "neon");

@@ -241,6 +241,7 @@ export class CommerceController {
         })
       : null;
     if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
+    if (promotion && promotion.quantityLimit > 0 && await this.db.order.count({where:{promotionCode:promotion.code,status:{not:"cancelled"}}}) >= promotion.quantityLimit) throw new ConflictException("Voucher usage limit reached");
     try {
       return quote(plan.subtotal, promotion);
     } catch {
@@ -963,6 +964,7 @@ export class CommerceController {
         })
       : null;
     if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
+    if (promotion && promotion.quantityLimit > 0 && await this.db.order.count({where:{promotionCode:promotion.code,status:{not:"cancelled"}}}) >= promotion.quantityLimit) throw new ConflictException("Voucher usage limit reached");
     try {
       return quote(plan.subtotal, promotion);
     } catch {
@@ -1071,6 +1073,7 @@ export class CommerceController {
             : null;
           if (b?.code && !promotion)
             throw new BadRequestException("Unknown voucher");
+    if (promotion && promotion.quantityLimit > 0 && await tx.order.count({where:{promotionCode:promotion.code,status:{not:"cancelled"}}}) >= promotion.quantityLimit) throw new ConflictException("Voucher usage limit reached");
           let totals;
           try {
             totals = quote(plan.subtotal, promotion);
@@ -1195,6 +1198,7 @@ export class CommerceController {
             : null;
           if (b.code && !promotion)
             throw new BadRequestException("Unknown voucher");
+    if (promotion && promotion.quantityLimit > 0 && await tx.order.count({where:{promotionCode:promotion.code,status:{not:"cancelled"}}}) >= promotion.quantityLimit) throw new ConflictException("Voucher usage limit reached");
           let totals;
           try {
             totals = quote(plan.subtotal, promotion);
@@ -1475,6 +1479,7 @@ export class CommerceAdminController {
       kind,
       value,
       minimum,
+      ...(b.quantityLimit === undefined ? {} : {quantityLimit:int(b.quantityLimit)}),
       active: b.active as boolean,
       startsAt,
       endsAt,

@@ -4,7 +4,7 @@ import {Ticket,Truck,Percent,ChevronDown,Check} from '@lucide/vue';
 import * as customer from '../../services/customer';
 import {formatMoney} from '../../utils/formatMoney';
 import {dealsState} from '../../stores/deals';
-type Promotion={code:string;kind:string;value:number;minimum:number};
+type Promotion={code:string;kind:string;value:number;minimum:number;remaining?:number|null};
 const props=defineProps<{subtotal:number;appliedCode:string;disabled:boolean}>();
 const emit=defineEmits<{choose:[code:string]}>();
 const rows=ref<Promotion[]>([]),loading=ref(false),failed=ref(false),expanded=ref(false);
@@ -34,7 +34,7 @@ onMounted(load);
           <div class="coupon-body">
             <strong class="coupon-title">{{description(p)}}</strong>
             <span class="coupon-code">{{p.code}}</span>
-            <small>Đơn từ {{formatMoney(p.minimum)}}</small>
+            <small>Đơn từ {{formatMoney(p.minimum)}}<template v-if="p.remaining!=null"> · Còn {{p.remaining}} lượt</template></small>
             <div class="coupon-footer">
               <small v-if="p.code===appliedCode" class="coupon-applied"><Check :size="13"/> Đã áp dụng</small>
               <small v-else-if="subtotal<p.minimum">Thiếu {{formatMoney(p.minimum-subtotal)}}</small>
