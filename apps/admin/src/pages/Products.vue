@@ -272,7 +272,7 @@ function stockLabel(stock: number, active = true, target = 10): string {
 
 function getProductImageSrc(p: { imagePreviewUrl?: string; imagePath?: string | null }): string {
   if (p.imagePreviewUrl?.startsWith("blob:")) return p.imagePreviewUrl;
-  if (!p.imagePath) return "";
+  if (!p.imagePath?.startsWith("/uploads/products/") || p.imagePath.includes("\\\\") || p.imagePath.split("/").includes("..")) return "";
   const apiBase = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api").replace(/\/+$/, "");
   const origin = apiBase.replace(/\/api$/i, "");
   return origin + "/" + p.imagePath.replace(/^\/+/, "");
@@ -416,6 +416,7 @@ async function adjustStock(p: AdminProduct, delta: number) {
 
 function edit(p?: AdminProduct) {
   if (loading.value) return;
+  if (draft.value?.imagePreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(draft.value.imagePreviewUrl);
   error.value = "";
   imageName.value = "";
   pendingImageFile.value = null;
@@ -455,6 +456,7 @@ function edit(p?: AdminProduct) {
 
 function viewDetail(p: AdminProduct) {
   if (loading.value) return;
+  if (draft.value?.imagePreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(draft.value.imagePreviewUrl);
   draft.value = null;
   editingId.value = null;
   error.value = "";
