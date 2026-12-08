@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shoppingMode, myGroupMember } from '../stores/groupShopping';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Heart, ShoppingCart, Check, LoaderCircle, WifiOff } from '@lucide/vue';
@@ -19,7 +20,7 @@ const emit = defineEmits<{ wish: [id: string] }>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const soldOut = computed(() => stockLimit(props.product)===0);
 const discount = computed(() => discountPercent(props.product.price, props.product.oldPrice));
-const inCart=computed(()=>commerce.cart.find(i=>i.id===props.product.id)?.qty??0);
+const inCart=computed(()=>(shoppingMode.value==='group'?myGroupMember.value?.items.find(i=>i.productId===props.product.id)?.quantity:commerce.cart.find(i=>i.id===props.product.id)?.qty)??0);
 const atLimit=computed(()=>inCart.value>=stockLimit(props.product));
 const waiting=computed(()=>remote&&busy.value);
 const adding=ref(false);
@@ -63,7 +64,7 @@ onBeforeUnmount(()=>{alive=false;});
     <div class="product-bottom">
       <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>
       <button type="button" class="cart-add-btn" :class="{ added: showAdded }" :aria-label="soldOut ? product.name + ' – hết hàng' : atLimit ? product.name + ' – đã đạt giới hạn' : 'Thêm ' + product.name + ' vào giỏ'"
-        :title="soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':'Thêm vào giỏ'" :disabled="soldOut || atLimit || loading || waiting || adding" :aria-busy="adding || undefined" @click="addOne">
+        :title="soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':(shoppingMode==='group'?'Thêm vào nhóm':'Thêm vào giỏ')" :disabled="soldOut || atLimit || loading || waiting || adding" :aria-busy="adding || undefined" @click="addOne">
         <LoaderCircle v-if="adding" class="commerce214-spinner" :size="19" aria-hidden="true"/>
         <Check v-else-if="showAdded" :size="17" aria-hidden="true"/>
         <ShoppingCart v-else :size="19" aria-hidden="true"/>
