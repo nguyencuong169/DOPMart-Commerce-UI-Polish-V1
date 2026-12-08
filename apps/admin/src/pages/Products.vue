@@ -73,11 +73,11 @@ async function chooseImage(event: Event) {
       let blob = await encode(.8);
       for (const quality of [.65,.5,.35,.2]) { if (blob.size <= 240000) break; blob = await encode(quality); }
       if (blob.size > 5 * 1024 * 1024) throw Error("Ảnh vẫn quá lớn sau khi nén. Hãy chọn ảnh khác.");
-      if (draft.value === current) { if (current.imageData?.startsWith('blob:')) URL.revokeObjectURL(current.imageData); current.imageData = URL.createObjectURL(blob); pendingImageFile.value = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' }); clearImageRequested.value = false; imageName.value = file.name; }
+      if (draft.value === current) { if (current.imagePreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(current.imagePreviewUrl); current.imagePreviewUrl = URL.createObjectURL(blob); pendingImageFile.value = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' }); clearImageRequested.value = false; imageName.value = file.name; }
     } finally { bitmap.close(); }
   } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
 }
-function clearImage() { if (draft.value?.imageData?.startsWith('blob:')) URL.revokeObjectURL(draft.value.imageData); if (draft.value) draft.value.imageData = undefined; pendingImageFile.value = null; clearImageRequested.value = true; imageName.value = ""; }
+function clearImage() { if (draft.value?.imagePreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.value.imagePreviewUrl); if (draft.value) draft.value.imagePreviewUrl = undefined; pendingImageFile.value = null; clearImageRequested.value = true; imageName.value = ""; }
 const error = ref("");
 const loading = ref(false);
 
@@ -228,10 +228,10 @@ function getProductImageSrc(p: {
   category: string;
   artType?: string;
   name?: string;
-  imageData?: string;
+  imagePreviewUrl?: string;
   imagePath?: string | null;
 }): string {
-  if (p.imageData?.startsWith('blob:')) return p.imageData;
+  if (p.imagePreviewUrl?.startsWith('blob:')) return p.imagePreviewUrl;
   if (!p.imagePath) return '';
   const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api').replace(/\\/+$/, '');
   const origin = apiBase.replace(/\\/api$/i, '');
@@ -360,7 +360,7 @@ function openFormMode() {
 function resetPanel() {
   rightPanelOpen.value = false;
   rightPanelMode.value = "detail";
-  if (draft.value?.imageData?.startsWith('blob:')) URL.revokeObjectURL(draft.value.imageData);
+  if (draft.value?.imagePreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(draft.value.imagePreviewUrl);
   draft.value = null;
   pendingImageFile.value = null;
   clearImageRequested.value = false;
@@ -1128,8 +1128,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 <img
                   width="72"
                   height="72"
-                  :src="draft.imageData || getProductImageSrc(draft)"
-                  v-if="draft.imageData || draft.imagePath"
+                  :src="draft.imagePreviewUrl || getProductImageSrc(draft)"
+                  v-if="draft.imagePreviewUrl || draft.imagePath"
                   :alt="draft.name"
                 />
               </div>
@@ -1144,7 +1144,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 "
               >
                 <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="chooseImage" />
-                <span class="text-dim fs-2xs">{{ imageBusy ? "Đang xử lý ảnh…" : imageName || (draft.imageData ? "Đã có ảnh sản phẩm" : "Chưa chọn file ảnh mới") }}</span>
+                <span class="text-dim fs-2xs">{{ imageBusy ? "Đang xử lý ảnh…" : imageName || (draft.imagePreviewUrl ? "Đã có ảnh sản phẩm" : "Chưa chọn file ảnh mới") }}</span>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap">
                   <button
                     type="button"
