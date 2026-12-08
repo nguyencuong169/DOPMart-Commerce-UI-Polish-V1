@@ -95,8 +95,8 @@ export async function adminRequest<T>(path: string, method = 'GET', body?: unkno
   }
   const r = await fetch(base + '/admin' + path, {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Authorization: 'Bearer ' + access },
+    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)
   });
   if (!r.ok) {
     let message = 'API: ' + r.status;
