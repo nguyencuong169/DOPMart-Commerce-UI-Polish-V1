@@ -103,7 +103,7 @@
  #catalog-view .catalog-compact .catalog-controls-row .catalog-extra-filters{flex-basis:100%;min-width:0}
 }
 .product-card.commerce-product-card.commerce-sold-out{background:var(--commerce-disabled-bg);border-color:var(--commerce-line);box-shadow:none}
-.commerce-product-card.commerce-sold-out .product-media{background:var(--commerce-neutral);filter:grayscale(1);opacity:.48}
+.commerce-product-card.commerce-sold-out .product-media{background:var(--commerce-neutral);filter:none;opacity:1}
 .commerce-product-card.commerce-sold-out .product-media:hover img{transform:none}
 .commerce-product-card.commerce-sold-out :is(.commerce-card-copy,.product-bottom,.price-now,.product-title){color:var(--commerce-disabled-ink)}
 .commerce-product-card.commerce-sold-out .product-top .badge{visibility:hidden}
