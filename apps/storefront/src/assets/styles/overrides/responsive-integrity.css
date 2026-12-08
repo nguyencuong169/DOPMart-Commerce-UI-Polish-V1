@@ -205,3 +205,19 @@
 .storefront-layout .storefront-content .group-history-page > .page-header-surface{margin:0}
 .storefront-layout .storefront-content .page-header-surface > .commerce218-page-heading{margin:0;padding:0;background:transparent;border:0;box-shadow:none}
 .storefront-layout .storefront-content .page-header-surface > .customer26-breadcrumb{margin:0 0 12px}
+
+/* Shared field states: preserve native validation and route-specific layouts. */
+.storefront-layout :is(.checkout-input,.checkout-select,.login-input):not([type=checkbox]):not([type=radio]) {
+ min-block-size:var(--commerce-touch);border-radius:var(--commerce-control-radius);
+}
+.storefront-layout :is(.checkout-input,.checkout-select,.login-input):focus-visible {
+ outline:2px solid var(--commerce-focus);outline-offset:2px;
+}
+.storefront-layout :is(.checkout-input,.checkout-select,.login-input)[aria-invalid=true] {border-color:var(--error)}
+.storefront-layout :is(.checkout-input,.checkout-select,.login-input):disabled {
+ background:var(--commerce-disabled-bg);color:var(--commerce-disabled-ink);cursor:not-allowed;opacity:1;
+}
+.storefront-layout :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta):disabled {cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){
+ .storefront-layout :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta,.checkout-input,.checkout-select,.login-input){transition:none}
+}
