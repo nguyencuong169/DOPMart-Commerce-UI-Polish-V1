@@ -14,9 +14,9 @@ const emit=defineEmits<{action:[]}>();
   </div>
 </template>
 <style scoped>
-.commerce218-heading-copy{min-width:0}
+.commerce218-heading-copy{min-width:0;overflow-wrap:anywhere}
 .section-heading--icon{display:flex;align-items:center;gap:var(--space-2)}
 .section-heading--icon :deep(svg){flex:none}
-.commerce218-section-action{min-height:var(--commerce-touch);overflow-wrap:anywhere}
+.commerce218-section-action{min-height:var(--commerce-touch);overflow-wrap:anywhere;max-inline-size:100%}
 .commerce218-section-action:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
 </style>
