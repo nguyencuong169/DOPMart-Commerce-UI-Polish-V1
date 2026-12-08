@@ -216,16 +216,25 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           <button class="purchase-btn purchase-btn-primary" :disabled="busy||!synchronized||!isOpen" @click="joinGroup">Tham gia nhóm</button>
         </section>
         <template v-else>
-          <section class="purchase-panel group-order-panel" v-if="canEdit">
-            <div class="purchase-panel-heading"><h2><Plus :size="19"/> Thêm sản phẩm của bạn</h2><p>Chủ nhóm khóa sau khi tất cả thành viên xác nhận.</p></div>
-            <RouterLink :to="{name:'catalog'}" class="purchase-btn purchase-btn-outline" @click="group && rememberGroup(group,true);setShoppingMode('group')">Tiếp tục chọn món trong cửa hàng</RouterLink>
-            
+          <section class="purchase-panel group-order-panel group-own-cart">
+            <div class="group-own-heading"><div class="purchase-panel-heading"><h2><ShoppingBag :size="20"/> Giỏ hàng của bạn</h2><p>Phần món của bạn trong đơn nhóm</p></div><RouterLink v-if="canEdit" :to="{name:'catalog'}" class="purchase-btn purchase-btn-primary" @click="group && rememberGroup(group,true);setShoppingMode('group')"><Plus :size="17"/> Thêm món</RouterLink></div>
+            <div v-for="member in orderedMembers.filter(m=>m.isMe)" :key="member.id" class="group-order-member group-own-member">
+              <div class="group-order-member-head"><div class="group-member-identity"><span class="group-member-avatar" aria-hidden="true">{{ member.customer.name.slice(0,1).toUpperCase() }}</span><strong>{{ member.customer.name }} <span v-if="member.customerId===group.ownerId" class="group-role">Chủ nhóm</span><span v-if="member.isMe" class="group-role group-role-me">Bạn</span><span class="group-role" :class="{'group-role-ready':member.readyAt}">{{ member.readyAt ? "Đã sẵn sàng" : "Đang chọn" }}</span></strong></div><small>{{ formatMoney(member.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0)) }}</small></div>
+              <div v-if="member.items.length" class="group-order-lines">
+                <div v-for="item in member.items" :key="item.id" class="group-order-line">
+                  <div class="group-item-identity"><div class="group-order-photo"><ProductArtworkImage :product="item.product"/></div><div class="group-item-copy"><strong>{{ item.product.name }}</strong><small>{{ formatMoney(item.product.price) }} · SL {{ item.quantity }}</small></div></div>
+                  <div><strong>{{ formatMoney(item.quantity*item.product.price) }}</strong><template v-if="canEdit&&member.isMe"><button type="button" :aria-label="'Giảm số lượng '+item.product.name" @click="setQuantity(item.productId,item.quantity-1)" :disabled="busy">−</button><button type="button" :aria-label="'Tăng số lượng '+item.product.name" @click="setQuantity(item.productId,item.quantity+1)" :disabled="busy">+</button></template></div>
+                </div>
+              </div>
+              <p v-else class="purchase-note">Chưa chọn sản phẩm.</p>
+            </div>
           </section>
           <section class="purchase-panel group-order-panel">
-            <div class="purchase-panel-heading"><h2><UsersRound :size="20"/> Giỏ hàng nhóm</h2><p>{{ readyCount }}/{{ group.members?.length||0 }} đã chốt · {{ groupQuantity }} sản phẩm · {{ realtime ? "Đồng bộ trực tiếp" : "Đồng bộ định kỳ" }}</p></div>
+            <div class="purchase-panel-heading"><h2><UsersRound :size="20"/> Giỏ hàng đồng nghiệp</h2><p>{{ readyCount }}/{{ group.members?.length||0 }} đã chốt · {{ groupQuantity }} sản phẩm · {{ realtime ? "Đồng bộ trực tiếp" : "Đồng bộ định kỳ" }}</p></div>
             <div class="group-ready-progress" role="progressbar" aria-label="Thành viên đã sẵn sàng" :aria-valuenow="readyCount" :aria-valuemax="group.members.length" :aria-valuemin="0"><span :style="{width:readyProgress+'%'}"></span></div>
-            <button v-if="group.members.length>1" class="purchase-text-link group-member-toggle" :aria-expanded="showMembers" @click="showMembers=!showMembers">{{showMembers?'Thu gọn đồng nghiệp':'Xem '+(group.members.length-1)+' đồng nghiệp'}}</button>
-            <div v-for="member in orderedMembers" v-show="member.isMe||showMembers" :key="member.id" class="group-order-member">
+            <button v-if="group.members.length>1" class="purchase-text-link group-member-toggle" :aria-expanded="showMembers" @click="showMembers=!showMembers">{{showMembers?'Thu gọn danh sách':'Xem '+(group.members.length-1)+' đồng nghiệp'}}</button>
+
+            <div v-for="member in orderedMembers.filter(m=>!m.isMe)" v-show="showMembers" :key="member.id" class="group-order-member">
               <div class="group-order-member-head"><div class="group-member-identity"><span class="group-member-avatar" aria-hidden="true">{{ member.customer.name.slice(0,1).toUpperCase() }}</span><strong>{{ member.customer.name }} <span v-if="member.customerId===group.ownerId" class="group-role">Chủ nhóm</span><span v-if="member.isMe" class="group-role group-role-me">Bạn</span><span class="group-role" :class="{'group-role-ready':member.readyAt}">{{ member.readyAt ? "Đã sẵn sàng" : "Đang chọn" }}</span></strong></div><small>{{ formatMoney(member.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0)) }}</small></div>
               <div v-if="member.items.length" class="group-order-lines">
                 <div v-for="item in member.items" :key="item.id" class="group-order-line">
@@ -300,4 +309,15 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 .group-order-line button:not(:disabled):hover{border-color:var(--commerce-action);color:var(--commerce-action)}
 @media(max-width:640px){.group-order-line button{width:44px;height:44px}.group-order-checkout .purchase-btn{justify-self:stretch}.group-phase4-steps li{font-size:11px;padding:8px 3px}.group-order-total{flex-wrap:wrap}}
 .group-ready-progress{height:6px;border-radius:999px;background:var(--commerce-line);overflow:hidden;margin:12px 0}.group-ready-progress span{display:block;height:100%;background:var(--commerce-success);transition:width .2s ease}.group-member-toggle,.group-invite-toggle,.group-leave-row button{min-height:44px;background:none;border:0;cursor:pointer}.group-leave-row{text-align:right;margin-bottom:8px}.group-leave-row button{color:var(--commerce-muted)}@media(prefers-reduced-motion:reduce){.group-ready-progress span{transition:none}}
+.group-order-page .group-own-cart{border:1px solid var(--commerce-action);background:var(--commerce-paper)}
+.group-own-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.group-own-heading .purchase-panel-heading{margin:0;min-width:0}
+.group-own-heading .purchase-btn{flex-shrink:0;min-height:44px}
+.group-order-page .group-own-member{margin:0;border-color:var(--commerce-action);background:var(--commerce-action-soft)}
+.group-order-page .group-own-member .group-order-member-head>small{color:var(--commerce-action);font-size:16px;font-variant-numeric:tabular-nums}
+.group-order-page .group-member-identity{min-width:0;flex:1}
+.group-order-page .group-member-identity strong{overflow-wrap:anywhere;line-height:1.5}
+.group-order-page .group-order-line>div:last-child{flex-shrink:0;font-variant-numeric:tabular-nums}
+.group-order-page .group-order-member-head>small{white-space:nowrap}
+@media(max-width:480px){.group-own-heading{align-items:flex-start;flex-wrap:wrap}.group-own-heading .purchase-btn{width:100%}.group-order-page .group-own-member .group-order-line>div:last-child{margin-left:auto}}
 </style>
