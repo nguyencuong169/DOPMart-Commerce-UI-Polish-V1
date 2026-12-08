@@ -17,8 +17,48 @@ function categoryMeta(b:any){const data:{icon?:string,sortOrder?:number}={};if(b
 export class InventoryController {
  private imageStorage=new ProductImageStorage();
  constructor(private db:PrismaService){}
- @Post('products/:id/images') @UseInterceptors(FileInterceptor('file',{limits:{fileSize:5*1024*1024}})) @RequireRoles(...managers) async uploadProductImage(@Param('id') id:string,@UploadedFile() file?:{buffer:Buffer},@Req() req?:any){if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Combo images are derived from component products');if(!file?.buffer)throw new BadRequestException('Image file is required');const current=await this.db.product.findUnique({where:{id},select:{id:true,imagePath:true,category:true}});if(!current||current.category==='combo')throw new NotFoundException('Product not found');const nextPath=await this.imageStorage.save(id,file.buffer);try{await this.db.product.update({where:{id},data:{imagePath:nextPath,imageData:null}});}catch(error){await this.imageStorage.remove(nextPath);throw error;}if(current.imagePath&&current.imagePath!==nextPath&&!(await this.db.product.count({where:{imagePath:current.imagePath}})))await this.imageStorage.remove(current.imagePath);await this.db.auditLog.create({data:{staffId:req?.staff?.id,action:'PRODUCT_IMAGE_UPLOAD:'+id}});return {id,imagePath:nextPath};}
- @Delete('products/:id/images') @RequireRoles(...managers) async deleteProductImage(@Param('id') id:string,@Req() req:any){if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Combo images are derived from component products');const current=await this.db.product.findUnique({where:{id},select:{id:true,imagePath:true,category:true}});if(!current||current.category==='combo')throw new NotFoundException('Product not found');await this.db.product.update({where:{id},data:{imagePath:null,imageData:null}});if(current.imagePath&&!(await this.db.product.count({where:{imagePath:current.imagePath}})))await this.imageStorage.remove(current.imagePath);await this.db.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_IMAGE_DELETE:'+id}});return {ok:true};}
+ @Post('products/:id/images')
+ @UseInterceptors(FileInterceptor('file',{limits:{fileSize:5*1024*1024}}))
+ @RequireRoles(...managers)
+ async uploadProductImage(@Param('id') id:string,@UploadedFile() file?:{buffer:Buffer},@Req() req?:any){
+  if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Combo images are derived from component products');
+  if(!file?.buffer)throw new BadRequestException('Image file is required');
+  const current=await this.db.product.findUnique({where:{id},select:{id:true,imagePath:true,category:true}});
+  if(!current||current.category==='combo')throw new NotFoundException('Product not found');
+  const nextPath=await this.imageStorage.save(id,file.buffer);
+  try {
+   await this.db.$transaction(async tx=>{
+    await tx.product.update({where:{id},data:{imagePath:nextPath,imageData:null}});
+    await tx.auditLog.create({data:{staffId:req?.staff?.id,action:'PRODUCT_IMAGE_UPLOAD:'+id}});
+   });
+  } catch(error) {
+   await this.imageStorage.remove(nextPath).catch(()=>{});
+   throw error;
+  }
+  if(current.imagePath&&current.imagePath!==nextPath){
+   try {
+    if(!(await this.db.product.count({where:{imagePath:current.imagePath}})))await this.imageStorage.remove(current.imagePath);
+   } catch(error) { console.warn('[product-image] old image cleanup deferred',current.imagePath,error); }
+  }
+  return {id,imagePath:nextPath};
+ }
+ @Delete('products/:id/images')
+ @RequireRoles(...managers)
+ async deleteProductImage(@Param('id') id:string,@Req() req:any){
+  if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Combo images are derived from component products');
+  const current=await this.db.product.findUnique({where:{id},select:{id:true,imagePath:true,category:true}});
+  if(!current||current.category==='combo')throw new NotFoundException('Product not found');
+  await this.db.$transaction(async tx=>{
+   await tx.product.update({where:{id},data:{imagePath:null,imageData:null}});
+   await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_IMAGE_DELETE:'+id}});
+  });
+  if(current.imagePath){
+   try {
+    if(!(await this.db.product.count({where:{imagePath:current.imagePath}})))await this.imageStorage.remove(current.imagePath);
+   } catch(error) { console.warn('[product-image] deleted image cleanup deferred',current.imagePath,error); }
+  }
+  return {ok:true};
+ }
  @Get('products') async list(){const rows=await this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true},orderBy:{id:'asc'}});return rows.map(withoutLegacyImageData);}
  @Get('categories') categories(){return this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});}
  @Post('products') @RequireRoles(...managers) async create(@Body() b:any,@Req() req:any){const data=product(b);const initialStock=b.initialStock===undefined?0:integer(b.initialStock,0,1000000);const requestedId=b.id===undefined||b.id===''?null:str(b.id);if(requestedId?.startsWith(COMBO_PREFIX))throw new BadRequestException('Reserved combo ID');return this.db.$transaction(async tx=>{await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(742019, 1)`;let id=requestedId;if(!id){const existing=await tx.product.findMany({where:{id:{startsWith:'SKU-ID'}},select:{id:true}});let max=0n;for(const row of existing){const match=/^SKU-ID(\d+)$/.exec(row.id);if(match){const n=BigInt(match[1]);if(n>max)max=n;}}id='SKU-ID'+String(max+1n).padStart(2,'0');}if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');if(await tx.product.findUnique({where:{id}}))throw new ConflictException('Duplicate ID');const p=await tx.product.create({data:{id,unit:'',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',artType:'',badge:'',desc:'',...data,costKnown:data.costPrice!==undefined&&data.costPrice>0,inventory:{create:{quantity:initialStock}}}});if(initialStock>0)await tx.stockMovement.create({data:{productId:id,delta:initialStock,reason:'Tồn kho ban đầu khi tạo sản phẩm',staffId:req.staff.id}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_CREATE:'+id}});return withoutLegacyImageData(p);});}
