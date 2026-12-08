@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shoppingMode, myGroupMember } from '../../stores/groupShopping';
+import { shoppingMode, myGroupMember, activeGroup, canAddGroup } from '../../stores/groupShopping';
 import { computed, onMounted, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowRight, CheckCircle2, ShoppingCart, X } from '@lucide/vue';
@@ -33,11 +33,11 @@ onBeforeUnmount(()=>{active=false;if(dialog.value?.open)dialog.value.close();});
 async function purchase(buy=false){
   if(buy&&shoppingMode.value==='group')return;
   if(busy.value)return;
-  const intent=plan.value,id=props.product.id;
+  const intent=plan.value,id=props.product.id,destination=shoppingMode.value;
   if(buy?!intent.canBuy:!intent.canAdd)return;
   pending.value=true; notice.value='';failed.value=false;
   try{
-    if(intent.addQuantity>0&&!await actions.addToCart(id,intent.addQuantity)){
+    if(intent.addQuantity>0&&!await actions.addToCart(id,intent.addQuantity,destination)){
       if(active){failed.value=true;notice.value='Chưa thêm được sản phẩm. Vui lòng thử lại.';}
       return;
     }
@@ -48,7 +48,7 @@ async function purchase(buy=false){
       close();
       actions.proceedToCheckout();
     }else{
-      notice.value=`Đã thêm ${intent.addQuantity} sản phẩm vào giỏ.`;
+      notice.value=`Đã thêm ${intent.addQuantity} sản phẩm vào ${destination==='group'?'nhóm':'giỏ cá nhân'}.`;
       quantity.value=plan.value.maxAdd?1:0;
     }
   }catch{
@@ -79,15 +79,15 @@ async function purchase(buy=false){
             </div>
             <p v-else class="commerce219-stock">{{plan.limit?'Đã đạt giới hạn số lượng.':'Chưa thể đặt thêm sản phẩm này.'}}</p>
             <div v-if="plan.maxAdd" class="commerce219-amount"><span>Tạm tính phần thêm</span><strong>{{formatMoney(plan.addSubtotal)}}</strong></div>
-            <div class="commerce219-quick-actions">
-              <button type="button" class="commerce219-action commerce219-outline" :disabled="busy||!plan.canAdd" @click="purchase()"><ShoppingCart :size="18" aria-hidden="true"/> {{pending?'Đang xử lý…':(shoppingMode==='group'?'Thêm vào nhóm':'Thêm vào giỏ')}}</button>
-              <button type="button" class="commerce219-action commerce219-primary" :disabled="busy||!plan.canBuy||shoppingMode==='group'" @click="purchase(true)">Mua ngay <ArrowRight :size="18" aria-hidden="true"/></button>
+            <p v-if="shoppingMode==='group'" class="commerce219-checkout-note">Thêm vào nhóm {{activeGroup?.name}}. Chủ nhóm sẽ đặt hàng chung.</p><div class="commerce219-quick-actions" :style="shoppingMode==='group'?{gridTemplateColumns:'1fr'}:undefined">
+              <button type="button" class="commerce219-action commerce219-outline" :disabled="busy||!plan.canAdd||(shoppingMode==='group'&&!canAddGroup())" @click="purchase()"><ShoppingCart :size="18" aria-hidden="true"/> {{pending?'Đang xử lý…':(shoppingMode==='group'?'Thêm vào nhóm':'Thêm vào giỏ')}}</button>
+              <button type="button" v-if="shoppingMode==='personal'" class="commerce219-action commerce219-primary" :disabled="busy||!plan.canBuy" @click="purchase(true)">Mua ngay <ArrowRight :size="18" aria-hidden="true"/></button>
             </div>
             <p v-if="plan.canBuy && shoppingMode==='personal'" class="commerce219-checkout-note">Mua ngay chỉ thanh toán món này: {{plan.checkoutQuantity}} sản phẩm · {{formatMoney(plan.checkoutSubtotal)}}. Các món khác vẫn được giữ trong giỏ.</p>
             <p v-if="notice" class="commerce219-notice" :data-error="failed" :role="failed?'alert':'status'">{{notice}}</p>
             <div class="commerce219-links">
               <RouterLink :to="{name:'pdp',query:{id:product.id}}" @click="close">Xem chi tiết <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
-              <RouterLink v-if="plan.inCart && shoppingMode==='personal'" to="/cart" @click="close">Xem giỏ hàng <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
+              <RouterLink v-if="activeGroup&&shoppingMode==='group'" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" @click="close">Xem giỏ nhóm <ArrowRight :size="15" aria-hidden="true"/></RouterLink><RouterLink v-if="plan.inCart && shoppingMode==='personal'" to="/cart" @click="close">Xem giỏ hàng <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
             </div>
           </div>
         </div>
