@@ -177,13 +177,14 @@ watch([isHome,activeHeroTheme,activeGroup],refreshSurface,{flush:'post'});
 </div>
 <TopStrip :inert="drawerOpen" />
 <SiteHeader :inert="drawerOpen" />
-<div v-if="activeGroup" class="group-shopping-bar" :inert="drawerOpen">
+<div v-if="activeGroup" class="group-shopping-bar" :data-unavailable="!groupFresh||!groupRemaining||activeGroup.status!=='OPEN'" :inert="drawerOpen">
   <div class="container group-shopping-inner">
     <RouterLink class="group-shopping-link" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}">
       <UsersRound :size="20" aria-hidden="true"/><span class="group-shopping-name"><strong>{{ activeGroup.name }}</strong><small>{{ groupStatus }}</small></span><ChevronRight :size="16" aria-hidden="true"/>
     </RouterLink>
     <div class="group-shopping-switch" role="group" aria-label="Chế độ mua hàng"><button type="button" :aria-pressed="shoppingMode==='personal'" @click="setShoppingMode('personal')">Cá nhân · {{cartCount}}</button><button type="button" :aria-pressed="shoppingMode==='group'" :disabled="groupRestoring||!groupRemaining||!canAddGroup()" @click="setShoppingMode('group')">Nhóm · {{groupCount}}</button></div>
   </div>
+  <p v-if="shoppingMode==='group'&&(!groupFresh||!groupRemaining||activeGroup.status!=='OPEN')" class="container group-shopping-notice" role="status">Chưa thể thêm món vào nhóm. Bạn vẫn có thể chuyển sang mua cá nhân.</p>
 </div>
 <DrawerBackdrop />
 <MobileDrawer />
@@ -208,5 +209,7 @@ watch([isHome,activeHeroTheme,activeGroup],refreshSurface,{flush:'post'});
 .group-shopping-switch button{min-height:36px;padding:6px 12px;border:0;border-radius:9px;background:transparent;color:var(--commerce-ink);font-size:12px;font-weight:650;white-space:nowrap;transition:background-color .18s,color .18s}
 .group-shopping-switch button[aria-pressed=true]{background:var(--commerce-action);color:white}.group-shopping-switch button:disabled{opacity:.5}.group-shopping-switch button:focus-visible{outline:2px solid var(--commerce-action);outline-offset:2px}
 @media(max-width:480px){.group-shopping-inner{gap:6px;flex-wrap:wrap}.group-shopping-link{flex:1 1 100%}.group-shopping-switch{width:100%}.group-shopping-switch button{flex:1;min-height:44px}}
+.group-shopping-notice{margin-block:0;padding-bottom:8px;font-size:12px;color:var(--commerce-muted);line-height:1.4}
+.group-shopping-switch button[aria-pressed=true]:disabled{opacity:1;outline:1px dashed currentColor;outline-offset:-3px}
 @media(prefers-reduced-motion:reduce){.group-shopping-switch button{transition:none}}
 </style>
