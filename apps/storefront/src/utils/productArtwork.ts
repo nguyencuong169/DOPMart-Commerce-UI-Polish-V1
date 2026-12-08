@@ -115,7 +115,7 @@ export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'art
 export function compactProductArtwork(source:string):string {
   return THUMBNAILS.get(source)??source;
 }
-export function getProductThumbnail(product?:Pick<Product,'name'|'unit'|'artType'|'imageData'|'imagePath'>|null):string {
+export function getProductThumbnail(product?:Pick<Product,'name'|'unit'|'artType'|'imagePath'>|null):string {
   return compactProductArtwork(getProductArtwork(product));
 }
 export function makeProductThumbnailUrl(artType:string):string {
