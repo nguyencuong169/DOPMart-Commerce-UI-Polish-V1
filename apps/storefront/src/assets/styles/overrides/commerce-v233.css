@@ -23,8 +23,10 @@
 .commerce27-toast.toast-msg:not(.show) {visibility:hidden;}
 .commerce27-toast.toast-msg.show {visibility:visible;}
 .commerce27-toast .commerce27-toast-content {flex:1;min-width:0;}
-.commerce27-toast .commerce27-toast-content span {overflow-wrap:anywhere;}
-.commerce27-toast :is(button,a):focus-visible {outline:2px solid #fff;outline-offset:2px;}
+.commerce27-toast .commerce27-toast-content span {overflow-wrap:anywhere;min-width:0;}
+.commerce27-toast .commerce215-toast-action{flex:none;min-height:var(--commerce-touch);display:inline-flex;align-items:center;white-space:normal;text-align:center;}
+@media(max-width:480px){.commerce27-toast.toast-msg{flex-wrap:wrap}.commerce27-toast .commerce27-toast-content{flex:1 1 calc(100% - 60px)}.commerce27-toast .commerce215-toast-action{order:1;margin-inline-start:auto}}
+.commerce27-toast :is(button,a):focus-visible {outline:2px solid var(--commerce-paper);outline-offset:2px;}
 @media(max-width:359px) {
   .commerce27-toast.toast-msg.show {gap:8px;padding:9px;max-width:calc(100vw - 20px);}
   .commerce-product-card .cart-add-btn[aria-busy=true] .add-caption {font-size:10px;}
