@@ -37,10 +37,11 @@ export function resolveComboComposition(products: readonly Product[], definition
       const catalogProduct = byId.get(item.productId);
       const resolved = resolvedById.get(item.productId);
       if (!catalogProduct || catalogProduct.category === 'combo') return { product: undefined, quantity: item.qty };
-      const currentProduct: Product = resolved ? {
+      const currentProduct: Product = definition ? {
         ...catalogProduct,
-        imagePath: resolved.imagePath ?? null,
-        ...(resolved.name ? { name: resolved.name } : {}),
+        // A resolved API definition is authoritative, including an explicit missing path.
+        imagePath: resolved?.imagePath ?? null,
+        ...(resolved?.name ? { name: resolved.name } : {}),
       } : catalogProduct;
       return { product: currentProduct, quantity: item.qty };
     });
