@@ -7,7 +7,6 @@ import ProductArtworkImage from './ProductArtworkImage.vue';
 
 type ArtworkProduct = Pick<Product, 'id' | 'name' | 'unit' | 'artType'> & {
   category?: string;
-  imageData?: string | null;
   imagePath?: string | null;
 };
 
