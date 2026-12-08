@@ -27,7 +27,7 @@ interface MockProduct {
   artType: string;
   badge: string;
   desc: string;
-  imageData?: string | null;
+  imagePath?: string | null;
   inventory: { quantity: number };
 }
 
@@ -214,7 +214,7 @@ function createInitialDb(): MockDb {
       artType: p.artType ?? '',
       badge: p.badge ?? '',
       desc: p.desc ?? '',
-      imageData: null,
+      imagePath: null,
       inventory: { quantity: qty },
     };
   });
@@ -630,7 +630,7 @@ function resolveCombo(db: MockDb, combo: MockCombo) {
       lineDiscount: discountPct === null || discountPct === undefined ? 0 : Math.round((lineGross * discountPct) / 100),
       lineNet: discountPct === null || discountPct === undefined ? lineGross : lineGross - Math.round((lineGross * discountPct) / 100),
       maxBundlesBySku,
-      imageData: product?.imageData ?? null,
+      imagePath: product?.imagePath ?? null,
       artType: product?.artType ?? 'combo',
     };
   });
@@ -771,7 +771,7 @@ export async function mockAdminRequest<T>(
       artType: String(b.artType ?? ''),
       badge: String(b.badge ?? ''),
       desc: String(b.desc ?? ''),
-      imageData: b.imageData ?? null,
+      imagePath: b.imagePath ?? null,
       inventory: { quantity: initialStock },
     };
     db.products.push(product);
@@ -815,7 +815,7 @@ export async function mockAdminRequest<T>(
       artType: b.artType !== undefined ? String(b.artType) : existing.artType,
       badge: b.badge !== undefined ? String(b.badge) : existing.badge,
       desc: b.desc !== undefined ? String(b.desc) : existing.desc,
-      imageData: b.imageData !== undefined ? b.imageData : existing.imageData,
+      imagePath: b.imagePath !== undefined ? b.imagePath : existing.imagePath,
     };
     writeDb(db);
     return db.products[idx] as unknown as T;
