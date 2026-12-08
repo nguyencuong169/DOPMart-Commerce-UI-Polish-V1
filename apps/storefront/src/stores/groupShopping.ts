@@ -4,7 +4,7 @@ import * as customer from '../services/customer';
 type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;quantity:number}[]}[] };
 type GroupHistory = {id:string;inviteCode:string;name:string;status:string;expiresAt:string;isOwner:boolean;order?:{status:string;total:number}|null};
 export const groupHistory=ref<GroupHistory[]>([]);
-export const groupMenuVisible=computed(()=>!!activeGroup.value||groupHistory.value.some(g=>g.isOwner&&g.status==='ORDERED'));
+export const groupMenuVisible=computed(()=>!!activeGroup.value&&['OPEN','LOCKED'].includes(activeGroup.value.status));
 export async function refreshGroupHistory(){if(!customer.connected.value)return;try{const rows=await customer.request<GroupHistory[]>('/commerce/group-orders');if(customer.connected.value)groupHistory.value=rows;}catch{}}
 function finished(g:Snapshot){return !['OPEN','LOCKED','ORDERED'].includes(g.status)||(g.status==='ORDERED'&&['completed','cancelled','delivered','canceled'].includes(g.order?.status??''));}
 const key='dop_group_shopping_v1';
