@@ -247,7 +247,7 @@ async function addBundle() {
     other = companion.value,
     destination = shoppingMode.value,
     groupId = activeGroup.value?.id;
-  if (!product || !other || busy.value || !bundle.value.canAdd) return;
+  if (!product || !other || busy.value || !bundle.value.canAdd || (destination==='group'&&!canAddGroup())) return;
   pending.value = true;
   pendingAction.value = "bundle";
   try {
@@ -468,7 +468,7 @@ void loadCombos();
                 type="button"
                 class="purchase-btn"
                 :class="{ 'commerce233-confirmed': added, 'purchase-btn-primary': shoppingMode==='group', 'purchase-btn-outline': shoppingMode==='personal' }"
-                :disabled="busy || !maxQty"
+                :disabled="busy || !maxQty || (shoppingMode==='group'&&!canAddGroup())"
                 :aria-busy="pendingAction === 'add' || undefined"
                 @click="addProduct()"
               >
