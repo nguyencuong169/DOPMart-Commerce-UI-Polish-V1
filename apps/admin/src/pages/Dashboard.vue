@@ -20,13 +20,13 @@ import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { ProductSkuItem } from "../types/admin";
 function resolveAdminProductImage(imagePath?: string | null): string {
   if (!imagePath || !imagePath.startsWith("uploads/products/") || imagePath.includes("\\") || imagePath.split("/").includes("..")) return "";
-  const base = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api").replace(/\\/+$/, "");
-  const origin = base.replace(/\\/api$/i, "");
+  const base = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api").replace(/\/+$/, "");
+  const origin = base.replace(/\/api$/i, "");
   return origin + "/" + imagePath;
 }
 
 function normalizeOrderProductName(value: string): string {
-  return value.trim().replace(/\\s*[x×]\\s*\\d+$/i, "").toLocaleLowerCase("vi");
+  return value.trim().replace(/\s*[x×]\s*\d+$/i, "").toLocaleLowerCase("vi");
 }
 
 function getOrderProductItems(value: string): Array<{ name: string; images: string[] }> {
