@@ -457,6 +457,7 @@ async function refreshProducts() {
   error.value = "";
   try {
     await catalog.load();
+    await catalog.loadCombos().catch(() => {});
     currentPage.value = Math.min(currentPage.value, totalPages.value);
     showToast("Đã cập nhật danh sách sản phẩm và danh mục", "neon");
   } catch {
@@ -506,6 +507,7 @@ onMounted(async () => {
   error.value = "";
   try {
     await catalog.load();
+    await catalog.loadCombos().catch(() => {});
   } catch {
     error.value =
       "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử Làm mới.";
