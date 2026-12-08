@@ -58,12 +58,12 @@ async function remoteMutation(id:string,qty:number,absolute=false){
     await reloadRemoteCart();return true;
   }catch(e){showToast(String(e),'error');return false;}finally{customer.busy.value=false;}
 }
-async function addToCart(id:string,qty=1){
+async function addToCart(id:string,qty=1,destination:'personal'|'group'=shoppingMode.value){
   const p=product(id);
   if(!p){showToast('Chưa tìm thấy sản phẩm. Vui lòng thử lại.','error');return false;}
   if(stockLimit(p)===0){showToast('Sản phẩm đã hết hàng','error');return false;}
   qty=Math.max(1,Math.floor(qty)||1);
-  if(shoppingMode.value==='group'){
+  if(destination==='group'){
     if(!await addGroupProduct(id,qty)){showToast('Không thể thêm vào nhóm. Kiểm tra trạng thái nhóm và tồn kho.','error');return false;}
     showToast('Đã thêm '+p.name+' vào nhóm','success');return true;
   }
