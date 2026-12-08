@@ -1,4 +1,7 @@
 import { defineConfig } from 'prisma/config';
+import dotenv from 'dotenv';
+
+dotenv.config({ path: require('path').resolve(__dirname, '.env') });
 
 export default defineConfig({
   seed: 'tsx prisma/seed.ts',
