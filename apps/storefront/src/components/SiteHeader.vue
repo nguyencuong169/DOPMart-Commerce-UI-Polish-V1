@@ -144,4 +144,9 @@ async function navigateSuggestions(event:KeyboardEvent){
 .site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn)[aria-current="page"]:hover{background:var(--commerce-action-hover)!important}
 .site-header #hdr-account-btn[aria-current="page"] :is(.commerce-account-icon,.commerce-account-label){color:var(--commerce-paper)!important}
 .site-header #hdr-account-btn[aria-current="page"] .commerce-account-check{background:var(--commerce-paper)!important;color:var(--commerce-action)!important;border-color:var(--commerce-action)}
+@media(min-width:768px){
+.site-header #hdr-account-btn.commerce-account-trigger{box-sizing:border-box;width:76px;min-width:76px;max-width:none;height:52px;padding:5px 8px;gap:3px;overflow:visible;flex:0 0 76px}
+.site-header #hdr-account-btn .commerce-account-label{display:block;max-width:none;line-height:1.25;font-size:11px;white-space:nowrap;overflow:visible}
+.site-header #hdr-account-btn .commerce-account-icon{flex-shrink:0}
+}
 </style>
