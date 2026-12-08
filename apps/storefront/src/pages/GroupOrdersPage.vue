@@ -11,7 +11,7 @@ onMounted(async()=>{try{await Promise.all([refreshGroupHistory(),refreshGroup()]
 const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác nhận',shipping:'Đang giao',completed:'Đã giao',cancelled:'Đã hủy'};
 </script>
 <template><main class="container purchase-page group-history-page">
-<CommercePageHeading kicker="DOP MART · ĐẶT NHÓM" title="Giỏ hàng nhóm" description="Quản lý nhóm đang hoạt động và theo dõi lịch sử đơn nhóm."/>
+<section class="page-header-surface"><CommercePageHeading kicker="DOP MART · ĐẶT NHÓM" title="Giỏ hàng nhóm" description="Quản lý nhóm đang hoạt động và theo dõi lịch sử đơn nhóm."/></section>
 <section v-if="activeGroup" class="purchase-panel">
 <div class="group-history-row"><UsersRound :size="24"/><div><h2>{{activeGroup.name}}</h2><p>{{activeGroup.status==='OPEN'?'Đang chọn món':activeGroup.status==='LOCKED'?'Đã khóa':'Đã đặt hàng'}}</p></div><RouterLink class="purchase-btn purchase-btn-primary" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}">Xem nhóm <ArrowRight :size="16"/></RouterLink></div>
 <div v-if="activeGroup.status==='OPEN'" class="group-history-row"><button class="purchase-btn purchase-btn-outline" :aria-pressed="shoppingMode==='personal'" @click="setShoppingMode('personal')">Mua cá nhân</button><RouterLink class="purchase-btn purchase-btn-primary" to="/products" @click="setShoppingMode('group')" v-if="canAddGroup()">Tiếp tục mua nhóm</RouterLink></div>
@@ -20,5 +20,5 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
 <p v-if="loading">Đang tải…</p><p v-else-if="!activeGroup&&!history.length">Bạn chưa có đơn nhóm đang hoạt động.</p><RouterLink to="/products" class="purchase-btn purchase-btn-outline">Tiếp tục mua sắm</RouterLink>
 </main></template>
 <style scoped>
-.group-history-page{max-width:var(--commerce-purchase-max);padding-inline:var(--commerce-page-gutter);padding-block:16px 40px;display:grid;gap:16px}.group-history-page h2,.group-history-page p{margin:0}.group-history-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:12px}.group-history-row>div{flex:1;min-width:0}.group-history-row p{font-size:13px;color:var(--commerce-muted);margin-top:4px}.group-history-item{border-bottom:1px solid var(--commerce-line);text-decoration:none;color:inherit}.group-history-page>.purchase-btn{justify-self:start}
+.group-history-page{width:100%;box-sizing:border-box;max-width:var(--commerce-content-max);padding-inline:var(--commerce-content-gutter);margin-inline:auto;padding-block:16px 40px;display:grid;gap:16px}.group-history-page h2,.group-history-page p{margin:0}.group-history-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:12px}.group-history-row>div{flex:1;min-width:0}.group-history-row p{font-size:13px;color:var(--commerce-muted);margin-top:4px}.group-history-item{border-bottom:1px solid var(--commerce-line);text-decoration:none;color:inherit}.group-history-page>.purchase-btn{justify-self:start}
 </style>
