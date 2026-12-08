@@ -48,6 +48,7 @@ async function remoteMutation(id:string,qty:number,absolute=false){
   if(customer.busy.value)return false;
   customer.busy.value=true;
   try {
+    await reloadRemoteCart();
     const old=commerce.cart.find(i=>i.id===id)?.qty||0;
     const stock=product(id)?stockLimit(product(id)!):99;
     const desired=absolute?qty:old+qty;
