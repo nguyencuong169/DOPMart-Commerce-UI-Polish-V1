@@ -1,7 +1,12 @@
 import { ref, computed, watch } from 'vue';
 import * as customer from '../services/customer';
 
-type Snapshot = { id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;quantity:number}[]}[] };
+type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;quantity:number}[]}[] };
+type GroupHistory = {id:string;inviteCode:string;name:string;status:string;expiresAt:string;isOwner:boolean;order?:{status:string;total:number}|null};
+export const groupHistory=ref<GroupHistory[]>([]);
+export const groupMenuVisible=computed(()=>!!activeGroup.value||groupHistory.value.some(g=>g.isOwner&&g.status==='ORDERED'));
+export async function refreshGroupHistory(){if(!customer.connected.value)return;try{const rows=await customer.request<GroupHistory[]>('/commerce/group-orders');if(customer.connected.value)groupHistory.value=rows;}catch{}}
+function finished(g:Snapshot){return !['OPEN','LOCKED','ORDERED'].includes(g.status)||(g.status==='ORDERED'&&['completed','cancelled','delivered','canceled'].includes(g.order?.status??''));}
 const key='dop_group_shopping_v1';
 export const activeGroup=ref<Snapshot|null>(null);
 export const shoppingMode=ref<'personal'|'group'>('personal');
@@ -25,7 +30,10 @@ export function rememberGroup(next:Snapshot,activate=false){
  if(!next.isMember||!customer.connected.value)return;
  if(activeGroup.value?.id===next.id&&(next.revision??0)<(activeGroup.value.revision??0))return;
  if(activeGroup.value?.id!==next.id){if(!activate&&activeGroup.value)return;generation++;stopStream();shoppingMode.value='personal';}
+ if(finished(next)){if(activeGroup.value?.id===next.id)forgetGroup(next.id);void refreshGroupHistory();return;}
  activeGroup.value=next;groupFresh.value=true;
+ if(next.status!=='OPEN')shoppingMode.value='personal';
+ if(next.status==='ORDERED')void refreshGroupHistory();
  if(!stream&&['OPEN','LOCKED'].includes(next.status))startStream(next.id);
  if(!['OPEN','LOCKED'].includes(next.status))stopStream();
  if(activate&&canAddGroup())shoppingMode.value='group';
@@ -44,7 +52,7 @@ export function restoreGroup(){
  if(restoreTask)return restoreTask;
  if(!customer.connected.value)return Promise.resolve();
  groupRestoring.value=true;
- restoreTask=(async()=>{try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(!saved?.code)return;pendingCode=saved.code;if(saved.mode==='group')shoppingMode.value='group';await refreshGroup(saved.code);if(activeGroup.value?.inviteCode===saved.code&&saved.mode==='group'){shoppingMode.value='group';save();}}catch{}finally{groupRestoring.value=false;}})().finally(()=>{restoreTask=undefined;});
+ restoreTask=(async()=>{try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(!saved?.code)return;pendingCode=saved.code;if(saved.mode==='group')shoppingMode.value='group';await refreshGroup(saved.code);if(activeGroup.value?.inviteCode===saved.code&&saved.mode==='group'&&canAddGroup()){shoppingMode.value='group';save();}}catch{}finally{groupRestoring.value=false;}})().finally(()=>{restoreTask=undefined;});
  return restoreTask;
 }
 export async function addGroupProduct(id:string,qty:number){
@@ -58,4 +66,4 @@ export async function addGroupProduct(id:string,qty:number){
  await refreshGroup(group.inviteCode);return true;
  }catch{await refreshGroup();return false;}finally{groupBusy.value=false;}
 }
-watch(customer.connected,(connected)=>{if(connected){void restoreGroup();}else{generation++;stopStream();pendingCode='';activeGroup.value=null;groupFresh.value=false;shoppingMode.value='personal';save();}});
+watch(customer.connected,(connected)=>{if(connected){void restoreGroup();void refreshGroupHistory();}else{groupHistory.value=[];generation++;stopStream();pendingCode='';activeGroup.value=null;groupFresh.value=false;shoppingMode.value='personal';save();}});
