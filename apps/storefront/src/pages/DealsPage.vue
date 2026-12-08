@@ -315,4 +315,6 @@ function pick(id: string) {
 #deals-category-sec #deals-category-grid :deep(.cat-art){display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 auto;width:100%;max-width:none;height:auto;aspect-ratio:1.28;box-sizing:border-box;overflow:hidden;margin:0}
 #deals-category-sec #deals-category-grid :deep(.cat-art img){position:static;display:block;width:100%;height:100%;min-height:0;max-width:100%;max-height:100%;object-fit:contain;transform:none;box-sizing:border-box}
 @media(max-width:767px){#deals-category-sec #deals-category-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px}}
+/* Match the shared storefront product density on desktop. */
+@media(min-width:1101px){#deals-hot-grid.product-grid.commerce-deals-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style>
