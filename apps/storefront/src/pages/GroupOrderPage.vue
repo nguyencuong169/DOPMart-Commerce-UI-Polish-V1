@@ -7,7 +7,7 @@ import * as customer from "../services/customer";
 import { loadProducts } from "../stores/catalog";
 import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
-import { activeGroup, rememberGroup, setShoppingMode } from "../stores/groupShopping";
+import { activeGroup, rememberGroup, setShoppingMode, forgetGroup } from "../stores/groupShopping";
 import { createId } from "../utils/createId";
 
 type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;artType:string;unit:string;imageData?:string|null;active:boolean;inventory?:{quantity:number}} };
@@ -27,7 +27,7 @@ const remaining=computed(()=>Math.max(0,new Date(group.value?.expiresAt||0).getT
 const remainingLabel=computed(()=>{const seconds=Math.ceil(remaining.value/1000);return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");});
 const isOpen=computed(()=>group.value?.status==="OPEN"&&remaining.value>0);
 const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
-const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value&&!myMember.value.readyAt);
+const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value);
 const readyCount=computed(()=>group.value?.members?.filter(m=>m.readyAt).length||0);
 const readyConfirm=ref(false);
 const myItems=computed(()=>myMember.value?.items||[]);
@@ -112,11 +112,22 @@ async function setQuantity(productId:string,quantity:number){
 }
 
 async function closeGroup(){
-  if(!group.value||!canEdit.value||busy.value)return;
+  if(!group.value||!canEdit.value||busy.value||myMember.value?.readyAt)return;
   if(!readyConfirm.value){readyConfirm.value=true;return;}
   busy.value=true;failure.value="";
   try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+group.value.id+"/ready","POST",{}));readyConfirm.value=false;}
   catch{await loadGroup(true);failure.value="Chưa thể chốt phần của bạn. Hãy kiểm tra tồn kho và trạng thái nhóm trước khi thử lại.";}
+  finally{busy.value=false;}
+}
+async function groupAction(action:"unready"|"close"|"leave"){
+  if(!group.value||busy.value||!synchronized.value||!isOpen.value)return;
+  const id=group.value.id;
+  if(action==="leave"&&!window.confirm("Rời nhóm và xóa phần món của bạn? Giỏ cá nhân không thay đổi."))return;
+  busy.value=true;failure.value="";
+  try{
+    if(action==="leave"){await customer.request("/commerce/group-orders/"+id+"/leave","POST",{});forgetGroup(id);await router.push({name:"catalog"});}
+    else acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+id+"/"+action,"POST",{}));
+  }catch{await loadGroup(true);failure.value="Không thể thực hiện. Hãy kiểm tra trạng thái nhóm và thử lại.";}
   finally{busy.value=false;}
 }
 async function extendGroup(){
@@ -185,10 +196,13 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
             <span v-if="!synchronized" role="status">Mất đồng bộ · đang kết nối lại</span>
             <button class="purchase-btn purchase-btn-outline" @click="copyInvite"><Copy :size="16"/> Sao chép link mời</button>
             <button v-if="group.isOwner&&isOpen" class="purchase-btn purchase-btn-outline" :disabled="busy||!synchronized" @click="extendGroup">Gia hạn 30 phút</button>
-            <button v-if="canEdit" class="purchase-btn purchase-btn-primary" :disabled="busy" @click="closeGroup"><LockKeyhole :size="16"/> Chốt phần của tôi</button>
+            <button v-if="canEdit&&!myMember?.readyAt" class="purchase-btn purchase-btn-primary" :disabled="busy" @click="closeGroup"><LockKeyhole :size="16"/> Xác nhận chọn xong</button>
+            <button v-if="canEdit&&myMember?.readyAt" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="groupAction('unready')">Chỉnh sửa lại món</button>
+            <button v-if="canEdit&&!group.isOwner" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="groupAction('leave')">Rời nhóm</button>
+            <button v-if="canEdit&&group.isOwner" class="purchase-btn purchase-btn-primary" :disabled="busy||readyCount!==group.members.length" @click="groupAction('close')">Khóa nhóm và đặt hàng</button>
           </div>
         </section>
-        <section v-if="readyConfirm&&canEdit" class="purchase-panel group-order-panel" role="group" aria-label="Xác nhận chốt món"><p>Hãy đảm bảo những người được mời đã tham gia nhóm. Sau khi chốt, bạn không thể sửa món. Khi mọi thành viên đã chốt, nhóm sẽ khóa và không nhận thêm người.</p><div class="group-order-actions"><button class="purchase-btn purchase-btn-outline" :disabled="busy" @click="readyConfirm=false">Quay lại</button><button class="purchase-btn purchase-btn-primary" :disabled="busy" @click="closeGroup">Xác nhận chốt</button></div></section><div class="group-invite-link"><label for="group-invite-url">Link mời tham gia nhóm</label><input id="group-invite-url" ref="inviteInput" :value="inviteLink" readonly class="checkout-input" @focus="inviteInput?.select()"/></div>
+        <section v-if="readyConfirm&&canEdit" class="purchase-panel group-order-panel" role="group" aria-label="Xác nhận chốt món"><p>Bạn có thể sửa món khi nhóm còn mở. Khi sửa, trạng thái sẽ trở về đang chọn. Chỉ chủ nhóm mới có quyền khóa nhóm.</p><div class="group-order-actions"><button class="purchase-btn purchase-btn-outline" :disabled="busy" @click="readyConfirm=false">Quay lại</button><button class="purchase-btn purchase-btn-primary" :disabled="busy" @click="closeGroup">Xác nhận chọn xong</button></div></section><div class="group-invite-link"><label for="group-invite-url">Link mời tham gia nhóm</label><input id="group-invite-url" ref="inviteInput" :value="inviteLink" readonly class="checkout-input" @focus="inviteInput?.select()"/></div>
         <section v-if="!group.isMember" class="purchase-panel group-order-join">
           <h2>{{ group.owner?.name || "Chủ nhóm" }} mời bạn tham gia</h2>
           <p>Tham gia để chọn sản phẩm. Bạn chỉ chỉnh sửa được phần sản phẩm của mình.</p>
@@ -196,7 +210,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
         </section>
         <template v-else>
           <section class="purchase-panel group-order-panel" v-if="canEdit">
-            <div class="purchase-panel-heading"><h2><Plus :size="19"/> Thêm sản phẩm của bạn</h2><p>Nhóm khóa khi tất cả thành viên chốt.</p></div>
+            <div class="purchase-panel-heading"><h2><Plus :size="19"/> Thêm sản phẩm của bạn</h2><p>Chủ nhóm khóa sau khi tất cả thành viên xác nhận.</p></div>
             <RouterLink :to="{name:'catalog'}" class="purchase-btn purchase-btn-outline" @click="group && rememberGroup(group,true);setShoppingMode('group')">Tiếp tục chọn món trong cửa hàng</RouterLink>
             
           </section>
