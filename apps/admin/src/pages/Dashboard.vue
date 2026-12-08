@@ -1,8 +1,8 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { watchEffect } from "vue";
 import { ref, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
-import { adminRequest, adminImageUrl } from "../auth";
+import { adminRequest } from "../auth";
 import { useAdmin } from "../store";
 import { money } from "../domain";
 import { useToast } from "../composables/useToast";
@@ -18,21 +18,63 @@ import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosStockInModal from "../components/common/PosStockInModal.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { ProductSkuItem } from "../types/admin";
-function getProductImageSrc(name: string): string | undefined {
-  const lower = name.trim().toLocaleLowerCase('vi-VN');
-  const combo = catalog.combos.find(c => c.name.trim().toLocaleLowerCase('vi-VN') === lower);
-  const componentImage = (combo?.itemsResolved ?? [])
-    .map((item: any) => adminImageUrl(item.imagePath))
-    .find((url: string) => !!url);
-  if (componentImage) return componentImage;
-  const product = catalog.products.find(p => p.name.trim().toLocaleLowerCase('vi-VN') === lower);
-  if (product?.category !== 'combo' && product?.imagePath) return adminImageUrl(product.imagePath) || undefined;
-  return undefined;
+import colaBottleImg from "../assets/products/cola-bottle.webp";
+import laysImg from "../assets/products/lays.webp";
+import chocopieImg from "../assets/products/classic44.webp";
+import waterImg from "../assets/products/water.webp";
+import noodleImg from "../assets/products/noodle.webp";
+import peanutsImg from "../assets/products/peanuts.webp";
+import chinsuImg from "../assets/products/chinsu.webp";
+import modernImg from "../assets/products/modern.webp";
+import redbullImg from "../assets/products/redbull.webp";
+import spicyImg from "../assets/products/spicy.webp";
+import stingImg from "../assets/products/sting.webp";
+import comboOfficeImg from "../assets/products/deals/office.webp";
+import comboEnergyImg from "../assets/products/deals/energy.webp";
+import comboNoodleImg from "../assets/products/deals/noodles.webp";
+
+const PRODUCT_IMG_MAP: Record<string, string> = {
+  coca: colaBottleImg,
+  cola: colaBottleImg,
+  lays: laysImg,
+  lay: laysImg,
+  choco: chocopieImg,
+  pie: chocopieImg,
+  lavie: waterImg,
+  "nước suối": waterImg,
+  noodle: noodleImg,
+  mì: noodleImg,
+  hảo: noodleImg,
+  peanuts: peanutsImg,
+  đậu: peanutsImg,
+  chinsu: chinsuImg,
+  c2: modernImg,
+  trà: modernImg,
+  redbull: redbullImg,
+  bò: redbullImg,
+  spicy: spicyImg,
+  cay: spicyImg,
+  sting: stingImg,
+  combo: comboOfficeImg,
+  teabreak: comboOfficeImg,
+  office: comboOfficeImg,
+  energy: comboEnergyImg,
+  noodles: comboNoodleImg,
+  "combo mì": comboNoodleImg,
+  "combo năng lượng": comboEnergyImg,
+};
+
+function getProductImageSrc(name: string): string {
+  const lower = name.toLowerCase();
+  for (const [key, img] of Object.entries(PRODUCT_IMG_MAP)) {
+    if (lower.includes(key)) return img;
+  }
+  return comboOfficeImg;
 }
 
 function getOrderProductItems(
   products: string,
-): Array<{ name: string; img?: string }> {
+): Array<{ name: string; img: string }> {
   return products
     .split(",")
     .map((s) => s.trim())
@@ -216,7 +258,6 @@ async function refreshDashboard() {
     await Promise.all([
       loadDashboardStats(),
       catalog.load().then(() => { catalogLoaded.value = true; }),
-      catalog.loadCombos().catch(() => {}),
       adminRequest<RealOrder[]>("/orders").then((orders) => { realOrders.value = orders; }),
     ]);
   } catch {
@@ -259,7 +300,6 @@ onMounted(async () => {
   }
   try {
     await catalog.load();
-    await catalog.loadCombos().catch(() => {});
     catalogLoaded.value = true;
   } catch {
     catalogLoaded.value = false;
@@ -747,17 +787,17 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 >
                   {{ o.id }}
                 </td>
-                <td style="white-space: nowrap">{{ o.customer }}</td>
+                <td class="dash-cust-cell">{{ o.customer }}</td>
                 <td>
                   <div class="prod-box">
                     <div
-                      v-for="item in getOrderProductItems(o.products)"
+                      v-for="item in getOrderProductItems(o.products).slice(0, 1)"
                       :key="item.name"
                       class="prod-thumb"
                     >
                       <img
-                        width="44"
-                        height="44"
+                        width="36"
+                        height="36"
                         :src="item.img"
                         :alt="o.products"
                       />
@@ -794,6 +834,47 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="mobile-orders-list" aria-label="Đơn hàng gần đây">
+          <div v-if="!allRealOrders.length" class="recent-empty">Chưa có đơn hàng.</div>
+          <div
+            v-for="o in allRealOrders"
+            :key="`m-${o.id}`"
+            class="m-dash-order-card"
+            :class="`m-dash-order-card--${statusTone[o.status]}`"
+            @click="openOrderDetail(o)"
+          >
+            <div class="m-dash-order-top">
+              <div class="m-dash-order-id mono">{{ o.id }} • {{ o.customer }}</div>
+              <PosStatusTag
+                :label="statusLabelMap[o.status]"
+                :tone="statusTone[o.status]"
+              />
+            </div>
+            <div class="m-dash-order-prod">
+              <div
+                v-if="getOrderProductItems(o.products)[0]"
+                class="prod-thumb"
+              >
+                <img
+                  width="44"
+                  height="44"
+                  :src="getOrderProductItems(o.products)[0].img"
+                  :alt="o.products"
+                />
+              </div>
+              <div class="m-dash-order-prod-meta">
+                <div class="m-dash-order-title">{{ o.products }}</div>
+                <div class="prod-meta">{{ o.products.split(",").length }} sản phẩm</div>
+              </div>
+            </div>
+            <div class="m-dash-order-foot">
+              <span class="mono m-dash-order-total">{{ formatVnd(o.total) }}</span>
+              <button type="button" class="act-btn" @click.stop="openOrderDetail(o)">
+                Xem ›
+              </button>
+            </div>
+          </div>
         </div>
         <div class="recent-orders-footer"><span>{{ allRealOrders.length }} đơn gần nhất</span><button type="button" class="act-btn" @click="router.push('/orders')">Xem tất cả đơn hàng ›</button></div>
       </div>
@@ -843,110 +924,112 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
       </div>
     </section>
 
-    <div
-      v-if="detailPanelOpen"
-      class="pos-drawer-backdrop"
-      @click.self="closeOrderDetail"
-    >
+    <Teleport to="body">
       <div
-        class="pos-drawer-panel"
-        :class="`pos-drawer--${selectedOrder ? statusTone[mappedOrderStatus(selectedOrder)] || 'neon' : 'neon'}`"
+        v-if="detailPanelOpen"
+        class="pos-drawer-backdrop"
+        @click.self="closeOrderDetail"
       >
-        <div class="pos-drawer-head">
-          <h3 class="pos-drawer-head-title">
-            BIÊN LAI 80MM // {{ selectedOrder?.id || '' }}
-          </h3>
-          <button
-            type="button"
-            class="act-btn"
-            @click="closeOrderDetail"
-            aria-label="Đóng"
-          >
-            ✕
-          </button>
-        </div>
-        <div class="pos-drawer-body">
-          <div v-if="selectedOrder" class="receipt-80mm">
-            <div class="r80-store-head">
-              <div class="r80-logo-badge">DOP&nbsp;MART&nbsp;SYSTEM</div>
+        <div
+          class="pos-drawer-panel"
+          :class="`pos-drawer--${selectedOrder ? statusTone[mappedOrderStatus(selectedOrder)] || 'neon' : 'neon'}`"
+        >
+          <div class="pos-drawer-head">
+            <h3 class="pos-drawer-head-title">
+              BIÊN LAI 80MM // {{ selectedOrder?.id || '' }}
+            </h3>
+            <button
+              type="button"
+              class="act-btn"
+              @click="closeOrderDetail"
+              aria-label="Đóng"
+            >
+              ✕
+            </button>
+          </div>
+          <div class="pos-drawer-body">
+            <div v-if="selectedOrder" class="receipt-80mm">
+              <div class="r80-store-head">
+                <div class="r80-logo-badge">DOP&nbsp;MART&nbsp;SYSTEM</div>
+                <div
+                  style="font-size: 10px; color: #334155; font-weight: 700"
+                >
+                  QUẦY POS_01 • 128 NGUYỄN TRÃI
+                </div>
+              </div>
+              <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
               <div
-                style="font-size: 10px; color: #334155; font-weight: 700"
+                class="r80-status-stamp"
+                :class="
+                  'r80-status-stamp--' +
+                    (mappedOrderStatus(selectedOrder) as any)
+                "
               >
-                QUẦY POS_01 • 128 NGUYỄN TRÃI
+                <span>TRẠNG THÁI BILL</span>
+                <span>
+                  {{
+                    statusLabelMap[mappedOrderStatus(selectedOrder)] ||
+                      selectedOrder.status
+                  }}
+                </span>
               </div>
-            </div>
-            <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
-            <div
-              class="r80-status-stamp"
-              :class="
-                'r80-status-stamp--' +
-                  (mappedOrderStatus(selectedOrder) as any)
-              "
-            >
-              <span>TRẠNG THÁI BILL</span>
-              <span>
-                {{
-                  statusLabelMap[mappedOrderStatus(selectedOrder)] ||
-                    selectedOrder.status
-                }}
-              </span>
-            </div>
-            <div class="r80-meta-grid">
-              <div class="r80-meta-row">
-                <span>Số hóa đơn:</span
-              ><b>{{ selectedOrder.id }}</b>
+              <div class="r80-meta-grid">
+                <div class="r80-meta-row">
+                  <span>Số hóa đơn:</span
+                ><b>{{ selectedOrder.id }}</b>
+                </div>
+                <div class="r80-meta-row">
+                  <span>Khách hàng:</span
+                ><b>{{ selectedOrder.recipient }}</b>
+                </div>
+                <div class="r80-meta-row">
+                  <span>Tổng tiền:</span
+                ><b>
+                  {{ selectedOrder.total.toLocaleString("vi-VN") }}đ
+                </b>
+                </div>
               </div>
-              <div class="r80-meta-row">
-                <span>Khách hàng:</span
-              ><b>{{ selectedOrder.recipient }}</b>
-              </div>
-              <div class="r80-meta-row">
-                <span>Tổng tiền:</span
-              ><b>
-                {{ selectedOrder.total.toLocaleString("vi-VN") }}đ
-              </b>
-              </div>
-            </div>
-            <div
-              v-for="i in selectedOrder.items"
-              class="r80-item"
-              :key="`item-${i.productId}`"
-            >
-              <span>{{ productName(i.productId) }} (×{{ i.quantity }})</span>
-              <b>
-                {{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ
-              </b>
-            </div>
-            <div class="r80-grand-total">
-              <span>TỔNG CỘNG</span>
-              <span>
-                {{ selectedOrder.total.toLocaleString("vi-VN") }}đ
-              </span>
-            </div>
-            <div class="r80-foot-note">
-              <span
-                style="font-size: 10px; color: #475569; font-weight: 700"
+              <div
+                v-for="i in selectedOrder.items"
+                class="r80-item"
+                :key="`item-${i.productId}`"
               >
-                Đã thanh toán &amp; hoàn tất hóa đơn
-              </span>
-              <span>★ SMALL MONEY - BIG HAPPY ★</span>
+                <span>{{ productName(i.productId) }} (×{{ i.quantity }})</span>
+                <b>
+                  {{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ
+                </b>
+              </div>
+              <div class="r80-grand-total">
+                <span>TỔNG CỘNG</span>
+                <span>
+                  {{ selectedOrder.total.toLocaleString("vi-VN") }}đ
+                </span>
+              </div>
+              <div class="r80-foot-note">
+                <span
+                  style="font-size: 10px; color: #475569; font-weight: 700"
+                >
+                  Đã thanh toán &amp; hoàn tất hóa đơn
+                </span>
+                <span>★ SMALL MONEY - BIG HAPPY ★</span>
+              </div>
             </div>
           </div>
-        </div>
-        <div class="pos-drawer-foot">
-          <button type="button" class="pos-btn" @click="closeOrderDetail">
-            Đóng
-          </button>
-          <button
-            type="button"
-            class="pos-btn pos-btn--neon"
-            @click="printDashboardReceipt"
-          >
-            In bill 80mm
-          </button>
+          <div class="pos-drawer-foot">
+            <button type="button" class="pos-btn" @click="closeOrderDetail">
+              Đóng
+            </button>
+            <button
+              type="button"
+              class="pos-btn pos-btn--neon"
+              @click="printDashboardReceipt"
+            >
+              In bill 80mm
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </Teleport>
 
     <PosStockInModal
       :is-open="stockInModalOpen"
@@ -968,7 +1051,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 .pos-bento-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
+  gap: 14px;
   width: 100%;
   margin-bottom: 4px;
 }
@@ -998,6 +1081,13 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text-dim);
+}
+
+.bar-chart-svg {
+  width: 100%;
+  height: auto;
+  max-height: 190px;
+  display: block;
 }
 
 .bar-chart-svg text {
@@ -1229,8 +1319,13 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 .prod-box {
   display: flex;
   align-items: center;
-  gap: 11px;
-  min-width: 165px;
+  gap: 10px;
+  min-width: 0;
+  max-width: 230px;
+}
+.prod-box > div:last-child {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .prod-thumb {
@@ -1416,13 +1511,14 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 .pos-drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--z-overlay);
   background: rgba(4, 6, 9, 0.78);
   display: flex;
   justify-content: flex-end;
 }
 
 .pos-drawer-panel {
+  box-sizing: border-box;
   width: 100%;
   max-width: 440px;
   height: 100%;
@@ -1452,6 +1548,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding-bottom: 12px;
   margin-bottom: 14px;
   border-bottom: 1.5px dashed var(--line-crisp);
@@ -1459,6 +1556,8 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 
 .pos-drawer-head-title {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--fs-lg);
   font-weight: 800;
@@ -1637,6 +1736,9 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 }
 
 @media (max-width: 860px) {
+  .pos-bento-2 {
+    gap: 12px;
+  }
   .pos-drawer-backdrop {
     align-items: flex-end;
   }
@@ -1644,13 +1746,35 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
     width: 100%;
     max-width: 100%;
     height: auto;
-    max-height: 88vh;
+    max-height: 90dvh;
     border-left-width: 1.5px;
     border-left-style: dashed;
     border-top: 4px solid var(--neon);
     border-radius: 16px 16px 0 0;
-    padding-bottom: calc(20px + var(--safe-bottom));
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
     animation: posDrawerInMobile 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .pos-drawer--amber.pos-drawer-panel { border-top-color: var(--amber); border-left-color: var(--line-amber); }
+  .pos-drawer--coral.pos-drawer-panel { border-top-color: var(--coral); border-left-color: var(--line-coral); }
+  .pos-drawer--sky.pos-drawer-panel { border-top-color: var(--sky); border-left-color: var(--line-sky); }
+  .pos-drawer-head .act-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .pos-drawer-foot {
+    flex-wrap: wrap;
+  }
+  .pos-drawer-foot .pos-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+  .cat-chip {
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+  .stock-row {
+    min-height: 48px;
+    padding: 12px 4px;
   }
   @keyframes posDrawerInMobile {
     from { transform: translateY(100%); }
@@ -1666,6 +1790,70 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   .pos-bento-2 {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.mobile-orders-list {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+.m-dash-order-card {
+  background: var(--surface-elev);
+  border-top: 1.5px dashed var(--line-bright);
+  border-right: 1.5px dashed var(--line-bright);
+  border-bottom: 1.5px dashed var(--line-bright);
+  border-left: 4px solid var(--neon);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+}
+.m-dash-order-card--amber { border-left-color: var(--amber); }
+.m-dash-order-card--coral { border-left-color: var(--coral); }
+.m-dash-order-card--sky { border-left-color: var(--sky); }
+.m-dash-order-top,
+.m-dash-order-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.m-dash-order-id {
+  font-weight: 800;
+  color: var(--text-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.m-dash-order-prod {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.m-dash-order-prod-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.m-dash-order-title {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-ink);
+  overflow-wrap: anywhere;
+}
+.m-dash-order-foot {
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-crisp);
+}
+.m-dash-order-total {
+  font-weight: 800;
+  color: var(--neon);
+}
+.m-dash-order-foot .act-btn {
+  min-height: 44px;
+  min-width: 84px;
 }
 
 @media (max-width: 860px) {
@@ -1688,8 +1876,14 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
     flex: 0 0 74%;
     scroll-snap-align: start;
   }
-  .pos-table-wrap {
-    display: block;
+  #ordersSection .pos-table-wrap {
+    display: none;
+  }
+  #ordersSection .mobile-orders-list {
+    display: flex;
+  }
+  .recent-orders-footer .act-btn {
+    min-height: 44px;
   }
 }
 
@@ -1699,7 +1893,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   grid-auto-rows: minmax(0, 1fr);
 }
 
-@media (max-width: 480px) {
+@media (max-width: 520px) {
   .donut-split-2-1 {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1708,6 +1902,16 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   }
   .pos-kpis .receipt-ticket {
     flex: 0 0 84%;
+  }
+  .bar-hover-readout {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+@media (max-width: 360px) {
+  .cat-chip-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1752,14 +1956,25 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   }
 }
 
-.pos-bento-grow { grid-template-columns: repeat(2,minmax(0,1fr)); min-width:0; }
+.pos-bento-grow { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); min-width:0; }
 .pos-bento-grow > .receipt-ticket { min-width:0; min-height:0; overflow:hidden; }
 #ordersSection .dashboard-scroll, #stockSection .dashboard-scroll { max-height:clamp(240px,40vh,440px); min-height:0; min-width:0; max-width:100%; overflow:auto !important; overscroll-behavior:contain; scrollbar-width:thin; }
-#ordersSection .pos-table { min-width:680px; }
+#ordersSection .pos-table { width:100%; min-width:0; }
+#ordersSection .pos-table th,
+#ordersSection .pos-table td { padding:9px 6px; }
+#ordersSection .dash-cust-cell { max-width:96px; overflow-wrap:anywhere; }
+#ordersSection .prod-box { max-width:155px; gap:8px; }
+#ordersSection .prod-thumb { width:36px; height:36px; }
+@media (max-width: 1360px) {
+  #ordersSection .pos-table th,
+  #ordersSection .pos-table td { padding:8px 4px; }
+  #ordersSection .dash-cust-cell { max-width:84px; }
+  #ordersSection .prod-box { max-width:130px; gap:6px; }
+}
 #stockSection .stock-main { min-width:0; flex:1; }
 #stockSection .stock-top { flex-wrap:wrap; gap:6px; }
 #stockSection .stock-top b { overflow-wrap:anywhere; min-width:0; }
-@media(max-width:900px){.pos-bento-grow{grid-template-columns:minmax(0,1fr);} }
+@media(max-width:1180px){.pos-bento-grow{grid-template-columns:minmax(0,1fr);} }
 
 /* Keep the card header outside the scrollport; constrain the actual list. */
 .pos-bento-grow { align-items: start; }
@@ -1778,14 +1993,21 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 @media(max-width:980px){.pos-bento-grow{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){#ordersSection .dashboard-scroll,#stockSection .dashboard-scroll{max-height:320px;max-height:min(320px,55dvh)}}
 
-.pos-bento-grow{gap:14px;align-items:stretch}
-#ordersSection .dashboard-scroll,#stockSection .dashboard-scroll{flex:0 1 auto}
+#ordersSection .pos-table{width:100%;min-width:0}
 #ordersSection .pos-table th{padding-top:10px}
 #ordersSection .pos-table tbody tr:last-child td{border-bottom:0}
+.pos-bento-grow{flex:0 0 auto;min-height:auto;grid-auto-rows:auto;gap:14px;align-items:stretch}
+#ordersSection,#stockSection{min-height:auto}
+#ordersSection .dashboard-scroll,#stockSection .dashboard-scroll{flex:1 1 auto;min-height:240px;max-height:clamp(260px,42dvh,420px)}
 .recent-orders-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:12px;border-top:1px dashed var(--line-crisp);color:var(--text-sub);font-size:var(--fs-xs)}
 .recent-orders-footer .act-btn{white-space:normal}
 .recent-empty{text-align:center;padding:24px!important;color:var(--text-dim)}
-@media(max-width:860px){.pos-bento-grow{gap:10px}}
+@media(max-width:860px){
+  .pos-bento-grow{gap:10px}
+  #ordersSection .dashboard-scroll,#stockSection .dashboard-scroll{min-height:0;max-height:360px}
+  #ordersSection .pos-table-wrap.dashboard-scroll{display:none}
+  #ordersSection .mobile-orders-list{display:flex}
+}
 </style>
 <style scoped>
 @media print {

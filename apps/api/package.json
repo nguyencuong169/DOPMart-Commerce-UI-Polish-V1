@@ -13,8 +13,10 @@
     "db:seed": "prisma db seed",
     "admin:create": "tsx prisma/create-admin.ts",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "db:demo": "tsx prisma/demo.ts",
-    "db:images:backfill": "tsx prisma/backfill-product-images.ts"
+    "db:demo": "tsx prisma/demo.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.0",

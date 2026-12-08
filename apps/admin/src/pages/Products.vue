@@ -2,10 +2,9 @@
 import {useConfirmDialog} from "../composables/useConfirmDialog";
 import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
-import { ref, computed, onMounted, onBeforeUnmount, unref, inject, type Ref } from "vue";
+import { ref, computed, onMounted, unref, inject, type Ref } from "vue";
 import { useRoute } from "vue-router";
 import { useAdmin } from "../store";
-import { adminImageUrl } from "../auth";
 import { money } from "../domain";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
@@ -28,6 +27,30 @@ import type {
   KpiMetricItem,
   NavItemConfig,
 } from "../types/admin";
+
+import colaBottleImg from "../assets/products/cola-bottle.webp";
+import laysImg from "../assets/products/lays.webp";
+import chocopieImg from "../assets/products/classic44.webp";
+import waterImg from "../assets/products/water.webp";
+import noodleImg from "../assets/products/noodle.webp";
+import peanutsImg from "../assets/products/peanuts.webp";
+import chinsuImg from "../assets/products/chinsu.webp";
+import modernImg from "../assets/products/modern.webp";
+import redbullImg from "../assets/products/redbull.webp";
+import spicyImg from "../assets/products/spicy.webp";
+import stingImg from "../assets/products/sting.webp";
+import comboOfficeImg from "../assets/products/deals/office.webp";
+import comboEnergyImg from "../assets/products/deals/energy.webp";
+import comboNoodleImg from "../assets/products/deals/noodles.webp";
+
+const IMAGE_MAP: Record<string, string> = {
+  drinks: colaBottleImg,
+  snacks: laysImg,
+  candy: chocopieImg,
+  noodles: noodleImg,
+  dry: peanutsImg,
+  combo: comboOfficeImg,
+};
 
 const route = useRoute();
 const catalog = useAdmin();
@@ -55,27 +78,27 @@ const csvPreview = ref<any[]>([]);
 const imageInput = ref<HTMLInputElement | null>(null);
 const imageBusy = ref(false);
 const imageName = ref("");
-const pendingImage = ref<File | null>(null);
-const imagePreviewUrl = ref<string | null>(null);
-const imageClearRequested = ref(false);
-function resetPendingImage() { if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value); imagePreviewUrl.value = null; pendingImage.value = null; imageClearRequested.value = false; }
-onBeforeUnmount(resetPendingImage);
 const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
 async function chooseImage(event: Event) {
   const input = event.target as HTMLInputElement; const file = input.files?.[0]; const current = draft.value;
   input.value = ""; if (!file || !current || imageBusy.value) return;
-  if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) { error.value = "Chọn ảnh JPG, PNG hoặc WebP không quá 5 MB."; return; }
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 10000000) { error.value = "Chọn ảnh JPG, PNG hoặc WebP dưới 10 MB."; return; }
   imageBusy.value = true; error.value = "";
   try {
-    if (draft.value !== current) return;
-    if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value);
-    imagePreviewUrl.value = URL.createObjectURL(file);
-    pendingImage.value = file;
-    imageClearRequested.value = false;
-    imageName.value = file.name;
+    const bitmap = await createImageBitmap(file);
+    try {
+      const canvas = document.createElement("canvas"); const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext("2d"); if (!ctx) throw Error("Không thể xử lý ảnh");
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      let data = canvas.toDataURL("image/webp", .8);
+      for (const quality of [.65,.5,.35,.2]) { if (data.length <= 240000) break; data = canvas.toDataURL("image/webp", quality); }
+      if (data.length > 240000) throw Error("Ảnh vẫn quá lớn sau khi nén. Hãy chọn ảnh khác có dung lượng nhỏ hơn.");
+      if (draft.value === current) { current.imageData = data; imageName.value = file.name; }
+    } finally { bitmap.close(); }
   } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
 }
-function clearImage() { if (draft.value?.category === 'combo') return; if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value); imagePreviewUrl.value = null; pendingImage.value = null; imageClearRequested.value = true; if (draft.value) draft.value.imagePath = null; imageName.value = ""; }
+function clearImage() { if (draft.value) draft.value.imageData = undefined; imageName.value = ""; }
 const error = ref("");
 const loading = ref(false);
 
@@ -222,19 +245,18 @@ function stockLabel(stock: number, active = true, target = 10): string {
   return "Đang bán";
 }
 
-function getProductImageSrc(p: { id?: string; name?: string; category: string; imagePath?: string | null }): string | undefined {
-  if (p.category === 'combo') {
-    const combo = catalog.combos.find(c => c.id === p.id || c.name === p.name);
-    return (combo?.itemsResolved ?? [])
-      .map((item: any) => adminImageUrl(item.imagePath))
-      .find((url: string) => !!url) || undefined;
-  }
-  return p.imagePath ? adminImageUrl(p.imagePath) || undefined : undefined;
+function getProductImageSrc(p: {
+  category: string;
+  artType?: string;
+  name?: string;
+  imageData?: string;
+}): string {
+  if (p.imageData) return p.imageData;
+  return IMAGE_MAP[p.category] || colaBottleImg;
 }
 
 async function save() {
   if (!draft.value || loading.value || importing.value || imageBusy.value || confirmOpen.value) return;
-  if (pendingImage.value && draft.value.category === 'combo') { error.value = 'Ảnh Combo được ghép từ ảnh sản phẩm thành phần, không tải ảnh riêng.'; return; }
   const payload = { ...draft.value, id: draft.value.id.trim(), name: draft.value.name.trim(), active: draft.value.selling };
   if (!payload.name || !catalog.categories.some(c => c.id === payload.category) || !Number.isSafeInteger(payload.price) || payload.price < 0 || !Number.isSafeInteger(payload.costPrice ?? 0) || (payload.costPrice ?? 0) < 0) { error.value = "Kiểm tra tên, danh mục, giá bán và giá vốn."; return; }
   if (editingId.value === null && (!Number.isInteger(payload.stock) || payload.stock < 0 || payload.stock > 1000000)) { error.value = "Số lượng tồn kho ban đầu phải là số nguyên từ 0 đến 1.000.000."; return; }
@@ -246,19 +268,13 @@ async function save() {
   if (loading.value || importing.value) return;
   loading.value = true;
   error.value = "";
-  let metadataSaved = false;
   try {
-    const saved = await catalog.save(editingId.value === null ? {...payload,id:"",sku:""} : payload, editingId.value === null ? "create" : "update");
-    metadataSaved = true;
-    const savedId = (saved as { id?: string } | undefined)?.id || payload.id;
-    if (editingId.value === null && savedId) { editingId.value = savedId; if (draft.value) { draft.value.id = savedId; draft.value.sku = savedId; } }
-    if (pendingImage.value && savedId) { await catalog.uploadProductImage(savedId, pendingImage.value); resetPendingImage(); }
-    else if (imageClearRequested.value && savedId) { await catalog.deleteProductImage(savedId); resetPendingImage(); }
+    await catalog.save(editingId.value === null ? {...payload,id:"",sku:""} : payload, editingId.value === null ? "create" : "update");
     const savedName = payload.name;
     resetPanel();
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
   } catch (e) {
-    error.value = metadataSaved ? `Đã lưu thông tin sản phẩm nhưng thao tác ảnh chưa hoàn tất: ${e instanceof Error ? e.message : 'Vui lòng thử lại.'}` : e instanceof Error ? `Lưu sản phẩm thất bại: ${e.message}` : "Lưu sản phẩm không thành công. Vui lòng thử lại.";
+    error.value = e instanceof Error ? `Lưu sản phẩm thất bại: ${e.message}` : "Lưu sản phẩm không thành công. Vui lòng thử lại.";
   } finally {
     loading.value = false;
   }
@@ -300,7 +316,6 @@ async function adjustStock(p: AdminProduct, delta: number) {
 function edit(p?: AdminProduct) {
   if (loading.value) return;
   error.value = "";
-  resetPendingImage();
   imageName.value = "";
   editingId.value = p?.id ?? null;
   draft.value = p
@@ -349,8 +364,6 @@ function openFormMode() {
   if (rightPanelProduct.value && rightPanelMode.value !== "form") edit(rightPanelProduct.value);
 }
 function resetPanel() {
-  resetPendingImage();
-  imageName.value = "";
   rightPanelOpen.value = false;
   rightPanelMode.value = "detail";
   draft.value = null;
@@ -458,7 +471,6 @@ async function refreshProducts() {
   error.value = "";
   try {
     await catalog.load();
-    await catalog.loadCombos().catch(() => {});
     currentPage.value = Math.min(currentPage.value, totalPages.value);
     showToast("Đã cập nhật danh sách sản phẩm và danh mục", "neon");
   } catch {
@@ -508,7 +520,6 @@ onMounted(async () => {
   error.value = "";
   try {
     await catalog.load();
-    await catalog.loadCombos().catch(() => {});
   } catch {
     error.value =
       "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử Làm mới.";
@@ -673,7 +684,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 <div class="prod-cell">
                   <div class="prod-thumb">
                     <img
-                      v-if="getProductImageSrc(p)"
                       width="68"
                       height="68"
                       :src="getProductImageSrc(p)"
@@ -681,7 +691,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                     />
                     <span class="img-popup">
                       <img
-                        v-if="getProductImageSrc(p)"
                         :src="getProductImageSrc(p)"
                         :alt="p.name"
                         aria-hidden="true"
@@ -773,7 +782,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             <div class="prod-cell">
               <div class="prod-thumb">
                 <img
-                  v-if="getProductImageSrc(p)"
                   width="64"
                   height="64"
                   :src="getProductImageSrc(p)"
@@ -781,7 +789,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 />
                 <span class="img-popup">
                   <img
-                    v-if="getProductImageSrc(p)"
                     :src="getProductImageSrc(p)"
                     :alt="p.name"
                     aria-hidden="true"
@@ -972,20 +979,11 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
         </div>
         <div class="detail-hero-img">
           <img
-            v-if="getProductImageSrc(rightPanelProduct)"
             :src="getProductImageSrc(rightPanelProduct)"
             :alt="rightPanelProduct.name"
           />
         </div>
-        <div
-          style="
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-            margin-top: 4px;
-          "
-        >
+        <div class="detail-actions">
           <button
             type="button"
             class="pos-btn pos-btn--primary flex-1"
@@ -1127,14 +1125,14 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
             </select>
           </div>
           <div class="pos-field full upload-field-bottom">
-            <label>{{ draft.category === 'combo' ? 'Ảnh Combo' : 'Ảnh sản phẩm (lưu trên server)' }}</label>
+            <label>Ảnh sản phẩm (Upload hoặc dùng ảnh nhận diện sẵn)</label>
             <div class="upload-box">
               <div class="upload-preview">
                 <img
                   width="72"
                   height="72"
-                  :src="imagePreviewUrl || (getProductImageSrc(draft))"
-                  v-if="imagePreviewUrl || getProductImageSrc(draft)"
+                  :src="draft.imageData || (draft.category ? getProductImageSrc(draft) : undefined)"
+                  v-if="draft.imageData || draft.category"
                   :alt="draft.name"
                 />
               </div>
@@ -1149,19 +1147,19 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 "
               >
                 <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="chooseImage" />
-                <span class="text-dim fs-2xs">{{ draft.category === 'combo' ? 'Ảnh Combo được ghép từ các sản phẩm thành phần.' : imageBusy ? "Đang chuẩn bị ảnh…" : imageName || (draft.imagePath ? "Đã có ảnh sản phẩm" : "Chưa chọn file ảnh mới") }}</span>
+                <span class="text-dim fs-2xs">{{ imageBusy ? "Đang xử lý ảnh…" : imageName || (draft.imageData ? "Đã có ảnh sản phẩm" : "Chưa chọn file ảnh mới") }}</span>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap">
                   <button
                     type="button"
                     class="pos-btn"
-                    :disabled="imageBusy || loading || draft.category === 'combo'"
+                    :disabled="imageBusy || loading"
                     @click="imageInput?.click()"
                     style="flex: 1"
                   >
                     Chọn ảnh tải lên
                   </button>
-                  <button v-if="draft.category !== 'combo'" type="button" class="pos-btn" :disabled="imageBusy || loading" @click="clearImage">
-                    Xóa ảnh
+                  <button type="button" class="pos-btn" :disabled="imageBusy || loading" @click="clearImage">
+                    Dùng ảnh mặc định
                   </button>
                 </div>
               </div>
@@ -1517,6 +1515,7 @@ tbody tr:hover td {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .m-prod-foot {
@@ -1527,6 +1526,10 @@ tbody tr:hover td {
   padding-top: 8px;
   border-top: 1px dashed var(--line-crisp);
   flex-wrap: wrap;
+}
+.m-prod-foot .act-group {
+  flex: 1 1 auto;
+  justify-content: flex-end;
 }
 
 .right-panel-backdrop {
@@ -1578,6 +1581,8 @@ tbody tr:hover td {
 }
 .rp-head h3 {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--fs-lg);
   font-weight: 800;
@@ -1812,13 +1817,22 @@ tbody tr:hover td {
     top: auto;
     bottom: 0;
     height: auto;
-    max-height: 72vh;
-    border-radius: var(--component-mobile-drawer-radius);
+    max-height: 90dvh;
+    border-radius: var(--component-mobile-drawer-radius) var(--component-mobile-drawer-radius) 0 0;
     border-left: none;
-    border-top: 2px dashed var(--neon);
-    padding-bottom: calc(22px + var(--safe-bottom));
+    border-top: 3px dashed var(--neon);
+    padding: 16px 14px calc(22px + env(safe-area-inset-bottom, 0px));
     transform: translateY(100%);
     transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .rp-head .act-btn,
+  .rp-head .pos-close-x {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .detail-actions > button {
+    flex: 1 1 auto;
+    min-height: 44px;
   }
   .right-panel-backdrop.open .right-panel-drawer {
     transform: translateY(0);
@@ -1829,6 +1843,46 @@ tbody tr:hover td {
   }
   .pos-form-grid {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .chip-group {
+    flex-basis: auto;
+    width: 100%;
+    min-width: 0;
+  }
+  .chip-group .pos-chip {
+    min-height: 44px;
+  }
+  .select-group {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .select-group :deep(.pos-select) {
+    width: 100%;
+  }
+  .pagination-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .pagination-bar > .flex {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .pagination-bar .page-btns {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .pagination-bar .page-btns > button {
+    min-height: 44px;
+    min-width: 84px;
+  }
+  .upload-box .pos-btn {
+    min-height: 44px;
   }
 }
 @media (max-width: 480px) {
@@ -1842,6 +1896,11 @@ tbody tr:hover td {
     flex-direction: column;
     align-items: stretch;
   }
+  .chip-group {
+    flex-basis: auto;
+    width: 100%;
+    min-width: 0;
+  }
   .product-filter-actions {
     width: 100%;
     margin-left: 0;
@@ -1853,6 +1912,14 @@ tbody tr:hover td {
   }
   .select-group .pos-select {
     width: 100%;
+  }
+  .m-prod-card .m-prod-foot > span:first-child {
+    flex: 1 0 100%;
+  }
+  .m-prod-card .m-prod-foot > .act-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
   }
 }
 
@@ -2076,8 +2143,8 @@ tbody tr:hover td {
 :global(.pos-header-actions .product-header-import:hover){border-color:var(--neon);color:var(--neon)}
 :global(.pos-header-actions .product-header-add){background:var(--neon);border-color:var(--neon);color:#07110a}
 :global(.pos-header-actions .product-header-add:hover){background:#6ee79b;border-color:#6ee79b;color:#07110a}
-@media(max-width:860px){.pos-products-page{gap:12px}:global(.pos-topbar-right){min-width:0}:global(.pos-header-actions){justify-content:flex-end;gap:6px;flex-wrap:wrap}}
-@media(max-width:600px){:global(.pos-header-actions .product-header-import),:global(.pos-header-actions .product-header-add){min-height:38px;padding:7px 9px}}
+@media(max-width:860px){.pos-products-page{gap:12px}:global(.pos-topbar-right){min-width:0}:global(.pos-header-actions){justify-content:flex-start;gap:8px;flex-wrap:wrap}}
+@media(max-width:600px){:global(.pos-header-actions .product-header-import),:global(.pos-header-actions .product-header-add){min-height:44px;padding:8px 12px}}
 .csv-import-backdrop{position:fixed;inset:0;z-index:var(--z-overlay);display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,6,9,.76)}
 .csv-import-panel{display:flex;flex-direction:column;gap:14px;width:min(1180px,96vw);max-height:90vh;min-height:0;padding:18px;background:var(--surface-pos);border:1px solid var(--line-bright);border-radius:var(--radius-lg);box-shadow:var(--component-drawer-shadow);color:var(--text-ink)}
 .csv-import-head,.csv-import-foot,.csv-import-tools,.csv-import-counts{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -2106,6 +2173,7 @@ tbody tr:hover td {
 }
 .pos-form-grid select.pos-input {
   padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23aeb8c8' stroke-width='1.5'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
@@ -2129,13 +2197,13 @@ tbody tr:hover td {
 .pos-products-page #catalogSection{overflow:visible;flex:0 0 auto;min-width:0}
 .pos-products-page #catalogSection .table-wrap{display:none}
 .pos-products-page #catalogSection .mobile-prod-list{display:flex;overflow:visible;flex:0 0 auto;min-width:0}
-.right-panel-drawer{height:auto;max-height:calc(100dvh - 12px);padding:14px 12px calc(20px + env(safe-area-inset-bottom,0px));animation:none}
+.right-panel-drawer{height:auto;max-height:90dvh;padding:16px 14px calc(22px + env(safe-area-inset-bottom,0px));animation:none}
 .pos-form-grid{grid-template-columns:minmax(0,1fr)}
 .pos-form-grid .pos-input{min-height:44px;font-size:16px}
 .m-prod-card,.m-prod-top,.prod-cell,.prod-name{min-width:0;overflow-wrap:anywhere}
 .m-prod-top{flex-wrap:wrap}
 .filter-toolbar,.select-group,.chip-group,.pagination-bar{min-width:0;max-width:100%;flex-wrap:wrap}
-.upload-box{flex-wrap:wrap}.rp-head h2{min-width:0;overflow-wrap:anywhere}
+.upload-box{flex-wrap:wrap}.rp-head h2,.rp-head h3{min-width:0;overflow-wrap:anywhere}
 }
 
 #rpFormView .upload-field-bottom {min-height:220px;flex-shrink:0}

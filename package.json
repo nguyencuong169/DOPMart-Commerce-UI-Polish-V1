@@ -6,11 +6,12 @@
     "apps/*"
   ],
   "scripts": {
+    "dev": "npm run dev --workspace=apps/admin",
     "dev:storefront": "npm run dev -w @dopmart/storefront",
     "dev:admin": "npm run dev -w @dopmart/admin",
     "dev:api": "npm run dev -w @dopmart/api",
     "dev:all": "concurrently -r -n api,storefront,admin -c blue,green,magenta \"npm run dev:api\" \"npm run dev:storefront\" \"npm run dev:admin\"",
-    "build": "npm run build --workspaces",
+    "build": "npm run db:generate && npm run build --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
     "db:generate": "npm run db:generate -w @dopmart/api",
@@ -18,7 +19,6 @@
     "db:deploy": "npm run db:deploy -w @dopmart/api",
     "db:seed": "npm run db:seed -w @dopmart/api",
     "db:demo": "npm run db:demo -w @dopmart/api",
-    "db:images:setup": "npm run db:deploy && npm run db:generate && npm run db:images:backfill -w @dopmart/api",
     "lint:colors": "node qa/storefront-color-tokens.mjs"
   },
   "devDependencies": {

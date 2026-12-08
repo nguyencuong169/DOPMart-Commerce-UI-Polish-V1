@@ -65,90 +65,140 @@ const shellActions=provideHeaderActions();
 watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}},{type:'button',label:'+ Banner',variant:'primary',disabled:busy.value,onClick:()=>{void edit();}}]));
 </script>
 <template>
-  <div class="heading">
-    <div>
-      <h1>Banner &amp; Homepage</h1>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"></div>
-    </div>
-    <p class="muted">
-      Quản lý banner API. DOP New và Nổi bật được thiết lập tại Sản phẩm. Banner
-      đang bật được tải trên Homepage khi mở trang.
-    </p>
+  <div class="pos-workspace pos-simple-page pos-content-page">
+    <PosError :message="error" tone="coral" />
+    <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
+
+    <section v-if="draft && !busy && !error" class="receipt-ticket pos-data-panel">
+      <div class="panel-head">
+        <div>
+          <h2>[TAO_HOAC_CAP_NHAT_BANNER]</h2>
+          <p>Ảnh và liên kết sử dụng đường dẫn nội bộ Storefront (/assets/...)</p>
+        </div>
+        <span class="tag-pos tag-pos--neon">{{ draft.active ? 'HIỂN THỊ' : 'ĐANG ẨN' }}</span>
+      </div>
+      <form class="pos-admin-form" @submit.prevent="save">
+        <label class="pos-admin-field">
+          <span>Tiêu đề</span>
+          <input v-model="draft.title" required maxlength="200" placeholder="Banner khuyến mãi cuối tuần" />
+        </label>
+        <label class="pos-admin-field">
+          <span>Ảnh nội bộ</span>
+          <input v-model="draft.image" required pattern="/assets/.*" maxlength="500" placeholder="/assets/banners/hero.webp" />
+        </label>
+        <label class="pos-admin-field">
+          <span>Liên kết nội bộ</span>
+          <input v-model="draft.href" maxlength="500" placeholder="/combos" />
+        </label>
+        <label class="pos-admin-field">
+          <span>Thứ tự hiển thị</span>
+          <input v-model.number="draft.sortOrder" type="number" min="0" max="100000" required />
+        </label>
+        <label class="pos-admin-check pos-admin-field--wide">
+          <input type="checkbox" v-model="draft.active" />
+          <span>Hiển thị banner trên Homepage</span>
+        </label>
+        <div class="pos-admin-form-actions">
+          <button type="submit" class="pos-btn pos-btn--neon" :disabled="busy">Lưu banner</button>
+          <button type="button" class="pos-btn" :disabled="busy" @click="draft = null">Hủy</button>
+        </div>
+      </form>
+    </section>
+
+    <section v-if="!busy && !error" class="receipt-ticket pos-data-panel">
+      <div class="panel-head">
+        <div>
+          <h2>[BANNER_VA_HOMEPAGE]</h2>
+          <p>Quản lý banner API. DOP New và Nổi bật được thiết lập tại Sản phẩm.</p>
+        </div>
+        <div class="act-group">
+          <span class="tag-pos tag-pos--sky">{{ rows.length }} BANNER</span>
+        </div>
+      </div>
+      <div class="pos-table-wrap">
+        <table class="pos-table">
+          <thead>
+            <tr>
+              <th>Tiêu đề</th>
+              <th>Ảnh</th>
+              <th>Thứ tự</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="b in rows" :key="b.id">
+              <td>{{ b.title }}</td>
+              <td class="mono content-path-cell">{{ b.image }}</td>
+              <td class="mono">{{ b.sortOrder }}</td>
+              <td>
+                <span class="tag-pos" :class="b.active ? 'tag-pos--neon' : 'tag-pos--amber'">
+                  {{ b.active ? 'Hiện' : 'Ẩn' }}
+                </span>
+              </td>
+              <td>
+                <button type="button" class="act-btn act-btn--primary" @click="edit(b)">Sửa</button>
+              </td>
+            </tr>
+            <tr v-if="!rows.length">
+              <td colspan="5" class="pos-empty-cell">Chưa có banner</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pos-mobile-list" aria-label="Danh sách banner">
+        <div v-if="!rows.length" class="pos-mobile-empty">Chưa có banner</div>
+        <div
+          v-for="b in rows"
+          :key="`m-${b.id}`"
+          class="pos-mobile-card"
+          :class="b.active ? '' : 'pos-mobile-card--amber'"
+        >
+          <div class="pos-mobile-card-head">
+            <div class="pos-mobile-card-title">{{ b.title }}</div>
+            <span class="tag-pos" :class="b.active ? 'tag-pos--neon' : 'tag-pos--amber'">
+              {{ b.active ? 'Hiện' : 'Ẩn' }}
+            </span>
+          </div>
+          <div class="pos-mobile-card-meta">
+            <div class="pos-mobile-card-kv">
+              <span>Đường dẫn ảnh</span>
+              <b class="mono">{{ b.image }}</b>
+            </div>
+            <div class="pos-mobile-card-kv">
+              <span>Thứ tự</span>
+              <b class="mono">{{ b.sortOrder }}</b>
+            </div>
+          </div>
+          <div class="pos-mobile-card-actions">
+            <button type="button" class="act-btn act-btn--primary" @click="edit(b)">Sửa</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
-  <PosError :message="error" tone="coral" />
-  <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
-  <section v-if="draft && !busy && !error" class="panel">
-    <form class="wide-form" @submit.prevent="save">
-      <label>Tiêu đề<input v-model="draft.title" required maxlength="200" /></label>
-      <label>
-        Ảnh nội bộ
-        <input v-model="draft.image" required pattern="/assets/.*" maxlength="500" />
-      </label>
-      <label>Liên kết nội bộ<input v-model="draft.href" maxlength="500" /></label>
-      <label>
-        Thứ tự
-        <input v-model.number="draft.sortOrder" type="number" min="0" max="100000" required />
-      </label>
-      <label><input type="checkbox" v-model="draft.active" /> Hiển thị</label>
-      <button type="submit" class="pos-btn pos-btn--primary" :disabled="busy">Lưu</button>
-      <button type="button" class="pos-btn pos-btn--ghost" :disabled="busy" @click="draft = null">Hủy</button>
-    </form>
-  </section>
-  <section v-if="!busy && !error" class="panel table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Tiêu đề</th>
-          <th>Ảnh</th>
-          <th>Thứ tự</th>
-          <th>Trạng thái</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="b in rows" :key="b.id">
-          <td>{{ b.title }}</td>
-          <td>{{ b.image }}</td>
-          <td>{{ b.sortOrder }}</td>
-          <td>{{ b.active ? 'Hiện' : 'Ẩn' }}</td>
-          <td><button type="button" class="act-btn" @click="edit(b)">Sửa</button></td>
-        </tr>
-        <tr v-if="!rows.length">
-          <td colspan="5">Chưa có banner</td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
 </template>
 
 <style scoped>
-.pos-error {
-  background: rgba(255, 107, 87, 0.11);
-  border-left: 4px solid var(--coral);
-  border-radius: 8px;
-  padding: 11px 14px;
-  color: var(--coral);
-  font-family: var(--font-mono);
+.pos-admin-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text-sub);
   font-size: var(--fs-xs);
   font-weight: 700;
-  margin: 0 0 14px;
+  cursor: pointer;
 }
-.pos-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px 0;
+.pos-admin-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--neon);
+  cursor: pointer;
 }
-.skeleton-line {
-  height: 10px;
-  border-radius: 5px;
-  background: var(--surface-elev);
-  border: 1px dashed var(--line-bright);
-}
-.skeleton-block {
-  border-radius: 10px;
-  background: var(--surface-elev);
-  border: 1px dashed var(--line-bright);
+.content-path-cell {
+  max-width: 280px;
+  overflow-wrap: anywhere;
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

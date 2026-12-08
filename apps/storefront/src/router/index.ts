@@ -25,7 +25,6 @@ export const router = createRouter({ history: createWebHistory(),
   { name: 'storefront', path: '/', component: HomePage },
   { name: 'account', path: '/account', component: AccountPage },
   { name: 'cart', path: '/cart', component: CartPage },
-  { name: 'group-orders', path: '/group-orders', redirect: { name: 'orders' } },
   { name: 'group-order', path: '/group-order/:code', component: GroupOrderPage },
   { name: 'checkout', path: '/checkout', component: CheckoutPage },
   { name: 'orders', path: '/orders', component: OrdersPage },
@@ -38,7 +37,7 @@ export const router = createRouter({ history: createWebHistory(),
 
 router.beforeEach(async to=>{
   if(remote)await restoreSession();
-  return remote&&['account','orders','checkout','group-order','group-orders'].includes(String(to.name))&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
+  return remote&&['account','orders','checkout','group-order'].includes(String(to.name))&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
 });
 
 // Display a lightweight progress line only when loading a route actually takes time.

@@ -3,7 +3,9 @@ import PosToast from './components/common/PosToast.vue';
 import { useRoute } from 'vue-router';
 import { computed, provide, ref, watch } from 'vue';
 import { provideHeaderRoot } from './composables/useHeaderActions';
-import AdminShell from './components/common/AdminShell.vue';
+import AdminShell, { type NavItemConfig } from './components/common/AdminShell.vue';
+import { canVisit } from './router';
+import { staff } from './auth';
 
 const route = useRoute();
 provideHeaderRoot();
@@ -23,24 +25,34 @@ const pageSubtitle = computed(() => {
     '/customers': 'Danh sách khách hàng & lịch sử mua hàng',
     '/categories': 'Quản lý danh mục và phân loại sản phẩm',
     '/inventory': 'Theo dõi tồn kho và lịch sử nhập xuất',
+    '/receipts': 'Lập phiếu nhập kho & xác nhận cộng tồn',
     '/reports': 'Phân tích tồn kho theo danh mục và giá trị hàng hóa',
     '/promotions': 'Quản lý khuyến mãi & gói combo',
+    '/content': 'Quản lý banner hiển thị trên trang chủ cửa hàng',
+    '/staff': 'Quản lý tài khoản nhân viên & phân quyền trạm POS',
     '/': 'Tổng quan hoạt động trạm POS hôm nay',
   };
   return subtitles[route.path] || '';
 });
 
-const navItems = [
-  { key: '/', label: 'Tổng quan', to: '/' },
-  { key: '/products', label: 'Sản phẩm & Kho', to: '/products' },
-  { key: '/combos', label: 'Combo', to: '/combos' },
-  { key: '/orders', label: 'Đơn hàng', to: '/orders' },
-  { key: '/customers', label: 'Khách hàng', to: '/customers' },
-  { key: '/categories', label: 'Danh mục', to: '/categories' },
-  { key: '/inventory', label: 'Tồn kho', to: '/inventory' },
-  { key: '/promotions', label: 'Khuyến mãi', to: '/promotions' },
-  { key: '/reports', label: 'Báo cáo', to: '/reports' },
+const allNavItems: NavItemConfig[] = [
+  { key: '/', label: 'Tổng quan', mobileLabel: 'Tổng quan', to: '/' },
+  { key: '/products', label: 'Sản phẩm & Kho', mobileLabel: 'Sản phẩm', to: '/products' },
+  { key: '/combos', label: 'Combo', mobileLabel: 'Combo', to: '/combos' },
+  { key: '/orders', label: 'Đơn hàng', mobileLabel: 'Đơn hàng', to: '/orders' },
+  { key: '/customers', label: 'Khách hàng', mobileLabel: 'Khách hàng', to: '/customers' },
+  { key: '/categories', label: 'Danh mục', mobileLabel: 'Danh mục', to: '/categories' },
+  { key: '/inventory', label: 'Tồn kho', mobileLabel: 'Tồn kho', to: '/inventory' },
+  { key: '/receipts', label: 'Phiếu nhập kho', mobileLabel: 'Nhập kho', to: '/receipts' },
+  { key: '/promotions', label: 'Khuyến mãi', mobileLabel: 'Khuyến mãi', to: '/promotions' },
+  { key: '/content', label: 'Nội dung', mobileLabel: 'Nội dung', to: '/content' },
+  { key: '/reports', label: 'Báo cáo', mobileLabel: 'Báo cáo', to: '/reports' },
+  { key: '/staff', label: 'Nhân viên', mobileLabel: 'Nhân viên', to: '/staff' },
 ];
+
+const navItems = computed(() =>
+  allNavItems.filter((item) => !staff.value || canVisit(item.to))
+);
 </script>
 
 <template>

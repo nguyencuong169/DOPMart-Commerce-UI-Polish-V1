@@ -15,6 +15,7 @@ import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import VoucherCard from "../components/deals/VoucherCard.vue";
 import DealsFilter from "../components/deals/DealsFilter.vue";
+import snackArtwork from "../assets/banner/compact/premium-snack-mobile.webp";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
 import CategoryTile from "../components/common/CategoryTile.vue";
@@ -121,6 +122,16 @@ function pick(id: string) {
             </div>
           </div>
 
+          <div class="deals-hero-visual">
+            <img
+              :src="snackArtwork"
+              alt=""
+              width="768"
+              height="576"
+              decoding="async"
+              fetchpriority="high"
+            />
+          </div>
         </div>
 
         <!-- 2. Today's Promo Vouchers Strip -->
@@ -196,7 +207,6 @@ function pick(id: string) {
 
     <!-- 3. 'Combo ưu đãi — Tiết kiệm hơn mỗi ngày' -->
     <section
-      v-if="comboDeals.length || initialLoading || error"
       id="deals-combos-sec"
       class="section-block"
       aria-labelledby="deals-combos-heading"
@@ -205,8 +215,8 @@ function pick(id: string) {
         <SectionHeader
           title="Combo ưu đãi"
           headingId="deals-combos-heading"
-          actionLabel="Khám phá combo →"
-          @action="actions.openCollection('Tất cả Combo', 'combo')"
+          actionLabel="Xem tất cả combo →"
+          @action="actions.openCollection('Tất cả Combo tiết kiệm', 'combo')"
         >
           <template #eyebrow>Tiết kiệm hơn mỗi ngày</template>
         </SectionHeader>
@@ -228,7 +238,6 @@ function pick(id: string) {
         >
           <ProductGrid
             :items="comboDeals"
-            :skeleton-count="4"
             :loading="initialLoading"
             :error="hasCatalogSnapshot ? null : error"
             @retry="loadProducts"
@@ -240,7 +249,6 @@ function pick(id: string) {
 
     <!-- 4. 'Ưu đãi theo danh mục' Category Cards -->
     <section
-      v-if="categoryCards.length"
       id="deals-category-sec"
       class="section-block commerce-categories"
       aria-labelledby="deals-category-heading"
@@ -254,7 +262,7 @@ function pick(id: string) {
         />
 
         <div class="category-row" id="deals-category-grid">
-          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :selected="card.id === 'sale' ? dealsState.category === 'all' : dealsState.category === card.id" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Chưa có ưu đãi'" @select="pick"/>
+          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :selected="dealsState.category === card.id || (card.id === 'sale' && dealsState.category === 'all')" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'" @select="pick"/>
         </div>
       </div>
     </section>
@@ -288,7 +296,7 @@ function pick(id: string) {
             :error="hasCatalogSnapshot ? null : error"
             empty-message="Hiện chưa có ưu đãi phù hợp."
             empty-action-label="Khám phá sản phẩm"
-            @empty-action="actions.openCatalogCategory(dealsState.category)"
+            @empty-action="actions.openCatalogCategory('all')"
             @retry="loadProducts"
             @wish="actions.toggleWish"
           />
@@ -304,6 +312,4 @@ function pick(id: string) {
 #deals-category-sec #deals-category-grid :deep(.cat-art){display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 auto;width:100%;max-width:none;height:auto;aspect-ratio:1.28;box-sizing:border-box;overflow:hidden;margin:0}
 #deals-category-sec #deals-category-grid :deep(.cat-art img){position:static;display:block;width:100%;height:100%;min-height:0;max-width:100%;max-height:100%;object-fit:contain;transform:none;box-sizing:border-box}
 @media(max-width:767px){#deals-category-sec #deals-category-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px}}
-/* Match the shared storefront product density on desktop. */
-@media(min-width:1101px){#deals-hot-grid.product-grid.commerce-deals-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style>

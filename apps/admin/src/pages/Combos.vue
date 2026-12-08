@@ -8,7 +8,6 @@ import { ref, computed, onMounted, onUnmounted, inject, watch, type Ref } from '
 import { provideHeaderActions } from '../composables/useHeaderActions';
 import { useRoute } from 'vue-router';
 import { useAdmin } from '../store';
-import { adminImageUrl } from '../auth';
 import { money } from '../domain';
 import { useToast } from '../composables/useToast';
 import PosError from '../components/common/PosError.vue';
@@ -29,12 +28,6 @@ const { showToast } = useToast();
 const combos = computed(() => s.combos);
 const comboError = computed(() => s.comboError);
 const comboCount = computed(() => combos.value.length);
-function comboImagePaths(c: Combo): string[] {
-  return (c.itemsResolved ?? [])
-    .map((item: any) => adminImageUrl(item.imagePath))
-    .filter((url: string) => !!url)
-    .slice(0, 4);
-}
 function comboStatusLabel(c: {isActive:boolean;status:string;availableSets:number;availabilityReason?:string}) { return !c.isActive||c.status==='paused'?'Tạm ngừng':c.availabilityReason==='scheduled'?'Theo khung giờ':c.availabilityReason==='invalid'?'Cấu hình không khả dụng':c.availabilityReason==='limit'?'Hết suất giới hạn':c.availableSets>0?'Còn hàng':'Thiếu tồn kho thành phần'; }
 const comboSets = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.availableSets ?? 0), 0));
 const comboSavings = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.totalDiscount ?? 0), 0));
@@ -296,7 +289,7 @@ onUnmounted(clearHeaderActions);
             <tr v-for="c in filteredCombos" :key="c.id">
               <td class="mono" style="color:var(--neon);font-weight:800;">{{ c.code }}</td>
               <td>
-                <div class="combo-name-cell"><div class="combo-product-images"><img v-for="(src, idx) in comboImagePaths(c)" :key="idx" :src="src" alt="" width="32" height="32" /></div><div style="font-weight:700;color:var(--text-ink);">{{ c.name }}</div></div>
+                <div style="font-weight:700;color:var(--text-ink);">{{ c.name }}</div>
                 <div class="mono" style="font-size:var(--fs-2xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).map((i: any) => i.name).join(' + ') || '—' }}</div>
               </td>
               <td>
@@ -337,7 +330,7 @@ onUnmounted(clearHeaderActions);
       <div class="mobile-cards-list" v-else>
         <div v-for="c in filteredCombos" :key="c.id" class="m-order-card">
           <div class="m-order-top">
-            <span class="mono" style="font-weight:800;color:var(--text-ink);"><span class="combo-product-images"><img v-for="(src, idx) in comboImagePaths(c)" :key="idx" :src="src" alt="" width="28" height="28" /></span>{{ c.code }} • {{ c.name }}</span>
+            <span class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.code }} • {{ c.name }}</span>
             <PosStatusTag :label="comboStatusLabel(c)" :tone="comboFilterKey(c)==='active' ? 'neon' : comboFilterKey(c)==='scheduled' ? 'amber' : 'coral'" size="sm" />
           </div>
           <div style="font-size:var(--fs-xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).length }} SKU • {{ money(c.comboPrice) }}</div>
@@ -648,7 +641,12 @@ onUnmounted(clearHeaderActions);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.m-order-top > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .m-order-foot {
   display: flex;
@@ -666,6 +664,7 @@ onUnmounted(clearHeaderActions);
 .m-order-foot > .act-btn {
   flex: 1 1 calc(50% - 8px);
   min-width: 0;
+  min-height: 44px;
   justify-content: center;
 }
 .receipt-ticket {
@@ -764,9 +763,22 @@ onUnmounted(clearHeaderActions);
 }
 @media (max-width: 860px) {
   :global(.pos-content:has(.pos-combos-workspace)) {
-    padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 18px);
+    overflow: visible;
+    flex: 0 0 auto;
+    padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 20px);
   }
-  .pos-combo-list > .mobile-cards-list { padding-bottom: 8px; }
+  :global(.pos-content:has(.pos-combos-workspace) .pos-route-frame) {
+    overflow: visible;
+    flex: 0 0 auto;
+  }
+  .pos-combos-workspace,
+  .pos-combo-list,
+  .pos-combo-list > .mobile-cards-list {
+    overflow: visible;
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+  .pos-combo-list > .mobile-cards-list { padding-bottom: 4px; }
 }
 
 /* Combo create/update drawer form — consistent POS control system. */
@@ -859,6 +871,7 @@ onUnmounted(clearHeaderActions);
 }
 .combo-create-form select.pos-input {
   padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23aeb8c8' stroke-width='1.5'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
@@ -980,21 +993,32 @@ onUnmounted(clearHeaderActions);
     padding: 9px;
   }
 }
+@media (max-width: 640px) {
+  .combo-create-form .pos-input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .combo-add-item {
+    min-height: 44px;
+    width: 100%;
+    text-align: center;
+  }
+}
 @media (max-width: 560px) {
   :global(.pos-panel-body:has(.combo-create-form)) { padding: 0 8px; }
   .combo-form-section { padding: 10px; }
   .combo-create-row {
-    grid-template-columns: minmax(0,1fr) 72px 82px 30px;
-    gap: 5px;
-    padding: 7px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+    gap: 8px;
+    padding: 9px;
   }
+  .combo-form-product { grid-column: 1 / -1; }
+  .combo-remove-item { width: 44px; height: 44px; }
+  .combo-create-row .pos-input { min-height: 44px; font-size: 16px; }
 }
 
 .pos-combos-workspace > .pos-head-row { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; min-width:0; }
 .pos-combos-workspace .pos-header-search { flex:1 1 220px; min-width:0; max-width:420px; }
 .pos-combos-workspace .pos-head-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:flex-end; min-width:0; }
 @media(max-width:640px){.pos-combos-workspace .pos-header-search{flex-basis:100%;max-width:none}.pos-combos-workspace .pos-head-actions{width:100%;justify-content:space-between}}
-</style>
-<style scoped>
-.combo-name-cell{display:flex;align-items:center;gap:10px;min-width:0}.combo-product-images{display:flex;align-items:center;flex:none}.combo-product-images img{width:32px;height:32px;object-fit:contain;border-radius:6px;background:var(--surface-elev);margin-left:-5px;border:1px solid var(--line-crisp)}.combo-product-images img:first-child{margin-left:0}.mobile-cards-list .combo-product-images img{width:28px;height:28px}
 </style>

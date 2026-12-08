@@ -15,7 +15,6 @@ import {
   loadCategories,
 } from "../stores/catalog";
 import { useRoute, useRouter } from "vue-router";
-import DopSelect from "../components/common/DopSelect.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import { cartCount, commerce } from "../stores/commerce";
@@ -59,7 +58,7 @@ async function navigate(patch:Partial<CatalogFilters>,pageChange=false){
   finally {if(revision===navigationRevision)pendingFilters=undefined;}
 }
 function changeFilter(patch:Partial<CatalogFilters>){void navigate(patch);}
-function clearFilters(){void navigate({...DEFAULT_FILTERS,category:isComboView.value?"combo":"all"});}
+function clearFilters(){void navigate(DEFAULT_FILTERS);}
 async function goToPage(page:number){
   if(page===catalog.page)return;
   await navigate({page},true);
@@ -78,7 +77,7 @@ const quick = [
 const activeChips=computed(()=>{
   const list:{key:keyof CatalogFilters;label:string;reset:Partial<CatalogFilters>}[]=[];
   if(catalog.query)list.push({key:'query',label:'“'+catalog.query+'”',reset:{query:''}});
-  if(catalog.category!=='all'&&!isComboView.value)list.push({key:'category',label:categories.find(c=>c.id===catalog.category)?.name??catalog.category,reset:{category:'all'}});
+  if(catalog.category!=='all')list.push({key:'category',label:categories.find(c=>c.id===catalog.category)?.name??catalog.category,reset:{category:'all'}});
   if(catalog.quick!=='all')list.push({key:'quick',label:quick.find(q=>q.id===catalog.quick)?.name??catalog.quick,reset:{quick:'all'}});
   if(catalog.brand)list.push({key:'brand',label:catalog.brand,reset:{brand:''}});
   if(catalog.maxPrice)list.push({key:'maxPrice',label:'Đến '+formatMoney(catalog.maxPrice),reset:{maxPrice:0}});
@@ -108,7 +107,7 @@ function count(id: string) {
   >
     <div class="container">
       <nav class="catalog-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink><span aria-hidden="true">›</span><span aria-current="page">{{ isComboView ? "Combo" : "Sản phẩm" }}</span>
+        <RouterLink to="/">Trang chủ</RouterLink><span aria-hidden="true">›</span><span aria-current="page">Sản phẩm</span>
       </nav>
       <div class="catalog-layout">
         <aside class="catalog-sidebar" aria-label="Danh mục và bộ lọc sản phẩm">
@@ -156,15 +155,29 @@ function count(id: string) {
           <div class="catalog-controls-row">
             <button ref="filterToggle" type="button" class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen"><SlidersHorizontal :size="17" aria-hidden="true"/> Bộ lọc <span v-if="activeFilterCount" class="catalog-filter-count">{{activeFilterCount}}</span></button>
           <div id="catalog-filter-panel" class="catalog-extra-filters" :class="{'mobile-open':mobileFiltersOpen}" @keydown.esc="closeFilters">
-              <DopSelect class="catalog-mobile-quick" label="Trạng thái" :model-value="catalog.quick" :options="quick.map(q=>({value:q.id,label:q.name}))" @change="changeFilter({quick:String($event)})"/>
-<DopSelect label="Thương hiệu" :model-value="catalog.brand" :options="[{value:'',label:'Tất cả'},...brands.map(b=>({value:b,label:b}))]" @change="changeFilter({brand:String($event)})"/>
-<DopSelect label="Khoảng giá" :model-value="catalog.maxPrice" :options="[{value:0,label:'Mọi mức giá'},...priceOptions.map(p=>({value:p,label:'Đến '+formatMoney(p)}))]" @change="changeFilter({maxPrice:Number($event)})"/>
-<DopSelect label="Tình trạng hàng" :model-value="catalog.inStock?'in':catalog.outOfStock?'out':'all'" :options="[{value:'all',label:'Tất cả'},{value:'in',label:'Còn hàng'},{value:'out',label:'Hết hàng'}]" @change="changeFilter({inStock:$event==='in',outOfStock:$event==='out'})"/>
-<button type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} sản phẩm</button>
+              <label class="catalog-mobile-quick">Trạng thái <select  :value="catalog.quick" @change="changeFilter({quick:($event.target as HTMLSelectElement).value})"><option v-for="q in quick" :key="q.id" :value="q.id">{{q.name}}</option></select></label>
+              <label>Thương hiệu <select  :value="catalog.brand" @change="changeFilter({brand:($event.target as HTMLSelectElement).value})"><option value="">Tất cả</option><option v-for="b in brands" :key="b" :value="b">{{b}}</option></select></label>
+              <label>Khoảng giá <select  :value="catalog.maxPrice" @change="changeFilter({maxPrice:Number(($event.target as HTMLSelectElement).value)})"><option :value="0">Mọi mức giá</option><option v-for="price in priceOptions" :key="price" :value="price">Đến {{formatMoney(price)}}</option></select></label>
+              <label>Tình trạng hàng <select :value="catalog.inStock?'in':catalog.outOfStock?'out':'all'" @change="changeFilter({inStock:($event.target as HTMLSelectElement).value==='in',outOfStock:($event.target as HTMLSelectElement).value==='out'})"><option value="all">Tất cả</option><option value="in">Còn hàng</option><option value="out">Hết hàng</option></select></label>
+              
+              <button type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} sản phẩm</button>
             </div>
-            <DopSelect class="catalog-sort-wrap" label="Sắp xếp" :model-value="catalog.sort" :options="[{value:'popular',label:catalog.query.trim()?'Phù hợp nhất':'Nổi bật'},{value:'new',label:'Hàng mới về'},{value:'price-asc',label:'Giá thấp đến cao'},{value:'price-desc',label:'Giá cao đến thấp'},{value:'discount-desc',label:'Ưu đãi cao nhất'}]" @change="changeFilter({sort:String($event)})"/>
+            <label class="catalog-sort-wrap"
+              ><span>Sắp xếp</span
+              ><select
+                 :value="catalog.sort"
+                class="orders-filter-select catalog-sort-select"
+                @change="changeFilter({sort:($event.target as HTMLSelectElement).value})"
+              >
+                <option value="popular">{{catalog.query.trim()?'Phù hợp nhất':'Nổi bật'}}</option>
+                <option value="new">Hàng mới về</option>
+                <option value="price-asc">Giá thấp đến cao</option>
+                <option value="price-desc">Giá cao đến thấp</option>
+                <option value="discount-desc">Ưu đãi cao nhất</option>
+              </select></label
+            >
           </div>
-          <div v-if="activeChips.length" class="catalog213-filter-slot"><div class="catalog29-active" aria-label="Bộ lọc đang áp dụng">
+          <div v-if="activeChips.length" class="catalog213-filter-slot"><div v-if="activeChips.length" class="catalog29-active" aria-label="Bộ lọc đang áp dụng">
             <span class="catalog29-active-label">Đang lọc</span>
             <button v-for="chip in activeChips" :key="chip.key" type="button" class="catalog29-chip" :aria-label="'Bỏ lọc '+chip.label" @click="navigate(chip.reset)"><span>{{chip.label}}</span><X :size="14" aria-hidden="true"/></button>
             <button type="button" class="catalog29-clear" @click="clearFilters">Xóa tất cả</button>
@@ -185,9 +198,9 @@ function count(id: string) {
                 @wish="actions.toggleWish"
               />
             </div>
-            <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác."  :action-label="isComboView ? 'Xóa bộ lọc combo' : 'Xem toàn bộ sản phẩm'" @action="clearFilters"/>
+            <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác." action-label="Xem toàn bộ sản phẩm" @action="clearFilters"/>
           </div>
-          <div v-if="hasCatalogSnapshot&&filtered.length&&totalPages>1" class="catalog213-pagination"><nav class="catalog-pagination" aria-label="Phân trang sản phẩm">
+          <div class="catalog213-pagination"><nav v-if="hasCatalogSnapshot&&filtered.length&&totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">
               <span class="catalog-page-summary"
                 >{{ start }}–{{ end }} / {{ filtered.length }}</span
               >
@@ -217,30 +230,3 @@ function count(id: string) {
     </div>
   </section>
 </template>
-
-<style scoped>
-.catalog-heading-group,.catalog-main,.catalog-controls-row{min-width:0}
-.catalog-heading-group h1,.catalog29-chip span{overflow-wrap:anywhere}
-.catalog29-chip{max-width:100%}
-.catalog29-chip svg{flex:none}
-.catalog213-pagination{margin-top:var(--commerce-section-gap)}
-@media(max-width:767px){.catalog29-active{gap:6px;flex-wrap:wrap}.catalog29-chip,.catalog29-clear{min-height:var(--commerce-touch)}}
-.catalog-controls-row .catalog-sort-wrap{display:grid;min-width:0;width:100%;align-items:stretch;white-space:normal}
-.catalog-controls-row .catalog-sort-wrap :deep(.dop-select-label){display:block}
-@media(min-width:768px){
-#catalog-view .catalog-toolbar-surface{display:flex!important;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
-#catalog-view .catalog-heading-group{flex:1 1 180px;min-width:0}
-#catalog-view .catalog-controls-row{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,1fr);align-items:end;gap:8px;width:min(100%,600px);max-width:100%;min-width:0;flex:0 1 600px;margin-left:auto}
-#catalog-view .catalog-controls-row :deep(.dop-select){display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
-#catalog-view .catalog-controls-row :deep(.dop-select-label){display:block;white-space:nowrap}
-#catalog-view .catalog-controls-row :deep(.dop-select-trigger){min-height:44px}
-#catalog-view .catalog213-filter-slot,#catalog-view .commerce28-match-note{flex:0 0 100%}
-#catalog-view .catalog-mobile-pills{display:none}
-@media(min-width:768px) and (max-width:1100px){#catalog-view .catalog-controls-row{flex-basis: min(100%,560px);width:min(100%,560px)}}
-#catalog-view .catalog-extra-filters{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:10px;width:100%;min-width:0}
-#catalog-view .catalog-extra-filters :deep(.dop-select){width:100%;min-width:0;max-width:none}
-#catalog-view .catalog-extra-filters :deep(.catalog-mobile-quick),#catalog-view .catalog-filter-toggle,#catalog-view .commerce225-filter-done{display:none!important}
-}
-@media(max-width:767px){#catalog-view .catalog-controls-row .catalog-sort-wrap{width:auto;min-width:138px;max-width:50%}}
-.catalog-controls-row .catalog-sort-wrap :deep(.dop-select-list){left:auto;right:0}.catalog-toolbar-surface,.catalog-controls-row,.catalog-extra-filters{overflow:visible}.catalog-extra-filters :deep(.dop-select){min-width:0}@media(min-width:768px){.catalog-extra-filters :deep(.catalog-mobile-quick){display:none}}@media(max-width:767px){.catalog-extra-filters :deep(.dop-select-list){width:100%;max-width:100%}}
-</style>

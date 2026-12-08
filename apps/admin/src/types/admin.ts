@@ -50,7 +50,7 @@ export interface ProductSkuItem {
   stock: number;
   target: number;
   selling: boolean;
-  imagePath?: string | null;
+  imageData?: string;
 }
 
 export interface ProductStockMeta {
@@ -69,7 +69,6 @@ export interface ToastMessageItem {
 }
 
 export interface Promotion {
-  quantityLimit?: number;
   id: string;
   code: string;
   kind: 'fixed' | 'percent' | 'shipping';
@@ -81,7 +80,6 @@ export interface Promotion {
 }
 
 export interface PromotionUpsert {
-  quantityLimit?: number;
   kind: 'fixed' | 'percent' | 'shipping';
   value: number;
   minimum: number;

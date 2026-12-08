@@ -13,10 +13,3 @@ const emit=defineEmits<{action:[]}>();
     <button v-if="actionLabel" type="button" class="inline-link commerce218-section-action" @click="emit('action')">{{actionLabel}}</button>
   </div>
 </template>
-<style scoped>
-.commerce218-heading-copy{min-width:0}
-.section-heading--icon{display:flex;align-items:center;gap:var(--space-2)}
-.section-heading--icon :deep(svg){flex:none}
-.commerce218-section-action{min-height:var(--commerce-touch);overflow-wrap:anywhere}
-.commerce218-section-action:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
-</style>

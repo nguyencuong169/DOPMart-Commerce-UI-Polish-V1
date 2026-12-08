@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ArrowRight, Tag, Package } from '@lucide/vue';
+import { ArrowRight, Tag } from '@lucide/vue';
 import { actions } from '../../runtime/storefront';
+import { makeProductThumbnailUrl } from '../../utils/productArtwork';
 defineProps<{ loading?: boolean }>();
 </script>
 <template>
@@ -17,7 +18,7 @@ defineProps<{ loading?: boolean }>();
             <p>Chọn combo cho những phút nghỉ vui hơn.</p>
             <button type="button" @click="actions.openCollection('Combo Tiết Kiệm','combo')">Khám phá combo <ArrowRight :size="17" aria-hidden="true"/></button>
           </div>
-          <div class="commerce-promo-art" aria-hidden="true"><Package :size="88" stroke-width="1.3"/></div>
+          <img :src="makeProductThumbnailUrl('combo_office')" alt="" loading="lazy" decoding="async"/>
         </article>
         <article class="commerce-promo sale-promo">
           <div class="commerce-promo-copy">

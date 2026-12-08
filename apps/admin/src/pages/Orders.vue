@@ -460,11 +460,11 @@ onUnmounted(() => {
           <div style="font-size: var(--fs-xs); color: var(--text-sub)">
             {{ o.items.map((i) => i.productId).join(", ") }}
           </div>
-          <div class="m-order-foot" @click.stop>
+          <div class="m-order-foot">
             <span class="mono" style="font-weight: 800; color: var(--neon)">
               {{ o.total.toLocaleString("vi-VN") }}₫
             </span>
-            <div class="m-order-actions">
+            <div class="m-order-actions" @click.stop>
               <button
                 v-for="status in availableActions(o.status)"
                 :key="status"
@@ -491,6 +491,7 @@ onUnmounted(() => {
       </div>
     </section>
 
+  <Teleport to="body">
   <div
     class="pos-drawer-backdrop"
     id="posDrawer"
@@ -631,6 +632,7 @@ onUnmounted(() => {
       </div>
     </aside>
   </div>
+  </Teleport>
 
   
   </div>
@@ -890,7 +892,7 @@ onUnmounted(() => {
 .pos-drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--z-overlay);
   background: rgba(4, 6, 9, 0.78);
   display: none;
   justify-content: flex-end;
@@ -918,12 +920,15 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding-bottom: 12px;
   margin-bottom: 14px;
   border-bottom: 1.5px dashed var(--line-crisp);
 }
 .pos-panel-head h3 {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--fs-lg);
   font-weight: 800;
@@ -1075,6 +1080,8 @@ onUnmounted(() => {
 
 @media (max-width: 860px) {
   .pos-header-search { max-width: 100%; flex: 1 1 100%; }
+  .pos-header-search .pos-kbd { display: none; }
+  .pos-search { min-height: 44px; font-size: 16px; padding-right: 12px; }
   .receipt-ticket--full-height { min-height: 0; }
   .pos-kpis { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; padding-bottom: 4px; scrollbar-width: none; }
   .pos-kpis::-webkit-scrollbar { display: none; }
@@ -1086,16 +1093,26 @@ onUnmounted(() => {
     width: 100%;
     max-width: 100%;
     height: auto;
-    max-height: 88vh;
+    max-height: 90dvh;
     border-left-width: 1.5px;
     border-left-style: dashed;
     border-top: 4px solid var(--neon);
     border-radius: 16px 16px 0 0;
-    padding-bottom: calc(20px + var(--safe-bottom));
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
     transform: translateY(100%);
   }
+  .pos-panel-head .act-btn { min-width: 44px; min-height: 44px; }
+  .pos-panel-foot { flex-wrap: wrap; }
+  .pos-panel-foot > .pos-btn { flex: 1 1 auto; min-height: 44px; }
   .pos-drawer-backdrop.open .pos-right-panel { transform: translateY(0); }
-  .pos-toast { left: 14px; right: 14px; bottom: calc(68px + var(--safe-bottom)); text-align: center; }
+  .pos-toast { left: 14px; right: 14px; bottom: calc(var(--bottom-nav-h, 66px) + env(safe-area-inset-bottom, 0px) + 12px); text-align: center; }
+  .pos-filter-select { min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 640px) {
+  .pos-filter-select { width: 100%; }
+  .pos-mini-tabs { width: 100%; }
+  .m-order-actions .act-btn,
+  .order-panel-actions .act-btn { min-height: 44px; }
 }
 @media (max-width: 480px) {
   .pos-kpis .receipt-ticket { flex: 0 0 84%; }
@@ -1104,7 +1121,7 @@ onUnmounted(() => {
 .m-order-actions{justify-content:flex-end}
 .order-panel-actions{width:100%;padding:0 0 10px}
 .m-order-actions .act-btn,.order-panel-actions .act-btn{white-space:normal}
-@media(max-width:600px){.m-order-actions{width:100%;justify-content:stretch}.m-order-actions .act-btn{flex:1 1 auto}.m-order-foot{align-items:flex-start;flex-direction:column}}
+@media(max-width:600px){.m-order-actions{width:100%;justify-content:stretch}.m-order-actions .act-btn{flex:1 1 auto;min-height:44px}.m-order-foot{align-items:flex-start;flex-direction:column}}
 .order-actor{display:block;color:var(--text-sub);font-size:var(--fs-xs);margin-top:4px;overflow-wrap:anywhere}
 .order-history{padding:12px;margin-bottom:12px;border:1px dashed var(--line-bright);border-radius:8px;background:var(--surface-pos);color:var(--text-ink)}
 .order-history h3{font-size:var(--fs-sm);margin:0 0 10px}
@@ -1114,7 +1131,7 @@ onUnmounted(() => {
 .order-history-list time{color:var(--text-sub);font-size:var(--fs-xs);flex-basis:100%}
 </style>
 <style scoped>
-/* Orders: cap the list panel and let its data region scroll independently. */
+/* Orders: cap the list panel on desktop and let its data region scroll independently. */
 .receipt-ticket--full-height {
   display: flex;
   flex-direction: column;
@@ -1139,12 +1156,8 @@ onUnmounted(() => {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-@media (max-width: 860px) {
-  .receipt-ticket--full-height { max-height: none; min-height: 220px; }
-  .mobile-cards-list { max-height: 100%; }
-}
 
-/* Keep order KPIs and filters fixed while the order list uses remaining height. */
+/* Keep order KPIs and filters fixed while the order list uses remaining height on desktop. */
 .pos-orders-page {
   display: flex;
   flex: 1 1 auto;
@@ -1165,6 +1178,18 @@ onUnmounted(() => {
   max-height: none;
   overflow: auto;
   overscroll-behavior: contain;
+}
+@media (max-width: 860px) {
+  .pos-orders-page,
+  .pos-orders-page #ordersSection,
+  .receipt-ticket--full-height,
+  .pos-orders-page #ordersSection > .mobile-cards-list {
+    overflow: visible;
+    flex: 0 0 auto;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+  }
 }
 </style>
 

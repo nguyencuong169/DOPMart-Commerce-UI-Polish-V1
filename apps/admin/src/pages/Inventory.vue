@@ -146,6 +146,35 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
           </tbody>
         </table>
       </div>
+      <div class="pos-mobile-list" aria-label="Tồn kho hiện tại">
+        <div v-if="s.products.length === 0" class="pos-mobile-empty">Chưa có sản phẩm trong kho</div>
+        <div
+          v-for="p in s.products"
+          :key="`m-stock-${p.id}`"
+          class="pos-mobile-card"
+          :class="p.stock === 0 ? 'pos-mobile-card--coral' : p.stock < p.target ? 'pos-mobile-card--amber' : ''"
+        >
+          <div class="pos-mobile-card-head">
+            <div class="pos-mobile-card-title">{{ p.name }}</div>
+            <span
+              class="tag-pos"
+              :class="p.stock === 0 ? 'tag-pos--coral' : p.stock < p.target ? 'tag-pos--amber' : 'tag-pos--neon'"
+            >
+              {{ p.stock === 0 ? 'Hết hàng' : p.stock < p.target ? 'Tồn thấp' : 'Bình thường' }}
+            </span>
+          </div>
+          <div class="pos-mobile-card-meta">
+            <div class="pos-mobile-card-kv">
+              <span>Tồn hiện tại</span>
+              <b class="mono">{{ p.stock }} {{ p.unit }}</b>
+            </div>
+            <div class="pos-mobile-card-kv">
+              <span>Định mức</span>
+              <b class="mono">{{ p.target }} {{ p.unit }}</b>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="receipt-ticket pos-data-panel">
@@ -184,6 +213,35 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
             </tr>
           </tbody>
         </table>
+      </div>
+      <div class="pos-mobile-list" aria-label="Lịch sử nhập xuất">
+        <div v-if="filteredMovements.length === 0" class="pos-mobile-empty">Chưa có giao dịch nhập xuất</div>
+        <div
+          v-for="m in filteredMovements"
+          :key="`m-mov-${m.id}`"
+          class="pos-mobile-card"
+          :class="m.delta > 0 ? '' : 'pos-mobile-card--coral'"
+        >
+          <div class="pos-mobile-card-head">
+            <div>
+              <div class="pos-mobile-card-title">{{ s.products.find((p) => p.id === m.productId)?.name || m.productId }}</div>
+              <div class="pos-mobile-card-sub mono">{{ new Date(m.createdAt).toLocaleString('vi-VN') }}</div>
+            </div>
+            <span class="tag-pos mono" :class="m.delta > 0 ? 'tag-pos--neon' : 'tag-pos--coral'">
+              {{ m.delta > 0 ? '+' : '' }}{{ m.delta }}
+            </span>
+          </div>
+          <div class="pos-mobile-card-meta">
+            <div class="pos-mobile-card-kv">
+              <span>Lý do</span>
+              <b>{{ m.reason || '—' }}</b>
+            </div>
+            <div class="pos-mobile-card-kv">
+              <span>Nhân viên</span>
+              <b class="mono">{{ m.staffId || '—' }}</b>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   </div>

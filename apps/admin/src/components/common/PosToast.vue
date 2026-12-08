@@ -48,5 +48,5 @@ defineExpose({showToast});
 .pos-toast.tone-coral{color:var(--coral);border-color:var(--coral)}
 .pos-toast.tone-amber{color:var(--amber);border-color:var(--amber)}
 .pos-toast.tone-sky{color:var(--sky);border-color:var(--sky)}
-@media(max-width:600px){.pos-toast{left:14px;right:14px;max-width:none;bottom:calc(68px + env(safe-area-inset-bottom))}}
+@media(max-width:860px){.pos-toast{left:14px;right:14px;max-width:none;justify-content:center;bottom:calc(var(--bottom-nav-h, 66px) + env(safe-area-inset-bottom, 0px) + 12px)}}
 </style>

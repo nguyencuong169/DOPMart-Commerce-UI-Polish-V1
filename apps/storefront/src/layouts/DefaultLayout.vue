@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { refreshGroup, restoreGroup, refreshGroupHistory } from "../stores/groupShopping";
 import TopStrip from "../components/TopStrip.vue"
 import SiteHeader from "../components/SiteHeader.vue"
 import DrawerBackdrop from "../components/DrawerBackdrop.vue"
@@ -23,7 +22,6 @@ const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);
 const keyboardOpen=ref(false);
-let groupPoll:number|undefined;
 let baselineHeight=0, lastViewportWidth=0, viewportFrame=0;
 function isEditing(){
   const element=document.activeElement;
@@ -120,7 +118,6 @@ function refreshSurface(){
   measureSurface();
 }
 onMounted(()=>{
-  void restoreGroup();void refreshGroupHistory();groupPoll=window.setInterval(()=>{if(document.visibilityState==="visible")void refreshGroup();},2500);
   updateScroll();
   if(typeof ResizeObserver!=='undefined')observer=new ResizeObserver(measureSurface);
   refreshSurface();
@@ -142,7 +139,6 @@ onMounted(()=>{
   window.addEventListener('scroll',updateScroll,{passive:true});
 });
 onUnmounted(()=>{
-  if(groupPoll!==undefined)clearInterval(groupPoll);
   cancelAnimationFrame(viewportFrame);
   window.visualViewport?.removeEventListener('resize',scheduleViewport);
   window.visualViewport?.removeEventListener('scroll',scheduleViewport);
@@ -183,5 +179,3 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 <Toast :inert="drawerOpen" />
 </div>
 </template>
-
-

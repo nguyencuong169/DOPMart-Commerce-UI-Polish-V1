@@ -1,13 +1,9 @@
 <script setup lang="ts">
-import DopSelect from "../components/common/DopSelect.vue";
-import { activeGroup } from '../stores/groupShopping';
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
-import { computed, ref, watch } from "vue";
+import { computed, ref, useId } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import {
-  ChevronLeft,
-  ChevronRight,
   ArrowLeft,
   ArrowRight,
   Trash2,
@@ -19,7 +15,7 @@ import {
   Plus,
   Check,
 } from "@lucide/vue";
-import { actions, reloadRemoteCart } from "../runtime/storefront";
+import { actions } from "../runtime/storefront";
 import {
   products,
   loadProducts,
@@ -33,7 +29,7 @@ import { commerce, checkoutState } from "../stores/commerce";
 import { checkoutDraft } from "../stores/checkoutDraft";
 import { dealsState } from "../stores/deals";
 import * as customer from "../services/customer";
-import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
+import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import PriceDisplay from "../components/common/PriceDisplay.vue";
 import { stockLimit } from "../utils/guestCart";
 import { shoppingReturn } from "../stores/shoppingJourney";
@@ -44,40 +40,6 @@ import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 import PurchaseSteps from "../components/common/PurchaseSteps.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 
-const suggestionRail = ref<HTMLElement | null>(null);
-const canScrollBack = ref(false);
-const canScrollForward = ref(false);
-function updateSuggestionNav() {
-  const rail = suggestionRail.value;
-  canScrollBack.value = !!rail && rail.scrollLeft > 2;
-  canScrollForward.value = !!rail && rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 2;
-}
-watch(suggestionRail, (rail, _, cleanup) => {
-  updateSuggestionNav();
-  if (!rail) return;
-  const observer = new ResizeObserver(updateSuggestionNav);
-  observer.observe(rail);
-  const mutations = new MutationObserver(updateSuggestionNav);
-  mutations.observe(rail, {childList:true});
-  cleanup(() => { observer.disconnect(); mutations.disconnect(); });
-}, {flush:"post"});
-function scrollSuggestions(direction: number) {
-  const rail = suggestionRail.value;
-  if (!rail) return;
-  const card = rail.querySelector<HTMLElement>(".cart-addon-card");
-  const gap = parseFloat(getComputedStyle(rail).columnGap) || 0;
-  const stride = card ? card.getBoundingClientRect().width + gap : rail.clientWidth;
-  if (stride <= 0) return;
-  const count = Math.max(1, Math.floor((rail.clientWidth + gap + 2) / stride));
-  const target = (Math.round(rail.scrollLeft / stride) + direction * count) * stride;
-  rail.scrollTo({left:Math.max(0,Math.min(target,rail.scrollWidth-rail.clientWidth)),behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
-}
-function suggestionKey(event: KeyboardEvent) {
-  if(event.target !== suggestionRail.value) return;
-  if(event.key==="ArrowLeft" || event.key==="ArrowRight"){
-    event.preventDefault();scrollSuggestions(event.key==="ArrowLeft"?-1:1);
-  }
-}
 const router = useRouter();
 const groupDuration = ref(30);
 const groupBusy = ref(false);
@@ -102,7 +64,7 @@ const comboOffers = computed(() =>
     .slice(0, 3),
 );
 async function createGroupOrder() {
-  if (groupBusy.value || customer.busy.value) return;
+  if (groupBusy.value) return;
   if (!customer.remote) {
     actions.showToast("Đặt nhóm cần kết nối API và tài khoản khách hàng.", "error");
     return;
@@ -112,27 +74,16 @@ async function createGroupOrder() {
     return;
   }
   groupBusy.value = true;
-  customer.busy.value = true;
   try {
-    await reloadRemoteCart();
-    const invalid = commerce.cart.filter(i => i.qty > i.stock);
-    if (invalid.length) {
-      actions.showToast('Cần điều chỉnh tồn kho: ' + invalid.map(i => i.product?.name ?? i.id).join(', '), 'error');
-      return;
-    }
     const group = await customer.request<{ inviteCode: string }>(
       "/commerce/group-orders",
       "POST",
       { name: "Đơn nhóm DOP Mart", durationMinutes: groupDuration.value },
     );
     await router.push({ name: "group-order", params: { code: group.inviteCode } });
-  } catch (error) {
-    const status = error instanceof Error ? error.message : "";
-    const message = status === "API 409" ? "Giỏ hàng hoặc tồn kho đã thay đổi. Hãy kiểm tra số lượng từng món và thử lại." : status === "API 401" ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : status === "API 404" ? "API đặt nhóm chưa khả dụng. Kiểm tra phiên bản máy chủ." : status === "API 500" ? "Máy chủ gặp lỗi khi tạo nhóm (500). Kiểm tra log API và migration cơ sở dữ liệu." : "Chưa tạo được nhóm đặt hàng. Kiểm tra kết nối và thử lại.";
-    if (status === "API 409" && customer.connected.value) await reloadRemoteCart().catch(() => {});
-    actions.showToast(message, "error");
+  } catch {
+    actions.showToast("Chưa tạo được nhóm đặt hàng. Vui lòng thử lại.", "error");
   } finally {
-    customer.busy.value = false;
     groupBusy.value = false;
   }
 }
@@ -150,7 +101,7 @@ const reviewRequired = computed(() =>
   selected.value.some((i) => quantityNeedsReview(i.id, i.stock)),
 );
 const budget = ref(0);
-
+const budgetId = useId();
 const cartSuggestions = computed(() =>
   recommendations(
     products.filter((p) => !budget.value || p.price <= budget.value),
@@ -193,7 +144,7 @@ async function addSuggestions() {
         current.price !== p.price
       )
         continue;
-      if (await actions.addToCart(p.id, 1, 'personal')) count++;
+      if (await actions.addToCart(p.id, 1)) count++;
     }
   } catch {
     suggestionNotice.value = `Đã thêm ${count}/${items.length} món. Kiểm tra giỏ hàng và thử lại các món còn lại.`;
@@ -284,13 +235,10 @@ async function removeSelected() {
     :class="{ 'has-purchase-rail': enriched.length }"
   >
     <div class="container">
-      <section class="purchase-panel cart-main-heading">
-      <RouterLink v-if="activeGroup" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" class="purchase-text-link">Xem giỏ nhóm · {{activeGroup.name}}</RouterLink>
-
       <PurchaseSteps current="cart" />
       <CommercePageHeading
         kicker="DOP MART · MUA SẮM"
-        title="Giỏ hàng cá nhân"
+        title="Giỏ hàng của bạn"
         :description="
           enriched.length
             ? enriched.length + ' loại sản phẩm trong giỏ'
@@ -304,7 +252,6 @@ async function removeSelected() {
           ></template
         >
       </CommercePageHeading>
-      </section>
       <EmptyState
         v-if="!commerce.cart.length"
         class="purchase-panel purchase-empty"
@@ -364,7 +311,7 @@ async function removeSelected() {
                   :to="{ name: 'pdp', query: { id: item.id } }"
                   class="cart25-image"
                   :aria-label="'Xem ' + item.product.name"
-                  ><CatalogProductArtwork :product="item.product"
+                  ><ProductArtworkImage :product="item.product"
                 /></RouterLink>
                 <div class="cart25-product-copy">
                   <RouterLink
@@ -492,17 +439,20 @@ async function removeSelected() {
             <div class="cart25-team-icon">
               <UsersRound :size="27" aria-hidden="true" />
             </div>
-            <div class="cart-team-copy">
+            <div>
               <h2>Gom đơn cùng đồng nghiệp</h2>
-              <p>Rủ đồng nghiệp chọn món từ giỏ hiện tại. Giỏ cá nhân vẫn được giữ nguyên khi tạo nhóm; chủ nhóm đặt và thanh toán chung.</p>
+              <p>Tạo nhóm riêng để cùng chọn món. Các sản phẩm khả dụng trong giỏ được sao chép làm phần chọn ban đầu; giỏ cá nhân vẫn được giữ nguyên. Chủ nhóm chốt và thanh toán toàn bộ đơn.</p>
             </div>
             <div class="cart25-team-controls">
-              <DopSelect class="cart-team-duration" label="Thời gian mở nhóm" :model-value="groupDuration" :options="[{value:15,label:'15 phút'},{value:30,label:'30 phút'},{value:60,label:'60 phút'}]" :disabled="groupBusy" @change="groupDuration=Number($event)"/>
+              <select v-model.number="groupDuration" aria-label="Thời gian mở nhóm" :disabled="groupBusy">
+                <option :value="15">15 phút</option>
+                <option :value="30">30 phút</option>
+                <option :value="60">60 phút</option>
+              </select>
               <button
                 type="button"
                 class="purchase-btn purchase-btn-primary cart-group-cta"
                 :disabled="groupBusy"
-                :aria-busy="groupBusy"
                 @click="createGroupOrder"
               >
                 <UsersRound :size="18" aria-hidden="true"/> {{ groupBusy ? "Đang tạo nhóm…" : "Đặt nhóm" }} <ArrowRight :size="17" aria-hidden="true"/>
@@ -707,29 +657,58 @@ async function removeSelected() {
         <header class="commerce224-head">
           <div class="purchase-panel-heading">
             <h2>Chọn món mua kèm</h2>
-            <p>Gợi ý theo món trong giỏ.</p>
+            <p>Thêm chút ngon cho giờ nghỉ, theo các món trong giỏ.</p>
           </div>
-          <div class="commerce224-tools">
           <div class="commerce224-budget">
-            
-            <DopSelect label="Ngân sách mỗi món" :model-value="budget" :options="[{value:0,label:'Mọi mức giá'},{value:15000,label:'Đến 15.000đ'},{value:30000,label:'Đến 30.000đ'},{value:50000,label:'Đến 50.000đ'}]" :disabled="busy" @change="budget=Number($event);chosen=[]"/>
-          </div>
-        <div v-if="canScrollBack || canScrollForward" class="commerce224-nav">
-          <button type="button" aria-label="Xem món trước" :disabled="!canScrollBack" @click="scrollSuggestions(-1)"><ChevronLeft :size="18" aria-hidden="true"/></button>
-          <button type="button" aria-label="Xem món tiếp theo" :disabled="!canScrollForward" @click="scrollSuggestions(1)"><ChevronRight :size="18" aria-hidden="true"/></button>
-        </div>
+            <label :for="budgetId">Ngân sách mỗi món</label>
+            <select
+              :id="budgetId"
+              v-model.number="budget"
+              :disabled="busy"
+              @change="chosen = []"
+            >
+              <option :value="0">Mọi mức giá</option>
+              <option :value="15000">Đến 15.000đ</option>
+              <option :value="30000">Đến 30.000đ</option>
+              <option :value="50000">Đến 50.000đ</option>
+            </select>
           </div>
         </header>
-        <div v-if="cartSuggestions.length" ref="suggestionRail" @scroll.passive="updateSuggestionNav" @keydown="suggestionKey" class="commerce224-grid" tabindex="0" role="region" aria-label="Danh sách món mua kèm, cuộn ngang để xem thêm">
+        <div v-if="cartSuggestions.length" class="commerce224-grid">
           <article
             v-for="p in cartSuggestions"
             :key="p.id"
-            class="product-card commerce-product-card cart-addon-card"
+            class="commerce224-item"
             :data-selected="chosen.includes(p.id)"
           >
-            <div class="commerce-card-visual"><RouterLink :to="{name:'pdp',query:{id:p.id}}" class="product-media" :aria-label="'Xem '+p.name"><CatalogProductArtwork class="product-img" :product="p"/></RouterLink></div>
-            <div class="commerce-card-copy"><RouterLink :to="{name:'pdp',query:{id:p.id}}" class="product-title">{{p.name}}</RouterLink></div>
-            <div class="product-bottom"><PriceDisplay :price="p.price" :old-price="p.oldPrice"/><button type="button" class="cart-add-btn" :class="{added:chosen.includes(p.id)}" :aria-pressed="chosen.includes(p.id)" :aria-label="'Chọn '+p.name" :disabled="busy" @click="toggleSuggestion(p.id)"><Check v-if="chosen.includes(p.id)" :size="19" aria-hidden="true"/><Plus v-else :size="19" aria-hidden="true"/><span class="add-caption">{{chosen.includes(p.id)?'Đã chọn':'Chọn'}}</span></button></div>
+            <RouterLink
+              :to="{ name: 'pdp', query: { id: p.id } }"
+              class="commerce224-photo"
+              :aria-label="'Xem ' + p.name"
+              ><ProductArtworkImage :product="p"
+            /></RouterLink>
+            <div class="commerce224-copy">
+              <RouterLink
+                :to="{ name: 'pdp', query: { id: p.id } }"
+                class="commerce224-name"
+                >{{ p.name }}</RouterLink
+              >
+              <PriceDisplay :price="p.price" :old-price="p.oldPrice" />
+            </div>
+            <button
+              type="button"
+              class="commerce224-select"
+              :aria-pressed="chosen.includes(p.id)"
+              :aria-label="'Chọn ' + p.name"
+              :disabled="busy"
+              @click="toggleSuggestion(p.id)"
+            >
+              <Check
+                v-if="chosen.includes(p.id)"
+                :size="19"
+                aria-hidden="true"
+              /><Plus v-else :size="19" aria-hidden="true" />
+            </button>
           </article>
         </div>
         <p v-else class="commerce224-empty">
@@ -786,103 +765,4 @@ async function removeSelected() {
 .cart25-team-controls .cart-group-cta{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 20px;border:1px solid var(--commerce-action);border-radius:999px;background:var(--commerce-action);color:var(--commerce-paper);font-weight:800;white-space:nowrap}
 .cart25-team-controls .cart-group-cta:hover:not(:disabled){background:var(--commerce-action-hover);color:var(--commerce-paper)}
 @media(max-width:640px){.cart25-team{padding:16px}.cart25-team-controls{display:grid;grid-template-columns:1fr 1.5fr}.cart25-team-controls .cart-group-cta{padding:0 12px}}
-
-/* Single-row cross-sell shelf, independent of the number of suggestions. */
-#cart-view .commerce224-grid {
-  display:grid;grid-template-columns:none;grid-auto-flow:column;
-  grid-auto-columns:calc((100% - 48px)/5);gap:12px;
-  overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;
-  overscroll-behavior-inline:contain;padding:4px 2px 12px;
-  scrollbar-width:thin;min-width:0;
-}
-#cart-view .commerce224-grid:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
-#cart-view .commerce224-item {
-  grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:auto 1fr;
-  align-items:center;gap:12px;padding:12px;scroll-snap-align:start;
-  background:var(--commerce-paper);
-}
-#cart-view .commerce224-photo {
-  grid-column:1/-1;width:100%;height:clamp(110px,11vw,160px);
-  box-sizing:border-box;padding:10px;
-}
-#cart-view .commerce224-copy{align-self:stretch;align-content:space-between}
-#cart-view .commerce224-name{font-size:15px;line-height:1.4}
-#cart-view .commerce224-copy .price-now{font-size:17px}
-#cart-view .commerce224-select{align-self:end}
-@media(max-width:1099px){#cart-view .commerce224-grid{grid-auto-columns:calc((100% - 24px)/3)}}
-@media(max-width:767px){#cart-view .commerce224-grid{grid-auto-columns:calc((100% - 12px)/2)}}
-@media(max-width:380px){#cart-view .commerce224-grid{grid-auto-columns:72%}}
-
-#cart-view .commerce224-cross-sell{min-width:0;max-width:100%;box-sizing:border-box}
-#cart-view .commerce224-grid{display:flex;flex-wrap:nowrap;width:100%;max-width:100%;box-sizing:border-box;touch-action:pan-x pan-y}
-#cart-view .commerce224-item{flex:0 0 calc((100% - 48px)/5);box-sizing:border-box;min-width:0;overflow:hidden;grid-template-rows:160px minmax(76px,auto)}
-#cart-view .commerce224-photo{position:relative;display:block;overflow:hidden;min-width:0;min-height:0;height:100%;max-height:160px;padding:10px}
-#cart-view .commerce224-photo :deep(img){position:static;display:block;width:100%;height:100%;max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:contain;transform:none;aspect-ratio:auto}
-#cart-view .commerce224-nav{display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px}
-#cart-view .commerce224-nav button{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--commerce-line);border-radius:10px;background:var(--commerce-paper);color:var(--commerce-action);cursor:pointer}
-#cart-view .commerce224-nav button:hover{background:var(--commerce-action);color:var(--commerce-paper)}
-@media(max-width:1099px){#cart-view .commerce224-item{flex-basis:calc((100% - 24px)/3)}}
-@media(max-width:767px){#cart-view .commerce224-item{flex-basis:calc((100% - 12px)/2);grid-template-rows:120px minmax(76px,auto)}}
-@media(max-width:380px){#cart-view .commerce224-item{flex-basis:72%}}
-
-/* Keep filter and navigation on the same compact header rail. */
-#cart-view .commerce224-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-#cart-view .commerce224-head .purchase-panel-heading{margin:0;min-width:0;flex:1 1 240px}
-#cart-view .commerce224-tools{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;min-width:0}
-#cart-view .commerce224-budget{display:flex;align-items:center;gap:8px;margin:0}
-#cart-view .commerce224-budget label{white-space:nowrap;margin:0}
-#cart-view .commerce224-budget select{height:40px;min-height:40px}
-#cart-view .commerce224-nav{margin:0;gap:6px;flex:none}
-#cart-view .commerce224-nav button{width:40px;height:40px}
-#cart-view .commerce224-nav button:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
-@media(max-width:767px){#cart-view .commerce224-tools{width:100%;justify-content:space-between;gap:8px}#cart-view .commerce224-budget{flex:1;flex-wrap:wrap}#cart-view .commerce224-budget label{font-size:12px}#cart-view .commerce224-budget select{max-width:100%}}
-
-#cart-view .purchase-column,#cart-view .purchase-summary,#cart-view .cart25-product-copy{min-width:0}
-#cart-view .cart25-product-name,#cart-view .commerce224-name{overflow-wrap:anywhere}
-#cart-view .commerce224-copy{min-width:0}
-#cart-view .commerce224-item{grid-template-columns:minmax(0,1fr) 44px}
-#cart-view .commerce224-nav button{width:44px;height:44px}
-@media(max-width:767px){#cart-view .commerce224-selection{flex-wrap:wrap;gap:12px}#cart-view .commerce224-selection .purchase-btn{flex:1 1 180px}#cart-view .cart25-team-controls select{min-height:44px}}
-
-#cart-view .cart-main-heading{background:var(--commerce-paper);padding:20px 24px;margin-bottom:16px;min-width:0}
-#cart-view .cart-main-heading :deep(.purchase-heading){margin:0;padding:0}
-#cart-view .cart25-row{align-items:center;min-width:0;padding-block:12px}
-#cart-view .cart25-image{flex-shrink:0;overflow:hidden;border-radius:12px;background:var(--commerce-neutral)}
-#cart-view .cart25-image :deep(img){width:100%;height:100%;object-fit:contain}
-#cart-view .cart25-product-name{font-weight:700;line-height:1.4}
-#cart-view .cart25-team{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:12px;background:var(--commerce-paper);padding:16px}
-#cart-view .cart25-team-icon{width:44px;height:44px;display:grid;place-items:center}
-#cart-view .cart-team-copy{min-width:0}
-#cart-view .cart-team-copy h2,#cart-view .cart-team-copy p{margin:0}
-#cart-view .cart-team-copy p{margin-top:4px;font-size:13px}
-#cart-view .cart25-team-controls{grid-column:2;display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1.4fr);align-items:end;gap:10px;width:100%;min-width:0}
-#cart-view .cart-team-duration{display:grid;gap:4px;min-width:0;font-size:12px;color:var(--commerce-muted)}
-#cart-view .cart-team-duration select,#cart-view .cart25-team-controls .cart-group-cta{width:100%;height:46px;min-height:46px;box-sizing:border-box;margin:0}
-#cart-view .cart25-team-controls .cart-group-cta{padding-inline:10px;border-radius:10px}
-#cart-view .commerce224-item{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:clamp(100px,10vw,150px) minmax(80px,auto);gap:10px;border:1px solid var(--commerce-line);border-radius:14px;padding:10px;align-items:stretch}
-#cart-view .commerce224-item[data-selected=true]{border-color:var(--commerce-action);background:var(--commerce-action-soft)}
-#cart-view .commerce224-photo{background:var(--commerce-neutral);border-radius:10px;max-height:none}
-#cart-view .commerce224-copy{display:flex;flex-direction:column;justify-content:space-between;gap:6px}
-#cart-view .commerce224-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;min-height:2.8em}
-#cart-view .commerce224-select{width:44px;height:44px;align-self:end;border-radius:10px}
-#cart-view .commerce224-budget select{min-height:44px}
-@media(max-width:640px){#cart-view .cart-main-heading{padding:14px}#cart-view .cart25-team-controls{grid-column:1/-1}#cart-view .commerce224-item{grid-template-rows:112px minmax(80px,auto)}}
-@media(max-width:380px){#cart-view .cart25-team-controls{grid-template-columns:1fr}#cart-view .commerce224-item{flex-basis:72%}}
-/* Shared product-card structure; only the horizontal rail controls sizing. */
-#cart-view .commerce224-grid{gap:var(--commerce-grid-gap,12px);align-items:stretch;padding:4px 0 12px}
-#cart-view .commerce224-grid>.cart-addon-card{flex:0 0 calc((100% - 4 * var(--commerce-grid-gap,12px))/5);min-width:0;box-sizing:border-box;scroll-snap-align:start}
-#cart-view .cart-addon-card[data-selected=true]{outline:2px solid var(--primary);outline-offset:-2px}
-#cart-view .cart25-team-controls{display:grid;grid-template-columns:minmax(120px,1fr) minmax(140px,1fr);align-items:end;gap:12px;width:100%;max-width:420px}
-#cart-view .cart-team-duration{width:100%;min-width:0}
-#cart-view .cart-team-duration :deep(.dop-select-trigger),#cart-view .cart25-team-controls .cart-group-cta{height:44px;min-height:44px;border-radius:10px}
-#cart-view .cart25-team-controls .cart-group-cta{background:var(--primary);border-color:var(--primary);font-size:13px}
-@media(max-width:1099px){#cart-view .commerce224-grid>.cart-addon-card{flex-basis:calc((100% - 2 * var(--commerce-grid-gap,12px))/3)}}
-@media(max-width:767px){#cart-view .commerce224-grid>.cart-addon-card{flex-basis:calc((100% - var(--commerce-grid-gap,12px))/2)}}
-@media(max-width:380px){#cart-view .cart25-team-controls{grid-template-columns:1fr}}
-#cart-view .commerce224-grid{scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x mandatory}
-#cart-view .commerce224-grid::-webkit-scrollbar{display:none}
-#cart-view .commerce224-nav button{transition:background .16s ease,color .16s ease,border-color .16s ease}
-#cart-view .commerce224-nav button:hover:not(:disabled){background:var(--primary);border-color:var(--primary);color:var(--commerce-paper)}
-#cart-view .commerce224-nav button:disabled,#cart-view .commerce224-nav button:disabled:hover{opacity:.4;cursor:default;background:var(--commerce-paper);color:var(--commerce-muted);border-color:var(--commerce-line)}
-@media(prefers-reduced-motion:reduce){#cart-view .commerce224-nav button{transition:none}}
 </style>

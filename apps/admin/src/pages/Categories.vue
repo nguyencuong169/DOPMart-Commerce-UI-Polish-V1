@@ -187,6 +187,32 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
           </tbody>
         </table>
       </div>
+      <div class="pos-mobile-list" aria-label="Danh sách danh mục">
+        <div v-if="s.categories.length === 0" class="pos-mobile-empty">Chưa có danh mục nào</div>
+        <div v-for="c in s.categories" :key="`m-${c.id}`" class="pos-mobile-card">
+          <div class="pos-mobile-card-head">
+            <div>
+              <div class="pos-mobile-card-title">{{ c.icon ? c.icon + ' ' : '' }}{{ c.name }}</div>
+              <div class="pos-mobile-card-sub mono">{{ c.id }}</div>
+            </div>
+            <span class="tag-pos tag-pos--sky">{{ s.products.filter((p) => p.category === c.id).length }} SP</span>
+          </div>
+          <div class="pos-mobile-card-meta">
+            <div class="pos-mobile-card-kv">
+              <span>Icon</span>
+              <b>{{ c.icon || '—' }}</b>
+            </div>
+            <div class="pos-mobile-card-kv">
+              <span>Thứ tự</span>
+              <b class="mono">{{ c.sortOrder ?? 0 }}</b>
+            </div>
+          </div>
+          <div class="pos-mobile-card-actions">
+            <button type="button" class="act-btn act-btn--primary" @click="startEdit(c)">Sửa</button>
+            <button type="button" class="act-btn act-btn--coral" @click="remove(c.id)">Xóa</button>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
 <Teleport to="body"><PosModalSheet :is-open="confirmOpen" :title="confirmTitle" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)"><template #body><p class="pos-confirm-desc">{{confirmMessage}}</p></template></PosModalSheet></Teleport>

@@ -36,7 +36,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
  <PosError :message="error" tone="coral"/>
  <p v-if="message" role="status" class="receipt-message">{{message}}</p>
  <section class="receipt-ticket pos-data-panel">
-  <div class="panel-head"><div><h2>[TAO_PHIEU_NHAP_KHO]</h2><p>Lưu nháp không thay đổi tồn kho; chỉ xác nhận mới ghi nhận nhập kho</p></div><strong>{{total.toLocaleString('vi-VN')}} đ</strong></div>
+  <div class="panel-head"><div><h2>[TAO_PHIEU_NHAP_KHO]</h2><p>Lưu nháp không thay đổi tồn kho; chỉ xác nhận mới ghi nhận nhập kho</p></div><strong class="receipt-total mono">{{total.toLocaleString('vi-VN')}} đ</strong></div>
   <form class="pos-admin-form" @submit.prevent="saveDraft">
    <label class="pos-admin-field"><span>Mã phiếu</span><input v-model="reference" required maxlength="80" placeholder="PN-2026-001"/></label>
    <label class="pos-admin-field"><span>Nhà cung cấp</span><input v-model="supplierName" required maxlength="160" placeholder="Tên nhà cung cấp"/></label>
@@ -45,10 +45,10 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
      <label><span>Sản phẩm</span><select v-model="line.productId" required><option value="">Chọn SKU</option><option v-for="p in catalog.products" :key="p.id" :value="p.id">{{p.id}} — {{p.name}}</option></select></label>
      <label><span>Số lượng</span><input v-model.number="line.quantity" type="number" min="1" step="1"/></label>
      <label><span>Giá nhập/đơn vị</span><input v-model.number="line.unitCost" type="number" min="0" step="1"/></label>
-     <button type="button" class="pos-btn" @click="removeLine(i)" :disabled="lines.length===1">Xóa</button>
+     <button type="button" class="pos-btn receipt-line-del" @click="removeLine(i)" :disabled="lines.length===1">Xóa</button>
     </div>
    </div>
-   <button type="button" class="pos-btn" @click="addLine">+ Thêm sản phẩm</button>
+   <button type="button" class="pos-btn receipt-add-btn" @click="addLine">+ Thêm sản phẩm</button>
    <label class="pos-admin-field pos-admin-field--wide"><span>Ghi chú</span><input v-model="notes" maxlength="1000" placeholder="Số hóa đơn, ghi chú giao nhận..."/></label>
    <div class="pos-admin-form-actions"><button class="pos-btn pos-btn--neon" type="submit" :disabled="saving">{{saving?'Đang lưu…':'Lưu phiếu nháp'}}</button></div>
   </form>
@@ -56,19 +56,53 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
  <section class="receipt-ticket pos-data-panel">
   <div class="panel-head"><div><h2>[DANH_SACH_PHIEU_NHAP]</h2><p>100 phiếu gần nhất · lọc theo ngày tạo</p></div></div>
   <div class="pos-table-wrap"><table class="pos-table"><thead><tr><th>Mã phiếu</th><th>Nhà cung cấp</th><th>Số dòng</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>
-   <tr v-for="r in filteredRows" :key="r.id"><td class="mono">{{r.reference}}</td><td>{{r.supplierName}}</td><td>{{r.items.length}}</td><td><span class="tag-pos" :class="r.status==='CONFIRMED'?'tag-pos--neon':'tag-pos--amber'">{{r.status==='CONFIRMED'?'Đã xác nhận':'Nháp'}}</span></td><td>{{new Date(r.createdAt).toLocaleString('vi-VN')}}</td><td><button v-if="r.status==='DRAFT'" class="pos-btn pos-btn--neon" :disabled="saving" @click="confirmReceipt(r)">Xác nhận nhập</button><span v-else>Đã ghi kho</span></td></tr>
+   <tr v-for="r in filteredRows" :key="r.id"><td class="mono">{{r.reference}}</td><td>{{r.supplierName}}</td><td class="mono">{{r.items.length}}</td><td><span class="tag-pos" :class="r.status==='CONFIRMED'?'tag-pos--neon':'tag-pos--amber'">{{r.status==='CONFIRMED'?'Đã xác nhận':'Nháp'}}</span></td><td class="mono">{{new Date(r.createdAt).toLocaleString('vi-VN')}}</td><td><button v-if="r.status==='DRAFT'" class="pos-btn pos-btn--neon" :disabled="saving" @click="confirmReceipt(r)">Xác nhận nhập</button><span v-else>Đã ghi kho</span></td></tr>
    <tr v-if="!filteredRows.length"><td colspan="6" class="pos-empty-cell">Chưa có phiếu nhập kho</td></tr>
   </tbody></table></div>
+  <div class="pos-mobile-list" aria-label="Danh sách phiếu nhập kho">
+   <div v-if="!filteredRows.length" class="pos-mobile-empty">Chưa có phiếu nhập kho</div>
+   <div v-for="r in filteredRows" :key="`m-${r.id}`" class="pos-mobile-card" :class="r.status==='CONFIRMED' ? '' : 'pos-mobile-card--amber'">
+    <div class="pos-mobile-card-head">
+     <div>
+      <div class="pos-mobile-card-title mono">{{r.reference}}</div>
+      <div class="pos-mobile-card-sub">{{r.supplierName}}</div>
+     </div>
+     <span class="tag-pos" :class="r.status==='CONFIRMED'?'tag-pos--neon':'tag-pos--amber'">{{r.status==='CONFIRMED'?'Đã xác nhận':'Nháp'}}</span>
+    </div>
+    <div class="pos-mobile-card-meta">
+     <div class="pos-mobile-card-kv"><span>Số dòng SKU</span><b class="mono">{{r.items.length}} dòng</b></div>
+     <div class="pos-mobile-card-kv"><span>Ngày tạo</span><b class="mono">{{new Date(r.createdAt).toLocaleString('vi-VN')}}</b></div>
+    </div>
+    <div v-if="r.status==='DRAFT'" class="pos-mobile-card-actions">
+     <button type="button" class="pos-btn pos-btn--neon" :disabled="saving" @click="confirmReceipt(r)">Xác nhận nhập</button>
+    </div>
+   </div>
+  </div>
  </section>
 </div>
 <Teleport to="body"><PosModalSheet :is-open="confirmOpen" :title="confirmTitle" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)"><template #body><p class="pos-confirm-desc">{{confirmMessage}}</p></template></PosModalSheet></Teleport>
 </template>
 <style scoped>
-.receipt-message{padding:10px 12px;border-left:3px solid var(--neon);background:var(--surface-elev);color:var(--text-ink);border-radius:8px}
-.receipt-lines{display:flex;flex-direction:column;gap:10px;width:100%}
-.receipt-line{display:grid;grid-template-columns:minmax(180px,2fr) minmax(90px,.7fr) minmax(120px,1fr) auto;gap:10px;align-items:end}
-.receipt-line label{display:flex;flex-direction:column;gap:5px;min-width:0}
+.receipt-message{padding:10px 12px;border-left:3px solid var(--neon);background:var(--surface-elev);color:var(--text-ink);border-radius:8px;font-size:var(--fs-xs);font-weight:700}
+.receipt-total{color:var(--neon);font-size:var(--fs-md);font-weight:800;white-space:nowrap;flex-shrink:0}
+.receipt-lines{grid-column:1/-1;display:flex;flex-direction:column;gap:10px;width:100%;min-width:0}
+.receipt-line{display:grid;grid-template-columns:minmax(180px,2fr) minmax(90px,.7fr) minmax(120px,1fr) auto;gap:10px;align-items:end;padding:10px;border-radius:8px;background:var(--surface-elev);border:1px dashed var(--line-crisp)}
+.receipt-line label{display:flex;flex-direction:column;gap:6px;min-width:0;color:var(--text-sub);font-size:var(--fs-xs);font-weight:700}
 .receipt-line label span{font-size:var(--fs-xs);color:var(--text-dim)}
-.receipt-line input,.receipt-line select{width:100%;min-width:0;box-sizing:border-box}
-@media(max-width:700px){.receipt-line{grid-template-columns:1fr 1fr}.receipt-line label:first-child{grid-column:1/-1}}
+.receipt-line input,.receipt-line select{width:100%;min-width:0;min-height:40px;box-sizing:border-box;border:1px solid var(--line-bright);border-radius:8px;padding:9px 11px;background:var(--surface-pos);color:var(--text-ink);font:inherit;outline:none}
+.receipt-line input:focus,.receipt-line select:focus{border-color:var(--neon);box-shadow:0 0 0 2px var(--neon-soft)}
+.receipt-line-del{min-height:40px}
+.receipt-add-btn{grid-column:1/-1;justify-self:start}
+@media(max-width:700px){
+  .receipt-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .receipt-line label:first-child{grid-column:1/-1}
+}
+@media(max-width:860px){
+  .receipt-line input,.receipt-line select{min-height:44px;font-size:16px}
+  .receipt-line-del,.receipt-add-btn{min-height:44px}
+}
+@media(max-width:560px){
+  .receipt-line-del{grid-column:1/-1;width:100%;justify-content:center}
+  .receipt-add-btn{width:100%;justify-content:center}
+}
 </style>

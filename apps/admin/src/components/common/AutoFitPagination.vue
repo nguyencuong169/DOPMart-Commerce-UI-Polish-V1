@@ -80,6 +80,7 @@ onUnmounted(() => {
     <div class="page-size-box">
       <span>Số dòng/trang:</span>
       <select
+        class="page-size-select"
         :value="pageSize"
         aria-label="Số SKU mỗi trang"
         @change="setManualPageSize(Number(($event.target as HTMLSelectElement).value))"
@@ -123,11 +124,56 @@ onUnmounted(() => {
   gap: 12px;
   flex-wrap: wrap;
   font-size: var(--fs-xs);
+  min-width: 0;
 }
 .page-size-box,
 .page-nav {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+.page-size-select {
+  min-height: 32px;
+  min-width: 96px;
+  background-color: var(--bg-pos);
+  color: var(--text-ink);
+  border: 1.5px dashed var(--line-bright);
+  border-radius: 8px;
+  padding: 5px 28px 5px 10px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  color-scheme: dark;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23aeb8c8' stroke-width='1.5'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  cursor: pointer;
+}
+.page-size-select:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .pagination-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .page-size-box,
+  .page-nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .page-size-select {
+    min-height: 44px;
+    font-size: 16px;
+    min-width: 112px;
+  }
+  .page-nav .act-btn {
+    min-height: 44px;
+    min-width: 84px;
+  }
 }
 </style>

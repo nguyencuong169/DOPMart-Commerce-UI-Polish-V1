@@ -81,6 +81,30 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:loading.value?'Đa
           </tbody>
         </table>
       </div>
+      <div v-if="!loading && !error" class="pos-mobile-list" aria-label="Giá trị tồn kho theo danh mục">
+        <div v-if="rows.length === 0" class="pos-mobile-empty">Chưa có dữ liệu báo cáo</div>
+        <div
+          v-for="r in rows"
+          :key="`m-${r.name}`"
+          class="pos-mobile-card"
+          :class="r.unknownCostCount ? 'pos-mobile-card--amber' : ''"
+        >
+          <div class="pos-mobile-card-head">
+            <div class="pos-mobile-card-title">{{ r.name }}</div>
+            <span class="tag-pos tag-pos--sky">{{ r.count }} SP</span>
+          </div>
+          <div class="pos-mobile-card-meta">
+            <div class="pos-mobile-card-kv">
+              <span>Giá trị tồn (giá vốn)</span>
+              <b class="mono">{{ r.unknownCostCount ? 'Chưa đủ dữ liệu' : money(r.value) }}</b>
+            </div>
+            <div class="pos-mobile-card-kv">
+              <span>SKU thiếu giá vốn</span>
+              <b class="mono">{{ r.unknownCostCount }}</b>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
 </template>

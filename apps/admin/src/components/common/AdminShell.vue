@@ -6,10 +6,12 @@ import { useKeyboardShortcuts } from '../../composables/useKeyboardShortcuts';
 import { logout } from '../../auth';
 import { useHeaderActions, type HeaderActionItem } from '../../composables/useHeaderActions';
 import PosModalSheet from './PosModalSheet.vue';
+import PosNavIcon from './PosNavIcon.vue';
 
 export interface NavItemConfig {
   key: string;
   label: string;
+  mobileLabel?: string;
   to: string;
   badge?: number | string;
   badgeTone?: 'amber' | 'coral' | 'neon';
@@ -86,13 +88,19 @@ const buttonActions = computed(() =>
   headerActions.value.filter(a => a.type === 'button') as { type: 'button'; label: string; variant?: 'filter' | 'action' | 'primary'; onClick: () => void; class?: string; disabled?: boolean }[]
 );
 
+const bottomNavItems = computed(() => props.navItems.slice(0, 4));
+const isSecondaryRouteActive = computed(
+  () => !bottomNavItems.value.some((item) => item.to === route.path)
+);
+const isMenuActive = computed(() => isDrawerOpen.value || isSecondaryRouteActive.value);
+
 function navigateTo(to: string) {
   closeDrawer();
   router.push(to);
 }
 
 function toggleSide() {
-  if (isMobile) {
+  if (isMobile.value) {
     if (isDrawerOpen.value) closeDrawer();
     else openDrawer();
   } else {
@@ -163,20 +171,31 @@ onUnmounted(() => {
       }"
       aria-label="Điều hướng Admin DOP Mart"
     >
-      <button
-        type="button"
-        class="pos-brand"
-        aria-label="Đóng / mở menu trái"
-        :aria-expanded="isMobile ? isDrawerOpen : !(isAutoRail || isCollapsedManual)"
-        title="Đóng / mở menu"
-        @click="toggleSide"
-      >
-        <span class="pos-brand-mark mono">D</span>
-        <span class="pos-brand-text">
-          <b>DOP Mart</b>
-          <small class="mono">{{ terminalCode }}</small>
-        </span>
-      </button>
+      <div class="pos-sidebar-head">
+        <button
+          type="button"
+          class="pos-brand"
+          aria-label="Đóng / mở menu trái"
+          :aria-expanded="isMobile ? isDrawerOpen : !(isAutoRail || isCollapsedManual)"
+          title="Đóng / mở menu"
+          @click="toggleSide"
+        >
+          <span class="pos-brand-mark mono">D</span>
+          <span class="pos-brand-text">
+            <b>DOP Mart</b>
+            <small class="mono">{{ terminalCode }}</small>
+          </span>
+        </button>
+        <button
+          v-if="isMobile"
+          type="button"
+          class="pos-drawer-close mono"
+          aria-label="Đóng menu"
+          @click="closeDrawer"
+        >
+          ✕
+        </button>
+      </div>
 
       <nav class="pos-nav">
         <button
@@ -185,49 +204,11 @@ onUnmounted(() => {
           type="button"
           class="pos-nav-link"
           :class="{ active: route.path === item.to }"
+          :aria-current="route.path === item.to ? 'page' : undefined"
           @click="navigateTo(item.to)"
         >
           <span class="pos-nav-icon" :class="`pos-nav-icon--${item.key}`">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.2"
-              :class="{ active: route.path === item.to }"
-            >
-              <template v-if="item.key === '/'">
-                <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                <rect x="3" y="14" width="7" height="7" rx="1.5" />
-              </template>
-              <template v-else-if="item.key === '/products'">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                <line x1="12" y1="22.08" x2="12" y2="12" />
-              </template>
-              <template v-else-if="item.key === '/orders'">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <line x1="16" y1="13" x2="8" y2="13" />
-                <line x1="16" y1="17" x2="8" y2="17" />
-              </template>
-              <template v-else-if="item.key === '/customers'">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </template>
-              <template v-else-if="item.key === '/combos'">
-                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                <path d="M12 9v6M9 12h6" />
-              </template>
-              <template v-else>
-                <line x1="18" y1="20" x2="18" y2="10" />
-                <line x1="12" y1="20" x2="12" y2="4" />
-                <line x1="6" y1="20" x2="6" y2="14" />
-              </template>
-            </svg>
+            <PosNavIcon :route-key="item.key" />
           </span>
           <span class="nav-label">{{ item.label }}</span>
           <span
@@ -382,17 +363,38 @@ onUnmounted(() => {
       <!-- Mobile Bottom Navigation -->
       <nav v-if="isMobile" class="pos-bottom-nav" aria-label="Điều hướng nhanh di động">
         <button
-          v-for="item in navItems.slice(0, 4)"
+          v-for="item in bottomNavItems"
           :key="item.key"
           type="button"
           class="pos-bnav-btn"
           :class="{ active: route.path === item.to }"
+          :aria-current="route.path === item.to ? 'page' : undefined"
           @click="navigateTo(item.to)"
         >
-          <span>{{ item.label }}</span>
+          <span class="pos-bnav-icon">
+            <PosNavIcon :route-key="item.key" />
+            <span
+              v-if="item.badge !== undefined && Number(item.badge) > 0"
+              class="pos-bnav-badge mono"
+            >
+              {{ item.badge }}
+            </span>
+          </span>
+          <span class="pos-bnav-label">{{ item.mobileLabel || item.label }}</span>
         </button>
-        <button type="button" class="pos-bnav-btn" @click="openDrawer">
-          <span>Menu</span>
+        <button
+          type="button"
+          class="pos-bnav-btn"
+          :class="{ active: isMenuActive }"
+          :aria-expanded="isDrawerOpen"
+          aria-label="Mở menu điều hướng đầy đủ"
+          @click="isDrawerOpen ? closeDrawer() : openDrawer()"
+        >
+          <span class="pos-bnav-icon">
+            <PosNavIcon route-key="menu" />
+            <span v-if="isSecondaryRouteActive && !isDrawerOpen" class="pos-bnav-dot" aria-hidden="true" />
+          </span>
+          <span class="pos-bnav-label">Menu</span>
         </button>
       </nav>
     </div>
@@ -452,6 +454,7 @@ onUnmounted(() => {
   width: var(--sidebar-rail-w);
 }
 .pos-sidebar--rail:hover,
+.pos-sidebar--rail:focus-within,
 .pos-sidebar--rail:focus-visible {
   position: fixed;
   left: 0;
@@ -475,16 +478,44 @@ onUnmounted(() => {
   justify-content: center;
   padding: 10px 0;
 }
+.pos-sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pos-drawer-close {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1.5px dashed var(--line-bright);
+  background: var(--surface-pos);
+  color: var(--text-ink);
+  font-size: var(--fs-md);
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.pos-drawer-close:hover {
+  border-color: var(--neon);
+  color: var(--neon);
+}
 .pos-shell--mobile .pos-sidebar {
   position: fixed;
   left: 0;
   top: 0;
   bottom: 0;
-  height: 100vh;
-  width: min(276px, 84vw);
+  height: 100dvh;
+  width: min(284px, 84vw);
   z-index: var(--z-overlay);
   transform: translateX(-104%);
   transition: transform 0.22s ease;
+  padding: 14px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  gap: 12px;
+  overflow: hidden;
 }
 .pos-sidebar--drawer-open {
   transform: translateX(0) !important;
@@ -542,6 +573,13 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-bright) transparent;
 }
 .pos-nav-link {
   display: flex;
@@ -880,6 +918,7 @@ onUnmounted(() => {
   position: sticky;
   top: 0;
   z-index: var(--z-topbar);
+  flex-shrink: 0;
   background: rgba(11, 15, 21, 0.96);
   border-bottom: 1.5px solid var(--line-crisp);
   padding: 10px 22px;
@@ -894,6 +933,7 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  flex: 0 1 auto;
 }
 .pos-page-title {
   margin: 0;
@@ -902,9 +942,7 @@ onUnmounted(() => {
   font-weight: 800;
   color: var(--text-ink);
   letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25;
 }
 .pos-page-subtitle {
   margin: 0;
@@ -912,14 +950,12 @@ onUnmounted(() => {
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
 }
 .pos-topbar-center {
-  flex: 1 1 300px;
-  max-width: 560px;
-  min-width: 0;
+  flex: 1 1 260px;
+  max-width: 520px;
+  min-width: 180px;
   display: flex;
   justify-content: center;
 }
@@ -1025,16 +1061,17 @@ onUnmounted(() => {
   border-color: #6ee79b;
 }
 .pos-content {
-  padding: 18px 22px 44px;
-  flex: 1;
+  padding: 18px 22px 24px;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  overflow-y: auto;
+  overflow: hidden;
 }
 .pos-shell--mobile .pos-content {
-  padding: 14px 14px calc(var(--bottom-nav-h) + 24px);
-  overflow-y: auto;
+  padding: 12px 14px 0;
+  overflow: hidden;
 }
 .pos-bottom-nav {
   position: fixed;
@@ -1043,30 +1080,120 @@ onUnmounted(() => {
   bottom: 0;
   z-index: var(--z-bottom-nav);
   min-height: var(--bottom-nav-h);
-  padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
-  background: rgba(10, 14, 20, 0.98);
-  border-top: 1.5px dashed var(--line-bright);
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  gap: 6px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: rgba(10, 14, 20, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1.5px dashed var(--line-neon-border);
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.52);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 4px;
 }
 .pos-bnav-btn {
-  flex: 1 1 0;
-  min-height: 44px;
-  border-radius: 8px;
-  border: 1px solid var(--line-crisp);
-  background: var(--surface-pos);
-  color: var(--text-sub);
+  position: relative;
+  min-width: 0;
+  min-height: 50px;
+  padding: 6px 3px 5px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
   font-family: var(--font-sans);
-  font-size: var(--fs-2xs);
   font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+.pos-bnav-btn:hover {
+  color: var(--text-sub);
+  background: rgba(255, 255, 255, 0.03);
+}
+.pos-bnav-btn:active {
+  transform: scale(0.96);
+}
+.pos-bnav-btn:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: -2px;
 }
 .pos-bnav-btn.active {
   color: var(--neon);
-  border-color: var(--neon-border);
-  background: var(--neon-soft);
+  border-color: var(--line-neon);
+  background: linear-gradient(180deg, rgba(74, 222, 128, 0.16) 0%, rgba(74, 222, 128, 0.05) 100%);
+}
+.pos-bnav-btn.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 2.5px;
+  border-radius: 0 0 3px 3px;
+  background: var(--neon);
+  box-shadow: 0 0 8px var(--neon);
+}
+.pos-bnav-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.pos-bnav-icon svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.15s ease;
+}
+.pos-bnav-btn.active .pos-bnav-icon svg {
+  stroke-width: 2.35;
+  transform: translateY(-0.5px);
+}
+.pos-bnav-label {
+  display: block;
+  max-width: 100%;
+  font-size: 10.5px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pos-bnav-btn.active .pos-bnav-label {
+  font-weight: 800;
+}
+.pos-bnav-dot {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--neon);
+  box-shadow: 0 0 6px var(--neon);
+}
+.pos-bnav-badge {
+  position: absolute;
+  top: -4px;
+  right: -9px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--amber);
+  color: #17130a;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
 }
 
 /* Shared admin shell alignment + responsive safeguards */
@@ -1075,75 +1202,20 @@ onUnmounted(() => {
   min-width: 0;
   box-sizing: border-box;
 }
-.pos-main { width: 100%; max-width: 100%; }
-.pos-topbar { min-height: 68px; padding: 12px 24px; align-items: center; }
-.pos-content { width: 100%; min-width: 0; padding: 20px 24px 48px; gap: 16px; }
-@media (max-width: 1100px) {
-  .pos-topbar { padding-inline: 18px; gap: 10px; }
-  .pos-content { padding-inline: 18px; }
-  .pos-topbar-center { flex-basis: 220px; }
+.pos-main {
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
 }
-@media (max-width: 860px) {
-  .pos-topbar { position: sticky; flex-wrap: wrap; align-items: flex-start; padding: 12px 16px; gap: 10px 12px; }
-  .pos-topbar-left { flex: 1 1 100%; }
-  .pos-page-title, .pos-page-subtitle { white-space: normal; }
-  .pos-topbar-center { flex: 1 1 100%; max-width: none; order: 2; }
-  .pos-topbar-right { flex: 1 1 100%; order: 3; }
-  .pos-header-actions { width: 100%; }
-  .pos-content { padding: 16px 16px calc(var(--bottom-nav-h) + 28px); gap: 14px; }
-}
-@media (max-width: 560px) {
-  .pos-topbar { padding: 10px 12px; }
-  .pos-page-title { font-size: var(--fs-md); line-height: 1.3; }
-  .pos-page-subtitle { font-size: var(--fs-2xs); line-height: 1.45; }
-  .pos-topbar-right, .pos-header-actions { align-items: stretch; }
-  .pos-header-actions { flex-direction: column; }
-  .pos-period-group { max-width: 100%; overflow-x: auto; }
-  .pos-header-actions > button { width: 100%; }
-  .pos-content { padding: 14px 12px calc(var(--bottom-nav-h) + 24px); gap: 12px; }
-}
-
-</style>
-
-<style scoped>
-/* Keep the admin viewport fixed while exposing a real, visible content scrollbar. */
 .pos-shell {
   height: 100dvh;
   min-height: 100dvh;
   overflow: hidden;
 }
-.pos-main {
-  height: 100dvh;
-  min-height: 0;
-  overflow: hidden;
-}
-.pos-content {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: auto;
-  scrollbar-color: var(--line-bright) var(--bg-pos);
-}
-.pos-content::-webkit-scrollbar { width: 10px; }
-.pos-content::-webkit-scrollbar-track { background: var(--bg-pos); }
-.pos-content::-webkit-scrollbar-thumb {
-  background: var(--line-bright);
-  border: 2px solid var(--bg-pos);
-  border-radius: 8px;
-}
-.pos-shell--mobile .pos-main { height: 100dvh; }
-.pos-shell--mobile .pos-content {
-  overscroll-behavior-y: contain;
-  padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 18px);
-}
-
-/* Every admin route is constrained to the remaining viewport below the topbar.
-   Non-combo pages scroll inside their route frame, never on the browser body. */
-.pos-content {
-  min-height: 0;
-  overflow: hidden;
-}
+.pos-topbar { min-height: 68px; padding: 12px 24px; align-items: center; }
+.pos-content { width: 100%; min-width: 0; padding: 20px 24px 24px; gap: 16px; }
 .pos-content :deep(.pos-route-frame) {
   display: flex;
   flex: 1 1 auto;
@@ -1165,56 +1237,140 @@ onUnmounted(() => {
 }
 
 .pos-period-group {
-    display: inline-flex;
-    background: var(--surface-pos);
-    border: 1.5px dashed var(--line-bright);
-    border-radius: 9px;
-    padding: 3px;
-    gap: 3px;
-  }
-
-  .pos-period-btn {
-    border: none;
-    background: transparent;
-    color: var(--text-sub);
-    font-family: var(--font-mono);
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    padding: 6px 11px;
-    border-radius: 6px;
-    cursor: pointer;
-  }
-
-  .pos-period-btn.active {
-    background: var(--neon);
-    color: #07100A;
-    font-weight: 800;
-  }
-.pos-period-btn{white-space:nowrap;min-height:32px}.pos-header-actions{flex-wrap:wrap;justify-content:flex-end;min-width:0}.pos-shell-action:disabled{opacity:.5;cursor:not-allowed}.pos-shell-action{white-space:nowrap}@media(max-width:640px){.pos-header-actions{flex-direction:row;justify-content:flex-start}.pos-header-actions>.pos-shell-action{width:auto;min-height:44px;flex:1 1 auto}.pos-period-btn{min-height:44px}.pos-period-group{max-width:100%;overflow-x:auto}}
-
+  display: inline-flex;
+  background: var(--surface-pos);
+  border: 1.5px dashed var(--line-bright);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 3px;
+  max-width: 100%;
+}
+.pos-period-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  padding: 6px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 32px;
+}
+.pos-period-btn.active {
+  background: var(--neon);
+  color: #07100A;
+  font-weight: 800;
+}
+.pos-header-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
 .pos-shell-action {
-    padding: 8px 13px;
-    border-radius: 8px;
-    border: 1.5px solid var(--line-bright);
-    background: var(--surface-elev);
-    color: var(--text-ink);
-    font-family: var(--font-sans);
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    transition: all 0.14s ease;
-    white-space: nowrap;
-  }
+  padding: 8px 13px;
+  border-radius: 8px;
+  border: 1.5px solid var(--line-bright);
+  background: var(--surface-elev);
+  color: var(--text-ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+.pos-shell-action:disabled { opacity: .5; cursor: not-allowed; }
 .pos-shell-action.pos-action-primary {
-    background: var(--neon);
-    border-color: var(--neon);
-    color: #07110A;
-    font-weight: 800;
-  }
+  background: var(--neon);
+  border-color: var(--neon);
+  color: #07110A;
+  font-weight: 800;
+}
 .pos-shell-action:not(:disabled):hover { border-color: var(--neon); }
-@media (max-width: 640px) { .pos-shell-action { min-height: 44px; } }
+
+@media (max-width: 1320px) {
+  .pos-topbar {
+    flex-wrap: wrap;
+    padding-inline: 18px;
+    gap: 10px 14px;
+  }
+  .pos-topbar-center {
+    flex: 1 1 220px;
+  }
+  .pos-content {
+    padding-inline: 18px;
+  }
+}
+@media (max-width: 860px) {
+  .pos-shell--mobile,
+  .pos-shell--mobile .pos-main {
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pos-topbar {
+    position: static;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 10px 14px;
+    gap: 8px 10px;
+  }
+  .pos-topbar-left { flex: 1 1 100%; }
+  .pos-page-title, .pos-page-subtitle { white-space: normal; }
+  .pos-topbar-center { flex: 1 1 100%; max-width: none; order: 2; }
+  .pos-topbar .pos-kbd { display: none; }
+  .pos-topbar .pos-search {
+    min-height: 44px;
+    font-size: 16px;
+    padding: 8px 12px;
+  }
+  .pos-topbar-right { flex: 1 1 100%; order: 3; }
+  .pos-header-actions { width: 100%; justify-content: flex-start; }
+  .pos-shell--mobile .pos-nav-link { min-height: 44px; }
+  .pos-shell--mobile .pos-user-menu {
+    left: 0;
+    right: 0;
+    width: 100%;
+    transform: translateY(-8px);
+  }
+  .pos-shell--mobile .pos-content {
+    overflow: visible;
+    flex: 0 0 auto;
+    padding: 12px 14px calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 20px);
+  }
+  .pos-shell--mobile .pos-content :deep(.pos-route-frame) {
+    overflow: visible;
+    flex: 0 0 auto;
+    padding-bottom: 0;
+    overscroll-behavior-y: auto;
+  }
+}
+@media (max-width: 640px) {
+  .pos-chip {
+    min-height: 44px;
+  }
+  .pos-header-actions { flex-direction: row; justify-content: flex-start; gap: 8px; }
+  .pos-header-actions > .pos-shell-action { width: auto; min-height: 44px; flex: 1 1 auto; }
+  .pos-period-group { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .pos-period-group::-webkit-scrollbar { display: none; }
+  .pos-period-btn { min-height: 44px; }
+  .pos-shell-action { min-height: 44px; }
+}
+@media (max-width: 560px) {
+  .pos-topbar { padding: 10px 12px; }
+  .pos-page-title { font-size: var(--fs-md); line-height: 1.3; }
+  .pos-page-subtitle { font-size: var(--fs-2xs); line-height: 1.45; }
+  .pos-shell--mobile .pos-content {
+    padding: 10px 12px calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px) + 20px);
+  }
+  .pos-bottom-nav { padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 3px; }
+  .pos-bnav-label { font-size: 10px; }
+}
 </style>

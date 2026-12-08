@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import DopSelect from "../components/common/DopSelect.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import * as customer from "../services/customer";
@@ -480,7 +479,6 @@ onMounted(() => {
 <template>
   <main id="account-view" class="account-view active customer26 purchase-page">
     <div class="container">
-      <section class="page-header-surface">
       <nav class="customer26-breadcrumb" aria-label="Đường dẫn">
         <RouterLink to="/">Trang chủ</RouterLink
         ><ChevronRight :size="14" /><RouterLink
@@ -494,15 +492,13 @@ onMounted(() => {
       <CommercePageHeading
         kicker="DOP MART · YOUR SPACE"
         :title="titles[tab]"
-        description="Đơn hàng, món yêu thích và thông tin nhận hàng."
+        description="Quản lý trải nghiệm mua sắm tại DOP Mart."
       >
         <template #action
           ><button
             v-if="isSignedIn"
             class="purchase-btn purchase-btn-outline"
-            type="button"
             :disabled="busy"
-            :aria-busy="busy"
             @click="logout"
           >
             <LogOut :size="17" /> {{ busy ? "Đang đăng xuất…" : "Đăng xuất" }}</button
@@ -514,7 +510,6 @@ onMounted(() => {
           ></template
         >
       </CommercePageHeading>
-      </section>
       <div class="customer26-layout">
         <CustomerNav :current="tab" />
         <div class="customer26-content">
@@ -634,7 +629,7 @@ onMounted(() => {
               <div class="customer26-section-heading">
                 <div>
                   <h2>Đơn hàng gần đây</h2>
-                  
+                  <p>Theo dõi những đơn bạn vừa đặt.</p>
                 </div>
                 <RouterLink class="purchase-text-link" to="/orders"
                   >Xem tất cả <ArrowRight :size="16"
@@ -682,7 +677,7 @@ onMounted(() => {
                       wishes.length ||
                       discovery.viewed.length ||
                       commerce.cart.length
-                        ? "Gợi ý từ lịch sử xem, yêu thích và giỏ hàng."
+                        ? "Gợi ý dựa trên món bạn đã xem, yêu thích và giỏ hàng."
                         : "Khám phá các sản phẩm nổi bật tại DOP Mart."
                     }}
                   </p>
@@ -706,7 +701,6 @@ onMounted(() => {
               </div>
             </section>
             <DiscoveryShelf
-              v-if="recentlyViewed.length"
               :items="recentlyViewed"
               title="Sản phẩm đã xem gần đây"
               description="Lịch sử xem trong phiên trình duyệt này."
@@ -729,7 +723,6 @@ onMounted(() => {
                   v-if="customer.remote"
                   class="purchase-btn purchase-btn-outline"
                   :disabled="wishLoading"
-                  :aria-busy="wishLoading"
                   @click="refreshWishes"
                 >
                   <RefreshCw :size="16" /> Làm mới</button
@@ -776,7 +769,15 @@ onMounted(() => {
                   v-model="search"
                   aria-label="Tìm sản phẩm yêu thích"
                   placeholder="Tìm món yêu thích..." /></label
-              ><DopSelect class="customer-sort-select" label="Sắp xếp yêu thích" :show-label="false" :model-value="sort" :options="[{value:'saved',label:'Lưu gần nhất'},{value:'price-asc',label:'Giá thấp đến cao'},{value:'price-desc',label:'Giá cao đến thấp'}]" @change="sort=String($event)"/>
+              ><select
+                v-model="sort"
+                class="checkout-input"
+                aria-label="Sắp xếp yêu thích"
+              >
+                <option value="saved">Lưu gần nhất</option>
+                <option value="price-asc">Giá thấp đến cao</option>
+                <option value="price-desc">Giá cao đến thấp</option>
+              </select>
             </div>
             <div
               v-if="initialLoading"
@@ -1228,14 +1229,3 @@ onMounted(() => {
     </div>
   </main>
 </template>
-
-<style scoped>
-.customer26-content,.customer26-section-heading>div,.customer212-wish-card,.customer26-recent>div,.customer26-address>div{min-width:0}
-.customer26-welcome h2,.customer26-recent strong,.customer26-address p,.customer212-voucher strong{overflow-wrap:anywhere}
-.customer26-section-heading,.customer212-actions,.customer212-selection,.customer26-address-actions{flex-wrap:wrap}
-.customer26-search-row .customer26-search{min-width:0;flex:1 1 180px}
-.customer26-search-row input{min-width:0}
-.customer26-filters button:focus-visible,.customer26-recent:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
-@media(max-width:767px){.customer26-search-row{flex-wrap:wrap}.customer26-filters button,.customer26-address-actions button{min-height:44px}.customer212-selection .purchase-btn{flex:1 1 180px}.customer26-recent{grid-template-columns:auto minmax(0,1fr);gap:8px}.customer26-recent>.customer26-status{justify-self:start}}
-.customer-sort-select{width:auto;min-width:136px;max-width:100%}
-</style>

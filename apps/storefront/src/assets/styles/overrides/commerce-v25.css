@@ -2,7 +2,7 @@
 #cart-view.purchase-page, #checkout-view.purchase-page, #pdp-view.purchase-page {
   display: block; background: var(--surface-canvas); padding: clamp(20px,3vw,42px) 0 clamp(48px,5vw,80px); min-height: 55vh;
 }
-.purchase-page .container { width: 100%; max-width: var(--container-max-width); box-sizing: border-box; margin-inline: auto; padding-inline: clamp(16px,3vw,48px); }
+.purchase-page .container { width: 100%; max-width: 1320px; padding-inline: clamp(16px,3vw,44px); }
 .purchase-page :is(button, a, input, textarea, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .purchase-page :is(button, a) { -webkit-tap-highlight-color: transparent; }
 .purchase-page button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
@@ -217,7 +217,7 @@ button.pdp25-bundle-item:hover { border-color: var(--primary); }
   .purchase-step-separator { width: 12px; }
   .purchase-panel { border-radius: 12px; padding: 16px; }
   .purchase-panel-heading { margin-bottom: 16px; }
-  .purchase-page .container { padding-inline: clamp(16px,3vw,48px); }
+  .purchase-page .container { padding-inline: 12px; }
   .purchase-breadcrumb { margin-bottom: 12px; font-size: 12px; }
   .pdp25-hero { grid-template-columns: minmax(0,1fr); padding: 12px; border-radius: 13px; gap: 16px; }
   .pdp25-stage { aspect-ratio: 1.16; border-radius: 10px; }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
-import { Package, Tag, Cookie } from "@lucide/vue";
 import { actions } from "../../runtime/storefront";
+import { makeProductThumbnailUrl } from "../../utils/productArtwork";
 
 type CarouselSlide = {
   id: string;
@@ -96,9 +96,14 @@ onBeforeUnmount(() => stopTimer());
             </button>
           </div>
           <div class="carousel-art">
-            <Package v-if="s.artType === 'combo'" :size="112" stroke-width="1.2" aria-hidden="true" />
-            <Tag v-else-if="s.artType === 'tag'" :size="112" stroke-width="1.2" aria-hidden="true" />
-            <Cookie v-else :size="112" stroke-width="1.2" aria-hidden="true" />
+            <img
+              :src="makeProductThumbnailUrl(s.artType)"
+              :alt="s.title"
+              loading="lazy"
+              decoding="async"
+              draggable="false"
+              style="width: 100%; height: auto; display: block"
+            />
           </div>
         </div>
 

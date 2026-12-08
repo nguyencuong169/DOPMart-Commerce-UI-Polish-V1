@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import DopSelect from "../components/common/DopSelect.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import { computed, ref, watch, reactive, nextTick, onUnmounted } from "vue";
@@ -18,7 +17,6 @@ import {
   CheckCircle2,
   CircleAlert,
 } from "@lucide/vue";
-import CheckoutVoucher from "../components/common/CheckoutVoucher.vue";
 import * as customer from "../services/customer";
 import {
   actions,
@@ -35,7 +33,7 @@ import {
   saveDeliveryDraft,
   clearCheckoutDraft,
 } from "../stores/checkoutDraft";
-import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
+import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
 import { needsCartQuantityReview } from "../utils/cartTotals";
@@ -366,7 +364,6 @@ async function submit() {
         payment: "cod",
         productIds: selected.value.map((i) => i.id),
         code: appliedCode.value || undefined,
-        expectedTotal: serverQuote.value?.total,
       },
     );
     rememberServerOrder(order);
@@ -410,7 +407,6 @@ async function submit() {
     :class="{ 'has-purchase-rail': selected.length }"
   >
     <div class="container">
-      <section class="page-header-surface">
       <PurchaseSteps current="checkout" />
       <CommercePageHeading
         kicker="DOP MART · ĐẶT HÀNG"
@@ -424,7 +420,6 @@ async function submit() {
           ></template
         >
       </CommercePageHeading>
-      </section>
       <EmptyState
         v-if="!selected.length"
         class="purchase-panel purchase-empty"
@@ -444,7 +439,6 @@ async function submit() {
           id="checkout-order-form"
           class="purchase-column"
           novalidate
-          :aria-busy="submitting"
           @submit.prevent="submit"
         >
           <section class="purchase-panel">
@@ -452,7 +446,7 @@ async function submit() {
               <MapPin :size="23" aria-hidden="true" />
               <div>
                 <h2>Thông tin giao hàng</h2>
-                <p>Địa chỉ nhận hàng của bạn.</p>
+                <p>Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.</p>
               </div>
               <span
                 class="checkout215-progress"
@@ -466,8 +460,19 @@ async function submit() {
               >
             </div>
             <div v-if="savedAddresses.length" class="checkout25-field">
-              
-              <DopSelect label="Địa chỉ đã lưu" :model-value="addressId" :options="[{value:'',label:'Nhập địa chỉ mới'},...savedAddresses.map(a=>({value:a.id,label:a.address}))]" :disabled="submitting" @change="addressId=String($event);chooseAddress()"/>
+              <label for="checkout-saved">Địa chỉ đã lưu</label>
+              <select
+                class="checkout-select"
+                id="checkout-saved"
+                v-model="addressId"
+                :disabled="submitting"
+                @change="chooseAddress"
+              >
+                <option value="">Nhập địa chỉ mới</option>
+                <option v-for="a in savedAddresses" :key="a.id" :value="a.id">
+                  {{ a.address }}
+                </option>
+              </select>
             </div>
             <p v-if="addressFailure" class="purchase-note">
               {{ addressFailure }}
@@ -592,8 +597,7 @@ async function submit() {
                 <p>Nếu có mã giảm giá, nhập mã để kiểm tra đơn hàng.</p>
               </div>
             </div>
-            <CheckoutVoucher v-if="customer.remote" :subtotal="serverQuote?.subtotal ?? totals.subtotal" :applied-code="serverQuote ? appliedCode : ''" :disabled="submitting || quoteBusy || reviewRequired" @choose="useSaved"/>
-            <div v-if="!customer.remote && savedCodes.length" class="checkout210-saved">
+            <div v-if="savedCodes.length" class="checkout210-saved">
               <p>Mã bạn đã lưu</p>
               <div>
                 <button
@@ -681,7 +685,7 @@ async function submit() {
               class="checkout25-order-item"
             >
               <div class="checkout25-order-image">
-                <CatalogProductArtwork :product="item.product" /><span>{{
+                <ProductArtworkImage :product="item.product" /><span>{{
                   item.qty
                 }}</span>
               </div>
@@ -839,7 +843,6 @@ async function submit() {
               type="submit"
               form="checkout-order-form"
               :disabled="!canOrder"
-              :aria-busy="submitting"
             >
               {{ submitting ? "Đang đặt hàng…" : "Xác nhận đặt hàng" }}
               <ArrowRight v-if="!submitting" :size="18" aria-hidden="true" />
@@ -854,14 +857,3 @@ async function submit() {
     </div>
   </main>
 </template>
-
-<style scoped>
-.checkout25 .purchase-column,.checkout25 .purchase-summary,.checkout25-field,.checkout25-order-copy{min-width:0}
-.checkout25-order-copy,.checkout25-error{overflow-wrap:anywhere}
-.checkout25-heading{gap:var(--space-2);flex-wrap:wrap}
-.checkout25-heading > div{flex:1;min-width:0}
-.checkout25-heading > svg{flex:none}
-.checkout25-voucher{flex-wrap:wrap}
-.checkout25-voucher .checkout-input{min-width:0;flex:1 1 160px}
-@media(max-width:480px){.checkout25-voucher .purchase-btn{flex:1 1 100%}.checkout25 .checkout-input,.checkout25 .checkout-select{min-height:44px}}
-</style>

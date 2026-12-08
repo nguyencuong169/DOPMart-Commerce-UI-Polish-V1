@@ -162,6 +162,8 @@ onUnmounted(() => previous?.focus());
 }
 .pos-drawer-head-title {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--fs-lg);
   font-weight: 800;
@@ -171,6 +173,7 @@ onUnmounted(() => previous?.focus());
 .pos-drawer--coral .pos-drawer-head-title { color: var(--coral); }
 .pos-drawer--sky .pos-drawer-head-title { color: var(--sky); }
 .pos-close-x {
+  flex-shrink: 0;
   width: 36px;
   min-height: 36px;
   border-radius: 7px;
@@ -193,13 +196,37 @@ onUnmounted(() => previous?.focus());
 .pos-drawer-foot {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 16px 20px;
   border-top: 1.5px dashed var(--line-crisp);
   flex-shrink: 0;
 }
-@media (max-width: 640px) {
-  .pos-drawer-panel { width: 100% !important; max-width: 100%; border-radius: 16px 16px 0 0; }
-  .pos-drawer-foot .pos-btn, .pos-close-x { min-height: 44px; }
+@media (max-width: 860px) {
+  .pos-drawer-backdrop {
+    align-items: flex-end;
+  }
+  .pos-drawer-panel {
+    width: 100% !important;
+    max-width: 100%;
+    height: auto;
+    max-height: 90dvh;
+    border-left-width: 1.5px;
+    border-left-style: dashed;
+    border-top: 4px solid var(--neon);
+    border-radius: 16px 16px 0 0;
+    transform: translateY(0);
+  }
+  .pos-drawer--amber.pos-drawer-panel { border-top-color: var(--amber); border-left-color: var(--line-amber); }
+  .pos-drawer--coral.pos-drawer-panel { border-top-color: var(--coral); border-left-color: var(--line-coral); }
+  .pos-drawer--sky.pos-drawer-panel { border-top-color: var(--sky); border-left-color: var(--line-sky); }
+  .pos-drawer-head { padding: 14px 16px 10px; }
+  .pos-drawer-body { padding: 14px 16px; }
+  .pos-drawer-foot { padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .pos-drawer-foot .pos-btn, .pos-close-x { min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 560px) {
+  .pos-drawer-foot { justify-content: stretch; }
+  .pos-drawer-foot .pos-btn { flex: 1 1 auto; }
 }
 </style>

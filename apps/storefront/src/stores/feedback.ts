@@ -1,6 +1,6 @@
 import { reactive } from 'vue';
 export type FeedbackTone='success'|'error'|'info';
-export type FeedbackAction='cart'|'wishlist'|'group';
+export type FeedbackAction='cart'|'wishlist';
 export const feedback=reactive<{message:string;tone:FeedbackTone;visible:boolean;sequence:number;action:FeedbackAction|null}>({message:'',tone:'info',visible:false,sequence:0,action:null});
 let timeout:ReturnType<typeof setTimeout>|undefined;
 let remaining=0,deadline=0;

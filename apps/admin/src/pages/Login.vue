@@ -296,6 +296,7 @@ function handleResetSubmit() {
 .login-page {
   width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
   padding: 0;
   margin: 0;
   overflow-x: hidden;
@@ -307,6 +308,7 @@ function handleResetSubmit() {
 .pos-auth-shell {
   width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
   padding: calc(20px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
   display: flex;
   align-items: center;
@@ -403,6 +405,7 @@ function handleResetSubmit() {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -410,6 +413,7 @@ function handleResetSubmit() {
   display: flex;
   align-items: center;
   gap: 11px;
+  min-width: 0;
   text-decoration: none;
 }
 
@@ -450,7 +454,8 @@ function handleResetSubmit() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   padding: 7px 11px;
   border-radius: 7px;
   background: rgba(74, 222, 128, 0.12);
@@ -570,7 +575,10 @@ function handleResetSubmit() {
 .pos-link-btn {
   border: none;
   background: transparent;
-  padding: 0;
+  padding: 4px 0;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   font-weight: 700;
@@ -602,7 +610,7 @@ function handleResetSubmit() {
 
 .pos-input {
   width: 100%;
-  height: 42px;
+  min-height: 42px;
   background: var(--bg-pos) !important;
   border: 1.5px solid var(--line-crisp) !important;
   border-radius: 9px;
@@ -642,24 +650,11 @@ function handleResetSubmit() {
   border-color: var(--coral) !important;
 }
 
-.pos-input:focus-visible {
-  outline: 2px solid var(--neon);
-  outline-offset: 2px;
-}
-
-.pos-input-wrap:focus-within .pos-input-icon {
-  color: var(--neon);
-}
-
-.pos-input.is-error {
-  border-color: var(--coral);
-}
-
 .pos-eye-btn {
   position: absolute;
-  right: 6px;
-  height: 30px;
-  padding: 0 9px;
+  right: 5px;
+  min-height: 34px;
+  padding: 0 10px;
   border-radius: 6px;
   border: 1px dashed var(--line-bright);
   background: var(--surface-pill);
@@ -906,6 +901,11 @@ function handleResetSubmit() {
     border-radius: 16px 16px 0 0;
     padding-bottom: calc(18px + var(--safe-bottom));
   }
+  .pos-input,
+  .pos-select {
+    min-height: 44px;
+    font-size: 16px;
+  }
   .pos-toast {
     left: 14px;
     right: 14px;
@@ -914,9 +914,43 @@ function handleResetSubmit() {
   }
 }
 
+@media (max-width: 640px) {
+  .pos-eye-btn {
+    min-height: 38px;
+  }
+  .pos-link-btn {
+    min-height: 40px;
+  }
+  #submitBtn {
+    min-height: 46px;
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 @media (max-width: 480px) {
   .pos-row-2 {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 440px) {
+  .demo-strip {
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+  .demo-strip-info span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .demo-strip .act-btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .slogan-banner {
+    justify-content: center;
+    text-align: center;
   }
 }
 

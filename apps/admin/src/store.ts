@@ -2,12 +2,11 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { validateProduct, type AdminProduct } from "./domain";
 import { PRODUCTS } from "./mockData";
-import { adminRequest, adminUpload } from "./auth";
+import { adminRequest } from "./auth";
 import type { Promotion, PromotionUpsert } from "./types/admin";
 
 type Row = Omit<AdminProduct, "stock"> & {
   inventory?: { quantity: number } | null;
-  imagePath?: string | null;
 };
 
 export type ComboItem = {
@@ -97,7 +96,7 @@ export const useAdmin = defineStore("admin", () => {
         sku: x.id,
         selling: x.active,
         target: x.target > 0 ? x.target : 10,
-        imagePath: x.imagePath ?? null,
+        imageData: x.imageData ?? undefined,
       }));
       categories.value = c;
       error.value = "";
@@ -171,25 +170,13 @@ export const useAdmin = defineStore("admin", () => {
     const e = validateProduct(p);
     if (e) throw Error(e);
     const exists = mode ? mode === "update" : products.value.some((x) => x.id === p.id);
-    const { stock, imagePath, ...payload } = p;
-    const saved = await adminRequest<Row>(
+    const { stock, ...payload } = p;
+    await adminRequest(
       "/products" + (exists ? "/" + encodeURIComponent(p.id) : ""),
       exists ? "PATCH" : "POST",
-      exists ? payload : { ...payload, initialStock: stock },
+      exists ? { ...payload, imageData: p.imageData ?? null } : { ...payload, initialStock: stock, imageData: p.imageData ?? null },
     );
     await load();
-    return saved;
-  }
-  async function uploadProductImage(id: string, file: File) {
-    const result = await adminUpload<{ productId: string; imagePath: string }>(`/products/${encodeURIComponent(id)}/images`, file);
-    await load();
-    await loadCombos().catch(() => {});
-    return result;
-  }
-  async function deleteProductImage(id: string) {
-    await adminRequest(`/products/${encodeURIComponent(id)}/images`, 'DELETE');
-    await load();
-    await loadCombos().catch(() => {});
   }
   async function remove(id: string) {
     await adminRequest("/products/" + encodeURIComponent(id), "DELETE");
@@ -221,8 +208,6 @@ export const useAdmin = defineStore("admin", () => {
     updatePromotion,
     removeCombo,
     save,
-    uploadProductImage,
-    deleteProductImage,
     remove,
     adjust,
   };

@@ -47,7 +47,7 @@ function actionState(value: boolean | ((row: any) => boolean) | undefined, row: 
   </div>
 </template>
 <style scoped>
-.table-wrap{width:100%;overflow-x:auto}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .pos-table{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
 .pos-table-th{text-align:left;font-family:var(--font-mono);font-size:var(--fs-2xs);font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:.04em;padding:0 12px 10px;border-bottom:1.5px solid var(--line-crisp);white-space:nowrap;position:sticky;top:0;z-index:1;background-color:var(--surface-pos)}
 .pos-table-td{padding:12px;border-bottom:1.5px dashed var(--line-crisp);color:var(--text-sub);font-weight:600;vertical-align:middle}
@@ -55,5 +55,5 @@ function actionState(value: boolean | ((row: any) => boolean) | undefined, row: 
 .pos-table-th.whitespace-nowrap,.pos-table-td.whitespace-nowrap{white-space:nowrap}
 .pos-table-row{cursor:pointer;transition:background-color .14s ease}.pos-table-row.clickable:hover,.pos-table-row:hover td{background:rgba(255,255,255,.03)}
 .pos-empty{text-align:center;color:var(--text-dim);padding:24px;font-size:var(--fs-xs);font-family:var(--font-mono)}
-@media(max-width:640px){.pos-table-td{padding:10px 8px}}
+@media(max-width:640px){.pos-table-th,.pos-table-td{padding:10px 8px}.pos-table-td .act-btn{min-height:44px}}
 </style>

@@ -102,15 +102,13 @@ function handleCancel() {
     @update:is-open="handleCancel"
   >
     <template #body>
-      <div v-if="error" class="pos-error" style="margin-bottom: 12px">
+      <div v-if="error" class="pos-error stock-in-error">
         {{ error }}
       </div>
 
-      <div class="stock-in-form" style="display: flex; flex-direction: column; gap: 14px">
-        <div>
-          <label class="pos-label mono" style="display: block; margin-bottom: 6px; font-size: var(--fs-xs); color: var(--text-dim)">
-            SẢN PHẨM
-          </label>
+      <div class="stock-in-form">
+        <div class="stock-in-field">
+          <label class="pos-label mono">SẢN PHẨM</label>
           <PosSelect
             v-model="form.productId"
             :options="products.map(p => ({ label: p.name, value: p.id }))"
@@ -118,33 +116,28 @@ function handleCancel() {
           />
         </div>
 
-        <div>
-          <label class="pos-label mono" style="display: block; margin-bottom: 6px; font-size: var(--fs-xs); color: var(--text-dim)">
-            SỐ LƯỢNG
-          </label>
+        <div class="stock-in-field">
+          <label class="pos-label mono">SỐ LƯỢNG</label>
           <input
             type="number"
             v-model.number="form.quantity"
             min="1"
-            class="pos-input"
-            style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px dashed var(--line-crisp); background: var(--surface-pos); color: var(--text-ink); font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: 700"
+            inputmode="numeric"
+            class="pos-input stock-in-qty"
           />
         </div>
 
-        <div v-if="selectedProduct" style="padding: 10px; background: var(--surface-elev); border-radius: 8px; border: 1px dashed var(--line-bright); font-size: var(--fs-xs); color: var(--text-sub)">
+        <div v-if="selectedProduct" class="stock-preview-box">
           <div>Tồn kho hiện tại: <b class="mono">{{ selectedProduct.stock }} {{ selectedProduct.unit }}</b></div>
           <div>Sau nhập: <b class="mono">{{ selectedProduct.stock + form.quantity }} {{ selectedProduct.unit }}</b></div>
         </div>
 
-        <div>
-          <label class="pos-label mono" style="display: block; margin-bottom: 6px; font-size: var(--fs-xs); color: var(--text-dim)">
-            GHI CHÚ
-          </label>
+        <div class="stock-in-field">
+          <label class="pos-label mono">GHI CHÚ</label>
           <textarea
             v-model="form.note"
             rows="2"
-            class="pos-input"
-            style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px dashed var(--line-crisp); background: var(--surface-pos); color: var(--text-ink); font-family: var(--font-mono); font-size: var(--fs-sm); resize: vertical"
+            class="pos-input stock-in-note"
             placeholder="Ghi chú thêm..."
           />
         </div>
@@ -152,12 +145,79 @@ function handleCancel() {
     </template>
 
     <template #footer>
-        <button type="button" class="pos-btn" :disabled="loading" @click="handleCancel">Hủy</button>
-        <button type="button" class="pos-btn pos-btn--neon" :disabled="loading" @click="handleConfirm">{{ loading ? 'Đang lưu...' : 'Xác nhận nhập' }}</button>
+      <button type="button" class="pos-btn" :disabled="loading" @click="handleCancel">Hủy</button>
+      <button type="button" class="pos-btn pos-btn--neon" :disabled="loading" @click="handleConfirm">{{ loading ? 'Đang lưu...' : 'Xác nhận nhập' }}</button>
     </template>
   </PosModalSheet>
 </template>
 
 <style scoped>
-/* Uses PosModalSheet styles */
+.stock-in-error {
+  margin-bottom: 12px;
+}
+.stock-in-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.stock-in-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.pos-label {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+.stock-in-form :deep(.pos-select) {
+  width: 100%;
+  min-width: 0;
+}
+.pos-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1.5px dashed var(--line-crisp);
+  background: var(--surface-pos);
+  color: var(--text-ink);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  outline: none;
+}
+.pos-input:focus {
+  border-color: var(--neon);
+}
+.stock-in-qty {
+  font-weight: 700;
+}
+.stock-in-note {
+  resize: vertical;
+  min-height: 68px;
+}
+.stock-preview-box {
+  padding: 10px 12px;
+  background: var(--surface-elev);
+  border-radius: 8px;
+  border: 1px dashed var(--line-bright);
+  font-size: var(--fs-xs);
+  color: var(--text-sub);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .pos-input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .stock-in-note {
+    min-height: 76px;
+  }
+}
 </style>

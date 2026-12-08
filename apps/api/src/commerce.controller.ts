@@ -241,7 +241,6 @@ export class CommerceController {
         })
       : null;
     if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
-    if (promotion && promotion.quantityLimit > 0 && await this.db.order.count({where:{promotionCode:promotion.code,status:{not:"cancelled"}}}) >= promotion.quantityLimit) throw new ConflictException("Voucher usage limit reached");
     try {
       return quote(plan.subtotal, promotion);
     } catch {
@@ -441,7 +440,7 @@ export class CommerceController {
                     price: true,
                     artType: true,
                     unit: true,
-                    imagePath: true,
+                    imageData: true,
                     active: true,
                     inventory: { select: { quantity: true } },
                   },
@@ -460,7 +459,7 @@ export class CommerceController {
                 price: true,
                 artType: true,
                 unit: true,
-                imagePath: true,
+                imageData: true,
                 active: true,
                 inventory: { select: { quantity: true } },
               },
@@ -667,10 +666,6 @@ export class CommerceController {
       inviteUrl: "/group-order/" + group.inviteCode,
     };
   }
-  @Get("group-orders") async listMyGroupOrders(@Headers("authorization") h:string){
-    const customerId=await this.customer(h);
-    return this.db.groupOrder.findMany({where:{OR:[{ownerId:customerId},{members:{some:{customerId}},status:{in:["OPEN","LOCKED","ORDERED"]}}]},orderBy:{createdAt:"desc"},select:{id:true,inviteCode:true,name:true,status:true,expiresAt:true,ownerId:true,order:{select:{status:true,total:true}},createdAt:true}}).then(rows=>rows.map(({ownerId,...row})=>({...row,isOwner:ownerId===customerId})));
-  }
   @Get("group-orders/invite/:code") async groupInvite(
     @Headers("authorization") h: string,
     @Param("code") code: string,
@@ -730,41 +725,15 @@ export class CommerceController {
       if(!member)throw new UnauthorizedException();
       if(member.readyAt)return;
       if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
+      const allReady=group.members.every(m=>m.id===member.id||m.readyAt!==null);
       if(!(await tx.groupOrderItem.count({where:{groupId:id}})))throw new ConflictException("Cannot ready an empty group");
+      if(allReady)await this.planGroupOrder(tx,id);
       const now=new Date();
       await tx.groupOrderMember.update({where:{id:member.id},data:{readyAt:now}});
-      await tx.groupOrder.update({where:{id},data:{revision:{increment:1},}});
+      await tx.groupOrder.update({where:{id},data:{revision:{increment:1},...(allReady?{status:"LOCKED",closedAt:now}:{})}});
     });
     invalidateGroup(id);
     return this.groupView(id,customerId);
-  }
-  @Post("group-orders/:id/unready") async unreadyGroupOrder(@Headers("authorization") h:string,@Param("id") id:string){
-    const customerId=await this.customer(h);
-    await this.groupMutation(async tx=>{
-      const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
-      if(!group)throw new NotFoundException();
-      const member=group.members.find(m=>m.customerId===customerId);
-      if(!member)throw new UnauthorizedException();
-      if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
-      await tx.groupOrderMember.update({where:{id:member.id},data:{readyAt:null}});
-      await tx.groupOrder.update({where:{id},data:{revision:{increment:1}}});
-    });
-    invalidateGroup(id);return this.groupView(id,customerId);
-  }
-  @Post("group-orders/:id/leave") async leaveGroupOrder(@Headers("authorization") h:string,@Param("id") id:string){
-    const customerId=await this.customer(h);
-    await this.groupMutation(async tx=>{
-      const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
-      if(!group)throw new NotFoundException();
-      if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
-      if(group.ownerId===customerId)throw new ConflictException("Owner cannot leave without transferring ownership");
-      const member=group.members.find(m=>m.customerId===customerId);
-      if(!member)return;
-      await tx.groupOrderItem.deleteMany({where:{memberId:member.id}});
-      await tx.groupOrderMember.delete({where:{id:member.id}});
-      await tx.groupOrder.update({where:{id},data:{revision:{increment:1}}});
-    });
-    invalidateGroup(id);return {ok:true};
   }
   @Sse("group-orders/:id/events")
   @Header("X-Accel-Buffering", "no")
@@ -824,11 +793,13 @@ export class CommerceController {
             )
           )
             throw new UnauthorizedException("Join this group first");
-          if (member.readyAt) await tx.groupOrderMember.update({where:{id:member.id},data:{readyAt:null}});
+          if (member.readyAt) throw new ConflictException("Member already ready");
           await tx.groupOrder.update({where:{id},data:{revision:{increment:1}}});
           if (quantity === 0) {
             const own = await tx.groupOrderItem.findUnique({where:{memberId_productId:{memberId:member.id,productId}}});
             if(b?.expectedQuantity!==undefined && int(b.expectedQuantity,0,99)!==(own?.quantity??0))throw new ConflictException("Quantity changed; refresh and retry");
+            const remaining=await tx.groupOrderItem.count({where:{groupId:id,NOT:{AND:[{memberId:member.id},{productId}]}}});
+            if(!remaining && group.members.some(m=>m.readyAt))throw new ConflictException("Cannot empty a group with ready members");
             await tx.groupOrderItem.deleteMany({
               where: { memberId: member.id, productId },
             });
@@ -891,45 +862,10 @@ export class CommerceController {
     @Headers("authorization") h:string,@Param("id") id:string,
   ){
     const customerId=await this.customer(h);
-    await this.groupMutation(async tx=>{
-      const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
-      if(!group)throw new NotFoundException();
-      if(group.ownerId!==customerId)throw new UnauthorizedException();
-      if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
-      if(!group.members.every(m=>m.readyAt))throw new ConflictException("Members are not ready");
-      await this.planGroupOrder(tx,id);
-      await tx.groupOrder.update({where:{id},data:{status:"LOCKED",closedAt:new Date(),revision:{increment:1}}});
-    });
-    invalidateGroup(id);
-    return this.groupView(id,customerId);
-  }
-  @Post("group-orders/:id/reopen") async reopenGroupOrder(
-    @Headers("authorization") h:string,@Param("id") id:string,
-  ){
-    const customerId=await this.customer(h);
-    await this.groupMutation(async tx=>{
-      const group=await tx.groupOrder.findUnique({where:{id}});
-      if(!group)throw new NotFoundException();
-      if(group.ownerId!==customerId)throw new UnauthorizedException();
-      if(group.status!=="LOCKED"||group.orderId||activeGroupCheckouts.has(id))throw new ConflictException("Group cannot be reopened");
-      await tx.groupOrderMember.updateMany({where:{groupId:id},data:{readyAt:null}});
-      await tx.groupOrder.update({where:{id},data:{status:"OPEN",closedAt:null,expiresAt:new Date(Math.max(group.expiresAt.getTime(),Date.now()+30*60000)),revision:{increment:1}}});
-    });
-    invalidateGroup(id);
-    return this.groupView(id,customerId);
-  }
-  @Post("group-orders/:id/cancel") async cancelGroupOrder(@Headers("authorization") h:string,@Param("id") id:string){
-    const customerId=await this.customer(h);
-    await this.groupMutation(async tx=>{
-      const group=await tx.groupOrder.findUnique({where:{id}});
-      if(!group)throw new NotFoundException();
-      if(group.ownerId!==customerId)throw new UnauthorizedException();
-      if(group.status==="CANCELLED")return;
-      if(!["OPEN","LOCKED"].includes(group.status)||group.orderId||activeGroupCheckouts.has(id))throw new ConflictException("Group cannot be cancelled");
-      await tx.groupOrder.update({where:{id},data:{status:"CANCELLED",closedAt:new Date(),revision:{increment:1}}});
-    });
-    invalidateGroup(id);
-    return this.groupView(id,customerId);
+    const group=await this.db.groupOrder.findUnique({where:{id}});
+    if(!group)throw new NotFoundException();
+    if(group.ownerId!==customerId)throw new UnauthorizedException();
+    return this.readyGroupOrder(h,id);
   }
   @Post("group-orders/:id/extend") async extendGroupOrder(
     @Headers("authorization") h:string,@Param("id") id:string,@Body() b:any,
@@ -941,7 +877,7 @@ export class CommerceController {
       if(!group)throw new NotFoundException();
       if(group.ownerId!==customerId)throw new UnauthorizedException();
       if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group cannot be extended");
-      await tx.groupOrder.update({where:{id},data:{expiresAt:new Date(Date.now()+minutes*60000),revision:{increment:1}}});
+      await tx.groupOrder.update({where:{id},data:{expiresAt:new Date(group.expiresAt.getTime()+minutes*60000),revision:{increment:1}}});
     });
     invalidateGroup(id);
     return this.groupView(id,customerId);
@@ -964,7 +900,6 @@ export class CommerceController {
         })
       : null;
     if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
-    if (promotion && promotion.quantityLimit > 0 && await this.db.order.count({where:{promotionCode:promotion.code,status:{not:"cancelled"}}}) >= promotion.quantityLimit) throw new ConflictException("Voucher usage limit reached");
     try {
       return quote(plan.subtotal, promotion);
     } catch {
@@ -1073,7 +1008,6 @@ export class CommerceController {
             : null;
           if (b?.code && !promotion)
             throw new BadRequestException("Unknown voucher");
-    if (promotion && promotion.quantityLimit > 0 && await tx.order.count({where:{promotionCode:promotion.code,status:{not:"cancelled"}}}) >= promotion.quantityLimit) throw new ConflictException("Voucher usage limit reached");
           let totals;
           try {
             totals = quote(plan.subtotal, promotion);
@@ -1198,14 +1132,12 @@ export class CommerceController {
             : null;
           if (b.code && !promotion)
             throw new BadRequestException("Unknown voucher");
-    if (promotion && promotion.quantityLimit > 0 && await tx.order.count({where:{promotionCode:promotion.code,status:{not:"cancelled"}}}) >= promotion.quantityLimit) throw new ConflictException("Voucher usage limit reached");
           let totals;
           try {
             totals = quote(plan.subtotal, promotion);
           } catch {
             throw new BadRequestException("Invalid voucher or total");
           }
-          if (b.expectedTotal !== undefined && (!Number.isSafeInteger(b.expectedTotal) || b.expectedTotal !== totals.total)) throw new ConflictException("Total changed; review the quote again");
           const order = await tx.order.create({
             data: {
               customerId,
@@ -1479,7 +1411,6 @@ export class CommerceAdminController {
       kind,
       value,
       minimum,
-      ...(b.quantityLimit === undefined ? {} : {quantityLimit:int(b.quantityLimit)}),
       active: b.active as boolean,
       startsAt,
       endsAt,

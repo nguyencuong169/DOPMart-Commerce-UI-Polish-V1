@@ -1,4 +1,3 @@
-import { shoppingMode, addGroupProduct } from '../stores/groupShopping';
 import { notify, type FeedbackTone, type FeedbackAction } from '../stores/feedback';
 import { checkoutDraft, clearCheckoutDraft } from '../stores/checkoutDraft';
 import { commerce, checkoutState, wishlistPending } from '../stores/commerce';
@@ -9,6 +8,7 @@ import { modalState } from '../stores/modal';
 import { setDrawerOpen } from '../stores/mobileUi';
 import { homeState } from '../stores/home';
 import { formatMoney } from '../utils/formatMoney';
+import { makeProductSvgDataUrl } from '../utils/productArtwork';
 import { createId } from '../utils/createId';
 import { calculateCartTotals } from '../utils/cartTotals';
 import { PRODUCTS } from '../data/mockData';
@@ -48,7 +48,6 @@ async function remoteMutation(id:string,qty:number,absolute=false){
   if(customer.busy.value)return false;
   customer.busy.value=true;
   try {
-    await reloadRemoteCart();
     const old=commerce.cart.find(i=>i.id===id)?.qty||0;
     const stock=product(id)?stockLimit(product(id)!):99;
     const desired=absolute?qty:old+qty;
@@ -57,15 +56,11 @@ async function remoteMutation(id:string,qty:number,absolute=false){
     await reloadRemoteCart();return true;
   }catch(e){showToast(String(e),'error');return false;}finally{customer.busy.value=false;}
 }
-async function addToCart(id:string,qty=1,destination:'personal'|'group'=shoppingMode.value){
+async function addToCart(id:string,qty=1){
   const p=product(id);
   if(!p){showToast('Chưa tìm thấy sản phẩm. Vui lòng thử lại.','error');return false;}
   if(stockLimit(p)===0){showToast('Sản phẩm đã hết hàng','error');return false;}
   qty=Math.max(1,Math.floor(qty)||1);
-  if(destination==='group'){
-    if(!await addGroupProduct(id,qty)){showToast('Không thể thêm vào nhóm. Kiểm tra trạng thái nhóm và tồn kho.','error');return false;}
-    showToast('Đã thêm '+p.name+' vào nhóm','success','group');return true;
-  }
   const current=commerce.cart.find(i=>i.id===id)?.qty??0;
   if(qty>Math.max(0,stockLimit(p)-current)){
     showToast('Không đủ số lượng để thêm vào giỏ. Vui lòng kiểm tra tồn kho.','error');
@@ -168,7 +163,7 @@ export const actions={
   toggleMobileSearch(){document.getElementById('desktop-search')?.focus();},
   handleMobileNav(key:string){switchView(({home:'storefront',products:'catalog',orders:'orders',account:'account',cart:'cart',deals:'deals',wishlist:'account'} as Record<string,string>)[key]||'storefront',key==='wishlist'?'wishlist':'overview');},
   getStoreHoursStatus(){const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).replace(':',''));return {isOpen:hour>=830&&hour<1730,checkoutBadge:'Giờ phục vụ: 8:30 – 17:30'};},
-  getCartBasketSvg,getCheckoutBagSvg,getCategorySvg:(_id:string)=>'',formatMoney,
+  getCartBasketSvg,getCheckoutBagSvg,getCategorySvg:(_id:string)=>'',formatMoney,makeProductSvgDataUrl,
   openCouponModal(){modalState.active='account-modal';modalState.mode='coupon';},
   closeModal,backdropClose(event:MouseEvent,modalId:string){if((event.target as HTMLElement)?.id===modalId)closeModal();},
   saveAndApplyVoucher(code:string){applyCouponCode(code);},

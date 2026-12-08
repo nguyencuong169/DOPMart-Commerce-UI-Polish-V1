@@ -335,10 +335,7 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <div
-          class="pos-header-search"
-          style="flex: 1 1 260px; max-width: 360px; min-width: 0"
-        >
+        <div class="pos-header-search cust-search-wrap">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -822,10 +819,22 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.m-card-top > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .m-card-foot {
-  padding-top: 6px;
+  padding-top: 8px;
   border-top: 1px dashed var(--line-crisp);
+}
+.m-card-foot > span {
+  margin-right: auto;
+}
+.m-card-foot > .act-btn {
+  min-height: 44px;
 }
 .empty-state {
   text-align: center;
@@ -987,20 +996,16 @@ onUnmounted(() => {
   z-index: 2;
   background: var(--bg-pos);
 }
+.cust-search-wrap {
+  flex: 1 1 260px;
+  max-width: 360px;
+  min-width: 0;
+}
 .pos-table-wrap {
   flex: 1 1 auto;
   min-height: 0;
   overflow-x: auto;
   overflow-y: hidden;
-}
-@media (max-width: 860px) {
-  .pos-page-wrap { gap: 12px; }
-  .pos-table-wrap {
-    display: none;
-  }
-  .mobile-cards-list {
-    display: flex;
-  }
 }
 .pos-kpis {
   margin-bottom: 4px;
@@ -1037,6 +1042,32 @@ onUnmounted(() => {
   margin: 3px 0;
 }
 @media (max-width: 860px) {
+  .cust-search-wrap .pos-kbd {
+    display: none;
+  }
+  .cust-search-wrap .pos-search {
+    padding-right: 12px;
+  }
+  .pos-page-wrap {
+    gap: 12px;
+    height: auto;
+    overflow: visible;
+    flex: 0 0 auto;
+  }
+  .pos-page-wrap > .receipt-ticket--full-height {
+    height: auto;
+    overflow: visible;
+    flex: 0 0 auto;
+  }
+  .pos-table-wrap {
+    display: none;
+  }
+  .mobile-cards-list {
+    display: flex;
+    overflow: visible;
+    flex: 0 0 auto;
+    padding-bottom: 0;
+  }
   .pos-page-wrap > .pos-kpis {
     gap: 8px;
   }
@@ -1044,10 +1075,45 @@ onUnmounted(() => {
     flex-basis: 68%;
     padding: 9px 11px;
   }
+  .pos-search,
+  .pos-input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 640px) {
+  .filter-toolbar {
+    gap: 8px;
+  }
+  .pos-mini-tabs {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .pos-mini-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .pos-mini-tab {
+    min-height: 44px;
+    flex: 0 0 auto;
+  }
+  .cust-search-wrap {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
 }
 @media (max-width: 480px) {
   .pos-page-wrap > .pos-kpis > .receipt-ticket {
-    flex-basis: 72%;
+    flex-basis: 76%;
+  }
+  .m-card-foot > .act-btn {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+  }
+  .r80-meta-row {
+    flex-wrap: wrap;
+    gap: 4px;
   }
 }
 

@@ -3,7 +3,7 @@ import type {Product} from '../types';
 export const remote=import.meta.env.VITE_API_MODE!=='mock';
 const base=import.meta.env.VITE_API_BASE_URL||'http://localhost:3000/api';
 const TOKEN_KEY='dop_customer_access_token';
-let token=localStorage.getItem(TOKEN_KEY)||'';
+let token=(typeof localStorage!=='undefined'?localStorage.getItem(TOKEN_KEY):null)||'';
 export const connected=ref(false);
 export const sessionReady=ref(false);
 let restorePromise:Promise<boolean>|null=null;

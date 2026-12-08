@@ -6,7 +6,7 @@ function text(v:unknown,max:number){if(typeof v!=='string'||v.length>max)throw n
 @Controller() export class ContentController {
  constructor(private db:PrismaService){}
  @Get('homepage') async home(){return {banners:await this.db.banner.findMany({where:{active:true},orderBy:{sortOrder:'asc'}})};}
- @Get('promotions') async promotions(){const now=new Date();const rows=await this.db.promotion.findMany({where:{active:true,AND:[{OR:[{startsAt:null},{startsAt:{lte:now}}]},{OR:[{endsAt:null},{endsAt:{gt:now}}]}]}});const counts=await this.db.order.groupBy({by:['promotionCode'],where:{promotionCode:{in:rows.map(p=>p.code)},status:{not:'cancelled'}},_count:{_all:true}});const used=new Map(counts.map(c=>[c.promotionCode,c._count._all]));return rows.map(p=>({...p,remaining:p.quantityLimit===0?null:Math.max(0,p.quantityLimit-(used.get(p.code)??0))})).filter(p=>p.remaining===null||p.remaining>0);}
+ @Get('promotions') promotions(){const now=new Date();return this.db.promotion.findMany({where:{active:true,AND:[{OR:[{startsAt:null},{startsAt:{lte:now}}]},{OR:[{endsAt:null},{endsAt:{gt:now}}]}]}});}
 }
 @Controller('admin') @UseGuards(StaffGuard) export class ContentAdminController {
  constructor(private db:PrismaService){}

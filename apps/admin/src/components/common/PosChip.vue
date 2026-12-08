@@ -28,8 +28,11 @@ const emit = defineEmits<{
 
 <style scoped>
 .pos-chip {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+  max-width: 100%;
+  min-width: 0;
 }
 .pos-chip-btn {
   min-height: 36px;

@@ -45,7 +45,7 @@
 
     @media (min-width: 960px) {
       .deals-hero-grid {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: 1fr 1.15fr;
         gap: var(--space-10);
       }
     }

@@ -40,36 +40,38 @@ onUnmounted(()=>{if(props.isOpen)previous?.focus();});
 </script>
 
 <template>
-  <div
-    v-if="props.isOpen"
-    class="pos-modal-backdrop"
-    @click.self="close"
-  >
-    <div ref="box" class="pos-modal-box" :class="`tone-${props.tone}`" :style="{ width: props.width }" role="dialog" aria-modal="true" aria-labelledby="pos-modal-title" :aria-busy="props.busy ? 'true' : undefined" tabindex="-1" @keydown="handleKeydown" @click.stop>
-      <div class="pos-modal-head">
-        <h3 id="pos-modal-title" class="pos-modal-head-title">{{ props.title }}</h3>
-        <button
-          type="button"
-          class="pos-close-x mono"
-          @click="close"
-          aria-label="Đóng" :disabled="props.busy"
-        >
-          ✕
-        </button>
-      </div>
-      <div class="pos-modal-body">
-        <slot name="body" /><slot />
-      </div>
-      <div v-if="props.footerActions || $slots.footer" class="pos-modal-foot">
-        <slot name="footer">
-        <button type="button" class="pos-btn pos-btn--ghost" :disabled="props.busy" @click="close">Hủy</button>
-        <button type="button" class="pos-btn" :class="{ 'pos-btn--primary': props.tone === 'neon', 'pos-btn--amber': props.tone === 'amber', 'pos-btn--coral': props.tone === 'coral', 'pos-btn--sky': props.tone === 'sky' }" :disabled="props.busy" @click="!props.busy && emit('confirm')">
-          {{ props.busy ? "Đang xử lý…" : "Xác nhận" }}
-        </button>
-        </slot>
+  <Teleport to="body">
+    <div
+      v-if="props.isOpen"
+      class="pos-modal-backdrop"
+      @click.self="close"
+    >
+      <div ref="box" class="pos-modal-box" :class="`tone-${props.tone}`" :style="{ width: props.width }" role="dialog" aria-modal="true" aria-labelledby="pos-modal-title" :aria-busy="props.busy ? 'true' : undefined" tabindex="-1" @keydown="handleKeydown" @click.stop>
+        <div class="pos-modal-head">
+          <h3 id="pos-modal-title" class="pos-modal-head-title">{{ props.title }}</h3>
+          <button
+            type="button"
+            class="pos-close-x mono"
+            @click="close"
+            aria-label="Đóng" :disabled="props.busy"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="pos-modal-body">
+          <slot name="body" /><slot />
+        </div>
+        <div v-if="props.footerActions || $slots.footer" class="pos-modal-foot">
+          <slot name="footer">
+          <button type="button" class="pos-btn pos-btn--ghost" :disabled="props.busy" @click="close">Hủy</button>
+          <button type="button" class="pos-btn" :class="{ 'pos-btn--primary': props.tone === 'neon', 'pos-btn--amber': props.tone === 'amber', 'pos-btn--coral': props.tone === 'coral', 'pos-btn--sky': props.tone === 'sky' }" :disabled="props.busy" @click="!props.busy && emit('confirm')">
+            {{ props.busy ? "Đang xử lý…" : "Xác nhận" }}
+          </button>
+          </slot>
+        </div>
       </div>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -96,20 +98,24 @@ onUnmounted(()=>{if(props.isOpen)previous?.focus();});
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding-bottom: 10px;
   margin-bottom: 14px;
   border-bottom: 1.5px dashed var(--line-crisp);
 }
 .pos-modal-head-title {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--fs-lg);
   font-weight: 800;
   color: var(--neon);
 }
 .pos-close-x {
-  width: 30px;
-  height: 30px;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
   border-radius: 7px;
   border: 1.5px solid var(--line-bright);
   background: var(--surface-elev);
@@ -122,6 +128,7 @@ onUnmounted(()=>{if(props.isOpen)previous?.focus();});
 .pos-modal-foot {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 16px;
 }
@@ -138,5 +145,14 @@ onUnmounted(()=>{if(props.isOpen)previous?.focus();});
 .tone-coral .pos-btn--coral{color:var(--coral);border-color:var(--coral)}
 .tone-amber .pos-btn--amber{color:var(--amber);border-color:var(--amber)}
 .tone-sky .pos-btn--sky{color:var(--sky);border-color:var(--sky)}
-@media(max-width:600px){.pos-modal-backdrop{align-items:flex-end}.pos-modal-box{max-width:100%;width:100%!important;border-radius:16px 16px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));}.pos-modal-foot button,.pos-close-x{min-height:44px}}
+@media(max-width:860px){
+  .pos-modal-backdrop{align-items:flex-end}
+  .pos-modal-box{max-width:100%;width:100%!important;max-height:90dvh;border-left-width:1.5px;border-left-style:dashed;border-top:4px solid var(--neon);border-radius:16px 16px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+  .pos-modal-box.tone-coral{border-top-color:var(--coral)}
+  .pos-modal-box.tone-amber{border-top-color:var(--amber)}
+  .pos-modal-box.tone-sky{border-top-color:var(--sky)}
+  .pos-close-x{min-width:44px;min-height:44px}
+  .pos-modal-foot{justify-content:stretch}
+  .pos-modal-foot button{flex:1 1 auto;min-height:44px}
+}
 </style>

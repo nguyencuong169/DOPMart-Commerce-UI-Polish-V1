@@ -57,7 +57,7 @@ const shelves = computed(() => {
       kicker: personalized.value ? "GỢI Ý CHO BẠN" : "DOP PICKS",
       title: highlighted.length ? "Món ngon dành cho bạn" : "Khám phá sản phẩm",
       description: personalized.value
-        ? "Gợi ý từ món đã xem, yêu thích và giỏ hàng."
+        ? "Đề xuất dựa trên món bạn đã xem, yêu thích và giỏ hàng."
         : "Những lựa chọn cho giờ nghỉ văn phòng.",
       mode: personalized.value
         ? "all"
@@ -149,11 +149,11 @@ onMounted(loadHome);
         </div>
       </section>
     </template>
-    <div v-if="recent.length" class="container commerce28-home-recent">
+    <div class="container commerce28-home-recent">
       <DiscoveryShelf
         :items="recent"
         title="Sản phẩm đã xem gần đây"
-        description="Quay lại những món bạn đã xem."
+        description="Tiếp tục khám phá các món bạn đã xem trong phiên này."
         kind="recent"
         clearable
         @clear="clearViewed"

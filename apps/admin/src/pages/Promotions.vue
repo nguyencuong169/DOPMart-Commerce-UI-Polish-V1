@@ -323,8 +323,9 @@ function evaluateComboBreakdown(combo: Combo): Combo {
   const enriched: ComboItem[] = combo.items.flatMap((it) => {
     const prod = posProductsCatalog.value.find((p) => p.sku === it.sku);
     if(!prod)return [];
+    const costPrice = prod.costPrice ?? null;
     const lineGross = prod.retailPrice * it.qty;
-    const lineCost = prod.costPrice === null ? null : prod.costPrice * it.qty;
+    const lineCost = costPrice === null ? null : costPrice * it.qty;
     const maxBundlesBySku = Math.floor(prod.stock / Math.max(1, it.qty));
     return [{
       sku: prod.sku,
@@ -332,8 +333,8 @@ function evaluateComboBreakdown(combo: Combo): Combo {
       unit: prod.unit,
       qty: it.qty,
       retailPrice: prod.retailPrice,
-      costPrice: prod.costPrice,
-      costKnown: prod.costPrice !== null,
+      costPrice,
+      costKnown: costPrice !== null,
       lineGross,
       lineCost,
       lineDiscount: 0,
@@ -455,7 +456,7 @@ async function editPromo(code: string) {
         <option value="shipping" ${p.kind === "shipping" ? "selected" : ""}>Miễn phí vận chuyển</option>
       </select>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <div class="promo-edit-grid">
       <div class="pos-field">
         <label>Giá trị giảm</label>
         <input type="number" class="pos-input mono" id="editPromoValue" value="${p.value}">
@@ -465,7 +466,7 @@ async function editPromo(code: string) {
         <input type="number" class="pos-input mono" id="editPromoMin" value="${p.minimum}">
       </div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <div class="promo-edit-grid">
       <div class="pos-field">
         <label>Thời gian Start</label>
         <input type="datetime-local" step="60" class="pos-input mono" id="editPromoStart" value="${toLocalDateTimeInput(p.startsAt)}">
@@ -475,7 +476,6 @@ async function editPromo(code: string) {
         <input type="datetime-local" step="60" class="pos-input mono" id="editPromoEnd" value="${toLocalDateTimeInput(p.endsAt)}">
       </div>
     </div>
-    <div class="pos-field"><label>Giới hạn lượt sử dụng (0 = không giới hạn)</label><input type="number" min="0" step="1" class="pos-input mono" id="editPromoLimit" value="${p.quantityLimit ?? 0}"></div>
     <div class="pos-field">
       <label>Trạng thái</label>
       <select class="pos-input" id="editPromoActive">
@@ -520,9 +520,7 @@ async function saveEditedPromo(code: string) {
   const endsAt = endDate ? endDate.toISOString() : null;
   const active = (activeSelect?.value || String(p.active)) === "true";
   try {
-    const quantityLimit = Number((document.getElementById("editPromoLimit") as HTMLInputElement | null)?.value ?? p.quantityLimit ?? 0);
-    if(!Number.isSafeInteger(quantityLimit)||quantityLimit<0||quantityLimit>100000000){showToast("Giới hạn lượt không hợp lệ","coral");return;}
-    await catalog.updatePromotion(code, { kind, value, minimum, active, startsAt, endsAt, quantityLimit });
+    await catalog.updatePromotion(code, { kind, value, minimum, active, startsAt, endsAt });
     await catalog.loadPromotions();
     closeDrawer();
     showToast(`UPDATED_PROMO // ${code}`, "neon");
@@ -1243,20 +1241,22 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
     </section>
 
   <!-- RIGHT DRAWER PANEL -->
-  <div
-    class="pos-drawer-backdrop"
-    :class="{ open: drawerOpen }"
-    @click.self="closeDrawer"
-  >
-    <aside class="pos-right-panel" role="dialog" aria-modal="true">
-      <div class="pos-panel-head">
-        <h3 id="panelTitle">{{ drawerTitle }}</h3>
-        <button type="button" class="act-btn" @click="closeDrawer">✕</button>
-      </div>
-      <div class="pos-panel-body" v-html="drawerBody"></div>
-      <div class="pos-panel-foot" v-html="drawerFoot" @click="handleDrawerAction"></div>
-    </aside>
-  </div>
+  <Teleport to="body">
+    <div
+      class="pos-drawer-backdrop"
+      :class="{ open: drawerOpen }"
+      @click.self="closeDrawer"
+    >
+      <aside class="pos-right-panel" role="dialog" aria-modal="true">
+        <div class="pos-panel-head">
+          <h3 id="panelTitle">{{ drawerTitle }}</h3>
+          <button type="button" class="act-btn" @click="closeDrawer">✕</button>
+        </div>
+        <div class="pos-panel-body" v-html="drawerBody"></div>
+        <div class="pos-panel-foot" v-html="drawerFoot" @click="handleDrawerAction"></div>
+      </aside>
+    </div>
+  </Teleport>
 
   <!-- TOAST -->
   
@@ -1424,8 +1424,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
 .promo-box {
   display: flex;
   align-items: center;
-  gap: 11px;
-  min-width: 190px;
+  gap: 10px;
+  min-width: 150px;
 }
 .promo-thumb {
   width: 44px;
@@ -1491,6 +1491,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
 }
 .table-foot-summary {
   margin-top: auto;
@@ -1527,15 +1528,24 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.m-promo-top > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .m-promo-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   padding-top: 8px;
   border-top: 1px dashed var(--line-crisp);
+}
+.m-promo-foot > .act-btn {
+  min-height: 44px;
 }
 
 /* RECEIPT TICKET VARIANTS */
@@ -1612,7 +1622,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
 .pos-drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--z-overlay);
   background: rgba(4, 6, 9, 0.78);
   display: none;
   justify-content: flex-end;
@@ -1644,12 +1654,15 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding-bottom: 12px;
   margin-bottom: 14px;
   border-bottom: 1.5px dashed var(--line-crisp);
 }
 .pos-panel-head h3 {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--fs-lg);
   font-weight: 800;
@@ -1664,10 +1677,16 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
 .pos-panel-foot {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   padding-top: 14px;
   margin-top: 16px;
   border-top: 1.5px dashed var(--line-crisp);
+}
+:deep(.promo-edit-grid) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
 /* 80MM THERMAL RECEIPT */
@@ -1919,6 +1938,22 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   opacity: 1;
 }
 
+@media (max-width: 1180px) {
+  .pos-table th,
+  .pos-table td {
+    padding: 8px 5px;
+  }
+  .promo-box {
+    min-width: 120px;
+  }
+  .promo-thumb {
+    width: 36px;
+    height: 36px;
+  }
+  .quota-wrap {
+    min-width: 88px;
+  }
+}
 @media (max-width: 860px) {
   .pos-kpis {
     display: flex;
@@ -1935,22 +1970,89 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
     flex: 0 0 74%;
     scroll-snap-align: start;
   }
+  .receipt-ticket--full-height {
+    min-height: 0;
+  }
   .pos-table-wrap {
-    display: block;
+    display: none;
   }
   .mobile-cards-list {
     display: flex;
   }
+  .pos-drawer-backdrop {
+    align-items: flex-end;
+  }
+  .pos-right-panel {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 90dvh;
+    border-left-width: 1.5px;
+    border-left-style: dashed;
+    border-top: 4px solid var(--neon);
+    border-radius: 16px 16px 0 0;
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    transform: translateY(100%);
+  }
+  .pos-drawer-backdrop.open .pos-right-panel {
+    transform: translateY(0);
+  }
+  .pos-panel-head .act-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .pos-panel-foot :deep(button),
+  .pos-panel-foot > button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+  :deep(.pos-input),
+  :deep(.combo-qty-input) {
+    min-height: 44px;
+    font-size: 16px;
+  }
   .pos-toast {
     left: 14px;
     right: 14px;
-    bottom: calc(68px + var(--safe-bottom));
+    bottom: calc(var(--bottom-nav-h, 66px) + env(safe-area-inset-bottom, 0px) + 12px);
     text-align: center;
+  }
+}
+@media (max-width: 640px) {
+  .module-tab-btn,
+  .pos-mini-tab,
+  .m-promo-foot > .act-btn {
+    min-height: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .module-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .module-tab-btn {
+    justify-content: center;
+    padding: 8px 8px;
+    font-size: var(--fs-2xs);
+    text-align: center;
+  }
+  .tag-pos--sky {
+    white-space: normal;
+  }
+  .pos-mini-tabs {
+    width: 100%;
+  }
+  .m-promo-foot > .act-btn {
+    flex: 1 1 calc(50% - 8px);
   }
 }
 @media (max-width: 480px) {
   .pos-kpis .receipt-ticket {
     flex: 0 0 84%;
+  }
+  :deep(.promo-edit-grid) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

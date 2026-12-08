@@ -17,15 +17,21 @@ withDefaults(
 
 <template>
   <div
-    v-if="message || actions"
+    v-if="message || actions || $slots.message || $slots.actions || $slots.default"
     class="pos-alert-bar"
     :class="`pos-alert-bar--${tone}`"
   >
-    <span v-if="message">
-      <b>{{ message }}</b>
-    </span>
-    <div v-if="actions" class="alert-actions">
-      <span v-html="actions"></span>
+    <div v-if="message || $slots.message || $slots.default" class="alert-main">
+      <slot name="message">
+        <slot>
+          <span v-if="message"><b>{{ message }}</b></span>
+        </slot>
+      </slot>
+    </div>
+    <div v-if="actions || $slots.actions" class="alert-actions">
+      <slot name="actions">
+        <span v-if="actions" v-html="actions"></span>
+      </slot>
     </div>
   </div>
 </template>
@@ -35,13 +41,26 @@ withDefaults(
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   padding: 10px 14px;
   border-radius: 9px;
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.45;
   margin-bottom: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.alert-main {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 .pos-alert-bar--coral {
   background: rgba(255, 107, 87, 0.11);
@@ -77,7 +96,21 @@ withDefaults(
 }
 .alert-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  .pos-alert-bar {
+    padding: 10px 12px;
+  }
+  .alert-actions {
+    width: 100%;
+  }
+  .pos-alert-bar :deep(.act-btn),
+  .pos-alert-bar :deep(.pos-btn) {
+    min-height: 44px;
+  }
 }
 </style>

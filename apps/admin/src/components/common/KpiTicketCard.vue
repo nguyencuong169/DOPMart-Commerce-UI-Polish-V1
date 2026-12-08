@@ -32,6 +32,8 @@ const emit = defineEmits<{
 .kpi-code {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   font-size: var(--fs-2xs);
   font-weight: 700;
   color: var(--text-dim);
@@ -42,19 +44,22 @@ const emit = defineEmits<{
   font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--text-sub);
+  overflow-wrap: anywhere;
 }
 .kpi-val {
-  font-size: var(--fs-xl);
+  font-size: clamp(18px, 4.4vw, var(--fs-xl));
   font-weight: 800;
   color: var(--text-ink);
   margin: 6px 0 10px;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 .kpi-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   font-size: var(--fs-xs);
 }
 .kpi-delta {
@@ -62,6 +67,8 @@ const emit = defineEmits<{
   border-radius: 5px;
   font-size: var(--fs-2xs);
   font-weight: 800;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .kpi-delta--up {
   background: var(--neon-soft);
@@ -85,5 +92,6 @@ const emit = defineEmits<{
 }
 .kpi-hint {
   color: var(--text-dim);
+  white-space: nowrap;
 }
 </style>

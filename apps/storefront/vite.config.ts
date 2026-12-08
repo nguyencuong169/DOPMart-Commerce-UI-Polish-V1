@@ -3,8 +3,12 @@ import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
+  define: {
+    'import.meta.env.VITE_API_MODE': JSON.stringify('mock'),
+  },
   server: {
     host: '0.0.0.0',
-    allowedHosts: ['10.128.56.53'],
+    port: 3000,
+    allowedHosts: true,
   },
 });
