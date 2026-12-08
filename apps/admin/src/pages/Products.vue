@@ -100,7 +100,7 @@ async function chooseImage(event: Event) {
     } finally { bitmap.close(); }
   } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
 }
-function clearImage() { if (draft.value) draft.value.imageData = undefined; pendingImageFile.value = null; clearImageRequested.value = true; imageName.value = ""; }
+function clearImage() { if (draft.value?.imageData?.startsWith('blob:')) URL.revokeObjectURL(draft.value.imageData); if (draft.value) draft.value.imageData = undefined; pendingImageFile.value = null; clearImageRequested.value = true; imageName.value = ""; }
 const error = ref("");
 const loading = ref(false);
 
@@ -252,9 +252,13 @@ function getProductImageSrc(p: {
   artType?: string;
   name?: string;
   imageData?: string;
+  imagePath?: string | null;
 }): string {
-  if (p.imageData) return p.imageData;
-  return IMAGE_MAP[p.category] || colaBottleImg;
+  if (p.imageData?.startsWith('blob:')) return p.imageData;
+  if (!p.imagePath) return '';
+  const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api').replace(/\\/+$/, '');
+  const origin = apiBase.replace(/\\/api$/i, '');
+  return /^https?:\\/\\//i.test(p.imagePath) ? p.imagePath : origin + '/' + p.imagePath.replace(/^\\/+/, '');
 }
 
 async function save() {
@@ -319,6 +323,8 @@ function edit(p?: AdminProduct) {
   if (loading.value) return;
   error.value = "";
   imageName.value = "";
+  pendingImageFile.value = null;
+  clearImageRequested.value = false;
   editingId.value = p?.id ?? null;
   draft.value = p
     ? { ...p, sku: p.id, selling: p.active }
@@ -368,7 +374,10 @@ function openFormMode() {
 function resetPanel() {
   rightPanelOpen.value = false;
   rightPanelMode.value = "detail";
+  if (draft.value?.imageData?.startsWith('blob:')) URL.revokeObjectURL(draft.value.imageData);
   draft.value = null;
+  pendingImageFile.value = null;
+  clearImageRequested.value = false;
   editingId.value = null;
   rightPanelProduct.value = null;
 }
