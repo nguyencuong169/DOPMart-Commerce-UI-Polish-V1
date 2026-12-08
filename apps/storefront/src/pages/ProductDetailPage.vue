@@ -330,7 +330,7 @@ void loadCombos();
             </div>
             <div class="pdp211-photo-caption">
               <span>{{
-                comboArt.length
+                hasArtwork && comboArt.length
                   ? "Hình ảnh các món trong combo"
                   : hasArtwork
                     ? "Hình ảnh sản phẩm"
