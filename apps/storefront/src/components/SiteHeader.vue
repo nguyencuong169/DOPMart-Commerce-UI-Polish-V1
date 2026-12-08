@@ -179,4 +179,8 @@ async function navigateSuggestions(event:KeyboardEvent){
 .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn):focus-visible{outline-color:var(--commerce-paper)}
 .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn)[aria-current="page"]{background:var(--commerce-action-fill)!important;color:var(--commerce-paper)!important}
 .site-header.commerce-header :is(.commerce-primary-nav a,.header-actions .icon-btn):is(:hover,:focus-visible) :is(svg,.commerce-account-label,.commerce-account-icon,.cart-link-label){color:inherit!important}
+/* Search focus uses the same brand red as the submit action, without a pink halo. */
+.site-header.commerce-header .commerce-search:focus-within{box-shadow:none!important;outline:none}
+.site-header.commerce-header .commerce-search .search-field:focus{border-color:var(--primary)!important;box-shadow:none!important;outline:none}
+.site-header.commerce-header .commerce-search .search-field:focus-visible{outline:2px solid var(--primary)!important;outline-offset:1px}
 </style>
