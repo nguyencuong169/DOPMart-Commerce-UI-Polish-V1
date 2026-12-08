@@ -96,7 +96,6 @@ export const useAdmin = defineStore("admin", () => {
         sku: x.id,
         selling: x.active,
         target: x.target > 0 ? x.target : 10,
-        imageData: x.imageData ?? undefined,
       }));
       categories.value = c;
       error.value = "";
@@ -173,7 +172,7 @@ export const useAdmin = defineStore("admin", () => {
     const stock = p.stock;
     const payload = { ...p };
     delete payload.stock;
-    delete payload.imageData;
+    delete payload.imagePreviewUrl;
     const saved = await adminRequest<Row>("/products" + (exists ? "/" + encodeURIComponent(p.id) : ""), exists ? "PATCH" : "POST", exists ? payload : { ...payload, initialStock: stock });
     try {
       if (imageFile) {
