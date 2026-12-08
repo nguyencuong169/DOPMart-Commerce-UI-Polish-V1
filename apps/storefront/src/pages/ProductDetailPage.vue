@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shoppingMode, myGroupMember } from '../stores/groupShopping';
+import { shoppingMode, myGroupMember, activeGroup, canAddGroup } from '../stores/groupShopping';
 import EmptyState from "../components/common/EmptyState.vue";
 import { computed, ref, watch, onBeforeUnmount } from "vue";
 import { RouterLink, useRoute } from "vue-router";
@@ -220,7 +220,8 @@ async function addProduct(buy = false) {
   if(buy&&shoppingMode.value==='group')return;
   const product = p.value,
     intent = plan.value,
-    seq = requestId;
+    seq = requestId,
+    destination = shoppingMode.value;
   if (!product || busy.value || (buy ? !intent.canBuy : !intent.canAdd)) return;
   pending.value = true;
   pendingAction.value = buy ? "buy" : "add";
@@ -228,7 +229,7 @@ async function addProduct(buy = false) {
   try {
     if (
       intent.addQuantity > 0 &&
-      !(await actions.addToCart(product.id, intent.addQuantity))
+      !(await actions.addToCart(product.id, intent.addQuantity,destination))
     )
       return;
     if (seq !== requestId) return; // Do not redirect a customer who navigated to another item.
@@ -243,14 +244,16 @@ async function addProduct(buy = false) {
 }
 async function addBundle() {
   const product = p.value,
-    other = companion.value;
+    other = companion.value,
+    destination = shoppingMode.value,
+    groupId = activeGroup.value?.id;
   if (!product || !other || busy.value || !bundle.value.canAdd) return;
   pending.value = true;
   pendingAction.value = "bundle";
   try {
-    if (await actions.addToCart(product.id, 1)) {
-      if (await actions.addToCart(other.id, 1))
-        actions.showToast("Đã thêm cả hai sản phẩm vào giỏ", "success");
+    if (await actions.addToCart(product.id, 1,destination)) {
+      if (shoppingMode.value===destination && (destination==='personal'||activeGroup.value?.id===groupId) && await actions.addToCart(other.id, 1,destination))
+        actions.showToast("Đã thêm cả hai sản phẩm", "success");
       else
         actions.showToast(
           "Đã thêm " +
@@ -418,7 +421,7 @@ void loadCombos();
               ><QuantitySelector
                 v-model="qty"
                 :max="maxQty"
-                :disabled="busy || !maxQty"
+                :disabled="busy || !maxQty || (shoppingMode==='group'&&!canAddGroup())"
               />
               <small v-if="p.inventory && maxQty > 0"
                 >{{ maxQty }} có thể thêm</small
@@ -437,7 +440,7 @@ void loadCombos();
                     ? "Số lượng trong giỏ vượt tồn kho. Vui lòng kiểm tra lại."
                     : "Bạn đã đạt số lượng có thể thêm vào giỏ."
               }}
-              <RouterLink v-if="inCart && shoppingMode==='personal'" to="/cart">Xem giỏ hàng</RouterLink>
+              <RouterLink v-if="activeGroup&&shoppingMode==='group'" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}">Xem giỏ nhóm</RouterLink><RouterLink v-if="inCart && shoppingMode==='personal'" to="/cart">Xem giỏ hàng</RouterLink>
             </p>
             <div v-if="plan.canAdd" class="pdp25-subtotal" aria-live="polite">
               <span>Tạm tính · {{ plan.addQuantity }} sản phẩm</span
@@ -447,10 +450,10 @@ void loadCombos();
               Mua ngay sẽ thanh toán {{ plan.checkoutQuantity }} sản phẩm này ·
               {{ formatMoney(plan.checkoutSubtotal) }} (chưa gồm giao hàng).
             </p>
-            <div class="pdp25-actions purchase-mobile-rail">
+            <p v-if="shoppingMode==='group'" class="pdp211-buy-note">Đặt cùng nhóm {{activeGroup?.name}} · Chủ nhóm thanh toán.</p><div class="pdp25-actions purchase-mobile-rail" :data-group-mode="shoppingMode==='group'">
               <div class="pdp211-mobile-price">
                 <span>{{
-                  !plan.canBuy
+                  shoppingMode==='group' ? "Thêm vào nhóm · "+plan.addQuantity+" món" : !plan.canBuy
                     ? soldOut
                       ? "Hết hàng"
                       : "Kiểm tra giỏ hàng"
@@ -458,7 +461,7 @@ void loadCombos();
                       ? "Mua ngay · " + plan.checkoutQuantity + " món"
                       : "Tạm tính · " + plan.addQuantity + " món"
                 }}</span><strong>{{
-                  plan.canBuy ? formatMoney(plan.checkoutSubtotal) : "—"
+                  shoppingMode==='group' ? formatMoney(plan.addSubtotal) : plan.canBuy ? formatMoney(plan.checkoutSubtotal) : "—"
                 }}</strong>
               </div>
               <button
@@ -489,7 +492,7 @@ void loadCombos();
               <button
                 type="button"
                 class="purchase-btn purchase-btn-primary"
-                :disabled="busy || !plan.canBuy || shoppingMode==='group'"
+                v-if="shoppingMode==='personal'" :disabled="busy || !plan.canBuy"
                 :aria-busy="pendingAction === 'buy' || undefined"
                 @click="addProduct(true)"
               >
@@ -663,8 +666,8 @@ void loadCombos();
                   :size="16"
                   aria-hidden="true"
                 /><Plus v-else :size="16" aria-hidden="true" /></button
-              ><RouterLink to="/cart" class="purchase-text-link"
-                >Xem giỏ hàng <ArrowRight :size="15"
+              ><RouterLink :to="shoppingMode==='group'&&activeGroup?{name:'group-order',params:{code:activeGroup.inviteCode}}:'/cart'" class="purchase-text-link"
+                >{{shoppingMode==='group'?'Xem giỏ nhóm':'Xem giỏ hàng'}} <ArrowRight :size="15"
               /></RouterLink>
             </div>
           </div>
