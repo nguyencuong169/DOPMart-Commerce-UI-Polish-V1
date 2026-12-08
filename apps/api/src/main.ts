@@ -5,8 +5,17 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { RateLimiter } from './rate-limit';
 import { AppModule } from './app.module';
 import { resolve } from 'node:path';
+function stripLegacyImageData(value:any):any {
+ if(Array.isArray(value)){for(const item of value)stripLegacyImageData(item);return value;}
+ if(value&&typeof value==='object'&&!(value instanceof Date)){
+  delete value.imageData;
+  for(const item of Object.values(value))stripLegacyImageData(item);
+ }
+ return value;
+}
 async function bootstrap(){
  const app=await NestFactory.create<NestExpressApplication>(AppModule);
+ app.use((req:any,res:any,next:()=>void)=>{const json=res.json.bind(res);res.json=(body:any)=>json(stripLegacyImageData(body));next();});
  app.useBodyParser('json',{limit:'512kb'});
  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('Configure JWT_SECRET');
  app.setGlobalPrefix('api');
