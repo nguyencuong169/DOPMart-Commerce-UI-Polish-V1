@@ -32,6 +32,7 @@ model Product {
   costKnown Boolean @default(false)
   target Int @default(10)
   imageData String?
+  imagePath String?
   oldPrice Int?
   isNew Boolean @default(false)
   isFeatured Boolean @default(false)
