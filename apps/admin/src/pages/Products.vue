@@ -282,10 +282,11 @@ async function save() {
   } catch (e) {
     const savedProductId = (e as Error & { savedProductId?: string })?.savedProductId;
     if (savedProductId && draft.value) {
+      const wasNewProduct = editingId.value === null;
       editingId.value = savedProductId;
       draft.value.id = savedProductId;
       draft.value.sku = savedProductId;
-      error.value = editingId.value === savedProductId ? `Đã lưu sản phẩm ${savedProductId}, nhưng tải ảnh chưa thành công. Hãy lưu lại để thử lần nữa. (${e instanceof Error ? e.message : "Lỗi không xác định"})` : `Đã tạo sản phẩm ${savedProductId}, nhưng tải ảnh chưa thành công. Hãy lưu lại để thử lần nữa. (${e instanceof Error ? e.message : "Lỗi không xác định"})`;
+      error.value = wasNewProduct ? `Đã tạo sản phẩm ${savedProductId}, nhưng tải ảnh chưa thành công. Hãy lưu lại để thử lần nữa. (${e instanceof Error ? e.message : "Lỗi không xác định"})` : `Đã lưu sản phẩm ${savedProductId}, nhưng tải ảnh chưa thành công. Hãy lưu lại để thử lần nữa. (${e instanceof Error ? e.message : "Lỗi không xác định"})`;
     } else {
       error.value = e instanceof Error ? `Lưu sản phẩm thất bại: ${e.message}` : "Lưu sản phẩm không thành công. Vui lòng thử lại.";
     }
