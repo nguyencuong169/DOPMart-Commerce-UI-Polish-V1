@@ -1,6 +1,8 @@
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 import App from './App.vue';
+import { reloadRemoteCart, reloadRemoteWishlist, actions } from './runtime/storefront';
+import * as customer from './services/customer';
 import { router } from './router';
 import { initializeStores } from './stores';
 import './assets/styles/main.css';
@@ -18,4 +20,10 @@ initializeStores(pinia);
 // Render the masthead and hero without waiting on the network.
 void loadProducts();
 void loadCategories();
-void router.isReady().then(()=>app.mount('#app'));
+void router.isReady().then(async()=>{
+  if(customer.remote&&customer.connected.value){
+    const results=await Promise.allSettled([reloadRemoteCart(),reloadRemoteWishlist()]);
+    if(results[0].status==='rejected')actions.showToast('Chưa đồng bộ được giỏ hàng. Vui lòng tải lại trang.','error');
+  }
+  app.mount('#app');
+});
