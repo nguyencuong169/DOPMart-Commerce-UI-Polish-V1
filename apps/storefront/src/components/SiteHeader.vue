@@ -111,7 +111,7 @@ async function navigateSuggestions(event:KeyboardEvent){
 </template>
 
 <style scoped>
-.commerce-account-trigger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:48px;position:relative;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease}
+.commerce-account-trigger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:48px;min-height:var(--commerce-touch);position:relative;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease}
 .commerce-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;transition:color .18s ease,transform .18s ease}
 .commerce-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border:1.5px solid var(--commerce-paper);border-radius:50%;background:var(--commerce-action);color:var(--commerce-paper);box-sizing:content-box}
 .commerce-account-label{font-size:10px;line-height:1.2;font-weight:600;white-space:nowrap;transition:color .18s ease}
@@ -145,8 +145,9 @@ async function navigateSuggestions(event:KeyboardEvent){
 .site-header #hdr-account-btn[aria-current="page"] :is(.commerce-account-icon,.commerce-account-label){color:var(--commerce-paper)!important}
 .site-header #hdr-account-btn[aria-current="page"] .commerce-account-check{background:var(--commerce-paper)!important;color:var(--commerce-action)!important;border-color:var(--commerce-action)}
 @media(min-width:768px){
-.site-header #hdr-account-btn.commerce-account-trigger{box-sizing:border-box;width:76px;min-width:76px;max-width:none;height:52px;padding:5px 8px;gap:3px;overflow:visible;flex:0 0 76px}
+.site-header #hdr-account-btn.commerce-account-trigger{box-sizing:border-box;width:84px;min-width:84px;max-width:none;height:52px;padding:5px 8px;gap:3px;overflow:visible;flex:0 0 84px}
 .site-header #hdr-account-btn .commerce-account-label{display:block;max-width:none;line-height:1.25;font-size:11px;white-space:nowrap;overflow:visible}
 .site-header #hdr-account-btn .commerce-account-icon{flex-shrink:0}
 }
+@media(prefers-reduced-motion:reduce){.commerce-account-trigger,.commerce-account-icon,.commerce-account-label{transition:none}}
 </style>

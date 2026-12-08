@@ -44,7 +44,7 @@ const categoryCards = computed(() =>
         .filter((p) => card.id === 'sale' || p.category === card.id)
         .map((p) => discountPercent(p.price, p.oldPrice)),
     ),
-  })),
+  })).filter(card => card.maxDiscount > 0),
 );
 void loadProducts();
 void loadCategories();
@@ -207,6 +207,7 @@ function pick(id: string) {
 
     <!-- 3. 'Combo ưu đãi — Tiết kiệm hơn mỗi ngày' -->
     <section
+      v-if="comboDeals.length || initialLoading || error"
       id="deals-combos-sec"
       class="section-block"
       aria-labelledby="deals-combos-heading"
@@ -215,8 +216,8 @@ function pick(id: string) {
         <SectionHeader
           title="Combo ưu đãi"
           headingId="deals-combos-heading"
-          actionLabel="Xem tất cả combo →"
-          @action="actions.openCollection('Tất cả Combo tiết kiệm', 'combo')"
+          actionLabel="Khám phá combo →"
+          @action="actions.openCollection('Tất cả Combo', 'combo')"
         >
           <template #eyebrow>Tiết kiệm hơn mỗi ngày</template>
         </SectionHeader>
@@ -238,6 +239,7 @@ function pick(id: string) {
         >
           <ProductGrid
             :items="comboDeals"
+            :skeleton-count="4"
             :loading="initialLoading"
             :error="hasCatalogSnapshot ? null : error"
             @retry="loadProducts"
@@ -249,6 +251,7 @@ function pick(id: string) {
 
     <!-- 4. 'Ưu đãi theo danh mục' Category Cards -->
     <section
+      v-if="categoryCards.length"
       id="deals-category-sec"
       class="section-block commerce-categories"
       aria-labelledby="deals-category-heading"
@@ -262,7 +265,7 @@ function pick(id: string) {
         />
 
         <div class="category-row" id="deals-category-grid">
-          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :selected="dealsState.category === card.id || (card.id === 'sale' && dealsState.category === 'all')" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'" @select="pick"/>
+          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :selected="card.id === 'sale' ? dealsState.category === 'all' : dealsState.category === card.id" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'" @select="pick"/>
         </div>
       </div>
     </section>

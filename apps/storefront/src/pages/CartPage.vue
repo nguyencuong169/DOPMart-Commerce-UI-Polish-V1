@@ -457,7 +457,7 @@ async function removeSelected() {
             </div>
             <div>
               <h2>Gom đơn cùng đồng nghiệp</h2>
-              <p>Tạo nhóm riêng để cùng chọn món. Các sản phẩm khả dụng trong giỏ được sao chép làm phần chọn ban đầu; giỏ cá nhân vẫn được giữ nguyên. Chủ nhóm chốt và thanh toán toàn bộ đơn.</p>
+              <p>Rủ đồng nghiệp chọn món từ giỏ hiện tại. Giỏ cá nhân vẫn được giữ nguyên khi tạo nhóm; chủ nhóm đặt và thanh toán chung.</p>
             </div>
             <div class="cart25-team-controls">
               <select v-model.number="groupDuration" aria-label="Thời gian mở nhóm" :disabled="groupBusy">
@@ -469,6 +469,7 @@ async function removeSelected() {
                 type="button"
                 class="purchase-btn purchase-btn-primary cart-group-cta"
                 :disabled="groupBusy"
+                :aria-busy="groupBusy"
                 @click="createGroupOrder"
               >
                 <UsersRound :size="18" aria-hidden="true"/> {{ groupBusy ? "Đang tạo nhóm…" : "Đặt nhóm" }} <ArrowRight :size="17" aria-hidden="true"/>
@@ -673,7 +674,7 @@ async function removeSelected() {
         <header class="commerce224-head">
           <div class="purchase-panel-heading">
             <h2>Chọn món mua kèm</h2>
-            <p>Thêm chút ngon cho giờ nghỉ, theo các món trong giỏ.</p>
+            <p>Gợi ý theo món trong giỏ.</p>
           </div>
           <div class="commerce224-tools">
           <div class="commerce224-budget">
@@ -837,4 +838,11 @@ async function removeSelected() {
 #cart-view .commerce224-nav button{width:40px;height:40px}
 #cart-view .commerce224-nav button:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
 @media(max-width:767px){#cart-view .commerce224-tools{width:100%;justify-content:space-between;gap:8px}#cart-view .commerce224-budget{flex:1;flex-wrap:wrap}#cart-view .commerce224-budget label{font-size:12px}#cart-view .commerce224-budget select{max-width:100%}}
+
+#cart-view .purchase-column,#cart-view .purchase-summary,#cart-view .cart25-product-copy{min-width:0}
+#cart-view .cart25-product-name,#cart-view .commerce224-name{overflow-wrap:anywhere}
+#cart-view .commerce224-copy{min-width:0}
+#cart-view .commerce224-item{grid-template-columns:minmax(0,1fr) 44px}
+#cart-view .commerce224-nav button{width:44px;height:44px}
+@media(max-width:767px){#cart-view .commerce224-selection{flex-wrap:wrap;gap:12px}#cart-view .commerce224-selection .purchase-btn{flex:1 1 180px}#cart-view .cart25-team-controls select{min-height:44px}}
 </style>

@@ -112,7 +112,7 @@ function changeMode() {
         <h1>Small Money.<br /><span>Big Happy.</span></h1>
         <h2>Giờ nghỉ vui hơn, mỗi ngày.</h2>
         <p>
-          Đăng nhập để lưu món yêu thích, quản lý giỏ hàng và theo dõi đơn hàng.
+          Lưu món yêu thích, quản lý giỏ và theo dõi đơn hàng.
         </p>
         <div class="login-benefits">
           <span><ShoppingBasket /> Mua sắm thuận tiện</span
@@ -170,6 +170,7 @@ function changeMode() {
           /><button
             type="button"
             class="login-eye-btn"
+            :disabled="customer.busy.value"
             :aria-label="visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
             :aria-pressed="visible"
             @click="visible = !visible"
@@ -229,7 +230,7 @@ function changeMode() {
   display: flex;
   align-items: center;
   min-height: clamp(520px, 68vh, 760px);
-  padding: clamp(32px, 6vw, 80px) 0;
+  padding: clamp(24px, 4vw, 56px) 0;
   background: var(--commerce-canvas, var(--surface-canvas));
 }
 #login-view .login-grid {
@@ -254,12 +255,12 @@ function changeMode() {
   width: 100%;
   max-width: 440px;
   margin: 0 auto;
-  padding: clamp(24px, 3vw, 36px);
+  padding: var(--commerce-panel-padding);
   border: 1px solid var(--commerce-line);
   border-radius: 20px;
   background: var(--commerce-paper);
 }
-#login-view .login-card h2 { font-size: 26px; line-height: 1.25; }
+#login-view .login-card h2 { font-size: var(--commerce-title-size); line-height: 1.25; }
 #login-view .login-description { margin: 8px 0 24px; line-height: 1.6; }
 #login-view .commerce-auth-field {
   display: block;
@@ -299,7 +300,11 @@ function changeMode() {
 @media (max-width: 480px) {
   #login-view .login-grid { padding-inline: 16px; gap: 24px; }
   #login-view .login-card { padding: 22px 18px; }
-  #login-view .login-card h2 { font-size: 23px; }
+  #login-view .login-card h2 { font-size: var(--commerce-title-size); }
   #login-view .login-benefits { gap: 8px 14px; }
 }
+
+#login-view .login-card,#login-view .login-intro{min-width:0;overflow-wrap:anywhere}
+#login-view .login-eye-btn:focus-visible,#login-view .acc-action-link:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+@media(max-width:480px){#login-view .login-intro h1{font-size:clamp(28px,7vw,36px);margin:8px 0}#login-view .login-benefits{display:none}#login-view .login-description{margin-bottom:16px}#login-view .login-grid{padding-inline:var(--commerce-page-gutter);gap:16px}}
 </style>
