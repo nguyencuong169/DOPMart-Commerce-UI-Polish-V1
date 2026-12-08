@@ -31,7 +31,7 @@ function getOrderProductItems(value: string): Array<{ name: string; images: stri
     const combo = catalog.combos.find((item) => item.name.trim().toLocaleLowerCase("vi") === normalized);
     const images = combo
       ? combo.items.map((line) => catalog.products.find((item) => item.id === line.productId)?.imagePath)
-          .map(resolveAdminProductImage).filter(Boolean).slice(0, 4)
+          .map(resolveAdminProductImageUrl).filter(Boolean).slice(0, 4)
       : [];
     return { name, images };
   });
