@@ -91,6 +91,7 @@ export async function logout() {
 export async function adminRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   if (!await checkSession()) throw Error('Ph\u00ean \u0111\u0103ng nh\u1eadp h\u1ebft h\u1ea1n');
   if (isMockMode) {
+    if (body instanceof FormData) throw Error('Upload ảnh cần kết nối API thật; mock mode không lưu file ảnh.');
     return mockAdminRequest<T>(path, method, body, access);
   }
   const r = await fetch(base + '/admin' + path, {
