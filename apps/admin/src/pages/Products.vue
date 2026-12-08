@@ -1166,7 +1166,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:'Đặt lại lọ
                 "
               >
                 <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden @change="chooseImage" />
-                <span class="text-dim fs-2xs">{{ draft.category === 'combo' ? 'Ảnh Combo được ghép từ các sản phẩm thành phần.' : imageBusy ? "Đang chuẩn bị ảnh…" : imageName || (draft.imagePath || draft.imageData ? "Đã có ảnh sản phẩm" : "Chưa chọn file ảnh mới") }}</span>
+                <span class="text-dim fs-2xs">{{ draft.category === 'combo' ? 'Ảnh Combo được ghép từ các sản phẩm thành phần.' : imageBusy ? "Đang chuẩn bị ảnh…" : imageName || (draft.imagePath ? "Đã có ảnh sản phẩm" : "Chưa chọn file ảnh mới") }}</span>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap">
                   <button
                     type="button"
