@@ -99,7 +99,7 @@ async function main() {
   for (const product of productsWithPaths) {
     if (!(await storage.exists(product.imagePath))) {
       missingImageFiles++;
-      process.stderr.write('MISSING image file: ' + product.id + ' -> ' + product.imagePath + '\\n');
+      process.stderr.write('MISSING image file: ' + product.id + ' -> ' + product.imagePath + '\n');
     }
   }
   const summary = { scanned: rows.length, migrated, verifiedExisting, clearedComboImages, skipped, remainingLegacyImages, comboImagePaths, missingImageFiles };
