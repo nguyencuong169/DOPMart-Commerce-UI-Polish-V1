@@ -5,6 +5,16 @@ import { ProductImageStorage } from '../src/product-image-storage';
 const prisma = new PrismaClient();
 const storage = new ProductImageStorage();
 
+function normalizeLegacyImagePath(value: string): string {
+  const relative = value.startsWith('/') ? value.slice(1) : value;
+  if (relative.startsWith('uploads/products/')) return relative;
+  try {
+    const parsed = new URL(value);
+    if (parsed.pathname.startsWith('/uploads/products/')) return parsed.pathname.slice(1);
+  } catch { /* Keep unknown legacy formats unchanged so verification fails safely. */ }
+  return value;
+}
+
 async function main() {
   const rows = await prisma.product.findMany({
     where: { imageData: { not: null }, category: { not: 'combo' }, NOT: { id: { startsWith: 'combo:' } } },
@@ -18,10 +28,11 @@ async function main() {
   for (const row of rows) {
     // Never discard a legacy payload merely because imagePath is populated:
     // verify the actual file first, and repair missing files from the legacy data.
-    if (row.imagePath && await storage.exists(row.imagePath)) {
+    const existingPath = row.imagePath ? normalizeLegacyImagePath(row.imagePath) : null;
+    if (existingPath && await storage.exists(existingPath)) {
       const cleared = await prisma.product.updateMany({
         where: { id: row.id, imagePath: row.imagePath, imageData: row.imageData },
-        data: { imagePath: row.imagePath.startsWith('/') ? row.imagePath.slice(1) : row.imagePath, imageData: null },
+        data: { imagePath: existingPath, imageData: null },
       });
       if (cleared.count === 1) verifiedExisting++;
       else skipped++;
@@ -98,8 +109,8 @@ async function main() {
   let missingImageFiles = 0;
   for (const product of productsWithPaths) {
     let imagePath = product.imagePath;
-    if (imagePath.startsWith('/') && await storage.exists(imagePath)) {
-      const normalized = imagePath.slice(1);
+    const normalized = normalizeLegacyImagePath(imagePath);
+    if (normalized !== imagePath && await storage.exists(normalized)) {
       const changed = await prisma.product.updateMany({
         where: { id: product.id, imagePath },
         data: { imagePath: normalized },
