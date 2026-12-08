@@ -76,6 +76,8 @@ const csvFile = ref<File | null>(null);
 const csvPreview = ref<any[]>([]);
 
 const imageInput = ref<HTMLInputElement | null>(null);
+const pendingImageFile = ref<File | null>(null);
+const clearImageRequested = ref(false);
 const imageBusy = ref(false);
 const imageName = ref("");
 const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
@@ -94,11 +96,11 @@ async function chooseImage(event: Event) {
       let data = canvas.toDataURL("image/webp", .8);
       for (const quality of [.65,.5,.35,.2]) { if (data.length <= 240000) break; data = canvas.toDataURL("image/webp", quality); }
       if (data.length > 240000) throw Error("Ảnh vẫn quá lớn sau khi nén. Hãy chọn ảnh khác có dung lượng nhỏ hơn.");
-      if (draft.value === current) { current.imageData = data; imageName.value = file.name; }
+      if (draft.value === current) { current.imageData = data; pendingImageFile.value = new File([await (await fetch(data)).blob()], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' }); clearImageRequested.value = false; imageName.value = file.name; }
     } finally { bitmap.close(); }
   } catch (e) { error.value = e instanceof Error ? e.message : "Không đọc được ảnh"; } finally { imageBusy.value = false; }
 }
-function clearImage() { if (draft.value) draft.value.imageData = undefined; imageName.value = ""; }
+function clearImage() { if (draft.value) draft.value.imageData = undefined; pendingImageFile.value = null; clearImageRequested.value = true; imageName.value = ""; }
 const error = ref("");
 const loading = ref(false);
 
@@ -269,7 +271,7 @@ async function save() {
   loading.value = true;
   error.value = "";
   try {
-    await catalog.save(editingId.value === null ? {...payload,id:"",sku:""} : payload, editingId.value === null ? "create" : "update");
+    await catalog.save(editingId.value === null ? {...payload,id:"",sku:""} : payload, editingId.value === null ? "create" : "update", pendingImageFile.value, clearImageRequested.value);
     const savedName = payload.name;
     resetPanel();
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
