@@ -90,6 +90,7 @@ async function main() {
   if (remainingLegacyImages > 0 || skipped > 0) {
     throw new Error('Legacy image migration incomplete. Resolve invalid, skipped, or remaining Base64 images before deployment can be considered complete.');
   }
+}
 
 main().catch(error => {
   process.stderr.write(String(error) + '\n');
