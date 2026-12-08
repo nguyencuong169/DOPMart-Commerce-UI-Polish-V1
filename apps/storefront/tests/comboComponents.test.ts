@@ -87,5 +87,4 @@ describe('combo artwork image path coverage',()=>{
     expect(lines[0]!.product.imagePath).toBeNull();
     expect(lines[1]!.product.imagePath).toBe('/uploads/products/current.webp');
   });
-  });
 });
