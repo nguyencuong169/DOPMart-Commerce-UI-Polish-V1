@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shoppingMode, myGroupMember } from '../stores/groupShopping';
+import { shoppingMode, myGroupMember, canAddGroup } from '../stores/groupShopping';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Heart, ShoppingCart, Check, LoaderCircle, WifiOff } from '@lucide/vue';
@@ -56,7 +56,7 @@ onBeforeUnmount(()=>{alive=false;});
         </button>
       </div>
       <RouterLink v-if="soldOut && !loading" class="commerce-stock-ribbon" :to="{name:'pdp',query:{id:product.id}}" :aria-label="'Hết hàng – xem chi tiết ' + product.name"><strong><WifiOff :size="15" aria-hidden="true"/> Hết hàng</strong><span>Nhắn DOP để yêu cầu nhập hàng</span></RouterLink>
-      <span v-if="!loading && !soldOut && (atLimit || inCart)" class="commerce218-card-status" :data-sold-out="soldOut" :data-in-cart="!soldOut&&!atLimit&&inCart>0">{{soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':inCart+' trong giỏ'}}</span>
+      <span v-if="!loading && !soldOut && (atLimit || inCart)" class="commerce218-card-status" :data-sold-out="soldOut" :data-in-cart="!soldOut&&!atLimit&&inCart>0">{{soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':inCart+(shoppingMode==='group'?' trong nhóm':' trong giỏ')}}</span>
     </div>
     <div class="commerce-card-copy">
       <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ product.name }}</RouterLink>
@@ -64,7 +64,7 @@ onBeforeUnmount(()=>{alive=false;});
     <div class="product-bottom">
       <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>
       <button type="button" class="cart-add-btn" :class="{ added: showAdded }" :aria-label="soldOut ? product.name + ' – hết hàng' : atLimit ? product.name + ' – đã đạt giới hạn' : 'Thêm ' + product.name + ' vào giỏ'"
-        :title="soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':(shoppingMode==='group'?'Thêm vào nhóm':'Thêm vào giỏ')" :disabled="soldOut || atLimit || loading || waiting || adding" :aria-busy="adding || undefined" @click="addOne">
+        :title="soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':(shoppingMode==='group'?'Thêm vào nhóm':'Thêm vào giỏ')" :disabled="soldOut || atLimit || loading || waiting || adding || (shoppingMode==='group'&&!canAddGroup())" :aria-busy="adding || undefined" @click="addOne">
         <LoaderCircle v-if="adding" class="commerce214-spinner" :size="19" aria-hidden="true"/>
         <Check v-else-if="showAdded" :size="17" aria-hidden="true"/>
         <ShoppingCart v-else :size="19" aria-hidden="true"/>
