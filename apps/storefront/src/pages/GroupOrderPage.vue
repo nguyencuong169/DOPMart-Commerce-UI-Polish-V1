@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";
 import { ArrowLeft, Check, Clock3, Copy, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
@@ -30,7 +30,7 @@ const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
 const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value);
 const readyCount=computed(()=>group.value?.members?.filter(m=>m.readyAt).length||0);
 const readyConfirm=ref(false);
-const showMembers=ref(false),showInvite=ref(false);
+const showMembers=ref(false),showInvite=ref(false),leaveConfirm=ref(false);
 const orderedMembers=computed(()=>[...(group.value?.members??[])].sort((a,b)=>Number(!!b.isMe)-Number(!!a.isMe)));
 const readyProgress=computed(()=>group.value?.members?.length?100*readyCount.value/group.value.members.length:0);
 const myItems=computed(()=>myMember.value?.items||[]);
@@ -125,13 +125,13 @@ async function closeGroup(){
 async function groupAction(action:"unready"|"close"|"leave"){
   if(!group.value||busy.value||!synchronized.value||!isOpen.value)return;
   const id=group.value.id;
-  if(action==="leave"&&!window.confirm("Rời nhóm và xóa phần món của bạn? Giỏ cá nhân không thay đổi."))return;
+  if(action==="leave"&&!leaveConfirm.value){leaveConfirm.value=true;return;}
   busy.value=true;failure.value="";
   try{
     if(action==="leave"){await customer.request("/commerce/group-orders/"+id+"/leave","POST",{});forgetGroup(id);await router.push({name:"catalog"});}
     else acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+id+"/"+action,"POST",{}));
   }catch{await loadGroup(true);failure.value="Không thể thực hiện. Hãy kiểm tra trạng thái nhóm và thử lại.";}
-  finally{busy.value=false;}
+  finally{busy.value=false;leaveConfirm.value=false;}
 }
 async function extendGroup(){
   if(!group.value?.isOwner||!isOpen.value||busy.value||!synchronized.value)return;
@@ -146,6 +146,8 @@ async function copyInvite(){
     if (window.isSecureContext && navigator.clipboard?.writeText) {
       try { await navigator.clipboard.writeText(inviteLink.value); actions.showToast("Đã sao chép link mời nhóm","success"); return; } catch { /* fallback */ }
     }
+    showInvite.value=true;
+    await nextTick();
     const input=inviteInput.value;
     if (!input) throw Error("Invite input unavailable");
     input.focus(); input.select(); input.setSelectionRange(0,input.value.length);
@@ -175,7 +177,7 @@ onMounted(()=>{void loadProducts();void loadGroup();ticker=window.setInterval(()
 function refreshVisible(){if(document.visibilityState==="visible"){void loadGroup(true);if(!realtime.value)startStream();}}
 watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
-watch(code,()=>{stopStream();group.value=null;quote.value=null;readyConfirm.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
+watch(code,()=>{stopStream();group.value=null;quote.value=null;readyConfirm.value=false;leaveConfirm.value=false;showMembers.value=false;showInvite.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
 onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);});
 onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>
@@ -206,6 +208,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           </div>
         </section>
         <div v-if="canEdit&&!group.isOwner" class="group-leave-row"><button class="purchase-text-link" :disabled="busy" @click="groupAction('leave')">Rời nhóm</button></div>
+        <section v-if="leaveConfirm&&canEdit" class="purchase-panel group-order-panel" role="group" aria-label="Xác nhận rời nhóm"><h2>Rời nhóm đặt hàng?</h2><p>Phần món của bạn sẽ bị xóa khỏi nhóm. Giỏ cá nhân không thay đổi.</p><div class="group-order-actions"><button class="purchase-btn purchase-btn-outline" :disabled="busy" @click="leaveConfirm=false">Ở lại nhóm</button><button class="purchase-btn purchase-btn-primary" :disabled="busy" @click="groupAction('leave')">Xác nhận rời nhóm</button></div></section>
         <section v-if="readyConfirm&&canEdit" class="purchase-panel group-order-panel" role="group" aria-label="Xác nhận chốt món"><p>Bạn có thể sửa món khi nhóm còn mở. Khi sửa, trạng thái sẽ trở về đang chọn. Chỉ chủ nhóm mới có quyền khóa nhóm.</p><div class="group-order-actions"><button class="purchase-btn purchase-btn-outline" :disabled="busy" @click="readyConfirm=false">Quay lại</button><button class="purchase-btn purchase-btn-primary" :disabled="busy" @click="closeGroup">Xác nhận chọn xong</button></div></section><button v-if="group.isMember&&isOpen" class="purchase-text-link group-invite-toggle" :aria-expanded="showInvite" @click="showInvite=!showInvite">{{showInvite?"Ẩn link mời":"Hiện link mời"}}</button><div v-show="showInvite" class="group-invite-link"><label for="group-invite-url">Link mời tham gia nhóm</label><input id="group-invite-url" ref="inviteInput" :value="inviteLink" readonly class="checkout-input" @focus="inviteInput?.select()"/></div>
         <section v-if="!group.isMember" class="purchase-panel group-order-join">
           <h2>{{ group.owner?.name || "Chủ nhóm" }} mời bạn tham gia</h2>
