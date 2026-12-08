@@ -223,3 +223,83 @@ function changeMode() {
     </div>
   </section>
 </template>
+
+<style scoped>
+#login-view.commerce-login {
+  display: flex;
+  align-items: center;
+  min-height: clamp(520px, 68vh, 760px);
+  padding: clamp(32px, 6vw, 80px) 0;
+  background: var(--commerce-canvas, var(--surface-canvas));
+}
+#login-view .login-grid {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 48px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  gap: clamp(32px, 6vw, 80px);
+  align-items: center;
+}
+#login-view .login-intro { max-width: 460px; }
+#login-view .login-intro h1 {
+  font-size: clamp(42px, 4.4vw, 64px);
+  margin: 16px 0 24px;
+}
+#login-view .login-intro h1 span,
+#login-view .login-benefits svg { color: var(--commerce-action); }
+#login-view .login-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: clamp(24px, 3vw, 36px);
+  border: 1px solid var(--commerce-line);
+  border-radius: 20px;
+  background: var(--commerce-paper);
+}
+#login-view .login-card h2 { font-size: 26px; line-height: 1.25; }
+#login-view .login-description { margin: 8px 0 24px; line-height: 1.6; }
+#login-view .commerce-auth-field {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+#login-view .login-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  margin-top: 8px;
+  border: 1px solid var(--commerce-field-line);
+  border-radius: 10px;
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  font-size: 16px;
+}
+#login-view .login-input:focus { border-color: var(--commerce-action); outline: 2px solid var(--commerce-focus); outline-offset: 1px; }
+#login-view .login-input:disabled { background: var(--commerce-disabled-bg); color: var(--commerce-disabled-ink); }
+#login-view .login-input-wrap { margin: 0 0 20px; }
+#login-view .login-input-wrap .login-input { margin: 0; padding-right: 52px; }
+#login-view .login-eye-btn { right: 4px; width: 44px; height: 44px; }
+#login-view .commerce-auth-submit { width: 100%; min-height: 48px; border-radius: 10px; font-size: 15px; }
+#login-view .register-callout-box { margin-top: 20px; padding: 10px; flex-wrap: wrap; }
+#login-view .register-callout-box button { min-height: 44px; }
+#login-view .commerce234-login-back { display: flex; justify-content: center; align-items: center; min-height: 44px; }
+@media (max-width: 900px) {
+  #login-view.commerce-login { min-height: 0; }
+  #login-view .login-grid { grid-template-columns: minmax(0, 1fr); max-width: 520px; gap: 28px; }
+  #login-view .login-intro { text-align: center; margin-inline: auto; }
+  #login-view .login-intro h1 { font-size: clamp(36px, 7vw, 48px); margin: 10px 0 14px; }
+  #login-view .login-intro > p { margin-inline: auto; }
+  #login-view .login-benefits { justify-content: center; }
+}
+@media (max-width: 480px) {
+  #login-view .login-grid { padding-inline: 16px; gap: 24px; }
+  #login-view .login-card { padding: 22px 18px; }
+  #login-view .login-card h2 { font-size: 23px; }
+  #login-view .login-benefits { gap: 8px 14px; }
+}
+</style>
