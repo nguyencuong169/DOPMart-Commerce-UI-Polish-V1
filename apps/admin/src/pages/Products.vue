@@ -1624,7 +1624,7 @@ watchEffect(() =>
                       width="72"
                       height="72"
                       :src="draft.imagePreviewUrl || getProductImageSrc(draft)"
-                      v-if="draft.imagePreviewUrl || getProductImageSrc(draft)"
+                      v-if="!clearImageRequested && (draft.imagePreviewUrl || getProductImageSrc(draft))"
                       :alt="draft.name"
                     />
                   </div>
