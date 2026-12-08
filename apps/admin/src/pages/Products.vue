@@ -222,9 +222,13 @@ function stockLabel(stock: number, active = true, target = 10): string {
   return "Đang bán";
 }
 
-function getProductImageSrc(p: { category: string; imagePath?: string | null }): string | undefined {
-  if (p.category === 'combo' || !p.imagePath) return undefined;
-  return adminImageUrl(p.imagePath);
+function getProductImageSrc(p: { id?: string; name?: string; category: string; imagePath?: string | null }): string | undefined {
+  if (p.category === 'combo') {
+    const combo = catalog.combos.find(c => c.id === p.id || c.name === p.name);
+    const component = combo?.itemsResolved?.find((item: any) => item.imagePath);
+    return component?.imagePath ? adminImageUrl(component.imagePath) : undefined;
+  }
+  return p.imagePath ? adminImageUrl(p.imagePath) : undefined;
 }
 
 async function save() {
