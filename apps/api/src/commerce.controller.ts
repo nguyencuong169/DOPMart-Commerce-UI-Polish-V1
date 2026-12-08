@@ -907,7 +907,7 @@ export class CommerceController {
       if(!group)throw new NotFoundException();
       if(group.ownerId!==customerId)throw new UnauthorizedException();
       if(group.status!=="LOCKED"||group.orderId||activeGroupCheckouts.has(id))throw new ConflictException("Group cannot be reopened");
-      await tx.groupOrderMember.updateMany({where:{groupOrderId:id},data:{readyAt:null}});
+      await tx.groupOrderMember.updateMany({where:{groupId:id},data:{readyAt:null}});
       await tx.groupOrder.update({where:{id},data:{status:"OPEN",closedAt:null,expiresAt:new Date(Math.max(group.expiresAt.getTime(),Date.now()+30*60000)),revision:{increment:1}}});
     });
     invalidateGroup(id);
