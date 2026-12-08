@@ -200,6 +200,8 @@
 
 /* All purchase routes share the same outer rail as the header and catalog. Inner grids retain their own proportions. */
 .storefront-layout .storefront-content :is(.purchase-page,#pdp-view,.group-order-page) > .container{box-sizing:border-box;width:100%;max-width:var(--commerce-content-max);max-inline-size:var(--commerce-content-max);padding-inline:var(--commerce-content-gutter);margin-inline:auto}
-.storefront-layout .storefront-content .purchase-page > .container > .page-header-surface{box-sizing:border-box;width:100%;min-width:0;background:var(--commerce-paper);border:1px solid var(--commerce-line);border-radius:var(--radius-card,12px);padding:clamp(14px,2vw,24px);margin:0 0 16px}
+.storefront-layout .storefront-content .purchase-page > .container > .page-header-surface,
+.storefront-layout .storefront-content .group-history-page > .page-header-surface{box-sizing:border-box;width:100%;min-width:0;background:var(--commerce-paper);border:1px solid var(--commerce-line);border-radius:var(--radius-card,12px);padding:clamp(14px,2vw,24px);margin:0 0 16px}
+.storefront-layout .storefront-content .group-history-page > .page-header-surface{margin:0}
 .storefront-layout .storefront-content .page-header-surface > .commerce218-page-heading{margin:0;padding:0;background:transparent;border:0;box-shadow:none}
 .storefront-layout .storefront-content .page-header-surface > .customer26-breadcrumb{margin:0 0 12px}
