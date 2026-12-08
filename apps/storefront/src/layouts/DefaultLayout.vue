@@ -168,7 +168,7 @@ onUnmounted(()=>{
   window.removeEventListener('scroll',updateScroll);
 });
 watch(()=>route.name,()=>{updateScroll();scheduleBottomControls();},{flush:'post'});
-watch([isHome,activeHeroTheme,activeGroup],refreshSurface,{flush:'post'});
+watch([isHome,activeHeroTheme,()=>!!activeGroup.value],refreshSurface,{flush:'post'});
 </script>
 <template>
 <div ref="layout" class="storefront-layout" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
@@ -204,11 +204,11 @@ watch([isHome,activeHeroTheme,activeGroup],refreshSurface,{flush:'post'});
 .group-shopping-bar{position:relative;background:var(--commerce-paper);color:var(--commerce-ink);border-bottom:1px solid var(--commerce-line)}
 .group-shopping-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:8px;min-width:0}
 .group-shopping-link{display:flex;align-items:center;gap:8px;min-width:0;color:var(--commerce-action);text-decoration:none}
-.group-shopping-link>svg{flex-shrink:0}.group-shopping-name{display:grid;min-width:0;gap:2px}.group-shopping-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.group-shopping-name small{font-size:12px;font-variant-numeric:tabular-nums;color:var(--commerce-muted)}
+.group-shopping-link:focus-visible{outline:2px solid var(--commerce-action);outline-offset:3px;border-radius:6px}.group-shopping-link>svg{flex-shrink:0}.group-shopping-name{display:grid;min-width:0;gap:2px}.group-shopping-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.group-shopping-name small{font-size:12px;font-variant-numeric:tabular-nums;color:var(--commerce-muted)}
 .group-shopping-switch{display:flex;flex-shrink:0;gap:3px;padding:3px;border:1px solid var(--commerce-line);border-radius:12px}
-.group-shopping-switch button{min-height:36px;padding:6px 12px;border:0;border-radius:9px;background:transparent;color:var(--commerce-ink);font-size:12px;font-weight:650;white-space:nowrap;transition:background-color .18s,color .18s}
+.group-shopping-switch button{min-height:36px;padding:6px 12px;border:0;border-radius:9px;background:transparent;color:var(--commerce-ink);font-size:12px;font-weight:650;white-space:nowrap;transition:background-color var(--motion-enter) var(--ease-out),color var(--motion-enter) var(--ease-out)}
 .group-shopping-switch button[aria-pressed=true]{background:var(--commerce-action);color:white}.group-shopping-switch button:disabled{opacity:.5}.group-shopping-switch button:focus-visible{outline:2px solid var(--commerce-action);outline-offset:2px}
-@media(max-width:480px){.group-shopping-inner{gap:6px;flex-wrap:wrap}.group-shopping-link{flex:1 1 100%}.group-shopping-switch{width:100%}.group-shopping-switch button{flex:1;min-height:44px}}
+@media(max-width:480px){.group-shopping-inner{gap:6px;flex-wrap:wrap}.group-shopping-link{flex:1 1 100%}.group-shopping-switch{width:100%}.group-shopping-switch button{flex:1;min-width:0;min-height:44px;padding-inline:6px}}
 .group-shopping-notice{margin-block:0;padding-bottom:8px;font-size:12px;color:var(--commerce-muted);line-height:1.4}
 .group-shopping-switch button[aria-pressed=true]:disabled{opacity:1;outline:1px dashed currentColor;outline-offset:-3px}
 @media(prefers-reduced-motion:reduce){.group-shopping-switch button{transition:none}}
