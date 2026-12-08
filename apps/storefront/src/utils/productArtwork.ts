@@ -86,10 +86,9 @@ function productImageUrl(path: string): string {
   return apiOrigin + (path.startsWith('/') ? path : '/' + path);
 }
 
-export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'artType' | 'imageData' | 'imagePath'> | null): string {
+export function getProductArtwork(product?: Pick<Product, 'name' | 'unit' | 'artType' | 'imagePath'> | null): string {
   if (!product) return NO_PRODUCT_ARTWORK;
   if (product.imagePath && product.imagePath.startsWith('/uploads/products/')) return productImageUrl(product.imagePath);
-  if (product.imageData && /^data:image\/(jpeg|png|webp);base64,/.test(product.imageData)) return product.imageData;
   const name = (product.name || '').toLowerCase();
   const unit = (product.unit || '').toLowerCase();
   // Legacy API fixtures reuse Coca-Cola and Choco Pie art codes for other brands.
