@@ -5,9 +5,11 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { RateLimiter } from './rate-limit';
 import { ProductImageStorage } from './product-image-storage';
 import { ProductImageStorage } from './product-image-storage';
+import { ProductImageStorage } from './product-image-storage';
 import { AppModule } from './app.module';
 async function bootstrap(){
  const app=await NestFactory.create<NestExpressApplication>(AppModule);
+ app.useStaticAssets(new ProductImageStorage().root,{prefix:'/uploads/products/'});
  app.useStaticAssets(new ProductImageStorage().root,{prefix:'/uploads/products/'});
  app.useStaticAssets(new ProductImageStorage().root,{prefix:'/uploads/products/'});
  app.useBodyParser('json',{limit:'512kb'});
