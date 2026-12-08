@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "VITE_API_MODE=mock vite --port 3000 --host 0.0.0.0",
+    "dev": "VITE_API_MODE=mock vite --host 0.0.0.0",
     "build": "VITE_API_MODE=mock vite build",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run"

@@ -47,12 +47,13 @@ const emit = defineEmits<{
 const router = useRouter();
 const route = useRoute();
 const searchInputRef = ref<HTMLInputElement | null>(null);
-const { isMobile, isAutoRail, isCollapsedManual, isDrawerOpen, openDrawer, closeDrawer, toggleSidebar } =
+const { isMobile, isSidebarRail, isDrawerOpen, openDrawer, closeDrawer, toggleSidebar } =
   useResponsiveShell();
 
 const confirmDialogOpen = ref(false);
 const logoutBusy = ref(false);
 const userMenuOpen = ref(false);
+const suppressRailHover = ref(false);
 
 useKeyboardShortcuts({
   onFocusSearch: () => searchInputRef.value?.focus(),
@@ -64,14 +65,9 @@ useKeyboardShortcuts({
 
 watch(
   () => route.path,
-  (newPath) => {
+  () => {
     closeDrawer();
-    const w = typeof window !== 'undefined' ? window.innerWidth : 0;
-    if (w > 860 && w < 1260) {
-      isCollapsedManual.value = true;
-    } else if (w >= 1260) {
-      isCollapsedManual.value = false;
-    }
+    userMenuOpen.value = false;
   }
 );
 
@@ -99,12 +95,18 @@ function navigateTo(to: string) {
   router.push(to);
 }
 
-function toggleSide() {
+function toggleSide(e?: MouseEvent) {
   if (isMobile.value) {
     if (isDrawerOpen.value) closeDrawer();
     else openDrawer();
+    return;
+  }
+  toggleSidebar();
+  if (isSidebarRail.value) {
+    suppressRailHover.value = true;
+    (e?.currentTarget as HTMLElement | null)?.blur?.();
   } else {
-    toggleSidebar();
+    suppressRailHover.value = false;
   }
 }
 
@@ -151,7 +153,7 @@ onUnmounted(() => {
   <div
     class="pos-shell"
     :class="{
-      'pos-shell--rail': !isMobile && (isAutoRail || isCollapsedManual),
+      'pos-shell--rail': !isMobile && isSidebarRail,
       'pos-shell--mobile': isMobile
     }"
   >
@@ -166,17 +168,19 @@ onUnmounted(() => {
     <aside
       class="pos-sidebar"
       :class="{
-        'pos-sidebar--rail': !isMobile && (isAutoRail || isCollapsedManual),
+        'pos-sidebar--rail': !isMobile && isSidebarRail,
+        'pos-sidebar--suppress-hover': !isMobile && isSidebarRail && suppressRailHover,
         'pos-sidebar--drawer-open': isMobile && isDrawerOpen
       }"
       aria-label="Điều hướng Admin DOP Mart"
+      @mouseleave="suppressRailHover = false"
     >
       <div class="pos-sidebar-head">
         <button
           type="button"
           class="pos-brand"
           aria-label="Đóng / mở menu trái"
-          :aria-expanded="isMobile ? isDrawerOpen : !(isAutoRail || isCollapsedManual)"
+          :aria-expanded="isMobile ? isDrawerOpen : !isSidebarRail"
           title="Đóng / mở menu"
           @click="toggleSide"
         >
@@ -185,6 +189,7 @@ onUnmounted(() => {
             <b>DOP Mart</b>
             <small class="mono">{{ terminalCode }}</small>
           </span>
+          <span v-if="!isMobile" class="pos-brand-toggle mono" aria-hidden="true">{{ isSidebarRail ? '»' : '«' }}</span>
         </button>
         <button
           v-if="isMobile"
@@ -453,28 +458,37 @@ onUnmounted(() => {
 .pos-sidebar--rail {
   width: var(--sidebar-rail-w);
 }
-.pos-sidebar--rail:hover,
-.pos-sidebar--rail:focus-within,
-.pos-sidebar--rail:focus-visible {
+.pos-sidebar--rail:not(.pos-sidebar--suppress-hover):hover,
+.pos-sidebar--rail:not(.pos-sidebar--suppress-hover):focus-within {
   position: fixed;
   left: 0;
   top: 0;
   width: var(--sidebar-w);
   box-shadow: 14px 0 36px rgba(0, 0, 0, 0.8);
 }
-.pos-sidebar--rail:not(:hover) .pos-brand-text,
-.pos-sidebar--rail:not(:hover) .nav-label,
-.pos-sidebar--rail:not(:hover) .nav-badge,
-.pos-sidebar--rail:not(:hover) .pos-side-foot,
-.pos-sidebar--rail:not(:hover) .pos-user-wrap,
-.pos-sidebar--rail:not(:hover) .pos-sidebar-user {
+.pos-sidebar--rail:not(:hover):not(:focus-within) .pos-brand-text,
+.pos-sidebar--rail:not(:hover):not(:focus-within) .pos-brand-toggle,
+.pos-sidebar--rail:not(:hover):not(:focus-within) .nav-label,
+.pos-sidebar--rail:not(:hover):not(:focus-within) .nav-badge,
+.pos-sidebar--rail:not(:hover):not(:focus-within) .pos-side-foot,
+.pos-sidebar--rail:not(:hover):not(:focus-within) .pos-user-wrap,
+.pos-sidebar--rail:not(:hover):not(:focus-within) .pos-sidebar-user,
+.pos-sidebar--rail.pos-sidebar--suppress-hover .pos-brand-text,
+.pos-sidebar--rail.pos-sidebar--suppress-hover .pos-brand-toggle,
+.pos-sidebar--rail.pos-sidebar--suppress-hover .nav-label,
+.pos-sidebar--rail.pos-sidebar--suppress-hover .nav-badge,
+.pos-sidebar--rail.pos-sidebar--suppress-hover .pos-side-foot,
+.pos-sidebar--rail.pos-sidebar--suppress-hover .pos-user-wrap,
+.pos-sidebar--rail.pos-sidebar--suppress-hover .pos-sidebar-user {
   display: none;
 }
-.pos-sidebar--rail:not(:hover) .pos-brand {
+.pos-sidebar--rail:not(:hover):not(:focus-within) .pos-brand,
+.pos-sidebar--rail.pos-sidebar--suppress-hover .pos-brand {
   justify-content: center;
   padding: 6px 0 14px;
 }
-.pos-sidebar--rail:not(:hover) .pos-nav-link {
+.pos-sidebar--rail:not(:hover):not(:focus-within) .pos-nav-link,
+.pos-sidebar--rail.pos-sidebar--suppress-hover .pos-nav-link {
   justify-content: center;
   padding: 10px 0;
 }
@@ -553,6 +567,21 @@ onUnmounted(() => {
   font-weight: 800;
   font-size: var(--fs-lg);
   flex-shrink: 0;
+}
+.pos-brand-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.pos-brand-toggle {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.pos-brand:hover .pos-brand-toggle {
+  color: var(--neon);
 }
 .pos-brand-text b {
   display: block;

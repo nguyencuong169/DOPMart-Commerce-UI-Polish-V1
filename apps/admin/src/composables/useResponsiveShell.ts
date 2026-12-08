@@ -1,23 +1,35 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 
+type LayoutBand = 'mobile' | 'compact' | 'wide';
+
+function getBand(width: number): LayoutBand {
+  if (width <= 860) return 'mobile';
+  if (width < 1260) return 'compact';
+  return 'wide';
+}
+
 export function useResponsiveShell() {
-  const isMobile = ref<boolean>(typeof window !== 'undefined' ? window.innerWidth <= 860 : false);
-  const isAutoRail = ref<boolean>(
-    typeof window !== 'undefined' ? window.innerWidth > 860 && window.innerWidth < 1260 : false
-  );
-  const isCollapsedManual = ref<boolean>(false);
+  const initialWidth = typeof window !== 'undefined' ? window.innerWidth : 1440;
+  let lastBand: LayoutBand = getBand(initialWidth);
+
+  const isMobile = ref<boolean>(lastBand === 'mobile');
+  const isSidebarRail = ref<boolean>(lastBand === 'compact');
   const isDrawerOpen = ref<boolean>(false);
 
   function syncLayout() {
     if (typeof window === 'undefined') return;
-    const w = window.innerWidth;
-    isMobile.value = w <= 860;
-    if (!isMobile.value) {
-      isDrawerOpen.value = false;
-      isAutoRail.value = !isCollapsedManual.value && w < 1260;
+    const nextBand = getBand(window.innerWidth);
+    isMobile.value = nextBand === 'mobile';
+
+    if (nextBand === 'mobile') {
+      isSidebarRail.value = false;
     } else {
-      isAutoRail.value = false;
+      isDrawerOpen.value = false;
+      if (nextBand !== lastBand) {
+        isSidebarRail.value = nextBand === 'compact';
+      }
     }
+    lastBand = nextBand;
   }
 
   function openDrawer() {
@@ -33,8 +45,7 @@ export function useResponsiveShell() {
       isDrawerOpen.value = !isDrawerOpen.value;
       return;
     }
-    isCollapsedManual.value = !isCollapsedManual.value;
-    syncLayout();
+    isSidebarRail.value = !isSidebarRail.value;
   }
 
   onMounted(() => {
@@ -48,11 +59,10 @@ export function useResponsiveShell() {
 
   return {
     isMobile,
-    isAutoRail,
-    isCollapsedManual,
+    isSidebarRail,
     isDrawerOpen,
     openDrawer,
     closeDrawer,
-    toggleSidebar
+    toggleSidebar,
   };
 }
