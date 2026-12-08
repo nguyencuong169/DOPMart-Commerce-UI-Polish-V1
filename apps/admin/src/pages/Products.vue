@@ -995,12 +995,13 @@ watchEffect(() =>
                 <div class="prod-cell">
                   <div class="prod-thumb">
                     <img
+                      v-if="getProductImageSrc(p)"
                       width="68"
                       height="68"
                       :src="getProductImageSrc(p)"
                       :alt="p.name"
                     />
-                    <span class="img-popup">
+                    <span v-if="getProductImageSrc(p)" class="img-popup">
                       <img
                         :src="getProductImageSrc(p)"
                         :alt="p.name"
@@ -1616,14 +1617,14 @@ watchEffect(() =>
                 </select>
               </div>
               <div class="pos-field full upload-field-bottom">
-                <label>Ảnh sản phẩm (Upload hoặc dùng ảnh nhận diện sẵn)</label>
+                <label>Ảnh sản phẩm (Tải ảnh lên từ thiết bị)</label>
                 <div class="upload-box">
                   <div class="upload-preview">
                     <img
                       width="72"
                       height="72"
                       :src="draft.imagePreviewUrl || getProductImageSrc(draft)"
-                      v-if="draft.imagePreviewUrl || draft.imagePath"
+                      v-if="draft.imagePreviewUrl || getProductImageSrc(draft)"
                       :alt="draft.name"
                     />
                   </div>
