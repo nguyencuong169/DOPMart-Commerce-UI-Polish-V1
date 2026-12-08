@@ -6,6 +6,9 @@ export interface ComboDefinition {
   comboPrice: number;
   isActive?: boolean;
   items?: { productId: string; qty: number }[];
+  // The API resolves current component product data (including imagePath).
+  // Prefer this snapshot over a possibly cached /products catalog record.
+  itemsResolved?: { productId: string; imagePath?: string | null; name?: string }[];
 }
 
 export interface ComboComponentLine { product: Product; quantity: number }
@@ -25,8 +28,20 @@ export function resolveComboComposition(products: readonly Product[], definition
     const items = product.comboItems ?? definition?.items ?? [];
     if (items.length < 2 || new Set(items.map(item=>item.productId)).size !== items.length ||
       items.some(item=>!Number.isSafeInteger(item.qty)||item.qty<=0)) continue;
-    const components = items.map(item=>({product:byId.get(item.productId),quantity:item.qty}));
-    if (components.every((line): line is ComboComponentLine => !!line.product && line.product.category !== 'combo')) {
+
+    const resolvedById = new Map((definition?.itemsResolved ?? []).map(item => [item.productId, item]));
+    const components = items.map(item => {
+      const catalogProduct = byId.get(item.productId);
+      const resolved = resolvedById.get(item.productId);
+      if (!catalogProduct || catalogProduct.category === 'combo') return { product: undefined, quantity: item.qty };
+      // /combos returns current imagePath values from each ComboItem.product.
+      // This prevents a stale catalog snapshot from dropping one member's artwork.
+      const currentProduct = resolved
+        ? { ...catalogProduct, imagePath: resolved.imagePath ?? null, name: resolved.name || catalogProduct.name }
+        : catalogProduct;
+      return { product: currentProduct, quantity: item.qty };
+    });
+    if (components.every((line): line is ComboComponentLine => !!line.product)) {
       result.set(product.id, components);
     }
   }

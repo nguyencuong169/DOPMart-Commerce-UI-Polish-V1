@@ -46,3 +46,20 @@ it('keeps current API image paths on combo component products',()=>{
  const resolved=resolveComboComposition([...rows,offer],[]);
  expect(resolved.get(offer.id)?.[0]?.product.imagePath).toBe(path);
 });
+
+it('uses both current image paths from resolved combo components when catalog cache is stale',()=>{
+ const first=items[0]!,second=items[1]!;
+ const staleProducts=PRODUCTS.map(p=>p.id===first.id?{...p,imagePath:null}:p.id===second.id?{...p,imagePath:null}:p);
+ const firstPath='/uploads/products/redbull/current.webp';
+ const secondPath='/uploads/products/coca/current.webp';
+ const offer={...sku,id:'combo:resolved-images',name:'Resolved image combo',comboItems:[{productId:first.id,qty:1},{productId:second.id,qty:1}]};
+ const resolved=resolveComboComposition([...staleProducts,offer],[{
+   id:'resolved-images',name:offer.name,comboPrice:offer.price,
+   items:[{productId:first.id,qty:1},{productId:second.id,qty:1}],
+   itemsResolved:[
+     {productId:first.id,name:first.name,imagePath:firstPath},
+     {productId:second.id,name:second.name,imagePath:secondPath},
+   ],
+ }]);
+ expect(resolved.get(offer.id)?.map(line=>line.product.imagePath)).toEqual([firstPath,secondPath]);
+});
