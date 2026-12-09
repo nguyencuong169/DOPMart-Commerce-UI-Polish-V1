@@ -1,6 +1,6 @@
 import { describe,it,expect } from 'vitest';
 import { purchasePlan,pairPlan } from '../src/utils/productPurchase';
-import { PRODUCTS } from '../src/data/mockData';
+import { PRODUCTS } from './fixtures/catalog';
 import type { CartItem } from '../src/types';
 const primary={...PRODUCTS[0],inventory:{quantity:5}};
 const other={...PRODUCTS[1],inventory:{quantity:3}};
