@@ -12,7 +12,7 @@ const sourceRoots = [
 const contractFiles = [
   'apps/api/prisma/schema.prisma',
   'apps/api/prisma/types.ts',
-  'apps/api/prisma/mockData.ts',
+  'apps/api/prisma/seedCatalog.ts',
   'apps/storefront/src/types/index.ts',
 ];
 
