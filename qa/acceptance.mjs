@@ -14,7 +14,8 @@ const category='qa-'+id, product='qa-product-'+id;
 await call('/admin/categories','POST',{id:category,name:'QA category'},staff);
 await call('/admin/products','POST',{id:product,name:'QA product',category,price:25000,active:true},staff);
 await call(`/admin/inventory/${product}/movements`,'POST',{delta:3,reason:'QA'},staff);
-const stock=async()=> (await call('/products/'+product)).inventory.quantity;
+const stock=async()=> (await call('/products/'+product)).inventory.availableQuantity;
+const physicalStock=async(id=product)=> (await call('/products/'+id)).inventory.quantity;
 assert.equal(await stock(),3);
 await call('/commerce/cart/'+product,'PUT',{quantity:2},token);
 const q=await call('/commerce/quote','POST',{},token);assert.equal(q.total,65000);
@@ -57,7 +58,7 @@ assert.equal(co.total,cq.total);
 assert.deepEqual(co.combos.map(({comboId,name,quantity,unitPrice})=>({comboId,name,quantity,unitPrice})),[{comboId:combo.id,name:combo.name,quantity:1,unitPrice:34999}]);
 assert.ok((await call('/admin/orders','GET',undefined,staff)).find(o=>o.id===co.id).combos.some(c=>c.comboId===combo.id));
 assert.ok((await call('/commerce/orders','GET',undefined,token)).find(o=>o.id===co.id).combos.some(c=>c.comboId===combo.id));assert.equal(await stock(),1);
-assert.equal((await call('/products/'+product2)).inventory.quantity,3);
+assert.equal((await call('/products/'+product2)).inventory.availableQuantity,3);
 assert.ok(co.items.every(i=>i.sourceComboId===combo.id));
 assert.equal(co.items.reduce((s,i)=>s+i.quantity*i.unitPrice,0),34999);
 assert.equal((await call('/commerce/checkout','POST',cb,token)).id,co.id);
@@ -242,7 +243,7 @@ const raceResponses=await Promise.all([
 ]);
 const raceResults=await Promise.all(raceResponses.map(async r=>({status:r.status,data:await r.json()})));
 assert.deepEqual(raceResults.map(r=>r.status).sort((a,b)=>a-b),[201,409],JSON.stringify(raceResults));
-assert.equal((await call('/products/'+raceProduct)).inventory.quantity,0);
+assert.equal((await call('/products/'+raceProduct)).inventory.availableQuantity,0);
 const raceOrders=[await call('/commerce/orders','GET',undefined,token),await call('/commerce/orders','GET',undefined,groupToken)].flat();
 assert.equal(raceOrders.filter(o=>o.checkoutKey?.includes(id+'-race-')).length,1);
 
@@ -267,12 +268,14 @@ assert.equal(lockedAfterRace.status,'LOCKED');
 await call('/commerce/group-orders/'+editRaceGroup.id+'/items/'+editRaceProduct,'PUT',{quantity:2},groupToken,409);
 console.log('PASS: concurrent group checkouts cannot oversell the final stock unit');
 console.log('PASS: member item update racing with owner lock returns a safe result');
-// A normal fulfillment lifecycle must not touch inventory after checkout.
+// Checkout reserves available stock; physical stock is deducted only after delivery.
 // Cancellation is no longer allowed once the order has entered shipping.
 const stockBeforeFulfillment=await stock();
 await call('/commerce/cart/'+product,'PUT',{quantity:1},token);
+const physicalBeforeFulfillment=await physicalStock();
 const fulfillmentOrder=await call('/commerce/checkout','POST',{...body,key:id+'-fulfillment'},token);
 assert.equal(await stock(),stockBeforeFulfillment-1);
+assert.equal(await physicalStock(),physicalBeforeFulfillment);
 await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'confirmed'},staff);
 assert.equal(await stock(),stockBeforeFulfillment-1);
 await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'shipping'},staff);
@@ -281,9 +284,10 @@ await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'cancelled'},sta
 assert.equal(await stock(),stockBeforeFulfillment-1);
 await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'completed'},staff);
 assert.equal(await stock(),stockBeforeFulfillment-1);
+assert.equal(await physicalStock(),physicalBeforeFulfillment-1);
 await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'cancelled'},staff,409);
 assert.equal(await stock(),stockBeforeFulfillment-1);
-console.log('PASS: fulfillment status transitions do not mutate stock and shipping orders cannot be cancelled');
+console.log('PASS: checkout reserves stock; only successful delivery reduces physical inventory');
 
 await call('/commerce/logout','POST',undefined,groupToken);
 await call('/commerce/logout','POST',undefined,token);await call('/commerce/profile','GET',undefined,token,401);
