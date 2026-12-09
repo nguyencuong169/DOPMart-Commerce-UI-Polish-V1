@@ -17,7 +17,6 @@ const links=[
   {to:'/products',label:'Sản phẩm',icon:LayoutGrid,active:()=>route.name==='pdp'||(route.name==='catalog'&&route.query.category!=='combo')},
   {to:'/products?category=combo',label:'Combo',icon:Boxes,active:()=>route.name==='catalog'&&route.query.category==='combo'},
   {to:'/deals',label:'Ưu đãi & Khuyến mãi',icon:Gift,active:()=>route.name==='deals'},
-  ...(remote?connected.value:auth.signedIn)?[{to:'/community',label:'Bảng rao vặt',icon:Info,active:()=>route.name==='community'||route.name==='community-detail'}]:[],
   {to:'/cart',label:'Giỏ hàng',icon:ShoppingCart,active:()=>route.name==='cart'||route.name==='checkout'},
   {to:'/account?tab=wishlist',label:'Yêu thích',icon:Heart,active:()=>route.name==='account'&&route.query.tab==='wishlist'},
   {to:'/orders',label:'Đơn hàng của tôi',icon:Package,active:()=>route.name==='orders'},
@@ -58,6 +57,7 @@ function openAbout(){setDrawerOpen(false);void actions.openStorefrontSection('ab
       <button ref="closeButton" type="button" aria-label="Đóng menu" class="modal-close" @click="setDrawerOpen(false)"><X :size="22" aria-hidden="true"/></button>
     </div>
     <nav class="commerce231-drawer-links" aria-label="Danh mục điều hướng">
+      <RouterLink v-if="remote?connected:auth.signedIn" to="/community" class="drawer-link" :aria-current="route.name==='community'||route.name==='community-detail'?'page':undefined" @click="setDrawerOpen(false)"><Info :size="20" aria-hidden="true"/><span>Bảng rao vặt</span><ChevronRight :size="16" aria-hidden="true"/></RouterLink>
       <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="drawer-link" :aria-current="link.active()?'page':undefined" @click="setDrawerOpen(false);if(link.to==='/'&&route.name==='storefront')actions.scrollToSection('top')">
         <component :is="link.icon" :size="20" aria-hidden="true"/><span>{{link.label}}</span><span v-if="link.to==='/cart'&&cartCount" class="commerce231-drawer-count">{{cartCount>99?'99+':cartCount}}</span><ChevronRight :size="16" aria-hidden="true"/>
       </RouterLink>
