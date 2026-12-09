@@ -50,7 +50,7 @@ export class CommunityController {
     const rows = await this.db.communityPost.findMany({
       where,
       include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } },
-      orderBy: sort === "expiring" ? { expiresAt: "asc" } : { createdAt: "desc" },
+      orderBy: sort === "expiring" ? [{ status: "asc" }, { expiresAt: "asc" }] : { createdAt: "desc" },
       take: 20,
       ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
     });
@@ -66,11 +66,12 @@ export class CommunityController {
   async saved(@Headers("authorization") h?: string) {
     const customerId = await this.customer(h), now = new Date();
     await this.db.communityPost.updateMany({ where: { status: "ACTIVE", expiresAt: { lte: now } }, data: { status: "EXPIRED" } });
-    return this.db.communitySavedPost.findMany({ where: { customerId }, include: { post: { include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } } } }, orderBy: { createdAt: "desc" } });
+    return this.db.communitySavedPost.findMany({ where: { customerId, post: { status: { not: "HIDDEN" } } }, include: { post: { include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } } } }, orderBy: { createdAt: "desc" } });
   }
   @Get("posts/:id")
   async detail(@Headers("authorization") h: string, @Param("id") id: string) {
     const customerId = await this.customer(h), post = await this.post(id);
+    if (post.status === "HIDDEN" && post.authorId !== customerId) throw new NotFoundException();
     const [author, comments, reaction, saved, counts, images] = await Promise.all([
       this.db.customer.findUnique({ where: { id: post.authorId }, select: { id: true, name: true } }),
       this.db.communityComment.findMany({ where: { postId: id }, include: { author: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" }, take: 100 }).then(rows => rows.map(row => ({ ...row, isMine: row.authorId === customerId }))),
