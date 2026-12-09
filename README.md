@@ -16,7 +16,7 @@ Guest cart persistence stores only the visitor's own selected items while unauth
 ## Local development (Windows)
 
 1. Install Node.js 22 and PostgreSQL 16, then ensure the PostgreSQL service is running on port 5432.
-2. Create a PostgreSQL role and database for DOPMart (see `docs/database-workflow.md`).
+2. Ensure the PostgreSQL Windows service is running and `psql` is available (the setup script searches the standard installation folder).
 3. Install dependencies: `npm ci`.
 4. Configure `apps/api/.env` with `DATABASE_URL`, `PG_ADMIN_USER` (normally `postgres`), optional `PG_ADMIN_PASSWORD` (leave blank to enter it when prompted), `JWT_SECRET` (at least 32 characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 5. Configure `apps/admin/.env.local` and `apps/storefront/.env.local` with `VITE_API_BASE_URL=http://localhost:3000/api`.
