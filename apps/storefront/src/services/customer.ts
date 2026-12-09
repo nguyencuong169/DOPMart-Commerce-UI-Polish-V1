@@ -20,6 +20,14 @@ export function restoreSession():Promise<boolean>{
 export type Quote={subtotal:number;shippingFee:number;discount:number;merchandiseDiscount:number;shippingDiscount:number;total:number};
 export type ServerCart={productId:string;quantity:number;product:Product & {active:boolean}}[];
 export type ServerOrder={id:string;checkoutKey?:string|null;createdAt:string;status:string;total:number;payment:string;recipient?:string;phone?:string;address?:string;subtotal?:number;shippingFee?:number;discount?:number;promotionCode?:string|null;promotionKind?:string|null;promotionValue?:number|null;merchandiseDiscount?:number;shippingDiscount?:number;combos?:{comboId:string;name:string;quantity:number;unitPrice:number}[];groupOrder?:{id:string;name:string}|null;items:{productId:string;quantity:number;unitPrice?:number;sourceComboId?:string|null}[]};
+
+export async function uploadCommunityImage(postId:string,file:File){
+ const form=new FormData();form.append('file',file);
+ const r=await fetch(base+'/community/posts/'+encodeURIComponent(postId)+'/images',{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:form});
+ if(!r.ok){if(r.status===401){token='';localStorage.removeItem(TOKEN_KEY);connected.value=false;}throw Error('API '+r.status);}
+ return r.json();
+}
+export function communityImageUrl(path:string){return base.replace(/\/api\/?$/,'')+'/'+path.replace(/^\//,'');}
 export async function request<T>(path:string,method='GET',body?:unknown):Promise<T>{const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){if(r.status===401){token='';localStorage.removeItem(TOKEN_KEY);connected.value=false;}throw Error('API '+r.status);}return r.json() as Promise<T>;}
 export async function login(email:string,password:string,name?:string){if(name)await request('/customer/register','POST',{email,password,name});const result=await request<{token:string}>('/customer/login','POST',{email,password});token=result.token;localStorage.setItem(TOKEN_KEY,result.token);connected.value=true;sessionReady.value=true;}
 export async function logout(){try{await request('/commerce/logout','POST');}finally{token='';localStorage.removeItem(TOKEN_KEY);connected.value=false;}}
