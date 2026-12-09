@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { request, uploadCommunityImage } from "../services/customer";
 import CommunityImage from "../components/community/CommunityImage.vue";
@@ -21,7 +21,7 @@ async function addImages(event:Event){
 }
 async function copyLink(){try{await navigator.clipboard.writeText(window.location.href);}catch{error.value="Không thể sao chép liên kết.";}}
 async function closePost(){if(!window.confirm("Đóng tin này? Người khác sẽ không thể bình luận hoặc thả cảm xúc."))return;try{await request("/community/posts/"+route.params.id+"/close","POST");await load();}catch{error.value="Không thể đóng tin này.";}}
-onMounted(load);
+watch(()=>route.params.id,()=>{post.value=null;error.value="";void load();},{immediate:true});
 </script>
 <template>
 <main class="community-page">
