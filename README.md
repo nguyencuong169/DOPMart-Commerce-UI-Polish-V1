@@ -1,3 +1,17 @@
+# DOP Mart — current production data policy
+
+The Admin and Storefront run against the real API only. There is no runtime mock mode, mock API adapter, mock catalog, demo login or sample account. Vite does not override API mode, and build scripts / CI do not enable mock mode.
+
+Product images are stored by the API under `uploads/products/`; the database stores the relative `imagePath`. Admin and Storefront resolve that path against `VITE_API_BASE_URL`. Storefront combo artwork is composed from the API images of its component products. Missing or failed images remain absent: no generated SVG artwork, Base64, stock image or placeholder-image fallback is used.
+
+Guest cart storage is only a temporary persistence mechanism for the visitor's own cart selections; it is not a mock product/order database. Unit-test fixtures are isolated under `apps/storefront/tests/fixtures`. The API catalog seed is used for disposable QA databases only and is not imported by runtime application code. Do not run seed commands against production.
+
+## Local API setup
+
+Set `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `apps/api/.env`. Configure `VITE_API_BASE_URL=http://localhost:3000/api` in the Admin and Storefront Vite environments. Run `npm install`, `npm run db:generate`, `npm run db:deploy`, `npm run admin:create -w @dopmart/api`, then start `npm run dev:api`, `npm run dev:admin` and `npm run dev:storefront`.
+
+---
+
 # DOP Mart V16
 
 Based on V15. Storefront unchanged; Admin Orders now reads backend and updates order status. Other admin screens retain V15 behavior.
