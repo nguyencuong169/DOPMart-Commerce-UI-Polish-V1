@@ -25,7 +25,6 @@ const db = new PrismaClient();
         sodium: '210mg',
         protein: '2.5g',
         category: 'combo',
-        artType: 'combo',
         badge: '-15%',
         desc: 'Combo tiết kiệm gồm 1 lon Red Bull 250ml và 1 lon Coca-Cola 330ml, giảm 15% so với mua lẻ.',
         price,
