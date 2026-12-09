@@ -35,10 +35,12 @@ async function publish(){
   saving.value=true;error.value="";
   try{
     const created=await request<{id:string}>("/community/posts","POST",{category:kind.value,title:title.value,body:body.value,expiryDays:expiry.value});
-    for(const file of images.value)await uploadCommunityImage(created.id,file);
-    title.value="";body.value="";images.value=[];composing.value=false;await load();
+    const selectedImages=[...images.value];
+    title.value="";body.value="";images.value=[];composing.value=false;
+    for(const file of selectedImages)await uploadCommunityImage(created.id,file);
+    await load();
   }catch{
-    error.value="Bài có thể đã được tạo nhưng ảnh chưa tải đủ. Hãy tải lại danh sách và kiểm tra trước khi đăng lại.";
+    error.value="Bài có thể đã được tạo nhưng một số ảnh chưa tải lên. Không cần đăng lại; mở tin trong “Tin của tôi” để thêm ảnh còn thiếu.";
     await load();
   }finally{saving.value=false;}
 }
