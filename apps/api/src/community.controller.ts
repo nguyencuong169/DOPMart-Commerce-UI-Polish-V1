@@ -102,7 +102,7 @@ export class CommunityController {
     await this.db.communityPost.updateMany({ where: { status: "ACTIVE", expiresAt: { lte: now } }, data: { status: "EXPIRED" } });
     const statuses = status === "ALL" ? ["ACTIVE", "CLOSED", "EXPIRED"] : [status];
     return this.db.communitySavedPost.findMany({
-      where: { customerId, post: { status: { in: statuses }, ...(status === "ACTIVE" ? { expiresAt: { gt: now } } : {}), ...(category ? { category } : {}) } },
+      where: { customerId, post: { is: { status: { in: statuses }, ...(status === "ACTIVE" ? { expiresAt: { gt: now } } : {}), ...(category ? { category } : {}) } } },
       include: { post: { include: { author: { select: { id: true, name: true } }, images: { select: { id: true, sortOrder: true, createdAt: true }, orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } } } },
       orderBy: sort === "expiring" ? [{ post: { status: "asc" } }, { post: { expiresAt: "asc" } }, { post: { id: "asc" } }] : [{ post: { createdAt: "desc" } }, { post: { id: "desc" } }],
       take: 20,
