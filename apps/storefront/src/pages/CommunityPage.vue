@@ -14,31 +14,16 @@ async function load(append=false){
   try{
     const endpoint=scope.value==="mine"?"/community/mine":scope.value==="saved"?"/community/saved":"/community/posts";
     const params=new URLSearchParams();
-    if(scope.value==="all"){
-      if(category.value)params.set("category",category.value);
-      if(status.value!=="ALL")params.set("status",status.value);
-      if(sort.value!=="recent")params.set("sort",sort.value);
-      if(append && cursor.value)params.set("cursor",cursor.value);
-    }
+    if(category.value)params.set("category",category.value);
+    if(status.value!=="ALL")params.set("status",status.value);
+    if(sort.value!=="recent")params.set("sort",sort.value);
+    if(append && cursor.value)params.set("cursor",cursor.value);
     const query=params.toString();
     const rows=await request<any[]>(endpoint+(query?"?"+query:""));
     let normalized:Post[]=scope.value==="saved"?rows.map(row=>row.post).filter(Boolean):rows;
-    if(scope.value!=="all"){
-      if(category.value)normalized=normalized.filter(post=>post.category===category.value);
-      if(status.value!=="ALL")normalized=normalized.filter(post=>post.status===status.value);
-      normalized.sort((a,b)=>{
-        if(sort.value==="expiring"){
-          const rank:Record<string,number>={ACTIVE:0,CLOSED:1,EXPIRED:2};
-          return (rank[a.status]??9)-(rank[b.status]??9) || new Date(a.expiresAt).getTime()-new Date(b.expiresAt).getTime();
-        }
-        return new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime();
-      });
-    }
-    if(scope.value==="all"){
-      posts.value=append?[...posts.value,...normalized]:normalized;
-      cursor.value=normalized.at(-1)?.id||null;
-      hasMore.value=normalized.length===20;
-    }else{posts.value=normalized;hasMore.value=false;}
+    posts.value=append?[...posts.value,...normalized]:normalized;
+    cursor.value=normalized.at(-1)?.id||null;
+    hasMore.value=normalized.length===20;
   }catch{error.value="Không thể tải bảng rao vặt. Vui lòng thử lại.";}
   finally{loading.value=false;}
 }
