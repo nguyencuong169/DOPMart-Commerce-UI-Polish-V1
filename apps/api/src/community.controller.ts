@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Headers, NotFoundException, Param, Post, Query, TooManyRequestsException, UnauthorizedException, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Headers, NotFoundException, Param, Post, Query, Res, TooManyRequestsException, UnauthorizedException, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
 import { digest } from "./security";
 import { FileInterceptor } from "@nestjs/platform-express";
@@ -58,7 +58,7 @@ export class CommunityController {
     const where = { status: { in: statuses }, ...(status === "ACTIVE" ? { expiresAt: { gt: now } } : {}), ...(category ? { category } : {}) };
     const rows = await this.db.communityPost.findMany({
       where,
-      include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } },
+      include: { author: { select: { id: true, name: true } }, images: { select: { id: true, sortOrder: true, createdAt: true }, orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } },
       orderBy: sort === "expiring" ? [{ status: "asc" }, { expiresAt: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }],
       take: 20,
       ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
@@ -69,13 +69,13 @@ export class CommunityController {
   async mine(@Headers("authorization") h?: string) {
     const customerId = await this.customer(h), now = new Date();
     await this.db.communityPost.updateMany({ where: { authorId: customerId, status: "ACTIVE", expiresAt: { lte: now } }, data: { status: "EXPIRED" } });
-    return this.db.communityPost.findMany({ where: { authorId: customerId }, include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } }, orderBy: { createdAt: "desc" }, take: 100 });
+    return this.db.communityPost.findMany({ where: { authorId: customerId }, include: { author: { select: { id: true, name: true } }, images: { select: { id: true, sortOrder: true, createdAt: true }, orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } }, orderBy: { createdAt: "desc" }, take: 100 });
   }
   @Get("saved")
   async saved(@Headers("authorization") h?: string) {
     const customerId = await this.customer(h), now = new Date();
     await this.db.communityPost.updateMany({ where: { status: "ACTIVE", expiresAt: { lte: now } }, data: { status: "EXPIRED" } });
-    return this.db.communitySavedPost.findMany({ where: { customerId, post: { status: { not: "HIDDEN" } } }, include: { post: { include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } } } }, orderBy: { createdAt: "desc" } });
+    return this.db.communitySavedPost.findMany({ where: { customerId, post: { status: { not: "HIDDEN" } } }, include: { post: { include: { author: { select: { id: true, name: true } }, images: { select: { id: true, sortOrder: true, createdAt: true }, orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } } } }, orderBy: { createdAt: "desc" } });
   }
   @Get("posts/:id")
   async detail(@Headers("authorization") h: string, @Param("id") id: string) {
@@ -87,10 +87,24 @@ export class CommunityController {
       this.db.communityReaction.findUnique({ where: { postId_customerId: { postId: id, customerId } } }),
       this.db.communitySavedPost.findUnique({ where: { postId_customerId: { postId: id, customerId } } }),
       this.db.communityReaction.groupBy({ by: ["type"], where: { postId: id }, _count: { _all: true } }),
-      this.db.communityPostImage.findMany({ where: { postId: id }, orderBy: { sortOrder: "asc" } }),
+      this.db.communityPostImage.findMany({ where: { postId: id }, select: { id: true, sortOrder: true, createdAt: true }, orderBy: { sortOrder: "asc" } }),
     ]);
     return { ...post, author, comments, images, myReaction: reaction?.type ?? null, saved: !!saved, isOwner: post.authorId === customerId, reactions: counts };
   }
+  @Get("images/:id")
+  async image(@Headers("authorization") h: string, @Param("id") id: string, @Res() response: any) {
+    const customerId = await this.customer(h);
+    const image = await this.db.communityPostImage.findUnique({ where: { id }, include: { post: { select: { authorId: true, status: true } } } });
+    if (!image || (image.post.status === "HIDDEN" && image.post.authorId !== customerId)) throw new NotFoundException();
+    const asset = await this.imageStorage.read(image.imagePath);
+    if (!asset) throw new NotFoundException();
+    const contentType = asset.extension === "jpg" ? "image/jpeg" : asset.extension === "png" ? "image/png" : "image/webp";
+    response.setHeader("Content-Type", contentType);
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Cache-Control", "private, no-store");
+    return response.send(asset.buffer);
+  }
+
   @Post("posts")
   async create(@Headers("authorization") h: string, @Body() b: any) {
     const authorId = await this.customer(h);
@@ -117,7 +131,7 @@ export class CommunityController {
         if (current.status !== "ACTIVE" || current.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
         const count = await tx.communityPostImage.count({ where: { postId: id } });
         if (count >= 4) throw new BadRequestException("A post can contain at most 4 images");
-        return tx.communityPostImage.create({ data: { postId: id, imagePath, sortOrder: count } });
+        return tx.communityPostImage.create({ data: { postId: id, imagePath, sortOrder: count }, select: { id: true, sortOrder: true, createdAt: true } });
       }, { isolationLevel: "Serializable" });
     } catch (error) {
       await this.imageStorage.remove(imagePath).catch(() => {});
