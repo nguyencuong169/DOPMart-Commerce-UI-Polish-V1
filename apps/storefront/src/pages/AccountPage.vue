@@ -934,15 +934,14 @@ onMounted(() => {
               <MapPin :size="23" />
               <div>
                 <div class="customer26-address-title">
-                  <strong>{{ a.label }}</strong
->
+                  <strong>{{ a.label }}</strong>
                 </div>
                 <p v-if="a.recipient || a.phone">
                   {{ [a.recipient, a.phone].filter(Boolean).join(" · ") }}
                 </p>
                 <p>{{ a.detail }}</p>
                 <div class="customer26-address-actions">
-<button
+                  <button
                     class="purchase-text-link"
                     :disabled="busy"
                     @click="openAddress(a)"
