@@ -69,7 +69,7 @@ const favorite = computed(
 const plan = computed(() => purchasePlan(p.value, commerce.cart, qty.value));
 const inCart = computed(() => plan.value.inCart);
 const maxQty = computed(() => plan.value.maxAdd);
-const soldOut = computed(() => p.value?.inventory?.quantity === 0);
+const soldOut = computed(() => !!p.value && stockLimit(p.value) === 0);
 const busy = computed(() => pending.value || customer.busy.value);
 const discount = computed(() =>
   p.value ? discountPercent(p.value.price, p.value.oldPrice) : 0,
