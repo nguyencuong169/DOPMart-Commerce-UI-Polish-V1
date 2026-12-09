@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {calculateCartTotals,catalogBasketSummary} from '../src/utils/cartTotals';
-import {PRODUCTS} from '../src/data/mockData';
+import {PRODUCTS} from './fixtures/catalog';
 const p=PRODUCTS[0]; const item={id:p.id,qty:2,checked:true,stock:45};
 describe('cart totals',()=>{
  it('caps quantity at stock',()=>expect(calculateCartTotals([{...item,qty:100}],PRODUCTS,null).enriched[0].qty).toBe(45));
