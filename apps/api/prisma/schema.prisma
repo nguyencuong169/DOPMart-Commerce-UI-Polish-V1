@@ -107,6 +107,7 @@ model Order {
   @@index([customerId, createdAt])
   @@index([status, createdAt])
   @@index([createdAt])
+  @@index([promotionCode, status])
 }
 model OrderItem {
   id String @id @default(cuid())
