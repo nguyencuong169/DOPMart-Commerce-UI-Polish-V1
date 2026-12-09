@@ -140,7 +140,7 @@ Before marking work complete:
 
 
 ## Inventory and order KPI integrity
-- Cancelling an order restores stock at each order line's `unitCostAtSale`; recompute the product weighted-average cost from current stock plus returned quantities when both costs are known. If any returned line cost is unknown, or current non-empty stock already has unknown cost, keep `costKnown=false`. Aggregate returns per SKU into one audited stock movement.
+- Checkout reserves available stock by increasing `Inventory.reservedQuantity`; it does not reduce physical `Inventory.quantity`. Cancelling a pending/confirmed order releases its reservation without changing physical stock or weighted-average cost. Only the transition to `completed` (successfully delivered) decrements physical quantity and reserved quantity together, with one negative `StockMovement` per SKU. Aggregate component quantities per SKU.
 - Weighted-average inventory cost must use exact integer arithmetic for quantity × unit-cost products; JavaScript floating-point multiplication can lose precision near the database `Int` limits. Round the positive weighted average to the nearest VND using half-up rounding.
 - Dashboard low-stock counts, replenishment lists, progress meters, and target quantities must use each product's persisted `target` (with the store's existing fallback), never a global hard-coded threshold.
 - Order-list monetary totals must exclude cancelled orders and must not display fabricated growth rates or payment-channel splits when those metrics are not persisted and calculated from source data.
@@ -154,13 +154,13 @@ Before marking work complete:
 ### Seed inventory and ledger consistency
 - The repeatable API seed must create opening inventory and its opening StockMovement only when an Inventory row is first created. Re-running seed must never overwrite live/test stock balances while retaining historical orders and movements.
 - Any retained one-off product/inventory setup script must create the product, opening Inventory row and matching positive StockMovement in one transaction; no direct inventory write may bypass the ledger.
-- Seed orders that deduct stock must validate every line before creating the order, then update balances and create matching StockMovement rows in the same transaction. Insufficient stock must abort the seed transaction rather than leave an order without its stock deduction.
+- Seed orders must validate available stock (`quantity - reservedQuantity`) before creation. Completed fixtures decrement physical quantity and write matching StockMovement rows; pending/confirmed/shipping fixtures increase reservedQuantity only. Insufficient stock must abort the seed transaction.
 
-- Order fulfillment acceptance coverage must verify that checkout deducts stock once, transitions through confirmed/shipping/completed do not mutate stock, and cancellation attempts from shipping/completed are rejected without restoring stock.
+- Order fulfillment acceptance coverage must verify that checkout reserves stock without reducing physical quantity, cancellation releases reservations, transitions through confirmed/shipping leave physical quantity unchanged, and only `completed` decrements physical quantity exactly once. Cancellation from shipping/completed remains rejected.
 
 ### Managed combo stock and validation invariants
-- Managed combos are offers over physical product SKUs, never independent inventory balances. Checkout and group checkout must aggregate component demand across standalone items and every selected combo before any stock deduction.
-- A combo order stores component OrderItems and an OrderCombo snapshot. Cancellation restores the stored component quantities and combo sold quota exactly once, independent of later combo edits.
+- Managed combos are offers over physical product SKUs, never independent inventory balances. Checkout and group checkout must aggregate component demand across standalone items and every selected combo before reserving available stock. Physical quantity is deducted only when delivery succeeds.
+- A combo order stores component OrderItems and an OrderCombo snapshot. Cancellation releases its reserved component quantities and combo quota exactly once, independent of later combo edits; successful delivery deducts the stored component quantities from physical inventory.
 - Legacy `/combos` and admin `/admin/combos` write endpoints must enforce equivalent validation for status, discount, dates, names, and item composition; partial date updates must preserve a valid effective date range.
 
 ### Voucher and order financial snapshots
