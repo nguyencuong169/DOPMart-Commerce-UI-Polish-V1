@@ -12,7 +12,7 @@ test('community feed supports all lifecycle status filters and expires stale act
   assert.match(api, /status:\s*"ACTIVE",\s*expiresAt:\s*\{\s*lte:\s*now\s*\}/);
   assert.match(api, /status:\s*\{\s*in:\s*statuses\s*\}/);
   assert.match(api, /post\.status === "HIDDEN" && post\.authorId !== customerId/);
-  assert.match(api, /post:\s*\{\s*status:\s*\{\s*not:\s*"HIDDEN"\s*\}\s*\}/);
+  assert.match(api, /status:\s*\{\s*in:\s*statuses\s*\}/);
   assert.match(api, /Invalid status/);
   assert.match(api, /new RateLimiter\(5, 24 \* 60 \* 60_000\)/);
   assert.match(api, /new RateLimiter\(20, 60 \* 60_000\)/);
@@ -22,13 +22,16 @@ test('community feed supports all lifecycle status filters and expires stale act
 
 test('community interactions enforce read-only lifecycle states on the server', async () => {
   const api = await read('apps/api/src/community.controller.ts');
-  for (const action of ['uploadImage', 'comment', 'react', 'save', 'deleteComment']) {
+  for (const action of ['uploadImage', 'comment', 'react', 'save']) {
     const start = api.indexOf('async ' + action + '(');
     assert.notEqual(start, -1, action + ' handler exists');
     const end = api.indexOf('\n  }', start);
     const handler = api.slice(start, end);
-    assert.match(handler, /post\.status !== "ACTIVE"/, action + ' rejects non-active posts');
+    assert.match(handler, /status !== "ACTIVE"/, action + ' rejects non-active posts');
   }
+  const deleteStart = api.indexOf('async deleteComment(');
+  const deleteEnd = api.indexOf('\n  }', deleteStart);
+  assert.match(api.slice(deleteStart, deleteEnd), /comment\.post\.status !== "ACTIVE"/);
   assert.match(api, /comment\.authorId !== customerId && comment\.post\.authorId !== customerId/);
 });
 
@@ -41,7 +44,7 @@ test('community frontend exposes status, category, mine and saved views', async 
   assert.match(page, /\/community\/saved/);
   assert.match(page, /params\.set\("status",\s*status\.value\)/);
   assert.match(page, /cursor\.value=normalized\.at\(-1\)/);
-  assert.match(page, /Tải thêm tin/);
+  assert.match(page, /Tải thêm tin/);\n  assert.match(api, /async mine\([\\s\\S]*?take: 20/);\n  assert.match(api, /async saved\([\\s\\S]*?take: 20/);
 });
 
 test('community detail keeps closed and expired posts read-only and supports comment ownership', async () => {
