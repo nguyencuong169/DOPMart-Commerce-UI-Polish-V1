@@ -25,6 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
       - name: Storefront color guard self-tests
         run: npm run lint:colors -- --self-test
       - name: Storefront color token regression check
@@ -34,10 +35,18 @@ jobs:
           BASE="$COLOR_BASE"
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE=$(git rev-parse HEAD^); fi
           npm run lint:colors -- "$BASE" HEAD
-      - run: npm install
-      - run: npm run db:generate
-      - run: npm exec -w @dopmart/api -- prisma migrate deploy
-      - run: npm run db:seed
+      - name: Install dependencies
+        run: npm ci
+      - name: Validate Prisma schema
+        run: npm run db:validate
+      - name: Generate Prisma Client
+        run: npm run db:generate
+      - name: Apply committed migrations to disposable database
+        run: npm run db:deploy
+      - name: Verify migration status
+        run: npm run db:status
+      - name: Seed disposable QA data
+        run: npm run db:seed
       - run: npm run typecheck
       - run: npm run test
       - name: Build applications

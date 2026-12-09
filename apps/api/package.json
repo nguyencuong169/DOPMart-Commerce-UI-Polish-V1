@@ -9,9 +9,11 @@
     "typecheck": "tsc --noEmit",
     "db:validate": "prisma validate",
     "db:generate": "prisma generate",
+    "db:status": "prisma migrate status",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
+    "db:accounts": "tsx prisma/create-test-accounts.ts",
     "admin:create": "tsx prisma/create-admin.ts",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "accounts:test:create": "tsx prisma/create-test-accounts.ts"

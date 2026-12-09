@@ -37,22 +37,26 @@ jobs:
           mkdir -p qa-logs
           set -o pipefail
           npm ci 2>&1 | tee qa-logs/install.log
-      - name: Prisma validate
-        working-directory: apps/api
+      - name: Prisma schema validation
         run: |
           mkdir -p qa-logs
           set -o pipefail
-          npx prisma validate 2>&1 | tee qa-logs/prisma-validate.log
-      - name: Prisma generate
+          npm run db:validate 2>&1 | tee qa-logs/prisma-validate.log
+      - name: Prisma Client generation
         run: |
           mkdir -p qa-logs
           set -o pipefail
           npm run db:generate 2>&1 | tee qa-logs/prisma-generate.log
-      - name: Apply migrations to disposable database
+      - name: Apply committed migrations to disposable database
         run: |
           mkdir -p qa-logs
           set -o pipefail
           npm run db:deploy 2>&1 | tee qa-logs/migration.log
+      - name: Verify migration status
+        run: |
+          mkdir -p qa-logs
+          set -o pipefail
+          npm run db:status 2>&1 | tee qa-logs/migration-status.log
       - name: Workspace typecheck
         run: |
           mkdir -p qa-logs
@@ -73,7 +77,6 @@ jobs:
           mkdir -p qa-logs
           set -o pipefail
           npm run lint:colors -- "$(git merge-base origin/master HEAD)" HEAD 2>&1 | tee qa-logs/colors.log
-
       - name: Upload diagnostic logs
         if: always()
         uses: actions/upload-artifact@v4

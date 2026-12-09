@@ -42,7 +42,6 @@ const db = new PrismaClient();
         productId: newProduct.id,
         delta: 100,
         reason: 'Tồn kho ban đầu khi tạo sản phẩm bằng script',
-        staffId: 'SYSTEM',
       },
     });
     console.log('CREATED', JSON.stringify({

@@ -1,6 +1,14 @@
 import { PrismaClient } from '@prisma/client';
 import { CATEGORIES, PRODUCTS } from './seedCatalog';
 
+// Seed writes fixture customers, orders, inventory and stock movements.
+// Require an explicit opt-in so it cannot be run accidentally against a live DB.
+if (process.env.QA_DISPOSABLE_DB !== 'yes') {
+  throw new Error(
+    'Refusing to seed: set QA_DISPOSABLE_DB=yes only for a disposable QA database.',
+  );
+}
+
 const db = new PrismaClient();
 
 // Inventory quantities: low/out/normal scenarios
@@ -59,7 +67,7 @@ const TEST_CUSTOMERS = [
 
 async function seed() {
   console.log('🌱 Starting comprehensive seed...');
-  
+
   await db.$transaction(async tx => {
     // 1. Categories
     console.log('  → Categories');
@@ -85,7 +93,6 @@ async function seed() {
               productId: p.id,
               delta: qty,
               reason: "Tồn kho ban đầu từ seed dữ liệu kiểm thử",
-              staffId: "SYSTEM",
             },
           });
         }
@@ -108,7 +115,6 @@ async function seed() {
     console.log('  → QA orders');
     const now = new Date();
 
-    // Helper to compute createdAt from dayOffset/hour
     function orderDate(dayOffset: number, hour: number): Date {
       const d = new Date(now);
       d.setDate(d.getDate() - dayOffset);
@@ -116,17 +122,13 @@ async function seed() {
       return d;
     }
 
-    // Collect all orders to process
-    const allOrders = TEST_ORDERS;
-
-    for (const o of allOrders) {
+    for (const o of TEST_ORDERS) {
       const custIdx = (o.dayOffset + o.hour) % TEST_CUSTOMERS.length;
       const testCust = TEST_CUSTOMERS[custIdx];
       const cust = await tx.customer.findUnique({ where: { email: testCust.email } });
       if (!cust) continue;
       const customerId = cust.id;
 
-      // Build items with real prices
       const items = [];
       for (const item of o.items) {
         const prod = await tx.product.findUnique({ where: { id: item.productId } });
@@ -139,11 +141,9 @@ async function seed() {
       const shippingFee = 15000;
       const total = subtotal + shippingFee;
 
-      // Skip if order already exists
       const exists = await tx.order.findUnique({ where: { customerId_checkoutKey: { customerId, checkoutKey: o.key } } });
       if (exists) continue;
 
-      // Completed seed orders consume physical stock; open orders reserve it.
       if (o.status !== 'cancelled') {
         for (const item of items) {
           const inv = await tx.inventory.findUnique({ where: { productId: item.productId } });
@@ -154,7 +154,6 @@ async function seed() {
         }
       }
 
-      // Create order only after every line can be deducted atomically.
       const createdOrder = await tx.order.create({
         data: {
           customerId,
@@ -171,7 +170,6 @@ async function seed() {
         },
       });
 
-      // Reserve open orders. Only completed (delivered) fixtures reduce physical stock.
       if (o.status !== 'cancelled') {
         for (const item of items) {
           const current = await tx.inventory.findUnique({ where: { productId: item.productId } });
@@ -185,7 +183,7 @@ async function seed() {
           });
           if (changed.count !== 1) throw new Error(`Seed inventory changed for ${item.productId}`);
           if (delivered) await tx.stockMovement.create({
-            data: { productId: item.productId, delta: -item.quantity, reason: `ORDER_DELIVERED:${createdOrder.id}`, staffId: 'SYSTEM' },
+            data: { productId: item.productId, delta: -item.quantity, reason: `ORDER_DELIVERED:${createdOrder.id}` },
           });
         }
       }
@@ -207,7 +205,6 @@ async function seed() {
     }
   });
 
-  // Summary
   const counts = {
     products: await db.product.count(),
     inventory: await db.inventory.count(),
