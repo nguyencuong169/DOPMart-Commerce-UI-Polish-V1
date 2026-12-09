@@ -5,15 +5,24 @@ SET client_encoding TO 'UTF8';
 -- Inserts canonical taxonomy and six demo accounts. Safe to re-run: existing rows are not overwritten.
 -- Passwords use the API's scrypt format (salt:hex-digest); change demo passwords after first login.
 
-INSERT INTO "Category" ("id","name","sortOrder") VALUES
-('drinks','Đồ uống',1),
-('snacks','Snack',2),
-('noodles','Mì & Ăn liền',3),
-('candy','Bánh kẹo',4),
-('dry','Đồ khô',5),
-('combo','Combo',6),
-('sale','Ưu đãi',7)
+INSERT INTO "Category" ("id","name","sortOrder","icon") VALUES
+('drinks','Đồ uống',1,'/uploads/catalogs/drinks.webp'),
+('snacks','Snack',2,'/uploads/catalogs/snacks.webp'),
+('noodles','Mì & Ăn liền',3,'/uploads/catalogs/noodles.webp'),
+('candy','Kẹo & Gum',4,'/uploads/catalogs/candy.webp'),
+('dry','Đồ khô',5,''),
+('bakery','Bánh',6,'/uploads/catalogs/bakery.webp'),
+('combo','Combo',7,''),
+('sale','Ưu đãi',8,'')
 ON CONFLICT ("id") DO NOTHING;
+
+-- Keep existing databases in sync too: ON CONFLICT DO NOTHING above intentionally
+-- protects category names/order, while artwork paths are safe to refresh on every DML run.
+UPDATE "Category" SET "icon"='/uploads/catalogs/drinks.webp' WHERE "id"='drinks';
+UPDATE "Category" SET "icon"='/uploads/catalogs/snacks.webp' WHERE "id"='snacks';
+UPDATE "Category" SET "icon"='/uploads/catalogs/noodles.webp' WHERE "id"='noodles';
+UPDATE "Category" SET "name"='Kẹo & Gum', "icon"='/uploads/catalogs/candy.webp' WHERE "id"='candy';
+UPDATE "Category" SET "name"='Bánh', "icon"='/uploads/catalogs/bakery.webp', "sortOrder"=6 WHERE "id"='bakery';
 
 INSERT INTO "Staff" ("id","email","name","role","passwordHash","active") VALUES
 ('seed-staff-1','tu.anh.admin@dopmart.vn','Tú Anh','SUPER_ADMIN','ed31f1a06947bec7548e090d697e8557:d5f19ff96f2e0e7e8ff78463e0f6d8e75c2fd1c97efc08594c1a05b176cc1528bde70dd200a3ce5f65fcd7a4c13bece9a3ed4f6a7322bf49351aa3d3bc27de95',true),
