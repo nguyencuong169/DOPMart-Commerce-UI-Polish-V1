@@ -78,8 +78,8 @@ function sheetXml(rows: unknown[][], validation = false) {
 export function downloadProductImportTemplate(categories: TemplateCategory[]) {
   const activeCategories = categories.filter((category) => category.id && category.name);
   const inputRows: unknown[][] = [
-    ["SKU", "Tên sản phẩm", "Danh mục", "Giá bán (VND)", "Giá vốn ban đầu (VND)", "Đơn vị", "Thương hiệu", "Xuất xứ", "Mô tả", "Định mức tồn", "Ghi chú"],
-    ["__EXAMPLE__", "Nước suối 500ml", activeCategories[0]?.name ?? "", 7000, 4500, "Chai 500ml", "Thương hiệu mẫu", "Việt Nam", "Mô tả ngắn về sản phẩm", 10, "DÒNG MẪU - XÓA TRƯỚC KHI IMPORT"],
+    ["SKU", "Tên sản phẩm", "Danh mục", "Giá bán (VND)", "Giá vốn ban đầu (VND)", "Đơn vị", "Thương hiệu", "Xuất xứ", "Mô tả", "Định mức tồn", "Số lượng tồn", "Ghi chú"],
+    ["__EXAMPLE__", "Nước suối 500ml", activeCategories[0]?.name ?? "", 7000, 4500, "Chai 500ml", "Thương hiệu mẫu", "Việt Nam", "Mô tả ngắn về sản phẩm", 10, 25, "DÒNG MẪU - XÓA TRƯỚC KHI IMPORT"],
   ];
   const categoryRows: unknown[][] = [
     ["Tên danh mục (dùng trong dropdown)", "Category ID (hệ thống)"],
@@ -99,7 +99,7 @@ export function downloadProductImportTemplate(categories: TemplateCategory[]) {
     ["Mô tả", "Không", "Mô tả sản phẩm, tối đa 5.000 ký tự.", "Nước khoáng thiên nhiên"],
     ["Lưu ý", "", "Dòng __EXAMPLE__ là dòng minh họa và tự động bỏ qua. Xóa dòng này trước khi nhập dữ liệu thật.", ""],
     ["Định mức tồn", "Không", "Số nguyên từ 1 đến 1.000.000; mặc định 10 khi tạo mới, giữ nguyên khi cập nhật nếu bỏ trống.", "10"],
-    ["Lưu ý", "", "Tồn kho thực tế không được cập nhật qua file import. Dùng chức năng nhập kho để điều chỉnh tồn.", ""],
+    ["Số lượng tồn", "Không", "Số nguyên từ 0 đến 1.000.000. Khi tạo mới: mặc định 0 nếu để trống. Khi cập nhật SKU: để trống để giữ tồn kho hiện tại; nhập số mới để điều chỉnh tồn kho.", "25"],
     ["Lưu ý", "", "Sau khi điền Excel, chọn Save As / CSV UTF-8 rồi tải file CSV vào màn hình Import.", ""],
     ["Lưu ý", "", "Tên danh mục trong dropdown phải giữ nguyên; không tự gõ tên khác.", ""],
   ];
