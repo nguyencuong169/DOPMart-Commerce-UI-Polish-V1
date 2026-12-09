@@ -143,7 +143,7 @@ function changeMode() {
             required
         /></label>
         <label class="commerce-auth-field" for="auth-contact"
-          >{{ customer.remote ? "Email" : "Email hoặc số điện thoại"
+          >{{ "Email"
           }}<input
             id="auth-contact"
             v-model="contact"
