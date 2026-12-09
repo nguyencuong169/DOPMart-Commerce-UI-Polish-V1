@@ -24,7 +24,8 @@ function detectImage(buffer: Buffer): { extension: string } {
 }
 
 export class ProductImageStorage {
-  readonly root = resolve(process.env.PRODUCT_IMAGES_ROOT || 'uploads/products');
+  readonly root: string;
+  constructor(root = process.env.PRODUCT_IMAGES_ROOT || 'uploads/products', private readonly urlPrefix = 'uploads/products/') { this.root = resolve(root); }
 
   async save(productId: string, buffer: Buffer): Promise<string> {
     if (typeof productId !== 'string' || !productId.trim() || productId.length > 200) throw new BadRequestException('Invalid product id');
@@ -50,14 +51,14 @@ export class ProductImageStorage {
       await unlink(temporary).catch(() => {});
       throw error;
     }
-    return 'uploads/products/' + folderKey + '/' + filename;
+    return this.urlPrefix + folderKey + '/' + filename;
   }
 
   private async safeFile(path?: string | null): Promise<string | null> {
     if (!path || path.includes('\\')) return null;
     const normalized = path.startsWith('/uploads/products/') ? path.slice(1) : path;
-    if (!normalized.startsWith('uploads/products/')) return null;
-    const relative = normalized.slice('uploads/products/'.length);
+    if (!normalized.startsWith(this.urlPrefix)) return null;
+    const relative = normalized.slice(this.urlPrefix.length);
     const target = resolve(this.root, relative);
     if (!target.startsWith(this.root + sep)) return null;
     try {
