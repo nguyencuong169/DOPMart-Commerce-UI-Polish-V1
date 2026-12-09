@@ -76,6 +76,9 @@ model Staff {
   passwordHash String?
   sessions StaffSession[]
   active Boolean @default(false)
+  stockReceipts StockReceipt[] @relation("StockReceiptCreator")
+  stockMovements StockMovement[]
+  auditLogs AuditLog[]
 }
 model Order {
   id String @id @default(cuid())
@@ -115,6 +118,8 @@ model OrderItem {
   unitPrice Int
   unitCostAtSale Int?
   sourceComboId String?
+  @@index([orderId])
+  @@index([productId])
 }
 model Promotion {
   id String @id @default(cuid())
@@ -198,6 +203,7 @@ model StockReceiptItem {
  receipt StockReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
  product Product @relation(fields: [productId], references: [id])
  @@unique([receiptId, productId])
+ @@index([productId])
 }
 model StockMovement {
  id String @id @default(cuid())
@@ -298,6 +304,7 @@ model GroupOrderMember {
   customer Customer @relation(fields:[customerId], references:[id], onDelete:Cascade)
   items GroupOrderItem[]
   @@unique([groupId, customerId])
+  @@unique([groupId, id])
   @@index([customerId, joinedAt])
 }
 
@@ -308,7 +315,7 @@ model GroupOrderItem {
   productId String
   quantity Int
   group GroupOrder @relation(fields:[groupId], references:[id], onDelete:Cascade)
-  member GroupOrderMember @relation(fields:[memberId], references:[id], onDelete:Cascade)
+  member GroupOrderMember @relation(fields:[groupId, memberId], references:[groupId, id], onDelete:Cascade)
   product Product @relation(fields:[productId], references:[id])
   @@unique([memberId, productId])
   @@index([groupId, productId])
