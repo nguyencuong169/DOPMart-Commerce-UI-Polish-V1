@@ -1591,7 +1591,6 @@ watchEffect(() =>
                 <input
                   type="number"
                   v-model.number="draft.stock"
-                  :readonly="editingId !== null"
                   min="0"
                   max="1000000"
                   step="1"
