@@ -144,9 +144,9 @@ export const useAdmin = defineStore("admin", () => {
     const exists = mode ? mode === "update" : products.value.some((x) => x.id === p.id);
     const stock = p.stock;
     const payload = { ...p };
-    delete payload.stock;
     delete payload.imagePreviewUrl;
     delete payload.imagePath;
+    if (!exists) delete payload.stock;
     const saved = await adminRequest<Row>("/products" + (exists ? "/" + encodeURIComponent(p.id) : ""), exists ? "PATCH" : "POST", exists ? payload : { ...payload, initialStock: stock });
     try {
       if (imageFile) {
