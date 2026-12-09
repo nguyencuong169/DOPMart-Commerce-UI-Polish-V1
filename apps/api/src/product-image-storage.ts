@@ -81,6 +81,18 @@ export class ProductImageStorage {
     }
   }
 
+  async read(path?: string | null): Promise<{ buffer: Buffer; extension: string } | null> {
+    const target = await this.safeFile(path);
+    if (!target) return null;
+    try {
+      const buffer = await readFile(target);
+      const image = detectImage(buffer);
+      return { buffer, extension: image.extension };
+    } catch {
+      return null;
+    }
+  }
+
   async remove(path?: string | null): Promise<void> {
     const target = await this.safeFile(path);
     if (!target) return;
