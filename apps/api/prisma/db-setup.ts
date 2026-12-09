@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, join } from 'node:path';
 
 const apiRoot = process.cwd();
 const databaseUrl = process.env.DATABASE_URL;
