@@ -50,7 +50,7 @@ function chooseImages(event:Event){
   images.value=selected;
 }
 function openPost(id:string){void router.push({name:"community-detail",params:{id}});}
-function changeScope(value:string){scope.value=value;void load();}
+function changeScope(value:string){scope.value=value;if(value!=='mine'&&status.value==='HIDDEN')status.value='ALL';void load();}
 function changeCategory(value:string){category.value=value;void load();}
 function changeStatus(value:string){status.value=value;void load();}
 function changeSort(value:string){sort.value=value;void load();}
