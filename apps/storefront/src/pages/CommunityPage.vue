@@ -96,7 +96,7 @@ onMounted(load);
   <section v-else class="community-list">
     <article v-for="post in posts" :key="post.id" class="community-card" @click="openPost(post.id)" tabindex="0" @keydown.enter="openPost(post.id)">
       <div class="community-card-meta"><span class="community-tag">{{labels[post.category]||"Khác"}}</span><span :class="post.status==='ACTIVE'?'community-active':'community-unavailable'">{{statusLabels[post.status]||post.status}}</span><span>{{post.author?.name||"Thành viên DOP"}}</span><span>{{new Date(post.createdAt).toLocaleDateString("vi-VN")}}</span></div>
-      <h2>{{post.title}}</h2><p>{{post.body}}</p><div v-if="post.images?.length" class="community-thumbs"><img v-for="img in post.images" :key="img.id" :src="communityImageUrl(img.imagePath)" alt="Ảnh đính kèm"></div>
+      <h2>{{post.title}}</h2><p>{{post.body}}</p><div v-if="post.images?.length" class="community-thumbs"><img v-for="img in post.images" :key="img.id" :src="communityImageUrl(img.id)" alt="Ảnh đính kèm"></div>
       <footer><span v-if="post.status==='ACTIVE'">♡ {{post._count?.reactions||0}} cảm xúc</span><span v-if="post.status==='ACTIVE'">▢ {{post._count?.comments||0}} bình luận</span><span v-else>Tin chỉ xem</span><span>Hết hạn {{new Date(post.expiresAt).toLocaleDateString("vi-VN")}}</span></footer>
     </article>
   </section>
