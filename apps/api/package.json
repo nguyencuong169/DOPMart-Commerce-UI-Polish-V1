@@ -16,7 +16,6 @@
     "db:accounts": "tsx prisma/create-test-accounts.ts",
     "admin:create": "tsx prisma/create-admin.ts",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "accounts:test:create": "tsx prisma/create-test-accounts.ts",
     "db:seed:base": "tsx prisma/seed-base.ts"
   },
   "prisma": {
