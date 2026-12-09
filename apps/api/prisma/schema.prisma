@@ -259,14 +259,6 @@ model WishlistItem {
  product Product @relation(fields:[productId], references:[id], onDelete:Cascade)
  @@id([customerId,productId])
 }
-model Banner {
- id String @id @default(cuid())
- title String
- image String
- href String @default("")
- active Boolean @default(false)
- sortOrder Int @default(0)
-}
 
 model OrderCombo {
   orderId String
