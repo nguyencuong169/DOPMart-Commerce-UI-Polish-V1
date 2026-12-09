@@ -117,11 +117,10 @@ function totals(){return calculateCartTotals(commerce.cart,products,checkoutStat
 function proceedToCheckout(){if(!totals().selectedItems.length){showToast('Vui lòng chọn sản phẩm để thanh toán');return;}if(customer.remote&&!customer.connected.value){void router.push({name:'login',query:{redirect:'/checkout'}});return;}switchView('checkout');}
 function applyCouponCode(_code:string){showToast('Nhập voucher tại trang thanh toán');}
 function closeModal(_id?:string){modalState.active=null;modalState.mode=null;}
-function submitCheckoutOrder(){showToast('Đơn hàng phải được tạo qua API thanh toán.','error');}
 
 
 export const actions={
-  switchView,openCatalogCategory,openCollection,openDetail,addToCart,changeCart,removeCartItem,removeSelectedCartItems,toggleWish,selectOnlyCartItem,toggleCartItemCheck,toggleAllCartChecks,proceedToCheckout,applyCouponCode,submitCheckoutOrder,showToast,scrollToSection,openStorefrontSection,toggleDrawer,
+  switchView,openCatalogCategory,openCollection,openDetail,addToCart,changeCart,removeCartItem,removeSelectedCartItems,toggleWish,selectOnlyCartItem,toggleCartItemCheck,toggleAllCartChecks,proceedToCheckout,applyCouponCode,showToast,scrollToSection,openStorefrontSection,toggleDrawer,
   openCart:()=>switchView('cart'),openWishlist:()=>switchView('account','wishlist'),toggleAccountView:()=>switchView('account'),
   handleSearch(value:string){homeState.query=value;void router.push({name:'catalog',query:value.trim()?{q:value.trim()}:{}});},
   clearSearch(){homeState.query='';void router.push({name:'catalog'});},
