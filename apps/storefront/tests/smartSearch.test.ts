@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {rankProducts,searchTokens} from '../src/utils/smartSearch';
-import {PRODUCTS,CATEGORIES} from '../src/data/mockData';
+import {PRODUCTS,CATEGORIES} from './fixtures/catalog';
 const hits=(q:string)=>rankProducts(PRODUCTS,q,CATEGORIES);
 describe('Smart Commerce search',()=>{
   it('normalizes Vietnamese accents, punctuation and compact units',()=>{
