@@ -8,7 +8,7 @@ Prerequisites: Node.js 22, npm, Docker Compose and a disposable/local PostgreSQL
 
 ```bash
 npm ci
-// Configure apps/api/.env with DATABASE_URL and JWT_SECRET (>= 32 chars).
+# Configure apps/api/.env with DATABASE_URL and JWT_SECRET (>= 32 chars).
 npm run db:bootstrap
 ``` 
 

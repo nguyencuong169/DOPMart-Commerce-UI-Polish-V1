@@ -16,14 +16,14 @@ Guest cart persistence stores only the visitor's own selected items while unauth
 ## Local development
 
 1. Install dependencies: `npm ci`.
-2. Start PostgreSQL and initialize the base database in one command: `npm run db:bootstrap`.
-3. Configure `apps/api/.env` with `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
-4. Configure `VITE_API_BASE_URL=http://localhost:3000/api` in the Vite environment for Admin and Storefront.
-5. `db:bootstrap` starts PostgreSQL, applies migrations, generates Prisma Client, seeds the 7 canonical categories, and creates the 3 staff + 3 customer starter accounts:
+2. Configure `apps/api/.env` with `DATABASE_URL` (the local Compose URL), `JWT_SECRET` (at least 32 characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+3. Configure `VITE_API_BASE_URL=http://localhost:3000/api` in the Vite environment for Admin and Storefront.
+4. Start PostgreSQL and initialize the database in one command:
    ```bash
-   npm run db:setup
+   npm run db:bootstrap
    ```
-   The tracked `apps/TEST_LOGIN_ACCOUNTS.md` lists account identities only. New passwords are written locally to the ignored root file `TEST_LOGIN_ACCOUNTS.generated.md`. No fake products, inventory, orders, promotions or QA fixtures are inserted.
+   This applies all committed migrations, generates Prisma Client, inserts the 7 canonical categories, and creates any missing 3 staff + 3 customer starter accounts.
+5. The tracked `apps/TEST_LOGIN_ACCOUNTS.md` lists account identities only. Newly generated passwords are written to the ignored root file `TEST_LOGIN_ACCOUNTS.generated.md`. No fake products, inventory, orders, promotions or QA fixtures are inserted.
 6. Start the services in separate terminals:
    ```bash
    npm run dev:api
