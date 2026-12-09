@@ -143,17 +143,13 @@ async function seed() {
       const exists = await tx.order.findUnique({ where: { customerId_checkoutKey: { customerId, checkoutKey: o.key } } });
       if (exists) continue;
 
-      // Validate all stock before creating a non-cancelled order so a failed
-      // fixture cannot leave an order without its corresponding movements.
+      // Completed seed orders consume physical stock; open orders reserve it.
       if (o.status !== 'cancelled') {
         for (const item of items) {
-          const inv = await tx.inventory.findUnique({
-            where: { productId: item.productId },
-          });
-          if (!inv || inv.quantity < item.quantity) {
-            throw new Error(
-              `Insufficient seed stock for ${item.productId}: need ${item.quantity}, have ${inv?.quantity ?? 0}`,
-            );
+          const inv = await tx.inventory.findUnique({ where: { productId: item.productId } });
+          const available = inv ? inv.quantity - inv.reservedQuantity : 0;
+          if (!inv || available < item.quantity) {
+            throw new Error(`Insufficient seed stock for ${item.productId}: need ${item.quantity}, available ${available}`);
           }
         }
       }
@@ -175,27 +171,21 @@ async function seed() {
         },
       });
 
-      // Adjust inventory for non-cancelled orders. The enclosing transaction
-      // rolls back the order if any stock update or movement write fails.
+      // Reserve open orders. Only completed (delivered) fixtures reduce physical stock.
       if (o.status !== 'cancelled') {
         for (const item of items) {
+          const current = await tx.inventory.findUnique({ where: { productId: item.productId } });
+          if (!current) throw new Error(`Missing seed inventory for ${item.productId}`);
+          const delivered = o.status === 'completed';
           const changed = await tx.inventory.updateMany({
-            where: {
-              productId: item.productId,
-              quantity: { gte: item.quantity },
-            },
-            data: { quantity: { decrement: item.quantity } },
+            where: { productId: item.productId, quantity: current.quantity, reservedQuantity: current.reservedQuantity },
+            data: delivered
+              ? { quantity: { decrement: item.quantity } }
+              : { reservedQuantity: { increment: item.quantity } },
           });
-          if (changed.count !== 1) {
-            throw new Error(`Insufficient seed stock for ${item.productId}`);
-          }
-          await tx.stockMovement.create({
-            data: {
-              productId: item.productId,
-              delta: -item.quantity,
-              reason: `ORDER:${createdOrder.id}`,
-              staffId: 'SYSTEM',
-            },
+          if (changed.count !== 1) throw new Error(`Seed inventory changed for ${item.productId}`);
+          if (delivered) await tx.stockMovement.create({
+            data: { productId: item.productId, delta: -item.quantity, reason: `ORDER_DELIVERED:${createdOrder.id}`, staffId: 'SYSTEM' },
           });
         }
       }
