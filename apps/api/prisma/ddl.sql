@@ -205,14 +205,6 @@ CREATE TABLE "WishlistItem" (
   PRIMARY KEY ("customerId", "productId")
 );
 
-CREATE TABLE "Banner" (
-  "id" TEXT PRIMARY KEY,
-  "title" TEXT NOT NULL,
-  "image" TEXT NOT NULL,
-  "href" TEXT NOT NULL DEFAULT '',
-  "active" BOOLEAN NOT NULL DEFAULT false,
-  "sortOrder" INTEGER NOT NULL DEFAULT 0
-);
 
 CREATE TABLE "OrderCombo" (
   "orderId" TEXT NOT NULL REFERENCES "Order"("id") ON UPDATE CASCADE ON DELETE CASCADE,
