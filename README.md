@@ -35,7 +35,8 @@ Guest cart persistence stores only the visitor's own selected items while unauth
 
 | Command | Purpose | Environment |
 | --- | --- | --- |
-| `npm run db:bootstrap` | Start PostgreSQL, then run the complete safe bootstrap | Local/dev database only |\n| `npm run db:setup` | Validate schema, deploy migrations, generate Prisma Client, seed canonical categories, and create missing 3 staff + 3 customer accounts | Local/dev database only |
+| `npm run db:bootstrap` | Start PostgreSQL, then run the complete safe bootstrap | Local/dev database only |
+| `npm run db:setup` | Validate schema, deploy migrations, generate Prisma Client, seed canonical categories, and create missing 3 staff + 3 customer accounts | Local/dev database only |
 | `npm run db:validate` | Validate `schema.prisma` without changing the database | Any |
 | `npm run db:generate` | Generate Prisma Client from the schema; does not apply migrations | Any |
 | `npm run db:status` | Show applied/pending/failed migration status | Configured database |
@@ -45,7 +46,7 @@ Guest cart persistence stores only the visitor's own selected items while unauth
 
 Rules:
 - Edit `apps/api/prisma/schema.prisma` as the canonical schema. Do not hand-edit an already-applied migration to change a deployed database; add a new migration instead.
-- For first-time setup: `npm run db:setup` runs the complete safe bootstrap in one command after PostgreSQL and `apps/api/.env` are ready. For schema development, use `db:validate` → `db:migrate` → review generated SQL → `db:generate` → typecheck/tests.
+- For first-time local setup, use `npm run db:bootstrap` after configuring `apps/api/.env`. `npm run db:setup` assumes PostgreSQL is already running. For schema development, use `db:validate` → `db:migrate` → review generated SQL → `db:generate` → typecheck/tests.
 - During deployment: back up the database (and product-image volume), check `db:status`, run `db:deploy`, then generate/build and run smoke tests.
 - `db:deploy` is not part of `build`; build must never mutate a database.
 - Never run `db:migrate` against production. Never run `db:seed` against production or a database containing real customer/order data.
