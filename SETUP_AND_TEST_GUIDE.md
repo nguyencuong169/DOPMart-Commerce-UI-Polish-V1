@@ -123,19 +123,13 @@ Chạy script chỉ sau khi đã xác nhận DATABASE_URL trỏ tới database Q
 npm run db:seed
 ```
 
-Seed này tạo:
-- **18 sản phẩm** (p1–p18) theo `apps/api/prisma/seedCatalog.ts`
-- **7 danh mục** (drinks, snacks, noodles, candy, dry, combo, sale)
-- **18 inventory** với các trường hợp test:
-  - LOW stock (< 10): 3 sản phẩm (p1=1, p5=4, p7=7)
-  - OUT stock (= 0): 2 sản phẩm (p2, p4)
-  - NORMAL: 13 sản phẩm còn lại
-- **30 đơn hàng** rải 7 ngày (30/11–6/12) với 5 trạng thái: pending, confirmed, shipping, completed, cancelled
-- **14 khách hàng** (8 test + 6 demo)
-- **7 staff** với 6 vai trò (SUPER_ADMIN, STORE_MANAGER, PRODUCT_MANAGER, WAREHOUSE_STAFF, SALES_STAFF, STAFF)
-- **6 promotions** (DEMO10, DEMO20K, DEMOFREE + 3 demo khác)
-- **26 stock movements** (từ việc tạo đơn)
+Seed QA tạo dữ liệu trong database disposable:
+- Danh mục và sản phẩm mẫu lấy từ `apps/api/prisma/seedCatalog.ts`.
+- Tồn kho và lịch sử biến động phục vụ các tình huống kiểm thử.
+- Khách hàng và đơn hàng QA, không có tài khoản đăng nhập demo.
+- Voucher kiểm thử `QA10`, `QA20K`, `QAFREE` được dùng bởi `qa/acceptance.mjs`.
 
+Seed không phải dữ liệu thật của cửa hàng, không chạy trên production.
 Kiểm tra dữ liệu đã nhập:
 
 ```powershell
