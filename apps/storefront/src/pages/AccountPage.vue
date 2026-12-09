@@ -935,12 +935,7 @@ onMounted(() => {
               <div>
                 <div class="customer26-address-title">
                   <strong>{{ a.label }}</strong
-                  ><span
-                    v-if="a.isDefault"
-                    class="customer26-status"
-                    data-status="delivered"
-                    >Mặc định</span
-                  >
+>
                 </div>
                 <p v-if="a.recipient || a.phone">
                   {{ [a.recipient, a.phone].filter(Boolean).join(" · ") }}
