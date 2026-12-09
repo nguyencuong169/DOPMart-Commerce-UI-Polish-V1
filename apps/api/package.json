@@ -7,6 +7,7 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
+    "db:setup": "tsx prisma/db-setup.ts",
     "db:validate": "prisma validate",
     "db:generate": "prisma generate",
     "db:status": "prisma migrate status",
@@ -15,9 +16,7 @@
     "db:seed": "prisma db seed",
     "db:accounts": "tsx prisma/create-test-accounts.ts",
     "admin:create": "tsx prisma/create-admin.ts",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "accounts:test:create": "tsx prisma/create-test-accounts.ts",
-    "db:seed:base": "tsx prisma/seed-base.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

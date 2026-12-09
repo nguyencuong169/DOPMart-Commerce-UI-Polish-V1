@@ -1,20 +1,25 @@
 # Database workflow
 
-This repository has one canonical Prisma schema at `apps/api/prisma/schema.prisma`. Root npm scripts are the supported entry points for local development and deployment.
+The repository has one canonical Prisma schema at `apps/api/prisma/schema.prisma`. Root npm scripts are the supported entry points for common database operations. PostgreSQL is managed separately from the application; on Windows, use the installed PostgreSQL service.
 
 ## Local development
 
-Prerequisites: Node.js 22, npm, Docker Compose and a disposable/local PostgreSQL database.
+Prerequisites: Node.js 22, npm and a running PostgreSQL 16 instance.
+
+Configure `apps/api/.env` with `DATABASE_URL`, `PG_ADMIN_USER=postgres`, optional `PG_ADMIN_PASSWORD` (leave blank to enter it interactively), `JWT_SECRET` (at least 32 characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The setup script uses the PostgreSQL administrator connection to create the application role and database when missing. Configure both Vite apps with `VITE_API_BASE_URL=http://localhost:3000/api`.
+
+From the repository root:
 
 ```bash
 npm ci
-# Configure apps/api/.env with DATABASE_URL and JWT_SECRET (>= 32 chars).
-npm run db:bootstrap
-``` 
+npm run db:setup
+```
 
-`db:bootstrap` starts the local PostgreSQL container and calls `db:setup`. `db:setup` validates schema → applies committed migrations → generates Prisma Client → seeds the 7 canonical categories → creates any missing starter accounts (3 staff + 3 customers). It is safe to rerun: existing categories and accounts are not overwritten. New passwords are written to the ignored root file `TEST_LOGIN_ACCOUNTS.generated.md`; the tracked `apps/TEST_LOGIN_ACCOUNTS.md` contains identities only. No products, stock, promotions, orders or QA fixtures are fabricated.
+`db:setup` is the single bootstrap command: it connects to PostgreSQL, creates the application role/database if missing, validates schema → applies committed migrations → generates Prisma Client → inserts the 7 canonical categories → creates any missing starter accounts (3 staff + 3 customers). Existing database content and existing role passwords are preserved. It is safe to rerun: existing categories and accounts are not overwritten. New passwords are written to the ignored root file `TEST_LOGIN_ACCOUNTS.generated.md`; the tracked `apps/TEST_LOGIN_ACCOUNTS.md` contains identities only. No products, stock, promotions, orders or QA fixtures are fabricated.
 
-When schema changes are needed, edit `schema.prisma`, run `db:validate`, then `db:migrate`. Review the generated migration SQL before committing it. Prisma Migrate may generate the client automatically; run `db:generate` explicitly so the workflow remains clear and repeatable. Commit the schema, migration SQL and dependent application code together.
+Start the applications in separate terminals with `npm run dev:api`, `npm run dev:admin` and `npm run dev:storefront`. To start all three together, use `npm run dev:all`.
+
+When schema changes are needed, edit `schema.prisma`, run `db:validate`, then `db:migrate`. Review the generated migration SQL before committing it. Run `db:generate` explicitly, then typecheck and tests. Commit the schema, migration SQL and dependent application code together.
 
 ## QA / deployment
 

@@ -1,372 +1,100 @@
-# Hướng dẫn thiết lập Database, API và kiểm thử khi chuyển môi trường
+# Thiết lập DOPMart trên Windows
 
-Tài liệu này ghi lại toàn bộ quy trình để một AI (hoặc developer) có thể tự động tái tạo cơ sở dữ liệu, cấu hình API và kiểm thử các endpoint khi di chuyển sang môi trường mới (dev, staging, production).
+Tài liệu này mô tả quy trình hiện tại. Không dùng quy trình migrate/seed QA để khởi tạo database dùng cho phát triển thông thường.
 
----
+## 1. Yêu cầu
 
-## 1. Điều kiện tiên quyết
+- Node.js 22 và npm.
+- PostgreSQL 16 đang chạy trên Windows, mặc định cổng 5432.
+- Git.
 
-Trước khi bắt đầu, đảm bảo môi trường có:
-
-| Công cụ | Phiên bản khuyến nghị | Lệnh kiểm tra |
-|---------|----------------------|---------------|
-| Node.js | >= 20 | `node --version` |
-| npm | >= 10 | `npm --version` |
-| PostgreSQL | >= 14 | `psql --version` hoặc dịch vụ PostgreSQL đang chạy |
-| Git | - | `git --version` |
-
-Nếu không có PostgreSQL sẵn, có thể khởi tạo instance riêng (xem Bước 2).
-
----
-
-## 2. Khởi động PostgreSQL (tùy chọn nếu chưa có DB)
-
-Nếu môi trường chưa có PostgreSQL, khởi tạo instance riêng trên cổng 5434 (tránh xung đột với dịch vụ hệ thống trên cổng 5432):
+Kiểm tra:
 
 ```powershell
-# Tạo thư mục dữ liệu
-New-Item -ItemType Directory -Path "D:\dopmart-pgdata" -Force
-
-# Khởi tạo cluster (xác thực trust để không cần mật khẩu postgres)
-& "C:\Program Files\PostgreSQL\17\bin\initdb.exe" -D "D:\dopmart-pgdata" -U postgres --auth=trust
-
-# Khởi động PostgreSQL trên cổng 5434
-& "C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe" -D "D:\dopmart-pgdata" -l "D:\dopmart-pgdata\pg.log" -o "-p 5434" start
-
-# Kiểm tra dịch vụ đã chạy
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -h 127.0.0.1 -p 5434 -U postgres -c "SELECT version();"
+node --version
+npm --version
+Get-Service *postgres*
+Test-NetConnection localhost -Port 5432
 ```
 
-Tạo user và database cho dự án:
+## 2. Cấu hình môi trường
 
-```powershell
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -h 127.0.0.1 -p 5434 -U postgres -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dopmart') THEN CREATE ROLE dopmart LOGIN PASSWORD 'dopmart_local'; END IF; END \$\$;"
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -h 127.0.0.1 -p 5434 -U postgres -c "CREATE DATABASE dopmart OWNER dopmart;"
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -h 127.0.0.1 -p 5434 -U postgres -c "GRANT ALL PRIVILEGES ON DATABASE dopmart TO dopmart;"
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" -h 127.0.0.1 -p 5434 -U postgres -c "ALTER ROLE dopmart WITH CREATEDB;"
-```
-
-Kiểm tra kết nối với user `dopmart`:
-
-```powershell
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT current_database(), current_user;"
-```
-
----
-
-## 3. Cấu hình biến môi trường cho API (`apps/api/.env`)
-
-Tạo file `.env` tại `apps/api/.env` (dựa trên `.env.example` nếu có):
+Tạo `apps/api/.env`:
 
 ```env
-DATABASE_URL="postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart?schema=public"
+DATABASE_URL="postgresql://dopmart:replace-with-a-local-password@localhost:5432/dopmart?schema=public"
+PG_ADMIN_USER=postgres
+PG_ADMIN_PASSWORD=
 PORT=3000
-
-JWT_SECRET=dopmart-local-dev-secret-key-min-32-chars!!!
-ADMIN_EMAIL=admin@dopmart.local
-ADMIN_PASSWORD=DopmartAdmin123!
-
-CORS_ORIGINS=http://localhost:5173,http://localhost:5174,http://localhost:5175
+PRODUCT_IMAGES_ROOT=./uploads/products
+JWT_SECRET="replace-with-a-random-secret-at-least-32-characters"
+ADMIN_EMAIL="admin@dopmart.local"
+ADMIN_PASSWORD="replace-with-a-strong-password"
+CORS_ORIGINS=http://localhost:5173,http://localhost:5174
 ENABLE_SWAGGER=false
 ```
 
-**Lưu ý khi chuyển môi trường:**
-- Thay `127.0.0.1:5434` bằng host/cổng PostgreSQL thực tế (ví dụ `db.example.com:5432`).
-- Thay `JWT_SECRET` bằng chuỗi ngẫu nhiên an toàn trong production.
-- Thêm domain frontend thực tế vào `CORS_ORIGINS`.
-
----
-
-## 4. Cài đặt dependencies
-
-Tại thư mục gốc dự án:
-
-```powershell
-cd D:\Template\DOPMart-Commerce-UI-Polish-V1
-npm install
-```
-
-Lệnh này cài đặt tất cả workspace (`apps/api`, `apps/admin`, `apps/storefront`) và làm sẵn sàng CLI Prisma.
-
----
-
-## 5. Prisma generate và migration
-
-Tại thư mục `apps/api`:
-
-```powershell
-cd apps\api
-npx prisma generate
-npx prisma migrate dev --name init
-```
-
-Kết quả mong đợi:
-- Prisma Client được sinh ra trong `node_modules/@prisma/client`.
-- Migration `init` được áp dụng, tạo các bảng theo `prisma/schema.prisma`.
-- Cơ sở dữ liệu `dopmart` đã có schema sẵn sàng.
-
-Kiểm tra kết nối Prisma:
-
-```powershell
-npx prisma db execute --stdin -- <<< "SELECT 1;"
-```
-
----
-
-## 6. Seed dữ liệu QA (chỉ dùng database disposable)
-
-**Không chạy seed này trên production hoặc database có dữ liệu thật.** Script tạo catalog mẫu, khách hàng/đơn hàng kiểm thử và tồn kho phục vụ QA; không phải nguồn dữ liệu runtime của ứng dụng. Catalog seed nằm ở `apps/api/prisma/seedCatalog.ts`.
-
-Chạy script chỉ sau khi đã xác nhận DATABASE_URL trỏ tới database QA riêng:
-
-```powershell
-npm run db:seed
-```
-
-Seed QA tạo dữ liệu trong database disposable:
-- Danh mục và sản phẩm mẫu lấy từ `apps/api/prisma/seedCatalog.ts`.
-- Tồn kho và lịch sử biến động phục vụ các tình huống kiểm thử.
-- Khách hàng và đơn hàng QA, không có tài khoản đăng nhập demo.
-- Voucher kiểm thử `QA10`, `QA20K`, `QAFREE` được dùng bởi `qa/acceptance.mjs`.
-
-Seed không phải dữ liệu thật của cửa hàng, không chạy trên production.
-Kiểm tra dữ liệu đã nhập:
-
-```powershell
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT count(*) FROM products;"
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT count(*) FROM orders;"
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT count(*) FROM customers;"
-& "C:\Program Files\PostgreSQL\17\bin\psql.exe" "postgresql://dopmart:dopmart_local@127.0.0.1:5434/dopmart" -c "SELECT count(*) FROM staff;"
-```
-
-Nếu cần seed thêm banner và promotion riêng (dành cho trang chủ storefront):
-
-```powershell
-npx tsx prisma/seed-home.ts
-```
-
----
-
-## 7. Tài khoản quản trị
-
-Ứng dụng không có tài khoản demo hoặc mật khẩu mặc định. Tạo tài khoản quản trị từ `ADMIN_EMAIL` và `ADMIN_PASSWORD` đã cấu hình trong `apps/api/.env`:
-
-```powershell
-npm run admin:create
-```
-
-Không commit hoặc chia sẻ thông tin đăng nhập. Dùng thông tin riêng đã cấu hình trong môi trường.
-- Vai trò: `SUPER_ADMIN`
-
----
-
-## 8. Khởi động API server
-
-Tại thư mục `apps/api`:
-
-```powershell
-npm run dev
-```
-
-API sẽ lắng nghe trên cổng `3000` (theo `PORT` trong `.env`).
-
-Kiểm tra health endpoint:
-
-```powershell
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/health" -Method GET
-```
-
-Phản hồi mong đợi (HTTP 200):
-```json
-{"status":"ok","database":"connected"}
-```
-
----
-
-## 9. Kiểm thử các endpoint API quan trọng
-
-### 9.1 Public endpoints (không cần auth)
-
-| Endpoint | Phương thức | Mô tả |
-|----------|-------------|-------|
-| `/api/health` | GET | Kiểm tra sức khỏe API và DB |
-| `/api/products` | GET | Danh sách sản phẩm (kèm inventory) |
-| `/api/products/:id` | GET | Chi tiết một sản phẩm |
-| `/api/categories` | GET | Danh sách danh mục |
-| `/api/homepage` | GET | Banner trang chủ |
-| `/api/promotions` | GET | Khuyến mãi đang hoạt động |
-
-Ví dụ test:
-
-```powershell
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/products" -Method GET
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/categories" -Method GET
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/homepage" -Method GET
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/promotions" -Method GET
-```
-
-### 9.2 Customer auth & commerce endpoints (cần token)
-
-Đăng nhập khách hàng để lấy token:
-
-```powershell
-$login = Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/customer/login" -Method POST -Body '{"email":"test@dopmart.local","password":"TestPass123456"}' -ContentType "application/json"
-$token = ($login.Content | ConvertFrom-Json).token
-```
-
-Test các endpoint cần bearer token:
-
-```powershell
-$headers = @{Authorization="Bearer $token"}
-
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/commerce/profile" -Method GET -Headers $headers
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/commerce/cart" -Method GET -Headers $headers
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/commerce/orders" -Method GET -Headers $headers
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/commerce/addresses" -Method GET -Headers $headers
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/commerce/wishlist" -Method GET -Headers $headers
-```
-
-### 9.3 Admin endpoints (cần SUPER_ADMIN token)
-
-Đăng nhập admin:
-
-```powershell
-$adminLogin = Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/auth/login" -Method POST -Body '{"email":"admin@dopmart.local","password":"DopmartAdmin123!"}' -ContentType "application/json"
-$adminToken = ($adminLogin.Content | ConvertFrom-Json).accessToken
-$adminHeaders = @{Authorization="Bearer $adminToken"}
-```
-
-Test admin endpoints:
-
-```powershell
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/admin/products" -Method GET -Headers $adminHeaders
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/admin/categories" -Method GET -Headers $adminHeaders
-Invoke-WebRequest -Uri "http://127.0.0.1:3000/api/auth/session" -Method GET -Headers $adminHeaders
-```
-
-**Lưu ý:** Nếu nhận `401 Unauthorized` với token hợp lệ, hãy kiểm tra `JWT_SECRET` trong `.env` có nhất quán giữa dịch vụ auth và middleware admin.
-
----
-
-## 10. Khởi động Admin site (`apps/admin`)
-
-```powershell
-cd apps\admin
-npm run dev
-```
-
-Admin site chạy mặc định trên cổng `5174`.
-Truy cập: `http://localhost:5174`
-Đăng nhập bằng tài khoản SUPER_ADMIN từ Bước 7.
-
----
-
-## 11. Khởi động Storefront (`apps/storefront`)
-
-Tạo file `.env` tại `apps/storefront/.env`:
+Tạo `apps/admin/.env.local` và `apps/storefront/.env.local`, cả hai cùng có:
 
 ```env
 VITE_API_BASE_URL=http://localhost:3000/api
 ```
 
-Khởi động:
+Không commit các file môi trường hoặc mật khẩu lên Git.
+
+## 4. Cài dependencies và thiết lập database
+
+Chạy từ thư mục gốc repository:
 
 ```powershell
-cd apps\storefront
-npm run dev
+npm ci
+npm run db:setup
 ```
 
-Storefront chạy trên cổng mặc định Vite (thường là `5173`, hoặc tự chọn cổng trống như `5175`).
-Truy cập: `http://localhost:5175` (hoặc cổng Vite hiển thị).
+`db:setup` là lệnh duy nhất: tự kết nối PostgreSQL, tạo role và database nếu chưa tồn tại, validate schema, deploy migration đã commit, generate Prisma Client, tạo 7 danh mục chuẩn và tạo các tài khoản khởi tạo còn thiếu (3 nhân viên và 3 khách hàng). Nếu chưa khai báo `PG_ADMIN_PASSWORD`, script sẽ yêu cầu nhập mật khẩu quản trị PostgreSQL. Dữ liệu và mật khẩu role đã tồn tại được giữ nguyên. Mật khẩu mới được ghi vào `TEST_LOGIN_ACCOUNTS.generated.md` ở thư mục gốc. Tài khoản đã tồn tại được giữ nguyên.
 
-Kiểm tra:
+Lệnh này không tạo sản phẩm, tồn kho, đơn hàng, khuyến mãi hoặc dữ liệu QA. Không chạy `npm run db:seed` trên database dùng thật; lệnh đó chỉ dành cho database QA disposable có `QA_DISPOSABLE_DB=yes`.
+
+## 4. Chạy ứng dụng
+
+Mở ba terminal tại thư mục gốc:
 
 ```powershell
-Invoke-WebRequest -Uri "http://localhost:5175/" -Method GET
+npm run dev:api
+npm run dev:admin
+npm run dev:storefront
 ```
 
-Phản hồi mong đợi: HTTP 200 với HTML trang chủ.
-
----
-
-## 12. Checklist khi di chuyển sang môi trường mới
-
-| Bước | Hành động | Xác nhận |
-|------|-----------|----------|
-| 1 | PostgreSQL đang chạy và có thể kết nối | `psql` kết nối thành công |
-| 2 | User `dopmart` có quyền `CREATEDB`, `ALL PRIVILEGES` trên DB `dopmart` | `\du dopmart` |
-| 3 | `apps/api/.env` đã tạo với `DATABASE_URL` đúng host/cổng | File tồn tại |
-| 4 | `npm install` đã chạy tại root | `node_modules` tồn tại |
-| 5 | `npx prisma generate` thành công | `@prisma/client` sinh ra |
-| 6 | `npx prisma migrate dev --name init` thành công | Migration áp dụng, bảng đã tạo |
-| 7 | `npm run db:seed` thành công (tạo đủ 18 sản phẩm, 30 đơn hàng, 7 staff, 6 promo) | Data count khớp |
-| 8 | `npx tsx prisma/seed-home.ts` (nếu cần banner/promo trang chủ) | Banners, promotions có dữ liệu |
-| 9 | API server chạy và `/api/health` trả về 200 | `Invoke-WebRequest` thành công |
-| 10 | Admin site chạy và truy cập được | `http://localhost:5174` trả về 200 |
-| 11 | Storefront chạy và gọi API thành công | `http://localhost:5175` trả về 200 |
-
----
-
-## 13. Xử lý sự cố thường gặp
-
-### Lỗi kết nối PostgreSQL
-```
-connect ECONNREFUSED 127.0.0.1:5434
-```
-- Kiểm tra PostgreSQL service đang chạy: `Get-Service -Name postgresql*`
-- Kiểm tra cổng đang lắng nghe: `Test-NetConnection -ComputerName localhost -Port 5434`
-- Nếu dùng instance riêng, khởi động lại bằng `pg_ctl ... start`.
-
-### Lỗi Prisma migration
-```
-ERROR: database "dopmart" already exists
-```
-- Bỏ qua, database đã tồn tại. Chỉ cần chạy `npx prisma migrate dev` tiếp.
-
-### Lỗi `401 Unauthorized` trên admin API với token đúng
-- Kiểm tra `JWT_SECRET` trong `.env` có giá trị nhất quán.
-- Kiểm tra admin routes có sử dụng cùng secret để verify token không.
-
-### Lỗi CORS từ storefront gọi API
-- Thêm domain storefront vào `CORS_ORIGINS` trong `apps/api/.env`.
-- Khởi động lại API server sau khi sửa `.env`.
-
-### Lỗi typecheck storefront
-```
-npm run typecheck -w @dopmart/storefront
-```
-- Nếu lỗi type, kiểm tra mọi màn hình chỉ lấy catalog và dữ liệu nghiệp vụ từ API; dữ liệu fixture chỉ nằm trong thư mục tests.
-- Đảm bảo `CartItem` type có trường `product?: Product` nếu enrichment từ API.
-
----
-
-## 14. Tóm luồng lệnh nhanh (one-liner cho script tự động)
+Hoặc chạy cả ba bằng một terminal:
 
 ```powershell
-# 1. Cài dependencies
-npm install
-
-# 2. Prisma
-cd apps\api
-npx prisma generate
-npx prisma migrate dev --name init
-
-# 3. Seed (tổng hợp: products, inventory scenarios, orders 7 ngày, customers, staff, promotions)
-npm run db:seed
-# Tùy chọn: seed-home.ts cho banner trang chủ storefront
-npx tsx prisma/seed-home.ts
-
-# 4. Khởi động API (background)
-Start-Process -FilePath "npm" -ArgumentList "run dev" -WorkingDirectory "D:\Template\DOPMart-Commerce-UI-Polish-V1\apps\api"
-
-# 5. Chờ API sẵn sàng sau đó khởi động Admin & Storefront
-cd apps\admin
-Start-Process -FilePath "npm" -ArgumentList "run dev"
-
-cd apps\storefront
-Start-Process -FilePath "npm" -ArgumentList "run dev"
+npm run dev:all
 ```
 
----
+- API: http://localhost:3000
+- Admin: http://localhost:5174
+- Storefront: http://localhost:5173
 
-**File này nên được lưu tại gốc dự án và cập nhật mỗi khi có thay đổi cấu trúc database, environment variables, hoặc endpoint API mới.**
+## 5. Các lệnh npm được hỗ trợ
+
+| Lệnh | Mục đích |
+| --- | --- |
+| `npm run dev:api` | Chạy API |
+| `npm run dev:admin` | Chạy trang quản trị |
+| `npm run dev:storefront` | Chạy cửa hàng |
+| `npm run dev:all` | Chạy cả ba ứng dụng |
+| `npm run db:setup` | Thiết lập database lần đầu hoặc cập nhật an toàn |
+| `npm run db:status` | Kiểm tra trạng thái migration |
+| `npm run db:validate` | Kiểm tra Prisma schema |
+| `npm run db:migrate` | Tạo migration trong môi trường phát triển |
+| `npm run db:deploy` | Áp dụng migration đã commit |
+| `npm run db:generate` | Generate Prisma Client |
+| `npm run db:seed` | Seed dữ liệu QA; chỉ database disposable |
+| `npm run check` | Validate, typecheck, test và build toàn workspace |
+
+## 6. Lưu ý an toàn
+
+- Không chạy `db:migrate` trên production.
+- Không chạy `db:seed` trên database có dữ liệu thật.
+- Nếu Prisma báo P3009, dừng lại và kiểm tra migration lỗi; không reset database hoặc xoá lịch sử migration để né lỗi.
+- Build không được tự áp dụng migration.
