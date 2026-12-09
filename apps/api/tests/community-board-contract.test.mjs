@@ -20,6 +20,7 @@ test('community feed and owner/saved views validate filters and paginate determi
   assert.match(page, /params\.set\("status",\s*status\.value\)/);
   assert.match(page, /cursor\.value=normalized\.at\(-1\)/);
   assert.match(page, /Tải thêm tin/);
+  assert.match(page, /Unavailable · Không còn khả dụng/);
   assert.match(page, /sequence!==loadSequence/);
   assert.match(page, /value!=='mine'&&status\.value==='HIDDEN'/);
 });
