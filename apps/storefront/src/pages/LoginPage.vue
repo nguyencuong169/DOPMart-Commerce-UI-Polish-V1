@@ -8,7 +8,7 @@ import {
 import { computed, ref } from "vue";
 import { isSafeJourneyRedirect } from "../utils/shoppingJourney";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { auth, signInDemo } from "../stores/auth";
+import { auth } from "../stores/auth";
 import {
   Eye,
   EyeOff,
@@ -49,7 +49,7 @@ async function submit() {
     failure.value = "Vui lòng nhập thông tin và mật khẩu tối thiểu 6 ký tự.";
     return;
   }
-  if (customer.remote) {
+  {
     if (customer.busy.value) return;
     customer.busy.value = true;
     try {
@@ -94,7 +94,6 @@ async function submit() {
     }
     return;
   }
-  signInDemo(contact.value, isReg.value ? name.value : undefined);
   password.value = "";
   finishLogin();
 }
@@ -152,7 +151,7 @@ function changeMode() {
             v-model="contact"
             class="login-input"
             :disabled="customer.busy.value"
-            :type="customer.remote ? 'email' : 'text'"
+            :type="'email'"
             autocomplete="username"
             required
         /></label>
