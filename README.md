@@ -8,7 +8,7 @@ Run `npm install`, `docker compose up -d db`, copy apps/api/.env.example to apps
 
 ## API (prefix /api)
 
-POST customer/register {email,name,password}; POST customer/login {email,password} returns opaque token. Send Authorization: Bearer TOKEN to commerce endpoints. GET commerce/cart; PUT commerce/cart/:id {quantity} (0 removes); POST commerce/checkout {key,address,phone,recipient,payment:"cod",code?}; GET commerce/orders; POST commerce/logout. Checkout key should be unique per intended order and reused on retry. Admin staff token: GET admin/orders, PATCH admin/orders/:id {status}; GET admin/promotions, PUT admin/promotions/:code {kind,value,minimum,active,startsAt?,endsAt?}. Kinds fixed, percent, shipping. Shipping fee is provisional 15000 VND. No stacking. Order states pending -> confirmed -> shipping -> completed; pending/confirmed -> cancelled.
+POST customer/register {email,name,password}; POST customer/login {email,password} returns opaque token. Send Authorization: Bearer TOKEN to commerce endpoints. GET commerce/cart; PUT commerce/cart/:id {quantity} (0 removes); POST commerce/checkout {key,address,phone,recipient,payment:"cod",code?}; GET commerce/orders; POST commerce/logout. Checkout key should be unique per intended order and reused on retry. Admin staff token: GET admin/orders, PATCH admin/orders/:id {status}; GET admin/promotions, PUT admin/promotions/:code {kind,value,minimum,quantityLimit?,active,startsAt?,endsAt?}. Kinds fixed, percent, shipping; quantityLimit=0 means unlimited, cancelled orders do not consume a use. Shipping fee is provisional 15000 VND. No stacking. Order states pending -> confirmed -> shipping -> completed; pending/confirmed -> cancelled.
 
 ## Limitations
 
