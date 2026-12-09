@@ -250,7 +250,7 @@ CREATE TABLE "GroupOrderItem" (
   "memberId" TEXT NOT NULL,
   "productId" TEXT NOT NULL REFERENCES "Product"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
   "quantity" INTEGER NOT NULL CHECK ("quantity" > 0),
-  CONSTRAINT "GroupOrderItem_member_group_fkey" FOREIGN KEY ("groupId", "memberId")
+  CONSTRAINT "GroupOrderItem_groupId_memberId_fkey" FOREIGN KEY ("groupId", "memberId")
     REFERENCES "GroupOrderMember"("groupId", "id") ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT "GroupOrderItem_memberId_productId_key" UNIQUE ("memberId", "productId")
 );
