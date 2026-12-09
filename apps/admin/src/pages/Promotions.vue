@@ -233,7 +233,7 @@ function mapPromotion(p: Promotion): PromoView {
     targetSku: "",
     targetCategory: "",
     name: `Mã ${p.code}`,
-    scope: p.minimum > 0 ? `Đơn tối thiểu ${formatVnd(p.minimum)}` : "Toàn bộ đơn hàng",
+    scope: [p.minimum > 0 ? `Đơn tối thiểu ${formatVnd(p.minimum)}` : "Toàn bộ đơn hàng", p.quantityLimit > 0 ? `Tối đa ${p.quantityLimit} lượt` : "Không giới hạn lượt"].join(" • "),
     discountPct: isPercent ? p.value : 0,
     maxDiscount: !isPercent ? p.value : 0,
     benefit:
@@ -434,6 +434,7 @@ async function togglePromoStatus(code: string) {
       active: !current.active,
       startsAt: current.startsAt,
       endsAt: current.endsAt,
+      quantityLimit: current.quantityLimit,
     });
     await catalog.loadPromotions();
     showToast(`${code} → ${current.active ? "TẠM DỪNG" : "ĐANG CHẠY"}`, "neon");
@@ -463,7 +464,11 @@ async function editPromo(code: string) {
       </div>
       <div class="pos-field">
         <label>Đơn tối thiểu (VNĐ)</label>
-        <input type="number" class="pos-input mono" id="editPromoMin" value="${p.minimum}">
+        <input type="number" min="0" step="1" class="pos-input mono" id="editPromoMin" value="${p.minimum}">
+      </div>
+      <div class="pos-field">
+        <label>Giới hạn lượt sử dụng (0 = không giới hạn)</label>
+        <input type="number" min="0" step="1" class="pos-input mono" id="editPromoQuantityLimit" value="${p.quantityLimit}">
       </div>
     </div>
     <div class="promo-edit-grid">
@@ -497,12 +502,19 @@ async function saveEditedPromo(code: string) {
   const kindSelect = document.getElementById("editPromoKind") as HTMLSelectElement | null;
   const valueInput = document.getElementById("editPromoValue") as HTMLInputElement | null;
   const minInput = document.getElementById("editPromoMin") as HTMLInputElement | null;
+  const quantityLimitInput = document.getElementById("editPromoQuantityLimit") as HTMLInputElement | null;
   const startInput = document.getElementById("editPromoStart") as HTMLInputElement | null;
   const endInput = document.getElementById("editPromoEnd") as HTMLInputElement | null;
   const activeSelect = document.getElementById("editPromoActive") as HTMLSelectElement | null;
   const kind = (kindSelect?.value || p.kind) as "fixed" | "percent" | "shipping";
   const value = Math.max(0, parseInt((valueInput?.value || "0"), 10) || p.value);
   const minimum = Math.max(0, parseInt((minInput?.value || "0"), 10) || p.minimum);
+  const quantityLimitRaw = quantityLimitInput?.value.trim() ?? String(p.quantityLimit);
+  const quantityLimit = Number(quantityLimitRaw);
+  if (quantityLimitRaw === "" || !Number.isSafeInteger(quantityLimit) || quantityLimit < 0) {
+    showToast("Giới hạn lượt sử dụng phải là số nguyên không âm", "coral");
+    return;
+  }
   const startValue = (startInput?.value || "").trim();
   const endValue = (endInput?.value || "").trim();
   const startDate = startValue ? new Date(startValue) : null;
@@ -520,7 +532,7 @@ async function saveEditedPromo(code: string) {
   const endsAt = endDate ? endDate.toISOString() : null;
   const active = (activeSelect?.value || String(p.active)) === "true";
   try {
-    await catalog.updatePromotion(code, { kind, value, minimum, active, startsAt, endsAt });
+    await catalog.updatePromotion(code, { kind, value, minimum, quantityLimit, active, startsAt, endsAt });
     await catalog.loadPromotions();
     closeDrawer();
     showToast(`UPDATED_PROMO // ${code}`, "neon");

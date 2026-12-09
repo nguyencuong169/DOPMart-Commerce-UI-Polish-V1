@@ -268,6 +268,7 @@ function createInitialDb(): MockDb {
       kind: 'percent',
       value: 15,
       minimum: 50000,
+      quantityLimit: 0,
       active: true,
       startsAt: isoOffset(10, 0, 0),
       endsAt: isoOffset(-30, 23, 59),
@@ -278,6 +279,7 @@ function createInitialDb(): MockDb {
       kind: 'shipping',
       value: 15000,
       minimum: 70000,
+      quantityLimit: 0,
       active: true,
       startsAt: isoOffset(10, 0, 0),
       endsAt: isoOffset(-30, 23, 59),
@@ -288,6 +290,7 @@ function createInitialDb(): MockDb {
       kind: 'fixed',
       value: 20000,
       minimum: 120000,
+      quantityLimit: 0,
       active: false,
       startsAt: isoOffset(20, 0, 0),
       endsAt: isoOffset(-15, 23, 59),
@@ -573,7 +576,16 @@ function readDb(): MockDb {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw) {
     try {
-      return JSON.parse(raw) as MockDb;
+      const parsed = JSON.parse(raw) as MockDb;
+      // Upgrade persisted browser mock records created before voucher quotas existed.
+      parsed.promotions = (parsed.promotions ?? []).map((promotion) => ({
+        ...promotion,
+        quantityLimit: Number.isSafeInteger(promotion.quantityLimit) && promotion.quantityLimit >= 0
+          ? promotion.quantityLimit
+          : 0,
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      return parsed;
     } catch {
       // fall through to seed
     }
@@ -962,6 +974,7 @@ export async function mockAdminRequest<T>(
       kind: b.kind,
       value: Number(b.value),
       minimum: Number(b.minimum),
+      quantityLimit: Number(b.quantityLimit ?? (idx >= 0 ? db.promotions[idx].quantityLimit : 0)),
       active: Boolean(b.active),
       startsAt: b.startsAt ?? null,
       endsAt: b.endsAt ?? null,

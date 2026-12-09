@@ -43,3 +43,10 @@ export function groupCanEditOwnItems(status:string,expiresAt:Date,isMember:boole
 export function groupCanCheckout(status:string,isOwner:boolean){
  return status==='LOCKED'&&isOwner;
 }
+
+
+/** A zero limit means unlimited; cancelled orders do not consume a voucher use. */
+export function promotionQuotaAvailable(quantityLimit:number,usedCount:number){
+ if(!Number.isSafeInteger(quantityLimit)||quantityLimit<0||!Number.isSafeInteger(usedCount)||usedCount<0) return false;
+ return quantityLimit===0||usedCount<quantityLimit;
+}

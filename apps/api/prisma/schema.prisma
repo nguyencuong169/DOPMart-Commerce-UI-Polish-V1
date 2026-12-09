@@ -121,6 +121,7 @@ model Promotion {
   kind String
   value Int
   minimum Int @default(0)
+  quantityLimit Int @default(0)
   active Boolean @default(false)
   startsAt DateTime?
   endsAt DateTime?

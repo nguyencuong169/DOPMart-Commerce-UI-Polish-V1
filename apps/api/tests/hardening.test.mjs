@@ -7,7 +7,7 @@ import {
   hashPassword,
   verifyPassword,
 } from "../src/security.ts";
-import { quote, transition } from "../src/commerce-domain.ts";
+import { quote, transition, promotionQuotaAvailable } from "../src/commerce-domain.ts";
 process.env.JWT_SECRET = "test-only-secret-".repeat(4);
 test("rate limit and reset", () => {
   const r = new RateLimiter(2, 100);
@@ -73,4 +73,16 @@ test("terminal order states", () => {
       "cancelled",
     ])
       assert.equal(transition(s, t), false);
+});
+
+
+test("promotion usage quota: zero is unlimited and the configured cap is enforced", () => {
+  assert.equal(promotionQuotaAvailable(0, 0), true);
+  assert.equal(promotionQuotaAvailable(0, 100000), true);
+  assert.equal(promotionQuotaAvailable(1, 0), true);
+  assert.equal(promotionQuotaAvailable(1, 1), false);
+  assert.equal(promotionQuotaAvailable(5, 4), true);
+  assert.equal(promotionQuotaAvailable(5, 5), false);
+  assert.equal(promotionQuotaAvailable(-1, 0), false);
+  assert.equal(promotionQuotaAvailable(5, -1), false);
 });
