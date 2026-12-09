@@ -6,7 +6,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=apps/admin -- --port 3000",
+    "dev": "npm run dev:admin",
     "dev:storefront": "npm run dev -w @dopmart/storefront",
     "dev:admin": "npm run dev -w @dopmart/admin",
     "dev:api": "npm run dev -w @dopmart/api",
