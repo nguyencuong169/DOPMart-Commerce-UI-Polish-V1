@@ -602,7 +602,8 @@ function onCsvFile(event: Event) {
             name = get("name"),
             categoryInput = get("category"),
             price = Number(get("price")),
-            targetInput = get("target");
+            targetInput = get("target"),
+            stockInput = get("stock");
           const existing = id
             ? catalog.products.find((p) => p.id === id)
             : undefined;
