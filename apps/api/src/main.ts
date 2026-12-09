@@ -21,7 +21,6 @@ async function bootstrap(){
   next();
  });
  app.useStaticAssets(new ProductImageStorage().root,{prefix:'/uploads/products/'});
- app.useStaticAssets(new ProductImageStorage(process.env.COMMUNITY_IMAGES_ROOT || 'uploads/community','uploads/community/').root,{prefix:'/uploads/community/'});
  app.enableShutdownHooks();
  const config=new DocumentBuilder().setTitle('DOP Mart API').setVersion('18.0.0').addBearerAuth().build();
  if(process.env.NODE_ENV!=='production'||process.env.ENABLE_SWAGGER==='true')SwaggerModule.setup('docs',app,SwaggerModule.createDocument(app,config));
