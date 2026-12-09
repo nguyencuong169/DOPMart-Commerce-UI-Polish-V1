@@ -37,6 +37,7 @@ import ComboArtwork from "../components/common/ComboArtwork.vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import { getProductArtwork, NO_PRODUCT_ARTWORK } from "../utils/productArtwork";
 import { purchasePlan, pairPlan } from "../utils/productPurchase";
+import { stockLimit } from "../utils/guestCart";
 import { discountPercent } from "../utils/discountPercent";
 import { formatMoney } from "../utils/formatMoney";
 import ProductGrid from "../components/ProductGrid.vue";
