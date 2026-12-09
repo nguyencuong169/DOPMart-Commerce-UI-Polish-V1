@@ -74,6 +74,7 @@ export interface Promotion {
   kind: 'fixed' | 'percent' | 'shipping';
   value: number;
   minimum: number;
+  quantityLimit: number;
   active: boolean;
   startsAt: string | null;
   endsAt: string | null;
@@ -83,6 +84,7 @@ export interface PromotionUpsert {
   kind: 'fixed' | 'percent' | 'shipping';
   value: number;
   minimum: number;
+  quantityLimit: number;
   active: boolean;
   startsAt: string | null;
   endsAt: string | null;
