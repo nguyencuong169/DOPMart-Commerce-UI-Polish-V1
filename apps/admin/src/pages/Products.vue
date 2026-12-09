@@ -420,6 +420,7 @@ function edit(p?: AdminProduct) {
   if (loading.value) return;
   if (draft.value?.imagePreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(draft.value.imagePreviewUrl);
   error.value = "";
+  imageUploadError.value = false;
   imageName.value = "";
   pendingImageFile.value = null;
   clearImageRequested.value = false;
