@@ -3,7 +3,7 @@ export const COMBO_PREFIX='combo:';
 export const comboProductId=(id:string)=>COMBO_PREFIX+id;
 export const managedComboId=(id:string)=>id.startsWith(COMBO_PREFIX)?id.slice(COMBO_PREFIX.length):null;
 
-type Component={productId:string;qty:number;discountPct?:number|null;product:{id:string;name:string;price:number;active:boolean;category:string;inventory?:{quantity:number}|null}};
+type Component={productId:string;qty:number;discountPct?:number|null;product:{id:string;name:string;price:number;active:boolean;category:string;inventory?:{quantity:number;reservedQuantity?:number}|null}};
 export type ComboOffer={id:string;name:string;desc:string|null;comboPrice:number;isActive:boolean;status:string;startDate:Date|null;endDate:Date|null;quantityLimit:number;quantitySold:number;dailyHours?:string|null;items:Component[]};
 
 export function comboHoursValid(hours:string){
@@ -27,12 +27,12 @@ export function comboAvailabilityReason(c:ComboOffer,now=new Date()){
  if((c.startDate&&c.startDate>now)||(c.endDate&&c.endDate<now)||!withinDailyHours(c.dailyHours,now))return 'scheduled';
  if(!comboIsVisible(c,now))return 'invalid';
  if(c.quantityLimit>0&&c.quantitySold>=c.quantityLimit)return 'limit';
- if(c.items.some(i=>(i.product.inventory?.quantity??0)<i.qty))return 'stock';
+ if(c.items.some(i=>((i.product.inventory?.quantity??0)-(i.product.inventory?.reservedQuantity??0))<i.qty))return 'stock';
  return 'available';
 }
 export function comboAvailable(c:ComboOffer,now=new Date(),cap=99){
  if(!comboIsVisible(c,now))return 0;
- return Math.max(0,Math.min(cap,c.quantityLimit>0?c.quantityLimit-c.quantitySold:cap,...c.items.map(i=>Math.floor((i.product.inventory?.quantity??0)/i.qty))));
+ return Math.max(0,Math.min(cap,c.quantityLimit>0?c.quantityLimit-c.quantitySold:cap,...c.items.map(i=>Math.floor(((i.product.inventory?.quantity??0)-(i.product.inventory?.reservedQuantity??0))/i.qty))));
 }
 export function comboProduct(c:ComboOffer,now=new Date()){
  const retail=c.items.reduce((n,i)=>n+i.product.price*i.qty,0);
