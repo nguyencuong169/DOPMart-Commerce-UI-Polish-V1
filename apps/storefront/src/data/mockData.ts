@@ -29,7 +29,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-                desc: 'Nước giải khát có ga Coca-Cola lon 330ml hương vị nguyên bản sảng khoái tức thì cho mỗi bữa ăn.'
+        desc: 'Nước giải khát có ga Coca-Cola lon 330ml hương vị nguyên bản sảng khoái tức thì cho mỗi bữa ăn.'
       },
       {
         id: 'p2',
@@ -49,7 +49,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-                desc: 'Snack khoai tây tự nhiên Lay’s Classic lát mỏng giòn rụm, vị mặn dịu thơm ngon.'
+        desc: 'Snack khoai tây tự nhiên Lay’s Classic lát mỏng giòn rụm, vị mặn dịu thơm ngon.'
       },
       {
         id: 'p3',
@@ -69,7 +69,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-                desc: 'Bánh Orion Choco-Pie hộp 12 cái mềm mịn phủ sô-cô-la cùng nhân marshmallow dẻo thơm.'
+        desc: 'Bánh Orion Choco-Pie hộp 12 cái mềm mịn phủ sô-cô-la cùng nhân marshmallow dẻo thơm.'
       },
       {
         id: 'p4',
@@ -89,7 +89,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-                desc: 'Nước khoáng thiên nhiên La Vie 500ml thanh mát, bổ sung 6 khoáng chất thiết yếu mỗi ngày.'
+        desc: 'Nước khoáng thiên nhiên La Vie 500ml thanh mát, bổ sung 6 khoáng chất thiết yếu mỗi ngày.'
       },
       {
         id: 'p5',
@@ -109,7 +109,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: false,
         isFeatured: true,
-                desc: 'Mì ly Hảo Hảo hương vị tôm chua cay trứ danh, tiện lợi chỉ sau 3 phút.'
+        desc: 'Mì ly Hảo Hảo hương vị tôm chua cay trứ danh, tiện lợi chỉ sau 3 phút.'
       },
       {
         id: 'p6',
@@ -129,7 +129,7 @@ import type { Product } from '../types';
         badge: '-17%',
         isNew: false,
         isFeatured: true,
-                desc: 'Đậu phộng da cá giòn rụm vị cay đậm đà, thích hợp nhâm nhi cùng bạn bè.'
+        desc: 'Đậu phộng da cá giòn rụm vị cay đậm đà, thích hợp nhâm nhi cùng bạn bè.'
       },
       {
         id: 'p7',
@@ -149,7 +149,7 @@ import type { Product } from '../types';
         badge: 'Combo',
         isNew: false,
         isFeatured: true,
-                desc: 'Combo tiết kiệm gồm 1 lon Coca-Cola 330ml và 1 gói khoai tây Lay’s Classic 52g.'
+        desc: 'Combo tiết kiệm gồm 1 lon Coca-Cola 330ml và 1 gói khoai tây Lay’s Classic 52g.'
       },
       {
         id: 'p8',
@@ -169,7 +169,7 @@ import type { Product } from '../types';
         badge: '-30%',
         isNew: false,
         isFeatured: true,
-                desc: 'Ưu đãi tuần này giảm đến 30% cho bánh quy bơ thơm giòn.'
+        desc: 'Ưu đãi tuần này giảm đến 30% cho bánh quy bơ thơm giòn.'
       },
       {
         id: 'p9',
@@ -189,7 +189,7 @@ import type { Product } from '../types';
         badge: '-20%',
         isNew: false,
         isFeatured: false,
-                desc: 'Combo nạp năng lượng xế chiều gồm 2 lon Coca-Cola 330ml, 1 gói khoai tây Lay’s Classic và 1 ly mì Hảo Hảo.'
+        desc: 'Combo nạp năng lượng xế chiều gồm 2 lon Coca-Cola 330ml, 1 gói khoai tây Lay’s Classic và 1 ly mì Hảo Hảo.'
       },
       {
         id: 'p10',
@@ -209,7 +209,7 @@ import type { Product } from '../types';
         badge: '-25%',
         isNew: false,
         isFeatured: false,
-                desc: 'Bộ đôi giải khát sảng khoái Pepsi & Sting dâu kết hợp cùng snack tôm giòn rụm.'
+        desc: 'Bộ đôi giải khát sảng khoái Pepsi & Sting dâu kết hợp cùng snack tôm giòn rụm.'
       },
       {
         id: 'p11',
@@ -229,7 +229,7 @@ import type { Product } from '../types';
         badge: '-30%',
         isNew: false,
         isFeatured: false,
-                desc: 'Combo 3 ly mì ăn liền cao cấp tiện lợi cho bữa sáng hoặc tăng ca tối.'
+        desc: 'Combo 3 ly mì ăn liền cao cấp tiện lợi cho bữa sáng hoặc tăng ca tối.'
       },
       {
         id: 'p12',
@@ -249,7 +249,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-                desc: 'Nước ngọt ga Red Bull lon 250ml, nạp năng lượng ngay cho những giờ làm việc căng thẳng.'
+        desc: 'Nước ngọt ga Red Bull lon 250ml, nạp năng lượng ngay cho những giờ làm việc căng thẳng.'
       },
       {
         id: 'p13',
@@ -269,7 +269,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-                desc: 'Nước giải khát Sting hương dâu lon 330ml, vị chua ngọt sảng khoái giải khát ngay.'
+        desc: 'Nước giải khát Sting hương dâu lon 330ml, vị chua ngọt sảng khoái giải khát ngay.'
       },
       {
         id: 'p14',
@@ -289,7 +289,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-                desc: 'Pepsi lon 330ml hương cola cổ điển, bọt nước sảng khoái giải khát hoàn hảo.'
+        desc: 'Pepsi lon 330ml hương cola cổ điển, bọt nước sảng khoái giải khát hoàn hảo.'
       },
       {
         id: 'p15',
@@ -309,7 +309,7 @@ import type { Product } from '../types';
         badge: 'Bán chạy',
         isNew: false,
         isFeatured: true,
-                desc: "Lay's Classic vị nguyên bản 44g, khoai tây chiên giòn rụm, vị béo ngậy hấp dẫn."
+        desc: "Lay's Classic vị nguyên bản 44g, khoai tây chiên giòn rụm, vị béo ngậy hấp dẫn."
       },
       {
         id: 'p16',
@@ -329,7 +329,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: false,
-                desc: 'Tương ớt Chinsu hương vị cay ngon, đậm đà, thích hợp làm nguyên liệu nấu ăn hoặc chấm kèm món ăn.'
+        desc: 'Tương ớt Chinsu hương vị cay ngon, đậm đà, thích hợp làm nguyên liệu nấu ăn hoặc chấm kèm món ăn.'
       },
       {
         id: 'p17',
@@ -349,7 +349,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: false,
-                desc: 'Mì ly Modern hương vị đậm đà, tiện lợi chế biến trong 3 phút.'
+        desc: 'Mì ly Modern hương vị đậm đà, tiện lợi chế biến trong 3 phút.'
       },
       {
         id: 'p18',
@@ -369,7 +369,7 @@ import type { Product } from '../types';
         badge: 'Mới',
         isNew: true,
         isFeatured: false,
-                desc: 'Snack cay cay, giòn rụm, vị cay đậm đà thích hợp cho những ai thích thách thức vị cay.'
+        desc: 'Snack cay cay, giòn rụm, vị cay đậm đà thích hợp cho những ai thích thách thức vị cay.'
       }
     ];
 
