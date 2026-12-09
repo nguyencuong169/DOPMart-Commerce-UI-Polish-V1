@@ -34,6 +34,8 @@ Tạo `apps/api/.env`:
 
 ```env
 DATABASE_URL="postgresql://dopmart:replace-with-a-local-password@localhost:5432/dopmart?schema=public"
+PG_ADMIN_USER=postgres
+PG_ADMIN_PASSWORD=
 PORT=3000
 PRODUCT_IMAGES_ROOT=./uploads/products
 JWT_SECRET="replace-with-a-random-secret-at-least-32-characters"
@@ -58,10 +60,9 @@ Chạy từ thư mục gốc repository:
 ```powershell
 npm ci
 npm run db:setup
-npm run db:status
 ```
 
-`db:setup` chạy validate schema, deploy migration đã commit, generate Prisma Client, tạo 7 danh mục chuẩn và tạo các tài khoản khởi tạo còn thiếu (3 nhân viên và 3 khách hàng). Mật khẩu mới được ghi vào `TEST_LOGIN_ACCOUNTS.generated.md` ở thư mục gốc. Tài khoản đã tồn tại được giữ nguyên.
+`db:setup` là lệnh duy nhất: tự kết nối PostgreSQL, tạo role và database nếu chưa tồn tại, validate schema, deploy migration đã commit, generate Prisma Client, tạo 7 danh mục chuẩn và tạo các tài khoản khởi tạo còn thiếu (3 nhân viên và 3 khách hàng). Nếu chưa khai báo `PG_ADMIN_PASSWORD`, script sẽ yêu cầu nhập mật khẩu quản trị PostgreSQL. Dữ liệu và mật khẩu role đã tồn tại được giữ nguyên. Mật khẩu mới được ghi vào `TEST_LOGIN_ACCOUNTS.generated.md` ở thư mục gốc. Tài khoản đã tồn tại được giữ nguyên.
 
 Lệnh này không tạo sản phẩm, tồn kho, đơn hàng, khuyến mãi hoặc dữ liệu QA. Không chạy `npm run db:seed` trên database dùng thật; lệnh đó chỉ dành cho database QA disposable có `QA_DISPOSABLE_DB=yes`.
 
