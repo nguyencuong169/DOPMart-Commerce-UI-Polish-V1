@@ -4,9 +4,8 @@ import { ArrowRight } from '@lucide/vue';
 import { categories } from '../../stores/catalog';
 import { actions } from '../../runtime/storefront';
 import CategoryTile from '../common/CategoryTile.vue';
-import { CATEGORIES } from '../../data/mockData';
 defineProps<{ loading?: boolean }>();
-const list = computed(() => categories.length ? categories : CATEGORIES);
+const list = computed(() => categories);
 function openCategory(id: string) {
   actions.openCatalogCategory(id);
 }
