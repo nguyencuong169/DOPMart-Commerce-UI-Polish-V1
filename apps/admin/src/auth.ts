@@ -1,8 +1,5 @@
 import { ref } from 'vue';
-import { mockAdminRequest, mockLogin, mockRefresh, mockSession } from './mockApi';
-
 const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
-const isMockMode = import.meta.env.VITE_API_MODE === 'mock';
 
 function getStorageItem(key: string): string {
   return typeof localStorage !== 'undefined' ? localStorage.getItem(key) || '' : '';
@@ -22,18 +19,6 @@ if (!staff.value && storedStaff) {
   try { staff.value = JSON.parse(storedStaff); } catch { staff.value = null; }
 }
 async function request(path: string, body?: unknown) {
-  if (isMockMode) {
-    if (path === '/auth/login') {
-      const b = (body ?? {}) as { email: string; password: string };
-      return mockLogin(b.email, b.password);
-    }
-    if (path === '/auth/session') return mockSession(access);
-    if (path === '/auth/refresh') {
-      const b = (body ?? {}) as { refreshToken: string };
-      return mockRefresh(b.refreshToken);
-    }
-    if (path === '/auth/logout') return { ok: true };
-  }
   const r = await fetch(base + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Authorization: 'Bearer ' + access },
@@ -90,10 +75,6 @@ export async function logout() {
 }
 export async function adminRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   if (!await checkSession()) throw Error('Ph\u00ean \u0111\u0103ng nh\u1eadp h\u1ebft h\u1ea1n');
-  if (isMockMode) {
-    if (body instanceof FormData) throw Error('Upload ảnh cần kết nối API thật; mock mode không lưu file ảnh.');
-    return mockAdminRequest<T>(path, method, body, access);
-  }
   const r = await fetch(base + '/admin' + path, {
     method,
     headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Authorization: 'Bearer ' + access },
