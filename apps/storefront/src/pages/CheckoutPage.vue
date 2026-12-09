@@ -79,19 +79,14 @@ const deliveryProgress = computed(
 watch(
   () => [form.name, form.phone, form.street],
   () => {
-    if (!customer.remote || customer.connected.value) saveDeliveryDraft(form);
+    if (customer.connected.value) saveDeliveryDraft(form);
   },
   { flush: "sync" },
 );
 const fieldErrors = ref<DeliveryErrors>({});
 const voucher = ref(checkoutDraft.voucher ?? checkoutState.coupon?.code ?? "");
 const appliedCode = ref(checkoutState.coupon?.code || "");
-const couponBelowMinimum = computed(
-  () =>
-    !customer.remote &&
-    appliedCode.value === "FREESHIP" &&
-    totals.value.subtotal < 199000,
-);
+const couponBelowMinimum = computed(() => false);
 const voucherDirty = computed(
   () => normalizeVoucher(voucher.value) !== appliedCode.value,
 );
@@ -108,16 +103,7 @@ let quoteSequence = 0;
 let activeQuoteKey = "";
 const savedAddresses = ref<
   { id: string; recipient: string; phone: string; address: string }[]
->(
-  customer.remote
-    ? []
-    : auth.addresses.map((a) => ({
-        id: a.id,
-        recipient: a.recipient || auth.profile.name,
-        phone: a.phone || auth.profile.phone,
-        address: a.detail,
-      })),
-);
+>([]);
 const addressId = ref("");
 const touched = new Set<keyof DeliveryFields>();
 const signature = computed(() =>
@@ -137,14 +123,8 @@ const fingerprint = computed(() =>
 const retryAllowed = computed(() =>
   canRetryCheckout(checkoutDraft.attempt, fingerprint.value),
 );
-const totalAmount = computed(() =>
-  customer.remote
-    ? (serverQuote.value?.total ?? totals.value.subtotal)
-    : totals.value.grandTotal,
-);
-const totalLabel = computed(() =>
-  customer.remote && !serverQuote.value ? "Tạm tính" : "Tổng thanh toán",
-);
+const totalAmount = computed(() => serverQuote.value?.total ?? totals.value.subtotal);
+const totalLabel = computed(() => serverQuote.value ? "Tổng thanh toán" : "Tạm tính");
 const canOrder = computed(
   () =>
     retryAllowed.value &&
@@ -155,7 +135,7 @@ const canOrder = computed(
     !reviewRequired.value &&
     !submitting.value &&
     !customer.busy.value &&
-    (!customer.remote || (!!serverQuote.value && !quoteBusy.value)),
+    !!serverQuote.value && !quoteBusy.value,
 );
 const priceReady = computed(
   () =>
@@ -163,7 +143,7 @@ const priceReady = computed(
     !couponBelowMinimum.value &&
     !quoteFailure.value &&
     !reviewRequired.value &&
-    (!customer.remote || !!serverQuote.value),
+    !!serverQuote.value,
 );
 function chooseAddress() {
   const a = savedAddresses.value.find((x) => x.id === addressId.value);
@@ -194,8 +174,7 @@ watch(
     if (a && !deliveryMatchesAddress(form, a)) addressId.value = "";
   },
 );
-if (customer.remote)
-  void customer
+void customer
     .request<typeof savedAddresses.value>("/commerce/addresses")
     .then((rows) => (savedAddresses.value = rows))
     .catch(
@@ -212,7 +191,6 @@ function invalidateQuote() {
 }
 async function preview(code = appliedCode.value) {
   if (
-    !customer.remote ||
     !selected.value.length ||
     reviewRequired.value ||
     submitting.value
@@ -252,7 +230,7 @@ watch(
   signature,
   () => {
     invalidateQuote();
-    if (customer.remote && selected.value.length && !voucherDirty.value)
+    if (selected.value.length && !voucherDirty.value)
       void preview();
   },
   { immediate: true },
@@ -261,10 +239,8 @@ watch(
   () => normalizeVoucher(voucher.value),
   (code) => {
     checkoutDraft.voucher = code;
-    if (customer.remote) {
-      invalidateQuote();
-      if (!voucherDirty.value) void preview(code);
-    } else quoteFailure.value = "";
+    invalidateQuote();
+    if (!voucherDirty.value) void preview(code);
   },
 );
 onUnmounted(() => {
@@ -275,16 +251,7 @@ async function applyVoucher() {
   const code = normalizeVoucher(voucher.value);
   voucher.value = code;
   await nextTick();
-  if (customer.remote) {
-    void preview(code);
-    return;
-  }
-  actions.applyCouponCode(code);
-  appliedCode.value = checkoutState.coupon?.code || "";
-  quoteFailure.value =
-    code !== appliedCode.value
-      ? "Mã ưu đãi không hợp lệ hoặc chưa đủ điều kiện."
-      : "";
+  void preview(code);
 }
 async function useSaved(code: string) {
   voucher.value = code;
@@ -294,13 +261,8 @@ async function useSaved(code: string) {
 async function removeVoucher() {
   voucher.value = "";
   appliedCode.value = "";
-  if (customer.remote) {
-    await nextTick();
-    if (!quoteBusy.value) void preview("");
-  } else {
-    actions.applyCouponCode("");
-    quoteFailure.value = "";
-  }
+  await nextTick();
+  if (!quoteBusy.value) void preview("");
 }
 function validateField(field: keyof DeliveryFields) {
   touched.add(field);
@@ -338,10 +300,6 @@ async function submit() {
     ) as (keyof DeliveryFields)[])
       touched.add(field);
     await focusDeliveryField(first);
-    return;
-  }
-  if (!customer.remote) {
-    actions.submitCheckoutOrder(form, "cod");
     return;
   }
   submitting.value = true;
@@ -699,16 +657,6 @@ async function submit() {
               }}</strong>
             </div>
           </div>
-          <CheckoutSummary
-            v-if="!customer.remote"
-            :subtotal="totals.subtotal"
-            :shipping-fee="totals.shippingFee"
-            :shipping-discount="totals.shippingDiscount"
-            :coupon-discount="totals.couponDiscount"
-            :coupon-code="checkoutState.coupon?.code"
-            :grand-total="totals.grandTotal"
-            total-label="Tổng thanh toán"
-          />
           <p
             v-if="
               customer.remote &&
