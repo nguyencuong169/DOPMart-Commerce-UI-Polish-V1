@@ -10,7 +10,6 @@ const email = ref("");
 const password = ref("");
 const error = ref("");
 const busy = ref(false);
-const isLogin = ref(false); // Tracks login state
 const alertShow = ref(false);
 const alertTitle = ref("");
 const alertMessage = ref("");
@@ -94,7 +93,6 @@ async function submit() {
   busy.value = true;
   try {
     await login(e, p);
-    isLogin.value = true; // ADD: Set login state to true on success
     showAlert(
       "neon",
       `XÁC THỰC THÀNH CÔNG // ${terminal.value} • ${shift.value}`,
@@ -103,7 +101,6 @@ async function submit() {
     showToast(`AUTH_OK // ${terminal.value} ONLINE`);
     await router.replace("/");
   } catch {
-    isLogin.value = false; // ADD: Set login state to false on failure
     triggerShake();
     showAlert(
       "coral",
@@ -114,14 +111,6 @@ async function submit() {
   } finally {
     busy.value = false;
   }
-}
-
-async function fillDemo() {
-  email.value = "super_admin@demo.invalid";
-  password.value = "DemoPass123!";
-  clearErrors();
-  hideAlert();
-  showToast("FILLED // SUPER_ADMIN (DEMO)");
 }
 
 function handleResetSubmit() {
@@ -266,16 +255,6 @@ function handleResetSubmit() {
         </button>
       </form>
 
-      <!-- Quick Fill Demo Credential Box -->
-      <div class="demo-strip">
-        <div class="demo-strip-info">
-          <b>TÀI KHOẢN DEMO // SUPER_ADMIN</b>
-          <span>super_admin@demo.invalid / DemoPass123!</span>
-        </div>
-        <button type="button" class="act-btn" @click="fillDemo">
-          Điền nhanh
-        </button>
-      </div>
     </div>
   </main>
   </div>
