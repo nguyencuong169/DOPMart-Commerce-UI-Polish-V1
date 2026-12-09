@@ -67,6 +67,10 @@ model Customer {
   wishlist WishlistItem[]
   ownedGroupOrders GroupOrder[] @relation("GroupOrderOwner")
   groupMemberships GroupOrderMember[]
+  communityPosts CommunityPost[]
+  communityComments CommunityComment[]
+  communityReactions CommunityReaction[]
+  communitySaves CommunitySavedPost[]
 }
 model Staff {
   id String @id @default(cuid())
@@ -318,4 +322,55 @@ model GroupOrderItem {
   product Product @relation(fields:[productId], references:[id])
   @@unique([memberId, productId])
   @@index([groupId, productId])
+}
+
+
+model CommunityPost {
+  id String @id @default(cuid())
+  authorId String
+  author Customer @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  category String
+  title String
+  body String
+  status String @default("ACTIVE")
+  expiresAt DateTime
+  closedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  comments CommunityComment[]
+  reactions CommunityReaction[]
+  saves CommunitySavedPost[]
+  @@index([status, expiresAt, createdAt])
+  @@index([authorId, createdAt])
+  @@index([category, status, createdAt])
+}
+model CommunityComment {
+  id String @id @default(cuid())
+  postId String
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId String
+  author Customer @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  body String
+  createdAt DateTime @default(now())
+  @@index([postId, createdAt])
+}
+model CommunityReaction {
+  id String @id @default(cuid())
+  postId String
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([postId, customerId])
+}
+model CommunitySavedPost {
+  postId String
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([postId, customerId])
+  @@index([customerId, createdAt])
 }
