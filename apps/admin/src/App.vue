@@ -28,7 +28,6 @@ const pageSubtitle = computed(() => {
     '/receipts': 'Lập phiếu nhập kho & xác nhận cộng tồn',
     '/reports': 'Phân tích tồn kho theo danh mục và giá trị hàng hóa',
     '/promotions': 'Quản lý khuyến mãi & gói combo',
-    '/content': 'Quản lý banner hiển thị trên trang chủ cửa hàng',
     '/staff': 'Quản lý tài khoản nhân viên & phân quyền trạm POS',
     '/': 'Tổng quan hoạt động trạm POS hôm nay',
   };
@@ -45,7 +44,6 @@ const allNavItems: NavItemConfig[] = [
   { key: '/inventory', label: 'Tồn kho', mobileLabel: 'Tồn kho', to: '/inventory' },
   { key: '/receipts', label: 'Phiếu nhập kho', mobileLabel: 'Nhập kho', to: '/receipts' },
   { key: '/promotions', label: 'Khuyến mãi', mobileLabel: 'Khuyến mãi', to: '/promotions' },
-  { key: '/content', label: 'Nội dung', mobileLabel: 'Nội dung', to: '/content' },
   { key: '/reports', label: 'Báo cáo', mobileLabel: 'Báo cáo', to: '/reports' },
   { key: '/staff', label: 'Nhân viên', mobileLabel: 'Nhân viên', to: '/staff' },
 ];

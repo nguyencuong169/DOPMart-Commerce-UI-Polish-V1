@@ -31,14 +31,13 @@ async function main(): Promise<void> {
     db.cartItem.findMany({ take: 0 }),
     db.customerAddress.findMany({ take: 0 }),
     db.wishlistItem.findMany({ take: 0 }),
-    db.banner.findMany({ take: 0 }),
     db.orderCombo.findMany({ take: 0 }),
     db.groupOrder.findMany({ take: 0, include: { members: true, items: true } }),
     db.groupOrderMember.findMany({ take: 0 }),
     db.groupOrderItem.findMany({ take: 0 }),
   ]);
 
-  console.log('Prisma database contract OK: all 24 models and combo relations are queryable.');
+  console.log('Prisma database contract OK: all 23 models and combo relations are queryable.');
 }
 
 main()

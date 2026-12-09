@@ -13,7 +13,7 @@ Inputs: DOPMart-Step4-Catalog-Polish.html and V19 RC1 source. No runtime verific
 - `pages/AccountPage.vue`: profile form shows toast only; local addresses and preferences.
 - `runtime/storefront.ts`: remote mode disallows selection/bulk handling and redirects rebuy to login; `CheckoutPage.vue` supports COD only in remote.
 - `pages/OrdersPage.vue`: confirmed status not included in status tabs; historical product rendering uses current PRODUCTS.
-- `apps/admin/src/pages/Customers.vue`, Content.vue, Users.vue, Settings.vue use RecordsPage; dashboard explicitly mock.
+- `apps/admin/src/pages/Customers.vue`, Users.vue and Settings.vue use RecordsPage; the obsolete banner Content.vue page has been removed; dashboard explicitly mock.
 - Original HTML has nine top-level storefront views; no dedicated news or feedback route identified. These are scope extensions, not evidence of completed conversion.
 
 ## Execution sequence
