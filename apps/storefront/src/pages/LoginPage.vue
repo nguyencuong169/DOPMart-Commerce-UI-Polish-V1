@@ -50,48 +50,47 @@ async function submit() {
     return;
   }
   if (customer.busy.value) return;
-    customer.busy.value = true;
-    try {
-      await customer.login(
-        contact.value.trim(),
-        password.value,
-        isReg.value ? name.value.trim() : undefined,
+  customer.busy.value = true;
+  try {
+    await customer.login(
+      contact.value.trim(),
+      password.value,
+      isReg.value ? name.value.trim() : undefined,
+    );
+    const profile = await customer.request<{
+      name: string;
+      email: string;
+      phone: string | null;
+    }>("/commerce/profile");
+    Object.assign(auth.profile, {
+      name: profile.name,
+      email: profile.email,
+      phone: profile.phone || "",
+    });
+    auth.signedIn = true;
+    const results = await Promise.allSettled([
+      claimGuestCart(purchaseLogin.value),
+      reloadRemoteWishlist(),
+    ]);
+    if (results.some((x) => x.status === "rejected"))
+      actions.showToast(
+        "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.",
       );
-      const profile = await customer.request<{
-        name: string;
-        email: string;
-        phone: string | null;
-      }>("/commerce/profile");
-      Object.assign(auth.profile, {
-        name: profile.name,
-        email: profile.email,
-        phone: profile.phone || "",
-      });
-      auth.signedIn = true;
-      const results = await Promise.allSettled([
-        claimGuestCart(purchaseLogin.value),
-        reloadRemoteWishlist(),
-      ]);
-      if (results.some((x) => x.status === "rejected"))
-        actions.showToast(
-          "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.",
-        );
-      password.value = "";
-      if (results[0].status === "rejected" || results[0].value === false) {
-        actions.showToast(
-          "Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.",
-        );
-        void router.replace({ name: "cart" });
-        return;
-      }
-      finishLogin();
-    } catch (e) {
-      failure.value =
-        "Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại. ";
-    } finally {
-      customer.busy.value = false;
+    password.value = "";
+    if (results[0].status === "rejected" || results[0].value === false) {
+      actions.showToast(
+        "Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.",
+      );
+      void router.replace({ name: "cart" });
+      return;
     }
-  return;
+    finishLogin();
+  } catch {
+    failure.value =
+      "Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.";
+  } finally {
+    customer.busy.value = false;
+  }
 }
 function changeMode() {
   isReg.value = !isReg.value;
