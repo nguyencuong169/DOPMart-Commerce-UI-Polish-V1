@@ -511,7 +511,7 @@ async function saveEditedPromo(code: string) {
   const minimum = Math.max(0, parseInt((minInput?.value || "0"), 10) || p.minimum);
   const quantityLimitRaw = quantityLimitInput?.value.trim() ?? String(p.quantityLimit);
   const quantityLimit = Number(quantityLimitRaw);
-  if (!Number.isSafeInteger(quantityLimit) || quantityLimit < 0) {
+  if (quantityLimitRaw === "" || !Number.isSafeInteger(quantityLimit) || quantityLimit < 0) {
     showToast("Giới hạn lượt sử dụng phải là số nguyên không âm", "coral");
     return;
   }
