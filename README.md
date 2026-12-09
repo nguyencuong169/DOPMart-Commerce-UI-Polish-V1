@@ -18,13 +18,13 @@ Guest cart persistence stores only the visitor's own selected items while unauth
 1. Install Node.js 22 and PostgreSQL 16, then ensure the PostgreSQL service is running on port 5432.
 2. Create a PostgreSQL role and database for DOPMart (see `docs/database-workflow.md`).
 3. Install dependencies: `npm ci`.
-4. Configure `apps/api/.env` with `DATABASE_URL`, `JWT_SECRET` (at least 32 characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+4. Configure `apps/api/.env` with `DATABASE_URL`, `PG_ADMIN_USER` (normally `postgres`), optional `PG_ADMIN_PASSWORD` (leave blank to enter it when prompted), `JWT_SECRET` (at least 32 characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 5. Configure `apps/admin/.env.local` and `apps/storefront/.env.local` with `VITE_API_BASE_URL=http://localhost:3000/api`.
 6. Initialize or update the database:
    ```bash
    npm run db:setup
    ```
-   This validates the schema, applies committed migrations, generates Prisma Client, inserts the 7 canonical categories, and creates any missing 3 staff + 3 customer starter accounts.
+   This single command connects to local PostgreSQL, creates the application role and database if missing, validates the schema, applies committed migrations, generates Prisma Client, inserts the 7 canonical categories, and creates any missing 3 staff + 3 customer starter accounts. Existing roles, databases, passwords and data are preserved.
 7. Newly generated passwords are written to the ignored root file `TEST_LOGIN_ACCOUNTS.generated.md`. The tracked `apps/TEST_LOGIN_ACCOUNTS.md` lists account identities only. No products, inventory, orders, promotions or QA fixtures are inserted.
 8. Start each service in a separate terminal:
    ```bash
@@ -38,7 +38,7 @@ Guest cart persistence stores only the visitor's own selected items while unauth
 
 | Command | Purpose | Environment |
 | --- | --- | --- |
-| `npm run db:setup` | Validate schema, deploy committed migrations, generate Prisma Client, seed canonical categories, and create missing starter accounts | Local/dev database only |
+| `npm run db:setup` | Create missing PostgreSQL role/database, deploy migrations, generate Prisma Client, seed canonical categories and create missing starter accounts | Local/dev database only |
 | `npm run db:validate` | Validate `schema.prisma` without changing the database | Any |
 | `npm run db:generate` | Generate Prisma Client; does not apply migrations | Any |
 | `npm run db:status` | Show applied/pending/failed migration status | Configured database |
