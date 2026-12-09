@@ -962,6 +962,7 @@ export async function mockAdminRequest<T>(
       kind: b.kind,
       value: Number(b.value),
       minimum: Number(b.minimum),
+      quantityLimit: Number(b.quantityLimit ?? (idx >= 0 ? db.promotions[idx].quantityLimit : 0)),
       active: Boolean(b.active),
       startsAt: b.startsAt ?? null,
       endsAt: b.endsAt ?? null,
