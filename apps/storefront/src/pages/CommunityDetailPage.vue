@@ -32,7 +32,7 @@ onMounted(load);
     <p class="community-body">{{post.body}}</p>
     <div v-if="post.images?.length" class="community-images"><img v-for="img in post.images" :key="img.id" :src="communityImageUrl(img.imagePath)" alt="Ảnh đính kèm"></div>
     <label v-if="post.isOwner && post.status==='ACTIVE' && (post.images?.length||0)<4" class="add-images">＋ Thêm ảnh ({{post.images?.length||0}}/4)<input type="file" accept="image/jpeg,image/png,image/webp" multiple @change="addImages"></label>
-    <p :class="post.status==='ACTIVE'?'community-active':'community-state'">{{post.status==="ACTIVE"?"Đang hoạt động":post.status==="CLOSED"?"Unavailable · Không còn khả dụng · Đã đóng":"Unavailable · Không còn khả dụng · Đã hết hạn"}}</p>
+    <p :class="post.status==='ACTIVE'?'community-active':'community-state'">{{post.status==="ACTIVE"?"Đang hoạt động":post.status==="CLOSED"?"Unavailable · Không còn khả dụng · Đã đóng":post.status==="EXPIRED"?"Unavailable · Không còn khả dụng · Đã hết hạn":"Đã ẩn bởi quản trị viên"}}</p>
     <div class="community-actions">
       <template v-if="post.status==='ACTIVE'">
         <button v-for="r in reactions" :key="r.type" :class="{selected:post.myReaction===r.type}" :aria-pressed="post.myReaction===r.type" @click="react(r.type)">{{r.label}}</button>
