@@ -14,7 +14,6 @@ const contractFiles = [
   'apps/api/prisma/types.ts',
   'apps/api/prisma/mockData.ts',
   'apps/storefront/src/types/index.ts',
-  'apps/storefront/src/data/mockData.ts',
 ];
 
 async function sourceFiles(directory) {
