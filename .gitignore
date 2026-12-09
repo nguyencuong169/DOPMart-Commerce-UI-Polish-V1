@@ -8,3 +8,8 @@ test-results/
 
 # Local test credentials (never commit)
 /TEST_LOGIN_ACCOUNTS.md
+
+# Generated browser evidence and local test credentials
+.playwright-mcp/
+screenshots/
+**/TEST_LOGIN_ACCOUNTS.md
