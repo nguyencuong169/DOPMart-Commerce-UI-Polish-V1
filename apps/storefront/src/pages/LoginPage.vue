@@ -213,9 +213,6 @@ function changeMode() {
           class="commerce234-login-back purchase-text-link"
           >Tiếp tục xem sản phẩm</RouterLink
         >
-        <p v-if="!customer.remote" class="login-demo">
-          Chế độ demo — không xác thực máy chủ. Không sử dụng mật khẩu thật.
-        </p>
       </form>
     </div>
   </section>
