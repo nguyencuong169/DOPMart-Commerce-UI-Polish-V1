@@ -249,7 +249,7 @@ export class ComboAdminController {
       const retailPrice = product.price;
       const lineGross = retailPrice * qty;
       const discountPct = item.discountPct;
-      const stock = product.inventory?.quantity ?? 0;
+      const stock = Math.max(0, (product.inventory?.quantity ?? 0) - (product.inventory?.reservedQuantity ?? 0));
       const maxBundlesBySku = qty > 0 ? Math.floor(stock / qty) : 0;
       return {
         productId: product.id,
