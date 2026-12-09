@@ -55,6 +55,7 @@ const imageInput = ref<HTMLInputElement | null>(null);
 const pendingImageFile = ref<File | null>(null);
 const clearImageRequested = ref(false);
 const imageBusy = ref(false);
+const imageUploadError = ref(false);
 const imageName = ref("");
 const {
   confirmOpen,
@@ -75,6 +76,7 @@ async function chooseImage(event: Event) {
     return;
   }
   imageBusy.value = true;
+  imageUploadError.value = false;
   error.value = "";
   try {
     const bitmap = await createImageBitmap(file);
@@ -348,6 +350,7 @@ async function save() {
       clearImageRequested.value,
     );
     const savedName = payload.name;
+    imageUploadError.value = false;
     resetPanel();
     showToast(`Lưu sản phẩm // ${savedName}`, "neon");
   } catch (e) {
@@ -355,6 +358,7 @@ async function save() {
     if (savedProductId && draft.value) {
       const wasNewProduct = editingId.value === null;
       editingId.value = savedProductId;
+      imageUploadError.value = true;
       draft.value.id = savedProductId;
       draft.value.sku = savedProductId;
       error.value = wasNewProduct
@@ -1497,7 +1501,7 @@ watchEffect(() =>
               id="product-edit-form"
               class="pos-form-grid"
             >
-              <p v-if="error" class="full" role="alert">{{ error }}</p>
+              <p v-if="error" class="form-error full" role="alert">{{ error }}</p>
               <div class="pos-field full">
                 <label>Tên sản phẩm *</label>
                 <input
@@ -1618,7 +1622,7 @@ watchEffect(() =>
               </div>
               <div class="pos-field full upload-field-bottom">
                 <label>Ảnh sản phẩm (Tải ảnh lên từ thiết bị)</label>
-                <div class="upload-box">
+                <div class="upload-box" :class="{ 'has-error': imageUploadError }">
                   <div class="upload-preview">
                     <img
                       width="72"
@@ -2250,6 +2254,26 @@ tbody tr:hover td {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+ .form-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-coral);
+  border-left: 4px solid var(--coral);
+  border-radius: var(--radius-md);
+  background: rgba(255, 107, 87, 0.10);
+  color: var(--coral);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.5;
+}
+.upload-box.has-error {
+  border: 1.5px solid var(--coral);
+  background: rgba(255, 107, 87, 0.07);
+  box-shadow: 0 0 0 2px rgba(255, 107, 87, 0.12);
+}
+.upload-box.has-error .upload-preview {
+  border-color: var(--coral);
 }
 .upload-preview {
   width: 72px;
