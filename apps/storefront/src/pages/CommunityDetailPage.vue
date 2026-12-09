@@ -38,6 +38,7 @@ onMounted(load);
         <button v-for="r in reactions" :key="r.type" :class="{selected:post.myReaction===r.type}" :aria-pressed="post.myReaction===r.type" @click="react(r.type)">{{r.label}}</button>
         <button @click="save">{{post.saved?"✓ Đã lưu":"☆ Lưu tin"}}</button>
       </template>
+      <button v-if="post.status!=='ACTIVE' && post.saved" @click="save">Bỏ lưu tin</button>
       <button @click="copyLink">Chia sẻ liên kết</button>
       <button v-if="post.isOwner && post.status==='ACTIVE'" class="close-button" @click="closePost">Đóng tin</button>
     </div>
