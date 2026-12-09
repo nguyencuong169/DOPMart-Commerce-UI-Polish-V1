@@ -118,8 +118,6 @@ function proceedToCheckout(){if(!totals().selectedItems.length){showToast('Vui l
 function applyCouponCode(_code:string){showToast('Nhập voucher tại trang thanh toán');}
 function closeModal(_id?:string){modalState.active=null;modalState.mode=null;}
 function submitCheckoutOrder(){showToast('Đơn hàng phải được tạo qua API thanh toán.','error');}
-function getCartBasketSvg(){return '';}
-function getCheckoutBagSvg(){return '';}
 
 
 export const actions={
@@ -130,7 +128,7 @@ export const actions={
   toggleMobileSearch(){document.getElementById('desktop-search')?.focus();},
   handleMobileNav(key:string){switchView(({home:'storefront',products:'catalog',orders:'orders',account:'account',cart:'cart',deals:'deals',wishlist:'account'} as Record<string,string>)[key]||'storefront',key==='wishlist'?'wishlist':'overview');},
   getStoreHoursStatus(){const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).replace(':',''));return {isOpen:hour>=830&&hour<1730,checkoutBadge:'Giờ phục vụ: 8:30 – 17:30'};},
-  getCartBasketSvg,getCheckoutBagSvg,getCategorySvg:(_id:string)=>'',formatMoney,
+  getCategorySvg:(_id:string)=>'',formatMoney,
   openCouponModal(){modalState.active='account-modal';modalState.mode='coupon';},
   closeModal,backdropClose(event:MouseEvent,modalId:string){if((event.target as HTMLElement)?.id===modalId)closeModal();},
   saveAndApplyVoucher(code:string){applyCouponCode(code);},
