@@ -13,9 +13,7 @@
     "db:seed": "prisma db seed",
     "admin:create": "tsx prisma/create-admin.ts",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "db:demo": "tsx prisma/demo.ts",
-    "db:images:backfill": "tsx prisma/backfill-product-images.ts",
-    "db:images:setup": "npm run db:deploy && npm run db:generate && npm run db:images:backfill"
+    "db:demo": "tsx prisma/demo.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
