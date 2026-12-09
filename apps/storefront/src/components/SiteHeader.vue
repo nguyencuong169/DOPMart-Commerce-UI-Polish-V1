@@ -80,6 +80,7 @@ async function navigateSuggestions(event:KeyboardEvent){
       <RouterLink v-for="link in primaryLinks" :key="link.to" :to="link.to" custom v-slot="{ href, navigate }">
         <a :href="href" :aria-current="link.active() ? 'page' : undefined" @click="navigate">{{ link.label }}</a>
       </RouterLink>
+      <RouterLink v-if="isSignedIn" to="/community" :aria-current="route.name==='community'||route.name==='community-detail'?'page':undefined">Cộng đồng</RouterLink>
       <a href="/#about-dop" @click="openAbout">Về DOP Mart</a>
     </nav>
     <form ref="searchForm" class="header-search commerce-search" role="search" @keydown="navigateSuggestions" @submit.prevent="search()" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">

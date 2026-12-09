@@ -57,6 +57,7 @@ function openAbout(){setDrawerOpen(false);void actions.openStorefrontSection('ab
       <button ref="closeButton" type="button" aria-label="Đóng menu" class="modal-close" @click="setDrawerOpen(false)"><X :size="22" aria-hidden="true"/></button>
     </div>
     <nav class="commerce231-drawer-links" aria-label="Danh mục điều hướng">
+      <RouterLink v-if="remote?connected:auth.signedIn" to="/community" class="drawer-link" :aria-current="route.name==='community'||route.name==='community-detail'?'page':undefined" @click="setDrawerOpen(false)"><Info :size="20" aria-hidden="true"/><span>Bảng rao vặt</span><ChevronRight :size="16" aria-hidden="true"/></RouterLink>
       <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="drawer-link" :aria-current="link.active()?'page':undefined" @click="setDrawerOpen(false);if(link.to==='/'&&route.name==='storefront')actions.scrollToSection('top')">
         <component :is="link.icon" :size="20" aria-hidden="true"/><span>{{link.label}}</span><span v-if="link.to==='/cart'&&cartCount" class="commerce231-drawer-count">{{cartCount>99?'99+':cartCount}}</span><ChevronRight :size="16" aria-hidden="true"/>
       </RouterLink>
