@@ -42,10 +42,12 @@ function findPsql() {
   throw new Error('Cannot find psql. Add PostgreSQL <version>/bin to Windows PATH, then reopen VS Code.');
 }
 const psql = findPsql();
-const adminUser = process.env.PG_ADMIN_USER || 'postgres';
+const adminUser = process.env.PG_ADMIN_USER || databaseUser;
 // Force UTF-8 for every psql process. Windows locales may otherwise default libpq to SJIS/CP932.
 const adminEnv: Record<string, string> = { ...process.env, PGCLIENTENCODING: 'UTF8' };
 if (process.env.PG_ADMIN_PASSWORD) adminEnv.PGPASSWORD = process.env.PG_ADMIN_PASSWORD;
+// When running DDL/DML as the application user (dopmart), supply its password from DATABASE_URL
+if (adminUser === databaseUser && !process.env.PG_ADMIN_PASSWORD) adminEnv.PGPASSWORD = databasePassword;
 const quoteLiteral = (value: string) => "'" + value.replace(/'/g, "''") + "'";
 const quoteIdentifier = (value: string) => '"' + value.replace(/"/g, '""') + '"';
 
