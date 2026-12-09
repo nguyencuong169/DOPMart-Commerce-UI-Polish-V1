@@ -10,8 +10,7 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check": "npm run typecheck && npm run test && npm run build",
-    "build:mock": "VITE_API_MODE=mock vite build"
+    "check": "npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
     "@lucide/vue": "^1.87.0",
