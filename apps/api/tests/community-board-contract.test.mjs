@@ -37,7 +37,7 @@ test('community frontend exposes status, category, mine and saved views', async 
   assert.match(page, /\/community\/mine/);
   assert.match(page, /\/community\/saved/);
   assert.match(page, /params\.set\("status",\s*status\.value\)/);
-  assert.match(page, /cursor\.value=normalized\.at\(-1\)/);
+  assert.match(page, /cursor\\.value=normalized\\.at\\(-1\\)/);
   assert.match(page, /Tải thêm tin/);
 });
 
