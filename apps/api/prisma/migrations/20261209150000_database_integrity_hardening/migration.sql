@@ -33,6 +33,13 @@ ALTER TABLE "Order"
   ADD CONSTRAINT "Order_total_nonnegative_check" CHECK ("total" >= 0),
   ADD CONSTRAINT "Order_promotionValue_nonnegative_check" CHECK ("promotionValue" IS NULL OR "promotionValue" >= 0);
 
+-- Preserve the purchased product name independently from future catalog edits.
+ALTER TABLE "OrderItem" ADD COLUMN "productNameAtSale" TEXT;
+UPDATE "OrderItem" oi
+SET "productNameAtSale" = p."name"
+FROM "Product" p
+WHERE p."id" = oi."productId";
+
 ALTER TABLE "OrderItem"
   ADD CONSTRAINT "OrderItem_quantity_positive_check" CHECK ("quantity" > 0),
   ADD CONSTRAINT "OrderItem_unitPrice_nonnegative_check" CHECK ("unitPrice" >= 0),
