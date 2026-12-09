@@ -15,14 +15,17 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
     "check": "npm run db:validate && npm run typecheck && npm run test && npm run build",
-    "db:setup": "npm run db:validate && npm run db:deploy && npm run db:generate && npm run db:accounts -w @dopmart/api",
+    "db:setup": "npm run db:validate && npm run db:deploy && npm run db:generate && npm run db:seed:base && npm run db:accounts -w @dopmart/api",
     "db:validate": "npm run db:validate -w @dopmart/api",
     "db:generate": "npm run db:generate -w @dopmart/api",
     "db:status": "npm run db:status -w @dopmart/api",
     "db:migrate": "npm run db:migrate -w @dopmart/api",
     "db:deploy": "npm run db:deploy -w @dopmart/api",
     "db:seed": "npm run db:seed -w @dopmart/api",
-    "lint:colors": "node qa/storefront-color-tokens.mjs"
+    "lint:colors": "node qa/storefront-color-tokens.mjs",
+    "db:seed:base": "npm run db:seed:base -w @dopmart/api",
+    "db:start": "docker compose up -d db",
+    "db:bootstrap": "npm run db:start && npm run db:setup"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
