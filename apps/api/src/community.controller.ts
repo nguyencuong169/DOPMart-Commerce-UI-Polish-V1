@@ -109,11 +109,16 @@ export class CommunityController {
     if (post.authorId !== customerId) throw new UnauthorizedException();
     if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
     if (!file?.buffer) throw new BadRequestException("Image file is required");
-    const count = await this.db.communityPostImage.count({ where: { postId: id } });
-    if (count >= 4) throw new BadRequestException("A post can contain at most 4 images");
     const imagePath = await this.imageStorage.save(id, file.buffer);
     try {
-      return await this.db.communityPostImage.create({ data: { postId: id, imagePath, sortOrder: count } });
+      return await this.db.$transaction(async tx => {
+        const current = await tx.communityPost.findUnique({ where: { id } });
+        if (!current || current.authorId !== customerId) throw new UnauthorizedException();
+        if (current.status !== "ACTIVE" || current.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
+        const count = await tx.communityPostImage.count({ where: { postId: id } });
+        if (count >= 4) throw new BadRequestException("A post can contain at most 4 images");
+        return tx.communityPostImage.create({ data: { postId: id, imagePath, sortOrder: count } });
+      }, { isolationLevel: "Serializable" });
     } catch (error) {
       await this.imageStorage.remove(imagePath).catch(() => {});
       throw error;
