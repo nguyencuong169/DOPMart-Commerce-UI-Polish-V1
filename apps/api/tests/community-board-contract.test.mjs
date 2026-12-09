@@ -11,6 +11,8 @@ test('community feed supports all lifecycle status filters and expires stale act
   assert.match(api, /allowedStatuses\s*=\s*\["ALL",\s*"ACTIVE",\s*"CLOSED",\s*"EXPIRED"\]/);
   assert.match(api, /status:\s*"ACTIVE",\s*expiresAt:\s*\{\s*lte:\s*now\s*\}/);
   assert.match(api, /status:\s*\{\s*in:\s*statuses\s*\}/);
+  assert.match(api, /post\.status === "HIDDEN" && post\.authorId !== customerId/);
+  assert.match(api, /post:\s*\{\s*status:\s*\{\s*not:\s*"HIDDEN"\s*\}\s*\}/);
   assert.match(api, /Invalid status/);
   assert.doesNotMatch(api, /status:\s*"HIDDEN"[^\n]*public/i);
 });
