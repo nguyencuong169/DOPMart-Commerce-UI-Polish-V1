@@ -5,8 +5,9 @@ import { request, uploadCommunityImage } from "../services/customer";
 import CommunityImage from "../components/community/CommunityImage.vue";
 const route=useRoute(),router=useRouter();
 const post=ref<any>(null),comment=ref(""),error=ref(""),busy=ref(false);
+let loadSequence=0;
 const reactions=[{type:"LIKE",label:"👍 Thích"},{type:"LOVE",label:"❤️ Yêu thích"},{type:"HAHA",label:"😂 Haha"},{type:"WOW",label:"😮 Wow"},{type:"CARE",label:"🤗 Quan tâm"}];
-async function load(){try{post.value=await request<any>("/community/posts/"+route.params.id);}catch{error.value="Không thể tải tin này.";}}
+async function load(){const sequence=++loadSequence;try{const result=await request<any>("/community/posts/"+route.params.id);if(sequence===loadSequence)post.value=result;}catch{if(sequence===loadSequence)error.value="Không thể tải tin này.";}}
 async function sendComment(){if(!comment.value.trim()||busy.value)return;busy.value=true;error.value="";try{await request("/community/posts/"+route.params.id+"/comments","POST",{body:comment.value});comment.value="";await load();}catch{error.value="Không thể gửi bình luận. Tin có thể đã đóng hoặc hết hạn.";}finally{busy.value=false;}}
 async function react(type:string){error.value="";try{await request("/community/posts/"+route.params.id+"/reactions","POST",{type});await load();}catch{error.value="Không thể gửi cảm xúc. Tin có thể đã đóng hoặc hết hạn.";}}
 async function save(){error.value="";try{await request("/community/posts/"+route.params.id+"/save",post.value.saved?"DELETE":"POST");await load();}catch{error.value="Không thể cập nhật tin đã lưu.";}}
