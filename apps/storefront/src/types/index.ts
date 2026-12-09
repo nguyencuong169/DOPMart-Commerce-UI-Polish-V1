@@ -1,5 +1,5 @@
 export type ViewName = 'storefront' | 'account' | 'cart' | 'checkout' | 'orders' | 'login' | 'deals' | 'catalog' | 'pdp';
-export interface Product { imagePath?:string|null; comboItems?:{productId:string;qty:number}[]; inventory?:{quantity:number}|null; id:string; name:string; price:number; oldPrice:number|null; category:string; artType:string; badge:string; isNew:boolean; isFeatured:boolean; desc:string; unit:string; brand:string; origin:string; shelfLife:string; calories:string; sugar:string; sodium:string; protein:string }
+export interface Product { imagePath?:string|null; comboItems?:{productId:string;qty:number}[]; inventory?:{quantity:number}|null; id:string; name:string; price:number; oldPrice:number|null; category:string;  badge:string; isNew:boolean; isFeatured:boolean; desc:string; unit:string; brand:string; origin:string; shelfLife:string; calories:string; sugar:string; sodium:string; protein:string }
 export interface CartItem { id:string; qty:number; checked:boolean; stock:number; product?: Product }
 export interface Coupon { code:string; amount:number }
 export interface UserProfile { name:string; phone:string; email:string; dob:string; tier:string; points:number }
