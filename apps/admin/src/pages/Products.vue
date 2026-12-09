@@ -1275,6 +1275,7 @@ watchEffect(() =>
                 <th>Danh mục</th>
                 <th>Giá bán</th>
                 <th>Giá vốn</th>
+                <th>Tồn kho</th>
                 <th>Hành động</th>
                 <th>Kiểm tra</th>
               </tr>
@@ -1293,6 +1294,7 @@ watchEffect(() =>
                       : "Chưa xác định"
                   }}
                 </td>
+                <td>{{ r.product.stock.toLocaleString("vi-VN") }}</td>
                 <td>{{ r.action === "create" ? "Thêm mới" : "Cập nhật" }}</td>
                 <td>
                   <span v-if="r.errors.length" class="csv-count-bad">{{
