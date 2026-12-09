@@ -5,15 +5,17 @@ SET client_encoding TO 'UTF8';
 -- Inserts canonical taxonomy and six demo accounts. Safe to re-run: existing rows are not overwritten.
 -- Passwords use the API's scrypt format (salt:hex-digest); change demo passwords after first login.
 
-INSERT INTO "Category" ("id","name","sortOrder") VALUES
-('drinks','Đồ uống',1),
-('snacks','Snack',2),
-('noodles','Mì & Ăn liền',3),
-('candy','Bánh kẹo',4),
-('dry','Đồ khô',5),
-('combo','Combo',6),
-('sale','Ưu đãi',7)
-ON CONFLICT ("id") DO NOTHING;
+INSERT INTO "Category" ("id","name","icon","sortOrder") VALUES
+('drinks','Đồ uống','uploads/categories/drinks.webp',1),
+('snacks','Snack','uploads/categories/snacks.webp',2),
+('noodles','Mì & Ăn liền','uploads/categories/noodles.webp',3),
+('candy','Bánh kẹo','uploads/categories/candy.webp',4),
+('dry','Đồ khô','uploads/categories/dry.webp',5),
+('combo','Combo','uploads/categories/combo.webp',6),
+('sale','Ưu đãi','uploads/categories/sale.webp',7)
+ON CONFLICT ("id") DO UPDATE
+SET "icon" = EXCLUDED."icon"
+WHERE "Category"."icon" = '';
 
 INSERT INTO "Staff" ("id","email","name","role","passwordHash","active") VALUES
 ('seed-staff-1','tu.anh.admin@dopmart.vn','Tú Anh','SUPER_ADMIN','ed31f1a06947bec7548e090d697e8557:d5f19ff96f2e0e7e8ff78463e0f6d8e75c2fd1c97efc08594c1a05b176cc1528bde70dd200a3ce5f65fcd7a4c13bece9a3ed4f6a7322bf49351aa3d3bc27de95',true),

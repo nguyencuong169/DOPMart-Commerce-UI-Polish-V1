@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Tag, Cookie, Package, ArrowRight } from '@lucide/vue';
 import { products } from '../../stores/catalog';
+import { resolveCategoryImageUrl } from '../../utils/productArtwork';
 import CatalogProductArtwork from './CatalogProductArtwork.vue';
-const props=defineProps<{id:string;name:string;caption?:string;selected?:boolean}>();
+const props=defineProps<{id:string;name:string;icon?:string;caption?:string;selected?:boolean}>();
 const emit=defineEmits<{select:[id:string]}>();
+const categoryImage=computed(()=>resolveCategoryImageUrl(props.icon));
+const categoryImageFailed=ref(false);
+watch(categoryImage,()=>{categoryImageFailed.value=false;});
 const featuredProduct=computed(()=>products.find(p=>p.category===props.id)??null);
 </script>
 <template>
 <button type="button" class="cat-card shared-category-tile" :data-category="id" :aria-pressed="selected" @click="emit('select',id)">
-<span class="cat-art"><CatalogProductArtwork v-if="featuredProduct" :product="featuredProduct"/><Tag v-else-if="id==='sale'" aria-hidden="true"/><Cookie v-else-if="id==='candy'" aria-hidden="true"/><Package v-else aria-hidden="true"/></span>
+<span class="cat-art"><img v-if="categoryImage && !categoryImageFailed" :src="categoryImage" alt="" width="640" height="500" loading="lazy" decoding="async" @error="categoryImageFailed=true"/><CatalogProductArtwork v-else-if="featuredProduct" :product="featuredProduct"/><Tag v-else-if="id==='sale'" aria-hidden="true"/><Cookie v-else-if="id==='candy'" aria-hidden="true"/><Package v-else aria-hidden="true"/></span>
 <span class="category-tile-copy"><span class="cat-label">{{name}}</span><span v-if="caption" class="category-offer-caption">{{caption}}</span></span><ArrowRight v-if="caption" class="category-tile-arrow" :size="18" aria-hidden="true"/>
 </button>
 </template>

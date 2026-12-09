@@ -6,7 +6,7 @@ import { remote, request } from '../services/customer';
 import { rankProducts, normalizeSearch } from '../utils/smartSearch';
 export { normalizeSearch };
 import { createRequestGate } from '../utils/requestGate';
-import type { Product } from '../types';
+import type { Category, Product } from '../types';
 import { resolveComboComposition, type ComboDefinition } from '../utils/comboComponents';
 import { discountPercent } from '../utils/discountPercent';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
@@ -15,7 +15,7 @@ export const products = reactive<Product[]>([]);
 export const combos = reactive<ComboDefinition[]>([]);
 export const comboComposition = computed(()=>resolveComboComposition(products,combos));
 export const comboComponents = computed(()=>new Map([...comboComposition.value].map(([id,lines])=>[id,lines.map(line=>line.product)])));
-export const categories = reactive<{id:string;name:string}[]>([]);
+export const categories = reactive<Category[]>([]);
 export const loading = ref(false);
 export const error = ref<string | null>(null);
 export const hasCatalogSnapshot=ref(false);
@@ -55,7 +55,7 @@ export function resetCatalog() {
 
 // Keep a short-lived catalog snapshot across routes; never duplicate in-flight reads.
 const productGate=createRequestGate(()=>catalogService.list(),5_000);
-const categoryGate=createRequestGate(()=>request<{id:string;name:string}[]>('/categories'),60_000);
+const categoryGate=createRequestGate(()=>request<Category[]>('/categories'),60_000);
 const comboGate=createRequestGate(()=>request<ComboDefinition[]>('/combos'),5_000);
 let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined, comboTask:Promise<void>|undefined;
 export function loadProducts():Promise<void> {

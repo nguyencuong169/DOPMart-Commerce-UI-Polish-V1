@@ -18,8 +18,8 @@
 .commerce27-state[data-state=error] .commerce27-state-icon { background:var(--commerce-action-soft); color:var(--commerce-action); }
 .commerce27-state .purchase-btn { margin-top:6px; }
 .commerce27-placeholder { display:block; position:relative; overflow:hidden; background:var(--commerce-skeleton); border-radius:7px; }
-.commerce27-placeholder::after { content:''; position:absolute; inset:0; transform:translateX(-100%); background:linear-gradient(90deg,transparent,var(--commerce-skeleton-highlight),transparent); animation:commerce27-shimmer 1.6s ease-in-out infinite; }
-@keyframes commerce27-shimmer { to { transform:translateX(100%); } }
+.commerce27-placeholder::after { content:''; position:absolute; inset:0; transform:translateX(-100%); background:linear-gradient(90deg,transparent,var(--commerce-skeleton-highlight) 50%,transparent); animation:commerce27-shimmer 1.8s var(--ease-out) infinite both; }
+@keyframes commerce27-shimmer { from { transform:translateX(-100%); opacity:.6; } to { transform:translateX(100%); opacity:.6; } }
 .commerce-product-card.commerce27-card-skeleton { pointer-events:none; box-shadow:none; }
 .commerce27-skeleton-media { width:100%; aspect-ratio:1; border-radius:10px; }
 .commerce27-skeleton-copy { padding:3px; display:grid; gap:7px; }
@@ -29,7 +29,8 @@
 .commerce27-skeleton-price { width:48%; height:22px; margin:0 3px; }
 .commerce27-skeleton-button { height:44px; margin:0 3px; border-radius:8px; }
 .commerce27-voucher-loading { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
-.commerce27-voucher-loading .commerce27-placeholder { height:100px; }
+.commerce27-voucher-loading .commerce27-placeholder { height:100px; margin-bottom:10px; }
+.commerce27-voucher-loading .commerce27-placeholder::after { content:''; position:absolute; inset:0; transform:translateX(-100%); background:linear-gradient(90deg,transparent,var(--commerce-skeleton-highlight),transparent); animation:commerce27-shimmer 1.8s var(--ease-out) infinite both; }
 .purchase-panel,.customer26-sidebar { border-radius:var(--commerce-panel-radius); }
 :is(.purchase-page,.commerce27-state) .purchase-btn-primary { background:var(--commerce-action); }
 :is(.purchase-page,.commerce27-state) .purchase-btn-primary:not(:disabled):hover { background:var(--commerce-action-hover); }

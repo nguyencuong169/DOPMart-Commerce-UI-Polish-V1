@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveProductImageUrl, getProductArtwork, NO_PRODUCT_ARTWORK } from '../src/utils/productArtwork';
+import { resolveProductImageUrl, resolveCategoryImageUrl, getProductArtwork, NO_PRODUCT_ARTWORK } from '../src/utils/productArtwork';
 import { discountPercent } from '../src/utils/discountPercent';
 
 describe('server product image paths', () => {
@@ -13,6 +13,22 @@ describe('server product image paths', () => {
     expect(resolveProductImageUrl('https://example.com/image.webp')).toBe('');
     expect(resolveProductImageUrl('uploads/products/../../secret.webp')).toBe('');
     expect(resolveProductImageUrl('/uploads/products\\\\secret.webp')).toBe('');
+  });
+});
+
+describe('server category image paths', () => {
+  it('resolves only API-relative category paths', () => {
+    expect(resolveCategoryImageUrl('uploads/categories/drinks.webp')).toContain('/uploads/categories/drinks.webp');
+    expect(resolveCategoryImageUrl('uploads/categories/sale.webp')).toContain('/uploads/categories/sale.webp');
+  });
+  it('returns empty for emoji, product paths, external URLs, or traversal', () => {
+    expect(resolveCategoryImageUrl('')).toBe('');
+    expect(resolveCategoryImageUrl(null)).toBe('');
+    expect(resolveCategoryImageUrl('🥤')).toBe('');
+    expect(resolveCategoryImageUrl('uploads/products/coca.webp')).toBe('');
+    expect(resolveCategoryImageUrl('https://example.com/drinks.webp')).toBe('');
+    expect(resolveCategoryImageUrl('uploads/categories/../../secret.webp')).toBe('');
+    expect(resolveCategoryImageUrl('uploads/categories\\secret.webp')).toBe('');
   });
 });
 

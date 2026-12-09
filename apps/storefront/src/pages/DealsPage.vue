@@ -260,7 +260,7 @@ function pick(id: string) {
         />
 
         <div class="category-row" id="deals-category-grid">
-          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :selected="dealsState.category === card.id || (card.id === 'sale' && dealsState.category === 'all')" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'" @select="pick"/>
+          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :icon="card.icon" :selected="dealsState.category === card.id || (card.id === 'sale' && dealsState.category === 'all')" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'" @select="pick"/>
         </div>
       </div>
     </section>

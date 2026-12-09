@@ -18,7 +18,7 @@ function openCategory(id: string) {
         <button type="button" class="inline-link" @click="actions.openCatalogCategory('all')">Xem tất cả <ArrowRight :size="16" aria-hidden="true"/></button>
       </div>
       <div class="category-row" id="category-list">
-        <CategoryTile v-for="c in list" :key="c.id" :id="c.id" :name="c.name" @select="openCategory"/>
+        <CategoryTile v-for="c in list" :key="c.id" :id="c.id" :name="c.name" :icon="c.icon" @select="openCategory"/>
       </div>
     </div>
   </section>

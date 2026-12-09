@@ -30,3 +30,12 @@ Back up the database and image volume together before deploying. Configure `PROD
 - Product metadata endpoints do not accept image paths; image files are managed only by the upload/delete endpoints.
 - API responses expose `imagePath` only, never image bytes.
 - Combo images are composed from the current images of their component products; Combo has no independent image path.
+
+## Category image storage
+
+Catalog category images follow the same API-hosted static file contract under `CATEGORY_IMAGES_ROOT` (default `./uploads/categories`), served at `/uploads/categories/`:
+
+- Canonical seeded category artwork is stored at `uploads/categories/<category-id>.webp` and referenced by `Category.icon` in `apps/api/prisma/dml.sql`.
+- `POST /api/admin/categories/:id/images` (staff manager roles; multipart field `file`): upload or replace a category image (`uploads/categories/<32-char-sha256-prefix>/<uuid>.<ext>`).
+- `DELETE /api/admin/categories/:id/images` (staff manager roles): clear `Category.icon` and clean up unreferenced uploaded files without deleting canonical seeded artwork.
+- Storefront and Admin resolve valid `uploads/categories/...` paths against `VITE_API_BASE_URL`'s API origin.

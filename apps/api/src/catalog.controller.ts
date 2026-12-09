@@ -24,7 +24,7 @@ export class CatalogController {
  }
  @Get('categories') async categories(){
   const rows=await this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});
-  if(!rows.some(c=>c.id==='combo'))return [...rows,{id:'combo',name:'Combo',icon:'',sortOrder:rows.length}];
+  if(!rows.some(c=>c.id==='combo'))return [...rows,{id:'combo',name:'Combo',icon:'uploads/categories/combo.webp',sortOrder:rows.length}];
   return rows;
  }
 }
