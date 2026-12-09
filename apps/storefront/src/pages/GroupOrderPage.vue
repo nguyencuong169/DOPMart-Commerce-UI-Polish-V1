@@ -2,14 +2,14 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";
 import { ArrowLeft, Check, Clock3, Copy, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
-import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
+import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import * as customer from "../services/customer";
 import { products, loadProducts } from "../stores/catalog";
 import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
 
-type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;artType:string;unit:string;imageData?:string|null;active:boolean;inventory?:{quantity:number}} };
+type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;artType:string;unit:string;imagePath?:string|null;active:boolean;inventory?:{quantity:number}} };
 type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:string|null; customer:{id:string;name:string}; items:GroupItem[] };
 type Group = { id:string; inviteCode:string; revision?:number; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null; checkoutInProgress?:boolean; order?:{id:string;status:string;total:number;subtotal:number;shippingFee:number;merchandiseDiscount:number;shippingDiscount:number}|null };
 type Quote = {subtotal:number;shippingFee:number;discount:number;merchandiseDiscount:number;shippingDiscount:number;total:number};
@@ -201,7 +201,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           <section class="purchase-panel group-order-panel" v-if="canEdit">
             <div class="purchase-panel-heading"><h2><Plus :size="19"/> Thêm sản phẩm của bạn</h2><p>Nhóm khóa khi tất cả thành viên chốt.</p></div>
             <div class="group-order-add-row">
-              <div v-if="selectedArtwork" class="group-order-photo"><ProductArtworkImage :product="selectedArtwork"/></div>
+              <div v-if="selectedArtwork" class="group-order-photo"><CatalogProductArtwork :product="selectedArtwork"/></div>
               <select v-model="selectedProduct" class="checkout-select"><option value="">Chọn sản phẩm</option><option v-for="p in eligibleProducts" :key="p.id" :value="p.id">{{ p.name }} · {{ formatMoney(p.price) }}</option></select>
               <button class="purchase-btn purchase-btn-primary" :disabled="busy||!selectedProduct" @click="addSelected"><Plus :size="17"/> Thêm món</button>
             </div>
@@ -212,7 +212,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
               <div class="group-order-member-head"><div class="group-member-identity"><span class="group-member-avatar" aria-hidden="true">{{ member.customer.name.slice(0,1).toUpperCase() }}</span><strong>{{ member.customer.name }} <span v-if="member.customerId===group.ownerId" class="group-role">Chủ nhóm</span><span v-if="member.isMe" class="group-role group-role-me">Bạn</span><span class="group-role">{{ member.readyAt ? "Đã chốt" : "Đang chọn" }}</span></strong></div><small>{{ formatMoney(member.items.reduce((sum,i)=>sum+i.quantity*i.product.price,0)) }}</small></div>
               <div v-if="member.items.length" class="group-order-lines">
                 <div v-for="item in member.items" :key="item.id" class="group-order-line">
-                  <div class="group-item-identity"><div class="group-order-photo"><ProductArtworkImage :product="item.product"/></div><div class="group-item-copy"><strong>{{ item.product.name }}</strong><small>{{ formatMoney(item.product.price) }} · SL {{ item.quantity }}</small></div></div>
+                  <div class="group-item-identity"><div class="group-order-photo"><CatalogProductArtwork :product="item.product"/></div><div class="group-item-copy"><strong>{{ item.product.name }}</strong><small>{{ formatMoney(item.product.price) }} · SL {{ item.quantity }}</small></div></div>
                   <div><strong>{{ formatMoney(item.quantity*item.product.price) }}</strong><template v-if="canEdit&&member.isMe"><button type="button" :aria-label="'Giảm số lượng '+item.product.name" @click="setQuantity(item.productId,item.quantity-1)" :disabled="busy">−</button><button type="button" :aria-label="'Tăng số lượng '+item.product.name" @click="setQuantity(item.productId,item.quantity+1)" :disabled="busy">+</button></template></div>
                 </div>
               </div>

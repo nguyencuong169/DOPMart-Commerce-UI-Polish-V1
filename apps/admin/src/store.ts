@@ -96,7 +96,6 @@ export const useAdmin = defineStore("admin", () => {
         sku: x.id,
         selling: x.active,
         target: x.target > 0 ? x.target : 10,
-        imageData: x.imageData ?? undefined,
       }));
       categories.value = c;
       error.value = "";
@@ -166,17 +165,34 @@ export const useAdmin = defineStore("admin", () => {
     combos.value = combos.value.filter((c) => c.id !== id);
   }
 
-  async function save(p: AdminProduct, mode?: "create" | "update") {
+  async function save(p: AdminProduct, mode?: "create" | "update", imageFile?: File | null, clearImage = false) {
     const e = validateProduct(p);
     if (e) throw Error(e);
     const exists = mode ? mode === "update" : products.value.some((x) => x.id === p.id);
-    const { stock, ...payload } = p;
-    await adminRequest(
-      "/products" + (exists ? "/" + encodeURIComponent(p.id) : ""),
-      exists ? "PATCH" : "POST",
-      exists ? { ...payload, imageData: p.imageData ?? null } : { ...payload, initialStock: stock, imageData: p.imageData ?? null },
-    );
-    await load();
+    const stock = p.stock;
+    const payload = { ...p };
+    delete payload.stock;
+    delete payload.imagePreviewUrl;
+    delete payload.imagePath;
+    const saved = await adminRequest<Row>("/products" + (exists ? "/" + encodeURIComponent(p.id) : ""), exists ? "PATCH" : "POST", exists ? payload : { ...payload, initialStock: stock });
+    try {
+      if (imageFile) {
+        const form = new FormData();
+        form.append("file", imageFile);
+        await adminRequest("/products/" + encodeURIComponent(saved.id) + "/images", "POST", form);
+      } else if (clearImage && exists) {
+        await adminRequest("/products/" + encodeURIComponent(saved.id) + "/images", "DELETE");
+      }
+    } catch (error) {
+      // Metadata creation already committed. Preserve the generated ID so retry edits
+      // the same SKU instead of creating a duplicate after an upload failure.
+      const failure = new Error(error instanceof Error ? error.message : String(error)) as Error & { savedProductId: string };
+      failure.savedProductId = saved.id;
+      throw failure;
+    }
+    // A successful mutation must not be reported as failed just because refresh failed.
+    await load().catch(() => undefined);
+    return saved;
   }
   async function remove(id: string) {
     await adminRequest("/products/" + encodeURIComponent(id), "DELETE");

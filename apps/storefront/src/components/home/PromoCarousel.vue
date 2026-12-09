@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { Tag } from "@lucide/vue";
+import { products, loadProducts, loadCombos } from "../../stores/catalog";
+import CatalogProductArtwork from "../common/CatalogProductArtwork.vue";
+import ProductArtworkImage from "../common/ProductArtworkImage.vue";
 import { actions } from "../../runtime/storefront";
-import { makeProductThumbnailUrl } from "../../utils/productArtwork";
 
 type CarouselSlide = {
   id: string;
@@ -9,7 +12,6 @@ type CarouselSlide = {
   sub: string;
   label: string;
   action: () => void;
-  artType: string;
   tone: "cream" | "peach" | "red";
 };
 
@@ -20,7 +22,6 @@ const slides: CarouselSlide[] = [
     sub: "Mua theo combo, tiết kiệm hơn mỗi ngày.",
     label: "Xem combo →",
     action: () => actions.openCollection("Combo Tiết Kiệm", "combo"),
-    artType: "combo",
     tone: "red",
   },
   {
@@ -29,7 +30,6 @@ const slides: CarouselSlide[] = [
     sub: "Giảm đến 30% – danh sách sản phẩm hot, ưu đãi có hạn.",
     label: "Lấy mã →",
     action: () => actions.openCollection("Ưu đãi tuần này", "sale"),
-    artType: "tag",
     tone: "peach",
   },
   {
@@ -38,10 +38,16 @@ const slides: CarouselSlide[] = [
     sub: "Cập nhật những món vừa có tại DOP Mart.",
     label: "Khám phá →",
     action: () => actions.openCollection("Sản phẩm mới trên kệ", "new"),
-    artType: "candy",
     tone: "cream",
   },
 ];
+
+const comboProduct = computed(() => products.find(product => product.category === "combo") ?? null);
+const newProduct = computed(() => products.find(product => product.isNew) ?? null);
+onMounted(() => {
+  void loadProducts();
+  void loadCombos();
+});
 
 const current = ref(0);
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -96,14 +102,9 @@ onBeforeUnmount(() => stopTimer());
             </button>
           </div>
           <div class="carousel-art">
-            <img
-              :src="makeProductThumbnailUrl(s.artType)"
-              :alt="s.title"
-              loading="lazy"
-              decoding="async"
-              draggable="false"
-              style="width: 100%; height: auto; display: block"
-            />
+            <CatalogProductArtwork v-if="s.id === 'combo' && comboProduct" :product="comboProduct" eager />
+            <ProductArtworkImage v-else-if="s.id === 'new' && newProduct" :product="newProduct" eager />
+            <Tag v-else :size="112" :stroke-width="1.25" aria-hidden="true" />
           </div>
         </div>
 
@@ -335,4 +336,5 @@ onBeforeUnmount(() => stopTimer());
     animation: none;
   }
 }
+ .carousel-art :deep(.commerce223-combo-art), .carousel-art :deep(img) { width: 100%; height: 100%; object-fit: contain; }
 </style>

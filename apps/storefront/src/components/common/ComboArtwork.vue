@@ -7,7 +7,7 @@ const visible=computed(()=>props.items.slice(0,4));
 </script>
 <template>
   <div class="commerce223-combo-art" :data-count="visible.length">
-    <ProductArtworkImage v-for="item in visible" :key="item.id" :product="item" :eager="eager" :priority="priority"/>
+    <div v-for="item in visible" :key="item.id" class="commerce223-combo-slot"><ProductArtworkImage :product="item" :eager="eager" :priority="priority"/></div>
     <span v-if="items.length>4" class="commerce223-combo-more">+{{items.length-4}} món</span>
   </div>
 </template>

@@ -36,8 +36,8 @@ async function request(path: string, body?: unknown) {
   }
   const r = await fetch(base + path, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Authorization: 'Bearer ' + access },
+    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)
   });
   if (!r.ok) throw Error('Y\u00eau c\u1ea7u th\u1ea5t b\u1ea1i (' + r.status + ')');
   return r.json();
@@ -91,12 +91,13 @@ export async function logout() {
 export async function adminRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   if (!await checkSession()) throw Error('Ph\u00ean \u0111\u0103ng nh\u1eadp h\u1ebft h\u1ea1n');
   if (isMockMode) {
+    if (body instanceof FormData) throw Error('Upload ảnh cần kết nối API thật; mock mode không lưu file ảnh.');
     return mockAdminRequest<T>(path, method, body, access);
   }
   const r = await fetch(base + '/admin' + path, {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Authorization: 'Bearer ' + access },
+    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)
   });
   if (!r.ok) {
     let message = 'API: ' + r.status;

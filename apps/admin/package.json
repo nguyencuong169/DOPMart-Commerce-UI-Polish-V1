@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5174",
-    "build": "VITE_API_MODE=mock vite build",
+    "build": "vite build",
     "typecheck": "vue-tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:mock": "VITE_API_MODE=mock vite build"
   },
   "dependencies": {
     "@lucide/vue": "^1.87.0",

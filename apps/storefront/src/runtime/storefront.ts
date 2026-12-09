@@ -8,7 +8,6 @@ import { modalState } from '../stores/modal';
 import { setDrawerOpen } from '../stores/mobileUi';
 import { homeState } from '../stores/home';
 import { formatMoney } from '../utils/formatMoney';
-import { makeProductSvgDataUrl } from '../utils/productArtwork';
 import { createId } from '../utils/createId';
 import { calculateCartTotals } from '../utils/cartTotals';
 import { PRODUCTS } from '../data/mockData';
@@ -163,7 +162,7 @@ export const actions={
   toggleMobileSearch(){document.getElementById('desktop-search')?.focus();},
   handleMobileNav(key:string){switchView(({home:'storefront',products:'catalog',orders:'orders',account:'account',cart:'cart',deals:'deals',wishlist:'account'} as Record<string,string>)[key]||'storefront',key==='wishlist'?'wishlist':'overview');},
   getStoreHoursStatus(){const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).replace(':',''));return {isOpen:hour>=830&&hour<1730,checkoutBadge:'Giờ phục vụ: 8:30 – 17:30'};},
-  getCartBasketSvg,getCheckoutBagSvg,getCategorySvg:(_id:string)=>'',formatMoney,makeProductSvgDataUrl,
+  getCartBasketSvg,getCheckoutBagSvg,getCategorySvg:(_id:string)=>'',formatMoney,
   openCouponModal(){modalState.active='account-modal';modalState.mode='coupon';},
   closeModal,backdropClose(event:MouseEvent,modalId:string){if((event.target as HTMLElement)?.id===modalId)closeModal();},
   saveAndApplyVoucher(code:string){applyCouponCode(code);},

@@ -20,6 +20,7 @@ import PosStatusTag from '../components/common/PosStatusTag.vue';
 
 import ReceiptTicket from '../components/common/ReceiptTicket.vue';
 import type { Combo } from '../store';
+import { resolveAdminProductImageUrl } from '../utils/productImage';
 
 const s = useAdmin();
 const route=useRoute();
@@ -31,6 +32,7 @@ const comboCount = computed(() => combos.value.length);
 function comboStatusLabel(c: {isActive:boolean;status:string;availableSets:number;availabilityReason?:string}) { return !c.isActive||c.status==='paused'?'Tạm ngừng':c.availabilityReason==='scheduled'?'Theo khung giờ':c.availabilityReason==='invalid'?'Cấu hình không khả dụng':c.availabilityReason==='limit'?'Hết suất giới hạn':c.availableSets>0?'Còn hàng':'Thiếu tồn kho thành phần'; }
 const comboSets = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.availableSets ?? 0), 0));
 const comboSavings = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.totalDiscount ?? 0), 0));
+function comboItemImage(item: { imagePath?: string | null }): string { return resolveAdminProductImageUrl(item.imagePath); }
 
 const loaded = ref(false);
 type ComboFilter = 'all' | 'active' | 'scheduled' | 'paused' | 'unavailable';
@@ -291,6 +293,9 @@ onUnmounted(clearHeaderActions);
               <td>
                 <div style="font-weight:700;color:var(--text-ink);">{{ c.name }}</div>
                 <div class="mono" style="font-size:var(--fs-2xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).map((i: any) => i.name).join(' + ') || '—' }}</div>
+                <div class="combo-product-art-row" v-if="(c.itemsResolved ?? []).some((i: any) => comboItemImage(i))">
+                  <img v-for="(item, idx) in (c.itemsResolved ?? []).filter((i: any) => comboItemImage(i)).slice(0,4)" :key="idx" :src="comboItemImage(item)" :alt="item.name" loading="lazy" />
+                </div>
               </td>
               <td>
                 <div class="mono" style="font-weight:800;color:var(--text-ink);">{{ money(c.comboPrice) }}</div>
@@ -459,8 +464,11 @@ onUnmounted(clearHeaderActions);
           </div>
           <div class="pos-modal-kv">
             <span>Thành phần</span>
-            <div style="margin-top:4px;">
-              <span v-for="(it, idx) in (selectedCombo.itemsResolved ?? [])" :key="idx" class="combo-item-chip">{{ it.name }} ×{{ it.qty }} · giảm {{ it.discountPct ?? 'theo cơ chế cũ' }}{{ it.discountPct !== null && it.discountPct !== undefined ? '%' : '' }}</span>
+            <div class="combo-detail-components" style="margin-top:8px;">
+              <div v-for="(it, idx) in (selectedCombo.itemsResolved ?? [])" :key="idx" class="combo-detail-component">
+                <img v-if="comboItemImage(it)" :src="comboItemImage(it)" :alt="it.name" loading="lazy" />
+                <span class="combo-item-chip">{{ it.name }} ×{{ it.qty }} · giảm {{ it.discountPct ?? 'theo cơ chế cũ' }}{{ it.discountPct !== null && it.discountPct !== undefined ? '%' : '' }}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -678,6 +686,11 @@ onUnmounted(clearHeaderActions);
     transition-delay: 0s !important;
   }
 }
+.combo-product-art-row { display:flex; gap:4px; margin-top:5px; }
+.combo-product-art-row img { width:24px; height:24px; border-radius:5px; object-fit:contain; background:var(--surface-2); }
+.combo-detail-components { display:flex; flex-wrap:wrap; gap:8px; }
+.combo-detail-component { display:flex; align-items:center; gap:5px; min-width:0; }
+.combo-detail-component img { width:36px; height:36px; border-radius:7px; object-fit:contain; background:var(--surface-2); }
 </style>
 
 <style scoped>

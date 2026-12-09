@@ -712,8 +712,6 @@
       "@click=\"openCollection('Ưu đãi tuần này', 'sale')\""
     ],
     "apps/storefront/src/components/home/BasketArtwork.vue": [],
-    "apps/storefront/src/components/home/ComboArtwork.vue": [],
-    "apps/storefront/src/components/deals/DealsArtwork.vue": [],
     "apps/storefront/src/components/deals/DealsFilter.vue": [
       "@click=\"emit('update:modelValue',f.id)\""
     ],

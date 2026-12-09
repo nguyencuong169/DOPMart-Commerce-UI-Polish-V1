@@ -116,7 +116,7 @@ const comboLines = computed(() =>
 const comboArt = computed(() => comboLines.value.map((line) => line.product));
 const hasArtwork = computed(
   () =>
-    comboArt.value.length > 0 ||
+    comboArt.value.some((product) => getProductArtwork(product) !== NO_PRODUCT_ARTWORK) ||
     getProductArtwork(p.value) !== NO_PRODUCT_ARTWORK,
 );
 const zoomDialog = ref<HTMLDialogElement | null>(null);
@@ -330,7 +330,7 @@ void loadCombos();
             </div>
             <div class="pdp211-photo-caption">
               <span>{{
-                comboArt.length
+                hasArtwork && comboArt.length
                   ? "Hình ảnh các món trong combo"
                   : hasArtwork
                     ? "Hình ảnh sản phẩm"

@@ -2110,46 +2110,21 @@
 <div class="pos-toast" id="posToast"></div>
 
 <script>
-  const artTemplates = {
-    drink: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1E3A5F"/><stop offset="100%" stop-color="#0F172A"/></linearGradient></defs><rect width="120" height="120" fill="url(#g1)"/><rect x="44" y="20" width="32" height="80" rx="10" fill="#38BDF8" stroke="#E0F2FE" stroke-width="2.5"/><rect x="44" y="48" width="32" height="22" fill="#FFFFFF"/><rect x="52" y="12" width="16" height="8" rx="3" fill="#4ADE80"/><circle cx="60" cy="59" r="6" fill="#0284C7"/></svg>`,
-    snack: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#45270A"/><stop offset="100%" stop-color="#14110D"/></linearGradient></defs><rect width="120" height="120" fill="url(#g2)"/><rect x="30" y="18" width="60" height="84" rx="9" fill="#FACC15" stroke="#FEF08A" stroke-width="2.5"/><circle cx="60" cy="60" r="18" fill="#EF4444"/><rect x="40" y="55" width="40" height="10" rx="3" fill="#FFFFFF"/></svg>`,
-    sweet: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4C1219"/><stop offset="100%" stop-color="#150C10"/></linearGradient></defs><rect width="120" height="120" fill="url(#g3)"/><rect x="20" y="30" width="80" height="60" rx="10" fill="#DC2626" stroke="#FECACA" stroke-width="2.5"/><circle cx="60" cy="60" r="18" fill="#451A03" stroke="#FBBF24" stroke-width="3"/><path d="M46 60 H74" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/></svg>`,
-    noodle: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4A1D0E"/><stop offset="100%" stop-color="#160D0A"/></linearGradient></defs><rect width="120" height="120" fill="url(#g4)"/><path d="M24 46 H96 L86 92 H34 Z" fill="#FF6B57" stroke="#FED7AA" stroke-width="2.5"/><ellipse cx="60" cy="46" rx="36" ry="8" fill="#FDE047"/><path d="M38 45 Q60 32 82 45" fill="none" stroke="#D97706" stroke-width="3.5"/></svg>`,
-    dry: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#331854"/><stop offset="100%" stop-color="#100C1A"/></linearGradient></defs><rect width="120" height="120" fill="url(#g5)"/><rect x="28" y="22" width="64" height="76" rx="10" fill="#A855F7" stroke="#E9D5FF" stroke-width="2.5"/><rect x="36" y="42" width="48" height="34" rx="5" fill="#FEF3C7"/><circle cx="52" cy="59" r="6" fill="#DC2626"/><circle cx="68" cy="59" r="6" fill="#DC2626"/></svg>`,
-    combo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0E3A36"/><stop offset="100%" stop-color="#0A1414"/></linearGradient></defs><rect width="120" height="120" fill="url(#g6)"/><rect x="22" y="34" width="76" height="62" rx="10" fill="#F59E0B" stroke="#FEF3C7" stroke-width="2.5"/><rect x="22" y="56" width="76" height="12" fill="#4ADE80"/><rect x="54" y="34" width="12" height="62" fill="#4ADE80"/></svg>`
-  };
-
-  function svgToDataUri(svgStr) {
-    return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svgStr.trim());
-  }
-
-  function getCategorySvgKey(category) {
-    const map = {
-      'Đồ uống': 'drink',
-      'Snack': 'snack',
-      'Bánh kẹo': 'sweet',
-      'Mì & ăn liền': 'noodle',
-      'Đồ khô': 'dry',
-      'Combo': 'combo'
-    };
-    return map[category] || 'drink';
-  }
-
   function getProductImageSrc(product) {
-    if (product && product.imageData) return product.imageData;
-    const key = getCategorySvgKey(product && product.category);
-    return svgToDataUri(artTemplates[key] || artTemplates.drink);
+    if (!product || !product.imagePath) return '';
+    const apiBase = window.DOP_API_BASE_URL || 'http://localhost:3000';
+    return apiBase.replace(/\\/$/, '') + '/' + String(product.imagePath).replace(/^\\/+/, '');
   }
 
   const initialProducts = [
-    { id: 1, sku: 'SKU-CHOCO-12', name: 'Bánh Choco Pie Hộp 12 cái', category: 'Bánh kẹo', price: 48000, unit: 'hộp', stock: 4, target: 12, selling: true, imageData: '' },
-    { id: 2, sku: 'SKU-LAYS-52', name: 'Snack Khoai Tây Lay\'s Classic 52g', category: 'Snack', price: 14000, unit: 'gói', stock: 8, target: 20, selling: true, imageData: '' },
-    { id: 3, sku: 'SKU-C2-455', name: 'Trà Ô Long C2 Chai 455ml', category: 'Đồ uống', price: 12000, unit: 'chai', stock: 6, target: 15, selling: true, imageData: '' },
-    { id: 4, sku: 'SKU-LAVIE-500', name: 'Nước Suối Lavie 500ml', category: 'Đồ uống', price: 6000, unit: 'chai', stock: 15, target: 30, selling: true, imageData: '' },
-    { id: 5, sku: 'SKU-HAOHAO-75', name: 'Mì Hảo Hảo Tôm Chua Cay 75g', category: 'Mì & ăn liền', price: 4500, unit: 'gói', stock: 0, target: 40, selling: true, imageData: '' },
-    { id: 6, sku: 'SKU-COMBO-TB', name: 'Combo Teabreak Văn Phòng', category: 'Combo', price: 89000, unit: 'set', stock: 14, target: 16, selling: true, imageData: '' },
-    { id: 7, sku: 'SKU-MILO-180', name: 'Sữa Lúa Mạch Milo Hộp 180ml', category: 'Đồ uống', price: 8500, unit: 'hộp', stock: 26, target: 36, selling: true, imageData: '' },
-    { id: 8, sku: 'SKU-MANGO-200', name: 'Xoài Sấy Dẻo DOP 200g', category: 'Đồ khô', price: 42000, unit: 'gói', stock: 3, target: 15, selling: true, imageData: '' }
+    { id: 1, sku: 'SKU-CHOCO-12', name: 'Bánh Choco Pie Hộp 12 cái', category: 'Bánh kẹo', price: 48000, unit: 'hộp', stock: 4, target: 12, selling: true, imagePath: '' },
+    { id: 2, sku: 'SKU-LAYS-52', name: 'Snack Khoai Tây Lay\'s Classic 52g', category: 'Snack', price: 14000, unit: 'gói', stock: 8, target: 20, selling: true, imagePath: '' },
+    { id: 3, sku: 'SKU-C2-455', name: 'Trà Ô Long C2 Chai 455ml', category: 'Đồ uống', price: 12000, unit: 'chai', stock: 6, target: 15, selling: true, imagePath: '' },
+    { id: 4, sku: 'SKU-LAVIE-500', name: 'Nước Suối Lavie 500ml', category: 'Đồ uống', price: 6000, unit: 'chai', stock: 15, target: 30, selling: true, imagePath: '' },
+    { id: 5, sku: 'SKU-HAOHAO-75', name: 'Mì Hảo Hảo Tôm Chua Cay 75g', category: 'Mì & ăn liền', price: 4500, unit: 'gói', stock: 0, target: 40, selling: true, imagePath: '' },
+    { id: 6, sku: 'SKU-COMBO-TB', name: 'Combo Teabreak Văn Phòng', category: 'Combo', price: 89000, unit: 'set', stock: 14, target: 16, selling: true, imagePath: '' },
+    { id: 7, sku: 'SKU-MILO-180', name: 'Sữa Lúa Mạch Milo Hộp 180ml', category: 'Đồ uống', price: 8500, unit: 'hộp', stock: 26, target: 36, selling: true, imagePath: '' },
+    { id: 8, sku: 'SKU-MANGO-200', name: 'Xoài Sấy Dẻo DOP 200g', category: 'Đồ khô', price: 42000, unit: 'gói', stock: 3, target: 15, selling: true, imagePath: '' }
   ];
 
   let products = initialProducts.map(item => ({ ...item }));
@@ -2163,7 +2138,7 @@
   let pageSize = 5;
   let pageSizeMode = 'auto';
   let activeRightPanelProductId = null;
-  let tempUploadedImage = '';
+  let tempUploadedPreviewUrl = '';
 
   function computeAutoFitPageSize() {
     const isMobile = window.innerWidth <= 860;
@@ -2573,7 +2548,8 @@
   }
 
   function populateProductFormFields(p) {
-    tempUploadedImage = '';
+    if (tempUploadedPreviewUrl) URL.revokeObjectURL(tempUploadedPreviewUrl);
+    tempUploadedPreviewUrl = '';
     const idEl = document.getElementById('editProdId');
     const nameEl = document.getElementById('fName');
     const skuEl = document.getElementById('fSku');
@@ -2600,7 +2576,7 @@
       if (targetEl) targetEl.value = String(p.target);
       if (sellingEl) sellingEl.value = p.selling ? '1' : '0';
       if (previewImg) previewImg.src = getProductImageSrc(p);
-      if (fileNameEl) fileNameEl.textContent = p.imageData ? 'Đang dùng ảnh đã tải lên' : 'Đang dùng ảnh nhận diện theo danh mục';
+      if (fileNameEl) fileNameEl.textContent = p.imagePath ? 'Ảnh từ máy chủ API' : 'Chưa có ảnh trên máy chủ API';
     } else {
       const nextCode = `SKU-DM-${String(nextProductId).padStart(3, '0')}`;
       if (idEl) idEl.value = '';
@@ -2677,15 +2653,12 @@
   function handleImageFileUpload(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      tempUploadedImage = String(reader.result || '');
-      const previewImg = document.getElementById('uploadPreviewImg');
-      const fileNameEl = document.getElementById('uploadFileName');
-      if (previewImg && tempUploadedImage) previewImg.src = tempUploadedImage;
-      if (fileNameEl) fileNameEl.textContent = file.name;
-    };
-    reader.readAsDataURL(file);
+    if (tempUploadedPreviewUrl) URL.revokeObjectURL(tempUploadedPreviewUrl);
+    tempUploadedPreviewUrl = URL.createObjectURL(file);
+    const previewImg = document.getElementById('uploadPreviewImg');
+    const fileNameEl = document.getElementById('uploadFileName');
+    if (previewImg) previewImg.src = tempUploadedPreviewUrl;
+    if (fileNameEl) fileNameEl.textContent = file.name + ' · xem trước tạm thời, chưa lưu lên API';
   }
 
   function clearUploadedImage() {
@@ -2697,16 +2670,15 @@
     const editIdVal = document.getElementById('editProdId')?.value;
     const existing = editIdVal ? products.find(x => x.id === Number(editIdVal)) : null;
     if (fileInput) fileInput.value = '';
-    if (existing) existing.imageData = '';
-    if (fileNameEl) fileNameEl.textContent = 'Đã khôi phục ảnh mặc định';
-    if (previewImg) previewImg.src = getProductImageSrc({ category: catEl ? catEl.value : 'Đồ uống' });
+    if (fileNameEl) fileNameEl.textContent = 'Chưa có ảnh trên máy chủ API';
+    if (previewImg) previewImg.src = existing ? getProductImageSrc(existing) : '';
   }
 
   document.getElementById('fCategory')?.addEventListener('change', (e) => {
     if (tempUploadedImage) return;
     const editIdVal = document.getElementById('editProdId')?.value;
     const existing = editIdVal ? products.find(x => x.id === Number(editIdVal)) : null;
-    if (existing && existing.imageData) return;
+    if (existing && existing.imagePath) return;
     const previewImg = document.getElementById('uploadPreviewImg');
     if (previewImg) previewImg.src = getProductImageSrc({ category: e.target.value });
   });
@@ -2736,9 +2708,6 @@
         targetProd.stock = stock;
         targetProd.target = target;
         targetProd.selling = selling;
-        if (tempUploadedImage) {
-          targetProd.imageData = tempUploadedImage;
-        }
         activeRightPanelProductId = targetProd.id;
         renderCatalog();
         switchRightPanelTab('detail');
@@ -2757,7 +2726,7 @@
       stock,
       target,
       selling,
-      imageData: tempUploadedImage || ''
+      imagePath: ''
     };
     products.unshift(created);
     currentPage = 1;
@@ -3062,7 +3031,7 @@
           stock: item.stock,
           target: item.target,
           selling: item.selling,
-          imageData: ''
+          imagePath: ''
         });
         createdCount++;
       }

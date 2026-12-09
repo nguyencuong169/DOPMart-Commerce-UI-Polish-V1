@@ -34,7 +34,7 @@ import {
 } from "../stores/catalog";
 import { checkoutDraft, clearCheckoutDraft } from "../stores/checkoutDraft";
 import { commerce, checkoutState } from "../stores/commerce";
-import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
+import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import { actions, reloadRemoteCart } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import {
@@ -519,7 +519,7 @@ onUnmounted(() => {
                   "
                   class="customer26-order-product"
                   :aria-label="product(it.id)?.name || 'Sản phẩm không còn bán'"
-                  ><ProductArtworkImage :product="product(it.id)" />
+                  ><CatalogProductArtwork :product="product(it.id)" />
                   <div>
                     <strong>{{
                       product(it.id)?.name || "Sản phẩm không còn bán"
@@ -610,7 +610,7 @@ onUnmounted(() => {
                         )
                       "
                     />
-                    <ProductArtworkImage :product="product(row.id)" alt="" />
+                    <CatalogProductArtwork :product="product(row.id)" alt="" />
                     <span
                       ><strong>{{ row.name }}</strong
                       ><small v-if="row.quantity === 0"

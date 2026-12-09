@@ -29,7 +29,7 @@ import { commerce, checkoutState } from "../stores/commerce";
 import { checkoutDraft } from "../stores/checkoutDraft";
 import { dealsState } from "../stores/deals";
 import * as customer from "../services/customer";
-import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
+import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import PriceDisplay from "../components/common/PriceDisplay.vue";
 import { stockLimit } from "../utils/guestCart";
 import { shoppingReturn } from "../stores/shoppingJourney";
@@ -311,7 +311,7 @@ async function removeSelected() {
                   :to="{ name: 'pdp', query: { id: item.id } }"
                   class="cart25-image"
                   :aria-label="'Xem ' + item.product.name"
-                  ><ProductArtworkImage :product="item.product"
+                  ><CatalogProductArtwork :product="item.product"
                 /></RouterLink>
                 <div class="cart25-product-copy">
                   <RouterLink
@@ -685,7 +685,7 @@ async function removeSelected() {
               :to="{ name: 'pdp', query: { id: p.id } }"
               class="commerce224-photo"
               :aria-label="'Xem ' + p.name"
-              ><ProductArtworkImage :product="p"
+              ><CatalogProductArtwork :product="p"
             /></RouterLink>
             <div class="commerce224-copy">
               <RouterLink

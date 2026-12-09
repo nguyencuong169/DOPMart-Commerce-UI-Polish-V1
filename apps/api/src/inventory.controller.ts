@@ -1,4 +1,6 @@
-import {Controller,Get,Post,Patch,Delete,Body,Param,Req,UseGuards,BadRequestException,ConflictException,NotFoundException} from '@nestjs/common';
+import {Controller,Get,Post,Patch,Delete,Body,Param,Req,UseGuards,BadRequestException,ConflictException,NotFoundException,UploadedFile,UseInterceptors} from '@nestjs/common';
+import {FileInterceptor} from '@nestjs/platform-express';
+import {ProductImageStorage} from './product-image-storage';
 import {ApiBearerAuth,ApiTags} from '@nestjs/swagger';
 import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
@@ -7,13 +9,56 @@ const managers=['SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER'];
 const warehouse=['SUPER_ADMIN','STORE_MANAGER','WAREHOUSE_STAFF'];
 function str(v:unknown,max=200){if(typeof v!=='string'||!v.trim()||v.length>max)throw new BadRequestException('Invalid text');return v.trim();}
 function integer(v:unknown,min=0,max=2147483647){if(typeof v!=='number'||!Number.isInteger(v)||v<min||v>max)throw new BadRequestException('Invalid integer');return v;}
-function product(b:any){if(!b||typeof b.active!=='boolean')throw new BadRequestException();const data:any={name:str(b.name),category:str(b.category),price:integer(b.price),active:b.active};if(b.costPrice!==undefined)data.costPrice=integer(b.costPrice);const extra:Record<string,string|number|boolean|null>={};for(const k of ['unit','brand','origin','shelfLife','calories','sugar','sodium','protein','artType','badge','desc'])if(b[k]!==undefined){if(typeof b[k]!=='string'||b[k].length>(k==='desc'?5000:500))throw new BadRequestException('Invalid '+k);extra[k]=b[k];}for(const k of ['isNew','isFeatured'])if(b[k]!==undefined){if(typeof b[k]!=='boolean')throw new BadRequestException('Invalid '+k);extra[k]=b[k];}if(b.target!==undefined)extra.target=integer(b.target,1,1000000);if(b.imageData!==undefined){if(b.imageData!==null&&(typeof b.imageData!=='string'||b.imageData.length>240000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(b.imageData)))throw new BadRequestException('Invalid image');extra.imageData=b.imageData;}if(b.oldPrice!==undefined)extra.oldPrice=b.oldPrice===null?null:integer(b.oldPrice);return {...data,...extra};}
+function product(b:any){if(!b||typeof b.active!=='boolean')throw new BadRequestException();const data:any={name:str(b.name),category:str(b.category),price:integer(b.price),active:b.active};if(data.category==='combo')throw new BadRequestException('Combo category is reserved for managed combos');if(b.costPrice!==undefined)data.costPrice=integer(b.costPrice);const extra:Record<string,string|number|boolean|null>={};for(const k of ['unit','brand','origin','shelfLife','calories','sugar','sodium','protein','artType','badge','desc'])if(b[k]!==undefined){if(typeof b[k]!=='string'||b[k].length>(k==='desc'?5000:500))throw new BadRequestException('Invalid '+k);extra[k]=b[k];}for(const k of ['isNew','isFeatured'])if(b[k]!==undefined){if(typeof b[k]!=='boolean')throw new BadRequestException('Invalid '+k);extra[k]=b[k];}if(b.target!==undefined)extra.target=integer(b.target,1,1000000);if(b.imagePath!==undefined)throw new BadRequestException('Use the product image upload endpoint');if(b.oldPrice!==undefined)extra.oldPrice=b.oldPrice===null?null:integer(b.oldPrice);return {...data,...extra};}
 function categoryMeta(b:any){const data:{icon?:string,sortOrder?:number}={};if(b.icon!==undefined){if(typeof b.icon!=='string'||b.icon.length>100)throw new BadRequestException('Invalid icon');data.icon=b.icon;}if(b.sortOrder!==undefined)data.sortOrder=integer(b.sortOrder,0,100000);return data;}
 
 @ApiTags('Admin catalog') @ApiBearerAuth() @Controller('admin') @UseGuards(StaffGuard)
 export class InventoryController {
+ private imageStorage=new ProductImageStorage();
  constructor(private db:PrismaService){}
- @Get('products') list(){return this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true},orderBy:{id:'asc'}});}
+ @Post('products/:id/images')
+ @UseInterceptors(FileInterceptor('file',{limits:{fileSize:5*1024*1024}}))
+ @RequireRoles(...managers)
+ async uploadProductImage(@Param('id') id:string,@UploadedFile() file?:{buffer:Buffer},@Req() req?:any){
+  if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Combo images are derived from component products');
+  if(!file?.buffer)throw new BadRequestException('Image file is required');
+  const current=await this.db.product.findUnique({where:{id},select:{id:true,imagePath:true,category:true}});
+  if(!current||current.category==='combo')throw new NotFoundException('Product not found');
+  const nextPath=await this.imageStorage.save(id,file.buffer);
+  try {
+   await this.db.$transaction(async tx=>{
+    await tx.product.update({where:{id},data:{imagePath:nextPath}});
+    await tx.auditLog.create({data:{staffId:req?.staff?.id,action:'PRODUCT_IMAGE_UPLOAD:'+id}});
+   });
+  } catch(error) {
+   await this.imageStorage.remove(nextPath).catch(()=>{});
+   throw error;
+  }
+  if(current.imagePath&&current.imagePath!==nextPath){
+   try {
+    if(!(await this.db.product.count({where:{imagePath:current.imagePath}})))await this.imageStorage.remove(current.imagePath);
+   } catch(error) { console.warn('[product-image] old image cleanup deferred',current.imagePath,error); }
+  }
+  return {id,imagePath:nextPath};
+ }
+ @Delete('products/:id/images')
+ @RequireRoles(...managers)
+ async deleteProductImage(@Param('id') id:string,@Req() req:any){
+  if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Combo images are derived from component products');
+  const current=await this.db.product.findUnique({where:{id},select:{id:true,imagePath:true,category:true}});
+  if(!current||current.category==='combo')throw new NotFoundException('Product not found');
+  await this.db.$transaction(async tx=>{
+   await tx.product.update({where:{id},data:{imagePath:null}});
+   await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_IMAGE_DELETE:'+id}});
+  });
+  if(current.imagePath){
+   try {
+    if(!(await this.db.product.count({where:{imagePath:current.imagePath}})))await this.imageStorage.remove(current.imagePath);
+   } catch(error) { console.warn('[product-image] deleted image cleanup deferred',current.imagePath,error); }
+  }
+  return {ok:true};
+ }
+ @Get('products') async list(){const rows=await this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true},orderBy:{id:'asc'}});return rows;}
  @Get('categories') categories(){return this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});}
  @Post('products') @RequireRoles(...managers) async create(@Body() b:any,@Req() req:any){const data=product(b);const initialStock=b.initialStock===undefined?0:integer(b.initialStock,0,1000000);const requestedId=b.id===undefined||b.id===''?null:str(b.id);if(requestedId?.startsWith(COMBO_PREFIX))throw new BadRequestException('Reserved combo ID');return this.db.$transaction(async tx=>{await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(742019, 1)`;let id=requestedId;if(!id){const existing=await tx.product.findMany({where:{id:{startsWith:'SKU-ID'}},select:{id:true}});let max=0n;for(const row of existing){const match=/^SKU-ID(\d+)$/.exec(row.id);if(match){const n=BigInt(match[1]);if(n>max)max=n;}}id='SKU-ID'+String(max+1n).padStart(2,'0');}if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');if(await tx.product.findUnique({where:{id}}))throw new ConflictException('Duplicate ID');const p=await tx.product.create({data:{id,unit:'',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',artType:'',badge:'',desc:'',...data,costKnown:data.costPrice!==undefined&&data.costPrice>0,inventory:{create:{quantity:initialStock}}}});if(initialStock>0)await tx.stockMovement.create({data:{productId:id,delta:initialStock,reason:'Tồn kho ban đầu khi tạo sản phẩm',staffId:req.staff.id}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_CREATE:'+id}});return p;});}
  @Patch('products/:id') @RequireRoles(...managers) async update(@Param('id') id:string,@Body() b:any,@Req() req:any){if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Managed combo');const data=product(b);delete data.costPrice;return this.db.$transaction(async tx=>{if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');if(!await tx.product.findUnique({where:{id}}))throw new NotFoundException();const p=await tx.product.update({where:{id},data});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_UPDATE:'+id}});return p;});}

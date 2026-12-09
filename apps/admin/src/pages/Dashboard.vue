@@ -18,69 +18,25 @@ import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosStockInModal from "../components/common/PosStockInModal.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { ProductSkuItem } from "../types/admin";
-import colaBottleImg from "../assets/products/cola-bottle.webp";
-import laysImg from "../assets/products/lays.webp";
-import chocopieImg from "../assets/products/classic44.webp";
-import waterImg from "../assets/products/water.webp";
-import noodleImg from "../assets/products/noodle.webp";
-import peanutsImg from "../assets/products/peanuts.webp";
-import chinsuImg from "../assets/products/chinsu.webp";
-import modernImg from "../assets/products/modern.webp";
-import redbullImg from "../assets/products/redbull.webp";
-import spicyImg from "../assets/products/spicy.webp";
-import stingImg from "../assets/products/sting.webp";
-import comboOfficeImg from "../assets/products/deals/office.webp";
-import comboEnergyImg from "../assets/products/deals/energy.webp";
-import comboNoodleImg from "../assets/products/deals/noodles.webp";
-
-const PRODUCT_IMG_MAP: Record<string, string> = {
-  coca: colaBottleImg,
-  cola: colaBottleImg,
-  lays: laysImg,
-  lay: laysImg,
-  choco: chocopieImg,
-  pie: chocopieImg,
-  lavie: waterImg,
-  "nước suối": waterImg,
-  noodle: noodleImg,
-  mì: noodleImg,
-  hảo: noodleImg,
-  peanuts: peanutsImg,
-  đậu: peanutsImg,
-  chinsu: chinsuImg,
-  c2: modernImg,
-  trà: modernImg,
-  redbull: redbullImg,
-  bò: redbullImg,
-  spicy: spicyImg,
-  cay: spicyImg,
-  sting: stingImg,
-  combo: comboOfficeImg,
-  teabreak: comboOfficeImg,
-  office: comboOfficeImg,
-  energy: comboEnergyImg,
-  noodles: comboNoodleImg,
-  "combo mì": comboNoodleImg,
-  "combo năng lượng": comboEnergyImg,
-};
-
-function getProductImageSrc(name: string): string {
-  const lower = name.toLowerCase();
-  for (const [key, img] of Object.entries(PRODUCT_IMG_MAP)) {
-    if (lower.includes(key)) return img;
-  }
-  return comboOfficeImg;
+import { resolveAdminProductImageUrl } from "../utils/productImage";
+function normalizeOrderProductName(value: string): string {
+  return value.trim().replace(/\s*[x×]\s*\d+$/i, "").toLocaleLowerCase("vi");
 }
 
-function getOrderProductItems(
-  products: string,
-): Array<{ name: string; img: string }> {
-  return products
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0)
-    .map((name) => ({ name, img: getProductImageSrc(name) }));
+function getOrderProductItems(value: string): Array<{ name: string; images: string[] }> {
+  return value.split(",").map((name) => name.trim()).filter(Boolean).map((name) => {
+    const normalized = normalizeOrderProductName(name);
+    const product = catalog.products.find((item) => item.name.trim().toLocaleLowerCase("vi") === normalized);
+    if (product) return { name, images: [resolveAdminProductImageUrl(product.imagePath)].filter(Boolean) };
+    const combo = catalog.combos.find((item) => item.name.trim().toLocaleLowerCase("vi") === normalized);
+    const images = combo
+      ? combo.items.map((line) => catalog.products.find((item) => item.id === line.productId)?.imagePath)
+          .map(resolveAdminProductImageUrl).filter(Boolean).slice(0, 4)
+      : [];
+    return { name, images };
+  });
 }
+
 
 const catalog = useAdmin();
 const router = useRouter();
@@ -258,6 +214,7 @@ async function refreshDashboard() {
     await Promise.all([
       loadDashboardStats(),
       catalog.load().then(() => { catalogLoaded.value = true; }),
+      catalog.loadCombos(),
       adminRequest<RealOrder[]>("/orders").then((orders) => { realOrders.value = orders; }),
     ]);
   } catch {
@@ -300,6 +257,7 @@ onMounted(async () => {
   }
   try {
     await catalog.load();
+    await catalog.loadCombos();
     catalogLoaded.value = true;
   } catch {
     catalogLoaded.value = false;
@@ -790,18 +748,11 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
                 <td class="dash-cust-cell">{{ o.customer }}</td>
                 <td>
                   <div class="prod-box">
-                    <div
-                      v-for="item in getOrderProductItems(o.products).slice(0, 1)"
-                      :key="item.name"
-                      class="prod-thumb"
-                    >
-                      <img
-                        width="36"
-                        height="36"
-                        :src="item.img"
-                        :alt="o.products"
-                      />
-                    </div>
+                    <template v-for="item in getOrderProductItems(o.products).slice(0, 1)" :key="item.name">
+                      <div v-if="item.images.length" class="prod-thumb" :class="{ 'prod-thumb--combo': item.images.length > 1 }">
+                        <img v-for="(src, index) in item.images" :key="index" width="36" height="36" :src="src" :alt="item.name" />
+                      </div>
+                    </template>
                     <div>
                       <div class="prod-title">{{ o.products }}</div>
                       <div class="prod-meta">
@@ -853,13 +804,16 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
             </div>
             <div class="m-dash-order-prod">
               <div
-                v-if="getOrderProductItems(o.products)[0]"
+                v-if="getOrderProductItems(o.products)[0]?.images.length"
                 class="prod-thumb"
+                :class="{ 'prod-thumb--combo': getOrderProductItems(o.products)[0].images.length > 1 }"
               >
                 <img
+                  v-for="(src, index) in getOrderProductItems(o.products)[0].images"
+                  :key="index"
                   width="44"
                   height="44"
-                  :src="getOrderProductItems(o.products)[0].img"
+                  :src="src"
                   :alt="o.products"
                 />
               </div>
@@ -1341,6 +1295,14 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   flex-shrink: 0;
 }
 
+.prod-thumb--combo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+}
+.prod-thumb--combo img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; }
 .prod-thumb img {
   width: 100%;
   height: 100%;
