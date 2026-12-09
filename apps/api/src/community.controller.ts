@@ -11,9 +11,9 @@ const reactionTypes = ["LIKE", "LOVE", "HAHA", "WOW", "CARE"];
 @Controller("community")
 export class CommunityController {
   private imageStorage = new ProductImageStorage(process.env.COMMUNITY_IMAGES_ROOT || 'uploads/community', 'uploads/community/');
-  private postLimiter = new RateLimiter(5, 60_000);
-  private commentLimiter = new RateLimiter(20, 60_000);
-  private reactionLimiter = new RateLimiter(60, 60_000);
+  private postLimiter = new RateLimiter(5, 24 * 60 * 60_000);
+  private commentLimiter = new RateLimiter(20, 60 * 60_000);
+  private reactionLimiter = new RateLimiter(30, 60_000);
   private uploadLimiter = new RateLimiter(8, 60_000);
   private saveLimiter = new RateLimiter(30, 60_000);
   constructor(private db: PrismaService) {}
@@ -59,7 +59,7 @@ export class CommunityController {
     const rows = await this.db.communityPost.findMany({
       where,
       include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } },
-      orderBy: sort === "expiring" ? [{ status: "asc" }, { expiresAt: "asc" }] : { createdAt: "desc" },
+      orderBy: sort === "expiring" ? [{ status: "asc" }, { expiresAt: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }],
       take: 20,
       ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
     });
