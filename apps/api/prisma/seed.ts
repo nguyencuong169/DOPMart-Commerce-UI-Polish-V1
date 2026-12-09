@@ -204,9 +204,9 @@ async function seed() {
     // 7. Promotions
     console.log('  → Promotions');
     const promotions = [
-      { code: 'DEMO10', kind: 'percent', value: 10, minimum: 50000, active: true },
-      { code: 'DEMO20K', kind: 'fixed', value: 20000, minimum: 100000, active: true },
-      { code: 'DEMOFREE', kind: 'shipping', value: 15000, minimum: 100000, active: true },
+      { code: 'QA10', kind: 'percent', value: 10, minimum: 50000, active: true },
+      { code: 'QA20K', kind: 'fixed', value: 20000, minimum: 100000, active: true },
+      { code: 'QAFREE', kind: 'shipping', value: 15000, minimum: 100000, active: true },
     ];
     for (const p of promotions) {
       await tx.promotion.upsert({
