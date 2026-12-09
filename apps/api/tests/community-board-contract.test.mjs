@@ -16,6 +16,7 @@ test('community feed and owner/saved views validate filters and paginate determi
   assert.match(api, /async mine\([\s\S]*?take: 20/);
   assert.match(api, /async saved\([\s\S]*?take: 20/);
   assert.match(api, /postId_customerId: \{ postId: cursor, customerId \}/);
+  assert.match(api, /post: \{ is: \{ status: \{ in: statuses \}/);
   assert.match(api, /post\.status === "HIDDEN" && post\.authorId !== customerId/);
   assert.match(page, /params\.set\("status",\s*status\.value\)/);
   assert.match(page, /cursor\.value=normalized\.at\(-1\)/);
