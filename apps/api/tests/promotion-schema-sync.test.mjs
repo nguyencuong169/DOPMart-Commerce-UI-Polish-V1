@@ -4,11 +4,13 @@ import { readFile } from "node:fs/promises";
 
 const schemaUrl = new URL("../prisma/schema.prisma", import.meta.url);
 const migrationUrl = new URL("../prisma/migrations/20261208153000_voucher_quantity_limit/migration.sql", import.meta.url);
+const controllerUrl = new URL("../src/commerce.controller.ts", import.meta.url);
 
 test("Promotion.quantityLimit is represented in Prisma schema and its committed migration", async () => {
-  const [schema, migration] = await Promise.all([
+  const [schema, migration, controller] = await Promise.all([
     readFile(schemaUrl, "utf8"),
     readFile(migrationUrl, "utf8"),
+    readFile(controllerUrl, "utf8"),
   ]);
   const promotionModel = schema.match(/model Promotion\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
   assert.match(promotionModel, /quantityLimit\s+Int\s+@default\(0\)/);
