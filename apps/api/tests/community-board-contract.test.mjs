@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const root = resolve(process.cwd(), '../..');
+const read = path => readFile(resolve(root, path), 'utf8');
+
+test('community feed supports all lifecycle status filters and expires stale active posts', async () => {
+  const api = await read('apps/api/src/community.controller.ts');
+  assert.match(api, /allowedStatuses\s*=\s*\["ALL",\s*"ACTIVE",\s*"CLOSED",\s*"EXPIRED"\]/);
+  assert.match(api, /status:\s*"ACTIVE",\s*expiresAt:\s*\{\s*lte:\s*now\s*\}/);
+  assert.match(api, /status:\s*\{\s*in:\s*statuses\s*\}/);
+  assert.match(api, /Invalid status/);
+  assert.doesNotMatch(api, /status:\s*"HIDDEN"[^\n]*public/i);
+});
+
+test('community interactions enforce read-only lifecycle states on the server', async () => {
+  const api = await read('apps/api/src/community.controller.ts');
+  for (const action of ['uploadImage', 'comment', 'react', 'save', 'deleteComment']) {
+    const start = api.indexOf('async ' + action + '(');
+    assert.notEqual(start, -1, action + ' handler exists');
+    const end = api.indexOf('\n  }', start);
+    const handler = api.slice(start, end);
+    assert.match(handler, /post\.status !== "ACTIVE"/, action + ' rejects non-active posts');
+  }
+  assert.match(api, /comment\.authorId !== customerId && comment\.post\.authorId !== customerId/);
+});
+
+test('community frontend exposes status, category, mine and saved views', async () => {
+  const page = await read('apps/storefront/src/pages/CommunityPage.vue');
+  for (const label of ['Cộng đồng', 'Tin của tôi', 'Tin đã lưu', 'Đang hoạt động', 'Đã đóng', 'Đã hết hạn']) {
+    assert.ok(page.includes(label), 'missing UI label: ' + label);
+  }
+  assert.match(page, /\/community\/mine/);
+  assert.match(page, /\/community\/saved/);
+  assert.match(page, /params\.set\("status",\s*status\.value\)/);
+});
+
+test('community detail keeps closed and expired posts read-only and supports comment ownership', async () => {
+  const page = await read('apps/storefront/src/pages/CommunityDetailPage.vue');
+  assert.match(page, /v-if="post\.status==='ACTIVE'"/);
+  assert.match(page, /item\.isMine \|\| post\.isOwner/);
+  assert.match(page, /Chia sẻ liên kết/);
+  assert.match(page, /Bài đăng đã đóng hoặc hết hạn/);
+});
+
+test('community image upload enforces four images and server-side file size/signature checks', async () => {
+  const api = await read('apps/api/src/community.controller.ts');
+  const storage = await read('apps/api/src/product-image-storage.ts');
+  const page = await read('apps/storefront/src/pages/CommunityPage.vue');
+  assert.match(api, /fileSize:\s*5\s*\*\s*1024\s*\*\s*1024/);
+  assert.match(api, /count >= 4/);
+  assert.match(storage, /Only valid JPEG, PNG or WebP images are supported/);
+  assert.match(page, /selected\.length>4/);
+});
