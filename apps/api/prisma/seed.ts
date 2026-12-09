@@ -1,6 +1,5 @@
 import { PrismaClient } from '@prisma/client';
 import { CATEGORIES, PRODUCTS } from './seedCatalog';
-import { hashPassword } from '../src/security';
 
 const db = new PrismaClient();
 
@@ -46,17 +45,7 @@ const TEST_ORDERS: TestOrder[] = [
   { key: 'TEST-TODAY-B', status: 'completed', dayOffset: 0, hour: 14, items: [{ productId: 'p14', quantity: 1 }, { productId: 'p15', quantity: 1 }] },
 ];
 
-// Demo orders (from demo.ts pattern, spread across days)
-const DEMO_ORDERS = [
-  { key: 'demo-order-1', status: 'pending' as const, dayOffset: 6, hour: 9, items: [{ productId: 'p1', quantity: 2 }] },
-  { key: 'demo-order-2', status: 'confirmed' as const, dayOffset: 5, hour: 10, items: [{ productId: 'p2', quantity: 2 }] },
-  { key: 'demo-order-3', status: 'shipping' as const, dayOffset: 4, hour: 11, items: [{ productId: 'p3', quantity: 2 }] },
-  { key: 'demo-order-4', status: 'completed' as const, dayOffset: 3, hour: 12, items: [{ productId: 'p4', quantity: 2 }] },
-  { key: 'demo-order-5', status: 'cancelled' as const, dayOffset: 2, hour: 13, items: [{ productId: 'p5', quantity: 2 }] },
-  { key: 'demo-order-6', status: 'completed' as const, dayOffset: 1, hour: 14, items: [{ productId: 'p6', quantity: 2 }] },
-];
-
-// Customers for demo/test orders
+// QA customers for disposable acceptance data
 const TEST_CUSTOMERS = [
   { email: 'khach-mieu-1@test.local', name: 'Khách Mẫu 1', phone: '0900000001' },
   { email: 'khach-mieu-2@test.local', name: 'Khách Mẫu 2', phone: '0900000002' },
@@ -67,19 +56,6 @@ const TEST_CUSTOMERS = [
   { email: 'khach-mieu-11@test.local', name: 'Khách Mẫu 11', phone: '0900000011' },
   { email: 'khach-mieu-12@test.local', name: 'Khách Mẫu 12', phone: '0900000012' },
 ];
-
-// Demo customers (from demo.ts)
-const DEMO_CUSTOMERS = [
-  { email: 'customer1@demo.invalid', name: 'Khách mẫu 1', phone: '0900000001' },
-  { email: 'customer2@demo.invalid', name: 'Khách mẫu 2', phone: '0900000002' },
-  { email: 'customer3@demo.invalid', name: 'Khách mẫu 3', phone: '0900000003' },
-  { email: 'customer4@demo.invalid', name: 'Khách mẫu 4', phone: '0900000004' },
-  { email: 'customer5@demo.invalid', name: 'Khách mẫu 5', phone: '0900000005' },
-  { email: 'customer6@demo.invalid', name: 'Khách mẫu 6', phone: '0900000006' },
-];
-
-// Staff roles (from demo.ts)
-const STAFF_ROLES = ['SUPER_ADMIN', 'STORE_MANAGER', 'PRODUCT_MANAGER', 'WAREHOUSE_STAFF', 'SALES_STAFF', 'STAFF'];
 
 async function seed() {
   console.log('🌱 Starting comprehensive seed...');
@@ -128,47 +104,8 @@ async function seed() {
       custCache[c.email] = created.id;
     }
 
-    // 4. Demo Customers
-    console.log('  → Demo Customers');
-    for (const c of DEMO_CUSTOMERS) {
-      const created = await tx.customer.upsert({
-        where: { email: c.email },
-        create: { ...c, passwordHash: 'demo-hash' },
-        update: { name: c.name, phone: c.phone },
-      });
-      // Address
-      await tx.customerAddress.upsert({
-        where: { id: `demo-address-${c.email}` },
-        create: {
-          id: `demo-address-${c.email}`,
-          customerId: created.id,
-          recipient: c.name,
-          phone: c.phone,
-          address: 'Địa chỉ kiểm thử, Hà Nội',
-        },
-        update: {},
-      });
-    }
-
-    // 5. Staff (from demo.ts pattern)
-    console.log('  → Staff accounts');
-    const defaultPassword = hashPassword('DemoPass123!');
-    for (const role of STAFF_ROLES) {
-      await tx.staff.upsert({
-        where: { email: role.toLowerCase() + '@demo.invalid' },
-        create: {
-          email: role.toLowerCase() + '@demo.invalid',
-          name: 'Demo ' + role,
-          role,
-          active: true,
-          passwordHash: defaultPassword,
-        },
-        update: {},
-      });
-    }
-
-    // 6. Create all orders (TEST + DEMO)
-    console.log('  → Orders (test + demo)');
+    // 4. Create QA orders
+    console.log('  → QA orders');
     const now = new Date();
 
     // Helper to compute createdAt from dayOffset/hour
@@ -180,27 +117,14 @@ async function seed() {
     }
 
     // Collect all orders to process
-    const allOrders = [...TEST_ORDERS, ...DEMO_ORDERS];
+    const allOrders = TEST_ORDERS;
 
     for (const o of allOrders) {
-      // Determine customer
-      let customerId: string;
-      if (o.key.startsWith('demo-')) {
-        // Demo customers: customer1..6 map to dayOffset 6..1
-        const idx = 6 - o.dayOffset;
-        const demoCust = DEMO_CUSTOMERS[idx];
-        if (!demoCust) continue;
-        const cust = await tx.customer.findUnique({ where: { email: demoCust.email } });
-        if (!cust) continue;
-        customerId = cust.id;
-      } else {
-        // Test customers: reuse first few test customers cyclically
-        const custIdx = (o.dayOffset + o.hour) % TEST_CUSTOMERS.length;
-        const testCust = TEST_CUSTOMERS[custIdx];
-        const cust = await tx.customer.findUnique({ where: { email: testCust.email } });
-        if (!cust) continue;
-        customerId = cust.id;
-      }
+      const custIdx = (o.dayOffset + o.hour) % TEST_CUSTOMERS.length;
+      const testCust = TEST_CUSTOMERS[custIdx];
+      const cust = await tx.customer.findUnique({ where: { email: testCust.email } });
+      if (!cust) continue;
+      const customerId = cust.id;
 
       // Build items with real prices
       const items = [];
