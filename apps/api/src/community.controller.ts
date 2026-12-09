@@ -30,8 +30,13 @@ export class CommunityController {
     const post = await this.db.communityPost.findUnique({ where: { id } });
     if (!post) throw new NotFoundException();
     if (post.status === "ACTIVE" && post.expiresAt <= new Date()) {
-      await this.db.communityPost.updateMany({ where: { id, status: "ACTIVE", expiresAt: { lte: new Date() } }, data: { status: "EXPIRED" } });
-      post.status = "EXPIRED";
+      const changed = await this.db.communityPost.updateMany({ where: { id, status: "ACTIVE", expiresAt: { lte: new Date() } }, data: { status: "EXPIRED" } });
+      if (changed.count) post.status = "EXPIRED";
+      else {
+        const current = await this.db.communityPost.findUnique({ where: { id } });
+        if (!current) throw new NotFoundException();
+        return current;
+      }
     }
     return post;
   }
