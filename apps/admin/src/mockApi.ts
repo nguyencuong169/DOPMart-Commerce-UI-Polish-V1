@@ -576,7 +576,16 @@ function readDb(): MockDb {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw) {
     try {
-      return JSON.parse(raw) as MockDb;
+      const parsed = JSON.parse(raw) as MockDb;
+      // Upgrade persisted browser mock records created before voucher quotas existed.
+      parsed.promotions = (parsed.promotions ?? []).map((promotion) => ({
+        ...promotion,
+        quantityLimit: Number.isSafeInteger(promotion.quantityLimit) && promotion.quantityLimit >= 0
+          ? promotion.quantityLimit
+          : 0,
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      return parsed;
     } catch {
       // fall through to seed
     }
