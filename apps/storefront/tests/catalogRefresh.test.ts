@@ -1,6 +1,6 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
 import {catalogService} from '../src/services/catalog';
-import {PRODUCTS} from '../src/data/mockData';
+import {PRODUCTS} from './fixtures/catalog';
 import {products,loadProducts,hasCatalogSnapshot,refreshing,initialLoading,error,loading} from '../src/stores/catalog';
 import {loadHomeProducts,products as homeProducts} from '../src/stores/home';
 afterEach(()=>{vi.restoreAllMocks();vi.useRealTimers();});
