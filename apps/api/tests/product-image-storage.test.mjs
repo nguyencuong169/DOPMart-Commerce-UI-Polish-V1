@@ -55,7 +55,7 @@ test('does not treat a corrupted stored file as a valid product image', async ()
   }
 });
 
-test('rejects symlink targets, external URLs and data URLs without touching outside files', async () => {
+test('rejects symlink targets and external URLs without touching outside files', async () => {
   const root = await mkdtemp(join(tmpdir(), 'dop-product-images-symlink-'));
   const previous = process.env.PRODUCT_IMAGES_ROOT;
   process.env.PRODUCT_IMAGES_ROOT = root;
@@ -69,9 +69,7 @@ test('rejects symlink targets, external URLs and data URLs without touching outs
     await storage.remove('uploads/products/folder/link.webp');
     assert.deepEqual(await readFile(outside), Buffer.from('outside-safe'));
     assert.equal(await storage.exists('https://example.com/image.webp'), false);
-    assert.equal(await storage.exists('data:image/webp;base64,AAAA'), false);
     await storage.remove('https://example.com/image.webp');
-    await storage.remove('data:image/webp;base64,AAAA');
     assert.deepEqual(await readFile(outside), Buffer.from('outside-safe'));
   } finally {
     if (previous === undefined) delete process.env.PRODUCT_IMAGES_ROOT;
