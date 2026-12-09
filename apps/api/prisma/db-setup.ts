@@ -78,6 +78,13 @@ if (!dbExists) {
   console.log(`  Database exists: ${databaseName}`);
 }
 
+// Verify the application credentials before any destructive operation.
+const appEnv = { ...process.env, PGPASSWORD: databasePassword };
+execFileSync(psql, ['-h', host, '-p', port, '-U', databaseUser, '-d', databaseName, '-v', 'ON_ERROR_STOP=1', '-c', 'SELECT 1'], {
+  env: appEnv,
+  stdio: 'inherit',
+});
+
 console.log('2/4  RESETTING public schema. ALL EXISTING TABLES AND DATA IN THIS DATABASE WILL BE DELETED.');
 psqlRun(databaseName, ['-c', `DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION ${quoteIdentifier(databaseUser)}; GRANT ALL ON SCHEMA public TO ${quoteIdentifier(databaseUser)};`]);
 
