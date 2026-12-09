@@ -17,11 +17,19 @@ await call(`/admin/inventory/${product}/movements`,'POST',{delta:3,reason:'QA'},
 const stock=async()=> (await call('/products/'+product)).inventory.availableQuantity;
 const physicalStock=async(id=product)=> (await call('/products/'+id)).inventory.quantity;
 assert.equal(await stock(),3);
+assert.equal(await physicalStock(),3);
+// Product edit accepts an absolute stock count and refuses to reduce below reservations.
+await call('/admin/products/'+product,'PATCH',{name:'QA product',category,price:25000,active:true,stock:5},staff);
+assert.equal(await stock(),5);assert.equal(await physicalStock(),5);
+await call('/admin/products/'+product,'PATCH',{name:'QA product',category,price:25000,active:true,stock:3},staff);
+assert.equal(await stock(),3);assert.equal(await physicalStock(),3);
 await call('/commerce/cart/'+product,'PUT',{quantity:2},token);
 const q=await call('/commerce/quote','POST',{},token);assert.equal(q.total,65000);
 const body={key:id,address:'QA address',phone:'0900000000',recipient:'QA customer',payment:'cod'};
 const order=await call('/commerce/checkout','POST',body,token);
-assert.equal(order.total,q.total);assert.equal(await stock(),1);
+assert.equal(order.total,q.total);assert.equal(await stock(),1);assert.equal(await physicalStock(),3);
+await call('/admin/products/'+product,'PATCH',{name:'QA product',category,price:25000,active:true,stock:1},staff,409);
+assert.equal(await physicalStock(),3);
 const again=await call('/commerce/checkout','POST',body,token);assert.equal(again.id,order.id);assert.equal(await stock(),1);
 assert.ok((await call('/commerce/orders','GET',undefined,token)).some(o=>o.id===order.id));
 await call('/admin/orders/'+order.id,'PATCH',{status:'cancelled'},staff);assert.equal(await stock(),3);
