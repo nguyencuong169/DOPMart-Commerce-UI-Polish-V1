@@ -1,4 +1,4 @@
--- DOPMart PostgreSQL schema baseline
+-- All SQL source files are UTF-8; require UTF-8 client/server communication.\nSET client_encoding TO 'UTF8';\n\n-- DOPMart PostgreSQL schema baseline
 -- Source of truth for a fresh database. PostgreSQL 16+.
 -- This file is intentionally a single complete DDL; no timestamp migrations are used.
 
