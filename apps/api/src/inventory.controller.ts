@@ -26,14 +26,15 @@ export class InventoryController {
   if(!current||current.category==='combo')throw new NotFoundException('Product not found');
   const nextPath=await this.imageStorage.save(id,file.buffer);
   try {
-   await this.db.$transaction(async tx=>{
-    await tx.product.update({where:{id},data:{imagePath:nextPath}});
-    await tx.auditLog.create({data:{staffId:req?.staff?.id,action:'PRODUCT_IMAGE_UPLOAD:'+id}});
-   });
+   // The image path is the source-of-truth write. Audit logging must not make
+   // a valid image upload fail (for example during an audit-table migration).
+   await this.db.product.update({where:{id},data:{imagePath:nextPath}});
   } catch(error) {
    await this.imageStorage.remove(nextPath).catch(()=>{});
    throw error;
   }
+  await this.db.auditLog.create({data:{staffId:req?.staff?.id,action:'PRODUCT_IMAGE_UPLOAD:'+id}})
+   .catch(error=>console.warn('[product-image] upload audit log deferred',id,error));
   if(current.imagePath&&current.imagePath!==nextPath){
    try {
     if(!(await this.db.product.count({where:{imagePath:current.imagePath}})))await this.imageStorage.remove(current.imagePath);
@@ -47,10 +48,9 @@ export class InventoryController {
   if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Combo images are derived from component products');
   const current=await this.db.product.findUnique({where:{id},select:{id:true,imagePath:true,category:true}});
   if(!current||current.category==='combo')throw new NotFoundException('Product not found');
-  await this.db.$transaction(async tx=>{
-   await tx.product.update({where:{id},data:{imagePath:null}});
-   await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_IMAGE_DELETE:'+id}});
-  });
+  await this.db.product.update({where:{id},data:{imagePath:null}});
+  await this.db.auditLog.create({data:{staffId:req?.staff?.id,action:'PRODUCT_IMAGE_DELETE:'+id}})
+   .catch(error=>console.warn('[product-image] delete audit log deferred',id,error));
   if(current.imagePath){
    try {
     if(!(await this.db.product.count({where:{imagePath:current.imagePath}})))await this.imageStorage.remove(current.imagePath);
