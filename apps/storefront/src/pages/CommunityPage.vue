@@ -72,7 +72,7 @@ onMounted(load);
   <section class="community-filter-panel" aria-label="Bộ lọc bài đăng">
     <nav class="scope-filters" aria-label="Phạm vi tin"><button :class="{active:scope==='all'}" @click="changeScope('all')">Cộng đồng</button><button :class="{active:scope==='mine'}" @click="changeScope('mine')">Tin của tôi</button><button :class="{active:scope==='saved'}" @click="changeScope('saved')">Tin đã lưu</button></nav>
     <div><span class="filter-caption">Danh mục</span><nav class="community-filters"><button :class="{active:!category}" @click="changeCategory('')">Tất cả</button><button v-for="(label,key) in labels" :key="key" :class="{active:category===key}" @click="changeCategory(key)">{{label}}</button></nav></div>
-    <div class="filter-row"><div><span class="filter-caption">Trạng thái</span><nav class="community-filters status-filters"><button v-for="(label,key) in {ALL:'Tất cả',ACTIVE:'Đang hoạt động',CLOSED:'Đã đóng',EXPIRED:'Đã hết hạn'}" :key="key" :class="{active:status===key}" @click="changeStatus(key)">{{label}}</button></nav></div>
+    <div class="filter-row"><div><span class="filter-caption">Trạng thái</span><nav class="community-filters status-filters"><button v-for="(label,key) in (scope==='mine'?{ALL:'Tất cả',ACTIVE:'Đang hoạt động',CLOSED:'Đã đóng',EXPIRED:'Đã hết hạn',HIDDEN:'Đã ẩn'}:{ALL:'Tất cả',ACTIVE:'Đang hoạt động',CLOSED:'Đã đóng',EXPIRED:'Đã hết hạn'})" :key="key" :class="{active:status===key}" @click="changeStatus(key)">{{label}}</button></nav></div>
     <label class="sort-control">Sắp xếp<select :value="sort" @change="onSortChange"><option value="recent">Mới nhất</option><option value="expiring">Sắp hết hạn</option></select></label></div>
   </section>
   <p v-if="error" class="community-error" role="alert">{{error}}</p>
