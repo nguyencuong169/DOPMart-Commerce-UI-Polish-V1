@@ -908,7 +908,6 @@
     "Settings.vue",
     "Dashboard.vue",
     "Users.vue",
-    "Content.vue",
     "Login.vue",
     "Reports.vue",
     "Orders.vue",
