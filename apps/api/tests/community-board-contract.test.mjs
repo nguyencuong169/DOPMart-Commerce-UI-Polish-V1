@@ -68,6 +68,13 @@ test('community image uploads validate file size, signature, count and authentic
   assert.match(storage, /async read\(path\?: string \| null\)/);
   assert.doesNotMatch(main, /uploads\/community\/.*prefix/);
   assert.match(page, /selected\.length>4/);
+  const service = await read('apps/storefront/src/services/customer.ts');
+  const imageComponent = await read('apps/storefront/src/components/community/CommunityImage.vue');
+  const detail = await read('apps/storefront/src/pages/CommunityDetailPage.vue');
+  assert.match(service, /Authorization:'Bearer '\+token/);
+  assert.match(imageComponent, /loadCommunityImage\(props\.imageId\)/);
+  assert.match(page, /CommunityImage v-for/);
+  assert.match(detail, /CommunityImage v-for/);
 });
 
 test('image upload and social interactions recheck lifecycle state transactionally', async () => {
