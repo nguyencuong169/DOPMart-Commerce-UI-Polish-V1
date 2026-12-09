@@ -8,10 +8,12 @@
     "emitDecoratorMetadata": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
+    "types": ["node"],
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": ".",
   },
   "include": [
-    "src/**/*.ts"
-  ]
+    "src/**/*.ts",
+    "prisma/**/*.ts"
+  ],
 }

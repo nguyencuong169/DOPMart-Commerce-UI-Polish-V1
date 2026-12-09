@@ -20,23 +20,43 @@ import { provideHeaderActions } from "../composables/useHeaderActions";
 import type { ProductSkuItem } from "../types/admin";
 import { resolveAdminProductImageUrl } from "../utils/productImage";
 function normalizeOrderProductName(value: string): string {
-  return value.trim().replace(/\s*[x×]\s*\d+$/i, "").toLocaleLowerCase("vi");
+  return value
+    .trim()
+    .replace(/\s*[x×]\s*\d+$/i, "")
+    .toLocaleLowerCase("vi");
 }
 
 function getOrderProductItems(value: string): Array<{ name: string; images: string[] }> {
-  return value.split(",").map((name) => name.trim()).filter(Boolean).map((name) => {
-    const normalized = normalizeOrderProductName(name);
-    const product = catalog.products.find((item) => item.name.trim().toLocaleLowerCase("vi") === normalized);
-    if (product) return { name, images: [resolveAdminProductImageUrl(product.imagePath)].filter(Boolean) };
-    const combo = catalog.combos.find((item) => item.name.trim().toLocaleLowerCase("vi") === normalized);
-    const images = combo
-      ? combo.items.map((line) => catalog.products.find((item) => item.id === line.productId)?.imagePath)
-          .map(resolveAdminProductImageUrl).filter(Boolean).slice(0, 4)
-      : [];
-    return { name, images };
-  });
+  return value
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .map((name) => {
+      const normalized = normalizeOrderProductName(name);
+      const product = catalog.products.find(
+        (item) => item.name.trim().toLocaleLowerCase("vi") === normalized
+      );
+      if (product)
+        return {
+          name,
+          images: [resolveAdminProductImageUrl(product.imagePath)].filter(Boolean),
+        };
+      const combo = catalog.combos.find(
+        (item) => item.name.trim().toLocaleLowerCase("vi") === normalized
+      );
+      const images = combo
+        ? combo.items
+            .map(
+              (line) =>
+                catalog.products.find((item) => item.id === line.productId)?.imagePath
+            )
+            .map(resolveAdminProductImageUrl)
+            .filter(Boolean)
+            .slice(0, 4)
+        : [];
+      return { name, images };
+    });
 }
-
 
 const catalog = useAdmin();
 const router = useRouter();
@@ -74,7 +94,6 @@ const realStatusToDashboard: Record<string, OrderStatus> = {
   completed: "done",
   cancelled: "wait",
 };
-
 
 const RECENT_ORDER_LIMIT = 10;
 
@@ -129,11 +148,15 @@ const barHover = ref<{
 } | null>(null);
 const donutHover = ref<{ cat: string; pct: string } | null>(null);
 
-const kpiLowVal = computed(
-  () => catalogLoaded.value ? catalog.products.filter((p) => p.active && p.stock > 0 && p.stock < p.target).length : 0,
+const kpiLowVal = computed(() =>
+  catalogLoaded.value
+    ? catalog.products.filter((p) => p.active && p.stock > 0 && p.stock < p.target).length
+    : 0
 );
-const kpiOutVal = computed(
-  () => catalogLoaded.value ? catalog.products.filter((p) => p.active && p.stock === 0).length : 0,
+const kpiOutVal = computed(() =>
+  catalogLoaded.value
+    ? catalog.products.filter((p) => p.active && p.stock === 0).length
+    : 0
 );
 const urgentSkuCount = computed(() => kpiLowVal.value + kpiOutVal.value);
 
@@ -176,7 +199,13 @@ async function loadDashboardStats() {
   const chartEnd = new Date();
   chartEnd.setHours(0, 0, 0, 0);
   chartEnd.setDate(chartEnd.getDate() + 1);
-  stats.value = await adminRequest(`/dashboard?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&chartFrom=${encodeURIComponent(chartStart.toISOString())}&chartTo=${encodeURIComponent(chartEnd.toISOString())}`);
+  stats.value = await adminRequest(
+    `/dashboard?from=${encodeURIComponent(from)}&to=${encodeURIComponent(
+      to
+    )}&chartFrom=${encodeURIComponent(
+      chartStart.toISOString()
+    )}&chartTo=${encodeURIComponent(chartEnd.toISOString())}`
+  );
 }
 
 function setPeriod(period: string): void {
@@ -203,7 +232,7 @@ const periodOrders = computed(() =>
       return date >= start && date <= now;
     }
     return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
-  }),
+  })
 );
 
 async function refreshDashboard() {
@@ -213,9 +242,13 @@ async function refreshDashboard() {
   try {
     await Promise.all([
       loadDashboardStats(),
-      catalog.load().then(() => { catalogLoaded.value = true; }),
+      catalog.load().then(() => {
+        catalogLoaded.value = true;
+      }),
       catalog.loadCombos(),
-      adminRequest<RealOrder[]>("/orders").then((orders) => { realOrders.value = orders; }),
+      adminRequest<RealOrder[]>("/orders").then((orders) => {
+        realOrders.value = orders;
+      }),
     ]);
   } catch {
     error.value = "Không thể làm mới đầy đủ dữ liệu tổng quan. Vui lòng thử lại.";
@@ -225,27 +258,29 @@ async function refreshDashboard() {
 }
 
 // Provide header actions for AdminShell
-const shellActions=provideHeaderActions();
-watchEffect(()=>shellActions.setActions([
-  {
-    type: "period-group",
-    periods: periods.map((p) => ({ label: periodLabels.value[p], value: p })),
-    activeValue: activePeriod.value,
-    onChange: setPeriod,
-  },
-  {
-    type: "button",
-    label: "↻ Làm mới",
-    variant: "filter",
-    onClick: refreshDashboard,
-  },
-  {
-    type: "button",
-    label: `+ Nhập kho ${urgentSkuCount.value} mã`,
-    variant: "primary",
-    onClick: () => openStockInModal(),
-  },
-]));
+const shellActions = provideHeaderActions();
+watchEffect(() =>
+  shellActions.setActions([
+    {
+      type: "period-group",
+      periods: periods.map((p) => ({ label: periodLabels.value[p], value: p })),
+      activeValue: activePeriod.value,
+      onChange: setPeriod,
+    },
+    {
+      type: "button",
+      label: "↻ Làm mới",
+      variant: "filter",
+      onClick: refreshDashboard,
+    },
+    {
+      type: "button",
+      label: `+ Nhập kho ${urgentSkuCount.value} mã`,
+      variant: "primary",
+      onClick: () => openStockInModal(),
+    },
+  ])
+);
 
 onMounted(async () => {
   loading.value = true;
@@ -269,8 +304,7 @@ onMounted(async () => {
     realOrders.value = await adminRequest<RealOrder[]>("/orders");
   } catch {
     error.value =
-      error.value ||
-      "Không tải được danh sách đơn hàng. Kiểm tra kết nối và thử lại.";
+      error.value || "Không tải được danh sách đơn hàng. Kiểm tra kết nối và thử lại.";
   } finally {
     loading.value = false;
   }
@@ -312,7 +346,6 @@ function clearDonutHover() {
   donutHover.value = null;
 }
 
-
 // Bar chart data from real orders grouped by day (7 days)
 const barDays = computed(() => {
   const byDay = new Map<string, { total: number; count: number }>();
@@ -325,7 +358,11 @@ const barDays = computed(() => {
   });
   const today = new Date();
   const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + index);
+    const date = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() - 6 + index
+    );
     const key = dateKey(date);
     return { key, ...(byDay.get(key) ?? { total: 0, count: 0 }) };
   });
@@ -347,10 +384,7 @@ const barX = (i: number) => 34 + i * 54;
 const barY = (h: number) => 84 - (h - 44);
 
 // Donut segments from catalog categories (6 design categories)
-const categoryMap: Record<
-  string,
-  { label: string; color: string; order: number }
-> = {
+const categoryMap: Record<string, { label: string; color: string; order: number }> = {
   drinks: { label: "Đồ uống", color: "var(--cat-drink)", order: 0 },
   snacks: { label: "Snack", color: "var(--cat-snack)", order: 1 },
   noodles: { label: "Mì & ăn liền", color: "var(--cat-noodle)", order: 2 },
@@ -362,11 +396,13 @@ const categoryMap: Record<
 const donutSegs = computed(() => {
   if (!catalogLoaded.value) return [];
   const counts: Record<string, number> = {};
-  catalog.products.filter((p) => p.active).forEach((p) => {
-    if (categoryMap[p.category]) {
-      counts[p.category] = (counts[p.category] || 0) + 1;
-    }
-  });
+  catalog.products
+    .filter((p) => p.active)
+    .forEach((p) => {
+      if (categoryMap[p.category]) {
+        counts[p.category] = (counts[p.category] || 0) + 1;
+      }
+    });
   const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
   const C = 2 * Math.PI * 68;
   let offset = 0;
@@ -392,26 +428,27 @@ const donutSegs = computed(() => {
 });
 
 const allRealOrders = computed(() =>
-  [...realOrders.value].sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, RECENT_ORDER_LIMIT).map((o) => {
-    const status = realStatusToDashboard[o.status] || "wait";
-    const prodNames = o.items
-      .map((i) => {
-        const p = catalog.products.find((pp) => pp.id === i.productId);
-        return p ? p.name : i.productId;
-      })
-      .join(", ");
-    return {
-      id: o.id,
-      customer: o.recipient || "Khách lẻ",
-      products: prodNames || "Sản phẩm",
-      total: o.total,
-      status,
-      statusLabel: statusLabelMap.value[status],
-    };
-  }),
+  [...realOrders.value]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, RECENT_ORDER_LIMIT)
+    .map((o) => {
+      const status = realStatusToDashboard[o.status] || "wait";
+      const prodNames = o.items
+        .map((i) => {
+          const p = catalog.products.find((pp) => pp.id === i.productId);
+          return p ? p.name : i.productId;
+        })
+        .join(", ");
+      return {
+        id: o.id,
+        customer: o.recipient || "Khách lẻ",
+        products: prodNames || "Sản phẩm",
+        total: o.total,
+        status,
+        statusLabel: statusLabelMap.value[status],
+      };
+    })
 );
-
-
 
 function productName(productId: string): string {
   const p = catalog.products.find((pp) => pp.id === productId);
@@ -423,10 +460,11 @@ function mappedOrderStatus(o: RealOrder): OrderStatus {
 }
 
 const lowStockProducts = computed(() =>
-  catalogLoaded.value ? catalog.products
-    .filter((p) => p.active && p.stock < p.target)
-    .sort((a, b) => a.stock - b.stock)
-    : [],
+  catalogLoaded.value
+    ? catalog.products
+        .filter((p) => p.active && p.stock < p.target)
+        .sort((a, b) => a.stock - b.stock)
+    : []
 );
 
 type OrderStatus = "done" | "go" | "wait";
@@ -450,548 +488,564 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   <PosError v-if="error" :message="error" tone="coral" />
 
   <!-- THANH CẦN XỬ LÝ NGAY -->
-    <PosAlertBar
-      v-if="urgentSkuCount > 0"
-      tone="coral"
-      :message="`Cần xử lý ngay: ${kpiOutVal > 0 ? kpiOutVal + ' mã hết hàng' : ''} ${kpiLowVal > 0 ? kpiLowVal + ' mã tồn kho thấp' : ''} cần bổ sung.`"
-    >
-      <template #actions>
-        <PosActGroup
-          :buttons="[
-            {
-              label: 'Quản lý đơn hàng',
-              tone: 'primary',
-              handler: () => router.push('/orders'),
-            },
-            { label: 'Lập phiếu nhập', tone: 'ghost' },
-          ]"
-          @click="(btn) => {
+  <PosAlertBar
+    v-if="urgentSkuCount > 0"
+    tone="coral"
+    :message="`Cần xử lý ngay: ${kpiOutVal > 0 ? kpiOutVal + ' mã hết hàng' : ''} ${
+      kpiLowVal > 0 ? kpiLowVal + ' mã tồn kho thấp' : ''
+    } cần bổ sung.`"
+  >
+    <template #actions>
+      <PosActGroup
+        :buttons="[
+          {
+            label: 'Quản lý đơn hàng',
+            tone: 'primary',
+            handler: () => router.push('/orders'),
+          },
+          { label: 'Lập phiếu nhập', tone: 'ghost' },
+        ]"
+        @click="
+          (btn) => {
             if (btn.label === 'Lập phiếu nhập') router.push('/receipts');
             if (btn.label === 'Quản lý đơn hàng') router.push('/orders');
-          }"
+          }
+        "
+      />
+    </template>
+  </PosAlertBar>
+
+  <!-- 3 KPI TICKETS (1 DÒNG) -->
+  <section class="pos-kpis" aria-label="Chỉ số vận hành">
+    <KpiTicketCard
+      :item="{
+        id: 'rev',
+        code: 'KPI_01 // REV',
+        tag: 'CATALOG',
+        label:
+          activePeriod === 'today'
+            ? 'Khách thanh toán từ đơn hoàn thành hôm nay'
+            : activePeriod === 'week'
+            ? 'Khách thanh toán từ đơn hoàn thành 7 ngày'
+            : 'Khách thanh toán từ đơn hoàn thành tháng này',
+        value: revenueToday === null ? '—' : formatVnd(revenueToday),
+        delta: stats?.completedOrderCostComplete
+          ? 'LÃI GỘP HÀNG HÓA TRƯỚC VOUCHER · CHƯA GỒM SHIP: ' +
+            formatVnd(stats.completedOrderGrossProfitBeforeVoucher ?? 0)
+          : 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN',
+        deltaTone: 'sky',
+        tone: 'neon',
+        hint: 'Chi tiết ›',
+      }"
+      @click="openReport('Doanh thu')"
+    />
+    <KpiTicketCard
+      :item="{
+        id: 'bills',
+        code: 'KPI_02 // BILLS',
+        tag: 'LIVE',
+        label:
+          activePeriod === 'today'
+            ? 'Đơn phát sinh hôm nay'
+            : activePeriod === 'week'
+            ? 'Đơn phát sinh 7 ngày'
+            : 'Đơn phát sinh tháng này',
+        value: ordersToday === null ? '—' : ordersToday + ' đơn',
+        delta: stats ? stats.completedOrders + ' đơn hoàn thành' : 'CHƯA CÓ DỮ LIỆU',
+        deltaTone: 'sky',
+        tone: 'sky',
+        hint: 'Chi tiết ›',
+      }"
+      @click="openReport('Đơn hàng')"
+    />
+    <KpiTicketCard
+      :item="{
+        id: 'stock',
+        code: 'KPI_03 // SKU_STOCK',
+        tag: 'REPLENISH',
+        label: 'Sản phẩm sắp hết',
+        value: catalogLoaded ? urgentSkuCount + ' mã' : '—',
+        delta: catalogLoaded ? 'NHẬP NGAY' : 'CHƯA CÓ DỮ LIỆU',
+        deltaTone: 'warn',
+        tone: 'amber',
+        hint: 'Xem kho ›',
+      }"
+      @click="openReport('Tồn kho')"
+    />
+  </section>
+
+  <!-- HÀNG 2: BIỂU ĐỒ DOANH THU 7 NGÀY & TỶ TRỌNG DANH MỤC -->
+  <section class="pos-bento-2">
+    <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
+      <PosPanelHead
+        title="[GIA_TRI_DON_HOAN_THANH_7_NGAY]"
+        subtitle="Khách thanh toán sau khuyến mãi, gồm phí vận chuyển · đủ 7 ngày"
+        :tagLabel="`Hôm nay • ${barDays[6]?.val || '0đ'}`"
+        tagTone="neon"
+      />
+
+      <svg
+        class="bar-chart-svg"
+        id="revenueBarSvg"
+        viewBox="0 0 420 165"
+        width="100%"
+        height="172"
+        role="img"
+        aria-label="Biểu đồ doanh thu 7 ngày qua"
+      >
+        <defs>
+          <linearGradient id="posBarNeon" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#4ADE80" />
+            <stop offset="100%" stop-color="#4ADE80" stop-opacity="0.22" />
+          </linearGradient>
+          <linearGradient id="posBarPeak" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FBBF24" />
+            <stop offset="100%" stop-color="#FBBF24" stop-opacity="0.26" />
+          </linearGradient>
+        </defs>
+
+        <line x1="22" y1="28" x2="402" y2="28" stroke="#2A3546" stroke-dasharray="3 3" />
+        <line x1="22" y1="60" x2="402" y2="60" stroke="#2A3546" stroke-dasharray="3 3" />
+        <line x1="22" y1="92" x2="402" y2="92" stroke="#2A3546" stroke-dasharray="3 3" />
+        <line
+          x1="22"
+          y1="128"
+          x2="402"
+          y2="128"
+          stroke="#3F4E66"
+          stroke-width="1.5"
+          stroke-dasharray="4 3"
         />
-      </template>
-    </PosAlertBar>
 
-    <!-- 3 KPI TICKETS (1 DÒNG) -->
-    <section class="pos-kpis" aria-label="Chỉ số vận hành">
-      <KpiTicketCard
-        :item="{
-          id: 'rev',
-          code: 'KPI_01 // REV',
-          tag: 'CATALOG',
-          label: activePeriod === 'today' ? 'Khách thanh toán từ đơn hoàn thành hôm nay' : activePeriod === 'week' ? 'Khách thanh toán từ đơn hoàn thành 7 ngày' : 'Khách thanh toán từ đơn hoàn thành tháng này',
-          value: revenueToday === null ? '—' : formatVnd(revenueToday),
-          delta: stats?.completedOrderCostComplete ? 'LÃI GỘP HÀNG HÓA TRƯỚC VOUCHER · CHƯA GỒM SHIP: ' + formatVnd(stats.completedOrderGrossProfitBeforeVoucher ?? 0) : 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN',
-          deltaTone: 'sky',
-          tone: 'neon',
-          hint: 'Chi tiết ›',
-        }"
-        @click="openReport('Doanh thu')"
-      />
-      <KpiTicketCard
-        :item="{
-          id: 'bills',
-          code: 'KPI_02 // BILLS',
-          tag: 'LIVE',
-          label: activePeriod === 'today' ? 'Đơn phát sinh hôm nay' : activePeriod === 'week' ? 'Đơn phát sinh 7 ngày' : 'Đơn phát sinh tháng này',
-          value: ordersToday === null ? '—' : ordersToday + ' đơn',
-          delta: stats ? stats.completedOrders + ' đơn hoàn thành' : 'CHƯA CÓ DỮ LIỆU',
-          deltaTone: 'sky',
-          tone: 'sky',
-          hint: 'Chi tiết ›',
-        }"
-        @click="openReport('Đơn hàng')"
-      />
-      <KpiTicketCard
-        :item="{
-          id: 'stock',
-          code: 'KPI_03 // SKU_STOCK',
-          tag: 'REPLENISH',
-          label: 'Sản phẩm sắp hết',
-          value: catalogLoaded ? urgentSkuCount + ' mã' : '—',
-          delta: catalogLoaded ? 'NHẬP NGAY' : 'CHƯA CÓ DỮ LIỆU',
-          deltaTone: 'warn',
-          tone: 'amber',
-          hint: 'Xem kho ›',
-        }"
-        @click="openReport('Tồn kho')"
-      />
-    </section>
-
-    <!-- HÀNG 2: BIỂU ĐỒ DOANH THU 7 NGÀY & TỶ TRỌNG DANH MỤC -->
-    <section class="pos-bento-2">
-        <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
-          <PosPanelHead
-            title="[GIA_TRI_DON_HOAN_THANH_7_NGAY]"
-          subtitle="Khách thanh toán sau khuyến mãi, gồm phí vận chuyển · đủ 7 ngày"
-          :tagLabel="`Hôm nay • ${barDays[6]?.val || '0đ'}`"
-          tagTone="neon"
-        />
-
-        <svg
-          class="bar-chart-svg"
-          id="revenueBarSvg"
-          viewBox="0 0 420 165"
-          width="100%"
-          height="172"
-          role="img"
-          aria-label="Biểu đồ doanh thu 7 ngày qua"
+        <g
+          v-for="(b, i) in barDays"
+          :key="b.key"
+          class="bar-col-group"
+          :class="{ active: b.isPeak }"
+          :data-day="b.day"
+          :data-val="b.val"
+          :data-bills="b.bills"
+          :data-note="b.note"
+          :tabindex="0"
+          @focus="setBarHover(b.day, b.val, b.bills, b.note)"
+          @blur="clearBarHover"
+          @mouseenter="setBarHover(b.day, b.val, b.bills, b.note)"
+          @mouseleave="clearBarHover"
         >
-          <defs>
-            <linearGradient id="posBarNeon" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#4ADE80" />
-              <stop offset="100%" stop-color="#4ADE80" stop-opacity="0.22" />
-            </linearGradient>
-            <linearGradient id="posBarPeak" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#FBBF24" />
-              <stop offset="100%" stop-color="#FBBF24" stop-opacity="0.26" />
-            </linearGradient>
-          </defs>
-
-          <line
-            x1="22"
-            y1="28"
-            x2="402"
-            y2="28"
-            stroke="#2A3546"
-            stroke-dasharray="3 3"
+          <rect
+            :x="barX(i)"
+            :y="barY(b.height)"
+            width="32"
+            :height="b.height"
+            rx="4"
+            :fill="b.isPeak ? 'url(#posBarPeak)' : 'url(#posBarNeon)'"
+            :stroke="b.isPeak ? '#FBBF24' : '#4ADE80'"
+            :stroke-width="b.isPeak ? 1.5 : 1.2"
           />
-          <line
-            x1="22"
-            y1="60"
-            x2="402"
-            y2="60"
-            stroke="#2A3546"
-            stroke-dasharray="3 3"
-          />
-          <line
-            x1="22"
-            y1="92"
-            x2="402"
-            y2="92"
-            stroke="#2A3546"
-            stroke-dasharray="3 3"
-          />
-          <line
-            x1="22"
-            y1="128"
-            x2="402"
-            y2="128"
-            stroke="#3F4E66"
-            stroke-width="1.5"
-            stroke-dasharray="4 3"
-          />
-
-                       <g
-            v-for="(b, i) in barDays"
-            :key="b.key"
-            class="bar-col-group"
-            :class="{ active: b.isPeak }"
-            :data-day="b.day"
-            :data-val="b.val"
-            :data-bills="b.bills"
-            :data-note="b.note"
-            :tabindex="0"
-            @focus="setBarHover(b.day, b.val, b.bills, b.note)"
-            @blur="clearBarHover"
-            @mouseenter="setBarHover(b.day, b.val, b.bills, b.note)"
-            @mouseleave="clearBarHover"
+          <text
+            class="val-txt"
+            :x="barX(i) + 16"
+            :y="barY(b.height) - 7"
+            text-anchor="middle"
           >
-            <rect
-              :x="barX(i)"
-              :y="barY(b.height)"
-              width="32"
-              :height="b.height"
-              rx="4"
-              :fill="b.isPeak ? 'url(#posBarPeak)' : 'url(#posBarNeon)'"
-              :stroke="b.isPeak ? '#FBBF24' : '#4ADE80'"
-              :stroke-width="b.isPeak ? 1.5 : 1.2"
-            />
-            <text class="val-txt" :x="barX(i)+16" :y="barY(b.height)-7" text-anchor="middle">{{ b.val }}</text>
-            <text :x="barX(i)+16" :y="147" text-anchor="middle">{{ b.day }}</text>
-          </g>
-        </svg>
+            {{ b.val }}
+          </text>
+          <text :x="barX(i) + 16" :y="147" text-anchor="middle">{{ b.day }}</text>
+        </g>
+      </svg>
 
-        <div class="bar-hover-readout">
-          <span>
-            <b>{{ barHover?.day || barDays[6]?.day || "Hôm nay" }}</b>:{' '}
-            <span>{{ barHover?.val || barDays[6]?.val || "0đ" }}</span> (
-            <span>{{ barHover?.bills || barDays[6]?.bills || "0 đơn hoàn thành" }}</span>
-            )
-          </span>
-          <span style="color: var(--text-dim)">{{
-            barHover?.note || "Tổng giá trị đơn hoàn thành"
-          }}</span>
-        </div>
+      <div class="bar-hover-readout">
+        <span>
+          <b>{{ barHover?.day || barDays[6]?.day || "Hôm nay" }}</b
+          >:{' '} <span>{{ barHover?.val || barDays[6]?.val || "0đ" }}</span> (
+          <span>{{ barHover?.bills || barDays[6]?.bills || "0 đơn hoàn thành" }}</span>
+          )
+        </span>
+        <span style="color: var(--text-dim)">{{
+          barHover?.note || "Tổng giá trị đơn hoàn thành"
+        }}</span>
       </div>
+    </div>
 
-      <!-- TỶ TRỌNG DANH MỤC -->
-        <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
-          <PosPanelHead
-            title="[CO_CAU_SAN_PHAM_THEO_DANH_MUC]"
-          subtitle="Tỷ lệ số sản phẩm đang kinh doanh theo danh mục"
-          :tagLabel="`${donutSegs[0]?.pct || '0%'} cơ cấu`"
-          tagTone="neon"
-        />
+    <!-- TỶ TRỌNG DANH MỤC -->
+    <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
+      <PosPanelHead
+        title="[CO_CAU_SAN_PHAM_THEO_DANH_MUC]"
+        subtitle="Tỷ lệ số sản phẩm đang kinh doanh theo danh mục"
+        :tagLabel="`${donutSegs[0]?.pct || '0%'} cơ cấu`"
+        tagTone="neon"
+      />
 
-        <div class="donut-split-2-1">
-          <div class="donut-stage">
-            <svg
-              class="donut-ring-svg"
-              viewBox="0 0 180 180"
-              role="img"
-              aria-label="Biểu đồ cơ cấu sản phẩm theo danh mục"
-            >
+      <div class="donut-split-2-1">
+        <div class="donut-stage">
+          <svg
+            class="donut-ring-svg"
+            viewBox="0 0 180 180"
+            role="img"
+            aria-label="Biểu đồ cơ cấu sản phẩm theo danh mục"
+          >
+            <circle
+              cx="90"
+              cy="90"
+              r="68"
+              fill="none"
+              stroke="#182130"
+              stroke-width="20"
+              stroke-dasharray="4 3"
+            />
+            <g transform="rotate(-90 90 90)">
               <circle
+                v-for="s in donutSegs"
+                :key="s.cat"
+                class="seg"
+                :data-cat="s.cat"
+                :data-pct="s.pct"
                 cx="90"
                 cy="90"
                 r="68"
                 fill="none"
-                stroke="#182130"
+                :stroke="s.color"
                 stroke-width="20"
-                stroke-dasharray="4 3"
+                :stroke-dasharray="s.dash.toFixed(1) + ' ' + s.gap.toFixed(1)"
+                :stroke-dashoffset="s.offset.toFixed(1)"
+                :tabindex="0"
+                @focus="setDonutHover(s.cat, s.pct)"
+                @blur="clearDonutHover"
+                @mouseenter="setDonutHover(s.cat, s.pct)"
+                @mouseleave="clearDonutHover"
               />
-                            <g transform="rotate(-90 90 90)">
-                <circle
-                  v-for="s in donutSegs"
-                  :key="s.cat"
-                  class="seg"
-                  :data-cat="s.cat"
-                  :data-pct="s.pct"
-                  cx="90"
-                  cy="90"
-                  r="68"
-                  fill="none"
-                  :stroke="s.color"
-                  stroke-width="20"
-                  :stroke-dasharray="s.dash.toFixed(1) + ' ' + s.gap.toFixed(1)"
-                   :stroke-dashoffset="s.offset.toFixed(1)"
-                   :tabindex="0"
-                   @focus="setDonutHover(s.cat, s.pct)"
-                   @blur="clearDonutHover"
-                   @mouseenter="setDonutHover(s.cat, s.pct)"
-                   @mouseleave="clearDonutHover"
-                 />
-              </g>
-            </svg>
+            </g>
+          </svg>
 
-            <div class="donut-center-readout">
-              <div class="donut-center-pct">
-                {{ donutHover?.pct || donutSegs[0]?.pct || "32%" }}
-              </div>
-              <div class="donut-center-name">
-                {{ donutHover?.cat || donutSegs[0]?.cat || "Đồ uống" }}
-              </div>
-              <div class="donut-center-sub">{{ donutSegs.length }} NHÓM</div>
+          <div class="donut-center-readout">
+            <div class="donut-center-pct">
+              {{ donutHover?.pct || donutSegs[0]?.pct || "32%" }}
             </div>
-          </div>
-
-                    <div class="cat-chip-grid">
-            <button
-              v-for="s in donutSegs"
-              :key="s.cat"
-              type="button"
-              class="cat-chip"
-              :class="{ active: donutHover?.cat === s.cat }"
-              data-cat="s.cat"
-              data-pct="s.pct"
-              @mouseenter="setDonutHover(s.cat, s.pct)"
-              @mouseleave="clearDonutHover"
-            >
-              <span class="cat-dot" :style="{ background: s.color }"></span>
-              <span class="cat-chip-name">{{ s.cat }}</span>
-              <span class="cat-chip-pct">{{ s.pct }}</span>
-            </button>
+            <div class="donut-center-name">
+              {{ donutHover?.cat || donutSegs[0]?.cat || "Đồ uống" }}
+            </div>
+            <div class="donut-center-sub">{{ donutSegs.length }} NHÓM</div>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- HÀNG 3: ĐƠN HÀNG GẦN ĐÂY & SẢN PHẨM / KHO HÀNG CẦN NHẬP -->
-    <section class="pos-bento-2 pos-bento-grow">
-      <div class="receipt-ticket" id="ordersSection">
-        <PosPanelHead
-          title="[DON_HANG_GAN_DAY]"
-          subtitle="10 đơn hàng mới nhất"
-        />
-        <div class="pos-table-wrap dashboard-scroll" tabindex="0" role="region" aria-label="Đơn hàng gần đây">
-          <table class="pos-table" id="ordersTable">
-            <thead style="position: sticky; top: 0">
-              <tr>
-                <th>Mã đơn</th>
-                <th>Khách</th>
-                <th>Sản phẩm</th>
-                <th>Tổng tiền</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="ordersBody">
-              <tr v-if="!allRealOrders.length"><td colspan="6" class="recent-empty">Chưa có đơn hàng.</td></tr>
-              <tr
-                v-for="o in allRealOrders"
-                :key="o.id"
-                :data-status="o.status"
-                class="mono"
-                @click="openOrderDetail(o)"
-              >
-                <td
-                  style="
-                    font-weight: 800;
-                    color: var(--text-ink);
-                    white-space: nowrap;
-                  "
-                >
-                  {{ o.id }}
-                </td>
-                <td class="dash-cust-cell">{{ o.customer }}</td>
-                <td>
-                  <div class="prod-box">
-                    <template v-for="item in getOrderProductItems(o.products).slice(0, 1)" :key="item.name">
-                      <div v-if="item.images.length" class="prod-thumb" :class="{ 'prod-thumb--combo': item.images.length > 1 }">
-                        <img v-for="(src, index) in item.images" :key="index" width="36" height="36" :src="src" :alt="item.name" />
-                      </div>
-                    </template>
-                    <div>
-                      <div class="prod-title">{{ o.products }}</div>
-                      <div class="prod-meta">
-                        {{ o.products.split(",").length }} sản phẩm
-                      </div>
+        <div class="cat-chip-grid">
+          <button
+            v-for="s in donutSegs"
+            :key="s.cat"
+            type="button"
+            class="cat-chip"
+            :class="{ active: donutHover?.cat === s.cat }"
+            data-cat="s.cat"
+            data-pct="s.pct"
+            @mouseenter="setDonutHover(s.cat, s.pct)"
+            @mouseleave="clearDonutHover"
+          >
+            <span class="cat-dot" :style="{ background: s.color }"></span>
+            <span class="cat-chip-name">{{ s.cat }}</span>
+            <span class="cat-chip-pct">{{ s.pct }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HÀNG 3: ĐƠN HÀNG GẦN ĐÂY & SẢN PHẨM / KHO HÀNG CẦN NHẬP -->
+  <section class="pos-bento-2 pos-bento-grow">
+    <div class="receipt-ticket" id="ordersSection">
+      <PosPanelHead title="[DON_HANG_GAN_DAY]" subtitle="10 đơn hàng mới nhất" />
+      <div
+        class="pos-table-wrap dashboard-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Đơn hàng gần đây"
+      >
+        <table class="pos-table" id="ordersTable">
+          <thead style="position: sticky; top: 0">
+            <tr>
+              <th>Mã đơn</th>
+              <th>Khách</th>
+              <th>Sản phẩm</th>
+              <th>Tổng tiền</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody">
+            <tr v-if="!allRealOrders.length">
+              <td colspan="6" class="recent-empty">Chưa có đơn hàng.</td>
+            </tr>
+            <tr
+              v-for="o in allRealOrders"
+              :key="o.id"
+              :data-status="o.status"
+              class="mono"
+              @click="openOrderDetail(o)"
+            >
+              <td style="font-weight: 800; color: var(--text-ink); white-space: nowrap">
+                {{ o.id }}
+              </td>
+              <td class="dash-cust-cell">{{ o.customer }}</td>
+              <td>
+                <div class="prod-box">
+                  <template
+                    v-for="item in getOrderProductItems(o.products).slice(0, 1)"
+                    :key="item.name"
+                  >
+                    <div
+                      v-if="item.images.length"
+                      class="prod-thumb"
+                      :class="{ 'prod-thumb--combo': item.images.length > 1 }"
+                    >
+                      <img
+                        v-for="(src, index) in item.images"
+                        :key="index"
+                        width="36"
+                        height="36"
+                        :src="src"
+                        :alt="item.name"
+                      />
+                    </div>
+                  </template>
+                  <div>
+                    <div class="prod-title">{{ o.products }}</div>
+                    <div class="prod-meta">
+                      {{ o.products.split(",").length }} sản phẩm
                     </div>
                   </div>
-                </td>
-                <td
-                  class="mono"
-                  style="
-                    font-weight: 800;
-                    color: var(--text-ink);
-                    white-space: nowrap;
-                  "
-                >
-                  {{ formatVnd(o.total) }}
-                </td>
-                <td style="white-space: nowrap">
-                  <PosStatusTag
-                    :label="statusLabelMap[o.status]"
-                    :tone="statusTone[o.status]"
-                  />
-                </td>
-                <td style="white-space: nowrap">
-                  <button type="button" class="act-btn" @click.stop="openOrderDetail(o)">
-                    Xem ›
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="mobile-orders-list" aria-label="Đơn hàng gần đây">
-          <div v-if="!allRealOrders.length" class="recent-empty">Chưa có đơn hàng.</div>
-          <div
-            v-for="o in allRealOrders"
-            :key="`m-${o.id}`"
-            class="m-dash-order-card"
-            :class="`m-dash-order-card--${statusTone[o.status]}`"
-            @click="openOrderDetail(o)"
-          >
-            <div class="m-dash-order-top">
-              <div class="m-dash-order-id mono">{{ o.id }} • {{ o.customer }}</div>
-              <PosStatusTag
-                :label="statusLabelMap[o.status]"
-                :tone="statusTone[o.status]"
+                </div>
+              </td>
+              <td
+                class="mono"
+                style="font-weight: 800; color: var(--text-ink); white-space: nowrap"
+              >
+                {{ formatVnd(o.total) }}
+              </td>
+              <td style="white-space: nowrap">
+                <PosStatusTag
+                  :label="statusLabelMap[o.status]"
+                  :tone="statusTone[o.status]"
+                />
+              </td>
+              <td style="white-space: nowrap">
+                <button type="button" class="act-btn" @click.stop="openOrderDetail(o)">
+                  Xem ›
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mobile-orders-list" aria-label="Đơn hàng gần đây">
+        <div v-if="!allRealOrders.length" class="recent-empty">Chưa có đơn hàng.</div>
+        <div
+          v-for="o in allRealOrders"
+          :key="`m-${o.id}`"
+          class="m-dash-order-card"
+          :class="`m-dash-order-card--${statusTone[o.status]}`"
+          @click="openOrderDetail(o)"
+        >
+          <div class="m-dash-order-top">
+            <div class="m-dash-order-id mono">{{ o.id }} • {{ o.customer }}</div>
+            <PosStatusTag
+              :label="statusLabelMap[o.status]"
+              :tone="statusTone[o.status]"
+            />
+          </div>
+          <div class="m-dash-order-prod">
+            <div
+              v-if="getOrderProductItems(o.products)[0]?.images.length"
+              class="prod-thumb"
+              :class="{
+                'prod-thumb--combo':
+                  getOrderProductItems(o.products)[0].images.length > 1,
+              }"
+            >
+              <img
+                v-for="(src, index) in getOrderProductItems(o.products)[0].images"
+                :key="index"
+                width="44"
+                height="44"
+                :src="src"
+                :alt="o.products"
               />
             </div>
-            <div class="m-dash-order-prod">
-              <div
-                v-if="getOrderProductItems(o.products)[0]?.images.length"
-                class="prod-thumb"
-                :class="{ 'prod-thumb--combo': getOrderProductItems(o.products)[0].images.length > 1 }"
-              >
-                <img
-                  v-for="(src, index) in getOrderProductItems(o.products)[0].images"
-                  :key="index"
-                  width="44"
-                  height="44"
-                  :src="src"
-                  :alt="o.products"
-                />
-              </div>
-              <div class="m-dash-order-prod-meta">
-                <div class="m-dash-order-title">{{ o.products }}</div>
-                <div class="prod-meta">{{ o.products.split(",").length }} sản phẩm</div>
-              </div>
-            </div>
-            <div class="m-dash-order-foot">
-              <span class="mono m-dash-order-total">{{ formatVnd(o.total) }}</span>
-              <button type="button" class="act-btn" @click.stop="openOrderDetail(o)">
-                Xem ›
-              </button>
+            <div class="m-dash-order-prod-meta">
+              <div class="m-dash-order-title">{{ o.products }}</div>
+              <div class="prod-meta">{{ o.products.split(",").length }} sản phẩm</div>
             </div>
           </div>
-        </div>
-        <div class="recent-orders-footer"><span>{{ allRealOrders.length }} đơn gần nhất</span><button type="button" class="act-btn" @click="router.push('/orders')">Xem tất cả đơn hàng ›</button></div>
-      </div>
-
-      <div class="receipt-ticket" id="stockSection">
-        <PosPanelHead
-          title="[TON_KHO_CAN_NHAP]"
-          subtitle="Danh sách sản phẩm cần nhập kho"
-          :tagLabel="urgentSkuCount + ' mã'"
-          tagTone="amber"
-        />
-
-        <div v-if="lowStockProducts.length > 0" class="stock-list dashboard-scroll" tabindex="0" role="region" aria-label="Tồn kho cần nhập">
-          <div v-for="p in lowStockProducts" :key="p.id" class="stock-row" @click="openStockInModal(p.id)">
-            <div class="stock-main">
-              <div class="stock-top">
-                <b>{{ p.name }}</b>
-                <div class="stock-right">
-                  <span class="stock-sug"
-                    >+{{ Math.max(1, p.target - p.stock) }} {{ p.unit }}</span
-                  >
-                  <span class="stock-qty"
-                    >{{ p.stock }} /
-                    {{ p.target }}
-                    {{ p.unit }}</span
-                  >
-                </div>
-              </div>
-              <div class="stock-meter">
-                <div
-                  class="stock-fill"
-                  :style="{
-                    width:
-                      Math.min(100, Math.round((p.stock / p.target) * 100)) + '%',
-                    background: p.stock < p.target / 2 ? 'var(--coral)' : 'var(--amber)',
-                  }"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-        <div v-else class="empty-stock">
-          <p style="color: var(--text-dim); font-size: var(--fs-xs)">
-            Không có sản phẩm nào cần nhập kho.
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <Teleport to="body">
-      <div
-        v-if="detailPanelOpen"
-        class="pos-drawer-backdrop"
-        @click.self="closeOrderDetail"
-      >
-        <div
-          class="pos-drawer-panel"
-          :class="`pos-drawer--${selectedOrder ? statusTone[mappedOrderStatus(selectedOrder)] || 'neon' : 'neon'}`"
-        >
-          <div class="pos-drawer-head">
-            <h3 class="pos-drawer-head-title">
-              BIÊN LAI 80MM // {{ selectedOrder?.id || '' }}
-            </h3>
-            <button
-              type="button"
-              class="act-btn"
-              @click="closeOrderDetail"
-              aria-label="Đóng"
-            >
-              ✕
+          <div class="m-dash-order-foot">
+            <span class="mono m-dash-order-total">{{ formatVnd(o.total) }}</span>
+            <button type="button" class="act-btn" @click.stop="openOrderDetail(o)">
+              Xem ›
             </button>
           </div>
-          <div class="pos-drawer-body">
-            <div v-if="selectedOrder" class="receipt-80mm">
-              <div class="r80-store-head">
-                <div class="r80-logo-badge">DOP&nbsp;MART&nbsp;SYSTEM</div>
-                <div
-                  style="font-size: 10px; color: #334155; font-weight: 700"
+        </div>
+      </div>
+      <div class="recent-orders-footer">
+        <span>{{ allRealOrders.length }} đơn gần nhất</span
+        ><button type="button" class="act-btn" @click="router.push('/orders')">
+          Xem tất cả đơn hàng ›
+        </button>
+      </div>
+    </div>
+
+    <div class="receipt-ticket" id="stockSection">
+      <PosPanelHead
+        title="[TON_KHO_CAN_NHAP]"
+        subtitle="Danh sách sản phẩm cần nhập kho"
+        :tagLabel="urgentSkuCount + ' mã'"
+        tagTone="amber"
+      />
+
+      <div
+        v-if="lowStockProducts.length > 0"
+        class="stock-list dashboard-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Tồn kho cần nhập"
+      >
+        <div
+          v-for="p in lowStockProducts"
+          :key="p.id"
+          class="stock-row"
+          @click="openStockInModal(p.id)"
+        >
+          <div class="stock-main">
+            <div class="stock-top">
+              <b>{{ p.name }}</b>
+              <div class="stock-right">
+                <span class="stock-sug"
+                  >+{{ Math.max(1, p.target - p.stock) }} {{ p.unit }}</span
                 >
-                  QUẦY POS_01 • 128 NGUYỄN TRÃI
-                </div>
+                <span class="stock-qty"
+                  >{{ p.stock }} /
+                  {{ p.target }}
+                  {{ p.unit }}</span
+                >
               </div>
-              <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
+            </div>
+            <div class="stock-meter">
               <div
-                class="r80-status-stamp"
-                :class="
+                class="stock-fill"
+                :style="{
+                  width: Math.min(100, Math.round((p.stock / p.target) * 100)) + '%',
+                  background: p.stock < p.target / 2 ? 'var(--coral)' : 'var(--amber)',
+                }"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div v-else class="empty-stock">
+        <p style="color: var(--text-dim); font-size: var(--fs-xs)">
+          Không có sản phẩm nào cần nhập kho.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <Teleport to="body">
+    <div
+      v-if="detailPanelOpen"
+      class="pos-drawer-backdrop"
+      @click.self="closeOrderDetail"
+    >
+      <div
+        class="pos-drawer-panel"
+        :class="`pos-drawer--${
+          selectedOrder ? statusTone[mappedOrderStatus(selectedOrder)] || 'neon' : 'neon'
+        }`"
+      >
+        <div class="pos-drawer-head">
+          <h3 class="pos-drawer-head-title">
+            BIÊN LAI 80MM // {{ selectedOrder?.id || "" }}
+          </h3>
+          <button
+            type="button"
+            class="act-btn"
+            @click="closeOrderDetail"
+            aria-label="Đóng"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="pos-drawer-body">
+          <div v-if="selectedOrder" class="receipt-80mm">
+            <div class="r80-store-head">
+              <div class="r80-logo-badge">DOP&nbsp;MART&nbsp;SYSTEM</div>
+              <div style="font-size: 10px; color: #334155; font-weight: 700">
+                QUẦY POS_01 • 128 NGUYỄN TRÃI
+              </div>
+            </div>
+            <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
+            <div
+              class="r80-status-stamp"
+              :class="
                   'r80-status-stamp--' +
                     (mappedOrderStatus(selectedOrder) as any)
                 "
-              >
-                <span>TRẠNG THÁI BILL</span>
-                <span>
-                  {{
-                    statusLabelMap[mappedOrderStatus(selectedOrder)] ||
-                      selectedOrder.status
-                  }}
-                </span>
+            >
+              <span>TRẠNG THÁI BILL</span>
+              <span>
+                {{
+                  statusLabelMap[mappedOrderStatus(selectedOrder)] || selectedOrder.status
+                }}
+              </span>
+            </div>
+            <div class="r80-meta-grid">
+              <div class="r80-meta-row">
+                <span>Số hóa đơn:</span><b>{{ selectedOrder.id }}</b>
               </div>
-              <div class="r80-meta-grid">
-                <div class="r80-meta-row">
-                  <span>Số hóa đơn:</span
-                ><b>{{ selectedOrder.id }}</b>
-                </div>
-                <div class="r80-meta-row">
-                  <span>Khách hàng:</span
-                ><b>{{ selectedOrder.recipient }}</b>
-                </div>
-                <div class="r80-meta-row">
-                  <span>Tổng tiền:</span
-                ><b>
-                  {{ selectedOrder.total.toLocaleString("vi-VN") }}đ
-                </b>
-                </div>
+              <div class="r80-meta-row">
+                <span>Khách hàng:</span><b>{{ selectedOrder.recipient }}</b>
               </div>
-              <div
-                v-for="i in selectedOrder.items"
-                class="r80-item"
-                :key="`item-${i.productId}`"
-              >
-                <span>{{ productName(i.productId) }} (×{{ i.quantity }})</span>
-                <b>
-                  {{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ
-                </b>
-              </div>
-              <div class="r80-grand-total">
-                <span>TỔNG CỘNG</span>
-                <span>
-                  {{ selectedOrder.total.toLocaleString("vi-VN") }}đ
-                </span>
-              </div>
-              <div class="r80-foot-note">
-                <span
-                  style="font-size: 10px; color: #475569; font-weight: 700"
-                >
-                  Đã thanh toán &amp; hoàn tất hóa đơn
-                </span>
-                <span>★ SMALL MONEY - BIG HAPPY ★</span>
+              <div class="r80-meta-row">
+                <span>Tổng tiền:</span
+                ><b> {{ selectedOrder.total.toLocaleString("vi-VN") }}đ </b>
               </div>
             </div>
-          </div>
-          <div class="pos-drawer-foot">
-            <button type="button" class="pos-btn" @click="closeOrderDetail">
-              Đóng
-            </button>
-            <button
-              type="button"
-              class="pos-btn pos-btn--neon"
-              @click="printDashboardReceipt"
+            <div
+              v-for="i in selectedOrder.items"
+              class="r80-item"
+              :key="`item-${i.productId}`"
             >
-              In bill 80mm
-            </button>
+              <span>{{ productName(i.productId) }} (×{{ i.quantity }})</span>
+              <b> {{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ </b>
+            </div>
+            <div class="r80-grand-total">
+              <span>TỔNG CỘNG</span>
+              <span> {{ selectedOrder.total.toLocaleString("vi-VN") }}đ </span>
+            </div>
+            <div class="r80-foot-note">
+              <span style="font-size: 10px; color: #475569; font-weight: 700">
+                Đã thanh toán &amp; hoàn tất hóa đơn
+              </span>
+              <span>★ SMALL MONEY - BIG HAPPY ★</span>
+            </div>
           </div>
         </div>
+        <div class="pos-drawer-foot">
+          <button type="button" class="pos-btn" @click="closeOrderDetail">Đóng</button>
+          <button
+            type="button"
+            class="pos-btn pos-btn--neon"
+            @click="printDashboardReceipt"
+          >
+            In bill 80mm
+          </button>
+        </div>
       </div>
-    </Teleport>
+    </div>
+  </Teleport>
 
-    <PosStockInModal
-      :is-open="stockInModalOpen"
-      :preselect-product-id="preselectProductId"
-      @update:is-open="stockInModalOpen = $event"
-      @submitted="() => showToast('Đã cập nhật tồn kho', 'neon')"
-    />
-  </template>
+  <PosStockInModal
+    :is-open="stockInModalOpen"
+    :preselect-product-id="preselectProductId"
+    @update:is-open="stockInModalOpen = $event"
+    @submitted="() => showToast('Đã cập nhật tồn kho', 'neon')"
+  />
+</template>
 
 <style scoped>
 .pos-kpis {
@@ -1063,9 +1117,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 }
 
 .bar-col-group rect {
-  transition:
-    filter 0.14s ease,
-    stroke-width 0.14s ease;
+  transition: filter 0.14s ease, stroke-width 0.14s ease;
 }
 
 .bar-col-group:hover rect,
@@ -1125,9 +1177,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 
 .donut-ring-svg circle.seg {
   cursor: pointer;
-  transition:
-    stroke-width 0.16s ease,
-    opacity 0.16s ease;
+  transition: stroke-width 0.16s ease, opacity 0.16s ease;
 }
 
 .donut-ring-svg circle.seg:focus-visible {
@@ -1191,10 +1241,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   font-weight: 700;
   color: var(--text-sub);
   min-width: 0;
-  transition:
-    border-color 0.14s ease,
-    background-color 0.14s ease,
-    color 0.14s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
 .cat-chip:hover,
@@ -1302,7 +1349,13 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   gap: 1px;
   overflow: hidden;
 }
-.prod-thumb--combo img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; }
+.prod-thumb--combo img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+}
 .prod-thumb img {
   width: 100%;
   height: 100%;
@@ -1324,7 +1377,6 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   color: var(--text-dim);
   white-space: nowrap;
 }
-
 
 .stock-list {
   display: flex;
@@ -1497,13 +1549,23 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   transition: border-left-color 0.18s ease;
 }
 
-.pos-drawer--amber { border-left-color: var(--amber); }
-.pos-drawer--coral { border-left-color: var(--coral); }
-.pos-drawer--sky { border-left-color: var(--sky); }
+.pos-drawer--amber {
+  border-left-color: var(--amber);
+}
+.pos-drawer--coral {
+  border-left-color: var(--coral);
+}
+.pos-drawer--sky {
+  border-left-color: var(--sky);
+}
 
 @keyframes posDrawerIn {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
 }
 
 .pos-drawer-head {
@@ -1569,16 +1631,14 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 
 .receipt-80mm::before {
   top: -7px;
-  background-image:
-    linear-gradient(135deg, transparent 50%, #f8fafc 50%),
+  background-image: linear-gradient(135deg, transparent 50%, #f8fafc 50%),
     linear-gradient(225deg, transparent 50%, #f8fafc 50%);
   background-position: 0 0, 6px 0;
 }
 
 .receipt-80mm::after {
   bottom: -7px;
-  background-image:
-    linear-gradient(45deg, transparent 50%, #f8fafc 50%),
+  background-image: linear-gradient(45deg, transparent 50%, #f8fafc 50%),
     linear-gradient(315deg, transparent 50%, #f8fafc 50%);
   background-position: 0 0, 6px 0;
 }
@@ -1692,9 +1752,15 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
 }
 
 @keyframes periodFlash {
-  0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.4); }
-  40% { box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.22); }
-  100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.4);
+  }
+  40% {
+    box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.22);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
+  }
 }
 
 @media (max-width: 860px) {
@@ -1716,9 +1782,18 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
     padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
     animation: posDrawerInMobile 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .pos-drawer--amber.pos-drawer-panel { border-top-color: var(--amber); border-left-color: var(--line-amber); }
-  .pos-drawer--coral.pos-drawer-panel { border-top-color: var(--coral); border-left-color: var(--line-coral); }
-  .pos-drawer--sky.pos-drawer-panel { border-top-color: var(--sky); border-left-color: var(--line-sky); }
+  .pos-drawer--amber.pos-drawer-panel {
+    border-top-color: var(--amber);
+    border-left-color: var(--line-amber);
+  }
+  .pos-drawer--coral.pos-drawer-panel {
+    border-top-color: var(--coral);
+    border-left-color: var(--line-coral);
+  }
+  .pos-drawer--sky.pos-drawer-panel {
+    border-top-color: var(--sky);
+    border-left-color: var(--line-sky);
+  }
   .pos-drawer-head .act-btn {
     min-width: 44px;
     min-height: 44px;
@@ -1739,8 +1814,12 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
     padding: 12px 4px;
   }
   @keyframes posDrawerInMobile {
-    from { transform: translateY(100%); }
-    to { transform: translateY(0); }
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
   }
 }
 
@@ -1772,9 +1851,15 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   gap: 10px;
   cursor: pointer;
 }
-.m-dash-order-card--amber { border-left-color: var(--amber); }
-.m-dash-order-card--coral { border-left-color: var(--coral); }
-.m-dash-order-card--sky { border-left-color: var(--sky); }
+.m-dash-order-card--amber {
+  border-left-color: var(--amber);
+}
+.m-dash-order-card--coral {
+  border-left-color: var(--coral);
+}
+.m-dash-order-card--sky {
+  border-left-color: var(--sky);
+}
 .m-dash-order-top,
 .m-dash-order-foot {
   display: flex;
@@ -1918,69 +2003,255 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
   }
 }
 
-.pos-bento-grow { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); min-width:0; }
-.pos-bento-grow > .receipt-ticket { min-width:0; min-height:0; overflow:hidden; }
-#ordersSection .dashboard-scroll, #stockSection .dashboard-scroll { max-height:clamp(240px,40vh,440px); min-height:0; min-width:0; max-width:100%; overflow:auto !important; overscroll-behavior:contain; scrollbar-width:thin; }
-#ordersSection .pos-table { width:100%; min-width:0; }
+.pos-bento-grow {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  min-width: 0;
+}
+.pos-bento-grow > .receipt-ticket {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#ordersSection .dashboard-scroll,
+#stockSection .dashboard-scroll {
+  max-height: clamp(240px, 40vh, 440px);
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#ordersSection .pos-table {
+  width: 100%;
+  min-width: 0;
+}
 #ordersSection .pos-table th,
-#ordersSection .pos-table td { padding:9px 6px; }
-#ordersSection .dash-cust-cell { max-width:96px; overflow-wrap:anywhere; }
-#ordersSection .prod-box { max-width:155px; gap:8px; }
-#ordersSection .prod-thumb { width:36px; height:36px; }
+#ordersSection .pos-table td {
+  padding: 9px 6px;
+}
+#ordersSection .dash-cust-cell {
+  max-width: 96px;
+  overflow-wrap: anywhere;
+}
+#ordersSection .prod-box {
+  max-width: 155px;
+  gap: 8px;
+}
+#ordersSection .prod-thumb {
+  width: 36px;
+  height: 36px;
+}
 @media (max-width: 1360px) {
   #ordersSection .pos-table th,
-  #ordersSection .pos-table td { padding:8px 4px; }
-  #ordersSection .dash-cust-cell { max-width:84px; }
-  #ordersSection .prod-box { max-width:130px; gap:6px; }
+  #ordersSection .pos-table td {
+    padding: 8px 4px;
+  }
+  #ordersSection .dash-cust-cell {
+    max-width: 84px;
+  }
+  #ordersSection .prod-box {
+    max-width: 130px;
+    gap: 6px;
+  }
 }
-#stockSection .stock-main { min-width:0; flex:1; }
-#stockSection .stock-top { flex-wrap:wrap; gap:6px; }
-#stockSection .stock-top b { overflow-wrap:anywhere; min-width:0; }
-@media(max-width:1180px){.pos-bento-grow{grid-template-columns:minmax(0,1fr);} }
+#stockSection .stock-main {
+  min-width: 0;
+  flex: 1;
+}
+#stockSection .stock-top {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#stockSection .stock-top b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 1180px) {
+  .pos-bento-grow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 /* Keep the card header outside the scrollport; constrain the actual list. */
-.pos-bento-grow { align-items: start; }
-#ordersSection, #stockSection { display:flex; flex-direction:column; min-width:0; min-height:0; max-width:100%; }
-#ordersSection > :not(.dashboard-scroll), #stockSection > :not(.dashboard-scroll) { flex-shrink:0; }
-#ordersSection .dashboard-scroll, #stockSection .dashboard-scroll {
-  display:block; flex:0 1 auto; width:100%; box-sizing:border-box;
-  max-height:clamp(200px,36vh,380px); max-height:clamp(200px,36dvh,380px);
-  overflow-y:auto !important; overflow-x:auto !important;
-  overscroll-behavior:auto; touch-action:pan-x pan-y; scrollbar-gutter:stable;
-  scrollbar-color:var(--line-bright) transparent;
+.pos-bento-grow {
+  align-items: start;
 }
-#ordersSection .pos-table thead { position:sticky; top:0; z-index:2; background:var(--surface-pos); }
-#stockSection .stock-row { flex-shrink:0; }
-#ordersSection .dashboard-scroll:focus-visible, #stockSection .dashboard-scroll:focus-visible { outline:2px solid var(--neon); outline-offset:-2px; }
-@media(max-width:980px){.pos-bento-grow{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:860px){#ordersSection .dashboard-scroll,#stockSection .dashboard-scroll{max-height:320px;max-height:min(320px,55dvh)}}
+#ordersSection,
+#stockSection {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+}
+#ordersSection > :not(.dashboard-scroll),
+#stockSection > :not(.dashboard-scroll) {
+  flex-shrink: 0;
+}
+#ordersSection .dashboard-scroll,
+#stockSection .dashboard-scroll {
+  display: block;
+  flex: 0 1 auto;
+  width: 100%;
+  box-sizing: border-box;
+  max-height: clamp(200px, 36vh, 380px);
+  max-height: clamp(200px, 36dvh, 380px);
+  overflow-y: auto !important;
+  overflow-x: auto !important;
+  overscroll-behavior: auto;
+  touch-action: pan-x pan-y;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--line-bright) transparent;
+}
+#ordersSection .pos-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-pos);
+}
+#stockSection .stock-row {
+  flex-shrink: 0;
+}
+#ordersSection .dashboard-scroll:focus-visible,
+#stockSection .dashboard-scroll:focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: -2px;
+}
+@media (max-width: 980px) {
+  .pos-bento-grow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 860px) {
+  #ordersSection .dashboard-scroll,
+  #stockSection .dashboard-scroll {
+    max-height: 320px;
+    max-height: min(320px, 55dvh);
+  }
+}
 
-#ordersSection .pos-table{width:100%;min-width:0}
-#ordersSection .pos-table th{padding-top:10px}
-#ordersSection .pos-table tbody tr:last-child td{border-bottom:0}
-.pos-bento-grow{flex:0 0 auto;min-height:auto;grid-auto-rows:auto;gap:14px;align-items:stretch}
-#ordersSection,#stockSection{min-height:auto}
-#ordersSection .dashboard-scroll,#stockSection .dashboard-scroll{flex:1 1 auto;min-height:240px;max-height:clamp(260px,42dvh,420px)}
-.recent-orders-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:12px;border-top:1px dashed var(--line-crisp);color:var(--text-sub);font-size:var(--fs-xs)}
-.recent-orders-footer .act-btn{white-space:normal}
-.recent-empty{text-align:center;padding:24px!important;color:var(--text-dim)}
-@media(max-width:860px){
-  .pos-bento-grow{gap:10px}
-  #ordersSection .dashboard-scroll,#stockSection .dashboard-scroll{min-height:0;max-height:360px}
-  #ordersSection .pos-table-wrap.dashboard-scroll{display:none}
-  #ordersSection .mobile-orders-list{display:flex}
+#ordersSection .pos-table {
+  width: 100%;
+  min-width: 0;
+}
+#ordersSection .pos-table th {
+  padding-top: 10px;
+}
+#ordersSection .pos-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.pos-bento-grow {
+  flex: 0 0 auto;
+  min-height: auto;
+  grid-auto-rows: auto;
+  gap: 14px;
+  align-items: stretch;
+}
+#ordersSection,
+#stockSection {
+  min-height: auto;
+}
+#ordersSection .dashboard-scroll,
+#stockSection .dashboard-scroll {
+  flex: 1 1 auto;
+  min-height: 240px;
+  max-height: clamp(260px, 42dvh, 420px);
+}
+.recent-orders-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line-crisp);
+  color: var(--text-sub);
+  font-size: var(--fs-xs);
+}
+.recent-orders-footer .act-btn {
+  white-space: normal;
+}
+.recent-empty {
+  text-align: center;
+  padding: 24px !important;
+  color: var(--text-dim);
+}
+@media (max-width: 860px) {
+  .pos-bento-grow {
+    gap: 10px;
+  }
+  #ordersSection .dashboard-scroll,
+  #stockSection .dashboard-scroll {
+    min-height: 0;
+    max-height: 360px;
+  }
+  #ordersSection .pos-table-wrap.dashboard-scroll {
+    display: none;
+  }
+  #ordersSection .mobile-orders-list {
+    display: flex;
+  }
 }
 </style>
 <style scoped>
 @media print {
-  @page { size: 80mm auto; margin: 3mm; }
-  :global(html), :global(body) { background: #fff !important; margin: 0 !important; }
-  :global(body *) { visibility: hidden !important; }
-  :global(.pos-drawer-backdrop), :global(.pos-drawer-panel), :global(.pos-drawer-body), :global(.receipt-80mm), :global(.receipt-80mm *) { visibility: visible !important; }
-  :global(.pos-drawer-backdrop) { display: block !important; position: static !important; inset: auto !important; background: transparent !important; }
-  :global(.pos-drawer-panel) { display: block !important; position: static !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; padding: 0 !important; overflow: visible !important; transform: none !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
-  :global(.pos-drawer-head), :global(.pos-drawer-foot) { display: none !important; }
-  :global(.pos-drawer-body) { display: block !important; overflow: visible !important; }
-  :global(.receipt-80mm) { width: 80mm !important; max-width: 80mm !important; margin: 0 auto !important; padding: 3mm !important; box-shadow: none !important; border: 0 !important; break-inside: avoid; }
+  @page {
+    size: 80mm auto;
+    margin: 3mm;
+  }
+  :global(html),
+  :global(body) {
+    background: #fff !important;
+    margin: 0 !important;
+  }
+  :global(body *) {
+    visibility: hidden !important;
+  }
+  :global(.pos-drawer-backdrop),
+  :global(.pos-drawer-panel),
+  :global(.pos-drawer-body),
+  :global(.receipt-80mm),
+  :global(.receipt-80mm *) {
+    visibility: visible !important;
+  }
+  :global(.pos-drawer-backdrop) {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    background: transparent !important;
+  }
+  :global(.pos-drawer-panel) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  :global(.pos-drawer-head),
+  :global(.pos-drawer-foot) {
+    display: none !important;
+  }
+  :global(.pos-drawer-body) {
+    display: block !important;
+    overflow: visible !important;
+  }
+  :global(.receipt-80mm) {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 3mm !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    break-inside: avoid;
+  }
 }
 </style>
