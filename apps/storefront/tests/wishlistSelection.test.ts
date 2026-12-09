@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { PRODUCTS } from '../src/data/mockData';
+import { PRODUCTS } from './fixtures/catalog';
 import { filterWishProducts,planWishlistSelection } from '../src/utils/wishlistSelection';
 const first={...PRODUCTS[0],inventory:{quantity:2},oldPrice:PRODUCTS[0].price+1000};
 const second={...PRODUCTS[1],inventory:{quantity:0},oldPrice:PRODUCTS[1].price};
