@@ -60,5 +60,8 @@ test('community image upload enforces four images and server-side file size/sign
   assert.match(api, /count >= 4/);
   assert.match(api, /isolationLevel: "Serializable"/);
   assert.match(storage, /Only valid JPEG, PNG or WebP images are supported/);
+  assert.match(api, /@Get\("images\/:id"\)/);
+  assert.match(api, /async image\(@Headers\("authorization"\)/);
+  assert.doesNotMatch(await read('apps/api/src/main.ts'), /uploads\/community\/.*prefix/);
   assert.match(page, /selected\.length>4/);
 });
