@@ -213,8 +213,8 @@ model StockMovement {
  productId String
  delta Int
  reason String
- staffId String
- staff Staff @relation(fields: [staffId], references: [id], onDelete: Restrict)
+ staffId String?
+ staff Staff? @relation(fields: [staffId], references: [id], onDelete: SetNull)
  receiptId String?
  createdAt DateTime @default(now())
  product Product @relation(fields: [productId], references: [id])
