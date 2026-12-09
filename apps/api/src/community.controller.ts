@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Headers, NotFoundException, Param, Post, Query, Res, TooManyRequestsException, UnauthorizedException, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Headers, HttpException, HttpStatus, NotFoundException, Param, Post, Query, Res, UnauthorizedException, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
 import { digest } from "./security";
 import { FileInterceptor } from "@nestjs/platform-express";
@@ -18,7 +18,7 @@ export class CommunityController {
   private saveLimiter = new RateLimiter(30, 60_000);
   constructor(private db: PrismaService) {}
   private enforceLimit(limiter: RateLimiter, customerId: string) {
-    if (!limiter.take(customerId)) throw new TooManyRequestsException("Community action rate limit exceeded");
+    if (!limiter.take(customerId)) throw new HttpException("Community action rate limit exceeded", HttpStatus.TOO_MANY_REQUESTS);
   }
   private async customer(header?: string) {
     if (!header?.startsWith("Bearer ")) throw new UnauthorizedException();
