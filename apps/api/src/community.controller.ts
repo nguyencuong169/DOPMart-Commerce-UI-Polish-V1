@@ -176,7 +176,8 @@ export class CommunityController {
     const authorId = await this.customer(h), post = await this.post(id);
     if (post.authorId !== authorId) throw new UnauthorizedException();
     if (post.status !== "ACTIVE") throw new BadRequestException("Post is no longer active");
-    await this.db.communityPost.update({ where: { id }, data: { status: "CLOSED", closedAt: new Date() } });
+    const changed = await this.db.communityPost.updateMany({ where: { id, authorId, status: "ACTIVE", expiresAt: { gt: new Date() } }, data: { status: "CLOSED", closedAt: new Date() } });
+    if (!changed.count) throw new BadRequestException("Post is no longer active");
     return { ok: true };
   }
   @Post("posts/:id/comments")
@@ -185,7 +186,11 @@ export class CommunityController {
     this.enforceLimit(this.commentLimiter, authorId);
     if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
     if (typeof b?.body !== "string" || !b.body.trim() || b.body.trim().length > 500) throw new BadRequestException("Invalid comment");
-    return this.db.communityComment.create({ data: { postId: id, authorId, body: b.body.trim() }, include: { author: { select: { id: true, name: true } } } });
+    return this.db.$transaction(async tx => {
+      const current = await tx.communityPost.findUnique({ where: { id } });
+      if (!current || current.status !== "ACTIVE" || current.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
+      return tx.communityComment.create({ data: { postId: id, authorId, body: b.body.trim() }, include: { author: { select: { id: true, name: true } } } });
+    }, { isolationLevel: "Serializable" });
   }
   @Post("posts/:id/reactions")
   async react(@Headers("authorization") h: string, @Param("id") id: string, @Body() b: any) {
@@ -194,9 +199,13 @@ export class CommunityController {
     if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
     if (!reactionTypes.includes(b?.type)) throw new BadRequestException("Invalid reaction");
     const key = { postId_customerId: { postId: id, customerId } };
-    const current = await this.db.communityReaction.findUnique({ where: key });
-    if (current?.type === b.type) await this.db.communityReaction.delete({ where: key });
-    else await this.db.communityReaction.upsert({ where: key, create: { postId: id, customerId, type: b.type }, update: { type: b.type } });
+    await this.db.$transaction(async tx => {
+      const currentPost = await tx.communityPost.findUnique({ where: { id } });
+      if (!currentPost || currentPost.status !== "ACTIVE" || currentPost.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
+      const current = await tx.communityReaction.findUnique({ where: key });
+      if (current?.type === b.type) await tx.communityReaction.delete({ where: key });
+      else await tx.communityReaction.upsert({ where: key, create: { postId: id, customerId, type: b.type }, update: { type: b.type } });
+    }, { isolationLevel: "Serializable" });
     return { ok: true };
   }
   @Post("posts/:id/save")
@@ -204,7 +213,11 @@ export class CommunityController {
     const customerId = await this.customer(h), post = await this.post(id);
     this.enforceLimit(this.saveLimiter, customerId);
     if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
-    await this.db.communitySavedPost.upsert({ where: { postId_customerId: { postId: id, customerId } }, create: { postId: id, customerId }, update: {} });
+    await this.db.$transaction(async tx => {
+      const current = await tx.communityPost.findUnique({ where: { id } });
+      if (!current || current.status !== "ACTIVE" || current.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
+      await tx.communitySavedPost.upsert({ where: { postId_customerId: { postId: id, customerId } }, create: { postId: id, customerId }, update: {} });
+    }, { isolationLevel: "Serializable" });
     return { ok: true };
   }
   @Delete("posts/:id/save")
@@ -214,11 +227,14 @@ export class CommunityController {
   }
   @Delete("comments/:id")
   async deleteComment(@Headers("authorization") h: string, @Param("id") id: string) {
-    const customerId = await this.customer(h), comment = await this.db.communityComment.findUnique({ where: { id }, include: { post: true } });
-    if (!comment) throw new NotFoundException();
-    const post = await this.post(comment.postId);
-    if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
-    if (comment.authorId !== customerId && comment.post.authorId !== customerId) throw new UnauthorizedException();
-    await this.db.communityComment.delete({ where: { id } }); return { ok: true };
+    const customerId = await this.customer(h);
+    await this.db.$transaction(async tx => {
+      const comment = await tx.communityComment.findUnique({ where: { id }, include: { post: true } });
+      if (!comment) throw new NotFoundException();
+      if (comment.post.status !== "ACTIVE" || comment.post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
+      if (comment.authorId !== customerId && comment.post.authorId !== customerId) throw new UnauthorizedException();
+      await tx.communityComment.delete({ where: { id } });
+    }, { isolationLevel: "Serializable" });
+    return { ok: true };
   }
 }
