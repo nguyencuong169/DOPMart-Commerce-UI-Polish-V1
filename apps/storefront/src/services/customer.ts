@@ -1,6 +1,6 @@
 import {ref} from 'vue';
 import type {Product} from '../types';
-export const remote=import.meta.env.VITE_API_MODE!=='mock';
+export const remote=true;
 const base=import.meta.env.VITE_API_BASE_URL||'http://localhost:3000/api';
 const TOKEN_KEY='dop_customer_access_token';
 let token=(typeof localStorage!=='undefined'?localStorage.getItem(TOKEN_KEY):null)||'';
@@ -10,7 +10,7 @@ let restorePromise:Promise<boolean>|null=null;
 export function restoreSession():Promise<boolean>{
   if(restorePromise)return restorePromise;
   restorePromise=(async()=>{
-    if(!remote||!token){connected.value=false;sessionReady.value=true;return false;}
+    if(!token){connected.value=false;sessionReady.value=true;return false;}
     try{await request('/commerce/profile');connected.value=true;return true;}
     catch{token='';localStorage.removeItem(TOKEN_KEY);connected.value=false;return false;}
     finally{sessionReady.value=true;}
