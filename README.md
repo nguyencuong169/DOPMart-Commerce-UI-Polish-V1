@@ -13,32 +13,34 @@ Product image storage:
 
 Guest cart persistence stores only the visitor's own selected items while unauthenticated. It is not a product catalog, order history, or API substitute.
 
-## Local development
+## Local development (Windows)
 
-1. Install dependencies: `npm ci`.
-2. Configure `apps/api/.env` with `DATABASE_URL` (the local Compose URL), `JWT_SECRET` (at least 32 characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
-3. Configure `VITE_API_BASE_URL=http://localhost:3000/api` in the Vite environment for Admin and Storefront.
-4. Start PostgreSQL and initialize the database in one command:
+1. Install Node.js 22 and PostgreSQL 16, then ensure the PostgreSQL service is running on port 5432.
+2. Create a PostgreSQL role and database for DOPMart (see `docs/database-workflow.md`).
+3. Install dependencies: `npm ci`.
+4. Configure `apps/api/.env` with `DATABASE_URL`, `JWT_SECRET` (at least 32 characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+5. Configure `apps/admin/.env.local` and `apps/storefront/.env.local` with `VITE_API_BASE_URL=http://localhost:3000/api`.
+6. Initialize or update the database:
    ```bash
-   npm run db:bootstrap
+   npm run db:setup
    ```
-   This applies all committed migrations, generates Prisma Client, inserts the 7 canonical categories, and creates any missing 3 staff + 3 customer starter accounts.
-5. The tracked `apps/TEST_LOGIN_ACCOUNTS.md` lists account identities only. Newly generated passwords are written to the ignored root file `TEST_LOGIN_ACCOUNTS.generated.md`. No fake products, inventory, orders, promotions or QA fixtures are inserted.
-6. Start the services in separate terminals:
+   This validates the schema, applies committed migrations, generates Prisma Client, inserts the 7 canonical categories, and creates any missing 3 staff + 3 customer starter accounts.
+7. Newly generated passwords are written to the ignored root file `TEST_LOGIN_ACCOUNTS.generated.md`. The tracked `apps/TEST_LOGIN_ACCOUNTS.md` lists account identities only. No products, inventory, orders, promotions or QA fixtures are inserted.
+8. Start each service in a separate terminal:
    ```bash
    npm run dev:api
    npm run dev:admin
    npm run dev:storefront
    ```
+   Or start all three together with `npm run dev:all`.
 
 ## Database command contract
 
 | Command | Purpose | Environment |
 | --- | --- | --- |
-| `npm run db:bootstrap` | Start PostgreSQL, then run the complete safe bootstrap | Local/dev database only |
-| `npm run db:setup` | Validate schema, deploy migrations, generate Prisma Client, seed canonical categories, and create missing 3 staff + 3 customer accounts | Local/dev database only |
+| `npm run db:setup` | Validate schema, deploy committed migrations, generate Prisma Client, seed canonical categories, and create missing starter accounts | Local/dev database only |
 | `npm run db:validate` | Validate `schema.prisma` without changing the database | Any |
-| `npm run db:generate` | Generate Prisma Client from the schema; does not apply migrations | Any |
+| `npm run db:generate` | Generate Prisma Client; does not apply migrations | Any |
 | `npm run db:status` | Show applied/pending/failed migration status | Configured database |
 | `npm run db:migrate` | Create/apply development migrations with Prisma Migrate | Local development database only |
 | `npm run db:deploy` | Apply committed migrations; never creates migration files | QA/staging/production deployment |
@@ -46,11 +48,11 @@ Guest cart persistence stores only the visitor's own selected items while unauth
 
 Rules:
 - Edit `apps/api/prisma/schema.prisma` as the canonical schema. Do not hand-edit an already-applied migration to change a deployed database; add a new migration instead.
-- For first-time local setup, use `npm run db:bootstrap` after configuring `apps/api/.env`. `npm run db:setup` assumes PostgreSQL is already running. For schema development, use `db:validate` → `db:migrate` → review generated SQL → `db:generate` → typecheck/tests.
-- During deployment: back up the database (and product-image volume), check `db:status`, run `db:deploy`, then generate/build and run smoke tests.
+- For first-time local setup, use `npm run db:setup` after PostgreSQL and `apps/api/.env` are ready. For schema development, use `db:validate` → `db:migrate` → review generated SQL → `db:generate` → typecheck/tests.
+- During deployment: back up the database and product-image volume, check `db:status`, run `db:deploy`, then generate/build and run smoke tests.
 - `db:deploy` is not part of `build`; build must never mutate a database.
 - Never run `db:migrate` against production. Never run `db:seed` against production or a database containing real customer/order data.
-- The 3 starter staff accounts use least-privilege roles (`SUPER_ADMIN`, `STORE_MANAGER`, `PRODUCT_MANAGER`); 3 customer accounts are created separately. Existing accounts are preserved and the setup can be rerun safely. Generated passwords are saved to the ignored local file with restrictive permissions. Base seed inserts only canonical categories; it does not run QA seed or invent product/stock/order data.
+- The 3 starter staff accounts use least-privilege roles (`SUPER_ADMIN`, `STORE_MANAGER`, `PRODUCT_MANAGER`); 3 customer accounts are created separately. Existing accounts are preserved and the setup can be rerun safely. Generated passwords are saved to the ignored local file. Base seed inserts only canonical categories; it does not run QA seed or invent product/stock/order data.
 - QA seed requires the explicit environment flag `QA_DISPOSABLE_DB=yes`. Set it only in the isolated QA environment; the CI workflow does this automatically.
 - If Prisma reports P3009, stop. Inspect the failed row and logs in `_prisma_migrations`, compare actual schema/data state, and only then decide whether to resolve the migration as rolled back or applied. Do not delete migration history or blindly rerun deployment.
 
