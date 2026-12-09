@@ -1,0 +1,113 @@
+import { BadRequestException, Body, Controller, Delete, Get, Headers, NotFoundException, Param, Post, Query, UnauthorizedException } from "@nestjs/common";
+import { PrismaService } from "./prisma.service";
+import { digest } from "./security";
+
+const categories = ["LOST_FOUND", "SHARE", "PASS_EXCHANGE", "MESSAGE", "OTHER"];
+const reactionTypes = ["LIKE", "LOVE", "HAHA", "WOW", "CARE"];
+
+@Controller("community")
+export class CommunityController {
+  constructor(private db: PrismaService) {}
+  private async customer(header?: string) {
+    if (!header?.startsWith("Bearer ")) throw new UnauthorizedException();
+    const session = await this.db.customerSession.findUnique({ where: { hash: digest(header.slice(7)) } });
+    if (!session || session.expiresAt <= new Date()) throw new UnauthorizedException();
+    return session.customerId;
+  }
+  private async post(id: string) {
+    const post = await this.db.communityPost.findUnique({ where: { id } });
+    if (!post) throw new NotFoundException();
+    if (post.status === "ACTIVE" && post.expiresAt <= new Date()) {
+      await this.db.communityPost.updateMany({ where: { id, status: "ACTIVE", expiresAt: { lte: new Date() } }, data: { status: "EXPIRED" } });
+      post.status = "EXPIRED";
+    }
+    return post;
+  }
+  @Get("posts")
+  async list(@Headers("authorization") h?: string, @Query("category") category?: string, @Query("sort") sort = "recent", @Query("cursor") cursor?: string) {
+    await this.customer(h);
+    if (category && !categories.includes(category)) throw new BadRequestException("Invalid category");
+    const now = new Date();
+    return this.db.communityPost.findMany({
+      where: { status: "ACTIVE", expiresAt: { gt: now }, ...(category ? { category } : {}) },
+      include: { author: { select: { id: true, name: true } }, _count: { select: { comments: true, reactions: true } } },
+      orderBy: sort === "expiring" ? { expiresAt: "asc" } : { createdAt: "desc" },
+      take: 20, ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+    });
+  }
+  @Get("mine")
+  async mine(@Headers("authorization") h?: string) {
+    const customerId = await this.customer(h), now = new Date();
+    await this.db.communityPost.updateMany({ where: { authorId: customerId, status: "ACTIVE", expiresAt: { lte: now } }, data: { status: "EXPIRED" } });
+    return this.db.communityPost.findMany({ where: { authorId: customerId }, orderBy: { createdAt: "desc" }, take: 100 });
+  }
+  @Get("saved")
+  async saved(@Headers("authorization") h?: string) {
+    const customerId = await this.customer(h);
+    return this.db.communitySavedPost.findMany({ where: { customerId }, include: { post: { include: { author: { select: { id: true, name: true } } } } }, orderBy: { createdAt: "desc" } });
+  }
+  @Get("posts/:id")
+  async detail(@Headers("authorization") h: string, @Param("id") id: string) {
+    const customerId = await this.customer(h), post = await this.post(id);
+    const [author, comments, reaction, saved, counts] = await Promise.all([
+      this.db.customer.findUnique({ where: { id: post.authorId }, select: { id: true, name: true } }),
+      this.db.communityComment.findMany({ where: { postId: id }, include: { author: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" }, take: 100 }),
+      this.db.communityReaction.findUnique({ where: { postId_customerId: { postId: id, customerId } } }),
+      this.db.communitySavedPost.findUnique({ where: { postId_customerId: { postId: id, customerId } } }),
+      this.db.communityReaction.groupBy({ by: ["type"], where: { postId: id }, _count: { _all: true } }),
+    ]);
+    return { ...post, author, comments, myReaction: reaction?.type ?? null, saved: !!saved, reactions: counts };
+  }
+  @Post("posts")
+  async create(@Headers("authorization") h: string, @Body() b: any) {
+    const authorId = await this.customer(h);
+    if (!categories.includes(b?.category) || typeof b?.title !== "string" || b.title.trim().length < 5 || b.title.trim().length > 100 || typeof b?.body !== "string" || b.body.trim().length < 10 || b.body.trim().length > 1000) throw new BadRequestException("Invalid post");
+    const days = Number(b.expiryDays ?? (b.category === "PASS_EXCHANGE" ? 3 : 7));
+    if (![1, 3, 7, 14, 30].includes(days)) throw new BadRequestException("Invalid expiry");
+    return this.db.communityPost.create({ data: { authorId, category: b.category, title: b.title.trim(), body: b.body.trim(), expiresAt: new Date(Date.now() + days * 86400000) } });
+  }
+  @Post("posts/:id/close")
+  async close(@Headers("authorization") h: string, @Param("id") id: string) {
+    const authorId = await this.customer(h), post = await this.post(id);
+    if (post.authorId !== authorId) throw new UnauthorizedException();
+    if (post.status !== "ACTIVE") throw new BadRequestException("Post is no longer active");
+    await this.db.communityPost.update({ where: { id }, data: { status: "CLOSED", closedAt: new Date() } });
+    return { ok: true };
+  }
+  @Post("posts/:id/comments")
+  async comment(@Headers("authorization") h: string, @Param("id") id: string, @Body() b: any) {
+    const authorId = await this.customer(h), post = await this.post(id);
+    if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
+    if (typeof b?.body !== "string" || !b.body.trim() || b.body.trim().length > 500) throw new BadRequestException("Invalid comment");
+    return this.db.communityComment.create({ data: { postId: id, authorId, body: b.body.trim() }, include: { author: { select: { id: true, name: true } } } });
+  }
+  @Post("posts/:id/reactions")
+  async react(@Headers("authorization") h: string, @Param("id") id: string, @Body() b: any) {
+    const customerId = await this.customer(h), post = await this.post(id);
+    if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
+    if (!reactionTypes.includes(b?.type)) throw new BadRequestException("Invalid reaction");
+    const key = { postId_customerId: { postId: id, customerId } };
+    const current = await this.db.communityReaction.findUnique({ where: key });
+    if (current?.type === b.type) await this.db.communityReaction.delete({ where: key });
+    else await this.db.communityReaction.upsert({ where: key, create: { postId: id, customerId, type: b.type }, update: { type: b.type } });
+    return { ok: true };
+  }
+  @Post("posts/:id/save")
+  async save(@Headers("authorization") h: string, @Param("id") id: string) {
+    const customerId = await this.customer(h); await this.post(id);
+    await this.db.communitySavedPost.upsert({ where: { postId_customerId: { postId: id, customerId } }, create: { postId: id, customerId }, update: {} });
+    return { ok: true };
+  }
+  @Delete("posts/:id/save")
+  async unsave(@Headers("authorization") h: string, @Param("id") id: string) {
+    const customerId = await this.customer(h);
+    await this.db.communitySavedPost.deleteMany({ where: { postId: id, customerId } }); return { ok: true };
+  }
+  @Delete("comments/:id")
+  async deleteComment(@Headers("authorization") h: string, @Param("id") id: string) {
+    const customerId = await this.customer(h), comment = await this.db.communityComment.findUnique({ where: { id }, include: { post: true } });
+    if (!comment) throw new NotFoundException();
+    if (comment.authorId !== customerId && comment.post.authorId !== customerId) throw new UnauthorizedException();
+    await this.db.communityComment.delete({ where: { id } }); return { ok: true };
+  }
+}
