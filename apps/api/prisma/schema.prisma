@@ -176,6 +176,7 @@ model StaffSession {
 model AuditLog {
  id String @id @default(cuid())
  staffId String?
+ staff Staff? @relation(fields: [staffId], references: [id], onDelete: SetNull)
  action String
  createdAt DateTime @default(now())
  @@index([staffId, createdAt])
@@ -188,11 +189,13 @@ model StockReceipt {
  notes String @default("")
  status String @default("DRAFT")
  createdBy String
+ createdByStaff Staff @relation("StockReceiptCreator", fields: [createdBy], references: [id], onDelete: Restrict)
  createdAt DateTime @default(now())
  confirmedAt DateTime?
  items StockReceiptItem[]
  movements StockMovement[]
  @@index([status, createdAt])
+ @@index([createdBy])
 }
 model StockReceiptItem {
  id String @id @default(cuid())
@@ -211,12 +214,14 @@ model StockMovement {
  delta Int
  reason String
  staffId String
+ staff Staff @relation(fields: [staffId], references: [id], onDelete: Restrict)
  receiptId String?
  createdAt DateTime @default(now())
  product Product @relation(fields: [productId], references: [id])
  receipt StockReceipt? @relation(fields: [receiptId], references: [id])
  @@index([productId, createdAt])
  @@index([receiptId])
+ @@index([staffId, createdAt])
 }
 
 model CustomerSession {
