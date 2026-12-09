@@ -37,7 +37,7 @@ export function comboAvailable(c:ComboOffer,now=new Date(),cap=99){
 export function comboProduct(c:ComboOffer,now=new Date()){
  const retail=c.items.reduce((n,i)=>n+i.product.price*i.qty,0);
  return {id:comboProductId(c.id),name:c.name,price:c.comboPrice,oldPrice:retail>c.comboPrice?retail:null,
-  category:'combo',artType:'combo',badge:'',isNew:false,isFeatured:false,desc:c.desc??'',unit:'gói',
+  category:'combo',badge:'',isNew:false,isFeatured:false,desc:c.desc??'',unit:'gói',
   brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',
   active:comboIsVisible(c,now),inventory:{quantity:comboAvailable(c,now)},
   comboItems:c.items.map(i=>({productId:i.productId,qty:i.qty}))};

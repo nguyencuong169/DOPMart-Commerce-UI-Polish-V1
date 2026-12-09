@@ -8,7 +8,7 @@ FM-006,Catalog,Filter / sort / pagination,GET products,Product,Products,PARTIAL,
 FM-007,PDP/Card,Name / price / unit,GET products/:id; admin products,Product,Products,PARTIAL,Expose unit and all product fields; list/detail currently shared array,Edit unit and verify PDP
 FM-008,PDP/Card,Old price / badge,GET products; admin products,"Product.oldPrice,badge",Products missing fields,PARTIAL,Validate old price and badge; remove default Mới for unmarked item,Edit promo price and inspect card
 FM-009,PDP,Brand / origin / shelf life / nutrition / description,GET products/:id,Product,Products missing fields,PARTIAL,Extend write DTO and form; preserve existing values,Round-trip all fields
-FM-010,PDP/Card,Artwork / gallery,GET products,Product.artType,Products missing fields,PARTIAL,Manage image references and gallery; current SVG art,Change artwork and inspect card and PDP
+FM-010,PDP/Card,Artwork / gallery,GET products,Product.imagePath,Products missing image paths,PARTIAL,Manage API-backed image paths and gallery,Upload an image and inspect card and PDP
 FM-011,PDP,Related / companion products,GET products,Product.category,Products,PARTIAL,Define relation or deterministic suggestions,Change category and verify related
 FM-012,PDP,Reviews tab,none,none,none,GAP,Review data and moderation or explicit unavailable state,Submit moderated review
 FM-013,PDP/Card/Wishlist,Favorite toggle and list,none,none,none,GAP,Customer wishlist endpoints and ownership,Favorite persists across sessions

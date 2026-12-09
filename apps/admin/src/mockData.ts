@@ -28,7 +28,6 @@ import type { Product } from './types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'coca',
         desc: 'Nước giải khát có ga Coca-Cola lon 330ml hương vị nguyên bản sảng khoái tức thì cho mỗi bữa ăn.',
         stock: 3,
       },
@@ -49,7 +48,6 @@ import type { Product } from './types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'lays',
         desc: 'Snack khoai tây tự nhiên Lay’s Classic lát mỏng giòn rụm, vị mặn dịu thơm ngon.',
         stock: 2,
       },
@@ -70,7 +68,6 @@ import type { Product } from './types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'chocopie',
         desc: 'Bánh Orion Choco-Pie hộp 12 cái mềm mịn phủ sô-cô-la cùng nhân marshmallow dẻo thơm.'
       },
       {
@@ -90,7 +87,6 @@ import type { Product } from './types';
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'lavie',
         desc: 'Nước khoáng thiên nhiên La Vie 500ml thanh mát, bổ sung 6 khoáng chất thiết yếu mỗi ngày.',
         stock: 0,
       },
@@ -111,7 +107,6 @@ import type { Product } from './types';
         badge: 'Mới',
         isNew: false,
         isFeatured: true,
-        artType: 'haohao',
         desc: 'Mì ly Hảo Hảo hương vị tôm chua cay trứ danh, tiện lợi chỉ sau 3 phút.',
         stock: 5,
       },
@@ -132,7 +127,6 @@ import type { Product } from './types';
         badge: '-17%',
         isNew: false,
         isFeatured: true,
-        artType: 'dryjar',
         desc: 'Đậu phộng da cá giòn rụm vị cay đậm đà, thích hợp nhâm nhi cùng bạn bè.',
         stock: 8,
       },
@@ -153,7 +147,6 @@ import type { Product } from './types';
         badge: 'Combo',
         isNew: false,
         isFeatured: true,
-        artType: 'combo',
         desc: 'Combo tiết kiệm gồm 1 lon Coca-Cola 330ml và 1 gói khoai tây Lay’s Classic 52g.'
       },
       {
@@ -173,7 +166,6 @@ import type { Product } from './types';
         badge: '-30%',
         isNew: false,
         isFeatured: true,
-        artType: 'chocopie',
         desc: 'Ưu đãi tuần này giảm đến 30% cho bánh quy bơ thơm giòn.'
       },
       {
@@ -193,7 +185,6 @@ import type { Product } from './types';
         badge: '-20%',
         isNew: false,
         isFeatured: false,
-        artType: 'combo_office',
         desc: 'Combo nạp năng lượng xế chiều gồm 2 lon Coca-Cola 330ml, 1 gói khoai tây Lay’s Classic và 1 ly mì Hảo Hảo.'
       },
       {
@@ -213,7 +204,6 @@ import type { Product } from './types';
         badge: '-25%',
         isNew: false,
         isFeatured: false,
-        artType: 'combo_energy',
         desc: 'Bộ đôi giải khát sảng khoái Pepsi & Sting dâu kết hợp cùng snack tôm giòn rụm.'
       },
       {
@@ -233,7 +223,6 @@ import type { Product } from './types';
         badge: '-30%',
         isNew: false,
         isFeatured: false,
-        artType: 'combo_noodle',
         desc: 'Combo 3 ly mì ăn liền cao cấp tiện lợi cho bữa sáng hoặc tăng ca tối.'
       }
     ];

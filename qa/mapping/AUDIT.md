@@ -8,7 +8,7 @@ Inputs: DOPMart-Step4-Catalog-Polish.html and V19 RC1 source. No runtime verific
 - `apps/storefront/src/main.ts`: replaces PRODUCTS only; does not fetch categories. `services/catalog.ts` defines detail but bootstrap only calls list.
 - `pages/HomePage.vue` uses PRODUCTS.slice(4,8); `stores/home.ts` uses first four rather than isNew.
 - `apps/api/src/inventory.controller.ts`: product write DTO accepts name/category/price/active only, create fills metadata with empty strings. `apps/admin/src/domain.ts` exposes six fields.
-- `components/ProductCard.vue`: SVG artwork from artType; fallback badge Mới even when missing.
+- `components/ProductCard.vue`: Image rendering uses only the API-backed product image path; missing images remain empty.
 - `pages/DealsPage.vue`: imports static vouchers, comboDeals and catDealCards.
 - `pages/AccountPage.vue`: profile form shows toast only; local addresses and preferences.
 - `runtime/storefront.ts`: remote mode disallows selection/bulk handling and redirects rebuy to login; `CheckoutPage.vue` supports COD only in remote.

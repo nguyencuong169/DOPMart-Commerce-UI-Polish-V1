@@ -24,7 +24,6 @@ interface MockProduct {
   sugar: string;
   sodium: string;
   protein: string;
-  artType: string;
   badge: string;
   desc: string;
   imagePath?: string | null;
@@ -211,7 +210,6 @@ function createInitialDb(): MockDb {
       sugar: p.sugar ?? '',
       sodium: p.sodium ?? '',
       protein: p.protein ?? '',
-      artType: p.artType ?? '',
       badge: p.badge ?? '',
       desc: p.desc ?? '',
       imagePath: null,
@@ -631,7 +629,6 @@ function resolveCombo(db: MockDb, combo: MockCombo) {
       lineNet: discountPct === null || discountPct === undefined ? lineGross : lineGross - Math.round((lineGross * discountPct) / 100),
       maxBundlesBySku,
       imagePath: product?.imagePath ?? null,
-      artType: product?.artType ?? 'combo',
     };
   });
 
@@ -768,7 +765,6 @@ export async function mockAdminRequest<T>(
       sugar: String(b.sugar ?? ''),
       sodium: String(b.sodium ?? ''),
       protein: String(b.protein ?? ''),
-      artType: String(b.artType ?? ''),
       badge: String(b.badge ?? ''),
       desc: String(b.desc ?? ''),
       imagePath: b.imagePath ?? null,
@@ -812,7 +808,6 @@ export async function mockAdminRequest<T>(
       sugar: b.sugar !== undefined ? String(b.sugar) : existing.sugar,
       sodium: b.sodium !== undefined ? String(b.sodium) : existing.sodium,
       protein: b.protein !== undefined ? String(b.protein) : existing.protein,
-      artType: b.artType !== undefined ? String(b.artType) : existing.artType,
       badge: b.badge !== undefined ? String(b.badge) : existing.badge,
       desc: b.desc !== undefined ? String(b.desc) : existing.desc,
       imagePath: b.imagePath !== undefined ? b.imagePath : existing.imagePath,

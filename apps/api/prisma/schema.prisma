@@ -24,7 +24,6 @@ model Product {
   sodium String
   protein String
   category String
-  artType String
   badge String
   desc String
   price Int

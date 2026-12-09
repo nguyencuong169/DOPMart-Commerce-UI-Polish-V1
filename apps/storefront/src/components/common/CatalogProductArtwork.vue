@@ -5,7 +5,7 @@ import { comboComponents, loadCombos, loadProducts } from '../../stores/catalog'
 import ComboArtwork from './ComboArtwork.vue';
 import ProductArtworkImage from './ProductArtworkImage.vue';
 
-type ArtworkProduct = Pick<Product, 'id' | 'name' | 'unit' | 'artType'> & {
+type ArtworkProduct = Pick<Product, 'id' | 'name' | 'unit'> & {
   category?: string;
   imagePath?: string | null;
 };
