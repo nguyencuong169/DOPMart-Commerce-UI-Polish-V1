@@ -41,16 +41,16 @@ test('runtime and product fixtures use API image paths only', async () => {
   for (const file of [...new Set(files)]) {
     const source = await readFile(file, 'utf8');
     for (const [pattern, label] of [
-      [/\\bimageData\\b/, 'legacy image payload field'],
-      [/\\bartType\\b/, 'generated artwork metadata'],
-      [/data:image\\/(?:jpeg|png|webp);base64,/i, 'embedded Base64 image'],
-      [/readAsDataURL\\s*\\(/, 'Base64 file reader'],
+      [/\bimageData\b/, 'legacy image payload field'],
+      [/\bartType\b/, 'generated artwork metadata'],
+      [/data:image\/(?:jpeg|png|webp);base64,/i, 'embedded Base64 image'],
+      [/readAsDataURL\s*\(/, 'Base64 file reader'],
       [/VITE_API_MODE|mockApi|mockCatalog|signInDemo|PACK_FALLBACKS|buildPackDataURI/, 'mock runtime or generated artwork fallback'],
     ]) {
       if (pattern.test(source)) violations.push(file + ': ' + label);
     }
   }
-  assert.deepEqual(violations, [], 'Legacy image implementation found:\\n' + violations.join('\\n'));
+  assert.deepEqual(violations, [], 'Legacy image implementation found:\n' + violations.join('\n'));
 });
 
 test('product artwork components have no generated or embedded image fallback', async () => {
@@ -62,7 +62,7 @@ test('product artwork components have no generated or embedded image fallback', 
   ];
   for (const path of files) {
     const source = await readFile(resolve(repoRoot, path), 'utf8');
-    assert.doesNotMatch(source, /data:image\\/(?:svg\\+xml|jpeg|png|webp)/i, path);
+    assert.doesNotMatch(source, /data:image\/(?:svg\+xml|jpeg|png|webp)/i, path);
     assert.doesNotMatch(source, /buildPackDataURI|PACK_FALLBACKS|stockImage|placeholderImage/i, path);
   }
 });
