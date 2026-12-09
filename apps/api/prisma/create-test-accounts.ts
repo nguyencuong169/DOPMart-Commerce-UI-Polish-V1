@@ -84,7 +84,7 @@ async function main() {
       'Mật khẩu trong DB chỉ được lưu dưới dạng scrypt hash. Hãy đổi mật khẩu sau khi kiểm thử nếu tiếp tục sử dụng tài khoản.',
       '',
     ];
-    const output = resolve(process.cwd(), '../../TEST_LOGIN_ACCOUNTS.md');
+    const output = resolve(process.cwd(), '../TEST_LOGIN_ACCOUNTS.md');
     await writeFile(output, lines.join('\n'), { encoding: 'utf8', flag: 'wx' });
     console.log(`Created ${credentials.length} test accounts. Credentials saved to ${output}`);
   } catch (error) {
