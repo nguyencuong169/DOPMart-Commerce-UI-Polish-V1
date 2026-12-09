@@ -4,18 +4,28 @@ import { request, uploadCommunityImage, communityImageUrl } from "../services/cu
 import { useRouter } from "vue-router";
 const router = useRouter();
 type Post = { id:string; category:string; title:string; body:string; status:string; createdAt:string; expiresAt:string; author:{name:string}; images?:{id:string;imagePath:string}[]; _count?:{comments:number;reactions:number} };
-const posts=ref<Post[]>([]), loading=ref(true), error=ref(""), category=ref(""), status=ref("ALL"), sort=ref("recent");
+const posts=ref<Post[]>([]), loading=ref(true), error=ref(""), category=ref(""), status=ref("ALL"), sort=ref("recent"), scope=ref("all");
 const composing=ref(false), saving=ref(false), title=ref(""), body=ref(""), kind=ref("SHARE"), expiry=ref(7), images=ref<File[]>([]);
 const labels:Record<string,string>={LOST_FOUND:"Tìm đồ",SHARE:"Chia sẻ",PASS_EXCHANGE:"Pass đồ",MESSAGE:"Lời nhắn",OTHER:"Khác"};
 const statusLabels:Record<string,string>={ACTIVE:"Đang hoạt động",CLOSED:"Đã đóng",EXPIRED:"Đã hết hạn"};
 async function load(){
   loading.value=true;error.value="";
   try{
+    const endpoint=scope.value==="mine"?"/community/mine":scope.value==="saved"?"/community/saved":"/community/posts";
     const params=new URLSearchParams();
-    if(category.value)params.set("category",category.value);
-    if(status.value!=="ALL")params.set("status",status.value);
-    if(sort.value!=="recent")params.set("sort",sort.value);
-    posts.value=await request<Post[]>("/community/posts"+(params.size?"?"+params.toString():""));
+    if(scope.value==="all"){
+      if(category.value)params.set("category",category.value);
+      if(status.value!=="ALL")params.set("status",status.value);
+      if(sort.value!=="recent")params.set("sort",sort.value);
+    }
+    const rows=await request<any[]>(endpoint+(params.size?"?"+params.toString():""));
+    let normalized:Post[]=scope.value==="saved"?rows.map(row=>row.post).filter(Boolean):rows;
+    if(scope.value!=="all"){
+      if(category.value)normalized=normalized.filter(post=>post.category===category.value);
+      if(status.value!=="ALL")normalized=normalized.filter(post=>post.status===status.value);
+      normalized.sort((a,b)=>sort.value==="expiring"?new Date(a.expiresAt).getTime()-new Date(b.expiresAt).getTime():new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime());
+    }
+    posts.value=normalized;
   }catch{error.value="Không thể tải bảng rao vặt. Vui lòng thử lại.";}
   finally{loading.value=false;}
 }
@@ -39,9 +49,11 @@ function chooseImages(event:Event){
   images.value=selected;
 }
 function openPost(id:string){void router.push({name:"community-detail",params:{id}});}
+function changeScope(value:string){scope.value=value;void load();}
 function changeCategory(value:string){category.value=value;void load();}
 function changeStatus(value:string){status.value=value;void load();}
 function changeSort(value:string){sort.value=value;void load();}
+function onSortChange(event:Event){changeSort((event.target as HTMLSelectElement).value);}
 onMounted(load);
 </script>
 <template>
@@ -58,9 +70,10 @@ onMounted(load);
     <button class="community-primary" :disabled="saving || title.trim().length<5 || body.trim().length<10" @click="publish">{{saving?"Đang đăng...":"Đăng tin"}}</button>
   </section>
   <section class="community-filter-panel" aria-label="Bộ lọc bài đăng">
+    <nav class="scope-filters" aria-label="Phạm vi tin"><button :class="{active:scope==='all'}" @click="changeScope('all')">Cộng đồng</button><button :class="{active:scope==='mine'}" @click="changeScope('mine')">Tin của tôi</button><button :class="{active:scope==='saved'}" @click="changeScope('saved')">Tin đã lưu</button></nav>
     <div><span class="filter-caption">Danh mục</span><nav class="community-filters"><button :class="{active:!category}" @click="changeCategory('')">Tất cả</button><button v-for="(label,key) in labels" :key="key" :class="{active:category===key}" @click="changeCategory(key)">{{label}}</button></nav></div>
     <div class="filter-row"><div><span class="filter-caption">Trạng thái</span><nav class="community-filters status-filters"><button v-for="(label,key) in {ALL:'Tất cả',ACTIVE:'Đang hoạt động',CLOSED:'Đã đóng',EXPIRED:'Đã hết hạn'}" :key="key" :class="{active:status===key}" @click="changeStatus(key)">{{label}}</button></nav></div>
-    <label class="sort-control">Sắp xếp<select :value="sort" @change="changeSort(($event.target as HTMLSelectElement).value)"><option value="recent">Mới nhất</option><option value="expiring">Sắp hết hạn</option></select></label></div>
+    <label class="sort-control">Sắp xếp<select :value="sort" @change="onSortChange"><option value="recent">Mới nhất</option><option value="expiring">Sắp hết hạn</option></select></label></div>
   </section>
   <p v-if="error" class="community-error" role="alert">{{error}}</p>
   <div v-if="loading" class="community-empty">Đang tải tin...</div>
@@ -78,7 +91,7 @@ onMounted(load);
 .community-page{max-width:1040px;margin:0 auto;padding:32px 20px 72px;color:var(--commerce-ink,inherit)}
 .community-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:26px}.community-eyebrow{font-size:12px;letter-spacing:.12em;font-weight:700;opacity:.7}.community-head h1{font-size:clamp(28px,5vw,40px);margin:8px 0}.community-head p{margin:0;opacity:.75;max-width:620px}
 .community-primary{border:0;border-radius:999px;padding:12px 20px;min-height:44px;background:var(--commerce-action);color:white;font-weight:700;cursor:pointer}.community-primary:disabled{opacity:.55}
-.community-compose,.community-card,.community-filter-panel{border:1px solid var(--commerce-line,#ddd);border-radius:18px;padding:20px;background:var(--commerce-paper,white);margin-bottom:16px}.community-compose{display:grid;gap:14px}.community-compose h2{margin:0}.community-compose label,.sort-control{display:grid;gap:6px;font-weight:600}.community-compose input,.community-compose textarea,.community-compose select,.sort-control select{width:100%;border:1px solid var(--commerce-line,#ddd);border-radius:10px;padding:12px;background:var(--commerce-canvas,white);color:inherit;font:inherit}.community-hint,.filter-caption{font-size:13px;opacity:.7;margin:0}.community-filter-panel{display:grid;gap:12px;padding-bottom:8px}.filter-row{display:flex;justify-content:space-between;align-items:end;gap:16px}.community-filters{display:flex;gap:8px;overflow-x:auto;padding:7px 0 12px}.community-filters button{white-space:nowrap;border:1px solid var(--commerce-line,#ddd);border-radius:999px;padding:9px 14px;background:transparent;color:inherit}.community-filters button.active{background:var(--commerce-action);color:white;border-color:transparent}.sort-control{min-width:170px;font-size:13px}
+.community-compose,.community-card,.community-filter-panel{border:1px solid var(--commerce-line,#ddd);border-radius:18px;padding:20px;background:var(--commerce-paper,white);margin-bottom:16px}.community-compose{display:grid;gap:14px}.community-compose h2{margin:0}.community-compose label,.sort-control{display:grid;gap:6px;font-weight:600}.community-compose input,.community-compose textarea,.community-compose select,.sort-control select{width:100%;border:1px solid var(--commerce-line,#ddd);border-radius:10px;padding:12px;background:var(--commerce-canvas,white);color:inherit;font:inherit}.community-hint,.filter-caption{font-size:13px;opacity:.7;margin:0}.community-filter-panel{display:grid;gap:12px;padding-bottom:8px}.scope-filters{display:flex;gap:8px;border-bottom:1px solid var(--commerce-line,#ddd);padding-bottom:12px}.scope-filters button{border:0;background:transparent;color:inherit;padding:8px 12px;border-radius:10px}.scope-filters button.active{background:var(--commerce-canvas,#f3f3f3);font-weight:700}.filter-row{display:flex;justify-content:space-between;align-items:end;gap:16px}.community-filters{display:flex;gap:8px;overflow-x:auto;padding:7px 0 12px}.community-filters button{white-space:nowrap;border:1px solid var(--commerce-line,#ddd);border-radius:999px;padding:9px 14px;background:transparent;color:inherit}.community-filters button.active{background:var(--commerce-action);color:white;border-color:transparent}.sort-control{min-width:170px;font-size:13px}
 .community-card{cursor:pointer;transition:transform .15s}.community-card:hover{transform:translateY(-2px)}.community-card-meta,.community-card footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;opacity:.72}.community-unavailable{font-size:12px;font-weight:700;color:#a15b37}.community-active{font-size:12px;font-weight:700;color:#28744a}.community-tag{background:var(--commerce-canvas,#f5f5f5);padding:5px 9px;border-radius:999px;opacity:1}.community-thumbs{display:flex;gap:8px;overflow:auto}.community-thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px}.community-card h2{font-size:19px;margin:14px 0 8px}.community-card p{white-space:pre-wrap;line-height:1.55}.community-card footer{border-top:1px solid var(--commerce-line,#ddd);padding-top:12px}.community-empty{text-align:center;padding:48px 16px;opacity:.75}.community-error{padding:12px;border-radius:10px;background:var(--commerce-canvas)}.community-card:focus-visible,.community-filters button:focus-visible,.community-primary:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:3px}
 @media(max-width:680px){.community-page{padding:24px 14px 56px}.community-head{align-items:flex-start;flex-direction:column}.community-head .community-primary{width:100%}.community-card{padding:16px}.filter-row{align-items:stretch;flex-direction:column}.sort-control{max-width:none}.community-filter-panel{padding:14px}}
 </style>
