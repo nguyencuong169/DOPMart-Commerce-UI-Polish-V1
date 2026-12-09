@@ -31,7 +31,7 @@ const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value&&!
 const readyCount=computed(()=>group.value?.members?.filter(m=>m.readyAt).length||0);
 const readyConfirm=ref(false);
 const myItems=computed(()=>myMember.value?.items||[]);
-const eligibleProducts=computed(()=>products.filter(p=>(p.inventory?.quantity??0)>0));
+const eligibleProducts=computed(()=>products.filter(p=>(p.inventory?.availableQuantity??p.inventory?.quantity??0)>0));
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
 const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity,0)||0);
 const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"};
