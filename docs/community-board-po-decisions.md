@@ -25,7 +25,7 @@ For MVP, interpret this as registered users who are currently authenticated:
 4. Apply existing session expiry and logout behavior consistently.
 5. Add tests for anonymous access denied, authenticated access allowed, expired/invalid session denied, and ownership enforcement.
 
-## Still open for Product Owner decision
+## Confirmed product behavior
 
 - Confirmed: anonymous/pseudonymous posts are not allowed. Always display the authenticated Customer author.
 - Confirmed: closed posts remain readable to authenticated users and display “Unavailable · Không còn khả dụng”. They are read-only: no new comments, reactions, saves or uploads. Users may copy/share the link.
