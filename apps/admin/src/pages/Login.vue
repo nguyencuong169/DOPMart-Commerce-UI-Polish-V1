@@ -878,19 +878,6 @@ function handleResetSubmit() {
 }
 
 @media (max-width: 440px) {
-  .demo-strip {
-    flex-wrap: wrap;
-    align-items: stretch;
-  }
-  .demo-strip-info span {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .demo-strip .act-btn {
-    width: 100%;
-    min-height: 44px;
-    justify-content: center;
-  }
   .slogan-banner {
     justify-content: center;
     text-align: center;
