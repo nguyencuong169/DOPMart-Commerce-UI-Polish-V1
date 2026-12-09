@@ -19,8 +19,7 @@
     "db:deploy": "npm run db:deploy -w @dopmart/api",
     "db:seed": "npm run db:seed -w @dopmart/api",
     "db:demo": "npm run db:demo -w @dopmart/api",
-    "lint:colors": "node qa/storefront-color-tokens.mjs",
-    "db:images:setup": "npm run db:images:setup -w @dopmart/api"
+    "lint:colors": "node qa/storefront-color-tokens.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
