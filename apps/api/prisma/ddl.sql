@@ -287,3 +287,13 @@ CREATE INDEX "CommunityPost_authorId_createdAt_idx" ON "CommunityPost"("authorId
 CREATE INDEX "CommunityPost_category_status_createdAt_idx" ON "CommunityPost"("category","status","createdAt");
 CREATE INDEX "CommunityComment_postId_createdAt_idx" ON "CommunityComment"("postId","createdAt");
 CREATE INDEX "CommunitySavedPost_customerId_createdAt_idx" ON "CommunitySavedPost"("customerId","createdAt");
+
+-- DOP Community Board image attachments
+CREATE TABLE "CommunityPostImage" (
+  "id" TEXT PRIMARY KEY,
+  "postId" TEXT NOT NULL REFERENCES "CommunityPost"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "imagePath" TEXT NOT NULL,
+  "sortOrder" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX "CommunityPostImage_postId_sortOrder_idx" ON "CommunityPostImage"("postId","sortOrder");
