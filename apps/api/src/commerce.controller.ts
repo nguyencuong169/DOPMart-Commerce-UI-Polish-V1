@@ -24,6 +24,7 @@ import { StaffGuard, RequireRoles } from "./auth";
 import { digest, randomToken, hashPassword, verifyPassword } from "./security";
 import {
   quote,
+  promotionQuotaAvailable,
   transition,
   groupOwnerCartCleanupPlan,
   groupIsOpen,
@@ -68,6 +69,17 @@ function int(v: unknown, min = 0, max = 100000000) {
 function weightedAverageCost(oldQuantity: number, oldCost: number, addedCostTotal: bigint, totalQuantity: number) {
   const numerator = BigInt(oldQuantity) * BigInt(oldCost) + addedCostTotal;
   return Number((numerator + BigInt(totalQuantity) / 2n) / BigInt(totalQuantity));
+}
+async function ensurePromotionQuota(
+  db: Pick<Prisma.TransactionClient, "order">,
+  promotion: { code: string; quantityLimit: number } | null,
+) {
+  if (!promotion || promotion.quantityLimit === 0) return;
+  const usedCount = await db.order.count({
+    where: { promotionCode: promotion.code, status: { not: "cancelled" } },
+  });
+  if (!promotionQuotaAvailable(promotion.quantityLimit, usedCount))
+    throw new ConflictException("Voucher usage limit reached");
 }
 @Controller("customer")
 export class CustomerController {
@@ -241,6 +253,7 @@ export class CommerceController {
         })
       : null;
     if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
+    await ensurePromotionQuota(this.db, promotion);
     try {
       return quote(plan.subtotal, promotion);
     } catch {
@@ -898,6 +911,7 @@ export class CommerceController {
         })
       : null;
     if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
+    await ensurePromotionQuota(this.db, promotion);
     try {
       return quote(plan.subtotal, promotion);
     } catch {
@@ -1006,6 +1020,7 @@ export class CommerceController {
             : null;
           if (b?.code && !promotion)
             throw new BadRequestException("Unknown voucher");
+          await ensurePromotionQuota(tx, promotion);
           let totals;
           try {
             totals = quote(plan.subtotal, promotion);
@@ -1130,6 +1145,7 @@ export class CommerceController {
             : null;
           if (b.code && !promotion)
             throw new BadRequestException("Unknown voucher");
+          await ensurePromotionQuota(tx, promotion);
           let totals;
           try {
             totals = quote(plan.subtotal, promotion);
@@ -1391,7 +1407,8 @@ export class CommerceAdminController {
     const code = str(raw, 50).toUpperCase(),
       kind = str(b?.kind),
       value = int(b?.value, 1, kind === "percent" ? 100 : 100000000),
-      minimum = int(b?.minimum);
+      minimum = int(b?.minimum),
+      quantityLimit = b?.quantityLimit === undefined ? undefined : int(b.quantityLimit, 0, 100000000);
     if (
       !["fixed", "percent", "shipping"].includes(kind) ||
       typeof b.active !== "boolean"
@@ -1409,6 +1426,7 @@ export class CommerceAdminController {
       kind,
       value,
       minimum,
+      ...(quantityLimit === undefined ? {} : { quantityLimit }),
       active: b.active as boolean,
       startsAt,
       endsAt,
@@ -1416,7 +1434,7 @@ export class CommerceAdminController {
     return this.db.$transaction(async (tx) => {
       const p = await tx.promotion.upsert({
         where: { code },
-        create: { code, ...data },
+        create: { code, ...data, quantityLimit: quantityLimit ?? 0 },
         update: data,
       });
       await tx.auditLog.create({
