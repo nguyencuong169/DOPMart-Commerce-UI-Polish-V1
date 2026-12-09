@@ -28,8 +28,8 @@ async function load(append=false){
     posts.value=append?[...posts.value,...normalized]:normalized;
     cursor.value=normalized.at(-1)?.id||null;
     hasMore.value=normalized.length===20;
-  }catch{error.value="Không thể tải bảng rao vặt. Vui lòng thử lại.";}
-  finally{loading.value=false;}
+  }catch{if(sequence===loadSequence)error.value="Không thể tải bảng rao vặt. Vui lòng thử lại.";}
+  finally{if(sequence===loadSequence)loading.value=false;}
 }
 async function publish(){
   if(saving.value)return;
