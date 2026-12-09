@@ -12,7 +12,7 @@ vi.mock('../src/router',async()=>{const {ref}=await import('vue');return {router
 import { actions, claimGuestCart } from '../src/runtime/storefront';
 import { commerce } from '../src/stores/commerce';
 import { products } from '../src/stores/catalog';
-import { PRODUCTS } from '../src/data/mockData';
+import { PRODUCTS } from './fixtures/catalog';
 import { connected } from '../src/services/customer';
 
 describe('guest shopping and product navigation',()=>{
