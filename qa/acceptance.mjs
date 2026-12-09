@@ -186,7 +186,7 @@ await call('/combos/'+legacyValidationCombo.id,'PUT',{status:'bogus'},staff,400)
 console.log('PASS: legacy combo API rejects invalid status and partial date-range updates');
 
 // Group order: owner creates a timed group, members contribute separate quantities,
-// only the owner can lock and pay once, and stock is deducted once for the aggregate.
+// only the owner can lock and pay once, and aggregate component stock is reserved once.
 const groupCustomerEmail=`qa-group-${id}@example.test`;
 await call('/customer/register','POST',{email:groupCustomerEmail,password,name:'QA group member'});
 const groupToken=(await call('/customer/login','POST',{email:groupCustomerEmail,password})).token;
@@ -228,7 +228,7 @@ assert.equal(await stock(),beforeGroupStock-4);
 await call('/admin/orders/'+comboGroupOrder.id,'PATCH',{status:'cancelled'},staff);
 assert.equal(await stock(),beforeGroupStock-3);
 assert.equal((await call('/admin/combos/'+groupCombo.id,'GET',undefined,staff)).quantitySold,0);
-console.log('PASS: group invite, member carts, owner lock, quoted single checkout and stock deduction');
+console.log('PASS: group invite, member carts, owner lock, quoted single checkout and stock reservation');
 // Concurrency regression: two different groups compete for the final unit.
 // Exactly one checkout may win; the other must receive a conflict and leave stock untouched.
 const raceProduct=product+'-race-stock';
@@ -299,4 +299,4 @@ console.log('PASS: checkout reserves stock; only successful delivery reduces phy
 
 await call('/commerce/logout','POST',undefined,groupToken);
 await call('/commerce/logout','POST',undefined,token);await call('/commerce/profile','GET',undefined,token,401);
-console.log('PASS: API commerce, authorization, idempotency and stock restoration');
+console.log('PASS: API commerce, authorization, idempotency and reservation release');
