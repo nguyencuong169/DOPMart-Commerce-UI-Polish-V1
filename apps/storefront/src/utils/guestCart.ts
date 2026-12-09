@@ -1,7 +1,7 @@
 import type { CartItem, Product } from '../types';
 export const GUEST_CART_KEY = 'dop_remote_guest_cart';
 export function stockLimit(product: Pick<Product,'inventory'>) {
-  return Math.max(0,Math.min(99,Math.floor(product.inventory?.quantity??99)));
+  return Math.max(0,Math.min(99,Math.floor(product.inventory?.availableQuantity??product.inventory?.quantity??99)));
 }
 export function readGuestCart(storage: Pick<Storage,'getItem'>): CartItem[] {
   try {
