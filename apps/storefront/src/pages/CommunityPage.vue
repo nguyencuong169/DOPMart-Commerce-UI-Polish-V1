@@ -9,7 +9,7 @@ type Post = { id:string; category:string; title:string; body:string; status:stri
 const posts=ref<Post[]>([]), loading=ref(true), error=ref(""), category=ref(""), status=ref("ALL"), sort=ref("recent"), scope=ref("all"), cursor=ref<string|null>(null), hasMore=ref(false);
 const composing=ref(false), saving=ref(false), title=ref(""), body=ref(""), kind=ref("SHARE"), expiry=ref(7), images=ref<File[]>([]);
 const labels:Record<string,string>={LOST_FOUND:"Tìm đồ",SHARE:"Chia sẻ",PASS_EXCHANGE:"Pass đồ",MESSAGE:"Lời nhắn",OTHER:"Khác"};
-const statusLabels:Record<string,string>={ACTIVE:"Đang hoạt động",CLOSED:"Đã đóng",EXPIRED:"Đã hết hạn",HIDDEN:"Đã ẩn bởi quản trị viên"};
+const statusLabels:Record<string,string>={ACTIVE:"Đang hoạt động",CLOSED:"Unavailable · Không còn khả dụng · Đã đóng",EXPIRED:"Unavailable · Không còn khả dụng · Đã hết hạn",HIDDEN:"Đã ẩn bởi quản trị viên"};
 async function load(append=false){
   const sequence=++loadSequence;
   if(!append){cursor.value=null;hasMore.value=false;}
