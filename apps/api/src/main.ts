@@ -2,6 +2,8 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { RateLimiter } from './rate-limit';
 import { ProductImageStorage } from './product-image-storage';
 import { AppModule } from './app.module';
@@ -21,6 +23,9 @@ async function bootstrap(){
   next();
  });
  app.useStaticAssets(new ProductImageStorage().root,{prefix:'/uploads/products/'});
+ const catalogImagesRoot=resolve(process.env.CATALOG_IMAGES_ROOT||'uploads/catalogs');
+ mkdirSync(catalogImagesRoot,{recursive:true});
+ app.useStaticAssets(catalogImagesRoot,{prefix:'/uploads/catalogs/',maxAge:'7d',immutable:true});
  app.enableShutdownHooks();
  const config=new DocumentBuilder().setTitle('DOP Mart API').setVersion('18.0.0').addBearerAuth().build();
  if(process.env.NODE_ENV!=='production'||process.env.ENABLE_SWAGGER==='true')SwaggerModule.setup('docs',app,SwaggerModule.createDocument(app,config));
