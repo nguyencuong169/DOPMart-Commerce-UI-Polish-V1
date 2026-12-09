@@ -8,6 +8,8 @@ The database bootstrap uses exactly two SQL files:
 
 ## Windows setup
 
+Tất cả file SQL được lưu UTF-8. Script `db:setup` ép `PGCLIENTENCODING=UTF8` cho mọi tiến trình `psql`, tránh Windows tự dùng bảng mã vùng như SJIS/CP932 khi chạy dữ liệu tiếng Việt.
+
 Prerequisites: Node.js 22, PostgreSQL 16 service running, and `psql` available (the setup script also checks the standard PostgreSQL Windows installation directory).
 
 Configure `apps/api/.env`:

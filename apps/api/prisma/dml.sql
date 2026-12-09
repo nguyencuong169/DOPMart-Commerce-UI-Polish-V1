@@ -1,3 +1,6 @@
+-- All SQL source files are UTF-8; require UTF-8 client/server communication.
+SET client_encoding TO 'UTF8';
+
 -- DOPMart initial data
 -- Inserts canonical taxonomy and six demo accounts. Safe to re-run: existing rows are not overwritten.
 -- Passwords use the API's scrypt format (salt:hex-digest); change demo passwords after first login.

@@ -36,6 +36,8 @@ VITE_API_BASE_URL=http://localhost:3000/api
 
 ## 3. Khởi tạo database
 
+Tất cả file SQL được lưu UTF-8. Script `db:setup` ép `PGCLIENTENCODING=UTF8` cho mọi tiến trình `psql`, tránh Windows tự dùng bảng mã vùng như SJIS/CP932 khi chạy dữ liệu tiếng Việt.
+
 **CẢNH BÁO: Lệnh dưới đây xoá toàn bộ bảng và dữ liệu trong schema `public` của database được chỉ định bởi `DATABASE_URL`. Hãy kiểm tra đúng database và backup trước khi chạy.**
 
 Từ thư mục gốc:
