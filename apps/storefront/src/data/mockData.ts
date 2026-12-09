@@ -23,13 +23,13 @@ import type { Product } from '../types';
         sodium: '15mg',
         protein: '0g',
         category: 'drinks',
+        imagePath: null,
         price: 15000,
         oldPrice: null,
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'cola-bottle',
-        desc: 'Nước giải khát có ga Coca-Cola lon 330ml hương vị nguyên bản sảng khoái tức thì cho mỗi bữa ăn.'
+                desc: 'Nước giải khát có ga Coca-Cola lon 330ml hương vị nguyên bản sảng khoái tức thì cho mỗi bữa ăn.'
       },
       {
         id: 'p2',
@@ -43,13 +43,13 @@ import type { Product } from '../types';
         sodium: '290mg',
         protein: '3.2g',
         category: 'snacks',
+        imagePath: null,
         price: 18000,
         oldPrice: null,
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'lays',
-        desc: 'Snack khoai tây tự nhiên Lay’s Classic lát mỏng giòn rụm, vị mặn dịu thơm ngon.'
+                desc: 'Snack khoai tây tự nhiên Lay’s Classic lát mỏng giòn rụm, vị mặn dịu thơm ngon.'
       },
       {
         id: 'p3',
@@ -63,13 +63,13 @@ import type { Product } from '../types';
         sodium: '65mg',
         protein: '1.5g',
         category: 'candy',
+        imagePath: null,
         price: 45000,
         oldPrice: null,
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'chocopie',
-        desc: 'Bánh Orion Choco-Pie hộp 12 cái mềm mịn phủ sô-cô-la cùng nhân marshmallow dẻo thơm.'
+                desc: 'Bánh Orion Choco-Pie hộp 12 cái mềm mịn phủ sô-cô-la cùng nhân marshmallow dẻo thơm.'
       },
       {
         id: 'p4',
@@ -83,13 +83,13 @@ import type { Product } from '../types';
         sodium: '12mg',
         protein: '0g',
         category: 'drinks',
+        imagePath: null,
         price: 7000,
         oldPrice: null,
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'lavie',
-        desc: 'Nước khoáng thiên nhiên La Vie 500ml thanh mát, bổ sung 6 khoáng chất thiết yếu mỗi ngày.'
+                desc: 'Nước khoáng thiên nhiên La Vie 500ml thanh mát, bổ sung 6 khoáng chất thiết yếu mỗi ngày.'
       },
       {
         id: 'p5',
@@ -103,13 +103,13 @@ import type { Product } from '../types';
         sodium: '1120mg',
         protein: '6.1g',
         category: 'noodles',
+        imagePath: null,
         price: 8000,
         oldPrice: 11000,
         badge: 'Mới',
         isNew: false,
         isFeatured: true,
-        artType: 'haohao',
-        desc: 'Mì ly Hảo Hảo hương vị tôm chua cay trứ danh, tiện lợi chỉ sau 3 phút.'
+                desc: 'Mì ly Hảo Hảo hương vị tôm chua cay trứ danh, tiện lợi chỉ sau 3 phút.'
       },
       {
         id: 'p6',
@@ -123,13 +123,13 @@ import type { Product } from '../types';
         sodium: '190mg',
         protein: '6.8g',
         category: 'dry',
+        imagePath: null,
         price: 24000,
         oldPrice: 29000,
         badge: '-17%',
         isNew: false,
         isFeatured: true,
-        artType: 'peanuts',
-        desc: 'Đậu phộng da cá giòn rụm vị cay đậm đà, thích hợp nhâm nhi cùng bạn bè.'
+                desc: 'Đậu phộng da cá giòn rụm vị cay đậm đà, thích hợp nhâm nhi cùng bạn bè.'
       },
       {
         id: 'p7',
@@ -143,13 +143,13 @@ import type { Product } from '../types';
         sodium: '305mg',
         protein: '3.2g',
         category: 'combo',
+        imagePath: null,
         price: 29000,
         oldPrice: 33000,
         badge: 'Combo',
         isNew: false,
         isFeatured: true,
-        artType: 'combo',
-        desc: 'Combo tiết kiệm gồm 1 lon Coca-Cola 330ml và 1 gói khoai tây Lay’s Classic 52g.'
+                desc: 'Combo tiết kiệm gồm 1 lon Coca-Cola 330ml và 1 gói khoai tây Lay’s Classic 52g.'
       },
       {
         id: 'p8',
@@ -163,13 +163,13 @@ import type { Product } from '../types';
         sodium: '85mg',
         protein: '1.8g',
         category: 'sale',
+        imagePath: null,
         price: 49000,
         oldPrice: 70000,
         badge: '-30%',
         isNew: false,
         isFeatured: true,
-        artType: 'chocopie',
-        desc: 'Ưu đãi tuần này giảm đến 30% cho bánh quy bơ thơm giòn.'
+                desc: 'Ưu đãi tuần này giảm đến 30% cho bánh quy bơ thơm giòn.'
       },
       {
         id: 'p9',
@@ -183,13 +183,13 @@ import type { Product } from '../types';
         sodium: '1440mg',
         protein: '9.3g',
         category: 'combo',
+        imagePath: null,
         price: 46000,
         oldPrice: 58000,
         badge: '-20%',
         isNew: false,
         isFeatured: false,
-        artType: 'combo_office',
-        desc: 'Combo nạp năng lượng xế chiều gồm 2 lon Coca-Cola 330ml, 1 gói khoai tây Lay’s Classic và 1 ly mì Hảo Hảo.'
+                desc: 'Combo nạp năng lượng xế chiều gồm 2 lon Coca-Cola 330ml, 1 gói khoai tây Lay’s Classic và 1 ly mì Hảo Hảo.'
       },
       {
         id: 'p10',
@@ -203,13 +203,13 @@ import type { Product } from '../types';
         sodium: '310mg',
         protein: '2.4g',
         category: 'combo',
+        imagePath: null,
         price: 48000,
         oldPrice: 64000,
         badge: '-25%',
         isNew: false,
         isFeatured: false,
-        artType: 'combo_energy',
-        desc: 'Bộ đôi giải khát sảng khoái Pepsi & Sting dâu kết hợp cùng snack tôm giòn rụm.'
+                desc: 'Bộ đôi giải khát sảng khoái Pepsi & Sting dâu kết hợp cùng snack tôm giòn rụm.'
       },
       {
         id: 'p11',
@@ -223,13 +223,13 @@ import type { Product } from '../types';
         sodium: '3150mg',
         protein: '18g',
         category: 'combo',
+        imagePath: null,
         price: 31500,
         oldPrice: 45000,
         badge: '-30%',
         isNew: false,
         isFeatured: false,
-        artType: 'combo_noodle',
-        desc: 'Combo 3 ly mì ăn liền cao cấp tiện lợi cho bữa sáng hoặc tăng ca tối.'
+                desc: 'Combo 3 ly mì ăn liền cao cấp tiện lợi cho bữa sáng hoặc tăng ca tối.'
       },
       {
         id: 'p12',
@@ -243,13 +243,13 @@ import type { Product } from '../types';
         sodium: '200mg',
         protein: '0g',
         category: 'drinks',
+        imagePath: null,
         price: 15000,
         oldPrice: null,
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'redbull',
-        desc: 'Nước ngọt ga Red Bull lon 250ml, nạp năng lượng ngay cho những giờ làm việc căng thẳng.'
+                desc: 'Nước ngọt ga Red Bull lon 250ml, nạp năng lượng ngay cho những giờ làm việc căng thẳng.'
       },
       {
         id: 'p13',
@@ -263,13 +263,13 @@ import type { Product } from '../types';
         sodium: '150mg',
         protein: '0g',
         category: 'drinks',
+        imagePath: null,
         price: 12000,
         oldPrice: null,
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'sting',
-        desc: 'Nước giải khát Sting hương dâu lon 330ml, vị chua ngọt sảng khoái giải khát ngay.'
+                desc: 'Nước giải khát Sting hương dâu lon 330ml, vị chua ngọt sảng khoái giải khát ngay.'
       },
       {
         id: 'p14',
@@ -283,13 +283,13 @@ import type { Product } from '../types';
         sodium: '12mg',
         protein: '0g',
         category: 'drinks',
+        imagePath: null,
         price: 13000,
         oldPrice: null,
         badge: 'Mới',
         isNew: true,
         isFeatured: true,
-        artType: 'coca',
-        desc: 'Pepsi lon 330ml hương cola cổ điển, bọt nước sảng khoái giải khát hoàn hảo.'
+                desc: 'Pepsi lon 330ml hương cola cổ điển, bọt nước sảng khoái giải khát hoàn hảo.'
       },
       {
         id: 'p15',
@@ -303,13 +303,13 @@ import type { Product } from '../types';
         sodium: '290mg',
         protein: '2.7g',
         category: 'snacks',
+        imagePath: null,
         price: 18000,
         oldPrice: null,
         badge: 'Bán chạy',
         isNew: false,
         isFeatured: true,
-        artType: 'chocopie',
-        desc: "Lay's Classic vị nguyên bản 44g, khoai tây chiên giòn rụm, vị béo ngậy hấp dẫn."
+                desc: "Lay's Classic vị nguyên bản 44g, khoai tây chiên giòn rụm, vị béo ngậy hấp dẫn."
       },
       {
         id: 'p16',
@@ -323,13 +323,13 @@ import type { Product } from '../types';
         sodium: '1200mg',
         protein: '1g',
         category: 'dry',
+        imagePath: null,
         price: 18000,
         oldPrice: null,
         badge: 'Mới',
         isNew: true,
         isFeatured: false,
-        artType: 'chinsu',
-        desc: 'Tương ớt Chinsu hương vị cay ngon, đậm đà, thích hợp làm nguyên liệu nấu ăn hoặc chấm kèm món ăn.'
+                desc: 'Tương ớt Chinsu hương vị cay ngon, đậm đà, thích hợp làm nguyên liệu nấu ăn hoặc chấm kèm món ăn.'
       },
       {
         id: 'p17',
@@ -343,13 +343,13 @@ import type { Product } from '../types';
         sodium: '980mg',
         protein: '6g',
         category: 'noodles',
+        imagePath: null,
         price: 9000,
         oldPrice: null,
         badge: 'Mới',
         isNew: true,
         isFeatured: false,
-        artType: 'modern',
-        desc: 'Mì ly Modern hương vị đậm đà, tiện lợi chế biến trong 3 phút.'
+                desc: 'Mì ly Modern hương vị đậm đà, tiện lợi chế biến trong 3 phút.'
       },
       {
         id: 'p18',
@@ -363,13 +363,13 @@ import type { Product } from '../types';
         sodium: '450mg',
         protein: '4g',
         category: 'snacks',
+        imagePath: null,
         price: 12000,
         oldPrice: null,
         badge: 'Mới',
         isNew: true,
         isFeatured: false,
-        artType: 'spicy',
-        desc: 'Snack cay cay, giòn rụm, vị cay đậm đà thích hợp cho những ai thích thách thức vị cay.'
+                desc: 'Snack cay cay, giòn rụm, vị cay đậm đà thích hợp cho những ai thích thách thức vị cay.'
       }
     ];
 
