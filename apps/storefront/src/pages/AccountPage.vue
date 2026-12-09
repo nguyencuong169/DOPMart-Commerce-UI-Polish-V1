@@ -45,7 +45,6 @@ import {
 } from "../stores/catalog";
 import { validateDelivery } from "../utils/checkoutValidation";
 import { formatMoney } from "../utils/formatMoney";
-import { createId } from "../utils/createId";
 import type { Address } from "../types";
 import ProductGrid from "../components/ProductGrid.vue";
 import { discovery, clearViewed, clearDiscovery } from "../stores/discovery";
@@ -63,7 +62,7 @@ import {
 import { dealsState } from "../stores/deals";
 import { checkoutDraft } from "../stores/checkoutDraft";
 const router = useRouter();
-const isSignedIn = computed(() => customer.remote ? customer.connected.value : auth.signedIn);
+const isSignedIn = computed(() => customer.connected.value);
 import snackArtwork from "../assets/banner/compact/premium-snack-mobile.webp";
 const titles: Record<string, string> = {
   overview: "Tài khoản của tôi",
@@ -72,14 +71,9 @@ const titles: Record<string, string> = {
   addresses: "Sổ địa chỉ",
   profile: "Thông tin cá nhân",
   payments: "Phương thức thanh toán",
-  settings: "Cài đặt tài khoản",
-  notifications: "Thông báo",
 };
 const tab = computed(() =>
-  Object.prototype.hasOwnProperty.call(titles, auth.tab) &&
-  (!customer.remote || !["settings", "notifications"].includes(auth.tab))
-    ? auth.tab
-    : "overview",
+  Object.prototype.hasOwnProperty.call(titles, auth.tab) ? auth.tab : "overview",
 );
 const wishes = computed(() =>
   products.filter((p) => commerce.wishlist.includes(p.id)),
@@ -119,7 +113,7 @@ watch(wishes, (rows) => {
   );
 });
 async function refreshWishes() {
-  if (!customer.remote || wishLoading.value) return;
+  if (wishLoading.value) return;
   wishLoading.value = true;
   wishError.value = "";
   try {
@@ -144,7 +138,7 @@ async function addSelected() {
   const added: string[] = [];
   try {
     for (const p of plan.eligible) {
-      if (customer.remote && !customer.connected.value) break;
+      if (!customer.connected.value) break;
       if (await actions.addToCart(p.id, 1)) added.push(p.id);
     }
     selectedIds.value = ids.filter((id) => !added.includes(id));
@@ -290,9 +284,6 @@ function closeAddress() {
   editing.value = "";
   formError.value = "";
 }
-function persistAddresses() {
-  localStorage.setItem("dop_v2_addr", JSON.stringify(auth.addresses));
-}
 async function saveAddress() {
   if (busy.value) return;
   formError.value = "";
@@ -303,53 +294,19 @@ async function saveAddress() {
   }
   busy.value = true;
   try {
-    if (customer.remote) {
-      const fields = {
-        recipient: address.name.trim(),
-        phone: address.phone.trim(),
-        address: address.street.trim(),
-      };
-      const id = editing.value;
-      const saved = await customer.request<{ id?: string }>(
-        "/commerce/addresses" + (id ? "/" + encodeURIComponent(id) : ""),
-        id ? "PATCH" : "POST",
-        fields,
-      );
-      if (!customer.connected.value) return;
-      const row = auth.addresses.find((a) => a.id === id);
-      const updated = {
-        label: fields.recipient,
-        recipient: fields.recipient,
-        phone: fields.phone,
-        detail: fields.address,
-      };
-      if (row) Object.assign(row, updated);
-      else if (saved.id)
-        auth.addresses.push({
-          id: saved.id,
-          ...updated,
-          type: "home",
-          isDefault: false,
-        });
-      await loadAddresses();
-    } else {
-      const existing = auth.addresses.find((a) => a.id === editing.value);
-      const fields = {
-        label: address.label.trim() || "Địa chỉ nhận hàng",
-        recipient: address.name.trim(),
-        phone: address.phone.trim(),
-        detail: address.street.trim(),
-      };
-      if (existing) Object.assign(existing, fields);
-      else
-        auth.addresses.push({
-          id: createId(),
-          ...fields,
-          type: "home",
-          isDefault: !auth.addresses.length,
-        });
-      persistAddresses();
-    }
+    const fields = {
+      recipient: address.name.trim(),
+      phone: address.phone.trim(),
+      address: address.street.trim(),
+    };
+    const id = editing.value;
+    await customer.request(
+      "/commerce/addresses" + (id ? "/" + encodeURIComponent(id) : ""),
+      id ? "PATCH" : "POST",
+      fields,
+    );
+    if (!customer.connected.value) return;
+    await loadAddresses();
     closeAddress();
     actions.showToast("Đã lưu địa chỉ");
   } catch {
@@ -363,22 +320,12 @@ async function removeAddress(id: string) {
   busy.value = true;
   addressError.value = "";
   try {
-    if (customer.remote) {
-      await customer.request(
-        "/commerce/addresses/" + encodeURIComponent(id),
-        "DELETE",
-      );
-      auth.addresses.splice(
-        0,
-        auth.addresses.length,
-        ...auth.addresses.filter((a) => a.id !== id),
-      );
-      await loadAddresses();
-    } else {
-      actions.deleteAddress(id);
-      if (auth.addresses.length && !auth.addresses.some((a) => a.isDefault))
-        actions.setDefaultAddress(auth.addresses[0].id);
-    }
+    await customer.request(
+      "/commerce/addresses/" + encodeURIComponent(id),
+      "DELETE",
+    );
+    if (!customer.connected.value) return;
+    await loadAddresses();
     confirmDelete.value = "";
     actions.showToast("Đã xóa địa chỉ");
   } catch {
@@ -525,14 +472,7 @@ onMounted(() => {
                   }}
                 </h2>
                 <p>Ở nhà có vợ – Ở công ty có DOP.</p>
-                <p
-                  v-if="!customer.remote && auth.signedIn"
-                  class="customer26-demo-tier"
-                >
-                  {{ auth.profile.tier }} · {{ auth.profile.points }} điểm
-                  (demo)
-                </p>
-                <RouterLink
+               <RouterLink
                   class="purchase-btn customer26-welcome-cta"
                   to="/products"
                   >Khám phá món ngon <ArrowRight :size="17"
@@ -1007,14 +947,7 @@ onMounted(() => {
                 </p>
                 <p>{{ a.detail }}</p>
                 <div class="customer26-address-actions">
-                  <button
-                    v-if="!customer.remote && !a.isDefault"
-                    class="purchase-text-link"
-                    :disabled="busy"
-                    @click="actions.setDefaultAddress(a.id)"
-                  >
-                    Đặt mặc định</button
-                  ><button
+<button
                     class="purchase-text-link"
                     :disabled="busy"
                     @click="openAddress(a)"
@@ -1189,43 +1122,9 @@ onMounted(() => {
               </div>
             </div>
           </section>
-          <section v-else-if="tab === 'settings'" class="purchase-panel">
-            <div class="customer26-section-heading"><h2>Cài đặt</h2></div>
-            <label class="customer26-setting"
-              ><input type="checkbox" v-model="auth.offers" /> Nhận thông báo ưu
-              đãi mỗi tuần</label
-            >
-            <p class="customer26-muted">
-              Tùy chọn lưu trên thiết bị trong chế độ demo; chưa gửi thông báo
-              thật.
-            </p>
-          </section>
-          <section v-else class="purchase-panel">
-            <div class="customer26-section-heading">
-              <h2>Thông báo</h2>
-              <Bell :size="24" />
-            </div>
-            <p v-if="!activeOrders.length" class="customer26-muted">
-              Chưa có cập nhật đơn hàng.
-            </p>
-            <RouterLink
-              v-for="o in activeOrders"
-              :key="o.id"
-              :to="{ name: 'orders', query: { order: o.id } }"
-              class="customer26-recent"
-              ><Package :size="20" />
-              <div>
-                <strong>#{{ o.id }}</strong
-                ><small>{{ o.status }}</small>
-              </div>
-              <ChevronRight :size="16"
-            /></RouterLink>
-          </section>
+
         </div>
       </div>
-      <p v-if="!customer.remote" class="customer26-demo">
-        Chế độ demo · dữ liệu chỉ lưu trên thiết bị này.
-      </p>
     </div>
   </main>
 </template>
