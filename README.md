@@ -20,6 +20,8 @@ Admin and Storefront use the real API. There is no runtime mock mode, mock API a
 
 ## Database source files
 
+Tất cả file SQL được lưu UTF-8. Script `db:setup` ép `PGCLIENTENCODING=UTF8` cho mọi tiến trình `psql`, tránh Windows tự dùng bảng mã vùng như SJIS/CP932 khi chạy dữ liệu tiếng Việt.
+
 There are exactly two SQL files used to create the database:
 
 - `apps/api/prisma/ddl.sql`: all tables, columns, data types, defaults, primary/foreign keys, unique constraints, checks and indexes.
