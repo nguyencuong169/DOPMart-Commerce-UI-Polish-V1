@@ -1,7 +1,6 @@
 import { stockLimit } from '../utils/guestCart';
 import { defineStore } from 'pinia';
 import { reactive, computed, ref } from 'vue';
-import { CATEGORIES } from '../data/mockData';
 import { catalogService } from '../services/catalog';
 import { remote, request } from '../services/customer';
 import { rankProducts, normalizeSearch } from '../utils/smartSearch';
@@ -16,7 +15,7 @@ export const products = reactive<Product[]>([]);
 export const combos = reactive<ComboDefinition[]>([]);
 export const comboComposition = computed(()=>resolveComboComposition(products,combos));
 export const comboComponents = computed(()=>new Map([...comboComposition.value].map(([id,lines])=>[id,lines.map(line=>line.product)])));
-export const categories = reactive<{id:string;name:string}[]>(CATEGORIES.map(c=>({...c})));
+export const categories = reactive<{id:string;name:string}[]>([]);
 export const loading = ref(false);
 export const error = ref<string | null>(null);
 export const hasCatalogSnapshot=ref(false);
