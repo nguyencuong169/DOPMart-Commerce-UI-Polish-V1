@@ -19,14 +19,14 @@ Guest cart persistence stores only the visitor's own selected items while unauth
 2. Start PostgreSQL: `docker compose up -d db`.
 3. Configure `apps/api/.env` with `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 4. Configure `VITE_API_BASE_URL=http://localhost:3000/api` in the Vite environment for Admin and Storefront.
-5. Validate the Prisma schema and generate the client:
+5. Validate the Prisma schema and apply development migrations (creates a new migration when the Prisma schema changes):
    ```bash
    npm run db:validate
-   npm run db:generate
-   ```
-6. Apply development migrations (creates a new migration when the Prisma schema changes):
-   ```bash
    npm run db:migrate
+   ```
+6. Generate the Prisma Client:
+   ```bash
+   npm run db:generate
    ```
 7. Create the administrator:
    ```bash
