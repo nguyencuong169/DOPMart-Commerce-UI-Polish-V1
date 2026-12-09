@@ -81,6 +81,49 @@ async function ensurePromotionQuota(
   if (!promotionQuotaAvailable(promotion.quantityLimit, usedCount))
     throw new ConflictException("Voucher usage limit reached");
 }
+async function reserveInventory(tx: Prisma.TransactionClient, deductions: Map<string, number>) {
+  for (const [productId, quantity] of deductions) {
+    const current = await tx.inventory.findUnique({ where: { productId } });
+    if (!current || current.quantity - current.reservedQuantity < quantity)
+      throw new ConflictException("Insufficient stock");
+    const changed = await tx.inventory.updateMany({
+      where: { productId, quantity: current.quantity, reservedQuantity: current.reservedQuantity },
+      data: { reservedQuantity: { increment: quantity } },
+    });
+    if (changed.count !== 1) throw new ConflictException("Inventory changed; retry");
+  }
+}
+async function releaseReservedInventory(tx: Prisma.TransactionClient, items: { productId: string; quantity: number }[]) {
+  const quantities = new Map<string, number>();
+  for (const item of items) quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity);
+  for (const [productId, quantity] of quantities) {
+    const current = await tx.inventory.findUnique({ where: { productId } });
+    if (!current || current.reservedQuantity < quantity)
+      throw new ConflictException("Cannot release reserved stock");
+    const changed = await tx.inventory.updateMany({
+      where: { productId, quantity: current.quantity, reservedQuantity: current.reservedQuantity },
+      data: { reservedQuantity: { decrement: quantity } },
+    });
+    if (changed.count !== 1) throw new ConflictException("Inventory changed; retry");
+  }
+}
+async function deliverReservedInventory(tx: Prisma.TransactionClient, items: { productId: string; quantity: number }[], orderId: string, staffId: string) {
+  const quantities = new Map<string, number>();
+  for (const item of items) quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity);
+  for (const [productId, quantity] of quantities) {
+    const current = await tx.inventory.findUnique({ where: { productId } });
+    if (!current || current.quantity < quantity || current.reservedQuantity < quantity)
+      throw new ConflictException("Cannot deliver unreserved stock");
+    const changed = await tx.inventory.updateMany({
+      where: { productId, quantity: current.quantity, reservedQuantity: current.reservedQuantity },
+      data: { quantity: { decrement: quantity }, reservedQuantity: { decrement: quantity } },
+    });
+    if (changed.count !== 1) throw new ConflictException("Inventory changed; retry");
+    await tx.stockMovement.create({
+      data: { productId, delta: -quantity, reason: "ORDER_DELIVERED:" + orderId, staffId },
+    });
+  }
+}
 @Controller("customer")
 export class CustomerController {
   constructor(private db: PrismaService) {}
@@ -274,9 +317,8 @@ export class CommerceController {
             product: {
               ...row.product,
               inventory: {
-                quantity: row.product.active
-                  ? (row.product.inventory?.quantity ?? 0)
-                  : 0,
+                quantity: row.product.active ? (row.product.inventory?.quantity ?? 0) : 0,
+                availableQuantity: row.product.active ? Math.max(0, (row.product.inventory?.quantity ?? 0) - (row.product.inventory?.reservedQuantity ?? 0)) : 0,
               },
             },
           };
@@ -400,7 +442,7 @@ export class CommerceController {
     const stocks = await tx.inventory.findMany({
       where: { productId: { in: [...deductions.keys()] } },
     });
-    const available = new Map(stocks.map((i) => [i.productId, i.quantity]));
+    const available = new Map(stocks.map((i) => [i.productId, i.quantity - i.reservedQuantity]));
     for (const [id, qty] of deductions)
       if (qty > (available.get(id) ?? 0))
         throw new ConflictException("Insufficient stock");
@@ -573,7 +615,7 @@ export class CommerceController {
       where: { productId: { in: [...deductions.keys()] } },
     });
     const available = new Map(
-      stocks.map((row) => [row.productId, row.quantity]),
+      stocks.map((row) => [row.productId, row.quantity - row.reservedQuantity]),
     );
     for (const [productId, quantity] of deductions)
       if (quantity > (available.get(productId) ?? 0))
@@ -637,7 +679,7 @@ export class CommerceController {
         } else if (item.product.active && item.product.category !== "combo") {
           const quantity = Math.min(
             item.quantity,
-            item.product.inventory?.quantity ?? 0,
+            Math.max(0, (item.product.inventory?.quantity ?? 0) - (item.product.inventory?.reservedQuantity ?? 0)),
           );
           if(quantity!==item.quantity)throw new ConflictException("Cart stock changed; review your cart");
           if (quantity > 0)
@@ -844,7 +886,7 @@ export class CommerceController {
               include: { inventory: true },
             });
             if (!product) throw new NotFoundException("Product unavailable");
-            if (others + quantity > (product.inventory?.quantity ?? 0))
+            if (others + quantity > Math.max(0, (product.inventory?.quantity ?? 0) - (product.inventory?.reservedQuantity ?? 0)))
               throw new ConflictException(
                 "Insufficient stock for group quantity",
               );
@@ -1056,22 +1098,7 @@ export class CommerceController {
               where: { id: comboId },
               data: { quantitySold: { increment: quantity } },
             });
-          for (const [productId, quantity] of plan.deductions) {
-            const updated = await tx.inventory.updateMany({
-              where: { productId, quantity: { gte: quantity } },
-              data: { quantity: { decrement: quantity } },
-            });
-            if (updated.count !== 1)
-              throw new ConflictException("Insufficient stock");
-            await tx.stockMovement.create({
-              data: {
-                productId,
-                delta: -quantity,
-                reason: "GROUP_ORDER:" + id + ":" + order.id,
-                staffId: "SYSTEM",
-              },
-            });
-          }
+          await reserveInventory(tx, plan.deductions);
           await clearUnchangedOwnerCartItems();
           await tx.groupOrder.update({
             where: { id },
@@ -1174,22 +1201,7 @@ export class CommerceController {
               where: { id },
               data: { quantitySold: { increment: qty } },
             });
-          for (const [productId, quantity] of plan.deductions) {
-            const r = await tx.inventory.updateMany({
-              where: { productId, quantity: { gte: quantity } },
-              data: { quantity: { decrement: quantity } },
-            });
-            if (r.count !== 1)
-              throw new ConflictException("Insufficient stock");
-            await tx.stockMovement.create({
-              data: {
-                productId,
-                delta: -quantity,
-                reason: "ORDER:" + order.id,
-                staffId: "SYSTEM",
-              },
-            });
-          }
+          await reserveInventory(tx, plan.deductions);
           await tx.cartItem.deleteMany({
             where: {
               customerId,
@@ -1310,80 +1322,10 @@ export class CommerceAdminController {
             if (restored.count !== 1)
               throw new ConflictException("Cannot restore combo quota");
           }
-        if (status === "cancelled") {
-          const returnedByProduct = new Map<string, typeof o.items>();
-          for (const item of o.items) {
-            const lines = returnedByProduct.get(item.productId) ?? [];
-            lines.push(item);
-            returnedByProduct.set(item.productId, lines);
-          }
-          for (const [productId, lines] of returnedByProduct) {
-            const returnedQuantity = lines.reduce((sum, line) => sum + line.quantity, 0);
-            const allReturnedCostsKnown = lines.every(
-              (line) => line.unitCostAtSale !== null && line.unitCostAtSale !== undefined,
-            );
-            const returnedCostTotal = allReturnedCostsKnown
-              ? lines.reduce(
-                  (sum, line) => sum + BigInt(line.quantity) * BigInt(line.unitCostAtSale!),
-                  0n,
-                )
-              : null;
-            const current = await tx.inventory.findUnique({
-              where: { productId },
-              include: { product: { select: { costPrice: true, costKnown: true } } },
-            });
-            if (!current || current.quantity > 2147483647 - returnedQuantity)
-              throw new ConflictException("Cannot restore stock");
-            const restored = await tx.inventory.updateMany({
-              where: {
-                productId,
-                quantity: { lte: 2147483647 - returnedQuantity },
-              },
-              data: { quantity: { increment: returnedQuantity } },
-            });
-            if (restored.count !== 1)
-              throw new ConflictException("Cannot restore stock");
-            if (allReturnedCostsKnown && returnedCostTotal !== null) {
-              const nextQuantity = current.quantity + returnedQuantity;
-              if (current.quantity === 0) {
-                const restoredAverage = weightedAverageCost(
-                  0,
-                  0,
-                  returnedCostTotal,
-                  returnedQuantity,
-                );
-                await tx.product.update({
-                  where: { id: productId },
-                  data: { costPrice: restoredAverage, costKnown: true },
-                });
-              } else if (current.product.costKnown) {
-                const nextCost = weightedAverageCost(
-                  current.quantity,
-                  current.product.costPrice,
-                  BigInt(returnedCostTotal),
-                  nextQuantity,
-                );
-                await tx.product.update({
-                  where: { id: productId },
-                  data: { costPrice: nextCost, costKnown: true },
-                });
-              }
-            } else {
-              await tx.product.update({
-                where: { id: productId },
-                data: { costKnown: false },
-              });
-            }
-            await tx.stockMovement.create({
-              data: {
-                productId,
-                delta: returnedQuantity,
-                reason: "CANCEL:" + id,
-                staffId: req.staff.id,
-              },
-            });
-          }
-        }
+        if (status === "cancelled")
+          await releaseReservedInventory(tx, o.items);
+        if (status === "completed")
+          await deliverReservedInventory(tx, o.items, id, req.staff.id);
         await tx.auditLog.create({
           data: { staffId: req.staff.id, action: "ORDER:" + id + ":" + status },
         });
