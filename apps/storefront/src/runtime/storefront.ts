@@ -8,7 +8,6 @@ import { modalState } from '../stores/modal';
 import { setDrawerOpen } from '../stores/mobileUi';
 import { homeState } from '../stores/home';
 import { formatMoney } from '../utils/formatMoney';
-import { createId } from '../utils/createId';
 import { calculateCartTotals } from '../utils/cartTotals';
 import * as customer from '../services/customer';
 import { router } from '../router';
@@ -132,18 +131,13 @@ export const actions={
   closeModal,backdropClose(event:MouseEvent,modalId:string){if((event.target as HTMLElement)?.id===modalId)closeModal();},
   saveAndApplyVoucher(code:string){applyCouponCode(code);},
   async copyGroupOrderInvite(){try{await navigator.clipboard.writeText(window.location.origin+'/products');showToast('Đã sao chép liên kết cửa hàng','success');}catch{showToast('Không thể sao chép liên kết','error');}},
-  setDefaultAddress(id:string){auth.addresses.forEach(a=>a.isDefault=a.id===id);localStorage.setItem('dop_v2_addr',JSON.stringify(auth.addresses));},
-  deleteAddress(id:string){auth.addresses=auth.addresses.filter(a=>a.id!==id);localStorage.setItem('dop_v2_addr',JSON.stringify(auth.addresses));},
-  choosePayment(id:string){auth.payment=id;localStorage.setItem('dop_v2_pay',id);},
   saveProfileModal(name?:string,phone?:string,email?:string,dob?:string){Object.assign(auth.profile,{name:name||auth.profile.name,phone:phone||auth.profile.phone,email:email||auth.profile.email,dob:dob||auth.profile.dob});closeModal();},
-  saveNewAddress(label?:string,detail?:string){if(!label||!detail)return;auth.addresses.push({id:createId(),label,detail,type:'home',isDefault:false});localStorage.setItem('dop_v2_addr',JSON.stringify(auth.addresses));closeModal();},
 };
 export function initializeStorefront(){
   if(!customer.connected.value)commerce.cart=readGuestCart(localStorage);
   void loadProducts();
 }
-watch(customer.connected,(connected,previous)=>{if(customer.remote&&!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}},{flush:'sync'});
-watch(()=>auth.signedIn,(signedIn,previous)=>{if(!signedIn&&previous){checkoutState.coupon=null;clearCheckoutDraft();}else if(signedIn&&!previous)checkoutDraft.delivery=null;},{flush:'sync'});
+watch(customer.connected,(connected,previous)=>{if(!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}else if(connected&&!previous){checkoutDraft.delivery=null;}},{flush:'sync'});
 export function installHandlers(){}
 export function setNavigation(handler:typeof navigationHandler){navigationHandler=handler;}
 export function clearRemoteCart(){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}
