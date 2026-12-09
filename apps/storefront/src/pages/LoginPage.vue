@@ -49,8 +49,7 @@ async function submit() {
     failure.value = "Vui lòng nhập thông tin và mật khẩu tối thiểu 6 ký tự.";
     return;
   }
-  {
-    if (customer.busy.value) return;
+  if (customer.busy.value) return;
     customer.busy.value = true;
     try {
       await customer.login(
@@ -92,8 +91,7 @@ async function submit() {
     } finally {
       customer.busy.value = false;
     }
-    return;
-  }
+  return;
 }
 function changeMode() {
   isReg.value = !isReg.value;
@@ -143,13 +141,12 @@ function changeMode() {
             required
         /></label>
         <label class="commerce-auth-field" for="auth-contact"
-          >{{ "Email"
-          }}<input
+          >Email<input
             id="auth-contact"
             v-model="contact"
             class="login-input"
             :disabled="customer.busy.value"
-            :type="'email'"
+            type="email"
             autocomplete="username"
             required
         /></label>
