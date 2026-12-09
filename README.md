@@ -16,7 +16,8 @@ Admin and Storefront use the real API. There is no runtime mock mode, mock API a
    npm run db:setup
    ```
    **This command is destructive:** it drops and recreates the target database's `public` schema. Every table and record in that schema is deleted before the new structure and initial data are inserted.
-   The setup then smoke-tests all 24 Prisma models and the combo/product/inventory relations using the generated client. It stops if any mapped table, column or relation is missing.\n7. Start services with `npm run dev:api`, `npm run dev:admin`, `npm run dev:storefront`, or `npm run dev:all`.
+   The setup then smoke-tests all 24 Prisma models and the combo/product/inventory relations using the generated client. It stops if any mapped table, column or relation is missing.
+7. Start services with `npm run dev:api`, `npm run dev:admin`, `npm run dev:storefront`, or `npm run dev:all`.
 
 ## Database source files
 
