@@ -56,7 +56,7 @@ export class CommunityController {
       this.db.communitySavedPost.findUnique({ where: { postId_customerId: { postId: id, customerId } } }),
       this.db.communityReaction.groupBy({ by: ["type"], where: { postId: id }, _count: { _all: true } }),
     ]);
-    return { ...post, author, comments, myReaction: reaction?.type ?? null, saved: !!saved, reactions: counts };
+    return { ...post, author, comments, myReaction: reaction?.type ?? null, saved: !!saved, isOwner: post.authorId === customerId, reactions: counts };
   }
   @Post("posts")
   async create(@Headers("authorization") h: string, @Body() b: any) {
