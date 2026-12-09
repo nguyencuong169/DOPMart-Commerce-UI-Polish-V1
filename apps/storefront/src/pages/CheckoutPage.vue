@@ -138,7 +138,6 @@ const canOrder = computed(
 const priceReady = computed(
   () =>
     !voucherDirty.value &&
-    !couponBelowMinimum.value &&
     !quoteFailure.value &&
     !reviewRequired.value &&
     !!serverQuote.value,
