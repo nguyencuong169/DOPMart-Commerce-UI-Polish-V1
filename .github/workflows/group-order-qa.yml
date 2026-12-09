@@ -24,6 +24,8 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://qa:qa@localhost:5432/dopmart_qa
+      PG_ADMIN_USER: qa
+      PG_ADMIN_PASSWORD: qa
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,54 +35,18 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Install dependencies
-        run: |
-          mkdir -p qa-logs
-          set -o pipefail
-          npm ci 2>&1 | tee qa-logs/install.log
+        run: npm ci
+      - name: Recreate disposable database from canonical SQL
+        run: npm run db:setup
       - name: Prisma schema validation
-        run: |
-          mkdir -p qa-logs
-          set -o pipefail
-          npm run db:validate 2>&1 | tee qa-logs/prisma-validate.log
+        run: npm run db:validate
       - name: Prisma Client generation
-        run: |
-          mkdir -p qa-logs
-          set -o pipefail
-          npm run db:generate 2>&1 | tee qa-logs/prisma-generate.log
-      - name: Apply committed migrations to disposable database
-        run: |
-          mkdir -p qa-logs
-          set -o pipefail
-          npm run db:deploy 2>&1 | tee qa-logs/migration.log
-      - name: Verify migration status
-        run: |
-          mkdir -p qa-logs
-          set -o pipefail
-          npm run db:status 2>&1 | tee qa-logs/migration-status.log
+        run: npm run db:generate
       - name: Workspace typecheck
-        run: |
-          mkdir -p qa-logs
-          set -o pipefail
-          npm run typecheck 2>&1 | tee qa-logs/typecheck.log
+        run: npm run typecheck
       - name: Workspace unit tests
-        run: |
-          mkdir -p qa-logs
-          set -o pipefail
-          npm test 2>&1 | tee qa-logs/tests.log
+        run: npm test
       - name: Workspace build
-        run: |
-          mkdir -p qa-logs
-          set -o pipefail
-          npm run build 2>&1 | tee qa-logs/build.log
+        run: npm run build
       - name: Storefront color contract
-        run: |
-          mkdir -p qa-logs
-          set -o pipefail
-          npm run lint:colors -- "$(git merge-base origin/master HEAD)" HEAD 2>&1 | tee qa-logs/colors.log
-      - name: Upload diagnostic logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: group-order-qa-logs
-          path: '**/qa-logs/*.log'
-          if-no-files-found: warn
+        run: npm run lint:colors -- "$(git merge-base origin/master HEAD)" HEAD
