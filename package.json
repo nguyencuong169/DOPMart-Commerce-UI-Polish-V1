@@ -17,10 +17,6 @@
     "db:setup": "npm run db:setup -w @dopmart/api",
     "db:validate": "npm run db:validate -w @dopmart/api",
     "db:generate": "npm run db:generate -w @dopmart/api",
-    "db:status": "npm run db:status -w @dopmart/api",
-    "db:migrate": "npm run db:migrate -w @dopmart/api",
-    "db:deploy": "npm run db:deploy -w @dopmart/api",
-    "db:seed": "npm run db:seed -w @dopmart/api",
     "lint:colors": "node qa/storefront-color-tokens.mjs"
   },
   "devDependencies": {
