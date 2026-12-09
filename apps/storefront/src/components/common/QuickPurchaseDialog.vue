@@ -68,7 +68,7 @@ async function purchase(buy=false){
             <h2 :id="titleId">{{product.name}}</h2>
             <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>
             <p v-if="product.desc" class="commerce219-quick-description">{{product.desc}}</p>
-            <p v-if="product.inventory" class="commerce219-stock">{{plan.limit?'Còn '+product.inventory.quantity+' sản phẩm':'Sản phẩm đã hết hàng'}}</p>
+            <p v-if="product.inventory" class="commerce219-stock">{{plan.limit?'Còn '+(product.inventory.availableQuantity??product.inventory.quantity)+' sản phẩm':'Sản phẩm đã hết hàng'}}</p>
             <p v-if="plan.inCart" class="commerce219-in-cart"><CheckCircle2 :size="16" aria-hidden="true"/> Đã có {{plan.inCart}} trong giỏ</p>
             <div v-if="plan.maxAdd" class="commerce219-quantity">
               <span>Số lượng thêm</span>
