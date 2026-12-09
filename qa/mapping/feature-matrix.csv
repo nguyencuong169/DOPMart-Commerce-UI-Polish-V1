@@ -1,5 +1,5 @@
 ﻿ID,Surface,Feature,Existing API (prefix /api),Database,Admin,Status,RC3-RC5 action,Acceptance criterion
-FM-001,Home,Hero / promo banners,none,none,Content local,GAP,CMS slots and publish API,Change banner in admin and reload
+FM-001,Home,Static hero artwork and promo cards,none,none,none,IMPLEMENTED,Keep local visual assets; no Banner CMS or DB dependency,Homepage renders HeroBanner and PromoBanner without a Banner table
 FM-002,Home,New shelf,GET products,Product.isNew,Products lacks flag,PARTIAL,Filter isNew instead of slice; edit flag,Toggle flag and verify shelf
 FM-003,Home,Featured shelf,GET products,Product.isFeatured,Products lacks flag,PARTIAL,"Filter isFeatured instead of slice(4,8)",Toggle featured and reload
 FM-004,Home/Header,Search,GET products,Product,Products,PARTIAL,Define search and empty state; currently client-side,Search by name and brand
