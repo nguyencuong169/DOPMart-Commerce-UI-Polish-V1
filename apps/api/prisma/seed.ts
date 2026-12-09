@@ -93,7 +93,6 @@ async function seed() {
               productId: p.id,
               delta: qty,
               reason: "Tồn kho ban đầu từ seed dữ liệu kiểm thử",
-              staffId: "SYSTEM",
             },
           });
         }
@@ -184,7 +183,7 @@ async function seed() {
           });
           if (changed.count !== 1) throw new Error(`Seed inventory changed for ${item.productId}`);
           if (delivered) await tx.stockMovement.create({
-            data: { productId: item.productId, delta: -item.quantity, reason: `ORDER_DELIVERED:${createdOrder.id}`, staffId: 'SYSTEM' },
+            data: { productId: item.productId, delta: -item.quantity, reason: `ORDER_DELIVERED:${createdOrder.id}` },
           });
         }
       }
