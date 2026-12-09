@@ -64,7 +64,6 @@ export const useAdmin = defineStore("admin", () => {
       sugar: p.sugar,
       sodium: p.sodium,
       protein: p.protein,
-      artType: p.artType,
       badge: p.badge,
     })),
   ),
