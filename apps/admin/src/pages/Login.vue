@@ -719,42 +719,6 @@ function handleResetSubmit() {
 
 /* ================= BUTTONS ================= */
 
-/* ================= DEMO CREDENTIAL RECEIPT STRIP ================= */
-.demo-strip {
-  background: var(--surface-elev);
-  border: 1.5px dashed var(--line-amber);
-  border-radius: 9px;
-  padding: 11px 13px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.demo-strip-info {
-  min-width: 0;
-}
-
-.demo-strip-info b {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 800;
-  color: var(--amber);
-  margin-bottom: 2px;
-}
-
-.demo-strip-info span {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--text-sub);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* ================= MODAL / BOTTOM SHEET (FORGOT PASSWORD) ================= */
 .pos-modal-backdrop {
   position: fixed;
