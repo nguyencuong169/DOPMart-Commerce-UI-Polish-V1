@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {recommendations,resolveRecent,availableQuantity} from '../src/utils/recommendations';
-import {PRODUCTS} from '../src/data/mockData';
+import {PRODUCTS} from './fixtures/catalog';
 const p=(id:string)=>PRODUCTS.find(p=>p.id===id)!;
 describe('Smart Commerce recommendations',()=>{
   it('pairs noodles with available complementary categories and excludes cart items',()=>{
