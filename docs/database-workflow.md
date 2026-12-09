@@ -6,14 +6,7 @@ The repository has one canonical Prisma schema at `apps/api/prisma/schema.prisma
 
 Prerequisites: Node.js 22, npm and a running PostgreSQL 16 instance.
 
-Create the application role and database once, using pgAdmin Query Tool connected to the `postgres` database:
-
-```sql
-CREATE ROLE dopmart WITH LOGIN PASSWORD 'replace-with-a-local-password';
-CREATE DATABASE dopmart OWNER dopmart;
-```
-
-If the role or database already exists, inspect it rather than running the statements again. Configure `apps/api/.env` with a matching `DATABASE_URL` and `JWT_SECRET` (at least 32 characters), plus `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Configure both Vite apps with `VITE_API_BASE_URL=http://localhost:3000/api`.
+Configure `apps/api/.env` with `DATABASE_URL`, `PG_ADMIN_USER=postgres`, optional `PG_ADMIN_PASSWORD` (leave blank to enter it interactively), `JWT_SECRET` (at least 32 characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The setup script uses the PostgreSQL administrator connection to create the application role and database when missing. Configure both Vite apps with `VITE_API_BASE_URL=http://localhost:3000/api`.
 
 From the repository root:
 
@@ -22,7 +15,7 @@ npm ci
 npm run db:setup
 ```
 
-`db:setup` validates the schema → applies committed migrations → generates Prisma Client → inserts the 7 canonical categories → creates any missing starter accounts (3 staff + 3 customers). It is safe to rerun: existing categories and accounts are not overwritten. New passwords are written to the ignored root file `TEST_LOGIN_ACCOUNTS.generated.md`; the tracked `apps/TEST_LOGIN_ACCOUNTS.md` contains identities only. No products, stock, promotions, orders or QA fixtures are fabricated.
+`db:setup` is the single bootstrap command: it connects to PostgreSQL, creates the application role/database if missing, validates schema → applies committed migrations → generates Prisma Client → inserts the 7 canonical categories → creates any missing starter accounts (3 staff + 3 customers). Existing database content and existing role passwords are preserved. It is safe to rerun: existing categories and accounts are not overwritten. New passwords are written to the ignored root file `TEST_LOGIN_ACCOUNTS.generated.md`; the tracked `apps/TEST_LOGIN_ACCOUNTS.md` contains identities only. No products, stock, promotions, orders or QA fixtures are fabricated.
 
 Start the applications in separate terminals with `npm run dev:api`, `npm run dev:admin` and `npm run dev:storefront`. To start all three together, use `npm run dev:all`.
 
