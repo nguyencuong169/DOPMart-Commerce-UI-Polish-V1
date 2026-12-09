@@ -86,7 +86,6 @@ watch(
 const fieldErrors = ref<DeliveryErrors>({});
 const voucher = ref(checkoutDraft.voucher ?? checkoutState.coupon?.code ?? "");
 const appliedCode = ref(checkoutState.coupon?.code || "");
-const couponBelowMinimum = computed(() => false);
 const voucherDirty = computed(
   () => normalizeVoucher(voucher.value) !== appliedCode.value,
 );
@@ -129,7 +128,6 @@ const canOrder = computed(
   () =>
     retryAllowed.value &&
     !voucherDirty.value &&
-    !couponBelowMinimum.value &&
     !quoteFailure.value &&
     selected.value.length > 0 &&
     !reviewRequired.value &&
@@ -598,9 +596,8 @@ async function submit() {
               <span
                 v-if="
                   !voucherDirty &&
-                  !couponBelowMinimum &&
                   appliedCode &&
-                  (customer.remote ? serverQuote : checkoutState.coupon)
+                  serverQuote
                 "
                 >Đã áp dụng {{ appliedCode }}</span
               ><span
@@ -616,10 +613,6 @@ async function submit() {
                 Xóa mã
               </button>
             </div>
-            <p v-if="couponBelowMinimum" class="checkout25-error" role="alert">
-              Đơn hàng chưa đủ 199.000đ để dùng FREESHIP. Hãy xóa mã hoặc điều
-              chỉnh giỏ hàng.
-            </p>
             <p v-if="quoteFailure" class="checkout25-error" role="alert">
               {{ quoteFailure }}
             </p>
