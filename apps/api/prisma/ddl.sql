@@ -275,3 +275,15 @@ CREATE INDEX "GroupOrder_ownerId_createdAt_idx" ON "GroupOrder"("ownerId", "crea
 CREATE INDEX "GroupOrder_status_expiresAt_idx" ON "GroupOrder"("status", "expiresAt");
 CREATE INDEX "GroupOrderMember_customerId_joinedAt_idx" ON "GroupOrderMember"("customerId", "joinedAt");
 CREATE INDEX "GroupOrderItem_groupId_productId_idx" ON "GroupOrderItem"("groupId", "productId");
+
+
+-- DOP Community Board MVP
+CREATE TABLE "CommunityPost" ("id" TEXT PRIMARY KEY,"authorId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE RESTRICT,"category" TEXT NOT NULL,"title" TEXT NOT NULL,"body" TEXT NOT NULL,"status" TEXT NOT NULL DEFAULT 'ACTIVE',"expiresAt" TIMESTAMP(3) NOT NULL,"closedAt" TIMESTAMP(3),"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"updatedAt" TIMESTAMP(3) NOT NULL);
+CREATE TABLE "CommunityComment" ("id" TEXT PRIMARY KEY,"postId" TEXT NOT NULL REFERENCES "CommunityPost"("id") ON UPDATE CASCADE ON DELETE CASCADE,"authorId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE RESTRICT,"body" TEXT NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE "CommunityReaction" ("id" TEXT PRIMARY KEY,"postId" TEXT NOT NULL REFERENCES "CommunityPost"("id") ON UPDATE CASCADE ON DELETE CASCADE,"customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,"type" TEXT NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"updatedAt" TIMESTAMP(3) NOT NULL,CONSTRAINT "CommunityReaction_postId_customerId_key" UNIQUE ("postId","customerId"));
+CREATE TABLE "CommunitySavedPost" ("postId" TEXT NOT NULL REFERENCES "CommunityPost"("id") ON UPDATE CASCADE ON DELETE CASCADE,"customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY ("postId","customerId"));
+CREATE INDEX "CommunityPost_status_expiresAt_createdAt_idx" ON "CommunityPost"("status","expiresAt","createdAt");
+CREATE INDEX "CommunityPost_authorId_createdAt_idx" ON "CommunityPost"("authorId","createdAt");
+CREATE INDEX "CommunityPost_category_status_createdAt_idx" ON "CommunityPost"("category","status","createdAt");
+CREATE INDEX "CommunityComment_postId_createdAt_idx" ON "CommunityComment"("postId","createdAt");
+CREATE INDEX "CommunitySavedPost_customerId_createdAt_idx" ON "CommunitySavedPost"("customerId","createdAt");
