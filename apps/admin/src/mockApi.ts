@@ -24,7 +24,6 @@ interface MockProduct {
   sugar: string;
   sodium: string;
   protein: string;
-  artType: string;
   badge: string;
   desc: string;
   imagePath?: string | null;
@@ -211,7 +210,6 @@ function createInitialDb(): MockDb {
       sugar: p.sugar ?? '',
       sodium: p.sodium ?? '',
       protein: p.protein ?? '',
-      artType: p.artType ?? '',
       badge: p.badge ?? '',
       desc: p.desc ?? '',
       imagePath: null,
