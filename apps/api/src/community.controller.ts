@@ -1,12 +1,15 @@
-import { BadRequestException, Body, Controller, Delete, Get, Headers, NotFoundException, Param, Post, Query, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Headers, NotFoundException, Param, Post, Query, UnauthorizedException, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
 import { digest } from "./security";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { ProductImageStorage } from "./product-image-storage";
 
 const categories = ["LOST_FOUND", "SHARE", "PASS_EXCHANGE", "MESSAGE", "OTHER"];
 const reactionTypes = ["LIKE", "LOVE", "HAHA", "WOW", "CARE"];
 
 @Controller("community")
 export class CommunityController {
+  private imageStorage = new ProductImageStorage(process.env.COMMUNITY_IMAGES_ROOT || 'uploads/community', 'uploads/community/');
   constructor(private db: PrismaService) {}
   private async customer(header?: string) {
     if (!header?.startsWith("Bearer ")) throw new UnauthorizedException();
@@ -30,7 +33,7 @@ export class CommunityController {
     const now = new Date();
     return this.db.communityPost.findMany({
       where: { status: "ACTIVE", expiresAt: { gt: now }, ...(category ? { category } : {}) },
-      include: { author: { select: { id: true, name: true } }, _count: { select: { comments: true, reactions: true } } },
+      include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: 'asc' } }, _count: { select: { comments: true, reactions: true } } },
       orderBy: sort === "expiring" ? { expiresAt: "asc" } : { createdAt: "desc" },
       take: 20, ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
     });
@@ -49,14 +52,15 @@ export class CommunityController {
   @Get("posts/:id")
   async detail(@Headers("authorization") h: string, @Param("id") id: string) {
     const customerId = await this.customer(h), post = await this.post(id);
-    const [author, comments, reaction, saved, counts] = await Promise.all([
+    const [author, comments, reaction, saved, counts, images] = await Promise.all([
       this.db.customer.findUnique({ where: { id: post.authorId }, select: { id: true, name: true } }),
       this.db.communityComment.findMany({ where: { postId: id }, include: { author: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" }, take: 100 }),
       this.db.communityReaction.findUnique({ where: { postId_customerId: { postId: id, customerId } } }),
       this.db.communitySavedPost.findUnique({ where: { postId_customerId: { postId: id, customerId } } }),
       this.db.communityReaction.groupBy({ by: ["type"], where: { postId: id }, _count: { _all: true } }),
+      this.db.communityPostImage.findMany({ where: { postId: id }, orderBy: { sortOrder: "asc" } }),
     ]);
-    return { ...post, author, comments, myReaction: reaction?.type ?? null, saved: !!saved, isOwner: post.authorId === customerId, reactions: counts };
+    return { ...post, author, comments, images, myReaction: reaction?.type ?? null, saved: !!saved, isOwner: post.authorId === customerId, reactions: counts };
   }
   @Post("posts")
   async create(@Headers("authorization") h: string, @Body() b: any) {
@@ -66,7 +70,25 @@ export class CommunityController {
     if (![1, 3, 7, 14, 30].includes(days)) throw new BadRequestException("Invalid expiry");
     return this.db.communityPost.create({ data: { authorId, category: b.category, title: b.title.trim(), body: b.body.trim(), expiresAt: new Date(Date.now() + days * 86400000) } });
   }
-  @Post("posts/:id/close")
+
+  @Post("posts/:id/images")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 5 * 1024 * 1024 } }))
+  async uploadImage(@Headers("authorization") h: string, @Param("id") id: string, @UploadedFile() file?: { buffer: Buffer }) {
+    const customerId = await this.customer(h), post = await this.post(id);
+    if (post.authorId !== customerId) throw new UnauthorizedException();
+    if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
+    if (!file?.buffer) throw new BadRequestException("Image file is required");
+    const count = await this.db.communityPostImage.count({ where: { postId: id } });
+    if (count >= 4) throw new BadRequestException("A post can contain at most 4 images");
+    const imagePath = await this.imageStorage.save(id, file.buffer);
+    try {
+      return await this.db.communityPostImage.create({ data: { postId: id, imagePath, sortOrder: count } });
+    } catch (error) {
+      await this.imageStorage.remove(imagePath).catch(() => {});
+      throw error;
+    }
+  }
+\n  @Post("posts/:id/close")
   async close(@Headers("authorization") h: string, @Param("id") id: string) {
     const authorId = await this.customer(h), post = await this.post(id);
     if (post.authorId !== authorId) throw new UnauthorizedException();
