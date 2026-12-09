@@ -11,14 +11,14 @@ npm ci
 docker compose up -d db
 # Configure apps/api/.env with DATABASE_URL and application secrets.
 npm run db:validate
-npm run db:generate
 npm run db:migrate
+npm run db:generate
 npm run db:status
 npm run typecheck
 npm run test
 ```
 
-When schema changes are needed, edit `schema.prisma`, run `db:validate`, then `db:migrate`. Review the generated migration SQL before committing it. Commit the schema, migration SQL and dependent application code together.
+When schema changes are needed, edit `schema.prisma`, run `db:validate`, then `db:migrate`. Review the generated migration SQL before committing it. Prisma Migrate may generate the client automatically; run `db:generate` explicitly so the workflow remains clear and repeatable. Commit the schema, migration SQL and dependent application code together.
 
 ## QA / deployment
 
