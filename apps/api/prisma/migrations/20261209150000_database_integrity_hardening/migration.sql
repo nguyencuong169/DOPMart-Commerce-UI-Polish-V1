@@ -70,10 +70,21 @@ ALTER TABLE "StockReceipt"
   ADD CONSTRAINT "StockReceipt_createdBy_fkey"
   FOREIGN KEY ("createdBy") REFERENCES "Staff"("id")
   ON DELETE RESTRICT ON UPDATE CASCADE;
+-- System-generated movements may have no human staff actor.
+ALTER TABLE "StockMovement" ALTER COLUMN "staffId" DROP NOT NULL;
+UPDATE "StockMovement" movement
+SET "staffId" = NULL
+WHERE "staffId" IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM "Staff" staff WHERE staff."id" = movement."staffId");
 ALTER TABLE "StockMovement"
   ADD CONSTRAINT "StockMovement_staffId_fkey"
   FOREIGN KEY ("staffId") REFERENCES "Staff"("id")
-  ON DELETE RESTRICT ON UPDATE CASCADE;
+  ON DELETE SET NULL ON UPDATE CASCADE;
+
+UPDATE "AuditLog" audit
+SET "staffId" = NULL
+WHERE "staffId" IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM "Staff" staff WHERE staff."id" = audit."staffId");
 ALTER TABLE "AuditLog"
   ADD CONSTRAINT "AuditLog_staffId_fkey"
   FOREIGN KEY ("staffId") REFERENCES "Staff"("id")
