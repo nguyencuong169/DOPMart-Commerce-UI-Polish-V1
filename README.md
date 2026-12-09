@@ -2,7 +2,7 @@
 
 ## Runtime architecture
 
-Admin and Storefront use the real API. There is no runtime mock mode, mock API adapter, mock catalog, demo login, or sample login account. Product images are stored as files on the API host; the database stores only the relative `Product.imagePath`. Combo artwork is composed from current component-product images. No generated SVG, Base64, stock-image or placeholder fallback is used.
+Admin and Storefront use the real API. There is no runtime mock mode, mock API adapter, mock catalog, or demo-login shortcut. Demo accounts are inserted only by the explicit database DML bootstrap. Product images are stored as files on the API host; the database stores only the relative `Product.imagePath`. Combo artwork is composed from current component-product images. No generated SVG, Base64, stock-image or placeholder fallback is used.
 
 ## Local development on Windows
 
