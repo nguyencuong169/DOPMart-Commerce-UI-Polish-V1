@@ -56,5 +56,5 @@ export function rankProducts(products:readonly Product[],query:string,categories
     if(product.category==='combo'&&!tokens.includes('combo'))score-=5;
     hits.push({product,score,approximate});
   }
-  return hits.sort((a,b)=>Number(a.approximate)-Number(b.approximate)||b.score-a.score||Number((b.product.inventory?.availableQuantity??b.product.inventory?.quantity)!==0)-Number((a.product.inventory?.availableQuantity??a.product.inventory?.quantity)!==0)||Number(b.product.isFeatured)-Number(a.product.isFeatured)||a.product.name.localeCompare(b.product.name,'vi'));
+  return hits.sort((a,b)=>Number(a.approximate)-Number(b.approximate)||b.score-a.score||Number((b.product.inventory?.availableQuantity??b.product.inventory?.quantity??0)>0)-Number((a.product.inventory?.availableQuantity??a.product.inventory?.quantity??0)>0)||Number(b.product.isFeatured)-Number(a.product.isFeatured)||a.product.name.localeCompare(b.product.name,'vi'));
 }
