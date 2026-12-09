@@ -18,7 +18,8 @@ async function load(){
       if(status.value!=="ALL")params.set("status",status.value);
       if(sort.value!=="recent")params.set("sort",sort.value);
     }
-    const rows=await request<any[]>(endpoint+(params.size?"?"+params.toString():""));
+    const query=params.toString();
+    const rows=await request<any[]>(endpoint+(query?"?"+query:""));
     let normalized:Post[]=scope.value==="saved"?rows.map(row=>row.post).filter(Boolean):rows;
     if(scope.value!=="all"){
       if(category.value)normalized=normalized.filter(post=>post.category===category.value);
