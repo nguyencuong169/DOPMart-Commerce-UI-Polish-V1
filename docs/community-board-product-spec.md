@@ -1,6 +1,6 @@
 # DOP Community Board — Product & Technical Specification
 
-Status: Draft for Product Owner approval  
+Status: Implementation baseline; the confirmed decisions in `docs/community-board-po-decisions.md` override conflicting proposals below.  
 Target: Storefront + API + PostgreSQL/Prisma  
 Feature key: COMMUNITY_BOARD  
 Proposed route: `/community`  
@@ -26,15 +26,13 @@ Product principles:
 
 ## 2. Audience and access decision
 
-The current repository has a `Customer` / `CustomerSession` authentication model but no employee directory, company SSO or verified-employee flag. Do not assume every registered customer is a colleague.
+Confirmed Product Owner decision: **any registered DOP MART Customer with a valid signed-in session may use the Community Board**.
 
-Recommended production policy: only authenticated and company-verified colleagues can create, comment, react or save. Feed visibility should also be restricted to that audience if the board is genuinely internal.
-
-Open PO decision before production enforcement:
-- A. Internal colleagues only (recommended): define how a company identity is verified (approved email domains, employee roster, SSO or admin approval).
-- B. Any authenticated DOP account: simpler, but this is not an internal company board.
-
-Until the policy is confirmed, implementation must not silently claim employee-only security. API access should be designed around a replaceable `CommunityAccessPolicy` guard/service.
+- Anonymous visitors and customers without a valid session cannot access community pages or APIs.
+- Reuse the existing `Customer` and `CustomerSession` Bearer-token authentication. Do not require employee verification, company email validation, HR directory or SSO.
+- Author identity is always visible; anonymous or pseudonymous posts are not allowed.
+- Every community API endpoint, including image reads, must validate the active CustomerSession server-side. Frontend route guards are supplementary only.
+- Ownership and interaction identity are derived exclusively from the authenticated Customer.
 
 ## 3. Information architecture
 
@@ -279,23 +277,23 @@ Accessibility:
 
 ## 11. MVP acceptance criteria
 
-1. Authenticated eligible colleague can create a post with category, title, body and optional images.
+1. An authenticated registered DOP MART Customer can create a post with category, title, body and optional images.
 2. Post is visible in feed immediately after successful persistence.
 3. Feed supports category filtering and recent-first ordering.
 4. “Mới đăng” is derived from creation time; “Đang hiệu lực” derives from status and expiry.
 5. Author can set expiry within allowed range.
 6. Expired posts are not actionable even before background worker runs.
-7. Background expiry marks posts EXPIRED and owner sees them in My Posts.
+7. Lazy server-side expiry enforcement marks stale ACTIVE posts EXPIRED before feed, Mine, Saved and detail interactions; a scheduled expiry worker remains future operational work.
 8. Owner can close an active post; public card/detail shows “Không còn khả dụng”.
 9. Other eligible colleagues can react, change/remove their reaction, save and comment on active posts.
 10. Duplicate reactions are prevented by database constraint.
 11. Closed/expired/hidden posts reject new comments and reactions server-side.
-12. Owner can view own Active/Expired/Closed posts.
-13. User can report a post; staff can review and hide it.
-14. Unauthorized users cannot mutate posts or access internal feed if internal-only policy is selected.
+12. Owner can view own Active/Expired/Closed/Hidden posts; hidden posts are excluded from public and saved feeds.
+13. Reporting and staff moderation are Phase 2; the current MVP supports the HIDDEN visibility rule but does not yet include a report queue or moderator UI.
+14. Anonymous users and invalid/expired CustomerSessions cannot access community APIs or image assets.
 15. User-generated text is escaped; invalid/oversized images are rejected.
 16. Mobile layout works at 360px, 375px and 390px; no horizontal overflow.
-17. API tests cover ownership, expiry boundary, status transitions, rate limits and concurrent reactions.
+17. Source-level contract checks are present; real API integration and two-customer browser E2E tests remain a release gate.
 18. Prisma schema and canonical `apps/api/prisma/ddl.sql` stay synchronized. The current `db-setup.ts` drops/recreates the public schema, so never run it against production or an existing shared database.
 
 ## 12. Delivery backlog
