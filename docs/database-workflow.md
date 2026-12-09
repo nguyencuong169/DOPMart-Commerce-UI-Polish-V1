@@ -9,14 +9,11 @@ Prerequisites: Node.js 22, npm, Docker Compose and a disposable/local PostgreSQL
 ```bash
 npm ci
 docker compose up -d db
-# Configure apps/api/.env with DATABASE_URL and application secrets.
-npm run db:validate
-npm run db:migrate
-npm run db:generate
-npm run db:status
-npm run typecheck
-npm run test
-```
+# Configure apps/api/.env with DATABASE_URL and JWT_SECRET (>= 32 chars).
+npm run db:setup
+``` 
+
+`db:setup` is the one-command bootstrap: validate schema → apply committed migrations → generate Prisma Client → create any missing starter accounts (3 staff + 3 customers). It is safe to rerun: existing accounts are not overwritten. Newly generated passwords are written to `TEST_LOGIN_ACCOUNTS.md` at the repository root; keep it private and never commit it. The command does not run the QA fixture seed or reset existing data.
 
 When schema changes are needed, edit `schema.prisma`, run `db:validate`, then `db:migrate`. Review the generated migration SQL before committing it. Prisma Migrate may generate the client automatically; run `db:generate` explicitly so the workflow remains clear and repeatable. Commit the schema, migration SQL and dependent application code together.
 
