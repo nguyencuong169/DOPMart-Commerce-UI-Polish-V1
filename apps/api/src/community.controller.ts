@@ -66,16 +66,48 @@ export class CommunityController {
     return rows;
   }
   @Get("mine")
-  async mine(@Headers("authorization") h?: string) {
+  async mine(
+    @Headers("authorization") h?: string,
+    @Query("category") category?: string,
+    @Query("status") status = "ALL",
+    @Query("sort") sort = "recent",
+    @Query("cursor") cursor?: string,
+  ) {
     const customerId = await this.customer(h), now = new Date();
+    if (category && !categories.includes(category)) throw new BadRequestException("Invalid category");
+    if (!["ALL", "ACTIVE", "CLOSED", "EXPIRED", "HIDDEN"].includes(status)) throw new BadRequestException("Invalid status");
+    if (!["recent", "expiring"].includes(sort)) throw new BadRequestException("Invalid sort");
     await this.db.communityPost.updateMany({ where: { authorId: customerId, status: "ACTIVE", expiresAt: { lte: now } }, data: { status: "EXPIRED" } });
-    return this.db.communityPost.findMany({ where: { authorId: customerId }, include: { author: { select: { id: true, name: true } }, images: { select: { id: true, sortOrder: true, createdAt: true }, orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } }, orderBy: { createdAt: "desc" }, take: 100 });
+    const statuses = status === "ALL" ? ["ACTIVE", "CLOSED", "EXPIRED", "HIDDEN"] : [status];
+    return this.db.communityPost.findMany({
+      where: { authorId: customerId, status: { in: statuses }, ...(status === "ACTIVE" ? { expiresAt: { gt: now } } : {}), ...(category ? { category } : {}) },
+      include: { author: { select: { id: true, name: true } }, images: { select: { id: true, sortOrder: true, createdAt: true }, orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } },
+      orderBy: sort === "expiring" ? [{ status: "asc" }, { expiresAt: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }],
+      take: 20,
+      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+    });
   }
   @Get("saved")
-  async saved(@Headers("authorization") h?: string) {
+  async saved(
+    @Headers("authorization") h?: string,
+    @Query("category") category?: string,
+    @Query("status") status = "ALL",
+    @Query("sort") sort = "recent",
+    @Query("cursor") cursor?: string,
+  ) {
     const customerId = await this.customer(h), now = new Date();
+    if (category && !categories.includes(category)) throw new BadRequestException("Invalid category");
+    if (!["ALL", "ACTIVE", "CLOSED", "EXPIRED"].includes(status)) throw new BadRequestException("Invalid status");
+    if (!["recent", "expiring"].includes(sort)) throw new BadRequestException("Invalid sort");
     await this.db.communityPost.updateMany({ where: { status: "ACTIVE", expiresAt: { lte: now } }, data: { status: "EXPIRED" } });
-    return this.db.communitySavedPost.findMany({ where: { customerId, post: { status: { not: "HIDDEN" } } }, include: { post: { include: { author: { select: { id: true, name: true } }, images: { select: { id: true, sortOrder: true, createdAt: true }, orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } } } }, orderBy: { createdAt: "desc" } });
+    const statuses = status === "ALL" ? ["ACTIVE", "CLOSED", "EXPIRED"] : [status];
+    return this.db.communitySavedPost.findMany({
+      where: { customerId, post: { status: { in: statuses }, ...(status === "ACTIVE" ? { expiresAt: { gt: now } } : {}), ...(category ? { category } : {}) } },
+      include: { post: { include: { author: { select: { id: true, name: true } }, images: { select: { id: true, sortOrder: true, createdAt: true }, orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } } } },
+      orderBy: sort === "expiring" ? [{ post: { status: "asc" } }, { post: { expiresAt: "asc" } }, { post: { id: "asc" } }] : [{ post: { createdAt: "desc" } }, { post: { id: "desc" } }],
+      take: 20,
+      ...(cursor ? { skip: 1, cursor: { postId_customerId: { postId: cursor, customerId } } } : {}),
+    });
   }
   @Get("posts/:id")
   async detail(@Headers("authorization") h: string, @Param("id") id: string) {
