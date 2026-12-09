@@ -1,6 +1,17 @@
 -- Integrity hardening after the initial test schema review.
 -- Corrective constraints are additive; previously applied migrations remain immutable.
 
+-- Repair products with still-open orders that had no Inventory row when
+-- the reservation migration ran. With no historical on-hand record, reserve
+-- exactly the outstanding demand so available stock is conservatively zero.
+INSERT INTO "Inventory" ("productId", "quantity", "reservedQuantity", "updatedAt")
+SELECT oi."productId", SUM(oi."quantity")::INTEGER, SUM(oi."quantity")::INTEGER, CURRENT_TIMESTAMP
+FROM "OrderItem" oi
+JOIN "Order" o ON o."id" = oi."orderId"
+WHERE o."status" IN ('pending', 'confirmed', 'shipping')
+  AND NOT EXISTS (SELECT 1 FROM "Inventory" i WHERE i."productId" = oi."productId")
+GROUP BY oi."productId";
+
 -- quantity is physical on-hand stock; reservedQuantity is a subset held for open orders.
 ALTER TABLE "Inventory"
   ADD CONSTRAINT "Inventory_quantity_nonnegative_check" CHECK ("quantity" >= 0),
