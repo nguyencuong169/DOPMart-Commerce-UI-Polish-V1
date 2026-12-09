@@ -14,6 +14,5 @@ export function createRemoteCatalog(baseUrl: string): CatalogService {
   };
 }
 
-const baseUrl = import.meta.env.VITE_API_BASE_URL;
-if (!baseUrl?.trim()) throw new Error('VITE_API_BASE_URL is required');
+const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
 export const catalogService = createRemoteCatalog(baseUrl);
