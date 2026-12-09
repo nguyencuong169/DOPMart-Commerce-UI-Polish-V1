@@ -20,6 +20,8 @@ test('community feed and owner/saved views validate filters and paginate determi
   assert.match(page, /params\.set\("status",\s*status\.value\)/);
   assert.match(page, /cursor\.value=normalized\.at\(-1\)/);
   assert.match(page, /Tải thêm tin/);
+  assert.match(page, /sequence!==loadSequence/);
+  assert.match(page, /value!=='mine'&&status\.value==='HIDDEN'/);
 });
 
 test('community mutations enforce read-only states and ownership on the server', async () => {
@@ -52,6 +54,8 @@ test('community detail keeps unavailable posts read-only and exposes ownership a
   assert.match(page, /item\.isMine \|\| post\.isOwner/);
   assert.match(page, /Chia sẻ liên kết/);
   assert.match(page, /Bài đăng đã đóng hoặc hết hạn/);
+  assert.match(page, /watch\(\(\)=>route\.params\.id/);
+  assert.match(page, /const sequence=\+\+loadSequence/);
   assert.match(page, /Đã ẩn bởi quản trị viên/);
 });
 
