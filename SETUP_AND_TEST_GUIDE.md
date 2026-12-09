@@ -17,18 +17,7 @@ Get-Service *postgres*
 Test-NetConnection localhost -Port 5432
 ```
 
-## 2. Tạo database
-
-Trong pgAdmin, kết nối database `postgres`, mở Query Tool và chạy một lần:
-
-```sql
-CREATE ROLE dopmart WITH LOGIN PASSWORD 'replace-with-a-local-password';
-CREATE DATABASE dopmart OWNER dopmart;
-```
-
-Nếu role/database đã tồn tại, kiểm tra trước thay vì tạo lại.
-
-## 3. Cấu hình môi trường
+## 2. Cấu hình môi trường
 
 Tạo `apps/api/.env`:
 
@@ -66,7 +55,7 @@ npm run db:setup
 
 Lệnh này không tạo sản phẩm, tồn kho, đơn hàng, khuyến mãi hoặc dữ liệu QA. Không chạy `npm run db:seed` trên database dùng thật; lệnh đó chỉ dành cho database QA disposable có `QA_DISPOSABLE_DB=yes`.
 
-## 5. Chạy ứng dụng
+## 4. Chạy ứng dụng
 
 Mở ba terminal tại thư mục gốc:
 
@@ -86,7 +75,7 @@ npm run dev:all
 - Admin: http://localhost:5174
 - Storefront: http://localhost:5173
 
-## 6. Các lệnh npm được hỗ trợ
+## 5. Các lệnh npm được hỗ trợ
 
 | Lệnh | Mục đích |
 | --- | --- |
@@ -103,7 +92,7 @@ npm run dev:all
 | `npm run db:seed` | Seed dữ liệu QA; chỉ database disposable |
 | `npm run check` | Validate, typecheck, test và build toàn workspace |
 
-## 7. Lưu ý an toàn
+## 6. Lưu ý an toàn
 
 - Không chạy `db:migrate` trên production.
 - Không chạy `db:seed` trên database có dữ liệu thật.
