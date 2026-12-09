@@ -94,8 +94,6 @@ async function submit() {
     }
     return;
   }
-  password.value = "";
-  finishLogin();
 }
 function changeMode() {
   isReg.value = !isReg.value;
