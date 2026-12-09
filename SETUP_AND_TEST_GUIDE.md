@@ -113,16 +113,18 @@ npx prisma db execute --stdin -- <<< "SELECT 1;"
 
 ---
 
-## 6. Seed dữ liệu mẫu (đầy đủ test case)
+## 6. Seed dữ liệu QA (chỉ dùng database disposable)
 
-Chạy script seed tổng hợp đã bao gồm toàn bộ dữ liệu test:
+**Không chạy seed này trên production hoặc database có dữ liệu thật.** Script tạo catalog mẫu, khách hàng/đơn hàng kiểm thử và tồn kho phục vụ QA; không phải nguồn dữ liệu runtime của ứng dụng. Catalog seed nằm ở `apps/api/prisma/seedCatalog.ts`.
+
+Chạy script chỉ sau khi đã xác nhận DATABASE_URL trỏ tới database QA riêng:
 
 ```powershell
 npm run db:seed
 ```
 
 Seed này tạo:
-- **18 sản phẩm** (p1–p18) theo `apps/api/prisma/mockData.ts`
+- **18 sản phẩm** (p1–p18) theo `apps/api/prisma/seedCatalog.ts`
 - **7 danh mục** (drinks, snacks, noodles, candy, dry, combo, sale)
 - **18 inventory** với các trường hợp test:
   - LOW stock (< 10): 3 sản phẩm (p1=1, p5=4, p7=7)
@@ -151,28 +153,15 @@ npx tsx prisma/seed-home.ts
 
 ---
 
-## 7. Tài khoản đăng nhập
+## 7. Tài khoản quản trị
 
-Seed tổng hợp (Bước 6) đã tạo sẵn **7 staff** với mật khẩu `DemoPass123!`:
-
-| Vai trò | Email | Mật khẩu |
-|---------|-------|----------|
-| SUPER_ADMIN | super_admin@demo.invalid | DemoPass123! |
-| STORE_MANAGER | store_manager@demo.invalid | DemoPass123! |
-| PRODUCT_MANAGER | product_manager@demo.invalid | DemoPass123! |
-| WAREHOUSE_STAFF | warehouse_staff@demo.invalid | DemoPass123! |
-| SALES_STAFF | sales_staff@demo.invalid | DemoPass123! |
-| STAFF | staff@demo.invalid | DemoPass123! |
-
-Nếu cần tạo thêm SUPER_ADMIN riêng (đọc `ADMIN_EMAIL`/`ADMIN_PASSWORD` từ `.env`):
+Ứng dụng không có tài khoản demo hoặc mật khẩu mặc định. Tạo tài khoản quản trị từ `ADMIN_EMAIL` và `ADMIN_PASSWORD` đã cấu hình trong `apps/api/.env`:
 
 ```powershell
 npm run admin:create
 ```
 
-Tài khoản mặc định sau khi chạy:
-- Email: `admin@dopmart.local`
-- Mật khẩu: `DopmartAdmin123!`
+Không commit hoặc chia sẻ thông tin đăng nhập. Dùng thông tin riêng đã cấu hình trong môi trường.
 - Vai trò: `SUPER_ADMIN`
 
 ---
@@ -283,7 +272,6 @@ Truy cập: `http://localhost:5174`
 Tạo file `.env` tại `apps/storefront/.env`:
 
 ```env
-VITE_API_MODE=remote
 VITE_API_BASE_URL=http://localhost:3000/api
 ```
 
@@ -353,7 +341,7 @@ ERROR: database "dopmart" already exists
 ```
 npm run typecheck -w @dopmart/storefront
 ```
-- Nếu lỗi type, kiểm tra các import từ `../data/mockData` đã được thay bằng store/API chưa.
+- Nếu lỗi type, kiểm tra mọi màn hình chỉ lấy catalog và dữ liệu nghiệp vụ từ API; dữ liệu fixture chỉ nằm trong thư mục tests.
 - Đảm bảo `CartItem` type có trường `product?: Product` nếu enrichment từ API.
 
 ---
