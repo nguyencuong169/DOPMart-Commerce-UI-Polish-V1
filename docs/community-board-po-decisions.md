@@ -27,6 +27,6 @@ For MVP, interpret this as registered users who are currently authenticated:
 
 ## Still open for Product Owner decision
 
-- Whether affectionate messages may be anonymous/pseudonymous. Recommended MVP: author identity visible.
-- Whether closed posts remain readable to all authenticated users with an “Không còn khả dụng” label, or become visible only to their author.
-- Whether image attachments are required at MVP launch.
+- Confirmed: anonymous/pseudonymous posts are not allowed. Always display the authenticated Customer author.
+- Confirmed: closed posts remain readable to authenticated users and display “Unavailable · Không còn khả dụng”. They are read-only: no new comments, reactions, saves or uploads. Users may copy/share the link.
+- Confirmed: allow up to 4 JPEG, PNG or WebP images per post, max 5 MB each. Validate file signatures server-side and store image files outside PostgreSQL; keep only metadata/path in the database.
