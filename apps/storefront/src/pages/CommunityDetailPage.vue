@@ -30,7 +30,7 @@ onMounted(load);
     <span class="community-tag">{{post.category}}</span><h1>{{post.title}}</h1>
     <p class="community-author">{{post.author?.name}} · {{new Date(post.createdAt).toLocaleString("vi-VN")}}</p>
     <p class="community-body">{{post.body}}</p>
-    <div v-if="post.images?.length" class="community-images"><img v-for="img in post.images" :key="img.id" :src="communityImageUrl(img.imagePath)" alt="Ảnh đính kèm"></div>
+    <div v-if="post.images?.length" class="community-images"><img v-for="img in post.images" :key="img.id" :src="communityImageUrl(img.id)" alt="Ảnh đính kèm"></div>
     <label v-if="post.isOwner && post.status==='ACTIVE' && (post.images?.length||0)<4" class="add-images">＋ Thêm ảnh ({{post.images?.length||0}}/4)<input type="file" accept="image/jpeg,image/png,image/webp" multiple @change="addImages"></label>
     <p :class="post.status==='ACTIVE'?'community-active':'community-state'">{{post.status==="ACTIVE"?"Đang hoạt động":post.status==="CLOSED"?"Unavailable · Không còn khả dụng · Đã đóng":post.status==="EXPIRED"?"Unavailable · Không còn khả dụng · Đã hết hạn":"Đã ẩn bởi quản trị viên"}}</p>
     <div class="community-actions">
