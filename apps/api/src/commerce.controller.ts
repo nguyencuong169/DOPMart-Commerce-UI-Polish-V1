@@ -377,6 +377,7 @@ export class CommerceController {
       unitPrice: number;
       sourceComboId?: string;
       unitCostAtSale?: number | null;
+      productNameAtSale?: string;
     }[] = [];
     for (const i of cart) {
       const id = managedComboId(i.productId);
@@ -448,13 +449,16 @@ export class CommerceController {
         throw new ConflictException("Insufficient stock");
     const costRows = await tx.product.findMany({
       where: { id: { in: [...deductions.keys()] } },
-      select: { id: true, costPrice: true, costKnown: true },
+      select: { id: true, name: true, costPrice: true, costKnown: true },
     });
     const costById = new Map(
       costRows.map((p) => [p.id, p.costKnown ? p.costPrice : null]),
     );
-    for (const line of lines)
+    const nameById = new Map(costRows.map((p) => [p.id, p.name]));
+    for (const line of lines) {
       line.unitCostAtSale = costById.get(line.productId) ?? null;
+      line.productNameAtSale = nameById.get(line.productId);
+    }
     return { cart, managed, lines, subtotal, deductions, snapshots };
   }
 
@@ -559,6 +563,7 @@ export class CommerceController {
       unitPrice: number;
       sourceComboId?: string;
       unitCostAtSale?: number | null;
+      productNameAtSale?: string;
     }[] = [];
     const snapshots: {
       comboId: string;
@@ -622,13 +627,16 @@ export class CommerceController {
         throw new ConflictException("Insufficient stock");
     const costRows = await tx.product.findMany({
       where: { id: { in: [...deductions.keys()] } },
-      select: { id: true, costPrice: true, costKnown: true },
+      select: { id: true, name: true, costPrice: true, costKnown: true },
     });
     const costById = new Map(
       costRows.map((p) => [p.id, p.costKnown ? p.costPrice : null]),
     );
-    for (const line of lines)
+    const nameById = new Map(costRows.map((p) => [p.id, p.name]));
+    for (const line of lines) {
       line.unitCostAtSale = costById.get(line.productId) ?? null;
+      line.productNameAtSale = nameById.get(line.productId);
+    }
     return { items, managed, lines, snapshots, subtotal, deductions };
   }
   private async expireGroup(id: string) {
