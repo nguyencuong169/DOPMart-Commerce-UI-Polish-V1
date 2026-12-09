@@ -97,5 +97,6 @@ console.log('4/4  Validating Prisma schema and generating Prisma Client...');
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 execFileSync(npx, ['prisma', 'validate'], { cwd: apiRoot, env: process.env, stdio: 'inherit', shell: process.platform === 'win32' });
 execFileSync(npx, ['prisma', 'generate'], { cwd: apiRoot, env: process.env, stdio: 'inherit', shell: process.platform === 'win32' });
+execFileSync(npx, ['tsx', 'prisma/db-smoke-check.ts'], { cwd: apiRoot, env: process.env, stdio: 'inherit', shell: process.platform === 'win32' });
 
-console.log('DOPMart database recreated from prisma/ddl.sql and initialized from prisma/dml.sql.');
+console.log('DOPMart database recreated, initialized and verified against all Prisma models.');
