@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {PRODUCTS} from '../src/data/mockData';
+import {PRODUCTS} from './fixtures/catalog';
 import {resolveComboComponents,resolveComboComposition} from '../src/utils/comboComponents';
 
 const sku=PRODUCTS.find(p=>p.category==='combo')!;
