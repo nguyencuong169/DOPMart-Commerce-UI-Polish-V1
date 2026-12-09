@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { normalizeOrderStatus, orderProgress, planRebuy, summarizeRebuy, matchesOrderStatus, orderStatusMessage } from '../src/utils/customerOrders';
-import { PRODUCTS } from '../src/data/mockData';
+import { PRODUCTS } from './fixtures/catalog';
 describe('customer order experience',()=>{
   it('normalizes server states and keeps confirmed visible',()=>{
     expect(normalizeOrderStatus('completed')).toEqual({key:'delivered',label:'Đã giao'});
