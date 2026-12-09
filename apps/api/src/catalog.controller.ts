@@ -3,7 +3,6 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { PrismaService } from './prisma.service';
 import { COMBO_PREFIX, comboIsVisible, comboProduct, managedComboId } from './combo-domain';
 import { findCombo, listComboProducts } from './combo-offers';
-import { withoutLegacyImageData } from './product-response';
 @ApiTags('Catalog')
 @Controller()
 export class CatalogController {
@@ -14,14 +13,14 @@ export class CatalogController {
    this.db.product.findMany({where:{active:true,category:{not:'combo'},NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true},orderBy:{id:'asc'}}),
    listComboProducts(this.db),
   ]);
-  return [...combos,...products.map(withoutLegacyImageData)];
+  return [...combos,...products];
  }
  @Get('products/:id') @ApiOperation({summary:'Get active product or combo'})
  async detail(@Param('id') id:string){
   const comboId=managedComboId(id);
   if(comboId!==null){const c=await findCombo(this.db,comboId);if(c&&comboIsVisible(c))return comboProduct(c);throw new NotFoundException('Combo not found');}
   const p=await this.db.product.findFirst({where:{id,active:true,category:{not:'combo'}},include:{inventory:true}});
-  if(!p)throw new NotFoundException('Product not found');return withoutLegacyImageData(p);
+  if(!p)throw new NotFoundException('Product not found');return p;
  }
  @Get('categories') async categories(){
   const rows=await this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});
