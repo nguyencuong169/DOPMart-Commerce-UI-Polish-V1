@@ -1,11 +1,8 @@
-import {Controller,Get,Put,Body,Param,Req,UseGuards,BadRequestException,Query} from '@nestjs/common';
+import {Controller,Get,UseGuards,BadRequestException,Query} from '@nestjs/common';
 import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
-const roles=['SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER'];
-function text(v:unknown,max:number){if(typeof v!=='string'||v.length>max)throw new BadRequestException('Invalid text');return v;}
 @Controller() export class ContentController {
  constructor(private db:PrismaService){}
- @Get('homepage') async home(){return {banners:await this.db.banner.findMany({where:{active:true},orderBy:{sortOrder:'asc'}})};}
  @Get('promotions') promotions(){const now=new Date();return this.db.promotion.findMany({where:{active:true,AND:[{OR:[{startsAt:null},{startsAt:{lte:now}}]},{OR:[{endsAt:null},{endsAt:{gt:now}}]}]}});}
 }
 @Controller('admin') @UseGuards(StaffGuard) export class ContentAdminController {
