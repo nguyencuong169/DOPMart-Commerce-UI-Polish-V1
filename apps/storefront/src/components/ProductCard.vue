@@ -21,7 +21,7 @@ const soldOut = computed(() => stockLimit(props.product)===0);
 const discount = computed(() => discountPercent(props.product.price, props.product.oldPrice));
 const inCart=computed(()=>commerce.cart.find(i=>i.id===props.product.id)?.qty??0);
 const atLimit=computed(()=>inCart.value>=stockLimit(props.product));
-const displayedStock=computed(()=>props.product.inventory?.quantity??null);
+const displayedStock=computed(()=>props.product.inventory?.quantity??0);
 const waiting=computed(()=>remote&&busy.value);
 const adding=ref(false);
 const {confirmed:showAdded,confirm,clear}=useTransientConfirmation();
@@ -55,12 +55,12 @@ onBeforeUnmount(()=>{alive=false;});
           <LoaderCircle v-if="wishing" class="commerce214-spinner" :size="19" aria-hidden="true"/><Heart v-else :size="19" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
         </button>
       </div>
-      <div v-if="soldOut && !loading" class="commerce-stock-ribbon"><strong>DOP Mart · Out of stock</strong><span>Nhắn DOP để yêu cầu nhập hàng</span></div>
+      <div v-if="soldOut && !loading" class="commerce-stock-ribbon"><strong>{{displayedStock>0?"Tạm hết hàng":"DOP Mart · Hết hàng"}}</strong><span>{{displayedStock>0?"Số lượng đang được giữ cho các đơn khác":"Nhắn DOP để yêu cầu nhập hàng"}}</span></div>
       <span v-if="!soldOut && (atLimit || inCart)" class="commerce218-card-status" :data-sold-out="soldOut" :data-in-cart="!soldOut&&!atLimit&&inCart>0">{{soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':inCart+' trong giỏ'}}</span>
     </div>
     <div class="commerce-card-copy">
       <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ product.name }}</RouterLink>
-      <span v-if="displayedStock!==null" class="commerce-stock-quantity">{{displayedStock>0?`Tồn kho: ${displayedStock}`:"Hết hàng"}}</span>
+      <span class="commerce-stock-quantity">{{displayedStock>0?`Tồn kho: ${displayedStock}`:"Hết hàng"}}</span>
     </div>
     <div class="product-bottom">
       <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>
