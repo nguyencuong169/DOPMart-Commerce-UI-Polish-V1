@@ -43,7 +43,8 @@ function findPsql() {
 }
 const psql = findPsql();
 const adminUser = process.env.PG_ADMIN_USER || 'postgres';
-// Force UTF-8 for every psql process. Windows locales may otherwise default libpq to SJIS/CP932.\nconst adminEnv = { ...process.env, PGCLIENTENCODING: 'UTF8' };
+// Force UTF-8 for every psql process. Windows locales may otherwise default libpq to SJIS/CP932.
+const adminEnv = { ...process.env, PGCLIENTENCODING: 'UTF8' };
 if (process.env.PG_ADMIN_PASSWORD) adminEnv.PGPASSWORD = process.env.PG_ADMIN_PASSWORD;
 const quoteLiteral = (value: string) => "'" + value.replace(/'/g, "''") + "'";
 const quoteIdentifier = (value: string) => '"' + value.replace(/"/g, '""') + '"';
