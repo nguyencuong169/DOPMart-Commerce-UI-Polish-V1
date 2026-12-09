@@ -576,6 +576,7 @@ function onCsvFile(event: Event) {
         category: col("category", "danh mục"),
         price: col("price", "giá bán", "giá bán (vnd)"),
         costPrice: col("costprice", "giá vốn", "giá vốn ban đầu (vnd)"),
+        stock: col("stock", "số lượng tồn", "tồn kho", "số lượng tồn kho"),
         unit: col("unit", "đơn vị"),
         target: col("target", "định mức tồn"),
         brand: col("brand", "thương hiệu"),
@@ -607,6 +608,7 @@ function onCsvFile(event: Event) {
             : undefined;
           const target =
             targetInput === "" ? (existing?.target ?? 10) : Number(targetInput);
+          const stock = stockInput === "" ? (existing?.stock ?? 0) : Number(stockInput);
           const costPrice =
             idx.costPrice >= 0 && get("costPrice") !== ""
               ? Number(get("costPrice"))
@@ -632,6 +634,8 @@ function onCsvFile(event: Event) {
             errors.push("Giá vốn không hợp lệ");
           if (!Number.isSafeInteger(target) || target < 1 || target > 1000000)
             errors.push("Định mức tồn không hợp lệ");
+          if (!Number.isSafeInteger(stock) || stock < 0 || stock > 1000000)
+            errors.push("Số lượng tồn phải là số nguyên từ 0 đến 1.000.000");
           if (!categoryRecord)
             errors.push(
               "Danh mục không tồn tại. Hãy chọn danh mục từ file mẫu mới nhất",
@@ -658,7 +662,7 @@ function onCsvFile(event: Event) {
             category,
             price,
             costPrice,
-            stock: existing?.stock ?? 0,
+            stock,
             target,
             selling: existing?.selling ?? true,
             sku: id,
