@@ -64,7 +64,8 @@ export class CommunityController {
   }
   @Get("saved")
   async saved(@Headers("authorization") h?: string) {
-    const customerId = await this.customer(h);
+    const customerId = await this.customer(h), now = new Date();
+    await this.db.communityPost.updateMany({ where: { status: "ACTIVE", expiresAt: { lte: now } }, data: { status: "EXPIRED" } });
     return this.db.communitySavedPost.findMany({ where: { customerId }, include: { post: { include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } } } }, orderBy: { createdAt: "desc" } });
   }
   @Get("posts/:id")
