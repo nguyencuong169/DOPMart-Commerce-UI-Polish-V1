@@ -21,7 +21,7 @@ describe('remote catalog', () => {
     await expect(service.list()).resolves.toEqual(PRODUCTS);
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.example/api/products',
-      expect.objectContaining({ method: undefined }),
+      expect.objectContaining({ credentials: 'same-origin' }),
     );
   });
   it('formats VND', () => { expect(formatMoney(25000)).toBe('25.000đ'); });
