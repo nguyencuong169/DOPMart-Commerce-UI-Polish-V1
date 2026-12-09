@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { CATEGORIES, PRODUCTS } from './mockData';
+import { CATEGORIES, PRODUCTS } from './seedCatalog';
 import { hashPassword } from '../src/security';
 
 const db = new PrismaClient();
