@@ -43,7 +43,7 @@ function findPsql() {
 }
 const psql = findPsql();
 const adminUser = process.env.PG_ADMIN_USER || 'postgres';
-const adminEnv = { ...process.env };
+// Force UTF-8 for every psql process. Windows locales may otherwise default libpq to SJIS/CP932.\nconst adminEnv = { ...process.env, PGCLIENTENCODING: 'UTF8' };
 if (process.env.PG_ADMIN_PASSWORD) adminEnv.PGPASSWORD = process.env.PG_ADMIN_PASSWORD;
 const quoteLiteral = (value: string) => "'" + value.replace(/'/g, "''") + "'";
 const quoteIdentifier = (value: string) => '"' + value.replace(/"/g, '""') + '"';
@@ -79,7 +79,7 @@ if (!dbExists) {
 }
 
 // Verify the application credentials before any destructive operation.
-const appEnv = { ...process.env, PGPASSWORD: databasePassword };
+const appEnv = { ...process.env, PGPASSWORD: databasePassword, PGCLIENTENCODING: 'UTF8' };
 execFileSync(psql, ['-h', host, '-p', port, '-U', databaseUser, '-d', databaseName, '-v', 'ON_ERROR_STOP=1', '-c', 'SELECT 1'], {
   env: appEnv,
   stdio: 'inherit',
