@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { request, communityImageUrl, uploadCommunityImage } from "../services/customer";
+import { request, uploadCommunityImage } from "../services/customer";
+import CommunityImage from "../components/community/CommunityImage.vue";
 const route=useRoute(),router=useRouter();
 const post=ref<any>(null),comment=ref(""),error=ref(""),busy=ref(false);
 const reactions=[{type:"LIKE",label:"👍 Thích"},{type:"LOVE",label:"❤️ Yêu thích"},{type:"HAHA",label:"😂 Haha"},{type:"WOW",label:"😮 Wow"},{type:"CARE",label:"🤗 Quan tâm"}];
@@ -30,7 +31,7 @@ onMounted(load);
     <span class="community-tag">{{post.category}}</span><h1>{{post.title}}</h1>
     <p class="community-author">{{post.author?.name}} · {{new Date(post.createdAt).toLocaleString("vi-VN")}}</p>
     <p class="community-body">{{post.body}}</p>
-    <div v-if="post.images?.length" class="community-images"><img v-for="img in post.images" :key="img.id" :src="communityImageUrl(img.id)" alt="Ảnh đính kèm"></div>
+    <div v-if="post.images?.length" class="community-images"><CommunityImage v-for="img in post.images" :key="img.id" :image-id="img.id" alt="Ảnh đính kèm" /></div>
     <label v-if="post.isOwner && post.status==='ACTIVE' && (post.images?.length||0)<4" class="add-images">＋ Thêm ảnh ({{post.images?.length||0}}/4)<input type="file" accept="image/jpeg,image/png,image/webp" multiple @change="addImages"></label>
     <p :class="post.status==='ACTIVE'?'community-active':'community-state'">{{post.status==="ACTIVE"?"Đang hoạt động":post.status==="CLOSED"?"Unavailable · Không còn khả dụng · Đã đóng":post.status==="EXPIRED"?"Unavailable · Không còn khả dụng · Đã hết hạn":"Đã ẩn bởi quản trị viên"}}</p>
     <div class="community-actions">
