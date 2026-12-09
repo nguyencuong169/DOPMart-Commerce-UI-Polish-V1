@@ -340,6 +340,7 @@ model CommunityPost {
   comments CommunityComment[]
   reactions CommunityReaction[]
   saves CommunitySavedPost[]
+  images CommunityPostImage[]
   @@index([status, expiresAt, createdAt])
   @@index([authorId, createdAt])
   @@index([category, status, createdAt])
@@ -373,4 +374,14 @@ model CommunitySavedPost {
   createdAt DateTime @default(now())
   @@id([postId, customerId])
   @@index([customerId, createdAt])
+}
+
+model CommunityPostImage {
+  id String @id @default(cuid())
+  postId String
+  post CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  imagePath String
+  sortOrder Int @default(0)
+  createdAt DateTime @default(now())
+  @@index([postId, sortOrder])
 }
