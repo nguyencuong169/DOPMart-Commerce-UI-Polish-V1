@@ -67,7 +67,7 @@ async function main() {
     return;
   }
 
-  const output = resolve(process.cwd(), '../TEST_LOGIN_ACCOUNTS.md');
+  const output = resolve(process.cwd(), '../../TEST_LOGIN_ACCOUNTS.generated.md');
   const lines = [
     '# DOP Mart – tài khoản khởi tạo',
     '',

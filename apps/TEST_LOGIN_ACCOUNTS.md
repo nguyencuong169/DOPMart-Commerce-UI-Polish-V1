@@ -1,14 +1,14 @@
-# DOP Mart – tài khoản kiểm thử
+# DOP Mart – tài khoản khởi tạo
 
-> Chỉ dùng cho môi trường development/test. Mật khẩu được sinh ngẫu nhiên khi chạy script và chỉ lưu ở file local này. Không gửi file lên Git, không dùng các tài khoản này trên production.
+Danh sách tài khoản chuẩn được tạo bởi `npm run db:setup`. File này chỉ lưu định danh và vai trò, không lưu mật khẩu.
 
-| Vai trò | Tên | Username (email) | Password khởi tạo |
-|---|---|---|---|
-| SUPER_ADMIN | Tú Anh | `tu.anh.admin@dopmart.vn` | `DOP-Seef_sZoYERPROlhu22aeEG2!a9` |
-| SUPER_ADMIN | Hùng Cường | `hung.cuong.admin@dopmart.vn` | `DOP-1HSOPw1LdoZ3DEKcxA2yuZIT!a9` |
-| SUPER_ADMIN | Ngọc Anh | `ngoc.anh.admin@dopmart.vn` | `DOP-awRkYCx6cuZuCUxg8qnwmLcq!a9` |
-| CUSTOMER | Khách hàng kiểm thử 01 | `customer01@dopmart.vn` | `DOP-_MRk6Vyt1EDrWTmt5nKUZrfX!a9` |
-| CUSTOMER | Khách hàng kiểm thử 02 | `customer02@dopmart.vn` | `DOP-z8xw8_Qw_Wx_SCMMMv77Ekid!a9` |
-| CUSTOMER | Khách hàng kiểm thử 03 | `customer03@dopmart.vn` | `DOP-528ESLnI86-nlFekTAwGm3KK!a9` |
+| Vai trò | Tên | Username (email) |
+|---|---|---|
+| SUPER_ADMIN | Tú Anh | `tu.anh.admin@dopmart.vn` |
+| STORE_MANAGER | Hùng Cường | `hung.cuong.admin@dopmart.vn` |
+| PRODUCT_MANAGER | Ngọc Anh | `ngoc.anh.admin@dopmart.vn` |
+| CUSTOMER | Khách hàng kiểm thử 01 | `customer01@dopmart.vn` |
+| CUSTOMER | Khách hàng kiểm thử 02 | `customer02@dopmart.vn` |
+| CUSTOMER | Khách hàng kiểm thử 03 | `customer03@dopmart.vn` |
 
-Mật khẩu trong DB chỉ được lưu dưới dạng scrypt hash. Hãy đổi mật khẩu sau khi kiểm thử nếu tiếp tục sử dụng tài khoản.
+Mật khẩu ngẫu nhiên chỉ được sinh cho tài khoản mới và ghi vào file local `TEST_LOGIN_ACCOUNTS.generated.md` ở thư mục gốc. File này được Git ignore. Đổi mật khẩu sau lần đăng nhập đầu tiên.
