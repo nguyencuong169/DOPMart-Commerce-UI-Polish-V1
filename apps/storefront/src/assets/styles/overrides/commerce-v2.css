@@ -153,7 +153,6 @@ body{padding-bottom:0;font-size:15px}
 .commerce-login .login-eye-btn{height:40px;width:40px;display:grid;place-items:center}.commerce-login .login-eye-btn svg{width:18px}
 .commerce-auth-submit{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:8px;min-height:46px}
 .commerce-auth-error{font-size:13px;color:var(--primary);margin:10px 0;line-height:1.5}
-.login-demo{font-size:12px;color:var(--text-secondary);margin-top:18px}
 .commerce-login .register-callout-box{border-radius:8px;background:var(--surface-canvas)}
 .account-shell .acc-sidebar,.account-shell .acc-subtab-card,.commerce-view .commerce-card,.commerce-view .checkout-summary-card{border:1px solid var(--border-hairline);border-radius:14px;background:white;box-shadow:none}
 .account-shell .acc-nav-btn{min-height:44px;border-radius:8px}
