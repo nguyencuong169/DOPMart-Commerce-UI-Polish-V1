@@ -27,7 +27,11 @@ export async function uploadCommunityImage(postId:string,file:File){
  if(!r.ok){if(r.status===401){token='';localStorage.removeItem(TOKEN_KEY);connected.value=false;}throw Error('API '+r.status);}
  return r.json();
 }
-export function communityImageUrl(imageId:string){return base+'/community/images/'+encodeURIComponent(imageId);}
+export async function loadCommunityImage(imageId:string):Promise<string>{
+ const r=await fetch(base+'/community/images/'+encodeURIComponent(imageId),{headers:token?{Authorization:'Bearer '+token}:{},cache:'no-store'});
+ if(!r.ok){if(r.status===401){token='';localStorage.removeItem(TOKEN_KEY);connected.value=false;}throw Error('Image API '+r.status);}
+ return URL.createObjectURL(await r.blob());
+}
 export async function request<T>(path:string,method='GET',body?:unknown):Promise<T>{const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){if(r.status===401){token='';localStorage.removeItem(TOKEN_KEY);connected.value=false;}throw Error('API '+r.status);}return r.json() as Promise<T>;}
 export async function login(email:string,password:string,name?:string){if(name)await request('/customer/register','POST',{email,password,name});const result=await request<{token:string}>('/customer/login','POST',{email,password});token=result.token;localStorage.setItem(TOKEN_KEY,result.token);connected.value=true;sessionReady.value=true;}
 export async function logout(){try{await request('/commerce/logout','POST');}finally{token='';localStorage.removeItem(TOKEN_KEY);connected.value=false;}}
