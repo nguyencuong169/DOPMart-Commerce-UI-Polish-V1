@@ -9,7 +9,6 @@ import {
   error,
   saveVoucher as storeVoucher,
 } from "../stores/deals";
-import { vouchers as demoVouchers } from "../data/dealsData";
 import { cartCount } from "../stores/commerce";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
@@ -25,9 +24,9 @@ import { initialLoading, hasCatalogSnapshot, categories, loadCategories } from "
 import { discountPercent } from "../utils/discountPercent";
 import * as customer from "../services/customer";
 
-const vouchers = ref(customer.remote ? [] : demoVouchers);
+const vouchers = ref<any[]>([]);
 const voucherError = ref(false);
-const vouchersLoading = ref(customer.remote);
+const vouchersLoading = ref(true);
 const comboDeals = computed(() =>
   products
     .filter(
@@ -50,7 +49,6 @@ void loadProducts();
 void loadCategories();
 
 async function loadVouchers() {
-  if (!customer.remote) return;
   vouchersLoading.value = true;
   voucherError.value = false;
   try {
