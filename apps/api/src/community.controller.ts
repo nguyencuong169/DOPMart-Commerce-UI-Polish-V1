@@ -32,7 +32,7 @@ export class CommunityController {
     if (category && !categories.includes(category)) throw new BadRequestException("Invalid category");
     const now = new Date();
     return this.db.communityPost.findMany({
-      where: { status: "ACTIVE", expiresAt: { gt: now }, ...(category ? { category } : {}) },
+      where: { OR: [{ status: "ACTIVE", expiresAt: { gt: now } }, { status: "CLOSED" }], ...(category ? { category } : {}) },
       include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: 'asc' } }, _count: { select: { comments: true, reactions: true } } },
       orderBy: sort === "expiring" ? { expiresAt: "asc" } : { createdAt: "desc" },
       take: 20, ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
@@ -88,7 +88,8 @@ export class CommunityController {
       throw error;
     }
   }
-\n  @Post("posts/:id/close")
+
+  @Post("posts/:id/close")
   async close(@Headers("authorization") h: string, @Param("id") id: string) {
     const authorId = await this.customer(h), post = await this.post(id);
     if (post.authorId !== authorId) throw new UnauthorizedException();
@@ -116,7 +117,8 @@ export class CommunityController {
   }
   @Post("posts/:id/save")
   async save(@Headers("authorization") h: string, @Param("id") id: string) {
-    const customerId = await this.customer(h); await this.post(id);
+    const customerId = await this.customer(h), post = await this.post(id);
+    if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
     await this.db.communitySavedPost.upsert({ where: { postId_customerId: { postId: id, customerId } }, create: { postId: id, customerId }, update: {} });
     return { ok: true };
   }
