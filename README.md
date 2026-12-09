@@ -15,24 +15,21 @@ Guest cart persistence stores only the visitor's own selected items while unauth
 
 ## Local development (Windows)
 
-1. Install Node.js 22 and PostgreSQL 16, then ensure the PostgreSQL service is running on port 5432.
-2. Ensure the PostgreSQL Windows service is running and `psql` is available (the setup script searches the standard installation folder).
-3. Install dependencies: `npm ci`.
-4. Configure `apps/api/.env` with `DATABASE_URL`, `PG_ADMIN_USER` (normally `postgres`), optional `PG_ADMIN_PASSWORD` (leave blank to enter it when prompted), `JWT_SECRET` (at least 32 characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
-5. Configure `apps/admin/.env.local` and `apps/storefront/.env.local` with `VITE_API_BASE_URL=http://localhost:3000/api`.
-6. Initialize or update the database:
-   ```bash
+1. Install Node.js 22 and PostgreSQL 16; ensure the PostgreSQL service is running.
+2. Ensure `psql` is available in PATH or the standard PostgreSQL Windows installation folder.
+3. Run `npm ci`.
+4. Configure `apps/api/.env` with `DATABASE_URL`, `PG_ADMIN_USER`, `PG_ADMIN_PASSWORD` and a `JWT_SECRET` of at least 32 characters. Configure both Vite apps with `VITE_API_BASE_URL=http://localhost:3000/api`.
+5. Back up any existing database, verify the target database in `DATABASE_URL`, then run:
+   ```powershell
    npm run db:setup
    ```
-   This single command connects to local PostgreSQL, creates the application role and database if missing, validates the schema, applies committed migrations, generates Prisma Client, inserts the 7 canonical categories, and creates any missing 3 staff + 3 customer starter accounts. Existing roles, databases, passwords and data are preserved.
-7. Newly generated passwords are written to the ignored root file `TEST_LOGIN_ACCOUNTS.generated.md`. The tracked `apps/TEST_LOGIN_ACCOUNTS.md` lists account identities only. No products, inventory, orders, promotions or QA fixtures are inserted.
-8. Start each service in a separate terminal:
-   ```bash
-   npm run dev:api
-   npm run dev:admin
-   npm run dev:storefront
-   ```
-   Or start all three together with `npm run dev:all`.
+   This command **drops and recreates the target database's public schema** and then executes the single `ddl.sql` and `dml.sql` files. All existing tables and records in that schema are deleted.
+6. Start the API, Admin and Storefront using `npm run dev:api`, `npm run dev:admin`, and `npm run dev:storefront`, or use `npm run dev:all`.
+
+Database files:
+- `apps/api/prisma/ddl.sql`: complete PostgreSQL table/column/constraint/index definition.
+- `apps/api/prisma/dml.sql`: canonical categories and six demo accounts.
+- `apps/api/prisma/schema.prisma`: Prisma Client mapping, kept aligned with the DDL; it is not a migration history.
 
 ## Database command contract
 
