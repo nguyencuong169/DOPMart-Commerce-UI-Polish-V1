@@ -17,6 +17,7 @@ const links=[
   {to:'/products',label:'Sản phẩm',icon:LayoutGrid,active:()=>route.name==='pdp'||(route.name==='catalog'&&route.query.category!=='combo')},
   {to:'/products?category=combo',label:'Combo',icon:Boxes,active:()=>route.name==='catalog'&&route.query.category==='combo'},
   {to:'/deals',label:'Ưu đãi & Khuyến mãi',icon:Gift,active:()=>route.name==='deals'},
+  ...(remote?connected.value:auth.signedIn)?[{to:'/community',label:'Bảng rao vặt',icon:Info,active:()=>route.name==='community'||route.name==='community-detail'}]:[],
   {to:'/cart',label:'Giỏ hàng',icon:ShoppingCart,active:()=>route.name==='cart'||route.name==='checkout'},
   {to:'/account?tab=wishlist',label:'Yêu thích',icon:Heart,active:()=>route.name==='account'&&route.query.tab==='wishlist'},
   {to:'/orders',label:'Đơn hàng của tôi',icon:Package,active:()=>route.name==='orders'},
