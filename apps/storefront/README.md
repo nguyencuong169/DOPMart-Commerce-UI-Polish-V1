@@ -33,4 +33,4 @@ npm run build -w @dopmart/storefront
 npm run test:e2e -w @dopmart/storefront
 ```
 
-The files under `tests/fixtures` are isolated unit-test fixtures and are not imported by production runtime code. The API's `prisma/seedCatalog.ts` is used only by the disposable QA/database seed workflow; it is not a runtime fallback or mock adapter.
+The files under `tests/fixtures` are isolated unit-test fixtures and are not imported by production runtime code. Initial database records are created only by `apps/api/prisma/dml.sql`; there is no Prisma TypeScript seed workflow.
