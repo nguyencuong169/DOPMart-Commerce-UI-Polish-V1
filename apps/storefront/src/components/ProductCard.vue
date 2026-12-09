@@ -21,6 +21,7 @@ const soldOut = computed(() => stockLimit(props.product)===0);
 const discount = computed(() => discountPercent(props.product.price, props.product.oldPrice));
 const inCart=computed(()=>commerce.cart.find(i=>i.id===props.product.id)?.qty??0);
 const atLimit=computed(()=>inCart.value>=stockLimit(props.product));
+const displayedStock=computed(()=>props.product.inventory?.quantity??null);
 const waiting=computed(()=>remote&&busy.value);
 const adding=ref(false);
 const {confirmed:showAdded,confirm,clear}=useTransientConfirmation();
@@ -59,6 +60,7 @@ onBeforeUnmount(()=>{alive=false;});
     </div>
     <div class="commerce-card-copy">
       <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ product.name }}</RouterLink>
+      <span v-if="displayedStock!==null" class="commerce-stock-quantity">{{displayedStock>0?`Tồn kho: ${displayedStock}`:"Hết hàng"}}</span>
     </div>
     <div class="product-bottom">
       <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>
