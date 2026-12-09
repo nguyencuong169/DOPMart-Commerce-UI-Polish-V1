@@ -14,6 +14,11 @@ const contractFiles = [
   'apps/api/prisma/types.ts',
   'apps/api/prisma/seedCatalog.ts',
   'apps/storefront/src/types/index.ts',
+  'apps/admin/vite.config.ts',
+  'apps/storefront/vite.config.ts',
+  'apps/admin/src/auth.ts',
+  'apps/storefront/src/services/catalog.ts',
+  'apps/storefront/src/services/customer.ts',
 ];
 
 async function sourceFiles(directory) {
@@ -40,9 +45,24 @@ test('runtime and product fixtures use API image paths only', async () => {
       [/\\bartType\\b/, 'generated artwork metadata'],
       [/data:image\\/(?:jpeg|png|webp);base64,/i, 'embedded Base64 image'],
       [/readAsDataURL\\s*\\(/, 'Base64 file reader'],
+      [/VITE_API_MODE|mockApi|mockCatalog|signInDemo|PACK_FALLBACKS|buildPackDataURI/, 'mock runtime or generated artwork fallback'],
     ]) {
       if (pattern.test(source)) violations.push(file + ': ' + label);
     }
   }
   assert.deepEqual(violations, [], 'Legacy image implementation found:\\n' + violations.join('\\n'));
+});
+
+test('product artwork components have no generated or embedded image fallback', async () => {
+  const files = [
+    'apps/storefront/src/components/common/ProductArtworkImage.vue',
+    'apps/storefront/src/components/common/ComboArtwork.vue',
+    'apps/storefront/src/components/common/CatalogProductArtwork.vue',
+    'apps/storefront/src/utils/productArtwork.ts',
+  ];
+  for (const path of files) {
+    const source = await readFile(resolve(repoRoot, path), 'utf8');
+    assert.doesNotMatch(source, /data:image\\/(?:svg\\+xml|jpeg|png|webp)/i, path);
+    assert.doesNotMatch(source, /buildPackDataURI|PACK_FALLBACKS|stockImage|placeholderImage/i, path);
+  }
 });
