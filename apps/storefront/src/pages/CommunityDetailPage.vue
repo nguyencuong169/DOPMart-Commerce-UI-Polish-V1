@@ -47,7 +47,7 @@ onMounted(load);
       <div class="comment-heading"><strong>{{item.author?.name}}</strong><button v-if="post.status==='ACTIVE' && (item.isMine || post.isOwner)" class="delete-comment" @click="deleteComment(item.id)">Xóa</button></div>
       <p>{{item.body}}</p>
     </div>
-    <p v-if="post.status!=='ACTIVE'" class="readonly-note">Bài đăng đã đóng hoặc hết hạn. Bạn vẫn có thể xem nội dung và chia sẻ liên kết, nhưng không thể tương tác.</p>
+    <p v-if="post.status!=='ACTIVE'" class="readonly-note">{{post.status==='HIDDEN'?'Bài đăng đã được quản trị viên ẩn. Chỉ bạn với tư cách chủ tin mới xem được nội dung.':'Bài đăng đã đóng hoặc hết hạn. Bạn vẫn có thể xem nội dung và chia sẻ liên kết, nhưng không thể tương tác.'}}</p>
     <form v-if="post.status==='ACTIVE'" @submit.prevent="sendComment"><textarea v-model="comment" maxlength="500" minlength="1" placeholder="Viết bình luận..." required></textarea><button :disabled="busy || !comment.trim()">{{busy?"Đang gửi...":"Gửi bình luận"}}</button></form>
   </article>
   <p v-else-if="!error" class="loading">Đang tải tin...</p>
