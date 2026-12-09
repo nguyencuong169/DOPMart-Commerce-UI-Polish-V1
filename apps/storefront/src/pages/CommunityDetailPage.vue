@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { request, communityImageUrl } from "../services/customer";
+import { request, communityImageUrl, uploadCommunityImage } from "../services/customer";
 const route=useRoute(),router=useRouter();
 const post=ref<any>(null),comment=ref(""),error=ref(""),busy=ref(false);
 const reactions=[{type:"LIKE",label:"👍 Thích"},{type:"LOVE",label:"❤️ Yêu thích"},{type:"HAHA",label:"😂 Haha"},{type:"WOW",label:"😮 Wow"},{type:"CARE",label:"🤗 Quan tâm"}];
@@ -10,6 +10,14 @@ async function sendComment(){if(!comment.value.trim()||busy.value)return;busy.va
 async function react(type:string){error.value="";try{await request("/community/posts/"+route.params.id+"/reactions","POST",{type});await load();}catch{error.value="Không thể gửi cảm xúc. Tin có thể đã đóng hoặc hết hạn.";}}
 async function save(){error.value="";try{await request("/community/posts/"+route.params.id+"/save",post.value.saved?"DELETE":"POST");await load();}catch{error.value="Không thể cập nhật tin đã lưu.";}}
 async function deleteComment(id:string){if(!window.confirm("Xóa bình luận này?"))return;try{await request("/community/comments/"+id,"DELETE");await load();}catch{error.value="Không thể xóa bình luận.";}}
+async function addImages(event:Event){
+  const input=event.target as HTMLInputElement,files=Array.from(input.files||[]);
+  if(files.length+(post.value?.images?.length||0)>4){error.value="Mỗi bài đăng tối đa 4 ảnh.";input.value="";return;}
+  if(files.some(file=>file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type))){error.value="Chỉ nhận JPEG, PNG hoặc WebP, tối đa 5 MB/ảnh.";input.value="";return;}
+  try{for(const file of files)await uploadCommunityImage(String(route.params.id),file);await load();}
+  catch{error.value="Một số ảnh chưa tải lên được. Bạn có thể thử lại với số ảnh còn thiếu.";}
+  finally{input.value="";}
+}
 async function copyLink(){try{await navigator.clipboard.writeText(window.location.href);}catch{error.value="Không thể sao chép liên kết.";}}
 async function closePost(){if(!window.confirm("Đóng tin này? Người khác sẽ không thể bình luận hoặc thả cảm xúc."))return;try{await request("/community/posts/"+route.params.id+"/close","POST");await load();}catch{error.value="Không thể đóng tin này.";}}
 onMounted(load);
@@ -23,6 +31,7 @@ onMounted(load);
     <p class="community-author">{{post.author?.name}} · {{new Date(post.createdAt).toLocaleString("vi-VN")}}</p>
     <p class="community-body">{{post.body}}</p>
     <div v-if="post.images?.length" class="community-images"><img v-for="img in post.images" :key="img.id" :src="communityImageUrl(img.imagePath)" alt="Ảnh đính kèm"></div>
+    <label v-if="post.isOwner && post.status==='ACTIVE' && (post.images?.length||0)<4" class="add-images">＋ Thêm ảnh ({{post.images?.length||0}}/4)<input type="file" accept="image/jpeg,image/png,image/webp" multiple @change="addImages"></label>
     <p :class="post.status==='ACTIVE'?'community-active':'community-state'">{{post.status==="ACTIVE"?"Đang hoạt động":post.status==="CLOSED"?"Unavailable · Không còn khả dụng · Đã đóng":"Unavailable · Không còn khả dụng · Đã hết hạn"}}</p>
     <div class="community-actions">
       <template v-if="post.status==='ACTIVE'">
@@ -44,5 +53,5 @@ onMounted(load);
 </main>
 </template>
 <style scoped>
-.community-page{max-width:860px;margin:auto;padding:28px 18px 64px}.community-back{border:0;background:transparent;padding:10px 0;color:inherit}.community-detail{border:1px solid var(--commerce-line,#ddd);border-radius:18px;padding:24px;background:var(--commerce-paper,white)}.community-detail h1{font-size:clamp(25px,5vw,36px)}.community-author,.community-state{opacity:.65;font-size:14px}.community-active{font-size:14px;color:#28744a;font-weight:700}.community-body{white-space:pre-wrap;line-height:1.7;margin:28px 0}.community-tag{display:inline-block;border-radius:99px;padding:6px 10px;background:var(--commerce-canvas,#eee)}.community-images{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.community-images img{width:100%;max-height:420px;object-fit:contain;border-radius:12px;background:var(--commerce-canvas,#f4f4f4)}.community-actions{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.community-actions button,.community-detail form button{border:1px solid var(--commerce-line,#ddd);border-radius:99px;padding:10px 14px;background:transparent;color:inherit;min-height:42px}.community-actions button.selected{border-color:var(--commerce-action);background:var(--commerce-canvas);font-weight:700}.community-actions .close-button{color:#a15b37}.community-comment{padding:12px 0;border-bottom:1px solid var(--commerce-line,#ddd)}.comment-heading{display:flex;justify-content:space-between;align-items:center}.delete-comment{border:0;background:transparent;color:#a15b35}.community-detail form{display:grid;gap:10px;margin-top:18px}.community-detail textarea{min-height:90px;padding:12px;border:1px solid var(--commerce-line,#ddd);border-radius:12px;font:inherit}.community-detail form button{background:var(--commerce-action);color:white;justify-self:start}.readonly-note,.community-error{padding:12px;border-radius:10px;background:var(--commerce-canvas)}.loading{padding:40px;text-align:center}
+.community-page{max-width:860px;margin:auto;padding:28px 18px 64px}.community-back{border:0;background:transparent;padding:10px 0;color:inherit}.community-detail{border:1px solid var(--commerce-line,#ddd);border-radius:18px;padding:24px;background:var(--commerce-paper,white)}.community-detail h1{font-size:clamp(25px,5vw,36px)}.community-author,.community-state{opacity:.65;font-size:14px}.community-active{font-size:14px;color:#28744a;font-weight:700}.community-body{white-space:pre-wrap;line-height:1.7;margin:28px 0}.community-tag{display:inline-block;border-radius:99px;padding:6px 10px;background:var(--commerce-canvas,#eee)}.community-images{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.community-images img{width:100%;max-height:420px;object-fit:contain;border-radius:12px;background:var(--commerce-canvas,#f4f4f4)}.add-images{display:inline-flex;align-items:center;gap:8px;margin:12px 0;padding:9px 13px;border:1px dashed var(--commerce-line,#ddd);border-radius:12px;font-size:13px;cursor:pointer}.add-images input{max-width:190px}.community-actions{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.community-actions button,.community-detail form button{border:1px solid var(--commerce-line,#ddd);border-radius:99px;padding:10px 14px;background:transparent;color:inherit;min-height:42px}.community-actions button.selected{border-color:var(--commerce-action);background:var(--commerce-canvas);font-weight:700}.community-actions .close-button{color:#a15b37}.community-comment{padding:12px 0;border-bottom:1px solid var(--commerce-line,#ddd)}.comment-heading{display:flex;justify-content:space-between;align-items:center}.delete-comment{border:0;background:transparent;color:#a15b35}.community-detail form{display:grid;gap:10px;margin-top:18px}.community-detail textarea{min-height:90px;padding:12px;border:1px solid var(--commerce-line,#ddd);border-radius:12px;font:inherit}.community-detail form button{background:var(--commerce-action);color:white;justify-self:start}.readonly-note,.community-error{padding:12px;border-radius:10px;background:var(--commerce-canvas)}.loading{padding:40px;text-align:center}
 </style>
