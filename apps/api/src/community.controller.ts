@@ -27,16 +27,34 @@ export class CommunityController {
     return post;
   }
   @Get("posts")
-  async list(@Headers("authorization") h?: string, @Query("category") category?: string, @Query("sort") sort = "recent", @Query("cursor") cursor?: string) {
+  async list(
+    @Headers("authorization") h?: string,
+    @Query("category") category?: string,
+    @Query("status") status = "ALL",
+    @Query("sort") sort = "recent",
+    @Query("cursor") cursor?: string,
+  ) {
     await this.customer(h);
     if (category && !categories.includes(category)) throw new BadRequestException("Invalid category");
+    const allowedStatuses = ["ALL", "ACTIVE", "CLOSED", "EXPIRED"];
+    if (!allowedStatuses.includes(status)) throw new BadRequestException("Invalid status");
+    if (!["recent", "expiring"].includes(sort)) throw new BadRequestException("Invalid sort");
     const now = new Date();
-    return this.db.communityPost.findMany({
-      where: { OR: [{ status: "ACTIVE", expiresAt: { gt: now } }, { status: "CLOSED" }], ...(category ? { category } : {}) },
-      include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: 'asc' } }, _count: { select: { comments: true, reactions: true } } },
-      orderBy: sort === "expiring" ? { expiresAt: "asc" } : { createdAt: "desc" },
-      take: 20, ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+    // Materialize expired states before filtering so the status tabs are deterministic.
+    await this.db.communityPost.updateMany({
+      where: { status: "ACTIVE", expiresAt: { lte: now } },
+      data: { status: "EXPIRED" },
     });
+    const statuses = status === "ALL" ? ["ACTIVE", "CLOSED", "EXPIRED"] : [status];
+    const where = { status: { in: statuses }, ...(status === "ACTIVE" ? { expiresAt: { gt: now } } : {}), ...(category ? { category } : {}) };
+    const rows = await this.db.communityPost.findMany({
+      where,
+      include: { author: { select: { id: true, name: true } }, images: { orderBy: { sortOrder: "asc" } }, _count: { select: { comments: true, reactions: true } } },
+      orderBy: sort === "expiring" ? { expiresAt: "asc" } : { createdAt: "desc" },
+      take: 20,
+      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+    });
+    return rows;
   }
   @Get("mine")
   async mine(@Headers("authorization") h?: string) {
@@ -54,7 +72,7 @@ export class CommunityController {
     const customerId = await this.customer(h), post = await this.post(id);
     const [author, comments, reaction, saved, counts, images] = await Promise.all([
       this.db.customer.findUnique({ where: { id: post.authorId }, select: { id: true, name: true } }),
-      this.db.communityComment.findMany({ where: { postId: id }, include: { author: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" }, take: 100 }),
+      this.db.communityComment.findMany({ where: { postId: id }, include: { author: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" }, take: 100 }).then(rows => rows.map(row => ({ ...row, isMine: row.authorId === customerId }))),
       this.db.communityReaction.findUnique({ where: { postId_customerId: { postId: id, customerId } } }),
       this.db.communitySavedPost.findUnique({ where: { postId_customerId: { postId: id, customerId } } }),
       this.db.communityReaction.groupBy({ by: ["type"], where: { postId: id }, _count: { _all: true } }),
@@ -131,6 +149,8 @@ export class CommunityController {
   async deleteComment(@Headers("authorization") h: string, @Param("id") id: string) {
     const customerId = await this.customer(h), comment = await this.db.communityComment.findUnique({ where: { id }, include: { post: true } });
     if (!comment) throw new NotFoundException();
+    const post = await this.post(comment.postId);
+    if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
     if (comment.authorId !== customerId && comment.post.authorId !== customerId) throw new UnauthorizedException();
     await this.db.communityComment.delete({ where: { id } }); return { ok: true };
   }
