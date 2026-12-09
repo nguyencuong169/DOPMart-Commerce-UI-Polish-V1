@@ -1,8 +1,9 @@
-import { BadRequestException, Body, Controller, Delete, Get, Headers, NotFoundException, Param, Post, Query, UnauthorizedException, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Headers, NotFoundException, Param, Post, Query, TooManyRequestsException, UnauthorizedException, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
 import { digest } from "./security";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ProductImageStorage } from "./product-image-storage";
+import { RateLimiter } from "./rate-limit";
 
 const categories = ["LOST_FOUND", "SHARE", "PASS_EXCHANGE", "MESSAGE", "OTHER"];
 const reactionTypes = ["LIKE", "LOVE", "HAHA", "WOW", "CARE"];
@@ -10,7 +11,15 @@ const reactionTypes = ["LIKE", "LOVE", "HAHA", "WOW", "CARE"];
 @Controller("community")
 export class CommunityController {
   private imageStorage = new ProductImageStorage(process.env.COMMUNITY_IMAGES_ROOT || 'uploads/community', 'uploads/community/');
+  private postLimiter = new RateLimiter(5, 60_000);
+  private commentLimiter = new RateLimiter(20, 60_000);
+  private reactionLimiter = new RateLimiter(60, 60_000);
+  private uploadLimiter = new RateLimiter(8, 60_000);
+  private saveLimiter = new RateLimiter(30, 60_000);
   constructor(private db: PrismaService) {}
+  private enforceLimit(limiter: RateLimiter, customerId: string) {
+    if (!limiter.take(customerId)) throw new TooManyRequestsException("Community action rate limit exceeded");
+  }
   private async customer(header?: string) {
     if (!header?.startsWith("Bearer ")) throw new UnauthorizedException();
     const session = await this.db.customerSession.findUnique({ where: { hash: digest(header.slice(7)) } });
@@ -85,6 +94,7 @@ export class CommunityController {
   @Post("posts")
   async create(@Headers("authorization") h: string, @Body() b: any) {
     const authorId = await this.customer(h);
+    this.enforceLimit(this.postLimiter, authorId);
     if (!categories.includes(b?.category) || typeof b?.title !== "string" || b.title.trim().length < 5 || b.title.trim().length > 100 || typeof b?.body !== "string" || b.body.trim().length < 10 || b.body.trim().length > 1000) throw new BadRequestException("Invalid post");
     const days = Number(b.expiryDays ?? (b.category === "PASS_EXCHANGE" ? 3 : 7));
     if (![1, 3, 7, 14, 30].includes(days)) throw new BadRequestException("Invalid expiry");
@@ -95,6 +105,7 @@ export class CommunityController {
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 5 * 1024 * 1024 } }))
   async uploadImage(@Headers("authorization") h: string, @Param("id") id: string, @UploadedFile() file?: { buffer: Buffer }) {
     const customerId = await this.customer(h), post = await this.post(id);
+    this.enforceLimit(this.uploadLimiter, customerId);
     if (post.authorId !== customerId) throw new UnauthorizedException();
     if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
     if (!file?.buffer) throw new BadRequestException("Image file is required");
@@ -120,6 +131,7 @@ export class CommunityController {
   @Post("posts/:id/comments")
   async comment(@Headers("authorization") h: string, @Param("id") id: string, @Body() b: any) {
     const authorId = await this.customer(h), post = await this.post(id);
+    this.enforceLimit(this.commentLimiter, authorId);
     if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
     if (typeof b?.body !== "string" || !b.body.trim() || b.body.trim().length > 500) throw new BadRequestException("Invalid comment");
     return this.db.communityComment.create({ data: { postId: id, authorId, body: b.body.trim() }, include: { author: { select: { id: true, name: true } } } });
@@ -127,6 +139,7 @@ export class CommunityController {
   @Post("posts/:id/reactions")
   async react(@Headers("authorization") h: string, @Param("id") id: string, @Body() b: any) {
     const customerId = await this.customer(h), post = await this.post(id);
+    this.enforceLimit(this.reactionLimiter, customerId);
     if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
     if (!reactionTypes.includes(b?.type)) throw new BadRequestException("Invalid reaction");
     const key = { postId_customerId: { postId: id, customerId } };
@@ -138,6 +151,7 @@ export class CommunityController {
   @Post("posts/:id/save")
   async save(@Headers("authorization") h: string, @Param("id") id: string) {
     const customerId = await this.customer(h), post = await this.post(id);
+    this.enforceLimit(this.saveLimiter, customerId);
     if (post.status !== "ACTIVE" || post.expiresAt <= new Date()) throw new BadRequestException("Post is read-only");
     await this.db.communitySavedPost.upsert({ where: { postId_customerId: { postId: id, customerId } }, create: { postId: id, customerId }, update: {} });
     return { ok: true };
