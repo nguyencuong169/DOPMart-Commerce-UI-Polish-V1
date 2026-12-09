@@ -3,7 +3,7 @@ export function needsCartQuantityReview(qty:number,stock:number):boolean {
   return !Number.isInteger(qty) || qty > Math.min(99,Math.floor(stock));
 }
 export function calculateCartTotals(cart: CartItem[], products: Product[], coupon: {amount:number;code?:string}|null) {
-  const enriched = cart.flatMap(item => { const product = products.find(p => p.id === item.id) ?? item.product; if (!product || !Number.isFinite(item.qty) || item.qty <= 0) return []; const stock = Number.isFinite(item.stock) ? Math.max(0, Math.min(99, Math.floor(item.stock), product.inventory?.availableQuantity??product.inventory?.quantity??99)) : 0; if (!stock) return []; const qty = Math.min(stock, Math.max(1, Math.floor(item.qty))); return [{...item, product, qty, checked:item.checked !== false, lineTotal:product.price * qty}]; });
+  const enriched = cart.flatMap(item => { const product = products.find(p => p.id === item.id) ?? item.product; if (!product || !Number.isFinite(item.qty) || item.qty <= 0) return []; const stock = Number.isFinite(item.stock) ? Math.max(0, Math.min(99, Math.floor(item.stock), product.inventory?.availableQuantity??product.inventory?.quantity??0)) : 0; if (!stock) return []; const qty = Math.min(stock, Math.max(1, Math.floor(item.qty))); return [{...item, product, qty, checked:item.checked !== false, lineTotal:product.price * qty}]; });
   const selectedItems = enriched.filter(x => x.checked);
   const subtotal = selectedItems.reduce((sum,x)=>sum+x.lineTotal,0);
   // Demo mirrors the existing API shipping fee and FREESHIP campaign minimum.
