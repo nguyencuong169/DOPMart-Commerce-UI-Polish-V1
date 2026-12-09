@@ -1,6 +1,6 @@
 # Thiết lập DOPMart trên Windows
 
-Tài liệu này thay thế các quy trình cũ dựa trên `migrate dev --name init`, seed dữ liệu QA và `seed-home.ts`. Không dùng các bước cũ đó để khởi tạo database hiện tại.
+Tài liệu này mô tả quy trình hiện tại. Không dùng quy trình migrate/seed QA để khởi tạo database dùng cho phát triển thông thường.
 
 ## 1. Yêu cầu
 
