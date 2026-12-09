@@ -74,3 +74,6 @@ onBeforeUnmount(()=>{alive=false;});
     </div>
   </article>
 </template>
+<style scoped>
+.commerce-stock-quantity{display:block;margin-top:4px;font-size:12px;line-height:1.35;color:var(--text-secondary,#64748b);font-variant-numeric:tabular-nums}
+</style>
