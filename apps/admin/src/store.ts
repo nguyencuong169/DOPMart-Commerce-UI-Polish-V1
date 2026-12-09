@@ -1,7 +1,6 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { validateProduct, type AdminProduct } from "./domain";
-import { PRODUCTS } from "./mockData";
 import { adminRequest } from "./auth";
 import type { Promotion, PromotionUpsert } from "./types/admin";
 
@@ -41,33 +40,8 @@ export type Combo = {
 };
 
 export const useAdmin = defineStore("admin", () => {
-  const products = ref<AdminProduct[]>(
-    PRODUCTS.map((p) => ({
-      id: p.id,
-      name: p.name,
-      category: p.category,
-      price: p.price,
-      stock: p.stock ?? 45,
-      target: 10,
-      selling: true,
-      sku: p.id,
-      active: true,
-      oldPrice: p.oldPrice ?? null,
-      isNew: p.isNew ?? false,
-      isFeatured: p.isFeatured ?? false,
-      desc: p.desc,
-      unit: p.unit,
-      brand: p.brand,
-      origin: p.origin,
-      shelfLife: p.shelfLife,
-      calories: p.calories,
-      sugar: p.sugar,
-      sodium: p.sodium,
-      protein: p.protein,
-      badge: p.badge,
-    })),
-  ),
-    categories = ref<
+  const products = ref<AdminProduct[]>([]),
+   categories = ref<
       { id: string; name: string; icon?: string; sortOrder?: number }[]
     >([]),
     combos = ref<Combo[]>([]),
