@@ -105,7 +105,7 @@ async function submit() {
     showAlert(
       "coral",
       "TỪ CHỐI TRUY CẬP // AUTH_FAILED",
-      'Sai email quản trị hoặc mật khẩu. Nhấn "Điền nhanh" để dùng tài khoản Admin mẫu.',
+      'Sai email quản trị hoặc mật khẩu. Vui lòng kiểm tra lại thông tin.',
     );
     showToast("Sai thông tin đăng nhập", "coral");
   } finally {
