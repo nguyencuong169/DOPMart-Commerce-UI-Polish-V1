@@ -1,13 +1,6 @@
 import { ref } from 'vue';
 import type { Product } from '../types';
 import { resolveApiBaseUrl } from '../utils/apiBase';
-import {
-  firebaseAuth,
-  getFirebaseIdToken,
-  signInWithGoogle,
-  signOutFirebase,
-} from '../lib/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
 
 export const remote = true;
 const base = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
@@ -17,28 +10,10 @@ export const connected = ref(false);
 export const sessionReady = ref(false);
 let restorePromise: Promise<boolean> | null = null;
 
-function waitForFirebaseAuth(): Promise<void> {
-  if (typeof window === 'undefined') return Promise.resolve();
-  return new Promise((resolve) => {
-    const unsub = onAuthStateChanged(firebaseAuth, () => {
-      unsub();
-      resolve();
-    });
-  });
-}
-
-async function resolveAuthToken(): Promise<string> {
-  const fbToken = await getFirebaseIdToken();
-  if (fbToken) return fbToken;
-  return token;
-}
-
 export function restoreSession(): Promise<boolean> {
   if (restorePromise) return restorePromise;
   restorePromise = (async () => {
-    await waitForFirebaseAuth();
-    const activeToken = await resolveAuthToken();
-    if (!activeToken) {
+    if (!token) {
       connected.value = false;
       sessionReady.value = true;
       return false;
@@ -101,12 +76,11 @@ export type ServerOrder = {
 };
 
 export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const activeToken = await resolveAuthToken();
   const r = await fetch(base + path, {
     method,
     headers: {
       'Content-Type': 'application/json',
-      ...(activeToken ? { Authorization: 'Bearer ' + activeToken } : {}),
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -130,18 +104,10 @@ export async function login(email: string, password: string, name?: string) {
   sessionReady.value = true;
 }
 
-export async function loginWithGoogle() {
-  await signInWithGoogle();
-  await request('/commerce/profile');
-  connected.value = true;
-  sessionReady.value = true;
-}
-
 export async function logout() {
   try {
     await request('/commerce/logout', 'POST');
   } finally {
-    await signOutFirebase().catch(() => {});
     token = '';
     if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
     connected.value = false;
@@ -153,11 +119,10 @@ export async function streamGroupEvents(
   signal: AbortSignal,
   onEvent: (kind: string) => void,
 ) {
-  const activeToken = await resolveAuthToken();
   const response = await fetch(
     base + '/commerce/group-orders/' + encodeURIComponent(id) + '/events',
     {
-      headers: { Accept: 'text/event-stream', Authorization: 'Bearer ' + activeToken },
+      headers: { Accept: 'text/event-stream', Authorization: 'Bearer ' + token },
       signal,
       cache: 'no-store',
     },

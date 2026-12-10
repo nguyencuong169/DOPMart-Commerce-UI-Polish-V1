@@ -8,3 +8,10 @@ test-results/
 
 # Generated one-time credentials (never commit)
 /TEST_LOGIN_ACCOUNTS.generated.md
+
+# Local workspace / preview environment files (never commit)
+.aistudio/
+.playwright-cli/
+firebase-applet-config.json
+public/assets/aistudio/
+

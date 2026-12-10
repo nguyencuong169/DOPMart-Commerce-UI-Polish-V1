@@ -92,46 +92,6 @@ async function submit() {
     customer.busy.value = false;
   }
 }
-async function signInGoogle() {
-  failure.value = "";
-  if (customer.busy.value) return;
-  customer.busy.value = true;
-  try {
-    await customer.loginWithGoogle();
-    const profile = await customer.request<{
-      name: string;
-      email: string;
-      phone: string | null;
-    }>("/commerce/profile");
-    Object.assign(auth.profile, {
-      name: profile.name,
-      email: profile.email,
-      phone: profile.phone || "",
-    });
-    auth.signedIn = true;
-    const results = await Promise.allSettled([
-      claimGuestCart(purchaseLogin.value),
-      reloadRemoteWishlist(),
-    ]);
-    if (results.some((x) => x.status === "rejected"))
-      actions.showToast(
-        "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.",
-      );
-    if (results[0].status === "rejected" || results[0].value === false) {
-      actions.showToast(
-        "Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.",
-      );
-      void router.replace({ name: "cart" });
-      return;
-    }
-    finishLogin();
-  } catch {
-    failure.value =
-      "Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại.";
-  } finally {
-    customer.busy.value = false;
-  }
-}
 function changeMode() {
   isReg.value = !isReg.value;
   failure.value = "";
@@ -226,14 +186,6 @@ function changeMode() {
                 : "Đăng nhập"
           }}
           <ArrowRight :size="18" />
-        </button>
-        <button
-          class="social-login-btn social-login-btn-full"
-          type="button"
-          :disabled="customer.busy.value"
-          @click="signInGoogle"
-        >
-          Tiếp tục với Google
         </button>
         <div class="register-callout-box">
           <span>{{ isReg ? "Đã có tài khoản?" : "Chưa có tài khoản?" }}</span
