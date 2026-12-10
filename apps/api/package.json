@@ -8,6 +8,7 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "db:setup": "tsx prisma/db-setup.ts",
+    "db:seed:products": "tsx prisma/db-seed-products.ts",
     "db:validate": "prisma validate",
     "db:generate": "prisma generate",
     "admin:create": "tsx prisma/create-admin.ts",
