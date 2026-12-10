@@ -1,7 +1,20 @@
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
 function resolveApiOrigin(): string {
-  const apiBase = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api")
+  const raw = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api")
     .replace(/\/+$/, "");
-  return apiBase.replace(/\/api$/i, "");
+  const host = typeof window !== "undefined" && window.location ? window.location.hostname : "";
+  if (host) {
+    try {
+      const parsed = new URL(raw);
+      if (LOCAL_HOSTS.has(parsed.hostname) && parsed.hostname !== host) {
+        return "";
+      }
+    } catch {
+      // Relative path
+    }
+  }
+  return raw.replace(/\/api$/i, "");
 }
 
 /** Resolve a persisted API-relative product image path to its public API-host URL. */

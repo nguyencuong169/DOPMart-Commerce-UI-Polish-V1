@@ -24,23 +24,20 @@
   box-shadow: none;
   transition: transform 180ms ease;
 }
-:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="drinks"] { --category-color: #e8f2f9; }
-:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="snacks"] { --category-color: #fff2cc; }
-:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="noodles"] { --category-color: #ffede3; }
-:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="candy"] { --category-color: #fbe9ef; }
-:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="dry"] { --category-color: #f0eee2; }
-:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="combo"] { --category-color: #e9f3e7; }
-:is(#categories-bar,#deals-category-sec).commerce-categories .cat-card[data-category="sale"] { --category-color: #ffe8e6; }
 :is(#categories-bar,#deals-category-sec).commerce-categories .cat-art {
   width: 100%; height: auto; aspect-ratio: 1.28;
-  border-radius: 16px; background: var(--category-color);
-  padding: 10px; position: relative;
+  border-radius: 16px; background: transparent;
+  padding: 0; overflow: hidden; position: relative;
+}
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-art:not(.cat-art--image) {
+  background: var(--surface-canvas);
+  padding: 10px;
 }
 :is(#categories-bar,#deals-category-sec).commerce-categories .cat-art img {
-  width: 100%; height: 100%; max-width: none; max-height: none;
-  mix-blend-mode: multiply; object-fit: contain;
+  display: block; width: 100%; height: 100%; max-width: none; max-height: none;
+  mix-blend-mode: normal; object-fit: cover; object-position: center;
 }
-:is(#categories-bar,#deals-category-sec).commerce-categories .cat-art svg { width: 42%; height: 52%; color: #a95747; stroke-width: 1.55; }
+:is(#categories-bar,#deals-category-sec).commerce-categories .cat-art svg { width: 42%; height: 52%; color: var(--commerce-action); stroke-width: 1.55; }
 #categories-bar.commerce-categories .cat-label { line-height: 1.35; font-size: 14px; }
 #categories-bar.commerce-categories .cat-card:hover { box-shadow: none; color: var(--primary); }
 #categories-bar.commerce-categories .cat-card:hover .cat-label { color: var(--primary); }
@@ -119,21 +116,21 @@
   #categories-bar.commerce-categories .cat-card:hover { transform: translateY(-2px); }
 }
 
-.commerce-promo-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: clamp(12px, 1.5vw, 22px); }
+.commerce-promo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 1.5vw, 22px); }
 .commerce-promo {
-  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
-  align-items: center; gap: 8px; padding: clamp(20px, 3vw, 36px);
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  align-items: stretch; gap: clamp(14px, 2vw, 24px); padding: clamp(20px, 2.8vw, 32px);
   border: 1px solid transparent; border-radius: 18px; min-height: 220px; overflow: hidden;
 }
 .commerce-promo.combo-promo { background: linear-gradient(125deg,#ffeadc,#ffcfb3); color: #702b20; border-color: #f4d4be; }
 .commerce-promo.sale-promo { background: linear-gradient(125deg,#fff7dc,#ffe6a2); color: #674509; border-color: #f1e0b1; }
-.commerce-promo-copy { min-width: 0; }
+.commerce-promo-copy { min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
 .commerce-promo-copy .commerce-promo-kicker { font-size: 10px; line-height: 1.4; font-weight: 750; letter-spacing: .08em; margin: 0 0 8px; }
-.commerce-promo-copy h3 { font: 750 clamp(23px, 2.7vw, 36px)/1.15 var(--font-heading); letter-spacing: -.04em; margin: 0 0 8px; }
-.commerce-promo-copy > p:not(.commerce-promo-kicker) { font-size: 13px; line-height: 1.55; }
+.commerce-promo-copy h3 { font: 750 clamp(22px, 2.2vw, 31px)/1.18 var(--font-heading); letter-spacing: -.035em; margin: 0 0 8px; text-wrap: balance; }
+.commerce-promo-copy > p:not(.commerce-promo-kicker) { font-size: 13px; line-height: 1.55; margin: 0 0 18px; }
 .commerce-promo-copy button {
-  margin-top: 18px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  min-height: 44px; padding: 8px 12px; border: 0; border-radius: 8px;
+  margin-top: auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 8px 16px; border: 0; border-radius: 8px;
   background: #fff; color: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
 }
 .commerce-promo-copy button svg { flex: none; }

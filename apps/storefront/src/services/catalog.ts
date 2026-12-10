@@ -1,5 +1,6 @@
 import type { Product } from '../types';
 import { createHttpClient } from './http';
+import { resolveApiBaseUrl } from '../utils/apiBase';
 
 export interface CatalogService {
   list(): Promise<Product[]>;
@@ -14,5 +15,5 @@ export function createRemoteCatalog(baseUrl: string): CatalogService {
   };
 }
 
-const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+const baseUrl = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 export const catalogService = createRemoteCatalog(baseUrl);

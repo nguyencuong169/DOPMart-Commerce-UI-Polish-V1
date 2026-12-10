@@ -449,7 +449,6 @@ function edit(p?: AdminProduct) {
         sugar: "",
         sodium: "",
         protein: "",
-        artType: "",
         badge: "",
       };
   rightPanelMode.value = "form";

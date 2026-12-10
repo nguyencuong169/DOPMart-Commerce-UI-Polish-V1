@@ -348,17 +348,17 @@ onUnmounted(() => {
   gap: 15px;
   min-height: 52px;
   padding: 11px 18px 11px 22px;
-  border: 1px solid #ffffffaa;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: #d71920;
-  color: #fff;
+  background: var(--commerce-paper);
+  color: var(--commerce-action);
   font-size: 14px;
   font-weight: 750;
   box-shadow: 0 8px 20px #22112129;
   cursor: pointer;
-  transition: background .2s, transform .2s;
+  transition: background .2s, color .2s, transform .2s;
 }
-.campaign-cta:hover { background: #981920; transform: translateY(-2px); }
+.campaign-cta:hover { background: var(--commerce-neutral); color: var(--commerce-action-hover); transform: translateY(-2px); }
 .campaign-cta:active { transform: translateY(1px); }
 .campaign-signature { display: grid; gap: 5px; }
 .campaign-note { margin: 0; color: var(--campaign-muted); font-size: 11px; line-height: 1.4; }

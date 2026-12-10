@@ -1,4 +1,4 @@
-<script setup lang="ts">import type {vouchers} from "../../data/dealsData";defineProps<{v:typeof vouchers[number];isSaved:boolean}>();const emit=defineEmits<{save:[code:string,amount:number]}>();</script><template>
+<script setup lang="ts">export interface VoucherItem{code:string;title:string;desc:string;amount:number;tone?:string;icon?:string;iconBg?:string;}defineProps<{v:VoucherItem;isSaved:boolean}>();const emit=defineEmits<{save:[code:string,amount:number]}>();</script><template>
                   <div class="voucher-ticket" :class="v.tone">
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                       <span class="voucher-icon-box" :style="{background:v.iconBg}" style=" font-size: 18px; font-weight: 800; color: var(--primary);">

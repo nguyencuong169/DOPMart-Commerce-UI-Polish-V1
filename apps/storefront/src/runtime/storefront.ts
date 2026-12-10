@@ -132,6 +132,7 @@ export const actions={
   saveAndApplyVoucher(code:string){applyCouponCode(code);},
   async copyGroupOrderInvite(){try{await navigator.clipboard.writeText(window.location.origin+'/products');showToast('Đã sao chép liên kết cửa hàng','success');}catch{showToast('Không thể sao chép liên kết','error');}},
   saveProfileModal(name?:string,phone?:string,email?:string,dob?:string){Object.assign(auth.profile,{name:name||auth.profile.name,phone:phone||auth.profile.phone,email:email||auth.profile.email,dob:dob||auth.profile.dob});closeModal();},
+  async saveNewAddress(label:string,detail:string){const recipient=(label||auth.profile.name||'Người nhận').trim();const address=detail.trim();if(!address)return;if(customer.remote&&customer.connected.value){try{const created=await customer.request<{id:string;recipient:string;phone:string;address:string}>('/commerce/addresses','POST',{recipient,phone:auth.profile.phone||'',address});auth.addresses.push({id:created.id,label:created.recipient,recipient:created.recipient,phone:created.phone,detail:created.address,isDefault:false,type:'home'});showToast('Đã lưu địa chỉ','success');}catch{showToast('Không thể lưu địa chỉ','error');}}else{auth.addresses.push({id:'addr-'+Date.now(),label:recipient,recipient,phone:auth.profile.phone||'',detail:address,isDefault:false,type:'home'});showToast('Đã lưu địa chỉ','success');}closeModal();},
 };
 export function initializeStorefront(){
   if(!customer.connected.value)commerce.cart=readGuestCart(localStorage);

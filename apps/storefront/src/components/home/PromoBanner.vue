@@ -1,11 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ArrowRight, Tag } from '@lucide/vue';
 import { actions } from '../../runtime/storefront';
-import { products, loadProducts, loadCombos } from '../../stores/catalog';
+import { categories, products, loadProducts, loadCombos } from '../../stores/catalog';
+import { resolveCategoryImageUrl } from '../../utils/productArtwork';
 import CatalogProductArtwork from '../common/CatalogProductArtwork.vue';
 const props = defineProps<{ loading?: boolean }>();
 const featuredCombo = computed(() => products.find(product => product.category === 'combo') ?? null);
+const comboCategoryImage = computed(() => {
+  const icon = categories.find(category => category.id === 'combo')?.icon || 'uploads/categories/combo.webp';
+  return resolveCategoryImageUrl(icon);
+});
+const saleCategoryImage = computed(() => {
+  const icon = categories.find(category => category.id === 'sale')?.icon || 'uploads/categories/sale.webp';
+  return resolveCategoryImageUrl(icon);
+});
+const comboArtFailed = ref(false);
+const saleArtFailed = ref(false);
 onMounted(() => {
   void loadProducts();
   void loadCombos();
@@ -25,8 +36,9 @@ onMounted(() => {
             <p>Chọn combo cho những phút nghỉ vui hơn.</p>
             <button type="button" @click="actions.openCollection('Combo Tiết Kiệm','combo')">Khám phá combo <ArrowRight :size="17" aria-hidden="true"/></button>
           </div>
-          <div v-if="featuredCombo" class="commerce-promo-art">
-            <CatalogProductArtwork :product="featuredCombo" eager />
+          <div class="commerce-promo-art" :class="{ 'commerce-promo-art--photo': !featuredCombo && !!comboCategoryImage && !comboArtFailed }">
+            <CatalogProductArtwork v-if="featuredCombo" :product="featuredCombo" eager />
+            <img v-else-if="comboCategoryImage && !comboArtFailed" :src="comboCategoryImage" alt="" width="960" height="720" loading="lazy" decoding="async" @error="comboArtFailed = true" />
           </div>
         </article>
         <article class="commerce-promo sale-promo">
@@ -36,7 +48,10 @@ onMounted(() => {
             <p>Tìm những sản phẩm đang được giảm giá.</p>
             <button type="button" @click="actions.openCollection('Ưu đãi','sale')">Xem ưu đãi <ArrowRight :size="17" aria-hidden="true"/></button>
           </div>
-          <div class="commerce-promo-tag" aria-hidden="true"><Tag :size="104" :stroke-width="1.3"/><span>%</span></div>
+          <div v-if="saleCategoryImage && !saleArtFailed" class="commerce-promo-art commerce-promo-art--photo" aria-hidden="true">
+            <img :src="saleCategoryImage" alt="" width="960" height="720" loading="lazy" decoding="async" @error="saleArtFailed = true" />
+          </div>
+          <div v-else class="commerce-promo-tag" aria-hidden="true"><Tag :size="104" :stroke-width="1.3"/><span>%</span></div>
         </article>
       </div>
     </div>
@@ -48,6 +63,14 @@ onMounted(() => {
   min-height: 0;
   display: grid;
   place-items: center;
+  align-self: center;
+}
+.commerce-promo-art--photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
 }
 .commerce-promo-art :deep(.commerce223-combo-art),
 .commerce-promo-art :deep(img) {
@@ -55,5 +78,25 @@ onMounted(() => {
   height: 100%;
   max-height: 220px;
   object-fit: contain;
+}
+.commerce-promo-art--photo :deep(img) {
+  display: block;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+  mix-blend-mode: normal;
+  transition: transform 280ms var(--ease-out);
+}
+@media (hover: hover) {
+  .commerce-promo:hover .commerce-promo-art--photo :deep(img) {
+    transform: scale(1.035);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .commerce-promo-art--photo :deep(img),
+  .commerce-promo:hover .commerce-promo-art--photo :deep(img) {
+    transition: none;
+    transform: none;
+  }
 }
 </style>

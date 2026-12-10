@@ -1,5 +1,16 @@
 import { ref } from 'vue';
-const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+const configuredBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const base = (() => {
+  if (!configuredBase) return '/api';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  if (host && !['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)) {
+    try {
+      const u = new URL(configuredBase);
+      if (['localhost', '127.0.0.1', '::1', '[::1]'].includes(u.hostname)) return u.pathname.replace(/\/+$/, '') || '/api';
+    } catch { /* relative */ }
+  }
+  return configuredBase;
+})();
 
 function getStorageItem(key: string): string {
   return typeof localStorage !== 'undefined' ? localStorage.getItem(key) || '' : '';

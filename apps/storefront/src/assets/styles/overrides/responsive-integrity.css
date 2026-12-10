@@ -133,7 +133,10 @@
 .storefront-layout .storefront-content .deals-view > .section-block > .container{width:100%;max-width:none;max-inline-size:none;box-sizing:border-box;padding-inline:clamp(16px,3vw,48px);margin-inline:auto}
 @media(min-width:768px){
 .storefront-layout #hero-section .campaign-art{max-width:calc(max(280px,100dvh - var(--commerce-hero-offset,120px) - 90px) * 1.39);justify-self:center}
-
+}
+@media(min-width:960px){
+.storefront-layout #hero-section .campaign-banner{min-height:clamp(490px,calc(100dvh - var(--commerce-hero-offset,120px) - 180px),610px)}
+.storefront-layout #hero-section .campaign-art{max-width:clamp(460px,46vw,680px)}
 }
 
 /* Homepage merchandise uses one full-width gutter and a shared shelf rhythm. */
