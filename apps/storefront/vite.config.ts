@@ -11,7 +11,7 @@ export default defineConfig({
   plugins: [vue(), tailwindcss()],
   server: {
     host: '0.0.0.0',
-    port: Number(process.env.PORT || process.env.VITE_PORT || 3000),
+    port: Number(process.env.STOREFRONT_PORT || process.env.VITE_PORT || 5173),
     strictPort: true,
     allowedHosts: true,
     hmr: false,
