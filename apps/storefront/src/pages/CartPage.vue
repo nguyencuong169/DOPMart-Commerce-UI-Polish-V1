@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import EmptyState from "../components/common/EmptyState.vue";
-import CommercePageHeading from "../components/common/CommercePageHeading.vue";
+import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import { computed, ref, useId } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import {
@@ -14,6 +14,7 @@ import {
   AlertCircle,
   Plus,
   Check,
+  ChevronRight,
 } from "@lucide/vue";
 import { actions } from "../runtime/storefront";
 import {
@@ -37,7 +38,6 @@ import { formatMoney } from "../utils/formatMoney";
 import { needsCartQuantityReview } from "../utils/cartTotals";
 import { useCartTotals } from "../composables/useCartTotals";
 import CheckoutSummary from "../components/common/CheckoutSummary.vue";
-import PurchaseSteps from "../components/common/PurchaseSteps.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 
 const router = useRouter();
@@ -235,10 +235,16 @@ async function removeSelected() {
     :class="{ 'has-purchase-rail': enriched.length }"
   >
     <div class="container">
-      <PurchaseSteps current="cart" />
-      <CommercePageHeading
+      <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
+        <RouterLink to="/">Trang chủ</RouterLink
+        ><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page"
+          >Giỏ hàng</span
+        >
+      </nav>
+      <PurchasePageHeader
+        step="cart"
         kicker="DOP MART · MUA SẮM"
-        title="Giỏ hàng của bạn"
+        title="Giỏ hàng"
         :description="
           enriched.length
             ? enriched.length + ' loại sản phẩm trong giỏ'
@@ -251,7 +257,7 @@ async function removeSelected() {
             sắm</RouterLink
           ></template
         >
-      </CommercePageHeading>
+      </PurchasePageHeader>
       <EmptyState
         v-if="!commerce.cart.length"
         class="purchase-panel purchase-empty"
@@ -290,7 +296,7 @@ async function removeSelected() {
                 :disabled="!selected.length || busy"
                 @click="removeSelected"
               >
-                <Trash2 :size="16" aria-hidden="true" /> Xóa đã chọn
+                <Trash2 :size="16" aria-hidden="true" /><span>Xóa<span class="cart25-remove-suffix"> đã chọn</span></span>
               </button>
             </div>
             <div class="cart25-table-head" aria-hidden="true">
@@ -321,7 +327,7 @@ async function removeSelected() {
                   ><small class="cart25-stock" v-if="item.product.inventory"
                     >Còn {{ item.stock }} sản phẩm</small
                   ><span class="cart25-mobile-price"
-                    >{{ formatMoney(item.product.price) }} / sản phẩm</span
+                    >{{ formatMoney(item.product.price) }}<span class="cart25-unit-suffix"> / sản phẩm</span></span
                   >
                 </div>
               </div>
@@ -640,7 +646,7 @@ async function removeSelected() {
               :disabled="!selected.length || busy || reviewRequired"
               @click="actions.proceedToCheckout()"
             >
-              Thanh toán <ArrowRight :size="18" aria-hidden="true" />
+              Thanh toán<template v-if="selectedCount"> ({{ selectedCount }})</template> <ArrowRight :size="18" aria-hidden="true" />
             </button>
           </div>
           <p class="purchase-summary-foot">
@@ -759,10 +765,10 @@ async function removeSelected() {
 .cart25-team-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cart25-team-controls select{min-height:40px;padding:0 12px;border:1px solid var(--line,var(--commerce-line));border-radius:10px;background:var(--surface,var(--commerce-paper));color:var(--ink,var(--commerce-ink))}
 @media(max-width:640px){.cart25-team-controls{width:100%}.cart25-team-controls select,.cart25-team-controls button{flex:1;min-width:0}}
-.cart25-team{background:var(--commerce-neutral);color:var(--commerce-ink);border:1px solid var(--commerce-line);border-radius:18px;padding:20px;gap:16px}
-.cart25-team h2{color:var(--commerce-ink);font-weight:800}.cart25-team p{color:var(--commerce-muted);line-height:1.55}.cart25-team-icon{color:var(--commerce-action);background:var(--commerce-action-soft);border-radius:14px}
+.cart25-team{background:var(--commerce-paper);color:var(--commerce-ink);border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);padding:20px;gap:16px}
+.cart25-team h2{color:var(--commerce-ink);font-weight:800}.cart25-team p{color:var(--commerce-muted);line-height:1.55}.cart25-team-icon{color:var(--commerce-action);background:var(--commerce-action-soft);border-radius:var(--commerce-control-radius)}
 .cart25-team-controls select{background:var(--commerce-paper);color:var(--commerce-ink);min-height:46px;border-color:var(--commerce-field-line)}
-.cart25-team-controls .cart-group-cta{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 20px;border:1px solid var(--commerce-action);border-radius:999px;background:var(--commerce-action);color:var(--commerce-paper);font-weight:800;white-space:nowrap}
+.cart25-team-controls .cart-group-cta{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 20px;border:1px solid var(--commerce-action);border-radius:var(--commerce-control-radius);background:var(--commerce-action);color:var(--commerce-paper);font-weight:800;white-space:nowrap}
 .cart25-team-controls .cart-group-cta:hover:not(:disabled){background:var(--commerce-action-hover);color:var(--commerce-paper)}
-@media(max-width:640px){.cart25-team{padding:16px}.cart25-team-controls{display:grid;grid-template-columns:1fr 1.5fr}.cart25-team-controls .cart-group-cta{padding:0 12px}}
+@media(max-width:640px){.cart25-team{padding:16px}.cart25-team-controls{display:flex;flex-wrap:wrap;gap:10px}.cart25-team-controls select{flex:0 0 auto;min-width:112px}.cart25-team-controls .cart-group-cta{flex:1 1 168px;padding:0 16px}}
 </style>

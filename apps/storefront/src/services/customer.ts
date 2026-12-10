@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import type { Product } from '../types';
 import { resolveApiBaseUrl } from '../utils/apiBase';
+import { auth } from '../stores/auth';
 
 export const remote = true;
 const base = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
@@ -10,22 +11,35 @@ export const connected = ref(false);
 export const sessionReady = ref(false);
 let restorePromise: Promise<boolean> | null = null;
 
+function clearCustomerSessionState() {
+  auth.signedIn = false;
+  Object.assign(auth.profile, { name: '', email: '', phone: '', dob: '' });
+}
+
 export function restoreSession(): Promise<boolean> {
   if (restorePromise) return restorePromise;
   restorePromise = (async () => {
     if (!token) {
       connected.value = false;
+      clearCustomerSessionState();
       sessionReady.value = true;
       return false;
     }
     try {
-      await request('/commerce/profile');
+      const profile = await request<{ name?: string; email?: string; phone?: string | null }>('/commerce/profile');
+      Object.assign(auth.profile, {
+        name: profile.name || '',
+        email: profile.email || '',
+        phone: profile.phone || '',
+      });
+      auth.signedIn = true;
       connected.value = true;
       return true;
     } catch {
       token = '';
       if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
       connected.value = false;
+      clearCustomerSessionState();
       return false;
     } finally {
       sessionReady.value = true;
@@ -89,6 +103,8 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
       token = '';
       if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
       connected.value = false;
+      clearCustomerSessionState();
+      restorePromise = null;
     }
     throw Error('API ' + r.status);
   }
@@ -102,6 +118,7 @@ export async function login(email: string, password: string, name?: string) {
   if (typeof localStorage !== 'undefined') localStorage.setItem(TOKEN_KEY, result.token);
   connected.value = true;
   sessionReady.value = true;
+  restorePromise = null;
 }
 
 export async function logout() {
@@ -111,6 +128,8 @@ export async function logout() {
     token = '';
     if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
     connected.value = false;
+    clearCustomerSessionState();
+    restorePromise = null;
   }
 }
 

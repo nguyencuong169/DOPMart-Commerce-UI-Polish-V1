@@ -384,7 +384,6 @@ void loadCombos();
                 v-if="p.inventory"
                 class="pdp25-stock"
                 :class="{ out: soldOut }"
-                ><span class="pdp211-stock-dot"></span
                 >{{ soldOut ? "Hết hàng" : "Còn hàng" }}</span
               >
             </div>
@@ -724,11 +723,13 @@ void loadCombos();
         </section>
         <section
           v-if="related.length"
-          class="pdp25-related"
+          class="purchase-panel pdp25-related"
           aria-label="Sản phẩm liên quan"
         >
           <SectionHeader
+            kicker="DOP MART · GỢI Ý"
             title="Có thể bạn cũng thích"
+            description="Những lựa chọn tương tự phù hợp với khẩu vị của bạn."
             actionLabel="Xem tất cả →"
             @action="actions.openCatalogCategory(p.category)"
           />

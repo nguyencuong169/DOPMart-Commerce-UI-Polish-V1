@@ -14,6 +14,7 @@ export default defineConfig({
     port: Number(process.env.PORT || process.env.VITE_PORT || 3000),
     strictPort: true,
     allowedHosts: true,
+    hmr: false,
     fs: {
       allow: [repoRoot],
     },

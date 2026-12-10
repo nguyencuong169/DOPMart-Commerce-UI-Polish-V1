@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import EmptyState from "../components/common/EmptyState.vue";
-import CommercePageHeading from "../components/common/CommercePageHeading.vue";
+import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import * as customer from "../services/customer";
 import {
   clearRemoteCart,
@@ -426,17 +426,17 @@ onMounted(() => {
 <template>
   <main id="account-view" class="account-view active customer26 purchase-page">
     <div class="container">
-      <nav class="customer26-breadcrumb" aria-label="Đường dẫn">
+      <nav class="customer26-breadcrumb purchase-breadcrumb" aria-label="Đường dẫn">
         <RouterLink to="/">Trang chủ</RouterLink
         ><ChevronRight :size="14" /><RouterLink
           v-if="tab !== 'overview'"
           to="/account"
           >Tài khoản</RouterLink
-        ><ChevronRight v-if="tab !== 'overview'" :size="14" /><span>{{
+        ><ChevronRight v-if="tab !== 'overview'" :size="14" /><span aria-current="page">{{
           tab === "overview" ? "Tài khoản" : titles[tab]
         }}</span>
       </nav>
-      <CommercePageHeading
+      <PurchasePageHeader
         kicker="DOP MART · YOUR SPACE"
         :title="titles[tab]"
         description="Quản lý trải nghiệm mua sắm tại DOP Mart."
@@ -456,7 +456,7 @@ onMounted(() => {
             ><UserRound :size="17" /> Đăng nhập</RouterLink
           ></template
         >
-      </CommercePageHeading>
+      </PurchasePageHeader>
       <div class="customer26-layout">
         <CustomerNav :current="tab" />
         <div class="customer26-content">

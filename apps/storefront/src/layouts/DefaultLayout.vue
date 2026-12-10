@@ -70,10 +70,22 @@ let railElement:HTMLElement|null=null;
 // Reserve the actual height of fixed mobile controls exactly once. A rail may
 // appear/disappear after a cart update, an async product load or navigation.
 function measureBottomControls(){
-  const height=(element:HTMLElement|null)=>element&&getComputedStyle(element).position==='fixed'
-    ? Math.ceil(element.getBoundingClientRect().height) : 0;
+  const navSpace=(element:HTMLElement|null)=>{
+    if(!element||getComputedStyle(element).position!=='fixed')return 0;
+    const rect=element.getBoundingClientRect();
+    const orb=element.querySelector<HTMLElement>('.bnav-active-orb');
+    const badge=element.querySelector<HTMLElement>('.bnav-badge');
+    const topEdge=Math.min(
+      rect.top,
+      orb?orb.getBoundingClientRect().top:rect.top,
+      badge?badge.getBoundingClientRect().top:rect.top,
+    );
+    return Math.ceil(Math.max(0,window.innerHeight-topEdge)+8);
+  };
+  const railSpace=(element:HTMLElement|null)=>element&&getComputedStyle(element).position==='fixed'
+    ? Math.ceil(element.getBoundingClientRect().height+8) : 0;
   const root=document.documentElement.style;
-  const nav=height(navElement)+'px',rail=height(railElement)+'px';
+  const nav=navSpace(navElement)+'px',rail=railSpace(railElement)+'px';
   if(root.getPropertyValue('--commerce-nav-measured')!==nav)root.setProperty('--commerce-nav-measured',nav);
   if(root.getPropertyValue('--commerce-rail-measured')!==rail)root.setProperty('--commerce-rail-measured',rail);
 }

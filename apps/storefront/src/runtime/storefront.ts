@@ -137,6 +137,13 @@ export const actions={
 export function initializeStorefront(){
   if(!customer.connected.value)commerce.cart=readGuestCart(localStorage);
   void loadProducts();
+  if(customer.remote){
+    void customer.restoreSession().then((restored)=>{
+      if(restored && customer.connected.value){
+        void Promise.allSettled([reloadRemoteCart(), reloadRemoteWishlist()]);
+      }
+    });
+  }
 }
 watch(customer.connected,(connected,previous)=>{if(!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}else if(connected&&!previous){checkoutDraft.delivery=null;}},{flush:'sync'});
 export function installHandlers(){}

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import EmptyState from "../components/common/EmptyState.vue";
-import CommercePageHeading from "../components/common/CommercePageHeading.vue";
+import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import { computed, ref, watch, reactive, nextTick, onUnmounted } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import {
@@ -16,6 +16,7 @@ import {
   AlertCircle,
   CheckCircle2,
   CircleAlert,
+  ChevronRight,
 } from "@lucide/vue";
 import * as customer from "../services/customer";
 import {
@@ -50,7 +51,6 @@ import {
   type DeliveryFields,
 } from "../utils/checkoutValidation";
 import CheckoutSummary from "../components/common/CheckoutSummary.vue";
-import PurchaseSteps from "../components/common/PurchaseSteps.vue";
 
 const router = useRouter();
 const totals = useCartTotals();
@@ -362,8 +362,16 @@ async function submit() {
     :class="{ 'has-purchase-rail': selected.length }"
   >
     <div class="container">
-      <PurchaseSteps current="checkout" />
-      <CommercePageHeading
+      <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
+        <RouterLink to="/">Trang chủ</RouterLink
+        ><ChevronRight :size="14" aria-hidden="true" /><RouterLink to="/cart"
+          >Giỏ hàng</RouterLink
+        ><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page"
+          >Thanh toán</span
+        >
+      </nav>
+      <PurchasePageHeader
+        step="checkout"
         kicker="DOP MART · ĐẶT HÀNG"
         title="Thanh toán"
         description="Chốt món yêu thích, nhận hàng tại văn phòng."
@@ -374,7 +382,7 @@ async function submit() {
             hàng</RouterLink
           ></template
         >
-      </CommercePageHeading>
+      </PurchasePageHeader>
       <EmptyState
         v-if="!selected.length"
         class="purchase-panel purchase-empty"

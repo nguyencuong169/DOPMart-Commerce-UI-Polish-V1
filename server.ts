@@ -66,7 +66,11 @@ async function startServer() {
     const vite = await createViteServer({
       root: storefrontDir,
       configFile: path.join(storefrontDir, 'vite.config.ts'),
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        allowedHosts: true,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);

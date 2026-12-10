@@ -1,261 +1,136 @@
-
-    :root {
-      /* ── Primitives (theo giá trị) ── */
-      /* DOP Mart brand palette */
-      --primary: #FF5B57;
-      --primary-hover: #E84A46;
-      --primary-pressed: #D93F3B;
-      --primary-soft: #FFF0EE;
-      --primary-tint: #FFF7F6;
-      --accent: #FFC531;
-      --accent-soft: #FFF8E1;
-      --pantry-green: #1E6F5C;
-      --pantry-green-soft: #E9F5F1;
-
-      /* Neutral ramp */
-      --gray-50: #F6F5F0;
-      --gray-100: #E5E2DC;
-      --gray-200: #D7D1C5;
-      --gray-300: #B7AE9E;
-      --gray-400: #817A6F;
-      --gray-500: #575148;
-      --gray-600: #3A342C;
-      --gray-700: #27241E;
-      --gray-800: #1A1814;
-      --gray-900: #12110D;
-
-      /* ── Semantic layer (theo vai trò) ── */
-      /* Surface stack — 5 mức (light) */
-      --surface-canvas: var(--gray-50);
-      --surface-raised: var(--gray-100);
-      --surface-overlay: #FFFFFF;
-      --surface-sunken: var(--gray-100);
-      --surface-inverse: var(--gray-900);
-
-      /* Background roles */
-      --bg-canvas: var(--surface-canvas);
-      --bg-surface: var(--surface-raised);
-
-      /* Text roles */
-      --text-primary: #18181B;
-      --text-secondary: #52525B;
-      --text-tertiary: var(--gray-400);
-      --text-inverse: var(--gray-50);
-      --text-placeholder: #6B7280;
-
-      /* Border roles */
-      --border-hairline: #E5E2DC;
-      --border-strong: #D7D1C5;
-      --border-subtle: oklch(0% 0 0 / 0.06);
-      --pantry-green-border: rgba(30, 111, 92, 0.35);
-
-      /* Light-mode surface roles */
-      --surface-card: #FFFFFF;
-      --surface-sidebar: #EFECE6;
-      --surface-search: #F3F1EC;
-
-      /* Badge roles (light mode, high contrast) */
-      --emerald: #059669;
-      --emerald-hover: #10B981;
-      --badge-sale-bg: #FEE2E2;
-      --badge-sale-text: #DC2626;
-
-      /* ── Colorize: accent tint (lifted from PromoBanner hover) ── */
-      --color-accent-tint: #FDF3E7;
-
-      /* ── Homepage component dimensions ── */
-      --promo-card-min-height: 190px;
-      --promo-card-padding: 22px 24px;
-      --promo-card-radius: 20px;
-      --promo-card-gap: 10px;
-      --promo-art-width: 40%;
-      --promo-art-min-width: 112px;
-      --promo-art-height: 142px;
-      --promo-art-margin-right: -4px;
-      --promo-mobile-min-height: 158px;
-      --promo-mobile-padding: 17px 16px;
-      --promo-mobile-radius: 17px;
-      --promo-mobile-art-width: 36%;
-      --promo-mobile-art-min-width: 88px;
-      --promo-mobile-art-height: 116px;
-      --promo-mobile-art-margin-right: -5px;
-      --promo-mobile-btn-height: 32px;
-      --promo-mobile-btn-padding-inline: 13px;
-      --mobile-cat-card-size: 88px;
-      --mobile-cat-card-min-height: 98px;
-      --mobile-cat-card-padding: 9px 6px;
-      --mobile-cat-card-radius: 14px;
-      --mobile-cat-art-size: 42px;
-      --mobile-cat-label-min-height: 28px;
-      --section-mobile-gap: 26px;
-      --hero-mobile-title-max-width: 420px;
-      --hero-mobile-sub-max-width: 390px;
-      --hero-mobile-btn-height: 40px;
-      --hero-mobile-btn-padding-inline: 15px;
-      --hero-mobile-btn-font-size: 12.5px;
-      --hero-mobile-cutout-height: clamp(190px, 56vw, 250px);
-      --hero-mobile-cutout-max-width: 430px;
-      --hero-mobile-promo-min-width: 76px;
-      --hero-mobile-card-padding: 14px 12px;
-      --hero-mobile-card-max-width: 65%;
-      --filter-shadow-soft: drop-shadow(0 16px 18px rgba(66, 47, 25, 0.12));
-
-      /* ── Homepage decorative / structural ── */
-      --hero-decoration-size: 330px;
-      --hero-decoration-right: -110px;
-      --hero-decoration-top: -170px;
-      --hero-copy-max-width: 590px;
-      --hero-title-max-width: 570px;
-      --hero-sub-max-width: 440px;
-      --hero-grid-min-height: 420px;
-      --hero-grid-min-height-lg: 560px;
-      --hero-copy-min-height: 380px;
-      --hero-copy-min-height-lg: 500px;
-      --shelf-desc-max-width: 210px;
-      --neg-space-3-5: -14px;
-
-      /* ── Overlay / modal structural ── */
-      --modal-max-width: 460px;
-      --toast-bottom: 82px;
-
-      /* Status roles */
-      --success: var(--pantry-green);
-      --success-soft: var(--pantry-green-soft);
-      --warning: var(--accent);
-      --warning-soft: var(--accent-soft);
-      --error: #DC2626;
-      --error-soft: #FEE2E2;
-
-      /* ── Typography ── */
-      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      --font-heading: 'Be Vietnam Pro', 'Inter', sans-serif;
-      --text-xs: 13px;
-      --text-sm: 15px;
-      --text-base: 16px;
-      --text-md: 18px;
-      --text-lg: 21px;
-      --text-xl: 25px;
-      --text-2xl: 32px;
-      --text-3xl: 55px;
-      --text-4xl: 60px;
-      --line-tight: 1.2;
-      --line-normal: 1.5;
-      --line-relaxed: 1.65;
-
-      /* ── Spacing scale: 4px base ── */
-      --space-0-5: 2px;
-      --space-1: 4px;
-      --space-2: 8px;
-      --space-3: 12px;
-      --space-4: 16px;
-      --space-5: 20px;
-      --space-6: 24px;
-      --space-7: 28px;
-      --space-8: 32px;
-      --space-9: 36px;
-      --space-10: 40px;
-      --space-10-5: 42px;
-      --space-11: 44px;
-      --space-12: 48px;
-      --space-2-5: 10px;
-      --space-3-5: 14px;
-      --space-4-5: 18px;
-      --space-5-5: 22px;
-      --space-6-5: 26px;
-      --space-7-5: 30px;
-      --space-8-5: 34px;
-      --space-9-5: 38px;
-      --space-0-25: 1px;
-      --space-90: 360px;
-      --space-120: 300px;
-      --space-125: 312px;
-      --space-130: 325px;
-      --space-140: 350px;
-
-      /* ── Component dimensions ── */
-      --product-media-height: 130px;
-      --product-img-max-height: 118px;
-      --wish-btn-size: 44px;
-      --cart-btn-size: 44px;
-      --cart-btn-radius: 10px;
-      --cart-btn-icon-size: 17px;
-      --pill-padding: 3px 10px;
-      --pill-font-size: var(--text-xs);
-      --header-height: 64px;
-      --header-height-lg: 70px;
-      --search-height: 40px;
-      --icon-btn-size: 38px;
-      --badge-size: 17px;
-      --mobile-drawer-width: 270px;
-      --container-max-width: 1200px;
-      --search-max-width: 390px;
-      --search-min-width: 180px;
-      --hero-cutout-height: 295px;
-      --hero-cutout-max-height: 295px;
-      --hero-cutout-lg-height: clamp(220px, 27vw, 340px);
-      --hero-cutout-lg-max-width: 520px;
-      --hero-visual-max-width: 470px;
-      --section-vertical-gap: 48px;
-      --section-vertical-gap-lg: 64px;
-      --cat-card-size: 84px;
-      --cat-card-max-size: 145px;
-      --cat-art-size: 46px;
-      --space-9: 36px;
-      --space-7-5: 30px;
-      --space-4-5: 18px;
-      --space-6-5: 26px;
-      --space-5-5: 22px;
-      --space-3-5: 14px;
-      --space-2-5: 10px;
-      --space-1-5: 6px;
-      --space-0-25: 1px;
-      --primary-tint-border: rgba(255, 91, 87, 0.25);
-
-      /* ── Shape and elevation ── */
-      --radius-xs: 8px;
-      --radius-sm: 12px;
-      --radius-md: 16px;
-      --radius-card: 18px;
-      --radius-lg: 20px;
-      --radius-xl: 24px;
-      --radius-btn: 9999px;
-      --radius-icon-btn: 12px;
-      --radius-pill: 9999px;
-      --shadow-card: 0 2px 12px rgba(23, 20, 13, 0.035);
-      --shadow-card-hover: 0 8px 22px rgba(23, 20, 13, 0.075);
-      --shadow-float: 0 12px 28px rgba(23, 20, 13, 0.14);
-      --shadow-ambient: 0 0 20px rgba(23, 20, 13, 0.06);
-      --shadow-direct: 0 4px 12px rgba(23, 20, 13, 0.08);
-      --focus-ring: 0 0 0 3px rgba(255, 91, 87, 0.18);
-
-      /* ── Shared control sizing ── */
-      --control-height-sm: 36px;
-      --control-height: 42px;
-      --control-height-lg: 48px;
-
-      /* ── Motion ── */
-      --motion-fast: 100ms;
-      --motion-base: 150ms;
-      --motion-normal: 200ms;
-      --motion-slow: 300ms;
-      --motion-page: 400ms;
-      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-      --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-
-      /* ── Z-index ── */
-      --z-dropdown: 10;
-      --z-sticky: 20;
-      --z-drawer: 30;
-      --z-modal: 40;
-      --z-toast: 50;
-      --z-tooltip: 60;
-
-      /* ── Back-compat aliases (giữ tên cũ trỏ tới semantic mới) ── */
-      --text-main: var(--text-primary);
-      --text-muted: var(--text-secondary);
-      --text-subtle: var(--text-tertiary);
-      --bg-page: var(--surface-canvas);
-      --bg-surface: var(--surface-raised);
-      --bg-surface-soft: var(--surface-sunken);
-    }
+/* DOP Mart Storefront — Core Design Tokens */
+:root {
+  --primary: #FF5B57;
+  --primary-hover: #E84A46;
+  --primary-soft: #FFF0EE;
+  --primary-tint: #FFF7F6;
+  --accent: #FFC531;
+  --accent-soft: #FFF8E1;
+  --pantry-green: #1E6F5C;
+  --gray-50: #F6F5F0;
+  --gray-100: #E5E2DC;
+  --gray-400: #817A6F;
+  --gray-700: #27241E;
+  --surface-canvas: var(--gray-50);
+  --surface-raised: var(--gray-100);
+  --surface-sunken: var(--gray-100);
+  --bg-surface: var(--surface-raised);
+  --text-primary: #18181B;
+  --text-secondary: #52525B;
+  --text-tertiary: var(--gray-400);
+  --text-inverse: var(--gray-50);
+  --text-placeholder: #6B7280;
+  --border-hairline: #E5E2DC;
+  --border-strong: #D7D1C5;
+  --surface-card: #FFFFFF;
+  --surface-sidebar: #EFECE6;
+  --surface-search: #F3F1EC;
+  --promo-card-min-height: 190px;
+  --promo-card-padding: 22px 24px;
+  --promo-art-width: 40%;
+  --promo-art-min-width: 112px;
+  --promo-art-height: 142px;
+  --promo-art-margin-right: -4px;
+  --promo-mobile-art-width: 36%;
+  --promo-mobile-art-min-width: 88px;
+  --promo-mobile-art-height: 116px;
+  --promo-mobile-art-margin-right: -5px;
+  --promo-mobile-btn-height: 32px;
+  --promo-mobile-btn-padding-inline: 13px;
+  --mobile-cat-card-size: 88px;
+  --mobile-cat-card-min-height: 98px;
+  --mobile-cat-card-padding: 9px 6px;
+  --mobile-cat-card-radius: 14px;
+  --mobile-cat-art-size: 42px;
+  --mobile-cat-label-min-height: 28px;
+  --section-mobile-gap: 26px;
+  --hero-mobile-btn-height: 40px;
+  --hero-mobile-btn-padding-inline: 15px;
+  --hero-mobile-btn-font-size: 12.5px;
+  --filter-shadow-soft: drop-shadow(0 16px 18px rgba(66, 47, 25, 0.12));
+  --hero-decoration-size: 330px;
+  --hero-decoration-right: -110px;
+  --hero-decoration-top: -170px;
+  --hero-sub-max-width: 440px;
+  --hero-grid-min-height: 420px;
+  --hero-grid-min-height-lg: 560px;
+  --neg-space-3-5: -14px;
+  --modal-max-width: 460px;
+  --toast-bottom: 82px;
+  --success: var(--pantry-green);
+  --error: #DC2626;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: 'Be Vietnam Pro', 'Inter', sans-serif;
+  --text-xs: 13px;
+  --text-sm: 15px;
+  --text-base: 16px;
+  --text-md: 18px;
+  --text-lg: 21px;
+  --text-xl: 25px;
+  --text-2xl: 32px;
+  --text-3xl: 55px;
+  --line-tight: 1.2;
+  --line-normal: 1.5;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-10-5: 42px;
+  --space-11: 44px;
+  --space-2-5: 10px;
+  --space-3-5: 14px;
+  --space-4-5: 18px;
+  --space-5-5: 22px;
+  --space-6-5: 26px;
+  --space-7-5: 30px;
+  --space-8-5: 34px;
+  --space-9-5: 38px;
+  --space-0-25: 1px;
+  --header-height-lg: 70px;
+  --search-height: 40px;
+  --icon-btn-size: 38px;
+  --badge-size: 17px;
+  --container-max-width: 1200px;
+  --hero-cutout-max-height: 295px;
+  --cat-card-size: 84px;
+  --cat-card-max-size: 145px;
+  --cat-art-size: 46px;
+  --space-1-5: 6px;
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-card: 18px;
+  --radius-xl: 24px;
+  --radius-icon-btn: 12px;
+  --radius-pill: 9999px;
+  --shadow-card: 0 2px 12px rgba(23, 20, 13, 0.035);
+  --shadow-card-hover: 0 8px 22px rgba(23, 20, 13, 0.075);
+  --shadow-float: 0 12px 28px rgba(23, 20, 13, 0.14);
+  --shadow-ambient: 0 0 20px rgba(23, 20, 13, 0.06);
+  --shadow-direct: 0 4px 12px rgba(23, 20, 13, 0.08);
+  --focus-ring: 0 0 0 3px rgba(255, 91, 87, 0.18);
+  --control-height-sm: 36px;
+  --control-height-lg: 48px;
+  --motion-fast: 100ms;
+  --motion-base: 150ms;
+  --motion-normal: 200ms;
+  --motion-slow: 300ms;
+  --motion-page: 400ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --z-dropdown: 10;
+  --z-sticky: 20;
+  --z-drawer: 30;
+  --z-modal: 40;
+  --z-toast: 50;
+  --z-tooltip: 60;
+  --text-main: var(--text-primary);
+  --text-muted: var(--text-secondary);
+  --bg-page: var(--surface-canvas);
+}

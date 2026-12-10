@@ -19,6 +19,8 @@ import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
 import CategoryTile from "../components/common/CategoryTile.vue";
 import { computed, ref, onMounted } from "vue";
+import { RouterLink } from "vue-router";
+import { ChevronRight } from "@lucide/vue";
 
 import { initialLoading, hasCatalogSnapshot, categories, loadCategories } from "../stores/catalog";
 import { discountPercent } from "../utils/discountPercent";
@@ -103,32 +105,37 @@ function pick(id: string) {
       aria-labelledby="deals-hero-heading"
     >
       <div class="container">
-        <div class="deals-hero-grid">
-          <div class="deals-hero-copy">
-            <div class="deals-kicker">Ưu đãi đặc biệt</div>
-            <h1 class="deals-hero-brand" id="deals-hero-heading">
-              Món ngon,<br /><span>giá hời.</span>
-            </h1>
-            <span class="deals-slogan">Thêm vui cho giờ nghỉ văn phòng.</span>
-            <p class="deals-hero-desc">
-              Khám phá combo và các sản phẩm đang có giá ưu đãi tại DOP Mart.
-            </p>
-            <div class="deals-hero-actions">
-              <button class="btn-pill-primary" @click="pick('all')">
-                Khám phá ưu đãi →
-              </button>
+        <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
+          <RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page">Ưu đãi</span>
+        </nav>
+        <div class="deals-hero-card">
+          <div class="deals-hero-grid">
+            <div class="deals-hero-copy">
+              <p class="purchase-kicker">DOP MART · ƯU ĐÃI</p>
+              <h1 class="deals-hero-brand" id="deals-hero-heading">
+                Món ngon, <span>giá hời.</span>
+              </h1>
+              <p class="deals-slogan">Thêm vui cho giờ nghỉ văn phòng.</p>
+              <p class="deals-hero-desc">
+                Khám phá mã giảm giá, combo và các sản phẩm đang có ưu đãi tại DOP Mart.
+              </p>
+              <div class="deals-hero-actions">
+                <button type="button" class="purchase-btn purchase-btn-primary" @click="pick('all')">
+                  Khám phá ưu đãi →
+                </button>
+              </div>
             </div>
-          </div>
 
-          <div class="deals-hero-visual">
-            <img
-              :src="snackArtwork"
-              alt=""
-              width="768"
-              height="576"
-              decoding="async"
-              fetchpriority="high"
-            />
+            <div class="deals-hero-visual">
+              <img
+                :src="snackArtwork"
+                alt=""
+                width="768"
+                height="576"
+                decoding="async"
+                fetchpriority="high"
+              />
+            </div>
           </div>
         </div>
 
@@ -193,11 +200,7 @@ function pick(id: string) {
             />
           </div>
           <p v-else class="coupon-strip-empty">
-            {{
-              voucherError
-                ? "Chưa tải được mã ưu đãi. Vui lòng thử lại sau."
-                : "Hiện chưa có mã ưu đãi nào."
-            }}
+            Hiện chưa có mã ưu đãi nào.
           </p>
         </div>
       </div>
@@ -205,19 +208,20 @@ function pick(id: string) {
 
     <!-- 3. 'Combo ưu đãi — Tiết kiệm hơn mỗi ngày' -->
     <section
+      v-if="comboDeals.length || initialLoading || (error && !hasCatalogSnapshot)"
       id="deals-combos-sec"
       class="section-block"
       aria-labelledby="deals-combos-heading"
     >
       <div class="container">
         <SectionHeader
+          kicker="MUA CÙNG ĐỒNG NGHIỆP"
           title="Combo ưu đãi"
-          headingId="deals-combos-heading"
-          actionLabel="Xem tất cả combo →"
+          description="Tiết kiệm hơn mỗi ngày với combo giờ nghỉ văn phòng."
+          heading-id="deals-combos-heading"
+          action-label="Xem tất cả combo →"
           @action="actions.openCollection('Tất cả Combo tiết kiệm', 'combo')"
-        >
-          <template #eyebrow>Tiết kiệm hơn mỗi ngày</template>
-        </SectionHeader>
+        />
 
         <p
           v-if="error && hasCatalogSnapshot"
@@ -253,14 +257,25 @@ function pick(id: string) {
     >
       <div class="container">
         <SectionHeader
+          kicker="DANH MỤC NỔI BẬT"
           title="Ưu đãi theo danh mục"
+          description="Chọn nhanh nhóm sản phẩm bạn đang tìm kiếm."
           heading-id="deals-category-heading"
-          actionLabel="Xem tất cả ưu đãi →"
+          action-label="Xem tất cả ưu đãi →"
           @action="pick('all')"
         />
 
         <div class="category-row" id="deals-category-grid">
-          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :icon="card.icon" :selected="dealsState.category === card.id || (card.id === 'sale' && dealsState.category === 'all')" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'" @select="pick"/>
+          <CategoryTile
+            v-for="card in categoryCards"
+            :key="card.id"
+            :id="card.id"
+            :name="card.name"
+            :icon="card.icon"
+            :selected="dealsState.category === card.id"
+            :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'"
+            @select="pick"
+          />
         </div>
       </div>
     </section>
@@ -273,13 +288,13 @@ function pick(id: string) {
     >
       <div class="container">
         <SectionHeader
+          kicker="KHUYẾN MÃI HÔM NAY"
           title="Sản phẩm đang giảm giá"
+          description="Giá ưu đãi cập nhật theo từng danh mục."
           heading-id="deals-hot-heading"
           :action-label="`Đến giỏ hàng (${cartCount}) →`"
           @action="actions.switchView('cart')"
-        >
-          <template #eyebrow>Giá ưu đãi theo danh mục</template>
-        </SectionHeader>
+        />
 
         <DealsFilter v-model="dealsState.category" />
 
@@ -292,7 +307,7 @@ function pick(id: string) {
             :items="hotItems"
             :loading="initialLoading"
             :error="hasCatalogSnapshot ? null : error"
-            empty-message="Hiện chưa có ưu đãi phù hợp."
+            empty-message="Hiện chưa có sản phẩm giảm giá trong mục này."
             empty-action-label="Khám phá sản phẩm"
             @empty-action="actions.openCatalogCategory('all')"
             @retry="loadProducts"
@@ -305,9 +320,26 @@ function pick(id: string) {
 </template>
 
 <style scoped>
-#deals-category-sec #deals-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;width:100%;max-width:none;overflow:visible;justify-items:stretch}
-#deals-category-sec #deals-category-grid :deep(.cat-card){width:100%;max-width:none;min-width:0;height:auto;min-height:148px;box-sizing:border-box;justify-content:flex-start;gap:8px}
-#deals-category-sec #deals-category-grid :deep(.cat-art){display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 auto;width:100%;max-width:none;height:auto;aspect-ratio:1.28;box-sizing:border-box;overflow:hidden;margin:0;padding:0;background:transparent}
-#deals-category-sec #deals-category-grid :deep(.cat-art img){position:static;display:block;width:100%;height:100%;min-height:0;max-width:100%;max-height:100%;object-fit:cover;object-position:center;mix-blend-mode:normal;transform:none;box-sizing:border-box}
-@media(max-width:767px){#deals-category-sec #deals-category-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px}}
+#deals-category-sec #deals-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;width:100%;max-width:none;overflow:visible;justify-items:stretch}
+#deals-category-sec #deals-category-grid :deep(.cat-card){width:100%;max-width:none;min-width:0;height:auto;box-sizing:border-box;justify-content:flex-start;gap:0;padding:0;overflow:hidden}
+#deals-category-sec #deals-category-grid :deep(.cat-art){display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 auto;width:100%;max-width:none;height:112px;box-sizing:border-box;overflow:hidden;margin:0;padding:0;border-radius:0;background:var(--commerce-neutral)}
+#deals-category-sec #deals-category-grid :deep(.cat-art img){position:static;display:block;width:100%;height:100%;object-fit:cover;object-position:center;mix-blend-mode:normal;transform:none;box-sizing:border-box}
+#deals-category-sec #deals-category-grid :deep(.category-tile-copy){padding:9px 8px 4px;width:100%;box-sizing:border-box}
+#deals-category-sec #deals-category-grid :deep(.category-tile-arrow){margin:0 8px 8px 0}
+@media(min-width:1080px){
+  #deals-category-sec #deals-category-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+  #deals-category-sec #deals-category-grid :deep(.cat-art){height:88px}
+}
+@media(min-width:768px) and (max-width:1079px){
+  #deals-category-sec #deals-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:767px){
+  #deals-category-sec #deals-category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #deals-category-sec #deals-category-grid :deep(.cat-card){border:0;border-radius:18px;box-shadow:0 2px 12px color-mix(in srgb,var(--commerce-ink) 5%,transparent)}
+  #deals-category-sec #deals-category-grid :deep(.cat-art){height:96px}
+  #deals-category-sec #deals-category-grid :deep(.category-tile-copy){padding:8px 10px 10px}
+  #deals-category-sec #deals-category-grid :deep(.cat-label){font-size:13.5px;font-weight:750}
+  #deals-category-sec #deals-category-grid :deep(.category-offer-caption){font-size:12.5px;font-weight:600}
+  #deals-category-sec #deals-category-grid :deep(.category-tile-arrow){display:none}
+}
 </style>

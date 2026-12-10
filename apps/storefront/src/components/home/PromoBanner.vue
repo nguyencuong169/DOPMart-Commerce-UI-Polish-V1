@@ -38,7 +38,7 @@ onMounted(() => {
           </div>
           <div class="commerce-promo-art" :class="{ 'commerce-promo-art--photo': !featuredCombo && !!comboCategoryImage && !comboArtFailed }">
             <CatalogProductArtwork v-if="featuredCombo" :product="featuredCombo" eager />
-            <img v-else-if="comboCategoryImage && !comboArtFailed" :src="comboCategoryImage" alt="" width="960" height="720" loading="lazy" decoding="async" @error="comboArtFailed = true" />
+            <img v-else-if="comboCategoryImage && !comboArtFailed" :src="comboCategoryImage" alt="" width="960" height="720" loading="eager" decoding="async" @error="comboArtFailed = true" />
           </div>
         </article>
         <article class="commerce-promo sale-promo">
@@ -49,7 +49,7 @@ onMounted(() => {
             <button type="button" @click="actions.openCollection('Ưu đãi','sale')">Xem ưu đãi <ArrowRight :size="17" aria-hidden="true"/></button>
           </div>
           <div v-if="saleCategoryImage && !saleArtFailed" class="commerce-promo-art commerce-promo-art--photo" aria-hidden="true">
-            <img :src="saleCategoryImage" alt="" width="960" height="720" loading="lazy" decoding="async" @error="saleArtFailed = true" />
+            <img :src="saleCategoryImage" alt="" width="960" height="720" loading="eager" decoding="async" @error="saleArtFailed = true" />
           </div>
           <div v-else class="commerce-promo-tag" aria-hidden="true"><Tag :size="104" :stroke-width="1.3"/><span>%</span></div>
         </article>

@@ -1,83 +1,28 @@
-/* Preserve original cascade order. */
+/* DOP Mart Storefront — Clean Layered Stylesheet Architecture */
+
+/* 1. Base & Tailwind */
 @import "./base/global.css";
+
+/* 2. Design Tokens (Palette & Layout Scales) */
 @import "./tokens/design-tokens.css";
-@import "./layouts/announcement.css";
-@import "./layouts/header.css";
-@import "./layouts/drawer.css";
-@import "./pages/home.css";
-@import "./components/product-cards.css";
-@import "./pages/home-sections.css";
-@import "./layouts/footer-navigation.css";
-@import "./components/overlays.css";
-@import "./pages/account-commerce.css";
-@import "./pages/commerce.css";
-@import "./pages/auth.css";
-@import "./pages/deals.css";
-@import "./pages/catalog.css";
-@import "./pages/product-detail.css";
-@import "./overrides/foundation.css";
-@import "./overrides/product-cards.css";
-@import "./overrides/home.css";
-@import "./overrides/catalog.css";
-@import "./overrides/accessibility.css";
-
-@import "./overrides/commerce-polish.css";
-
-@import "./overrides/commerce-v2.css";
-
-@import "./overrides/commerce-v24.css";
-
-@import "./overrides/commerce-v25.css";
-
-@import './overrides/commerce-v26.css';
-
 @import "./overrides/commerce-v27.css";
-
-@import "./overrides/commerce-v28.css";
-
-@import "./overrides/commerce-card-rhythm.css";
-
-@import "./overrides/commerce-v29.css";
-
-@import "./overrides/commerce-v291.css";
-
-@import "./overrides/commerce-v210.css";
-
-@import "./overrides/commerce-v211.css";
-@import "./overrides/commerce-v212.css";
-@import "./overrides/commerce-v213.css";
-@import "./overrides/commerce-v214.css";
-
-@import "./overrides/commerce-v215.css";
-
-@import "./overrides/commerce-v216.css";
-
 @import "./overrides/commerce-v218.css";
-
-@import "./overrides/commerce-v219.css";
-
-@import "./overrides/commerce-v223.css";
-
-@import "./overrides/commerce-v224.css";
-
-@import "./overrides/commerce-v225.css";
-
-@import "./overrides/commerce-v226.css";
-
-@import "./overrides/commerce-footer-layout.css";
-
 @import "./overrides/commerce-v228.css";
-
-@import "./overrides/commerce-v229.css";
-
-@import "./overrides/commerce-v230.css";
-
-@import "./overrides/commerce-v231.css";
-
-@import "./overrides/commerce-v233.css";
-
-@import "./overrides/commerce-v234.css";
-
 @import "./overrides/commerce-v235.css";
 
-@import "./overrides/responsive-integrity.css";
+/* 3. Layouts */
+@import "./layouts/header.css";
+@import "./layouts/footer-navigation.css";
+
+/* 4. Shared Components */
+@import "./components/commerce-ui.css";
+@import "./components/product-cards.css";
+@import "./components/overlays.css";
+
+/* 5. Pages */
+@import "./pages/home.css";
+@import "./pages/catalog.css";
+@import "./pages/product-detail.css";
+@import "./pages/commerce.css";
+@import "./pages/deals.css";
+@import "./pages/auth.css";
