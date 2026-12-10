@@ -17,6 +17,7 @@ import {
 import { useRoute, useRouter } from "vue-router";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
+import CategoryTile from "../components/common/CategoryTile.vue";
 import { cartCount, commerce } from "../stores/commerce";
 import { catalogBasketSummary } from "../utils/cartTotals";
 import { formatMoney } from "../utils/formatMoney";
@@ -114,17 +115,15 @@ function count(id: string) {
           <div class="catalog-side-group">
             <h2 class="catalog-side-heading">Danh mục sản phẩm</h2>
             <button class="catalog-mchip" :class="{active:catalog.category==='all'}" :aria-pressed="catalog.category==='all'" @click="category('all')"><span>Tất cả sản phẩm</span><span class="catalog-count">{{count('all')}}</span></button>
-              <button
+              <CategoryTile
                 v-for="c in catList"
                 :key="c.id"
-                class="catalog-mchip"
-                :class="{ active: catalog.category === c.id }"
-                :aria-pressed="catalog.category === c.id"
-                @click="category(c.id, true)"
-              >
-              <span>{{ c.name }}</span
-              ><span class="catalog-count">{{ count(c.id) }}</span>
-            </button>
+                :id="c.id"
+                :name="c.name"
+                :icon="c.icon"
+                :selected="catalog.category === c.id"
+                @select="category(c.id, true)"
+              />
           </div>
           <div class="catalog-side-group">
             <h2 class="catalog-side-heading">Bộ lọc nhanh</h2>
@@ -148,8 +147,16 @@ function count(id: string) {
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
           <nav class="catalog-mobile-pills" aria-label="Danh mục sản phẩm">
-            <button class="catalog-mchip" :class="{active:catalog.category==='all'}" :aria-pressed="catalog.category==='all'" @click="category('all')">Tất cả</button>
-            <button v-for="c in catList" :key="c.id" class="catalog-mchip" :class="{active:catalog.category===c.id}" :aria-pressed="catalog.category===c.id" @click="category(c.id,true)">{{c.name}}</button>
+            <CategoryTile id="all" name="Tất cả" :selected="catalog.category === 'all'" @select="category('all')" />
+            <CategoryTile
+              v-for="c in catList"
+              :key="c.id"
+              :id="c.id"
+              :name="c.name"
+              :icon="c.icon"
+              :selected="catalog.category === c.id"
+              @select="category(c.id, true)"
+            />
           </nav>
           <p v-if="approximate" class="commerce28-match-note">Bao gồm kết quả gần đúng theo từ khóa của bạn.</p>
           <div class="catalog-controls-row">

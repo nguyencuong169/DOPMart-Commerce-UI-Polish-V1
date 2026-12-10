@@ -11,9 +11,13 @@ export default defineConfig({
   plugins: [vue(), tailwindcss()],
   server: {
     host: '0.0.0.0',
-    port: Number(process.env.PORT || process.env.VITE_PORT || 3000),
+    port: Number(process.env.PORT || process.env.VITE_PORT || 5173),
     strictPort: true,
     allowedHosts: true,
+    proxy: {
+      '/api': 'http://localhost:3000',
+      '/uploads': 'http://localhost:3000',
+    },
     fs: {
       allow: [repoRoot],
     },
