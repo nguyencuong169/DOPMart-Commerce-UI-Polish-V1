@@ -31,3 +31,8 @@ npm run db:setup
 The setup applies `ddl.sql`, then `dml.sql`, then runs Prisma validation and client generation. No timestamped migration files are used.
 
 Do not run QA fixture data against a real database. Product, inventory, promotion, order and combo business data are intentionally not fabricated by the initial DML.
+
+## Updating an existing database without a reset
+
+For verified nutrition labels, back up first and apply
+`apps/api/prisma/patches/verified-nutrition-label.sql` using `psql` against the intended database with `ON_ERROR_STOP=1`, then regenerate Prisma Client (`npm run db:generate`) and restart the API. Run the patch before the updated API starts. This idempotent SQL adds one nullable JSONB column; it does not erase products, inventory or orders. Never use `db:setup` for this upgrade. Fresh setups already have the column in the canonical DDL.

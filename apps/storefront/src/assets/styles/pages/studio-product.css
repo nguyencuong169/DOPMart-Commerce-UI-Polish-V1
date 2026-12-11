@@ -134,6 +134,17 @@
 .dop-studio-product .studio-pdp-popover .pdp25-tabs button[aria-pressed="true"] { background: var(--shop-wash); }
 .dop-studio-product .studio-pdp-popover .pdp25-detail-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
 .dop-studio-product .studio-pdp-popover .pdp25-detail-grid div { border-color: var(--shop-line); background: transparent; }
+.dop-studio-product #pdp-view .studio-pdp-popover .pdp211-nutrition dl {
+  grid-template-columns: minmax(0,1fr); gap: 0;
+}
+.dop-studio-product #pdp-view .studio-pdp-popover .pdp211-nutrition dl > div {
+  display: grid; grid-template-columns: minmax(94px,1fr) minmax(0,2fr);
+  border-top: 1px solid var(--shop-line); border-radius: 0; padding: 7px 0;
+  background: transparent;
+}
+.dop-studio-product #pdp-view .studio-pdp-popover .pdp211-nutrition dd {
+  overflow-wrap: anywhere; white-space: pre-line; margin: 0;
+}
 .dop-studio-product .studio-pdp-popover .pdp25-benefits { display: grid; grid-template-columns: 1fr; }
 .dop-studio-product .studio-pdp-popover button:focus-visible { outline: 2px solid var(--shop-ink); outline-offset: -2px; }
 

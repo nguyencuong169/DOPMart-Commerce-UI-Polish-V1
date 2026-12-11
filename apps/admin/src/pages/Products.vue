@@ -20,7 +20,7 @@ import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useAutoFitPageSize } from "../composables/useAutoFitPageSize";
 import { useToast } from "../composables/useToast";
-import type { AdminProduct } from "../domain";
+import type { AdminNutritionLabel, AdminProduct } from "../domain";
 import { downloadProductImportTemplate } from "../utils/productImportTemplate";
 import { resolveAdminProductImageUrl } from "../utils/productImage";
 import type {
@@ -44,6 +44,19 @@ const { pageSize, isAutoFit, setManualPageSize, enableAutoFit } =
   useAutoFitPageSize(catalogCardRef, 5);
 
 const draft = ref<AdminProduct | null>(null);
+const makeNutritionDraft = (label?:AdminNutritionLabel|null) => ({
+  basis:label?.basis??"",source:label?.source??"",verifiedOn:label?.verifiedOn??"",
+  energyKcal:label?.energyKcal??"",sugarG:label?.sugarG??"",caffeineMg:label?.caffeineMg??"",
+  ingredients:label?.ingredients??"",allergens:label?.allergens??"",
+});
+const nutritionDraft = ref(makeNutritionDraft());
+const nutritionPublish = ref(false);
+const nutritionPanel = ref<HTMLDetailsElement|null>(null);
+const nutritionFields = [
+  {key:"energyKcal",label:"Năng lượng (kcal)"},
+  {key:"sugarG",label:"Đường (g)"},
+  {key:"caffeineMg",label:"Caffeine (mg)"},
+] as const;
 const editingId = ref<string | null>(null);
 const rightPanelOpen = ref(false);
 const rightPanelMode = ref<"detail" | "form">("detail");
@@ -288,8 +301,23 @@ async function save() {
     confirmOpen.value
   )
     return;
+  const previousLabel = draft.value.nutritionLabel;
+  const nutritionChanged = nutritionPublish.value !== Boolean(previousLabel) ||
+    (nutritionPublish.value && JSON.stringify(nutritionDraft.value) !== JSON.stringify(makeNutritionDraft(previousLabel)));
+  if (nutritionChanged) {
+    const n=nutritionDraft.value;
+    const anyData=[n.energyKcal,n.sugarG,n.caffeineMg,n.ingredients,n.allergens].some(value=>value.trim());
+    const numericValid=nutritionFields.every(({key})=>!n[key].trim()||/^<?\d{1,6}(?:[.,]\d{1,4})?$/.test(n[key].replace(/\s/g,"")));
+    if (nutritionPublish.value && (!n.basis.trim() || !n.source.trim() || !n.verifiedOn || !anyData || !numericValid)) {
+      if(nutritionPanel.value) nutritionPanel.value.open=true;
+      error.value="Kiểm tra khẩu phần, nguồn, ngày đối chiếu và ít nhất một mục trên nhãn. Giá trị số có thể dùng dạng <0,1.";
+      return;
+    }
+  }
+  const {nutritionLabel:_previousLabel,...productDraft}=draft.value;
   const payload = {
-    ...draft.value,
+    ...productDraft,
+    ...(nutritionChanged ? {nutritionLabel:nutritionPublish.value ? {...nutritionDraft.value} : null} : {}),
     id: draft.value.id.trim(),
     name: draft.value.name.trim(),
     active: draft.value.selling,
@@ -341,6 +369,9 @@ async function save() {
   )
     return;
   if (loading.value || importing.value) return;
+  if (previousLabel && nutritionChanged && !nutritionPublish.value &&
+      !(await askConfirm("Ngừng hiển thị nhãn?", "Mục ⓘ sẽ hiện chưa có nhãn đã đối chiếu. Lưu lại chỉ khi anh/chị muốn gỡ nhãn này.", "amber"))) return;
+  if (loading.value || importing.value) return;
   loading.value = true;
   error.value = "";
   try {
@@ -362,6 +393,7 @@ async function save() {
       imageUploadError.value = true;
       draft.value.id = savedProductId;
       draft.value.sku = savedProductId;
+      if(nutritionChanged)draft.value.nutritionLabel=payload.nutritionLabel;
       error.value = wasNewProduct
         ? `Đã tạo sản phẩm ${savedProductId}, nhưng tải ảnh chưa thành công. Hãy lưu lại để thử lần nữa. (${e instanceof Error ? e.message : "Lỗi không xác định"})`
         : `Đã lưu sản phẩm ${savedProductId}, nhưng tải ảnh chưa thành công. Hãy lưu lại để thử lần nữa. (${e instanceof Error ? e.message : "Lỗi không xác định"})`;
@@ -441,6 +473,8 @@ function edit(p?: AdminProduct) {
   pendingImageFile.value = null;
   clearImageRequested.value = false;
   editingId.value = p?.id ?? null;
+  nutritionDraft.value = makeNutritionDraft(p?.nutritionLabel);
+  nutritionPublish.value = Boolean(p?.nutritionLabel);
   draft.value = p
     ? { ...p, sku: p.id, selling: p.active }
     : {
@@ -1683,6 +1717,41 @@ watchEffect(() =>
                   <option value="0">Tạm ngưng bán</option>
                 </select>
               </div>
+              <details ref="nutritionPanel" class="pos-field full pos-nutrition-label" :open="nutritionPublish || undefined">
+                <summary>Thông tin dinh dưỡng theo nhãn</summary>
+                <div class="pos-form-grid">
+                  <label class="pos-field full">
+                    <span><input v-model="nutritionPublish" type="checkbox" :disabled="loading" /> Công bố nhãn đã đối chiếu</span>
+                    <small class="text-dim">Chép đúng bao bì của SKU. Để trống mục không có số liệu; chỉ nhập 0 nếu nhãn ghi rõ. Nguồn đối chiếu không hiển thị ở cửa hàng.</small>
+                  </label>
+                  <template v-if="nutritionPublish">
+                    <label class="pos-field">
+                      Khẩu phần / đơn vị tính
+                      <input v-model="nutritionDraft.basis" class="pos-input" maxlength="100" placeholder="Ví dụ: 100 ml" :disabled="loading" />
+                    </label>
+                    <label class="pos-field">
+                      Ngày đối chiếu
+                      <input v-model="nutritionDraft.verifiedOn" class="pos-input" type="date" :disabled="loading" />
+                    </label>
+                    <label class="pos-field full">
+                      Nguồn nhãn (nội bộ)
+                      <input v-model="nutritionDraft.source" class="pos-input" maxlength="240" placeholder="Ví dụ: Ảnh bao bì SKU, lô 2026-12" :disabled="loading" />
+                    </label>
+                    <label v-for="field in nutritionFields" :key="field.key" class="pos-field">
+                      {{ field.label }}
+                      <input v-model="nutritionDraft[field.key]" class="pos-input" maxlength="16" placeholder="Để trống nếu không ghi" :disabled="loading" />
+                    </label>
+                    <label class="pos-field full">
+                      Thành phần
+                      <textarea v-model="nutritionDraft.ingredients" class="pos-input" rows="2" maxlength="1600" :disabled="loading"></textarea>
+                    </label>
+                    <label class="pos-field full">
+                      Cảnh báo dị ứng
+                      <textarea v-model="nutritionDraft.allergens" class="pos-input" rows="2" maxlength="600" :disabled="loading"></textarea>
+                    </label>
+                  </template>
+                </div>
+              </details>
               <div class="pos-field full upload-field-bottom">
                 <label>Ảnh sản phẩm (Tải ảnh lên từ thiết bị)</label>
                 <div class="upload-box" :class="{ 'has-error': imageUploadError }">
@@ -2283,6 +2352,19 @@ tbody tr:hover td {
 .detail-meta-row b {
   color: var(--text-ink);
 }
+.pos-nutrition-label > summary {
+  min-height: 44px;
+  padding-block: 11px;
+  cursor: pointer;
+  color: var(--text-sub);
+  font-weight: 700;
+}
+.pos-nutrition-label > summary:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+.pos-nutrition-label .pos-input { min-height: 44px; }
+.pos-nutrition-label .pos-field { font-size: var(--fs-sm); }
 .pos-form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

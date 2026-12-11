@@ -9,8 +9,8 @@ export function retailPriceFromCost(costPrice: number): number {
 }
 
 /** Strip internal cost fields before returning products to public or customer endpoints. */
-export function sanitizePublicProduct<T extends Record<string, any>>(product: T): Omit<T, 'costPrice' | 'costKnown'> {
-  const { costPrice: _costPrice, costKnown: _costKnown, ...rest } = product;
+export function sanitizePublicProduct<T extends Record<string, any>>(product: T): Omit<T, 'costPrice' | 'costKnown' | 'nutritionLabel'> {
+  const { costPrice: _costPrice, costKnown: _costKnown, nutritionLabel: _nutritionLabel, ...rest } = product;
   return rest;
 }
 

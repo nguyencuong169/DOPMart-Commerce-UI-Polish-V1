@@ -23,6 +23,7 @@ CREATE TABLE "Product" (
   "sugar" TEXT NOT NULL,
   "sodium" TEXT NOT NULL,
   "protein" TEXT NOT NULL,
+  "nutritionLabel" JSONB,
   "category" TEXT NOT NULL REFERENCES "Category"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
   "badge" TEXT NOT NULL,
   "desc" TEXT NOT NULL,

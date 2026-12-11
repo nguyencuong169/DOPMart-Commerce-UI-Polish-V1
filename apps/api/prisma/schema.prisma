@@ -23,6 +23,7 @@ model Product {
   sugar String
   sodium String
   protein String
+  nutritionLabel Json?
   category String
   badge String
   desc String

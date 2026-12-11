@@ -218,16 +218,19 @@ const details = computed(() =>
       ].filter(([, value]) => value?.trim())
     : [],
 );
-const nutrition = computed(() =>
-  p.value
-    ? [
-        ["Năng lượng", p.value.calories],
-        ["Đường", p.value.sugar],
-        ["Natri", p.value.sodium],
-        ["Protein", p.value.protein],
-      ].filter(([, value]) => value?.trim())
-    : [],
-);
+const nutritionLabel = computed(() => p.value?.nutritionLabel ?? null);
+const nutrition = computed(() => {
+  const label=nutritionLabel.value;
+  if(!label)return [];
+  const quantity=(value:string|null, unit:string)=>value!==null?value.replace(".",",")+" "+unit:"Chưa có dữ liệu";
+  return [
+    ["Năng lượng",quantity(label.energyKcal,"kcal")],
+    ["Đường",quantity(label.sugarG,"g")],
+    ["Caffeine",quantity(label.caffeineMg,"mg")],
+    ["Thành phần",label.ingredients||"Chưa có dữ liệu"],
+    ["Cảnh báo dị ứng",label.allergens||"Chưa có dữ liệu, hãy kiểm tra nhãn bao bì"],
+  ];
+});
 let requestId = 0;
 async function loadProduct() {
   const seq = ++requestId;
@@ -415,9 +418,11 @@ void loadCombos();
             <div>
               <h3>Mô tả sản phẩm</h3>
               <p>{{ p.desc || "Thông tin đang được cập nhật." }}</p>
-              <div v-if="nutrition.length" class="pdp211-nutrition">
+              <div class="pdp211-nutrition">
                 <h3>Thông tin dinh dưỡng</h3>
-                <dl>
+                <p v-if="nutritionLabel">Theo {{ nutritionLabel.basis }} · Đối chiếu {{ nutritionLabel.verifiedOn.split("-").reverse().join("/") }}</p>
+                <p v-else>{{ p.category === "combo" ? "Xem nhãn trên từng món trong combo." : "Chưa có nhãn đã đối chiếu. Hãy kiểm tra bao bì, nhất là cảnh báo dị ứng." }}</p>
+                <dl v-if="nutritionLabel">
                   <div v-for="[label, value] in nutrition" :key="label">
                     <dt>{{ label }}</dt>
                     <dd>{{ value }}</dd>

@@ -1,4 +1,9 @@
-export interface AdminProduct { id:string; name:string; category:string; price:number; costPrice?:number; costKnown?:boolean; stock:number; reservedQuantity?:number; availableStock?:number; target:number; selling:boolean; sku:string; active:boolean; oldPrice?:number|null; isNew?:boolean; isFeatured?:boolean; desc?:string; unit?:string; brand?:string; origin?:string; shelfLife?:string; calories?:string; sugar?:string; sodium?:string; protein?:string; badge?:string; imagePath?:string|null; imagePreviewUrl?:string }
+export interface AdminNutritionLabel {
+  basis: string; source: string; verifiedOn: string;
+  energyKcal: string | null; sugarG: string | null; caffeineMg: string | null;
+  ingredients: string | null; allergens: string | null;
+}
+export interface AdminProduct { id:string; name:string; category:string; price:number; costPrice?:number; costKnown?:boolean; stock:number; reservedQuantity?:number; availableStock?:number; target:number; selling:boolean; sku:string; active:boolean; oldPrice?:number|null; isNew?:boolean; isFeatured?:boolean; desc?:string; unit?:string; brand?:string; origin?:string; shelfLife?:string; calories?:string; sugar?:string; sodium?:string; protein?:string; badge?:string; imagePath?:string|null; imagePreviewUrl?:string; nutritionLabel?:AdminNutritionLabel|null }
 export function validateProduct(p:AdminProduct):string { if(!p.name.trim()) return 'Nhập tên sản phẩm'; if(!p.category) return 'Chọn danh mục'; if(!Number.isSafeInteger(p.price)||p.price<0) return 'Giá không hợp lệ'; if(!Number.isSafeInteger(p.stock)||p.stock<0) return 'Tồn kho không hợp lệ'; return '' }
 export function retailPriceFromCost(costPrice: number): number {
   if (!Number.isSafeInteger(costPrice) || costPrice < 0 || costPrice > 1_800_000_000) return 0;
