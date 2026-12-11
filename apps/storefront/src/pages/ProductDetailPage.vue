@@ -292,7 +292,7 @@ void loadCombos();
         ><ArrowRight :size="16" aria-hidden="true" />{{
           browseOrigin.kind === "deals"
             ? "Quay lại ưu đãi"
-            : "Quay lại kết quả sản phẩm"
+            : browseOrigin.kind === "home" ? "Quay lại trang chủ" : "Quay lại kết quả sản phẩm"
         }}</RouterLink
       >
       <div

@@ -1,0 +1,112 @@
+/* Landing editorial grid. The catalog keeps its own product-list layout. */
+.dop-landing { overflow: clip; }
+.dop-landing-hero {
+  position: relative; isolation: isolate; display: grid; align-items: center;
+  grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr);
+  min-height: clamp(470px,66svh,720px);
+  width: min(100%,1512px); margin-inline: auto;
+  padding-inline: var(--shop-gutter);
+}
+.dop-landing-copy { position: relative; z-index: 2; padding: 14px 0 42px clamp(0px,3.4vw,51px); }
+.dop-landing-kicker {
+  color: var(--shop-muted); margin: 0 0 clamp(10px,2svh,18px);
+  font-size: .7rem; font-weight: 760; letter-spacing: .15em; text-transform: uppercase;
+}
+.dop-landing-copy h1 {
+  color: var(--shop-ink); margin: 0; font: 880 clamp(2.9rem,7.05vw,7.7rem)/.94 var(--shop-font);
+  letter-spacing: -.071em; text-wrap: balance;
+}
+.dop-landing-lede {
+  color: var(--shop-muted); max-width: 34ch; line-height: 1.58;
+  margin: clamp(12px,2.5svh,25px) 0 clamp(12px,2.7svh,27px);
+  font-size: clamp(.87rem,1.43vw,1.12rem);
+}
+.dop-landing-cta {
+  min-height: 46px; padding-inline: 19px; display: inline-flex; align-items: center; gap: 9px;
+  border: 1px solid var(--shop-line); color: var(--shop-ink); border-radius: 999px;
+  font-size: .83rem; font-weight: 720; white-space: nowrap;
+}
+.dop-landing-cta:hover { background: var(--shop-wash); }
+.dop-landing-figure {
+  position: relative; display: grid; place-items: center; min-width: 0;
+  align-self: end; margin: 0 0 -1px; padding-bottom: 9px;
+}
+.dop-landing-product {
+  --landing-image-size: min(100%,clamp(390px,65svh,675px));
+  width: var(--landing-image-size); aspect-ratio: 1; display: grid; place-items: center;
+  position: relative; isolation: isolate; transform: translateY(7%); border-radius: 20px;
+}
+.dop-landing-product::after {
+  content: ""; position: absolute; pointer-events: none; z-index: -1;
+  inset: auto 13% 3%; height: 14%; border-radius: 50%;
+  background: radial-gradient(ellipse at center,color-mix(in srgb,var(--commerce-ink) 86%,transparent),transparent 72%);
+}
+.dop-landing-product :deep(.product-packshot) {
+  filter: drop-shadow(0 16px 24px color-mix(in srgb,var(--commerce-ink) 39%,transparent));
+}
+.dop-landing-feature {
+  position: absolute; color: var(--shop-ink); bottom: 44px; inset-inline-end: clamp(0px,2.6vw,43px);
+  display: grid; gap: 2px; padding: 10px 13px; max-width: 19ch; text-align: left;
+  background: color-mix(in srgb,var(--shop-base) 85%,transparent);
+  border: 1px solid var(--shop-line); border-radius: 8px;
+}
+.dop-landing-feature span { color: var(--shop-muted); font-size: .64rem; }
+.dop-landing-feature strong { font-size: .82rem; line-height: 1.2; }
+.dop-landing-carousel {
+  position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 3px;
+  bottom: 12px; inset-inline-start: 50%; transform: translateX(-50%);
+  padding: 0 3px; border: 1px solid var(--shop-line); border-radius: 999px;
+  background: var(--shop-base); color: var(--shop-muted); font-size: .67rem; font-variant-numeric: tabular-nums;
+}
+.dop-landing-carousel button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--shop-ink); border-radius: 999px; }
+.dop-landing-carousel button:hover { background: var(--shop-wash); }
+.dop-landing-panels {
+  position: relative; z-index: 2; width: min(100%,1512px); margin-inline: auto;
+  display: grid; grid-template-columns: 1.16fr .9fr .94fr;
+}
+.dop-landing-panel {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; justify-content: space-between; align-items: center;
+  padding: clamp(15px,2.4vw,37px); min-height: clamp(143px,24svh,225px);
+}
+.dop-landing-panel--pantry { color: var(--commerce-ink); background: var(--commerce-paper); }
+.dop-landing-panel--combo { color: var(--shop-ink); background: var(--commerce-ink); }
+.dop-landing-panel--team { color: var(--shop-ink); background: var(--color-blue-800,var(--shop-base)); }
+.dop-landing-panel:focus-visible { outline-offset: -4px; }
+.dop-landing-panel--pantry:focus-visible { outline-color: var(--commerce-ink); }
+.dop-landing-panel > div { position: relative; z-index: 1; min-width: 0; }
+.dop-landing-panel--pantry > div { max-width: 65%; }
+.dop-landing-panel-kicker { display: block; font-size: .62rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 7px; }
+.dop-landing-panel strong { display: block; font-size: clamp(1.04rem,2.15vw,1.87rem); font-weight: 830; line-height: 1.11; letter-spacing: -.038em; }
+.dop-landing-panel p { max-width: 30ch; margin: 7px 0 9px; line-height: 1.35; font-size: clamp(.72rem,1vw,.88rem); }
+.dop-landing-panel-link { display: inline-flex; gap: 5px; align-items: center; font-size: .74rem; font-weight: 750; }
+.dop-landing-panel:hover .dop-landing-panel-link { text-decoration: underline; text-underline-offset: 3px; }
+.dop-landing-panel-art { width: min(42%,190px); position: absolute; right: 2%; bottom: 3%; }
+.dop-landing .dop-shop-about { text-align: center; padding-block: 10px; }
+@media (max-width: 767px) {
+  .dop-landing-hero { display: grid; grid-template-columns: minmax(0,1fr); min-height: clamp(370px,58svh,565px); align-items: start; padding-inline: max(17px,var(--shop-gutter)); }
+  .dop-landing-copy { padding: clamp(31px,8.1svh,74px) 0 38px; max-width: 68%; }
+  .dop-landing-copy h1 { font-size: clamp(2.33rem,10vw,3.5rem); }
+  .dop-landing-kicker { font-size: .56rem; margin-bottom: 9px; }
+  .dop-landing-lede { font-size: .76rem; max-width: 20ch; margin: 11px 0 13px; }
+  .dop-landing-cta { min-height: 44px; padding-inline: 12px; font-size: .74rem; }
+  .dop-landing-figure { position: absolute; inset: auto -10% 12px auto; width: min(73vw,380px); margin: 0; padding: 0; }
+  .dop-landing-product { width: 100%; transform: none; }
+  .dop-landing-feature {
+    position: relative; inset: auto; justify-self: center; text-align: center;
+    padding: 0 5px; max-width: 20ch; background: transparent; border: 0;
+  }
+  .dop-landing-feature span { display: none; }
+  .dop-landing-feature strong { font-size: .7rem; }
+  .dop-landing-carousel { inset-inline-start: 17px; bottom: 12px; transform: none; }
+  .dop-landing-carousel button { width: 44px; height: 44px; }
+  .dop-landing-panels { grid-template-columns: minmax(0,1fr); }
+  .dop-landing-panel { min-height: 119px; padding: 12px max(17px,var(--shop-gutter)); }
+  .dop-landing-panel p { margin: 4px 0; }
+  .dop-landing-panel strong { font-size: 1.14rem; }
+  .dop-landing-panel-art { width: min(40%,126px); right: 4%; bottom: 1%; }
+}
+@media (max-width:350px) {
+  .dop-landing-hero { min-height: 368px; }
+  .dop-landing-copy h1 { font-size: 2.28rem; }
+  .dop-landing-figure { width: 70vw; inset-inline-end: -10%; }
+}

@@ -86,10 +86,10 @@ Before marking work complete:
 - CI compares raw color occurrence counts per changed source file against the base revision using `qa/storefront-color-tokens.mjs`. Existing legacy literals are grandfathered, not certified; migrate them progressively. The guard runs self-tests before the diff check. It reports files and color values, not exact source lines. Named colors, dynamically constructed values and same-count relocations are not comprehensively detected. The lexical check is not a full CSS parser or computed-style audit. Verify actual rendered states on mobile and desktop before claiming full compliance.
 
 
-### Canonical storefront homepage
-- Use the new, isolated Shopfront layout at `/`. It is the product browser and the landing page; no separate introductory hero or legacy marketing sections are mounted here. `/products` redirects while preserving the catalog query. Retain old deeper-route links and purchase behavior.
-- The new root owns its masthead, grid, filters, menus and mobile dock through scoped Shopfront styles. Use four columns on desktop, three on tablet, two on mobile; short phones show two rows. Keep native scrolling and horizontal swipes on the gallery, plus focusable paging controls.
-- Load artwork, prices, availability, categories and combo components from the existing API. Keep shortened visible card labels, full accessible names, and the original API image. Search, filters, page and return position follow the URL; guest cart and group checkout stay on the established services.
+### Storefront Studio: landing and product browse
+- `/` is a separate brand landing page: headline-and-spotlight hero and three editorial links into snacks, combos and group ordering. `/products` is the real V14 Gallery; product browsing is not embedded in the landing page. Old root links with a browse query now open the product route with the query intact.
+- Landing and Gallery share the Studio masthead, search, navigation, and mobile dock; neither mounts the legacy header or marketing sections. Gallery keeps four columns on desktop, three on tablet and two on mobile; short phones use two rows. Keep native scrolling and accessible paging.
+- Spotlight and Gallery use the real API images and records. Compact names are presentation only. Preserve existing quick add, sessions, checkout and group flows and keep search/filter URLs and back navigation usable.
 
 
 ## Admin shared button and confirmation contract (2026-12-07)

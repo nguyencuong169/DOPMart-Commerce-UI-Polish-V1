@@ -24,8 +24,8 @@ const mobileSearchOpen=ref(false);
 const headerEl=ref<HTMLElement|null>(null);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
 const primaryLinks = [
-  { label: 'Sản phẩm', to: '/', active: () => route.name === 'pdp' || (route.name === 'catalog' && route.query.category !== 'combo') },
-  { label: 'Combo', to: '/?category=combo', active: () => route.name === 'catalog' && route.query.category === 'combo' },
+  { label: 'Sản phẩm', to: '/products', active: () => route.name === 'pdp' || (route.name === 'catalog' && route.query.category !== 'combo') },
+  { label: 'Combo', to: '/products?category=combo', active: () => route.name === 'catalog' && route.query.category === 'combo' },
   { label: 'Ưu đãi', to: '/deals', active: () => route.name === 'deals' },
 ];
 function openAbout(event: MouseEvent) {
@@ -71,13 +71,13 @@ const showSuggestions=computed(()=>focused.value&&(!!query.value.trim()||discove
 async function search(value=query.value){
   const term=value.trim();
   query.value=term;recordSearch(term);
-  const wasCatalog=route.name==='storefront';
+  const wasCatalog=route.name==='catalog';
   focused.value=false;
   mobileSearchOpen.value=false;
   // Dismiss the software keyboard on submit/select, not while navigating suggestions.
   if(searchForm.value?.contains(document.activeElement)) (document.activeElement as HTMLElement)?.blur();
-  await router.push({name:'storefront',query:term?{q:term}:{}});
-  if(wasCatalog&&route.name==='storefront'){
+  await router.push({name:'catalog',query:term?{q:term}:{}});
+  if(wasCatalog&&route.name==='catalog'){
     await nextTick();
     const heading=document.querySelector<HTMLElement>('#catalog-view .catalog-heading-group');
     heading?.focus({preventScroll:true});
@@ -86,8 +86,8 @@ async function search(value=query.value){
 }
 async function clearQuery(){
   query.value='';
-  if(route.name==='storefront'&&typeof route.query.q==='string'&&route.query.q.trim()){
-    await router.push({name:'storefront',query:clearCatalogSearch(route.query)});
+  if(route.name==='catalog'&&typeof route.query.q==='string'&&route.query.q.trim()){
+    await router.push({name:'catalog',query:clearCatalogSearch(route.query)});
   }
   await nextTick();searchInput.value?.focus();focused.value=false;
 }

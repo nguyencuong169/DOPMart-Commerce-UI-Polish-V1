@@ -1,14 +1,14 @@
 export interface JourneyRoute {name?:unknown;fullPath:string}
-export interface BrowseOrigin {path:string;top:number;kind:'catalog'|'deals'}
+export interface BrowseOrigin {path:string;top:number;kind:'catalog'|'deals'|'home'}
 const isBrowse=(route:JourneyRoute)=>route.name==='catalog'||route.name==='storefront'||route.name==='deals';
 /** Only successful departures from a browse route create a resume destination. */
 export function captureBrowseOrigin(previous:BrowseOrigin|null,from:JourneyRoute,to:JourneyRoute,scrollTop:number):BrowseOrigin|null{
   if(isBrowse(from)&&!isBrowse(to)){
-    return {path:from.fullPath,top:Math.max(0,Math.round(scrollTop)||0),kind:from.name==='deals'?'deals':'catalog'};
+    return {path:from.fullPath,top:Math.max(0,Math.round(scrollTop)||0),kind:from.name==='deals'?'deals':from.name==='storefront'?'home':'catalog'};
   }
   return previous;
 }
-export function browseReturnPath(origin:BrowseOrigin|null){return origin?.path??'/';}
+export function browseReturnPath(origin:BrowseOrigin|null){return origin?.path??'/products';}
 export function resumeBrowseScroll(origin:BrowseOrigin|null,from:JourneyRoute,to:JourneyRoute):number|null{
   return origin&&['pdp','cart','checkout','orders','login'].includes(String(from.name))&&to.fullPath===origin.path?origin.top:null;
 }

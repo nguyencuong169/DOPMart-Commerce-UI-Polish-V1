@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import TopStrip from "../components/TopStrip.vue"
 import SiteHeader from "../components/SiteHeader.vue"
+import ShopStudioChrome from "../components/home/ShopStudioChrome.vue"
 import DrawerBackdrop from "../components/DrawerBackdrop.vue"
 import MobileDrawer from "../components/MobileDrawer.vue"
 import SiteFooter from "../components/SiteFooter.vue"
@@ -17,6 +18,7 @@ import { drawerOpen } from "../stores/mobileUi";
 import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewport";
 const route=useRoute();
 const isHome=computed(()=>route.name==='storefront');
+const isStudio=computed(()=>isHome.value||route.name==='catalog');
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);
 const keyboardOpen=ref(false);
@@ -141,14 +143,17 @@ onUnmounted(()=>{
 watch(()=>route.name,scheduleBottomControls,{flush:'post'});
 </script>
 <template>
-<div ref="layout" :class="isHome ? 'dop-shop-shell' : 'storefront-layout'" :data-header-mode="isHome ? undefined : 'standard'" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
-<TopStrip v-if="!isHome" :inert="drawerOpen" />
-<SiteHeader v-if="!isHome" :inert="drawerOpen" />
-<DrawerBackdrop v-if="!isHome" />
-<MobileDrawer v-if="!isHome" />
-<div ref="content" :class="isHome ? 'dop-shop-content' : 'storefront-content'" :inert="!isHome && drawerOpen"><RouterView /></div>
-<SiteFooter v-if="!isHome" :inert="drawerOpen" />
-<MobileBnav v-if="!isHome" :inert="drawerOpen" />
+<div ref="layout" :class="isStudio ? 'dop-shop-shell' : 'storefront-layout'" :data-header-mode="isStudio ? undefined : 'standard'" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
+<TopStrip v-if="!isStudio" :inert="drawerOpen" />
+<SiteHeader v-if="!isStudio" :inert="drawerOpen" />
+<DrawerBackdrop v-if="!isStudio" />
+<MobileDrawer v-if="!isStudio" />
+<div ref="content" :class="isStudio ? 'dop-shop-content' : 'storefront-content'" :inert="!isStudio && drawerOpen">
+  <ShopStudioChrome v-if="isStudio" :home="isHome"><RouterView /></ShopStudioChrome>
+  <RouterView v-else />
+</div>
+<SiteFooter v-if="!isStudio" :inert="drawerOpen" />
+<MobileBnav v-if="!isStudio" :inert="drawerOpen" />
 <DetailModal :inert="drawerOpen" />
 <CartModal :inert="drawerOpen" />
 <WishlistModal :inert="drawerOpen" />

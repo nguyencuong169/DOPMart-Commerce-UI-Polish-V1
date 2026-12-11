@@ -30,12 +30,12 @@ function switchView(view:string,tab='overview'){
 function openCatalogCategory(id:string){
   resetCatalog();
   catalog.category=id;
-  void router.push({name:'storefront',query:id==='all'?{}:{category:id}});
+  void router.push({name:'catalog',query:id==='all'?{}:{category:id}});
 }
 function openCollection(_title:string, mode:string){
   if(mode==='combo')return openCatalogCategory('combo');
   resetCatalog();catalog.quick=['new','featured','sale'].includes(mode)?mode:'all';
-  void router.push({name:'storefront',query:catalog.quick==='all'?{}:{quick:catalog.quick}});
+  void router.push({name:'catalog',query:catalog.quick==='all'?{}:{quick:catalog.quick}});
 }
 function openDetail(id:string){if(!id)return;checkoutState.productId=id;checkoutState.view='pdp';if(router.currentRoute.value.name!=='pdp'||router.currentRoute.value.query.id!==id)void router.push({name:'pdp',query:{id}});}
 function product(id:string){return products.find(p=>p.id===id);}
@@ -121,8 +121,8 @@ function closeModal(_id?:string){modalState.active=null;modalState.mode=null;}
 export const actions={
   switchView,openCatalogCategory,openCollection,openDetail,addToCart,changeCart,removeCartItem,removeSelectedCartItems,toggleWish,selectOnlyCartItem,toggleCartItemCheck,toggleAllCartChecks,proceedToCheckout,applyCouponCode,showToast,scrollToSection,openStorefrontSection,toggleDrawer,
   openCart:()=>switchView('cart'),openWishlist:()=>switchView('account','wishlist'),toggleAccountView:()=>switchView('account'),
-  handleSearch(value:string){homeState.query=value;void router.push({name:'storefront',query:value.trim()?{q:value.trim()}:{}});},
-  clearSearch(){homeState.query='';void router.push({name:'storefront'});},
+  handleSearch(value:string){homeState.query=value;void router.push({name:'catalog',query:value.trim()?{q:value.trim()}:{}});},
+  clearSearch(){homeState.query='';void router.push({name:'catalog'});},
   toggleMobileSearch(){document.getElementById('desktop-search')?.focus();},
   handleMobileNav(key:string){switchView(({home:'storefront',products:'catalog',orders:'orders',account:'account',cart:'cart',deals:'deals',wishlist:'account'} as Record<string,string>)[key]||'storefront',key==='wishlist'?'wishlist':'overview');},
   getStoreHoursStatus(){const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).replace(':',''));return {isOpen:hour>=830&&hour<1730,checkoutBadge:'Giờ phục vụ: 8:30 – 17:30'};},
