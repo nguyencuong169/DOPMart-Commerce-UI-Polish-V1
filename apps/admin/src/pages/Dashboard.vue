@@ -68,10 +68,15 @@ const stats = ref<{
   orders: number;
   completedOrders: number;
   completedOrderRevenue: number;
+  completedOrderSubtotal?: number;
+  completedOrderMerchandiseDiscount?: number;
+  completedOrderNetMerchandiseRevenue?: number;
+  completedOrderShippingCollected?: number;
   completedOrderCogs: number;
   completedOrderCostComplete: boolean;
   completedOrderGrossProfitBeforeVoucher: number | null;
-  dailyCompletedOrders: { createdAt: string; total: number }[];
+  completedOrderNetProfit?: number | null;
+  dailyCompletedOrders: { createdAt: string; total: number; netMerchandiseRevenue?: number }[];
 } | null>(null);
 const error = ref("");
 const loading = ref(false);
@@ -80,10 +85,16 @@ const catalogLoaded = ref(false);
 type RealOrder = {
   id: string;
   status: string;
+  subtotal?: number;
+  shippingFee?: number;
+  discount?: number;
+  merchandiseDiscount?: number;
+  shippingDiscount?: number;
+  promotionCode?: string | null;
   total: number;
   recipient: string;
   createdAt: string;
-  items: { productId: string; quantity: number; unitPrice: number }[];
+  items: { productId: string; productNameAtSale?: string | null; quantity: number; unitPrice: number }[];
 };
 const realOrders = ref<RealOrder[]>([]);
 
@@ -92,7 +103,7 @@ const realStatusToDashboard: Record<string, OrderStatus> = {
   confirmed: "go",
   shipping: "go",
   completed: "done",
-  cancelled: "wait",
+  cancelled: "cancel",
 };
 
 const RECENT_ORDER_LIMIT = 10;
@@ -310,7 +321,9 @@ onMounted(async () => {
   }
 });
 
-const revenueToday = computed(() => stats.value?.completedOrderRevenue ?? null);
+const revenueToday = computed(() =>
+  stats.value ? (stats.value.completedOrderNetMerchandiseRevenue ?? stats.value.completedOrderRevenue) : null
+);
 const ordersToday = computed(() => stats.value?.orders ?? null);
 
 function formatVnd(amount: number): string {
@@ -352,7 +365,7 @@ const barDays = computed(() => {
   (stats.value?.dailyCompletedOrders ?? []).forEach((o) => {
     const key = dateKey(new Date(o.createdAt));
     const item = byDay.get(key) ?? { total: 0, count: 0 };
-    item.total += o.total;
+    item.total += o.netMerchandiseRevenue ?? o.total;
     item.count += 1;
     byDay.set(key, item);
   });
@@ -467,20 +480,28 @@ const lowStockProducts = computed(() =>
     : []
 );
 
-type OrderStatus = "done" | "go" | "wait";
+type OrderStatus = "done" | "go" | "wait" | "cancel";
 type StatusTone = Record<OrderStatus, "neon" | "amber" | "coral" | "sky">;
 
 const statusTone = ref<StatusTone>({
   done: "neon",
   go: "sky",
   wait: "amber",
+  cancel: "coral",
 });
 
 const statusLabelMap = ref<Record<OrderStatus, string>>({
   done: "Đã giao",
   go: "Đang giao",
   wait: "Chờ duyệt",
+  cancel: "Đã hủy",
 });
+
+function receiptFootStatusText(status: string): string {
+  if (status === "completed") return "Đã thanh toán & hoàn tất hóa đơn";
+  if (status === "cancelled") return "Đơn hàng đã hủy";
+  return "Chờ xác nhận / thanh toán COD khi nhận hàng";
+}
 </script>
 
 <template>
@@ -524,16 +545,30 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
         tag: 'CATALOG',
         label:
           activePeriod === 'today'
-            ? 'Khách thanh toán từ đơn hoàn thành hôm nay'
+            ? 'Doanh thu thuần đơn hoàn thành hôm nay'
             : activePeriod === 'week'
-            ? 'Khách thanh toán từ đơn hoàn thành 7 ngày'
-            : 'Khách thanh toán từ đơn hoàn thành tháng này',
+            ? 'Doanh thu thuần đơn hoàn thành 7 ngày'
+            : 'Doanh thu thuần đơn hoàn thành tháng này',
         value: revenueToday === null ? '—' : formatVnd(revenueToday),
         delta: stats?.completedOrderCostComplete
-          ? 'LÃI GỘP HÀNG HÓA TRƯỚC VOUCHER · CHƯA GỒM SHIP: ' +
-            formatVnd(stats.completedOrderGrossProfitBeforeVoucher ?? 0)
+          ? 'LÃI GỘP SAU VOUCHER: ' +
+            formatVnd(stats.completedOrderNetProfit ?? stats.completedOrderGrossProfitBeforeVoucher ?? 0) +
+            ((revenueToday ?? 0) > 0
+              ? ' (' +
+                Math.round(
+                  ((stats.completedOrderNetProfit ?? stats.completedOrderGrossProfitBeforeVoucher ?? 0) /
+                    (revenueToday || 1)) *
+                    1000
+                ) /
+                  10 +
+                '%)'
+              : '')
           : 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN',
-        deltaTone: 'sky',
+        deltaTone:
+          stats?.completedOrderCostComplete &&
+          (stats.completedOrderNetProfit ?? stats.completedOrderGrossProfitBeforeVoucher ?? 0) < 0
+            ? 'coral'
+            : 'sky',
         tone: 'neon',
         hint: 'Chi tiết ›',
       }"
@@ -579,7 +614,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
     <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
       <PosPanelHead
         title="[GIA_TRI_DON_HOAN_THANH_7_NGAY]"
-        subtitle="Khách thanh toán sau khuyến mãi, gồm phí vận chuyển · đủ 7 ngày"
+        subtitle="Doanh thu thuần sau khuyến mãi · miễn phí giao nội bộ · đủ 7 ngày"
         :tagLabel="`Hôm nay • ${barDays[6]?.val || '0đ'}`"
         tagTone="neon"
       />
@@ -1010,8 +1045,20 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
               class="r80-item"
               :key="`item-${i.productId}`"
             >
-              <span>{{ productName(i.productId) }} (×{{ i.quantity }})</span>
+              <span>{{ i.productNameAtSale || productName(i.productId) }} (×{{ i.quantity }})</span>
               <b> {{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ </b>
+            </div>
+            <div v-if="selectedOrder.subtotal !== undefined" class="r80-item" style="border-bottom: none; padding-bottom: 2px">
+              <span>Tạm tính:</span>
+              <span>{{ selectedOrder.subtotal.toLocaleString("vi-VN") }}đ</span>
+            </div>
+            <div v-if="(selectedOrder.merchandiseDiscount ?? 0) > 0" class="r80-item" style="border-bottom: none; padding-block: 2px">
+              <span>Ưu đãi{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
+              <b>-{{ (selectedOrder.merchandiseDiscount ?? 0).toLocaleString("vi-VN") }}đ</b>
+            </div>
+            <div class="r80-item" style="padding-top: 2px">
+              <span>Phí giao hàng:</span>
+              <span>{{ (selectedOrder.shippingFee ?? 0) === 0 ? "Miễn phí" : (selectedOrder.shippingFee ?? 0).toLocaleString("vi-VN") + "đ" }}</span>
             </div>
             <div class="r80-grand-total">
               <span>TỔNG CỘNG</span>
@@ -1019,7 +1066,7 @@ const statusLabelMap = ref<Record<OrderStatus, string>>({
             </div>
             <div class="r80-foot-note">
               <span style="font-size: 10px; color: #475569; font-weight: 700">
-                Đã thanh toán &amp; hoàn tất hóa đơn
+                {{ receiptFootStatusText(selectedOrder.status) }}
               </span>
               <span>★ SMALL MONEY - BIG HAPPY ★</span>
             </div>

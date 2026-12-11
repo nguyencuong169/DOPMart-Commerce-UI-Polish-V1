@@ -26,6 +26,8 @@ import {
   quote,
   promotionQuotaAvailable,
   transition,
+  sanitizePublicProduct,
+  sanitizeCustomerOrder,
   groupOwnerCartCleanupPlan,
   groupIsOpen,
   groupCanEditOwnItems,
@@ -65,10 +67,6 @@ function int(v: unknown, min = 0, max = 100000000) {
   if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max)
     throw new BadRequestException("Invalid number");
   return v;
-}
-function weightedAverageCost(oldQuantity: number, oldCost: number, addedCostTotal: bigint, totalQuantity: number) {
-  const numerator = BigInt(oldQuantity) * BigInt(oldCost) + addedCostTotal;
-  return Number((numerator + BigInt(totalQuantity) / 2n) / BigInt(totalQuantity));
 }
 async function ensurePromotionQuota(
   db: Pick<Prisma.TransactionClient, "order">,
@@ -248,7 +246,7 @@ export class CommerceController {
       await Promise.all(
         rows.map(async (row) => {
           const id = managedComboId(row.productId);
-          if (id === null) return row.product.active ? row : null;
+          if (id === null) return row.product.active ? { ...row, product: sanitizePublicProduct(row.product) } : null;
           const c = await findCombo(this.db, id);
           return c && comboIsVisible(c)
             ? { ...row, product: comboProduct(c) }
@@ -315,7 +313,7 @@ export class CommerceController {
           return {
             ...row,
             product: {
-              ...row.product,
+              ...sanitizePublicProduct(row.product),
               inventory: {
                 quantity: row.product.active ? (row.product.inventory?.quantity ?? 0) : 0,
                 availableQuantity: row.product.active ? Math.max(0, (row.product.inventory?.quantity ?? 0) - (row.product.inventory?.reservedQuantity ?? 0)) : 0,
@@ -327,7 +325,7 @@ export class CommerceController {
           ...row,
           product: c
             ? comboProduct(c)
-            : { ...row.product, active: false, inventory: { quantity: 0 } },
+            : { ...sanitizePublicProduct(row.product), active: false, inventory: { quantity: 0 } },
         };
       }),
     );
@@ -1044,7 +1042,7 @@ export class CommerceController {
               include: { items: true, combos: true },
             });
             if (done) {
-              return done;
+              return sanitizeCustomerOrder(done);
             }
           }
           if (!groupCanCheckout(group.status, group.ownerId === customerId))
@@ -1060,7 +1058,7 @@ export class CommerceController {
               where: { id },
               data: { status: "ORDERED", orderId: existing.id, revision: { increment: 1 } },
             });
-            return existing;
+            return sanitizeCustomerOrder(existing);
           }
           const plan = await this.planGroupOrder(tx, id);
           const promotion = b?.code
@@ -1117,7 +1115,7 @@ export class CommerceController {
               closedAt: new Date(),
             },
           });
-          return order;
+          return sanitizeCustomerOrder(order);
         },
         { isolationLevel: "Serializable" },
       );
@@ -1132,7 +1130,7 @@ export class CommerceController {
             where: { id: group.orderId },
             include: { items: true, combos: true },
           });
-          if (order) { invalidateGroup(id); return order; }
+          if (order) { invalidateGroup(id); return sanitizeCustomerOrder(order); }
         }
         if (code === "P2034")
           throw new ConflictException("Group changed; retry");
@@ -1144,7 +1142,7 @@ export class CommerceController {
     }
   }
   @Get("orders") async orders(@Headers("authorization") h?: string) {
-    return this.db.order.findMany({
+    const rows = await this.db.order.findMany({
       where: { customerId: await this.customer(h) },
       include: {
         items: true,
@@ -1153,6 +1151,7 @@ export class CommerceController {
       },
       orderBy: { createdAt: "desc" },
     });
+    return rows.map((row) => sanitizeCustomerOrder(row));
   }
   @Post("checkout") async checkout(
     @Headers("authorization") h: string,
@@ -1171,7 +1170,7 @@ export class CommerceController {
             where: { customerId_checkoutKey: { customerId, checkoutKey: key } },
             include: { items: true, combos: true },
           });
-          if (existing) return existing;
+          if (existing) return sanitizeCustomerOrder(existing);
           const plan = await this.planOrder(tx, customerId, b);
           const promotion = b.code
             ? await tx.promotion.findUnique({
@@ -1216,7 +1215,7 @@ export class CommerceController {
               productId: { in: plan.cart.map((i) => i.productId) },
             },
           });
-          return order;
+          return sanitizeCustomerOrder(order);
         },
         { isolationLevel: "Serializable" },
       );
@@ -1227,7 +1226,7 @@ export class CommerceController {
           where: { customerId_checkoutKey: { customerId, checkoutKey: key } },
           include: { items: true, combos: true },
         });
-        if (existing) return existing;
+        if (existing) return sanitizeCustomerOrder(existing);
         if (code === "P2034")
           throw new ConflictException("Cart changed; retry");
       }
@@ -1315,7 +1314,7 @@ export class CommerceAdminController {
           throw new ConflictException("Invalid transition");
         const r = await tx.order.updateMany({
           where: { id, status: o.status },
-          data: { status },
+          data: status === "completed" ? { status, completedAt: new Date() } : { status },
         });
         if (r.count !== 1) throw new ConflictException();
         if (status === "cancelled")

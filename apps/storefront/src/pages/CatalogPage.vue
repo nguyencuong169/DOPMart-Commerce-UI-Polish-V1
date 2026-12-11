@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch, ref, nextTick } from "vue";
-import { SlidersHorizontal, X, ShoppingCart, ArrowRight, Check } from "@lucide/vue";
+import { SlidersHorizontal, X, ShoppingCart, ArrowRight, Check, ChevronRight } from "@lucide/vue";
 import {
   catalog,
   filtered,
@@ -29,7 +29,7 @@ const route=useRoute(),router=useRouter();
 const mobileFiltersOpen=ref(false);
 const filterToggle=ref<HTMLButtonElement|null>(null);
 async function closeFilters(){if(!mobileFiltersOpen.value)return;mobileFiltersOpen.value=false;await nextTick();filterToggle.value?.focus({preventScroll:true});}
-const activeFilterCount=computed(()=>Number(catalog.quick!=='all')+Number(!!catalog.brand)+Number(!!catalog.maxPrice)+Number(catalog.inStock||catalog.outOfStock));
+const activeFilterCount=computed(()=>Number(catalog.sort!=='popular')+Number(catalog.quick!=='all')+Number(!!catalog.brand)+Number(!!catalog.maxPrice)+Number(catalog.inStock||catalog.outOfStock));
 const brands=availableBrands;
 const priceOptions=computed(()=>catalogPriceOptions(catalog.maxPrice));
 const resultsHeading=ref<HTMLElement|null>(null);
@@ -75,17 +75,6 @@ const quick = [
   { id: "sale", name: "Đang giảm giá" },
   { id: "featured", name: "Nổi bật" },
 ];
-const activeChips=computed(()=>{
-  const list:{key:keyof CatalogFilters;label:string;reset:Partial<CatalogFilters>}[]=[];
-  if(catalog.query)list.push({key:'query',label:'“'+catalog.query+'”',reset:{query:''}});
-  if(catalog.category!=='all')list.push({key:'category',label:categories.find(c=>c.id===catalog.category)?.name??catalog.category,reset:{category:'all'}});
-  if(catalog.quick!=='all')list.push({key:'quick',label:quick.find(q=>q.id===catalog.quick)?.name??catalog.quick,reset:{quick:'all'}});
-  if(catalog.brand)list.push({key:'brand',label:catalog.brand,reset:{brand:''}});
-  if(catalog.maxPrice)list.push({key:'maxPrice',label:'Đến '+formatMoney(catalog.maxPrice),reset:{maxPrice:0}});
-  if(catalog.inStock)list.push({key:'inStock',label:'Còn hàng',reset:{inStock:false,outOfStock:false}});
-  if(catalog.outOfStock)list.push({key:'outOfStock',label:'Hết hàng',reset:{inStock:false,outOfStock:false}});
-  return list;
-});
 const pages=computed(()=>pageWindow(catalog.page,totalPages.value));
 const approximate=computed(()=>catalog.query.trim()&&filtered.value.length>0&&searchHits.value.some(hit=>hit.approximate&&filtered.value.some(p=>p.id===hit.product.id)));
 const start = computed(() =>
@@ -107,8 +96,8 @@ function count(id: string) {
     aria-label="Tất cả sản phẩm DOP Mart"
   >
     <div class="container">
-      <nav class="catalog-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink><span aria-hidden="true">›</span><span aria-current="page">Sản phẩm</span>
+      <nav class="catalog-breadcrumb purchase-breadcrumb" aria-label="Đường dẫn">
+        <RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page">Sản phẩm</span>
       </nav>
       <div class="catalog-layout">
         <aside class="catalog-sidebar" aria-label="Danh mục và bộ lọc sản phẩm">
@@ -142,8 +131,8 @@ function count(id: string) {
         <div class="catalog-main catalog-compact">
             <div class="catalog-toolbar-surface"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
               <p class="catalog29-kicker">DOP MART · CỬA HÀNG</p>
-              <h1>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)?.name || 'Tất cả sản phẩm')) }}</h1>
-              <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : filtered.length ? `Hiển thị ${start}–${end} trong ${filtered.length} sản phẩm` : 'Không có sản phẩm phù hợp' }}</p>
+              <h1>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Khám phá sản phẩm')) }}</h1>
+              <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : filtered.length ? `${filtered.length} sản phẩm` : '0 sản phẩm' }}</p>
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
           <nav class="catalog-mobile-pills" aria-label="Danh mục sản phẩm">
@@ -160,19 +149,25 @@ function count(id: string) {
           </nav>
           <p v-if="approximate" class="commerce28-match-note">Bao gồm kết quả gần đúng theo từ khóa của bạn.</p>
           <div class="catalog-controls-row">
-            <button ref="filterToggle" type="button" class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen"><SlidersHorizontal :size="17" aria-hidden="true"/> Bộ lọc <span v-if="activeFilterCount" class="catalog-filter-count">{{activeFilterCount}}</span></button>
+            <span class="catalog-mobile-count" aria-live="polite">{{ initialLoading ? 'Đang tải…' : error && !hasCatalogSnapshot ? '0 sản phẩm' : `${filtered.length} sản phẩm` }}</span>
+            <button ref="filterToggle" type="button" class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen">
+              <SlidersHorizontal :size="15" aria-hidden="true"/>
+              <span class="filter-label-desktop">Bộ lọc</span>
+              <span class="filter-label-mobile">Lọc &amp; sắp xếp</span>
+              <span v-if="activeFilterCount" class="catalog-filter-count">{{activeFilterCount}}</span>
+              <ChevronRight class="filter-chevron-mobile" :size="14" aria-hidden="true"/>
+            </button>
+          <div v-if="mobileFiltersOpen" class="catalog-sheet-backdrop" aria-hidden="true" @click="closeFilters"></div>
           <div id="catalog-filter-panel" class="catalog-extra-filters" :class="{'mobile-open':mobileFiltersOpen}" @keydown.esc="closeFilters">
-              <label class="catalog-mobile-quick">Trạng thái <select  :value="catalog.quick" @change="changeFilter({quick:($event.target as HTMLSelectElement).value})"><option v-for="q in quick" :key="q.id" :value="q.id">{{q.name}}</option></select></label>
-              <label>Thương hiệu <select  :value="catalog.brand" @change="changeFilter({brand:($event.target as HTMLSelectElement).value})"><option value="">Tất cả</option><option v-for="b in brands" :key="b" :value="b">{{b}}</option></select></label>
-              <label>Khoảng giá <select  :value="catalog.maxPrice" @change="changeFilter({maxPrice:Number(($event.target as HTMLSelectElement).value)})"><option :value="0">Mọi mức giá</option><option v-for="price in priceOptions" :key="price" :value="price">Đến {{formatMoney(price)}}</option></select></label>
-              <label>Tình trạng hàng <select :value="catalog.inStock?'in':catalog.outOfStock?'out':'all'" @change="changeFilter({inStock:($event.target as HTMLSelectElement).value==='in',outOfStock:($event.target as HTMLSelectElement).value==='out'})"><option value="all">Tất cả</option><option value="in">Còn hàng</option><option value="out">Hết hàng</option></select></label>
-              
-              <button type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} sản phẩm</button>
-            </div>
-            <label class="catalog-sort-wrap"
-              ><span>Sắp xếp</span
-              ><select
-                 :value="catalog.sort"
+              <div class="catalog-sheet-header">
+                <span class="catalog-sheet-handle" aria-hidden="true"></span>
+                <div class="catalog-sheet-title-row">
+                  <strong>Lọc &amp; sắp xếp</strong>
+                  <button type="button" class="catalog-sheet-close" aria-label="Đóng bộ lọc" @click="closeFilters"><X :size="18" aria-hidden="true"/></button>
+                </div>
+              </div>
+              <label class="catalog-sort-wrap"><span>Sắp xếp</span><select
+                :value="catalog.sort"
                 class="orders-filter-select catalog-sort-select"
                 @change="changeFilter({sort:($event.target as HTMLSelectElement).value})"
               >
@@ -181,57 +176,61 @@ function count(id: string) {
                 <option value="price-asc">Giá thấp đến cao</option>
                 <option value="price-desc">Giá cao đến thấp</option>
                 <option value="discount-desc">Ưu đãi cao nhất</option>
-              </select></label
-            >
-          </div>
-          <div v-if="activeChips.length" class="catalog213-filter-slot"><div v-if="activeChips.length" class="catalog29-active" aria-label="Bộ lọc đang áp dụng">
-            <span class="catalog29-active-label">Đang lọc</span>
-            <button v-for="chip in activeChips" :key="chip.key" type="button" class="catalog29-chip" :aria-label="'Bỏ lọc '+chip.label" @click="navigate(chip.reset)"><span>{{chip.label}}</span><X :size="14" aria-hidden="true"/></button>
-            <button type="button" class="catalog29-clear" @click="clearFilters">Xóa tất cả</button>
-          </div>
-          
+              </select></label>
+              <label class="catalog-mobile-quick">Trạng thái <select  :value="catalog.quick" @change="changeFilter({quick:($event.target as HTMLSelectElement).value})"><option v-for="q in quick" :key="q.id" :value="q.id">{{q.name}}</option></select></label>
+              <label>Thương hiệu <select  :value="catalog.brand" @change="changeFilter({brand:($event.target as HTMLSelectElement).value})"><option value="">Tất cả</option><option v-for="b in brands" :key="b" :value="b">{{b}}</option></select></label>
+              <label>Khoảng giá <select  :value="catalog.maxPrice" @change="changeFilter({maxPrice:Number(($event.target as HTMLSelectElement).value)})"><option :value="0">Mọi mức giá</option><option v-for="price in priceOptions" :key="price" :value="price">Đến {{formatMoney(price)}}</option></select></label>
+              <label>Tình trạng hàng <select :value="catalog.inStock?'in':catalog.outOfStock?'out':'all'" @change="changeFilter({inStock:($event.target as HTMLSelectElement).value==='in',outOfStock:($event.target as HTMLSelectElement).value==='out'})"><option value="all">Tất cả</option><option value="in">Còn hàng</option><option value="out">Hết hàng</option></select></label>
+              
+              <div class="catalog-sheet-actions">
+                <button v-if="activeFilterCount" type="button" class="purchase-btn purchase-btn-outline catalog-sheet-reset" @click="clearFilters">Đặt lại</button>
+                <button type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} sản phẩm</button>
+              </div>
+            </div>
           </div>
           </div>
           <div v-if="cartCount" class="catalog29-basket commerce219-basket" :data-empty="!cartCount" aria-label="Giỏ hàng hiện tại">
-            <span class="catalog29-basket-icon"><ShoppingCart :size="20" aria-hidden="true"/></span>
-            <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount ? cartCount+' món trong giỏ' : 'Giỏ hàng của bạn'}}</strong><span>{{!cartCount?'Chưa có sản phẩm':!basket.reviewRequired?'Tạm tính '+formatMoney(basket.subtotal):'Xem giỏ để kiểm tra số lượng và giá'}}</span></div>
-            <RouterLink class="catalog29-basket-link" to="/cart">Xem giỏ <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+            <span class="catalog29-basket-icon"><ShoppingCart :size="18" aria-hidden="true"/></span>
+            <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount}} món trong giỏ</strong><span>{{!basket.reviewRequired?'Tạm tính '+formatMoney(basket.subtotal):'Xem giỏ để kiểm tra số lượng và giá'}}</span></div>
+            <RouterLink class="catalog29-basket-link" to="/cart">Xem giỏ <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
           </div>
-          <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>
-          <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
-          <div v-else-if="filtered.length" class="product-grid">
-              <ProductGrid
-                :items="pageItems" :eager-count="4"
-                @wish="actions.toggleWish"
-              />
-            </div>
-            <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác." action-label="Xem toàn bộ sản phẩm" @action="clearFilters"/>
-          </div>
-          <div class="catalog213-pagination"><nav v-if="hasCatalogSnapshot&&filtered.length&&totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">
-              <span class="catalog-page-summary"
-                >{{ start }}–{{ end }} / {{ filtered.length }}</span
-              >
-              <div class="catalog-page-controls">
-                <button
-                  class="catalog-page-btn catalog-page-arrow"
-                  aria-label="Trang trước"
-                  :disabled="catalog.page === 1"
-                  @click="goToPage(catalog.page-1)"
-                >
-                  ‹</button
-                ><template v-for="n in pages" :key="n">
-                  <button v-if="typeof n==='number'" class="catalog-page-btn" :class="{active:catalog.page===n}" :aria-current="catalog.page===n?'page':undefined" :aria-label="'Trang '+n" @click="goToPage(n)">{{n}}</button>
-                  <span v-else class="catalog29-ellipsis" aria-hidden="true">…</span>
-                </template><button
-                  class="catalog-page-btn catalog-page-arrow"
-                  aria-label="Trang sau"
-                  :disabled="catalog.page === totalPages"
-                  @click="goToPage(catalog.page+1)"
-                >
-                  ›
-                </button>
+          <div class="catalog-results-surface purchase-panel">
+            <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>
+            <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
+            <div v-else-if="filtered.length" class="product-grid">
+                <ProductGrid
+                  :items="pageItems" :eager-count="4"
+                  @wish="actions.toggleWish"
+                />
               </div>
-            </nav></div>
+              <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác." action-label="Xem toàn bộ sản phẩm" @action="clearFilters"/>
+            </div>
+            <div class="catalog213-pagination"><nav v-if="hasCatalogSnapshot&&filtered.length&&totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">
+                <span class="catalog-page-summary"
+                  >{{ start }}–{{ end }} / {{ filtered.length }}</span
+                >
+                <div class="catalog-page-controls">
+                  <button
+                    class="catalog-page-btn catalog-page-arrow"
+                    aria-label="Trang trước"
+                    :disabled="catalog.page === 1"
+                    @click="goToPage(catalog.page-1)"
+                  >
+                    ‹</button
+                  ><template v-for="n in pages" :key="n">
+                    <button v-if="typeof n==='number'" class="catalog-page-btn" :class="{active:catalog.page===n}" :aria-current="catalog.page===n?'page':undefined" :aria-label="'Trang '+n" @click="goToPage(n)">{{n}}</button>
+                    <span v-else class="catalog29-ellipsis" aria-hidden="true">…</span>
+                  </template><button
+                    class="catalog-page-btn catalog-page-arrow"
+                    aria-label="Trang sau"
+                    :disabled="catalog.page === totalPages"
+                    @click="goToPage(catalog.page+1)"
+                  >
+                    ›
+                  </button>
+                </div>
+              </nav></div>
+          </div>
         </div>
       </div>
     </div>

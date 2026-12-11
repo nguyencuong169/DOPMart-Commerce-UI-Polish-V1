@@ -80,6 +80,7 @@ CREATE TABLE "Order" (
   "shippingDiscount" INTEGER NOT NULL DEFAULT 0 CHECK ("shippingDiscount" >= 0),
   "total" INTEGER NOT NULL CHECK ("total" >= 0),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "completedAt" TIMESTAMP(3),
   CONSTRAINT "Order_customerId_checkoutKey_key" UNIQUE ("customerId", "checkoutKey")
 );
 
@@ -254,6 +255,7 @@ CREATE INDEX "Product_category_active_idx" ON "Product"("category", "active");
 CREATE INDEX "Product_imagePath_idx" ON "Product"("imagePath");
 CREATE INDEX "Order_customerId_createdAt_idx" ON "Order"("customerId", "createdAt");
 CREATE INDEX "Order_status_createdAt_idx" ON "Order"("status", "createdAt");
+CREATE INDEX "Order_status_completedAt_idx" ON "Order"("status", "completedAt");
 CREATE INDEX "Order_createdAt_idx" ON "Order"("createdAt");
 CREATE INDEX "Order_promotionCode_status_idx" ON "Order"("promotionCode", "status");
 CREATE INDEX "OrderItem_orderId_idx" ON "OrderItem"("orderId");

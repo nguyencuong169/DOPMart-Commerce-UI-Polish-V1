@@ -11,7 +11,7 @@ async function bootstrap(){
  app.useBodyParser('json',{limit:'512kb'});
  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('Configure JWT_SECRET');
  app.setGlobalPrefix('api');
- const origins=(process.env.CORS_ORIGINS||'http://localhost:5173,http://localhost:5174').split(',').map(s=>s.trim()).filter(Boolean);
+ const origins=(process.env.CORS_ORIGINS||'http://localhost:5173,http://localhost:5714').split(',').map(s=>s.trim()).filter(Boolean);
  if(origins.includes('*'))throw new Error('Wildcard CORS is not allowed');
  app.enableCors({origin:origins,methods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowedHeaders:['Content-Type','Authorization']});
  const limiter=new RateLimiter();

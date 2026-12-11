@@ -12,7 +12,7 @@
     "dev:admin": "npm run dev -w @dopmart/admin",
     "dev:storefront": "npm run dev -w @dopmart/storefront",
     "dev:all": "concurrently -r -n api,storefront,admin -c blue,green,magenta \"npm run dev:api\" \"npm run dev:storefront\" \"npm run dev:admin\"",
-    "build": "npm run db:generate && npm run build --workspaces && node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.cpSync('apps/storefront/dist','dist',{recursive:true});\"",
+    "build": "npm run db:generate && npm run build -w @dopmart/api && npm run build -w @dopmart/storefront && npm run build -w @dopmart/admin -- --logLevel warn && node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.cpSync('apps/storefront/dist','dist',{recursive:true});\"",
     "lint": "npm run typecheck",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",

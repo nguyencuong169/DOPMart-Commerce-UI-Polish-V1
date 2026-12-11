@@ -7,6 +7,7 @@ import { inPeriod, type PeriodKey } from '../composables/periodFilter';
 import { ref, onMounted, computed } from 'vue';
 import { adminRequest } from '../auth';
 import { useAdmin } from '../store';
+import PosAlertBar from '../components/common/PosAlertBar.vue';
 import PosError from '../components/common/PosError.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 
@@ -77,6 +78,11 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
     <PosError :message="historyError" tone="coral" />
     <PosSkeleton v-if="historyBusy" :lines="2" :blocks="1" />
 
+    <PosAlertBar
+      tone="amber"
+      message="Lưu ý giá vốn: Để nhập lô hàng mới có đơn giá và tự động cập nhật giá bán 115%, hãy lập Phiếu nhập kho. Tăng tồn thủ công (+) tại đây sẽ đánh dấu SKU là thiếu giá vốn."
+    />
+
     <section class="receipt-ticket pos-data-panel" aria-labelledby="inventory-adjust-title">
       <div class="panel-head">
         <div>
@@ -123,7 +129,9 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
           <thead>
             <tr>
               <th>Sản phẩm</th>
-              <th>Tồn kho</th>
+              <th>Tồn vật lý</th>
+              <th>Đang giữ đơn</th>
+              <th>Khả dụng</th>
               <th>Cảnh báo</th>
             </tr>
           </thead>
@@ -131,6 +139,8 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
             <tr v-for="p in s.products" :key="p.id">
               <td>{{ p.name }}</td>
               <td class="mono">{{ p.stock }}</td>
+              <td class="mono">{{ p.reservedQuantity ?? 0 }}</td>
+              <td class="mono">{{ p.availableStock ?? p.stock }}</td>
               <td>
                 <span
                   class="tag-pos"
@@ -141,7 +151,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
               </td>
             </tr>
             <tr v-if="s.products.length === 0">
-              <td colspan="3" class="pos-empty-cell">Chưa có sản phẩm trong kho</td>
+              <td colspan="5" class="pos-empty-cell">Chưa có sản phẩm trong kho</td>
             </tr>
           </tbody>
         </table>

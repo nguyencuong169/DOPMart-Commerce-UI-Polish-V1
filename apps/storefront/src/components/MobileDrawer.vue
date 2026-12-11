@@ -1,66 +1,99 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { Home, LayoutGrid, Boxes, Gift, ShoppingCart, Heart, Package, UserRound, LogIn, Info, X, ChevronRight } from '@lucide/vue';
+import { LayoutGrid, Boxes, Tag, Heart, Package, Info, X, ChevronRight } from '@lucide/vue';
 import { actions } from '../runtime/storefront';
 import { drawerOpen, setDrawerOpen } from '../stores/mobileUi';
-import { cartCount } from '../stores/commerce';
-import { auth } from '../stores/auth';
-import { remote, connected } from '../services/customer';
-const route=useRoute();
-const drawer=ref<HTMLElement|null>(null),closeButton=ref<HTMLButtonElement|null>(null);
-let desktop:MediaQueryList|undefined;
-let returnFocus:HTMLElement|null=null;
-let focusRevision=0;
-const links=[
-  {to:'/',label:'Trang chủ',icon:Home,active:()=>route.name==='storefront'},
-  {to:'/products',label:'Sản phẩm',icon:LayoutGrid,active:()=>route.name==='pdp'||(route.name==='catalog'&&route.query.category!=='combo')},
-  {to:'/products?category=combo',label:'Combo',icon:Boxes,active:()=>route.name==='catalog'&&route.query.category==='combo'},
-  {to:'/deals',label:'Ưu đãi & Khuyến mãi',icon:Gift,active:()=>route.name==='deals'},
-  {to:'/cart',label:'Giỏ hàng',icon:ShoppingCart,active:()=>route.name==='cart'||route.name==='checkout'},
-  {to:'/account?tab=wishlist',label:'Yêu thích',icon:Heart,active:()=>route.name==='account'&&route.query.tab==='wishlist'},
-  {to:'/orders',label:'Đơn hàng của tôi',icon:Package,active:()=>route.name==='orders'},
-  {to:'/account',label:'Tài khoản của tôi',icon:UserRound,active:()=>route.name==='account'&&route.query.tab!=='wishlist'},
+import { wishlistCount } from '../stores/commerce';
+import { categories, loadCategories } from '../stores/catalog';
+
+const route = useRoute();
+const drawer = ref<HTMLElement | null>(null);
+const closeButton = ref<HTMLButtonElement | null>(null);
+let desktop: MediaQueryList | undefined;
+let returnFocus: HTMLElement | null = null;
+let focusRevision = 0;
+
+loadCategories();
+
+const categoryLinks = computed(() => {
+  if (categories.length) {
+    return categories.map((cat) => ({
+      to: `/products?category=${encodeURIComponent(cat.id)}`,
+      label: cat.name,
+      icon: cat.id === 'combo' ? Boxes : Tag,
+      active: () => route.name === 'catalog' && route.query.category === cat.id,
+    }));
+  }
+  return [
+    { to: '/products?category=drinks', label: 'Đồ uống', icon: Tag, active: () => route.name === 'catalog' && route.query.category === 'drinks' },
+    { to: '/products?category=snacks', label: 'Snack', icon: Tag, active: () => route.name === 'catalog' && route.query.category === 'snacks' },
+    { to: '/products?category=instant', label: 'Mì & Ăn liền', icon: Tag, active: () => route.name === 'catalog' && route.query.category === 'instant' },
+    { to: '/products?category=sweets', label: 'Bánh kẹo', icon: Tag, active: () => route.name === 'catalog' && route.query.category === 'sweets' },
+    { to: '/products?category=dry', label: 'Đồ khô', icon: Tag, active: () => route.name === 'catalog' && route.query.category === 'dry' },
+    { to: '/products?category=combo', label: 'Combo tiết kiệm', icon: Boxes, active: () => route.name === 'catalog' && route.query.category === 'combo' },
+  ];
+});
+
+const utilityLinks = [
+  { to: '/account?tab=wishlist', label: 'Sản phẩm yêu thích', icon: Heart, badge: () => wishlistCount.value, active: () => route.name === 'account' && route.query.tab === 'wishlist' },
+  { to: '/orders', label: 'Đơn hàng của tôi', icon: Package, badge: () => 0, active: () => route.name === 'orders' },
 ];
-watch(drawerOpen,async open=>{
-  const revision=++focusRevision;
-  if(open){
-    returnFocus=document.activeElement instanceof HTMLElement&&document.activeElement!==document.body?document.activeElement:document.querySelector<HTMLElement>('.mobile-menu-btn');
+
+watch(drawerOpen, async (open) => {
+  const revision = ++focusRevision;
+  if (open) {
+    returnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+      ? document.activeElement
+      : document.querySelector<HTMLElement>('.mobile-menu-btn');
     await nextTick();
-    if(revision===focusRevision&&drawerOpen.value)closeButton.value?.focus({preventScroll:true});
-  }else{
-    const saved=returnFocus;returnFocus=null;
+    if (revision === focusRevision && drawerOpen.value) closeButton.value?.focus({ preventScroll: true });
+  } else {
+    const saved = returnFocus;
+    returnFocus = null;
     await nextTick();
-    if(revision===focusRevision&&!drawerOpen.value&&saved?.isConnected&&saved.getClientRects().length)
-      saved.focus({preventScroll:true});
+    if (revision === focusRevision && !drawerOpen.value && saved?.isConnected && saved.getClientRects().length) {
+      saved.focus({ preventScroll: true });
+    }
   }
 });
-watch(()=>route.fullPath,()=>setDrawerOpen(false));
-function syncViewport(){if(desktop?.matches)setDrawerOpen(false);}
-onMounted(()=>{desktop=window.matchMedia('(min-width:960px)');desktop.addEventListener('change',syncViewport);syncViewport();});
-onBeforeUnmount(()=>{desktop?.removeEventListener('change',syncViewport);setDrawerOpen(false);});
-function onKeydown(event:KeyboardEvent){
-  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setDrawerOpen(false);return;}
-  if(event.key!=='Tab')return;
-  const focusable=Array.from(drawer.value?.querySelectorAll<HTMLElement>('a[href],button:not([disabled])')??[]).filter(el=>el.getClientRects().length);
-  if(!focusable.length)return;
-  const first=focusable[0],last=focusable[focusable.length-1];
-  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
-  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+
+watch(() => route.fullPath, () => setDrawerOpen(false));
+function syncViewport() { if (desktop?.matches) setDrawerOpen(false); }
+onMounted(() => { desktop = window.matchMedia('(min-width:960px)'); desktop.addEventListener('change', syncViewport); syncViewport(); });
+onBeforeUnmount(() => { desktop?.removeEventListener('change', syncViewport); setDrawerOpen(false); });
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setDrawerOpen(false); return; }
+  if (event.key !== 'Tab') return;
+  const focusable = Array.from(drawer.value?.querySelectorAll<HTMLElement>('a[href],button:not([disabled])') ?? []).filter((el) => el.getClientRects().length);
+  if (!focusable.length) return;
+  const first = focusable[0], last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 }
-function openAbout(){setDrawerOpen(false);void actions.openStorefrontSection('about-dop');}
+
+function openAbout() { setDrawerOpen(false); void actions.openStorefrontSection('about-dop'); }
 </script>
 <template>
-  <aside ref="drawer" aria-label="Menu di động" role="dialog" :aria-modal="drawerOpen||undefined" :aria-hidden="!drawerOpen" :inert="!drawerOpen" class="mobile-drawer" :class="{open:drawerOpen}" id="mobile-drawer" @keydown="onKeydown">
+  <aside ref="drawer" aria-label="Menu danh mục và tiện ích" role="dialog" :aria-modal="drawerOpen || undefined" :aria-hidden="!drawerOpen" :inert="!drawerOpen" class="mobile-drawer" :class="{ open: drawerOpen }" id="mobile-drawer" @keydown="onKeydown">
     <div class="drawer213-heading">
       <RouterLink class="brand-logo" to="/" aria-label="DOP Mart — Trang chủ" @click="setDrawerOpen(false)"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span></RouterLink>
       <button ref="closeButton" type="button" aria-label="Đóng menu" class="modal-close" @click="setDrawerOpen(false)"><X :size="22" aria-hidden="true"/></button>
     </div>
-    <nav class="commerce231-drawer-links" aria-label="Danh mục điều hướng">
-      <RouterLink v-for="link in links" :key="link.to" :to="link.to" class="drawer-link" :aria-current="link.active()?'page':undefined" @click="setDrawerOpen(false);if(link.to==='/'&&route.name==='storefront')actions.scrollToSection('top')">
-        <component :is="link.icon" :size="20" aria-hidden="true"/><span>{{link.label}}</span><span v-if="link.to==='/cart'&&cartCount" class="commerce231-drawer-count">{{cartCount>99?'99+':cartCount}}</span><ChevronRight :size="16" aria-hidden="true"/>
+    <nav class="commerce231-drawer-links" aria-label="Danh mục ngành hàng">
+      <p class="drawer-section-label">Danh mục mua nhanh</p>
+      <RouterLink to="/products" class="drawer-link" :aria-current="route.name === 'catalog' && (!route.query.category || route.query.category === 'all') ? 'page' : undefined" @click="setDrawerOpen(false)">
+        <LayoutGrid :size="20" aria-hidden="true"/><span>Tất cả sản phẩm</span><ChevronRight :size="16" aria-hidden="true"/>
       </RouterLink>
-      <RouterLink v-if="!(remote?connected:auth.signedIn)" to="/login" class="drawer-link" :aria-current="route.name==='login'?'page':undefined" @click="setDrawerOpen(false)"><LogIn :size="20" aria-hidden="true"/><span>Đăng nhập tài khoản</span><ChevronRight :size="16" aria-hidden="true"/></RouterLink>
+      <RouterLink v-for="cat in categoryLinks" :key="cat.to" :to="cat.to" class="drawer-link" :aria-current="cat.active() ? 'page' : undefined" @click="setDrawerOpen(false)">
+        <component :is="cat.icon" :size="20" aria-hidden="true"/><span>{{ cat.label }}</span><ChevronRight :size="16" aria-hidden="true"/>
+      </RouterLink>
+
+      <p class="drawer-section-label drawer-section-label--spaced">Tiện ích & Hỗ trợ</p>
+      <RouterLink v-for="item in utilityLinks" :key="item.to" :to="item.to" class="drawer-link" :aria-current="item.active() ? 'page' : undefined" @click="setDrawerOpen(false)">
+        <component :is="item.icon" :size="20" aria-hidden="true"/><span>{{ item.label }}</span><span v-if="item.badge() > 0" class="commerce231-drawer-count">{{ item.badge() > 99 ? '99+' : item.badge() }}</span><ChevronRight :size="16" aria-hidden="true"/>
+      </RouterLink>
       <button type="button" class="drawer-link" @click="openAbout"><Info :size="20" aria-hidden="true"/><span>Về DOP Mart</span><ChevronRight :size="16" aria-hidden="true"/></button>
     </nav>
   </aside>

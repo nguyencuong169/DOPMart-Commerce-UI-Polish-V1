@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import EmptyState from "../components/common/EmptyState.vue";
-import CommercePageHeading from "../components/common/CommercePageHeading.vue";
+import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import { shoppingReturn } from "../stores/shoppingJourney";
 import { computed, ref, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
@@ -284,13 +284,13 @@ onUnmounted(() => {
 <template>
   <main id="orders-view" class="account-view active customer26 purchase-page">
     <div class="container">
-      <nav class="customer26-breadcrumb" aria-label="Đường dẫn">
+      <nav class="customer26-breadcrumb purchase-breadcrumb" aria-label="Đường dẫn">
         <RouterLink to="/">Trang chủ</RouterLink
         ><ChevronRight :size="14" /><RouterLink to="/account"
           >Tài khoản</RouterLink
-        ><ChevronRight :size="14" /><span>Đơn hàng</span>
+        ><ChevronRight :size="14" /><span aria-current="page">Đơn hàng</span>
       </nav>
-      <CommercePageHeading
+      <PurchasePageHeader
         kicker="DOP MART · ĐƠN HÀNG"
         title="Đơn hàng của tôi"
         description="Theo dõi tiến độ, xem chi tiết và mua lại món quen thuộc."
@@ -299,7 +299,7 @@ onUnmounted(() => {
           ><RouterLink to="/products" class="purchase-btn purchase-btn-primary"
             >Mua sắm <ArrowRight :size="17" /></RouterLink
         ></template>
-      </CommercePageHeading>
+      </PurchasePageHeader>
       <section
         v-if="justCreated"
         class="purchase-panel order210-confirmation commerce226-confirmation"
@@ -679,7 +679,7 @@ onUnmounted(() => {
                     class="customer26-detail-line"
                   >
                     <span>Phí giao hàng</span
-                    ><strong>{{ formatMoney(o.shippingFee) }}</strong>
+                    ><strong>{{ o.shippingFee === 0 ? 'Miễn phí' : formatMoney(o.shippingFee) }}</strong>
                   </div>
                   <div v-if="o.discount" class="customer26-detail-line">
                     <span>Ưu đãi</span
@@ -729,5 +729,5 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:999px;background:#fff1e8;color:#a84a20;font-size:11px;font-weight:750;overflow-wrap:anywhere}
+.customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:6px;background:var(--commerce-action-soft);color:var(--commerce-action);font-size:11px;font-weight:750;overflow-wrap:anywhere}
 </style>

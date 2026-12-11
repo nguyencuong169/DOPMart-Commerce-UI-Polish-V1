@@ -38,7 +38,7 @@ onMounted(() => {
           </div>
           <div class="commerce-promo-art" :class="{ 'commerce-promo-art--photo': !featuredCombo && !!comboCategoryImage && !comboArtFailed }">
             <CatalogProductArtwork v-if="featuredCombo" :product="featuredCombo" eager />
-            <img v-else-if="comboCategoryImage && !comboArtFailed" :src="comboCategoryImage" alt="" width="960" height="720" loading="lazy" decoding="async" @error="comboArtFailed = true" />
+            <img v-else-if="comboCategoryImage && !comboArtFailed" :src="comboCategoryImage" alt="" width="960" height="720" loading="eager" decoding="async" @error="comboArtFailed = true" />
           </div>
         </article>
         <article class="commerce-promo sale-promo">
@@ -49,7 +49,7 @@ onMounted(() => {
             <button type="button" @click="actions.openCollection('Ưu đãi','sale')">Xem ưu đãi <ArrowRight :size="17" aria-hidden="true"/></button>
           </div>
           <div v-if="saleCategoryImage && !saleArtFailed" class="commerce-promo-art commerce-promo-art--photo" aria-hidden="true">
-            <img :src="saleCategoryImage" alt="" width="960" height="720" loading="lazy" decoding="async" @error="saleArtFailed = true" />
+            <img :src="saleCategoryImage" alt="" width="960" height="720" loading="eager" decoding="async" @error="saleArtFailed = true" />
           </div>
           <div v-else class="commerce-promo-tag" aria-hidden="true"><Tag :size="104" :stroke-width="1.3"/><span>%</span></div>
         </article>
@@ -59,25 +59,30 @@ onMounted(() => {
 </template>
 <style scoped>
 .commerce-promo-art {
+  width: 100%;
   min-width: 0;
   min-height: 0;
+  aspect-ratio: 4 / 3;
+  padding: 8px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--commerce-paper) 78%, transparent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--commerce-ink) 6%, transparent);
   display: grid;
   place-items: center;
   align-self: center;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 .commerce-promo-art--photo {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  box-shadow: var(--shadow-card);
+  padding: 0;
 }
 .commerce-promo-art :deep(.commerce223-combo-art),
 .commerce-promo-art :deep(img) {
   width: 100%;
   height: 100%;
-  max-height: 220px;
+  max-height: 204px;
   object-fit: contain;
+  transition: transform 280ms var(--ease-out);
 }
 .commerce-promo-art--photo :deep(img) {
   display: block;
@@ -85,10 +90,9 @@ onMounted(() => {
   object-fit: cover;
   object-position: center;
   mix-blend-mode: normal;
-  transition: transform 280ms var(--ease-out);
 }
 @media (hover: hover) {
-  .commerce-promo:hover .commerce-promo-art--photo :deep(img) {
+  .commerce-promo:hover .commerce-promo-art :deep(img) {
     transform: scale(1.035);
   }
 }

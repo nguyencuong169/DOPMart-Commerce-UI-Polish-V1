@@ -19,5 +19,5 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
 <p v-if="loading">Đang tải…</p><p v-else-if="!activeGroup&&!history.length">Bạn chưa có đơn nhóm đang hoạt động.</p><RouterLink to="/products" class="purchase-btn purchase-btn-outline">Tiếp tục mua sắm</RouterLink>
 </main></template>
 <style scoped>
-.group-history-page{max-width:960px;padding-block:24px 40px;display:grid;gap:16px}.group-history-page h1,.group-history-page h2,.group-history-page p{margin:0}.group-history-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:12px}.group-history-row>div{flex:1;min-width:0}.group-history-row p{font-size:13px;color:var(--commerce-muted);margin-top:4px}.group-history-item{border-bottom:1px solid var(--commerce-line);text-decoration:none;color:inherit}.group-history-page>.purchase-btn{justify-self:start}
+.group-history-page{padding-block:24px 40px;display:grid;gap:16px}.group-history-page h1,.group-history-page h2,.group-history-page p{margin:0}.group-history-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:12px}.group-history-row>div{flex:1;min-width:0}.group-history-row p{font-size:13px;color:var(--commerce-muted);margin-top:4px}.group-history-item{border-bottom:1px solid var(--commerce-line);text-decoration:none;color:inherit}.group-history-page>.purchase-btn{justify-self:start}
 </style>

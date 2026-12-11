@@ -25,7 +25,7 @@ PG_ADMIN_PASSWORD=YOUR_POSTGRES_SUPERUSER_PASSWORD
 PORT=3000
 PRODUCT_IMAGES_ROOT=./uploads/products
 JWT_SECRET="replace-with-a-random-secret-at-least-32-characters"
-CORS_ORIGINS=http://localhost:5173,http://localhost:5174
+CORS_ORIGINS=http://localhost:5173,http://localhost:5714
 ENABLE_SWAGGER=false
 ```
 

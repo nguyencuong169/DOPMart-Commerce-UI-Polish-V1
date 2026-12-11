@@ -240,7 +240,7 @@ function mapPromotion(p: Promotion): PromoView {
       p.kind === "shipping"
         ? "Miễn phí vận chuyển"
         : isPercent
-          ? `Giảm ${p.value}%${p.minimum > 0 ? ` (tối đa ${formatVnd(p.value)})` : ""}`
+          ? `Giảm ${p.value}%${p.minimum > 0 ? ` (đơn từ ${formatVnd(p.minimum)})` : ""}`
           : `Giảm ${formatVnd(p.value)}${p.minimum > 0 ? ` (đơn từ ${formatVnd(p.minimum)})` : ""}`,
     minOrder: p.minimum,
     minQty: 1,

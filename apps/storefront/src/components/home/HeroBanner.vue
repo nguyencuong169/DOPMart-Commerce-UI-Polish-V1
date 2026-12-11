@@ -292,7 +292,7 @@ onUnmounted(() => {
   grid-template-columns: minmax(0, 40%) minmax(0, 60%);
   align-items: center;
   min-height: clamp(460px, 38vw, 640px);
-  padding: 18px max(clamp(22px, 3.8vw, 64px), calc((100% - 1500px) / 2)) 58px;
+  padding: 18px max(var(--commerce-page-gutter, clamp(16px, 3vw, 48px)), calc((100% - var(--container-max-width, 1440px)) / 2 + var(--commerce-page-gutter, clamp(16px, 3vw, 48px)))) 58px;
   box-sizing: border-box;
   width: 100%;
   overflow: hidden;
@@ -517,7 +517,10 @@ onUnmounted(() => {
   50% { transform: translate(10%, -28%) rotate(calc(var(--piece-tilt) + 24deg)); }
 }
 .campaign-navigation {
-  position: absolute; right: clamp(16px, 4vw, 72px); bottom: 16px; z-index: 6;
+  position: absolute;
+  right: max(var(--commerce-page-gutter, clamp(16px, 3vw, 48px)), calc((100% - var(--container-max-width, 1440px)) / 2 + var(--commerce-page-gutter, clamp(16px, 3vw, 48px))));
+  bottom: 16px;
+  z-index: 6;
   display: flex; align-items: center; gap: 6px; color: #fff;
 }
 .campaign-pagination {
@@ -555,22 +558,22 @@ onUnmounted(() => {
 [data-motion-paused="true"] .campaign-condensation,
 [data-motion-paused="true"] .campaign-droplet { animation-play-state: paused; will-change: auto; }
 @media (min-width: 768px) and (max-width: 1050px) {
-  .campaign-banner { min-height: 420px; padding: 20px 26px 56px; grid-template-columns: 42% 58%; }
+  .campaign-banner { min-height: 420px; padding: 20px var(--commerce-page-gutter, 24px) 56px; grid-template-columns: 42% 58%; }
   .campaign-copy { padding: 12px 0; gap: 16px; }
   .campaign-description { font-size: 13px; }
-  .campaign-navigation { right: 16px; bottom: 12px; }
+  .campaign-navigation { right: var(--commerce-page-gutter, 24px); bottom: 12px; }
 }
 @media (max-width: 767px) {
   #hero-section.campaign-hero { padding: 0; }
   .campaign-banner {
     grid-template-columns: 1fr; border-radius: 0; min-height: 0;
-    padding: 18px 16px 54px; gap: 4px;
+    padding: 18px var(--commerce-page-gutter, 14px) 54px; gap: 4px;
     background: linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%) !important;
   }
   .campaign-banner[data-theme="break"] {
     background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%) !important;
   }
-  .campaign-copy { padding: 0 4px; gap: 12px; }
+  .campaign-copy { padding: 0; gap: 12px; }
   .campaign-series { font-size: 9px; }
   .campaign-eyebrow { font-size: 9px; margin-bottom: 8px; }
   .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }

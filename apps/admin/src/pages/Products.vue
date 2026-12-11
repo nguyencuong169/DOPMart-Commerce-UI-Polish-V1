@@ -2,14 +2,15 @@
 import { useConfirmDialog } from "../composables/useConfirmDialog";
 import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
-import { ref, computed, onMounted, unref, inject, type Ref } from "vue";
+import { ref, computed, onMounted, unref, inject, watch, type Ref } from "vue";
 import { useRoute } from "vue-router";
 import { useAdmin } from "../store";
-import { money } from "../domain";
+import { money, retailPriceFromCost, grossMarginPct } from "../domain";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosRightPanel from "../components/common/PosRightPanel.vue";
 import PosModalSheet from "../components/common/PosModalSheet.vue";
+import PosStockInModal from "../components/common/PosStockInModal.vue";
 import PosSelect from "../components/common/PosSelect.vue";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
@@ -144,7 +145,7 @@ const unknownCostStock = computed(
 );
 const totalStockValue = computed(() =>
   catalog.products.reduce(
-    (n, p) => n + (p.costKnown ? p.stock * (p.costPrice ?? 0) : 0),
+    (n, p) => n + (p.active && p.costKnown ? p.stock * (p.costPrice ?? 0) : 0),
     0,
   ),
 );
@@ -398,22 +399,37 @@ async function remove(p: AdminProduct) {
   }
 }
 
-async function adjustStock(p: AdminProduct, delta: number) {
+const stockInModalOpen = ref(false);
+const stockInProductId = ref("");
+const stockInQuantity = ref(1);
+
+function adjustStock(p: AdminProduct, delta: number) {
   if (!p.active || loading.value || importing.value || confirmOpen.value)
     return;
   const meta = getStockMeta(p);
-  const qty = delta > 0 ? meta.suggestAdd : delta;
-  if (!qty) return;
-  loading.value = true;
-  try {
-    await catalog.adjust(p.id, qty, "Nhập kho nhanh từ danh sách sản phẩm");
-    showToast(`Đã nhập kho +${qty} ${p.unit} · ${p.id}`, "neon");
-  } catch (e) {
-    error.value = `Nhập kho "${p.name}" thất bại: ${e instanceof Error ? e.message : "Vui lòng thử lại"}`;
-    showToast(`Nhập kho "${p.name}" thất bại`, "coral");
-  } finally {
-    loading.value = false;
-  }
+  const qty = Math.max(1, delta > 0 ? meta.suggestAdd : delta);
+  stockInProductId.value = p.id;
+  stockInQuantity.value = qty;
+  stockInModalOpen.value = true;
+}
+
+watch(
+  () => draft.value?.costPrice,
+  (nextCost) => {
+    if (
+      editingId.value === null &&
+      draft.value &&
+      Number.isSafeInteger(nextCost) &&
+      (nextCost ?? 0) > 0
+    ) {
+      draft.value.price = retailPriceFromCost(nextCost!);
+    }
+  },
+);
+
+function applyRecommendedRetailPrice() {
+  if (!draft.value || !Number.isSafeInteger(draft.value.costPrice) || (draft.value.costPrice ?? 0) <= 0) return;
+  draft.value.price = retailPriceFromCost(draft.value.costPrice!);
 }
 
 function edit(p?: AdminProduct) {
@@ -1438,11 +1454,30 @@ watchEffect(() =>
               </div>
               <div class="detail-meta-row">
                 <span>Giá bán</span
-                ><b class="mono">{{ formatVnd(rightPanelProduct.price) }}</b>
+                ><b class="mono"
+                  >{{ formatVnd(rightPanelProduct.price)
+                  }}<template
+                    v-if="rightPanelProduct.costKnown && (rightPanelProduct.costPrice ?? 0) > 0"
+                  >
+                    · lãi
+                    {{
+                      grossMarginPct(
+                        rightPanelProduct.price,
+                        rightPanelProduct.costPrice ?? 0,
+                      )
+                    }}%</template
+                  ></b
+                >
               </div>
               <div class="detail-meta-row">
                 <span>Tồn kho</span>
-                <b class="mono">{{ rightPanelProduct.stock }}</b>
+                <b class="mono"
+                  >{{ rightPanelProduct.stock
+                  }}<template v-if="(rightPanelProduct.reservedQuantity ?? 0) > 0">
+                    (khả dụng {{ rightPanelProduct.availableStock ?? rightPanelProduct.stock }}, đang giữ
+                    {{ rightPanelProduct.reservedQuantity }})</template
+                  ></b
+                >
                 <span
                   class="tag-pos tag-pos-small"
                   :class="`tag-pos--${stockTone(rightPanelProduct.stock, rightPanelProduct.target)}`"
@@ -1543,15 +1578,37 @@ watchEffect(() =>
               </div>
               <div class="pos-field">
                 <label>Giá bán (VNĐ)</label>
-                <input
-                  type="number"
-                  v-model.number="draft.price"
-                  min="0"
-                  step="1"
-                  required
-                  class="pos-input mono"
-                  placeholder="0"
-                />
+                <div style="display: flex; gap: 6px; align-items: center">
+                  <input
+                    type="number"
+                    v-model.number="draft.price"
+                    min="0"
+                    step="1"
+                    required
+                    class="pos-input mono"
+                    placeholder="0"
+                  />
+                  <button
+                    v-if="(draft.costPrice ?? 0) > 0"
+                    type="button"
+                    class="act-btn"
+                    title="Tính giá bán = 115% giá vốn (làm tròn 100đ)"
+                    @click="applyRecommendedRetailPrice"
+                  >
+                    115%
+                  </button>
+                </div>
+                <small
+                  v-if="(draft.costPrice ?? 0) > 0 && draft.price <= (draft.costPrice ?? 0)"
+                  style="color: var(--coral); font-weight: 700"
+                >
+                  Cảnh báo: Giá bán đang thấp hơn hoặc bằng giá vốn (bán lỗ).
+                </small>
+                <small v-else-if="(draft.costPrice ?? 0) > 0" class="text-dim">
+                  Biên lãi trên giá bán:
+                  {{ grossMarginPct(draft.price, draft.costPrice ?? 0) }}% · Gợi ý
+                  115%: {{ formatVnd(retailPriceFromCost(draft.costPrice ?? 0)) }}
+                </small>
               </div>
               <div class="pos-field">
                 <label>{{
@@ -1723,6 +1780,13 @@ watchEffect(() =>
         >
       </PosModalSheet>
     </Teleport>
+    <PosStockInModal
+      :is-open="stockInModalOpen"
+      :preselect-product-id="stockInProductId"
+      :preselect-quantity="stockInQuantity"
+      @update:is-open="stockInModalOpen = $event"
+      @submitted="() => showToast('Đã nhập kho & cập nhật giá vốn/giá bán 115%', 'neon')"
+    />
     <!-- TOAST -->
   </div>
 </template>

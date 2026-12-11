@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ArrowRight } from '@lucide/vue';
 import { categories } from '../../stores/catalog';
 import { actions } from '../../runtime/storefront';
 import CategoryTile from '../common/CategoryTile.vue';
+import SectionHeader from '../common/SectionHeader.vue';
 defineProps<{ loading?: boolean }>();
 const list = computed(() => categories);
 function openCategory(id: string) {
@@ -13,10 +13,14 @@ function openCategory(id: string) {
 <template>
   <section id="categories-bar" class="section-block commerce-categories" aria-labelledby="category-heading">
     <div class="container">
-      <div class="commerce-category-heading">
-        <div><p class="section-kicker">KHÁM PHÁ CỬA HÀNG</p><h2 id="category-heading">Hôm nay bạn muốn ăn gì?</h2></div>
-        <button type="button" class="inline-link" @click="actions.openCatalogCategory('all')">Xem tất cả <ArrowRight :size="16" aria-hidden="true"/></button>
-      </div>
+      <SectionHeader
+        kicker="KHÁM PHÁ CỬA HÀNG"
+        title="Hôm nay bạn muốn ăn gì?"
+        description="Chọn nhanh theo nhóm sản phẩm tiện lợi cho giờ nghỉ văn phòng."
+        heading-id="category-heading"
+        action-label="Xem tất cả →"
+        @action="actions.openCatalogCategory('all')"
+      />
       <div class="category-row" id="category-list">
         <CategoryTile v-for="c in list" :key="c.id" :id="c.id" :name="c.name" :icon="c.icon" @select="openCategory"/>
       </div>

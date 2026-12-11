@@ -2,6 +2,7 @@ import { Controller, Get, Post, Put, Delete, Param, Body, NotFoundException, Bad
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { StaffGuard, RequireRoles } from './auth';
 import { comboAvailable, comboHoursValid, comboAvailabilityReason } from './combo-domain';
+import { sanitizePublicProduct } from './commerce-domain';
 import { PrismaService } from './prisma.service';
 
 class CreateComboDto {
@@ -238,10 +239,8 @@ export class ComboController {
       const product = item.product;
       const qty = item.qty;
       const retailPrice = product.price;
-      const costPrice = product.price; 
       const lineGross = retailPrice * qty;
       const discountPct = item.discountPct;
-      const lineCost = costPrice * qty;
       const stock = Math.max(0, (product.inventory?.quantity ?? 0) - (product.inventory?.reservedQuantity ?? 0));
       const maxBundlesBySku = qty > 0 ? Math.floor(stock / qty) : 0;
       return {
@@ -251,9 +250,7 @@ export class ComboController {
         unit: product.unit,
         qty,
         retailPrice,
-        costPrice,
         lineGross,
-        lineCost,
         discountPct,
         lineDiscount: discountPct === null || discountPct === undefined ? 0 : Math.round(lineGross * discountPct / 100),
         lineNet: discountPct === null || discountPct === undefined ? lineGross : lineGross - Math.round(lineGross * discountPct / 100),
@@ -263,7 +260,6 @@ export class ComboController {
     });
 
     const totalRetail = itemsResolved.reduce((s: number, x: any) => s + x.lineGross, 0);
-    const totalCost = itemsResolved.reduce((s: number, x: any) => s + x.lineCost, 0);
     const explicitDiscounts = itemsResolved.every((x: any) => x.discountPct !== null && x.discountPct !== undefined);
     const totalDiscount = explicitDiscounts
       ? itemsResolved.reduce((n: number, x: any) => n + x.lineDiscount, 0)
@@ -290,6 +286,10 @@ export class ComboController {
 
     return {
       ...combo,
+      items: combo.items.map((item: any) => ({
+        ...item,
+        product: item.product ? sanitizePublicProduct(item.product) : item.product,
+      })),
       itemsResolved: lines,
       totalRetail,
       totalDiscount,

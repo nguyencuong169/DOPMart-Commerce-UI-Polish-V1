@@ -19,10 +19,7 @@ function itemProduct(id: string) {
 }
 
 const total = computed(() => props.items.reduce((sum, it) => sum + itemPrice(it.id) * it.qty, 0));
-const freeshipLeft = computed(() => Math.max(0, 199000 - total.value));
-const freeshipMessage = computed(() => freeshipLeft.value === 0
-  ? '🎉 Bạn đã được Freeship cho đơn hàng này!'
-  : `Mua thêm ${formatMoney(freeshipLeft.value)} để được Freeship!`);
+const freeshipMessage = '🎉 Miễn phí giao hàng nội bộ văn phòng!';
 
 function change(id: string, d: number) { emit('change', id, d); }
 function placeOrder() { emit('order'); }
@@ -30,7 +27,7 @@ function placeOrder() { emit('order'); }
 <template>
 <div>
   <div v-if="props.items.length" class="cart-list-content">
-    <div class="cart-freeship" :class="{reached: freeshipLeft === 0}">{{ freeshipMessage }}</div>
+    <div class="cart-freeship reached">{{ freeshipMessage }}</div>
     <div class="cart-rows">
       <div v-for="item in props.items" :key="item.id" class="cart-row">
         <div v-if="itemProduct(item.id)" class="cart-thumb"><CatalogProductArtwork :product="itemProduct(item.id)" eager /></div>
