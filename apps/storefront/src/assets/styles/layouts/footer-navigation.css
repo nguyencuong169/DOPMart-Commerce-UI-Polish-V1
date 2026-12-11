@@ -125,7 +125,11 @@
 
 .commerce-footer .footer-inner {
   display: grid;
-  max-width: 1344px;
+  width: 100%;
+  max-width: var(--container-max-width);
+  margin-inline: auto;
+  padding-inline: var(--commerce-page-gutter);
+  box-sizing: border-box;
 }
 
 .commerce-footer .footer-brand-group {
@@ -187,8 +191,11 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  max-width: 1344px;
+  width: 100%;
+  max-width: var(--container-max-width);
   margin: 28px auto 0;
+  padding-inline: var(--commerce-page-gutter);
+  box-sizing: border-box;
   border-top: 1px solid color-mix(in srgb, var(--commerce-paper) 16%, transparent);
   padding-top: 16px;
   font-size: 12px;
@@ -224,7 +231,7 @@
     padding-bottom: env(safe-area-inset-bottom,0px);
     height: auto;
     min-height: 64px;
-    background: white;
+    background: var(--commerce-paper);
     z-index: var(--z-sticky);
   }
   .purchase-mobile-rail {
@@ -329,7 +336,7 @@
 }
 
 .site-footer.commerce-footer {
-  padding: 24px clamp(16px,3vw,48px) 12px;
+  padding: 28px 0 14px;
   font-size: 13px;
 }
 
@@ -397,7 +404,7 @@
 }
 
 .commerce-footer .footer-group nav :is(a,button):hover {
-  color: white;
+  color: var(--commerce-paper);
 }
 
 .commerce-footer .footer-service-content {
@@ -422,7 +429,7 @@
 }
 
 .commerce-footer .footer-group summary:focus-visible {
-  outline: 2px solid white;
+  outline: 2px solid var(--commerce-paper);
   outline-offset: 2px;
 }
 
@@ -438,7 +445,7 @@
 
 @media (max-width: 959px) {
   .site-footer.commerce-footer {
-    padding: 18px 16px 20px;
+    padding: 18px 0 20px;
   }
   .commerce-footer .footer-inner {
     grid-template-columns: minmax(0,1fr);
@@ -507,7 +514,7 @@
     overflow-wrap: anywhere;
   }
   .mobile-bnav .bnav-badge {
-    color: white;
+    color: var(--commerce-paper);
     background: var(--commerce-action);
     font-size: 10px;
     min-width: 18px;

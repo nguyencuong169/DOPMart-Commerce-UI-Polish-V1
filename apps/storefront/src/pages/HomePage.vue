@@ -19,10 +19,11 @@ import ProductGrid from "../components/ProductGrid.vue";
 import HeroBanner from "../components/home/HeroBanner.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
 import PromoBanner from "../components/home/PromoBanner.vue";
+import GroupOrderBanner from "../components/home/GroupOrderBanner.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { Truck, ShoppingBasket, Clock3, HeartHandshake } from "@lucide/vue";
-const HOME_SHELF_LIMIT = 5;
+const HOME_SHELF_LIMIT = 4;
 const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
 // Keep a shelf stable while the customer clicks its cards. Refresh recommendations on re-entry.
 const personalization = {
@@ -99,7 +100,7 @@ onMounted(loadHome);
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />
-    <div v-if="error && !hasCatalogSnapshot" class="container">
+    <div v-if="error && !hasCatalogSnapshot" class="container commerce214-home-state">
       <EmptyState
         variant="error"
         title="Chưa tải được sản phẩm"
@@ -108,7 +109,7 @@ onMounted(loadHome);
         @action="loadHome"
       />
     </div>
-    <div v-if="error && hasCatalogSnapshot" class="container">
+    <div v-if="error && hasCatalogSnapshot" class="container commerce214-home-state">
       <p class="commerce214-stale" role="status">
         Chưa cập nhật được sản phẩm mới.
         <button class="purchase-text-link" @click="loadHome">Thử lại</button>
@@ -116,6 +117,7 @@ onMounted(loadHome);
     </div>
     <template v-for="shelf in shelves" :key="shelf.id">
       <PromoBanner v-if="shelf.id === 'combo'" :loading="initialLoading" />
+      <GroupOrderBanner v-if="shelf.id === 'new'" />
       <section
         v-if="shelf.items.length || initialLoading"
         :id="shelf.id + '-shelf'"

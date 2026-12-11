@@ -17,6 +17,7 @@ const route=useRoute(), router=useRouter();
 const isSignedIn=computed(()=>remote?connected.value:auth.signedIn);
 const wishlistActive=computed(()=>route.name==='account'&&(route.query.tab==='wishlist'||(!route.query.tab&&auth.tab==='wishlist')));
 const accountActive=computed(()=>route.name==='login'||(route.name==='account'&&!wishlistActive.value)||route.name==='orders');
+const cartActive=computed(()=>route.name==='cart'||route.name==='checkout');
 const accountLabel=computed(()=>isSignedIn.value?'Tài khoản của bạn':'Đăng nhập');
 const query=ref(''), focused=ref(false);
 const mobileSearchOpen=ref(false);
@@ -139,25 +140,40 @@ async function navigateSuggestions(event:KeyboardEvent){
       </div>
     </form>
     <div class="header-actions">
-      <button class="icon-btn desktop-only-icon commerce-wishlist-trigger" :aria-current="wishlistActive?'page':undefined" aria-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="22"/><span class="badge-dot commerce233-count" :key="wishlistCount" :class="{show:wishlistCount>0}" aria-hidden="true">{{wishlistCount>99?'99+':wishlistCount}}</span></button>
-      <button id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :title="accountLabel" :aria-current="accountActive?'page':undefined" @click="actions.toggleAccountView()"><span class="commerce-account-icon"><UserRound :size="22"/><Check v-if="isSignedIn" :size="11" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
-      <RouterLink id="hdr-cart-btn" to="/cart" class="icon-btn commerce-cart-link" :aria-label="`Giỏ hàng, ${cartCount} sản phẩm`"><ShoppingCart :size="22"/><span class="cart-link-label">Giỏ hàng</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
+      <button class="icon-btn desktop-only-icon commerce-wishlist-trigger" :aria-current="wishlistActive?'page':undefined" aria-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="19"/><span class="badge-dot commerce233-count" :key="wishlistCount" :class="{show:wishlistCount>0}" aria-hidden="true">{{wishlistCount>99?'99+':wishlistCount}}</span></button>
+      <button id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :title="accountLabel" :aria-current="accountActive?'page':undefined" @click="actions.toggleAccountView()"><span class="commerce-account-icon"><UserRound :size="19"/><Check v-if="isSignedIn" :size="10" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
+      <RouterLink id="hdr-cart-btn" to="/cart" class="icon-btn commerce-cart-link" :aria-current="cartActive?'page':undefined" :aria-label="`Giỏ hàng, ${cartCount} sản phẩm`"><ShoppingCart :size="19"/><span class="cart-link-label">Giỏ hàng</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
     </div>
   </div>
 </header>
 </template>
 
 <style scoped>
-.site-header.commerce-header .header-actions{gap:clamp(8px,1vw,14px);align-items:center}
+.site-header.commerce-header .header-actions{gap:8px;align-items:center}
 .site-header .header-actions .icon-btn{flex-shrink:0}
-.site-header .header-actions #hdr-account-btn.commerce-account-trigger{width:auto;min-width:74px;height:44px;padding:4px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;transition:background-color .16s ease,color .16s ease,border-color .16s ease,transform .16s ease}
-.commerce-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;color:inherit;transition:transform .16s ease}
-.commerce-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border:1.5px solid var(--commerce-paper);border-radius:50%;background:var(--commerce-action);color:var(--commerce-paper);box-sizing:content-box;transition:background-color .16s ease,color .16s ease,border-color .16s ease}
-.commerce-account-label{font-size:10px;line-height:1.15;font-weight:650;white-space:nowrap;color:inherit}
-.commerce-account-trigger:is(:hover,:focus-visible) .commerce-account-icon{transform:translateY(-1px)}
+.site-header .header-actions #hdr-account-btn.commerce-account-trigger{width:auto;min-width:0;height:40px;padding:0 13px;display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;position:relative;border-radius:var(--commerce-control-radius);transition:background-color .16s var(--ease-out),color .16s var(--ease-out),border-color .16s var(--ease-out)}
+.commerce-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;color:inherit;transition:color .16s var(--ease-out),transform .16s var(--ease-out)}
+.commerce-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border:1.5px solid var(--commerce-paper);border-radius:50%;background:var(--commerce-action);color:var(--commerce-paper);box-sizing:content-box;transition:background-color .16s var(--ease-out),color .16s var(--ease-out),border-color .16s var(--ease-out)}
+.commerce-account-label{font-size:13.5px;line-height:1;font-weight:650;white-space:nowrap;color:inherit;transition:color .16s var(--ease-out)}
+.commerce-account-trigger.is-signed-in{color:var(--commerce-action)}
+.commerce-account-trigger.is-signed-in .commerce-account-icon{color:var(--commerce-action)}
+.commerce-account-trigger:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
+@media(min-width:960px) and (max-width:1199px){
+  .site-header .header-actions #hdr-account-btn.commerce-account-trigger{width:40px;padding:0}
+  .commerce-account-label{display:none}
+}
 @media(max-width:767px){
   .site-header.commerce-header .header-actions{gap:6px}
   .site-header .header-actions .desktop-only-icon,
   .site-header .header-actions #hdr-account-btn.commerce-account-trigger{display:none!important}
 }
+.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn,#hdr-cart-btn)[aria-current="page"]{background:var(--commerce-action)!important;color:var(--commerce-paper)!important;border-color:var(--commerce-action)!important}
+.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn,#hdr-cart-btn)[aria-current="page"]:hover{background:var(--commerce-action-hover)!important;border-color:var(--commerce-action-hover)!important}
+.site-header #hdr-account-btn[aria-current="page"] :is(.commerce-account-icon,.commerce-account-label){color:var(--commerce-paper)!important}
+.site-header #hdr-account-btn[aria-current="page"] .commerce-account-check{background:var(--commerce-paper)!important;color:var(--commerce-action)!important;border-color:var(--commerce-action)}
+@media(min-width:1200px){
+  .site-header #hdr-cart-btn .badge-dot{position:static;top:auto;right:auto;transform:none;min-width:20px;height:20px;padding:0 6px;border-radius:9999px;font-size:11px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;background:var(--commerce-action);color:var(--commerce-paper);border:0;align-items:center;justify-content:center;display:none}
+  .site-header #hdr-cart-btn .badge-dot.show{display:inline-flex}
+}
+.site-header #hdr-cart-btn[aria-current="page"] .badge-dot{background:var(--commerce-paper)!important;color:var(--commerce-action)!important}
 </style>

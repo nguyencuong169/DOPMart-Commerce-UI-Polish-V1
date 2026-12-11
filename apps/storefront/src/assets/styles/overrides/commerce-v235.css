@@ -21,6 +21,13 @@
   --surface-card: var(--commerce-paper);
   --surface-canvas: var(--commerce-canvas);
   --container-max-width: 1440px;
+  --commerce-page-gutter: clamp(16px, 3vw, 48px);
+  --commerce-home-section-gap: clamp(28px, 3.6vw, 46px);
+  --commerce-action-soft: color-mix(in srgb, var(--commerce-action) 10%, var(--commerce-paper));
+  --commerce-red: var(--commerce-action);
+  --commerce-btn-height: 44px;
+  --commerce-btn-height-sm: 36px;
+  --commerce-btn-radius: 10px;
   --commerce-sticky-height: 64px;
   --commerce-card-title: 15px;
   --commerce-nav-space: 0px;
@@ -37,7 +44,7 @@
   --commerce-control-radius: 10px;
   --commerce-media-radius: 10px;
   --commerce-title-size: clamp(22px, 2.3vw, 30px);
-  --commerce-section-size: clamp(19px, 1.8vw, 24px);
+  --commerce-section-size: clamp(20px, 1.9vw, 26px);
 }
 
 @media (max-width: 767px) {
@@ -48,5 +55,12 @@
     --commerce-rail-space: var(--commerce-rail-measured,0px);
     --commerce-page-gutter: 14px;
     --home-gutter: 14px;
+  }
+}
+
+@media (max-width: 359px) {
+  :root {
+    --commerce-page-gutter: 12px;
+    --home-gutter: 12px;
   }
 }

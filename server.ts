@@ -62,18 +62,27 @@ async function startServer() {
   });
 
   if (!isProd) {
-    const createViteServer = await loadViteCreateServer();
-    const vite = await createViteServer({
-      root: storefrontDir,
-      configFile: path.join(storefrontDir, 'vite.config.ts'),
-      server: {
-        middlewareMode: true,
-        hmr: false,
-        allowedHosts: true,
-      },
-      appType: 'spa',
+    const vitePromise = (async () => {
+      const createViteServer = await loadViteCreateServer();
+      const vite = await createViteServer({
+        root: storefrontDir,
+        configFile: path.join(storefrontDir, 'vite.config.ts'),
+        server: {
+          middlewareMode: true,
+          hmr: false,
+          allowedHosts: true,
+        },
+        appType: 'spa',
+      });
+      return vite.middlewares;
+    })();
+    vitePromise.catch((err) => {
+      console.error('Failed to initialize Vite middleware:', err);
+      process.exit(1);
     });
-    app.use(vite.middlewares);
+    app.use((req, res, next) => {
+      vitePromise.then((middlewares) => middlewares(req, res, next)).catch(next);
+    });
   } else {
     const staticDir = fs.existsSync(storefrontDistDir)
       ? storefrontDistDir

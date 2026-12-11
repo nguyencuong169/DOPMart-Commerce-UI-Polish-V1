@@ -1377,7 +1377,7 @@
     padding-bottom: 24px;
   }
   :is(.purchase-page, #catalog-view, #deals-view, #login-view.commerce-login) .container {
-    padding-inline: 12px;
+    padding-inline: var(--commerce-page-gutter);
   }
   #catalog-view .catalog-main.catalog-compact {
     gap: 8px;
@@ -1399,10 +1399,10 @@
     display: none;
   }
   #catalog-view .catalog-mobile-pills {
-    margin: 0 -12px;
-    padding: 2px 12px 4px;
+    margin: 0 calc(var(--commerce-page-gutter) * -1);
+    padding: 2px var(--commerce-page-gutter) 4px;
     gap: 8px;
-    scroll-padding-inline: 12px;
+    scroll-padding-inline: var(--commerce-page-gutter);
   }
   #catalog-view .catalog-mobile-pills .catalog-mchip {
     min-height: 34px;

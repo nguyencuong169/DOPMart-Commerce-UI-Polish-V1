@@ -161,7 +161,9 @@ h6 {
 
 .purchase-page .container {
   width: 100%;
-  max-width: 1320px;
+  max-width: var(--container-max-width);
+  margin-inline: auto;
+  padding-inline: var(--commerce-page-gutter);
 }
 
 .purchase-page :is(button, a, input, textarea, select):focus-visible {
@@ -247,7 +249,7 @@ h6 {
 }
 
 .purchase-steps [aria-current="step"] .purchase-step-number {
-  color: white;
+  color: var(--commerce-paper);
   background: var(--primary);
   border-color: var(--primary);
 }
@@ -406,17 +408,17 @@ h6 {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 46px;
-  padding: 9px 16px;
+  min-height: var(--commerce-btn-height);
+  padding: 9px 18px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--commerce-btn-radius);
   font-size: 14px;
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
 }
 
 .purchase-btn svg,
@@ -437,15 +439,23 @@ h6 {
 
 .purchase-btn-primary:not(:disabled):hover {
   background: var(--primary-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--commerce-action) 24%, transparent);
 }
 
 .purchase-btn-outline:not(:disabled):hover {
   background: var(--primary-soft);
   border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.purchase-btn:not(:disabled):active {
+  transform: scale(0.985);
 }
 
 .purchase-text-link:not(:disabled):hover {
-  text-decoration: underline;
+  text-decoration: none;
+  color: var(--commerce-action-hover);
 }
 
 .purchase-action-bar {
@@ -520,7 +530,7 @@ h6 {
   align-items: stretch;
   border: 1px solid var(--commerce-line);
   border-radius: 9px;
-  background: white;
+  background: var(--commerce-paper);
   min-width: 0;
   width: fit-content;
   overflow: hidden;
@@ -615,7 +625,7 @@ h6 {
     margin-bottom: 16px;
   }
   .purchase-page .container {
-    padding-inline: 12px;
+    padding-inline: var(--commerce-page-gutter);
   }
   .purchase-breadcrumb {
     margin-bottom: 12px;
@@ -783,7 +793,7 @@ h6 {
 :is(.purchase-page,.commerce27-state) .purchase-btn-primary {
   background: var(--commerce-action);
   border-color: var(--commerce-action);
-  color: white;
+  color: var(--commerce-paper);
 }
 
 :is(.purchase-page,.commerce27-state) .purchase-btn-primary:not(:disabled):hover {
@@ -1032,14 +1042,15 @@ h6 {
 }
 
 .commerce-login.purchase-page .container {
-  max-width: 1320px;
+  width: 100%;
+  max-width: var(--container-max-width);
   margin-inline: auto;
   padding-inline: var(--commerce-page-gutter);
 }
 
 .commerce-login.purchase-page .purchase-breadcrumb {
-  max-width: 1040px;
-  margin-inline: auto;
+  max-width: none;
+  margin-inline: 0;
 }
 
 @media (max-width: 767px) {
@@ -1156,16 +1167,18 @@ h6 {
 
 .storefront-content .purchase-text-link {
   border-radius: 8px;
-  padding: 4px 8px;
-  margin-inline: -4px;
+  padding: 5px 10px;
+  margin-inline: -6px;
+  font-size: 13.5px;
+  font-weight: 700;
   text-decoration: none;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
 
 @media (hover: hover) {
   .storefront-content .purchase-text-link:not(:disabled):hover {
     background: var(--commerce-action-soft);
-    color: var(--commerce-action);
+    color: var(--commerce-action-hover);
     text-decoration: none;
   }
 }

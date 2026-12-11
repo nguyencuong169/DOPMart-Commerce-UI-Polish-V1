@@ -59,25 +59,30 @@ onMounted(() => {
 </template>
 <style scoped>
 .commerce-promo-art {
+  width: 100%;
   min-width: 0;
   min-height: 0;
+  aspect-ratio: 4 / 3;
+  padding: 8px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--commerce-paper) 78%, transparent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--commerce-ink) 6%, transparent);
   display: grid;
   place-items: center;
   align-self: center;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 .commerce-promo-art--photo {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  box-shadow: var(--shadow-card);
+  padding: 0;
 }
 .commerce-promo-art :deep(.commerce223-combo-art),
 .commerce-promo-art :deep(img) {
   width: 100%;
   height: 100%;
-  max-height: 220px;
+  max-height: 204px;
   object-fit: contain;
+  transition: transform 280ms var(--ease-out);
 }
 .commerce-promo-art--photo :deep(img) {
   display: block;
@@ -85,10 +90,9 @@ onMounted(() => {
   object-fit: cover;
   object-position: center;
   mix-blend-mode: normal;
-  transition: transform 280ms var(--ease-out);
 }
 @media (hover: hover) {
-  .commerce-promo:hover .commerce-promo-art--photo :deep(img) {
+  .commerce-promo:hover .commerce-promo-art :deep(img) {
     transform: scale(1.035);
   }
 }

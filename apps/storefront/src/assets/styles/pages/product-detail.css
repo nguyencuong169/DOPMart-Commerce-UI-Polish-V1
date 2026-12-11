@@ -335,12 +335,17 @@ button.pdp25-bundle-item:hover {
   font-weight: 650;
   color: var(--text-secondary);
   cursor: pointer;
-  padding: 0 0 4px;
+  padding: 0 2px 4px;
+  transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+.pdp25-tabs button:hover {
+  color: var(--commerce-action);
 }
 
 .pdp25-tabs button[aria-pressed="true"] {
-  color: var(--primary);
-  border-color: var(--primary);
+  color: var(--commerce-action);
+  border-color: var(--commerce-action);
 }
 
 .pdp25-detail-grid {
@@ -1097,13 +1102,13 @@ button.pdp25-bundle-item:hover {
 
 .pdp25-favorite[aria-pressed=true] {
   background: var(--commerce-action);
-  color: white;
+  color: var(--commerce-paper);
   border-color: var(--commerce-action);
 }
 
 .pdp25-favorite[aria-pressed=true]:hover:not(:disabled) {
   background: var(--commerce-action-hover);
-  color: white;
+  color: var(--commerce-paper);
   border-color: var(--commerce-action-hover);
 }
 
@@ -1219,9 +1224,9 @@ button.pdp25-bundle-item:hover {
   }
   /* Full-bleed studio spotlight at top of PDP mobile */
   #pdp-view .pdp25-hero {
-    width: calc(100% + 28px);
+    width: calc(100% + var(--commerce-page-gutter) * 2);
     max-width: none;
-    margin: 0 -14px;
+    margin: 0 calc(var(--commerce-page-gutter) * -1);
     padding: 0;
     gap: 0;
     border: 0;

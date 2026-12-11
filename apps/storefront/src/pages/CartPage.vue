@@ -433,7 +433,7 @@ async function removeSelected() {
               </button>
             </div>
           </section>
-          <section class="purchase-panel cart25-team">
+          <section id="cart-group-order" class="purchase-panel cart25-team">
             <div class="cart25-team-icon">
               <UsersRound :size="27" aria-hidden="true" />
             </div>
