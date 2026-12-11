@@ -141,14 +141,14 @@ onUnmounted(()=>{
 watch(()=>route.name,scheduleBottomControls,{flush:'post'});
 </script>
 <template>
-<div ref="layout" class="storefront-layout" :data-header-mode="isHome ? 'gallery' : 'standard'" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
+<div ref="layout" :class="isHome ? 'dop-shop-shell' : 'storefront-layout'" :data-header-mode="isHome ? undefined : 'standard'" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
 <TopStrip v-if="!isHome" :inert="drawerOpen" />
-<SiteHeader :gallery="isHome" :inert="drawerOpen" />
-<DrawerBackdrop />
-<MobileDrawer />
-<div ref="content" class="storefront-content" :inert="drawerOpen"><RouterView /></div>
-<SiteFooter :inert="drawerOpen" />
-<MobileBnav :inert="drawerOpen" />
+<SiteHeader v-if="!isHome" :inert="drawerOpen" />
+<DrawerBackdrop v-if="!isHome" />
+<MobileDrawer v-if="!isHome" />
+<div ref="content" :class="isHome ? 'dop-shop-content' : 'storefront-content'" :inert="!isHome && drawerOpen"><RouterView /></div>
+<SiteFooter v-if="!isHome" :inert="drawerOpen" />
+<MobileBnav v-if="!isHome" :inert="drawerOpen" />
 <DetailModal :inert="drawerOpen" />
 <CartModal :inert="drawerOpen" />
 <WishlistModal :inert="drawerOpen" />

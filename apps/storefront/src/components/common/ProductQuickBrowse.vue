@@ -33,9 +33,9 @@ function escape(event: KeyboardEvent) {
         <span>{{ currentName || 'Danh mục' }}</span><ChevronDown :size="17" aria-hidden="true" />
       </summary>
       <ul class="quick-browse-list">
-        <li><RouterLink :to="{ name: 'catalog' }" @click="close()">Tất cả sản phẩm</RouterLink></li>
+        <li><RouterLink :to="{ name: 'storefront' }" @click="close()">Tất cả sản phẩm</RouterLink></li>
         <li v-for="category in categories" :key="category.id">
-          <RouterLink :to="{ name: 'catalog', query: { category: category.id } }" @click="close()">
+          <RouterLink :to="{ name: 'storefront', query: { category: category.id } }" @click="close()">
             {{ category.name }}<strong v-if="category.id === currentId" class="quick-browse-current">Đang xem</strong>
           </RouterLink>
         </li>

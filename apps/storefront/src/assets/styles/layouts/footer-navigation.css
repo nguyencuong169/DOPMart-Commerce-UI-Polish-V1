@@ -764,27 +764,3 @@
     padding-bottom: 92px;
   }
 }
-
-
-/* Keep the gallery and its mobile chrome on the same opaque surface. */
-@media (max-width: 767px) {
-  .storefront-layout[data-header-mode="gallery"] .mobile-bnav {
-    --gallery-nav-ink: var(--text-inverse);
-    background: var(--color-blue-950, var(--commerce-ink));
-    border-color: color-mix(in srgb, var(--gallery-nav-ink) 24%, transparent);
-  }
-  .storefront-layout[data-header-mode="gallery"] .mobile-bnav .bnav-item {
-    color: color-mix(in srgb, var(--gallery-nav-ink) 85%, transparent);
-  }
-  .storefront-layout[data-header-mode="gallery"] .mobile-bnav .bnav-item.active {
-    color: var(--gallery-nav-ink);
-    background: color-mix(in srgb, var(--gallery-nav-ink) 12%, transparent);
-  }
-  .storefront-layout[data-header-mode="gallery"] .mobile-bnav .bnav-item.active :is(.bnav-icon-wrap,.bnav-label) {
-    color: var(--gallery-nav-ink);
-    background: transparent;
-  }
-  .storefront-layout[data-header-mode="gallery"] .mobile-bnav .bnav-item:focus-visible {
-    outline-color: var(--gallery-nav-ink);
-  }
-}

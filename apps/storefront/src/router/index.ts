@@ -10,12 +10,12 @@ const CheckoutPage = () => import('../pages/CheckoutPage.vue');
 const OrdersPage = () => import('../pages/OrdersPage.vue');
 const LoginPage = () => import('../pages/LoginPage.vue');
 const DealsPage = () => import('../pages/DealsPage.vue');
-const CatalogPage = () => import('../pages/CatalogPage.vue');
 const ProductDetailPage = () => import('../pages/ProductDetailPage.vue');
 const GroupOrderPage = () => import('../pages/GroupOrderPage.vue');
 export const router = createRouter({ history: createWebHistory(),
   scrollBehavior(to,from,savedPosition){
     if(savedPosition)return savedPosition;
+    if(to.name==='cart'&&to.hash==='#cart-group-order')return {el:to.hash,top:70};
     const resumeTop=resumeBrowseScroll(browseOrigin.value,from,to);
     if(resumeTop!==null)return {top:resumeTop,left:0,behavior:'instant'};
     if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id))return {top:0,left:0};
@@ -30,7 +30,7 @@ export const router = createRouter({ history: createWebHistory(),
   { name: 'orders', path: '/orders', component: OrdersPage },
   { name: 'login', path: '/login', component: LoginPage },
   { name: 'deals', path: '/deals', component: DealsPage },
-  { name: 'catalog', path: '/products', component: CatalogPage },
+  { name: 'catalog', path: '/products', redirect: to => ({ name: 'storefront', query: to.query, hash: to.hash }) },
   { name: 'pdp', path: '/product', component: ProductDetailPage },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ] });

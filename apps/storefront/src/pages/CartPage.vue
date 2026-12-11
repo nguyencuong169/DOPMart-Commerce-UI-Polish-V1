@@ -2,7 +2,7 @@
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import { computed, ref, useId } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   ArrowLeft,
   ArrowRight,
@@ -41,6 +41,7 @@ import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 
 const router = useRouter();
+const route = useRoute();
 const groupDuration = ref(30);
 const groupBusy = ref(false);
 const totals = useCartTotals();
@@ -66,7 +67,7 @@ async function createGroupOrder() {
     return;
   }
   if (!customer.connected.value) {
-    void router.push({ name: "login", query: { redirect: "/cart" } });
+    void router.push({ name: "login", query: { redirect: "/cart#cart-group-order" } });
     return;
   }
   groupBusy.value = true;
@@ -264,7 +265,7 @@ async function removeSelected() {
             <ArrowRight :size="18" aria-hidden="true" /></RouterLink
         ></template>
       </EmptyState>
-      <div v-else class="purchase-layout">
+      <div v-if="commerce.cart.length || route.hash === '#cart-group-order'" class="purchase-layout">
         <div class="purchase-column">
           <section
             v-if="enriched.length"
@@ -459,7 +460,7 @@ async function removeSelected() {
           </section>
         </div>
         <aside
-          class="purchase-panel purchase-summary"
+          v-if="commerce.cart.length" class="purchase-panel purchase-summary"
           aria-label="Tóm tắt đơn hàng"
         >
           <div class="purchase-panel-heading">

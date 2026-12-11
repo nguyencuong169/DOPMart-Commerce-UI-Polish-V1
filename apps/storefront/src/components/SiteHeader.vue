@@ -13,7 +13,6 @@ import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import { actions } from '../runtime/storefront';
 import { remote, connected } from '../services/customer';
 import { auth } from '../stores/auth';
-defineProps<{ gallery?: boolean }>();
 const route=useRoute(), router=useRouter();
 const isSignedIn=computed(()=>remote?connected.value:auth.signedIn);
 const wishlistActive=computed(()=>route.name==='account'&&(route.query.tab==='wishlist'||(!route.query.tab&&auth.tab==='wishlist')));
@@ -25,8 +24,8 @@ const mobileSearchOpen=ref(false);
 const headerEl=ref<HTMLElement|null>(null);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
 const primaryLinks = [
-  { label: 'Sản phẩm', to: '/products', active: () => route.name === 'pdp' || (route.name === 'catalog' && route.query.category !== 'combo') },
-  { label: 'Combo', to: '/products?category=combo', active: () => route.name === 'catalog' && route.query.category === 'combo' },
+  { label: 'Sản phẩm', to: '/', active: () => route.name === 'pdp' || (route.name === 'catalog' && route.query.category !== 'combo') },
+  { label: 'Combo', to: '/?category=combo', active: () => route.name === 'catalog' && route.query.category === 'combo' },
   { label: 'Ưu đãi', to: '/deals', active: () => route.name === 'deals' },
 ];
 function openAbout(event: MouseEvent) {
@@ -72,13 +71,13 @@ const showSuggestions=computed(()=>focused.value&&(!!query.value.trim()||discove
 async function search(value=query.value){
   const term=value.trim();
   query.value=term;recordSearch(term);
-  const wasCatalog=route.name==='catalog';
+  const wasCatalog=route.name==='storefront';
   focused.value=false;
   mobileSearchOpen.value=false;
   // Dismiss the software keyboard on submit/select, not while navigating suggestions.
   if(searchForm.value?.contains(document.activeElement)) (document.activeElement as HTMLElement)?.blur();
-  await router.push({name:'catalog',query:term?{q:term}:{}});
-  if(wasCatalog&&route.name==='catalog'){
+  await router.push({name:'storefront',query:term?{q:term}:{}});
+  if(wasCatalog&&route.name==='storefront'){
     await nextTick();
     const heading=document.querySelector<HTMLElement>('#catalog-view .catalog-heading-group');
     heading?.focus({preventScroll:true});
@@ -87,8 +86,8 @@ async function search(value=query.value){
 }
 async function clearQuery(){
   query.value='';
-  if(route.name==='catalog'&&typeof route.query.q==='string'&&route.query.q.trim()){
-    await router.push({name:'catalog',query:clearCatalogSearch(route.query)});
+  if(route.name==='storefront'&&typeof route.query.q==='string'&&route.query.q.trim()){
+    await router.push({name:'storefront',query:clearCatalogSearch(route.query)});
   }
   await nextTick();searchInput.value?.focus();focused.value=false;
 }
@@ -105,14 +104,11 @@ async function navigateSuggestions(event:KeyboardEvent){
 }
 </script>
 <template>
-<header ref="headerEl" class="site-header commerce-header" :class="{'mobile-search-active': mobileSearchOpen, 'gallery-masthead bg-blue-950': gallery}">
+<header ref="headerEl" class="site-header commerce-header" :class="{'mobile-search-active': mobileSearchOpen}">
   <div class="header-inner">
     <div class="header-left">
       <button type="button" class="mobile-menu-btn" aria-label="Mở menu" aria-controls="mobile-drawer" :aria-expanded="drawerOpen" aria-haspopup="dialog" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
-      <RouterLink class="brand-logo" to="/" aria-label="DOP Mart — Trang chủ"><template v-if="gallery">
-          <span class="gallery-brand-wordmark">DOP<span>.</span>MART</span>
-          <small class="gallery-brand-tag">Small money — Big Happy</small>
-        </template><template v-else><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span><span class="brand-sparks" aria-hidden="true">✦</span></template></RouterLink>
+      <RouterLink class="brand-logo" to="/" aria-label="DOP Mart — Trang chủ"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span><span class="brand-sparks" aria-hidden="true">✦</span></RouterLink>
       <button type="button" class="mobile-search-toggle" :class="{active: mobileSearchOpen || Boolean(query.trim())}" :aria-label="mobileSearchOpen ? 'Đóng tìm kiếm' : 'Mở tìm kiếm sản phẩm'" :aria-expanded="mobileSearchOpen" aria-controls="desktop-search" @click="toggleMobileSearch">
         <X v-if="mobileSearchOpen" :size="20" aria-hidden="true"/>
         <Search v-else :size="20" aria-hidden="true"/>
@@ -181,59 +177,4 @@ async function navigateSuggestions(event:KeyboardEvent){
 }
 .site-header #hdr-cart-btn[aria-current="page"] .badge-dot{background:var(--commerce-paper)!important;color:var(--commerce-action)!important}
 
-/* The gallery masthead reuses the existing search, drawer and commerce buttons. */
-.site-header.commerce-header.gallery-masthead {
-  --masthead-ink: var(--text-inverse);
-  --masthead-line: color-mix(in srgb, var(--masthead-ink) 27%, transparent);
-  color: var(--masthead-ink);
-  background: var(--color-blue-950, var(--commerce-ink));
-  border-color: var(--masthead-line);
-  box-shadow: none;
-}
-.gallery-masthead .brand-logo {
-  display: inline-flex; align-items: flex-start; flex-direction: column; gap: 3px;
-  color: var(--masthead-ink); white-space: nowrap;
-}
-.gallery-brand-wordmark { font: 900 24px/.95 var(--font-heading); letter-spacing: -.075em; }
-.gallery-brand-wordmark span { color: var(--accent); }
-.gallery-brand-tag { font: 550 10px/1.2 var(--font-body); letter-spacing: .015em; }
-.gallery-masthead :is(.commerce-primary-nav a, .commerce-search-icon, .mobile-search-toggle) { color: var(--masthead-ink); }
-.gallery-masthead .commerce-primary-nav a:hover { text-decoration: underline; text-underline-offset: .3em; }
-.gallery-masthead .header-search .search-field {
-  color: var(--masthead-ink);
-  background: color-mix(in srgb, var(--masthead-ink) 8%, transparent);
-  border-color: var(--masthead-line);
-}
-.gallery-masthead .header-search .search-field::placeholder { color: color-mix(in srgb, var(--masthead-ink) 83%, transparent); }
-.gallery-masthead .header-search .commerce-clear { color: var(--masthead-ink); }
-.gallery-masthead .commerce-search-submit { color: var(--commerce-ink); background: var(--commerce-paper); }
-.gallery-masthead .commerce-search-submit:hover { background: var(--commerce-neutral); }
-.gallery-masthead .header-actions .icon-btn, .gallery-masthead .mobile-menu-btn {
-  background: transparent;
-  color: var(--masthead-ink);
-  border: 1px solid var(--masthead-line);
-}
-.gallery-masthead .header-actions .icon-btn:hover, .gallery-masthead :is(.mobile-menu-btn, .mobile-search-toggle):hover {
-  background: color-mix(in srgb, var(--masthead-ink) 14%, transparent);
-}
-.gallery-masthead :is(.brand-logo, .mobile-menu-btn, .mobile-search-toggle, .header-actions .icon-btn):focus-visible {
-  outline: 2px solid var(--masthead-ink); outline-offset: 2px;
-}
-.gallery-masthead .commerce-account-trigger.is-signed-in .commerce-account-icon { color: var(--masthead-ink); }
-@media (max-width: 767px) {
-  .site-header.commerce-header.gallery-masthead .brand-logo { align-items: center; }
-  .gallery-brand-wordmark { font-size: 21px; }
-  .gallery-brand-tag { font-size: 9px; }
-  .site-header.commerce-header.gallery-masthead .mobile-menu-btn {
-    width: 44px; height: 44px; min-width: 44px; background: transparent; color: var(--masthead-ink);
-  }
-  .site-header.commerce-header.gallery-masthead .mobile-search-toggle {
-    width: 44px; height: 44px; min-width: 44px;
-  }
-  .site-header.commerce-header.gallery-masthead .header-left { grid-template-columns: 44px minmax(0, 1fr) 44px; }
-  .site-header.commerce-header.gallery-masthead.mobile-search-active .header-left { grid-template-columns: auto minmax(0, 1fr) 44px; }
-  .site-header.commerce-header.gallery-masthead.mobile-search-active .mobile-search-toggle {
-    background: transparent; color: var(--masthead-ink);
-  }
-}
 </style>

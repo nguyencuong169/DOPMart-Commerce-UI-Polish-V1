@@ -17,7 +17,7 @@ const integerOf = (value: unknown, fallback: number) => {
 export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters {
   const quick = stringOf(query.quick), sort = stringOf(query.sort);
   return {
-    category: stringOf(query.category) || 'all',
+    category: stringOf(query.category) || stringOf(query.gallery) || 'all',
     quick: ['new','sale','featured'].includes(quick) ? quick : 'all',
     query: stringOf(query.q).slice(0,120),
     brand: stringOf(query.brand),
@@ -25,7 +25,7 @@ export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters
     inStock: query.inStock === '1',
     outOfStock: query.inStock === '0',
     sort: ['new','price-asc','price-desc','discount-desc'].includes(sort) ? sort : 'popular',
-    page: integerOf(query.page,1),
+    page: integerOf(query.page ?? query.galleryPage,1),
   };
 }
 export function writeCatalogQuery(filters: CatalogFilters): Record<string,string> {

@@ -20,7 +20,7 @@ describe('purchase continuity',()=>{
     const next=captureBrowseOrigin(first,other,cart,-8);
     expect(browseReturnPath(next)).toBe(other.fullPath);
     expect(resumeBrowseScroll(next,cart,other)).toBe(0);
-    expect(browseReturnPath(captureBrowseOrigin(next,home,pdp,500))).toBe('/products');
+    expect(captureBrowseOrigin(next,home,pdp,500)).toEqual({ path: '/', top: 500, kind: 'catalog' });
   });
   it('resumes deals and only permits explicit internal post-login destinations',()=>{
     const deals={name:'deals',fullPath:'/deals'};
