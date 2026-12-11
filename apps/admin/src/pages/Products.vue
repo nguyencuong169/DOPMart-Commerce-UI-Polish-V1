@@ -293,7 +293,20 @@ async function save() {
     id: draft.value.id.trim(),
     name: draft.value.name.trim(),
     active: draft.value.selling,
+    units: (draft.value.units?.length ? draft.value.units : [{
+      name: draft.value.unit || "đơn vị", conversionRate: 1, price: draft.value.price,
+      isBaseUnit: true, isSellable: true, isPurchasable: true, active: true,
+    }]),
   };
+  const baseUnit = payload.units.find(unit => unit.isBaseUnit);
+  if (!baseUnit || payload.units.filter(unit => unit.isBaseUnit).length !== 1 ||
+      baseUnit.conversionRate !== 1 || !baseUnit.name.trim() ||
+      payload.units.some(unit => !unit.name.trim() || !Number.isSafeInteger(unit.conversionRate) || unit.conversionRate < 1 || !Number.isSafeInteger(unit.price) || unit.price < 0)) {
+    error.value = "Mỗi sản phẩm cần đúng một đơn vị cơ sở (tỷ lệ 1) và các đơn vị có tên, tỷ lệ, giá hợp lệ.";
+    return;
+  }
+  payload.unit = baseUnit.name;
+  payload.price = baseUnit.price;
   if (
     !payload.name ||
     !catalog.categories.some((c) => c.id === payload.category) ||
@@ -442,7 +455,7 @@ function edit(p?: AdminProduct) {
   clearImageRequested.value = false;
   editingId.value = p?.id ?? null;
   draft.value = p
-    ? { ...p, sku: p.id, selling: p.active }
+    ? { ...p, units: p.units?.map(unit => ({ ...unit })) ?? [{ name: p.unit || "đơn vị", conversionRate: 1, price: p.price, isBaseUnit: true, isSellable: true, isPurchasable: true, active: true }], sku: p.id, selling: p.active }
     : {
         id: "",
         name: "",
@@ -458,6 +471,7 @@ function edit(p?: AdminProduct) {
         isFeatured: false,
         desc: "",
         unit: "",
+        units: [{ name: "", conversionRate: 1, price: 0, isBaseUnit: true, isSellable: true, isPurchasable: true, active: true }],
         brand: "",
         origin: "",
         shelfLife: "",
@@ -471,6 +485,24 @@ function edit(p?: AdminProduct) {
   rightPanelProduct.value = p ?? null;
   rightPanelOpen.value = true;
 }
+
+function addProductUnit() {
+  if (!draft.value) return;
+  draft.value.units ??= [{ name: draft.value.unit || "đơn vị", conversionRate: 1, price: draft.value.price, isBaseUnit: true, isSellable: true, isPurchasable: true, active: true }];
+  draft.value.units.push({ name: "", conversionRate: 1, price: draft.value.price, isBaseUnit: false, isSellable: true, isPurchasable: true, active: true });
+}
+function removeProductUnit(index: number) {
+  if (!draft.value?.units || draft.value.units[index]?.isBaseUnit) return;
+  draft.value.units.splice(index, 1);
+}
+watch(() => draft.value?.unit, name => {
+  const base = draft.value?.units?.find(unit => unit.isBaseUnit);
+  if (base && name !== undefined) base.name = name;
+});
+watch(() => draft.value?.price, price => {
+  const base = draft.value?.units?.find(unit => unit.isBaseUnit);
+  if (base && price !== undefined) base.price = price;
+});
 
 function viewDetail(p: AdminProduct) {
   if (loading.value) return;
@@ -1630,13 +1662,25 @@ watchEffect(() =>
                 >
               </div>
               <div class="pos-field">
-                <label>Đơn vị tính</label>
+                <label>Đơn vị cơ sở (đơn vị tồn kho)</label>
                 <input
                   type="text"
                   v-model="draft.unit"
                   class="pos-input"
                   placeholder="hộp / gói / chai"
                 />
+                <small>Tồn kho luôn được quy đổi về đơn vị này.</small>
+              </div>
+              <div class="pos-field full">
+                <label>Đơn vị bán / nhập bổ sung</label>
+                <div v-for="(unit, index) in (draft.units || []).filter(item => !item.isBaseUnit)" :key="unit.id || index" class="uom-admin-row">
+                  <input v-model="unit.name" class="pos-input" placeholder="Tên đơn vị: vỉ, thùng..." />
+                  <label class="uom-admin-field"><span>Quy đổi</span><input v-model.number="unit.conversionRate" type="number" min="1" step="1" class="pos-input" /></label>
+                  <label class="uom-admin-field"><span>Giá bán (VNĐ)</span><input v-model.number="unit.price" type="number" min="0" step="1" class="pos-input" /></label>
+                  <button type="button" class="pos-btn" @click="removeProductUnit((draft.units || []).indexOf(unit))">Bỏ</button>
+                </div>
+                <button type="button" class="pos-btn" @click="addProductUnit">+ Thêm đơn vị</button>
+                <small>Ví dụ: 1 vỉ = 6 hộp; giá bán vỉ có thể đặt riêng, không bắt buộc bằng 6 lần giá hộp.</small>
               </div>
               <div class="pos-field">
                 <label>{{
@@ -3131,4 +3175,8 @@ tbody tr:hover td {
     flex: 0 0 auto;
   }
 }
+</style>
+
+<style scoped>
+.uom-admin-row{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(90px,.7fr) minmax(120px,1fr) auto;gap:8px;align-items:end;margin:8px 0}.uom-admin-field{display:grid;gap:4px;font-size:12px;color:var(--text-dim)}@media(max-width:640px){.uom-admin-row{grid-template-columns:1fr 1fr}.uom-admin-row>input{grid-column:1/-1}.uom-admin-row>button{grid-column:1/-1}}
 </style>
