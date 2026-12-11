@@ -61,7 +61,13 @@ export type Quote = {
 };
 
 export type ServerCart = {
+  id: string;
+  cartItemId: string;
   productId: string;
+  unitId: string | null;
+  unitName: string;
+  unitPrice: number;
+  conversionRate: number;
   quantity: number;
   product: Product & { active: boolean };
 }[];
