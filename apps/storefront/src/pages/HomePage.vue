@@ -42,7 +42,10 @@ onMounted(() => { void loadProducts(); void loadCategories(); });
       <div class="dop-landing-copy">
         <p class="dop-landing-kicker">Pantry nội bộ văn phòng</p>
         <h1 id="dop-landing-title">Giờ nghỉ<br /> có DOP.</h1>
-        <p class="dop-landing-lede">Snack, nước uống và combo có sẵn từ kho văn phòng. DOP giao tận bàn.</p>
+        <p class="dop-landing-lede">
+          <span class="studio-wide-copy">Snack và đồ uống, giao tận bàn.</span>
+          <span class="studio-narrow-copy">Snack, nước uống và combo có sẵn từ kho văn phòng. DOP giao tận bàn.</span>
+        </p>
         <div class="dop-landing-actions">
           <RouterLink class="dop-landing-cta" :to="stockLink">Chọn món có sẵn <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
           <RouterLink class="dop-landing-group-link" :to="groupLink"><UsersRound :size="17" aria-hidden="true" /> Đặt nhóm</RouterLink>

@@ -29,6 +29,7 @@ import {
   loadProducts,
   loadCategories,
   comboComposition,
+  productDisplayNames,
   loadCombos,
 } from "../stores/catalog";
 import { catalogService } from "../services/catalog";
@@ -52,6 +53,7 @@ import { productToneKey, sampleProductTone, type ProductTone } from "../utils/pr
 const route = useRoute();
 const currentProduct = ref<Product | null>(null);
 const p = computed(() => currentProduct.value);
+const desktopTitle = computed(() => p.value ? productDisplayNames.value.get(p.value.id) ?? p.value.name : "");
 const loading = ref(true),
   loadError = ref(false),
   qty = ref(1),
@@ -374,7 +376,10 @@ void loadCombos();
       <template v-else-if="p">
         <div class="studio-pdp-hero">
           <div class="studio-pdp-heading">
-            <h1 class="studio-pdp-title">{{ p.name }}</h1>
+            <h1 class="studio-pdp-title" :aria-label="p.name">
+              <span class="studio-pdp-title-full">{{ p.name }}</span>
+              <span v-if="desktopTitle !== p.name" class="studio-pdp-title-compact" aria-hidden="true">{{ desktopTitle }}</span>
+            </h1>
             <button ref="infoButton" class="studio-info-trigger dop-shop-icon" type="button"
               aria-label="Thông tin sản phẩm" aria-haspopup="dialog" aria-controls="pdp211-details"
               :aria-expanded="infoOpen" @pointerenter="hoverInfo" @pointerleave="leaveInfo"
@@ -387,7 +392,7 @@ void loadCombos();
           aria-labelledby="details-heading"
         >
           <div class="studio-pdp-popup-title">
-            <h2 id="details-heading">Thông tin sản phẩm</h2>
+            <div><h2 id="details-heading">Thông tin sản phẩm</h2><p class="studio-pdp-full-name">{{ p.name }}</p></div>
             <button type="button" class="studio-info-close dop-shop-icon" aria-label="Đóng thông tin" @click="closeInfo(true)"><X :size="20" aria-hidden="true" /></button>
           </div>
           <div class="pdp25-tabs" role="group" aria-label="Nội dung sản phẩm">
@@ -504,7 +509,8 @@ void loadCombos();
           </div>
           <div class="pdp25-info">
             <div class="pdp25-meta">
-              <span v-if="p.brand">{{ p.brand }}</span><span
+              <span v-if="p.brand" :class="{ 'studio-narrow-copy': p.unit }">{{ p.brand }}</span>
+              <span v-if="p.unit" class="studio-wide-copy">{{ p.unit }}</span><span
                 v-if="p.inventory"
                 class="pdp25-stock"
                 :class="{ out: soldOut }"

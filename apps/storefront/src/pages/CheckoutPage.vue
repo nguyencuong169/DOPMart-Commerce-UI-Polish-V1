@@ -642,9 +642,7 @@ async function submit() {
                   class="checkout25-order-item"
                 >
                   <div class="checkout25-order-image">
-                    <CatalogProductArtwork framed eager :product="item.product" /><span>{{
-                      item.qty
-                    }}</span>
+                    <CatalogProductArtwork framed eager :product="item.product" /><span class="checkout25-order-qty">{{ item.qty }}</span>
                   </div>
                   <div class="checkout25-order-copy">
                     <strong>{{ item.product.name }}</strong><small

@@ -79,7 +79,7 @@
 }
 .studio-flow-page .cart25-image { width: clamp(66px,8vw,114px); height: clamp(66px,8vw,114px); }
 .studio-flow-page .checkout25-order-image { width: clamp(52px,6vw,85px); height: clamp(52px,6vw,85px); }
-.studio-flow-page .checkout25-order-image span {
+.studio-flow-page .checkout25-order-image .checkout25-order-qty {
   border-color: var(--shop-line); background: var(--shop-base); color: var(--shop-ink);
 }
 .studio-flow-page :is(.cart25-toolbar,.cart25-table-head,.cart25-row,.checkout25-order-item,.summary-total-row) {

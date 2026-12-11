@@ -677,7 +677,7 @@
   mix-blend-mode: multiply;
 }
 
-.checkout25-order-image span {
+.checkout25-order-image .checkout25-order-qty {
   position: absolute;
   top: -5px;
   right: -5px;

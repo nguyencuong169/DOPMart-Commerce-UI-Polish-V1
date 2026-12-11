@@ -111,3 +111,25 @@ test('registration and sign-in share the flat app canvas without a white panel',
   await expect(password).toHaveAttribute('type', 'password');
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true);
 });
+
+test('short desktop Gallery keeps artwork, paging and the group entry in one viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto('/products');
+  await expect(page.locator('.dop-shop-card img').first()).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Trang sản phẩm' })).toBeVisible();
+  const entry = page.locator('.dop-shop-foot').getByRole('link', { name: 'Đặt nhóm' });
+  await expect(entry).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 4)).toBe(true);
+});
+
+test('desktop uses the compact product name without replacing the exact identity', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/product?id=sku-07617');
+  const title = page.locator('.studio-pdp-title');
+  await expect(title.locator('.studio-pdp-title-compact')).toBeVisible();
+  await expect(title.locator('.studio-pdp-title-compact')).toHaveText('Red Bull Extra');
+  await expect(title).toHaveAccessibleName('Nước tăng lực Red Bull Extra lon 250ml');
+  await page.locator('.studio-pdp-heading').getByRole('button', { name: 'Thông tin sản phẩm' }).click();
+  await expect(page.getByRole('dialog', { name: 'Thông tin sản phẩm' })
+    .getByText('Nước tăng lực Red Bull Extra lon 250ml', { exact: true })).toBeVisible();
+});

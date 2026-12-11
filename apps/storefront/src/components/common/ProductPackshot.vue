@@ -29,7 +29,7 @@ const size = computed(() => ({
   <span class="product-packshot">
     <img v-if="source && !failed" :key="source + ':' + cors" :style="size"
       :crossorigin="cors ? 'anonymous' : undefined" :src="source" :alt="alt ?? product.name"
-      width="240" height="240" :loading="eager || priority ? 'eager' : 'lazy'"
+      width="240" height="240" draggable="false" :loading="eager || priority ? 'eager' : 'lazy'"
       decoding="async" :fetchpriority="priority ? 'high' : 'auto'" @load="load" @error="fail" />
   </span>
 </template>

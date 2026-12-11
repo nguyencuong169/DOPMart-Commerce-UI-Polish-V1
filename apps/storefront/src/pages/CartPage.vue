@@ -314,8 +314,9 @@ async function removeSelected() {
                         >{{ item.product.name }}</RouterLink
                       ><small class="cart25-stock" v-if="item.product.inventory"
                         >Còn {{ item.stock }} sản phẩm</small
-                      ><span class="cart25-mobile-price"
-                        >{{ formatMoney(item.product.price) }}<span class="cart25-unit-suffix"> / sản phẩm</span></span
+                      ><span class="cart25-mobile-price studio-cart-price"
+                        >{{ formatMoney(item.product.price) }}<span class="cart25-unit-suffix"> / sản phẩm</span>
+                        <del v-if="item.product.oldPrice && item.product.oldPrice > item.product.price" class="studio-wide-copy">{{ formatMoney(item.product.oldPrice) }}</del></span
                       >
                     </div>
                   </div>
