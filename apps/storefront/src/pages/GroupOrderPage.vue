@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";
-import { ArrowLeft, Check, ChevronRight, Clock3, Copy, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
+import { ArrowLeft, Check, Clock3, Copy, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import * as customer from "../services/customer";
@@ -174,14 +174,6 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 <template>
   <main class="commerce-view active purchase-page group-order-page">
     <div class="container">
-      <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink
-        ><ChevronRight :size="14" aria-hidden="true" /><RouterLink to="/cart"
-          >Giỏ hàng</RouterLink
-        ><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page"
-          >Đặt nhóm</span
-        >
-      </nav>
       <PurchasePageHeader
         kicker="DOP MART · ĐẶT NHÓM"
         :title="group?.name || 'Đơn hàng nhóm'"

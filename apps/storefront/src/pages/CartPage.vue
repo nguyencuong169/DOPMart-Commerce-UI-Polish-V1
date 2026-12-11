@@ -223,7 +223,7 @@ async function removeSelected() {
 <template>
   <main
     id="cart-view"
-    class="commerce-view active purchase-page studio-flow-page cart25"
+    class="commerce-view active purchase-page studio-flow-page studio-ink-surface cart25"
     :class="{ 'has-purchase-rail': enriched.length }"
   >
     <div class="studio-flow-frame">

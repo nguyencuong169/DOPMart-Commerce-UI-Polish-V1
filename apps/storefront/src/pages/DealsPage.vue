@@ -20,7 +20,6 @@ import { formatMoney } from "../utils/formatMoney";
 import CategoryTile from "../components/common/CategoryTile.vue";
 import { computed, ref, onMounted } from "vue";
 import { RouterLink } from "vue-router";
-import { ChevronRight } from "@lucide/vue";
 
 import { initialLoading, hasCatalogSnapshot, categories, loadCategories } from "../stores/catalog";
 import { discountPercent } from "../utils/discountPercent";
@@ -105,9 +104,6 @@ function pick(id: string) {
       aria-labelledby="deals-hero-heading"
     >
       <div class="container">
-        <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
-          <RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page">Ưu đãi</span>
-        </nav>
         <div class="deals-hero-card">
           <div class="deals-hero-grid">
             <div class="deals-hero-copy">

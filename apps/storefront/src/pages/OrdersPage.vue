@@ -284,12 +284,6 @@ onUnmounted(() => {
 <template>
   <main id="orders-view" class="account-view active customer26 purchase-page">
     <div class="container">
-      <nav class="customer26-breadcrumb purchase-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink
-        ><ChevronRight :size="14" /><RouterLink to="/account"
-          >Tài khoản</RouterLink
-        ><ChevronRight :size="14" /><span aria-current="page">Đơn hàng</span>
-      </nav>
       <PurchasePageHeader
         kicker="DOP MART · ĐƠN HÀNG"
         title="Đơn hàng của tôi"

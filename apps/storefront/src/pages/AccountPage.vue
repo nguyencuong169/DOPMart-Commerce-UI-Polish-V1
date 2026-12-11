@@ -426,16 +426,6 @@ onMounted(() => {
 <template>
   <main id="account-view" class="account-view active customer26 purchase-page">
     <div class="container">
-      <nav class="customer26-breadcrumb purchase-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink
-        ><ChevronRight :size="14" /><RouterLink
-          v-if="tab !== 'overview'"
-          to="/account"
-          >Tài khoản</RouterLink
-        ><ChevronRight v-if="tab !== 'overview'" :size="14" /><span aria-current="page">{{
-          tab === "overview" ? "Tài khoản" : titles[tab]
-        }}</span>
-      </nav>
       <PurchasePageHeader
         kicker="DOP MART · YOUR SPACE"
         :title="titles[tab]"

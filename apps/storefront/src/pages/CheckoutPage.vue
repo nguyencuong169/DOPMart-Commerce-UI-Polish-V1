@@ -357,7 +357,7 @@ async function submit() {
 <template>
   <main
     id="checkout-view"
-    class="commerce-view active purchase-page studio-flow-page checkout25"
+    class="commerce-view active purchase-page studio-flow-page studio-ink-surface checkout25"
     :class="{ 'has-purchase-rail': selected.length }"
   >
     <div class="studio-flow-frame">

@@ -10,28 +10,6 @@
 }
 .dop-studio-shell.dop-studio-viewport .storefront-content { min-height: 0; min-width: 0; background: transparent; }
 .dop-studio-purchase :is(#cart-view,#checkout-view).studio-flow-page {
-  --commerce-ink: var(--shop-ink);
-  --commerce-muted: var(--shop-muted);
-  --commerce-line: var(--shop-line);
-  --commerce-paper: var(--shop-base);
-  --commerce-canvas: var(--shop-base);
-  --commerce-neutral: var(--shop-wash);
-  --commerce-field-line: var(--shop-line);
-  --commerce-action: var(--shop-ink);
-  --commerce-action-hover: var(--commerce-status-info-bg);
-  --commerce-action-soft: var(--shop-wash);
-  --commerce-focus: var(--shop-ink);
-  --commerce-disabled-bg: var(--shop-wash);
-  --commerce-disabled-ink: var(--shop-muted);
-  --text-main: var(--shop-ink);
-  --text-primary: var(--shop-ink);
-  --text-secondary: var(--shop-muted);
-  --text-muted: var(--shop-muted);
-  --surface-card: transparent;
-  --surface-canvas: transparent;
-  --studio-rule: var(--shop-line);
-  --flow-error: var(--color-rose-200, var(--commerce-status-warning-bg));
-  --flow-success: var(--color-emerald-200, var(--commerce-status-info-bg));
   height: 100%;
   min-height: 0;
   padding: 0;

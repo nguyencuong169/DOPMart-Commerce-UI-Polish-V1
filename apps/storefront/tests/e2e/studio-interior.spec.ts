@@ -13,7 +13,8 @@ test('cart keeps the Studio title, progress and group action at every viewport',
 test('Studio interior keeps live search and the normal search route', async ({ page }) => {
   await page.goto('/deals');
   await expect(page.locator('.commerce-header .dop-shop-mark')).toBeVisible();
-  await expect(page.locator('#deals-view .deals-hero-card')).toHaveCSS('background-image', /radial-gradient/);
+  await expect(page.locator('.dop-studio-viewport')).toHaveCSS('background-image', /radial-gradient/);
+  await expect(page.locator('#deals-view .deals-hero-card')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.getByRole('button', { name: 'Mở tìm kiếm sản phẩm' }).click();
   const search = page.getByRole('searchbox', { name: 'Tìm sản phẩm', exact: true });
   await search.fill('Red Bull');
@@ -92,4 +93,21 @@ test('product information is hidden until hover or activation and keeps details 
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(icon).toBeFocused();
+});
+
+test('registration and sign-in share the flat app canvas without a white panel', async ({ page }) => {
+  await page.goto('/login');
+  const workspace = page.getByRole('region', { name: 'Nội dung cửa hàng' });
+  await expect(workspace).toHaveCSS('overflow-y', 'auto');
+  await expect(workspace.getByRole('heading', { name: 'Đăng nhập', exact: true })).toBeVisible();
+  await expect(workspace.locator('.login-card')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await workspace.getByRole('button', { name: 'Đăng ký', exact: true }).click();
+  await expect(workspace.getByRole('heading', { name: 'Tạo tài khoản' })).toBeVisible();
+  await expect(workspace.getByLabel('Họ và tên', { exact: true })).toBeVisible();
+  const password = page.locator('#auth-pass');
+  await workspace.getByRole('button', { name: 'Hiện mật khẩu' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await workspace.getByRole('button', { name: 'Ẩn mật khẩu' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true);
 });

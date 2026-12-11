@@ -1,16 +1,11 @@
-/* Minimal Studio behind the purchase, customer and support screens.
-   A title line, an unobtrusive progress rail, one accent and practical paper
-   surfaces. Unlike the editorial landing/gallery, dense forms stay light. */
+/* Shared Studio headings and navigation. Route canvases live in their own styles. */
 .dop-studio-interior {
   --commerce-panel-radius: 14px;
   --commerce-control-radius: 10px;
-  --studio-sheet: var(--commerce-paper);
   --studio-rule: color-mix(in srgb,var(--shop-base) 16%,var(--commerce-paper));
   min-height: 100svh;
   font-family: var(--shop-font);
-  background: var(--studio-sheet);
 }
-.dop-studio-interior .storefront-content { background: var(--studio-sheet); }
 .dop-studio-interior .storefront-content :is(.purchase-page, #deals-view) { background: transparent; min-width: 0; }
 .dop-studio-interior .storefront-content :is(.purchase-page > .container, #deals-view > section > .container) {
   width: 100%; max-width: 1440px; padding-inline: var(--shop-gutter);
@@ -38,35 +33,6 @@
 .studio-page-head .purchase-steps [aria-current="step"] { color: var(--shop-base); }
 .studio-page-head .purchase-steps [aria-current="step"] .purchase-step-number { color: var(--commerce-paper); background: var(--shop-base); border-color: var(--shop-base); }
 
-.dop-studio-interior :is(.cart25,.checkout25) .purchase-layout { gap: clamp(12px,2vw,26px); }
-.dop-studio-interior :is(.cart25,.checkout25) .purchase-summary { background: var(--commerce-neutral); border-color: var(--studio-rule); }
-.dop-studio-interior :is(.cart25-toolbar,.cart25-table-head,.customer26-order-head,.group-order-member-head) { border-color: var(--studio-rule); }
-.dop-studio-interior :is(.cart25-product-copy,.checkout25-order-copy,.group-item-copy) { min-width: 0; }
-.dop-studio-interior :is(.cart25-image,.checkout25-order-image,.group-order-photo) { background: var(--commerce-neutral); }
-.dop-studio-interior .group-invite-link { padding: 12px; border-color: var(--studio-rule); }
-
-.dop-studio-interior #account-view .customer26-welcome {
-  background: var(--commerce-neutral); border: 1px solid var(--studio-rule); color: var(--shop-base);
-}
-.dop-studio-interior #account-view .customer26-welcome :is(h2,h2 span) { color: var(--shop-base); }
-.dop-studio-interior #account-view .customer26-welcome p { color: var(--commerce-muted); }
-.dop-studio-interior #account-view .customer26-welcome-cta { border-radius: 999px; }
-.dop-studio-interior #login-view .login-shell-card.purchase-panel {
-  max-width: 955px; border: 1px solid var(--studio-rule); border-radius: var(--commerce-panel-radius);
-}
-.dop-studio-interior #login-view .login-shell-card .login-intro { color: var(--shop-ink); background: var(--shop-deck); }
-.dop-studio-interior #login-view .login-intro :is(h1,h1 span,h2) { color: var(--shop-ink); }
-.dop-studio-interior #login-view .login-intro :is(p,.section-kicker) { color: var(--shop-muted); }
-.dop-studio-interior #login-view .login-benefits span { color: var(--shop-ink); background: var(--shop-wash); border-color: var(--shop-line); }
-.dop-studio-interior #login-view .login-card h2 { color: var(--shop-base); letter-spacing: -.045em; }
-.dop-studio-interior #login-view .commerce-auth-submit { border-radius: 999px; box-shadow: none; }
-.dop-studio-interior #deals-view .deals-hero-card { color: var(--shop-ink); background: var(--shop-deck); border: 0; border-radius: var(--commerce-panel-radius); }
-.dop-studio-interior #deals-view .deals-hero-brand { color: var(--shop-ink); letter-spacing: -.064em; }
-.dop-studio-interior #deals-view .deals-hero-brand span { color: inherit; }
-.dop-studio-interior #deals-view .deals-hero-copy :is(.purchase-kicker,.deals-slogan,.deals-hero-desc) { color: var(--shop-muted); }
-.dop-studio-interior #deals-view :is(.coupon-strip-card,.voucher-ticket,.section-block > .container) { border-color: var(--studio-rule); }
-.dop-studio-interior #deals-view .deal-filter-chip { border-radius: 999px; }
-
 .dop-studio-shell > .site-footer.commerce-footer {
   background: var(--shop-base); color: var(--shop-muted); border-color: var(--shop-line);
 }
@@ -77,13 +43,6 @@
 @media (max-width: 767px) {
   .dop-studio-interior .studio-page-head { padding-block: 3px 12px; }
   .dop-studio-interior .studio-page-copy h1 { font-size: clamp(1.5rem,7vw,2.1rem); }
-  .dop-studio-interior .group-order-page .group-order-line button { width: 44px; height: 44px; }
-  .dop-studio-interior #login-view .login-shell-card .login-card { padding: 0 18px 22px; }
-  .dop-studio-interior #login-view .login-mobile-brand {
-    margin: 0 -18px 20px; padding: 14px;
-    color: var(--shop-ink); background: var(--shop-deck); border: 0;
-  }
-  .dop-studio-interior #login-view .login-mobile-brand .section-kicker { color: var(--shop-muted); margin: 0; }
   .dop-studio-shell.storefront-layout .mobile-bnav {
     background: var(--shop-base); border-color: var(--shop-line); box-shadow: none;
   }
