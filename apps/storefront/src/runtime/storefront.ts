@@ -39,43 +39,53 @@ function openCollection(_title:string, mode:string){
 }
 function openDetail(id:string){if(!id)return;checkoutState.productId=id;checkoutState.view='pdp';if(router.currentRoute.value.name!=='pdp'||router.currentRoute.value.query.id!==id)void router.push({name:'pdp',query:{id}});}
 function product(id:string){return products.find(p=>p.id===id);}
-async function remoteMutation(id:string,qty:number,absolute=false){
+function cartProductId(item:Pick<CartItem,'id'|'productId'>|string){const value=typeof item==='string'?item:item.productId??item.id;return value.includes('::')?value.split('::')[0]:value;}
+function cartLineId(productId:string,unitId:string|null){return productId+'::'+(unitId??'base');}
+function baseUnitId(productId:string){return product(productId)?.units?.find(unit=>unit.isBaseUnit)?.id??null;}
+async function remoteMutation(lineId:string,qty:number,absolute=false){
+  const item=commerce.cart.find(i=>i.id===lineId);
+  const productId=item?.productId??cartProductId(lineId);
+  const unitId=item?.unitId??(lineId.endsWith('::base')?baseUnitId(productId):lineId.slice(lineId.indexOf('::')+2));
   if(!customer.connected.value){switchView('login');return false;}
   if(customer.busy.value)return false;
   customer.busy.value=true;
   try {
-    const old=commerce.cart.find(i=>i.id===id)?.qty||0;
-    const stock=product(id)?stockLimit(product(id)!):99;
+    const old=item?.qty||0;
     const desired=absolute?qty:old+qty;
-    if(desired>stock&&desired>old){showToast('Đã đạt số lượng tồn kho','error');return false;}
-    await customer.request('/commerce/cart/'+encodeURIComponent(id),'PUT',{quantity:Math.max(0,Math.min(99,desired))});
+    await customer.request('/commerce/cart/'+encodeURIComponent(productId),'PUT',{quantity:Math.max(0,Math.min(99,desired)),unitId});
     await reloadRemoteCart();return true;
   }catch(e){showToast(String(e),'error');return false;}finally{customer.busy.value=false;}
 }
-async function addToCart(id:string,qty=1){
+async function addToCart(id:string,qty=1,selectedUnitId:string|null=null){
   const p=product(id);
   if(!p){showToast('Chưa tìm thấy sản phẩm. Vui lòng thử lại.','error');return false;}
-  if(stockLimit(p)===0){showToast('Sản phẩm đã hết hàng','error');return false;}
+  const unitId=selectedUnitId??baseUnitId(id);
+  const unit=p.units?.find(u=>u.id===unitId)??null;
+  const rate=unit?.conversionRate??1;
+  const lineId=cartLineId(id,unitId);
+  const available=Math.floor(stockLimit(p)/rate);
+  if(available===0){showToast('Sản phẩm đã hết hàng','error');return false;}
   qty=Math.max(1,Math.floor(qty)||1);
-  const current=commerce.cart.find(i=>i.id===id)?.qty??0;
-  if(qty>Math.max(0,stockLimit(p)-current)){
+  const current=commerce.cart.find(i=>i.id===lineId)?.qty??0;
+  if(qty>Math.max(0,available-current)){
     showToast('Không đủ số lượng để thêm vào giỏ. Vui lòng kiểm tra tồn kho.','error');
     return false;
   }
-  if(customer.remote&&customer.connected.value){if(!await remoteMutation(id,qty))return false;}
+  if(customer.remote&&customer.connected.value){if(!await remoteMutation(lineId,qty))return false;}
   else {
-    const stock=stockLimit(p);
-    const item=commerce.cart.find(i=>i.id===id);
+    const stock=available;
+    const item=commerce.cart.find(i=>i.id===lineId);
     if(item){item.stock=stock;if(item.qty>=stock){showToast('Đã đạt số lượng tối đa','error');return false;}item.qty=Math.min(stock,item.qty+qty);item.checked=true;}
-    else commerce.cart.push({id,qty:Math.min(stock,qty),stock,checked:true});
+    else commerce.cart.push({id:lineId,productId:id,unitId,unitName:unit?.name??p.unit,unitPrice:unit?.price??p.price,conversionRate:rate,qty:Math.min(stock,qty),stock,checked:true});
     persist();
   }
-  showToast('Đã thêm '+(qty>1?qty+' × ':'')+p.name+' vào giỏ','success','cart');return true;
+  showToast('Đã thêm '+(qty>1?qty+' × ':'')+p.name+' ('+(unit?.name??p.unit)+') vào giỏ','success','cart');return true;
 }
 async function changeCart(id:string,delta:number){
   if(customer.remote&&customer.connected.value){await remoteMutation(id,delta);return;}
   const item=commerce.cart.find(i=>i.id===id);if(!item)return;
-  item.qty=Math.min(99,item.stock,product(id)?stockLimit(product(id)!):item.stock,item.qty+delta);
+  const p=product(cartProductId(item));
+  item.qty=Math.min(99,item.stock,p?Math.floor(stockLimit(p)/(item.conversionRate??1)):item.stock,item.qty+delta);
   if(item.qty<=0)commerce.cart=commerce.cart.filter(i=>i.id!==id);
   persist();
 }
@@ -160,7 +170,9 @@ export async function reloadRemoteCart(){
     if(fresh?.active===true&&index>=0)products.splice(index,1,{...fresh,inventory:fresh.inventory??cached?.inventory});
     else if(fresh?.active===false&&index>=0)products.splice(index,1);
     const current=fresh?{...fresh,inventory:fresh.inventory??cached?.inventory}:cached;
-    return {id:i.productId,qty:i.quantity,checked:commerce.cart.find(x=>x.id===i.productId)?.checked??true,stock:fresh?.active===false||!current?0:stockLimit(current),product:current};
+    const lineId=i.id;
+    const checked=commerce.cart.find(x=>x.id===lineId)?.checked??true;
+    return {id:lineId,productId:i.productId,unitId:i.unitId,cartItemId:i.cartItemId,unitName:i.unitName,unitPrice:i.unitPrice,conversionRate:i.conversionRate,qty:i.quantity,checked,stock:fresh?.active===false||!current?0:Math.floor(stockLimit(current)/(i.conversionRate??1)),product:current};
   });
 }
 // Transfer guest quantities only after authentication; the server still enforces available stock.
@@ -171,15 +183,15 @@ export async function claimGuestCart(reviewExistingCart=false){
   let remaining=[...guest];
   let adjusted=false;
   try{for(const item of guest){
-    const p=product(item.id);
+    const productId=item.productId??cartProductId(item.id);const p=product(productId);
     if(!p||stockLimit(p)===0){adjusted=true;continue;}
-    const current=commerce.cart.find(x=>x.id===item.id)?.qty??0;
-    const quantity=Math.max(current,mergeQuantity(current,item.qty,stockLimit(p)));
+    const unitId=item.unitId??baseUnitId(productId);const lineId=cartLineId(productId,unitId);const rate=item.conversionRate??p.units?.find(u=>u.id===unitId)?.conversionRate??1;const available=Math.floor(stockLimit(p)/rate);const current=commerce.cart.find(x=>x.id===lineId)?.qty??0;
+    const quantity=Math.max(current,mergeQuantity(current,item.qty,available));
     if(quantity-current<item.qty)adjusted=true;
-    if(quantity>current)await customer.request('/commerce/cart/'+encodeURIComponent(item.id),'PUT',{quantity});
+    if(quantity>current)await customer.request('/commerce/cart/'+encodeURIComponent(productId),'PUT',{quantity,unitId});
     remaining=remaining.filter(x=>x.id!==item.id);
     writeGuestCart(localStorage,remaining);
-  }}finally{if(customer.connected.value){await reloadRemoteCart();for(const item of guest){if(!serverIds.has(item.id)){const line=commerce.cart.find(i=>i.id===item.id);if(line)line.checked=item.checked;}}}}
+  }}finally{if(customer.connected.value){await reloadRemoteCart();for(const item of guest){if(!serverIds.has(cartLineId(item.productId??cartProductId(item.id),item.unitId??null))){const line=commerce.cart.find(i=>i.id===cartLineId(item.productId??cartProductId(item.id),item.unitId??null));if(line)line.checked=item.checked;}}}}
   if(adjusted)showToast('Một số món chưa thể chuyển đủ vào giỏ do tồn kho. Vui lòng kiểm tra lại.','info');
   return !adjusted && !(reviewExistingCart && serverIds.size>0 && guest.length>0);
 }
