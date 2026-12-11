@@ -70,20 +70,29 @@ let railElement:HTMLElement|null=null;
 // Reserve the actual height of fixed mobile controls exactly once. A rail may
 // appear/disappear after a cart update, an async product load or navigation.
 function measureBottomControls(){
-  const navSpace=(element:HTMLElement|null)=>{
-    if(!element||getComputedStyle(element).position!=='fixed')return 0;
+  const fixedRect=(element:HTMLElement|null)=>{
+    if(!element)return null;
+    const style=getComputedStyle(element);
+    if(style.display==='none'||style.visibility==='hidden'||style.position!=='fixed')return null;
     const rect=element.getBoundingClientRect();
-    const orb=element.querySelector<HTMLElement>('.bnav-active-orb');
-    const badge=element.querySelector<HTMLElement>('.bnav-badge');
+    return rect.height>0&&rect.width>0?rect:null;
+  };
+  const navSpace=(element:HTMLElement|null)=>{
+    const rect=fixedRect(element);
+    if(!rect||!element)return 0;
+    const orb=element.querySelector<HTMLElement>('.bnav-active-orb')?.getBoundingClientRect();
+    const badge=element.querySelector<HTMLElement>('.bnav-badge')?.getBoundingClientRect();
     const topEdge=Math.min(
       rect.top,
-      orb?orb.getBoundingClientRect().top:rect.top,
-      badge?badge.getBoundingClientRect().top:rect.top,
+      orb&&orb.height>0&&orb.width>0?orb.top:rect.top,
+      badge&&badge.height>0&&badge.width>0?badge.top:rect.top,
     );
     return Math.ceil(Math.max(0,window.innerHeight-topEdge)+8);
   };
-  const railSpace=(element:HTMLElement|null)=>element&&getComputedStyle(element).position==='fixed'
-    ? Math.ceil(element.getBoundingClientRect().height+8) : 0;
+  const railSpace=(element:HTMLElement|null)=>{
+    const rect=fixedRect(element);
+    return rect?Math.ceil(rect.height+8):0;
+  };
   const root=document.documentElement.style;
   const nav=navSpace(navElement)+'px',rail=railSpace(railElement)+'px';
   if(root.getPropertyValue('--commerce-nav-measured')!==nav)root.setProperty('--commerce-nav-measured',nav);

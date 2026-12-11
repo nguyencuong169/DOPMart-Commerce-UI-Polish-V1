@@ -598,18 +598,18 @@
     z-index: 2;
     min-width: 0;
     min-height: 44px;
-    padding: 3px 2px 4px;
+    padding: 4px 2px;
     gap: 2px;
     justify-content: center;
     align-items: center;
-    border-radius: 0;
+    border-radius: var(--commerce-control-radius);
     background: transparent;
     color: var(--commerce-muted);
     font-size: 10.5px;
     font-weight: 600;
     line-height: 1.15;
     transform: none;
-    transition: color 150ms ease;
+    transition: color 150ms ease, background-color 150ms ease, transform 140ms ease;
   }
   .mobile-bnav .bnav-item .bnav-icon-wrap {
     width: auto;
@@ -618,10 +618,17 @@
     border-radius: 0;
     background: transparent !important;
   }
-  .mobile-bnav .bnav-item:hover,
-  .mobile-bnav .bnav-item:active,
+  .mobile-bnav .bnav-item:hover {
+    background: color-mix(in srgb, var(--commerce-action) 7%, transparent);
+    color: var(--commerce-action);
+  }
+  .mobile-bnav .bnav-item:active {
+    background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
+    color: var(--commerce-action-hover);
+    transform: scale(0.97);
+  }
   .mobile-bnav .bnav-item.active {
-    background: transparent;
+    background: color-mix(in srgb, var(--commerce-action) 9%, transparent);
     color: var(--commerce-action);
     font-weight: 700;
     transform: none;
@@ -629,6 +636,10 @@
   .mobile-bnav .bnav-item.active .bnav-label {
     color: var(--commerce-action);
     font-weight: 700;
+  }
+  .mobile-bnav .bnav-item:focus-visible {
+    outline: 2px solid var(--commerce-focus);
+    outline-offset: -2px;
   }
   .mobile-bnav .bnav-item .bnav-badge {
     position: absolute;

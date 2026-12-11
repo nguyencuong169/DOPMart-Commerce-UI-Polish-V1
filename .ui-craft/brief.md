@@ -134,7 +134,8 @@ Before marking work complete:
 
 ### Cost accounting and stock receipt concurrency (2026-12-07)
 - Combo margin must use the product's persisted average cost only when `costKnown=true`. Never substitute retail price for cost; if any component cost is unknown, show margin as unavailable rather than a fabricated estimate.
-- Stock receipt confirmation updates both inventory quantity and weighted-average cost. Serialize confirmations so concurrent receipts cannot overwrite one another; on a serialization conflict, ask the operator to refresh and retry.
+- Stock receipt confirmation updates inventory quantity, weighted-average cost, and automatically sets `Product.price` to `115%` of the new weighted-average `costPrice` (half-up rounded to the nearest 100 VND when `nextCost > 0`). Serialize confirmations so concurrent receipts cannot overwrite one another; on a serialization conflict, ask the operator to refresh and retry.
+- Public and customer endpoints (`/products`, `/products/:id`, `/combos`, `/combos/:id`, `/commerce/cart`, `/commerce/wishlist`, `/commerce/orders`, checkout responses) must never expose `costPrice`, `costKnown`, or `unitCostAtSale`.
 - Do not display voucher usage, quota progress, realized savings, or other financial aggregates unless the backend persists enough transaction data to calculate them. Use an explicit “not recorded” state instead of placeholder zeroes or mixed-unit totals.
 - Admin combo availability counts must use the server-resolved availability reason (date range, daily hours, stock and quantity limit), not only the persisted `status` / `isActive` flags.
 
@@ -147,9 +148,10 @@ Before marking work complete:
 
 
 ## Revenue and gross-profit metric definitions
-- Dashboard completed-order revenue is the persisted order total for completed orders: after voucher discount and including the shipping fee. Label it as customer-paid amount, not merchandise sales or net revenue.
-- Dashboard gross profit before voucher is calculated from order-item sale-price allocations minus `unitCostAtSale`; it excludes voucher effects and shipping income/cost. Label those exclusions explicitly and show no gross-profit value if any completed line has unknown cost.
-- The Dashboard revenue KPI must open the order list for reconciliation; `/reports` currently presents inventory valuation, not a sales report.
+- Internal office delivery shipping fee is `0` VND across `quote`, checkout, group checkout, and Storefront totals.
+- Completed orders record `Order.completedAt`; Dashboard and `/reports` completed-order aggregates bucket by `completedAt` (falling back to `createdAt` only when `completedAt` is null for legacy rows).
+- Dashboard and `/reports` report net merchandise revenue (`subtotal - merchandiseDiscount`), COGS (`unitCostAtSale * quantity`), and realized gross profit after voucher (`netMerchandiseRevenue - COGS`), hiding gross profit when any completed line has unknown cost (`unitCostAtSale = null`). Legacy `completedOrderRevenue` and `completedOrderGrossProfitBeforeVoucher` remain exposed for API compatibility.
+- The Dashboard revenue KPI opens the order list for reconciliation; `/reports` presents both completed-order revenue/COGS/profit and inventory valuation by category.
 
 ### Seed inventory and ledger consistency
 - The repeatable API seed must create opening inventory and its opening StockMovement only when an Inventory row is first created. Re-running seed must never overwrite live/test stock balances while retaining historical orders and movements.

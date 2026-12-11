@@ -188,7 +188,7 @@ onMounted(loadHome);
           <div>
             <Truck aria-hidden="true" />
             <h3>Giao tận văn phòng</h3>
-            <p>Xem phí giao hàng trước khi đặt.</p>
+            <p>Miễn phí giao hàng nội bộ.</p>
           </div>
           <div>
             <Clock3 aria-hidden="true" />

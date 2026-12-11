@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { quote, transition, groupOwnerCartCleanupPlan, groupIsOpen, groupCanEditOwnItems, groupCanCheckout } from "../src/commerce-domain.ts";
+import { quote, transition, retailPriceFromCost, sanitizePublicProduct, sanitizeCustomerOrder, groupOwnerCartCleanupPlan, groupIsOpen, groupCanEditOwnItems, groupCanCheckout } from "../src/commerce-domain.ts";
 const p = {
   kind: "shipping",
   value: 20000,
@@ -8,13 +8,21 @@ const p = {
   startsAt: null,
   endsAt: null,
 };
-assert.equal(quote(100000, null).total, 115000);
+assert.equal(quote(100000, null).total, 100000);
 assert.equal(quote(100000, p).total, 100000);
-assert.equal(quote(100000, { ...p, kind: "percent", value: 10 }).total, 105000);
-assert.deepEqual(quote(100000, null), { subtotal: 100000, shippingFee: 15000, discount: 0, merchandiseDiscount: 0, shippingDiscount: 0, total: 115000 });
-assert.deepEqual(quote(100000, p), { subtotal: 100000, shippingFee: 15000, discount: 15000, merchandiseDiscount: 0, shippingDiscount: 15000, total: 100000 });
-assert.deepEqual(quote(100000, { ...p, kind: "fixed", value: 20000 }), { subtotal: 100000, shippingFee: 15000, discount: 20000, merchandiseDiscount: 20000, shippingDiscount: 0, total: 95000 });
-assert.deepEqual(quote(100000, { ...p, kind: "percent", value: 10 }), { subtotal: 100000, shippingFee: 15000, discount: 10000, merchandiseDiscount: 10000, shippingDiscount: 0, total: 105000 });
+assert.equal(quote(100000, { ...p, kind: "percent", value: 10 }).total, 90000);
+assert.deepEqual(quote(100000, null), { subtotal: 100000, shippingFee: 0, discount: 0, merchandiseDiscount: 0, shippingDiscount: 0, total: 100000 });
+assert.deepEqual(quote(100000, p), { subtotal: 100000, shippingFee: 0, discount: 0, merchandiseDiscount: 0, shippingDiscount: 0, total: 100000 });
+assert.deepEqual(quote(100000, { ...p, kind: "fixed", value: 20000 }), { subtotal: 100000, shippingFee: 0, discount: 20000, merchandiseDiscount: 20000, shippingDiscount: 0, total: 80000 });
+assert.deepEqual(quote(100000, { ...p, kind: "percent", value: 10 }), { subtotal: 100000, shippingFee: 0, discount: 10000, merchandiseDiscount: 10000, shippingDiscount: 0, total: 90000 });
+assert.equal(retailPriceFromCost(0), 0);
+assert.equal(retailPriceFromCost(38000), 43700);
+assert.equal(retailPriceFromCost(7350), 8500);
+assert.equal(retailPriceFromCost(7425), 8500);
+assert.equal(retailPriceFromCost(6733), 7700);
+assert.equal(retailPriceFromCost(8925), 10300);
+assert.deepEqual(sanitizePublicProduct({ id: "sku-1", price: 10000, costPrice: 8700, costKnown: true }), { id: "sku-1", price: 10000 });
+assert.deepEqual(sanitizeCustomerOrder({ id: "ord-1", items: [{ productId: "sku-1", quantity: 2, unitPrice: 10000, unitCostAtSale: 8700 }] }), { id: "ord-1", items: [{ productId: "sku-1", quantity: 2, unitPrice: 10000 }] });
 assert.throws(() => quote(100000, { ...p, active: false }));
 assert.throws(() => quote(100000, { ...p, minimum: 200000 }));
 assert.equal(transition("pending", "cancelled"), true);

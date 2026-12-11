@@ -4,11 +4,12 @@ import PosModalSheet from './PosModalSheet.vue';
 import PosSelect from './PosSelect.vue';
 import { adminRequest } from '../../auth';
 import { useAdmin } from '../../store';
-import type { AdminProduct } from '../../domain';
+import { money, retailPriceFromCost, weightedAverageCost, type AdminProduct } from '../../domain';
 
 interface Props {
   isOpen: boolean;
   preselectProductId?: string;
+  preselectQuantity?: number;
 }
 
 interface Emits {
@@ -19,6 +20,7 @@ interface Emits {
 const props = withDefaults(defineProps<Props>(), {
   isOpen: true,
   preselectProductId: '',
+  preselectQuantity: 1,
 });
 
 const emit = defineEmits<Emits>();
@@ -31,6 +33,8 @@ const error = ref('');
 const form = ref({
   productId: '',
   quantity: 1,
+  unitCost: 0,
+  supplierName: 'Nhập bổ sung',
   note: '',
 });
 
@@ -38,17 +42,46 @@ const selectedProduct = computed(() =>
   products.value.find((p) => p.id === form.value.productId),
 );
 
+const projectedCost = computed(() => {
+  const p = selectedProduct.value;
+  if (!p || !Number.isSafeInteger(form.value.quantity) || form.value.quantity <= 0 || !Number.isSafeInteger(form.value.unitCost) || form.value.unitCost < 0) return null;
+  if (p.stock === 0) return form.value.unitCost;
+  if (!p.costKnown) return null;
+  return weightedAverageCost(p.stock, p.costPrice ?? 0, form.value.quantity, form.value.unitCost);
+});
+
+const projectedRetailPrice = computed(() => {
+  if (projectedCost.value === null || projectedCost.value <= 0) return null;
+  return retailPriceFromCost(projectedCost.value);
+});
+
 async function loadProducts() {
   try {
     const p = await adminRequest<any[]>('/products');
     products.value = p.map((x) => ({
       ...x,
-      stock: x.inventory?.quantity ?? x.stock,
+      stock: x.inventory?.quantity ?? x.stock ?? 0,
+      costPrice: x.costPrice ?? 0,
+      costKnown: x.costKnown ?? false,
     }));
+    const current = products.value.find((x) => x.id === form.value.productId);
+    if (current?.costKnown && (current.costPrice ?? 0) > 0) {
+      form.value.unitCost = current.costPrice ?? 0;
+    }
   } catch {
     error.value = 'Không tải được danh sách sản phẩm';
   }
 }
+
+watch(
+  () => form.value.productId,
+  (nextId) => {
+    const current = products.value.find((x) => x.id === nextId);
+    if (current?.costKnown && (current.costPrice ?? 0) > 0) {
+      form.value.unitCost = current.costPrice ?? 0;
+    }
+  },
+);
 
 watch(
   () => props.isOpen,
@@ -58,6 +91,7 @@ watch(
       if (props.preselectProductId) {
         form.value.productId = props.preselectProductId;
       }
+      form.value.quantity = Math.max(1, props.preselectQuantity || 1);
       error.value = '';
     }
   },
@@ -65,17 +99,36 @@ watch(
 
 async function handleConfirm() {
   if (loading.value) return;
-  if (!form.value.productId || !Number.isSafeInteger(form.value.quantity) || form.value.quantity <= 0) {
+  const qty = form.value.quantity;
+  const unitCost = form.value.unitCost;
+  const supplier = form.value.supplierName.trim();
+  if (!form.value.productId || !Number.isSafeInteger(qty) || qty <= 0) {
     error.value = 'Chọn sản phẩm và nhập số lượng > 0';
+    return;
+  }
+  if (!Number.isSafeInteger(unitCost) || unitCost < 0) {
+    error.value = 'Đơn giá nhập phải là số nguyên không âm (VNĐ)';
+    return;
+  }
+  if (!supplier) {
+    error.value = 'Nhập tên nhà cung cấp';
     return;
   }
   loading.value = true;
   error.value = '';
   try {
-    await catalog.adjust(form.value.productId, form.value.quantity, form.value.note || 'Nhập kho');
+    const reference = `PN-NHANH-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const receipt = await adminRequest<{ id: string }>('/inventory/receipts', 'POST', {
+      reference,
+      supplierName: supplier,
+      notes: form.value.note.trim() || 'Nhập bổ sung nhanh từ màn hình quản trị',
+      items: [{ productId: form.value.productId, quantity: qty, unitCost }],
+    });
+    await adminRequest(`/inventory/receipts/${encodeURIComponent(receipt.id)}/confirm`, 'POST', {});
+    await catalog.load();
     emit('submitted');
     emit('update:isOpen', false);
-    form.value = { productId: '', quantity: 1, note: '' };
+    form.value = { productId: '', quantity: 1, unitCost: 0, supplierName: 'Nhập bổ sung', note: '' };
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : 'Nhập kho thất bại';
     error.value = msg;
@@ -87,7 +140,7 @@ async function handleConfirm() {
 function handleCancel() {
   if (loading.value) return;
   emit('update:isOpen', false);
-  form.value = { productId: '', quantity: 1, note: '' };
+  form.value = { productId: '', quantity: 1, unitCost: 0, supplierName: 'Nhập bổ sung', note: '' };
   error.value = '';
 }
 </script>
@@ -111,25 +164,53 @@ function handleCancel() {
           <label class="pos-label mono">SẢN PHẨM</label>
           <PosSelect
             v-model="form.productId"
-            :options="products.map(p => ({ label: p.name, value: p.id }))"
+            :options="products.filter(p => p.active).map(p => ({ label: p.name, value: p.id }))"
             placeholder="Chọn sản phẩm..."
           />
         </div>
 
+        <div class="stock-in-row">
+          <div class="stock-in-field">
+            <label class="pos-label mono">SỐ LƯỢNG NHẬP</label>
+            <input
+              type="number"
+              v-model.number="form.quantity"
+              min="1"
+              step="1"
+              inputmode="numeric"
+              class="pos-input stock-in-qty"
+            />
+          </div>
+
+          <div class="stock-in-field">
+            <label class="pos-label mono">ĐƠN GIÁ NHẬP (VNĐ)</label>
+            <input
+              type="number"
+              v-model.number="form.unitCost"
+              min="0"
+              step="1"
+              inputmode="numeric"
+              class="pos-input stock-in-qty"
+            />
+          </div>
+        </div>
+
         <div class="stock-in-field">
-          <label class="pos-label mono">SỐ LƯỢNG</label>
+          <label class="pos-label mono">NHÀ CUNG CẤP</label>
           <input
-            type="number"
-            v-model.number="form.quantity"
-            min="1"
-            inputmode="numeric"
-            class="pos-input stock-in-qty"
+            type="text"
+            v-model="form.supplierName"
+            maxlength="160"
+            class="pos-input"
+            placeholder="Tên nhà cung cấp..."
           />
         </div>
 
         <div v-if="selectedProduct" class="stock-preview-box">
-          <div>Tồn kho hiện tại: <b class="mono">{{ selectedProduct.stock }} {{ selectedProduct.unit }}</b></div>
-          <div>Sau nhập: <b class="mono">{{ selectedProduct.stock + form.quantity }} {{ selectedProduct.unit }}</b></div>
+          <div>Tồn kho hiện tại: <b class="mono">{{ selectedProduct.stock }} {{ selectedProduct.unit }}</b> → Sau nhập: <b class="mono">{{ selectedProduct.stock + Math.max(0, form.quantity || 0) }} {{ selectedProduct.unit }}</b></div>
+          <div v-if="projectedCost !== null">Giá vốn bình quân mới: <b class="mono">{{ money(projectedCost) }}</b></div>
+          <div v-else>Giá vốn bình quân: <b class="mono">Chưa đủ dữ liệu giá vốn tồn cũ</b></div>
+          <div v-if="projectedRetailPrice !== null">Giá bán niêm yết tự động (115%): <b class="mono">{{ money(projectedRetailPrice) }}</b></div>
         </div>
 
         <div class="stock-in-field">
@@ -166,6 +247,16 @@ function handleCancel() {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+}
+.stock-in-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 520px) {
+  .stock-in-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .pos-label {
   display: block;

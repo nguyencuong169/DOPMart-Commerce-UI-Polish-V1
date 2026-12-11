@@ -100,12 +100,14 @@ model Order {
   shippingDiscount Int @default(0)
   total Int
   createdAt DateTime @default(now())
+  completedAt DateTime?
   items OrderItem[]
   combos OrderCombo[]
   groupOrder GroupOrder?
   @@unique([customerId, checkoutKey])
   @@index([customerId, createdAt])
   @@index([status, createdAt])
+  @@index([status, completedAt])
   @@index([createdAt])
   @@index([promotionCode, status])
 }

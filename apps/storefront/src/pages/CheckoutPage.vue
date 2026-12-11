@@ -687,7 +687,7 @@ async function submit() {
             <p class="purchase-note" aria-live="polite">
               {{
                 quoteBusy
-                  ? "Đang xác nhận phí giao hàng và tổng tiền…"
+                  ? "Đang xác nhận ưu đãi và tổng tiền…"
                   : "Xác nhận tổng tiền để tiếp tục đặt hàng."
               }}
             </p>

@@ -11,6 +11,7 @@ import { inPeriod, type PeriodKey } from '../composables/periodFilter';
 import {ref,onMounted,computed} from 'vue';
 import {adminRequest} from '../auth';
 import {useAdmin} from '../store';
+import {money, retailPriceFromCost, weightedAverageCost} from '../domain';
 import PosError from '../components/common/PosError.vue';
 const catalog=useAdmin();
 const quickPeriod = ref<PeriodKey>('month');
@@ -22,11 +23,13 @@ const filteredRows=computed(()=>rows.value.filter(r=>inPeriod(r.createdAt,quickP
 const reference=ref(''),supplierName=ref(''),notes=ref('');
 const lines=ref<Line[]>([{productId:'',quantity:1,unitCost:0}]);
 const total= computed(()=>lines.value.reduce((sum,l)=>sum+(l.quantity||0)*(l.unitCost||0),0));
+function onSelectProduct(line: Line){const p=catalog.products.find(x=>x.id===line.productId);if(p?.costKnown&&(p.costPrice??0)>0&&line.unitCost===0)line.unitCost=p.costPrice??0;}
+function linePricePreview(line: Line){const p=catalog.products.find(x=>x.id===line.productId);if(!p||!Number.isSafeInteger(line.quantity)||line.quantity<1||!Number.isSafeInteger(line.unitCost)||line.unitCost<0)return null;if(p.stock>0&&!p.costKnown)return null;const nextCost=weightedAverageCost(p.stock,p.costPrice??0,line.quantity,line.unitCost);return {nextCost,nextPrice:retailPriceFromCost(nextCost)};}
 async function load(){busy.value=true;error.value='';try{rows.value=await adminRequest<Receipt[]>('/inventory/receipts');await catalog.load();}catch{error.value='Không tải được phiếu nhập kho';}finally{busy.value=false;}}
 function addLine(){lines.value.push({productId:'',quantity:1,unitCost:0});}
 function removeLine(i:number){if(lines.value.length>1)lines.value.splice(i,1);}
-async function saveDraft(){if(saving.value||confirmOpen.value)return;message.value='';if(!reference.value.trim()||!supplierName.value.trim()||lines.value.some(l=>!l.productId||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unitCost)||l.unitCost<0)){error.value='Kiểm tra mã phiếu, nhà cung cấp và các dòng sản phẩm';return;}saving.value=true;error.value='';try{await adminRequest('/inventory/receipts','POST',{reference:reference.value,supplierName:supplierName.value,notes:notes.value,items:lines.value});reference.value='';supplierName.value='';notes.value='';lines.value=[{productId:'',quantity:1,unitCost:0}];message.value='Đã lưu phiếu nháp. Tồn kho chưa thay đổi.';await load();}catch(e){error.value=e instanceof Error?e.message:'Không lưu được phiếu';}finally{saving.value=false;}}
-async function confirmReceipt(row:Receipt){if(saving.value||!await askConfirm('Xác nhận nhập kho','Xác nhận phiếu '+row.reference+'? Tồn kho sẽ được cộng ngay.','neon')||saving.value)return;saving.value=true;error.value='';try{await adminRequest('/inventory/receipts/'+encodeURIComponent(row.id)+'/confirm','POST',{});message.value='Đã xác nhận phiếu '+row.reference;await load();}catch(e){error.value=e instanceof Error?e.message:'Xác nhận phiếu thất bại';}finally{saving.value=false;}}
+async function saveDraft(){if(saving.value||confirmOpen.value)return;message.value='';if(!reference.value.trim()||!supplierName.value.trim()||lines.value.some(l=>!l.productId||!Number.isSafeInteger(l.quantity)||l.quantity<1||!Number.isSafeInteger(l.unitCost)||l.unitCost<0)){error.value='Kiểm tra mã phiếu, nhà cung cấp và các dòng sản phẩm';return;}saving.value=true;error.value='';try{await adminRequest('/inventory/receipts','POST',{reference:reference.value,supplierName:supplierName.value,notes:notes.value,items:lines.value});reference.value='';supplierName.value='';notes.value='';lines.value=[{productId:'',quantity:1,unitCost:0}];message.value='Đã lưu phiếu nháp. Tồn kho và giá bán chưa thay đổi.';await load();}catch(e){error.value=e instanceof Error?e.message:'Không lưu được phiếu';}finally{saving.value=false;}}
+async function confirmReceipt(row:Receipt){if(saving.value||!await askConfirm('Xác nhận nhập kho','Xác nhận phiếu '+row.reference+'? Tồn kho, giá vốn bình quân và giá bán niêm yết (115%) sẽ được cập nhật ngay.','neon')||saving.value)return;saving.value=true;error.value='';try{await adminRequest('/inventory/receipts/'+encodeURIComponent(row.id)+'/confirm','POST',{});message.value='Đã xác nhận phiếu '+row.reference+' · tồn kho và giá bán 115% đã được cập nhật.';await load();}catch(e){error.value=e instanceof Error?e.message:'Xác nhận phiếu thất bại';}finally{saving.value=false;}}
 onMounted(load);
 const shellActions=provideHeaderActions();
 watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'Hôm nay',value:'today'},{label:'7 ngày',value:'week'},{label:'Tháng này',value:'month'}],activeValue:quickPeriod.value,onChange:(v)=>{quickPeriod.value=v as typeof quickPeriod.value;}},{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}}]));
@@ -42,10 +45,13 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
    <label class="pos-admin-field"><span>Nhà cung cấp</span><input v-model="supplierName" required maxlength="160" placeholder="Tên nhà cung cấp"/></label>
    <div class="receipt-lines">
     <div v-for="(line,i) in lines" :key="i" class="receipt-line">
-     <label><span>Sản phẩm</span><select v-model="line.productId" required><option value="">Chọn SKU</option><option v-for="p in catalog.products" :key="p.id" :value="p.id">{{p.id}} — {{p.name}}</option></select></label>
+     <label><span>Sản phẩm</span><select v-model="line.productId" required @change="onSelectProduct(line)"><option value="">Chọn SKU</option><option v-for="p in catalog.products" :key="p.id" :value="p.id">{{p.id}} — {{p.name}}</option></select></label>
      <label><span>Số lượng</span><input v-model.number="line.quantity" type="number" min="1" step="1"/></label>
      <label><span>Giá nhập/đơn vị</span><input v-model.number="line.unitCost" type="number" min="0" step="1"/></label>
      <button type="button" class="pos-btn receipt-line-del" @click="removeLine(i)" :disabled="lines.length===1">Xóa</button>
+     <div v-if="linePricePreview(line)" class="receipt-line-preview mono">
+      Giá vốn BQ mới: <b>{{money(linePricePreview(line)!.nextCost)}}</b> · Giá bán niêm yết mới (115%): <b>{{money(linePricePreview(line)!.nextPrice)}}</b>
+     </div>
     </div>
    </div>
    <button type="button" class="pos-btn receipt-add-btn" @click="addLine">+ Thêm sản phẩm</button>
@@ -92,6 +98,8 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
 .receipt-line input,.receipt-line select{width:100%;min-width:0;min-height:40px;box-sizing:border-box;border:1px solid var(--line-bright);border-radius:8px;padding:9px 11px;background:var(--surface-pos);color:var(--text-ink);font:inherit;outline:none}
 .receipt-line input:focus,.receipt-line select:focus{border-color:var(--neon);box-shadow:0 0 0 2px var(--neon-soft)}
 .receipt-line-del{min-height:40px}
+.receipt-line-preview{grid-column:1/-1;font-size:var(--fs-2xs);color:var(--text-sub);padding-top:2px}
+.receipt-line-preview b{color:var(--neon)}
 .receipt-add-btn{grid-column:1/-1;justify-self:start}
 @media(max-width:700px){
   .receipt-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}

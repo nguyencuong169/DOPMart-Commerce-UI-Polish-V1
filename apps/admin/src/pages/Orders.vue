@@ -22,6 +22,12 @@ type Order = {
   statusHistory?: StatusEvent[];
   id: string;
   status: string;
+  subtotal?: number;
+  shippingFee?: number;
+  discount?: number;
+  merchandiseDiscount?: number;
+  shippingDiscount?: number;
+  promotionCode?: string | null;
   total: number;
   recipient: string;
   address: string;
@@ -33,6 +39,7 @@ type Order = {
   items: {
     id: string;
     productId: string;
+    productNameAtSale?: string | null;
     quantity: number;
     unitPrice: number;
   }[];
@@ -96,6 +103,7 @@ const statusLabels: Record<string, { label: string; variant: string }> = {
 
 function actorName(event?:StatusEvent){return event?.staffName || (event?.staffId ? 'Nhân viên ('+event.staffId+')' : 'Chưa ghi nhận người xử lý');}
 function latestActor(order:Order){const events=order.statusHistory?.filter(e=>e.status===order.status)??[];return actorName(events[events.length-1]);}
+function receiptFootStatusText(status:string){if(status==='completed')return 'Đã thanh toán & hoàn tất hóa đơn';if(status==='cancelled')return 'Đơn hàng đã hủy';return 'Chờ xác nhận / thanh toán COD khi nhận hàng';}
 function historyTime(value:string){return new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});}
 let orderLoadInFlight: Promise<void> | null = null;
 async function load(silent = false) {
@@ -588,8 +596,20 @@ onUnmounted(() => {
             class="r80-item"
             :key="i.id"
           >
-            <span>{{ i.productId }} (×{{ i.quantity }})</span>
+            <span>{{ i.productNameAtSale || i.productId }} (×{{ i.quantity }})</span>
             <b>{{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ</b>
+          </div>
+          <div v-if="selectedOrder.subtotal !== undefined" class="r80-item" style="border-bottom: none; padding-bottom: 2px">
+            <span>Tạm tính:</span>
+            <span>{{ selectedOrder.subtotal.toLocaleString("vi-VN") }}đ</span>
+          </div>
+          <div v-if="(selectedOrder.merchandiseDiscount ?? 0) > 0" class="r80-item" style="border-bottom: none; padding-block: 2px">
+            <span>Ưu đãi{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
+            <b>-{{ (selectedOrder.merchandiseDiscount ?? 0).toLocaleString("vi-VN") }}đ</b>
+          </div>
+          <div class="r80-item" style="padding-top: 2px">
+            <span>Phí giao hàng:</span>
+            <span>{{ (selectedOrder.shippingFee ?? 0) === 0 ? "Miễn phí" : (selectedOrder.shippingFee ?? 0).toLocaleString("vi-VN") + "đ" }}</span>
           </div>
           <div class="r80-grand-total">
             <span>TỔNG CỘNG</span>
@@ -599,7 +619,7 @@ onUnmounted(() => {
             <span
               style="font-size: 10px; color: #475569; font-weight: 700"
             >
-              Đã thanh toán &amp; hoàn tất hóa đơn
+              {{ receiptFootStatusText(selectedOrder.status) }}
             </span>
             <span>★ SMALL MONEY - BIG HAPPY ★</span>
           </div>

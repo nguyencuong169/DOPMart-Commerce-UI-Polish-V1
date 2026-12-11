@@ -1,6 +1,31 @@
+export const RETAIL_MARKUP_PCT = 115;
+
+/** Compute listed retail price = 115% of weighted-average costPrice, rounded half-up to nearest 100 VND. */
+export function retailPriceFromCost(costPrice: number): number {
+  if (!Number.isSafeInteger(costPrice) || costPrice < 0 || costPrice > 1_800_000_000) throw Error('costPrice');
+  if (costPrice === 0) return 0;
+  const rounded = Number(((BigInt(costPrice) * 115n + 5000n) / 10000n) * 100n);
+  return rounded > 0 ? rounded : Math.ceil((costPrice * 115) / 100);
+}
+
+/** Strip internal cost fields before returning products to public or customer endpoints. */
+export function sanitizePublicProduct<T extends Record<string, any>>(product: T): Omit<T, 'costPrice' | 'costKnown'> {
+  const { costPrice: _costPrice, costKnown: _costKnown, ...rest } = product;
+  return rest;
+}
+
+/** Strip internal cost snapshots from customer-facing order payloads. */
+export function sanitizeCustomerOrder<T extends { items?: Record<string, any>[] }>(order: T): T {
+  if (!Array.isArray(order.items)) return order;
+  return {
+    ...order,
+    items: order.items.map(({ unitCostAtSale: _unitCostAtSale, ...item }) => item),
+  };
+}
+
 export function quote(subtotal:number,p:{kind:string;value:number;minimum:number;active:boolean;startsAt:Date|null;endsAt:Date|null}|null,now=new Date()){
  if(!Number.isSafeInteger(subtotal)||subtotal<0||subtotal>2000000000)throw Error('subtotal');
- const shippingFee=15000;let merchandiseDiscount=0,shippingDiscount=0;
+ const shippingFee=0;let merchandiseDiscount=0,shippingDiscount=0;
  if(p){if(!p.active||subtotal<p.minimum||(p.startsAt&&p.startsAt>now)||(p.endsAt&&p.endsAt<=now)||!Number.isInteger(p.value)||p.value<=0)throw Error('voucher');switch(p.kind){case 'fixed':merchandiseDiscount=Math.min(subtotal,p.value);break;case 'percent':if(p.value>100)throw Error('percent');merchandiseDiscount=Math.floor(subtotal*p.value/100);break;case 'shipping':shippingDiscount=Math.min(shippingFee,p.value);break;default:throw Error('kind');}}
  const discount=merchandiseDiscount+shippingDiscount;
  return {subtotal,shippingFee,discount,merchandiseDiscount,shippingDiscount,total:subtotal+shippingFee-discount};

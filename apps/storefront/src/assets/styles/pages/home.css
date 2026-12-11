@@ -801,22 +801,9 @@
   padding-bottom: clamp(24px,3.5vw,46px);
 }
 
-@media (min-width: 960px) {
-  #storefront-view.commerce-home > #promo-banners > .container {
-    max-width: calc(min(100vw,1440px) - clamp(200px,19vw,250px) - clamp(20px,2.4vw,32px));
-    padding-inline: clamp(16px,3vw,48px);
-  }
-}
-
 #storefront-view.commerce-home {
   --home-rail: 1440px;
   --home-gutter: clamp(16px,3vw,48px);
-}
-
-@media (min-width: 960px) {
-  #storefront-view.commerce-home {
-    --home-rail: calc(min(100%,1440px) - clamp(200px,19vw,250px) - clamp(20px,2.4vw,32px));
-  }
 }
 
 #storefront-view.commerce-home > .section-block:not(#hero-section) > .container,
@@ -931,6 +918,7 @@
 
 .storefront-layout #hero-section .campaign-banner {
   min-height: max(0px,calc(100vh - var(--commerce-hero-offset,120px) - var(--commerce-nav-measured,0px)));
+  min-height: max(0px,calc(100dvh - var(--commerce-hero-offset,120px) - var(--commerce-nav-measured,0px)));
 }
 
 .storefront-layout .storefront-content #storefront-view.commerce-home > .section-block > .container,
@@ -947,15 +935,6 @@
   .storefront-layout #hero-section .campaign-art {
     max-width: calc(max(280px,100dvh - var(--commerce-hero-offset,120px) - 90px) * 1.39);
     justify-self: center;
-  }
-}
-
-@media (min-width: 960px) {
-  .storefront-layout #hero-section .campaign-banner {
-    min-height: clamp(490px,calc(100dvh - var(--commerce-hero-offset,120px) - 180px),610px);
-  }
-  .storefront-layout #hero-section .campaign-art {
-    max-width: clamp(460px,46vw,680px);
   }
 }
 
@@ -998,12 +977,18 @@
   padding-bottom: clamp(22px, 2.8vw, 38px);
 }
 
-#storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #featured-shelf, #combo-shelf, #new-shelf) {
+.storefront-layout .storefront-content #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #featured-shelf, #combo-shelf, #new-shelf, .commerce28-home-recent, .commerce213-about-wrap) {
   box-sizing: border-box;
   width: 100%;
   max-width: var(--home-rail);
   margin-inline: auto;
   padding-inline: var(--home-gutter);
+}
+
+.storefront-layout .storefront-content #storefront-view.commerce-home > .commerce213-about-wrap {
+  max-width: var(--home-rail);
+  padding-inline: var(--home-gutter);
+  margin-inline: auto;
 }
 
 #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #featured-shelf, #combo-shelf, #new-shelf) > .container {
@@ -1040,6 +1025,9 @@
 }
 
 @media (max-width: 767px) {
+  #storefront-view.commerce-home {
+    --home-gutter: 14px;
+  }
   #storefront-view.commerce-home > #categories-bar {
     padding-top: 14px;
     padding-bottom: 6px;
@@ -1142,9 +1130,6 @@
     border: 0;
     border-radius: 20px;
     box-shadow: 0 2px 14px color-mix(in srgb, var(--commerce-ink) 5%, transparent);
-  }
-  .storefront-layout #hero-section .campaign-banner {
-    min-height: clamp(440px, calc(100dvh - var(--commerce-hero-offset, 92px) - var(--commerce-nav-measured, 58px)), 560px);
   }
 }
 

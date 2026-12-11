@@ -679,7 +679,7 @@ onUnmounted(() => {
                     class="customer26-detail-line"
                   >
                     <span>Phí giao hàng</span
-                    ><strong>{{ formatMoney(o.shippingFee) }}</strong>
+                    ><strong>{{ o.shippingFee === 0 ? 'Miễn phí' : formatMoney(o.shippingFee) }}</strong>
                   </div>
                   <div v-if="o.discount" class="customer26-detail-line">
                     <span>Ưu đãi</span

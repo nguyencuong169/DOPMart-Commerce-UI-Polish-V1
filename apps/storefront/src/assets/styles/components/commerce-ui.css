@@ -150,16 +150,7 @@ h6 {
   }
 }
 
-@media (min-width: 960px) {
-  .storefront-layout[data-header-mode="campaign"] .commerce-primary-nav a {
-    color: var(--commerce-paper);
-  }
-  .storefront-layout[data-header-mode="campaign"] .commerce-primary-nav a:hover,
-  .storefront-layout[data-header-mode="campaign"] .commerce-primary-nav a[aria-current="page"] {
-    color: var(--commerce-paper);
-    background: color-mix(in srgb, var(--commerce-paper) 14%, transparent);
-  }
-}
+/* Header navigation mode states are centralized in layouts/header.css */
 
 #cart-view.purchase-page,
 #checkout-view.purchase-page {

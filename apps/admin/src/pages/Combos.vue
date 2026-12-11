@@ -55,6 +55,9 @@ const form=ref({code:'',name:'',desc:'',quantityLimit:0,startDate:'',endDate:'',
 const eligible=computed(()=>s.products.filter(p=>p.active&&p.category!=='combo'));
 const retail=computed(()=>form.value.items.reduce((n,i)=>n+(eligible.value.find(p=>p.id===i.productId)?.price??0)*i.qty,0));
 const comboTotal=computed(()=>form.value.items.reduce((n,i)=>{const p=eligible.value.find(p=>p.id===i.productId);return n+Math.round((p?.price??0)*i.qty*(100-i.discountPct)/100);},0));
+const comboCostKnown=computed(()=>form.value.items.length>=2&&form.value.items.every(i=>{const p=eligible.value.find(x=>x.id===i.productId);return Boolean(p&&p.costKnown);}));
+const comboTotalCost=computed(()=>comboCostKnown.value?form.value.items.reduce((n,i)=>{const p=eligible.value.find(x=>x.id===i.productId);return n+(p?.costPrice??0)*i.qty;},0):null);
+const comboEstimatedProfit=computed(()=>comboTotalCost.value===null?null:comboTotal.value-comboTotalCost.value);
 const valid=computed(()=>!!form.value.name.trim()&&Number.isSafeInteger(comboTotal.value)&&comboTotal.value>0&&Number.isSafeInteger(form.value.quantityLimit)&&form.value.quantityLimit>=0&&(!form.value.startDate||!form.value.endDate||form.value.startDate<=form.value.endDate)&&(!form.value.dailyHours||/^([01]\d|2[0-3]):[0-5]\d\s*[-–]\s*([01]\d|2[0-3]):[0-5]\d$/.test(form.value.dailyHours))&&form.value.items.length>=2&&new Set(form.value.items.map(i=>i.productId)).size===form.value.items.length&&form.value.items.every(i=>eligible.value.some(p=>p.id===i.productId)&&Number.isSafeInteger(i.qty)&&i.qty>=1&&i.qty<=99&&Number.isInteger(i.discountPct)&&i.discountPct>=0&&i.discountPct<=100));
 const stockRows=computed(()=>form.value.items.map(i=>{const p=eligible.value.find(p=>p.id===i.productId);return {name:p?.name??'Sản phẩm chưa chọn',stock:p?.stock??0,qty:i.qty,sets:p&&Number.isSafeInteger(i.qty)&&i.qty>0?Math.max(0,Math.floor(p.stock/i.qty)):0};}));
 const stockSets=computed(()=>stockRows.value.length>=2?Math.min(...stockRows.value.map(i=>i.sets)):0);
@@ -405,7 +408,10 @@ onUnmounted(clearHeaderActions);
               <div><span>Giá bán lẻ</span><b>{{money(retail)}}</b></div>
               <div><span>Giá Combo sau giảm</span><b class="combo-price-total">{{money(comboTotal)}}</b></div>
               <div><span>Khách tiết kiệm</span><b class="combo-price-saving">{{money(retail-comboTotal)}}</b></div>
+              <div><span>Tổng giá vốn</span><b>{{comboTotalCost===null?'Chưa đủ giá vốn':money(comboTotalCost)}}</b></div>
+              <div><span>Lãi gộp ước tính / suất</span><b :style="comboEstimatedProfit!==null&&comboEstimatedProfit<=0?'color:var(--coral)':'color:var(--neon)'">{{comboEstimatedProfit===null?'—':money(comboEstimatedProfit)}}</b></div>
             </div>
+            <PosAlertBar v-if="comboEstimatedProfit!==null&&comboEstimatedProfit<=0" tone="coral" message="Cảnh báo bán lỗ: Giá Combo đang thấp hơn hoặc bằng tổng giá vốn thành phần." />
           </section>
 
           <section class="combo-form-section">

@@ -5,7 +5,7 @@ import { adminRequest } from "./auth";
 import type { Promotion, PromotionUpsert } from "./types/admin";
 
 type Row = Omit<AdminProduct, "stock"> & {
-  inventory?: { quantity: number } | null;
+  inventory?: { quantity: number; reservedQuantity?: number } | null;
 };
 
 export type ComboItem = {
@@ -61,15 +61,21 @@ export const useAdmin = defineStore("admin", () => {
           { id: string; name: string; icon?: string; sortOrder?: number }[]
         >("/categories"),
       ]);
-      products.value = p.map((x) => ({
-        ...x,
-        stock: x.inventory?.quantity ?? 0,
-        costPrice: x.costPrice ?? 0,
-        costKnown: x.costKnown ?? false,
-        sku: x.id,
-        selling: x.active,
-        target: x.target > 0 ? x.target : 10,
-      }));
+      products.value = p.map((x) => {
+        const stock = x.inventory?.quantity ?? 0;
+        const reservedQuantity = x.inventory?.reservedQuantity ?? 0;
+        return {
+          ...x,
+          stock,
+          reservedQuantity,
+          availableStock: Math.max(0, stock - reservedQuantity),
+          costPrice: x.costPrice ?? 0,
+          costKnown: x.costKnown ?? false,
+          sku: x.id,
+          selling: x.active,
+          target: x.target > 0 ? x.target : 10,
+        };
+      });
       categories.value = c;
       error.value = "";
     } catch (e) {

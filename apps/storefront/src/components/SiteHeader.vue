@@ -148,41 +148,16 @@ async function navigateSuggestions(event:KeyboardEvent){
 </template>
 
 <style scoped>
-.site-header .header-actions #hdr-account-btn.commerce-account-trigger{width:auto;min-width:74px;height:44px;padding:4px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;transition:background-color .18s ease,color .18s ease,box-shadow .18s ease}
-.commerce-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;transition:color .18s ease,transform .18s ease}
-.commerce-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border:1.5px solid var(--commerce-paper);border-radius:50%;background:var(--commerce-action);color:var(--commerce-paper);box-sizing:content-box}
-.commerce-account-label{font-size:10px;line-height:1.15;font-weight:600;white-space:nowrap;transition:color .18s ease}
-.commerce-account-trigger.is-signed-in .commerce-account-icon{color:var(--commerce-action)}
-.commerce-account-trigger:hover,.commerce-account-trigger:focus-visible{background-color:var(--commerce-action-soft);color:var(--commerce-action);box-shadow:0 3px 10px color-mix(in srgb,var(--commerce-action) 14%,transparent)}
-.commerce-account-trigger:hover .commerce-account-icon,.commerce-account-trigger:focus-visible .commerce-account-icon{color:var(--commerce-action);transform:translateY(-1px)}
-.commerce-account-trigger:hover .commerce-account-label,.commerce-account-trigger:focus-visible .commerce-account-label{color:var(--commerce-action-hover)}
-.commerce-account-trigger:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
-/* Keep account interactions within the shared commerce palette. */
-.site-header.commerce-header .header-actions{gap:clamp(8px,1vw,16px);align-items:center}
+.site-header.commerce-header .header-actions{gap:clamp(8px,1vw,14px);align-items:center}
 .site-header .header-actions .icon-btn{flex-shrink:0}
-.commerce-account-trigger.is-signed-in{color:var(--commerce-action)}
-/* Account foreground and background must change together, including global header hover overrides. */
-.site-header #hdr-account-btn.commerce-account-trigger.is-signed-in:is(:hover,:active,:focus-visible){
- background:var(--commerce-action-hover) !important;
- color:var(--commerce-paper) !important;
- box-shadow:none;
-}
-.site-header #hdr-account-btn.commerce-account-trigger.is-signed-in:is(:hover,:active,:focus-visible) :is(.commerce-account-icon,.commerce-account-label){
- color:var(--commerce-paper) !important;
- transform:none;
-}
-.site-header #hdr-account-btn.commerce-account-trigger.is-signed-in:is(:hover,:active,:focus-visible) .commerce-account-check{
- background:var(--commerce-paper) !important;
- color:var(--commerce-action-hover) !important;
- border-color:var(--commerce-action-hover);
-}
+.site-header .header-actions #hdr-account-btn.commerce-account-trigger{width:auto;min-width:74px;height:44px;padding:4px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;transition:background-color .16s ease,color .16s ease,border-color .16s ease,transform .16s ease}
+.commerce-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;color:inherit;transition:transform .16s ease}
+.commerce-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border:1.5px solid var(--commerce-paper);border-radius:50%;background:var(--commerce-action);color:var(--commerce-paper);box-sizing:content-box;transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+.commerce-account-label{font-size:10px;line-height:1.15;font-weight:650;white-space:nowrap;color:inherit}
+.commerce-account-trigger:is(:hover,:focus-visible) .commerce-account-icon{transform:translateY(-1px)}
 @media(max-width:767px){
   .site-header.commerce-header .header-actions{gap:6px}
   .site-header .header-actions .desktop-only-icon,
   .site-header .header-actions #hdr-account-btn.commerce-account-trigger{display:none!important}
 }
-.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn)[aria-current="page"]{background:var(--commerce-action)!important;color:var(--commerce-paper)!important}
-.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn)[aria-current="page"]:hover{background:var(--commerce-action-hover)!important}
-.site-header #hdr-account-btn[aria-current="page"] :is(.commerce-account-icon,.commerce-account-label){color:var(--commerce-paper)!important}
-.site-header #hdr-account-btn[aria-current="page"] .commerce-account-check{background:var(--commerce-paper)!important;color:var(--commerce-action)!important;border-color:var(--commerce-action)}
 </style>

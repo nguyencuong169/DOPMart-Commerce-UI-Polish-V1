@@ -19,7 +19,7 @@ defineProps<{
   </div>
   <div class="summary-row">
     <span class="commerce218-summary-label">Phí giao hàng</span>
-    <span class="commerce218-summary-value">{{ formatMoney(shippingFee) }}</span>
+    <span class="commerce218-summary-value">{{ shippingFee === 0 ? 'Miễn phí' : formatMoney(shippingFee) }}</span>
   </div>
   <div v-if="shippingDiscount > 0" class="summary-row">
     <span class="commerce218-summary-savings">Ưu đãi vận chuyển</span>

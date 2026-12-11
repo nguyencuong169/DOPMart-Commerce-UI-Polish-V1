@@ -44,10 +44,6 @@ const router = useRouter();
 const groupDuration = ref(30);
 const groupBusy = ref(false);
 const totals = useCartTotals();
-const freeShipGap = computed(() => Math.max(0, 199000 - totals.value.subtotal));
-const freeShipProgress = computed(() =>
-  Math.min(100, Math.max(0, (totals.value.subtotal / 199000) * 100)),
-);
 const comboOffers = computed(() =>
   products
     .filter(
@@ -86,10 +82,6 @@ async function createGroupOrder() {
   } finally {
     groupBusy.value = false;
   }
-}
-function chooseShippingVoucher() {
-  if (!customer.remote && !freeShipGap.value && !busy.value)
-    checkoutDraft.voucher = "FREESHIP";
 }
 
 const enriched = computed(() => totals.value.enriched);
@@ -493,8 +485,7 @@ async function removeSelected() {
             :grand-total="totals.grandTotal"
           />
           <p v-if="customer.remote" class="purchase-note">
-            <Truck :size="18" aria-hidden="true" /> Phí giao hàng và ưu đãi sẽ
-            được xác nhận tại bước thanh toán.
+            <Truck :size="18" aria-hidden="true" /> Miễn phí giao hàng nội bộ văn phòng. Ưu đãi được xác nhận tại bước thanh toán.
           </p>
           <div v-else class="cart25-voucher">
             <button
@@ -515,46 +506,6 @@ async function removeSelected() {
               Bỏ mã
             </button>
           </div>
-          <section
-            v-if="!customer.remote && selectedCount"
-            class="cart215-vouchers"
-            aria-label="Điều kiện miễn phí giao hàng"
-          >
-            <div class="cart215-voucher-heading">
-              <strong
-                ><Truck :size="17" aria-hidden="true" /> Ưu đãi giao
-                hàng</strong
-              >
-            </div>
-            <progress
-              class="commerce224-progress"
-              :value="freeShipProgress"
-              max="100"
-              aria-label="Tiến độ đạt điều kiện miễn phí giao hàng"
-            ></progress>
-            <p class="purchase-note">
-              {{
-                freeShipGap
-                  ? "Còn " +
-                    formatMoney(freeShipGap) +
-                    " để đạt điều kiện FREESHIP (đơn từ 199.000đ)."
-                  : "Đã đạt mức đơn tối thiểu cho FREESHIP."
-              }}
-            </p>
-            <button
-              v-if="
-                !freeShipGap &&
-                checkoutState.coupon?.code !== 'FREESHIP' &&
-                checkoutDraft.voucher !== 'FREESHIP'
-              "
-              type="button"
-              class="purchase-text-link"
-              :disabled="busy"
-              @click="chooseShippingVoucher"
-            >
-              Chọn FREESHIP để kiểm tra khi thanh toán
-            </button>
-          </section>
           <section class="cart215-vouchers" aria-label="Ưu đãi của bạn">
             <div class="cart215-voucher-heading">
               <strong

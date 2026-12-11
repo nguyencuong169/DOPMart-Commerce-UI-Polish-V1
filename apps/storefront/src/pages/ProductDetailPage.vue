@@ -444,7 +444,7 @@ void loadCombos();
             </div>
             <p v-if="inCart && plan.canBuy" class="pdp211-buy-note">
               Mua ngay sẽ thanh toán {{ plan.checkoutQuantity }} sản phẩm này ·
-              {{ formatMoney(plan.checkoutSubtotal) }} (chưa gồm giao hàng).
+              {{ formatMoney(plan.checkoutSubtotal) }} (miễn phí giao hàng văn phòng).
             </p>
             <div class="pdp25-actions purchase-mobile-rail">
               <div class="pdp211-mobile-price">
@@ -526,7 +526,7 @@ void loadCombos();
               <div>
                 <Truck :size="22" aria-hidden="true" /><span
                   ><strong>Giao tận văn phòng</strong
-                  ><small>Phí giao hàng tại thanh toán</small></span
+                  ><small>Miễn phí giao hàng nội bộ</small></span
                 >
               </div>
               <div>
