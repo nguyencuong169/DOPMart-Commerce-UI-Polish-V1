@@ -37,6 +37,21 @@ CREATE TABLE "Product" (
   "active" BOOLEAN NOT NULL DEFAULT true
 );
 
+CREATE TABLE "ProductUnit" (
+  "id" TEXT PRIMARY KEY,
+  "productId" TEXT NOT NULL REFERENCES "Product"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "name" TEXT NOT NULL,
+  "conversionRate" INTEGER NOT NULL CHECK ("conversionRate" > 0),
+  "price" INTEGER NOT NULL CHECK ("price" >= 0),
+  "isBaseUnit" BOOLEAN NOT NULL DEFAULT false,
+  "isSellable" BOOLEAN NOT NULL DEFAULT true,
+  "isPurchasable" BOOLEAN NOT NULL DEFAULT true,
+  "active" BOOLEAN NOT NULL DEFAULT true,
+  CONSTRAINT "ProductUnit_productId_name_key" UNIQUE ("productId", "name")
+);
+CREATE UNIQUE INDEX "ProductUnit_one_base_unit" ON "ProductUnit"("productId") WHERE "isBaseUnit";
+CREATE INDEX "ProductUnit_productId_active_idx" ON "ProductUnit"("productId", "active");
+
 CREATE TABLE "Inventory" (
   "productId" TEXT PRIMARY KEY REFERENCES "Product"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
   "quantity" INTEGER NOT NULL DEFAULT 0 CHECK ("quantity" >= 0),
@@ -92,7 +107,11 @@ CREATE TABLE "OrderItem" (
   "quantity" INTEGER NOT NULL CHECK ("quantity" > 0),
   "unitPrice" INTEGER NOT NULL CHECK ("unitPrice" >= 0),
   "unitCostAtSale" INTEGER CHECK ("unitCostAtSale" IS NULL OR "unitCostAtSale" >= 0),
-  "sourceComboId" TEXT
+  "sourceComboId" TEXT,
+  "selectedQuantity" INTEGER CHECK ("selectedQuantity" IS NULL OR "selectedQuantity" > 0),
+  "unitNameAtSale" TEXT,
+  "conversionRateAtSale" INTEGER CHECK ("conversionRateAtSale" IS NULL OR "conversionRateAtSale" > 0),
+  "baseQuantity" INTEGER CHECK ("baseQuantity" IS NULL OR "baseQuantity" > 0)
 );
 
 CREATE TABLE "Promotion" (
@@ -166,7 +185,11 @@ CREATE TABLE "StockReceiptItem" (
   "productId" TEXT NOT NULL REFERENCES "Product"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
   "quantity" INTEGER NOT NULL CHECK ("quantity" > 0),
   "unitCost" INTEGER NOT NULL CHECK ("unitCost" >= 0),
-  CONSTRAINT "StockReceiptItem_receiptId_productId_key" UNIQUE ("receiptId", "productId")
+  "unitId" TEXT REFERENCES "ProductUnit"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
+  "unitNameAtReceipt" TEXT,
+  "conversionRateAtReceipt" INTEGER CHECK ("conversionRateAtReceipt" IS NULL OR "conversionRateAtReceipt" > 0),
+  "baseQuantity" INTEGER CHECK ("baseQuantity" IS NULL OR "baseQuantity" > 0),
+  CONSTRAINT "StockReceiptItem_receiptId_productId_unitId_key" UNIQUE ("receiptId", "productId", "unitId")
 );
 
 CREATE TABLE "StockMovement" (
@@ -186,11 +209,14 @@ CREATE TABLE "CustomerSession" (
 );
 
 CREATE TABLE "CartItem" (
+  "id" TEXT PRIMARY KEY,
   "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,
   "productId" TEXT NOT NULL REFERENCES "Product"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
+  "unitId" TEXT,
   "quantity" INTEGER NOT NULL CHECK ("quantity" > 0),
-  PRIMARY KEY ("customerId", "productId")
+  CONSTRAINT "CartItem_customerId_productId_unitId_key" UNIQUE ("customerId", "productId", "unitId")
 );
+CREATE INDEX "CartItem_customerId_productId_idx" ON "CartItem"("customerId", "productId");
 
 CREATE TABLE "CustomerAddress" (
   "id" TEXT PRIMARY KEY,
