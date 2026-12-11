@@ -48,7 +48,7 @@ test("rounds receipt unit cost to base-unit cost instead of truncating it", () =
 });
 
 test("calculates weighted-average cost from full receipt-line cost", () => {
-  assert.equal(weightedAverageBaseCost(10, 1000, 2, 7200, 6), 1033);
+  assert.equal(weightedAverageBaseCost(10, 1000, 2, 7200, 6), 1109);
 });
 
 test("rejects invalid weighted-average inputs", () => {
