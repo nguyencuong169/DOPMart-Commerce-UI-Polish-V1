@@ -87,7 +87,7 @@ Before marking work complete:
 
 
 ### Storefront Studio: landing and product browse
-- `/` is a separate brand landing page: headline-and-spotlight hero and three editorial links into snacks, combos and group ordering. `/products` is the real V14 Gallery; product browsing is not embedded in the landing page. Old root links with a browse query now open the product route with the query intact.
+- `/` is a separate brand landing page: an office-pantry headline, real in-stock packshots, actions for shopping and group ordering, a service-hours/delivery strip, and editorial links into stock, group ordering and product information. The two-minute target applies after confirmation for available items and is not live tracking. Community, loyalty, affiliate shopping and AI are roadmap, not storefront actions. `/products` is the real V14 Gallery; product browsing is not embedded in the landing page. Old root links with a browse query now open the product route with the query intact.
 - Landing and Gallery share the Studio masthead, search, navigation, and mobile dock; neither mounts the legacy header or marketing sections. Gallery keeps four columns on desktop, three on tablet and two on mobile; short phones use two rows. Keep native scrolling and accessible paging.
 - Spotlight and Gallery use the real API images and records. Compact names are presentation only. Preserve existing quick add, sessions, checkout and group flows and keep search/filter URLs and back navigation usable.
 
