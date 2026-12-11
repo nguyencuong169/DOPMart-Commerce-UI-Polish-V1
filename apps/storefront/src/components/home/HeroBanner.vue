@@ -194,10 +194,10 @@ onUnmounted(() => {
             </div>
             <div class="campaign-message">
               <p class="campaign-eyebrow">{{ slide.eyebrow }}</p>
-              <h1 class="campaign-title" :aria-label="slide.id === 'brand' ? 'Small Money – Big Happy' : undefined">
+              <h2 class="campaign-title" :aria-label="slide.id === 'brand' ? 'Small Money – Big Happy' : undefined">
                 <span>{{ slide.title }}</span>
                 <span class="campaign-accent">{{ slide.accent }}</span>
-              </h1>
+              </h2>
               <p class="campaign-description">{{ slide.description }}</p>
               <button class="campaign-cta" type="button" @click="primary">
                 {{ slide.cta }}

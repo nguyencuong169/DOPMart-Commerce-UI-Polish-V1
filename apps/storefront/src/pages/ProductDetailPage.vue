@@ -35,6 +35,7 @@ import {
 import { catalogService } from "../services/catalog";
 import ComboArtwork from "../components/common/ComboArtwork.vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
+import ProductQuickBrowse from "../components/common/ProductQuickBrowse.vue";
 import { getProductArtwork, NO_PRODUCT_ARTWORK } from "../utils/productArtwork";
 import { purchasePlan, pairPlan } from "../utils/productPurchase";
 import { stockLimit } from "../utils/guestCart";
@@ -522,6 +523,8 @@ void loadCombos();
                 />
               </button>
             </div>
+            <ProductQuickBrowse :categories="categories" :current-id="p.category" :current-name="cat?.name" />
+
             <div class="pdp25-benefits">
               <div>
                 <Truck :size="22" aria-hidden="true" /><span
