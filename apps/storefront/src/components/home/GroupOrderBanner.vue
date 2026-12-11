@@ -146,8 +146,8 @@ function handleJoinByCode() {
             alt=""
             width="1200"
             height="900"
-            loading="lazy"
-            decoding="async"
+            loading="eager"
+            decoding="sync"
           />
         </div>
       </div>
@@ -159,9 +159,9 @@ function handleJoinByCode() {
 .group-ribbon-card {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+  grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.76fr);
   align-items: stretch;
-  min-height: 212px;
+  min-height: 224px;
   border-radius: 30px;
   overflow: hidden;
   isolation: isolate;
@@ -199,9 +199,9 @@ function handleJoinByCode() {
     96deg,
     var(--commerce-action-hover) 0%,
     var(--commerce-action) 46%,
-    var(--commerce-action) 57%,
-    color-mix(in srgb, var(--commerce-action) 58%, transparent) 66%,
-    transparent 82%
+    color-mix(in srgb, var(--commerce-action) 92%, transparent) 54%,
+    color-mix(in srgb, var(--commerce-action) 42%, transparent) 64%,
+    transparent 76%
   );
   pointer-events: none;
   z-index: 1;
@@ -409,8 +409,8 @@ function handleJoinByCode() {
 .group-ribbon-media {
   position: relative;
   z-index: 0;
-  min-height: 212px;
-  margin-left: -34%;
+  min-height: 224px;
+  margin-left: -24%;
   overflow: hidden;
 }
 
@@ -421,7 +421,7 @@ function handleJoinByCode() {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 54%;
+  object-position: center 42%;
   transition: transform 320ms var(--ease-out);
 }
 

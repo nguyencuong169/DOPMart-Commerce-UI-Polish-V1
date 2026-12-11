@@ -37,15 +37,17 @@ const comboDeals = computed(() =>
     .slice(0, 4),
 );
 const categoryCards = computed(() =>
-  categories.map((card) => ({
-    ...card,
-    maxDiscount: Math.max(
-      0,
-      ...products
-        .filter((p) => card.id === 'sale' || p.category === card.id)
-        .map((p) => discountPercent(p.price, p.oldPrice)),
-    ),
-  })),
+  categories
+    .filter((card) => card.id !== "sale" && card.id !== "all")
+    .map((card) => ({
+      ...card,
+      maxDiscount: Math.max(
+        0,
+        ...products
+          .filter((p) => p.category === card.id)
+          .map((p) => discountPercent(p.price, p.oldPrice)),
+      ),
+    })),
 );
 void loadProducts();
 void loadCategories();
@@ -324,14 +326,14 @@ function pick(id: string) {
 #deals-category-sec #deals-category-grid :deep(.cat-card){width:100%;max-width:none;min-width:0;height:auto;box-sizing:border-box;justify-content:flex-start;gap:0;padding:0;overflow:hidden}
 #deals-category-sec #deals-category-grid :deep(.cat-art){display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 auto;width:100%;max-width:none;height:112px;box-sizing:border-box;overflow:hidden;margin:0;padding:0;border-radius:0;background:var(--commerce-neutral)}
 #deals-category-sec #deals-category-grid :deep(.cat-art img){position:static;display:block;width:100%;height:100%;object-fit:cover;object-position:center;mix-blend-mode:normal;transform:none;box-sizing:border-box}
-#deals-category-sec #deals-category-grid :deep(.category-tile-copy){padding:9px 8px 4px;width:100%;box-sizing:border-box}
-#deals-category-sec #deals-category-grid :deep(.category-tile-arrow){margin:0 8px 8px 0}
+#deals-category-sec #deals-category-grid :deep(.category-tile-copy){padding:10px 10px 12px;width:100%;box-sizing:border-box}
+#deals-category-sec #deals-category-grid :deep(.category-tile-arrow){display:none}
 @media(min-width:1080px){
-  #deals-category-sec #deals-category-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
-  #deals-category-sec #deals-category-grid :deep(.cat-art){height:88px}
+  #deals-category-sec #deals-category-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+  #deals-category-sec #deals-category-grid :deep(.cat-art){height:94px}
 }
 @media(min-width:768px) and (max-width:1079px){
-  #deals-category-sec #deals-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #deals-category-sec #deals-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:767px){
   #deals-category-sec #deals-category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -340,6 +342,5 @@ function pick(id: string) {
   #deals-category-sec #deals-category-grid :deep(.category-tile-copy){padding:8px 10px 10px}
   #deals-category-sec #deals-category-grid :deep(.cat-label){font-size:13.5px;font-weight:750}
   #deals-category-sec #deals-category-grid :deep(.category-offer-caption){font-size:12.5px;font-weight:600}
-  #deals-category-sec #deals-category-grid :deep(.category-tile-arrow){display:none}
 }
 </style>

@@ -1688,9 +1688,145 @@
 
 @media (max-width: 959px) {
   #catalog-view .catalog-mobile-pills {
+    align-items: center;
     padding-right: 22px;
     -webkit-mask-image: linear-gradient(to right, var(--commerce-ink) calc(100% - 20px), transparent);
     mask-image: linear-gradient(to right, var(--commerce-ink) calc(100% - 20px), transparent);
   }
+  #catalog-view .catalog-mobile-pills .cat-card.shared-category-tile {
+    flex: 0 0 auto;
+    width: auto;
+    height: 40px;
+    min-height: 40px;
+    padding: 4px 13px 4px 5px;
+    border-radius: 9999px;
+    background: var(--commerce-paper);
+    border: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--commerce-ink) 5%, transparent);
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  }
+  #catalog-view .catalog-mobile-pills .cat-card.shared-category-tile .cat-art.cat-art--image,
+  #catalog-view .catalog-mobile-pills .cat-card.shared-category-tile .cat-art:not(.cat-art--image) {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    margin: 0;
+    padding: 0;
+    border-radius: 9999px;
+    overflow: hidden;
+    background: var(--commerce-neutral);
+    display: grid;
+    place-items: center;
+  }
+  #catalog-view .catalog-mobile-pills .cat-card.shared-category-tile .cat-art:not(.cat-art--image) svg {
+    width: 15px;
+    height: 15px;
+    color: var(--commerce-muted);
+  }
+  #catalog-view .catalog-mobile-pills .cat-card.shared-category-tile .category-tile-copy {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 0;
+  }
+  #catalog-view .catalog-mobile-pills .cat-card.shared-category-tile .cat-label {
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--commerce-ink);
+  }
+  #catalog-view .catalog-mobile-pills .cat-card.shared-category-tile[aria-pressed="true"] {
+    outline: none;
+    background: var(--commerce-action);
+    border-color: var(--commerce-action);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--commerce-action) 26%, transparent);
+  }
+  #catalog-view .catalog-mobile-pills .cat-card.shared-category-tile[aria-pressed="true"] .cat-label {
+    color: var(--commerce-paper);
+    font-weight: 700;
+  }
+  #catalog-view .catalog-mobile-pills .cat-card.shared-category-tile[aria-pressed="true"] .cat-art:not(.cat-art--image) {
+    background: color-mix(in srgb, var(--commerce-paper) 20%, transparent);
+  }
+  #catalog-view .catalog-mobile-pills .cat-card.shared-category-tile[aria-pressed="true"] .cat-art:not(.cat-art--image) svg {
+    color: var(--commerce-paper);
+  }
 }
 
+#catalog-view .catalog-sidebar .cat-card.shared-category-tile {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: 40px;
+  height: auto;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+#catalog-view .catalog-sidebar .cat-card.shared-category-tile .cat-art.cat-art--image,
+#catalog-view .catalog-sidebar .cat-card.shared-category-tile .cat-art:not(.cat-art--image) {
+  width: 34px;
+  height: 26px;
+  flex: 0 0 34px;
+  margin: 0;
+  padding: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--commerce-neutral);
+  display: grid;
+  place-items: center;
+}
+
+#catalog-view .catalog-sidebar .cat-card.shared-category-tile .category-tile-copy {
+  width: auto;
+  flex: 1 1 auto;
+  padding: 0;
+  text-align: left;
+  align-items: flex-start;
+}
+
+#catalog-view .catalog-sidebar .cat-card.shared-category-tile .cat-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--commerce-ink);
+  text-align: left;
+  white-space: normal;
+}
+
+#catalog-view .catalog-sidebar .cat-card.shared-category-tile:hover {
+  background: var(--commerce-neutral);
+  box-shadow: none;
+  transform: none;
+}
+
+#catalog-view .catalog-sidebar .cat-card.shared-category-tile:hover .cat-label {
+  color: var(--commerce-action);
+}
+
+#catalog-view .catalog-sidebar .cat-card.shared-category-tile[aria-pressed="true"] {
+  outline: none;
+  background: var(--commerce-action-soft);
+}
+
+#catalog-view .catalog-sidebar .cat-card.shared-category-tile[aria-pressed="true"] .cat-label {
+  color: var(--commerce-action);
+  font-weight: 750;
+}

@@ -1,20 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { onMounted } from 'vue';
 import { ArrowRight } from '@lucide/vue';
 import { actions } from '../../runtime/storefront';
-import { categories, products, loadProducts, loadCombos } from '../../stores/catalog';
-import { resolveCategoryImageUrl } from '../../utils/productArtwork';
+import { products, loadProducts, loadCombos } from '../../stores/catalog';
 import snackArtwork from '../../assets/banner/premium-snack.webp';
 import noodlesArtwork from '../../assets/banner/premium-noodles-modern-corrected.webp';
 import drinksArtwork from '../../assets/banner/premium-drinks-v2.webp';
 
 const props = defineProps<{ loading?: boolean }>();
-
-const comboCategoryImage = computed(() => {
-  const icon = categories.find((c) => c.id === 'combo')?.icon || 'uploads/categories/combo.webp';
-  return resolveCategoryImageUrl(icon);
-});
-const comboArtFailed = ref(false);
 
 onMounted(() => {
   void loadProducts();
@@ -57,7 +50,7 @@ onMounted(() => {
             </button>
           </div>
           <div class="deal-card-art" aria-hidden="true">
-            <img :src="snackArtwork" alt="" width="480" height="360" loading="lazy" decoding="async" />
+            <img :src="snackArtwork" alt="" width="480" height="360" loading="eager" decoding="sync" />
           </div>
         </article>
 
@@ -74,18 +67,8 @@ onMounted(() => {
               Mua ngay <ArrowRight :size="15" aria-hidden="true" />
             </button>
           </div>
-          <div class="deal-card-art" :class="{ 'deal-card-art--framed': comboCategoryImage && !comboArtFailed }" aria-hidden="true">
-            <img
-              v-if="comboCategoryImage && !comboArtFailed"
-              :src="comboCategoryImage"
-              alt=""
-              width="480"
-              height="360"
-              loading="lazy"
-              decoding="async"
-              @error="comboArtFailed = true"
-            />
-            <img v-else :src="noodlesArtwork" alt="" width="480" height="360" loading="lazy" decoding="async" />
+          <div class="deal-card-art deal-card-art--noodles" aria-hidden="true">
+            <img :src="noodlesArtwork" alt="" width="480" height="360" loading="eager" decoding="sync" />
           </div>
         </article>
 
@@ -102,8 +85,8 @@ onMounted(() => {
               Khám phá <ArrowRight :size="15" aria-hidden="true" />
             </button>
           </div>
-          <div class="deal-card-art" aria-hidden="true">
-            <img :src="drinksArtwork" alt="" width="480" height="360" loading="lazy" decoding="async" />
+          <div class="deal-card-art deal-card-art--drinks" aria-hidden="true">
+            <img :src="drinksArtwork" alt="" width="480" height="360" loading="eager" decoding="sync" />
           </div>
         </article>
       </div>
@@ -306,36 +289,25 @@ onMounted(() => {
 
 .deal-card-art img {
   display: block;
-  width: 112%;
-  height: 112%;
-  max-height: 158px;
+  width: 118%;
+  height: 118%;
+  max-height: 168px;
   object-fit: contain;
   filter: drop-shadow(0 12px 18px color-mix(in srgb, var(--commerce-ink) 18%, transparent));
   transition: transform 260ms var(--ease-out);
 }
 
-.deal-card-art--framed {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 52%;
-  aspect-ratio: auto;
-  border-radius: 0;
-  overflow: hidden;
-  border: 0;
-  box-shadow: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--commerce-ink) 34%);
-  mask-image: linear-gradient(90deg, transparent 0%, var(--commerce-ink) 34%);
+.deal-card-art--noodles img {
+  width: 116%;
+  height: 116%;
+  max-height: 166px;
 }
 
-.deal-card-art--framed img {
-  width: 100%;
-  height: 100%;
-  max-height: none;
-  object-fit: cover;
-  object-position: center 45%;
-  filter: none;
+.deal-card-art--drinks img {
+  width: 124%;
+  height: 124%;
+  max-height: 176px;
+  transform: translate(4px, 6px);
 }
 
 @media (hover: hover) {
@@ -348,7 +320,32 @@ onMounted(() => {
   }
 }
 
-@media (max-width: 1023px) {
+@media (min-width: 640px) and (max-width: 1023px) {
+  .home-deals-grid,
+  .promo-skeleton--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .deal-card {
+    min-height: 174px;
+    padding: 18px 14px 18px 18px;
+    border-radius: 20px;
+  }
+  .home-deals-grid .deal-card:last-child,
+  .promo-skeleton--three > :last-child {
+    grid-column: 1 / -1;
+    min-height: 156px;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+    padding: 18px 24px;
+  }
+  .home-deals-grid .deal-card:last-child .deal-card-art--drinks img {
+    max-height: 150px;
+    width: auto;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 639px) {
   .home-deals-grid,
   .promo-skeleton--three {
     grid-template-columns: 1fr;

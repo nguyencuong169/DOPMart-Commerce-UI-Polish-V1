@@ -94,12 +94,35 @@ const comboCategoryImage = computed(() => {
 });
 const comboArtFailed = ref(false);
 
+function pickDiverseProducts(source: typeof products, limit: number) {
+  const buckets = new Map<string, typeof products>();
+  for (const item of source) {
+    const key = item.category || "other";
+    const list = buckets.get(key) ?? [];
+    list.push(item);
+    buckets.set(key, list);
+  }
+  const result: typeof products = [];
+  let added = true;
+  while (result.length < limit && added) {
+    added = false;
+    for (const list of buckets.values()) {
+      const next = list.shift();
+      if (next) {
+        result.push(next);
+        added = true;
+        if (result.length >= limit) break;
+      }
+    }
+  }
+  return result;
+}
+
 const newItems = computed(() => {
   const fresh = products.filter((p) => p.isNew && p.category !== "combo");
-  if (fresh.length) return fresh.slice(0, HOME_SHELF_LIMIT);
-  return products
-    .filter((p) => p.category !== "combo")
-    .slice(HOME_SHELF_LIMIT, HOME_SHELF_LIMIT * 2);
+  if (fresh.length) return pickDiverseProducts(fresh, HOME_SHELF_LIMIT);
+  const fallback = products.filter((p) => p.category !== "combo");
+  return pickDiverseProducts(fallback.slice(HOME_SHELF_LIMIT), HOME_SHELF_LIMIT);
 });
 
 function loadHome() {

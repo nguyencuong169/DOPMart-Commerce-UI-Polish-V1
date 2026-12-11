@@ -53,26 +53,26 @@ function openCategory(id: string) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: clamp(16px, 2vw, 28px);
-  padding: clamp(14px, 1.8vw, 22px) clamp(18px, 2.4vw, 30px);
-  border-radius: 26px;
+  gap: clamp(16px, 2.2vw, 30px);
+  padding: clamp(14px, 1.5vw, 18px) clamp(22px, 2.5vw, 32px);
+  border-radius: 9999px;
   background: var(--commerce-paper);
-  border: 1px solid color-mix(in srgb, var(--commerce-line) 78%, transparent);
-  box-shadow: 0 12px 34px color-mix(in srgb, var(--commerce-ink) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--commerce-line) 72%, transparent);
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--commerce-ink) 7%, transparent);
 }
 
 .category-capsule-lead {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding-right: clamp(16px, 2vw, 26px);
-  border-right: 1px solid var(--commerce-line);
+  padding-right: clamp(18px, 2vw, 28px);
+  border-right: 1px solid color-mix(in srgb, var(--commerce-line) 82%, transparent);
 }
 
 .category-capsule-title {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: clamp(15px, 1.3vw, 18px);
+  font-size: clamp(15px, 1.25vw, 17px);
   font-weight: 800;
   line-height: 1.25;
   letter-spacing: -0.025em;
@@ -85,11 +85,11 @@ function openCategory(id: string) {
 
 .category-capsule-all {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 9999px;
-  border: 1px solid var(--commerce-line);
-  background: var(--commerce-canvas);
+  border: 1px solid color-mix(in srgb, var(--commerce-line) 95%, transparent);
+  background: var(--commerce-paper);
   color: var(--commerce-ink);
   display: grid;
   place-items: center;
@@ -113,12 +113,18 @@ function openCategory(id: string) {
   outline-offset: 2px;
 }
 
+@media (max-width: 1023px) {
+  .category-capsule {
+    border-radius: 28px;
+  }
+}
+
 @media (max-width: 959px) {
   .category-capsule {
     grid-template-columns: 1fr;
     gap: 12px;
     padding: 14px 16px;
-    border-radius: 22px;
+    border-radius: 24px;
   }
   .category-capsule-lead {
     justify-content: space-between;
@@ -133,16 +139,16 @@ function openCategory(id: string) {
 
 @media (max-width: 767px) {
   .category-capsule {
-    padding: 14px 14px 12px;
-    border-radius: 20px;
+    padding: 13px 14px 12px;
+    border-radius: 22px;
     gap: 10px;
   }
   .category-capsule-title {
-    font-size: 15.5px;
+    font-size: 15px;
   }
   .category-capsule-all {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
 }
 </style>
