@@ -2,12 +2,12 @@
 defineProps<{kicker:string;title:string;description:string}>();
 </script>
 <template>
-  <header class="purchase-heading commerce218-page-heading">
-    <div class="commerce218-heading-copy">
-      <p class="purchase-kicker">{{kicker}}</p>
+  <header class="studio-page-heading">
+    <div class="studio-page-copy">
+      <p class="studio-page-kicker">{{kicker}}</p>
       <h1>{{title}}</h1>
       <p>{{description}}</p>
     </div>
-    <div v-if="$slots.action" class="commerce218-heading-actions"><slot name="action"/></div>
+    <div v-if="$slots.action" class="studio-page-actions"><slot name="action"/></div>
   </header>
 </template>

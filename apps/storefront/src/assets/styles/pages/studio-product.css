@@ -1,0 +1,104 @@
+/* Product detail follows the V14 reference: title, floating artwork, price and
+   actions on a single packaging-colour backdrop. No separate image card. */
+.dop-studio-product {
+  color: var(--shop-ink);
+  background: var(--shop-deck);
+}
+.dop-studio-product .storefront-content,
+.dop-studio-product .purchase-page#pdp-view { background: transparent; }
+
+.dop-studio-product #pdp-view .studio-pdp-hero {
+  display: grid;
+  grid-template: auto 1fr / minmax(0,1.04fr) minmax(0,1fr);
+  row-gap: 14px; column-gap: clamp(22px, 5vw, 82px);
+  padding: clamp(16px,3vw,50px) 0;
+  border: 0; border-radius: 0; box-shadow: none; background: transparent;
+  align-items: start; color: var(--shop-ink);
+}
+.dop-studio-product .studio-pdp-title {
+  grid-column: 2; align-self: end;
+  margin: 0; color: var(--shop-ink); text-wrap: balance; overflow-wrap: anywhere;
+  font: 850 clamp(2.4rem,5vw,5.5rem)/1 var(--shop-font);
+  letter-spacing: -.065em;
+}
+.dop-studio-product #pdp-view .pdp211-gallery {
+  grid-area: 1 / 1 / 3 / 2; align-self: center;
+  border: 0; box-shadow: none; background: transparent;
+}
+.dop-studio-product #pdp-view .pdp25-stage:not(.commerce27-placeholder) {
+  position: relative; isolation: isolate; overflow: visible;
+  background: transparent; border: 0; box-shadow: none;
+  min-height: 0; height: clamp(270px,52svh,550px);
+}
+.dop-studio-product #pdp-view .pdp25-stage img {
+  mix-blend-mode: normal; background: transparent; object-fit: contain; width: 100%; height: 100%;
+  filter: drop-shadow(0 15px 20px color-mix(in srgb,var(--commerce-ink) 52%,transparent));
+}
+.dop-studio-product #pdp-view .pdp25-stage .commerce223-combo-art { height: min(100%,430px); }
+.dop-studio-product #pdp-view .pdp25-stage::after {
+  content: ''; pointer-events: none; z-index: -1; position: absolute; inset: auto 15% 3%;
+  height: 10%; background: radial-gradient(ellipse, color-mix(in srgb,var(--commerce-ink) 65%,transparent), transparent 70%);
+}
+.dop-studio-product #pdp-view .pdp25-info {
+  grid-column: 2; min-width: 0;
+  padding: 0; margin: 0; border: 0; border-radius: 0;
+  box-shadow: none; background: transparent; color: var(--shop-ink);
+}
+.dop-studio-product #pdp-view :is(.purchase-breadcrumb, .commerce234-browse-return, .pdp25-desc, .pdp211-photo-caption, .pdp25-quantity-row small, .pdp25-prices del, .pdp25-meta, .pdp211-buy-note) { color: var(--shop-muted); }
+.dop-studio-product #pdp-view .studio-pdp-hero :is(.purchase-text-link, .pdp25-subtotal, .pdp211-price-label, .pdp25-prices strong) { color: var(--shop-ink); }
+.dop-studio-product #pdp-view .pdp211-price-panel {
+  background: transparent; border: 0; box-shadow: none; padding: 0; margin: 8px 0;
+}
+.dop-studio-product #pdp-view .pdp25-prices strong {
+  font-size: clamp(1.7rem, 3vw, 3rem); line-height: 1.12; letter-spacing: -.04em;
+}
+.dop-studio-product #pdp-view .pdp25-saving { color: var(--shop-ink); }
+.dop-studio-product #pdp-view :is(.pdp211-quick-facts, .pdp25-benefits) { border-color: var(--shop-line); }
+.dop-studio-product #pdp-view .pdp211-quick-facts span { background: var(--shop-wash); color: var(--shop-ink); border-color: var(--shop-line); }
+.dop-studio-product #pdp-view .pdp25-benefits > div {
+  color: var(--shop-ink); border-color: var(--shop-line); background: transparent;
+}
+.dop-studio-product #pdp-view .pdp25-benefits :is(strong, small, svg) { color: var(--shop-muted); }
+.dop-studio-product #pdp-view .pdp25-subtotal { border-color: var(--shop-line); background: transparent; }
+.dop-studio-product #pdp-view .studio-pdp-hero .purchase-btn { border-radius: 999px; }
+
+@media (min-width: 768px) {
+  .dop-studio-product #pdp-view .studio-pdp-hero .purchase-btn-outline:not(:disabled):not(.commerce233-confirmed),
+  .dop-studio-product #pdp-view .studio-pdp-hero .pdp25-favorite:not(:disabled):not([aria-pressed="true"]) {
+    color: var(--shop-ink); background: transparent; border-color: var(--shop-line);
+  }
+  .dop-studio-product #pdp-view .studio-pdp-hero .purchase-btn-outline:not(:disabled):not(.commerce233-confirmed):hover { background: var(--shop-wash); }
+}
+@media (max-width: 767px) {
+  .dop-studio-product #pdp-view .studio-pdp-hero {
+    display: grid; grid-template: auto auto auto / minmax(0,1fr);
+    gap: 10px; padding-block: 8px 20px;
+  }
+  .dop-studio-product #pdp-view .studio-pdp-title {
+    grid-area: 1 / 1; text-align: center; font-size: clamp(1.55rem, 7vw, 2.8rem);
+  }
+  .dop-studio-product #pdp-view .pdp211-gallery { grid-area: 2 / 1; min-width: 0; }
+  .dop-studio-product #pdp-view .pdp25-info { grid-area: 3 / 1; }
+  .dop-studio-product #pdp-view .pdp25-stage:not(.commerce27-placeholder) { height: clamp(160px,35svh,292px); }
+  .dop-studio-product #pdp-view .pdp25-meta { justify-content: center; }
+  .dop-studio-product #pdp-view .pdp211-price-panel { text-align: center; }
+  .dop-studio-product #pdp-view .pdp25-prices { justify-content: center; }
+}
+
+.dop-studio-product #pdp-view .purchase-breadcrumb :is(a,span,svg) { color: var(--shop-muted); }
+.dop-studio-product #pdp-view .purchase-breadcrumb a:hover { color: var(--shop-ink); }
+.dop-studio-product #pdp-view .pdp25-subtotal strong { color: var(--shop-ink); }
+.dop-studio-product #pdp-view .pdp25-quantity-row .purchase-quantity {
+  color: var(--commerce-ink);
+  background: var(--commerce-paper);
+}
+.dop-studio-product #pdp-view .pdp25-quantity-row .purchase-quantity :is(button:not(:disabled),output) { color: var(--commerce-ink); }
+.dop-studio-product #pdp-view .pdp25-quantity-row .purchase-quantity button:disabled { color: var(--commerce-disabled-ink); }
+.dop-studio-product #pdp-view :is(.purchase-breadcrumb, .studio-pdp-hero) :is(a,button):focus-visible { outline-color: var(--shop-ink); }
+.dop-studio-product #pdp-view .studio-pdp-hero .pdp25-quantity-row button:focus-visible { outline-color: var(--commerce-focus); }
+@media (max-width: 767px) {
+  .dop-studio-product #pdp-view .studio-pdp-hero { width: 100%; margin-inline: 0; }
+  .dop-studio-product #pdp-view .studio-pdp-hero .pdp211-gallery { padding: 0 16px 8px; }
+  .dop-studio-product #pdp-view .studio-pdp-hero .pdp211-price-panel { display: block; }
+  .dop-studio-product #pdp-view .studio-pdp-hero .pdp25-quantity-row { justify-content: center; flex-wrap: wrap; gap: 5px 10px; }
+}

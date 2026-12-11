@@ -11,7 +11,7 @@ defineProps<{
 </script>
 
 <template>
-  <div class="purchase-panel purchase-page-header">
+  <div class="studio-page-head">
     <PurchaseSteps v-if="step" :current="step" />
     <CommercePageHeading
       :kicker="kicker"

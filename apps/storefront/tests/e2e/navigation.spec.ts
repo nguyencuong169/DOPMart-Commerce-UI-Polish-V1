@@ -5,7 +5,7 @@ test('the landing page and gallery are separate routes on the same Studio chrome
   const landing = page.locator('.dop-landing');
   await expect(landing.getByRole('heading', { level: 1 })).toHaveText(/Giờ nghỉ\s*có DOP/);
   await expect(page.locator('.dop-shop-header')).toHaveCount(1);
-  await expect(page.locator('.commerce-header, .top-strip, #dop-shop-products')).toHaveCount(0);
+  await expect(page.locator('.top-strip, #dop-shop-products')).toHaveCount(0);
   await expect(page.locator('.dop-shop')).toHaveAttribute('data-studio-page', 'home');
   await expect(landing.getByText('08:30–17:30 · Thứ Hai–Thứ Sáu')).toBeVisible();
   await expect(landing.getByText('Mục tiêu 2 phút sau xác nhận, với món có sẵn.')).toBeVisible();
@@ -18,9 +18,9 @@ test('the landing page and gallery are separate routes on the same Studio chrome
 
 test('studio search and old filtered root links open /products', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Tìm sản phẩm', exact: true }).click();
-  await page.getByRole('searchbox', { name: 'Tên sản phẩm' }).fill('Red Bull');
-  await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click();
+  await page.getByRole('button', { name: 'Mở tìm kiếm sản phẩm', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Tìm sản phẩm' }).fill('Red Bull');
+  await page.getByRole('searchbox', { name: 'Tìm sản phẩm' }).press('Enter');
   await expect(page).toHaveURL(/\/products\?q=Red\+Bull$/);
   await page.goto('/?category=drinks&maxPrice=20000&sort=price-asc');
   await page.waitForURL(url => url.pathname === '/products');

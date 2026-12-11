@@ -1,6 +1,6 @@
 /* Studio surfaces use the same palette on editorial and transactional routes.
    The commerce action, feedback and disabled roles keep their existing tokens. */
-:is(.dop-shop, .dop-studio-interior) {
+.dop-studio-shell {
   --shop-ink: var(--text-inverse);
   --shop-muted: color-mix(in srgb, var(--shop-ink) 82%, transparent);
   --shop-line: color-mix(in srgb, var(--shop-ink) 28%, transparent);
@@ -10,4 +10,18 @@
   --shop-gutter: clamp(16px, 4.2vw, 65px);
   --shop-font: 'Be Vietnam Pro', Inter, system-ui, sans-serif;
   --shop-deck: radial-gradient(ellipse at 85% 20%, var(--shop-glow), var(--shop-base) 78%);
+}
+
+/* Palette derived from the packshot, using existing Tailwind palette tokens. */
+@source inline("bg-{blue,sky,teal,green,amber,orange,rose,violet,slate}-{950,800}");
+.dop-studio-product[data-product-tone="sky"] { --shop-base: var(--color-sky-950); --shop-glow: var(--color-sky-800); }
+.dop-studio-product[data-product-tone="teal"] { --shop-base: var(--color-teal-950); --shop-glow: var(--color-teal-800); }
+.dop-studio-product[data-product-tone="green"] { --shop-base: var(--color-green-950); --shop-glow: var(--color-green-800); }
+.dop-studio-product[data-product-tone="amber"] { --shop-base: var(--color-amber-950); --shop-glow: var(--color-amber-800); }
+.dop-studio-product[data-product-tone="orange"] { --shop-base: var(--color-orange-950); --shop-glow: var(--color-orange-800); }
+.dop-studio-product[data-product-tone="rose"] { --shop-base: var(--color-rose-950); --shop-glow: var(--color-rose-800); }
+.dop-studio-product[data-product-tone="violet"] { --shop-base: var(--color-violet-950); --shop-glow: var(--color-violet-800); }
+.dop-studio-product[data-product-tone="slate"] { --shop-base: var(--color-slate-950); --shop-glow: var(--color-slate-800); }
+@media (max-width: 767px) {
+  .dop-studio-shell { --shop-gutter: clamp(12px,3.8vw,20px); }
 }

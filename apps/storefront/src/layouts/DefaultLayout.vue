@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import TopStrip from "../components/TopStrip.vue"
 import SiteHeader from "../components/SiteHeader.vue"
-import ShopStudioChrome from "../components/home/ShopStudioChrome.vue"
 import DrawerBackdrop from "../components/DrawerBackdrop.vue"
 import MobileDrawer from "../components/MobileDrawer.vue"
 import SiteFooter from "../components/SiteFooter.vue"
@@ -13,12 +11,16 @@ import CollectionModal from "../components/CollectionModal.vue"
 import AccountModal from "../components/AccountModal.vue"
 import Toast from "../components/Toast.vue"
 import { RouterView, useRoute } from "vue-router";
-import { computed, onMounted, onUnmounted, ref, watch, nextTick } from "vue";
+import { computed, provide, onMounted, onUnmounted, ref, watch, nextTick } from "vue";
 import { drawerOpen } from "../stores/mobileUi";
 import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewport";
+import { productToneKey, type ProductTone } from "../utils/productTone";
 const route=useRoute();
 const isHome=computed(()=>route.name==='storefront');
 const isStudio=computed(()=>isHome.value||route.name==='catalog');
+const productTone=ref<ProductTone>('blue');
+provide(productToneKey,productTone);
+const theme=computed(()=>route.name==='pdp'?productTone.value:'blue');
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);
 const keyboardOpen=ref(false);
@@ -41,7 +43,7 @@ function measureViewport(){
   keyboardOpen.value=mobileKeyboardVisible({width,layoutHeight:window.innerHeight,visibleHeight,baselineHeight,editing,scale});
   if(!editing&&Math.abs(scale-1)<.05&&visibleHeight>=baselineHeight-100)baselineHeight=window.innerHeight;
   const search=layout.value?.querySelector<HTMLElement>('.commerce-search');
-  if(search&&width<960){
+  if(search&&width<=900){
     const visibleBottom=(viewport?.offsetTop??0)+visibleHeight;
     const space=searchDropdownSpace(visibleBottom,search.getBoundingClientRect().bottom)+'px';
     if(layout.value?.style.getPropertyValue('--commerce-search-space')!==space)
@@ -143,17 +145,15 @@ onUnmounted(()=>{
 watch(()=>route.name,scheduleBottomControls,{flush:'post'});
 </script>
 <template>
-<div ref="layout" :class="isStudio ? 'dop-shop-shell' : 'storefront-layout dop-studio-interior'" :data-header-mode="isStudio ? undefined : 'standard'" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
-<TopStrip v-if="!isStudio" :inert="drawerOpen" />
-<SiteHeader v-if="!isStudio" :inert="drawerOpen" />
-<DrawerBackdrop v-if="!isStudio" />
-<MobileDrawer v-if="!isStudio" />
-<div ref="content" :class="isStudio ? 'dop-shop-content' : 'storefront-content'" :inert="!isStudio && drawerOpen">
-  <ShopStudioChrome v-if="isStudio" :home="isHome"><RouterView /></ShopStudioChrome>
-  <RouterView v-else />
+<div ref="layout" class="storefront-layout dop-studio-shell" :class="{ 'dop-shop': isStudio, 'dop-studio-interior': !isStudio, 'dop-studio-product': route.name === 'pdp' }" :data-studio-page="isStudio ? (isHome ? 'home' : 'catalog') : undefined" :data-product-tone="theme" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
+<SiteHeader :inert="drawerOpen" />
+<DrawerBackdrop />
+<MobileDrawer />
+<div ref="content" class="storefront-content" :inert="drawerOpen">
+  <RouterView />
 </div>
 <SiteFooter v-if="!isStudio" :inert="drawerOpen" />
-<MobileBnav v-if="!isStudio" :inert="drawerOpen" />
+<MobileBnav :inert="drawerOpen" />
 <DetailModal :inert="drawerOpen" />
 <CartModal :inert="drawerOpen" />
 <WishlistModal :inert="drawerOpen" />

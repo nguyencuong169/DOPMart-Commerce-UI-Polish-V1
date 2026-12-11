@@ -2418,25 +2418,6 @@
   overflow-wrap: anywhere;
 }
 
-.commerce218-page-heading .commerce218-heading-copy {
-  flex: 1 1 260px;
-}
-
-.commerce218-page-heading .commerce218-heading-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-width: 100%;
-}
-
-.commerce218-page-heading h1 {
-  font: 750 var(--commerce-title-size)/1.18 var(--font-heading);
-  letter-spacing: -.035em;
-  color: var(--commerce-ink);
-  margin: 4px 0 7px;
-}
-
 .customer26 .purchase-panel,
 .customer26-sidebar,
 .commerce27-state {
@@ -2470,15 +2451,6 @@
 
 .commerce218-summary-savings.commerce218-summary-value {
   font-weight: 750;
-}
-
-@media (max-width: 767px) {
-  .commerce218-page-heading .commerce218-heading-copy {
-    flex: 1 1 100%;
-  }
-  .commerce218-page-heading .commerce218-heading-actions {
-    flex: 0 1 auto;
-  }
 }
 
 .commerce219-basket {
@@ -3557,31 +3529,10 @@
     box-shadow: 0 2px 14px color-mix(in srgb, var(--commerce-ink) 5%, transparent);
     padding: 16px;
   }
-  :is(#cart-view, #checkout-view, #orders-view, #account-view) .purchase-panel.purchase-page-header,
-  .purchase-page .purchase-panel.purchase-page-header {
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    padding: 4px 2px 6px;
-    margin-bottom: 2px;
-  }
-  .purchase-page .purchase-page-header .purchase-steps,
-  .purchase-page .purchase-page-header .purchase-kicker,
-  .purchase-page .purchase-page-header .commerce218-heading-copy p,
   .purchase-page .purchase-header .purchase-kicker,
-  .purchase-page .purchase-header .purchase-steps,
-  #cart-view .purchase-page-header .commerce218-heading-actions {
+  .purchase-page .purchase-header .purchase-steps {
     display: none;
   }
-  .purchase-page .purchase-page-header .purchase-heading {
-    padding-top: 0;
-    border-top: 0;
-    gap: 4px;
-    align-items: center;
-    flex-wrap: nowrap;
-  }
-  .purchase-page .purchase-page-header h1,
   .purchase-page .purchase-header h1 {
     font-size: 20px;
     font-weight: 800;

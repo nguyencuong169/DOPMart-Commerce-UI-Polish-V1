@@ -11,7 +11,7 @@
 @import "./overrides/commerce-v235.css";
 
 /* 3. Layouts */
-@import "./layouts/header.css";
+@import "./layouts/studio-header.css";
 @import "./layouts/footer-navigation.css";
 
 /* 4. Shared Components */
@@ -29,4 +29,6 @@
 
 /* Studio identity shared by the gallery and functional Storefront pages. */
 @import "./tokens/studio.css";
+@import "../../components/home/shopfront.css";
 @import "./pages/studio-interior.css";
+@import "./pages/studio-product.css";

@@ -2,10 +2,10 @@
 import StudioWordmark from "./common/StudioWordmark.vue";
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { LayoutGrid, Boxes, Tag, Heart, Package, Info, X, ChevronRight } from '@lucide/vue';
+import { LayoutGrid, Boxes, Tag, Heart, Package, Info, X, ChevronRight, ShoppingCart, UserRound, Gift } from '@lucide/vue';
 import { actions } from '../runtime/storefront';
 import { drawerOpen, setDrawerOpen } from '../stores/mobileUi';
-import { wishlistCount } from '../stores/commerce';
+import { cartCount, wishlistCount } from '../stores/commerce';
 import { categories, loadCategories } from '../stores/catalog';
 
 const route = useRoute();
@@ -37,6 +37,10 @@ const categoryLinks = computed(() => {
 });
 
 const utilityLinks = [
+  { to: '/deals', label: 'Ưu đãi', icon: Gift, badge: () => 0, active: () => route.name === 'deals' },
+  { to: '/cart', label: 'Giỏ hàng', icon: ShoppingCart, badge: () => cartCount.value, active: () => route.name === 'cart' },
+  { to: '/cart#cart-group-order', label: 'Đặt nhóm', icon: Boxes, badge: () => 0, active: () => route.name === 'group-order' },
+  { to: '/account', label: 'Tài khoản', icon: UserRound, badge: () => 0, active: () => route.name === 'account' && route.query.tab !== 'wishlist' },
   { to: '/account?tab=wishlist', label: 'Sản phẩm yêu thích', icon: Heart, badge: () => wishlistCount.value, active: () => route.name === 'account' && route.query.tab === 'wishlist' },
   { to: '/orders', label: 'Đơn hàng của tôi', icon: Package, badge: () => 0, active: () => route.name === 'orders' },
 ];
@@ -61,7 +65,7 @@ watch(drawerOpen, async (open) => {
 
 watch(() => route.fullPath, () => setDrawerOpen(false));
 function syncViewport() { if (desktop?.matches) setDrawerOpen(false); }
-onMounted(() => { desktop = window.matchMedia('(min-width:960px)'); desktop.addEventListener('change', syncViewport); syncViewport(); });
+onMounted(() => { desktop = window.matchMedia('(min-width:901px)'); desktop.addEventListener('change', syncViewport); syncViewport(); });
 onBeforeUnmount(() => { desktop?.removeEventListener('change', syncViewport); setDrawerOpen(false); });
 
 function onKeydown(event: KeyboardEvent) {

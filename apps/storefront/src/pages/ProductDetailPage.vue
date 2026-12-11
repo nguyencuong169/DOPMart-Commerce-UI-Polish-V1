@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import EmptyState from "../components/common/EmptyState.vue";
-import { computed, ref, watch, onBeforeUnmount } from "vue";
+import { computed, inject, ref, watch, onBeforeUnmount } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import {
   ArrowRight,
@@ -36,7 +36,7 @@ import { catalogService } from "../services/catalog";
 import ComboArtwork from "../components/common/ComboArtwork.vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import ProductQuickBrowse from "../components/common/ProductQuickBrowse.vue";
-import { getProductArtwork, NO_PRODUCT_ARTWORK } from "../utils/productArtwork";
+import { getProductArtwork, NO_PRODUCT_ARTWORK, resolveProductImageUrl } from "../utils/productArtwork";
 import { purchasePlan, pairPlan } from "../utils/productPurchase";
 import { stockLimit } from "../utils/guestCart";
 import { discountPercent } from "../utils/discountPercent";
@@ -48,6 +48,7 @@ import { discovery, recordProductView, clearViewed } from "../stores/discovery";
 import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import type { Product } from "../types";
+import { productToneKey, sampleProductTone, type ProductTone } from "../utils/productTone";
 
 const route = useRoute();
 const currentProduct = ref<Product | null>(null);
@@ -116,6 +117,18 @@ const comboLines = computed(() =>
   p.value ? (comboComposition.value.get(p.value.id) ?? []) : [],
 );
 const comboArt = computed(() => comboLines.value.map((line) => line.product));
+const studioTone = inject(productToneKey, ref<ProductTone>('blue'));
+const toneSource = computed(() =>
+  resolveProductImageUrl(p.value?.imagePath || comboArt.value.find(item => item.imagePath)?.imagePath),
+);
+watch(toneSource, async (src, _before, onCleanup) => {
+  const controller = new AbortController();
+  onCleanup(() => controller.abort());
+  studioTone.value = 'blue';
+  const tone = await sampleProductTone(src, controller.signal);
+  if (!controller.signal.aborted) studioTone.value = tone;
+}, { immediate: true });
+onBeforeUnmount(() => { studioTone.value = 'blue'; });
 const hasArtwork = computed(
   () =>
     comboArt.value.some((product) => getProductArtwork(product) !== NO_PRODUCT_ARTWORK) ||
@@ -311,7 +324,8 @@ void loadCombos();
         </div>
       </div>
       <template v-else-if="p">
-        <div class="pdp25-hero">
+        <div class="studio-pdp-hero">
+          <h1 class="studio-pdp-title">{{ p.name }}</h1>
           <div class="pdp211-gallery">
             <div class="pdp25-stage">
               <span v-if="p.isNew" class="pdp25-new">Mới</span>
@@ -388,7 +402,6 @@ void loadCombos();
                 >{{ soldOut ? "Hết hàng" : "Còn hàng" }}</span
               >
             </div>
-            <h1>{{ p.name }}</h1>
             <div class="pdp211-price-panel">
               <span class="pdp211-price-label">Giá bán</span>
               <div class="pdp25-prices">

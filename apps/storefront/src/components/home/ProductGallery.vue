@@ -107,7 +107,7 @@ function endSwipe(event: TouchEvent) {
 <template>
     <main id="dop-shop-products" class="dop-shop-main">
       <div class="dop-shop-heading">
-        <div><p>Bộ sưu tập văn phòng</p><h1>{{ headline }}</h1></div>
+        <div><p>Bộ sưu tập văn phòng</p><h1 tabindex="-1">{{ headline }}</h1></div>
         <button type="button" class="dop-shop-filter-button" aria-label="Bộ lọc" @click="openFilters"><SlidersHorizontal :size="16" aria-hidden="true" /> <span>Bộ lọc</span><b v-if="activeCount">{{ activeCount }}</b></button>
       </div>
       <div class="dop-shop-toolbar" role="group" aria-label="Danh mục sản phẩm">
