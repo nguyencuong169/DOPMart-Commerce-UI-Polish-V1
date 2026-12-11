@@ -68,37 +68,22 @@ function handleJoinByCode() {
 <template>
   <section
     id="group-order-banner"
-    class="section-block group-banner-section"
+    class="section-block group-ribbon-section"
     aria-labelledby="group-banner-heading"
   >
     <div class="container">
-      <div class="group-banner-card">
-        <div class="group-banner-copy">
-          <p class="group-banner-kicker">ĐẶT ĐƠN NHÓM DOP MART</p>
-          <h2 id="group-banner-heading" class="group-banner-title">
-            Rủ cả team chọn món.
-            <span class="group-banner-highlight">Giao chung một đơn.</span>
+      <div class="group-ribbon-card">
+        <div class="group-ribbon-copy">
+          <p class="group-ribbon-brand">DOP Mart · Đặt đơn nhóm văn phòng</p>
+          <h2 id="group-banner-heading" class="group-ribbon-headline">
+            Rủ cả team chọn món —
+            <span class="group-ribbon-accent">Giao chung một đơn</span>
           </h2>
-          <p class="group-banner-desc">
-            Mở phòng đặt nhóm ngay tại đây, gửi link cho đồng nghiệp tự thêm snack hay đồ uống rồi chốt thanh toán một lần.
+          <p class="group-ribbon-sub">
+            Mở phòng gửi link mời đồng nghiệp tự chọn snack &amp; đồ uống, chốt giỏ một lần giao tận bàn.
           </p>
 
-          <ol class="group-banner-steps" aria-label="Quy trình đặt đơn nhóm">
-            <li>
-              <span class="group-step-index">01</span>
-              <span class="group-step-text">Mở phòng theo khung giờ</span>
-            </li>
-            <li>
-              <span class="group-step-index">02</span>
-              <span class="group-step-text">Chia sẻ link mời đồng nghiệp</span>
-            </li>
-            <li>
-              <span class="group-step-index">03</span>
-              <span class="group-step-text">Chốt giỏ và giao tận bàn</span>
-            </li>
-          </ol>
-
-          <div class="group-banner-actions">
+          <div class="group-ribbon-controls">
             <label class="group-duration-field">
               <span class="sr-only">Thời gian mở nhóm</span>
               <select
@@ -115,13 +100,13 @@ function handleJoinByCode() {
 
             <button
               type="button"
-              class="group-banner-cta"
+              class="group-ribbon-cta"
               :disabled="busy"
               @click="handleCreateGroup"
             >
-              <UsersRound :size="18" aria-hidden="true" />
+              <UsersRound :size="17" aria-hidden="true" />
               <span>{{ busy ? 'Đang tạo phòng…' : 'Tạo đơn nhóm ngay' }}</span>
-              <ArrowRight :size="17" aria-hidden="true" />
+              <ArrowRight :size="16" aria-hidden="true" />
             </button>
 
             <button
@@ -155,17 +140,15 @@ function handleJoinByCode() {
           </form>
         </div>
 
-        <div class="group-banner-visual" aria-hidden="true">
-          <div class="group-visual-frame">
-            <img
-              :src="groupOrderArtwork"
-              alt=""
-              width="1200"
-              height="900"
-              loading="lazy"
-              decoding="async"
-            />
-          </div>
+        <div class="group-ribbon-media" aria-hidden="true">
+          <img
+            :src="groupOrderArtwork"
+            alt=""
+            width="1200"
+            height="900"
+            loading="lazy"
+            decoding="async"
+          />
         </div>
       </div>
     </div>
@@ -173,128 +156,121 @@ function handleJoinByCode() {
 </template>
 
 <style scoped>
-.group-banner-card {
+.group-ribbon-card {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
-  align-items: center;
-  gap: clamp(20px, 2.8vw, 44px);
-  padding: clamp(22px, 2.6vw, 34px) clamp(24px, 3vw, 40px);
-  border-radius: 20px;
-  border: 1px solid color-mix(in srgb, var(--commerce-paper) 14%, transparent);
-  background: linear-gradient(
-    122deg,
-    color-mix(in srgb, var(--pantry-green) 64%, var(--gray-700)) 0%,
-    color-mix(in srgb, var(--pantry-green) 88%, var(--gray-700)) 54%,
-    color-mix(in srgb, var(--pantry-green) 72%, var(--gray-700)) 100%
-  );
-  color: var(--commerce-paper);
-  box-shadow: 0 14px 36px color-mix(in srgb, var(--gray-700) 18%, transparent);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+  align-items: stretch;
+  min-height: 212px;
+  border-radius: 30px;
   overflow: hidden;
   isolation: isolate;
+  background: linear-gradient(
+    112deg,
+    var(--commerce-action-hover) 0%,
+    var(--commerce-action) 48%,
+    color-mix(in srgb, var(--commerce-action-hover) 62%, var(--gray-700)) 100%
+  );
+  color: var(--commerce-paper);
+  box-shadow: 0 16px 38px color-mix(in srgb, var(--commerce-action-hover) 20%, transparent);
 }
 
-.group-banner-card::before {
+/* Vibrant diagonal ribbon accents echoing Image 1 bottom banner in DOP Mart crimson + gold */
+.group-ribbon-card::before {
   content: "";
   position: absolute;
-  inset: -35% -12% auto auto;
-  width: 58%;
-  aspect-ratio: 1;
-  border-radius: 9999px;
-  background: radial-gradient(
-    circle at center,
-    color-mix(in srgb, var(--commerce-promo-gold) 16%, transparent) 0%,
-    transparent 68%
+  left: -34px;
+  bottom: -68px;
+  width: 240px;
+  height: 180px;
+  border-radius: 40px;
+  transform: rotate(-18deg);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--commerce-action) 82%);
+  opacity: 0.28;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.group-ribbon-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    96deg,
+    var(--commerce-action-hover) 0%,
+    var(--commerce-action) 46%,
+    var(--commerce-action) 57%,
+    color-mix(in srgb, var(--commerce-action) 58%, transparent) 66%,
+    transparent 82%
   );
   pointer-events: none;
-  z-index: -1;
+  z-index: 1;
 }
 
-.group-banner-copy {
+.group-ribbon-copy {
+  position: relative;
+  z-index: 2;
   min-width: 0;
+  padding: clamp(24px, 2.8vw, 34px) clamp(24px, 3vw, 40px);
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: flex-start;
-  gap: 14px;
+  gap: 10px;
 }
 
-.group-banner-kicker {
+.group-ribbon-brand {
   margin: 0;
   font-size: 11px;
   font-weight: 800;
-  line-height: 1.4;
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--commerce-promo-gold);
 }
 
-.group-banner-title {
+.group-ribbon-headline {
+  position: relative;
   margin: 0;
+  padding-bottom: 8px;
   font-family: var(--font-heading);
-  font-size: clamp(24px, 2.5vw, 36px);
-  font-weight: 800;
+  font-size: clamp(22px, 2.35vw, 34px);
+  font-weight: 850;
+  font-style: normal;
   line-height: 1.15;
   letter-spacing: -0.03em;
   color: var(--commerce-paper);
   text-wrap: balance;
 }
 
-.group-banner-highlight {
-  display: block;
-  margin-top: 4px;
+.group-ribbon-headline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: clamp(110px, 22%, 180px);
+  height: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--commerce-promo-gold) 70%, transparent 100%);
+}
+
+.group-ribbon-accent {
   color: var(--commerce-promo-gold);
 }
 
-.group-banner-desc {
+.group-ribbon-sub {
   margin: 0;
-  max-width: 50ch;
-  font-size: 14.5px;
-  line-height: 1.6;
-  color: color-mix(in srgb, var(--commerce-paper) 88%, var(--commerce-promo-warm));
-  text-wrap: pretty;
+  max-width: 54ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--commerce-paper) 92%, var(--commerce-promo-warm));
 }
 
-.group-banner-steps {
-  width: 100%;
-  margin: 4px 0 2px;
-  padding: 14px 0 0;
-  border-top: 1px solid color-mix(in srgb, var(--commerce-paper) 16%, transparent);
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 18px;
-}
-
-.group-banner-steps li {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.group-step-index {
-  font-family: var(--font-heading);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  font-variant-numeric: tabular-nums;
-  color: var(--commerce-promo-gold);
-}
-
-.group-step-text {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.38;
-  color: var(--commerce-paper);
-}
-
-.group-banner-actions {
+.group-ribbon-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 12px;
-  margin-top: 4px;
-  width: 100%;
+  gap: 10px;
+  margin-top: 6px;
 }
 
 .group-duration-field {
@@ -304,10 +280,10 @@ function handleJoinByCode() {
 
 .group-duration-select {
   min-height: 44px;
-  padding: 0 14px;
-  border-radius: var(--commerce-btn-radius, 10px);
-  border: 1px solid color-mix(in srgb, var(--commerce-paper) 28%, transparent);
-  background: color-mix(in srgb, var(--gray-700) 40%, transparent);
+  padding: 0 32px 0 16px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--commerce-paper) 34%, transparent);
+  background: color-mix(in srgb, var(--gray-700) 26%, transparent);
   color: var(--commerce-paper);
   font: 650 13.5px/1 var(--font-body);
   cursor: pointer;
@@ -315,8 +291,8 @@ function handleJoinByCode() {
 }
 
 .group-duration-select:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--commerce-paper) 52%, transparent);
-  background: color-mix(in srgb, var(--gray-700) 56%, transparent);
+  border-color: color-mix(in srgb, var(--commerce-paper) 60%, transparent);
+  background: color-mix(in srgb, var(--gray-700) 40%, transparent);
 }
 
 .group-duration-select option {
@@ -324,42 +300,42 @@ function handleJoinByCode() {
   color: var(--commerce-paper);
 }
 
-.group-banner-cta {
+.group-ribbon-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 44px;
-  padding: 0 20px;
+  padding: 0 22px;
   border: 0;
-  border-radius: var(--commerce-btn-radius, 10px);
+  border-radius: 9999px;
   background: var(--commerce-paper);
   color: var(--commerce-action-hover);
   font: 750 14px/1 var(--font-body);
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--gray-700) 24%, transparent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--gray-700) 22%, transparent);
   transition:
     background-color 160ms var(--ease-out),
     color 160ms var(--ease-out),
     transform 160ms var(--ease-out);
 }
 
-.group-banner-cta svg {
+.group-ribbon-cta svg {
   flex: none;
 }
 
-.group-banner-cta:hover:not(:disabled) {
+.group-ribbon-cta:hover:not(:disabled) {
   background: var(--commerce-promo-gold);
   color: var(--gray-700);
   transform: translateY(-1px);
 }
 
-.group-banner-cta:active:not(:disabled) {
+.group-ribbon-cta:active:not(:disabled) {
   transform: scale(0.985);
 }
 
-.group-banner-cta:disabled {
+.group-ribbon-cta:disabled {
   opacity: 0.72;
   cursor: wait;
 }
@@ -369,7 +345,7 @@ function handleJoinByCode() {
   padding: 0 10px;
   border: 0;
   background: transparent;
-  color: color-mix(in srgb, var(--commerce-paper) 92%, var(--commerce-promo-gold));
+  color: var(--commerce-paper);
   font: 650 13.5px/1 var(--font-body);
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -388,14 +364,15 @@ function handleJoinByCode() {
   gap: 8px;
   width: 100%;
   max-width: 390px;
+  margin-top: 2px;
 }
 
 .group-invite-input {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 44px;
-  padding: 0 14px;
-  border-radius: var(--commerce-btn-radius, 10px);
+  padding: 0 16px;
+  border-radius: 9999px;
   border: 1px solid color-mix(in srgb, var(--commerce-paper) 34%, transparent);
   background: var(--commerce-paper);
   color: var(--commerce-ink);
@@ -409,9 +386,9 @@ function handleJoinByCode() {
 .group-invite-submit {
   flex: 0 0 auto;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 18px;
   border: 0;
-  border-radius: var(--commerce-btn-radius, 10px);
+  border-radius: 9999px;
   background: var(--commerce-promo-gold);
   color: var(--gray-700);
   font: 750 13.5px/1 var(--font-body);
@@ -424,135 +401,98 @@ function handleJoinByCode() {
   filter: brightness(0.96);
 }
 
-.group-banner-card :is(button, select, input):focus-visible {
+.group-ribbon-card :is(button, select, input):focus-visible {
   outline: 2px solid var(--commerce-promo-gold);
   outline-offset: 2px;
 }
 
-.group-banner-visual {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.group-visual-frame {
+.group-ribbon-media {
   position: relative;
-  width: 100%;
-  max-height: 360px;
-  aspect-ratio: 4 / 3;
-  border-radius: 16px;
+  z-index: 0;
+  min-height: 212px;
+  margin-left: -34%;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--commerce-paper) 16%, transparent);
-  box-shadow: 0 14px 32px color-mix(in srgb, var(--gray-700) 28%, transparent);
-  background: color-mix(in srgb, var(--pantry-green) 80%, var(--gray-700));
 }
 
-.group-visual-frame::after {
-  content: "";
+.group-ribbon-media img {
   position: absolute;
   inset: 0;
-  background: radial-gradient(
-    ellipse at center,
-    transparent 58%,
-    color-mix(in srgb, var(--pantry-green) 36%, var(--gray-700)) 100%
-  );
-  pointer-events: none;
-}
-
-.group-visual-frame img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center 54%;
-  transition: transform 280ms var(--ease-out);
+  transition: transform 320ms var(--ease-out);
 }
 
 @media (hover: hover) {
-  .group-banner-card:hover .group-visual-frame img {
-    transform: scale(1.03);
+  .group-ribbon-card:hover .group-ribbon-media img {
+    transform: scale(1.035);
   }
 }
 
-@media (max-width: 991px) {
-  .group-banner-card {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
-    gap: 20px;
-    padding: 24px;
+@media (max-width: 959px) {
+  .group-ribbon-card {
+    grid-template-columns: 1fr;
+    border-radius: 24px;
   }
-  .group-banner-steps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px 12px;
+  .group-ribbon-card::after {
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      color-mix(in srgb, var(--commerce-action-hover) 58%, transparent) 38%,
+      var(--commerce-action-hover) 52%,
+      var(--commerce-action) 100%
+    );
+  }
+  .group-ribbon-media {
+    order: -1;
+    margin-left: 0;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
+  .group-ribbon-media img {
+    position: static;
+  }
+  .group-ribbon-copy {
+    padding: 18px 18px 22px;
   }
 }
 
 @media (max-width: 767px) {
-  .group-banner-card {
-    grid-template-columns: 1fr;
-    gap: 16px;
-    padding: 16px;
-    border-radius: 18px;
+  .group-ribbon-card {
+    border-radius: 20px;
   }
-  .group-banner-visual {
-    order: -1;
-  }
-  .group-visual-frame {
-    aspect-ratio: 16 / 9;
-    border-radius: 14px;
-  }
-  .group-banner-copy {
-    gap: 10px;
-  }
-  .group-banner-kicker {
-    font-size: 10px;
-  }
-  .group-banner-title {
-    font-size: 22px;
-    line-height: 1.18;
-  }
-  .group-banner-highlight {
-    display: inline;
-    margin-top: 0;
-  }
-  .group-banner-desc {
-    font-size: 13.5px;
-    line-height: 1.5;
-  }
-  .group-banner-steps {
-    grid-template-columns: 1fr;
+  .group-ribbon-copy {
+    padding: 16px 16px 20px;
     gap: 8px;
-    padding-top: 10px;
-    margin-top: 2px;
   }
-  .group-banner-steps li {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 10px;
+  .group-ribbon-headline {
+    font-size: 21px;
   }
-  .group-banner-actions {
+  .group-ribbon-sub {
+    font-size: 13px;
+  }
+  .group-ribbon-controls {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 8px;
-    margin-top: 4px;
+    width: 100%;
   }
   .group-duration-select {
-    min-height: 44px;
-    padding: 0 8px;
+    padding: 0 10px;
     font-size: 13px;
   }
-  .group-banner-cta {
+  .group-ribbon-cta {
     width: 100%;
-    min-height: 44px;
-    padding: 0 12px;
+    padding: 0 14px;
     gap: 6px;
     font-size: 13px;
-    border-radius: 10px;
   }
   .group-invite-toggle {
     grid-column: 1 / -1;
     justify-self: start;
-    min-height: 40px;
+    min-height: 38px;
     padding-inline: 2px;
     font-size: 13px;
   }
@@ -562,8 +502,8 @@ function handleJoinByCode() {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .group-visual-frame img,
-  .group-banner-cta {
+  .group-ribbon-media img,
+  .group-ribbon-cta {
     transition: none;
     transform: none;
   }

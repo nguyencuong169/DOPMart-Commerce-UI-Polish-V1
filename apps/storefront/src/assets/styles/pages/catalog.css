@@ -1278,17 +1278,17 @@
 #catalog-view .catalog29-basket,
 #catalog-view .catalog-results-surface.purchase-panel {
   background: var(--commerce-paper);
-  border: 1px solid var(--commerce-line);
-  border-radius: var(--commerce-panel-radius);
-  box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--commerce-line) 88%, transparent);
+  border-radius: 18px;
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--commerce-ink) 4%, transparent);
 }
 
 #catalog-view .catalog-toolbar-surface {
-  padding: clamp(14px, 1.8vw, 22px);
+  padding: clamp(16px, 1.8vw, 22px);
 }
 
 #catalog-view .catalog-results-surface.purchase-panel {
-  padding: clamp(14px, 1.8vw, 22px);
+  padding: clamp(16px, 1.8vw, 22px);
 }
 
 #catalog-view .catalog213-results {
@@ -1590,7 +1590,7 @@
 #catalog-view .catalog-sidebar :is(.catalog-mchip, .catalog-cat-btn) {
   border-radius: 10px;
   border: 1px solid transparent;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
 #catalog-view .catalog-sidebar :is(.catalog-mchip, .catalog-cat-btn):hover {
@@ -1601,9 +1601,9 @@
 #catalog-view .catalog-sidebar :is(.catalog-mchip, .catalog-cat-btn).active {
   background: var(--commerce-action-soft);
   color: var(--commerce-action);
-  border-color: color-mix(in srgb, var(--commerce-action) 24%, var(--commerce-line));
+  border-color: transparent;
   font-weight: 750;
-  box-shadow: inset 3px 0 0 var(--commerce-action);
+  box-shadow: none;
 }
 
 #catalog-view .catalog-sidebar .catalog-mchip .catalog-count {
@@ -1630,6 +1630,12 @@
   .catalog-sheet-header {
     display: none;
   }
+  #catalog-view .catalog-toolbar-surface .catalog-extra-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+  }
   #catalog-view .catalog-extra-filters .catalog-sort-wrap {
     order: 10;
   }
@@ -1647,27 +1653,36 @@
     border: 0;
   }
   #catalog-view .catalog-extra-filters .catalog-sheet-reset {
-    height: 38px;
-    min-height: 38px;
-    padding: 0 12px;
-    border-radius: 9px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 650;
     white-space: nowrap;
   }
   #catalog-view .catalog-toolbar-surface :is(.catalog-extra-filters label:not(.catalog-mobile-quick), .catalog-sort-wrap) {
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 700;
     color: var(--commerce-muted);
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
+    gap: 6px;
   }
   #catalog-view .catalog-toolbar-surface select {
-    height: 38px;
-    border-radius: 9px;
+    height: 40px;
+    min-width: 136px;
+    padding: 0 32px 0 12px;
+    border-radius: 10px;
     font-size: 13px;
-    font-weight: 600;
-    background-color: var(--commerce-neutral);
-    border-color: var(--commerce-line);
+    font-weight: 650;
+    color: var(--commerce-ink);
+    background-color: color-mix(in srgb, var(--commerce-neutral) 55%, var(--commerce-paper));
+    border: 1px solid color-mix(in srgb, var(--commerce-line) 92%, var(--commerce-ink));
+    transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+  }
+  #catalog-view .catalog-toolbar-surface select:hover {
+    background-color: var(--commerce-paper);
+    border-color: color-mix(in srgb, var(--commerce-action) 55%, var(--commerce-line));
   }
 }
 

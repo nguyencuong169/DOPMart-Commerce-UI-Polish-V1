@@ -158,7 +158,7 @@ async function navigateSuggestions(event:KeyboardEvent){
 .commerce-account-trigger.is-signed-in{color:var(--commerce-action)}
 .commerce-account-trigger.is-signed-in .commerce-account-icon{color:var(--commerce-action)}
 .commerce-account-trigger:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
-@media(min-width:960px) and (max-width:1199px){
+@media(min-width:768px) and (max-width:1199px){
   .site-header .header-actions #hdr-account-btn.commerce-account-trigger{width:40px;padding:0}
   .commerce-account-label{display:none}
 }

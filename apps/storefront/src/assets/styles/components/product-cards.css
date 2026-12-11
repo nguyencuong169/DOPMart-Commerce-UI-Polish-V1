@@ -1523,6 +1523,13 @@
   align-items: stretch;
 }
 
+@media (max-width: 1023px) {
+  #catalog-view .catalog213-results > .product-grid {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 12px;
+  }
+}
+
 @media (max-width: 767px) {
   #catalog-view .catalog213-results > .product-grid {
     grid-template-columns: repeat(2,minmax(0,1fr));
@@ -1654,11 +1661,11 @@
 
 .commerce-product-card .product-media,
 .commerce-product-card.commerce-combo-card .product-media {
-  background: var(--commerce-neutral);
+  background: var(--commerce-paper);
 }
 
 .commerce-product-card .product-media img {
-  mix-blend-mode: normal;
+  mix-blend-mode: multiply;
   opacity: 1;
   filter: none;
 }
@@ -2052,7 +2059,7 @@
     max-height: min(420px, 60dvh);
     border-radius: 12px;
   }
-  #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, #featured-shelf, #combo-shelf, #new-shelf, .commerce28-home-recent, .commerce213-about-wrap) {
+  #storefront-view.commerce-home > :is(#categories-bar, #featured-showcase, #new-showcase, #promo-banners, #group-order-banner, #featured-shelf, #combo-shelf, #new-shelf, .commerce28-home-recent, .commerce213-about-wrap) {
     padding-inline: var(--commerce-page-gutter);
     padding-block: 10px;
   }
@@ -2302,11 +2309,29 @@
     pointer-events: auto;
   }
   .commerce-product-card .badge {
-    padding: 2px 7px;
-    border-radius: 6px;
-    font-size: 11.5px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    border: 0;
+    font-size: 11px;
     font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
     line-height: 1.3;
+  }
+  .commerce-product-card .badge.badge-hot {
+    color: var(--commerce-muted);
+  }
+  .commerce-product-card .badge.badge-new {
+    color: var(--pantry-green);
+  }
+  .commerce-product-card .badge.badge-sale {
+    padding: 3px 8px;
+    border-radius: 9999px;
+    background: var(--commerce-action);
+    color: var(--commerce-paper);
+    letter-spacing: 0;
+    text-transform: none;
   }
   .commerce-product-card .wish-btn {
     width: 28px;
@@ -2335,8 +2360,8 @@
   }
   .commerce-product-card .product-media,
   .commerce-product-card.commerce-combo-card .product-media {
-    padding: 14px;
-    background: color-mix(in srgb, var(--commerce-neutral) 58%, var(--commerce-paper));
+    padding: 10px;
+    background: var(--commerce-paper);
     border: 0;
     border-radius: var(--commerce-media-radius);
   }
@@ -2494,4 +2519,9 @@
     font-size: 12px;
   }
 }
+
+.commerce-product-card .price-now {
+  white-space: nowrap;
+}
+
 
