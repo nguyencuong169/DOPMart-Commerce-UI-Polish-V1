@@ -33,17 +33,19 @@ function normalizeUnits(raw: any, fallbackName: string, fallbackPrice: number): 
 async function syncUnits(tx: any, productId: string, units: ProductUnitInput[]) {
  const existing = await tx.productUnit.findMany({ where: { productId } });
  const existingIds = new Set(existing.map((u: any) => u.id));
+ const retained: string[] = [];
  for (const unit of units) {
   const data = { name: unit.name, conversionRate: unit.conversionRate, price: unit.price, isBaseUnit: unit.isBaseUnit, isSellable: unit.isSellable, isPurchasable: unit.isPurchasable, active: unit.active };
   if (unit.id) {
    if (!existingIds.has(unit.id)) throw new BadRequestException('Unit does not belong to product');
    await tx.productUnit.update({ where: { id: unit.id }, data });
+   retained.push(unit.id);
   } else {
-   await tx.productUnit.create({ data: { productId, ...data } });
+   const created = await tx.productUnit.create({ data: { productId, ...data }, select: { id: true } });
+   retained.push(created.id);
   }
  }
- const retained = units.filter(u => u.id).map(u => u.id!);
- await tx.productUnit.updateMany({ where: { productId, ...(retained.length ? { id: { notIn: retained } } : {}) }, data: { active: false } });
+ await tx.productUnit.updateMany({ where: { productId, id: { notIn: retained } }, data: { active: false } });
 }
 
 function categoryMeta(b:any){const data:{icon?:string,sortOrder?:number}={};if(b.icon!==undefined){if(typeof b.icon!=='string'||b.icon.length>255)throw new BadRequestException('Invalid icon');const trimmed=b.icon.trim();if(trimmed.startsWith('uploads/')&&(trimmed.includes('\\')||trimmed.split('/').includes('..')||!trimmed.startsWith('uploads/categories/')))throw new BadRequestException('Invalid icon path');data.icon=trimmed;}if(b.sortOrder!==undefined)data.sortOrder=integer(b.sortOrder,0,100000);return data;}
