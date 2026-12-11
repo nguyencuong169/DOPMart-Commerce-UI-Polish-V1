@@ -111,6 +111,10 @@ const signature = computed(() =>
       i.id,
       i.qty,
       i.product.price,
+      i.unitPrice,
+      i.unitId,
+      i.conversionRate,
+      i.cartItemId,
       commerce.cart.find((x) => x.id === i.id)?.qty,
       i.stock,
     ]),
@@ -205,7 +209,7 @@ async function preview(code = appliedCode.value) {
     const result = await customer.request<customer.Quote>(
       "/commerce/quote",
       "POST",
-      { productIds: ids, code: code || undefined },
+      { cartItemIds: selected.value.map((i) => i.cartItemId).filter((id): id is string => !!id), code: code || undefined },
     );
     if (seq === quoteSequence) {
       serverQuote.value = result;
@@ -317,7 +321,7 @@ async function submit() {
         phone: form.phone.trim(),
         address: form.street.trim(),
         payment: "cod",
-        productIds: selected.value.map((i) => i.id),
+        cartItemIds: selected.value.map((i) => i.cartItemId).filter((id): id is string => !!id),
         code: appliedCode.value || undefined,
       },
     );
