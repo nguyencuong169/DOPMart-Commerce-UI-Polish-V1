@@ -37,6 +37,7 @@ model Product {
   active Boolean @default(true)
   categoryRef Category @relation(fields: [category], references: [id])
   inventory Inventory?
+  units ProductUnit[]
   cart CartItem[]
   items OrderItem[]
   movements StockMovement[]
@@ -47,6 +48,22 @@ model Product {
   @@index([category, active])
   @@index([imagePath])
 }
+model ProductUnit {
+  id String @id @default(cuid())
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name String
+  conversionRate Int
+  price Int
+  isBaseUnit Boolean @default(false)
+  isSellable Boolean @default(true)
+  isPurchasable Boolean @default(true)
+  active Boolean @default(true)
+  receiptItems StockReceiptItem[]
+  @@unique([productId, name])
+  @@index([productId, active])
+}
+
 model Inventory {
   productId String @id
   product Product @relation(fields: [productId], references: [id])
@@ -122,6 +139,10 @@ model OrderItem {
   unitPrice Int
   unitCostAtSale Int?
   sourceComboId String?
+  selectedQuantity Int?
+  unitNameAtSale String?
+  conversionRateAtSale Int?
+  baseQuantity Int?
   @@index([orderId])
   @@index([productId])
 }
@@ -209,7 +230,7 @@ model StockReceiptItem {
  unitCost Int
  receipt StockReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
  product Product @relation(fields: [productId], references: [id])
- @@unique([receiptId, productId])
+ @@unique([receiptId, productId, unitId])
  @@index([productId])
 }
 model StockMovement {
@@ -237,12 +258,15 @@ model CustomerSession {
  @@index([customerId])
 }
 model CartItem {
+ id String @id @default(cuid())
  customerId String
  productId String
+ unitId String?
  quantity Int
  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
  product Product @relation(fields: [productId], references: [id])
- @@id([customerId, productId])
+ @@unique([customerId, productId, unitId])
+ @@index([customerId, productId])
 }
 
 model CustomerAddress {
