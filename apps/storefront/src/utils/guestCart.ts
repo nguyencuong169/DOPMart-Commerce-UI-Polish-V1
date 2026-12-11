@@ -10,13 +10,13 @@ export function readGuestCart(storage: Pick<Storage,'getItem'>): CartItem[] {
     const unique=new Map<string,CartItem>();
     for(const row of rows){
       if(typeof row?.id!=='string'||!row.id||!Number.isInteger(row.qty)||row.qty<1||!Number.isInteger(row.stock)||row.stock<1)continue;
-      unique.set(row.id,{id:row.id,qty:Math.min(99,row.qty,row.stock),stock:Math.min(99,row.stock),checked:row.checked!==false});
+      unique.set(row.id,{id:row.id,productId:typeof row.productId==='string'?row.productId:row.id.split('::')[0],unitId:typeof row.unitId==='string'?row.unitId:null,unitName:typeof row.unitName==='string'?row.unitName:undefined,unitPrice:Number.isSafeInteger(row.unitPrice)?row.unitPrice:undefined,conversionRate:Number.isSafeInteger(row.conversionRate)?row.conversionRate:1,qty:Math.min(99,row.qty,row.stock),stock:Math.min(99,row.stock),checked:row.checked!==false});
     }
     return [...unique.values()];
   }catch{return [];}
 }
 export function writeGuestCart(storage:Pick<Storage,'setItem'>,items:CartItem[]){
-  try{storage.setItem(GUEST_CART_KEY,JSON.stringify(items.map(({id,qty,stock,checked})=>({id,qty,stock,checked}))));}catch{}
+  try{storage.setItem(GUEST_CART_KEY,JSON.stringify(items.map(({id,productId,unitId,unitName,unitPrice,conversionRate,qty,stock,checked})=>({id,productId,unitId,unitName,unitPrice,conversionRate,qty,stock,checked}))));}catch{}
 }
 export function mergeQuantity(current:number,guest:number,stock:number){
   return Math.min(Math.max(0,stock),99,Math.max(0,current)+Math.max(0,guest));
