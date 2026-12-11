@@ -47,7 +47,7 @@ export function toBaseUnitCost(unitCost: number, conversionRate: number): number
   if (!Number.isSafeInteger(conversionRate) || conversionRate <= 0) {
     throw new Error("Conversion rate must be a positive integer");
   }
-  return Math.floor(unitCost / conversionRate);
+  return Math.floor((unitCost + Math.floor(conversionRate / 2)) / conversionRate);
 }
 
 export function fromBaseQuantity(baseQuantity: number, conversionRate: number): number {
@@ -61,4 +61,29 @@ export function fromBaseQuantity(baseQuantity: number, conversionRate: number): 
     throw new Error("Base quantity cannot be represented in the selected unit");
   }
   return baseQuantity / conversionRate;
+}
+
+/** Weighted-average base-unit cost using the actual receipt-line total cost.
+ * Rounds once at the final base-unit result, avoiding per-line floor loss.
+ */
+export function weightedAverageBaseCost(
+  oldBaseQuantity: number,
+  oldBaseUnitCost: number,
+  addedSelectedQuantity: number,
+  selectedUnitCost: number,
+  conversionRate: number,
+): number {
+  for (const value of [oldBaseQuantity, oldBaseUnitCost, addedSelectedQuantity, selectedUnitCost, conversionRate]) {
+    if (!Number.isSafeInteger(value) || value < 0) throw new Error("Invalid weighted-average input");
+  }
+  if (conversionRate <= 0 || addedSelectedQuantity <= 0) throw new Error("Invalid weighted-average input");
+  const addedBaseQuantity = BigInt(addedSelectedQuantity) * BigInt(conversionRate);
+  const totalBaseQuantity = BigInt(oldBaseQuantity) + addedBaseQuantity;
+  if (totalBaseQuantity <= 0n) throw new Error("Total quantity must be positive");
+  const totalCost = BigInt(oldBaseQuantity) * BigInt(oldBaseUnitCost)
+    + BigInt(addedSelectedQuantity) * BigInt(selectedUnitCost);
+  const rounded = (totalCost + totalBaseQuantity / 2n) / totalBaseQuantity;
+  const result = Number(rounded);
+  if (!Number.isSafeInteger(result)) throw new Error("Weighted-average cost is out of range");
+  return result;
 }
