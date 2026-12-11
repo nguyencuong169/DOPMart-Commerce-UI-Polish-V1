@@ -17,6 +17,7 @@ import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import { actions } from "../runtime/storefront";
 import ProductGrid from "../components/ProductGrid.vue";
 import HeroBanner from "../components/home/HeroBanner.vue";
+import HomeShowcase from "../components/home/HomeShowcase.vue";
 import ProductGallery from "../components/home/ProductGallery.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
 import PromoBanner from "../components/home/PromoBanner.vue";
@@ -98,6 +99,7 @@ onMounted(loadHome);
 <template>
   <main id="storefront-view" class="commerce-home" lang="vi">
     <div id="top" tabindex="-1"></div>
+    <HomeShowcase />
     <ProductGallery :loading="initialLoading" :failed="Boolean(error)" @retry="loadHome" />
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />

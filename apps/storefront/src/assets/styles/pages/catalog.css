@@ -1679,3 +1679,47 @@
   }
 }
 
+
+/* Packshot studio: keep the established filter and purchase controls outside the display surface. */
+#catalog-view .catalog-results-surface:has(.catalog-studio-grid) {
+  --catalog-studio-ink: var(--text-inverse);
+  --catalog-studio-muted: color-mix(in srgb, var(--catalog-studio-ink) 83%, transparent);
+  --catalog-studio-line: color-mix(in srgb, var(--catalog-studio-ink) 26%, transparent);
+  background: radial-gradient(ellipse at 48% 22%, var(--color-blue-800, var(--commerce-ink)), var(--color-blue-950, var(--commerce-ink)) 72%);
+  border-color: var(--catalog-studio-line);
+  border-radius: var(--commerce-panel-radius);
+}
+#catalog-view .catalog-studio-grid .commerce-product-card {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  #catalog-view .catalog-studio-grid .commerce-product-card:hover {
+    background: color-mix(in srgb, var(--catalog-studio-ink) 8%, transparent);
+    border-color: var(--catalog-studio-line);
+  }
+}
+#catalog-view .catalog-studio-grid .commerce-product-card .product-media {
+  background: transparent;
+  border-color: transparent;
+}
+#catalog-view .catalog-studio-grid .commerce-product-card .catalog-packshot {
+  filter: drop-shadow(0 7px 8px color-mix(in srgb, var(--commerce-ink) 42%, transparent));
+}
+#catalog-view .catalog-studio-grid .commerce-product-card :is(.product-title,.price-now) {
+  color: var(--catalog-studio-ink);
+}
+#catalog-view .catalog-studio-grid .commerce-product-card :is(.price-was,.commerce-stock-quantity) {
+  color: var(--catalog-studio-muted);
+}
+#catalog-view .catalog-studio-grid .commerce-product-card :is(.product-title,.product-media,.wish-btn):focus-visible {
+  outline: 2px solid var(--catalog-studio-ink);
+  outline-offset: 2px;
+}
+#catalog-view .catalog-results-surface:has(.catalog-studio-grid) .catalog-page-summary {
+  color: var(--catalog-studio-muted);
+}
+#catalog-view .catalog-results-surface:has(.catalog-studio-grid) .commerce214-stale {
+  background: var(--commerce-paper);
+}

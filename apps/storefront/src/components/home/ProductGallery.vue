@@ -2,11 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { ArrowUpRight, ChevronDown, ChevronUp, UsersRound } from '@lucide/vue';
-import { categories, comboComponents, matchesCategory, products } from '../../stores/catalog';
+import { categories, comboComponents, matchesCategory, productDisplayNames, products } from '../../stores/catalog';
 import { stockLimit } from '../../utils/guestCart';
 import { actions } from '../../runtime/storefront';
 import EmptyState from '../common/EmptyState.vue';
-import ProductArtworkImage from '../common/ProductArtworkImage.vue';
+import ProductPackshot from '../common/ProductPackshot.vue';
 import ComboArtwork from '../common/ComboArtwork.vue';
 import PriceDisplay from '../common/PriceDisplay.vue';
 
@@ -62,13 +62,13 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateSize));
 </script>
 
 <template>
-  <section class="dop-gallery bg-blue-950" aria-labelledby="dop-gallery-title">
+  <section id="home-gallery" class="dop-gallery bg-blue-950" aria-labelledby="dop-gallery-title">
     <div class="dop-gallery-light bg-radial-[ellipse_at_58%_36%] from-blue-800 via-blue-950 to-slate-950" aria-hidden="true"></div>
     <div class="container dop-gallery-inner">
       <div class="dop-gallery-heading">
         <div>
           <p class="dop-gallery-kicker">The everyday collection</p>
-          <h1 id="dop-gallery-title">Chọn món yêu thích.</h1>
+          <h2 id="dop-gallery-title">Chọn món yêu thích.</h2>
         </div>
         <span v-if="!loading && items.length" class="dop-gallery-count">{{ items.length }} sản phẩm</span>
       </div>
@@ -82,12 +82,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateSize));
       <div v-else-if="visible.length" class="dop-gallery-body">
         <ul ref="gallery" class="dop-gallery-grid" aria-label="Sản phẩm">
           <li v-for="(item, index) in visible" :key="item.id">
-            <RouterLink class="dop-gallery-tile" :to="{ name: 'pdp', query: { id: item.id } }" :title="item.name">
+            <RouterLink class="dop-gallery-tile" :to="{ name: 'pdp', query: { id: item.id } }" :title="item.name" :aria-label="item.name">
               <span class="dop-gallery-art">
                 <ComboArtwork v-if="comboComponents.get(item.id)?.length" :items="comboComponents.get(item.id) ?? []" />
-                <ProductArtworkImage v-else :product="item" alt="" :priority="index === 0 && page === 1 && category === 'all'" />
+                <ProductPackshot v-else :product="item" alt="" :eager="index < 4" />
               </span>
-              <strong>{{ item.name }}</strong>
+              <strong>{{ productDisplayNames.get(item.id) ?? item.name }}</strong>
               <PriceDisplay :price="item.price" :old-price="item.oldPrice" />
               <small v-if="stockLimit(item) === 0">Hết hàng</small>
             </RouterLink>
@@ -129,7 +129,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateSize));
   padding-block: clamp(12px, 3svh, 34px) 6px;
 }
 .dop-gallery-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
-.dop-gallery-heading h1 {
+.dop-gallery-heading h2 {
   color: var(--gallery-ink); margin: 0;
   font: 830 clamp(1.42rem, 3.5vw, 3.25rem)/1.06 var(--font-heading); letter-spacing: -.045em;
 }
@@ -165,7 +165,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateSize));
 .dop-gallery-tile:hover { background: var(--gallery-wash); color: var(--gallery-ink); }
 .dop-gallery-tile strong {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  min-height: 2.5em; max-width: 24ch; font-size: clamp(.76rem, 1.2vw, 1rem);
+  min-height: 2.5em; max-width: 24ch; font-size: clamp(.75rem, 1.05vw, .95rem);
   overflow-wrap: anywhere; line-height: 1.25; font-weight: 700;
 }
 .dop-gallery-tile small, .dop-gallery-state { color: var(--gallery-muted); }
@@ -181,12 +181,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateSize));
   width: 50%; height: 11%; border-radius: 50%;
   background: radial-gradient(ellipse at center, color-mix(in srgb, var(--commerce-ink) 88%, transparent), transparent 72%);
 }
-.dop-gallery-art > :deep(img) {
-  display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain;
+.dop-gallery-art > :deep(.product-packshot) {
+  width: min(100%, clamp(90px, 20svh, 220px)); height: 100%;
   filter: drop-shadow(0 5px 7px color-mix(in srgb, var(--commerce-ink) 35%, transparent));
   transition: transform var(--motion-normal) var(--ease-out);
 }
-@media (hover:hover) { .dop-gallery-tile:hover .dop-gallery-art > :deep(img) { transform: translateY(-3px); } }
+@media (hover:hover) { .dop-gallery-tile:hover .dop-gallery-art > :deep(.product-packshot) { transform: translateY(-3px); } }
 .dop-gallery-art > :deep(.commerce223-combo-art) { width: min(100%, 188px); max-height: 100%; }
 .dop-gallery-pager { display: grid; place-items: center; gap: 4px; color: var(--gallery-muted); white-space: nowrap; }
 .dop-gallery-pager button { width: 44px; padding: 0; display: grid; place-items: center; }
@@ -215,9 +215,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateSize));
   .dop-gallery-count { font-size: .68rem; }
   .dop-gallery-kicker { font-size: .61rem; }
   .dop-gallery-art { height: clamp(72px, 12svh, 128px); }
+  .dop-gallery-art > :deep(.product-packshot) { width: min(100%, clamp(72px, 12svh, 128px)); }
   .dop-gallery-tile { gap: 2px; padding: 2px 3px 6px; }
   .dop-gallery-filters button { padding-inline: 11px; }
 }
 @media (max-width: 355px) { .dop-gallery-count { display: none; } }
-@media (prefers-reduced-motion: reduce) { .dop-gallery-art > :deep(img) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dop-gallery-art > :deep(.product-packshot) { transition: none; } }
 </style>

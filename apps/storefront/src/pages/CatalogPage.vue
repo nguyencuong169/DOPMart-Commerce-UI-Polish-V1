@@ -197,7 +197,7 @@ function count(id: string) {
           <div class="catalog-results-surface purchase-panel">
             <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="8"/></div>
             <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
-            <div v-else-if="filtered.length" class="product-grid">
+            <div v-else-if="filtered.length" class="product-grid catalog-studio-grid">
                 <ProductGrid
                   :items="pageItems" :eager-count="4"
                   @wish="actions.toggleWish"

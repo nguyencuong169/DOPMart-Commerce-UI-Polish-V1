@@ -87,9 +87,9 @@ Before marking work complete:
 
 
 ### Storefront Gallery homepage (V14)
-- The homepage leads with a product gallery, not the campaign carousel. Use one DOP.MART wordmark and slogan in the homepage masthead. The blue studio lighting belongs only to the gallery and its navigation; it uses the existing Tailwind color scale for decoration. Keep shared commerce action/status tokens, cart, checkout and other routes unchanged.
+- The homepage opens with a distinct featured-product showcase and links to the catalog, the product gallery and group ordering. The seasonal campaign carousel remains below. Use one DOP.MART wordmark and slogan in the homepage masthead. The blue studio lighting is scoped to the homepage, its navigation, and the catalog results stage; it uses the existing Tailwind color scale for decoration. Keep shared commerce action/status tokens, cart, checkout and other routes unchanged.
 - Show four columns on desktop, three on tablet and two on phones; show two rows on short phones. Keep native page scroll for benefits, legacy campaign art and other sections below the gallery. Keep a visible route to the full catalog and to the existing group-order panel.
-- Source artwork, product identifiers, prices, availability and category IDs come from the existing storefront API. The rail uses buttons and announces its page; category/page selection remains in the URL. Truncated names keep their full accessible text. Loading, empty, stale and retry states remain distinct. Honor reduced motion and test short screens with fixed navigation.
+- Source artwork, product identifiers, prices, availability and category IDs come from the existing storefront API. The rail uses buttons and announces its page; category/page selection remains in the URL. Cards shorten display-only names while keeping variant/pack distinctions, and preserve full accessible text and detail titles. Packshots use a square contain frame and normalize alpha padding where available; the original API image is never replaced. Loading, empty, stale and retry states remain distinct. Honor reduced motion and test short screens with fixed navigation.
 
 
 ## Admin shared button and confirmation contract (2026-12-07)

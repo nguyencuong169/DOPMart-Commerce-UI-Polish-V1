@@ -11,6 +11,9 @@ test('gallery masthead stays independent from campaign slides and keeps search r
   await expect(layout).toHaveAttribute('data-header-mode', 'gallery');
   await expect(page.locator('.top-strip')).toHaveCount(0);
   await expect(header.getByText('Small money — Big Happy')).toBeVisible();
+  const landing = page.locator('.home-showcase');
+  await expect(landing.getByRole('heading', { level: 1 })).toHaveText(/Giờ nghỉ,\s*vui hơn/);
+  await expect(landing.getByRole('link', { name: 'Xem sản phẩm', exact: true })).toHaveAttribute('href', '/products');
   await expect(gallery).toBeVisible();
   const galleryBackground = await gallery.locator('.dop-gallery-light').evaluate(el => getComputedStyle(el).backgroundImage);
   expect(galleryBackground).toContain('radial-gradient');

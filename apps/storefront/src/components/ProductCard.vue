@@ -6,16 +6,17 @@ import type { Product } from '../types';
 import { commerce, wishlistPending } from '../stores/commerce';
 import { useTransientConfirmation } from '../composables/useTransientConfirmation';
 import { actions } from '../runtime/storefront';
-import ProductArtworkImage from './common/ProductArtworkImage.vue';
+import ProductPackshot from './common/ProductPackshot.vue';
 import { busy, remote } from '../services/customer';
 import { discountPercent } from '../utils/discountPercent';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { stockLimit } from '../utils/guestCart';
 
-import { comboComponents } from '../stores/catalog';
+import { comboComponents, productDisplayNames } from '../stores/catalog';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = defineProps<{ product: Product; loading?: boolean; eager?: boolean }>();
 const emit = defineEmits<{ wish: [id: string] }>();
+const displayName = computed(() => productDisplayNames.value.get(props.product.id) ?? props.product.name);
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const soldOut = computed(() => stockLimit(props.product)===0);
 const discount = computed(() => discountPercent(props.product.price, props.product.oldPrice));
@@ -72,12 +73,12 @@ onBeforeUnmount(()=>{alive=false;});
         <RouterLink class="product-media" :to="{name:'pdp',query:{id:product.id}}" :aria-label="'Xem ' + product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">
           <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
           <ComboArtwork v-if="components.length" :items="components" :eager="eager"/>
-          <ProductArtworkImage v-else class="product-img" :product="product" :eager="eager"/>
+          <ProductPackshot v-else class="catalog-packshot" :product="product" alt="" :eager="eager"/>
         </RouterLink>
       <div v-if="soldOut && !loading" class="commerce-stock-ribbon"><strong>{{displayedStock>0?"Tạm hết hàng":"DOP Mart · Hết hàng"}}</strong><span>{{displayedStock>0?"Số lượng đang được giữ cho các đơn khác":"Nhắn DOP để yêu cầu nhập hàng"}}</span></div>
     </div>
     <div class="commerce-card-copy">
-      <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ product.name }}</RouterLink>
+      <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-label="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ displayName }}</RouterLink>
       <span class="commerce-stock-quantity" :data-low="displayedStock>0&&displayedStock<=5">{{ stockCaption }}</span>
     </div>
     <div class="product-bottom">
@@ -121,4 +122,16 @@ onBeforeUnmount(()=>{alive=false;});
 <style scoped>
 .commerce-stock-quantity{display:block;margin-top:3px;font-size:12px;line-height:1.35;color:var(--commerce-muted);font-variant-numeric:tabular-nums}
 .badge-spacer{flex:1}
+.commerce-product-card .product-media > .catalog-packshot {
+  width: min(100%, 160px);
+  height: auto;
+  max-height: 160px;
+  align-self: center;
+}
+@media (max-width: 767px) {
+  .commerce-product-card .product-media > .catalog-packshot {
+    width: min(100%, 112px);
+    max-height: 112px;
+  }
+}
 </style>

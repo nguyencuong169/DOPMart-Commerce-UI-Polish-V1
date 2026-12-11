@@ -1,3 +1,4 @@
+import { buildProductDisplayNames } from '../utils/productDisplayName';
 import { stockLimit } from '../utils/guestCart';
 import { defineStore } from 'pinia';
 import { reactive, computed, ref } from 'vue';
@@ -12,6 +13,7 @@ import { discountPercent } from '../utils/discountPercent';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
 
 export const products = reactive<Product[]>([]);
+export const productDisplayNames = computed(() => buildProductDisplayNames(products));
 export const combos = reactive<ComboDefinition[]>([]);
 export const comboComposition = computed(()=>resolveComboComposition(products,combos));
 export const comboComponents = computed(()=>new Map([...comboComposition.value].map(([id,lines])=>[id,lines.map(line=>line.product)])));
