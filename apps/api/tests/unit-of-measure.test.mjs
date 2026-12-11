@@ -5,6 +5,7 @@ import {
   toBaseQuantity,
   toBaseUnitCost,
   fromBaseQuantity,
+  weightedAverageBaseCost,
 } from "../src/unit-of-measure.ts";
 
 test("converts a selling-unit quantity into base inventory units", () => {
@@ -40,4 +41,16 @@ test("validates a product unit definition", () => {
   assert.throws(() => validateUnitDefinition({
     id: "bad", name: "Invalid", conversionRate: 0, isActive: true,
   }), /Invalid unit definition/);
+});
+
+test("rounds receipt unit cost to base-unit cost instead of truncating it", () => {
+  assert.equal(toBaseUnitCost(10001, 6), 1667);
+});
+
+test("calculates weighted-average cost from full receipt-line cost", () => {
+  assert.equal(weightedAverageBaseCost(10, 1000, 2, 7200, 6), 1033);
+});
+
+test("rejects invalid weighted-average inputs", () => {
+  assert.throws(() => weightedAverageBaseCost(10, 1000, 2, 7200, 0), /Invalid weighted-average input/);
 });
