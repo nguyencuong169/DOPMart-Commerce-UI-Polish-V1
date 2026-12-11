@@ -26,6 +26,9 @@ describe('purchase continuity',()=>{
     const deals={name:'deals',fullPath:'/deals'};
     expect(browseReturnPath(captureBrowseOrigin(null,deals,pdp,200))).toBe('/deals');
     for(const path of ['/',catalog.fullPath,pdp.fullPath,'/account?tab=wishlist','/checkout','/deals','/orders','/cart'])expect(isSafeJourneyRedirect(path)).toBe(true);
+    const code='Ab-_'.repeat(10)+'xyz';
+    for(const path of ['/group-order/'+code,'/group-order/'+code+'?source=invite#top'])expect(isSafeJourneyRedirect(path)).toBe(true);
+    for(const path of ['/group-order/','/group-order/short','/group-order/'+code+'/extra','/group-order/'+code+'%2fextra','/group-order/'+code+'\n'])expect(isSafeJourneyRedirect(path)).toBe(false);
     for(const path of ['//evil.test','https://evil.test','/\\evil.test','/login','/admin','/products/other','/unknown',null,['/checkout']])expect(isSafeJourneyRedirect(path)).toBe(false);
   });
 });

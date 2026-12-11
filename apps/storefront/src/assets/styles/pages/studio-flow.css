@@ -88,6 +88,8 @@
 .studio-flow-page :is(.cart25-team-icon,.commerce224-select,.purchase-quantity,.cart25-trash) {
   color: var(--shop-ink); border-color: var(--shop-line); background: var(--shop-wash); box-shadow: none;
 }
+.studio-flow-page .group-name-field { display: grid; gap: 4px; max-width: 320px; margin-top: 10px; color: var(--shop-muted); }
+.studio-flow-page .group-name-field input { min-width: 0; width: 100%; }
 .studio-flow-page .cart25-team-controls { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .studio-flow-page .cart25-team-controls select { width: auto; padding-inline: 8px; }
 .studio-flow-page .cart25-team-controls button { white-space: nowrap; }

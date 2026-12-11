@@ -74,7 +74,14 @@ function acceptSnapshot(next:Group){
   if(!group.value||next.id!==group.value.id||(next.revision??0)>=(group.value.revision??0))group.value=next;
 }
 const checkoutKey=ref(createId());
-const fulfillmentLabels:Record<string,string>={pending:"Chờ duyệt",confirmed:"Đã xác nhận",shipping:"Đang giao",completed:"Đã giao",cancelled:"Đã hủy"};
+const fulfillmentSteps = [
+  { status: "pending", label: "Đã tiếp nhận" },
+  { status: "confirmed", label: "Đã xác nhận · chuẩn bị" },
+  { status: "shipping", label: "Đang giao tới bàn" },
+  { status: "completed", label: "Hoàn tất" },
+] as const;
+const fulfillmentStatus = computed(() => group.value?.order?.status);
+const currentFulfillmentStep = computed(() => fulfillmentSteps.findIndex(step => step.status === fulfillmentStatus.value));
 async function loadGroup(silent=false):Promise<void>{
   if(!code.value||disposed)return;
   if(inFlight)await inFlight;
@@ -236,7 +243,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
               <button class="purchase-btn purchase-btn-primary" :disabled="busy||!quote||group.checkoutInProgress||!synchronized" @click="checkout"><Check :size="17"/> {{ group.checkoutInProgress || busy ? "Đang xử lý…" : "Xác nhận đặt hàng (COD)" }}</button>
             </div>
           </section>
-          <section v-if="group.status==='ORDERED'" class="purchase-panel group-order-panel" role="status"><h2>Đơn nhóm đã được đặt thành công</h2><p>Mã đơn: {{ group.orderId }}</p><template v-if="group.order"><p>Trạng thái: {{ fulfillmentLabels[group.order.status] || group.order.status }}</p><div class="group-order-quote-lines"><div><span>Tạm tính</span><strong>{{ formatMoney(group.order.subtotal) }}</strong></div><div><span>Phí giao hàng</span><strong>{{ group.order.shippingFee === 0 ? 'Miễn phí' : formatMoney(group.order.shippingFee) }}</strong></div><div v-if="group.order.merchandiseDiscount"><span>Ưu đãi sản phẩm</span><strong>-{{ formatMoney(group.order.merchandiseDiscount) }}</strong></div><div v-if="group.order.shippingDiscount"><span>Ưu đãi vận chuyển</span><strong>-{{ formatMoney(group.order.shippingDiscount) }}</strong></div></div><div class="group-order-total"><span>Tổng thanh toán COD</span><strong>{{ formatMoney(group.order.total) }}</strong></div></template><RouterLink v-if="group.isOwner" to="/orders" class="purchase-text-link">Xem đơn hàng</RouterLink></section>
+          <section v-if="group.status==='ORDERED'" class="purchase-panel group-order-panel" role="status"><h2>Đơn nhóm đã được đặt thành công</h2><p>Mã đơn: {{ group.orderId }}</p><template v-if="group.order"><p v-if="fulfillmentStatus==='cancelled'">Đơn đã hủy.</p><ol v-else-if="currentFulfillmentStep>=0" class="group-fulfillment" aria-label="Tiến độ giao đơn nhóm"><li v-for="(step,index) in fulfillmentSteps" :key="step.status" :aria-current="index===currentFulfillmentStep?'step':undefined"><Check v-if="index<currentFulfillmentStep" :size="15" aria-hidden="true"/><span>{{ step.label }}</span></li></ol><p v-else>Chưa xác định được trạng thái đơn.</p><div class="group-order-quote-lines"><div><span>Tạm tính</span><strong>{{ formatMoney(group.order.subtotal) }}</strong></div><div><span>Phí giao hàng</span><strong>{{ group.order.shippingFee === 0 ? 'Miễn phí' : formatMoney(group.order.shippingFee) }}</strong></div><div v-if="group.order.merchandiseDiscount"><span>Ưu đãi sản phẩm</span><strong>-{{ formatMoney(group.order.merchandiseDiscount) }}</strong></div><div v-if="group.order.shippingDiscount"><span>Ưu đãi vận chuyển</span><strong>-{{ formatMoney(group.order.shippingDiscount) }}</strong></div></div><div class="group-order-total"><span>Tổng thanh toán COD</span><strong>{{ formatMoney(group.order.total) }}</strong></div></template><RouterLink v-if="group.isOwner" to="/orders" class="purchase-text-link">Xem đơn hàng</RouterLink></section>
           <section v-if="group.status==='EXPIRED'" class="purchase-panel group-order-panel"><h2>Nhóm đã hết thời gian</h2><p>Nhóm đã tự khóa, không tự động tạo đơn. Liên hệ chủ nhóm để tạo phiên mới.</p></section>
         </template>
       </template>
@@ -275,4 +282,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 @media(max-width:640px){.group-order-member{padding:10px}.group-order-line{flex-wrap:wrap;gap:8px}.group-order-line>div:last-child{margin-left:auto}.group-order-photo{width:52px;height:52px;flex-basis:52px}.group-order-add-row .group-order-photo{flex-basis:auto}.group-order-actions button{flex:1 1 140px}.group-order-member-head{align-items:flex-start}.group-order-page .purchase-btn{white-space:normal}}
 .group-invite-link{display:grid;gap:6px;margin:0 0 14px;padding:16px 20px;background:var(--commerce-paper);border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);color:var(--commerce-ink)}.group-invite-link label{font-size:13px;font-weight:700}.group-invite-link input{width:100%;min-width:0;box-sizing:border-box;font-size:14px}
 .group-order-quote-breakdown{display:grid;gap:10px}.group-order-quote-lines{display:grid;gap:8px}.group-order-quote-lines>div,.group-order-quote-final{display:flex;justify-content:space-between;align-items:center;gap:12px}.group-order-quote-lines>div{font-size:13px;color:var(--group-muted)}.group-order-quote-lines strong{font-size:13px;color:var(--group-ink)}.group-order-quote-final{padding-top:10px;border-top:1px solid var(--commerce-line);font-weight:800}.group-order-quote-final strong{font-size:20px;color:var(--group-red)}
+.group-fulfillment{display:grid;gap:7px;padding-inline-start:22px;margin-block:12px;color:var(--group-muted)}
+.group-fulfillment li[aria-current="step"]{color:var(--group-ink);font-weight:750}
+.group-fulfillment li svg{margin-inline-end:5px;vertical-align:text-bottom}
 </style>

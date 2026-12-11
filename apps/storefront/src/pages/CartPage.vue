@@ -42,6 +42,7 @@ import QuantitySelector from "../components/common/QuantitySelector.vue";
 const router = useRouter();
 const route = useRoute();
 const groupDuration = ref(30);
+const groupName = ref("");
 const groupBusy = ref(false);
 const totals = useCartTotals();
 const comboOffers = computed(() =>
@@ -74,7 +75,7 @@ async function createGroupOrder() {
     const group = await customer.request<{ inviteCode: string }>(
       "/commerce/group-orders",
       "POST",
-      { name: "Đơn nhóm DOP Mart", durationMinutes: groupDuration.value },
+      { name: groupName.value.trim() || "Đơn nhóm DOP Mart", durationMinutes: groupDuration.value },
     );
     await router.push({ name: "group-order", params: { code: group.inviteCode } });
   } catch {
@@ -437,6 +438,10 @@ async function removeSelected() {
                 <div>
                   <h2>Gom đơn cùng đồng nghiệp</h2>
                   <p>Tạo nhóm riêng để cùng chọn món. Các sản phẩm khả dụng trong giỏ được sao chép làm phần chọn ban đầu; giỏ cá nhân vẫn được giữ nguyên. Chủ nhóm chốt và thanh toán toàn bộ đơn.</p>
+                  <label v-if="customer.connected.value" class="group-name-field">
+                    Tên nhóm (tùy chọn)
+                    <input v-model="groupName" class="checkout-input" maxlength="100" autocomplete="off" placeholder="Ví dụ: Team Thiết kế" :disabled="groupBusy" />
+                  </label>
                 </div>
                 <div class="cart25-team-controls">
                   <select v-model.number="groupDuration" aria-label="Thời gian mở nhóm" :disabled="groupBusy">

@@ -12,7 +12,12 @@ export function browseReturnPath(origin:BrowseOrigin|null){return origin?.path??
 export function resumeBrowseScroll(origin:BrowseOrigin|null,from:JourneyRoute,to:JourneyRoute):number|null{
   return origin&&['pdp','cart','checkout','orders','login'].includes(String(from.name))&&to.fullPath===origin.path?origin.top:null;
 }
+/** Group invitations contain the API's 32-byte base64url token. Never decode a path separator. */
+export function isGroupInviteRedirect(path:unknown):path is string {
+  if (typeof path !== 'string' || /[\\\x00-\x1f\x7f]/.test(path)) return false;
+  return /^\/group-order\/[A-Za-z0-9_-]{43}$/.test(path.split(/[?#]/,1)[0]);
+}
 /** Explicit internal destinations only; never accept external or unknown redirect URLs. */
 export function isSafeJourneyRedirect(path:unknown):path is string{
-  return typeof path==='string'&&/^\/(?:products|product|deals|account|orders|checkout|cart)?(?:[?#]|$)/.test(path);
+  return isGroupInviteRedirect(path) || (typeof path==='string'&&/^\/(?:products|product|deals|account|orders|checkout|cart)?(?:[?#]|$)/.test(path));
 }

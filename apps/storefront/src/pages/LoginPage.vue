@@ -6,7 +6,7 @@ import {
   actions,
 } from "../runtime/storefront";
 import { computed, ref } from "vue";
-import { isSafeJourneyRedirect } from "../utils/shoppingJourney";
+import { isGroupInviteRedirect, isSafeJourneyRedirect } from "../utils/shoppingJourney";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { auth } from "../stores/auth";
 import {
@@ -25,6 +25,7 @@ const route = useRoute(),
 const redirectPath = computed(() =>
   isSafeJourneyRedirect(route.query.redirect) ? route.query.redirect : null,
 );
+const groupInviteLogin = computed(() => isGroupInviteRedirect(redirectPath.value));
 const purchaseLogin = computed(() => redirectPath.value === "/checkout");
 const wishlistLogin = computed(
   () => route.query.intent === "wishlist" && !!redirectPath.value,
@@ -75,7 +76,7 @@ async function submit() {
         "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.",
       );
     password.value = "";
-    if (results[0].status === "rejected" || results[0].value === false) {
+    if (!groupInviteLogin.value && (results[0].status === "rejected" || results[0].value === false)) {
       actions.showToast(
         "Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.",
       );
@@ -114,7 +115,9 @@ function changeMode() {
             {{
               purchaseLogin
                 ? "Đăng nhập để tiếp tục thanh toán. Giỏ hàng được giữ lại."
-                : wishlistLogin
+                : groupInviteLogin
+                  ? "Đăng nhập để mở lại lời mời và tham gia nhóm."
+                  : wishlistLogin
                   ? "Đăng nhập để lưu món yêu thích, sau đó quay lại trang đang xem."
                   : isReg
                     ? "Tham gia DOP Mart ngay hôm nay."
