@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StudioWordmark from "./common/StudioWordmark.vue";
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { LayoutGrid, Boxes, Tag, Heart, Package, Info, X, ChevronRight } from '@lucide/vue';
@@ -78,7 +79,7 @@ function openAbout() { setDrawerOpen(false); void actions.openStorefrontSection(
 <template>
   <aside ref="drawer" aria-label="Menu danh mục và tiện ích" role="dialog" :aria-modal="drawerOpen || undefined" :aria-hidden="!drawerOpen" :inert="!drawerOpen" class="mobile-drawer" :class="{ open: drawerOpen }" id="mobile-drawer" @keydown="onKeydown">
     <div class="drawer213-heading">
-      <RouterLink class="brand-logo" to="/" aria-label="DOP Mart — Trang chủ" @click="setDrawerOpen(false)"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span></RouterLink>
+      <StudioWordmark class="brand-logo" @click="setDrawerOpen(false)" />
       <button ref="closeButton" type="button" aria-label="Đóng menu" class="modal-close" @click="setDrawerOpen(false)"><X :size="22" aria-hidden="true"/></button>
     </div>
     <nav class="commerce231-drawer-links" aria-label="Danh mục ngành hàng">

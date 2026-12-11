@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StudioWordmark from "./common/StudioWordmark.vue";
 import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Search, Menu, Heart, UserRound, ShoppingCart, X, Clock3, ArrowRight, Check } from '@lucide/vue';
@@ -108,7 +109,7 @@ async function navigateSuggestions(event:KeyboardEvent){
   <div class="header-inner">
     <div class="header-left">
       <button type="button" class="mobile-menu-btn" aria-label="Mở menu" aria-controls="mobile-drawer" :aria-expanded="drawerOpen" aria-haspopup="dialog" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
-      <RouterLink class="brand-logo" to="/" aria-label="DOP Mart — Trang chủ"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span><span class="brand-sparks" aria-hidden="true">✦</span></RouterLink>
+      <StudioWordmark class="brand-logo" />
       <button type="button" class="mobile-search-toggle" :class="{active: mobileSearchOpen || Boolean(query.trim())}" :aria-label="mobileSearchOpen ? 'Đóng tìm kiếm' : 'Mở tìm kiếm sản phẩm'" :aria-expanded="mobileSearchOpen" aria-controls="desktop-search" @click="toggleMobileSearch">
         <X v-if="mobileSearchOpen" :size="20" aria-hidden="true"/>
         <Search v-else :size="20" aria-hidden="true"/>

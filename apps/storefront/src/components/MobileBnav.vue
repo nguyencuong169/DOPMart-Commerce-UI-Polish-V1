@@ -11,8 +11,8 @@ const isSignedIn = () => (remote ? connected.value : auth.signedIn);
 const items = [
   { to: '/', label: 'Trang chủ', icon: Home, names: ['storefront'] },
   { to: '/products', label: 'Sản phẩm', icon: LayoutGrid, names: ['catalog', 'pdp'] },
-  { to: '/cart', label: 'Giỏ hàng', icon: ShoppingCart, names: ['cart', 'checkout', 'group-order'] },
   { to: '/deals', label: 'Ưu đãi', icon: Gift, names: ['deals'] },
+  { to: '/cart', label: 'Giỏ hàng', icon: ShoppingCart, names: ['cart', 'checkout', 'group-order'] },
   { to: '/account', label: 'Tài khoản', icon: UserRound, names: ['account', 'orders', 'login'] },
 ];
 </script>

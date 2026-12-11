@@ -26,3 +26,7 @@
 @import "./pages/commerce.css";
 @import "./pages/deals.css";
 @import "./pages/auth.css";
+
+/* Studio identity shared by the gallery and functional Storefront pages. */
+@import "./tokens/studio.css";
+@import "./pages/studio-interior.css";

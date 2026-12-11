@@ -1,0 +1,272 @@
+/* Interior Studio surfaces. The existing functional shell owns search, drawers,
+   account/wishlist actions, keyboard handling and measured mobile purchase rails. */
+.dop-studio-interior {
+  --commerce-page-gutter: var(--shop-gutter);
+  --commerce-panel-radius: 20px;
+  --commerce-control-radius: 12px;
+  --studio-sheet: color-mix(in srgb, var(--commerce-status-info-bg) 40%, var(--commerce-paper));
+  --studio-rule: color-mix(in srgb, var(--shop-base) 17%, var(--commerce-paper));
+  font-family: var(--shop-font);
+  background: var(--studio-sheet);
+}
+
+.dop-studio-interior > .top-strip {
+  color: var(--shop-muted);
+  background: var(--shop-base);
+  border-color: var(--shop-wash);
+}
+.dop-studio-interior > .top-strip :is(a, svg) { color: var(--shop-ink); }
+
+.dop-studio-interior.storefront-layout .site-header.commerce-header {
+  background: var(--shop-base);
+  color: var(--shop-ink);
+  border-color: var(--shop-line);
+  box-shadow: none;
+}
+.dop-studio-interior .site-header.commerce-header .header-inner {
+  min-height: 74px;
+  width: min(100%, 1512px);
+}
+.dop-studio-interior :is(.site-header, .commerce-footer, .mobile-drawer) .brand-logo.dop-shop-mark {
+  display: inline-grid;
+  color: var(--shop-ink);
+  text-decoration: none;
+}
+.dop-studio-interior .site-header .dop-shop-mark strong { font-size: clamp(1.2rem, 2vw, 1.65rem); }
+.dop-studio-interior .site-header .dop-shop-mark small { color: var(--shop-muted); }
+.dop-studio-interior .mobile-drawer .brand-logo.dop-shop-mark { color: var(--shop-base); }
+.dop-studio-interior .mobile-drawer .dop-shop-mark small { color: var(--commerce-muted); }
+.dop-studio-interior.storefront-layout[data-header-mode] .commerce-header :is(.commerce-primary-nav a, .mobile-menu-btn, .mobile-search-toggle, .header-actions .icon-btn) {
+  color: var(--shop-ink);
+  border-radius: 999px;
+  border-color: transparent;
+  background: transparent;
+}
+.dop-studio-interior.storefront-layout[data-header-mode] .commerce-header :is(.commerce-primary-nav a, .mobile-menu-btn, .mobile-search-toggle, .header-actions .icon-btn):is(:hover, [aria-current="page"], [aria-expanded="true"]) {
+  color: var(--shop-ink);
+  background: var(--shop-wash);
+  border-color: var(--shop-line);
+}
+.dop-studio-interior.storefront-layout[data-header-mode] .commerce-header #hdr-account-btn.is-signed-in .commerce-account-icon { color: var(--shop-ink); }
+.dop-studio-interior .commerce-header .commerce-search {
+  border-radius: 999px;
+}
+.dop-studio-interior .commerce-header :is(a, button):focus-visible { outline: 2px solid var(--shop-ink); outline-offset: 2px; }
+.dop-studio-interior .commerce-header .commerce-search button:focus-visible { outline-color: var(--commerce-focus); }
+
+.dop-studio-interior .storefront-content { background: var(--studio-sheet); }
+.dop-studio-interior .storefront-content :is(.purchase-page, #deals-view) {
+  background: transparent;
+  min-width: 0;
+}
+.dop-studio-interior .storefront-content :is(.purchase-page > .container, #deals-view > section > .container) {
+  width: 100%;
+  max-width: 1440px;
+  padding-inline: var(--commerce-page-gutter);
+}
+.dop-studio-interior .storefront-content .purchase-breadcrumb {
+  color: var(--commerce-muted);
+  margin-block-end: clamp(12px, 2vw, 24px);
+}
+.dop-studio-interior .storefront-content .purchase-panel {
+  border-color: var(--studio-rule);
+  box-shadow: none;
+}
+
+/* The same editorial deck introduces cart, checkout, account, orders and group. */
+.dop-studio-interior .storefront-content :is(#cart-view, #checkout-view, #account-view, #orders-view, .group-order-page) .purchase-panel.purchase-page-header {
+  --studio-deck-inset: clamp(18px, 3.6vw, 46px);
+  padding: var(--studio-deck-inset);
+  border-radius: var(--commerce-panel-radius);
+  background: var(--shop-deck);
+  color: var(--shop-ink);
+  border: 0;
+}
+.dop-studio-interior .purchase-page-header .commerce218-page-heading { border: 0; }
+.dop-studio-interior .purchase-page-header .commerce218-heading-copy > p { color: var(--shop-muted); }
+.dop-studio-interior .purchase-page .purchase-page-header .commerce218-heading-copy h1 {
+  margin-block: .12em .2em;
+  color: var(--shop-ink);
+  font: 850 clamp(2.1rem, 4.25vw, 4.1rem)/1.04 var(--shop-font);
+  letter-spacing: -.065em;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.dop-studio-interior .purchase-page-header .commerce218-heading-actions :is(.purchase-text-link, .purchase-btn-outline) {
+  min-height: 44px;
+  padding-inline: 14px;
+  color: var(--shop-ink);
+  background: transparent;
+  border: 1px solid var(--shop-line);
+  border-radius: 999px;
+}
+.dop-studio-interior .purchase-page-header .commerce218-heading-actions :is(.purchase-text-link, .purchase-btn-outline):hover { background: var(--shop-wash); }
+.dop-studio-interior .purchase-page-header :is(button, a):focus-visible { outline-color: var(--shop-ink); }
+.dop-studio-interior .purchase-page-header .purchase-steps { color: var(--shop-muted); border-color: var(--shop-line); }
+.dop-studio-interior .purchase-page-header .purchase-steps > :is(a, span, svg) { color: var(--shop-muted); }
+.dop-studio-interior .purchase-page-header .purchase-steps [aria-current="step"] { color: var(--shop-ink); }
+.dop-studio-interior .purchase-page-header .purchase-step-number {
+  color: var(--shop-ink);
+  background: var(--shop-wash);
+  border-color: var(--shop-line);
+}
+.dop-studio-interior .purchase-page-header .purchase-steps [aria-current="step"] .purchase-step-number {
+  color: var(--shop-base);
+  background: var(--shop-ink);
+}
+
+/* Shopping: real packshots get a blue display stage; keep details and totals on paper. */
+.dop-studio-interior #pdp-view .pdp25-stage:not(.commerce27-placeholder) {
+  background: var(--shop-deck);
+  border: 0;
+  border-radius: var(--commerce-panel-radius);
+}
+.dop-studio-interior #pdp-view .pdp25-stage img {
+  mix-blend-mode: normal;
+  filter: drop-shadow(0 12px 17px color-mix(in srgb, var(--commerce-ink) 45%, transparent));
+}
+.dop-studio-interior #pdp-view .pdp25-info h1 {
+  color: var(--shop-base);
+  font-weight: 850;
+  letter-spacing: -.05em;
+}
+.dop-studio-interior #pdp-view .pdp211-price-panel,
+.dop-studio-interior .cart25 .cart25-team { background: var(--studio-sheet); border-color: var(--studio-rule); }
+.dop-studio-interior :is(.cart25, .checkout25) .purchase-layout {
+  gap: clamp(14px, 2vw, 26px);
+}
+.dop-studio-interior :is(.cart25, .checkout25) .purchase-summary {
+  border-color: var(--studio-rule);
+  box-shadow: inset 0 3px var(--shop-glow);
+}
+.dop-studio-interior :is(.cart25-product-copy, .checkout25-order-copy, .group-item-copy) { min-width: 0; }
+.dop-studio-interior :is(.cart25-image, .checkout25-order-image, .group-order-photo) { background: var(--studio-sheet); }
+.dop-studio-interior :is(.cart25-toolbar, .cart25-table-head) { border-color: var(--studio-rule); }
+
+/* Account, order history, and live group status. */
+.dop-studio-interior #account-view .customer26-welcome {
+  background: var(--shop-deck);
+  color: var(--shop-ink);
+  border: 0;
+}
+.dop-studio-interior #account-view .customer26-welcome :is(h2, h2 span) { color: var(--shop-ink); }
+.dop-studio-interior #account-view .customer26-welcome p { color: var(--shop-muted); }
+.dop-studio-interior #account-view .customer26-welcome-cta {
+  background: var(--shop-ink);
+  color: var(--shop-base);
+  border-radius: 999px;
+}
+.dop-studio-interior #account-view .customer26-welcome-cta:hover { background: var(--commerce-status-info-bg); }
+.dop-studio-interior :is(.customer26-order-head, .group-order-member-head, .group-order-status) {
+  border-color: var(--studio-rule);
+  background: var(--studio-sheet);
+}
+.dop-studio-interior .group-invite-link {
+  border: 1px solid var(--studio-rule);
+  border-radius: var(--commerce-panel-radius);
+  padding: 14px;
+  background: var(--commerce-paper);
+}
+.dop-studio-interior .group-order-page :is(.group-order-status, .group-order-join, .group-order-checkout) {
+  box-shadow: inset 0 3px var(--shop-glow);
+}
+.dop-studio-interior .group-order-page .group-order-actions { gap: 8px; }
+
+/* Sign-in and offers use the campaign hierarchy without changing forms or artwork. */
+.dop-studio-interior #login-view .login-shell-card.purchase-panel {
+  max-width: 1080px;
+  border: 1px solid var(--studio-rule);
+  border-radius: var(--commerce-panel-radius);
+}
+.dop-studio-interior #login-view .login-shell-card .login-intro {
+  color: var(--shop-ink);
+  background: var(--shop-deck);
+  border: 0;
+}
+.dop-studio-interior #login-view .login-intro :is(h1, h1 span, h2) { color: var(--shop-ink); }
+.dop-studio-interior #login-view .login-intro :is(p, .section-kicker) { color: var(--shop-muted); }
+.dop-studio-interior #login-view .login-benefits span {
+  color: var(--shop-ink);
+  background: var(--shop-wash);
+  border-color: var(--shop-line);
+}
+.dop-studio-interior #login-view .login-card h2 { color: var(--shop-base); letter-spacing: -.045em; }
+.dop-studio-interior #login-view .commerce-auth-submit { border-radius: 999px; }
+.dop-studio-interior #deals-view .deals-hero-card {
+  color: var(--shop-ink);
+  background: var(--shop-deck);
+  border: 0;
+  border-radius: var(--commerce-panel-radius);
+}
+.dop-studio-interior #deals-view .deals-hero-brand { color: var(--shop-ink); letter-spacing: -.064em; }
+.dop-studio-interior #deals-view .deals-hero-brand span { color: inherit; }
+.dop-studio-interior #deals-view .deals-hero-copy :is(.purchase-kicker, .deals-slogan, .deals-hero-desc) { color: var(--shop-muted); }
+.dop-studio-interior #deals-view :is(.coupon-strip-card, .voucher-ticket, .section-block > .container) { border-color: var(--studio-rule); }
+.dop-studio-interior #deals-view .deal-filter-chip { border-radius: 999px; }
+
+.dop-studio-interior > .site-footer.commerce-footer {
+  background: var(--shop-base);
+  color: var(--shop-muted);
+  border-color: var(--shop-line);
+}
+.dop-studio-interior .commerce-footer :is(.brand-dop, .brand-mart, h2, p, summary, nav a, nav button) { color: var(--shop-ink); }
+.dop-studio-interior .commerce-footer :is(.footer-group, .footer-bottom) { border-color: var(--shop-line); }
+.dop-studio-interior .commerce-footer :is(a, button, summary):focus-visible { outline-color: var(--shop-ink); }
+
+@media (max-width: 767px) {
+  .dop-studio-interior { --shop-gutter: clamp(12px, 3.8vw, 20px); }
+  .dop-studio-interior .site-header.commerce-header .header-inner { height: 56px; min-height: 56px; }
+  .dop-studio-interior .site-header .dop-shop-mark { justify-items: center; }
+  .dop-studio-interior .site-header .dop-shop-mark small { font-size: .57rem; }
+  .dop-studio-interior .site-header.commerce-header .header-left { grid-template-columns: 44px minmax(0,1fr) 44px; }
+  .dop-studio-interior .site-header.commerce-header.mobile-search-active .header-left { grid-template-columns: auto minmax(0,1fr) 44px; }
+  .dop-studio-interior .site-header.commerce-header :is(.mobile-menu-btn, .mobile-search-toggle) { min-width: 44px; min-height: 44px; }
+  .dop-studio-interior.storefront-layout .mobile-bnav {
+    background: var(--shop-base);
+    border-color: var(--shop-line);
+    box-shadow: none;
+  }
+  .dop-studio-interior .mobile-bnav .bnav-item :is(.bnav-label, .bnav-icon-wrap),
+  .dop-studio-interior .mobile-bnav .bnav-item { color: var(--shop-muted); }
+  .dop-studio-interior .mobile-bnav .bnav-item:is(.active, :hover) { background: var(--shop-wash); }
+  .dop-studio-interior .mobile-bnav .bnav-item.active :is(.bnav-label, .bnav-icon-wrap) { color: var(--shop-ink); }
+  .dop-studio-interior .mobile-bnav .bnav-item:focus-visible { outline: 2px solid var(--shop-ink); outline-offset: -2px; }
+  .dop-studio-interior .storefront-content .purchase-mobile-rail {
+    background: var(--commerce-paper);
+    border: 1px solid var(--studio-rule);
+  }
+  .dop-studio-interior .storefront-content :is(#cart-view, #checkout-view, #account-view, #orders-view, .group-order-page) .purchase-panel.purchase-page-header {
+    padding: 16px;
+    margin-block-end: 14px;
+    gap: 9px;
+  }
+  .dop-studio-interior .purchase-page .purchase-page-header .commerce218-page-heading {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-width: 0;
+  }
+  .dop-studio-interior .purchase-page-header .commerce218-heading-copy h1 { font-size: clamp(1.5rem, 6vw, 2.12rem); }
+  .dop-studio-interior .purchase-page .purchase-page-header .commerce218-heading-copy .purchase-kicker { display: block; font-size: .66rem; }
+  .dop-studio-interior .purchase-page .purchase-page-header .purchase-steps {
+    display: flex;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    margin: 0;
+  }
+  .dop-studio-interior .storefront-content :is(#cart-view, .purchase-page) .purchase-page-header .commerce218-heading-actions {
+    display: flex;
+    width: auto;
+    justify-content: flex-start;
+  }
+  .dop-studio-interior .purchase-page .purchase-page-header .commerce218-heading-actions :is(.purchase-text-link, .purchase-btn) { min-height: 44px; }
+  .dop-studio-interior .group-order-page .group-order-line button { width: 44px; height: 44px; }
+  .dop-studio-interior #login-view .login-shell-card .login-card { padding: 0 18px 22px; }
+  .dop-studio-interior #login-view .login-mobile-brand {
+    margin: 0 -18px 20px;
+    padding: 17px 15px;
+    color: var(--shop-ink);
+    background: var(--shop-deck);
+    border: 0;
+  }
+  .dop-studio-interior #login-view .login-mobile-brand .section-kicker { color: var(--shop-muted); margin: 0; }
+}

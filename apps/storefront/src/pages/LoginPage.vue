@@ -125,10 +125,8 @@ function changeMode() {
             @submit.prevent="submit"
           >
             <div class="login-mobile-brand" aria-hidden="true">
-              <div class="brand-logo login-brand-mark">
-                <span class="brand-dop">DOP</span><span class="brand-mart">Mart</span><span class="brand-sparks">✦</span>
-              </div>
-              <p class="login-brand-tagline">Small Money. Big Happy.</p>
+              <p class="section-kicker">DOP MART · FOR OFFICE, FOR YOU</p>
+              <strong>Small Money. Big Happy.</strong>
             </div>
             <h2>{{ isReg ? "Tạo tài khoản" : "Chào mừng trở lại" }}</h2>
             <p class="login-description">

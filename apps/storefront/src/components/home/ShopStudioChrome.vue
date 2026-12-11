@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StudioWordmark from "../common/StudioWordmark.vue";
 import { nextTick, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Gift, House, LayoutGrid, Menu, Search, ShoppingCart, UserRound, X } from '@lucide/vue';
@@ -36,9 +37,7 @@ function submitSearch() {
     <div class="dop-shop-light bg-radial-[ellipse_at_56%_38%] from-blue-800 via-blue-950 to-slate-950" aria-hidden="true"></div>
     <header class="dop-shop-header">
       <button type="button" class="dop-shop-icon dop-shop-menu" aria-label="Mở menu" @click="open('menu')"><Menu :size="21" aria-hidden="true" /></button>
-      <RouterLink :to="{ name: 'storefront' }" class="dop-shop-mark" aria-label="DOP Mart, trang chủ">
-        <strong>DOP<span>.</span>MART</strong><small>Small money — Big Happy</small>
-      </RouterLink>
+<StudioWordmark />
       <nav class="dop-shop-desktop-nav" aria-label="Điều hướng cửa hàng">
         <RouterLink :to="{ name: 'storefront' }" :aria-current="home ? 'page' : undefined">Trang chủ</RouterLink>
         <RouterLink :to="{ name: 'catalog' }" :aria-current="!home && route.query.category !== 'combo' ? 'page' : undefined">Sản phẩm</RouterLink>

@@ -259,9 +259,9 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 .group-order-page{--group-ink:var(--commerce-ink);--group-muted:var(--commerce-muted);--group-red:var(--commerce-action);--group-line:var(--commerce-line);color:var(--group-ink);background:var(--commerce-canvas)}
 .group-order-page .purchase-panel-heading p,.group-order-page .purchase-note,.group-order-status p{color:var(--group-muted)}
 .group-order-page .purchase-text-link{color:var(--group-red)}
-.group-order-page .purchase-panel{background:var(--commerce-paper);color:var(--group-ink);border:1px solid var(--group-line);border-radius:var(--commerce-panel-radius);box-shadow:none}
+.group-order-page .purchase-panel:not(.purchase-page-header){background:var(--commerce-paper);color:var(--group-ink);border:1px solid var(--group-line);border-radius:var(--commerce-panel-radius);box-shadow:none}
 .group-order-page h2,.group-order-page .purchase-panel-heading h2{color:var(--group-ink);font-size:19px;font-weight:800}
-.group-order-status{background:var(--commerce-paper)!important}.group-order-status p strong{font-variant-numeric:tabular-nums;color:var(--group-ink)}
+.group-order-status p strong{font-variant-numeric:tabular-nums;color:var(--group-ink)}
 .group-order-page .purchase-btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:var(--commerce-control-radius);font-weight:750}
 .group-order-page .purchase-btn-primary{background:var(--group-red);color:var(--commerce-paper);border:1px solid var(--commerce-action)}
 .group-order-page .purchase-btn-outline{background:var(--commerce-paper);color:var(--group-ink);border:1px solid var(--commerce-field-line)}

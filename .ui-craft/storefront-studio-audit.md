@@ -1,18 +1,22 @@
-# Rà soát đồng bộ Studio Storefront
+# Đồng bộ Studio Storefront
 
-**Phạm vi:** 10 màn khách hàng. Đã kiểm tra mã nguồn và mở các màn ở desktop 1440 × 900, mobile 390 × 740, với API NestJS và PostgreSQL kiểm thử riêng. Đây là rà soát giao diện và điểm chuyển trang, chưa phải chứng nhận mọi trạng thái nghiệp vụ. Admin không nằm trong đợt này.
+**Phạm vi:** 10 màn của khách hàng. Homepage và Gallery giữ bố cục đã duyệt; tám màn còn lại dùng nhận diện Studio. Admin không nằm trong bản này.
 
-| Màn | Trạng thái hiện tại | Việc cần làm để đồng bộ |
+| Màn | UI Studio | Luồng giữ nguyên |
 |---|---|---|
-| `/` | Studio, homepage riêng | Duy trì lối vào món có sẵn và đặt nhóm; mục tiêu giao không phải thời gian giao trực tiếp. |
-| `/products` | Studio, Gallery V14 | Giữ nguyên ảnh API, tên gọn, bộ lọc, lịch sử điều hướng. |
-| `/product` | Header, bố cục và thanh mua cũ | Áp dụng khung ảnh Studio và điều hướng chung; giữ giá, tồn kho, thông tin dinh dưỡng, nút mua và quay lại bộ lọc. |
-| `/cart` | Header và thành phần mua hàng cũ | Chuẩn hóa thẻ món, số lượng, tổng tiền, nút thanh toán và lối vào đặt nhóm. |
-| `/checkout` | Form và thanh hành động cũ | Chuẩn hóa nhãn, lỗi nhập liệu, phần tổng kết và chừa khoảng cho thanh mobile cố định. |
-| `/login` | Form nhận diện cũ | Áp dụng Studio mà vẫn giữ đăng nhập và đường dẫn quay lại. |
-| `/group-order/:code` | Giao diện đặt nhóm cũ | Làm rõ vai trò chủ nhóm và thành viên, trạng thái chốt, kết nối realtime. |
-| `/deals` | Banner, thẻ ưu đãi cũ | Đồng bộ thẻ ưu đãi, voucher và trạng thái không có ưu đãi. |
-| `/account` | Điều hướng tài khoản cũ | Đồng bộ hồ sơ, địa chỉ, menu mobile và trạng thái lưu/lỗi. |
-| `/orders` | Điều hướng và thẻ đơn cũ | Đồng bộ lịch sử, trạng thái rỗng, tiến trình và hiển thị trên điện thoại. |
+| `/` | Homepage biên tập riêng | Món có sẵn, ưu đãi, đặt nhóm. |
+| `/products` | Gallery V14 | Ảnh API, tên gọn, bộ lọc, lịch sử điều hướng. |
+| `/product` | Khung ảnh xanh navy, packshot giữ màu gốc, giá và tồn kho rõ | Zoom, tab thông tin/đánh giá, số lượng, giỏ, mua ngay, yêu thích, combo. |
+| `/cart` | Tiêu đề và tiến trình Studio, tóm tắt đơn, thanh hành động mobile | Chọn dòng, đổi số lượng, xóa, mã đã lưu, mua kèm, tạo nhóm, thanh toán. |
+| `/checkout` | Form nền sáng, phân nhóm giao hàng/ưu đãi/thanh toán, tổng tiền cố định mobile | Địa chỉ, validation, kiểm tra voucher và đặt COD. |
+| `/login` | Khung brand Studio ở desktop và mobile | Đăng nhập, đăng ký, hiện mật khẩu, lỗi, điều hướng sau đăng nhập. |
+| `/group-order/:code` | Khối trạng thái, link mời, thẻ các thành viên và nút số lượng | Tham gia, thêm món, gia hạn, chốt phần, đồng bộ, chủ nhóm đặt đơn COD. |
+| `/deals` | Hero navy giữ artwork, thẻ voucher và danh mục đồng bộ | Chọn danh mục, xem combo, lưu hoặc dùng voucher hiện có. |
+| `/account` | Tiêu đề, thẻ chào và menu tài khoản | Hồ sơ, địa chỉ, yêu thích, voucher, đăng xuất. |
+| `/orders` | Tiêu đề Studio, phân cấp bộ lọc, lịch sử và trạng thái rỗng | Tìm, lọc, theo dõi, xem chi tiết, mua lại. |
 
-**Thứ tự ưu tiên:** Chi tiết → Giỏ → Đăng nhập/Thanh toán → Đặt nhóm → Ưu đãi/Tài khoản/Đơn hàng. Trước khi đổi thanh điều hướng dùng chung, kiểm tra mục đang chọn và khoảng chừa cho nút mua/đặt đơn trên mobile; không bật Studio hàng loạt.
+Khung giao dịch tiếp tục dùng phần tìm kiếm gợi ý, drawer, footer, hành động tài khoản và yêu thích hiện có; dùng chung wordmark, token Studio và thứ tự tab mobile với homepage/catalog. Tính toán chiều cao thanh mua hàng, bàn phím mobile, router, store, API và cơ sở dữ liệu không đổi.
+
+**Phạm vi xác minh:** 8 màn ở 320, 390, 768, 1440 px với API NestJS và dữ liệu PostgreSQL kiểm thử riêng. Kiểm tra không tràn ngang ở trạng thái đã mở và thanh mua không đè lên dock. Các test `navigation.spec.ts` và `studio-interior.spec.ts` kiểm tra route, lối đặt nhóm, tiến trình và tìm kiếm.
+
+**Tồn tại trước bản UI:** Khách chưa đăng nhập mở link mời vào nhóm sẽ về Tài khoản sau khi đăng nhập thay vì trở lại phòng. Không sửa logic trong bản polish này.

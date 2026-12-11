@@ -143,7 +143,7 @@ onUnmounted(()=>{
 watch(()=>route.name,scheduleBottomControls,{flush:'post'});
 </script>
 <template>
-<div ref="layout" :class="isStudio ? 'dop-shop-shell' : 'storefront-layout'" :data-header-mode="isStudio ? undefined : 'standard'" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
+<div ref="layout" :class="isStudio ? 'dop-shop-shell' : 'storefront-layout dop-studio-interior'" :data-header-mode="isStudio ? undefined : 'standard'" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
 <TopStrip v-if="!isStudio" :inert="drawerOpen" />
 <SiteHeader v-if="!isStudio" :inert="drawerOpen" />
 <DrawerBackdrop v-if="!isStudio" />

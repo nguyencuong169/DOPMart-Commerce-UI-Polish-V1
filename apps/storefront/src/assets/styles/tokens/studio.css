@@ -1,0 +1,13 @@
+/* Studio surfaces use the same palette on editorial and transactional routes.
+   The commerce action, feedback and disabled roles keep their existing tokens. */
+:is(.dop-shop, .dop-studio-interior) {
+  --shop-ink: var(--text-inverse);
+  --shop-muted: color-mix(in srgb, var(--shop-ink) 82%, transparent);
+  --shop-line: color-mix(in srgb, var(--shop-ink) 28%, transparent);
+  --shop-wash: color-mix(in srgb, var(--shop-ink) 11%, transparent);
+  --shop-base: var(--color-blue-950, var(--commerce-ink));
+  --shop-glow: var(--color-blue-800, var(--shop-base));
+  --shop-gutter: clamp(16px, 4.2vw, 65px);
+  --shop-font: 'Be Vietnam Pro', Inter, system-ui, sans-serif;
+  --shop-deck: radial-gradient(ellipse at 85% 20%, var(--shop-glow), var(--shop-base) 78%);
+}
