@@ -29,7 +29,8 @@ function openCategory(id: string) {
             aria-label="Xem tất cả danh mục"
             @click="actions.openCatalogCategory('all')"
           >
-            <ArrowRight :size="17" aria-hidden="true" />
+            <span>Xem tất cả</span>
+            <ArrowRight :size="16" aria-hidden="true" />
           </button>
         </div>
 
@@ -50,29 +51,28 @@ function openCategory(id: string) {
 
 <style scoped>
 .category-capsule {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(16px, 2.2vw, 30px);
-  padding: clamp(14px, 1.5vw, 18px) clamp(22px, 2.5vw, 32px);
-  border-radius: 9999px;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 1.4vw, 18px);
+  padding: clamp(16px, 1.8vw, 22px) clamp(18px, 2.2vw, 28px);
+  border-radius: 24px;
   background: var(--commerce-paper);
-  border: 1px solid color-mix(in srgb, var(--commerce-line) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--commerce-line) 76%, transparent);
   box-shadow: 0 16px 40px color-mix(in srgb, var(--commerce-ink) 7%, transparent);
 }
 
 .category-capsule-lead {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding-right: clamp(18px, 2vw, 28px);
-  border-right: 1px solid color-mix(in srgb, var(--commerce-line) 82%, transparent);
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
 }
 
 .category-capsule-title {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: clamp(15px, 1.25vw, 17px);
+  font-size: clamp(17px, 1.4vw, 21px);
   font-weight: 800;
   line-height: 1.25;
   letter-spacing: -0.025em;
@@ -80,19 +80,24 @@ function openCategory(id: string) {
 }
 
 .category-capsule-title span {
-  display: block;
+  display: inline;
+  margin-left: 5px;
 }
 
 .category-capsule-all {
   flex: none;
-  width: 34px;
-  height: 34px;
+  height: 36px;
+  padding: 0 14px;
   border-radius: 9999px;
   border: 1px solid color-mix(in srgb, var(--commerce-line) 95%, transparent);
-  background: var(--commerce-paper);
+  background: var(--commerce-neutral);
   color: var(--commerce-ink);
-  display: grid;
-  place-items: center;
+  font: 700 13.5px/1 var(--font-body);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 160ms var(--ease-out),
@@ -101,10 +106,18 @@ function openCategory(id: string) {
     transform 160ms var(--ease-out);
 }
 
+.category-capsule-all svg {
+  flex: none;
+  transition: transform 160ms var(--ease-out);
+}
+
 .category-capsule-all:hover {
   background: var(--commerce-action);
   border-color: var(--commerce-action);
   color: var(--commerce-paper);
+}
+
+.category-capsule-all:hover svg {
   transform: translateX(2px);
 }
 
@@ -113,42 +126,20 @@ function openCategory(id: string) {
   outline-offset: 2px;
 }
 
-@media (max-width: 1023px) {
-  .category-capsule {
-    border-radius: 28px;
-  }
-}
-
-@media (max-width: 959px) {
-  .category-capsule {
-    grid-template-columns: 1fr;
-    gap: 12px;
-    padding: 14px 16px;
-    border-radius: 24px;
-  }
-  .category-capsule-lead {
-    justify-content: space-between;
-    padding-right: 0;
-    border-right: 0;
-  }
-  .category-capsule-title span {
-    display: inline;
-    margin-left: 4px;
-  }
-}
-
 @media (max-width: 767px) {
   .category-capsule {
-    padding: 13px 14px 12px;
-    border-radius: 22px;
-    gap: 10px;
+    padding: 14px 14px 12px;
+    border-radius: 20px;
+    gap: 11px;
   }
   .category-capsule-title {
-    font-size: 15px;
+    font-size: 16px;
   }
   .category-capsule-all {
-    width: 30px;
-    height: 30px;
+    height: 32px;
+    padding: 0 11px;
+    font-size: 12.5px;
+    gap: 4px;
   }
 }
 </style>

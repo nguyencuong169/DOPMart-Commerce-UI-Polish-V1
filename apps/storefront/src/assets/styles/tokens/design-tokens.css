@@ -97,7 +97,7 @@
   --search-height: 40px;
   --icon-btn-size: 38px;
   --badge-size: 17px;
-  --container-max-width: 1440px;
+  --container-max-width: 100%;
   --hero-cutout-max-height: 295px;
   --cat-card-size: 84px;
   --cat-card-max-size: 145px;

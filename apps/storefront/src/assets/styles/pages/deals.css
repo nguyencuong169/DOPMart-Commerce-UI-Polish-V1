@@ -838,13 +838,21 @@
 
 :is(#storefront-view.commerce-home,#deals-view,.purchase-page) .commerce218-section-head .commerce218-heading-copy {
   min-width: 0;
+  max-width: 100%;
 }
 
 :is(#storefront-view.commerce-home,#deals-view,.purchase-page) .commerce218-section-head .section-heading {
+  display: block;
+  max-width: 100%;
   font: 750 var(--commerce-section-size)/1.25 var(--font-heading);
   letter-spacing: -.025em;
   color: var(--commerce-ink);
   margin: 0;
+}
+
+:is(#storefront-view.commerce-home,#deals-view,.purchase-page) .commerce218-section-head .section-heading--icon {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 :is(#storefront-view.commerce-home,#deals-view,.purchase-page) .commerce218-section-head .section-eyebrow {
@@ -1191,10 +1199,19 @@
   }
 }
 
+@media (min-width: 1440px) {
+  #deals-view #deals-hot-grid.commerce-deals-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1023px) {
   #deals-view .commerce-deals-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
+  }
+  #deals-view #deals-combos-grid.commerce-deals-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1205,12 +1222,13 @@
   }
   #deals-view > :is(.deals-hero, .section-block),
   #deals-view #deals-combos-sec,
-  #deals-view #deals-category-sec,
   #deals-view #deals-hot-shelf {
     padding-inline: var(--commerce-page-gutter);
     padding-block: 8px;
   }
-  #deals-view .commerce-deals-grid {
+  #deals-view .commerce-deals-grid,
+  #deals-view #deals-hot-grid.commerce-deals-grid,
+  #deals-view #deals-combos-grid.commerce-deals-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
@@ -1247,11 +1265,12 @@
     font-size: 13px;
   }
   #deals-view .commerce218-section-head,
-  #deals-view .section-head {
+  #deals-view .section-head.commerce218-section-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     margin-bottom: 10px;
     gap: 6px 12px;
     align-items: center;
-    flex-wrap: nowrap;
   }
   #deals-view .commerce218-section-head .section-kicker,
   #deals-view .commerce218-section-head .shelf-description,
@@ -1265,13 +1284,15 @@
   }
   #deals-view .commerce218-section-head h2,
   #deals-view .section-head h2 {
+    display: block;
+    min-width: 0;
     margin: 0;
     font-size: clamp(16px, 4.3vw, 18px);
     font-weight: 800;
     letter-spacing: -0.025em;
     line-height: 1.25;
     white-space: normal;
-    text-wrap: balance;
+    text-wrap: wrap;
     overflow-wrap: break-word;
   }
   #deals-view .commerce218-section-head .commerce218-section-action,
@@ -1281,10 +1302,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
+    grid-column: 2;
+    grid-row: 1;
     min-height: 28px;
     padding: 0;
     margin: 0;
     align-self: center;
+    justify-self: end;
     flex-shrink: 0;
     max-width: none;
     font-size: 12.5px;
@@ -1373,12 +1397,14 @@
   }
 }
 
-#deals-view .commerce218-section-head h2 {
-  font-family: var(--font-heading);
-  font-size: var(--commerce-section-size);
-  font-weight: 750;
-  line-height: 1.24;
-  letter-spacing: -0.025em;
+@media (min-width: 768px) {
+  #deals-view .commerce218-section-head h2 {
+    font-family: var(--font-heading);
+    font-size: var(--commerce-section-size);
+    font-weight: 750;
+    line-height: 1.24;
+    letter-spacing: -0.025em;
+  }
 }
 
 #deals-view .coupon-strip-title {

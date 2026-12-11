@@ -537,11 +537,11 @@ onUnmounted(() => {
   50% { transform: translate(10%, -28%) rotate(calc(var(--piece-tilt) + 24deg)); }
 }
 
-/* Compact, sleek bottom-right carousel controller */
+/* Balanced bottom-right carousel controller on desktop, compact only on mobile */
 .campaign-navigation {
   position: absolute;
-  right: max(var(--commerce-page-gutter, clamp(16px, 3vw, 48px)), calc((100% - var(--container-max-width, 1440px)) / 2 + var(--commerce-page-gutter, clamp(16px, 3vw, 48px))));
-  bottom: 40px;
+  right: max(var(--commerce-page-gutter, clamp(16px, 2.4vw, 40px)), calc((100% - var(--container-max-width, 100%)) / 2 + var(--commerce-page-gutter, clamp(16px, 2.4vw, 40px))));
+  bottom: 48px;
   z-index: 6;
   display: flex;
   align-items: center;
@@ -550,9 +550,9 @@ onUnmounted(() => {
 .campaign-pagination {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  height: 30px;
-  padding: 2px 5px;
+  gap: 4px;
+  height: 46px;
+  padding: 5px 10px;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--gray-700) 44%, transparent);
   border: 1px solid color-mix(in srgb, var(--commerce-paper) 26%, transparent);
@@ -562,13 +562,13 @@ onUnmounted(() => {
 .campaign-dots {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 0 2px;
+  gap: 5px;
+  padding: 0 6px;
 }
 .campaign-nav-sep {
   width: 1px;
-  height: 12px;
-  margin: 0 2px;
+  height: 20px;
+  margin: 0 6px;
   background: color-mix(in srgb, var(--commerce-paper) 28%, transparent);
 }
 .campaign-navigation button {
@@ -585,24 +585,32 @@ onUnmounted(() => {
 }
 .campaign-arrow,
 .campaign-pause {
-  width: 24px;
-  height: 24px;
+  width: 36px;
+  height: 36px;
+}
+.campaign-arrow svg {
+  width: 18px;
+  height: 18px;
+}
+.campaign-pause svg {
+  width: 14px;
+  height: 14px;
 }
 .campaign-dot {
   width: auto;
-  height: 24px;
-  padding: 0 3px;
+  height: 36px;
+  padding: 0 5px;
 }
 .campaign-dot span {
   display: block;
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   background: color-mix(in srgb, var(--commerce-paper) 45%, transparent);
   border-radius: 9999px;
   transition: width 220ms var(--ease-out), background-color 180ms var(--ease-out);
 }
 .campaign-dot.is-active span {
-  width: 16px;
+  width: 26px;
   background: var(--commerce-paper);
 }
 .campaign-navigation button:hover {
@@ -734,13 +742,30 @@ onUnmounted(() => {
     bottom: 24px;
   }
   .campaign-pagination {
+    gap: 2px;
     height: 28px;
     padding: 2px 4px;
+  }
+  .campaign-dots {
+    gap: 2px;
+    padding: 0 2px;
+  }
+  .campaign-nav-sep {
+    height: 12px;
+    margin: 0 2px;
   }
   .campaign-arrow,
   .campaign-pause {
     width: 22px;
     height: 22px;
+  }
+  .campaign-arrow svg {
+    width: 14px;
+    height: 14px;
+  }
+  .campaign-pause svg {
+    width: 11px;
+    height: 11px;
   }
   .campaign-dot {
     height: 22px;

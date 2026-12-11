@@ -17,12 +17,11 @@ import DealsFilter from "../components/deals/DealsFilter.vue";
 import snackArtwork from "../assets/banner/compact/premium-snack-mobile.webp";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
-import CategoryTile from "../components/common/CategoryTile.vue";
 import { computed, ref, onMounted } from "vue";
 import { RouterLink } from "vue-router";
 import { ChevronRight } from "@lucide/vue";
 
-import { initialLoading, hasCatalogSnapshot, categories, loadCategories } from "../stores/catalog";
+import { initialLoading, hasCatalogSnapshot } from "../stores/catalog";
 import { discountPercent } from "../utils/discountPercent";
 import * as customer from "../services/customer";
 
@@ -36,21 +35,7 @@ const comboDeals = computed(() =>
     )
     .slice(0, 4),
 );
-const categoryCards = computed(() =>
-  categories
-    .filter((card) => card.id !== "sale" && card.id !== "all")
-    .map((card) => ({
-      ...card,
-      maxDiscount: Math.max(
-        0,
-        ...products
-          .filter((p) => p.category === card.id)
-          .map((p) => discountPercent(p.price, p.oldPrice)),
-      ),
-    })),
-);
 void loadProducts();
-void loadCategories();
 
 async function loadVouchers() {
   vouchersLoading.value = true;
@@ -251,38 +236,7 @@ function pick(id: string) {
       </div>
     </section>
 
-    <!-- 4. 'Ưu đãi theo danh mục' Category Cards -->
-    <section
-      id="deals-category-sec"
-      class="section-block commerce-categories"
-      aria-labelledby="deals-category-heading"
-    >
-      <div class="container">
-        <SectionHeader
-          kicker="DANH MỤC NỔI BẬT"
-          title="Ưu đãi theo danh mục"
-          description="Chọn nhanh nhóm sản phẩm bạn đang tìm kiếm."
-          heading-id="deals-category-heading"
-          action-label="Xem tất cả ưu đãi →"
-          @action="pick('all')"
-        />
-
-        <div class="category-row" id="deals-category-grid">
-          <CategoryTile
-            v-for="card in categoryCards"
-            :key="card.id"
-            :id="card.id"
-            :name="card.name"
-            :icon="card.icon"
-            :selected="dealsState.category === card.id"
-            :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'"
-            @select="pick"
-          />
-        </div>
-      </div>
-    </section>
-
-    <!-- 5. 'Sản phẩm đang giảm giá' with Filter Chips -->
+    <!-- 4. 'Sản phẩm đang giảm giá' with Filter Chips -->
     <section
       id="deals-hot-shelf"
       class="section-block"
@@ -320,27 +274,3 @@ function pick(id: string) {
     </section>
   </section>
 </template>
-
-<style scoped>
-#deals-category-sec #deals-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;width:100%;max-width:none;overflow:visible;justify-items:stretch}
-#deals-category-sec #deals-category-grid :deep(.cat-card){width:100%;max-width:none;min-width:0;height:auto;box-sizing:border-box;justify-content:flex-start;gap:0;padding:0;overflow:hidden}
-#deals-category-sec #deals-category-grid :deep(.cat-art){display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 auto;width:100%;max-width:none;height:112px;box-sizing:border-box;overflow:hidden;margin:0;padding:0;border-radius:0;background:var(--commerce-neutral)}
-#deals-category-sec #deals-category-grid :deep(.cat-art img){position:static;display:block;width:100%;height:100%;object-fit:cover;object-position:center;mix-blend-mode:normal;transform:none;box-sizing:border-box}
-#deals-category-sec #deals-category-grid :deep(.category-tile-copy){padding:10px 10px 12px;width:100%;box-sizing:border-box}
-#deals-category-sec #deals-category-grid :deep(.category-tile-arrow){display:none}
-@media(min-width:1080px){
-  #deals-category-sec #deals-category-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
-  #deals-category-sec #deals-category-grid :deep(.cat-art){height:94px}
-}
-@media(min-width:768px) and (max-width:1079px){
-  #deals-category-sec #deals-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-@media(max-width:767px){
-  #deals-category-sec #deals-category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  #deals-category-sec #deals-category-grid :deep(.cat-card){border:0;border-radius:18px;box-shadow:0 2px 12px color-mix(in srgb,var(--commerce-ink) 5%,transparent)}
-  #deals-category-sec #deals-category-grid :deep(.cat-art){height:96px}
-  #deals-category-sec #deals-category-grid :deep(.category-tile-copy){padding:8px 10px 10px}
-  #deals-category-sec #deals-category-grid :deep(.cat-label){font-size:13.5px;font-weight:750}
-  #deals-category-sec #deals-category-grid :deep(.category-offer-caption){font-size:12.5px;font-weight:600}
-}
-</style>

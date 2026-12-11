@@ -514,7 +514,7 @@
     justify-content: space-between;
   }
   .site-header.commerce-header .header-search {
-    max-width: 500px;
+    max-width: clamp(420px, 38vw, 680px);
   }
 }
 

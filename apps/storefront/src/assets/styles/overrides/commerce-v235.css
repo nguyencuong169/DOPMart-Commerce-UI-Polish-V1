@@ -20,8 +20,8 @@
   --surface-sunken: var(--commerce-neutral);
   --surface-card: var(--commerce-paper);
   --surface-canvas: var(--commerce-canvas);
-  --container-max-width: 1440px;
-  --commerce-page-gutter: clamp(16px, 3vw, 48px);
+  --container-max-width: 100%;
+  --commerce-page-gutter: clamp(16px, 2.4vw, 40px);
   --commerce-home-section-gap: clamp(28px, 3.6vw, 46px);
   --commerce-action-soft: color-mix(in srgb, var(--commerce-action) 10%, var(--commerce-paper));
   --commerce-red: var(--commerce-action);

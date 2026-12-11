@@ -529,7 +529,8 @@
 /* Tablet Layout (768px - 959px): Compact Horizontal Showcase Strip + Form */
 @media (min-width: 768px) and (max-width: 959px) {
   .commerce-login .login-shell-card.purchase-panel {
-    max-width: 660px;
+    max-width: none;
+    width: 100%;
   }
   .commerce-login .login-shell-card .login-intro {
     display: grid;
