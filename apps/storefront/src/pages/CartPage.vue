@@ -306,20 +306,20 @@ async function removeSelected() {
                     @change="actions.toggleCartItemCheck(item.id)"
                 /></label>
                 <RouterLink
-                  :to="{ name: 'pdp', query: { id: item.productId ?? item.id.split("::")[0] } }"
+                  :to="{ name: 'pdp', query: { id: item.productId ?? item.id.split('::')[0] } }"
                   class="cart25-image"
                   :aria-label="'Xem ' + item.product.name"
                   ><CatalogProductArtwork :product="item.product"
                 /></RouterLink>
                 <div class="cart25-product-copy">
                   <RouterLink
-                    :to="{ name: 'pdp', query: { id: item.id } }"
+                    :to="{ name: 'pdp', query: { id: item.productId ?? item.id.split('::')[0] } }"
                     class="cart25-product-name"
                     >{{ item.product.name }}</RouterLink
                   ><small class="cart25-stock" v-if="item.product.inventory"
                     >Còn {{ item.stock }} sản phẩm</small
                   ><span class="cart25-mobile-price"
-                    >{{ formatMoney(item.product.price) }}<span class="cart25-unit-suffix"> / sản phẩm</span></span
+                    >{{ formatMoney(item.unitPrice ?? item.product.price) }}<span class="cart25-unit-suffix"> / {{ item.unitName || item.product.unit }}</span></span
                   >
                 </div>
               </div>
@@ -328,7 +328,7 @@ async function removeSelected() {
                 ><del
                   v-if="
                     item.product.oldPrice &&
-                    item.product.oldPrice > item.product.price
+                    item.conversionRate === 1 && item.product.oldPrice > (item.unitPrice ?? item.product.price)
                   "
                   >{{ formatMoney(item.product.oldPrice) }}</del
                 >
