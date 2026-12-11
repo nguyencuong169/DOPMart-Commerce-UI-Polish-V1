@@ -13,12 +13,10 @@ import AccountModal from "../components/AccountModal.vue"
 import Toast from "../components/Toast.vue"
 import { RouterView, useRoute } from "vue-router";
 import { computed, onMounted, onUnmounted, ref, watch, nextTick } from "vue";
-import { activeHeroTheme } from "../stores/home";
 import { drawerOpen } from "../stores/mobileUi";
 import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewport";
 const route=useRoute();
 const isHome=computed(()=>route.name==='storefront');
-const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);
 const keyboardOpen=ref(false);
@@ -109,42 +107,10 @@ function refreshBottomControls(){
   }
   measureBottomControls();
 }
-const surface=ref<{height:number; glow:{left:string;top:string;width:string;height:string}}|null>(null);
-let observer:ResizeObserver|undefined;
-function updateScroll(){scrolled.value=window.scrollY>24;}
-
-// Position a single background behind both masthead rows and the entire hero.
-// The lighting uses the original art-stage geometry at every viewport width.
-function measureSurface(){
-  const root=layout.value;
-  const hero=root?.querySelector<HTMLElement>('#hero-section');
-  const glow=hero?.querySelector<HTMLElement>('.campaign-glow');
-  if(!isHome.value || !root || !hero || !glow){surface.value=null;return;}
-  const origin=root.getBoundingClientRect(), end=hero.getBoundingClientRect(), light=glow.getBoundingClientRect();
-  const masthead=Math.max(0,hero.getBoundingClientRect().top-origin.top);
-  const offset=Math.ceil(masthead)+'px';
-  if(root.style.getPropertyValue('--commerce-hero-offset')!==offset)root.style.setProperty('--commerce-hero-offset',offset);
-  const height=end.bottom-origin.top;
-  if(height<=0||light.width<=0||light.height<=0){surface.value=null;return;}
-  surface.value={
-    height,
-    glow:{left:(light.left-origin.left)+'px',top:(light.top-origin.top)+'px',width:light.width+'px',height:light.height+'px'},
-  };
-}
-function refreshSurface(){
-  observer?.disconnect();
-  if(!isHome.value){surface.value=null;return;}
-  const root=layout.value;
-  root?.querySelectorAll('.top-strip,.commerce-header,#hero-section,.campaign-art').forEach(el=>observer?.observe(el));
-  measureSurface();
-}
 onMounted(()=>{
-  updateScroll();
-  if(typeof ResizeObserver!=='undefined')observer=new ResizeObserver(measureSurface);
-  refreshSurface();
   if(typeof ResizeObserver!=='undefined')bottomObserver=new ResizeObserver(measureBottomControls);
   if(typeof MutationObserver!=='undefined'&&content.value){
-    routeObserver=new MutationObserver(()=>{scheduleBottomControls();if(isHome.value&&!surface.value)refreshSurface();});
+    routeObserver=new MutationObserver(scheduleBottomControls);
     routeObserver.observe(content.value,{childList:true,subtree:true});
   }
   refreshBottomControls();
@@ -156,8 +122,6 @@ onMounted(()=>{
   document.addEventListener('focusin',scheduleViewport);
   document.addEventListener('focusout',scheduleViewport);
   window.addEventListener('resize',scheduleBottomControls,{passive:true});
-  window.addEventListener('resize',measureSurface,{passive:true});
-  window.addEventListener('scroll',updateScroll,{passive:true});
 });
 onUnmounted(()=>{
   cancelAnimationFrame(viewportFrame);
@@ -167,26 +131,19 @@ onUnmounted(()=>{
   window.removeEventListener('scroll',scheduleViewport);
   document.removeEventListener('focusin',scheduleViewport);
   document.removeEventListener('focusout',scheduleViewport);
-  observer?.disconnect();
   bottomObserver?.disconnect();
   routeObserver?.disconnect();
   document.documentElement.style.removeProperty('--commerce-nav-measured');
   document.documentElement.style.removeProperty('--commerce-rail-measured');
   window.removeEventListener('resize',scheduleBottomControls);
   cancelAnimationFrame(bottomFrame);bottomFrame=0;
-  window.removeEventListener('resize',measureSurface);
-  window.removeEventListener('scroll',updateScroll);
 });
-watch(()=>route.name,()=>{updateScroll();scheduleBottomControls();},{flush:'post'});
-watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
+watch(()=>route.name,scheduleBottomControls,{flush:'post'});
 </script>
 <template>
-<div ref="layout" class="storefront-layout" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
-<div v-if="isHome" class="campaign-surface" aria-hidden="true" :style="surface ? {height: surface.height + 'px'} : undefined">
-  <div v-if="surface" class="campaign-surface-glow" :style="surface.glow"></div>
-</div>
-<TopStrip :inert="drawerOpen" />
-<SiteHeader :inert="drawerOpen" />
+<div ref="layout" class="storefront-layout" :data-header-mode="isHome ? 'gallery' : 'standard'" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
+<TopStrip v-if="!isHome" :inert="drawerOpen" />
+<SiteHeader :gallery="isHome" :inert="drawerOpen" />
 <DrawerBackdrop />
 <MobileDrawer />
 <div ref="content" class="storefront-content" :inert="drawerOpen"><RouterView /></div>

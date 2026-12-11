@@ -86,6 +86,12 @@ Before marking work complete:
 - CI compares raw color occurrence counts per changed source file against the base revision using `qa/storefront-color-tokens.mjs`. Existing legacy literals are grandfathered, not certified; migrate them progressively. The guard runs self-tests before the diff check. It reports files and color values, not exact source lines. Named colors, dynamically constructed values and same-count relocations are not comprehensively detected. The lexical check is not a full CSS parser or computed-style audit. Verify actual rendered states on mobile and desktop before claiming full compliance.
 
 
+### Storefront Gallery homepage (V14)
+- The homepage leads with a product gallery, not the campaign carousel. Use one DOP.MART wordmark and slogan in the homepage masthead. The blue studio lighting belongs only to the gallery and its navigation; it uses the existing Tailwind color scale for decoration. Keep shared commerce action/status tokens, cart, checkout and other routes unchanged.
+- Show four columns on desktop, three on tablet and two on phones; show two rows on short phones. Keep native page scroll for benefits, legacy campaign art and other sections below the gallery. Keep a visible route to the full catalog and to the existing group-order panel.
+- Source artwork, product identifiers, prices, availability and category IDs come from the existing storefront API. The rail uses buttons and announces its page; category/page selection remains in the URL. Truncated names keep their full accessible text. Loading, empty, stale and retry states remain distinct. Honor reduced motion and test short screens with fixed navigation.
+
+
 ## Admin shared button and confirmation contract (2026-12-07)
 - `PosButton.vue` and global Admin button rules in `receipt-base.css` are the canonical source for primary, secondary/ghost, warning (amber), destructive (coral), and informational (sky) actions.
 - Use one primary action per decision area. Primary is solid neon; secondary is neutral/ghost with dashed border; warning is amber; destructive is coral; informational is sky. Never map amber to coral or use success green for destructive actions.

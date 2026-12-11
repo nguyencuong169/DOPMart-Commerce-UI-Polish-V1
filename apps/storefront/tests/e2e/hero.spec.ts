@@ -197,7 +197,7 @@ test('studio lighting fades on all edges and ice and condensation animate indepe
   await page.goto('/');
   const hero = page.locator('#hero-section');
   await hero.locator('.campaign-tab').nth(2).click();
-  const lighting = page.locator('.campaign-surface-glow');
+  const lighting = hero.locator('.campaign-glow');
   await expect(lighting).toHaveCSS('background-image', /closest-side/);
   const rayMask = await lighting.evaluate(el => getComputedStyle(el, '::after').maskImage);
   expect(rayMask).toContain('closest-side');

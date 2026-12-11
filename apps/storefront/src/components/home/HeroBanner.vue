@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { HERO_SLIDES } from '../../data/homeData';
-import { activeHeroTheme } from '../../stores/home';
 import { actions } from '../../runtime/storefront';
 import { catalog, resetCatalog } from '../../stores/catalog';
 import { createHeroAutoplay } from '../../utils/heroAutoplay';
@@ -27,7 +26,6 @@ const index = ref(0);
 const paused = ref(false);
 const motionPaused=computed(()=>paused.value||!inView.value||!pageVisible.value);
 const slide = computed(() => HERO_SLIDES[index.value]!);
-watch(() => slide.value.id, theme => { activeHeroTheme.value = theme; }, { immediate: true, flush: 'sync' });
 // Positions are relative to the art stage, never to the viewport.
 const snackPieces = [
   { sprite: 0, x: 3, y: 20, size: 13, tilt: -22, duration: 4.1, delay: -1.0 },
@@ -165,7 +163,6 @@ onMounted(() => {
 });
 onUnmounted(() => {
   stopTimer();
-  activeHeroTheme.value = 'brand';
   reduceMotion?.removeEventListener('change', motionPreferenceChanged);
   document.removeEventListener('visibilitychange', visibilityChanged);
   observer?.disconnect();cancelPrefetch();
@@ -215,7 +212,7 @@ onUnmounted(() => {
             <div class="campaign-glow"></div>
             <img v-if="visual.burst" class="campaign-burst campaign-burst--back" :class="'campaign-burst--' + slide.id" :src="visual.burst" :srcset="heroSrcset(visual.burst)" :sizes="heroSizes" alt="" decoding="async" />
             <div class="campaign-floor"></div>
-            <img class="campaign-pack" :src="visual.artwork" :srcset="heroSrcset(visual.artwork)" :sizes="heroSizes" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" @load="warmNext" />
+            <img class="campaign-pack" :src="visual.artwork" :srcset="heroSrcset(visual.artwork)" :sizes="heroSizes" alt="" decoding="async" width="1448" height="1086" loading="lazy" @load="warmNext" />
             <!-- The lower noodle ribbon passes in front of the cups, while the
                  matching upper portion remains behind. Both move in phase. -->
             <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front campaign-burst--value" :src="noodleRibbon" :srcset="heroSrcset(noodleRibbon)" :sizes="heroSizes" alt="" decoding="async" />

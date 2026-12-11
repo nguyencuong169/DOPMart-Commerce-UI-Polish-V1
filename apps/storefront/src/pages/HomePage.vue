@@ -21,7 +21,6 @@ import ProductGallery from "../components/home/ProductGallery.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
 import PromoBanner from "../components/home/PromoBanner.vue";
 import GroupOrderBanner from "../components/home/GroupOrderBanner.vue";
-import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { Truck, ShoppingBasket, Clock3, HeartHandshake } from "@lucide/vue";
 const HOME_SHELF_LIMIT = 4;
@@ -99,18 +98,9 @@ onMounted(loadHome);
 <template>
   <main id="storefront-view" class="commerce-home" lang="vi">
     <div id="top" tabindex="-1"></div>
-    <ProductGallery :loading="initialLoading" :failed="Boolean(error)" />
+    <ProductGallery :loading="initialLoading" :failed="Boolean(error)" @retry="loadHome" />
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />
-    <div v-if="error && !hasCatalogSnapshot" class="container commerce214-home-state">
-      <EmptyState
-        variant="error"
-        title="Chưa tải được sản phẩm"
-        message="Kiểm tra kết nối và thử lại."
-        action-label="Thử lại"
-        @action="loadHome"
-      />
-    </div>
     <div v-if="error && hasCatalogSnapshot" class="container commerce214-home-state">
       <p class="commerce214-stale" role="status">
         Chưa cập nhật được sản phẩm mới.

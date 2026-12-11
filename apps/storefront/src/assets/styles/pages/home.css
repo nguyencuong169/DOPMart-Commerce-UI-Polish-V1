@@ -469,61 +469,13 @@
   }
 }
 
-.storefront-layout[data-home-theme] {
-  position: relative;
-  isolation: isolate;
-}
-
-.storefront-layout[data-home-theme="brand"] {
-  --campaign-stage-gradient: linear-gradient(112deg,var(--commerce-action-hover) 8%,var(--commerce-action) 65%,var(--commerce-action-hover) 125%);
-  --campaign-masthead-ink: var(--commerce-action-hover);
-  --campaign-light: var(--commerce-action);
-  --campaign-ray-opacity: .88;
-  --campaign-top-shade: color-mix(in srgb, var(--commerce-action-hover) 40%, transparent);
-}
-
-.storefront-layout[data-home-theme="value"] {
-  --campaign-stage-gradient: linear-gradient(112deg,var(--commerce-action-hover) 8%,var(--commerce-action) 65%,var(--commerce-action-hover) 125%);
-  --campaign-masthead-ink: var(--commerce-action-hover);
-  --campaign-light: var(--commerce-promo-gold);
-  --campaign-ray-opacity: .88;
-  --campaign-top-shade: color-mix(in srgb, var(--commerce-action-hover) 44%, transparent);
-}
-
-.storefront-layout[data-home-theme="break"] {
-  --campaign-stage-gradient: linear-gradient(112deg,var(--commerce-status-warning) 0%,var(--commerce-action) 35%,var(--commerce-promo-gold) 69%,var(--commerce-promo-gold) 100%);
-  --campaign-masthead-ink: var(--commerce-action-hover);
-  --campaign-light: var(--commerce-action-soft);
-  --campaign-ray-opacity: .48;
-  --campaign-top-shade: color-mix(in srgb, var(--commerce-action-hover) 69%, transparent);
-}
-
-.campaign-surface {
-  position: absolute;
-  inset: 0 0 auto;
-  height: calc(var(--commerce-sticky-height) + 32px);
-  background-color: var(--campaign-masthead-ink,var(--commerce-action-hover));
-  background-image: var(--campaign-stage-gradient,linear-gradient(112deg,var(--commerce-action-hover),var(--commerce-action)));
-  overflow: hidden;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.campaign-surface-glow {
-  position: absolute;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.campaign-glow,
-.campaign-surface-glow {
+.campaign-glow {
   background: radial-gradient(ellipse closest-side at 49% 49%,
     var(--campaign-light) 0%,color-mix(in srgb,var(--campaign-light) 58%,transparent) 28%,
     color-mix(in srgb,var(--campaign-light) 19%,transparent) 62%,transparent 94%);
 }
 
-.campaign-glow::after,
-.campaign-surface-glow::after {
+.campaign-glow::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -531,56 +483,6 @@
   mask-image: radial-gradient(ellipse closest-side at 49% 49%,var(--commerce-ink) 0%,var(--commerce-ink) 20%,color-mix(in srgb, var(--commerce-ink) 60%, transparent) 54%,transparent 94%);
   -webkit-mask-image: radial-gradient(ellipse closest-side at 49% 49%,var(--commerce-ink) 0%,var(--commerce-ink) 20%,color-mix(in srgb, var(--commerce-ink) 60%, transparent) 54%,transparent 94%);
   opacity: var(--campaign-ray-opacity,.88);
-}
-
-.campaign-surface::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom,var(--campaign-top-shade) 0,var(--campaign-top-shade) 70px,transparent 290px);
-  pointer-events: none;
-}
-
-.storefront-layout[data-home-theme] > .storefront-content,
-.storefront-layout[data-home-theme] > .top-strip {
-  position: relative;
-  z-index: 1;
-  background-color: transparent;
-}
-
-.storefront-layout[data-home-theme] #storefront-view.commerce-home,
-.storefront-layout[data-home-theme] #hero-section.campaign-hero {
-  background: transparent;
-}
-
-.storefront-layout[data-surface-ready="true"] #hero-section .campaign-banner {
-  background: transparent !important;
-}
-
-.storefront-layout[data-surface-ready="true"] #hero-section .campaign-glow {
-  visibility: hidden;
-}
-
-.storefront-layout[data-home-theme] .top-strip {
-  background: transparent;
-  color: var(--commerce-paper);
-  border: 0;
-  box-shadow: none;
-}
-
-@media (max-width: 767px) {
-  .storefront-layout[data-home-theme="brand"] {
-    --campaign-stage-gradient: linear-gradient(165deg,var(--commerce-action-hover) 7%,var(--commerce-action) 72%,var(--commerce-action-hover) 125%);
-  }
-  .storefront-layout[data-home-theme="value"] {
-    --campaign-stage-gradient: linear-gradient(165deg,var(--commerce-action-hover) 7%,var(--commerce-action) 72%,var(--commerce-action-hover) 125%);
-  }
-  .storefront-layout[data-home-theme="break"] {
-    --campaign-stage-gradient: linear-gradient(165deg,var(--commerce-status-warning) 0%,var(--commerce-action) 34%,var(--commerce-promo-gold) 73%,var(--commerce-promo-gold) 100%);
-  }
-  .campaign-surface::after {
-    background: linear-gradient(to bottom,var(--campaign-top-shade) 0,var(--campaign-top-shade) 105px,transparent 310px);
-  }
 }
 
 #storefront-view.commerce-home > #categories-bar.commerce-categories {

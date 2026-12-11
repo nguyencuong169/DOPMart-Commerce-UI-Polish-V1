@@ -1,61 +1,34 @@
 import { test, expect } from '@playwright/test';
 
-test('homepage has one category navigation and a campaign-colored masthead that becomes sticky on scroll', async ({ page }) => {
+test('gallery masthead stays independent from campaign slides and keeps search reachable', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const layout = page.locator('.storefront-layout');
   const header = page.locator('.commerce-header');
-  const strip = page.locator('.top-strip');
+  const gallery = page.getByRole('region', { name: 'Chọn món yêu thích.' });
   const hero = page.locator('#hero-section');
   await expect(header).toHaveCount(1);
-  await expect(page.locator('.commerce-discovery, .commerce-menu')).toHaveCount(0);
-  await expect(page.locator('#categories-bar')).toBeVisible();
-  const colors: string[] = [];
+  await expect(layout).toHaveAttribute('data-header-mode', 'gallery');
+  await expect(page.locator('.top-strip')).toHaveCount(0);
+  await expect(header.getByText('Small money — Big Happy')).toBeVisible();
+  await expect(gallery).toBeVisible();
+  const galleryBackground = await gallery.locator('.dop-gallery-light').evaluate(el => getComputedStyle(el).backgroundImage);
+  expect(galleryBackground).toContain('radial-gradient');
+  const headerColor = await header.evaluate(el => getComputedStyle(el).backgroundColor);
+  const colors = new Set<string>();
   for (const [index, theme] of ['brand', 'value', 'break'].entries()) {
     await hero.locator('.campaign-tab').nth(index).click();
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await expect(layout).toHaveAttribute('data-home-theme', theme);
-    await expect(layout).toHaveAttribute('data-header-mode', 'campaign');
-    await expect(header).toBeVisible();
-    await expect(layout).toHaveAttribute('data-surface-ready', 'true');
-    const surface = page.locator('.campaign-surface');
-    await expect(surface).toHaveCount(1);
-    const background = await surface.evaluate(el => getComputedStyle(el).backgroundImage);
-    colors.push(background);
-    expect(background).toContain('linear-gradient');
-    await expect(surface).toHaveCSS('z-index','0');
-    await expect(page.locator('.storefront-content')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-    for (const el of [strip, header, hero.locator('.campaign-banner')]) {
-      await expect(el).toHaveCSS('background-image', 'none');
-      await expect(el).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    }
-    await expect(strip).toHaveCSS('border-bottom-width', '0px');
-    await expect(header).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
-    await expect(header).toHaveCSS('box-shadow', 'none');
-    const surfaceBox = (await surface.boundingBox())!;
-    const heroEnd = (await hero.boundingBox())!;
-    expect(Math.abs(surfaceBox.y - (await strip.boundingBox())!.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(surfaceBox.y + surfaceBox.height - heroEnd.y - heroEnd.height)).toBeLessThanOrEqual(1);
-    const stageGlow = (await hero.locator('.campaign-glow').boundingBox())!;
-    const sharedGlow = (await surface.locator('.campaign-surface-glow').boundingBox())!;
-    for(const key of ['x','y','width','height'] as const) expect(Math.abs(sharedGlow[key] - stageGlow[key])).toBeLessThanOrEqual(1);
-    const headerBox = (await header.boundingBox())!;
-    const heroBox = (await hero.boundingBox())!;
-    expect(Math.abs(heroBox.y - (headerBox.y + headerBox.height))).toBeLessThanOrEqual(1);
+    await expect(hero).toHaveAttribute('data-theme', theme);
+    colors.add(await hero.locator('.campaign-banner').evaluate(el => getComputedStyle(el).backgroundImage));
+    await expect(header).toHaveCSS('background-color', headerColor);
   }
-  expect(new Set(colors).size).toBe(3);
-  await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
-  await expect(layout).toHaveAttribute('data-header-mode', 'standard');
-  await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  expect(colors.size).toBe(3);
   await expect.poll(async () => Math.abs((await header.boundingBox())!.y)).toBeLessThanOrEqual(1);
-  await expect.poll(async () => (await strip.boundingBox())!.y + (await strip.boundingBox())!.height).toBeLessThanOrEqual(0);
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await expect(layout).toHaveAttribute('data-header-mode', 'campaign');
-  await header.getByRole('searchbox', { name: 'Tìm sản phẩm' }).fill('Coca');
-  await header.getByRole('button', { name: 'Tìm', exact: true }).click();
+  if (page.viewportSize()!.width < 768) await header.getByRole('button', { name: 'Mở tìm kiếm sản phẩm' }).click();
+  const search = header.getByRole('searchbox', { name: 'Tìm sản phẩm' });
+  await search.fill('Coca');
+  await search.press('Enter');
   await expect(page).toHaveURL(/products\?q=Coca/);
-  await expect(layout).not.toHaveAttribute('data-home-theme', /.+/);
-  await expect(page.locator('.campaign-surface')).toHaveCount(0);
   await expect(layout).toHaveAttribute('data-header-mode', 'standard');
   await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
@@ -108,9 +81,9 @@ for (const width of [960, 1024, 1280, 1440, 1920]) {
         (!i || child.left >= children[i-1].right - 1));
     });
     expect(fits).toBe(true);
-    await expect(nav.getByRole('link', { name: 'Sản phẩm', exact: true })).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(nav.getByRole('link', { name: 'Sản phẩm', exact: true })).toHaveCSS('color', await header.evaluate(el => getComputedStyle(el).color));
     await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
-    await expect(page.locator('.storefront-layout')).toHaveAttribute('data-header-mode', 'standard');
+    await expect(page.locator('.storefront-layout')).toHaveAttribute('data-header-mode', 'gallery');
     await expect(nav).toBeVisible();
     await nav.getByRole('link', { name: 'Sản phẩm', exact: true }).click();
     await expect(page).toHaveURL(/\/products$/);
