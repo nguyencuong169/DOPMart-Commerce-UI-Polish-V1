@@ -51,3 +51,45 @@ test('the shared drawer opens on catalog mobile and respects keyboard dismissal'
   await drawer.getByRole('button', { name: 'Đóng menu' }).click();
   await expect(drawer).toBeHidden();
 });
+
+test('cart body is full-bleed and scrolls internally with a fixed app-frame CTA', async ({ page }) => {
+  await page.goto('/product?id=sku-07617');
+  await page.getByRole('button', { name: 'Thêm vào giỏ', exact: true }).click();
+  await page.goto('/cart');
+  const cart = page.locator('#cart-view');
+  await expect(cart.locator('.cart25-image img').first()).toBeVisible();
+  await expect(cart.locator('.cart25-items')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(cart.locator('.purchase-summary')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const scroll = cart.getByRole('region', { name: 'Nội dung giỏ hàng' });
+  await expect(scroll).toHaveCSS('overflow-y', 'auto');
+  const dock = cart.locator('.studio-flow-dock');
+  await expect(dock.getByRole('button', { name: /Thanh toán/ })).toBeVisible();
+  const before = await dock.boundingBox();
+  await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  expect(await dock.boundingBox()).toEqual(before);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true);
+});
+
+test('product information is hidden until hover or activation and keeps details and reviews', async ({ page }) => {
+  await page.goto('/product?id=sku-07617');
+  const icon = page.getByRole('button', { name: 'Thông tin sản phẩm', exact: true });
+  const panel = page.getByRole('dialog', { name: 'Thông tin sản phẩm' });
+  await expect(panel).toBeHidden();
+  if (await page.evaluate(() => matchMedia('(hover:hover) and (pointer:fine)').matches)) {
+    await icon.hover();
+    await expect(panel).toBeVisible();
+    await panel.getByRole('heading', { name: 'Mô tả sản phẩm' }).hover();
+    await expect(panel).toBeVisible();
+    await page.locator('.dop-shop-header .dop-shop-mark').hover();
+    await expect(panel).toBeHidden();
+  }
+  await icon.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Thông tin trên sản phẩm' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Đánh giá', exact: true }).click();
+  await expect(panel.getByText('Chưa có đánh giá được xác thực cho sản phẩm này.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(icon).toBeFocused();
+});

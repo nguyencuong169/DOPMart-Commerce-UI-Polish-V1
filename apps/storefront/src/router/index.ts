@@ -16,7 +16,10 @@ const GroupOrderPage = () => import('../pages/GroupOrderPage.vue');
 export const router = createRouter({ history: createWebHistory(),
   scrollBehavior(to,from,savedPosition){
     if(savedPosition)return savedPosition;
-    if(to.name==='cart'&&to.hash==='#cart-group-order')return {el:to.hash,top:70};
+    if(to.name==='cart'&&to.hash==='#cart-group-order'){
+      document.getElementById('cart-group-order')?.scrollIntoView({block:'start'});
+      return false;
+    }
     if(to.name==='storefront'&&to.hash==='#about-dop')return {el:to.hash,top:16};
     const resumeTop=resumeBrowseScroll(browseOrigin.value,from,to);
     if(resumeTop!==null)return {top:resumeTop,left:0,behavior:'instant'};

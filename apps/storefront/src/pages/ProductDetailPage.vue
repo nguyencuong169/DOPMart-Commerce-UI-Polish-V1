@@ -14,7 +14,6 @@ import {
   Check,
   ZoomIn,
   X,
-  ChevronDown,
   Info,
   CheckCircle2,
   LoaderCircle,
@@ -146,15 +145,64 @@ function closeZoom() {
   zoomOpen.value = false;
   if (zoomDialog.value?.open) zoomDialog.value.close();
 }
-function jumpDetails() {
-  activeTab.value = "details";
-  document.getElementById("pdp211-details")?.scrollIntoView({
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? "auto"
-      : "smooth",
-    block: "start",
-  });
+const infoButton = ref<HTMLButtonElement | null>(null);
+const infoPanel = ref<HTMLElement | null>(null);
+const infoOpen = ref(false);
+let keepInfoOpen = false;
+let infoTimer: ReturnType<typeof setTimeout> | undefined;
+function clearInfoTimer() { clearTimeout(infoTimer); }
+function placeInfo() {
+  const panel = infoPanel.value, trigger = infoButton.value;
+  if (!panel || !trigger) return;
+  const rect = trigger.getBoundingClientRect();
+  const width = Math.min(408, window.innerWidth - 24);
+  const bottomRoom = window.innerHeight - rect.bottom;
+  const panelHeight = panel.offsetHeight;
+  const top = bottomRoom >= panelHeight + 12
+    ? rect.bottom + 6
+    : Math.max(12, rect.top - panelHeight - 6);
+  panel.style.setProperty("--studio-info-x", Math.min(window.innerWidth - width - 12, Math.max(12, rect.right - width)) + "px");
+  panel.style.setProperty("--studio-info-y", top + "px");
 }
+function showInfo() {
+  const panel = infoPanel.value;
+  if (!panel) return;
+  if (!panel.matches(":popover-open")) panel.showPopover();
+  infoOpen.value = true;
+  placeInfo();
+}
+function closeInfo(restoreFocus = false) {
+  clearInfoTimer();
+  keepInfoOpen = false;
+  if (infoPanel.value?.matches(":popover-open")) infoPanel.value.hidePopover();
+  infoOpen.value = false;
+  if (restoreFocus) infoButton.value?.focus();
+}
+function hoverInfo(event: PointerEvent) {
+  if (event.pointerType !== "mouse" || !window.matchMedia("(hover:hover) and (pointer:fine)").matches) return;
+  clearInfoTimer();
+  showInfo();
+}
+function leaveInfo(event: PointerEvent) {
+  if (event.pointerType !== "mouse" || keepInfoOpen) return;
+  clearInfoTimer();
+  infoTimer = setTimeout(() => {
+    if (!keepInfoOpen && !infoPanel.value?.contains(document.activeElement)) closeInfo();
+  }, 230);
+}
+function toggleInfo() {
+  if (keepInfoOpen && infoOpen.value) { closeInfo(true); return; }
+  clearInfoTimer();
+  keepInfoOpen = true;
+  showInfo();
+  infoPanel.value?.querySelector<HTMLButtonElement>(".studio-info-close")?.focus();
+}
+function syncInfo() {
+  infoOpen.value = infoPanel.value?.matches(":popover-open") ?? false;
+  if (!infoOpen.value) { keepInfoOpen = false; clearInfoTimer(); }
+}
+watch(() => route.fullPath, () => closeInfo());
+onBeforeUnmount(clearInfoTimer);
 const recentlyViewed = computed(() =>
   resolveRecent(products, discovery.viewed, p.value?.id, 4),
 );
@@ -325,7 +373,87 @@ void loadCombos();
       </div>
       <template v-else-if="p">
         <div class="studio-pdp-hero">
-          <h1 class="studio-pdp-title">{{ p.name }}</h1>
+          <div class="studio-pdp-heading">
+            <h1 class="studio-pdp-title">{{ p.name }}</h1>
+            <button ref="infoButton" class="studio-info-trigger dop-shop-icon" type="button"
+              aria-label="Thông tin sản phẩm" aria-haspopup="dialog" aria-controls="pdp211-details"
+              :aria-expanded="infoOpen" @pointerenter="hoverInfo" @pointerleave="leaveInfo"
+              @keydown.esc.stop.prevent="closeInfo(true)" @click="toggleInfo">
+              <Info :size="22" aria-hidden="true" />
+            </button>
+            <section ref="infoPanel" popover="auto" role="dialog" @toggle="syncInfo" @pointerenter="clearInfoTimer" @pointerleave="leaveInfo" @keydown.esc.stop.prevent="closeInfo(true)"
+          id="pdp211-details"
+          class="studio-pdp-popover"
+          aria-labelledby="details-heading"
+        >
+          <div class="studio-pdp-popup-title">
+            <h2 id="details-heading">Thông tin sản phẩm</h2>
+            <button type="button" class="studio-info-close dop-shop-icon" aria-label="Đóng thông tin" @click="closeInfo(true)"><X :size="20" aria-hidden="true" /></button>
+          </div>
+          <div class="pdp25-tabs" role="group" aria-label="Nội dung sản phẩm">
+            <button
+              type="button"
+              :aria-pressed="activeTab === 'details'"
+              @click="activeTab = 'details'"
+            >
+              Chi tiết sản phẩm
+            </button>
+            <button
+              type="button"
+              :aria-pressed="activeTab === 'reviews'"
+              @click="activeTab = 'reviews'"
+            >
+              Đánh giá
+            </button>
+          </div>
+          <div v-if="activeTab === 'details'" class="pdp25-detail-grid">
+            <div>
+              <h3>Mô tả sản phẩm</h3>
+              <p>{{ p.desc || "Thông tin đang được cập nhật." }}</p>
+              <div v-if="nutrition.length" class="pdp211-nutrition">
+                <h3>Thông tin dinh dưỡng</h3>
+                <dl>
+                  <div v-for="[label, value] in nutrition" :key="label">
+                    <dt>{{ label }}</dt>
+                    <dd>{{ value }}</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+            <div v-if="details.length">
+              <h3>Thông tin trên sản phẩm</h3>
+              <dl>
+                <div v-for="[label, value] in details" :key="label">
+                  <dt>{{ label }}</dt>
+                  <dd>{{ value }}</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+          <p v-else class="purchase-muted">
+            Chưa có đánh giá được xác thực cho sản phẩm này.
+          </p>
+        <div class="pdp25-benefits">
+              <div>
+                <Truck :size="22" aria-hidden="true" /><span
+                  ><strong>Giao tận văn phòng</strong
+                  ><small>Miễn phí giao hàng nội bộ</small></span
+                >
+              </div>
+              <div>
+                <PackageCheck :size="22" aria-hidden="true" /><span
+                  ><strong>Quy cách rõ ràng</strong
+                  ><small>Kiểm tra thông tin trước khi mua</small></span
+                >
+              </div>
+              <div>
+                <Clock3 :size="22" aria-hidden="true" /><span
+                  ><strong>Giờ phục vụ</strong><small>8:30 – 17:30</small></span
+                >
+              </div>
+            </div>
+        </section>
+          </div>
           <div class="pdp211-gallery">
             <div class="pdp25-stage">
               <span v-if="p.isNew" class="pdp25-new">Mới</span>
@@ -344,26 +472,7 @@ void loadCombos();
                 <ZoomIn :size="20" />
               </button>
             </div>
-            <div class="pdp211-photo-caption">
-              <span>{{
-                hasArtwork && comboArt.length
-                  ? "Hình ảnh các món trong combo"
-                  : hasArtwork
-                    ? "Hình ảnh sản phẩm"
-                    : "Chưa có hình ảnh sản phẩm"
-              }}</span><button
-                v-if="hasArtwork"
-                type="button"
-                class="purchase-text-link"
-                @click="showZoom"
-              >
-                Xem ảnh lớn <ZoomIn :size="15" />
-              </button>
-            </div>
-            <div class="pdp211-quick-facts">
-              <span v-if="p.unit"><PackageCheck :size="17" />{{ p.unit }}</span
-              ><span v-if="p.origin"><Info :size="17" />{{ p.origin }}</span>
-            </div>
+            <p v-if="!hasArtwork" class="pdp211-photo-caption">Chưa có hình ảnh sản phẩm</p>
             <dialog
               ref="zoomDialog"
               @close="zoomOpen = false"
@@ -416,16 +525,6 @@ void loadCombos();
                 Tiết kiệm {{ formatMoney(p.oldPrice! - p.price) }} / sản phẩm
               </p>
             </div>
-            <p class="pdp25-desc">
-              {{ p.desc || "Thông tin chi tiết đang được cập nhật." }}
-            </p>
-            <button
-              class="purchase-text-link pdp211-details-link"
-              type="button"
-              @click="jumpDetails"
-            >
-              Xem thông tin sản phẩm <ChevronDown :size="15" />
-            </button>
             <div class="pdp25-quantity-row">
               <span>Số lượng thêm</span
               ><QuantitySelector
@@ -538,25 +637,6 @@ void loadCombos();
             </div>
             <ProductQuickBrowse :categories="categories" :current-id="p.category" :current-name="cat?.name" />
 
-            <div class="pdp25-benefits">
-              <div>
-                <Truck :size="22" aria-hidden="true" /><span
-                  ><strong>Giao tận văn phòng</strong
-                  ><small>Miễn phí giao hàng nội bộ</small></span
-                >
-              </div>
-              <div>
-                <PackageCheck :size="22" aria-hidden="true" /><span
-                  ><strong>Quy cách rõ ràng</strong
-                  ><small>Kiểm tra thông tin trước khi mua</small></span
-                >
-              </div>
-              <div>
-                <Clock3 :size="22" aria-hidden="true" /><span
-                  ><strong>Giờ phục vụ</strong><small>8:30 – 17:30</small></span
-                >
-              </div>
-            </div>
           </div>
         </div>
 
@@ -685,58 +765,6 @@ void loadCombos();
           </div>
         </section>
 
-        <section
-          id="pdp211-details"
-          class="purchase-panel pdp25-details"
-          aria-labelledby="details-heading"
-        >
-          <div class="purchase-panel-heading">
-            <h2 id="details-heading">Thông tin sản phẩm</h2>
-          </div>
-          <div class="pdp25-tabs" role="group" aria-label="Nội dung sản phẩm">
-            <button
-              type="button"
-              :aria-pressed="activeTab === 'details'"
-              @click="activeTab = 'details'"
-            >
-              Chi tiết sản phẩm
-            </button>
-            <button
-              type="button"
-              :aria-pressed="activeTab === 'reviews'"
-              @click="activeTab = 'reviews'"
-            >
-              Đánh giá
-            </button>
-          </div>
-          <div v-if="activeTab === 'details'" class="pdp25-detail-grid">
-            <div>
-              <h3>Mô tả sản phẩm</h3>
-              <p>{{ p.desc || "Thông tin đang được cập nhật." }}</p>
-              <div v-if="nutrition.length" class="pdp211-nutrition">
-                <h3>Thông tin dinh dưỡng</h3>
-                <dl>
-                  <div v-for="[label, value] in nutrition" :key="label">
-                    <dt>{{ label }}</dt>
-                    <dd>{{ value }}</dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-            <div v-if="details.length">
-              <h3>Thông tin trên sản phẩm</h3>
-              <dl>
-                <div v-for="[label, value] in details" :key="label">
-                  <dt>{{ label }}</dt>
-                  <dd>{{ value }}</dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-          <p v-else class="purchase-muted">
-            Chưa có đánh giá được xác thực cho sản phẩm này.
-          </p>
-        </section>
         <section
           v-if="related.length"
           class="purchase-panel pdp25-related"

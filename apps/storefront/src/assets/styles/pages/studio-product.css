@@ -16,7 +16,6 @@
   align-items: start; color: var(--shop-ink);
 }
 .dop-studio-product .studio-pdp-title {
-  grid-column: 2; align-self: end;
   margin: 0; color: var(--shop-ink); text-wrap: balance; overflow-wrap: anywhere;
   font: 850 clamp(2.4rem,5vw,5.5rem)/1 var(--shop-font);
   letter-spacing: -.065em;
@@ -26,12 +25,13 @@
   border: 0; box-shadow: none; background: transparent;
 }
 .dop-studio-product #pdp-view .pdp25-stage:not(.commerce27-placeholder) {
-  position: relative; isolation: isolate; overflow: visible;
+  position: relative; isolation: isolate; overflow: clip;
+  width: 100%; min-width: 0; max-width: 100%; aspect-ratio: auto;
   background: transparent; border: 0; box-shadow: none;
   min-height: 0; height: clamp(270px,52svh,550px);
 }
 .dop-studio-product #pdp-view .pdp25-stage img {
-  mix-blend-mode: normal; background: transparent; object-fit: contain; width: 100%; height: 100%;
+  mix-blend-mode: normal; background: transparent; pointer-events: none; object-fit: contain; width: 100%; height: 100%;
   filter: drop-shadow(0 15px 20px color-mix(in srgb,var(--commerce-ink) 52%,transparent));
 }
 .dop-studio-product #pdp-view .pdp25-stage .commerce223-combo-art { height: min(100%,430px); }
@@ -75,7 +75,7 @@
     gap: 10px; padding-block: 8px 20px;
   }
   .dop-studio-product #pdp-view .studio-pdp-title {
-    grid-area: 1 / 1; text-align: center; font-size: clamp(1.55rem, 7vw, 2.8rem);
+    text-align: center; font-size: clamp(1.55rem, 7vw, 2.8rem);
   }
   .dop-studio-product #pdp-view .pdp211-gallery { grid-area: 2 / 1; min-width: 0; }
   .dop-studio-product #pdp-view .pdp25-info { grid-area: 3 / 1; }
@@ -101,4 +101,84 @@
   .dop-studio-product #pdp-view .studio-pdp-hero .pdp211-gallery { padding: 0 16px 8px; }
   .dop-studio-product #pdp-view .studio-pdp-hero .pdp211-price-panel { display: block; }
   .dop-studio-product #pdp-view .studio-pdp-hero .pdp25-quantity-row { justify-content: center; flex-wrap: wrap; gap: 5px 10px; }
+}
+
+/* Full-bleed product surface, with details and service notes off the canvas. */
+.dop-studio-product #pdp-view.purchase-page {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--shop-line) transparent;
+}
+.dop-studio-product .studio-pdp-heading {
+  grid-column: 2; align-self: end; display: flex; align-items: flex-start; gap: 7px;
+}
+.dop-studio-product .studio-info-trigger { border-color: var(--shop-line); margin-top: 4px; }
+.dop-studio-product .studio-info-trigger:is(:hover,[aria-expanded="true"]) { background: var(--shop-wash); }
+.dop-studio-product .studio-pdp-popover {
+  position: fixed; inset: var(--studio-info-y, 68px) auto auto var(--studio-info-x, 12px);
+  width: min(408px,calc(100vw - 24px)); max-height: min(430px,58dvh);
+  margin: 0; padding: 13px; overflow: auto; overscroll-behavior: contain;
+  color: var(--shop-ink); background: var(--shop-base); border: 1px solid var(--shop-line);
+  border-radius: 14px; box-shadow: 0 12px 30px color-mix(in srgb,var(--commerce-ink) 47%,transparent);
+  font-size: .85rem;
+}
+.dop-studio-product .studio-pdp-popup-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dop-studio-product .studio-pdp-popover :is(h2,h3,dd,strong) { color: var(--shop-ink); }
+.dop-studio-product .studio-pdp-popover :is(p,dt,small) { color: var(--shop-muted); }
+.dop-studio-product .studio-pdp-popover .pdp25-tabs { border-color: var(--shop-line); margin-block: 5px 10px; }
+.dop-studio-product .studio-pdp-popover .pdp25-tabs button {
+  min-height: 44px; color: var(--shop-ink); background: transparent; border-color: var(--shop-line);
+}
+.dop-studio-product .studio-pdp-popover .pdp25-tabs button[aria-pressed="true"] { background: var(--shop-wash); }
+.dop-studio-product .studio-pdp-popover .pdp25-detail-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.dop-studio-product .studio-pdp-popover .pdp25-detail-grid div { border-color: var(--shop-line); background: transparent; }
+.dop-studio-product .studio-pdp-popover .pdp25-benefits { display: grid; grid-template-columns: 1fr; }
+.dop-studio-product .studio-pdp-popover button:focus-visible { outline: 2px solid var(--shop-ink); outline-offset: -2px; }
+
+@media (max-width: 767px) {
+  .dop-studio-product #pdp-view.purchase-page { padding-block-end: calc(var(--commerce-rail-space, 80px) + 18px); }
+  .dop-studio-product .studio-pdp-heading { grid-area: 1 / 1; justify-content: center; align-items: center; }
+  .dop-studio-product .studio-info-trigger { margin: 0; }
+  .dop-studio-product .studio-pdp-popover {
+    inset: auto 12px max(12px,env(safe-area-inset-bottom)) 12px;
+    width: auto; max-height: 72dvh;
+  }
+}
+@media (min-width: 768px) and (pointer: coarse) {
+  .dop-studio-product .studio-pdp-popover {
+    inset: auto 0 max(12px,env(safe-area-inset-bottom)); margin-inline: auto;
+  }
+}
+
+/* Secondary product content shares the same backdrop; only controls get a tint. */
+.dop-studio-product #pdp-view :is(.purchase-panel,.commerce28-shelf,.commerce225-combo-item,.pdp211-bundle-summary,.pdp211-pair-option,.commerce-product-card,.commerce-card-visual,.commerce-card-copy,.product-bottom,.product-media) {
+  background: transparent; border-color: var(--shop-line); box-shadow: none; color: var(--shop-ink);
+}
+.dop-studio-product #pdp-view :is(.purchase-panel,.commerce28-shelf) {
+  border-radius: 0; border-width: 1px 0 0; padding-inline: 0;
+}
+.dop-studio-product #pdp-view :is(.purchase-panel,.commerce28-shelf) :is(h1,h2,h3,strong,a,.product-title,.price-now) { color: var(--shop-ink); }
+.dop-studio-product #pdp-view :is(.commerce28-shelf,.purchase-panel) :is(p,small,.commerce-stock-quantity) { color: var(--shop-muted); }
+.dop-studio-product #pdp-view :is(.quick-browse-home,.quick-browse-details summary) {
+  color: var(--shop-ink); background: transparent; border-color: var(--shop-line);
+}
+.dop-studio-product #pdp-view .quick-browse-list {
+  background: var(--shop-base); color: var(--shop-ink); border-color: var(--shop-line);
+}
+.dop-studio-product #pdp-view .quick-browse-list a:hover { background: var(--shop-wash); }
+.dop-studio-product #pdp-view .quick-browse-current { color: var(--shop-muted); }
+@media (max-width: 767px) {
+  .dop-studio-product.storefront-layout .storefront-content #pdp-view .pdp25-actions.purchase-mobile-rail {
+    inset-inline: 0; width: 100%; max-width: none; bottom: calc(56px + env(safe-area-inset-bottom,0px));
+    padding: 8px var(--shop-gutter);
+    border: 0; border-top: 1px solid var(--shop-line); border-radius: 0; box-shadow: none;
+    background: var(--shop-base);
+  }
+  .dop-studio-product #pdp-view .pdp25-actions.purchase-mobile-rail .pdp211-mobile-price :is(strong,span) { color: var(--shop-ink); }
+  .dop-studio-product #pdp-view .pdp25-actions .purchase-btn-outline:not(:disabled),
+  .dop-studio-product #pdp-view .pdp25-actions .pdp25-favorite:not(:disabled):not([aria-pressed="true"]) {
+    background: transparent; border-color: var(--shop-line); color: var(--shop-ink);
+  }
 }

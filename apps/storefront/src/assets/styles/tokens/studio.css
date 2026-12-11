@@ -25,3 +25,5 @@
 @media (max-width: 767px) {
   .dop-studio-shell { --shop-gutter: clamp(12px,3.8vw,20px); }
 }
+
+@source inline("bg-rose-200 bg-emerald-200");

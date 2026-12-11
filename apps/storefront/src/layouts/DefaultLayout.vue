@@ -18,6 +18,8 @@ import { productToneKey, type ProductTone } from "../utils/productTone";
 const route=useRoute();
 const isHome=computed(()=>route.name==='storefront');
 const isStudio=computed(()=>isHome.value||route.name==='catalog');
+const isPurchaseFlow=computed(()=>route.name==='cart'||route.name==='checkout');
+const isAppViewport=computed(()=>isPurchaseFlow.value||route.name==='pdp');
 const productTone=ref<ProductTone>('blue');
 provide(productToneKey,productTone);
 const theme=computed(()=>route.name==='pdp'?productTone.value:'blue');
@@ -42,6 +44,8 @@ function measureViewport(){
   }
   keyboardOpen.value=mobileKeyboardVisible({width,layoutHeight:window.innerHeight,visibleHeight,baselineHeight,editing,scale});
   if(!editing&&Math.abs(scale-1)<.05&&visibleHeight>=baselineHeight-100)baselineHeight=window.innerHeight;
+  if(keyboardOpen.value && isPurchaseFlow.value) layout.value?.style.setProperty('--studio-visible-viewport', Math.round(visibleHeight)+'px');
+  else layout.value?.style.removeProperty('--studio-visible-viewport');
   const search=layout.value?.querySelector<HTMLElement>('.commerce-search');
   if(search&&width<=900){
     const visibleBottom=(viewport?.offsetTop??0)+visibleHeight;
@@ -142,17 +146,17 @@ onUnmounted(()=>{
   window.removeEventListener('resize',scheduleBottomControls);
   cancelAnimationFrame(bottomFrame);bottomFrame=0;
 });
-watch(()=>route.name,scheduleBottomControls,{flush:'post'});
+watch(()=>route.name,()=>{scheduleBottomControls();scheduleViewport();},{flush:'post'});
 </script>
 <template>
-<div ref="layout" class="storefront-layout dop-studio-shell" :class="{ 'dop-shop': isStudio, 'dop-studio-interior': !isStudio, 'dop-studio-product': route.name === 'pdp' }" :data-studio-page="isStudio ? (isHome ? 'home' : 'catalog') : undefined" :data-product-tone="theme" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
+<div ref="layout" class="storefront-layout dop-studio-shell" :class="{ 'dop-shop': isStudio, 'dop-studio-interior': !isStudio, 'dop-studio-product': route.name === 'pdp', 'dop-studio-purchase': isPurchaseFlow, 'dop-studio-viewport': isAppViewport }" :data-studio-page="isStudio ? (isHome ? 'home' : 'catalog') : undefined" :data-product-tone="theme" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
 <SiteHeader :inert="drawerOpen" />
 <DrawerBackdrop />
 <MobileDrawer />
 <div ref="content" class="storefront-content" :inert="drawerOpen">
   <RouterView />
 </div>
-<SiteFooter v-if="!isStudio" :inert="drawerOpen" />
+<SiteFooter v-if="!isStudio && !isAppViewport" :inert="drawerOpen" />
 <MobileBnav :inert="drawerOpen" />
 <DetailModal :inert="drawerOpen" />
 <CartModal :inert="drawerOpen" />

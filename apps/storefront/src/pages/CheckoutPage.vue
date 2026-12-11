@@ -16,7 +16,6 @@ import {
   AlertCircle,
   CheckCircle2,
   CircleAlert,
-  ChevronRight,
 } from "@lucide/vue";
 import * as customer from "../services/customer";
 import {
@@ -358,18 +357,10 @@ async function submit() {
 <template>
   <main
     id="checkout-view"
-    class="commerce-view active purchase-page checkout25"
+    class="commerce-view active purchase-page studio-flow-page checkout25"
     :class="{ 'has-purchase-rail': selected.length }"
   >
-    <div class="container">
-      <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink
-        ><ChevronRight :size="14" aria-hidden="true" /><RouterLink to="/cart"
-          >Giỏ hàng</RouterLink
-        ><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page"
-          >Thanh toán</span
-        >
-      </nav>
+    <div class="studio-flow-frame">
       <PurchasePageHeader
         step="checkout"
         kicker="DOP MART · ĐẶT HÀNG"
@@ -383,424 +374,434 @@ async function submit() {
           ></template
         >
       </PurchasePageHeader>
-      <EmptyState
-        v-if="!selected.length"
-        class="purchase-panel purchase-empty"
-        icon="checkout"
-        heading-level="h2"
-        title="Chưa có sản phẩm để thanh toán"
-        message="Quay lại giỏ hàng để chọn những món bạn muốn đặt."
-      >
-        <template #actions
-          ><RouterLink to="/cart" class="purchase-btn purchase-btn-primary"
-            >Về giỏ hàng
-            <ArrowRight :size="17" aria-hidden="true" /></RouterLink
-        ></template>
-      </EmptyState>
-      <div v-else class="purchase-layout">
-        <form
-          id="checkout-order-form"
-          class="purchase-column"
-          novalidate
-          @submit.prevent="submit"
-        >
-          <section class="purchase-panel">
-            <div class="purchase-panel-heading checkout25-heading">
-              <MapPin :size="23" aria-hidden="true" />
-              <div>
-                <h2>Thông tin giao hàng</h2>
-                <p>Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.</p>
-              </div>
-              <span
-                class="checkout215-progress"
-                :data-complete="deliveryProgress === 3"
-                ><Check
-                  v-if="deliveryProgress === 3"
-                  :size="15"
-                  aria-hidden="true"
-                /><template v-if="deliveryProgress === 3">Đầy đủ</template
-                ><template v-else>{{ deliveryProgress }}/3 mục</template></span
-              >
+      <div class="studio-flow-scroll" role="region" tabindex="0" aria-label="Nội dung thanh toán">
+        <div class="studio-flow-body">
+          <EmptyState
+            v-if="!selected.length"
+            class="studio-flow-section purchase-empty"
+            icon="checkout"
+            heading-level="h2"
+            title="Chưa có sản phẩm để thanh toán"
+            message="Quay lại giỏ hàng để chọn những món bạn muốn đặt."
+          >
+            <template #actions
+              ><RouterLink to="/cart" class="purchase-btn purchase-btn-primary"
+                >Về giỏ hàng
+                <ArrowRight :size="17" aria-hidden="true" /></RouterLink
+            ></template>
+          </EmptyState>
+          <div v-else class="purchase-layout studio-flow-grid">
+            <div class="studio-checkout-packshots" aria-hidden="true">
+              <span v-for="item in selected.slice(0, 5)" :key="item.id">
+                <CatalogProductArtwork framed eager :product="item.product" />
+              </span>
+              <small v-if="selected.length > 5">+{{ selected.length - 5 }}</small>
             </div>
-            <div v-if="savedAddresses.length" class="checkout25-field">
-              <label for="checkout-saved">Địa chỉ đã lưu</label>
-              <select
-                class="checkout-select"
-                id="checkout-saved"
-                v-model="addressId"
-                :disabled="submitting"
-                @change="chooseAddress"
-              >
-                <option value="">Nhập địa chỉ mới</option>
-                <option v-for="a in savedAddresses" :key="a.id" :value="a.id">
-                  {{ a.address }}
-                </option>
-              </select>
-            </div>
-            <p v-if="addressFailure" class="purchase-note">
-              {{ addressFailure }}
-            </p>
-            <div class="checkout25-fields">
-              <div class="checkout25-field">
-                <label for="chk-name">Họ và tên <span>*</span></label>
-                <input
-                  id="chk-name"
-                  class="checkout-input"
-                  type="text"
-                  autocomplete="name"
-                  placeholder="Tên người nhận"
-                  maxlength="200"
-                  required
-                  v-model="form.name"
-                  :aria-invalid="!!fieldErrors.name"
-                  :aria-describedby="
-                    fieldErrors.name ? 'chk-name-error' : undefined
-                  "
-                  :disabled="submitting"
-                  enterkeyhint="next"
-                  @input="updateField('name')"
-                  @blur="validateField('name')"
-                  @keydown.enter="focusNext($event, 'phone')"
-                />
-                <small
-                  v-if="fieldErrors.name"
-                  id="chk-name-error"
-                  class="checkout25-error"
-                  >{{ fieldErrors.name }}</small
-                >
-              </div>
-              <div class="checkout25-field">
-                <label for="chk-phone">Số điện thoại <span>*</span></label>
-                <input
-                  id="chk-phone"
-                  class="checkout-input"
-                  type="tel"
-                  inputmode="tel"
-                  autocomplete="tel"
-                  placeholder="Số điện thoại liên hệ"
-                  maxlength="30"
-                  required
-                  v-model="form.phone"
-                  :aria-invalid="!!fieldErrors.phone"
-                  :aria-describedby="
-                    fieldErrors.phone ? 'chk-phone-error' : undefined
-                  "
-                  :disabled="submitting"
-                  enterkeyhint="next"
-                  @input="updateField('phone')"
-                  @blur="validateField('phone')"
-                  @keydown.enter="focusNext($event, 'street')"
-                />
-                <small
-                  v-if="fieldErrors.phone"
-                  id="chk-phone-error"
-                  class="checkout25-error"
-                  >{{ fieldErrors.phone }}</small
-                >
-              </div>
-              <div class="checkout25-field full">
-                <label for="chk-street">Địa chỉ nhận hàng <span>*</span></label>
-                <textarea
-                  id="chk-street"
-                  rows="3"
-                  class="checkout-input"
-                  autocomplete="street-address"
-                  maxlength="500"
-                  required
-                  v-model="form.street"
-                  placeholder="Số nhà, đường, phường, tỉnh/thành, tòa nhà hoặc phòng ban..."
-                  :aria-invalid="!!fieldErrors.street"
-                  :aria-describedby="
-                    fieldErrors.street ? 'chk-street-error' : undefined
-                  "
-                  :disabled="submitting"
-                  @input="updateField('street')"
-                  @blur="validateField('street')"
-                />
-                <small
-                  v-if="fieldErrors.street"
-                  id="chk-street-error"
-                  class="checkout25-error"
-                  >{{ fieldErrors.street }}</small
-                >
-              </div>
-            </div>
-            <p class="purchase-note">
-              <Clock3 :size="18" aria-hidden="true" /> Giờ phục vụ: 8:30 –
-              17:30.
-            </p>
-          </section>
-          <section class="purchase-panel">
-            <div class="purchase-panel-heading checkout25-heading">
-              <Banknote :size="23" aria-hidden="true" />
-              <div>
-                <h2>Phương thức thanh toán</h2>
-                <p>Chọn hình thức được hỗ trợ tại DOP Mart.</p>
-              </div>
-            </div>
-            <label class="checkout25-payment"
-              ><input
-                type="radio"
-                name="payment-method"
-                value="cod"
-                checked /><Banknote :size="27" aria-hidden="true" /><span
-                ><strong>Thanh toán khi nhận hàng (COD)</strong
-                ><small>Thanh toán cho đơn hàng khi nhận sản phẩm.</small></span
-              ><Check
-                :size="20"
-                class="checkout25-payment-check"
-                aria-hidden="true"
-            /></label>
-          </section>
-          <section class="purchase-panel">
-            <div class="purchase-panel-heading checkout25-heading">
-              <Ticket :size="23" aria-hidden="true" />
-              <div>
-                <h2>Mã ưu đãi</h2>
-                <p>Nếu có mã giảm giá, nhập mã để kiểm tra đơn hàng.</p>
-              </div>
-            </div>
-            <div v-if="savedCodes.length" class="checkout210-saved">
-              <p>Mã bạn đã lưu</p>
-              <div>
-                <button
-                  v-for="code in savedCodes"
-                  :key="code"
-                  type="button"
-                  class="checkout210-code"
-                  :disabled="submitting || quoteBusy"
-                  @click="useSaved(code)"
-                >
-                  <Ticket :size="15" aria-hidden="true" />{{ code }}
-                  <span>Áp dụng</span>
-                </button>
-              </div>
-            </div>
-            <div class="checkout25-voucher">
-              <input
-                id="checkout-voucher"
-                aria-label="Mã ưu đãi"
-                class="checkout-input"
-                v-model="voucher"
-                placeholder="Nhập mã ưu đãi"
-                maxlength="50"
-                enterkeyhint="done"
-                :disabled="submitting || quoteBusy"
-                @keydown.enter="applyVoucherFromKeyboard"
-              /><button
-                type="button"
-                class="purchase-btn purchase-btn-outline"
-                :disabled="quoteBusy || submitting || reviewRequired"
-                @click="applyVoucher"
-              >
-                {{ quoteBusy ? "Đang kiểm tra…" : "Áp dụng" }}
-              </button>
-            </div>
-            <div
-              v-if="voucher || checkoutState.coupon"
-              class="checkout25-voucher-status"
+            <form
+              id="checkout-order-form"
+              class="purchase-column"
+              novalidate
+              @submit.prevent="submit"
             >
-              <span
+              <section class="studio-flow-section">
+                <div class="studio-flow-section-heading checkout25-heading">
+                  <MapPin :size="23" aria-hidden="true" />
+                  <div>
+                    <h2>Thông tin giao hàng</h2>
+                    <p>Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.</p>
+                  </div>
+                  <span
+                    class="checkout215-progress"
+                    :data-complete="deliveryProgress === 3"
+                    ><Check
+                      v-if="deliveryProgress === 3"
+                      :size="15"
+                      aria-hidden="true"
+                    /><template v-if="deliveryProgress === 3">Đầy đủ</template
+                    ><template v-else>{{ deliveryProgress }}/3 mục</template></span
+                  >
+                </div>
+                <div v-if="savedAddresses.length" class="checkout25-field">
+                  <label for="checkout-saved">Địa chỉ đã lưu</label>
+                  <select
+                    class="checkout-select"
+                    id="checkout-saved"
+                    v-model="addressId"
+                    :disabled="submitting"
+                    @change="chooseAddress"
+                  >
+                    <option value="">Nhập địa chỉ mới</option>
+                    <option v-for="a in savedAddresses" :key="a.id" :value="a.id">
+                      {{ a.address }}
+                    </option>
+                  </select>
+                </div>
+                <p v-if="addressFailure" class="purchase-note">
+                  {{ addressFailure }}
+                </p>
+                <div class="checkout25-fields">
+                  <div class="checkout25-field">
+                    <label for="chk-name">Họ và tên <span>*</span></label>
+                    <input
+                      id="chk-name"
+                      class="checkout-input"
+                      type="text"
+                      autocomplete="name"
+                      placeholder="Tên người nhận"
+                      maxlength="200"
+                      required
+                      v-model="form.name"
+                      :aria-invalid="!!fieldErrors.name"
+                      :aria-describedby="
+                        fieldErrors.name ? 'chk-name-error' : undefined
+                      "
+                      :disabled="submitting"
+                      enterkeyhint="next"
+                      @input="updateField('name')"
+                      @blur="validateField('name')"
+                      @keydown.enter="focusNext($event, 'phone')"
+                    />
+                    <small
+                      v-if="fieldErrors.name"
+                      id="chk-name-error"
+                      class="checkout25-error"
+                      >{{ fieldErrors.name }}</small
+                    >
+                  </div>
+                  <div class="checkout25-field">
+                    <label for="chk-phone">Số điện thoại <span>*</span></label>
+                    <input
+                      id="chk-phone"
+                      class="checkout-input"
+                      type="tel"
+                      inputmode="tel"
+                      autocomplete="tel"
+                      placeholder="Số điện thoại liên hệ"
+                      maxlength="30"
+                      required
+                      v-model="form.phone"
+                      :aria-invalid="!!fieldErrors.phone"
+                      :aria-describedby="
+                        fieldErrors.phone ? 'chk-phone-error' : undefined
+                      "
+                      :disabled="submitting"
+                      enterkeyhint="next"
+                      @input="updateField('phone')"
+                      @blur="validateField('phone')"
+                      @keydown.enter="focusNext($event, 'street')"
+                    />
+                    <small
+                      v-if="fieldErrors.phone"
+                      id="chk-phone-error"
+                      class="checkout25-error"
+                      >{{ fieldErrors.phone }}</small
+                    >
+                  </div>
+                  <div class="checkout25-field full">
+                    <label for="chk-street">Địa chỉ nhận hàng <span>*</span></label>
+                    <textarea
+                      id="chk-street"
+                      rows="3"
+                      class="checkout-input"
+                      autocomplete="street-address"
+                      maxlength="500"
+                      required
+                      v-model="form.street"
+                      placeholder="Số nhà, đường, phường, tỉnh/thành, tòa nhà hoặc phòng ban..."
+                      :aria-invalid="!!fieldErrors.street"
+                      :aria-describedby="
+                        fieldErrors.street ? 'chk-street-error' : undefined
+                      "
+                      :disabled="submitting"
+                      @input="updateField('street')"
+                      @blur="validateField('street')"
+                    />
+                    <small
+                      v-if="fieldErrors.street"
+                      id="chk-street-error"
+                      class="checkout25-error"
+                      >{{ fieldErrors.street }}</small
+                    >
+                  </div>
+                </div>
+                <p class="purchase-note">
+                  <Clock3 :size="18" aria-hidden="true" /> Giờ phục vụ: 8:30 –
+                  17:30.
+                </p>
+              </section>
+              <section class="studio-flow-section">
+                <div class="studio-flow-section-heading checkout25-heading">
+                  <Banknote :size="23" aria-hidden="true" />
+                  <div>
+                    <h2>Phương thức thanh toán</h2>
+                    <p>Chọn hình thức được hỗ trợ tại DOP Mart.</p>
+                  </div>
+                </div>
+                <label class="checkout25-payment"
+                  ><input
+                    type="radio"
+                    name="payment-method"
+                    value="cod"
+                    checked /><Banknote :size="27" aria-hidden="true" /><span
+                    ><strong>Thanh toán khi nhận hàng (COD)</strong
+                    ><small>Thanh toán cho đơn hàng khi nhận sản phẩm.</small></span
+                  ><Check
+                    :size="20"
+                    class="checkout25-payment-check"
+                    aria-hidden="true"
+                /></label>
+              </section>
+              <section class="studio-flow-section">
+                <div class="studio-flow-section-heading checkout25-heading">
+                  <Ticket :size="23" aria-hidden="true" />
+                  <div>
+                    <h2>Mã ưu đãi</h2>
+                    <p>Nếu có mã giảm giá, nhập mã để kiểm tra đơn hàng.</p>
+                  </div>
+                </div>
+                <div v-if="savedCodes.length" class="checkout210-saved">
+                  <p>Mã bạn đã lưu</p>
+                  <div>
+                    <button
+                      v-for="code in savedCodes"
+                      :key="code"
+                      type="button"
+                      class="checkout210-code"
+                      :disabled="submitting || quoteBusy"
+                      @click="useSaved(code)"
+                    >
+                      <Ticket :size="15" aria-hidden="true" />{{ code }}
+                      <span>Áp dụng</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="checkout25-voucher">
+                  <input
+                    id="checkout-voucher"
+                    aria-label="Mã ưu đãi"
+                    class="checkout-input"
+                    v-model="voucher"
+                    placeholder="Nhập mã ưu đãi"
+                    maxlength="50"
+                    enterkeyhint="done"
+                    :disabled="submitting || quoteBusy"
+                    @keydown.enter="applyVoucherFromKeyboard"
+                  /><button
+                    type="button"
+                    class="purchase-btn purchase-btn-outline"
+                    :disabled="quoteBusy || submitting || reviewRequired"
+                    @click="applyVoucher"
+                  >
+                    {{ quoteBusy ? "Đang kiểm tra…" : "Áp dụng" }}
+                  </button>
+                </div>
+                <div
+                  v-if="voucher || checkoutState.coupon"
+                  class="checkout25-voucher-status"
+                >
+                  <span
+                    v-if="
+                      !voucherDirty &&
+                      appliedCode &&
+                      serverQuote
+                    "
+                    >Đã áp dụng {{ appliedCode }}</span
+                  ><span
+                    v-else-if="voucherDirty && !quoteFailure"
+                    class="checkout210-pending"
+                    >Áp dụng hoặc xóa mã để tiếp tục.</span
+                  ><button
+                    class="purchase-text-link"
+                    type="button"
+                    :disabled="submitting"
+                    @click="removeVoucher"
+                  >
+                    Xóa mã
+                  </button>
+                </div>
+                <p v-if="quoteFailure" class="checkout25-error" role="alert">
+                  {{ quoteFailure }}
+                </p>
+              </section>
+            </form>
+            <aside
+              class="studio-flow-section purchase-summary"
+              aria-label="Đơn hàng của bạn"
+            >
+              <div class="studio-flow-section-heading checkout25-heading">
+                <ShoppingBag :size="23" aria-hidden="true" />
+                <div>
+                  <h2>Đơn hàng của bạn</h2>
+                  <p>{{ selectedCount }} sản phẩm</p>
+                </div>
+              </div>
+              <div class="checkout25-order-list">
+                <div
+                  v-for="item in selected"
+                  :key="item.id"
+                  class="checkout25-order-item"
+                >
+                  <div class="checkout25-order-image">
+                    <CatalogProductArtwork framed eager :product="item.product" /><span>{{
+                      item.qty
+                    }}</span>
+                  </div>
+                  <div class="checkout25-order-copy">
+                    <strong>{{ item.product.name }}</strong><small
+                      >× {{ item.qty }}</small
+                    >
+                  </div>
+                  <strong class="checkout25-order-price">{{
+                    formatMoney(item.lineTotal)
+                  }}</strong>
+                </div>
+              </div>
+              <p
                 v-if="
-                  !voucherDirty &&
-                  appliedCode &&
-                  serverQuote
+                  customer.remote &&
+                  serverQuote &&
+                  serverQuote.subtotal !== totals.subtotal
                 "
-                >Đã áp dụng {{ appliedCode }}</span
-              ><span
-                v-else-if="voucherDirty && !quoteFailure"
-                class="checkout210-pending"
-                >Áp dụng hoặc xóa mã để tiếp tục.</span
-              ><button
-                class="purchase-text-link"
-                type="button"
-                :disabled="submitting"
-                @click="removeVoucher"
+                class="purchase-note"
+                role="status"
               >
-                Xóa mã
-              </button>
-            </div>
-            <p v-if="quoteFailure" class="checkout25-error" role="alert">
-              {{ quoteFailure }}
-            </p>
-          </section>
-        </form>
-        <aside
-          class="purchase-panel purchase-summary"
-          aria-label="Đơn hàng của bạn"
-        >
-          <div class="purchase-panel-heading checkout25-heading">
-            <ShoppingBag :size="23" aria-hidden="true" />
-            <div>
-              <h2>Đơn hàng của bạn</h2>
-              <p>{{ selectedCount }} sản phẩm</p>
-            </div>
-          </div>
-          <div class="checkout25-order-list">
-            <div
-              v-for="item in selected"
-              :key="item.id"
-              class="checkout25-order-item"
-            >
-              <div class="checkout25-order-image">
-                <CatalogProductArtwork :product="item.product" /><span>{{
-                  item.qty
-                }}</span>
-              </div>
-              <div class="checkout25-order-copy">
-                <strong>{{ item.product.name }}</strong><small
-                  >× {{ item.qty }}</small
+                Giá sản phẩm vừa được cập nhật. Tổng thanh toán bên dưới được tính
+                theo hệ thống.
+              </p>
+              <CheckoutSummary
+                v-if="customer.remote && serverQuote"
+                :subtotal="serverQuote.subtotal"
+                :shipping-fee="serverQuote.shippingFee"
+                :shipping-discount="serverQuote.shippingDiscount"
+                :coupon-discount="serverQuote.merchandiseDiscount"
+                :coupon-code="serverQuote.merchandiseDiscount > 0 ? (appliedCode || 'ưu đãi') : undefined"
+                :grand-total="serverQuote.total"
+                total-label="Tổng thanh toán"
+              />
+              <template v-else-if="customer.remote">
+                <div class="purchase-estimate">
+                  <span>Tạm tính</span
+                  ><strong>{{ formatMoney(totals.subtotal) }}</strong>
+                </div>
+                <p class="purchase-note" aria-live="polite">
+                  {{
+                    quoteBusy
+                      ? "Đang xác nhận ưu đãi và tổng tiền…"
+                      : "Xác nhận tổng tiền để tiếp tục đặt hàng."
+                  }}
+                </p>
+                <button
+                  type="button"
+                  class="purchase-btn purchase-btn-outline checkout25-quote-retry"
+                  :disabled="
+                    quoteBusy || submitting || reviewRequired || voucherDirty
+                  "
+                  @click="preview()"
                 >
-              </div>
-              <strong class="checkout25-order-price">{{
-                formatMoney(item.lineTotal)
-              }}</strong>
-            </div>
-          </div>
-          <p
-            v-if="
-              customer.remote &&
-              serverQuote &&
-              serverQuote.subtotal !== totals.subtotal
-            "
-            class="purchase-note"
-            role="status"
-          >
-            Giá sản phẩm vừa được cập nhật. Tổng thanh toán bên dưới được tính
-            theo hệ thống.
-          </p>
-          <CheckoutSummary
-            v-if="customer.remote && serverQuote"
-            :subtotal="serverQuote.subtotal"
-            :shipping-fee="serverQuote.shippingFee"
-            :shipping-discount="serverQuote.shippingDiscount"
-            :coupon-discount="serverQuote.merchandiseDiscount"
-            :coupon-code="serverQuote.merchandiseDiscount > 0 ? (appliedCode || 'ưu đãi') : undefined"
-            :grand-total="serverQuote.total"
-            total-label="Tổng thanh toán"
-          />
-          <template v-else-if="customer.remote">
-            <div class="purchase-estimate">
-              <span>Tạm tính</span
-              ><strong>{{ formatMoney(totals.subtotal) }}</strong>
-            </div>
-            <p class="purchase-note" aria-live="polite">
-              {{
-                quoteBusy
-                  ? "Đang xác nhận ưu đãi và tổng tiền…"
-                  : "Xác nhận tổng tiền để tiếp tục đặt hàng."
-              }}
-            </p>
-            <button
-              type="button"
-              class="purchase-btn purchase-btn-outline checkout25-quote-retry"
-              :disabled="
-                quoteBusy || submitting || reviewRequired || voucherDirty
-              "
-              @click="preview()"
-            >
-              {{ quoteBusy ? "Đang kiểm tra…" : "Kiểm tra tổng tiền" }}
-            </button>
-          </template>
-          <p
-            v-if="voucherDirty"
-            class="purchase-note checkout210-pending"
-            aria-live="polite"
-          >
-            Áp dụng hoặc xóa mã ưu đãi trước khi đặt hàng.
-          </p>
-          <p v-if="reviewRequired" class="checkout25-error" role="alert">
-            Số lượng vượt tồn kho.
-            <RouterLink to="/cart" class="purchase-text-link"
-              >Cập nhật giỏ hàng</RouterLink
-            >
-          </p>
-          <p
-            v-if="failure"
-            class="checkout25-error checkout25-submit-error"
-            role="alert"
-          >
-            <AlertCircle :size="17" aria-hidden="true" />{{ failure }}
-          </p>
-          <RouterLink v-if="failure" to="/orders" class="purchase-text-link"
-            >Kiểm tra đơn hàng của tôi <ArrowRight :size="16"
-          /></RouterLink>
-          <div
-            class="commerce226-ready"
-            aria-label="Kiểm tra trước khi đặt hàng"
-          >
-            <div :data-ready="deliveryProgress === 3">
-              <component
-                :is="deliveryProgress === 3 ? CheckCircle2 : CircleAlert"
-                :size="18"
-                aria-hidden="true"
-              /><span>Thông tin giao hàng</span
-              ><strong v-if="deliveryProgress === 3">Đầy đủ</strong
-              ><button
-                v-else
-                class="commerce234-ready-action purchase-text-link"
-                type="button"
-                :disabled="submitting"
-                @click="focusDeliveryField()"
+                  {{ quoteBusy ? "Đang kiểm tra…" : "Kiểm tra tổng tiền" }}
+                </button>
+              </template>
+              <p
+                v-if="voucherDirty"
+                class="purchase-note checkout210-pending"
+                aria-live="polite"
               >
-                Bổ sung · {{ deliveryProgress }}/3
-              </button>
-            </div>
-            <div :data-ready="priceReady">
-              <component
-                :is="priceReady ? CheckCircle2 : CircleAlert"
-                :size="18"
-                aria-hidden="true"
-              /><span>Giá và ưu đãi</span
-              ><strong>{{
-                priceReady
-                  ? "Đã kiểm tra"
-                  : quoteBusy
-                    ? "Đang kiểm tra"
-                    : "Cần kiểm tra"
-              }}</strong>
-            </div>
-            <div data-ready="true">
-              <CheckCircle2 :size="18" aria-hidden="true" /><span
-                >Thanh toán</span
-              ><strong>Khi nhận hàng</strong>
-            </div>
+                Áp dụng hoặc xóa mã ưu đãi trước khi đặt hàng.
+              </p>
+              <p v-if="reviewRequired" class="checkout25-error" role="alert">
+                Số lượng vượt tồn kho.
+                <RouterLink to="/cart" class="purchase-text-link"
+                  >Cập nhật giỏ hàng</RouterLink
+                >
+              </p>
+              <p
+                v-if="failure"
+                class="checkout25-error checkout25-submit-error"
+                role="alert"
+              >
+                <AlertCircle :size="17" aria-hidden="true" />{{ failure }}
+              </p>
+              <RouterLink v-if="failure" to="/orders" class="purchase-text-link"
+                >Kiểm tra đơn hàng của tôi <ArrowRight :size="16"
+              /></RouterLink>
+              <div
+                class="commerce226-ready"
+                aria-label="Kiểm tra trước khi đặt hàng"
+              >
+                <div :data-ready="deliveryProgress === 3">
+                  <component
+                    :is="deliveryProgress === 3 ? CheckCircle2 : CircleAlert"
+                    :size="18"
+                    aria-hidden="true"
+                  /><span>Thông tin giao hàng</span
+                  ><strong v-if="deliveryProgress === 3">Đầy đủ</strong
+                  ><button
+                    v-else
+                    class="commerce234-ready-action purchase-text-link"
+                    type="button"
+                    :disabled="submitting"
+                    @click="focusDeliveryField()"
+                  >
+                    Bổ sung · {{ deliveryProgress }}/3
+                  </button>
+                </div>
+                <div :data-ready="priceReady">
+                  <component
+                    :is="priceReady ? CheckCircle2 : CircleAlert"
+                    :size="18"
+                    aria-hidden="true"
+                  /><span>Giá và ưu đãi</span
+                  ><strong>{{
+                    priceReady
+                      ? "Đã kiểm tra"
+                      : quoteBusy
+                        ? "Đang kiểm tra"
+                        : "Cần kiểm tra"
+                  }}</strong>
+                </div>
+                <div data-ready="true">
+                  <CheckCircle2 :size="18" aria-hidden="true" /><span
+                    >Thanh toán</span
+                  ><strong>Khi nhận hàng</strong>
+                </div>
+              </div>
+              <p
+                v-if="checkoutDraft.attempt && !retryAllowed"
+                class="checkout25-error"
+                role="alert"
+              >
+                Thông tin đã thay đổi sau lần đặt hàng chưa xác nhận. Kiểm tra đơn
+                cũ trước khi đặt mới hoặc khôi phục thông tin ban đầu.
+              </p>
+              <RouterLink
+                v-if="checkoutDraft.attempt && !retryAllowed && !failure"
+                to="/orders"
+                class="purchase-text-link"
+                >Kiểm tra đơn hàng <ArrowRight :size="16"
+              /></RouterLink>
+              <p class="purchase-summary-foot">
+                <LockKeyhole :size="16" aria-hidden="true" /> Chỉ xác nhận khi thông
+                tin đã chính xác.
+              </p>
+            </aside>
           </div>
-          <p
-            v-if="checkoutDraft.attempt && !retryAllowed"
-            class="checkout25-error"
-            role="alert"
-          >
-            Thông tin đã thay đổi sau lần đặt hàng chưa xác nhận. Kiểm tra đơn
-            cũ trước khi đặt mới hoặc khôi phục thông tin ban đầu.
-          </p>
-          <RouterLink
-            v-if="checkoutDraft.attempt && !retryAllowed && !failure"
-            to="/orders"
-            class="purchase-text-link"
-            >Kiểm tra đơn hàng <ArrowRight :size="16"
-          /></RouterLink>
-          <div class="purchase-action-bar purchase-mobile-rail">
-            <div class="purchase-rail-amount">
-              <small>{{ totalLabel }}</small><strong>{{
-                formatMoney(totalAmount)
-              }}</strong>
-            </div>
-            <button
-              class="purchase-btn purchase-btn-primary"
-              type="submit"
-              form="checkout-order-form"
-              :disabled="!canOrder"
-            >
-              {{ submitting ? "Đang đặt hàng…" : "Xác nhận đặt hàng" }}
-              <ArrowRight v-if="!submitting" :size="18" aria-hidden="true" />
-            </button>
-          </div>
-          <p class="purchase-summary-foot">
-            <LockKeyhole :size="16" aria-hidden="true" /> Chỉ xác nhận khi thông
-            tin đã chính xác.
-          </p>
-        </aside>
+        </div>
+      </div>
+      <div v-if="selected.length" class="studio-flow-dock purchase-action-bar purchase-mobile-rail">
+        <div class="purchase-rail-amount">
+          <small>{{ totalLabel }}</small><strong>{{
+            formatMoney(totalAmount)
+          }}</strong>
+        </div>
+        <button
+          class="purchase-btn purchase-btn-primary"
+          type="submit"
+          form="checkout-order-form"
+          :disabled="!canOrder"
+        >
+          {{ submitting ? "Đang đặt hàng…" : "Xác nhận đặt hàng" }}
+          <ArrowRight v-if="!submitting" :size="18" aria-hidden="true" />
+        </button>
       </div>
     </div>
   </main>
