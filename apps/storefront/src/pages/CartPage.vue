@@ -51,7 +51,7 @@ const comboOffers = computed(() =>
         p.category === "combo" &&
         (p.inventory?.quantity ?? 99) > 0 &&
         (p.oldPrice ?? 0) > p.price &&
-        !commerce.cart.some((i) => i.id === p.id),
+        !commerce.cart.some((i) => (i.productId ?? i.id.split('::')[0]) === p.id),
     )
     .sort(
       (a, b) =>
@@ -131,7 +131,7 @@ async function addSuggestions() {
       const current = products.find((x) => x.id === p.id);
       if (
         !current ||
-        commerce.cart.some((i) => i.id === p.id) ||
+        commerce.cart.some((i) => (i.productId ?? i.id.split('::')[0]) === p.id) ||
         stockLimit(current) < 1 ||
         current.price !== p.price
       )
@@ -155,7 +155,7 @@ const savings = computed(() =>
   selected.value.reduce(
     (sum, i) =>
       sum +
-      Math.max(0, (i.product.oldPrice ?? i.product.price) - i.product.price) *
+      Math.max(0, (i.conversionRate === 1 ? (i.product.oldPrice ?? i.unitPrice ?? i.product.price) : (i.unitPrice ?? i.product.price)) - (i.unitPrice ?? i.product.price)) *
         i.qty,
     0,
   ),
@@ -306,7 +306,7 @@ async function removeSelected() {
                     @change="actions.toggleCartItemCheck(item.id)"
                 /></label>
                 <RouterLink
-                  :to="{ name: 'pdp', query: { id: item.id } }"
+                  :to="{ name: 'pdp', query: { id: item.productId ?? item.id.split("::")[0] } }"
                   class="cart25-image"
                   :aria-label="'Xem ' + item.product.name"
                   ><CatalogProductArtwork :product="item.product"
@@ -420,7 +420,7 @@ async function removeSelected() {
             >
               <span>{{
                 item.product?.name ||
-                products.find((p) => p.id === item.id)?.name ||
+                products.find((p) => p.id === (item.productId ?? item.id.split("::")[0]))?.name ||
                 "Sản phẩm không khả dụng"
               }}</span
               ><button
