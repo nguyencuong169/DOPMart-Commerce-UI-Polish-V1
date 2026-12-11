@@ -67,13 +67,38 @@ const cat = computed(() => categories.find((c) => c.id === p.value?.category));
 const favorite = computed(
   () => !!p.value && commerce.wishlist.includes(p.value.id),
 );
-const plan = computed(() => purchasePlan(p.value, commerce.cart, qty.value));
+const selectedUnitId = ref("");
+const selectedUnit = computed(() => {
+  if (!p.value) return null;
+  return p.value.units?.find(unit => unit.id === selectedUnitId.value)
+    ?? p.value.units?.find(unit => unit.isBaseUnit)
+    ?? (p.value.category === "combo" ? null : { id: "base-" + p.value.id, name: p.value.unit || "đơn vị", conversionRate: 1, price: p.value.price, isBaseUnit: true, isSellable: true, isPurchasable: true, active: true });
+});
+const unitCartId = computed(() => p.value ? p.value.id + "::" + (selectedUnit.value?.id ?? "base") : "");
+const plan = computed(() => {
+  const product = p.value;
+  if (!product || !selectedUnit.value) return purchasePlan(product, commerce.cart, qty.value);
+  const unit = selectedUnit.value;
+  const current = commerce.cart.find(item => item.id === unitCartId.value)?.qty ?? 0;
+  const available = Math.floor(stockLimit(product) / unit.conversionRate);
+  const maxAdd = Math.max(0, available - current);
+  const addQuantity = Math.min(qty.value, maxAdd);
+  const checkoutQuantity = current + addQuantity;
+  return {
+    ...purchasePlan(product, commerce.cart, qty.value),
+    inCart: current, limit: available, maxAdd, addQuantity, checkoutQuantity,
+    addSubtotal: addQuantity * unit.price,
+    checkoutSubtotal: checkoutQuantity * unit.price,
+    canAdd: addQuantity > 0, canBuy: checkoutQuantity > 0,
+  };
+});
 const inCart = computed(() => plan.value.inCart);
 const maxQty = computed(() => plan.value.maxAdd);
 const soldOut = computed(() => !!p.value && stockLimit(p.value) === 0);
 const busy = computed(() => pending.value || customer.busy.value);
+const displayPrice = computed(() => selectedUnit.value?.price ?? p.value?.price ?? 0);
 const discount = computed(() =>
-  p.value ? discountPercent(p.value.price, p.value.oldPrice) : 0,
+  p.value && selectedUnit.value?.isBaseUnit ? discountPercent(displayPrice.value, p.value.oldPrice) : 0,
 );
 // Keep pair recommendations stable as the customer adds them; only availability changes.
 const pairChoices = computed(() =>
@@ -172,6 +197,7 @@ async function loadProduct() {
   currentProduct.value = null;
   closeZoom();
   qty.value = 0;
+  selectedUnitId.value = '';
   clearAdded();
   activeTab.value = "details";
   selectedPairId.value = "";
@@ -185,6 +211,7 @@ async function loadProduct() {
     const result = await catalogService.detail(id);
     if (seq !== requestId) return;
     currentProduct.value = result;
+    selectedUnitId.value = result?.units?.find(unit => unit.isBaseUnit)?.id ?? result?.units?.[0]?.id ?? '';
     if (result) {
       const upsert = () => {
         const index = products.findIndex((item) => item.id === result.id);
@@ -226,12 +253,12 @@ async function addProduct(buy = false) {
   try {
     if (
       intent.addQuantity > 0 &&
-      !(await actions.addToCart(product.id, intent.addQuantity))
+      !(await actions.addToCart(product.id, intent.addQuantity, selectedUnit.value?.id ?? null))
     )
       return;
     if (seq !== requestId) return; // Do not redirect a customer who navigated to another item.
     if (buy) {
-      actions.selectOnlyCartItem(product.id);
+      actions.selectOnlyCartItem(unitCartId.value);
       actions.proceedToCheckout();
     } else confirm();
   } finally {
@@ -388,18 +415,25 @@ void loadCombos();
               >
             </div>
             <h1>{{ p.name }}</h1>
+            <div v-if="p.units?.length" class="pdp25-unit-picker">
+              <label for="pdp-unit">Đơn vị bán</label>
+              <select id="pdp-unit" v-model="selectedUnitId">
+                <option v-for="unit in p.units" :key="unit.id" :value="unit.id">{{ unit.name }} · {{ formatMoney(unit.price) }}</option>
+              </select>
+              <small v-if="selectedUnit && !selectedUnit.isBaseUnit">1 {{ selectedUnit.name }} = {{ selectedUnit.conversionRate }} {{ p.unit }}</small>
+            </div>
             <div class="pdp211-price-panel">
               <span class="pdp211-price-label">Giá bán</span>
               <div class="pdp25-prices">
-                <strong>{{ formatMoney(p.price) }}</strong><del
-                  v-if="p.oldPrice && p.oldPrice > p.price"
+                <strong>{{ formatMoney(displayPrice) }}</strong><del
+                  v-if="selectedUnit?.isBaseUnit && p.oldPrice && p.oldPrice > displayPrice"
                   >{{ formatMoney(p.oldPrice) }}</del
                 ><span v-if="discount > 0" class="pdp211-discount"
                   >−{{ discount }}%</span
                 >
               </div>
-              <p v-if="discount > 0" class="pdp25-saving">
-                Tiết kiệm {{ formatMoney(p.oldPrice! - p.price) }} / sản phẩm
+              <p v-if="discount > 0 && selectedUnit?.isBaseUnit" class="pdp25-saving">
+                Tiết kiệm {{ formatMoney(p.oldPrice! - displayPrice) }} / sản phẩm
               </p>
             </div>
             <p class="pdp25-desc">
@@ -778,3 +812,7 @@ void loadCombos();
     </div>
   </main>
 </template>
+
+<style scoped>
+.pdp25-unit-picker{display:grid;gap:7px;margin:12px 0}.pdp25-unit-picker label{font-weight:700}.pdp25-unit-picker select{width:100%;min-height:44px;border:1px solid var(--commerce-line);border-radius:10px;padding:0 12px;background:var(--commerce-paper);color:var(--commerce-ink)}.pdp25-unit-picker small{color:var(--commerce-muted)}
+</style>
