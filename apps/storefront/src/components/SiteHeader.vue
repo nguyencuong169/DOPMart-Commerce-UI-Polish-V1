@@ -125,7 +125,7 @@ function clearHistory(){clearSearchHistory();searchInput.value?.focus();}
 async function navigateSuggestions(event:KeyboardEvent){
   if(event.key==='Escape'&&desktopSearchOpen.value){event.preventDefault();closeDesktopSearch(true);return;}
   if(event.key==='Escape'){if(showSuggestions.value){focused.value=false;searchInput.value?.focus();focused.value=false;event.preventDefault();}else if(mobileSearchOpen.value){closeMobileSearch();event.preventDefault();}else if(focused.value){focused.value=false;event.preventDefault();}return;}
-  if(!['ArrowDown','ArrowUp'].includes(event.key)||(!query.value.trim()&&!discovery.queries.length))return;
+  if(!['ArrowDown','ArrowUp'].includes(event.key)||(!showSuggestions.value&&!query.value.trim()&&!discovery.queries.length))return;
   event.preventDefault();focused.value=true;await nextTick();
   const buttons=Array.from(searchForm.value?.querySelectorAll<HTMLButtonElement>('.commerce-suggestions button')??[]);
   const index=buttons.indexOf(document.activeElement as HTMLButtonElement);

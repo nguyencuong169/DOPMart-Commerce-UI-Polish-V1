@@ -1482,3 +1482,20 @@ button.pdp25-bundle-item:hover {
 #pdp-view .commerce-combo-inline .commerce225-combo-grid { grid-template-columns:minmax(0,1fr); gap:8px; }
 #pdp-view .commerce-combo-inline .commerce225-combo-item { grid-template-columns:48px minmax(0,1fr) 18px; }
 #pdp-view .commerce-combo-inline .commerce225-combo-item img { width:48px; height:48px; }
+
+
+/* Soft color from the real component artwork. Keep the information surface neutral. */
+#pdp-view .pdp25-stage--combo { isolation:isolate; overflow:hidden; }
+#pdp-view .pdp-combo-ambient {
+  position:absolute; inset:0; display:flex; align-items:center;
+  pointer-events:none; overflow:hidden; opacity:.30; filter:blur(24px);
+  transform:scale(1.12); z-index:0;
+}
+#pdp-view .pdp-combo-ambient > span {
+  display:grid; place-items:center; flex:1 1 0; min-width:0; height:100%;
+}
+#pdp-view .pdp25-stage .pdp-combo-ambient img {
+  width:100%; height:100%; object-fit:contain; filter:none; mix-blend-mode:normal;
+}
+#pdp-view .pdp25-stage--combo > .commerce223-combo-art { position:relative; z-index:1; }
+#pdp-view .pdp25-stage--combo > :is(.pdp25-new,.pdp211-zoom) { z-index:2; }

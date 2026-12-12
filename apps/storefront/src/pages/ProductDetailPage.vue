@@ -116,6 +116,8 @@ const comboLines = computed(() =>
   p.value ? (comboComposition.value.get(p.value.id) ?? []) : [],
 );
 const comboArt = computed(() => comboLines.value.map((line) => line.product));
+// A static ambient color wash uses the actual component photography; no generated palette or extra API.
+const comboAmbient = computed(() => comboArt.value.filter(product => getProductArtwork(product) !== NO_PRODUCT_ARTWORK).slice(0, 3));
 const comboContentsLoading = ref(false);
 async function refreshComboContents(){
   if(comboContentsLoading.value)return;
@@ -320,7 +322,10 @@ void refreshComboContents();
       <template v-else-if="p">
         <div class="pdp25-hero">
           <div class="pdp211-gallery">
-            <div class="pdp25-stage">
+            <div class="pdp25-stage" :class="{'pdp25-stage--combo':comboAmbient.length>0}">
+              <div v-if="comboAmbient.length" class="pdp-combo-ambient" aria-hidden="true">
+                <span v-for="product in comboAmbient" :key="product.id"><ProductArtworkImage :product="product" alt="" /></span>
+              </div>
               <span v-if="p.isNew" class="pdp25-new">Mới</span>
               <ComboArtwork
                 v-if="comboArt.length"
