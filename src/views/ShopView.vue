@@ -1,29 +1,75 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { MERCH } from '@/data/products'
 import MerchCard from '@/components/shop/MerchCard.vue'
+
+const activeIdx = ref(0)
+const direction = ref<1 | -1>(1)
+
+const activeItem = computed(() => MERCH[activeIdx.value]!)
+
+function stepItem(delta: 1 | -1): void {
+  direction.value = delta
+  activeIdx.value = (activeIdx.value + delta + MERCH.length) % MERCH.length
+}
+
+function selectIdx(idx: number): void {
+  if (idx === activeIdx.value) return
+  direction.value = idx > activeIdx.value ? 1 : -1
+  activeIdx.value = idx
+}
 </script>
 
 <template>
-  <div class="mx-auto min-h-dvh max-w-[1440px] px-5 pb-16 pt-20 sm:px-8 lg:px-24 lg:pb-20 lg:pt-28 xl:px-28">
-    <header class="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+  <div class="mx-auto flex min-h-dvh max-w-[1220px] flex-col justify-center px-0 pb-12 pt-14 sm:px-8 sm:pt-20 lg:px-16 lg:pb-16 lg:pt-28">
+    <!-- Desktop / Tablet header + quick item tabs -->
+    <header class="mb-6 hidden items-end justify-between gap-4 px-5 sm:flex sm:px-0">
       <div>
-        <p class="eyebrow text-theme-accent">What's New · Limited Capsule</p>
-        <h1 class="text-display mt-2 text-4xl text-white sm:text-5xl">Pepsi Shop</h1>
-        <p class="mt-3 max-w-[48ch] text-sm leading-relaxed text-white/60">
-          Streetwear and hardware built around the updated Pepsi globe and “MORE” rebrand graphics.
-        </p>
+        <p class="eyebrow text-white/50">Pepsi Shop · Capsule</p>
+        <h1 class="mt-1.5 font-display text-3xl font-semibold tracking-tight text-white lg:text-4xl">
+          Brand Merchandise
+        </h1>
       </div>
-      <RouterLink
-        to="/products"
-        class="pill w-fit border-2 border-white/25 text-white/85 hover:border-white hover:text-white"
-      >
-        Explore Drinks
-      </RouterLink>
+
+      <div class="flex items-center gap-2" role="tablist" aria-label="Merchandise items">
+        <button
+          v-for="(m, idx) in MERCH"
+          :key="m.id"
+          type="button"
+          role="tab"
+          :aria-selected="idx === activeIdx"
+          class="px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.14em] transition"
+          :class="
+            idx === activeIdx
+              ? 'bg-[#136CE0] text-white'
+              : 'bg-white/[0.06] text-white/60 hover:bg-white/[0.12] hover:text-white'
+          "
+          @click="selectIdx(idx)"
+        >
+          {{ m.name }} · ${{ m.price }}
+        </button>
+      </div>
     </header>
 
-    <div class="grid grid-cols-1 gap-8 md:grid-cols-2 xl:gap-10">
-      <MerchCard v-for="item in MERCH" :key="item.id" :item="item" />
+    <h1 class="sr-only sm:hidden">Pepsi Shop</h1>
+
+    <div class="rise" style="--i: 1">
+      <MerchCard
+        :item="activeItem"
+        :direction="direction"
+        @prev="stepItem(-1)"
+        @next="stepItem(1)"
+      />
+    </div>
+
+    <div class="mt-6 flex items-center justify-between px-5 text-xs text-white/55 sm:px-0">
+      <span class="tabular font-display text-[11px] font-semibold uppercase tracking-[0.18em]">
+        0{{ activeIdx + 1 }} / 0{{ MERCH.length }} · {{ activeItem.name }}
+      </span>
+      <RouterLink to="/products" class="font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75 hover:text-white">
+        Explore Drinks →
+      </RouterLink>
     </div>
   </div>
 </template>

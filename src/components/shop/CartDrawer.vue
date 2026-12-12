@@ -2,7 +2,7 @@
 import { computed, ref, toRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import { X, Minus, Plus, Trash2, LoaderCircle, CircleCheck, ShoppingBag } from 'lucide-vue-next'
-import { getFlavor, getMerch } from '@/data/products'
+import { getFlavor } from '@/data/products'
 import { usePepsiStore, MAX_CART_QTY, type CartLine } from '@/stores/usePepsiStore'
 import { useOverlay } from '@/composables/useOverlay'
 import CanVisual from '@/components/product/CanVisual.vue'
@@ -20,12 +20,6 @@ const orderNumber = ref('')
 
 function thumbBg(line: CartLine): string {
   return line.kind === 'flavor' ? getFlavor(line.flavorId).theme.bg : '#1B1D23'
-}
-
-function merchVariant(line: CartLine) {
-  if (line.kind !== 'merch') return null
-  const item = getMerch(line.merchId)
-  return item.variants.find((v) => v.id === line.variantId) ?? item.variants[0]!
 }
 
 async function checkout(): Promise<void> {
@@ -122,11 +116,15 @@ async function checkout(): Promise<void> {
                   v-if="line.kind === 'flavor'"
                   :flavor="getFlavor(line.flavorId)"
                   :condensation="false"
-                  :shadow="false"
+                  shadow="none"
                   class="w-9"
                 />
-                <SkateboardArt v-else-if="line.merchId === 'skateboard'" :variant="merchVariant(line)!" class="w-5 rotate-[20deg]" />
-                <TShirtArt v-else :variant="merchVariant(line)!" class="w-14" />
+                <SkateboardArt
+                  v-else-if="line.merchId === 'skateboard'"
+                  :wide="line.option.startsWith('8.25')"
+                  class="w-5 rotate-[20deg]"
+                />
+                <TShirtArt v-else class="w-14" />
               </div>
 
               <div class="flex min-w-0 flex-1 flex-col">

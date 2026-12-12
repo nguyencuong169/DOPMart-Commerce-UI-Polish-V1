@@ -13,7 +13,8 @@ const emit = defineEmits<{ close: [] }>()
 const panel = ref<HTMLElement | null>(null)
 useOverlay(toRef(props, 'open'), () => emit('close'), panel)
 
-const links = [{ label: 'Home', to: '/' }, ...NAV_LINKS]
+const links = [{ label: 'Home', to: '/' }, ...NAV_LINKS, { label: 'Pepsi Shop', to: '/shop' }]
+const year = new Date().getFullYear()
 </script>
 
 <template>
@@ -53,7 +54,7 @@ const links = [{ label: 'Home', to: '/' }, ...NAV_LINKS]
             >
               <RouterLink
                 :to="link.to"
-                class="group flex items-center justify-between rounded-lg py-3 font-display text-3xl font-extrabold tracking-tight text-white/70 transition-colors hover:text-white [&.router-link-exact-active]:text-white"
+                class="group flex items-center justify-between rounded-lg py-3 font-display text-3xl font-semibold tracking-tight text-white/70 transition-colors hover:text-white [&.router-link-exact-active]:text-white"
                 @click="emit('close')"
               >
                 {{ link.label }}
@@ -66,7 +67,7 @@ const links = [{ label: 'Home', to: '/' }, ...NAV_LINKS]
         <div class="border-t border-white/15 pt-6">
           <p class="eyebrow mb-3 text-white/50">Follow Pepsi</p>
           <SocialLinks class="flex gap-2" />
-          <p class="mt-6 text-[11px] text-white/40">© 2026 Pepsi concept. All rights reserved.</p>
+          <p class="mt-6 text-[11px] text-white/40">© {{ year }} Pepsi concept. All rights reserved.</p>
         </div>
       </aside>
     </Transition>

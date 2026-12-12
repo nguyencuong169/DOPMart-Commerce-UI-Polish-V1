@@ -39,6 +39,26 @@
   inherits: true;
   initial-value: #ffffff;
 }
+@property --theme-strip {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #4c93e6;
+}
+@property --theme-cell-strip {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffffff24;
+}
+@property --theme-badge {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #3a86dd;
+}
+@property --theme-badge-strip {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #2f72c2;
+}
 
 @layer base {
   :root {
@@ -91,26 +111,33 @@
       --theme-accent 700ms cubic-bezier(0.16, 1, 0.3, 1),
       --theme-surface 700ms cubic-bezier(0.16, 1, 0.3, 1),
       --theme-ink 700ms cubic-bezier(0.16, 1, 0.3, 1),
+      --theme-strip 700ms cubic-bezier(0.16, 1, 0.3, 1),
+      --theme-cell-strip 700ms cubic-bezier(0.16, 1, 0.3, 1),
+      --theme-badge 700ms cubic-bezier(0.16, 1, 0.3, 1),
+      --theme-badge-strip 700ms cubic-bezier(0.16, 1, 0.3, 1),
       background-color 500ms ease-out;
   }
 
   /* Pills ---------------------------------------------------------- */
   .pill {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-full px-7 py-3
-      font-display text-[11px] font-bold uppercase tracking-nav
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-full px-7 py-2.5
+      font-display text-[11px] font-semibold uppercase tracking-[0.16em]
       transition-[background-color,color,border-color,transform,box-shadow] duration-300 ease-out-expo
       active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
   }
+  .pill-sm {
+    @apply px-5 py-2 text-[10px];
+  }
   .pill-outline {
-    @apply pill border-2 border-current bg-transparent text-theme-ink
+    @apply pill border border-current bg-transparent text-theme-ink
       hover:bg-theme-ink hover:text-theme-bg;
   }
   .pill-solid {
-    @apply pill border-2 border-theme-ink bg-theme-ink text-theme-bg
+    @apply pill border border-theme-ink bg-theme-ink text-theme-bg
       hover:bg-transparent hover:text-theme-ink;
   }
   .pill-accent {
-    @apply pill border-2 border-theme-accent bg-theme-accent text-white
+    @apply pill border border-theme-accent bg-theme-accent text-white
       hover:brightness-110 hover:shadow-[0_10px_30px_-10px_var(--theme-accent)];
   }
 
@@ -125,7 +152,12 @@
   }
 
   .text-display {
-    @apply font-display font-extrabold leading-[0.95] tracking-[-0.02em];
+    @apply font-display font-semibold leading-[1.02] tracking-[-0.02em];
+  }
+
+  /* Squared techno face used by the concept-notes copy */
+  .techno {
+    @apply font-techno font-bold uppercase italic tracking-[0.04em];
   }
 
   .tabular {
@@ -133,23 +165,67 @@
   }
 }
 
-/* Route + element transitions ------------------------------------- */
-.page-enter-active,
-.page-leave-active {
-  transition:
-    opacity 380ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 480ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 380ms ease-out;
+/* Entrance choreography ------------------------------------------- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-.page-enter-from {
-  opacity: 0;
-  transform: translateY(18px);
-  filter: blur(6px);
+.rise {
+  animation: rise 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 80ms);
 }
-.page-leave-to {
-  opacity: 0;
-  transform: translateY(-10px);
-  filter: blur(4px);
+@keyframes can-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 40px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.can-in {
+  animation: can-in 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms + 120ms);
+}
+
+/* Route curtain (blue gradient panel) ------------------------------ */
+.curtain {
+  transform: translate3d(0, 100%, 0);
+  visibility: hidden;
+  will-change: transform;
+}
+.curtain[data-phase='covering'] {
+  visibility: visible;
+  transform: translate3d(0, 0, 0);
+  transition: transform 420ms cubic-bezier(0.76, 0, 0.24, 1);
+}
+.curtain[data-phase='covered'] {
+  visibility: visible;
+  transform: translate3d(0, 0, 0);
+}
+.curtain[data-phase='lifting'] {
+  visibility: visible;
+  transform: translate3d(0, -100%, 0);
+  transition: transform 560ms cubic-bezier(0.76, 0, 0.24, 1);
+}
+@keyframes mark-pulse {
+  0%,
+  100% {
+    transform: scale(0.94);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+.mark-pulse {
+  animation: mark-pulse 1.4s ease-in-out infinite;
 }
 
 .fade-enter-active,

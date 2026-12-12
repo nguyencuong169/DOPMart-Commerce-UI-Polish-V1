@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { isFlavorId } from '@/data/products'
 import { usePepsiStore } from '@/stores/usePepsiStore'
 import Navbar from '@/components/layout/Navbar.vue'
 import MobileDrawer from '@/components/layout/MobileDrawer.vue'
 import SideSocialRail from '@/components/layout/SideSocialRail.vue'
 import CartDrawer from '@/components/shop/CartDrawer.vue'
+import RouteCurtain from '@/components/layout/RouteCurtain.vue'
+import SiteFooter from '@/components/layout/SiteFooter.vue'
+import { liftCurtain } from '@/composables/useCurtain'
 
 const route = useRoute()
+const router = useRouter()
+const showFooter = computed(() => route.name !== 'product' && route.name !== 'products')
 const store = usePepsiStore()
 const menuOpen = ref(false)
 
@@ -32,6 +37,10 @@ const themeVars = computed<Record<string, string>>(() => ({
   '--theme-accent': store.theme.accent,
   '--theme-surface': store.theme.surface,
   '--theme-ink': store.theme.ink,
+  '--theme-strip': store.theme.strip,
+  '--theme-cell-strip': store.theme.cellStrip,
+  '--theme-badge': store.theme.badge,
+  '--theme-badge-strip': store.theme.badgeStrip,
 }))
 
 watch(
@@ -56,6 +65,17 @@ watch(
   },
 )
 onBeforeUnmount(() => window.clearTimeout(toastTimer))
+
+// Intro: keep the curtain (pulsing mark) up for a beat while the first route resolves.
+const INTRO_MS = 1000
+onMounted(async () => {
+  const [{ bg, bg2 }] = [store.theme]
+  void bg
+  void bg2
+  await router.isReady()
+  const remaining = Math.max(0, INTRO_MS - performance.now())
+  liftCurtain(remaining)
+})
 </script>
 
 <template>
@@ -74,11 +94,11 @@ onBeforeUnmount(() => window.clearTimeout(toastTimer))
 
     <main id="main-content" class="relative z-10 min-h-dvh">
       <RouterView v-slot="{ Component, route: r }">
-        <Transition name="page" mode="out-in">
-          <component :is="Component" :key="r.name === 'product' ? 'product-detail' : r.fullPath" />
-        </Transition>
+        <component :is="Component" :key="r.name === 'product' ? 'product-detail' : r.fullPath" />
       </RouterView>
     </main>
+    <SiteFooter v-if="showFooter" />
+    <RouteCurtain />
 
     <!-- Live add-to-cart feedback toast -->
     <Transition

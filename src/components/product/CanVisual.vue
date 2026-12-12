@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import type { Flavor } from '@/data/products'
+import PepsiMarkShapes from '@/assets/brand/PepsiMarkShapes.vue'
 
 /**
  * Procedural SVG can render: tapered aluminium neck + lid, cylinder shading,
- * flavor globe & rebrand swirl, specular sheen that follows pointer tilt,
- * condensation droplets, a soft floor shadow and a masked floor reflection.
+ * rebrand mark (disc + rings), specular sheen that follows pointer tilt,
+ * condensation droplets and either a soft floor shadow or the long cast
+ * shadow used by the catalogue / detail references.
  *
  * Sizing is controlled by the parent (the SVG fills its container width).
  */
 const props = withDefaults(
   defineProps<{
     flavor: Flavor
-    reflection?: boolean
-    shadow?: boolean
+    /** `floor` = soft contact shadow, `cast` = long shadow to the left, `none` = flat. */
+    shadow?: 'floor' | 'cast' | 'none'
     condensation?: boolean
     /** Pointer-driven 3D tilt with a moving highlight. */
     interactive?: boolean
@@ -23,8 +25,7 @@ const props = withDefaults(
     alt?: string
   }>(),
   {
-    reflection: false,
-    shadow: true,
+    shadow: 'floor',
     condensation: true,
     interactive: false,
     tilt: 12,
@@ -37,12 +38,11 @@ const id = (name: string): string => `can-${uid}-${name}`
 
 const CAN_OUTLINE =
   'M16 12 C14 22 4 26 4 38 L4 198 C4 206 8 212 18 214 L102 214 C112 212 116 206 116 198 L116 38 C116 26 106 22 104 12 Z'
-const SWIRL = 'M6 72 C38 46 106 52 101 106 C96 152 34 160 25 120 C19 92 52 76 76 92'
 
-const viewHeight = computed(() => (props.reflection ? 268 : props.shadow ? 226 : 218))
+const viewHeight = computed(() => (props.shadow === 'floor' ? 226 : 218))
 
 /* ----------------------------- Typography ----------------------------- */
-const labelSize = computed(() => Math.min(25, 98 / (props.flavor.can.label.length * 0.7)))
+const labelSize = computed(() => Math.min(24, 84 / (props.flavor.can.label.length * 0.68)))
 
 /* ----------------------------- Condensation ----------------------------- */
 interface Drop {
@@ -190,26 +190,20 @@ const specular = computed(() => {
           <stop offset="1" stop-color="#000" stop-opacity="0.35" />
         </linearGradient>
 
-        <clipPath :id="id('globe')">
-          <circle r="1" />
-        </clipPath>
-
         <filter :id="id('blur')" x="-30%" y="-200%" width="160%" height="500%">
           <feGaussianBlur stdDeviation="4" />
         </filter>
 
-        <linearGradient :id="id('reflect')" x1="0" x2="0" y1="214" y2="268" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="#fff" stop-opacity="0.32" />
-          <stop offset="0.72" stop-color="#fff" stop-opacity="0" />
+        <linearGradient :id="id('cast')" x1="110" x2="-95" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#000" stop-opacity="0.7" />
+          <stop offset="0.55" stop-color="#000" stop-opacity="0.32" />
+          <stop offset="1" stop-color="#000" stop-opacity="0" />
         </linearGradient>
-        <mask :id="id('mask')" maskUnits="userSpaceOnUse" x="0" y="214" width="120" height="54">
-          <rect x="0" y="214" width="120" height="54" :fill="`url(#${id('reflect')})`" />
-        </mask>
       </defs>
 
-      <!-- Floor shadow -->
+      <!-- Shadows -->
       <ellipse
-        v-if="shadow"
+        v-if="shadow === 'floor'"
         cx="60"
         cy="215"
         rx="56"
@@ -218,31 +212,28 @@ const specular = computed(() => {
         opacity="0.6"
         :filter="`url(#${id('blur')})`"
       />
+      <path
+        v-else-if="shadow === 'cast'"
+        d="M108 211 L-95 206 L-95 220 L108 218 Z"
+        :fill="`url(#${id('cast')})`"
+        :filter="`url(#${id('blur')})`"
+      />
 
       <g :id="id('art')">
         <g :clip-path="`url(#${id('clip')})`">
           <!-- Painted body -->
           <rect x="0" y="0" width="120" height="220" :fill="`url(#${id('metal')})`" />
 
-          <!-- Flavor globe -->
-          <g transform="translate(56 106) scale(36)">
-            <g :clip-path="`url(#${id('globe')})`">
-              <rect x="-1" y="-1" width="2" height="2" :fill="flavor.can.globeBand" />
-              <path d="M-1,-1 H1 V-0.28 C0.55,0.02 -0.2,0.12 -1,-0.04 Z" :fill="flavor.can.globeTop" />
-              <path d="M-1,0.16 C-0.2,0.34 0.5,0.3 1,0.02 V1 H-1 Z" :fill="flavor.can.globeBottom" />
-            </g>
+          <!-- Flavor band + rebrand mark -->
+          <rect v-if="flavor.can.topBand" x="0" y="38" width="120" height="30" :fill="flavor.can.topBand" />
+          <g transform="translate(62 112) scale(26)">
+            <PepsiMarkShapes
+              :disc="flavor.can.disc"
+              :ring="flavor.can.ring"
+              :ring-fill="flavor.can.ringFill"
+              :stroke="0.11"
+            />
           </g>
-
-          <!-- Rebrand swirl -->
-          <path
-            v-if="flavor.can.swirl"
-            :d="SWIRL"
-            fill="none"
-            :stroke="flavor.can.swirl"
-            stroke-width="4.6"
-            stroke-linecap="round"
-            opacity="0.95"
-          />
 
           <!-- Wordmark -->
           <text
@@ -250,7 +241,7 @@ const specular = computed(() => {
             y="170"
             text-anchor="middle"
             font-family="Montserrat, system-ui, sans-serif"
-            font-weight="900"
+            font-weight="800"
             font-style="italic"
             :font-size="labelSize"
             letter-spacing="0.5"
@@ -299,12 +290,6 @@ const specular = computed(() => {
         <circle cx="61" cy="11.8" r="1.1" fill="#7E838A" />
       </g>
 
-      <!-- Floor reflection -->
-      <g v-if="reflection" :mask="`url(#${id('mask')})`">
-        <g transform="translate(0 428) scale(1 -1)">
-          <use :href="`#${id('art')}`" />
-        </g>
-      </g>
     </svg>
   </div>
 </template>

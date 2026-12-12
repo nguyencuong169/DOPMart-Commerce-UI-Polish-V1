@@ -1,50 +1,38 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import ContainerIcon from '@/assets/brand/ContainerIcon.vue'
 import { VOLUMES, type VolumeId } from '@/data/products'
+import ContainerIcon from '@/assets/brand/ContainerIcon.vue'
 
-/**
- * Size ladder (0.3 L can → 2 L bottle) implemented as an accessible
- * radiogroup with roving tabindex and arrow-key navigation.
- */
+/** Radio group of container silhouettes: 0,3 · 0,33 · 0,5 · 1 · 1,5 · 2 (litres). */
 const model = defineModel<VolumeId>({ required: true })
-withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 
-const buttons = ref<HTMLButtonElement[]>([])
-
-function onKeydown(e: KeyboardEvent, index: number): void {
-  const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
-  if (!delta) return
-  e.preventDefault()
-  const next = (index + delta + VOLUMES.length) % VOLUMES.length
-  model.value = VOLUMES[next]!.id
-  buttons.value[next]?.focus()
-}
+const label = (id: VolumeId): string => id.replace('.', ',')
 </script>
 
 <template>
-  <div role="radiogroup" aria-label="Container size" class="flex items-end" :class="compact ? 'justify-between gap-1' : 'gap-5 xl:gap-7'">
+  <div
+    role="radiogroup"
+    aria-label="Container size in litres"
+    class="flex items-end justify-between gap-1 sm:justify-start sm:gap-[clamp(0.75rem,3.4vw,3.4rem)]"
+  >
     <button
-      v-for="(v, i) in VOLUMES"
+      v-for="v in VOLUMES"
       :key="v.id"
-      ref="buttons"
       type="button"
       role="radio"
       :aria-checked="model === v.id"
-      :aria-label="`${v.liters} litre ${v.container === 'bottle' ? 'bottle' : 'can'}, $${v.price.toFixed(2)}`"
-      :tabindex="model === v.id ? 0 : -1"
-      class="group flex flex-col items-center gap-2 rounded-md px-1 pb-1 pt-2 transition-[color,opacity,transform] duration-300 ease-out-expo"
-      :class="model === v.id ? 'text-theme-ink' : 'text-theme-ink/45 hover:text-theme-ink/80'"
+      :aria-label="`${label(v.id)} litres`"
+      class="group flex w-[clamp(2.4rem,3.6vw,3.8rem)] flex-col items-center gap-[clamp(0.35rem,0.9dvh,0.6rem)] rounded-md py-1 text-white outline-none transition-[opacity,transform] duration-300 ease-out-expo"
+      :class="model === v.id ? 'opacity-100' : 'opacity-40 hover:opacity-80'"
       @click="model = v.id"
-      @keydown="onKeydown($event, i)"
     >
       <ContainerIcon
         :kind="v.container"
         :liters="v.liters"
-        class="w-5 transition-transform duration-300 ease-out-expo group-hover:-translate-y-0.5"
-        :class="[compact ? 'h-9' : 'h-12', model === v.id ? 'scale-110 drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)]' : '']"
+        class="h-[clamp(3rem,8dvh,4.75rem)] w-full transition-transform duration-300 ease-out-expo group-hover:-translate-y-0.5"
       />
-      <span class="tabular text-[11px]" :class="model === v.id ? 'font-bold' : 'font-medium'">{{ v.id }}</span>
+      <span class="tabular text-[clamp(0.65rem,0.8vw,0.8rem)]" :class="model === v.id ? 'font-bold' : 'font-medium'">
+        {{ label(v.id) }}
+      </span>
     </button>
   </div>
 </template>

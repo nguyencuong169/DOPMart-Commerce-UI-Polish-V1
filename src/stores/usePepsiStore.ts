@@ -35,7 +35,6 @@ export interface MerchCartLine extends CartLineBase {
   kind: 'merch'
   merchId: MerchId
   option: string
-  variantId: string
 }
 
 export type CartLine = FlavorCartLine | MerchCartLine
@@ -94,6 +93,9 @@ export const usePepsiStore = defineStore('pepsi', () => {
     if (isFlavorId(key)) activeFlavorId.value = key
   }
 
+  /** Mobile product-detail bottom sheet (ingredients + nutrition). */
+  const infoOpen = ref(false)
+
   /* ---------------------------- Volume ---------------------------- */
   const selectedVolumeId = ref<VolumeId>(DEFAULT_VOLUME)
   const selectedVolume = computed(() => getVolume(selectedVolumeId.value))
@@ -151,17 +153,15 @@ export const usePepsiStore = defineStore('pepsi', () => {
     })
   }
 
-  function addMerchToCart(merchId: MerchId, option: string, variantId: string): void {
+  function addMerchToCart(merchId: MerchId, option: string): void {
     const item = getMerch(merchId)
-    const variant = item.variants.find((v) => v.id === variantId) ?? item.variants[0]!
     upsert({
       kind: 'merch',
-      key: `merch:${merchId}:${variant.id}:${option}`,
+      key: `merch:${merchId}:${option}`,
       merchId,
       option,
-      variantId: variant.id,
       name: item.name,
-      detail: `${variant.label} · ${option}`,
+      detail: option,
       unitPrice: item.price,
       qty: 1,
     })
@@ -209,6 +209,7 @@ export const usePepsiStore = defineStore('pepsi', () => {
     prevFlavor,
     setFlavor,
     setTheme,
+    infoOpen,
     // volume
     selectedVolumeId,
     selectedVolume,

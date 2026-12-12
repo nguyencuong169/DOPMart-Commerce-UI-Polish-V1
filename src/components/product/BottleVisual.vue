@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue'
+import PepsiMarkShapes from '@/assets/brand/PepsiMarkShapes.vue'
 
 /** Classic PET cola bottle used in the "Never go out of style" promo. */
 withDefaults(defineProps<{ capColor?: string; labelColor?: string }>(), {
@@ -33,7 +34,6 @@ const OUTLINE =
         <stop offset="0.93" stop-color="#fff" stop-opacity="0.18" />
         <stop offset="1" stop-color="#000" stop-opacity="0.5" />
       </linearGradient>
-      <clipPath :id="id('globe')"><circle r="1" /></clipPath>
       <filter :id="id('blur')" x="-30%" y="-200%" width="160%" height="500%">
         <feGaussianBlur stdDeviation="3" />
       </filter>
@@ -47,19 +47,15 @@ const OUTLINE =
       <rect y="84" width="80" height="44" :fill="labelColor" />
       <rect y="84" width="80" height="3" fill="#E32934" />
       <rect y="125" width="80" height="3" fill="#E32934" />
-      <g transform="translate(40 101) scale(11)">
-        <g :clip-path="`url(#${id('globe')})`">
-          <rect x="-1" y="-1" width="2" height="2" fill="#fff" />
-          <path d="M-1,-1 H1 V-0.28 C0.55,0.02 -0.2,0.12 -1,-0.04 Z" fill="#E32934" />
-          <path d="M-1,0.16 C-0.2,0.34 0.5,0.3 1,0.02 V1 H-1 Z" fill="#004B93" />
-        </g>
+      <g transform="translate(41 103) scale(10)">
+        <PepsiMarkShapes :stroke="0.13" />
       </g>
       <text
         x="40"
-        y="121"
+        y="123.5"
         text-anchor="middle"
         font-family="Montserrat, system-ui, sans-serif"
-        font-weight="900"
+        font-weight="800"
         font-style="italic"
         font-size="8"
         fill="#fff"

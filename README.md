@@ -4,14 +4,16 @@ Interactive web application built with **Vue 3** (`<script setup lang="ts">`), *
 
 ## Features
 
-- **Dynamic Flavor Theme Engine:** `@property`-registered CSS variables smoothly morph the background gradient, surface highlights, and accent bars across all 8 Pepsi flavors (`Classic`, `Zero Sugar`, `Wild Cherry`, `Diet`, `Lime`, `Cherry Vanilla`, `Crystal`, `Cuba Libre`) plus the dark-mode merch store.
-- **Procedural SVG Product Art:** Metallic aluminum cans with flavor globes, condensation sheen, pointer-driven 3D tilt, and floor reflections, plus custom bottle/can size silhouettes, PET bottle, T-shirt, and skateboard graphics.
-- **Responsive Desktop & Mobile Layouts:**
-  - **Home (`/`):** Hero with oversized interactive can, flavor cycler, 3-column bento strip, and brand reel modal.
-  - **Products (`/products`):** `4×2` desktop / `2×4` mobile grid with hover-revealed tilted side-can badges and floor shadows.
-  - **Product Details (`/products/:id`):** Live-tweened Nutrition Facts, interactive 6-volume selector (`0.3`–`2` L), quick-switch `<`/`>` navigation, floating serving spec badge, and mobile bottom-sheet flavor drawer.
-  - **Pepsi Shop (`/shop`):** Dark-mode merch capsule (`New Pepsi T-Shirt`, `Pepsi Skateboard`) with colorway carousels and option selectors.
-  - **Newsletter (`/newsletter`) & Contact (`/contact`):** Dark-blue forms with client-side validation and confirmation states.
+- **Dynamic Flavor Theme Engine:** `@property`-registered CSS custom properties (`--theme-bg`, `--theme-bg-2`, `--theme-primary`, `--theme-accent`, `--theme-surface`, `--theme-strip`, `--theme-cell-strip`, `--theme-badge`, `--theme-badge-strip`, `--theme-ink`) interpolate smoothly across all 8 Pepsi flavors (`Classic`, `Zero Sugar`, `Wild Cherry`, `Diet`, `Lime`, `Cherry Vanilla`, `Crystal`, `Cuba Libre`) plus the dark obsidian Pepsi Shop surface.
+- **Fluid Route Curtain & Motion Design:** Destination-tinted gradient curtain panel (`RouteCurtain`) with pulsing brand mark intro and staggered `.rise` / `.can-in` entrance choreography so users never experience abrupt page reloads.
+- **Procedural SVG Rebrand Art:** Metallic aluminum cans with the disc-and-offset-ring rebrand mark, condensation droplets, pointer-driven 3D specular sheen, and directional left cast shadows, plus container silhouettes (`0,3`–`2` L), PET cola bottle, T-shirt, and `"MORE"` skateboard deck graphics.
+- **Complete Responsive Desktop & Mobile Surfaces:**
+  - **Home (`/`):** Monumental cropped hero can, stepped full-bleed 3-column bento (`Never Go Out Of Style`, `Diet Pepsi 0 cal`, `Pepsi History` + junction Play reel trigger + notch `< >` flavor cycler), `01 ─ 02` vertical pager, and below-the-fold collection showcase.
+  - **Products Catalogue (`/products`):** Desktop `4×2` showcase with left & right white vertical line-arrow category navigation (`All Flavors`, `Zero Sugar`, `Flavor Twists`), wheel/keyboard paging, and upright secondary side-can hover badges; compact `2×4` mobile grid with thin right-edge scroll track.
+  - **Product Detail (`/products/:id`):** Left/right white line-arrow quick-switch + 8-tick vertical flavor ruler, exact `Nutrition Facts` 5-card bar (`cl` energy unit, fractional calorie daily values), interactive 6-volume ladder (`0,3`–`2` L), flush bottom-right corner spec badge, and dedicated one-screen mobile layout with top-right `i` ingredients/nutrition bottom sheet and `PRODUCTS` drawer.
+  - **Pepsi Shop (`/shop`):** Split studio photo stage + flush bottom-right black price square (`$32` / `$78`) + Pepsi-blue panel with top-right `< >` product switcher and tile/text size selectors.
+  - **What's New (`/whats-new`) & Brand Story (`/story`):** Rebrand highlights, 1893 heritage, and *More Experience* / *Outcome* design philosophy.
+  - **Newsletter (`/newsletter`), Contact (`/contact`) & Legal (`/legal/:section`):** Flat translucent floating-label (`FloatField`) forms and concept notices.
   - **Slide-Over Cart Drawer:** Persistent Pinia cart (`localStorage`) with quantity controls and mock checkout.
 
 ## Getting Started

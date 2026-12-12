@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { Mail, MapPin, Phone, CircleCheck, Send } from 'lucide-vue-next'
+import { Mail, MapPin, Phone, CircleCheck } from 'lucide-vue-next'
+import FloatField from '@/components/product/FloatField.vue'
 
 const TOPICS = ['Product Feedback', 'Merch Order', 'Partnerships', 'Press & Media'] as const
 
@@ -24,18 +25,20 @@ function submit(): void {
 </script>
 
 <template>
-  <div class="mx-auto flex min-h-dvh max-w-[1440px] items-center px-5 pb-16 pt-20 sm:px-8 lg:px-24 lg:pt-28 xl:px-28">
-    <div class="grid w-full gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
-      <div>
-        <p class="eyebrow text-white/60">Consumer Relations</p>
-        <h1 class="text-display mt-2 text-4xl text-white sm:text-5xl">Contact Us</h1>
-        <p class="mt-4 max-w-[42ch] text-sm leading-relaxed text-white/75">
-          Questions about nutrition, local flavor availability, or a merch order from the Pepsi Shop? Drop our team a note.
+  <div class="mx-auto flex min-h-dvh max-w-[1440px] items-center px-6 pb-16 pt-20 sm:px-10 lg:px-[11.5%] lg:pt-28">
+    <div class="grid w-full gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:items-start">
+      <div class="rise" style="--i: 0">
+        <p class="eyebrow text-white/55">Consumer Relations</p>
+        <h1 class="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+          Contact Us
+        </h1>
+        <p class="mt-4 max-w-[42ch] text-xs leading-relaxed text-white/75 sm:text-sm">
+          Questions about nutrition, regional flavor availability, or a merch order from the Pepsi Shop? Send our team a note.
         </p>
 
-        <dl class="mt-10 space-y-5 text-sm">
+        <dl class="mt-9 space-y-5 text-xs sm:text-sm">
           <div class="flex items-start gap-4">
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10">
+            <span class="grid h-10 w-10 shrink-0 place-items-center bg-white/[0.12]">
               <MapPin class="h-4 w-4" />
             </span>
             <div>
@@ -44,7 +47,7 @@ function submit(): void {
             </div>
           </div>
           <div class="flex items-start gap-4">
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10">
+            <span class="grid h-10 w-10 shrink-0 place-items-center bg-white/[0.12]">
               <Phone class="h-4 w-4" />
             </span>
             <div>
@@ -53,7 +56,7 @@ function submit(): void {
             </div>
           </div>
           <div class="flex items-start gap-4">
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10">
+            <span class="grid h-10 w-10 shrink-0 place-items-center bg-white/[0.12]">
               <Mail class="h-4 w-4" />
             </span>
             <div>
@@ -64,33 +67,37 @@ function submit(): void {
         </dl>
       </div>
 
-      <div class="rounded-[28px] bg-[#00336E] p-7 shadow-2xl ring-1 ring-white/15 sm:p-9">
+      <div class="rise" style="--i: 1">
         <Transition name="fade" mode="out-in">
-          <div v-if="sent" key="sent" class="flex flex-col items-center py-12 text-center">
-            <CircleCheck class="h-14 w-14 text-emerald-400" :stroke-width="1.6" />
-            <h2 class="mt-5 font-display text-2xl font-extrabold text-white">Message received</h2>
-            <p class="mt-2 max-w-[34ch] text-sm text-white/70">
-              Thanks, {{ form.name }}. Your {{ form.topic.toLowerCase() }} note was logged in this interactive demo.
+          <div v-if="sent" key="sent" class="bg-white/[0.08] px-8 py-12 text-center text-white">
+            <CircleCheck class="mx-auto h-14 w-14 text-white" :stroke-width="1.5" />
+            <h2 class="mt-5 font-display text-2xl font-semibold">Message received</h2>
+            <p class="mt-2 text-xs leading-relaxed text-white/75 sm:text-sm">
+              Thanks, {{ form.name }}. Your {{ form.topic.toLowerCase() }} note was logged in this interactive concept.
             </p>
             <button
               type="button"
-              class="pill-outline mt-8"
+              class="pill-outline mt-8 px-8 py-3"
               @click="sent = false; form.message = ''"
             >
-              Send another note
+              Send Another Note
             </button>
           </div>
 
-          <form v-else key="form" class="space-y-5" novalidate @submit.prevent="submit">
+          <form v-else key="form" class="space-y-3.5" novalidate @submit.prevent="submit">
             <div>
-              <span class="eyebrow mb-2.5 block text-white/65">Topic</span>
+              <span class="eyebrow mb-2.5 block text-white/60">Topic</span>
               <div class="flex flex-wrap gap-2">
                 <button
                   v-for="t in TOPICS"
                   :key="t"
                   type="button"
-                  class="rounded-full px-4 py-2 text-xs font-semibold ring-1 transition"
-                  :class="form.topic === t ? 'bg-white text-[#00336E] ring-white' : 'text-white/75 ring-white/20 hover:ring-white/60'"
+                  class="px-3.5 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.12em] transition"
+                  :class="
+                    form.topic === t
+                      ? 'bg-white text-[#004B93]'
+                      : 'bg-white/[0.12] text-white/75 hover:bg-white/[0.2] hover:text-white'
+                  "
                   @click="form.topic = t"
                 >
                   {{ t }}
@@ -98,45 +105,29 @@ function submit(): void {
               </div>
             </div>
 
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <label class="block">
-                <span class="eyebrow mb-1.5 block text-white/65">Your Name</span>
-                <input
-                  v-model="form.name"
-                  type="text"
-                  placeholder="Jordan Lee"
-                  class="w-full rounded-xl bg-[#00224A] px-4 py-3 text-sm text-white placeholder-white/35 ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-white"
-                />
-              </label>
-              <label class="block">
-                <span class="eyebrow mb-1.5 block text-white/65">Email</span>
-                <input
-                  v-model="form.email"
-                  type="email"
-                  placeholder="jordan@example.com"
-                  class="w-full rounded-xl bg-[#00224A] px-4 py-3 text-sm text-white placeholder-white/35 ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-white"
-                />
-              </label>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FloatField v-model="form.name" label="Your Name" autocomplete="name" />
+              <FloatField v-model="form.email" label="Email Address" type="email" autocomplete="email" />
             </div>
 
-            <label class="block">
-              <span class="eyebrow mb-1.5 block text-white/65">Message</span>
+            <div class="relative bg-white/[0.14] transition-colors focus-within:bg-white/[0.2]">
               <textarea
                 v-model="form.message"
                 rows="4"
-                placeholder="Tell us what's on your mind..."
-                class="w-full resize-none rounded-xl bg-[#00224A] px-4 py-3 text-sm text-white placeholder-white/35 ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-white"
+                placeholder="Your Message"
+                class="w-full resize-none bg-transparent px-4 py-3.5 text-sm text-white placeholder-white/60 outline-none"
               />
-            </label>
+            </div>
 
-            <p v-if="error" role="alert" class="rounded-xl bg-[#E32934]/20 px-4 py-2.5 text-xs font-medium text-red-100 ring-1 ring-[#E32934]/50">
+            <p v-if="error" role="alert" class="text-xs font-medium text-white">
               {{ error }}
             </p>
 
-            <button type="submit" class="pill-solid w-full py-3.5">
-              <Send class="h-3.5 w-3.5" />
-              Send Message
-            </button>
+            <div class="pt-2">
+              <button type="submit" class="pill-outline w-full py-3.5 sm:w-auto sm:px-10">
+                Send Message
+              </button>
+            </div>
           </form>
         </Transition>
       </div>

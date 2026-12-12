@@ -21,6 +21,10 @@ export default {
           accent: themed('--theme-accent'),
           surface: themed('--theme-surface'),
           ink: themed('--theme-ink'),
+          strip: themed('--theme-strip'),
+          cell: themed('--theme-cell-strip'),
+          badge: themed('--theme-badge'),
+          'badge-strip': themed('--theme-badge-strip'),
         },
         pepsi: {
           blue: '#004B93',
@@ -32,6 +36,7 @@ export default {
       fontFamily: {
         display: ['Montserrat', 'system-ui', 'sans-serif'],
         sans: ['Inter', 'system-ui', 'sans-serif'],
+        techno: ['Orbitron', 'Montserrat', 'system-ui', 'sans-serif'],
       },
       letterSpacing: {
         nav: '0.18em',

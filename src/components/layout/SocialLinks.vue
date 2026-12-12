@@ -12,14 +12,14 @@ const SOCIALS = [
 </script>
 
 <template>
-  <ul :class="vertical ? 'flex flex-col items-center gap-3' : ''">
+  <ul :class="vertical ? 'flex flex-col items-center gap-[clamp(0.5rem,3.2dvh,1.9rem)]' : ''">
     <li v-for="s in SOCIALS" :key="s.href">
       <a
         :href="s.href"
         target="_blank"
         rel="noopener noreferrer"
         :aria-label="s.label"
-        class="icon-btn h-9 w-9 text-current opacity-60 hover:opacity-100"
+        class="icon-btn h-9 w-9 text-current opacity-80 hover:opacity-100"
       >
         <component :is="s.icon" class="h-4 w-4" :stroke-width="2" />
       </a>

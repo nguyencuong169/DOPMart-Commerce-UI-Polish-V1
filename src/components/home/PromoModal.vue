@@ -120,7 +120,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
             <div class="mx-auto w-36 sm:w-44">
               <Transition name="fade" mode="out-in">
-                <CanVisual :key="REEL[slide]!.flavor.id" :flavor="REEL[slide]!.flavor" reflection interactive />
+                <CanVisual :key="REEL[slide]!.flavor.id" :flavor="REEL[slide]!.flavor" shadow="cast" interactive />
               </Transition>
             </div>
           </div>

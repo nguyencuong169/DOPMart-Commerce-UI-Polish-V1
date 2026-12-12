@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><clipPath id="c"><circle cx="32" cy="32" r="30"/></clipPath></defs><g clip-path="url(#c)"><rect width="64" height="64" fill="#fff"/><path d="M0 0h64v26C46 18 22 20 0 30Z" fill="#E32934"/><path d="M0 40c22-12 44-14 64-6v30H0Z" fill="#005CB9"/></g><circle cx="32" cy="32" r="30" fill="none" stroke="#fff" stroke-width="3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.55 -1.5 3.05 3.05">
+  <rect x="-1.55" y="-1.5" width="3.05" height="3.05" rx="0.6" fill="#004B93" />
+  <circle r="0.88" fill="#E32934" />
+  <circle cx="0.05" cy="-0.05" r="1.1" fill="none" stroke="#FFFFFF" stroke-width="0.1" />
+  <circle cx="-0.82" cy="0.79" r="0.39" fill="none" stroke="#FFFFFF" stroke-width="0.1" />
+</svg>

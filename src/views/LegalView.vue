@@ -1,0 +1,75 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+
+const route = useRoute()
+
+const SECTIONS = {
+  terms: {
+    title: 'Terms of Use',
+    eyebrow: 'Concept Notice · TOU',
+    paragraphs: [
+      'This web application is a non-commercial UI/UX design & frontend engineering concept demonstrating a cohesive Pepsi digital rebranding system.',
+      'All product names, trademarks, flavor descriptions, and brand marks remain the property of their respective owners. Prices, nutrition figures, and checkout flows are simulated for interactive demonstration only — no real orders or payments are processed.',
+    ],
+  },
+  privacy: {
+    title: 'Privacy Policy',
+    eyebrow: 'Concept Notice · Privacy',
+    paragraphs: [
+      'This interactive prototype runs locally in your browser. Cart items are persisted only in your browser localStorage under the key pepsi-concept:cart:v1 so you can test the shopping flow across refreshes.',
+      'Newsletter and Contact Us submissions are validated client-side for demonstration purposes and are never transmitted to an external server.',
+    ],
+  },
+  community: {
+    title: 'Community Guidelines',
+    eyebrow: 'Concept Notice · Community',
+    paragraphs: [
+      'Designed around accessibility, responsive craft, and reduced-motion support so every fan can explore flavors, nutrition facts, and capsule drops comfortably across desktop and mobile devices.',
+      'Have feedback on the design system or interactive prototype? Reach out via the Contact Us page.',
+    ],
+  },
+} as const
+
+type SectionKey = keyof typeof SECTIONS
+
+const currentKey = computed<SectionKey>(() => {
+  const raw = String(route.params.section)
+  return raw in SECTIONS ? (raw as SectionKey) : 'terms'
+})
+
+const current = computed(() => SECTIONS[currentKey.value])
+</script>
+
+<template>
+  <div class="mx-auto flex min-h-dvh max-w-[1440px] items-center px-6 pb-16 pt-20 sm:px-10 lg:px-[11.5%] lg:pt-28">
+    <div class="w-full max-w-2xl">
+      <nav aria-label="Legal sections" class="rise flex flex-wrap gap-2" style="--i: 0">
+        <RouterLink
+          v-for="(item, key) in SECTIONS"
+          :key="key"
+          :to="`/legal/${key}`"
+          class="px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.16em] transition"
+          :class="
+            key === currentKey
+              ? 'bg-white text-[#004B93]'
+              : 'bg-white/[0.1] text-white/70 hover:bg-white/[0.18] hover:text-white'
+          "
+        >
+          {{ item.title }}
+        </RouterLink>
+      </nav>
+
+      <article class="rise mt-8 bg-white/[0.08] p-8 text-white sm:p-10" style="--i: 1">
+        <p class="eyebrow text-white/55">{{ current.eyebrow }}</p>
+        <h1 class="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{{ current.title }}</h1>
+        <div class="mt-5 space-y-4 text-xs leading-relaxed text-white/80 sm:text-sm">
+          <p v-for="(p, idx) in current.paragraphs" :key="idx">{{ p }}</p>
+        </div>
+        <div class="mt-8">
+          <RouterLink to="/" class="pill-outline pill-sm px-6 py-2.5">Back to Home</RouterLink>
+        </div>
+      </article>
+    </div>
+  </div>
+</template>

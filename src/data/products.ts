@@ -30,8 +30,16 @@ export interface ThemePalette {
   primary: string
   /** Accent for badges, active dots, bottom bars. */
   accent: string
-  /** Highlighted card tint (active nutrition card, spec badge). */
+  /** Highlighted nutrition card (the first card in the reference). */
   surface: string
+  /** Percent strip under the highlighted nutrition card. */
+  strip: string
+  /** Percent strip under the ordinary nutrition cards. */
+  cellStrip: string
+  /** Serving-size spec box flush to the bottom-right corner. */
+  badge: string
+  /** Thin strip at the bottom of the spec box. */
+  badgeStrip: string
   /** Foreground text color on the background. */
   ink: string
 }
@@ -39,11 +47,14 @@ export interface ThemePalette {
 export interface CanArt {
   /** Cylinder metal gradient: shadow edge, body, specular highlight. */
   metal: readonly [shadow: string, body: string, highlight: string]
-  globeTop: string
-  globeBottom: string
-  globeBand: string
-  /** Signature white loop stroke from the rebrand; `null` hides it. */
-  swirl: string | null
+  /** Filled disc of the rebrand mark. */
+  disc: string
+  /** Offset ring stroke of the rebrand mark. */
+  ring: string
+  /** Fill of the small ring at the lower-left of the mark (`null` = hollow). */
+  ringFill: string | null
+  /** Optional coloured band painted across the top of the body. */
+  topBand: string | null
   label: string
   sublabel: string
   labelColor: string
@@ -73,7 +84,7 @@ export interface Flavor {
 }
 
 export type VolumeId = '0.3' | '0.33' | '0.5' | '1' | '1.5' | '2'
-export type ContainerKind = 'can' | 'slim-can' | 'bottle'
+export type ContainerKind = 'can' | 'bottle'
 
 export interface VolumeOption {
   id: VolumeId
@@ -88,8 +99,8 @@ export interface VolumeOption {
 export const REFERENCE_ML = 330
 
 export const VOLUMES: readonly VolumeOption[] = [
-  { id: '0.3', liters: 0.3, ml: 300, container: 'can', price: 1.29, servingsLabel: '1 serving per container' },
-  { id: '0.33', liters: 0.33, ml: 330, container: 'slim-can', price: 1.49, servingsLabel: '1 serving per container' },
+  { id: '0.3', liters: 0.3, ml: 300, container: 'bottle', price: 1.29, servingsLabel: '1 serving per container' },
+  { id: '0.33', liters: 0.33, ml: 330, container: 'can', price: 1.49, servingsLabel: '1 serving per container' },
   { id: '0.5', liters: 0.5, ml: 500, container: 'bottle', price: 1.99, servingsLabel: 'About 1.5 servings' },
   { id: '1', liters: 1, ml: 1000, container: 'bottle', price: 2.79, servingsLabel: 'About 3 servings' },
   { id: '1.5', liters: 1.5, ml: 1500, container: 'bottle', price: 3.49, servingsLabel: 'About 4.5 servings' },
@@ -102,12 +113,10 @@ export const DEFAULT_VOLUME: VolumeId = '0.33'
 export const DAILY_VALUES: Readonly<Nutrition> = {
   calories: 2000,
   fatG: 78,
-  sodiumMg: 2300,
-  carbsG: 275,
+  sodiumMg: 2400,
+  carbsG: 300,
   proteinG: 50,
 }
-
-const CLASSIC_SWIRL = '#FFFFFF'
 
 export const FLAVORS: readonly Flavor[] = [
   {
@@ -117,21 +126,25 @@ export const FLAVORS: readonly Flavor[] = [
     sideLabel: 'PEPSI',
     tagline: 'The original bold, crisp cola.',
     ingredients:
-      'Carbonated Water, High Fructose Corn Syrup, Caramel Color, Sugar, Phosphoric Acid, Caffeine, Citric Acid, Natural Flavor.',
+      'Carbonated Water, High Fructose Corn Syrup, Caramel Color, Sugar, Phosphoric Acid, Caffeine, Citric Acid, Natural Flavor',
     theme: {
       bg: '#004B93',
       bg2: '#005CB9',
       primary: '#0A6BD6',
       accent: '#E32934',
-      surface: '#4A9BEA',
+      surface: '#2E7AD4',
+      strip: '#4C93E6',
+      cellStrip: 'rgba(255,255,255,0.14)',
+      badge: '#3A86DD',
+      badgeStrip: '#2F72C2',
       ink: '#FFFFFF',
     },
     can: {
       metal: ['#001F4D', '#0057B8', '#5AA6F5'],
-      globeTop: '#E32934',
-      globeBottom: '#004B93',
-      globeBand: '#FFFFFF',
-      swirl: CLASSIC_SWIRL,
+      disc: '#E32934',
+      ring: '#FFFFFF',
+      ringFill: null,
+      topBand: null,
       label: 'PEPSI',
       sublabel: 'CLASSIC',
       labelColor: '#FFFFFF',
@@ -146,21 +159,25 @@ export const FLAVORS: readonly Flavor[] = [
     sideLabel: 'PEPSI ZERO',
     tagline: 'Maximum taste. Zero sugar.',
     ingredients:
-      'Carbonated Water, Caramel Color, Phosphoric Acid, Aspartame, Potassium Benzoate, Caffeine, Natural Flavor, Acesulfame Potassium, Citric Acid, Panax Ginseng Root Extract.',
+      'Carbonated Water, Caramel Color, Aspartame, Phosphoric Acid, Potassium Benzoate (preserves Freshness), Caffeine, Citric Acid, Natural Flavor, Acesulfame Potassium',
     theme: {
       bg: '#0D0E11',
       bg2: '#181A20',
       primary: '#22252C',
       accent: '#D9232E',
-      surface: '#D9232E',
+      surface: '#B7202C',
+      strip: '#6E121B',
+      cellStrip: 'rgba(0,0,0,0.5)',
+      badge: '#050506',
+      badgeStrip: '#B7202C',
       ink: '#FFFFFF',
     },
     can: {
       metal: ['#030304', '#17181C', '#53565E'],
-      globeTop: '#D9232E',
-      globeBottom: '#0D0E11',
-      globeBand: '#FFFFFF',
-      swirl: '#FFFFFF',
+      disc: '#E32934',
+      ring: '#FFFFFF',
+      ringFill: null,
+      topBand: '#D9232E',
       label: 'MAX',
       sublabel: 'ZERO SUGAR',
       labelColor: '#E32934',
@@ -175,21 +192,25 @@ export const FLAVORS: readonly Flavor[] = [
     sideLabel: 'WILD CHERRY',
     tagline: 'Bold cola with a burst of cherry.',
     ingredients:
-      'Carbonated Water, High Fructose Corn Syrup, Caramel Color, Natural and Artificial Flavor, Phosphoric Acid, Sodium Benzoate, Caffeine, Citric Acid.',
+      'Carbonated Water, High Fructose Corn Syrup, Caramel Color, Natural and Artificial Flavor, Phosphoric Acid, Sodium Benzoate, Caffeine, Citric Acid',
     theme: {
       bg: '#680C1D',
       bg2: '#8C1228',
       primary: '#9E1A33',
       accent: '#FF3B4A',
-      surface: '#B8304A',
+      surface: '#A8203B',
+      strip: '#5E0F1F',
+      cellStrip: 'rgba(0,0,0,0.32)',
+      badge: '#8A1430',
+      badgeStrip: '#C23A54',
       ink: '#FFFFFF',
     },
     can: {
       metal: ['#33050E', '#7D1126', '#D34A63'],
-      globeTop: '#E32934',
-      globeBottom: '#5A0A18',
-      globeBand: '#FFFFFF',
-      swirl: '#FFFFFF',
+      disc: '#E32934',
+      ring: '#FFFFFF',
+      ringFill: null,
+      topBand: null,
       label: 'WILD',
       sublabel: 'CHERRY',
       labelColor: '#FFFFFF',
@@ -204,21 +225,25 @@ export const FLAVORS: readonly Flavor[] = [
     sideLabel: 'DIET PEPSI',
     tagline: 'Light, crisp and zero calories.',
     ingredients:
-      'Carbonated Water, Caramel Color, Aspartame, Phosphoric Acid, Potassium Benzoate, Caffeine, Citric Acid, Natural Flavor, Acesulfame Potassium.',
+      'Carbonated Water, Caramel Color, Aspartame, Phosphoric Acid, Potassium Benzoate (preserves Freshness), Caffeine, Citric Acid, Natural Flavor, Acesulfame Potassium',
     theme: {
       bg: '#7A7E85',
       bg2: '#9BA0A8',
       primary: '#5E6268',
       accent: '#E32934',
-      surface: '#111214',
+      surface: '#0B0B0C',
+      strip: '#D01F33',
+      cellStrip: 'rgba(255,255,255,0.16)',
+      badge: '#0B0B0C',
+      badgeStrip: '#D01F33',
       ink: '#FFFFFF',
     },
     can: {
       metal: ['#4B4F55', '#A3A8AF', '#F4F5F7'],
-      globeTop: '#E32934',
-      globeBottom: '#111214',
-      globeBand: '#FFFFFF',
-      swirl: '#FFFFFF',
+      disc: '#E32934',
+      ring: '#FFFFFF',
+      ringFill: '#111214',
+      topBand: null,
       label: 'DIET',
       sublabel: 'PEPSI',
       labelColor: '#111214',
@@ -239,15 +264,19 @@ export const FLAVORS: readonly Flavor[] = [
       bg2: '#0089B0',
       primary: '#0A7FA6',
       accent: '#78BE20',
-      surface: '#78BE20',
+      surface: '#2E9A4E',
+      strip: '#78BE20',
+      cellStrip: 'rgba(255,255,255,0.14)',
+      badge: '#0A5E7A',
+      badgeStrip: '#78BE20',
       ink: '#FFFFFF',
     },
     can: {
       metal: ['#002F42', '#00739A', '#4CC0E0'],
-      globeTop: '#E32934',
-      globeBottom: '#004B93',
-      globeBand: '#FFFFFF',
-      swirl: '#78BE20',
+      disc: '#78BE20',
+      ring: '#FFFFFF',
+      ringFill: null,
+      topBand: '#E32934',
       label: 'LIME',
       sublabel: 'PEPSI',
       labelColor: '#9BE03A',
@@ -268,15 +297,19 @@ export const FLAVORS: readonly Flavor[] = [
       bg2: '#634733',
       primary: '#6E5039',
       accent: '#E9C98B',
-      surface: '#B58B55',
+      surface: '#8A6338',
+      strip: '#E9C98B',
+      cellStrip: 'rgba(255,255,255,0.12)',
+      badge: '#2F2016',
+      badgeStrip: '#E9C98B',
       ink: '#FFFFFF',
     },
     can: {
       metal: ['#24170D', '#7A5638', '#D6B08A'],
-      globeTop: '#E32934',
-      globeBottom: '#3B2618',
-      globeBand: '#F5E6C8',
-      swirl: '#F5E6C8',
+      disc: '#E32934',
+      ring: '#F5E6C8',
+      ringFill: null,
+      topBand: null,
       label: 'CHERRY',
       sublabel: 'VANILLA',
       labelColor: '#F5E6C8',
@@ -297,15 +330,19 @@ export const FLAVORS: readonly Flavor[] = [
       bg2: '#4479A8',
       primary: '#3A6F9E',
       accent: '#E32934',
-      surface: '#7FB2DB',
+      surface: '#4F8CC2',
+      strip: '#E32934',
+      cellStrip: 'rgba(255,255,255,0.16)',
+      badge: '#1F4A70',
+      badgeStrip: '#E32934',
       ink: '#FFFFFF',
     },
     can: {
       metal: ['#8C98A4', '#E3E9EF', '#FFFFFF'],
-      globeTop: '#E32934',
-      globeBottom: '#005CB9',
-      globeBand: '#FFFFFF',
-      swirl: '#005CB9',
+      disc: '#005CB9',
+      ring: '#FFFFFF',
+      ringFill: null,
+      topBand: '#E32934',
       label: 'CRYSTAL',
       sublabel: 'PEPSI',
       labelColor: '#1E4A72',
@@ -326,15 +363,19 @@ export const FLAVORS: readonly Flavor[] = [
       bg2: '#13284A',
       primary: '#1B3560',
       accent: '#C8102E',
-      surface: '#C9A13B',
+      surface: '#B8902F',
+      strip: '#7D5E14',
+      cellStrip: 'rgba(255,255,255,0.1)',
+      badge: '#050C18',
+      badgeStrip: '#C8102E',
       ink: '#FFFFFF',
     },
     can: {
       metal: ['#01040A', '#0F2340', '#41679C'],
-      globeTop: '#C8102E',
-      globeBottom: '#0A192F',
-      globeBand: '#F2D27A',
-      swirl: '#F2D27A',
+      disc: '#C8102E',
+      ring: '#F2D27A',
+      ringFill: null,
+      topBand: null,
       label: 'CUBA',
       sublabel: 'LIBRE',
       labelColor: '#F2D27A',
@@ -352,6 +393,10 @@ export const SURFACE_THEMES: Readonly<Record<Exclude<ThemeKey, FlavorId>, ThemeP
     primary: '#1E2027',
     accent: '#E32934',
     surface: '#E32934',
+    strip: '#8E141C',
+    cellStrip: 'rgba(0,0,0,0.5)',
+    badge: '#050506',
+    badgeStrip: '#E32934',
     ink: '#FFFFFF',
   },
 }
@@ -388,9 +433,28 @@ export function scaleNutrition(base: Nutrition, ml: number): Nutrition {
   }
 }
 
+/** Percent of the daily value. Calories keep one decimal ("7.5%"), the rest are whole numbers. */
 export function dailyPercent(key: keyof Nutrition, value: number): number {
-  return Math.min(100, Math.round((value / DAILY_VALUES[key]) * 100))
+  const raw = (value / DAILY_VALUES[key]) * 100
+  const pct = key === 'calories' ? Math.round(raw * 10) / 10 : Math.round(raw)
+  return Math.min(100, pct)
 }
+
+/* ------------------------------------------------------------------ */
+/* Catalogue categories (desktop vertical pager)                       */
+/* ------------------------------------------------------------------ */
+
+export interface CatalogCategory {
+  id: string
+  label: string
+  flavors: readonly FlavorId[]
+}
+
+export const CATALOG_CATEGORIES: readonly CatalogCategory[] = [
+  { id: 'all', label: 'All Flavors', flavors: FLAVOR_IDS },
+  { id: 'zero', label: 'Zero Sugar', flavors: ['zero-sugar', 'diet'] },
+  { id: 'twists', label: 'Flavor Twists', flavors: ['wild-cherry', 'lime', 'cherry-vanilla', 'cuba-libre'] },
+]
 
 export function flavorPrice(volume: VolumeOption): number {
   return volume.price
@@ -402,15 +466,6 @@ export function flavorPrice(volume: VolumeOption): number {
 
 export type MerchId = 'tshirt' | 'skateboard'
 
-export interface MerchVariant {
-  id: string
-  label: string
-  /** Primary fabric / deck color used by the SVG art. */
-  base: string
-  /** Print color on top of the base. */
-  print: string
-}
-
 export interface MerchItem {
   id: MerchId
   name: string
@@ -419,8 +474,8 @@ export interface MerchItem {
   optionLabel: string
   options: readonly string[]
   defaultOption: string
-  /** Carousel variants (colorways). */
-  variants: readonly MerchVariant[]
+  /** `tile` = squared pills (T-shirt sizes); `text` = plain labels with a tile on the selected one. */
+  pillStyle: 'tile' | 'text'
 }
 
 export const MERCH: readonly MerchItem[] = [
@@ -429,30 +484,22 @@ export const MERCH: readonly MerchItem[] = [
     name: 'New Pepsi T-Shirt',
     price: 32,
     description:
-      'Heavyweight 220 gsm organic cotton with a puff-print globe on the chest and the rebrand wordmark across the back. Relaxed, boxy fit.',
+      'Heavyweight organic cotton with the new Pepsi mark on the chest and sleeve. Relaxed, boxy fit, made to be worn loud.',
     optionLabel: 'Size',
     options: ['S', 'M', 'L', 'XL', 'XXL'],
     defaultOption: 'M',
-    variants: [
-      { id: 'obsidian', label: 'Obsidian', base: '#15161A', print: '#FFFFFF' },
-      { id: 'royal', label: 'Royal Blue', base: '#0057B8', print: '#FFFFFF' },
-      { id: 'chalk', label: 'Chalk', base: '#ECECEA', print: '#004B93' },
-    ],
+    pillStyle: 'tile',
   },
   {
     id: 'skateboard',
     name: 'Pepsi Skateboard',
     price: 78,
     description:
-      '7-ply Canadian maple deck with a medium concave and full-bleed “MORE” graphic. Grip tape included, hardware sold separately.',
+      '7-ply maple deck with a medium concave and the full-bleed “MORE” graphic. Grip tape included, hardware sold separately.',
     optionLabel: 'Deck size',
-    options: ['8.0" x 32.25"', '8.25" x 31.7"'],
-    defaultOption: '8.0" x 32.25"',
-    variants: [
-      { id: 'more-blue', label: 'More Blue', base: '#005CB9', print: '#FFFFFF' },
-      { id: 'more-red', label: 'More Red', base: '#E32934', print: '#FFFFFF' },
-      { id: 'more-black', label: 'More Black', base: '#121317', print: '#E32934' },
-    ],
+    options: ['8.5" x 32.25"', '8.25" x 31.7"'],
+    defaultOption: '8.5" x 32.25"',
+    pillStyle: 'text',
   },
 ]
 
