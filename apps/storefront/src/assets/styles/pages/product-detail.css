@@ -1468,3 +1468,17 @@ button.pdp25-bundle-item:hover {
   }
 }
 
+
+/* Component details are part of the purchase panel, not a second distant section. */
+#pdp-view .pdp25-info .commerce-combo-inline {
+  margin:0;
+  padding:16px;
+  min-width:0;
+  background:var(--commerce-paper);
+  border:1px solid var(--commerce-line);
+  border-radius:var(--commerce-panel-radius);
+  box-shadow:none;
+}
+#pdp-view .commerce-combo-inline .commerce225-combo-grid { grid-template-columns:minmax(0,1fr); gap:8px; }
+#pdp-view .commerce-combo-inline .commerce225-combo-item { grid-template-columns:48px minmax(0,1fr) 18px; }
+#pdp-view .commerce-combo-inline .commerce225-combo-item img { width:48px; height:48px; }

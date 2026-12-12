@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Search, Menu, Heart, UserRound, ShoppingCart, X, Clock3, ArrowRight, Check } from '@lucide/vue';
 import { cartCount, wishlistCount } from '../stores/commerce';
 import { drawerOpen } from '../stores/mobileUi';
-import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot } from '../stores/catalog';
+import { products, categories, matchesCategory, loadProducts, loadCategories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot } from '../stores/catalog';
 import { clearCatalogSearch } from '../utils/catalogNavigation';
 import { rankProducts } from '../utils/smartSearch';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
@@ -21,6 +21,9 @@ const cartActive=computed(()=>route.name==='cart'||route.name==='checkout');
 const accountLabel=computed(()=>isSignedIn.value?'Tài khoản của bạn':'Đăng nhập');
 const query=ref(''), focused=ref(false);
 const mobileSearchOpen=ref(false);
+const desktopSearchOpen=ref(false), desktopSearchTrigger=ref<HTMLButtonElement|null>(null);
+const searchCategory=ref('all');
+let desktopViewport:MediaQueryList|undefined;
 const headerEl=ref<HTMLElement|null>(null);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
 const primaryLinks = [
@@ -50,24 +53,48 @@ async function toggleMobileSearch() {
   searchInput.value?.focus();
   focused.value = true;
 }
+function closeDesktopSearch(restoreFocus=false) {
+  desktopSearchOpen.value=false;
+  focused.value=false;
+  if(restoreFocus) desktopSearchTrigger.value?.focus();
+}
+async function toggleDesktopSearch() {
+  if(desktopSearchOpen.value){closeDesktopSearch(true);return;}
+  desktopSearchOpen.value=true;
+  void Promise.all([loadProducts(),loadCategories()]);
+  await nextTick();
+  searchInput.value?.focus();
+}
+function syncSearchViewport(){closeDesktopSearch();closeMobileSearch();}
 function handleDocumentPointerDown(event: PointerEvent) {
-  if (!mobileSearchOpen.value) return;
+  if (!mobileSearchOpen.value && !desktopSearchOpen.value) return;
   const target = event.target as Node | null;
   if (target && headerEl.value && !headerEl.value.contains(target)) {
     closeMobileSearch();
+    closeDesktopSearch();
   }
 }
-onMounted(() => document.addEventListener('pointerdown', handleDocumentPointerDown));
-onBeforeUnmount(() => document.removeEventListener('pointerdown', handleDocumentPointerDown));
+onMounted(() => {
+  document.addEventListener('pointerdown', handleDocumentPointerDown);
+  desktopViewport=window.matchMedia('(min-width:960px)');
+  desktopViewport.addEventListener('change',syncSearchViewport);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', handleDocumentPointerDown);
+  desktopViewport?.removeEventListener('change',syncSearchViewport);
+});
 watch(()=>route.fullPath,()=>{
   const q=typeof route.query.q==='string'?route.query.q:'';
   query.value=q;
   focused.value=false;
   mobileSearchOpen.value=false;
+  desktopSearchOpen.value=false;
+  searchCategory.value=route.name==='catalog'&&typeof route.query.category==='string'?route.query.category:'all';
 },{immediate:true});
-const hits=computed(()=>query.value.trim()?rankProducts(products,query.value,categories):[]);
-const suggestions=computed(()=>hits.value.slice(0,5));
-const showSuggestions=computed(()=>focused.value&&(!!query.value.trim()||discovery.queries.length>0));
+const searchCategories=computed(()=>[{id:'all',name:'Tất cả'},...categories.filter(c=>c.id!=='all')]);
+const hits=computed(()=>rankProducts(products,query.value,categories).filter(hit=>matchesCategory(hit.product,searchCategory.value)));
+const suggestions=computed(()=>hits.value.slice(0,desktopSearchOpen.value?24:5));
+const showSuggestions=computed(()=>desktopSearchOpen.value||(focused.value&&(mobileSearchOpen.value||!!query.value.trim()||discovery.queries.length>0||searchCategory.value!=='all')));
 async function search(value=query.value){
   const term=value.trim();
   query.value=term;recordSearch(term);
@@ -76,7 +103,9 @@ async function search(value=query.value){
   mobileSearchOpen.value=false;
   // Dismiss the software keyboard on submit/select, not while navigating suggestions.
   if(searchForm.value?.contains(document.activeElement)) (document.activeElement as HTMLElement)?.blur();
-  await router.push({name:'catalog',query:term?{q:term}:{}});
+  const category=searchCategory.value;
+  closeDesktopSearch();
+  await router.push({name:'catalog',query:{...(term?{q:term}:{}),...(category!=='all'?{category}:{})}});
   if(wasCatalog&&route.name==='catalog'){
     await nextTick();
     const heading=document.querySelector<HTMLElement>('#catalog-view .catalog-heading-group');
@@ -91,9 +120,10 @@ async function clearQuery(){
   }
   await nextTick();searchInput.value?.focus();focused.value=false;
 }
-function select(id:string){recordSearch(query.value);focused.value=false;mobileSearchOpen.value=false;if(searchForm.value?.contains(document.activeElement))(document.activeElement as HTMLElement)?.blur();actions.openDetail(id);}
+function select(id:string){recordSearch(query.value);focused.value=false;mobileSearchOpen.value=false;desktopSearchOpen.value=false;if(searchForm.value?.contains(document.activeElement))(document.activeElement as HTMLElement)?.blur();actions.openDetail(id);}
 function clearHistory(){clearSearchHistory();searchInput.value?.focus();}
 async function navigateSuggestions(event:KeyboardEvent){
+  if(event.key==='Escape'&&desktopSearchOpen.value){event.preventDefault();closeDesktopSearch(true);return;}
   if(event.key==='Escape'){if(showSuggestions.value){focused.value=false;searchInput.value?.focus();focused.value=false;event.preventDefault();}else if(mobileSearchOpen.value){closeMobileSearch();event.preventDefault();}else if(focused.value){focused.value=false;event.preventDefault();}return;}
   if(!['ArrowDown','ArrowUp'].includes(event.key)||(!query.value.trim()&&!discovery.queries.length))return;
   event.preventDefault();focused.value=true;await nextTick();
@@ -120,13 +150,18 @@ async function navigateSuggestions(event:KeyboardEvent){
       </RouterLink>
       <a href="/#about-dop" @click="openAbout">Về DOP Mart</a>
     </nav>
-    <form ref="searchForm" class="header-search commerce-search" :class="{'mobile-search-open': mobileSearchOpen}" role="search" @keydown="navigateSuggestions" @submit.prevent="search()" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
+    <form ref="searchForm" class="header-search commerce-search" :class="{'mobile-search-open': mobileSearchOpen,'desktop-search-open':desktopSearchOpen}" id="storefront-search-panel" role="search" @keydown="navigateSuggestions" @submit.prevent="search()" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
+      <div class="commerce-search-fields">
       <Search class="commerce-search-icon" :size="19" aria-hidden="true"/>
       <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" enterkeyhint="search" aria-label="Tìm sản phẩm" placeholder="Bạn muốn mua gì hôm nay?" autocomplete="off" @focus="focused=true" @input="focused=true" :aria-controls="showSuggestions?'commerce28-search-suggestions':undefined" maxlength="120"/>
       <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="clearQuery"><X :size="17"/></button>
       <button type="submit" class="commerce-search-submit">Tìm</button>
+      </div>
       <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results">
-        <template v-if="!query.trim()">
+        <div class="commerce-search-categories" role="group" aria-label="Danh mục tìm kiếm">
+          <button v-for="cat in searchCategories" :key="cat.id" type="button" :aria-pressed="searchCategory===cat.id" @click="searchCategory=cat.id">{{cat.name}}</button>
+        </div>
+        <template v-if="!query.trim() && searchCategory==='all' && discovery.queries.length">
           <div class="commerce28-search-head"><strong>Tìm kiếm gần đây</strong><button type="button" @click="clearHistory">Xóa</button></div>
           <button v-for="term in discovery.queries" :key="term" type="button" class="commerce28-history-row" @click="search(term)"><Clock3 :size="17" aria-hidden="true"/><span>{{term}}</span><ArrowRight :size="15" aria-hidden="true"/></button>
         </template>
@@ -140,6 +175,7 @@ async function navigateSuggestions(event:KeyboardEvent){
       </div>
     </form>
     <div class="header-actions">
+      <button ref="desktopSearchTrigger" type="button" class="icon-btn commerce-desktop-search-toggle" :aria-label="desktopSearchOpen?'Đóng tìm kiếm':'Tìm kiếm'" aria-controls="storefront-search-panel" :aria-expanded="desktopSearchOpen" @click="toggleDesktopSearch"><X v-if="desktopSearchOpen" :size="20" aria-hidden="true"/><Search v-else :size="20" aria-hidden="true"/></button>
       <button class="icon-btn desktop-only-icon commerce-wishlist-trigger" :aria-current="wishlistActive?'page':undefined" aria-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="19"/><span class="badge-dot commerce233-count" :key="wishlistCount" :class="{show:wishlistCount>0}" aria-hidden="true">{{wishlistCount>99?'99+':wishlistCount}}</span></button>
       <button id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :title="accountLabel" :aria-current="accountActive?'page':undefined" @click="actions.toggleAccountView()"><span class="commerce-account-icon"><UserRound :size="19"/><Check v-if="isSignedIn" :size="10" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
       <RouterLink id="hdr-cart-btn" to="/cart" class="icon-btn commerce-cart-link" :aria-current="cartActive?'page':undefined" :aria-label="`Giỏ hàng, ${cartCount} sản phẩm`"><ShoppingCart :size="19"/><span class="cart-link-label">Giỏ hàng</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
@@ -176,4 +212,38 @@ async function navigateSuggestions(event:KeyboardEvent){
   .site-header #hdr-cart-btn .badge-dot.show{display:inline-flex}
 }
 .site-header #hdr-cart-btn[aria-current="page"] .badge-dot{background:var(--commerce-paper)!important;color:var(--commerce-action)!important}
+
+/* Desktop icon actions and one shared search surface. */
+.commerce-desktop-search-toggle { display:none; }
+.commerce-search-fields { display:contents; }
+.commerce-search-categories { display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; padding:8px 2px; scrollbar-width:thin; }
+.commerce-search-categories button { flex:0 0 auto; min-height:44px; padding:0 12px; border:1px solid var(--commerce-line); border-radius:var(--radius-pill); background:var(--commerce-paper); color:var(--commerce-ink); white-space:nowrap; cursor:pointer; }
+.commerce-search-categories button[aria-pressed="true"] { background:var(--commerce-action); border-color:var(--commerce-action); color:var(--commerce-paper); }
+.commerce-search-categories button:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:-2px; }
+@media(min-width:960px) {
+  .site-header.commerce-header .header-inner { position:relative; justify-content:flex-start; gap:clamp(12px,1.8vw,28px); }
+  .site-header.commerce-header .commerce-primary-nav { margin-inline-end:auto; }
+  .site-header .header-actions .commerce-desktop-search-toggle { display:inline-flex; }
+  .site-header .header-actions #hdr-account-btn.commerce-account-trigger,
+  .site-header .header-actions #hdr-cart-btn { width:44px; height:44px; min-width:44px; padding:0; border-color:transparent; background:transparent; }
+  .site-header .header-actions .commerce-wishlist-trigger,
+  .site-header .header-actions .commerce-desktop-search-toggle { width:44px; height:44px; border-color:transparent; background:transparent; }
+  .site-header .header-actions :is(.commerce-account-label,.cart-link-label) { display:none; }
+  .site-header #hdr-cart-btn .badge-dot { position:absolute; top:0; right:0; min-width:18px; height:18px; padding:0 3px; }
+  .site-header.commerce-header .header-search.commerce-search { display:none; }
+  .site-header.commerce-header .header-search.commerce-search.desktop-search-open {
+    position:absolute; top:calc(100% + 8px); right:var(--commerce-page-gutter); left:auto;
+    display:flex; flex-direction:column; align-items:stretch; width:min(460px,calc(100vw - 32px)); min-width:0; max-width:none; max-height:calc(100dvh - 104px); overflow:auto;
+    padding:16px; gap:12px; background:var(--commerce-paper); color:var(--commerce-ink);
+    border:1px solid var(--commerce-line); border-radius:var(--commerce-panel-radius); box-shadow:var(--commerce-panel-shadow); z-index:calc(var(--z-sticky) + 6);
+  }
+  .desktop-search-open .commerce-search-fields { display:block; position:relative; width:100%; flex:none; }
+  .storefront-layout[data-header-mode="campaign"] .desktop-search-open .commerce-search-fields .search-field,
+  .desktop-search-open .commerce-search-fields .search-field { background:var(--commerce-neutral); border-color:var(--commerce-line); color:var(--commerce-ink); }
+  .storefront-layout[data-header-mode="campaign"] .desktop-search-open .commerce-search-fields .search-field::placeholder { color:var(--commerce-muted); }
+  .storefront-layout[data-header-mode="campaign"] .desktop-search-open .commerce-search-fields :is(.commerce-search-icon,.commerce-clear) { color:var(--commerce-muted); }
+  .desktop-search-open .commerce-search-fields .commerce-search-icon { top:50%; transform:translateY(-50%); }
+  .desktop-search-open .commerce-search-fields .commerce-clear { top:50%; transform:translateY(-50%); }
+  .site-header .header-search.desktop-search-open .commerce-suggestions { position:static; width:100%; max-width:none; max-height:none; overflow:visible; margin:0; box-shadow:none; border:0; padding:0; }
+}
 </style>
