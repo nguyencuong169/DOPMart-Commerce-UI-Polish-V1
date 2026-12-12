@@ -65,191 +65,194 @@ const filteredFlavors = computed(() => {
 
 <template>
   <div class="relative">
-    <!-- Desktop right-edge pager (01 ── 02) matching Image 1 -->
-    <div class="fixed right-[clamp(1.25rem,3.5vw,3.75rem)] top-[31dvh] z-30 hidden lg:block">
+    <!-- Desktop right-edge razor-thin pager (01 ── 02) aligned at 5.5% -->
+    <div class="fixed right-[5.5%] top-[53%] z-30 hidden -translate-y-1/2 lg:block">
       <VerticalPager :count="2" :index="homeSection" label="Section" @go="goSection" />
     </div>
 
     <!-- ==================== FIRST VIEWPORT: HERO + FULL-BLEED BENTO ==================== -->
-    <div ref="heroEl" class="relative flex min-h-dvh flex-col justify-between">
-      <!-- Hero stage (~67dvh on desktop, crops oversized can cleanly at bento top) -->
+    <div ref="heroEl" class="relative flex flex-col justify-between lg:min-h-dvh">
+      <!-- Hero stage (cleanly crops oversized painted-shoulder can across the red/white mark) -->
       <section
         aria-labelledby="home-hero-title"
-        class="relative flex flex-1 items-center overflow-hidden px-6 pb-12 pt-20 sm:px-10 lg:min-h-[66dvh] lg:px-[11.5%] lg:pb-10 lg:pt-24"
+        class="relative flex min-h-[346px] items-center overflow-hidden px-6 pb-8 pt-14 sm:min-h-[400px] sm:px-10 lg:min-h-[68dvh] lg:flex-1 lg:pb-10 lg:pl-[14.5%] lg:pr-[10%] lg:pt-20"
       >
-        <!-- Mobile readability scrim -->
-        <div
-          aria-hidden="true"
-          class="pointer-events-none absolute inset-y-0 left-0 z-[5] w-[72%] bg-gradient-to-r from-[#004B93] via-[#004B93]/88 to-transparent lg:hidden"
-        />
-
         <!-- Left copy column -->
-        <div class="relative z-10 max-w-[235px] sm:max-w-sm lg:max-w-[430px]">
+        <div class="relative z-10 max-w-[215px] sm:max-w-sm lg:max-w-[395px]">
           <h1
             id="home-hero-title"
-            class="rise font-display text-[2.35rem] font-semibold leading-[1.06] tracking-[-0.02em] text-white sm:text-5xl lg:text-[clamp(2.8rem,4.3vw,4.15rem)]"
-            style="--i: 0"
+            class="font-display text-[1.75rem] font-bold leading-[1.12] tracking-[-0.02em] text-white sm:text-4xl lg:text-[clamp(2.65rem,3.8vw,3.6rem)] lg:leading-[1.08]"
           >
             Get More
             <br />
             With Pepsi
           </h1>
-          <p
-            class="rise mt-4 max-w-[30ch] text-xs leading-relaxed text-white/80 sm:max-w-[36ch] sm:text-[13px] lg:mt-5"
-            style="--i: 1"
-          >
-            All Your Favorite Flavors. The gang's all here. Compare flavors, get nutritional facts and check out
-            ingredients for all Pepsi products.
+
+          <!-- Mobile concise 3-line subcopy; Desktop full 3-line subcopy matching respective references -->
+          <p class="mt-3 text-[10.5px] leading-[1.55] text-white/75 sm:hidden">
+            All Your Favorite Flavors.<br />
+            The gang's all here. Check out<br />
+            ingredients for all products.
           </p>
-          <div class="rise mt-7 sm:mt-8 lg:mt-9" style="--i: 2">
-            <RouterLink to="/products" class="pill-outline px-8 py-3">View Products</RouterLink>
+          <p class="mt-3.5 hidden max-w-[42ch] text-[11px] leading-[1.6] text-white/75 sm:block">
+            All Your Favorite Flavors. The gang's all here. Compare flavors, get nutritional facts and check out
+            ingredients for all our Pepsi products.
+          </p>
+
+          <div class="mt-5 lg:mt-6">
+            <RouterLink to="/products" class="pill-outline pill-sm px-6 lg:px-7">View Products</RouterLink>
           </div>
         </div>
 
-        <!-- Monumental hero can: cropped at the right edge on mobile, cropped by the bento on desktop -->
+        <!-- Monumental painted-shoulder hero can: cropped across the red/white disc by the bento strip -->
         <div
-          class="pointer-events-none absolute -right-24 top-[15%] w-52 sm:-right-10 sm:w-72 lg:pointer-events-auto lg:left-[60%] lg:right-auto lg:top-[11%] lg:w-[clamp(360px,37vw,550px)] lg:-translate-x-1/2"
+          class="pointer-events-none absolute -right-[92px] top-[15%] w-[248px] sm:-right-12 sm:w-80 lg:pointer-events-auto lg:left-[58.5%] lg:right-auto lg:top-[12%] lg:w-[clamp(420px,41.5vw,590px)] lg:-translate-x-1/2"
         >
-          <Transition
-            mode="out-in"
-            enter-active-class="transition duration-500 ease-out-expo"
-            :enter-from-class="direction === 1 ? 'translate-x-10 scale-95 opacity-0' : '-translate-x-10 scale-95 opacity-0'"
-            leave-active-class="transition duration-250 ease-in"
-            :leave-to-class="direction === 1 ? '-translate-x-8 scale-95 opacity-0' : 'translate-x-8 scale-95 opacity-0'"
-          >
+          <Transition :name="direction === 1 ? 'slide-next' : 'slide-prev'" mode="out-in">
             <RouterLink
               :key="heroFlavor.id"
               :to="`/products/${heroFlavor.id}`"
-              class="can-in block focus-visible:outline-none"
+              class="block focus-visible:outline-none"
               :aria-label="`Inspect ${heroFlavor.name}`"
             >
               <CanVisual
                 :flavor="heroFlavor"
                 interactive
                 shadow="none"
-                class="drop-shadow-[-24px_24px_48px_rgba(0,0,0,0.38)]"
+                class="drop-shadow-[-20px_16px_36px_rgba(0,0,0,0.42)]"
               />
             </RouterLink>
           </Transition>
         </div>
       </section>
 
-      <!-- Full-bleed bottom bento strip (49% white · 25% black · 26% light blue) -->
+      <!-- Full-bleed bottom bento strip (49% white · 25% black · 26% light blue on desktop) -->
       <section aria-label="Brand highlights" class="relative z-20 w-full">
         <div class="grid grid-cols-1 lg:grid-cols-[49fr_25fr_26fr]">
-          <!-- 1. Never Go Out Of Style: stepped notch with blue < > squares above shorter white card -->
+          <!-- 1. Never Go Out Of Style: stepped notch with blue < > squares + bottom-cropped PET bottle -->
           <div class="flex flex-col">
-            <!-- Desktop notch: two blue < > hero-switch squares flush to the black card's left edge -->
-            <div class="hidden h-11 items-stretch justify-end lg:flex">
+            <!-- Desktop notch: two 36x36 blue < > hero-switch squares flush to the black card's left edge -->
+            <div class="hidden h-9 items-stretch justify-end lg:flex">
               <button
                 type="button"
-                class="grid h-11 w-11 place-items-center bg-[#2A7BE1] text-white transition hover:bg-[#3B8BF0]"
+                class="grid h-9 w-9 place-items-center bg-[#2070D8] text-white transition hover:bg-[#2E7FE8]"
                 aria-label="Previous hero flavor"
                 @click="stepHero(-1)"
               >
-                <ChevronLeft class="h-4 w-4" :stroke-width="2" />
+                <ChevronLeft class="h-3.5 w-3.5" :stroke-width="1.9" />
               </button>
               <button
                 type="button"
-                class="grid h-11 w-11 place-items-center border-l border-white/15 bg-[#3585E8] text-white transition hover:bg-[#4695F5]"
+                class="grid h-9 w-9 place-items-center border-l border-white/15 bg-[#2B7CE4] text-white transition hover:bg-[#3A8CF2]"
                 aria-label="Next hero flavor"
                 @click="stepHero(1)"
               >
-                <ChevronRight class="h-4 w-4" :stroke-width="2" />
+                <ChevronRight class="h-3.5 w-3.5" :stroke-width="1.9" />
               </button>
             </div>
 
-            <!-- White promo card -->
+            <!-- White promo card (pl-[29.6%] of 49% col aligns text exactly with Hero left-[14.5%]!) -->
             <RouterLink
               to="/shop"
-              class="group relative flex flex-1 items-center justify-between gap-4 bg-white px-6 py-7 text-[#0D1E3A] transition-colors lg:pl-[23%] lg:pr-10 lg:py-6"
+              class="group relative flex min-h-[178px] flex-1 items-center justify-between gap-3 overflow-hidden bg-white px-6 py-5 text-[#0D1E3A] transition-colors lg:min-h-[176px] lg:py-5 lg:pl-[29.6%] lg:pr-7"
             >
-              <div class="max-w-[26ch]">
-                <h2 class="font-display text-sm font-bold uppercase tracking-[0.02em] text-[#111827] transition-colors group-hover:text-[#004B93] sm:text-[15px]">
-                  Never Go Out Of Style
+              <div class="relative z-10 max-w-[21ch] lg:max-w-[27ch]">
+                <!-- Mobile: 2-line Pepsi-blue title; Desktop: 1-line dark ink title (matching both references!) -->
+                <h2 class="font-display text-[14px] font-extrabold uppercase leading-[1.24] tracking-[0.01em] text-[#1557B0] lg:text-[12.5px] lg:leading-tight lg:text-[#181C24] lg:group-hover:text-[#004B93]">
+                  Never Go Out<br class="lg:hidden" />
+                  Of Style
                 </h2>
-                <p class="mt-2.5 text-xs leading-relaxed text-slate-500">
+                <p class="mt-2 text-[10px] leading-[1.52] text-slate-500">
                   Enjoy a taste of Pepsi's world with an exclusive look into music, sports, and entertainment.
                 </p>
               </div>
-              <div class="-my-2 w-16 shrink-0 transition-transform duration-500 ease-out-expo group-hover:-translate-y-1 sm:w-[72px] lg:w-[74px]">
+
+              <!-- Wide-shoulder PET bottle cropped cleanly at the bottom edge of the white card -->
+              <div class="-mb-16 mt-1 w-[88px] shrink-0 self-end transition-transform duration-300 ease-out group-hover:-translate-y-1 sm:w-[96px] lg:-mb-16 lg:w-[92px]">
                 <BottleVisual />
               </div>
             </RouterLink>
           </div>
 
-          <!-- 2. Diet Pepsi (black card + giant 0 cal watermark) -->
+          <!-- 2. Diet Pepsi (black card + vertical 'cal' & giant cropped '0' on mobile, '0 cal' on desktop) -->
           <RouterLink
             to="/products/diet"
-            class="group relative flex min-h-[190px] flex-col justify-center overflow-hidden bg-[#0A0B0E] px-6 py-8 text-white lg:min-h-[236px] lg:px-9 lg:py-8"
+            class="group relative flex min-h-[176px] flex-col justify-center overflow-hidden bg-[#07080A] px-6 py-6 text-white lg:min-h-[212px] lg:px-8 lg:py-6"
           >
-            <div class="relative z-10 max-w-[28ch]">
-              <h2 class="font-display text-sm font-bold uppercase tracking-[0.02em] text-white transition-colors group-hover:text-[#E32934] sm:text-[15px]">
+            <div class="relative z-10 max-w-[24ch] lg:max-w-[26ch]">
+              <h2 class="font-display text-[13.5px] font-extrabold uppercase tracking-[0.02em] text-white transition-colors group-hover:text-[#E32934] lg:text-[12.5px]">
                 Diet Pepsi
               </h2>
-              <p class="mt-2.5 text-xs leading-relaxed text-white/65">
+              <p class="mt-2 text-[10px] leading-[1.55] text-white/55">
                 A no-calorie carbonated cola soft drink produced by PepsiCo, introduced in 1964 as a variant of Pepsi with no sugar.
               </p>
             </div>
 
+            <!-- Mobile watermark: vertical rotated 'cal' + huge full-height cropped '0' on right (matching Mobile Home reference) -->
+            <div
+              aria-hidden="true"
+              class="pointer-events-none absolute -bottom-5 -right-3 flex select-none items-end text-white/[0.13] lg:hidden"
+            >
+              <span class="mb-7 -mr-2 -rotate-90 font-display text-[22px] font-extrabold tracking-tight">cal</span>
+              <span class="font-display text-[152px] font-bold leading-[0.78] tracking-tighter">0</span>
+            </div>
+
+            <!-- Desktop watermark: giant cropped '0 cal' along bottom -->
             <span
               aria-hidden="true"
-              class="pointer-events-none absolute -bottom-6 right-4 select-none font-display text-[112px] font-bold leading-none tracking-tighter text-white/[0.08] lg:text-[126px]"
+              class="pointer-events-none absolute -bottom-7 left-5 hidden select-none font-display text-[122px] font-bold leading-none tracking-tighter text-white/[0.09] lg:block"
             >
-              0<span class="ml-0.5 text-2xl font-semibold tracking-normal">cal</span>
+              0<span class="ml-1 text-[34px] font-bold tracking-normal">cal</span>
             </span>
           </RouterLink>
 
-          <!-- 3. Pepsi History (light-blue card + round Play button straddling top junction + ice facets) -->
-          <div class="relative flex min-h-[190px] flex-col justify-center bg-[#3A86E0] px-6 py-8 text-white lg:min-h-[236px] lg:px-10 lg:py-8">
-            <!-- Round blue Play button straddling the black/blue card top junction -->
+          <!-- 3. Pepsi History (light-blue card + Desktop junction Play circle + bottom crushed-ice band) -->
+          <div class="relative flex min-h-[176px] flex-col justify-center bg-[#2B7DE0] px-6 pb-11 pt-6 text-white lg:min-h-[212px] lg:px-9 lg:pb-11 lg:pt-6">
+            <!-- Round blue Play button straddling the black/blue card top junction on Desktop -->
             <button
               type="button"
-              class="absolute -top-7 right-6 z-30 grid h-14 w-14 place-items-center rounded-full bg-[#1C6FD8] text-white shadow-[0_18px_38px_rgba(0,0,0,0.34)] transition duration-300 hover:scale-105 hover:bg-[#E32934] lg:-left-11 lg:-top-11 lg:right-auto lg:h-[88px] lg:w-[88px]"
+              class="absolute -left-[34px] -top-[34px] z-30 hidden h-[68px] w-[68px] place-items-center rounded-full bg-[#2B7DE0] text-white shadow-[0_14px_30px_rgba(0,0,0,0.34)] transition duration-200 hover:scale-105 hover:bg-[#E32934] lg:grid"
               aria-label="Play Pepsi rebranding concept film"
               @click="reelOpen = true"
             >
-              <Play class="ml-0.5 h-5 w-5 fill-current lg:h-6 lg:w-6" />
+              <Play class="ml-0.5 h-5 w-5 fill-current" />
             </button>
 
-            <RouterLink to="/story" class="group relative z-10 block max-w-[29ch]">
-              <h2 class="font-display text-sm font-bold uppercase tracking-[0.02em] text-white transition-opacity group-hover:opacity-85 sm:text-[15px]">
+            <RouterLink to="/story" class="group relative z-10 block max-w-[27ch]">
+              <h2 class="font-display text-[13.5px] font-extrabold uppercase tracking-[0.02em] text-white transition-opacity group-hover:opacity-85 lg:text-[12.5px]">
                 Pepsi History
               </h2>
-              <p class="mt-2.5 text-xs leading-relaxed text-white/85">
-                Pepsi was first introduced as "Brad's Drink" in New Bern, N.C., in 1893 by Caleb Bradham, who made and sold it at his drugstore.
+              <p class="mt-2 text-[10px] leading-[1.55] text-white/80">
+                Pepsi was first introduced as "Brad's Drink" in New Bern, US, in 1893 by Caleb Bradham, who made and sold it at his drugstore.
               </p>
             </RouterLink>
 
-            <!-- Faceted ice crystals along bottom edge -->
-            <svg
-              viewBox="0 0 320 44"
-              preserveAspectRatio="none"
-              class="pointer-events-none absolute inset-x-0 bottom-0 h-10 w-full opacity-35"
-              aria-hidden="true"
-            >
-              <polygon points="0,44 34,18 76,44" fill="#A6D4FF" />
-              <polygon points="48,44 98,8 146,44" fill="#E3F2FF" />
-              <polygon points="116,44 172,16 222,44" fill="#7AB8F5" />
-              <polygon points="190,44 248,9 292,44" fill="#D4EBFF" />
-              <polygon points="260,44 302,20 320,44" fill="#92C7FA" />
-            </svg>
+            <!-- Realistic layered frosted ice-crystal strip along bottom edge -->
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-9 overflow-hidden bg-[#1D5CA8]/45" aria-hidden="true">
+              <svg viewBox="0 0 320 36" preserveAspectRatio="none" class="h-full w-full">
+                <polygon points="0,36 18,8 46,24 72,4 104,36" fill="#8CC2FA" opacity="0.55" />
+                <polygon points="34,36 66,12 96,28 128,6 164,36" fill="#DCEEFF" opacity="0.65" />
+                <polygon points="108,36 144,10 176,26 210,4 246,36" fill="#7AB6F5" opacity="0.55" />
+                <polygon points="184,36 222,8 256,24 288,6 320,36" fill="#E6F4FF" opacity="0.65" />
+                <polygon points="242,36 274,14 304,22 320,10 320,36" fill="#9ACEFF" opacity="0.5" />
+              </svg>
+            </div>
           </div>
         </div>
       </section>
     </div>
 
-    <!-- ==================== SECTION 02: COLLECTION & PACK SHOWCASE (Image 2 Reference) ==================== -->
+    <!-- ==================== SECTION 02: COLLECTION & PACK SHOWCASE ==================== -->
     <section
       id="home-collection"
       ref="collectionEl"
       aria-labelledby="collection-heading"
-      class="relative mx-auto max-w-[1440px] px-6 pb-16 pt-20 sm:px-10 lg:px-[10%] lg:pb-20 lg:pt-28"
+      class="relative mx-auto max-w-[1380px] px-6 pb-14 pt-16 sm:px-10 lg:px-[10%] lg:pb-16 lg:pt-24"
     >
-      <div class="flex flex-col justify-between gap-6 border-b border-white/15 pb-7 sm:flex-row sm:items-end">
+      <div class="flex flex-col justify-between gap-5 border-b border-white/15 pb-6 sm:flex-row sm:items-end">
         <div>
-          <p class="eyebrow text-white/55">02 · The Lineup</p>
-          <h2 id="collection-heading" class="mt-2 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+          <p class="eyebrow text-white/50">02 · The Lineup</p>
+          <h2 id="collection-heading" class="mt-1.5 font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
             Explore the Collection
           </h2>
         </div>
@@ -261,7 +264,7 @@ const filteredFlavors = computed(() => {
             type="button"
             role="tab"
             :aria-selected="activeCatId === cat.id"
-            class="rounded-full px-4 py-2 font-display text-[10px] font-semibold uppercase tracking-[0.16em] transition"
+            class="rounded-full px-4 py-1.5 font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] transition"
             :class="
               activeCatId === cat.id
                 ? 'bg-white text-[#004B93]'
@@ -274,60 +277,60 @@ const filteredFlavors = computed(() => {
         </div>
       </div>
 
-      <div class="mt-10 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+      <div class="mt-8 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
         <article
           v-for="flavor in filteredFlavors"
           :key="flavor.id"
-          class="group relative flex flex-col justify-between bg-white/[0.06] p-5 transition-colors duration-300 hover:bg-white/[0.12]"
+          class="group relative flex flex-col justify-between bg-white/[0.06] p-5 transition-colors duration-200 hover:bg-white/[0.11]"
         >
           <RouterLink
             :to="`/products/${flavor.id}`"
-            class="flex flex-col items-center pt-2 focus-visible:outline-none"
+            class="flex flex-col items-center pt-1 focus-visible:outline-none"
             :aria-label="`View ${flavor.name}`"
           >
-            <div class="w-20 transition-transform duration-500 ease-out-expo group-hover:-translate-y-1.5 group-hover:scale-105 sm:w-24">
+            <div class="w-20 transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-105 sm:w-24">
               <CanVisual :flavor="flavor" shadow="cast" />
             </div>
           </RouterLink>
 
-          <div class="mt-5 flex items-end justify-between gap-2">
+          <div class="mt-4 flex items-end justify-between gap-2">
             <div class="min-w-0">
-              <RouterLink :to="`/products/${flavor.id}`" class="block truncate font-display text-sm font-semibold text-white">
+              <RouterLink :to="`/products/${flavor.id}`" class="block truncate font-display text-xs font-semibold text-white sm:text-sm">
                 {{ flavor.shortName }}
               </RouterLink>
-              <p class="tabular mt-0.5 text-[11px] text-white/60">
+              <p class="tabular mt-0.5 text-[10.5px] text-white/60">
                 {{ defaultVol.ml }} ml · ${{ defaultVol.price.toFixed(2) }}
               </p>
             </div>
             <button
               type="button"
-              class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/30 text-white transition hover:border-white hover:bg-white hover:text-[#004B93]"
+              class="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/30 text-white transition hover:border-white hover:bg-white hover:text-[#004B93]"
               :aria-label="`Add ${flavor.name} to cart`"
               @click="store.addFlavorToCart(flavor.id, DEFAULT_VOLUME)"
             >
-              <Plus class="h-4 w-4" />
+              <Plus class="h-3.5 w-3.5" />
             </button>
           </div>
         </article>
       </div>
 
       <!-- Lifestyle / Merch pack banner -->
-      <div class="mt-12 grid items-center gap-6 bg-[#072B5E] p-7 sm:grid-cols-[1fr_auto] sm:p-10">
+      <div class="mt-10 grid items-center gap-6 bg-[#072B5E] p-7 sm:grid-cols-[1fr_auto] sm:p-9">
         <div>
-          <p class="eyebrow text-white/55">Capsule Drop</p>
-          <h3 class="mt-2 font-display text-xl font-semibold text-white sm:text-2xl">
+          <p class="eyebrow text-white/50">Capsule Drop</p>
+          <h3 class="mt-1.5 font-display text-lg font-bold text-white sm:text-xl">
             Share a little. Connect more.
           </h3>
-          <p class="mt-2 max-w-[48ch] text-xs leading-relaxed text-white/75 sm:text-sm">
+          <p class="mt-1.5 max-w-[48ch] text-xs leading-relaxed text-white/75">
             Pair your favorite zero-sugar or classic cans with limited-edition apparel and hardware from the Pepsi Shop.
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          <RouterLink to="/shop" class="pill-outline pill-sm px-6 py-2.5">
+          <RouterLink to="/shop" class="pill-outline pill-sm">
             Pepsi Shop
             <ArrowUpRight class="h-3.5 w-3.5" />
           </RouterLink>
-          <RouterLink to="/products" class="pill-solid pill-sm px-6 py-2.5">
+          <RouterLink to="/products" class="pill-solid pill-sm">
             Full Catalogue
           </RouterLink>
         </div>

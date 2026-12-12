@@ -2,71 +2,87 @@
 import { useId } from 'vue'
 import PepsiMarkShapes from '@/assets/brand/PepsiMarkShapes.vue'
 
-/** Classic PET cola bottle used in the "Never go out of style" promo. */
+/**
+ * Realistic stubby-shoulder PET cola bottle matching the "Never Go Out Of Style"
+ * white promo card on both Desktop and Mobile (designed to crop cleanly at the bottom).
+ */
 withDefaults(defineProps<{ capColor?: string; labelColor?: string }>(), {
-  capColor: '#004B93',
-  labelColor: '#005CB9',
+  capColor: '#1557B8',
+  labelColor: '#125EC7',
 })
 
 const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
 const id = (name: string): string => `bottle-${uid}-${name}`
 
 const OUTLINE =
-  'M33 20 L33 34 C33 48 14 56 12 76 L12 118 C12 126 16 130 16 136 C16 142 12 146 12 154 L12 204 C12 212 18 216 26 216 L54 216 C62 216 68 212 68 204 L68 154 C68 146 64 142 64 136 C64 130 68 126 68 118 L68 76 C66 56 47 48 47 34 L47 20 Z'
+  'M36 22 L36 33 C36 46 12 52 10 76 L10 158 C10 165 13 170 13 176 L11 218 L85 218 L83 176 C83 170 86 165 86 158 L86 76 C84 52 60 46 60 33 L60 22 Z'
 </script>
 
 <template>
-  <svg viewBox="0 0 80 232" class="block h-auto w-full overflow-visible" aria-hidden="true">
+  <svg viewBox="0 0 96 206" class="block h-auto w-full" aria-hidden="true">
     <defs>
       <clipPath :id="id('clip')"><path :d="OUTLINE" /></clipPath>
-      <linearGradient :id="id('cola')" x1="0" x2="1">
-        <stop offset="0" stop-color="#140904" />
-        <stop offset="0.3" stop-color="#4A2414" />
-        <stop offset="0.55" stop-color="#2A130A" />
-        <stop offset="1" stop-color="#0E0603" />
+      <linearGradient :id="id('cola')" x1="10" x2="86" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#130703" />
+        <stop offset="0.26" stop-color="#4D2212" />
+        <stop offset="0.54" stop-color="#250E06" />
+        <stop offset="0.82" stop-color="#3B180B" />
+        <stop offset="1" stop-color="#0E0502" />
       </linearGradient>
-      <linearGradient :id="id('shine')" x1="0" x2="1">
-        <stop offset="0" stop-color="#000" stop-opacity="0.45" />
-        <stop offset="0.22" stop-color="#fff" stop-opacity="0" />
-        <stop offset="0.3" stop-color="#fff" stop-opacity="0.5" />
-        <stop offset="0.36" stop-color="#fff" stop-opacity="0.05" />
-        <stop offset="0.85" stop-color="#000" stop-opacity="0.2" />
-        <stop offset="0.93" stop-color="#fff" stop-opacity="0.18" />
-        <stop offset="1" stop-color="#000" stop-opacity="0.5" />
+      <linearGradient :id="id('label')" x1="10" x2="86" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#083B82" />
+        <stop offset="0.28" :stop-color="labelColor" />
+        <stop offset="0.7" stop-color="#1E74E0" />
+        <stop offset="1" stop-color="#07316E" />
       </linearGradient>
-      <filter :id="id('blur')" x="-30%" y="-200%" width="160%" height="500%">
-        <feGaussianBlur stdDeviation="3" />
-      </filter>
+      <linearGradient :id="id('shine')" x1="10" x2="86" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#000" stop-opacity="0.42" />
+        <stop offset="0.18" stop-color="#fff" stop-opacity="0.06" />
+        <stop offset="0.28" stop-color="#fff" stop-opacity="0.44" />
+        <stop offset="0.36" stop-color="#fff" stop-opacity="0.04" />
+        <stop offset="0.76" stop-color="#fff" stop-opacity="0.22" />
+        <stop offset="0.88" stop-color="#000" stop-opacity="0.2" />
+        <stop offset="1" stop-color="#000" stop-opacity="0.48" />
+      </linearGradient>
     </defs>
 
-    <ellipse cx="40" cy="218" rx="32" ry="4.5" fill="#000" opacity="0.45" :filter="`url(#${id('blur')})`" />
-
     <g :clip-path="`url(#${id('clip')})`">
-      <rect width="80" height="232" fill="#D9E4EE" opacity="0.35" />
-      <rect y="44" width="80" height="190" :fill="`url(#${id('cola')})`" />
-      <rect y="84" width="80" height="44" :fill="labelColor" />
-      <rect y="84" width="80" height="3" fill="#E32934" />
-      <rect y="125" width="80" height="3" fill="#E32934" />
-      <g transform="translate(41 103) scale(10)">
-        <PepsiMarkShapes :stroke="0.13" />
+      <!-- Clear PET plastic neck -->
+      <rect width="96" height="60" fill="#DCE6F2" opacity="0.55" />
+      <ellipse cx="48" cy="49" rx="28" ry="3.5" fill="#5A2A16" opacity="0.55" />
+
+      <!-- Dark cola liquid -->
+      <rect y="49" width="96" height="170" :fill="`url(#${id('cola')})`" />
+
+      <!-- Wide wrap-around blue Pepsi label -->
+      <rect y="84" width="96" height="74" :fill="`url(#${id('label')})`" />
+      <rect y="84" width="96" height="1.5" fill="#93C5FD" opacity="0.45" />
+      <rect y="156.5" width="96" height="1.5" fill="#062859" opacity="0.65" />
+
+      <g transform="translate(49 115) scale(14.5)">
+        <PepsiMarkShapes :stroke="0.12" />
       </g>
       <text
-        x="40"
-        y="123.5"
+        x="48"
+        y="146"
         text-anchor="middle"
-        font-family="Montserrat, system-ui, sans-serif"
+        font-family="Orbitron, Montserrat, system-ui, sans-serif"
         font-weight="800"
-        font-style="italic"
-        font-size="8"
+        font-size="8.2"
+        letter-spacing="0.8"
         fill="#fff"
       >
         PEPSI
       </text>
-      <rect width="80" height="232" :fill="`url(#${id('shine')})`" />
+
+      <!-- Cylindrical plastic highlights -->
+      <rect width="96" height="218" :fill="`url(#${id('shine')})`" />
     </g>
 
-    <rect x="31" y="6" width="18" height="15" rx="2.5" :fill="capColor" />
-    <rect x="31" y="6" width="18" height="15" rx="2.5" :fill="`url(#${id('shine')})`" />
-    <rect x="30" y="19" width="20" height="3" rx="1.5" :fill="capColor" />
+    <!-- Ribbed blue bottle cap & neck ring -->
+    <rect x="33" y="4" width="30" height="17" rx="2.5" :fill="capColor" />
+    <rect x="33" y="4" width="30" height="17" rx="2.5" :fill="`url(#${id('shine')})`" opacity="0.55" />
+    <rect x="31.5" y="19.5" width="33" height="3.2" rx="1.2" fill="#0D47A1" />
+    <rect x="34" y="25" width="28" height="2" rx="1" fill="#B8C7D9" opacity="0.8" />
   </svg>
 </template>

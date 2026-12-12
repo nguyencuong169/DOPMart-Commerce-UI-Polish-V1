@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import SocialLinks from './SocialLinks.vue'
 
-/** Desktop-only fixed social rail on the left edge. */
+/** Desktop-only fixed social rail aligned on the 5.5% left axis. */
 </script>
 
 <template>
   <aside
     aria-label="Social links"
-    class="fixed left-[clamp(1.25rem,4vw,4.5rem)] top-[43dvh] z-30 hidden text-theme-ink lg:block"
+    class="fixed left-[5.5%] top-[55%] z-30 hidden -translate-y-1/2 text-theme-ink lg:block"
   >
     <SocialLinks vertical />
   </aside>

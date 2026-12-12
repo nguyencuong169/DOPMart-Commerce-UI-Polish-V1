@@ -13,11 +13,20 @@ import { liftCurtain } from '@/composables/useCurtain'
 
 const route = useRoute()
 const router = useRouter()
-const showFooter = computed(() => route.name !== 'product' && route.name !== 'products')
 const store = usePepsiStore()
 const menuOpen = ref(false)
 
-// Sync active theme from route (product detail derives from :id; other routes use meta.theme)
+/* Hide global footer on single-screen views (product detail, products catalogue, mobile newsletter/shop) */
+const showFooter = computed(
+  () =>
+    route.name !== 'product' &&
+    route.name !== 'products' &&
+    route.name !== 'newsletter' &&
+    route.name !== 'shop',
+)
+const showSocialRail = computed(() => route.name !== 'shop')
+
+// Sync active theme from route immediately
 watch(
   () => [route.name, route.params.id, route.meta.theme] as const,
   ([name, id, metaTheme]) => {
@@ -61,19 +70,16 @@ watch(
     if (!id) return
     toastVisible.value = true
     window.clearTimeout(toastTimer)
-    toastTimer = window.setTimeout(() => (toastVisible.value = false), 2600)
+    toastTimer = window.setTimeout(() => (toastVisible.value = false), 2400)
   },
 )
 onBeforeUnmount(() => window.clearTimeout(toastTimer))
 
-// Intro: keep the curtain (pulsing mark) up for a beat while the first route resolves.
-const INTRO_MS = 1000
+// Crisp initial brand curtain lift
+const INTRO_MS = 480
 onMounted(async () => {
-  const [{ bg, bg2 }] = [store.theme]
-  void bg
-  void bg2
   await router.isReady()
-  const remaining = Math.max(0, INTRO_MS - performance.now())
+  const remaining = Math.max(80, INTRO_MS - performance.now())
   liftCurtain(remaining)
 })
 </script>
@@ -88,13 +94,15 @@ onMounted(async () => {
     </a>
 
     <Navbar @open-menu="menuOpen = true" />
-    <SideSocialRail />
+    <SideSocialRail v-if="showSocialRail" />
     <MobileDrawer :open="menuOpen" @close="menuOpen = false" />
     <CartDrawer />
 
     <main id="main-content" class="relative z-10 min-h-dvh">
       <RouterView v-slot="{ Component, route: r }">
-        <component :is="Component" :key="r.name === 'product' ? 'product-detail' : r.fullPath" />
+        <Transition name="route-flow" mode="out-in">
+          <component :is="Component" :key="r.name === 'product' ? 'product-detail' : String(r.name ?? r.path)" />
+        </Transition>
       </RouterView>
     </main>
     <SiteFooter v-if="showFooter" />
@@ -102,10 +110,10 @@ onMounted(async () => {
 
     <!-- Live add-to-cart feedback toast -->
     <Transition
-      enter-active-class="transition duration-300 ease-out-expo"
-      enter-from-class="translate-y-4 opacity-0"
-      leave-active-class="transition duration-200"
-      leave-to-class="translate-y-4 opacity-0"
+      enter-active-class="transition duration-250 ease-out"
+      enter-from-class="translate-y-3 opacity-0"
+      leave-active-class="transition duration-150"
+      leave-to-class="translate-y-3 opacity-0"
     >
       <div
         v-if="toastVisible && store.lastAdded && !store.cartOpen"

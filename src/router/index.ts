@@ -1,6 +1,5 @@
-import { createRouter, createWebHistory, type RouteLocationNormalized, type RouteRecordRaw } from 'vue-router'
-import { getFlavor, getThemePalette, isFlavorId, type ThemeKey } from '@/data/products'
-import { coverCurtain, liftCurtain } from '@/composables/useCurtain'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { getFlavor, isFlavorId, type ThemeKey } from '@/data/products'
 import HomeView from '@/views/HomeView.vue'
 import ProductsView from '@/views/ProductsView.vue'
 import ProductDetailView from '@/views/ProductDetailView.vue'
@@ -94,36 +93,15 @@ export const router = createRouter({
   routes,
   scrollBehavior(to, from, saved) {
     if (saved) return saved
-    // Flavor-to-flavor switches keep the viewport where it is.
     if (to.name === 'product' && from.name === 'product') return false
     return { top: 0 }
   },
 })
 
-function themeFor(to: RouteLocationNormalized): { bg: string; bg2: string } {
-  const key: ThemeKey = to.name === 'product' && isFlavorId(to.params.id) ? to.params.id : (to.meta.theme ?? 'classic')
-  const palette = getThemePalette(key)
-  return { bg: palette.bg, bg2: palette.bg2 }
-}
-
-/* Route curtain: skip for first load, same-route, and flavor-to-flavor moves
-   (those have their own directional slide + background morph). */
-router.beforeEach(async (to, from) => {
-  if (!from.name || to.fullPath === from.fullPath) return true
-  if (to.name === 'product' && from.name === 'product') return true
-  const { bg, bg2 } = themeFor(to)
-  await coverCurtain(bg, bg2)
-  return true
-})
-
-router.afterEach((to, from, failure) => {
+router.afterEach((to, _from, failure) => {
   if (!failure) {
     const id = to.params.id
     const title = to.name === 'product' && isFlavorId(id) ? getFlavor(id).name : to.meta.title
     document.title = `${title} — Pepsi`
   }
-  // The very first navigation is lifted by App.vue after the intro loader.
-  if (from.name || failure) liftCurtain(failure ? 0 : 140)
 })
-
-router.onError(() => liftCurtain(0))

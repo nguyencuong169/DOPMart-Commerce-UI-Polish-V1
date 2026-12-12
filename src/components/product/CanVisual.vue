@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import type { Flavor } from '@/data/products'
-import PepsiMarkShapes from '@/assets/brand/PepsiMarkShapes.vue'
 
 /**
- * Procedural SVG can render: tapered aluminium neck + lid, cylinder shading,
- * rebrand mark (disc + rings), specular sheen that follows pointer tilt,
- * condensation droplets and either a soft floor shadow or the long cast
- * shadow used by the catalogue / detail references.
- *
- * Sizing is controlled by the parent (the SVG fills its container width).
+ * High-craft procedural SVG soda can matching the Pepsi rebrand reference:
+ * - Full-bleed painted curved shoulder & tapered base (no wide tin neck bands)
+ * - Dark gunmetal / specular rolled lip & concave base rim
+ * - All 8 flavor-specific rebrand graphics (swooping '6' ribbon, cherry stem,
+ *   silver Diet mark, Cuba Libre star, etc.)
+ * - GPU-composited CSS floor/cast shadows & rAF-throttled 3D tilt (zero lag).
  */
 const props = withDefaults(
   defineProps<{
     flavor: Flavor
-    /** `floor` = soft contact shadow, `cast` = long shadow to the left, `none` = flat. */
+    /** `floor` = soft contact shadow, `cast` = directional left shadow, `none` = flat. */
     shadow?: 'floor' | 'cast' | 'none'
     condensation?: boolean
-    /** Pointer-driven 3D tilt with a moving highlight. */
+    /** Pointer-driven 3D tilt. */
     interactive?: boolean
     /** Max tilt in degrees for interactive mode. */
     tilt?: number
@@ -28,7 +27,7 @@ const props = withDefaults(
     shadow: 'floor',
     condensation: true,
     interactive: false,
-    tilt: 12,
+    tilt: 8,
     alt: undefined,
   },
 )
@@ -36,22 +35,28 @@ const props = withDefaults(
 const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
 const id = (name: string): string => `can-${uid}-${name}`
 
-const CAN_OUTLINE =
-  'M16 12 C14 22 4 26 4 38 L4 198 C4 206 8 212 18 214 L102 214 C112 212 116 206 116 198 L116 38 C116 26 106 22 104 12 Z'
+/* Realistic 330ml sleek can silhouette (width 108 in 132 viewBox, height 198 in 216 viewBox -> ~1:1.83) */
+const CAN_BODY =
+  'M27 11 C25 19 12 27 12 42 L12 184 C12 197 20 205 30 208 L102 208 C112 205 120 197 120 184 L120 42 C120 27 107 19 105 11 Z'
 
-const viewHeight = computed(() => (props.shadow === 'floor' ? 226 : 218))
+/* Flavors using the swooping upper-right ribbon ('6'-loop from top shoulder) */
+const isSwoop = computed(() =>
+  props.flavor.id === 'zero-sugar' || props.flavor.id === 'lime' || props.flavor.id === 'crystal',
+)
+const hasCherryStem = computed(
+  () => props.flavor.id === 'wild-cherry' || props.flavor.id === 'cherry-vanilla',
+)
+const isLightBody = computed(
+  () => props.flavor.id === 'diet' || props.flavor.id === 'crystal' || props.flavor.id === 'cherry-vanilla',
+)
 
-/* ----------------------------- Typography ----------------------------- */
-const labelSize = computed(() => Math.min(24, 84 / (props.flavor.can.label.length * 0.68)))
-
-/* ----------------------------- Condensation ----------------------------- */
+/* Crisp deterministic studio water droplets (kept lean for 60fps rendering) */
 interface Drop {
   x: number
   y: number
   r: number
 }
 
-/** Small deterministic PRNG so droplets are stable per flavor and SSR-safe. */
 function mulberry32(seed: number): () => number {
   let a = seed
   return () => {
@@ -69,227 +74,452 @@ function hash(str: string): number {
   return h >>> 0
 }
 
-const drops = computed<{ big: Drop[]; mist: Drop[] }>(() => {
-  if (!props.condensation) return { big: [], mist: [] }
+const drops = computed<Drop[]>(() => {
+  if (!props.condensation) return []
   const rand = mulberry32(hash(props.flavor.id))
-  const big: Drop[] = Array.from({ length: 46 }, () => ({
-    x: 8 + rand() * 104,
-    y: 20 + rand() * 186,
-    r: 0.9 + rand() * rand() * 3.2,
+  return Array.from({ length: 34 }, () => ({
+    x: 17 + rand() * 98,
+    y: 22 + rand() * 174,
+    r: 0.85 + rand() * rand() * 2.6,
   }))
-  const mist: Drop[] = Array.from({ length: 110 }, () => ({
-    x: 6 + rand() * 108,
-    y: 16 + rand() * 194,
-    r: 0.35 + rand() * 0.6,
-  }))
-  return { big, mist }
 })
 
-/* ----------------------------- Interactive tilt ----------------------------- */
+/* rAF-throttled GPU 3D tilt (never mutates SVG stops) */
 const rx = ref(0)
 const ry = ref(0)
 const hovering = ref(false)
+let rafId = 0
+
 const reduceMotion =
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function onPointerMove(e: PointerEvent): void {
   if (!props.interactive || reduceMotion || e.pointerType === 'touch') return
   const el = e.currentTarget as HTMLElement
-  const rect = el.getBoundingClientRect()
-  const px = (e.clientX - rect.left) / rect.width - 0.5
-  const py = (e.clientY - rect.top) / rect.height - 0.5
-  ry.value = px * props.tilt * 2
-  rx.value = -py * props.tilt
-  hovering.value = true
+  const clientX = e.clientX
+  const clientY = e.clientY
+  if (rafId) return
+  rafId = requestAnimationFrame(() => {
+    rafId = 0
+    const rect = el.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    const px = (clientX - rect.left) / rect.width - 0.5
+    const py = (clientY - rect.top) / rect.height - 0.5
+    ry.value = px * props.tilt * 1.6
+    rx.value = -py * props.tilt
+    hovering.value = true
+  })
 }
 
 function onPointerLeave(): void {
+  if (rafId) {
+    cancelAnimationFrame(rafId)
+    rafId = 0
+  }
   rx.value = 0
   ry.value = 0
   hovering.value = false
 }
 
+onBeforeUnmount(() => {
+  if (rafId) cancelAnimationFrame(rafId)
+})
+
 const tiltStyle = computed(() =>
   props.interactive
     ? {
-        transform: `perspective(1100px) rotateX(${rx.value.toFixed(2)}deg) rotateY(${ry.value.toFixed(2)}deg)`,
+        transform: `perspective(1000px) rotateX(${rx.value.toFixed(2)}deg) rotateY(${ry.value.toFixed(2)}deg) translateZ(0)`,
         transition: hovering.value
-          ? 'transform 120ms linear'
-          : 'transform 700ms cubic-bezier(0.16, 1, 0.3, 1)',
+          ? 'transform 110ms ease-out'
+          : 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1)',
       }
     : undefined,
 )
-
-/** Specular strip slides opposite the tilt, like light on a real cylinder. */
-const specular = computed(() => {
-  const shift = (-ry.value / Math.max(1, props.tilt * 2)) * 0.22
-  const c = Math.min(0.62, Math.max(0.12, 0.28 + shift))
-  return { a: c - 0.07, b: c, c: c + 0.05 }
-})
 </script>
 
 <template>
   <div
-    class="can-visual relative select-none [transform-style:preserve-3d]"
+    class="can-visual relative select-none"
     :style="tiltStyle"
     @pointermove="onPointerMove"
     @pointerleave="onPointerLeave"
   >
+    <!-- Pure CSS GPU-composited shadows (zero SVG blur filter overhead) -->
+    <div
+      v-if="shadow === 'cast'"
+      aria-hidden="true"
+      class="pointer-events-none absolute -left-[46%] bottom-[1.5%] right-[10%] h-[8.5%] rounded-full"
+      style="background: radial-gradient(58% 55% at 72% 52%, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0.34) 48%, rgba(0,0,0,0) 100%)"
+    />
+    <div
+      v-else-if="shadow === 'floor'"
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-x-[10%] bottom-[1%] h-[7%] rounded-full"
+      style="background: radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0) 100%)"
+    />
+
     <svg
-      :viewBox="`0 0 120 ${viewHeight}`"
-      class="block h-auto w-full overflow-visible"
+      viewBox="0 0 132 216"
+      class="relative z-10 block h-auto w-full"
       :role="alt ? 'img' : undefined"
       :aria-label="alt"
       :aria-hidden="alt ? undefined : 'true'"
     >
       <defs>
-        <clipPath :id="id('clip')">
-          <path :d="CAN_OUTLINE" />
+        <clipPath :id="id('body')">
+          <path :d="CAN_BODY" />
         </clipPath>
 
-        <linearGradient :id="id('metal')" x1="0" x2="1" y1="0" y2="0">
+        <!-- Base metallic paint gradient -->
+        <linearGradient :id="id('paint')" x1="12" x2="120" y1="0" y2="0" gradientUnits="userSpaceOnUse">
           <stop offset="0" :stop-color="flavor.can.metal[0]" />
-          <stop offset="0.16" :stop-color="flavor.can.metal[1]" />
-          <stop offset="0.3" :stop-color="flavor.can.metal[2]" />
-          <stop offset="0.46" :stop-color="flavor.can.metal[1]" />
-          <stop offset="0.82" :stop-color="flavor.can.metal[0]" />
-          <stop offset="1" :stop-color="flavor.can.metal[1]" />
+          <stop offset="0.22" :stop-color="flavor.can.metal[1]" />
+          <stop offset="0.54" :stop-color="flavor.can.metal[1]" />
+          <stop offset="0.72" :stop-color="flavor.can.metal[2]" />
+          <stop offset="0.9" :stop-color="flavor.can.metal[1]" />
+          <stop offset="1" :stop-color="flavor.can.metal[0]" />
         </linearGradient>
 
-        <linearGradient :id="id('alu')" x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stop-color="#5A5F66" />
-          <stop offset="0.18" stop-color="#C7CBD0" />
-          <stop offset="0.3" stop-color="#FFFFFF" />
-          <stop offset="0.48" stop-color="#AEB3B9" />
-          <stop offset="0.8" stop-color="#5D6168" />
-          <stop offset="1" stop-color="#8E939A" />
+        <!-- Studio cylinder lighting & specular sheen -->
+        <linearGradient :id="id('cyl')" x1="12" x2="120" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#000" :stop-opacity="isLightBody ? 0.42 : 0.62" />
+          <stop offset="0.11" stop-color="#000" :stop-opacity="isLightBody ? 0.12 : 0.2" />
+          <stop offset="0.24" stop-color="#fff" stop-opacity="0.16" />
+          <stop offset="0.38" stop-color="#000" stop-opacity="0" />
+          <stop offset="0.64" stop-color="#fff" stop-opacity="0.06" />
+          <stop offset="0.74" stop-color="#fff" :stop-opacity="isLightBody ? 0.48 : 0.34" />
+          <stop offset="0.82" stop-color="#fff" stop-opacity="0.05" />
+          <stop offset="0.93" stop-color="#000" :stop-opacity="isLightBody ? 0.32 : 0.48" />
+          <stop offset="1" stop-color="#000" stop-opacity="0.65" />
         </linearGradient>
 
-        <radialGradient :id="id('lid')" cx="0.4" cy="0.35" r="0.8">
-          <stop offset="0" stop-color="#FFFFFF" />
-          <stop offset="0.5" stop-color="#C4C9CE" />
-          <stop offset="1" stop-color="#7C8188" />
-        </radialGradient>
-
-        <linearGradient :id="id('shade')" x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stop-color="#000" stop-opacity="0.6" />
-          <stop offset="0.09" stop-color="#000" stop-opacity="0.22" />
-          <stop :offset="specular.a" stop-color="#fff" stop-opacity="0" />
-          <stop :offset="specular.b" stop-color="#fff" stop-opacity="0.42" />
-          <stop :offset="specular.c" stop-color="#fff" stop-opacity="0.04" />
-          <stop offset="0.66" stop-color="#000" stop-opacity="0" />
-          <stop offset="0.9" stop-color="#000" stop-opacity="0.38" />
-          <stop offset="0.95" stop-color="#fff" stop-opacity="0.1" />
-          <stop offset="1" stop-color="#000" stop-opacity="0.55" />
+        <!-- Shoulder & bottom curvature vertical shading -->
+        <linearGradient :id="id('vert')" x1="0" x2="0" y1="9" y2="210" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#000" stop-opacity="0.45" />
+          <stop offset="0.07" stop-color="#fff" stop-opacity="0.22" />
+          <stop offset="0.16" stop-color="#000" stop-opacity="0" />
+          <stop offset="0.88" stop-color="#000" stop-opacity="0" />
+          <stop offset="0.96" stop-color="#000" stop-opacity="0.45" />
+          <stop offset="1" stop-color="#000" stop-opacity="0.78" />
         </linearGradient>
 
-        <linearGradient :id="id('topfade')" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stop-color="#000" stop-opacity="0.25" />
-          <stop offset="0.12" stop-color="#000" stop-opacity="0" />
-          <stop offset="0.9" stop-color="#000" stop-opacity="0" />
-          <stop offset="1" stop-color="#000" stop-opacity="0.35" />
-        </linearGradient>
-
-        <filter :id="id('blur')" x="-30%" y="-200%" width="160%" height="500%">
-          <feGaussianBlur stdDeviation="4" />
-        </filter>
-
-        <linearGradient :id="id('cast')" x1="110" x2="-95" y1="0" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="#000" stop-opacity="0.7" />
-          <stop offset="0.55" stop-color="#000" stop-opacity="0.32" />
-          <stop offset="1" stop-color="#000" stop-opacity="0" />
+        <!-- Dark chrome rolled top rim -->
+        <linearGradient :id="id('rim')" x1="24" x2="108" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#0D1015" />
+          <stop offset="0.2" stop-color="#8A929E" />
+          <stop offset="0.34" stop-color="#14181F" />
+          <stop offset="0.66" stop-color="#1E232B" />
+          <stop offset="0.78" stop-color="#E6ECF2" />
+          <stop offset="0.9" stop-color="#353B45" />
+          <stop offset="1" stop-color="#0D1015" />
         </linearGradient>
       </defs>
 
-      <!-- Shadows -->
-      <ellipse
-        v-if="shadow === 'floor'"
-        cx="60"
-        cy="215"
-        rx="56"
-        ry="6.5"
-        fill="#000"
-        opacity="0.6"
-        :filter="`url(#${id('blur')})`"
-      />
-      <path
-        v-else-if="shadow === 'cast'"
-        d="M108 211 L-95 206 L-95 220 L108 218 Z"
-        :fill="`url(#${id('cast')})`"
-        :filter="`url(#${id('blur')})`"
-      />
+      <!-- ==================== CLIPPED PAINTED CAN BODY ==================== -->
+      <g :clip-path="`url(#${id('body')})`">
+        <!-- Base painted aluminum -->
+        <rect x="10" y="9" width="112" height="202" :fill="`url(#${id('paint')})`" />
 
-      <g :id="id('art')">
-        <g :clip-path="`url(#${id('clip')})`">
-          <!-- Painted body -->
-          <rect x="0" y="0" width="120" height="220" :fill="`url(#${id('metal')})`" />
+        <!-- Cuba Libre split midnight-navy / obsidian-black body -->
+        <rect v-if="flavor.id === 'cuba-libre'" x="66" y="9" width="56" height="202" fill="#07080B" opacity="0.88" />
 
-          <!-- Flavor band + rebrand mark -->
-          <rect v-if="flavor.can.topBand" x="0" y="38" width="120" height="30" :fill="flavor.can.topBand" />
-          <g transform="translate(62 112) scale(26)">
-            <PepsiMarkShapes
-              :disc="flavor.can.disc"
-              :ring="flavor.can.ring"
-              :ring-fill="flavor.can.ringFill"
-              :stroke="0.11"
-            />
-          </g>
+        <!-- ===== VARIANT A: SWOOPING '6'-RIBBON (Zero Sugar, Lime, Crystal) ===== -->
+        <template v-if="isSwoop">
+          <!-- Upper-right crimson shoulder wave -->
+          <path
+            d="M44 9 H122 V102 C100 104 72 86 53 56 C45 42 43 24 44 9 Z"
+            :fill="flavor.can.topBand ?? '#D9232E'"
+          />
+          <!-- Core flavor circle nestled inside the ribbon loop -->
+          <circle cx="67" cy="91" r="24" :fill="flavor.can.disc" />
+          <!-- White swooping '6' stem meeting the exact left tangent (43, 91) of the ring -->
+          <path
+            d="M44 9 C42.5 38 42.5 66 43 91"
+            fill="none"
+            :stroke="flavor.can.ring"
+            stroke-width="8.2"
+            stroke-linecap="round"
+          />
+          <circle
+            cx="67"
+            cy="91"
+            r="24"
+            fill="none"
+            :stroke="flavor.can.ring"
+            stroke-width="8.2"
+          />
+          <!-- White shoulder-wave ribbon tail sweeping smoothly to right edge -->
+          <path
+            d="M84 74 C96 86 108 100 122 100"
+            fill="none"
+            :stroke="flavor.can.ring"
+            stroke-width="8"
+            stroke-linecap="round"
+          />
+        </template>
 
-          <!-- Wordmark -->
+        <!-- ===== VARIANT B: CLASSIC / DIET / CHERRY / CUBA DISC & OFFSET RINGS ===== -->
+        <template v-else>
+          <!-- Cherry stem arc sweeping up to the right shoulder (Wild Cherry & Cherry Vanilla) -->
+          <path
+            v-if="hasCherryStem"
+            d="M68 88 C74 58 92 40 118 35"
+            fill="none"
+            :stroke="flavor.can.ring"
+            stroke-width="2.6"
+            stroke-linecap="round"
+          />
+
+          <!-- Main core disc -->
+          <circle cx="68" cy="100" r="27.5" :fill="flavor.can.disc" />
+
+          <!-- Cuba Libre center white 5-point star -->
+          <polygon
+            v-if="flavor.id === 'cuba-libre'"
+            points="68,91 70.4,97.2 77,97.5 71.8,101.6 73.6,108 68,104.3 62.4,108 64.2,101.6 59,97.5 65.6,97.2"
+            fill="#E8EEF5"
+          />
+
+          <!-- Offset framing ring -->
+          <circle
+            cx="68.5"
+            cy="99.5"
+            r="31.5"
+            fill="none"
+            :stroke="flavor.can.ring"
+            stroke-width="3.6"
+          />
+
+          <!-- Lower-left small ring -->
+          <circle
+            cx="45"
+            cy="121.5"
+            r="11.5"
+            :fill="flavor.can.ringFill ?? 'none'"
+            :stroke="flavor.can.ring"
+            stroke-width="3.4"
+          />
+        </template>
+
+        <!-- Small ® mark -->
+        <g transform="translate(99 72)" opacity="0.72">
+          <circle r="3.4" fill="none" :stroke="isLightBody ? '#222' : '#FFF'" stroke-width="0.7" />
           <text
-            x="60"
-            y="170"
+            y="1.3"
+            text-anchor="middle"
+            font-family="Inter, system-ui, sans-serif"
+            font-size="4.2"
+            font-weight="700"
+            :fill="isLightBody ? '#222' : '#FFF'"
+          >
+            R
+          </text>
+        </g>
+
+        <!-- ===== FLAVOR TYPOGRAPHY ===== -->
+        <!-- Zero Sugar: bold squared red MAX + stacked ZERO / SUGAR -->
+        <template v-if="flavor.id === 'zero-sugar'">
+          <text
+            x="66"
+            y="151"
+            text-anchor="middle"
+            font-family="Orbitron, Montserrat, system-ui, sans-serif"
+            font-weight="800"
+            font-size="14.5"
+            letter-spacing="1.2"
+            fill="#D9232E"
+          >
+            MAX
+          </text>
+          <text
+            x="66"
+            y="165"
+            text-anchor="middle"
+            font-family="Orbitron, Montserrat, system-ui, sans-serif"
+            font-weight="700"
+            font-size="6.4"
+            letter-spacing="1.6"
+            fill="#E5E7EB"
+          >
+            ZERO
+          </text>
+          <text
+            x="66"
+            y="173.5"
+            text-anchor="middle"
+            font-family="Orbitron, Montserrat, system-ui, sans-serif"
+            font-weight="700"
+            font-size="6.4"
+            letter-spacing="1.6"
+            fill="#E5E7EB"
+          >
+            SUGAR
+          </text>
+        </template>
+
+        <!-- Diet Pepsi: minimalist dark DIET wordmark -->
+        <template v-else-if="flavor.id === 'diet'">
+          <text
+            x="68"
+            y="163"
+            text-anchor="middle"
+            font-family="Orbitron, Montserrat, system-ui, sans-serif"
+            font-weight="800"
+            font-size="9.5"
+            letter-spacing="1.8"
+            fill="#141619"
+          >
+            DIET
+          </text>
+        </template>
+
+        <!-- Pepsi Classic: squared techno PEPSI + CLASSIC -->
+        <template v-else-if="flavor.id === 'classic'">
+          <text
+            x="66"
+            y="159"
+            text-anchor="middle"
+            font-family="Orbitron, Montserrat, system-ui, sans-serif"
+            font-weight="800"
+            font-size="13.5"
+            letter-spacing="1"
+            fill="#FFFFFF"
+          >
+            PEPSI
+          </text>
+          <text
+            x="66"
+            y="171.5"
             text-anchor="middle"
             font-family="Montserrat, system-ui, sans-serif"
+            font-weight="700"
+            font-size="5.6"
+            letter-spacing="2"
+            fill="#D6E6FF"
+          >
+            CLASSIC
+          </text>
+        </template>
+
+        <!-- Lime: green LIME + stacked NATURAL / FLAVOR -->
+        <template v-else-if="flavor.id === 'lime'">
+          <text
+            x="66"
+            y="149"
+            text-anchor="middle"
+            font-family="Orbitron, Montserrat, system-ui, sans-serif"
             font-weight="800"
-            font-style="italic"
-            :font-size="labelSize"
-            letter-spacing="0.5"
+            font-size="12.5"
+            letter-spacing="1.2"
+            fill="#84CC16"
+          >
+            LIME
+          </text>
+          <text
+            x="66"
+            y="161"
+            text-anchor="middle"
+            font-family="Montserrat, system-ui, sans-serif"
+            font-weight="700"
+            font-size="4.8"
+            letter-spacing="1.6"
+            fill="#CBD5E1"
+          >
+            NATURAL
+          </text>
+          <text
+            x="66"
+            y="168"
+            text-anchor="middle"
+            font-family="Montserrat, system-ui, sans-serif"
+            font-weight="700"
+            font-size="4.8"
+            letter-spacing="1.6"
+            fill="#CBD5E1"
+          >
+            FLAVOR
+          </text>
+        </template>
+
+        <!-- Crystal: crisp blue CRYSTAL -->
+        <template v-else-if="flavor.id === 'crystal'">
+          <text
+            x="66"
+            y="156"
+            text-anchor="middle"
+            font-family="Orbitron, Montserrat, system-ui, sans-serif"
+            font-weight="800"
+            font-size="9.2"
+            letter-spacing="1.3"
+            fill="#0A4D9C"
+          >
+            CRYSTAL
+          </text>
+        </template>
+
+        <!-- Wild Cherry / Cherry Vanilla / Cuba Libre: compact 2-line futuristic stack -->
+        <template v-else>
+          <text
+            x="66"
+            y="157"
+            text-anchor="middle"
+            font-family="Orbitron, Montserrat, system-ui, sans-serif"
+            font-weight="800"
+            font-size="7.4"
+            letter-spacing="1.5"
             :fill="flavor.can.labelColor"
           >
             {{ flavor.can.label }}
           </text>
           <text
-            x="60"
-            y="183"
+            x="66"
+            y="166.5"
             text-anchor="middle"
-            font-family="Montserrat, system-ui, sans-serif"
+            font-family="Orbitron, Montserrat, system-ui, sans-serif"
             font-weight="700"
-            font-size="6.6"
-            letter-spacing="2.2"
+            font-size="6.4"
+            letter-spacing="1.4"
             :fill="flavor.can.sublabelColor"
           >
             {{ flavor.can.sublabel }}
           </text>
+        </template>
 
-          <!-- Unpainted aluminium neck & base -->
-          <rect x="0" y="0" width="120" height="38" :fill="`url(#${id('alu')})`" />
-          <rect x="0" y="37" width="120" height="1.4" fill="#000" opacity="0.25" />
-          <rect x="0" y="200" width="120" height="20" :fill="`url(#${id('alu')})`" />
-          <rect x="0" y="199" width="120" height="1.2" fill="#000" opacity="0.3" />
+        <!-- Subtle shoulder neck crease highlight -->
+        <path
+          d="M13 38 Q66 41 119 38"
+          fill="none"
+          stroke="#FFFFFF"
+          :stroke-opacity="isLightBody ? 0.35 : 0.14"
+          stroke-width="1"
+        />
 
-          <!-- Cylinder shading + specular sheen -->
-          <rect x="0" y="0" width="120" height="220" :fill="`url(#${id('shade')})`" />
-          <rect x="0" y="0" width="120" height="220" :fill="`url(#${id('topfade')})`" />
+        <!-- Cylinder 3D shading + vertical shoulder/base falloff -->
+        <rect x="10" y="9" width="112" height="202" :fill="`url(#${id('cyl')})`" />
+        <rect x="10" y="9" width="112" height="202" :fill="`url(#${id('vert')})`" />
 
-          <!-- Condensation -->
-          <g v-if="condensation">
-            <circle v-for="(d, i) in drops.mist" :key="`m${i}`" :cx="d.x" :cy="d.y" :r="d.r" fill="#fff" opacity="0.28" />
-            <g v-for="(d, i) in drops.big" :key="`d${i}`">
-              <ellipse :cx="d.x" :cy="d.y + d.r * 0.25" :rx="d.r" :ry="d.r * 1.2" fill="#000" opacity="0.22" />
-              <ellipse :cx="d.x" :cy="d.y" :rx="d.r * 0.92" :ry="d.r * 1.1" fill="#fff" opacity="0.18" />
-              <circle :cx="d.x - d.r * 0.35" :cy="d.y - d.r * 0.45" :r="d.r * 0.32" fill="#fff" opacity="0.85" />
-            </g>
+        <!-- Studio condensation droplets -->
+        <g v-if="condensation">
+          <g v-for="(d, i) in drops" :key="i">
+            <ellipse :cx="d.x + 0.35" :cy="d.y + d.r * 0.45" :rx="d.r * 0.9" :ry="d.r * 1.15" fill="#000" opacity="0.34" />
+            <ellipse :cx="d.x" :cy="d.y" :rx="d.r * 0.85" :ry="d.r * 1.08" fill="#fff" :opacity="isLightBody ? 0.28 : 0.16" />
+            <circle :cx="d.x - d.r * 0.3" :cy="d.y - d.r * 0.38" :r="d.r * 0.32" fill="#fff" opacity="0.88" />
           </g>
         </g>
-
-        <!-- Lid -->
-        <ellipse cx="60" cy="12" rx="44" ry="6" :fill="`url(#${id('lid')})`" />
-        <ellipse cx="60" cy="12.4" rx="37" ry="4.3" fill="#9BA1A7" stroke="#E9ECEF" stroke-width="0.8" />
-        <rect x="56" y="9" width="20" height="5.6" rx="2.8" fill="#D3D7DB" stroke="#8D9298" stroke-width="0.5" />
-        <circle cx="61" cy="11.8" r="1.1" fill="#7E838A" />
       </g>
 
+      <!-- ==================== DARK CHROME ROLLED TOP LIP & BASE RIM ==================== -->
+      <!-- Concave dark base rim -->
+      <path
+        d="M28 206.5 Q66 211 104 206.5 L100 210 Q66 213.5 32 210 Z"
+        fill="#080A0E"
+        opacity="0.88"
+      />
+
+      <!-- Top rolled metallic rim -->
+      <ellipse cx="66" cy="11" rx="40" ry="3.6" :fill="`url(#${id('rim')})`" />
+      <ellipse cx="66" cy="10.4" rx="38.2" ry="2.4" fill="none" stroke="#E2E8F0" stroke-opacity="0.45" stroke-width="0.7" />
+      <ellipse cx="66" cy="11.2" rx="34" ry="1.6" fill="#0B0E13" opacity="0.75" />
     </svg>
   </div>
 </template>

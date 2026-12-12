@@ -17,25 +17,26 @@ const activeCategory = computed(() => CATALOG_CATEGORIES[catIdx.value]!)
 const desktopFlavors = computed(() => activeCategory.value.flavors.map((id) => getFlavor(id)))
 
 function goCategory(next: number): void {
-  const clamped = Math.max(0, Math.min(CATALOG_CATEGORIES.length - 1, next))
-  if (clamped === catIdx.value) return
-  slideDir.value = clamped > catIdx.value ? 1 : -1
-  catIdx.value = clamped
+  const total = CATALOG_CATEGORIES.length
+  const wrapped = ((next % total) + total) % total
+  if (wrapped === catIdx.value) return
+  slideDir.value = next > catIdx.value ? 1 : -1
+  catIdx.value = wrapped
 }
 
 function stepCategory(delta: 1 | -1): void {
-  const total = CATALOG_CATEGORIES.length
   slideDir.value = delta
+  const total = CATALOG_CATEGORIES.length
   catIdx.value = (catIdx.value + delta + total) % total
 }
 
 function onWheel(e: WheelEvent): void {
-  if (!isDesktop.value || wheelLocked || Math.abs(e.deltaY) < 28) return
+  if (!isDesktop.value || wheelLocked || Math.abs(e.deltaY) < 32) return
   wheelLocked = true
   stepCategory(e.deltaY > 0 ? 1 : -1)
   window.setTimeout(() => {
     wheelLocked = false
-  }, 620)
+  }, 460)
 }
 
 function onKeydown(e: KeyboardEvent): void {
@@ -51,7 +52,7 @@ function onKeydown(e: KeyboardEvent): void {
   }
 }
 
-/* Mobile right-edge thin scroll bar (Image 9) */
+/* Mobile right-edge inset scroll track (matching Reference Mobile Products) */
 const mobileScrollPct = ref(0)
 function onMobileScroll(): void {
   const max = document.documentElement.scrollHeight - window.innerHeight
@@ -71,10 +72,10 @@ onBeforeUnmount(() => {
 <template>
   <div class="relative flex min-h-dvh flex-col justify-between" @wheel.passive="onWheel">
     <!-- ==================== DESKTOP LEFT & RIGHT VERTICAL LINE-ARROW RAILS ==================== -->
-    <!-- Left rail up/down white line arrows flanking the fixed social icons -->
+    <!-- Left rail delicate up/down line-arrows aligned on the 5.5% social rail axis -->
     <button
       type="button"
-      class="fixed left-[clamp(1.25rem,4vw,4.5rem)] top-[23dvh] z-30 hidden h-12 w-9 place-items-center text-white/75 transition hover:-translate-y-1 hover:text-white lg:grid"
+      class="fixed left-[5.5%] top-[33%] z-30 hidden h-7 w-7 -translate-y-1/2 place-items-center text-white/55 transition hover:-translate-y-[58%] hover:text-white lg:grid"
       :aria-label="`Previous category (${CATALOG_CATEGORIES[(catIdx - 1 + CATALOG_CATEGORIES.length) % CATALOG_CATEGORIES.length]!.label})`"
       @click="stepCategory(-1)"
     >
@@ -82,15 +83,15 @@ onBeforeUnmount(() => {
     </button>
     <button
       type="button"
-      class="fixed bottom-[15dvh] left-[clamp(1.25rem,4vw,4.5rem)] z-30 hidden h-12 w-9 place-items-center text-white/75 transition hover:translate-y-1 hover:text-white lg:grid"
+      class="fixed left-[5.5%] top-[76%] z-30 hidden h-7 w-7 -translate-y-1/2 place-items-center text-white/55 transition hover:-translate-y-[42%] hover:text-white lg:grid"
       :aria-label="`Next category (${CATALOG_CATEGORIES[(catIdx + 1) % CATALOG_CATEGORIES.length]!.label})`"
       @click="stepCategory(1)"
     >
       <LineArrow dir="down" />
     </button>
 
-    <!-- Right rail: 01 ── 03 vertical pager flanked by white up/down line arrows -->
-    <div class="fixed right-[clamp(1.25rem,3.5vw,3.75rem)] top-1/2 z-30 hidden -translate-y-1/2 lg:block">
+    <!-- Right rail: 01 ── 03 razor-thin sliding pager + delicate up/down line arrows at 5.5% -->
+    <div class="fixed right-[5.5%] top-[54%] z-30 hidden -translate-y-1/2 lg:block">
       <VerticalPager
         :count="CATALOG_CATEGORIES.length"
         :index="catIdx"
@@ -100,79 +101,54 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <!-- ==================== DESKTOP 4x2 CATALOGUE STAGE (Image 3) ==================== -->
-    <div class="hidden flex-1 flex-col justify-between px-[10%] pt-[clamp(4.75rem,10dvh,6.25rem)] lg:flex">
-      <!-- Subtle category switcher strip -->
-      <div class="flex items-center justify-between text-[11px]">
-        <div class="flex items-center gap-6" role="tablist" aria-label="Product categories">
-          <button
-            v-for="(cat, idx) in CATALOG_CATEGORIES"
-            :key="cat.id"
-            type="button"
-            role="tab"
-            :aria-selected="idx === catIdx"
-            class="font-display uppercase tracking-[0.18em] transition-colors"
-            :class="idx === catIdx ? 'font-bold text-white' : 'font-semibold text-white/45 hover:text-white/80'"
-            @click="goCategory(idx)"
-          >
-            {{ cat.label }}
-          </button>
-        </div>
-        <span class="tabular font-display text-[10px] font-semibold uppercase tracking-[0.2em] text-white/45">
-          0{{ catIdx + 1 }} / 0{{ CATALOG_CATEGORIES.length }} · {{ activeCategory.label }}
-        </span>
-      </div>
+    <!-- ==================== DESKTOP 4x2 CATALOGUE STAGE (Reference Image 1) ==================== -->
+    <div class="hidden min-h-dvh flex-1 flex-col justify-between pt-[clamp(4.25rem,8.8dvh,5rem)] lg:flex">
+      <h1 class="sr-only">Pepsi Products Catalogue — {{ activeCategory.label }}</h1>
 
-      <!-- Animated category grid -->
-      <div class="my-auto py-4">
-        <Transition
-          mode="out-in"
-          enter-active-class="transition duration-500 ease-out-expo"
-          :enter-from-class="slideDir === 1 ? 'translate-y-10 opacity-0' : '-translate-y-10 opacity-0'"
-          leave-active-class="transition duration-250 ease-in"
-          :leave-to-class="slideDir === 1 ? '-translate-y-8 opacity-0' : 'translate-y-8 opacity-0'"
-        >
+      <div class="mx-auto my-auto w-full max-w-[1380px] px-[13%] py-2">
+        <Transition :name="slideDir === 1 ? 'vslide-next' : 'vslide-prev'" mode="out-in">
           <div
             :key="activeCategory.id"
-            class="grid grid-cols-4 gap-x-[clamp(1rem,2.5vw,2.5rem)] gap-y-[clamp(1.5rem,4.2dvh,3.25rem)]"
+            class="grid grid-cols-4 gap-x-[clamp(1.25rem,3vw,3rem)] gap-y-[clamp(1.35rem,3.8dvh,2.75rem)]"
           >
             <RouterLink
-              v-for="(flavor, idx) in desktopFlavors"
+              v-for="flavor in desktopFlavors"
               :key="flavor.id"
               :to="`/products/${flavor.id}`"
-              class="rise group relative flex flex-col items-center py-1 text-center outline-none focus-visible:ring-2 focus-visible:ring-white"
-              :style="{ '--i': idx }"
+              class="group relative flex flex-col items-center text-center outline-none focus-visible:ring-2 focus-visible:ring-white"
               :aria-label="`Explore ${flavor.name}`"
             >
-              <!-- Can stage: primary can scales ~1.28x on hover and reveals upright secondary side-can badge -->
-              <div class="relative flex w-44 items-end justify-center xl:w-48">
-                <!-- Upright secondary side-can badge on right (Image 3 hover state) -->
+              <!-- Can stage: main can scales smoothly in place & reveals realistic 3D mini side-can on right -->
+              <div class="relative flex w-40 items-end justify-center xl:w-44">
+                <!-- Realistic 3D upright mini side-can sliding out on the same floor baseline -->
                 <div
                   aria-hidden="true"
-                  class="pointer-events-none absolute bottom-3 right-3 z-0 flex h-[clamp(112px,16dvh,144px)] w-[54px] translate-x-0 scale-90 flex-col items-center justify-center overflow-hidden rounded-[8px] opacity-0 shadow-[-16px_14px_28px_rgba(0,0,0,0.45)] ring-1 ring-white/15 transition-all duration-500 ease-out-expo group-hover:translate-x-5 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:translate-x-5 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+                  class="pointer-events-none absolute bottom-[2%] left-1/2 z-0 flex h-[74%] w-[46px] translate-x-1 scale-90 flex-col items-center justify-center overflow-hidden rounded-[8px] opacity-0 shadow-[0_14px_24px_rgba(0,0,0,0.5)] transition-[transform,opacity] duration-300 ease-out group-hover:translate-x-[44px] group-hover:scale-100 group-hover:opacity-100 group-focus-visible:translate-x-[44px] group-focus-visible:scale-100 group-focus-visible:opacity-100 xl:w-[50px] xl:group-hover:translate-x-[50px]"
                   :style="{
-                    background: `linear-gradient(90deg, ${flavor.can.metal[0]} 0%, ${flavor.can.metal[1]} 44%, ${flavor.can.metal[2]} 72%, ${flavor.can.metal[0]} 100%)`,
+                    background: `linear-gradient(90deg, ${flavor.can.metal[0]} 0%, ${flavor.can.metal[1]} 38%, ${flavor.can.metal[2]} 72%, ${flavor.can.metal[0]} 100%)`,
                   }"
                 >
-                  <span class="absolute inset-x-0 top-0 h-2.5 bg-gradient-to-r from-zinc-500 via-white to-zinc-500 opacity-90" />
-                  <span class="absolute inset-x-0 bottom-0 h-2 bg-gradient-to-r from-zinc-500 via-zinc-100 to-zinc-500 opacity-85" />
+                  <!-- Dark chrome rolled top & bottom rims -->
+                  <span class="absolute inset-x-1 top-0 h-[3px] rounded-b bg-gradient-to-r from-zinc-900 via-zinc-300 to-zinc-900 opacity-90" />
+                  <span class="absolute inset-x-1 bottom-0 h-[3px] rounded-t bg-black/80" />
+                  <!-- Bold vertical side typography (e.g. PEPSI ZERO) -->
                   <span
-                    class="select-none font-display text-[12px] font-extrabold italic uppercase tracking-wider [writing-mode:vertical-rl] rotate-180"
-                    :style="{ color: flavor.can.labelColor }"
+                    class="select-none px-0.5 text-center font-display text-[11px] font-extrabold uppercase leading-[0.92] tracking-[0.04em] [writing-mode:vertical-rl] rotate-180"
+                    :style="{ color: flavor.id === 'diet' || flavor.id === 'crystal' ? '#141619' : '#E5E7EB' }"
                   >
                     {{ flavor.sideLabel }}
                   </span>
                 </div>
 
-                <!-- Primary front can with directional left cast shadow -->
+                <!-- Primary front can -->
                 <div
-                  class="relative z-10 w-[clamp(96px,8.3vw,122px)] origin-bottom transition-transform duration-500 ease-out-expo group-hover:-translate-x-3 group-hover:scale-[1.26] group-focus-visible:-translate-x-3 group-focus-visible:scale-[1.26]"
+                  class="relative z-10 w-[clamp(86px,7.5vw,110px)] origin-bottom transition-transform duration-300 ease-out will-change-transform group-hover:-translate-x-1.5 group-hover:scale-[1.2] group-focus-visible:-translate-x-1.5 group-focus-visible:scale-[1.2]"
                 >
                   <CanVisual :flavor="flavor" shadow="cast" />
                 </div>
               </div>
 
-              <h2 class="mt-3 font-display text-xs font-semibold tracking-[0.01em] text-white/90 transition-colors duration-300 group-hover:text-white xl:text-[13px]">
+              <h2 class="mt-2 font-display text-[11px] font-semibold tracking-[0.01em] text-white/90 transition-colors duration-200 group-hover:text-white">
                 {{ flavor.shortName }}
               </h2>
             </RouterLink>
@@ -180,43 +156,38 @@ onBeforeUnmount(() => {
         </Transition>
       </div>
 
-      <SiteFooter class="!px-0" />
+      <SiteFooter />
     </div>
 
-    <!-- ==================== MOBILE & TABLET LAYOUT (Image 9) ==================== -->
-    <div class="relative flex flex-1 flex-col justify-between px-5 pb-4 pt-16 sm:px-8 lg:hidden">
-      <!-- Thin right-edge scroll track matching Image 9 -->
-      <div aria-hidden="true" class="pointer-events-none fixed bottom-20 right-2.5 top-24 z-20 w-px bg-white/20">
+    <!-- ==================== MOBILE & TABLET DIRECTORY (Reference Image 5 / Mobile App) ==================== -->
+    <div class="relative flex min-h-dvh flex-col px-6 pb-8 pt-12 sm:px-10 lg:hidden">
+      <!-- Inset right-side scroll indicator matching Reference Mobile Products -->
+      <div aria-hidden="true" class="pointer-events-none fixed right-4 top-[22%] z-20 h-[34%] w-[1.5px] bg-white/20">
         <span
-          class="block h-14 w-[2px] -translate-x-[0.5px] bg-white transition-transform duration-150"
-          :style="{ transform: `translate(-0.5px, ${mobileScrollPct * 180}%)` }"
+          class="block h-[28%] w-full bg-white/85 transition-transform duration-150 ease-out"
+          :style="{ transform: `translateY(${mobileScrollPct * 255}%)` }"
         />
       </div>
 
-      <div>
-        <h1 class="font-display text-center text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-          Products
-        </h1>
+      <h1 class="text-center font-display text-[17px] font-bold tracking-[-0.01em] text-white sm:text-xl">
+        Products
+      </h1>
 
-        <div class="mt-7 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 sm:gap-x-6 sm:gap-y-10">
-          <RouterLink
-            v-for="(flavor, idx) in FLAVORS"
-            :key="flavor.id"
-            :to="`/products/${flavor.id}`"
-            class="rise flex flex-col items-center text-center outline-none"
-            :style="{ '--i': idx }"
-          >
-            <div class="w-24 sm:w-28">
-              <CanVisual :flavor="flavor" shadow="cast" />
-            </div>
-            <h2 class="mt-2.5 font-display text-xs font-semibold text-white/95 sm:text-sm">
-              {{ flavor.shortName }}
-            </h2>
-          </RouterLink>
-        </div>
+      <!-- Clean 2-column visual can grid without text clutter underneath (matching reference mobile UI) -->
+      <div class="mx-auto mt-7 grid w-full max-w-[334px] grid-cols-2 gap-x-9 gap-y-10 sm:max-w-[560px] sm:grid-cols-4 sm:gap-x-7">
+        <RouterLink
+          v-for="flavor in FLAVORS"
+          :key="flavor.id"
+          :to="`/products/${flavor.id}`"
+          class="group flex flex-col items-center outline-none"
+          :aria-label="flavor.name"
+        >
+          <div class="w-[106px] transition-transform duration-200 active:scale-95 sm:w-[110px]">
+            <CanVisual :flavor="flavor" shadow="cast" />
+          </div>
+          <span class="sr-only">{{ flavor.name }}</span>
+        </RouterLink>
       </div>
-
-      <SiteFooter class="mt-10 !px-0" />
     </div>
   </div>
 </template>

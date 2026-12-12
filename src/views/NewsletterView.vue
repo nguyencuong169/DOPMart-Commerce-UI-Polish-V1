@@ -49,30 +49,29 @@ function reset(): void {
 </script>
 
 <template>
-  <div class="mx-auto flex min-h-dvh max-w-[1440px] items-center justify-center px-6 pb-14 pt-20 sm:px-10 lg:pt-28">
-    <div class="w-full max-w-[420px]">
+  <div
+    class="flex min-h-dvh w-full items-center justify-center bg-gradient-to-bl from-[#1E75E3] via-[#0D54B5] to-[#06367A] px-7 pb-10 pt-14 sm:px-10 lg:pt-20"
+  >
+    <div class="w-full max-w-[332px] sm:max-w-[368px]">
       <Transition name="fade" mode="out-in">
         <div v-if="submitted" key="done" class="py-10 text-center text-white">
-          <CircleCheck class="mx-auto h-14 w-14 text-white" :stroke-width="1.5" />
-          <h1 class="mt-5 font-display text-2xl font-semibold">You're on the list</h1>
-          <p class="mt-2 text-xs leading-relaxed text-white/75 sm:text-sm">
+          <CircleCheck class="mx-auto h-12 w-12 text-white" :stroke-width="1.5" />
+          <h1 class="mt-4 font-display text-xl font-bold">You're on the list</h1>
+          <p class="mt-2 font-sans text-xs leading-relaxed text-white/75">
             Welcome, {{ form.firstName }}. Updates will arrive at
-            <span class="font-semibold text-white">{{ form.email }}</span>.
+            <span class="font-medium text-white">{{ form.email }}</span>.
           </p>
-          <button type="button" class="pill-outline mt-8 px-9 py-3" @click="reset">
+          <button type="button" class="pill-outline pill-sm mx-auto mt-7 flex w-[172px]" @click="reset">
             Sign Up Another
           </button>
         </div>
 
         <div v-else key="form">
-          <header class="rise text-center text-white" style="--i: 0">
-            <h1 class="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Newsletter</h1>
-            <p class="mt-2 text-xs leading-relaxed text-white/75">
-              Sign up for new flavor launches, capsule drops, and exclusive Pepsi experiences.
-            </p>
-          </header>
+          <h1 class="text-center font-display text-[18px] font-bold tracking-[-0.01em] text-white sm:text-[21px]">
+            Newsletter
+          </h1>
 
-          <form class="rise mt-7 space-y-3" style="--i: 1" novalidate @submit.prevent="submit">
+          <form class="mt-6 space-y-3" novalidate @submit.prevent="submit">
             <FloatField
               v-model="form.firstName"
               label="First Name"
@@ -107,17 +106,17 @@ function reset(): void {
               autocomplete="postal-code"
             />
 
-            <div class="pt-4">
-              <button type="submit" class="pill-outline w-full py-3.5">
+            <div class="pt-4 text-center">
+              <button type="submit" class="pill-outline mx-auto flex h-[36px] w-[172px]">
                 Sign Up Now
               </button>
             </div>
 
-            <p class="pt-2 text-center text-[10px] leading-relaxed text-white/55">
-              This concept form is protected by reCAPTCHA and the Pepsi
-              <RouterLink to="/legal/privacy" class="underline hover:text-white">Privacy Policy</RouterLink>
+            <p class="pt-4 text-center font-sans text-[9.5px] font-normal leading-[1.55] text-white/50">
+              This site is protected by reCAPTCHA and the Google<br />
+              <RouterLink to="/legal/privacy" class="text-white/65 transition-colors hover:text-white">Privacy Policy</RouterLink>
               and
-              <RouterLink to="/legal/terms" class="underline hover:text-white">Terms of Service</RouterLink>
+              <RouterLink to="/legal/terms" class="text-white/65 transition-colors hover:text-white">Terms of Service</RouterLink>
               apply.
             </p>
           </form>

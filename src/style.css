@@ -2,66 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
-/*
- * Theme engine
- * ------------
- * Registering the palette variables as <color> lets the browser interpolate
- * them, so the radial background, cards, badges and accent bars all morph
- * together when the active flavor changes — no gradient snapping.
- */
-@property --theme-bg {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #004b93;
-}
-@property --theme-bg-2 {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #005cb9;
-}
-@property --theme-primary {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #0a6bd6;
-}
-@property --theme-accent {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #e32934;
-}
-@property --theme-surface {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #4a9bea;
-}
-@property --theme-ink {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #ffffff;
-}
-@property --theme-strip {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #4c93e6;
-}
-@property --theme-cell-strip {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #ffffff24;
-}
-@property --theme-badge {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #3a86dd;
-}
-@property --theme-badge-strip {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #2f72c2;
-}
-
 @layer base {
   :root {
+    --theme-bg: #004b93;
+    --theme-bg-2: #005cb9;
+    --theme-primary: #0a6bd6;
+    --theme-accent: #e32934;
+    --theme-surface: #2e7ad4;
+    --theme-strip: #4c93e6;
+    --theme-cell-strip: rgba(255, 255, 255, 0.14);
+    --theme-badge: #3a86dd;
+    --theme-badge-strip: #2f72c2;
+    --theme-ink: #ffffff;
+
     color-scheme: dark;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -87,50 +40,45 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--theme-accent) 70%, transparent);
+    background: rgba(227, 41, 52, 0.72);
     color: #fff;
   }
 
   :focus-visible {
-    outline: 2px solid var(--theme-ink);
+    outline: 1.5px solid var(--theme-ink);
     outline-offset: 3px;
     border-radius: 9999px;
   }
 }
 
 @layer components {
+  /*
+   * 60/120fps GPU-friendly theme backdrop:
+   * Fixed studio light + vignette overlays over a single transitioning
+   * background-color avoids recalculating multi-stop radial gradients &
+   * color-mix() across the DOM tree on every animation frame.
+   */
   .theme-root {
     background-color: var(--theme-bg);
     background-image:
-      radial-gradient(90% 80% at 72% 38%, var(--theme-bg-2) 0%, transparent 62%),
-      radial-gradient(60% 60% at 0% 100%, color-mix(in srgb, var(--theme-bg) 70%, #000) 0%, transparent 70%);
-    transition:
-      --theme-bg 700ms cubic-bezier(0.16, 1, 0.3, 1),
-      --theme-bg-2 700ms cubic-bezier(0.16, 1, 0.3, 1),
-      --theme-primary 700ms cubic-bezier(0.16, 1, 0.3, 1),
-      --theme-accent 700ms cubic-bezier(0.16, 1, 0.3, 1),
-      --theme-surface 700ms cubic-bezier(0.16, 1, 0.3, 1),
-      --theme-ink 700ms cubic-bezier(0.16, 1, 0.3, 1),
-      --theme-strip 700ms cubic-bezier(0.16, 1, 0.3, 1),
-      --theme-cell-strip 700ms cubic-bezier(0.16, 1, 0.3, 1),
-      --theme-badge 700ms cubic-bezier(0.16, 1, 0.3, 1),
-      --theme-badge-strip 700ms cubic-bezier(0.16, 1, 0.3, 1),
-      background-color 500ms ease-out;
+      radial-gradient(72% 72% at 78% 22%, rgba(255, 255, 255, 0.18) 0%, transparent 64%),
+      radial-gradient(68% 68% at 6% 94%, rgba(0, 0, 0, 0.32) 0%, transparent 68%);
+    transition: background-color 480ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* Pills ---------------------------------------------------------- */
+  /* Crisp, proportional pill buttons matching reference mockups -------- */
   .pill {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-full px-7 py-2.5
-      font-display text-[11px] font-semibold uppercase tracking-[0.16em]
-      transition-[background-color,color,border-color,transform,box-shadow] duration-300 ease-out-expo
+    @apply inline-flex h-9 select-none items-center justify-center gap-2 rounded-full px-6
+      font-display text-[9.5px] font-bold uppercase tracking-[0.14em]
+      transition-[background-color,color,border-color,transform] duration-200 ease-out
       active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
   }
   .pill-sm {
-    @apply px-5 py-2 text-[10px];
+    @apply h-[34px] px-5 text-[9.5px];
   }
   .pill-outline {
-    @apply pill border border-current bg-transparent text-theme-ink
-      hover:bg-theme-ink hover:text-theme-bg;
+    @apply pill border border-white/80 bg-transparent text-theme-ink
+      hover:border-white hover:bg-theme-ink hover:text-theme-bg;
   }
   .pill-solid {
     @apply pill border border-theme-ink bg-theme-ink text-theme-bg
@@ -138,21 +86,21 @@
   }
   .pill-accent {
     @apply pill border border-theme-accent bg-theme-accent text-white
-      hover:brightness-110 hover:shadow-[0_10px_30px_-10px_var(--theme-accent)];
+      hover:brightness-110;
   }
 
   .icon-btn {
-    @apply inline-flex h-10 w-10 items-center justify-center rounded-full
-      text-theme-ink transition-[background-color,color,transform] duration-300 ease-out-expo
+    @apply inline-flex h-9 w-9 items-center justify-center rounded-full
+      text-theme-ink transition-[background-color,color,opacity,transform] duration-200 ease-out
       hover:bg-theme-ink/10 active:scale-95;
   }
 
   .eyebrow {
-    @apply font-display text-[11px] font-bold uppercase tracking-nav;
+    @apply font-display text-[10px] font-bold uppercase tracking-[0.16em];
   }
 
   .text-display {
-    @apply font-display font-semibold leading-[1.02] tracking-[-0.02em];
+    @apply font-display font-bold leading-[1.06] tracking-[-0.02em];
   }
 
   /* Squared techno face used by the concept-notes copy */
@@ -166,46 +114,114 @@
   }
 }
 
-/* Entrance choreography ------------------------------------------- */
+/* Silky GPU-composited entrance & route choreography --------------- */
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translate3d(0, 22px, 0);
+    transform: translate3d(0, 14px, 0);
   }
   to {
     opacity: 1;
-    transform: none;
+    transform: translate3d(0, 0, 0);
   }
 }
 .rise {
-  animation: rise 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 70ms + 80ms);
-}
-@keyframes can-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 40px, 0) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.can-in {
-  animation: can-in 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 60ms + 120ms);
+  animation: rise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+  will-change: transform, opacity;
 }
 
-/* Route curtain (blue gradient panel) ------------------------------ */
+/* Cross-route SPA transition (fast, non-blocking, zero blur lag) */
+.route-flow-enter-active {
+  transition:
+    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+.route-flow-leave-active {
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
+  will-change: transform, opacity;
+}
+.route-flow-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+}
+.route-flow-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+}
+
+/* Directional horizontal slide for cans / carousels */
+.slide-next-enter-active,
+.slide-prev-enter-active {
+  transition:
+    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+.slide-next-leave-active,
+.slide-prev-leave-active {
+  transition:
+    opacity 130ms ease-in,
+    transform 130ms ease-in;
+  will-change: transform, opacity;
+}
+.slide-next-enter-from {
+  opacity: 0;
+  transform: translate3d(26px, 0, 0) scale(0.97);
+}
+.slide-next-leave-to {
+  opacity: 0;
+  transform: translate3d(-18px, 0, 0) scale(0.98);
+}
+.slide-prev-enter-from {
+  opacity: 0;
+  transform: translate3d(-26px, 0, 0) scale(0.97);
+}
+.slide-prev-leave-to {
+  opacity: 0;
+  transform: translate3d(18px, 0, 0) scale(0.98);
+}
+
+/* Directional vertical slide for catalogue category pages */
+.vslide-next-enter-active,
+.vslide-prev-enter-active {
+  transition:
+    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+.vslide-next-leave-active,
+.vslide-prev-leave-active {
+  transition:
+    opacity 130ms ease-in,
+    transform 130ms ease-in;
+  will-change: transform, opacity;
+}
+.vslide-next-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+}
+.vslide-next-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -16px, 0);
+}
+.vslide-prev-enter-from {
+  opacity: 0;
+  transform: translate3d(0, -22px, 0);
+}
+.vslide-prev-leave-to {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+}
+
+/* Initial loading curtain (blue gradient wipe) --------------------- */
 .curtain {
-  transform: translate3d(0, 100%, 0);
+  transform: translate3d(0, -100%, 0);
   visibility: hidden;
   will-change: transform;
-}
-.curtain[data-phase='covering'] {
-  visibility: visible;
-  transform: translate3d(0, 0, 0);
-  transition: transform 420ms cubic-bezier(0.76, 0, 0.24, 1);
 }
 .curtain[data-phase='covered'] {
   visibility: visible;
@@ -214,24 +230,26 @@
 .curtain[data-phase='lifting'] {
   visibility: visible;
   transform: translate3d(0, -100%, 0);
-  transition: transform 560ms cubic-bezier(0.76, 0, 0.24, 1);
+  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes mark-pulse {
   0%,
   100% {
-    transform: scale(0.94);
+    transform: scale(0.95);
+    opacity: 0.9;
   }
   50% {
-    transform: scale(1.06);
+    transform: scale(1.04);
+    opacity: 1;
   }
 }
 .mark-pulse {
-  animation: mark-pulse 1.4s ease-in-out infinite;
+  animation: mark-pulse 1.1s ease-in-out infinite;
 }
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 300ms ease-out;
+  transition: opacity 220ms ease-out;
 }
 .fade-enter-from,
 .fade-leave-to {

@@ -2,7 +2,11 @@
 import { VOLUMES, type VolumeId } from '@/data/products'
 import ContainerIcon from '@/assets/brand/ContainerIcon.vue'
 
-/** Radio group of container silhouettes: 0,3 · 0,33 · 0,5 · 1 · 1,5 · 2 (litres). */
+/**
+ * Radio group of 6 container silhouettes (`0,3` .. `2` L) sized to match the
+ * exact width of the 5-card Nutrition Facts bar on desktop (~428px) and slim
+ * miniature proportions on mobile.
+ */
 const model = defineModel<VolumeId>({ required: true })
 
 const label = (id: VolumeId): string => id.replace('.', ',')
@@ -12,7 +16,7 @@ const label = (id: VolumeId): string => id.replace('.', ',')
   <div
     role="radiogroup"
     aria-label="Container size in litres"
-    class="flex items-end justify-between gap-1 sm:justify-start sm:gap-[clamp(0.75rem,3.4vw,3.4rem)]"
+    class="flex w-full max-w-[310px] items-end justify-between lg:max-w-[428px]"
   >
     <button
       v-for="v in VOLUMES"
@@ -21,16 +25,19 @@ const label = (id: VolumeId): string => id.replace('.', ',')
       role="radio"
       :aria-checked="model === v.id"
       :aria-label="`${label(v.id)} litres`"
-      class="group flex w-[clamp(2.4rem,3.6vw,3.8rem)] flex-col items-center gap-[clamp(0.35rem,0.9dvh,0.6rem)] rounded-md py-1 text-white outline-none transition-[opacity,transform] duration-300 ease-out-expo"
+      class="group flex w-9 flex-col items-center gap-1.5 rounded py-0.5 text-white outline-none transition-opacity duration-200"
       :class="model === v.id ? 'opacity-100' : 'opacity-40 hover:opacity-80'"
       @click="model = v.id"
     >
       <ContainerIcon
         :kind="v.container"
         :liters="v.liters"
-        class="h-[clamp(3rem,8dvh,4.75rem)] w-full transition-transform duration-300 ease-out-expo group-hover:-translate-y-0.5"
+        class="h-[33px] w-full transition-transform duration-200 ease-out group-hover:-translate-y-0.5 lg:h-[38px]"
       />
-      <span class="tabular text-[clamp(0.65rem,0.8vw,0.8rem)]" :class="model === v.id ? 'font-bold' : 'font-medium'">
+      <span
+        class="tabular text-[9px] tracking-[0.02em] lg:text-[10px]"
+        :class="model === v.id ? 'font-bold text-white' : 'font-normal text-white/80'"
+      >
         {{ label(v.id) }}
       </span>
     </button>

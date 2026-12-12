@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
-const year = new Date().getFullYear()
 const LINKS = [
   { label: 'TOU', to: '/legal/terms' },
   { label: 'Privacy', to: '/legal/privacy' },
@@ -11,11 +10,11 @@ const LINKS = [
 </script>
 
 <template>
-  <footer class="relative z-10 flex flex-col items-center justify-between gap-3 px-[clamp(1.5rem,10vw,10rem)] py-6 text-[11px] text-theme-ink/70 sm:flex-row">
-    <p>© {{ year }} Pepsi, Inc. All Rights Reserved.</p>
+  <footer class="relative z-10 flex flex-col items-center justify-between gap-2 px-[5.5%] py-4 text-[10px] text-theme-ink/45 sm:flex-row">
+    <p>2020 © Pepsi, Inc. All Rights Reserved.</p>
     <ul class="flex items-center gap-6">
       <li v-for="l in LINKS" :key="l.to">
-        <RouterLink :to="l.to" class="font-medium transition-colors hover:text-theme-ink">{{ l.label }}</RouterLink>
+        <RouterLink :to="l.to" class="transition-colors hover:text-theme-ink/90">{{ l.label }}</RouterLink>
       </li>
     </ul>
   </footer>

@@ -22,12 +22,12 @@ function selectIdx(idx: number): void {
 </script>
 
 <template>
-  <div class="mx-auto flex min-h-dvh max-w-[1220px] flex-col justify-center px-0 pb-12 pt-14 sm:px-8 sm:pt-20 lg:px-16 lg:pb-16 lg:pt-28">
-    <!-- Desktop / Tablet header + quick item tabs -->
-    <header class="mb-6 hidden items-end justify-between gap-4 px-5 sm:flex sm:px-0">
+  <div class="mx-auto flex min-h-dvh max-w-[1160px] flex-col justify-center px-0 sm:px-8 sm:pb-12 sm:pt-20 lg:px-14 lg:pb-14 lg:pt-24">
+    <!-- Desktop / Tablet header + quick item tabs (hidden on mobile so mobile matches full-bleed Reference Image 3) -->
+    <header class="mb-5 hidden items-end justify-between gap-4 sm:flex">
       <div>
-        <p class="eyebrow text-white/50">Pepsi Shop · Capsule</p>
-        <h1 class="mt-1.5 font-display text-3xl font-semibold tracking-tight text-white lg:text-4xl">
+        <p class="eyebrow text-white/45">Pepsi Shop · Capsule</p>
+        <h1 class="mt-1 font-display text-2xl font-bold tracking-tight text-white lg:text-3xl">
           Brand Merchandise
         </h1>
       </div>
@@ -39,10 +39,10 @@ function selectIdx(idx: number): void {
           type="button"
           role="tab"
           :aria-selected="idx === activeIdx"
-          class="px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.14em] transition"
+          class="px-3.5 py-2 font-display text-[10px] font-semibold uppercase tracking-[0.14em] transition"
           :class="
             idx === activeIdx
-              ? 'bg-[#136CE0] text-white'
+              ? 'bg-[#1659B4] text-white'
               : 'bg-white/[0.06] text-white/60 hover:bg-white/[0.12] hover:text-white'
           "
           @click="selectIdx(idx)"
@@ -54,20 +54,18 @@ function selectIdx(idx: number): void {
 
     <h1 class="sr-only sm:hidden">Pepsi Shop</h1>
 
-    <div class="rise" style="--i: 1">
-      <MerchCard
-        :item="activeItem"
-        :direction="direction"
-        @prev="stepItem(-1)"
-        @next="stepItem(1)"
-      />
-    </div>
+    <MerchCard
+      :item="activeItem"
+      :direction="direction"
+      @prev="stepItem(-1)"
+      @next="stepItem(1)"
+    />
 
-    <div class="mt-6 flex items-center justify-between px-5 text-xs text-white/55 sm:px-0">
-      <span class="tabular font-display text-[11px] font-semibold uppercase tracking-[0.18em]">
+    <div class="mt-5 hidden items-center justify-between text-xs text-white/50 sm:flex">
+      <span class="tabular font-display text-[10px] font-semibold uppercase tracking-[0.16em]">
         0{{ activeIdx + 1 }} / 0{{ MERCH.length }} · {{ activeItem.name }}
       </span>
-      <RouterLink to="/products" class="font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75 hover:text-white">
+      <RouterLink to="/products" class="font-display text-[10px] font-semibold uppercase tracking-[0.15em] text-white/75 hover:text-white">
         Explore Drinks →
       </RouterLink>
     </div>
