@@ -2595,3 +2595,27 @@
   }
 }
 
+
+/* Combos share the catalog, with dedicated spacing and no outer card chrome. */
+#catalog-view .catalog-combo-showroom .catalog213-results > .product-grid,
+#storefront-view.commerce-home .product-grid.commerce-combo-grid,
+#deals-view #deals-combos-grid.product-grid {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(32px,4vw,64px);
+}
+:is(#catalog-view .catalog-combo-showroom,#storefront-view .commerce-combo-grid,#deals-combos-grid) .commerce-product-card.commerce-combo-card,
+:is(#catalog-view .catalog-combo-showroom,#storefront-view .commerce-combo-grid,#deals-combos-grid) .commerce-product-card.commerce-combo-card :is(.commerce-card-visual,.product-media) {
+  background:transparent;
+  border-color:transparent;
+  box-shadow:none;
+}
+@media(max-width:1023px){
+  #catalog-view .catalog-combo-showroom .catalog213-results > .product-grid,
+  #storefront-view.commerce-home .product-grid.commerce-combo-grid,
+  #deals-view #deals-combos-grid.product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px; }
+}
+@media(max-width:767px){
+  #catalog-view .catalog-combo-showroom .catalog213-results > .product-grid,
+  #storefront-view.commerce-home .product-grid.commerce-combo-grid,
+  #deals-view #deals-combos-grid.product-grid { grid-template-columns:minmax(0,1fr); gap:24px; }
+}

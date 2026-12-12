@@ -1792,3 +1792,23 @@
 }
 
 
+
+/* One catalog surface: category selection is always reachable at the lower right. */
+#catalog-view .catalog-layout { grid-template-columns:minmax(0,1fr); }
+#catalog-view .catalog-corner-select {
+  position:fixed;
+  right:var(--commerce-page-gutter);
+  bottom:calc(12px + var(--commerce-nav-measured,0px));
+  z-index:calc(var(--z-sticky) - 1);
+  width:min(220px,calc(100vw - 32px));
+  background:var(--commerce-paper);
+  border-radius:var(--commerce-control-radius);
+  box-shadow:var(--commerce-panel-shadow);
+}
+#catalog-view .catalog-corner-select .dop-select-trigger { min-height:44px; }
+#catalog-view .catalog-corner-select .dop-select-list { top:auto; bottom:calc(100% + 6px); left:auto; right:0; max-height:min(260px,45dvh); }
+#catalog-view { padding-bottom:100px; }
+@media(min-width:768px){
+  #catalog-view .catalog-extra-filters .catalog-mobile-quick { display:block; }
+  #catalog-view .catalog-toolbar-surface .catalog-extra-filters { flex-wrap:wrap; }
+}
