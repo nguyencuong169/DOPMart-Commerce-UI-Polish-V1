@@ -2883,14 +2883,18 @@
 
 .commerce224-cross-sell {
   margin: var(--commerce-section-gap) 0 0;
-  padding: clamp(16px,2.2vw,24px);
+  padding: clamp(16px, 2.2vw, 24px);
   min-width: 0;
+  background: var(--commerce-paper);
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-panel-radius);
+  box-shadow: var(--commerce-panel-shadow);
 }
 
 .commerce224-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  align-items: center;
   gap: 12px 24px;
   flex-wrap: wrap;
   margin-bottom: 16px;
@@ -3623,13 +3627,16 @@
     padding: 2px 0 8px;
     margin-bottom: 4px;
   }
-  .purchase-page .purchase-page-header .purchase-steps,
+  .purchase-page .purchase-page-header:not(.purchase-page-header--stepped) .purchase-steps,
   .purchase-page .purchase-page-header .purchase-kicker,
   .purchase-page .purchase-page-header .commerce218-heading-copy p,
   .purchase-page .purchase-header .purchase-kicker,
-  .purchase-page .purchase-header .purchase-steps,
-  #cart-view .purchase-page-header .commerce218-heading-actions {
+  .purchase-page .purchase-header:not(.purchase-page-header--stepped) .purchase-steps,
+  #cart-view .purchase-page-header:not(.purchase-page-header--stepped) .commerce218-heading-actions {
     display: none;
+  }
+  .purchase-page .purchase-page-header--stepped .purchase-steps {
+    display: flex !important;
   }
   .purchase-page .purchase-page-header .purchase-heading {
     padding-top: 0;

@@ -1280,10 +1280,10 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 }
 
 .storefront-layout[data-header-mode="standard"] .commerce-header .commerce-cart-link {
-  background: var(--commerce-action-soft);
-  border: 1px solid color-mix(in srgb, var(--commerce-action) 26%, var(--commerce-line));
-  color: var(--commerce-action);
-  font-weight: 700;
+  background: var(--commerce-paper);
+  border: 1px solid var(--commerce-line);
+  color: var(--commerce-ink);
+  font-weight: 650;
 }
 
 .storefront-layout[data-header-mode="standard"] .commerce-header .commerce-cart-link:hover {

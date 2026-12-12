@@ -1040,6 +1040,48 @@ h6 {
   border-bottom: 1px solid var(--commerce-line);
 }
 
+.purchase-page .purchase-panel.purchase-page-header.purchase-page-header--stepped {
+  padding: 12px 20px;
+  gap: 0;
+  display: block;
+  margin-bottom: var(--commerce-section-gap);
+}
+
+.purchase-stepped-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+}
+
+.purchase-page .purchase-page-header--stepped .purchase-steps {
+  width: auto;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.purchase-stepped-action {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.purchase-stepped-action .purchase-text-link {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--commerce-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 150ms ease;
+  min-height: 38px;
+}
+
+.purchase-stepped-action .purchase-text-link:hover {
+  color: var(--commerce-action);
+}
+
 .purchase-page .purchase-page-header .purchase-heading.commerce218-page-heading {
   margin: 0;
   padding: 0;
@@ -1071,6 +1113,33 @@ h6 {
     gap: 6px;
     margin-bottom: 8px;
     box-shadow: none;
+  }
+  .purchase-page .purchase-panel.purchase-page-header.purchase-page-header--stepped {
+    padding: 2px 0 8px;
+  }
+  .purchase-page .purchase-page-header--stepped .purchase-stepped-bar {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+  }
+  .purchase-page .purchase-page-header--stepped .purchase-steps {
+    width: 100%;
+    justify-content: center;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .purchase-page .purchase-page-header--stepped .purchase-stepped-action {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .purchase-page .purchase-page-header--stepped .purchase-stepped-action .purchase-text-link {
+    font-size: 12px;
+    white-space: nowrap;
+    padding: 2px 0;
+    min-height: 32px;
   }
   .purchase-page .purchase-page-header .purchase-steps {
     padding-bottom: 6px;

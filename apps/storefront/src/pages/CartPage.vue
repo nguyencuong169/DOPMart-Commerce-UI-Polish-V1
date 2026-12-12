@@ -40,6 +40,8 @@ import { useCartTotals } from "../composables/useCartTotals";
 import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 import DopSelect from "../components/common/DopSelect.vue";
+import ProductCard from "../components/ProductCard.vue";
+import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
 
 const router = useRouter();
 const groupDuration = ref(30);
@@ -118,49 +120,6 @@ const cartSuggestions = computed(() =>
     },
   ),
 );
-const chosen = ref<string[]>([]);
-const chosenProducts = computed(() =>
-  cartSuggestions.value.filter((p) => chosen.value.includes(p.id)),
-);
-const extraTotal = computed(() =>
-  chosenProducts.value.reduce((sum, p) => sum + p.price, 0),
-);
-function toggleSuggestion(id: string) {
-  chosen.value = chosen.value.includes(id)
-    ? chosen.value.filter((x) => x !== id)
-    : [...chosen.value, id];
-}
-const suggestionNotice = ref("");
-async function addSuggestions() {
-  if (busy.value || !chosenProducts.value.length) return;
-  const items = [...chosenProducts.value];
-  pending.value = true;
-  suggestionNotice.value = "";
-  let count = 0;
-  try {
-    for (const p of items) {
-      const current = products.find((x) => x.id === p.id);
-      if (
-        !current ||
-        commerce.cart.some((i) => i.id === p.id) ||
-        stockLimit(current) < 1 ||
-        current.price !== p.price
-      )
-        continue;
-      if (await actions.addToCart(p.id, 1)) count++;
-    }
-  } catch {
-    suggestionNotice.value = `Đã thêm ${count}/${items.length} món. Kiểm tra giỏ hàng và thử lại các món còn lại.`;
-    return;
-  } finally {
-    pending.value = false;
-    chosen.value = [];
-  }
-  suggestionNotice.value =
-    count === items.length
-      ? `Đã thêm ${count} món vào giỏ hàng.`
-      : `Đã thêm ${count}/${items.length} món. Một số món đã thay đổi giá hoặc không còn khả dụng.`;
-}
 void loadProducts();
 const savings = computed(() =>
   selected.value.reduce(
@@ -277,6 +236,38 @@ async function removeSelected() {
       </EmptyState>
       <div v-else class="purchase-layout">
         <div class="purchase-column">
+          <section id="cart-group-order" class="purchase-panel cart25-team">
+            <div class="cart25-team-icon">
+              <UsersRound :size="24" aria-hidden="true" />
+            </div>
+            <div class="cart25-team-content">
+              <div class="cart25-team-info">
+                <h2>Gom đơn cùng đồng nghiệp</h2>
+                <p>Tạo nhóm riêng để cùng chọn món, giao chung 1 đơn tận văn phòng.</p>
+              </div>
+              <div class="cart25-team-controls">
+                <div class="cart25-team-duration">
+                  <DopSelect
+                    :model-value="groupDuration"
+                    :options="groupDurationOptions"
+                    label="Thời gian mở nhóm"
+                    :show-label="false"
+                    size="lg"
+                    :disabled="groupBusy"
+                    @change="groupDuration = Number($event)"
+                  />
+                </div>
+                <button
+                  type="button"
+                  class="purchase-btn purchase-btn-primary cart-group-cta"
+                  :disabled="groupBusy"
+                  @click="createGroupOrder"
+                >
+                  <UsersRound :size="18" aria-hidden="true"/> {{ groupBusy ? "Đang tạo nhóm…" : "Đặt nhóm" }} <ArrowRight :size="17" aria-hidden="true"/>
+                </button>
+              </div>
+            </div>
+          </section>
           <section
             v-if="enriched.length"
             class="purchase-panel cart25-items"
@@ -444,36 +435,6 @@ async function removeSelected() {
               </button>
             </div>
           </section>
-          <section id="cart-group-order" class="purchase-panel cart25-team">
-            <div class="cart25-team-icon">
-              <UsersRound :size="27" aria-hidden="true" />
-            </div>
-            <div>
-              <h2>Gom đơn cùng đồng nghiệp</h2>
-              <p>Tạo nhóm riêng để cùng chọn món. Các sản phẩm khả dụng trong giỏ được sao chép làm phần chọn ban đầu; giỏ cá nhân vẫn được giữ nguyên. Chủ nhóm chốt và thanh toán toàn bộ đơn.</p>
-            </div>
-            <div class="cart25-team-controls">
-              <div class="cart25-team-duration">
-                <DopSelect
-                  :model-value="groupDuration"
-                  :options="groupDurationOptions"
-                  label="Thời gian mở nhóm"
-                  :show-label="false"
-                  size="lg"
-                  :disabled="groupBusy"
-                  @change="groupDuration = Number($event)"
-                />
-              </div>
-              <button
-                type="button"
-                class="purchase-btn purchase-btn-primary cart-group-cta"
-                :disabled="groupBusy"
-                @click="createGroupOrder"
-              >
-                <UsersRound :size="18" aria-hidden="true"/> {{ groupBusy ? "Đang tạo nhóm…" : "Đặt nhóm" }} <ArrowRight :size="17" aria-hidden="true"/>
-              </button>
-            </div>
-          </section>
         </div>
         <aside
           class="purchase-panel purchase-summary"
@@ -624,7 +585,7 @@ async function removeSelected() {
         </aside>
       </div>
       <section
-        v-if="enriched.length"
+        v-if="enriched.length && cartSuggestions.length"
         class="purchase-panel commerce224-cross-sell"
         aria-label="Chọn món mua kèm"
       >
@@ -638,71 +599,25 @@ async function removeSelected() {
               :model-value="budget"
               :options="budgetOptions"
               label="Ngân sách mỗi món"
-              :show-label="true"
+              :show-label="false"
               :active="budget > 0"
               :disabled="busy"
-              @change="budget = Number($event); chosen = [];"
+              @change="budget = Number($event)"
             />
           </div>
         </header>
-        <div v-if="cartSuggestions.length" class="commerce224-grid">
-          <article
-            v-for="p in cartSuggestions"
-            :key="p.id"
-            class="commerce224-item"
-            :data-selected="chosen.includes(p.id)"
-          >
-            <RouterLink
-              :to="{ name: 'pdp', query: { id: p.id } }"
-              class="commerce224-photo"
-              :aria-label="'Xem ' + p.name"
-              ><CatalogProductArtwork :product="p"
-            /></RouterLink>
-            <div class="commerce224-copy">
-              <RouterLink
-                :to="{ name: 'pdp', query: { id: p.id } }"
-                class="commerce224-name"
-                >{{ p.name }}</RouterLink
-              >
-              <PriceDisplay :price="p.price" :old-price="p.oldPrice" />
-            </div>
-            <button
-              type="button"
-              class="commerce224-select"
-              :aria-pressed="chosen.includes(p.id)"
-              :aria-label="'Chọn ' + p.name"
-              :disabled="busy"
-              @click="toggleSuggestion(p.id)"
-            >
-              <Check
-                v-if="chosen.includes(p.id)"
-                :size="19"
-                aria-hidden="true"
-              /><Plus v-else :size="19" aria-hidden="true" />
-            </button>
-          </article>
-        </div>
-        <p v-else class="commerce224-empty">
-          Chưa có món phù hợp với ngân sách này.
-        </p>
-        <div class="commerce224-selection">
-          <div aria-live="polite">
-            <span>Đã chọn {{ chosenProducts.length }} món</span
-            ><strong>{{ formatMoney(extraTotal) }}</strong>
-          </div>
-          <button
-            type="button"
-            class="purchase-btn purchase-btn-primary"
-            :disabled="busy || !chosenProducts.length"
-            @click="addSuggestions"
-          >
-            {{ pending ? "Đang cập nhật…" : "Thêm món đã chọn" }}
-            <ArrowRight :size="17" aria-hidden="true" />
-          </button>
-        </div>
-        <p v-if="suggestionNotice" class="commerce224-feedback" role="status">
-          {{ suggestionNotice }}
-        </p>
+        <HorizontalCarousel
+          label="Món gợi ý mua kèm"
+          track-class="cart-cross-sell-carousel"
+          item-variant="product"
+        >
+          <ProductCard
+            v-for="item in cartSuggestions"
+            :key="item.id"
+            :product="item"
+            @wish="actions.toggleWish"
+          />
+        </HorizontalCarousel>
       </section>
       <DiscoveryShelf
         v-if="enriched.length && comboOffers.length"
@@ -727,12 +642,134 @@ async function removeSelected() {
 </template>
 
 <style scoped>
-.cart25-team-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cart25-team-duration{flex:0 0 auto;min-width:116px}
-.cart25-team-duration :deep(.dop-select-trigger){min-height:44px;height:44px}
-.cart25-team{background:var(--commerce-paper);color:var(--commerce-ink);border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);padding:20px;gap:16px}
-.cart25-team h2{color:var(--commerce-ink);font-weight:800}.cart25-team p{color:var(--commerce-muted);line-height:1.55}.cart25-team-icon{color:var(--commerce-action);background:var(--commerce-action-soft);border-radius:var(--commerce-control-radius)}
-.cart25-team-controls .cart-group-cta{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;height:44px;padding:0 20px;border:1px solid var(--commerce-action);border-radius:var(--commerce-control-radius);background:var(--commerce-action);color:var(--commerce-paper);font-weight:800;white-space:nowrap}
-.cart25-team-controls .cart-group-cta:hover:not(:disabled){background:var(--commerce-action-hover);color:var(--commerce-paper)}
-@media(max-width:767px){.cart25-team{padding:16px}.cart25-team-controls{display:grid;grid-template-columns:112px minmax(0,1fr);width:100%;gap:10px}.cart25-team-duration{min-width:0;width:100%}.cart25-team-duration :deep(.dop-select-trigger){min-height:44px;height:44px;border-radius:9999px;padding:0 14px;font-size:13px}.cart25-team-controls .cart-group-cta{width:100%;min-height:44px;height:44px;border-radius:9999px;padding:0 16px}}
+.cart25-team {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-panel-radius);
+  padding: 16px 20px;
+  margin-bottom: 14px;
+  box-shadow: var(--commerce-panel-shadow);
+}
+.cart25-team-icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--commerce-action);
+  background: var(--commerce-action-soft);
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+.cart25-team-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.cart25-team-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.cart25-team-info h2 {
+  font-size: 15.5px;
+  font-weight: 750;
+  color: var(--commerce-ink);
+  margin: 0;
+  line-height: 1.3;
+}
+.cart25-team-info p {
+  font-size: 12.5px;
+  color: var(--commerce-muted);
+  margin: 3px 0 0;
+  line-height: 1.45;
+}
+.cart25-team-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.cart25-team-duration {
+  min-width: 116px;
+}
+.cart25-team-duration :deep(.dop-select-trigger) {
+  min-height: 40px;
+  height: 40px;
+}
+.cart25-team-controls .cart-group-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--commerce-action);
+  border-radius: var(--commerce-control-radius);
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
+  font-weight: 700;
+  font-size: 13.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.cart25-team-controls .cart-group-cta:hover:not(:disabled) {
+  background: var(--commerce-action-hover);
+  border-color: var(--commerce-action-hover);
+}
+@media (max-width: 767px) {
+  .cart25-team {
+    padding: 12px 14px;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .cart25-team-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+  .cart25-team-content {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .cart25-team-info h2 {
+    font-size: 14.5px;
+  }
+  .cart25-team-info p {
+    font-size: 12px;
+  }
+  .cart25-team-controls {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    width: 100%;
+    gap: 8px;
+  }
+  .cart25-team-duration {
+    min-width: 0;
+    width: 100%;
+  }
+  .cart25-team-duration :deep(.dop-select-trigger) {
+    min-height: 40px;
+    height: 40px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+  .cart25-team-controls .cart-group-cta {
+    width: 100%;
+    min-height: 40px;
+    height: 40px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}
 </style>
