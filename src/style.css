@@ -157,7 +157,8 @@
 
   /* Squared techno face used by the concept-notes copy */
   .techno {
-    @apply font-techno font-bold uppercase italic tracking-[0.04em];
+    font-family: 'Orbitron', 'Montserrat', system-ui, sans-serif;
+    @apply font-bold uppercase italic tracking-[0.04em];
   }
 
   .tabular {
