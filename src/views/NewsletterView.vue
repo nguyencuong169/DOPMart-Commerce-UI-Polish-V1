@@ -52,14 +52,13 @@ function reset(): void {
   <div
     class="flex min-h-dvh w-full items-center justify-center bg-gradient-to-bl from-[#1E75E3] via-[#0D54B5] to-[#06367A] px-7 pb-10 pt-14 sm:px-10 lg:pt-20"
   >
-    <div class="w-full max-w-[332px] sm:max-w-[368px]">
+    <div class="w-full max-w-[332px] sm:max-w-[408px]">
       <Transition name="fade" mode="out-in">
-        <div v-if="submitted" key="done" class="py-10 text-center text-white">
+        <div v-if="submitted" key="done" role="status" class="py-10 text-center text-white">
           <CircleCheck class="mx-auto h-12 w-12 text-white" :stroke-width="1.5" />
-          <h1 class="mt-4 font-display text-xl font-bold">You're on the list</h1>
+          <h1 class="mt-4 font-display text-xl font-bold">Demo complete</h1>
           <p class="mt-2 font-sans text-xs leading-relaxed text-white/75">
-            Welcome, {{ form.firstName }}. Updates will arrive at
-            <span class="font-medium text-white">{{ form.email }}</span>.
+            Thanks, {{ form.firstName }}. Your entries passed the demo form checks. No subscription was created.
           </p>
           <button type="button" class="pill-outline pill-sm mx-auto mt-7 flex w-[172px]" @click="reset">
             Sign Up Another
@@ -71,7 +70,8 @@ function reset(): void {
             Newsletter
           </h1>
 
-          <form class="mt-6 space-y-3" novalidate @submit.prevent="submit">
+          <p class="mt-3 text-center text-sm text-white/90">Demo form. No subscription is created.</p>
+          <form class="mt-5 space-y-3" novalidate @submit.prevent="submit">
             <FloatField
               v-model="form.firstName"
               label="First Name"
@@ -107,17 +107,15 @@ function reset(): void {
             />
 
             <div class="pt-4 text-center">
-              <button type="submit" class="pill-outline mx-auto flex h-[36px] w-[172px]">
-                Sign Up Now
+              <button type="submit" class="pill-outline mx-auto flex !h-11 w-[172px] !text-xs">
+                Try Sign Up
               </button>
             </div>
 
-            <p class="pt-4 text-center font-sans text-[9.5px] font-normal leading-[1.55] text-white/50">
-              This site is protected by reCAPTCHA and the Google<br />
-              <RouterLink to="/legal/privacy" class="text-white/65 transition-colors hover:text-white">Privacy Policy</RouterLink>
+            <p class="pt-4 text-center font-sans text-xs font-normal leading-relaxed text-white/85">
+              <RouterLink to="/legal/privacy" class="underline underline-offset-2 transition-colors hover:text-white">Privacy Policy</RouterLink>
               and
-              <RouterLink to="/legal/terms" class="text-white/65 transition-colors hover:text-white">Terms of Service</RouterLink>
-              apply.
+              <RouterLink to="/legal/terms" class="underline underline-offset-2 transition-colors hover:text-white">Terms of Use</RouterLink>
             </p>
           </form>
         </div>

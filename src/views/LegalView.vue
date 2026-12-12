@@ -7,7 +7,8 @@ const route = useRoute()
 const SECTIONS = {
   terms: {
     title: 'Terms of Use',
-    eyebrow: 'Concept Notice · TOU',
+    tabLabel: 'Terms',
+    eyebrow: 'Concept Notice · Terms',
     paragraphs: [
       'This web application is a non-commercial UI/UX design & frontend engineering concept demonstrating a cohesive Pepsi digital rebranding system.',
       'All product names, trademarks, flavor descriptions, and brand marks remain the property of their respective owners. Prices, nutrition figures, and checkout flows are simulated for interactive demonstration only — no real orders or payments are processed.',
@@ -15,6 +16,7 @@ const SECTIONS = {
   },
   privacy: {
     title: 'Privacy Policy',
+    tabLabel: 'Privacy',
     eyebrow: 'Concept Notice · Privacy',
     paragraphs: [
       'This interactive prototype runs locally in your browser. Cart items are persisted only in your browser localStorage under the key pepsi-concept:cart:v1 so you can test the shopping flow across refreshes.',
@@ -23,6 +25,7 @@ const SECTIONS = {
   },
   community: {
     title: 'Community Guidelines',
+    tabLabel: 'Community',
     eyebrow: 'Concept Notice · Community',
     paragraphs: [
       'Designed around accessibility, responsive craft, and reduced-motion support so every fan can explore flavors, nutrition facts, and capsule drops comfortably across desktop and mobile devices.',
@@ -42,28 +45,28 @@ const current = computed(() => SECTIONS[currentKey.value])
 </script>
 
 <template>
-  <div class="mx-auto flex min-h-dvh max-w-[1440px] items-center px-6 pb-16 pt-20 sm:px-10 lg:px-[11.5%] lg:pt-28">
+  <div class="mx-auto flex min-h-dvh max-w-[1440px] justify-center px-5 pb-16 pt-24 sm:px-10 lg:pt-32">
     <div class="w-full max-w-2xl">
-      <nav aria-label="Legal sections" class="rise flex flex-wrap gap-2" style="--i: 0">
+      <nav aria-label="Legal sections" class="rise grid grid-cols-3 gap-1.5 sm:gap-2" style="--i: 0">
         <RouterLink
           v-for="(item, key) in SECTIONS"
           :key="key"
           :to="`/legal/${key}`"
-          class="px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.16em] transition"
+          class="grid min-h-11 place-items-center px-1 py-2 text-center font-display text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:text-sm"
           :class="
             key === currentKey
               ? 'bg-white text-[#004B93]'
-              : 'bg-white/[0.1] text-white/70 hover:bg-white/[0.18] hover:text-white'
+              : 'bg-white/[0.1] text-white/90 hover:bg-white/[0.18] hover:text-white'
           "
         >
-          {{ item.title }}
+          {{ item.tabLabel }}
         </RouterLink>
       </nav>
 
-      <article class="rise mt-8 bg-white/[0.08] p-8 text-white sm:p-10" style="--i: 1">
+      <article class="rise mt-8 bg-white/[0.08] p-5 text-white sm:p-10" style="--i: 1">
         <p class="eyebrow text-white/55">{{ current.eyebrow }}</p>
         <h1 class="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{{ current.title }}</h1>
-        <div class="mt-5 space-y-4 text-xs leading-relaxed text-white/80 sm:text-sm">
+        <div class="mt-5 max-w-[62ch] space-y-4 text-sm leading-relaxed text-white/90 sm:text-base">
           <p v-for="(p, idx) in current.paragraphs" :key="idx">{{ p }}</p>
         </div>
         <div class="mt-8">

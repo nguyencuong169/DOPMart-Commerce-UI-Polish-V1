@@ -75,10 +75,10 @@ const filteredFlavors = computed(() => {
       <!-- Hero stage (cleanly crops oversized painted-shoulder can across the red/white mark) -->
       <section
         aria-labelledby="home-hero-title"
-        class="relative flex min-h-[346px] items-center overflow-hidden px-6 pb-8 pt-14 sm:min-h-[400px] sm:px-10 lg:min-h-[68dvh] lg:flex-1 lg:pb-10 lg:pl-[14.5%] lg:pr-[10%] lg:pt-20"
+        class="home-campaign relative flex min-h-[346px] items-center overflow-hidden px-6 pb-8 pt-14 sm:min-h-[400px] sm:px-10 lg:min-h-[68dvh] lg:flex-1 lg:pb-10 lg:pl-[14.5%] lg:pr-[10%] lg:pt-20"
       >
         <!-- Left copy column -->
-        <div class="relative z-10 max-w-[215px] sm:max-w-sm lg:max-w-[395px]">
+        <div class="home-campaign-copy relative z-10 max-w-[215px] sm:max-w-sm lg:max-w-[395px]">
           <h1
             id="home-hero-title"
             class="font-display text-[1.75rem] font-bold leading-[1.12] tracking-[-0.02em] text-white sm:text-4xl lg:text-[clamp(2.65rem,3.8vw,3.6rem)] lg:leading-[1.08]"
@@ -89,12 +89,10 @@ const filteredFlavors = computed(() => {
           </h1>
 
           <!-- Mobile concise 3-line subcopy; Desktop full 3-line subcopy matching respective references -->
-          <p class="mt-3 text-[10.5px] leading-[1.55] text-white/75 sm:hidden">
-            All Your Favorite Flavors.<br />
-            The gang's all here. Check out<br />
-            ingredients for all products.
+          <p class="mt-3 text-[12px] leading-[1.55] text-white/75 sm:hidden">
+            Explore every Pepsi flavor and compare ingredients.
           </p>
-          <p class="mt-3.5 hidden max-w-[42ch] text-[11px] leading-[1.6] text-white/75 sm:block">
+          <p class="mt-3.5 hidden max-w-[42ch] text-sm leading-[1.6] text-white/75 sm:block">
             All Your Favorite Flavors. The gang's all here. Compare flavors, get nutritional facts and check out
             ingredients for all our Pepsi products.
           </p>
@@ -106,7 +104,7 @@ const filteredFlavors = computed(() => {
 
         <!-- Monumental painted-shoulder hero can: cropped across the red/white disc by the bento strip -->
         <div
-          class="pointer-events-none absolute -right-[92px] top-[15%] w-[248px] sm:-right-12 sm:w-80 lg:pointer-events-auto lg:left-[58.5%] lg:right-auto lg:top-[12%] lg:w-[clamp(420px,41.5vw,590px)] lg:-translate-x-1/2"
+          class="home-campaign-art pointer-events-none absolute -right-[92px] top-[15%] w-[248px] sm:-right-12 sm:w-80 lg:pointer-events-auto lg:left-[58.5%] lg:right-auto lg:top-[12%] lg:w-[clamp(420px,41.5vw,590px)] lg:-translate-x-1/2"
         >
           <Transition :name="direction === 1 ? 'slide-next' : 'slide-prev'" mode="out-in">
             <RouterLink
@@ -340,3 +338,15 @@ const filteredFlavors = computed(() => {
     <PromoModal :open="reelOpen" @close="reelOpen = false" />
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 479px) {
+  .home-campaign-copy { max-width: min(59%, 230px); }
+  .home-campaign-art { width: clamp(190px, 64vw, 295px); right: -22%; top: 19%; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .home-campaign { min-height: clamp(410px, 49dvh, 550px); }
+  .home-campaign-copy { max-width: 48%; }
+  .home-campaign-art { width: clamp(340px, 49vw, 500px); right: -5%; top: 12%; }
+}
+</style>

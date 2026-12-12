@@ -46,7 +46,7 @@ function addToCart(): void {
   <article class="flex min-h-dvh flex-col overflow-hidden sm:min-h-0 sm:shadow-[0_32px_80px_-24px_rgba(0,0,0,0.75)] lg:grid lg:grid-cols-[1fr_1.05fr]">
     <!-- Top (mobile) / Left (desktop): studio stage + flush bottom-right black price tag -->
     <div
-      class="relative flex min-h-[340px] flex-1 items-center justify-center overflow-hidden px-8 pb-8 pt-12 transition-colors duration-300 sm:min-h-[360px] lg:min-h-[470px]"
+      class="merch-stage relative flex min-h-[280px] flex-1 items-center justify-center overflow-hidden px-8 pb-8 pt-12 transition-colors duration-300 sm:min-h-[360px] lg:min-h-[470px]"
       :class="
         item.id === 'skateboard'
           ? 'bg-gradient-to-b from-[#69707A] via-[#545A63] to-[#3F444C]'
@@ -56,7 +56,8 @@ function addToCart(): void {
       <Transition :name="(direction ?? 1) === 1 ? 'slide-next' : 'slide-prev'" mode="out-in">
         <div
           :key="item.id"
-          :class="item.id === 'skateboard' ? 'w-24 sm:w-28 lg:w-32' : 'w-56 sm:w-60 lg:w-64'"
+          class="merch-art relative z-10"
+          :class="item.id === 'skateboard' ? 'w-24 sm:w-28 lg:w-32' : 'w-[min(64vw,260px)] sm:w-64 lg:w-72'"
         >
           <SkateboardArt v-if="item.id === 'skateboard'" :wide="selectedOption.startsWith('8.25')" />
           <TShirtArt v-else />
@@ -65,7 +66,7 @@ function addToCart(): void {
 
       <!-- Black price rectangle flush to bottom-right of studio stage -->
       <div
-        class="tabular absolute bottom-0 right-0 grid h-12 w-20 place-items-center bg-[#08090C] font-display text-[17px] font-bold text-white sm:h-14 sm:w-24 sm:text-lg"
+        class="tabular absolute bottom-0 right-0 z-20 grid h-12 w-20 place-items-center bg-[#08090C] font-display text-[17px] font-bold text-white sm:h-14 sm:w-24 sm:text-lg"
       >
         ${{ item.price }}
       </div>
@@ -79,7 +80,7 @@ function addToCart(): void {
       <div class="absolute right-0 top-0 flex">
         <button
           type="button"
-          class="grid h-10 w-10 place-items-center bg-[#2C82F2] text-white transition hover:bg-[#3B8DF8]"
+          class="grid h-11 w-11 place-items-center bg-[#104489] text-white transition hover:bg-[#1A589F] focus-visible:z-10 focus-visible:outline focus-visible:outline-white"
           aria-label="Previous merchandise item"
           @click="emit('prev')"
         >
@@ -87,7 +88,7 @@ function addToCart(): void {
         </button>
         <button
           type="button"
-          class="grid h-10 w-10 place-items-center border-l border-white/15 bg-[#368AF7] text-white transition hover:bg-[#4696FC]"
+          class="grid h-11 w-11 place-items-center border-l border-white/15 bg-[#104489] text-white transition hover:bg-[#1A589F] focus-visible:z-10 focus-visible:outline focus-visible:outline-white"
           aria-label="Next merchandise item"
           @click="emit('next')"
         >
@@ -112,7 +113,7 @@ function addToCart(): void {
               type="button"
               role="radio"
               :aria-checked="selectedOption === opt"
-              class="grid h-10 place-items-center font-display text-[11px] transition"
+              class="grid h-11 place-items-center font-display text-[11px] transition"
               :class="
                 selectedOption === opt
                   ? 'bg-[#2D84F4] font-bold text-white'
@@ -148,12 +149,25 @@ function addToCart(): void {
       <div class="mt-6">
         <button
           type="button"
-          class="pill-outline h-[38px] w-full max-w-[290px] border-white/85 text-white hover:bg-white hover:text-[#0A3778]"
+          class="pill-outline !h-11 !text-xs w-full max-w-[290px] border-white/85 text-white hover:bg-white hover:text-[#0A3778]"
           @click="addToCart"
         >
-          Add To Cart
+          Add to Cart
         </button>
       </div>
     </div>
   </article>
 </template>
+
+<style scoped>
+.merch-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 44% 33%, rgb(255 255 255 / 55%), transparent 65%);
+  pointer-events: none;
+}
+.merch-art {
+  filter: drop-shadow(5px 9px 6px rgb(12 26 44 / 24%)) drop-shadow(12px 17px 18px rgb(12 26 44 / 21%));
+}
+</style>

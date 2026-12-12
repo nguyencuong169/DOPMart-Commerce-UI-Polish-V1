@@ -21,7 +21,7 @@ const zeroFlavor = FLAVORS[1]!
         <h1 class="mt-2 font-display text-3xl font-semibold tracking-tight text-white sm:text-5xl">
           Brand Stories &amp; Drops
         </h1>
-        <p class="mt-3 max-w-[50ch] text-xs leading-relaxed text-white/75 sm:text-sm">
+        <p class="mt-3 max-w-[50ch] text-sm leading-relaxed text-white/75 sm:text-sm">
           Explore the updated Pepsi identity system, zero-sugar lineup, brand heritage since 1893, and capsule merchandise.
         </p>
       </div>
@@ -32,15 +32,15 @@ const zeroFlavor = FLAVORS[1]!
     </header>
 
     <!-- Bento highlights grid -->
-    <section aria-label="Featured stories" class="rise mt-10 grid grid-cols-1 gap-4 lg:grid-cols-3" style="--i: 1">
+    <section aria-label="Featured stories" class="rise mt-10 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr]" style="--i: 1">
       <RouterLink
         to="/shop"
-        class="group flex items-center justify-between gap-4 bg-white p-7 text-[#0D1E3A] transition hover:-translate-y-0.5"
+        class="group flex items-center justify-between gap-4 bg-white p-6 md:col-span-2 lg:col-span-1 lg:p-7 text-[#0D1E3A] transition hover:-translate-y-0.5"
       >
         <div class="max-w-[24ch]">
-          <p class="eyebrow text-[#004B93]">01 · Culture</p>
-          <h2 class="mt-2 font-display text-base font-bold uppercase text-[#111827]">Never Go Out Of Style</h2>
-          <p class="mt-2 text-xs leading-relaxed text-slate-500">
+          <p class="eyebrow text-[#004B93]">Culture</p>
+          <h2 class="mt-2 font-display text-xl font-bold text-[#111827]">Never Go Out Of Style</h2>
+          <p class="mt-2 text-sm leading-relaxed text-slate-500">
             Enjoy a taste of Pepsi's world with an exclusive look into music, sports, and entertainment.
           </p>
         </div>
@@ -54,9 +54,9 @@ const zeroFlavor = FLAVORS[1]!
         class="group relative flex flex-col justify-between overflow-hidden bg-[#0A0B0E] p-7 text-white transition hover:-translate-y-0.5"
       >
         <div class="relative z-10 max-w-[28ch]">
-          <p class="eyebrow text-[#E32934]">02 · Zero Calories</p>
+          <p class="eyebrow text-[#E32934]">Zero Calories</p>
           <h2 class="mt-2 font-display text-base font-bold uppercase">Diet Pepsi</h2>
-          <p class="mt-2 text-xs leading-relaxed text-white/65">
+          <p class="mt-2 text-sm leading-relaxed text-white/65">
             A no-calorie carbonated cola soft drink produced by PepsiCo, introduced in 1964 as a variant of Pepsi with no sugar.
           </p>
         </div>
@@ -70,12 +70,12 @@ const zeroFlavor = FLAVORS[1]!
 
       <RouterLink
         to="/story"
-        class="group relative flex flex-col justify-between overflow-hidden bg-[#3A86E0] p-7 text-white transition hover:-translate-y-0.5"
+        class="group relative flex flex-col justify-between overflow-hidden bg-[#195DA8] p-7 text-white transition hover:-translate-y-0.5"
       >
         <div class="relative z-10 max-w-[28ch]">
-          <p class="eyebrow text-white/75">03 · Heritage &amp; Philosophy</p>
+          <p class="eyebrow text-white/75">Heritage &amp; Design</p>
           <h2 class="mt-2 font-display text-base font-bold uppercase">Pepsi History &amp; Design</h2>
-          <p class="mt-2 text-xs leading-relaxed text-white/85">
+          <p class="mt-2 text-sm leading-relaxed text-white/85">
             From Caleb Bradham's 1893 New Bern drugstore recipe to a unified global digital design system.
           </p>
         </div>
@@ -86,7 +86,8 @@ const zeroFlavor = FLAVORS[1]!
     </section>
 
     <!-- Merch & Zero Sugar teasers -->
-    <section aria-label="Capsule and flavors" class="rise mt-8 grid grid-cols-1 gap-4 md:grid-cols-3" style="--i: 2">
+    <section aria-labelledby="drops-title" class="rise mt-10 grid grid-cols-1 gap-4 md:grid-cols-3" style="--i: 2">
+      <h2 id="drops-title" class="font-display text-2xl font-semibold text-white md:col-span-3">Shop the Drop</h2>
       <RouterLink
         v-for="item in MERCH"
         :key="item.id"

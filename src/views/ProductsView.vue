@@ -160,7 +160,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- ==================== MOBILE & TABLET DIRECTORY (Reference Image 5 / Mobile App) ==================== -->
-    <div class="relative flex min-h-dvh flex-col px-6 pb-8 pt-12 sm:px-10 lg:hidden">
+    <div class="relative flex min-h-dvh flex-col px-6 pb-8 pt-12 sm:justify-center sm:px-10 lg:hidden">
       <!-- Inset right-side scroll indicator matching Reference Mobile Products -->
       <div aria-hidden="true" class="pointer-events-none fixed right-4 top-[22%] z-20 h-[34%] w-[1.5px] bg-white/20">
         <span
@@ -174,18 +174,18 @@ onBeforeUnmount(() => {
       </h1>
 
       <!-- Clean 2-column visual can grid without text clutter underneath (matching reference mobile UI) -->
-      <div class="mx-auto mt-7 grid w-full max-w-[334px] grid-cols-2 gap-x-9 gap-y-10 sm:max-w-[560px] sm:grid-cols-4 sm:gap-x-7">
+      <div class="mx-auto mt-7 grid w-full max-w-[334px] grid-cols-2 gap-x-7 gap-y-8 sm:mt-10 sm:max-w-[680px] sm:grid-cols-4 sm:gap-x-5 sm:gap-y-12">
         <RouterLink
           v-for="flavor in FLAVORS"
           :key="flavor.id"
           :to="`/products/${flavor.id}`"
-          class="group flex flex-col items-center outline-none"
+          class="group flex flex-col items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
           :aria-label="flavor.name"
         >
-          <div class="w-[106px] transition-transform duration-200 active:scale-95 sm:w-[110px]">
+          <div class="w-[106px] transition-transform duration-200 active:scale-95 sm:w-[clamp(100px,16vw,148px)]">
             <CanVisual :flavor="flavor" shadow="cast" />
           </div>
-          <span class="sr-only">{{ flavor.name }}</span>
+          <span class="mt-2 text-center text-xs font-medium text-white/90">{{ flavor.shortName }}</span>
         </RouterLink>
       </div>
     </div>

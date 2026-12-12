@@ -25,7 +25,7 @@ const label = (id: VolumeId): string => id.replace('.', ',')
       role="radio"
       :aria-checked="model === v.id"
       :aria-label="`${label(v.id)} litres`"
-      class="group flex w-9 flex-col items-center gap-1.5 rounded py-0.5 text-white outline-none transition-opacity duration-200"
+      class="group flex w-11 min-h-11 flex-col items-center gap-1.5 rounded py-0.5 focus-visible:ring-2 focus-visible:ring-white text-white outline-none transition-opacity duration-200"
       :class="model === v.id ? 'opacity-100' : 'opacity-40 hover:opacity-80'"
       @click="model = v.id"
     >
@@ -35,7 +35,7 @@ const label = (id: VolumeId): string => id.replace('.', ',')
         class="h-[33px] w-full transition-transform duration-200 ease-out group-hover:-translate-y-0.5 lg:h-[38px]"
       />
       <span
-        class="tabular text-[9px] tracking-[0.02em] lg:text-[10px]"
+        class="tabular text-[11px] tracking-[0.02em] "
         :class="model === v.id ? 'font-bold text-white' : 'font-normal text-white/80'"
       >
         {{ label(v.id) }}

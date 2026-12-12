@@ -12,15 +12,15 @@ const form = reactive({
   message: '',
 })
 const sent = ref(false)
-const error = ref('')
+const errors = reactive({ name: '', email: '', message: '' })
 
 function submit(): void {
-  error.value = ''
-  if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
-    error.value = 'Please include your name, email, and message.'
-    return
-  }
-  sent.value = true
+  errors.name = form.name.trim() ? '' : 'Enter your name.'
+  errors.email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
+    ? '' : 'Enter a valid email address.'
+  errors.message = form.message.trim() ? '' : 'Enter your message.'
+
+  if (!errors.name && !errors.email && !errors.message) sent.value = true
 }
 </script>
 
@@ -69,11 +69,11 @@ function submit(): void {
 
       <div class="rise" style="--i: 1">
         <Transition name="fade" mode="out-in">
-          <div v-if="sent" key="sent" class="bg-white/[0.08] px-8 py-12 text-center text-white">
+          <div v-if="sent" key="sent" role="status" class="bg-white/[0.08] px-8 py-12 text-center text-white">
             <CircleCheck class="mx-auto h-14 w-14 text-white" :stroke-width="1.5" />
-            <h2 class="mt-5 font-display text-2xl font-semibold">Message received</h2>
+            <h2 class="mt-5 font-display text-2xl font-semibold">Demo complete</h2>
             <p class="mt-2 text-xs leading-relaxed text-white/75 sm:text-sm">
-              Thanks, {{ form.name }}. Your {{ form.topic.toLowerCase() }} note was logged in this interactive concept.
+              Thanks, {{ form.name }}. Your note passed the demo form checks. No message was sent.
             </p>
             <button
               type="button"
@@ -85,6 +85,7 @@ function submit(): void {
           </div>
 
           <form v-else key="form" class="space-y-3.5" novalidate @submit.prevent="submit">
+            <p class="text-sm text-white/90">Demo form. Messages are not sent to Pepsi.</p>
             <div>
               <span class="eyebrow mb-2.5 block text-white/60">Topic</span>
               <div class="flex flex-wrap gap-2">
@@ -106,22 +107,20 @@ function submit(): void {
             </div>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FloatField v-model="form.name" label="Your Name" autocomplete="name" />
-              <FloatField v-model="form.email" label="Email Address" type="email" autocomplete="email" />
+              <FloatField v-model="form.name" label="Your Name" autocomplete="name" required :error="errors.name" />
+              <FloatField v-model="form.email" label="Email Address" type="email" autocomplete="email" required :error="errors.email" />
             </div>
 
             <div class="relative bg-white/[0.14] transition-colors focus-within:bg-white/[0.2]">
               <textarea
                 v-model="form.message"
                 rows="4"
-                placeholder="Your Message"
+                placeholder="Your Message" aria-label="Your Message" required :aria-invalid="!!errors.message" :aria-describedby="errors.message ? 'contact-message-error' : undefined"
                 class="w-full resize-none bg-transparent px-4 py-3.5 text-sm text-white placeholder-white/60 outline-none"
               />
             </div>
 
-            <p v-if="error" role="alert" class="text-xs font-medium text-white">
-              {{ error }}
-            </p>
+            <p v-if="errors.message" id="contact-message-error" role="alert" class="text-xs font-medium text-white">{{ errors.message }}</p>
 
             <div class="pt-2">
               <button type="submit" class="pill-outline w-full py-3.5 sm:w-auto sm:px-10">

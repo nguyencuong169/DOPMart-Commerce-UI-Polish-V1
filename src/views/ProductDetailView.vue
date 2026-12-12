@@ -16,6 +16,9 @@ import ProductsQuickDrawer from '@/components/product/ProductsQuickDrawer.vue'
 const store = usePepsiStore()
 const router = useRouter()
 
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+const selectedPrice = computed(() => currency.format(store.selectedVolume.price))
+
 const direction = ref<1 | -1>(1)
 const quickDrawerOpen = ref(false)
 
@@ -45,7 +48,7 @@ function stepFlavor(dir: 1 | -1): void {
   goFlavor(target.id, dir)
 }
 
-function buyNow(): void {
+function addToCart(): void {
   store.addFlavorToCart(store.activeFlavor.id, store.selectedVolume.id)
 }
 
@@ -105,8 +108,9 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="mt-5">
-            <button type="button" class="pill-outline pill-sm w-[148px]" @click="buyNow">
-              Buy Now
+            <p class="mb-2 text-sm font-semibold" role="status">{{ selectedPrice }} <span class="text-xs font-normal opacity-85">· {{ store.selectedVolume.ml }} ml</span></p>
+            <button type="button" class="pill-outline !h-11 w-[168px] !text-xs" @click="addToCart">
+              Add to Cart
             </button>
           </div>
 
@@ -158,7 +162,7 @@ onBeforeUnmount(() => {
       <div class="relative flex w-full items-center justify-center py-2">
         <button
           type="button"
-          class="icon-btn absolute left-3 top-1/2 z-20 h-9 w-9 -translate-y-1/2 text-theme-ink/65 hover:text-theme-ink"
+          class="icon-btn absolute left-3 top-1/2 z-20 h-11 w-11 -translate-y-1/2 text-theme-ink/65 hover:text-theme-ink"
           :aria-label="`Previous flavor: ${store.prevFlavor.name}`"
           @click="stepFlavor(-1)"
         >
@@ -173,7 +177,7 @@ onBeforeUnmount(() => {
 
         <button
           type="button"
-          class="icon-btn absolute right-3 top-1/2 z-20 h-9 w-9 -translate-y-1/2 text-theme-ink/65 hover:text-theme-ink"
+          class="icon-btn absolute right-3 top-1/2 z-20 h-11 w-11 -translate-y-1/2 text-theme-ink/65 hover:text-theme-ink"
           :aria-label="`Next flavor: ${store.nextFlavor.name}`"
           @click="stepFlavor(1)"
         >
@@ -194,8 +198,9 @@ onBeforeUnmount(() => {
       <!-- Compact BUY NOW + Miniature Volume Row + Bottom Translucent PRODUCTS Bar -->
       <div class="flex flex-col items-center">
         <div class="flex w-full max-w-sm flex-col items-center px-6">
-          <button type="button" class="pill-outline h-[35px] w-[166px]" @click="buyNow">
-            Buy Now
+          <p class="mb-2 text-sm font-semibold" role="status">{{ selectedPrice }} <span class="text-xs font-normal opacity-85">· {{ store.selectedVolume.ml }} ml</span></p>
+            <button type="button" class="pill-outline !h-11 w-[174px] !text-xs" @click="addToCart">
+            Add to Cart
           </button>
 
           <div class="mt-4 flex w-full justify-center">
@@ -205,7 +210,7 @@ onBeforeUnmount(() => {
 
         <button
           type="button"
-          class="mt-4 flex w-full items-center justify-center gap-2 bg-white/[0.08] px-6 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3.5 font-display text-[9.5px] font-semibold uppercase tracking-[0.16em] text-theme-ink/85 transition hover:bg-white/[0.14]"
+          class="mt-3 flex min-h-11 w-full items-center justify-center gap-2 bg-white/[0.08] px-6 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3.5 font-display text-[9.5px] font-semibold uppercase tracking-[0.16em] text-theme-ink/85 transition hover:bg-white/[0.14]"
           @click="quickDrawerOpen = true"
         >
           <LayoutGrid class="h-3.5 w-3.5 opacity-80" :stroke-width="1.75" />

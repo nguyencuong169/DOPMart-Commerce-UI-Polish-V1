@@ -69,8 +69,9 @@ async function share(): Promise<void> {
         </ul>
       </nav>
 
-      <button type="button" class="pill-outline pill-sm min-w-[134px]" @click="store.openCart()">
-        <span>Buy Products</span>
+      <RouterLink v-if="!store.cartCount" to="/products" class="pill-outline pill-sm min-w-[134px]">Buy Products</RouterLink>
+      <button v-else type="button" class="pill-outline pill-sm min-w-[134px]" @click="store.openCart()" :aria-label="`Open cart, ${store.cartCount} items`">
+        <ShoppingBag :size="16" aria-hidden="true" /> Cart
         <span
           v-if="store.cartCount > 0"
           class="tabular ml-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-theme-accent px-1 text-[9px] font-bold leading-none text-white"
@@ -84,7 +85,7 @@ async function share(): Promise<void> {
     <div class="flex h-12 items-center justify-between px-4 pt-[env(safe-area-inset-top)] lg:hidden">
       <button
         type="button"
-        class="icon-btn -ml-1.5 h-9 w-9"
+        class="icon-btn -ml-1.5 h-11 w-11"
         :class="isShop ? 'text-[#18202C]' : 'text-theme-ink'"
         aria-label="Open menu"
         @click="emit('open-menu')"
@@ -101,7 +102,7 @@ async function share(): Promise<void> {
         <button
           v-if="store.cartCount > 0"
           type="button"
-          class="icon-btn relative h-9 w-9"
+          class="icon-btn relative h-11 w-11"
           :class="isShop ? 'text-[#18202C]' : 'text-theme-ink'"
           :aria-label="`Open cart, ${store.cartCount} items`"
           @click="store.openCart()"
@@ -116,7 +117,7 @@ async function share(): Promise<void> {
         <button
           v-if="isProduct"
           type="button"
-          class="icon-btn -mr-1.5 h-9 w-9"
+          class="icon-btn -mr-1.5 h-11 w-11"
           aria-label="Ingredients and nutrition"
           @click="store.infoOpen = true"
         >
@@ -127,7 +128,7 @@ async function share(): Promise<void> {
         <button
           v-else-if="!isShop"
           type="button"
-          class="icon-btn -mr-1.5 h-9 w-9 text-theme-ink/90"
+          class="icon-btn -mr-1.5 h-11 w-11 text-theme-ink/90"
           aria-label="Share"
           @click="share"
         >

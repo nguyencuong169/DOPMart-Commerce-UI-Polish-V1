@@ -2,7 +2,7 @@
 import { RouterLink } from 'vue-router'
 
 const LINKS = [
-  { label: 'TOU', to: '/legal/terms' },
+  { label: 'Terms', to: '/legal/terms' },
   { label: 'Privacy', to: '/legal/privacy' },
   { label: 'Community', to: '/legal/community' },
   { label: 'Help', to: '/contact' },
