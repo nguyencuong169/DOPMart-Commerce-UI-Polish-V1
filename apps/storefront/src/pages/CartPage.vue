@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopSelect from "../components/common/DopSelect.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import { computed, ref, useId } from "vue";
@@ -245,7 +246,7 @@ async function removeSelected() {
             : 'Chọn món ngon cho giờ nghỉ của bạn.'
         "
       >
-        <template #action
+        <template v-if="commerce.cart.length" #action
           ><RouterLink :to="shoppingReturn" class="purchase-text-link"
             ><ArrowLeft :size="17" aria-hidden="true" /> Tiếp tục mua
             sắm</RouterLink
@@ -435,20 +436,16 @@ async function removeSelected() {
               </button>
             </div>
           </section>
-          <section class="purchase-panel cart25-team">
-            <div class="cart25-team-icon">
-              <UsersRound :size="27" aria-hidden="true" />
-            </div>
-            <div>
-              <h2>Gom đơn cùng đồng nghiệp</h2>
-              <p>Tạo nhóm riêng để cùng chọn món. Các sản phẩm khả dụng trong giỏ được sao chép làm phần chọn ban đầu; giỏ cá nhân vẫn được giữ nguyên. Chủ nhóm chốt và thanh toán toàn bộ đơn.</p>
-            </div>
+          <details class="purchase-panel cart25-team">
+            <summary>
+              <UsersRound :size="21" aria-hidden="true" />
+              <span>Gom đơn cùng đồng nghiệp</span>
+              <ArrowRight :size="17" aria-hidden="true" />
+            </summary>
+            <p>Cùng chọn món, chủ nhóm thanh toán một lần. Món còn hàng sẽ được sao chép vào nhóm. Giỏ cá nhân vẫn được giữ nguyên.</p>
             <div class="cart25-team-controls">
-              <select v-model.number="groupDuration" aria-label="Thời gian mở nhóm" :disabled="groupBusy">
-                <option :value="15">15 phút</option>
-                <option :value="30">30 phút</option>
-                <option :value="60">60 phút</option>
-              </select>
+              <DopSelect v-model="groupDuration" aria-label="Thời gian mở nhóm" :disabled="groupBusy"
+                :options="[15,30,60].map(value => ({value,label:value+' phút'}))" />
               <button
                 type="button"
                 class="purchase-btn purchase-btn-primary cart-group-cta"
@@ -458,7 +455,7 @@ async function removeSelected() {
                 <UsersRound :size="18" aria-hidden="true"/> {{ groupBusy ? "Đang tạo nhóm…" : "Đặt nhóm" }} <ArrowRight :size="17" aria-hidden="true"/>
               </button>
             </div>
-          </section>
+          </details>
         </div>
         <aside
           class="purchase-panel purchase-summary"
@@ -633,6 +630,7 @@ async function removeSelected() {
             <div class="purchase-rail-amount">
               <small>{{ totalLabel }}</small
               ><strong>{{ formatMoney(totalAmount) }}</strong>
+              <small v-if="selected.length" class="rail-delivery">{{ customer.remote ? 'Chưa gồm phí giao' : totals.shippingFee > totals.shippingDiscount ? 'Gồm phí giao ' + formatMoney(totals.shippingFee - totals.shippingDiscount) : 'Miễn phí giao hàng' }}</small>
             </div>
             <button
               class="purchase-btn purchase-btn-primary"
@@ -661,17 +659,9 @@ async function removeSelected() {
           </div>
           <div class="commerce224-budget">
             <label :for="budgetId">Ngân sách mỗi món</label>
-            <select
-              :id="budgetId"
-              v-model.number="budget"
-              :disabled="busy"
-              @change="chosen = []"
-            >
-              <option :value="0">Mọi mức giá</option>
-              <option :value="15000">Đến 15.000đ</option>
-              <option :value="30000">Đến 30.000đ</option>
-              <option :value="50000">Đến 50.000đ</option>
-            </select>
+            <DopSelect :id="budgetId" v-model="budget" aria-label="Ngân sách mỗi món" :disabled="busy"
+              :options="[0,15000,30000,50000].map(value => ({value,label:value?'Đến '+formatMoney(value):'Mọi mức giá'}))"
+              @change="chosen = []" />
           </div>
         </header>
         <div v-if="cartSuggestions.length" class="commerce224-grid">
@@ -757,12 +747,19 @@ async function removeSelected() {
 
 <style scoped>
 .cart25-team-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cart25-team-controls select{min-height:40px;padding:0 12px;border:1px solid var(--line,var(--commerce-line));border-radius:10px;background:var(--surface,var(--commerce-paper));color:var(--ink,var(--commerce-ink))}
 @media(max-width:640px){.cart25-team-controls{width:100%}.cart25-team-controls select,.cart25-team-controls button{flex:1;min-width:0}}
 .cart25-team{background:var(--commerce-neutral);color:var(--commerce-ink);border:1px solid var(--commerce-line);border-radius:18px;padding:20px;gap:16px}
 .cart25-team h2{color:var(--commerce-ink);font-weight:800}.cart25-team p{color:var(--commerce-muted);line-height:1.55}.cart25-team-icon{color:var(--commerce-action);background:var(--commerce-action-soft);border-radius:14px}
-.cart25-team-controls select{background:var(--commerce-paper);color:var(--commerce-ink);min-height:46px;border-color:var(--commerce-field-line)}
 .cart25-team-controls .cart-group-cta{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 20px;border:1px solid var(--commerce-action);border-radius:999px;background:var(--commerce-action);color:var(--commerce-paper);font-weight:800;white-space:nowrap}
 .cart25-team-controls .cart-group-cta:hover:not(:disabled){background:var(--commerce-action-hover);color:var(--commerce-paper)}
 @media(max-width:640px){.cart25-team{padding:16px}.cart25-team-controls{display:grid;grid-template-columns:1fr 1.5fr}.cart25-team-controls .cart-group-cta{padding:0 12px}}
+.purchase-panel.cart25-team { display:block; padding: 6px 14px; border-radius:14px; }
+.cart25-team summary { display:flex; align-items:center; gap:10px; cursor:pointer; min-height:46px; font-weight:700; font-size:14px; list-style:none; }
+.cart25-team summary::-webkit-details-marker { display:none; }
+.cart25-team summary svg { flex:none; }
+.cart25-team summary svg:last-child { margin-left:auto; }
+.cart25-team[open] summary svg:last-child { transform:rotate(90deg); }
+.cart25-team p { margin:4px 0 12px; font-size:14px; }
+.cart25-team-controls { margin-bottom:10px; }
+@media(max-width:420px) { .cart25-team-controls { grid-template-columns:1fr; } }
 </style>

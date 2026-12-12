@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useHomeReveal } from "../composables/useHomeReveal";
 import { computed, onMounted } from "vue";
 import {
   products,
@@ -93,9 +94,10 @@ function loadHome() {
   void Promise.all([loadProducts(), loadCategories(), loadCombos()]);
 }
 onMounted(loadHome);
+const home = useHomeReveal([shelves, recent, initialLoading]);
 </script>
 <template>
-  <main id="storefront-view" class="commerce-home" lang="vi">
+  <main ref="home" id="storefront-view" class="commerce-home" lang="vi">
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />

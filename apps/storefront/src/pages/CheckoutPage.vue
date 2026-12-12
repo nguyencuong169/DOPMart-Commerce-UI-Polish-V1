@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopSelect from "../components/common/DopSelect.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import { computed, ref, watch, reactive, nextTick, onUnmounted } from "vue";
@@ -413,7 +414,7 @@ async function submit() {
         title="Thanh toán"
         description="Chốt món yêu thích, nhận hàng tại văn phòng."
       >
-        <template #action
+        <template v-if="selected.length" #action
           ><RouterLink to="/cart" class="purchase-text-link"
             ><ArrowLeft :size="17" aria-hidden="true" /> Quay lại giỏ
             hàng</RouterLink
@@ -461,18 +462,9 @@ async function submit() {
             </div>
             <div v-if="savedAddresses.length" class="checkout25-field">
               <label for="checkout-saved">Địa chỉ đã lưu</label>
-              <select
-                class="checkout-select"
-                id="checkout-saved"
-                v-model="addressId"
-                :disabled="submitting"
-                @change="chooseAddress"
-              >
-                <option value="">Nhập địa chỉ mới</option>
-                <option v-for="a in savedAddresses" :key="a.id" :value="a.id">
-                  {{ a.address }}
-                </option>
-              </select>
+              <DopSelect id="checkout-saved" v-model="addressId" aria-label="Địa chỉ đã lưu" :disabled="submitting"
+                :options="[{value:'',label:'Nhập địa chỉ mới'}, ...savedAddresses.map(a => ({value:a.id,label:a.address}))]"
+                @change="chooseAddress" />
             </div>
             <p v-if="addressFailure" class="purchase-note">
               {{ addressFailure }}
@@ -837,6 +829,8 @@ async function submit() {
               <small>{{ totalLabel }}</small><strong>{{
                 formatMoney(totalAmount)
               }}</strong>
+              <small v-if="customer.remote && !serverQuote">Chờ báo phí giao</small>
+              <small v-else>Phí giao {{ formatMoney(Math.max(0, (serverQuote ?? totals).shippingFee - (serverQuote ?? totals).shippingDiscount)) }}</small>
             </div>
             <button
               class="purchase-btn purchase-btn-primary"

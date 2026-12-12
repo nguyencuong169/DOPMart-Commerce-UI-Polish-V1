@@ -36,12 +36,12 @@ const comboDeals = computed(() =>
     .slice(0, 4),
 );
 const categoryCards = computed(() =>
-  categories.map((card) => ({
+  categories.filter(card => card.id !== 'sale').map((card) => ({
     ...card,
     maxDiscount: Math.max(
       0,
       ...products
-        .filter((p) => card.id === 'sale' || p.category === card.id)
+        .filter((p) => p.category === card.id)
         .map((p) => discountPercent(p.price, p.oldPrice)),
     ),
   })),
@@ -257,12 +257,12 @@ function pick(id: string) {
         <SectionHeader
           title="Ưu đãi theo danh mục"
           heading-id="deals-category-heading"
-          actionLabel="Xem tất cả ưu đãi →"
+          actionLabel="Xem tất cả →"
           @action="pick('all')"
         />
 
         <div class="category-row" id="deals-category-grid">
-          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :selected="dealsState.category === card.id || (card.id === 'sale' && dealsState.category === 'all')" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'" @select="pick"/>
+          <CategoryTile v-for="card in categoryCards" :key="card.id" :id="card.id" :name="card.name" :selected="dealsState.category === card.id" :caption="card.maxDiscount ? 'Giảm đến '+card.maxDiscount+'%' : 'Khám phá'" @select="pick"/>
         </div>
       </div>
     </section>
@@ -277,7 +277,7 @@ function pick(id: string) {
         <SectionHeader
           title="Sản phẩm đang giảm giá"
           heading-id="deals-hot-heading"
-          :action-label="`Đến giỏ hàng (${cartCount}) →`"
+          :action-label="`Giỏ hàng (${cartCount}) →`"
           @action="actions.switchView('cart')"
         >
           <template #eyebrow>Giá ưu đãi theo danh mục</template>
@@ -294,9 +294,10 @@ function pick(id: string) {
             :items="hotItems"
             :loading="initialLoading"
             :error="hasCatalogSnapshot ? null : error"
-            empty-message="Hiện chưa có ưu đãi phù hợp."
-            empty-action-label="Khám phá sản phẩm"
-            @empty-action="actions.openCatalogCategory('all')"
+            empty-title=""
+            :empty-message="dealsState.category === 'all' ? 'Hiện chưa có sản phẩm giảm giá.' : 'Chưa có sản phẩm giảm giá trong danh mục này.'"
+            :empty-action-label="dealsState.category === 'all' ? 'Khám phá sản phẩm' : 'Xem tất cả ưu đãi'"
+            @empty-action="dealsState.category === 'all' ? actions.openCatalogCategory('all') : pick('all')"
             @retry="loadProducts"
             @wish="actions.toggleWish"
           />
@@ -307,9 +308,10 @@ function pick(id: string) {
 </template>
 
 <style scoped>
-#deals-category-sec #deals-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;width:100%;max-width:none;overflow:visible;justify-items:stretch}
+#deals-category-sec #deals-category-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;width:100%;max-width:none;overflow:visible;justify-items:stretch}
 #deals-category-sec #deals-category-grid :deep(.cat-card){width:100%;max-width:none;min-width:0;height:auto;min-height:148px;box-sizing:border-box;justify-content:flex-start;gap:8px}
 #deals-category-sec #deals-category-grid :deep(.cat-art){display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 auto;width:100%;max-width:none;height:auto;aspect-ratio:1.28;box-sizing:border-box;overflow:hidden;margin:0}
 #deals-category-sec #deals-category-grid :deep(.cat-art img){position:static;display:block;width:100%;height:100%;min-height:0;max-width:100%;max-height:100%;object-fit:contain;transform:none;box-sizing:border-box}
-@media(max-width:767px){#deals-category-sec #deals-category-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px}}
+@media(max-width:1023px){#deals-category-sec #deals-category-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}}
+@media(max-width:539px){#deals-category-sec #deals-category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 </style>

@@ -443,7 +443,7 @@ void loadCombos();
               ><strong>{{ formatMoney(plan.addSubtotal) }}</strong>
             </div>
             <p v-if="inCart && plan.canBuy" class="pdp211-buy-note">
-              Mua ngay sẽ thanh toán {{ plan.checkoutQuantity }} sản phẩm này ·
+              Mua ngay gồm {{ inCart }} trong giỏ và {{ plan.addQuantity }} chọn thêm · {{ plan.checkoutQuantity }} sản phẩm ·
               {{ formatMoney(plan.checkoutSubtotal) }} (chưa gồm giao hàng).
             </p>
             <div class="pdp25-actions purchase-mobile-rail">
@@ -454,7 +454,7 @@ void loadCombos();
                       ? "Hết hàng"
                       : "Kiểm tra giỏ hàng"
                     : inCart
-                      ? "Mua ngay · " + plan.checkoutQuantity + " món"
+                      ? inCart + " trong giỏ + " + plan.addQuantity + " thêm"
                       : "Tạm tính · " + plan.addQuantity + " món"
                 }}</span><strong>{{
                   plan.canBuy ? formatMoney(plan.checkoutSubtotal) : "—"

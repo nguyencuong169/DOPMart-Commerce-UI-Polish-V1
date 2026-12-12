@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopSelect from "../components/common/DopSelect.vue";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";
 import { ArrowLeft, Check, Clock3, Copy, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
@@ -128,7 +129,7 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
         <p>Cùng chọn món trong một nhóm. Chủ nhóm là người chốt và thanh toán toàn bộ đơn.</p>
       </header>
       <section v-if="loading" class="purchase-panel group-order-panel">Đang tải thông tin nhóm…</section>
-      <section v-else-if="failure&&!group" class="purchase-panel group-order-panel" role="alert">{{ failure }} <button class="purchase-btn purchase-btn-outline" @click="loadGroup">Thử lại</button></section>
+      <section v-else-if="failure&&!group" class="purchase-panel group-order-panel" role="alert"><p>{{ failure }}</p><button style="margin-top: 12px" class="purchase-btn purchase-btn-outline" @click="loadGroup()">Thử lại</button></section>
       <template v-else-if="group">
         <section class="purchase-panel group-order-status">
           <div><span class="group-order-state" :data-status="group.status">{{ statusLabel }}</span><p><Clock3 :size="16"/> {{ group.status==="OPEN" ? "Còn thời gian tham gia" : "Thời hạn nhóm" }}: <strong>{{ group.status==="OPEN" ? remainingLabel : new Date(group.expiresAt).toLocaleString("vi-VN") }}</strong></p></div>
@@ -149,7 +150,8 @@ onUnmounted(()=>{if(ticker)clearInterval(ticker);if(poller)clearInterval(poller)
             <div class="purchase-panel-heading"><h2><Plus :size="19"/> Thêm sản phẩm của bạn</h2><p>Nhóm sẽ khóa khi chủ nhóm chốt hoặc hết thời hạn.</p></div>
             <div class="group-order-add-row">
               <div v-if="selectedArtwork" class="group-order-photo"><ProductArtworkImage :product="selectedArtwork"/></div>
-              <select v-model="selectedProduct" class="checkout-select"><option value="">Chọn sản phẩm</option><option v-for="p in eligibleProducts" :key="p.id" :value="p.id">{{ p.name }} · {{ formatMoney(p.price) }}</option></select>
+              <DopSelect aria-label="Sản phẩm thêm vào nhóm" v-model="selectedProduct"
+                :options="[{value:'',label:'Chọn sản phẩm'}, ...eligibleProducts.map(p => ({value:p.id,label:p.name+' · '+formatMoney(p.price)}))]" />
               <button class="purchase-btn purchase-btn-primary" :disabled="busy||!selectedProduct" @click="addSelected"><Plus :size="17"/> Thêm món</button>
             </div>
           </section>

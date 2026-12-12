@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopSelect from "../components/common/DopSelect.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import * as customer from "../services/customer";
@@ -492,7 +493,7 @@ onMounted(() => {
       <CommercePageHeading
         kicker="DOP MART · YOUR SPACE"
         :title="titles[tab]"
-        description="Quản lý trải nghiệm mua sắm tại DOP Mart."
+        :description="customer.remote ? 'Quản lý trải nghiệm mua sắm tại DOP Mart.' : isSignedIn ? 'Đã đăng nhập thử · Dữ liệu mẫu trên thiết bị này.' : 'Khách · Bạn đang xem dữ liệu mẫu trên thiết bị này.'"
       >
         <template #action
           ><button
@@ -769,15 +770,8 @@ onMounted(() => {
                   v-model="search"
                   aria-label="Tìm sản phẩm yêu thích"
                   placeholder="Tìm món yêu thích..." /></label
-              ><select
-                v-model="sort"
-                class="checkout-input"
-                aria-label="Sắp xếp yêu thích"
-              >
-                <option value="saved">Lưu gần nhất</option>
-                <option value="price-asc">Giá thấp đến cao</option>
-                <option value="price-desc">Giá cao đến thấp</option>
-              </select>
+              ><DopSelect v-model="sort" aria-label="Sắp xếp yêu thích"
+                :options="[{value:'saved',label:'Lưu gần nhất'},{value:'price-asc',label:'Giá thấp đến cao'},{value:'price-desc',label:'Giá cao đến thấp'}]" />
             </div>
             <div
               v-if="initialLoading"
@@ -906,7 +900,7 @@ onMounted(() => {
                   khi thanh toán.
                 </p>
               </div>
-              <RouterLink to="/deals" class="purchase-text-link"
+              <RouterLink v-if="dealsState.saved.length" to="/deals" class="purchase-text-link"
                 >Khám phá ưu đãi <ArrowRight :size="16"
               /></RouterLink>
             </div>
@@ -1223,9 +1217,6 @@ onMounted(() => {
           </section>
         </div>
       </div>
-      <p v-if="!customer.remote" class="customer26-demo">
-        Chế độ demo · dữ liệu chỉ lưu trên thiết bị này.
-      </p>
     </div>
   </main>
 </template>

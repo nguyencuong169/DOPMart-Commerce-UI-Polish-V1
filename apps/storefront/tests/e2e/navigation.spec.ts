@@ -1,3 +1,4 @@
+import { openHeaderSearch } from './headerSearch';
 import { test, expect } from '@playwright/test';
 
 test('homepage has one category navigation and a campaign-colored masthead that becomes sticky on scroll', async ({ page }) => {
@@ -7,6 +8,7 @@ test('homepage has one category navigation and a campaign-colored masthead that 
   const header = page.locator('.commerce-header');
   const strip = page.locator('.top-strip');
   const hero = page.locator('#hero-section');
+  const mobile = page.viewportSize()!.width < 768;
   await expect(header).toHaveCount(1);
   await expect(page.locator('.commerce-discovery, .commerce-menu')).toHaveCount(0);
   await expect(page.locator('#categories-bar')).toBeVisible();
@@ -34,7 +36,7 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     await expect(header).toHaveCSS('box-shadow', 'none');
     const surfaceBox = (await surface.boundingBox())!;
     const heroEnd = (await hero.boundingBox())!;
-    expect(Math.abs(surfaceBox.y - (await strip.boundingBox())!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(surfaceBox.y - (await (mobile ? header : strip).boundingBox())!.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(surfaceBox.y + surfaceBox.height - heroEnd.y - heroEnd.height)).toBeLessThanOrEqual(1);
     const stageGlow = (await hero.locator('.campaign-glow').boundingBox())!;
     const sharedGlow = (await surface.locator('.campaign-surface-glow').boundingBox())!;
@@ -48,9 +50,11 @@ test('homepage has one category navigation and a campaign-colored masthead that 
   await expect(layout).toHaveAttribute('data-header-mode', 'standard');
   await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect.poll(async () => Math.abs((await header.boundingBox())!.y)).toBeLessThanOrEqual(1);
-  await expect.poll(async () => (await strip.boundingBox())!.y + (await strip.boundingBox())!.height).toBeLessThanOrEqual(0);
+  if (mobile) await expect(strip).toBeHidden();
+  else await expect.poll(async () => (await strip.boundingBox())!.y + (await strip.boundingBox())!.height).toBeLessThanOrEqual(0);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(layout).toHaveAttribute('data-header-mode', 'campaign');
+  await openHeaderSearch(page);
   await header.getByRole('searchbox', { name: 'Tìm sản phẩm' }).fill('Coca');
   await header.getByRole('button', { name: 'Tìm', exact: true }).click();
   await expect(page).toHaveURL(/products\?q=Coca/);
@@ -80,9 +84,10 @@ test('catalog presents one category navigation, with compact filters on mobile',
     await expect(categories.getByRole('button', { name: 'Đồ uống', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Bộ lọc', exact: true }).click();
     await expect(panel).toBeVisible();
-    await page.getByLabel('Khoảng giá').selectOption('15000');
+    await page.getByRole('combobox',{name:'Khoảng giá'}).click();
+  await page.getByRole('option',{name:'Đến 15.000đ',exact:true}).click();
     await expect(page).toHaveURL(/maxPrice=15000/);
-    await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
+    await page.getByRole('button', { name: /^Bỏ lọc Đến / }).click();
     await expect(page).toHaveURL(/category=drinks$/);
     await categories.getByRole('button', { name: 'Snack', exact: true }).click();
   }

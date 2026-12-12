@@ -1,0 +1,56 @@
+.commerce-home {
+  --reveal-distance: 14px;
+  --reveal-step: 55ms;
+  --card-lift-time: 220ms;
+}
+
+@media (max-width: 767px) {
+  .commerce-home { --reveal-distance: 8px; }
+}
+
+@keyframes home-reveal {
+  from { opacity: 0; translate: 0 var(--reveal-distance); }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .commerce-home .home-reveal {
+    animation: home-reveal var(--motion-page) var(--ease-out) calc(var(--reveal-index) * var(--reveal-step)) backwards;
+  }
+
+  .commerce-home .home-reveal:focus-within { animation-duration: 0s; animation-delay: 0s; }
+
+  .commerce-home .commerce-product-card .cart-add-btn {
+    transition: transform 90ms var(--ease-out), background-color 180ms ease, color 180ms ease;
+  }
+  .commerce-home .cart-add-btn:not(:disabled):active { transform: scale(.96); }
+}
+
+.commerce-home .commerce-product-card .cart-add-btn.added:not(:disabled) {
+  background: var(--pantry-green);
+  border-color: var(--pantry-green);
+  color: var(--commerce-paper);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .commerce-home .commerce-product-card:not(.commerce27-card-skeleton) {
+    transition: transform var(--card-lift-time) var(--ease-out), box-shadow var(--card-lift-time) var(--ease-out), border-color var(--motion-base) ease;
+  }
+  .commerce-home .commerce-product-card:not(.commerce27-card-skeleton):hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-card-hover) !important;
+  }
+  .commerce-home .product-media > .product-img,
+  .commerce-home .cat-art,
+  .commerce-home .commerce-promo > img,
+  .commerce-home .commerce-promo-tag {
+    transition: scale var(--motion-slow) var(--ease-out);
+  }
+  .commerce-home .commerce-product-card:hover .product-media > .product-img {
+    transform: none;
+    scale: 1.045;
+  }
+  .commerce-home .cat-card:hover .cat-art,
+  .commerce-home .commerce-promo:hover > img,
+  .commerce-home .commerce-promo:hover .commerce-promo-tag { scale: 1.05; }
+}

@@ -21,7 +21,8 @@ test('V2.24 select complementary items and apply a budget in a responsive cart',
   await page.goto('/cart');
   const shelf=page.getByRole('region',{name:'Chọn món mua kèm'});
   await expect(shelf).toBeVisible();
-  await shelf.getByLabel('Ngân sách mỗi món').selectOption('15000');
+  await shelf.getByRole('combobox',{name:'Ngân sách mỗi món'}).click();
+  await page.getByRole('option',{name:'Đến 15.000đ',exact:true}).click();
   const items=shelf.locator('.commerce224-item');
   await expect(items.first()).toBeVisible();
   for (const item of await items.all()){

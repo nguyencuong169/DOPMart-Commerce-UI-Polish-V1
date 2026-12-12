@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopSelect from "../components/common/DopSelect.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import CommercePageHeading from "../components/common/CommercePageHeading.vue";
 import { shoppingReturn } from "../stores/shoppingJourney";
@@ -300,6 +301,7 @@ onUnmounted(() => {
             >Mua sắm <ArrowRight :size="17" /></RouterLink
         ></template>
       </CommercePageHeading>
+      <p v-if="!remote" class="customer26-muted demo-orders">Đơn hàng mẫu trên thiết bị này</p>
       <section
         v-if="justCreated"
         class="purchase-panel order210-confirmation commerce226-confirmation"
@@ -360,7 +362,7 @@ onUnmounted(() => {
                 ><Search :size="18" /><input
                   v-model="search"
                   aria-label="Tìm theo mã đơn hoặc sản phẩm"
-                  placeholder="Tìm mã đơn, tên sản phẩm..." /><button
+                  placeholder="Tìm đơn" /><button
                   v-if="search"
                   type="button"
                   class="customer216-clear"
@@ -368,14 +370,8 @@ onUnmounted(() => {
                   @click="search = ''"
                 >
                   <X :size="17" /></button></label
-              ><select
-                v-model="sort"
-                class="checkout-input"
-                aria-label="Sắp xếp đơn hàng"
-              >
-                <option value="new">Mới nhất</option>
-                <option value="old">Cũ nhất</option>
-              </select>
+              ><DopSelect v-model="sort" aria-label="Sắp xếp đơn hàng"
+                :options="[{value:'new',label:'Mới nhất'},{value:'old',label:'Cũ nhất'}]" />
             </div>
             <div class="customer212-order-filter-bottom">
               <p class="customer26-muted" aria-live="polite">

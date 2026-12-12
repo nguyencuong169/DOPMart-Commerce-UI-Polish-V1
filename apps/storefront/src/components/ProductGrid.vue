@@ -3,7 +3,7 @@ import EmptyState from './common/EmptyState.vue';
 import ProductSkeleton from './common/ProductSkeleton.vue';
 import ProductCard from './ProductCard.vue';
 import type { Product } from '../types';
-withDefaults(defineProps<{items:Product[];loading?:boolean;skeletonCount?:number;eagerCount?:number;error?:boolean|string|null;emptyActionLabel?:string;emptyMessage?:string}>(),{loading:false,skeletonCount:4,eagerCount:0,emptyMessage:'Không có sản phẩm phù hợp.'});
+withDefaults(defineProps<{items:Product[];loading?:boolean;skeletonCount?:number;eagerCount?:number;error?:boolean|string|null;emptyActionLabel?:string;emptyTitle?:string;emptyMessage?:string}>(),{loading:false,skeletonCount:4,eagerCount:0,emptyTitle:'Chưa tìm thấy sản phẩm',emptyMessage:'Không có sản phẩm phù hợp.'});
 const emit=defineEmits<{wish:[id:string];emptyAction:[];retry:[]}>();
 </script>
 <template>
@@ -15,5 +15,5 @@ const emit=defineEmits<{wish:[id:string];emptyAction:[];retry:[]}>();
   <template v-else-if="items.length">
     <ProductCard v-for="(product,index) in items" :key="product.id" :product="product" :eager="index<eagerCount" @wish="emit('wish',$event)"/>
   </template>
-  <EmptyState v-else class="product-grid-empty" variant="search" title="Chưa tìm thấy sản phẩm" :message="emptyMessage" :action-label="emptyActionLabel" @action="emit('emptyAction')"/>
+  <EmptyState v-else class="product-grid-empty" variant="search" :title="emptyTitle" :message="emptyMessage" :action-label="emptyActionLabel" @action="emit('emptyAction')"/>
 </template>

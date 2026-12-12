@@ -26,7 +26,8 @@ test('V2.6 saves an address and uses it at checkout',async({page})=>{
   await page.goto('/product?id=p1');
   await page.getByRole('button',{name:'Mua ngay',exact:true}).click();
   await expect(page).toHaveURL(/\/checkout/);
-  await page.getByLabel('Địa chỉ đã lưu').selectOption({label:'Địa chỉ thử nghiệm Hà Nội'});
+  await page.getByRole('combobox',{name:'Địa chỉ đã lưu'}).click();
+  await page.getByRole('option',{name:'Địa chỉ thử nghiệm Hà Nội',exact:true}).click();
   await expect(page.locator('#chk-street')).toHaveValue('Địa chỉ thử nghiệm Hà Nội');
 });
 test('V2.6 wishlist supports searching and removal',async({page})=>{

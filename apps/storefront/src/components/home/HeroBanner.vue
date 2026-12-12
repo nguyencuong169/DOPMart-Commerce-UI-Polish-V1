@@ -25,6 +25,21 @@ const hero=ref<HTMLElement|null>(null);
 const inView=ref(true), pageVisible=ref(true);
 const index = ref(0);
 const paused = ref(false);
+const entrance = ref('');
+let revealFallback: ReturnType<typeof setTimeout> | undefined;
+function revealSlide() {
+  clearTimeout(revealFallback);
+  if (entrance.value === 'slide-waiting') entrance.value = 'slide-enter';
+}
+watch(index, () => {
+  clearTimeout(revealFallback);
+  entrance.value = '';
+  if (!matchMedia('(max-width: 767px) and (prefers-reduced-motion: no-preference)').matches) return;
+  entrance.value = 'slide-waiting';
+  // Keep the CTA available even on a slow or failed image request.
+  revealFallback = setTimeout(revealSlide, 650);
+});
+onUnmounted(() => clearTimeout(revealFallback));
 const motionPaused=computed(()=>paused.value||!inView.value||!pageVisible.value);
 const slide = computed(() => HERO_SLIDES[index.value]!);
 watch(() => slide.value.id, theme => { activeHeroTheme.value = theme; }, { immediate: true, flush: 'sync' });
@@ -56,9 +71,9 @@ const icePieces = [
 const condensationDrops = [
   { x: 19, y: 23, size: .85, fall: 570, duration: 4.4, delay: -2.7 },
   { x: 36.5, y: 35, size: .65, fall: 610, duration: 5.1, delay: -1.6 },
-  { x: 39.4, y: 39, size: .8, fall: 560, duration: 4.8, delay: -3.4 },
+  { x: 39.4, y: 39, size: .8, fall: 560, duration: 7.8, delay: -3.4 },
   { x: 62.8, y: 44, size: .65, fall: 650, duration: 5.2, delay: -.9 },
-  { x: 68.6, y: 24, size: .75, fall: 600, duration: 4.5, delay: -2.2 },
+  { x: 68.6, y: 24, size: .75, fall: 600, duration: 7.5, delay: -2.2 },
   { x: 85.2, y: 35, size: .8, fall: 640, duration: 5.4, delay: -4.2 },
 ];
 const visuals = {
@@ -112,6 +127,27 @@ function warmNext(){
 }
 function visibilityChanged(){pageVisible.value=!document.hidden;startTimer();if(motionPaused.value)cancelPrefetch();else warmNext();}
 
+
+let gesture: { pointer: number; x: number; y: number; time: number } | undefined;
+function beginSwipe(event: PointerEvent) {
+  if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest('button,a,input')) return;
+  gesture = { pointer: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
+  hero.value?.setPointerCapture(event.pointerId);
+}
+function endSwipe(event: PointerEvent) {
+  if (!gesture || gesture.pointer !== event.pointerId) return;
+  const { x, y, time } = gesture;
+  gesture = undefined;
+  const dx = event.clientX - x;
+  const dy = event.clientY - y;
+  const threshold = event.timeStamp - time < 250 ? 26 : 52;
+  if (Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    select(index.value + (dx < 0 ? 1 : -1));
+  } else if (Math.hypot(dx, dy) < 8 && matchMedia('(max-width: 767px)').matches) {
+    const art = hero.value?.querySelector('.campaign-art')?.getBoundingClientRect();
+    if (art && x >= art.left && x <= art.right && y >= art.top && y <= art.bottom) togglePause();
+  }
+}
 
 function select(i: number) {
   cancelPrefetch();
@@ -183,11 +219,16 @@ onUnmounted(() => {
     aria-label="Khám phá DOP Mart"
     aria-roledescription="carousel"
     @focusin="onKeyboardFocus"
+    @pointerdown="beginSwipe"
+    @pointerup="endSwipe"
+    @lostpointercapture="gesture = undefined"
+    @pointercancel="gesture = undefined"
+    @dragstart.prevent
   >
     <div class="campaign-shell">
       <div v-if="loading" class="skeleton-row skeleton-hero" aria-hidden="true"></div>
       <template v-else>
-        <div class="campaign-banner" :data-theme="slide.id" role="group" aria-roledescription="slide" :aria-label="(index + 1) + ' / ' + HERO_SLIDES.length">
+        <div class="campaign-banner" :class="entrance" :data-theme="slide.id" role="group" aria-roledescription="slide" :aria-label="(index + 1) + ' / ' + HERO_SLIDES.length">
           <div class="campaign-copy" :key="slide.id" :aria-live="paused ? 'polite' : 'off'">
             <div class="campaign-header">
               <span class="campaign-series">For office. For you.</span>
@@ -215,7 +256,7 @@ onUnmounted(() => {
             <div class="campaign-glow"></div>
             <img v-if="visual.burst" class="campaign-burst campaign-burst--back" :class="'campaign-burst--' + slide.id" :src="visual.burst" :srcset="heroSrcset(visual.burst)" :sizes="heroSizes" alt="" decoding="async" />
             <div class="campaign-floor"></div>
-            <img class="campaign-pack" :src="visual.artwork" :srcset="heroSrcset(visual.artwork)" :sizes="heroSizes" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" @load="warmNext" />
+            <img class="campaign-pack" :src="visual.artwork" :srcset="heroSrcset(visual.artwork)" :sizes="heroSizes" alt="" decoding="async" width="1448" height="1086" :fetchpriority="index === 0 ? 'high' : 'auto'" @load="revealSlide(); warmNext()" @error="revealSlide" />
             <!-- The lower noodle ribbon passes in front of the cups, while the
                  matching upper portion remains behind. Both move in phase. -->
             <img v-if="slide.id === 'value'" class="campaign-burst campaign-burst--front campaign-burst--value" :src="noodleRibbon" :srcset="heroSrcset(noodleRibbon)" :sizes="heroSizes" alt="" decoding="async" />
@@ -256,6 +297,8 @@ onUnmounted(() => {
 
 <style scoped>
 #hero-section.campaign-hero {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
   --campaign-deep: #78090e;
   --campaign-mid: #c51019;
   --campaign-light: #ff922e;
@@ -383,7 +426,7 @@ onUnmounted(() => {
   isolation: isolate;
   pointer-events: none;
   overflow: visible;
-  margin-left: -2%;
+  margin-left: -3%;
 }
 .campaign-glow {
   position: absolute;
@@ -394,6 +437,8 @@ onUnmounted(() => {
 /* Both effect assets have transparent perimeter padding. Neither is clipped
     against a hard image edge or stretched to fill an arbitrary box. */
 .campaign-burst {
+  /* The ribbon extends beyond both sides of the stage. */
+  max-width: none;
   position: absolute;
   inset: -5% -5%;
   width: 110%;
@@ -513,8 +558,8 @@ onUnmounted(() => {
   88%, 100% { transform: translateY(var(--drop-travel)) scale(.88, 1.18); opacity: 0; }
 }
 @keyframes campaign-ingredient-drift {
-  0%, 100% { transform: translate(-8%, 3%) rotate(var(--piece-tilt)); }
-  50% { transform: translate(10%, -28%) rotate(calc(var(--piece-tilt) + 24deg)); }
+  0%, 100% { transform: translate(-2px, 1px) rotate(var(--piece-tilt)); }
+  50% { transform: translate(3px, -7px) rotate(calc(var(--piece-tilt) + 10deg)); }
 }
 .campaign-navigation {
   position: absolute; right: clamp(16px, 4vw, 72px); bottom: 16px; z-index: 6;
@@ -538,15 +583,15 @@ onUnmounted(() => {
 .campaign-hero button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @keyframes campaign-float {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-1.6%); }
+  50% { transform: translateY(-9px); }
 }
 @keyframes campaign-shadow {
   0%, 100% { opacity: .95; transform: scale(1,.75); }
-  50% { opacity: .65; transform: scale(1.12,.7); }
+  50% { opacity: .65; transform: scale(.96,.7); }
 }
 @keyframes campaign-burst-drift {
-  0% { transform: translate3d(-.7%,1%,0) rotate(-1.7deg) scale(1.02); }
-  100% { transform: translate3d(1.1%,-1%,0) rotate(1.7deg) scale(1.045); }
+  0% { transform: translate3d(-2px,2px,0) rotate(-.5deg) scale(1.02); }
+  100% { transform: translate3d(2px,-2px,0) rotate(.5deg) scale(1.025); }
 }
 [data-motion-paused="true"] .campaign-pack,
 [data-motion-paused="true"] .campaign-burst,
@@ -564,39 +609,113 @@ onUnmounted(() => {
   #hero-section.campaign-hero { padding: 0; }
   .campaign-banner {
     grid-template-columns: 1fr; border-radius: 0; min-height: 0;
-    padding: 18px 16px 54px; gap: 4px;
+    padding: 16px 16px 62px; gap: 6px; align-content: center;
     background: linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%) !important;
   }
   .campaign-banner[data-theme="break"] {
     background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%) !important;
   }
-  .campaign-copy { padding: 0 4px; gap: 12px; }
-  .campaign-series { font-size: 9px; }
-  .campaign-eyebrow { font-size: 9px; margin-bottom: 8px; }
-  .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }
-  .campaign-description { font-size: 13px; line-height: 1.5; margin: 10px 0 12px; min-height: 3em; max-width: 48ch; }
-  .campaign-philosophy { font-size: 12px; }
-  .campaign-note { display: none; }
+  .campaign-copy { padding: 0 4px; gap: 9px; }
+  .campaign-header, .campaign-note { display: none; }
   .campaign-cta { min-height: 44px; font-size: 12px; padding: 10px 14px; }
-  .campaign-art { margin-left: 0; width: 100%; aspect-ratio: 1.33; }
+  .campaign-art { margin-inline: auto; justify-self: center; width: 100%; aspect-ratio: 1.33; }
   .campaign-pack { inset: 0; width: 100%; height: 100%; }
   .campaign-floor { bottom: 3%; }
   .campaign-glow { inset: -48% -35%; }
   .campaign-condensation { top: 0; height: 100%; }
   .campaign-burst { inset: -2% -3%; width: 106%; height: 104%; }
   .campaign-burst--value { inset: -2% -4%; width: 108%; height: 104%; }
-  .campaign-navigation { right: 12px; bottom: 9px; gap: 4px; }
-  .campaign-pagination { padding: 0 2px; }
-  .campaign-dot { width: 27px; }
-  .campaign-arrow, .campaign-pause { width: 42px; height: 42px; }
+  .campaign-eyebrow { font-size: 10px; letter-spacing: .1em; margin-bottom: 12px; }
+  .campaign-title {
+    font-size: clamp(34px, 13.6cqi, 58px);
+    line-height: 1.03;
+    letter-spacing: -.06em;
+    rotate: -3deg;
+    transform-origin: 0 50%;
+    text-shadow: 0 .065em 0 var(--campaign-deep), 0 .09em 0 color-mix(in srgb, var(--campaign-copy) 38%, transparent);
+    -webkit-text-stroke: .085em var(--campaign-deep);
+    paint-order: stroke fill;
+    padding-bottom: 2px;
+  }
+  .campaign-accent { margin: 2px 0 0 .42em; }
+  .campaign-description { font-size: 13px; line-height: 1.5; max-width: 48ch; margin: 9px 0 11px; font-weight: 500; min-height: 0; text-wrap: pretty; }
+  .campaign-philosophy { font-size: 11px; }
+  .campaign-navigation { right: 10px; bottom: 8px; }
+  .campaign-pagination {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  /* Keep pause available to keyboard users without a second visible control. */
+  .campaign-navigation .campaign-pause:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .campaign-dot { width: 24px; }
+  .campaign-dot span {
+    width: 6px;
+    height: 6px;
+    background: currentColor;
+    border: 0;
+    opacity: .55;
+  }
+  .campaign-dot.is-active span { opacity: 1; scale: 1.35; }
+  .campaign-navigation button:hover { background: transparent; }
+  .campaign-navigation button:active { opacity: .65; }
 }
+
 @media (max-width: 359px) {
   .campaign-copy { padding-inline: 0; }
-  .campaign-description { min-height: 4.5em; }
 }
 @media (prefers-reduced-motion: reduce) {
   .campaign-pack, .campaign-burst, .campaign-floor, .campaign-ingredient, .campaign-condensation, .campaign-droplet { animation: none; }
   .campaign-droplet { opacity: .75; }
-  .campaign-hero button { transition: none; }
+  .campaign-hero button, .campaign-dot span { transition: none; }
+}
+@media (max-width: 767px) and (min-height: 741px) {
+  /* Reserve room for both navigation bars, the headline, and the slide controls. */
+  #hero-section .campaign-banner .campaign-art {
+    max-width: min(100%, calc((100dvh - 506px) * 1.33));
+  }
+}
+@media (max-width: 767px) and (max-height: 740px) {
+  .campaign-banner { padding-top: 8px; padding-bottom: 56px; }
+  .campaign-copy { gap: 5px; }
+  .campaign-title { font-size: min(12.5cqi, 6.2dvh); }
+  .campaign-eyebrow { margin-bottom: 7px; }
+  .campaign-description { display: none; }
+  .campaign-cta { margin-top: 8px; }
+  .campaign-navigation { bottom: 6px; }
+  #hero-section .campaign-banner .campaign-art { max-width: min(100%, 52dvh); }
+}
+@media (max-width: 767px) and (max-height: 600px) {
+  .campaign-signature { display: none; }
+  #hero-section .campaign-banner .campaign-art { max-width: min(100%, 46dvh); }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .campaign-dot span { transition: scale 200ms var(--ease-out), opacity 180ms; }
+  .slide-waiting :is(.campaign-art, .campaign-copy):not(:focus-within) { opacity: 0; }
+  .slide-enter .campaign-art { animation: premium-in 440ms var(--ease-out) backwards; }
+  .slide-enter .campaign-copy:not(:focus-within) { animation: copy-in 350ms var(--ease-out) 150ms backwards; }
+}
+@keyframes premium-in {
+  from { opacity: 0; transform: translateY(12px) scale(.92) rotate(-3deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes copy-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (min-width:768px) and (max-width:1024px) and (orientation:portrait) {
+  .storefront-layout #hero-section.campaign-hero .campaign-banner {
+    min-height:clamp(480px, 60dvh, 740px);
+    grid-template-columns: 40% 60%;
+    padding-inline:clamp(20px, 3vw, 32px);
+  }
 }
 </style>

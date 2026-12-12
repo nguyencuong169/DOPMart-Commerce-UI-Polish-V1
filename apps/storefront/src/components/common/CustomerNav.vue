@@ -1,21 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, nextTick } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { LayoutDashboard, Package, Heart, MapPin, UserRound, Banknote, Settings, Bell, ChevronRight, Ticket } from '@lucide/vue';
 import { remote } from '../../services/customer';
 import { auth } from '../../stores/auth';
 const props=defineProps<{current:string}>();
-const nav=ref<HTMLElement|null>(null);
-async function revealCurrent(){
-  await nextTick();
-  const box=nav.value, active=box?.querySelector<HTMLElement>('[aria-current="page"]');
-  if(box&&active&&box.scrollWidth>box.clientWidth){
-    const left=active.getBoundingClientRect().left-box.getBoundingClientRect().left+box.scrollLeft;
-    if(left<box.scrollLeft||left+active.offsetWidth>box.scrollLeft+box.clientWidth)box.scrollLeft=Math.max(0,left-(box.clientWidth-active.offsetWidth)/2);
-  }
-}
-onMounted(revealCurrent);
-watch(()=>props.current,revealCurrent);
+const expanded = ref(false);
+watch(() => props.current, () => { expanded.value = false; });
 const links=computed(()=>[
  {key:'overview',label:'Tổng quan',icon:LayoutDashboard},
  {key:'orders',label:'Đơn hàng',icon:Package},
@@ -30,7 +21,11 @@ const links=computed(()=>[
 <template>
   <aside class="customer26-sidebar">
     <div class="customer26-identity"><span class="customer26-avatar"><UserRound :size="24" aria-hidden="true"/></span><div><strong>{{auth.signedIn?(auth.profile.name||'Thành viên DOP Mart'):'Khách hàng DOP Mart'}}</strong><small>{{auth.signedIn?'Tài khoản của bạn':'Không gian mua sắm'}}</small></div></div>
-    <nav ref="nav" class="customer26-nav" aria-label="Điều hướng tài khoản">
+    <button type="button" class="account-switch" aria-controls="account-links" :aria-expanded="expanded" @click="expanded = !expanded">
+      <LayoutDashboard :size="18" aria-hidden="true"/> Menu tài khoản
+      <ChevronRight :size="16" aria-hidden="true"/>
+    </button>
+    <nav id="account-links" :class="{expanded}" class="customer26-nav" aria-label="Điều hướng tài khoản">
       <RouterLink v-for="link in links" :key="link.key" :to="link.key==='orders'?'/orders':{name:'account',query:{tab:link.key}}" :aria-current="props.current===link.key?'page':undefined"><component :is="link.icon" :size="19" aria-hidden="true"/><span>{{link.label}}</span><ChevronRight class="customer26-nav-arrow" :size="15" aria-hidden="true"/></RouterLink>
     </nav>
   </aside>

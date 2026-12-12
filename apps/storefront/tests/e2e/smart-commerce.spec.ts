@@ -1,6 +1,8 @@
+import { openHeaderSearch } from './headerSearch';
 import {test,expect} from '@playwright/test';
 test('V2.8 ranked typo tolerant search and query history',async({page})=>{
   await page.goto('/');
+  await openHeaderSearch(page);
   const input=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
   await input.fill('pespi 330ml');
   await expect(page.locator('.commerce28-search-product').first()).toContainText('Pepsi 330ml');
@@ -8,6 +10,7 @@ test('V2.8 ranked typo tolerant search and query history',async({page})=>{
   await expect(page.locator('.commerce28-match-note')).toBeVisible();
   await expect(page.locator('.commerce-product-card').first()).toContainText('Pepsi 330ml');
   await page.goto('/');
+  await openHeaderSearch(page);
   await input.focus();
   await expect(page.locator('.commerce28-history-row').first()).toContainText('pespi 330ml');
   await page.locator('.commerce28-search-head').getByRole('button',{name:'Xóa',exact:true}).click();
@@ -44,6 +47,7 @@ for(const width of [320,390,768,1024,1440,1920]){
     await expect(page.locator('[data-discovery=recent]')).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.goto('/');
+    await openHeaderSearch(page);
     await page.getByRole('searchbox',{name:'Tìm sản phẩm'}).fill('mi');
     await expect(page.locator('.commerce28-search-product').first()).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

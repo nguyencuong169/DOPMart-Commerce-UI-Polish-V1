@@ -22,6 +22,8 @@ describe('V2.35 commerce palette',()=>{
     ['--commerce-status-warning','--commerce-status-warning-bg'],
     ['--commerce-status-info','--commerce-status-info-bg'],
     ['--commerce-success','--commerce-success-bg'],
+    ['--commerce-success','--commerce-paper'],
+    ['--commerce-status-warning','--commerce-paper'],
   ])('%s stays readable on %s',(ink,bg)=>{
     expect(contrast(ink,bg)).toBeGreaterThanOrEqual(4.5);
   });

@@ -1,22 +1,26 @@
+import { openHeaderSearch } from './headerSearch';
 import {test,expect} from '@playwright/test';
 
 test('clear search drafts without leaving home and clear committed terms without losing filters',async({page})=>{
   await page.goto('/');
+  await openHeaderSearch(page);
   const input=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
   await input.fill('coca');
   await page.getByRole('button',{name:'Xóa tìm kiếm'}).click();
   await expect(input).toHaveValue('');
   await expect(page).toHaveURL(/\/$/);
   await page.goto('/products?category=drinks&q=coca&maxPrice=20000&sort=price-asc');
+  await openHeaderSearch(page);
   await page.getByRole('button',{name:'Xóa tìm kiếm'}).click();
   await expect(page).toHaveURL(/category=drinks&maxPrice=20000&sort=price-asc$/);
   if(page.viewportSize()!.width<960)await page.getByRole('button',{name:/Bộ lọc/}).click();
-  await expect(page.getByLabel('Khoảng giá')).toHaveValue('20000');
+  await expect(page.getByLabel('Khoảng giá')).toHaveText('Đến 20.000đ');
   await expect(page.locator('.catalog29-active')).not.toContainText('coca');
 });
 
 test('new global search from catalog returns to its results, without stale filters',async({page})=>{
   await page.goto('/products?category=drinks&maxPrice=15000');
+  await openHeaderSearch(page);
   const input=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
   await input.fill('Hảo Hảo');
   await input.press('Enter');

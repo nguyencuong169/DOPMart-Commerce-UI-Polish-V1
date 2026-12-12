@@ -18,7 +18,7 @@
 .commerce27-state[data-state=error] .commerce27-state-icon { background:var(--commerce-action-soft); color:var(--commerce-action); }
 .commerce27-state .purchase-btn { margin-top:6px; }
 .commerce27-placeholder { display:block; position:relative; overflow:hidden; background:var(--commerce-skeleton); border-radius:7px; }
-.commerce27-placeholder::after { content:''; position:absolute; inset:0; transform:translateX(-100%); background:linear-gradient(90deg,transparent,var(--commerce-skeleton-highlight),transparent); animation:commerce27-shimmer 1.6s ease-in-out infinite; }
+.commerce27-placeholder::after { content:''; position:absolute; inset:0; transform:translateX(-100%); background:linear-gradient(100deg,transparent 15%,var(--commerce-skeleton-highlight) 50%,transparent 85%); animation:commerce27-shimmer 1.65s linear infinite; }
 @keyframes commerce27-shimmer { to { transform:translateX(100%); } }
 .commerce-product-card.commerce27-card-skeleton { pointer-events:none; box-shadow:none; }
 .commerce27-skeleton-media { width:100%; aspect-ratio:1; border-radius:10px; }
@@ -76,8 +76,12 @@
 .commerce27-order-skeleton .commerce27-placeholder:nth-child(4) { height:44px; width:38%; justify-self:end; }
 :is(.purchase-page,.catalog-view,.commerce27-state) :is(input,textarea,select):not([type=radio],[type=checkbox]):focus-visible { outline-offset:1px; }
 @media (prefers-reduced-motion:no-preference) {
-  .commerce-product-card .cart-add-btn.added svg { animation:commerce27-check-in 210ms var(--ease-out) both; }
-  .commerce-product-card .wish-btn.active svg { animation:commerce27-check-in 210ms var(--ease-out) both; }
+  .commerce-product-card .cart-add-btn.added svg { animation:commerce27-check-in 180ms var(--ease-out) both; }
+  .commerce-product-card .wish-btn.active.wish-pop svg { animation:wish-pop var(--motion-slow) ease-out; }
+  @keyframes wish-pop {
+    30% { transform:scale(.85); }
+    65% { transform:scale(1.2); }
+  }
   @keyframes commerce27-check-in { from { transform:scale(.78); } to { transform:scale(1); } }
 }
 @media (prefers-reduced-motion:no-preference) {

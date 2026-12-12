@@ -23,7 +23,8 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
     expect(fitsViewport).toBe(true);
     const banner = await hero.locator('.campaign-banner').boundingBox();
     expect(banner?.x).toBeCloseTo(0, 0);
-    expect(banner?.width).toBeCloseTo(page.viewportSize()!.width, 0);
+    // The stable scrollbar gutter occupies part of the viewport on Windows.
+    expect(banner?.width).toBeCloseTo(await page.evaluate(() => document.body.clientWidth), 0);
     if (item.cta === 'Khám phá đồ uống') {
       await expect(hero.locator('.campaign-burst--back')).toHaveAttribute('src', /premium-ice-arc/);
       await expect(hero.locator('.campaign-burst--front')).toHaveCount(0);

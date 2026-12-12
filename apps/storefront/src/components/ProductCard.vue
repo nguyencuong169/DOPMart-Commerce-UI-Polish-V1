@@ -15,6 +15,9 @@ import { stockLimit } from '../utils/guestCart';
 import { comboComponents } from '../stores/catalog';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = defineProps<{ product: Product; loading?: boolean; eager?: boolean }>();
+const compactName = computed(() => props.product.unit
+  ? props.product.name.replace(/\s+\d+(?:[.,]\d+)?\s*(?:ml|l|kg|g|cái)$/i, '')
+  : props.product.name);
 const emit = defineEmits<{ wish: [id: string] }>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const soldOut = computed(() => stockLimit(props.product)===0);
@@ -23,10 +26,22 @@ const inCart=computed(()=>commerce.cart.find(i=>i.id===props.product.id)?.qty??0
 const atLimit=computed(()=>inCart.value>=stockLimit(props.product));
 const waiting=computed(()=>remote&&busy.value);
 const adding=ref(false);
-const {confirmed:showAdded,confirm,clear}=useTransientConfirmation();
+const {confirmed:showAdded,confirm,clear}=useTransientConfirmation(1000);
 const wishing=computed(()=>wishlistPending.value===props.product.id);
+const {confirmed:heartPop,confirm:popHeart,clear:resetHeart}=useTransientConfirmation(300);
+let requestedWish: string | undefined;
+function requestWish(){
+  requestedWish = favorite.value ? undefined : props.product.id;
+  emit('wish', props.product.id);
+}
+watch([favorite, wishing], ([saved, pending]) => {
+  if (pending) return;
+  if (saved && requestedWish === props.product.id) popHeart();
+  else resetHeart();
+  requestedWish = undefined;
+});
 let alive=true;
-watch(()=>props.product.id,clear);
+watch(()=>props.product.id,()=>{ clear(); resetHeart(); requestedWish=undefined; });
 const components = computed(()=>comboComponents.value.get(props.product.id)??[]);
 async function addOne(){
   if(adding.value||waiting.value||props.loading||soldOut.value||atLimit.value)return;
@@ -49,8 +64,8 @@ onBeforeUnmount(()=>{alive=false;});
         <span v-if="discount > 0" class="badge badge-sale">−{{ discount }}%</span>
         <span v-else-if="product.isNew" class="badge badge-new">Mới</span>
         <span v-else-if="product.isFeatured" class="badge badge-hot">Nổi bật</span>
-        <button type="button" class="wish-btn" :class="{ active: favorite }" :aria-pressed="favorite"
-          :aria-label="'Yêu thích ' + product.name" :disabled="loading || waiting || wishlistPending!==null" :aria-busy="wishing || undefined" @click="emit('wish', product.id)">
+        <button type="button" class="wish-btn" :class="{ active: favorite, 'wish-pop': heartPop }" :aria-pressed="favorite"
+          :aria-label="'Yêu thích ' + product.name" :disabled="loading || waiting || wishlistPending!==null" :aria-busy="wishing || undefined" @click="requestWish">
           <LoaderCircle v-if="wishing" class="commerce214-spinner" :size="19" aria-hidden="true"/><Heart v-else :size="19" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
         </button>
       </div>
@@ -58,7 +73,8 @@ onBeforeUnmount(()=>{alive=false;});
       <span v-if="!soldOut && (atLimit || inCart)" class="commerce218-card-status" :data-sold-out="soldOut" :data-in-cart="!soldOut&&!atLimit&&inCart>0">{{soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':inCart+' trong giỏ'}}</span>
     </div>
     <div class="commerce-card-copy">
-      <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ product.name }}</RouterLink>
+      <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-label="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ compactName }}<span class="card-size-suffix">{{ product.name.slice(compactName.length) }}</span></RouterLink>
+      <small v-if="product.unit" class="card-unit" :title="product.unit">{{ product.unit }}</small>
     </div>
     <div class="product-bottom">
       <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>
@@ -67,7 +83,7 @@ onBeforeUnmount(()=>{alive=false;});
         <LoaderCircle v-if="adding" class="commerce214-spinner" :size="19" aria-hidden="true"/>
         <Check v-else-if="showAdded" :size="17" aria-hidden="true"/>
         <ShoppingCart v-else :size="19" aria-hidden="true"/>
-        <span class="add-caption" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : 'Thêm' }}</span>
+        <span class="commerce27-sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : 'Thêm' }}</span>
       </button>
     </div>
   </article>

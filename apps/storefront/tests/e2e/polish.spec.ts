@@ -1,9 +1,11 @@
+import { openHeaderSearch } from './headerSearch';
 import { test,expect } from '@playwright/test';
 test('clear empty catalog state and keyboard search',async({page})=>{
   await page.goto('/products?q=not-a-product');
   await expect(page.locator('.commerce27-state')).toBeVisible();
   await page.getByRole('button',{name:'Xem toàn bộ sản phẩm',exact:true}).click();
   await expect(page.locator('.commerce-product-card').first()).toBeVisible();
+  await openHeaderSearch(page);
   const input=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
   await input.fill('Coca-Cola');
   await input.press('ArrowDown');

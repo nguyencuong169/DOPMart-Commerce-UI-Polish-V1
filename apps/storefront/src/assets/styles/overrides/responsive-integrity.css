@@ -115,13 +115,8 @@
 #catalog-view .catalog-toolbar-surface .catalog-controls-row{flex:0 1 auto;max-width:100%;min-width:0;gap:10px;align-items:flex-end}
 #catalog-view .catalog-toolbar-surface .catalog-extra-filters{align-items:flex-end;gap:10px}
 #catalog-view .catalog-toolbar-surface :is(.catalog-extra-filters label:not(.catalog-mobile-quick),.catalog-sort-wrap){display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;white-space:normal}
-#catalog-view .catalog-toolbar-surface select{height:40px;min-width:0;max-width:100%;border:1px solid var(--commerce-field-line);border-radius:8px;background-color:var(--commerce-paper);color:var(--commerce-ink);font:inherit;padding-inline:10px 24px}
-#catalog-view .catalog-toolbar-surface select option{background:var(--commerce-paper);color:var(--commerce-ink)}
-#catalog-view .catalog-toolbar-surface select option:checked{background:var(--commerce-action-soft);color:var(--commerce-action)}
-#catalog-view .catalog-toolbar-surface select:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
 #catalog-view .catalog-toolbar-surface .catalog213-filter-slot{flex:1 0 100%;min-width:0}
-@media(hover:hover){#catalog-view .catalog-toolbar-surface select:hover{border-color:var(--commerce-action)}}
-@media(max-width:767px){#catalog-view .catalog-compact .catalog-toolbar-surface{padding:10px}#catalog-view .catalog-toolbar-surface .catalog-controls-row{flex:1 1 100%}#catalog-view .catalog-toolbar-surface select{height:44px;font-size:16px}}
+@media(max-width:767px){#catalog-view .catalog-compact .catalog-toolbar-surface{padding:10px}#catalog-view .catalog-toolbar-surface .catalog-controls-row{flex:1 1 100%}}
 
 /* Full-width merchandise surfaces, with consistent inner gutters. */
 .storefront-layout .brand-logo .brand-dop{background:var(--commerce-action)!important;color:var(--commerce-paper)!important}

@@ -1,3 +1,4 @@
+import { openHeaderSearch } from './headerSearch';
 import { test, expect } from '@playwright/test';
 
 test('mobile drawer manages focus, navigation and the background',async({page})=>{
@@ -32,6 +33,7 @@ test('search focus alone keeps navigation; actual viewport occlusion hides it',a
   await page.goto('/');
   const layout=page.locator('.storefront-layout');
   const nav=page.locator('.mobile-bnav');
+  await openHeaderSearch(page);
   await page.getByRole('searchbox',{name:'Tìm sản phẩm'}).fill('coca');
   await expect(layout).toHaveAttribute('data-keyboard-open','false');
   await expect(nav).toBeVisible();

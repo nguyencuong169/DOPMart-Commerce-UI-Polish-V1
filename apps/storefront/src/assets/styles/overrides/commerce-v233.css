@@ -30,7 +30,7 @@
   .commerce-product-card .cart-add-btn[aria-busy=true] .add-caption {font-size:10px;}
 }
 @media(prefers-reduced-motion:no-preference) {
-  .commerce233-count.show {animation:commerce233-count-in 240ms var(--ease-out) both;}
+  .commerce233-count.show {animation:commerce233-count-in 260ms var(--ease-out) both;}
   #pdp-view .commerce233-confirmed svg,
   #pdp-view .pdp25-favorite[aria-pressed=true]:not([aria-busy=true]) svg {animation:commerce233-confirm-in 210ms var(--ease-out) both;}
   @keyframes commerce233-count-in {0%{scale:.8;} 65%{scale:1.12;} 100%{scale:1;}}

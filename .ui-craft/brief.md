@@ -79,6 +79,14 @@ Before marking work complete:
 5. Do not merge or deploy an unverified change as production-ready. If explicitly asked to commit unverified work, disclose blockers and remaining checks.
 6. Update this document when an approved shared pattern or business invariant changes; keep relevant design-system Markdown in sync. Do not weaken the rules to make a change pass.
 
+## Storefront design system — selects, navigation and merchandise
+- Use DopSelect.vue (Reka UI) for all Storefront single-choice fields. Style both the trigger and the portalled listbox in apps/storefront/src/assets/styles/components/storefront-controls.css. Do not use an OS picker for catalog filters. Reuse semantic tokens for hover, highlighted, checked, disabled and focus states.
+- Trigger: 44px height, 10px radius, paper surface, 14px text (16px on phones). Popup: paper surface, rounded corners, shadow, checkmark, readable wrapping and scroll within the viewport. Verify the OPEN list, selection, Escape, keyboard and touch at desktop and mobile widths. Keep the header search focus boundary neutral and visible.
+- Reserve a row above product artwork for the wishlist and badge. Truncate card titles to one line with full name in the link and title. Sidebar groups have a distinct heading and subtle selection. Reserve filled action buttons for adding to cart.
+- Give each select an accessible name. Show a short field label whenever the selected value alone is ambiguous (especially “Tất cả”). Use a single label rhythm for filters and sorting. Keep the result range once, left of pagination, wrapping on narrow screens.
+- Desktop header actions and product-card cart buttons are 44px icon controls with accessible names. Use ink on light surfaces and paper on campaign surfaces. Use action text on hover and an explicit current state. Preserve quantity and success feedback.
+- Sale, new and featured badges share shape, weight and height. Use action, success and warning fills respectively, with explicit text. Preserve sale > new > featured priority.
+
 ## Mandatory Storefront color contract
 - Sources of truth: `apps/storefront/src/assets/styles/tokens/design-tokens.css` and existing commerce override tokens (including commerce-v27, v228 and v235). Commerce actions use `--commerce-action`, `--commerce-action-hover`, `--commerce-focus`; neutral, paper, canvas and disabled roles use existing commerce tokens. Do not introduce a parallel palette.
 - Primary default uses action, hover/pressed uses action-hover, focus-visible uses focus, disabled uses disabled-bg/disabled-ink. Secondary uses existing neutral/paper and action/line roles. Selected states must be distinct and accessible; preserve success/busy states. Status colors are semantic only. Check text contrast, icons, borders, forms, dialogs and toasts at all states.
