@@ -11,6 +11,10 @@
 
 /* Consolidated semantic aliases & layout scale tokens */
 :root {
+  --commerce-ink: var(--text-main);
+  --commerce-muted: var(--text-secondary);
+  --commerce-touch: 44px;
+  --commerce-section-gap: clamp(16px, 2vw, 24px);
   --brand-coral: var(--commerce-action);
   --primary: var(--commerce-action);
   --primary-hover: var(--commerce-action-hover);
@@ -20,16 +24,16 @@
   --surface-sunken: var(--commerce-neutral);
   --surface-card: var(--commerce-paper);
   --surface-canvas: var(--commerce-canvas);
-  --container-max-width: 100%;
+  --container-max-width: 1360px;
   --commerce-page-gutter: clamp(16px, 2.4vw, 40px);
-  --commerce-home-section-gap: clamp(28px, 3.6vw, 46px);
+  --commerce-home-section-gap: clamp(24px, 3vw, 38px);
   --commerce-action-soft: color-mix(in srgb, var(--commerce-action) 10%, var(--commerce-paper));
   --commerce-red: var(--commerce-action);
   --commerce-btn-height: 44px;
   --commerce-btn-height-sm: 36px;
   --commerce-btn-radius: 10px;
   --commerce-sticky-height: 64px;
-  --commerce-card-title: 15px;
+  --commerce-card-title: 14px;
   --commerce-nav-space: 0px;
   --commerce-rail-space: 0px;
   --commerce-bottom-space: calc(var(--commerce-nav-space) + var(--commerce-rail-space));
@@ -37,23 +41,30 @@
   --commerce-caption-size: 12px;
   --commerce-body-leading: 1.55;
   --commerce-panel-heading-size: clamp(17px, 1.45vw, 20px);
-  --commerce-card-leading: 1.4;
+  --commerce-card-leading: 1.38;
   --commerce-card-title-height: calc(var(--commerce-card-title) * var(--commerce-card-leading) * 2);
-  --commerce-state-height: clamp(224px,25vw,280px);
+  --commerce-state-height: clamp(216px, 24vw, 272px);
   --commerce-panel-radius: 16px;
+  --commerce-card-radius: 16px;
+  --commerce-panel-shadow: var(--shadow-card);
   --commerce-control-radius: 10px;
   --commerce-media-radius: 10px;
-  --commerce-title-size: clamp(22px, 2.3vw, 30px);
+  --commerce-title-size: clamp(22px, 2.25vw, 28px);
   --commerce-section-size: clamp(20px, 1.9vw, 26px);
 }
 
 @media (max-width: 767px) {
   :root {
     --commerce-sticky-height: 50px;
-    --commerce-card-title: 14px;
+    --commerce-card-title: 13px;
+    --commerce-card-leading: 1.34;
     --commerce-nav-space: var(--commerce-nav-measured,calc(64px + env(safe-area-inset-bottom,0px)));
     --commerce-rail-space: var(--commerce-rail-measured,0px);
     --commerce-page-gutter: 14px;
+    --commerce-section-gap: 14px;
+    --commerce-title-size: 20px;
+    --commerce-section-size: 17px;
+    --commerce-panel-heading-size: 16px;
     --home-gutter: 14px;
   }
 }

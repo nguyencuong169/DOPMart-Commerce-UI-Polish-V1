@@ -871,7 +871,7 @@
   color: var(--commerce-action);
   font: 700 13.5px/1.3 var(--font-body);
   text-align: right;
-  min-height: 36px;
+  min-height: 40px;
   white-space: nowrap;
   max-width: none;
   padding: 6px 10px;
@@ -984,13 +984,13 @@
 
 @media (min-width: 1080px) {
   #deals-view #deals-category-sec #deals-category-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 768px) and (max-width: 1079px) {
   #deals-view #deals-category-sec #deals-category-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -1011,12 +1011,18 @@
   background: var(--commerce-paper);
   border: 1px solid var(--commerce-line);
   border-radius: var(--commerce-panel-radius);
-  box-shadow: none;
+  box-shadow: var(--commerce-panel-shadow);
+}
+
+#deals-view .deals-hero-card {
+  background: linear-gradient(118deg, var(--commerce-paper) 54%, color-mix(in srgb, var(--commerce-promo-warm) 52%, var(--commerce-paper)) 100%);
+  box-shadow: var(--commerce-panel-shadow);
 }
 
 #deals-view .deals-hero-grid {
   max-width: none;
-  gap: clamp(18px, 3vw, 40px);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(20px, 3vw, 40px);
   align-items: center;
 }
 
@@ -1058,20 +1064,22 @@
 }
 
 #deals-view .deals-hero-visual {
-  background: var(--commerce-neutral);
-  border: 1px solid var(--commerce-line);
-  border-radius: var(--commerce-panel-radius);
-  padding: clamp(12px, 2vw, 20px);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: clamp(4px, 1vw, 12px);
   display: grid;
   place-items: center;
 }
 
 #deals-view .deals-hero-visual img {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: auto;
-  max-height: 270px;
+  max-height: 224px;
   object-fit: contain;
   filter: none;
+  mix-blend-mode: multiply;
 }
 
 #deals-view .coupon-strip-icon {
@@ -1107,17 +1115,14 @@
 }
 
 #deals-view .deal-filter-chip {
-  min-height: 36px;
+  min-height: 40px;
   height: auto;
-  padding: 0 12px;
+  padding: 0 14px;
   border-radius: var(--commerce-control-radius);
   background: var(--commerce-neutral);
   border: 1px solid var(--commerce-line);
   color: var(--commerce-ink);
-  font-size: 13px;
   font-weight: 650;
-  white-space: nowrap;
-  flex: 0 0 auto;
   transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
 }
 
@@ -1151,13 +1156,14 @@
   :is(#storefront-view.commerce-home, #deals-view, .purchase-page) .commerce218-section-head .commerce218-section-action {
     max-width: none;
     white-space: nowrap;
+    min-height: 44px;
     font-size: 12.5px;
   }
 }
 
 #deals-view {
-  padding-top: clamp(14px, 2vw, 24px);
-  padding-bottom: clamp(28px, 4vw, 52px);
+  padding-top: 20px;
+  padding-bottom: 44px;
 }
 
 #deals-view > :is(.deals-hero, .section-block),
@@ -1167,12 +1173,17 @@
   max-width: var(--container-max-width);
   width: 100%;
   margin: 0 auto;
-  padding: clamp(6px, 1vw, 12px) var(--commerce-page-gutter);
+  padding: 10px var(--commerce-page-gutter);
   box-sizing: border-box;
 }
 
 #deals-view > .deals-hero {
   padding-top: 0;
+  padding-bottom: 10px;
+}
+
+#deals-view > :last-child {
+  padding-bottom: 0;
 }
 
 #deals-view > .deals-hero > .container,
@@ -1186,7 +1197,11 @@
 
 #deals-view > .deals-hero > .container {
   display: grid;
-  gap: 0;
+  gap: var(--commerce-section-gap);
+}
+
+#deals-view > .deals-hero > .container > .purchase-breadcrumb {
+  margin: 0 0 -4px;
 }
 
 @media (max-width: 959px) {
@@ -1217,7 +1232,7 @@
 
 @media (max-width: 767px) {
   #deals-view {
-    padding-top: 10px;
+    padding-top: 12px;
     padding-bottom: 24px;
   }
   #deals-view > :is(.deals-hero, .section-block),
@@ -1225,6 +1240,12 @@
   #deals-view #deals-hot-shelf {
     padding-inline: var(--commerce-page-gutter);
     padding-block: 8px;
+  }
+  #deals-view > .deals-hero {
+    padding-top: 0;
+  }
+  #deals-view > :last-child {
+    padding-bottom: 0;
   }
   #deals-view .commerce-deals-grid,
   #deals-view #deals-hot-grid.commerce-deals-grid,
@@ -1234,7 +1255,7 @@
   }
   #deals-view > .deals-hero > .container {
     display: grid;
-    gap: 12px;
+    gap: var(--commerce-section-gap);
   }
   #deals-view > .deals-hero > .container,
   #deals-view > .section-block > .container {
@@ -1247,10 +1268,10 @@
   }
   #deals-view .deals-hero-card,
   #deals-view .coupon-strip-card {
-    padding: 15px 16px;
-    border: 0;
-    border-radius: 20px;
-    box-shadow: 0 2px 12px color-mix(in srgb, var(--commerce-ink) 5%, transparent);
+    padding: 16px;
+    border: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
+    border-radius: var(--commerce-panel-radius);
+    box-shadow: var(--commerce-panel-shadow);
     overflow: hidden;
   }
   #deals-view .coupon-strip-card {
@@ -1258,9 +1279,9 @@
   }
   #deals-view .coupon-strip-empty {
     margin: 0;
-    padding: 10px 12px;
+    padding: 11px 12px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--commerce-control-radius);
     background: var(--commerce-neutral);
     font-size: 13px;
   }
@@ -1268,8 +1289,8 @@
   #deals-view .section-head.commerce218-section-head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    margin-bottom: 10px;
-    gap: 6px 12px;
+    margin-bottom: 12px;
+    gap: 6px 8px;
     align-items: center;
   }
   #deals-view .commerce218-section-head .section-kicker,
@@ -1287,12 +1308,12 @@
     display: block;
     min-width: 0;
     margin: 0;
-    font-size: clamp(16px, 4.3vw, 18px);
+    font-size: clamp(15.5px, 4.1vw, 17px);
     font-weight: 800;
     letter-spacing: -0.025em;
-    line-height: 1.25;
+    line-height: 1.24;
     white-space: normal;
-    text-wrap: wrap;
+    text-wrap: balance;
     overflow-wrap: break-word;
   }
   #deals-view .commerce218-section-head .commerce218-section-action,
@@ -1304,9 +1325,9 @@
     justify-content: flex-end;
     grid-column: 2;
     grid-row: 1;
-    min-height: 28px;
-    padding: 0;
-    margin: 0;
+    min-height: 44px;
+    padding: 0 4px;
+    margin: 0 -4px 0 0;
     align-self: center;
     justify-self: end;
     flex-shrink: 0;
@@ -1351,30 +1372,32 @@
   }
   #deals-view .deals-hero-actions .purchase-btn {
     width: auto;
-    min-height: 36px;
-    height: 36px;
-    padding: 0 15px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 18px;
     font-size: 13px;
     border-radius: 9999px;
   }
   #deals-view .deals-filter-pills {
     flex-wrap: nowrap;
     overflow-x: auto;
-    gap: 8px;
-    margin: 0 0 14px;
-    padding: 2px 24px 4px 0;
+    overscroll-behavior-x: contain;
     scrollbar-width: none;
     -ms-overflow-style: none;
-    -webkit-mask-image: linear-gradient(to right, var(--commerce-ink) calc(100% - 22px), transparent);
-    mask-image: linear-gradient(to right, var(--commerce-ink) calc(100% - 22px), transparent);
+    margin: 0 calc(var(--commerce-page-gutter) * -1) 14px;
+    padding: 2px 32px 6px var(--commerce-page-gutter);
+    scroll-padding-inline: var(--commerce-page-gutter);
+    -webkit-mask-image: linear-gradient(to right, var(--commerce-ink) calc(100% - 30px), transparent);
+    mask-image: linear-gradient(to right, var(--commerce-ink) calc(100% - 30px), transparent);
   }
   #deals-view .deals-filter-pills::-webkit-scrollbar {
     display: none;
   }
   #deals-view .deal-filter-chip {
-    min-height: 36px;
-    height: 36px;
-    padding: 0 14px;
+    flex: 0 0 auto;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 16px;
     font-size: 13px;
     font-weight: 600;
     border: 0;
@@ -1417,11 +1440,53 @@
 
 #deals-view .coupon-strip-empty {
   background: var(--commerce-neutral);
-  border: 0;
-  border-radius: 10px;
+  border: 1px dashed var(--commerce-control-line);
+  border-radius: 12px;
   padding: 12px 16px;
   margin: 0;
   font-size: 13.5px;
   text-align: center;
 }
+
+@media (min-width: 1024px) {
+  #deals-view .coupon-strip-card:has(.coupon-strip-empty) {
+    grid-template-columns: minmax(220px, auto) minmax(0, 1fr);
+    align-items: center;
+    padding: 16px 24px;
+    gap: 20px;
+  }
+  #deals-view .coupon-strip-card:has(.coupon-strip-empty) .coupon-strip-head {
+    flex-direction: row;
+    align-items: center;
+    padding-top: 0;
+  }
+  #deals-view .coupon-strip-card:has(.coupon-strip-empty) .coupon-strip-empty {
+    grid-column: 2 / -1;
+    text-align: left;
+  }
+}
+
+#deals-view #deals-hot-grid {
+  --commerce-state-height: 156px;
+}
+
+#deals-view #deals-hot-grid .commerce27-state {
+  min-height: 156px;
+  padding: 22px 20px;
+  gap: 8px;
+  background: var(--commerce-neutral);
+  border: 1px dashed color-mix(in srgb, var(--commerce-line) 92%, transparent);
+  border-radius: var(--commerce-control-radius);
+  box-shadow: none;
+}
+
+@media (max-width: 767px) {
+  #deals-view #deals-hot-grid .commerce27-state {
+    background: var(--commerce-paper);
+    border: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
+    border-radius: var(--commerce-panel-radius);
+    box-shadow: var(--commerce-panel-shadow);
+  }
+}
+
 

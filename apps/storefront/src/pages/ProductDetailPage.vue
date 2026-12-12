@@ -40,7 +40,8 @@ import { purchasePlan, pairPlan } from "../utils/productPurchase";
 import { stockLimit } from "../utils/guestCart";
 import { discountPercent } from "../utils/discountPercent";
 import { formatMoney } from "../utils/formatMoney";
-import ProductGrid from "../components/ProductGrid.vue";
+import ProductCard from "../components/ProductCard.vue";
+import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 import { discovery, recordProductView, clearViewed } from "../stores/discovery";
@@ -107,7 +108,7 @@ const related = computed(() =>
         mode: "related",
         anchor: [p.value],
         exclude: pairChoices.value.map((item) => item.id),
-        limit: 4,
+        limit: 10,
       })
     : [],
 );
@@ -733,9 +734,18 @@ void loadCombos();
             actionLabel="Xem tất cả →"
             @action="actions.openCatalogCategory(p.category)"
           />
-          <div class="product-grid pdp211-related-grid">
-            <ProductGrid :items="related" @wish="actions.toggleWish" />
-          </div>
+          <HorizontalCarousel
+            label="Sản phẩm gợi ý tương tự"
+            track-class="pdp211-related-carousel"
+            item-variant="product"
+          >
+            <ProductCard
+              v-for="item in related"
+              :key="item.id"
+              :product="item"
+              @wish="actions.toggleWish"
+            />
+          </HorizontalCarousel>
         </section>
       </template>
       <EmptyState

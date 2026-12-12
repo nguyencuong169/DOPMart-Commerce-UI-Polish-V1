@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { LayoutGrid, Boxes, Tag, Heart, Package, Info, X, ChevronRight } from '@lucide/vue';
+import { LayoutGrid, Boxes, Tag, Heart, Package, Info, X } from '@lucide/vue';
 import { actions } from '../runtime/storefront';
 import { drawerOpen, setDrawerOpen } from '../stores/mobileUi';
 import { wishlistCount } from '../stores/commerce';
@@ -18,7 +18,7 @@ loadCategories();
 
 const categoryLinks = computed(() => {
   if (categories.length) {
-    return categories.map((cat) => ({
+    return categories.slice(0, 7).map((cat) => ({
       to: `/products?category=${encodeURIComponent(cat.id)}`,
       label: cat.name,
       icon: cat.id === 'combo' ? Boxes : Tag,
@@ -31,7 +31,8 @@ const categoryLinks = computed(() => {
     { to: '/products?category=instant', label: 'Mì & Ăn liền', icon: Tag, active: () => route.name === 'catalog' && route.query.category === 'instant' },
     { to: '/products?category=sweets', label: 'Bánh kẹo', icon: Tag, active: () => route.name === 'catalog' && route.query.category === 'sweets' },
     { to: '/products?category=dry', label: 'Đồ khô', icon: Tag, active: () => route.name === 'catalog' && route.query.category === 'dry' },
-    { to: '/products?category=combo', label: 'Combo tiết kiệm', icon: Boxes, active: () => route.name === 'catalog' && route.query.category === 'combo' },
+    { to: '/products?category=combo', label: 'Combo', icon: Boxes, active: () => route.name === 'catalog' && route.query.category === 'combo' },
+    { to: '/deals', label: 'Ưu đãi', icon: Tag, active: () => route.name === 'deals' },
   ];
 });
 
@@ -79,22 +80,24 @@ function openAbout() { setDrawerOpen(false); void actions.openStorefrontSection(
   <aside ref="drawer" aria-label="Menu danh mục và tiện ích" role="dialog" :aria-modal="drawerOpen || undefined" :aria-hidden="!drawerOpen" :inert="!drawerOpen" class="mobile-drawer" :class="{ open: drawerOpen }" id="mobile-drawer" @keydown="onKeydown">
     <div class="drawer213-heading">
       <RouterLink class="brand-logo" to="/" aria-label="DOP Mart — Trang chủ" @click="setDrawerOpen(false)"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span></RouterLink>
-      <button ref="closeButton" type="button" aria-label="Đóng menu" class="modal-close" @click="setDrawerOpen(false)"><X :size="22" aria-hidden="true"/></button>
+      <button ref="closeButton" type="button" aria-label="Đóng menu" class="modal-close" @click="setDrawerOpen(false)"><X :size="20" aria-hidden="true"/></button>
     </div>
     <nav class="commerce231-drawer-links" aria-label="Danh mục ngành hàng">
       <p class="drawer-section-label">Danh mục mua nhanh</p>
-      <RouterLink to="/products" class="drawer-link" :aria-current="route.name === 'catalog' && (!route.query.category || route.query.category === 'all') ? 'page' : undefined" @click="setDrawerOpen(false)">
-        <LayoutGrid :size="20" aria-hidden="true"/><span>Tất cả sản phẩm</span><ChevronRight :size="16" aria-hidden="true"/>
-      </RouterLink>
-      <RouterLink v-for="cat in categoryLinks" :key="cat.to" :to="cat.to" class="drawer-link" :aria-current="cat.active() ? 'page' : undefined" @click="setDrawerOpen(false)">
-        <component :is="cat.icon" :size="20" aria-hidden="true"/><span>{{ cat.label }}</span><ChevronRight :size="16" aria-hidden="true"/>
-      </RouterLink>
+      <div class="drawer-quick-grid">
+        <RouterLink to="/products" class="drawer-quick-btn" :aria-current="route.name === 'catalog' && (!route.query.category || route.query.category === 'all') ? 'page' : undefined" @click="setDrawerOpen(false)">
+          <LayoutGrid :size="16" aria-hidden="true"/><span>Tất cả</span>
+        </RouterLink>
+        <RouterLink v-for="cat in categoryLinks" :key="cat.to" :to="cat.to" class="drawer-quick-btn" :aria-current="cat.active() ? 'page' : undefined" @click="setDrawerOpen(false)">
+          <component :is="cat.icon" :size="16" aria-hidden="true"/><span>{{ cat.label }}</span>
+        </RouterLink>
+      </div>
 
       <p class="drawer-section-label drawer-section-label--spaced">Tiện ích & Hỗ trợ</p>
       <RouterLink v-for="item in utilityLinks" :key="item.to" :to="item.to" class="drawer-link" :aria-current="item.active() ? 'page' : undefined" @click="setDrawerOpen(false)">
-        <component :is="item.icon" :size="20" aria-hidden="true"/><span>{{ item.label }}</span><span v-if="item.badge() > 0" class="commerce231-drawer-count">{{ item.badge() > 99 ? '99+' : item.badge() }}</span><ChevronRight :size="16" aria-hidden="true"/>
+        <component :is="item.icon" :size="18" aria-hidden="true"/><span>{{ item.label }}</span><span v-if="item.badge() > 0" class="commerce231-drawer-count">{{ item.badge() > 99 ? '99+' : item.badge() }}</span>
       </RouterLink>
-      <button type="button" class="drawer-link" @click="openAbout"><Info :size="20" aria-hidden="true"/><span>Về DOP Mart</span><ChevronRight :size="16" aria-hidden="true"/></button>
+      <button type="button" class="drawer-link" @click="openAbout"><Info :size="18" aria-hidden="true"/><span>Về DOP Mart</span></button>
     </nav>
   </aside>
 </template>

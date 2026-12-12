@@ -1,30 +1,50 @@
 /* Commerce Surface, Line & Success Palette Tokens */
 :root {
-  --commerce-control-radius: 10px;
-  --commerce-panel-radius: 14px;
-  --commerce-media-radius: 10px;
-  --commerce-touch: 44px;
-  --commerce-ink: var(--text-main);
-  --commerce-muted: var(--text-secondary);
   --commerce-paper: #fff;
   --commerce-neutral: #f5f4f0;
   --commerce-line: var(--border-hairline);
   --commerce-control-line: #d7d1c8;
   --commerce-success: #216846;
   --commerce-success-bg: #e9f4ed;
-  --commerce-title-size: clamp(24px,3vw,40px);
-  --commerce-section-size: clamp(20px,2.4vw,30px);
-  --commerce-page-gutter: clamp(16px,3vw,44px);
-  --commerce-section-gap: clamp(14px,2vw,22px);
 }
-@media (max-width: 767px) {
-  :root {
-    --commerce-page-gutter: 16px;
-    --commerce-section-gap: 16px;
-  }
+
+/* Unified DOP Mart red scrollbar across viewport, drawers, and carousels */
+html,
+body,
+.storefront-layout,
+.storefront-layout * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--commerce-action) 65%, transparent) color-mix(in srgb, var(--commerce-action) 10%, transparent);
 }
-@media (max-width: 359px) {
-  :root {
-    --commerce-page-gutter: 12px;
-  }
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.storefront-layout::-webkit-scrollbar,
+.storefront-layout *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track,
+.storefront-layout::-webkit-scrollbar-track,
+.storefront-layout *::-webkit-scrollbar-track {
+  background: color-mix(in srgb, var(--commerce-action) 9%, transparent);
+  border-radius: 9999px;
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb,
+.storefront-layout::-webkit-scrollbar-thumb,
+.storefront-layout *::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--commerce-action) 62%, transparent);
+  border-radius: 9999px;
+}
+
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover,
+.storefront-layout::-webkit-scrollbar-thumb:hover,
+.storefront-layout *::-webkit-scrollbar-thumb:hover {
+  background: var(--commerce-action);
+}
+

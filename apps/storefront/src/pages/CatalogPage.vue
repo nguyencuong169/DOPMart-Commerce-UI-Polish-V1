@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch, ref, nextTick } from "vue";
-import { SlidersHorizontal, X, ShoppingCart, ArrowRight, Check, ChevronRight } from "@lucide/vue";
+import { SlidersHorizontal, X, ShoppingCart, ArrowRight, Check, ChevronRight, RotateCcw } from "@lucide/vue";
 import {
   catalog,
   filtered,
@@ -18,6 +18,7 @@ import { useRoute, useRouter } from "vue-router";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import CategoryTile from "../components/common/CategoryTile.vue";
+import DopSelect from "../components/common/DopSelect.vue";
 import { cartCount, commerce } from "../stores/commerce";
 import { catalogBasketSummary } from "../utils/cartTotals";
 import { formatMoney } from "../utils/formatMoney";
@@ -75,6 +76,35 @@ const quick = [
   { id: "sale", name: "Đang giảm giá" },
   { id: "featured", name: "Nổi bật" },
 ];
+const sortSelectOptions = computed(() => [
+  { value: "popular", label: catalog.query.trim() ? "Phù hợp nhất" : "Nổi bật" },
+  { value: "new", label: "Hàng mới về" },
+  { value: "price-asc", label: "Giá thấp đến cao" },
+  { value: "price-desc", label: "Giá cao đến thấp" },
+  { value: "discount-desc", label: "Ưu đãi cao nhất" },
+]);
+const quickSelectOptions = computed(() =>
+  quick.map((q) => ({ value: q.id, label: q.name })),
+);
+const brandSelectOptions = computed(() => [
+  { value: "", label: "Tất cả" },
+  ...brands.value.map((b) => ({ value: b, label: b })),
+]);
+const priceSelectOptions = computed(() => [
+  { value: 0, label: "Mọi mức giá" },
+  ...priceOptions.value.map((price) => ({
+    value: price,
+    label: `Đến ${formatMoney(price)}`,
+  })),
+]);
+const stockSelectOptions = [
+  { value: "all", label: "Tất cả" },
+  { value: "in", label: "Còn hàng" },
+  { value: "out", label: "Hết hàng" },
+];
+const stockFilterValue = computed(() =>
+  catalog.inStock ? "in" : catalog.outOfStock ? "out" : "all",
+);
 const pages=computed(()=>pageWindow(catalog.page,totalPages.value));
 const approximate=computed(()=>catalog.query.trim()&&filtered.value.length>0&&searchHits.value.some(hit=>hit.approximate&&filtered.value.some(p=>p.id===hit.product.id)));
 const start = computed(() =>
@@ -103,16 +133,25 @@ function count(id: string) {
         <aside class="catalog-sidebar" aria-label="Danh mục và bộ lọc sản phẩm">
           <div class="catalog-side-group">
             <h2 class="catalog-side-heading">Danh mục sản phẩm</h2>
-            <button class="catalog-mchip" :class="{active:catalog.category==='all'}" :aria-pressed="catalog.category==='all'" @click="category('all')"><span>Tất cả sản phẩm</span><span class="catalog-count">{{count('all')}}</span></button>
-              <CategoryTile
-                v-for="c in catList"
-                :key="c.id"
-                :id="c.id"
-                :name="c.name"
-                :icon="c.icon"
-                :selected="catalog.category === c.id"
-                @select="category(c.id, true)"
-              />
+            <CategoryTile
+              id="all"
+              name="Tất cả sản phẩm"
+              variant="row"
+              :count="count('all')"
+              :selected="catalog.category === 'all'"
+              @select="category('all')"
+            />
+            <CategoryTile
+              v-for="c in catList"
+              :key="c.id"
+              :id="c.id"
+              :name="c.name"
+              :icon="c.icon"
+              variant="row"
+              :count="count(c.id)"
+              :selected="catalog.category === c.id"
+              @select="category(c.id, true)"
+            />
           </div>
           <div class="catalog-side-group">
             <h2 class="catalog-side-heading">Bộ lọc nhanh</h2>
@@ -136,13 +175,20 @@ function count(id: string) {
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
           <nav class="catalog-mobile-pills" aria-label="Danh mục sản phẩm">
-            <CategoryTile id="all" name="Tất cả" :selected="catalog.category === 'all'" @select="category('all')" />
+            <CategoryTile
+              id="all"
+              name="Tất cả"
+              variant="pill"
+              :selected="catalog.category === 'all'"
+              @select="category('all')"
+            />
             <CategoryTile
               v-for="c in catList"
               :key="c.id"
               :id="c.id"
               :name="c.name"
               :icon="c.icon"
+              variant="pill"
               :selected="catalog.category === c.id"
               @select="category(c.id, true)"
             />
@@ -166,24 +212,53 @@ function count(id: string) {
                   <button type="button" class="catalog-sheet-close" aria-label="Đóng bộ lọc" @click="closeFilters"><X :size="18" aria-hidden="true"/></button>
                 </div>
               </div>
-              <label class="catalog-sort-wrap"><span>Sắp xếp</span><select
-                :value="catalog.sort"
-                class="orders-filter-select catalog-sort-select"
-                @change="changeFilter({sort:($event.target as HTMLSelectElement).value})"
-              >
-                <option value="popular">{{catalog.query.trim()?'Phù hợp nhất':'Nổi bật'}}</option>
-                <option value="new">Hàng mới về</option>
-                <option value="price-asc">Giá thấp đến cao</option>
-                <option value="price-desc">Giá cao đến thấp</option>
-                <option value="discount-desc">Ưu đãi cao nhất</option>
-              </select></label>
-              <label class="catalog-mobile-quick">Trạng thái <select  :value="catalog.quick" @change="changeFilter({quick:($event.target as HTMLSelectElement).value})"><option v-for="q in quick" :key="q.id" :value="q.id">{{q.name}}</option></select></label>
-              <label>Thương hiệu <select  :value="catalog.brand" @change="changeFilter({brand:($event.target as HTMLSelectElement).value})"><option value="">Tất cả</option><option v-for="b in brands" :key="b" :value="b">{{b}}</option></select></label>
-              <label>Khoảng giá <select  :value="catalog.maxPrice" @change="changeFilter({maxPrice:Number(($event.target as HTMLSelectElement).value)})"><option :value="0">Mọi mức giá</option><option v-for="price in priceOptions" :key="price" :value="price">Đến {{formatMoney(price)}}</option></select></label>
-              <label>Tình trạng hàng <select :value="catalog.inStock?'in':catalog.outOfStock?'out':'all'" @change="changeFilter({inStock:($event.target as HTMLSelectElement).value==='in',outOfStock:($event.target as HTMLSelectElement).value==='out'})"><option value="all">Tất cả</option><option value="in">Còn hàng</option><option value="out">Hết hàng</option></select></label>
-              
+              <div class="catalog-filter-field catalog-sort-wrap">
+                <DopSelect
+                  label="Sắp xếp"
+                  :model-value="catalog.sort"
+                  :options="sortSelectOptions"
+                  :active="catalog.sort !== 'popular'"
+                  @change="changeFilter({ sort: String($event) })"
+                />
+              </div>
+              <div class="catalog-filter-field catalog-mobile-quick">
+                <DopSelect
+                  label="Trạng thái"
+                  :model-value="catalog.quick"
+                  :options="quickSelectOptions"
+                  :active="catalog.quick !== 'all'"
+                  @change="changeFilter({ quick: String($event) })"
+                />
+              </div>
+              <div class="catalog-filter-field">
+                <DopSelect
+                  label="Thương hiệu"
+                  :model-value="catalog.brand"
+                  :options="brandSelectOptions"
+                  :active="!!catalog.brand"
+                  @change="changeFilter({ brand: String($event) })"
+                />
+              </div>
+              <div class="catalog-filter-field">
+                <DopSelect
+                  label="Khoảng giá"
+                  :model-value="catalog.maxPrice"
+                  :options="priceSelectOptions"
+                  :active="!!catalog.maxPrice"
+                  @change="changeFilter({ maxPrice: Number($event) })"
+                />
+              </div>
+              <div class="catalog-filter-field">
+                <DopSelect
+                  label="Tình trạng hàng"
+                  :model-value="stockFilterValue"
+                  :options="stockSelectOptions"
+                  :active="catalog.inStock || catalog.outOfStock"
+                  @change="changeFilter({ inStock: String($event) === 'in', outOfStock: String($event) === 'out' })"
+                />
+              </div>
               <div class="catalog-sheet-actions">
-                <button v-if="activeFilterCount" type="button" class="purchase-btn purchase-btn-outline catalog-sheet-reset" @click="clearFilters">Đặt lại</button>
+                <button v-if="activeFilterCount" type="button" class="purchase-btn purchase-btn-outline catalog-sheet-reset" @click="clearFilters"><RotateCcw :size="14" aria-hidden="true"/> Xóa bộ lọc</button>
                 <button type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} sản phẩm</button>
               </div>
             </div>

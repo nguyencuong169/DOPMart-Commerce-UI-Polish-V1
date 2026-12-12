@@ -699,12 +699,13 @@ h6 {
 #cart-view .purchase-panel,
 #checkout-view .purchase-panel {
   border: 1px solid var(--commerce-line);
-  box-shadow: none;
+  box-shadow: var(--commerce-panel-shadow);
 }
 
 #cart-view .purchase-layout,
 #checkout-view .purchase-layout {
   grid-template-columns: minmax(0,1fr) minmax(320px,380px);
+  gap: var(--commerce-section-gap);
 }
 
 #cart-view .purchase-action-bar .purchase-btn-primary,
@@ -811,7 +812,7 @@ h6 {
 .purchase-page .purchase-panel {
   border-radius: var(--commerce-panel-radius);
   border-color: var(--commerce-line);
-  box-shadow: none;
+  box-shadow: var(--commerce-panel-shadow);
 }
 
 .purchase-page .checkout-input[aria-invalid=true] {
@@ -957,7 +958,7 @@ h6 {
   background: var(--commerce-paper);
   border: 1px solid var(--commerce-line);
   border-radius: var(--commerce-panel-radius);
-  box-shadow: none;
+  box-shadow: var(--commerce-panel-shadow);
 }
 
 .commerce29-state .commerce29-state-actions .purchase-btn {
@@ -994,10 +995,13 @@ h6 {
 
 .storefront-layout,
 .storefront-content,
-.storefront-content > *,
-.storefront-content .container {
+.storefront-content > * {
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+
+.storefront-content .container {
+  min-inline-size: 0;
 }
 
 .storefront-content :is(.purchase-btn,.cart-group-cta) svg {
@@ -1014,8 +1018,8 @@ h6 {
 
 #cart-view.purchase-page,
 #checkout-view.purchase-page {
-  padding-top: clamp(14px, 2vw, 24px);
-  padding-bottom: clamp(28px, 4vw, 52px);
+  padding-top: 20px;
+  padding-bottom: 44px;
 }
 
 .purchase-page .purchase-panel.purchase-page-header {
@@ -1026,7 +1030,7 @@ h6 {
   margin-bottom: var(--commerce-section-gap);
   display: grid;
   gap: 16px;
-  box-shadow: none;
+  box-shadow: var(--commerce-panel-shadow);
 }
 
 .purchase-page .purchase-page-header .purchase-steps {
@@ -1056,8 +1060,8 @@ h6 {
 @media (max-width: 767px) {
   #cart-view.purchase-page,
   #checkout-view.purchase-page {
-    padding-top: 8px;
-    padding-bottom: 20px;
+    padding-top: 12px;
+    padding-bottom: 24px;
   }
   .purchase-page .purchase-panel.purchase-page-header {
     background: transparent;
@@ -1095,37 +1099,37 @@ h6 {
     display: none;
   }
   .purchase-page .purchase-page-header .commerce218-page-heading h1 {
-    font-size: 19px;
+    font-size: var(--commerce-title-size);
     margin: 0;
     line-height: 1.2;
   }
   .purchase-page .purchase-page-header .commerce218-heading-actions .purchase-text-link {
-    min-height: 30px;
-    padding-block: 2px;
+    min-height: 44px;
+    padding-block: 4px;
     font-size: 12.5px;
     white-space: nowrap;
   }
   .purchase-page .purchase-page-header .commerce218-heading-actions .purchase-btn {
-    min-height: 34px;
-    padding: 4px 12px;
+    min-height: 44px;
+    padding: 6px 14px;
     font-size: 12.5px;
   }
   .purchase-layout {
-    gap: 12px;
+    gap: 16px;
   }
   .purchase-column {
-    gap: 12px;
+    gap: 16px;
   }
   .purchase-panel {
     padding: 14px;
-    border-radius: 12px;
+    border-radius: var(--commerce-panel-radius);
   }
   .purchase-quantity {
-    grid-template-columns: 36px 26px 36px;
+    grid-template-columns: 44px 28px 44px;
   }
   .purchase-quantity button {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
   }
   .commerce-login.purchase-page {
     padding-top: 8px;

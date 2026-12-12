@@ -2,499 +2,311 @@
 .login-view {
   display: none;
   position: relative;
-  overflow: clip;
+  min-height: calc(100vh - 110px);
+  padding: 24px 0 44px;
+  background: radial-gradient(circle at 8% 82%, color-mix(in srgb, var(--commerce-promo-gold) 45%, transparent) 0%, transparent 32%),
+        radial-gradient(circle at 96% 12%, color-mix(in srgb, var(--commerce-promo-gold) 25%, transparent) 0%, transparent 24%),
+        var(--bg-page);
+  overflow: hidden;
 }
 
 .login-view.active {
   display: block;
 }
 
-#login-view.commerce-login.purchase-page {
-  min-height: calc(100dvh - 130px);
-  padding-top: clamp(16px, 2.2vw, 28px);
-  padding-bottom: clamp(32px, 4.5vw, 56px);
-  background:
-    radial-gradient(
-      circle at 12% 18%,
-      color-mix(in srgb, var(--accent) 12%, transparent) 0%,
-      transparent 38%
-    ),
-    radial-gradient(
-      circle at 88% 82%,
-      color-mix(in srgb, var(--error) 6%, transparent) 0%,
-      transparent 42%
-    ),
-    var(--commerce-canvas);
-}
-
-#login-view.commerce-login .container {
-  max-width: var(--container-max-width, 1440px);
-}
-
-/* Main Split Showcase Card */
-.commerce-login .login-shell-card.purchase-panel {
-  padding: 0;
-  overflow: hidden;
-  width: 100%;
-  margin-inline: auto;
-  background: var(--commerce-paper);
-  border: 1px solid color-mix(in srgb, var(--commerce-line) 90%, transparent);
-  border-radius: 24px;
-  box-shadow: 0 20px 52px color-mix(in srgb, var(--commerce-ink) 7%, transparent);
-}
-
-.commerce-login .login-shell-card .login-grid {
+.login-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 0;
-  align-items: stretch;
-  max-width: none;
+  gap: 28px;
+  align-items: center;
 }
 
-/* Vibrant Brand Stage (Left on Desktop, Compact Banner on Tablet & Mobile) */
-.commerce-login .login-shell-card .login-intro {
+@media (min-width: 960px) {
+  .login-grid {
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: 36px;
+  }
+}
+
+.login-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 26px;
+  padding: 26px 24px;
+  box-shadow: 0 18px 42px color-mix(in srgb, var(--commerce-action-hover) 8%, transparent);
+  max-width: 470px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+@media (min-width: 640px) {
+  .login-card {
+    padding: 32px 34px;
+  }
+}
+
+.login-input-wrap {
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 20px;
-  padding: clamp(28px, 3.6vw, 44px);
-  color: var(--commerce-paper);
-  background: linear-gradient(
-    144deg,
-    color-mix(in srgb, var(--error) 64%, var(--gray-700)) 0%,
-    var(--error) 54%,
-    color-mix(in srgb, var(--error) 72%, var(--accent)) 100%
-  );
+  align-items: center;
+  margin-bottom: 12px;
 }
 
-.commerce-login .login-intro-glow {
+.login-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 42px 0 42px;
+  border-radius: 14px;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--commerce-canvas);
+  font-size: 13.5px;
+  color: var(--text-main);
+  outline: none;
+}
+
+.login-input:focus {
+  background-color: var(--bg-surface);
+}
+
+.login-eye-btn {
   position: absolute;
-  inset: -20% -18%;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      circle at 52% 54%,
-      color-mix(in srgb, var(--accent) 44%, transparent) 0%,
-      color-mix(in srgb, var(--accent) 12%, transparent) 38%,
-      transparent 68%
-    );
+  right: 12px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  padding: 4px;
 }
 
-.commerce-login .login-intro-copy,
-.commerce-login .login-intro-art,
-.commerce-login .login-benefits {
-  position: relative;
-  z-index: 2;
+.register-callout-box {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background-color: var(--commerce-paper);
+  border: 1px solid var(--commerce-neutral);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-main);
 }
 
-.commerce-login .login-intro .section-kicker {
-  margin: 0;
-  padding: 0;
+.login-card {
+  transition-property: background-color, border-color, box-shadow, transform;
+  transition-duration: 160ms;
+  transition-timing-function: ease;
+}
+
+.login-input:focus {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.commerce-login .login-grid {
+  max-width: 1120px;
+  gap: clamp(28px,5vw,72px);
+}
+
+.login-intro .section-kicker {
   background: none;
   clip-path: none;
-  font-family: var(--font-heading);
+  color: var(--primary);
+  padding: 0;
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  line-height: 1.3;
-  text-transform: uppercase;
-  color: var(--accent);
+  letter-spacing: .1em;
+  font-weight: 750;
 }
 
-.commerce-login .login-shell-card .login-intro h1 {
-  margin: 10px 0 12px;
-  font-family: var(--font-heading);
-  font-size: clamp(34px, 3.2vw, 46px);
-  font-weight: 900;
-  font-style: normal;
-  line-height: 1.06;
-  letter-spacing: -0.03em;
-  color: var(--commerce-paper);
-  text-wrap: balance;
-  text-shadow: 0 4px 20px color-mix(in srgb, var(--gray-700) 24%, transparent);
+.login-intro h1 {
+  font: 800 clamp(40px,5vw,68px)/1.04 var(--font-heading);
+  letter-spacing: -.055em;
+  margin: 14px 0 24px;
 }
 
-.commerce-login .login-shell-card .login-intro h1 span {
-  color: var(--accent);
+.login-intro h1 span {
+  color: var(--primary);
 }
 
-.commerce-login .login-intro-lead {
-  margin: 0;
-  max-width: 36ch;
-  font-family: var(--font-body);
-  font-size: 14.5px;
-  font-weight: 500;
-  line-height: 1.55;
-  color: color-mix(in srgb, var(--commerce-paper) 92%, var(--accent-soft));
-  text-wrap: pretty;
-}
-
-.commerce-login .login-intro-art {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 4px auto;
-  width: min(100%, 340px);
-}
-
-.commerce-login .login-intro-art img {
-  display: block;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 18px 28px color-mix(in srgb, var(--gray-700) 36%, transparent));
-}
-
-.commerce-login .login-benefits {
-  list-style: none;
-  margin: 0;
-  padding: 18px 0 0;
-  border-top: 1px solid color-mix(in srgb, var(--commerce-paper) 20%, transparent);
-  display: grid;
-  gap: 10px;
-}
-
-.commerce-login .login-benefits li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-body);
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: color-mix(in srgb, var(--commerce-paper) 96%, transparent);
-}
-
-.commerce-login .login-benefits svg {
-  flex: none;
-  color: var(--accent);
-}
-
-/* Right Column: Tailored Auth Form */
-.commerce-login .login-shell-card .login-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  background: var(--commerce-paper);
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  max-width: none;
-  width: 100%;
-  margin: 0;
-  padding: clamp(28px, 4vw, 48px) clamp(22px, 3.6vw, 44px);
-}
-
-.commerce-login .login-form-inner {
-  width: 100%;
-  max-width: 400px;
-  margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Segmented Login / Register Switch */
-.commerce-login .login-mode-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  margin-bottom: 24px;
-  border-radius: 12px;
-  background: var(--commerce-neutral);
-  border: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
-}
-
-.commerce-login .login-mode-btn {
-  appearance: none;
-  border: 0;
-  border-radius: 9px;
-  min-height: 40px;
-  padding: 0 12px;
-  background: transparent;
-  color: var(--commerce-muted);
-  font-family: var(--font-heading);
-  font-size: 14px;
+.login-intro h2 {
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  margin-bottom: 8px;
 }
 
-.commerce-login .login-mode-btn:hover:not(:disabled):not(.is-active) {
-  color: var(--commerce-ink);
+.login-intro>p:not(.section-kicker) {
+  max-width: 43ch;
+  color: var(--text-secondary);
 }
 
-.commerce-login .login-mode-btn.is-active {
-  background: var(--commerce-paper);
-  color: var(--commerce-ink);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--commerce-ink) 8%, transparent);
-}
-
-.commerce-login .login-mode-btn:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-
-.commerce-login .login-card-head {
-  margin-bottom: 22px;
-}
-
-.commerce-login .login-shell-card .login-card h2 {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: clamp(22px, 2vw, 26px);
-  font-weight: 800;
-  font-style: normal;
-  line-height: 1.25;
-  letter-spacing: -0.025em;
-  color: var(--commerce-ink);
-}
-
-.commerce-login .login-shell-card .login-description {
-  margin: 6px 0 0;
-  font-family: var(--font-body);
-  font-size: 14px;
-  line-height: 1.52;
-  color: var(--commerce-muted);
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-
-/* Form Fields */
-.commerce-login .login-fields {
-  display: grid;
+.login-benefits {
+  display: flex;
+  flex-wrap: wrap;
   gap: 16px;
-}
-
-.commerce-login .commerce-auth-field {
-  display: grid;
-  gap: 7px;
-  margin: 0;
-}
-
-.commerce-login .login-field-label {
-  font-family: var(--font-heading);
+  margin-top: 24px;
   font-size: 13px;
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--commerce-ink);
+  font-weight: 600;
 }
 
-.commerce-login .login-input-wrap {
-  position: relative;
+.login-benefits span {
   display: flex;
   align-items: center;
-  margin: 0;
+  gap: 8px;
 }
 
-.commerce-login .login-input-icon {
-  position: absolute;
-  left: 14px;
-  pointer-events: none;
-  color: var(--commerce-muted);
-  transition: color 160ms var(--ease-out);
+.login-benefits svg {
+  width: 20px;
+  color: var(--primary);
 }
 
-.commerce-login .login-input-wrap:focus-within .login-input-icon {
-  color: var(--commerce-action);
+.commerce-login .login-card {
+  padding: clamp(20px,3.5vw,36px);
+  max-width: 520px;
 }
 
-#login-view.commerce-login .login-card .login-input,
-#login-view.commerce-login .login-input-wrap .login-input {
-  width: 100%;
-  height: 48px;
-  min-height: 48px;
-  padding: 0 14px 0 42px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--commerce-line) 95%, var(--commerce-ink));
-  background: color-mix(in srgb, var(--commerce-neutral) 52%, var(--commerce-paper));
-  font-family: var(--font-body);
-  font-size: 14.5px;
-  font-weight: 500;
-  color: var(--commerce-ink);
-  outline: none;
-  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+.commerce-login .login-card h2 {
+  font-size: 24px;
+  font-weight: 750;
 }
 
-#login-view.commerce-login .login-input-wrap--password .login-input {
-  padding-right: 48px;
+.login-description {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 6px 0 24px;
 }
 
-#login-view.commerce-login .login-card .login-input::placeholder {
-  color: color-mix(in srgb, var(--commerce-muted) 78%, transparent);
+.commerce-auth-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 12px;
 }
 
-#login-view.commerce-login .login-card .login-input:hover:not(:disabled):not(:focus) {
-  border-color: color-mix(in srgb, var(--commerce-ink) 26%, var(--commerce-line));
+.commerce-login .login-input {
+  padding: 0 14px;
+  border-radius: 8px;
+  height: 46px;
   background: var(--commerce-paper);
 }
 
-#login-view.commerce-login .login-card .login-input:focus {
-  background: var(--commerce-paper);
-  border-color: var(--commerce-action);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--commerce-action) 14%, transparent);
-}
-
-#login-view.commerce-login .login-card .login-input:disabled {
-  background: var(--commerce-disabled-bg);
-  color: var(--commerce-disabled-ink);
-  opacity: 1;
-  cursor: not-allowed;
+.commerce-login .login-input-wrap .login-input {
+  padding-right: 50px;
 }
 
 .commerce-login .login-eye-btn {
-  position: absolute;
-  right: 4px;
-  width: 40px;
-  height: 40px;
   display: grid;
   place-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: 9px;
-  color: var(--commerce-muted);
-  cursor: pointer;
-  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
 }
 
-.commerce-login .login-eye-btn:hover {
-  background: color-mix(in srgb, var(--commerce-ink) 6%, transparent);
-  color: var(--commerce-ink);
+.commerce-login .login-eye-btn svg {
+  width: 18px;
 }
 
-/* Inline Accessible Error Banner */
-.commerce-login .commerce-auth-error {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 16px 0 0;
-  padding: 11px 13px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--error) 8%, var(--commerce-paper));
-  border: 1px solid color-mix(in srgb, var(--error) 24%, transparent);
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.45;
-  color: var(--error);
-}
-
-.commerce-login .commerce-auth-error svg {
-  flex: none;
-  margin-top: 1px;
-}
-
-/* Primary Submit Button */
-.commerce-login .commerce-auth-submit {
+.commerce-auth-submit {
   width: 100%;
-  min-height: 48px;
-  height: 48px;
-  margin-top: 22px;
-  padding: 0 20px;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: var(--commerce-action);
-  color: var(--commerce-paper);
-  font-family: var(--font-heading);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: 0 10px 24px color-mix(in srgb, var(--commerce-action) 24%, transparent);
-  transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), transform 140ms var(--ease-out);
+  gap: 10px;
+  border-radius: 8px;
+  min-height: 46px;
 }
 
-.commerce-login .login-submit-arrow {
-  flex: none;
-  transition: transform 160ms var(--ease-out);
+.commerce-auth-error {
+  font-size: 13px;
+  color: var(--primary);
+  margin: 10px 0;
+  line-height: 1.5;
+}
+
+@media (max-width: 767px) {
+  .commerce-login .login-intro h1 {
+    font-size: 40px;
+    margin: 10px 0 14px;
+  }
+  .login-intro h2 {
+    font-size: 18px;
+  }
+  .login-benefits {
+    margin-top: 14px;
+  }
+  .commerce-login .login-grid {
+    gap: 24px;
+  }
+  .commerce-login .login-card {
+    max-width: none;
+  }
+}
+
+.commerce-login .login-card {
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-panel-radius);
+  box-shadow: none;
+}
+
+.commerce-login .commerce-auth-submit {
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
+  border: 1px solid transparent;
+  border-radius: var(--commerce-btn-radius, 10px);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), transform 120ms var(--ease-out);
 }
 
 .commerce-login .commerce-auth-submit:not(:disabled):hover {
   background: var(--commerce-action-hover);
-  box-shadow: 0 12px 26px color-mix(in srgb, var(--commerce-action) 30%, transparent);
-}
-
-.commerce-login .commerce-auth-submit:not(:disabled):hover .login-submit-arrow {
-  transform: translateX(3px);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--commerce-action) 24%, transparent);
 }
 
 .commerce-login .commerce-auth-submit:not(:disabled):active {
   transform: scale(0.985);
 }
 
+.commerce-login .login-eye-btn {
+  width: var(--commerce-touch);
+  height: var(--commerce-touch);
+}
+
 .commerce-login .commerce-auth-submit:disabled {
-  background: var(--commerce-disabled-bg);
-  color: var(--commerce-disabled-ink);
-  border-color: var(--commerce-line);
-  box-shadow: none;
-  opacity: 1;
+  background: var(--commerce-neutral);
+  color: var(--commerce-muted);
   cursor: wait;
 }
 
-/* Quiet Mode Switch Prompt */
-.commerce-login .register-callout-box {
-  margin-top: 20px;
-  padding: 16px 0 0;
-  border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
-  border-radius: 0;
-  background: transparent;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-family: var(--font-body);
-  font-size: 13.5px;
-  font-weight: 500;
+@media (max-width: 767px) {
+  :is(.purchase-page,.commerce-login) :is(.checkout-input,.checkout-select,.login-input) {
+    font-size: 16px;
+  }
+}
+
+.commerce-login .login-card h2 {
+  font: 750 var(--commerce-panel-heading-size)/1.35 var(--font-heading);
+  letter-spacing: -.02em;
+}
+
+.commerce-login .login-description {
+  font-size: var(--commerce-body-size);
+  line-height: var(--commerce-body-leading);
   color: var(--commerce-muted);
-}
-
-.commerce-login .register-callout-box .acc-action-link {
-  border: 0;
-  background: transparent;
-  padding: 4px 6px;
-  border-radius: 7px;
-  font-family: var(--font-heading);
-  font-size: 13.5px;
-  font-weight: 750;
-  color: var(--commerce-action);
-  cursor: pointer;
-  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
-}
-
-.commerce-login .register-callout-box .acc-action-link:hover:not(:disabled) {
-  background: var(--commerce-action-soft);
-  color: var(--commerce-action-hover);
-}
-
-.commerce-login .login-back-row {
-  margin-top: 10px;
-  display: flex;
-  justify-content: center;
+  overflow-wrap: anywhere;
 }
 
 .commerce234-login-back {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  min-height: 40px;
+  align-self: center;
+  min-height: 42px;
   padding: 0 14px;
   border-radius: 9px;
-  font-family: var(--font-heading);
   font-size: 13.5px;
   font-weight: 700;
+  text-align: center;
   text-decoration: none;
   color: var(--commerce-action);
   transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
@@ -505,208 +317,258 @@
   color: var(--commerce-action-hover);
 }
 
-.commerce-login .login-mobile-perks {
+@media (max-width: 767px) {
+  .commerce234-login-back {
+    min-height: 44px;
+  }
+}
+
+:is(.purchase-page,.commerce-login) :is(.checkout-input,.checkout-select,.login-input):disabled {
+  background: var(--commerce-disabled-bg);
+  color: var(--commerce-disabled-ink);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+:is(.purchase-page,.commerce-login) :is(.purchase-btn,.commerce-auth-submit):disabled {
+  background: var(--commerce-disabled-bg);
+  color: var(--commerce-disabled-ink);
+  border-color: var(--commerce-line);
+  opacity: 1;
+}
+
+.commerce-login .commerce-auth-field {
+  font-size: var(--commerce-body-size);
+  line-height: 1.45;
+  font-weight: 650;
+  color: var(--commerce-ink);
+}
+
+.storefront-content :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta) {
+  max-inline-size: 100%;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 767px) {
+  .storefront-content :is(.purchase-btn,.commerce-auth-submit,.cart-group-cta) {
+    min-height: 44px;
+    height: auto;
+  }
+  .storefront-content :is(.checkout-input,.checkout-select,.login-input) {
+    font-size: 16px;
+  }
+}
+
+#login-view.commerce-login.purchase-page {
+  padding-top: 20px;
+  padding-bottom: 44px;
+}
+
+.commerce-login .login-shell-card.purchase-panel {
+  padding: 0;
+  overflow: hidden;
+  max-width: none;
+  width: 100%;
+  margin-inline: auto;
+  background: var(--commerce-paper);
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-panel-radius);
+  box-shadow: none;
+}
+
+.commerce-login .login-shell-card .login-grid {
+  max-width: none;
+  gap: 0;
+  align-items: stretch;
+}
+
+.commerce-login .login-shell-card .login-intro {
+  background: var(--commerce-neutral);
+  padding: clamp(24px, 3.8vw, 44px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-bottom: 1px solid var(--commerce-line);
+}
+
+@media (min-width: 960px) {
+  .commerce-login .login-shell-card .login-grid {
+    grid-template-columns: 1.05fr 0.95fr;
+  }
+  .commerce-login .login-shell-card .login-intro {
+    border-bottom: 0;
+    border-right: 1px solid var(--commerce-line);
+  }
+}
+
+.commerce-login .login-shell-card .login-card {
+  background: var(--commerce-paper);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: clamp(22px, 3.8vw, 42px);
+}
+
+.commerce-login .login-mobile-brand {
   display: none;
 }
 
-/* Desktop Split Proportion */
-@media (min-width: 960px) {
-  .commerce-login .login-shell-card .login-grid {
-    grid-template-columns: 1.04fr 0.96fr;
-    min-height: 580px;
-  }
-}
-
-@media (min-width: 1200px) {
-  .commerce-login .login-intro-art {
-    width: min(100%, 388px);
-  }
-  .commerce-login .login-form-inner {
-    max-width: 432px;
-  }
-}
-
-/* Tablet Layout (768px - 959px): Compact Horizontal Showcase Strip + Form */
-@media (min-width: 768px) and (max-width: 959px) {
-  .commerce-login .login-shell-card.purchase-panel {
-    max-width: none;
-    width: 100%;
-  }
-  .commerce-login .login-shell-card .login-intro {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 16px;
-    padding: 24px 28px;
-  }
-  .commerce-login .login-shell-card .login-intro h1 {
-    font-size: 32px;
-    margin: 6px 0 8px;
-  }
-  .commerce-login .login-intro-art {
-    width: 175px;
-    margin: 0;
-  }
-  .commerce-login .login-benefits {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    padding-top: 14px;
-  }
-  .commerce-login .login-benefits li {
-    font-size: 12px;
-    gap: 6px;
-  }
-}
-
-/* Mobile Layout (<= 767px): Compact Brand Poster Header + Elevated Form + Quiet Perks */
 @media (max-width: 767px) {
   #login-view.commerce-login.purchase-page {
-    min-height: calc(100dvh - 110px);
-    padding: 12px 0 28px;
-    background: var(--commerce-canvas);
+    min-height: calc(100dvh - 108px);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 16px 0 32px;
+    background:
+      radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--commerce-action) 9%, transparent) 0%, transparent 48%),
+      var(--commerce-canvas);
   }
-
-  #login-view.commerce-login .purchase-breadcrumb {
-    display: none;
-  }
-
-  .commerce-login .login-shell-card.purchase-panel {
-    border-radius: 20px;
+  .commerce-login .login-shell-card.purchase-panel,
+  .commerce-login .login-shell-card {
     border: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
-    box-shadow: 0 12px 32px color-mix(in srgb, var(--commerce-ink) 7%, transparent);
+    border-radius: var(--commerce-panel-radius);
+    background: var(--commerce-paper);
+    box-shadow: var(--commerce-panel-shadow);
+    overflow: hidden;
   }
-
-  /* Compact Vibrant Mobile Welcome Header (No Duplicate DOP Mart Logo!) */
   .commerce-login .login-shell-card .login-intro {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 118px;
-    align-items: center;
-    gap: 10px;
-    padding: 18px 16px 16px 18px;
-    background: linear-gradient(
-      132deg,
-      color-mix(in srgb, var(--error) 64%, var(--gray-700)) 0%,
-      var(--error) 56%,
-      color-mix(in srgb, var(--error) 70%, var(--accent)) 100%
-    );
-  }
-
-  .commerce-login .login-intro .section-kicker {
-    font-size: 9.5px;
-    letter-spacing: 0.12em;
-  }
-
-  .commerce-login .login-shell-card .login-intro h1 {
-    margin: 4px 0 5px;
-    font-size: 24px;
-    line-height: 1.08;
-    letter-spacing: -0.025em;
-  }
-
-  .commerce-login .login-intro-lead {
-    font-size: 12px;
-    line-height: 1.42;
-    max-width: 26ch;
-  }
-
-  .commerce-login .login-intro-art {
-    width: 118px;
-    margin: 0 -4px -8px 0;
-  }
-
-  .commerce-login .login-benefits {
     display: none;
   }
-
   .commerce-login .login-shell-card .login-card {
-    padding: 20px 18px 22px;
+    padding: 22px 18px 20px;
   }
-
-  .commerce-login .login-form-inner {
-    max-width: none;
-  }
-
-  .commerce-login .login-mode-switch {
-    margin-bottom: 18px;
-  }
-
-  .commerce-login .login-mode-btn {
-    min-height: 44px;
-    font-size: 14px;
-  }
-
-  .commerce-login .login-card-head {
+  .commerce-login .login-mobile-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 16px;
     margin-bottom: 16px;
+    border-bottom: 1px solid color-mix(in srgb, var(--commerce-line) 65%, transparent);
   }
-
-  .commerce-login .login-shell-card .login-card h2 {
+  .commerce-login .login-brand-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .commerce-login .login-brand-mark .brand-dop {
+    padding: 5px 12px;
+    border-radius: 10px;
+    font-size: 19px;
+    line-height: 1.05;
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--commerce-action) 26%, transparent);
+  }
+  .commerce-login .login-brand-mark .brand-mart {
+    font-size: 28px;
+    font-weight: 850;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .commerce-login .login-brand-mark .brand-sparks {
     font-size: 20px;
   }
-
+  .commerce-login .login-brand-tagline {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--commerce-action);
+  }
+  .commerce-login .login-shell-card .login-card h2 {
+    font-size: 19.5px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    text-align: center;
+  }
   .commerce-login .login-shell-card .login-description {
+    margin: 4px 0 16px;
     font-size: 13px;
+    color: var(--commerce-muted);
+    text-align: center;
   }
-
-  .commerce-login .login-fields {
-    gap: 14px;
+  .commerce-login .commerce-auth-field {
+    font-size: 13px;
+    font-weight: 650;
+    margin-bottom: 12px;
+    gap: 6px;
   }
-
+  .commerce-login .login-input-wrap {
+    margin-bottom: 14px;
+  }
   #login-view.commerce-login .login-card .login-input,
   #login-view.commerce-login .login-input-wrap .login-input {
     height: 48px;
     min-height: 48px;
-    font-size: 16px;
-    border-radius: 12px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--commerce-ink) 10%, transparent);
+    background: color-mix(in srgb, var(--commerce-neutral) 75%, var(--commerce-paper));
+    padding-inline: 14px;
+    font-size: 15.5px;
   }
-
-  .commerce-login .login-eye-btn {
-    width: 44px;
-    height: 44px;
-    right: 2px;
+  #login-view.commerce-login .login-input-wrap .login-input {
+    padding-right: 48px;
   }
-
+  #login-view.commerce-login .login-card .login-input:focus {
+    background: var(--commerce-paper);
+    border-color: var(--commerce-action);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--commerce-action) 14%, transparent);
+  }
   .commerce-login .commerce-auth-submit {
-    margin-top: 18px;
+    border-radius: 9999px;
     min-height: 48px;
     height: 48px;
-    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 750;
+    margin-top: 4px;
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--commerce-red) 24%, transparent);
   }
-
   .commerce-login .register-callout-box {
-    margin-top: 16px;
-    padding-top: 14px;
-    font-size: 13px;
+    margin-top: 14px;
+    padding: 6px 0 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    font-size: 13.5px;
   }
-
-  .commerce234-login-back {
-    min-height: 44px;
-  }
-
-  .commerce-login .login-mobile-perks {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 4px 7px;
-    margin-top: 16px;
-    padding: 0 4px;
-    font-family: var(--font-body);
-    font-size: 11.5px;
-    font-weight: 500;
-    color: var(--commerce-muted);
-    text-align: center;
+  .commerce-login .register-callout-box .acc-action-link {
+    font-weight: 750;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .commerce-login .login-mode-btn,
-  .commerce-login .login-input,
-  .commerce-login .login-eye-btn,
-  .commerce-login .commerce-auth-submit,
-  .commerce-login .login-submit-arrow,
-  .commerce-login .acc-action-link,
-  .commerce234-login-back {
-    transition: none;
+@media (min-width: 768px) {
+  #login-view.commerce-login.purchase-page {
+    padding-top: 20px;
+    padding-bottom: 48px;
+  }
+  #login-view.commerce-login > .container {
+    max-width: 1040px;
+    margin-inline: auto;
+  }
+  .commerce-login .login-shell-card.purchase-panel {
+    box-shadow: var(--commerce-panel-shadow);
+  }
+  .commerce-login .login-shell-card .login-intro,
+  .commerce-login .login-shell-card .login-card {
+    padding: clamp(28px, 3.2vw, 44px);
+  }
+  .commerce-login .login-shell-card .login-intro h1 {
+    font-size: clamp(34px, 3.6vw, 46px);
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    margin: 6px 0 10px;
+  }
+  .commerce-login .login-shell-card .login-intro h2 {
+    font-size: clamp(16px, 1.45vw, 19px);
+    line-height: 1.4;
+    margin-bottom: 8px;
   }
 }
+
+

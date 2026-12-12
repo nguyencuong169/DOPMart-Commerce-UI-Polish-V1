@@ -4,6 +4,7 @@ import { useRoute, useRouter, RouterLink } from "vue-router";
 import { ArrowLeft, Check, ChevronRight, Clock3, Copy, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
+import DopSelect from "../components/common/DopSelect.vue";
 import * as customer from "../services/customer";
 import { products, loadProducts } from "../stores/catalog";
 import { actions } from "../runtime/storefront";
@@ -214,7 +215,20 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
             <div class="purchase-panel-heading"><h2><Plus :size="19"/> Thêm sản phẩm của bạn</h2><p>Nhóm khóa khi tất cả thành viên chốt.</p></div>
             <div class="group-order-add-row">
               <div v-if="selectedArtwork" class="group-order-photo"><CatalogProductArtwork :product="selectedArtwork"/></div>
-              <select v-model="selectedProduct" class="checkout-select"><option value="">Chọn sản phẩm</option><option v-for="p in eligibleProducts" :key="p.id" :value="p.id">{{ p.name }} · {{ formatMoney(p.price) }}</option></select>
+              <div class="group-order-picker">
+                <DopSelect
+                  :model-value="selectedProduct"
+                  :options="[
+                    { value: '', label: 'Chọn sản phẩm' },
+                    ...eligibleProducts.map((p) => ({ value: p.id, label: `${p.name} · ${formatMoney(p.price)}` })),
+                  ]"
+                  label="Chọn sản phẩm"
+                  :show-label="false"
+                  size="lg"
+                  :disabled="busy"
+                  @change="selectedProduct = String($event)"
+                />
+              </div>
               <button class="purchase-btn purchase-btn-primary" :disabled="busy||!selectedProduct" @click="addSelected"><Plus :size="17"/> Thêm món</button>
             </div>
           </section>
@@ -254,7 +268,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 </template>
 
 <style scoped>
-.group-order-page{padding-bottom:48px}.group-order-panel,.group-order-status,.group-order-join{padding:20px;margin-bottom:14px}.group-order-status{display:flex;justify-content:space-between;align-items:center;gap:16px}.group-order-state{display:inline-flex;padding:6px 10px;border-radius:var(--commerce-control-radius);background:var(--commerce-success-bg);color:var(--commerce-success);font-size:12px;font-weight:800}.group-order-state[data-status="LOCKED"]{background:var(--commerce-status-warning-bg);color:var(--commerce-status-warning)}.group-order-state[data-status="ORDERED"]{background:var(--commerce-status-info-bg);color:var(--commerce-status-info)}.group-order-state[data-status="EXPIRED"]{background:var(--commerce-neutral);color:var(--commerce-muted)}.group-order-status p{display:flex;align-items:center;gap:7px;margin:8px 0 0;color:var(--commerce-muted)}.group-order-actions{display:flex;flex-wrap:wrap;gap:8px}.group-order-add-row{display:flex;gap:10px}.group-order-add-row select{flex:1;min-width:0}.group-order-member{padding:14px 0;border-top:1px solid var(--commerce-line)}.group-order-member-head,.group-order-line,.group-order-total{display:flex;justify-content:space-between;align-items:center;gap:12px}.group-order-member-head strong span{font-size:12px;color:var(--commerce-muted);font-weight:500}.group-order-member-head small{font-weight:800}.group-order-lines{margin-top:8px}.group-order-line{padding:7px 0;color:var(--commerce-muted)}.group-order-line>div{display:flex;align-items:center;gap:8px}.group-order-line button{width:28px;height:28px;border:1px solid var(--commerce-line);border-radius:8px;background:transparent}.group-order-total{padding-top:14px;margin-top:12px;border-top:1px solid var(--commerce-line);font-weight:800}.group-order-total strong{font-size:20px;color:var(--commerce-action)}.group-order-checkout{display:grid;gap:12px}.group-order-checkout label{display:grid;gap:6px;font-size:13px;font-weight:700}.group-order-checkout .purchase-btn{justify-self:start}@media(max-width:640px){.group-order-status{align-items:flex-start;flex-direction:column}.group-order-actions{width:100%}.group-order-actions button{flex:1}.group-order-add-row{flex-direction:column}.group-order-add-row button{width:100%}.group-order-panel,.group-order-status,.group-order-join{padding:15px}}
+.group-order-page{padding-bottom:48px}.group-order-panel,.group-order-status,.group-order-join{padding:20px;margin-bottom:14px}.group-order-status{display:flex;justify-content:space-between;align-items:center;gap:16px}.group-order-state{display:inline-flex;padding:6px 10px;border-radius:var(--commerce-control-radius);background:var(--commerce-success-bg);color:var(--commerce-success);font-size:12px;font-weight:800}.group-order-state[data-status="LOCKED"]{background:var(--commerce-status-warning-bg);color:var(--commerce-status-warning)}.group-order-state[data-status="ORDERED"]{background:var(--commerce-status-info-bg);color:var(--commerce-status-info)}.group-order-state[data-status="EXPIRED"]{background:var(--commerce-neutral);color:var(--commerce-muted)}.group-order-status p{display:flex;align-items:center;gap:7px;margin:8px 0 0;color:var(--commerce-muted)}.group-order-actions{display:flex;flex-wrap:wrap;gap:8px}.group-order-add-row{display:flex;align-items:center;gap:10px}.group-order-picker{flex:1;min-width:0}.group-order-member{padding:14px 0;border-top:1px solid var(--commerce-line)}.group-order-member-head,.group-order-line,.group-order-total{display:flex;justify-content:space-between;align-items:center;gap:12px}.group-order-member-head strong span{font-size:12px;color:var(--commerce-muted);font-weight:500}.group-order-member-head small{font-weight:800}.group-order-lines{margin-top:8px}.group-order-line{padding:7px 0;color:var(--commerce-muted)}.group-order-line>div{display:flex;align-items:center;gap:8px}.group-order-line button{width:28px;height:28px;border:1px solid var(--commerce-line);border-radius:8px;background:transparent}.group-order-total{padding-top:14px;margin-top:12px;border-top:1px solid var(--commerce-line);font-weight:800}.group-order-total strong{font-size:20px;color:var(--commerce-action)}.group-order-checkout{display:grid;gap:12px}.group-order-checkout label{display:grid;gap:6px;font-size:13px;font-weight:700}.group-order-checkout .purchase-btn{justify-self:start}@media(max-width:640px){.group-order-status{align-items:flex-start;flex-direction:column}.group-order-actions{width:100%}.group-order-actions button{flex:1}.group-order-add-row{flex-direction:column;align-items:stretch}.group-order-add-row button{width:100%}.group-order-panel,.group-order-status,.group-order-join{padding:15px}}
 
 .group-order-page{--group-ink:var(--commerce-ink);--group-muted:var(--commerce-muted);--group-red:var(--commerce-action);--group-line:var(--commerce-line);color:var(--group-ink);background:var(--commerce-canvas)}
 .group-order-page .purchase-panel-heading p,.group-order-page .purchase-note,.group-order-status p{color:var(--group-muted)}
@@ -278,9 +292,9 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 .group-order-photo{width:64px;height:64px;flex:0 0 64px;border-radius:var(--commerce-media-radius);background:var(--commerce-neutral);border:1px solid var(--commerce-line);overflow:hidden;display:grid;place-items:center}
 .group-order-photo img{width:100%;height:100%;object-fit:contain;padding:4px}
 .group-item-copy{display:grid;gap:4px;min-width:0}.group-item-copy strong{font-size:14px;overflow-wrap:anywhere}.group-item-copy small{color:var(--group-muted);font-size:12px}
-.group-order-line button{width:36px;height:36px;color:var(--group-ink);background:var(--commerce-paper);border-color:var(--commerce-field-line);font-weight:800}
+.group-order-line button{width:40px;height:40px;min-width:40px;min-height:40px;color:var(--group-ink);background:var(--commerce-paper);border-color:var(--commerce-field-line);font-weight:800}
 .group-order-total{background:var(--commerce-neutral);padding:14px;border:0;border-radius:var(--commerce-control-radius);color:var(--group-ink)}.group-order-total strong{color:var(--group-red)}
-@media(max-width:640px){.group-order-member{padding:10px}.group-order-line{flex-wrap:wrap;gap:8px}.group-order-line>div:last-child{margin-left:auto}.group-order-photo{width:52px;height:52px;flex-basis:52px}.group-order-add-row .group-order-photo{flex-basis:auto}.group-order-actions button{flex:1 1 140px}.group-order-member-head{align-items:flex-start}.group-order-page .purchase-btn{white-space:normal}}
+@media(max-width:640px){.group-order-member{padding:10px}.group-order-line{flex-wrap:wrap;gap:8px}.group-order-line>div:last-child{margin-left:auto}.group-order-line button{width:44px;height:44px;min-width:44px;min-height:44px}.group-order-photo{width:52px;height:52px;flex-basis:52px}.group-order-add-row .group-order-photo{flex-basis:auto}.group-order-actions button{flex:1 1 140px}.group-order-member-head{align-items:flex-start}.group-order-page .purchase-btn{white-space:normal}}
 .group-invite-link{display:grid;gap:6px;margin:0 0 14px;padding:16px 20px;background:var(--commerce-paper);border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);color:var(--commerce-ink)}.group-invite-link label{font-size:13px;font-weight:700}.group-invite-link input{width:100%;min-width:0;box-sizing:border-box;font-size:14px}
 .group-order-quote-breakdown{display:grid;gap:10px}.group-order-quote-lines{display:grid;gap:8px}.group-order-quote-lines>div,.group-order-quote-final{display:flex;justify-content:space-between;align-items:center;gap:12px}.group-order-quote-lines>div{font-size:13px;color:var(--group-muted)}.group-order-quote-lines strong{font-size:13px;color:var(--group-ink)}.group-order-quote-final{padding-top:10px;border-top:1px solid var(--commerce-line);font-weight:800}.group-order-quote-final strong{font-size:20px;color:var(--group-red)}
 </style>

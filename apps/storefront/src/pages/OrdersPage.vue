@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
+import DopSelect from "../components/common/DopSelect.vue";
 import { shoppingReturn } from "../stores/shoppingJourney";
 import { computed, ref, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
@@ -296,7 +297,10 @@ onUnmounted(() => {
         description="Theo dõi tiến độ, xem chi tiết và mua lại món quen thuộc."
       >
         <template #action
-          ><RouterLink to="/products" class="purchase-btn purchase-btn-primary"
+          ><RouterLink
+            v-if="orderState.orders.length"
+            to="/products"
+            class="purchase-btn purchase-btn-primary"
             >Mua sắm <ArrowRight :size="17" /></RouterLink
         ></template>
       </PurchasePageHeader>
@@ -368,14 +372,17 @@ onUnmounted(() => {
                   @click="search = ''"
                 >
                   <X :size="17" /></button></label
-              ><select
-                v-model="sort"
-                class="checkout-input"
-                aria-label="Sắp xếp đơn hàng"
-              >
-                <option value="new">Mới nhất</option>
-                <option value="old">Cũ nhất</option>
-              </select>
+              ><DopSelect
+                :model-value="sort"
+                :options="[
+                  { value: 'new', label: 'Mới nhất' },
+                  { value: 'old', label: 'Cũ nhất' },
+                ]"
+                label="Sắp xếp đơn hàng"
+                :show-label="false"
+                size="lg"
+                @change="sort = String($event)"
+              />
             </div>
             <div class="customer212-order-filter-bottom">
               <p class="customer26-muted" aria-live="polite">

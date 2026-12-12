@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
+import DopSelect from "../components/common/DopSelect.vue";
 import * as customer from "../services/customer";
 import {
   clearRemoteCart,
@@ -571,7 +572,10 @@ onMounted(() => {
                   <h2>Đơn hàng gần đây</h2>
                   <p>Theo dõi những đơn bạn vừa đặt.</p>
                 </div>
-                <RouterLink class="purchase-text-link" to="/orders"
+                <RouterLink
+                  v-if="recent.length"
+                  class="purchase-text-link"
+                  to="/orders"
                   >Xem tất cả <ArrowRight :size="16"
                 /></RouterLink>
               </div>
@@ -585,10 +589,13 @@ onMounted(() => {
                 </button>
               </p>
               <div v-else-if="!recent.length" class="customer26-inline-empty">
-                <Package :size="27" /><span>Chưa có đơn hàng.</span
-                ><RouterLink to="/products" class="purchase-text-link"
-                  >Mua sắm ngay</RouterLink
-                >
+                <span class="customer26-inline-empty-icon" aria-hidden="true"
+                  ><Package :size="22"
+                /></span>
+                <p>Chưa có đơn hàng nào.</p>
+                <RouterLink to="/products" class="purchase-btn purchase-btn-outline"
+                  >Mua sắm ngay <ArrowRight :size="15"
+                /></RouterLink>
               </div>
               <RouterLink
                 v-for="o in recent"
@@ -709,15 +716,18 @@ onMounted(() => {
                   v-model="search"
                   aria-label="Tìm sản phẩm yêu thích"
                   placeholder="Tìm món yêu thích..." /></label
-              ><select
-                v-model="sort"
-                class="checkout-input"
-                aria-label="Sắp xếp yêu thích"
-              >
-                <option value="saved">Lưu gần nhất</option>
-                <option value="price-asc">Giá thấp đến cao</option>
-                <option value="price-desc">Giá cao đến thấp</option>
-              </select>
+              ><DopSelect
+                :model-value="sort"
+                :options="[
+                  { value: 'saved', label: 'Lưu gần nhất' },
+                  { value: 'price-asc', label: 'Giá thấp đến cao' },
+                  { value: 'price-desc', label: 'Giá cao đến thấp' },
+                ]"
+                label="Sắp xếp yêu thích"
+                :show-label="false"
+                size="lg"
+                @change="sort = String($event)"
+              />
             </div>
             <div
               v-if="initialLoading"
@@ -846,7 +856,10 @@ onMounted(() => {
                   khi thanh toán.
                 </p>
               </div>
-              <RouterLink to="/deals" class="purchase-text-link"
+              <RouterLink
+                v-if="dealsState.saved.length"
+                to="/deals"
+                class="purchase-text-link"
                 >Khám phá ưu đãi <ArrowRight :size="16"
               /></RouterLink>
             </div>
@@ -908,11 +921,11 @@ onMounted(() => {
                 <p>Lưu thông tin văn phòng hoặc nơi nhận hàng thường dùng.</p>
               </div>
               <button
-                v-if="!showAddressForm"
+                v-if="!showAddressForm && auth.addresses.length"
                 class="purchase-btn purchase-btn-primary"
                 @click="openAddress()"
               >
-                <Plus :size="17" /> Thêm địa chỉ
+                <Plus :size="16" /> Thêm địa chỉ
               </button>
             </div>
             <p v-if="addressLoading">Đang tải địa chỉ…</p>
@@ -978,7 +991,17 @@ onMounted(() => {
               "
               class="customer26-inline-empty"
             >
-              <MapPin :size="27" /><span>Chưa lưu địa chỉ nào.</span>
+              <span class="customer26-inline-empty-icon" aria-hidden="true"
+                ><MapPin :size="22"
+              /></span>
+              <p>Chưa lưu địa chỉ nào.</p>
+              <button
+                type="button"
+                class="purchase-btn purchase-btn-primary"
+                @click="openAddress()"
+              >
+                <Plus :size="16" /> Thêm địa chỉ
+              </button>
             </div>
             <form
               v-if="showAddressForm"

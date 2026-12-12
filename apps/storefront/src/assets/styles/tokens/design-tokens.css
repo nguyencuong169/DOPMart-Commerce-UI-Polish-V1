@@ -59,8 +59,8 @@
   --toast-bottom: 82px;
   --success: var(--pantry-green);
   --error: #DC2626;
-  --font-body: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-heading: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: 'Be Vietnam Pro', 'Inter', sans-serif;
   --text-xs: 13px;
   --text-sm: 15px;
   --text-base: 16px;
@@ -97,7 +97,7 @@
   --search-height: 40px;
   --icon-btn-size: 38px;
   --badge-size: 17px;
-  --container-max-width: 100%;
+  --container-max-width: 1360px;
   --hero-cutout-max-height: 295px;
   --cat-card-size: 84px;
   --cat-card-max-size: 145px;

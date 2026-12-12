@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
+import DopSelect from "../components/common/DopSelect.vue";
 import { computed, ref, watch, reactive, nextTick, onUnmounted } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import {
@@ -423,19 +424,19 @@ async function submit() {
               >
             </div>
             <div v-if="savedAddresses.length" class="checkout25-field">
-              <label for="checkout-saved">Địa chỉ đã lưu</label>
-              <select
-                class="checkout-select"
-                id="checkout-saved"
-                v-model="addressId"
+              <span class="checkout25-field-label">Địa chỉ đã lưu</span>
+              <DopSelect
+                :model-value="addressId"
+                :options="[
+                  { value: '', label: 'Nhập địa chỉ mới' },
+                  ...savedAddresses.map((a) => ({ value: a.id, label: a.address })),
+                ]"
+                label="Địa chỉ đã lưu"
+                :show-label="false"
+                size="lg"
                 :disabled="submitting"
-                @change="chooseAddress"
-              >
-                <option value="">Nhập địa chỉ mới</option>
-                <option v-for="a in savedAddresses" :key="a.id" :value="a.id">
-                  {{ a.address }}
-                </option>
-              </select>
+                @change="addressId = String($event); chooseAddress();"
+              />
             </div>
             <p v-if="addressFailure" class="purchase-note">
               {{ addressFailure }}
