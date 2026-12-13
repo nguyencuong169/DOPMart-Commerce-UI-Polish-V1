@@ -30,3 +30,6 @@ The new browser spec captures home, search, combo list and combo detail screensh
 - Push workflow on first commit: failure, run 49009005458; job logs returned 404 BlobNotFound, so the cause is unknown.
 - Local git clone/network DNS unavailable in this environment; build, npm checks and Playwright/browser screenshots not executed here.
 - New Playwright spec is committed for execution, not a recorded pass. No deployment or master merge.
+
+## Follow-up
+Mobile card title wrapping, badge placement, 44px quick-add, swipeable homepage combo shelf, component-only combo artwork, previous/next combo navigation, search focus and image decoding updated. Added 320px regression case. CI on base and initial PR reported failure with no recorded job steps. Annotation endpoint unavailable; exact cause remains unknown. No production deployment or merge. Existing legacy E2E assumptions about sidebar and card styling still require reconciliation and full execution.

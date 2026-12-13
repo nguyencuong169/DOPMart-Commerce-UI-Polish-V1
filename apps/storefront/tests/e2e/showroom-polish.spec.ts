@@ -4,6 +4,7 @@ const sizes = [
   { width: 1440, height: 900, cols: 3 },
   { width: 1024, height: 768, cols: 3 },
   { width: 768, height: 1024, cols: 2 },
+  { width: 320, height: 640, cols: 1 },
   { width: 375, height: 667, cols: 1 },
   { width: 390, height: 844, cols: 1 },
   { width: 430, height: 932, cols: 1 },
