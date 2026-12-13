@@ -21,10 +21,13 @@
     "db:seed:products": "npm run db:seed:products -w @dopmart/api",
     "db:validate": "npm run db:validate -w @dopmart/api",
     "db:generate": "npm run db:generate -w @dopmart/api",
-    "lint:colors": "node qa/storefront-color-tokens.mjs"
+    "lint:colors": "node qa/storefront-color-tokens.mjs",
+    "graphify:sync-check": "node scripts/graphify-sync-check.mjs",
+    "prepare": "husky"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "husky": "^9.1.7"
   },
   "dependencies": {
     "@types/express": "^5.0.6",

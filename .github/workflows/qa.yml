@@ -42,3 +42,5 @@ jobs:
       - run: npm run test
       - name: Build applications
         run: npm run build
+      - name: Graphify sync check
+        run: node scripts/graphify-sync-check.mjs

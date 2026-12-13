@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+echo "🔍 Kiểm tra đồng bộ Graphify..."
+
+# Luôn chạy từ repo root, không phụ thuộc vào thư mục hiện tại
+# (commit từ apps/admin, apps/storefront hoặc apps/api vẫn phải chạy hook này)
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+npm run graphify:sync-check
