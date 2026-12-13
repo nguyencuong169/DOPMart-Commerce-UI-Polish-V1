@@ -164,9 +164,8 @@ async function refreshComboContents(){
 }
 const hasArtwork = computed(
   () =>
-    p.value?.category==='combo'
-      ? comboArt.value.some((product) => getProductArtwork(product) !== NO_PRODUCT_ARTWORK)
-      : getProductArtwork(p.value) !== NO_PRODUCT_ARTWORK,
+    comboArt.value.some((product) => getProductArtwork(product) !== NO_PRODUCT_ARTWORK) ||
+    getProductArtwork(displayProduct.value) !== NO_PRODUCT_ARTWORK,
 );
 const zoomDialog = ref<HTMLDialogElement | null>(null);
 const zoomOpen = ref(false);
