@@ -18,5 +18,11 @@ export default defineConfig({
     fs: {
       allow: [repoRoot],
     },
+    proxy: {
+      "/api": {
+        target: "http://localhost:3000",
+        changeOrigin: true,
+      },
+    },
   },
 });
