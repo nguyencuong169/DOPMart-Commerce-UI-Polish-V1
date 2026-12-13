@@ -2619,3 +2619,41 @@
   #storefront-view.commerce-home .product-grid.commerce-combo-grid,
   #deals-view #deals-combos-grid.product-grid { grid-template-columns:minmax(0,1fr); gap:24px; }
 }
+
+/* Keep mobile product information readable without overlapping the artwork. */
+@media (max-width:767px) {
+  .product-card.commerce-product-card { grid-template-rows:auto minmax(0,1fr) auto; align-items:start; }
+  .commerce-product-card .product-top { position:static; inset:auto; min-height:22px; margin-bottom:3px; align-items:center; }
+  .commerce-product-card .product-top .badge:not(.badge-spacer) { display:inline-flex; font-size:10px; line-height:1.25; padding:3px 6px; }
+  .commerce-product-card .commerce-card-copy { align-self:start; }
+  .commerce-product-card .product-title,
+  .commerce-product-card.commerce-combo-card .product-title { white-space:normal; overflow:visible; overflow-wrap:anywhere; text-overflow:clip; }
+  .commerce-product-card .price-now { font-size:clamp(13px,3.5vw,15px); white-space:normal; overflow-wrap:anywhere; }
+  .commerce-product-card .cart-add-btn .cart-add-plus-icon { display:inline-block; }
+  .commerce-product-card .cart-add-btn .cart-add-cart-icon { display:none; }
+  .commerce-product-card .card-qty-stepper { min-height:44px; height:auto; }
+  .commerce-product-card .card-qty-btn { min-width:44px; width:44px; min-height:44px; height:44px; }
+  /* The homepage is a single swipeable combo shelf; the full catalog remains a grid. */
+  #storefront-view.commerce-home .product-grid.commerce-shelf-grid.commerce-combo-grid {
+    grid-template-columns:none;
+    grid-auto-flow:column;
+    grid-auto-columns:min(82%,320px);
+    gap:16px;
+    overflow-x:auto;
+    overscroll-behavior-inline:contain;
+    scroll-snap-type:x proximity;
+    scrollbar-width:thin;
+    padding-block:4px 8px;
+  }
+  #storefront-view.commerce-home .commerce-combo-grid > * { scroll-snap-align:start; }
+}
+@media (max-width:430px) {
+  .product-card.commerce-product-card:has(.card-qty-stepper) {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto auto;
+    grid-template-areas:"visual" "copy" "price" "action";
+  }
+  .commerce-product-card:has(.card-qty-stepper) .card-qty-stepper {
+    justify-self:stretch; justify-content:space-between;
+  }
+}

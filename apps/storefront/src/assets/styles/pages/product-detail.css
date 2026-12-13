@@ -1499,3 +1499,13 @@ button.pdp25-bundle-item:hover {
 }
 #pdp-view .pdp25-stage--combo > .commerce223-combo-art { position:relative; z-index:1; }
 #pdp-view .pdp25-stage--combo > :is(.pdp25-new,.pdp211-zoom) { z-index:2; }
+
+#pdp-view .pdp-combo-navigation {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;
+}
+#pdp-view .pdp-combo-navigation a {
+  width:44px; height:44px; display:grid; place-items:center; border-radius:var(--commerce-control-radius);
+  color:var(--commerce-ink); background:var(--commerce-paper); border:1px solid var(--commerce-line);
+}
+#pdp-view .pdp-combo-navigation a:hover { color:var(--commerce-action); border-color:var(--commerce-action); }
+#pdp-view .pdp-combo-navigation a:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }

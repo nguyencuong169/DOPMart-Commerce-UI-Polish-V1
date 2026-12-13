@@ -1812,3 +1812,14 @@
   #catalog-view .catalog-extra-filters .catalog-mobile-quick { display:block; }
   #catalog-view .catalog-toolbar-surface .catalog-extra-filters { flex-wrap:wrap; }
 }
+
+/* The title must remain visible after removing the old mobile category strip. */
+#catalog-view .catalog-heading-group { scroll-margin-top:calc(var(--commerce-sticky-height) + 12px); }
+.storefront-layout[data-keyboard-open="true"] #catalog-view .catalog-corner-select { display:none; }
+@media(max-width:767px) {
+  #catalog-view .catalog-compact .catalog-heading-group { display:block; }
+  #catalog-view .catalog-heading-group .catalog29-kicker,
+  #catalog-view .catalog-controls-row .catalog-mobile-count { display:none; }
+  #catalog-view .catalog-heading-group h1 { overflow-wrap:anywhere; }
+  #catalog-view .catalog-compact .catalog-controls-row { justify-content:flex-end; }
+}

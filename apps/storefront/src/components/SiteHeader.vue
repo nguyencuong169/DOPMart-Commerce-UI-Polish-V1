@@ -20,7 +20,7 @@ const accountActive=computed(()=>route.name==='login'||(route.name==='account'&&
 const cartActive=computed(()=>route.name==='cart'||route.name==='checkout');
 const accountLabel=computed(()=>isSignedIn.value?'Tài khoản của bạn':'Đăng nhập');
 const query=ref(''), focused=ref(false);
-const mobileSearchOpen=ref(false);
+const mobileSearchOpen=ref(false), mobileSearchTrigger=ref<HTMLButtonElement|null>(null);
 const desktopSearchOpen=ref(false), desktopSearchTrigger=ref<HTMLButtonElement|null>(null);
 const searchCategory=ref('all');
 let desktopViewport:MediaQueryList|undefined;
@@ -49,6 +49,7 @@ async function toggleMobileSearch() {
     return;
   }
   mobileSearchOpen.value = true;
+  prepareSearch();
   await nextTick();
   searchInput.value?.focus();
   focused.value = true;
@@ -61,15 +62,17 @@ function closeDesktopSearch(restoreFocus=false) {
 async function toggleDesktopSearch() {
   if(desktopSearchOpen.value){closeDesktopSearch(true);return;}
   desktopSearchOpen.value=true;
-  void Promise.all([loadProducts(),loadCategories()]);
+  prepareSearch();
   await nextTick();
   searchInput.value?.focus();
 }
+function prepareSearch(){void Promise.all([loadProducts(),loadCategories()]);}
+function onSearchFocus(){focused.value=true;prepareSearch();}
 function syncSearchViewport(){closeDesktopSearch();closeMobileSearch();}
 function handleDocumentPointerDown(event: PointerEvent) {
   if (!mobileSearchOpen.value && !desktopSearchOpen.value) return;
   const target = event.target as Node | null;
-  if (target && headerEl.value && !headerEl.value.contains(target)) {
+  if (target && headerEl.value && !searchForm.value?.contains(target) && !desktopSearchTrigger.value?.contains(target) && !mobileSearchTrigger.value?.contains(target)) {
     closeMobileSearch();
     closeDesktopSearch();
   }
@@ -89,12 +92,13 @@ watch(()=>route.fullPath,()=>{
   focused.value=false;
   mobileSearchOpen.value=false;
   desktopSearchOpen.value=false;
-  searchCategory.value=route.name==='catalog'&&typeof route.query.category==='string'?route.query.category:'all';
+  // Global search starts unfiltered; only an explicit chip selection narrows it.
+  searchCategory.value='all';
 },{immediate:true});
 const searchCategories=computed(()=>[{id:'all',name:'Tất cả'},...categories.filter(c=>c.id!=='all')]);
 const hits=computed(()=>rankProducts(products,query.value,categories).filter(hit=>matchesCategory(hit.product,searchCategory.value)));
-const suggestions=computed(()=>hits.value.slice(0,desktopSearchOpen.value?24:5));
-const showSuggestions=computed(()=>desktopSearchOpen.value||(focused.value&&(mobileSearchOpen.value||!!query.value.trim()||discovery.queries.length>0||searchCategory.value!=='all')));
+const suggestions=computed(()=>hits.value.slice(0,desktopSearchOpen.value?8:5));
+const showSuggestions=computed(()=>desktopSearchOpen.value||mobileSearchOpen.value||(focused.value&&(!!query.value.trim()||discovery.queries.length>0||searchCategory.value!=='all')));
 async function search(value=query.value){
   const term=value.trim();
   query.value=term;recordSearch(term);
@@ -114,20 +118,26 @@ async function search(value=query.value){
   }
 }
 async function clearQuery(){
+  const restoreDesktop=desktopSearchOpen.value, restoreMobile=mobileSearchOpen.value;
+  const category=searchCategory.value;
   query.value='';
   if(route.name==='catalog'&&typeof route.query.q==='string'&&route.query.q.trim()){
     await router.push({name:'catalog',query:clearCatalogSearch(route.query)});
+    desktopSearchOpen.value=restoreDesktop;
+    mobileSearchOpen.value=restoreMobile;
+    searchCategory.value=category;
   }
-  await nextTick();searchInput.value?.focus();focused.value=false;
+  await nextTick();searchInput.value?.focus();
 }
 function select(id:string){recordSearch(query.value);focused.value=false;mobileSearchOpen.value=false;desktopSearchOpen.value=false;if(searchForm.value?.contains(document.activeElement))(document.activeElement as HTMLElement)?.blur();actions.openDetail(id);}
 function clearHistory(){clearSearchHistory();searchInput.value?.focus();}
 async function navigateSuggestions(event:KeyboardEvent){
   if(event.key==='Escape'&&desktopSearchOpen.value){event.preventDefault();closeDesktopSearch(true);return;}
+  if(event.key==='Escape'&&mobileSearchOpen.value){event.preventDefault();closeMobileSearch();mobileSearchTrigger.value?.focus();return;}
   if(event.key==='Escape'){if(showSuggestions.value){focused.value=false;searchInput.value?.focus();focused.value=false;event.preventDefault();}else if(mobileSearchOpen.value){closeMobileSearch();event.preventDefault();}else if(focused.value){focused.value=false;event.preventDefault();}return;}
   if(!['ArrowDown','ArrowUp'].includes(event.key)||(!showSuggestions.value&&!query.value.trim()&&!discovery.queries.length))return;
   event.preventDefault();focused.value=true;await nextTick();
-  const buttons=Array.from(searchForm.value?.querySelectorAll<HTMLButtonElement>('.commerce-suggestions button')??[]);
+  const buttons=Array.from(searchForm.value?.querySelectorAll<HTMLButtonElement>('.commerce28-search-product, .commerce28-history-row, .commerce28-search-all')??[]);
   const index=buttons.indexOf(document.activeElement as HTMLButtonElement);
   if(event.key==='ArrowDown')buttons[Math.min(index+1,buttons.length-1)]?.focus();
   else if(index>0)buttons[index-1]?.focus();else if(index===0)searchInput.value?.focus();else buttons[buttons.length-1]?.focus();
@@ -139,7 +149,7 @@ async function navigateSuggestions(event:KeyboardEvent){
     <div class="header-left">
       <button type="button" class="mobile-menu-btn" aria-label="Mở menu" aria-controls="mobile-drawer" :aria-expanded="drawerOpen" aria-haspopup="dialog" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
       <RouterLink class="brand-logo" to="/" aria-label="DOP Mart — Trang chủ"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span><span class="brand-sparks" aria-hidden="true">✦</span></RouterLink>
-      <button type="button" class="mobile-search-toggle" :class="{active: mobileSearchOpen || Boolean(query.trim())}" :aria-label="mobileSearchOpen ? 'Đóng tìm kiếm' : 'Mở tìm kiếm sản phẩm'" :aria-expanded="mobileSearchOpen" aria-controls="desktop-search" @click="toggleMobileSearch">
+      <button ref="mobileSearchTrigger" type="button" class="mobile-search-toggle" :class="{active: mobileSearchOpen || Boolean(query.trim())}" :aria-label="mobileSearchOpen ? 'Đóng tìm kiếm' : 'Mở tìm kiếm sản phẩm'" :aria-expanded="mobileSearchOpen" aria-controls="storefront-search-panel" @click="toggleMobileSearch">
         <X v-if="mobileSearchOpen" :size="20" aria-hidden="true"/>
         <Search v-else :size="20" aria-hidden="true"/>
       </button>
@@ -153,7 +163,7 @@ async function navigateSuggestions(event:KeyboardEvent){
     <form ref="searchForm" class="header-search commerce-search" :class="{'mobile-search-open': mobileSearchOpen,'desktop-search-open':desktopSearchOpen}" id="storefront-search-panel" role="search" @keydown="navigateSuggestions" @submit.prevent="search()" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
       <div class="commerce-search-fields">
       <Search class="commerce-search-icon" :size="19" aria-hidden="true"/>
-      <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" enterkeyhint="search" aria-label="Tìm sản phẩm" placeholder="Bạn muốn mua gì hôm nay?" autocomplete="off" @focus="focused=true" @input="focused=true" :aria-controls="showSuggestions?'commerce28-search-suggestions':undefined" maxlength="120"/>
+      <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" enterkeyhint="search" aria-label="Tìm sản phẩm" placeholder="Tìm sản phẩm…" autocomplete="off" @focus="onSearchFocus" @input="focused=true" :aria-controls="showSuggestions?'commerce28-search-suggestions':undefined" maxlength="120"/>
       <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="clearQuery"><X :size="17"/></button>
       <button type="submit" class="commerce-search-submit">Tìm</button>
       </div>
@@ -167,7 +177,7 @@ async function navigateSuggestions(event:KeyboardEvent){
         </template>
         <template v-else>
           <div class="commerce28-search-head"><strong>{{catalogLoading&&!hasCatalogSnapshot?'Đang tải sản phẩm…':catalogError&&!hasCatalogSnapshot?'Chưa tải được sản phẩm':hits.length?'Sản phẩm phù hợp':'Chưa tìm thấy sản phẩm'}}</strong><small v-if="hits.length">{{hits.length}} kết quả</small></div>
-          <button v-for="hit in suggestions" :key="hit.product.id" class="commerce28-search-product" type="button" @click="select(hit.product.id)"><ProductArtworkImage :product="hit.product" alt=""/><span><strong>{{hit.product.name}}</strong><small v-if="(hit.product.inventory?.availableQuantity??hit.product.inventory?.quantity??0)===0" class="commerce230-search-stock">Hết hàng</small><small v-else-if="hit.approximate">Kết quả gần đúng</small></span><b>{{formatMoney(hit.product.price)}}</b></button>
+          <button v-for="hit in suggestions" :key="hit.product.id" class="commerce28-search-product" type="button" @click="select(hit.product.id)"><ProductArtworkImage :product="hit.product" alt="" eager/><span><strong>{{hit.product.name}}</strong><small v-if="(hit.product.inventory?.availableQuantity??hit.product.inventory?.quantity??0)===0" class="commerce230-search-stock">Hết hàng</small><small v-else-if="hit.approximate">Kết quả gần đúng</small></span><b>{{formatMoney(hit.product.price)}}</b></button>
           <p v-if="!hits.length&&!catalogLoading&&!catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
           <p v-if="catalogError&&!hasCatalogSnapshot" class="commerce28-search-note">Mở trang sản phẩm để thử tải lại danh mục.</p>
           <button type="submit" class="commerce28-search-all">Xem tất cả kết quả <ArrowRight :size="16" aria-hidden="true"/></button>
@@ -245,5 +255,13 @@ async function navigateSuggestions(event:KeyboardEvent){
   .desktop-search-open .commerce-search-fields .commerce-search-icon { top:50%; transform:translateY(-50%); }
   .desktop-search-open .commerce-search-fields .commerce-clear { top:50%; transform:translateY(-50%); }
   .site-header .header-search.desktop-search-open .commerce-suggestions { position:static; width:100%; max-width:none; max-height:none; overflow:visible; margin:0; box-shadow:none; border:0; padding:0; }
+}
+
+@media(max-width:767px) {
+  .site-header.commerce-header.mobile-search-active .brand-logo { display:none; }
+  .site-header.commerce-header .header-search.commerce-search.mobile-search-open {
+    left:var(--commerce-page-gutter); right:60px;
+  }
+  .site-header.commerce-header .commerce-search .search-field { font-size:16px; }
 }
 </style>

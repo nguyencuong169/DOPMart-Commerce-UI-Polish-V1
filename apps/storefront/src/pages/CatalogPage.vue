@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch, ref, nextTick } from "vue";
+import { computed, watch, ref, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { SlidersHorizontal, X, ShoppingCart, ArrowRight, Check, ChevronRight, RotateCcw } from "@lucide/vue";
 import {
   catalog,
@@ -23,10 +23,20 @@ import { formatMoney } from "../utils/formatMoney";
 import { DEFAULT_FILTERS, PAGE_SIZE, clampPage, pageWindow, catalogPriceOptions, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from "../utils/catalogNavigation";
 
 import { actions } from "../runtime/storefront";
-const categoryOptions = computed(()=>[{value:'all',label:'Tất cả sản phẩm'},...categories.filter(c=>c.id!=='all').map(c=>({value:c.id,label:c.name}))]);
+const categoryOptions = computed(()=>{
+  const options=[{value:'all',label:'Tất cả sản phẩm'},...categories.filter(c=>c.id!=='all').map(c=>({value:c.id,label:c.name}))];
+  if(!options.some(option=>option.value===catalog.category)) {
+    options.push({value:catalog.category,label:catalog.category==='combo'?'Combo':'Danh mục hiện tại'});
+  }
+  return options;
+});
 const route=useRoute(),router=useRouter();
 const mobileFiltersOpen=ref(false);
 const filterToggle=ref<HTMLButtonElement|null>(null);
+let desktopViewport:MediaQueryList|undefined;
+function syncFilterViewport(){if(desktopViewport?.matches)mobileFiltersOpen.value=false;}
+onMounted(()=>{desktopViewport=window.matchMedia('(min-width:960px)');desktopViewport.addEventListener('change',syncFilterViewport);});
+onBeforeUnmount(()=>desktopViewport?.removeEventListener('change',syncFilterViewport));
 async function closeFilters(){if(!mobileFiltersOpen.value)return;mobileFiltersOpen.value=false;await nextTick();filterToggle.value?.focus({preventScroll:true});}
 const activeFilterCount=computed(()=>Number(catalog.sort!=='popular')+Number(catalog.quick!=='all')+Number(!!catalog.brand)+Number(!!catalog.maxPrice)+Number(catalog.inStock||catalog.outOfStock));
 const brands=availableBrands;
@@ -109,7 +119,13 @@ const start = computed(() =>
   filtered.value.length ? (catalog.page - 1) * PAGE_SIZE + 1 : 0,
 );
 const end = computed(() => Math.min(catalog.page * PAGE_SIZE, filtered.value.length));
-function category(id:string){void navigate({category:id});}
+async function category(id:string){
+  if(id===catalog.category)return;
+  await navigate({category:id});
+  await nextTick();
+  resultsHeading.value?.focus({preventScroll:true});
+  resultsHeading.value?.scrollIntoView({block:'start',behavior:'instant'});
+}
 </script>
 <template>
   <section
