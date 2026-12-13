@@ -10,17 +10,18 @@ export function readGuestCart(storage: Pick<Storage,'getItem'>): CartItem[] {
     const unique=new Map<string,CartItem>();
     for(const row of rows){
       if(typeof row?.id!=='string'||!row.id||!Number.isInteger(row.qty)||row.qty<1||!Number.isInteger(row.stock)||row.stock<1)continue;
-      unique.set(row.id,{
-        id:row.id,
-        productId:row.productId||row.id.split(':')[0],
-        unitId:row.unitId||'',
-        unitName:row.unitName||'',
-        unitMultiplier:row.unitMultiplier||1,
-        unitPrice:row.unitPrice,
-        qty:Math.min(99,row.qty,row.stock),
-        stock:Math.min(99,row.stock),
-        checked:row.checked!==false
-      });
+      const item: CartItem = {
+        id: row.id,
+        qty: Math.min(99, row.qty, row.stock),
+        stock: Math.min(99, row.stock),
+        checked: row.checked !== false
+      };
+      if (row.productId) item.productId = row.productId;
+      if (row.unitId) item.unitId = row.unitId;
+      if (row.unitName) item.unitName = row.unitName;
+      if (row.unitMultiplier) item.unitMultiplier = row.unitMultiplier;
+      if (row.unitPrice !== undefined) item.unitPrice = row.unitPrice;
+      unique.set(row.id, item);
     }
     return [...unique.values()];
   }catch{return [];}

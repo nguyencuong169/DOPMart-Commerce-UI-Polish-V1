@@ -691,7 +691,7 @@
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header .badge-dot {
   background: var(--commerce-action);
-  color: var(--commerce-action-hover);
+  color: var(--commerce-paper);
   border-color: var(--campaign-masthead-ink);
 }
 

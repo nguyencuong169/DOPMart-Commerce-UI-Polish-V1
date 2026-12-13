@@ -53,7 +53,8 @@ function selection(b: any) {
     )
   )
     throw new BadRequestException("Invalid product selection");
-  return { productId: { in: [...new Set<string>(b.productIds)] } };
+  const extracted = (b.productIds as string[]).map((x) => x.split(":")[0]);
+  return { productId: { in: [...new Set<string>(extracted)] } };
 }
 const activeGroupCheckouts = new Set<string>();
 const sales = ["SUPER_ADMIN", "STORE_MANAGER", "SALES_STAFF"];
@@ -304,22 +305,39 @@ export class CommerceController {
   @Get("cart") async cart(@Headers("authorization") h?: string) {
     const rows = await this.db.cartItem.findMany({
       where: { customerId: await this.customer(h) },
-      include: { product: { include: { inventory: true } } },
+      include: { product: { include: { inventory: true, units: { orderBy: { sortOrder: "asc" } } } } },
     });
     return Promise.all(
       rows.map(async (row) => {
         const id = managedComboId(row.productId);
-        if (id === null)
+        if (id === null) {
+          const unit = row.unitId ? row.product.units?.find((u) => u.id === row.unitId) : null;
+          const multiplier = unit?.multiplier ?? 1;
+          const availableBase = row.product.active
+            ? Math.max(0, (row.product.inventory?.quantity ?? 0) - (row.product.inventory?.reservedQuantity ?? 0))
+            : 0;
+          const availableInUnit = Math.floor(availableBase / multiplier);
+          const effectivePrice = unit?.price ?? row.product.price;
+          const effectiveOldPrice = unit?.oldPrice ?? row.product.oldPrice;
+
           return {
             ...row,
+            unitName: unit?.name ?? row.product.unit,
+            unitMultiplier: multiplier,
+            unitPrice: effectivePrice,
+            availableUnitStock: availableInUnit,
+            unit: unit ?? null,
             product: {
               ...sanitizePublicProduct(row.product),
+              price: effectivePrice,
+              oldPrice: effectiveOldPrice,
               inventory: {
                 quantity: row.product.active ? (row.product.inventory?.quantity ?? 0) : 0,
-                availableQuantity: row.product.active ? Math.max(0, (row.product.inventory?.quantity ?? 0) - (row.product.inventory?.reservedQuantity ?? 0)) : 0,
+                availableQuantity: availableBase,
               },
             },
           };
+        }
         const c = await findCombo(this.db, id);
         return {
           ...row,
@@ -364,10 +382,16 @@ export class CommerceController {
   ) {
     const cart = await tx.cartItem.findMany({
       where: { customerId, ...selection(b) },
-      include: { product: true },
+      include: { product: { include: { units: true } } },
       orderBy: { productId: "asc" },
     });
-    if (b?.productIds && cart.length !== new Set(b.productIds).size)
+    const selectedCart = b?.productIds
+      ? cart.filter((i) => {
+          const lineKey = i.unitId ? `${i.productId}:${i.unitId}` : i.productId;
+          return b.productIds.includes(lineKey) || b.productIds.includes(i.productId);
+        })
+      : cart;
+    if (b?.productIds && selectedCart.length !== new Set(b.productIds).size)
       throw new ConflictException("Invalid cart selection");
     const managed = new Map<string, number>();
     const lines: {
@@ -377,8 +401,11 @@ export class CommerceController {
       sourceComboId?: string;
       unitCostAtSale?: number | null;
       productNameAtSale?: string;
+      unitName?: string | null;
+      unitMultiplier?: number;
+      unitId?: string | null;
     }[] = [];
-    for (const i of cart) {
+    for (const i of selectedCart) {
       const id = managedComboId(i.productId);
       if (id !== null) {
         managed.set(id, (managed.get(id) ?? 0) + i.quantity);
@@ -386,10 +413,16 @@ export class CommerceController {
       }
       if (!i.product.active || i.product.category === "combo")
         throw new ConflictException("Inactive product");
+      const unit = i.unitId ? i.product.units?.find((u) => u.id === i.unitId) : null;
+      const unitPrice = unit?.price ?? i.product.price;
+      const multiplier = unit?.multiplier ?? 1;
       lines.push({
         productId: i.productId,
         quantity: i.quantity,
-        unitPrice: i.product.price,
+        unitPrice,
+        unitName: unit?.name ?? i.product.unit,
+        unitMultiplier: multiplier,
+        unitId: i.unitId || null,
       });
     }
     if (b?.comboIds !== undefined) {
@@ -434,11 +467,14 @@ export class CommerceController {
     if (!lines.length) throw new ConflictException("Empty cart");
     const subtotal = lines.reduce((n, i) => n + i.quantity * i.unitPrice, 0);
     const deductions = new Map<string, number>();
-    for (const i of lines)
+    for (const i of lines) {
+      const multiplier = i.unitMultiplier ?? 1;
+      const baseQty = i.quantity * multiplier;
       deductions.set(
         i.productId,
-        (deductions.get(i.productId) ?? 0) + i.quantity,
+        (deductions.get(i.productId) ?? 0) + baseQty,
       );
+    }
     const stocks = await tx.inventory.findMany({
       where: { productId: { in: [...deductions.keys()] } },
     });
@@ -455,10 +491,11 @@ export class CommerceController {
     );
     const nameById = new Map(costRows.map((p) => [p.id, p.name]));
     for (const line of lines) {
-      line.unitCostAtSale = costById.get(line.productId) ?? null;
+      const baseCost = costById.get(line.productId) ?? null;
+      line.unitCostAtSale = baseCost !== null ? Math.round(baseCost * (line.unitMultiplier ?? 1)) : null;
       line.productNameAtSale = nameById.get(line.productId);
     }
-    return { cart, managed, lines, subtotal, deductions, snapshots };
+    return { cart: selectedCart, managed, lines, subtotal, deductions, snapshots };
   }
 
   private async decorateGroupItems(items: any[]) {
@@ -1210,12 +1247,15 @@ export class CommerceController {
               data: { quantitySold: { increment: qty } },
             });
           await reserveInventory(tx, plan.deductions);
-          await tx.cartItem.deleteMany({
-            where: {
-              customerId,
-              productId: { in: plan.cart.map((i) => i.productId) },
-            },
-          });
+          for (const i of plan.cart) {
+            await tx.cartItem.deleteMany({
+              where: {
+                customerId,
+                productId: i.productId,
+                ...(i.unitId ? { unitId: i.unitId } : {}),
+              },
+            });
+          }
           return sanitizeCustomerOrder(order);
         },
         { isolationLevel: "Serializable" },

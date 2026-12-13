@@ -11,7 +11,7 @@ export class CatalogController {
  @Get('products') @ApiOperation({summary:'List active products and managed combos'})
  async list(){
   const [products,combos]=await Promise.all([
-   this.db.product.findMany({where:{active:true,category:{not:'combo'},NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true},orderBy:{id:'asc'}}),
+   this.db.product.findMany({where:{active:true,category:{not:'combo'},NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true,units:{orderBy:{sortOrder:'asc'}}},orderBy:{id:'asc'}}),
    listComboProducts(this.db),
   ]);
   return [...combos,...products.map(p=>({ ...sanitizePublicProduct(p), inventory: p.inventory ? { quantity:p.inventory.quantity, availableQuantity:Math.max(0,p.inventory.quantity-p.inventory.reservedQuantity) } : null }))];
@@ -20,7 +20,7 @@ export class CatalogController {
  async detail(@Param('id') id:string){
   const comboId=managedComboId(id);
   if(comboId!==null){const c=await findCombo(this.db,comboId);if(c&&comboIsVisible(c))return comboProduct(c);throw new NotFoundException('Combo not found');}
-  const p=await this.db.product.findFirst({where:{id,active:true,category:{not:'combo'}},include:{inventory:true}});
+  const p=await this.db.product.findFirst({where:{id,active:true,category:{not:'combo'}},include:{inventory:true,units:{orderBy:{sortOrder:'asc'}}}});
   if(!p)throw new NotFoundException('Product not found');return {...sanitizePublicProduct(p),inventory:p.inventory?{quantity:p.inventory.quantity,availableQuantity:Math.max(0,p.inventory.quantity-p.inventory.reservedQuantity)}:null};
  }
  @Get('categories') async categories(){

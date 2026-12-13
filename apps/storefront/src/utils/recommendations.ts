@@ -5,7 +5,10 @@ const pairings:Record<string,string[]>={
   candy:['drinks','snacks'],dry:['drinks','snacks','noodles'],combo:['drinks','candy','snacks']
 };
 export function availableQuantity(product:Product,cart:readonly CartItem[]){
-  return Math.max(0,Math.min(99,product.inventory?.availableQuantity??product.inventory?.quantity??0)-(cart.find(item=>item.id===product.id)?.qty??0));
+  const stock = product.inventory !== undefined
+    ? (product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0)
+    : 99;
+  return Math.max(0,Math.min(99,stock)-(cart.find(item=>item.id===product.id)?.qty??0));
 }
 export function resolveRecent(products:readonly Product[],ids:readonly string[],excludeId='',limit=5){
   const lookup=new Map(products.map(p=>[p.id,p]));

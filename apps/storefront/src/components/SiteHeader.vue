@@ -155,8 +155,6 @@ async function navigateSuggestions(event:KeyboardEvent){
 .commerce-account-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;color:inherit;transition:color .16s var(--ease-out),transform .16s var(--ease-out)}
 .commerce-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border:1.5px solid var(--commerce-paper);border-radius:50%;background:var(--commerce-action);color:var(--commerce-paper);box-sizing:content-box;transition:background-color .16s var(--ease-out),color .16s var(--ease-out),border-color .16s var(--ease-out)}
 .commerce-account-label{font-size:13.5px;line-height:1;font-weight:650;white-space:nowrap;color:inherit;transition:color .16s var(--ease-out)}
-.commerce-account-trigger.is-signed-in{color:var(--commerce-action)}
-.commerce-account-trigger.is-signed-in .commerce-account-icon{color:var(--commerce-action)}
 .commerce-account-trigger:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
 @media(min-width:960px) and (max-width:1199px){
   .site-header .header-actions #hdr-account-btn.commerce-account-trigger{width:40px;padding:0}

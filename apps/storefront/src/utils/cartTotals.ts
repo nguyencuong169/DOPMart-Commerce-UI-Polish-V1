@@ -11,12 +11,14 @@ export function calculateCartTotals(cart: CartItem[], products: Product[], coupo
     const multiplier = item.unitMultiplier || unit?.multiplier || 1;
     const unitPrice = item.unitPrice ?? unit?.price ?? product.price;
     const unitName = item.unitName ?? unit?.name ?? (multiplier > 1 ? product.unit : undefined);
-    const baseStock = product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0;
+    const baseStock = product.inventory !== undefined
+      ? (product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0)
+      : (Number.isFinite(item.stock) ? item.stock : 99);
     const unitStock = Math.max(0, Math.floor(baseStock / multiplier));
     const effectiveStock = Number.isFinite(item.stock) ? Math.min(item.stock, unitStock) : unitStock;
     const stock = Math.max(0, Math.min(99, effectiveStock));
-    if (!stock && item.qty <= 0) return [];
-    const qty = Math.min(Math.max(1, stock), Math.max(1, Math.floor(item.qty)));
+    if (stock <= 0) return [];
+    const qty = Math.min(stock, Math.max(1, Math.floor(item.qty)));
     const lineTotal = unitPrice * qty;
     return [{
       ...item,

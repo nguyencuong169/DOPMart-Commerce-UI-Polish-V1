@@ -1168,18 +1168,36 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   opacity: .9;
 }
 
-.storefront-layout[data-header-mode="campaign"] .commerce-header .icon-btn:hover,
-.storefront-layout[data-header-mode="campaign"] .commerce-header .mobile-menu-btn:hover {
-  background: color-mix(in srgb, var(--commerce-paper) 16%, transparent);
-  border-color: color-mix(in srgb, var(--commerce-paper) 26%, transparent);
+.storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn, .commerce-cart-link) {
+  background: color-mix(in srgb, var(--commerce-paper) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--commerce-paper) 34%, transparent);
+  color: var(--commerce-paper);
+}
+
+.storefront-layout[data-header-mode="campaign"] .commerce-header #hdr-account-btn.commerce-account-trigger :is(.commerce-account-icon, .commerce-account-label) {
+  color: var(--commerce-paper);
+}
+
+.storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn, .mobile-menu-btn):hover {
+  background: color-mix(in srgb, var(--commerce-paper) 24%, transparent);
+  border-color: color-mix(in srgb, var(--commerce-paper) 55%, transparent);
   color: var(--commerce-paper);
   transform: translateY(-1px);
 }
 
-.storefront-layout[data-header-mode="campaign"] .commerce-header .icon-btn:active,
-.storefront-layout[data-header-mode="campaign"] .commerce-header .mobile-menu-btn:active {
-  background: color-mix(in srgb, var(--commerce-paper) 24%, transparent);
+.storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn, .mobile-menu-btn):active {
+  background: color-mix(in srgb, var(--commerce-paper) 28%, transparent);
   transform: translateY(0);
+}
+
+.storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn)[aria-current="page"] {
+  background: var(--commerce-paper);
+  border-color: var(--commerce-paper);
+  color: var(--campaign-masthead-ink);
+}
+
+.storefront-layout[data-header-mode="campaign"] .commerce-header #hdr-account-btn[aria-current="page"] :is(.commerce-account-icon, .commerce-account-label) {
+  color: var(--campaign-masthead-ink);
 }
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header #hdr-account-btn.commerce-account-trigger.is-signed-in .commerce-account-check {
@@ -1190,7 +1208,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link {
   background: color-mix(in srgb, var(--commerce-paper) 12%, transparent);
-  border-color: color-mix(in srgb, var(--commerce-paper) 34%, transparent);
+  border: 1px solid color-mix(in srgb, var(--commerce-paper) 34%, transparent);
   color: var(--commerce-paper);
 }
 
@@ -1199,6 +1217,11 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   background: var(--commerce-paper);
   border-color: var(--commerce-paper);
   color: var(--campaign-masthead-ink);
+  transform: translateY(-1px);
+}
+
+.storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link:active {
+  transform: translateY(0);
 }
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link:is(:hover, [aria-current="page"]) .badge-dot {
@@ -1221,24 +1244,35 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 }
 
 /* Standard mode right-hand action controls (Wishlist, Account, Cart) */
-.storefront-layout[data-header-mode="standard"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn) {
-  background: transparent;
+.storefront-layout[data-header-mode="standard"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn, .commerce-cart-link) {
+  background: var(--commerce-paper);
   color: var(--commerce-ink);
-  border: 1px solid transparent;
+  border: 1px solid var(--commerce-line);
 }
 
-.storefront-layout[data-header-mode="standard"] .commerce-header #hdr-account-btn.is-signed-in .commerce-account-icon {
-  color: var(--commerce-action);
+.storefront-layout[data-header-mode="standard"] .commerce-header #hdr-account-btn.commerce-account-trigger :is(.commerce-account-icon, .commerce-account-label) {
+  color: var(--commerce-ink);
 }
 
 .storefront-layout[data-header-mode="standard"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn):hover {
-  background: var(--commerce-neutral);
-  border-color: transparent;
+  background: var(--commerce-action-soft);
+  border-color: color-mix(in srgb, var(--commerce-action) 35%, var(--commerce-line));
+  color: var(--commerce-action);
+  transform: translateY(-1px);
+}
+
+.storefront-layout[data-header-mode="standard"] .commerce-header #hdr-account-btn:hover :is(.commerce-account-icon, .commerce-account-label) {
   color: var(--commerce-action);
 }
 
 .storefront-layout[data-header-mode="standard"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn):active {
-  background: color-mix(in srgb, var(--commerce-action) 10%, var(--commerce-neutral));
+  background: color-mix(in srgb, var(--commerce-action) 12%, var(--commerce-neutral));
+  border-color: color-mix(in srgb, var(--commerce-action) 50%, var(--commerce-line));
+  color: var(--commerce-action-hover);
+  transform: translateY(0);
+}
+
+.storefront-layout[data-header-mode="standard"] .commerce-header #hdr-account-btn:active :is(.commerce-account-icon, .commerce-account-label) {
   color: var(--commerce-action-hover);
 }
 
@@ -1259,7 +1293,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   color: var(--commerce-paper);
 }
 
-.storefront-layout[data-header-mode="standard"] .commerce-header #hdr-account-btn[aria-current="page"].is-signed-in .commerce-account-icon {
+.storefront-layout[data-header-mode="standard"] .commerce-header #hdr-account-btn[aria-current="page"] :is(.commerce-account-icon, .commerce-account-label) {
   color: var(--commerce-paper);
 }
 
