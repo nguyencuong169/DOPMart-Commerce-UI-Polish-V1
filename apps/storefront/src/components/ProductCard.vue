@@ -168,13 +168,15 @@ onBeforeUnmount(()=>{alive=false;});
         </button>
       </div>
 
-      <!-- Compact Add Button (Cart icon only) when item is not yet in cart or has multiple units -->
-      <button v-else type="button" class="cart-add-btn" :class="{ added: showAdded, 'has-unit-cart': hasUnits && inCart > 0 }" :aria-label="'Thêm ' + product.name + ' vào giỏ'"
+      <!-- Compact Add Button (with subtle multi-unit chevron cue when item has multiple units) -->
+      <button v-else type="button" class="cart-add-btn" :class="{ added: showAdded, 'has-units': hasUnits, 'has-unit-cart': hasUnits && inCart > 0 }" :aria-label="'Thêm ' + product.name + ' vào giỏ'"
+        :aria-expanded="hasUnits ? showUnitPicker : undefined"
         :title="soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : 'Thêm vào giỏ'" :disabled="soldOut || (!hasUnits && atLimit) || loading || adding" :aria-busy="adding || undefined" @click="addOne">
         <LoaderCircle v-if="adding" class="commerce214-spinner" :size="17" aria-hidden="true"/>
         <Check v-else-if="showAdded" :size="16" aria-hidden="true"/>
         <template v-else>
           <ShoppingCart class="cart-add-cart-icon" :size="17" aria-hidden="true"/>
+          <span v-if="hasUnits && inCart === 0" class="cart-unit-cue" aria-hidden="true">▾</span>
           <span v-if="hasUnits && inCart > 0" class="cart-unit-badge-count" aria-hidden="true">{{ inCart }}</span>
         </template>
         <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : 'Thêm vào giỏ' }}</span>
@@ -184,16 +186,30 @@ onBeforeUnmount(()=>{alive=false;});
 </template>
 <style scoped>
 .product-title {
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
   overflow: hidden;
   text-overflow: ellipsis;
-  display: block;
+  line-height: var(--commerce-card-leading, 1.38);
+  min-height: calc(2 * 1em * var(--commerce-card-leading, 1.38));
+  max-height: calc(2 * 1em * var(--commerce-card-leading, 1.38));
+}
+.cart-unit-cue {
+  font-size: 10px;
+  line-height: 1;
+  margin-left: -2px;
+  opacity: 0.9;
 }
 .commerce-card-subinfo {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin-top: 3px;
+  min-height: 32px;
+  justify-content: flex-end;
 }
 .commerce-units-tag {
   display: inline-block;
@@ -240,16 +256,15 @@ onBeforeUnmount(()=>{alive=false;});
 .card-unit-title {
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.01em;
   color: var(--commerce-muted);
 }
 .card-unit-close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   border: none;
   background: var(--commerce-neutral);
@@ -272,7 +287,7 @@ onBeforeUnmount(()=>{alive=false;});
   background: var(--commerce-canvas);
   cursor: pointer;
   text-align: left;
-  transition: all 0.12s ease;
+  transition: border-color 0.14s var(--ease-out), background-color 0.14s var(--ease-out);
 }
 .card-unit-option:hover {
   border-color: var(--commerce-action);

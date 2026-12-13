@@ -1794,14 +1794,17 @@
 
 .commerce-product-card .product-title,
 .commerce-product-card.commerce-combo-card .product-title {
-  font: 650 14px/1.35 var(--font-body);
-  display: block;
-  white-space: nowrap;
+  font: 650 14px/1.38 var(--font-body);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
   overflow: hidden;
   text-overflow: ellipsis;
-  height: auto;
-  min-height: 0;
-  max-height: none;
+  height: calc(14px * 1.38 * 2);
+  min-height: calc(14px * 1.38 * 2);
+  max-height: calc(14px * 1.38 * 2);
 }
 
 .commerce-product-card .commerce-card-copy {
@@ -2214,16 +2217,19 @@
     font-family: var(--font-heading);
     font-size: 13px;
     font-weight: 650;
-    line-height: 1.32;
+    line-height: 1.34;
     letter-spacing: -0.012em;
     color: var(--commerce-ink);
-    display: block;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
     overflow: hidden;
     text-overflow: ellipsis;
-    height: auto;
-    min-height: 0;
-    max-height: none;
+    height: calc(13px * 1.34 * 2);
+    min-height: calc(13px * 1.34 * 2);
+    max-height: calc(13px * 1.34 * 2);
     margin: 0;
   }
   .storefront-layout .product-card.commerce-product-card .commerce-stock-quantity {
@@ -2370,10 +2376,10 @@
     display: none;
   }
   .commerce-product-card .cart-add-btn {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    min-height: 40px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0;
     border-radius: 9999px;
   }

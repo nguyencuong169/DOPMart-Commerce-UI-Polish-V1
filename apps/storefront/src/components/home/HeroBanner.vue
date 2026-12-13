@@ -291,8 +291,8 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: minmax(0, 40%) minmax(0, 60%);
   align-items: center;
-  min-height: clamp(460px, 38vw, 640px);
-  padding: 18px max(var(--commerce-page-gutter, clamp(16px, 3vw, 48px)), calc((100% - var(--container-max-width, 1360px)) / 2 + var(--commerce-page-gutter, clamp(16px, 3vw, 48px)))) 58px;
+  min-height: clamp(360px, 31vw, 500px);
+  padding: 14px max(var(--commerce-page-gutter, clamp(16px, 3vw, 48px)), calc((100% - var(--container-max-width, 1360px)) / 2 + var(--commerce-page-gutter, clamp(16px, 3vw, 48px)))) 48px;
   box-sizing: border-box;
   width: 100%;
   overflow: hidden;
@@ -306,12 +306,12 @@ onUnmounted(() => {
 }
 .campaign-copy {
   min-width: 0;
-  padding: 12px 0 8px;
+  padding: 8px 0 6px;
   container-type: inline-size;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: clamp(18px, 2.2vw, 34px);
+  gap: clamp(14px, 1.7vw, 24px);
   position: relative;
   z-index: 4;
 }

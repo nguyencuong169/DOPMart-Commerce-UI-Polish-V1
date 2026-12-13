@@ -202,7 +202,6 @@ function pick(id: string) {
     >
       <div class="container">
         <SectionHeader
-          kicker="MUA CÙNG ĐỒNG NGHIỆP"
           title="Combo ưu đãi"
           description="Tiết kiệm hơn mỗi ngày với combo giờ nghỉ văn phòng."
           heading-id="deals-combos-heading"
@@ -244,7 +243,6 @@ function pick(id: string) {
     >
       <div class="container">
         <SectionHeader
-          kicker="KHUYẾN MÃI HÔM NAY"
           title="Sản phẩm đang giảm giá"
           description="Giá ưu đãi cập nhật theo từng danh mục."
           heading-id="deals-hot-heading"
