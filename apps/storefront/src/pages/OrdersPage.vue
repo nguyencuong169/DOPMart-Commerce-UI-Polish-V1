@@ -530,7 +530,7 @@ onUnmounted(() => {
                   <div>
                     <strong>{{
                       product(it.id)?.name || "Sản phẩm không còn bán"
-                    }}</strong><small>Số lượng: {{ it.qty }}</small>
+                    }}</strong><small>Số lượng: {{ it.qty }}<template v-if="it.unitName"> · {{ it.unitName }}</template></small>
                   </div></component
                 >
                 <span v-if="o.items.length > 3" class="customer26-muted"
@@ -669,7 +669,7 @@ onUnmounted(() => {
                   class="customer26-detail-line"
                 >
                   <span
-                    >{{ product(it.id)?.name || "Sản phẩm không còn bán" }} ×
+                    >{{ product(it.id)?.name || "Sản phẩm không còn bán" }}<template v-if="it.unitName"> ({{ it.unitName }})</template> ×
                     {{ it.qty }}</span
                   ><strong v-if="it.unitPrice != null">{{
                     formatMoney(it.unitPrice * it.qty)

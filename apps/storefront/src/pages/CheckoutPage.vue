@@ -111,7 +111,7 @@ const signature = computed(() =>
     selected.value.map((i) => [
       i.id,
       i.qty,
-      i.product.price,
+      i.unitPrice ?? i.product.price,
       commerce.cart.find((x) => x.id === i.id)?.qty,
       i.stock,
     ]),
@@ -650,7 +650,7 @@ async function submit() {
               </div>
               <div class="checkout25-order-copy">
                 <strong>{{ item.product.name }}</strong><small
-                  >× {{ item.qty }}</small
+                  ><template v-if="item.unitName">{{ item.unitName }} · </template>× {{ item.qty }}</small
                 >
               </div>
               <strong class="checkout25-order-price">{{

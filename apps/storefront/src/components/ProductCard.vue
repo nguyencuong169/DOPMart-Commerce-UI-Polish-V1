@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle } from '@lucide/vue';
-import type { Product } from '../types';
+import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, X } from '@lucide/vue';
+import type { Product, ProductUnit } from '../types';
 import { commerce, wishlistPending } from '../stores/commerce';
 import { useTransientConfirmation } from '../composables/useTransientConfirmation';
 import { actions } from '../runtime/storefront';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
-import { busy, remote } from '../services/customer';
 import { discountPercent } from '../utils/discountPercent';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { stockLimit } from '../utils/guestCart';
+import { formatMoney } from '../utils/formatMoney';
 
 import { comboComponents } from '../stores/catalog';
 import ComboArtwork from './common/ComboArtwork.vue';
@@ -19,37 +19,69 @@ const emit = defineEmits<{ wish: [id: string] }>();
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const soldOut = computed(() => stockLimit(props.product)===0);
 const discount = computed(() => discountPercent(props.product.price, props.product.oldPrice));
-const inCart=computed(()=>commerce.cart.find(i=>i.id===props.product.id)?.qty??0);
-const atLimit=computed(()=>inCart.value>=stockLimit(props.product));
+const cartLines = computed(() =>
+  commerce.cart.filter(i => i.id === props.product.id || i.productId === props.product.id)
+);
+const inCart = computed(() => cartLines.value.reduce((sum, i) => sum + i.qty, 0));
+const primaryCartLine = computed(() => cartLines.value[0]);
+const atLimit = computed(() => {
+  if (hasUnits.value) {
+    const baseStock = stockLimit(props.product);
+    const usedBase = cartLines.value.reduce((sum, i) => sum + i.qty * (i.unitMultiplier || 1), 0);
+    const minMult = Math.min(...units.value.map(u => u.multiplier || 1));
+    return baseStock - usedBase < minMult;
+  }
+  return inCart.value >= stockLimit(props.product);
+});
 const displayedStock=computed(()=>props.product.inventory?.quantity??0);
 const stockCaption=computed(()=>{
   if(displayedStock.value<=0)return 'Hết hàng';
   if(displayedStock.value<=5)return `Còn ${displayedStock.value} sản phẩm`;
   return 'Còn hàng';
 });
-const waiting=computed(()=>remote&&busy.value);
 const adding=ref(false);
 const stepping=ref(false);
 const {confirmed:showAdded,confirm,clear}=useTransientConfirmation();
 const wishing=computed(()=>wishlistPending.value===props.product.id);
+const hasUnits = computed(() => (props.product.units?.length ?? 0) > 1);
+const units = computed(() => props.product.units ?? []);
+const showUnitPicker = ref(false);
 let alive=true;
-watch(()=>props.product.id,clear);
+watch(()=>props.product.id,()=>{clear();showUnitPicker.value=false;});
 const components = computed(()=>comboComponents.value.get(props.product.id)??[]);
+function unitInCartQty(unitId: string) {
+  return cartLines.value.find(i => i.unitId === unitId)?.qty ?? 0;
+}
 async function addOne(){
-  if(adding.value||stepping.value||waiting.value||props.loading||soldOut.value||atLimit.value)return;
+  if(adding.value||stepping.value||props.loading||soldOut.value)return;
+  if(hasUnits.value){
+    showUnitPicker.value=!showUnitPicker.value;
+    return;
+  }
+  if(atLimit.value)return;
   const id=props.product.id;clear();adding.value=true;
   try{if(await actions.addToCart(id,1)&&alive&&props.product.id===id)confirm();}
   finally{adding.value=false;}
 }
+async function addWithUnit(u: ProductUnit){
+  if(adding.value||props.loading)return;
+  adding.value=true;
+  try{
+    if(await actions.addToCart(props.product.id,1,u.id)&&alive){
+      showUnitPicker.value=false;
+      confirm();
+    }
+  }finally{adding.value=false;}
+}
 async function stepQuantity(delta:number){
-  if(stepping.value||adding.value||waiting.value||props.loading)return;
+  if(stepping.value||adding.value||props.loading)return;
   if(delta>0&&(soldOut.value||atLimit.value))return;
   stepping.value=true;
   try{
     if(inCart.value===0&&delta>0){
       await actions.addToCart(props.product.id,1);
-    }else{
-      await actions.changeCart(props.product.id,delta);
+    }else if(primaryCartLine.value){
+      await actions.changeCart(primaryCartLine.value.id,delta);
     }
   }finally{stepping.value=false;}
 }
@@ -65,7 +97,7 @@ onBeforeUnmount(()=>{alive=false;});
           <span v-else-if="product.isFeatured" class="badge badge-hot">Nổi bật</span>
           <span v-else class="badge-spacer" aria-hidden="true"></span>
           <button type="button" class="wish-btn" :class="{ active: favorite }" :aria-pressed="favorite"
-            :aria-label="'Yêu thích ' + product.name" :disabled="loading || waiting || wishlistPending!==null" :aria-busy="wishing || undefined" @click="emit('wish', product.id)">
+            :aria-label="'Yêu thích ' + product.name" :disabled="loading || wishlistPending!==null" :aria-busy="wishing || undefined" @click="emit('wish', product.id)">
             <LoaderCircle v-if="wishing" class="commerce214-spinner" :size="17" aria-hidden="true"/><Heart v-else :size="17" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
           </button>
         </div>
@@ -78,18 +110,48 @@ onBeforeUnmount(()=>{alive=false;});
     </div>
     <div class="commerce-card-copy">
       <RouterLink class="product-title" :to="{name:'pdp',query:{id:product.id}}" :title="product.name" :aria-disabled="loading || undefined" @click="loading && $event.preventDefault()">{{ product.name }}</RouterLink>
-      <span class="commerce-stock-quantity" :data-low="displayedStock>0&&displayedStock<=5">{{ stockCaption }}</span>
+      <div class="commerce-card-subinfo">
+        <span v-if="hasUnits" class="commerce-units-tag">{{ units.map(u => u.name).join(' · ') }}</span>
+        <span class="commerce-stock-quantity" :data-low="displayedStock>0&&displayedStock<=5">{{ stockCaption }}</span>
+      </div>
     </div>
     <div class="product-bottom">
       <PriceDisplay :price="product.price" :old-price="product.oldPrice"/>
 
-      <!-- Inline Quantity Stepper (- qty +) when item is already in cart -->
-      <div v-if="inCart > 0 && !soldOut" class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + product.name + ' trong giỏ'">
+      <!-- Unit Picker Popover when user clicked + on multi-unit item -->
+      <div v-if="showUnitPicker" class="card-unit-popover" @click.stop>
+        <div class="card-unit-header">
+          <span class="card-unit-title">Chọn quy cách</span>
+          <button type="button" class="card-unit-close" @click="showUnitPicker = false" aria-label="Đóng chọn quy cách">
+            <X :size="13" aria-hidden="true" />
+          </button>
+        </div>
+        <div class="card-unit-list">
+          <button
+            v-for="u in units"
+            :key="u.id"
+            type="button"
+            class="card-unit-option"
+            :disabled="loading || adding"
+            @click="addWithUnit(u)"
+          >
+            <div class="card-unit-info">
+              <span class="card-unit-name">{{ u.name }}</span>
+              <span v-if="unitInCartQty(u.id) > 0" class="card-unit-multiplier">({{ unitInCartQty(u.id) }})</span>
+              <span v-else-if="u.multiplier > 1" class="card-unit-multiplier">x{{ u.multiplier }}</span>
+            </div>
+            <strong class="card-unit-price">{{ formatMoney(u.price) }}</strong>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inline Quantity Stepper (- qty +) when single-unit item is already in cart -->
+      <div v-else-if="!hasUnits && inCart > 0 && !soldOut" class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + product.name + ' trong giỏ'">
         <button
           type="button"
           class="card-qty-btn"
           :aria-label="inCart === 1 ? 'Xóa ' + product.name + ' khỏi giỏ' : 'Giảm số lượng ' + product.name"
-          :disabled="loading || waiting || stepping || adding"
+          :disabled="loading || stepping || adding"
           @click="stepQuantity(-1)"
         >
           <Minus :size="14" aria-hidden="true" />
@@ -99,26 +161,173 @@ onBeforeUnmount(()=>{alive=false;});
           type="button"
           class="card-qty-btn card-qty-btn--plus"
           :aria-label="'Tăng số lượng ' + product.name"
-          :disabled="atLimit || loading || waiting || stepping || adding"
+          :disabled="atLimit || loading || stepping || adding"
           @click="stepQuantity(1)"
         >
           <Plus :size="14" aria-hidden="true" />
         </button>
       </div>
 
-      <!-- Compact Add Button (+) when item is not yet in cart -->
-      <button v-else type="button" class="cart-add-btn" :class="{ added: showAdded }" :aria-label="'Thêm ' + product.name + ' vào giỏ'"
-        :title="soldOut?'Hết hàng':atLimit?'Đã đạt giới hạn':'Thêm vào giỏ'" :disabled="soldOut || atLimit || loading || waiting || adding" :aria-busy="adding || undefined" @click="addOne">
+      <!-- Compact Add Button (Cart icon only) when item is not yet in cart or has multiple units -->
+      <button v-else type="button" class="cart-add-btn" :class="{ added: showAdded, 'has-unit-cart': hasUnits && inCart > 0 }" :aria-label="'Thêm ' + product.name + ' vào giỏ'"
+        :title="soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : 'Thêm vào giỏ'" :disabled="soldOut || (!hasUnits && atLimit) || loading || adding" :aria-busy="adding || undefined" @click="addOne">
         <LoaderCircle v-if="adding" class="commerce214-spinner" :size="17" aria-hidden="true"/>
         <Check v-else-if="showAdded" :size="16" aria-hidden="true"/>
-        <Plus v-else class="cart-add-plus-icon" :size="18" aria-hidden="true"/>
-        <ShoppingCart class="cart-add-cart-icon" :size="17" aria-hidden="true"/>
-        <span class="add-caption" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : 'Thêm' }}</span>
+        <template v-else>
+          <ShoppingCart class="cart-add-cart-icon" :size="17" aria-hidden="true"/>
+          <span v-if="hasUnits && inCart > 0" class="cart-unit-badge-count" aria-hidden="true">{{ inCart }}</span>
+        </template>
+        <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : 'Thêm vào giỏ' }}</span>
       </button>
     </div>
   </article>
 </template>
 <style scoped>
-.commerce-stock-quantity{display:block;margin-top:3px;font-size:12px;line-height:1.35;color:var(--commerce-muted);font-variant-numeric:tabular-nums}
-.badge-spacer{flex:1}
+.product-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.commerce-card-subinfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 3px;
+}
+.commerce-units-tag {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--commerce-action);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.commerce-stock-quantity {
+  display: block;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--commerce-muted);
+  font-variant-numeric: tabular-nums;
+}
+.badge-spacer {
+  flex: 1;
+}
+.product-bottom {
+  position: relative;
+}
+.card-unit-popover {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--commerce-paper);
+  border: 1px solid var(--commerce-line);
+  border-radius: 10px;
+  padding: 8px;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--commerce-heading) 18%, transparent);
+  z-index: 25;
+}
+.card-unit-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  padding: 0 2px;
+}
+.card-unit-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--commerce-muted);
+}
+.card-unit-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: var(--commerce-neutral);
+  color: var(--commerce-text);
+  cursor: pointer;
+}
+.card-unit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.card-unit-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--commerce-line);
+  background: var(--commerce-canvas);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
+}
+.card-unit-option:hover {
+  border-color: var(--commerce-action);
+  background: color-mix(in srgb, var(--commerce-action) 6%, var(--commerce-canvas));
+}
+.card-unit-info {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.card-unit-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--commerce-text);
+}
+.card-unit-multiplier {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
+  color: var(--commerce-action);
+}
+.card-unit-price {
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--commerce-heading);
+}
+.cart-unit-badge-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
+  font-size: 10px;
+  font-weight: 750;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--commerce-heading) 20%, transparent);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 </style>

@@ -68,14 +68,40 @@ const cat = computed(() => categories.find((c) => c.id === p.value?.category));
 const favorite = computed(
   () => !!p.value && commerce.wishlist.includes(p.value.id),
 );
-const plan = computed(() => purchasePlan(p.value, commerce.cart, qty.value));
+const selectedUnitId = ref<string>("");
+const selectedUnit = computed(() => {
+  if (!p.value?.units?.length) return null;
+  return (
+    p.value.units.find((u) => u.id === selectedUnitId.value) ||
+    p.value.units.find((u) => u.isDefault) ||
+    p.value.units[0]
+  );
+});
+const currentUnitPrice = computed(
+  () => selectedUnit.value?.price ?? p.value?.price ?? 0,
+);
+const currentUnitOldPrice = computed(
+  () => selectedUnit.value?.oldPrice ?? p.value?.oldPrice ?? null,
+);
+const plan = computed(() =>
+  purchasePlan(p.value, commerce.cart, qty.value, selectedUnit.value),
+);
 const inCart = computed(() => plan.value.inCart);
 const maxQty = computed(() => plan.value.maxAdd);
-const soldOut = computed(() => !!p.value && stockLimit(p.value) === 0);
+const soldOut = computed(() => plan.value.limit === 0);
 const busy = computed(() => pending.value || customer.busy.value);
 const discount = computed(() =>
-  p.value ? discountPercent(p.value.price, p.value.oldPrice) : 0,
+  p.value
+    ? discountPercent(currentUnitPrice.value, currentUnitOldPrice.value)
+    : 0,
 );
+const displayProduct = computed(() => {
+  if (!p.value) return null;
+  if (selectedUnit.value?.imagePath) {
+    return { ...p.value, imagePath: selectedUnit.value.imagePath };
+  }
+  return p.value;
+});
 // Keep pair recommendations stable as the customer adds them; only availability changes.
 const pairChoices = computed(() =>
   p.value
@@ -166,27 +192,50 @@ const nutrition = computed(() =>
     : [],
 );
 let requestId = 0;
+function switchVariant(targetId: string) {
+  if (targetId === p.value?.id) return;
+  const currentUnitName = selectedUnit.value?.name;
+  const cached = products.find((item) => item.id === targetId);
+  if (cached) {
+    currentProduct.value = cached;
+    const match = cached.units?.find((u) => u.name === currentUnitName);
+    selectedUnitId.value = match ? match.id : (cached.units?.find((u) => u.isDefault) || cached.units?.[0])?.id || "";
+  }
+  void actions.openDetail(targetId);
+}
 async function loadProduct() {
   const seq = ++requestId;
-  loading.value = true;
+  const id = typeof route.query.id === "string" ? route.query.id : "";
+  if (!id) {
+    loading.value = false;
+    currentProduct.value = null;
+    return;
+  }
+  const cached = products.find((item) => item.id === id);
+  if (cached && currentProduct.value?.id !== id) {
+    const currentUnitName = selectedUnit.value?.name;
+    currentProduct.value = cached;
+    const match = cached.units?.find((u) => u.name === currentUnitName);
+    selectedUnitId.value = match ? match.id : (cached.units?.find((u) => u.isDefault) || cached.units?.[0])?.id || "";
+  }
+  if (!currentProduct.value) {
+    loading.value = true;
+  }
   loadError.value = false;
-  currentProduct.value = null;
   closeZoom();
   qty.value = 0;
   clearAdded();
   activeTab.value = "details";
   selectedPairId.value = "";
-  const id = typeof route.query.id === "string" ? route.query.id : "";
-  if (!id) {
-    loading.value = false;
-    return;
-  }
   try {
     const snapshot = loadProducts();
     const result = await catalogService.detail(id);
     if (seq !== requestId) return;
     currentProduct.value = result;
     if (result) {
+      const currentUnitName = selectedUnit.value?.name;
+      const match = result.units?.find((u) => u.name === currentUnitName);
+      selectedUnitId.value = match ? match.id : (result.units?.find((u) => u.isDefault) || result.units?.[0])?.id || "";
       const upsert = () => {
         const index = products.findIndex((item) => item.id === result.id);
         if (index < 0) products.push(result);
@@ -200,7 +249,7 @@ async function loadProduct() {
       });
     }
   } catch {
-    if (seq === requestId) loadError.value = true;
+    if (seq === requestId && !currentProduct.value) loadError.value = true;
   } finally {
     if (seq === requestId) loading.value = false;
   }
@@ -227,7 +276,11 @@ async function addProduct(buy = false) {
   try {
     if (
       intent.addQuantity > 0 &&
-      !(await actions.addToCart(product.id, intent.addQuantity))
+      !(await actions.addToCart(
+        product.id,
+        intent.addQuantity,
+        selectedUnit.value?.id || "",
+      ))
     )
       return;
     if (seq !== requestId) return; // Do not redirect a customer who navigated to another item.
@@ -319,7 +372,7 @@ void loadCombos();
                 v-if="comboArt.length"
                 :items="comboArt"
                 eager
-              /><ProductArtworkImage v-else :product="p" priority />
+              /><ProductArtworkImage v-else :product="displayProduct" priority />
               <button
                 v-if="hasArtwork"
                 type="button"
@@ -372,7 +425,7 @@ void loadCombos();
                   priority
                 /><ProductArtworkImage
                   v-else-if="zoomOpen"
-                  :product="p"
+                  :product="displayProduct"
                   priority
                 />
                 <p>{{ p.name }}</p>
@@ -392,16 +445,77 @@ void loadCombos();
             <div class="pdp211-price-panel">
               <span class="pdp211-price-label">Giá bán</span>
               <div class="pdp25-prices">
-                <strong>{{ formatMoney(p.price) }}</strong><del
-                  v-if="p.oldPrice && p.oldPrice > p.price"
-                  >{{ formatMoney(p.oldPrice) }}</del
+                <strong>{{ formatMoney(currentUnitPrice) }}</strong><del
+                  v-if="currentUnitOldPrice && currentUnitOldPrice > currentUnitPrice"
+                  >{{ formatMoney(currentUnitOldPrice) }}</del
                 ><span v-if="discount > 0" class="pdp211-discount"
                   >−{{ discount }}%</span
                 >
               </div>
               <p v-if="discount > 0" class="pdp25-saving">
-                Tiết kiệm {{ formatMoney(p.oldPrice! - p.price) }} / sản phẩm
+                Tiết kiệm {{ formatMoney(currentUnitOldPrice! - currentUnitPrice) }} / {{ selectedUnit?.name || 'sản phẩm' }}
               </p>
+            </div>
+
+            <!-- Flavor / Variant Selector -->
+            <div
+              v-if="p.variants && p.variants.length > 1"
+              class="pdp25-selector-section"
+            >
+              <div class="pdp25-selector-header">
+                <span class="pdp25-selector-title">Hương vị / Loại</span>
+                <span class="pdp25-selector-selected">{{ p.variantLabel || p.name }}</span>
+              </div>
+              <div class="pdp25-variant-chips" role="radiogroup" aria-label="Hương vị">
+                <button
+                  v-for="v in p.variants"
+                  :key="v.id"
+                  type="button"
+                  role="radio"
+                  :aria-checked="v.id === p.id"
+                  class="pdp25-variant-chip"
+                  :class="{ active: v.id === p.id }"
+                  @click="v.id !== p.id && switchVariant(v.id)"
+                >
+                  <span class="pdp25-variant-chip-label">{{ v.variantLabel || v.name }}</span>
+                  <span v-if="v.stock === 0" class="pdp25-variant-chip-badge">Hết</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Multi-Unit / Packaging Selector -->
+            <div
+              v-if="p.units && p.units.length > 1"
+              class="pdp25-selector-section"
+            >
+              <div class="pdp25-selector-header">
+                <span class="pdp25-selector-title">Quy cách đóng gói</span>
+                <span class="pdp25-selector-selected">{{ selectedUnit?.name || p.unit }}</span>
+              </div>
+              <div class="pdp25-units-grid" role="radiogroup" aria-label="Quy cách đóng gói">
+                <button
+                  v-for="u in p.units"
+                  :key="u.id"
+                  type="button"
+                  role="radio"
+                  :aria-checked="selectedUnit?.id === u.id"
+                  class="pdp25-unit-card"
+                  :class="{ active: selectedUnit?.id === u.id }"
+                  @click="selectedUnitId = u.id"
+                >
+                  <div class="pdp25-unit-card-header">
+                    <span class="pdp25-unit-card-name">{{ u.name }}</span>
+                    <span v-if="u.multiplier > 1" class="pdp25-unit-card-tag">x{{ u.multiplier }}</span>
+                  </div>
+                  <div class="pdp25-unit-card-pricing">
+                    <strong>{{ formatMoney(u.price) }}</strong>
+                    <del v-if="u.oldPrice && u.oldPrice > u.price">{{ formatMoney(u.oldPrice) }}</del>
+                  </div>
+                  <span v-if="u.multiplier > 1 && p.price" class="pdp25-unit-card-per">
+                    ~{{ formatMoney(Math.round(u.price / u.multiplier)) }}/{{ p.baseUnit || 'hộp' }}
+                  </span>
+                </button>
+              </div>
             </div>
             <p class="pdp25-desc">
               {{ p.desc || "Thông tin chi tiết đang được cập nhật." }}

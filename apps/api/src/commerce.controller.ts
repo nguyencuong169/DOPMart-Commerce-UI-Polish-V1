@@ -337,8 +337,9 @@ export class CommerceController {
   ) {
     const customerId = await this.customer(h),
       quantity = int(b?.quantity, 0, 99);
+    const unitId = typeof b?.unitId === "string" ? b.unitId : "";
     if (!quantity) {
-      await this.db.cartItem.deleteMany({ where: { customerId, productId } });
+      await this.db.cartItem.deleteMany({ where: { customerId, productId, ...(unitId ? { unitId } : {}) } });
       return { ok: true };
     }
     if (
@@ -349,8 +350,8 @@ export class CommerceController {
     )
       throw new NotFoundException();
     return this.db.cartItem.upsert({
-      where: { customerId_productId: { customerId, productId } },
-      create: { customerId, productId, quantity },
+      where: { customerId_productId_unitId: { customerId, productId, unitId } },
+      create: { customerId, productId, unitId, quantity },
       update: { quantity },
     });
   }

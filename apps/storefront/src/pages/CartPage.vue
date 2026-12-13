@@ -121,14 +121,20 @@ const cartSuggestions = computed(() =>
   ),
 );
 void loadProducts();
+function itemOldPrice(item: { unitId?: string; product: { oldPrice?: number | null; units?: { id: string; oldPrice?: number | null }[] } }): number | null {
+  if (item.unitId) {
+    const unit = item.product.units?.find((u) => u.id === item.unitId);
+    if (unit) return unit.oldPrice ?? null;
+  }
+  return item.product.oldPrice ?? null;
+}
 const savings = computed(() =>
-  selected.value.reduce(
-    (sum, i) =>
-      sum +
-      Math.max(0, (i.product.oldPrice ?? i.product.price) - i.product.price) *
-        i.qty,
-    0,
-  ),
+  selected.value.reduce((sum, i) => {
+    const unit = i.unitId ? i.product.units?.find((u) => u.id === i.unitId) : undefined;
+    const price = i.unitPrice ?? unit?.price ?? i.product.price;
+    const oldPrice = itemOldPrice(i) ?? price;
+    return sum + Math.max(0, oldPrice - price) * i.qty;
+  }, 0),
 );
 const selectedCount = computed(() =>
   selected.value.reduce((sum, i) => sum + i.qty, 0),
@@ -308,31 +314,33 @@ async function removeSelected() {
                     @change="actions.toggleCartItemCheck(item.id)"
                 /></label>
                 <RouterLink
-                  :to="{ name: 'pdp', query: { id: item.id } }"
+                  :to="{ name: 'pdp', query: { id: item.productId || item.id } }"
                   class="cart25-image"
                   :aria-label="'Xem ' + item.product.name"
                   ><CatalogProductArtwork :product="item.product"
                 /></RouterLink>
                 <div class="cart25-product-copy">
                   <RouterLink
-                    :to="{ name: 'pdp', query: { id: item.id } }"
+                    :to="{ name: 'pdp', query: { id: item.productId || item.id } }"
                     class="cart25-product-name"
                     >{{ item.product.name }}</RouterLink
-                  ><small class="cart25-stock" v-if="item.product.inventory"
-                    >Còn {{ item.stock }} sản phẩm</small
+                  >
+                  <span v-if="item.unitName" class="cart25-item-unit-badge">{{ item.unitName }}</span>
+                  <small class="cart25-stock" v-if="item.product.inventory"
+                    >Còn {{ item.stock }} {{ item.unitName || 'sản phẩm' }}</small
                   ><span class="cart25-mobile-price"
-                    >{{ formatMoney(item.product.price) }}<span class="cart25-unit-suffix"> / sản phẩm</span></span
+                    >{{ formatMoney(item.unitPrice ?? item.product.price) }}<span class="cart25-unit-suffix"> / {{ item.unitName || 'sản phẩm' }}</span></span
                   >
                 </div>
               </div>
               <div class="cart25-unit-price">
-                <strong>{{ formatMoney(item.product.price) }}</strong
+                <strong>{{ formatMoney(item.unitPrice ?? item.product.price) }}</strong
                 ><del
                   v-if="
-                    item.product.oldPrice &&
-                    item.product.oldPrice > item.product.price
+                    itemOldPrice(item) &&
+                    itemOldPrice(item)! > (item.unitPrice ?? item.product.price)
                   "
-                  >{{ formatMoney(item.product.oldPrice) }}</del
+                  >{{ formatMoney(itemOldPrice(item)!) }}</del
                 >
               </div>
               <div class="cart25-quantity">
@@ -771,5 +779,18 @@ async function removeSelected() {
     padding: 0 12px;
     font-size: 13px;
   }
+}
+.cart25-item-unit-badge {
+  display: inline-block;
+  width: fit-content;
+  justify-self: start;
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
+  color: var(--commerce-action);
+  margin-top: 1px;
 }
 </style>

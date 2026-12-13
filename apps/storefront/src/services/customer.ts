@@ -63,6 +63,11 @@ export type Quote = {
 export type ServerCart = {
   productId: string;
   quantity: number;
+  unitId?: string;
+  unitName?: string;
+  unitMultiplier?: number;
+  unitPrice?: number;
+  availableUnitStock?: number;
   product: Product & { active: boolean };
 }[];
 
@@ -86,7 +91,7 @@ export type ServerOrder = {
   shippingDiscount?: number;
   combos?: { comboId: string; name: string; quantity: number; unitPrice: number }[];
   groupOrder?: { id: string; name: string } | null;
-  items: { productId: string; quantity: number; unitPrice?: number; sourceComboId?: string | null }[];
+  items: { productId: string; quantity: number; unitPrice?: number; unitName?: string | null; unitMultiplier?: number; sourceComboId?: string | null }[];
 };
 
 export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {

@@ -46,10 +46,36 @@ export const products = pgTable(
     isNew: boolean('isNew').notNull().default(false),
     isFeatured: boolean('isFeatured').notNull().default(false),
     active: boolean('active').notNull().default(true),
+    variantGroup: text('variantGroup'),
+    variantLabel: text('variantLabel'),
+    baseUnit: text('baseUnit'),
   },
   (table) => [
     index('Product_category_active_idx').on(table.category, table.active),
     index('Product_imagePath_idx').on(table.imagePath),
+    index('Product_variantGroup_idx').on(table.variantGroup),
+  ],
+);
+
+export const productUnits = pgTable(
+  'ProductUnit',
+  {
+    id: text('id').primaryKey(),
+    productId: text('productId')
+      .notNull()
+      .references(() => products.id, { onUpdate: 'cascade', onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    multiplier: integer('multiplier').notNull().default(1),
+    price: integer('price').notNull(),
+    oldPrice: integer('oldPrice'),
+    imagePath: text('imagePath'),
+    isDefault: boolean('isDefault').notNull().default(false),
+    sortOrder: integer('sortOrder').notNull().default(0),
+    createdAt: timestamp('createdAt', { precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('ProductUnit_productId_name_key').on(table.productId, table.name),
+    index('ProductUnit_productId_sortOrder_idx').on(table.productId, table.sortOrder),
   ],
 );
 
@@ -138,6 +164,9 @@ export const orderItems = pgTable(
     unitPrice: integer('unitPrice').notNull(),
     unitCostAtSale: integer('unitCostAtSale'),
     sourceComboId: text('sourceComboId'),
+    unitName: text('unitName'),
+    unitMultiplier: integer('unitMultiplier').notNull().default(1),
+    unitId: text('unitId'),
   },
   (table) => [
     index('OrderItem_orderId_idx').on(table.orderId),
@@ -254,6 +283,8 @@ export const stockReceiptItems = pgTable(
       .references(() => products.id, { onUpdate: 'cascade', onDelete: 'restrict' }),
     quantity: integer('quantity').notNull(),
     unitCost: integer('unitCost').notNull(),
+    unitName: text('unitName'),
+    multiplier: integer('multiplier').notNull().default(1),
   },
   (table) => [
     unique('StockReceiptItem_receiptId_productId_key').on(table.receiptId, table.productId),
@@ -311,9 +342,10 @@ export const cartItems = pgTable(
     productId: text('productId')
       .notNull()
       .references(() => products.id, { onUpdate: 'cascade', onDelete: 'restrict' }),
+    unitId: text('unitId').notNull().default(''),
     quantity: integer('quantity').notNull(),
   },
-  (table) => [primaryKey({ columns: [table.customerId, table.productId] })],
+  (table) => [primaryKey({ columns: [table.customerId, table.productId, table.unitId] })],
 );
 
 export const customerAddresses = pgTable(

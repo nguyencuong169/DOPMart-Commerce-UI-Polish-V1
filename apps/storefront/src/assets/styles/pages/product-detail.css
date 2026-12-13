@@ -1468,3 +1468,154 @@ button.pdp25-bundle-item:hover {
   }
 }
 
+/* PDP Multi-Variant & Multi-Unit Selectors */
+#pdp-view .pdp25-selector-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+#pdp-view .pdp25-selector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#pdp-view .pdp25-selector-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--commerce-text);
+}
+
+#pdp-view .pdp25-selector-selected {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--commerce-muted);
+}
+
+#pdp-view .pdp25-variant-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#pdp-view .pdp25-variant-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--commerce-line);
+  background: var(--commerce-paper);
+  color: var(--commerce-text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+#pdp-view .pdp25-variant-chip:hover {
+  border-color: var(--commerce-action);
+  background: var(--commerce-neutral);
+}
+
+#pdp-view .pdp25-variant-chip.active {
+  border-color: var(--commerce-action);
+  background: color-mix(in srgb, var(--commerce-action) 10%, var(--commerce-paper));
+  color: var(--commerce-action);
+  font-weight: 600;
+}
+
+#pdp-view .pdp25-variant-chip-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--commerce-neutral);
+  color: var(--commerce-muted);
+}
+
+#pdp-view .pdp25-units-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+#pdp-view .pdp25-unit-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--commerce-line);
+  background: var(--commerce-paper);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+  position: relative;
+}
+
+#pdp-view .pdp25-unit-card:hover {
+  border-color: var(--commerce-action);
+  background: var(--commerce-neutral);
+}
+
+#pdp-view .pdp25-unit-card.active {
+  border-color: var(--commerce-action);
+  background: color-mix(in srgb, var(--commerce-action) 8%, var(--commerce-paper));
+  box-shadow: 0 0 0 1px var(--commerce-action);
+}
+
+#pdp-view .pdp25-unit-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+}
+
+#pdp-view .pdp25-unit-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--commerce-text);
+  line-height: 1.3;
+}
+
+#pdp-view .pdp25-unit-card.active .pdp25-unit-card-name {
+  color: var(--commerce-action);
+}
+
+#pdp-view .pdp25-unit-card-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
+  color: var(--commerce-action);
+}
+
+#pdp-view .pdp25-unit-card-pricing {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+#pdp-view .pdp25-unit-card-pricing strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--commerce-heading);
+}
+
+#pdp-view .pdp25-unit-card-pricing del {
+  font-size: 11px;
+  color: var(--commerce-muted);
+}
+
+#pdp-view .pdp25-unit-card-per {
+  font-size: 11px;
+  color: var(--commerce-muted);
+  margin-top: 2px;
+}
+

@@ -1322,23 +1322,24 @@
 }
 
 .commerce-product-card .cart-add-btn {
-  height: 44px;
-  padding: 0 10px;
-  gap: 5px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 9999px;
   justify-self: end;
   white-space: nowrap;
 }
 
 .commerce-product-card .cart-add-btn svg {
-  width: 19px;
-  height: 19px;
+  width: 18px;
+  height: 18px;
   flex: none;
 }
 
 .commerce-product-card .add-caption {
-  font-size: 12px;
-  font-weight: 750;
-  white-space: nowrap;
+  display: none;
 }
 
 .commerce-product-card.commerce-combo-card .product-media {
@@ -1600,15 +1601,16 @@
 }
 
 .commerce-product-card .cart-add-btn {
-  width: 94px;
-  min-width: 94px;
-  min-height: var(--commerce-touch);
-  padding-inline: 5px;
-  border-radius: var(--commerce-control-radius);
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 9999px;
 }
 
 .commerce-product-card .cart-add-btn .add-caption {
-  font-size: 11px;
+  display: none;
 }
 
 @container commerce-card (max-width: 245px) and (min-width: 210px) {
@@ -2363,15 +2365,16 @@
 }
 
 @media (min-width: 768px) {
-  .commerce-product-card .cart-add-btn .cart-add-plus-icon {
+  .commerce-product-card .cart-add-btn .cart-add-plus-icon,
+  .commerce-product-card .cart-add-btn .add-caption {
     display: none;
   }
   .commerce-product-card .cart-add-btn {
-    width: auto;
-    min-width: 88px;
+    width: 40px;
     height: 40px;
+    min-width: 40px;
     min-height: 40px;
-    padding: 0 14px;
+    padding: 0;
     border-radius: 9999px;
   }
   .commerce-product-card .price-now {

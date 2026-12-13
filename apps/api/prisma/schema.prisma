@@ -35,8 +35,12 @@ model Product {
   isNew Boolean @default(false)
   isFeatured Boolean @default(false)
   active Boolean @default(true)
+  variantGroup String?
+  variantLabel String?
+  baseUnit String?
   categoryRef Category @relation(fields: [category], references: [id])
   inventory Inventory?
+  units ProductUnit[]
   cart CartItem[]
   items OrderItem[]
   movements StockMovement[]
@@ -46,6 +50,7 @@ model Product {
   comboItems ComboItem[]
   @@index([category, active])
   @@index([imagePath])
+  @@index([variantGroup])
 }
 model Inventory {
   productId String @id
@@ -122,6 +127,10 @@ model OrderItem {
   unitPrice Int
   unitCostAtSale Int?
   sourceComboId String?
+  unitName String?
+  unitMultiplier Int @default(1)
+  unitId String?
+  unit ProductUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
   @@index([orderId])
   @@index([productId])
 }
@@ -207,6 +216,8 @@ model StockReceiptItem {
  productId String
  quantity Int
  unitCost Int
+ unitName String?
+ multiplier Int @default(1)
  receipt StockReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
  product Product @relation(fields: [productId], references: [id])
  @@unique([receiptId, productId])
@@ -239,10 +250,30 @@ model CustomerSession {
 model CartItem {
  customerId String
  productId String
+ unitId String @default("")
  quantity Int
  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
  product Product @relation(fields: [productId], references: [id])
- @@id([customerId, productId])
+ @@id([customerId, productId, unitId])
+}
+
+model ProductUnit {
+  id String @id @default(cuid())
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name String
+  multiplier Int @default(1)
+  price Int
+  oldPrice Int?
+  imagePath String?
+  isDefault Boolean @default(false)
+  sortOrder Int @default(0)
+  createdAt DateTime @default(now())
+
+  orderItems OrderItem[]
+
+  @@unique([productId, name])
+  @@index([productId, sortOrder])
 }
 
 model CustomerAddress {

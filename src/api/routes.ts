@@ -25,9 +25,13 @@ import {
   orderItems,
   orders,
   products,
+  productUnits,
   promotions,
   staff,
   staffSessions,
+  stockReceipts,
+  stockReceiptItems,
+  stockMovements,
   wishlistItems,
 } from '../db/schema.ts';
 import { requireAuth, sha256Hex, type AuthRequest } from '../middleware/auth.ts';
@@ -345,18 +349,29 @@ router.get('/categories', async (_req, res) => {
 
 router.get('/products', async (_req, res) => {
   try {
-    const rows = await db
-      .select({ product: products, inventory: inventories })
-      .from(products)
-      .leftJoin(inventories, eq(inventories.productId, products.id))
-      .where(and(eq(products.active, true), ne(products.category, 'combo')))
-      .orderBy(asc(products.id));
+    const [rows, allUnits] = await Promise.all([
+      db
+        .select({ product: products, inventory: inventories })
+        .from(products)
+        .leftJoin(inventories, eq(inventories.productId, products.id))
+        .where(and(eq(products.active, true), ne(products.category, 'combo')))
+        .orderBy(asc(products.id)),
+      db.select().from(productUnits).orderBy(asc(productUnits.sortOrder)),
+    ]);
+
+    const unitsByProduct = new Map<string, (typeof allUnits)[number][]>();
+    for (const u of allUnits) {
+      const list = unitsByProduct.get(u.productId) ?? [];
+      list.push(u);
+      unitsByProduct.set(u.productId, list);
+    }
 
     const productList = rows
       .filter((r) => !r.product.id.startsWith(COMBO_PREFIX))
       .map((r) => ({
         ...r.product,
         inventory: formatInventory(r.inventory),
+        units: unitsByProduct.get(r.product.id) ?? [],
       }));
 
     res.json(productList);
@@ -380,7 +395,46 @@ router.get('/products/:id', async (req, res) => {
       res.status(404).json({ error: 'Product not found' });
       return;
     }
-    res.json({ ...row.product, inventory: formatInventory(row.inventory) });
+
+    const [units, siblings] = await Promise.all([
+      db
+        .select()
+        .from(productUnits)
+        .where(eq(productUnits.productId, id))
+        .orderBy(asc(productUnits.sortOrder)),
+      row.product.variantGroup
+        ? db
+            .select({ product: products, inventory: inventories })
+            .from(products)
+            .leftJoin(inventories, eq(inventories.productId, products.id))
+            .where(
+              and(
+                eq(products.variantGroup, row.product.variantGroup),
+                eq(products.active, true)
+              )
+            )
+            .orderBy(asc(products.id))
+        : Promise.resolve([]),
+    ]);
+
+    const variants = siblings.map((s) => ({
+      id: s.product.id,
+      name: s.product.name,
+      variantLabel: s.product.variantLabel || s.product.name,
+      price: s.product.price,
+      imagePath: s.product.imagePath,
+      availableStock: Math.max(
+        0,
+        (s.inventory?.quantity ?? 0) - (s.inventory?.reservedQuantity ?? 0)
+      ),
+    }));
+
+    res.json({
+      ...row.product,
+      inventory: formatInventory(row.inventory),
+      units,
+      variants,
+    });
   } catch (error) {
     handleDbError(res, 'GET /products/:id', error);
   }
@@ -650,18 +704,47 @@ router.delete('/commerce/addresses/:id', requireAuth, async (req: AuthRequest, r
 router.get('/commerce/cart', requireAuth, async (req: AuthRequest, res) => {
   try {
     const rows = await db
-      .select({ cart: cartItems, product: products, inventory: inventories })
+      .select({
+        cart: cartItems,
+        product: products,
+        inventory: inventories,
+        unit: productUnits,
+      })
       .from(cartItems)
       .innerJoin(products, eq(cartItems.productId, products.id))
       .leftJoin(inventories, eq(inventories.productId, products.id))
+      .leftJoin(productUnits, eq(cartItems.unitId, productUnits.id))
       .where(eq(cartItems.customerId, req.customer!.id));
 
     res.json(
-      rows.map((r) => ({
-        productId: r.cart.productId,
-        quantity: r.cart.quantity,
-        product: { ...r.product, inventory: formatInventory(r.inventory) },
-      })),
+      rows.map((r) => {
+        const multiplier = r.unit?.multiplier ?? 1;
+        const availableBase = Math.max(
+          0,
+          (r.inventory?.quantity ?? 0) - (r.inventory?.reservedQuantity ?? 0)
+        );
+        const availableInUnit = Math.floor(availableBase / multiplier);
+        const effectivePrice = r.unit?.price ?? r.product.price;
+        const effectiveOldPrice = r.unit?.oldPrice ?? r.product.oldPrice;
+
+        return {
+          productId: r.cart.productId,
+          unitId: r.cart.unitId || '',
+          quantity: r.cart.quantity,
+          unitName: r.unit?.name ?? r.product.unit,
+          unitMultiplier: multiplier,
+          unitPrice: effectivePrice,
+          availableUnitStock: availableInUnit,
+          unit: r.unit ?? null,
+          product: {
+            ...r.product,
+            inventory: {
+              quantity: r.inventory?.quantity ?? 0,
+              availableQuantity: availableBase,
+            },
+          },
+        };
+      }),
     );
   } catch (error) {
     handleDbError(res, 'GET /commerce/cart', error);
@@ -671,6 +754,7 @@ router.get('/commerce/cart', requireAuth, async (req: AuthRequest, res) => {
 router.put('/commerce/cart/:id', requireAuth, async (req: AuthRequest, res) => {
   const productId = req.params.id;
   const quantity = Number(req.body?.quantity);
+  const unitId = typeof req.body?.unitId === 'string' ? req.body.unitId : '';
   if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > 99) {
     res.status(400).json({ error: 'Invalid quantity' });
     return;
@@ -679,8 +763,14 @@ router.put('/commerce/cart/:id', requireAuth, async (req: AuthRequest, res) => {
     if (quantity === 0) {
       await db
         .delete(cartItems)
-        .where(and(eq(cartItems.customerId, req.customer!.id), eq(cartItems.productId, productId)));
-      res.json({ productId, quantity: 0 });
+        .where(
+          and(
+            eq(cartItems.customerId, req.customer!.id),
+            eq(cartItems.productId, productId),
+            eq(cartItems.unitId, unitId)
+          )
+        );
+      res.json({ productId, unitId, quantity: 0 });
       return;
     }
 
@@ -696,13 +786,13 @@ router.put('/commerce/cart/:id', requireAuth, async (req: AuthRequest, res) => {
 
     await db
       .insert(cartItems)
-      .values({ customerId: req.customer!.id, productId, quantity })
+      .values({ customerId: req.customer!.id, productId, unitId, quantity })
       .onConflictDoUpdate({
-        target: [cartItems.customerId, cartItems.productId],
+        target: [cartItems.customerId, cartItems.productId, cartItems.unitId],
         set: { quantity },
       });
 
-    res.json({ productId, quantity });
+    res.json({ productId, unitId, quantity });
   } catch (error) {
     handleDbError(res, 'PUT /commerce/cart/:id', error);
   }
@@ -752,17 +842,24 @@ router.post('/commerce/quote', requireAuth, async (req: AuthRequest, res) => {
 
   try {
     const cartRows = await db
-      .select({ cart: cartItems, product: products })
+      .select({ cart: cartItems, product: products, unit: productUnits })
       .from(cartItems)
       .innerJoin(products, eq(cartItems.productId, products.id))
+      .leftJoin(productUnits, eq(cartItems.unitId, productUnits.id))
       .where(eq(cartItems.customerId, req.customer!.id));
 
     const selectedRows =
       productIds.length > 0
-        ? cartRows.filter((r) => productIds.includes(r.cart.productId))
+        ? cartRows.filter((r) => {
+            const lineKey = r.cart.unitId ? `${r.cart.productId}:${r.cart.unitId}` : r.cart.productId;
+            return productIds.includes(lineKey) || productIds.includes(r.cart.productId);
+          })
         : cartRows;
 
-    const subtotal = selectedRows.reduce((sum, r) => sum + r.product.price * r.cart.quantity, 0);
+    const subtotal = selectedRows.reduce((sum, r) => {
+      const price = r.unit?.price ?? r.product.price;
+      return sum + price * r.cart.quantity;
+    }, 0);
 
     let promo = null;
     if (code) {
@@ -867,28 +964,50 @@ router.post('/commerce/checkout', requireAuth, async (req: AuthRequest, res) => 
 
     const created = await db.transaction(async (tx) => {
       const cartRows = await tx
-        .select({ cart: cartItems, product: products, inventory: inventories })
+        .select({
+          cart: cartItems,
+          product: products,
+          inventory: inventories,
+          unit: productUnits,
+        })
         .from(cartItems)
         .innerJoin(products, eq(cartItems.productId, products.id))
         .leftJoin(inventories, eq(inventories.productId, products.id))
+        .leftJoin(productUnits, eq(cartItems.unitId, productUnits.id))
         .where(eq(cartItems.customerId, customerId));
 
       const selected =
         productIds.length > 0
-          ? cartRows.filter((r) => productIds.includes(r.cart.productId))
+          ? cartRows.filter((r) => {
+              const lineKey = r.cart.unitId ? `${r.cart.productId}:${r.cart.unitId}` : r.cart.productId;
+              return productIds.includes(lineKey) || productIds.includes(r.cart.productId);
+            })
           : cartRows;
 
       if (selected.length === 0) {
         throw new Error('EMPTY_CART');
       }
 
+      const baseNeededByProduct = new Map<string, { needed: number; available: number }>();
       for (const row of selected) {
         if (!row.product.active) throw new Error('INACTIVE_PRODUCT');
+        const multiplier = row.unit?.multiplier ?? 1;
+        const baseNeeded = row.cart.quantity * multiplier;
         const available = (row.inventory?.quantity ?? 0) - (row.inventory?.reservedQuantity ?? 0);
-        if (available < row.cart.quantity) throw new Error('OUT_OF_STOCK');
+        const prev = baseNeededByProduct.get(row.product.id);
+        baseNeededByProduct.set(row.product.id, {
+          needed: (prev?.needed ?? 0) + baseNeeded,
+          available,
+        });
+      }
+      for (const { needed, available } of baseNeededByProduct.values()) {
+        if (available < needed) throw new Error('OUT_OF_STOCK');
       }
 
-      const subtotal = selected.reduce((sum, r) => sum + r.product.price * r.cart.quantity, 0);
+      const subtotal = selected.reduce((sum, r) => {
+        const itemPrice = r.unit?.price ?? r.product.price;
+        return sum + itemPrice * r.cart.quantity;
+      }, 0);
       let promo = null;
       if (code) {
         const promoRows = await tx
@@ -928,10 +1047,16 @@ router.post('/commerce/checkout', requireAuth, async (req: AuthRequest, res) => 
 
       const insertedItems = [];
       for (const row of selected) {
+        const multiplier = row.unit?.multiplier ?? 1;
+        const baseDeducted = row.cart.quantity * multiplier;
+        const itemPrice = row.unit?.price ?? row.product.price;
+        const itemCost = row.product.costKnown ? Math.round(row.product.costPrice * multiplier) : null;
+        const unitName = row.unit?.name ?? row.product.unit;
+
         await tx
           .update(inventories)
           .set({
-            reservedQuantity: sql`${inventories.reservedQuantity} + ${row.cart.quantity}`,
+            reservedQuantity: sql`${inventories.reservedQuantity} + ${baseDeducted}`,
             updatedAt: new Date(),
           })
           .where(eq(inventories.productId, row.product.id));
@@ -944,15 +1069,24 @@ router.post('/commerce/checkout', requireAuth, async (req: AuthRequest, res) => 
             productId: row.product.id,
             productNameAtSale: row.product.name,
             quantity: row.cart.quantity,
-            unitPrice: row.product.price,
-            unitCostAtSale: row.product.costKnown ? row.product.costPrice : null,
+            unitPrice: itemPrice,
+            unitCostAtSale: itemCost,
+            unitName,
+            unitMultiplier: multiplier,
+            unitId: row.cart.unitId || null,
           })
           .returning();
         insertedItems.push(item);
 
         await tx
           .delete(cartItems)
-          .where(and(eq(cartItems.customerId, customerId), eq(cartItems.productId, row.product.id)));
+          .where(
+            and(
+              eq(cartItems.customerId, customerId),
+              eq(cartItems.productId, row.product.id),
+              eq(cartItems.unitId, row.cart.unitId)
+            )
+          );
       }
 
       return { ...order, items: insertedItems, combos: [] };
@@ -1057,12 +1191,29 @@ router.post('/auth/logout', requireStaff, async (req: StaffRequest, res) => {
 
 router.get('/admin/products', requireStaff, async (_req, res) => {
   try {
-    const rows = await db
-      .select({ product: products, inventory: inventories })
-      .from(products)
-      .leftJoin(inventories, eq(inventories.productId, products.id))
-      .orderBy(asc(products.id));
-    res.json(rows.map((r) => ({ ...r.product, inventory: r.inventory })));
+    const [rows, allUnits] = await Promise.all([
+      db
+        .select({ product: products, inventory: inventories })
+        .from(products)
+        .leftJoin(inventories, eq(inventories.productId, products.id))
+        .orderBy(asc(products.id)),
+      db.select().from(productUnits).orderBy(asc(productUnits.sortOrder)),
+    ]);
+
+    const unitsByProduct = new Map<string, (typeof allUnits)[number][]>();
+    for (const u of allUnits) {
+      const list = unitsByProduct.get(u.productId) ?? [];
+      list.push(u);
+      unitsByProduct.set(u.productId, list);
+    }
+
+    res.json(
+      rows.map((r) => ({
+        ...r.product,
+        inventory: r.inventory,
+        units: unitsByProduct.get(r.product.id) ?? [],
+      }))
+    );
   } catch (error) {
     handleDbError(res, 'GET /admin/products', error);
   }
@@ -1467,5 +1618,202 @@ router.get('/admin/dashboard', requireStaff, async (req, res) => {
     handleDbError(res, 'GET /admin/dashboard', error);
   }
 });
+
+// ============================================================
+// STOCK RECEIPTS (QUẢN LÝ NHẬP KHO & QUY ĐỔI ĐA ĐƠN VỊ)
+// ============================================================
+const handleGetReceipts = async (_req: Request, res: Response) => {
+  try {
+    const receiptRows = await db
+      .select()
+      .from(stockReceipts)
+      .orderBy(desc(stockReceipts.createdAt))
+      .limit(100);
+
+    const result = await Promise.all(
+      receiptRows.map(async (r) => {
+        const itemRows = await db
+          .select({
+            item: stockReceiptItems,
+            product: products,
+          })
+          .from(stockReceiptItems)
+          .leftJoin(products, eq(stockReceiptItems.productId, products.id))
+          .where(eq(stockReceiptItems.receiptId, r.id));
+
+        return {
+          ...r,
+          items: itemRows.map((it) => ({
+            id: it.item.id,
+            productId: it.item.productId,
+            quantity: it.item.quantity,
+            unitCost: it.item.unitCost,
+            unitName: it.item.unitName,
+            multiplier: it.item.multiplier,
+            product: it.product
+              ? { name: it.product.name, unit: it.product.unit }
+              : undefined,
+          })),
+        };
+      })
+    );
+
+    res.json(result);
+  } catch (error) {
+    handleDbError(res, 'GET /inventory/receipts', error);
+  }
+};
+
+router.get('/inventory/receipts', handleGetReceipts);
+router.get('/admin/inventory/receipts', handleGetReceipts);
+
+const handleCreateReceipt = async (req: Request, res: Response) => {
+  try {
+    const reference = typeof req.body?.reference === 'string' ? req.body.reference.trim() : '';
+    const supplierName = typeof req.body?.supplierName === 'string' ? req.body.supplierName.trim() : '';
+    const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim() : '';
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+
+    if (!reference || !supplierName || items.length === 0) {
+      res.status(400).json({ error: 'Kiểm tra mã phiếu, nhà cung cấp và danh sách sản phẩm' });
+      return;
+    }
+
+    const receiptId = `rcpt-${randomUUID()}`;
+    const staffId = (req as StaffRequest).staffUser?.id ?? 'seed-staff-1';
+
+    await db.transaction(async (tx) => {
+      await tx.insert(stockReceipts).values({
+        id: receiptId,
+        reference,
+        supplierName,
+        notes,
+        status: 'DRAFT',
+        createdBy: staffId,
+      });
+
+      for (const item of items) {
+        const productId = String(item.productId);
+        const quantity = Number(item.quantity) || 1;
+        const unitCost = Number(item.unitCost) || 0;
+        const multiplier = Number(item.multiplier) || 1;
+        const unitName = typeof item.unitName === 'string' ? item.unitName : null;
+
+        await tx.insert(stockReceiptItems).values({
+          id: `ri-${randomUUID()}`,
+          receiptId,
+          productId,
+          quantity,
+          unitCost,
+          unitName,
+          multiplier,
+        });
+      }
+    });
+
+    res.status(201).json({ id: receiptId, reference, status: 'DRAFT' });
+  } catch (error) {
+    handleDbError(res, 'POST /inventory/receipts', error);
+  }
+};
+
+router.post('/inventory/receipts', handleCreateReceipt);
+router.post('/admin/inventory/receipts', handleCreateReceipt);
+
+const handleConfirmReceipt = async (req: Request, res: Response) => {
+  const receiptId = req.params.id;
+  try {
+    await db.transaction(async (tx) => {
+      const receipt = await tx
+        .select()
+        .from(stockReceipts)
+        .where(eq(stockReceipts.id, receiptId))
+        .limit(1);
+
+      if (!receipt[0] || receipt[0].status !== 'DRAFT') {
+        throw new Error('RECEIPT_PROCESSED_OR_NOT_FOUND');
+      }
+
+      const items = await tx
+        .select()
+        .from(stockReceiptItems)
+        .where(eq(stockReceiptItems.receiptId, receiptId));
+
+      for (const line of items) {
+        const multiplier = line.multiplier ?? 1;
+        const baseQuantityAdded = line.quantity * multiplier;
+        const costPerBaseUnit = Math.round(line.unitCost / multiplier);
+
+        const inv = await tx
+          .select({ inventory: inventories, product: products })
+          .from(inventories)
+          .innerJoin(products, eq(inventories.productId, products.id))
+          .where(eq(inventories.productId, line.productId))
+          .limit(1);
+
+        const currentQty = inv[0]?.inventory?.quantity ?? 0;
+        const currentCost = inv[0]?.product?.costPrice ?? 0;
+        const costKnown = inv[0]?.product?.costKnown ?? false;
+
+        const nextQty = currentQty + baseQuantityAdded;
+        const nextCost =
+          currentQty === 0 || !costKnown
+            ? costPerBaseUnit
+            : Math.round(
+                (currentQty * currentCost + baseQuantityAdded * costPerBaseUnit) / nextQty
+              );
+        const existingUnits = await tx
+          .select({ id: productUnits.id })
+          .from(productUnits)
+          .where(eq(productUnits.productId, line.productId))
+          .limit(1);
+        const hasCustomUnits = existingUnits.length > 0;
+        const nextPrice = !hasCustomUnits && nextCost > 0 ? Math.round((nextCost * 1.15) / 100) * 100 : undefined;
+
+        await tx
+          .insert(inventories)
+          .values({
+            productId: line.productId,
+            quantity: nextQty,
+            updatedAt: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: inventories.productId,
+            set: { quantity: nextQty, updatedAt: new Date() },
+          });
+
+        await tx
+          .update(products)
+          .set({
+            costPrice: nextCost,
+            costKnown: true,
+            ...(nextPrice ? { price: nextPrice } : {}),
+          })
+          .where(eq(products.id, line.productId));
+
+        const unitLabel = line.unitName ? ` (${line.quantity} ${line.unitName})` : '';
+        await tx.insert(stockMovements).values({
+          id: `sm-${randomUUID()}`,
+          productId: line.productId,
+          delta: baseQuantityAdded,
+          reason: `Phiếu nhập ${receipt[0].reference}${unitLabel}`,
+          receiptId,
+        });
+      }
+
+      await tx
+        .update(stockReceipts)
+        .set({ status: 'CONFIRMED', confirmedAt: new Date() })
+        .where(eq(stockReceipts.id, receiptId));
+    });
+
+    res.json({ ok: true, id: receiptId, status: 'CONFIRMED' });
+  } catch (error) {
+    handleDbError(res, 'POST /inventory/receipts/:id/confirm', error);
+  }
+};
+
+router.post('/inventory/receipts/:id/confirm', handleConfirmReceipt);
+router.post('/admin/inventory/receipts/:id/confirm', handleConfirmReceipt);
 
 export { router as apiRouter };
