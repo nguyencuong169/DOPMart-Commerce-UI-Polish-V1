@@ -5,6 +5,7 @@ import { RouterLink, useRoute } from "vue-router";
 import {
   ArrowRight,
   ChevronRight,
+  ChevronLeft,
   Clock3,
   Heart,
   PackageCheck,
@@ -30,6 +31,8 @@ import {
   loadProducts,
   loadCategories,
   comboComposition,
+  catalog,
+  filtered,
   loadCombos,
 } from "../stores/catalog";
 import { catalogService } from "../services/catalog";
@@ -48,6 +51,7 @@ import { discovery, recordProductView, clearViewed } from "../stores/discovery";
 import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import type { Product } from "../types";
+import { adjacentComboIds } from "../utils/comboNavigation";
 
 const route = useRoute();
 const currentProduct = ref<Product | null>(null);
@@ -142,10 +146,27 @@ const comboLines = computed(() =>
   p.value ? (comboComposition.value.get(p.value.id) ?? []) : [],
 );
 const comboArt = computed(() => comboLines.value.map((line) => line.product));
+const comboNavigation = computed(() => {
+  if(p.value?.category!=='combo') return { previous: undefined, next: undefined };
+  const source = browseOrigin.value?.kind==='catalog' && catalog.category==='combo'
+    ? filtered.value
+    : products.slice().sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
+  return adjacentComboIds(source,p.value.id);
+});
+// A static ambient color wash uses the actual component photography; no generated palette or extra API.
+const comboAmbient = computed(() => comboArt.value.filter(product => getProductArtwork(product) !== NO_PRODUCT_ARTWORK).slice(0, 3));
+const comboContentsLoading = ref(false);
+async function refreshComboContents(){
+  if(comboContentsLoading.value)return;
+  comboContentsLoading.value=true;
+  try{await Promise.all([loadProducts(),loadCombos()]);}
+  finally{comboContentsLoading.value=false;}
+}
 const hasArtwork = computed(
   () =>
-    comboArt.value.some((product) => getProductArtwork(product) !== NO_PRODUCT_ARTWORK) ||
-    getProductArtwork(p.value) !== NO_PRODUCT_ARTWORK,
+    p.value?.category==='combo'
+      ? comboArt.value.some((product) => getProductArtwork(product) !== NO_PRODUCT_ARTWORK)
+      : getProductArtwork(p.value) !== NO_PRODUCT_ARTWORK,
 );
 const zoomDialog = ref<HTMLDialogElement | null>(null);
 const zoomOpen = ref(false);
@@ -318,7 +339,7 @@ async function addBundle() {
 }
 void loadProducts();
 void loadCategories();
-void loadCombos();
+void refreshComboContents();
 </script>
 <template>
   <main
@@ -366,7 +387,15 @@ void loadCombos();
       <template v-else-if="p">
         <div class="pdp25-hero">
           <div class="pdp211-gallery">
-            <div class="pdp25-stage">
+            <nav v-if="comboNavigation.previous || comboNavigation.next" class="pdp-combo-navigation" aria-label="Điều hướng combo">
+              <RouterLink v-if="comboNavigation.previous" :to="{name:'pdp',query:{id:comboNavigation.previous}}" aria-label="Combo trước"><ChevronLeft :size="20" aria-hidden="true"/></RouterLink>
+              <span v-else aria-hidden="true"></span>
+              <RouterLink v-if="comboNavigation.next" :to="{name:'pdp',query:{id:comboNavigation.next}}" aria-label="Combo tiếp theo"><ChevronRight :size="20" aria-hidden="true"/></RouterLink>
+            </nav>
+            <div class="pdp25-stage" :class="{'pdp25-stage--combo':comboAmbient.length>0}">
+              <div v-if="comboAmbient.length" class="pdp-combo-ambient" aria-hidden="true">
+                <span v-for="product in comboAmbient" :key="product.id"><ProductArtworkImage :product="product" alt="" /></span>
+              </div>
               <span v-if="p.isNew" class="pdp25-new">Mới</span>
               <ComboArtwork
                 v-if="comboArt.length"
@@ -637,6 +666,37 @@ void loadCombos();
                 />
               </button>
             </div>
+        <section
+          v-if="p.category === 'combo'"
+          class="purchase-panel commerce225-combo commerce-combo-inline"
+          aria-labelledby="combo-contents-heading"
+        >
+          <div class="purchase-panel-heading">
+            <h2 id="combo-contents-heading">Trong combo có gì?</h2>
+            <p v-if="comboLines.length">
+              {{ comboLines.length }} loại sản phẩm ·
+              {{ comboLines.reduce((sum, line) => sum + line.quantity, 0) }} món
+              mỗi combo
+            </p>
+          </div>
+          <p v-if="comboContentsLoading && !comboLines.length" role="status">Đang tải các món trong combo…</p>
+          <p v-else-if="!comboLines.length" role="status">Chưa tải được thành phần combo. <button type="button" class="purchase-text-link" @click="refreshComboContents">Thử lại</button></p>
+          <div v-if="comboLines.length" class="commerce225-combo-grid">
+            <RouterLink
+              v-for="line in comboLines"
+              :key="line.product.id"
+              :to="{ name: 'pdp', query: { id: line.product.id } }"
+              class="commerce225-combo-item"
+            >
+              <ProductArtworkImage :product="line.product" alt="" />
+              <span
+                ><strong>{{ line.product.name }}</strong
+                ><small>{{ line.product.unit }} · ×{{ line.quantity }}</small></span
+              ><ChevronRight :size="18" aria-hidden="true" />
+            </RouterLink>
+          </div>
+        </section>
+
             <div class="pdp25-benefits">
               <div>
                 <Truck :size="22" aria-hidden="true" /><span
@@ -658,36 +718,6 @@ void loadCombos();
             </div>
           </div>
         </div>
-
-        <section
-          v-if="comboLines.length"
-          class="purchase-panel commerce225-combo"
-          aria-labelledby="combo-contents-heading"
-        >
-          <div class="purchase-panel-heading">
-            <p class="purchase-kicker">DOP MART · COMBO</p>
-            <h2 id="combo-contents-heading">Trong combo có gì?</h2>
-            <p>
-              {{ comboLines.length }} loại sản phẩm ·
-              {{ comboLines.reduce((sum, line) => sum + line.quantity, 0) }} món
-              mỗi combo
-            </p>
-          </div>
-          <div class="commerce225-combo-grid">
-            <RouterLink
-              v-for="line in comboLines"
-              :key="line.product.id"
-              :to="{ name: 'pdp', query: { id: line.product.id } }"
-              class="commerce225-combo-item"
-            >
-              <ProductArtworkImage :product="line.product" alt="" />
-              <span
-                ><strong>{{ line.product.name }}</strong
-                ><small>Số lượng: {{ line.quantity }}</small></span
-              ><ChevronRight :size="18" aria-hidden="true" />
-            </RouterLink>
-          </div>
-        </section>
 
         <section
           v-if="companion"

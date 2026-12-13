@@ -1165,3 +1165,13 @@
   letter-spacing: -0.02em;
 }
 
+
+/* Give the original campaign artwork room to breathe; all art layers scale together. */
+.storefront-layout #hero-section .campaign-art {
+  width:88%;
+  margin-inline:auto;
+  justify-self:center;
+}
+@media(min-width:960px){
+  .storefront-layout #hero-section .campaign-art { width:80%; }
+}
