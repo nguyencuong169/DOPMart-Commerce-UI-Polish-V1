@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
+import { devApiProxy } from '../dev-api-proxy';
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
   server: {
@@ -8,5 +9,6 @@ export default defineConfig({
     port: Number(process.env.ADMIN_PORT || process.env.VITE_PORT || 5714),
     strictPort: true,
     allowedHosts: true,
+    proxy: devApiProxy,
   },
 });

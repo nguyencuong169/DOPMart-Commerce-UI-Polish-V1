@@ -29,10 +29,7 @@ CORS_ORIGINS=http://localhost:5173,http://localhost:5714
 ENABLE_SWAGGER=false
 ```
 
-Tạo `apps/admin/.env.local` và `apps/storefront/.env.local`, cả hai cùng có:
-```env
-VITE_API_BASE_URL=http://localhost:3000/api
-```
+Admin và Storefront mặc định gọi `/api` và `/uploads` qua cùng origin. Vite chuyển tiếp các request này sang API cổng 3000. Chỉ cần đặt `VITE_API_BASE_URL` khi frontend phải gọi một API ở origin khác.
 
 ## 3. Khởi tạo database
 
@@ -40,17 +37,17 @@ Tất cả file SQL được lưu UTF-8. Script `db:setup` ép `PGCLIENTENCODING
 
 **CẢNH BÁO: Lệnh dưới đây xoá toàn bộ bảng và dữ liệu trong schema `public` của database được chỉ định bởi `DATABASE_URL`. Hãy kiểm tra đúng database và backup trước khi chạy.**
 
-Từ thư mục gốc:
+Dừng API trước, rồi chạy từ thư mục gốc:
 ```powershell
 npm ci
 npm run db:setup
 ```
 
-Chỉ có hai file SQL dùng để dựng database:
 - `apps/api/prisma/ddl.sql`: toàn bộ định nghĩa bảng, cột, khoá, index và constraint.
 - `apps/api/prisma/dml.sql`: 7 danh mục chuẩn cùng 3 admin và 3 user demo.
+- `apps/api/prisma/dml-products.sql`: danh mục sản phẩm, đường dẫn ảnh và tồn đầu kỳ.
 
-`schema.prisma` chỉ dùng để đồng bộ Prisma Client; không còn chạy `migrate` hoặc chuỗi migration timestamp.
+`db:setup` sinh Prisma Client, áp dụng cả ba file SQL trong một giao dịch và kiểm tra database qua Prisma. Khi chỉ cần sinh lại client từ `schema.prisma`, chạy `npm run db:generate`. Lệnh này không reset database.
 
 ## 4. Khởi động ứng dụng
 

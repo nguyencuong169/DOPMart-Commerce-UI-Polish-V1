@@ -6,38 +6,38 @@ const db = new PrismaClient();
 async function main(): Promise<void> {
   await db.$connect();
 
-  // Read every model through the generated Prisma Client. take: 0 validates
-  // the mapped table/columns without requiring demo catalog rows.
+  // Exercise catalog columns and units even when no products have been seeded.
   await Promise.all([
-    db.category.findMany({ take: 0 }),
-    db.product.findMany({ take: 0, include: { inventory: true } }),
-    db.inventory.findMany({ take: 0 }),
-    db.customer.findMany({ take: 0 }),
-    db.staff.findMany({ take: 0 }),
-    db.order.findMany({ take: 0, include: { items: true, combos: true } }),
-    db.orderItem.findMany({ take: 0 }),
-    db.promotion.findMany({ take: 0 }),
+    db.category.findMany({ take: 1 }),
+    db.product.findMany({ take: 1, include: { inventory: true, units: true } }),
+    db.productUnit.findMany({ take: 1 }),
+    db.inventory.findMany({ take: 1 }),
+    db.customer.findMany({ take: 1 }),
+    db.staff.findMany({ take: 1 }),
+    db.order.findMany({ take: 1, include: { items: true, combos: true } }),
+    db.orderItem.findMany({ take: 1 }),
+    db.promotion.findMany({ take: 1 }),
     db.combo.findMany({
-      take: 0,
+      take: 1,
       include: { items: { include: { product: { include: { inventory: true } } } } },
     }),
-    db.comboItem.findMany({ take: 0 }),
-    db.staffSession.findMany({ take: 0, include: { staff: true } }),
-    db.auditLog.findMany({ take: 0 }),
-    db.stockReceipt.findMany({ take: 0, include: { items: true } }),
-    db.stockReceiptItem.findMany({ take: 0 }),
-    db.stockMovement.findMany({ take: 0 }),
-    db.customerSession.findMany({ take: 0 }),
-    db.cartItem.findMany({ take: 0 }),
-    db.customerAddress.findMany({ take: 0 }),
-    db.wishlistItem.findMany({ take: 0 }),
-    db.orderCombo.findMany({ take: 0 }),
-    db.groupOrder.findMany({ take: 0, include: { members: true, items: true } }),
-    db.groupOrderMember.findMany({ take: 0 }),
-    db.groupOrderItem.findMany({ take: 0 }),
+    db.comboItem.findMany({ take: 1 }),
+    db.staffSession.findMany({ take: 1, include: { staff: true } }),
+    db.auditLog.findMany({ take: 1 }),
+    db.stockReceipt.findMany({ take: 1, include: { items: true } }),
+    db.stockReceiptItem.findMany({ take: 1 }),
+    db.stockMovement.findMany({ take: 1 }),
+    db.customerSession.findMany({ take: 1 }),
+    db.cartItem.findMany({ take: 1 }),
+    db.customerAddress.findMany({ take: 1 }),
+    db.wishlistItem.findMany({ take: 1 }),
+    db.orderCombo.findMany({ take: 1 }),
+    db.groupOrder.findMany({ take: 1, include: { members: true, items: true } }),
+    db.groupOrderMember.findMany({ take: 1 }),
+    db.groupOrderItem.findMany({ take: 1 }),
   ]);
 
-  console.log('Prisma database contract OK: all 23 models and combo relations are queryable.');
+  console.log('Prisma database contract OK: all 24 models are queryable.');
 }
 
 main()

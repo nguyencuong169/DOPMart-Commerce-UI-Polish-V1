@@ -13,9 +13,7 @@ SET client_encoding TO 'UTF8';
 --
 -- Safe to re-run (idempotent upsert for Product, Inventory, StockReceiptItem; ON CONFLICT DO NOTHING for ledger rows).
 -- Usage:
---   psql -h localhost -U dopmart -d dopmart -v ON_ERROR_STOP=1 -f apps/api/prisma/dml-products.sql
-
-BEGIN;
+--   psql -h localhost -U dopmart -d dopmart -v ON_ERROR_STOP=1 --single-transaction -f apps/api/prisma/dml-products.sql
 
 INSERT INTO "Product" (
   "id", "name", "unit", "brand", "origin", "shelfLife",
@@ -128,7 +126,6 @@ FROM "Staff" s
 ORDER BY CASE WHEN s."id" = 'seed-staff-1' THEN 0 ELSE 1 END, s."id"
 LIMIT 1
 ON CONFLICT ("id") DO NOTHING;
-
 INSERT INTO "StockReceiptItem" ("id", "receiptId", "productId", "quantity", "unitCost")
 SELECT
   'sri-latest-' || p."id",
@@ -170,5 +167,3 @@ WHERE p."id" IN (
     'sku-23291','sku-22348'
   )
 ON CONFLICT ("id") DO NOTHING;
-
-COMMIT;

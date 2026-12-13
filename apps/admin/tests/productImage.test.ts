@@ -1,7 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveAdminCategoryImageUrl, resolveAdminProductImageUrl } from '../src/utils/productImage';
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe('admin image resolvers', () => {
+  it('uses same-origin uploads without a configured API URL', () => {
+    vi.stubEnv('VITE_API_BASE_URL', '');
+    expect(resolveAdminProductImageUrl('uploads/products/item.webp')).toBe('/uploads/products/item.webp');
+    expect(resolveAdminCategoryImageUrl('uploads/categories/drinks.webp')).toBe('/uploads/categories/drinks.webp');
+  });
+
+  it('uses a configured remote API origin', () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.com/api/');
+    expect(resolveAdminCategoryImageUrl('uploads/categories/drinks.webp')).toBe('https://api.example.com/uploads/categories/drinks.webp');
+  });
+
   it('resolves valid product and category paths against API origin', () => {
     expect(resolveAdminProductImageUrl('uploads/products/abc/item.webp')).toContain('/uploads/products/abc/item.webp');
     expect(resolveAdminCategoryImageUrl('uploads/categories/drinks.webp')).toContain('/uploads/categories/drinks.webp');

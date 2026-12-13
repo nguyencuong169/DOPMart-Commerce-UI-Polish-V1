@@ -7,10 +7,10 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "db:setup": "tsx prisma/db-setup.ts",
+    "db:setup": "npm run db:generate && tsx prisma/db-setup.ts",
     "db:seed:products": "tsx prisma/db-seed-products.ts",
     "db:validate": "prisma validate",
-    "db:generate": "prisma generate",
+    "db:generate": "prisma generate --schema prisma/schema.prisma",
     "admin:create": "tsx prisma/create-admin.ts",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },

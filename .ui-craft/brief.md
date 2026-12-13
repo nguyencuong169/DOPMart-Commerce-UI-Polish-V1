@@ -67,7 +67,7 @@ These rules apply to every new feature, bug fix, refactor, UI change and busines
 - Remote mode uses server data as source of truth; do not silently substitute mock data. Keep loading, empty, failure and success distinct.
 - Create/edit/delete must have explicit modes and correct IDs; create starts clean, edit loads selected record, cancel discards draft. Soft archive must not erase history. Inventory adjustments must use audited stock movements; initial stock and target must be validated, and progress/KPI/filter calculations must share the same definition.
 - Validate both client and server; protect against duplicate submission, stale responses and race conditions. Persist changes and refresh affected views only after successful mutation. Do not report success for failed API requests.
-- Any schema change requires a committed migration, regenerated client and migration verification on disposable data. Never reset production data.
+- For the DOP Mart test database, update the canonical DDL, affected seed SQL and ORM schema together. Regenerate the client and verify `db:setup` on disposable data. Never reset production data.
 - Deployment URLs must derive from configured environment or actual browser origin as appropriate; no hardcoded localhost in user-facing production links.
 
 ### 5. Mandatory acceptance gate

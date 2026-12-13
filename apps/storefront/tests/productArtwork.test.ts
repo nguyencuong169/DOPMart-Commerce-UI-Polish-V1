@@ -1,8 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveProductImageUrl, resolveCategoryImageUrl, getProductArtwork, NO_PRODUCT_ARTWORK } from '../src/utils/productArtwork';
 import { discountPercent } from '../src/utils/discountPercent';
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe('server product image paths', () => {
+  it('uses same-origin uploads without a configured API URL', () => {
+    vi.stubEnv('VITE_API_BASE_URL', '');
+    expect(resolveProductImageUrl('uploads/products/coca.webp')).toBe('/uploads/products/coca.webp');
+    expect(resolveCategoryImageUrl('uploads/categories/drinks.webp')).toBe('/uploads/categories/drinks.webp');
+  });
+
+  it('uses a configured remote API origin', () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.com/api/');
+    expect(resolveProductImageUrl('uploads/products/coca.webp')).toBe('https://api.example.com/uploads/products/coca.webp');
+  });
+
   it('resolves only API-relative product paths', () => {
     expect(resolveProductImageUrl('uploads/products/coca.webp')).toContain('uploads/products/coca.webp');
     expect(getProductArtwork({ imagePath: 'uploads/products/redbull.webp' })).toContain('uploads/products/redbull.webp');
