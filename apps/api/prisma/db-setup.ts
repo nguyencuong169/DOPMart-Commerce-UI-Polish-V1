@@ -97,6 +97,7 @@ psqlRun(databaseName, [
   '-f', resolve(apiRoot, 'prisma/ddl.sql'),
   '-f', resolve(apiRoot, 'prisma/dml.sql'),
   '-f', resolve(apiRoot, 'prisma/dml-products.sql'),
+  '-f', resolve(apiRoot, 'prisma/dml-combos-promotions.sql'),
 ]);
 
 console.log('3/4  Generating local test-account credentials...');
