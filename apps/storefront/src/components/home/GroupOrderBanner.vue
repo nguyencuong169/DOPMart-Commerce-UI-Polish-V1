@@ -10,9 +10,9 @@ import DopSelect from '../common/DopSelect.vue';
 const router = useRouter();
 const duration = ref(30);
 const durationOptions = [
-  { value: 15, label: 'Mở 15 phút' },
-  { value: 30, label: 'Mở 30 phút' },
-  { value: 60, label: 'Mở 60 phút' },
+  { value: 15, label: '15 phút' },
+  { value: 30, label: '30 phút' },
+  { value: 60, label: '60 phút' },
 ];
 const busy = ref(false);
 const showInviteInput = ref(false);

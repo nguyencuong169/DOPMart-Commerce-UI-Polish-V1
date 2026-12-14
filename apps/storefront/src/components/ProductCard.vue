@@ -168,27 +168,23 @@ onBeforeUnmount(()=>{alive=false;});
         </button>
       </div>
 
-      <!-- Compact Add Button (Cart icon only) when item is not yet in cart or has multiple units -->
+      <!-- Small cards have room for a visible label below the price. -->
       <button v-else type="button" class="cart-add-btn" :class="{ added: showAdded, 'has-unit-cart': hasUnits && inCart > 0 }" :aria-label="'Thêm ' + product.name + ' vào giỏ'"
         :title="soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : 'Thêm vào giỏ'" :disabled="soldOut || (!hasUnits && atLimit) || loading || adding" :aria-busy="adding || undefined" @click="addOne">
         <LoaderCircle v-if="adding" class="commerce214-spinner" :size="17" aria-hidden="true"/>
         <Check v-else-if="showAdded" :size="16" aria-hidden="true"/>
         <template v-else>
+          <Plus class="cart-add-plus-icon" :size="20" aria-hidden="true"/>
           <ShoppingCart class="cart-add-cart-icon" :size="17" aria-hidden="true"/>
           <span v-if="hasUnits && inCart > 0" class="cart-unit-badge-count" aria-hidden="true">{{ inCart }}</span>
         </template>
+        <span class="card-action-label" aria-hidden="true">{{ soldOut ? 'Hết hàng' : adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : hasUnits ? 'Chọn loại' : 'Thêm' }}</span>
         <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : 'Thêm vào giỏ' }}</span>
       </button>
     </div>
   </article>
 </template>
 <style scoped>
-.product-title {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: block;
-}
 .commerce-card-subinfo {
   display: flex;
   flex-direction: column;
