@@ -67,7 +67,6 @@ const {
   clear: clearAdded,
 } = useTransientConfirmation();
 const wishing = computed(() => wishlistPending.value === p.value?.id);
-const activeTab = ref<"details" | "reviews">("details");
 const cat = computed(() => categories.find((c) => c.id === p.value?.category));
 const favorite = computed(
   () => !!p.value && commerce.wishlist.includes(p.value.id),
@@ -180,7 +179,6 @@ function closeZoom() {
   if (zoomDialog.value?.open) zoomDialog.value.close();
 }
 function jumpDetails() {
-  activeTab.value = "details";
   document.getElementById("pdp211-details")?.scrollIntoView({
     behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? "auto"
@@ -245,7 +243,6 @@ async function loadProduct() {
   closeZoom();
   qty.value = 0;
   clearAdded();
-  activeTab.value = "details";
   selectedPairId.value = "";
   try {
     const snapshot = loadProducts();
@@ -724,7 +721,6 @@ void refreshComboContents();
           aria-labelledby="bundle-heading"
         >
           <div class="purchase-panel-heading">
-            <p class="purchase-kicker">DOP MART · COMBINE & ENJOY</p>
             <h2 id="bundle-heading">Gợi ý mua cùng</h2>
             <p>
               Chọn một món đi kèm, thêm cả hai vào giỏ chỉ với một thao tác.
@@ -732,7 +728,7 @@ void refreshComboContents();
           </div>
           <div class="pdp211-bundle-layout">
             <div class="pdp211-pair-primary">
-              <p class="pdp211-pair-label">SẢN PHẨM ĐANG XEM</p>
+              <p class="pdp211-pair-label">Sản phẩm đang xem</p>
               <div class="pdp25-bundle-item">
                 <ProductArtworkImage :product="p" />
                 <div>
@@ -747,7 +743,7 @@ void refreshComboContents();
               role="group"
               aria-label="Chọn món mua cùng"
             >
-              <p class="pdp211-pair-label">CHỌN 1 MÓN ĐI KÈM</p>
+              <p class="pdp211-pair-label">Chọn 1 món đi kèm</p>
               <div
                 v-for="option in pairChoices"
                 :key="option.id"
@@ -821,23 +817,7 @@ void refreshComboContents();
           <div class="purchase-panel-heading">
             <h2 id="details-heading">Thông tin sản phẩm</h2>
           </div>
-          <div class="pdp25-tabs" role="group" aria-label="Nội dung sản phẩm">
-            <button
-              type="button"
-              :aria-pressed="activeTab === 'details'"
-              @click="activeTab = 'details'"
-            >
-              Chi tiết sản phẩm
-            </button>
-            <button
-              type="button"
-              :aria-pressed="activeTab === 'reviews'"
-              @click="activeTab = 'reviews'"
-            >
-              Đánh giá
-            </button>
-          </div>
-          <div v-if="activeTab === 'details'" class="pdp25-detail-grid">
+          <div class="pdp25-detail-grid">
             <div>
               <h3>Mô tả sản phẩm</h3>
               <p>{{ p.desc || "Thông tin đang được cập nhật." }}</p>
@@ -861,9 +841,6 @@ void refreshComboContents();
               </dl>
             </div>
           </div>
-          <p v-else class="purchase-muted">
-            Chưa có đánh giá được xác thực cho sản phẩm này.
-          </p>
         </section>
         <section
           v-if="related.length"
@@ -871,7 +848,6 @@ void refreshComboContents();
           aria-label="Sản phẩm liên quan"
         >
           <SectionHeader
-            kicker="DOP MART · GỢI Ý"
             title="Có thể bạn cũng thích"
             description="Những lựa chọn tương tự phù hợp với khẩu vị của bạn."
             actionLabel="Xem tất cả →"

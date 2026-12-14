@@ -22,9 +22,30 @@ import PromoBanner from "../components/home/PromoBanner.vue";
 import GroupOrderBanner from "../components/home/GroupOrderBanner.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
-import { Truck, ShoppingBasket, Clock3, HeartHandshake } from "@lucide/vue";
+import { RouterLink } from "vue-router";
+import { Truck, ShoppingBasket, Clock3, HeartHandshake, UsersRound, RotateCcw, Package, ArrowRight } from "@lucide/vue";
+import * as customer from "../services/customer";
+import { activeGroup, groupMenuVisible } from "../stores/groupShopping";
+import { orderState, loadOrders } from "../stores/orders";
+import { isActiveOrder } from "../utils/customerOrders";
+import { formatMoney } from "../utils/formatMoney";
 const HOME_SHELF_LIMIT = 4;
 const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
+const isSignedIn = computed(() => (customer.remote ? customer.connected.value : false));
+const liveGroup = computed(() => (groupMenuVisible.value ? activeGroup.value : null));
+const activeOrder = computed(() =>
+  [...orderState.orders]
+    .filter((o) => isActiveOrder(o.statusKey))
+    .sort((a, b) => b.isoDate.localeCompare(a.isoDate))[0] ?? null,
+);
+const latestDeliveredOrder = computed(() =>
+  [...orderState.orders]
+    .filter((o) => o.statusKey === "delivered" || o.statusKey === "completed")
+    .sort((a, b) => b.isoDate.localeCompare(a.isoDate))[0] ?? null,
+);
+const showWorkspaceStrip = computed(
+  () => Boolean(liveGroup.value || activeOrder.value || latestDeliveredOrder.value),
+);
 // Keep a shelf stable while the customer clicks its cards. Refresh recommendations on re-entry.
 const personalization = {
   viewed: [...discovery.viewed],
@@ -55,7 +76,7 @@ const shelves = computed(() => {
   return [
     {
       id: "featured",
-      kicker: personalized.value ? "GỢI Ý CHO BẠN" : "DOP PICKS",
+      kicker: personalized.value ? "Gợi ý cá nhân" : undefined,
       title: highlighted.length ? "Món ngon dành cho bạn" : "Khám phá sản phẩm",
       description: personalized.value
         ? "Đề xuất dựa trên món bạn đã xem, yêu thích và giỏ hàng."
@@ -73,7 +94,7 @@ const shelves = computed(() => {
     {
       id: "combo",
       mode: "combo",
-      kicker: "MUA CÙNG ĐỒNG NGHIỆP",
+      kicker: undefined,
       title: "Combo văn phòng",
       description: "Kết hợp món yêu thích, thêm vui mỗi ngày.",
       items: comboItems.value.slice(0, HOME_SHELF_LIMIT),
@@ -81,7 +102,7 @@ const shelves = computed(() => {
     {
       id: "new",
       mode: "new",
-      kicker: "VỪA LÊN KỆ",
+      kicker: undefined,
       title: "Sản phẩm mới",
       description: "Khám phá những món vừa có tại DOP Mart.",
       items: products
@@ -92,6 +113,7 @@ const shelves = computed(() => {
 });
 function loadHome() {
   void Promise.all([loadProducts(), loadCategories(), loadCombos()]);
+  if (isSignedIn.value) void loadOrders();
 }
 onMounted(loadHome);
 </script>
@@ -100,6 +122,50 @@ onMounted(loadHome);
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />
+    <section
+      v-if="showWorkspaceStrip"
+      class="container office-quick-strip-wrap"
+      aria-label="Tiện ích nhanh văn phòng"
+    >
+      <div class="office-quick-strip">
+        <RouterLink
+          v-if="liveGroup"
+          :to="{ name: 'group-order', params: { code: liveGroup.inviteCode } }"
+          class="office-quick-pill office-quick-pill--group"
+        >
+          <span class="office-quick-icon"><UsersRound :size="16" aria-hidden="true" /></span>
+          <span class="office-quick-copy">
+            <strong>{{ liveGroup.name || "Phòng đặt nhóm đang mở" }}</strong>
+            <small>{{ liveGroup.members.length }} thành viên · Vào chọn món tiếp</small>
+          </span>
+          <ArrowRight :size="15" aria-hidden="true" />
+        </RouterLink>
+        <RouterLink
+          v-if="activeOrder"
+          :to="{ name: 'orders', query: { order: activeOrder.id } }"
+          class="office-quick-pill"
+        >
+          <span class="office-quick-icon"><Package :size="16" aria-hidden="true" /></span>
+          <span class="office-quick-copy">
+            <strong>Đơn #{{ activeOrder.id }} · {{ activeOrder.status }}</strong>
+            <small>Theo dõi giao tận văn phòng</small>
+          </span>
+          <ArrowRight :size="15" aria-hidden="true" />
+        </RouterLink>
+        <RouterLink
+          v-if="latestDeliveredOrder"
+          :to="{ name: 'orders', query: { order: latestDeliveredOrder.id, rebuy: '1' } }"
+          class="office-quick-pill"
+        >
+          <span class="office-quick-icon"><RotateCcw :size="16" aria-hidden="true" /></span>
+          <span class="office-quick-copy">
+            <strong>Đặt lại đơn quen #{{ latestDeliveredOrder.id }}</strong>
+            <small>{{ formatMoney(latestDeliveredOrder.total) }} · Chọn lại món nhanh</small>
+          </span>
+          <ArrowRight :size="15" aria-hidden="true" />
+        </RouterLink>
+      </div>
+    </section>
     <div v-if="error && !hasCatalogSnapshot" class="container commerce214-home-state">
       <EmptyState
         variant="error"
@@ -168,7 +234,6 @@ onMounted(loadHome);
         aria-labelledby="about-heading"
       >
         <div class="about-message">
-          <p class="about-eyebrow">DOP MART · FOR OFFICE, FOR YOU</p>
           <h2 id="about-heading">Ở nhà có vợ.<br />Ở công ty có DOP.</h2>
           <p>
             Một góc pantry thân quen, nơi đồng nghiệp tìm thấy những món yêu
@@ -207,3 +272,83 @@ onMounted(loadHome);
     </div>
   </main>
 </template>
+
+<style scoped>
+.office-quick-strip-wrap {
+  margin-top: 16px;
+}
+.office-quick-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.office-quick-pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: var(--commerce-control-radius, 10px);
+  border: 1px solid var(--commerce-line);
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  text-decoration: none;
+  box-shadow: var(--commerce-panel-shadow);
+  transition: border-color 150ms var(--ease-out), transform 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+.office-quick-pill:hover {
+  border-color: var(--commerce-action);
+  transform: translateY(-1px);
+}
+.office-quick-pill:focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+}
+.office-quick-pill--group {
+  border-color: color-mix(in srgb, var(--pantry-green) 32%, var(--commerce-line));
+  background: color-mix(in srgb, var(--pantry-green) 5%, var(--commerce-paper));
+}
+.office-quick-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--commerce-action-soft);
+  color: var(--commerce-action);
+}
+.office-quick-pill--group .office-quick-icon {
+  background: var(--commerce-success-bg);
+  color: var(--commerce-success);
+}
+.office-quick-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.office-quick-copy strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.office-quick-copy small {
+  font-size: 12px;
+  color: var(--commerce-muted);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: reduce) {
+  .office-quick-pill {
+    transition: none;
+    transform: none;
+  }
+}
+</style>

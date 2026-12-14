@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
-import { computed, ref } from "vue";
+import { computed, ref, onMounted } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import {
   ArrowLeft,
@@ -147,6 +147,46 @@ const savedCodes = computed(() =>
     .filter((code) => code !== checkoutState.coupon?.code)
     .slice(0, 3),
 );
+type PromoThreshold = { code: string; kind: string; value: number; minimum: number };
+const availablePromos = ref<PromoThreshold[]>([]);
+onMounted(async () => {
+  try {
+    const rows = await customer.request<PromoThreshold[]>("/promotions");
+    availablePromos.value = [...rows]
+      .filter((p) => p.minimum > 0)
+      .sort((a, b) => a.minimum - b.minimum);
+  } catch {
+    availablePromos.value = [];
+  }
+});
+function promoBenefitText(p: PromoThreshold): string {
+  if (p.kind === "percent") return `giảm ${p.value}%`;
+  if (p.kind === "shipping") return `ưu đãi giao hàng ${formatMoney(p.value)}`;
+  return `giảm ${formatMoney(p.value)}`;
+}
+const voucherProgress = computed(() => {
+  if (!availablePromos.value.length || !selected.value.length) return null;
+  const sub = totals.value.subtotal;
+  const nextPromo = availablePromos.value.find((p) => sub < p.minimum);
+  if (nextPromo) {
+    const missing = Math.max(0, nextPromo.minimum - sub);
+    const pct = Math.min(96, Math.max(8, Math.round((sub / nextPromo.minimum) * 100)));
+    return {
+      unlocked: false,
+      pct,
+      code: nextPromo.code,
+      label: `Mua thêm ${formatMoney(missing)} để mở khóa mã ${nextPromo.code} (${promoBenefitText(nextPromo)})`,
+    };
+  }
+  const bestUnlocked = [...availablePromos.value].reverse().find((p) => sub >= p.minimum);
+  if (!bestUnlocked) return null;
+  return {
+    unlocked: true,
+    pct: 100,
+    code: bestUnlocked.code,
+    label: `Đơn đủ điều kiện dùng mã ${bestUnlocked.code} (${promoBenefitText(bestUnlocked)})`,
+  };
+});
 const allChecked = computed(
   () => enriched.value.length > 0 && enriched.value.every((i) => i.checked),
 );
@@ -500,6 +540,31 @@ async function removeSelected() {
                 >Xem ưu đãi</RouterLink
               >
             </div>
+            <div
+              v-if="voucherProgress"
+              class="cart-voucher-progress"
+              :class="{ 'is-unlocked': voucherProgress.unlocked }"
+              role="status"
+            >
+              <div class="cart-voucher-progress-head">
+                <span>{{ voucherProgress.label }}</span>
+                <button
+                  v-if="voucherProgress.unlocked && checkoutDraft.voucher !== voucherProgress.code"
+                  type="button"
+                  class="purchase-text-link cart-voucher-quick-pick"
+                  :disabled="busy"
+                  @click="checkoutDraft.voucher = voucherProgress.code"
+                >
+                  Chọn mã
+                </button>
+              </div>
+              <div class="cart-voucher-track" aria-hidden="true">
+                <span
+                  class="cart-voucher-fill"
+                  :style="{ width: voucherProgress.pct + '%' }"
+                ></span>
+              </div>
+            </div>
             <div v-if="savedCodes.length" class="cart215-code-list">
               <button
                 v-for="code in savedCodes"
@@ -792,5 +857,59 @@ async function removeSelected() {
   background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
   color: var(--commerce-action);
   margin-top: 1px;
+}
+.cart-voucher-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--commerce-neutral);
+  border: 1px solid var(--commerce-line);
+}
+.cart-voucher-progress.is-unlocked {
+  background: var(--commerce-success-bg);
+  border-color: color-mix(in srgb, var(--commerce-success) 24%, var(--commerce-line));
+}
+.cart-voucher-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--commerce-ink);
+  font-variant-numeric: tabular-nums;
+}
+.cart-voucher-progress.is-unlocked .cart-voucher-progress-head {
+  color: var(--commerce-success);
+}
+.cart-voucher-quick-pick {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.cart-voucher-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--commerce-ink) 10%, transparent);
+  overflow: hidden;
+}
+.cart-voucher-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--commerce-action);
+  transition: width 220ms var(--ease-out);
+}
+.cart-voucher-progress.is-unlocked .cart-voucher-fill {
+  background: var(--commerce-success);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cart-voucher-fill {
+    transition: none;
+  }
 }
 </style>

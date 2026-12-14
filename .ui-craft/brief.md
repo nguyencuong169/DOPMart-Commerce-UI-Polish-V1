@@ -174,3 +174,8 @@ Before marking work complete:
 - When every combo component has an explicit discount percentage, allocate the persisted combo sale price across components in proportion to their discounted component totals; otherwise allocate by retail component totals. Use exact integer arithmetic and assign the final rounding remainder to the last component so saved OrderItem line totals equal the combo price exactly.
 - The combo admin preview and checkout OrderItems must use the same allocation rule. Updating a combo price while explicit component discounts are stored must preserve the exact sum of those discounted component totals; reject inconsistent edits.
 - `unitCostAtSale` is captured from each component SKU at checkout and is the cost basis for completed-order gross-profit reporting; combo edits and later product price changes must not rewrite historical order line amounts.
+
+## Learned constraints (2026-12-13)
+- **Preserve Cyber POS Receipt dashed-border signature in Admin:** Keep the established `.receipt-ticket` dashed border + accent left edge visual motif across DOP Mart Admin rather than flattening workspace panels to generic SaaS solid hairlines. When polishing Admin toward SaaS quality, focus on readable accented Vietnamese panel titles (replacing `[ALL_CAPS_SNAKE_CASE]` codes), honest zero-baseline charts, and clean operator UX (removing placeholder `"Soon"` items and hardcoded timestamps).
+- **Storefront-first polish priority:** Apply Commerce/SaaS conversion polish on `apps/storefront` first while strictly respecting the Storefront semantic color token contract (`qa/storefront-color-tokens.mjs`) and Playwright card/hero invariants.
+

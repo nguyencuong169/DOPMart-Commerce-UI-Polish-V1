@@ -1513,7 +1513,7 @@ button.pdp25-bundle-item:hover {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 0.15s var(--ease-out), background-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
 }
 
 #pdp-view .pdp25-variant-chip:hover {
@@ -1552,7 +1552,7 @@ button.pdp25-bundle-item:hover {
   background: var(--commerce-paper);
   cursor: pointer;
   text-align: left;
-  transition: all 0.15s ease;
+  transition: border-color 0.15s var(--ease-out), background-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
   position: relative;
 }
 

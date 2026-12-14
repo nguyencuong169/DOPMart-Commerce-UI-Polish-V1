@@ -319,7 +319,7 @@ onBeforeUnmount(() => stopTimer());
   border: none;
   background: var(--border-hairline);
   cursor: pointer;
-  transition: all var(--motion-fast) var(--ease-out);
+  transition: width var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
 }
 .carousel-dot.active {
   width: var(--space-4-5);
