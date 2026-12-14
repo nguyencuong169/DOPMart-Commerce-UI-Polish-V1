@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { watchEffect } from "vue";
-import { provideHeaderActions } from "../composables/useHeaderActions";
+import { watchEffect, ref, onMounted, computed } from 'vue';
+import { provideHeaderActions } from '../composables/useHeaderActions';
 import { inPeriod, type PeriodKey } from '../composables/periodFilter';
-
-
-import { ref, onMounted, computed } from 'vue';
 import { adminRequest } from '../auth';
 import { useAdmin } from '../store';
 import PosAlertBar from '../components/common/PosAlertBar.vue';
 import PosError from '../components/common/PosError.vue';
+import PosModalSheet from '../components/common/PosModalSheet.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 
 const s = useAdmin();
@@ -22,10 +20,16 @@ const movements = ref<{
   staffId: string;
   createdAt: string;
 }[]>([]);
-const filteredMovements=computed(()=>movements.value.filter(m=>inPeriod(m.createdAt,quickPeriod.value)));
+const filteredMovements = computed(() =>
+  movements.value.filter((m) => inPeriod(m.createdAt, quickPeriod.value)),
+);
 const historyError = ref('');
 const historyBusy = ref(false);
 const applying = ref(false);
+const adjustModalOpen = ref(false);
+const adjustError = ref('');
+const statusMessage = ref('');
+
 async function history() {
   if (historyBusy.value) return;
   historyBusy.value = true;
@@ -39,82 +43,103 @@ async function history() {
   }
 }
 onMounted(async () => {
-  try { await Promise.all([s.load(), history()]); }
-  catch { historyError.value = 'Không tải được dữ liệu kho. Vui lòng thử làm mới.'; }
+  try {
+    await Promise.all([s.load(), history()]);
+  } catch {
+    historyError.value = 'Không tải được dữ liệu kho. Vui lòng thử làm mới.';
+  }
 });
 async function refreshInventory() {
-  try { await Promise.all([s.load(), history()]); }
-  catch { historyError.value = 'Không tải được dữ liệu kho. Vui lòng thử lại.'; }
+  try {
+    await Promise.all([s.load(), history()]);
+  } catch {
+    historyError.value = 'Không tải được dữ liệu kho. Vui lòng thử lại.';
+  }
 }
 const id = ref('');
 const delta = ref(0);
 const reason = ref('');
-const message = ref('');
+
+function openAdjustModal() {
+  adjustError.value = '';
+  adjustModalOpen.value = true;
+}
+function closeAdjustModal() {
+  if (applying.value) return;
+  adjustModalOpen.value = false;
+  adjustError.value = '';
+  id.value = '';
+  delta.value = 0;
+  reason.value = '';
+}
 async function apply() {
   if (applying.value) return;
+  adjustError.value = '';
   const p = s.products.find((p) => p.id === id.value);
   if (!p || !Number.isSafeInteger(delta.value) || delta.value === 0 || p.stock + delta.value < 0) {
-    message.value = 'Số lượng hoặc sản phẩm không hợp lệ';
+    adjustError.value = 'Số lượng hoặc sản phẩm không hợp lệ';
     return;
   }
   applying.value = true;
   try {
     await s.adjust(p.id, delta.value, reason.value);
-    message.value = 'Đã cập nhật tồn kho';
+    statusMessage.value = `Đã cập nhật tồn kho cho "${p.name}".`;
+    adjustModalOpen.value = false;
+    id.value = '';
     delta.value = 0;
+    reason.value = '';
     await history();
   } catch (e) {
-    message.value = `Cập nhật tồn kho "${p.name}" thất bại. Thử lại hoặc kiểm tra kết nối.`;
+    adjustError.value = `Cập nhật tồn kho "${p.name}" thất bại. Thử lại hoặc kiểm tra kết nối.`;
   } finally {
     applying.value = false;
   }
 }
-const shellActions=provideHeaderActions();
-watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'Hôm nay',value:'today'},{label:'7 ngày',value:'week'},{label:'Tháng này',value:'month'}],activeValue:quickPeriod.value,onChange:(v)=>{quickPeriod.value=v as typeof quickPeriod.value;}},{type:'button',label:historyBusy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:historyBusy.value,onClick:()=>{void refreshInventory();}}]));
+const shellActions = provideHeaderActions();
+watchEffect(() =>
+  shellActions.setActions([
+    {
+      type: 'period-group',
+      periods: [
+        { label: 'Hôm nay', value: 'today' },
+        { label: '7 ngày', value: 'week' },
+        { label: 'Tháng này', value: 'month' },
+      ],
+      activeValue: quickPeriod.value,
+      onChange: (v) => {
+        quickPeriod.value = v as typeof quickPeriod.value;
+      },
+    },
+    {
+      type: 'button',
+      label: historyBusy.value ? 'Đang tải…' : '↻ Làm mới',
+      variant: 'filter',
+      disabled: historyBusy.value,
+      onClick: () => {
+        void refreshInventory();
+      },
+    },
+    {
+      type: 'button',
+      label: '+ Điều chỉnh tồn kho',
+      variant: 'primary',
+      disabled: applying.value,
+      onClick: openAdjustModal,
+    },
+  ]),
+);
 </script>
 <template>
   <div class="pos-workspace pos-simple-page pos-inventory-page">
 
     <PosError :message="historyError" tone="coral" />
+    <p v-if="statusMessage" class="pos-inline-status" role="status">{{ statusMessage }}</p>
     <PosSkeleton v-if="historyBusy" :lines="2" :blocks="1" />
 
     <PosAlertBar
       tone="amber"
       message="Lưu ý giá vốn: Để nhập lô hàng mới có đơn giá và tự động cập nhật giá bán 115%, hãy lập Phiếu nhập kho. Tăng tồn thủ công (+) tại đây sẽ đánh dấu SKU là thiếu giá vốn."
     />
-
-    <section class="receipt-ticket pos-data-panel" aria-labelledby="inventory-adjust-title">
-      <div class="panel-head">
-        <div>
-          <h2 id="inventory-adjust-title">Điều chỉnh tồn kho</h2>
-          <p>Nhập số dương để nhập kho, số âm để xuất kho</p>
-        </div>
-        <span class="tag-pos tag-pos--amber">CẬP NHẬT KHO</span>
-      </div>
-      <form class="pos-admin-form" @submit.prevent="apply" :aria-busy="applying">
-        <label class="pos-admin-field">
-          <span>Sản phẩm</span>
-          <select v-model="id" required :disabled="applying">
-            <option value="">Chọn sản phẩm</option>
-            <option v-for="p in s.products" :key="p.id" :value="p.id">
-              {{ p.name }}
-            </option>
-          </select>
-        </label>
-        <label class="pos-admin-field">
-          <span>Điều chỉnh (+ nhập, − xuất)</span>
-          <input v-model.number="delta" type="number" step="1" required :disabled="applying" />
-        </label>
-        <label class="pos-admin-field pos-admin-field--wide">
-          <span>Lý do điều chỉnh</span>
-          <input v-model="reason" required placeholder="Ví dụ: Nhập hàng từ nhà cung cấp" :disabled="applying" />
-        </label>
-        <div class="pos-admin-form-actions">
-          <button class="pos-btn pos-btn--neon" type="submit" :disabled="applying">{{ applying ? "Đang cập nhật…" : "Cập nhật tồn kho" }}</button>
-          <p v-if="message" class="pos-inline-status" role="status">{{ message }}</p>
-        </div>
-      </form>
-    </section>
 
     <section class="receipt-ticket pos-data-panel">
       <div class="panel-head">
@@ -254,10 +279,63 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
         </div>
       </div>
     </section>
+
+    <PosModalSheet
+      :is-open="adjustModalOpen"
+      title="Điều chỉnh tồn kho"
+      width="520px"
+      tone="amber"
+      :footer-actions="false"
+      :busy="applying"
+      @update:is-open="adjustModalOpen = $event"
+      @cancel="closeAdjustModal"
+    >
+      <p class="inv-modal-sub">Nhập số dương để nhập kho, số âm để xuất kho</p>
+      <PosError :message="adjustError" tone="coral" />
+      <form class="pos-admin-form inv-modal-form" @submit.prevent="apply" :aria-busy="applying">
+        <label class="pos-admin-field">
+          <span>Sản phẩm</span>
+          <select v-model="id" required :disabled="applying">
+            <option value="">Chọn sản phẩm</option>
+            <option v-for="p in s.products" :key="p.id" :value="p.id">
+              {{ p.name }} (tồn {{ p.stock }})
+            </option>
+          </select>
+        </label>
+        <label class="pos-admin-field">
+          <span>Điều chỉnh (+ nhập, − xuất)</span>
+          <input v-model.number="delta" type="number" step="1" required :disabled="applying" />
+        </label>
+        <label class="pos-admin-field">
+          <span>Lý do điều chỉnh</span>
+          <input v-model="reason" required placeholder="Ví dụ: Kiểm kê thực tế ca sáng" :disabled="applying" />
+        </label>
+        <div class="pos-admin-form-actions inv-modal-actions">
+          <button type="button" class="pos-btn pos-btn--ghost" :disabled="applying" @click="closeAdjustModal">Hủy</button>
+          <button class="pos-btn pos-btn--amber" type="submit" :disabled="applying">
+            {{ applying ? 'Đang cập nhật…' : 'Cập nhật tồn kho' }}
+          </button>
+        </div>
+      </form>
+    </PosModalSheet>
   </div>
 </template>
 
 <style scoped>
+.inv-modal-sub {
+  margin: 0 0 12px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+.inv-modal-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.inv-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .pos-error {
   background: rgba(255, 107, 87, 0.11);
   border-left: 4px solid var(--coral);

@@ -1,13 +1,28 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
-import { Truck, ArrowRight } from '@lucide/vue';
+import { computed, onMounted, ref } from 'vue';
+import { Truck, ArrowRight, Tag } from '@lucide/vue';
 import type { CartItem } from '../types';
 import { products, loadProducts } from '../stores/catalog';
+import * as customer from '../services/customer';
 import { formatMoney } from '../utils/formatMoney';
+import {
+  computeVoucherProgress,
+  normalizePromoThresholds,
+  type PromoThreshold,
+} from '../utils/voucherProgress';
 import CatalogProductArtwork from './common/CatalogProductArtwork.vue';
 
 const props = defineProps<{ items: CartItem[]; applied: { code: string; amount: number } | null }>();
-onMounted(() => { void loadProducts(); });
+const availablePromos = ref<PromoThreshold[]>([]);
+onMounted(async () => {
+  void loadProducts();
+  try {
+    const rows = await customer.request<PromoThreshold[]>('/promotions');
+    availablePromos.value = normalizePromoThresholds(rows);
+  } catch {
+    availablePromos.value = [];
+  }
+});
 const emit = defineEmits<{ change: [id: string, delta: number]; order: []; close: []; gotoShelf: [] }>();
 
 function itemProduct(item: CartItem) {
@@ -34,6 +49,12 @@ const total = computed(() =>
   props.items.reduce((sum, it) => sum + itemUnitPrice(it) * it.qty, 0)
 );
 
+const voucherProgress = computed(() =>
+  props.items.length
+    ? computeVoucherProgress(total.value, availablePromos.value)
+    : null
+);
+
 function change(id: string, d: number) { emit('change', id, d); }
 function placeOrder() { emit('order'); }
 </script>
@@ -43,6 +64,23 @@ function placeOrder() { emit('order'); }
     <div class="cart-freeship reached">
       <Truck :size="15" aria-hidden="true" />
       <span>Miễn phí giao hàng nội bộ văn phòng</span>
+    </div>
+    <div
+      v-if="voucherProgress"
+      class="mini-voucher-progress"
+      :class="{ 'is-unlocked': voucherProgress.unlocked }"
+      role="status"
+    >
+      <div class="mini-voucher-head">
+        <Tag :size="14" aria-hidden="true" />
+        <span>{{ voucherProgress.label }}</span>
+      </div>
+      <div class="mini-voucher-track" aria-hidden="true">
+        <div
+          class="mini-voucher-fill"
+          :style="{ width: `${voucherProgress.pct}%` }"
+        ></div>
+      </div>
     </div>
     <div class="cart-rows">
       <div v-for="item in props.items" :key="item.id" class="cart-row">
@@ -84,8 +122,16 @@ function placeOrder() { emit('order'); }
 
 <style scoped>
 .cart-list-content { display: flex; flex-direction: column; gap: 10px; }
-.cart-freeship { display: flex; align-items: center; gap: 7px; background: var(--commerce-success-bg); border-radius: 10px; padding: 8px 12px; font-size: 12.5px; margin-bottom: 4px; }
+.cart-freeship { display: flex; align-items: center; gap: 7px; background: var(--commerce-success-bg); border-radius: 10px; padding: 8px 12px; font-size: 12.5px; }
 .cart-freeship.reached { color: var(--commerce-success); font-weight: 650; }
+.mini-voucher-progress { display: flex; flex-direction: column; gap: 6px; padding: 9px 12px; border-radius: 10px; background: var(--commerce-neutral); border: 1px solid var(--commerce-line); }
+.mini-voucher-progress.is-unlocked { background: var(--commerce-success-bg); border-color: var(--commerce-success-line); }
+.mini-voucher-head { display: flex; align-items: flex-start; gap: 7px; font-size: 12.5px; line-height: 1.4; font-weight: 600; color: var(--commerce-ink); }
+.mini-voucher-head svg { flex-shrink: 0; margin-top: 2px; color: var(--commerce-action); }
+.mini-voucher-progress.is-unlocked .mini-voucher-head, .mini-voucher-progress.is-unlocked .mini-voucher-head svg { color: var(--commerce-success); }
+.mini-voucher-track { height: 6px; border-radius: 999px; background: var(--commerce-line); overflow: hidden; }
+.mini-voucher-fill { height: 100%; border-radius: 999px; background: var(--commerce-action); transition: width 220ms var(--ease-out); }
+.mini-voucher-progress.is-unlocked .mini-voucher-fill { background: var(--commerce-success); }
 .cart-rows { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
 .cart-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--commerce-line); }
 .cart-thumb { width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; background: var(--commerce-neutral); border-radius: 10px; flex-shrink: 0; }

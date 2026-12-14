@@ -12,7 +12,12 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <ReceiptTicket :tone="item.tone || 'neon'" clickable @click="emit('select', item.id)">
+  <ReceiptTicket
+    :tone="item.tone || 'neon'"
+    :class="{ 'kpi-card--hero': item.hero }"
+    clickable
+    @click="emit('select', item.id)"
+  >
     <div class="kpi-code mono">
       <span>{{ item.code }}</span>
       <span>{{ item.tag }}</span>
@@ -29,6 +34,13 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
+.kpi-card--hero {
+  background: linear-gradient(135deg, var(--surface-elev) 0%, rgba(74, 222, 128, 0.08) 100%);
+}
+.kpi-card--hero .kpi-val {
+  font-size: clamp(22px, 5vw, 28px);
+  color: var(--neon);
+}
 .kpi-code {
   display: flex;
   justify-content: space-between;
@@ -53,6 +65,7 @@ const emit = defineEmits<{
   margin: 6px 0 10px;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 .kpi-foot {
   display: flex;

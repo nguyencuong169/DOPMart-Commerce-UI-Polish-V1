@@ -575,6 +575,7 @@ function receiptFootStatusText(status: string): string {
             ? 'coral'
             : 'sky',
         tone: 'neon',
+        hero: true,
         hint: 'Chi tiết ›',
       }"
       @click="openReport('Doanh thu')"
