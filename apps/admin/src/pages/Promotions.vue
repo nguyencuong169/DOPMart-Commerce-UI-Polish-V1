@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { watchEffect } from "vue";
-import { ref, reactive, onMounted, computed } from "vue";
+import { ref, reactive, onMounted, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAdmin } from "../store";
 import { money } from "../domain";
@@ -15,6 +15,8 @@ import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useToast } from "../composables/useToast";
 import { provideHeaderActions } from "../composables/useHeaderActions";
+import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
+import { matchesAdminSearch } from "../utils/adminSearch";
 import type {
   ProductStatusFilter,
   ProductSortMode,
@@ -93,7 +95,7 @@ const router = useRouter();
 const catalog = useAdmin();
 const { showToast } = useToast();
 
-const searchQuery = ref<string>("");
+const searchQuery = useAdminHeaderSearch();
 const categoryFilter = ref<string>("all");
 const statusFilter = ref<string>("all");
 const promoModule = ref<"vouchers" | "combos">("vouchers");
@@ -377,30 +379,27 @@ function evaluateComboBreakdown(combo: Combo): Combo {
 }
 
 const filteredVouchers = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase();
   const typeFilter = categoryFilter.value;
   return promoList.value.filter((p) => {
     const mStatus = statusFilter.value === "all" || p.status === statusFilter.value;
     const mType = typeFilter === "all" || p.scenario === typeFilter;
-    const hay = `${p.code} ${p.name} ${p.scope} ${p.scenario} ${p.occasion} ${p.benefit}`.toLowerCase();
-    const mQ = !q || hay.includes(q);
+    const mQ = matchesAdminSearch(searchQuery.value, p.code, p.name, p.scope, p.scenario, p.occasion, p.benefit);
     return mStatus && mType && mQ;
   });
 });
 
 const filteredCombos = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase();
   return comboData.value.filter((c) => {
     const mStatus = statusFilter.value === "all" || c.status === statusFilter.value;
     const calc = evaluateComboBreakdown(c);
-    const itemsText = calc.itemsResolved?.map((l) => `${l.sku} ${l.name}`).join(" ") || "";
-    const mQ = !q || `${c.code} ${c.name} ${itemsText} ${c.dailyHours}`.toLowerCase().includes(q);
+    const mQ = matchesAdminSearch(searchQuery.value, c.code, c.name, c.dailyHours, c.status, calc.itemsResolved?.map((l) => `${l.sku} ${l.name}`));
     return mStatus && mQ;
   });
 });
 
 const pageSize = ref(5);
 const currentPage = ref(1);
+watch([searchQuery, categoryFilter, statusFilter, promoModule], () => { currentPage.value = 1; });
 
 const pagedVouchers = computed(() => {
   const list = filteredVouchers.value;
@@ -769,7 +768,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       <PosPanelHead
         title="Danh sách chương trình khuyến mãi"
         subtitle="Hỗ trợ Giảm phần trăm, Giảm cố định, Miễn phí ship • Theo mã & thời gian hiệu lực từ database"
-        :tagLabel="`HIỂN THỊ ${promoCount} MÃ`"
+        :tagLabel="`HIỂN THỊ ${filteredVouchers.length} / ${promoCount} MÃ`"
         tagTone="neon"
       />
 
@@ -999,7 +998,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       <PosPanelHead
         title="Danh sách gói combo sản phẩm"
         subtitle="Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món • Khung giờ Available &amp; Tồn kho khả dụng"
-        :tagLabel="`HIỂN THỊ ${comboCount} COMBO`"
+        :tagLabel="`HIỂN THỊ ${filteredCombos.length} / ${comboCount} COMBO`"
         tagTone="amber"
       />
 

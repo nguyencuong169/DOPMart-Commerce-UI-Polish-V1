@@ -2,7 +2,7 @@
 import { useConfirmDialog } from "../composables/useConfirmDialog";
 import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
-import { ref, computed, onMounted, unref, inject, watch, type Ref } from "vue";
+import { ref, computed, onMounted, unref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useAdmin } from "../store";
 import { money, retailPriceFromCost, grossMarginPct } from "../domain";
@@ -23,6 +23,8 @@ import { useToast } from "../composables/useToast";
 import type { AdminProduct } from "../domain";
 import { downloadProductImportTemplate } from "../utils/productImportTemplate";
 import { resolveAdminProductImageUrl } from "../utils/productImage";
+import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
+import { matchesAdminSearch } from "../utils/adminSearch";
 import type {
   ProductStatusFilter,
   ProductSortMode,
@@ -34,7 +36,7 @@ const route = useRoute();
 const catalog = useAdmin();
 const { showToast } = useToast();
 
-const searchQuery = inject<Ref<string>>("adminHeaderSearch", ref(""));
+const searchQuery = useAdminHeaderSearch();
 const categoryFilter = ref<string>("all");
 const statusFilter = ref<ProductStatusFilter | "archived">("all");
 const sortMode = ref<ProductSortMode>("urgent_first");
@@ -202,13 +204,18 @@ const kpiItems = computed<KpiMetricItem[]>(() => [
 ]);
 
 const filteredProducts = computed<AdminProduct[]>(() => {
-  const q = searchQuery.value.trim().toLowerCase();
   const list = catalog.products.filter((p) => {
     if (statusFilter.value === "archived" ? p.active : !p.active) return false;
-    const matchSearch =
-      !q ||
-      p.name.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q);
+    const matchSearch = matchesAdminSearch(
+      searchQuery.value,
+      p.id,
+      p.sku,
+      p.name,
+      p.category,
+      catalog.categories.find((category) => category.id === p.category)?.name,
+      p.brand,
+      p.origin,
+    );
     const matchCat =
       categoryFilter.value === "all" || p.category === categoryFilter.value;
 
@@ -237,6 +244,7 @@ const filteredProducts = computed<AdminProduct[]>(() => {
     return 0;
   });
 });
+watch(searchQuery, () => { currentPage.value = 1; });
 
 const totalPages = computed(() =>
   Math.max(1, Math.ceil(filteredProducts.value.length / pageSize.value)),

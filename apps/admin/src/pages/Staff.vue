@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { watchEffect, ref, onMounted } from 'vue';
+import { computed, watchEffect, ref, onMounted } from 'vue';
 import { provideHeaderActions } from '../composables/useHeaderActions';
+import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
 import { adminRequest, staff } from '../auth';
 import PosError from '../components/common/PosError.vue';
 import PosModalSheet from '../components/common/PosModalSheet.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
+import { matchesAdminSearch } from '../utils/adminSearch';
 
 const roles = [
   'SUPER_ADMIN',
@@ -21,6 +23,10 @@ type Row = {
   active: boolean;
 };
 const rows = ref<Row[]>([]);
+const searchQuery = useAdminHeaderSearch();
+const filteredRows = computed(() =>
+  rows.value.filter((row) => matchesAdminSearch(searchQuery.value, row.id, row.name, row.email, row.role, row.active ? 'đang bật hoạt động' : 'đã khóa')),
+);
 const error = ref('');
 const createError = ref('');
 const busy = ref(false);
@@ -122,7 +128,7 @@ watchEffect(() =>
           <p>Điều chỉnh vai trò hoặc trạng thái hoạt động trực tiếp trên bảng</p>
         </div>
         <div class="act-group">
-          <span class="tag-pos tag-pos--sky">{{ rows.length }} TÀI KHOẢN</span>
+          <span class="tag-pos tag-pos--sky">{{ filteredRows.length }} / {{ rows.length }} TÀI KHOẢN</span>
         </div>
       </div>
       <div class="pos-table-wrap">
@@ -136,7 +142,7 @@ watchEffect(() =>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in rows" :key="row.id">
+            <tr v-for="row in filteredRows" :key="row.id">
               <td>
                 <div class="staff-identity">
                   <strong>{{ row.name }}</strong>
@@ -170,16 +176,16 @@ watchEffect(() =>
                 </button>
               </td>
             </tr>
-            <tr v-if="!rows.length">
-              <td colspan="4" class="pos-empty-cell">Chưa có tài khoản nhân viên</td>
+            <tr v-if="!filteredRows.length">
+              <td colspan="4" class="pos-empty-cell">{{ searchQuery.trim() ? 'Không có nhân viên phù hợp.' : 'Chưa có tài khoản nhân viên' }}</td>
             </tr>
           </tbody>
         </table>
       </div>
       <div class="pos-mobile-list" aria-label="Danh sách nhân viên">
-        <div v-if="!rows.length" class="pos-mobile-empty">Chưa có tài khoản nhân viên</div>
+        <div v-if="!filteredRows.length" class="pos-mobile-empty">{{ searchQuery.trim() ? 'Không có nhân viên phù hợp.' : 'Chưa có tài khoản nhân viên' }}</div>
         <div
-          v-for="row in rows"
+          v-for="row in filteredRows"
           :key="`m-${row.id}`"
           class="pos-mobile-card"
           :class="row.active ? '' : 'pos-mobile-card--coral'"

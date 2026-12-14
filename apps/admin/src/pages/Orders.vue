@@ -16,6 +16,8 @@ import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
+import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
+import { matchesAdminSearch } from "../utils/adminSearch";
 
 type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string|null;createdAt:string};
 type Order = {
@@ -51,7 +53,7 @@ const rows = ref<Order[]>([]),
 const panelOpen = ref(false);
 const selectedOrder = ref<Order | null>(null);
 const activeStatus = ref("all");
-const searchQuery = ref("");
+const searchQuery = useAdminHeaderSearch();
 const channelFilter = ref("all");
 
 type PeriodKey = "today" | "week" | "month";
@@ -164,17 +166,23 @@ function printOrderReceipt() {
   window.print();
 }
 function filteredOrders() {
-  const q = searchQuery.value.trim().toLowerCase();
   const ch = channelFilter.value;
   return rows.value.filter((o) => {
     if(!inPeriod(o.createdAt,activePeriod.value))return false;
     const mSt = activeStatus.value === "all" || o.status === activeStatus.value;
     const mCh = ch === "all" || o.channel === ch;
-    const mQ =
-      !q ||
-      `${o.id} ${o.recipient} ${o.items.map((i) => i.productId).join(" ")} ${o.channel}`
-        .toLowerCase()
-        .includes(q);
+    const mQ = matchesAdminSearch(
+      searchQuery.value,
+      o.id,
+      o.recipient,
+      o.phone,
+      o.address,
+      o.channel,
+      o.promotionCode,
+      statusLabels[o.status]?.label,
+      o.items.map((item) => `${item.productId} ${item.productNameAtSale ?? ''}`),
+      o.combos?.map((combo) => combo.name),
+    );
     return mSt && mCh && mQ;
   });
 }

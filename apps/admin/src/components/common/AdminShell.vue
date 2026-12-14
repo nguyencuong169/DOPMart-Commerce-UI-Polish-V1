@@ -283,6 +283,7 @@ onUnmounted(() => {
               ref="searchInputRef"
               type="text"
               class="pos-search"
+              :aria-label="searchPlaceholder"
               :value="searchValue"
               :placeholder="searchPlaceholder"
               @input="$emit('update:searchValue', ($event.target as HTMLInputElement).value)"

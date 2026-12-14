@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { watchEffect, ref, onMounted, computed } from 'vue';
 import { provideHeaderActions } from '../composables/useHeaderActions';
+import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
 import { inPeriod, type PeriodKey } from '../composables/periodFilter';
 import { adminRequest } from '../auth';
 import { useAdmin } from '../store';
@@ -8,8 +9,10 @@ import PosAlertBar from '../components/common/PosAlertBar.vue';
 import PosError from '../components/common/PosError.vue';
 import PosModalSheet from '../components/common/PosModalSheet.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
+import { matchesAdminSearch } from '../utils/adminSearch';
 
 const s = useAdmin();
+const searchQuery = useAdminHeaderSearch();
 const quickPeriod = ref<PeriodKey>('month');
 
 const movements = ref<{
@@ -20,8 +23,14 @@ const movements = ref<{
   staffId: string;
   createdAt: string;
 }[]>([]);
+const filteredProducts = computed(() =>
+  s.products.filter((p) => matchesAdminSearch(searchQuery.value, p.id, p.name, p.category, p.unit)),
+);
 const filteredMovements = computed(() =>
-  movements.value.filter((m) => inPeriod(m.createdAt, quickPeriod.value)),
+  movements.value.filter((m) =>
+    inPeriod(m.createdAt, quickPeriod.value) &&
+    matchesAdminSearch(searchQuery.value, m.productId, s.products.find((p) => p.id === m.productId)?.name, m.reason, m.staffId, m.delta, new Date(m.createdAt).toLocaleString('vi-VN')),
+  ),
 );
 const historyError = ref('');
 const historyBusy = ref(false);
@@ -147,7 +156,7 @@ watchEffect(() =>
           <h2>Tồn kho hiện tại</h2>
           <p>Danh sách tồn kho theo từng sản phẩm</p>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ s.products.length }} SKU</span></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ filteredProducts.length }} / {{ s.products.length }} SKU</span></div>
       </div>
       <div class="pos-table-wrap">
         <table class="pos-table">
@@ -161,7 +170,7 @@ watchEffect(() =>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="p in s.products" :key="p.id">
+            <tr v-for="p in filteredProducts" :key="p.id">
               <td>{{ p.name }}</td>
               <td class="mono">{{ p.stock }}</td>
               <td class="mono">{{ p.reservedQuantity ?? 0 }}</td>
@@ -175,16 +184,16 @@ watchEffect(() =>
                 </span>
               </td>
             </tr>
-            <tr v-if="s.products.length === 0">
-              <td colspan="5" class="pos-empty-cell">Chưa có sản phẩm trong kho</td>
+            <tr v-if="filteredProducts.length === 0">
+              <td colspan="5" class="pos-empty-cell">{{ searchQuery.trim() ? 'Không có sản phẩm phù hợp.' : 'Chưa có sản phẩm trong kho' }}</td>
             </tr>
           </tbody>
         </table>
       </div>
       <div class="pos-mobile-list" aria-label="Tồn kho hiện tại">
-        <div v-if="s.products.length === 0" class="pos-mobile-empty">Chưa có sản phẩm trong kho</div>
+        <div v-if="filteredProducts.length === 0" class="pos-mobile-empty">{{ searchQuery.trim() ? 'Không có sản phẩm phù hợp.' : 'Chưa có sản phẩm trong kho' }}</div>
         <div
-          v-for="p in s.products"
+          v-for="p in filteredProducts"
           :key="`m-stock-${p.id}`"
           class="pos-mobile-card"
           :class="p.stock === 0 ? 'pos-mobile-card--coral' : p.stock < p.target ? 'pos-mobile-card--amber' : ''"
@@ -244,13 +253,13 @@ watchEffect(() =>
               <td>{{ m.staffId }}</td>
             </tr>
             <tr v-if="filteredMovements.length === 0">
-              <td colspan="5" class="pos-empty-cell">Chưa có giao dịch nhập xuất</td>
+              <td colspan="5" class="pos-empty-cell">{{ searchQuery.trim() ? 'Không có giao dịch phù hợp với tìm kiếm và kỳ đã chọn.' : 'Chưa có giao dịch nhập xuất' }}</td>
             </tr>
           </tbody>
         </table>
       </div>
       <div class="pos-mobile-list" aria-label="Lịch sử nhập xuất">
-        <div v-if="filteredMovements.length === 0" class="pos-mobile-empty">Chưa có giao dịch nhập xuất</div>
+        <div v-if="filteredMovements.length === 0" class="pos-mobile-empty">{{ searchQuery.trim() ? 'Không có giao dịch phù hợp với tìm kiếm và kỳ đã chọn.' : 'Chưa có giao dịch nhập xuất' }}</div>
         <div
           v-for="m in filteredMovements"
           :key="`m-mov-${m.id}`"

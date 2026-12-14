@@ -5,6 +5,8 @@ const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConf
 
 import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
+import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
+import { matchesAdminSearch } from "../utils/adminSearch";
 import { inPeriod, type PeriodKey } from '../composables/periodFilter';
 
 
@@ -14,12 +16,16 @@ import {useAdmin} from '../store';
 import {money, retailPriceFromCost, weightedAverageCost} from '../domain';
 import PosError from '../components/common/PosError.vue';
 const catalog=useAdmin();
+const searchQuery=useAdminHeaderSearch();
 const quickPeriod = ref<PeriodKey>('month');
 
 type Line={productId:string;quantity:number;unitCost:number;multiplier?:number;unitName?:string};
 type Receipt={id:string;reference:string;supplierName:string;notes:string;status:string;createdAt:string;confirmedAt?:string|null;items:Array<Line & {product?:{name:string;unit:string};multiplier?:number;unitName?:string}>};
 const rows=ref<Receipt[]>([]),busy=ref(false),saving=ref(false),error=ref(''),message=ref('');
-const filteredRows=computed(()=>rows.value.filter(r=>inPeriod(r.createdAt,quickPeriod.value)));
+const filteredRows=computed(()=>rows.value.filter(r=>
+  inPeriod(r.createdAt,quickPeriod.value) &&
+  matchesAdminSearch(searchQuery.value,r.id,r.reference,r.supplierName,r.notes,r.status,r.items.map(item=>`${item.productId} ${item.product?.name ?? ''}`),new Date(r.createdAt).toLocaleString('vi-VN')),
+));
 const reference=ref(''),supplierName=ref(''),notes=ref('');
 const lines=ref<Line[]>([{productId:'',quantity:1,unitCost:0,multiplier:1,unitName:''}]);
 const total= computed(()=>lines.value.reduce((sum,l)=>sum+(l.quantity||0)*(l.unitCost||0),0));
@@ -119,10 +125,10 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
   <div class="panel-head"><div><h2>Danh sách phiếu nhập</h2><p>100 phiếu gần nhất · lọc theo ngày tạo</p></div></div>
   <div class="pos-table-wrap"><table class="pos-table"><thead><tr><th>Mã phiếu</th><th>Nhà cung cấp</th><th>Số dòng</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>
    <tr v-for="r in filteredRows" :key="r.id"><td class="mono">{{r.reference}}</td><td>{{r.supplierName}}</td><td class="mono">{{r.items.length}}</td><td><span class="tag-pos" :class="r.status==='CONFIRMED'?'tag-pos--neon':'tag-pos--amber'">{{r.status==='CONFIRMED'?'Đã xác nhận':'Nháp'}}</span></td><td class="mono">{{new Date(r.createdAt).toLocaleString('vi-VN')}}</td><td><button v-if="r.status==='DRAFT'" class="pos-btn pos-btn--neon" :disabled="saving" @click="confirmReceipt(r)">Xác nhận nhập</button><span v-else>Đã ghi kho</span></td></tr>
-   <tr v-if="!filteredRows.length"><td colspan="6" class="pos-empty-cell">Chưa có phiếu nhập kho</td></tr>
+   <tr v-if="!filteredRows.length"><td colspan="6" class="pos-empty-cell">{{searchQuery.trim()?'Không có phiếu nhập phù hợp với tìm kiếm và kỳ đã chọn.':'Chưa có phiếu nhập kho'}}</td></tr>
   </tbody></table></div>
   <div class="pos-mobile-list" aria-label="Danh sách phiếu nhập kho">
-   <div v-if="!filteredRows.length" class="pos-mobile-empty">Chưa có phiếu nhập kho</div>
+   <div v-if="!filteredRows.length" class="pos-mobile-empty">{{searchQuery.trim()?'Không có phiếu nhập phù hợp với tìm kiếm và kỳ đã chọn.':'Chưa có phiếu nhập kho'}}</div>
    <div v-for="r in filteredRows" :key="`m-${r.id}`" class="pos-mobile-card" :class="r.status==='CONFIRMED' ? '' : 'pos-mobile-card--amber'">
     <div class="pos-mobile-card-head">
      <div>

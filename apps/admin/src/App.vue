@@ -17,6 +17,23 @@ function updateGlobalSearch(value: string) { globalSearch.value = value; }
 
 const isLogin = computed(() => route.path === '/login');
 
+const searchPlaceholder = computed(() => {
+  const placeholders: Record<string, string> = {
+    '/': 'Tìm đơn hàng gần đây hoặc SKU cần nhập…',
+    '/products': 'Tìm tên, mã SKU, thương hiệu, danh mục…',
+    '/combos': 'Tìm mã, tên Combo, SKU hoặc sản phẩm trong Combo…',
+    '/orders': 'Tìm mã đơn, khách hàng, sản phẩm, kênh…',
+    '/customers': 'Tìm mã khách, tên, email, số điện thoại…',
+    '/categories': 'Tìm mã, tên hoặc ảnh danh mục…',
+    '/inventory': 'Tìm SKU, sản phẩm, lý do hoặc nhân viên…',
+    '/receipts': 'Tìm mã phiếu, nhà cung cấp hoặc sản phẩm…',
+    '/promotions': 'Tìm mã, chương trình, phạm vi hoặc sản phẩm…',
+    '/reports': 'Tìm danh mục trong báo cáo tồn kho…',
+    '/staff': 'Tìm tên, email hoặc vai trò nhân viên…',
+  };
+  return placeholders[route.path] ?? 'Tìm trên màn hình hiện tại…';
+});
+
 const pageSubtitle = computed(() => {
   const subtitles: Record<string, string> = {
     '/orders': 'Duyệt đơn giao nhanh & in biên lai tại POS_01 (80MM)',
@@ -72,7 +89,7 @@ const todayLabel = computed(() =>
     :nav-items="navItems"
     :search-value="globalSearch"
     @update:search-value="updateGlobalSearch"
-    :search-placeholder="route.path === '/combos' ? 'Tìm mã hoặc tên Combo…' : 'Tìm mã #DM, khách hàng, sản phẩm & tồn kho…'"
+    :search-placeholder="searchPlaceholder"
     terminal-code="POS_01 // 80MM"
     cashier-name="Cường"
     cashier-role="ADMIN_01"

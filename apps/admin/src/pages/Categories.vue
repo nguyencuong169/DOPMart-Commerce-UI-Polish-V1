@@ -5,13 +5,19 @@ const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConf
 
 import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
+import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import { useAdmin } from '../store';
 import { adminRequest } from '../auth';
 import { resolveAdminCategoryImageUrl } from '../utils/productImage';
+import { matchesAdminSearch } from '../utils/adminSearch';
 import PosError from '../components/common/PosError.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 
 const s = useAdmin();
+const searchQuery = useAdminHeaderSearch();
+const filteredCategories = computed(() =>
+  s.categories.filter((c) => matchesAdminSearch(searchQuery.value, c.id, c.name, c.icon)),
+);
 const id = ref('');
 const name = ref('');
 const icon = ref('');
@@ -237,7 +243,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
           <h2>Danh sách danh mục</h2>
           <p>Danh mục đang được sử dụng trong catalog sản phẩm</p>
         </div>
-        <div class="act-group"><span class="tag-pos tag-pos--sky">{{ s.categories.length }} MỤC</span></div>
+        <div class="act-group"><span class="tag-pos tag-pos--sky">{{ filteredCategories.length }} / {{ s.categories.length }} MỤC</span></div>
       </div>
       <div class="pos-table-wrap">
         <table class="pos-table">
@@ -251,7 +257,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
             </tr>
           </thead>
           <tbody>
-            <tr v-for="c in s.categories" :key="c.id">
+            <tr v-for="c in filteredCategories" :key="c.id">
               <td class="mono">{{ c.id }}</td>
               <td>
                 <div class="cat-cell">
@@ -271,15 +277,15 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
                 </div>
               </td>
             </tr>
-            <tr v-if="s.categories.length === 0">
-              <td colspan="5" class="pos-empty-cell">Chưa có danh mục nào</td>
+            <tr v-if="filteredCategories.length === 0">
+              <td colspan="5" class="pos-empty-cell">{{ searchQuery.trim() ? 'Không có danh mục phù hợp.' : 'Chưa có danh mục nào' }}</td>
             </tr>
           </tbody>
         </table>
       </div>
       <div class="pos-mobile-list" aria-label="Danh sách danh mục">
-        <div v-if="s.categories.length === 0" class="pos-mobile-empty">Chưa có danh mục nào</div>
-        <div v-for="c in s.categories" :key="`m-${c.id}`" class="pos-mobile-card">
+        <div v-if="filteredCategories.length === 0" class="pos-mobile-empty">{{ searchQuery.trim() ? 'Không có danh mục phù hợp.' : 'Chưa có danh mục nào' }}</div>
+        <div v-for="c in filteredCategories" :key="`m-${c.id}`" class="pos-mobile-card">
           <div class="pos-mobile-card-head">
             <div class="cat-cell">
               <span class="cat-thumb">

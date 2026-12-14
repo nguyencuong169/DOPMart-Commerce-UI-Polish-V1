@@ -4,8 +4,9 @@ import {useConfirmDialog} from '../composables/useConfirmDialog';
 const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
 
 import { inPeriod, type PeriodKey } from '../composables/periodFilter';
-import { ref, computed, onMounted, onUnmounted, inject, watch, type Ref } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { provideHeaderActions } from '../composables/useHeaderActions';
+import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
 import { useRoute } from 'vue-router';
 import { useAdmin } from '../store';
 import { money } from '../domain';
@@ -21,6 +22,7 @@ import PosStatusTag from '../components/common/PosStatusTag.vue';
 import ReceiptTicket from '../components/common/ReceiptTicket.vue';
 import type { Combo } from '../store';
 import { resolveAdminProductImageUrl } from '../utils/productImage';
+import { matchesAdminSearch } from '../utils/adminSearch';
 
 const s = useAdmin();
 const route=useRoute();
@@ -43,7 +45,7 @@ function comboFilterKey(c: Combo): Exclude<ComboFilter,'all'> {
  if(c.status==='active' && c.availableSets>0) return 'active';
  return 'unavailable';
 }
-const headerSearch = inject<Ref<string>>('adminHeaderSearch', ref(''));
+const headerSearch = useAdminHeaderSearch();
 const { setActions: setHeaderActions, clearActions: clearHeaderActions } = provideHeaderActions();
 const quickPeriod = ref<PeriodKey>('month');
 
@@ -95,11 +97,7 @@ async function saveComboForm(){
 const scopedCombos = computed(() => {
   return combos.value.filter((c) => {
     if (!inPeriod(c.createdAt,quickPeriod.value)) return false;
-    const query = headerSearch.value.trim().toLowerCase();
-    if (query) {
-      const q = query;
-      if (!c.code?.toLowerCase().includes(q) && !c.name?.toLowerCase().includes(q)) return false;
-    }
+    if (!matchesAdminSearch(headerSearch.value, c.code, c.name, c.status, comboStatusLabel(c), c.desc, c.itemsResolved?.map((item) => `${item.sku} ${item.name}`), c.items.map((item) => item.productId))) return false;
     return true;
   });
 });

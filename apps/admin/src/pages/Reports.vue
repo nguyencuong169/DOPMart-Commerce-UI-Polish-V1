@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
+import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import { computed, onMounted, ref } from 'vue';
 import { adminRequest } from '../auth';
 import { useAdmin } from '../store';
@@ -8,6 +9,7 @@ import { money } from '../domain';
 import type { PeriodKey } from '../composables/periodFilter';
 import PosError from '../components/common/PosError.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
+import { matchesAdminSearch } from '../utils/adminSearch';
 
 type DashboardStats = {
   orders: number;
@@ -24,6 +26,7 @@ type DashboardStats = {
 };
 
 const s = useAdmin();
+const searchQuery = useAdminHeaderSearch();
 const loading = ref(true);
 const error = ref('');
 const quickPeriod = ref<PeriodKey>('month');
@@ -74,9 +77,10 @@ const rows = computed(() =>
     };
   }),
 );
-const totalUnknownCost = computed(() => rows.value.reduce((n, r) => n + r.unknownCostCount, 0));
-const totalCostValue = computed(() => rows.value.reduce((n, r) => n + r.value, 0));
-const totalRetailValue = computed(() => rows.value.reduce((n, r) => n + r.retailValue, 0));
+const filteredRows = computed(() => rows.value.filter((row) => matchesAdminSearch(searchQuery.value, row.name)));
+const totalUnknownCost = computed(() => filteredRows.value.reduce((n, r) => n + r.unknownCostCount, 0));
+const totalCostValue = computed(() => filteredRows.value.reduce((n, r) => n + r.value, 0));
+const totalRetailValue = computed(() => filteredRows.value.reduce((n, r) => n + r.retailValue, 0));
 const netProfitMarginPct = computed(() => {
   const st = dashboardStats.value;
   if (!st?.completedOrderCostComplete || st.completedOrderNetProfit === null || st.completedOrderNetMerchandiseRevenue <= 0) return null;
@@ -85,7 +89,7 @@ const netProfitMarginPct = computed(() => {
 function download() {
   const csv =
     'Danh mục,Số sản phẩm,Giá trị tồn theo giá vốn,Giá trị tồn theo giá bán,Lãi gộp tiềm năng,SKU thiếu giá vốn\n' +
-    rows.value
+    filteredRows.value
       .map((r) => [JSON.stringify(r.name), r.count, r.unknownCostCount ? '' : r.value, r.retailValue, r.potentialProfit ?? '', r.unknownCostCount].join(','))
       .join('\n');
   const url = URL.createObjectURL(
@@ -150,7 +154,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
           <h2>Giá trị tồn kho theo danh mục</h2>
           <p>Chỉ tính sản phẩm đang kinh doanh · đối chiếu giá vốn bình quân và giá bán niêm yết (115%). Danh mục còn SKU thiếu giá vốn sẽ không hiển thị tổng giá vốn/lãi tiềm năng.</p>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ rows.length }} DANH MỤC</span></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ filteredRows.length }} / {{ rows.length }} DANH MỤC</span></div>
       </div>
       <div class="pos-table-wrap">
         <table class="pos-table">
@@ -165,7 +169,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
             </tr>
           </thead>
           <tbody v-if="!loading && !error">
-            <tr v-for="r in rows" :key="r.name">
+            <tr v-for="r in filteredRows" :key="r.name">
               <td>{{ r.name }}</td>
               <td>{{ r.count }}</td>
               <td class="mono">{{ r.unknownCostCount ? 'Chưa đủ dữ liệu' : money(r.value) }}</td>
@@ -173,24 +177,24 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
               <td class="mono">{{ r.potentialProfit === null ? 'Chưa đủ dữ liệu' : money(r.potentialProfit) }}</td>
               <td>{{ r.unknownCostCount }}</td>
             </tr>
-            <tr v-if="rows.length > 0" style="font-weight: 800">
+            <tr v-if="filteredRows.length > 0" style="font-weight: 800">
               <td>Tổng cộng</td>
-              <td>{{ rows.reduce((n, r) => n + r.count, 0) }}</td>
+              <td>{{ filteredRows.reduce((n, r) => n + r.count, 0) }}</td>
               <td class="mono">{{ totalUnknownCost ? 'Chưa đủ dữ liệu' : money(totalCostValue) }}</td>
               <td class="mono">{{ money(totalRetailValue) }}</td>
               <td class="mono">{{ totalUnknownCost ? 'Chưa đủ dữ liệu' : money(totalRetailValue - totalCostValue) }}</td>
               <td>{{ totalUnknownCost }}</td>
             </tr>
-            <tr v-if="rows.length === 0">
-              <td colspan="6" class="pos-empty-cell">Chưa có dữ liệu báo cáo</td>
+            <tr v-if="filteredRows.length === 0">
+              <td colspan="6" class="pos-empty-cell">{{ searchQuery.trim() ? 'Không có danh mục phù hợp.' : 'Chưa có dữ liệu báo cáo' }}</td>
             </tr>
           </tbody>
         </table>
       </div>
       <div v-if="!loading && !error" class="pos-mobile-list" aria-label="Giá trị tồn kho theo danh mục">
-        <div v-if="rows.length === 0" class="pos-mobile-empty">Chưa có dữ liệu báo cáo</div>
+        <div v-if="filteredRows.length === 0" class="pos-mobile-empty">{{ searchQuery.trim() ? 'Không có danh mục phù hợp.' : 'Chưa có dữ liệu báo cáo' }}</div>
         <div
-          v-for="r in rows"
+          v-for="r in filteredRows"
           :key="`m-${r.name}`"
           class="pos-mobile-card"
           :class="r.unknownCostCount ? 'pos-mobile-card--amber' : ''"

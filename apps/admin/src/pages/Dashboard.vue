@@ -17,8 +17,10 @@ import PosStatusTag from "../components/common/PosStatusTag.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosStockInModal from "../components/common/PosStockInModal.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
+import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import type { ProductSkuItem } from "../types/admin";
 import { resolveAdminProductImageUrl } from "../utils/productImage";
+import { matchesAdminSearch } from "../utils/adminSearch";
 function normalizeOrderProductName(value: string): string {
   return value
     .trim()
@@ -59,6 +61,7 @@ function getOrderProductItems(value: string): Array<{ name: string; images: stri
 }
 
 const catalog = useAdmin();
+const searchQuery = useAdminHeaderSearch();
 const router = useRouter();
 const { showToast } = useToast();
 
@@ -466,6 +469,7 @@ const allRealOrders = computed(() =>
         statusLabel: statusLabelMap.value[status],
       };
     })
+    .filter((o) => matchesAdminSearch(searchQuery.value, o.id, o.customer, o.products, o.statusLabel))
 );
 
 function productName(productId: string): string {
@@ -480,7 +484,7 @@ function mappedOrderStatus(o: RealOrder): OrderStatus {
 const lowStockProducts = computed(() =>
   catalogLoaded.value
     ? catalog.products
-        .filter((p) => p.active && p.stock < p.target)
+        .filter((p) => p.active && p.stock < p.target && matchesAdminSearch(searchQuery.value, p.id, p.name, p.category))
         .sort((a, b) => a.stock - b.stock)
     : []
 );
@@ -800,7 +804,7 @@ function receiptFootStatusText(status: string): string {
           </thead>
           <tbody id="ordersBody">
             <tr v-if="!allRealOrders.length">
-              <td colspan="6" class="recent-empty">Chưa có đơn hàng.</td>
+              <td colspan="6" class="recent-empty">{{ searchQuery.trim() ? 'Không có đơn gần đây phù hợp.' : 'Chưa có đơn hàng.' }}</td>
             </tr>
             <tr
               v-for="o in allRealOrders"
@@ -864,7 +868,7 @@ function receiptFootStatusText(status: string): string {
         </table>
       </div>
       <div class="mobile-orders-list" aria-label="Đơn hàng gần đây">
-        <div v-if="!allRealOrders.length" class="recent-empty">Chưa có đơn hàng.</div>
+        <div v-if="!allRealOrders.length" class="recent-empty">{{ searchQuery.trim() ? 'Không có đơn gần đây phù hợp.' : 'Chưa có đơn hàng.' }}</div>
         <div
           v-for="o in allRealOrders"
           :key="`m-${o.id}`"
@@ -911,7 +915,7 @@ function receiptFootStatusText(status: string): string {
         </div>
       </div>
       <div class="recent-orders-footer">
-        <span>{{ allRealOrders.length }} đơn gần nhất</span
+        <span>{{ allRealOrders.length }} / {{ Math.min(realOrders.length, RECENT_ORDER_LIMIT) }} đơn gần nhất</span
         ><button type="button" class="act-btn" @click="router.push('/orders')">
           Xem tất cả đơn hàng ›
         </button>
@@ -967,7 +971,7 @@ function receiptFootStatusText(status: string): string {
       </div>
       <div v-else class="empty-stock">
         <p style="color: var(--text-dim); font-size: var(--fs-xs)">
-          Không có sản phẩm nào cần nhập kho.
+          {{ searchQuery.trim() ? 'Không có sản phẩm cần nhập kho phù hợp.' : 'Không có sản phẩm nào cần nhập kho.' }}
         </p>
       </div>
     </div>

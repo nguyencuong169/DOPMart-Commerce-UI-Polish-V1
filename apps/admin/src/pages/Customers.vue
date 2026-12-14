@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { watchEffect } from "vue";
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { adminRequest } from "../auth";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
@@ -8,6 +8,8 @@ import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import PosRightPanel from "../components/common/PosRightPanel.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
+import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
+import { matchesAdminSearch } from "../utils/adminSearch";
 
 type Customer = {
   id: string;
@@ -18,7 +20,7 @@ type Customer = {
 };
 
 const rows = ref<Customer[]>([]);
-const q = ref("");
+const searchQuery = useAdminHeaderSearch();
 const error = ref("");
 const busy = ref(false);
 const activeTier = ref<"all" | "vip" | "reg" | "new">("all");
@@ -26,7 +28,6 @@ const panelOpen = ref(false);
 const panelMode = ref<"create" | "edit" | "receipt">("create");
 const selected = ref<Customer | null>(null);
 const newForm = ref({ name: "", phone: "", channel: "POS Quầy" as const });
-const searchInput = ref<HTMLInputElement | null>(null);
 
 function tierOf(orders: number): "vip" | "reg" | "new" {
   if (orders >= 10) return "vip";
@@ -47,11 +48,8 @@ function tierTone(t: string) {
 }
 
 const filtered = computed(() => {
-  const t = q.value.trim().toLowerCase();
   return rows.value.filter((x) => {
-    const mQ =
-      !t ||
-      `${x.id} ${x.name} ${x.email} ${x.phone || ""}`.toLowerCase().includes(t);
+    const mQ = matchesAdminSearch(searchQuery.value, x.id, x.name, x.email, x.phone, tierLabel(tierOf(x._count.orders)));
     const mTier =
       activeTier.value === "all" ||
       tierOf(x._count.orders) === activeTier.value;
@@ -196,20 +194,8 @@ watchEffect(()=>shellActions.setActions([
   },
 ]));
 
-function handleKeydown(e: KeyboardEvent) {
-  if (e.key === "/") {
-    e.preventDefault();
-    searchInput.value?.focus();
-  }
-}
-
 onMounted(() => {
   load();
-  window.addEventListener("keydown", handleKeydown);
-});
-
-onUnmounted(() => {
-  window.removeEventListener("keydown", handleKeydown);
 });
 </script>
 
@@ -346,11 +332,10 @@ onUnmounted(() => {
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
           <input
-            ref="searchInput"
-            v-model="q"
+            v-model="searchQuery"
             type="text"
             class="pos-search"
-            placeholder="Tìm mã #KH, tên, email, SĐT…"
+            placeholder="Tìm mã khách, tên, email, SĐT…"
             aria-label="Tìm khách hàng"
           />
           <span class="pos-kbd mono">/</span>
