@@ -77,6 +77,6 @@ npm ci --prefix prototypes/storefront-v43
 npm run dev:v43
 ```
 
-Sau khi thiết lập API và cơ sở dữ liệu, có thể chạy cả bốn dịch vụ bằng `npm run dev:all:v43`. Prototype dùng dữ liệu mẫu. Vite đã cấu hình chuyển tiếp `/api`, `/uploads/products` và `/uploads/categories` sang API cổng `3000` để dùng khi chuyển từng chức năng sang API thật.
+Sau khi thiết lập API và cơ sở dữ liệu, có thể chạy cả bốn dịch vụ bằng `npm run dev:all:v43`. Trang chủ v43 mặc định đọc danh mục từ API/database. Vite chuyển tiếp `/api`, `/uploads/products` và `/uploads/categories` sang API cổng `3000`. Dùng `http://localhost:5175/?demo=1` nếu cần thử bằng dữ liệu mẫu; các luồng tạo đơn của v43 vẫn là mô phỏng.
 
 Không chạy QA seed trên database phát triển hoặc production.

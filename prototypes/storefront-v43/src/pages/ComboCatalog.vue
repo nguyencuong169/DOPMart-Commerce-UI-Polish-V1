@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import ProductCard from '../components/ProductCard.vue'
-import { type ItemId } from '../domain/catalog'
+import { catalogState, type ItemId } from '../domain/catalog'
 
 const props = defineProps<{ items: ItemId[]; add: (id: ItemId, count: number) => void }>()
 const scroll = ref<HTMLElement>()
@@ -54,6 +54,7 @@ onBeforeUnmount(() => observer?.disconnect())
   <div ref="scroll" id="combo-scroll" class="combo-scroll" role="region"
    :aria-label="items.length + ' combo'" :tabindex="stops.length > 1 ? 0 : -1" @scroll.passive="progress">
    <div ref="grid" class="shop-grid combo-grid mirror breathe">
+    <p v-if="!items.length&&catalogState!=='demo'" class="catalog-status" role="status">{{ catalogState==='error'?'Chưa tải được dữ liệu sản phẩm.':'Chưa có combo trong mục này.' }} <button v-if="catalogState==='error'" type="button" class="btn light" data-act="reload-live-catalog">Thử lại</button></p>
     <ProductCard v-for="id in props.items" :key="id" :item="id" :shelf="false" :add="add" />
    </div>
   </div>

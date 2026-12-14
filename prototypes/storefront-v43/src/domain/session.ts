@@ -1,4 +1,4 @@
-import { knownItem } from './catalog.ts'
+import { knownItem, catalogState } from './catalog.ts'
 import type { CartItems, Member } from './cart.ts'
 
 export interface Group {
@@ -56,7 +56,7 @@ export interface Session {
  voucher: string
 }
 
-const key = 'dopmart.preview.1'
+const key = () => catalogState==='demo'?'dopmart.preview.1':'dopmart.v43.api.1'
 const record = (value: unknown): value is Record<string, unknown> =>
  typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -110,14 +110,14 @@ export function decodeSession(value: unknown): Session {
 
 export function readSession(isolated: boolean): Session {
  if (!isolated) {
-  try { return decodeSession(JSON.parse(window.localStorage.getItem(key) ?? 'null')) } catch { /* Storage is optional. */ }
+  try { return decodeSession(JSON.parse(window.localStorage.getItem(key()) ?? 'null')) } catch { /* Storage is optional. */ }
  }
  return decodeSession(null)
 }
 
 export function writeSession(session: Session): boolean {
  try {
-  window.localStorage.setItem(key, JSON.stringify(session))
+  window.localStorage.setItem(key(), JSON.stringify(session))
   return true
  } catch {
   return false

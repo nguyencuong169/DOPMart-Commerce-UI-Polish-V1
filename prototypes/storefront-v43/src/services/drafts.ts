@@ -1,6 +1,7 @@
 // Per-tab drafts are intentionally separate from order history and the shared-link payload.
 export type Draft = Record<string, string>
-const key = 'dop-mart:checkout-drafts'
+import { catalogState } from '../domain/catalog.ts'
+const key = () => catalogState==='demo'?'dop-mart:checkout-drafts':'dop-mart:checkout-api-drafts'
 export function readDrafts(data: string | null): Map<string, Draft> {
  const result = new Map<string, Draft>()
  try {
@@ -16,12 +17,12 @@ export function readDrafts(data: string | null): Map<string, Draft> {
  return result
 }
 export function loadDrafts(isolated: boolean) {
- try { if (!isolated) return readDrafts(sessionStorage.getItem(key)) } catch { /* private window */ }
+ try { if (!isolated) return readDrafts(sessionStorage.getItem(key())) } catch { /* private window */ }
  return new Map<string, Draft>()
 }
 export function storeDrafts(values: Map<string, Draft>) {
  try {
-  if (values.size) sessionStorage.setItem(key, JSON.stringify([...values]))
-  else sessionStorage.removeItem(key)
+  if (values.size) sessionStorage.setItem(key(), JSON.stringify([...values]))
+  else sessionStorage.removeItem(key())
  } catch { /* In-memory edits remain usable without session storage. */ }
 }

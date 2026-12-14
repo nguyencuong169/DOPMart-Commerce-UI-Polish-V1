@@ -1,4 +1,4 @@
-import { categories, categoryOptions } from './catalog.ts'
+import { categories, categoryOptions, catalogState, liveCategories, productCategoryName } from './catalog.ts'
 
 // "Mới về" is a merchandising filter. Keep product category IDs unchanged.
 export const newFilter = categories.length
@@ -8,5 +8,6 @@ export const shelfOptions = [
  { value: newFilter, label: 'Mới về', icon: 'spark' },
  ...categoryOptions.slice(1),
 ]
+export const currentShelfOptions = () => catalogState==='demo'?shelfOptions:[...shelfOptions.slice(0,2),...liveCategories]
 export const shelfLabel = (value: number) =>
- value === newFilter ? 'Sản phẩm mới' : value ? categories[value] : 'Sản phẩm'
+ value === newFilter ? 'Sản phẩm mới' : value ? productCategoryName(value) : 'Sản phẩm'

@@ -8,7 +8,7 @@ import TeamSession from '../components/TeamSession.vue'
 import { createPanelHistory } from './panelHistory'
 import { Fragment, h, nextTick, reactive, render } from 'vue'
 import { useProductTour } from '../composables/useProductTour'
-import { newFilter, shelfOptions, shelfLabel } from '../domain/shelf'
+import { newFilter, currentShelfOptions, shelfLabel } from '../domain/shelf'
 import ComboBreakdown from '../components/ComboBreakdown.vue'
 import ComboCatalog from '../pages/ComboCatalog.vue'
 import { hashFor, resolvePage, syncPage } from './router'
@@ -33,7 +33,7 @@ import { TabsContent } from 'reka-ui'
 import { action as uiAction, iconAction, glyph, submitAction, smallAction, stack, emptyState, message as uiMessage, line as uiLine, pair, validated } from './drawerViews'
 import { adTypes, adFields, reportReasons, memberField, teamNameField, voucherField } from '../forms/validation'
 import { catalog, stores, samples, themes, volumes, labels, variantId, ids,
- combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem } from '../domain/catalog'
+ combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, homeHeroItem, browseCombos, liveNew, itemCount, liveStockProblem, stockUnits } from '../domain/catalog'
 import { packStyle } from '../domain/artwork'
 import { money, reduction } from '../domain/format'
 import { allocations, total } from '../domain/cart'
@@ -56,6 +56,10 @@ const compactShelf=matchMedia('(max-width:800px),(max-aspect-ratio:11/10),(max-w
 const mobile=matchMedia('(max-width:740px),(max-aspect-ratio:11/10)')
 const reduce=matchMedia('(prefers-reduced-motion:reduce)')
 function art(idx){
+ const p=catalog[idx]
+ if(p?.sourceId)return p.image
+  ?`<img class="pack api-pack" src="${html(p.image)}" alt="" draggable="false" decoding="async">`
+  :`<i class="pack api-pack api-pack-empty" aria-hidden="true">${svg('bag')}</i>`
  const {atlas,style}=packStyle(idx)
  return `<i class="pack ${atlas}" aria-hidden="true" style="--art-ratio:${style['--art-ratio']};aspect-ratio:${style.aspectRatio};background-size:${style.backgroundSize};background-position:${style.backgroundPosition}"></i>`
 }
@@ -169,8 +173,11 @@ function pagination(i,what){
  return `<div class="pages">${['Nước ngọt','Đồ ăn vặt'].map((label,n)=>`<button data-act="${what}" data-id="${n}" title="${label}" aria-label="${label}" aria-pressed="${i===n}">${svg('vertical')}</button>`).join('')}</div>`
 }
 function home(i){
+ const hero=homeHeroItem(i)
+ const product=hero===undefined?undefined:catalog[hero]
+ const cover=product?`<button class="showcase" data-act="detail" data-id="${hero}" aria-label="Xem ${html(product.name)}">${art(hero)}</button>`:''
  return `<div class="home-fold"><div class="hero ${i?'salty':''}">
-   <button class="showcase" data-act="detail" data-id="${i?0:8}" aria-label="Xem ${i?'snack khoai tây':'DOP Classic'}">${art(i?0:8)}</button>
+   ${cover}
    <div class="copy">
     <h1>${i?'Giòn tan<br>giờ nghỉ':'Giờ nghỉ,<br>chọn món gì?'}</h1>
     <p>${i?'Bánh ngọt, hạt rang và snack cho cả phòng.':'Chọn món cho mình hoặc đặt chung với cả phòng.'}</p>
@@ -269,7 +276,7 @@ function mountShelf(screen){
  return {size,destroy(){events.abort();observer?.disconnect()}}
 }
 function filterShop(category){
- if(route.view!=='shelf'||stage.lastElementChild?.inert||!shelfOptions.some(o=>o.value===category))return
+ if(route.view!=='shelf'||stage.lastElementChild?.inert||!currentShelfOptions().some(o=>o.value===category))return
  if(category===route.i){window.scrollTo(0,0);return}
  route.i=category
  syncPage(route.view,category,1)
@@ -301,12 +308,20 @@ function detailSequence(id,origin){
 }
 
 function itemStatus(p,best){
- return [newProducts.includes(p.id)&&'Mới',best.includes(p.id)&&'Gợi ý'].filter(Boolean)
+ return [(newProducts.includes(p.id)||liveNew.includes(p.id))&&'Mới',best.includes(p.id)&&'Gợi ý'].filter(Boolean)
 }
 function mountProductGrid(grid, products, shelf) {
  if (!grid) return
  const tour=grid.classList.contains('tour-row')
  const onAdd=(id,count)=>playing?stopReel():add(id,count)
+ if(!products.length&&catalogState!=='demo'){
+  const failure=catalogState==='error'
+  render(h('div',{class:'catalog-status',role:'status'},[
+   failure?'Chưa tải được dữ liệu sản phẩm.':'Chưa có sản phẩm trong mục này.',
+   failure?h('button',{type:'button',class:'btn light','data-act':'reload-live-catalog'},'Thử lại'):null,
+  ]),grid)
+  return
+ }
  render(h(Fragment,products.map(id=>h(ProductCard,{key:id,item:id,shelf,tour,add:onAdd}))),grid)
 }
 function displayGrid(){
@@ -316,7 +331,7 @@ function displayGrid(){
 function mountShelfFilters(screen,category){
 
  render(h(ChoiceGroup,{class:'shop-filters',value:category,label:'Loại sản phẩm',controls:'shop-grid',
-  options:shelfOptions.map(option=>({...option,text:compactShelf.matches?({2:'Bánh',4:'Hạt & khô'}[option.value]??option.label):option.label})),
+  options:currentShelfOptions().map(option=>({...option,text:compactShelf.matches?({2:'Bánh',4:'Hạt & khô'}[option.value]??option.label):option.label})),
   vertical:verticalShelf.matches,showLabels:true,onChange:filterShop}),$('.shelf-filter-outlet',screen))
 }
 function shopNav(section){
@@ -372,7 +387,7 @@ function facts(p){
   h('p',{class:'note'},['Số liệu minh họa cho một phần '+p.amount+'.',h('br'),'Tỷ lệ dựa trên khẩu phần 2.000 kcal mỗi ngày.']),
  ])
 }
-const currentId=()=>route.view==='combo'||route.i<8?route.i:variantId(route.i,serve)
+const currentId=()=>route.view==='combo'||!isDemoSize(route.i)?route.i:variantId(route.i,serve)
 function mountDetail(screen){
  const id=currentId()
  let limit=99-(basket()[id]||0)
@@ -380,7 +395,7 @@ function mountDetail(screen){
  render(h(ProductDetailTemplate,{limit:Math.max(1,limit),item:route.i,size:serve,fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
 }
 function chooseSize(i,write=true){
- if(!volumes[i]||route.view!=='detail'||route.i<8)return
+ if(!volumes[i]||route.view!=='detail'||!isDemoSize(route.i))return
  serve=i
  const id=currentId(),product=catalog[id],active=stage.lastElementChild
  mountDetail(active)
@@ -493,7 +508,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1){
  const side=from===view&&(view==='detail'||view==='combo')&&!!before
  const first=mode==='initial'||mode==='replay'
  if(!first&&before&&view===route.view&&i===route.i&&!before.inert&&scroll!=='legacy'&&!(searchReturn&&mode==='push'&&side)){
-  if(view==='detail'&&i>=8&&mode==='history')chooseSize(size,false)
+  if(view==='detail'&&isDemoSize(i)&&mode==='history')chooseSize(size,false)
   if(view==='detail'&&searchReturn)detailIds=detailSequence(i,shopOrigin)
   const list=$('.combo-scroll',before)
   if(list)list.scrollTop=scroll
@@ -532,7 +547,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1){
  shelfEvents=null
  activeTour?.destroy()
  activeTour=null
- route={view,i};serve=view==='detail'&&i>=8?size:1
+ route={view,i};serve=view==='detail'&&isDemoSize(i)?size:1
  syncPage(view,i,serve)
  if(view==='group'){
   creatingProject=false
@@ -558,7 +573,8 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1){
  const isContent=isContentView(view)
  const body=isProduct?'<div class="detail-outlet"></div>':isContent?'<div class="content-outlet"></div>':({home,shelf,shop:shopPage,group:groupPage}[view])(i)
  screen.innerHTML='<div class="surface"></div>'+body
- if(view==='home')render(h(OfficeLinks),$('.office-links',screen))
+ if(view==='home')render(h(OfficeLinks,{groupArt:catalogState==='demo'?undefined:collectionIds(0).filter(id=>catalog[id].image).slice(0,3),
+  storeArt:catalogState==='demo'?undefined:collectionIds(0).filter(id=>catalog[id].image).slice(3,5)}),$('.office-links',screen))
  if(isProduct)mountDetail(screen)
  if(view==='group')mountGroupForm(screen)
  if(view==='shelf')mountShelfFilters(screen,i)
@@ -664,8 +680,9 @@ function playReel(){
  go('home',0,'replay')
  at(2170,()=>go('shelf',0,'auto'))
  at(3810,()=>$('.item:nth-child(2)')?.classList.add('spotlight'))
- at(5120,()=>go('detail',9,'auto'))
- at(7310,()=>go('detail',8,'auto'))
+ const products=catalogState==='demo'?[9,8]:collectionIds(0).slice(0,2)
+ if(products[0]!==undefined)at(5120,()=>go('detail',products[0],'auto'))
+ if(products[1]!==undefined)at(7310,()=>go('detail',products[1],'auto'))
  at(8570,()=>{
   if(route.view!=='detail')return
   leave('detail','home')
@@ -713,8 +730,8 @@ function openHash(initial=false){
 function step(d){
  if(route.view==='shop'||route.view==='group'||isContentView(route.view))return
  if(route.view==='shelf'){
-  const index=shelfOptions.findIndex(option=>option.value===route.i)
-  const next=shelfOptions[index+d]
+  const index=currentShelfOptions().findIndex(option=>option.value===route.i)
+  const next=currentShelfOptions()[index+d]
   if(next)filterShop(next.value)
   return
  }
@@ -798,7 +815,7 @@ function showComboInfo(){
  panel(combo.name,stack([h(ComboBreakdown,{combo}),favoriteLink()]))
 }
 let searchReturn=null,returnEntry=null
-const comboKeys=()=>searchReturn?.results?.includes(route.i)?searchReturn.results:combos.map(c=>c.key)
+const comboKeys=()=>searchReturn?.results?.includes(route.i)?searchReturn.results:(catalogState==='demo'||!comboByKey[route.i]?.sourceId?combos:browseCombos()).map(c=>c.key)
 function restoreSearch(origin){
  searchReturn=null
  if(!origin)return
@@ -829,13 +846,13 @@ function backFromDetail(){
 
 function showInfoProduct(){
  const id=currentId(),p=catalog[id]
- panel(p.name,stack([h(ItemPhoto,{item:id,class:'detail-media'}),itemAttributes(p),h('p',p.desc),facts(p),favoriteLink(),
+ panel(p.name,stack([h(ItemPhoto,{item:id,class:'detail-media'}),itemAttributes(p),h('p',p.desc),p.facts.length?facts(p):null,favoriteLink(),
   smallAction('share','Chia sẻ sản phẩm','case-entry',{},'share')]),
   h('div',{class:'price-action'},[h('div',[h('strong',{'aria-live':'polite'},money(p.price)),
    groupMode()?h('small','Đang chọn cho '+me().name):null]),iconAction('buy','Thêm vào giỏ','add-cart',{class:'solid'})]))
 }
 async function share(){
- const url=shareBase()+(route.view==='detail'&&route.i>=8?variantHash(route.i,serve):location.hash)
+ const url=shareBase()+(route.view==='detail'&&isDemoSize(route.i)?variantHash(route.i,serve):location.hash)
  if(navigator.share&&/^https?:/.test(location.protocol)){
   try{await navigator.share({title:document.title,url});return}catch(e){if(e.name==='AbortError')return}
  }
@@ -895,7 +912,7 @@ function add(i,n=1){
   nextTick(syncSearchResults);return
  }
  const name=groupMode()?'Thêm cho '+me().name:'Đã thêm'
- notify(name+' · '+(items[i]-before)+' × '+p.name+' · '+(p.parts?p.parts.length+' món':p.amount),'cart','Xem giỏ')
+ notify(name+' · '+(items[i]-before)+' × '+p.name+' · '+(p.parts?itemCount(p)+' món':p.amount),'cart','Xem giỏ')
 }
 
 function voucherOptions(inCart){
@@ -1034,11 +1051,11 @@ function captureDraft(){
 drawer.addEventListener('input',captureDraft)
 function supplierList(lines){
  const grouped=new Map()
- for(const [sku,n] of lines)for(const part of getSku(sku)){
-  const p=catalog[part],name=stores[p.shop].name
+ for(const [sku,n] of lines)for(const [part,multiplier] of (itemFor(sku).parts?stockUnits(itemFor(sku)):[[Number(sku),1]])){
+  const p=catalog[part],name=stores[p.shop]?.name??'DOP Mart'
   if(!grouped.has(name))grouped.set(name,new Map())
   const record=grouped.get(name),label=p.name+' · '+p.amount
-  record.set(label,(record.get(label)||0)+n)
+  record.set(label,(record.get(label)||0)+n*multiplier)
  }
  return [...grouped].map(([name,values])=>({name,rows:[...values].map(([label,n])=>n+' × '+label)}))
 }
@@ -1480,7 +1497,7 @@ function receive(raw){
  const old=g.members.find(m=>m.who===who)
  if(old&&old.revision>=revision)return groupError('Lựa chọn này đã được duyệt hoặc có phiên bản mới hơn.')
  if([...g.members,...g.queue||[]].some(m=>m.who!==who&&teamLabel(m.name)===teamLabel(name)))return groupError('Tên đã có trong nhóm. Hãy nhờ đồng nghiệp chọn tên khác.')
- const items={},valid=new Set([...catalog.flatMap((x,i)=>x?[String(i)]:[]),...combos.map(x=>x.key)])
+ const items={},valid=new Set([...Object.keys(catalog),...Object.keys(comboByKey)])
  for(const entry of (params.get('items')||'').split(',')){
   const pair=entry.split(':'),[id,n]=pair
   if(pair.length!==2||!valid.has(id)||!/^[1-9]\d?$/.test(n)||items[id])return groupError('Có món hoặc số lượng không hợp lệ. Hãy xin lại liên kết.')
@@ -1756,6 +1773,7 @@ function used(sku){
  return selectedLines().reduce((count,[id,n])=>count+(getSku(id).includes(sku)?n:0),0)
 }
 function stockProblem(id,addCount=0){
+ if(itemFor(id).sourceId)return liveStockProblem(id,selectedLines(),addCount)
  if(!['closed','out','short'].includes(scenario))return ''
  for(const sku of getSku(id)){
   const p=catalog[sku],limit=skuLimit(sku)
@@ -1784,7 +1802,7 @@ function stockWarning(){
  return h('div',{class:'message attention',role:'alert'},[problems.join(' ')||note,
   problems.length?(scenario==='price'?uiAction('accept-price','Đồng ý giá mới','light'):
    isLocked()?uiAction('group','Mở quản lý nhóm','light'):
-   uiAction('fix-items',scenario==='short'?'Giảm còn 2 phần':'Bỏ món không còn bán','light')):null,
+   catalogState==='demo'?uiAction('fix-items',scenario==='short'?'Giảm còn 2 phần':'Bỏ món không còn bán','light'):null):null,
  ])
 }
 function explainStock(id,msg){
@@ -2043,6 +2061,7 @@ document.addEventListener('click',e=>{
   case 'home':go('home');break
   case 'menu':showMenu();break
   case 'demo':playReel();break
+  case 'reload-live-catalog':location.reload();break
   case 'info':go('about');break
   case 'login':case 'register':go(action);break
   case 'share':share();break
