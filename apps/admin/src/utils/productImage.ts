@@ -1,14 +1,14 @@
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 function resolveApiOrigin(): string {
-  const raw = (import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api")
-    .replace(/\/+$/, "");
+  const raw = (import.meta.env.VITE_API_BASE_URL || "").trim()
+    .replace(/\/+$/, "") || "/api";
   const host = typeof window !== "undefined" && window.location ? window.location.hostname : "";
   if (host) {
     try {
       const parsed = new URL(raw);
-      if (LOCAL_HOSTS.has(parsed.hostname) && parsed.hostname !== host) {
-        return "";
+      if (LOCAL_HOSTS.has(parsed.hostname) && !LOCAL_HOSTS.has(host)) {
+        return parsed.pathname.replace(/\/+$/, "").replace(/\/api$/i, "");
       }
     } catch {
       // Relative path

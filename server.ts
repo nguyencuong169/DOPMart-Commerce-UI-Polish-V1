@@ -37,6 +37,10 @@ async function startServer() {
   if (fs.existsSync(uploadsCategoriesDir)) {
     app.use('/uploads/categories', express.static(uploadsCategoriesDir, { index: false, fallthrough: true }));
   }
+  // Keep missing images out of the Vite middleware and SPA fallback.
+  app.use(['/uploads/products', '/uploads/categories'], (_req, res) => {
+    res.sendStatus(404);
+  });
 
   // Allow local multi-port development origins (e.g., localhost vs 127.0.0.1 or admin dev port)
   app.use('/api', (req, res, next) => {

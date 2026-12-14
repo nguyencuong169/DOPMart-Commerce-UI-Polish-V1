@@ -3,7 +3,7 @@ SET client_encoding TO 'UTF8';
 
 -- DOPMart PostgreSQL schema baseline
 -- Source of truth for a fresh database. PostgreSQL 16+.
--- This file is intentionally a single complete DDL; no timestamp migrations are used.
+-- db:setup recreates the local test database from this baseline.
 
 CREATE TABLE "Category" (
   "id" TEXT PRIMARY KEY,
@@ -34,7 +34,23 @@ CREATE TABLE "Product" (
   "oldPrice" INTEGER CHECK ("oldPrice" IS NULL OR "oldPrice" >= 0),
   "isNew" BOOLEAN NOT NULL DEFAULT false,
   "isFeatured" BOOLEAN NOT NULL DEFAULT false,
-  "active" BOOLEAN NOT NULL DEFAULT true
+  "active" BOOLEAN NOT NULL DEFAULT true,
+  "variantGroup" TEXT,
+  "variantLabel" TEXT,
+  "baseUnit" TEXT
+);
+
+CREATE TABLE "ProductUnit" (
+  "id" TEXT PRIMARY KEY,
+  "productId" TEXT NOT NULL REFERENCES "Product"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "name" TEXT NOT NULL,
+  "multiplier" INTEGER NOT NULL DEFAULT 1,
+  "price" INTEGER NOT NULL,
+  "oldPrice" INTEGER,
+  "imagePath" TEXT,
+  "isDefault" BOOLEAN NOT NULL DEFAULT false,
+  "sortOrder" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE "Inventory" (
@@ -92,7 +108,10 @@ CREATE TABLE "OrderItem" (
   "quantity" INTEGER NOT NULL CHECK ("quantity" > 0),
   "unitPrice" INTEGER NOT NULL CHECK ("unitPrice" >= 0),
   "unitCostAtSale" INTEGER CHECK ("unitCostAtSale" IS NULL OR "unitCostAtSale" >= 0),
-  "sourceComboId" TEXT
+  "sourceComboId" TEXT,
+  "unitName" TEXT,
+  "unitMultiplier" INTEGER NOT NULL DEFAULT 1,
+  "unitId" TEXT REFERENCES "ProductUnit"("id") ON UPDATE CASCADE ON DELETE SET NULL
 );
 
 CREATE TABLE "Promotion" (
@@ -166,6 +185,8 @@ CREATE TABLE "StockReceiptItem" (
   "productId" TEXT NOT NULL REFERENCES "Product"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
   "quantity" INTEGER NOT NULL CHECK ("quantity" > 0),
   "unitCost" INTEGER NOT NULL CHECK ("unitCost" >= 0),
+  "multiplier" INTEGER NOT NULL DEFAULT 1,
+  "unitName" TEXT,
   CONSTRAINT "StockReceiptItem_receiptId_productId_key" UNIQUE ("receiptId", "productId")
 );
 
@@ -189,7 +210,8 @@ CREATE TABLE "CartItem" (
   "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,
   "productId" TEXT NOT NULL REFERENCES "Product"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
   "quantity" INTEGER NOT NULL CHECK ("quantity" > 0),
-  PRIMARY KEY ("customerId", "productId")
+  "unitId" TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY ("customerId", "productId", "unitId")
 );
 
 CREATE TABLE "CustomerAddress" (
@@ -253,6 +275,9 @@ CREATE TABLE "GroupOrderItem" (
 
 CREATE INDEX "Product_category_active_idx" ON "Product"("category", "active");
 CREATE INDEX "Product_imagePath_idx" ON "Product"("imagePath");
+CREATE INDEX "Product_variantGroup_idx" ON "Product"("variantGroup");
+CREATE UNIQUE INDEX "ProductUnit_productId_name_key" ON "ProductUnit"("productId", "name");
+CREATE INDEX "ProductUnit_productId_sortOrder_idx" ON "ProductUnit"("productId", "sortOrder");
 CREATE INDEX "Order_customerId_createdAt_idx" ON "Order"("customerId", "createdAt");
 CREATE INDEX "Order_status_createdAt_idx" ON "Order"("status", "createdAt");
 CREATE INDEX "Order_status_completedAt_idx" ON "Order"("status", "completedAt");

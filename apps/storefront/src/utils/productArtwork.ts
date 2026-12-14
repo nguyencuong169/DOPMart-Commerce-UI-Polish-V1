@@ -2,9 +2,7 @@ import type { Product } from '../types';
 import { resolveApiBaseUrl } from './apiBase';
 
 function apiOrigin(): string {
-  let apiBase = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api');
-  while (apiBase.endsWith('/')) apiBase = apiBase.slice(0, -1);
-  return apiBase.toLowerCase().endsWith('/api') ? apiBase.slice(0, -4) : apiBase;
+  return resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL).replace(/\/api$/i, '');
 }
 
 /** Product image paths are relative API paths; invalid and missing values have no artwork. */

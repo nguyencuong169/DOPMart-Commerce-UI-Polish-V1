@@ -2,7 +2,7 @@
 
 ## Runtime data policy
 
-The Storefront has one data source: the real API configured by `VITE_API_BASE_URL` (defaults to `http://localhost:3000/api` for local development). There is no mock API adapter, mock catalog, demo login, sample account, or local fake order history.
+The Storefront uses the real API. It defaults to same-origin `/api`, with Vite forwarding local API and image requests to port 3000.
 
 Products, categories, combos, promotions, customer profile, addresses, wishlist and orders are read from API endpoints. Product images are rendered only from the API-provided `imagePath` under `uploads/products/`. Combo artwork is composed only from the images of its real component products. Missing or failed images stay absent; there is no SVG, Base64, stock-art or generated-artwork fallback.
 
@@ -18,11 +18,7 @@ npm run dev:api
 npm run dev:storefront
 ```
 
-Configure `apps/storefront/.env.local` with:
-
-```env
-VITE_API_BASE_URL=http://localhost:3000/api
-```
+Set `VITE_API_BASE_URL` only when the browser should use a different API origin. In a same-origin deployment, route `/api` and `/uploads` to the API host.
 
 Build and verify:
 

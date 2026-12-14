@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
 
 const apiRoot = process.cwd();
 const databaseUrl = process.env.DATABASE_URL;
@@ -65,7 +66,7 @@ function psqlQuery(database: string, sql: string) {
   }).trim();
 }
 
-console.log('1/4  Checking PostgreSQL and preparing the application role/database...');
+console.log('1/3  Checking PostgreSQL and preparing the application role/database...');
 const roleExists = psqlQuery('postgres', `SELECT 1 FROM pg_roles WHERE rolname = ${quoteLiteral(databaseUser)}`);
 if (!roleExists) {
   psqlRun('postgres', ['-c', `CREATE ROLE ${quoteIdentifier(databaseUser)} LOGIN PASSWORD ${quoteLiteral(databasePassword)}`]);
@@ -88,17 +89,18 @@ execFileSync(psql, ['-h', host, '-p', port, '-U', databaseUser, '-d', databaseNa
   stdio: 'inherit',
 });
 
-console.log('2/4  RESETTING public schema. ALL EXISTING TABLES AND DATA IN THIS DATABASE WILL BE DELETED.');
-psqlRun(databaseName, ['-c', `DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION ${quoteIdentifier(databaseUser)}; GRANT ALL ON SCHEMA public TO ${quoteIdentifier(databaseUser)};`]);
+console.log(`2/3  Resetting the public schema and seeding ${databaseName}...`);
+const owner = quoteIdentifier(databaseUser);
+psqlRun(databaseName, [
+  '--single-transaction',
+  '-c', `DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION ${owner}; SET LOCAL ROLE ${owner};`,
+  '-f', resolve(apiRoot, 'prisma/ddl.sql'),
+  '-f', resolve(apiRoot, 'prisma/dml.sql'),
+  '-f', resolve(apiRoot, 'prisma/dml-products.sql'),
+]);
 
-console.log('3/4  Applying the single canonical DDL and DML files...');
-psqlRun(databaseName, ['-f', resolve(apiRoot, 'prisma/ddl.sql')]);
-psqlRun(databaseName, ['-f', resolve(apiRoot, 'prisma/dml.sql')]);
-
-console.log('4/4  Validating Prisma schema and generating Prisma Client...');
-const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-execFileSync(npx, ['prisma', 'validate'], { cwd: apiRoot, env: process.env, stdio: 'inherit', shell: process.platform === 'win32' });
-execFileSync(npx, ['prisma', 'generate'], { cwd: apiRoot, env: process.env, stdio: 'inherit', shell: process.platform === 'win32' });
-execFileSync(npx, ['tsx', 'prisma/db-smoke-check.ts'], { cwd: apiRoot, env: process.env, stdio: 'inherit', shell: process.platform === 'win32' });
+console.log('3/3  Verifying the seeded database through Prisma Client...');
+const tsx = createRequire(resolve(apiRoot, 'package.json')).resolve('tsx/cli');
+execFileSync(process.execPath, [tsx, 'prisma/db-smoke-check.ts'], { cwd: apiRoot, stdio: 'inherit' });
 
 console.log('DOPMart database recreated, initialized and verified against all Prisma models.');

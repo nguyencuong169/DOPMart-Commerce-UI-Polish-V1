@@ -56,7 +56,7 @@ const appEnv: Record<string, string> = {
 console.log(`Seeding products into ${databaseName} (${host}:${port}) from prisma/dml-products.sql...`);
 execFileSync(
   psql,
-  ['-h', host, '-p', port, '-U', databaseUser, '-d', databaseName, '-v', 'ON_ERROR_STOP=1', '-f', dmlProductsPath],
+  ['-h', host, '-p', port, '-U', databaseUser, '-d', databaseName, '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', dmlProductsPath],
   { env: appEnv, stdio: 'inherit' },
 );
 console.log('DOPMart product catalog DML applied successfully.');

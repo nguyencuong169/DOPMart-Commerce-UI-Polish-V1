@@ -129,7 +129,7 @@ function count(id: string) {
       <nav class="catalog-breadcrumb purchase-breadcrumb" aria-label="Đường dẫn">
         <RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page">Sản phẩm</span>
       </nav>
-      <div class="catalog-layout">
+      <div class="catalog-layout" :class="{ 'catalog-combo-showroom': isComboView }">
         <aside class="catalog-sidebar" aria-label="Danh mục và bộ lọc sản phẩm">
           <div class="catalog-side-group">
             <h2 class="catalog-side-heading">Danh mục sản phẩm</h2>
