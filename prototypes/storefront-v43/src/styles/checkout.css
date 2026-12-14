@@ -1,0 +1,84 @@
+/* Actions, totals and status messages. */
+.dialog-foot{gap:9px}
+.dialog-foot .subtotal{color:#e2eeff;font-size:.875rem;font-weight:400}
+.dialog-foot .subtotal b{font-weight:500}
+.dialog-foot small{color:var(--mist)}
+.member-head small{display:block;margin-top:3px;color:#e1edff}
+.member-head strong:last-child,.summary-line b{white-space:nowrap}
+.member-head>div{min-width:0}
+.menu-list button[aria-current=page] .ico{opacity:1;stroke-width:2}
+.menu-list button[aria-current=page]{font-weight:700}
+.menu-tools button{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:7px;font-size:.75rem;flex:1;min-height:48px}
+.menu-tools .ico{width:20px;height:20px}
+.tabs button{min-height:44px}
+.result-title{padding-top:21px}
+.manage-team{margin-top:18px}
+.manage-team summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:10px;color:#e3f1ff;font-size:.92rem}
+.manage-team summary:before{content:"+";font-size:1.125rem}
+.manage-team[open] summary:before{content:"−"}
+.team-tools{width:100%;display:flex;justify-content:space-evenly;gap:15px}
+.team-tools button{font-size:.9rem;min-height:44px}
+.add-more{display:flex;align-items:center;gap:7px;margin:10px auto;min-height:44px;font-size:.93rem;font-weight:600}
+.add-more .ico{width:18px}
+.undo-line{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 15px;margin:10px 0;background:#ffffff14;border-radius:14px;font-size:.86rem}
+.undo-add,.undo-line button{font-size:.9rem;font-weight:600;text-decoration:underline;text-underline-offset:4px;min-height:44px;white-space:nowrap}
+#toast{border-radius:22px;gap:10px;max-width:min(580px,96vw);padding:7px 15px 7px 18px;box-shadow:0 6px 22px #021d4855}
+.toast-wrap{bottom:max(20px,env(safe-area-inset-bottom))}
+#toast .icon-btn{width:40px;height:40px}
+.cart-voucher{padding-top:20px}
+.cart-voucher form{margin-top:22px}
+.voucher-grid .voucher-card{gap:18px}
+.voucher-copy h2{font-size:clamp(1.125rem,2.05vw,1.875rem)}
+.voucher-copy p{font-size:.9rem}
+.cart-voucher .voucher-card{grid-template-columns:1fr auto;gap:10px;padding:14px 0}
+.cart-voucher .voucher-copy h2{font-size:1rem;font-weight:500;letter-spacing:-.015em}
+.cart-voucher .voucher-copy p{font-size:.84rem}
+.use-code{background:#fff;color:#153b77;border-radius:100px;display:inline-flex;gap:6px;align-items:center;justify-content:center;padding:9px 18px;font-weight:600;min-height:44px}
+.use-code.checked{background:#ffffff14;color:white}
+.use-code .ico{width:16px;height:16px}
+.v-missing{font-size:.95rem;color:#e1ecff}
+.cart-voucher .use-code,.cart-voucher .v-missing{font-size:.87rem}
+.cart-voucher .use-code{padding-inline:10px}
+.cart-voucher .checked .ico:first-child{display:none}
+#drawer .table{gap:3px}
+#drawer .table>div{height:auto;min-height:93px;display:flex;justify-content:space-between;padding-top:7px}
+#drawer .table b{font-size:.87rem}
+#drawer .table small,#drawer .table span{font-size:.75rem}
+#drawer .table span{padding:5px 1px}
+@media(max-width:740px){
+ .voucher-grid .voucher-card{grid-template-columns:1fr auto;gap:10px}
+ .voucher-grid .voucher-mark{display:none}
+ .voucher-grid .v-missing,.voucher-grid .use-code{font-size:.87rem}
+ .use-code{padding-inline:11px}
+ .shop-inner{--gutter:var(--gutter-mobile,clamp(20px,6.15vw,42px))}
+ .shop-card .price-line:has(.pack-count){gap:4px}
+ .shop-grid.combo-grid .price-line .touch-cart{margin-left:-5px}
+ #drawer .table{grid-template-columns:repeat(3,1fr)}
+ .dialog-head{padding-block:12px}
+ .dialog-content{padding-block:19px}
+ .dialog-foot{padding-top:12px}
+ .menu-tools{display:grid;grid-template-columns:repeat(3,1fr);row-gap:8px}
+ .menu-tools button{font-size:.82rem}
+}
+@media(max-width:360px){
+ #toast{font-size:.81rem;gap:6px;padding-inline:9px}
+ .toast-wrap{inset-inline:6px}
+ .v-missing,.cart-voucher .v-missing,.cart-voucher .use-code{font-size:.8rem}
+ .voucher-copy h2{font-size:1rem}
+ .shop-inner .voucher-copy p,.cart-voucher .voucher-copy p{font-size:.8rem}
+ .voucher-grid .use-code.checked .ico:first-child{display:none}
+ .cart-voucher .use-code{padding-inline:8px}
+}
+@media(max-height:520px){
+ #drawer[open]{overflow-y:auto}
+ #drawer .dialog-content{flex:1 0 auto;overflow:visible}
+ #drawer .dialog-head{position:sticky;top:0;background:#1d4784;z-index:4}
+}
+@media(prefers-reduced-motion:reduce){
+ .focus-product *,.home-fold *,.shop-card *,.menu-tools *{transition:none!important;animation:none!important}
+}
+@media(max-width:900px),(max-aspect-ratio:11/10){
+ .shop-heading .shop-sections{mask-image:none}
+ .shop-sections.more-before{--alpha-l:0}
+ .shop-sections.more-after{--alpha-r:0}
+}

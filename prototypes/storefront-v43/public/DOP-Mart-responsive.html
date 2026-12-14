@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DOP Mart · Đối chiếu giao diện</title>
+<style>
+:root{scrollbar-gutter:stable;font:15px/1.45 "Segoe UI",Arial,sans-serif;background:#ecf2fa;color:#15376a}
+*{box-sizing:border-box}body{margin:0}button,select{font:inherit;cursor:pointer;border-radius:30px;padding:9px 15px;min-height:44px;border:1px solid #acc5e2;background:#fff;color:#13376b}button:hover,select:hover{background:#e7f3ff}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffbe52;outline-offset:3px}
+header{background:linear-gradient(110deg,#16316c,#2865ac);color:white;padding:16px 3.1vw;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header b{font-size:20px;font-style:italic;font-weight:900;letter-spacing:-.8px;white-space:nowrap}
+header>div{margin-right:auto}
+header small{display:block;color:#d7e8ff}
+header select{width:min(312px,90vw);font-weight:600}
+header button{border-color:#c3ddff;background:transparent;color:white}
+header button:hover{background:#ffffff14}
+main{display:grid;padding:22px 3.1vw;grid-template-columns:minmax(0,1fr) clamp(295px,26vw,417px);gap:2.6vw;align-items:start}
+main.land{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+section{min-width:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 13px;min-height:44px}
+.row span{font-size:14px;font-weight:600}
+.row select{max-width:100%;font-size:14px}
+.view{position:relative;margin:auto;max-width:100%;overflow:hidden;border-radius:13px;background:#16316c;box-shadow:0 10px 35px #17366020}
+iframe{position:absolute;inset:0 auto auto 0;transform-origin:top left;border:0;background:#16316c}
+a{color:#1a5694;text-underline-offset:4px}
+footer{margin:0 3.1vw 32px;padding-top:16px;border-top:1px solid #bed0e3;color:#385777;display:flex;flex-wrap:wrap;gap:15px;justify-content:space-between}
+@media(max-width:920px){main,main.land{grid-template-columns:minmax(0,1fr);gap:28px}header>div{width:100%}header small{font-size:.93rem}header select{flex:1;min-width:160px}main #mobile{order:-1}.row{max-width:100%}}
+</style></head><body>
+<header><div><b>DOP MART</b><small>Đối chiếu desktop và mobile · Prototype Vue 3</small></div>
+<select id="scene" aria-label="Chọn tình huống">
+<optgroup label="Mua sắm"><option value="new">Sản phẩm mới</option><option value="khuyen-mai">Khuyến mãi</option><option value="combo">Combo</option><option value="home">Trang chủ</option><option value="shelf">Danh mục</option><option value="crystal">DOP Crystal</option><option value="size">DOP Classic · 500 ml</option><option value="diet">DOP Diet · Nền sáng</option><option value="combos">Danh sách combo</option><option value="team-combo">Combo Chia cùng team</option><option value="bundle">Combo Hẹn cuối giờ</option><option value="store">Tiệm Bánh Bơ</option></optgroup>
+<optgroup label="Chức năng văn phòng"><option value="stores">Gian hàng liên kết</option><option value="board">Rao vặt</option><option value="queue">Nhóm chờ duyệt</option><option value="promo">Món giảm giá</option></optgroup><optgroup label="Giỏ và đơn hàng"><option value="discount" selected>Giỏ mất mã DOP10</option><option value="checkout">Thông tin nhận hàng</option><option value="receipt">Đơn thử và tiến độ</option><option value="group">Quản lý nhóm</option><option value="split">Chia tiền sau giảm</option><option value="ads">Tin của tôi</option></optgroup>
+<optgroup label="Giới thiệu và tài khoản"><option value="about">Giới thiệu &amp; Hỏi đáp</option><option value="login">Đăng nhập</option><option value="register">Đăng ký</option></optgroup>
+<optgroup label="Tình huống cần xử lý"><option value="catalog">Tải danh mục</option><option value="image">Ảnh không hiển thị</option><option value="price">Thay đổi giá</option><option value="out">Combo hết thành phần</option><option value="short">Tồn kho giảm</option><option value="expired">Mã hết hạn</option><option value="closed">Gian hàng tạm đóng</option><option value="fail-order">Đặt lại sau lỗi</option><option value="unknown">Kiểm tra kết quả gửi</option><option value="ad-error">Thử lại khi lưu tin</option></optgroup>
+</select><button id="again">Đặt lại</button></header>
+<main>
+<section id="desktop"><div class="row"><span>Desktop</span><select aria-label="Kích thước desktop"><option>1440 × 900</option><option>1280 × 720</option><option>1920 × 1080</option><option>2036 × 1010</option></select></div><div class="view"><iframe title="DOP Mart trên desktop"></iframe></div></section>
+<section id="mobile"><div class="row"><span>Mobile</span><select aria-label="Kích thước mobile"><option>390 × 844</option><option>320 × 568</option><option>430 × 932</option><option>844 × 390</option><option>768 × 1024</option></select></div><div class="view"><iframe title="DOP Mart trên điện thoại hoặc máy tính bảng"></iframe></div></section>
+</main>
+<footer><span>Hai khung có dữ liệu mẫu độc lập. Bạn có thể thử trực tiếp trong từng khung. Chọn “Đặt lại” để bắt đầu lại.</span><a href="./index.html" target="_blank" rel="noopener">Mở DOP Mart ↗</a></footer>
+<script>
+const sel=document.getElementById('scene'),frames=[...document.querySelectorAll('section')]
+function fit(){
+ document.querySelector('main').classList.toggle('land',frames[1].querySelector('select').value.startsWith('844'))
+ frames.forEach(box=>{
+  const [w,h]=box.querySelector('select').value.split(' × ').map(Number)
+  const display=box.querySelector('.view'),frame=box.querySelector('iframe')
+  const k=Math.min(1,box.clientWidth/w,Math.max(540,window.innerHeight-195)/h)
+  frame.width=w;frame.height=h;frame.style.transform='scale('+k+')'
+  display.style.width=w*k+'px';display.style.height=h*k+'px'
+ })
+}
+function restart(){
+ try{history.replaceState(null,'','#'+sel.value)}catch{}
+ frames.forEach(box=>{
+  const old=box.querySelector('iframe'),frame=document.createElement('iframe')
+  frame.title=old.title
+  const tour=['khuyen-mai','combo'].includes(sel.value)
+  frame.src='./index.html?khung='+(tour?'new&thu=':'')+encodeURIComponent(sel.value)
+  old.replaceWith(frame)
+ })
+ fit()
+}
+const initial=location.hash.slice(1)
+if([...sel.options].some(o=>o.value===initial))sel.value=initial
+sel.onchange=restart;document.getElementById('again').onclick=restart
+frames.forEach(box=>box.querySelector('select').onchange=fit)
+window.addEventListener('resize',fit)
+restart()
+</script></body></html>

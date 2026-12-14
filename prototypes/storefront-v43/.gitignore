@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.local
+__pycache__/
+
+# Reassembled offline design kit
+/public/DOP-Mart.zip

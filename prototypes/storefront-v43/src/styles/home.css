@@ -1,0 +1,67 @@
+/* The storefront leads straight into the tour. Keep the original catalog stage independent. */
+:root{--gutter:clamp(20px,6.15vw,100px);--mist:#dceaff}
+#viewport[data-view=home] .home-fold{display:block;order:1;flex:none;height:clamp(500px,79svh,1050px)}
+#viewport[data-view=home] .home-fold .hero{height:100%;background:var(--mart);position:relative}
+#viewport[data-view=home] .home-collections{order:2}
+#viewport[data-view=home] .promos{order:3;position:relative;min-height:245px;height:clamp(245px,21vw,410px);display:flex;flex:none}
+.promos .promo{height:100%}
+.promos .tile-copy{transform:none}
+.promos .tile-copy>span{line-height:1.55}
+#viewport[data-view=home] #topbar{height:var(--bar-height)}
+#viewport[data-view=home] .home-fold .copy{top:53%;translate:0 -50%;left:9.5%;width:42%}
+#viewport[data-view=home] .copy h1{font-size:clamp(2.45rem,min(5vw,8.75svh),7.1rem);letter-spacing:-.05em;line-height:1.12;text-wrap:balance}
+#viewport[data-view=home] .copy p{font-size:clamp(1rem,1.33vw,1.5rem);max-width:23em;line-height:1.55;width:88%;text-wrap:balance;margin-top:clamp(16px,3vh,36px)}
+.hero-actions{gap:clamp(21px,2.4vw,44px)}
+.hero-primary,.purchase-btn{background:white;color:#153975;min-height:52px;border-radius:100px;font-weight:600;padding:12px 29px;font-size:1rem;letter-spacing:-.012em;transition:transform .22s,background-color .22s}
+.hero-primary:hover,.purchase-btn:hover{transform:translateY(-2px);background:#e9f3ff}
+.hero-primary:active,.purchase-btn:active{transform:scale(.98)}
+.hero-secondary{min-height:44px;font-size:1rem;font-weight:500}
+.hero-secondary:hover,.more-facts:hover,.add-more:hover{text-decoration:underline;text-underline-offset:.3em}
+#viewport[data-view=home] .showcase{left:51%;width:38%;top:18%;transform:rotate(-4deg)}
+#viewport[data-view=home] .salty .showcase{left:51%;width:36%;top:22%}
+.tour-tabs button[aria-selected=false]::after{opacity:0}
+.tour-tabs button,.shop-heading{font-family:Be,Arial,sans-serif}
+.pack-count{font-size:.89em;line-height:1.1;color:#f3f7ff;border-right:1px solid #ffffff66;padding-right:.65em;white-space:nowrap}
+.shop-sections a{flex:none}
+@media(max-width:900px),(max-aspect-ratio:11/10){
+ #viewport[data-view=home] .promos{display:block;height:auto;min-height:0}
+ #viewport[data-view=home] .promo{width:100%;height:clamp(170px,47vw,305px)}
+ #viewport[data-view=home] .promo .tile-copy{left:var(--gutter);top:50%;transform:translateY(-50%);width:70%}
+ #viewport[data-view=home] .promo.white .tile-copy{width:54%}
+ #viewport[data-view=home] .promo.white .pack{left:81%;top:10%;height:119%}
+ #viewport[data-view=home] .promo strong{font-size:clamp(1.1rem,4.9vw,1.65rem);max-width:none}
+ #viewport[data-view=home] .promo .tile-copy>span{font-size:clamp(.89rem,3.5vw,1rem);margin-top:10px}
+ #viewport[data-view=home] .home-fold{height:clamp(398px,59svh,700px)}
+ #viewport[data-view=home] .home-fold .copy{left:var(--gutter);top:54%;width:50%}
+ #viewport[data-view=home] .copy h1{font-size:clamp(1.5rem,7.1vw,3.45rem);letter-spacing:-.04em;line-height:1.16}
+ #viewport[data-view=home] .copy p{font-size:clamp(.9rem,3.72vw,1.25rem);width:91%;line-height:1.55;text-wrap:pretty;margin-top:15px}
+ #viewport[data-view=home] .showcase{width:80%;left:59%;top:20%}
+ #viewport[data-view=home] .salty .showcase{width:75%;left:60%;top:24%}
+ #viewport[data-view=home] #topbar{height:calc(52px + env(safe-area-inset-top))}
+ .hero-actions{flex-direction:column;align-items:flex-start;gap:3px;margin-top:20px}
+ .hero-primary{min-height:46px;font-size:.94rem;padding:10px 22px}
+ .hero-secondary{font-size:.9rem;padding-inline:6px}
+ .shop-inner .shop-heading{align-items:stretch}
+ .shop-heading .shop-sections{margin-inline:auto;display:flex;gap:0;width:100%;max-width:400px;overflow:visible;justify-content:space-between}
+ .shop-heading .shop-sections a{flex:1;min-height:44px;min-width:44px}
+ .shop-heading .shop-sections a .ico{display:block}
+ .shop-heading .shop-sections a::after{width:18px}
+ .tour-row .pack-count,.shop-grid .pack-count{padding-right:5px;font-size:.86em}
+}
+@media(max-width:355px){
+ .hero-primary{font-size:.87rem;padding-inline:16px}
+ #viewport[data-view=home] .copy p{font-size:.875rem}
+ .tour-row .price-line .touch-cart.icon-btn,.shop-grid .price-line .touch-cart.icon-btn{width:44px}
+ .tour-row .pack-count,.shop-grid .pack-count{padding-right:3px;font-size:.875em}
+}
+@media(orientation:landscape) and (max-height:525px){
+ #viewport[data-view=home] .home-fold{height:max(340px,100svh)}
+ #viewport[data-view=home] .home-fold .copy{width:47%;left:7%;top:55%}
+ #viewport[data-view=home] .copy h1{font-size:9svh}
+ #viewport[data-view=home] .copy p{font-size:.9rem;max-width:23em}
+ #viewport[data-view=home] .hero-actions{flex-direction:row;gap:12px;margin-top:11px}
+ .hero-primary,.hero-secondary{padding-inline:10px;font-size:.82rem;white-space:nowrap}
+ #viewport[data-view=home] .showcase{left:55%;width:38%;top:20%}
+ #viewport[data-view=home] .salty .showcase{left:55%;width:38%;top:22%}
+ #viewport[data-view=home] .promo{height:200px}
+}

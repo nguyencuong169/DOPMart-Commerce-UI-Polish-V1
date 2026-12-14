@@ -1,0 +1,47 @@
+/* Navigation and icon controls */
+#topbar{position:absolute;inset:0 0 auto;height:var(--bar-height);z-index:5;display:flex;align-items:center;justify-content:space-between;padding:0 3.25%}
+.bar-start,.bar-end,#nav{display:flex;align-items:center;gap:clamp(2px,.55vw,12px)}
+.brand{width:clamp(102px,9.1vw,164px);min-height:44px;display:grid;align-items:center}
+.brand svg{width:100%}
+#nav{gap:clamp(12px,1.55vw,32px)}
+#nav button{position:relative;color:#e6f1ff;border-radius:12px}
+#nav button:is([aria-current=page],:hover,:focus-visible){background:none;color:#fff}
+#nav button::after{
+ content:"";position:absolute;left:50%;bottom:0;height:1.5px;width:18px;
+ border-radius:1px;background:currentColor;transform:translateX(-50%) scaleX(0);transition:transform .22s
+}
+#nav button:is([aria-current=page],:focus-visible,:hover)::after,
+.tour-pinned[data-collection="1"] #nav [data-id="0"]::after,
+.tour-pinned[data-collection="2"] #nav [data-id="2"]::after,
+.tour-pinned[data-collection="4"] #nav [data-id="4"]::after{transform:translateX(-50%) scaleX(1)}
+@media(min-width:901px){
+ #topbar{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr)}
+ .bar-end{justify-self:end}
+}
+@media(min-width:741px) and (max-width:1000px){
+ #topbar{padding-inline:1.35%}
+ .bar-start,.bar-end{gap:0}
+ .brand{width:clamp(88px,10.7vw,106px)}
+ #nav{gap:clamp(12px,1.6vw,16px)}
+}
+#topbar .ico{width:var(--header-icon);height:auto;max-height:100%;stroke-width:1.7}
+#topbar .cart-trigger .ico{width:calc(var(--header-icon) + 1px)}
+.cart-trigger{position:relative}
+.cart-count{position:absolute;top:1px;right:0;min-width:16px;line-height:16px;padding:0 4px;border-radius:10px;background:#d41336;color:white;font-size:.6875rem;font-weight:700}
+.icon-btn,.line-btn{display:inline-flex;flex:none;align-items:center;justify-content:center;border-radius:50%;width:44px;height:44px}
+.icon-btn.solid{background:#fff;color:#123a77;width:50px;height:50px}
+.icon-btn.ghost{border:1px solid #ffffff60}
+.icon-btn:active,.line-btn:active{transform:scale(.94)}
+@media(hover:hover){
+ .icon-btn:hover,.line-btn:hover{background-color:#ffffff1c}
+ .icon-btn.solid:hover{background:#f0f7ff;transform:translateY(-2px)}
+ .icon-btn.ghost:hover{border-color:white}
+}
+.line-btn{border-radius:12px;width:54px}
+.line-mark{display:block;flex:none;width:36px;height:2px;border-radius:2px;background:currentColor;transition:scale .22s}
+[data-act=prev] .line-mark,.back .line-mark,.combo-back .line-mark{width:18px}
+.line-btn:hover .line-mark{scale:1.12 1}
+.pages{position:absolute;right:3.25%;top:50%;translate:0 -50%;display:grid}
+.pages button{width:44px;height:54px;display:grid;place-items:center;color:#ffffff5c}
+.pages button[aria-pressed=true],.pages button:hover{color:white}
+.pages .ico{height:24px;width:24px;stroke-width:2;transform:scaleY(2.5)}

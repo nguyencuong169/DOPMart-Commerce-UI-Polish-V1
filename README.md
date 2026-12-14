@@ -4,9 +4,29 @@
 
 Admin and Storefront use the real API. There is no runtime mock mode, mock API adapter, mock catalog, or demo-login shortcut. Demo accounts are inserted only by the explicit database DML bootstrap. Product images are stored as files on the API host; the database stores only the relative `Product.imagePath`. Combo artwork is composed from current component-product images. No generated SVG, Base64, stock-image or placeholder fallback is used.
 
+## Vue 3 storefront prototype v43
+
+[The v43 prototype](prototypes/storefront-v43/README.md) lives in `prototypes/storefront-v43/` with its own dependencies, Vite entry point, styles and build output. Its screens currently use sample data. The dev and preview servers can forward `/api` and product/category image requests to the local API as features are migrated.
+
+| Service | Local URL |
+| --- | --- |
+| API | `http://localhost:3000/api` |
+| Storefront | `http://localhost:5173` |
+| Admin | `http://localhost:5174` |
+| Vue 3 prototype v43 | `http://localhost:5175` |
+
+With Node.js 22.18 or newer, run these commands from the repository root:
+
+```sh
+npm ci --prefix prototypes/storefront-v43
+npm run dev:v43
+```
+
+To start all four services after the main app setup below, run `npm run dev:all:v43`. Run `npm run test:v43` or `npm run build:v43` to check the prototype separately.
+
 ## Local development on Windows
 
-1. Install Node.js 22 and PostgreSQL 16; ensure the PostgreSQL service is running.
+1. Install Node.js 22 (22.18 or newer for v43) and PostgreSQL 16. Ensure the PostgreSQL service is running.
 2. Ensure `psql` is available in PATH or the standard PostgreSQL Windows installation folder.
 3. Run `npm ci`.
 4. Configure `apps/api/.env` with `DATABASE_URL`, `PG_ADMIN_USER`, `PG_ADMIN_PASSWORD`, and `JWT_SECRET` (at least 32 characters). Admin and Storefront use same-origin `/api` and `/uploads` by default. Their Vite dev servers forward both to port 3000, so frontend env files are optional.

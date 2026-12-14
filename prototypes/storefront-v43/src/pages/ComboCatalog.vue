@@ -1,0 +1,69 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import ProductCard from '../components/ProductCard.vue'
+import { type ItemId } from '../domain/catalog'
+
+const props = defineProps<{ items: ItemId[]; add: (id: ItemId, count: number) => void }>()
+const scroll = ref<HTMLElement>()
+const grid = ref<HTMLElement>()
+const stops = ref<number[]>([0])
+const page = ref(0)
+let observer: ResizeObserver | undefined
+
+function progress() {
+ const y = scroll.value?.scrollTop ?? 0
+ page.value = stops.value.reduce((best, stop, i) =>
+  Math.abs(y - stop) < Math.abs(y - stops.value[best]) ? i : best, 0)
+}
+
+function measure() {
+ const panel = scroll.value
+ const tiles = grid.value
+ if (!panel || !tiles) return
+ const max = panel.scrollHeight - panel.clientHeight
+ const heights = Array.from(tiles.children, tile => (tile as HTMLElement).offsetTop)
+ const offsets = [0]
+ if (max > 1) {
+  for (const y of heights) {
+   if (y >= offsets[offsets.length-1] + panel.clientHeight - 1 && y < max - 1) offsets.push(y)
+  }
+  offsets.push(max)
+ }
+ stops.value = offsets
+ progress()
+}
+
+function move(i: number) {
+ scroll.value?.scrollTo({ top: stops.value[i], behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+}
+onMounted(() => {
+ observer = new ResizeObserver(measure)
+ observer.observe(scroll.value!)
+ observer.observe(grid.value!)
+ measure()
+})
+onBeforeUnmount(() => observer?.disconnect())
+</script>
+
+<template>
+ <div class="shop-heading">
+  <h1>Combo</h1>
+  <button class="active-member shop-member" data-act="group" hidden></button>
+ </div>
+ <div class="combo-body">
+  <div ref="scroll" id="combo-scroll" class="combo-scroll" role="region"
+   :aria-label="items.length + ' combo'" :tabindex="stops.length > 1 ? 0 : -1" @scroll.passive="progress">
+   <div ref="grid" class="shop-grid combo-grid mirror breathe">
+    <ProductCard v-for="id in props.items" :key="id" :item="id" :shelf="false" :add="add" />
+   </div>
+  </div>
+  <nav class="combo-rail" aria-label="Trang combo">
+   <strong :aria-label="items.length+' combo'">{{ items.length }}</strong>
+   <template v-if="stops.length > 1">
+    <button v-for="(_,i) in stops" :key="i" :aria-label="'Trang '+(i+1)+' trên '+stops.length"
+     type="button" aria-controls="combo-scroll" :aria-current="i===page?'page':undefined" @click="move(i)"></button>
+   </template>
+   <span v-else class="combo-rail-full" aria-hidden="true"></span>
+  </nav>
+ </div>
+</template>

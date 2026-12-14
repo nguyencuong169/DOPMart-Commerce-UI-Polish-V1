@@ -1,0 +1,51 @@
+const entryEase = 'cubic-bezier(.16,.76,.22,1)'
+export const settledFrame = { opacity: 1, transform: 'none', filter: 'blur(0px)' }
+
+export function animate(element: Element | null, frames: Keyframe[], duration: number, delay = 0,
+ easing = entryEase, fill: FillMode = 'backwards') {
+ if (!element?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+ return element.animate(frames, { duration, delay, easing, fill })
+}
+
+export function rise(element: Element | null, distance: string, delay: number, duration = 420, blur = 5) {
+ return animate(element, [
+  { opacity: 0, transform: 'translateY('+distance+')', filter: 'blur('+blur+'px)' },
+  { opacity: 1, offset: .55 },
+  settledFrame,
+ ], duration, delay)
+}
+
+export function enterProduct(screen: Element) {
+ rise(screen.querySelector('.product-intro'), '10px', 0, 260, 0)
+ rise(screen.querySelector('.purchase'), '8px', 65, 280, 0)
+ const packs = screen.querySelectorAll('.feature .pack')
+ packs.forEach((pack, index) => rise(pack, '19px', 35 + index * 38, 335, 1))
+ animate(screen.querySelector('.combo-floor'), [{ opacity: 0 }, { opacity: 1 }], 340, 70)
+}
+
+/** Reveals the new product in the same direction as the previous/next control. */
+export function sweepProduct(screen: HTMLElement, direction: number) {
+ const fromRight = direction >= 0
+ const duration = 465
+ const easing = 'cubic-bezier(.48,.05,.42,.98)'
+ const edgeFrames = Array.from({ length: 25 }, (_, index) => {
+  const progress = index / 24
+  const anchor = fromRight ? '102%' : '-2%'
+  const points = Array.from({ length: 33 }, (_, point) => {
+   const phase = point / 32
+   const travel = -16 + progress * 132 + 9 * Math.sin((phase - .5) * Math.PI * 1.3 + progress)
+   const edge = fromRight ? 100 - travel : travel
+   return edge.toFixed(2) + '% ' + (-1 + phase * 102).toFixed(2) + '%'
+  })
+  return { clipPath: 'polygon(' + [anchor+' -1%', ...points, anchor+' 101%'].join(',') + ')' }
+ })
+ const reveal = animate(screen, edgeFrames, duration, 0, easing)
+ const surface = screen.querySelector('.surface')
+ // The wash makes the reveal legible even when adjacent items share a palette.
+ animate(surface, [
+  { filter: 'brightness(1.25) saturate(1.3)' },
+  { filter: 'brightness(1.15) saturate(1.15)', offset: .36 },
+  { filter: 'brightness(1) saturate(1)' },
+ ], duration, 0, easing)
+ return reveal
+}
