@@ -99,8 +99,11 @@ psqlRun(databaseName, [
   '-f', resolve(apiRoot, 'prisma/dml-products.sql'),
 ]);
 
-console.log('3/3  Verifying the seeded database through Prisma Client...');
+console.log('3/4  Generating local test-account credentials...');
 const tsx = createRequire(resolve(apiRoot, 'package.json')).resolve('tsx/cli');
+execFileSync(process.execPath, [tsx, 'prisma/db-seed-test-accounts.ts'], { cwd: apiRoot, stdio: 'inherit' });
+
+console.log('4/4  Verifying the seeded database through Prisma Client...');
 execFileSync(process.execPath, [tsx, 'prisma/db-smoke-check.ts'], { cwd: apiRoot, stdio: 'inherit' });
 
 console.log('DOPMart database recreated, initialized and verified against all Prisma models.');

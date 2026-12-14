@@ -11,4 +11,4 @@ Danh sách tài khoản chuẩn được tạo bởi `npm run db:setup`. File n�
 | CUSTOMER | Khách hàng kiểm thử 02 | `customer02@dopmart.vn` |
 | CUSTOMER | Khách hàng kiểm thử 03 | `customer03@dopmart.vn` |
 
-Mật khẩu ngẫu nhiên chỉ được sinh cho tài khoản mới và ghi vào file local `TEST_LOGIN_ACCOUNTS.generated.md` ở thư mục gốc. File này được Git ignore. Đổi mật khẩu sau lần đăng nhập đầu tiên.
+Mỗi lần chạy `npm run db:setup`, các tài khoản kiểm thử được tạo mật khẩu ngẫu nhiên mới và ghi vào file local `TEST_LOGIN_ACCOUNTS.generated.md` ở thư mục gốc. File này được Git ignore. Chỉ dùng các tài khoản này trên database local; đổi mật khẩu sau lần đăng nhập đầu tiên.

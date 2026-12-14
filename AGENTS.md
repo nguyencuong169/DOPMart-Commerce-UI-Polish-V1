@@ -11,7 +11,7 @@ For every Storefront change, read the Storefront section of [.ui-craft/brief.md]
 Never change the service ports or restrict host access in Vite/API configs:
 - API (`apps/api`): port `3000`, listen host `0.0.0.0`
 - Frontend (`apps/storefront`): port `5173`, `host: '0.0.0.0'`, `allowedHosts: true`
-- Backend / Admin (`apps/admin`): port `5714`, `host: '0.0.0.0'`, `allowedHosts: true`
+- Backend / Admin (`apps/admin`): port `5174`, `host: '0.0.0.0'`, `allowedHosts: true`
 
 ## Graphify knowledge graph (bắt buộc)
 

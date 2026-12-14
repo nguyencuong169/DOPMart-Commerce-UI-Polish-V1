@@ -25,7 +25,7 @@ PG_ADMIN_PASSWORD=YOUR_POSTGRES_SUPERUSER_PASSWORD
 PORT=3000
 PRODUCT_IMAGES_ROOT=./uploads/products
 JWT_SECRET="replace-with-a-random-secret-at-least-32-characters"
-CORS_ORIGINS=http://localhost:5173,http://localhost:5714
+CORS_ORIGINS=http://localhost:5173,http://localhost:5174
 ENABLE_SWAGGER=false
 ```
 
@@ -45,7 +45,10 @@ npm run db:setup
 
 - `apps/api/prisma/ddl.sql`: toàn bộ định nghĩa bảng, cột, khoá, index và constraint.
 - `apps/api/prisma/dml.sql`: 7 danh mục chuẩn cùng 3 admin và 3 user demo.
-- `apps/api/prisma/dml-products.sql`: danh mục sản phẩm, đường dẫn ảnh và tồn đầu kỳ.
+
+### Tài khoản kiểm thử
+
+`db:setup` tạo lại sáu tài khoản kiểm thử với mật khẩu ngẫu nhiên mới. Danh tính và vai trò được liệt kê trong [`apps/TEST_LOGIN_ACCOUNTS.md`](apps/TEST_LOGIN_ACCOUNTS.md); mật khẩu chỉ được ghi vào file local `TEST_LOGIN_ACCOUNTS.generated.md` ở thư mục gốc, file này đã được Git ignore. Đọc file local sau khi setup và đổi mật khẩu sau lần đăng nhập đầu tiên. Không sao chép mật khẩu vào tài liệu hoặc mã nguồn được commit.
 
 `db:setup` sinh Prisma Client, áp dụng cả ba file SQL trong một giao dịch và kiểm tra database qua Prisma. Khi chỉ cần sinh lại client từ `schema.prisma`, chạy `npm run db:generate`. Lệnh này không reset database.
 
