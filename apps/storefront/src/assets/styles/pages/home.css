@@ -1246,3 +1246,11 @@
     margin-inline-start: 4px;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  #storefront-view.commerce-home #promo-banners .commerce-promo,
+  #storefront-view.commerce-home #promo-banners .commerce-promo-copy button {
+    transition: none;
+    transform: none;
+  }
+}

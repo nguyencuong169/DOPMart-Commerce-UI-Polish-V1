@@ -9,9 +9,10 @@ interface PastPurchase {
 
 /** Only offer currently purchasable SKUs, using today's catalog and prices. */
 export function recentPurchases(products: Product[], orders: PastPurchase[], limit: number) {
-  const available = new Map(products.filter(p => stockLimit(p) > 0).map(p => [p.id, p]));
+  const available = new Map(products.filter((p) => stockLimit(p) > 0).map((p) => [p.id, p]));
   const recent: Product[] = [];
-  const delivered = orders.filter(o => o.statusKey === 'delivered')
+  const delivered = orders
+    .filter((o) => o.statusKey === 'delivered')
     .sort((a, b) => Date.parse(b.isoDate) - Date.parse(a.isoDate));
   for (const order of delivered) {
     for (const item of order.items) {

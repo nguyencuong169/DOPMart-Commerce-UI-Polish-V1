@@ -448,25 +448,30 @@
   }
 }
 
+/* The skeleton follows the card grid, including its mobile named areas. */
 .commerce27-card-skeleton .commerce27-skeleton-media {
   border-radius: var(--commerce-media-radius);
   background: var(--commerce-neutral);
-  aspect-ratio: 1;
+  height: clamp(164px, 13vw, 200px);
+  margin-top: 40px;
   padding: 0;
 }
-
 .commerce27-card-skeleton .commerce27-skeleton-copy {
   align-content: center;
+  margin-bottom: 21px;
 }
-
 .commerce27-card-skeleton .commerce-card-skeleton-footer {
   padding-inline: 2px;
 }
-
 @media (max-width: 767px) {
-  .commerce27-card-skeleton .commerce27-skeleton-copy {
-    height: 36.4px;
+  .commerce27-card-skeleton .commerce27-skeleton-media {
+    grid-area: visual;
+    height: auto;
+    aspect-ratio: 1 / .96;
+    margin-top: 40px;
   }
+  .commerce27-card-skeleton .commerce27-skeleton-copy { grid-area: copy; margin-bottom: 5px; }
+  .commerce27-card-skeleton .commerce-card-skeleton-footer { grid-area: purchase; width: 100%; }
 }
 
 .commerce219-quick::backdrop {
@@ -504,7 +509,7 @@
 }
 
 .commerce27-card-skeleton .commerce-card-skeleton-footer {
-  grid-template-columns: minmax(0,1fr) 94px;
+  grid-template-columns: minmax(0,1fr) var(--commerce-touch);
   min-height: var(--commerce-touch);
   gap: 6px;
 }
@@ -515,15 +520,10 @@
   border-radius: var(--commerce-control-radius);
 }
 
-@container commerce-card (max-width: 209px) {
+@container commerce-card (max-width: 218px) {
   .commerce27-card-skeleton .commerce-card-skeleton-footer {
-    grid-template-columns: minmax(0,1fr) var(--commerce-touch);
-  }
-}
-
-@media (max-width: 767px) {
-  .commerce27-card-skeleton .commerce-card-skeleton-footer {
-    grid-template-columns: minmax(0,1fr) var(--commerce-touch);
+    grid-template-columns: 1fr;
+    grid-template-rows: 22px var(--commerce-touch);
   }
 }
 

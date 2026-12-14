@@ -24,7 +24,7 @@ async function toggleInviteInput() {
   if (showInviteInput.value) {
     await nextTick();
     inviteInputRef.value?.focus({ preventScroll: true });
-    inviteInputRef.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    inviteInputRef.value?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
 }
 
@@ -466,7 +466,7 @@ function handleJoinByCode() {
   transition: transform 280ms var(--ease-out);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .group-banner-card:hover .group-visual-frame img {
     transform: scale(1.03);
   }

@@ -13,7 +13,7 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
 <footer class="site-footer commerce-footer">
   <div class="footer-inner">
     <div class="footer-brand-group">
-      <RouterLink class="brand-logo" to="/" aria-label="DOP Mart – Trang chủ"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span></RouterLink>
+      <RouterLink class="brand-logo" to="/" aria-label="DOP Mart – Trang chủ"><span class="brand-dop">DOP </span><span class="brand-mart">Mart</span></RouterLink>
       <strong class="footer-slogan">Small Money. Big Happy.</strong>
       <p>Ở nhà có vợ. Ở công ty có DOP.</p>
     </div>
