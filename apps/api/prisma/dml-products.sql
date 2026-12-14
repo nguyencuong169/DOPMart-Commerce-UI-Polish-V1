@@ -167,3 +167,49 @@ WHERE p."id" IN (
     'sku-23291','sku-22348'
   )
 ON CONFLICT ("id") DO NOTHING;
+
+-- Synchronized multi-unit packaging & per-unit studio packshots for drink/dairy SKUs
+INSERT INTO "ProductUnit" (
+  "id", "productId", "name", "multiplier", "price", "oldPrice", "imagePath", "isDefault", "sortOrder"
+) VALUES
+  -- sku-00362: TH true Milk ít đường 110ml
+  ('unit-00362-box',    'sku-00362', 'Hộp 110ml',     1,   7000,  NULL, 'uploads/products/sku-00362/box.jpg',       false, 0),
+  ('unit-00362-pack',   'sku-00362', 'Lốc 4 hộp',     4,  27400,  NULL, 'uploads/products/sku-00362/packshot.webp', true,  1),
+  ('unit-00362-carton', 'sku-00362', 'Thùng 48 hộp', 48, 319000,  NULL, 'uploads/products/sku-00362/carton.jpg',    false, 2),
+
+  -- sku-00058: TH true Milk không đường 180ml
+  ('unit-00058-box',    'sku-00058', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00058/box.jpg',       false, 0),
+  ('unit-00058-pack',   'sku-00058', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00058/pack.webp',     true,  1),
+  ('unit-00058-carton', 'sku-00058', 'Thùng 48 hộp', 48, 505000,  NULL, 'uploads/products/sku-00058/carton.jpg',    false, 2),
+
+  -- sku-00355: TH true Milk ít đường 180ml
+  ('unit-00355-box',    'sku-00355', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00355/box.jpg',       false, 0),
+  ('unit-00355-pack',   'sku-00355', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00355/pack.jpg',      true,  1),
+  ('unit-00355-carton', 'sku-00355', 'Thùng 48 hộp', 48, 505000,  NULL, 'uploads/products/sku-00355/carton.jpg',    false, 2),
+
+  -- sku-05823: Sữa chua Vinamilk không đường 100g
+  ('unit-05823-cup',    'sku-05823', 'Hộp 100g',      1,   7000,  NULL, 'uploads/products/sku-05823/cup.jpg',       false, 0),
+  ('unit-05823-pack',   'sku-05823', 'Lốc 4 hộp',     4,  26100,  NULL, 'uploads/products/sku-05823/packshot.webp', true,  1),
+  ('unit-05823-carton', 'sku-05823', 'Thùng 48 hộp', 48, 299000,  NULL, 'uploads/products/sku-05823/carton.jpg',    false, 2),
+
+  -- sku-13828: Sữa chua Vinamilk ít đường 100g
+  ('unit-13828-cup',    'sku-13828', 'Hộp 100g',      1,   7000,  NULL, 'uploads/products/sku-13828/cup.jpg',       false, 0),
+  ('unit-13828-pack',   'sku-13828', 'Lốc 4 hộp',     4,  26100,  NULL, 'uploads/products/sku-13828/packshot.webp', true,  1),
+  ('unit-13828-carton', 'sku-13828', 'Thùng 48 hộp', 48, 299000,  NULL, 'uploads/products/sku-13828/carton.jpg',    false, 2),
+
+  -- sku-04990: Nước tăng lực Red Bull lon 250ml
+  ('unit-04990-can',    'sku-04990', 'Lon 250ml',     1,  12500,  NULL, 'uploads/products/sku-04990/can.jpg',       false, 0),
+  ('unit-04990-pack',   'sku-04990', 'Lốc 6 lon',     6,  70700,  NULL, 'uploads/products/sku-04990/pack.webp',     true,  1),
+  ('unit-04990-carton', 'sku-04990', 'Thùng 24 lon', 24, 275000,  NULL, 'uploads/products/sku-04990/carton.jpg',    false, 2),
+
+  -- sku-07617: Nước tăng lực Red Bull Extra lon 250ml
+  ('unit-07617-can',    'sku-07617', 'Lon 250ml',     1,  11200,  NULL, 'uploads/products/sku-07617/can.webp',      true,  0),
+  ('unit-07617-pack',   'sku-07617', 'Lốc 6 lon',     6,  65000,  NULL, 'uploads/products/sku-07617/pack.webp',     false, 1),
+  ('unit-07617-carton', 'sku-07617', 'Thùng 24 lon', 24, 252000,  NULL, 'uploads/products/sku-07617/carton.jpg',    false, 2)
+ON CONFLICT ("productId", "name") DO UPDATE SET
+  "multiplier" = EXCLUDED."multiplier",
+  "price" = EXCLUDED."price",
+  "oldPrice" = EXCLUDED."oldPrice",
+  "imagePath" = EXCLUDED."imagePath",
+  "isDefault" = EXCLUDED."isDefault",
+  "sortOrder" = EXCLUDED."sortOrder";

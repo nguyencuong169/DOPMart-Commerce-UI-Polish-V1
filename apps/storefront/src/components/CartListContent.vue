@@ -26,8 +26,14 @@ onMounted(async () => {
 const emit = defineEmits<{ change: [id: string, delta: number]; order: []; close: []; gotoShelf: [] }>();
 
 function itemProduct(item: CartItem) {
-  const pid = item.productId || item.id;
-  return products.find(product => product.id === pid) ?? item.product;
+  const pid = item.productId || item.id.split(':')[0];
+  const product = products.find(p => p.id === pid) ?? item.product;
+  if (!product) return undefined;
+  if (item.unitId && product.units?.length) {
+    const matched = product.units.find(u => u.id === item.unitId);
+    if (matched?.imagePath) return { ...product, imagePath: matched.imagePath };
+  }
+  return product;
 }
 
 function itemUnitPrice(item: CartItem) {
