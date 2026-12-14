@@ -84,7 +84,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
  <PosError :message="error" tone="coral"/>
  <p v-if="message" role="status" class="receipt-message">{{message}}</p>
  <section class="receipt-ticket pos-data-panel">
-  <div class="panel-head"><div><h2>[TAO_PHIEU_NHAP_KHO]</h2><p>Lưu nháp không thay đổi tồn kho; chỉ xác nhận mới ghi nhận nhập kho</p></div><strong class="receipt-total mono">{{total.toLocaleString('vi-VN')}} đ</strong></div>
+  <div class="panel-head"><div><h2>Tạo phiếu nhập kho</h2><p>Lưu nháp không thay đổi tồn kho; chỉ xác nhận mới ghi nhận nhập kho</p></div><strong class="receipt-total mono">{{total.toLocaleString('vi-VN')}} đ</strong></div>
   <form class="pos-admin-form" @submit.prevent="saveDraft">
    <label class="pos-admin-field"><span>Mã phiếu</span><input v-model="reference" required maxlength="80" placeholder="PN-2026-001"/></label>
    <label class="pos-admin-field"><span>Nhà cung cấp</span><input v-model="supplierName" required maxlength="160" placeholder="Tên nhà cung cấp"/></label>
@@ -116,7 +116,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
   </form>
  </section>
  <section class="receipt-ticket pos-data-panel">
-  <div class="panel-head"><div><h2>[DANH_SACH_PHIEU_NHAP]</h2><p>100 phiếu gần nhất · lọc theo ngày tạo</p></div></div>
+  <div class="panel-head"><div><h2>Danh sách phiếu nhập</h2><p>100 phiếu gần nhất · lọc theo ngày tạo</p></div></div>
   <div class="pos-table-wrap"><table class="pos-table"><thead><tr><th>Mã phiếu</th><th>Nhà cung cấp</th><th>Số dòng</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>
    <tr v-for="r in filteredRows" :key="r.id"><td class="mono">{{r.reference}}</td><td>{{r.supplierName}}</td><td class="mono">{{r.items.length}}</td><td><span class="tag-pos" :class="r.status==='CONFIRMED'?'tag-pos--neon':'tag-pos--amber'">{{r.status==='CONFIRMED'?'Đã xác nhận':'Nháp'}}</span></td><td class="mono">{{new Date(r.createdAt).toLocaleString('vi-VN')}}</td><td><button v-if="r.status==='DRAFT'" class="pos-btn pos-btn--neon" :disabled="saving" @click="confirmReceipt(r)">Xác nhận nhập</button><span v-else>Đã ghi kho</span></td></tr>
    <tr v-if="!filteredRows.length"><td colspan="6" class="pos-empty-cell">Chưa có phiếu nhập kho</td></tr>

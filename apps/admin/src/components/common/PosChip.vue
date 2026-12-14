@@ -44,7 +44,7 @@ const emit = defineEmits<{
   font-size: var(--fs-xs);
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .pos-chip-btn:hover {
   border-color: var(--line-bright);

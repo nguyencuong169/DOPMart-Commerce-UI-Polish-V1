@@ -185,7 +185,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
     <section v-if="!busy" class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
-          <h2>[TAO_HOAC_CAP_NHAT_DANH_MUC]</h2>
+          <h2>Tạo hoặc cập nhật danh mục</h2>
           <p>Thông tin danh mục được quản lý và đồng bộ qua API</p>
         </div>
         <span class="tag-pos tag-pos--neon">{{ editing ? 'ĐANG CHỈNH SỬA' : 'DANH MỤC MỚI' }}</span>
@@ -234,7 +234,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
     <section v-if="!busy" class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
-          <h2>[DANH_SACH_DANH_MUC]</h2>
+          <h2>Danh sách danh mục</h2>
           <p>Danh mục đang được sử dụng trong catalog sản phẩm</p>
         </div>
         <div class="act-group"><span class="tag-pos tag-pos--sky">{{ s.categories.length }} MỤC</span></div>

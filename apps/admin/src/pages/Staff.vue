@@ -73,7 +73,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
     <section v-if="!busy && !error" class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
-          <h2>[TAO_TAI_KHOAN_NHAN_VIEN]</h2>
+          <h2>Tạo tài khoản nhân viên</h2>
           <p>Phân quyền truy cập cổng quản trị DOP Mart theo vai trò</p>
         </div>
         <span class="tag-pos tag-pos--neon">ADMIN RBAC</span>
@@ -114,7 +114,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
     <section v-if="!busy && !error" class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
-          <h2>[DANH_SACH_NHAN_VIEN]</h2>
+          <h2>Danh sách nhân viên</h2>
           <p>Điều chỉnh vai trò hoặc trạng thái hoạt động trực tiếp trên bảng</p>
         </div>
         <div class="act-group">

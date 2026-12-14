@@ -109,7 +109,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
     <section v-if="dashboardStats && !error" class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
-          <h2>[BAO_CAO_DOANH_THU_LOI_NHUAN]</h2>
+          <h2>Báo cáo doanh thu &amp; lợi nhuận</h2>
           <p>Tính trên các đơn đã giao hoàn tất (completed) theo thời gian hoàn thành · miễn phí giao hàng nội bộ</p>
         </div>
         <span class="tag-pos tag-pos--neon">{{ dashboardStats.completedOrders }} / {{ dashboardStats.orders }} ĐƠN HOÀN THÀNH</span>
@@ -147,7 +147,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
     <section class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
-          <h2>[GIA_TRI_TON_KHO_THEO_DANH_MUC]</h2>
+          <h2>Giá trị tồn kho theo danh mục</h2>
           <p>Chỉ tính sản phẩm đang kinh doanh · đối chiếu giá vốn bình quân và giá bán niêm yết (115%). Danh mục còn SKU thiếu giá vốn sẽ không hiển thị tổng giá vốn/lãi tiềm năng.</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ rows.length }} DANH MỤC</span></div>

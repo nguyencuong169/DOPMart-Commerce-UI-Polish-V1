@@ -157,7 +157,7 @@ const barHover = ref<{
   bills: string;
   note: string;
 } | null>(null);
-const donutHover = ref<{ cat: string; pct: string } | null>(null);
+const activeCategory = ref<string | null>(null);
 
 const kpiLowVal = computed(() =>
   catalogLoaded.value
@@ -351,15 +351,18 @@ function clearBarHover() {
   barHover.value = null;
 }
 
-function setDonutHover(cat: string, pct: string) {
-  donutHover.value = { cat, pct };
+function setActiveCategory(cat: string) {
+  activeCategory.value = cat;
 }
 
-function clearDonutHover() {
-  donutHover.value = null;
+function clearActiveCategory() {
+  activeCategory.value = null;
 }
 
-// Bar chart data from real orders grouped by day (7 days)
+const BAR_BASELINE_Y = 128;
+const BAR_MAX_HEIGHT = 100;
+
+// Bar chart data from real orders grouped by day (7 days, honest 0 baseline)
 const barDays = computed(() => {
   const byDay = new Map<string, { total: number; count: number }>();
   (stats.value?.dailyCompletedOrders ?? []).forEach((o) => {
@@ -388,15 +391,18 @@ const barDays = computed(() => {
     valNum: day.total,
     bills: `${day.count} đơn hoàn thành`,
     note: day.total > 0 && day.total === peak ? "Giá trị cao nhất" : "Giá trị trong ngày",
-    height: 44 + (day.total / maxTotal) * 60,
+    height:
+      day.total > 0
+        ? Math.max(4, Math.round((day.total / maxTotal) * BAR_MAX_HEIGHT))
+        : 0,
     isPeak: day.total > 0 && day.total === peak,
   }));
 });
 
 const barX = (i: number) => 34 + i * 54;
-const barY = (h: number) => 84 - (h - 44);
+const barY = (h: number) => BAR_BASELINE_Y - h;
 
-// Donut segments from catalog categories (6 design categories)
+// Horizontal proportion bars from catalog categories (sorted descending by SKU count)
 const categoryMap: Record<string, { label: string; color: string; order: number }> = {
   drinks: { label: "Đồ uống", color: "var(--cat-drink)", order: 0 },
   snacks: { label: "Snack", color: "var(--cat-snack)", order: 1 },
@@ -406,7 +412,7 @@ const categoryMap: Record<string, { label: string; color: string; order: number 
   combo: { label: "Combo", color: "var(--cat-combo)", order: 5 },
 };
 
-const donutSegs = computed(() => {
+const categoryBars = computed(() => {
   if (!catalogLoaded.value) return [];
   const counts: Record<string, number> = {};
   catalog.products
@@ -416,29 +422,28 @@ const donutSegs = computed(() => {
         counts[p.category] = (counts[p.category] || 0) + 1;
       }
     });
-  const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
-  const C = 2 * Math.PI * 68;
-  let offset = 0;
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  if (!total) return [];
   return Object.entries(categoryMap)
     .filter(([k]) => counts[k])
-    .sort((a, b) => a[1].order - b[1].order)
+    .sort((a, b) => counts[b[0]] - counts[a[0]] || a[1].order - b[1].order)
     .map(([k, m]) => {
-      const cnt = counts[k];
-      const pct = Math.round((cnt / total) * 100);
-      const dash = (pct / 100) * C;
-      const gap = C - dash;
-      const seg = {
+      const count = counts[k];
+      const pctNum = Math.round((count / total) * 100);
+      return {
+        key: k,
         cat: m.label,
-        pct: `${pct}%`,
+        count,
+        pctNum,
+        pct: `${pctNum}%`,
         color: m.color,
-        dash,
-        gap,
-        offset: -offset,
       };
-      offset += dash;
-      return seg;
     });
 });
+
+const totalActiveCatalogCount = computed(() =>
+  categoryBars.value.reduce((sum, item) => sum + item.count, 0)
+);
 
 const allRealOrders = computed(() =>
   [...realOrders.value]
@@ -613,7 +618,7 @@ function receiptFootStatusText(status: string): string {
   <section class="pos-bento-2">
     <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
       <PosPanelHead
-        title="[GIA_TRI_DON_HOAN_THANH_7_NGAY]"
+        title="Giá trị đơn hoàn thành 7 ngày"
         subtitle="Doanh thu thuần sau khuyến mãi · miễn phí giao nội bộ · đủ 7 ngày"
         :tagLabel="`Hôm nay • ${barDays[6]?.val || '0đ'}`"
         tagTone="neon"
@@ -656,7 +661,7 @@ function receiptFootStatusText(status: string): string {
           v-for="(b, i) in barDays"
           :key="b.key"
           class="bar-col-group"
-          :class="{ active: b.isPeak }"
+          :class="{ active: b.isPeak, 'bar-col-group--zero': b.height === 0 }"
           :data-day="b.day"
           :data-val="b.val"
           :data-bills="b.bills"
@@ -668,6 +673,16 @@ function receiptFootStatusText(status: string): string {
           @mouseleave="clearBarHover"
         >
           <rect
+            class="bar-hit-area"
+            :x="barX(i) - 6"
+            y="20"
+            width="44"
+            height="134"
+            fill="transparent"
+          />
+          <rect
+            v-if="b.height > 0"
+            class="bar-rect"
             :x="barX(i)"
             :y="barY(b.height)"
             width="32"
@@ -676,6 +691,16 @@ function receiptFootStatusText(status: string): string {
             :fill="b.isPeak ? 'url(#posBarPeak)' : 'url(#posBarNeon)'"
             :stroke="b.isPeak ? '#FBBF24' : '#4ADE80'"
             :stroke-width="b.isPeak ? 1.5 : 1.2"
+          />
+          <rect
+            v-else
+            class="bar-zero-tick"
+            :x="barX(i)"
+            y="126"
+            width="32"
+            height="2"
+            rx="1"
+            fill="#3F4E66"
           />
           <text
             class="val-txt"
@@ -705,81 +730,48 @@ function receiptFootStatusText(status: string): string {
     <!-- TỶ TRỌNG DANH MỤC -->
     <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
       <PosPanelHead
-        title="[CO_CAU_SAN_PHAM_THEO_DANH_MUC]"
+        title="Cơ cấu sản phẩm theo danh mục"
         subtitle="Tỷ lệ số sản phẩm đang kinh doanh theo danh mục"
-        :tagLabel="`${donutSegs[0]?.pct || '0%'} cơ cấu`"
+        :tagLabel="`${totalActiveCatalogCount} SKU • ${categoryBars.length} nhóm`"
         tagTone="neon"
       />
 
-      <div class="donut-split-2-1">
-        <div class="donut-stage">
-          <svg
-            class="donut-ring-svg"
-            viewBox="0 0 180 180"
-            role="img"
-            aria-label="Biểu đồ cơ cấu sản phẩm theo danh mục"
-          >
-            <circle
-              cx="90"
-              cy="90"
-              r="68"
-              fill="none"
-              stroke="#182130"
-              stroke-width="20"
-              stroke-dasharray="4 3"
-            />
-            <g transform="rotate(-90 90 90)">
-              <circle
-                v-for="s in donutSegs"
-                :key="s.cat"
-                class="seg"
-                :data-cat="s.cat"
-                :data-pct="s.pct"
-                cx="90"
-                cy="90"
-                r="68"
-                fill="none"
-                :stroke="s.color"
-                stroke-width="20"
-                :stroke-dasharray="s.dash.toFixed(1) + ' ' + s.gap.toFixed(1)"
-                :stroke-dashoffset="s.offset.toFixed(1)"
-                :tabindex="0"
-                @focus="setDonutHover(s.cat, s.pct)"
-                @blur="clearDonutHover"
-                @mouseenter="setDonutHover(s.cat, s.pct)"
-                @mouseleave="clearDonutHover"
-              />
-            </g>
-          </svg>
-
-          <div class="donut-center-readout">
-            <div class="donut-center-pct">
-              {{ donutHover?.pct || donutSegs[0]?.pct || "32%" }}
-            </div>
-            <div class="donut-center-name">
-              {{ donutHover?.cat || donutSegs[0]?.cat || "Đồ uống" }}
-            </div>
-            <div class="donut-center-sub">{{ donutSegs.length }} NHÓM</div>
+      <div
+        v-if="categoryBars.length"
+        class="cat-bars-list"
+        role="list"
+        aria-label="Cơ cấu sản phẩm theo danh mục"
+      >
+        <div
+          v-for="item in categoryBars"
+          :key="item.key"
+          class="cat-bar-row"
+          :class="{ active: activeCategory === item.cat }"
+          role="listitem"
+          tabindex="0"
+          @mouseenter="setActiveCategory(item.cat)"
+          @mouseleave="clearActiveCategory"
+          @focus="setActiveCategory(item.cat)"
+          @blur="clearActiveCategory"
+        >
+          <div class="cat-bar-meta">
+            <span class="cat-dot" :style="{ background: item.color }"></span>
+            <span class="cat-bar-name">{{ item.cat }}</span>
+            <span class="cat-bar-stats mono">
+              <span class="cat-bar-count">{{ item.count }} SKU</span>
+              <span class="cat-bar-pct">{{ item.pct }}</span>
+            </span>
+          </div>
+          <div class="cat-bar-track" aria-hidden="true">
+            <div
+              class="cat-bar-fill"
+              :style="{ width: `${Math.max(item.pctNum, 2)}%`, background: item.color }"
+            ></div>
           </div>
         </div>
-
-        <div class="cat-chip-grid">
-          <button
-            v-for="s in donutSegs"
-            :key="s.cat"
-            type="button"
-            class="cat-chip"
-            :class="{ active: donutHover?.cat === s.cat }"
-            data-cat="s.cat"
-            data-pct="s.pct"
-            @mouseenter="setDonutHover(s.cat, s.pct)"
-            @mouseleave="clearDonutHover"
-          >
-            <span class="cat-dot" :style="{ background: s.color }"></span>
-            <span class="cat-chip-name">{{ s.cat }}</span>
-            <span class="cat-chip-pct">{{ s.pct }}</span>
-          </button>
-        </div>
+      </div>
+      <div v-else class="cat-bars-empty">
+        Chưa có dữ liệu sản phẩm đang kinh doanh.
       </div>
     </div>
   </section>
@@ -787,7 +779,7 @@ function receiptFootStatusText(status: string): string {
   <!-- HÀNG 3: ĐƠN HÀNG GẦN ĐÂY & SẢN PHẨM / KHO HÀNG CẦN NHẬP -->
   <section class="pos-bento-2 pos-bento-grow">
     <div class="receipt-ticket" id="ordersSection">
-      <PosPanelHead title="[DON_HANG_GAN_DAY]" subtitle="10 đơn hàng mới nhất" />
+      <PosPanelHead title="Đơn hàng gần đây" subtitle="10 đơn hàng mới nhất" />
       <div
         class="pos-table-wrap dashboard-scroll"
         tabindex="0"
@@ -927,7 +919,7 @@ function receiptFootStatusText(status: string): string {
 
     <div class="receipt-ticket" id="stockSection">
       <PosPanelHead
-        title="[TON_KHO_CAN_NHAP]"
+        title="Tồn kho cần nhập"
         subtitle="Danh sách sản phẩm cần nhập kho"
         :tagLabel="urgentSkuCount + ' mã'"
         tagTone="amber"
@@ -1163,15 +1155,25 @@ function receiptFootStatusText(status: string): string {
   transition: opacity 0.14s ease;
 }
 
-.bar-col-group rect {
+.bar-col-group--zero .val-txt {
+  fill: var(--text-dim);
+  font-weight: 700;
+}
+
+.bar-col-group rect.bar-rect {
   transition: filter 0.14s ease, stroke-width 0.14s ease;
 }
 
-.bar-col-group:hover rect,
-.bar-col-group:focus-visible rect,
-.bar-col-group.active rect {
+.bar-col-group:hover rect.bar-rect,
+.bar-col-group:focus-visible rect.bar-rect,
+.bar-col-group.active rect.bar-rect {
   stroke-width: 2;
   filter: brightness(1.18);
+}
+
+.bar-col-group:hover rect.bar-zero-tick,
+.bar-col-group:focus-visible rect.bar-zero-tick {
+  fill: var(--neon);
 }
 
 .bar-hover-readout {
@@ -1195,107 +1197,37 @@ function receiptFootStatusText(status: string): string {
   font-weight: 800;
 }
 
-.donut-split-2-1 {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-}
-
-.donut-stage {
-  position: relative;
-  width: 172px;
-  height: 172px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: rgba(9, 12, 16, 0.65);
-  border: 1.5px dashed var(--line-bright);
-}
-
-.donut-ring-svg {
-  width: 172px;
-  height: 172px;
-  overflow: visible;
-}
-
-.donut-ring-svg circle.seg {
-  cursor: pointer;
-  transition: stroke-width 0.16s ease, opacity 0.16s ease;
-}
-
-.donut-ring-svg circle.seg:focus-visible {
-  outline: 2px solid var(--neon);
-  outline-offset: 2px;
-}
-
-.donut-center-readout {
-  position: absolute;
-  inset: 34px;
-  border-radius: 50%;
-  background: #0b0f15;
-  border: 1.5px dashed var(--line-neon);
+.cat-bars-list {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  pointer-events: none;
-  padding: 6px;
-}
-
-.donut-center-pct {
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xl);
-  font-weight: 800;
-  color: var(--neon);
-  line-height: 1.1;
-}
-
-.donut-center-name {
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  color: var(--text-ink);
-  margin-top: 2px;
-}
-
-.donut-center-sub {
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  color: var(--text-dim);
-}
-
-.cat-chip-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  gap: 10px;
   width: 100%;
 }
 
-.cat-chip {
+.cat-bar-row {
   display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 8px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 10px;
   border-radius: 8px;
   background: var(--surface-pos);
   border: 1px dashed var(--line-crisp);
-  cursor: pointer;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--text-sub);
-  min-width: 0;
-  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.cat-chip:hover,
-.cat-chip.active {
+.cat-bar-row:hover,
+.cat-bar-row:focus-visible,
+.cat-bar-row.active {
   background: var(--surface-elev);
   border-color: var(--neon);
-  color: var(--text-ink);
+  outline: none;
+}
+
+.cat-bar-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .cat-dot {
@@ -1305,19 +1237,59 @@ function receiptFootStatusText(status: string): string {
   flex-shrink: 0;
 }
 
-.cat-chip-name {
+.cat-bar-name {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.cat-chip-pct {
+.cat-bar-stats {
   margin-left: auto;
-  font-family: var(--font-mono);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: var(--fs-xs);
-  font-weight: 800;
-  color: var(--text-ink);
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
+}
+
+.cat-bar-count {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.cat-bar-pct {
+  color: var(--text-ink);
+  font-weight: 800;
+  min-width: 34px;
+  text-align: right;
+}
+
+.cat-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(9, 12, 16, 0.72);
+  border: 1px solid var(--line-crisp);
+  overflow: hidden;
+}
+
+.cat-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.22s ease;
+}
+
+.cat-bars-empty {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  border: 1px dashed var(--line-crisp);
+  border-radius: 8px;
 }
 
 .pos-table-wrap {
@@ -1852,9 +1824,9 @@ function receiptFootStatusText(status: string): string {
     flex: 1 1 auto;
     min-height: 44px;
   }
-  .cat-chip {
+  .cat-bar-row {
     min-height: 44px;
-    padding: 8px 10px;
+    padding: 9px 10px;
   }
   .stock-row {
     min-height: 48px;
@@ -1988,12 +1960,6 @@ function receiptFootStatusText(status: string): string {
 }
 
 @media (max-width: 520px) {
-  .donut-split-2-1 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .cat-chip-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .pos-kpis .receipt-ticket {
     flex: 0 0 84%;
   }
@@ -2001,11 +1967,6 @@ function receiptFootStatusText(status: string): string {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-  }
-}
-@media (max-width: 360px) {
-  .cat-chip-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

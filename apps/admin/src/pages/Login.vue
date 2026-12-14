@@ -193,7 +193,7 @@ function handleResetSubmit() {
             />
           </div>
           <div id="emailErr" v-if="emailErr" class="field-err show">
-            [ERR_EMAIL]: Vui lòng nhập địa chỉ email quản trị hợp lệ.
+            Vui lòng nhập địa chỉ email quản trị hợp lệ.
           </div>
         </div>
 
@@ -238,7 +238,7 @@ function handleResetSubmit() {
             </button>
           </div>
           <div id="passErr" v-if="passErr" class="field-err show">
-            [ERR_PASS]: Mật khẩu cần tối thiểu 6 ký tự.
+            Mật khẩu cần tối thiểu 6 ký tự.
           </div>
         </div>
 
