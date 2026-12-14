@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onMounted, watch } from "vue";
 import {
   products,
   loadProducts,
@@ -11,6 +11,9 @@ import {
   initialLoading,
 } from "../stores/catalog";
 import { discovery, clearViewed } from "../stores/discovery";
+import { connected } from "../services/customer";
+import { loadOrders, orderState } from "../stores/orders";
+import { recentPurchases } from "../utils/recentPurchases";
 import { commerce } from "../stores/commerce";
 import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
@@ -24,6 +27,12 @@ import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { Truck, ShoppingBasket, Clock3, HeartHandshake } from "@lucide/vue";
 const HOME_SHELF_LIMIT = 4;
+const repeatItems = computed(() => connected.value
+  ? recentPurchases(products, orderState.orders, HOME_SHELF_LIMIT)
+  : []);
+watch(connected, signedIn => {
+  if (signedIn) void loadOrders();
+}, { immediate: true });
 const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
 // Keep a shelf stable while the customer clicks its cards. Refresh recommendations on re-entry.
 const personalization = {
@@ -71,14 +80,6 @@ const shelves = computed(() => {
       ).slice(0, HOME_SHELF_LIMIT),
     },
     {
-      id: "combo",
-      mode: "combo",
-      kicker: "MUA CÙNG ĐỒNG NGHIỆP",
-      title: "Combo văn phòng",
-      description: "Kết hợp món yêu thích, thêm vui mỗi ngày.",
-      items: comboItems.value.slice(0, HOME_SHELF_LIMIT),
-    },
-    {
       id: "new",
       mode: "new",
       kicker: "VỪA LÊN KỆ",
@@ -87,6 +88,14 @@ const shelves = computed(() => {
       items: products
         .filter((p) => p.isNew && p.category !== "combo")
         .slice(0, HOME_SHELF_LIMIT),
+    },
+    {
+      id: "combo",
+      mode: "combo",
+      kicker: "MUA CÙNG ĐỒNG NGHIỆP",
+      title: "DOP Combo",
+      description: "Kết hợp món yêu thích, thêm vui mỗi ngày.",
+      items: comboItems.value.slice(0, HOME_SHELF_LIMIT),
     },
   ];
 });
@@ -115,11 +124,21 @@ onMounted(loadHome);
         <button class="purchase-text-link" @click="loadHome">Thử lại</button>
       </p>
     </div>
+    <div v-if="hasCatalogSnapshot && !loading && !error && !products.length" class="container commerce214-home-state">
+      <EmptyState title="Chưa có sản phẩm" message="Kệ hàng đang được cập nhật. Bạn hãy quay lại sau nhé." />
+    </div>
+    <div v-if="repeatItems.length" class="container commerce28-home-recent">
+      <DiscoveryShelf
+        :items="repeatItems"
+        title="Mua lại gần đây"
+        description="Các món bạn đã nhận và hiện còn hàng."
+        kind="repurchase"
+      />
+    </div>
     <template v-for="shelf in shelves" :key="shelf.id">
-      <PromoBanner v-if="shelf.id === 'combo'" :loading="initialLoading" />
-      <GroupOrderBanner v-if="shelf.id === 'new'" />
+      <PromoBanner v-if="shelf.id === 'combo' && (initialLoading || products.length)" :loading="initialLoading" />
       <section
-        v-if="shelf.items.length || initialLoading"
+        v-if="shelf.items.length || (initialLoading && shelf.id !== 'combo')"
         :id="shelf.id + '-shelf'"
         class="section-block commerce-shelf"
         :class="{ 'commerce-combo-shelf': shelf.id === 'combo' }"
@@ -151,7 +170,8 @@ onMounted(loadHome);
         </div>
       </section>
     </template>
-    <div class="container commerce28-home-recent">
+    <GroupOrderBanner />
+    <div v-if="recent.length" class="container commerce28-home-recent">
       <DiscoveryShelf
         :items="recent"
         title="Sản phẩm đã xem gần đây"

@@ -87,21 +87,21 @@ function handleJoinByCode() {
             <span class="group-banner-highlight">Giao chung một đơn.</span>
           </h2>
           <p class="group-banner-desc">
-            Mở phòng đặt nhóm ngay tại đây, gửi link cho đồng nghiệp tự thêm snack hay đồ uống rồi chốt thanh toán một lần.
+            Mỗi người tự chọn món, cả nhóm thanh toán một lần.
           </p>
 
           <ol class="group-banner-steps" aria-label="Quy trình đặt đơn nhóm">
             <li>
               <span class="group-step-index">01</span>
-              <span class="group-step-text">Mở phòng theo khung giờ</span>
+              <span class="group-step-text">Chọn thời gian</span>
             </li>
             <li>
               <span class="group-step-index">02</span>
-              <span class="group-step-text">Chia sẻ link mời đồng nghiệp</span>
+              <span class="group-step-text">Gửi link mời</span>
             </li>
             <li>
               <span class="group-step-index">03</span>
-              <span class="group-step-text">Chốt giỏ và giao tận bàn</span>
+              <span class="group-step-text">Chốt đơn</span>
             </li>
           </ol>
 
@@ -126,7 +126,7 @@ function handleJoinByCode() {
               @click="handleCreateGroup"
             >
               <UsersRound :size="18" aria-hidden="true" />
-              <span>{{ busy ? 'Đang tạo phòng…' : 'Tạo đơn nhóm ngay' }}</span>
+              <span>{{ busy ? 'Đang tạo phòng…' : 'Tạo đơn nhóm' }}</span>
               <ArrowRight :size="17" aria-hidden="true" />
             </button>
 
@@ -185,7 +185,7 @@ function handleJoinByCode() {
   grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
   align-items: center;
   gap: clamp(20px, 2.8vw, 44px);
-  padding: clamp(22px, 2.6vw, 34px) clamp(24px, 3vw, 40px);
+  padding: clamp(18px, 2vw, 26px) clamp(24px, 3vw, 40px);
   border-radius: 20px;
   border: 1px solid color-mix(in srgb, var(--commerce-paper) 14%, transparent);
   background: linear-gradient(
@@ -228,7 +228,7 @@ function handleJoinByCode() {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 14px;
+  gap: 10px;
 }
 
 .group-banner-kicker {
@@ -244,7 +244,7 @@ function handleJoinByCode() {
 .group-banner-title {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: clamp(24px, 2.5vw, 36px);
+  font-size: clamp(23px, 2.2vw, 32px);
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.03em;
@@ -436,7 +436,7 @@ function handleJoinByCode() {
 .group-visual-frame {
   position: relative;
   width: 100%;
-  max-height: 360px;
+  max-height: 274px;
   aspect-ratio: 4 / 3;
   border-radius: 16px;
   overflow: hidden;
@@ -493,9 +493,11 @@ function handleJoinByCode() {
   }
   .group-banner-visual {
     order: -1;
+    min-width: 0;
   }
   .group-visual-frame {
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 2.5;
+    max-height: 154px;
     border-radius: 14px;
   }
   .group-banner-copy {
@@ -517,19 +519,19 @@ function handleJoinByCode() {
     line-height: 1.5;
   }
   .group-banner-steps {
-    grid-template-columns: 1fr;
-    gap: 8px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
     padding-top: 10px;
     margin-top: 2px;
   }
   .group-banner-steps li {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
   }
   .group-banner-actions {
     display: grid;
-    grid-template-columns: 126px minmax(0, 1fr);
+    grid-template-columns: 116px minmax(0, 1fr);
     gap: 8px;
     margin-top: 4px;
   }
@@ -537,10 +539,12 @@ function handleJoinByCode() {
     min-width: 0;
     width: 100%;
   }
+  .group-banner-cta svg:last-child { display: none; }
+  .group-step-text { font-size: 12px; }
   .group-banner-cta {
     width: 100%;
     min-height: 44px;
-    padding: 0 12px;
+    padding: 0 6px;
     gap: 6px;
     font-size: 13px;
     border-radius: 10px;
@@ -557,6 +561,11 @@ function handleJoinByCode() {
   }
 }
 
+@media (max-width: 359px) {
+  .group-banner-cta svg { display: none; }
+  .group-banner-cta { white-space: normal; line-height: 1.25; }
+  .group-banner-card { padding: 12px; gap: 12px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .group-visual-frame img,
   .group-banner-cta {

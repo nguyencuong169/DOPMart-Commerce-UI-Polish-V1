@@ -51,3 +51,55 @@ for (const width of [320, 390, 768, 1440]) {
     }
   });
 }
+
+for (const width of [320, 390, 768, 1440]) {
+  test(`offers and group ordering at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 844});
+    await page.goto('/');
+    const offers = page.locator('#promo-banners');
+    await expect(offers.locator('article')).toHaveCount(2);
+    await expect(page.locator('#new-shelf + #promo-banners')).toBeVisible();
+    const heights = await offers.locator('article').evaluateAll(rows => rows.map(row => row.offsetHeight));
+    expect(heights[0]).toBe(heights[1]);
+    expect(Math.max(...heights)).toBeLessThanOrEqual(width < 768 ? 200 : 230);
+    const group = page.locator('.group-banner-card');
+    expect(await group.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await group.evaluate(el => el.offsetHeight)).toBeLessThanOrEqual(width < 768 ? 485 : 380);
+    await group.locator('.group-invite-toggle').click();
+    await expect(group.locator('input')).toBeVisible();
+    await group.locator('.group-invite-toggle').click();
+    await expect(group.locator('input')).toHaveCount(0);
+    if (!await page.locator('#combo-shelf').count()) {
+      await offers.locator('.combo-promo button').click();
+      await expect(group.locator('.dop-select-trigger')).toBeFocused();
+    }
+  });
+}
+
+for (const width of [320, 390, 768, 1440]) {
+test(`active combo matches the offer height at ${width}px`, async ({page}) => {
+  await page.setViewportSize({width, height: 844});
+  await page.route('**/api/products', async route => {
+    const response = await route.fetch();
+    const rows = await response.json();
+    const pair = rows.filter((p: {imagePath?: string}) => p.imagePath).slice(0, 2);
+    await route.fulfill({response, json: [...rows, {...pair[0], id:'combo:sample', category:'combo', name:'Combo thử nghiệm',
+      comboItems: pair.map((p: {id: string}) => ({productId:p.id, qty:1}))}]});
+  });
+  await page.goto('/');
+  await expect(page.locator('#promo-banners + #combo-shelf .commerce223-combo-slot img')).toHaveCount(2);
+  await expect(page.locator('#combo-shelf + #group-order-banner')).toBeVisible();
+  const height = await page.locator('.combo-promo').evaluate(el => el.offsetHeight);
+  const card = page.locator('#combo-shelf .commerce-product-card').first();
+  expect(Math.abs(await card.evaluate(el => el.offsetHeight) - height)).toBeLessThanOrEqual(1);
+  await page.locator('.combo-promo button').click();
+  await expect(page).toHaveURL(/products.*category=combo/);
+});
+}
+
+test('empty catalog explains the state without blank shelves', async ({page}) => {
+  await page.route('**/api/products', route => route.fulfill({json: []}));
+  await page.goto('/');
+  await expect(page.getByRole('heading', {name: 'Chưa có sản phẩm'})).toBeVisible();
+  await expect(page.locator('.commerce-shelf')).toHaveCount(0);
+});
