@@ -20,6 +20,7 @@ export function calculateCartTotals(cart: CartItem[], products: Product[], coupo
     if (stock <= 0) return [];
     const qty = Math.min(stock, Math.max(1, Math.floor(item.qty)));
     const lineTotal = unitPrice * qty;
+    const displayProduct = unit?.imagePath ? { ...product, imagePath: unit.imagePath } : product;
     return [{
       ...item,
       productId: prodId,
@@ -27,7 +28,7 @@ export function calculateCartTotals(cart: CartItem[], products: Product[], coupo
       unitName,
       unitMultiplier: multiplier,
       unitPrice,
-      product,
+      product: displayProduct,
       qty,
       stock,
       checked: item.checked !== false,
