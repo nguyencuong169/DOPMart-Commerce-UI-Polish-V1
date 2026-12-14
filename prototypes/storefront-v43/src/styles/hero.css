@@ -1,0 +1,49 @@
+/* Trang chủ */
+.hero{height:74.1%;overflow:hidden}
+.hero .pages{top:53%}
+.showcase{position:absolute;width:45%;height:fit-content;left:43%;top:16.8%;display:flex;align-items:start;justify-content:center;outline-offset:-5px}
+.showcase .pack{width:100%;height:auto;transition:transform .6s cubic-bezier(.2,.7,.2,1);transform-origin:50% 23%}
+.showcase .classic{filter:saturate(.74) brightness(1.02) hue-rotate(-4deg)}
+.salty .showcase{width:42%;left:44%;top:20%}
+.salty .showcase .pack{transform:rotate(5deg)}
+@media(hover:hover){
+ .showcase:hover .pack{transform:scale(1.025)}
+ .salty .showcase:hover .pack{transform:rotate(3deg) scale(1.03)}
+}
+.copy{position:absolute;left:9.5%;top:28%;width:37%;pointer-events:none}
+.copy h1{font-size:min(4.78vw,8.3vh);line-height:1.12;letter-spacing:-.052em;font-weight:700}
+.copy p{text-wrap:balance;font-size:clamp(.875rem,min(1.21vw,2.2vh),1.5rem);line-height:1.65;margin-top:calc(var(--vh)*.028);color:#edf5ff;max-width:88%;letter-spacing:-.008em}
+.salty .copy p{max-width:82%}
+.hero-actions,.steps{display:flex;align-items:center;width:fit-content;pointer-events:auto}
+.hero-actions{margin-top:clamp(16px,4vh,56px);gap:clamp(16px,2.4vw,38px)}
+.explore.solid{width:clamp(48px,4.25vw,68px);height:clamp(48px,4.25vw,68px)}
+.explore .ico{width:46%;height:46%}
+.steps .line-btn{width:48px}
+.steps .line-btn[data-act=prev]{color:#ffffffbf}
+.steps .line-btn[data-act=next]{width:60px}
+.steps [data-act=next] .line-mark{width:42px}
+.steps .line-btn:hover{color:white}
+.promos{position:absolute;bottom:0;width:100%;height:32.99%;display:flex;align-items:flex-end}
+.promo{isolation:isolate;position:relative;overflow:hidden;text-align:left;display:block;height:100%;flex:none}
+.promo .tile-copy{position:absolute;display:block;left:14.2%;width:73.3%;top:21%;transition:transform .3s}
+.promo strong{font-size:clamp(1rem,min(1.62vw,3.2vh),2rem);line-height:1.35;display:block;letter-spacing:-.014em;font-weight:700}
+.tile-copy>span{display:block;margin-top:calc(var(--vh) * .017);font-size:clamp(.875rem,min(1.1vw,1.96vh),1.375rem);letter-spacing:-.003em;line-height:1.53;color:#fffffff0}
+.white{width:49.3%;height:78.53%;background:#fff;color:#0a0a0c}
+.white .tile-copy{top:22.2%;left:19.25%;width:52%}
+.white .tile-copy>span{color:#404045}
+.white .pack{height:139%;position:absolute;top:9.5%;left:86%;transform:translateX(-50%);transition:top .32s}
+.white:hover .pack{top:6%}
+.black{width:25%;background:#030304}
+.black::before{content:"DOP";position:absolute;bottom:-.19em;left:-.1em;font-size:12vw;letter-spacing:-.095em;color:#ffffff12;line-height:1;font-weight:800;z-index:-1;transition:transform .5s}
+.black:hover::before{transform:translateY(-4%)}
+.blue{width:25.7%;background:#1e65b0}
+.blue .tile-copy{left:17.25%;width:72%;top:20.4%}
+.ice{position:absolute;inset:auto 0 0 0;height:21%;background:url(../assets/ice.webp) center 49%/102% auto,#1d5797;opacity:.91;filter:brightness(.8) saturate(.78);transition:background-size .5s}
+.promo:hover .tile-copy{transform:translateY(-3px)}
+.blue:hover .ice{background-size:130% auto}
+
+.play{width:clamp(48px,5.1vw,80px);aspect-ratio:1;border-radius:50%;background:white;color:#164987;position:absolute;left:74.3%;top:0;translate:-50% -50%;display:grid;place-items:center}
+.play .ico{width:38%;height:38%;margin-left:1px}
+.play:hover{transform:scale(1.06)}
+.playing #stage *{pointer-events:none}
+.playing,.playing *{cursor:default!important}

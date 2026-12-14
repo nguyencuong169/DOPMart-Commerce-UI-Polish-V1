@@ -5,14 +5,14 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { RateLimiter } from './rate-limit';
 import { ProductImageStorage } from './product-image-storage';
 import { CategoryImageStorage } from './category-image-storage';
+import { apiOrigins } from './cors';
 import { AppModule } from './app.module';
 async function bootstrap(){
  const app=await NestFactory.create<NestExpressApplication>(AppModule);
  app.useBodyParser('json',{limit:'512kb'});
  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('Configure JWT_SECRET');
  app.setGlobalPrefix('api');
-  const origins=(process.env.CORS_ORIGINS||'http://localhost:5173,http://localhost:5174').split(',').map(s=>s.trim()).filter(Boolean);
- if(origins.includes('*'))throw new Error('Wildcard CORS is not allowed');
+ const origins = apiOrigins(process.env.CORS_ORIGINS, process.env.NODE_ENV);
  app.enableCors({origin:origins,methods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowedHeaders:['Content-Type','Authorization']});
  const limiter=new RateLimiter();
  app.use((req:any,res:any,next:()=>void)=>{

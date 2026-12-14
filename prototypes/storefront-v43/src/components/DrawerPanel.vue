@@ -1,0 +1,45 @@
+<script setup lang="ts">
+import { nextTick, watch, useTemplateRef } from 'vue'
+import { DialogContent, DialogDescription, DialogOverlay, DialogRoot, DialogTitle } from 'reka-ui'
+import AppIcon from './AppIcon.vue'
+import IconButton from './common/IconButton.vue'
+
+const props = defineProps<{ initial:boolean; page?:string; title: string; back: string; sample: boolean; left: boolean; busy: boolean; notice: boolean; search: boolean;
+  copy: { status: string; fallback: string }; version: number }>()
+const input = useTemplateRef<HTMLTextAreaElement>('copy-input')
+watch(() => props.copy.fallback, async fallback => {
+ if (!fallback) return
+ await nextTick()
+ input.value?.focus()
+ input.value?.select()
+})
+const emit = defineEmits<{ close: [] }>()
+</script>
+
+<template>
+  <DialogRoot :open="true" @update:open="open => { if (!open && !busy) emit('close') }">
+    <DialogOverlay class="drawer-overlay" :class="{ 'search-overlay': search }" />
+    <DialogContent id="drawer" open :data-page="page||undefined" :class="{ continuing:!initial, left, 'has-notice': notice, 'search-drawer': search }"
+      @open-auto-focus.prevent @close-auto-focus.prevent
+      @escape-key-down="event => { if (busy) event.preventDefault() }"
+      @pointer-down-outside="event => { if (busy) event.preventDefault() }">
+      <div class="dialog-head">
+        <button v-if="back" type="button" class="line-btn back" :data-act="back" title="Quay lại" aria-label="Quay lại">
+          <span class="line-mark" aria-hidden="true"></span>
+        </button>
+        <DialogTitle data-drawer-title tabindex="-1">{{ title }}</DialogTitle>
+        <DialogDescription class="sr">{{ title }} · DOP Mart</DialogDescription>
+        <IconButton action="close" icon="close" label="Đóng" :disabled="busy" />
+      </div>
+      <div class="dialog-content">
+        <div v-if="sample" class="case-bar">
+          <button data-act="cases"><AppIcon name="flask" />Dữ liệu thử</button>
+          <button data-act="exit-case">Thoát thử <AppIcon name="close" /></button>
+        </div>
+        <textarea v-if="copy.fallback" ref="copy-input" class="summary-copy" aria-label="Nội dung để sao chép" :value="copy.fallback" readonly />
+        <slot v-else />
+      </div>
+      <div class="dialog-foot"><slot name="footer" /><small v-if="copy.status" id="copy-status" role="status">{{ copy.status }}</small></div>
+    </DialogContent>
+  </DialogRoot>
+</template>

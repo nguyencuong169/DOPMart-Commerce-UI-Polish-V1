@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import type { ItemId } from '../domain/catalog'
+import { itemFor, newProducts } from '../domain/catalog'
+import { compactMoney, money, reduction } from '../domain/format'
+import AppIcon from './AppIcon.vue'
+import QuantityControl from './common/QuantityControl.vue'
+import PriceDisplay from './common/PriceDisplay.vue'
+import ProductPack from './ProductPack.vue'
+
+const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (id: ItemId, count: number) => void }>()
+const product = computed(() => itemFor(props.item))
+const quantity = ref(1)
+const percent = computed(() => reduction(product.value))
+const isNew = computed(() => !props.tour && typeof props.item === 'number' && newProducts.includes(props.item))
+const addLabel = computed(() => 'Thêm ' + product.value.name + ' vào giỏ')
+const description = computed(() => product.value.name + (product.value.parts ? ', ' + product.value.parts.length + ' món' : '')
+  + (isNew.value ? ', mới' : '') + ', ' + money(product.value.price) + (percent.value ? ', giảm ' + percent.value + '%' : ''))
+
+function addSelection() {
+ props.add(props.item, quantity.value)
+ quantity.value = 1
+}
+</script>
+
+<template>
+  <article class="shop-card" :class="{ item: shelf, 'wide-pack': typeof item === 'number' && item < 8 }">
+    <button class="shop-card-link" :data-act="product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="description">
+      <span class="shop-art">
+        <span v-if="product.parts" class="ensemble" :class="'parts-' + product.parts.length" aria-hidden="true">
+          <i class="shade"></i><ProductPack v-for="part in product.parts" :key="part" :sku="part" />
+        </span>
+        <span v-else class="pair">
+          <i class="shade"></i><span class="miniature"><ProductPack :sku="Number(item)" /></span>
+          <span class="main-pack"><ProductPack :sku="Number(item)" /></span>
+        </span>
+      </span>
+      <strong>{{ product.name }}</strong>
+    </button>
+    <div class="price-line">
+      <span v-if="product.parts" class="pack-count">{{ product.parts.length }} món</span>
+      <PriceDisplay :amount="product.price" compact />
+      <span v-if="percent" class="saving">−{{ percent }}%</span>
+      <span v-else-if="isNew" class="saving new-badge">Mới</span>
+      <button type="button" class="icon-btn touch-cart" :aria-label="addLabel" :title="addLabel" data-act="quick-add" :data-id="item">
+        <AppIcon :name="tour ? 'add-cart' : 'plus'" />
+      </button>
+    </div>
+    <div class="card-controls" role="group" :aria-label="'Chọn số lượng ' + product.name">
+      <QuantityControl :name="product.name" :quantity="quantity" @step="quantity += $event" />
+      <button type="button" class="icon-btn cart-add" :title="addLabel" :aria-label="addLabel" data-act="card-add" :data-id="item" @click.stop="addSelection">
+        <AppIcon name="add-cart" />
+      </button>
+    </div>
+  </article>
+</template>

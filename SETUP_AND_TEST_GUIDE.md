@@ -2,7 +2,7 @@
 
 ## 1. Yêu cầu
 
-- Node.js 22 và npm.
+- Node.js 22 và npm. Prototype v43 yêu cầu Node.js 22.18 trở lên.
 - PostgreSQL 16 đang chạy trên Windows.
 - PostgreSQL Command Line Tools (`psql`) có trong PATH hoặc nằm trong thư mục cài đặt mặc định.
 
@@ -25,11 +25,13 @@ PG_ADMIN_PASSWORD=YOUR_POSTGRES_SUPERUSER_PASSWORD
 PORT=3000
 PRODUCT_IMAGES_ROOT=./uploads/products
 JWT_SECRET="replace-with-a-random-secret-at-least-32-characters"
-CORS_ORIGINS=http://localhost:5173,http://localhost:5174
+CORS_ORIGINS=http://localhost:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:5175
 ENABLE_SWAGGER=false
 ```
 
 Admin và Storefront mặc định gọi `/api` và `/uploads` qua cùng origin. Vite chuyển tiếp các request này sang API cổng 3000. Chỉ cần đặt `VITE_API_BASE_URL` khi frontend phải gọi một API ở origin khác.
+
+Nếu `apps/api/.env` đã có `CORS_ORIGINS`, thêm `http://localhost:5175` và `http://127.0.0.1:5175` vào danh sách hiện có rồi khởi động lại API. Khi production gọi API khác origin, cấu hình danh sách theo đúng tên miền đã triển khai.
 
 ## 3. Khởi tạo database
 
@@ -65,5 +67,16 @@ Hoặc chạy cả ba:
 ```powershell
 npm run dev:all
 ```
+
+### Chạy thêm prototype Vue 3 v43
+
+Cài phụ thuộc riêng và mở prototype ở `http://localhost:5175`:
+
+```powershell
+npm ci --prefix prototypes/storefront-v43
+npm run dev:v43
+```
+
+Sau khi thiết lập API và cơ sở dữ liệu, có thể chạy cả bốn dịch vụ bằng `npm run dev:all:v43`. Prototype dùng dữ liệu mẫu. Vite đã cấu hình chuyển tiếp `/api`, `/uploads/products` và `/uploads/categories` sang API cổng `3000` để dùng khi chuyển từng chức năng sang API thật.
 
 Không chạy QA seed trên database phát triển hoặc production.

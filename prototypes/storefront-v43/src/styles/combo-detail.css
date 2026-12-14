@@ -1,0 +1,109 @@
+/* Every pack has its own space. Stage dimensions follow the portrait, not the window. */
+#viewport .is-bundle .portrait .combo-lineup{
+ list-style:none;display:grid;position:relative;inset:auto;translate:none;scale:1;transform:none;
+ width:calc(100% - 104px);height:auto;align-items:center;
+ grid-template-columns:repeat(var(--parts),minmax(0,1fr));margin:0;padding:0;gap:1.4cqw;
+ --lift:min(7cqh,5cqw);--image:min(43cqh,calc(74cqw / var(--parts) * 1.22))
+}
+.combo-lineup .combo-part{
+ text-align:center;min-width:0;display:flex;align-items:center;flex-direction:column;
+ font-size:clamp(.875rem,1.05vw,1.28rem);line-height:1.32;translate:0 var(--lift)
+}
+.combo-lineup .combo-part:nth-child(even){translate:0 calc(-1 * var(--lift))}
+.combo-lineup[data-count="3"] .combo-part:nth-child(2){translate:0 calc(-1.3 * var(--lift))}
+.combo-lineup .part-image{
+ display:flex;justify-content:center;align-items:end;height:var(--image);width:100%;
+ position:relative;isolation:isolate;container-type:size;margin-bottom:clamp(15px,3svh,32px)
+}
+.combo-lineup .part-image::before{
+ content:"";position:absolute;bottom:-7%;left:0;right:0;height:12%;z-index:-1;
+ background:radial-gradient(ellipse,#071435b8 0%,#07143568 37%,transparent 70%);filter:blur(3px)
+}
+.combo-lineup .part-image .pack{
+ height:min(100cqh,calc(94cqw / var(--art-ratio)));width:auto;flex:none;
+ filter:drop-shadow(0 7px 6px #0715364d);transition:scale .35s var(--ui-ease)
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .combo-part:hover .part-image .pack{scale:1.06}
+}
+.combo-part strong{text-wrap:balance;font-weight:600}
+.combo-part small{color:#dfedff;font-size:.89em;margin-top:4px}
+.part-value{display:flex;justify-content:center;gap:3px .5em;flex-wrap:wrap;align-items:baseline;margin-top:.65em}
+.part-value b{font-size:1.13em;font-weight:700}
+.part-value del{font-size:.87em;color:#d8e9fa}
+.combo-summary{padding-block:clamp(20px,3.2vh,42px);border-bottom:1px solid var(--divider)}
+.bundle-price{display:flex;align-items:center;gap:15px}
+.bundle-price b{font-size:clamp(1.85rem,2.65vw,3.35rem);line-height:1.18;letter-spacing:-.04em}
+.bundle-off{padding:4px 10px;background:#c2f3db;color:#0a4838;border-radius:20px;font-size:1rem;font-weight:700}
+.combo-summary p{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;margin-top:10px;color:var(--secondary);font-size:clamp(.9rem,1vw,1.12rem)}
+.combo-summary p strong{color:#c2f3db;margin-left:6px;font-weight:600}
+.allocation-caption,.split-note{font-size:.9rem;line-height:1.55;color:#dbeafd}
+.split-note{margin-bottom:18px}
+.breakdown .split-price{display:grid;text-align:right;gap:2px;white-space:nowrap;font-size:.95rem}
+.breakdown .split-price small{color:#c2f3db}
+.breakdown .line-text small{color:#daeaff}
+#viewport .is-bundle .more-facts span,#viewport .is-bundle .more-facts .ico{display:inline}
+@media(min-width:741px) and (aspect-ratio>11/10) and (min-height:541px){
+ #viewport .focus-product.is-bundle{
+  grid-template-columns:34% minmax(0,1fr);column-gap:3%;grid-template-rows:auto auto auto;align-content:center;
+  padding:calc(var(--bar-height) + 1vh) 2.2vw 6vh 5.4vw
+ }
+ .is-bundle .product-intro{padding-top:clamp(18px,3vh,40px)}
+ .is-bundle .product-intro h1{font-size:clamp(2rem,3.85vw,5rem);line-height:1.1}
+ .is-bundle .portrait{height:min(79dvh,57vw);background:radial-gradient(ellipse closest-side,#b3ecff13,transparent)}
+ #viewport .is-bundle .purchase-line{margin-top:clamp(14px,3.6vh,40px);gap:12px;align-items:center}
+ #viewport .is-bundle .purchase-btn{width:100%;padding-inline:8px;min-height:48px}
+ #viewport .is-bundle .detail-qty button{width:44px}
+}
+@media(min-width:741px) and (max-width:1150px) and (aspect-ratio>11/10){
+ #viewport .focus-product.is-bundle{padding-left:3vw;column-gap:1.5%;grid-template-columns:35% minmax(0,1fr)}
+ #viewport .is-bundle .portrait .combo-lineup[data-count="4"]{grid-template-columns:1fr 1fr;--lift:0px;--image:min(22cqh,14vw);row-gap:18px}
+ .is-bundle .part-image{margin-bottom:10px}
+ .is-bundle .part-value{margin-top:4px}
+ #viewport .is-bundle .purchase-btn{font-size:.88rem}
+}
+@media(max-width:740px),(max-aspect-ratio:11/10){
+ #viewport .focus-product.is-bundle{
+  height:100dvh;min-height:fit-content;grid-template-rows:auto minmax(265px,1fr) auto;
+  padding:calc(60px + env(safe-area-inset-top)) 4vw max(12px,env(safe-area-inset-bottom))
+ }
+ #viewport .is-bundle .portrait .combo-lineup{
+  --lift:0px;--image:min(29cqh,29vw);grid-template-columns:1fr 1fr;width:calc(100% - 38px);
+  gap:clamp(10px,3cqh,26px) 8px
+ }
+ #viewport .is-bundle .portrait .combo-lineup[data-count="2"]{--image:min(53cqh,40vw)}
+ .combo-lineup[data-count="3"] .combo-part:last-child{grid-column:1/-1}
+ .combo-lineup .combo-part{font-size:clamp(.8rem,3.3vw,1rem)}
+ .combo-lineup .part-image{margin-bottom:9px}
+ .part-value{margin-top:3px}
+ .combo-part small{margin-top:2px}
+ .combo-summary{padding-block:4px 10px}
+ .bundle-price b{font-size:clamp(1.55rem,6.9vw,2rem)}
+ .combo-summary p{margin-top:5px;font-size:clamp(.8rem,3.45vw,.96rem)}
+ .is-bundle .variant-label{margin:0;font-size:.9rem}
+ .is-bundle .purchase-line{margin-top:10px}
+ .is-bundle .allocation-caption{font-size:.81rem}
+ #viewport .is-bundle .portrait .direction{min-width:44px}
+ .is-bundle .step-arrow{width:26px}
+}
+@media(max-height:675px) and (orientation:portrait){
+ #viewport .is-bundle .portrait .combo-lineup{--image:min(22cqh,24vw);row-gap:9px}
+ .combo-lineup .combo-part{line-height:1.16}
+ .is-bundle .purchase-line{margin-top:4px}
+ .combo-summary{padding-block:3px}
+ .is-bundle .allocation-caption{font-size:.76rem}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #viewport .focus-product.is-bundle{grid-template-columns:42% 1fr;column-gap:1.5%;padding:50px 1vw 6px 2vw;height:auto}
+ #viewport .is-bundle .portrait{height:calc(100dvh - 65px);min-height:250px}
+ #viewport .is-bundle .portrait .combo-lineup{width:calc(100% - 70px);--lift:0px;--image:min(32cqh,11vw);row-gap:8px}
+ #viewport .is-bundle .portrait .combo-lineup[data-count="4"]{grid-template-columns:1fr 1fr;--image:22cqh}
+ .combo-lineup .combo-part{font-size:.8rem;line-height:1.16}
+ .combo-lineup .part-image{margin-bottom:6px}
+ .part-value,.combo-part small{margin-top:2px}
+ .combo-summary{padding-block:7px}
+ .bundle-price b{font-size:1.4rem}
+ .combo-summary p,.allocation-caption{font-size:.8rem}
+ .is-bundle .step-arrow{width:27px}
+ #viewport .is-bundle .purchase-btn{font-size:.81rem}
+}

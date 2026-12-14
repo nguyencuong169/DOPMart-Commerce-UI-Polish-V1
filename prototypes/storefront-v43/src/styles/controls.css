@@ -1,0 +1,62 @@
+/* Shared controls outside the product tour. */
+#drawer .dialog-foot .btn,#drawer .dialog-head button,#viewport .shelf .pages button,
+#viewport .portrait .direction,.purchase .purchase-btn,.purchase .sizes button,
+#viewport .shelf-heading .shop-filters button,.shop-heading .shop-sections a,
+#topbar button:not(.brand),#drawer .qty button,.shop-card .card-controls button{
+ min-height:var(--hit);min-width:var(--hit)
+}
+#drawer .dialog-foot{padding-bottom:max(var(--space-4),env(safe-area-inset-bottom))}
+#viewport .shelf .pages{right:max(6px,env(safe-area-inset-right));justify-content:center;width:var(--hit)}
+#viewport .shelf .pages button{width:var(--hit);height:var(--hit)}
+#viewport .shelf .pages::before{font-size:var(--label)}
+.shelf-grid{margin-inline:max(4vw,44px)}
+@media(max-width:800px),(max-aspect-ratio:11/10){
+ .shelf-grid{margin-inline:max(6.5vw,24px)}
+ #viewport .shelf .pages{right:env(safe-area-inset-right);pointer-events:none}
+ #viewport .shelf .pages button{pointer-events:auto;justify-content:flex-end;padding-right:3px}
+ #viewport .shelf .pages::before{justify-self:end;margin-right:6px}
+}
+@media(orientation:landscape) and (max-width:960px) and (max-height:500px){
+ #viewport[data-view=home]{--tour-header:calc(50px + env(safe-area-inset-top))}
+ #viewport[data-view=home].tour-pinned #topbar{height:var(--tour-header)}
+ .tour-stage{padding-top:var(--tour-header)}
+ .tour-heading,.tour-all,.tour-tabs button{min-height:var(--hit);height:var(--hit)}
+ .tour-tabs{align-self:end}
+}
+#drawer .row .qty{display:inline-flex;align-items:center;background:var(--control-fill);border-radius:24px}
+#drawer .row:has(.qty){padding-block:var(--space-2)}
+#drawer .cart-voucher{padding-block:var(--space-2)}
+.cart-voucher summary{cursor:pointer;min-height:var(--hit);align-content:center;color:var(--on-brand);font-size:var(--body);font-weight:600}
+.cart-voucher summary small{display:block;color:var(--secondary);font-size:var(--label);margin:var(--space-1) 0 0 var(--space-4)}
+.purchase-line .detail-qty{display:inline-flex;align-items:center;justify-content:center;border-radius:32px;background:var(--control-fill);font-weight:600;font-variant-numeric:tabular-nums}
+.detail-qty output{min-width:2ch;text-align:center}
+.detail-qty button{width:var(--hit);height:var(--hit)}
+.detail-qty .ico{width:16px}
+#viewport .purchase-line{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--space-2)}
+#viewport .purchase-line .active-member,#viewport .purchase-line .stock-label{grid-column:1/-1}
+#viewport .purchase-btn{font-size:var(--body);transition:background-color var(--ui-fast),transform var(--ui-normal) var(--ui-ease)}
+#viewport .purchase-line:has(.stock-label) .detail-qty{display:none}
+#viewport .purchase-line:has(.stock-label) .purchase-btn{grid-column:1/-1}
+@media(max-width:740px),(max-aspect-ratio:11/10),(orientation:landscape) and (max-height:540px){
+ #viewport .purchase-line{grid-template-columns:44px auto minmax(0,1fr);gap:4px}
+ #viewport .return-list-purchase{width:44px;height:44px;justify-content:center;font-size:0;gap:0}
+ #viewport .purchase-btn{padding-inline:5px;font-size:clamp(.8rem,3.6vw,1rem);line-height:1.2}
+ .detail-qty button{min-width:44px}
+ #viewport .purchase-line:has(.stock-label) .purchase-btn{grid-column:2/-1}
+ #viewport .purchase-line .stock-label{grid-row:1}
+}
+@media(orientation:landscape) and (max-height:525px){
+ #viewport .purchase-btn{padding:6px;font-size:.86rem}
+}
+@media(prefers-reduced-motion:reduce){
+ :is(.purchase-btn,.office-link,.office-art,.shop-filters button,.btn,.drawer-overlay,#drawer){transition:none!important;animation:none!important}
+}
+
+.current-price b .shop-price{font:inherit;color:inherit;letter-spacing:inherit}
+#viewport .purchase-btn{min-height:var(--hit)}
+#viewport .purchase-btn:disabled{white-space:normal}
+#drawer .dialog-foot button,#drawer .dialog-head button{min-height:var(--hit)}
+@media(max-width:800px),(max-aspect-ratio:11/10){
+ #viewport[data-view=home] #topbar .home-person:not([hidden]){position:static;margin:0;max-width:21vw;min-height:44px}
+ .home-person .ico{flex:none}
+}
