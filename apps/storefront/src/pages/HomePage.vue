@@ -46,22 +46,22 @@ const latestDeliveredOrder = computed(() =>
 const showWorkspaceStrip = computed(
   () => Boolean(liveGroup.value || activeOrder.value || latestDeliveredOrder.value),
 );
-// Keep a shelf stable while the customer clicks its cards. Refresh recommendations on re-entry.
-const personalization = {
-  viewed: [...discovery.viewed],
-  wishlist: [...commerce.wishlist],
-  cart: commerce.cart.map((item) => ({ ...item })),
-};
 const personalized = computed(
   () =>
-    personalization.viewed.length > 0 ||
-    personalization.wishlist.length > 0 ||
-    personalization.cart.length > 0,
+    discovery.viewed.length > 0 ||
+    commerce.wishlist.length > 0 ||
+    commerce.cart.length > 0,
 );
 const recommended = computed(() =>
   recommendations(
     products.filter((p) => p.category !== "combo"),
-    { mode: "personal", ...personalization, limit: HOME_SHELF_LIMIT },
+    {
+      mode: "personal",
+      viewed: discovery.viewed,
+      wishlist: commerce.wishlist,
+      cart: commerce.cart,
+      limit: HOME_SHELF_LIMIT,
+    },
   ),
 );
 // Managed combo offers and ordinary SKUs use the same catalog API.
@@ -205,7 +205,7 @@ onMounted(loadHome);
           >
             <ProductGrid
               :items="shelf.items"
-              :loading="initialLoading"
+              :loading="loading"
               :skeleton-count="HOME_SHELF_LIMIT"
               :shelf-context="shelf.id === 'featured' ? 'featured' : shelf.id === 'new' ? 'new' : shelf.id === 'combo' ? 'combo' : 'default'"
               :empty-action-label="'Khám phá sản phẩm'"
