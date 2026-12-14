@@ -493,13 +493,13 @@
 }
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-search-icon {
-  color: var(--commerce-paper);
+  color: var(--commerce-muted);
 }
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-search .search-field {
-  background: color-mix(in srgb, var(--commerce-ink) 13%, transparent);
-  border-color: color-mix(in srgb, var(--commerce-paper) 35%, transparent);
-  color: var(--commerce-paper);
+  background: var(--commerce-paper);
+  border-color: transparent;
+  color: var(--commerce-ink);
 }
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-search-submit {
@@ -1152,7 +1152,6 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header .brand-mart,
 .storefront-layout[data-header-mode="campaign"] .commerce-header .brand-sparks,
-.storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-clear,
 .storefront-layout[data-header-mode="campaign"] .commerce-header .mobile-menu-btn,
 .storefront-layout[data-header-mode="campaign"] .commerce-header .icon-btn {
   color: var(--commerce-paper);
@@ -1164,13 +1163,13 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 }
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header .search-field::placeholder {
-  color: var(--commerce-paper);
-  opacity: .9;
+  color: var(--commerce-muted);
+  opacity: 1;
 }
 
-.storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn, .commerce-cart-link) {
-  background: color-mix(in srgb, var(--commerce-paper) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--commerce-paper) 34%, transparent);
+.storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn) {
+  background: transparent;
+  border: 1px solid transparent;
   color: var(--commerce-paper);
 }
 
@@ -1207,9 +1206,9 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 }
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link {
-  background: color-mix(in srgb, var(--commerce-paper) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--commerce-paper) 34%, transparent);
-  color: var(--commerce-paper);
+  background: var(--commerce-paper);
+  border: 1px solid transparent;
+  color: var(--campaign-masthead-ink);
 }
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link:hover,
@@ -1224,7 +1223,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   transform: translateY(0);
 }
 
-.storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link:is(:hover, [aria-current="page"]) .badge-dot {
+.storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link .badge-dot {
   background: var(--campaign-masthead-ink);
   color: var(--commerce-paper);
 }

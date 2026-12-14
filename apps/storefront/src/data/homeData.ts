@@ -7,7 +7,7 @@ export const HERO_SLIDES = [
     accent: 'Big Happy',
     description: 'Chào đồng nghiệp! DOP Mart mang cả kệ snack, bánh kẹo và đồ uống đến gần bạn hơn.',
     note: 'Một chút ăn vặt, một ngày thêm vui.',
-    cta: 'Khám phá DOP Mart',
+    cta: 'Khám phá sản phẩm',
     artwork: 'BIG HAPPY',
     destination: 'catalog',
   },

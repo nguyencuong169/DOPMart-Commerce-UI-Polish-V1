@@ -803,6 +803,10 @@
 
 #storefront-view.commerce-home {
   --home-rail: var(--container-max-width);
+  --commerce-card-radius: 18px;
+  --commerce-control-radius: 12px;
+  --commerce-section-size: clamp(18px, 2vw, 28px);
+  --commerce-section-gap: clamp(12px, 1.4vw, 20px);
   --home-gutter: var(--commerce-page-gutter);
 }
 
@@ -929,8 +933,7 @@
 }
 
 .storefront-layout #hero-section .campaign-banner {
-  min-height: max(0px,calc(100vh - var(--commerce-hero-offset,120px) - var(--commerce-nav-measured,0px)));
-  min-height: max(0px,calc(100dvh - var(--commerce-hero-offset,120px) - var(--commerce-nav-measured,0px)));
+  min-height: clamp(400px, 35vw, 550px);
 }
 
 .storefront-layout .storefront-content #storefront-view.commerce-home > .section-block > .container,
@@ -945,7 +948,7 @@
 
 @media (min-width: 768px) {
   .storefront-layout #hero-section .campaign-art {
-    max-width: calc(max(280px,100dvh - var(--commerce-hero-offset,120px) - 90px) * 1.39);
+    max-width: 630px;
     justify-self: center;
   }
 }
@@ -984,7 +987,7 @@
 }
 
 #storefront-view.commerce-home > #categories-bar:not(#hero-section) {
-  padding-block: clamp(24px, 2.5vw, 34px) clamp(16px, 1.8vw, 22px);
+  padding-block: clamp(20px, 2vw, 28px) 16px;
 }
 
 #storefront-view.commerce-home > :is(#featured-shelf, #combo-shelf, #new-shelf, .commerce28-home-recent):not(#hero-section) {
@@ -1104,7 +1107,10 @@
     padding: 8px 6px;
     margin-right: -6px;
   }
-  /* Mobile category carousel uses unified 2-column horizontal swipeable cards */
+  /* Hint at horizontal scrolling without cropping either of the first two labels. */
+  #storefront-view.commerce-home #categories-bar .category-row.dop-carousel-track {
+    --carousel-cols: 2.24;
+  }
   #storefront-view.commerce-home #categories-bar .dop-carousel-track > .cat-card.shared-category-tile {
     flex: 0 0 calc((100% - (var(--carousel-cols) - 1) * var(--carousel-gap)) / var(--carousel-cols));
     width: calc((100% - (var(--carousel-cols) - 1) * var(--carousel-gap)) / var(--carousel-cols));
@@ -1118,7 +1124,7 @@
   #storefront-view.commerce-home #categories-bar .cat-card.shared-category-tile .cat-art.cat-art--image {
     width: 100%;
     height: auto;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 1.55;
     border-radius: 0;
   }
   #storefront-view.commerce-home #categories-bar .cat-card.shared-category-tile .category-tile-copy {

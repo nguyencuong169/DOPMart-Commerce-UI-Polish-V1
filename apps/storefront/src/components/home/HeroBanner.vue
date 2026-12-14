@@ -311,7 +311,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: clamp(18px, 2.2vw, 34px);
+  gap: clamp(14px, 1.3vw, 22px);
   position: relative;
   z-index: 4;
 }
@@ -394,6 +394,7 @@ onUnmounted(() => {
 /* Both effect assets have transparent perimeter padding. Neither is clipped
     against a hard image edge or stretched to fill an arbitrary box. */
 .campaign-burst {
+  max-width: none; /* The transparent rim intentionally extends past the stage. */
   position: absolute;
   inset: -5% -5%;
   width: 110%;
@@ -567,21 +568,21 @@ onUnmounted(() => {
   #hero-section.campaign-hero { padding: 0; }
   .campaign-banner {
     grid-template-columns: 1fr; border-radius: 0; min-height: 0;
-    padding: 18px var(--commerce-page-gutter, 14px) 54px; gap: 4px;
+    padding: 14px var(--commerce-page-gutter, 14px) 56px; gap: 6px;
     background: linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%) !important;
   }
   .campaign-banner[data-theme="break"] {
     background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%) !important;
   }
   .campaign-copy { padding: 0; gap: 12px; }
-  .campaign-series { font-size: 9px; }
+  .campaign-header, .campaign-signature { display: none; }
   .campaign-eyebrow { font-size: 9px; margin-bottom: 8px; }
-  .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }
+  .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(30px, 10.5cqi, 42px); }
   .campaign-description { font-size: 13px; line-height: 1.5; margin: 10px 0 12px; min-height: 3em; max-width: 48ch; }
   .campaign-philosophy { font-size: 12px; }
   .campaign-note { display: none; }
-  .campaign-cta { min-height: 44px; font-size: 12px; padding: 10px 14px; }
-  .campaign-art { margin-left: 0; width: 100%; aspect-ratio: 1.33; }
+  .campaign-cta { min-height: 44px; font-size: 14px; padding: 10px 16px; }
+  .campaign-art { margin-left: 0; max-width: 264px; aspect-ratio: 1.33; }
   .campaign-pack { inset: 0; width: 100%; height: 100%; }
   .campaign-floor { bottom: 3%; }
   .campaign-glow { inset: -48% -35%; }

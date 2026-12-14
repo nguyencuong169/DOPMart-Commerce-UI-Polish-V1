@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterLink, useRoute } from 'vue-router';
-import { LayoutGrid, Gift, ShoppingCart, UserRound, Check } from '@lucide/vue';
+import { House, LayoutGrid, Gift, ShoppingCart, UserRound, Check } from '@lucide/vue';
 import { cartCount } from '../stores/commerce';
 import { remote, connected } from '../services/customer';
 import { auth } from '../stores/auth';
@@ -9,6 +9,7 @@ const route = useRoute();
 const isSignedIn = () => (remote ? connected.value : auth.signedIn);
 
 const items = [
+  { to: '/', label: 'Trang chủ', icon: House, names: ['storefront'] },
   { to: '/products', label: 'Sản phẩm', icon: LayoutGrid, names: ['catalog', 'pdp'] },
   { to: '/cart', label: 'Giỏ hàng', icon: ShoppingCart, names: ['cart', 'checkout', 'group-order'] },
   { to: '/deals', label: 'Ưu đãi', icon: Gift, names: ['deals'] },

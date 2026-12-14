@@ -26,3 +26,28 @@ for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+for (const width of [320, 390, 768, 1440]) {
+  test(`campaign and discovery at ${width}px`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('#featured-shelf .cart-add-btn').first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const hero = page.locator('#hero-section');
+    expect(await hero.evaluate(el => el.offsetHeight)).toBeLessThanOrEqual(width < 768 ? 515 : 600);
+    if (width < 768) {
+      const nav = page.locator('.mobile-bnav');
+      await expect(nav.locator('a')).toHaveCount(5);
+      await expect(nav.getByRole('link', {name: 'Trang chủ'})).toHaveAttribute('aria-current','page');
+      expect(await nav.locator('.bnav-label').evaluateAll(labels => labels.every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
+    }
+    const tabs = hero.locator('.campaign-tab');
+    for (let i = 0; i < await tabs.count(); i++) {
+      await tabs.nth(i).click();
+      await expect(tabs.nth(i)).toHaveAttribute('aria-pressed', 'true');
+      await expect(hero.locator('.campaign-pack')).toBeVisible();
+      expect(await hero.locator('.campaign-title').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    }
+  });
+}
