@@ -1877,7 +1877,7 @@ watchEffect(() =>
   font-size: var(--fs-2xs);
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
   white-space: nowrap;
 }
 .pos-chip:hover,
@@ -2223,7 +2223,7 @@ tbody tr:hover td {
   font-size: var(--fs-xs);
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .rp-mode-tab.active {
   background: var(--surface-elev);
@@ -2579,7 +2579,7 @@ tbody tr:hover td {
   opacity: 0;
   transform: translateY(12px);
   pointer-events: none;
-  transition: all 0.16s ease;
+  transition: opacity 0.16s ease, transform 0.16s ease;
   display: inline-flex;
   align-items: center;
   gap: 8px;

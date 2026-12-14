@@ -266,7 +266,7 @@ onUnmounted(clearHeaderActions);
     </section>
 
     <section class="receipt-ticket receipt-ticket--amber receipt-ticket--fit pos-combo-list">
-      <PosPanelHead title="[DANH_SACH_GOI_COMBO_SAN_PHAM_POS]" subtitle="Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món • Khung giờ Available &amp; Tồn kho khả dụng" :tag-label="badgeLabel" tagTone="amber" />
+      <PosPanelHead title="Danh sách gói combo sản phẩm" subtitle="Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món • Khung giờ Available &amp; Tồn kho khả dụng" :tag-label="badgeLabel" tagTone="amber" />
       <div class="filter-toolbar">
         <div class="pos-mini-tabs">
           <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'all' }" @click="filterStatus = 'all'">Tất cả (<span>{{ statusCounts.all }}</span>)</button>

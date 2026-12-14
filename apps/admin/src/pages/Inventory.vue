@@ -86,7 +86,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
     <section class="receipt-ticket pos-data-panel" aria-labelledby="inventory-adjust-title">
       <div class="panel-head">
         <div>
-          <h2 id="inventory-adjust-title">[DIEU_CHINH_TON_KHO]</h2>
+          <h2 id="inventory-adjust-title">Điều chỉnh tồn kho</h2>
           <p>Nhập số dương để nhập kho, số âm để xuất kho</p>
         </div>
         <span class="tag-pos tag-pos--amber">CẬP NHẬT KHO</span>
@@ -119,7 +119,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
     <section class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
-          <h2>[TON_KHO_HIEN_TAI]</h2>
+          <h2>Tồn kho hiện tại</h2>
           <p>Danh sách tồn kho theo từng sản phẩm</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">{{ s.products.length }} SKU</span></div>
@@ -190,7 +190,7 @@ watchEffect(()=>shellActions.setActions([{type:'period-group',periods:[{label:'H
     <section class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
-          <h2>[LICH_SU_NHAP_XUAT]</h2>
+          <h2>Lịch sử nhập xuất</h2>
           <p>100 giao dịch gần nhất được ghi nhận trên hệ thống</p>
         </div>
         <button class="pos-btn" type="button" @click="history" :disabled="historyBusy || applying">

@@ -767,7 +767,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       id="promoSection"
     >
       <PosPanelHead
-        title="[DANH_SACH_CHUONG_TRINH_KHUYEN_MAI]"
+        title="Danh sách chương trình khuyến mãi"
         subtitle="Hỗ trợ Giảm phần trăm, Giảm cố định, Miễn phí ship • Theo mã & thời gian hiệu lực từ database"
         :tagLabel="`HIỂN THỊ ${promoCount} MÃ`"
         tagTone="neon"
@@ -997,7 +997,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       id="comboSection"
     >
       <PosPanelHead
-        title="[DANH_SACH_GOI_COMBO_SAN_PHAM_POS]"
+        title="Danh sách gói combo sản phẩm"
         subtitle="Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món • Khung giờ Available &amp; Tồn kho khả dụng"
         :tagLabel="`HIỂN THỊ ${comboCount} COMBO`"
         tagTone="amber"

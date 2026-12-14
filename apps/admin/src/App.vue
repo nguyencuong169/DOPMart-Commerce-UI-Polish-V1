@@ -51,6 +51,14 @@ const allNavItems: NavItemConfig[] = [
 const navItems = computed(() =>
   allNavItems.filter((item) => !staff.value || canVisit(item.to))
 );
+
+const todayLabel = computed(() =>
+  new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date())
+);
 </script>
 
 <template>
@@ -74,7 +82,7 @@ const navItems = computed(() =>
     <template #topbar-actions>
       <span class="pos-status-chip">
         <span class="pos-status-dot"></span>
-        POS ONLINE • 02/12/2026
+        POS ONLINE • {{ todayLabel }}
       </span>
     </template>
     <div class="pos-route-frame">
