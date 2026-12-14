@@ -3,7 +3,7 @@ export interface CatalogFilters {
   category: string; quick: string; query: string; brand: string;
   maxPrice: number; inStock: boolean; outOfStock: boolean; sort: string; page: number;
 }
-export const PAGE_SIZE = 8;
+export const PAGE_SIZE = 15;
 export const DEFAULT_FILTERS: CatalogFilters = {
   category:'all', quick:'all', query:'', brand:'', maxPrice:0, inStock:false, outOfStock:false, sort:'popular', page:1,
 };

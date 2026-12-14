@@ -102,6 +102,9 @@ watch(categoryImage, () => {
   .shared-category-tile.cat-card:hover .cat-art :deep(img) {
     transform: scale(1.045);
   }
+  .shared-category-tile.cat-card:hover .cat-label {
+    color: var(--commerce-action);
+  }
 }
 
 .shared-category-tile.cat-card .category-tile-copy {
@@ -120,6 +123,7 @@ watch(categoryImage, () => {
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.35;
+  transition: color 160ms var(--ease-out);
 }
 
 .shared-category-tile .category-tile-arrow {

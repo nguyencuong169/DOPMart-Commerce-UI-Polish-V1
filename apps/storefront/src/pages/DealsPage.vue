@@ -33,7 +33,7 @@ const comboDeals = computed(() =>
     .filter(
       (p) => p.category === "combo" && discountPercent(p.price, p.oldPrice) > 0,
     )
-    .slice(0, 4),
+    .slice(0, 5),
 );
 void loadProducts();
 

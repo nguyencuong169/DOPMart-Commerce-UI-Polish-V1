@@ -187,7 +187,7 @@ function jumpDetails() {
   });
 }
 const recentlyViewed = computed(() =>
-  resolveRecent(products, discovery.viewed, p.value?.id, 4),
+  resolveRecent(products, discovery.viewed, p.value?.id, 5),
 );
 const details = computed(() =>
   p.value

@@ -225,13 +225,19 @@
   white-space: normal;
   overflow: visible;
   border-radius: 13px;
-  background: var(--commerce-action-hover);
+  background: var(--commerce-ink);
   color: var(--commerce-paper);
-  border: 1px solid var(--commerce-action-hover);
+  border: 1px solid color-mix(in srgb, var(--commerce-paper) 14%, transparent);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--commerce-ink) 28%, transparent);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.55;
   bottom: calc(22px + env(safe-area-inset-bottom));
+}
+
+.commerce27-toast.toast-msg[data-tone=error] {
+  background: var(--commerce-action-hover);
+  border-color: color-mix(in srgb, var(--commerce-paper) 18%, transparent);
 }
 
 .commerce27-toast.show {
@@ -249,11 +255,15 @@
 }
 
 .commerce27-toast[data-tone=success] .commerce27-toast-content > svg {
-  color: var(--commerce-success);
+  color: var(--commerce-success-bg);
 }
 
 .commerce27-toast[data-tone=error] .commerce27-toast-content > svg {
-  color: var(--commerce-action);
+  color: var(--commerce-promo-gold);
+}
+
+.commerce27-toast[data-tone=info] .commerce27-toast-content > svg {
+  color: var(--commerce-paper);
 }
 
 .commerce27-toast button {

@@ -32,8 +32,8 @@ function updateScrollState() {
   const el = track.value;
   if (!el) return;
   const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-  canPrev.value = el.scrollLeft > 4;
-  canNext.value = maxScroll - el.scrollLeft > 4;
+  canPrev.value = el.scrollLeft > 12;
+  canNext.value = maxScroll - el.scrollLeft > 12;
 }
 
 function stepBy(direction: -1 | 1) {
@@ -175,23 +175,34 @@ onBeforeUnmount(() => {
   --carousel-gap: 10px;
 }
 
+.dop-carousel--category {
+  --carousel-cols: 2.35;
+}
+
 @media (min-width: 640px) {
   .dop-carousel {
-    --carousel-cols: 3;
+    --carousel-cols: 4;
     --carousel-gap: 12px;
   }
 }
 
 @media (min-width: 960px) {
   .dop-carousel {
-    --carousel-cols: 4;
+    --carousel-cols: 5;
     --carousel-gap: 14px;
   }
 }
 
 @media (min-width: 1280px) {
   .dop-carousel {
-    --carousel-cols: 5;
+    --carousel-cols: 6;
+    --carousel-gap: 16px;
+  }
+}
+
+@media (min-width: 1680px) {
+  .dop-carousel--category {
+    --carousel-cols: 7;
     --carousel-gap: 16px;
   }
 }
@@ -211,7 +222,11 @@ onBeforeUnmount(() => {
   margin: -2px -2px -2px;
   cursor: grab;
   user-select: none;
-  scrollbar-gutter: stable;
+  scrollbar-width: none;
+}
+
+.dop-carousel-track::-webkit-scrollbar {
+  display: none;
 }
 
 .dop-carousel.is-dragging .dop-carousel-track {

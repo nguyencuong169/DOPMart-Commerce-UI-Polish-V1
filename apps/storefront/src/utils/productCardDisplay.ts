@@ -1,0 +1,83 @@
+import type { Product, ProductUnit } from '../types';
+import { discountPercent } from './discountPercent';
+
+export type ShelfBadgeContext = 'default' | 'featured' | 'new' | 'combo' | 'deals';
+
+export interface CardBadge {
+  kind: 'sale' | 'new' | 'hot';
+  label: string;
+}
+
+export interface StockDisplay {
+  caption: string;
+  isLow: boolean;
+  isOut: boolean;
+}
+
+/**
+ * Resolves the single high-signal badge for a product card.
+ * Suppresses redundant shelf-echo badges (e.g. "Mới" on every card inside "Sản phẩm mới",
+ * or "Nổi bật" on every card inside "Món ngon dành cho bạn") while always preserving
+ * real discount badges.
+ */
+export function resolveCardBadge(
+  product: Pick<Product, 'price' | 'oldPrice' | 'isNew' | 'isFeatured'>,
+  context: ShelfBadgeContext = 'default',
+): CardBadge | null {
+  const discount = discountPercent(product.price, product.oldPrice);
+  if (discount > 0) {
+    return { kind: 'sale', label: `−${discount}%` };
+  }
+  if (product.isNew && context !== 'new') {
+    return { kind: 'new', label: 'Mới' };
+  }
+  if (product.isFeatured && context !== 'featured' && context !== 'new') {
+    return { kind: 'hot', label: 'Nổi bật' };
+  }
+  return null;
+}
+
+/**
+ * Resolves the unit label paired with the displayed card price when the product
+ * has multiple selling units (e.g. Lon vs Lốc 6 lon vs Thùng 24 lon) so customers
+ * never confuse a multi-pack price with a single-item price.
+ */
+export function resolveCardPriceUnit(
+  product: Pick<Product, 'price' | 'units'>,
+): string | null {
+  const units = product.units ?? [];
+  if (units.length <= 1) return null;
+
+  const matchedDefault =
+    units.find((u) => u.isDefault) ??
+    units.find((u) => u.price === product.price) ??
+    units[0];
+
+  if (!matchedDefault) return null;
+  const label = matchedDefault.name.trim();
+  return label || null;
+}
+
+/**
+ * Formats a compact, single-line summary of available units for card metadata.
+ */
+export function formatUnitsSummary(units: ProductUnit[] | undefined): string {
+  if (!units || units.length <= 1) return '';
+  return units
+    .map((u) => u.name.trim())
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * Resolves stock caption and semantic urgency flags (never color-only).
+ */
+export function resolveStockDisplay(quantity: number): StockDisplay {
+  if (quantity <= 0) {
+    return { caption: 'Hết hàng', isLow: false, isOut: true };
+  }
+  if (quantity <= 5) {
+    return { caption: `Sắp hết · còn ${quantity}`, isLow: true, isOut: false };
+  }
+  return { caption: 'Còn hàng', isLow: false, isOut: false };
+}

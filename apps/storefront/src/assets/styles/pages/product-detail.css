@@ -871,8 +871,8 @@ button.pdp25-bundle-item:hover {
 }
 
 #pdp-view .pdp25-related .pdp211-related-grid {
-  grid-template-columns: repeat(4,minmax(0,1fr));
-  gap: 16px;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: clamp(12px, 1.25vw, 18px);
 }
 
 @media (max-width: 959px) {

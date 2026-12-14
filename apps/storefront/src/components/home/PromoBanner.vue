@@ -32,8 +32,8 @@ onMounted(() => {
         <article class="commerce-promo combo-promo">
           <div class="commerce-promo-copy">
             <p class="commerce-promo-kicker">GIỜ NGHỈ CÙNG DOP</p>
-            <h3>Ăn ngon cùng team.</h3>
-            <p>Chọn combo cho những phút nghỉ vui hơn.</p>
+            <h3>Combo chia sẻ.</h3>
+            <p>Gộp món yêu thích cho giờ nghỉ cả nhóm.</p>
             <button type="button" @click="actions.openCollection('Combo Tiết Kiệm','combo')">Khám phá combo <ArrowRight :size="17" aria-hidden="true"/></button>
           </div>
           <div class="commerce-promo-art" :class="{ 'commerce-promo-art--photo': !featuredCombo && !!comboCategoryImage && !comboArtFailed }">
@@ -44,8 +44,8 @@ onMounted(() => {
         <article class="commerce-promo sale-promo">
           <div class="commerce-promo-copy">
             <p class="commerce-promo-kicker">MUA SẮM TIẾT KIỆM</p>
-            <h3>Món ngon, giá tốt.</h3>
-            <p>Tìm những sản phẩm đang được giảm giá.</p>
+            <h3>Ưu đãi mỗi ngày.</h3>
+            <p>Săn ngay các món đang giảm giá tại DOP Mart.</p>
             <button type="button" @click="actions.openCollection('Ưu đãi','sale')">Xem ưu đãi <ArrowRight :size="17" aria-hidden="true"/></button>
           </div>
           <div v-if="saleCategoryImage && !saleArtFailed" class="commerce-promo-art commerce-promo-art--photo" aria-hidden="true">

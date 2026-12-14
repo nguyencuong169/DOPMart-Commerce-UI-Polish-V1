@@ -87,20 +87,22 @@ function warmNext(){
   if(motionPaused.value||!activeArtworkReady())return;
   const connection=(navigator as Navigator&{connection?:{saveData?:boolean;effectiveType?:string}}).connection;
   if(!canWarmHero(connection))return;
-  const next=HERO_SLIDES[(index.value+1)%HERO_SLIDES.length];
-  if(!next)return;
-  const prefetch=()=>{
-    idleHandle=undefined;
-    if(motionPaused.value||!activeArtworkReady())return;
-    const upcoming=visuals[next.id];
-    for(const src of [upcoming.artwork,upcoming.burst,next.id==='break'?crystalIce:ingredientAtlas]){
-      if(!src||warmed.has(src)||warming.has(src))continue;
-      warming.add(src);
-      const image=new Image();image.decoding='async';image.fetchPriority='low';preloadImages.add(image);
-      image.onload=()=>{warmed.add(src);warming.delete(src);preloadImages.delete(image);};
-      image.onerror=()=>{warming.delete(src);preloadImages.delete(image);};
-      const srcset=heroSrcset(src);if(srcset){image.sizes=heroSizes;image.srcset=srcset;}
-      image.src=src;
+  const upcomingSlides = HERO_SLIDES.filter((_, i) => i !== index.value);
+  if (!upcomingSlides.length) return;
+  const prefetch = () => {
+    idleHandle = undefined;
+    if (motionPaused.value || !activeArtworkReady()) return;
+    for (const next of upcomingSlides) {
+      const upcoming = visuals[next.id];
+      for (const src of [upcoming.artwork, upcoming.burst, next.id === 'break' ? crystalIce : ingredientAtlas]) {
+        if (!src || warmed.has(src) || warming.has(src)) continue;
+        warming.add(src);
+        const image = new Image(); image.decoding = 'async'; image.fetchPriority = 'low'; preloadImages.add(image);
+        image.onload = () => { warmed.add(src); warming.delete(src); preloadImages.delete(image); };
+        image.onerror = () => { warming.delete(src); preloadImages.delete(image); };
+        const srcset = heroSrcset(src); if (srcset) { image.sizes = heroSizes; image.srcset = srcset; }
+        image.src = src;
+      }
     }
   };
   // Give LCP, catalog content and first interaction priority. Idle work is
@@ -189,9 +191,6 @@ onUnmounted(() => {
       <template v-else>
         <div class="campaign-banner" :data-theme="slide.id" role="group" aria-roledescription="slide" :aria-label="(index + 1) + ' / ' + HERO_SLIDES.length">
           <div class="campaign-copy" :key="slide.id" :aria-live="paused ? 'polite' : 'off'">
-            <div class="campaign-header">
-              <span class="campaign-series">For office. For you.</span>
-            </div>
             <div class="campaign-message">
               <p class="campaign-eyebrow">{{ slide.eyebrow }}</p>
               <h1 class="campaign-title" :aria-label="slide.id === 'brand' ? 'Small Money – Big Happy' : undefined">
@@ -292,7 +291,7 @@ onUnmounted(() => {
   grid-template-columns: minmax(0, 40%) minmax(0, 60%);
   align-items: center;
   min-height: clamp(360px, 31vw, 500px);
-  padding: 14px max(var(--commerce-page-gutter, clamp(16px, 3vw, 48px)), calc((100% - var(--container-max-width, 1360px)) / 2 + var(--commerce-page-gutter, clamp(16px, 3vw, 48px)))) 48px;
+  padding: 14px max(var(--commerce-page-gutter, clamp(18px, 3vw, 56px)), calc((100% - var(--container-max-width, 1920px)) / 2 + var(--commerce-page-gutter, clamp(18px, 3vw, 56px)))) 48px;
   box-sizing: border-box;
   width: 100%;
   overflow: hidden;
@@ -306,6 +305,7 @@ onUnmounted(() => {
 }
 .campaign-copy {
   min-width: 0;
+  max-width: 600px;
   padding: 8px 0 6px;
   container-type: inline-size;
   display: flex;
@@ -518,7 +518,7 @@ onUnmounted(() => {
 }
 .campaign-navigation {
   position: absolute;
-  right: max(var(--commerce-page-gutter, clamp(16px, 3vw, 48px)), calc((100% - var(--container-max-width, 1360px)) / 2 + var(--commerce-page-gutter, clamp(16px, 3vw, 48px))));
+  right: max(var(--commerce-page-gutter, clamp(18px, 3vw, 56px)), calc((100% - var(--container-max-width, 1920px)) / 2 + var(--commerce-page-gutter, clamp(18px, 3vw, 56px))));
   bottom: 16px;
   z-index: 6;
   display: flex; align-items: center; gap: 6px; color: #fff;
@@ -537,6 +537,11 @@ onUnmounted(() => {
 .campaign-dot { width: 40px; height: 44px; }
 .campaign-dot span { display: block; width: 9px; height: 9px; background: transparent; border: 1.5px solid #fffc; border-radius: 50%; transition: background .2s, scale .2s; }
 .campaign-dot.is-active span { background: #fff; border-color: #fff; scale: 1.2; }
+.campaign-banner[data-theme="break"] .campaign-pagination,
+.campaign-banner[data-theme="break"] .campaign-pause {
+  background: color-mix(in srgb, var(--commerce-ink) 64%, transparent) !important;
+  border-color: color-mix(in srgb, var(--commerce-paper) 42%, transparent) !important;
+}
 .campaign-navigation button:hover { background: #ffffff2b; }
 .campaign-hero button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @keyframes campaign-float {

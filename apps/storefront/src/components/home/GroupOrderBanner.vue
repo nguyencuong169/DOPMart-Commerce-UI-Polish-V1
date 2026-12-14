@@ -430,13 +430,14 @@ function handleJoinByCode() {
   min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
 }
 
 .group-visual-frame {
   position: relative;
   width: 100%;
-  max-height: 360px;
+  max-width: 520px;
+  max-height: 340px;
   aspect-ratio: 4 / 3;
   border-radius: 16px;
   overflow: hidden;

@@ -29,7 +29,7 @@ import { activeGroup, groupMenuVisible } from "../stores/groupShopping";
 import { orderState, loadOrders } from "../stores/orders";
 import { isActiveOrder } from "../utils/customerOrders";
 import { formatMoney } from "../utils/formatMoney";
-const HOME_SHELF_LIMIT = 4;
+const HOME_SHELF_LIMIT = 6;
 const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
 const isSignedIn = computed(() => (customer.remote ? customer.connected.value : false));
 const liveGroup = computed(() => (groupMenuVisible.value ? activeGroup.value : null));
@@ -45,9 +45,6 @@ const latestDeliveredOrder = computed(() =>
 );
 const showWorkspaceStrip = computed(
   () => Boolean(liveGroup.value || activeOrder.value || latestDeliveredOrder.value),
-);
-const showCatalogEmpty = computed(
-  () => hasCatalogSnapshot.value && products.length === 0 && !error.value,
 );
 // Keep a shelf stable while the customer clicks its cards. Refresh recommendations on re-entry.
 const personalization = {
@@ -121,16 +118,10 @@ function loadHome() {
 onMounted(loadHome);
 </script>
 <template>
-  <main id="storefront-view" class="commerce-home" lang="vi" tabindex="-1">
+  <main id="storefront-view" class="commerce-home" lang="vi">
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />
-    <div v-if="showCatalogEmpty" class="container commerce214-home-state">
-      <EmptyState
-        title="Chưa có sản phẩm để giới thiệu"
-        message="Danh mục đang được cập nhật. Hãy quay lại sau để khám phá các lựa chọn mới."
-      />
-    </div>
     <section
       v-if="showWorkspaceStrip"
       class="container office-quick-strip-wrap"
@@ -191,8 +182,6 @@ onMounted(loadHome);
       </p>
     </div>
     <template v-for="shelf in shelves" :key="shelf.id">
-      <PromoBanner v-if="shelf.id === 'combo' && !showCatalogEmpty" :loading="initialLoading" />
-      <GroupOrderBanner v-if="shelf.id === 'new' && !showCatalogEmpty" />
       <section
         v-if="shelf.items.length || initialLoading"
         :id="shelf.id + '-shelf'"
@@ -218,6 +207,7 @@ onMounted(loadHome);
               :items="shelf.items"
               :loading="initialLoading"
               :skeleton-count="HOME_SHELF_LIMIT"
+              :shelf-context="shelf.id === 'featured' ? 'featured' : shelf.id === 'new' ? 'new' : shelf.id === 'combo' ? 'combo' : 'default'"
               :empty-action-label="'Khám phá sản phẩm'"
               @empty-action="actions.openCollection(shelf.title, shelf.mode)"
               @wish="actions.toggleWish"
@@ -225,6 +215,8 @@ onMounted(loadHome);
           </div>
         </div>
       </section>
+      <GroupOrderBanner v-if="shelf.id === 'featured'" />
+      <PromoBanner v-if="shelf.id === 'new'" :loading="initialLoading" />
     </template>
     <div class="container commerce28-home-recent">
       <DiscoveryShelf
@@ -239,21 +231,15 @@ onMounted(loadHome);
     <div class="container commerce213-about-wrap">
       <section
         id="about-dop"
-        class="commerce-about"
+        class="commerce-about commerce-about--compact"
         aria-labelledby="about-heading"
       >
         <div class="about-message">
-          <h2 id="about-heading">Ở nhà có vợ.<br />Ở công ty có DOP.</h2>
+          <p class="about-eyebrow">Về DOP Mart</p>
+          <h2 id="about-heading">Góc pantry gọn gàng cho mỗi giờ nghỉ văn phòng.</h2>
           <p>
-            Một góc pantry thân quen, nơi đồng nghiệp tìm thấy những món yêu
-            thích cho mỗi giờ nghỉ.
+            Chọn nhanh snack, bánh kẹo, mì ly và đồ uống mát lạnh — đặt lẻ hay đặt chung cả team đều giao tận bàn.
           </p>
-          <button
-            class="btn-pill-primary"
-            @click="actions.openCatalogCategory('all')"
-          >
-            Khám phá cửa hàng →
-          </button>
         </div>
         <div class="about-benefits">
           <div>
@@ -269,12 +255,12 @@ onMounted(loadHome);
           <div>
             <Clock3 aria-hidden="true" />
             <h3>Giờ phục vụ</h3>
-            <p>8:30 – 17:30.</p>
+            <p>8:30 – 17:30 mỗi ngày làm việc.</p>
           </div>
           <div>
             <HeartHandshake aria-hidden="true" />
-            <h3>Mua sắm tiện lợi</h3>
-            <p>Chọn món, thêm vào giỏ, đặt hàng.</p>
+            <h3>Đặt nhanh, thanh toán gọn</h3>
+            <p>Hỗ trợ đặt lẻ và mở phòng đơn nhóm.</p>
           </div>
         </div>
       </section>

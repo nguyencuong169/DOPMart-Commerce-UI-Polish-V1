@@ -1124,8 +1124,8 @@
 
 .customer26 .customer26-grid {
   display: grid;
-  grid-template-columns: repeat(4,minmax(0,1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: clamp(12px, 1.2vw, 16px);
   margin: 0;
 }
 
@@ -1517,6 +1517,12 @@
   gap: 12px;
   font-size: 13px;
   color: var(--text-secondary);
+}
+
+@media (max-width: 1359px) {
+  .customer26 .customer26-grid {
+    grid-template-columns: repeat(4,minmax(0,1fr));
+  }
 }
 
 @media (max-width: 1199px) {
