@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit",
     "db:setup": "npm run db:generate && tsx prisma/db-setup.ts",
     "db:seed:products": "tsx prisma/db-seed-products.ts",
+    "db:seed:promotions": "tsx prisma/db-seed-promotions.ts",
+    "db:seed": "npm run db:seed:products && npm run db:seed:promotions",
     "db:validate": "prisma validate",
     "db:generate": "prisma generate --schema prisma/schema.prisma",
     "admin:create": "tsx prisma/create-admin.ts",
