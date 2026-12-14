@@ -13,6 +13,76 @@ function integer(v:unknown,min=0,max=2147483647){if(typeof v!=='number'||!Number
 function product(b:any){if(!b||typeof b.active!=='boolean')throw new BadRequestException();const data:any={name:str(b.name),category:str(b.category),price:integer(b.price),active:b.active};if(data.category==='combo')throw new BadRequestException('Combo category is reserved for managed combos');if(b.costPrice!==undefined)data.costPrice=integer(b.costPrice);const extra:Record<string,string|number|boolean|null>={};for(const k of ['unit','brand','origin','shelfLife','calories','sugar','sodium','protein','badge','desc'])if(b[k]!==undefined){if(typeof b[k]!=='string'||b[k].length>(k==='desc'?5000:500))throw new BadRequestException('Invalid '+k);extra[k]=b[k];}for(const k of ['isNew','isFeatured'])if(b[k]!==undefined){if(typeof b[k]!=='boolean')throw new BadRequestException('Invalid '+k);extra[k]=b[k];}if(b.target!==undefined)extra.target=integer(b.target,1,1000000);if(b.imagePath!==undefined)throw new BadRequestException('Use the product image upload endpoint');if(b.oldPrice!==undefined)extra.oldPrice=b.oldPrice===null?null:integer(b.oldPrice);return {...data,...extra};}
 function categoryMeta(b:any){const data:{icon?:string,sortOrder?:number}={};if(b.icon!==undefined){if(typeof b.icon!=='string'||b.icon.length>255)throw new BadRequestException('Invalid icon');const trimmed=b.icon.trim();if(trimmed.startsWith('uploads/')&&(trimmed.includes('\\')||trimmed.split('/').includes('..')||!trimmed.startsWith('uploads/categories/')))throw new BadRequestException('Invalid icon path');data.icon=trimmed;}if(b.sortOrder!==undefined)data.sortOrder=integer(b.sortOrder,0,100000);return data;}
 
+type NormalizedProductUnit = {
+ id?: string;
+ name: string;
+ multiplier: number;
+ price: number;
+ oldPrice: number | null;
+ imagePath?: string | null;
+ isDefault: boolean;
+ sortOrder: number;
+};
+
+function normalizeProductUnits(raw: unknown): NormalizedProductUnit[] {
+ if (!Array.isArray(raw) || !raw.length || raw.length > 20)
+  throw new BadRequestException('Invalid product units');
+ const seen = new Set<string>();
+ const list: NormalizedProductUnit[] = raw.map((item: any, index: number) => {
+  if (!item || typeof item !== 'object') throw new BadRequestException('Invalid product unit');
+  const name = str(item.name, 80);
+  const key = name.toLowerCase();
+  if (seen.has(key)) throw new BadRequestException('Duplicate unit name: ' + name);
+  seen.add(key);
+  const multiplier = integer(item.multiplier, 1, 100000);
+  const price = integer(item.price, 0, 2147483647);
+  const oldPrice = item.oldPrice === undefined || item.oldPrice === null || item.oldPrice === ''
+   ? null
+   : integer(item.oldPrice, 0, 2147483647);
+  const isDefault = Boolean(item.isDefault);
+  const sortOrder = item.sortOrder === undefined ? index : integer(item.sortOrder, 0, 1000);
+  const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : undefined;
+  const imagePath = item.imagePath === undefined ? undefined : (item.imagePath === null || item.imagePath === '' ? null : str(item.imagePath, 500));
+  return { id, name, multiplier, price, oldPrice, imagePath, isDefault, sortOrder };
+ });
+ const baseUnit = list.find((u) => u.multiplier === 1);
+ if (!baseUnit) throw new BadRequestException('Product must include a base unit with multiplier 1');
+ if (!list.some((u) => u.isDefault)) baseUnit.isDefault = true;
+ return list;
+}
+
+async function syncProductUnits(tx: any, productId: string, units: NormalizedProductUnit[]) {
+ const existing: { id: string; name: string }[] = await tx.productUnit.findMany({ where: { productId } });
+ const byId = new Map(existing.map((u) => [u.id, u]));
+ const byName = new Map(existing.map((u) => [u.name.toLowerCase(), u]));
+ const matchedIds = new Set<string>();
+ const plan = units.map((u) => {
+  const match = (u.id && byId.get(u.id)) || byName.get(u.name.toLowerCase()) || null;
+  if (match) matchedIds.add(match.id);
+  return { incoming: u, existingId: match?.id ?? null };
+ });
+ const toDelete = existing.filter((u) => !matchedIds.has(u.id)).map((u) => u.id);
+ if (toDelete.length) {
+  await tx.productUnit.deleteMany({ where: { productId, id: { in: toDelete } } });
+ }
+ for (const { incoming, existingId } of plan) {
+  const fields: Record<string, unknown> = {
+   name: incoming.name,
+   multiplier: incoming.multiplier,
+   price: incoming.price,
+   oldPrice: incoming.oldPrice,
+   isDefault: incoming.isDefault,
+   sortOrder: incoming.sortOrder,
+  };
+  if (incoming.imagePath !== undefined) fields.imagePath = incoming.imagePath;
+  if (existingId) {
+   await tx.productUnit.update({ where: { id: existingId }, data: fields });
+  } else {
+   await tx.productUnit.create({ data: { productId, ...fields } });
+  }
+ }
+}
+
 @ApiTags('Admin catalog') @ApiBearerAuth() @Controller('admin') @UseGuards(StaffGuard)
 export class InventoryController {
  private imageStorage=new ProductImageStorage();
@@ -60,10 +130,10 @@ export class InventoryController {
   }
   return {ok:true};
  }
- @Get('products') async list(){const rows=await this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true},orderBy:{id:'asc'}});return rows;}
+ @Get('products') async list(){const rows=await this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true,units:{orderBy:[{sortOrder:'asc'},{multiplier:'asc'}]}},orderBy:{id:'asc'}});return rows;}
  @Get('categories') categories(){return this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});}
- @Post('products') @RequireRoles(...managers) async create(@Body() b:any,@Req() req:any){const data=product(b);const initialStock=b.initialStock===undefined?0:integer(b.initialStock,0,1000000);const requestedId=b.id===undefined||b.id===''?null:str(b.id);if(requestedId?.startsWith(COMBO_PREFIX))throw new BadRequestException('Reserved combo ID');return this.db.$transaction(async tx=>{await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(742019, 1)`;let id=requestedId;if(!id){const existing=await tx.product.findMany({where:{id:{startsWith:'SKU-ID'}},select:{id:true}});let max=0n;for(const row of existing){const match=/^SKU-ID(\d+)$/.exec(row.id);if(match){const n=BigInt(match[1]);if(n>max)max=n;}}id='SKU-ID'+String(max+1n).padStart(2,'0');}if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');if(await tx.product.findUnique({where:{id}}))throw new ConflictException('Duplicate ID');const p=await tx.product.create({data:{id,unit:'',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',badge:'',desc:'',...data,costKnown:data.costPrice!==undefined&&data.costPrice>0,inventory:{create:{quantity:initialStock}}}});if(initialStock>0)await tx.stockMovement.create({data:{productId:id,delta:initialStock,reason:'Tồn kho ban đầu khi tạo sản phẩm',staffId:req.staff.id}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_CREATE:'+id}});return p;});}
- @Patch('products/:id') @RequireRoles(...managers) async update(@Param('id') id:string,@Body() b:any,@Req() req:any){if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Managed combo');const data=product(b);delete data.costPrice;const requestedStock=b.stock===undefined?undefined:integer(b.stock,0,1000000);return this.db.$transaction(async tx=>{if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');if(!await tx.product.findUnique({where:{id}}))throw new NotFoundException();const p=await tx.product.update({where:{id},data});if(requestedStock!==undefined){const current=await tx.inventory.findUnique({where:{productId:id}});if(!current)throw new NotFoundException('Inventory not found');if(requestedStock<current.reservedQuantity)throw new ConflictException('Stock cannot be lower than quantities reserved for open orders');const delta=requestedStock-current.quantity;if(delta){const changed=await tx.inventory.updateMany({where:{productId:id,quantity:current.quantity,reservedQuantity:current.reservedQuantity},data:{quantity:requestedStock}});if(changed.count!==1)throw new ConflictException('Inventory changed; reload and retry');await tx.stockMovement.create({data:{productId:id,delta,reason:'Điều chỉnh tồn kho khi cập nhật sản phẩm',staffId:req.staff.id}});if(delta>0)await tx.product.update({where:{id},data:{costKnown:false}});}}await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_UPDATE:'+id}});return p;});}
+ @Post('products') @RequireRoles(...managers) async create(@Body() b:any,@Req() req:any){const data=product(b);const units=b.units===undefined?null:normalizeProductUnits(b.units);if(units){const baseUnit=units.find(u=>u.multiplier===1)!;data.unit=baseUnit.name;data.price=baseUnit.price;}const initialStock=b.initialStock===undefined?0:integer(b.initialStock,0,1000000);const requestedId=b.id===undefined||b.id===''?null:str(b.id);if(requestedId?.startsWith(COMBO_PREFIX))throw new BadRequestException('Reserved combo ID');return this.db.$transaction(async tx=>{await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(742019, 1)`;let id=requestedId;if(!id){const existing=await tx.product.findMany({where:{id:{startsWith:'SKU-ID'}},select:{id:true}});let max=0n;for(const row of existing){const match=/^SKU-ID(\d+)$/.exec(row.id);if(match){const n=BigInt(match[1]);if(n>max)max=n;}}id='SKU-ID'+String(max+1n).padStart(2,'0');}if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');if(await tx.product.findUnique({where:{id}}))throw new ConflictException('Duplicate ID');const p=await tx.product.create({data:{id,unit:'',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',badge:'',desc:'',...data,costKnown:data.costPrice!==undefined&&data.costPrice>0,inventory:{create:{quantity:initialStock}}}});if(units)await syncProductUnits(tx,id,units);if(initialStock>0)await tx.stockMovement.create({data:{productId:id,delta:initialStock,reason:'Tồn kho ban đầu khi tạo sản phẩm',staffId:req.staff.id}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_CREATE:'+id}});return p;});}
+ @Patch('products/:id') @RequireRoles(...managers) async update(@Param('id') id:string,@Body() b:any,@Req() req:any){if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Managed combo');const data=product(b);delete data.costPrice;const units=b.units===undefined?null:normalizeProductUnits(b.units);if(units){const baseUnit=units.find(u=>u.multiplier===1)!;data.unit=baseUnit.name;data.price=baseUnit.price;}const requestedStock=b.stock===undefined?undefined:integer(b.stock,0,1000000);return this.db.$transaction(async tx=>{if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');if(!await tx.product.findUnique({where:{id}}))throw new NotFoundException();const p=await tx.product.update({where:{id},data});if(units)await syncProductUnits(tx,id,units);if(requestedStock!==undefined){const current=await tx.inventory.findUnique({where:{productId:id}});if(!current)throw new NotFoundException('Inventory not found');if(requestedStock<current.reservedQuantity)throw new ConflictException('Stock cannot be lower than quantities reserved for open orders');const delta=requestedStock-current.quantity;if(delta){const changed=await tx.inventory.updateMany({where:{productId:id,quantity:current.quantity,reservedQuantity:current.reservedQuantity},data:{quantity:requestedStock}});if(changed.count!==1)throw new ConflictException('Inventory changed; reload and retry');await tx.stockMovement.create({data:{productId:id,delta,reason:'Điều chỉnh tồn kho khi cập nhật sản phẩm',staffId:req.staff.id}});if(delta>0)await tx.product.update({where:{id},data:{costKnown:false}});}}await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_UPDATE:'+id}});return p;});}
  @Delete('products/:id') @RequireRoles(...managers) async archive(@Param('id') id:string,@Req() req:any){if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Managed combo');return this.db.$transaction(async tx=>{if(!await tx.product.findUnique({where:{id}}))throw new NotFoundException();await tx.product.update({where:{id},data:{active:false}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_ARCHIVE:'+id}});return {ok:true};});}
  @Post('categories/:id/images')
  @UseInterceptors(FileInterceptor('file',{limits:{fileSize:5*1024*1024}}))
