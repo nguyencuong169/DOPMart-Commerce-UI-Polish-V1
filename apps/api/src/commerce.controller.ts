@@ -92,9 +92,12 @@ async function reserveInventory(tx: Prisma.TransactionClient, deductions: Map<st
     if (changed.count !== 1) throw new ConflictException("Inventory changed; retry");
   }
 }
-async function releaseReservedInventory(tx: Prisma.TransactionClient, items: { productId: string; quantity: number }[]) {
+async function releaseReservedInventory(tx: Prisma.TransactionClient, items: { productId: string; quantity: number; unitMultiplier?: number | null }[]) {
   const quantities = new Map<string, number>();
-  for (const item of items) quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity);
+  for (const item of items) {
+    const baseQty = item.quantity * (item.unitMultiplier ?? 1);
+    quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + baseQty);
+  }
   for (const [productId, quantity] of quantities) {
     const current = await tx.inventory.findUnique({ where: { productId } });
     if (!current || current.reservedQuantity < quantity)
@@ -106,9 +109,12 @@ async function releaseReservedInventory(tx: Prisma.TransactionClient, items: { p
     if (changed.count !== 1) throw new ConflictException("Inventory changed; retry");
   }
 }
-async function deliverReservedInventory(tx: Prisma.TransactionClient, items: { productId: string; quantity: number }[], orderId: string, staffId: string) {
+async function deliverReservedInventory(tx: Prisma.TransactionClient, items: { productId: string; quantity: number; unitMultiplier?: number | null }[], orderId: string, staffId: string) {
   const quantities = new Map<string, number>();
-  for (const item of items) quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity);
+  for (const item of items) {
+    const baseQty = item.quantity * (item.unitMultiplier ?? 1);
+    quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + baseQty);
+  }
   for (const [productId, quantity] of quantities) {
     const current = await tx.inventory.findUnique({ where: { productId } });
     if (!current || current.quantity < quantity || current.reservedQuantity < quantity)
@@ -355,18 +361,25 @@ export class CommerceController {
   ) {
     const customerId = await this.customer(h),
       quantity = int(b?.quantity, 0, 99);
-    const unitId = typeof b?.unitId === "string" ? b.unitId : "";
+    const unitId = typeof b?.unitId === "string" ? b.unitId.trim() : "";
     if (!quantity) {
-      await this.db.cartItem.deleteMany({ where: { customerId, productId, ...(unitId ? { unitId } : {}) } });
+      await this.db.cartItem.deleteMany({ where: { customerId, productId, unitId } });
       return { ok: true };
     }
-    if (
-      !(await ensureComboReference(this.db, productId, quantity)) &&
-      !(await this.db.product.findFirst({
+    const isCombo = await ensureComboReference(this.db, productId, quantity);
+    if (!isCombo) {
+      const prod = await this.db.product.findFirst({
         where: { id: productId, active: true, category: { not: "combo" } },
-      }))
-    )
-      throw new NotFoundException();
+      });
+      if (!prod) throw new NotFoundException();
+      if (unitId) {
+        const unit = await this.db.productUnit.findFirst({
+          where: { id: unitId, productId },
+          select: { id: true },
+        });
+        if (!unit) throw new BadRequestException("Invalid product unit");
+      }
+    }
     return this.db.cartItem.upsert({
       where: { customerId_productId_unitId: { customerId, productId, unitId } },
       create: { customerId, productId, unitId, quantity },
@@ -1252,7 +1265,7 @@ export class CommerceController {
               where: {
                 customerId,
                 productId: i.productId,
-                ...(i.unitId ? { unitId: i.unitId } : {}),
+                unitId: i.unitId ?? "",
               },
             });
           }
