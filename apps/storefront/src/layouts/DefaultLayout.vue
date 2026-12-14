@@ -185,6 +185,7 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 <div v-if="isHome" class="campaign-surface" aria-hidden="true" :style="surface ? {height: surface.height + 'px'} : undefined">
   <div v-if="surface" class="campaign-surface-glow" :style="surface.glow"></div>
 </div>
+<a v-if="isHome" class="skip-link" href="#storefront-view">Bỏ qua nội dung chính</a>
 <TopStrip :inert="drawerOpen" />
 <SiteHeader :inert="drawerOpen" />
 <DrawerBackdrop />

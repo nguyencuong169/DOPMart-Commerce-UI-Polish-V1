@@ -46,6 +46,7 @@ watch(categoryImage, () => {
         alt=""
         width="960"
         height="720"
+        draggable="false"
         loading="eager"
         decoding="sync"
         @error="categoryImageFailed = true"
@@ -91,6 +92,9 @@ watch(categoryImage, () => {
   object-fit: cover;
   object-position: center;
   mix-blend-mode: normal;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
   transition: transform 240ms cubic-bezier(.22, 1, .36, 1);
 }
 

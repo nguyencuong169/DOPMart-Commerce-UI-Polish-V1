@@ -1,4 +1,21 @@
 import { test,expect } from '@playwright/test';
+test('homepage skips navigation and explains an empty catalog',async({page})=>{
+  for(const endpoint of ['products','categories','combos']){
+    await page.route(`**/api/${endpoint}*`,route=>route.fulfill({
+      status:200,
+      contentType:'application/json',
+      body:'[]',
+    }));
+  }
+  await page.goto('/');
+  const skipLink=page.getByRole('link',{name:'Bỏ qua nội dung chính'});
+  await page.keyboard.press('Tab');
+  await expect(skipLink).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#storefront-view')).toBeFocused();
+  await expect(page.getByRole('heading',{name:'Chưa có sản phẩm để giới thiệu'})).toBeVisible();
+  await expect(page.locator('#promo-banners,#group-order-banner')).toHaveCount(0);
+});
 test('clear empty catalog state and keyboard search',async({page})=>{
   await page.goto('/products?q=not-a-product');
   await expect(page.locator('.commerce27-state')).toBeVisible();

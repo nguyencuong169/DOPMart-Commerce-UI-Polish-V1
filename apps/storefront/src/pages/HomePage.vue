@@ -46,6 +46,9 @@ const latestDeliveredOrder = computed(() =>
 const showWorkspaceStrip = computed(
   () => Boolean(liveGroup.value || activeOrder.value || latestDeliveredOrder.value),
 );
+const showCatalogEmpty = computed(
+  () => hasCatalogSnapshot.value && products.length === 0 && !error.value,
+);
 // Keep a shelf stable while the customer clicks its cards. Refresh recommendations on re-entry.
 const personalization = {
   viewed: [...discovery.viewed],
@@ -118,10 +121,16 @@ function loadHome() {
 onMounted(loadHome);
 </script>
 <template>
-  <main id="storefront-view" class="commerce-home" lang="vi">
+  <main id="storefront-view" class="commerce-home" lang="vi" tabindex="-1">
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />
+    <div v-if="showCatalogEmpty" class="container commerce214-home-state">
+      <EmptyState
+        title="Chưa có sản phẩm để giới thiệu"
+        message="Danh mục đang được cập nhật. Hãy quay lại sau để khám phá các lựa chọn mới."
+      />
+    </div>
     <section
       v-if="showWorkspaceStrip"
       class="container office-quick-strip-wrap"
@@ -182,8 +191,8 @@ onMounted(loadHome);
       </p>
     </div>
     <template v-for="shelf in shelves" :key="shelf.id">
-      <PromoBanner v-if="shelf.id === 'combo'" :loading="initialLoading" />
-      <GroupOrderBanner v-if="shelf.id === 'new'" />
+      <PromoBanner v-if="shelf.id === 'combo' && !showCatalogEmpty" :loading="initialLoading" />
+      <GroupOrderBanner v-if="shelf.id === 'new' && !showCatalogEmpty" />
       <section
         v-if="shelf.items.length || initialLoading"
         :id="shelf.id + '-shelf'"
