@@ -133,6 +133,7 @@ test('keyboard focus follows quantity controls and unit picker closes with Escap
     const response = await route.fetch();
     const rows = await response.json();
     const featured = rows.filter((row: { isFeatured: boolean }) => row.isFeatured);
+    featured[1].inventory = { quantity: 1, availableQuantity: 1 };
     featured[1].units = [1, 2].map((n) => ({
       id: 'test-' + n,
       productId: featured[1].id,
@@ -152,6 +153,9 @@ test('keyboard focus follows quantity controls and unit picker closes with Escap
   const second = cards.nth(1);
   await second.locator('.cart-add-btn').press('Enter');
   await expect(second.locator('.card-unit-option').first()).toBeFocused();
+  const unavailablePack = second.locator('.card-unit-option').last();
+  await unavailablePack.press('Enter');
+  await expect(unavailablePack).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(second.locator('.card-unit-popover')).toHaveCount(0);
   await expect(second.locator('.cart-add-btn')).toBeFocused();
@@ -201,4 +205,31 @@ test('guest homepage does not fetch order history or display a repurchase shelf'
   await expect(page.locator('#new-shelf .cart-add-btn').first()).toBeVisible();
   await expect(page.locator('[data-discovery="repurchase"]')).toHaveCount(0);
   expect(calls).toEqual([]);
+});
+
+test('signed-in shopper sees delivered items and a link to orders', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'test-only'));
+  await page.route('**/api/commerce/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/profile')) return route.fulfill({ json: { name: 'Demo' } });
+    if (url.pathname.endsWith('/orders')) {
+      const rows = await (await page.request.get('/api/products')).json();
+      return route.fulfill({
+        json: [
+          {
+            id: 'order1',
+            status: 'delivered',
+            createdAt: '2026-01-01',
+            total: rows[0].price,
+            items: [{ productId: rows[0].id, quantity: 1 }],
+          },
+        ],
+      });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/');
+  const shelf = page.locator('[data-discovery="repurchase"]');
+  await expect(shelf.locator('.product-card')).toHaveCount(1);
+  await expect(shelf.getByRole('link', { name: 'Xem đơn đã mua' })).toHaveAttribute('href', '/orders');
 });

@@ -92,7 +92,7 @@ async function addOne(event: MouseEvent) {
       );
   }
 }
-async function addWithUnit(u: ProductUnit) {
+async function addWithUnit(u: ProductUnit, index: number) {
   if (adding.value || props.loading) return;
   adding.value = true;
   try {
@@ -102,6 +102,7 @@ async function addWithUnit(u: ProductUnit) {
     }
   } finally {
     adding.value = false;
+    if (showUnitPicker.value) void focusPurchase('.card-unit-option:nth-child(' + (index + 1) + ')');
   }
 }
 async function stepQuantity(delta: number, event: MouseEvent) {
@@ -224,12 +225,12 @@ onBeforeUnmount(() => {
         </div>
         <div class="card-unit-list">
           <button
-            v-for="u in units"
+            v-for="(u, index) in units"
             :key="u.id"
             type="button"
             class="card-unit-option"
             :disabled="loading || adding"
-            @click="addWithUnit(u)"
+            @click="addWithUnit(u, index)"
           >
             <div class="card-unit-info">
               <span class="card-unit-name">{{ u.name }}</span>

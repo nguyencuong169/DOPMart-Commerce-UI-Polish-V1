@@ -31,8 +31,12 @@ const emit = defineEmits<{ clear: [] }>();
       </div>
       <button v-if="clearable" type="button" class="purchase-text-link" @click="emit('clear')">
         Xóa lịch sử xem</button
-      ><RouterLink v-else to="/products" class="purchase-text-link"
-        >Xem thêm <ArrowRight :size="16" aria-hidden="true"
+      ><RouterLink
+        v-else
+        :to="kind === 'repurchase' ? '/orders' : '/products'"
+        class="purchase-text-link"
+        >{{ kind === 'repurchase' ? 'Xem đơn đã mua' : 'Xem thêm' }}
+        <ArrowRight :size="16" aria-hidden="true"
       /></RouterLink>
     </div>
     <div class="product-grid commerce28-grid">
