@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { watchEffect } from "vue";
-import { provideHeaderActions } from "../composables/useHeaderActions";
-import { ref, onMounted } from 'vue';
+import { watchEffect, ref, onMounted } from 'vue';
+import { provideHeaderActions } from '../composables/useHeaderActions';
 import { adminRequest, staff } from '../auth';
 import PosError from '../components/common/PosError.vue';
+import PosModalSheet from '../components/common/PosModalSheet.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 
 const roles = [
@@ -22,8 +22,25 @@ type Row = {
 };
 const rows = ref<Row[]>([]);
 const error = ref('');
+const createError = ref('');
 const busy = ref(false);
+const creating = ref(false);
+const createModalOpen = ref(false);
 const form = ref({ email: '', name: '', role: 'SALES_STAFF', password: '' });
+
+function resetForm() {
+  form.value = { email: '', name: '', role: 'SALES_STAFF', password: '' };
+  createError.value = '';
+}
+function openCreateModal() {
+  resetForm();
+  createModalOpen.value = true;
+}
+function closeCreateModal() {
+  if (creating.value) return;
+  createModalOpen.value = false;
+  resetForm();
+}
 async function load() {
   busy.value = true;
   error.value = '';
@@ -47,11 +64,20 @@ async function action(fn: () => Promise<unknown>) {
     busy.value = false;
   }
 }
-function create() {
-  void action(async () => {
+async function create() {
+  if (creating.value) return;
+  creating.value = true;
+  createError.value = '';
+  try {
     await adminRequest('/staff', 'POST', form.value);
-    form.value = { email: '', name: '', role: 'SALES_STAFF', password: '' };
-  });
+    createModalOpen.value = false;
+    resetForm();
+    await load();
+  } catch (e) {
+    createError.value = 'Tạo tài khoản nhân viên thất bại. Kiểm tra email, mật khẩu và thử lại.';
+  } finally {
+    creating.value = false;
+  }
 }
 function save(row: Row) {
   void action(() =>
@@ -62,54 +88,32 @@ function save(row: Row) {
   );
 }
 onMounted(load);
-const shellActions=provideHeaderActions();
-watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}}]));
+const shellActions = provideHeaderActions();
+watchEffect(() =>
+  shellActions.setActions([
+    {
+      type: 'button',
+      label: busy.value ? 'Đang tải…' : '↻ Làm mới',
+      variant: 'filter',
+      disabled: busy.value,
+      onClick: () => {
+        void load();
+      },
+    },
+    {
+      type: 'button',
+      label: '+ Tạo nhân viên',
+      variant: 'primary',
+      disabled: busy.value,
+      onClick: openCreateModal,
+    },
+  ]),
+);
 </script>
 <template>
   <div class="pos-workspace pos-simple-page pos-staff-page">
     <PosError :message="error" tone="coral" />
     <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
-
-    <section v-if="!busy && !error" class="receipt-ticket pos-data-panel">
-      <div class="panel-head">
-        <div>
-          <h2>Tạo tài khoản nhân viên</h2>
-          <p>Phân quyền truy cập cổng quản trị DOP Mart theo vai trò</p>
-        </div>
-        <span class="tag-pos tag-pos--neon">ADMIN RBAC</span>
-      </div>
-      <form class="pos-admin-form" @submit.prevent="create">
-        <label class="pos-admin-field">
-          <span>Họ tên</span>
-          <input v-model="form.name" required maxlength="120" placeholder="Nguyễn Văn A" />
-        </label>
-        <label class="pos-admin-field">
-          <span>Email</span>
-          <input v-model="form.email" type="email" required placeholder="nhanvien@dopmart.vn" />
-        </label>
-        <label class="pos-admin-field">
-          <span>Vai trò</span>
-          <select v-model="form.role">
-            <option v-for="r in roles" :key="r">{{ r }}</option>
-          </select>
-        </label>
-        <label class="pos-admin-field">
-          <span>Mật khẩu (tối thiểu 12 ký tự)</span>
-          <input
-            v-model="form.password"
-            type="password"
-            minlength="12"
-            maxlength="256"
-            required
-            autocomplete="new-password"
-            placeholder="••••••••••••"
-          />
-        </label>
-        <div class="pos-admin-form-actions">
-          <button type="submit" class="pos-btn pos-btn--neon" :disabled="busy">Tạo tài khoản</button>
-        </div>
-      </form>
-    </section>
 
     <section v-if="!busy && !error" class="receipt-ticket pos-data-panel">
       <div class="panel-head">
@@ -217,10 +221,73 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
         </div>
       </div>
     </section>
+
+    <PosModalSheet
+      :is-open="createModalOpen"
+      title="Tạo tài khoản nhân viên"
+      width="520px"
+      tone="neon"
+      :footer-actions="false"
+      :busy="creating"
+      @update:is-open="createModalOpen = $event"
+      @cancel="closeCreateModal"
+    >
+      <p class="staff-modal-sub">Phân quyền truy cập cổng quản trị DOP Mart theo vai trò</p>
+      <PosError :message="createError" tone="coral" />
+      <form class="pos-admin-form staff-modal-form" @submit.prevent="create" :aria-busy="creating">
+        <label class="pos-admin-field">
+          <span>Họ tên</span>
+          <input v-model="form.name" required maxlength="120" placeholder="Nguyễn Văn A" :disabled="creating" />
+        </label>
+        <label class="pos-admin-field">
+          <span>Email</span>
+          <input v-model="form.email" type="email" required placeholder="nhanvien@dopmart.vn" :disabled="creating" />
+        </label>
+        <label class="pos-admin-field">
+          <span>Vai trò</span>
+          <select v-model="form.role" :disabled="creating">
+            <option v-for="r in roles" :key="r">{{ r }}</option>
+          </select>
+        </label>
+        <label class="pos-admin-field">
+          <span>Mật khẩu (tối thiểu 12 ký tự)</span>
+          <input
+            v-model="form.password"
+            type="password"
+            minlength="12"
+            maxlength="256"
+            required
+            autocomplete="new-password"
+            placeholder="••••••••••••"
+            :disabled="creating"
+          />
+        </label>
+        <div class="pos-admin-form-actions staff-modal-actions">
+          <button type="button" class="pos-btn pos-btn--ghost" :disabled="creating" @click="closeCreateModal">Hủy</button>
+          <button type="submit" class="pos-btn pos-btn--neon" :disabled="creating">
+            {{ creating ? 'Đang tạo…' : 'Tạo tài khoản' }}
+          </button>
+        </div>
+      </form>
+    </PosModalSheet>
   </div>
 </template>
 
 <style scoped>
+.staff-modal-sub {
+  margin: 0 0 12px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+.staff-modal-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.staff-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .staff-identity {
   display: flex;
   flex-direction: column;

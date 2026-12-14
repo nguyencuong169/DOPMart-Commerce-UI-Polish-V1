@@ -24,6 +24,7 @@ export interface KpiMetricItem {
   deltaTone?: 'up' | 'warn' | 'coral' | 'sky';
   tone?: TicketTone;
   hint?: string;
+  hero?: boolean;
 }
 
 export interface OrderRecord {

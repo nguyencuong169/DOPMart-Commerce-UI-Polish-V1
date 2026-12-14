@@ -33,6 +33,11 @@ import * as customer from "../services/customer";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import PriceDisplay from "../components/common/PriceDisplay.vue";
 import { stockLimit } from "../utils/guestCart";
+import {
+  computeVoucherProgress,
+  normalizePromoThresholds,
+  type PromoThreshold,
+} from "../utils/voucherProgress";
 import { shoppingReturn } from "../stores/shoppingJourney";
 import { formatMoney } from "../utils/formatMoney";
 import { needsCartQuantityReview } from "../utils/cartTotals";
@@ -147,46 +152,20 @@ const savedCodes = computed(() =>
     .filter((code) => code !== checkoutState.coupon?.code)
     .slice(0, 3),
 );
-type PromoThreshold = { code: string; kind: string; value: number; minimum: number };
 const availablePromos = ref<PromoThreshold[]>([]);
 onMounted(async () => {
   try {
     const rows = await customer.request<PromoThreshold[]>("/promotions");
-    availablePromos.value = [...rows]
-      .filter((p) => p.minimum > 0)
-      .sort((a, b) => a.minimum - b.minimum);
+    availablePromos.value = normalizePromoThresholds(rows);
   } catch {
     availablePromos.value = [];
   }
 });
-function promoBenefitText(p: PromoThreshold): string {
-  if (p.kind === "percent") return `giảm ${p.value}%`;
-  if (p.kind === "shipping") return `ưu đãi giao hàng ${formatMoney(p.value)}`;
-  return `giảm ${formatMoney(p.value)}`;
-}
-const voucherProgress = computed(() => {
-  if (!availablePromos.value.length || !selected.value.length) return null;
-  const sub = totals.value.subtotal;
-  const nextPromo = availablePromos.value.find((p) => sub < p.minimum);
-  if (nextPromo) {
-    const missing = Math.max(0, nextPromo.minimum - sub);
-    const pct = Math.min(96, Math.max(8, Math.round((sub / nextPromo.minimum) * 100)));
-    return {
-      unlocked: false,
-      pct,
-      code: nextPromo.code,
-      label: `Mua thêm ${formatMoney(missing)} để mở khóa mã ${nextPromo.code} (${promoBenefitText(nextPromo)})`,
-    };
-  }
-  const bestUnlocked = [...availablePromos.value].reverse().find((p) => sub >= p.minimum);
-  if (!bestUnlocked) return null;
-  return {
-    unlocked: true,
-    pct: 100,
-    code: bestUnlocked.code,
-    label: `Đơn đủ điều kiện dùng mã ${bestUnlocked.code} (${promoBenefitText(bestUnlocked)})`,
-  };
-});
+const voucherProgress = computed(() =>
+  selected.value.length
+    ? computeVoucherProgress(totals.value.subtotal, availablePromos.value)
+    : null,
+);
 const allChecked = computed(
   () => enriched.value.length > 0 && enriched.value.every((i) => i.checked),
 );
