@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
+import { useScrollReveal } from "../composables/useScrollReveal";
 import {
   products,
   loadProducts,
@@ -30,8 +31,14 @@ import { orderState, loadOrders } from "../stores/orders";
 import { isActiveOrder } from "../utils/customerOrders";
 import { formatMoney } from "../utils/formatMoney";
 const HOME_SHELF_LIMIT = 6;
+const homeRoot = ref<HTMLElement | null>(null);
+useScrollReveal(homeRoot);
 const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
 const isSignedIn = computed(() => (customer.remote ? customer.connected.value : false));
+const hasCatalogItems = computed(() => products.length > 0);
+const showEmptyCatalog = computed(
+  () => !loading.value && !initialLoading.value && !error.value && !hasCatalogItems.value,
+);
 const liveGroup = computed(() => (groupMenuVisible.value ? activeGroup.value : null));
 const activeOrder = computed(() =>
   [...orderState.orders]
@@ -94,7 +101,7 @@ const shelves = computed(() => {
     {
       id: "combo",
       mode: "combo",
-      kicker: undefined,
+      kicker: "TIẾT KIỆM THEO NHÓM",
       title: "Combo văn phòng",
       description: "Kết hợp món yêu thích, thêm vui mỗi ngày.",
       items: comboItems.value.slice(0, HOME_SHELF_LIMIT),
@@ -102,7 +109,7 @@ const shelves = computed(() => {
     {
       id: "new",
       mode: "new",
-      kicker: undefined,
+      kicker: "VỪA LÊN KỆ",
       title: "Sản phẩm mới",
       description: "Khám phá những món vừa có tại DOP Mart.",
       items: products
@@ -115,10 +122,13 @@ function loadHome() {
   void Promise.all([loadProducts(), loadCategories(), loadCombos()]);
   if (isSignedIn.value) void loadOrders();
 }
+watch(isSignedIn, (signedIn) => {
+  if (signedIn) void loadOrders();
+});
 onMounted(loadHome);
 </script>
 <template>
-  <main id="storefront-view" class="commerce-home" lang="vi">
+  <main id="storefront-view" ref="homeRoot" class="commerce-home" lang="vi" tabindex="-1">
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />
@@ -126,6 +136,7 @@ onMounted(loadHome);
       v-if="showWorkspaceStrip"
       class="container office-quick-strip-wrap"
       aria-label="Tiện ích nhanh văn phòng"
+      data-reveal
     >
       <div class="office-quick-strip">
         <RouterLink
@@ -138,7 +149,7 @@ onMounted(loadHome);
             <strong>{{ liveGroup.name || "Phòng đặt nhóm đang mở" }}</strong>
             <small>{{ liveGroup.members.length }} thành viên · Vào chọn món tiếp</small>
           </span>
-          <ArrowRight :size="15" aria-hidden="true" />
+          <ArrowRight class="office-quick-arrow" :size="15" aria-hidden="true" />
         </RouterLink>
         <RouterLink
           v-if="activeOrder"
@@ -150,7 +161,7 @@ onMounted(loadHome);
             <strong>Đơn #{{ activeOrder.id }} · {{ activeOrder.status }}</strong>
             <small>Theo dõi giao tận văn phòng</small>
           </span>
-          <ArrowRight :size="15" aria-hidden="true" />
+          <ArrowRight class="office-quick-arrow" :size="15" aria-hidden="true" />
         </RouterLink>
         <RouterLink
           v-if="latestDeliveredOrder"
@@ -162,7 +173,7 @@ onMounted(loadHome);
             <strong>Đặt lại đơn quen #{{ latestDeliveredOrder.id }}</strong>
             <small>{{ formatMoney(latestDeliveredOrder.total) }} · Chọn lại món nhanh</small>
           </span>
-          <ArrowRight :size="15" aria-hidden="true" />
+          <ArrowRight class="office-quick-arrow" :size="15" aria-hidden="true" />
         </RouterLink>
       </div>
     </section>
@@ -181,6 +192,15 @@ onMounted(loadHome);
         <button class="purchase-text-link" @click="loadHome">Thử lại</button>
       </p>
     </div>
+    <div v-if="showEmptyCatalog" class="container commerce214-home-state">
+      <EmptyState
+        variant="search"
+        title="Chưa có sản phẩm để giới thiệu"
+        message="Danh mục đang được cập nhật. Bạn có thể tải lại hoặc quay lại sau ít phút."
+        action-label="Tải lại"
+        @action="loadHome"
+      />
+    </div>
     <template v-for="shelf in shelves" :key="shelf.id">
       <section
         v-if="shelf.items.length || initialLoading"
@@ -188,6 +208,7 @@ onMounted(loadHome);
         class="section-block commerce-shelf"
         :class="{ 'commerce-combo-shelf': shelf.id === 'combo' }"
         :aria-labelledby="shelf.id + '-heading'"
+        data-reveal
       >
         <div class="container">
           <SectionHeader
@@ -207,6 +228,7 @@ onMounted(loadHome);
               :items="shelf.items"
               :loading="loading"
               :skeleton-count="HOME_SHELF_LIMIT"
+              :eager-count="shelf.id === 'featured' ? 4 : 0"
               :shelf-context="shelf.id === 'featured' ? 'featured' : shelf.id === 'new' ? 'new' : shelf.id === 'combo' ? 'combo' : 'default'"
               :empty-action-label="'Khám phá sản phẩm'"
               @empty-action="actions.openCollection(shelf.title, shelf.mode)"
@@ -215,10 +237,10 @@ onMounted(loadHome);
           </div>
         </div>
       </section>
-      <GroupOrderBanner v-if="shelf.id === 'featured'" />
-      <PromoBanner v-if="shelf.id === 'new'" :loading="initialLoading" />
+      <GroupOrderBanner v-if="shelf.id === 'featured' && (hasCatalogItems || initialLoading)" data-reveal />
+      <PromoBanner v-if="shelf.id === 'new' && (hasCatalogItems || initialLoading)" :loading="initialLoading" data-reveal />
     </template>
-    <div class="container commerce28-home-recent">
+    <div class="container commerce28-home-recent" data-reveal>
       <DiscoveryShelf
         :items="recent"
         title="Sản phẩm đã xem gần đây"
@@ -233,6 +255,7 @@ onMounted(loadHome);
         id="about-dop"
         class="commerce-about commerce-about--compact"
         aria-labelledby="about-heading"
+        data-reveal
       >
         <div class="about-message">
           <p class="about-eyebrow">Về DOP Mart</p>
@@ -243,22 +266,22 @@ onMounted(loadHome);
         </div>
         <div class="about-benefits">
           <div>
-            <ShoppingBasket aria-hidden="true" />
+            <span class="about-benefit-icon" aria-hidden="true"><ShoppingBasket :size="18" /></span>
             <h3>Đa dạng món ngon</h3>
             <p>Snack, bánh kẹo, mì ly và đồ uống.</p>
           </div>
           <div>
-            <Truck aria-hidden="true" />
+            <span class="about-benefit-icon" aria-hidden="true"><Truck :size="18" /></span>
             <h3>Giao tận văn phòng</h3>
             <p>Miễn phí giao hàng nội bộ.</p>
           </div>
           <div>
-            <Clock3 aria-hidden="true" />
+            <span class="about-benefit-icon" aria-hidden="true"><Clock3 :size="18" /></span>
             <h3>Giờ phục vụ</h3>
             <p>8:30 – 17:30 mỗi ngày làm việc.</p>
           </div>
           <div>
-            <HeartHandshake aria-hidden="true" />
+            <span class="about-benefit-icon" aria-hidden="true"><HeartHandshake :size="18" /></span>
             <h3>Đặt nhanh, thanh toán gọn</h3>
             <p>Hỗ trợ đặt lẻ và mở phòng đơn nhóm.</p>
           </div>
@@ -269,6 +292,20 @@ onMounted(loadHome);
 </template>
 
 <style scoped>
+#storefront-view:focus {
+  outline: none;
+}
+:deep([data-reveal]) {
+  transition: opacity 380ms var(--ease-out), transform 380ms var(--ease-out);
+}
+:deep([data-reveal][data-reveal-state="hidden"]) {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+}
+:deep([data-reveal][data-reveal-state="visible"]) {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
 .office-quick-strip-wrap {
   margin-top: 16px;
 }
@@ -281,18 +318,43 @@ onMounted(loadHome);
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 14px;
+  padding: 12px 14px;
   border-radius: var(--commerce-control-radius, 10px);
   border: 1px solid var(--commerce-line);
   background: var(--commerce-paper);
   color: var(--commerce-ink);
   text-decoration: none;
   box-shadow: var(--commerce-panel-shadow);
-  transition: border-color 150ms var(--ease-out), transform 150ms var(--ease-out), background-color 150ms var(--ease-out);
+  transition:
+    border-color 160ms var(--ease-out),
+    transform 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    box-shadow 180ms var(--ease-out);
 }
-.office-quick-pill:hover {
-  border-color: var(--commerce-action);
-  transform: translateY(-1px);
+.office-quick-arrow {
+  flex-shrink: 0;
+  color: var(--commerce-muted);
+  transition: transform 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .office-quick-pill:hover {
+    border-color: color-mix(in srgb, var(--commerce-action) 48%, var(--commerce-line));
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-2px);
+  }
+  .office-quick-pill:hover .office-quick-arrow {
+    color: var(--commerce-action);
+    transform: translateX(3px);
+  }
+  .office-quick-pill--group:hover {
+    border-color: color-mix(in srgb, var(--pantry-green) 58%, var(--commerce-line));
+  }
+  .office-quick-pill--group:hover .office-quick-arrow {
+    color: var(--commerce-success);
+  }
+}
+.office-quick-pill:active {
+  transform: scale(0.985);
 }
 .office-quick-pill:focus-visible {
   outline: 2px solid var(--commerce-focus);
@@ -303,9 +365,9 @@ onMounted(loadHome);
   background: color-mix(in srgb, var(--pantry-green) 5%, var(--commerce-paper));
 }
 .office-quick-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -321,7 +383,7 @@ onMounted(loadHome);
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 .office-quick-copy strong {
   font-size: 13.5px;
@@ -332,7 +394,7 @@ onMounted(loadHome);
   text-overflow: ellipsis;
 }
 .office-quick-copy small {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--commerce-muted);
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
@@ -341,7 +403,15 @@ onMounted(loadHome);
   text-overflow: ellipsis;
 }
 @media (prefers-reduced-motion: reduce) {
-  .office-quick-pill {
+  :deep([data-reveal]),
+  :deep([data-reveal][data-reveal-state="hidden"]),
+  :deep([data-reveal][data-reveal-state="visible"]) {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .office-quick-pill,
+  .office-quick-arrow {
     transition: none;
     transform: none;
   }

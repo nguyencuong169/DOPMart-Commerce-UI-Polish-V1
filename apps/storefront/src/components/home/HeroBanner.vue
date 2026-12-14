@@ -317,7 +317,14 @@ onUnmounted(() => {
 }
 .campaign-header { display: flex; align-items: center; gap: 14px; }
 .campaign-series { font-size: 10px; font-weight: 700; line-height: 1.16; letter-spacing: .09em; text-transform: uppercase; color: var(--campaign-muted); }
-.campaign-eyebrow { font-size: 10px; font-weight: 800; letter-spacing: .15em; margin-bottom: 16px; color: var(--campaign-accent); }
+.campaign-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  margin-bottom: 16px;
+  color: var(--campaign-accent);
+  animation: campaign-copy-enter 300ms var(--ease-out) 0ms both;
+}
 .campaign-title {
   font-family: 'Be Vietnam Pro', 'Inter', sans-serif;
   font-size: clamp(30px, 3.8vw, 66px);
@@ -329,6 +336,7 @@ onUnmounted(() => {
   color: #fff;
   margin: 0;
   text-shadow: 0 3px 28px #0002;
+  animation: campaign-copy-enter 340ms var(--ease-out) 45ms both;
 }
 .campaign-title span { display: block; white-space: nowrap; }
 .campaign-accent { color: var(--campaign-accent); margin-top: 7px; }
@@ -340,6 +348,7 @@ onUnmounted(() => {
   color: var(--campaign-muted);
   font-weight: 500;
   text-wrap: pretty;
+  animation: campaign-copy-enter 340ms var(--ease-out) 90ms both;
 }
 .campaign-cta {
   display: inline-flex;
@@ -353,14 +362,25 @@ onUnmounted(() => {
   background: var(--commerce-paper);
   color: var(--commerce-action);
   font-size: 14px;
-  font-weight: 750;
+  font-weight: 700;
   box-shadow: 0 8px 20px #22112129;
   cursor: pointer;
-  transition: background .2s, color .2s, transform .2s;
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+  animation: campaign-copy-enter 340ms var(--ease-out) 135ms both;
 }
-.campaign-cta:hover { background: var(--commerce-neutral); color: var(--commerce-action-hover); transform: translateY(-2px); }
-.campaign-cta:active { transform: translateY(1px); }
-.campaign-signature { display: grid; gap: 5px; }
+.campaign-cta svg {
+  transition: transform 180ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .campaign-cta:hover { background: var(--commerce-neutral); color: var(--commerce-action-hover); transform: translateY(-2px); }
+  .campaign-cta:hover svg { transform: translateX(3px); }
+}
+.campaign-cta:active { transform: translateY(1px) scale(0.985); }
+.campaign-signature {
+  display: grid;
+  gap: 5px;
+  animation: campaign-copy-enter 340ms var(--ease-out) 175ms both;
+}
 .campaign-note { margin: 0; color: var(--campaign-muted); font-size: 11px; line-height: 1.4; }
 .campaign-philosophy {
   display: flex;
@@ -384,6 +404,7 @@ onUnmounted(() => {
   pointer-events: none;
   overflow: visible;
   margin-left: -2%;
+  animation: campaign-art-enter 380ms var(--ease-out) both;
 }
 .campaign-glow {
   position: absolute;
@@ -464,7 +485,6 @@ onUnmounted(() => {
   clip-path: inset(3%);
   filter: drop-shadow(2px 5px 3px #0003);
   animation: campaign-ingredient-drift var(--piece-duration) var(--piece-delay) ease-in-out infinite;
-  will-change: transform;
 }
 .campaign-ingredient--ice {
   background-size: 200% 200%;
@@ -494,7 +514,6 @@ onUnmounted(() => {
     radial-gradient(ellipse at 55% 74%, #dffffa9e, #ffffff32 47%, #162d363b 85%);
   box-shadow: inset 0 -1px 1px #fff8, 0 1px 2px #05272c8c;
   animation: campaign-condensation-fall var(--drop-duration) var(--drop-delay) linear infinite;
-  will-change: transform, opacity;
 }
 .campaign-droplet::before {
   content: "";
@@ -533,7 +552,7 @@ onUnmounted(() => {
   color: #fff; cursor: pointer; border-radius: 50%; transition: background .2s, opacity .2s;
 }
 .campaign-arrow, .campaign-pause { width: 44px; height: 44px; }
-.campaign-pause { background: #00193255 !important; border: 1px solid #fff4 !important; opacity: .85; }
+.campaign-pause { background: #00193255 !important; border: 1px solid #fff4 !important; opacity: .85; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
 .campaign-dot { width: 40px; height: 44px; }
 .campaign-dot span { display: block; width: 9px; height: 9px; background: transparent; border: 1.5px solid #fffc; border-radius: 50%; transition: background .2s, scale .2s; }
 .campaign-dot.is-active span { background: #fff; border-color: #fff; scale: 1.2; }
@@ -542,8 +561,18 @@ onUnmounted(() => {
   background: color-mix(in srgb, var(--commerce-ink) 64%, transparent) !important;
   border-color: color-mix(in srgb, var(--commerce-paper) 42%, transparent) !important;
 }
-.campaign-navigation button:hover { background: #ffffff2b; }
+@media (hover: hover) and (pointer: fine) {
+  .campaign-navigation button:hover { background: #ffffff2b; }
+}
 .campaign-hero button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@keyframes campaign-copy-enter {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes campaign-art-enter {
+  from { opacity: 0; transform: translate3d(14px, 0, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
 @keyframes campaign-float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-1.6%); }
@@ -580,7 +609,7 @@ onUnmounted(() => {
   }
   .campaign-copy { padding: 0; gap: 12px; }
   .campaign-series { font-size: 9px; }
-  .campaign-eyebrow { font-size: 9px; margin-bottom: 8px; }
+  .campaign-eyebrow { font-size: 10px; margin-bottom: 8px; }
   .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }
   .campaign-description { font-size: 13px; line-height: 1.5; margin: 10px 0 12px; min-height: 3em; max-width: 48ch; }
   .campaign-philosophy { font-size: 12px; }
@@ -606,8 +635,9 @@ onUnmounted(() => {
   .campaign-description { min-height: 4.5em; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .campaign-eyebrow, .campaign-title, .campaign-description, .campaign-cta, .campaign-signature, .campaign-art,
   .campaign-pack, .campaign-burst, .campaign-floor, .campaign-ingredient, .campaign-condensation, .campaign-droplet { animation: none; }
   .campaign-droplet { opacity: .75; }
-  .campaign-hero button { transition: none; }
+  .campaign-hero button, .campaign-cta svg { transition: none; }
 }
 </style>

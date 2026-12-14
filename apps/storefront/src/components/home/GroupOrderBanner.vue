@@ -344,12 +344,18 @@ function handleJoinByCode() {
 
 .group-banner-cta svg {
   flex: none;
+  transition: transform 160ms var(--ease-out);
 }
 
-.group-banner-cta:hover:not(:disabled) {
-  background: var(--commerce-promo-gold);
-  color: var(--gray-700);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .group-banner-cta:hover:not(:disabled) {
+    background: var(--commerce-promo-gold);
+    color: var(--gray-700);
+    transform: translateY(-1px);
+  }
+  .group-banner-cta:hover:not(:disabled) svg:last-child {
+    transform: translateX(3px);
+  }
 }
 
 .group-banner-cta:active:not(:disabled) {
@@ -375,8 +381,10 @@ function handleJoinByCode() {
   transition: color 160ms var(--ease-out);
 }
 
-.group-invite-toggle:hover {
-  color: var(--commerce-promo-gold);
+@media (hover: hover) and (pointer: fine) {
+  .group-invite-toggle:hover {
+    color: var(--commerce-promo-gold);
+  }
 }
 
 .group-invite-form {
@@ -417,8 +425,10 @@ function handleJoinByCode() {
   transition: filter 160ms var(--ease-out);
 }
 
-.group-invite-submit:hover {
-  filter: brightness(0.96);
+@media (hover: hover) and (pointer: fine) {
+  .group-invite-submit:hover {
+    filter: brightness(0.96);
+  }
 }
 
 .group-banner-card :is(button, select, input):focus-visible {
@@ -467,7 +477,7 @@ function handleJoinByCode() {
   transition: transform 280ms var(--ease-out);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .group-banner-card:hover .group-visual-frame img {
     transform: scale(1.03);
   }
@@ -560,7 +570,8 @@ function handleJoinByCode() {
 
 @media (prefers-reduced-motion: reduce) {
   .group-visual-frame img,
-  .group-banner-cta {
+  .group-banner-cta,
+  .group-banner-cta svg {
     transition: none;
     transform: none;
   }

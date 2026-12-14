@@ -633,10 +633,10 @@
 }
 
 .commerce-promo-copy .commerce-promo-kicker {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
   font-weight: 750;
-  letter-spacing: .08em;
+  letter-spacing: .09em;
   margin: 0 0 8px;
 }
 
@@ -890,11 +890,13 @@
   transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
 }
 
-#storefront-view.commerce-home .commerce-promo-copy button:hover {
-  background: var(--commerce-action-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--commerce-action) 24%, transparent);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  #storefront-view.commerce-home .commerce-promo-copy button:hover {
+    background: var(--commerce-action-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--commerce-action) 24%, transparent);
+    text-decoration: none;
+  }
 }
 
 #storefront-view.commerce-home .commerce-promo-copy button:active {
@@ -999,6 +1001,17 @@
   border-top: 0;
 }
 
+#storefront-view.commerce-home > #combo-shelf.commerce-combo-shelf:not(#hero-section) {
+  padding-block: clamp(22px, 2.4vw, 32px);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--commerce-promo-warm) 34%, var(--commerce-canvas)) 0%,
+    color-mix(in srgb, var(--commerce-promo-warm) 12%, var(--commerce-canvas)) 100%
+  );
+  border-top: 1px solid color-mix(in srgb, var(--commerce-action) 12%, var(--commerce-line));
+  border-bottom: 1px solid color-mix(in srgb, var(--commerce-action) 10%, var(--commerce-line));
+}
+
 #storefront-view.commerce-home > #promo-banners:not(#hero-section) {
   padding-block: clamp(16px, 1.8vw, 22px);
 }
@@ -1025,28 +1038,41 @@
 }
 
 #storefront-view.commerce-home #about-dop.commerce-about {
-  background: var(--commerce-paper);
-  border: 1px solid var(--commerce-line);
+  background: linear-gradient(
+    135deg,
+    var(--commerce-paper) 0%,
+    color-mix(in srgb, var(--commerce-promo-warm) 20%, var(--commerce-paper)) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--commerce-action) 12%, var(--commerce-line));
   border-radius: var(--commerce-panel-radius);
-  padding: clamp(22px, 2.5vw, 32px);
+  padding: clamp(24px, 2.8vw, 36px);
   margin-block: 0;
   box-shadow: var(--shadow-card);
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
   gap: clamp(20px, 3vw, 40px);
 }
 
+#storefront-view.commerce-home #about-dop .about-eyebrow {
+  font: 700 11px/1.4 var(--font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--commerce-action);
+  margin: 0;
+}
+
 #storefront-view.commerce-home #about-dop .about-message h2 {
   font-size: clamp(20px, 2vw, 26px);
   line-height: 1.25;
   letter-spacing: -0.025em;
-  margin: 6px 0 10px;
+  margin: 8px 0 10px;
   text-wrap: balance;
 }
 
 #storefront-view.commerce-home #about-dop .about-message > p:not(.about-eyebrow) {
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 14.5px;
+  line-height: 1.6;
   margin-bottom: 0;
+  text-wrap: pretty;
 }
 
 #storefront-view.commerce-home #about-dop .about-benefits {
@@ -1054,11 +1080,11 @@
 }
 
 #storefront-view.commerce-home #about-dop .about-benefits > div {
-  padding: 12px 0 0;
+  padding: 14px 0 0;
   border-radius: 0;
   background: transparent;
   border: 0;
-  border-top: 1px solid var(--commerce-line);
+  border-top: 1px solid color-mix(in srgb, var(--commerce-line) 85%, transparent);
 }
 
 @media (min-width: 768px) {
@@ -1068,10 +1094,21 @@
   }
 }
 
+#storefront-view.commerce-home #about-dop .about-benefit-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-grid;
+  place-items: center;
+  margin-bottom: 10px;
+  background: var(--commerce-action-soft);
+  color: var(--commerce-action);
+}
+
 #storefront-view.commerce-home #about-dop .about-benefits svg {
-  width: 20px;
-  height: 20px;
-  margin-bottom: 6px;
+  width: 18px;
+  height: 18px;
+  margin-bottom: 0;
 }
 
 #storefront-view.commerce-home #promo-banners .commerce-promo {
@@ -1080,11 +1117,20 @@
   transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out), border-color 200ms var(--ease-out);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   #storefront-view.commerce-home #promo-banners .commerce-promo:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-card-hover);
     border-color: color-mix(in srgb, var(--commerce-action) 34%, var(--commerce-line));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #storefront-view.commerce-home .inline-link,
+  #storefront-view.commerce-home #promo-banners .commerce-promo,
+  #storefront-view.commerce-home .commerce-promo-copy button {
+    transition: none;
+    transform: none;
   }
 }
 
