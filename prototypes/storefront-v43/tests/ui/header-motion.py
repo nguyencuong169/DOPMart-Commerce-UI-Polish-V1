@@ -28,11 +28,29 @@ with sync_playwright() as p:
    page.wait_for_function("shelfAnimations.filter(e=>!e.isHome).some(e=>e.delay>0)")
   else:
    assert page.evaluate('shelfAnimations.length')==0
+  if touch or reduced:
+   expect(milk.locator('.pack-back')).to_be_hidden()
   if w==1440:
+   front=milk.locator('.main-pack')
+   back=milk.locator('.pack-back')
+   expect(back).to_have_attribute('aria-hidden','true')
+   assert back.evaluate('(e)=>getComputedStyle(e).opacity')=='0'
+   page.wait_for_timeout(800)
    milk.locator('.shop-art').hover()
-   page.wait_for_function("Array.from(document.querySelectorAll('.shelf-grid .shop-card')).some(e=>e.matches(':hover')&&parseFloat(getComputedStyle(e.querySelector('.main-pack')).scale)>1.1)")
+   expect(back).to_have_css('opacity','1')
+   page.wait_for_timeout(160)
+   front_img=front.locator('img')
+   back_img=back.locator('img')
+   assert front_img.evaluate('(e)=>e.currentSrc')==back_img.evaluate('(e)=>e.currentSrc')
+   assert '/uploads/products/' in front_img.evaluate('(e)=>e.currentSrc')
+   assert back.bounding_box()['x']>front.bounding_box()['x']
+   assert back.bounding_box()['height']<front.bounding_box()['height']
+   assert int(front.evaluate('(e)=>getComputedStyle(e).zIndex'))>0
   page.wait_for_timeout(700)
   if shots and w in (390,1440): page.screenshot(path=str(Path(shots)/f'DOP-v43-catalog-{w}.png'))
+  if w==1440:
+   page.mouse.move(2,2)
+   expect(back).to_have_css('opacity','0')
   b=page.get_by_role('button',name='Đồ uống',exact=True)
   page.evaluate('window.shelfAnimations=[]')
   b.click()
@@ -47,6 +65,12 @@ with sync_playwright() as p:
   assert not page.locator('.tour-title svg').count()
   if not reduced: page.wait_for_function("shelfAnimations.some(e=>e.isHome&&e.delay>0)")
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+  if w==1440:
+   home_card=page.locator('#tour-panel-1 .single-artwork').first
+   page.wait_for_timeout(800)
+   home_card.locator('.shop-art').hover()
+   expect(home_card.locator('.pack-back')).to_have_css('opacity','1')
+   assert home_card.locator('.pack-back img').evaluate('(e)=>e.currentSrc')==home_card.locator('.main-pack img').evaluate('(e)=>e.currentSrc')
   if shots and w in (390,1440):
    page.wait_for_timeout(800)
    page.screenshot(path=str(Path(shots)/f'DOP-v43-home-{w}.png'))

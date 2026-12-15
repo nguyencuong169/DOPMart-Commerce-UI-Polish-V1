@@ -38,7 +38,11 @@ function addSelection() {
           <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" :studio="shelf || tour" />
         </span>
         <span v-else class="pair">
-          <i class="shade"></i><span v-if="!singleArtwork" class="miniature"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
+          <i class="shade"></i>
+          <span v-if="!singleArtwork" class="miniature"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
+          <span v-else-if="'image' in product && product.image" class="pack-back" aria-hidden="true">
+            <ProductPack :sku="Number(item)" :studio="shelf || tour" />
+          </span>
           <span class="main-pack"><ProductPack :sku="Number(item)" :studio="shelf || tour" /></span>
         </span>
       </span>
@@ -64,10 +68,39 @@ function addSelection() {
 </template>
 
 <style scoped>
+/* HTML packPair: the same product sits behind the foreground pack only on
+   hover. The live API image uses a square canvas, so cap the offsets by
+   the card's actual width rather than the transparent canvas width. */
+#viewport .shop-card.single-artwork .shop-art{container-type:inline-size;overflow-x:clip;overflow-y:visible}
 #viewport .shop-card.single-artwork .pair .main-pack{transform:none}
-@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- #viewport .shop-card.single-artwork .main-pack{transition:scale .38s cubic-bezier(.2,.76,.19,1),translate .38s cubic-bezier(.2,.76,.19,1),rotate .38s cubic-bezier(.2,.76,.19,1);transform-origin:50% 83%}
- #viewport :is(.shop-grid,.shelf-grid,.tour-window:not(.is-moving)) .shop-card.single-artwork .shop-card-link:is(:hover,:focus-visible) .main-pack{scale:1.13;translate:0 -4%;rotate:-2deg}
+#viewport .shop-card.single-artwork .pair > .pack-back{
+ display:none;opacity:0;visibility:hidden;pointer-events:none
+}
+@media(min-width:801px) and (min-height:526px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ #viewport .shop-card.single-artwork{
+  --rear-shift:min(17cqi,calc(var(--pack-height) * .19));
+  --front-shift:min(14cqi,calc(var(--pack-height) * .12));
+  --front-size:1.13;--rear-size:.79;
+ }
+ #viewport .shop-card.single-artwork.wide-pack{
+  --rear-shift:min(19cqi,calc(var(--pack-height) * .23));
+  --front-shift:min(11cqi,calc(var(--pack-height) * .105));
+  --front-size:1.11;--rear-size:.74;
+ }
+ #viewport .shop-card.single-artwork .pair > .main-pack,
+ #viewport .shop-card.single-artwork .pair > .pack-back{
+  transition:scale .45s cubic-bezier(.21,.75,.2,1),translate .45s cubic-bezier(.21,.75,.2,1),opacity .36s;
+  transform-origin:50% 83%;
+ }
+ #viewport .shop-card.single-artwork .pair > .pack-back{
+  display:flex;visibility:visible;scale:.72;filter:brightness(.93) blur(.35px)
+ }
+ #viewport :is(.shop-grid,.shelf-grid,.tour-window:not(.is-moving)) .shop-card.single-artwork:is(:hover,:has(:focus-visible)) .main-pack{
+  scale:var(--front-size);translate:calc(-1 * var(--front-shift)) -2%
+ }
+ #viewport :is(.shop-grid,.shelf-grid,.tour-window:not(.is-moving)) .shop-card.single-artwork:is(:hover,:has(:focus-visible)) .pack-back{
+  opacity:1;scale:var(--rear-size);translate:var(--rear-shift) 0
+ }
 }
 #viewport .shop-card.single-artwork .shop-art .shade{width:120%;right:-10%}
 .price-unit{font-size:.75em;opacity:.84;white-space:nowrap}
