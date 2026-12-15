@@ -83,11 +83,11 @@ function handleJoinByCode() {
         <div class="group-banner-copy">
           <p class="group-banner-kicker">ĐẶT ĐƠN NHÓM DOP MART</p>
           <h2 id="group-banner-heading" class="group-banner-title">
-            Rủ cả team chọn món.
-            <span class="group-banner-highlight">Giao chung một đơn.</span>
+            Đặt nhóm cùng team.
+            <span class="group-banner-highlight"></span>
           </h2>
           <p class="group-banner-desc">
-            Mở phòng đặt nhóm ngay tại đây, gửi link cho đồng nghiệp tự thêm snack hay đồ uống rồi chốt thanh toán một lần.
+            Chọn món cùng nhau, giao chung một đơn.
           </p>
 
           <ol class="group-banner-steps" aria-label="Quy trình đặt đơn nhóm">
@@ -126,7 +126,7 @@ function handleJoinByCode() {
               @click="handleCreateGroup"
             >
               <UsersRound :size="18" aria-hidden="true" />
-              <span>{{ busy ? 'Đang tạo phòng…' : 'Tạo đơn nhóm ngay' }}</span>
+              <span>{{ busy ? 'Đang tạo phòng…' : 'Tạo nhóm' }}</span>
               <ArrowRight :size="17" aria-hidden="true" />
             </button>
 
@@ -506,7 +506,7 @@ function handleJoinByCode() {
     order: -1;
   }
   .group-visual-frame {
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 3 / 1;
     border-radius: 14px;
   }
   .group-banner-copy {
@@ -528,10 +528,7 @@ function handleJoinByCode() {
     line-height: 1.5;
   }
   .group-banner-steps {
-    grid-template-columns: 1fr;
-    gap: 8px;
-    padding-top: 10px;
-    margin-top: 2px;
+    display: none;
   }
   .group-banner-steps li {
     flex-direction: row;
