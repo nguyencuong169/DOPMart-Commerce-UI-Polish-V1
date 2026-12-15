@@ -17,8 +17,9 @@ function complete(values: FormValues) {
 </script>
 
 <template>
-  <ContentPageTemplate :title="title" narrow description="Biểu mẫu thử của DOP Mart. Hãy dùng email và mật khẩu mẫu.">
-    <section class="content-card auth-card" :aria-label="title">
+  <ContentPageTemplate class="auth-page" :title="title" narrow>
+    <p class="auth-note">{{ demoUser ? 'Bản thử DOP Mart' : 'Bản thử · Không dùng mật khẩu thật' }}</p>
+    <section class="auth-card" :aria-label="title">
       <template v-if="demoUser">
         <StatusMessage tone="success">{{ registration ? 'Đã tạo phiên đăng ký mẫu.' : 'Đã đăng nhập mẫu.' }}</StatusMessage>
         <p>{{ demoUser.name ? demoUser.name + ' · ' : '' }}{{ demoUser.email }}</p>
@@ -29,7 +30,7 @@ function complete(values: FormValues) {
         </div>
       </template>
       <template v-else>
-        <ValidatedForm :id="mode" :fields="registration ? registerFields : loginFields" @valid="complete">
+        <ValidatedForm :key="mode" :id="mode" :fields="registration ? registerFields : loginFields" @valid="complete">
           <BaseButton type="submit">{{ title }} thử</BaseButton>
         </ValidatedForm>
         <p class="auth-switch">{{ registration ? 'Đã có tài khoản?' : 'Chưa có tài khoản?' }}
