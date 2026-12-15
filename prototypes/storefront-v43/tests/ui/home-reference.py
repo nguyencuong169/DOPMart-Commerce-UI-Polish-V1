@@ -1,7 +1,7 @@
 """Geometry comparison against the repository's untouched HTML reference.
 
-The production office strip is intentionally before the showroom, so compare
-its card and text positions relative to the strip, not its document Y offset.
+Use the same viewport and matching section frame. Relative measurements
+remain comparable when live products change the natural showroom scroll length.
 """
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -27,7 +27,7 @@ measure = """async () => {
           headingX:heading.x-card.x,headingY:heading.y-card.y,font:heading.font,
           background:card.background};
  });
- return {hero:rect('.home-fold'),heading:rect('.hero h1'),art:rect('.hero .showcase'),
+ return {menu:rect('#topbar [data-act=menu]'),logo:rect('#topbar .brand'),search:rect('#topbar [data-act=find]'),cart:rect('#topbar [data-act=cart]'),tour:rect('.home-collections'),hero:rect('.home-fold'),heading:rect('.hero h1'),art:rect('.hero .showcase'),
          primary:rect('.hero-primary'),secondary:rect('.hero-secondary'),strip,bands};
 }"""
 
@@ -48,6 +48,9 @@ with sync_playwright() as p:
         expect(live.locator(".home-fold")).to_be_visible()
         a=live.evaluate(measure)
         e=ref.evaluate(measure)
+        for part in ["menu","logo","search","cart"]:
+            close(a[part],e[part],["x","y","width","height"],3,(w,part))
+        close(a["tour"],e["tour"],["x","y","width"],1,(w,"showroom starts after hero"))
         close(a["hero"],e["hero"],["x","y","width","height"],1,(w,"hero"))
         close(a["heading"],e["heading"],["x","y","font","width","height"],2,(w,"heading"))
         close(a["art"],e["art"],["x","y","width","height"],2,(w,"illustration"))
@@ -57,12 +60,11 @@ with sync_playwright() as p:
         for i,(card,expected) in enumerate(zip(a["bands"],e["bands"])):
             close(card,expected,["x","y","width","height","headingX","headingY","font"],2,(w,"banner",i))
             assert card["background"]==expected["background"],(w,i,card["background"],expected["background"])
-        assert abs(a["strip"]["y"] - (a["hero"]["y"]+a["hero"]["height"])) <= 2
+        assert abs(a["strip"]["y"] - (a["tour"]["y"]+a["tour"]["height"])) <= 2
         print(f"PASS {w}x{h}: HTML-matched hero, hero CTAs, card dimensions, text anchors and backgrounds",flush=True)
         if shots and w in (390,1440):
-            live.screenshot(path=str(Path(shots)/f"DOP-V43-khop-HTML-{w}.png"))
-            live.evaluate("window.scrollTo({top:document.querySelector('.promos').offsetTop,behavior:'instant'})")
-            live.wait_for_timeout(100)
-            live.screenshot(path=str(Path(shots)/f"DOP-V43-banner-khop-HTML-{w}.png"))
+            for page,name in [(ref,"HTML-mau"),(live,"V43-sau-sua")]:
+                page.screenshot(path=str(Path(shots)/f"{name}-trang-chu-{w}.png"))
+                page.locator(".promos").screenshot(path=str(Path(shots)/f"{name}-banner-{w}.png"))
         live.close()
         ref.close()

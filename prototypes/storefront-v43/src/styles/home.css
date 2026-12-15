@@ -1,9 +1,9 @@
-/* Hero and office actions are one entry section; the showroom follows. */
+/* Original DOP-Mart.html: hero, sticky showroom, then the full-bleed office strip. */
 :root{--gutter:clamp(20px,6.15vw,100px);--mist:#dceaff}
 #viewport[data-view=home] .home-fold{display:block;order:1;flex:none;height:clamp(500px,79svh,1050px)}
 #viewport[data-view=home] .home-fold .hero{height:100%;background:var(--mart);position:relative}
-#viewport[data-view=home] .home-collections{order:3}
-#viewport[data-view=home] .promos{order:2;position:relative;min-height:245px;height:clamp(245px,21vw,410px);display:flex;flex:none}
+#viewport[data-view=home] .home-collections{order:2}
+#viewport[data-view=home] .promos{order:3;position:relative;min-height:245px;height:clamp(245px,21vw,410px);display:flex;flex:none}
 .promos .promo{height:100%}
 .promos .tile-copy{transform:none}
 .promos .tile-copy>span{line-height:1.55}
