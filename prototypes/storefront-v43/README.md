@@ -74,3 +74,10 @@ Form dùng chung đặt lỗi ngay dưới trường, liên kết lỗi bằng `
 Drawer dùng Dialog chung của Reka UI. Phần thân và footer được dựng bằng Vue và truyền qua slot, bao gồm giỏ, checkout, đơn hàng, tìm kiếm, thông tin sản phẩm, nhóm, rao vặt, chia sẻ và tình huống mẫu. Reka UI cũng được dùng ở ô chọn loại tin, lý do báo cáo, tab rao vặt, nhóm lựa chọn danh mục/dung tích và accordion Hỏi đáp.
 
 DOP Mart định kiểu các primitive bằng CSS của dự án. Trường văn bản vẫn dùng input và textarea HTML trong component chung để giữ hành vi bàn phím gốc. Dải bộ sưu tập ở trang chủ giữ điều phối cuộn GSAP và đưa người dùng đến toàn bộ danh mục qua ba điểm dừng.
+
+
+### Danh mục sản phẩm trên dữ liệu API
+
+Mục **Sản phẩm** mở Catalog v43: danh mục có số lượng, tìm bằng tên hoặc thương hiệu, lọc hàng mới/giảm giá/nổi bật, thương hiệu, giá và tồn kho, sắp xếp và 15 món/trang. Bộ lọc và trang nằm trong URL `#san-pham` để chia sẻ, tải lại và quay về từ chi tiết. Các liên kết v43 cũ (gồm `#san-pham?loc=moi`) vẫn dùng được. Bấm tim sẽ dùng danh sách yêu thích hiện có của v43; thêm nhanh dùng quy cách bán mặc định từ API và xác nhận tồn kho theo giỏ hiện tại. Không tạo đơn thật.
+
+Giao diện Catalog ở riêng trong Vue v43; hero, sàn diễn, giao diện demo `?demo=1` và Storefront cũ không bị thay thế.

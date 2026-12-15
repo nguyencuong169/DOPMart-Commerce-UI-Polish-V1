@@ -14,7 +14,7 @@ function page(view:StorefrontView,i:Target['i'],slug:string,alias:string[]=[]){
 page('home',0,'trang-chu',[''])
 page('home',1,'gio-nghi')
 page('group',0,'dat-hang-nhom',['nhom'])
-categoryRoutes.forEach((slug,i)=>page('shelf',i,slug,i?[]:['danh-muc','an-vat']))
+categoryRoutes.forEach((slug,i)=>page('shelf',i,slug,i?[]:['danh-muc','an-vat','products','catalog']))
 shopSections.forEach(([,slug],i)=>{if(i===1)page('shelf',newFilter,slug)
  else if(i)page('shop',i,slug)})
 combos.forEach(c=>page('combo',c.key,c.key))

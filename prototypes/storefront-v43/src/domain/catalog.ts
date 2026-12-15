@@ -18,6 +18,7 @@ export interface Product extends ProductSeed {
  facts: number[]
  amount: string
  originalPrice?: number
+ brand?: string
  sourceId?: string
  image?: string
  basePrice?: number
@@ -38,8 +39,11 @@ export interface Combo extends ComboSeed {
  unit: string
  price: number
  originalPrice: number
+ brand?: string
  sourceId?: string
  available?: number
+ isFeatured?: boolean
+ isNew?: boolean
  quantities?: number[]
  desc?: string
 }
@@ -164,7 +168,7 @@ export const liveFeatured:number[]=[]
 export const liveCategories:{id:string;value:number;label:string;icon:string}[]=[]
 const liveCategoryByValue=new Map<number,string>()
 const liveItemKeys=new Map<string,ItemId>()
-const thumbnailCategory:Record<string,string>={snacks:'snack',candy:'cake',drinks:'drink',dry:'nut'}
+const thumbnailCategory:Record<string,string>={snacks:'snack',candy:'cake',drinks:'drink',dry:'nut',noodles:'bag'}
 function stableKey(value:string):number {
  // FNV-1a over UTF-8. Separate from demo IDs, independent of API order.
  let h=2166136261
@@ -183,7 +187,6 @@ export function activateLiveCatalog(data:LiveCatalog|null){
  const names=new Map(data.categories.map(c=>[c.id,c.name]))
  const usedCategories=new Set(data.products.filter(p=>!p.components).map(p=>p.category))
  for(const id of [...new Set([...names.keys(),...usedCategories])]){
-  if(!usedCategories.has(id))continue
   const key=stableKey(id)
   if(liveCategoryByValue.has(key))throw Error('Duplicate category key')
   types.set(id,key)
@@ -198,7 +201,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   liveItemKeys.set(row.id,id)
   catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:row.desc,cat:types.get(row.category)??0,
    shop:-1,theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
-   sourceId:row.id,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:catalogArtwork(row.id)??row.image,available:row.available}
+   sourceId:row.id,brand:row.brand,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:catalogArtwork(row.id)??row.image,available:row.available}
   liveIds.push(id)
   if(row.isNew)liveNew.push(id)
   if(row.oldPrice)livePromo.push(id)
@@ -212,7 +215,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   if(comboByKey[key])throw Error('Duplicate combo key')
   const quantities=row.components.map(p=>p.qty)
   const combo={key,name:row.name,unit:row.unit,price:row.price,desc:row.desc,parts,quantities,
-   originalPrice:row.oldPrice??row.price,sourceId:row.id,available:row.available}
+   originalPrice:row.oldPrice??row.price,sourceId:row.id,brand:row.brand,isFeatured:row.isFeatured,isNew:row.isNew,available:row.available}
   liveItemKeys.set(row.id,key)
   comboByKey[key]=combo
   liveCombos.push(combo)

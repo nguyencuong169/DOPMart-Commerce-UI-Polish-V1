@@ -45,7 +45,7 @@ with sync_playwright() as pw:
         expect(page.locator(".combo-catalog h1")).to_have_text("Combo")
         page.goto(base + "/#san-pham")
         expect(page.locator(".shelf-grid .shop-card").first).to_be_visible()
-        first = page.locator(".shelf-grid .shop-card-link").first
+        first = page.locator(".shelf-grid .shop-card-link[data-act=detail]").first
         title = first.locator("strong").inner_text()
         first.click()
         expect(page.locator(".product-intro h1")).to_have_text(title)

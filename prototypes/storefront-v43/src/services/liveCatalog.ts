@@ -2,6 +2,7 @@ export interface LiveProduct {
  id: string
  category: string
  name: string
+ brand?: string
  desc: string
  unit: string
  price: number
@@ -54,6 +55,7 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
   if(combo&&(!components||components.length<2||components.length!==sourceParts.length))continue
   rows.set(value.id,{
    id:value.id,category:value.category,name:value.name,
+   brand:typeof value.brand==='string'?value.brand.trim():undefined,
    desc:typeof value.desc==='string'?value.desc:'',
    unit:typeof selectedUnit?.name==='string'?selectedUnit.name:typeof value.unit==='string'?value.unit:'',price,basePrice:value.price,
    oldPrice:integer(previous)&&previous>price?previous:undefined,
