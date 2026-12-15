@@ -21,11 +21,11 @@ test('counts and brands apply the relevant filters, even with zero results',()=>
   drink(3,{name:'Snack khoai',category:'snacks',brand:'Lay’s',isFeatured:true}),
   drink(4,{name:'Combo snack',category:'combo',brand:'DOP Mart',price:50000}),
  ]
- const s=query(products,{quick:'sale',inStock:true,brand:'TH'})
+ const s=query(products,{quick:'sale',brand:'TH'})
  assert.deepEqual(s.items,[1]);assert.equal(s.counts.drinks,1);assert.equal(s.counts.snacks,0)
  assert.deepEqual(s.brands,['TH'])
- const unavailable=query(products,{outOfStock:true})
- assert.deepEqual(unavailable.items,[2])
+ assert.deepEqual(query(products,{query:'Coca Cola'}).items,[])
+ assert.equal(query(products,{}).total,3)
  assert.deepEqual(query(products,{category:'snacks',brand:'TH'}).brands,['Lay’s','TH'].sort((a,b)=>a.localeCompare(b,'vi')))
  assert.deepEqual(query(products,{category:'combo'}).items,[4])
  assert.deepEqual(query(products,{maxPrice:20000,category:'combo'}).items,[])
@@ -56,6 +56,8 @@ test('shareable filters survive reload and preserve the legacy new shelf',()=>{
  const f=readListFilters({category:'drinks',q:' sữa ít đường ',brand:'TH true Milk',maxPrice:'50000',inStock:'1',sort:'price-desc',page:'2'})
  const url=listHash(f)
  assert.match(url,/#san-pham\?category=drinks/)
+ assert.ok(!url.includes('inStock'))
+ assert.deepEqual(readCatalogQuery({inStock:'0'}),DEFAULT_FILTERS)
  assert.deepEqual(readListFilters(Object.fromEntries(new URLSearchParams(url.split('?')[1]))),f)
  assert.equal(listHash(readListFilters({loc:'moi'})),'#san-pham?loc=moi')
  assert.equal(readListFilters({},newFilter).quick,'new')
@@ -69,9 +71,9 @@ test('live catalog uses API brand, stock and default prices without changing the
   {id:'test-002',name:'Bánh thử',category:'snacks',brand:'Bánh ABC',price:12000,inventory:{quantity:0}},
  ],[{id:'drinks',name:'Đồ uống'},{id:'snacks',name:'Snack'},{id:'dry',name:'Đồ khô'},{id:'combo',name:'Combo'}])
  activateLiveCatalog(data)
- assert.deepEqual(catalogListCategories().map(c=>c.id),['drinks','snacks','combo'])
- assert.deepEqual(liveCatalogList({...DEFAULT_FILTERS,brand:'TH true Milk',inStock:true}).items,[liveIds[0]])
- assert.deepEqual(liveCatalogList({...DEFAULT_FILTERS,maxPrice:20000}).items,[liveIds[1]])
+ assert.deepEqual(catalogListCategories().map(c=>c.id),['drinks','combo'])
+ assert.deepEqual(liveCatalogList({...DEFAULT_FILTERS,brand:'TH true Milk'}).items,[liveIds[0]])
+ assert.deepEqual(liveCatalogList({...DEFAULT_FILTERS,maxPrice:20000}).items,[])
  assert.equal(readListFilters({},liveCategories[0].value).category,'drinks')
- assert.equal(liveCatalogList(DEFAULT_FILTERS).total,2)
+ assert.equal(liveCatalogList(DEFAULT_FILTERS).total,1)
 })

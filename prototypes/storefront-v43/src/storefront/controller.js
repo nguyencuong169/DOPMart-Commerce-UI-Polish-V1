@@ -965,11 +965,10 @@ function showCatalogListFilters(){
  const choices={
   quick:quickFilters,brand:[['','Tất cả thương hiệu'],...liveCatalogList(current).brands.map(b=>[b,b])],
   maxPrice:[['0','Mọi mức giá'],...catalogPriceOptions(current.maxPrice).map(n=>[String(n),'Đến '+money(n)])],
-  inStock:[['','Mọi tồn kho'],['1','Còn hàng'],['0','Hết hàng']],
   sort:[['popular','Thứ tự v43'],['new','Mới về'],['price-asc','Giá thấp đến cao'],['price-desc','Giá cao đến thấp'],['discount-desc','Ưu đãi cao nhất']],
  }
- const labels={quick:'Trạng thái',brand:'Thương hiệu',maxPrice:'Mức giá',inStock:'Tồn kho',sort:'Sắp xếp'}
- const values={...current,maxPrice:String(current.maxPrice),inStock:current.inStock?'1':current.outOfStock?'0':''}
+ const labels={quick:'Trạng thái',brand:'Thương hiệu',maxPrice:'Mức giá',sort:'Sắp xếp'}
+ const values={...current,maxPrice:String(current.maxPrice)}
  const selectFields=Object.entries(choices).map(([id,options])=>({name:id,label:labels[id],type:'select',required:true,options:options.map(x=>x[1])}))
  const initialValues={query:current.query,...Object.fromEntries(Object.entries(choices).map(([id,options])=>[id,options.find(x=>x[0]===values[id])?.[1]??options[0][1]]))}
  panel('Lọc danh mục',validated('shelf-list-filters',[

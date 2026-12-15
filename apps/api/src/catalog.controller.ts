@@ -1,4 +1,5 @@
-import { Controller, Get, Param, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Param, Query, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { PrismaService } from './prisma.service';
 import { COMBO_PREFIX, comboIsVisible, comboProduct, managedComboId } from './combo-domain';
@@ -8,13 +9,52 @@ import { findCombo, listComboProducts } from './combo-offers';
 @Controller()
 export class CatalogController {
  constructor(private readonly db: PrismaService) {}
- @Get('products') @ApiOperation({summary:'List active products and managed combos'})
- async list(){
+ @Get('products') @ApiOperation({summary:'List active products and managed combos; availableOnly=1 limits listings to sellable stock'})
+ async list(@Query('availableOnly') availableOnly?:string){
+  if(availableOnly==='1')return this.availableListings();
   const [products,combos]=await Promise.all([
    this.db.product.findMany({where:{active:true,category:{not:'combo'},NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true,units:{orderBy:{sortOrder:'asc'}}},orderBy:{id:'asc'}}),
    listComboProducts(this.db),
   ]);
-  return [...combos,...products.map(p=>({ ...sanitizePublicProduct(p), inventory: p.inventory ? { quantity:p.inventory.quantity, availableQuantity:Math.max(0,p.inventory.quantity-p.inventory.reservedQuantity) } : null }))];
+  return [...combos,...products.map(publicListing)];
+ }
+ private availableListings(){
+  // Keep the public default and Admin inventory unchanged. Stock and pack sizes
+  // are read in one snapshot so combo artwork and listing availability agree.
+  return this.db.$transaction(async tx=>{
+   const [listed,combos]=await Promise.all([
+    tx.$queryRaw<{id:string}[]>`
+     SELECT p.id
+     FROM "Product" p
+     JOIN "Inventory" i ON i."productId" = p.id
+     LEFT JOIN LATERAL (
+      SELECT u.multiplier
+      FROM "ProductUnit" u
+      WHERE u."productId" = p.id AND u."isDefault" AND u.multiplier > 0 AND u.price >= 0
+      ORDER BY u."sortOrder", u.id
+      LIMIT 1
+     ) sale ON true
+     WHERE p.active AND p.category <> 'combo'
+       AND p.id NOT LIKE ${COMBO_PREFIX+'%'}
+       AND i.quantity - i."reservedQuantity" >= COALESCE(sale.multiplier, 1)
+    `,
+    listComboProducts(tx),
+   ]);
+   const sellable=new Set(listed.map(p=>p.id));
+   const availableCombos=combos.filter(c=>c.inventory.quantity>0);
+   const componentIds=availableCombos.flatMap(c=>c.comboItems.map(p=>p.productId));
+   const products=await tx.product.findMany({
+    where:{id:{in:[...new Set([...sellable,...componentIds])]}},
+    include:{inventory:true,units:{orderBy:[{sortOrder:'asc'},{id:'asc'}]}},
+    orderBy:{id:'asc'},
+   });
+   const parts=new Map(products.map(p=>[p.id,publicListing(p)]));
+   return [
+    ...availableCombos.map(c=>({...c,comboComponents:c.comboItems
+     .filter(p=>!sellable.has(p.productId)).map(p=>parts.get(p.productId)!)})),
+    ...products.filter(p=>sellable.has(p.id)).map(publicListing),
+   ];
+  },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
  }
  @Get('products/:id') @ApiOperation({summary:'Get active product or combo'})
  async detail(@Param('id') id:string){
@@ -28,4 +68,9 @@ export class CatalogController {
   if(!rows.some(c=>c.id==='combo'))return [...rows,{id:'combo',name:'Combo',icon:'uploads/categories/combo.webp',sortOrder:rows.length}];
   return rows;
  }
+}
+
+function publicListing<T extends {inventory:{quantity:number;reservedQuantity:number}|null}>(p:T){
+ return {...sanitizePublicProduct(p),inventory:p.inventory
+  ?{quantity:p.inventory.quantity,availableQuantity:Math.max(0,p.inventory.quantity-p.inventory.reservedQuantity)}:null};
 }

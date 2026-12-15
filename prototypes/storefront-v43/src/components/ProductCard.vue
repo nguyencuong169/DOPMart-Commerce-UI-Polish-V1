@@ -12,12 +12,10 @@ const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (
 const product = computed(() => itemFor(props.item))
 const quantity = ref(1)
 const percent = computed(() => reduction(product.value))
-const soldOut = computed(() => props.shelf && !!product.value.sourceId && product.value.available === 0)
 const isNew = computed(() => !props.tour && typeof props.item === 'number' && (newProducts.includes(props.item)||liveNew.includes(props.item)))
 const addLabel = computed(() => 'Thêm ' + product.value.name + ' vào giỏ')
 const description = computed(() => product.value.name + (product.value.parts ? ', ' + itemCount(product.value) + ' món' : '')
   + (product.value.sourceId && !product.value.parts ? ', ' + unitCaption(product.value.unit,product.value.baseUnit) : '')
-  + (soldOut.value ? ', hết hàng' : '')
   + (isNew.value ? ', mới' : '') + ', ' + money(product.value.price) + (percent.value ? ', giảm ' + percent.value + '%' : ''))
 
 function addSelection() {
@@ -41,9 +39,8 @@ function addSelection() {
       <strong>{{ product.name }}</strong>
     </button>
     <div class="price-line">
-      <span v-if="product.parts && !soldOut" class="pack-count">{{ itemCount(product) }} món</span>
-      <span v-if="soldOut" class="stock-tag" aria-hidden="true" lang="en">Sold out</span>
-      <PriceDisplay v-else :amount="product.price" compact />
+      <span v-if="product.parts" class="pack-count">{{ itemCount(product) }} món</span>
+      <PriceDisplay :amount="product.price" compact />
       <span v-if="percent" class="saving">−{{ percent }}%</span>
       <span v-else-if="isNew" class="saving new-badge">Mới</span>
       <button type="button" class="icon-btn touch-cart" :aria-label="addLabel" :title="addLabel" data-act="quick-add" :data-id="item">
@@ -58,17 +55,3 @@ function addSelection() {
     </div>
   </article>
 </template>
-
-
-<style scoped>
-/* A status in the price row keeps the package unobstructed and avoids a second label. */
-.stock-tag{
- display:inline-flex;align-items:center;justify-content:center;gap:.38em;
- min-height:1.8em;padding:.1em .52em;white-space:nowrap;border-radius:999px;
- border:1px solid var(--divider);background:var(--control-fill);color:var(--on-brand);
- font-size:clamp(.72rem,1vw,.86rem);font-weight:600;line-height:1.15;
-}
-.stock-tag::before{
- content:"";width:.43em;height:.43em;flex:none;border:1px solid currentColor;border-radius:50%;opacity:.8
-}
-</style>

@@ -1,11 +1,11 @@
 // All catalog navigation state is shareable in the URL, including the result page.
 export interface CatalogFilters {
   category: string; quick: string; query: string; brand: string;
-  maxPrice: number; inStock: boolean; outOfStock: boolean; sort: string; page: number;
+  maxPrice: number; sort: string; page: number;
 }
 export const PAGE_SIZE = 15;
 export const DEFAULT_FILTERS: CatalogFilters = {
-  category:'all', quick:'all', query:'', brand:'', maxPrice:0, inStock:false, outOfStock:false, sort:'popular', page:1,
+  category:'all', quick:'all', query:'', brand:'', maxPrice:0, sort:'popular', page:1,
 };
 const stringOf = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const integerOf = (value: unknown, fallback: number) => {
@@ -22,8 +22,6 @@ export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters
     query: stringOf(query.q).slice(0,120),
     brand: stringOf(query.brand),
     maxPrice: integerOf(query.maxPrice,0),
-    inStock: query.inStock === '1',
-    outOfStock: query.inStock === '0',
     sort: ['new','price-asc','price-desc','discount-desc'].includes(sort) ? sort : 'popular',
     page: integerOf(query.page,1),
   };
@@ -35,7 +33,6 @@ export function writeCatalogQuery(filters: CatalogFilters): Record<string,string
     ...(filters.query ? {q:filters.query}:{}),
     ...(filters.brand ? {brand:filters.brand}:{}),
     ...(filters.maxPrice ? {maxPrice:String(filters.maxPrice)}:{}),
-    ...(filters.inStock ? {inStock:'1'}:filters.outOfStock?{inStock:'0'}:{}),
     ...(filters.sort !== 'popular' ? {sort:filters.sort}:{}),
     ...(filters.page > 1 ? {page:String(filters.page)}:{}),
   };
@@ -51,7 +48,7 @@ export function pageWindow(page: number, total: number): (number|'before'|'after
   return [1,...(from>2?['before' as const]:[]),...Array.from({length:to-from+1},(_,i)=>from+i),...(to<total-1?['after' as const]:[]),total];
 }
 
-/** Removing a search term must not silently remove price/category/stock/sort filters. */
+/** Removing a search term must not silently remove price/category/sort filters. */
 export function clearCatalogSearch(query:Record<string,unknown>):Record<string,string> {
   return writeCatalogQuery({...readCatalogQuery(query),query:'',page:1});
 }

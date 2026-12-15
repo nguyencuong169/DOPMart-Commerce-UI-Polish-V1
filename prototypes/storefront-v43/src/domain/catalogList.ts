@@ -18,11 +18,10 @@ const matchesCategory=(p:CatalogListItem,id:string)=>id==='all'||(id==='sale'
  ?(p.oldPrice??0)>p.price:p.category===id)
 
 export function filterCatalogList(products:readonly CatalogListItem[],categories:readonly CatalogListCategory[],filters:CatalogFilters){
- const hits=rankProducts(products.map(p=>({...p,inventory:{availableQuantity:p.inStock?1:0}})),filters.query,categories)
+ const hits=rankProducts(products.filter(p=>p.inStock).map(p=>({...p,inventory:{availableQuantity:1}})),filters.query,categories)
  const withoutBrand=hits.filter(({product:p})=>
   (filters.quick!=='featured'||p.isFeatured)&&(filters.quick!=='new'||p.isNew)&&
-  (filters.quick!=='sale'||(p.oldPrice??0)>p.price)&&(!filters.maxPrice||p.price<=filters.maxPrice)&&
-  (!filters.inStock||p.inStock)&&(!filters.outOfStock||!p.inStock))
+  (filters.quick!=='sale'||(p.oldPrice??0)>p.price)&&(!filters.maxPrice||p.price<=filters.maxPrice))
  const matches=withoutBrand.filter(({product:p})=>!filters.brand||p.brand===filters.brand)
  const scoped=matches.filter(({product:p})=>matchesCategory(p,filters.category))
  const brands=[...new Set([...withoutBrand

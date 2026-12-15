@@ -187,7 +187,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
  if(!data)return
  const types=new Map<string,number>()
  const names=new Map(data.categories.map(c=>[c.id,c.name]))
- const usedCategories=new Set(data.products.filter(p=>!p.components).map(p=>p.category))
+ const usedCategories=new Set(data.products.filter(p=>!p.components&&p.available>0).map(p=>p.category))
  for(const id of [...new Set([...names.keys(),...usedCategories])]){
   if(!usedCategories.has(id))continue
   const key=stableKey(id)
@@ -206,9 +206,11 @@ export function activateLiveCatalog(data:LiveCatalog|null){
    shop:-1,theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
    sourceId:row.id,brand:row.brand,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:catalogArtwork(row.id)??row.image,available:row.available}
   liveIds.push(id)
-  if(row.isNew)liveNew.push(id)
-  if(row.oldPrice)livePromo.push(id)
-  if(row.isFeatured)liveFeatured.push(id)
+  if(row.available>0){
+   if(row.isNew)liveNew.push(id)
+   if(row.oldPrice)livePromo.push(id)
+   if(row.isFeatured)liveFeatured.push(id)
+  }
  }
  for(const row of data.products){
   if(!row.components)continue
@@ -226,8 +228,8 @@ export function activateLiveCatalog(data:LiveCatalog|null){
 }
 export const isDemoSize=(id:ItemId)=>typeof id==='number'&&id>=8&&id<16
 export const productCategoryName=(id:number)=>liveCategoryByValue.get(id)??categories[id]??'Sản phẩm'
-export const browseProductIds=(store:number|null=null)=>catalogState==='demo'||store!==null?ids:liveIds
-export const browseCombos=()=>catalogState==='demo'?combos:liveCombos
+export const browseProductIds=(store:number|null=null)=>catalogState==='demo'||store!==null?ids:liveIds.filter(id=>(catalog[id].available??0)>0)
+export const browseCombos=()=>catalogState==='demo'?combos:liveCombos.filter(c=>(c.available??0)>0)
 export const itemCount=(item:Product|Combo)=>item.parts?(item.quantities??item.parts.map(()=>1)).reduce((a,b)=>a+b,0):1
 
 export function findCatalog(query: string, category: number, store: number | null) {
@@ -235,14 +237,14 @@ export function findCatalog(query: string, category: number, store: number | nul
   const categoryIds=new Map(liveCategories.map(c=>[c.value,c.id]))
   const tags=liveCategories.map(c=>({id:c.id,name:c.label}))
   const featured=new Set(liveFeatured)
-  const products=category===categories.length?[]:rankProducts(liveIds
+  const products=category===categories.length?[]:rankProducts(browseProductIds()
    .filter(id=>!category||catalog[id].cat===category)
    .map(id=>{
     const p=catalog[id]
     return {id,name:p.name,brand:p.brand??'',keywords:p.desc,unit:[p.unit,p.baseUnit].filter(Boolean).join(' '),category:categoryIds.get(p.cat)??'',
      inventory:{availableQuantity:p.available??0},isFeatured:featured.has(id)}
    }),query,tags).map(hit=>hit.product.id)
-  const sets=!category||category===categories.length?rankProducts(liveCombos.map(c=>({
+  const sets=!category||category===categories.length?rankProducts(browseCombos().map(c=>({
    key:c.key,name:c.name,brand:c.brand??'',unit:[c.unit,...c.parts.map(id=>catalog[id].name)].join(' '),
    category:'combo',isFeatured:!!c.isFeatured,inventory:{availableQuantity:c.available??0},
   })),query).map(hit=>hit.product.key):[]

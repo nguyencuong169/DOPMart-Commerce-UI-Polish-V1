@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { activateLiveCatalog, browseCombos, browseProductIds, catalog, itemCount, itemFor, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
+import { activateLiveCatalog, browseCombos, browseProductIds, catalog, findCatalog, itemCount, itemFor, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
 import { comboPricing } from '../src/domain/comboPricing.ts'
 import { fetchLiveCatalog, parseLiveCatalog } from '../src/services/liveCatalog.ts'
 import { localStorefront } from '../src/services/storefront.ts'
@@ -51,7 +51,7 @@ test('API error and empty shelves stay empty rather than substituting demo produ
   requests.push(String(input))
   return Response.json([])
  })
- assert.deepEqual(requests,['/api/products','/api/categories'])
+ assert.deepEqual(requests,['/api/products?availableOnly=1','/api/categories'])
  activateLiveCatalog(data)
  assert.deepEqual(localStorefront.products(1,0,{}),[])
  await assert.rejects(fetchLiveCatalog('/api',async()=>new Response(null,{status:503})),/503/)
@@ -82,4 +82,25 @@ test('TH true MILK artwork follows exact SKUs without changing catalog data',()=
   assert.ok(product.image?.endsWith('th-true-milk-'+filename+'.png'))
  }
  assert.equal(products[3].image,'/uploads/products/guava.webp')
+})
+
+
+test('sold-out SKUs and combos cannot leak into browsing, search or homepage collections',()=>{
+ const loose={...rows[1],inventory:{quantity:4,availableQuantity:1},isNew:true,isFeatured:true}
+ const bundle={...rows[2],inventory:{quantity:1},comboComponents:[loose]}
+ const soldCombo={...bundle,id:'combo:sold',inventory:{quantity:0}}
+ for(const raw of [[rows[0],bundle,soldCombo],[rows[0],loose,bundle,soldCombo]]){
+  activateLiveCatalog(parseLiveCatalog(raw,categories))
+  const [tea]=browseProductIds()
+  assert.deepEqual(browseProductIds(),[tea])
+  assert.deepEqual(findCatalog('Bánh gạo',0,null).products,[])
+  assert.deepEqual(localStorefront.products(1,0,{}),[tea])
+  assert.deepEqual(localStorefront.products(3,0,{}),[tea])
+  const [offer]=browseCombos()
+  assert.equal(browseCombos().length,1)
+  assert.equal(itemCount(offer),3)
+  assert.equal(catalog[offer.parts[1]].available,0)
+  assert.equal(catalog[offer.parts[1]].onHand,1)
+  assert.equal(liveStockProblem(offer.key,[],1),'')
+ }
 })

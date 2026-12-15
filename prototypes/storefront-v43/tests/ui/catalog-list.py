@@ -47,32 +47,29 @@ with sync_playwright() as pw:
 
         # Existing top-level search, existing drawer, existing FormSelect components.
         page.get_by_role("button",name="Tìm món",exact=True).first.click()
-        page.locator("#query").fill("sua 110ml")
-        expect(page.locator("#results .search-item").first).to_contain_text("110ml")
+        page.locator("#query").fill("Red Bull Extra")
+        expect(page.locator("#results .search-item").first).to_contain_text("Red Bull Extra")
         page.get_by_role("button",name="Lọc danh mục",exact=True).click()
-        select=page.get_by_role("combobox",name="Tồn kho",exact=True)
-        select.click()
-        page.get_by_role("option",name="Hết hàng",exact=True).click()
+        expect(page.get_by_role("combobox",name="Tồn kho",exact=True)).to_have_count(0)
         page.get_by_role("button",name="Áp dụng",exact=True).click()
-        expect(page.locator(".shelf-grid .shop-card")).to_have_count(1)
-        assert catalog_query(page.url)=={"q":["sua 110ml"],"inStock":["0"]}
+        assert catalog_query(page.url)=={"q":["Red Bull Extra"]}
         first=page.locator(".shelf-grid .shop-card").first
-        expect(first.locator("strong")).to_contain_text("110ml")
-        assert first.locator("[data-act=quick-add]").is_disabled()
+        expect(first.locator("strong")).to_contain_text("Red Bull Extra")
+        assert first.locator("[data-act=quick-add]").is_enabled()
         before_detail=page.url
         first.locator(".shop-card-link").click()
-        expect(page.locator(".product-intro h1")).to_contain_text("110ml")
+        expect(page.locator(".product-intro h1")).to_contain_text("Red Bull Extra")
         page.go_back()
         expect(page).to_have_url(before_detail)
-        expect(page.locator(".shelf-grid .shop-card")).to_have_count(1)
         page.reload()
-        expect(page.locator(".shelf-grid .shop-card")).to_have_count(1)
+        expect(first).to_be_visible()
         check_template(page)
 
+        page.goto(base + "/#san-pham?q=sua+110ml&inStock=0")
+        expect(page.locator(".shelf-grid .shop-card")).to_have_count(0)
         page.goto(base + "/#san-pham?category=drinks&brand=Red+Bull&sort=price-desc")
         expect(page.locator(".shelf-heading h1")).to_have_text("Đồ uống")
-        expect(page.locator(".shelf-grid .shop-card")).to_have_count(2)
-        expect(page.locator(".shelf-grid .shop-card strong").first).to_contain_text("Lô 6")
+        expect(page.locator(".shelf-grid .shop-card strong").first).to_contain_text("Red Bull")
         page.goto(base + "/#san-pham?loc=moi")
         expect(page.locator(".shelf-heading h1")).to_have_text("Sản phẩm mới")
         expect(page.locator(".shelf-grid .shop-card").first).to_be_visible()
@@ -88,7 +85,7 @@ with sync_playwright() as pw:
         page.close()
 
     page=browser.new_page()
-    page.route("**/api/products",lambda route:route.fulfill(status=503,body="Unavailable"))
+    page.route("**/api/products?availableOnly=1",lambda route:route.fulfill(status=503,body="Unavailable"))
     page.goto(base+"/#san-pham")
     expect(page.locator(".shelf-grid")).to_contain_text("Chưa tải được dữ liệu sản phẩm")
     expect(page.locator(".shelf-grid .shop-card")).to_have_count(0)

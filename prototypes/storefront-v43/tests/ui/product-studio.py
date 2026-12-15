@@ -11,7 +11,16 @@ with urlopen(base+"/api/products") as r:
 assert len(physical)==29
 assert sum(p["name"]=="TH true MILK ít đường" for p in physical)==2
 assert not any(p["name"].startswith(("Lốc ","Lô ")) for p in physical)
-expected=set(p["name"] for p in physical)
+def units_available(p):
+    default=next((u for u in p.get("units",[]) if u.get("isDefault")), None)
+    return (p.get("inventory") or {}).get("availableQuantity",0)//(default["multiplier"] if default else 1)
+
+with urlopen(base+"/api/products?availableOnly=1") as r:
+    in_stock=json.load(r)
+visible=[p for p in physical if units_available(p)>0]
+assert {p["id"] for p in in_stock if p["category"]!="combo"}=={p["id"] for p in visible}
+assert all(p["inventory"]["quantity"]>0 for p in in_stock if p["category"]=="combo")
+expected=[p["name"] for p in visible]
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv("CHROME","/usr/bin/chromium"),args=["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"])
@@ -45,42 +54,22 @@ with sync_playwright() as pw:
         else:
             assert nav.locator("button > span").count()>0
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        expect(page.locator(".shelf-grid .shop-card")).to_have_count(29)
-        names=set(page.locator(".shelf-grid .shop-card-link strong").all_text_contents())
-        assert names==expected
-        # True API zero-stock only, not purchase limits or the product category.
-        cards=page.locator(".shelf-grid .shop-card").filter(has_text="TH true MILK")
-        expect(cards).to_have_count(3)
-        for card in cards.all():
-            expect(card.locator(".stock-tag")).to_have_text("Sold out")
-            expect(card.locator(".shop-card-link")).to_have_attribute("aria-label",__import__("re").compile("hết hàng"))
-            expect(card.locator(".price-line .stock-tag")).to_have_text("Sold out")
-            expect(card.locator(".shop-art .stock-tag")).to_have_count(0)
-            expect(card.locator(".price-line .shop-price")).to_have_count(0)
-            assert card.evaluate("el => el.querySelector('.stock-tag').getBoundingClientRect().top >= el.querySelector('.shop-card-link strong').getBoundingClientRect().bottom - 1")
-            assert card.locator("[data-act=quick-add]").is_disabled()
-            assert card.locator(".shop-art").evaluate("el => getComputedStyle(el).opacity")=="0.57"
-            assert card.locator(".stock-tag").evaluate("el => getComputedStyle(el).opacity")=="1"
-        open_card=page.locator(".shelf-grid .shop-card").filter(has_text="Red Bull Extra")
-        expect(open_card.locator(".stock-tag")).to_have_count(0)
-        assert open_card.locator("[data-act=quick-add]").is_enabled()
-        def stocks(product):
-            default=next((u for u in product.get("units",[]) if u.get("isDefault")),None)
-            inventory=product.get("inventory") or {}
-            return inventory.get("availableQuantity",0)//(default["multiplier"] if default else 1)
-        expect(page.locator(".shelf-grid .stock-tag")).to_have_count(sum(stocks(p)==0 for p in physical))
+        expect(page.locator(".shelf-grid .shop-card-link strong")).to_have_text(expected)
+        expect(page.locator(".shelf-grid .stock-tag")).to_have_count(0)
+        expect(page.locator(".shelf-grid .shop-card").filter(has_text="TH true MILK")).to_have_count(0)
         images=page.locator(".shelf-grid .main-pack .studio-photo")
-        expect(images).to_have_count(29)
+        expect(images).to_have_count(len(visible))
         assert images.evaluate_all("imgs => Promise.all(imgs.map(img=>img.decode())).then(()=>imgs.every(img=>img.naturalWidth>0))")
-        link=page.locator(".shelf-grid .shop-card-link").filter(has_text="Bánh gạo Ichi")
-        expect(link.locator(".main-pack .studio-photo")).to_have_attribute("src",__import__("re").compile("09943"))
         page.goto(base+"/#san-pham?q=sua+110ml")
-        expect(page.locator(".shelf-grid .shop-card-link strong")).to_have_text(["TH true MILK ít đường"])
-        page.locator(".shelf-grid .shop-card-link").click()
-        expect(page.locator(".product-intro h1")).to_have_text("TH true MILK ít đường")
-        expect(page.locator(".variant-label")).to_contain_text("110 ml")
+        expect(page.locator(".shelf-grid .shop-card")).to_have_count(0)
+        page.goto(base+"/#san-pham?q=Red+Bull+Extra")
+        expect(page.locator(".shelf-grid .shop-card-link").first).to_be_visible()
+        link=page.locator(".shelf-grid .shop-card-link").first
+        name=link.locator("strong").inner_text()
+        link.click()
+        expect(page.locator(".product-intro h1")).to_have_text(name)
         page.go_back()
-        expect(page.locator(".shelf-grid .shop-card-link strong")).to_have_text(["TH true MILK ít đường"])
+        expect(page.locator(".shelf-grid .shop-card-link strong").first).to_have_text(name)
         if os.getenv("CATALOG_SHOTS"):
             folder=Path(os.environ["CATALOG_SHOTS"])
             folder.mkdir(exist_ok=True,parents=True)
@@ -92,6 +81,6 @@ with sync_playwright() as pw:
                 page.locator(".shelf-grid .main-pack .studio-photo").evaluate_all("imgs => Promise.all(imgs.map(img=>img.decode()))")
                 page.screenshot(path=str(folder/f"{name}-{width}.png"),animations="disabled")
         assert not errors,errors
-        print(f"{width}×{height}: 29 live names and photos, exact source, correct milk size, unchanged shelf")
+        print(f"{width}×{height}: SQL-filtered listings only, images decode, old shelf retained")
         page.close()
     browser.close()

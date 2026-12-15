@@ -34,7 +34,17 @@ export function artworkUrl(raw:unknown, apiBase:string):string|undefined {
 export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/api'):LiveCatalog {
  if(!Array.isArray(raw)||!Array.isArray(rawCategories))throw Error('Invalid catalog response')
  const rows=new Map<string,LiveProduct>()
+ const nested=new Map<string,unknown>()
+ // Eligible combos may contain a loose unit that can't fill its own retail pack.
+ // Its product data is for combo presentation, not an independent listing.
  for(const value of raw){
+  if(record(value)&&value.active!==false&&value.category==='combo'&&Array.isArray(value.comboComponents)){
+   for(const part of value.comboComponents)
+    if(record(part)&&typeof part.id==='string'&&part.category!=='combo')nested.set(part.id,part)
+  }
+ }
+ for(const value of raw)if(record(value)&&typeof value.id==='string')nested.delete(value.id)
+ for(const value of [...raw,...nested.values()]){
   if(!record(value)||typeof value.id!=='string'||!value.id||typeof value.name!=='string'||!value.name.trim()
     ||typeof value.category!=='string'||!integer(value.price))throw Error('Invalid catalog item')
   if(value.active===false)continue
@@ -81,6 +91,6 @@ export async function fetchLiveCatalog(base='/api', request=fetch, signal=AbortS
   if(!response.ok)throw Error('Catalog request failed: '+response.status)
   return response.json()
  }
- const [products,categories]=await Promise.all([json('/products'),json('/categories')])
+ const [products,categories]=await Promise.all([json('/products?availableOnly=1'),json('/categories')])
  return parseLiveCatalog(products,categories,root)
 }
