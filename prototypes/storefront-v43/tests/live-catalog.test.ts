@@ -173,3 +173,9 @@ test('showroom appends size to short milk names and preserves staff names',()=>{
  }
  assert.equal(showroomName({name:'Tên riêng từ danh mục',sourceId:'sku-00362'}),'Tên riêng từ danh mục')
 })
+
+test('old milk names are compact on cards without changing a custom name',()=>{
+ const legacy={sourceId:'sku-00058',name:'Lốc 4 sữa TH true Milk không đường 180ml',baseUnit:'Lốc 4 hộp 180ml'}
+ assert.equal(showroomName(legacy),'TH true MILK không đường 180 ml')
+ assert.equal(showroomName({...legacy,name:'Sữa hữu cơ tại quầy'}),'Sữa hữu cơ tại quầy')
+})

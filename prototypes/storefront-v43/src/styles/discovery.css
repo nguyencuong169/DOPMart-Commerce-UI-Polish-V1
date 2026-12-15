@@ -166,3 +166,54 @@
  #viewport[data-view=shelf] .shelf-heading .shop-filters button:focus-visible{outline-offset:-3px}
  #viewport[data-view=shelf] .shelf-heading .shop-filters button::after{bottom:3px}
 }
+
+/* Compact catalog toolbar and artwork that scale with the available stage. */
+.tour-all {gap:var(--space-2);font-weight:650;font-size:clamp(.8rem,2.8vw,.95rem);white-space:nowrap}
+.tour-arrow {width:1.3em;height:1px;background:currentColor;position:relative;transition:translate .24s}
+.tour-arrow::after {content:"";position:absolute;inset-inline-end:0;top:50%;width:.45em;height:.45em;border:solid currentColor;border-width:1px 1px 0 0;transform:translateY(-50%) rotate(45deg)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .tour-all:is(:hover,:focus-visible) .tour-arrow{translate:4px 0}
+}
+@media(min-width:801px) and (min-height:526px) and (aspect-ratio>11/10){
+ #viewport[data-view=shelf]{--filter-h:clamp(54px,8svh,76px)}
+ #viewport[data-view=shelf] .shelf-heading{
+  grid-template:1fr / minmax(0,1fr) minmax(0,auto);
+  column-gap:var(--space-3);padding-block:0
+ }
+ #viewport[data-view=shelf] .shelf-heading .shop-filters{
+  justify-self:end;max-width:100%;border-radius:10px;
+ }
+ #viewport[data-view=shelf] .shelf-heading h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .shelf-grid{--pack-limit:clamp(100px,min(20vw,calc(var(--row-height) * .69)),calc(var(--row-height) - 106px))}
+}
+@media(max-width:800px) and (min-height:526px),(max-aspect-ratio:11/10) and (min-height:526px){
+ #viewport[data-view=shelf] .shelf-heading .shop-filters{
+  inset-inline-start:auto;inset-inline-end:max(2px,env(safe-area-inset-right));
+  inline-size:var(--rail)
+ }
+ #viewport[data-view=shelf] .shelf-heading .shop-filters button[aria-pressed=true]::before{
+  inset-inline-start:auto;inset-inline-end:0
+ }
+ #viewport[data-view=shelf] .shelf-grid{
+  margin-inline:max(24px,env(safe-area-inset-left)) calc(var(--rail) + max(4px,env(safe-area-inset-right)));
+  --row-height:max(174px,calc(var(--stage-height) / var(--rows)));
+  --pack-limit:min(36vw,calc(var(--row-height) - 79px))
+ }
+ #viewport[data-view=shelf] .shelf .pages{inset-inline-start:0;inset-inline-end:auto}
+ #viewport[data-view=shelf] .shelf-grid .item strong{font-size:clamp(.75rem,3.05vw,.95rem)}
+ #viewport[data-view=shelf] .shelf-grid .price-line{width:100%;justify-content:center;column-gap:2px}
+ #viewport[data-view=shelf] .shelf-grid .single-artwork :is(.saving,.price-unit){display:none}
+}
+@media(min-width:640px) and (max-aspect-ratio:11/10) and (min-height:526px){
+ #viewport[data-view=shelf] .shelf-grid{--pack-limit:min(27vw,calc(var(--row-height) - 83px))}
+}
+@media(orientation:landscape) and (max-height:525px){
+ #viewport[data-view=shelf] .shelf-heading .shop-filters{
+  inset-inline-start:auto;inset-inline-end:env(safe-area-inset-right);
+  width:fit-content;max-width:100%;justify-content:flex-start;padding-inline:var(--space-1)
+ }
+ #viewport[data-view=shelf] .shelf-grid{
+  --row-height:max(132px,calc(var(--stage-height) / var(--rows)));
+  --pack-limit:min(30vw,calc(var(--row-height) - 67px))
+ }
+}

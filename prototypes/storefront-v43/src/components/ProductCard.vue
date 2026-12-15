@@ -66,13 +66,12 @@ function addSelection() {
 <style scoped>
 #viewport .shop-card.single-artwork .pair .main-pack{transform:none}
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- #viewport .shop-card.single-artwork .main-pack{transition:scale .38s,translate .38s;transform-origin:50% 83%}
- #viewport :is(.shop-grid,.shelf-grid,.tour-window:not(.is-moving)) .shop-card.single-artwork:is(:hover,:has(:focus-visible)) .main-pack{scale:1.075;translate:0 -3%}
+ #viewport .shop-card.single-artwork .main-pack{transition:scale .38s cubic-bezier(.2,.76,.19,1),translate .38s cubic-bezier(.2,.76,.19,1),rotate .38s cubic-bezier(.2,.76,.19,1);transform-origin:50% 83%}
+ #viewport :is(.shop-grid,.shelf-grid,.tour-window:not(.is-moving)) .shop-card.single-artwork .shop-card-link:is(:hover,:focus-visible) .main-pack{scale:1.13;translate:0 -4%;rotate:-2deg}
 }
 #viewport .shop-card.single-artwork .shop-art .shade{width:120%;right:-10%}
 .price-unit{font-size:.75em;opacity:.84;white-space:nowrap}
 @media(max-width:800px),(max-aspect-ratio:11/10),(max-width:950px) and (max-height:525px){
- .shop-card.item .shop-card-link>strong{display:none}
  #viewport .shelf-grid .shop-card.single-artwork .price-line{flex-wrap:nowrap;gap:4px}
  #viewport .shelf-grid .shop-card.single-artwork .saving{display:none}
 }

@@ -281,10 +281,41 @@ function mountShelf(screen){
  window.addEventListener('scroll',mark,{passive:true,signal:events.signal})
  window.addEventListener('resize',size,{passive:true,signal:events.signal})
  for(const query of [compactShelf,verticalShelf])query.addEventListener('change',()=>mountShelfFilters(screen,route.i),{signal:events.signal})
+ // Reconnect on a category change so Vue may reuse cards without skipping their entrance.
+ let entrance
+ function reveal(){
+  entrance?.disconnect()
+  if(reduce.matches||!('IntersectionObserver' in window))return
+  const cards=$$('.shop-card',grid)
+  const cols=Number(getComputedStyle(grid).getPropertyValue('--cols'))||4
+  const shownRows=Number(getComputedStyle(grid).getPropertyValue('--rows'))||2
+  const slot=new Map(cards.map((card,i)=>[card,i]))
+  entrance=new IntersectionObserver(entries=>{
+   if(events.signal.aborted)return
+   for(const {target,isIntersecting} of entries){
+    if(!isIntersecting)continue
+    entrance?.unobserve(target)
+    const i=slot.get(target),col=i%cols
+    const delay=(cols-1-col)*35+(Math.floor(i/cols)%shownRows)*80
+    const image=animate($('.shop-art',target),[
+     {opacity:0,transform:`translate3d(-${24+col*12}px,8px,0)`,filter:'blur(5px)'},
+     {opacity:1,offset:.36,filter:'blur(2px)'},clearFrame
+    ],555,delay,'cubic-bezier(.23,.62,.18,1)')
+    const title=rise($('.shop-card-link strong',target),'8px',delay+110,215,0)
+    for(const effect of [image,title])if(effect)effect.id='shelf-stagger'
+   }
+  },{threshold:.18})
+  cards.forEach(card=>entrance.observe(card))
+ }
+ grid.addEventListener('focusin',e=>{
+  const card=e.target.closest('.shop-card')
+  if(card)for(const anim of card.getAnimations({subtree:true}))if(anim.id==='shelf-stagger')anim.finish()
+ },{signal:events.signal})
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(size):null
  observer?.observe(grid)
  size()
- return {size,topFor(page){return anchors[Math.max(0,Math.min(anchors.length-1,page-1))]??0},destroy(){events.abort();observer?.disconnect()}}
+ reveal()
+ return {size,reveal,topFor(page){return anchors[Math.max(0,Math.min(anchors.length-1,page-1))]??0},destroy(){events.abort();observer?.disconnect();entrance?.disconnect()}}
 }
 function liveShelfItems(category,filters){
  if(!filters||listHash(filters)===listHash(readListFilters({},category)))return collectionIds(0,category)
@@ -320,7 +351,7 @@ function filterShop(category){
  syncProducts()
  syncChrome('shelf',category)
  $('#live').textContent=shelfLabel(category)+', '+products.length+' sản phẩm'
- startShelf(screen,true)
+ shelfEvents.reveal()
 }
 
 function detailSequence(id,origin){
@@ -449,21 +480,6 @@ function startHome(screen,initial){
  rise(find('.copy p'),'40vh',initial?200:55,412)
  rise(find('.hero-actions'),'35vh',initial?285:105,395)
 }
-function startShelf(screen,filtering=false){
- const grid=$('.shelf-grid',screen)
- const cols=Number(getComputedStyle(grid).getPropertyValue('--cols'))||4
- const visible=cols*(Number(getComputedStyle(grid).getPropertyValue('--rows'))||2)
- for(const [i,card] of Array.from(grid.children).slice(0,visible).entries()){
-  const pair=$('.pair',card)
-  pair?.getAnimations().filter(a=>a.id==='shelf-entry').forEach(a=>a.cancel())
-  const entry=animate(pair,[
-   {opacity:0,transform:'translate3d(0,16px,0)'},
-   {opacity:1,transform:'translate3d(0,0,0)'}
-  ],filtering?245:325,Math.floor(i/cols)*31+(i%cols)*12)
-  if(entry)entry.id='shelf-entry'
- }
- if(!filtering)rise($('.pages',screen),'10px',0,210,0)
-}
 function leave(view,next){
  if(reduce.matches)return 0
  const screen=stage.lastElementChild
@@ -571,7 +587,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   syncProducts()
   syncChrome(view,i)
   $('#live').textContent=title+', '+products.length+' sản phẩm'
-  startShelf(before,true)
+  shelfEvents.reveal()
   return
  }
  const side=from===view&&(view==='detail'||view==='combo')&&!!before
@@ -678,7 +694,6 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   if(before&&side)clearOutlets(before)
   stage.replaceChildren(screen)
   if(view==='home')startHome(screen,first||from!=='home')
-  if(view==='shelf')startShelf(screen,from==='detail')
   if(view==='group')startGroup(screen)
  }
  syncChrome(view,i)

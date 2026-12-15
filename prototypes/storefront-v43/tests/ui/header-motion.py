@@ -1,0 +1,55 @@
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+import re
+root=os.getenv('V43_URL','http://127.0.0.1:5175').rstrip('/')
+shots=os.getenv('CATALOG_SHOTS')
+hook="""window.shelfAnimations=[]; {const base=Element.prototype.animate; Element.prototype.animate=function(frame,timing){if(this.matches('.shelf-grid .shop-art,.tour-row .shop-card'))window.shelfAnimations.push({isHome:this.matches('.tour-row .shop-card'),delay:timing?.delay??0,duration:timing?.duration??0});return base.call(this,frame,timing)}}"""
+with sync_playwright() as p:
+ browser=p.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
+ for w,h,touch,reduced in [(320,568,True,True),(390,844,True,False),(844,390,True,True),(900,720,False,True),(1440,900,False,False),(1920,1080,False,True)]:
+  page=browser.new_page(viewport={'width':w,'height':h},has_touch=touch,reduced_motion='reduce' if reduced else 'no-preference')
+  page.add_init_script(hook)
+  errors=[]
+  page.on('pageerror',lambda e:errors.append(str(e)))
+  page.goto(root+'/#san-pham')
+  cards=page.locator('.shelf-grid .shop-card')
+  assert cards.count()>10
+  title=page.locator('.shelf-heading h1')
+  assert 'Dancing' not in title.evaluate('(e)=>getComputedStyle(e).fontFamily')
+  milk=cards.filter(has=page.locator('strong',has_text=re.compile('^TH true MILK không đường 180 ml$')))
+  expect(milk.locator('strong')).to_be_visible()
+  bar=page.locator('.shop-filters')
+  assert bar.evaluate('(e)=>e.getBoundingClientRect().right<=innerWidth+1')
+  if w in (320,390): assert bar.bounding_box()['x']>w*.70
+  if w>=900: assert bar.bounding_box()['x']>title.bounding_box()['x']
+  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+  if not reduced:
+   page.wait_for_function("shelfAnimations.filter(e=>!e.isHome).some(e=>e.delay>0)")
+  else:
+   assert page.evaluate('shelfAnimations.length')==0
+  if w==1440:
+   milk.locator('.shop-art').hover()
+   page.wait_for_function("Array.from(document.querySelectorAll('.shelf-grid .shop-card')).some(e=>e.matches(':hover')&&parseFloat(getComputedStyle(e.querySelector('.main-pack')).scale)>1.1)")
+  page.wait_for_timeout(700)
+  if shots and w in (390,1440): page.screenshot(path=str(Path(shots)/f'DOP-v43-catalog-{w}.png'))
+  b=page.get_by_role('button',name='Đồ uống',exact=True)
+  page.evaluate('window.shelfAnimations=[]')
+  b.click()
+  expect(page.locator('.shelf-heading h1')).to_have_text('Đồ uống')
+  if not reduced: page.wait_for_function("shelfAnimations.some(e=>!e.isHome&&e.delay>0)")
+  page.go_back()
+  expect(title).to_have_text('Sản phẩm')
+  page.goto(root+'/?qa=home')
+  expect(page.locator(".home-collections")).to_be_attached()
+  page.evaluate('window.scrollTo(0,document.querySelector(".home-collections").offsetTop+8)')
+  expect(page.locator('.tour-title')).to_have_text('Sản phẩm mới')
+  assert not page.locator('.tour-title svg').count()
+  if not reduced: page.wait_for_function("shelfAnimations.some(e=>e.isHome&&e.delay>0)")
+  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+  if shots and w in (390,1440):
+   page.wait_for_timeout(800)
+   page.screenshot(path=str(Path(shots)/f'DOP-v43-home-{w}.png'))
+  assert not errors,errors
+  print(f'PASS {w}x{h}: right catalog, shortened names, Back, responsive view, motion policy')
+  page.close()
