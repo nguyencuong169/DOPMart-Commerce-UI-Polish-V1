@@ -52,12 +52,19 @@ export function liveCatalogList(filters:CatalogFilters){
   return {id,name:p.name,brand:p.brand??'',unit:p.unit,category:foundCategory.get(p.cat)??'',
    price:p.price,oldPrice:p.originalPrice,inStock:(p.available??0)>0,isNew:newItems.has(id),isFeatured:featured.has(id)}
  })
- for(const c of browseCombos()){
+ for(const c of filters.category==='combo'?browseCombos():[]){
   if(!c.sourceId)continue
   rows.push({id:c.key,name:c.name,brand:c.brand??'',unit:c.unit,category:'combo',
    price:c.price,oldPrice:c.originalPrice,inStock:(c.available??0)>0,isNew:!!c.isNew,isFeatured:!!c.isFeatured})
  }
- return filterCatalogList(rows,catalogListCategories(),filters)
+ const result=filterCatalogList(rows,catalogListCategories(),filters)
+ // Default ordering and card counts stay identical to the v43 shelf.
+ const matched=new Set(result.items)
+ if(filters.sort==='popular'&&!filters.query.trim()){
+  result.items=rows.filter(p=>matched.has(p.id)).map(p=>p.id)
+  result.pageItems=result.items.slice((result.page-1)*PAGE_SIZE,result.page*PAGE_SIZE)
+ }
+ return result
 }
 export function readListFilters(query:Record<string,unknown>={},legacyShelf=0){
  const filters=readCatalogQuery(query)

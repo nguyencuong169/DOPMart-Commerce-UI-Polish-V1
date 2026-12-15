@@ -76,8 +76,6 @@ Drawer dùng Dialog chung của Reka UI. Phần thân và footer được dựng
 DOP Mart định kiểu các primitive bằng CSS của dự án. Trường văn bản vẫn dùng input và textarea HTML trong component chung để giữ hành vi bàn phím gốc. Dải bộ sưu tập ở trang chủ giữ điều phối cuộn GSAP và đưa người dùng đến toàn bộ danh mục qua ba điểm dừng.
 
 
-### Danh mục sản phẩm trên dữ liệu API
+### Giữ giao diện Catalog v43
 
-Mục **Sản phẩm** mở Catalog v43: danh mục có số lượng, tìm bằng tên hoặc thương hiệu, lọc hàng mới/giảm giá/nổi bật, thương hiệu, giá và tồn kho, sắp xếp và 15 món/trang. Bộ lọc và trang nằm trong URL `#san-pham` để chia sẻ, tải lại và quay về từ chi tiết. Các liên kết v43 cũ (gồm `#san-pham?loc=moi`) vẫn dùng được. Bấm tim sẽ dùng danh sách yêu thích hiện có của v43; thêm nhanh dùng quy cách bán mặc định từ API và xác nhận tồn kho theo giỏ hiện tại. Không tạo đơn thật.
-
-Giao diện Catalog ở riêng trong Vue v43; hero, sàn diễn, giao diện demo `?demo=1` và Storefront cũ không bị thay thế.
+Danh mục và danh sách tiếp tục dùng menu, thanh danh mục, thẻ sản phẩm và chỉ dấu trang gốc của Vue v43. Nguồn dữ liệu vẫn là API, không dùng hàng mẫu nếu API lỗi. Từ **Tìm món → Lọc danh mục** trên trang Sản phẩm, có thể áp dụng bộ lọc trạng thái, thương hiệu, giá, tồn kho và sắp xếp trên cùng danh sách. Tìm kiếm hiểu từ khóa tiếng Việt không dấu và tên thương hiệu. Điều kiện lọc và trang đã chọn có thể chia sẻ qua URL; khi quay lại từ chi tiết, vị trí danh sách được khôi phục. Nút thêm nhanh vẫn dùng quy cách mặc định, theo luồng giỏ hiện có.

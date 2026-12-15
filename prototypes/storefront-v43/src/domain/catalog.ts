@@ -1,4 +1,5 @@
 import type { LiveCatalog, LiveCatalogState } from '../services/liveCatalog.ts'
+import { rankProducts } from './catalogSearch.ts'
 import { catalogArtwork } from './catalogArtwork.ts'
 
 export type ItemId = number | string
@@ -168,7 +169,7 @@ export const liveFeatured:number[]=[]
 export const liveCategories:{id:string;value:number;label:string;icon:string}[]=[]
 const liveCategoryByValue=new Map<number,string>()
 const liveItemKeys=new Map<string,ItemId>()
-const thumbnailCategory:Record<string,string>={snacks:'snack',candy:'cake',drinks:'drink',dry:'nut',noodles:'bag'}
+const thumbnailCategory:Record<string,string>={snacks:'snack',candy:'cake',drinks:'drink',dry:'nut'}
 function stableKey(value:string):number {
  // FNV-1a over UTF-8. Separate from demo IDs, independent of API order.
  let h=2166136261
@@ -187,6 +188,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
  const names=new Map(data.categories.map(c=>[c.id,c.name]))
  const usedCategories=new Set(data.products.filter(p=>!p.components).map(p=>p.category))
  for(const id of [...new Set([...names.keys(),...usedCategories])]){
+  if(!usedCategories.has(id))continue
   const key=stableKey(id)
   if(liveCategoryByValue.has(key))throw Error('Duplicate category key')
   types.set(id,key)
@@ -228,6 +230,23 @@ export const browseCombos=()=>catalogState==='demo'?combos:liveCombos
 export const itemCount=(item:Product|Combo)=>item.parts?(item.quantities??item.parts.map(()=>1)).reduce((a,b)=>a+b,0):1
 
 export function findCatalog(query: string, category: number, store: number | null) {
+ if(catalogState!=='demo'&&store===null){
+  const categoryIds=new Map(liveCategories.map(c=>[c.value,c.id]))
+  const tags=liveCategories.map(c=>({id:c.id,name:c.label}))
+  const featured=new Set(liveFeatured)
+  const products=category===categories.length?[]:rankProducts(liveIds
+   .filter(id=>!category||catalog[id].cat===category)
+   .map(id=>{
+    const p=catalog[id]
+    return {id,name:p.name,brand:p.brand??'',unit:p.unit,category:categoryIds.get(p.cat)??'',
+     inventory:{availableQuantity:p.available??0},isFeatured:featured.has(id)}
+   }),query,tags).map(hit=>hit.product.id)
+  const sets=!category||category===categories.length?rankProducts(liveCombos.map(c=>({
+   key:c.key,name:c.name,brand:c.brand??'',unit:[c.unit,...c.parts.map(id=>catalog[id].name)].join(' '),
+   category:'combo',isFeatured:!!c.isFeatured,inventory:{availableQuantity:c.available??0},
+  })),query).map(hit=>hit.product.key):[]
+  return {products,sets}
+ }
  const text = plain(query)
  const products = browseProductIds(store).filter(id => {
   const p = catalog[id]

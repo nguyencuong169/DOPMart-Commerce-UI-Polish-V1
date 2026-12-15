@@ -62,16 +62,16 @@ test('shareable filters survive reload and preserve the legacy new shelf',()=>{
  assert.deepEqual(readCatalogQuery({page:'0',sort:'invalid',maxPrice:'1e6',inStock:'invalid'}),DEFAULT_FILTERS)
 })
 
-test('live catalog uses API brand, stock and default prices with all menu categories',()=>{
+test('live catalog uses API brand, stock and default prices without changing the original category rail',()=>{
  const data=parseLiveCatalog([
   {id:'test-001',name:'Sữa thử',category:'drinks',brand:'TH true Milk',price:7000,inventory:{quantity:6},
    units:[{isDefault:true,price:27400,multiplier:4,name:'Lốc 4 hộp'}]},
   {id:'test-002',name:'Bánh thử',category:'snacks',brand:'Bánh ABC',price:12000,inventory:{quantity:0}},
  ],[{id:'drinks',name:'Đồ uống'},{id:'snacks',name:'Snack'},{id:'dry',name:'Đồ khô'},{id:'combo',name:'Combo'}])
  activateLiveCatalog(data)
- assert.deepEqual(catalogListCategories().map(c=>c.id),['drinks','snacks','dry','combo'])
+ assert.deepEqual(catalogListCategories().map(c=>c.id),['drinks','snacks','combo'])
  assert.deepEqual(liveCatalogList({...DEFAULT_FILTERS,brand:'TH true Milk',inStock:true}).items,[liveIds[0]])
  assert.deepEqual(liveCatalogList({...DEFAULT_FILTERS,maxPrice:20000}).items,[liveIds[1]])
  assert.equal(readListFilters({},liveCategories[0].value).category,'drinks')
- assert.equal(liveCatalogList(DEFAULT_FILTERS).counts.dry,0)
+ assert.equal(liveCatalogList(DEFAULT_FILTERS).total,2)
 })
