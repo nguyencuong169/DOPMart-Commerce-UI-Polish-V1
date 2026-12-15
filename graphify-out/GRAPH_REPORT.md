@@ -1,31 +1,31 @@
 # Graph Report - repo  (2026-12-15)
 
 ## Corpus Check
-- 447 files · ~364,560 words
+- 449 files · ~366,451 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 78 file(s) not represented in the graph (top: .css 49, (none) 6, .woff2 6)
 
 ## Summary
-- 5625 nodes · 11184 edges · 247 communities (188 shown, 59 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 410 edges (avg confidence: 0.85)
+- 5647 nodes · 11240 edges · 238 communities (180 shown, 58 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 411 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `74918284`
+- Built from commit: `b87f62c2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - index-aiVaTCEW.js
 - CheckoutPage-m46QRk39.js
-- CatalogPage.vue
+- AccountModal.vue
 - DealsPage-BJkYrwFM.js
 - Products.vue
 - stores/catalog.ts
-- PurchaseSummary.vue
+- controller.js
 - app.module.ts
 - ddl.sql
-- storefront/src/types/index.ts
+- fixtures/catalog.ts
 - CartPage.vue
 - Receipts.vue
 - DealsPage-BJkYrwFM.js
@@ -47,16 +47,16 @@
 - CommerceController
 - CheckoutPage.vue
 - admin/src/auth.ts
-- RequireRoles
+- storefront/src/components/ProductCard.vue
 - router/index.ts
 - Categories.vue
-- ref_lucide_vue
+- ref_vue
 - DefaultLayout.vue
-- catalogList.ts
+- DealsPage.vue
 - Orders.vue
 - startStorefront
 - combo-domain.ts
-- controller.js
+- domain/catalog.ts
 - validation.ts
 - Login.vue
 - ProductDetailTemplate.vue
@@ -70,7 +70,7 @@
 - steps
 - Customers.vue
 - Login.vue
-- ui-craft/SKILL.md
+- AppIcon.vue
 - Nielsen's 10 Usability Heuristics
 - GSAP
 - groupShopping.ts
@@ -117,7 +117,7 @@
 - RecordsPage.vue
 - group-order-realtime.py
 - Toast.vue
-- StockReceiptsController
+- scripts
 - Loop Engine
 - compilerOptions
 - compilerOptions
@@ -129,7 +129,7 @@
 - 3. Code Hoàn Chỉnh (Typed Đầy Đủ)
 - DOP Mart Design System — Login (Cyber POS Receipt)
 - AutoFitPagination.vue
-- server.ts
+- CommerceAdminController
 - db-seed-products.ts
 - Component Contracts
 - Metadata
@@ -175,7 +175,6 @@
 - Design Tokens
 - craft/SKILL.md
 - Friction log
-- db-seed-test-accounts.ts
 - 3. Finance / Regulated (compliance-first, audit trails)
 - 5. Data Analytics (BI, dashboards, monitoring)
 - 6. Collaborative Tools (real-time, multi-user)
@@ -188,6 +187,7 @@
 - PosDataTable.vue
 - Product image storage
 - flows.py
+- v43-db-coverage.py
 - Or
 - useScrollReveal
 - nest-cli.json
@@ -209,30 +209,22 @@
 - typeset/SKILL.md
 - brief_qu_n_l_n_h_ng_dop_mart.md
 - PosChip.vue
-- isGroupFinished
 - run
 - ComboAdminController
 - commercePalette.test.ts
-- commerce.controller.ts
-- admin.ts
-- Staff.vue
-- QuickPurchaseDialog.vue
-- liveCommerce.ts
-- GroupOrderBanner.vue
+- commerce-domain.ts
+- Login.vue
 - EditProfileModalContent.vue
-- catalog-short-names.test.mjs
-- product-image-contract.test.mjs
 - stores/catalog.ts
-- createId.ts
 
 ## God Nodes (most connected - your core abstractions)
 1. `startStorefront()` - 188 edges
 2. `n()` - 55 edges
 3. `go()` - 52 edges
 4. `G()` - 48 edges
-5. `_` - 39 edges
-6. `m()` - 39 edges
-7. `CommerceController` - 38 edges
+5. `CommerceController` - 41 edges
+6. `_` - 39 edges
+7. `m()` - 39 edges
 8. `RequireRoles()` - 37 edges
 9. `q()` - 37 edges
 10. `itemFor()` - 37 edges
@@ -252,7 +244,7 @@
 ## Import Cycles
 - 2-file cycle: `apps/storefront/src/services/customer.ts -> apps/storefront/src/stores/auth.ts -> apps/storefront/src/services/customer.ts`
 
-## Communities (247 total, 59 thin omitted)
+## Communities (238 total, 58 thin omitted)
 
 ### Community 0 - "index-aiVaTCEW.js"
 Cohesion: 0.01
@@ -262,37 +254,37 @@ Nodes (217): ad(), ag, Ai(), ap(), Ap, au, ba, Bc (+209 more)
 Cohesion: 0.01
 Nodes (183): at, bt, ct, dt, et, ft, G, gt (+175 more)
 
-### Community 2 - "CatalogPage.vue"
+### Community 2 - "AccountModal.vue"
 Cohesion: 0.09
-Nodes (36): activeFilterCount, approximate, brandSelectOptions, category(), changeFilter(), clearFilters(), end, filter() (+28 more)
+Nodes (30): backdropClose(), close(), isOpen, m, modalTitle, onApplyCoupon(), onGotoDeals(), onSaveAddress() (+22 more)
 
 ### Community 3 - "DealsPage-BJkYrwFM.js"
 Cohesion: 0.03
 Nodes (67): useAutoFitPageSize(), computeFitSize(), enableAutoFit(), recalculate(), adjustStock(), catalog, catalogCardRef, categoryFilter (+59 more)
 
 ### Community 4 - "Products.vue"
-Cohesion: 0.04
-Nodes (50): activeComboCount, activePromoCount, catalog, categoryFilter, closeDrawer(), Combo, comboCount, comboData (+42 more)
+Cohesion: 0.03
+Nodes (77): emit, emit, close(), emit, handleKeydown(), panel, props, close() (+69 more)
 
 ### Community 5 - "stores/catalog.ts"
 Cohesion: 0.05
 Nodes (40): A, at, ct, dt, E, et, F, G (+32 more)
 
-### Community 6 - "PurchaseSummary.vue"
-Cohesion: 0.40
-Nodes (3): desktop, expanded, wide
+### Community 6 - "controller.js"
+Cohesion: 0.07
+Nodes (34): desktop, expanded, wide, Drag, TourContext, TourRange, isDemoSize(), liveCombos (+26 more)
 
 ### Community 7 - "app.module.ts"
-Cohesion: 0.03
-Nodes (72): availablePromos, change(), emit, itemDisplayName(), itemProduct(), itemUnitPrice(), placeOrder(), props (+64 more)
+Cohesion: 0.04
+Nodes (68): availablePromos, change(), emit, itemDisplayName(), itemProduct(), itemUnitPrice(), placeOrder(), props (+60 more)
 
 ### Community 8 - "ddl.sql"
-Cohesion: 0.08
-Nodes (53): "AuditLog", AuditLog_staffId_createdAt_idx, "CartItem", "Category", "Combo", Combo_isActive_status_idx, "ComboItem", "Customer" (+45 more)
+Cohesion: 0.07
+Nodes (57): "AuditLog", AuditLog_staffId_createdAt_idx, "CartItem", "Category", "Combo", Combo_isActive_status_idx, "ComboItem", "Customer" (+49 more)
 
-### Community 9 - "storefront/src/types/index.ts"
-Cohesion: 0.04
-Nodes (57): props, visible, emit, failed, props, source, badge, emit (+49 more)
+### Community 9 - "fixtures/catalog.ts"
+Cohesion: 0.09
+Nodes (20): validateProducts(), comboComposition, ComboComponentLine, ComboDefinition, resolveComboComponents(), resolveComboComposition(), item, LIST (+12 more)
 
 ### Community 10 - "CartPage.vue"
 Cohesion: 0.05
@@ -300,47 +292,47 @@ Nodes (49): Ao(), bn(), Ei(), eo(), Fe(), Go(), Hr, Hs() (+41 more)
 
 ### Community 11 - "Receipts.vue"
 Cohesion: 0.05
-Nodes (58): adminRequest(), emit, SelectOption, catalog, emit, Emits, error, form (+50 more)
+Nodes (52): emit, SelectOption, catalog, emit, Emits, error, form, handleCancel() (+44 more)
 
 ### Community 12 - "DealsPage-BJkYrwFM.js"
 Cohesion: 0.05
 Nodes (99): vt, rt, A, ae, be, ce, de, _e (+91 more)
 
 ### Community 13 - "go"
-Cohesion: 0.08
-Nodes (49): useProductTour(), homeTour(), mountTour(), arrive(), change(), draw(), heading(), introduce() (+41 more)
+Cohesion: 0.09
+Nodes (41): useProductTour(), homeTour(), mountTour(), arrive(), change(), draw(), heading(), introduce() (+33 more)
 
 ### Community 14 - "combo-domain.ts"
 Cohesion: 0.04
 Nodes (47): emit, activeCategory, activePeriod, barDays, barHover, catalog, catalogLoaded, categoryBars (+39 more)
 
 ### Community 15 - "Dashboard.vue"
-Cohesion: 0.04
-Nodes (52): emit, options, day(), inPeriod(), PeriodKey, useAdminHeaderSearch(), provideHeaderActions(), filteredCategories (+44 more)
+Cohesion: 0.03
+Nodes (72): adminRequest(), props, emit, options, day(), inPeriod(), PeriodKey, useAdminHeaderSearch() (+64 more)
 
 ### Community 16 - "CommerceController"
 Cohesion: 0.06
-Nodes (46): progress, props, steps, activeOrders, count(), excluded, expanded, filtered (+38 more)
+Nodes (47): progress, props, steps, activeOrders, count(), excluded, expanded, filtered (+39 more)
 
 ### Community 17 - "customer.ts"
-Cohesion: 0.05
-Nodes (48): links, nav, props, body, items, route, contact, failure (+40 more)
+Cohesion: 0.04
+Nodes (59): links, nav, props, items, route, contact, failure, finishLogin() (+51 more)
 
 ### Community 18 - "routes.ts"
 Cohesion: 0.06
 Nodes (39): activeArtworkReady(), cancelPrefetch(), compactArtwork, condensationDrops, hero, heroSrcset(), icePieces, index (+31 more)
 
 ### Community 19 - "OrdersPage.vue"
-Cohesion: 0.09
-Nodes (18): HealthController, AuthService, StaffGuard, CreateComboDto, managers, UpdateComboDto, validateSchedule(), CreateComboDto (+10 more)
+Cohesion: 0.08
+Nodes (21): HealthController, AuthService, StaffGuard, CreateComboDto, managers, UpdateComboDto, validateSchedule(), CreateComboDto (+13 more)
 
 ### Community 20 - "HeroBanner.vue"
 Cohesion: 0.05
 Nodes (53): dependencies, class-variance-authority@^0.7.1, cn@^0.5.2, @lucide/vue@^1.87.0, pinia@^3.0.0, reka-ui@^2.12.0, tw-animate-css@^1.4.0, vue@^3.5.0 (+45 more)
 
 ### Community 21 - "Promotions.vue"
-Cohesion: 0.04
-Nodes (58): groupPicks, redirectPath, bundle, busy, cat, closeZoom(), comboAmbient, comboArt (+50 more)
+Cohesion: 0.03
+Nodes (68): plan, recentlyViewed, suggestions, cartSuggestions, activeOrder, comboItems, hasCatalogItems, homeRoot (+60 more)
 
 ### Community 22 - "admin/package.json"
 Cohesion: 0.05
@@ -351,84 +343,84 @@ Cohesion: 0.05
 Nodes (51): addComponent(), availablePreview, badgeLabel, closePanel(), comboCostKnown, comboCount, comboError, comboEstimatedProfit (+43 more)
 
 ### Community 24 - "CartPage-XBT35da0.js"
-Cohesion: 0.04
-Nodes (54): address, addressError, addressLoading, bulkBusy, bulkMessage, busy, closeAddress(), confirmDelete (+46 more)
+Cohesion: 0.05
+Nodes (45): address, addressError, addressLoading, bulkBusy, bulkMessage, busy, closeAddress(), confirmDelete (+37 more)
 
 ### Community 25 - "SiteHeader.vue"
 Cohesion: 0.04
 Nodes (47): busy, canEdit, checkout(), checkoutKey, code, delivery, deliveryInvalid(), eligibleProducts (+39 more)
 
 ### Community 26 - "CatalogPage.vue"
-Cohesion: 0.05
-Nodes (68): backdropClose(), close(), isOpen, m, modalTitle, onApplyCoupon(), onGotoDeals(), onSaveAddress() (+60 more)
+Cohesion: 0.06
+Nodes (56): backdropClose(), close(), isOpen, m, onChange(), onGotoShelf(), onPlaceOrder(), store (+48 more)
 
 ### Community 27 - "GroupOrderPage.vue"
-Cohesion: 0.08
-Nodes (35): accountActive, accountLabel, cartActive, clearHistory(), clearQuery(), closeMobileSearch(), focused, handleDocumentPointerDown() (+27 more)
+Cohesion: 0.07
+Nodes (42): accountActive, accountLabel, cartActive, clearHistory(), closeMobileSearch(), focused, handleDocumentPointerDown(), headerEl (+34 more)
 
 ### Community 28 - "CommerceController"
-Cohesion: 0.15
-Nodes (11): managedComboId(), ensureComboReference(), findCombo(), CommerceController, ensurePromotionQuota(), reserveInventory(), groupIsOpen(), quote() (+3 more)
+Cohesion: 0.14
+Nodes (8): CommerceController, ensurePromotionQuota(), reserveInventory(), groupIsOpen(), quote(), sanitizeCustomerOrder(), invalidateGroup(), Post
 
 ### Community 29 - "CheckoutPage.vue"
-Cohesion: 0.06
-Nodes (51): addressFailure, addressId, appliedCode, applyVoucher(), applyVoucherFromKeyboard(), canOrder, deliveryProgress, failure (+43 more)
+Cohesion: 0.05
+Nodes (56): addressFailure, addressId, appliedCode, applyVoucher(), applyVoucherFromKeyboard(), canOrder, deliveryProgress, failure (+48 more)
 
 ### Community 30 - "admin/src/auth.ts"
 Cohesion: 0.06
 Nodes (61): jt, ce, Et, Ac(), as(), Bs, Bt(), Bu() (+53 more)
 
-### Community 31 - "RequireRoles"
-Cohesion: 0.05
-Nodes (45): detail, emit, label, props, save(), applyCode(), code, COUPONS (+37 more)
+### Community 31 - "storefront/src/components/ProductCard.vue"
+Cohesion: 0.04
+Nodes (66): ArtworkProduct, components, isCombo, props, props, visible, emit, failed (+58 more)
 
 ### Community 32 - "router/index.ts"
-Cohesion: 0.05
-Nodes (35): { actions: headerActions }, bottomNavItems, buttonActions, chipActions, confirmDialogOpen, emit, hasHeaderActions, isMenuActive (+27 more)
+Cohesion: 0.06
+Nodes (30): { actions: headerActions }, bottomNavItems, buttonActions, chipActions, confirmDialogOpen, confirmLogout(), emit, hasHeaderActions (+22 more)
 
 ### Community 33 - "Categories.vue"
-Cohesion: 0.05
-Nodes (47): db, { PrismaClient }, dependencies, dotenv@^16.4.7, @nestjs/common@^10.4.0, @nestjs/config@^3.3.0, @nestjs/core@^10.4.0, @nestjs/platform-express@^10.4.0 (+39 more)
+Cohesion: 0.08
+Nodes (33): dependencies, dotenv@^16.4.7, @nestjs/common@^10.4.0, @nestjs/config@^3.3.0, @nestjs/core@^10.4.0, @nestjs/platform-express@^10.4.0, @nestjs/swagger@^7.4.0, @prisma/client@^6.0.0 (+25 more)
 
-### Community 34 - "ref_lucide_vue"
-Cohesion: 0.07
-Nodes (16): categoryImage, categoryImageFailed, emit, props, emit, canNext, canPrev, dragging (+8 more)
+### Community 34 - "ref_vue"
+Cohesion: 0.03
+Nodes (48): categoryImage, categoryImageFailed, emit, props, emit, body, canNext, canPrev (+40 more)
 
 ### Community 35 - "DefaultLayout.vue"
 Cohesion: 0.06
-Nodes (45): drizzle-orm, categoryImageStorage, encodeB64Url(), EPHEMERAL_JWT_SECRET, getJwtSecret(), handleConfirmReceipt(), handleCreateReceipt(), handleDbError() (+37 more)
+Nodes (46): drizzle-orm, categoryImageStorage, encodeB64Url(), EPHEMERAL_JWT_SECRET, getJwtSecret(), handleConfirmReceipt(), handleCreateReceipt(), handleDbError() (+38 more)
 
-### Community 36 - "catalogList.ts"
-Cohesion: 0.10
-Nodes (38): browseCombos(), ItemId, liveIds, catalogListCategories(), CatalogListCategory, CatalogListItem, discount(), filterCatalogList() (+30 more)
+### Community 36 - "DealsPage.vue"
+Cohesion: 0.07
+Nodes (32): description(), emit, expanded, failed, load(), loading, Promotion, props (+24 more)
 
 ### Community 37 - "Orders.vue"
-Cohesion: 0.06
-Nodes (31): ActionButton, emit, activePeriod, activeStatus, actorName(), busy, change(), channelFilter (+23 more)
+Cohesion: 0.04
+Nodes (50): ActionButton, emit, box, close(), emit, handleKeydown(), props, {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm} (+42 more)
 
 ### Community 38 - "startStorefront"
 Cohesion: 0.07
-Nodes (108): money(), memberField(), startStorefront(), activateProject(), activity(), adAction(), add(), addLive() (+100 more)
+Nodes (111): money(), memberField(), startStorefront(), activateProject(), activity(), adAction(), add(), addLive() (+103 more)
 
 ### Community 39 - "combo-domain.ts"
-Cohesion: 0.11
-Nodes (17): CatalogController, publicListing(), COMBO_PREFIX, comboAvailabilityReason(), comboAvailable(), comboIsVisible(), ComboOffer, comboOrderLines() (+9 more)
+Cohesion: 0.10
+Nodes (28): db, { PrismaClient }, CatalogController, publicListing(), cartProductIdFromSelectionKey(), COMBO_PREFIX, comboAvailabilityReason(), comboAvailable() (+20 more)
 
-### Community 40 - "controller.js"
-Cohesion: 0.05
-Nodes (68): category(), clearQuery(), count, emit, filters, matches, props, queryInput (+60 more)
+### Community 40 - "domain/catalog.ts"
+Cohesion: 0.04
+Nodes (92): migrations, patch, rows, seed, controllerUrl, ddlUrl, schemaUrl, category() (+84 more)
 
 ### Community 41 - "validation.ts"
-Cohesion: 0.04
-Nodes (53): props, change(), emit, props, change(), emit, props, describedBy (+45 more)
+Cohesion: 0.07
+Nodes (34): describedBy, props, revealed, value, fields, props, adFields, adTypes (+26 more)
 
 ### Community 42 - "Login.vue"
-Cohesion: 0.04
-Nodes (53): allNavItems, globalSearch, isLogin, navItems, pageSubtitle, route, searchPlaceholder, todayLabel (+45 more)
+Cohesion: 0.07
+Nodes (32): allNavItems, globalSearch, isLogin, navItems, pageSubtitle, route, searchPlaceholder, todayLabel (+24 more)
 
 ### Community 43 - "ProductDetailTemplate.vue"
-Cohesion: 0.04
-Nodes (54): pricing, props, parts, props, addLabel, description, displayName, isNew (+46 more)
+Cohesion: 0.06
+Nodes (49): pricing, props, parts, props, addLabel, description, displayName, isNew (+41 more)
 
 ### Community 44 - "Modern CSS Capabilities"
 Cohesion: 0.08
@@ -439,8 +431,8 @@ Cohesion: 0.08
 Nodes (31): busy, chooseImage(), clearFormImage(), clearImageRequested, {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}, editing, error, formImagePreview (+23 more)
 
 ### Community 46 - "Patterns Observed in Mature SaaS Interfaces"
-Cohesion: 0.12
-Nodes (10): RequireRoles(), categoryMeta(), integer(), InventoryController, managers, NormalizedProductUnit, normalizeProductUnits(), product() (+2 more)
+Cohesion: 0.14
+Nodes (7): RequireRoles(), categoryMeta(), integer(), InventoryController, normalizeProductUnits(), product(), syncProductUnits()
 
 ### Community 48 - "Modern CSS Capabilities"
 Cohesion: 0.06
@@ -466,9 +458,9 @@ Nodes (31): DATABASE_URL, PG_ADMIN_PASSWORD, PG_ADMIN_USER, POSTGRES_DB, POSTGRE
 Cohesion: 0.07
 Nodes (30): Animation Decision Ladder, Convergence, Core Rules (Always Apply), Craft Read (full surfaces), Design Rules (core), Discovery Phase (Always Run First), Knobs (ask during Discovery, 1-10), Motion Budget (+22 more)
 
-### Community 54 - "ui-craft/SKILL.md"
-Cohesion: 0.10
-Nodes (19): box, close(), emit, handleKeydown(), props, {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}, draft, error (+11 more)
+### Community 54 - "AppIcon.vue"
+Cohesion: 0.09
+Nodes (18): change(), emit, props, change(), emit, props, model, emit (+10 more)
 
 ### Community 55 - "Nielsen's 10 Usability Heuristics"
 Cohesion: 0.07
@@ -491,8 +483,8 @@ Cohesion: 0.07
 Nodes (27): Anti-patterns, Anti-patterns, Anti-patterns (flag in review), Clashes with ui-craft rules, Clashes with ui-craft rules, Clashes with ui-craft rules, Cross-stack rules, Decision tree — which library? (+19 more)
 
 ### Community 61 - "groupShopping.ts"
-Cohesion: 0.16
-Nodes (25): history, labels, loading, GroupOrdersPage(), activeGroup, addGroupProduct(), canAddGroup(), forgetGroup() (+17 more)
+Cohesion: 0.12
+Nodes (29): finished, history, labels, loading, GroupOrdersPage(), activeGroup, addGroupProduct(), canAddGroup() (+21 more)
 
 ### Community 62 - "Layout & Composition"
 Cohesion: 0.08
@@ -527,28 +519,28 @@ Cohesion: 0.09
 Nodes (22): Anti-aliasing, Cap-Height Trimming & Underlines, Content Overflow, Data Typography, Essentials, Feature Control: Properties Over Raw Tags, Font Selection, Letter-Spacing by Size (+14 more)
 
 ### Community 70 - "itemFor"
-Cohesion: 0.11
-Nodes (33): groups, allocations(), CartItems, Member, total(), itemFor(), knownItem(), legacyPurchaseId() (+25 more)
+Cohesion: 0.09
+Nodes (34): groups, props, measure(), allocations(), CartItems, Member, total(), itemFor() (+26 more)
 
 ### Community 71 - "scripts"
-Cohesion: 0.08
-Nodes (26): scripts, build, build:v43, check, db:generate, db:seed, db:seed:products, db:seed:promotions (+18 more)
+Cohesion: 0.07
+Nodes (27): scripts, build, build:v43, check, db:generate, db:seed, db:seed:products, db:seed:promotions (+19 more)
 
 ### Community 72 - "scripts"
 Cohesion: 0.10
 Nodes (20): Breakpoint Strategy: Content-Driven (Preferred), Breakpoint Strategy: Device Reference (Fallback), Content, Content, Desktop Adaptation (Mobile → Desktop), Interaction, Interaction, Layout (+12 more)
 
 ### Community 73 - "ref_node_fs"
-Cohesion: 0.07
-Nodes (20): ensureLocalDirectory(), sync(), upgrades, AppModule, CategoryImageStorage, detectImage(), apiOrigins(), bootstrap() (+12 more)
+Cohesion: 0.06
+Nodes (24): ensureLocalDirectory(), sync(), upgrades, AppModule, CategoryImageStorage, detectImage(), apiOrigins(), bootstrap() (+16 more)
 
 ### Community 74 - "storefront-v43/src/main.ts"
 Cohesion: 0.05
-Nodes (38): Chrome, navigation, apiOrigin, bottle, bottleStyle, links, activateLiveCatalog(), catalogState (+30 more)
+Nodes (38): Chrome, navigation, activateLiveCatalog(), catalogState, stableKey(), boot(), grid, measure() (+30 more)
 
 ### Community 76 - "db-setup.ts"
-Cohesion: 0.07
-Nodes (22): adminEnv, apiRoot, appEnv, databaseName, databasePassword, databaseUser, dbExists, owner (+14 more)
+Cohesion: 0.11
+Nodes (12): adminEnv, apiRoot, appEnv, databaseName, databasePassword, databaseUser, dbExists, owner (+4 more)
 
 ### Community 78 - "acceptance.mjs"
 Cohesion: 0.16
@@ -607,8 +599,8 @@ Cohesion: 0.13
 Nodes (14): 1. Mục Tiêu & Đặc Điểm Màn Hình Quản Lý Đơn Hàng, 2.1. Bảng Màu & Surfaces, 2.2. Quy Chuẩn Viền Biên Lai (`1.5px dashed` + `4px solid`), 2. Design Tokens & Độ Đậm Viền Nét Đứt Đồng Bộ, 3. Typography & Thang Cỡ Chữ (Type Scale), 4.1. Đóng / Mở Left Menu Chủ Động & Auto-Collapse, 4.2. Danh Sách Hóa Đơn Full Height (`[DANH_SACH_HOA_DON_POS]`), 4. Điều Hướng, Đóng/Mở Left Menu & Bố Cục Full Height (+6 more)
 
 ### Community 92 - "db-seed-promotions.ts"
-Cohesion: 0.20
-Nodes (8): apiRoot, appEnv, databaseName, databasePassword, databaseUser, dmlPath, psql, target
+Cohesion: 0.09
+Nodes (15): apiRoot, appEnv, databaseName, databasePassword, databaseUser, dmlPath, psql, target (+7 more)
 
 ### Community 93 - "AI Chat — Interaction Patterns for AI-Native Surfaces"
 Cohesion: 0.14
@@ -627,8 +619,8 @@ Cohesion: 0.14
 Nodes (13): compilerOptions, emitDecoratorMetadata, esModuleInterop, experimentalDecorators, module, moduleResolution, outDir, rootDir (+5 more)
 
 ### Community 97 - "ProductPack.vue"
-Cohesion: 0.18
-Nodes (15): failed, pack, product, props, studioFrame, packStyle(), cleanRedBull, fitPhoto() (+7 more)
+Cohesion: 0.12
+Nodes (20): apiOrigin, bottle, bottleStyle, links, failed, pack, product, props (+12 more)
 
 ### Community 98 - "Fr"
 Cohesion: 0.10
@@ -639,16 +631,16 @@ Cohesion: 0.15
 Nodes (13): Checklist, Conflict, Conflict, Partial, and Offline States, Cross-Refs, Design the Unhappy Path First, Empty States, Error States, Loading States (+5 more)
 
 ### Community 100 - "group-order-realtime.py"
-Cohesion: 0.18
-Nodes (5): add(), join(), request(), synced(), call()
+Cohesion: 0.31
+Nodes (3): add(), join(), synced()
 
 ### Community 101 - "Toast.vue"
 Cohesion: 0.21
 Nodes (17): actionLabel, close(), onFocusIn(), onFocusOut(), onVisibility(), target, toast, dismissFeedback() (+9 more)
 
-### Community 102 - "StockReceiptsController"
-Cohesion: 0.16
-Nodes (4): retailPriceFromCost(), StockReceiptsController, text(), weightedAverageCost()
+### Community 102 - "scripts"
+Cohesion: 0.13
+Nodes (15): scripts, admin:create, build, db:generate, db:seed, db:seed:products, db:seed:promotions, db:setup (+7 more)
 
 ### Community 103 - "Loop Engine"
 Cohesion: 0.17
@@ -694,13 +686,9 @@ Nodes (10): 1. Mục Tiêu & Triết Lý Màn Hình Login, 2.1. Bề mặt & N�
 Cohesion: 0.29
 Nodes (10): computeFitSize(), emit, enableAutoFit(), goNext(), goPrev(), isAutoFit, pageSize, props (+2 more)
 
-### Community 114 - "server.ts"
-Cohesion: 0.33
-Nodes (3): detectImageExtension(), ExpressCategoryImageStorage, InvalidImageError
-
 ### Community 115 - "db-seed-products.ts"
-Cohesion: 0.11
-Nodes (12): apiRoot, appEnv, databaseName, databasePassword, databaseUser, dmlProductsPath, psql, target (+4 more)
+Cohesion: 0.14
+Nodes (13): apiRoot, appEnv, databaseName, databasePassword, databaseUser, dmlProductsPath, psql, target (+5 more)
 
 ### Community 116 - "Component Contracts"
 Cohesion: 0.18
@@ -719,8 +707,8 @@ Cohesion: 0.20
 Nodes (10): Cross-References, Layer 1: Primitive tokens, Layer 2: Semantic tokens, Layer 3: Component tokens, Light + Dark: Both Intentional, The Three Layers, Token Categories Required, Token Spine (+2 more)
 
 ### Community 120 - "DefaultLayout.vue"
-Cohesion: 0.07
-Nodes (33): categoryLinks, closeButton, drawer, onKeydown(), openAbout(), route, syncViewport(), utilityLinks (+25 more)
+Cohesion: 0.08
+Nodes (32): categoryLinks, closeButton, drawer, onKeydown(), openAbout(), route, syncViewport(), utilityLinks (+24 more)
 
 ### Community 122 - "product-image-lifecycle.integration.mjs"
 Cohesion: 0.29
@@ -755,8 +743,8 @@ Cohesion: 0.22
 Nodes (8): 1. Kiến Trúc Điều Hướng: Nên Gộp Combo Với Khuyến Mãi Hay Tách Menu Riêng?, 2.1. Cấu Trúc Đóng Gói Nhóm Sản Phẩm (`Combo Bundle`), 2.2. Logic Giảm Giá Cho Từng Món Trong Combo (`Pro-rata Discount Allocation`), 2.3. Kiểm Soát Thời Gian Available Của Combo, 2. Logic Đóng Gói Combo, Phân Bổ Giá Từng Món & Thời Gian Available, 3. Phân Loại 4 Kịch Bản Voucher Khuyến Mãi, 4. Công Thức Tính Bill `80mm` & Hạch Toán Doanh Thu, DOP Mart Design System — Quản lý Khuyến mãi, Gói Combo & Logic Tính Bill / Doanh Thu
 
 ### Community 130 - "server.ts"
-Cohesion: 0.13
-Nodes (12): devApiProxy, __dirname, repoRoot, localServer, __dirname, __filename, loadViteCreateServer(), startServer() (+4 more)
+Cohesion: 0.09
+Nodes (18): devApiProxy, __dirname, repoRoot, env, requireStorefront, result, root, storefront (+10 more)
 
 ### Community 131 - "tokens/SKILL.md"
 Cohesion: 0.22
@@ -831,8 +819,8 @@ Cohesion: 0.25
 Nodes (8): Accent rotation (no brand yet), Carbon — dark premium, Choosing, Graphite — minimal clean (default), Porcelain — soft modern, Premium palette families (artisan / luxury / wellness briefs), Signal — sharp geometric, Theme Presets
 
 ### Community 149 - "security.ts"
-Cohesion: 0.08
-Nodes (15): db, run(), AdminSecurityController, AuthController, invalid(), CustomerController, digest(), encode() (+7 more)
+Cohesion: 0.10
+Nodes (14): db, run(), AdminSecurityController, AuthController, invalid(), digest(), encode(), hashPassword() (+6 more)
 
 ### Community 150 - "_l"
 Cohesion: 0.31
@@ -873,10 +861,6 @@ Nodes (7): 4. Creative Tools (design, writing, video), Categories, "Collaboratio
 ### Community 159 - "Friction log"
 Cohesion: 0.29
 Nodes (6): Composition Spec, File Location and Git, How the Spec Gets Used, Per-Surface Template, The Spec Format, When to Update
-
-### Community 160 - "db-seed-test-accounts.ts"
-Cohesion: 0.43
-Nodes (4): db, main(), createTestAccountCredentials(), testAccounts
 
 ### Community 161 - "3. Finance / Regulated (compliance-first, audit trails)"
 Cohesion: 0.29
@@ -922,6 +906,10 @@ Nodes (3): emit, RowAction, TableColumn
 Cohesion: 0.33
 Nodes (5): API contract, Category image storage, Database migration, Product image storage, Runtime configuration
 
+### Community 173 - "v43-db-coverage.py"
+Cohesion: 0.15
+Nodes (3): request(), call(), call()
+
 ### Community 175 - "useScrollReveal"
 Cohesion: 0.60
 Nodes (5): useScrollReveal(), handleMotionPreferenceChange(), registerElement(), revealAll(), scan()
@@ -954,10 +942,6 @@ Nodes (3): Development, DOP Mart Storefront, Runtime data policy
 Cohesion: 0.50
 Nodes (3): Evidence and critical discrepancies, Execution sequence, V19 RC2 — Static mapping audit
 
-### Community 220 - "isGroupFinished"
-Cohesion: 0.40
-Nodes (4): finished, groupMenuVisible, GroupLifecycle, isGroupFinished()
-
 ### Community 222 - "run"
 Cohesion: 0.60
 Nodes (6): run(), back(), click(), go(), shot(), wait()
@@ -966,64 +950,40 @@ Nodes (6): run(), back(), click(), go(), shot(), wait()
 Cohesion: 0.50
 Nodes (4): contrast(), luminance(), styles, tokens
 
-### Community 225 - "commerce.controller.ts"
-Cohesion: 0.09
-Nodes (21): activeGroupCheckouts, CommerceAdminController, deliverReservedInventory(), managers, releaseReservedInventory(), sales, selection(), groupCanCheckout() (+13 more)
+### Community 225 - "commerce-domain.ts"
+Cohesion: 0.08
+Nodes (17): deliverReservedInventory(), releaseReservedInventory(), groupCanCheckout(), groupCanEditOwnItems(), groupOwnerCartCleanupPlan(), promotionQuotaAvailable(), RETAIL_MARKUP_PCT, retailPriceFromCost() (+9 more)
 
-### Community 227 - "admin.ts"
+### Community 227 - "Login.vue"
 Cohesion: 0.07
-Nodes (26): emit, emit, close(), emit, handleKeydown(), panel, props, close() (+18 more)
-
-### Community 228 - "Staff.vue"
-Cohesion: 0.11
-Nodes (19): props, action(), busy, closeCreateModal(), create(), createError, createModalOpen, creating (+11 more)
-
-### Community 229 - "QuickPurchaseDialog.vue"
-Cohesion: 0.11
-Nodes (18): change(), emit, props, backdrop(), busy, close(), components, dialog (+10 more)
-
-### Community 230 - "liveCommerce.ts"
-Cohesion: 0.18
-Nodes (14): CUSTOMER_ACCESS_TOKEN_KEY, Product, ProductSeed, assertAvailable(), commerceUrl(), createLiveCommerce(), add(), api() (+6 more)
-
-### Community 231 - "GroupOrderBanner.vue"
-Cohesion: 0.15
-Nodes (11): busy, duration, durationOptions, failedImages, handleJoinByCode(), inviteCode, inviteInputRef, normalizeInviteCode() (+3 more)
+Nodes (30): {toastState,showToast}, toastState, useToast(), alertMessage, alertShow, alertTitle, alertType, busy (+22 more)
 
 ### Community 232 - "EditProfileModalContent.vue"
-Cohesion: 0.18
-Nodes (10): dob, email, emit, name, phone, props, save(), emit (+2 more)
-
-### Community 233 - "catalog-short-names.test.mjs"
-Cohesion: 0.33
-Nodes (4): migrations, patch, rows, seed
-
-### Community 234 - "product-image-contract.test.mjs"
-Cohesion: 0.40
-Nodes (4): contractFiles, repoRoot, sourceFiles(), sourceRoots
+Cohesion: 0.29
+Nodes (7): dob, email, emit, name, phone, props, save()
 
 ### Community 235 - "stores/catalog.ts"
-Cohesion: 0.03
-Nodes (80): ArtworkProduct, components, isCombo, props, emit, filters, comboArtFailed, featuredCombo (+72 more)
+Cohesion: 0.04
+Nodes (78): activeSlide, CarouselSlide, comboProduct, current, newProduct, slideBg, slides, clearQuery() (+70 more)
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `RFC-4122`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2893 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **59 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2897 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **58 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `useAdmin` connect `Receipts.vue` to `DealsPage-BJkYrwFM.js`, `Products.vue`, `stores/catalog.ts`, `UI Review & Critique`, `combo-domain.ts`, `Dashboard.vue`, `Patterns Observed in Mature SaaS Interfaces`, `ui-craft/SKILL.md`, `Combos.vue`?**
-  _High betweenness centrality (0.037) - this node is a cross-community bridge._
+- **Why does `useAdmin` connect `Receipts.vue` to `DealsPage-BJkYrwFM.js`, `Products.vue`, `Orders.vue`, `stores/catalog.ts`, `UI Review & Critique`, `combo-domain.ts`, `Dashboard.vue`, `Patterns Observed in Mature SaaS Interfaces`, `Combos.vue`?**
+  _High betweenness centrality (0.036) - this node is a cross-community bridge._
 - **Are the 7 inferred relationships involving `startStorefront()` (e.g. with `captureDraft()` and `cart()`) actually correct?**
   _`startStorefront()` has 7 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-4122` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `index-aiVaTCEW.js` be split into smaller, more focused modules?**
   _Cohesion score 0.011602967546851377 - nodes in this community are weakly interconnected._
-- **Why does `RequireRoles()` connect `Patterns Observed in Mature SaaS Interfaces` to `commerce.controller.ts`, `StockReceiptsController`, `DopSelect.vue`, `OrdersPage.vue`, `security.ts`, `StaffController`, `CommerceController`, `ComboAdminController`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+- **Why does `RequireRoles()` connect `Patterns Observed in Mature SaaS Interfaces` to `commerce-domain.ts`, `combo-domain.ts`, `DopSelect.vue`, `CommerceAdminController`, `OrdersPage.vue`, `security.ts`, `StaffController`, `CommerceController`, `ComboAdminController`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Are the 30 inferred relationships involving `n()` (e.g. with `fe()` and `Ac()`) actually correct?**
   _`n()` has 30 INFERRED edges - model-reasoned connections that need verification._
 - **Should `CheckoutPage-m46QRk39.js` be split into smaller, more focused modules?**

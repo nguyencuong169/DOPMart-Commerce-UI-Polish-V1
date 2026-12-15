@@ -60,7 +60,7 @@ import {
   planWishlistSelection,
   type WishlistFilter,
 } from "../utils/wishlistSelection";
-import { dealsState } from "../stores/deals";
+import { dealsState, loadSavedVouchers, removeSavedVoucher } from "../stores/deals";
 import { checkoutDraft } from "../stores/checkoutDraft";
 const router = useRouter();
 const isSignedIn = computed(() => customer.connected.value);
@@ -155,8 +155,11 @@ async function addSelected() {
     bulkBusy.value = false;
   }
 }
-function removeVoucher(code: string) {
-  dealsState.saved = dealsState.saved.filter((c) => c !== code);
+async function removeVoucher(code: string) {
+  if (!(await removeSavedVoucher(code))) {
+    actions.showToast("Chưa bỏ lưu được mã. Vui lòng thử lại.", "error");
+    return;
+  }
   if (checkoutDraft.voucher === code) checkoutDraft.voucher = null;
   actions.showToast("Đã bỏ lưu mã " + code);
 }
@@ -864,8 +867,16 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
                 >Khám phá ưu đãi <ArrowRight :size="16"
               /></RouterLink>
             </div>
+            <p v-if="dealsState.walletLoading" role="status">Đang tải ưu đãi đã lưu…</p>
             <EmptyState
-              v-if="!dealsState.saved.length"
+              v-else-if="dealsState.walletError"
+              variant="error"
+              :message="dealsState.walletError"
+              action-label="Thử lại"
+              @action="loadSavedVouchers"
+            />
+            <EmptyState
+              v-else-if="!dealsState.saved.length"
               class="purchase-empty"
               icon="voucher"
               heading-level="h3"
@@ -901,6 +912,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
                   ><button
                     class="purchase-text-link"
                     :aria-label="'Bỏ lưu ' + code"
+                    :disabled="dealsState.walletBusy"
                     @click="removeVoucher(code)"
                   >
                     Bỏ lưu

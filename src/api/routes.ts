@@ -27,6 +27,7 @@ import {
   products,
   productUnits,
   promotions,
+  savedVouchers,
   staff,
   staffSessions,
   stockReceipts,
@@ -491,7 +492,7 @@ router.post('/customer/register', async (req, res) => {
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
   const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() || null : null;
 
-  if (!email || !email.includes('@') || email.length > 200 || password.length < 6 || !name || name.length > 200) {
+  if (!email || !email.includes('@') || email.length > 200 || password.length < 12 || password.length > 128 || !name || name.length > 200) {
     res.status(400).json({ error: 'Invalid registration details' });
     return;
   }
@@ -795,6 +796,45 @@ router.put('/commerce/cart/:id', requireAuth, async (req: AuthRequest, res) => {
     res.json({ productId, unitId, quantity });
   } catch (error) {
     handleDbError(res, 'PUT /commerce/cart/:id', error);
+  }
+});
+
+router.get('/commerce/saved-vouchers', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    res.json(await db.select({ promotionCode: savedVouchers.promotionCode }).from(savedVouchers)
+      .where(eq(savedVouchers.customerId, req.customer!.id))
+      .orderBy(desc(savedVouchers.savedAt), asc(savedVouchers.promotionCode)).limit(30));
+  } catch (error) {
+    handleDbError(res, 'GET /commerce/saved-vouchers', error);
+  }
+});
+
+router.put('/commerce/saved-vouchers/:code', requireAuth, async (req: AuthRequest, res) => {
+  const promotionCode = req.params.code.trim().toUpperCase();
+  if (!promotionCode || promotionCode.length > 50) { res.status(400).json({ error: 'Invalid voucher' }); return; }
+  try {
+    const now = new Date();
+    const [active] = await db.select({ code: promotions.code }).from(promotions).where(and(
+      eq(promotions.code, promotionCode), eq(promotions.active, true),
+      or(isNull(promotions.startsAt), lte(promotions.startsAt, now)),
+      or(isNull(promotions.endsAt), gt(promotions.endsAt, now)),
+    )).limit(1);
+    if (!active) { res.status(404).json({ error: 'Voucher unavailable' }); return; }
+    await db.insert(savedVouchers).values({ customerId: req.customer!.id, promotionCode }).onConflictDoNothing();
+    res.json({ ok: true });
+  } catch (error) {
+    handleDbError(res, 'PUT /commerce/saved-vouchers', error);
+  }
+});
+
+router.delete('/commerce/saved-vouchers/:code', requireAuth, async (req: AuthRequest, res) => {
+  const promotionCode = req.params.code.trim().toUpperCase();
+  if (!promotionCode || promotionCode.length > 50) { res.status(400).json({ error: 'Invalid voucher' }); return; }
+  try {
+    await db.delete(savedVouchers).where(and(eq(savedVouchers.customerId, req.customer!.id), eq(savedVouchers.promotionCode, promotionCode)));
+    res.json({ ok: true });
+  } catch (error) {
+    handleDbError(res, 'DELETE /commerce/saved-vouchers', error);
   }
 });
 

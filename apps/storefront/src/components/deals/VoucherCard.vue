@@ -1,4 +1,4 @@
-<script setup lang="ts">export interface VoucherItem{code:string;title:string;desc:string;amount:number;tone?:string;icon?:string;iconBg?:string;}defineProps<{v:VoucherItem;isSaved:boolean}>();const emit=defineEmits<{save:[code:string,amount:number]}>();</script><template>
+<script setup lang="ts">export interface VoucherItem{code:string;title:string;desc:string;amount:number;tone?:string;icon?:string;iconBg?:string;}defineProps<{v:VoucherItem;isSaved:boolean;busy?:boolean}>();const emit=defineEmits<{save:[code:string,amount:number]}>();</script><template>
                   <div class="voucher-ticket" :class="v.tone">
                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
                       <span class="voucher-icon-box" :style="{background:v.iconBg}" style=" font-size: 18px; font-weight: 800; color: var(--primary);">
@@ -29,7 +29,7 @@
                         <div style="font-size: 11px; color: var(--text-muted); line-height: 1.3;">{{ v.desc }}</div>
                       </div>
                     </div>
-                    <button class="btn-save-code" :class="{saved:isSaved}" :disabled="isSaved" @click="emit('save',v.code,v.amount)">
+                    <button class="btn-save-code" :class="{saved:isSaved}" :disabled="isSaved || busy" :aria-label="(isSaved ? 'Đã lưu ' : 'Lưu mã ') + v.code" @click="emit('save',v.code,v.amount)">
                       {{ isSaved ? '✓ Đã lưu' : 'Lưu mã' }}
                     </button>
                   </div>

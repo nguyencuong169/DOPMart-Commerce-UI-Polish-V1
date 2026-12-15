@@ -41,3 +41,15 @@ psql -X -v ON_ERROR_STOP=1 -f apps/api/prisma/updates/20261215_short_catalog_nam
 ```
 
 The patch changes up to 29 active products from the tracked catalog. It matches each exact SKU and its known previous name, returns the affected SKUs and old/new names, and is safe to re-run. A customized or archived product is not overwritten. Identical short names on differently sized SKUs are intentional; the SKU and separate unit fields still distinguish them. Prices, inventory, images, packages, combos, and order snapshots are not changed by this patch. Use the canonical seed for fresh setup only; do not use `db:setup` or re-seed inventory just to rename products.
+
+### Cập nhật ví voucher trên database đang dùng
+
+Sau khi pull bản có ví voucher, dừng API và kiểm tra `DATABASE_URL` trỏ đúng database. Chạy một lệnh:
+
+```powershell
+npm run db:update:voucher-wallet
+```
+
+Lệnh chỉ thêm bảng `SavedVoucher`, khóa ngoại và chỉ mục, rồi tạo lại Prisma Client. Có thể chạy lại; không xóa bảng, đơn hàng, lịch sử hay dữ liệu sản phẩm. Sau đó khởi động lại API và V43. Không dùng `db:setup` cho lần cập nhật này.
+
+Danh sách mã đã lưu mới theo tài khoản, đồng bộ khi đăng nhập trên trình duyệt khác. Mã cũ chỉ lưu trên trình duyệt không tự gán cho bất kỳ tài khoản nào, tránh gộp dữ liệu khi nhiều người dùng chung máy. Lưu mã không giữ chỗ hoặc làm thay đổi hạn mức; API vẫn kiểm tra giá trị, ngưỡng và lượt dùng tại checkout.

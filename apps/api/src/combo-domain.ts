@@ -2,6 +2,9 @@
 export const COMBO_PREFIX='combo:';
 export const comboProductId=(id:string)=>COMBO_PREFIX+id;
 export const managedComboId=(id:string)=>id.startsWith(COMBO_PREFIX)?id.slice(COMBO_PREFIX.length):null;
+/** A regular line may append a sale-unit suffix; a managed combo ID already contains a colon. */
+export const cartProductIdFromSelectionKey=(key:string)=>managedComboId(key)!==null?key:key.split(':',1)[0];
+
 
 type Component={productId:string;qty:number;discountPct?:number|null;product:{id:string;name:string;price:number;active:boolean;category:string;inventory?:{quantity:number;reservedQuantity?:number}|null}};
 export type ComboOffer={id:string;name:string;desc:string|null;comboPrice:number;isActive:boolean;status:string;startDate:Date|null;endDate:Date|null;quantityLimit:number;quantitySold:number;dailyHours?:string|null;items:Component[]};

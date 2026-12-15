@@ -186,6 +186,21 @@ export const promotions = pgTable('Promotion', {
   endsAt: timestamp('endsAt', { precision: 3 }),
 });
 
+export const savedVouchers = pgTable(
+  'SavedVoucher',
+  {
+    customerId: text('customerId').notNull()
+      .references(() => customers.id, { onUpdate: 'cascade', onDelete: 'cascade' }),
+    promotionCode: text('promotionCode').notNull()
+      .references(() => promotions.code, { onUpdate: 'cascade', onDelete: 'cascade' }),
+    savedAt: timestamp('savedAt', { precision: 3 }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.customerId, table.promotionCode] }),
+    index('SavedVoucher_promotionCode_idx').on(table.promotionCode),
+  ],
+);
+
 export const combos = pgTable(
   'Combo',
   {

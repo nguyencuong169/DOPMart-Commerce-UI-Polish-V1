@@ -70,6 +70,7 @@ model Customer {
   orders Order[]
   addresses CustomerAddress[]
   wishlist WishlistItem[]
+  savedVouchers SavedVoucher[]
   ownedGroupOrders GroupOrder[] @relation("GroupOrderOwner")
   groupMemberships GroupOrderMember[]
 }
@@ -144,6 +145,17 @@ model Promotion {
   active Boolean @default(false)
   startsAt DateTime?
   endsAt DateTime?
+  savedBy SavedVoucher[]
+}
+
+model SavedVoucher {
+  customerId String
+  promotionCode String
+  savedAt DateTime @default(now())
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  promotion Promotion @relation(fields: [promotionCode], references: [code], onDelete: Cascade)
+  @@id([customerId, promotionCode])
+  @@index([promotionCode])
 }
 
 model Combo {

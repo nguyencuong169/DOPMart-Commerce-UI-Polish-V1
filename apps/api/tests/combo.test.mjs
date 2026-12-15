@@ -38,3 +38,8 @@ test('published combo price remains authoritative after component price changes'
  const lines=comboOrderLines(c,2,now);
  assert.equal(lines.reduce((sum,l)=>sum+l.quantity*l.unitPrice,0),c.comboPrice*2);
 });
+
+test('cart selection preserves the full managed combo ID alongside sale-unit keys', async()=>{
+ const { cartProductIdFromSelectionKey } = await import('../src/combo-domain.ts');
+ assert.deepEqual(['combo:team-2','sku-123:loctet','sku-456'].map(cartProductIdFromSelectionKey),['combo:team-2','sku-123','sku-456']);
+});

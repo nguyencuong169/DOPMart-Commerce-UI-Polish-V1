@@ -20,6 +20,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
+import { Prisma } from "@prisma/client";
 import { StaffGuard, RequireRoles } from "./auth";
 import { digest, randomToken, hashPassword, verifyPassword } from "./security";
 import {
@@ -39,9 +40,9 @@ import {
   comboIsVisible,
   comboAvailable,
   managedComboId,
+  cartProductIdFromSelectionKey,
 } from "./combo-domain";
 import { ensureComboReference, findCombo } from "./combo-offers";
-import type { Prisma } from "@prisma/client";
 function selection(b: any) {
   if (b?.productIds === undefined) return {};
   if (
@@ -53,7 +54,7 @@ function selection(b: any) {
     )
   )
     throw new BadRequestException("Invalid product selection");
-  const extracted = (b.productIds as string[]).map((x) => x.split(":")[0]);
+  const extracted = (b.productIds as string[]).map(cartProductIdFromSelectionKey);
   return { productId: { in: [...new Set<string>(extracted)] } };
 }
 const activeGroupCheckouts = new Set<string>();
@@ -137,10 +138,18 @@ export class CustomerController {
       password = str(b?.password, 128);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12)
       throw new BadRequestException("Invalid email or password");
-    const c = await this.db.customer.create({
-      data: { email, name: str(b.name), passwordHash: hashPassword(password) },
-    });
-    return { id: c.id };
+    const name = str(b?.name, 200);
+    try {
+      const c = await this.db.customer.create({
+        data: { email, name, passwordHash: hashPassword(password) },
+      });
+      return { id: c.id };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictException("Customer already exists");
+      }
+      throw error;
+    }
   }
   @Post("login") async login(@Body() b: any) {
     const c = await this.db.customer.findUnique({
@@ -287,6 +296,43 @@ export class CommerceController {
     await this.db.wishlistItem.deleteMany({
       where: { customerId: await this.customer(h), productId },
     });
+    return { ok: true };
+  }
+  @Get("saved-vouchers") async savedVouchers(@Headers("authorization") h: string) {
+    return this.db.savedVoucher.findMany({
+      where: { customerId: await this.customer(h) },
+      select: { promotionCode: true },
+      orderBy: [{ savedAt: "desc" }, { promotionCode: "asc" }],
+      take: 30,
+    });
+  }
+  @Put("saved-vouchers/:code") async saveVoucher(
+    @Headers("authorization") h: string,
+    @Param("code") raw: string,
+  ) {
+    const customerId = await this.customer(h);
+    const promotionCode = raw.trim().toUpperCase();
+    if (!promotionCode || promotionCode.length > 50) throw new BadRequestException("Invalid voucher");
+    const now = new Date();
+    const promotion = await this.db.promotion.findFirst({
+      where: { code: promotionCode, active: true, AND: [
+        { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+        { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+      ] },
+      select: { code: true },
+    });
+    if (!promotion) throw new NotFoundException("Voucher unavailable");
+    await this.db.savedVoucher.createMany({ data: { customerId, promotionCode }, skipDuplicates: true });
+    return { ok: true };
+  }
+  @Delete("saved-vouchers/:code") async removeSavedVoucher(
+    @Headers("authorization") h: string,
+    @Param("code") raw: string,
+  ) {
+    const customerId = await this.customer(h);
+    const promotionCode = raw.trim().toUpperCase();
+    if (!promotionCode || promotionCode.length > 50) throw new BadRequestException("Invalid voucher");
+    await this.db.savedVoucher.deleteMany({ where: { customerId, promotionCode } });
     return { ok: true };
   }
   @Post("quote") async preview(

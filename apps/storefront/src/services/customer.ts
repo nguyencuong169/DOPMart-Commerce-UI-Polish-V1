@@ -13,13 +13,15 @@ let restorePromise: Promise<boolean> | null = null;
 
 function clearCustomerSessionState() {
   auth.signedIn = false;
+  auth.addresses.splice(0);
   Object.assign(auth.profile, { name: '', email: '', phone: '', dob: '' });
 }
 
 export function restoreSession(): Promise<boolean> {
   if (restorePromise) return restorePromise;
+  const restoringToken = token;
   restorePromise = (async () => {
-    if (!token) {
+    if (!restoringToken) {
       connected.value = false;
       clearCustomerSessionState();
       sessionReady.value = true;
@@ -36,6 +38,7 @@ export function restoreSession(): Promise<boolean> {
       connected.value = true;
       return true;
     } catch {
+      if (restoringToken !== token) return connected.value;
       token = '';
       if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
       connected.value = false;
@@ -95,16 +98,19 @@ export type ServerOrder = {
 };
 
 export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const sentToken = token;
+  const authenticatedPath = path.startsWith('/commerce/');
   const r = await fetch(base + path, {
     method,
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      ...(sentToken ? { Authorization: 'Bearer ' + sentToken } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (authenticatedPath && token !== sentToken) throw Error('Session changed');
   if (!r.ok) {
-    if (r.status === 401) {
+    if (r.status === 401 && authenticatedPath && sentToken) {
       token = '';
       if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
       connected.value = false;
@@ -113,12 +119,18 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
     }
     throw Error('API ' + r.status);
   }
-  return r.json() as Promise<T>;
+  const result = await r.json() as T;
+  if (authenticatedPath && token !== sentToken) throw Error('Session changed');
+  return result;
 }
 
 export async function login(email: string, password: string, name?: string) {
   if (name) await request('/customer/register', 'POST', { email, password, name });
   const result = await request<{ token: string }>('/customer/login', 'POST', { email, password });
+  if (connected.value) {
+    connected.value = false;
+    clearCustomerSessionState();
+  }
   token = result.token;
   if (typeof localStorage !== 'undefined') localStorage.setItem(TOKEN_KEY, result.token);
   connected.value = true;

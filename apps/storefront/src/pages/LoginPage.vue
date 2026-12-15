@@ -44,10 +44,12 @@ async function submit() {
   failure.value = "";
   if (
     !contact.value.trim() ||
-    password.value.length < 6 ||
+    password.value.length < (isReg.value ? 12 : 6) ||
     (isReg.value && !name.value.trim())
   ) {
-    failure.value = "Vui lòng nhập thông tin và mật khẩu tối thiểu 6 ký tự.";
+    failure.value = isReg.value
+      ? "Nhập đầy đủ thông tin và mật khẩu tối thiểu 12 ký tự."
+      : "Vui lòng nhập thông tin đăng nhập.";
     return;
   }
   if (customer.busy.value) return;
@@ -87,8 +89,9 @@ async function submit() {
     }
     finishLogin();
   } catch {
-    failure.value =
-      "Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.";
+    failure.value = isReg.value
+      ? "Không thể tạo tài khoản. Kiểm tra email hoặc thử đăng nhập nếu đã có tài khoản."
+      : "Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.";
   } finally {
     customer.busy.value = false;
   }
@@ -171,7 +174,9 @@ function changeMode() {
                 :type="visible ? 'text' : 'password'"
                 :autocomplete="isReg ? 'new-password' : 'current-password'"
                 required
-                minlength="6"
+                :minlength="isReg ? 12 : 6"
+                maxlength="128"
+                :aria-describedby="isReg ? 'register-password-requirement' : undefined"
               /><button
                 type="button"
                 class="login-eye-btn"
@@ -182,6 +187,7 @@ function changeMode() {
                 <EyeOff v-if="visible" /><Eye v-else />
               </button>
             </div>
+            <small v-if="isReg" id="register-password-requirement" class="purchase-note">Tối thiểu 12 ký tự.</small>
             <p v-if="failure" class="commerce-auth-error" role="alert">
               {{ failure }}
             </p>

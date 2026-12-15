@@ -8,6 +8,7 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "db:setup": "npm run db:generate && tsx prisma/db-setup.ts",
+    "db:update:voucher-wallet": "prisma db execute --schema prisma/schema.prisma --file prisma/updates/20261215_saved_voucher_wallet.sql && npm run db:generate",
     "db:seed:products": "tsx prisma/db-seed-products.ts",
     "db:seed:promotions": "tsx prisma/db-seed-promotions.ts",
     "db:seed": "npm run db:seed:products && npm run db:seed:promotions",

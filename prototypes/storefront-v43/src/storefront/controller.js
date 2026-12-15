@@ -951,9 +951,9 @@ function showMenu(){
  const sections=[
   shopSections.slice(1).map(([title],i)=>['shop-section',title,i+1]),
   [['shelf','Sản phẩm',0],['orders','Đơn của tôi'],['favorites','Yêu thích'],['updates','Thông báo'],['group','Đặt hàng nhóm'],['ads','Rao vặt văn phòng'],['stores','Gian hàng liên kết']],
-  [['info','Giới thiệu & Hỏi đáp'],['login','Đăng nhập'],['register','Đăng ký']]
+  [['info','Giới thiệu & Hỏi đáp'],...(live?[['account','Tài khoản'],['addresses','Sổ địa chỉ']]:[]),['login','Đăng nhập'],['register','Đăng ký']]
  ]
- const icons={favorites:'heart',updates:'bell',orders:'orders',shelf:'grid',group:'people',ads:'board',stores:'store',info:'info',login:'person',register:'edit'}
+ const icons={favorites:'heart',updates:'bell',orders:'orders',shelf:'grid',group:'people',ads:'board',stores:'store',info:'info',account:'person',addresses:'edit-name',login:'person',register:'edit'}
  const links=sections.map(items=>h('div',items.map(([a,title,i])=>h('button',{
   type:'button','data-act':a,'data-id':i,title,'aria-label':title,
   'aria-current':a===route.view&&route.i!==newFilter||a==='shop-section'&&(route.view==='shop'&&route.i===i||route.view==='shelf'&&route.i===newFilter&&i===1)?'page':undefined,
@@ -2329,6 +2329,8 @@ document.addEventListener('click',e=>{
   case 'reload-live-catalog':location.reload();break
   case 'info':go('about');break
   case 'login':case 'register':go(action);break
+  case 'account':if(live)openLive('/account');break
+  case 'addresses':if(live)openLive('/account?tab=addresses');break
   case 'share':share();break
   case 'copy-share':copyText($('.summary-copy',drawer).value);break
   case 'open-demo':if(['rao-vat','gian-hang','tinh-huong'].includes(target.dataset.demo))location.assign('/?demo=1#'+target.dataset.demo);break

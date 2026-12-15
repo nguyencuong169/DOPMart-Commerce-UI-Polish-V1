@@ -12,7 +12,7 @@ const rows=[
   active:true,imagePath:'uploads/products/guava.webp',inventory:{quantity:20,availableQuantity:8}},
  {id:'sku-snack',category:'snacks',name:'Bánh gạo',price:6000,active:true,inventory:{quantity:4},
   units:[{isDefault:true,name:'Lốc 2 gói',price:11000,multiplier:2}]},
- {id:'combo:tea',category:'combo',name:'Bữa xế',price:22000,inventory:{quantity:2},
+ {id:'combo:tea',category:'combo',name:'Bữa xế',desc:'Lấy lại năng lượng',price:22000,inventory:{quantity:2},
   comboItems:[{productId:'sku-drink',qty:2},{productId:'sku-snack',qty:1}]},
  {id:'combo:bad',category:'combo',name:'Combo thiếu món',price:9000,
   comboItems:[{productId:'sku-drink',qty:1},{productId:'missing',qty:1}]},
@@ -37,6 +37,7 @@ test('catalog uses API photos, price, availability, default units and real combo
  assert.equal(liveCategories[0].label,'Nước giải khát')
  assert.deepEqual(localStorefront.products(0,liveCategories[0].value,{}),[tea])
  assert.equal(itemCount(bundle),3)
+ assert.deepEqual(findCatalog('lay lai nang luong',0,null).sets,[bundle.key])
  const prices=comboPricing(bundle)
  assert.equal(prices.retail,26000)
  assert.equal(prices.lines.reduce((n,line)=>n+line.price,0),22000)

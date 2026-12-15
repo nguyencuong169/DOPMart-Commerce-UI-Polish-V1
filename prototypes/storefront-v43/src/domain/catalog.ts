@@ -276,7 +276,7 @@ export function findCatalog(query: string, category: number, store: number | nul
      inventory:{availableQuantity:p.available??0},isFeatured:featured.has(id)}
    }),query,tags).map(hit=>hit.product.id)
   const sets=!category||category===categories.length?rankProducts(browseCombos().map(c=>({
-   key:c.key,name:c.name,brand:c.brand??'',unit:[c.unit,...c.parts.map(id=>catalog[id].name)].join(' '),
+   key:c.key,name:c.name,brand:c.brand??'',keywords:c.desc,unit:[c.unit,...c.parts.map(id=>catalog[id].name)].join(' '),
    category:'combo',isFeatured:!!c.isFeatured,inventory:{availableQuantity:c.available??0},
   })),query).map(hit=>hit.product.key):[]
   return {products,sets}

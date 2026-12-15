@@ -91,4 +91,4 @@ export async function addGroupProduct(id:string,qty:number){
  await refreshGroup(group.inviteCode);return true;
  }catch{await refreshGroup();return false;}finally{groupBusy.value=false;}
 }
-watch(customer.connected,(connected)=>{if(connected){void restoreGroup();void refreshGroupHistory();}else{groupHistory.value=[];generation++;stopStream();pendingCode='';activeGroup.value=null;groupFresh.value=false;shoppingMode.value='personal';save();}});
+watch(customer.connected,(connected)=>{if(connected){void restoreGroup();void refreshGroupHistory();}else{groupHistory.value=[];generation++;stopStream();pendingCode='';activeGroup.value=null;groupFresh.value=false;shoppingMode.value='personal';save();}},{flush:'sync'});

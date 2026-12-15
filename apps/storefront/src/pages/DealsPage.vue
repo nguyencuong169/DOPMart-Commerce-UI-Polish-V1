@@ -18,13 +18,14 @@ import { contentArtwork } from "../utils/productArtwork";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
 import { computed, ref, onMounted } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import { ChevronRight } from "@lucide/vue";
 
 import { initialLoading, hasCatalogSnapshot } from "../stores/catalog";
 import { discountPercent } from "../utils/discountPercent";
 import * as customer from "../services/customer";
 
+const router = useRouter();
 const vouchers = ref<any[]>([]);
 const voucherError = ref(false);
 const vouchersLoading = ref(true);
@@ -62,8 +63,15 @@ async function loadVouchers() {
 }
 onMounted(loadVouchers);
 
-function saveVoucher(code: string) {
-  storeVoucher(code);
+async function saveVoucher(code: string) {
+  if (!customer.connected.value) {
+    void router.push({ name: "login", query: { redirect: "/deals#deals-vouchers" } });
+    return;
+  }
+  if (!(await storeVoucher(code))) {
+    actions.showToast("Chưa lưu được mã. Kiểm tra hiệu lực và thử lại.", "error");
+    return;
+  }
   actions.showToast(
     "Đã lưu mã " + code + ". Chọn mã đã lưu tại trang thanh toán.",
     "success",
@@ -184,6 +192,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
               :key="v.code"
               :v="v"
               :is-saved="dealsState.saved.includes(v.code)"
+              :busy="dealsState.walletBusy"
               @save="saveVoucher"
             />
           </div>
