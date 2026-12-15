@@ -14,6 +14,5 @@ const fields = computed(() => checkoutFields(props.team))
       <span v-for="place in places" :key="place"><button type="button" @click="values.office=place">{{place}}</button><button type="button" :aria-label="'Xóa '+place" @click="$emit('forget',place)">×</button></span>
     </div>
     <label class="remember-place"><input type="checkbox" name="remember" :checked="draft.remember==='on'">Ghi nhớ điểm nhận trên máy này</label>
-    <div class="summary-line"><span>Thanh toán</span><b>Khi nhận hàng</b></div>
   </ValidatedForm>
 </template>

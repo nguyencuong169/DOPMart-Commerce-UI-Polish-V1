@@ -18,6 +18,7 @@ def check(b,w,h,mode):
   p.fill('#checkout [name=name]','Nguyệt')
   p.fill('#checkout [name=office]','Quầy lễ tân, tầng 5')
   click('[form=checkout]')
+  act('confirm-order')
   wait(680)
   assert 'Đã tạo đơn thử' in p.locator('#drawer').inner_text()
   shot('receipt-'+mode)
@@ -78,7 +79,7 @@ def check(b,w,h,mode):
   for a in ['image','short','out','price','expired','closed','fail-order','unknown']:
    go('tinh-huong');click('[data-case='+a+']')
    if a in ['fail-order','unknown']:
-    click('[form=checkout]');wait(650)
+    click('[form=checkout]');act('confirm-order');wait(650)
     assert ('Chưa tạo được đơn' if a=='fail-order' else 'Kiểm tra đơn') in p.locator('#drawer').inner_text()
    shot('case-'+a)
   go('san-pham')

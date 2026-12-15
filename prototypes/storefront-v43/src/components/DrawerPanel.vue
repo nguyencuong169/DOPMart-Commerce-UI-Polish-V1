@@ -4,8 +4,9 @@ import { DialogContent, DialogDescription, DialogOverlay, DialogRoot, DialogTitl
 import AppIcon from './AppIcon.vue'
 import IconButton from './common/IconButton.vue'
 
-const props = defineProps<{ initial:boolean; page?:string; title: string; back: string; sample: boolean; left: boolean; busy: boolean; notice: boolean; search: boolean;
+const props = defineProps<{ initial:boolean; page?:string; purchaseStep?:number; title: string; back: string; sample: boolean; left: boolean; busy: boolean; notice: boolean; search: boolean;
   copy: { status: string; fallback: string }; version: number }>()
+const purchaseSteps = ['Giỏ hàng', 'Nhận hàng', 'Thanh toán']
 const input = useTemplateRef<HTMLTextAreaElement>('copy-input')
 watch(() => props.copy.fallback, async fallback => {
  if (!fallback) return
@@ -31,6 +32,13 @@ const emit = defineEmits<{ close: [] }>()
         <DialogDescription class="sr">{{ title }} · DOP Mart</DialogDescription>
         <IconButton action="close" icon="close" label="Đóng" :disabled="busy" />
       </div>
+      <ol v-if="purchaseStep" class="purchase-steps" aria-label="Các bước đặt hàng">
+        <li v-for="(step, i) in purchaseSteps" :key="step"
+          :aria-current="purchaseStep === i+1 ? 'step' : undefined" :class="{ 'step-done': i+1 < purchaseStep }">
+          <span class="step-number" aria-hidden="true"><AppIcon v-if="i+1 < purchaseStep" name="tick" /><template v-else>{{ i+1 }}</template></span>
+          <span><span class="sr">Bước {{ i+1 }}: </span>{{ step }}<span v-if="i+1 < purchaseStep" class="sr">, đã xong</span></span>
+        </li>
+      </ol>
       <div class="dialog-content">
         <div v-if="sample" class="case-bar">
           <button data-act="cases"><AppIcon name="flask" />Dữ liệu thử</button>

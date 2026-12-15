@@ -1,4 +1,4 @@
-export type Layer = 'dialog' | 'cart' | 'checkout' | 'orders' | 'order' | 'ads' | 'stores'
+export type Layer = 'dialog' | 'cart' | 'checkout' | 'payment' | 'orders' | 'order' | 'ads' | 'stores'
 type Entry = { layer: Layer; parent?: Layer; depth: number; url: string; base: string }
 export function createPanelHistory(){
  let active: Entry | null = null
@@ -10,6 +10,7 @@ export function createPanelHistory(){
   const url=hash ? new URL('#'+hash,base).href : base
   if(active?.layer===layer && active.url === url)return
   const push=!active || (active.layer==='cart' && layer==='checkout') ||
+   (active.layer==='checkout' && layer==='payment') ||
    (active.layer==='orders'&&layer==='order') || (active.layer==='stores'&&layer==='dialog')
   const depth=(active?.depth||0)+Number(push)
   const parent=push?active?.layer:active?.parent
