@@ -27,9 +27,9 @@ const saleArtFailed = ref(false);
       <div v-else class="commerce-promo-grid">
         <article class="commerce-promo combo-promo">
           <div class="commerce-promo-copy">
-            <p class="commerce-promo-kicker">GIỜ NGHỈ CÙNG DOP</p>
+            <p class="commerce-promo-kicker"></p>
             <h3>Combo chia sẻ.</h3>
-            <p>Gộp món yêu thích cho giờ nghỉ cả nhóm.</p>
+            <p></p>
             <button type="button" @click="actions.openCollection('Combo Tiết Kiệm','combo')">Khám phá combo <ArrowRight :size="17" aria-hidden="true"/></button>
           </div>
           <div class="commerce-promo-art" :class="{ 'commerce-promo-art--photo': !featuredCombo && !!comboCategoryImage && !comboArtFailed }">
@@ -39,9 +39,9 @@ const saleArtFailed = ref(false);
         </article>
         <article class="commerce-promo sale-promo">
           <div class="commerce-promo-copy">
-            <p class="commerce-promo-kicker">MUA SẮM TIẾT KIỆM</p>
+            <p class="commerce-promo-kicker"></p>
             <h3>Ưu đãi mỗi ngày.</h3>
-            <p>Săn ngay các món đang giảm giá tại DOP Mart.</p>
+            <p></p>
             <button type="button" @click="actions.openCollection('Ưu đãi','sale')">Xem ưu đãi <ArrowRight :size="17" aria-hidden="true"/></button>
           </div>
           <div v-if="saleCategoryImage && !saleArtFailed" class="commerce-promo-art commerce-promo-art--photo" aria-hidden="true">

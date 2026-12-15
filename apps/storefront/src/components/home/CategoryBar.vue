@@ -14,14 +14,13 @@ function openCategory(id: string) {
 }
 </script>
 <template>
-  <section id="categories-bar" class="section-block commerce-categories" aria-labelledby="category-heading" :aria-busy="showSkeleton">
+  <section v-if="list.length || showSkeleton" id="categories-bar" class="section-block commerce-categories" aria-labelledby="category-heading" :aria-busy="showSkeleton">
     <div class="container">
       <SectionHeader
-        kicker="KHÁM PHÁ CỬA HÀNG"
-        title="Hôm nay bạn muốn ăn gì?"
-        description="Chọn nhanh theo nhóm sản phẩm tiện lợi cho giờ nghỉ văn phòng."
+        compact
+        title="Danh mục"
         heading-id="category-heading"
-        action-label="Xem tất cả →"
+        action-label="Xem tất cả"
         @action="actions.openCatalogCategory('all')"
       />
       <HorizontalCarousel

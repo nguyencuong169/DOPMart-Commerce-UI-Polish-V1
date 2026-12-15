@@ -187,6 +187,7 @@ onBeforeUnmount(() => {
     <div class="commerce-card-copy">
       <RouterLink
         class="product-title"
+         :aria-label="product.name"
         :to="{ name: 'pdp', query: { id: product.id } }"
         :title="product.name"
         :aria-disabled="loading || undefined"
@@ -255,7 +256,7 @@ onBeforeUnmount(() => {
     <!-- Anchored Unit Picker Popover (Card-anchored on Desktop, Bottom Sheet on Mobile) -->
     <div
       v-if="showUnitPicker"
-      class="card-unit-popover"
+      class="card-unit-popover" tabindex="-1"
       role="dialog"
       :aria-label="'Chọn quy cách cho ' + product.name"
       @click.stop
