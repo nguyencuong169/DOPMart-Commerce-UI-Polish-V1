@@ -18,6 +18,7 @@ import { drawerOpen } from "../stores/mobileUi";
 import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewport";
 const route=useRoute();
 const isHome=computed(()=>route.name==='storefront');
+const groupTask=computed(()=>route.name==='group-order'||route.name==='group-orders');
 const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);
@@ -181,18 +182,18 @@ watch(()=>route.name,()=>{updateScroll();scheduleBottomControls();},{flush:'post
 watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 </script>
 <template>
-<div ref="layout" class="storefront-layout" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
+<div ref="layout" class="storefront-layout" :data-group-task="groupTask || undefined" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
 <div v-if="isHome" class="campaign-surface" aria-hidden="true" :style="surface ? {height: surface.height + 'px'} : undefined">
   <div v-if="surface" class="campaign-surface-glow" :style="surface.glow"></div>
 </div>
 <a v-if="isHome" class="skip-link" href="#storefront-view">Bỏ qua nội dung chính</a>
-<TopStrip :inert="drawerOpen" />
-<SiteHeader :inert="drawerOpen" />
+<TopStrip v-if="!groupTask" :inert="drawerOpen" />
+<SiteHeader v-if="!groupTask" :inert="drawerOpen" />
 <DrawerBackdrop />
 <MobileDrawer />
 <div ref="content" class="storefront-content" :inert="drawerOpen"><RouterView /></div>
-<SiteFooter :inert="drawerOpen" />
-<MobileBnav :inert="drawerOpen" />
+<SiteFooter v-if="!groupTask" :inert="drawerOpen" />
+<MobileBnav v-if="!groupTask" :inert="drawerOpen" />
 <DetailModal :inert="drawerOpen" />
 <CartModal :inert="drawerOpen" />
 <WishlistModal :inert="drawerOpen" />

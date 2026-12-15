@@ -21,6 +21,8 @@ api = os.getenv("GROUP_QA_API", "http://127.0.0.1:3000/api").rstrip("/")
 assert all(urlparse(url).hostname in ("localhost", "127.0.0.1", "::1") for url in (front, api)), "Disposable loopback targets only"
 shots = Path(os.getenv("GROUP_QA_SHOTS", "/tmp/dop-group-shots"))
 shots.mkdir(parents=True, exist_ok=True)
+width = int(os.getenv("GROUP_QA_WIDTH", "390"))
+height = int(os.getenv("GROUP_QA_HEIGHT", "844"))
 run = uuid.uuid4().hex[:8]
 password = uuid.uuid4().hex
 group_name = "Bữa xế thử nghiệm"
@@ -45,6 +47,9 @@ def request(path, token=None, method="GET", data=None, error=None):
 
 
 def capture(locator, filename):
+    locator=locator.page.locator("main.group-studio")
+    expect(locator).to_be_visible()
+    assert locator.page.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
     locator.page.evaluate("document.fonts.ready")
     locator.evaluate("el => el.scrollIntoView({block:'start', inline:'nearest', behavior:'instant'})")
     locator.screenshot(path=str(shots / (filename + ".png")), animations="disabled")
@@ -98,7 +103,7 @@ room_url = front + "/group-order/" + group["inviteCode"]
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv("CHROME"), args=["--no-sandbox", "--disable-dev-shm-usage"])
-    contexts = [browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+    contexts = [browser.new_context(viewport={"width":width,"height":height}, is_mobile=width<800, has_touch=width<800,
                                     reduced_motion="reduce") for _ in range(3)]
     host, minh, linh = [ctx.new_page() for ctx in contexts]
     errors = []
@@ -142,14 +147,31 @@ with sync_playwright() as p:
     request(group_path+"/checkout", guest_token, "POST", {
         "key":"member-denied", "recipient":"Thử", "phone":"0900000000", "address":"Lễ tân thử", "payment":"cod",
     }, error=401)
-    host.get_by_role("button", name="Kiểm tra tổng tiền").click()
     checkout = host.locator(".group-order-checkout")
-    expect(checkout.get_by_text("Tổng thanh toán (COD)")).to_be_visible()
+    assert not linh.get_by_test_id("group-payment-panel").count()
     checkout.get_by_label("Người nhận").fill("Nguyệt thử")
     checkout.get_by_label("Số điện thoại").fill("0900000000")
     checkout.get_by_label("Địa chỉ giao hàng").fill("Lễ tân tầng 5 (dữ liệu thử)")
-    capture(checkout, "04-checkout-host")
-    capture(linh.get_by_role("heading", name="Giỏ hàng đã khóa").locator(".."), "04-checkout-member")
+    to_payment=host.get_by_role("button", name="Kiểm tra tổng tiền", exact=True)
+    cta=to_payment.bounding_box()
+    capture(checkout, "04-delivery-host")
+    capture(linh.get_by_role("heading", name="Giỏ hàng đã khóa"), "04-delivery-member")
+    to_payment.click()
+    payment=host.get_by_test_id("group-payment-panel")
+    expect(payment).to_be_visible()
+    expect(host.get_by_text("Tổng thanh toán (COD)", exact=True)).to_be_visible()
+    pay=host.get_by_role("button", name="Xác nhận đặt hàng (COD)", exact=True)
+    assert all(abs(cta[k]-pay.bounding_box()[k])<=2 for k in ("x","y","width"))
+    if width>=901:
+        assert abs(payment.bounding_box()["x"]-pay.bounding_box()["x"])<=2
+        assert host.get_by_test_id("group-cart-panel").bounding_box()["x"] < payment.bounding_box()["x"]
+
+    host.get_by_role("button",name="Sửa thông tin nhận hàng",exact=True).click()
+    expect(checkout.get_by_label("Địa chỉ giao hàng")).to_have_value("Lễ tân tầng 5 (dữ liệu thử)")
+    to_payment.click()
+    expect(payment).to_be_visible()
+    capture(payment, "05-payment-host")
+    capture(linh.get_by_role("heading", name="Giỏ hàng đã khóa"), "05-payment-member")
     host.get_by_role("button", name="Xác nhận đặt hàng (COD)").click()
     start = time.perf_counter()
     for observer in (minh, linh):
@@ -159,8 +181,8 @@ with sync_playwright() as p:
     assert placed["status"] == "ORDERED" and order_id
     for observer in (minh, linh):
         expect(observer.get_by_text("Mã đơn: " + order_id, exact=True)).to_be_visible()
-    capture(host.get_by_test_id("group-order-status").locator(".."), "05-placed-host")
-    capture(minh.get_by_test_id("group-order-status").locator(".."), "05-placed-member")
+    capture(host.get_by_test_id("group-order-status").locator(".."), "06-placed-host")
+    capture(minh.get_by_test_id("group-order-status").locator(".."), "06-placed-member")
 
     for server_status, public_label in [("confirmed", "Đã xác nhận"), ("shipping", "Đang giao"), ("completed", "Đã giao")]:
         request("/admin/orders/" + order_id, staff_token, "PATCH", {"status": server_status})
@@ -168,20 +190,20 @@ with sync_playwright() as p:
         for observer in (minh, linh, host):
             synced(observer, "[data-testid=group-order-status]", public_label, start)
         if server_status in ("confirmed", "shipping"):
-            stage = "06-confirmed" if server_status == "confirmed" else "07-shipping"
+            stage = "07-confirmed" if server_status == "confirmed" else "08-shipping"
             capture(host.get_by_test_id("group-order-status").locator(".."), stage + "-host")
             capture(linh.get_by_test_id("group-order-status").locator(".."), stage + "-member")
     for page in (host, minh, linh):
         expect(page.get_by_test_id("group-cart-panel")).to_have_count(0)
         expect(page.get_by_text("Mã đơn: " + order_id, exact=True)).to_be_visible()
         assert page.evaluate("localStorage.getItem('dop_group_shopping_v1')") is None
-    capture(linh.get_by_test_id("group-order-status").locator(".."), "08-finished-member")
+    capture(linh.get_by_test_id("group-order-status").locator(".."), "09-finished-member")
     host.get_by_role("link", name="Lịch sử đơn nhóm", exact=True).click()
     history=host.locator(".group-history-page")
     expect(history.get_by_role("heading",name="Lịch sử đơn nhóm")).to_be_visible()
     expect(history.get_by_role("link",name=re.compile(group_name))).to_contain_text("Đã giao")
     expect(history.get_by_role("link",name="Xem nhóm",exact=False)).to_have_count(0)
-    capture(history,"08-finished-host")
+    capture(history,"09-finished-host")
     host.goto(front + "/orders")
     expect(host.get_by_text("Đơn nhóm · "+group_name, exact=True)).to_be_visible()
     rows = request("/commerce/orders", owner_token)
@@ -189,4 +211,4 @@ with sync_playwright() as p:
     assert all(o["id"] != order_id for o in request("/commerce/orders",guest_token))
     assert all(g["id"] != group["id"] for g in request("/commerce/group-orders",guest_token))
     assert not errors, errors
-    print(f"PASS 3 browser sessions: authenticated invite, shared edits, freeze, host-only COD, SSE fulfillment, archive and owner-only histories; observer max {max(latencies)} ms.")
+    print(f"PASS 3 browser sessions: authenticated invite, shared edits, freeze, host-only COD, SSE fulfillment, archive and owner-only histories; viewport {width}x{height}, observer max {max(latencies)} ms.")
