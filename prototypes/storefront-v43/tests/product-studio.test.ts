@@ -31,10 +31,22 @@ test('short identical names keep different SKU, volume, search and purchase data
 test('the Products frame upgrades only the matching source photo and leaves others alone',()=>{
  const unchanged=productStudioFrame('sku-03188','/uploads/products/sku-03188/packshot.webp')
  assert.ok(unchanged)
+ assert.equal(unchanged.contrastEdge,false)
  assert.equal(unchanged.src,'/uploads/products/sku-03188/packshot.webp')
  const newArt=productStudioFrame('sku-09943','/uploads/products/sku-09943/packshot.webp')
  assert.ok(newArt?.src.endsWith('/09943.webp'))
  assert.match(newArt.style.clipPath??'',/^polygon\(/)
  assert.equal(productStudioFrame('sku-09943','/uploads/products/sku-09943/new-photo.webp'),undefined)
  assert.equal(productStudioFrame('constructor','/uploads/products/other/packshot.webp'),undefined)
+})
+
+test('contrast edge is opt-in only for the three exact TH carton photos',()=>{
+ for(const [sku,filename] of [
+  ['sku-00058','th-true-milk-khong-duong-180'],
+  ['sku-00355','th-true-milk-it-duong-180'],
+  ['sku-00362','th-true-milk-it-duong-110'],
+ ]){
+  assert.equal(productStudioFrame(sku,'/assets/'+filename+'-actual.png')?.contrastEdge,true)
+  assert.equal(productStudioFrame(sku,'/uploads/products/'+sku+'/different.webp'),undefined)
+ }
 })

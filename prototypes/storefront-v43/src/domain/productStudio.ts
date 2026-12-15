@@ -41,7 +41,7 @@ export function productStudioFrame(sku:string|undefined, currentImage:string|und
  // Tall cartons and wide multipacks keep their aspect ratios; no label is stretched.
  const h=Math.min(.86/(y1-y0),.91/((x1-x0)*frame.ratio)),w=h*frame.ratio
  const pct=(n:number)=>(100*n).toFixed(3)+'%'
- return {src:frame.source??currentImage,style:{
+ return {src:frame.source??currentImage,contrastEdge:frame.match.startsWith('th-true-milk-'),style:{
   width:pct(w),height:pct(h),left:pct(.5-(x0+x1)*w/2),top:pct(.94-y1*h),
   clipPath:frame.outline,
  }}
