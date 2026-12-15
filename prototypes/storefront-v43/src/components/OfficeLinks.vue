@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppIcon from './AppIcon.vue'
 import ProductPack from './ProductPack.vue'
+const props=defineProps<{groupArt?:number[];storeArt?:number[]}>()
 const links = [
  {action:'group',icon:'people',short:'Đặt nhóm',title:'Đặt hàng nhóm',copy:'Cùng chọn món, gộp đơn và chia tiền.',items:[0,8,2]},
  {action:'stores',icon:'store',short:'Gian hàng liên kết',title:'Gian hàng',copy:'Khám phá các cửa hàng liên kết.',items:[4,12]},
@@ -12,7 +13,7 @@ const links = [
   <span class="office-short"><AppIcon :name="link.icon"/>{{ link.short }}</span>
   <span class="office-copy"><strong>{{ link.title }}</strong><span>{{ link.copy }}</span><AppIcon name="brush-arrow" class="brush-arrow"/></span>
   <span class="office-art" aria-hidden="true">
-   <ProductPack v-for="id in link.items" :key="id" :sku="id"/>
+   <ProductPack v-for="id in (link.action==='group'?props.groupArt:link.action==='stores'?props.storeArt:undefined) ?? link.items" :key="id" :sku="id"/>
    <svg v-if="link.action==='ads'" viewBox="0 0 200 200">
     <defs>
      <linearGradient id="horn" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".6" stop-color="#d5eaff"/><stop offset="1" stop-color="#7199df"/></linearGradient>

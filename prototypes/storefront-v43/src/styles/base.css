@@ -47,3 +47,11 @@ svg{display:block;pointer-events:none}
 .detail:not(.brand-blue) .surface{background:radial-gradient(ellipse 113% 105% at 97% 2%,var(--bright) 1%,transparent 100%),var(--base)}
 .combo-detail .surface{background:var(--combo-surface,var(--mart))}
 .screen.retiring{position:absolute;inset:0;pointer-events:none}
+
+/* Same pack slots and animations for API photos; no sprite substitution. */
+.api-pack{--art-ratio:1;aspect-ratio:1;object-fit:contain}
+.api-pack[hidden]{display:none}
+.api-pack-empty{display:grid;place-items:center;opacity:.65}
+.api-pack-empty .ico{width:32%;height:32%}
+.catalog-status{padding:1rem;text-align:center;align-self:center;justify-self:center}
+.catalog-status button{margin-inline-start:.5rem}

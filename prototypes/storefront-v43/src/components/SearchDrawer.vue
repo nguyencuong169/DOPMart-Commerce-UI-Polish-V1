@@ -4,12 +4,12 @@ import { Label } from 'reka-ui'
 import ChoiceGroup from './common/ChoiceGroup.vue'
 import AppIcon from './AppIcon.vue'
 import SearchResults from './SearchResults.vue'
-import { categories, categoryOptions, catalog, findCatalog, ids } from '../domain/catalog'
+import { categories, categoryOptions, catalog, findCatalog, browseProductIds, catalogState, liveCategories } from '../domain/catalog'
 
 const props = defineProps<{ store: number | null; search: { category: number; query: string }; team: string; recent:string[]; basket: Record<string,number> }>()
 const emit = defineEmits<{ change: []; clearRecent:[] }>()
-const types = computed(() => new Set(ids.filter(id => props.store === null || catalog[id].shop === props.store).map(id => catalog[id].cat)))
-const filters = computed(() => [...categoryOptions, { label: 'Combo', value: categories.length, icon: 'bundle' }]
+const types = computed(() => new Set(browseProductIds(props.store).filter(id => props.store === null || catalog[id].shop === props.store).map(id => catalog[id].cat)))
+const filters = computed(() => [...(catalogState==='demo'||props.store!==null?categoryOptions:[categoryOptions[0],...liveCategories]), { label: 'Combo', value: categories.length, icon: 'bundle' }]
   .filter(({ value }) => value === 0 || types.value.has(value) || value === categories.length && props.store === null))
 const matches = computed(() => findCatalog(props.search.query, props.search.category, props.store))
 const count = computed(() => [matches.value.products.length && matches.value.products.length+' món',

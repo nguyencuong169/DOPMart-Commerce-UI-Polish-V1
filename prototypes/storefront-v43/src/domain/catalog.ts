@@ -1,3 +1,6 @@
+import type { LiveCatalog, LiveCatalogState } from '../services/liveCatalog.ts'
+import { catalogArtwork } from './catalogArtwork.ts'
+
 export type ItemId = number | string
 
 interface ProductSeed {
@@ -15,6 +18,12 @@ export interface Product extends ProductSeed {
  facts: number[]
  amount: string
  originalPrice?: number
+ sourceId?: string
+ image?: string
+ basePrice?: number
+ onHand?: number
+ multiplier?: number
+ available?: number
  parts?: never
 }
 
@@ -29,6 +38,10 @@ export interface Combo extends ComboSeed {
  unit: string
  price: number
  originalPrice: number
+ sourceId?: string
+ available?: number
+ quantities?: number[]
+ desc?: string
 }
 
 const snacks: ProductSeed[] = [
@@ -73,18 +86,19 @@ const flavors: [string, number, string, number[]][] = [
  ['DOP Cola',15000,'Cola đậm vị với hương caramel rang và bọt ga sảng khoái cho buổi chiều bận rộn.',[148,0,30,37,0]]
 ]
 const snackFacts=[[310,19,300,31,4],[96,0,15,24,0],[220,12,50,25,3],[106,7,190,5,6],[454,37,210,24,14],[144,4,55,24,3],[364,18,220,47,4],[253,6,536,13,37]]
-const catalog: Product[] = snacks.map((p,i)=>({...p,id:i,theme:[2,5,5,4,7,5,0,2][i],facts:snackFacts[i],amount:p.unit.substring(4)}))
+const demoProducts: Product[] = snacks.map((p,i)=>({...p,id:i,theme:[2,5,5,4,7,5,0,2][i],facts:snackFacts[i],amount:p.unit.substring(4)}))
 const volumes=[300,330,500,1000,1500,2000],labels=['0,3','0,33','0,5','1','1,5','2']
 const variantId=(i: number,s: number)=>s===1?i:16+(i-8)*6+s
 flavors.forEach(([name,price,desc,facts],j)=>{
  const id=j+8
  volumes.forEach((v,s)=>{
   const amount=v+' ml'
-  catalog[variantId(id,s)]={id,name,unit:(s===1?'Lon ':'Chai ')+amount,amount,price:Math.round(price*[.92,1,1.25,1.8,2.25,2.65][s]/1000)*1000,cat:3,shop:1,desc,facts:facts.map(n=>Math.round(n*v/330)),theme:j}
+  demoProducts[variantId(id,s)]={id,name,unit:(s===1?'Lon ':'Chai ')+amount,amount,price:Math.round(price*[.92,1,1.25,1.8,2.25,2.65][s]/1000)*1000,cat:3,shop:1,desc,facts:facts.map(n=>Math.round(n*v/330)),theme:j}
  })
 })
 // Preserve the lead row of DOP cans, then follow the base catalog order.
-const ids=catalog.flatMap((p,index)=>p.id===index?[index]:[])
+const catalog: Record<number,Product> = {...demoProducts}
+const ids=demoProducts.flatMap((p,index)=>p.id===index?[index]:[])
  .sort((a,b)=>Number(b>=8)-Number(a>=8))
 
 const promotions={0:10000,2:8000,7:21000,8:10000,10:12000,12:12000}
@@ -141,15 +155,114 @@ export const categoryOptions = categories.map((label, value) => ({
  label, value, icon: ['grid', 'snack', 'cake', 'drink', 'nut'][value],
 }))
 
+export let catalogState: LiveCatalogState = 'demo'
+export const liveIds:number[]=[]
+export const liveCombos:Combo[]=[]
+export const liveNew:number[]=[]
+export const livePromo:number[]=[]
+export const liveFeatured:number[]=[]
+export const liveCategories:{id:string;value:number;label:string;icon:string}[]=[]
+const liveCategoryByValue=new Map<number,string>()
+const liveItemKeys=new Map<string,ItemId>()
+const thumbnailCategory:Record<string,string>={snacks:'snack',candy:'cake',drinks:'drink',dry:'nut'}
+function stableKey(value:string):number {
+ // FNV-1a over UTF-8. Separate from demo IDs, independent of API order.
+ let h=2166136261
+ for(const byte of new TextEncoder().encode(value))h=Math.imul(h^byte,16777619)
+ return 1000+(h>>>0)
+}
+export function activateLiveCatalog(data:LiveCatalog|null){
+ for(const id of liveIds)delete catalog[id]
+ for(const combo of liveCombos)delete comboByKey[combo.key]
+ for(const list of [liveIds,liveCombos,liveNew,livePromo,liveFeatured,liveCategories])list.length=0
+ liveCategoryByValue.clear()
+ liveItemKeys.clear()
+ catalogState=data?'ready':'error'
+ if(!data)return
+ const types=new Map<string,number>()
+ const names=new Map(data.categories.map(c=>[c.id,c.name]))
+ const usedCategories=new Set(data.products.filter(p=>!p.components).map(p=>p.category))
+ for(const id of [...new Set([...names.keys(),...usedCategories])]){
+  if(!usedCategories.has(id))continue
+  const key=stableKey(id)
+  if(liveCategoryByValue.has(key))throw Error('Duplicate category key')
+  types.set(id,key)
+  const label=names.get(id)||id
+  liveCategoryByValue.set(key,label)
+  liveCategories.push({id,value:key,label,icon:thumbnailCategory[id]??'grid'})
+ }
+ for(const row of data.products){
+  if(row.components)continue
+  const id=stableKey(row.id)
+  if(catalog[id])throw Error('Duplicate product key')
+  liveItemKeys.set(row.id,id)
+  catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:row.desc,cat:types.get(row.category)??0,
+   shop:-1,theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
+   sourceId:row.id,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:catalogArtwork(row.id)??row.image,available:row.available}
+  liveIds.push(id)
+  if(row.isNew)liveNew.push(id)
+  if(row.oldPrice)livePromo.push(id)
+  if(row.isFeatured)liveFeatured.push(id)
+ }
+ for(const row of data.products){
+  if(!row.components)continue
+  const parts=row.components.map(p=>liveItemKeys.get(p.productId))
+  if(!parts.every((p):p is number=>typeof p==='number'))continue
+  const key='combo-db-'+stableKey(row.id)
+  if(comboByKey[key])throw Error('Duplicate combo key')
+  const quantities=row.components.map(p=>p.qty)
+  const combo={key,name:row.name,unit:row.unit,price:row.price,desc:row.desc,parts,quantities,
+   originalPrice:row.oldPrice??row.price,sourceId:row.id,available:row.available}
+  liveItemKeys.set(row.id,key)
+  comboByKey[key]=combo
+  liveCombos.push(combo)
+ }
+}
+export const isDemoSize=(id:ItemId)=>typeof id==='number'&&id>=8&&id<16
+export const productCategoryName=(id:number)=>liveCategoryByValue.get(id)??categories[id]??'Sản phẩm'
+export const homeSnackHeroItem=()=>{
+ if(catalogState==='demo')return 0
+ const drink=liveCategories.find(c=>c.id==='drinks')?.value
+ const candidates=[...new Set([...liveFeatured,...liveIds])].filter(id=>
+  (catalog[id].available??0)>0&&catalog[id].cat!==drink)
+ return candidates.find(id=>catalog[id].image)??candidates[0]
+}
+export const browseProductIds=(store:number|null=null)=>catalogState==='demo'||store!==null?ids:liveIds
+export const browseCombos=()=>catalogState==='demo'?combos:liveCombos
+export const itemCount=(item:Product|Combo)=>item.parts?(item.quantities??item.parts.map(()=>1)).reduce((a,b)=>a+b,0):1
+
 export function findCatalog(query: string, category: number, store: number | null) {
  const text = plain(query)
- const products = ids.filter(id => {
+ const products = browseProductIds(store).filter(id => {
   const p = catalog[id]
   return (!category || category === p.cat) && (store === null || store === p.shop)
-    && plain(p.name+' '+categories[p.cat]+' '+stores[p.shop].name).includes(text)
+    && plain(p.name+' '+productCategoryName(p.cat)+' '+(stores[p.shop]?.name??'')).includes(text)
  })
  const sets = store === null && (!category || category === categories.length)
-  ? combos.filter(c => plain('combo '+c.name+' '+c.parts.map(id => catalog[id].name).join(' ')).includes(text)).map(c => c.key)
+  ? browseCombos().filter(c => plain('combo '+c.name+' '+c.parts.map(id => catalog[id].name).join(' ')).includes(text)).map(c => c.key)
   : []
  return { products, sets }
+}
+
+// The combo quantity is in physical units; a single listing may sell a pack.
+export function stockUnits(item:Product|Combo):[number,number][] {
+ return item.parts?item.parts.map((id,index)=>[id,item.quantities?.[index]??1]):[[item.id,item.multiplier??1]]
+}
+
+export function liveStockProblem(id:ItemId, basket:ReadonlyArray<[ItemId,number]>, increment=0):string {
+ const item=itemFor(id)
+ if(!item.sourceId)return ''
+ const same=basket.reduce((n,[key,qty])=>n+(String(key)===String(id)?qty:0),0)
+ if(!item.available)return item.name+' đã hết hàng.'
+ if(same+increment>item.available)return item.name+' chỉ còn '+item.available+' phần.'
+ const used=new Map<number,number>()
+ for(const [key,count] of [...basket,[id,increment] as [ItemId,number]]){
+  if(!knownItem(String(key)))continue
+  for(const [sku,amount] of stockUnits(itemFor(key)))used.set(sku,(used.get(sku)??0)+amount*count)
+ }
+ for(const [sku] of stockUnits(item)){
+  const product=catalog[sku]
+  if((used.get(sku)??0)>(product.onHand??0))return product.name+' không đủ tồn kho cho số lượng đã chọn.'
+ }
+ return ''
 }

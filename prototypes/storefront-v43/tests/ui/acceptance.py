@@ -6,7 +6,7 @@ def check(b,w,h,mode):
  p.on('pageerror',lambda e:errors.append(str(e)))
  def wait(ms=260):p.wait_for_timeout(ms)
  def go(a):
-  p.goto('about:blank');p.goto(base+'#'+a);p.wait_for_selector('.screen');wait()
+  p.goto('about:blank');p.goto(base+'?demo=1#'+a);p.wait_for_selector('.screen');wait()
  def shot(a):
   wait(140)
   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),a

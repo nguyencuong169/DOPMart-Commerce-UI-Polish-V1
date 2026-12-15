@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { ItemId } from '../domain/catalog'
-import { itemFor, newProducts } from '../domain/catalog'
-import { compactMoney, money, reduction } from '../domain/format'
+import { itemFor, newProducts, liveNew, itemCount } from '../domain/catalog'
+import { money, reduction } from '../domain/format'
 import AppIcon from './AppIcon.vue'
 import QuantityControl from './common/QuantityControl.vue'
 import PriceDisplay from './common/PriceDisplay.vue'
@@ -12,9 +12,9 @@ const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (
 const product = computed(() => itemFor(props.item))
 const quantity = ref(1)
 const percent = computed(() => reduction(product.value))
-const isNew = computed(() => !props.tour && typeof props.item === 'number' && newProducts.includes(props.item))
+const isNew = computed(() => !props.tour && typeof props.item === 'number' && (newProducts.includes(props.item)||liveNew.includes(props.item)))
 const addLabel = computed(() => 'Thêm ' + product.value.name + ' vào giỏ')
-const description = computed(() => product.value.name + (product.value.parts ? ', ' + product.value.parts.length + ' món' : '')
+const description = computed(() => product.value.name + (product.value.parts ? ', ' + itemCount(product.value) + ' món' : '')
   + (isNew.value ? ', mới' : '') + ', ' + money(product.value.price) + (percent.value ? ', giảm ' + percent.value + '%' : ''))
 
 function addSelection() {
@@ -24,7 +24,7 @@ function addSelection() {
 </script>
 
 <template>
-  <article class="shop-card" :class="{ item: shelf, 'wide-pack': typeof item === 'number' && item < 8 }">
+  <article class="shop-card" :class="{ item: shelf, 'wide-pack': typeof item === 'number' && (item < 8 || product.parts === undefined && 'cat' in product && product.sourceId && product.theme === 5) }">
     <button class="shop-card-link" :data-act="product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="description">
       <span class="shop-art">
         <span v-if="product.parts" class="ensemble" :class="'parts-' + product.parts.length" aria-hidden="true">
@@ -38,7 +38,7 @@ function addSelection() {
       <strong>{{ product.name }}</strong>
     </button>
     <div class="price-line">
-      <span v-if="product.parts" class="pack-count">{{ product.parts.length }} món</span>
+      <span v-if="product.parts" class="pack-count">{{ itemCount(product) }} món</span>
       <PriceDisplay :amount="product.price" compact />
       <span v-if="percent" class="saving">−{{ percent }}%</span>
       <span v-else-if="isNew" class="saving new-badge">Mới</span>

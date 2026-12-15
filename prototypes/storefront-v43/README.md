@@ -18,7 +18,11 @@ npm run preview
 
 Cả Vite dev và preview dùng `http://localhost:5175`. Dừng dev trước khi chạy preview vì hai lệnh dùng chung cổng. Có thể chạy từ thư mục gốc của repo với `npm run dev:v43`, `npm run test:v43` và `npm run build:v43`.
 
-Prototype có điểm vào, CSS và bản build riêng. Các màn hình dùng dữ liệu mẫu và chạy được khi API tắt. Khi chuyển từng chức năng từ Storefront chính, gọi `/api` qua Vite trong môi trường phát triển. Proxy chuyển tiếp các request đó và ảnh tại `/uploads/products`, `/uploads/categories` đến API cổng `3000`. Xem [hướng dẫn thiết lập API](../../SETUP_AND_TEST_GUIDE.md#2-cấu-hình-môi-trường) để cấu hình CORS cho các request khác origin.
+Prototype có điểm vào, CSS và bản build riêng. Khi mở bình thường, trang chủ đọc `GET /api/products` và `GET /api/categories` từ API DOP Mart. Hero mở đầu bằng ảnh Pepsi cố định và dẫn tới danh mục; slide đồ ăn vặt dùng ảnh và liên kết món đang bán. **Mới về** lấy cờ `isNew`, **Khuyến mãi** lấy giá bán thấp hơn giá gốc, **Combo** lấy các gói đang hiển thị theo API. Danh sách “Xem tất cả”, tìm kiếm và chi tiết đi cùng dữ liệu đó. Không dùng món mẫu làm dữ liệu dự phòng nếu API lỗi hoặc một mục trống. Ba SKU TH true MILK dùng [ảnh hộp từ nhà sản xuất](src/assets/catalog/SOURCES.md); giá, quy cách bán và tồn kho vẫn đọc từ API.
+
+Vite chuyển tiếp `/api` và `/uploads/products` đến API cổng `3000`. Khi triển khai tĩnh, giữ hai đường dẫn này cùng origin hoặc đặt `VITE_V43_API_BASE_URL=https://<api-host>/api` trước khi build và cấu hình [CORS](../../SETUP_AND_TEST_GUIDE.md#2-cấu-hình-môi-trường). Không đặt thông tin kết nối database trong frontend.
+
+Mở `http://localhost:5175/?demo=1` để thử dữ liệu mẫu khi API tắt. Giỏ của chế độ dữ liệu thật lưu riêng trên trình duyệt. Checkout, tài khoản, mã giảm giá, đặt nhóm, rao vặt và gian hàng liên kết vẫn là các luồng mô phỏng, chưa gửi giao dịch thật.
 
 Vite ghi bản build tĩnh vào `dist/`. Mở `/DOP-Mart-responsive.html` để thử với hai khung desktop/mobile và dữ liệu mẫu độc lập. Bản tham chiếu HTML ngoại tuyến nằm ở `public/DOP-Mart.html`.
 

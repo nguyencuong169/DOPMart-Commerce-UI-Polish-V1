@@ -2,7 +2,7 @@
 import QuantityControl from '../components/common/QuantityControl.vue'
 import PriceDisplay from '../components/common/PriceDisplay.vue'
 import { computed, ref, watch } from 'vue'
-import { itemFor, stores, variantId, volumes, type ItemId } from '../domain/catalog'
+import { itemFor, isDemoSize, itemCount, stores, variantId, volumes, type ItemId } from '../domain/catalog'
 import { money, reduction } from '../domain/format'
 import DetailBackButton from '../components/common/DetailBackButton.vue'
 import ChoiceGroup from '../components/common/ChoiceGroup.vue'
@@ -16,7 +16,7 @@ const emit = defineEmits<{ size: [index: number] }>()
 const base = computed(() => itemFor(props.item))
 const pricing = computed(() => base.value.parts ? comboPricing(base.value) : null)
 const combo = computed(() => Boolean(pricing.value))
-const drink = computed(() => !combo.value && Number(props.item) >= 8)
+const drink = computed(() => !combo.value && isDemoSize(props.item))
 const sku = computed(() => drink.value ? variantId(Number(props.item), props.size) : Number(props.item))
 const selected = computed(() => drink.value ? itemFor(sku.value) : base.value)
 const quantity = ref(1)
@@ -25,8 +25,8 @@ const noun = computed(() => combo.value ? 'Combo' : 'Sản phẩm')
 const backDestination = computed(() => props.fromSearch ? 'kết quả tìm kiếm' : 'danh sách ' + noun.value.toLocaleLowerCase('vi'))
 const intro = computed(() => 'desc' in base.value ? base.value.desc : '')
 const type = computed(() => combo.value ? 'is-bundle' : drink.value ? 'is-drink' : 'is-snack')
-const caption = computed(() => base.value.parts ? base.value.parts.length+' món / combo'
- : drink.value ? 'Dung tích' : base.value.unit+' · '+stores[base.value.shop].name)
+const caption = computed(() => base.value.parts ? itemCount(base.value)+' món / combo'
+ : drink.value ? 'Dung tích' : [base.value.unit,stores[base.value.shop]?.name].filter(Boolean).join(' · '))
 const off = computed(() => reduction(selected.value))
 const sizes = volumes.map((volume, value) => ({
  value, label: volume+' ml',
@@ -66,7 +66,7 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
           <strong>Tiết kiệm {{ money(pricing.saving * quantity) }}</strong>
         </p>
         <p v-else-if="pricing.saving < 0">Mua lẻ rẻ hơn {{ money(-pricing.saving * quantity) }}</p>
-        <p v-else>Bằng giá mua lẻ {{ pricing.lines.length * quantity }} món</p>
+        <p v-else>Bằng giá mua lẻ {{ itemCount(base) * quantity }} món</p>
       </div>
       <div v-else class="current-price">
         <b aria-live="polite"><PriceDisplay :amount="selected.price * quantity" /></b><template v-if="off && selected.originalPrice"><del>{{ money(selected.originalPrice * quantity) }}</del>
@@ -74,8 +74,8 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
       </div>
       <div class="variant-label"><span>{{ caption }}</span>
         <button type="button" class="more-facts" :data-act="combo ? 'combo-info' : 'product-info'"
-          :aria-label="combo ? 'Chi tiết giá và thành phần combo' : 'Thông tin dinh dưỡng'">
-          <AppIcon name="info" /><span>{{ combo ? 'Chi tiết giá' : 'Dinh dưỡng' }}</span>
+          :aria-label="combo ? 'Chi tiết giá và thành phần combo' : base.sourceId ? 'Thông tin sản phẩm' : 'Thông tin dinh dưỡng'">
+          <AppIcon name="info" /><span>{{ combo ? 'Chi tiết giá' : base.sourceId ? 'Thông tin' : 'Dinh dưỡng' }}</span>
         </button>
       </div>
       <p v-if="pricing && off" class="allocation-caption">Giá từng món được phân bổ theo giá mua lẻ.</p>

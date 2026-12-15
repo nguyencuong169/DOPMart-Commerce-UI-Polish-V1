@@ -19,7 +19,7 @@ def run(b,w,h):
  def wait(t=250):p.wait_for_timeout(t)
  def go(slug):
   p.goto('about:blank')
-  p.goto(base+'#'+slug)
+  p.goto(base+'?demo=1#'+slug)
   p.wait_for_selector('.screen')
   wait()
  def shot(a):

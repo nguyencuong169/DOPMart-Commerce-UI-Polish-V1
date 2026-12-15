@@ -15,14 +15,14 @@ const pricing = computed(() => comboPricing(props.combo))
   : pricing.saving < 0 ? 'Tổng giá mua lẻ hiện thấp hơn giá combo. Khoản chênh lệch được phân bổ theo tỷ lệ giá mua lẻ.'
   : 'Giá combo bằng tổng giá mua lẻ hiện tại. Chưa tính mã giảm giá.' }}</p>
  <ul class="combo-contents breakdown">
-  <li v-for="({item, price, discount}, i) in pricing.lines" :key="i" class="row">
+  <li v-for="({item, price, discount, quantity, retail}, i) in pricing.lines" :key="i" class="row">
    <ItemPhoto :item="item.id" />
-   <span class="line-text"><b>{{ item.name }}</b><small>{{ item.unit }} · {{ money(item.price) }}</small></span>
+   <span class="line-text"><b>{{ item.name }}</b><small>{{ quantity > 1 ? quantity+" × " : "" }}{{ item.unit }} · {{ money(retail) }}</small></span>
    <span class="split-price"><b>{{ money(price) }}</b><small v-if="discount > 0">Giảm {{ money(discount) }}</small><small v-else-if="discount < 0">Tăng {{ money(-discount) }}</small></span>
   </li>
  </ul>
  <dl class="product-attributes">
-  <div><dt>Mua lẻ {{ pricing.lines.length }} món</dt><dd>{{ money(pricing.retail) }}</dd></div>
+  <div><dt>Mua lẻ {{ pricing.lines.reduce((n,line)=>n+line.quantity,0) }} món</dt><dd>{{ money(pricing.retail) }}</dd></div>
   <div><dt>{{ pricing.saving < 0 ? 'Cao hơn mua lẻ' : 'Tiết kiệm' }}</dt><dd>{{ money(Math.abs(pricing.saving)) }}</dd></div>
   <div><dt>Giá một combo</dt><dd>{{ money(combo.price) }}</dd></div>
  </dl>

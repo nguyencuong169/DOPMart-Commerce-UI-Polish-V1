@@ -5,7 +5,7 @@ from io import BytesIO
 ref=host(os.environ['REFERENCE'])
 def capture(browser,url,w,h,motion=False):
  p=browser.new_page(viewport=dict(width=w,height=h),has_touch=w<800,reduced_motion='no-preference' if motion else 'reduce')
- p.goto(url)
+ p.goto(url+'?demo=1')
  p.wait_for_selector('.tour-stage')
  p.evaluate('document.fonts.ready')
  p.locator('.home-collections').evaluate('e=>e.scrollIntoView()')

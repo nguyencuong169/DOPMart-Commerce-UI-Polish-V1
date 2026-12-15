@@ -1,0 +1,82 @@
+export interface LiveProduct {
+ id: string
+ category: string
+ name: string
+ desc: string
+ unit: string
+ price: number
+ basePrice: number
+ oldPrice?: number
+ image?: string
+ isNew: boolean
+ isFeatured: boolean
+ available: number
+ onHand: number
+ multiplier: number
+ components?: {productId:string;qty:number}[]
+}
+export interface LiveCategory { id:string; name:string }
+export interface LiveCatalog { products:LiveProduct[]; categories:LiveCategory[] }
+export type LiveCatalogState = 'demo'|'ready'|'error'
+const record = (value:unknown): value is Record<string,unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+const integer = (value:unknown): value is number => typeof value==='number' && Number.isSafeInteger(value) && value>=0
+
+export function artworkUrl(raw:unknown, apiBase:string):string|undefined {
+ if(typeof raw!=='string')return
+ // The public API serves product art under /uploads; never resolve arbitrary URLs from catalog records.
+ const path=raw.replace(/^\//,'')
+ if(!/^uploads\/products\/(?:[\w.-]+\/)*[\w.-]+\.(?:png|webp|jpe?g|avif|gif)$/i.test(path)||path.split('/').some(v=>v==='..'||v==='.'))return
+ return apiBase.replace(/\/api\/?$/,'').replace(/\/$/,'')+'/'+path
+}
+
+export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/api'):LiveCatalog {
+ if(!Array.isArray(raw)||!Array.isArray(rawCategories))throw Error('Invalid catalog response')
+ const rows=new Map<string,LiveProduct>()
+ for(const value of raw){
+  if(!record(value)||typeof value.id!=='string'||!value.id||typeof value.name!=='string'||!value.name.trim()
+    ||typeof value.category!=='string'||!integer(value.price))throw Error('Invalid catalog item')
+  if(value.active===false)continue
+  if(rows.has(value.id))throw Error('Duplicate catalog item')
+  const combo=value.category==='combo'
+  const selectedUnit=!combo&&Array.isArray(value.units)
+   ?value.units.find((unit:unknown):unit is {price:number;multiplier:number;oldPrice?:number;imagePath?:string;name?:string}=>record(unit)&&unit.isDefault===true&&integer(unit.price)&&integer(unit.multiplier)&&unit.multiplier>0)
+   :undefined
+  const price=selectedUnit?.price??value.price
+  const previous=integer(selectedUnit?.oldPrice)?selectedUnit.oldPrice:selectedUnit?undefined:value.oldPrice
+  const stock=record(value.inventory)?value.inventory.availableQuantity??value.inventory.quantity:0
+  const onHand=integer(stock)?stock:0
+  const multiplier=selectedUnit?.multiplier??1
+  const available=Math.floor(onHand/multiplier)
+  const sourceParts=Array.isArray(value.comboItems)?value.comboItems:[]
+  const components=combo?sourceParts.flatMap(item=>
+   record(item)&&typeof item.productId==='string'&&integer(item.qty)&&item.qty>0
+    ?[{productId:item.productId,qty:item.qty}]:[]):undefined
+  if(combo&&(!components||components.length<2||components.length!==sourceParts.length))continue
+  rows.set(value.id,{
+   id:value.id,category:value.category,name:value.name,
+   desc:typeof value.desc==='string'?value.desc:'',
+   unit:typeof selectedUnit?.name==='string'?selectedUnit.name:typeof value.unit==='string'?value.unit:'',price,basePrice:value.price,
+   oldPrice:integer(previous)&&previous>price?previous:undefined,
+   image:artworkUrl(selectedUnit?.imagePath,apiBase)??artworkUrl(value.imagePath,apiBase),
+   isNew:value.isNew===true,isFeatured:value.isFeatured===true,available,onHand,multiplier,components,
+  })
+ }
+ const products=[...rows.values()].filter(p=>!p.components||p.components.every(part=>{
+  const item=rows.get(part.productId)
+  return item&&item.category!=='combo'
+ }))
+ const categories=rawCategories.flatMap(v=>record(v)&&typeof v.id==='string'&&v.id&&typeof v.name==='string'&&v.name
+  ?[{id:v.id,name:v.name}]:[])
+ return {products,categories}
+}
+
+export async function fetchLiveCatalog(base='/api', request=fetch, signal=AbortSignal.timeout(5000)):Promise<LiveCatalog> {
+ const root=base.replace(/\/$/,'')
+ async function json(path:string){
+  const response=await request(root+path,{signal,headers:{Accept:'application/json'},cache:'no-store'})
+  if(!response.ok)throw Error('Catalog request failed: '+response.status)
+  return response.json()
+ }
+ const [products,categories]=await Promise.all([json('/products'),json('/categories')])
+ return parseLiveCatalog(products,categories,root)
+}
