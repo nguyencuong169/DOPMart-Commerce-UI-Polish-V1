@@ -3,11 +3,11 @@ import { computed,onMounted,ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowRight } from '@lucide/vue';
 import GroupStudioShell from '../components/common/GroupStudioShell.vue';
-import { activeGroup,groupHistory,refreshGroupHistory,refreshGroup,shoppingMode,setShoppingMode,canAddGroup } from '../stores/groupShopping';
+import { activeGroup,groupHistory,refreshGroupHistory,refreshGroup,restoreGroup,shoppingMode,setShoppingMode,canAddGroup } from '../stores/groupShopping';
 import { formatMoney } from '../utils/formatMoney';
 const loading=ref(true);
 const history=computed(()=>groupHistory.value.filter(g=>g.isOwner&&g.status==='ORDERED'&&g.id!==activeGroup.value?.id));
-onMounted(async()=>{try{await Promise.all([refreshGroupHistory(),refreshGroup()]);}finally{loading.value=false;}});
+onMounted(async()=>{try{await Promise.all([refreshGroupHistory(),activeGroup.value?refreshGroup():restoreGroup()]);}finally{loading.value=false;}});
 const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác nhận',shipping:'Đang giao',completed:'Đã giao',cancelled:'Đã hủy'};
 </script>
 
@@ -22,7 +22,7 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
         </RouterLink>
         <div v-if="activeGroup.status==='OPEN'" class="gs-actions">
           <button class="gs-button" :aria-pressed="shoppingMode==='personal'" @click="setShoppingMode('personal')">Mua cá nhân</button>
-          <RouterLink v-if="canAddGroup()" class="gs-button" to="/products" @click="setShoppingMode('group')">Tiếp tục mua nhóm</RouterLink>
+          <RouterLink v-if="canAddGroup()" class="gs-button" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" @click="setShoppingMode('group')">Tiếp tục mua nhóm</RouterLink>
         </div>
       </section>
       <section v-if="history.length" class="gs-desk" aria-label="Lịch sử đơn nhóm">

@@ -119,7 +119,20 @@ with sync_playwright() as p:
     capture(host.get_by_test_id("group-cart-panel"), "01-room-host")
     capture(minh.get_by_test_id("group-cart-panel"), "01-room-member")
 
+    minh_token = minh.evaluate("localStorage.getItem('dop_customer_access_token')")
+    personal_before = request("/commerce/cart", minh_token)
+    minh.goto(front + "/group-orders")
+    continue_group = minh.get_by_role("link", name="Tiếp tục mua nhóm", exact=True)
+    expect(continue_group).to_be_visible()
+    continue_group.focus()
+    expect(continue_group).to_be_focused()
+    continue_group.press("Enter")
+    expect(minh).to_have_url(room_url)
+    expect(minh.get_by_role("heading", name="Chọn món", exact=True)).to_be_visible()
     first = add(minh, 1)
+    expect(minh.get_by_test_id("group-cart-panel")).to_contain_text(first)
+    assert request("/commerce/cart", minh_token) == personal_before
+    print("Group history reload and keyboard continuation: the shared cart changed, not the personal cart.")
     start = time.perf_counter()
     for observer in (host, linh):
         synced(observer, "[data-testid=group-cart-panel]", first, start)
