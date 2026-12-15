@@ -217,3 +217,9 @@
   --pack-limit:min(30vw,calc(var(--row-height) - 67px))
  }
 }
+
+/* Give packshots more room on the showroom floor without growing the cards,
+   names, or price rows. Landscape and compact grids keep the same hit targets. */
+#viewport :is(.shelf-grid,.tour-stage){
+ --card-scale:.955;--compact-scale:.975;
+}

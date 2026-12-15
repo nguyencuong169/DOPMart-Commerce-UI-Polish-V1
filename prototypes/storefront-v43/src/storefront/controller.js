@@ -281,8 +281,9 @@ function mountShelf(screen){
  window.addEventListener('resize',size,{passive:true,signal:events.signal})
  verticalShelf.addEventListener('change',()=>mountShelfFilters(screen,route.i),{signal:events.signal})
  // Reconnect on a category change so Vue may reuse cards without skipping their entrance.
- let entrance
+ let entrance, wave=0
  function reveal(){
+  const thisWave=++wave
   entrance?.disconnect()
   if(reduce.matches||!('IntersectionObserver' in window))return
   const cards=$$('.shop-card',grid)
@@ -291,20 +292,20 @@ function mountShelf(screen){
   const cols=Number(getComputedStyle(grid).getPropertyValue('--cols'))||4
   const shownRows=Number(getComputedStyle(grid).getPropertyValue('--rows'))||2
   const slot=new Map(cards.map((card,i)=>[card,i]))
-  function playCard(target){
+  function playCard(target, sweeping=false){
    if(target.contains(document.activeElement))return
    const i=slot.get(target),col=i%cols,row=Math.floor(i/cols)%shownRows
    const compact=verticalShelf.matches||innerHeight<=525
    const delay=(cols-1-col)*(compact?32:35)+row*(compact?60:80)
-   // Original HTML: packs sweep in first, names follow, then prices 25ms later.
-   // Cap travel inside each card and let opacity/transform animate without
-   // re-rasterizing dozens of transparent WebPs with animated blur.
-   const distance=Math.min(target.clientWidth*(compact ? .26 : .42),(compact?22:48)+col*(compact?5:11))
+   // DOP-Mart.html startShelf: the initial row set slides across the stage
+   // from the left (-40vw, then another -18vw per column). Only later
+   // rows entering on scroll get the shorter, local entrance.
+   const travel=sweeping?`-${40+col*18}vw`:`-${Math.min(target.clientWidth*.34,48+col*10)}px`
    const image=animate($('.pair,.ensemble',target),[
-    {opacity:0,transform:`translate3d(-${distance}px,${compact?5:9}px,0)`},
+    {opacity:0,transform:`translate3d(${travel},0,0)`},
     {opacity:1,offset:.36},
     {opacity:1,transform:'translate3d(0,0,0)'}
-   ],compact?440:555,delay,'cubic-bezier(.23,.62,.18,1)')
+   ],compact?470:555,delay,'cubic-bezier(.23,.62,.18,1)')
    const captionDelay=(compact?245:380)+col*(compact?16:22)+row*(compact?35:50)
    const caption=(el,dy,ms,wait)=>animate(el,[
     {opacity:0,transform:`translate3d(0,${dy}px,0)`},
@@ -316,7 +317,7 @@ function mountShelf(screen){
    for(const effect of [image,title,price])if(effect)effect.id='shelf-stagger'
   }
   entrance=new IntersectionObserver(entries=>{
-   if(events.signal.aborted)return
+   if(events.signal.aborted||thisWave!==wave)return
    for(const {target,isIntersecting} of entries){
     if(!isIntersecting)continue
     entrance.unobserve(target)
@@ -331,7 +332,7 @@ function mountShelf(screen){
    return rect.bottom>headerEdge&&rect.top<innerHeight
   })
   const immediate=new Set(visible)
-  cards.forEach(card=>immediate.has(card)?playCard(card):entrance.observe(card))
+  cards.forEach(card=>immediate.has(card)?playCard(card,true):entrance.observe(card))
  }
  grid.addEventListener('focusin',e=>{
   const card=e.target.closest('.shop-card')

@@ -74,6 +74,9 @@ function addSelection() {
    hover. The live API image uses a square canvas, so cap the offsets by
    the card's actual width rather than the transparent canvas width. */
 #viewport .shop-card.single-artwork .shop-art{container-type:inline-size;overflow-x:clip;overflow-y:visible}
+/* In the catalog the stage clips the sweep, not each card. Per-card
+   clipping turns the HTML's long sweep into an apparent fade-in. */
+#viewport .shelf-grid .shop-card.single-artwork .shop-art{overflow:visible}
 #viewport .shop-card.single-artwork .pair .main-pack{transform:none}
 #viewport .shop-card.single-artwork .pair > .pack-back{
  display:none;opacity:0;visibility:hidden;pointer-events:none
@@ -108,15 +111,15 @@ function addSelection() {
    blue cast as the showroom, without adding pixels to the API artwork. */
 #viewport .shop-card.single-artwork .shop-art .shade{
  --floor-ink:var(--shelf-shadow);
- width:142%;right:-21%;height:9%;bottom:-3%;opacity:.84;
+ width:152%;right:-26%;height:10%;bottom:-3.1%;opacity:.97;
  background:
-  radial-gradient(ellipse 36% 23% at 50% 49%,color-mix(in srgb,var(--floor-ink) 90%,transparent),transparent 100%),
-  radial-gradient(ellipse 50% 48% at 50% 51%,color-mix(in srgb,var(--floor-ink) 72%,transparent),transparent 100%);
- filter:blur(1.4px);transition:translate .45s var(--ui-ease),scale .45s var(--ui-ease)
+  radial-gradient(ellipse 37% 24% at 50% 44%,var(--floor-ink) 12%,color-mix(in srgb,var(--floor-ink) 78%,transparent) 50%,transparent 100%),
+  radial-gradient(ellipse 50% 45% at 50% 52%,color-mix(in srgb,var(--floor-ink) 84%,transparent) 12%,color-mix(in srgb,var(--floor-ink) 42%,transparent) 60%,transparent 100%);
+ filter:blur(1.25px);transition:translate .45s var(--ui-ease),scale .45s var(--ui-ease)
 }
 @media(prefers-reduced-motion:no-preference){
  #viewport .breathe .shop-card.single-artwork .shade{animation-name:showroom-floor}
- @keyframes showroom-floor{0%,100%{opacity:.84}48%{opacity:.68}}
+ @keyframes showroom-floor{0%,100%{opacity:.97}48%{opacity:.79}}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  #viewport .shop-card.single-artwork:is(:hover,:has(:focus-visible)) .shade{
