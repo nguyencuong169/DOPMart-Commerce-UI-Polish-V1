@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { activateLiveCatalog, browseCombos, browseProductIds, catalog, homeSnackHeroItem, itemCount, itemFor, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
+import { activateLiveCatalog, browseCombos, browseProductIds, catalog, itemCount, itemFor, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
 import { comboPricing } from '../src/domain/comboPricing.ts'
 import { fetchLiveCatalog, parseLiveCatalog } from '../src/services/liveCatalog.ts'
 import { localStorefront } from '../src/services/storefront.ts'
@@ -31,7 +31,6 @@ test('catalog uses API photos, price, availability, default units and real combo
  assert.deepEqual(localStorefront.products(1,0,{}),[tea])
  assert.deepEqual(localStorefront.products(2,0,{}),[tea])
  assert.deepEqual(localStorefront.products(4,0,{}),[bundle.key])
- assert.equal(homeSnackHeroItem(),snack)
  assert.equal(itemFor(tea).name,'Trà ổi')
  assert.equal(liveCategories[0].label,'Nước giải khát')
  assert.deepEqual(localStorefront.products(0,liveCategories[0].value,{}),[tea])
@@ -54,7 +53,6 @@ test('API error and empty shelves stay empty rather than substituting demo produ
  })
  assert.deepEqual(requests,['/api/products','/api/categories'])
  activateLiveCatalog(data)
- assert.equal(homeSnackHeroItem(),undefined)
  assert.deepEqual(localStorefront.products(1,0,{}),[])
  await assert.rejects(fetchLiveCatalog('/api',async()=>new Response(null,{status:503})),/503/)
  activateLiveCatalog(null)

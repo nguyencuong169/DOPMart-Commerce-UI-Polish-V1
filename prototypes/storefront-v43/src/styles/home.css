@@ -66,7 +66,3 @@
  #viewport[data-view=home] .promo{height:200px}
 }
 
-@media(max-width:560px) and (orientation:portrait){
- /* Keep the same hero split while bringing the label inside the viewport. */
- #viewport[data-view=home] .home-fold .showcase-pepsi{left:43%}
-}
