@@ -7,8 +7,8 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "predev": "node reference/assemble.mjs",
-    "prebuild": "node reference/assemble.mjs",
+    "predev": "node reference/assemble.mjs && node reference/build-live.mjs development",
+    "prebuild": "node reference/assemble.mjs && node reference/build-live.mjs production",
     "dev": "vite --host 0.0.0.0",
     "typecheck": "vue-tsc --noEmit",
     "build": "npm run typecheck && vite build",

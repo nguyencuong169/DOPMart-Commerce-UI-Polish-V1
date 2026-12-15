@@ -7,6 +7,7 @@ import { startStorefront } from './storefront/controller.js'
 import './styles/tokens.css'
 import './storefront.css'
 import { activateLiveCatalog } from './domain/catalog'
+import { liveApiBase } from './services/liveCommerce'
 import { fetchLiveCatalog } from './services/liveCatalog'
 import { registerLiveRoutes } from './storefront/router'
 
@@ -19,7 +20,7 @@ async function boot(){
   loading.setAttribute('role','status')
   loading.textContent='Đang tải danh mục DOP Mart…'
   document.querySelector('#app')?.replaceChildren(loading)
-  try{activateLiveCatalog(await fetchLiveCatalog(import.meta.env.VITE_V43_API_BASE_URL||'/api'))}
+  try{activateLiveCatalog(await fetchLiveCatalog(liveApiBase(import.meta.env.VITE_V43_API_BASE_URL)))}
   catch{activateLiveCatalog(null)}
   registerLiveRoutes()
  }

@@ -1,3 +1,4 @@
+import { commerceUrl, createLiveCommerce, liveApiBase } from '../services/liveCommerce'
 import { taskRoutes } from './routes'
 import { reviewOrder, recentValue, renewSession, queuePart, decidePart } from '../domain/workflows'
 import PartnersPage from '../pages/PartnersPage.vue'
@@ -73,6 +74,22 @@ function itemPhoto(id,extra=''){
  return `<span class="photo combo-photo ${extra}" style="--parts:${parts.length}">${parts.map(i=>`<span>${art(i)}</span>`).join('')}</span>`
 }
 const frameSample=new URLSearchParams(location.search).get('khung')
+const live=catalogState!=='demo'
+const commerce=live?createLiveCommerce(liveApiBase(import.meta.env.VITE_V43_API_BASE_URL),localStorage):null
+let liveCount=0,liveBusy=false,cartWriteVersion=0
+const openLive=(path,replace=false)=>location[replace?'replace':'assign'](commerceUrl(path))
+async function refreshLiveCount(){
+ if(!commerce||liveBusy)return
+ const readVersion=cartWriteVersion
+ try{
+  const count=await commerce.count()
+  if(readVersion===cartWriteVersion){liveCount=count;chrome.count=count}
+ }catch{/* API outage must not invent cart contents. */}
+}
+function demoOnly(title,hash){
+ panel(title,uiMessage('Chức năng này hiện chỉ có trong bản demo.'),uiAction('open-demo','Mở demo','main',{'data-demo':hash}),'menu')
+}
+
 
 const makeId=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>v.toString(16).padStart(2,'0')).join('')
 if(state.group&&!state.group.id)state.group.id=makeId()
@@ -88,6 +105,7 @@ function activity(){
   :emptyState('bell','Chưa có thông báo','Cập nhật về nhóm và đơn hàng sẽ hiện ở đây.'),null,'menu')
 }
 function favorites(){
+ if(live)return openLive('/account?tab=wishlist')
  const products=state.favorites.filter(k=>!k.startsWith('combo-')).map(Number)
  const sets=state.favorites.filter(k=>k.startsWith('combo-'))
  panel('Yêu thích',state.favorites.length?h('div',{id:'results'},[h(SearchResults,{products,sets,store:null,basket:basket()})])
@@ -95,6 +113,7 @@ function favorites(){
  syncSearchResults()
 }
 function favoriteLink(){
+ if(live)return smallAction('favorite','Cập nhật yêu thích','case-entry',{},'heart')
  const key=String(route.i)
  return smallAction('favorite',state.favorites.includes(key)?'Bỏ khỏi yêu thích':'Lưu yêu thích','case-entry',{},'heart')
 }
@@ -138,7 +157,7 @@ function setVoucher(code,fromCart){
  else notify('Đã áp dụng '+code,'cart','Xem giỏ')
 }
 function updateCart(){
- chrome.count=sum(false)
+ chrome.count=live?liveCount:sum(false)
  chrome.group=Boolean(groupMode())
  chrome.locked=isLocked()
  chrome.member=me()?.name??''
@@ -583,6 +602,10 @@ function linkTo(view,i,replace,filters){
  try{history[replace?'replaceState':'pushState'](info,'',routeHash(view,i,filters))}catch{}
 }
 async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilters){
+ if(live){
+  const path=view==='group'?'/group-start':view==='login'?'/login':view==='register'?'/login?mode=register':view==='shop'&&i===5?'/deals#deals-vouchers':''
+  if(path)return openLive(path,mode==='initial')
+ }
  if(view==='shop'&&(i===0||i===1)){view='shelf';i=i===1?newFilter:0}
  if(view==='shop'&&i===4&&mode==='history')scroll=history.state?.comboY??scroll
  const filters=view==='shelf'&&catalogState!=='demo'?(requestedFilters??readListFilters({},i)):undefined
@@ -817,6 +840,14 @@ function openHash(initial=false,url=location){
  const raw=url.hash.slice(1).replace(/^\//,'')||
   (catalogState!=='demo'&&/\/(?:products|catalog)\/?$/.test(url.pathname)?'products'+url.search:'')
  const [hash,params]=raw.split('?')
+ if(live){
+  const direct={'gio-hang':'/cart','nhan-hang':'/checkout','thanh-toan':'/checkout','don-hang':'/orders',
+   'nhom':'/group-start','dat-hang-nhom':'/group-start','dang-nhap':'/login','dang-ky':'/login?mode=register','voucher':'/deals#deals-vouchers',
+   'tham-gia':'/group-start','gop-mon':'/group-start','phan-hoi':'/group-start'}
+  if(direct[hash])return openLive(direct[hash],true)
+  if(hash.startsWith('don-hang/'))return openLive('/orders?order='+encodeURIComponent(hash.split('/')[1]),true)
+  if(hash==='tinh-huong')return go('home',0,'initial').then(()=>demoOnly('Tình huống mẫu','tinh-huong'))
+ }
  const from=remembered.get(history.state?.dopReturn)
  const back=returnEntry
  returnEntry=null
@@ -1038,7 +1069,30 @@ function showCatalogListFilters(){
   go('shelf',catalogShelf(filters),'push',0,1,1,filters)
  },{initialValues}),[uiAction('catalog-list-reset','Xóa bộ lọc','light'),submitAction('shelf-list-filters','Áp dụng')])
 }
+async function addLive(i,n){
+ if(!commerce||liveBusy)return
+ if(catalogState!=='ready')return notify('Chưa kết nối được danh mục. Hãy tải lại.')
+ const panelAtStart=panelVersion
+ const searching=drawerOpen&&!!$('#query',drawer)
+ const sameSearch=()=>searching&&drawerOpen&&panelAtStart===panelVersion
+ try{
+  liveBusy=true
+  cartWriteVersion++
+  const p=itemFor(i)
+  if(searching){rememberSearch();quick.message='Đang thêm…';quick.undo=false}
+  liveCount=await commerce.add(p,n)
+  chrome.count=liveCount
+  if(sameSearch())quick.message='Đã thêm '+n+' × '+p.name
+  else{if(drawerOpen&&panelAtStart===panelVersion)closeDrawer();notify('Đã thêm '+n+' × '+p.name,'cart','Xem giỏ')}
+ }catch(e){
+  const message=e instanceof Error?e.message:'Chưa thêm được vào giỏ.'
+  if(sameSearch())quick.message=message
+  else notify(message)
+ }
+ finally{liveBusy=false}
+}
 function add(i,n=1){
+ if(live)return addLive(i,n)
  if(!knownItem(String(i))||!Number.isInteger(n)||n<1)return
  if(isLocked())return notifyRole()
  const searching=drawerOpen&&!!$('#query',drawer)
@@ -1085,6 +1139,7 @@ function cartVoucher(){
 let deletedLine=null,undoAddition=null
 
 function cart(){
+ if(live)return openLive('/cart')
  if(submission)return
  const inTeam=Boolean(groupMode()),title=inTeam?'Giỏ hàng nhóm':'Giỏ hàng'
  const top=[
@@ -1230,6 +1285,7 @@ function purchaseSummary(){
  return h(PurchaseSummary,{count:sum(false)},{default:()=>[receipt().markup,services(supplierList(selectedLines()))]})
 }
 function checkout(){
+ if(live)return openLive('/checkout')
  if(groupMode()&&state.group.queue?.length)return reviewPart(state.group,0)
  if(!sum()||cartIssues().length)return cart()
  if(isGuest())return sendPart()
@@ -1352,6 +1408,7 @@ function submitOrder(){
 }
 
 function orders(){
+ if(live)return openLive('/orders')
  const list=state.orders
  panel('Đơn của tôi',list.length?stack([
   h('p',{class:'help'},'Lịch sử đơn thử trên thiết bị này. Thông tin nhận hàng chỉ hiện trong phiên đang mở.'),
@@ -1571,6 +1628,7 @@ function redrawGroup(){
  mountGroupForm(screen,draft)
 }
 function showGroup(){
+ if(live)return openLive('/group-start')
  if(drawerOpen)closeDrawer()
  if(route.view!=='group')return go('group')
  creatingProject=false
@@ -1804,6 +1862,7 @@ let adTab='all'
 for(const p of state.posts)if(!p.id){p.id=makeId();p.created=Date.now();p.until=p.created+7*day}
 
 function showAds(tab='all',message=''){
+ if(live)return demoOnly('Rao vặt văn phòng','rao-vat')
  adTab=tab
  const own=state.posts.map((post,i)=>({post,i,own:true,expired:post.until<=Date.now()||post.ended}))
  const other=samples.map((post,i)=>({post,i,own:false})).filter(r=>!state.hiddenAds.includes(r.i))
@@ -1888,6 +1947,7 @@ function adAction(action,b){
 }
 
 function showStores(){
+ if(live)return demoOnly('Gian hàng liên kết','gian-hang')
  panel('Gian hàng liên kết',[
   h(PartnersPage,{closed:closedStore}),
   scenario==='closed'?uiAction('reset-case','Mở lại gian hàng mẫu','light'):null,
@@ -2271,10 +2331,21 @@ document.addEventListener('click',e=>{
   case 'login':case 'register':go(action);break
   case 'share':share();break
   case 'copy-share':copyText($('.summary-copy',drawer).value);break
-  case 'updates':activity();break
+  case 'open-demo':if(['rao-vat','gian-hang','tinh-huong'].includes(target.dataset.demo))location.assign('/?demo=1#'+target.dataset.demo);break
+ case 'updates':if(live)openLive('/orders');else activity();break
   case 'open-update':if(target.dataset.target==='group')showGroup();else orderPage(state.orders.find(o=>o.id===target.dataset.target));break
   case 'favorites':favorites();break
   case 'favorite':{
+   if(commerce){
+    if(!liveBusy){
+     liveBusy=true
+     void commerce.favorite(itemFor(route.view==='detail'?currentId():route.i)).then(result=>{
+      if(result===null)openLive('/login?redirect=%2Faccount%3Ftab%3Dwishlist')
+      else{closeDrawer();notify(result?'Đã lưu yêu thích':'Đã bỏ khỏi yêu thích')}
+     }).catch(e=>notify(e.message)).finally(()=>{liveBusy=false})
+    }
+    break
+   }
    const k=String(route.i),at=state.favorites.indexOf(k)
    if(at<0)state.favorites.unshift(k);else state.favorites.splice(at,1)
    save();closeDrawer();notify(at<0?'Đã lưu yêu thích':'Đã bỏ khỏi yêu thích');break
@@ -2360,9 +2431,10 @@ function enforceDeadline(){
 window.setInterval(enforceDeadline,3000)
 window.addEventListener('focus',enforceDeadline)
 enforceDeadline()
+if(live){void refreshLiveCount();window.addEventListener('pageshow',refreshLiveCount)}
 if(frameSample)openSample(frameSample)
 else {
- const savedPurchase=layers.restorePurchase()
+ const savedPurchase=live?null:layers.restorePurchase()
  if(!savedPurchase)openHash(true)
  else openHash(true,savedPurchase.base).then(()=>{
   if(layers.current!==savedPurchase.layer||drawerOpen)return

@@ -17,6 +17,8 @@ from urllib.request import Request, urlopen
 from playwright.sync_api import expect, sync_playwright
 
 front = os.getenv("GROUP_QA_FRONT", "http://127.0.0.1:5173").rstrip("/")
+prefix = os.getenv("GROUP_QA_PREFIX", "")
+assert prefix in ("", "/live")
 api = os.getenv("GROUP_QA_API", "http://127.0.0.1:3000/api").rstrip("/")
 assert all(urlparse(url).hostname in ("localhost", "127.0.0.1", "::1") for url in (front, api)), "Disposable loopback targets only"
 shots = Path(os.getenv("GROUP_QA_SHOTS", "/tmp/dop-group-shots"))
@@ -99,7 +101,7 @@ staff_token = request("/auth/login", method="POST", data={
 })["accessToken"]
 group = request("/commerce/group-orders", owner_token, "POST", {"name": group_name})
 group_path = f"/commerce/group-orders/{group['id']}"
-room_url = front + "/group-order/" + group["inviteCode"]
+room_url = front + prefix + "/group-order/" + group["inviteCode"]
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv("CHROME"), args=["--no-sandbox", "--disable-dev-shm-usage"])
@@ -121,7 +123,7 @@ with sync_playwright() as p:
 
     minh_token = minh.evaluate("localStorage.getItem('dop_customer_access_token')")
     personal_before = request("/commerce/cart", minh_token)
-    minh.goto(front + "/group-orders")
+    minh.goto(front + prefix + "/group-orders")
     continue_group = minh.get_by_role("link", name="Tiếp tục mua nhóm", exact=True)
     expect(continue_group).to_be_visible()
     continue_group.focus()
@@ -217,7 +219,7 @@ with sync_playwright() as p:
     expect(history.get_by_role("link",name=re.compile(group_name))).to_contain_text("Đã giao")
     expect(history.get_by_role("link",name="Xem nhóm",exact=False)).to_have_count(0)
     capture(history,"09-finished-host")
-    host.goto(front + "/orders")
+    host.goto(front + prefix + "/orders")
     expect(host.get_by_text("Đơn nhóm · "+group_name, exact=True)).to_be_visible()
     rows = request("/commerce/orders", owner_token)
     assert sum(order["id"] == order_id for order in rows) == 1

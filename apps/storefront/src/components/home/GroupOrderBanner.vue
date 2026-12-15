@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { ArrowRight, UsersRound } from '@lucide/vue';
 import * as customer from '../../services/customer';
 import { actions } from '../../runtime/storefront';
@@ -13,6 +13,7 @@ import type { Product } from '../../types';
 import DopSelect from '../common/DopSelect.vue';
 
 const router = useRouter();
+const route = useRoute();
 const duration = ref(30);
 const durationOptions = [
   { value: 15, label: 'Mở 15 phút' },
@@ -48,7 +49,7 @@ async function handleCreateGroup() {
   }
   if (!customer.connected.value) {
     actions.showToast('Đăng nhập để mở phòng đặt đơn nhóm cùng đồng nghiệp.');
-    void router.push({ name: 'login', query: { redirect: '/cart#cart-group-order' } });
+    void router.push({ name: 'login', query: { redirect: route.name === 'group-start' ? '/group-start' : '/cart#cart-group-order' } });
     return;
   }
   busy.value = true;

@@ -1,6 +1,5 @@
-"""Check the full-bleed V43 cart and mock checkout with real fixture products."""
+"""Check the full-bleed V43 cart and mock checkout with explicit demo products."""
 import os
-import re
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -16,7 +15,7 @@ with sync_playwright() as p:
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))
         page.add_init_script("""(() => {
-            localStorage.setItem('dopmart.v43.api.1', JSON.stringify({places:['Quầy lễ tân, tầng 5']}));
+            localStorage.setItem('dopmart.preview.1', JSON.stringify({places:['Quầy lễ tân, tầng 5']}));
             const animate=Element.prototype.animate;
             window.purchaseMotions=[];
             Element.prototype.animate=function(frames,options){
@@ -24,7 +23,7 @@ with sync_playwright() as p:
                 return animate.call(this,frames,options);
             };
         })()""")
-        page.goto(root+"/#san-pham")
+        page.goto(root+"/?demo=1#san-pham")
         topbar=page.locator("#topbar")
         topbar.locator("[data-act=cart]").click()
         drawer=page.locator("#drawer[open]")
@@ -32,25 +31,23 @@ with sync_playwright() as p:
         page.keyboard.press("Escape")
         expect(drawer).to_have_count(0)
         topbar.locator("[data-act=find]").click()
-        drawer.get_by_role("searchbox",name="Tìm món").fill("red bull")
-        result=drawer.locator("#results .row").filter(has=page.get_by_text("Red Bull",exact=True))
-        expect(result.locator("img")).to_be_attached()
-        expect(result.locator("img")).to_have_attribute("src", re.compile("/uploads/products/"))
+        drawer.get_by_role("searchbox",name="Tìm món").fill("ca phe sua")
+        result=drawer.locator("#results .row").filter(has=page.get_by_text("Cà phê sữa",exact=True))
         result.locator("[data-act=quick-add]").click()
-        drawer.get_by_role("searchbox",name="Tìm món").fill("xylitol")
+        drawer.get_by_role("searchbox",name="Tìm món").fill("rong bien")
         drawer.locator("#results [data-act=quick-add]:enabled").first.click()
         drawer.locator("[data-act=cart]").click()
         heading = drawer.get_by_role("heading",name="Giỏ hàng",exact=True)
         expect(drawer.locator('[aria-current=step]')).to_contain_text("Giỏ hàng")
         expect(heading).to_have_css("font-family",'"Dancing Script", Be, cursive')
-        expect(drawer.locator(".cart-line > .photo img").first).to_be_visible()
-        red=drawer.locator(".cart-line").filter(has=page.get_by_text("Red Bull",exact=True))
+        expect(drawer.locator(".cart-line > .photo .pack").first).to_be_visible()
+        red=drawer.locator(".cart-line").filter(has=page.get_by_text("Cà phê sữa",exact=True))
         original=drawer.locator(".dialog-foot .grand strong").inner_text()
-        red.get_by_role("button",name="Tăng Red Bull",exact=True).click()
+        red.get_by_role("button",name="Tăng Cà phê sữa",exact=True).click()
         expect(red.locator("output")).to_have_text("2")
-        red.get_by_role("button",name="Giảm Red Bull",exact=True).click()
+        red.get_by_role("button",name="Giảm Cà phê sữa",exact=True).click()
         expect(drawer.locator(".dialog-foot .grand strong")).to_have_text(original)
-        red.get_by_role("button",name="Xóa Red Bull",exact=True).click()
+        red.get_by_role("button",name="Xóa Cà phê sữa",exact=True).click()
         expect(red).to_have_count(0)
         drawer.get_by_role("button",name="Hoàn tác",exact=True).click()
         expect(drawer.locator(".dialog-foot .grand strong")).to_have_text(original)
@@ -157,5 +154,5 @@ with sync_playwright() as p:
         drawer.get_by_role("button",name="Xem đơn của tôi",exact=True).click()
         expect(drawer.locator(".history-row")).to_have_count(1)
         assert not errors,errors
-        print(f"PASS {w}x{h}: API images, quantity, remove/undo, voucher validation, aligned actions, disclosure, saved delivery, motion, Back/Forward, order and history")
+        print(f"PASS {w}x{h}: demo artwork, quantity, remove/undo, voucher validation, aligned actions, disclosure, saved delivery, motion, Back/Forward, order and history")
         page.close()

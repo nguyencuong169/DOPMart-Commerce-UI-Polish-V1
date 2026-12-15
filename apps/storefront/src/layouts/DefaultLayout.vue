@@ -18,7 +18,7 @@ import { drawerOpen } from "../stores/mobileUi";
 import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewport";
 const route=useRoute();
 const isHome=computed(()=>route.name==='storefront');
-const groupTask=computed(()=>route.name==='group-order'||route.name==='group-orders');
+const groupTask=computed(()=>route.name==='group-order'||route.name==='group-orders'||route.name==='group-start');
 const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);

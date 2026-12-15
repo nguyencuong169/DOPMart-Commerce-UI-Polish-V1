@@ -2,8 +2,9 @@
 import AppIcon from './AppIcon.vue'
 import { packStyle } from '../domain/artwork'
 import { catalogState } from '../domain/catalog'
+import { liveApiBase } from '../services/liveCommerce'
 
-const apiOrigin=(import.meta.env.VITE_V43_API_BASE_URL || '/api').replace(/\/$/,'').replace(/\/api$/i,'')
+const apiOrigin=liveApiBase(import.meta.env.VITE_V43_API_BASE_URL).replace(/\/api$/i,'')
 const bottle=packStyle(16)
 const bottleStyle={
  ...bottle.style,
@@ -12,7 +13,7 @@ const bottleStyle={
  ...(catalogState==='demo'?{}:{backgroundImage:`url("${apiOrigin}/uploads/content/v43-reference-bottles.webp")`}),
 }
 const links = [
- {action:'group',style:'white',title:'Đặt hàng nhóm',copy:'Cùng đồng nghiệp chọn món, gộp một đơn và chia tiền theo từng người.'},
+ {action:'group',style:'white',title:'Đặt hàng nhóm',copy:catalogState==='demo'?'Cùng đồng nghiệp chọn món, gộp một đơn và chia tiền theo từng người.':'Cùng chọn món, trưởng nhóm chốt và thanh toán khi nhận.'},
  {action:'ads',style:'black',title:'Rao vặt',copy:'Mua, bán hoặc tặng đồ cho đồng nghiệp.'},
  {action:'stores',style:'blue',title:'Gian hàng liên kết',copy:'Thêm lựa chọn cho giờ nghỉ từ các cửa hàng đối tác.'},
 ]

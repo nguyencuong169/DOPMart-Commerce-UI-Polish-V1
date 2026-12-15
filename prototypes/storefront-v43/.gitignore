@@ -5,3 +5,6 @@ __pycache__/
 
 # Reassembled offline design kit
 /public/DOP-Mart.zip
+
+# Shared live transaction bundle built from apps/storefront
+/public/live/

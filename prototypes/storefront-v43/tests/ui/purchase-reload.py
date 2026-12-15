@@ -6,11 +6,11 @@ with sync_playwright() as p:
     page = b.new_page(viewport={'width':390,'height':844}, has_touch=True,reduced_motion='reduce')
     page.set_default_timeout(6000)
     root=os.getenv('V43_URL','http://127.0.0.1:5175').rstrip('/')+'/'
-    page.goto(root+'#san-pham')
+    page.goto(root+'?demo=1#san-pham')
     top=page.locator('#topbar')
     drawer=page.locator('#drawer[open]')
     top.locator('[data-act=find]').click()
-    drawer.get_by_role('searchbox', name='Tìm món').fill('red bull')
+    drawer.get_by_role('searchbox', name='Tìm món').fill('ca phe sua')
     drawer.locator('#results [data-act=quick-add]:enabled').first.click()
     page.keyboard.press('Escape')
     expect(drawer).to_have_count(0)

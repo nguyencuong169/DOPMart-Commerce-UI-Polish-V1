@@ -70,13 +70,13 @@ npm run dev:all
 
 ### Chạy thêm prototype Vue 3 v43
 
-Cài phụ thuộc riêng và mở prototype ở `http://localhost:5175`:
+Sau khi cài phụ thuộc ở thư mục gốc, cài phụ thuộc V43 và mở ở `http://localhost:5175`:
 
 ```powershell
 npm ci --prefix prototypes/storefront-v43
 npm run dev:v43
 ```
 
-Sau khi thiết lập API và cơ sở dữ liệu, có thể chạy cả bốn dịch vụ bằng `npm run dev:all:v43`. Trang chủ v43 mặc định đọc danh mục từ API/database. Vite chuyển tiếp `/api`, `/uploads/products` và `/uploads/categories` sang API cổng `3000`. Dùng `http://localhost:5175/?demo=1` nếu cần thử bằng dữ liệu mẫu; các luồng tạo đơn của v43 vẫn là mô phỏng.
+Sau khi thiết lập API và cơ sở dữ liệu, có thể chạy cả bốn dịch vụ bằng `npm run dev:all:v43`. Trang chủ v43 mặc định đọc danh mục từ API/database. Vite chuyển tiếp `/api`, `/uploads/products` và `/uploads/categories` sang API cổng `3000`. Giỏ, đăng nhập, checkout COD, voucher, đơn cá nhân và đặt nhóm chạy API qua `/live/` trên chính cổng 5175; không cần bật cổng 5173 để dùng V43. Chỉ dùng `http://localhost:5175/?demo=1` nếu muốn tạo đơn mô phỏng. Rao vặt và gian hàng liên kết vẫn chỉ có trong demo.
 
 Không chạy QA seed trên database phát triển hoặc production.

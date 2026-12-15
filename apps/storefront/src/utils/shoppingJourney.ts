@@ -16,7 +16,7 @@ export function resumeBrowseScroll(origin:BrowseOrigin|null,from:JourneyRoute,to
 /** Explicit internal destinations only; never accept external or unknown redirect URLs. */
 export function isSafeJourneyRedirect(path:unknown):path is string{
   return typeof path==='string'&&(
-    /^\/(?:products|product|deals|account|orders|checkout|cart|group-orders)?(?:[?#]|$)/.test(path) ||
+    /^\/(?:products|product|deals|account|orders|checkout|cart|group-orders|group-start)?(?:[?#]|$)/.test(path) ||
     /^\/group-order\/[A-Za-z0-9_-]{1,200}(?:[?#]|$)/.test(path)
   );
 }

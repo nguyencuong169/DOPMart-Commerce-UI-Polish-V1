@@ -17,14 +17,14 @@ import {
   ArrowRight,
   ChevronRight,
 } from "@lucide/vue";
-const isReg = ref(false),
+const route = useRoute();
+const isReg = ref(route.query.mode === "register"),
   visible = ref(false),
   name = ref(""),
   contact = ref(""),
   password = ref(""),
   failure = ref("");
-const route = useRoute(),
-  router = useRouter();
+const router = useRouter();
 const redirectPath = computed(() =>
   isSafeJourneyRedirect(route.query.redirect) ? route.query.redirect : null,
 );

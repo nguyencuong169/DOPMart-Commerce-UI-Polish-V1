@@ -2,10 +2,10 @@ import { ref } from 'vue';
 import type { Product } from '../types';
 import { resolveApiBaseUrl } from '../utils/apiBase';
 import { auth } from '../stores/auth';
+import { CUSTOMER_ACCESS_TOKEN_KEY as TOKEN_KEY } from '../utils/customerSession';
 
 export const remote = true;
 const base = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
-const TOKEN_KEY = 'dop_customer_access_token';
 let token = (typeof localStorage !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null) || '';
 export const connected = ref(false);
 export const sessionReady = ref(false);

@@ -9,6 +9,7 @@ Storefront đồ ăn vặt và nước uống cho văn phòng. Dự án dùng Vu
 Yêu cầu Node.js 22.18 trở lên.
 
 ```bash
+npm ci --prefix ../..
 npm ci
 npm run dev
 npm test
@@ -22,11 +23,13 @@ Prototype có điểm vào, CSS và bản build riêng. Khi mở bình thường
 
 Vite chuyển tiếp `/api` và `/uploads/products` đến API cổng `3000`. Khi triển khai tĩnh, giữ hai đường dẫn này cùng origin hoặc đặt `VITE_V43_API_BASE_URL=https://<api-host>/api` trước khi build và cấu hình [CORS](../../SETUP_AND_TEST_GUIDE.md#2-cấu-hình-môi-trường). Không đặt thông tin kết nối database trong frontend.
 
-Mở `http://localhost:5175/?demo=1` để thử dữ liệu mẫu khi API tắt. Giỏ của chế độ dữ liệu thật lưu riêng trên trình duyệt. Checkout, tài khoản, mã giảm giá, đặt nhóm, rao vặt và gian hàng liên kết vẫn là các luồng mô phỏng, chưa gửi giao dịch thật.
+**Mặc định (`:5175`) là chế độ thật.** Trang chủ, danh mục, tìm kiếm và chi tiết vẫn là V43. Giỏ, tài khoản, voucher, checkout COD, đơn hàng và đặt nhóm dùng giao diện giao dịch dùng chung tại `/live/` trên cùng cổng, không yêu cầu mở `:5173`. Sản phẩm thêm từ V43 giữ đúng SKU/quy cách. Giỏ khách lưu cục bộ rồi đồng bộ sau đăng nhập; giỏ của tài khoản đọc/ghi API. Link mời trong nhóm chứa `/live/group-order/<mã>` và không chứa thông tin nhận hàng.
 
-Vite ghi bản build tĩnh vào `dist/`. Mở `/DOP-Mart-responsive.html` để thử với hai khung desktop/mobile và dữ liệu mẫu độc lập. Bản tham chiếu HTML ngoại tuyến nằm ở `public/DOP-Mart.html`.
+Mở `http://localhost:5175/?demo=1` để thử luồng mô phỏng khi API tắt. Demo không ghi vào giỏ thật hay tạo đơn thật, kể cả khi trình duyệt đang đăng nhập. Rao vặt và gian hàng liên kết chưa có API; ở chế độ thật có nhãn và lối mở demo riêng. Checkout thật chỉ hỗ trợ COD; giỏ nhóm chưa hỗ trợ chọn lốc/thùng như giỏ cá nhân.
 
-## Trang và luồng mẫu
+Vite ghi bản build tĩnh vào `dist/`, gồm giao diện giao dịch đã build ở `dist/live/`. Khi host tĩnh, sau phần phục vụ file, rewrite các URL màn hình `/live/*` về `/live/index.html` (không rewrite API, uploads hoặc asset thiếu). Nếu dùng biến `VITE_V43_API_BASE_URL`, build dùng cùng giá trị cho cả hai giao diện. Mở `/DOP-Mart-responsive.html` để thử với hai khung desktop/mobile và dữ liệu mẫu độc lập. Bản tham chiếu HTML ngoại tuyến nằm ở `public/DOP-Mart.html`.
+
+## Trang và luồng mẫu (chỉ khi có `?demo=1`)
 
 | Đường dẫn | Chức năng |
 | --- | --- |

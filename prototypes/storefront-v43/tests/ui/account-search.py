@@ -12,7 +12,7 @@ with sync_playwright() as p:
         page=browser.new_page(viewport={"width":w,"height":h},has_touch=touch,reduced_motion="reduce")
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))
-        page.goto(base+"/#dang-nhap")
+        page.goto(base+"/?demo=1#dang-nhap")
         expect(page.get_by_role("heading",name="Đăng nhập",exact=True)).to_be_visible()
         expect(page.get_by_text("Bản thử · Không dùng mật khẩu thật")).to_be_visible()
         expect(page.get_by_role("heading",name="Đăng nhập",exact=True)).to_have_css("font-family",'"Dancing Script", Be, cursive')
@@ -62,9 +62,8 @@ with sync_playwright() as p:
         add=drawer.locator("#results button[data-act=quick-add]").first
         assert add.bounding_box()["width"]>=44 and add.bounding_box()["height"]>=44
         add.click()
-        expect(drawer.get_by_role("button",name="Hoàn tác")).to_be_visible()
-        drawer.get_by_role("button",name="Hoàn tác").click()
-        expect(drawer.get_by_text("Đã hoàn tác")).to_be_visible()
+        expect(drawer.get_by_text("Đã thêm 1 × Red Bull")).to_be_visible()
+        expect(page.locator("#topbar .cart-count")).to_have_text("1")
         drawer.locator("#results .search-item").first.click()
         expect(page.locator(".screen.detail")).to_be_visible()
         page.locator(".screen.detail").get_by_role("button",name="Quay lại kết quả tìm kiếm",exact=True).filter(visible=True).first.click()
@@ -75,5 +74,5 @@ with sync_playwright() as p:
         expect(title).to_have_text("Sản phẩm")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not errors, errors
-        print(f"PASS {w}x{h}: demo login, link to register, live search, filter, add/undo, return to results")
+        print(f"PASS {w}x{h}: demo login, link to register, live search, filter, add, return to results")
         page.close()

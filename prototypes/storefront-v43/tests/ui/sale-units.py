@@ -11,6 +11,13 @@ shots=os.getenv("CATALOG_SHOTS")
 with urlopen(root+"/api/products?availableOnly=1") as response:
     products=[p for p in json.load(response) if p["category"]!="combo"]
 assert len({p["id"] for p in products})==29
+red_product=next(p for p in products if p["id"]=="sku-04990")
+red_single=next(u for u in red_product["units"] if u["multiplier"]==1)
+red_image="/"+(red_single.get("imagePath") or red_product["imagePath"]).lstrip("/")
+milk=next(p for p in products if p["id"]=="sku-00362")
+milk_single=next(u for u in milk["units"] if u["multiplier"]==1)
+milk_image="/"+(milk_single.get("imagePath") or milk["imagePath"]).lstrip("/")
+
 
 def save(page,name):
     if not shots:
@@ -34,11 +41,11 @@ with sync_playwright() as pw:
         expect(cards.locator(".miniature")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
         if compact:
-            assert cards.locator("strong").first.is_hidden()
+            expect(cards.locator(".shop-card-link").first).to_have_accessible_name(re.compile(r".+"))
             expect(page.locator(".shop-filters button > span")).to_have_count(0)
         else:
             expect(cards.locator("strong").first).to_be_visible()
-            expect(page.locator(".shop-filters button > span").first).to_be_visible()
+            expect(page.get_by_role("group",name="Loại sản phẩm")).to_be_visible()
             assert page.locator("#topbar").evaluate("""el=>{
               const [start,nav,end]=['.bar-start','#nav','.bar-end'].map(s=>el.querySelector(s).getBoundingClientRect());
               return start.right<=nav.left+1 && nav.right<=end.left+1;
@@ -48,7 +55,7 @@ with sync_playwright() as pw:
         expect(page.get_by_role("button",name="Đồ uống",exact=True)).to_have_attribute("aria-pressed","true")
         single=cards.filter(has=page.locator("strong",has_text=re.compile("^Red Bull$")))
         expect(single.locator(".shop-price")).to_have_text(re.compile("12.500"))
-        expect(single.locator(".main-pack img")).to_have_attribute("src",re.compile(r"/sku-04990/can\.jpg$"))
+        expect(single.locator(".main-pack img")).to_have_attribute("src",red_image)
         expect(single.locator(".price-unit")).to_have_text("/ lon")
         if width in (390,1440):
             save(page,f"catalog-{width}")
@@ -56,11 +63,12 @@ with sync_playwright() as pw:
         expect(cards).to_have_count(1)
         card=cards.first
         expect(card.locator(".shop-card-link")).to_have_attribute("aria-label",re.compile("TH true MILK ít đường"))
-        expect(card.locator(".main-pack img")).to_have_attribute("src",re.compile("it-duong-110"))
-        expect(card.locator(".price-unit")).to_have_text("/ hộp")
+        expect(card.locator(".main-pack img")).to_have_attribute("src",milk_image)
+        expect(card.locator(".price-line")).to_contain_text(re.compile(r"hộp|110\s*ml",re.I))
         # Direct quick-add is one carton, not the pack.
         if compact:
             card.locator("[data-act=quick-add]").click()
+            expect(page.locator("#topbar .cart-count")).to_have_text("1")
         card.locator(".shop-card-link").click()
         expect(page.locator(".product-intro h1")).to_have_text("TH true MILK ít đường")
         expect(page.locator(".current-price b")).to_have_text("7.000đ")
@@ -83,9 +91,11 @@ with sync_playwright() as pw:
         pack.click()
         if compact:
             purchase.click()
+            expect(page.locator("#topbar .cart-count")).to_have_text("2")
             page.locator("#topbar .cart-trigger").click()
-            expect(page.locator("#drawer .line-text").filter(has_text="Hộp 110ml")).to_have_count(1)
-            expect(page.locator("#drawer .line-text").filter(has_text="Lốc 4 hộp")).to_have_count(1)
+            expect(page).to_have_url(root+"/live/cart")
+            units = page.evaluate("JSON.parse(localStorage.getItem('dop_remote_guest_cart'))")
+            assert sorted(row["unitMultiplier"] for row in units) == [1,4], units
         page.goto(root+"/#san-pham?category=drinks")
         single.locator(".shop-card-link").click()
         expect(page.locator(".current-price b")).to_have_text("12.500đ")

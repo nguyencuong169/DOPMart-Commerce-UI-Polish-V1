@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { commerceUrl, createLiveCommerce, liveLine } from '../src/services/liveCommerce.ts'
+import type { Product } from '../src/domain/catalog.ts'
+
+const carton:Product = {
+ id:8, cat:2, shop:0, theme:0, facts:[], sourceId:'sku-8', name:'Sữa', desc:'',
+ unit:'Lốc 4 hộp', amount:'Lốc 4 hộp', price:24000, onHand:5, available:1, multiplier:4, unitKey:'pack4',
+}
+const single:Product = {...carton, id:7, unit:'Hộp', price:6500, available:5, multiplier:1, unitKey:'single'}
+function cache(values:Record<string,string>={}){
+ return {get length(){return Object.keys(values).length},getItem:(key:string)=>values[key]??null,
+ setItem:(key:string,value:string)=>{values[key]=value},removeItem:(key:string)=>{delete values[key]},
+ clear:()=>{for(const key of Object.keys(values))delete values[key]},key:(index:number)=>Object.keys(values)[index]??null}
+}
+test('V43 shares the real guest cart without reading or writing demo purchases',async()=>{
+ const store=cache({'dopmart.preview.1':'sample-cart'})
+ const c=createLiveCommerce('/api',store,async()=>{throw Error('Guest addition must not call API')})
+ assert.equal(commerceUrl('/cart'),'/live/cart')
+ assert.equal(await c.add(carton,1),1)
+ assert.equal(await c.add(single,1),2)
+ await assert.rejects(c.add(single,1),/tồn kho/)
+ assert.equal(store.getItem('dopmart.preview.1'),'sample-cart')
+ const rows=JSON.parse(store.getItem('dop_remote_guest_cart')!)
+ assert.deepEqual(rows.map((r:{unitId:string})=>r.unitId),['pack4','single'])
+})
+test('signed-in additions send the exact sale unit and reject simulated items',async()=>{
+ const store=cache({dop_customer_access_token:'synthetic'})
+ const requests:unknown[]=[]
+ const c=createLiveCommerce('/api',store,async (path,init)=>{
+  requests.push([path,init?.method,init?.body,(init?.headers as Record<string,string>).Authorization])
+  return Response.json(init?.method==='GET'?[]:{ok:true})
+ })
+ assert.equal(await c.add(carton,1),1)
+ assert.deepEqual(requests,[
+  ['/api/commerce/cart','GET',undefined,'Bearer synthetic'],
+  ['/api/commerce/cart/sku-8','PUT','{"unitId":"pack4","quantity":1}','Bearer synthetic'],
+ ])
+ assert.throws(()=>liveLine({...carton,sourceId:undefined}),/demo/)
+ assert.equal(store.getItem('dop_remote_guest_cart'),null)
+})
+test('an unavailable API never writes a substitute local transaction',async()=>{
+ const store=cache({dop_customer_access_token:'synthetic'})
+ const c=createLiveCommerce('/api',store,async()=>new Response(null,{status:503}))
+ await assert.rejects(c.add(carton,1),/Chưa cập nhật/)
+ assert.equal(store.getItem('dop_remote_guest_cart'),null)
+})

@@ -11,11 +11,11 @@ export const useShellStore=defineStore('shell',()=>{
  return {chrome,search}
 })
 export const useShoppingStore=defineStore('shopping',()=>{
- const isolated=catalogState==='error'||Boolean(new URLSearchParams(location.search).get('khung'))
+ const isolated=catalogState!=='demo'||Boolean(new URLSearchParams(location.search).get('khung'))
  const session=reactive(localStorefront.load(isolated))
  const drafts=reactive(loadDrafts(isolated))
  if (!isolated) watch(drafts,storeDrafts,{deep:true,flush:'sync'})
- function persist(){return catalogState!=='error'&&localStorefront.save(session)}
+ function persist(){return catalogState==='demo'&&!isolated&&localStorefront.save(session)}
  function collectionIds(section:number,category=0){return localStorefront.products(section,category,session.ordered)}
  function suggested(){return bestSellers(session.ordered)}
  return {session,drafts,persist,collectionIds,suggested}

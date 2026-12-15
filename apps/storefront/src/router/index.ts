@@ -13,8 +13,10 @@ const DealsPage = () => import('../pages/DealsPage.vue');
 const CatalogPage = () => import('../pages/CatalogPage.vue');
 const ProductDetailPage = () => import('../pages/ProductDetailPage.vue');
 const GroupOrderPage = () => import('../pages/GroupOrderPage.vue');
+const GroupStartPage = () => import('../pages/GroupStartPage.vue');
 const GroupOrdersPage = () => import('../pages/GroupOrdersPage.vue');
-export const router = createRouter({ history: createWebHistory(),
+const fromV43 = import.meta.env.BASE_URL === '/live/';
+export const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL),
   scrollBehavior(to,from,savedPosition){
     if(savedPosition)return savedPosition;
     const resumeTop=resumeBrowseScroll(browseOrigin.value,from,to);
@@ -27,6 +29,7 @@ export const router = createRouter({ history: createWebHistory(),
   { name: 'account', path: '/account', component: AccountPage },
   { name: 'cart', path: '/cart', component: CartPage },
   { name: 'group-order', path: '/group-order/:code', component: GroupOrderPage },
+  { name: 'group-start', path: '/group-start', component: GroupStartPage },
   { name: 'group-orders', path: '/group-orders', component: GroupOrdersPage },
   { name: 'checkout', path: '/checkout', component: CheckoutPage },
   { name: 'orders', path: '/orders', component: OrdersPage },
@@ -38,6 +41,10 @@ export const router = createRouter({ history: createWebHistory(),
 ] });
 
 router.beforeEach(async to=>{
+  if(fromV43 && (to.name==='storefront'||(to.name==='catalog'&&!Object.keys(to.query).length))){
+    window.location.replace(to.name==='storefront'?'/':'/#san-pham');
+    return false;
+  }
   if(remote)await restoreSession();
   return remote&&['account','orders','checkout','group-order','group-orders'].includes(String(to.name))&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
 });
