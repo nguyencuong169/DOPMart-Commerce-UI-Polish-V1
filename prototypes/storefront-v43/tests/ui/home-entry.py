@@ -12,14 +12,14 @@ with sync_playwright() as p:
                         (844, 390, True), (900, 720, False), (1440, 900, False), (1920, 1080, False)]:
         page = browser.new_page(viewport={"width":w,"height":h}, has_touch=touch, reduced_motion="reduce")
         page.goto(root)
-        hero = page.locator(".home-fold")
+        hero = page.locator(".home-fold .hero")
         banners = page.get_by_role("region", name="Tiện ích văn phòng")
         tour = page.locator(".home-collections")
         expect(hero).to_be_visible()
-        expect(banners.get_by_role("button")).to_have_count(3)
-        assert banners.evaluate("""node => node.previousElementSibling.matches('.home-collections') &&
-                                            node.previousElementSibling.previousElementSibling.matches('.home-fold')""")
-        btns = banners.get_by_role("button").all()
+        expect(banners.locator(".office-link")).to_have_count(3)
+        assert banners.evaluate("""node => node.previousElementSibling.matches('.hero') &&
+                                            node.parentElement.nextElementSibling.matches('.home-collections')""")
+        btns = banners.locator(".office-link").all()
         assert [btn.get_attribute("aria-label") for btn in btns] == [
             "Đặt hàng nhóm", "Rao vặt", "Gian hàng liên kết"]
         artwork=banners.get_by_role("button",name="Đặt hàng nhóm").locator(".bottles")
@@ -33,8 +33,8 @@ with sync_playwright() as p:
         top = banners.bounding_box()
         fold = hero.bounding_box()
         showroom = tour.bounding_box()
-        assert abs(fold["y"]+fold["height"]-showroom["y"]) <= 2, (w,fold,showroom)
-        assert abs(showroom["y"]+showroom["height"]-top["y"]) <= 2, (w,showroom,top)
+        assert top["y"] >= fold["y"] + fold["height"] - 0.08 * h, (w,fold,top)
+        assert abs(top["y"]+top["height"]-showroom["y"]) <= 2, (w,top,showroom)
         for b in btns:
             box=b.bounding_box()
             assert box["width"]>=44 and box["height"]>=44,(w,box)
@@ -69,5 +69,5 @@ with sync_playwright() as p:
         page.get_by_role("tab",name="Combo").click()
         expect(page.locator(".tour-title")).to_have_text("Combo")
         assert page.locator("#tour-panel-4 .shop-card").count()>0
-        print(f"PASS {w}x{h}: hero -> working tour -> office banners")
+        print(f"PASS {w}x{h}: hero -> working office banners -> live showroom")
         page.close()

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from './AppIcon.vue'
 import { packStyle } from '../domain/artwork'
 import { catalogState } from '../domain/catalog'
 
@@ -11,7 +12,7 @@ const bottleStyle={
  ...(catalogState==='demo'?{}:{backgroundImage:`url("${apiOrigin}/uploads/content/v43-reference-bottles.webp")`}),
 }
 const links = [
- {action:'group',style:'white',title:'Đặt hàng nhóm',copy:'Chọn món cho từng người, gộp đơn và chia tiền sau giảm giá.'},
+ {action:'group',style:'white',title:'Đặt hàng nhóm',copy:'Cùng đồng nghiệp chọn món, gộp một đơn và chia tiền theo từng người.'},
  {action:'ads',style:'black',title:'Rao vặt',copy:'Mua, bán hoặc tặng đồ cho đồng nghiệp.'},
  {action:'stores',style:'blue',title:'Gian hàng liên kết',copy:'Thêm lựa chọn cho giờ nghỉ từ các cửa hàng đối tác.'},
 ]
@@ -24,4 +25,5 @@ const links = [
   <i v-if="link.action==='group'" class="pack" :class="bottle.atlas" :style="bottleStyle" aria-hidden="true"></i>
   <i v-if="link.action==='stores'" class="ice" aria-hidden="true"></i>
  </button>
+ <button type="button" class="play" data-act="demo" title="Xem chuyển động" aria-label="Xem chuyển động"><AppIcon name="play" /></button>
 </template>

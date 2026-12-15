@@ -46,7 +46,7 @@ const navigation: {action: string; name: string; label: string; caption?: string
           :data-act="item.action" :aria-label="item.label"
           :aria-haspopup="item.dialog ? 'dialog' : undefined"
           :aria-current="(item.section === chrome.department || item.views.includes(chrome.view)) ? 'page' : undefined">
-          <AppIcon :name="item.name" /><span>{{ item.caption ?? item.label }}</span>
+          <AppIcon :name="item.name" /><span>{{ chrome.view === "home" ? item.label : (item.caption ?? item.label) }}</span>
         </button>
       </nav>
       <div class="bar-end">

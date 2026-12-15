@@ -1,0 +1,176 @@
+/* Site V20: the landing frame has a 74.1% hero and an offset promo band below.
+   Keep the real V43 collections after this frame and scope the chrome to Home. */
+#viewport[data-view=home]{--vh:max(510px,100svh);--v20-nav-text:#f3f7ff}
+#viewport[data-view=home] #topbar{
+ height:calc(var(--vh)*.1135);padding-inline:3.25%
+}
+#viewport[data-view=home] :is(.bar-start,.bar-end){gap:clamp(5px,1.15vw,24px)}
+#viewport[data-view=home] #topbar .brand{width:clamp(110px,10.65vw,194px)}
+#viewport[data-view=home] #topbar .ico{width:clamp(22px,1.75vw,30px);stroke-width:1.75}
+#viewport[data-view=home] #topbar .cart-trigger .ico{width:clamp(24px,1.95vw,32px)}
+#viewport[data-view=home] #nav{display:flex;gap:clamp(16px,2.35vw,56px)}
+#viewport[data-view=home] #nav .icon-btn{
+ display:inline-flex;width:auto;height:44px;padding:0;
+ font-weight:500;font-size:clamp(.875rem,1.12vw,1.25rem);letter-spacing:-.012em;color:var(--v20-nav-text)
+}
+#viewport[data-view=home] #nav .icon-btn>span{display:inline}
+#viewport[data-view=home] #nav :is(.ico,[data-act=shop-section]){display:none}
+#viewport[data-view=home] #nav .icon-btn:is([aria-current=page],:hover,:focus-visible){color:var(--on-brand)}
+#viewport[data-view=home] #nav .icon-btn::after{width:20px;bottom:1px}
+#viewport[data-view=home] .home-fold{height:var(--vh);position:relative}
+#viewport[data-view=home] .home-fold .hero{height:74.1%;background:transparent}
+#viewport[data-view=home] .home-fold .copy{top:28%;translate:none;left:9.5%;width:37%}
+#viewport[data-view=home] .hero .copy h1{
+ font-size:min(5.1vw,8.8vh);line-height:1.12;letter-spacing:-.052em;font-weight:700;text-wrap:wrap
+}
+#viewport[data-view=home] .hero .copy p{
+ font-size:clamp(.875rem,min(1.21vw,2.2vh),1.5rem);line-height:1.65;
+ margin-top:calc(var(--vh)*.028);width:auto;max-width:88%;letter-spacing:-.008em;text-wrap:balance
+}
+#viewport[data-view=home] .hero.salty .copy p{max-width:82%}
+#viewport[data-view=home] .home-fold .showcase{left:43%;width:45%;top:16.8%;transform:none}
+#viewport[data-view=home] .home-fold .salty .showcase{left:44%;width:42%;top:20%}
+#viewport[data-view=home] .hero-actions{
+ flex-direction:row;align-items:center;margin-top:clamp(16px,4vh,56px);gap:clamp(16px,2.4vw,38px)
+}
+#viewport[data-view=home] .home-fold .promos{
+ position:absolute;inset:auto 0 0;min-height:0;height:32.99%;display:flex
+}
+#viewport[data-view=home] .promos .white{height:78.53%}
+#viewport[data-view=home] .promos .tile-copy>span{line-height:1.53}
+@media(min-width:741px) and (max-width:1000px){
+ #viewport[data-view=home] #topbar{padding-inline:1.35%}
+ #viewport[data-view=home] :is(.bar-start,.bar-end){gap:0}
+ #viewport[data-view=home] #topbar .brand{width:clamp(88px,11.7vw,115px)}
+ #viewport[data-view=home] #nav{gap:clamp(12px,1.6vw,16px)}
+}
+@media(max-width:800px),(max-width:1000px) and (max-aspect-ratio:11/10){
+ #viewport[data-view=home] #nav{display:none}
+}
+@media(max-width:740px),(max-aspect-ratio:11/10){
+ #viewport[data-view=home]{--vh:max(550px,100dvh)}
+ #viewport[data-view=home] #topbar{height:calc(60px + env(safe-area-inset-top))}
+ #viewport[data-view=home] :is(.bar-start,.bar-end){gap:2px}
+ #viewport[data-view=home] #topbar .brand{width:clamp(84px,24vw,118px)}
+ #viewport[data-view=home] #topbar .ico{width:20px;stroke-width:1.85}
+ #viewport[data-view=home] #topbar .cart-trigger .ico{width:22px}
+ #viewport[data-view=home] .screen.home{display:flex;flex-direction:column}
+ #viewport[data-view=home] .home-fold{display:contents}
+ #viewport[data-view=home] .home-fold .hero{order:1;background:var(--mart);height:clamp(380px,108vw,570px);flex:none}
+ #viewport[data-view=home] .home-fold .promos{order:2;position:relative;display:block;height:auto}
+ #viewport[data-view=home] .home-collections{order:3}
+ #viewport[data-view=home] .home-fold .showcase{left:57%;width:88%;top:23%}
+ #viewport[data-view=home] .home-fold .salty .showcase{left:62%;width:77%;top:26%}
+ #viewport[data-view=home] .home-fold .copy{left:6%;top:26%;width:88%}
+ #viewport[data-view=home] .hero .copy h1{font-size:8.85vw;line-height:1.14;letter-spacing:-.045em}
+ #viewport[data-view=home] .hero .copy p{
+  font-size:clamp(.875rem,3.57vw,1.25rem);line-height:1.5;margin-top:4.6vw;max-width:55%;color:var(--on-brand)
+ }
+ #viewport[data-view=home] .hero .copy :is(p br:last-of-type,p .extra-copy){display:none}
+ #viewport[data-view=home] .hero-actions{margin-top:5vw;gap:0}
+ #viewport[data-view=home] :is(.hero .pages,.hero-actions .steps,.home-fold .play){display:none}
+ #viewport[data-view=home] .promo{height:55vw}
+ #viewport[data-view=home] .promos .promo.white{height:58.2vw}
+ #viewport[data-view=home] .promo.black{height:49vw}
+ #viewport[data-view=home] .promo :is(strong,.tile-copy>span){letter-spacing:-.03em}
+ #viewport[data-view=home] .promo .tile-copy{left:11.4%;width:68%;top:18.8%;transform:none}
+ #viewport[data-view=home] .promo strong{font-size:5.27vw;line-height:1.26}
+ #viewport[data-view=home] .promo .tile-copy>span{margin-top:3.4vw;font-size:max(14px,3.37vw);line-height:1.53;letter-spacing:-.003em}
+ #viewport[data-view=home] .promo.white .tile-copy{width:51%}
+ #viewport[data-view=home] .promo.white strong{font-size:5.5vw;max-width:41vw}
+ #viewport[data-view=home] .promo.white .pack{height:126%;left:80.9%;top:11%}
+ #viewport[data-view=home] .promo.black .tile-copy{width:59%}
+ #viewport[data-view=home] .promo.black::before{font-size:47vw;bottom:-.1em;left:46%}
+ #viewport[data-view=home] .promo.blue .tile-copy{width:74%}
+ #viewport[data-view=home] .promo.blue .ice{height:22%}
+}
+@media(min-width:540px) and (max-aspect-ratio:11/10),(min-width:540px) and (max-width:740px){
+ #viewport[data-view=home] .home-fold .hero{height:max(74vw,460px)}
+ #viewport[data-view=home] .home-fold .showcase{width:64%;top:20%;left:55%}
+ #viewport[data-view=home] .home-fold .salty .showcase{width:60%;left:57%}
+ #viewport[data-view=home] .home-fold .copy{width:77%;top:24%}
+ #viewport[data-view=home] .hero .copy h1{font-size:7.35vw}
+ #viewport[data-view=home] .hero .copy p{font-size:clamp(1rem,2.5vw,1.5rem);margin-top:3vw;max-width:60%}
+ #viewport[data-view=home] .hero-actions{margin-top:4vw}
+ #viewport[data-view=home] .promos .promo{height:39vw}
+ #viewport[data-view=home] .promo .tile-copy{top:20%}
+ #viewport[data-view=home] .promo strong{font-size:4.1vw;max-width:none}
+ #viewport[data-view=home] .promo .tile-copy>span{font-size:2.65vw;margin-top:2vw}
+}
+@media(max-width:560px){
+ #viewport[data-view=home] .home-fold .hero{height:clamp(377px,112vw,565px)}
+ #viewport[data-view=home] .home-fold .hero .copy{left:9%;width:87%;top:26%}
+ #viewport[data-view=home] .hero .copy h1{font-size:clamp(1.68rem,8.45vw,2.8rem);letter-spacing:-.037em;line-height:1.15}
+ #viewport[data-view=home] .hero .copy p{font-size:clamp(.813rem,3.43vw,1rem);margin-top:4.1vw;line-height:1.46;max-width:57%;text-wrap:pretty}
+ #viewport[data-view=home] .hero:not(.salty) .showcase{left:55%;width:92%;top:22.5%;transform:rotate(-2deg)}
+ #viewport[data-view=home] .hero.salty .showcase{width:77%;left:60%;top:27%}
+ #viewport[data-view=home] .hero-actions{margin-top:5vw}
+ #viewport[data-view=home] .hero-actions .explore.solid{padding:8px 17px;min-width:0;min-height:41px}
+ #viewport[data-view=home] .promo .tile-copy{left:9%;top:50%;transform:translateY(-50%)}
+ #viewport[data-view=home] .promo.white .tile-copy{width:52%}
+ #viewport[data-view=home] .promo.white .pack{left:81%;height:121%}
+ #viewport[data-view=home] .promo strong,#viewport[data-view=home] .promo.white strong{font-size:clamp(1rem,4.9vw,1.44rem)}
+ #viewport[data-view=home] .promo .tile-copy>span{font-size:clamp(.8rem,3.32vw,1rem);line-height:1.45;margin-top:2.8vw}
+ #viewport[data-view=home] .promos .promo.white{height:max(185px,56vw)}
+ #viewport[data-view=home] .promos .promo.black{height:max(166px,47.5vw)}
+ #viewport[data-view=home] .promos .promo.blue{height:max(175px,50vw)}
+ #viewport[data-view=home] .promo.blue .tile-copy{top:41%}
+}
+@media(orientation:landscape) and (min-width:741px) and (max-height:525px){
+ #viewport[data-view=home]{--vh:max(340px,100dvh)}
+ #viewport[data-view=home] #topbar{height:48px}
+ #viewport[data-view=home] .home-fold{height:auto}
+ #viewport[data-view=home] .home-fold .hero{height:var(--vh)}
+ #viewport[data-view=home] .home-fold .hero .copy{left:9.5%;top:22%;width:40%}
+ #viewport[data-view=home] .home-fold .hero .copy h1{font-size:min(4.6vw,9.4svh);line-height:1.12}
+ #viewport[data-view=home] .home-fold .hero .copy p{font-size:.85rem;margin-top:2.5svh}
+ #viewport[data-view=home] .hero-actions{margin-top:3svh}
+ #viewport[data-view=home] .home-fold .showcase{left:49%;top:16%;width:40%}
+ #viewport[data-view=home] .home-fold .promos{position:relative;height:max(185px,43svh)}
+ #viewport[data-view=home] .promos .white{height:100%}
+ #viewport[data-view=home] .promos .white .pack{height:118%}
+ #viewport[data-view=home] .home-fold .play{display:none}
+ #viewport[data-view=home] .promos .promo .tile-copy{top:14%}
+ #viewport[data-view=home] .promos .promo .tile-copy>span{font-size:.8rem}
+ #viewport[data-view=home] .promos .blue .ice{height:14%}
+}
+@media(min-aspect-ratio:19/10){
+ #viewport[data-view=home] .home-fold .copy{width:min(36%,64vh)}
+ #viewport[data-view=home] .promos .promo .tile-copy{top:17%}
+ #viewport[data-view=home] .promos .white .tile-copy{top:20%}
+}
+@media(min-aspect-ratio:11/10) and (min-width:741px){
+ #viewport[data-view=home] .promos .promo{height:100%}
+ #viewport[data-view=home] .promos .promo.white{width:49.3%;height:78.53%}
+ #viewport[data-view=home] .promos .promo.black{width:25%}
+ #viewport[data-view=home] .promos .promo.blue{width:25.7%}
+}
+@media(max-aspect-ratio:14/10) and (min-aspect-ratio:11/10) and (min-width:741px){
+ #viewport[data-view=home] .home-fold .copy{top:31%;width:38%}
+ #viewport[data-view=home] .hero .copy h1{font-size:5.25vw}
+ #viewport[data-view=home] .home-fold .showcase{top:18%;width:48%;left:42%}
+}
+@media(min-width:741px) and (max-width:1010px) and (min-aspect-ratio:11/10){
+ #viewport[data-view=home] .home-fold .copy{top:24%;left:7%;width:38%}
+ #viewport[data-view=home] .hero .copy p{font-size:.875rem;line-height:1.46}
+ #viewport[data-view=home] .promos .promo .tile-copy{top:16%;left:9%;width:83%;transform:none}
+ #viewport[data-view=home] .promos .white .tile-copy{top:22%;left:14%;width:60%}
+ #viewport[data-view=home] .promo strong{font-size:clamp(1rem,min(1.62vw,3.2vh),2rem);line-height:1.35}
+ #viewport[data-view=home] .promo .tile-copy>span{font-size:.8125rem;line-height:1.4}
+ #viewport[data-view=home] .promo.blue .ice{height:14%}
+}
+@media(min-width:540px) and (max-aspect-ratio:11/10),(min-width:540px) and (max-width:740px){
+ #viewport[data-view=home] .promos :is(.promo.white,.promo.black,.promo.blue){height:39vw}
+}
+@media(max-width:355px){
+ #viewport[data-view=home] .home-fold .hero .copy{top:23%;left:7%}
+ #viewport[data-view=home] .hero .copy h1{font-size:8.5vw}
+ #viewport[data-view=home] .hero .copy p{font-size:.8rem}
+ #viewport[data-view=home] .hero .hero-actions{margin-top:15px}
+ #viewport[data-view=home] .hero .explore.solid{min-height:39px;padding:7px 15px}
+}
+@media(orientation:landscape) and (min-width:741px) and (max-height:525px){
+ #viewport[data-view=home] .home-fold .hero .copy{left:7%;top:22%;width:40%}
+ #viewport[data-view=home] .promos .promo.white{height:100%}
+ #viewport[data-view=home] .promos .promo .tile-copy{top:14%}
+}

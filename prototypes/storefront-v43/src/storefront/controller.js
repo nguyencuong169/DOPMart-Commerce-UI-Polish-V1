@@ -183,17 +183,20 @@ function home(i){
  return `<div class="home-fold"><div class="hero ${i?'salty':''}">
    ${cover}
    <div class="copy">
-    <h1>${i?'Giòn tan<br>giờ nghỉ':'Giờ nghỉ,<br>chọn món gì?'}</h1>
-    <p>${i?'Bánh ngọt, hạt rang và snack cho cả phòng.':'Chọn món cho mình hoặc đặt chung với cả phòng.'}</p>
+    <h1>${i?'Giòn tan<br>giờ nghỉ':'Small money<br>Big happy'}</h1>
+    <p>${i?'Snack khoai tây, khô gà hay bánh ngọt?<br> Rủ cả phòng đặt chung một đơn.':'Ở nhà có vợ - Ở công ty có DOP.<br>Siêu thị đồ ăn vặt online tại văn phòng.<br><span class="extra-copy">Chọn món cho riêng bạn hoặc cả nhóm.</span>'}</p>
     <div class="hero-actions">
-     <button type="button" data-act="browse" class="hero-primary">Xem sản phẩm</button>
-     <button type="button" data-act="group" class="hero-secondary">Đặt hàng nhóm</button>
+     <button type="button" data-act="browse" class="icon-btn explore solid" aria-label="Xem sản phẩm" title="Xem sản phẩm">${svg('bag')}<span class="phone-caption">Xem sản phẩm</span></button>
+     <div class="steps" role="group" aria-label="Chuyển trang">
+      <button type="button" class="line-btn" data-act="prev" aria-label="Trang trước" title="Trang trước"><span class="line-mark"></span></button><button type="button" class="line-btn" data-act="next" aria-label="Trang sau" title="Trang sau"><span class="line-mark"></span></button>
+     </div>
     </div>
    </div>
    ${pagination(i,'slide')}
-  </div></div>
-  ${homeTour()}
-  <section class="promos office-links" aria-label="Tiện ích văn phòng"></section>`
+  </div>
+  <section class="promos office-links" aria-label="Tiện ích văn phòng"></section>
+  </div>
+  ${homeTour()}`
 }
 let activeTour=null
 const shopIcons=['grid','spark','discount','flame','bundle','ticket']
