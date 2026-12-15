@@ -211,10 +211,20 @@ onMounted(loadHome);
           </div>
         </div>
       </section>
+      <PromoBanner
+        v-if="shelf.id === 'new' && (hasCatalogItems || initialLoading)"
+        :loading="initialLoading"
+        data-reveal
+      />
     </template>
-    <PromoBanner v-if="hasCatalogItems || initialLoading" :loading="initialLoading" data-reveal />
     <GroupOrderBanner v-if="hasCatalogItems || initialLoading" data-reveal />
-    <div class="container home-voucher-link"><RouterLink to="/deals" class="office-quick-pill"><span class="office-quick-copy"><strong>Voucher DOP</strong></span><ArrowRight :size="18" aria-hidden="true" /></RouterLink></div>
+    <section v-if="!hasCatalogItems && !initialLoading" class="section-block home-voucher-fallback">
+      <div class="container">
+        <RouterLink to="/deals" class="home-banner-link">
+          Voucher DOP <ArrowRight :size="16" aria-hidden="true" />
+        </RouterLink>
+      </div>
+    </section>
     <div v-if="recent.length" class="container commerce28-home-recent" data-reveal>
       <DiscoveryShelf
         :items="recent"
@@ -357,8 +367,11 @@ onMounted(loadHome);
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.home-voucher-link { margin-block:12px; }
-.home-voucher-link .office-quick-pill { min-height:44px; }
+#storefront-view > .home-voucher-fallback {
+  max-width: var(--container-max-width);
+  margin-inline: auto;
+  padding-inline: var(--commerce-page-gutter);
+}
 .home-about-title { font-size: 16px; margin: 0; }
 .home-about-facts { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .home-about-facts span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }

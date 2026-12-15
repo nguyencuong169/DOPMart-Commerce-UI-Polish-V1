@@ -454,6 +454,7 @@
 }
 
 .storefront-layout[data-home-theme] {
+  background-color: color-mix(in srgb, var(--commerce-promo-warm) 22%, var(--commerce-paper));
   position: relative;
   isolation: isolate;
 }
@@ -594,120 +595,141 @@
   line-height: 1.5;
 }
 
-.commerce-promo-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(12px, 1.5vw, 22px);
+@media (min-width: 768px) {
+  #storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .product-media {
+    padding: 4px;
+  }
 }
 
-.commerce-promo {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  align-items: center;
-  gap: clamp(16px, 2vw, 24px);
-  padding: clamp(20px, 2.3vw, 28px);
-  border: 1px solid transparent;
-  border-radius: 18px;
-  min-height: 196px;
-  overflow: hidden;
+#storefront-view.commerce-home .commerce-shelf .section-heading::before {
+  content: "";
+  display: inline-block;
+  width: .31em;
+  height: .82em;
+  margin-right: .4em;
+  border-radius: 1em;
+  transform: skew(-12deg);
+  background: var(--commerce-action);
 }
 
-.commerce-promo.combo-promo {
-  background: linear-gradient(125deg,var(--commerce-neutral),var(--commerce-action));
-  color: var(--commerce-action-hover);
-  border-color: var(--commerce-action);
+#storefront-view.commerce-home #featured-shelf .section-heading::before {
+  background: var(--pantry-green);
 }
 
-.commerce-promo.sale-promo {
-  background: linear-gradient(125deg,var(--commerce-paper),var(--commerce-action-soft));
-  color: var(--commerce-action-hover);
-  border-color: var(--commerce-action);
+#storefront-view.commerce-home #new-shelf .product-media {
+  background: color-mix(in srgb, var(--commerce-promo-warm) 48%, var(--commerce-paper));
 }
 
-.commerce-promo-copy {
+#storefront-view.commerce-home #featured-shelf .product-media {
+  background: color-mix(in srgb, var(--pantry-green) 7%, var(--commerce-paper));
+}
+
+.home-banner {
+  position: relative;
+  isolation: isolate;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
+  border-radius: var(--commerce-panel-radius);
+  color: var(--commerce-paper);
 }
 
-.commerce-promo-copy .commerce-promo-kicker {
-  font-size: 11px;
-  line-height: 1.4;
-  font-weight: 750;
-  letter-spacing: .09em;
-  margin: 0 0 8px;
-}
-
-.commerce-promo-copy h3 {
-  font: 750 clamp(22px, 2.2vw, 30px)/1.18 var(--font-heading);
-  letter-spacing: -.035em;
-  margin: 0 0 8px;
+.home-banner-title {
+  margin: 0;
+  font: italic 900 clamp(26px, 3vw, 46px)/1.09 var(--font-heading);
+  letter-spacing: -0.04em;
+  color: inherit;
   text-wrap: balance;
 }
 
-.commerce-promo-copy > p:not(.commerce-promo-kicker) {
-  font-size: 13.5px;
-  line-height: 1.5;
-  margin: 0 0 16px;
-  max-width: 38ch;
+.home-banner-title span {
+  display: block;
+  color: var(--commerce-promo-gold);
+}
+
+.home-banner-description {
+  margin: 0;
+  color: inherit;
+  font: 500 14px/1.5 var(--font-body);
   text-wrap: pretty;
 }
 
-.commerce-promo-copy button {
-  margin-top: 0;
+.home-banner :is(.home-banner-button, .home-banner-link) {
+  border-radius: 999px;
+  padding-inline: 17px;
+}
+
+.home-banner .home-banner-link {
+  padding-inline: 4px;
+  color: var(--commerce-paper);
+}
+
+.home-banner .home-banner-link:is(:hover, :active) {
+  color: var(--commerce-promo-gold);
+}
+
+.home-banner-button,
+.home-banner-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   min-height: 44px;
-  padding: 8px 16px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--commerce-paper);
-  color: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  border-radius: var(--commerce-btn-radius);
+  font: 700 13px/1.3 var(--font-body);
   cursor: pointer;
 }
 
-.commerce-promo-copy button svg {
+.home-banner-button {
+  padding: 8px 12px;
+  border: 1px solid var(--commerce-line);
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  text-align: center;
+}
+
+.home-banner-button svg,
+.home-banner-link svg {
   flex: none;
 }
 
-.commerce-promo-copy button:hover {
-  text-decoration: underline;
+.home-banner-button:not(.home-banner-button--primary, :disabled):is(:hover, :active) {
+  background: var(--commerce-action-soft);
+  border-color: var(--commerce-action);
+  color: var(--commerce-action-hover);
 }
 
-.commerce-promo > img {
-  width: 100%;
-  max-height: 220px;
-  object-fit: contain;
-  mix-blend-mode: multiply;
+.home-banner-button--primary {
+  border-color: transparent;
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
 }
 
-.commerce-promo-tag {
-  position: relative;
-  display: grid;
-  place-items: center;
+.home-banner-button--primary:not(:disabled):is(:hover, :active) {
+  background: var(--commerce-action-hover);
+}
+
+.home-banner-button:disabled {
+  background: var(--commerce-disabled-bg);
+  color: var(--commerce-disabled-ink);
+  cursor: wait;
+}
+
+.home-banner-link {
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
   color: var(--commerce-action);
-  transform: rotate(-12deg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.commerce-promo-tag svg {
-  width: min(100%, 128px);
-  height: auto;
-  fill: var(--commerce-action-soft);
+.home-banner-link:is(:hover, :active) {
+  color: var(--commerce-action-hover);
 }
 
-.commerce-promo-tag span {
-  position: absolute;
-  top: 44%;
-  left: 54%;
-  transform: translate(-50%, -50%);
-  font-weight: 800;
-  font-size: 36px;
+.home-banner :is(button, a, input):focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--commerce-paper);
 }
 
 @media (max-width: 1000px) {
@@ -722,23 +744,6 @@
 @media (max-width: 767px) {
   #categories-bar.commerce-categories .cat-label {
     font-size: 12px;
-  }
-  .commerce-promo-grid {
-    grid-template-columns: 1fr;
-  }
-  .commerce-promo {
-    min-height: 172px;
-    padding: 20px 16px;
-    grid-template-columns: minmax(0,1.3fr) minmax(0,.7fr);
-  }
-  .commerce-promo-copy h3 {
-    font-size: 25px;
-  }
-  .commerce-promo-tag svg {
-    width: min(100%, 96px);
-  }
-  .commerce-promo-tag span {
-    font-size: 27px;
   }
 }
 
@@ -859,54 +864,6 @@
   --primary-tint: var(--commerce-neutral);
 }
 
-#storefront-view.commerce-home .commerce-promo.combo-promo {
-  background: linear-gradient(128deg, var(--commerce-paper) 8%, var(--commerce-promo-warm) 100%);
-  color: var(--commerce-ink);
-  border-color: color-mix(in srgb, var(--commerce-action) 18%, var(--commerce-line));
-}
-
-#storefront-view.commerce-home .commerce-promo.sale-promo {
-  background: linear-gradient(128deg, var(--commerce-paper) 8%, var(--commerce-promo-gold) 100%);
-  color: var(--commerce-ink);
-  border-color: color-mix(in srgb, var(--commerce-action) 18%, var(--commerce-line));
-}
-
-#storefront-view.commerce-home .commerce-promo-copy .commerce-promo-kicker {
-  color: var(--commerce-action);
-}
-
-#storefront-view.commerce-home .commerce-promo-copy > p:not(.commerce-promo-kicker) {
-  color: var(--commerce-muted);
-}
-
-#storefront-view.commerce-home .commerce-promo-copy button {
-  background: var(--commerce-action);
-  color: var(--commerce-paper);
-  min-height: var(--commerce-btn-height);
-  padding: 0 18px;
-  border-radius: var(--commerce-btn-radius);
-  font-size: 13.5px;
-  font-weight: 700;
-  transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  #storefront-view.commerce-home .commerce-promo-copy button:hover {
-    background: var(--commerce-action-hover);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 16px color-mix(in srgb, var(--commerce-action) 24%, transparent);
-    text-decoration: none;
-  }
-}
-
-#storefront-view.commerce-home .commerce-promo-copy button:active {
-  transform: scale(0.985);
-}
-
-#storefront-view.commerce-home .commerce-promo > img {
-  mix-blend-mode: normal;
-}
-
 .customer26 .customer26-section-heading h2 {
   font: 750 var(--commerce-panel-heading-size)/1.35 var(--font-heading);
 }
@@ -999,17 +956,6 @@
 #storefront-view.commerce-home > :is(#featured-shelf, #combo-shelf, #new-shelf, .commerce28-home-recent):not(#hero-section) {
   padding-block: clamp(16px, 1.8vw, 22px);
   border-top: 0;
-}
-
-#storefront-view.commerce-home > #combo-shelf.commerce-combo-shelf:not(#hero-section) {
-  padding-block: clamp(22px, 2.4vw, 32px);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--commerce-promo-warm) 34%, var(--commerce-canvas)) 0%,
-    color-mix(in srgb, var(--commerce-promo-warm) 12%, var(--commerce-canvas)) 100%
-  );
-  border-top: 1px solid color-mix(in srgb, var(--commerce-action) 12%, var(--commerce-line));
-  border-bottom: 1px solid color-mix(in srgb, var(--commerce-action) 10%, var(--commerce-line));
 }
 
 #storefront-view.commerce-home > #promo-banners:not(#hero-section) {
@@ -1111,30 +1057,12 @@
   margin-bottom: 0;
 }
 
-#storefront-view.commerce-home #promo-banners .commerce-promo {
-  border-radius: var(--commerce-panel-radius);
-  box-shadow: var(--shadow-card);
-  transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out), border-color 200ms var(--ease-out);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  #storefront-view.commerce-home #promo-banners .commerce-promo:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-card-hover);
-    border-color: color-mix(in srgb, var(--commerce-action) 34%, var(--commerce-line));
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  #storefront-view.commerce-home .inline-link,
-  #storefront-view.commerce-home #promo-banners .commerce-promo,
-  #storefront-view.commerce-home .commerce-promo-copy button {
+  #storefront-view.commerce-home .inline-link {
     transition: none;
     transform: none;
   }
 }
-
-
 
 @media (max-width: 767px) {
   #storefront-view.commerce-home {
@@ -1217,24 +1145,6 @@
     font-weight: 700;
     line-height: 1.25;
     color: var(--commerce-ink);
-  }
-  /* Editorial promo banners & compact about block */
-  #storefront-view.commerce-home #promo-banners .commerce-promo {
-    min-height: 156px;
-    padding: 18px 16px;
-    border: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
-    border-radius: var(--commerce-panel-radius);
-    box-shadow: var(--commerce-panel-shadow);
-  }
-  #storefront-view.commerce-home .commerce-promo-copy h3 {
-    font-size: 20px;
-    letter-spacing: -0.025em;
-  }
-  #storefront-view.commerce-home .commerce-promo-copy button {
-    border-radius: var(--commerce-btn-radius, 10px);
-    min-height: 44px;
-    padding: 8px 18px;
-    font-size: 13px;
   }
   #storefront-view.commerce-home #about-dop.commerce-about {
     padding: 18px 16px;

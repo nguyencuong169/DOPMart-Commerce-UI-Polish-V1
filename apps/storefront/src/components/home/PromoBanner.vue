@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { ArrowRight, Tag } from '@lucide/vue';
+import { computed, onMounted, ref } from 'vue';
+import { ArrowRight, Package, TicketPercent } from '@lucide/vue';
+import { RouterLink } from 'vue-router';
+import { request } from '../../services/customer';
+import { formatMoney } from '../../utils/formatMoney';
 import { actions } from '../../runtime/storefront';
 import { categories, products } from '../../stores/catalog';
 import { resolveCategoryImageUrl } from '../../utils/productArtwork';
@@ -11,101 +14,201 @@ const comboCategoryImage = computed(() => {
   const icon = categories.find(category => category.id === 'combo')?.icon || 'uploads/categories/combo.webp';
   return resolveCategoryImageUrl(icon);
 });
-const saleCategoryImage = computed(() => {
-  const icon = categories.find(category => category.id === 'sale')?.icon || 'uploads/categories/sale.webp';
-  return resolveCategoryImageUrl(icon);
-});
 const comboArtFailed = ref(false);
-const saleArtFailed = ref(false);
+type Promotion = { code: string; kind: string; minimum: number; value: number };
+const offer = ref<Promotion>();
+
+onMounted(async () => {
+  try {
+    const promotions = await request<Promotion[]>('/promotions');
+    offer.value = promotions.find(p => p.kind === 'percent' && p.value > 0 && p.value <= 100 && p.code);
+  } catch {
+    // The deals page remains available when the promotion preview fails.
+    offer.value = undefined;
+  }
+});
 </script>
 <template>
   <section class="section-block" id="promo-banners" aria-label="Gợi ý mua sắm">
     <div class="container">
-      <div v-if="props.loading" class="promo-skeleton" aria-busy="true">
-        <div class="skeleton-row skeleton-promo"></div><div class="skeleton-row skeleton-promo"></div>
+      <div v-if="props.loading" class="promo-skeleton promo-grid" aria-busy="true">
+        <div class="skeleton-row skeleton-promo"></div>
+        <div class="skeleton-row skeleton-promo"></div>
       </div>
-      <div v-else class="commerce-promo-grid">
-        <article class="commerce-promo combo-promo">
-          <div class="commerce-promo-copy">
-            <p class="commerce-promo-kicker"></p>
-            <h3>Combo chia sẻ.</h3>
-            <p></p>
-            <button type="button" @click="actions.openCollection('Combo Tiết Kiệm','combo')">Khám phá combo <ArrowRight :size="17" aria-hidden="true"/></button>
+      <div v-else class="promo-grid">
+        <article class="home-banner promo-card promo-card--combo">
+          <div class="promo-copy">
+            <h2 class="home-banner-title">Mua chung,<span>vui hơn!</span></h2>
+            <p class="home-banner-description">Combo ăn vặt cho cả nhóm.</p>
+            <div class="promo-actions">
+              <button type="button" class="home-banner-button home-banner-button--primary" @click="actions.openCollection('Combo Tiết Kiệm', 'combo')">
+                Khám phá combo <ArrowRight :size="16" aria-hidden="true" />
+              </button>
+            </div>
           </div>
-          <div class="commerce-promo-art" :class="{ 'commerce-promo-art--photo': !featuredCombo && !!comboCategoryImage && !comboArtFailed }">
+          <div class="promo-art" :class="{ 'promo-art--photo': !featuredCombo && comboCategoryImage && !comboArtFailed }" aria-hidden="true">
             <CatalogProductArtwork v-if="featuredCombo" :product="featuredCombo" />
             <img v-else-if="comboCategoryImage && !comboArtFailed" :src="comboCategoryImage" alt="" width="960" height="720" loading="lazy" decoding="async" @error="comboArtFailed = true" />
+            <Package v-else class="promo-art-icon" :size="44" />
           </div>
         </article>
-        <article class="commerce-promo sale-promo">
-          <div class="commerce-promo-copy">
-            <p class="commerce-promo-kicker"></p>
-            <h3>Ưu đãi mỗi ngày.</h3>
-            <p></p>
-            <button type="button" @click="actions.openCollection('Ưu đãi','sale')">Xem ưu đãi <ArrowRight :size="17" aria-hidden="true"/></button>
+
+        <article class="home-banner promo-card promo-card--offers">
+          <div class="promo-copy">
+            <h2 class="home-banner-title">Săn deal,<span>tiết kiệm ngay</span></h2>
+            <p class="home-banner-description">
+              {{ offer ? `Giảm ${offer.value}% cho đơn từ ${formatMoney(offer.minimum)}.` : 'Khám phá mã giảm giá tại DOP Mart.' }}
+            </p>
+            <div class="promo-actions">
+              <RouterLink class="home-banner-button" to="/deals">
+                Voucher DOP <ArrowRight :size="16" aria-hidden="true" />
+              </RouterLink>
+              <button v-if="products.some(p => p.oldPrice && p.oldPrice > p.price)" type="button" class="home-banner-link" @click="actions.openCollection('Ưu đãi', 'sale')">
+                Hàng giảm giá
+              </button>
+            </div>
           </div>
-          <div v-if="saleCategoryImage && !saleArtFailed" class="commerce-promo-art commerce-promo-art--photo" aria-hidden="true">
-            <img :src="saleCategoryImage" alt="" width="960" height="720" loading="lazy" decoding="async" @error="saleArtFailed = true" />
+          <div class="promo-ticket">
+            <template v-if="offer">
+              <strong>−{{ offer.value }}%</strong>
+              <span>{{ offer.code }}</span>
+            </template>
+            <TicketPercent v-else :size="76" aria-hidden="true" />
           </div>
-          <div v-else class="commerce-promo-tag" aria-hidden="true"><Tag :size="104" :stroke-width="1.3"/><span>%</span></div>
         </article>
       </div>
     </div>
   </section>
 </template>
+
 <style scoped>
-.commerce-promo-art {
-  width: 100%;
-  max-width: 268px;
-  min-width: 0;
-  min-height: 0;
-  aspect-ratio: 4 / 3;
-  padding: 8px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--commerce-paper) 78%, transparent);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--commerce-ink) 6%, transparent);
+.promo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 1.5vw, 22px);
+}
+
+.promo-card {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: clamp(20px, 2.5vw, 38px);
+  container-type: inline-size;
+}
+
+.promo-card--combo {
+  background: var(--commerce-promo-gold);
+  color: var(--commerce-ink);
+}
+
+.promo-card--combo .home-banner-title span {
+  color: var(--commerce-action-hover);
+}
+
+.promo-copy {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  width: 58%;
+}
+
+.promo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+}
+
+.promo-art {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: 54%;
   display: grid;
   place-items: center;
-  align-self: center;
-  justify-self: end;
-  overflow: hidden;
-  box-sizing: border-box;
+  color: var(--commerce-action-hover);
 }
-.commerce-promo-art--photo {
-  padding: 0;
+
+.promo-art--photo {
+  mask-image: linear-gradient(to right, transparent, var(--commerce-ink) 30%);
 }
-@media (max-width: 767px) {
-  .commerce-promo-art {
-    max-width: none;
-    justify-self: stretch;
-  }
-}
-.commerce-promo-art :deep(.commerce223-combo-art),
-.commerce-promo-art :deep(img) {
+
+.promo-art > img {
+  position: absolute;
   width: 100%;
   height: 100%;
-  max-height: 204px;
-  object-fit: contain;
-  transition: transform 280ms var(--ease-out);
-}
-.commerce-promo-art--photo :deep(img) {
-  display: block;
-  max-height: none;
   object-fit: cover;
-  object-position: center;
-  mix-blend-mode: normal;
 }
-@media (hover: hover) and (pointer: fine) {
-  .commerce-promo:hover .commerce-promo-art :deep(img) {
-    transform: scale(1.035);
+
+.promo-card--offers {
+  background: radial-gradient(ellipse at 85% 60%, var(--commerce-action), transparent 60%),
+    color-mix(in srgb, var(--commerce-action) 65%, var(--commerce-action-hover));
+}
+
+.promo-ticket {
+  position: absolute;
+  right: 7%;
+  width: 35%;
+  min-height: 46%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(120deg, var(--commerce-promo-warm), var(--commerce-promo-gold));
+  transform: rotate(-10deg);
+  color: var(--commerce-action-hover);
+  box-shadow: 6px 9px 0 var(--commerce-action-hover);
+  mask: radial-gradient(circle at 0 64%, transparent 5%, var(--commerce-ink) 5.5%) intersect,
+    radial-gradient(circle at 100% 64%, transparent 5%, var(--commerce-ink) 5.5%);
+}
+
+.promo-ticket strong {
+  font: 900 10cqi/1 var(--font-heading);
+  letter-spacing: -.065em;
+}
+
+.promo-ticket span {
+  margin-top: 8px;
+  border-top: 2px dashed color-mix(in srgb, currentColor 40%, transparent);
+  padding-top: 6px;
+  width: 90%;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font: 800 clamp(12px, 3cqi, 20px)/1.15 var(--font-body);
+  letter-spacing: .08em;
+}
+
+@container (max-width: 480px) {
+  .promo-copy {
+    width: 62%;
+    gap: 9px;
+  }
+  .home-banner-title {
+    font-size: clamp(21px, 8cqi, 34px);
+  }
+  .home-banner-description {
+    font-size: 13px;
+  }
+  .promo-art {
+    width: 49%;
+  }
+  .promo-art > img {
+    object-position: 45% center;
+  }
+  .promo-ticket {
+    right: 5%;
+    width: 34%;
+    padding: 7px;
+  }
+  .home-banner-button {
+    padding-inline: 11px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .commerce-promo-art :deep(.commerce223-combo-art),
-  .commerce-promo-art :deep(img),
-  .commerce-promo:hover .commerce-promo-art :deep(img) {
-    transition: none;
-    transform: none;
+
+@media (max-width: 900px) {
+  .promo-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>
