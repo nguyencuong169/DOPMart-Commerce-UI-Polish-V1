@@ -27,21 +27,23 @@ Back up the database and image volume together before deploying. Configure `PROD
 
 The published catalog fetches real product, inventory, category and combo records.
 Its product cards read the API's `ProductUnit.imagePath` or `Product.imagePath`, not packaged product imagery.
-With the API's existing `DATABASE_URL` and `PRODUCT_IMAGES_ROOT` configured in `apps/api/.env`,
-run from the repository root after pulling the release:
+After pulling the release, run this one command from the repo root on the V43 development machine with the API's existing `apps/api/.env`:
 
 ```bash
-npm run db:sync-catalog
+npm run dev:all:v43
 ```
 
-Run this on the API host (and make the same image volume available to every API replica). The command
-checks the 21 canonical WebP files and copies missing files to a custom API image volume without
-overwriting conflicting files. It then applies guarded image and legacy short-name updates.
-It leaves custom/cleared paths and custom names intact, can be repeated, and does not reseed.
+This applies the photo release first, then starts Nest API, Admin, Storefront and V43.
+If those processes are already active, stop that local dev session normally before starting a new one; the script does not kill anything for you.
+On an already-running API host, the same photo sync can be run without starting dev processes via `npm run db:sync-catalog`.
+It writes only the 21 release-managed relative WebP paths to `PRODUCT_IMAGES_ROOT`, replacing an older file at an exact approved path and keeping the old bytes in the sibling `products.backups` directory (or `PRODUCT_IMAGE_BACKUPS_ROOT`), outside the public image volume. The backup directory must be writable by the operator.
+The DB update touches only exact known legacy image references, is safe to repeat,
+does not reset the DB, and does not touch staff uploads, custom paths or cleared values.
 Fresh setup and product seeding also apply the same canonical image updates.
-Do not use `db:setup` for an existing database: that command resets tables.
-Start V43 with `npm run dev:v43`; its default proxy points to the API on port 3000. The explicitly
-requested demo mode is separate and V43 does not submit real orders.
+Do not use `db:setup` to update an existing database.
+V43 uses the live API catalog by default; explicit demo mode is separate and V43 does not submit real orders.
+
+Live product photos (including groups, unit views and combos) come from the API. The shared account, deals and order-group illustrations are served by the API at `/uploads/content/`. Homepage hero art, the three partner storefront illustrations and the classifieds illustration remain local. Navigation glyphs and explicit demo imagery are not catalog photos.
 
 ## API contract
 

@@ -64,7 +64,7 @@ import { dealsState } from "../stores/deals";
 import { checkoutDraft } from "../stores/checkoutDraft";
 const router = useRouter();
 const isSignedIn = computed(() => customer.connected.value);
-import snackArtwork from "../assets/banner/compact/premium-snack-mobile.webp";
+import { contentArtwork } from "../utils/productArtwork";
 const titles: Record<string, string> = {
   overview: "Tài khoản của tôi",
   wishlist: "Sản phẩm yêu thích",
@@ -423,6 +423,7 @@ onMounted(() => {
   if (tab.value === "wishlist") void refreshWishes();
   if (!products.length && !catalogLoading.value) void loadProducts();
 });
+const snackArtwork = contentArtwork("premium-snack-mobile.webp");
 </script>
 <template>
   <main id="account-view" class="account-view active customer26 purchase-page">

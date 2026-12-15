@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -21,8 +23,10 @@ async function bootstrap(){
   if(req.method==='POST'&&/^\/api\/(auth\/(login|refresh)|customer\/(login|register))\/?$/i.test(req.path)&&!limiter.take(req.socket.remoteAddress||'unknown')){res.setHeader('Retry-After','60');return res.status(429).json({message:'Too many requests'});}
   next();
  });
- app.useStaticAssets(new ProductImageStorage().root,{prefix:'/uploads/products/'});
+ app.useStaticAssets(new ProductImageStorage().root,{prefix:'/uploads/products/',dotfiles:'ignore'});
  app.useStaticAssets(new CategoryImageStorage().root,{prefix:'/uploads/categories/'});
+ const contentFolder = [resolve(__dirname,'../../uploads/content'),resolve(__dirname,'../uploads/content')].find(existsSync);
+ if(contentFolder)app.useStaticAssets(contentFolder,{prefix:'/uploads/content/'});
  app.enableShutdownHooks();
  const config=new DocumentBuilder().setTitle('DOP Mart API').setVersion('18.0.0').addBearerAuth().build();
  if(process.env.NODE_ENV!=='production'||process.env.ENABLE_SWAGGER==='true')SwaggerModule.setup('docs',app,SwaggerModule.createDocument(app,config));

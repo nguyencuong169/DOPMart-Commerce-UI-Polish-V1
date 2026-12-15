@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { ArrowRight, UsersRound } from '@lucide/vue';
 import * as customer from '../../services/customer';
 import { actions } from '../../runtime/storefront';
-import groupOrderArtwork from '../../assets/banner/group-order-team.jpg';
+import { contentArtwork } from "../../utils/productArtwork";
 import DopSelect from '../common/DopSelect.vue';
 
 const router = useRouter();
@@ -69,6 +69,7 @@ function handleJoinByCode() {
   }
   void router.push({ name: 'group-order', params: { code } });
 }
+const groupOrderArtwork = contentArtwork("group-order-team.jpg");
 </script>
 
 <template>

@@ -14,7 +14,7 @@ import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import VoucherCard from "../components/deals/VoucherCard.vue";
 import DealsFilter from "../components/deals/DealsFilter.vue";
-import snackArtwork from "../assets/banner/compact/premium-snack-mobile.webp";
+import { contentArtwork } from "../utils/productArtwork";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
 import { computed, ref, onMounted } from "vue";
@@ -73,6 +73,7 @@ function pick(id: string) {
   dealsState.category = id === 'sale' ? 'all' : id;
   actions.scrollToSection("deals-hot-shelf");
 }
+const snackArtwork = contentArtwork("premium-snack-mobile.webp");
 </script>
 
 <template>

@@ -1386,10 +1386,11 @@ function notifyRole(){
 let creatingProject=false
 const teamLabel=s=>s.trim().normalize('NFC').toLocaleLowerCase('vi').replace(/\s+/g,' ')
 function projectArt(){
+ // The onboarding illustration takes actual packshots in live mode.
+ // No demo sprites are substituted when the catalog is empty or offline.
+ const covers=catalogState==='demo'?[0,6,8]:collectionIds(0).filter(id=>catalog[id]?.sourceId&&catalog[id]?.image).slice(0,3)
  return `<div class="project-art" aria-hidden="true">
-   <span class="project-pack left-pack">${art(0)}</span>
-   <span class="project-pack right-pack">${art(6)}</span>
-   <span class="project-pack front-pack">${art(8)}</span>
+   ${covers.map((id,i)=>`<span class="project-pack ${['left-pack','right-pack','front-pack'][i]}">${art(id)}</span>`).join('')}
   </div>`
 }
 function projectEditor(){
@@ -1474,6 +1475,11 @@ function startGroup(screen){
  $$('.project-pack,.team-pick',screen).forEach((el,i)=>rise(el,'24px',80+i*55,460,1))
 }
 function mountGroupForm(screen,draft=''){
+ for(const img of $$('.project-art img',screen)){
+  const hide=()=>{img.hidden=true}
+  if(img.complete&&!img.naturalWidth)hide()
+  else img.addEventListener('error',hide,{once:true})
+ }
  const heading=$('.team-heading',screen)
  if(heading&&state.group){
   const box=document.createElement('div')

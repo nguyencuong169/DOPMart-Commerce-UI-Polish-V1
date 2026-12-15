@@ -33,3 +33,8 @@ export function imageForSaleUnit(
   if (!unit || unit.isDefault || product.units?.length === 1) return product.imagePath ?? null;
   return null;
 }
+
+/** Site illustrations outside the homepage campaign hero are served by the API. */
+export function contentArtwork(file: 'premium-snack-mobile.webp' | 'group-order-team.jpg'): string {
+  return apiOrigin() + '/uploads/content/' + file;
+}

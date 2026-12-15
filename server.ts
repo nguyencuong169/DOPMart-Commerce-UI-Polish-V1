@@ -10,8 +10,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const storefrontDir = path.resolve(__dirname, 'apps/storefront');
 const storefrontDistDir = path.join(storefrontDir, 'dist');
-const uploadsProductsDir = path.resolve(__dirname, 'apps/api/uploads/products');
-const uploadsCategoriesDir = path.resolve(__dirname, 'apps/api/uploads/categories');
+const uploadsProductsDir = process.env.PRODUCT_IMAGES_ROOT ? path.resolve(process.env.PRODUCT_IMAGES_ROOT) : path.resolve(__dirname, 'apps/api/uploads/products');
+const uploadsContentDir = path.resolve(__dirname, 'apps/api/uploads/content');
+const uploadsCategoriesDir = process.env.CATEGORY_IMAGES_ROOT ? path.resolve(process.env.CATEGORY_IMAGES_ROOT) : path.resolve(__dirname, 'apps/api/uploads/categories');
 
 async function loadViteCreateServer() {
   const storefrontRequire = createRequire(path.join(storefrontDir, 'package.json'));
@@ -32,13 +33,14 @@ async function startServer() {
 
   // Serve real uploaded product and category images from apps/api/uploads
   if (fs.existsSync(uploadsProductsDir)) {
-    app.use('/uploads/products', express.static(uploadsProductsDir, { index: false, fallthrough: true }));
+    app.use('/uploads/products', express.static(uploadsProductsDir, { index: false, fallthrough: true, dotfiles: 'ignore' }));
   }
   if (fs.existsSync(uploadsCategoriesDir)) {
     app.use('/uploads/categories', express.static(uploadsCategoriesDir, { index: false, fallthrough: true }));
   }
+  app.use('/uploads/content', express.static(uploadsContentDir, { index: false, fallthrough: true }));
   // Keep missing images out of the Vite middleware and SPA fallback.
-  app.use(['/uploads/products', '/uploads/categories'], (_req, res) => {
+  app.use(['/uploads/products', '/uploads/categories', '/uploads/content'], (_req, res) => {
     res.sendStatus(404);
   });
 
