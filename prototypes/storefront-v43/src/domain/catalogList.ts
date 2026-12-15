@@ -4,7 +4,7 @@ import { rankProducts } from './catalogSearch.ts'
 import { newFilter } from './shelf.ts'
 
 export interface CatalogListItem {
- id:ItemId; name:string; brand:string; unit:string; category:string;
+ id:ItemId; name:string; brand:string; unit:string; category:string; keywords?:string;
  price:number; oldPrice?:number; inStock:boolean; isNew:boolean; isFeatured:boolean
 }
 export interface CatalogListCategory { id:string; name:string; icon?:string }
@@ -49,7 +49,7 @@ export function liveCatalogList(filters:CatalogFilters){
  const newItems=new Set(liveNew),featured=new Set(liveFeatured)
  const rows:CatalogListItem[]=liveIds.map(id=>{
   const p=catalog[id]
-  return {id,name:p.name,brand:p.brand??'',unit:p.unit,category:foundCategory.get(p.cat)??'',
+  return {id,name:p.name,brand:p.brand??'',keywords:p.desc,unit:[p.unit,p.baseUnit].filter(Boolean).join(' '),category:foundCategory.get(p.cat)??'',
    price:p.price,oldPrice:p.originalPrice,inStock:(p.available??0)>0,isNew:newItems.has(id),isFeatured:featured.has(id)}
  })
  for(const c of filters.category==='combo'?browseCombos():[]){

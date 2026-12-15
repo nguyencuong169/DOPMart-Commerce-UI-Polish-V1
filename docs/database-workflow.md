@@ -31,3 +31,13 @@ npm run db:setup
 The setup applies `ddl.sql`, then `dml.sql`, then runs Prisma validation and client generation. No timestamped migration files are used.
 
 Do not run QA fixture data against a real database. Product, inventory, promotion, order and combo business data are intentionally not fabricated by the initial DML.
+
+### Update catalog names in an existing database
+
+Use the name-only patch only after selecting and confirming the authorized target and backing up its catalog:
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -f apps/api/prisma/updates/20261215_short_catalog_names.sql
+```
+
+The patch changes up to 29 active products from the tracked catalog. It matches each exact SKU and its known previous name, returns the affected SKUs and old/new names, and is safe to re-run. A customized or archived product is not overwritten. Identical short names on differently sized SKUs are intentional; the SKU and separate unit fields still distinguish them. Prices, inventory, images, packages, combos, and order snapshots are not changed by this patch. Use the canonical seed for fresh setup only; do not use `db:setup` or re-seed inventory just to rename products.

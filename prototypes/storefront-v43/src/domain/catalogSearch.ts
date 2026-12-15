@@ -1,6 +1,6 @@
 // Search behavior mirrored from apps/storefront/src/utils/smartSearch.ts.
 interface SearchProduct {
-  name:string; brand:string; unit:string; category:string; isFeatured:boolean;
+  name:string; brand:string; unit:string; category:string; isFeatured:boolean; keywords?:string;
   inventory?:{availableQuantity?:number; quantity?:number};
 }
 
@@ -41,6 +41,7 @@ export function rankProducts<T extends SearchProduct>(products:readonly T[],quer
     const name=searchTokens(product.name),brand=searchTokens(product.brand),unit=searchTokens(product.unit);
     const category=searchTokens((categories.find(c=>c.id===product.category)?.name??'')+' '+(categoryAliases[product.category]??product.category));
     const alias=brandAliases(product);
+    const keywords=new Set(searchTokens(product.keywords??'').split(' ').filter(word=>/^[a-z]+$/.test(word)));
     const core=new Set((name+' '+brand+' '+unit+' '+alias).split(' '));
     const terms=new Set((category+' '+name+' '+brand+' '+unit+' '+alias).split(' '));
     let score=0,approximate=false,miss=false;
@@ -49,6 +50,7 @@ export function rankProducts<T extends SearchProduct>(products:readonly T[],quer
       else if(terms.has(token))score+=7;
       else if(token.length>=2&&/^[a-z]+$/.test(token)&&[...core].some(word=>word.startsWith(token)))score+=5;
       else if(token.length>=3&&/^[a-z]+$/.test(token)&&category.split(' ').some(word=>word.startsWith(token)))score+=3;
+      else if(keywords.has(token))score+=3;
       else if([...core].some(word=>oneTypo(token,word))){score+=2;approximate=true;}
       else if(tokens.length===1&&token.length>=4&&/^[a-z]+$/.test(token)&&name.replace(/ /g,'').includes(token)){score+=9;}
       else{miss=true;break;}

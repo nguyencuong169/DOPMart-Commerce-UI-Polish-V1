@@ -23,6 +23,7 @@ export interface Product extends ProductSeed {
  sourceId?: string
  image?: string
  basePrice?: number
+ baseUnit?: string
  onHand?: number
  multiplier?: number
  available?: number
@@ -203,7 +204,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   liveItemKeys.set(row.id,id)
   catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:row.desc,cat:types.get(row.category)??0,
    shop:-1,theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
-   sourceId:row.id,brand:row.brand,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:catalogArtwork(row.id)??row.image,available:row.available}
+   sourceId:row.id,brand:row.brand,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:catalogArtwork(row.id)??row.image,available:row.available}
   liveIds.push(id)
   if(row.isNew)liveNew.push(id)
   if(row.oldPrice)livePromo.push(id)
@@ -238,7 +239,7 @@ export function findCatalog(query: string, category: number, store: number | nul
    .filter(id=>!category||catalog[id].cat===category)
    .map(id=>{
     const p=catalog[id]
-    return {id,name:p.name,brand:p.brand??'',unit:p.unit,category:categoryIds.get(p.cat)??'',
+    return {id,name:p.name,brand:p.brand??'',keywords:p.desc,unit:[p.unit,p.baseUnit].filter(Boolean).join(' '),category:categoryIds.get(p.cat)??'',
      inventory:{availableQuantity:p.available??0},isFeatured:featured.has(id)}
    }),query,tags).map(hit=>hit.product.id)
   const sets=!category||category===categories.length?rankProducts(liveCombos.map(c=>({

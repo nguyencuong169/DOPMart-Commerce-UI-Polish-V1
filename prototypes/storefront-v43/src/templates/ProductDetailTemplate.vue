@@ -3,7 +3,7 @@ import QuantityControl from '../components/common/QuantityControl.vue'
 import PriceDisplay from '../components/common/PriceDisplay.vue'
 import { computed, ref, watch } from 'vue'
 import { itemFor, isDemoSize, itemCount, stores, variantId, volumes, type ItemId } from '../domain/catalog'
-import { money, reduction } from '../domain/format'
+import { money, reduction, unitCaption } from '../domain/format'
 import DetailBackButton from '../components/common/DetailBackButton.vue'
 import ChoiceGroup from '../components/common/ChoiceGroup.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -26,7 +26,7 @@ const backDestination = computed(() => props.fromSearch ? 'kết quả tìm ki�
 const intro = computed(() => 'desc' in base.value ? base.value.desc : '')
 const type = computed(() => combo.value ? 'is-bundle' : drink.value ? 'is-drink' : 'is-snack')
 const caption = computed(() => base.value.parts ? itemCount(base.value)+' món / combo'
- : drink.value ? 'Dung tích' : [base.value.unit,stores[base.value.shop]?.name].filter(Boolean).join(' · '))
+ : drink.value ? 'Dung tích' : [unitCaption(base.value.unit,base.value.baseUnit),stores[base.value.shop]?.name].filter(Boolean).join(' · '))
 const off = computed(() => reduction(selected.value))
 const sizes = volumes.map((volume, value) => ({
  value, label: volume+' ml',
@@ -46,7 +46,7 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
     <div class="portrait">
       <ComboShowcase v-if="pricing" :pricing="pricing" />
       <div v-else class="feature" :style="drink ? { '--scale': scales[size] } : undefined">
-        <i class="shade"></i><ProductPack :key="sku" :sku="sku" />
+        <i class="shade"></i><ProductPack :key="sku" :sku="sku" studio />
       </div>
       <button v-for="direction in directions" :key="direction.action" type="button" class="line-btn direction"
         :class="direction.className" :data-act="direction.action" :title="noun + ' ' + direction.label"

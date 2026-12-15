@@ -1,0 +1,52 @@
+"""Check the renamed seed and the v43 SKU photos against a disposable API."""
+import json
+import os
+from pathlib import Path
+from urllib.request import urlopen
+from playwright.sync_api import expect, sync_playwright
+
+base=os.getenv("V43_URL","http://127.0.0.1:5175").rstrip("/")
+with urlopen(base+"/api/products") as r:
+    physical=[p for p in json.load(r) if p["category"]!="combo"]
+assert len(physical)==29
+assert sum(p["name"]=="TH true MILK ít đường" for p in physical)==2
+assert not any(p["name"].startswith(("Lốc ","Lô ")) for p in physical)
+expected=set(p["name"] for p in physical)
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.getenv("CHROME","/usr/bin/chromium"),args=["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"])
+    for width,height in ((390,844),(1440,900)):
+        page=browser.new_page(viewport={"width":width,"height":height},has_touch=width<800,reduced_motion="reduce")
+        errors=[]
+        page.on("pageerror",lambda e: errors.append(str(e)))
+        page.goto(base+"/#san-pham")
+        expect(page.locator(".screen.shelf .shelf-filter-outlet")).to_be_visible()
+        expect(page.locator(".shelf-grid .shop-card")).to_have_count(29)
+        names=set(page.locator(".shelf-grid .shop-card-link strong").all_text_contents())
+        assert names==expected
+        images=page.locator(".shelf-grid .main-pack .studio-photo")
+        expect(images).to_have_count(29)
+        assert images.evaluate_all("imgs => Promise.all(imgs.map(img=>img.decode())).then(()=>imgs.every(img=>img.naturalWidth>0))")
+        link=page.locator(".shelf-grid .shop-card-link").filter(has_text="Bánh gạo Ichi")
+        expect(link.locator(".main-pack .studio-photo")).to_have_attribute("src",__import__("re").compile("09943"))
+        page.goto(base+"/#san-pham?q=sua+110ml")
+        expect(page.locator(".shelf-grid .shop-card-link strong")).to_have_text(["TH true MILK ít đường"])
+        page.locator(".shelf-grid .shop-card-link").click()
+        expect(page.locator(".product-intro h1")).to_have_text("TH true MILK ít đường")
+        expect(page.locator(".variant-label")).to_contain_text("110 ml")
+        page.go_back()
+        expect(page.locator(".shelf-grid .shop-card-link strong")).to_have_text(["TH true MILK ít đường"])
+        if os.getenv("CATALOG_SHOTS"):
+            folder=Path(os.environ["CATALOG_SHOTS"])
+            folder.mkdir(exist_ok=True,parents=True)
+            for name,q in (("sua","category=drinks"),("keo","category=candy")):
+                page.goto(base+"/#san-pham?"+q)
+                expect(page.locator(".shelf-grid .main-pack .studio-photo").first).to_be_visible()
+                page.mouse.move(2,2)
+                page.evaluate("document.fonts.ready")
+                page.locator(".shelf-grid .main-pack .studio-photo").evaluate_all("imgs => Promise.all(imgs.map(img=>img.decode()))")
+                page.screenshot(path=str(folder/f"{name}-{width}.png"),animations="disabled")
+        assert not errors,errors
+        print(f"{width}×{height}: 29 live names and photos, exact source, correct milk size, unchanged shelf")
+        page.close()
+    browser.close()

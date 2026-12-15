@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { ItemId } from '../domain/catalog'
 import { itemFor, newProducts, liveNew, itemCount } from '../domain/catalog'
-import { money, reduction } from '../domain/format'
+import { money, reduction, unitCaption } from '../domain/format'
 import AppIcon from './AppIcon.vue'
 import QuantityControl from './common/QuantityControl.vue'
 import PriceDisplay from './common/PriceDisplay.vue'
@@ -15,6 +15,7 @@ const percent = computed(() => reduction(product.value))
 const isNew = computed(() => !props.tour && typeof props.item === 'number' && (newProducts.includes(props.item)||liveNew.includes(props.item)))
 const addLabel = computed(() => 'Thêm ' + product.value.name + ' vào giỏ')
 const description = computed(() => product.value.name + (product.value.parts ? ', ' + itemCount(product.value) + ' món' : '')
+  + (product.value.sourceId && !product.value.parts ? ', ' + unitCaption(product.value.unit,product.value.baseUnit) : '')
   + (isNew.value ? ', mới' : '') + ', ' + money(product.value.price) + (percent.value ? ', giảm ' + percent.value + '%' : ''))
 
 function addSelection() {
@@ -28,11 +29,11 @@ function addSelection() {
     <button class="shop-card-link" :data-act="product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="description">
       <span class="shop-art">
         <span v-if="product.parts" class="ensemble" :class="'parts-' + product.parts.length" aria-hidden="true">
-          <i class="shade"></i><ProductPack v-for="part in product.parts" :key="part" :sku="part" />
+          <i class="shade"></i><ProductPack v-for="part in product.parts" :key="part" :sku="part" :studio="shelf" />
         </span>
         <span v-else class="pair">
-          <i class="shade"></i><span class="miniature"><ProductPack :sku="Number(item)" /></span>
-          <span class="main-pack"><ProductPack :sku="Number(item)" /></span>
+          <i class="shade"></i><span class="miniature"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
+          <span class="main-pack"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
         </span>
       </span>
       <strong>{{ product.name }}</strong>

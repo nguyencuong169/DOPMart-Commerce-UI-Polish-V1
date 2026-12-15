@@ -5,6 +5,7 @@ export interface LiveProduct {
  brand?: string
  desc: string
  unit: string
+ baseUnit?: string
  price: number
  basePrice: number
  oldPrice?: number
@@ -57,7 +58,8 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
    id:value.id,category:value.category,name:value.name,
    brand:typeof value.brand==='string'?value.brand.trim():undefined,
    desc:typeof value.desc==='string'?value.desc:'',
-   unit:typeof selectedUnit?.name==='string'?selectedUnit.name:typeof value.unit==='string'?value.unit:'',price,basePrice:value.price,
+   unit:typeof selectedUnit?.name==='string'?selectedUnit.name:typeof value.unit==='string'?value.unit:'',
+   baseUnit:typeof value.unit==='string'?value.unit:undefined,price,basePrice:value.price,
    oldPrice:integer(previous)&&previous>price?previous:undefined,
    image:artworkUrl(selectedUnit?.imagePath,apiBase)??artworkUrl(value.imagePath,apiBase),
    isNew:value.isNew===true,isFeatured:value.isFeatured===true,available,onHand,multiplier,components,
