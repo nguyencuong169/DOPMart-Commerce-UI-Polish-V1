@@ -45,14 +45,33 @@ const singles:Readonly<Record<string,PhotoFrame>>=Object.freeze({
 
 const cleanRedBull:PhotoFrame={match:'/uploads/products/sku-04990/can.webp',box:[.22375,.0775,.77625,.905],ratio:1}
 
+// The seeded JPEGs are still valid DB paths on installations that have not
+// synced WebPs. Clip only these exact originals; never substitute a frontend file.
+const legacyMilk:Readonly<Record<string,PhotoFrame>>=Object.freeze({
+ "sku-00058": {match:"/uploads/products/sku-00058/box.jpg",box:[0.36914,0.16992,0.65918,0.86133],ratio:1,outline:"polygon(36.914% 18.164%,38.086% 17.676%,45.801% 16.992%,57.422% 17.090%,63.477% 17.285%,65.918% 18.555%,65.918% 81.738%,62.598% 86.133%,37.109% 85.449%)"},
+ "sku-00355": {match:"/uploads/products/sku-00355/box.jpg",box:[0.34668,0.12500,0.66602,0.89746],ratio:1,outline:"polygon(34.668% 18.457%,36.133% 16.504%,40.137% 12.695%,41.309% 12.500%,66.504% 13.477%,66.602% 84.766%,61.230% 89.746%,35.254% 88.086%)"},
+ "sku-00362": {match:"/uploads/products/sku-00362/box.jpg",box:[0.28906,0.14844,0.71582,0.87793],ratio:1,outline:"polygon(28.906% 17.578%,29.492% 16.797%,38.184% 14.844%,54.980% 15.039%,70.117% 15.625%,71.582% 16.211%,70.898% 81.348%,63.086% 87.793%,29.785% 84.668%)"},
+})
+
 const matchesPhoto=(frame:PhotoFrame,photo:string)=>photo.endsWith(frame.match)
+
+export function legacyMilkStudioFrame(sku:string|undefined, currentImage:string|undefined) {
+ const frame=sku&&Object.hasOwn(legacyMilk,sku)?legacyMilk[sku]:undefined
+ return frame&&currentImage&&matchesPhoto(frame,currentImage)?fitPhoto(frame,currentImage):undefined
+}
 
 export function productStudioFrame(sku:string|undefined, currentImage:string|undefined) {
  if(!sku||!currentImage)return
+ const legacy=legacyMilkStudioFrame(sku,currentImage)
+ if(legacy)return legacy
  const single=Object.hasOwn(singles,sku)?singles[sku]:undefined
  const frame=sku==='sku-04990'&&matchesPhoto(cleanRedBull,currentImage)?cleanRedBull
   :single&&matchesPhoto(single,currentImage)?single:Object.hasOwn(frames,sku)?frames[sku]:undefined
  if(!frame||!matchesPhoto(frame,currentImage))return
+ return fitPhoto(frame,currentImage)
+}
+
+function fitPhoto(frame:PhotoFrame,currentImage:string) {
  const [x0,y0,x1,y1]=frame.box
  // Fit the real silhouette in the existing square art slot, with a shared baseline.
  // Tall cartons and wide multipacks keep their aspect ratios; no label is stretched.

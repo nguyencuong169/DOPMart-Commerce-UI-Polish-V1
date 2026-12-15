@@ -26,3 +26,17 @@ test('180 ml milk single packs use verified transparent API assets only for matc
  }
  assert.equal(productStudioFrame('sku-00362','/uploads/products/sku-00355/box.webp'),undefined)
 })
+
+test('known legacy milk JPEGs are clipped while still using the exact API path',()=>{
+ for(const sku of ['sku-00058','sku-00355','sku-00362']){
+  const url='https://api.example.test/uploads/products/'+sku+'/box.jpg'
+  const legacy=productStudioFrame(sku,url)
+  assert.equal(legacy?.src,url)
+  assert.match(legacy?.style.clipPath??'',/^polygon\(/)
+  const canonical=productStudioFrame(sku,url.replace('box.jpg','box.webp'))
+  assert.equal(canonical?.src,url.replace('box.jpg','box.webp'))
+  assert.equal(canonical?.style.clipPath,undefined)
+  assert.equal(productStudioFrame(sku,url.replace('box.jpg','staff.jpg')),undefined)
+ }
+ assert.equal(productStudioFrame('sku-00362','https://api.example.test/uploads/products/sku-00058/box.jpg'),undefined)
+})

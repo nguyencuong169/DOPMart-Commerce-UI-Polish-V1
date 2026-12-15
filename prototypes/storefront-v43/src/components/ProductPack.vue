@@ -3,21 +3,21 @@ import { computed, ref, watch } from 'vue'
 import { catalog } from '../domain/catalog'
 import AppIcon from './AppIcon.vue'
 import { packStyle } from '../domain/artwork'
-import { productStudioFrame } from '../domain/productStudio'
+import { legacyMilkStudioFrame, productStudioFrame } from '../domain/productStudio'
 
 const props = defineProps<{ sku: number; studio?: boolean }>()
 const product = computed(() => catalog[props.sku])
-const failed=ref(false),studioFailed=ref(false)
-const studioFrame=computed(()=>props.studio&&!studioFailed.value
- ?productStudioFrame(product.value.sourceId,product.value.image):undefined)
-watch([()=>props.sku,()=>product.value.image],()=>{failed.value=false;studioFailed.value=false})
+const failed=ref(false)
+const studioFrame=computed(()=>failed.value?undefined
+ :(props.studio?productStudioFrame:legacyMilkStudioFrame)(product.value.sourceId,product.value.image))
+watch([()=>props.sku,()=>product.value.image],()=>{failed.value=false})
 const pack = computed(() => product.value.sourceId ? null : packStyle(props.sku))
 </script>
 
 <template>
   <span v-if="studioFrame" class="pack api-pack studio-pack" aria-hidden="true">
     <img class="studio-photo" :src="studioFrame.src" :style="studioFrame.style" alt="" draggable="false" decoding="async"
-      @error="studioFailed=true" />
+      @error="failed=true" />
   </span>
   <img v-else-if="product.image&&!failed" class="pack api-pack" :src="product.image" alt="" draggable="false" decoding="async"
     @error="failed=true" />
