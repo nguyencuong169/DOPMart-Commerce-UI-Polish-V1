@@ -50,6 +50,7 @@
  <symbol id="snack" viewBox="0 0 24 24"><path d="M4 3h16l-1.5 5v8l1.5 5H4l1.5-5V8ZM5 6h14M5 18h14"/><ellipse cx="12" cy="12" rx="2.6" ry="3.4" transform="rotate(32 12 12)"/></symbol>
  <symbol id="cake" viewBox="0 0 24 24"><path d="M3 10h18v10H3Zm0 0 12.5-6L21 10M3 14c3 3 6-3 9 0s6-3 9 0"/></symbol>
  <symbol id="drink" viewBox="0 0 24 24"><path d="M5 7h14l-2 14H7ZM4 7h16M12 7l2-4 4-1M6 12h12"/></symbol>
+ <symbol id="noodles" viewBox="0 0 24 24"><path d="M3 12h18a9 9 0 0 1-18 0Zm6 9h6M8 9c-1.5-1.4 1.5-2.6 0-4m4 4c-1.5-1.4 1.5-2.6 0-4m4 4c-1.5-1.4 1.5-2.6 0-4"/></symbol>
  <symbol id="nut" viewBox="0 0 24 24"><path d="M17 4c-4-2-8 0-8.6 4.4-.3 1.7-1.4 2.2-3 3.3-3.1 2-3.2 6.2-.6 8.6 2.6 2.3 7 1.4 8.5-2.1.8-1.8 1.6-2.5 3.3-3 5.4-1.7 5.8-8.7.4-11.2ZM14 7c-2 1-1.4 2.6-2.2 3.8M7 16l1.4-1"/></symbol>
  <symbol id="vertical" viewBox="0 0 24 24"><path d="M12 4v16"/></symbol>
  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v11M4 15v5h16v-5"/></symbol>

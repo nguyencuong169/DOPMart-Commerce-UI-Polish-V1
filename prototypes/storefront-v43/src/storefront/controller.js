@@ -359,7 +359,7 @@ function mountShelfFilters(screen,category){
 
  render(h(ChoiceGroup,{class:'shop-filters',value:category,label:'Loại sản phẩm',controls:'shop-grid',
   options:currentShelfOptions().map(option=>({...option,text:compactShelf.matches?({2:'Bánh',4:'Hạt & khô'}[option.value]??option.label):option.label})),
-  vertical:verticalShelf.matches,showLabels:true,onChange:filterShop}),$('.shelf-filter-outlet',screen))
+  vertical:verticalShelf.matches,showLabels:!compactShelf.matches,onChange:filterShop}),$('.shelf-filter-outlet',screen))
 }
 function shopNav(section){
  if(section!==2&&section!==5)return ''

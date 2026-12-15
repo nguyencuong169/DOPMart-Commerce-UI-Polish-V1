@@ -37,12 +37,25 @@
  #viewport:is([data-view=shelf],[data-view=shop]) #topbar #nav{inset:auto 50% auto auto;translate:50% 0;gap:8px}
  #viewport #nav .icon-btn{font-size:.84rem}
 }
+/* Catalog categories use icons in the compact layout. Safe centering keeps the
+   first and last tap targets reachable even if more categories are added. */
 @media(max-width:800px),(max-aspect-ratio:11/10),(max-width:950px) and (max-height:525px){
- .shelf-heading .shop-filters{grid-template-columns:repeat(6,minmax(0,1fr))}
- .shelf-heading .shop-filters button{white-space:normal;line-height:1.16}
+ #viewport[data-view=shelf] #topbar #nav{justify-content:safe center}
+ .shelf-heading .shop-filters{
+  display:flex;align-items:center;justify-content:safe center;gap:clamp(0px,1vw,8px);
+  padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right));
+  overflow-x:auto;overflow-y:hidden
+ }
+ .shelf-heading .shop-filters button{
+  flex:0 0 44px;display:grid;place-items:center;width:44px;height:44px;padding:0
+ }
+ .shelf-heading .shop-filters button .ico{display:block;width:22px;height:22px}
 }
 @media(max-width:800px) and (min-height:526px),(max-aspect-ratio:11/10) and (min-height:526px){
- .shelf-heading .shop-filters{grid-template-columns:1fr}
+ .shelf-heading .shop-filters{
+  flex-direction:column;max-height:calc(var(--stage-height) - 8px);
+  padding-inline:2px;overflow-x:hidden;overflow-y:auto
+ }
 }
 .shop-inner .shop-heading .shop-sections{display:flex;width:auto;gap:10px;overflow:visible}
 .shop-inner .shop-heading .shop-sections a{

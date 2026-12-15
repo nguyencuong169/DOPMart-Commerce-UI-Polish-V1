@@ -38,7 +38,13 @@ function addSelection() {
           <span class="main-pack"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
         </span>
       </span>
-      <span v-if="soldOut" class="stock-ribbon" aria-hidden="true" lang="en">Sold out</span>
+      <span v-if="soldOut" class="stock-ribbon" aria-hidden="true" lang="en">
+        <svg class="stock-ribbon-drawing" viewBox="0 0 100 34" preserveAspectRatio="none">
+          <path class="stock-ribbon-band" d="M3 8 C26 4 69 3 97 6 L92 15 L97 25 C69 21 29 23 3 30 L8 19 Z" />
+          <path class="stock-ribbon-fold" d="M3 8 L12 11 M3 30 L12 24 M97 6 L89 10 M97 25 L89 20" />
+        </svg>
+        <span class="stock-ribbon-caption">Sold out</span>
+      </span>
       <strong>{{ product.name }}</strong>
     </button>
     <div class="price-line">
@@ -63,10 +69,20 @@ function addSelection() {
 <style scoped>
 .has-stock-ribbon{position:relative}
 .stock-ribbon{
- position:absolute;z-index:1;top:12%;left:50%;transform:translateX(-50%) rotate(-12deg);
- padding:.3em .95em;background:var(--on-brand);color:var(--base);white-space:nowrap;
- font-size:clamp(.66rem,1.2vw,.88rem);font-weight:800;letter-spacing:.075em;line-height:1.3;
- text-transform:uppercase;pointer-events:none;
- clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);
+ position:absolute;z-index:1;top:11%;left:54%;transform:translateX(-50%) rotate(-9deg);
+ display:grid;place-items:center;white-space:nowrap;padding:.2em .96em .32em;
+ color:var(--on-brand);pointer-events:none;
+ font:700 clamp(1.06rem,2.1vw,1.44rem)/1.12 "Dancing Script",cursive;
 }
+.stock-ribbon-drawing{
+ position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block;color:var(--secondary)
+}
+.stock-ribbon-band{
+ fill:color-mix(in srgb,var(--base) 82%,transparent);
+ stroke:currentColor;stroke-width:.9;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke
+}
+.stock-ribbon-fold{
+ fill:none;stroke:currentColor;stroke-width:.7;stroke-linecap:round;opacity:.55;vector-effect:non-scaling-stroke
+}
+.stock-ribbon-caption{position:relative}
 </style>

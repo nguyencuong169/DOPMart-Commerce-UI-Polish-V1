@@ -170,7 +170,7 @@ export const liveFeatured:number[]=[]
 export const liveCategories:{id:string;value:number;label:string;icon:string}[]=[]
 const liveCategoryByValue=new Map<number,string>()
 const liveItemKeys=new Map<string,ItemId>()
-const thumbnailCategory:Record<string,string>={snacks:'snack',candy:'cake',drinks:'drink',dry:'nut'}
+const thumbnailCategory:Record<string,string>={snacks:'snack',candy:'cake',drinks:'drink',dry:'nut',noodles:'noodles'}
 function stableKey(value:string):number {
  // FNV-1a over UTF-8. Separate from demo IDs, independent of API order.
  let h=2166136261
