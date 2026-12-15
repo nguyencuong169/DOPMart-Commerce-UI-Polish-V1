@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { queuePart, decidePart, renewSession, reviewOrder, recentValue } from '../src/domain/workflows.ts'
+import { queuePart, decidePart, renewSession, reviewOrder, recentValue, groupCheckoutStage } from '../src/domain/workflows.ts'
 import { decodeSession, type Group, type Order } from '../src/domain/session.ts'
 import { allocations, total } from '../src/domain/cart.ts'
 import { itemFor } from '../src/domain/catalog.ts'
@@ -49,4 +49,20 @@ test('1000 group orders balance down to the last đồng',()=>{
   assert.equal(shares.reduce((s,v)=>s+v.net,0),gross-(gross>=60000?10000:0))
   assert.ok(shares.every(v=>v.net>=0))
  }
+})
+
+test('Group purchase progresses from member handoff or host review to an explicitly locked checkout', () => {
+ const g=team(),now=50
+ assert.equal(groupCheckoutStage(null,now),'personal')
+ assert.equal(groupCheckoutStage(g,now),'lock')
+ queuePart(g,part)
+ assert.equal(groupCheckoutStage(g,now),'review')
+ assert.ok(decidePart(g,part,true))
+ assert.equal(groupCheckoutStage(g,now),'lock')
+ g.locked=true
+ assert.equal(groupCheckoutStage(g,now),'checkout')
+ assert.equal(groupCheckoutStage({...g,guest:true,until:51},now),'member')
+ assert.equal(groupCheckoutStage({...g,guest:true,until:50},now),'member-expired')
+ renewSession(g,'next')
+ assert.equal(groupCheckoutStage(g,now),'lock')
 })

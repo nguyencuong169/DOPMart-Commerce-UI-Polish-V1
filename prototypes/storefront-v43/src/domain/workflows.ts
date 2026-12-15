@@ -21,6 +21,14 @@ export function reviewOrder(order: Order, basket: CartItems) {
  return { quantities, notes: [...notes] }
 }
 
+// A handoff link is not a shared live cart. Only approved parts are billed.
+export function groupCheckoutStage(group: Group | null, now: number) {
+ if (!group) return 'personal'
+ if (group.guest) return (group.until ?? 0) > now ? 'member' : 'member-expired'
+ if (group.queue?.length) return 'review'
+ return group.locked ? 'checkout' : 'lock'
+}
+
 export function queuePart(group: Group, member: Member) {
  if (!member.who || !member.revision || group.guest || group.locked) return false
  const before = group.queue ?? []
