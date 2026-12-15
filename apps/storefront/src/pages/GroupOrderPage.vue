@@ -13,7 +13,7 @@ import { createId } from "../utils/createId";
 import { isGroupFinished } from "../utils/groupLifecycle";
 import { rememberGroup } from "../stores/groupShopping";
 
-type GroupItem = { id:string; productId:string; quantity:number; product:{id:string;name:string;price:number;unit:string;imagePath?:string|null;active:boolean;inventory?:{quantity:number}} };
+type GroupItem = { id:string; productId:string; unitId?:string; quantity:number; product:{id:string;name:string;price:number;unit:string;imagePath?:string|null;active:boolean;inventory?:{quantity:number}} };
 type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:string|null; customer:{id:string;name:string}; items:GroupItem[] };
 type Group = { id:string; inviteCode:string; revision?:number; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null; checkoutInProgress?:boolean; order?:{id:string;status:string;total:number;subtotal:number;shippingFee:number;merchandiseDiscount:number;shippingDiscount:number}|null };
 type Quote = {subtotal:number;shippingFee:number;discount:number;merchandiseDiscount:number;shippingDiscount:number;total:number};
@@ -59,7 +59,11 @@ function validateDelivery(){
   return false;
 }
 const myItems=computed(()=>myMember.value?.items||[]);
-const eligibleProducts=computed(()=>products.filter(p=>(p.inventory?.availableQuantity??p.inventory?.quantity??0)>0));
+const eligibleProducts=computed(()=>products.flatMap(p=>{
+  const unit=p.units?.find(x=>x.isDefault)??p.units?.find(x=>x.multiplier===1);
+  if((p.inventory?.availableQuantity??p.inventory?.quantity??0)<(unit?.multiplier??1))return [];
+  return [{...p,price:unit?.price??p.price,unit:unit?.name??p.unit,saleUnitId:unit?.id??""}];
+}));
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
 const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity,0)||0);
 const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"};
@@ -134,17 +138,19 @@ async function joinGroup(){
   catch{failure.value="Nhóm đã đóng hoặc link mời không còn hợp lệ.";}
   finally{busy.value=false;}
 }
-async function setQuantity(productId:string,quantity:number){
+async function setQuantity(productId:string,quantity:number,unitId=""){
   if(!group.value||!canEdit.value||busy.value)return;
   busy.value=true;failure.value="";
-  try{await customer.request("/commerce/group-orders/"+group.value.id+"/items/"+encodeURIComponent(productId),"PUT",{quantity,expectedQuantity:myItems.value.find(i=>i.productId===productId)?.quantity??0});await loadGroup();}
+  try{await customer.request("/commerce/group-orders/"+group.value.id+"/items/"+encodeURIComponent(productId),"PUT",{quantity,unitId,expectedQuantity:myItems.value.find(i=>i.productId===productId&&(i.unitId??"")===unitId)?.quantity??0});await loadGroup();}
   catch{await loadGroup(true);failure.value="Không cập nhật được số lượng. Có thể tồn kho không đủ hoặc nhóm đã chốt.";}
   finally{busy.value=false;}
 }
 async function addSelected(){
   if(!selectedProduct.value)return;
-  const current=myItems.value.find(i=>i.productId===selectedProduct.value)?.quantity||0;
-  await setQuantity(selectedProduct.value,current+1);
+  const requested=eligibleProducts.value.find(p=>p.id===selectedProduct.value)?.saleUnitId??"";
+  const row=myItems.value.find(i=>i.productId===selectedProduct.value&&(i.unitId??"")===requested)
+    ??myItems.value.find(i=>i.productId===selectedProduct.value&&!i.unitId);
+  await setQuantity(selectedProduct.value,(row?.quantity??0)+1,row?.unitId??requested);
 }
 async function closeGroup(){
   if(!group.value||!canEdit.value||busy.value)return;
@@ -320,8 +326,8 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
                 <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}} · SL {{item.quantity}}</span></div>
                 <strong class="gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
                 <div v-if="canEdit&&member.isMe" class="gs-actions gs-qty">
-                  <button class="gs-icon" type="button" :aria-label="'Giảm số lượng '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,item.quantity-1)">−</button>
-                  <button class="gs-icon" type="button" :aria-label="'Tăng số lượng '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,item.quantity+1)">+</button>
+                  <button class="gs-icon" type="button" :aria-label="'Giảm số lượng '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,item.quantity-1,item.unitId)">−</button>
+                  <button class="gs-icon" type="button" :aria-label="'Tăng số lượng '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,item.quantity+1,item.unitId)">+</button>
                 </div>
               </div>
               <p v-if="!member.items.length" class="gs-muted">Chưa chọn món</p>

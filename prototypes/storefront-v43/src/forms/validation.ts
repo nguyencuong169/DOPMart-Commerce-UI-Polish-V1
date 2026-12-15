@@ -43,10 +43,15 @@ export const registerFields: readonly FormFieldSpec[] = [
    rules: [(value, values) => value === values.password ? undefined : 'Mật khẩu xác nhận chưa khớp.'] },
 ]
 
-export function checkoutFields(team = false): readonly FormFieldSpec[] {
+export const phoneField: FormFieldSpec = {
+ name:'phone',label:'Điện thoại',autocomplete:'tel',required:true,maxLength:30,
+ rules:[value=>/^[+0-9() .-]{8,30}$/.test(value)&&value.replace(/\D/g,'').length>=8?undefined:'Nhập số điện thoại hợp lệ.'],
+}
+export function checkoutFields(team = false, live = false): readonly FormFieldSpec[] {
  return [
   { name: 'name', label: team ? 'Người nhận cả đơn' : 'Người nhận', required: true, maxLength: 50, placeholder: 'Linh',
     requiredMessage: 'Vui lòng nhập tên người nhận.' },
+  ...(live ? [phoneField] : []),
   { name: 'office', label: 'Điểm nhận tại văn phòng', required: true, maxLength: 100, placeholder: 'Quầy lễ tân, tầng 5' },
   { name: 'note', label: 'Ghi chú (không bắt buộc)', type: 'textarea', maxLength: 140, placeholder: 'Gọi mình khi đến' },
  ]

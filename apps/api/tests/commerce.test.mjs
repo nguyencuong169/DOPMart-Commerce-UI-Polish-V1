@@ -39,12 +39,12 @@ const originalCart = [
 assert.deepEqual(
   groupOwnerCartCleanupPlan(
     [
-      { productId: "unchanged", quantity: 2, copiedQuantity: 2 },
-      { productId: "changed", quantity: 3, copiedQuantity: 3 },
-      { productId: "partial", quantity: 5, copiedQuantity: 3 },
-      { productId: "removed", quantity: 1, copiedQuantity: 1 },
-      { productId: "not-bought", quantity: 4, copiedQuantity: 4 },
-      { productId: "invalid", quantity: 0, copiedQuantity: 1 },
+      { productId: "unchanged", quantity: 2, unitId:"", groupUnitId:"", copiedQuantity: 2 },
+      { productId: "changed", quantity: 3, unitId:"", groupUnitId:"", copiedQuantity: 3 },
+      { productId: "partial", quantity: 5, unitId:"", groupUnitId:"", copiedQuantity: 3 },
+      { productId: "removed", quantity: 1, unitId:"", groupUnitId:"", copiedQuantity: 1 },
+      { productId: "not-bought", quantity: 4, unitId:"", groupUnitId:"", copiedQuantity: 4 },
+      { productId: "invalid", quantity: 0, unitId:"", groupUnitId:"", copiedQuantity: 1 },
       null,
     ],
     originalCart,
@@ -56,15 +56,15 @@ assert.deepEqual(
     ],
   ),
   [
-    { productId: "unchanged", remainingQuantity: 0 },
-    { productId: "changed", remainingQuantity: 2 },
-    { productId: "partial", remainingQuantity: 3 },
-    { productId: "removed", remainingQuantity: 0 },
+    { productId: "unchanged", unitId:"", remainingQuantity: 0 },
+    { productId: "changed", unitId:"", remainingQuantity: 2 },
+    { productId: "partial", unitId:"", remainingQuantity: 3 },
+    { productId: "removed", unitId:"", remainingQuantity: 0 },
   ],
 );
 assert.deepEqual(
   groupOwnerCartCleanupPlan(
-    [{ productId: "partial", quantity: 5, copiedQuantity: 3 }],
+    [{ productId: "partial", quantity: 5, unitId:"", groupUnitId:"", copiedQuantity: 3 }],
     [{ productId: "partial", quantity: 7 }],
     [{ productId: "partial", quantity: 2 }],
   ),
@@ -73,7 +73,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   groupOwnerCartCleanupPlan(
-    [{ productId: "partial", quantity: 5, copiedQuantity: 3 }],
+    [{ productId: "partial", quantity: 5, unitId:"", groupUnitId:"", copiedQuantity: 3 }],
     originalCart,
     [],
   ),
@@ -88,7 +88,7 @@ assert.deepEqual(
     [{ productId: "legacy", quantity: 2 }],
   ),
   [],
-  "legacy snapshots without copied quantity are left untouched",
+  "legacy snapshots without a copied quantity or unit are left untouched",
 );
 const now = new Date("2026-12-07T08:00:00.000Z");
 const expiresLater = new Date("2026-12-07T08:30:00.000Z");
@@ -103,3 +103,16 @@ assert.equal(groupCanCheckout("LOCKED", true), true);
 assert.equal(groupCanCheckout("LOCKED", false), false);
 assert.equal(groupCanCheckout("OPEN", true), false);
 console.log("group order domain assertions passed");
+
+assert.deepEqual(groupOwnerCartCleanupPlan([
+ {productId:"milk",unitId:"box",groupUnitId:"box",quantity:2,copiedQuantity:2},
+ {productId:"milk",unitId:"pack",groupUnitId:"pack",quantity:2,copiedQuantity:2},
+],[
+ {productId:"milk",unitId:"box",quantity:3},
+ {productId:"milk",unitId:"pack",quantity:2},
+],[
+ {productId:"milk",unitId:"box",quantity:2},
+ {productId:"milk",unitId:"pack",quantity:1},
+]), [{productId:"milk",unitId:"pack",remainingQuantity:1}]);
+assert.deepEqual(groupOwnerCartCleanupPlan([{productId:"milk",quantity:2,copiedQuantity:2}],
+ [{productId:"milk",unitId:"pack",quantity:2}],[{productId:"milk",unitId:"pack",quantity:2}]),[]);

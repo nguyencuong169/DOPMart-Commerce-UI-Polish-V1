@@ -1,8 +1,9 @@
 import { ref, computed, watch } from 'vue';
 import * as customer from '../services/customer';
+import { products } from './catalog';
 import { isGroupFinished } from '../utils/groupLifecycle';
 
-type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;quantity:number}[]}[] };
+type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;unitId?:string;quantity:number}[]}[] };
 type GroupHistory = {id:string;inviteCode:string;name:string;status:string;expiresAt:string;isOwner:boolean;order?:{status:string;total:number}|null};
 export const groupHistory=ref<GroupHistory[]>([]);
 export const groupMenuVisible=computed(()=>!!activeGroup.value&&!isGroupFinished(activeGroup.value));
@@ -80,14 +81,20 @@ export function restoreGroup(){
  restoreTask=(async()=>{try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(!saved?.code)return;pendingCode=saved.code;if(saved.mode==='group')shoppingMode.value='group';await refreshGroup(saved.code);if(activeGroup.value?.inviteCode===saved.code&&saved.mode==='group'&&canAddGroup()){shoppingMode.value='group';save();}}catch{}finally{groupRestoring.value=false;}})().finally(()=>{restoreTask=undefined;});
  return restoreTask;
 }
-export async function addGroupProduct(id:string,qty:number){
+export async function addGroupProduct(id:string,qty:number,unitId?:string){
  if(groupBusy.value||groupRestoring.value)return false;
  groupBusy.value=true;
  try{const group=activeGroup.value;if(!group)return false;
  await refreshGroup(group.inviteCode);
  if(activeGroup.value?.id!==group.id||shoppingMode.value!=='group'||!canAddGroup())return false;
- const old=myGroupMember.value?.items.find(i=>i.productId===id)?.quantity??0;
- await customer.request('/commerce/group-orders/'+encodeURIComponent(group.id)+'/items/'+encodeURIComponent(id),'PUT',{quantity:old+qty,expectedQuantity:old});
+ const units=products.find(p=>p.id===id)?.units;
+ const defaultId=units?.find(u=>u.isDefault)?.id??units?.find(u=>u.multiplier===1)?.id??'';
+ const requested=unitId??defaultId;
+ const mine=myGroupMember.value?.items??[];
+ const row=mine.find(i=>i.productId===id&&(i.unitId??'')===requested)
+   ??(requested===defaultId?mine.find(i=>i.productId===id&&!i.unitId):undefined);
+ const old=row?.quantity??0;
+ await customer.request('/commerce/group-orders/'+encodeURIComponent(group.id)+'/items/'+encodeURIComponent(id),'PUT',{unitId:row?.unitId??requested,quantity:old+qty,expectedQuantity:old});
  await refreshGroup(group.inviteCode);return true;
  }catch{await refreshGroup();return false;}finally{groupBusy.value=false;}
 }

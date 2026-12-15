@@ -54,14 +54,20 @@ const editing = ref(false);
 const selectedCombo = ref<Combo | null>(null);
 const saving=ref(false), formError=ref('');
 const form=ref({code:'',name:'',desc:'',quantityLimit:0,startDate:'',endDate:'',dailyHours:'',items:[] as {productId:string;qty:number;discountPct:number}[]});
-const eligible=computed(()=>s.products.filter(p=>p.active&&p.category!=='combo'));
+const eligible=computed(()=>s.products.filter(p=>p.active&&p.category!=='combo').map(p=>{
+ const unit=p.units?.find(u=>u.isDefault)??p.units?.find(u=>u.multiplier===1);
+ const multiplier=unit?.multiplier??1;
+ return {...p,unit:unit?.name??p.unit,price:unit?.price??p.price,multiplier,
+  costPrice:p.costPrice===undefined?undefined:p.costPrice*multiplier,
+  availableStock:p.availableStock??Math.max(0,p.stock-(p.reservedQuantity??0))};
+}));
 const retail=computed(()=>form.value.items.reduce((n,i)=>n+(eligible.value.find(p=>p.id===i.productId)?.price??0)*i.qty,0));
 const comboTotal=computed(()=>form.value.items.reduce((n,i)=>{const p=eligible.value.find(p=>p.id===i.productId);return n+Math.round((p?.price??0)*i.qty*(100-i.discountPct)/100);},0));
 const comboCostKnown=computed(()=>form.value.items.length>=2&&form.value.items.every(i=>{const p=eligible.value.find(x=>x.id===i.productId);return Boolean(p&&p.costKnown);}));
 const comboTotalCost=computed(()=>comboCostKnown.value?form.value.items.reduce((n,i)=>{const p=eligible.value.find(x=>x.id===i.productId);return n+(p?.costPrice??0)*i.qty;},0):null);
 const comboEstimatedProfit=computed(()=>comboTotalCost.value===null?null:comboTotal.value-comboTotalCost.value);
 const valid=computed(()=>!!form.value.name.trim()&&Number.isSafeInteger(comboTotal.value)&&comboTotal.value>0&&Number.isSafeInteger(form.value.quantityLimit)&&form.value.quantityLimit>=0&&(!form.value.startDate||!form.value.endDate||form.value.startDate<=form.value.endDate)&&(!form.value.dailyHours||/^([01]\d|2[0-3]):[0-5]\d\s*[-–]\s*([01]\d|2[0-3]):[0-5]\d$/.test(form.value.dailyHours))&&form.value.items.length>=2&&new Set(form.value.items.map(i=>i.productId)).size===form.value.items.length&&form.value.items.every(i=>eligible.value.some(p=>p.id===i.productId)&&Number.isSafeInteger(i.qty)&&i.qty>=1&&i.qty<=99&&Number.isInteger(i.discountPct)&&i.discountPct>=0&&i.discountPct<=100));
-const stockRows=computed(()=>form.value.items.map(i=>{const p=eligible.value.find(p=>p.id===i.productId);return {name:p?.name??'Sản phẩm chưa chọn',stock:p?.stock??0,qty:i.qty,sets:p&&Number.isSafeInteger(i.qty)&&i.qty>0?Math.max(0,Math.floor(p.stock/i.qty)):0};}));
+const stockRows=computed(()=>form.value.items.map(i=>{const p=eligible.value.find(p=>p.id===i.productId);return {name:p?.name??'Sản phẩm chưa chọn',stock:p?.availableStock??0,qty:i.qty*(p?.multiplier??1),sets:p&&Number.isSafeInteger(i.qty)&&i.qty>0?Math.max(0,Math.floor(p.availableStock/(i.qty*p.multiplier))):0};}));
 const stockSets=computed(()=>stockRows.value.length>=2?Math.min(...stockRows.value.map(i=>i.sets)):0);
 const availablePreview=computed(()=>Math.min(stockSets.value,form.value.quantityLimit>0?Math.max(0,form.value.quantityLimit-(editing.value?selectedCombo.value?.quantitySold??0:0)):Infinity));
 const validationMessage=computed(()=>{

@@ -1,3 +1,4 @@
+import { resolveSaleUnit } from './sale-unit';
 import { Controller, Get, Post, Put, Delete, Param, Body, NotFoundException, BadRequestException, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { comboAvailable, comboHoursValid, comboAvailabilityReason } from './combo-domain';
@@ -56,7 +57,7 @@ export class ComboAdminController {
       include: {
         items: {
           include: {
-            product: { include: { inventory: true } },
+            product: { include: { inventory: true, units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]} } },
           },
         },
       },
@@ -74,7 +75,7 @@ export class ComboAdminController {
       include: {
         items: {
           include: {
-            product: { include: { inventory: true } },
+            product: { include: { inventory: true, units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]} } },
           },
         },
       },
@@ -106,7 +107,7 @@ export class ComboAdminController {
     }
 
     for (const item of items) {
-      const product = await this.db.product.findUnique({ where: { id: item.productId } });
+      const product = await this.db.product.findUnique({ where: { id: item.productId }, include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}} });
       if (!product) throw new BadRequestException(`Sản phẩm ${item.productId} không tồn tại`);
       if (!product.active || product.category==='combo') throw new BadRequestException(`Sản phẩm ${product.name} không hoạt động`);
     }
@@ -114,8 +115,8 @@ export class ComboAdminController {
     if (items.every(item => item.discountPct !== undefined)) {
       let calculated = 0;
       for (const item of items) {
-        const product = await this.db.product.findUniqueOrThrow({ where: { id: item.productId } });
-        calculated += Math.round(product.price * item.qty * (100 - item.discountPct!) / 100);
+        const product = await this.db.product.findUniqueOrThrow({ where: { id: item.productId }, include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}} });
+        calculated += Math.round(resolveSaleUnit(product)!.price * item.qty * (100 - item.discountPct!) / 100);
       }
       if (calculated !== comboPrice) throw new BadRequestException('Giá combo không khớp tổng giá sau khi áp dụng % giảm từng sản phẩm');
     }
@@ -148,7 +149,7 @@ export class ComboAdminController {
         },
       },
       include: {
-        items: { include: { product: { include: { inventory: true } } } },
+        items: { include: { product: { include: { inventory: true, units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]} } } } },
       },
       });
     });
@@ -183,7 +184,7 @@ export class ComboAdminController {
         throw new BadRequestException('Sản phẩm trong combo không được trùng lặp');
       }
       for (const item of data.items) {
-        const product = await this.db.product.findUnique({ where: { id: item.productId } });
+        const product = await this.db.product.findUnique({ where: { id: item.productId }, include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}} });
         if (!product || !product.active || product.category==='combo') throw new BadRequestException(`Sản phẩm ${item.productId} không khả dụng`);
       }
 
@@ -194,8 +195,8 @@ export class ComboAdminController {
     if (effectiveItems.length && effectiveItems.every(item => item.discountPct !== null && item.discountPct !== undefined)) {
       let calculated = 0;
       for (const item of effectiveItems) {
-        const product = await this.db.product.findUniqueOrThrow({ where: { id: item.productId } });
-        calculated += Math.round(product.price * item.qty * (100 - item.discountPct!) / 100);
+        const product = await this.db.product.findUniqueOrThrow({ where: { id: item.productId }, include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}} });
+        calculated += Math.round(resolveSaleUnit(product)!.price * item.qty * (100 - item.discountPct!) / 100);
       }
       if (calculated !== effectiveComboPrice) {
         throw new BadRequestException('Giá combo không khớp tổng giá sau khi áp dụng % giảm từng sản phẩm');
@@ -225,7 +226,7 @@ export class ComboAdminController {
         } : undefined,
       },
       include: {
-        items: { include: { product: { include: { inventory: true } } } },
+        items: { include: { product: { include: { inventory: true, units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]} } } } },
       },
     });
 
@@ -246,27 +247,29 @@ export class ComboAdminController {
     const itemsResolved = combo.items.map((item: any) => {
       const product = item.product;
       const qty = item.qty;
-      const retailPrice = product.price;
+      const sale=resolveSaleUnit(product)!;
+      const retailPrice = sale.price;
       const lineGross = retailPrice * qty;
       const discountPct = item.discountPct;
       const stock = Math.max(0, (product.inventory?.quantity ?? 0) - (product.inventory?.reservedQuantity ?? 0));
-      const maxBundlesBySku = qty > 0 ? Math.floor(stock / qty) : 0;
+      const maxBundlesBySku = qty > 0 ? Math.floor(stock / (qty * sale.multiplier)) : 0;
       return {
         productId: product.id,
         sku: product.id,
         name: product.name,
-        unit: product.unit,
+        unit: sale.name,
+        unitMultiplier:sale.multiplier,
         qty,
         retailPrice,
-        costPrice: product.costKnown ? product.costPrice : null,
+        costPrice: product.costKnown ? product.costPrice * sale.multiplier : null,
         costKnown: Boolean(product.costKnown),
         lineGross,
-        lineCost: product.costKnown ? product.costPrice * qty : null,
+        lineCost: product.costKnown ? product.costPrice * sale.multiplier * qty : null,
         discountPct,
         lineDiscount: discountPct === null || discountPct === undefined ? 0 : Math.round(lineGross * discountPct / 100),
         lineNet: discountPct === null || discountPct === undefined ? lineGross : lineGross - Math.round(lineGross * discountPct / 100),
         maxBundlesBySku,
-        imagePath: product.imagePath,
+        imagePath: sale.imagePath ?? product.imagePath,
       };
     });
 

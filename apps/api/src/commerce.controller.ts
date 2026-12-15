@@ -1,3 +1,4 @@
+import { lineIdentity, resolveSaleUnit } from './sale-unit';
 import { merge, of, interval, filter, map, takeUntil, timer, concatMap, takeWhile } from "rxjs";
 import { invalidateGroup, groupInvalidations } from "./group-order-events";
 import {
@@ -363,9 +364,9 @@ export class CommerceController {
       rows.map(async (row) => {
         const id = managedComboId(row.productId);
         if (id === null) {
-          const unit = row.unitId ? row.product.units?.find((u) => u.id === row.unitId) : null;
+          const unit = resolveSaleUnit(row.product,row.unitId);
           const multiplier = unit?.multiplier ?? 1;
-          const availableBase = row.product.active
+          const availableBase = row.product.active && unit
             ? Math.max(0, (row.product.inventory?.quantity ?? 0) - (row.product.inventory?.reservedQuantity ?? 0))
             : 0;
           const availableInUnit = Math.floor(availableBase / multiplier);
@@ -381,7 +382,7 @@ export class CommerceController {
             unit: unit ?? null,
             product: {
               ...sanitizePublicProduct(row.product),
-              imagePath: unit?.imagePath ?? (!unit || unit.isDefault || row.product.units.length === 1 ? row.product.imagePath : null),
+              imagePath: unit?.imagePath ?? (unit?.id===resolveSaleUnit(row.product)?.id ? row.product.imagePath : null),
               price: effectivePrice,
               oldPrice: effectiveOldPrice,
               inventory: {
@@ -473,16 +474,17 @@ export class CommerceController {
       }
       if (!i.product.active || i.product.category === "combo")
         throw new ConflictException("Inactive product");
-      const unit = i.unitId ? i.product.units?.find((u) => u.id === i.unitId) : null;
-      const unitPrice = unit?.price ?? i.product.price;
-      const multiplier = unit?.multiplier ?? 1;
+      const unit = resolveSaleUnit(i.product,i.unitId);
+      if(!unit)throw new ConflictException("Sale unit unavailable");
+      const unitPrice = unit.price;
+      const multiplier = unit.multiplier;
       lines.push({
         productId: i.productId,
         quantity: i.quantity,
         unitPrice,
-        unitName: unit?.name ?? i.product.unit,
+        unitName: unit.name,
         unitMultiplier: multiplier,
-        unitId: i.unitId || null,
+        unitId: unit.id || null,
       });
     }
     if (b?.comboIds !== undefined) {
@@ -562,7 +564,14 @@ export class CommerceController {
     return Promise.all(
       items.map(async (item) => {
         const comboId = managedComboId(item.productId);
-        if (comboId === null) return item;
+        if (comboId === null) {
+          const sale=resolveSaleUnit(item.product,item.unitId);
+          const {units:_units,...product}=item.product;
+          return {...item,unitMultiplier:sale?.multiplier??null,availableUnitStock:sale?Math.floor(Math.max(0,(product.inventory?.quantity??0)-(product.inventory?.reservedQuantity??0))/sale.multiplier):0,product:{
+            ...product,active:product.active&&!!sale,price:sale?.price??product.price,
+            unit:sale?.name??product.unit,imagePath:sale?.imagePath??product.imagePath,
+          }};
+        }
         const combo = await findCombo(this.db, comboId);
         return combo && comboIsVisible(combo)
           ? { ...item, product: comboProduct(combo) }
@@ -596,7 +605,8 @@ export class CommerceController {
                     unit: true,
                     imagePath: true,
                     active: true,
-                    inventory: { select: { quantity: true } },
+                    inventory: { select: { quantity: true, reservedQuantity:true } },
+                    units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]},
                   },
                 },
               },
@@ -614,7 +624,8 @@ export class CommerceController {
                 unit: true,
                 imagePath: true,
                 active: true,
-                inventory: { select: { quantity: true } },
+                inventory: { select: { quantity: true, reservedQuantity:true } },
+                    units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]},
               },
             },
             member: { select: { customerId: true } },
@@ -648,7 +659,7 @@ export class CommerceController {
   private async planGroupOrder(tx: Prisma.TransactionClient, groupId: string) {
     const items = await tx.groupOrderItem.findMany({
       where: { groupId },
-      include: { product: true },
+      include: { product: {include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}} },
       orderBy: { productId: "asc" },
     });
     if (!items.length) throw new ConflictException("Group cart is empty");
@@ -657,6 +668,9 @@ export class CommerceController {
       productId: string;
       quantity: number;
       unitPrice: number;
+      unitId?: string | null;
+      unitName?: string | null;
+      unitMultiplier?: number;
       sourceComboId?: string;
       unitCostAtSale?: number | null;
       productNameAtSale?: string;
@@ -675,11 +689,11 @@ export class CommerceController {
       }
       if (!item.product.active || item.product.category === "combo")
         throw new ConflictException("A product is unavailable");
-      lines.push({
-        productId: item.productId,
-        quantity: item.quantity,
-        unitPrice: item.product.price,
-      });
+      const sale=resolveSaleUnit(item.product,item.unitId);
+      if(!sale)throw new ConflictException("Group sale unit unavailable");
+      lines.push({productId:item.productId,quantity:item.quantity,unitPrice:sale.price,
+        unitName:sale.name,unitId:sale.id||null,unitMultiplier:sale.multiplier});
+
     }
     const now = new Date();
     for (const [comboId, quantity] of managed) {
@@ -710,7 +724,7 @@ export class CommerceController {
     for (const line of lines)
       deductions.set(
         line.productId,
-        (deductions.get(line.productId) ?? 0) + line.quantity,
+        (deductions.get(line.productId) ?? 0) + line.quantity * (line.unitMultiplier??1),
       );
     const stocks = await tx.inventory.findMany({
       where: { productId: { in: [...deductions.keys()] } },
@@ -730,7 +744,8 @@ export class CommerceController {
     );
     const nameById = new Map(costRows.map((p) => [p.id, p.name]));
     for (const line of lines) {
-      line.unitCostAtSale = costById.get(line.productId) ?? null;
+      const cost=costById.get(line.productId)??null;
+      line.unitCostAtSale=cost===null?null:cost*(line.unitMultiplier??1);
       line.productNameAtSale = nameById.get(line.productId);
     }
     return { items, managed, lines, snapshots, subtotal, deductions };
@@ -782,56 +797,35 @@ export class CommerceController {
       const member = await tx.groupOrderMember.create({
         data: { groupId: row.id, customerId: ownerId },
       });
-      const cart = await tx.cartItem.findMany({
-        where: { customerId: ownerId },
-        include: { product: { include: { inventory: true } } },
+      const cart=await tx.cartItem.findMany({
+        where:{customerId:ownerId},
+        include:{product:{include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}}},
       });
-      const initial: { productId: string; quantity: number }[] = [];
-      for (const item of cart) {
-        const comboId = managedComboId(item.productId);
-        if (comboId !== null) {
-          const combo = await findCombo(tx, comboId),
-            available = combo ? comboAvailable(combo) : 0,
-            quantity = Math.min(item.quantity, available);
-          if(quantity!==item.quantity)throw new ConflictException("Cart stock changed; review your cart");
-          if (quantity > 0)
-            initial.push({ productId: item.productId, quantity });
-        } else if (item.product.active && item.product.category !== "combo") {
-          const quantity = Math.min(
-            item.quantity,
-            Math.max(0, (item.product.inventory?.quantity ?? 0) - (item.product.inventory?.reservedQuantity ?? 0)),
-          );
-          if(quantity!==item.quantity)throw new ConflictException("Cart stock changed; review your cart");
-          if (quantity > 0)
-            initial.push({ productId: item.productId, quantity });
-        } else { throw new ConflictException("Cart product unavailable"); }
+      const initial=new Map<string,{productId:string;unitId:string;quantity:number}>();
+      const ownerCartSnapshot=[];
+      for(const item of cart){
+        const comboId=managedComboId(item.productId);
+        let unitId="";
+        if(comboId!==null)await ensureComboReference(tx,item.productId,item.quantity);
+        else{
+          if(!item.product.active||item.product.category==="combo")throw new ConflictException("Cart product unavailable");
+          const sale=resolveSaleUnit(item.product,item.unitId);
+          if(!sale)throw new ConflictException("Cart sale unit unavailable");
+          unitId=sale.id;
+        }
+        const key=lineIdentity(item.productId,unitId);
+        const existing=initial.get(key);
+        const quantity=(existing?.quantity??0)+item.quantity;
+        if(quantity>99)throw new ConflictException("Cart quantity exceeds group line limit");
+        initial.set(key,{productId:item.productId,unitId,quantity});
+        ownerCartSnapshot.push({productId:item.productId,unitId:item.unitId,groupUnitId:unitId,
+          quantity:item.quantity,copiedQuantity:item.quantity});
       }
-      if (initial.length)
-        await tx.groupOrderItem.createMany({
-          data: initial.map((i) => ({
-            groupId: row.id,
-            memberId: member.id,
-            ...i,
-          })),
-        });
-      if(initial.length)await this.planGroupOrder(tx,row.id);
-      const ownerCartSnapshot = initial.flatMap((i) => {
-        const original = cart.find((item) => item.productId === i.productId);
-        return original
-          ? [
-              {
-                productId: i.productId,
-                quantity: original.quantity,
-                copiedQuantity: i.quantity,
-              },
-            ]
-          : [];
-      });
-      if (ownerCartSnapshot.length)
-        await tx.groupOrder.update({
-          where: { id: row.id },
-          data: { ownerCartSnapshot },
-        });
+      if(initial.size){
+        await tx.groupOrderItem.createMany({data:[...initial.values()].map(i=>({groupId:row.id,memberId:member.id,...i}))});
+        await this.planGroupOrder(tx,row.id);
+        await tx.groupOrder.update({where:{id:row.id},data:{ownerCartSnapshot}});
+      }
       return row;
     });
     return {
@@ -968,54 +962,40 @@ export class CommerceController {
             throw new UnauthorizedException("Join this group first");
           if (member.readyAt) throw new ConflictException("Member already ready");
           await tx.groupOrder.update({where:{id},data:{revision:{increment:1}}});
-          if (quantity === 0) {
-            const own = await tx.groupOrderItem.findUnique({where:{memberId_productId:{memberId:member.id,productId}}});
-            if(b?.expectedQuantity!==undefined && int(b.expectedQuantity,0,99)!==(own?.quantity??0))throw new ConflictException("Quantity changed; refresh and retry");
-            const remaining=await tx.groupOrderItem.count({where:{groupId:id,NOT:{AND:[{memberId:member.id},{productId}]}}});
-            if(!remaining && group.members.some(m=>m.readyAt))throw new ConflictException("Cannot empty a group with ready members");
-            await tx.groupOrderItem.deleteMany({
-              where: { memberId: member.id, productId },
-            });
-            return { ok: true };
+          if(b?.unitId!==undefined&&typeof b.unitId!=="string")throw new BadRequestException("Invalid sale unit");
+          const requested=(b?.unitId as string|undefined)?.trim()??"";
+          if(requested.length>200)throw new BadRequestException("Invalid sale unit");
+          let unitId=requested;
+          const comboId=managedComboId(productId);
+          if(comboId!==null){
+            if(requested)throw new BadRequestException("Combo does not accept a sale unit");
+            if(quantity)await ensureComboReference(tx,productId,quantity);
+          }else{
+            const product=await tx.product.findFirst({where:{id:productId,active:true,category:{not:"combo"}},
+              include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}});
+            if(!product&&quantity)throw new NotFoundException("Product unavailable");
+            const sale=product?resolveSaleUnit(product,requested):null;
+            if(!sale&&quantity)throw new ConflictException("Group sale unit unavailable");
+            // Existing no-unit group rows still mean the advertised default, and are edited in place.
+            const legacy=!requested?await tx.groupOrderItem.findUnique({
+              where:{memberId_productId_unitId:{memberId:member.id,productId,unitId:""}},
+            }):null;
+            if(!legacy&&sale)unitId=sale.id;
           }
-          const own = await tx.groupOrderItem.findUnique({where:{memberId_productId:{memberId:member.id,productId}}});
-          if(b?.expectedQuantity!==undefined && int(b.expectedQuantity,0,99)!==(own?.quantity??0))throw new ConflictException("Quantity changed; refresh and retry");
-          const comboId = managedComboId(productId);
-          const existing = await tx.groupOrderItem.findMany({
-            where: { groupId: id, productId },
-          });
-          const others = existing
-            .filter((i) => i.memberId !== member.id)
-            .reduce((sum, i) => sum + i.quantity, 0);
-          if (comboId !== null) {
-            const combo = await findCombo(tx, comboId);
-            if (!combo || !comboIsVisible(combo))
-              throw new NotFoundException("Combo unavailable");
-            if (others + quantity > comboAvailable(combo))
-              throw new ConflictException(
-                "Insufficient combo stock for group quantity",
-              );
-            await ensureComboReference(tx, productId, quantity);
-          } else {
-            const product = await tx.product.findFirst({
-              where: {
-                id: productId,
-                active: true,
-                category: { not: "combo" },
-              },
-              include: { inventory: true },
-            });
-            if (!product) throw new NotFoundException("Product unavailable");
-            if (others + quantity > Math.max(0, (product.inventory?.quantity ?? 0) - (product.inventory?.reservedQuantity ?? 0)))
-              throw new ConflictException(
-                "Insufficient stock for group quantity",
-              );
+          const exact={memberId:member.id,productId,unitId};
+          const key={memberId_productId_unitId:exact};
+          const own=await tx.groupOrderItem.findUnique({where:key});
+          if(b?.expectedQuantity!==undefined&&int(b.expectedQuantity,0,99)!==(own?.quantity??0))
+            throw new ConflictException("Quantity changed; refresh and retry");
+          if(quantity===0){
+            if(own){
+              const remaining=await tx.groupOrderItem.count({where:{groupId:id,NOT:exact}});
+              if(!remaining&&group.members.some(m=>m.readyAt))throw new ConflictException("Cannot empty a group with ready members");
+              await tx.groupOrderItem.delete({where:key});
+            }
+            return {ok:true};
           }
-          await tx.groupOrderItem.upsert({
-            where: { memberId_productId: { memberId: member.id, productId } },
-            create: { groupId: id, memberId: member.id, productId, quantity },
-            update: { quantity },
-          });
+          await tx.groupOrderItem.upsert({where:key,create:{groupId:id,...exact,quantity},update:{quantity}});
           await this.planGroupOrder(tx,id);
           return { ok: true };
         },
@@ -1118,12 +1098,12 @@ export class CommerceController {
                   customerId,
                   productId: { in: [...new Set(productIds)] },
                 },
-                select: { productId: true, quantity: true },
+                select: { productId: true, unitId:true, quantity: true },
               }),
               tx.groupOrderMember.findUnique({
                 where: { groupId_customerId: { groupId: id, customerId } },
                 include: {
-                  items: { select: { productId: true, quantity: true } },
+                  items: { select: { productId: true, unitId:true, quantity: true } },
                 },
               }),
             ]);
@@ -1133,21 +1113,11 @@ export class CommerceController {
               ownerMember?.items ?? [],
             );
             for (const change of changes) {
-              const where = {
-                customerId_productId: {
-                  customerId,
-                  productId: change.productId,
-                },
-              };
-              if (change.remainingQuantity === 0)
-                await tx.cartItem.deleteMany({
-                  where: { customerId, productId: change.productId },
-                });
-              else
-                await tx.cartItem.updateMany({
-                  where: { customerId, productId: change.productId },
-                  data: { quantity: change.remainingQuantity },
-                });
+              const where={customerId,productId:change.productId,unitId:change.unitId};
+              const result=change.remainingQuantity===0
+                ?await tx.cartItem.deleteMany({where})
+                :await tx.cartItem.updateMany({where,data:{quantity:change.remainingQuantity}});
+              if(result.count!==1)throw new ConflictException("Personal cart changed; retry");
             }
           };
           if (group.status === "ORDERED" && group.orderId) {

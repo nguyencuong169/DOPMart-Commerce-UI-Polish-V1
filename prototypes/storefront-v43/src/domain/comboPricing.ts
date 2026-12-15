@@ -6,7 +6,7 @@ import { catalog, comboDisplayParts, type Combo } from './catalog.ts'
 export function comboPricing(combo: Pick<Combo, 'parts' | 'price' | 'quantities' | 'displayParts'>) {
  const items = combo.parts.map(id => catalog[id])
  const counts=combo.quantities??items.map(()=>1)
- const subtotals=items.map((p,i)=>(combo.quantities?p.basePrice??p.price:p.price)*counts[i])
+ const subtotals=items.map((p,i)=>(combo.quantities?p.defaultSale?.price??p.basePrice??p.price:p.price)*counts[i])
  const retail = subtotals.reduce((sum, price) => sum + price, 0)
  const saving = retail - combo.price
  const quantum = saving % 100 === 0 && subtotals.every(price => price % 100 === 0) ? 100 : 1

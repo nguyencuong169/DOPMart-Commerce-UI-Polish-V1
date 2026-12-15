@@ -465,6 +465,7 @@ export const groupOrderItems = pgTable(
     productId: text('productId')
       .notNull()
       .references(() => products.id, { onUpdate: 'cascade', onDelete: 'restrict' }),
+    unitId: text('unitId').notNull().default(''),
     quantity: integer('quantity').notNull(),
   },
   (table) => [
@@ -475,7 +476,7 @@ export const groupOrderItems = pgTable(
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
-    unique('GroupOrderItem_memberId_productId_key').on(table.memberId, table.productId),
+    unique('GroupOrderItem_memberId_productId_unitId_key').on(table.memberId, table.productId, table.unitId),
     index('GroupOrderItem_groupId_productId_idx').on(table.groupId, table.productId),
   ],
 );

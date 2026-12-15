@@ -43,3 +43,20 @@ test('cart selection preserves the full managed combo ID alongside sale-unit key
  const { cartProductIdFromSelectionKey } = await import('../src/combo-domain.ts');
  assert.deepEqual(['combo:team-2','sku-123:loctet','sku-456'].map(cartProductIdFromSelectionKey),['combo:team-2','sku-123','sku-456']);
 });
+
+test('combo respects default pack multiplier for availability, fulfilled lines and exact total',()=>{
+ const c=make();
+ c.items[0].product.units=[
+  {id:'a-box',name:'Hộp',multiplier:1,price:10000},
+  {id:'a-pack',name:'Lốc 4 hộp',multiplier:4,price:38000,isDefault:true},
+ ];
+ c.items[0].product.inventory={quantity:7};
+ assert.equal(comboAvailable(c,now),0);
+ assert.throws(()=>comboOrderLines(c,1,now));
+ c.items[0].product.inventory={quantity:18,reservedQuantity:2};
+ assert.equal(comboAvailable(c,now),2);
+ const lines=comboOrderLines(c,2,now);
+ assert.equal(lines.filter(l=>l.productId==='a').reduce((s,l)=>s+l.quantity*l.unitMultiplier,0),16);
+ assert.ok(lines.filter(l=>l.productId==='a').every(l=>l.unitId==='a-pack'&&l.unitName==='Lốc 4 hộp'));
+ assert.equal(lines.reduce((s,l)=>s+l.quantity*l.unitPrice,0),2*c.comboPrice);
+});

@@ -1,3 +1,4 @@
+import { lineIdentity } from './sale-unit.ts';
 export const RETAIL_MARKUP_PCT = 115;
 
 /** Compute listed retail price = 115% of weighted-average costPrice, rounded half-up to nearest 100 VND. */
@@ -36,27 +37,33 @@ export function transition(from:string,to:string){return ({pending:['confirmed',
 /** Subtract only the owner's copied-and-purchased quantity, and only if their personal cart line was not edited since group creation. */
 export function groupOwnerCartCleanupPlan(
  snapshot:unknown,
- currentCart:{productId:string;quantity:number}[],
- ownerGroupItems:{productId:string;quantity:number}[],
+ currentCart:{productId:string;unitId?:string;quantity:number}[],
+ ownerGroupItems:{productId:string;unitId?:string;quantity:number}[],
 ){
  if(!Array.isArray(snapshot)||!currentCart.length||!ownerGroupItems.length)return [];
- const current=new Map(currentCart.map(item=>[item.productId,item.quantity]));
+ const current=new Map(currentCart.map(item=>[lineIdentity(item.productId,item.unitId),item.quantity]));
  const purchased=new Map<string,number>();
  for(const item of ownerGroupItems){
-  if(typeof item.productId==='string'&&item.productId&&Number.isSafeInteger(item.quantity)&&item.quantity>0)
-   purchased.set(item.productId,(purchased.get(item.productId)??0)+item.quantity);
+  if(typeof item.productId==='string'&&item.productId&&Number.isSafeInteger(item.quantity)&&item.quantity>0){
+   const key=lineIdentity(item.productId,item.unitId);
+   purchased.set(key,(purchased.get(key)??0)+item.quantity);
+  }
  }
- const changes:{productId:string;remainingQuantity:number}[]=[];
+ const changes=new Map<string,{productId:string;unitId:string;remainingQuantity:number}>();
  for(const entry of snapshot){
   if(!entry||typeof entry!=='object')continue;
-  const row=entry as {productId?:unknown;quantity?:unknown;copiedQuantity?:unknown};
-  if(typeof row.productId!=='string'||!row.productId||!Number.isSafeInteger(row.quantity)||Number(row.quantity)<1||!Number.isSafeInteger(row.copiedQuantity)||Number(row.copiedQuantity)<1)continue;
-  if(current.get(row.productId)!==row.quantity)continue;
-  const bought=Math.min(Number(row.copiedQuantity),purchased.get(row.productId)??0);
+  const row=entry as {productId?:unknown;unitId?:unknown;groupUnitId?:unknown;quantity?:unknown;copiedQuantity?:unknown};
+  // Old group snapshots omitted unit identity. Preserve those personal carts instead of guessing.
+  if(typeof row.productId!=='string'||!row.productId||typeof row.unitId!=='string'||typeof row.groupUnitId!=='string'||
+   !Number.isSafeInteger(row.quantity)||Number(row.quantity)<1||!Number.isSafeInteger(row.copiedQuantity)||Number(row.copiedQuantity)<1)continue;
+  const key=lineIdentity(row.productId,row.unitId), groupKey=lineIdentity(row.productId,row.groupUnitId);
+  if(changes.has(key)||current.get(key)!==row.quantity)continue;
+  const bought=Math.min(Number(row.quantity),Number(row.copiedQuantity),purchased.get(groupKey)??0);
   if(bought<=0)continue;
-  changes.push({productId:row.productId,remainingQuantity:Math.max(0,Number(row.quantity)-bought)});
+  purchased.set(groupKey,(purchased.get(groupKey)??0)-bought);
+  changes.set(key,{productId:row.productId,unitId:row.unitId,remainingQuantity:Number(row.quantity)-bought});
  }
- return [...new Map(changes.map(change=>[change.productId,change])).values()];
+ return [...changes.values()];
 }
 
 export function groupIsOpen(status:string,expiresAt:Date,now=new Date()){

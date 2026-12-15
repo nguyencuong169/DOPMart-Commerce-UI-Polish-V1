@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { commerceUrl, createLiveCommerce, liveLine } from '../src/services/liveCommerce.ts'
+import { createLiveCommerce, liveLine } from '../src/services/liveCommerce.ts'
 import type { Product } from '../src/domain/catalog.ts'
 
 const carton:Product = {
@@ -16,7 +16,6 @@ function cache(values:Record<string,string>={}){
 test('V43 shares the real guest cart without reading or writing demo purchases',async()=>{
  const store=cache({'dopmart.preview.1':'sample-cart'})
  const c=createLiveCommerce('/api',store,async()=>{throw Error('Guest addition must not call API')})
- assert.equal(commerceUrl('/cart'),'/live/cart')
  assert.equal(await c.add(carton,1),1)
  assert.equal(await c.add(single,1),2)
  await assert.rejects(c.add(single,1),/tồn kho/)
@@ -42,6 +41,23 @@ test('signed-in additions send the exact sale unit and reject simulated items',a
 test('an unavailable API never writes a substitute local transaction',async()=>{
  const store=cache({dop_customer_access_token:'synthetic'})
  const c=createLiveCommerce('/api',store,async()=>new Response(null,{status:503}))
- await assert.rejects(c.add(carton,1),/Chưa cập nhật/)
+ await assert.rejects(c.add(carton,1),/Chưa kết nối được API/)
  assert.equal(store.getItem('dop_remote_guest_cart'),null)
+})
+
+test('sign-in migrates guest lines by exact unit and keeps a rejected line',async()=>{
+ const store=cache()
+ const writes:string[]=[]
+ const c=createLiveCommerce('/api',store,async(path,init)=>{
+  const url=String(path)
+  if(url.endsWith('/customer/login'))return Response.json({token:'signed-in'})
+  if(init?.method==='GET')return Response.json([{productId:'sku-8',unitId:'single',quantity:1}])
+  writes.push(String(init?.body))
+  return String(init?.body).includes('single')?new Response(null,{status:409}):Response.json({ok:true})
+ })
+ await c.add(carton,1)
+ await c.add(single,1)
+ await c.authenticate('login',{email:'test@example.test',password:'test-only-password'})
+ assert.deepEqual(writes,['{"unitId":"pack4","quantity":1}','{"unitId":"single","quantity":2}'])
+ assert.deepEqual(JSON.parse(store.getItem('dop_remote_guest_cart')!).map((row:{unitId:string})=>row.unitId),['single'])
 })

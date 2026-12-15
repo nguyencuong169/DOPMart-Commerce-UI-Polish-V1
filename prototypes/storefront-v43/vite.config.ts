@@ -10,18 +10,31 @@ const localServer = {
   proxy: devApiProxy,
 }
 
-// Only browser navigations to known transaction routes use the shared SPA.
-const commercePath = /^\/live(?:\/(?:login|account|cart|checkout|orders|deals|group-start|group-orders|products|product|group-order\/[A-Za-z0-9_-]{1,200}))?\/?$/
+// Old bookmarks must lead to V43 routes, never to the retired storefront bundle.
+const aliases: Record<string,string> = {
+ '/live':'trang-chu','/live/cart':'gio-hang','/live/checkout':'nhan-hang','/live/orders':'don-hang',
+ '/live/deals':'voucher','/live/account':'tai-khoan','/live/login':'dang-nhap','/live/group-start':'dat-hang-nhom',
+ '/live/group-orders':'dat-hang-nhom','/live/products':'san-pham','/live/product':'san-pham',
+}
 function liveHistory(): Plugin {
  const install = (server: Parameters<NonNullable<Plugin['configureServer']>>[0] | Parameters<NonNullable<Plugin['configurePreviewServer']>>[0]) => {
-  server.middlewares.use((req,_res,next)=>{
-   const path = (req.url || '').split('?',1)[0]
-   if((req.method==='GET'||req.method==='HEAD') && commercePath.test(path)
-      && req.headers.accept?.includes('text/html')) req.url='/live/index.html'
-   next()
+  server.middlewares.use((req,res,next)=>{
+   if((req.method!=='GET'&&req.method!=='HEAD')||!req.headers.accept?.includes('text/html'))return next()
+   const url=new URL(req.url||'/', 'http://local.invalid')
+   const path=url.pathname.replace(/\/$/,'')
+   const invite=/^\/(?:live\/)?group-order\/([A-Za-z0-9_-]{1,200})$/.exec(path)
+   let hash=invite?'tham-gia/'+invite[1]:aliases[path]
+   if(!hash)return next()
+   if(path==='/live/login'&&url.searchParams.get('mode')==='register')hash='dang-ky'
+   if(path==='/live/account')hash=({addresses:'so-dia-chi',profile:'ho-so',vouchers:'vi-voucher',wishlist:'yeu-thich'} as Record<string,string>)[url.searchParams.get('tab')||'']||hash
+   const order=url.searchParams.get('order')
+   if(path==='/live/orders'&&order&&/^[A-Za-z0-9_-]{1,100}$/.test(order))hash+='/' + order
+   res.statusCode=302
+   res.setHeader('Location','/#'+hash)
+   res.end()
   })
  }
- return {name:'dop-live-history',configureServer:install,configurePreviewServer:install}
+ return {name:'dop-v43-native-history',configureServer:install,configurePreviewServer:install}
 }
 
 export default defineConfig({

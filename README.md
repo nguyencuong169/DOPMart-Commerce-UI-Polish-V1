@@ -6,7 +6,7 @@ Admin and Storefront use the real API. There is no runtime mock mode, mock API a
 
 ## Vue 3 storefront prototype v43
 
-[The v43 prototype](prototypes/storefront-v43/README.md) lives in `prototypes/storefront-v43/` with its own dependencies, Vite entry point, styles and build output. The homepage and its linked catalog views read the existing database through `/api`. The dev and preview servers proxy API and image requests to port 3000. Use `?demo=1` for sample data; orders remain simulated in v43.
+[The v43 prototype](prototypes/storefront-v43/README.md) lives in `prototypes/storefront-v43/` with its own dependencies, Vite entry point, styles and build output. The homepage and its linked catalog views read the existing database through `/api`. The dev and preview servers proxy API and image requests to port 3000. V43 renders its own commerce screens and calls the real API in normal mode. Use `?demo=1` only for the isolated simulation.
 
 | Service | Local URL |
 | --- | --- |

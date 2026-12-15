@@ -6,7 +6,6 @@ import type { Combo, Product } from '../domain/catalog.ts'
 
 type ServerLine = { productId:string; unitId?:string; quantity:number; unitMultiplier?:number }
 
-export const commerceUrl = (path: string) => '/live'+path
 export const liveApiBase = (configured?: string) => resolveApiBaseUrl(configured)
 export function liveLine(item: Product|Combo) {
  if(!item.sourceId)throw Error('Sản phẩm này chỉ có trong demo.')
@@ -26,15 +25,90 @@ function assertAvailable(item:Product|Combo,line:ReturnType<typeof liveLine>,sel
 
 export function createLiveCommerce(base:string, storage:Storage, request=fetch) {
  const token=()=>storage.getItem(CUSTOMER_ACCESS_TOKEN_KEY)
- async function api<T>(path:string,key:string,method='GET',body?:unknown):Promise<T>{
-  const res=await request(base+'/commerce'+path,{
+ async function requestJson<T>(path:string,method='GET',body?:unknown,key=token()):Promise<T>{
+  const res=await request(base+path,{
    method,cache:'no-store',redirect:'error',
-   headers:{Accept:'application/json',Authorization:'Bearer '+key,...(body===undefined?{}:{'Content-Type':'application/json'})},
+   headers:{Accept:'application/json',...(key?{Authorization:'Bearer '+key}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},
    body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(8000),
   })
-  if(res.status===401)throw Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
-  if(!res.ok)throw Error('Chưa cập nhật được. Hãy kiểm tra giỏ hàng trước khi thử lại.')
+  if(!res.ok){
+   const detail=await res.json().catch(()=>null)
+   const message=res.status===401?'Thông tin đăng nhập không hợp lệ hoặc phiên đã hết hạn.':
+    res.status===429?'Thử lại sau ít phút.':res.status===409?'Dữ liệu đã thay đổi hoặc thao tác chưa thực hiện được.':
+    res.status===400?'Kiểm tra lại thông tin, số lượng hoặc mã giảm giá.':
+    res.status===404?'Không tìm thấy dữ liệu.':'Chưa kết nối được API. Hãy thử lại.'
+   throw Object.assign(new Error(message),{status:res.status,detail:detail?.message})
+  }
   return res.json() as Promise<T>
+ }
+ function api<T>(path:string,key:string,method='GET',body?:unknown){
+  return requestJson<T>('/commerce'+path,method,body,key)
+ }
+ function account(path:string,method='GET',body?:unknown){
+  const key=token()
+  if(!key)throw Object.assign(Error('Vui lòng đăng nhập.'),{status:401})
+  return api<any>(path,key,method,body)
+ }
+ async function authenticate(mode:string,body:{name?:string;email:string;password:string}){
+  if (mode==='register')await requestJson('/customer/register','POST',body,null)
+  const {token:key}=await requestJson<{token:string}>('/customer/login','POST',body,null)
+  storage.setItem(CUSTOMER_ACCESS_TOKEN_KEY,key)
+  const guest=readGuestCart(storage)
+  // Preserve exact sale units. Leave failed rows in the guest cart; never erase a row before its write succeeds.
+  if(guest.length){
+   const rows=await api<ServerLine[]>('/cart',key)
+   let remaining=[...guest]
+   for(const row of guest){
+    if(!row.productId)continue
+    const unitId=row.unitId??''
+    const before=rows.find(x=>x.productId===row.productId&&(x.unitId||'')===unitId)?.quantity??0
+    try{
+     await api('/cart/'+encodeURIComponent(row.productId),key,'PUT',{unitId,quantity:Math.min(99,before+row.qty)})
+    }catch{continue}
+    remaining=remaining.filter(r=>r.id!==row.id)
+    writeGuestCart(storage,remaining)
+   }
+  }
+ }
+ async function logout(){
+  await account('/logout','POST')
+  storage.removeItem(CUSTOMER_ACCESS_TOKEN_KEY)
+ }
+ async function cartRows(){
+  const key=token()
+  return key?api<any[]>('/cart',key):readGuestCart(storage).map(r=>({...r,quantity:r.qty}))
+ }
+ async function setQuantity(row:{productId:string;unitId?:string},quantity:number){
+  const unitId=row.unitId??'',key=token()
+  if(key)return api('/cart/'+encodeURIComponent(row.productId),key,'PUT',{unitId,quantity})
+  const rows=readGuestCart(storage)
+  writeGuestCart(storage,rows.flatMap(r=>r.productId===row.productId&&(r.unitId??'')===unitId
+   ?quantity?[{...r,qty:quantity}]:[]:[r]))
+ }
+ async function groupEvents(id:string,signal:AbortSignal,onEvent:(kind:'sync'|'heartbeat')=>void){
+  const key=token()
+  if(!key)return
+  const res=await request(base+'/commerce/group-orders/'+encodeURIComponent(id)+'/events',{
+   headers:{Accept:'text/event-stream',Authorization:'Bearer '+key},cache:'no-store',redirect:'error',signal,
+  })
+  if(!res.ok||!res.body)throw Error('Chưa kết nối được cập nhật nhóm.')
+  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer=''
+  try{
+   while(true){
+    const {done,value}=await reader.read()
+    if(done)break
+    buffer+=value
+    let at
+    while((at=buffer.search(/\r?\n\r?\n/))>=0){
+     const end=buffer.slice(at).match(/^\r?\n\r?\n/)![0].length
+     const event=buffer.slice(0,at).match(/^data:\s*(.+)$/m)?.[1]
+     buffer=buffer.slice(at+end)
+     if(event){const kind=JSON.parse(event).kind;if(kind==='sync'||kind==='heartbeat')onEvent(kind)}
+    }
+    if(buffer.length>65536)throw Error('Dữ liệu sự kiện không hợp lệ.')
+   }
+  }finally{await reader.cancel().catch(()=>{})}
  }
  async function count(){
   const key=token()
@@ -75,5 +149,5 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
   await api('/wishlist/'+encodeURIComponent(productId),key,saved?'DELETE':'PUT')
   return !saved
  }
- return {count,add,favorite}
+ return {count,add,favorite,token,authenticate,logout,account,cartRows,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions')}
 }

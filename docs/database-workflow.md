@@ -53,3 +53,19 @@ npm run db:update:voucher-wallet
 Lệnh chỉ thêm bảng `SavedVoucher`, khóa ngoại và chỉ mục, rồi tạo lại Prisma Client. Có thể chạy lại; không xóa bảng, đơn hàng, lịch sử hay dữ liệu sản phẩm. Sau đó khởi động lại API và V43. Không dùng `db:setup` cho lần cập nhật này.
 
 Danh sách mã đã lưu mới theo tài khoản, đồng bộ khi đăng nhập trên trình duyệt khác. Mã cũ chỉ lưu trên trình duyệt không tự gán cho bất kỳ tài khoản nào, tránh gộp dữ liệu khi nhiều người dùng chung máy. Lưu mã không giữ chỗ hoặc làm thay đổi hạn mức; API vẫn kiểm tra giá trị, ngưỡng và lượt dùng tại checkout.
+
+### Cập nhật quy cách đặt nhóm trên database đang dùng
+
+Dừng API, xác nhận `DATABASE_URL` đúng database, rồi chạy từ thư mục gốc:
+
+```powershell
+npm run db:update:sale-units
+```
+
+Lệnh chỉ thêm `GroupOrderItem.unitId`, cập nhật khóa duy nhất để một thành viên có thể mua cùng SKU theo nhiều quy cách, rồi tạo lại Prisma Client. Chạy lại được. Không reset, seed lại, sửa tồn kho, chứng từ, đơn hàng hay các dòng đã chốt. Nếu có nhóm cũ đang mở/đã khóa, trưởng nhóm cần kiểm lại quy cách và giá trước khi xác nhận lại báo giá. Giỏ cá nhân sao chép từ phiên cũ thiếu khóa quy cách được giữ nguyên để không xóa nhầm.
+
+Tồn kho luôn tính bằng đơn vị cơ sở. Số lượng thành phần combo tính theo đơn vị bán mặc định của từng sản phẩm (ví dụ 1 lốc = 4 hộp); giá bán combo đã cấu hình không bị ghi đè. Giỏ nhóm giữ quy cách đã chọn/sao chép; yêu cầu cũ không chỉ định quy cách dùng đơn vị bán mặc định hiển thị. Đơn mới lưu tên, mã, hệ số và giá vốn theo quy cách, cộng số lượng vật lý theo SKU. Đặt giữ chỗ, hủy trả giữ chỗ, và chỉ khi giao xong mới trừ tồn vật lý.
+
+Seed mới ghi giá vốn nhập theo đơn vị cơ sở cho các SKU lốc đã biết, không đổi giá bán hoặc số tồn seed. Không chạy lại seed lên DB đang dùng. Các DB đã nhập seed cũ có thể còn giá vốn tính theo lốc; đối chiếu sổ nhập và xác nhận giá vốn theo hộp/lon trước khi tin báo cáo lãi. Migration trên không ghi đè giá vốn của DB hiện hữu.
+
+Không dùng bản cập nhật này để tự điều chỉnh đơn đã phát sinh sai trước đây. Kiểm kê và đối soát các đơn cũ riêng trước khi điều chỉnh tồn.

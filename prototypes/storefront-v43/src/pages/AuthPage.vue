@@ -1,24 +1,33 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, ref } from 'vue'
 import { loginFields, registerFields, type FormValues } from '../forms/validation'
 import ContentPageTemplate from '../templates/ContentPageTemplate.vue'
 import ValidatedForm from '../templates/ValidatedForm.vue'
 import BaseButton from '../components/common/BaseButton.vue'
 import StatusMessage from '../components/common/StatusMessage.vue'
 
-const props = defineProps<{ mode: 'login' | 'register' }>()
+const props = defineProps<{ mode: 'login' | 'register'; authenticate?: (mode: string, values:FormValues)=>Promise<void> }>()
 const demoUser = shallowRef<{ name: string; email: string }>()
 const registration = computed(() => props.mode === 'register')
 const title = computed(() => demoUser.value ? 'Tài khoản mẫu' : registration.value ? 'Đăng ký' : 'Đăng nhập')
 
-function complete(values: FormValues) {
+const busy=ref(false), failure=ref('')
+const fields=computed(()=>!registration.value?loginFields:!props.authenticate?registerFields:registerFields.map(field=>field.name==='password'?{...field,help:'Từ 12 đến 128 ký tự.',rules:[(value:string)=>value.length<12?'Nhập ít nhất 12 ký tự.':undefined]}:field))
+async function complete(values: FormValues) {
+ if(props.authenticate){
+  if(busy.value)return
+  busy.value=true;failure.value=''
+  try{await props.authenticate(props.mode,values)}catch(e){failure.value=e instanceof Error?e.message:'Chưa kết nối được API.'}
+  finally{busy.value=false}
+  return
+ }
  demoUser.value = { name: values.name ?? '', email: values.email }
 }
 </script>
 
 <template>
   <ContentPageTemplate class="auth-page" :title="title" narrow>
-    <p class="auth-note">{{ demoUser ? 'Bản thử DOP Mart' : 'Bản thử · Không dùng mật khẩu thật' }}</p>
+    <p v-if="!authenticate" class="auth-note">{{ demoUser ? 'Bản thử DOP Mart' : 'Bản thử · Không dùng mật khẩu thật' }}</p>
     <section class="auth-card" :aria-label="title">
       <template v-if="demoUser">
         <StatusMessage tone="success">{{ registration ? 'Đã tạo phiên đăng ký mẫu.' : 'Đã đăng nhập mẫu.' }}</StatusMessage>
@@ -30,8 +39,9 @@ function complete(values: FormValues) {
         </div>
       </template>
       <template v-else>
-        <ValidatedForm :key="mode" :id="mode" :fields="registration ? registerFields : loginFields" @valid="complete">
-          <BaseButton type="submit">{{ title }} thử</BaseButton>
+        <ValidatedForm :key="mode" :id="mode" :fields="fields" @valid="complete">
+          <StatusMessage v-if="failure" tone="error">{{ failure }}</StatusMessage>
+          <BaseButton type="submit" :disabled="busy">{{ title }}{{ authenticate ? '' : ' thử' }}</BaseButton>
         </ValidatedForm>
         <p class="auth-switch">{{ registration ? 'Đã có tài khoản?' : 'Chưa có tài khoản?' }}
           <a :href="registration ? '#dang-nhap' : '#dang-ky'" :data-act="registration ? 'login' : 'register'">

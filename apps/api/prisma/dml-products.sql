@@ -3,7 +3,8 @@ SET client_encoding TO 'UTF8';
 
 -- DOPMart product catalog & opening stock DML (latest WinMart batch)
 -- Contains 29 products (88 total units including Buy-XX-Get-YY promo items),
--- weighted-average import cost (costPrice), listed retail price = 115% of costPrice (rounded to 100 VND),
+-- weighted-average import cost (costPrice) per base inventory unit, and listed sale prices.
+-- Default pack prices stay unchanged; their import cost is divided by 4 (milk/yogurt) or 6 (Red Bull).
 -- matching Inventory rows, confirmed opening StockReceipt (PN-WINMART-LATEST-01),
 -- StockReceiptItem rows, and opening StockMovement ledger entries.
 --
@@ -22,12 +23,12 @@ INSERT INTO "Product" (
   "target", "imagePath", "oldPrice", "isNew", "isFeatured", "active"
 ) VALUES
   -- Đồ uống (drinks — 7 SKUs, 18 units)
-  ('sku-00362', 'TH true MILK ít đường', 'Lốc 4 hộp 110ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk ít đường hộp nhỏ tiện lợi 110ml, lốc 4 hộp.', 27400, 23800, true, 6, 'uploads/products/sku-00362/packshot.webp', NULL, true, false, true),
-  ('sku-00058', 'TH true MILK không đường', 'Lốc 4 hộp 180ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk không đường nguyên chất hộp 180ml, lốc 4 hộp.', 43700, 38000, true, 6, 'uploads/products/sku-00058/packshot.webp', NULL, true, false, true),
-  ('sku-00355', 'TH true MILK ít đường', 'Lốc 4 hộp 180ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk ít đường thanh nhẹ hộp 180ml, lốc 4 hộp.', 43700, 38000, true, 6, 'uploads/products/sku-00355/packshot.webp', NULL, true, false, true),
-  ('sku-05823', 'Sữa chua Vinamilk không đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', 'Mới', 'Sữa chua ăn Vinamilk không đường lên men tự nhiên, mịn mát, lốc 4 hộp x 100g.', 26100, 22700, true, 6, 'uploads/products/sku-05823/packshot.webp', NULL, true, false, true),
-  ('sku-13828', 'Sữa chua Vinamilk ít đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', '', 'Sữa chua ăn Vinamilk ít đường dịu nhẹ, hỗ trợ tiêu hóa, lốc 4 hộp x 100g.', 26100, 22700, true, 6, 'uploads/products/sku-13828/packshot.webp', NULL, false, false, true),
-  ('sku-04990', 'Red Bull', 'Lốc 6 lon 250ml', 'Red Bull', 'Thái Lan / Việt Nam', '12 tháng', '', '', '', '', 'drinks', 'Nổi bật', 'Lốc 6 lon nước tăng lực Red Bull 250ml tiếp năng lượng tỉnh táo cho giờ làm việc.', 70700, 61500, true, 6, 'uploads/products/sku-04990/packshot.webp', NULL, false, true, true),
+  ('sku-00362', 'TH true MILK ít đường', 'Lốc 4 hộp 110ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk ít đường hộp nhỏ tiện lợi 110ml, lốc 4 hộp.', 27400, 5950, true, 6, 'uploads/products/sku-00362/packshot.webp', NULL, true, false, true),
+  ('sku-00058', 'TH true MILK không đường', 'Lốc 4 hộp 180ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk không đường nguyên chất hộp 180ml, lốc 4 hộp.', 43700, 9500, true, 6, 'uploads/products/sku-00058/packshot.webp', NULL, true, false, true),
+  ('sku-00355', 'TH true MILK ít đường', 'Lốc 4 hộp 180ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk ít đường thanh nhẹ hộp 180ml, lốc 4 hộp.', 43700, 9500, true, 6, 'uploads/products/sku-00355/packshot.webp', NULL, true, false, true),
+  ('sku-05823', 'Sữa chua Vinamilk không đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', 'Mới', 'Sữa chua ăn Vinamilk không đường lên men tự nhiên, mịn mát, lốc 4 hộp x 100g.', 26100, 5675, true, 6, 'uploads/products/sku-05823/packshot.webp', NULL, true, false, true),
+  ('sku-13828', 'Sữa chua Vinamilk ít đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', '', 'Sữa chua ăn Vinamilk ít đường dịu nhẹ, hỗ trợ tiêu hóa, lốc 4 hộp x 100g.', 26100, 5675, true, 6, 'uploads/products/sku-13828/packshot.webp', NULL, false, false, true),
+  ('sku-04990', 'Red Bull', 'Lốc 6 lon 250ml', 'Red Bull', 'Thái Lan / Việt Nam', '12 tháng', '', '', '', '', 'drinks', 'Nổi bật', 'Lốc 6 lon nước tăng lực Red Bull 250ml tiếp năng lượng tỉnh táo cho giờ làm việc.', 70700, 10250, true, 6, 'uploads/products/sku-04990/packshot.webp', NULL, false, true, true),
   ('sku-07617', 'Red Bull Extra', 'Lon 250ml', 'Red Bull', 'Việt Nam', '12 tháng', '', '', '', '', 'drinks', 'Nổi bật', 'Nước tăng lực Red Bull Extra lon 250ml giàu vitamin B giúp bừng tỉnh tức thì.', 11200, 9700, true, 12, 'uploads/products/sku-07617/packshot.webp', NULL, false, true, true),
 
   -- Snack (snacks — 8 SKUs, 28 units)

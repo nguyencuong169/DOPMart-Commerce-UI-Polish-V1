@@ -357,10 +357,11 @@ model GroupOrderItem {
   groupId String
   memberId String
   productId String
+  unitId String @default("")
   quantity Int
   group GroupOrder @relation(fields:[groupId], references:[id], onDelete:Cascade)
   member GroupOrderMember @relation(fields:[groupId, memberId], references:[groupId, id], onDelete:Cascade)
   product Product @relation(fields:[productId], references:[id])
-  @@unique([memberId, productId])
+  @@unique([memberId, productId, unitId])
   @@index([groupId, productId])
 }

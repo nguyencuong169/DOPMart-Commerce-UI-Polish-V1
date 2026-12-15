@@ -29,6 +29,7 @@ export interface Product extends ProductSeed {
  available?: number
  baseId?:number
  unitKey?:string
+ defaultSale?:{id:string;name:string;price:number;multiplier:number}
  parts?: never
 }
 
@@ -217,7 +218,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:row.desc,cat:types.get(row.category)??0,
    shop:-1,theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
    sourceId:row.id,brand:row.brand,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:row.image,available:row.available,
-   unitKey:row.saleUnits[0]?.id}
+   unitKey:row.saleUnits[0]?.id,defaultSale:row.saleUnits.find(u=>u.isDefault)??row.saleUnits.find(u=>u.multiplier===1)}
   if(row.saleUnits.length>1){
    const keys=[id]
    for(const unit of row.saleUnits.slice(1)){
@@ -293,9 +294,9 @@ export function findCatalog(query: string, category: number, store: number | nul
  return { products, sets }
 }
 
-// The combo quantity is in physical units; a single listing may sell a pack.
+// Inventory is in base units; combo components use each product’s default sale unit.
 export function stockUnits(item:Product|Combo):[number,number][] {
- return item.parts?item.parts.map((id,index)=>[id,item.quantities?.[index]??1]):[[item.baseId??item.id,item.multiplier??1]]
+ return item.parts?item.parts.map((id,index)=>[id,(item.quantities?.[index]??1)*(item.sourceId?catalog[id]?.defaultSale?.multiplier??1:1)]):[[item.baseId??item.id,item.multiplier??1]]
 }
 
 export function liveStockProblem(id:ItemId, basket:ReadonlyArray<[ItemId,number]>, increment=0):string {

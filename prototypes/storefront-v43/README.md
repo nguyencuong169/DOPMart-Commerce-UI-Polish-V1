@@ -23,11 +23,11 @@ Prototype có điểm vào, CSS và bản build riêng. Khi mở bình thường
 
 Vite chuyển tiếp `/api` và `/uploads/products` đến API cổng `3000`. Khi triển khai tĩnh, giữ hai đường dẫn này cùng origin hoặc đặt `VITE_V43_API_BASE_URL=https://<api-host>/api` trước khi build và cấu hình [CORS](../../SETUP_AND_TEST_GUIDE.md#2-cấu-hình-môi-trường). Không đặt thông tin kết nối database trong frontend.
 
-**Mặc định (`:5175`) là chế độ thật.** Trang chủ, danh mục, tìm kiếm và chi tiết vẫn là V43. Giỏ, tài khoản, voucher, checkout COD, đơn hàng và đặt nhóm dùng giao diện giao dịch dùng chung tại `/live/` trên cùng cổng, không yêu cầu mở `:5173`. Sản phẩm thêm từ V43 giữ đúng SKU/quy cách. Giỏ khách lưu cục bộ rồi đồng bộ sau đăng nhập; giỏ của tài khoản đọc/ghi API. Link mời trong nhóm chứa `/live/group-order/<mã>` và không chứa thông tin nhận hàng.
+**Mặc định (`:5175`) là chế độ thật.** Trình duyệt chỉ tải giao diện và stylesheet V43. Đăng nhập, tài khoản, địa chỉ, đơn hàng, giỏ, voucher và đặt nhóm gọi API, không nhúng ứng dụng `apps/storefront` hay chuyển sang `:5173`. Giỏ khách lưu cục bộ và đồng bộ chính xác theo SKU/quy cách khi đăng nhập. Giỏ nhóm giữ mã quy cách đã chọn; tồn kho quy đổi về đơn vị cơ sở. Chủ nhóm thanh toán COD. Link mời mới có dạng `/#tham-gia/<mã>`.
 
-Mở `http://localhost:5175/?demo=1` để thử luồng mô phỏng khi API tắt. Demo không ghi vào giỏ thật hay tạo đơn thật, kể cả khi trình duyệt đang đăng nhập. Rao vặt và gian hàng liên kết chưa có API; ở chế độ thật có nhãn và lối mở demo riêng. Checkout thật chỉ hỗ trợ COD; giỏ nhóm chưa hỗ trợ chọn lốc/thùng như giỏ cá nhân.
+Mở `http://localhost:5175/?demo=1` nếu muốn thử luồng mô phỏng. Demo không ghi vào giỏ thật hay tạo đơn thật. Rao vặt và gian hàng liên kết chưa có API và vẫn chỉ mở ở chế độ demo.
 
-Vite ghi bản build tĩnh vào `dist/`, gồm giao diện giao dịch đã build ở `dist/live/`. Khi host tĩnh, sau phần phục vụ file, rewrite các URL màn hình `/live/*` về `/live/index.html` (không rewrite API, uploads hoặc asset thiếu). Nếu dùng biến `VITE_V43_API_BASE_URL`, build dùng cùng giá trị cho cả hai giao diện. Mở `/DOP-Mart-responsive.html` để thử với hai khung desktop/mobile và dữ liệu mẫu độc lập. Bản tham chiếu HTML ngoại tuyến nằm ở `public/DOP-Mart.html`.
+Build tĩnh chỉ có `dist/index.html` và tài nguyên V43; không còn `dist/live/`. Đường dẫn tác vụ dùng hash nên host tĩnh không cần rewrite SPA cho từng màn hình. Vite dev/preview chuyển hướng các link `/live/*` cũ nhận diện được sang route V43; nếu host tĩnh cần hỗ trợ bookmark cũ, thiết lập chuyển hướng tương đương, không phục hồi bundle cũ. Giữ `/api` và `/uploads` nối đến API, tách khỏi file tĩnh.
 
 ## Trang và luồng mẫu (chỉ khi có `?demo=1`)
 

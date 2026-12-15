@@ -275,10 +275,11 @@ CREATE TABLE "GroupOrderItem" (
   "groupId" TEXT NOT NULL REFERENCES "GroupOrder"("id") ON UPDATE CASCADE ON DELETE CASCADE,
   "memberId" TEXT NOT NULL,
   "productId" TEXT NOT NULL REFERENCES "Product"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
+  "unitId" TEXT NOT NULL DEFAULT '',
   "quantity" INTEGER NOT NULL CHECK ("quantity" > 0),
   CONSTRAINT "GroupOrderItem_groupId_memberId_fkey" FOREIGN KEY ("groupId", "memberId")
     REFERENCES "GroupOrderMember"("groupId", "id") ON UPDATE CASCADE ON DELETE CASCADE,
-  CONSTRAINT "GroupOrderItem_memberId_productId_key" UNIQUE ("memberId", "productId")
+  CONSTRAINT "GroupOrderItem_memberId_productId_unitId_key" UNIQUE ("memberId", "productId", "unitId")
 );
 
 CREATE INDEX "Product_category_active_idx" ON "Product"("category", "active");

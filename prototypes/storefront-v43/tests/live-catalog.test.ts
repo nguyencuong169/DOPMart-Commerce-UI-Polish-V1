@@ -39,7 +39,7 @@ test('catalog uses API photos, price, availability, default units and real combo
  assert.equal(itemCount(bundle),3)
  assert.deepEqual(findCatalog('lay lai nang luong',0,null).sets,[bundle.key])
  const prices=comboPricing(bundle)
- assert.equal(prices.retail,26000)
+ assert.equal(prices.retail,31000)
  assert.equal(prices.lines.reduce((n,line)=>n+line.price,0),22000)
  assert.match(liveStockProblem(bundle.key,[[tea,7]],1),/không đủ tồn kho/)
  assert.match(liveStockProblem(snack,[[bundle.key,2]],2),/không đủ tồn kho/)
@@ -107,7 +107,7 @@ test('sold-out SKUs and combos cannot leak into browsing, search or homepage col
   assert.equal(itemCount(offer),3)
   assert.equal(catalog[offer.parts[1]].available,0)
   assert.equal(catalog[offer.parts[1]].onHand,1)
-  assert.equal(liveStockProblem(offer.key,[],1),'')
+  assert.match(liveStockProblem(offer.key,[],1),/không đủ tồn kho/)
  }
 })
 
@@ -139,7 +139,7 @@ test('a single and its pack share physical stock and keep separate prices and ca
  assert.deepEqual(browseProductIds(),[])
 })
 
-test('a legacy combo pictures its default six-pack without changing its price or stock accounting',()=>{
+test('a combo pictures and reserves its default six-pack without changing its published price',()=>{
  const ruby={id:'sku-04990',category:'drinks',name:'Red Bull',unit:'Lốc 6 lon 250ml',
   price:70700,inventory:{quantity:12},units:[
    {id:'single',name:'Lon 250ml',price:12500,multiplier:1,imagePath:'uploads/products/sku-04990/can.webp'},
@@ -162,6 +162,7 @@ test('a legacy combo pictures its default six-pack without changing its price or
  assert.equal(comboPricing(offer).retail,80700)
  assert.equal(comboPricing(offer).lines.reduce((sum,line)=>sum+line.price,0),76000)
  assert.equal(itemCount(offer),2)
+ assert.match(liveStockProblem(offer.key,[[pack,2]],1),/không đủ tồn kho/)
 })
 
 test('showroom keeps the main name and separates sizes for otherwise identical milk captions',()=>{
