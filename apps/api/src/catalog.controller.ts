@@ -30,8 +30,8 @@ export class CatalogController {
      LEFT JOIN LATERAL (
       SELECT u.multiplier
       FROM "ProductUnit" u
-      WHERE u."productId" = p.id AND u."isDefault" AND u.multiplier > 0 AND u.price >= 0
-      ORDER BY u."sortOrder", u.id
+      WHERE u."productId" = p.id AND u.multiplier > 0 AND u.price >= 0
+      ORDER BY u.multiplier, u."isDefault" DESC, u."sortOrder", u.id
       LIMIT 1
      ) sale ON true
      WHERE p.active AND p.category <> 'combo'

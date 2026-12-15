@@ -35,7 +35,7 @@ import { TabsContent } from 'reka-ui'
 import { action as uiAction, iconAction, glyph, submitAction, smallAction, stack, emptyState, message as uiMessage, line as uiLine, pair, validated } from './drawerViews'
 import { adTypes, adFields, reportReasons, memberField, teamNameField, voucherField } from '../forms/validation'
 import { catalog, stores, samples, themes, volumes, labels, variantId, ids,
- combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, browseCombos, liveCategories, liveNew, itemCount, liveStockProblem, stockUnits } from '../domain/catalog'
+ combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, browseCombos, liveCategories, liveNew, itemCount, liveStockProblem, stockUnits, liveUnitOptions } from '../domain/catalog'
 import { packStyle } from '../domain/artwork'
 import { money, reduction } from '../domain/format'
 import { allocations, total } from '../domain/cart'
@@ -414,15 +414,18 @@ function facts(p){
   h('p',{class:'note'},['Số liệu minh họa cho một phần '+p.amount+'.',h('br'),'Tỷ lệ dựa trên khẩu phần 2.000 kcal mỗi ngày.']),
  ])
 }
-const currentId=()=>route.view==='combo'||!isDemoSize(route.i)?route.i:variantId(route.i,serve)
+const currentId=()=>route.view!=='detail'?route.i:isDemoSize(route.i)?variantId(route.i,serve)
+ :liveUnitOptions(route.i).includes(serve)?serve:route.i
 function mountDetail(screen){
  const id=currentId()
  let limit=99-(basket()[id]||0)
  while(limit>1&&stockProblem(id,limit))limit--
- render(h(ProductDetailTemplate,{limit:Math.max(1,limit),item:route.i,size:serve,fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
+ render(h(ProductDetailTemplate,{limit:Math.max(1,limit),item:route.i,size:serve,selectedId:id,fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
 }
 function chooseSize(i,write=true){
- if(!volumes[i]||route.view!=='detail'||!isDemoSize(route.i))return
+ if(route.view!=='detail')return
+ const demoSize=isDemoSize(route.i),units=liveUnitOptions(route.i)
+ if(demoSize?!volumes[i]:!units.includes(i)&&i!==1)return
  serve=i
  const id=currentId(),product=catalog[id],active=stage.lastElementChild
  mountDetail(active)
@@ -513,7 +516,8 @@ function syncChrome(view,i){
  $('#live').textContent=title
  updateCart()
 }
-const variantHash=(id,n)=>'#mon-'+id+(n===1?'':'?ml='+volumes[n])
+const variantHash=(id,n)=>isDemoSize(id)?'#mon-'+id+(n===1?'':'?ml='+volumes[n])
+ :hashFor('detail',id)+(n!==id&&liveUnitOptions(id).includes(n)?'?unit='+n:'')
 const listPosition=()=>$('.combo-scroll',stage)?.scrollTop??window.scrollY
 function routeHash(view,i,filters){
  if(view==='shelf'&&filters&&listHash(filters)!==listHash(readListFilters({},i)))return listHash(filters)
@@ -572,7 +576,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  const side=from===view&&(view==='detail'||view==='combo')&&!!before
  const first=mode==='initial'||mode==='replay'
  if(!first&&before&&view===route.view&&i===route.i&&(!filters||listHash(filters)===listHash(route.filters))&&!before.inert&&scroll!=='legacy'&&!(searchReturn&&mode==='push'&&side)){
-  if(view==='detail'&&isDemoSize(i)&&mode==='history')chooseSize(size,false)
+  if(view==='detail'&&(isDemoSize(i)||liveUnitOptions(i).length)&&mode==='history')chooseSize(size,false)
   if(view==='detail'&&searchReturn)detailIds=detailSequence(i,shopOrigin)
   const list=$('.combo-scroll',before)
   if(list)list.scrollTop=scroll
@@ -611,7 +615,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  shelfEvents=null
  activeTour?.destroy()
  activeTour=null
- route={view,i,filters};serve=view==='detail'&&isDemoSize(i)?size:1
+ route={view,i,filters};serve=view==='detail'&&(isDemoSize(i)||liveUnitOptions(i).includes(size))?size:1
  syncPage(view,i,serve)
  if(view==='group'){
   creatingProject=false
@@ -796,7 +800,7 @@ function openHash(initial=false){
  const scroll=hash==='an-vat'?'legacy':view==='home'&&!initial?history.state?.homeY||0:0
  const filters=view==='shelf'&&catalogState!=='demo'?readListFilters(Object.fromEntries(new URLSearchParams(params)),i):undefined
  return go(view,i,initial?'initial':'history',scroll,size,1,filters).then(()=>{
-  if(invalid)notify('Dung tích không có sẵn. Đang hiển thị quy cách mặc định.')
+  if(invalid)notify('Quy cách không còn khả dụng. Đang hiển thị lựa chọn đầu tiên.')
  })
 }
 function step(d){

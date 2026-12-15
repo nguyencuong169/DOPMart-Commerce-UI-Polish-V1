@@ -12,7 +12,7 @@ assert len(physical)==29
 assert sum(p["name"]=="TH true MILK ít đường" for p in physical)==2
 assert not any(p["name"].startswith(("Lốc ","Lô ")) for p in physical)
 def units_available(p):
-    default=next((u for u in p.get("units",[]) if u.get("isDefault")), None)
+    default=min(p.get("units",[]),key=lambda u:(u["multiplier"],not u.get("isDefault")),default=None)
     return (p.get("inventory") or {}).get("availableQuantity",0)//(default["multiplier"] if default else 1)
 
 with urlopen(base+"/api/products?availableOnly=1") as r:
@@ -56,12 +56,12 @@ with sync_playwright() as pw:
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         expect(page.locator(".shelf-grid .shop-card-link strong")).to_have_text(expected)
         expect(page.locator(".shelf-grid .stock-tag")).to_have_count(0)
-        expect(page.locator(".shelf-grid .shop-card").filter(has_text="TH true MILK")).to_have_count(0)
-        images=page.locator(".shelf-grid .main-pack .studio-photo")
+        expect(page.locator(".shelf-grid .shop-card").filter(has_text="TH true MILK")).to_have_count(sum(p["name"].startswith("TH true MILK") for p in visible))
+        images=page.locator(".shelf-grid .main-pack img")
         expect(images).to_have_count(len(visible))
         assert images.evaluate_all("imgs => Promise.all(imgs.map(img=>img.decode())).then(()=>imgs.every(img=>img.naturalWidth>0))")
         page.goto(base+"/#san-pham?q=sua+110ml")
-        expect(page.locator(".shelf-grid .shop-card")).to_have_count(0)
+        expect(page.locator(".shelf-grid .shop-card")).to_have_count(1)
         page.goto(base+"/#san-pham?q=Red+Bull+Extra")
         expect(page.locator(".shelf-grid .shop-card-link").first).to_be_visible()
         link=page.locator(".shelf-grid .shop-card-link").first
@@ -75,10 +75,10 @@ with sync_playwright() as pw:
             folder.mkdir(exist_ok=True,parents=True)
             for name,q in (("sua","category=drinks"),("keo","category=candy")):
                 page.goto(base+"/#san-pham?"+q)
-                expect(page.locator(".shelf-grid .main-pack .studio-photo").first).to_be_visible()
+                expect(page.locator(".shelf-grid .main-pack img").first).to_be_visible()
                 page.mouse.move(2,2)
                 page.evaluate("document.fonts.ready")
-                page.locator(".shelf-grid .main-pack .studio-photo").evaluate_all("imgs => Promise.all(imgs.map(img=>img.decode()))")
+                page.locator(".shelf-grid .main-pack img").evaluate_all("imgs => Promise.all(imgs.map(img=>img.decode()))")
                 page.screenshot(path=str(folder/f"{name}-{width}.png"),animations="disabled")
         assert not errors,errors
         print(f"{width}×{height}: SQL-filtered listings only, images decode, old shelf retained")

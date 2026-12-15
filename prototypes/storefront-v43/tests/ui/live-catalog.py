@@ -12,7 +12,7 @@ with urlopen(base + "/api/products?availableOnly=1") as response:
     products = json.load(response)
 
 def prices(p):
-    default = next((u for u in p.get("units", []) if u.get("isDefault")), None)
+    default = min(p.get("units", []),key=lambda u:(u["multiplier"],not u.get("isDefault")),default=None)
     row = default or p
     return row["price"], row.get("oldPrice") or 0
 

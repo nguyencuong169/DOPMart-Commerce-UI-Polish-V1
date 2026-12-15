@@ -2,7 +2,7 @@
 import QuantityControl from '../components/common/QuantityControl.vue'
 import PriceDisplay from '../components/common/PriceDisplay.vue'
 import { computed, ref, watch } from 'vue'
-import { itemFor, isDemoSize, itemCount, stores, variantId, volumes, type ItemId } from '../domain/catalog'
+import { itemFor, isDemoSize, itemCount, liveUnitOptions, stores, variantId, volumes, type ItemId } from '../domain/catalog'
 import { money, reduction, unitCaption } from '../domain/format'
 import DetailBackButton from '../components/common/DetailBackButton.vue'
 import ChoiceGroup from '../components/common/ChoiceGroup.vue'
@@ -11,22 +11,30 @@ import ComboShowcase from '../components/ComboShowcase.vue'
 import { comboPricing } from '../domain/comboPricing'
 import ProductPack from '../components/ProductPack.vue'
 
-const props = defineProps<{ limit: number; item: ItemId; size: number; fromSearch: boolean }>()
+const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean }>()
 const emit = defineEmits<{ size: [index: number] }>()
 const base = computed(() => itemFor(props.item))
 const pricing = computed(() => base.value.parts ? comboPricing(base.value) : null)
 const combo = computed(() => Boolean(pricing.value))
 const drink = computed(() => !combo.value && isDemoSize(props.item))
-const sku = computed(() => drink.value ? variantId(Number(props.item), props.size) : Number(props.item))
-const selected = computed(() => drink.value ? itemFor(sku.value) : base.value)
+const sku = computed(() => drink.value ? variantId(Number(props.item), props.size) : Number(props.selectedId??props.item))
+const selected = computed(() => combo.value ? base.value : itemFor(sku.value))
+const sellOptions = computed(()=>liveUnitOptions(props.item).map(id=>{
+ const unit=itemFor(id)
+ return {value:id,label:unit.unit+' · '+money(unit.price),text:unit.unit,detail:money(unit.price),
+  note:unit.available===0?'Chưa đủ tồn':undefined}
+}))
+const packSaving = computed(()=>!selected.value.parts&&selected.value.sourceId&&!base.value.parts&&base.value.multiplier===1
+ ?Math.max(0,base.value.price*(selected.value.multiplier??1)-selected.value.price):0)
 const quantity = ref(1)
-watch([sku,()=>props.limit],()=>{quantity.value=Math.min(quantity.value,props.limit)})
+watch(sku,()=>{quantity.value=1})
+watch(()=>props.limit,()=>{quantity.value=Math.min(quantity.value,props.limit)})
 const noun = computed(() => combo.value ? 'Combo' : 'Sản phẩm')
 const backDestination = computed(() => props.fromSearch ? 'kết quả tìm kiếm' : 'danh sách ' + noun.value.toLocaleLowerCase('vi'))
 const intro = computed(() => 'desc' in base.value ? base.value.desc : '')
 const type = computed(() => combo.value ? 'is-bundle' : drink.value ? 'is-drink' : 'is-snack')
 const caption = computed(() => base.value.parts ? itemCount(base.value)+' món / combo'
- : drink.value ? 'Dung tích' : [unitCaption(base.value.unit,base.value.baseUnit),stores[base.value.shop]?.name].filter(Boolean).join(' · '))
+ : drink.value ? 'Dung tích' : [unitCaption(selected.value.unit,base.value.baseUnit),stores[base.value.shop]?.name].filter(Boolean).join(' · '))
 const off = computed(() => reduction(selected.value))
 const sizes = volumes.map((volume, value) => ({
  value, label: volume+' ml',
@@ -81,6 +89,9 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
       <p v-if="pricing && off" class="allocation-caption">Giá từng món được phân bổ theo giá mua lẻ.</p>
       <ChoiceGroup v-if="drink" class="sizes" label="Chọn dung tích" :value="size"
         :options="sizes" @change="emit('size', $event)" />
+      <ChoiceGroup v-if="sellOptions.length" class="sizes sale-unit-options" label="Chọn đơn vị bán" :value="sku"
+        :options="sellOptions" @change="emit('size', $event)" />
+      <p v-if="packSaving" class="sale-unit-saving" aria-live="polite">Tiết kiệm {{ money(packSaving * quantity) }} so với mua lẻ</p>
       <div class="purchase-line">
         <DetailBackButton class="return-list-purchase" :label="fromSearch ? 'Tìm món' : noun" :destination="backDestination" />
         <div class="detail-qty" role="group" aria-label="Số lượng">

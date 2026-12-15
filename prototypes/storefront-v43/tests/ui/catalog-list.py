@@ -66,7 +66,7 @@ with sync_playwright() as pw:
         check_template(page)
 
         page.goto(base + "/#san-pham?q=sua+110ml&inStock=0")
-        expect(page.locator(".shelf-grid .shop-card")).to_have_count(0)
+        expect(page.locator(".shelf-grid .shop-card")).to_have_count(1)
         page.goto(base + "/#san-pham?category=drinks&brand=Red+Bull&sort=price-desc")
         expect(page.locator(".shelf-heading h1")).to_have_text("Đồ uống")
         expect(page.locator(".shelf-grid .shop-card strong").first).to_contain_text("Red Bull")

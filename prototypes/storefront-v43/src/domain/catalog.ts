@@ -1,6 +1,6 @@
 import type { LiveCatalog, LiveCatalogState } from '../services/liveCatalog.ts'
 import { rankProducts } from './catalogSearch.ts'
-import { catalogArtwork } from './catalogArtwork.ts'
+import { catalogArtwork, unitArtwork } from './catalogArtwork.ts'
 
 export type ItemId = number | string
 
@@ -27,6 +27,8 @@ export interface Product extends ProductSeed {
  onHand?: number
  multiplier?: number
  available?: number
+ baseId?:number
+ unitKey?:string
  parts?: never
 }
 
@@ -170,6 +172,10 @@ export const liveFeatured:number[]=[]
 export const liveCategories:{id:string;value:number;label:string;icon:string}[]=[]
 const liveCategoryByValue=new Map<number,string>()
 const liveItemKeys=new Map<string,ItemId>()
+const variationIds=new Map<number,number[]>()
+const legacyUnitIds=new Map<number,number>()
+export const liveUnitOptions=(id:ItemId)=>typeof id==='number'?variationIds.get(id)??[]:[]
+export const legacyPurchaseId=(id:string)=>String(legacyUnitIds.get(Number(id))??id)
 const thumbnailCategory:Record<string,string>={snacks:'snack',candy:'cake',drinks:'drink',dry:'nut',noodles:'noodles'}
 function stableKey(value:string):number {
  // FNV-1a over UTF-8. Separate from demo IDs, independent of API order.
@@ -179,6 +185,9 @@ function stableKey(value:string):number {
 }
 export function activateLiveCatalog(data:LiveCatalog|null){
  for(const id of liveIds)delete catalog[id]
+ for(const variants of variationIds.values())for(const id of variants.slice(1))delete catalog[id]
+ variationIds.clear()
+ legacyUnitIds.clear()
  for(const combo of liveCombos)delete comboByKey[combo.key]
  for(const list of [liveIds,liveCombos,liveNew,livePromo,liveFeatured,liveCategories])list.length=0
  liveCategoryByValue.clear()
@@ -204,7 +213,20 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   liveItemKeys.set(row.id,id)
   catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:row.desc,cat:types.get(row.category)??0,
    shop:-1,theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
-   sourceId:row.id,brand:row.brand,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:catalogArtwork(row.id)??row.image,available:row.available}
+   sourceId:row.id,brand:row.brand,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:catalogArtwork(row.id,row.image),available:row.available,
+   unitKey:row.saleUnits[0]?.id}
+  if(row.saleUnits.length>1){
+   const keys=[id]
+   for(const unit of row.saleUnits.slice(1)){
+    const variantKey=2**33+stableKey(JSON.stringify([row.id,unit.id]))
+    if(catalog[variantKey])throw Error('Duplicate unit key')
+    catalog[variantKey]={...catalog[id],id:variantKey,baseId:id,unitKey:unit.id,unit:unit.name,amount:unit.name,price:unit.price,
+     originalPrice:unit.oldPrice,available:Math.floor(row.onHand/unit.multiplier),multiplier:unit.multiplier,image:unitArtwork(row.id,unit.image,catalog[id].image)}
+    keys.push(variantKey)
+    if(unit.isDefault&&catalog[id].multiplier!==unit.multiplier)legacyUnitIds.set(id,variantKey)
+   }
+   variationIds.set(id,keys)
+  }
   liveIds.push(id)
   if(row.available>0){
    if(row.isNew)liveNew.push(id)
@@ -264,7 +286,7 @@ export function findCatalog(query: string, category: number, store: number | nul
 
 // The combo quantity is in physical units; a single listing may sell a pack.
 export function stockUnits(item:Product|Combo):[number,number][] {
- return item.parts?item.parts.map((id,index)=>[id,item.quantities?.[index]??1]):[[item.id,item.multiplier??1]]
+ return item.parts?item.parts.map((id,index)=>[id,item.quantities?.[index]??1]):[[item.baseId??item.id,item.multiplier??1]]
 }
 
 export function liveStockProblem(id:ItemId, basket:ReadonlyArray<[ItemId,number]>, increment=0):string {

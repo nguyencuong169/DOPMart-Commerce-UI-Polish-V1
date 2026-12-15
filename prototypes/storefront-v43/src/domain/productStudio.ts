@@ -32,10 +32,25 @@ const frames:Readonly<Record<string,PhotoFrame>>=Object.freeze({
  "sku-22348": {match:"/uploads/products/sku-22348/packshot.webp",box:[0.1484,0.0547,0.8535,0.9453],ratio:1.0},
 })
 
+// Seeded base-unit photos may have a backdrop; clip their original silhouette
+// without changing the file or using the multipack replacement for a single.
+const singles:Readonly<Record<string,PhotoFrame>>=Object.freeze({
+ "sku-04990": {match:"/uploads/products/sku-04990/can.jpg",box:[.337,.089,.662,.939],ratio:1,
+  outline:"polygon(34.5% 12.7%,36.2% 10.1%,40% 9.1%,45% 8.9%,54% 8.9%,60% 9.4%,64% 11%,65.5% 13.1%,65.5% 15.1%,66.2% 18%,65.2% 85%,64.2% 90%,61.1% 92.3%,56.7% 93.5%,47% 93.9%,40.5% 93.2%,36.7% 91.4%,34.7% 88.2%,33.7% 18.4%,34.7% 15.1%)"},
+ "sku-05823": {match:"/uploads/products/sku-05823/cup.jpg",box:[.12,.179,.884,.84],ratio:1,
+  outline:"polygon(12% 28.3%,12.3% 26.8%,13.7% 25.1%,29.5% 22.2%,48% 19.9%,63% 18%,67.5% 17.9%,70% 19.1%,73.3% 22.2%,79% 29%,87% 41%,88.4% 43.9%,88.2% 46.1%,86% 47.8%,78.4% 49.1%,76% 61.5%,74% 72.7%,71.6% 77.2%,67.1% 79.9%,59% 82.2%,50% 83.7%,45% 84%,39.5% 83.5%,35% 82.1%,31% 79.5%,27.8% 75.5%,25.7% 70.7%,24.1% 62.7%,22.2% 49.5%,19.9% 44%,16.4% 37.4%,12.7% 30.8%)"},
+ "sku-13828": {match:"/uploads/products/sku-13828/cup.jpg",box:[.156,.182,.852,.891],ratio:1,
+  outline:"polygon(18% 24%,19.2% 20.7%,22.3% 18.8%,26.4% 18.2%,71% 18.2%,78.5% 18.6%,80.7% 20.8%,81.7% 25%,83.2% 33%,85.2% 49%,85% 53.5%,83% 55.9%,77.9% 58%,75.9% 71.1%,74% 79.4%,72.2% 82.7%,68.3% 85.3%,62.5% 87.4%,55.8% 88.7%,49.6% 89.1%,41.5% 88.4%,34% 86.2%,29.3% 83.3%,25.7% 78.7%,24% 72%,21.8% 57.7%,17% 55.4%,15.6% 53.2%,15.9% 49.1%,16.3% 42%,17% 31%)"},
+})
+
+const matchesPhoto=(frame:PhotoFrame,photo:string)=>frame.match.startsWith('/')
+ ?photo.endsWith(frame.match):photo.includes('/'+frame.match)
+
 export function productStudioFrame(sku:string|undefined, currentImage:string|undefined) {
  if(!sku||!currentImage||!Object.hasOwn(frames,sku))return
- const frame=frames[sku]
- if(frame.match.startsWith('/')?!currentImage.endsWith(frame.match):!currentImage.includes('/'+frame.match))return
+ const single=Object.hasOwn(singles,sku)?singles[sku]:undefined
+ const frame=single&&matchesPhoto(single,currentImage)?single:frames[sku]
+ if(!matchesPhoto(frame,currentImage))return
  const [x0,y0,x1,y1]=frame.box
  // Fit the real silhouette in the existing square art slot, with a shared baseline.
  // Tall cartons and wide multipacks keep their aspect ratios; no label is stretched.
