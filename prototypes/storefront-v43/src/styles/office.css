@@ -15,6 +15,8 @@
 .office-art .pack:nth-child(2){left:47%;bottom:14%;height:80%;transform:rotate(11deg)}
 .office-art .pack:nth-child(3){left:22%;bottom:0;height:50%;transform:rotate(6deg)}
 .office-art svg{width:95%;height:100%}
+.office-illustration{width:100%;height:100%;object-fit:contain}
+.office-link:is([data-act=group],[data-act=ads]) .office-art{right:1%;width:43%;height:80%;bottom:10%}
 .office-link:nth-child(2) .office-art:before{content:"";position:absolute;inset:0 4% 15% 5%;border:4px solid #b9eaff;border-radius:8px;background:#163e80}
 .office-link:nth-child(2) .office-art:after{content:"";position:absolute;inset:-2% 0 78%;border-radius:6px 6px 15px 15px;background:repeating-linear-gradient(90deg,#fe5262 0 14.28%,white 14.28% 28.56%);box-shadow:0 5px 10px #11296052}
 .office-link:nth-child(2) .office-art .pack{height:60%;bottom:4%}
@@ -61,6 +63,9 @@
  .office-short .ico{display:none}
  .office-art{
   left:50%;right:auto;translate:-50% 0;bottom:auto;top:8%;width:min(60%,98px);height:50%;
+ }
+ .office-link:is([data-act=group],[data-act=ads]) .office-art{
+  right:auto;bottom:auto;top:5%;width:min(72%,112px);height:56%;
  }
  .office-link:nth-child(2) .office-art:before{border-width:2px;border-radius:4px}
  .office-link:nth-child(2) .office-art:after{border-radius:3px 3px 7px 7px}

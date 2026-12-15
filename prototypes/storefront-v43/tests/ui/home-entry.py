@@ -22,6 +22,15 @@ with sync_playwright() as p:
         btns = banners.get_by_role("button").all()
         assert [btn.get_attribute("aria-label") for btn in btns] == [
             "Đặt hàng nhóm", "Gian hàng liên kết", "Tin rao vặt"]
+        for label, suffix in [
+            ("Đặt hàng nhóm", "/uploads/content/v43-group-tray.svg"),
+            ("Tin rao vặt", "v43-classified-pinboard"),
+        ]:
+            img = banners.get_by_role("button", name=label).locator(".office-illustration")
+            expect(img).to_be_visible()
+            assert img.evaluate("(el)=>el.decode().then(()=>el.naturalWidth===256)")
+            assert suffix in img.get_attribute("src")
+        assert banners.get_by_role("button", name="Gian hàng liên kết").locator(".office-illustration").count()==0
         top = banners.bounding_box()
         fold = hero.bounding_box()
         showroom = tour.bounding_box()

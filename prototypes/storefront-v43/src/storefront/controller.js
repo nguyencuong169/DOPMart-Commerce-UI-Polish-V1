@@ -685,8 +685,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  const isContent=isContentView(view)
  const body=isProduct?'<div class="detail-outlet"></div>':isContent?'<div class="content-outlet"></div>':({home,shelf,shop:shopPage,group:groupPage}[view])(i)
  screen.innerHTML='<div class="surface"></div>'+body
- if(view==='home')render(h(OfficeLinks,{groupArt:catalogState==='demo'?undefined:collectionIds(0).filter(id=>catalog[id].image).slice(0,3),
-  storeArt:catalogState==='demo'?undefined:collectionIds(0).filter(id=>catalog[id].image).slice(3,5)}),$('.office-links',screen))
+ if(view==='home')render(h(OfficeLinks,{storeArt:catalogState==='demo'?undefined:collectionIds(0).filter(id=>catalog[id].image).slice(3,5)}),$('.office-links',screen))
  if(isProduct)mountDetail(screen)
  if(view==='group')mountGroupForm(screen)
  if(view==='shelf'){

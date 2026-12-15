@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="200" viewBox="0 0 256 200">
+  <defs>
+    <linearGradient id="tray" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#c6f4ff"/><stop offset=".52" stop-color="#76d8fd"/><stop offset="1" stop-color="#438cf2"/></linearGradient>
+    <linearGradient id="red"><stop stop-color="#ff8a8d"/><stop offset=".5" stop-color="#fa555f"/><stop offset="1" stop-color="#c82f56"/></linearGradient>
+    <linearGradient id="blue"><stop stop-color="#91ebff"/><stop offset=".57" stop-color="#4fa8f5"/><stop offset="1" stop-color="#365eda"/></linearGradient>
+    <linearGradient id="paper" x2=".9" y2="1"><stop stop-color="#fffdf0"/><stop offset="1" stop-color="#c7e5ff"/></linearGradient>
+  </defs>
+  <!-- Shallow communal tray, read as one bundle even at phone size. -->
+  <path fill="#244d9b" d="M19 144l21-27q4-5 14-6l157 3q10 0 14 7l14 24q4 8-5 13l-97 33q-7 2-19 0l-91-27q-12-4-8-20Z"/>
+  <path fill="url(#tray)" d="M19 144l21-27q4-5 14-6l157 3q10 0 14 7l15 24-107 35q-4 1-9 0l-105-31q-3-1 0-5Z"/>
+  <path d="m31 147 94 27q4 1 8 0l96-29" fill="none" stroke="#d5f7ff" stroke-opacity=".64" stroke-width="2" stroke-linecap="round"/>
+  <!-- Two distinct drinks, with a large sharing receipt in the middle. -->
+  <g transform="rotate(-12 64 108)">
+    <path d="M66 56l3-34 18-8" fill="none" stroke="#ffe8cb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path fill="url(#red)" d="M34 66h65l-9 67q-2 14-13 16H57q-12-2-14-15Z"/>
+    <path fill="#fff6e5" d="M33 68h67l-3 13H35Z"/>
+    <ellipse cx="66.5" cy="66" rx="34" ry="9" fill="#fffaf0"/>
+    <path d="M52 103q9-13 18 0t16-1" fill="none" stroke="#ffded7" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="rotate(10 190 109)">
+    <path d="M187 56l-4-27 13-15" fill="none" stroke="#ffd781" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path fill="url(#blue)" d="M157 65h66l-9 67q-2 13-13 15h-22q-12-2-14-15Z"/>
+    <path fill="#d9f1ff" d="M157 68h65l-2 13h-61Z"/>
+    <ellipse cx="190" cy="65" rx="34" ry="9" fill="#f4fdff"/>
+    <path d="m178 109 8 8 16-17" fill="none" stroke="#d0f5ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="rotate(-6 131 126)">
+    <path d="M99 97q0-6 7-6h52q7 0 7 7v57l-8-5-8 5-8-5-8 5-8-5-8 5-8-5-10 5Z" fill="#254f9d"/>
+    <path d="M96 93q0-6 7-6h52q7 0 7 7v57l-8-5-8 5-8-5-8 5-8-5-8 5-8-5-10 5Z" fill="url(#paper)"/>
+    <path d="m107 103 3 3 6-7m-9 21 3 3 6-7m-9 21 3 3 6-7" fill="none" stroke="#287da4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M122 103h27m-27 17h22m-22 17h15" stroke="#77afd9" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <path d="M122 54v15m-7-8h14" stroke="#ffe08a" stroke-width="4" stroke-linecap="round"/>
+</svg>
