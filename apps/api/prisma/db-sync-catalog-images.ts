@@ -10,7 +10,6 @@ const upgrades = [
   '20261215_red_bull_single_can_webp.sql',
   '20261215_th_true_milk_110_box_webp.sql',
   '20261215_v43_api_packshots.sql',
-  '20261215_short_catalog_names.sql',
   '20261215_unit_packshots_webp.sql',
 ];
 

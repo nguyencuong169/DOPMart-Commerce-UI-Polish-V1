@@ -38,7 +38,8 @@ If those processes are already active, stop that local dev session normally befo
 On an already-running API host, the same photo sync can be run without starting dev processes via `npm run db:sync-catalog`.
 It writes only the 21 release-managed relative WebP paths to `PRODUCT_IMAGES_ROOT`, replacing an older file at an exact approved path and keeping the old bytes in the sibling `products.backups` directory (or `PRODUCT_IMAGE_BACKUPS_ROOT`), outside the public image volume. The backup directory must be writable by the operator.
 The DB update touches only exact known legacy image references, is safe to repeat,
-does not reset the DB, and does not touch staff uploads, custom paths or cleared values.
+does not reset the DB, and does not change product names or touch staff uploads, custom paths or cleared values.
+If the SQL step fails, its transaction rolls back but files already written to the volume may remain. Check the database and volume separately before retrying; old replaced bytes are in the separate backup directory.
 Fresh setup and product seeding also apply the same canonical image updates.
 Do not use `db:setup` to update an existing database.
 V43 uses the live API catalog by default; explicit demo mode is separate and V43 does not submit real orders.

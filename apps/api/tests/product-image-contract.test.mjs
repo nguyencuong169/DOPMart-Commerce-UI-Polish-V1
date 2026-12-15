@@ -65,3 +65,16 @@ test('product artwork components have no generated or embedded image fallback', 
     assert.doesNotMatch(source, /buildPackDataURI|PACK_FALLBACKS|stockImage|placeholderImage/i, path);
   }
 });
+
+test('automatic image sync never invokes the legacy name migration', async () => {
+  const script = await readFile(resolve(repoRoot, 'apps/api/prisma/db-sync-catalog-images.ts'), 'utf8');
+  const list = /const upgrades = \[([\s\S]*?)\]/.exec(script)?.[1];
+  assert.ok(list);
+  const updates = [...list.matchAll(/'([^']+\.sql)'/g)].map(([, path]) => path);
+  assert.ok(updates.length > 0);
+  assert.ok(!updates.includes('20261215_short_catalog_names.sql'));
+  for (const path of updates) {
+    const sql = await readFile(resolve(repoRoot, 'apps/api/prisma/updates', path), 'utf8');
+    assert.doesNotMatch(sql, /\bSET\s+"?name"?\s*=/i, path);
+  }
+});
