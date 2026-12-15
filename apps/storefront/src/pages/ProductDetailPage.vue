@@ -60,8 +60,8 @@ function handleRadioKeys(event: KeyboardEvent, index: number, ids: string[], sel
   const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
   const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? ids.length - 1 : (index + delta + ids.length) % ids.length;
   select(ids[nextIndex]);
-  const buttons = (event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="radio"]');
-  requestAnimationFrame(() => buttons[nextIndex]?.focus());
+  const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+  requestAnimationFrame(() => group?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIndex]?.focus());
 }
 function onVariantKeydown(event: KeyboardEvent, index: number) {
   const ids = p.value?.variants?.map(v => v.id) ?? [];
