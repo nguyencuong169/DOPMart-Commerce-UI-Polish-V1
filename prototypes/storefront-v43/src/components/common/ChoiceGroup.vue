@@ -5,7 +5,7 @@ import AppIcon from '../AppIcon.vue'
 const props = defineProps<{
   value: number
   label: string
-  options: readonly { value: number; label: string; icon?: string; text?: string }[]
+  options: readonly { value: number; label: string; icon?: string; text?: string; detail?:string; note?:string }[]
   controls?: string
   vertical?: boolean
   showLabels?: boolean
@@ -21,9 +21,11 @@ function change(value: unknown) {
 <template>
   <ToggleGroupRoot type="single" :orientation="vertical ? 'vertical' : 'horizontal'" :aria-label="label" :model-value="String(value)" @update:model-value="change">
     <ToggleGroupItem v-for="option in options" :key="option.value" :value="String(option.value)"
-      :aria-label="option.label" :title="option.icon && !showLabels ? option.label : undefined" :aria-controls="controls" :aria-pressed="option.value === value">
+      :aria-label="[option.label,option.note].filter(Boolean).join(', ')" :title="option.icon && !showLabels ? option.label : undefined" :aria-controls="controls" :aria-pressed="option.value === value">
       <AppIcon v-if="option.icon" :name="option.icon" />
       <span v-if="!option.icon || showLabels">{{ option.text ?? option.label }}</span>
+      <small v-if="option.detail" aria-hidden="true">{{ option.detail }}</small>
+      <small v-if="option.note" aria-hidden="true">{{ option.note }}</small>
     </ToggleGroupItem>
   </ToggleGroupRoot>
 </template>

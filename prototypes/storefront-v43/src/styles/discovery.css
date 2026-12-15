@@ -37,12 +37,25 @@
  #viewport:is([data-view=shelf],[data-view=shop]) #topbar #nav{inset:auto 50% auto auto;translate:50% 0;gap:8px}
  #viewport #nav .icon-btn{font-size:.84rem}
 }
+/* Catalog categories use icons in the compact layout. Safe centering keeps the
+   first and last tap targets reachable even if more categories are added. */
 @media(max-width:800px),(max-aspect-ratio:11/10),(max-width:950px) and (max-height:525px){
- .shelf-heading .shop-filters{grid-template-columns:repeat(6,minmax(0,1fr))}
- .shelf-heading .shop-filters button{white-space:normal;line-height:1.16}
+ #viewport[data-view=shelf] #topbar #nav{justify-content:safe center}
+ .shelf-heading .shop-filters{
+  display:flex;align-items:center;justify-content:safe center;gap:clamp(0px,1vw,8px);
+  padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right));
+  overflow-x:auto;overflow-y:hidden
+ }
+ .shelf-heading .shop-filters button{
+  flex:0 0 44px;display:grid;place-items:center;width:44px;height:44px;padding:0
+ }
+ .shelf-heading .shop-filters button .ico{display:block;width:22px;height:22px}
 }
 @media(max-width:800px) and (min-height:526px),(max-aspect-ratio:11/10) and (min-height:526px){
- .shelf-heading .shop-filters{grid-template-columns:1fr}
+ .shelf-heading .shop-filters{
+  flex-direction:column;max-height:calc(var(--stage-height) - 8px);
+  padding-inline:2px;overflow-x:hidden;overflow-y:auto
+ }
 }
 .shop-inner .shop-heading .shop-sections{display:flex;width:auto;gap:10px;overflow:visible}
 .shop-inner .shop-heading .shop-sections a{
@@ -119,4 +132,37 @@
 @media(orientation:landscape) and (max-height:525px){
  .combo-catalog .shop-grid.combo-grid{--rows:1;--pack-height:min(21vw,calc(var(--row) - 92px))}
  .combo-catalog .shop-inner .shop-heading{padding-block:0}
+}
+
+/* Desktop product index: keep the main navigation compact and give the
+   catalogue title and category selector their own, shared left edge. */
+@media (min-width:801px) and (min-height:526px) and (aspect-ratio>11/10){
+ #viewport[data-view=shelf]{--nav-h:clamp(56px,7.6svh,72px);--filter-h:clamp(88px,12.5svh,112px);--edge:max(var(--page-edge),44px)}
+ #viewport[data-view=shelf] #topbar{padding-inline:clamp(16px,3.15vw,48px);border-bottom:1px solid var(--divider)}
+ #viewport[data-view=shelf] #topbar #nav{gap:clamp(2px,.55vw,10px)}
+ #viewport[data-view=shelf] #topbar #nav .icon-btn{
+  flex-direction:row;height:var(--hit);gap:clamp(4px,.48vw,8px);padding-inline:clamp(4px,.62vw,10px);
+  font-size:clamp(.74rem,1.03vw,.94rem)
+ }
+ #viewport[data-view=shelf] #topbar #nav .ico{width:1.25em}
+ #viewport[data-view=shelf] #topbar #nav .icon-btn[aria-current=page]{background:var(--control-fill)}
+ #viewport[data-view=shelf] .shelf-heading{
+  display:grid;grid-template-rows:minmax(0,1fr) auto;justify-content:stretch;align-items:center;
+  gap:var(--space-1);padding-block:0 var(--space-2);border-bottom:1px solid var(--divider)
+ }
+ #viewport[data-view=shelf] .shelf-heading h1{justify-self:start;line-height:1.13}
+ #viewport[data-view=shelf] .shelf-heading .shop-filters{
+  justify-self:start;width:max-content;max-width:100%;min-width:0;gap:var(--space-1);align-items:center;padding:2px 3px;
+  border:1px solid var(--divider);border-radius:14px;overflow-x:auto;scrollbar-width:thin
+ }
+ #viewport[data-view=shelf] .shelf-heading .shop-filters button{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;gap:var(--space-2);white-space:nowrap;
+  padding:0 clamp(8px,1vw,16px);height:var(--hit);font-size:clamp(.82rem,1vw,.94rem);
+  border-radius:10px;color:var(--secondary)
+ }
+ #viewport[data-view=shelf] .shelf-heading .shop-filters button .ico{display:block;width:1.25em;height:1.25em}
+ #viewport[data-view=shelf] .shelf-heading .shop-filters button[aria-pressed=true]{background:var(--control-fill);color:var(--on-brand)}
+ #viewport[data-view=shelf] .shelf-heading .shop-filters button:hover{color:var(--on-brand)}
+ #viewport[data-view=shelf] .shelf-heading .shop-filters button:focus-visible{outline-offset:-3px}
+ #viewport[data-view=shelf] .shelf-heading .shop-filters button::after{bottom:3px}
 }

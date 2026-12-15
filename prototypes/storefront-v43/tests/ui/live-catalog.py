@@ -8,11 +8,11 @@ import json
 from playwright.sync_api import expect, sync_playwright
 
 base = os.getenv("V43_URL", "http://127.0.0.1:5175").rstrip("/")
-with urlopen(base + "/api/products") as response:
+with urlopen(base + "/api/products?availableOnly=1") as response:
     products = json.load(response)
 
 def prices(p):
-    default = next((u for u in p.get("units", []) if u.get("isDefault")), None)
+    default = min(p.get("units", []),key=lambda u:(u["multiplier"],not u.get("isDefault")),default=None)
     row = default or p
     return row["price"], row.get("oldPrice") or 0
 
@@ -56,7 +56,7 @@ with sync_playwright() as pw:
         print(f"{width}x{height}: API lists, real details, reload and Back pass")
         page.close()
     page = browser.new_page()
-    page.route("**/api/products", lambda route: route.fulfill(status=503, body="Unavailable"))
+    page.route("**/api/products?availableOnly=1", lambda route: route.fulfill(status=503, body="Unavailable"))
     page.goto(base + "/#trang-chu")
     expect(page.locator(".tour-panel:visible")).to_contain_text("Chưa tải được dữ liệu sản phẩm")
     expect(page.locator(".tour-row .shop-card")).to_have_count(0)

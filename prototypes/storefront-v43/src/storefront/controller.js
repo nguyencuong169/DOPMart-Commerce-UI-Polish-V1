@@ -9,6 +9,8 @@ import { createPanelHistory } from './panelHistory'
 import { Fragment, h, nextTick, reactive, render } from 'vue'
 import { useProductTour } from '../composables/useProductTour'
 import { newFilter, currentShelfOptions, shelfLabel } from '../domain/shelf'
+import { listHash, liveCatalogList, quickFilters, readListFilters } from '../domain/catalogList'
+import { catalogPriceOptions, DEFAULT_FILTERS } from '../domain/catalogNavigation'
 import ComboBreakdown from '../components/ComboBreakdown.vue'
 import ComboCatalog from '../pages/ComboCatalog.vue'
 import { hashFor, resolvePage, syncPage } from './router'
@@ -33,7 +35,7 @@ import { TabsContent } from 'reka-ui'
 import { action as uiAction, iconAction, glyph, submitAction, smallAction, stack, emptyState, message as uiMessage, line as uiLine, pair, validated } from './drawerViews'
 import { adTypes, adFields, reportReasons, memberField, teamNameField, voucherField } from '../forms/validation'
 import { catalog, stores, samples, themes, volumes, labels, variantId, ids,
- combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, browseCombos, liveNew, itemCount, liveStockProblem, stockUnits } from '../domain/catalog'
+ combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, browseCombos, liveCategories, liveNew, itemCount, liveStockProblem, stockUnits, liveUnitOptions } from '../domain/catalog'
 import { packStyle } from '../domain/artwork'
 import { money, reduction } from '../domain/format'
 import { allocations, total } from '../domain/cart'
@@ -267,7 +269,13 @@ function mountShelf(screen){
  }
  markers.addEventListener('click',e=>{
   const b=e.target.closest('button')
-  if(b)window.scrollTo({top:anchors[+b.dataset.id],behavior:reduce.matches?'instant':'smooth'})
+  if(!b)return
+  const page=+b.dataset.id+1
+  if(route.filters){
+   route.filters={...route.filters,page}
+   linkTo('shelf',route.i,true,route.filters)
+  }
+  window.scrollTo({top:anchors[page-1],behavior:reduce.matches?'instant':'smooth'})
  },{signal:events.signal})
  window.addEventListener('scroll',mark,{passive:true,signal:events.signal})
  window.addEventListener('resize',size,{passive:true,signal:events.signal})
@@ -275,10 +283,27 @@ function mountShelf(screen){
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(size):null
  observer?.observe(grid)
  size()
- return {size,destroy(){events.abort();observer?.disconnect()}}
+ return {size,topFor(page){return anchors[Math.max(0,Math.min(anchors.length-1,page-1))]??0},destroy(){events.abort();observer?.disconnect()}}
+}
+function liveShelfItems(category,filters){
+ if(!filters||listHash(filters)===listHash(readListFilters({},category)))return collectionIds(0,category)
+ return liveCatalogList(filters).items
+}
+function catalogShelf(filters){
+ if(filters.category==='all'&&filters.quick==='new')return newFilter
+ return liveCategories.find(c=>c.id===filters.category)?.value??0
+}
+function liveShelfTitle(category,filters){
+ return filters?.category==='combo'?'Combo':shelfLabel(category)
 }
 function filterShop(category){
  if(route.view!=='shelf'||stage.lastElementChild?.inert||!currentShelfOptions().some(o=>o.value===category))return
+ if(route.filters){
+  const next={...route.filters,...(category===newFilter?{category:'all',quick:'new'}:{
+   category:liveCategories.find(c=>c.value===category)?.id??'all',quick:route.i===newFilter?'all':route.filters.quick,
+  }),page:1}
+  return go('shelf',category,'push',0,1,1,next)
+ }
  if(category===route.i){window.scrollTo(0,0);return}
  route.i=category
  syncPage(route.view,category,1)
@@ -300,7 +325,7 @@ function filterShop(category){
 function detailSequence(id,origin){
  if(searchReturn?.results?.includes(id))return searchReturn.results
  let list
- if(origin?.view==='shelf')list=collectionIds(0,origin.i)
+ if(origin?.view==='shelf')list=liveShelfItems(origin.i,origin.filters).filter(k=>typeof k==='number')
  else if(origin?.view==='shop')list=collectionIds(origin.i)
  else if(origin?.view==='home'){
   const section=Number($('.tour-all:not([hidden])')?.dataset.id)
@@ -334,7 +359,7 @@ function mountShelfFilters(screen,category){
 
  render(h(ChoiceGroup,{class:'shop-filters',value:category,label:'Loại sản phẩm',controls:'shop-grid',
   options:currentShelfOptions().map(option=>({...option,text:compactShelf.matches?({2:'Bánh',4:'Hạt & khô'}[option.value]??option.label):option.label})),
-  vertical:verticalShelf.matches,showLabels:true,onChange:filterShop}),$('.shelf-filter-outlet',screen))
+  vertical:verticalShelf.matches,showLabels:!compactShelf.matches,onChange:filterShop}),$('.shelf-filter-outlet',screen))
 }
 function shopNav(section){
  if(section!==2&&section!==5)return ''
@@ -389,15 +414,18 @@ function facts(p){
   h('p',{class:'note'},['Số liệu minh họa cho một phần '+p.amount+'.',h('br'),'Tỷ lệ dựa trên khẩu phần 2.000 kcal mỗi ngày.']),
  ])
 }
-const currentId=()=>route.view==='combo'||!isDemoSize(route.i)?route.i:variantId(route.i,serve)
+const currentId=()=>route.view!=='detail'?route.i:isDemoSize(route.i)?variantId(route.i,serve)
+ :liveUnitOptions(route.i).includes(serve)?serve:route.i
 function mountDetail(screen){
  const id=currentId()
  let limit=99-(basket()[id]||0)
  while(limit>1&&stockProblem(id,limit))limit--
- render(h(ProductDetailTemplate,{limit:Math.max(1,limit),item:route.i,size:serve,fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
+ render(h(ProductDetailTemplate,{limit:Math.max(1,limit),item:route.i,size:serve,selectedId:id,fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
 }
 function chooseSize(i,write=true){
- if(!volumes[i]||route.view!=='detail'||!isDemoSize(route.i))return
+ if(route.view!=='detail')return
+ const demoSize=isDemoSize(route.i),units=liveUnitOptions(route.i)
+ if(demoSize?!volumes[i]:!units.includes(i)&&i!==1)return
  serve=i
  const id=currentId(),product=catalog[id],active=stage.lastElementChild
  mountDetail(active)
@@ -488,9 +516,14 @@ function syncChrome(view,i){
  $('#live').textContent=title
  updateCart()
 }
-const variantHash=(id,n)=>'#mon-'+id+(n===1?'':'?ml='+volumes[n])
+const variantHash=(id,n)=>isDemoSize(id)?'#mon-'+id+(n===1?'':'?ml='+volumes[n])
+ :hashFor('detail',id)+(n!==id&&liveUnitOptions(id).includes(n)?'?unit='+n:'')
 const listPosition=()=>$('.combo-scroll',stage)?.scrollTop??window.scrollY
-function linkTo(view,i,replace){
+function routeHash(view,i,filters){
+ if(view==='shelf'&&filters&&listHash(filters)!==listHash(readListFilters({},i)))return listHash(filters)
+ return hashFor(view,i)
+}
+function linkTo(view,i,replace,filters){
  const item=view==='detail'||view==='combo'
  let info=replace&&item?history.state||{}:{}
  if(item&&!replace){
@@ -499,12 +532,15 @@ function linkTo(view,i,replace){
   remembered.set(token,{origin:{...route},scroll:listPosition(),search:searchReturn})
   if(remembered.size>80)remembered.delete(remembered.keys().next().value)
  }
- try{history[replace?'replaceState':'pushState'](info,'',hashFor(view,i))}catch{}
+ try{history[replace?'replaceState':'pushState'](info,'',routeHash(view,i,filters))}catch{}
 }
-async function go(view,i=0,mode='push',scroll=0,size=1,direction=1){
+async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilters){
  if(view==='shop'&&(i===0||i===1)){view='shelf';i=i===1?newFilter:0}
  if(view==='shop'&&i===4&&mode==='history')scroll=history.state?.comboY??scroll
- if(view==='shelf'&&mode==='history')scroll=history.state?.shelfY??scroll
+ const filters=view==='shelf'&&catalogState!=='demo'?(requestedFilters??readListFilters({},i)):undefined
+ if(filters)i=catalogShelf(filters)
+ const restoreShelfScroll=view==='shelf'&&mode==='history'&&typeof history.state?.shelfY==='number'
+ if(restoreShelfScroll)scroll=history.state.shelfY
  if(drawerOpen)closeDrawer()
  if(layers.closing)await layers.closing
  toast.hidden=true
@@ -517,10 +553,30 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1){
   window.scrollTo(0,0)
   return
  }
+ if(filters&&before&&from==='shelf'&&!before.inert&&shelfEvents&&mode!=='initial'&&listHash(filters)!==listHash(route.filters)){
+  if(mode==='push'){
+   try{history.replaceState({...history.state,shelfY:window.scrollY},'')}catch{}
+   linkTo(view,i,false,filters)
+  }
+  route={view,i,filters}
+  syncPage(view,i,1)
+  mountShelfFilters(before,i)
+  const grid=$('.shelf-grid',before),products=liveShelfItems(i,filters),title=liveShelfTitle(i,filters)
+  mountProductGrid(grid,products,true)
+  $('.shelf-heading h1',before).textContent=title
+  grid.setAttribute('aria-label',title)
+  shelfEvents.size()
+  window.scrollTo(0,restoreShelfScroll?scroll:shelfEvents.topFor(filters.page))
+  syncProducts()
+  syncChrome(view,i)
+  $('#live').textContent=title+', '+products.length+' sản phẩm'
+  startShelf(before,true)
+  return
+ }
  const side=from===view&&(view==='detail'||view==='combo')&&!!before
  const first=mode==='initial'||mode==='replay'
- if(!first&&before&&view===route.view&&i===route.i&&!before.inert&&scroll!=='legacy'&&!(searchReturn&&mode==='push'&&side)){
-  if(view==='detail'&&isDemoSize(i)&&mode==='history')chooseSize(size,false)
+ if(!first&&before&&view===route.view&&i===route.i&&(!filters||listHash(filters)===listHash(route.filters))&&!before.inert&&scroll!=='legacy'&&!(searchReturn&&mode==='push'&&side)){
+  if(view==='detail'&&(isDemoSize(i)||liveUnitOptions(i).length)&&mode==='history')chooseSize(size,false)
   if(view==='detail'&&searchReturn)detailIds=detailSequence(i,shopOrigin)
   const list=$('.combo-scroll',before)
   if(list)list.scrollTop=scroll
@@ -531,13 +587,13 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1){
   if(from==='shop'&&route.i===4){
    try{history.replaceState({comboY:listPosition()},'')}catch{}
   }
-  if(from==='shelf'&&view!=='shelf'){
-   try{history.replaceState({shelfY:window.scrollY},'')}catch{}
+  if(from==='shelf'){
+   try{history.replaceState({...history.state,shelfY:window.scrollY},'')}catch{}
   }
   if(from==='home'&&view!=='home'){
    try{history.replaceState({homeY:window.scrollY},'')}catch{}
   }
-  linkTo(view,i,view===from&&view!=='shop')
+  linkTo(view,i,view===from&&view!=='shop'&&!filters,filters)
  }
  if(view==='combo'&&from!=='combo'&&mode==='push'){
   comboOrigin=['home','shop','shelf'].includes(from)?{...route,scroll:listPosition()}:null
@@ -559,7 +615,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1){
  shelfEvents=null
  activeTour?.destroy()
  activeTour=null
- route={view,i};serve=view==='detail'&&isDemoSize(i)?size:1
+ route={view,i,filters};serve=view==='detail'&&(isDemoSize(i)||liveUnitOptions(i).includes(size))?size:1
  syncPage(view,i,serve)
  if(view==='group'){
   creatingProject=false
@@ -589,7 +645,11 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1){
   storeArt:catalogState==='demo'?undefined:collectionIds(0).filter(id=>catalog[id].image).slice(3,5)}),$('.office-links',screen))
  if(isProduct)mountDetail(screen)
  if(view==='group')mountGroupForm(screen)
- if(view==='shelf')mountShelfFilters(screen,i)
+ if(view==='shelf'){
+  mountShelfFilters(screen,i)
+  $('.shelf-heading h1',screen).textContent=liveShelfTitle(i,filters)
+  $('.shelf-grid',screen).setAttribute('aria-label',liveShelfTitle(i,filters))
+ }
  if(view==='shop'&&i===4){
   screen.classList.add('combo-catalog')
   const host=$('.shop-inner',screen)
@@ -597,7 +657,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1){
  }
  if(isContent)render(view==='about'?h(AboutPage):h(AuthPage,{mode:view}),$('.content-outlet',screen))
  if(view==='shelf'||view==='shop'&&i!==5&&i!==4)
-  mountProductGrid($('.shelf-grid,.shop-grid',screen),collectionIds(view==='shelf'?0:i,view==='shelf'?i:0),view==='shelf')
+  mountProductGrid($('.shelf-grid,.shop-grid',screen),view==='shelf'?liveShelfItems(i,filters):collectionIds(i),view==='shelf')
  if(view==='home')
   $$('.tour-row',screen).forEach((row,index)=>mountProductGrid(row,collectionIds(tourSections[index]).slice(0,6),false))
  const clearOutlets=old=>{
@@ -631,6 +691,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1){
  if(view==='home')activeTour=mountTour($('.home-collections',screen),scroll)
  else if(view==='shelf'){
   shelfEvents=mountShelf(screen)
+  if(filters?.page>1&&!restoreShelfScroll)scroll=shelfEvents.topFor(filters.page)
   if(scroll==='legacy'){
    const card=$('.item [data-act=detail][data-id="0"]',screen)?.closest('.item')
    scroll=card?card.getBoundingClientRect().top-$('.shelf-grid',screen).getBoundingClientRect().top:0
@@ -681,7 +742,7 @@ function stopReel(){
   stage.lastElementChild.inert=false
  }
  stage.lastElementChild.getAnimations({subtree:true}).forEach(a=>a.cancel())
- linkTo(route.view,route.i,true)
+ linkTo(route.view,route.i,true,route.filters)
 }
 function playReel(){
  stopReel()
@@ -707,14 +768,16 @@ function playReel(){
  })
 }
 function openHash(initial=false){
- const raw=location.hash.slice(1).replace(/^\//,''),[hash,params]=raw.split('?')
+ const raw=location.hash.slice(1).replace(/^\//,'')||
+  (catalogState!=='demo'&&/\/(?:products|catalog)\/?$/.test(location.pathname)?'products'+location.search:'')
+ const [hash,params]=raw.split('?')
  const from=remembered.get(history.state?.dopReturn)
  const back=returnEntry
  returnEntry=null
  if(!initial)searchReturn=from?.search||null
- if(back&&(hashFor(back.origin.view,back.origin.i)==='#'+raw||hashFor(back.origin.view,back.origin.i)==='#'+hash||(!hash&&back.origin.view==='home')||hash==='an-vat'&&back.origin.view==='shelf'||hash==='danh-muc'&&back.origin.view==='shelf')){
+ if(back&&(routeHash(back.origin.view,back.origin.i,back.origin.filters)==='#'+raw||hashFor(back.origin.view,back.origin.i)==='#'+hash||(!hash&&back.origin.view==='home')||hash==='an-vat'&&back.origin.view==='shelf'||hash==='danh-muc'&&back.origin.view==='shelf')){
   stopReel()
-  return go(back.origin.view,back.origin.i,'history',back.scroll).then(()=>restoreSearch(back.search))
+  return go(back.origin.view,back.origin.i,'history',back.scroll,1,1,back.origin.filters).then(()=>restoreSearch(back.search))
  }
  if(hash==='nhom'){
   try{history.replaceState({},'','#dat-hang-nhom')}catch{}
@@ -735,8 +798,9 @@ function openHash(initial=false){
  if(hash==='demo'){playReel();return}
  const {view,i,size,invalid}=resolvePage(raw)
  const scroll=hash==='an-vat'?'legacy':view==='home'&&!initial?history.state?.homeY||0:0
- return go(view,i,initial?'initial':'history',scroll,size).then(()=>{
-  if(invalid)notify('Dung tích không có sẵn. Đang hiển thị quy cách mặc định.')
+ const filters=view==='shelf'&&catalogState!=='demo'?readListFilters(Object.fromEntries(new URLSearchParams(params)),i):undefined
+ return go(view,i,initial?'initial':'history',scroll,size,1,filters).then(()=>{
+  if(invalid)notify('Quy cách không còn khả dụng. Đang hiển thị lựa chọn đầu tiên.')
  })
 }
 function step(d){
@@ -852,8 +916,8 @@ function backFromDetail(){
  const to=origin||(route.view==='combo'?{view:'shop',i:4}:{view:'shelf',i:catalog[route.i].cat})
  const pending=searchReturn
  searchReturn=null
- linkTo(to.view,to.i,true)
- return go(to.view,to.i,'history',to.scroll||0).then(()=>restoreSearch(pending))
+ linkTo(to.view,to.i,true,to.filters)
+ return go(to.view,to.i,'history',to.scroll||0,1,1,to.filters).then(()=>restoreSearch(pending))
 }
 
 function showInfoProduct(){
@@ -892,11 +956,32 @@ function rememberSearch(){if(searchModel.query.trim()&&shop===null)state.recent=
 function searchPanel(store=null,keep=false){
  Object.assign(quick,{message:'',undo:false})
  shop=store
- if(!keep)Object.assign(searchModel,{category:0,query:''})
+ if(!keep)Object.assign(searchModel,{category:store===null&&route.filters&&route.i!==newFilter?route.i:0,query:store===null?route.filters?.query??'':''})
  panel(store===null?'Tìm món':stores[store].name,
   h(SearchDrawer,{store,search:searchModel,basket:basket(),recent:state.recent,onClearRecent:()=>{state.recent.splice(0);save()},team:me()?.name??'',onChange:()=>nextTick(syncSearchResults)}),
-  h(SearchFooter,{feedback:quick,summary:()=>({count:sum(false),net:payable()})}),store===null?'':'stores',false,false,{search:true,focus:store===null&&!keep?'#query':undefined})
+  [store===null&&route.filters&&catalogState==='ready'?uiAction('catalog-list-filters','Lọc danh mục','light'):null,
+   h(SearchFooter,{feedback:quick,summary:()=>({count:sum(false),net:payable()})})],store===null?'':'stores',false,false,{search:true,focus:store===null&&!keep?'#query':undefined})
  syncSearchResults()
+}
+function showCatalogListFilters(){
+ if(!route.filters||route.view!=='shelf'||catalogState!=='ready')return
+ const current={...route.filters,query:searchModel.query.trim(),page:1}
+ const choices={
+  quick:quickFilters,brand:[['','Tất cả thương hiệu'],...liveCatalogList(current).brands.map(b=>[b,b])],
+  maxPrice:[['0','Mọi mức giá'],...catalogPriceOptions(current.maxPrice).map(n=>[String(n),'Đến '+money(n)])],
+  sort:[['popular','Thứ tự v43'],['new','Mới về'],['price-asc','Giá thấp đến cao'],['price-desc','Giá cao đến thấp'],['discount-desc','Ưu đãi cao nhất']],
+ }
+ const labels={quick:'Trạng thái',brand:'Thương hiệu',maxPrice:'Mức giá',sort:'Sắp xếp'}
+ const values={...current,maxPrice:String(current.maxPrice)}
+ const selectFields=Object.entries(choices).map(([id,options])=>({name:id,label:labels[id],type:'select',required:true,options:options.map(x=>x[1])}))
+ const initialValues={query:current.query,...Object.fromEntries(Object.entries(choices).map(([id,options])=>[id,options.find(x=>x[0]===values[id])?.[1]??options[0][1]]))}
+ panel('Lọc danh mục',validated('shelf-list-filters',[
+  {name:'query',label:'Từ khóa',placeholder:'Tên món hoặc thương hiệu',maxLength:120},...selectFields,
+ ],result=>{
+  const query=Object.fromEntries(Object.entries(choices).map(([id,options])=>[id,options.find(x=>x[1]===result[id])?.[0]??'']))
+  const filters=readListFilters({...query,q:result.query,category:current.category})
+  go('shelf',catalogShelf(filters),'push',0,1,1,filters)
+ },{initialValues}),[uiAction('catalog-list-reset','Xóa bộ lọc','light'),submitAction('shelf-list-filters','Áp dụng')])
 }
 function add(i,n=1){
  if(!knownItem(String(i))||!Number.isInteger(n)||n<1)return
@@ -2087,6 +2172,8 @@ document.addEventListener('click',e=>{
    save();closeDrawer();notify(at<0?'Đã lưu yêu thích':'Đã bỏ khỏi yêu thích');break
   }
   case 'find':searchPanel();break
+  case 'catalog-list-filters':showCatalogListFilters();break
+  case 'catalog-list-reset':if(route.filters)go('shelf',0,'push',0,1,1,{...DEFAULT_FILTERS});break
   case 'next':step(1);break
   case 'prev':step(-1);break
   case 'slide':go('home',i);break

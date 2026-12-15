@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { activateLiveCatalog, browseCombos, browseProductIds, catalog, itemCount, itemFor, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
+import { activateLiveCatalog, browseCombos, browseProductIds, catalog, findCatalog, itemCount, itemFor, liveUnitOptions, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
 import { comboPricing } from '../src/domain/comboPricing.ts'
 import { fetchLiveCatalog, parseLiveCatalog } from '../src/services/liveCatalog.ts'
+import { decodeSession } from '../src/domain/session.ts'
 import { localStorefront } from '../src/services/storefront.ts'
 
 const rows=[
@@ -51,7 +52,7 @@ test('API error and empty shelves stay empty rather than substituting demo produ
   requests.push(String(input))
   return Response.json([])
  })
- assert.deepEqual(requests,['/api/products','/api/categories'])
+ assert.deepEqual(requests,['/api/products?availableOnly=1','/api/categories'])
  activateLiveCatalog(data)
  assert.deepEqual(localStorefront.products(1,0,{}),[])
  await assert.rejects(fetchLiveCatalog('/api',async()=>new Response(null,{status:503})),/503/)
@@ -67,19 +68,71 @@ test('TH true MILK artwork follows exact SKUs without changing catalog data',()=
   ['sku-00362','Ít đường 110 ml','it-duong-110'],
  ]
  const source=names.map(([id,name])=>({
-  ...rows[0],id,name,price:11500,units:[{isDefault:true,multiplier:4,price:43700,name:'Lốc 4 hộp'}],
+  ...rows[0],id,name,price:11500,units:[
+   {id:'pack',isDefault:true,multiplier:4,price:43700,name:'Lốc 4 hộp'},
+   {id:'box',multiplier:1,price:11500,name:'Hộp',imagePath:'uploads/products/'+id+'/box.jpg'},
+  ],
  }))
- source.push({...source[0],id:'another-brand-same-label',name:source[0].name})
+ source.push({...source[0],id:'another-brand-same-label',name:source[0].name,units:[]})
  activateLiveCatalog(parseLiveCatalog(source,categories))
  const products=browseProductIds().map(id=>catalog[id])
  for (const [id,name,filename] of names){
   const product=products.find(item=>item.sourceId===id)
   assert.ok(product)
   assert.equal(product.name,name)
-  assert.equal(product.unit,'Lốc 4 hộp')
-  assert.equal(product.price,43700)
-  assert.equal(product.available,2)
+  assert.equal(product.unit,'Hộp')
+  assert.equal(product.price,11500)
+  assert.equal(product.available,8)
   assert.ok(product.image?.endsWith('th-true-milk-'+filename+'.png'))
  }
  assert.equal(products[3].image,'/uploads/products/guava.webp')
+})
+
+
+test('sold-out SKUs and combos cannot leak into browsing, search or homepage collections',()=>{
+ const loose={...rows[1],inventory:{quantity:4,availableQuantity:1},isNew:true,isFeatured:true}
+ const bundle={...rows[2],inventory:{quantity:1},comboComponents:[loose]}
+ const soldCombo={...bundle,id:'combo:sold',inventory:{quantity:0}}
+ for(const raw of [[rows[0],bundle,soldCombo],[rows[0],loose,bundle,soldCombo]]){
+  activateLiveCatalog(parseLiveCatalog(raw,categories))
+  const [tea]=browseProductIds()
+  assert.deepEqual(browseProductIds(),[tea])
+  assert.deepEqual(findCatalog('Bánh gạo',0,null).products,[])
+  assert.deepEqual(localStorefront.products(1,0,{}),[tea])
+  assert.deepEqual(localStorefront.products(3,0,{}),[tea])
+  const [offer]=browseCombos()
+  assert.equal(browseCombos().length,1)
+  assert.equal(itemCount(offer),3)
+  assert.equal(catalog[offer.parts[1]].available,0)
+  assert.equal(catalog[offer.parts[1]].onHand,1)
+  assert.equal(liveStockProblem(offer.key,[],1),'')
+ }
+})
+
+
+test('a single and its pack share physical stock and keep separate prices and cart lines',()=>{
+ const row={id:'th',category:'drinks',name:'TH 110 ml',price:7000,inventory:{quantity:10,availableQuantity:5},
+  imagePath:'uploads/products/th/pack.webp',units:[
+   {id:'pack',name:'Lốc 4 hộp',price:27400,multiplier:4,isDefault:true},
+   {id:'carton',name:'Thùng 48 hộp',price:319000,multiplier:48},
+   {id:'box',name:'Hộp 110 ml',price:7000,multiplier:1,imagePath:'uploads/products/th/box.webp'},
+  ]}
+ activateLiveCatalog(parseLiveCatalog([row],categories))
+ const [box]=browseProductIds()
+ const [chooseBox,pack,carton]=liveUnitOptions(box)
+ assert.equal(box,chooseBox)
+ assert.deepEqual([box,pack,carton].map(id=>[itemFor(id).price,itemFor(id).available]),[[7000,5],[27400,1],[319000,0]])
+ assert.equal(catalog[box].image,'/uploads/products/th/box.webp')
+ assert.equal(liveStockProblem(box,[[pack,1]],1),'')
+ assert.match(liveStockProblem(box,[[pack,1]],2),/không đủ tồn kho/)
+ assert.equal(liveStockProblem(pack,[[box,1]],1),'')
+ assert.match(liveStockProblem(pack,[[box,2]],1),/không đủ tồn kho/)
+ assert.deepEqual(decodeSession({personal:{[box]:1}}).personal,{[pack]:1})
+ assert.deepEqual(decodeSession({unitCart:true,personal:{[box]:1,[pack]:1}}).personal,{[box]:1,[pack]:1})
+ activateLiveCatalog(parseLiveCatalog([{...row,inventory:{quantity:1}}],categories))
+ assert.equal(browseProductIds()[0],box)
+ assert.equal(liveUnitOptions(box)[1],pack)
+ assert.equal(itemFor(pack).available,0)
+ activateLiveCatalog(parseLiveCatalog([{...row,inventory:{quantity:10,availableQuantity:0}}],categories))
+ assert.deepEqual(browseProductIds(),[])
 })

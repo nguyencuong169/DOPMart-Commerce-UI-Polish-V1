@@ -18,7 +18,7 @@ npm run preview
 
 Cả Vite dev và preview dùng `http://localhost:5175`. Dừng dev trước khi chạy preview vì hai lệnh dùng chung cổng. Có thể chạy từ thư mục gốc của repo với `npm run dev:v43`, `npm run test:v43` và `npm run build:v43`.
 
-Prototype có điểm vào, CSS và bản build riêng. Khi mở bình thường, trang chủ đọc `GET /api/products` và `GET /api/categories` từ API DOP Mart. Hero dùng lại hai ảnh và chuyển động từ bản HTML v24 (DOP Classic và snack). Chạm vào ảnh hero ở chế độ dữ liệu thật để mở danh mục, không mở sản phẩm mẫu. **Mới về** lấy cờ `isNew`, **Khuyến mãi** lấy giá bán thấp hơn giá gốc, **Combo** lấy các gói đang hiển thị theo API. Danh sách “Xem tất cả”, tìm kiếm và chi tiết đi cùng dữ liệu đó. Không dùng món mẫu làm dữ liệu dự phòng nếu API lỗi hoặc một mục trống. Ba SKU TH true MILK dùng [ảnh hộp từ nhà sản xuất](src/assets/catalog/SOURCES.md); giá, quy cách bán và tồn kho vẫn đọc từ API.
+Prototype có điểm vào, CSS và bản build riêng. Khi mở bình thường, trang chủ đọc `GET /api/products?availableOnly=1` và `GET /api/categories` từ API DOP Mart. Hero dùng lại hai ảnh và chuyển động từ bản HTML v24 (DOP Classic và snack). Chạm vào ảnh hero ở chế độ dữ liệu thật để mở danh mục, không mở sản phẩm mẫu. **Mới về** lấy cờ `isNew`, **Khuyến mãi** lấy giá bán thấp hơn giá gốc, **Combo** lấy các gói còn bán được theo API. Sản phẩm lẻ chỉ được liệt kê khi tồn khả dụng (đã trừ giữ chỗ) đủ một đơn vị bán nhỏ nhất. V43 không hiện nhãn Sold out; API mặc định và kho quản trị không đổi. Danh sách “Xem tất cả”, tìm kiếm và chi tiết đi cùng dữ liệu đó. Không dùng món mẫu làm dữ liệu dự phòng nếu API lỗi hoặc một mục trống. Ba SKU TH true MILK dùng [ảnh hộp từ nhà sản xuất](src/assets/catalog/SOURCES.md); giá, quy cách bán và tồn kho vẫn đọc từ API.
 
 Vite chuyển tiếp `/api` và `/uploads/products` đến API cổng `3000`. Khi triển khai tĩnh, giữ hai đường dẫn này cùng origin hoặc đặt `VITE_V43_API_BASE_URL=https://<api-host>/api` trước khi build và cấu hình [CORS](../../SETUP_AND_TEST_GUIDE.md#2-cấu-hình-môi-trường). Không đặt thông tin kết nối database trong frontend.
 
@@ -74,3 +74,8 @@ Form dùng chung đặt lỗi ngay dưới trường, liên kết lỗi bằng `
 Drawer dùng Dialog chung của Reka UI. Phần thân và footer được dựng bằng Vue và truyền qua slot, bao gồm giỏ, checkout, đơn hàng, tìm kiếm, thông tin sản phẩm, nhóm, rao vặt, chia sẻ và tình huống mẫu. Reka UI cũng được dùng ở ô chọn loại tin, lý do báo cáo, tab rao vặt, nhóm lựa chọn danh mục/dung tích và accordion Hỏi đáp.
 
 DOP Mart định kiểu các primitive bằng CSS của dự án. Trường văn bản vẫn dùng input và textarea HTML trong component chung để giữ hành vi bàn phím gốc. Dải bộ sưu tập ở trang chủ giữ điều phối cuộn GSAP và đưa người dùng đến toàn bộ danh mục qua ba điểm dừng.
+
+
+### Giữ giao diện Catalog v43
+
+Danh mục và danh sách tiếp tục dùng menu, thanh danh mục, thẻ sản phẩm và chỉ dấu trang gốc của Vue v43. Nguồn dữ liệu vẫn là API, không dùng hàng mẫu nếu API lỗi. Từ **Tìm món → Lọc danh mục** trên trang Sản phẩm, có thể áp dụng bộ lọc trạng thái, thương hiệu, giá và sắp xếp trên cùng danh sách. Tìm kiếm hiểu từ khóa tiếng Việt không dấu và tên thương hiệu. Điều kiện lọc và trang đã chọn có thể chia sẻ qua URL; khi quay lại từ chi tiết, vị trí danh sách được khôi phục. Nút thêm nhanh, ảnh và giá trong danh sách dùng đơn vị bán nhỏ nhất. Trên màn hình nhỏ, tên thẻ ẩn về mặt thị giác nhưng vẫn là nhãn truy cập của nút chi tiết. Mở chi tiết để chọn lốc/thùng và xem giá của từng quy cách; các quy cách cùng trừ một tồn kho gốc.

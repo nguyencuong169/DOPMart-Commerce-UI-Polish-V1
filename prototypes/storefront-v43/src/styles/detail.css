@@ -101,3 +101,18 @@
  .purchase-line{margin-top:9px;gap:3px}
  .purchase-btn{min-height:42px;font-size:.9rem;padding:7px}
 }
+
+/* Sale units are choices, not alternate product cards. Retain the v43 detail
+   rhythm while separating the option name, total pack price and availability. */
+#viewport .purchase .sale-unit-options{grid-template-columns:repeat(auto-fit,minmax(min(100%,6.6rem),1fr));gap:6px;align-items:stretch}
+#viewport .purchase .sale-unit-options button{
+ height:auto;min-height:54px;max-width:100%;padding:7px 4px 9px;line-height:1.2;
+ border:1px solid var(--divider);background:var(--control-fill);
+}
+#viewport .purchase .sale-unit-options button span{
+ margin:0;font-size:clamp(.72rem,1.22vw,.96rem);line-height:1.2;overflow-wrap:anywhere
+}
+#viewport .purchase .sale-unit-options button small{font-size:.73rem;margin-top:2px}
+#viewport .purchase .sale-unit-options button[aria-pressed=true]{border-color:currentColor}
+#viewport .purchase .sale-unit-options button[aria-pressed=true]::after{display:none}
+.sale-unit-saving{margin:4px 0;color:inherit;font-size:.8rem}

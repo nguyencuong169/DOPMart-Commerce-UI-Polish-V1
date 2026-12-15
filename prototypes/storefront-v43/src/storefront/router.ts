@@ -1,6 +1,6 @@
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { newFilter, newPath } from '../domain/shelf.ts'
-import { categories, plain, shopSections, combos, ids, volumes, liveIds, liveCombos, liveCategories, isDemoSize } from '../domain/catalog.ts'
+import { categories, plain, shopSections, combos, ids, volumes, liveIds, liveCombos, liveCategories, isDemoSize, liveUnitOptions } from '../domain/catalog.ts'
 import { contentRoutes, type StorefrontView } from './routes.ts'
 
 // Retain shared #mon-8?ml=... links. Browser history also contains same-URL drawer
@@ -14,7 +14,7 @@ function page(view:StorefrontView,i:Target['i'],slug:string,alias:string[]=[]){
 page('home',0,'trang-chu',[''])
 page('home',1,'gio-nghi')
 page('group',0,'dat-hang-nhom',['nhom'])
-categoryRoutes.forEach((slug,i)=>page('shelf',i,slug,i?[]:['danh-muc','an-vat']))
+categoryRoutes.forEach((slug,i)=>page('shelf',i,slug,i?[]:['danh-muc','an-vat','products','catalog']))
 shopSections.forEach(([,slug],i)=>{if(i===1)page('shelf',newFilter,slug)
  else if(i)page('shop',i,slug)})
 combos.forEach(c=>page('combo',c.key,c.key))
@@ -37,10 +37,15 @@ export function resolvePage(raw:string){
  const i=view==='shelf'&&base===0&&route.query.loc==='moi'?newFilter:base
  const ml=route.query.ml
  const index=volumes.indexOf(Number(ml))
- return {view,i,size:index<0?1:index,invalid:view==='detail'&&ml!==undefined&&(index<0||!isDemoSize(i))}
+ const unit=route.query.unit
+ const unitKey=typeof unit==='string'&&/^\d+$/.test(unit)?Number(unit):0
+ const validUnit=view==='detail'&&liveUnitOptions(i).includes(unitKey)
+ return {view,i,size:validUnit?unitKey:index<0?1:index,invalid:view==='detail'&&(
+  (ml!==undefined&&(index<0||!isDemoSize(i)))||(unit!==undefined&&!validUnit))}
 }
 export function syncPage(view:StorefrontView,i:Target['i'],size:number){
  if(view==='shelf'&&i===newFilter)return router.replace('/'+newPath)
- const query=view==='detail'&&isDemoSize(i)&&size!==1?{ml:String(volumes[size])}:{}
+ const query=view==='detail'&&isDemoSize(i)&&size!==1?{ml:String(volumes[size])}
+  :view==='detail'&&size!==i&&liveUnitOptions(i).includes(size)?{unit:String(size)}:{}
  return router.replace({name:view+'-'+i,query})
 }

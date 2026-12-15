@@ -1,9 +1,14 @@
+export interface LiveSaleUnit {
+ id:string; name:string; price:number; multiplier:number; oldPrice?:number; image?:string; isDefault:boolean
+}
 export interface LiveProduct {
  id: string
  category: string
  name: string
+ brand?: string
  desc: string
  unit: string
+ baseUnit?: string
  price: number
  basePrice: number
  oldPrice?: number
@@ -13,6 +18,7 @@ export interface LiveProduct {
  available: number
  onHand: number
  multiplier: number
+ saleUnits:LiveSaleUnit[]
  components?: {productId:string;qty:number}[]
 }
 export interface LiveCategory { id:string; name:string }
@@ -32,17 +38,32 @@ export function artworkUrl(raw:unknown, apiBase:string):string|undefined {
 export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/api'):LiveCatalog {
  if(!Array.isArray(raw)||!Array.isArray(rawCategories))throw Error('Invalid catalog response')
  const rows=new Map<string,LiveProduct>()
+ const nested=new Map<string,unknown>()
+ // Eligible combos may contain a loose unit that can't fill its own retail pack.
+ // Its product data is for combo presentation, not an independent listing.
  for(const value of raw){
+  if(record(value)&&value.active!==false&&value.category==='combo'&&Array.isArray(value.comboComponents)){
+   for(const part of value.comboComponents)
+    if(record(part)&&typeof part.id==='string'&&part.category!=='combo')nested.set(part.id,part)
+  }
+ }
+ for(const value of raw)if(record(value)&&typeof value.id==='string')nested.delete(value.id)
+ for(const value of [...raw,...nested.values()]){
   if(!record(value)||typeof value.id!=='string'||!value.id||typeof value.name!=='string'||!value.name.trim()
     ||typeof value.category!=='string'||!integer(value.price))throw Error('Invalid catalog item')
   if(value.active===false)continue
   if(rows.has(value.id))throw Error('Duplicate catalog item')
   const combo=value.category==='combo'
-  const selectedUnit=!combo&&Array.isArray(value.units)
-   ?value.units.find((unit:unknown):unit is {price:number;multiplier:number;oldPrice?:number;imagePath?:string;name?:string}=>record(unit)&&unit.isDefault===true&&integer(unit.price)&&integer(unit.multiplier)&&unit.multiplier>0)
-   :undefined
+  const saleUnits:LiveSaleUnit[]=!combo&&Array.isArray(value.units)?value.units.flatMap((unit:unknown,index:number)=>{
+   if(!record(unit)||!integer(unit.price)||!integer(unit.multiplier)||unit.multiplier<1)return []
+   const name=typeof unit.name==='string'&&unit.name.trim()?unit.name.trim():String(value.unit??'')
+   return [{id:typeof unit.id==='string'&&unit.id?unit.id:'legacy-'+unit.multiplier+'-'+index,name,
+    price:unit.price,multiplier:unit.multiplier,oldPrice:integer(unit.oldPrice)?unit.oldPrice:undefined,
+    image:artworkUrl(unit.imagePath,apiBase),isDefault:unit.isDefault===true}]
+  }).sort((a:LiveSaleUnit,b:LiveSaleUnit)=>a.multiplier-b.multiplier||Number(b.isDefault)-Number(a.isDefault)):[]
+  const selectedUnit=saleUnits[0]
   const price=selectedUnit?.price??value.price
-  const previous=integer(selectedUnit?.oldPrice)?selectedUnit.oldPrice:selectedUnit?undefined:value.oldPrice
+  const previous=selectedUnit?selectedUnit.oldPrice:value.oldPrice
   const stock=record(value.inventory)?value.inventory.availableQuantity??value.inventory.quantity:0
   const onHand=integer(stock)?stock:0
   const multiplier=selectedUnit?.multiplier??1
@@ -54,11 +75,14 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
   if(combo&&(!components||components.length<2||components.length!==sourceParts.length))continue
   rows.set(value.id,{
    id:value.id,category:value.category,name:value.name,
+   brand:typeof value.brand==='string'?value.brand.trim():undefined,
    desc:typeof value.desc==='string'?value.desc:'',
-   unit:typeof selectedUnit?.name==='string'?selectedUnit.name:typeof value.unit==='string'?value.unit:'',price,basePrice:value.price,
+   unit:selectedUnit?.name??(typeof value.unit==='string'?value.unit:''),
+   baseUnit:typeof value.unit==='string'?value.unit:undefined,price,basePrice:value.price,
    oldPrice:integer(previous)&&previous>price?previous:undefined,
-   image:artworkUrl(selectedUnit?.imagePath,apiBase)??artworkUrl(value.imagePath,apiBase),
-   isNew:value.isNew===true,isFeatured:value.isFeatured===true,available,onHand,multiplier,components,
+   // A pack-only legacy image is not a substitute for a verified single unit.
+   image:selectedUnit?.image??(!selectedUnit||selectedUnit.isDefault||saleUnits.length===1?artworkUrl(value.imagePath,apiBase):undefined),
+   isNew:value.isNew===true,isFeatured:value.isFeatured===true,available,onHand,multiplier,saleUnits,components,
   })
  }
  const products=[...rows.values()].filter(p=>!p.components||p.components.every(part=>{
@@ -77,6 +101,6 @@ export async function fetchLiveCatalog(base='/api', request=fetch, signal=AbortS
   if(!response.ok)throw Error('Catalog request failed: '+response.status)
   return response.json()
  }
- const [products,categories]=await Promise.all([json('/products'),json('/categories')])
+ const [products,categories]=await Promise.all([json('/products?availableOnly=1'),json('/categories')])
  return parseLiveCatalog(products,categories,root)
 }

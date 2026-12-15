@@ -1,4 +1,4 @@
-import { knownItem, catalogState } from './catalog.ts'
+import { knownItem, catalogState, legacyPurchaseId } from './catalog.ts'
 import type { CartItems, Member } from './cart.ts'
 
 export interface Group {
@@ -60,37 +60,38 @@ const key = () => catalogState==='demo'?'dopmart.preview.1':'dopmart.v43.api.1'
 const record = (value: unknown): value is Record<string, unknown> =>
  typeof value === 'object' && value !== null && !Array.isArray(value)
 
-function items(value: unknown): CartItems {
+function items(value: unknown,migrate=false): CartItems {
  if (!record(value)) return {}
  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, number] => {
   const [id, n] = entry
   return knownItem(id) && typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 99
- }))
+ }).map(([id,n])=>[migrate?legacyPurchaseId(id):id,n]))
 }
 
-function group(value: unknown): Group | null {
+function group(value: unknown,migrate=false): Group | null {
  if (!record(value) || typeof value.name !== 'string' || !Array.isArray(value.members)) return null
  const members = value.members.filter(m => record(m) && typeof m.name === 'string')
-  .map(m => ({ ...m, items: items(m.items) })) as Member[]
+  .map(m => ({ ...m, items: items(m.items,migrate) })) as Member[]
  if (!members.length) return null
  const active = typeof value.active === 'number' && members[value.active] ? value.active : 0
  const queue = Array.isArray(value.queue) ? value.queue.filter(m => record(m) && typeof m.name === 'string' && typeof m.who === 'string' && Number.isSafeInteger(m.revision))
-  .map(m=>({...m,items:items(m.items)})).filter(m=>Object.keys(m.items).length) as Member[] : []
+  .map(m=>({...m,items:items(m.items,migrate)})).filter(m=>Object.keys(m.items).length) as Member[] : []
  return { ...value, queue, name: value.name, id: typeof value.id === 'string' ? value.id : '',
   voucher: typeof value.voucher === 'string' ? value.voucher : '', members, active }
 }
 
 export function decodeSession(value: unknown): Session {
  const saved = record(value) ? value : {}
- const current = group(saved.group)
+ const migrateUnits=catalogState==='ready'&&saved.unitCart!==true
+ const current = group(saved.group,migrateUnits)
  const strings = (values:unknown) => Array.isArray(values) ? values.filter((s):s is string=> typeof s==='string' && s.length<=100) : []
  return {
   favorites:strings(saved.favorites).filter(knownItem),
   recent:strings(saved.recent).slice(0,5),
   places:strings(saved.places).slice(0,3),
   updates:Array.isArray(saved.updates)?saved.updates.filter(v=>record(v)&&typeof v.label==='string'&&typeof v.target==='string'&&Number.isFinite(v.at)).slice(0,30):[],
-  personal: items(saved.personal),
-  otherGroups: Array.isArray(saved.otherGroups) ? saved.otherGroups.map(group).filter(g => g !== null) : [],
+  personal: items(saved.personal,migrateUnits),
+  otherGroups: Array.isArray(saved.otherGroups) ? saved.otherGroups.map(value=>group(value,migrateUnits)).filter(g => g !== null) : [],
   group: current,
   inGroup: Boolean(current && saved.inGroup === true),
   posts: Array.isArray(saved.posts) ? saved.posts.filter(p =>
@@ -117,7 +118,7 @@ export function readSession(isolated: boolean): Session {
 
 export function writeSession(session: Session): boolean {
  try {
-  window.localStorage.setItem(key(), JSON.stringify(session))
+  window.localStorage.setItem(key(), JSON.stringify(catalogState==='ready'?{...session,unitCart:true}:session))
   return true
  } catch {
   return false
