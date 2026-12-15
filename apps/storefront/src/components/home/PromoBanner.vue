@@ -30,7 +30,7 @@ onMounted(async () => {
 </script>
 <template>
   <section class="section-block" id="promo-banners" aria-label="Gợi ý mua sắm">
-    <div class="container">
+    <div class="container" data-reveal>
       <div v-if="props.loading" class="promo-skeleton promo-grid" aria-busy="true">
         <div class="skeleton-row skeleton-promo"></div>
         <div class="skeleton-row skeleton-promo"></div>
@@ -85,7 +85,10 @@ onMounted(async () => {
 .promo-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(14px, 1.5vw, 22px);
+  overflow: hidden;
+  border-radius: var(--commerce-panel-radius);
+  background: radial-gradient(ellipse at 90% 60%, var(--commerce-action), transparent 48%),
+    var(--commerce-action-hover);
 }
 
 .promo-card {
@@ -94,10 +97,12 @@ onMounted(async () => {
   overflow: hidden;
   padding: clamp(20px, 2.5vw, 38px);
   container-type: inline-size;
+  border-radius: 0;
 }
 
 .promo-card--combo {
-  background: var(--commerce-promo-gold);
+  border-radius: 0 9% 9% 0 / 0 50% 50% 0;
+  background: linear-gradient(110deg, var(--commerce-promo-gold) 38%, var(--commerce-promo-warm));
   color: var(--commerce-ink);
 }
 
@@ -138,11 +143,6 @@ onMounted(async () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.promo-card--offers {
-  background: radial-gradient(ellipse at 85% 60%, var(--commerce-action), transparent 60%),
-    color-mix(in srgb, var(--commerce-action) 65%, var(--commerce-action-hover));
 }
 
 .promo-ticket {
@@ -209,6 +209,10 @@ onMounted(async () => {
 @media (max-width: 900px) {
   .promo-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .promo-card--combo {
+    padding-bottom: 30px;
+    border-radius: 0 0 50% 50% / 0 0 10% 10%;
   }
 }
 </style>

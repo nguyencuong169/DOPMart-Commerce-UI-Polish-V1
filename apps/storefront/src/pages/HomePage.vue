@@ -183,9 +183,8 @@ onMounted(loadHome);
         class="section-block commerce-shelf"
         :class="{ 'commerce-combo-shelf': shelf.id === 'combo' }"
         :aria-labelledby="shelf.id + '-heading'"
-        data-reveal
       >
-        <div class="container">
+        <div class="container" data-reveal>
           <SectionHeader
             :title="shelf.title"
             compact
@@ -214,10 +213,9 @@ onMounted(loadHome);
       <PromoBanner
         v-if="shelf.id === 'new' && (hasCatalogItems || initialLoading)"
         :loading="initialLoading"
-        data-reveal
       />
     </template>
-    <GroupOrderBanner v-if="hasCatalogItems || initialLoading" data-reveal />
+    <GroupOrderBanner v-if="hasCatalogItems || initialLoading" />
     <section v-if="!hasCatalogItems && !initialLoading" class="section-block home-voucher-fallback">
       <div class="container">
         <RouterLink to="/deals" class="home-banner-link">

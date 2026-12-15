@@ -1,4 +1,5 @@
-import { readFileSync, statSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
@@ -30,13 +31,9 @@ function main() {
       continue;
     }
 
-    const actualMtime = statSync(fullPath).mtimeMs;
-    const manifestMtime = info.mtime ? info.mtime * 1000 : 0;
-    const manifestSeen = info.seen ? info.seen * 1000 : 0;
-    const manifestTime = Math.max(manifestMtime, manifestSeen);
-
-    // Nếu file được sửa sau khi graphify quét → cần rebuild
-    if (actualMtime > manifestTime + 1000) {
+    // Git tạo mtime mới khi checkout. Đối chiếu nội dung theo định dạng ast_hash của Graphify.
+    const hash = createHash('md5').update(readFileSync(fullPath)).digest('hex');
+    if (hash !== info.ast_hash) {
       outdated.push(filePath);
     }
   }

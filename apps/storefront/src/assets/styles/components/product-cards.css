@@ -2441,10 +2441,10 @@
     display: none;
   }
   .commerce-product-card .cart-add-btn {
-    width: 42px;
-    height: 42px;
-    min-width: 42px;
-    min-height: 42px;
+    width: var(--commerce-touch);
+    height: var(--commerce-touch);
+    min-width: var(--commerce-touch);
+    min-height: var(--commerce-touch);
     padding: 0;
     gap: 0;
     border-radius: 9999px;
@@ -2683,11 +2683,9 @@
   grid-template-columns:repeat(4,minmax(0,1fr));
   gap:clamp(24px,2.8vw,48px);
 }
-:is(#catalog-view .catalog-combo-showroom,#storefront-view .commerce-combo-grid,#deals-combos-grid) .commerce-product-card.commerce-combo-card,
-:is(#catalog-view .catalog-combo-showroom,#storefront-view .commerce-combo-grid,#deals-combos-grid) .commerce-product-card.commerce-combo-card :is(.commerce-card-visual,.product-media) {
-  background:transparent;
-  border-color:transparent;
-  box-shadow:none;
+/* Use the standard product card frame and hover states on every combo grid. */
+.product-grid .commerce-product-card.commerce-combo-card .product-media {
+  background: linear-gradient(145deg, var(--commerce-promo-warm), var(--commerce-paper));
 }
 @media(max-width:1279px){
   #catalog-view .catalog-combo-showroom .catalog213-results > .product-grid,
@@ -2793,7 +2791,6 @@
       height: clamp(144px, 42vw, 178px);
       aspect-ratio: auto;
       padding: 16px 12px 8px;
-      background: linear-gradient(145deg, var(--commerce-promo-warm), var(--commerce-paper));
     }
     .commerce223-combo-art {
       display: flex;

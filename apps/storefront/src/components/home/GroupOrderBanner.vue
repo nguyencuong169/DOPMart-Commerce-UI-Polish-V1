@@ -98,7 +98,7 @@ const groupPicks = computed(() => {
     class="section-block group-banner-section"
     aria-labelledby="group-banner-heading"
   >
-    <div class="container">
+    <div class="container" data-reveal>
       <div class="home-banner group-banner-card" :class="{ 'group-banner-card--compact': !groupPicks.length }">
         <div class="group-banner-copy">
           <h2 id="group-banner-heading" class="home-banner-title">Đặt nhóm,<span>cả team chọn!</span></h2>

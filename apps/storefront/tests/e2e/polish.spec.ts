@@ -9,6 +9,7 @@ test('homepage skips navigation and explains an empty catalog',async({page})=>{
   }
   await page.goto('/');
   const skipLink=page.getByRole('link',{name:'Bỏ qua nội dung chính'});
+  await expect(skipLink).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(skipLink).toBeFocused();
   await page.keyboard.press('Enter');

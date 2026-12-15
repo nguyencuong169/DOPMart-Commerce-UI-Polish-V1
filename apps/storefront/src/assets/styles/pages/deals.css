@@ -1233,9 +1233,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
   }
-  #deals-view #deals-combos-grid.commerce-deals-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 767px) {
@@ -1256,8 +1253,7 @@
     padding-bottom: 0;
   }
   #deals-view .commerce-deals-grid,
-  #deals-view #deals-hot-grid.commerce-deals-grid,
-  #deals-view #deals-combos-grid.commerce-deals-grid {
+  #deals-view #deals-hot-grid.commerce-deals-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }

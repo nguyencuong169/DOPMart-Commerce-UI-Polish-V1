@@ -14,7 +14,7 @@ const products = [
     { id:'single', productId:'units', name:'Lon', multiplier:1, price:12000, oldPrice:null, imagePath:null, isDefault:true, sortOrder:0 },
     { id:'pack', productId:'units', name:'Lốc 4 lon', multiplier:4, price:45000, oldPrice:null, imagePath:null, isDefault:false, sortOrder:1 }
   ] }),
-  ...Array.from({length:4}, (_, i) => item('combo:'+i, 'Combo '+i, { category:'combo', comboItems:[{productId:'fresh',qty:1},{productId:'sale',qty:1}] })),
+  ...Array.from({length:4}, (_, i) => item('combo:'+i, 'Combo '+i, { category:'combo', oldPrice:15000, comboItems:[{productId:'fresh',qty:1},{productId:'sale',qty:1}] })),
 ];
 test.beforeEach(async ({ page }) => {
   // Deterministic UI fixtures only; production remains API-backed.
@@ -73,4 +73,29 @@ test('unit picker still opens, selects and returns to the card', async ({page})=
   await dialog.getByRole('button',{name:/Lốc 4 lon/}).click();
   await expect(dialog).toHaveCount(0);
   await expect(card.locator('.cart-unit-badge-count')).toHaveText('1');
+});
+
+test('Combo cards keep a visible frame across home, catalog and deals', async ({page}) => {
+  for (const [path, grid] of [
+    ['/', '#combo-shelf'],
+    ['/products?category=combo', '.catalog-combo-showroom'],
+    ['/deals', '#deals-combos-grid'],
+  ]) {
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    const card = page.locator(grid + ' .commerce-combo-card').first();
+    for (const width of [1440, 768, 390, 320]) {
+      await page.setViewportSize({width, height: 850});
+      await expect(card).toBeVisible();
+      const style = await card.evaluate(el => {
+        const css = getComputedStyle(el);
+        return { border: css.borderColor, surface: css.backgroundColor, width: el.clientWidth };
+      });
+      await expect(card).toHaveCSS('border-top-style', 'solid');
+      await expect(card).toHaveCSS('border-top-width', '1px');
+      expect(style.border).not.toBe('rgba(0, 0, 0, 0)');
+      expect(style.surface).not.toBe('rgba(0, 0, 0, 0)');
+      expect(style.border).not.toBe(style.surface);
+      if (width < 768) expect(style.width).toBeGreaterThan(220);
+    }
+  }
 });
