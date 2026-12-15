@@ -198,7 +198,7 @@ INSERT INTO "ProductUnit" (
   ('unit-13828-carton', 'sku-13828', 'Thùng 48 hộp', 48, 299000,  NULL, 'uploads/products/sku-13828/carton.jpg',    false, 2),
 
   -- sku-04990: Nước tăng lực Red Bull lon 250ml
-  ('unit-04990-can',    'sku-04990', 'Lon 250ml',     1,  12500,  NULL, 'uploads/products/sku-04990/can.jpg',       false, 0),
+  ('unit-04990-can',    'sku-04990', 'Lon 250ml',     1,  12500,  NULL, 'uploads/products/sku-04990/can.webp',       false, 0),
   ('unit-04990-pack',   'sku-04990', 'Lốc 6 lon',     6,  70700,  NULL, 'uploads/products/sku-04990/pack.webp',     true,  1),
   ('unit-04990-carton', 'sku-04990', 'Thùng 24 lon', 24, 275000,  NULL, 'uploads/products/sku-04990/carton.jpg',    false, 2),
 
