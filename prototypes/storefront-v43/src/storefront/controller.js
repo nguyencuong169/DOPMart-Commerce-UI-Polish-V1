@@ -192,8 +192,8 @@ function home(i){
    </div>
    ${pagination(i,'slide')}
   </div></div>
-  ${homeTour()}
-  <div class="promos office-links">  </div>`
+  <section class="promos office-links" aria-label="Tiện ích văn phòng"></section>
+  ${homeTour()}`
 }
 let activeTour=null
 const shopIcons=['grid','spark','discount','flame','bundle','ticket']

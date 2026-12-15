@@ -4,12 +4,13 @@ import ProductPack from './ProductPack.vue'
 const props=defineProps<{groupArt?:number[];storeArt?:number[]}>()
 const links = [
  {action:'group',icon:'people',short:'Đặt nhóm',title:'Đặt hàng nhóm',copy:'Cùng chọn món, gộp đơn và chia tiền.',items:[0,8,2]},
- {action:'stores',icon:'store',short:'Gian hàng liên kết',title:'Gian hàng',copy:'Khám phá các cửa hàng liên kết.',items:[4,12]},
- {action:'ads',icon:'board',short:'Rao vặt',title:'Rao vặt',copy:'Mua, bán và tặng đồ cho đồng nghiệp.',items:[]},
+ {action:'stores',icon:'store',short:'Gian hàng liên kết',title:'Gian hàng liên kết',copy:'Khám phá các cửa hàng liên kết.',items:[4,12]},
+ {action:'ads',icon:'board',short:'Tin rao vặt',title:'Tin rao vặt',copy:'Mua, bán và tặng đồ cho đồng nghiệp.',items:[]},
 ]
 </script>
 <template>
- <button v-for="link in links" :key="link.action" class="office-link" :data-act="link.action">
+ <button v-for="link in links" :key="link.action" type="button" class="office-link" :data-act="link.action"
+  :aria-label="link.title" :aria-haspopup="link.action === 'group' ? undefined : 'dialog'">
   <span class="office-short"><AppIcon :name="link.icon"/>{{ link.short }}</span>
   <span class="office-copy"><strong>{{ link.title }}</strong><span>{{ link.copy }}</span><AppIcon name="brush-arrow" class="brush-arrow"/></span>
   <span class="office-art" aria-hidden="true">
