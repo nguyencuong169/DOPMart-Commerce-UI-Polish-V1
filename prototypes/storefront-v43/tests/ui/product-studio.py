@@ -24,17 +24,24 @@ with sync_playwright() as pw:
         expect(page.locator(".shelf-grid .shop-card")).to_have_count(29)
         names=set(page.locator(".shelf-grid .shop-card-link strong").all_text_contents())
         assert names==expected
-        # In the seed all TH packs are sold out. Keep their packaging readable,
-        # but do not enable purchase or remove the stock label.
+        # True API zero-stock only, not purchase limits or the product category.
         cards=page.locator(".shelf-grid .shop-card").filter(has_text="TH true MILK")
         expect(cards).to_have_count(3)
         for card in cards.all():
+            expect(card.locator(".stock-ribbon")).to_have_text("Sold out")
+            expect(card.locator(".shop-card-link")).to_have_attribute("aria-label",__import__("re").compile("hết hàng"))
             expect(card.locator(".price-line")).to_contain_text("Hết suất")
             assert card.locator("[data-act=quick-add]").is_disabled()
-            assert card.locator(".shop-art").evaluate("el => getComputedStyle(el).opacity")=="1"
-            assert card.locator(".main-pack .studio-pack--contrast").evaluate("el => getComputedStyle(el).filter")!="none"
-        redbull=page.locator(".shelf-grid .not-available").filter(has_text="Red Bull").first
-        assert redbull.locator(".shop-art").evaluate("el => getComputedStyle(el).opacity")=="0.57"
+            assert card.locator(".shop-art").evaluate("el => getComputedStyle(el).opacity")=="0.57"
+            assert card.locator(".stock-ribbon").evaluate("el => getComputedStyle(el).opacity")=="1"
+        open_card=page.locator(".shelf-grid .shop-card").filter(has_text="Red Bull Extra")
+        expect(open_card.locator(".stock-ribbon")).to_have_count(0)
+        assert open_card.locator("[data-act=quick-add]").is_enabled()
+        def stocks(product):
+            default=next((u for u in product.get("units",[]) if u.get("isDefault")),None)
+            inventory=product.get("inventory") or {}
+            return inventory.get("availableQuantity",0)//(default["multiplier"] if default else 1)
+        expect(page.locator(".shelf-grid .stock-ribbon")).to_have_count(sum(stocks(p)==0 for p in physical))
         images=page.locator(".shelf-grid .main-pack .studio-photo")
         expect(images).to_have_count(29)
         assert images.evaluate_all("imgs => Promise.all(imgs.map(img=>img.decode())).then(()=>imgs.every(img=>img.naturalWidth>0))")

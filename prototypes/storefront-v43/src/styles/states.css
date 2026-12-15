@@ -112,9 +112,6 @@ body:has(#drawer[open]) .case-exit{display:none}
 .picture-error .btn{min-height:44px;padding-block:8px}
 .stock-label{font-size:.85rem;margin-bottom:4px;color:#fff1cc}
 .not-available .shop-art{opacity:.57}
-/* Keep the blue TH cartons legible on the blue catalog surface. Stock labels and buttons still reflect availability. */
-.shelf-grid .not-available .shop-art:has(.main-pack .studio-pack--contrast){opacity:1}
-.shelf-grid .studio-pack--contrast{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--on-brand) 32%,transparent))}
 .not-available .saving{display:none}
 .spin{width:35px;height:35px;border:2px solid #ffffff38;border-top-color:white;border-radius:50%}
 @media(prefers-reduced-motion:no-preference){

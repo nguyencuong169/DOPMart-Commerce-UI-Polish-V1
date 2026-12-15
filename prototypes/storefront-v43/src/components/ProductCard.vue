@@ -12,10 +12,12 @@ const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (
 const product = computed(() => itemFor(props.item))
 const quantity = ref(1)
 const percent = computed(() => reduction(product.value))
+const soldOut = computed(() => props.shelf && !!product.value.sourceId && product.value.available === 0)
 const isNew = computed(() => !props.tour && typeof props.item === 'number' && (newProducts.includes(props.item)||liveNew.includes(props.item)))
 const addLabel = computed(() => 'Thêm ' + product.value.name + ' vào giỏ')
 const description = computed(() => product.value.name + (product.value.parts ? ', ' + itemCount(product.value) + ' món' : '')
   + (product.value.sourceId && !product.value.parts ? ', ' + unitCaption(product.value.unit,product.value.baseUnit) : '')
+  + (soldOut.value ? ', hết hàng' : '')
   + (isNew.value ? ', mới' : '') + ', ' + money(product.value.price) + (percent.value ? ', giảm ' + percent.value + '%' : ''))
 
 function addSelection() {
@@ -26,7 +28,7 @@ function addSelection() {
 
 <template>
   <article class="shop-card" :class="{ item: shelf, 'wide-pack': typeof item === 'number' && (item < 8 || product.parts === undefined && 'cat' in product && product.sourceId && product.theme === 5) }">
-    <button class="shop-card-link" :data-act="product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="description">
+    <button class="shop-card-link" :class="{ 'has-stock-ribbon': soldOut }" :data-act="product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="description">
       <span class="shop-art">
         <span v-if="product.parts" class="ensemble" :class="'parts-' + product.parts.length" aria-hidden="true">
           <i class="shade"></i><ProductPack v-for="part in product.parts" :key="part" :sku="part" :studio="shelf" />
@@ -36,6 +38,7 @@ function addSelection() {
           <span class="main-pack"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
         </span>
       </span>
+      <span v-if="soldOut" class="stock-ribbon" aria-hidden="true" lang="en">Sold out</span>
       <strong>{{ product.name }}</strong>
     </button>
     <div class="price-line">
@@ -55,3 +58,15 @@ function addSelection() {
     </div>
   </article>
 </template>
+
+
+<style scoped>
+.has-stock-ribbon{position:relative}
+.stock-ribbon{
+ position:absolute;z-index:1;top:12%;left:50%;transform:translateX(-50%) rotate(-12deg);
+ padding:.3em .95em;background:var(--on-brand);color:var(--base);white-space:nowrap;
+ font-size:clamp(.66rem,1.2vw,.88rem);font-weight:800;letter-spacing:.075em;line-height:1.3;
+ text-transform:uppercase;pointer-events:none;
+ clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);
+}
+</style>

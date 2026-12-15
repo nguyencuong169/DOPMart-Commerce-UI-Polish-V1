@@ -15,7 +15,7 @@ const pack = computed(() => product.value.sourceId ? null : packStyle(props.sku)
 </script>
 
 <template>
-  <span v-if="studioFrame" class="pack api-pack studio-pack" :class="{ 'studio-pack--contrast': studioFrame.contrastEdge }" aria-hidden="true">
+  <span v-if="studioFrame" class="pack api-pack studio-pack" aria-hidden="true">
     <img class="studio-photo" :src="studioFrame.src" :style="studioFrame.style" alt="" draggable="false" decoding="async"
       @error="studioFailed=true" />
   </span>
