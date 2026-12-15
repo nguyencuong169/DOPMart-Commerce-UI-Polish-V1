@@ -72,13 +72,13 @@
 
 #drawer:is([data-page=checkout],[data-page=payment]) .checkout-layout {
  display:grid;
- grid-template-columns:minmax(0,1fr) minmax(0,.94fr);
- gap:clamp(24px,5vw,72px);
+ grid-template-columns:minmax(0,1fr);
+ gap:var(--space-4);
 }
 #drawer:is([data-page=checkout],[data-page=payment]) .checkout-intro {
  color:var(--secondary);
  font-size:var(--label);
- margin-bottom:var(--space-4);
+ margin:0;
 }
 #drawer:is([data-page=checkout],[data-page=payment]) .checkout-layout .stack { gap:var(--space-3); }
 #drawer:is([data-page=checkout],[data-page=payment]) .delivery-info :is(input:not([type=checkbox]),textarea) {
@@ -96,36 +96,62 @@
 #drawer:is([data-page=checkout],[data-page=payment]) .order-summary .shops { border-bottom:0; }
 #drawer:is([data-page=checkout],[data-page=payment]) .delivery-info .muted-action { justify-content:start; }
 #drawer:is([data-page=checkout],[data-page=payment]) .dialog-foot .grand { flex:1 1 0; }
+#drawer .order-detail[hidden] { display:none; }
+#drawer .order-toggle {
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:var(--space-2);
+ width:100%;
+ min-height:var(--hit);
+ padding-inline:0;
+ border-block-start:1px solid var(--divider);
+ font-weight:700;
+}
+#drawer .form-disclosure summary {
+ display:flex;
+ align-items:center;
+ min-height:var(--hit);
+ gap:var(--space-2);
+ cursor:pointer;
+ color:var(--secondary);
+}
+#drawer .form-disclosure summary::before { content:"+";font-weight:700; }
+#drawer .form-disclosure[open] summary::before { content:"−"; }
+#drawer .cart-utilities { display:flex;flex-wrap:wrap;gap:0 var(--space-4); }
+#drawer .cart-utilities button { min-height:var(--hit);width:auto; }
+#drawer .saved-places [aria-pressed=true] { font-weight:700;text-decoration:underline; }
+#drawer:is([data-page=checkout],[data-page=payment]) .dialog-foot .grand { flex-basis:100%; }
+#drawer:is([data-page=checkout],[data-page=payment]) .dialog-foot .btn { max-width:none; }
 @media (min-width:901px) and (min-height:640px) {
- #drawer[data-page=cart][open]:has(.cart-lines) {
+ #drawer[open]:is([data-page=cart]:has(.cart-lines),[data-page=checkout]:has(.checkout-layout),[data-page=payment]:has(.checkout-layout)) {
+  --purchase-gap:clamp(24px,4.5vw,64px);
+  --purchase-side:42%;
   display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(300px,34%);
-  grid-template-rows:auto auto minmax(0,1fr);
-  gap:var(--space-2) clamp(24px,4.5vw,72px);
+  grid-template-columns:minmax(0,1fr) minmax(0,var(--purchase-side));
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+  column-gap:var(--purchase-gap);
   padding-inline:var(--edge);
  }
- #drawer[data-page=cart]:has(.cart-lines) .dialog-head { grid-column:1/-1;padding-inline:0; }
- #drawer[data-page=cart]:has(.cart-lines) .dialog-content {
-  min-height:0;
+ #drawer:is([data-page=cart]:has(.cart-lines),[data-page=checkout]:has(.checkout-layout),[data-page=payment]:has(.checkout-layout)) :is(.dialog-head,.purchase-steps,.dialog-content) {
+  grid-column:1/-1;
   padding-inline:0;
  }
- #drawer[data-page=cart]:has(.cart-lines) .dialog-foot {
-  align-self:start;
-  justify-content:start;
-  max-height:100%;
-  overflow:auto;
-  padding:var(--space-4) 0 var(--space-4) var(--space-6);
-  border-block-start:0;
-  border-inline-start:1px solid var(--divider);
+ #drawer[data-page=cart] .cart-layout { display:grid; }
+ #drawer[data-page=cart] .cart-layout,
+ #drawer:is([data-page=checkout],[data-page=payment]) .checkout-layout {
+  grid-template-columns:minmax(0,1fr) minmax(0,var(--purchase-side));
+  column-gap:var(--purchase-gap);
+  align-items:start;
+ }
+ #drawer .checkout-layout .delivery-info { grid-area:1 / 2;min-width:0; }
+ #drawer .checkout-layout .order-summary { grid-area:1 / 1;min-width:0; }
+ #drawer:is([data-page=cart]:has(.cart-lines),[data-page=checkout]:has(.checkout-layout),[data-page=payment]:has(.checkout-layout)) .dialog-foot {
+  grid-column:2;
+  padding-inline:0;
   background:transparent;
  }
- #drawer[data-page=cart]:has(.cart-lines) .dialog-foot .btn { margin-top:var(--space-1); }
-}
-@media (max-width:800px),(max-aspect-ratio:11/10) {
- #drawer:is([data-page=checkout],[data-page=payment]) .checkout-layout { grid-template-columns:minmax(0,1fr);gap:var(--space-6); }
- #drawer:is([data-page=checkout],[data-page=payment]) .order-summary { border-top:1px solid var(--divider);padding-top:var(--space-3); }
- #drawer:is([data-page=checkout],[data-page=payment]) .dialog-foot .grand { flex-basis:100%; }
- #drawer:is([data-page=checkout],[data-page=payment]) .dialog-foot .btn { max-width:none; }
+ #drawer[data-page=cart][open]:has(.cart-lines):not(:has(.purchase-steps)) { grid-template-rows:auto minmax(0,1fr) auto; }
 }
 @media (max-width:380px) {
  #drawer .cart-line { column-gap:var(--space-2); }
@@ -185,23 +211,22 @@
 #drawer[data-page=payment] .payment-choice {
  display:flex;
  align-items:center;
- gap:var(--space-3);
- padding:var(--space-3);
- border:1px solid var(--divider);
- border-radius:12px;
- background:var(--control-fill);
+ gap:var(--space-2);
+ padding-block:var(--space-2);
 }
-#drawer[data-page=payment] .payment-choice > div { flex:1;min-width:0; }
-#drawer[data-page=payment] .payment-choice h3,
 #drawer[data-page=payment] .payment-delivery h3 { font-size:var(--body); }
-#drawer[data-page=payment] .payment-choice p,
 #drawer[data-page=payment] .payment-delivery p { color:var(--secondary);font-size:var(--label); }
-#drawer[data-page=payment] .payment-delivery { padding-block:var(--space-3); }
-@media (min-width:901px) and (min-height:640px) {
- #drawer[data-page=cart]:has(.cart-lines) .purchase-steps { padding-inline:0; }
- #drawer[data-page=cart][open]:has(.cart-lines):not(:has(.purchase-steps)) { grid-template-rows:auto minmax(0,1fr); }
-}
+#drawer[data-page=payment] .payment-delivery { padding-block:var(--space-2); }
 @media (max-width:400px) {
  #drawer .purchase-steps li { gap:var(--space-1);font-size:.8rem; }
  #drawer .step-number { width:20px;height:20px; }
+}
+
+/* Short landscape still scrolls the content, not the main action. */
+@media (min-height:300px) and (max-height:520px) and (orientation:landscape) {
+ #drawer[open]:is([data-page=cart],[data-page=checkout],[data-page=payment]) { overflow:hidden; }
+ #drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .dialog-content {
+  flex:1 1 0;
+  overflow-y:auto;
+ }
 }

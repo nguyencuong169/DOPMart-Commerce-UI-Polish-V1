@@ -32,7 +32,7 @@ const emit = defineEmits<{ close: [] }>()
         <DialogDescription class="sr">{{ title }} · DOP Mart</DialogDescription>
         <IconButton action="close" icon="close" label="Đóng" :disabled="busy" />
       </div>
-      <ol v-if="purchaseStep" class="purchase-steps" aria-label="Các bước đặt hàng">
+      <ol v-if="purchaseStep" class="purchase-steps" :data-purchase-step="purchaseStep" aria-label="Các bước đặt hàng">
         <li v-for="(step, i) in purchaseSteps" :key="step"
           :aria-current="purchaseStep === i+1 ? 'step' : undefined" :class="{ 'step-done': i+1 < purchaseStep }">
           <span class="step-number" aria-hidden="true"><AppIcon v-if="i+1 < purchaseStep" name="tick" /><template v-else>{{ i+1 }}</template></span>
