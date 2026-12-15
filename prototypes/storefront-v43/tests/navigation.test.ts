@@ -10,7 +10,7 @@ test('Drafts are limited to known fields and isolated by basket', () => {
  assert.equal(readDrafts('invalid').size,0)
 })
 
-test('Back can return to cart and immediately continue without another history entry', () => {
+test('Three purchase steps restore on Back and Forward without duplicating entries', async () => {
  const location = { href:'https://example.test/#san-pham' }
  const entries = [{ url:location.href, state:{} }]
  let index=0
@@ -23,18 +23,29 @@ test('Back can return to cart and immediately continue without another history e
  Object.assign(globalThis,{location,history})
  const layers=createPanelHistory()
  const cart=()=>layers.enter('cart','gio-hang')
- const pay=()=>layers.enter('checkout','nhan-hang')
- const handlers={cart,checkout:pay,close:()=>{},dialog:()=>{},ads:()=>{},stores:()=>{},order:()=>{},orders:()=>{}}
- cart();pay()
+ const delivery=()=>layers.enter('checkout','nhan-hang')
+ const payment=()=>layers.enter('payment','thanh-toan')
+ const handlers={cart,checkout:delivery,payment,close:()=>{},dialog:()=>{},ads:()=>{},stores:()=>{},order:()=>{},orders:()=>{}}
+ cart();delivery();payment()
+ assert.equal(layers.current,'payment')
+ assert.equal(layers.parent,'checkout')
+ assert.equal(entries.length,4)
  for(let i=0;i<3;i++){
   history.go(-1)
   assert.ok(layers.pop(handlers))
-  assert.equal(layers.current,'cart')
-  pay()
-  assert.equal(layers.parent,'cart')
-  assert.equal(entries.length,3)
+  assert.equal(layers.current,'checkout')
+  if(i===0){history.go(1);assert.ok(layers.pop(handlers))}
+  else payment()
+  assert.equal(layers.current,'payment')
+  assert.equal(entries.length,4)
  }
- history.go(-1);layers.pop(handlers);history.go(-1);layers.pop(handlers)
+ history.go(-1);layers.pop(handlers)
+ history.go(-1);layers.pop(handlers)
+ assert.equal(layers.current,'cart')
+ delivery();payment()
+ const closed=layers.close()
+ assert.ok(layers.pop(handlers))
+ await closed
  assert.equal(location.href,'https://example.test/#san-pham')
  assert.equal(layers.current,undefined)
 })

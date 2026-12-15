@@ -1,0 +1,232 @@
+/* Full-bleed task screens; match the display type and controls of V43. */
+#drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) {
+ --edge:max(clamp(16px,4.5vw,54px),(100vw - 1120px)/2,env(safe-area-inset-left),env(safe-area-inset-right));
+}
+#drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .dialog-head {
+ gap:var(--space-2);
+ padding-block:max(var(--space-3),env(safe-area-inset-top)) var(--space-2);
+ border:0;
+}
+#drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .dialog-head h2 {
+ font:700 clamp(1.68rem,4.5vw,3.55rem)/1.16 "Dancing Script",Be,cursive;
+ letter-spacing:normal;
+ text-wrap:balance;
+}
+#drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .dialog-content {
+ padding-block:var(--space-3) var(--space-6);
+}
+#drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .dialog-foot {
+ gap:var(--space-2);
+ background:var(--control-fill);
+ padding-block:var(--space-3) max(var(--space-3),env(safe-area-inset-bottom));
+}
+#drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .dialog-foot:empty { display:none; }
+#drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .dialog-foot .grand {
+ justify-content:space-between;
+ color:var(--on-brand);
+ font-size:var(--body);
+ font-weight:600;
+}
+#drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .grand strong {
+ white-space:nowrap;
+ font-size:clamp(1.18rem,2.3vw,1.55rem);
+ font-variant-numeric:tabular-nums;
+}
+#drawer[data-page=cart] .dialog-foot .price-row { justify-content:space-between; }
+#drawer[data-page=cart] .dialog-foot .subtotal { color:var(--secondary);font-size:var(--label); }
+#drawer .cart-total-count { color:var(--secondary);font-size:var(--label);font-weight:400;white-space:nowrap; }
+#drawer[data-page=cart] .checkout-sample {
+ flex-basis:100%;color:var(--secondary);
+ font-size:.8rem;text-align:start;
+}
+#drawer[data-page=cart] .dialog-foot .btn {
+ max-width:none;
+}
+#drawer .cart-line {
+ display:grid;
+ grid-template-columns:clamp(52px,11vw,84px) minmax(0,1fr) max-content;
+ gap:var(--space-3);
+ align-items:center;
+ padding-block:var(--space-3);
+}
+#drawer .cart-line > .photo { display:flex;width:100%;min-width:0; }
+#drawer .cart-line .photo .pack { height:100%; }
+#drawer .cart-line .line-text b { font-size:clamp(.92rem,1.3vw,1.05rem);line-height:1.35; }
+#drawer .cart-line .line-text small { font-size:var(--label);line-height:1.3;margin-top:var(--space-1); }
+#drawer .cart-line .row-buttons { gap:var(--space-1);align-self:center;font-variant-numeric:tabular-nums; }
+#drawer .cart-line .row-buttons .icon-btn { margin:0; }
+#drawer .cart-line .row-buttons strong { white-space:nowrap; }
+#drawer[data-page=cart] .cart-line:has(.qty) { padding-block:var(--space-3); }
+#drawer[data-page=cart] .cart-line .qty {
+ margin-top:var(--space-1);
+ gap:0;
+}
+#drawer[data-page=cart] .cart-line .qty output { min-width:2ch;text-align:center; }
+#drawer[data-page=cart] .cart-voucher summary {
+ display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);
+ padding-block:var(--space-2);
+}
+#drawer[data-page=cart] .cart-voucher summary small { margin:0;text-align:end; }
+#drawer[data-page=cart] .cart-voucher summary::after { content:"+";min-width:1ch; }
+#drawer[data-page=cart] .cart-voucher[open] summary::after { content:"−"; }
+
+#drawer:is([data-page=checkout],[data-page=payment]) .checkout-layout {
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ gap:var(--space-4);
+}
+#drawer:is([data-page=checkout],[data-page=payment]) .checkout-intro {
+ color:var(--secondary);
+ font-size:var(--label);
+ margin:0;
+}
+#drawer:is([data-page=checkout],[data-page=payment]) .checkout-layout .stack { gap:var(--space-3); }
+#drawer:is([data-page=checkout],[data-page=payment]) .delivery-info :is(input:not([type=checkbox]),textarea) {
+ min-height:48px;
+ font-size:var(--body);
+ border-radius:12px;
+ background:var(--control-fill);
+}
+#drawer:is([data-page=checkout],[data-page=payment]) .delivery-info textarea { min-height:72px; }
+#drawer:is([data-page=checkout],[data-page=payment]) .delivery-info .field { gap:var(--space-1); }
+#drawer:is([data-page=checkout],[data-page=payment]) .remember-place { color:var(--secondary);font-size:var(--label); }
+#drawer:is([data-page=checkout],[data-page=payment]) .order-summary .summary-line { gap:var(--space-2); }
+#drawer:is([data-page=checkout],[data-page=payment]) .order-summary .summary-line > span { overflow-wrap:anywhere; }
+#drawer:is([data-page=checkout],[data-page=payment]) .order-summary .summary-line > b { font-variant-numeric:tabular-nums; }
+#drawer:is([data-page=checkout],[data-page=payment]) .order-summary .shops { border-bottom:0; }
+#drawer:is([data-page=checkout],[data-page=payment]) .delivery-info .muted-action { justify-content:start; }
+#drawer:is([data-page=checkout],[data-page=payment]) .dialog-foot .grand { flex:1 1 0; }
+#drawer .order-detail[hidden] { display:none; }
+#drawer .order-toggle {
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:var(--space-2);
+ width:100%;
+ min-height:var(--hit);
+ padding-inline:0;
+ border-block-start:1px solid var(--divider);
+ font-weight:700;
+}
+#drawer .form-disclosure summary {
+ display:flex;
+ align-items:center;
+ min-height:var(--hit);
+ gap:var(--space-2);
+ cursor:pointer;
+ color:var(--secondary);
+}
+#drawer .form-disclosure summary::before { content:"+";font-weight:700; }
+#drawer .form-disclosure[open] summary::before { content:"−"; }
+#drawer .cart-utilities { display:flex;flex-wrap:wrap;gap:0 var(--space-4); }
+#drawer .cart-utilities button { min-height:var(--hit);width:auto; }
+#drawer .saved-places [aria-pressed=true] { font-weight:700;text-decoration:underline; }
+#drawer:is([data-page=checkout],[data-page=payment]) .dialog-foot .grand { flex-basis:100%; }
+#drawer:is([data-page=checkout],[data-page=payment]) .dialog-foot .btn { max-width:none; }
+@media (min-width:901px) and (min-height:640px) {
+ #drawer[open]:is([data-page=cart]:has(.cart-lines),[data-page=checkout]:has(.checkout-layout),[data-page=payment]:has(.checkout-layout)) {
+  --purchase-gap:clamp(24px,4.5vw,64px);
+  --purchase-side:42%;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,var(--purchase-side));
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+  column-gap:var(--purchase-gap);
+  padding-inline:var(--edge);
+ }
+ #drawer:is([data-page=cart]:has(.cart-lines),[data-page=checkout]:has(.checkout-layout),[data-page=payment]:has(.checkout-layout)) :is(.dialog-head,.purchase-steps,.dialog-content) {
+  grid-column:1/-1;
+  padding-inline:0;
+ }
+ #drawer[data-page=cart] .cart-layout { display:grid; }
+ #drawer[data-page=cart] .cart-layout,
+ #drawer:is([data-page=checkout],[data-page=payment]) .checkout-layout {
+  grid-template-columns:minmax(0,1fr) minmax(0,var(--purchase-side));
+  column-gap:var(--purchase-gap);
+  align-items:start;
+ }
+ #drawer .checkout-layout .delivery-info { grid-area:1 / 2;min-width:0; }
+ #drawer .checkout-layout .order-summary { grid-area:1 / 1;min-width:0; }
+ #drawer:is([data-page=cart]:has(.cart-lines),[data-page=checkout]:has(.checkout-layout),[data-page=payment]:has(.checkout-layout)) .dialog-foot {
+  grid-column:2;
+  padding-inline:0;
+  background:transparent;
+ }
+ #drawer[data-page=cart][open]:has(.cart-lines):not(:has(.purchase-steps)) { grid-template-rows:auto minmax(0,1fr) auto; }
+}
+@media (max-width:380px) {
+ #drawer .cart-line { column-gap:var(--space-2); }
+ #drawer[data-page=cart] .cart-line .qty button { margin-inline:-2px; }
+ #drawer .cart-line .line-text small { font-size:.8rem; }
+}
+@media (max-height:520px) {
+ #drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .dialog-head {
+  background:var(--mart);
+  padding-block:var(--space-2);
+ }
+ #drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .dialog-head h2 { font-size:1.75rem; }
+}
+
+#drawer .purchase-steps {
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:var(--space-2);
+ flex:none;
+ margin:0;
+ padding:var(--space-1) var(--edge) var(--space-2);
+ list-style:none;
+}
+#drawer[data-page=cart]:has(.cart-lines) .purchase-steps { grid-column:1/-1; }
+#drawer .purchase-steps li {
+ display:flex;
+ min-width:0;
+ gap:var(--space-2);
+ align-items:center;
+ min-height:38px;
+ border-bottom:2px solid var(--divider);
+ padding-block:var(--space-1);
+ color:var(--secondary);
+ font-size:var(--label);
+ line-height:1.18;
+}
+#drawer .purchase-steps li[aria-current=step] {
+ border-color:var(--on-brand);
+ color:var(--on-brand);
+ font-weight:700;
+}
+#drawer .step-number {
+ display:grid;
+ place-items:center;
+ flex:none;
+ width:24px;
+ height:24px;
+ border-radius:50%;
+ border:1px solid var(--divider);
+ font-variant-numeric:tabular-nums;
+}
+#drawer .step-number .ico { width:14px; }
+#drawer .purchase-steps .step-done .step-number { background:var(--control-fill); }
+#drawer .purchase-steps [aria-current=step] .step-number {
+ color:var(--base);background:var(--on-brand);border-color:var(--on-brand);
+}
+#drawer[data-page=payment] .payment-choice {
+ display:flex;
+ align-items:center;
+ gap:var(--space-2);
+ padding-block:var(--space-2);
+}
+#drawer[data-page=payment] .payment-delivery h3 { font-size:var(--body); }
+#drawer[data-page=payment] .payment-delivery p { color:var(--secondary);font-size:var(--label); }
+#drawer[data-page=payment] .payment-delivery { padding-block:var(--space-2); }
+@media (max-width:400px) {
+ #drawer .purchase-steps li { gap:var(--space-1);font-size:.8rem; }
+ #drawer .step-number { width:20px;height:20px; }
+}
+
+/* Short landscape still scrolls the content, not the main action. */
+@media (min-height:300px) and (max-height:520px) and (orientation:landscape) {
+ #drawer[open]:is([data-page=cart],[data-page=checkout],[data-page=payment]) { overflow:hidden; }
+ #drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .dialog-content {
+  flex:1 1 0;
+  overflow-y:auto;
+ }
+}

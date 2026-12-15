@@ -1,34 +1,29 @@
 <script setup lang="ts">
 import AppIcon from './AppIcon.vue'
-import ProductPack from './ProductPack.vue'
-const props=defineProps<{groupArt?:number[];storeArt?:number[]}>()
+import { packStyle } from '../domain/artwork'
+import { catalogState } from '../domain/catalog'
+
+const apiOrigin=(import.meta.env.VITE_V43_API_BASE_URL || '/api').replace(/\/$/,'').replace(/\/api$/i,'')
+const bottle=packStyle(16)
+const bottleStyle={
+ ...bottle.style,
+ // This is decorative artwork from the original HTML, not a catalog SKU.
+ // The live banner fetches the same atlas from the API; offline demo uses the bundled copy.
+ ...(catalogState==='demo'?{}:{backgroundImage:`url("${apiOrigin}/uploads/content/v43-reference-bottles.webp")`}),
+}
 const links = [
- {action:'group',icon:'people',short:'Đặt nhóm',title:'Đặt hàng nhóm',copy:'Cùng chọn món, gộp đơn và chia tiền.',items:[0,8,2]},
- {action:'stores',icon:'store',short:'Gian hàng liên kết',title:'Gian hàng',copy:'Khám phá các cửa hàng liên kết.',items:[4,12]},
- {action:'ads',icon:'board',short:'Rao vặt',title:'Rao vặt',copy:'Mua, bán và tặng đồ cho đồng nghiệp.',items:[]},
+ {action:'group',style:'white',title:'Đặt hàng nhóm',copy:'Cùng đồng nghiệp chọn món, gộp một đơn và chia tiền theo từng người.'},
+ {action:'ads',style:'black',title:'Rao vặt',copy:'Mua, bán hoặc tặng đồ cho đồng nghiệp.'},
+ {action:'stores',style:'blue',title:'Gian hàng liên kết',copy:'Thêm lựa chọn cho giờ nghỉ từ các cửa hàng đối tác.'},
 ]
 </script>
+
 <template>
- <button v-for="link in links" :key="link.action" class="office-link" :data-act="link.action">
-  <span class="office-short"><AppIcon :name="link.icon"/>{{ link.short }}</span>
-  <span class="office-copy"><strong>{{ link.title }}</strong><span>{{ link.copy }}</span><AppIcon name="brush-arrow" class="brush-arrow"/></span>
-  <span class="office-art" aria-hidden="true">
-   <ProductPack v-for="id in (link.action==='group'?props.groupArt:link.action==='stores'?props.storeArt:undefined) ?? link.items" :key="id" :sku="id"/>
-   <svg v-if="link.action==='ads'" viewBox="0 0 200 200">
-    <defs>
-     <linearGradient id="horn" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".6" stop-color="#d5eaff"/><stop offset="1" stop-color="#7199df"/></linearGradient>
-     <linearGradient id="rim"><stop stop-color="#962430"/><stop offset="1" stop-color="#ff5058"/></linearGradient>
-    </defs>
-    <g transform="rotate(-18 100 100)">
-     <path fill="#153d82" d="M45 102h29l8 67q-2 8-21 4z"/>
-     <rect x="13" y="77" width="61" height="42" rx="15" fill="url(#rim)"/>
-     <path fill="url(#horn)" d="M54 77Q88 78 132 36v124q-44-41-78-41z"/>
-     <ellipse cx="132" cy="98" rx="32" ry="64" fill="url(#rim)"/>
-     <ellipse cx="135" cy="98" rx="24" ry="54" fill="#921d3e"/>
-     <path fill="url(#horn)" d="M111 78Q144 81 144 98T111 118z"/>
-     <path d="M174 72l13-9m-10 35h17m-20 26 13 9" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/>
-    </g>
-   </svg>
-  </span>
+ <button v-for="link in links" :key="link.action" type="button" class="promo office-link" :class="link.style" :data-act="link.action"
+  :aria-label="link.title" :aria-haspopup="link.action==='group' ? undefined : 'dialog'">
+  <span class="tile-copy"><strong>{{ link.title }}</strong><span>{{ link.copy }}</span></span>
+  <i v-if="link.action==='group'" class="pack" :class="bottle.atlas" :style="bottleStyle" aria-hidden="true"></i>
+  <i v-if="link.action==='stores'" class="ice" aria-hidden="true"></i>
  </button>
+ <button type="button" class="play" data-act="demo" title="Xem chuyển động" aria-label="Xem chuyển động"><AppIcon name="play" /></button>
 </template>

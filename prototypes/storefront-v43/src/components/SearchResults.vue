@@ -23,7 +23,7 @@ const sections = computed(() => [
         <ItemPhoto :item="id" />
         <span class="line-text">
           <b>{{ product.name }}</b>
-          <small>{{ product.parts ? product.parts.length + ' món' : product.unit }} · {{ money(product.price) }}<template v-if="product.originalPrice && reduction(product)"> <del>{{ money(product.originalPrice) }}</del></template></small>
+          <small>{{ product.parts ? product.parts.length + ' món' : product.unit }} · <span class="result-price">{{ money(product.price) }}</span><template v-if="product.originalPrice && reduction(product)"> <del>{{ money(product.originalPrice) }}</del></template></small>
         </span>
       </button>
       <IconButton class="btnadd" action="quick-add" icon="add-cart" :data-id="id" :label="'Thêm ' + product.name + ' vào giỏ'">

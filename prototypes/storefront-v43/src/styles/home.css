@@ -1,4 +1,4 @@
-/* The storefront leads straight into the tour. Keep the original catalog stage independent. */
+/* Original DOP-Mart.html: hero, sticky showroom, then the full-bleed office strip. */
 :root{--gutter:clamp(20px,6.15vw,100px);--mist:#dceaff}
 #viewport[data-view=home] .home-fold{display:block;order:1;flex:none;height:clamp(500px,79svh,1050px)}
 #viewport[data-view=home] .home-fold .hero{height:100%;background:var(--mart);position:relative}

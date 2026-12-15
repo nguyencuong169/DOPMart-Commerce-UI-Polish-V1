@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { Label } from 'reka-ui'
 import ChoiceGroup from './common/ChoiceGroup.vue'
 import AppIcon from './AppIcon.vue'
+import IconButton from './common/IconButton.vue'
 import SearchResults from './SearchResults.vue'
 import { categories, categoryOptions, catalog, findCatalog, browseProductIds, catalogState, liveCategories } from '../domain/catalog'
 
@@ -14,6 +15,12 @@ const filters = computed(() => [...(catalogState==='demo'||props.store!==null?ca
 const matches = computed(() => findCatalog(props.search.query, props.search.category, props.store))
 const count = computed(() => [matches.value.products.length && matches.value.products.length+' món',
   matches.value.sets.length && matches.value.sets.length+' combo'].filter(Boolean).join(' · ') || '0 kết quả')
+function clearQuery() {
+ props.search.query = ''
+ emit('change')
+ queryInput.value?.focus()
+}
+const queryInput = useTemplateRef<HTMLInputElement>('query-input')
 function category(value: number) {
  props.search.category = value
  emit('change')
@@ -21,12 +28,16 @@ function category(value: number) {
 </script>
 
 <template>
-  <Label class="search-box" for="query"><AppIcon name="search" />
-    <input id="query" v-model="search.query" type="search" maxlength="80" autocomplete="off" aria-label="Tìm món"
-      :placeholder="store === null ? 'Tên món hoặc combo' : 'Tìm trong gian hàng'" @input="$emit('change')" />
-  </Label>
-  <ChoiceGroup v-if="types.size > 1" class="tabs search-filters" label="Lọc món" :value="search.category"
-    show-labels :options="filters" controls="results" @change="category" />
+  <div class="search-tools">
+    <div class="search-box">
+      <Label class="search-glyph" for="query"><AppIcon name="search" /><span class="sr">Tìm món</span></Label>
+      <input id="query" ref="query-input" v-model="search.query" type="search" maxlength="80" autocomplete="off"
+        :placeholder="store === null ? 'Tên món hoặc combo' : 'Tìm trong gian hàng'" @input="$emit('change')" />
+      <IconButton v-if="search.query" class="search-clear" icon="close" label="Xóa từ khóa" @click="clearQuery" />
+    </div>
+    <ChoiceGroup v-if="types.size > 1" class="tabs search-filters" label="Lọc món" :value="search.category"
+      show-labels :options="filters" controls="results" @change="category" />
+  </div>
   <div v-if="!search.query && recent.length && store===null" class="recent-queries">
     <AppIcon name="clock"/><button v-for="q in recent" :key="q" type="button" @click="search.query=q; $emit('change')">{{q}}</button>
     <button aria-label="Xóa tìm kiếm gần đây" type="button" @click="$emit('clearRecent')"><AppIcon name="close"/></button>

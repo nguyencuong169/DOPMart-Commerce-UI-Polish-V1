@@ -1,6 +1,9 @@
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { newPath } from '../domain/shelf'
+import newSignature from '../assets/titles/v43-new-signature.svg'
+import dealsSignature from '../assets/titles/v43-deals-signature.svg'
+import comboSignature from '../assets/titles/v43-combo-signature.svg'
 import { shopSections } from '../domain/catalog'
 interface TourContext { viewport:HTMLElement; svg:(icon:string)=>string; isDrawerOpen:()=>boolean; shopIcons:string[] }
 interface TourRange { first:number; end:number; moves:number; unit:number; visible:number; slot:number; columns:number[] }
@@ -12,6 +15,7 @@ const reduce=matchMedia('(prefers-reduced-motion:reduce)')
 // Mobile advances in complete vertical pages. Desktop retains horizontal shelves.
 const tourSections=[1,2,4]
 const tourTitles=['Sản phẩm mới','Khuyến mãi','Combo']
+const tourSignatures=[newSignature,dealsSignature,comboSignature]
 
 // Keep existing review links, while using the combined look for normal visits.
 const tourSample=new URLSearchParams(location.search).get('thu')??''
@@ -36,7 +40,7 @@ function homeTour(){
     ${tourSections.map((id,index)=>{
      const [name,slug]=shopSections[id]
      return `<a class="tour-all" data-act="shop-section" href="#${id===1?newPath:slug}" data-id="${id}" aria-label="Xem tất cả ${name.toLocaleLowerCase('vi')}" ${index===0?'':'hidden'}>
-     <span>Xem tất cả</span><span class="tour-arrow" aria-hidden="true"></span>
+     <span class="tour-arrow" aria-hidden="true"></span>
     </a>`
     }).join('')}
    </div>
@@ -51,7 +55,16 @@ function mountTour(root:HTMLElement,restoreY=0){
  const links=$$('.tour-all',scene),events=new AbortController(),signal=events.signal
  const title=$('.tour-title',scene),stops=$$('.tour-stop',root)
  let onePage=false,sideways=false
- function heading(){ title.textContent=tourTitles[current] }
+ function heading(){
+  const label=document.createElement('span')
+  label.className='sr'
+  label.textContent=tourTitles[current]
+  const shape=new Image()
+  shape.alt=''
+  shape.className='tour-signature'
+  shape.src=tourSignatures[current]
+  title.replaceChildren(label,shape)
+ }
  const bound=(x:number,min:number,max:number)=>Math.max(min,Math.min(max,x))
  const state={offset:0}
  let current=-1,visible:number,slot:number,run:number,ranges:TourRange[],total:number,trigger:ScrollTrigger,instant=false,drag:Drag|null=null,entered=false,destination=-1

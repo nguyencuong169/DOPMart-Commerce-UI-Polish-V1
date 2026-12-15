@@ -1,15 +1,30 @@
-export type Layer = 'dialog' | 'cart' | 'checkout' | 'orders' | 'order' | 'ads' | 'stores'
+export type Layer = 'dialog' | 'cart' | 'checkout' | 'payment' | 'orders' | 'order' | 'ads' | 'stores'
 type Entry = { layer: Layer; parent?: Layer; depth: number; url: string; base: string }
 export function createPanelHistory(){
  let active: Entry | null = null
  let resolveClose: (()=>void) | undefined
  let pending: Promise<void> | undefined
+ // Resume only a purchase chain this tab actually created, not a bare hash link.
+ function restorePurchase(){
+  const entry=history.state?.dopPanel as Entry | undefined
+  if(!entry || entry.url!==location.href || !Number.isSafeInteger(entry.depth) || entry.depth<1)return
+  if(entry.layer==='checkout' ? entry.parent!=='cart'||entry.depth<2 :
+     entry.layer==='payment' ? entry.parent!=='checkout'||entry.depth<3 : entry.layer!=='cart')return
+  if(typeof entry.base!=='string')return
+  const base=new URL(entry.base,location.href)
+  const current=new URL(location.href)
+  if(base.origin!==current.origin||base.pathname!==current.pathname||base.search!==current.search||
+     /^#(?:gio-hang|nhan-hang|thanh-toan)(?:[/?]|$)/.test(base.hash))return
+  active=entry
+  return {layer:entry.layer,base}
+ }
  function enter(layer:Layer, hash?:string){
   if (pending) return
   const base=active?.base ?? location.href
   const url=hash ? new URL('#'+hash,base).href : base
   if(active?.layer===layer && active.url === url)return
   const push=!active || (active.layer==='cart' && layer==='checkout') ||
+   (active.layer==='checkout' && layer==='payment') ||
    (active.layer==='orders'&&layer==='order') || (active.layer==='stores'&&layer==='dialog')
   const depth=(active?.depth||0)+Number(push)
   const parent=push?active?.layer:active?.parent
@@ -45,5 +60,5 @@ export function createPanelHistory(){
   }
   return false
  }
- return {enter,close,pop,get closing(){return pending},get current(){return active?.layer},get parent(){return active?.parent}}
+ return {enter,close,pop,restorePurchase,get closing(){return pending},get current(){return active?.layer},get parent(){return active?.parent}}
 }
