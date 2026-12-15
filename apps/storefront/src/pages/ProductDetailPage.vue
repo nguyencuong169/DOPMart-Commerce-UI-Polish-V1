@@ -53,6 +53,25 @@ import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import type { Product } from "../types";
 import { adjacentComboIds } from "../utils/comboNavigation";
 
+function handleRadioKeys(event: KeyboardEvent, index: number, ids: string[], select: (id: string) => void) {
+  if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  if (!ids.length) return;
+  const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+  const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? ids.length - 1 : (index + delta + ids.length) % ids.length;
+  select(ids[nextIndex]);
+  const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+  requestAnimationFrame(() => group?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIndex]?.focus());
+}
+function onVariantKeydown(event: KeyboardEvent, index: number) {
+  const ids = p.value?.variants?.map(v => v.id) ?? [];
+  handleRadioKeys(event, index, ids, id => { if (p.value?.id !== id) switchVariant(id); });
+}
+function onUnitKeydown(event: KeyboardEvent, index: number) {
+  const ids = p.value?.units?.map(u => u.id) ?? [];
+  handleRadioKeys(event, index, ids, id => { selectedUnitId.value = id; });
+}
+
 const route = useRoute();
 const currentProduct = ref<Product | null>(null);
 const p = computed(() => currentProduct.value);
@@ -493,14 +512,16 @@ void refreshComboContents();
               </div>
               <div class="pdp25-variant-chips" role="radiogroup" aria-label="Hương vị">
                 <button
-                  v-for="v in p.variants"
+                  v-for="(v, variantIndex) in p.variants"
                   :key="v.id"
                   type="button"
                   role="radio"
                   :aria-checked="v.id === p.id"
+                  :tabindex="v.id === p.id ? 0 : -1"
                   class="pdp25-variant-chip"
                   :class="{ active: v.id === p.id }"
                   @click="v.id !== p.id && switchVariant(v.id)"
+                  @keydown="onVariantKeydown($event, variantIndex)"
                 >
                   <span class="pdp25-variant-chip-label">{{ v.variantLabel || v.name }}</span>
                   <span v-if="v.stock === 0" class="pdp25-variant-chip-badge">Hết</span>
@@ -519,14 +540,16 @@ void refreshComboContents();
               </div>
               <div class="pdp25-units-grid" role="radiogroup" aria-label="Quy cách đóng gói">
                 <button
-                  v-for="u in p.units"
+                  v-for="(u, unitIndex) in p.units"
                   :key="u.id"
                   type="button"
                   role="radio"
                   :aria-checked="selectedUnit?.id === u.id"
+                  :tabindex="selectedUnit?.id === u.id ? 0 : -1"
                   class="pdp25-unit-card"
                   :class="{ active: selectedUnit?.id === u.id }"
                   @click="selectedUnitId = u.id"
+                  @keydown="onUnitKeydown($event, unitIndex)"
                 >
                   <div class="pdp25-unit-card-header">
                     <span class="pdp25-unit-card-name">{{ u.name }}</span>
