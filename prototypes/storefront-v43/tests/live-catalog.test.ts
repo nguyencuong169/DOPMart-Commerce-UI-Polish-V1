@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { activateLiveCatalog, browseCombos, browseProductIds, catalog, homeHeroItem, itemCount, itemFor, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
+import { activateLiveCatalog, browseCombos, browseProductIds, catalog, homeSnackHeroItem, itemCount, itemFor, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
 import { comboPricing } from '../src/domain/comboPricing.ts'
 import { fetchLiveCatalog, parseLiveCatalog } from '../src/services/liveCatalog.ts'
 import { localStorefront } from '../src/services/storefront.ts'
@@ -31,7 +31,7 @@ test('catalog uses API photos, price, availability, default units and real combo
  assert.deepEqual(localStorefront.products(1,0,{}),[tea])
  assert.deepEqual(localStorefront.products(2,0,{}),[tea])
  assert.deepEqual(localStorefront.products(4,0,{}),[bundle.key])
- assert.equal(homeHeroItem(0),tea)
+ assert.equal(homeSnackHeroItem(),snack)
  assert.equal(itemFor(tea).name,'Trà ổi')
  assert.equal(liveCategories[0].label,'Nước giải khát')
  assert.deepEqual(localStorefront.products(0,liveCategories[0].value,{}),[tea])
@@ -54,10 +54,34 @@ test('API error and empty shelves stay empty rather than substituting demo produ
  })
  assert.deepEqual(requests,['/api/products','/api/categories'])
  activateLiveCatalog(data)
- assert.equal(homeHeroItem(0),undefined)
+ assert.equal(homeSnackHeroItem(),undefined)
  assert.deepEqual(localStorefront.products(1,0,{}),[])
  await assert.rejects(fetchLiveCatalog('/api',async()=>new Response(null,{status:503})),/503/)
  activateLiveCatalog(null)
  assert.deepEqual(localStorefront.products(4,0,{}),[])
  assert.equal(parseLiveCatalog([{...rows[0],imagePath:'//wrong.test/tracker.png'}],categories).products[0].image,undefined)
+})
+
+test('TH true MILK artwork follows exact SKUs without changing catalog data',()=>{
+ const names=[
+  ['sku-00058','Không đường 180 ml','khong-duong-180'],
+  ['sku-00355','Ít đường 180 ml','it-duong-180'],
+  ['sku-00362','Ít đường 110 ml','it-duong-110'],
+ ]
+ const source=names.map(([id,name])=>({
+  ...rows[0],id,name,price:11500,units:[{isDefault:true,multiplier:4,price:43700,name:'Lốc 4 hộp'}],
+ }))
+ source.push({...source[0],id:'another-brand-same-label',name:source[0].name})
+ activateLiveCatalog(parseLiveCatalog(source,categories))
+ const products=browseProductIds().map(id=>catalog[id])
+ for (const [id,name,filename] of names){
+  const product=products.find(item=>item.sourceId===id)
+  assert.ok(product)
+  assert.equal(product.name,name)
+  assert.equal(product.unit,'Lốc 4 hộp')
+  assert.equal(product.price,43700)
+  assert.equal(product.available,2)
+  assert.ok(product.image?.endsWith('th-true-milk-'+filename+'.png'))
+ }
+ assert.equal(products[3].image,'/uploads/products/guava.webp')
 })

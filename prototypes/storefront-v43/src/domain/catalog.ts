@@ -1,4 +1,5 @@
 import type { LiveCatalog, LiveCatalogState } from '../services/liveCatalog.ts'
+import { catalogArtwork } from './catalogArtwork.ts'
 
 export type ItemId = number | string
 
@@ -197,7 +198,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   liveItemKeys.set(row.id,id)
   catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:row.desc,cat:types.get(row.category)??0,
    shop:-1,theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
-   sourceId:row.id,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:row.image,available:row.available}
+   sourceId:row.id,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:catalogArtwork(row.id)??row.image,available:row.available}
   liveIds.push(id)
   if(row.isNew)liveNew.push(id)
   if(row.oldPrice)livePromo.push(id)
@@ -219,11 +220,11 @@ export function activateLiveCatalog(data:LiveCatalog|null){
 }
 export const isDemoSize=(id:ItemId)=>typeof id==='number'&&id>=8&&id<16
 export const productCategoryName=(id:number)=>liveCategoryByValue.get(id)??categories[id]??'Sản phẩm'
-export const homeHeroItem=(index:number)=>{
- if(catalogState==='demo')return index?0:8
+export const homeSnackHeroItem=()=>{
+ if(catalogState==='demo')return 0
  const drink=liveCategories.find(c=>c.id==='drinks')?.value
  const candidates=[...new Set([...liveFeatured,...liveIds])].filter(id=>
-  (catalog[id].available??0)>0&&(index?catalog[id].cat!==drink:catalog[id].cat===drink))
+  (catalog[id].available??0)>0&&catalog[id].cat!==drink)
  return candidates.find(id=>catalog[id].image)??candidates[0]
 }
 export const browseProductIds=(store:number|null=null)=>catalogState==='demo'||store!==null?ids:liveIds

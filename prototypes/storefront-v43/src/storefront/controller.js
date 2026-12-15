@@ -33,8 +33,9 @@ import { TabsContent } from 'reka-ui'
 import { action as uiAction, iconAction, glyph, submitAction, smallAction, stack, emptyState, message as uiMessage, line as uiLine, pair, validated } from './drawerViews'
 import { adTypes, adFields, reportReasons, memberField, teamNameField, voucherField } from '../forms/validation'
 import { catalog, stores, samples, themes, volumes, labels, variantId, ids,
- combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, homeHeroItem, browseCombos, liveNew, itemCount, liveStockProblem, stockUnits } from '../domain/catalog'
+ combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, homeSnackHeroItem, browseCombos, liveNew, itemCount, liveStockProblem, stockUnits } from '../domain/catalog'
 import { packStyle } from '../domain/artwork'
+import { pepsiHeroArtwork } from '../domain/catalogArtwork'
 import { money, reduction } from '../domain/format'
 import { allocations, total } from '../domain/cart'
 
@@ -173,9 +174,11 @@ function pagination(i,what){
  return `<div class="pages">${['Nước ngọt','Đồ ăn vặt'].map((label,n)=>`<button data-act="${what}" data-id="${n}" title="${label}" aria-label="${label}" aria-pressed="${i===n}">${svg('vertical')}</button>`).join('')}</div>`
 }
 function home(i){
- const hero=homeHeroItem(i)
+ const hero=i?homeSnackHeroItem():undefined
  const product=hero===undefined?undefined:catalog[hero]
- const cover=product?`<button class="showcase" data-act="detail" data-id="${hero}" aria-label="Xem ${html(product.name)}">${art(hero)}</button>`:''
+ const cover=!i
+  ?`<button type="button" class="showcase showcase-pepsi" data-act="browse" aria-label="Pepsi 330 ml · Xem danh mục sản phẩm"><img class="pack api-pack" src="${html(pepsiHeroArtwork)}" alt="" draggable="false"></button>`
+  :product?`<button type="button" class="showcase" data-act="detail" data-id="${hero}" aria-label="Xem ${html(product.name)}">${art(hero)}</button>`:''
  return `<div class="home-fold"><div class="hero ${i?'salty':''}">
    ${cover}
    <div class="copy">
