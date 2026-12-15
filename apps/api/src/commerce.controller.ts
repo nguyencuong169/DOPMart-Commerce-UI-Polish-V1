@@ -696,6 +696,22 @@ export class CommerceController {
     });
     if(expired.count)invalidateGroup(id);
   }
+  @Get("group-orders") async groupOrderHistory(@Headers("authorization") h?: string) {
+    const ownerId = await this.customer(h);
+    const rows = await this.db.groupOrder.findMany({
+      where: { ownerId, status: "ORDERED", orderId: { not: null } },
+      select: {
+        id: true,
+        inviteCode: true,
+        name: true,
+        status: true,
+        expiresAt: true,
+        order: { select: { status: true, total: true } },
+      },
+      orderBy: [{ closedAt: "desc" }, { id: "desc" }],
+    });
+    return rows.map(row => ({ ...row, isOwner: true }));
+  }
   @Post("group-orders") async createGroupOrder(
     @Headers("authorization") h: string,
     @Body() b: any,

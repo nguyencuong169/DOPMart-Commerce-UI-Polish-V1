@@ -25,7 +25,7 @@ describe('purchase continuity',()=>{
   it('resumes deals and only permits explicit internal post-login destinations',()=>{
     const deals={name:'deals',fullPath:'/deals'};
     expect(browseReturnPath(captureBrowseOrigin(null,deals,pdp,200))).toBe('/deals');
-    for(const path of ['/',catalog.fullPath,pdp.fullPath,'/account?tab=wishlist','/checkout','/deals','/orders','/cart'])expect(isSafeJourneyRedirect(path)).toBe(true);
-    for(const path of ['//evil.test','https://evil.test','/\\evil.test','/login','/admin','/products/other','/unknown',null,['/checkout']])expect(isSafeJourneyRedirect(path)).toBe(false);
+    for(const path of ['/',catalog.fullPath,pdp.fullPath,'/account?tab=wishlist','/checkout','/deals','/orders','/cart','/group-orders','/group-order/Ab_cd-01'])expect(isSafeJourneyRedirect(path)).toBe(true);
+    for(const path of ['//evil.test','https://evil.test','/\\evil.test','/login','/admin','/products/other','/group-order/','/group-order/%2F%2Fevil.test','/group-order/abc/extra','/unknown',null,['/checkout']])expect(isSafeJourneyRedirect(path)).toBe(false);
   });
 });
