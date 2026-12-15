@@ -35,6 +35,8 @@ const frames:Readonly<Record<string,PhotoFrame>>=Object.freeze({
 // Seeded base-unit photos may have a backdrop; clip their original silhouette
 // without changing the file or using the multipack replacement for a single.
 const singles:Readonly<Record<string,PhotoFrame>>=Object.freeze({
+ "sku-00058": {match:"/uploads/products/sku-00058/box.webp",box:[.3275,.075,.67625,.88875],ratio:1},
+ "sku-00355": {match:"/uploads/products/sku-00355/box.webp",box:[.3225,.065,.68125,.90375],ratio:1},
  "sku-04990": {match:"/uploads/products/sku-04990/can.jpg",box:[.337,.089,.662,.939],ratio:1,
   outline:"polygon(34.5% 12.7%,36.2% 10.1%,40% 9.1%,45% 8.9%,54% 8.9%,60% 9.4%,64% 11%,65.5% 13.1%,65.5% 15.1%,66.2% 18%,65.2% 85%,64.2% 90%,61.1% 92.3%,56.7% 93.5%,47% 93.9%,40.5% 93.2%,36.7% 91.4%,34.7% 88.2%,33.7% 18.4%,34.7% 15.1%)"},
  "sku-05823": {match:"/uploads/products/sku-05823/cup.jpg",box:[.12,.179,.884,.84],ratio:1,

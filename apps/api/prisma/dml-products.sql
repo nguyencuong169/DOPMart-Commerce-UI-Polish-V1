@@ -178,12 +178,12 @@ INSERT INTO "ProductUnit" (
   ('unit-00362-carton', 'sku-00362', 'Thùng 48 hộp', 48, 319000,  NULL, 'uploads/products/sku-00362/carton.jpg',    false, 2),
 
   -- sku-00058: TH true Milk không đường 180ml
-  ('unit-00058-box',    'sku-00058', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00058/box.jpg',       false, 0),
+  ('unit-00058-box',    'sku-00058', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00058/box.webp',       false, 0),
   ('unit-00058-pack',   'sku-00058', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00058/pack.webp',     true,  1),
   ('unit-00058-carton', 'sku-00058', 'Thùng 48 hộp', 48, 505000,  NULL, 'uploads/products/sku-00058/carton.jpg',    false, 2),
 
   -- sku-00355: TH true Milk ít đường 180ml
-  ('unit-00355-box',    'sku-00355', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00355/box.jpg',       false, 0),
+  ('unit-00355-box',    'sku-00355', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00355/box.webp',       false, 0),
   ('unit-00355-pack',   'sku-00355', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00355/pack.jpg',      true,  1),
   ('unit-00355-carton', 'sku-00355', 'Thùng 48 hộp', 48, 505000,  NULL, 'uploads/products/sku-00355/carton.jpg',    false, 2),
 
