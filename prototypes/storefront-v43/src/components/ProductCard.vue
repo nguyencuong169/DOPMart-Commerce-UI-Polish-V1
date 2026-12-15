@@ -28,7 +28,7 @@ function addSelection() {
 
 <template>
   <article class="shop-card" :class="{ item: shelf, 'wide-pack': typeof item === 'number' && (item < 8 || product.parts === undefined && 'cat' in product && product.sourceId && product.theme === 5) }">
-    <button class="shop-card-link" :class="{ 'has-stock-ribbon': soldOut }" :data-act="product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="description">
+    <button class="shop-card-link" :data-act="product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="description">
       <span class="shop-art">
         <span v-if="product.parts" class="ensemble" :class="'parts-' + product.parts.length" aria-hidden="true">
           <i class="shade"></i><ProductPack v-for="part in product.parts" :key="part" :sku="part" :studio="shelf" />
@@ -38,18 +38,12 @@ function addSelection() {
           <span class="main-pack"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
         </span>
       </span>
-      <span v-if="soldOut" class="stock-ribbon" aria-hidden="true" lang="en">
-        <svg class="stock-ribbon-drawing" viewBox="0 0 100 34" preserveAspectRatio="none">
-          <path class="stock-ribbon-band" d="M3 8 C26 4 69 3 97 6 L92 15 L97 25 C69 21 29 23 3 30 L8 19 Z" />
-          <path class="stock-ribbon-fold" d="M3 8 L12 11 M3 30 L12 24 M97 6 L89 10 M97 25 L89 20" />
-        </svg>
-        <span class="stock-ribbon-caption">Sold out</span>
-      </span>
       <strong>{{ product.name }}</strong>
     </button>
     <div class="price-line">
-      <span v-if="product.parts" class="pack-count">{{ itemCount(product) }} món</span>
-      <PriceDisplay :amount="product.price" compact />
+      <span v-if="product.parts && !soldOut" class="pack-count">{{ itemCount(product) }} món</span>
+      <span v-if="soldOut" class="stock-tag" aria-hidden="true" lang="en">Sold out</span>
+      <PriceDisplay v-else :amount="product.price" compact />
       <span v-if="percent" class="saving">−{{ percent }}%</span>
       <span v-else-if="isNew" class="saving new-badge">Mới</span>
       <button type="button" class="icon-btn touch-cart" :aria-label="addLabel" :title="addLabel" data-act="quick-add" :data-id="item">
@@ -67,22 +61,14 @@ function addSelection() {
 
 
 <style scoped>
-.has-stock-ribbon{position:relative}
-.stock-ribbon{
- position:absolute;z-index:1;top:11%;left:54%;transform:translateX(-50%) rotate(-9deg);
- display:grid;place-items:center;white-space:nowrap;padding:.2em .96em .32em;
- color:var(--on-brand);pointer-events:none;
- font:700 clamp(1.06rem,2.1vw,1.44rem)/1.12 "Dancing Script",cursive;
+/* A status in the price row keeps the package unobstructed and avoids a second label. */
+.stock-tag{
+ display:inline-flex;align-items:center;justify-content:center;gap:.38em;
+ min-height:1.8em;padding:.1em .52em;white-space:nowrap;border-radius:999px;
+ border:1px solid var(--divider);background:var(--control-fill);color:var(--on-brand);
+ font-size:clamp(.72rem,1vw,.86rem);font-weight:600;line-height:1.15;
 }
-.stock-ribbon-drawing{
- position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block;color:var(--secondary)
+.stock-tag::before{
+ content:"";width:.43em;height:.43em;flex:none;border:1px solid currentColor;border-radius:50%;opacity:.8
 }
-.stock-ribbon-band{
- fill:color-mix(in srgb,var(--base) 82%,transparent);
- stroke:currentColor;stroke-width:.9;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke
-}
-.stock-ribbon-fold{
- fill:none;stroke:currentColor;stroke-width:.7;stroke-linecap:round;opacity:.55;vector-effect:non-scaling-stroke
-}
-.stock-ribbon-caption{position:relative}
 </style>

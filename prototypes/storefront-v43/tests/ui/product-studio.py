@@ -52,20 +52,23 @@ with sync_playwright() as pw:
         cards=page.locator(".shelf-grid .shop-card").filter(has_text="TH true MILK")
         expect(cards).to_have_count(3)
         for card in cards.all():
-            expect(card.locator(".stock-ribbon")).to_have_text("Sold out")
+            expect(card.locator(".stock-tag")).to_have_text("Sold out")
             expect(card.locator(".shop-card-link")).to_have_attribute("aria-label",__import__("re").compile("hết hàng"))
-            expect(card.locator(".price-line")).to_contain_text("Hết suất")
+            expect(card.locator(".price-line .stock-tag")).to_have_text("Sold out")
+            expect(card.locator(".shop-art .stock-tag")).to_have_count(0)
+            expect(card.locator(".price-line .shop-price")).to_have_count(0)
+            assert card.evaluate("el => el.querySelector('.stock-tag').getBoundingClientRect().top >= el.querySelector('.shop-card-link strong').getBoundingClientRect().bottom - 1")
             assert card.locator("[data-act=quick-add]").is_disabled()
             assert card.locator(".shop-art").evaluate("el => getComputedStyle(el).opacity")=="0.57"
-            assert card.locator(".stock-ribbon").evaluate("el => getComputedStyle(el).opacity")=="1"
+            assert card.locator(".stock-tag").evaluate("el => getComputedStyle(el).opacity")=="1"
         open_card=page.locator(".shelf-grid .shop-card").filter(has_text="Red Bull Extra")
-        expect(open_card.locator(".stock-ribbon")).to_have_count(0)
+        expect(open_card.locator(".stock-tag")).to_have_count(0)
         assert open_card.locator("[data-act=quick-add]").is_enabled()
         def stocks(product):
             default=next((u for u in product.get("units",[]) if u.get("isDefault")),None)
             inventory=product.get("inventory") or {}
             return inventory.get("availableQuantity",0)//(default["multiplier"] if default else 1)
-        expect(page.locator(".shelf-grid .stock-ribbon")).to_have_count(sum(stocks(p)==0 for p in physical))
+        expect(page.locator(".shelf-grid .stock-tag")).to_have_count(sum(stocks(p)==0 for p in physical))
         images=page.locator(".shelf-grid .main-pack .studio-photo")
         expect(images).to_have_count(29)
         assert images.evaluate_all("imgs => Promise.all(imgs.map(img=>img.decode())).then(()=>imgs.every(img=>img.naturalWidth>0))")
