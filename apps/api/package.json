@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "nest start --watch --host",
     "build": "nest build",
-    "start": "node dist/main.js",
+    "start": "node dist/src/main.js",
     "typecheck": "tsc --noEmit",
     "db:setup": "npm run db:generate && tsx prisma/db-setup.ts",
     "db:update:voucher-wallet": "prisma db execute --schema prisma/schema.prisma --file prisma/updates/20261215_saved_voucher_wallet.sql && npm run db:generate",
