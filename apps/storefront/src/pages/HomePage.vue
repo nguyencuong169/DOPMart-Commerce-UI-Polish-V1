@@ -24,7 +24,7 @@ import GroupOrderBanner from "../components/home/GroupOrderBanner.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { RouterLink } from "vue-router";
-import { Truck, ShoppingBasket, Clock3, HeartHandshake, UsersRound, RotateCcw, Package, ArrowRight } from "@lucide/vue";
+import { Truck, Clock3, UsersRound, RotateCcw, Package, ArrowRight } from "@lucide/vue";
 import * as customer from "../services/customer";
 import { activeGroup, groupMenuVisible } from "../stores/groupShopping";
 import { orderState, loadOrders } from "../stores/orders";
@@ -76,47 +76,22 @@ const comboItems = computed(() =>
   products.filter((p) => p.category === "combo"),
 );
 const shelves = computed(() => {
-  const highlighted =
-    personalized.value && recommended.value.length
-      ? recommended.value
-      : products.filter((p) => p.isFeatured && p.category !== "combo");
+  const ordinary = products.filter((p) => p.category !== "combo");
+  const featured = ordinary.filter((p) => p.isFeatured);
+  const fresh = ordinary.filter((p) => p.isNew);
+  const deals = ordinary.filter((p) => p.oldPrice != null && p.oldPrice > p.price);
+  // Featured is a merchandising flag, not a sales ranking.
   return [
-    {
-      id: "featured",
-      kicker: personalized.value ? "Gợi ý cá nhân" : undefined,
-      title: highlighted.length ? "Món ngon dành cho bạn" : "Khám phá sản phẩm",
-      description: personalized.value
-        ? "Đề xuất dựa trên món bạn đã xem, yêu thích và giỏ hàng."
-        : "Những lựa chọn cho giờ nghỉ văn phòng.",
-      mode: personalized.value
-        ? "all"
-        : highlighted.length
-          ? "featured"
-          : "all",
-      items: (highlighted.length
-        ? highlighted
-        : products.filter((p) => p.category !== "combo")
-      ).slice(0, HOME_SHELF_LIMIT),
-    },
-    {
-      id: "combo",
-      mode: "combo",
-      kicker: "TIẾT KIỆM THEO NHÓM",
-      title: "Combo văn phòng",
-      description: "Kết hợp món yêu thích, thêm vui mỗi ngày.",
-      items: comboItems.value.slice(0, HOME_SHELF_LIMIT),
-    },
-    {
-      id: "new",
-      mode: "new",
-      kicker: "VỪA LÊN KỆ",
-      title: "Sản phẩm mới",
-      description: "Khám phá những món vừa có tại DOP Mart.",
-      items: products
-        .filter((p) => p.isNew && p.category !== "combo")
-        .slice(0, HOME_SHELF_LIMIT),
-    },
-  ];
+    { id: "new", mode: "new", title: "DOP New", items: fresh },
+    { id: "sale", mode: "sale", title: "DOP Deals", items: deals },
+    { id: "combo", mode: "combo", title: "DOP Combo", items: comboItems.value },
+    { id: "featured", mode: featured.length ? "featured" : "all",
+      title: featured.length ? "DOP Nổi bật" : "Khám phá",
+      items: featured.length ? featured : ordinary },
+    ...(personalized.value && recommended.value.length
+      ? [{ id: "personal", mode: "all", title: "Dành cho bạn", items: recommended.value }]
+      : []),
+  ].map((shelf) => ({ ...shelf, items: shelf.items.slice(0, HOME_SHELF_LIMIT) }));
 });
 function loadHome() {
   void Promise.all([loadProducts(), loadCategories(), loadCombos()]);
@@ -212,11 +187,10 @@ onMounted(loadHome);
       >
         <div class="container">
           <SectionHeader
-            :kicker="shelf.kicker"
             :title="shelf.title"
-            :description="shelf.description"
+            compact
             :heading-id="shelf.id + '-heading'"
-            action-label="Xem tất cả →"
+            action-label="Xem tất cả"
             @action="actions.openCollection(shelf.title, shelf.mode)"
           />
           <div
@@ -228,8 +202,8 @@ onMounted(loadHome);
               :items="shelf.items"
               :loading="loading"
               :skeleton-count="HOME_SHELF_LIMIT"
-              :eager-count="shelf.id === 'featured' ? 4 : 0"
-              :shelf-context="shelf.id === 'featured' ? 'featured' : shelf.id === 'new' ? 'new' : shelf.id === 'combo' ? 'combo' : 'default'"
+              :eager-count="shelves.find((item) => item.items.length)?.id === shelf.id ? 4 : 0"
+              :shelf-context="shelf.id === 'featured' ? 'featured' : shelf.id === 'new' ? 'new' : shelf.id === 'combo' ? 'combo' : shelf.id === 'sale' ? 'deals' : 'default'"
               :empty-action-label="'Khám phá sản phẩm'"
               @empty-action="actions.openCollection(shelf.title, shelf.mode)"
               @wish="actions.toggleWish"
@@ -237,14 +211,14 @@ onMounted(loadHome);
           </div>
         </div>
       </section>
-      <GroupOrderBanner v-if="shelf.id === 'featured' && (hasCatalogItems || initialLoading)" data-reveal />
-      <PromoBanner v-if="shelf.id === 'new' && (hasCatalogItems || initialLoading)" :loading="initialLoading" data-reveal />
     </template>
-    <div class="container commerce28-home-recent" data-reveal>
+    <PromoBanner v-if="hasCatalogItems || initialLoading" :loading="initialLoading" data-reveal />
+    <GroupOrderBanner v-if="hasCatalogItems || initialLoading" data-reveal />
+    <div v-if="recent.length" class="container commerce28-home-recent" data-reveal>
       <DiscoveryShelf
         :items="recent"
-        title="Sản phẩm đã xem gần đây"
-        description="Tiếp tục khám phá các món bạn đã xem trong phiên này."
+        title="Đã xem gần đây"
+        description=""
         kind="recent"
         clearable
         @clear="clearViewed"
@@ -257,34 +231,10 @@ onMounted(loadHome);
         aria-labelledby="about-heading"
         data-reveal
       >
-        <div class="about-message">
-          <p class="about-eyebrow">Về DOP Mart</p>
-          <h2 id="about-heading">Góc pantry gọn gàng cho mỗi giờ nghỉ văn phòng.</h2>
-          <p>
-            Chọn nhanh snack, bánh kẹo, mì ly và đồ uống mát lạnh — đặt lẻ hay đặt chung cả team đều giao tận bàn.
-          </p>
-        </div>
-        <div class="about-benefits">
-          <div>
-            <span class="about-benefit-icon" aria-hidden="true"><ShoppingBasket :size="18" /></span>
-            <h3>Đa dạng món ngon</h3>
-            <p>Snack, bánh kẹo, mì ly và đồ uống.</p>
-          </div>
-          <div>
-            <span class="about-benefit-icon" aria-hidden="true"><Truck :size="18" /></span>
-            <h3>Giao tận văn phòng</h3>
-            <p>Miễn phí giao hàng nội bộ.</p>
-          </div>
-          <div>
-            <span class="about-benefit-icon" aria-hidden="true"><Clock3 :size="18" /></span>
-            <h3>Giờ phục vụ</h3>
-            <p>8:30 – 17:30 mỗi ngày làm việc.</p>
-          </div>
-          <div>
-            <span class="about-benefit-icon" aria-hidden="true"><HeartHandshake :size="18" /></span>
-            <h3>Đặt nhanh, thanh toán gọn</h3>
-            <p>Hỗ trợ đặt lẻ và mở phòng đơn nhóm.</p>
-          </div>
+        <h2 id="about-heading" class="home-about-title">DOP Mart</h2>
+        <div class="home-about-facts">
+          <span><Truck :size="18" aria-hidden="true" /> Giao nội bộ miễn phí</span>
+          <span><Clock3 :size="18" aria-hidden="true" /> 8:30 – 17:30 · Ngày làm việc</span>
         </div>
       </section>
     </div>
@@ -304,7 +254,11 @@ onMounted(loadHome);
 }
 :deep([data-reveal][data-reveal-state="visible"]) {
   opacity: 1;
-  transform: translate3d(0, 0, 0);
+  transform: none;
+}
+:deep([data-reveal]:focus-within) {
+  opacity: 1;
+  transform: none;
 }
 .office-quick-strip-wrap {
   margin-top: 16px;
@@ -401,6 +355,14 @@ onMounted(loadHome);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.home-about-title { font-size: 16px; margin: 0; }
+.home-about-facts { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.home-about-facts span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+@media (max-width: 767px) {
+  .office-quick-strip { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .office-quick-pill { padding: 7px 10px; gap: 8px; }
+  .office-quick-copy strong { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) {
   :deep([data-reveal]),
