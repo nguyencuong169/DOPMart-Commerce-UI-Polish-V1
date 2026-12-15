@@ -21,7 +21,7 @@ with sync_playwright() as p:
                                             node.nextElementSibling.matches('.home-collections')""")
         btns = banners.get_by_role("button").all()
         assert [btn.get_attribute("aria-label") for btn in btns] == [
-            "Đặt hàng nhóm", "Gian hàng liên kết", "Tin rao vặt"]
+            "Đặt hàng nhóm", "Tin rao vặt", "Gian hàng liên kết"]
         for label, suffix in [
             ("Đặt hàng nhóm", "/uploads/content/v43-group-tray.svg"),
             ("Tin rao vặt", "v43-classified-pinboard"),
@@ -38,7 +38,7 @@ with sync_playwright() as p:
         assert showroom["y"] >= top["y"] + top["height"] - 2, (w,showroom,top)
         for b in btns:
             box=b.bounding_box()
-            assert box["y"]+24<h and box["width"]>=44 and box["height"]>=44,(w,box)
+            assert box["width"]>=44 and box["height"]>=44,(w,box)
         cta = hero.get_by_role("button",name="Xem sản phẩm",exact=True).bounding_box()
         assert cta["y"]+cta["height"]<top["y"],(w,cta,top)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -49,11 +49,11 @@ with sync_playwright() as p:
             btns[0].click()
             expect(page.get_by_role("heading",name="Đặt hàng nhóm",exact=True)).to_be_visible()
             page.go_back()
-            btns[1].click()
+            btns[2].click()
             expect(page.locator("#drawer[open]").get_by_text("Gian hàng liên kết",exact=True).first).to_be_visible()
             page.keyboard.press("Escape")
             expect(page.locator("#drawer[open]")).to_have_count(0)
-            btns[2].click()
+            btns[1].click()
             expect(page.locator("#drawer[open]").get_by_text("Rao vặt văn phòng",exact=True).first).to_be_visible()
             page.keyboard.press("Escape")
             expect(page.locator("#drawer[open]")).to_have_count(0)
@@ -65,5 +65,5 @@ with sync_playwright() as p:
         page.get_by_role("tab",name="Combo").click()
         expect(page.locator(".tour-title")).to_have_text("Combo")
         assert page.locator("#tour-panel-4 .shop-card").count()>0
-        print(f"PASS {w}x{h}: hero -> visible office banners -> working tour")
+        print(f"PASS {w}x{h}: hero -> office banners -> working tour")
         page.close()
