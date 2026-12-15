@@ -2741,3 +2741,20 @@
     justify-self:stretch; justify-content:space-between;
   }
 }
+
+/* Homepage showroom: scoped rhythm, independent from catalog and PDP. */
+@media (max-width:767px) {
+  #storefront-view.commerce-home .commerce-product-card .product-title { white-space:normal; overflow-wrap:anywhere; text-overflow:clip; min-height:2.7em; }
+  #storefront-view.commerce-home .commerce-product-card .commerce-card-subinfo { min-height:1.4em; }
+  #storefront-view.commerce-home .commerce-product-card .commerce-units-tag { display:none; }
+  #storefront-view.commerce-home .commerce-product-card .price-unit { white-space:normal; overflow-wrap:anywhere; }
+  #storefront-view.commerce-home .commerce-product-card .product-media img.product-img { object-fit:contain; mix-blend-mode:normal; }
+  #storefront-view.commerce-home .product-card.commerce-product-card { grid-template-columns:minmax(0,1fr); grid-template-areas:"visual" "copy" "price" "action"; grid-template-rows:auto auto auto 44px; }
+  #storefront-view.commerce-home .commerce-product-card .cart-add-btn { justify-self:end; }
+  #storefront-view.commerce-home .commerce-product-card .card-qty-stepper { justify-self:stretch; justify-content:space-between; max-width:100%; }
+  #storefront-view.commerce-home .commerce-product-card .price-col { align-self:start; }
+}
+#storefront-view.commerce-home .commerce-product-card :is(button,a):focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
+@media (prefers-reduced-motion:reduce) {
+  #storefront-view.commerce-home .commerce-product-card, #storefront-view.commerce-home .commerce-product-card img { transition:none; animation:none; }
+}
