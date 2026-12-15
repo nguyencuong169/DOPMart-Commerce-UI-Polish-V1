@@ -33,9 +33,8 @@ import { TabsContent } from 'reka-ui'
 import { action as uiAction, iconAction, glyph, submitAction, smallAction, stack, emptyState, message as uiMessage, line as uiLine, pair, validated } from './drawerViews'
 import { adTypes, adFields, reportReasons, memberField, teamNameField, voucherField } from '../forms/validation'
 import { catalog, stores, samples, themes, volumes, labels, variantId, ids,
- combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, homeSnackHeroItem, browseCombos, liveNew, itemCount, liveStockProblem, stockUnits } from '../domain/catalog'
+ combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, browseCombos, liveNew, itemCount, liveStockProblem, stockUnits } from '../domain/catalog'
 import { packStyle } from '../domain/artwork'
-import { pepsiHeroArtwork } from '../domain/catalogArtwork'
 import { money, reduction } from '../domain/format'
 import { allocations, total } from '../domain/cart'
 
@@ -174,11 +173,11 @@ function pagination(i,what){
  return `<div class="pages">${['Nước ngọt','Đồ ăn vặt'].map((label,n)=>`<button data-act="${what}" data-id="${n}" title="${label}" aria-label="${label}" aria-pressed="${i===n}">${svg('vertical')}</button>`).join('')}</div>`
 }
 function home(i){
- const hero=i?homeSnackHeroItem():undefined
- const product=hero===undefined?undefined:catalog[hero]
- const cover=!i
-  ?`<button type="button" class="showcase showcase-pepsi" data-act="browse" aria-label="Pepsi 330 ml · Xem danh mục sản phẩm"><img class="pack api-pack" src="${html(pepsiHeroArtwork)}" alt="" draggable="false"></button>`
-  :product?`<button type="button" class="showcase" data-act="detail" data-id="${hero}" aria-label="Xem ${html(product.name)}">${art(hero)}</button>`:''
+ // Site v24's two original hero visuals. In live mode, never open a demo SKU.
+ const illustration=i?0:8
+ const coverAction=catalogState==='demo'?'detail':'browse'
+ const coverLabel=(i?'Snack khoai tây':'DOP Classic')+(coverAction==='browse'?' · Xem danh mục sản phẩm':'')
+ const cover=`<button type="button" class="showcase" data-act="${coverAction}" data-id="${illustration}" aria-label="${html(coverLabel)}">${art(illustration)}</button>`
  return `<div class="home-fold"><div class="hero ${i?'salty':''}">
    ${cover}
    <div class="copy">
@@ -414,11 +413,12 @@ let revision=0,playing=false,reelTimers=[],dragStart=null
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 function startHome(screen,initial){
  if(initial)rise($('#topbar'),'-16px',0,280,0)
- const elements=['.showcase','h1','.copy p','.hero-actions']
- elements.forEach((selector,i)=>animate($(selector,screen),[
-  {opacity:0,transform:'translate3d(0,24px,0)'},
-  {opacity:1,transform:'translate3d(0,0,0)'}
- ],initial?410:310,i*36))
+ const find=selector=>$('.home-fold .hero '+selector,screen)
+ if(initial)rise(find('.pages'),'28vh',225,375)
+ rise(find('.showcase'),'70vh',initial?88:0,initial?545:390,14)
+ rise(find('h1'),'52vh',initial?112:0,435,9)
+ rise(find('.copy p'),'40vh',initial?200:55,412)
+ rise(find('.hero-actions'),'35vh',initial?285:105,395)
 }
 function startShelf(screen,filtering=false){
  const grid=$('.shelf-grid',screen)
@@ -443,10 +443,19 @@ function leave(view,next){
   animate(screen,[{opacity:1},{opacity:.68}],140,0,'ease-out','forwards')
   return 140
  }
+ if(view==='home'&&next==='home'){
+  if(window.scrollY>innerHeight*.5)return 0
+  const drop=(selector,delay,y,duration)=>animate($(selector,screen),[
+   clearFrame,{opacity:1,offset:.36},{opacity:0,transform:`translateY(${y})`,filter:'blur(10px)'}
+  ],duration,delay,'cubic-bezier(.6,.01,.68,.42)','forwards')
+  drop('.home-fold .copy',0,'55vh',240)
+  drop('.home-fold .showcase',20,'73vh',245)
+  return 265
+ }
  if(view==='shelf'||view==='home'){
   if(view==='home'&&window.scrollY>innerHeight*.5)return 0
   const nodes=view==='shelf'?['.shelf-grid','.shelf-links','.pages']
-   :next==='home'?['.copy','.showcase']:['.copy','.showcase','.promos','.pages']
+   :['.copy','.showcase','.promos','.pages']
   nodes.forEach(selector=>animate($(selector,screen),[
    {opacity:1},{opacity:0}
   ],145,0,'ease-out','forwards'))

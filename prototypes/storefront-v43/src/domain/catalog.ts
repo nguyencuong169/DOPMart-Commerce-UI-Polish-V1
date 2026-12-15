@@ -220,13 +220,6 @@ export function activateLiveCatalog(data:LiveCatalog|null){
 }
 export const isDemoSize=(id:ItemId)=>typeof id==='number'&&id>=8&&id<16
 export const productCategoryName=(id:number)=>liveCategoryByValue.get(id)??categories[id]??'Sản phẩm'
-export const homeSnackHeroItem=()=>{
- if(catalogState==='demo')return 0
- const drink=liveCategories.find(c=>c.id==='drinks')?.value
- const candidates=[...new Set([...liveFeatured,...liveIds])].filter(id=>
-  (catalog[id].available??0)>0&&catalog[id].cat!==drink)
- return candidates.find(id=>catalog[id].image)??candidates[0]
-}
 export const browseProductIds=(store:number|null=null)=>catalogState==='demo'||store!==null?ids:liveIds
 export const browseCombos=()=>catalogState==='demo'?combos:liveCombos
 export const itemCount=(item:Product|Combo)=>item.parts?(item.quantities??item.parts.map(()=>1)).reduce((a,b)=>a+b,0):1

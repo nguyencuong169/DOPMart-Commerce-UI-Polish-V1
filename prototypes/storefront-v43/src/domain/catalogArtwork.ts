@@ -1,6 +1,3 @@
-// Campaign media is intentionally independent of product availability.
-export const pepsiHeroArtwork = new URL('../assets/catalog/pepsi-330.webp', import.meta.url).href
-
 // Official carton visuals. The SKU, rather than a name or array index,
 // distinguishes the two volumes and the plain/less-sugar recipes.
 const artworkBySku = new Map([
