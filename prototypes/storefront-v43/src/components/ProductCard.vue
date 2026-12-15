@@ -7,13 +7,14 @@ import AppIcon from './AppIcon.vue'
 import QuantityControl from './common/QuantityControl.vue'
 import PriceDisplay from './common/PriceDisplay.vue'
 import ProductPack from './ProductPack.vue'
-import { showroomName } from '../domain/showroomName'
+import { showroomName, showroomSize } from '../domain/showroomName'
 
 const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (id: ItemId, count: number) => void }>()
 const product = computed(() => itemFor(props.item))
 const quantity = ref(1)
 const parts = computed(() => product.value.parts ? comboDisplayParts(product.value) : undefined)
 const displayName = computed(() => showroomName(product.value))
+const size = computed(() => product.value.parts ? undefined : showroomSize(product.value))
 const singleArtwork = computed(() => !!product.value.sourceId&&!product.value.parts)
 const percent = computed(() => reduction(product.value))
 const isNew = computed(() => !props.tour && typeof props.item === 'number' && (newProducts.includes(props.item)||liveNew.includes(props.item)))
@@ -51,7 +52,8 @@ function addSelection() {
     <div class="price-line">
       <span v-if="product.parts" class="pack-count">{{ itemCount(product) }} món</span>
       <PriceDisplay :amount="product.price" :compact="!singleArtwork" />
-      <small v-if="unitTag && !tour" class="price-unit">/ {{ unitTag }}</small>
+      <small v-if="size" class="card-size">· {{ size }}</small>
+      <small v-else-if="unitTag && !tour" class="price-unit">/ {{ unitTag }}</small>
       <span v-if="percent" class="saving">−{{ percent }}%</span>
       <span v-else-if="isNew" class="saving new-badge">Mới</span>
       <button type="button" class="icon-btn touch-cart" :aria-label="addLabel" :title="addLabel" data-act="quick-add" :data-id="item">
@@ -102,7 +104,26 @@ function addSelection() {
   opacity:1;scale:var(--rear-size);translate:var(--rear-shift) 0
  }
 }
-#viewport .shop-card.single-artwork .shop-art .shade{width:120%;right:-10%}
+/* One soft ambient shadow plus a tighter contact shadow. Use the same
+   blue cast as the showroom, without adding pixels to the API artwork. */
+#viewport .shop-card.single-artwork .shop-art .shade{
+ --floor-ink:var(--shelf-shadow);
+ width:142%;right:-21%;height:9%;bottom:-3%;opacity:.84;
+ background:
+  radial-gradient(ellipse 36% 23% at 50% 49%,color-mix(in srgb,var(--floor-ink) 90%,transparent),transparent 100%),
+  radial-gradient(ellipse 50% 48% at 50% 51%,color-mix(in srgb,var(--floor-ink) 72%,transparent),transparent 100%);
+ filter:blur(1.4px);transition:translate .45s var(--ui-ease),scale .45s var(--ui-ease)
+}
+@media(prefers-reduced-motion:no-preference){
+ #viewport .breathe .shop-card.single-artwork .shade{animation-name:showroom-floor}
+ @keyframes showroom-floor{0%,100%{opacity:.84}48%{opacity:.68}}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ #viewport .shop-card.single-artwork:is(:hover,:has(:focus-visible)) .shade{
+  translate:0 9%;scale:1.13 1.05
+ }
+}
+.card-size{font-size:.72em;white-space:nowrap;color:var(--secondary)}
 .price-unit{font-size:.75em;opacity:.84;white-space:nowrap}
 @media(max-width:800px),(max-aspect-ratio:11/10),(max-width:950px) and (max-height:525px){
  #viewport .shelf-grid .shop-card.single-artwork .price-line{flex-wrap:nowrap;gap:4px}

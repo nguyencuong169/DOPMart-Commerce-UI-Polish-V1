@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright, expect
 import re
 root=os.getenv('V43_URL','http://127.0.0.1:5175').rstrip('/')
 shots=os.getenv('CATALOG_SHOTS')
-hook="""window.shelfAnimations=[]; {const base=Element.prototype.animate; Element.prototype.animate=function(frame,timing){if(this.matches('.shelf-grid .shop-art,.tour-row .shop-card'))window.shelfAnimations.push({isHome:this.matches('.tour-row .shop-card'),delay:timing?.delay??0,duration:timing?.duration??0});return base.call(this,frame,timing)}}"""
+hook="""window.shelfAnimations=[]; {const base=Element.prototype.animate; Element.prototype.animate=function(frame,timing){if(this.matches('.shelf-grid .pair,.shelf-grid .ensemble,.shelf-grid strong,.shelf-grid .price-line,.tour-row .shop-card'))window.shelfAnimations.push({part:this.className||this.tagName,isHome:this.matches('.tour-row .shop-card'),delay:timing?.delay??0,duration:timing?.duration??0});return base.call(this,frame,timing)}}"""
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
  for w,h,touch,reduced in [(320,568,True,True),(390,844,True,False),(844,390,True,True),(900,720,False,True),(1440,900,False,False),(1920,1080,False,True)]:
@@ -17,15 +17,24 @@ with sync_playwright() as p:
   assert cards.count()>10
   title=page.locator('.shelf-heading h1')
   assert 'Dancing' not in title.evaluate('(e)=>getComputedStyle(e).fontFamily')
-  milk=cards.filter(has=page.locator('strong',has_text=re.compile('^TH true MILK không đường 180 ml$')))
+  milk=cards.filter(has=page.locator('strong',has_text=re.compile('^TH true MILK không đường$')))
   expect(milk.locator('strong')).to_be_visible()
   bar=page.locator('.shop-filters')
   assert bar.evaluate('(e)=>e.getBoundingClientRect().right<=innerWidth+1')
+  assert bar.locator('button > span').count()==0
+  expect(bar.get_by_role('button',name='Đồ uống',exact=True)).to_have_attribute('title','Đồ uống')
+  assert page.locator('.shelf-heading').evaluate('(e)=>getComputedStyle(e).borderBottomWidth')=='0px'
+  assert float(milk.locator('.shade').evaluate('(e)=>getComputedStyle(e).opacity'))>=.8
+  sizes=cards.filter(has=page.locator('strong',has_text=re.compile('^TH true MILK ít đường$'))).locator('.card-size').all_text_contents()
+  assert {s.strip('· ') for s in sizes}=={'180 ml','110 ml'},sizes
   if w in (320,390): assert bar.bounding_box()['x']>w*.70
   if w>=900: assert bar.bounding_box()['x']>title.bounding_box()['x']
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
   if not reduced:
-   page.wait_for_function("shelfAnimations.filter(e=>!e.isHome).some(e=>e.delay>0)")
+   page.wait_for_function("shelfAnimations.some(e=>e.part==='price-line')")
+   timing=page.evaluate("shelfAnimations")
+   assert min(e['delay'] for e in timing if e['part']=='price-line')-min(e['delay'] for e in timing if e['part']=='STRONG')==25
+   assert {e['duration'] for e in timing if e['part']=='pair'}==({555} if w>=900 else {440})
   else:
    assert page.evaluate('shelfAnimations.length')==0
   if touch or reduced:
@@ -56,6 +65,14 @@ with sync_playwright() as p:
   b.click()
   expect(page.locator('.shelf-heading h1')).to_have_text('Đồ uống')
   if not reduced: page.wait_for_function("shelfAnimations.some(e=>!e.isHome&&e.delay>0)")
+  page.get_by_role('button',name='Snack',exact=True).click()
+  expect(title).to_have_text('Snack')
+  b.click()
+  expect(title).to_have_text('Đồ uống')
+  page.go_back()
+  expect(title).to_have_text('Snack')
+  page.go_back()
+  expect(title).to_have_text('Đồ uống')
   page.go_back()
   expect(title).to_have_text('Sản phẩm')
   page.goto(root+'/?qa=home')

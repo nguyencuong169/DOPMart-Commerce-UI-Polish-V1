@@ -54,7 +54,6 @@ const icon = (act,label,name,id='',cls='') => `<button type="button" class="icon
 const viewport=$('#viewport'),stage=$('#stage'),drawer=$('#drawer-host'),toast=$('#toast')
 const compactHeader=matchMedia('(max-width:800px),(max-width:1000px) and (max-aspect-ratio:11/10),(orientation:landscape) and (max-height:525px)')
 const verticalShelf=matchMedia('(max-width:800px) and (min-height:526px), (max-aspect-ratio:11/10) and (min-height:526px)')
-const compactShelf=matchMedia('(max-width:800px),(max-aspect-ratio:11/10),(max-width:950px) and (max-height:525px)')
 const mobile=matchMedia('(max-width:740px),(max-aspect-ratio:11/10)')
 const reduce=matchMedia('(prefers-reduced-motion:reduce)')
 function art(idx){
@@ -280,32 +279,59 @@ function mountShelf(screen){
  },{signal:events.signal})
  window.addEventListener('scroll',mark,{passive:true,signal:events.signal})
  window.addEventListener('resize',size,{passive:true,signal:events.signal})
- for(const query of [compactShelf,verticalShelf])query.addEventListener('change',()=>mountShelfFilters(screen,route.i),{signal:events.signal})
+ verticalShelf.addEventListener('change',()=>mountShelfFilters(screen,route.i),{signal:events.signal})
  // Reconnect on a category change so Vue may reuse cards without skipping their entrance.
  let entrance
  function reveal(){
   entrance?.disconnect()
   if(reduce.matches||!('IntersectionObserver' in window))return
   const cards=$$('.shop-card',grid)
+  for(const card of cards)for(const effect of card.getAnimations({subtree:true}))
+   if(effect.id==='shelf-stagger')effect.cancel()
   const cols=Number(getComputedStyle(grid).getPropertyValue('--cols'))||4
   const shownRows=Number(getComputedStyle(grid).getPropertyValue('--rows'))||2
   const slot=new Map(cards.map((card,i)=>[card,i]))
+  function playCard(target){
+   if(target.contains(document.activeElement))return
+   const i=slot.get(target),col=i%cols,row=Math.floor(i/cols)%shownRows
+   const compact=verticalShelf.matches||innerHeight<=525
+   const delay=(cols-1-col)*(compact?32:35)+row*(compact?60:80)
+   // Original HTML: packs sweep in first, names follow, then prices 25ms later.
+   // Cap travel inside each card and let opacity/transform animate without
+   // re-rasterizing dozens of transparent WebPs with animated blur.
+   const distance=Math.min(target.clientWidth*(compact ? .26 : .42),(compact?22:48)+col*(compact?5:11))
+   const image=animate($('.pair,.ensemble',target),[
+    {opacity:0,transform:`translate3d(-${distance}px,${compact?5:9}px,0)`},
+    {opacity:1,offset:.36},
+    {opacity:1,transform:'translate3d(0,0,0)'}
+   ],compact?440:555,delay,'cubic-bezier(.23,.62,.18,1)')
+   const captionDelay=(compact?245:380)+col*(compact?16:22)+row*(compact?35:50)
+   const caption=(el,dy,ms,wait)=>animate(el,[
+    {opacity:0,transform:`translate3d(0,${dy}px,0)`},
+    {opacity:1,offset:.55},
+    {opacity:1,transform:'translate3d(0,0,0)'}
+   ],ms,wait)
+   const title=caption($('.shop-card-link strong',target),compact?8:14,215,captionDelay)
+   const price=caption($('.price-line',target),compact?6:10,200,captionDelay+25)
+   for(const effect of [image,title,price])if(effect)effect.id='shelf-stagger'
+  }
   entrance=new IntersectionObserver(entries=>{
    if(events.signal.aborted)return
    for(const {target,isIntersecting} of entries){
     if(!isIntersecting)continue
-    entrance?.unobserve(target)
-    const i=slot.get(target),col=i%cols
-    const delay=(cols-1-col)*35+(Math.floor(i/cols)%shownRows)*80
-    const image=animate($('.shop-art',target),[
-     {opacity:0,transform:`translate3d(-${24+col*12}px,8px,0)`,filter:'blur(5px)'},
-     {opacity:1,offset:.36,filter:'blur(2px)'},clearFrame
-    ],555,delay,'cubic-bezier(.23,.62,.18,1)')
-    const title=rise($('.shop-card-link strong',target),'8px',delay+110,215,0)
-    for(const effect of [image,title])if(effect)effect.id='shelf-stagger'
+    entrance.unobserve(target)
+    playCard(target)
    }
-  },{threshold:.18})
-  cards.forEach(card=>entrance.observe(card))
+  },{threshold:.06})
+  // Install backwards-fill on the first visible set before it can paint at
+  // full opacity. Keep the observer for rows the user later scrolls into.
+  const headerEdge=$('.shelf-links',screen).getBoundingClientRect().bottom
+  const visible=cards.filter(card=>{
+   const rect=card.getBoundingClientRect()
+   return rect.bottom>headerEdge&&rect.top<innerHeight
+  })
+  const immediate=new Set(visible)
+  cards.forEach(card=>immediate.has(card)?playCard(card):entrance.observe(card))
  }
  grid.addEventListener('focusin',e=>{
   const card=e.target.closest('.shop-card')
@@ -390,8 +416,8 @@ function displayGrid(){
 function mountShelfFilters(screen,category){
 
  render(h(ChoiceGroup,{class:'shop-filters',value:category,label:'Loại sản phẩm',controls:'shop-grid',
-  options:currentShelfOptions().map(option=>({...option,text:compactShelf.matches?({2:'Bánh',4:'Hạt & khô'}[option.value]??option.label):option.label})),
-  vertical:verticalShelf.matches,showLabels:!compactShelf.matches,onChange:filterShop}),$('.shelf-filter-outlet',screen))
+  options:currentShelfOptions(),
+  vertical:verticalShelf.matches,showLabels:false,onChange:filterShop}),$('.shelf-filter-outlet',screen))
 }
 function shopNav(section){
  if(section!==2&&section!==5)return ''

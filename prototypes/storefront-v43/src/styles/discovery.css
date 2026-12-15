@@ -138,7 +138,7 @@
    catalogue title and category selector their own, shared left edge. */
 @media (min-width:801px) and (min-height:526px) and (aspect-ratio>11/10){
  #viewport[data-view=shelf]{--nav-h:clamp(56px,7.6svh,72px);--filter-h:clamp(88px,12.5svh,112px);--edge:max(var(--page-edge),44px)}
- #viewport[data-view=shelf] #topbar{padding-inline:clamp(16px,3.15vw,48px);border-bottom:1px solid var(--divider)}
+ #viewport[data-view=shelf] #topbar{padding-inline:clamp(16px,3.15vw,48px);border-bottom:0}
  #viewport[data-view=shelf] #topbar #nav{gap:clamp(2px,.55vw,10px)}
  #viewport[data-view=shelf] #topbar #nav .icon-btn{
   flex-direction:row;height:var(--hit);gap:clamp(4px,.48vw,8px);padding-inline:clamp(4px,.62vw,10px);
@@ -148,23 +148,23 @@
  #viewport[data-view=shelf] #topbar #nav .icon-btn[aria-current=page]{background:var(--control-fill)}
  #viewport[data-view=shelf] .shelf-heading{
   display:grid;grid-template-rows:minmax(0,1fr) auto;justify-content:stretch;align-items:center;
-  gap:var(--space-1);padding-block:0 var(--space-2);border-bottom:1px solid var(--divider)
+  gap:var(--space-1);padding-block:0 var(--space-2)
  }
  #viewport[data-view=shelf] .shelf-heading h1{justify-self:start;line-height:1.13}
  #viewport[data-view=shelf] .shelf-heading .shop-filters{
   justify-self:start;width:max-content;max-width:100%;min-width:0;gap:var(--space-1);align-items:center;padding:2px 3px;
-  border:1px solid var(--divider);border-radius:14px;overflow-x:auto;scrollbar-width:thin
+  border:0;border-radius:14px;overflow-x:auto;scrollbar-width:thin
  }
  #viewport[data-view=shelf] .shelf-heading .shop-filters button{
   display:inline-flex;align-items:center;justify-content:center;flex:none;gap:var(--space-2);white-space:nowrap;
-  padding:0 clamp(8px,1vw,16px);height:var(--hit);font-size:clamp(.82rem,1vw,.94rem);
+  padding:0;min-width:var(--hit);height:var(--hit);font-size:clamp(.92rem,1.12vw,1.05rem);
   border-radius:10px;color:var(--secondary)
  }
  #viewport[data-view=shelf] .shelf-heading .shop-filters button .ico{display:block;width:1.25em;height:1.25em}
  #viewport[data-view=shelf] .shelf-heading .shop-filters button[aria-pressed=true]{background:var(--control-fill);color:var(--on-brand)}
  #viewport[data-view=shelf] .shelf-heading .shop-filters button:hover{color:var(--on-brand)}
  #viewport[data-view=shelf] .shelf-heading .shop-filters button:focus-visible{outline-offset:-3px}
- #viewport[data-view=shelf] .shelf-heading .shop-filters button::after{bottom:3px}
+ #viewport[data-view=shelf] .shelf-heading .shop-filters button::after{content:none}
 }
 
 /* Compact catalog toolbar and artwork that scale with the available stage. */

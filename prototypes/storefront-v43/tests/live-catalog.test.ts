@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { activateLiveCatalog, browseCombos, browseProductIds, catalog, findCatalog, itemCount, itemFor, liveUnitOptions, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
 import { comboPricing } from '../src/domain/comboPricing.ts'
-import { showroomName } from "../src/domain/showroomName.ts"
+import { showroomName, showroomSize } from "../src/domain/showroomName.ts"
 import { fetchLiveCatalog, parseLiveCatalog } from '../src/services/liveCatalog.ts'
 import { decodeSession } from '../src/domain/session.ts'
 import { localStorefront } from '../src/services/storefront.ts'
@@ -163,19 +163,29 @@ test('a legacy combo pictures its default six-pack without changing its price or
  assert.equal(itemCount(offer),2)
 })
 
-test('showroom appends size to short milk names and preserves staff names',()=>{
- for(const [id,baseUnit,label] of [
-  ['sku-00058','Lốc 4 hộp 180ml','TH true MILK không đường 180 ml'],
-  ['sku-00355','Lốc 4 hộp 180ml','TH true MILK ít đường 180 ml'],
-  ['sku-00362','Lốc 4 hộp 110ml','TH true MILK ít đường 110 ml'],
- ]){
-  assert.equal(showroomName({sourceId:id,baseUnit,name:label.replace(/ \d+ ml$/,'')}),label)
+test('showroom keeps the main name and separates sizes for otherwise identical milk captions',()=>{
+ for(const [sourceId,ml] of [['sku-00355',180],['sku-00362',110]] as const){
+  const product={sourceId,name:'TH true MILK ít đường',unit:`Hộp ${ml} ml`}
+  assert.equal(showroomName(product),'TH true MILK ít đường')
+  assert.equal(showroomSize(product),`${ml} ml`)
  }
- assert.equal(showroomName({name:'Tên riêng từ danh mục',sourceId:'sku-00362'}),'Tên riêng từ danh mục')
+ const legacy={sourceId:'sku-00058',name:'Lốc 4 sữa TH true Milk không đường 180ml'}
+ assert.equal(showroomName(legacy),'TH true MILK không đường')
+ assert.equal(showroomName({...legacy,name:'Sữa hữu cơ tại quầy'}),'Sữa hữu cơ tại quầy')
+ assert.equal(showroomSize({...legacy,unit:'Hộp 180 ml'}),undefined)
 })
 
-test('old milk names are compact on cards without changing a custom name',()=>{
- const legacy={sourceId:'sku-00058',name:'Lốc 4 sữa TH true Milk không đường 180ml',baseUnit:'Lốc 4 hộp 180ml'}
- assert.equal(showroomName(legacy),'TH true MILK không đường 180 ml')
- assert.equal(showroomName({...legacy,name:'Sữa hữu cơ tại quầy'}),'Sữa hữu cơ tại quầy')
+test('showroom captions retain flavor and product variants without editing API names',()=>{
+ for(const [name,label] of [
+  ['Lotte Xylitol việt quất','Xylitol việt quất'],
+  ['Lotte Xylitol dâu bạc hà','Xylitol dâu bạc hà'],
+  ['Snack Oishi tôm cay','Oishi tôm cay'],
+  ['Snack Oishi tôm cay đặc biệt','Oishi tôm cay đặc biệt'],
+  ['Red Bull Extra','Red Bull Extra'],
+  ['Tên riêng từ danh mục','Tên riêng từ danh mục'],
+ ]){
+  const product={name,sourceId:'fixture'}
+  assert.equal(showroomName(product),label)
+  assert.equal(product.name,name)
+ }
 })

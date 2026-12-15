@@ -12,7 +12,7 @@ defineProps<{ pricing: ReturnType<typeof comboPricing> }>()
   :data-count="pricing.lines.length" aria-label="Thành phần và giá phân bổ cho một combo">
   <li v-for="({item, price, discount, quantity, retail}, i) in pricing.lines" :key="i" class="combo-part">
    <div class="part-image"><ProductPack :sku="item.id" studio /></div>
-   <strong>{{ showroomName(item, false) }}</strong>
+   <strong>{{ showroomName(item) }}</strong>
    <small>{{ quantity > 1 ? quantity+" × " : "" }}{{ item.unit }}</small>
    <div class="part-value">
     <del v-if="discount > 0"><span class="sr">Giá mua lẻ </span>{{ money(retail) }}</del>

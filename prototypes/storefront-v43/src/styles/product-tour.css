@@ -219,7 +219,7 @@
 .shop-grid.mirror .shop-card-link strong{margin-top:var(--art-gap)}
 .mirror .shop-card .shop-art .shade,.detail:not(.combo-detail) .feature .shade{
  width:134%;height:8%;bottom:-4%;right:-17%;opacity:.55;transform:none;translate:none;scale:1;
- background:radial-gradient(ellipse closest-side,#031332e6 0%,#03133294 42%,transparent 100%);filter:blur(2px)
+ background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--shelf-shadow) 90%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 58%,transparent) 42%,transparent 100%);filter:blur(2px)
 }
 .mirror .wide-pack .shop-art .shade{width:182%;right:-41%}
 .mirror .shop-card .shop-art .ensemble .shade{width:102%;right:-1%;height:12%;opacity:.62}
