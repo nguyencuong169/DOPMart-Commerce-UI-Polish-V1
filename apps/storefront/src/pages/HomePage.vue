@@ -214,6 +214,7 @@ onMounted(loadHome);
     </template>
     <PromoBanner v-if="hasCatalogItems || initialLoading" :loading="initialLoading" data-reveal />
     <GroupOrderBanner v-if="hasCatalogItems || initialLoading" data-reveal />
+    <div class="container home-voucher-link"><RouterLink to="/deals" class="office-quick-pill"><span class="office-quick-copy"><strong>Voucher DOP</strong></span><ArrowRight :size="18" aria-hidden="true" /></RouterLink></div>
     <div v-if="recent.length" class="container commerce28-home-recent" data-reveal>
       <DiscoveryShelf
         :items="recent"
@@ -356,6 +357,8 @@ onMounted(loadHome);
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.home-voucher-link { margin-block:12px; }
+.home-voucher-link .office-quick-pill { min-height:44px; }
 .home-about-title { font-size: 16px; margin: 0; }
 .home-about-facts { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .home-about-facts span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
