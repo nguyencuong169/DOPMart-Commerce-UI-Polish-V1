@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { ItemId } from '../domain/catalog'
-import { itemFor, newProducts, liveNew, itemCount } from '../domain/catalog'
+import { itemFor, newProducts, liveNew, itemCount, comboDisplayParts } from '../domain/catalog'
 import { money, reduction, unitCaption } from '../domain/format'
 import AppIcon from './AppIcon.vue'
 import QuantityControl from './common/QuantityControl.vue'
 import PriceDisplay from './common/PriceDisplay.vue'
 import ProductPack from './ProductPack.vue'
+import { showroomName } from '../domain/showroomName'
 
 const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (id: ItemId, count: number) => void }>()
 const product = computed(() => itemFor(props.item))
 const quantity = ref(1)
+const parts = computed(() => product.value.parts ? comboDisplayParts(product.value) : undefined)
+const displayName = computed(() => showroomName(product.value))
 const singleArtwork = computed(() => !!product.value.sourceId&&!product.value.parts)
 const percent = computed(() => reduction(product.value))
 const isNew = computed(() => !props.tour && typeof props.item === 'number' && (newProducts.includes(props.item)||liveNew.includes(props.item)))
@@ -31,15 +34,15 @@ function addSelection() {
   <article class="shop-card" :class="{ item: shelf, 'single-artwork': singleArtwork, 'wide-pack': typeof item === 'number' && (item < 8 || product.parts === undefined && 'cat' in product && product.sourceId && product.theme === 5) }">
     <button class="shop-card-link" :data-act="product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="description">
       <span class="shop-art">
-        <span v-if="product.parts" class="ensemble" :class="'parts-' + product.parts.length" aria-hidden="true">
-          <i class="shade"></i><ProductPack v-for="part in product.parts" :key="part" :sku="part" :studio="shelf" />
+        <span v-if="parts" class="ensemble" :class="'parts-' + parts.length" aria-hidden="true">
+          <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" :studio="shelf || tour" />
         </span>
         <span v-else class="pair">
           <i class="shade"></i><span v-if="!singleArtwork" class="miniature"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
-          <span class="main-pack"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
+          <span class="main-pack"><ProductPack :sku="Number(item)" :studio="shelf || tour" /></span>
         </span>
       </span>
-      <strong>{{ product.name }}</strong>
+      <strong>{{ displayName }}</strong>
     </button>
     <div class="price-line">
       <span v-if="product.parts" class="pack-count">{{ itemCount(product) }} món</span>
@@ -62,6 +65,10 @@ function addSelection() {
 
 <style scoped>
 #viewport .shop-card.single-artwork .pair .main-pack{transform:none}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ #viewport .shop-card.single-artwork .main-pack{transition:scale .38s,translate .38s;transform-origin:50% 83%}
+ #viewport :is(.shop-grid,.shelf-grid,.tour-window:not(.is-moving)) .shop-card.single-artwork:is(:hover,:has(:focus-visible)) .main-pack{scale:1.075;translate:0 -3%}
+}
 #viewport .shop-card.single-artwork .shop-art .shade{width:120%;right:-10%}
 .price-unit{font-size:.75em;opacity:.84;white-space:nowrap}
 @media(max-width:800px),(max-aspect-ratio:11/10),(max-width:950px) and (max-height:525px){

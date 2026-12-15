@@ -69,7 +69,8 @@ const photo=(i,extra='')=>`<span class="photo ${extra}">${art(i)}</span>`
 function itemPhoto(id,extra=''){
  const combo=comboByKey[id]
  if(!combo)return photo(id,extra)
- return `<span class="photo combo-photo ${extra}" style="--parts:${combo.parts.length}">${combo.parts.map(i=>`<span>${art(i)}</span>`).join('')}</span>`
+ const parts=combo.displayParts??combo.parts
+ return `<span class="photo combo-photo ${extra}" style="--parts:${parts.length}">${parts.map(i=>`<span>${art(i)}</span>`).join('')}</span>`
 }
 const frameSample=new URLSearchParams(location.search).get('khung')
 

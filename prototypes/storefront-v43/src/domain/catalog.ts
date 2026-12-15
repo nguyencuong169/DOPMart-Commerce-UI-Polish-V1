@@ -1,6 +1,6 @@
 import type { LiveCatalog, LiveCatalogState } from '../services/liveCatalog.ts'
 import { rankProducts } from './catalogSearch.ts'
-import { catalogArtwork, unitArtwork } from './catalogArtwork.ts'
+import { unitArtwork } from './catalogArtwork.ts'
 
 export type ItemId = number | string
 
@@ -49,6 +49,8 @@ export interface Combo extends ComboSeed {
  isFeatured?: boolean
  isNew?: boolean
  quantities?: number[]
+ /** Product ids for artwork and captions only; stock and prices use parts. */
+ displayParts?: number[]
  desc?: string
 }
 
@@ -206,6 +208,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   liveCategoryByValue.set(key,label)
   liveCategories.push({id,value:key,label,icon:thumbnailCategory[id]??'grid'})
  }
+ const defaultArtIds=new Map<number,number>()
  for(const row of data.products){
   if(row.components)continue
   const id=stableKey(row.id)
@@ -213,7 +216,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   liveItemKeys.set(row.id,id)
   catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:row.desc,cat:types.get(row.category)??0,
    shop:-1,theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
-   sourceId:row.id,brand:row.brand,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:catalogArtwork(row.id,row.image),available:row.available,
+   sourceId:row.id,brand:row.brand,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:row.image,available:row.available,
    unitKey:row.saleUnits[0]?.id}
   if(row.saleUnits.length>1){
    const keys=[id]
@@ -221,9 +224,13 @@ export function activateLiveCatalog(data:LiveCatalog|null){
     const variantKey=2**33+stableKey(JSON.stringify([row.id,unit.id]))
     if(catalog[variantKey])throw Error('Duplicate unit key')
     catalog[variantKey]={...catalog[id],id:variantKey,baseId:id,unitKey:unit.id,unit:unit.name,amount:unit.name,price:unit.price,
-     originalPrice:unit.oldPrice,available:Math.floor(row.onHand/unit.multiplier),multiplier:unit.multiplier,image:unitArtwork(row.id,unit.image,catalog[id].image)}
+     originalPrice:unit.oldPrice,available:Math.floor(row.onHand/unit.multiplier),multiplier:unit.multiplier,image:unitArtwork(row.id,unit.image)}
     keys.push(variantKey)
-    if(unit.isDefault&&catalog[id].multiplier!==unit.multiplier)legacyUnitIds.set(id,variantKey)
+    if(unit.isDefault&&catalog[id].multiplier!==unit.multiplier){
+     legacyUnitIds.set(id,variantKey)
+     // The current ComboItem contract uses each product’s default sale unit.
+     defaultArtIds.set(id,variantKey)
+    }
    }
    variationIds.set(id,keys)
   }
@@ -242,6 +249,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   if(comboByKey[key])throw Error('Duplicate combo key')
   const quantities=row.components.map(p=>p.qty)
   const combo={key,name:row.name,unit:row.unit,price:row.price,desc:row.desc,parts,quantities,
+   displayParts:parts.map(id=>defaultArtIds.get(id)??id),
    originalPrice:row.oldPrice??row.price,sourceId:row.id,brand:row.brand,isFeatured:row.isFeatured,isNew:row.isNew,available:row.available}
   liveItemKeys.set(row.id,key)
   comboByKey[key]=combo
@@ -252,6 +260,7 @@ export const isDemoSize=(id:ItemId)=>typeof id==='number'&&id>=8&&id<16
 export const productCategoryName=(id:number)=>liveCategoryByValue.get(id)??categories[id]??'Sản phẩm'
 export const browseProductIds=(store:number|null=null)=>catalogState==='demo'||store!==null?ids:liveIds.filter(id=>(catalog[id].available??0)>0)
 export const browseCombos=()=>catalogState==='demo'?combos:liveCombos.filter(c=>(c.available??0)>0)
+export const comboDisplayParts=(item:Pick<Combo,'parts'|'displayParts'>)=>item.displayParts??item.parts
 export const itemCount=(item:Product|Combo)=>item.parts?(item.quantities??item.parts.map(()=>1)).reduce((a,b)=>a+b,0):1
 
 export function findCatalog(query: string, category: number, store: number | null) {

@@ -14,3 +14,10 @@ Product photography is framed inside the existing v43 picture slot. Use the same
 Three TH true MILK manufacturer images are documented in the parent SOURCES.md; this change aligns their frames without replacing the source. The remaining 15 seeded packshots keep their existing images with aligned frames; those existing package labels were not independently authenticated. A changed or new DB image path automatically falls back to standard, uncropped rendering until the exact photo is reviewed.
 
 In the single-unit catalog, the base variant supplies one sellable pack, not the multipack photo. The base Red Bull 250 ml can (04990) and the two 100 g Vinamilk cups (05823, 13828) reuse the single-unit photographs already assigned by the catalog seed in `apps/api/uploads/products`. Their neutral studio backgrounds are clipped in CSS using the audited silhouette. The three TH cartons use the existing manufacturer-sourced single-carton artwork when the seeded box image is selected. Red Bull Extra (07617) uses its original can; the seed’s larger pack and case photos are shared with a different Red Bull SKU and should not be used for Extra.
+
+## Live mode (API only)
+The 11 previously bundled artwork variants above are served as transparent WebP from the API.
+The database points to these files only through the guarded catalog image update.
+The frontend frames known paths without replacing them. Merchant-uploaded images, missing images,
+and manual overrides remain authoritative. The TH 110 ml carton uses the existing verified
+manufacturer packaging reference documented in the parent SOURCES.md.

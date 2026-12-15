@@ -22,6 +22,26 @@ npm run db:generate
 
 Back up the database and image volume together before deploying. Configure `PRODUCT_IMAGES_ROOT` identically for every API instance sharing the same database.
 
+
+## Update existing catalog data for V43
+
+The published catalog fetches real product, inventory, category and combo records.
+Its product cards read the API's `ProductUnit.imagePath` or `Product.imagePath`, not packaged product imagery.
+With the API's existing `DATABASE_URL` and `PRODUCT_IMAGES_ROOT` configured in `apps/api/.env`,
+run from the repository root after pulling the release:
+
+```bash
+npm run db:sync-catalog
+```
+
+Run this on the API host (and make the same image volume available to every API replica). The command
+checks the 15 approved WebP files and copies missing files to a custom API image volume without
+overwriting conflicting files. It then applies guarded image and legacy short-name updates.
+It leaves custom/cleared paths and custom names intact, can be repeated, and does not reseed.
+Do not use `db:setup` for an existing database: that command resets tables.
+Start V43 with `npm run dev:v43`; its default proxy points to the API on port 3000. The explicitly
+requested demo mode is separate and V43 does not submit real orders.
+
 ## API contract
 
 - `POST /api/admin/products/:id/images` (staff manager roles; multipart field `file`): upload or replace the product image.

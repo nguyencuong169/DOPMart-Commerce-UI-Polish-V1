@@ -1,9 +1,9 @@
-import { catalog, type Combo } from './catalog.ts'
+import { catalog, comboDisplayParts, type Combo } from './catalog.ts'
 
 /** The bundle has one selling price. Compare with today's individual prices,
  * then assign the savings by value, largest remainder first. Keep the totals
  * exact even for repeated SKUs, free items and prices not divisible by 100. */
-export function comboPricing(combo: Pick<Combo, 'parts' | 'price' | 'quantities'>) {
+export function comboPricing(combo: Pick<Combo, 'parts' | 'price' | 'quantities' | 'displayParts'>) {
  const items = combo.parts.map(id => catalog[id])
  const counts=combo.quantities??items.map(()=>1)
  const subtotals=items.map((p,i)=>(combo.quantities?p.basePrice??p.price:p.price)*counts[i])
@@ -19,7 +19,8 @@ export function comboPricing(combo: Pick<Combo, 'parts' | 'price' | 'quantities'
  const extra = units - amounts.reduce((sum, row) => sum + row.share, 0)
  const ranked = [...amounts].sort((a,b) => b.remainder - a.remainder)
  for (const row of ranked.slice(0, extra)) row.share++
- const lines = items.map((item, i) => {
+ const lines = comboDisplayParts(combo).map((id, i) => {
+  const item=catalog[id]
   const discount = amounts[i].share * quantum * Math.sign(saving)
   return { item, quantity:counts[i], retail:subtotals[i], discount, price: subtotals[i] - discount }
  })

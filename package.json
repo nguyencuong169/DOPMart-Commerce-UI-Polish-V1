@@ -26,6 +26,7 @@
     "db:seed:products": "npm run db:seed:products -w @dopmart/api",
     "db:seed:promotions": "npm run db:seed:promotions -w @dopmart/api",
     "db:validate": "npm run db:validate -w @dopmart/api",
+    "db:sync-catalog": "npm run db:sync-catalog -w @dopmart/api",
     "db:generate": "npm run db:generate -w @dopmart/api",
     "lint:colors": "node qa/storefront-color-tokens.mjs",
     "graphify:sync-check": "node scripts/graphify-sync-check.mjs",

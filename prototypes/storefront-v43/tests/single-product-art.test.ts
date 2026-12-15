@@ -11,7 +11,8 @@ test('single Red Bull can and single yogurt cups use their exact original files,
   assert.equal(productStudioFrame('sku-'+sku,base+'staff-photo.webp'),undefined)
  }
  assert.equal(productStudioFrame('sku-05823','/uploads/products/sku-13828/cup.jpg'),undefined)
- assert.match(productStudioFrame('sku-05823','/uploads/products/sku-05823/packshot.webp')?.src??'',/05823\.webp$/)
+ const pack='/uploads/products/sku-05823/studio-product.webp'
+ assert.equal(productStudioFrame('sku-05823',pack)?.src,pack)
 })
 
 test('180 ml milk single packs use verified transparent API assets only for matching SKU and path',()=>{

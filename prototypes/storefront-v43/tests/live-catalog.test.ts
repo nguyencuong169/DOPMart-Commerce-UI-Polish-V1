@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { activateLiveCatalog, browseCombos, browseProductIds, catalog, findCatalog, itemCount, itemFor, liveUnitOptions, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
 import { comboPricing } from '../src/domain/comboPricing.ts'
+import { showroomName } from "../src/domain/showroomName.ts"
 import { fetchLiveCatalog, parseLiveCatalog } from '../src/services/liveCatalog.ts'
 import { decodeSession } from '../src/domain/session.ts'
 import { localStorefront } from '../src/services/storefront.ts'
@@ -61,7 +62,7 @@ test('API error and empty shelves stay empty rather than substituting demo produ
  assert.equal(parseLiveCatalog([{...rows[0],imagePath:'//wrong.test/tracker.png'}],categories).products[0].image,undefined)
 })
 
-test('TH true MILK artwork follows exact SKUs without changing catalog data',()=>{
+test('TH true MILK artwork takes exact API paths without a frontend fallback',()=>{
  const names=[
   ['sku-00058','Không đường 180 ml','khong-duong-180'],
   ['sku-00355','Ít đường 180 ml','it-duong-180'],
@@ -83,7 +84,7 @@ test('TH true MILK artwork follows exact SKUs without changing catalog data',()=
   assert.equal(product.unit,'Hộp')
   assert.equal(product.price,11500)
   assert.equal(product.available,8)
-  assert.ok(product.image?.endsWith('th-true-milk-'+filename+'.png'))
+  assert.equal(product.image,'/uploads/products/'+id+'/box.jpg')
  }
  assert.equal(products[3].image,'/uploads/products/guava.webp')
 })
@@ -135,4 +136,40 @@ test('a single and its pack share physical stock and keep separate prices and ca
  assert.equal(itemFor(pack).available,0)
  activateLiveCatalog(parseLiveCatalog([{...row,inventory:{quantity:10,availableQuantity:0}}],categories))
  assert.deepEqual(browseProductIds(),[])
+})
+
+test('a legacy combo pictures its default six-pack without changing its price or stock accounting',()=>{
+ const ruby={id:'sku-04990',category:'drinks',name:'Red Bull',unit:'Lốc 6 lon 250ml',
+  price:70700,inventory:{quantity:12},units:[
+   {id:'single',name:'Lon 250ml',price:12500,multiplier:1,imagePath:'uploads/products/sku-04990/can.webp'},
+   {id:'pack',name:'Lốc 6 lon',price:70700,multiplier:6,isDefault:true,imagePath:'uploads/products/sku-04990/pack.webp'},
+   {id:'carton',name:'Thùng 24 lon',price:275000,multiplier:24},
+  ]}
+ const combo={...rows[2],comboItems:[{productId:ruby.id,qty:1},{productId:rows[0].id,qty:1}],price:76000}
+ activateLiveCatalog(parseLiveCatalog([ruby,rows[0],combo],categories))
+ const [single]=browseProductIds()
+ const [,pack,carton]=liveUnitOptions(single)
+ const [offer]=browseCombos()
+ assert.equal(offer.parts[0],single)
+ assert.equal(offer.displayParts?.[0],pack)
+ assert.equal(catalog[single].image,'/uploads/products/sku-04990/can.webp')
+ assert.equal(catalog[pack].image,'/uploads/products/sku-04990/pack.webp')
+ assert.equal(catalog[carton].image,undefined)
+ assert.equal(showroomName(catalog[single]),'Red Bull')
+ assert.equal(comboPricing(offer).lines[0].item.unit,'Lốc 6 lon')
+ assert.equal(comboPricing(offer).lines[0].retail,70700)
+ assert.equal(comboPricing(offer).retail,80700)
+ assert.equal(comboPricing(offer).lines.reduce((sum,line)=>sum+line.price,0),76000)
+ assert.equal(itemCount(offer),2)
+})
+
+test('showroom appends size to short milk names and preserves staff names',()=>{
+ for(const [id,baseUnit,label] of [
+  ['sku-00058','Lốc 4 hộp 180ml','TH true MILK không đường 180 ml'],
+  ['sku-00355','Lốc 4 hộp 180ml','TH true MILK ít đường 180 ml'],
+  ['sku-00362','Lốc 4 hộp 110ml','TH true MILK ít đường 110 ml'],
+ ]){
+  assert.equal(showroomName({sourceId:id,baseUnit,name:label.replace(/ \d+ ml$/,'')}),label)
+ }
+ assert.equal(showroomName({name:'Tên riêng từ danh mục',sourceId:'sku-00362'}),'Tên riêng từ danh mục')
 })
