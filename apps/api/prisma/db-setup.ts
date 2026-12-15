@@ -66,7 +66,7 @@ function psqlQuery(database: string, sql: string) {
   }).trim();
 }
 
-console.log('1/3  Checking PostgreSQL and preparing the application role/database...');
+console.log('1/5  Checking PostgreSQL and preparing the application role/database...');
 const roleExists = psqlQuery('postgres', `SELECT 1 FROM pg_roles WHERE rolname = ${quoteLiteral(databaseUser)}`);
 if (!roleExists) {
   psqlRun('postgres', ['-c', `CREATE ROLE ${quoteIdentifier(databaseUser)} LOGIN PASSWORD ${quoteLiteral(databasePassword)}`]);
@@ -89,7 +89,7 @@ execFileSync(psql, ['-h', host, '-p', port, '-U', databaseUser, '-d', databaseNa
   stdio: 'inherit',
 });
 
-console.log(`2/3  Resetting the public schema and seeding ${databaseName}...`);
+console.log(`2/5  Resetting the public schema and seeding ${databaseName}...`);
 const owner = quoteIdentifier(databaseUser);
 psqlRun(databaseName, [
   '--single-transaction',
@@ -100,11 +100,14 @@ psqlRun(databaseName, [
   '-f', resolve(apiRoot, 'prisma/dml-combos-promotions.sql'),
 ]);
 
-console.log('3/4  Generating local test-account credentials...');
+console.log('3/5  Generating local test-account credentials...');
 const tsx = createRequire(resolve(apiRoot, 'package.json')).resolve('tsx/cli');
 execFileSync(process.execPath, [tsx, 'prisma/db-seed-test-accounts.ts'], { cwd: apiRoot, stdio: 'inherit' });
 
-console.log('4/4  Verifying the seeded database through Prisma Client...');
+console.log('4/5  Synchronizing canonical API product images...');
+execFileSync(process.execPath, [tsx, 'prisma/db-sync-catalog-images.ts'], { cwd: apiRoot, stdio: 'inherit' });
+
+console.log('5/5  Verifying the seeded database through Prisma Client...');
 execFileSync(process.execPath, [tsx, 'prisma/db-smoke-check.ts'], { cwd: apiRoot, stdio: 'inherit' });
 
 console.log('DOPMart database recreated, initialized and verified against all Prisma models.');

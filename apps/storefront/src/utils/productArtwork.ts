@@ -1,4 +1,4 @@
-import type { Product } from '../types';
+import type { Product, ProductUnit } from '../types';
 import { resolveApiBaseUrl } from './apiBase';
 
 function apiOrigin(): string {
@@ -22,4 +22,14 @@ export function resolveCategoryImageUrl(iconPath?: string | null): string {
 export const NO_PRODUCT_ARTWORK = '';
 export function getProductArtwork(product?: Pick<Product, 'imagePath'> | null): string {
   return resolveProductImageUrl(product?.imagePath);
+}
+
+/** A legacy cover may represent the default pack, not a different unit. */
+export function imageForSaleUnit(
+  product: Pick<Product, 'imagePath' | 'units'>,
+  unit?: Pick<ProductUnit, 'imagePath' | 'isDefault'> | null,
+): string | null {
+  if (unit?.imagePath) return unit.imagePath;
+  if (!unit || unit.isDefault || product.units?.length === 1) return product.imagePath ?? null;
+  return null;
 }

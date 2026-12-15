@@ -335,7 +335,7 @@ export class CommerceController {
             unit: unit ?? null,
             product: {
               ...sanitizePublicProduct(row.product),
-              imagePath: unit?.imagePath ?? row.product.imagePath,
+              imagePath: unit?.imagePath ?? (!unit || unit.isDefault || row.product.units.length === 1 ? row.product.imagePath : null),
               price: effectivePrice,
               oldPrice: effectiveOldPrice,
               inventory: {

@@ -38,7 +38,7 @@ import {
 import { catalogService } from "../services/catalog";
 import ComboArtwork from "../components/common/ComboArtwork.vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
-import { getProductArtwork, NO_PRODUCT_ARTWORK } from "../utils/productArtwork";
+import { getProductArtwork, imageForSaleUnit, NO_PRODUCT_ARTWORK } from "../utils/productArtwork";
 import { purchasePlan, pairPlan } from "../utils/productPurchase";
 import { stockLimit } from "../utils/guestCart";
 import { discountPercent } from "../utils/discountPercent";
@@ -119,10 +119,7 @@ const discount = computed(() =>
 );
 const displayProduct = computed(() => {
   if (!p.value) return null;
-  if (selectedUnit.value?.imagePath) {
-    return { ...p.value, imagePath: selectedUnit.value.imagePath };
-  }
-  return p.value;
+  return { ...p.value, imagePath: imageForSaleUnit(p.value, selectedUnit.value) };
 });
 // Keep pair recommendations stable as the customer adds them; only availability changes.
 const pairChoices = computed(() =>

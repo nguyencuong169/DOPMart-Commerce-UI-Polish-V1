@@ -224,7 +224,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
     const variantKey=2**33+stableKey(JSON.stringify([row.id,unit.id]))
     if(catalog[variantKey])throw Error('Duplicate unit key')
     catalog[variantKey]={...catalog[id],id:variantKey,baseId:id,unitKey:unit.id,unit:unit.name,amount:unit.name,price:unit.price,
-     originalPrice:unit.oldPrice,available:Math.floor(row.onHand/unit.multiplier),multiplier:unit.multiplier,image:unitArtwork(row.id,unit.image)}
+     originalPrice:unit.oldPrice,available:Math.floor(row.onHand/unit.multiplier),multiplier:unit.multiplier,image:unitArtwork(row.id,unit.image??(unit.isDefault?row.defaultImage:undefined))}
     keys.push(variantKey)
     if(unit.isDefault&&catalog[id].multiplier!==unit.multiplier){
      legacyUnitIds.set(id,variantKey)

@@ -10,6 +10,7 @@ const upgrades = [
   '20261215_th_true_milk_110_box_webp.sql',
   '20261215_v43_api_packshots.sql',
   '20261215_short_catalog_names.sql',
+  '20261215_unit_packshots_webp.sql',
 ];
 
 async function sync() {
@@ -23,8 +24,8 @@ async function sync() {
     if (!match) throw new Error(`Expected a transactional update in ${file}`);
     return match[1];
   }));
-  const files = [...new Set(sql.join('\n').match(/(?<=')uploads\/products\/sku-\d+\/(?:studio-product|box|can)\.webp(?=')/g))];
-  if (files.length !== 15) throw new Error('Unexpected number of catalog WebP updates');
+  const files = [...new Set(sql.join('\n').match(/(?<=')uploads\/products\/sku-\d+\/(?:studio-(?:product|cup|pack|carton)|box|can)\.webp(?=')/g))];
+  if (files.length !== 21) throw new Error('Unexpected number of catalog WebP updates');
   for (const file of files) {
     const relative = file.slice('uploads/products/'.length);
     const source = resolve(sourceRoot, relative);

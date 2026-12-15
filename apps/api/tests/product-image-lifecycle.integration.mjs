@@ -1,0 +1,109 @@
+// Run only against disposable PostgreSQL and an isolated PRODUCT_IMAGES_ROOT.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
+
+assert.equal(process.env.DOP_DISPOSABLE_IMAGE_QA, '1', 'Use a disposable fixture');
+const origin = new URL(process.env.DOP_IMAGE_QA_ORIGIN || 'http://127.0.0.1:3000');
+assert.equal(origin.hostname, '127.0.0.1');
+const suffix = randomUUID().slice(0, 8);
+const id = 'QA-ART-' + suffix;
+const sibling = id + '-S';
+const repoImages = resolve('uploads/products');
+
+async function call(path, { method = 'GET', body, token, raw = false, status } = {}) {
+ const form = body instanceof FormData;
+ const res = await fetch(new URL(path, origin), { method, headers: {
+  ...(body && !form ? {'content-type':'application/json'} : {}),
+  ...(token ? {authorization:'Bearer ' + token} : {}),
+ }, body: body && (form ? body : JSON.stringify(body)) });
+ if (status !== undefined) {
+  assert.equal(res.status,status,await res.text());
+  return;
+ }
+ if (!res.ok) throw new Error(method + ' '+path+': HTTP '+res.status+' '+await res.text());
+ return raw ? res : res.json();
+}
+
+const {accessToken: token} = await call('/api/auth/login', {method:'POST',body:{
+ email:process.env.DOP_IMAGE_QA_EMAIL,password:process.env.DOP_IMAGE_QA_PASSWORD,
+}});
+const imageURL = '/api/admin/products/'+id+'/images';
+const category = 'drinks';
+const baseImage = 'uploads/products/sku-04990/can.webp';
+const unitData = (otherPath=baseImage) => [
+ {name:'Lon lẻ',multiplier:1,price:5000,imagePath:otherPath,isDefault:false},
+ {name:'Lốc 6 lon',multiplier:6,price:29000,isDefault:true},
+];
+for (const productId of [id,sibling]) await call('/api/admin/products',{
+ method:'POST',token,body:{id:productId,name:productId,category,active:true,price:5000,initialStock:24,units:unitData()},
+});
+const combo = await call('/api/admin/combos',{
+ method:'POST',token,body:{name:id+' combo',comboPrice:45000,status:'active',items:[{productId:id,qty:1},{productId:sibling,qty:1}]},
+});
+const readAdmin = async () => (await call('/api/admin/products',{token})).find(p=>p.id===id);
+const priorInventory = (await readAdmin()).inventory;
+async function checkThumbnail(expected){
+ const adminRow = await readAdmin();
+ const detail = await call('/api/products/'+id);
+ for(const p of [adminRow,detail]){
+  assert.equal(p.imagePath,expected);
+  assert.equal(p.units.find(u=>u.isDefault).imagePath,expected);
+  assert.equal(p.units.find(u=>!u.isDefault).imagePath,baseImage);
+ }
+ assert.deepEqual(adminRow.inventory,priorInventory);
+ for(const path of ['/api/products','/api/products?availableOnly=1']){
+  const row=(await call(path)).find(p=>p.id===id);
+  assert.equal(row.imagePath,expected);
+  assert.equal(row.units.find(u=>u.isDefault).imagePath,expected);
+ }
+ const adminCombo=await call('/api/admin/combos/'+combo.id,{token});
+ const match=adminCombo.items.find(row=>row.productId===id||row.product?.id===id);
+ assert.equal(match.imagePath??match.product?.imagePath??null,expected);
+}
+async function upload(relative){
+ const bytes=await readFile(resolve(repoImages,relative));
+ const form=new FormData();
+ form.append('file',new Blob([bytes],{type:'image/webp'}),'qa.webp');
+ const result=await call(imageURL,{method:'POST',body:form,token});
+ const response=await call('/'+result.imagePath,{raw:true});
+ assert.equal(response.headers.get('content-type'),'image/webp');
+ assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
+ return result.imagePath;
+}
+await checkThumbnail(null);
+await call(imageURL,{method:'DELETE',status:401});
+const first=await upload('sku-04990/pack.webp');
+await checkThumbnail(first);
+const second=await upload('sku-00362/box.webp');
+assert.notEqual(first,second);
+await checkThumbnail(second);
+await call('/'+first,{status:404});
+// A different SKU's non-default unit still references this upload.
+await call('/api/admin/products/'+sibling,{
+ method:'PATCH',token,body:{name:sibling,category,active:true,price:5000,units:unitData(second)},
+});
+await call(imageURL,{method:'DELETE',token});
+await checkThumbnail(null);
+await call('/'+second,{raw:true});
+await call('/'+baseImage,{raw:true});
+
+const unitsAssets=new Map([
+ ['unit-05823-cup','sku-05823/studio-cup.webp'],
+ ['unit-13828-cup','sku-13828/studio-cup.webp'],
+ ['unit-00058-carton','sku-00058/studio-carton.webp'],
+ ['unit-00355-carton','sku-00355/studio-carton.webp'],
+ ['unit-07617-carton','sku-07617/studio-carton.webp'],
+ ['unit-07617-pack','sku-07617/studio-pack.webp'],
+]);
+const rows=await call('/api/products');
+for(const [unitId,relative] of unitsAssets){
+ const expected='uploads/products/'+relative;
+ const unit=rows.flatMap(p=>p.units??[]).find(u=>u.id===unitId);
+ assert.equal(unit?.imagePath,expected);
+ const got=await call('/'+expected,{raw:true});
+ assert.equal(got.headers.get('content-type'),'image/webp');
+ assert.deepEqual(Buffer.from(await got.arrayBuffer()),await readFile(resolve(repoImages,relative)));
+}
+console.log('Passed: uploads, replacement, deletion, signature/bytes, shared-reference guard, admin/list/detail/combo/default-unit agreement, 6 seeded unit packshots, stock unchanged.');

@@ -10,6 +10,7 @@ import {
   normalizePromoThresholds,
   type PromoThreshold,
 } from '../utils/voucherProgress';
+import { imageForSaleUnit } from '../utils/productArtwork';
 import CatalogProductArtwork from './common/CatalogProductArtwork.vue';
 
 const props = defineProps<{ items: CartItem[]; applied: { code: string; amount: number } | null }>();
@@ -31,7 +32,7 @@ function itemProduct(item: CartItem) {
   if (!product) return undefined;
   if (item.unitId && product.units?.length) {
     const matched = product.units.find(u => u.id === item.unitId);
-    if (matched?.imagePath) return { ...product, imagePath: matched.imagePath };
+    if (matched) return { ...product, imagePath: imageForSaleUnit(product, matched) };
   }
   return product;
 }

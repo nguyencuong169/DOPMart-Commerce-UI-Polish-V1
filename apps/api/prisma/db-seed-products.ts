@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { existsSync, readdirSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 
@@ -59,4 +60,6 @@ execFileSync(
   ['-h', host, '-p', port, '-U', databaseUser, '-d', databaseName, '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', dmlProductsPath],
   { env: appEnv, stdio: 'inherit' },
 );
-console.log('DOPMart product catalog DML applied successfully.');
+const tsx = createRequire(resolve(apiRoot, 'package.json')).resolve('tsx/cli');
+execFileSync(process.execPath, [tsx, 'prisma/db-sync-catalog-images.ts'], { cwd: apiRoot, stdio: 'inherit' });
+console.log('DOPMart product catalog DML and canonical images applied successfully.');

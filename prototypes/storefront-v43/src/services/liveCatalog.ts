@@ -13,6 +13,7 @@ export interface LiveProduct {
  basePrice: number
  oldPrice?: number
  image?: string
+ defaultImage?:string
  isNew: boolean
  isFeatured: boolean
  available: number
@@ -82,6 +83,7 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
    oldPrice:integer(previous)&&previous>price?previous:undefined,
    // A pack-only legacy image is not a substitute for a verified single unit.
    image:selectedUnit?.image??(!selectedUnit||selectedUnit.isDefault||saleUnits.length===1?artworkUrl(value.imagePath,apiBase):undefined),
+   defaultImage:artworkUrl(value.imagePath,apiBase),
    isNew:value.isNew===true,isFeatured:value.isFeatured===true,available,onHand,multiplier,saleUnits,components,
   })
  }
