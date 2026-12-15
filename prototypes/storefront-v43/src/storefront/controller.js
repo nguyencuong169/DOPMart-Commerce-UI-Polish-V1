@@ -895,7 +895,7 @@ function panel(title,content=null,foot=null,back='',left=false,notice=false,
  toast.hidden=true
  Object.assign(copyState,{status:'',fallback:''})
  const key=++panelVersion
- render(h(DrawerPanel,{initial:!wasOpen,page:page?layer:undefined,title,back,left,notice,search,busy:Boolean(submission),sample:Boolean(demonstration&&!submission),
+ render(h(DrawerPanel,{initial:!wasOpen,page:(page||layer==='cart')?layer:undefined,title,back,left,notice,search,busy:Boolean(submission),sample:Boolean(demonstration&&!submission),
   copy:copyState,version:key,onClose:()=>closeDrawer()},{
   default:()=>h(Fragment,{key},Array.isArray(content)?content:[content]),
   footer:()=>h(Fragment,{key},Array.isArray(foot)?foot:[foot]),
@@ -1096,8 +1096,8 @@ function cart(){
   discount()?pair('Tạm tính',money(sum()),'price-row subtotal'):null,
   discount()?pair('Mã '+voucherCode(),'−'+money(discount()),'price-row subtotal'):null,
   notice,
-  h('div',{class:'price-row'},['Tổng cộng ('+sum(false)+' món)',h('strong',money(payable()))]),
-  h('small','Đơn thử · Không thu tiền'),
+  h('div',{class:'price-row grand'},[h('span',['Tổng cộng',h('span',{class:'cart-total-count'},' · '+sum(false)+' món')]),h('strong',money(payable()))]),
+  h('small',{class:'checkout-sample'},'Đơn thử · Không thu tiền'),
   uiAction(isGuest()?'send-part':'checkout',isGuest()?'Gửi lựa chọn':'Tiếp tục','main',{disabled:Boolean(cartIssues().length)}),
   inTeam?iconAction('copy-cart','Sao chép bảng chia tiền','copy',{class:'ghost'}):iconAction('group','Đặt hàng nhóm','people',{class:'ghost'}),
  ]
@@ -1216,14 +1216,17 @@ function checkout(){
  const draft=cartDrafts.get(cartId())||{}
  const savedName=draft.name??(groupMode()?state.group.members[0].name:'')
  const notice=checkoutNotice;checkoutNotice=''
- panel('Thông tin nhận hàng',h('div',{class:'checkout-layout'},[h('section',{class:'stack order-summary'},[
+ panel('Thông tin nhận hàng',[
   notice?uiMessage(notice,'attention'):null,
-  h('span',{class:'help'},'Đơn thử · Dùng thông tin mẫu. DOP Mart không gửi đơn hay thu tiền.'),
-  receipt().markup,services(supplierList(selectedLines())),
-  ]),h('section',{class:'stack delivery-info'},[
-  h(CheckoutForm,{places:state.places,onForget:place=>{state.places.splice(state.places.indexOf(place),1);save()},owner:cartId(),team:Boolean(groupMode()),draft:{name:savedName,office:draft.office||'',note:draft.note||'',remember:draft.remember},onValid:submitOrder}),
-  smallAction('drop-draft','Xóa thông tin đã nhập','muted-action')]),
- ]),[h('div',{class:'price-row'},['Tổng cộng ',h('strong',money(payable()))]),submitAction('checkout','Xác nhận đơn thử')],'cart',false,false,{layer:'checkout'})
+  h('p',{class:'checkout-intro'},'Đơn thử · Dùng thông tin mẫu. Không gửi đơn hay thu tiền.'),
+  h('div',{class:'checkout-layout'},[
+   h('section',{class:'stack delivery-info','aria-label':'Thông tin nhận hàng'},[
+    h(CheckoutForm,{places:state.places,onForget:place=>{state.places.splice(state.places.indexOf(place),1);save()},owner:cartId(),team:Boolean(groupMode()),draft:{name:savedName,office:draft.office||'',note:draft.note||'',remember:draft.remember},onValid:submitOrder}),
+    smallAction('drop-draft','Xóa thông tin đã nhập','muted-action'),
+   ]),
+   h('section',{class:'stack order-summary','aria-label':'Chi tiết đơn'},[receipt().markup,services(supplierList(selectedLines()))]),
+  ]),
+ ],[h('div',{class:'price-row grand'},[h('span','Tổng cộng'),h('strong',money(payable()))]),submitAction('checkout','Xác nhận đơn thử')],'cart',false,false,{layer:'checkout'})
 }
 function clearDraft(){
  const f=$('#checkout')
