@@ -67,9 +67,8 @@ test('product artwork components have no generated or embedded image fallback', 
 });
 
 
-test('start, bootstrap and product seeds do not invoke an image sync', async () => {
-  for (const path of ['package.json', 'apps/api/package.json', 'apps/api/prisma/db-setup.ts',
-    'apps/api/prisma/db-seed-products.ts']) {
+test('start and demo bootstrap do not invoke an image sync', async () => {
+  for (const path of ['package.json', 'apps/api/package.json', 'apps/api/prisma/db-setup.ts']) {
     const script = await readFile(resolve(repoRoot, path), 'utf8');
     assert.doesNotMatch(script, /db:sync-catalog|db-sync-catalog-images|20261215_short_catalog_names/, path);
     if (!path.endsWith('.json')) assert.doesNotMatch(script, /\b(?:copyFile|cpSync)\b/, path);

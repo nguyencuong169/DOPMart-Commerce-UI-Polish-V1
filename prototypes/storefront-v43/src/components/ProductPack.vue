@@ -15,7 +15,7 @@ const studioFrame=computed(()=>failed.value?undefined
 const reflectedPaint=computed(()=>({ ...studioFrame.value?.style, backgroundImage:'url('+JSON.stringify(product.value.image)+')' }))
 const photo=useTemplateRef<HTMLImageElement>('ground-photo')
 const measured=ref<ProductGround>(fallbackGround)
-const floor=computed(()=>studioFrame.value?{...studioGround,width:studioFrame.value.groundWidth}:measured.value)
+const floor=computed(()=>studioFrame.value?{...studioGround,y:studioFrame.value.groundY,width:studioFrame.value.groundWidth}:measured.value)
 watch([()=>props.sku,()=>product.value.image],()=>{failed.value=false;measured.value=fallbackGround})
 watch(floor,value=>{if(props.ground)emit('floor',value)},{immediate:true})
 async function loaded(){

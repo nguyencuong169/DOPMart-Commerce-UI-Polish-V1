@@ -1,40 +1,40 @@
 // v43 framing metadata for the exact assets audited in the seeded catalog.
-interface PhotoFrame { match:string; box:[number,number,number,number]; ratio:number; outline?:string }
+interface PhotoFrame { match:string; box:[number,number,number,number]; ratio:number; alphaFoot?:number; outline?:string }
 const frames:Readonly<Record<string,PhotoFrame>>=Object.freeze({
- "sku-13828": {match:"/uploads/products/sku-13828/studio-product.webp",box:[0.13375,0.07750,0.86500,0.90500],ratio:1},
- "sku-20219": {match:"/uploads/products/sku-20219/studio-product.webp",box:[0.25625,0.08250,0.74125,0.88375],ratio:1},
- "sku-27976": {match:"/uploads/products/sku-27976/studio-product.webp",box:[0.19625,0.07750,0.80250,0.90500],ratio:1},
- "sku-27983": {match:"/uploads/products/sku-27983/studio-product.webp",box:[0.17750,0.07750,0.82375,0.90500],ratio:1},
- "sku-27990": {match:"/uploads/products/sku-27990/studio-product.webp",box:[0.17625,0.07750,0.82250,0.90500],ratio:1},
- "sku-80022": {match:"/uploads/products/sku-80022/studio-product.webp",box:[0.24750,0.07750,0.75000,0.90500],ratio:1},
- "sku-00341": {match:"/uploads/products/sku-00341/studio-product.webp",box:[0.25375,0.07625,0.74375,0.88375],ratio:1},
- "sku-00334": {match:"/uploads/products/sku-00334/studio-product.webp",box:[0.25375,0.07625,0.74375,0.88375],ratio:1},
- "sku-00457": {match:"/uploads/products/sku-00457/studio-product.webp",box:[0.25375,0.07625,0.74375,0.88375],ratio:1},
- "sku-05823": {match:"/uploads/products/sku-05823/studio-product.webp",box:[0.08000,0.07625,0.91875,0.90625],ratio:1},
- "sku-09943": {match:"/uploads/products/sku-09943/studio-product.webp",box:[0.20250,0.07625,0.79750,0.90625],ratio:1},
- "sku-04990": {match:"/uploads/products/sku-04990/pack.webp",box:[0.0547,0.1328,0.9453,0.8691],ratio:1.0},
- "sku-07617": {match:"/uploads/products/sku-07617/can.webp",box:[0.1895,0.0547,0.8125,0.9453],ratio:1.0},
- "sku-42276": {match:"/uploads/products/sku-42276/packshot.webp",box:[0.1328,0.0547,0.8691,0.9453],ratio:1.0},
- "sku-26078": {match:"/uploads/products/sku-26078/packshot.webp",box:[0.1172,0.0547,0.8828,0.9453],ratio:1.0},
- "sku-12880": {match:"/uploads/products/sku-12880/packshot.webp",box:[0.1797,0.0547,0.8203,0.9453],ratio:1.0},
- "sku-12255": {match:"/uploads/products/sku-12255/packshot.webp",box:[0.1328,0.0547,0.8691,0.9453],ratio:1.0},
- "sku-26122": {match:"/uploads/products/sku-26122/packshot.webp",box:[0.1465,0.0547,0.8555,0.9453],ratio:1.0},
- "sku-29031": {match:"/uploads/products/sku-29031/packshot.webp",box:[0.1797,0.0547,0.8223,0.9453],ratio:1.0},
- "sku-23352": {match:"/uploads/products/sku-23352/packshot.webp",box:[0.1562,0.0547,0.8457,0.9453],ratio:1.0},
- "sku-24908": {match:"/uploads/products/sku-24908/packshot.webp",box:[0.1426,0.0547,0.8574,0.9453],ratio:1.0},
- "sku-75708": {match:"/uploads/products/sku-75708/packshot.webp",box:[0.2676,0.0547,0.7324,0.9453],ratio:1.0},
- "sku-03188": {match:"/uploads/products/sku-03188/packshot.webp",box:[0.1816,0.0547,0.8184,0.9453],ratio:1.0},
- "sku-26191": {match:"/uploads/products/sku-26191/packshot.webp",box:[0.1699,0.0547,0.832,0.9453],ratio:1.0},
- "sku-23291": {match:"/uploads/products/sku-23291/packshot.webp",box:[0.1465,0.0547,0.8555,0.9453],ratio:1.0},
- "sku-22348": {match:"/uploads/products/sku-22348/packshot.webp",box:[0.1484,0.0547,0.8535,0.9453],ratio:1.0},
+ "sku-13828": {match:"/uploads/products/sku-13828/studio-product.webp",alphaFoot:0.90000,box:[0.13375,0.07750,0.86500,0.90500],ratio:1},
+ "sku-20219": {match:"/uploads/products/sku-20219/studio-product.webp",alphaFoot:0.97802,box:[0.25625,0.08250,0.74125,0.88375],ratio:1},
+ "sku-27976": {match:"/uploads/products/sku-27976/studio-product.webp",alphaFoot:0.97209,box:[0.19625,0.07750,0.80250,0.90500],ratio:1},
+ "sku-27983": {match:"/uploads/products/sku-27983/studio-product.webp",alphaFoot:0.96680,box:[0.17750,0.07750,0.82375,0.90500],ratio:1},
+ "sku-27990": {match:"/uploads/products/sku-27990/studio-product.webp",alphaFoot:0.96680,box:[0.17625,0.07750,0.82250,0.90500],ratio:1},
+ "sku-80022": {match:"/uploads/products/sku-80022/studio-product.webp",alphaFoot:0.95933,box:[0.24750,0.07750,0.75000,0.90500],ratio:1},
+ "sku-00341": {match:"/uploads/products/sku-00341/studio-product.webp",alphaFoot:0.94434,box:[0.25375,0.07625,0.74375,0.88375],ratio:1},
+ "sku-00334": {match:"/uploads/products/sku-00334/studio-product.webp",alphaFoot:0.94336,box:[0.25375,0.07625,0.74375,0.88375],ratio:1},
+ "sku-00457": {match:"/uploads/products/sku-00457/studio-product.webp",alphaFoot:0.94629,box:[0.25375,0.07625,0.74375,0.88375],ratio:1},
+ "sku-05823": {match:"/uploads/products/sku-05823/studio-product.webp",alphaFoot:0.90625,box:[0.08000,0.07625,0.91875,0.90625],ratio:1},
+ "sku-09943": {match:"/uploads/products/sku-09943/studio-product.webp",alphaFoot:0.96777,box:[0.20250,0.07625,0.79750,0.90625],ratio:1},
+ "sku-04990": {match:"/uploads/products/sku-04990/pack.webp",alphaFoot:0.86719,box:[0.0547,0.1328,0.9453,0.8691],ratio:1.0},
+ "sku-07617": {match:"/uploads/products/sku-07617/can.webp",alphaFoot:0.97847,box:[0.1895,0.0547,0.8125,0.9453],ratio:1.0},
+ "sku-42276": {match:"/uploads/products/sku-42276/packshot.webp",alphaFoot:0.96582,box:[0.1328,0.0547,0.8691,0.9453],ratio:1.0},
+ "sku-26078": {match:"/uploads/products/sku-26078/packshot.webp",alphaFoot:0.95605,box:[0.1172,0.0547,0.8828,0.9453],ratio:1.0},
+ "sku-12880": {match:"/uploads/products/sku-12880/packshot.webp",alphaFoot:0.97847,box:[0.1797,0.0547,0.8203,0.9453],ratio:1.0},
+ "sku-12255": {match:"/uploads/products/sku-12255/packshot.webp",alphaFoot:0.95996,box:[0.1328,0.0547,0.8691,0.9453],ratio:1.0},
+ "sku-26122": {match:"/uploads/products/sku-26122/packshot.webp",alphaFoot:0.97847,box:[0.1465,0.0547,0.8555,0.9453],ratio:1.0},
+ "sku-29031": {match:"/uploads/products/sku-29031/packshot.webp",alphaFoot:0.97289,box:[0.1797,0.0547,0.8223,0.9453],ratio:1.0},
+ "sku-23352": {match:"/uploads/products/sku-23352/packshot.webp",alphaFoot:0.98086,box:[0.1562,0.0547,0.8457,0.9453],ratio:1.0},
+ "sku-24908": {match:"/uploads/products/sku-24908/packshot.webp",alphaFoot:0.95410,box:[0.1426,0.0547,0.8574,0.9453],ratio:1.0},
+ "sku-75708": {match:"/uploads/products/sku-75708/packshot.webp",alphaFoot:0.96777,box:[0.2676,0.0547,0.7324,0.9453],ratio:1.0},
+ "sku-03188": {match:"/uploads/products/sku-03188/packshot.webp",alphaFoot:0.95898,box:[0.1816,0.0547,0.8184,0.9453],ratio:1.0},
+ "sku-26191": {match:"/uploads/products/sku-26191/packshot.webp",alphaFoot:0.96680,box:[0.1699,0.0547,0.832,0.9453],ratio:1.0},
+ "sku-23291": {match:"/uploads/products/sku-23291/packshot.webp",alphaFoot:0.96680,box:[0.1465,0.0547,0.8555,0.9453],ratio:1.0},
+ "sku-22348": {match:"/uploads/products/sku-22348/packshot.webp",alphaFoot:0.96582,box:[0.1484,0.0547,0.8535,0.9453],ratio:1.0},
 })
 
 // Seeded base-unit photos may have a backdrop; clip their original silhouette
 // without changing the file or using the multipack replacement for a single.
 const singles:Readonly<Record<string,PhotoFrame>>=Object.freeze({
- "sku-00058": {match:"/uploads/products/sku-00058/box.webp",box:[.3275,.075,.67625,.88875],ratio:1},
- "sku-00355": {match:"/uploads/products/sku-00355/box.webp",box:[.3225,.065,.68125,.90375],ratio:1},
- "sku-00362": {match:"/uploads/products/sku-00362/box.webp",box:[.2575,.07625,.74,.905],ratio:1},
+ "sku-00058": {match:"/uploads/products/sku-00058/box.webp",alphaFoot:0.98166,box:[.3275,.075,.67625,.88875],ratio:1},
+ "sku-00355": {match:"/uploads/products/sku-00355/box.webp",alphaFoot:0.97852,box:[.3225,.065,.68125,.90375],ratio:1},
+ "sku-00362": {match:"/uploads/products/sku-00362/box.webp",alphaFoot:0.93848,box:[.2575,.07625,.74,.905],ratio:1},
  "sku-04990": {match:"/uploads/products/sku-04990/can.jpg",box:[.337,.089,.662,.939],ratio:1,
   outline:"polygon(34.5% 12.7%,36.2% 10.1%,40% 9.1%,45% 8.9%,54% 8.9%,60% 9.4%,64% 11%,65.5% 13.1%,65.5% 15.1%,66.2% 18%,65.2% 85%,64.2% 90%,61.1% 92.3%,56.7% 93.5%,47% 93.9%,40.5% 93.2%,36.7% 91.4%,34.7% 88.2%,33.7% 18.4%,34.7% 15.1%)"},
  "sku-05823": {match:"/uploads/products/sku-05823/cup.jpg",box:[.12,.179,.884,.84],ratio:1,
@@ -43,7 +43,7 @@ const singles:Readonly<Record<string,PhotoFrame>>=Object.freeze({
   outline:"polygon(18% 24%,19.2% 20.7%,22.3% 18.8%,26.4% 18.2%,71% 18.2%,78.5% 18.6%,80.7% 20.8%,81.7% 25%,83.2% 33%,85.2% 49%,85% 53.5%,83% 55.9%,77.9% 58%,75.9% 71.1%,74% 79.4%,72.2% 82.7%,68.3% 85.3%,62.5% 87.4%,55.8% 88.7%,49.6% 89.1%,41.5% 88.4%,34% 86.2%,29.3% 83.3%,25.7% 78.7%,24% 72%,21.8% 57.7%,17% 55.4%,15.6% 53.2%,15.9% 49.1%,16.3% 42%,17% 31%)"},
 })
 
-const cleanRedBull:PhotoFrame={match:'/uploads/products/sku-04990/can.webp',box:[.22375,.0775,.77625,.905],ratio:1}
+const cleanRedBull:PhotoFrame={match:'/uploads/products/sku-04990/can.webp',alphaFoot:0.92578,box:[.22375,.0775,.77625,.905],ratio:1}
 
 // The seeded JPEGs are still valid DB paths on installations that have not
 // synced WebPs. Clip only these exact originals; never substitute a frontend file.
@@ -77,7 +77,10 @@ function fitPhoto(frame:PhotoFrame,currentImage:string) {
  // Tall cartons and wide multipacks keep their aspect ratios; no label is stretched.
  const h=Math.min(.86/(y1-y0),.91/((x1-x0)*frame.ratio)),w=h*frame.ratio
  const pct=(n:number)=>(100*n).toFixed(3)+'%'
- return {src:currentImage,groundWidth:(x1-x0)*w,style:{
+ // The framing box controls size, not where the opaque pixels end.
+ // Project the audited alpha foot through that crop without moving the art.
+ const groundY=Math.min(1,.94+((frame.alphaFoot??y1)-y1)*h)
+ return {src:currentImage,groundY,groundWidth:(x1-x0)*w,style:{
   width:pct(w),height:pct(h),left:pct(.5-(x0+x1)*w/2),top:pct(.94-y1*h),
   clipPath:frame.outline,
  }}

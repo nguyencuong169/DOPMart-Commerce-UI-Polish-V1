@@ -79,95 +79,59 @@ ON CONFLICT ("id") DO UPDATE SET
   "isFeatured" = EXCLUDED."isFeatured",
   "active" = EXCLUDED."active";
 
-INSERT INTO "Inventory" ("productId", "quantity", "reservedQuantity", "updatedAt") VALUES
-  ('sku-00362', 8, 0, NOW()),
-  ('sku-00058', 8, 0, NOW()),
-  ('sku-00355', 8, 0, NOW()),
-  ('sku-05823', 4, 0, NOW()),
-  ('sku-13828', 12, 0, NOW()),
-  ('sku-04990', 12, 0, NOW()),
-  ('sku-07617', 6, 0, NOW()),
-  ('sku-42276', 4, 0, NOW()),
-  ('sku-26078', 4, 0, NOW()),
-  ('sku-12880', 4, 0, NOW()),
-  ('sku-12255', 4, 0, NOW()),
-  ('sku-26122', 3, 0, NOW()),
-  ('sku-29031', 3, 0, NOW()),
-  ('sku-23352', 3, 0, NOW()),
-  ('sku-24908', 3, 0, NOW()),
-  ('sku-75708', 5, 0, NOW()),
-  ('sku-03188', 4, 0, NOW()),
-  ('sku-27976', 4, 0, NOW()),
-  ('sku-27990', 4, 0, NOW()),
-  ('sku-27983', 4, 0, NOW()),
-  ('sku-26191', 2, 0, NOW()),
-  ('sku-09943', 2, 0, NOW()),
-  ('sku-00341', 2, 0, NOW()),
-  ('sku-00334', 2, 0, NOW()),
-  ('sku-00457', 2, 0, NOW()),
-  ('sku-20219', 2, 0, NOW()),
-  ('sku-80022', 1, 0, NOW()),
-  ('sku-23291', 4, 0, NOW()),
-  ('sku-22348', 4, 0, NOW())
-ON CONFLICT ("productId") DO UPDATE SET
-  "quantity" = EXCLUDED."quantity",
-  "updatedAt" = NOW();
-
-INSERT INTO "StockReceipt" ("id", "reference", "supplierName", "notes", "status", "createdBy", "createdAt", "confirmedAt")
-SELECT
-  'rcpt-winmart-latest-01',
-  'PN-WINMART-LATEST-01',
-  'WinMart',
-  'Nhập lô hàng mới nhất từ đơn WinMart (29 mặt hàng, số lượng theo đơn vị cơ sở, giá vốn bình quân gia quyền).',
-  'CONFIRMED',
-  s."id",
-  NOW(),
-  NOW()
+-- Increase only the opening balances of newly seeded SKUs. The receipt ledger
+-- is written from those same INSERT results, never from a live balance.
+INSERT INTO "StockReceipt" ("id","reference","supplierName","notes","status","createdBy","createdAt","confirmedAt")
+SELECT 'rcpt-winmart-latest-01','PN-WINMART-LATEST-01','WinMart',
+ 'Tồn đầu kỳ mô phỏng trên danh mục WinMart, tính theo đơn vị cơ sở.',
+ 'CONFIRMED', s.id, NOW()-INTERVAL '8 days', NOW()-INTERVAL '8 days'
 FROM "Staff" s
-ORDER BY CASE WHEN s."id" = 'seed-staff-1' THEN 0 ELSE 1 END, s."id"
-LIMIT 1
+ORDER BY CASE WHEN s.id='seed-staff-1' THEN 0 ELSE 1 END,s.id LIMIT 1
 ON CONFLICT ("id") DO NOTHING;
-INSERT INTO "StockReceiptItem" ("id", "receiptId", "productId", "quantity", "unitCost")
-SELECT
-  'sri-latest-' || p."id",
-  'rcpt-winmart-latest-01',
-  p."id",
-  i."quantity",
-  p."costPrice"
-FROM "Product" p
-JOIN "Inventory" i ON i."productId" = p."id"
-WHERE EXISTS (SELECT 1 FROM "StockReceipt" r WHERE r."id" = 'rcpt-winmart-latest-01')
-  AND p."id" IN (
-    'sku-00362','sku-00058','sku-00355','sku-05823','sku-13828','sku-04990','sku-07617',
-    'sku-42276','sku-26078','sku-12880','sku-12255','sku-26122','sku-29031','sku-23352','sku-24908',
-    'sku-75708',
-    'sku-03188','sku-27976','sku-27990','sku-27983','sku-26191','sku-09943','sku-00341','sku-00334','sku-00457','sku-20219','sku-80022',
-    'sku-23291','sku-22348'
-  )
-ON CONFLICT ("receiptId", "productId") DO UPDATE SET
-  "quantity" = EXCLUDED."quantity",
-  "unitCost" = EXCLUDED."unitCost";
-
-INSERT INTO "StockMovement" ("id", "productId", "delta", "reason", "staffId", "receiptId", "createdAt")
-SELECT
-  'sm-latest-' || p."id",
-  p."id",
-  i."quantity",
-  'OPENING_STOCK_RECEIPT',
-  r."createdBy",
-  r."id",
-  NOW()
-FROM "Product" p
-JOIN "Inventory" i ON i."productId" = p."id"
-JOIN "StockReceipt" r ON r."id" = 'rcpt-winmart-latest-01'
-WHERE p."id" IN (
-    'sku-00362','sku-00058','sku-00355','sku-05823','sku-13828','sku-04990','sku-07617',
-    'sku-42276','sku-26078','sku-12880','sku-12255','sku-26122','sku-29031','sku-23352','sku-24908',
-    'sku-75708',
-    'sku-03188','sku-27976','sku-27990','sku-27983','sku-26191','sku-09943','sku-00341','sku-00334','sku-00457','sku-20219','sku-80022',
-    'sku-23291','sku-22348'
-  )
-ON CONFLICT ("id") DO NOTHING;
+WITH opening(sku,qty) AS (VALUES
+  ('sku-00362', 88),
+  ('sku-00058', 88),
+  ('sku-00355', 88),
+  ('sku-05823', 56),
+  ('sku-13828', 120),
+  ('sku-04990', 120),
+  ('sku-07617', 72),
+  ('sku-42276', 56),
+  ('sku-26078', 56),
+  ('sku-12880', 56),
+  ('sku-12255', 56),
+  ('sku-26122', 48),
+  ('sku-29031', 48),
+  ('sku-23352', 48),
+  ('sku-24908', 48),
+  ('sku-75708', 64),
+  ('sku-03188', 56),
+  ('sku-27976', 56),
+  ('sku-27990', 56),
+  ('sku-27983', 56),
+  ('sku-26191', 40),
+  ('sku-09943', 40),
+  ('sku-00341', 40),
+  ('sku-00334', 40),
+  ('sku-00457', 40),
+  ('sku-20219', 40),
+  ('sku-80022', 32),
+  ('sku-23291', 56),
+  ('sku-22348', 56)
+), inserted AS (
+ INSERT INTO "Inventory" ("productId","quantity","reservedQuantity","updatedAt")
+ SELECT sku,qty,0,NOW() FROM opening
+ ON CONFLICT ("productId") DO NOTHING
+ RETURNING "productId",quantity
+), receipt_lines AS (
+ INSERT INTO "StockReceiptItem" ("id","receiptId","productId","quantity","unitCost")
+ SELECT 'sri-latest-'||i."productId",'rcpt-winmart-latest-01',i."productId",i.quantity,p."costPrice"
+ FROM inserted i JOIN "Product" p ON p.id=i."productId"
+ RETURNING "productId",quantity,"receiptId"
+)
+INSERT INTO "StockMovement" ("id","productId","delta","reason","staffId","receiptId","createdAt")
+SELECT 'sm-latest-'||i."productId",i."productId",i.quantity,'OPENING_STOCK_RECEIPT',r."createdBy",r.id,r."confirmedAt"
+FROM receipt_lines i JOIN "StockReceipt" r ON r.id=i."receiptId";
 
 -- Synchronized multi-unit packaging & per-unit studio packshots for drink/dairy SKUs
 INSERT INTO "ProductUnit" (

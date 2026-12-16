@@ -19,10 +19,11 @@ Xem diff với DDL đã commit và kiểm tra tương thích `schema.prisma` tr�
 
 ## Khởi tạo demo có dữ liệu đầy đủ
 
-Tạo **DB PostgreSQL local rỗng** với tên như `dopmart_demo`, schema `public`, thuộc role cấu hình trong bản local của `apps/api/.env`. DB đang dùng cho cửa hàng không phải mục tiêu. Chạy `npm ci`, `npm run db:setup`, rồi `npm run dev:all:v43`.
+Tạo **DB PostgreSQL local rỗng** với tên như `dopmart_demo`, schema `public`, thuộc role cấu hình trong bản local của `apps/api/.env`. DB đang dùng cho cửa hàng không phải mục tiêu. Cài phụ thuộc theo hướng dẫn, chạy **một lệnh** `npm run db:setup`, rồi `npm run dev:all:v43`. Không cần `psql` hoặc chạy seed sản phẩm, combo, voucher riêng.
 
-- Nếu có bộ export, setup dùng DDL/DML export và thêm tài khoản/đơn mẫu. Đơn giao xong mẫu được chọn từ SKU đang còn hàng, không phải New hoặc Sale; không trừ lại tồn mở đầu của DB demo. Thiếu dữ liệu hoặc path ảnh thì setup báo lỗi, không tự bịa dữ liệu thay bản export.
-- Nếu chưa có bộ export, setup dùng baseline có trong repo: bảy danh mục, 29 SKU, tồn kho tính theo đơn vị lẻ, giá ưu đãi theo lốc/vỉ, không seed thùng; combo/voucher tính hạn từ ngày setup; sản phẩm Sale và đơn giao xong mẫu tách SKU khỏi New.
+- Nếu có bộ export, setup dùng DDL/DML export và thêm tài khoản/đơn mẫu. Tồn từ bản xuất trở thành tồn đầu kỳ của DB demo, có bút toán mở sổ riêng. Những đơn mới mô phỏng chỉ thay đổi tồn và giữ chỗ trên DB demo; không chép đơn/lịch sử kho từ DB gốc. Đơn giao xong lẻ được chọn từ SKU đang còn hàng, không thuộc New hoặc Sale. Thiếu dữ liệu hoặc path ảnh thì setup báo lỗi, không tự bịa dữ liệu thay bản export.
+- Nếu chưa có bộ export, setup dùng baseline có trong repo: bảy danh mục, 29 SKU, tồn kho tính theo đơn vị lẻ, giá ưu đãi theo lốc/vỉ, không seed thùng; stock đầu kỳ được tăng để thử nhiều lượt mua và quy cách; combo/voucher dùng mốc tương đối từ ngày setup. Combo có mẫu 2–4 món, giới hạn theo ngày/giờ/suất và các trạng thái tạm ngừng, chưa mở, hết hạn. Voucher có giảm phần trăm/tiền cố định, có và không giới hạn lượt, đã hết lượt, hết hạn, chưa mở và tạm ngừng; mẫu vận chuyển luôn tắt vì giao nội bộ miễn phí.
+- Bộ đơn mẫu có giao xong, chờ xử lý, xác nhận, đang giao và đã hủy. Giao xong trừ tồn theo quy cách và ghi xuất kho; đơn đang xử lý chỉ giữ chỗ; đơn hủy không làm đổi tồn. Setup đối soát tồn, số giữ chỗ, chứng từ, dòng đơn, số suất combo và lượt voucher trước khi commit.
 - Khởi tạo áp dụng SQL và tài khoản trong một giao dịch. Không có lệnh drop/reset; chạy lại vào DB có bảng bị từ chối. Mỗi lần cần reset test, tạo một DB mới rỗng. Terminal và `TEST_LOGIN_ACCOUNTS.generated.md` hiển thị email/mật khẩu mới; file bị Git ignore.
 - DOP Deals/Sales, DOP New và DOP Best Seller không dùng trùng SKU trên cả hai storefront. Ưu tiên có giảm giá ở đơn vị lẻ → mới → bán chạy. Bán chạy xếp theo số đơn vị vật lý giao xong trong 30 ngày; không dùng cờ Nổi bật hoặc đơn chờ/hủy.
 
@@ -60,6 +61,6 @@ Lệnh chỉ thêm `GroupOrderItem.unitId`, cập nhật khóa duy nhất để 
 
 Tồn kho luôn tính bằng đơn vị cơ sở. Số lượng thành phần combo tính theo đơn vị bán mặc định của từng sản phẩm (ví dụ 1 lốc = 4 hộp); giá bán combo đã cấu hình không bị ghi đè. Giỏ nhóm giữ quy cách đã chọn/sao chép; yêu cầu cũ không chỉ định quy cách dùng đơn vị bán mặc định hiển thị. Đơn mới lưu tên, mã, hệ số và giá vốn theo quy cách, cộng số lượng vật lý theo SKU. Đặt giữ chỗ, hủy trả giữ chỗ, và chỉ khi giao xong mới trừ tồn vật lý.
 
-Seed mới ghi giá vốn nhập theo đơn vị cơ sở cho các SKU lốc đã biết, không đổi giá bán hoặc số tồn seed. Không chạy lại seed lên DB đang dùng. Các DB đã nhập seed cũ có thể còn giá vốn tính theo lốc; đối chiếu sổ nhập và xác nhận giá vốn theo hộp/lon trước khi tin báo cáo lãi. Migration trên không ghi đè giá vốn của DB hiện hữu.
+Cập nhật quy cách không đổi giá bán hoặc tồn của DB hiện hữu. Bộ seed demo ghi giá vốn nhập theo đơn vị cơ sở, với số tồn riêng cho môi trường test. Không chạy lại seed lên DB đang dùng. Các DB đã nhập seed cũ có thể còn giá vốn tính theo lốc; đối chiếu sổ nhập và xác nhận giá vốn theo hộp/lon trước khi tin báo cáo lãi. Migration trên không ghi đè giá vốn của DB hiện hữu.
 
 Không dùng bản cập nhật này để tự điều chỉnh đơn đã phát sinh sai trước đây. Kiểm kê và đối soát các đơn cũ riêng trước khi điều chỉnh tồn.

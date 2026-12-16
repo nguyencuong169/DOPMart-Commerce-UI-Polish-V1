@@ -20,3 +20,18 @@ test('API catalog and commerce stay on the one configured Prisma datasource', ()
   const entry = readFileSync(root('apps/api/src/main.ts'), 'utf8');
   assert.match(entry, /if \(!process\.env\.DATABASE_URL\?\.trim\(\)\) throw/);
 });
+
+test('setup is the only public demo seed command and does not use psql', () => {
+  const main = JSON.parse(readFileSync(root('package.json'), 'utf8')).scripts;
+  const api = JSON.parse(readFileSync(root('apps/api/package.json'), 'utf8')).scripts;
+  assert.equal(main['db:setup'], 'npm run db:setup -w @dopmart/api');
+  assert.match(api['db:setup'], /db-setup\.ts$/);
+  for (const scripts of [main, api]) {
+    assert.deepEqual(Object.keys(scripts).filter(name => /^db:seed(?::|$)/.test(name)), []);
+  }
+  const entry = readFileSync(root('apps/api/prisma/db-setup.ts'), 'utf8');
+  assert.match(entry, /assertDemoTarget\(databaseUrl\)/);
+  assert.match(entry, /only initializes an empty demo DB/);
+  assert.match(entry, /verifyDemoCatalog\(db\)/);
+  assert.doesNotMatch(entry, /\bpsql(?:\.exe)?\b/);
+});

@@ -1,5 +1,6 @@
 """Run after db:setup on disposable PostgreSQL. Never use real API accounts."""
 import json
+from collections import Counter
 import os
 from pathlib import Path
 import re
@@ -46,7 +47,9 @@ for role,email,password in accounts:
     assert 'accessToken' in result or 'token' in result, role
     if role=='SUPER_ADMIN':
         orders = get('/api/admin/orders', token=result['accessToken'])
-        assert isinstance(orders,list) and len(orders)==6 and all(o['status']=='completed' for o in orders)
+        assert isinstance(orders,list)
+        counts = Counter(o['status'] for o in orders)
+        assert counts == {'completed': 7, 'pending': 1, 'confirmed': 1, 'shipping': 1, 'cancelled': 1}, counts
 print(f'4 ports, {len(ordinary)} SKUs, {len(accounts)} logins; distinct shelves:', {k:len(v) for k,v in groups.items()})
 
 if os.getenv('CHROME'):

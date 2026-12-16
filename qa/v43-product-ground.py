@@ -62,15 +62,45 @@ with sync_playwright() as driver:
             mirror.append(probe);
             const depth=probe.getBoundingClientRect().height;
             probe.remove();
+            const after=getComputedStyle(shadow,'::after');
+            const echoPack=mirror.closest('.ground-pack');
+            const floor=echoPack.getBoundingClientRect().top+echoPack.offsetHeight*parseFloat(getComputedStyle(echoPack).getPropertyValue('--floor-y'))/100;
             return {cast:shadow.offsetWidth, pack:pair.offsetWidth,
+              castLeft:parseFloat(after.left)+parseFloat(after.width)/2 < shadow.offsetWidth*.29,
+              gap:mirror.getBoundingClientRect().top-floor,
               echoEnd:mirror.getBoundingClientRect().top + depth,
               title:card.querySelector('strong').getBoundingClientRect().top,
               castAngle:new DOMMatrix(getComputedStyle(shadow,'::after').transform).b};
         }""")
         expect(shelf.locator(".shade").first).to_be_visible()
         assert geometry["cast"] >= geometry["pack"]*1.20,geometry
-        assert abs(geometry["castAngle"]-.5)<.01,geometry
+        if width>=801:
+            assert geometry["castLeft"] and abs(geometry["castAngle"])<.01,geometry
+            assert 9<=geometry["gap"]<=13,geometry
+        else:
+            assert abs(geometry["castAngle"]-.5)<.01,geometry
         assert geometry["echoEnd"] <= geometry["title"]+2,geometry
+        if width>=801:
+            # Verify the cast is visible in the painted pixels, not just that CSS points left.
+            red_bull=shelf.locator(".shop-card").filter(has_text="Red Bull").first
+            floor=red_bull.locator(".main-pack .ground-pack").evaluate("""pack=>{
+              const r=pack.getBoundingClientRect(),s=getComputedStyle(pack);
+              return {x:r.left+r.width*.5,y:r.top+r.height*parseFloat(s.getPropertyValue('--floor-y'))/100,
+                half:r.width*parseFloat(s.getPropertyValue('--floor-width'))/2};
+            }""")
+            windows=[
+                {"x":int(floor["x"]-floor["half"])-42,"y":int(floor["y"])-3,"width":40,"height":8},
+                {"x":int(floor["x"]+floor["half"])+2,"y":int(floor["y"])-3,"width":40,"height":8},
+                {"x":int(floor["x"]-floor["half"])-85,"y":int(floor["y"])-3,"width":28,"height":8}
+            ]
+            before=[Image.open(BytesIO(page.screenshot(clip=box))).convert("L") for box in windows]
+            no_cast=page.add_style_tag(content="#viewport .shelf-grid .shop-art .shade::after{visibility:hidden!important}")
+            after=[Image.open(BytesIO(page.screenshot(clip=box))).convert("L") for box in windows]
+            no_cast.evaluate("tag=>tag.remove()")
+            darkening=[sum(b-a for a,b in zip(old.tobytes(),new.tobytes()))/(old.width*old.height)
+                       for old,new in zip(before,after)]
+            assert darkening[0]>=5 and darkening[0]>darkening[1]+5,darkening
+            assert darkening[0]>darkening[2]>=1,darkening # Tail is visible but lighter.
         if width!=320:
             page.screenshot(path=str(shots/f"ground-shelf-{width}.png"),animations="disabled")
 
@@ -101,11 +131,23 @@ with sync_playwright() as driver:
                 const echo=getComputedStyle(mirror.querySelector('.reflection-paint')).backgroundImage;
                 const rect=pack.getBoundingClientRect();
                 const expected=rect.top+parseFloat(getComputedStyle(pack).getPropertyValue('--floor-y'))*rect.height/100;
-                return echo.includes(art.currentSrc) && Math.abs(mirror.getBoundingClientRect().top-expected)<1
+                const gap=mirror.getBoundingClientRect().top-expected;
+                const probe=document.createElement('i');
+                probe.style.cssText='position:absolute;height:var(--mirror-end);width:0';
+                mirror.append(probe);
+                const echoEnd=probe.getBoundingClientRect().bottom;
+                probe.remove();
+                const cast=el.querySelector('.detail-cast-shadow');
+                const angle=new DOMMatrix(getComputedStyle(cast).transform).b;
+                const desktop=matchMedia('(min-width:801px) and (min-height:526px) and (min-aspect-ratio:11/10)').matches;
+                const castRect=cast.getBoundingClientRect();
+                const foot=rect.left+rect.width*parseFloat(getComputedStyle(pack).getPropertyValue('--floor-x'))/100;
+                return echo.includes(art.currentSrc)
                   && getComputedStyle(mirror).maskImage!=='none'
                   && Number(getComputedStyle(mirror).opacity)>=.32
                   && parseFloat(getComputedStyle(pack).getPropertyValue('--detail-mirror-depth'))>=13
-                  && Math.abs(new DOMMatrix(getComputedStyle(el.querySelector('.detail-cast-shadow')).transform).b-.5)<.01;
+                  && (desktop ? gap>=6 && gap<=11 && echoEnd<=el.getBoundingClientRect().bottom && Math.abs(angle)<.01 && (castRect.left+castRect.right)/2<foot
+                    : Math.abs(gap)<1 && Math.abs(angle-.5)<.01);
             }""")
         check_detail(collection,"Red Bull")
         if width!=320:

@@ -42,6 +42,8 @@ npm run db:setup
 npm run dev:all:v43
 ```
 
+`db:setup` is the only demo initialization command; it loads the demo DDL/DML and runs reconciliation in one pass. It does not require `psql` in PATH. Do not run setup after a pull if you want to keep using the existing DB. For the V43 UI on that DB, keep the current API configuration and start with `npm run dev:all:v43`.
+
 Setup refuses an existing schema, non-local hosts and non-demo database names. It never drops data or synchronizes image files. The terminal and Git-ignored `TEST_LOGIN_ACCOUNTS.generated.md` show the demo logins.
 
 The existing API DB remains authoritative. To build a demo from it, run the read-only export on the API host first. See [database workflow](docs/database-workflow.md) for commands, exactly what is exported and how to keep API image files available.

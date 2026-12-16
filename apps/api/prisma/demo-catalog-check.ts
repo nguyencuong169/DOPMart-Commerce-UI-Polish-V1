@@ -21,6 +21,49 @@ export async function verifyDemoCatalog(db: Client) {
       OR EXISTS (SELECT 1 FROM "ProductUnit" u WHERE u."productId"=p.id AND (u.multiplier<1 OR u.price<0))
     ) LIMIT 10`);
   if (malformed.length) throw new Error('Missing inventory or valid sale units: '+malformed.map(p=>p.id).join(', '));
+  const {rows: unbalanced} = await db.query(`
+    WITH sold AS (
+      SELECT o.id AS order_id,l."productId",sum(l.quantity::bigint*l."unitMultiplier") AS qty
+      FROM "OrderItem" l JOIN "Order" o ON o.id=l."orderId"
+      WHERE o.status='completed' GROUP BY o.id,l."productId"
+    ), held AS (
+      SELECT l."productId",sum(l.quantity::bigint*l."unitMultiplier") AS qty
+      FROM "OrderItem" l JOIN "Order" o ON o.id=l."orderId"
+      WHERE o.status IN ('pending','confirmed','shipping') GROUP BY l."productId"
+    ), moved AS (SELECT "productId",sum(delta) AS qty FROM "StockMovement" GROUP BY "productId"),
+    receipts AS (
+      SELECT r."productId",sum(r.quantity::bigint*r.multiplier) AS qty
+      FROM "StockReceiptItem" r JOIN "StockReceipt" h ON h.id=r."receiptId"
+      WHERE h.status='CONFIRMED' GROUP BY r."productId"
+    ), opening AS (
+      SELECT "productId",sum(delta) AS qty FROM "StockMovement"
+      WHERE reason='OPENING_STOCK_RECEIPT' GROUP BY "productId"
+    ), combo_usage AS (
+      SELECT l."comboId",sum(l.quantity) AS qty FROM "OrderCombo" l
+      JOIN "Order" o ON o.id=l."orderId" WHERE o.status<>'cancelled' GROUP BY l."comboId"
+    ), order_totals AS (
+      SELECT "orderId",sum(quantity::bigint*"unitPrice") AS subtotal FROM "OrderItem" GROUP BY "orderId"
+    ), voucher_usage AS (
+      SELECT "promotionCode",count(*) AS used FROM "Order"
+      WHERE status<>'cancelled' AND discount>0 GROUP BY "promotionCode"
+    )
+    SELECT 'inventory '||i."productId" AS problem FROM "Inventory" i
+    LEFT JOIN held h ON h."productId"=i."productId" LEFT JOIN moved m ON m."productId"=i."productId"
+    WHERE i.quantity<>COALESCE(m.qty,0) OR i."reservedQuantity"<>COALESCE(h.qty,0)
+       OR i."reservedQuantity">i.quantity
+    UNION ALL SELECT 'receipt '||COALESCE(r."productId",m."productId") FROM receipts r
+    FULL JOIN opening m ON m."productId"=r."productId" WHERE r.qty IS DISTINCT FROM m.qty
+    UNION ALL SELECT 'sold '||s.order_id||'/'||s."productId" FROM sold s
+    WHERE NOT EXISTS (SELECT 1 FROM "StockMovement" m WHERE m."productId"=s."productId"
+      AND m.reason='ORDER_DELIVERED:'||s.order_id AND m.delta=-s.qty)
+    UNION ALL SELECT 'combo '||c.id FROM "Combo" c LEFT JOIN combo_usage u ON u."comboId"=c.id
+    WHERE c."quantitySold"<>COALESCE(u.qty,0) OR (c."quantityLimit">0 AND c."quantitySold">c."quantityLimit")
+    UNION ALL SELECT 'order '||o.id FROM "Order" o LEFT JOIN order_totals t ON t."orderId"=o.id
+    WHERE o.subtotal IS DISTINCT FROM t.subtotal OR o.total<>o.subtotal+o."shippingFee"-o.discount
+       OR o.discount<>o."shippingDiscount"+o."merchandiseDiscount"
+    UNION ALL SELECT 'voucher '||p.code FROM "Promotion" p JOIN voucher_usage u ON u."promotionCode"=p.code
+    WHERE p."quantityLimit">0 AND u.used>p."quantityLimit"`);
+  if (unbalanced.length) throw new Error('Unbalanced demo data: '+unbalanced.map(row=>row.problem).join(', '));
   const roots:Record<string,string> = {
     products: resolve(process.env.PRODUCT_IMAGES_ROOT || 'uploads/products'),
     categories: resolve(process.env.CATEGORY_IMAGES_ROOT || 'uploads/categories'),

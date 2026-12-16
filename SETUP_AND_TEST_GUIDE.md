@@ -4,7 +4,7 @@
 
 - Node.js 22 và npm. Prototype v43 yêu cầu Node.js 22.18 trở lên.
 - PostgreSQL 16 đang chạy trên Windows.
-- PostgreSQL Command Line Tools (`psql`) có trong PATH hoặc nằm trong thư mục cài đặt mặc định.
+- Có thể tạo DB qua pgAdmin; `db:setup` không cần `psql` trong PATH.
 
 Kiểm tra:
 ```powershell
@@ -12,7 +12,6 @@ node --version
 npm --version
 Get-Service *postgres*
 Test-NetConnection localhost -Port 5432
-psql --version
 ```
 
 ## 2. Cấu hình môi trường
@@ -41,7 +40,7 @@ npm ci --prefix prototypes/storefront-v43
 npm run db:setup
 ```
 
-Lệnh chỉ khởi tạo public schema rỗng trên loopback, không xóa dữ liệu cũ và không chép ảnh. Kết quả gồm catalog, sản phẩm/tồn kho/quy cách, combo, voucher và đơn giao xong mẫu. Terminal và `TEST_LOGIN_ACCOUNTS.generated.md` hiển thị email/mật khẩu vừa tạo cho ba tài khoản admin và ba khách demo. File local được Git ignore. [Danh sách vai trò](apps/TEST_LOGIN_ACCOUNTS.md).
+Lệnh chỉ khởi tạo public schema rỗng trên loopback, không xóa dữ liệu cũ và không chép ảnh. Kết quả gồm catalog, sản phẩm/tồn kho/quy cách, combo, voucher và đơn mẫu theo nhiều trạng thái. Không có bước seed riêng sau đó. Terminal và `TEST_LOGIN_ACCOUNTS.generated.md` hiển thị email/mật khẩu vừa tạo cho ba tài khoản admin và ba khách demo. File local được Git ignore. [Danh sách vai trò](apps/TEST_LOGIN_ACCOUNTS.md).
 
 Để dùng catalog được trích từ DB hiện tại, chạy [quy trình xuất chỉ đọc](docs/database-workflow.md) trước khi setup bản demo. Các cổng không đổi: API 3000, Storefront 5173, Admin 5174, V43 5175.
 
@@ -70,4 +69,4 @@ npm run dev:v43
 
 Sau khi thiết lập API và cơ sở dữ liệu, có thể chạy cả bốn dịch vụ bằng `npm run dev:all:v43`. Trang chủ v43 mặc định đọc danh mục từ API/database. Vite chuyển tiếp `/api`, `/uploads/products` và `/uploads/categories` sang API cổng `3000`. Giỏ, đăng nhập, checkout COD, voucher, đơn cá nhân và đặt nhóm gọi cùng `/api` với danh mục; không cần bật cổng 5173 để dùng V43. Admin và báo cáo cũng dùng API này. Lệnh khởi động không tự đồng bộ ảnh hay ghi dữ liệu mẫu. Chỉ dùng `http://localhost:5175/?demo=1` nếu muốn tạo đơn mô phỏng. Rao vặt và gian hàng liên kết vẫn chỉ có trong demo.
 
-Không chạy QA seed hay `db:setup` trên DB cửa hàng. Để dùng dữ liệu thật, giữ nguyên `DATABASE_URL` đang được API danh mục sử dụng. Cấu hình ở `apps/api/.env` hoặc biến môi trường trên host API, không đặt chuỗi kết nối vào frontend. Root `npm start` và lệnh start trong workspace đều chạy với thư mục làm việc `apps/api`. Nếu các frontend được triển khai riêng, trỏ cả ba về cùng API danh mục đang chạy.
+Nếu chỉ pull code để dùng DB cửa hàng đang có, không chạy `db:setup`; khởi động lại API và V43. Nếu bản cập nhật thực sự cần chỉnh schema, làm theo [lệnh cập nhật đích danh](docs/database-workflow.md), không seed lại. Để dùng dữ liệu thật, giữ nguyên `DATABASE_URL` đang được API danh mục sử dụng. Cấu hình ở `apps/api/.env` hoặc biến môi trường trên host API, không đặt chuỗi kết nối vào frontend. Root `npm start` và lệnh start trong workspace đều chạy với thư mục làm việc `apps/api`. Nếu các frontend được triển khai riêng, trỏ cả ba về cùng API danh mục đang chạy.

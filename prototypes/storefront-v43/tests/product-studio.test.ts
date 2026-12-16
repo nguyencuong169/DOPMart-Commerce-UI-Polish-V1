@@ -40,3 +40,15 @@ test('the Products frame upgrades only the matching source photo and leaves othe
  assert.equal(productStudioFrame('sku-09943','/uploads/products/sku-09943/new-photo.webp'),undefined)
  assert.equal(productStudioFrame('constructor','/uploads/products/other/packshot.webp'),undefined)
 })
+
+test('floor follows the opaque foot without changing the product crop',()=>{
+ for(const sku of ['sku-00334','sku-00341','sku-00457']){
+  const frame=productStudioFrame(sku,`/uploads/products/${sku}/studio-product.webp`)
+  // The jar hits the clipped floor even though its fitting box ends higher.
+  assert.equal(frame?.groundY,1)
+ }
+ const bull=productStudioFrame('sku-04990','/uploads/products/sku-04990/can.webp')
+ assert.ok(bull && bull.groundY>.94 && bull.groundY<1)
+ const outlined=productStudioFrame('sku-04990','/uploads/products/sku-04990/can.jpg')
+ assert.equal(outlined?.groundY,.94)
+})

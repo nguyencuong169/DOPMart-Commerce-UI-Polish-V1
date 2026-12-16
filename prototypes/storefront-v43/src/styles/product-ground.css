@@ -1,7 +1,7 @@
 /* Product grids share the showroom reflection; compact thumbnails,
    the standalone hero and the combo-detail lineup remain shadow-only. */
 .pack-reflection{
- display:none;position:absolute;inset:var(--floor-y) 0 auto;
+ display:none;position:absolute;inset:calc(var(--floor-y) + var(--mirror-gap,0px)) 0 auto;
  height:100%;pointer-events:none;filter:blur(.65px);opacity:var(--mirror-alpha,.34);
  --mirror-depth:var(--fade,13%);
  --mirror-end:var(--mirror-depth);
@@ -13,7 +13,7 @@
 /* A card may sit close to its label on a short viewport. Fade to zero
    before the label even when the artwork fills the frame down to its foot. */
 :is(.mirror,.shelf-grid) .main-pack .pack-reflection{
- --mirror-end:min(var(--mirror-depth),calc(100% - var(--floor-y) + max(1px,var(--art-gap,8px) - 3px)))
+ --mirror-end:min(var(--mirror-depth),calc(100% - var(--floor-y) + max(1px,var(--art-gap,8px) - 3px) - var(--mirror-gap,0px)))
 }
 :is(.mirror,.shelf-grid) .ensemble .pack-reflection{--mirror-depth:10%;--mirror-alpha:.27}
 /* Share the detail settings with the legacy sprite fallback. */
@@ -41,6 +41,51 @@
 }
 #viewport .shop-card .shop-art .ensemble .shade{
  --cast-anchor:42%;width:117%;right:-15%;height:13%;bottom:-6%;transform:none;opacity:.72
+}
+/* Desktop: the cast lies on the floor; the compressed echo shows artwork
+   rather than just the thick base of a jar. Leave a visible gap between the surfaces. */
+@media(min-width:801px) and (min-height:526px) and (min-aspect-ratio:11/10){
+ #viewport .shop-card .shop-art{--mirror-gap:clamp(9px,.78vw,13px);--card-mirror-scale:.62}
+ #viewport .shelf-grid{--art-gap:clamp(27px,calc(var(--pack-height)*.17),43px)}
+ #viewport :is(.mirror,.shelf-grid) .shop-art .pack-reflection{
+  --mirror-alpha:.57;--mirror-depth:37%;
+  scale:1 var(--card-mirror-scale);transform-origin:50% 0;
+  filter:blur(.4px) saturate(.86);
+  mask-image:linear-gradient(to bottom,black 0%,color-mix(in srgb,black 88%,transparent) calc(var(--mirror-end) * .28),color-mix(in srgb,black 42%,transparent) calc(var(--mirror-end) * .65),transparent var(--mirror-end))
+ }
+ #viewport :is(.mirror,.shelf-grid) .main-pack .pack-reflection{
+  --mirror-end:min(var(--mirror-depth),max(0px,calc((100% - var(--floor-y) + var(--art-gap,18px) - var(--mirror-gap) - 3px) / var(--card-mirror-scale))))
+ }
+ #viewport :is(.mirror,.shelf-grid) .ensemble .pack-reflection{--mirror-depth:23%;--mirror-alpha:.41}
+ #viewport .detail-stage{--mirror-gap:clamp(6px,.7vw,11px)}
+ #viewport .detail-stage .pack-reflection{
+  --mirror-end:min(var(--detail-mirror-depth),calc((100cqh - var(--detail-art-height)) / 2 + 100% - var(--floor-y) - var(--mirror-gap) - 4px))
+ }
+ :is(.mirror,.shelf-grid) .shop-art .reflect-sprite::after,
+ .detail-stage .reflect-sprite::after{translate:0 var(--mirror-gap)}
+ #viewport .shop-card .shop-art .shade{
+  background:radial-gradient(ellipse 26% 23% at var(--cast-anchor) 50%,color-mix(in srgb,black 78%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 53%,transparent) 49%,transparent 100%)
+ }
+ #viewport .shop-card:not(.single-artwork) .pair .shade{
+  left:50%;right:auto;bottom:-5%;width:164%;transform:translateX(-29%);opacity:.78
+ }
+ #viewport .shop-card .shop-art .shade::after{
+  left:auto;right:calc(100% - var(--cast-anchor) - 7%);top:50%;
+  width:clamp(88px,67cqi,210px);height:78%;transform:translateY(-50%);
+  background:
+   radial-gradient(ellipse 34% 39% at 76% 50%,color-mix(in srgb,black 59%,transparent),color-mix(in srgb,var(--shelf-shadow) 38%,transparent) 53%,transparent 100%),
+   radial-gradient(ellipse 69% 47% at 68% 50%,color-mix(in srgb,var(--shelf-shadow) 64%,transparent),color-mix(in srgb,var(--shelf-shadow) 38%,transparent) 36%,color-mix(in srgb,var(--shelf-shadow) 16%,transparent) 68%,transparent 100%);
+  mask-image:linear-gradient(to right,transparent,black 25%,black 86%,transparent);
+  opacity:.90;filter:blur(clamp(2px,.24vw,4px))
+ }
+ #viewport .detail-stage .detail-cast-shadow{
+  bottom:calc(95.5% - var(--floor-y));height:9%;width:clamp(68%,calc(var(--floor-width) * 172%),128%);
+  translate:-79% 0;transform:none;filter:blur(clamp(3px,.45vw,8px));opacity:1;
+  background:radial-gradient(ellipse 68% 43% at 78% 50%,color-mix(in srgb,black 36%,transparent) 0%,color-mix(in srgb,black 17%,transparent) 38%,transparent 100%)
+ }
+ #viewport [data-detail-tone=milk] .detail-stage .detail-cast-shadow{
+  opacity:.27;background:radial-gradient(ellipse 68% 43% at 78% 50%,var(--detail-ink),transparent 100%)
+ }
 }
 @media(prefers-reduced-motion:no-preference){
  .mirror.breathe .pack-reflection{

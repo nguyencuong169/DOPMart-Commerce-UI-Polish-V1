@@ -1,7 +1,7 @@
 -- All SQL source files are UTF-8; require UTF-8 client/server communication.
 SET client_encoding TO 'UTF8';
 
--- DOPMart demo combos (8 offers: 2/3/4 items, diverse ending conditions) & demo vouchers (8 promotions)
+-- DOPMart demo combos (8 offers: 2/3/4 items, diverse ending conditions) & demo vouchers (active and boundary-case promotions)
 -- Fallback demo windows are relative to setup time.
 -- Discount ceiling: 10% - 15% max across all combos and vouchers.
 --
@@ -177,7 +177,7 @@ ON CONFLICT ("comboId", "productId") DO UPDATE SET
   "qty" = EXCLUDED."qty",
   "discountPct" = EXCLUDED."discountPct";
 
--- Demo Vouchers / Promotions (10% - 15% max effective discount, 2026-12-14 -> 2026-12-31 VN)
+-- Demo vouchers: active discounts plus quota, expired, upcoming and paused scenarios.
 INSERT INTO "Promotion" (
   "id", "code", "kind", "value", "minimum", "quantityLimit", "active", "startsAt", "endsAt"
 ) VALUES
@@ -196,7 +196,14 @@ INSERT INTO "Promotion" (
   -- Giảm 12.000đ dịp Giáng Sinh đơn từ 90.000đ (13.3%), kết thúc sớm 25/12
   ('promo-demo-noel12k',   'NOEL12K',   'fixed',   12000,  90000, 30,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '7 days'),
   -- Giảm 30.000đ đơn nhóm lớn từ 220.000đ (13.6%), giới hạn 15 lượt
-  ('promo-demo-team30k',   'TEAM30K',   'fixed',   30000, 220000, 15,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days')
+  ('promo-demo-team30k',   'TEAM30K',   'fixed',   30000, 220000, 15,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days'),
+  -- Exactly one redemption, made by the delivered combo fixture.
+  ('promo-demo-used', 'DEMOHETLUOT', 'fixed', 10000, 80000, 1, true, NOW()-INTERVAL '7 days', NOW()+INTERVAL '7 days'),
+  ('promo-demo-expired', 'DEMOHETHAN', 'percent', 10, 50000, 10, true, NOW()-INTERVAL '7 days', NOW()-INTERVAL '1 day'),
+  ('promo-demo-upcoming', 'DEMOSAPMO', 'percent', 12, 60000, 12, true, NOW()+INTERVAL '1 day', NOW()+INTERVAL '8 days'),
+  ('promo-demo-paused', 'DEMOTAMNGUNG', 'fixed', 8000, 60000, 8, false, NOW()-INTERVAL '1 day', NOW()+INTERVAL '7 days'),
+  -- Internal shipping is already free; keep this legacy type inactive.
+  ('promo-demo-shipping', 'DEMOVANCHUYEN', 'shipping', 0, 0, 10, false, NULL, NULL)
 ON CONFLICT ("code") DO UPDATE SET
   "kind" = EXCLUDED."kind",
   "value" = EXCLUDED."value",
@@ -205,3 +212,21 @@ ON CONFLICT ("code") DO UPDATE SET
   "active" = EXCLUDED."active",
   "startsAt" = EXCLUDED."startsAt",
   "endsAt" = EXCLUDED."endsAt";
+
+-- Admin availability test cases, kept out of the visible storefront offers.
+WITH cases(id,code,name,status,active,starts,ends,src) AS (
+ VALUES
+ ('combo-demo-paused','CB-DEMO-TAMNGUNG','Combo tạm ngừng','paused',false,NOW()-INTERVAL '1 day',NOW()+INTERVAL '7 days','combo-demo-nang-luong'),
+ ('combo-demo-future','CB-DEMO-SAPMO','Combo sắp mở','active',true,NOW()+INTERVAL '1 day',NOW()+INTERVAL '7 days','combo-demo-healthy-sl'),
+ ('combo-demo-expired','CB-DEMO-HETHAN','Combo đã hết hạn','active',true,NOW()-INTERVAL '7 days',NOW()-INTERVAL '1 day','combo-demo-team-snack')
+)
+INSERT INTO "Combo"(id,code,name,"desc",status,"isActive","startDate","endDate","quantityLimit","comboPrice","discountPct")
+SELECT x.id,x.code,x.name,'Tình huống kiểm thử Admin.',x.status,x.active,x.starts,x.ends,8,c."comboPrice",c."discountPct"
+FROM cases x JOIN "Combo" c ON c.id=x.src
+ON CONFLICT (id) DO UPDATE SET "startDate"=EXCLUDED."startDate","endDate"=EXCLUDED."endDate";
+INSERT INTO "ComboItem"(id,"comboId","productId",qty,"discountPct")
+SELECT x.id||'-'||i."productId",x.id,i."productId",i.qty,i."discountPct"
+FROM (VALUES ('combo-demo-paused','combo-demo-nang-luong'),
+ ('combo-demo-future','combo-demo-healthy-sl'),('combo-demo-expired','combo-demo-team-snack')) x(id,src)
+JOIN "ComboItem" i ON i."comboId"=x.src
+ON CONFLICT ("comboId","productId") DO NOTHING;
