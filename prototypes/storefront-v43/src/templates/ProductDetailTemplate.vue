@@ -69,7 +69,7 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
         <div v-if="depthLines.length" class="detail-depth" aria-hidden="true">
           <div class="detail-depth-ink">
             <span v-for="(line, index) in depthLines" :key="index"
-              :style="{ '--depth-line-width': detailDepthWidth(line) }">{{ line }}</span>
+              :style="{ '--depth-line-width': detailDepthWidth(line) }"><b class="depth-face" :data-depth-line="line">{{ line }}</b></span>
           </div>
         </div>
         <div class="feature" :style="drink ? { '--scale': scales[size] } : undefined">

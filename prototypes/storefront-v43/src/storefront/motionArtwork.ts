@@ -16,20 +16,25 @@ export function withinBudget<T>(job:Promise<T>,ms:number,fallback:T):Promise<T>{
  })
 }
 
-
-/** Keep decoded pixels available across mount/paint without canvas readback. */
-export function freezeArtwork(image:HTMLImageElement,template?:HTMLImageElement){
- try{
-  if(!image.complete||!image.naturalWidth||!image.naturalHeight)return null
-  const canvas=document.createElement('canvas')
-  const ratio=Math.min(1,640/Math.max(image.naturalWidth,image.naturalHeight))
-  canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio))
-  canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio))
-  const draw=canvas.getContext('2d')
-  if(!draw)return null
-  draw.drawImage(image,0,0,canvas.width,canvas.height)
-  canvas.setAttribute('aria-hidden','true')
-  if(template)canvas.setAttribute('style',template.getAttribute('style')??'')
-  return canvas
- }catch{return null}
+/** Paint already decoded pixels in the real pack slot until Vue's new image is ready. */
+export function bridgeDecodedArtwork(target:HTMLImageElement,decoded?:HTMLImageElement){
+ if(!decoded||decoded===target||!decoded.complete||!decoded.naturalWidth||
+  (decoded.currentSrc||decoded.src)!==(target.currentSrc||target.src))return
+ const parent=target.parentElement
+ if(!parent)return
+ const canvas=document.createElement('canvas')
+ const scale=Math.min(1,640/Math.max(decoded.naturalWidth,decoded.naturalHeight))
+ canvas.width=Math.max(1,Math.round(decoded.naturalWidth*scale))
+ canvas.height=Math.max(1,Math.round(decoded.naturalHeight*scale))
+ const painter=canvas.getContext('2d')
+ if(!painter)return
+ try{painter.drawImage(decoded,0,0,canvas.width,canvas.height)}catch{return}
+ canvas.setAttribute('aria-hidden','true')
+ const cropped=parent.classList.contains('studio-pack')
+ canvas.className=cropped?'detail-photo-bridge is-cropped':'pack detail-photo-bridge'
+ if(cropped)canvas.setAttribute('style',target.getAttribute('style')??'')
+ const visibility=target.style.visibility
+ target.style.visibility='hidden'
+ target.after(canvas)
+ return ()=>{target.style.visibility=visibility;canvas.remove()}
 }

@@ -59,7 +59,7 @@
 }
 .detail-cast-shadow{
  position:absolute;z-index:-2;inset:auto auto -9% 50%;width:145%;height:20%;
- translate:calc(-39% + var(--stage-cast-x,0px)) var(--stage-cast-y,0px);
+ translate:-39% 0;
  transform:skewX(-28deg);transform-origin:36% 50%;filter:blur(14px);pointer-events:none;
  background:radial-gradient(ellipse at 35% 40%,color-mix(in srgb,black 34%,transparent),transparent 82%)
 }
@@ -165,16 +165,22 @@
 }
 
 
-/* Temporary high-contrast plate while dark and light surfaces overlap. */
+/* Ink switches with the stage; don't interpolate through a muddy gray. */
+#viewport[data-view=detail] #topbar :is(#nav button,.icon-btn,.brand,.home-person){
+ transition-property:transform,box-shadow,opacity;
+}
+/* Keep the shared header transparent during a light/dark overlap. Outline
+   the ink itself, rather than painting a banner that flashes on and off. */
 #viewport[data-view=detail]:has(#stage>.screen:last-child:is([data-stage-mixed],[data-palette-mixed])) #topbar{
  color:var(--on-brand);--logo-wordmark:currentColor;
- background:linear-gradient(180deg,color-mix(in srgb,black 78%,transparent) 72%,transparent)
+ --header-ink-edge:color-mix(in srgb,black 86%,transparent);
 }
 #viewport[data-view=detail]:has(#stage>.screen:last-child:is([data-stage-mixed],[data-palette-mixed])) #topbar :is(#nav button,.icon-btn,.brand,.home-person){
- color:inherit
+ color:inherit;
+ text-shadow:0 1px 1px var(--header-ink-edge),0 0 2px var(--header-ink-edge);
 }
-#viewport .screen:is([data-stage-mixed],[data-palette-mixed]) .detail-polished .detail-switcher .direction{
- background:color-mix(in srgb,black 78%,transparent);color:var(--on-brand);border-color:transparent;border-radius:8px
+#viewport[data-view=detail]:has(#stage>.screen:last-child:is([data-stage-mixed],[data-palette-mixed])) #topbar :is(.ico,.brand>svg){
+ filter:drop-shadow(0 0 1px var(--header-ink-edge)) drop-shadow(0 1px 0 var(--header-ink-edge));
 }
 /* Acknowledge the requested side before waiting for artwork. Keep both targets usable. */
 #viewport .detail-polished .detail-switcher .direction:active,
@@ -196,6 +202,6 @@
  border:1px solid var(--detail-line);background:var(--detail-control);pointer-events:none
 }
 
-.stage-pack-bridge{pointer-events:none}
-.stage-pack-bridge-cropped{position:absolute;display:block;max-width:none;object-fit:fill}
-.stage-pack-bridge-absolute{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+/* Same slot/crop as the final image; no independently animated overlay. */
+.detail-photo-bridge:not(.is-cropped){position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.detail-photo-bridge.is-cropped{position:absolute;display:block;max-width:none;object-fit:fill}

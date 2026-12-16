@@ -1,4 +1,4 @@
-"""Verify timed readiness, contrast and the decoded morph on the V43 runtime."""
+"""Verify timed readiness, contrast and decoded artwork on the V43 runtime."""
 import os,re
 from urllib.parse import urlparse
 from playwright.sync_api import expect,sync_playwright
@@ -6,7 +6,7 @@ from v43_detail_fixtures import root,assets,products,shots
 
 def assert_transition_ink(samples,preference):
     if preference!="reduce":assert samples
-    assert all(sample==["rgb(255, 255, 255)"]*2 for sample in samples),samples
+    assert all(sample==["rgb(255, 255, 255)","none","rgba(0, 0, 0, 0)"] for sample in samples),samples
 
 shots.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
@@ -26,22 +26,11 @@ with sync_playwright() as pw:
             if(slow)return new Promise(r=>setTimeout(r,window.slowPackMs||260)).then(()=>decode.call(this));
             return decode.call(this);
           };
-          window.ghostEvidence=[];
-          const observe=()=>{
-            const host=document.querySelector('#spatial-ghost');
-            if(!host)return;
-            new MutationObserver(()=>{
-              const canvas=host.querySelector('canvas');
-              if(canvas)ghostEvidence.push([canvas.width,canvas.height]);
-            }).observe(host,{childList:true,subtree:true});
-          };
-          window.observeGhostCanvas=observe;
         })()""")
         page.goto(root+"/#san-pham?category=drinks")
         shelf=page.locator(".shelf-grid")
         bull=shelf.get_by_role("button",name=re.compile("^Red Bull,"))
         expect(bull).to_be_visible()
-        page.evaluate("observeGhostCanvas()")
         if preference!="reduce":
             # A remounted right-hand card can finish decoding after the reveal budget.
             page.evaluate("""()=>{
@@ -65,15 +54,14 @@ with sync_playwright() as pw:
         bull.click()
         panel=page.locator("#stage>.screen:last-child")
         expect(panel.locator("h1")).to_have_text("Red Bull")
-        page.wait_for_function("!document.querySelector('#stage>.screen:last-child .surface').dataset.bgWave")
-        expect(page.locator(".spatial-ghost-art")).to_have_count(0)
-        if preference!="reduce":assert page.evaluate("ghostEvidence.length>0")
+        page.wait_for_function("!document.querySelector('[data-site-reveal]')")
+        expect(page.locator("[data-site-reveal]")).to_have_count(0)
         # The pack is warmed, except in a freshly reopened document where this
         # deterministic decode delay forces the bounded old-stage hold.
         page.add_init_script("window.slowPackPath='sku-003';window.slowPackMs=1600;window.slowOnlyDetached=true;if(navigator.connection)Object.defineProperty(navigator.connection,'saveData',{get:()=>true})")
         page.reload()
         expect(panel.locator("h1")).to_have_text("Red Bull")
-        page.wait_for_function("!document.querySelector('#stage>.screen:last-child .surface').dataset.bgWave")
+        page.wait_for_function("!document.querySelector('[data-site-reveal]')")
         hit=panel.evaluate("""async screen=>{
           const stage=document.getElementById('stage');
           const old=screen.querySelector('h1').textContent;
@@ -83,30 +71,30 @@ with sync_playwright() as pw:
           new MutationObserver(()=>{
              const n=stage.lastElementChild;
              if(!n?.hasAttribute('data-stage-mixed')&&!n?.hasAttribute('data-palette-mixed'))return;
-             mixedInk.push([getComputedStyle(document.getElementById('topbar')).color,
-               getComputedStyle(n.querySelector('.detail-switcher .direction')).color]);
+             const style=getComputedStyle(document.getElementById('topbar'));
+             mixedInk.push([style.color,style.backgroundImage,style.backgroundColor]);
           }).observe(stage,{subtree:true,attributes:true,childList:true,attributeFilter:['data-stage-mixed','data-palette-mixed']});
           const holdCheck=setTimeout(()=>{held=stage.lastElementChild===screen},80);
           const result=await new Promise(resolve=>{
             const observer=new MutationObserver(()=>{
               const current=stage.lastElementChild;
-              if(current===screen||!current.dataset.stageWaveMs)return;
+              if(current===screen)return;
               const bar=getComputedStyle(document.getElementById('topbar'));
-              const nav=getComputedStyle(current.querySelector('.detail-switcher .direction'));
               observer.disconnect();
-              resolve({wave:Number(current.dataset.stageWaveMs),mixed:current.hasAttribute('data-stage-mixed'),
-                      bar:bar.color,nav:nav.color,old,held,elapsed:performance.now()-start});
+              resolve({wave:current.getAnimations().find(a=>a.id==="dop-mart-html-wave")?.effect.getTiming().duration??0,mixed:current.hasAttribute('data-stage-mixed'),
+                      bar:bar.color,headerBg:[bar.backgroundImage,bar.backgroundColor],old,held,elapsed:performance.now()-start});
               clearTimeout(holdCheck);
             });
-            observer.observe(stage,{subtree:true,childList:true,attributes:true,attributeFilter:['data-stage-wave-ms','data-stage-mixed']});
+            observer.observe(stage,{subtree:true,childList:true,attributes:true,attributeFilter:['data-site-reveal','data-stage-mixed']});
             screen.querySelector('.direction.next').click();
           });
           return result
         }""")
         assert hit["held"] and hit["elapsed"]>=180,hit
-        assert hit["wave"]==(180 if preference=="reduce" else 600 if w>800 else 500),hit
+        assert hit["wave"]==(0 if preference=="reduce" else 345),hit
+        assert hit["headerBg"]==["none","rgba(0, 0, 0, 0)"],hit
         if hit["mixed"]:
-            assert hit["bar"]==hit["nav"]=="rgb(255, 255, 255)",hit
+            assert hit["bar"]=="rgb(255, 255, 255)",hit
         expect(panel.locator("h1")).to_contain_text("TH true MILK")
         expect(page.locator("#stage>.screen")).to_have_count(1)
         expect(panel).to_have_attribute("data-detail-palette","artwork")
@@ -115,5 +103,5 @@ with sync_playwright() as pw:
         ink=page.evaluate("mixedInk")
         assert_transition_ink(ink,preference)
         page.screenshot(path=str(shots/f"motion-final-{w}-{preference}.png"))
-        print(f"PASS {w}×{h} {preference}: staged artwork + ghost + wave {hit['wave']} ms + contrast ({hit['mixed']})",flush=True)
+        print(f"PASS {w}×{h} {preference}: staged artwork + reveal + wave {hit['wave']} ms + contrast ({hit['mixed']})",flush=True)
         page.close()

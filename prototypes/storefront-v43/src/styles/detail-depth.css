@@ -1,46 +1,42 @@
-/* Backdrop, sculpted lettering, shadows, then the physical pack and badge. */
-.detail-depth {
- --depth-size:clamp(8.4rem,17vw,17rem);
+/* Original color ramp, sharper native text and a slim external relief. */
+.detail-depth{
+ --depth-size:clamp(9rem,19.5vw,19rem);
  --depth-lift:clamp(20px,13cqh,84px);
  --depth-tone:color-mix(in srgb,var(--on-brand) 88%,var(--dp-bg-inner));
  --depth-fill:linear-gradient(180deg,color-mix(in srgb,var(--depth-tone) 41%,transparent),color-mix(in srgb,var(--depth-tone) 22%,transparent));
  position:absolute;z-index:-2;left:50%;top:43%;translate:-50% calc(-50% - var(--depth-lift));
  inline-size:100%;pointer-events:none;user-select:none;
- text-align:center;text-transform:uppercase;line-height:.88;letter-spacing:.02em;font-weight:800;
- color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--depth-tone) 24%,transparent);
-}
-.detail-depth-ink{
- translate:var(--stage-text-x,0px) var(--stage-text-y,0px);
+ text-align:center;text-transform:uppercase;line-height:.87;letter-spacing:.02em;
+ font-weight:800;
 }
 .detail-depth-ink>span{
- display:block;white-space:nowrap;scale:1.12 1;
- font-size:min(var(--depth-size),calc(115cqw / var(--depth-line-width)),46cqh);
- background:var(--depth-fill);-webkit-background-clip:text;background-clip:text;
+ display:block;white-space:nowrap;
+ font-size:min(var(--depth-size),calc(108cqw / var(--depth-line-width)),49cqh);
 }
-.detail-depth-ink>span:nth-child(2){scale:1.22 1}
-[data-detail-tone=milk] .detail-depth {
+.depth-face{
+ position:relative;display:inline-block;font:inherit;color:transparent;background:var(--depth-fill);
+ -webkit-background-clip:text;background-clip:text;
+}
+.depth-face::before{
+ content:attr(data-depth-line);position:absolute;inset:0;
+ color:var(--detail-accent);opacity:.38;
+ filter:url(#dop-depth-relief);
+}
+[data-detail-tone=milk] .detail-depth{
  --depth-fill:linear-gradient(180deg,color-mix(in srgb,var(--detail-ink) 21%,transparent),color-mix(in srgb,var(--detail-ink) 10%,transparent));
- -webkit-text-stroke:0;
 }
 @media(max-width:800px),(max-aspect-ratio:11/10){
- .detail-depth{--depth-size:clamp(4.8rem,26.5vw,7.4rem);--depth-lift:clamp(12px,9cqh,45px)}
- .detail-depth-ink>span:nth-child(2){scale:1.17 1}
+ .detail-depth{--depth-size:clamp(5rem,28vw,8rem);--depth-lift:clamp(12px,9cqh,45px)}
+ .detail-depth-ink>span{font-size:min(var(--depth-size),calc(104cqw / var(--depth-line-width)),49cqh)}
 }
-/* Let the artwork keep its footprint; reserve only a letter-free strip for Back. */
+/* On short phones, reserve the dedicated clear strip for Back. */
 @media(max-height:640px) and (max-aspect-ratio:11/10){
  .detail-depth{--depth-clearance:52px;top:var(--depth-clearance);translate:-50% 0}
  .detail-depth-ink>span{
-  scale:1.4 1;
-  font-size:min(var(--depth-size),calc(88cqw / var(--depth-line-width)),calc((100cqh - var(--depth-clearance) - 4px) / 1.76))
+  font-size:min(var(--depth-size),calc(98cqw / var(--depth-line-width)),calc((100cqh - var(--depth-clearance) - 4px) / 1.74))
  }
- .detail-depth-ink>span:nth-child(2){scale:1.48 1}
 }
 @media(orientation:landscape) and (max-height:540px){
  .detail-depth{--depth-lift:12px}
- .detail-depth-ink>span{font-size:min(var(--depth-size),calc(100cqw / var(--depth-line-width)),30cqh)}
-}
-@media(width > 800px) and (aspect-ratio > 11/10) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- .detail-stage .feature>.pack{
-  translate:var(--stage-art-x,0px) var(--stage-art-y,0px);
- }
+ .detail-depth-ink>span{font-size:min(var(--depth-size),calc(108cqw / var(--depth-line-width)),30cqh)}
 }

@@ -4,10 +4,7 @@
 }
 #viewport #stage>.screen[data-detail-backdrop] .surface::after{background:none}
 .detail-bg-current{position:absolute;inset:0;z-index:-2;pointer-events:none}
-.screen.detail[data-stage-outgoing] .direction{visibility:hidden}
 
-.detail-curtain{position:absolute;inset:0;z-index:-1;pointer-events:none;will-change:transform}
-.detail-curtain>.surface{will-change:transform}
 
 /* Keep the warmest field behind the pack, not beneath small text. */
 .screen[data-detail-backdrop=dark]{--dp-ambient:76% 110% at 77% 43%}

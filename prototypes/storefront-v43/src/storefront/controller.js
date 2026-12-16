@@ -25,14 +25,15 @@ import CheckoutForm from '../forms/CheckoutForm.vue'
 import PurchaseSummary from '../components/PurchaseSummary.vue'
 import { checkoutFields, validateForm } from '../forms/validation'
 import { contentRoutes, contentViewForSlug, isContentView } from './routes'
-import { createDetailStageMotion } from './detailStageMotion'
 import { createDetailBackdrop } from './detailBackdrop'
-import { decodeArtwork, withinBudget } from './motionArtwork'
+import { bridgeDecodedArtwork, decodeArtwork, withinBudget } from './motionArtwork'
 import { showroomTiming } from './motionTiming'
 import { extractProductTheme, primeProductTheme } from '../domain/productTheme'
 import { createShelfFill } from './shelfFill'
-import { createSpatialMotion, enterSpatialPage, leaveSpatialPage } from './spatialMotion'
+import { enterSpatialPage, leaveSpatialPage } from './spatialMotion'
+import { usesLightStage, refreshStageContrast } from './stageContrast'
 import { animate, rise, settledFrame as clearFrame, enterProduct, sweepProduct } from './productEntry'
+import { revealHtmlProduct } from './htmlProductWave'
 import CartLines from '../components/CartLines.vue'
 import DrawerPanel from '../components/DrawerPanel.vue'
 import OfficeLinks from '../components/OfficeLinks.vue'
@@ -68,9 +69,8 @@ const compactHeader=matchMedia('(max-width:800px),(max-width:1000px) and (max-as
 const verticalShelf=matchMedia('(max-width:800px) and (min-height:526px), (max-aspect-ratio:11/10) and (min-height:526px)')
 const mobile=matchMedia('(max-width:740px),(max-aspect-ratio:11/10)')
 const reduce=matchMedia('(prefers-reduced-motion:reduce)')
-const spatial=createSpatialMotion(viewport,reduce)
 const backdrop=createDetailBackdrop(stage)
-const detailMotion=createDetailStageMotion(reduce,()=>spatial.state.isTransitioning)
+let retireProductSweep=null, pendingDetailStep=0
 let pageMotion=null
 if('scrollRestoration' in history)history.scrollRestoration='manual'
 function art(idx){
@@ -540,8 +540,7 @@ function stepDetail(next,direction){
  })
 }
 function chooseSize(i,write=true){
- if(route.view!=='detail'||write&&spatial.state.isTransitioning)return
- if(spatial.state.flight&&!spatial.state.isTransitioning)spatial.cleanup()
+ if(route.view!=='detail')return
  const demoSize=isDemoSize(route.i),units=liveUnitOptions(route.i)
  if(demoSize?!volumes[i]:!units.includes(i)&&i!==1)return
  serve=i
@@ -652,9 +651,8 @@ function focusReturnedCard(screen,ids){
  return false
 }
 async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilters){
- if(mode==='push'&&(spatial.state.isTransitioning||viewport.classList.contains('spatial-page-busy')))return
+ if(mode==='push'&&viewport.classList.contains('spatial-page-busy'))return
  if(mode!=='push'){
-  spatial.cleanup()
   if(pageMotion){
    const old=pageMotion
    pageMotion=null
@@ -704,8 +702,6 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   shelfEvents.reveal()
   return
  }
- const shared=!reduce.matches&&!playing&&Boolean(before)&&
-  (from==='shelf'&&view==='detail'||from==='detail'&&view==='shelf')
  const pagePair=!reduce.matches&&!playing&&Boolean(before)&&
   (from==='home'&&view==='shelf'||from==='shelf'&&view==='home')
  const side=from===view&&(view==='detail'||view==='combo')&&!!before
@@ -718,21 +714,18 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   else window.scrollTo(0,scroll)
   updateCart();return
  }
- // Adjacent stages carry their last painted pointer pose into the exit;
- // the shared List morph still measures the neutral pack.
- const preservePose=side&&view==='detail'&&!first
+ // Retire an interrupted reveal before reusing its incoming screen.
+ pendingDetailStep=0
+ retireProductSweep?.()
+ const detailSide=side&&view==='detail'&&!first
  const shelfReturn=view==='shelf'&&from==='detail'?[route.i,shopOrigin?.returnItem]:null
- const directionalFocus=preservePose?document.activeElement?.closest('.detail-switcher .direction:focus-visible')?.dataset.act:null
- if(from==='detail'){backdrop.clear(before);detailMotion.deactivate(preservePose)}
- const previousSurface=view==='detail'&&!side&&before?$('.surface',before):null
- const previousBackground=previousSurface?getComputedStyle(previousSurface).background:
-  view==='detail'&&!side?getComputedStyle(viewport).background:undefined
+ const directionalFocus=detailSide?document.activeElement?.closest('.detail-switcher .direction:focus-visible')?.dataset.act:null
+ if(from==='detail')backdrop.clear(before)
  if(from==='shelf'&&view==='detail'&&catalog[i]?.image){
   const img=$(`.shop-card-link[data-act=detail][data-id="${i}"] .main-pack img`,before)
   if(img)primeProductTheme(img,catalog[i].image)
  }
- if(spatial.state.flight&&!spatial.state.isTransitioning)spatial.cleanup()
- if(shared)spatial.capture(before,view==='detail'?i:route.i,view==='detail'?'to-detail':'to-list')
+ if(view==='detail'&&!side)prepareDetailPack(i,'high')
  if(pagePair)viewport.classList.add('spatial-page-busy')
  if(mode==='push'){
   if(from==='shop'&&route.i===4){
@@ -760,7 +753,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   before.inert=true
   const leaving=pagePair?leaveSpatialPage(before,from):null
   if(leaving)pageMotion=leaving
-  const duration=first||shared||side&&view==='detail'?0:leaving?leaving.duration()*1000:leave(from,view)
+  const duration=first?0:leaving?leaving.duration()*1000:leave(from,view)
   if(duration)await wait(duration)
   if(leaving){leaving.progress(1).kill();if(pageMotion===leaving)pageMotion=null}
   if(version!==revision)return
@@ -820,20 +813,32 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   for(const outlet of $$('.office-links,.shelf-grid,.shop-grid,.tour-row,.voucher-grid,.shelf-filter-outlet,.group-form-outlet,.session-outlet,.detail-outlet,.content-outlet',old))render(null,outlet)
  }
  if(before&&!side)clearOutlets(before)
- const detailSide=view==='detail'&&side&&!first
- let retireDetail
- if(detailSide){
+ if(side&&!first&&!reduce.matches){
   before.classList.add('retiring')
   before.setAttribute('aria-hidden','true')
+  if(detailSide){
+   screen.dataset.stageFromLight=String(usesLightStage(before))
+   screen.dataset.siteReveal=''
+   refreshStageContrast(screen)
+  }
   stage.replaceChildren(before,screen)
-  retireDetail=()=>{clearOutlets(before);before.remove()}
- }else if(side&&!first&&!reduce.matches){
-  before.classList.add('retiring')
-  before.setAttribute('aria-hidden','true')
-  stage.replaceChildren(before,screen)
-  const w=sweepProduct(screen,direction)
-  const retire=()=>{clearOutlets(before);before.remove()}
-  if(w)w.finished.then(retire,retire)
+  const sweep=detailSide?revealHtmlProduct(screen,direction):sweepProduct(screen,direction)
+  const retire=()=>{
+   if(retireProductSweep!==retire)return
+   retireProductSweep=null
+   sweep?.cancel()
+   clearOutlets(before)
+   before.remove()
+   delete screen.dataset.stageFromLight
+   delete screen.dataset.stageMixed
+   delete screen.dataset.siteReveal
+   screen.dispatchEvent(new Event('detail-stage-ready'))
+   const queued=pendingDetailStep
+   pendingDetailStep=0
+   if(queued)queueMicrotask(()=>{if(stage.lastElementChild===screen&&!screen.inert&&!drawerOpen)step(queued)})
+  }
+  retireProductSweep=retire
+  if(sweep)void sweep.finished.then(retire,retire)
   else retire()
  }else{
   if(before&&side)clearOutlets(before)
@@ -842,7 +847,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   if(view==='group')startGroup(screen)
  }
  syncChrome(view,i)
- if(view==='combo'&&!shared)enterProduct(screen)
+ if(isProduct&&!detailSide)enterProduct(screen)
  if(isContent)rise($('.content-heading',screen),'9px',0,220,0)
  if(isProduct){
   const single=(view==='detail'?detailIds:comboKeys()).length<=1
@@ -878,17 +883,38 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   const target=directionalFocus?$(`.detail-switcher [data-act="${directionalFocus}"]:not([hidden])`,screen):null
   ;(target||stage).focus({preventScroll:true})
  }
- if(view==='shelf')shelfEvents.reveal(shared)
- const flightStarted=shared&&spatial.arrive(screen)
- if(shared&&!flightStarted&&view==='shelf')spatial.fade(screen)
+ if(view==='shelf'){
+  if(shelfReturn){
+   // Sites V36 return beat: the shelf is already at its restored position.
+   const grid=$('.shelf-grid',screen)
+   const cols=Number(getComputedStyle(grid).getPropertyValue('--cols'))||4
+   const top=$('#topbar').getBoundingClientRect().bottom
+   const cards=$$('.shop-card',grid).filter(card=>{
+    const box=card.getBoundingClientRect()
+    return box.bottom>top&&box.top<innerHeight
+   })
+   shelfEvents.reveal(true)
+   cards.forEach((card,index)=>{
+    if(card.contains(document.activeElement))return
+    animate($('.pair',card),[
+     {opacity:0,transform:'translate3d(0,16px,0)'},
+     {opacity:1,transform:'translate3d(0,0,0)'},
+    ],245,Math.floor(index/cols)*31+(index%cols)*12)
+   })
+   rise($('.pages',screen),'10px',0,210,0)
+  }else shelfEvents.reveal()
+ }
  if(view==='detail'){
-  detailMotion.enter(screen,{
-   edge:detailSide?(direction<0?'left':'right'):(from==='shelf'?'bottom':'top'),
-   direction,previousBackground,outgoing:detailSide?before:undefined,retire:retireDetail,shared:flightStarted,
-   artwork:warmDetailPacks.get(supportDetailPack(currentId()))?.image,
-  })
   const artwork=$('.detail-stage .feature .pack:is(img), .detail-stage .feature .studio-pack img',screen)
-  if(artwork)prepareDetailPack(currentId(),'low',artwork)
+  if(artwork){
+   const studio=$('.detail-stage',screen)
+   const waiting=!(artwork.complete&&artwork.naturalWidth)
+   const warm=warmDetailPacks.get(supportDetailPack(currentId()))
+   const bridge=detailSide&&waiting&&warm?.ready?bridgeDecodedArtwork(artwork,warm.image):undefined
+   if(waiting&&!bridge)studio.dataset.stageArtPending=''
+   void decodeArtwork(artwork).then(()=>{bridge?.();delete studio.dataset.stageArtPending})
+   prepareDetailPack(currentId(),'low',artwork)
+  }
   warmAdjacentDetail(screen)
  }
  if(pagePair){
@@ -1006,7 +1032,7 @@ function step(d){
   return
  }
  if(route.view==='detail'){
-  if(detailMotion.queue(d,delta=>{if(route.view==='detail'&&!drawerOpen)step(delta)}))return
+  if(retireProductSweep){pendingDetailStep+=d;return}
   const next=adjacentProductId(detailIds,route.i,d)
   if(next!==undefined&&next!==route.i)stepDetail(next,Math.sign(d))
  }else if(route.view==='combo'){

@@ -37,7 +37,7 @@ def verify_case(page, width, height, preference):
     page.keyboard.press("Enter")
     panel = page.locator("#stage>.screen:last-child")
     expect(panel.locator("h1")).to_have_text("Red Bull")
-    page.wait_for_function("!document.querySelector('.detail-curtain,.spatial-ghost-art,.surface[data-bg-wave]')")
+    page.wait_for_function("!document.querySelector('[data-site-reveal]')")
     layout = panel.evaluate("""s=>{
         const back=s.querySelector('.return-list-heading').getBoundingClientRect();
         const poster=s.querySelector('.detail-depth-ink').getBoundingClientRect();
@@ -65,7 +65,7 @@ def verify_case(page, width, height, preference):
     }""")
     assert evidence == {"pressed": "next", "kept": True, "dots": ["block", "none"], "changedTo": "prev"}, evidence
     expect(panel.locator(".detail-amount")).to_have_text(re.compile(r"Hộp\s+180ml"))
-    page.wait_for_function("!document.querySelector('.detail-curtain,.surface[data-bg-wave]')")
+    page.wait_for_function("!document.querySelector('[data-site-reveal]')")
     expect(panel.locator(".detail-switcher")).not_to_have_attribute("data-pending-direction", re.compile("."))
     panel.locator(".return-list-heading").focus()
     page.keyboard.press("Enter")

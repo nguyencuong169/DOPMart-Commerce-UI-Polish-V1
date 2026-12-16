@@ -45,9 +45,7 @@ export function createDetailBackdrop(stage: HTMLElement) {
   function apply(theme:ExtractedTheme,source:string){
    if(job.signal.aborted)return
    const surface=screen.querySelector<HTMLElement>('.surface')
-   if(surface?.dataset.bgWave){
-    const waveTime=surface.getAnimations()[0]?.currentTime
-    if(!reduce.matches&&typeof waveTime==='number'&&waveTime<88){paint(screen,tone,theme,source);return}
+   if(screen.hasAttribute('data-site-reveal')){
     screen.addEventListener('detail-stage-ready',()=>apply(theme,source),{once:true,signal:job.signal})
     return
    }

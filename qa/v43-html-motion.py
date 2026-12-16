@@ -1,13 +1,27 @@
-"""Exercise the reference-driven movement on the real V43 layout."""
+"""Compare standalone DOP-Mart.html against V43 ProductDetail turns through the actual V43 browser routes."""
 import os
 import re
 from urllib.parse import urlparse
-
 from playwright.sync_api import expect, sync_playwright
-from v43_detail_fixtures import assets, products, root, shots
+from v43_detail_fixtures import assets, products, root
 
+# Record the browser's actual animation inputs, including those shorter than a
+# Playwright round trip. No mocks of the navigation or animation implementation.
+probe = """(() => {
+ window.stageMotion=[];
+ const animate = Element.prototype.animate;
+ Element.prototype.animate = function(frames, options) {
+  let slot = this.matches('#stage > .screen') ? 'screen' :
+   this.matches('.product-intro') ? 'intro' : this.matches('.purchase') ? 'purchase' :
+   this.matches('.feature .pack') ? 'pack' : this.matches('.surface') ? 'surface' :
+   this.matches('.shelf-grid .pair') ? 'shelf-pack' : '';
+  if(slot)stageMotion.push({slot, duration:options.duration, delay:options.delay,
+   ease:options.easing, frames, screen:this.closest('.screen')?.className});
+  return animate.call(this,frames,options);
+ };
+})()"""
 
-def set_fixture(page):
+def configure(page):
     page.route("**/api/products?*", lambda route: route.fulfill(json=products))
     page.route("**/api/categories", lambda route: route.fulfill(json=[
         {"id": "drinks", "name": "Đồ uống"}, {"id": "candy", "name": "Kẹo"},
@@ -15,98 +29,110 @@ def set_fixture(page):
     page.route("**/uploads/products/**", lambda route: route.fulfill(
         path=assets / urlparse(route.request.url).path.lstrip("/")
     ))
+    page.add_init_script(probe)
 
+def played(page, predicate):
+    return page.evaluate("stageMotion.filter(a=>" + predicate + ")")
 
-def clip_source(page, pack):
-    page.evaluate("document.body.style.minHeight='300dvh'")
-    return pack.evaluate("""el=>{
-       const topbar=document.querySelector('#topbar');
-       const r=el.getBoundingClientRect(), edge=topbar.getBoundingClientRect().bottom;
-       document.querySelector('#viewport').style.minHeight='300dvh';
-       window.scrollTo({top:Math.max(0,r.top+scrollY-edge+r.height*.28),behavior:'instant'});
-       const after=el.getBoundingClientRect();
-       return {top:after.top, edge:topbar.getBoundingClientRect().bottom, bottom:after.bottom};
-    }""")
+def settled(page):
+    expect(page.locator("#stage>.screen")).to_have_count(1)
+    expect(page.locator(".screen.retiring,[data-site-reveal],.spatial-ghost-art,.detail-curtain")).to_have_count(0)
 
-
-def watch_scene_changes(page):
-    page.evaluate("""()=>{
-        const stage=document.querySelector('#stage');
-        window.recordWaves=[];
-        new MutationObserver(()=>{
-            const screen=stage.lastElementChild;
-            const curtain=screen.querySelector('.detail-curtain');
-            if(!curtain||curtain.dataset.qaSeen)return;
-            const animation=curtain.getAnimations()[0];
-            if(!animation)return;
-            curtain.dataset.qaSeen='1';
-            recordWaves.push({edge:screen.querySelector('.surface').dataset.bgWave,
-                duration:animation.effect.getTiming().duration,
-                frames:animation.effect.getKeyframes().map(f=>f.transform)});
-            // Opposite taps in the same in-flight scene must cancel, not replay later.
-            if(window.cancelNextQueuedPair){
-                window.cancelNextQueuedPair=false;
-                screen.querySelector('.direction.next').click();
-                screen.querySelector('.direction.previous').click();
-            }
-        }).observe(stage,{childList:true,subtree:true});
-        window.cancelNextQueuedPair=true;
-    }""")
-
-
-def verify_case(page,width,height,reduced):
-    set_fixture(page)
-    page.goto(root+"/#san-pham?category=drinks")
-    bull=page.locator(".shelf-grid").get_by_role("button",name=re.compile("^Red Bull,"))
-    pack=bull.locator(".main-pack .pack")
-    expect(pack).to_be_visible()
-    bull.locator(".main-pack img").evaluate("x=>x.decode()")
-    page.wait_for_function("!document.querySelector('.shelf-grid [data-shelf-pending]')")
-    if width<800 and not reduced:
-        # On a compact screen, a scroll naturally puts part of the product under the sticky header.
-        visible=clip_source(page,pack)
-        assert visible["top"]<visible["edge"]<visible["bottom"],visible
-    probe=bull.evaluate("""card=>{
-      card.click();
-      const stage=document.querySelector('#stage>.screen:last-child');
-      const ghost=document.querySelector('.spatial-ghost-art');
-      const curtain=stage.querySelector('.detail-curtain');
-      return {ms:Number(ghost?.dataset.flightMs||0),frames:ghost?.getAnimations()[0]?.effect?.getKeyframes(),
-              wave:Number(stage.dataset.stageWaveMs),curtain:!!curtain};
-    }""")
-    expectedFlight=0 if reduced else 390 if width<800 else 450
-    assert probe["ms"]==expectedFlight,probe
-    if width<800 and not reduced:
-        assert probe["frames"][0]["clipPath"]!=probe["frames"][1]["clipPath"],probe
-    assert probe["wave"]==(180 if reduced else 540 if width<800 else 660),probe
-    expect(page.locator(".spatial-ghost-art")).to_have_count(0)
-    page.wait_for_function("!document.querySelector('.surface[data-bg-wave]')")
-    page.evaluate("document.body.style.removeProperty('min-height');document.querySelector('#viewport').style.removeProperty('min-height')")
+def standalone_turns(page):
+    page.add_init_script(probe)
+    page.goto(root+"/DOP-Mart.html#mon-9")
     panel=page.locator("#stage>.screen:last-child")
+    expect(panel.locator(".product-intro h1")).to_be_visible()
+    page.evaluate("stageMotion.length=0")
+    for count,label in enumerate(["next","previous"],1):
+        panel.locator(".direction."+label).evaluate("button=>button.click()")
+        page.wait_for_function("n=>stageMotion.filter(a=>a.slot==='screen' && a.frames[0].clipPath).length===n",arg=count)
+        settled(page)
+    return played(page,"a.slot==='screen'&&a.frames[0].clipPath")
+
+
+def signature(events):
+    return [{k:v for k,v in event.items() if k!="screen"} for event in events]
+
+
+def verify_case(page, width, height, reduced, reference):
+    configure(page)
+    page.goto(root+"/#san-pham?category=drinks")
+    panel=page.locator("#stage>.screen:last-child")
+    shelf=page.locator(".shelf-grid")
+    bull=shelf.get_by_role("button",name=re.compile("^Red Bull,"))
+    bull.locator(".main-pack img").evaluate("x=>x.decode()")
+    expect(bull).to_be_visible()
+    bull.focus()
+    page.keyboard.press("Enter")
     expect(panel.locator("h1")).to_have_text("Red Bull")
-    watch_scene_changes(page)
+    expect(panel.locator(".detail-stage .pack")).to_be_visible()
+    assert not played(page,"a.slot==='screen'&&a.frames[0].clipPath")
+    entry=played(page,"a.slot==='intro'||a.slot==='purchase'||a.slot==='pack'")
+    assert [(x["slot"],x["duration"],x["delay"]) for x in entry]==([] if reduced else [
+        ("intro",260,0),("purchase",280,65),("pack",335,35)]),entry
+    opening=played(page,"a.slot==='screen'&&a.frames.at(-1).opacity===.68")
+    assert [x["duration"] for x in opening]==([] if reduced else [140]),opening
+    page.evaluate("stageMotion.length=0")
+    if not reduced:
+        # Deliver both taps during the same reveal, regardless of host scheduling.
+        page.evaluate("""()=>{
+          const host=document.querySelector('#stage');
+          new MutationObserver((_,observer)=>{
+            const screen=host.lastElementChild;
+            if(!screen.hasAttribute('data-site-reveal'))return;
+            observer.disconnect();
+            screen.querySelector('.direction.next').click();
+            screen.querySelector('.direction.previous').click();
+          }).observe(host,{childList:true});
+        }""")
     panel.locator(".direction.next").click()
     expect(panel.locator(".detail-amount")).to_have_text(re.compile(r"Hộp\s+110ml"))
-    if not reduced:
-        sample=page.evaluate("recordWaves[0]")
-        assert sample and sample["edge"]=="right" and sample["duration"]==(500 if width<800 else 600),sample
-        assert not sample["frames"][0].startswith("translate3d(-"),sample
-    page.wait_for_function("!document.querySelector('.surface[data-bg-wave]')")
+    settled(page)
     expect(panel.locator(".detail-amount")).to_have_text(re.compile(r"Hộp\s+110ml"))
-    expect(page.locator("#stage>.screen")).to_have_count(1)
     panel.locator(".direction.previous").click()
     expect(panel.locator("h1")).to_have_text("Red Bull")
+    settled(page)
+    waves=played(page,"a.slot==='screen'&&a.frames[0].clipPath")
+    assert [x["duration"] for x in waves]==([] if reduced else [345,345])
     if not reduced:
-        page.wait_for_function("recordWaves.some(w=>w.edge==='left'&&w.frames[0].startsWith('translate3d(-'))")
-    page.wait_for_function("!document.querySelector('.surface[data-bg-wave]')")
-    print(f"PASS {width}×{height} reduce={reduced}: flight {expectedFlight}ms, direction, cancellation and clean handoff",flush=True)
+        assert signature(waves[1:])==signature(reference[1:])
+        native=reference[0]
+        next_wave=waves[0]
+        assert all(next_wave[k]==native[k] for k in ("duration","delay","ease"))
+        assert len(next_wave["frames"])==len(native["frames"])==25
+        for old,new in zip(native["frames"],next_wave["frames"]):
+            point=r"(-?\d+(?:\.\d+)?)% (-?\d+(?:\.\d+)?)%"
+            pairs=lambda f:[tuple(map(float,v)) for v in re.findall(point,f["clipPath"])]
+            left,right=pairs(old),pairs(new)
+            assert len(left)==len(right)==51
+            assert all(abs(a+c-100)<.011 and b==d for (a,b),(c,d) in zip(left,right))
+        assert next_wave["frames"][0]["clipPath"].startswith("polygon(101%")
+        # No brightness wash or repeated entry. A cold palette may resolve
+        # after the transition and fade in without restarting it.
+        assert not played(page,"['intro','purchase','pack'].includes(a.slot) || (a.slot==='surface'&&a.frames.some(f=>f.filter))")
+    panel.locator(".direction.next").click()
+    expect(panel.locator(".detail-amount")).to_have_text(re.compile(r"Hộp\s+110ml"))
+    panel.locator(".return-list-heading").evaluate("button=>button.click()")
+    expect(shelf.locator(".shop-card")).to_have_count(3)
+    expect(page).to_have_url(re.compile(r"#san-pham\?category=drinks$"))
+    expect(shelf.get_by_role("button",name=re.compile("^TH true MILK.*110ml",re.I))).to_be_focused()
+    settled(page)
+    assert [x["duration"] for x in played(page,"a.slot==='screen'&&a.frames.at(-1).opacity===0")]==([] if reduced else [135])
+    assert not page.locator("#spatial-ghost").count()
+    print(f"PASS {width}×{height} reduce={reduced}: HTML timings + mirrored Next, interrupt, filter and focus restoration",flush=True)
 
-
-shots.mkdir(parents=True,exist_ok=True)
-with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
-    for width,height,reduced in [(1440,900,False),(390,844,False),(390,844,True)]:
-        page=browser.new_page(viewport={"width":width,"height":height},has_touch=width<800,reduced_motion="reduce" if reduced else "no-preference")
-        verify_case(page,width,height,reduced)
-        page.close()
-    browser.close()
+if __name__=="__main__":
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
+        for width,height,reduced in [(1440,900,False),(390,844,False),(390,844,True)]:
+            page=browser.new_page(viewport={"width":width,"height":height},has_touch=width<800,reduced_motion="reduce" if reduced else "no-preference")
+            if reduced:
+                reference=[]
+            else:
+                ref=browser.new_page(viewport={"width":width,"height":height},has_touch=width<800)
+                reference=standalone_turns(ref)
+                ref.close()
+            verify_case(page,width,height,reduced,reference)
+            page.close()
+        browser.close()

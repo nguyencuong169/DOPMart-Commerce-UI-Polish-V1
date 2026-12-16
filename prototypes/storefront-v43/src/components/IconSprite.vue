@@ -1,5 +1,11 @@
 <template>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+ <!-- The accent relief only paints outside the original glyph silhouette. -->
+ <filter id="dop-depth-relief" x="-15%" y="-20%" width="130%" height="140%" color-interpolation-filters="sRGB">
+  <feOffset in="SourceGraphic" dx="1" dy="1.75" result="offset-face" />
+  <feGaussianBlur in="offset-face" stdDeviation=".45" result="soft-edge" />
+  <feComposite in="soft-edge" in2="SourceAlpha" operator="out" />
+ </filter>
  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3.7 12.5C-1 7.6 5 0 10.5 4.5L12 6l1.5-1.5C19 0 25 7.6 20.3 12.5Z"/></symbol>
  <symbol id="bell" viewBox="0 0 24 24"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4l-2 4Zm6 3q2 2 4 0M12 3V1"/></symbol>

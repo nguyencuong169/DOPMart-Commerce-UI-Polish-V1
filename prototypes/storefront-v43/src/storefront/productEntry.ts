@@ -23,12 +23,11 @@ export function enterProduct(screen: Element) {
  animate(screen.querySelector('.combo-floor'), [{ opacity: 0 }, { opacity: 1 }], 340, 70)
 }
 
-/** Reveals the new product in the same direction as the previous/next control. */
-export function sweepProduct(screen: HTMLElement, direction: number) {
- const fromRight = direction >= 0
- const duration = 465
- const easing = 'cubic-bezier(.48,.05,.42,.98)'
- const edgeFrames = Array.from({ length: 25 }, (_, index) => {
+export const sitesSweep = {duration:465,ease:'cubic-bezier(.48,.05,.42,.98)'} as const
+
+/** Sites V36 keyframes: retain the curve and sample points exactly. */
+export function productSweepFrames(fromRight: boolean) {
+ return Array.from({ length: 25 }, (_, index) => {
   const progress = index / 24
   const anchor = fromRight ? '102%' : '-2%'
   const points = Array.from({ length: 33 }, (_, point) => {
@@ -39,13 +38,19 @@ export function sweepProduct(screen: HTMLElement, direction: number) {
   })
   return { clipPath: 'polygon(' + [anchor+' -1%', ...points, anchor+' 101%'].join(',') + ')' }
  })
- const reveal = animate(screen, edgeFrames, duration, 0, easing)
+}
+const revealFrames=[productSweepFrames(false),productSweepFrames(true)]
+
+/** Reveal the entire new scene in the direction of the pressed control. */
+export function sweepProduct(screen: HTMLElement, direction: number) {
+ const reveal = animate(screen, revealFrames[direction >= 0 ? 1 : 0], sitesSweep.duration, 0, sitesSweep.ease)
+ if (reveal) reveal.id = 'sites-v36-product-sweep'
  const surface = screen.querySelector('.surface')
  // The wash makes the reveal legible even when adjacent items share a palette.
  animate(surface, [
   { filter: 'brightness(1.25) saturate(1.3)' },
   { filter: 'brightness(1.15) saturate(1.15)', offset: .36 },
   { filter: 'brightness(1) saturate(1)' },
- ], duration, 0, easing)
+ ], sitesSweep.duration, 0, sitesSweep.ease)
  return reveal
 }

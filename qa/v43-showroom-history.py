@@ -16,13 +16,7 @@ with sync_playwright() as pw:
   page.add_init_script("localStorage.setItem('dop_customer_access_token','local-test-token')")
   page.goto(root+"/#trang-chu")
   page.evaluate("""()=>{
-   window.motionLog=[];
-   const header=document.querySelector('#topbar'); window.originalHeader=header;
-   new MutationObserver(records=>{
-     for(const rec of records)for(const x of rec.addedNodes)
-       if(x instanceof HTMLElement && x.classList.contains('spatial-ghost-art'))
-         window.motionLog.push(x.querySelector('img').src)
-   }).observe(document.querySelector('#spatial-ghost'),{childList:true})
+   window.originalHeader=document.querySelector('#topbar');
   }""")
   page.locator(".hero .explore").click()
   expect(page.locator(".shelf-grid .shop-card")).to_have_count(4)
@@ -40,18 +34,13 @@ with sync_playwright() as pw:
    page.wait_for_timeout(820)
    card.click()
    expect(page.locator("#stage>.screen:last-child .detail-polished h1")).to_have_text("Red Bull")
-   expect(page.locator("#spatial-ghost .spatial-ghost-art")).to_have_count(0)
   open_bull()
-  if motion=="reduce": assert page.evaluate("motionLog.length")==0
-  else: assert page.evaluate("motionLog.at(-1)") and "sku-04990" in page.evaluate("motionLog.at(-1)")
   page.locator("#stage>.screen:last-child .detail-polished .direction.next").click()
   expect(page.locator(".screen:last-child h1")).to_contain_text("TH true MILK")
   page.wait_for_timeout(560)
   page.locator("#stage>.screen:last-child .detail-polished .return-list-heading").click()
   expect(page.locator(".shelf-grid .shop-card")).to_have_count(3)
   expect(page).to_have_url(shelf_url)
-  expect(page.locator("#spatial-ghost .spatial-ghost-art")).to_have_count(0)
-  if motion!="reduce": assert "sku-00362" in page.evaluate("motionLog.at(-1)"),page.evaluate("motionLog")
   open_bull()
   page.locator(".sale-unit-options").get_by_role("button",name="Lốc 3 lon",exact=False).click()
   page.locator(".purchase-btn").click()
@@ -60,18 +49,15 @@ with sync_playwright() as pw:
   page.go_back()
   expect(page).to_have_url(shelf_url)
   expect(page.locator(".shelf-grid .shop-card")).to_have_count(3)
-  expect(page.locator("#spatial-ghost .spatial-ghost-art")).to_have_count(0)
   if motion!="reduce":
    page.locator(".shelf-grid .shop-card-link").filter(has_text="Red Bull").click()
    page.set_viewport_size(dict(width=width-10,height=height))
    expect(page.locator("#stage>.screen:last-child .detail-polished h1")).to_have_text("Red Bull")
    expect(page.locator(".detail-stage .pack")).to_be_visible()
-   expect(page.locator("#spatial-ghost .spatial-ghost-art")).to_have_count(0)
-  # Browser Back after cancelling/settling the ghost, then reverse to Home.
+  # Browser Back after interrupting the scene, then reverse to Home.
   if motion!="reduce":
    page.go_back()
    expect(page).to_have_url(shelf_url)
-  expect(page.locator("#spatial-ghost .spatial-ghost-art")).to_have_count(0)
   if width>=800:
    target=page.locator(".shelf-grid .shop-card-link").filter(has_text="Red Bull")
    target.hover()
@@ -82,4 +68,4 @@ with sync_playwright() as pw:
   page.wait_for_function("!document.querySelector('#viewport').classList.contains('spatial-page-busy')")
   assert page.evaluate("document.querySelector('#topbar')===window.originalHeader")
   assert not errors,errors
-  print(f"PASS {width}×{height} {motion}: header, ghost, current item Back, filters, variant cart")
+  print(f"PASS {width}×{height} {motion}: header, current item Back, filters, variant cart")

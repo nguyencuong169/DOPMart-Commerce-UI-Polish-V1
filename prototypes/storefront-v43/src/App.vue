@@ -61,7 +61,6 @@ const navigation: {action: string; name: string; label: string; caption?: string
       </div>
     </header>
     <main id="stage" tabindex="-1"></main>
-    <div id="spatial-ghost" aria-hidden="true"></div>
     <span class="sr" id="live" aria-live="polite"></span>
   </div>
   <div class="toast-wrap"><div id="toast" hidden role="status"></div></div>

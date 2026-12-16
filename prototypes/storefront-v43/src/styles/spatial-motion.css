@@ -1,9 +1,3 @@
-/* The shell owns both layers. Neither is replaced when the route changes. */
-#spatial-ghost{position:fixed;inset:0;z-index:4;pointer-events:none}
-.spatial-ghost-art{position:absolute;overflow:hidden;transform-origin:center;will-change:transform}
-.spatial-ghost-art :is(img,canvas){width:100%;height:100%;display:block;object-fit:contain;max-width:none}
-.spatial-ghost-art .spatial-ghost-cropped{position:absolute;object-fit:fill}
-#viewport:is(.spatial-page-busy,.spatial-moving){overflow:hidden}
-#viewport.spatial-moving{background:var(--spatial-underpaint,var(--mart))}
+/* Home ↔ Catalog only. ProductDetail uses the Sites V36 scene reveal. */
+#viewport.spatial-page-busy{overflow:hidden}
 #viewport.spatial-page-busy #topbar{position:fixed;background:var(--mart);background-size:100% 100dvh}
-@media(prefers-reduced-motion:reduce){#spatial-ghost{display:none}}
