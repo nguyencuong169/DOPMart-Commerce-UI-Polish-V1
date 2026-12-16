@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
-import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import { ArrowRight, UsersRound } from '@lucide/vue';
 import * as customer from '../../services/customer';
 import { actions } from '../../runtime/storefront';
@@ -8,12 +8,12 @@ import { products } from '../../stores/catalog';
 import { getProductArtwork } from '../../utils/productArtwork';
 import { stockLimit } from '../../utils/guestCart';
 import { resolveCardPriceUnit } from '../../utils/productCardDisplay';
+import { parseGroupInvite } from '../../utils/groupLifecycle';
 import { formatMoney } from '../../utils/formatMoney';
 import type { Product } from '../../types';
 import DopSelect from '../common/DopSelect.vue';
 
 const router = useRouter();
-const route = useRoute();
 const duration = ref(30);
 const durationOptions = [
   { value: 15, label: 'Mở 15 phút' },
@@ -34,13 +34,6 @@ async function toggleInviteInput() {
   }
 }
 
-function normalizeInviteCode(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  const match = trimmed.match(/\/group-order\/([A-Za-z0-9_-]+)/i);
-  return (match?.[1] ?? trimmed).replace(/\s+/g, '');
-}
-
 async function handleCreateGroup() {
   if (busy.value) return;
   if (!customer.remote) {
@@ -49,7 +42,7 @@ async function handleCreateGroup() {
   }
   if (!customer.connected.value) {
     actions.showToast('Đăng nhập để mở phòng đặt đơn nhóm cùng đồng nghiệp.');
-    void router.push({ name: 'login', query: { redirect: route.name === 'group-start' ? '/group-start' : '/cart#cart-group-order' } });
+    void router.push({ name: 'login', query: { redirect: '/group-start' } });
     return;
   }
   busy.value = true;
@@ -68,7 +61,7 @@ async function handleCreateGroup() {
 }
 
 function handleJoinByCode() {
-  const code = normalizeInviteCode(inviteCode.value);
+  const code = parseGroupInvite(inviteCode.value);
   if (!code) {
     actions.showToast('Nhập mã mời hoặc dán link phòng nhóm.', 'error');
     return;

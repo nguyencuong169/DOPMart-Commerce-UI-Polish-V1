@@ -1,4 +1,4 @@
-import { isGroupFinished } from '../../../../apps/storefront/src/utils/groupLifecycle.ts'
+import { groupDeliveryPhone, isGroupFinished, parseGroupInvite } from '../../../../apps/storefront/src/utils/groupLifecycle.ts'
 
 type Group = {
  id:string; inviteCode:string; status:string; expiresAt:string; revision?:number
@@ -6,7 +6,7 @@ type Group = {
  order?:{status:string}|null
  members?:{isMe?:boolean;readyAt?:string|null}[]
 }
-export { isGroupFinished }
+export { groupDeliveryPhone, isGroupFinished, parseGroupInvite }
 export const groupIsOpen=(g:Group|null,now=Date.now())=>!!g&&g.status==='OPEN'&&Date.parse(g.expiresAt)>now
 export const canEditGroup=(g:Group|null,now=Date.now())=>groupIsOpen(g,now)&&!!g?.isMember&&!!g.members?.some(m=>m.isMe&&!m.readyAt)
 export const canCheckoutGroup=(g:Group|null)=>!!g?.isOwner&&!!g.isMember&&g.status==='LOCKED'&&!g.checkoutInProgress
@@ -27,13 +27,4 @@ export function writeGroupShopping(storage:Pick<Storage,'setItem'|'removeItem'>,
 export function groupClock(g:Group,now=Date.now()){
  const sec=Math.max(0,Math.ceil((Date.parse(g.expiresAt)-now)/1000))
  return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
-}
-export const groupDeliveryPhone=(value:string)=>/^\+?[0-9\s.-]{8,16}$/.test(value.trim())&&value.replace(/\D/g,'').length>=8
-
-// Accept the V43 URL, the old storefront URL, or a bare invitation code.
-// Parse only the code; never navigate to a pasted origin.
-export function parseGroupInvite(raw:string){
- const value=raw.trim()
- const code=value.match(/(?:#tham-gia|\/group-order)\/([A-Za-z0-9_-]{1,200})(?:[?#/]|$)/)?.[1]??value
- return /^[A-Za-z0-9_-]{1,200}$/.test(code)?code:null
 }

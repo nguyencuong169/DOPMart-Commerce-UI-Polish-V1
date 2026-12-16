@@ -2454,6 +2454,7 @@ document.addEventListener('click',e=>{
   case 'checkout':checkout();break
   case 'copy-cart':copyText(receipt().text);break
 
+  case 'group-start':if(live)native.beginGroup();else showGroup();break
   case 'group':if(live){if(target.closest('#drawer'))native.groupBack();else native.beginGroup()}else showGroup();break
   case 'teams':projectList();break
   case 'create-team':

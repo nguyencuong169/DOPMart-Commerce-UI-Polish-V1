@@ -10,7 +10,7 @@ import { products, loadProducts } from "../stores/catalog";
 import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
-import { isGroupFinished } from "../utils/groupLifecycle";
+import { groupDeliveryPhone, isGroupFinished } from "../utils/groupLifecycle";
 import { rememberGroup } from "../stores/groupShopping";
 
 type GroupItem = { id:string; productId:string; unitId?:string; quantity:number; product:{id:string;name:string;price:number;unit:string;imagePath?:string|null;active:boolean;inventory?:{quantity:number}} };
@@ -50,7 +50,7 @@ const stage=computed(()=>{
 const reviewing=computed(()=>stage.value==="delivery"||stage.value==="payment");
 watch(stage,async()=>{showCart.value=false;await nextTick();shell.value?.scrollTop();});
 const deliveryInvalid=()=>!delivery.value.recipient.trim()||delivery.value.recipient.trim().length>200||
-  !/^\+?[0-9\s.-]{8,16}$/.test(delivery.value.phone.trim())||
+  !groupDeliveryPhone(delivery.value.phone)||
   !delivery.value.address.trim()||delivery.value.address.trim().length>500;
 function validateDelivery(){
   if(!deliveryInvalid())return true;
@@ -153,7 +153,7 @@ async function addSelected(){
   await setQuantity(selectedProduct.value,(row?.quantity??0)+1,row?.unitId??requested);
 }
 async function closeGroup(){
-  if(!group.value||!canEdit.value||busy.value)return;
+  if(!group.value||!canEdit.value||busy.value||!groupQuantity.value)return;
   if(!readyConfirm.value){readyConfirm.value=true;return;}
   busy.value=true;failure.value="";
   try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+group.value.id+"/ready","POST",{}));readyConfirm.value=false;}
@@ -339,7 +339,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
     <template v-if="group && (!finished || group.isOwner)" #footer>
       <div v-if="group.isMember&&!finished" class="gs-foot-total"><span>{{stage==='payment'?'Tổng thanh toán (COD)':'Tổng đơn nhóm'}}</span><strong>{{formatMoney(group.order?.total??quote?.total??groupTotal)}}</strong></div>
       <button v-if="!group.isMember" type="button" class="gs-button gs-primary" :disabled="busy||!synchronized||!isOpen" @click="joinGroup">Tham gia nhóm</button>
-      <button v-else-if="canEdit" type="button" class="gs-button gs-primary" :disabled="busy" @click="closeGroup"><LockKeyhole :size="16" aria-hidden="true"/>{{readyConfirm?'Xác nhận chốt':'Chốt phần của tôi'}}</button>
+      <button v-else-if="canEdit" type="button" class="gs-button gs-primary" :disabled="busy||!groupQuantity" @click="closeGroup"><LockKeyhole :size="16" aria-hidden="true"/>{{readyConfirm?'Xác nhận chốt':'Chốt phần của tôi'}}</button>
       <button v-else-if="stage==='delivery'" type="submit" form="group-delivery" class="gs-button gs-primary" :disabled="busy||!synchronized||group.checkoutInProgress">Kiểm tra tổng tiền</button>
       <button v-else-if="stage==='payment'" type="button" class="gs-button gs-primary" :disabled="busy||!synchronized||group.checkoutInProgress" @click="checkout"><ShoppingBag :size="16" aria-hidden="true"/>{{group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'}}</button>
       <RouterLink v-else-if="finished&&group.isOwner" to="/group-orders" class="gs-button gs-primary">Lịch sử đơn nhóm</RouterLink>

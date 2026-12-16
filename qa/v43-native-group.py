@@ -47,6 +47,7 @@ with sync_playwright() as p:
     invite_code=invite.split("/")[-1]
     group=call("/commerce/group-orders/invite/"+invite_code,token=leader_token)
     group_path="/commerce/group-orders/"+group["id"]
+    hd.get_by_role("button",name="Mời bằng liên kết").click()
     with host.expect_response(lambda r:r.url.endswith("/extend") and r.request.method=="POST") as extended:
         hd.get_by_role("button",name="Gia hạn 30 phút",exact=True).click()
     assert extended.value.ok
@@ -62,6 +63,7 @@ with sync_playwright() as p:
     guest.get_by_role("button",name="Đăng nhập",exact=True).click()
     gd.get_by_role("button",name="Tham gia nhóm",exact=True).click()
     expect(hd.get_by_text("Linh thành viên",exact=True)).to_be_visible(timeout=3000)
+    expect(gd.locator("#live-group-product")).to_have_value("")
     base_sku=gd.locator("#live-group-product option").filter(has_text="Red Bull Extra").first
     label=base_sku.inner_text().split(" · ")[0]
     gd.locator("#live-group-product").select_option(value=base_sku.get_attribute("value"))
@@ -91,11 +93,14 @@ with sync_playwright() as p:
     basket.click()
     expect(gd.get_by_role("heading",name="Bữa xế thử")).to_be_visible()
     snap(host,"cart")
+    gd.get_by_role("button",name="Chốt phần của tôi").click()
+    gd.get_by_role("button",name="Quay lại chọn món").click()
+    expect(gd.get_by_role("heading",name="Chọn món")).to_be_visible()
     for d in (gd,hd):
         d.get_by_role("button",name="Chốt phần của tôi").click()
         d.get_by_role("button",name="Xác nhận chốt",exact=True).click()
     expect(gd.get_by_text("Đã chốt nhóm",exact=True)).to_be_visible(timeout=3000)
-    assert not gd.get_by_role("button",name="Đến thanh toán").count()
+    assert not gd.get_by_role("button",name="Kiểm tra tổng tiền").count()
     assert not gd.get_by_role("button",name="Thêm món").count()
     try:
         call(group_path+"/checkout","POST",{"key":"guest-denied","recipient":"Khách","phone":"0900000000","address":"Tầng 5","payment":"cod"},member_token)
@@ -106,25 +111,28 @@ with sync_playwright() as p:
     def set_promo(value):
         call("/admin/promotions/"+promo,"PUT",{"kind":"fixed","value":value,"minimum":0,"active":True},staff)
     set_promo(1000)
-    hd.get_by_role("button",name="Đến thanh toán").click()
-    hd.get_by_label("Điện thoại").fill("0900000000")
-    hd.get_by_label("Điểm nhận tại văn phòng").fill("Tầng 5")
-    hd.get_by_role("button",name="Đến thanh toán").click()
+    expect(hd.get_by_role("heading",name="Nhận hàng",exact=True)).to_be_visible()
+    expect(hd.locator("[aria-current=step]")).to_have_text(re.compile("Nhận hàng"))
+    hd.get_by_label("Người nhận",exact=True).fill("Minh trưởng nhóm")
+    hd.get_by_label("Số điện thoại",exact=True).fill("0900000000")
+    hd.get_by_label("Địa chỉ giao hàng").fill("Tầng 5")
+    hd.locator("details.cart-voucher summary").first.click()
+    hd.get_by_label("Mã ưu đãi",exact=True).fill(promo)
+    hd.get_by_role("button",name="Kiểm tra tổng tiền",exact=True).click()
     expect(hd.get_by_text("Thanh toán khi nhận hàng",exact=True)).to_be_visible()
+    expect(hd.locator("[aria-current=step]")).to_have_text(re.compile("Thanh toán"))
     # Change the voucher after the host reviewed the total. The server must reject the stale total.
-    hd.get_by_role("button",name="Áp dụng "+promo,exact=True).click()
-    expect(hd.get_by_role("button",name="Gỡ mã "+promo,exact=True)).to_be_visible()
     set_promo(2000)
     with host.expect_response(lambda r:r.url.endswith("/checkout") and r.request.method=="POST") as denied:
-        hd.get_by_role("button",name="Xác nhận đặt hàng",exact=True).click()
+        hd.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True).click()
     assert denied.value.status==409
     assert denied.value.request.post_data_json["expectedTotal"]==call(group_path,token=leader_token)["total"]-1000
     assert call("/commerce/orders",token=leader_token)==[]
-    expect(hd.get_by_role("heading",name="Thông tin nhận hàng")).to_be_visible()
-    expect(hd.get_by_label("Điện thoại")).to_have_value("0900000000")
-    hd.get_by_role("button",name="Đến thanh toán").click()
+    expect(hd.get_by_role("heading",name="Nhận hàng",exact=True)).to_be_visible()
+    expect(hd.get_by_label("Số điện thoại",exact=True)).to_have_value("0900000000")
+    hd.get_by_role("button",name="Kiểm tra tổng tiền",exact=True).click()
     expect(hd.get_by_text("Thanh toán khi nhận hàng",exact=True)).to_be_visible()
-    hd.get_by_role("button",name="Xác nhận đặt hàng",exact=True).click()
+    hd.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True).click()
     expect(gd.get_by_text("Chờ xác nhận",exact=True)).to_be_visible(timeout=3000)
     order=call("/commerce/orders",token=leader_token)[0]
     assert order["groupOrder"]["name"]=="Bữa xế thử"
