@@ -1,46 +1,14 @@
 /* Primary destinations stay within one tap of every catalog. */
 @media(min-width:801px) and (max-width:1180px){
- #topbar #nav{gap:clamp(3px,.65vw,8px)}
- #topbar #nav .icon-btn{padding-inline:clamp(3px,.55vw,7px);font-size:.875rem}
- #topbar .bar-end{gap:0}
  .shelf-heading .shop-filters button{padding-inline:5px;font-size:.875rem;gap:4px}
 }
 @media(min-width:801px) and (max-width:980px){
- #topbar .share-trigger{display:none}
- #topbar .brand{width:84px}
- #topbar #nav{gap:2px}
- #topbar #nav .icon-btn{padding-inline:4px;font-size:.8125rem}
  .shelf-heading .shop-filters button .ico{display:none}
 }
-@media(max-width:800px),(max-width:1000px) and (max-aspect-ratio:11/10),(orientation:landscape) and (max-height:525px){
- #viewport:is([data-view=shelf],[data-view=shop]){
-  --catalog-top:calc(52px + env(safe-area-inset-top));--nav-h:calc(var(--catalog-top) + 44px);
-  --shop-header:var(--nav-h)
- }
- #viewport:is([data-view=shelf],[data-view=shop]) #topbar{
-  height:var(--nav-h);padding-top:env(safe-area-inset-top);padding-bottom:44px
- }
- #viewport:is([data-view=shelf],[data-view=shop]) #topbar #nav{
-  display:flex;position:absolute;inset:auto 0 0;height:44px;justify-content:center;gap:clamp(2px,2.4vw,26px)
- }
- #viewport #nav .icon-btn:not([data-id]){display:none}
- #viewport #nav .icon-btn{height:44px;flex-direction:row;gap:5px;padding-inline:4px;font-size:clamp(.78rem,3.4vw,1rem)}
- #viewport #topbar #nav .ico{width:1.22em}
- #viewport #nav .icon-btn::after{bottom:3px}
- #viewport #nav .icon-btn[aria-current=page]{color:white}
- #viewport #nav .icon-btn:not([aria-current]){color:#d1e5ff}
-}
-@media(orientation:landscape) and (max-height:525px) and (min-width:700px){
- #viewport:is([data-view=shelf],[data-view=shop]){--nav-h:calc(48px + env(safe-area-inset-top))}
- #viewport:is([data-view=shelf],[data-view=shop]) #topbar{padding-bottom:0}
- #viewport:is([data-view=shelf],[data-view=shop]) #topbar .brand{position:static;transform:none;width:82px}
- #viewport:is([data-view=shelf],[data-view=shop]) #topbar #nav{inset:auto 50% auto auto;translate:50% 0;gap:8px}
- #viewport #nav .icon-btn{font-size:.84rem}
-}
+
 /* Catalog categories use icons in the compact layout. Safe centering keeps the
    first and last tap targets reachable even if more categories are added. */
 @media(max-width:800px),(max-aspect-ratio:11/10),(max-width:950px) and (max-height:525px){
- #viewport[data-view=shelf] #topbar #nav{justify-content:safe center}
  .shelf-heading .shop-filters{
   display:flex;align-items:center;justify-content:safe center;gap:clamp(0px,1vw,8px);
   padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right));
@@ -137,15 +105,7 @@
 /* Desktop product index: keep the main navigation compact and give the
    catalogue title and category selector their own, shared left edge. */
 @media (min-width:801px) and (min-height:526px) and (aspect-ratio>11/10){
- #viewport[data-view=shelf]{--nav-h:clamp(56px,7.6svh,72px);--filter-h:clamp(88px,12.5svh,112px);--edge:max(var(--page-edge),44px)}
- #viewport[data-view=shelf] #topbar{padding-inline:clamp(16px,3.15vw,48px);border-bottom:0}
- #viewport[data-view=shelf] #topbar #nav{gap:clamp(2px,.55vw,10px)}
- #viewport[data-view=shelf] #topbar #nav .icon-btn{
-  flex-direction:row;height:var(--hit);gap:clamp(4px,.48vw,8px);padding-inline:clamp(4px,.62vw,10px);
-  font-size:clamp(.74rem,1.03vw,.94rem)
- }
- #viewport[data-view=shelf] #topbar #nav .ico{width:1.25em}
- #viewport[data-view=shelf] #topbar #nav .icon-btn[aria-current=page]{background:var(--control-fill)}
+ #viewport[data-view=shelf]{--filter-h:clamp(88px,12.5svh,112px);--edge:max(var(--page-edge),44px)}
  #viewport[data-view=shelf] .shelf-heading{
   display:grid;grid-template-rows:minmax(0,1fr) auto;justify-content:stretch;align-items:center;
   gap:var(--space-1);padding-block:0 var(--space-2)

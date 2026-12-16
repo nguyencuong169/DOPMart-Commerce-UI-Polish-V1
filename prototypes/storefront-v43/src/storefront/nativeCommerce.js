@@ -51,7 +51,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   try{const step=sessionStorage.getItem(pendingCheckoutKey);return step==='receiving'||step==='payment'?step:undefined}catch{return undefined}
  }
  const errorText=e=>e instanceof Error?e.message:'Chưa kết nối được API.'
- const render=(title,body,foot=null,back='menu',options={})=>panel(title,body,foot,back,false,false,{...options,nativePanel:true})
+ const render=(title,body,foot=null,back='menu',options={})=>panel(title,body,foot,back,false,false,{headerAction:/^group(?:-|$)/.test(active)?'group':'',signature:['group','group-start','vouchers','account'].includes(active),...options,nativePanel:true})
  const fail=e=>notify(errorText(e))
  function sequence(name,draw){
   stopGroupEvents();stopOrderWatch()

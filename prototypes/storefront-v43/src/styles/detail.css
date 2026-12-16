@@ -1,6 +1,5 @@
 /* One purchase hierarchy across flavors, snacks and bundles. */
 #viewport:is([data-view=detail],[data-view=combo]),#viewport:is([data-view=detail],[data-view=combo]) #stage,#viewport .screen.detail{height:auto;min-height:100dvh;overflow:clip}
-#viewport:is([data-view=detail],[data-view=combo]) #topbar{height:var(--bar-height)}
 #viewport .screen.detail.retiring{position:absolute;inset:0}
 .focus-product{
  display:grid;position:relative;align-content:center;min-height:100dvh;
@@ -44,11 +43,7 @@
 .purchase-btn{width:100%;min-height:54px;font-size:1.05rem}
 #drawer .table>div:first-child,#drawer .table>div:first-child span{background:#245a9b}
 @media(max-width:740px),(max-aspect-ratio:11/10){
- #viewport:is([data-view=detail],[data-view=combo]) #topbar{height:calc(52px + env(safe-area-inset-top))}
  .focus-product{width:min(100%,640px);margin:auto;padding:calc(72px + env(safe-area-inset-top)) var(--gutter) max(4.1dvh,calc(17px + env(safe-area-inset-bottom)));grid-template-columns:100%;grid-template-areas:"intro" "portrait" "buy";grid-template-rows:auto minmax(142px,1fr) auto;height:100dvh;min-height:fit-content;gap:0}
-
- #viewport:is([data-view=detail],[data-view=combo]) #topbar{pointer-events:none}
- #viewport:is([data-view=detail],[data-view=combo]) #topbar :is(.bar-start,.bar-end){pointer-events:auto}
  .product-intro{padding:0;text-align:center}
  .product-intro h1{font-size:clamp(1.45rem,7.1vw,2.3rem);letter-spacing:-.035em}
  .product-intro p{font-size:.93rem;margin:9px auto 0;line-height:1.4;text-wrap:balance}
@@ -80,8 +75,6 @@
  .is-bundle .product-intro p{font-size:.82rem}
 }
 @media(orientation:landscape) and (max-height:540px){
- #viewport:is([data-view=detail],[data-view=combo]) #topbar{pointer-events:none;height:45px}
- #viewport:is([data-view=detail],[data-view=combo]) #topbar :is(.bar-start,.bar-end){pointer-events:auto}
  #viewport .focus-product{grid-template-columns:48% 1fr;grid-template-areas:"intro portrait" "buy portrait";grid-template-rows:auto auto;min-height:100dvh;height:auto;max-width:none;width:100%;padding:48px 1.8vw 10px 5%;column-gap:3.5%}
 
  .product-intro{padding:0;text-align:left}

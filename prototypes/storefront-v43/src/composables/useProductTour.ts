@@ -5,10 +5,10 @@ import newSignature from '../assets/titles/v43-new-signature.svg'
 import dealsSignature from '../assets/titles/v43-deals-signature.svg'
 import comboSignature from '../assets/titles/v43-combo-signature.svg'
 import { shopSections } from '../domain/catalog'
-interface TourContext { viewport:HTMLElement; svg:(icon:string)=>string; isDrawerOpen:()=>boolean; shopIcons:string[] }
+interface TourContext { viewport:HTMLElement; svg:(icon:string)=>string; isDrawerOpen:()=>boolean; setHeaderSection:(section:number)=>void; shopIcons:string[] }
 interface TourRange { first:number; end:number; moves:number; unit:number; visible:number; slot:number; columns:number[] }
 interface Drag { id:number; x:number; y:number; group:number; start:number; moved:boolean; stop?:number }
-export function useProductTour({viewport,svg,isDrawerOpen,shopIcons}:TourContext){
+export function useProductTour({viewport,svg,isDrawerOpen,setHeaderSection,shopIcons}:TourContext){
 const $ = (sel:string,root:ParentNode=document) => root.querySelector<HTMLElement>(sel)!
 const $$ = (sel:string,root:ParentNode=document) => [...root.querySelectorAll<HTMLElement>(sel)]
 const reduce=matchMedia('(prefers-reduced-motion:reduce)')
@@ -36,7 +36,7 @@ function homeTour(){
   ${tourSections.map(()=>'<span class="tour-stop" aria-hidden="true"></span>').join('')}
   <div class="tour-stage ${sampleStyle}">
    <div class="tour-heading">
-    <h2 class="tour-title"></h2><button type="button" class="tour-person" data-act="group" hidden></button>
+    <h2 class="tour-title signature-title"></h2><button type="button" class="tour-person" data-act="group" hidden></button>
     ${tourSections.map((id,index)=>{
      const [name,slug]=shopSections[id]
      return `<a class="tour-all" data-act="shop-section" href="#${id===1?newPath:slug}" data-id="${id}" aria-label="Xem tất cả ${name.toLocaleLowerCase('vi')}" ${index===0?'':'hidden'}>
@@ -153,7 +153,10 @@ function mountTour(root:HTMLElement,restoreY=0){
  }
  function pinChrome(st:ScrollTrigger){
   const y=window.scrollY
-  viewport.classList.toggle('tour-pinned',y>=st.start-1&&y<=st.end+1)
+  const pinned=y>=st.start-1&&y<=st.end+1
+  viewport.classList.toggle('tour-pinned',pinned)
+  const section=tourSections[current]
+  setHeaderSection(pinned?(section===1?0:section??-1):-1)
  }
  function render(st:ScrollTrigger,now=false){
   const distance=st.progress*total
@@ -368,6 +371,7 @@ function mountTour(root:HTMLElement,restoreY=0){
    arrivals.clear()
    gsap.killTweensOf([state,...panels,...cards.flat()])
    viewport.classList.remove('tour-pinned')
+   setHeaderSection(-1)
   }
  }
 }

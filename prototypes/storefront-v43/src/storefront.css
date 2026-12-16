@@ -26,3 +26,6 @@
 @import './styles/spatial-motion.css';
 @import './styles/detail-backdrop.css';
 @import './styles/detail-depth.css';
+
+@import './styles/header.css';
+@import './styles/navigation-panel.css';

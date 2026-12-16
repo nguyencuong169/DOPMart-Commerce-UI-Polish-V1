@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { categoryBackdrop, themeFromPixels } from '../src/domain/productTheme.ts'
+import { categoryBackdrop, detailAccentUsesDarkInk, themeFromPixels } from '../src/domain/productTheme.ts'
 
 type Sample=[number,number,number,number,number]
 const pixels=(...samples:Sample[])=>new Uint8ClampedArray(
@@ -34,4 +34,9 @@ test('white wrappers use a light theme; pure dark neutrals use the category fall
 test('an icy pastel package uses the existing light chrome without any SKU input',()=>{
  assert.deepEqual(themeFromPixels(pixels([25,242,244,246,255],[67,125,198,226,255],[8,25,31,47,255])),
   {isLightBg:true,inner:'',outer:''})
+})
+
+test('solid detail accents choose readable ink for blue, red, amber and ordinary brown packaging',()=>{
+ for(const accent of ['#398bdd','#ffcf65','#facc15'])assert.equal(detailAccentUsesDarkInk(accent),true)
+ for(const accent of ['#125d9f','#aa6036','#e32138','#427c29'])assert.equal(detailAccentUsesDarkInk(accent),false)
 })

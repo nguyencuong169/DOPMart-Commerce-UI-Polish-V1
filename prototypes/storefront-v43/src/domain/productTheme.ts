@@ -19,6 +19,18 @@ function dark(hue: number, saturation = 64, level = 22): BackdropPalette {
  }
 }
 
+/** Pick the higher-contrast neutral ink for a solid sRGB hex accent. */
+export function detailAccentUsesDarkInk(accent: string): boolean {
+ const rgb = /^#([0-9a-f]{6})$/i.exec(accent)?.[1]
+ if(!rgb)return false
+ const linear = (i:number) => {
+  const channel = parseInt(rgb.slice(i,i+2),16)/255
+  return channel <= .04045 ? channel/12.92 : ((channel+.055)/1.055)**2.4
+ }
+ const luminance = .2126*linear(0)+.7152*linear(2)+.0722*linear(4)
+ return luminance >= Math.sqrt(.05*1.05)-.05
+}
+
 export function categoryBackdrop(category: string): BackdropPalette {
  const name=plain(category)
  const hue = /nuoc|uong|drink/.test(name) ? 217 :

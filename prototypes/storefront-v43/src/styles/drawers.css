@@ -178,11 +178,7 @@ body:has(#drawer[open]){overflow:hidden}
  :root{--vh:max(550px,100svh)}
  .hero .pages,.play,.screen>.facts,.description,.ticks,.shelf-find{display:none}
  #viewport{height:auto;min-height:var(--vh)}
- #topbar{height:calc(52px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(8px,2.5vw) 0}
- .bar-start,.bar-end{gap:2px}
  .brand{width:clamp(98px,28vw,136px)}
- #topbar .ico{width:22px;height:auto}
- #topbar .cart-trigger .ico{width:23px}
  #stage,.screen{height:auto}
  .hero{height:clamp(380px,108vw,570px)}
  .showcase{left:57%;width:88%;top:23%}
@@ -240,7 +236,6 @@ body:has(#drawer[open]){overflow:hidden}
  .snack-unit{justify-content:center;font-size:min(3.85vw,2.2vh)}
  .detail-back,.combo-back{bottom:max(4px,env(safe-area-inset-bottom));left:50%;translate:-50% 0}
 }
-@media(max-width:800px),(max-width:1000px) and (max-aspect-ratio:11/10){#topbar{display:flex}#nav{display:none}}
 @media(max-width:359px){
  .white{height:63vw}
  .white .tile-copy{width:52%;top:15%}

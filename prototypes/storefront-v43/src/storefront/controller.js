@@ -111,7 +111,7 @@ async function refreshLiveCount(){
  }catch{/* API outage must not invent cart contents. */}
 }
 function demoOnly(title,hash){
- panel(title,uiMessage('Chức năng này hiện chỉ có trong bản demo.'),uiAction('open-demo','Mở demo','main',{'data-demo':hash}),'menu')
+ panel(title,uiMessage('Chức năng này hiện chỉ có trong bản demo.'),uiAction('open-demo','Mở demo','main',{'data-demo':hash}),'menu',false,false,{headerAction:hash==='rao-vat'?'ads':hash==='gian-hang'?'stores':''})
 }
 
 
@@ -225,7 +225,7 @@ function home(i){
  return `<div class="home-fold"><div class="hero ${i?'salty':''}">
    ${cover}
    <div class="copy">
-    <h1>${i?'Giòn tan<br>giờ nghỉ':'Small money<br>Big happy'}</h1>
+    <h1 class="signature-title">${i?'Giòn tan<br>giờ nghỉ':'Small money<br>Big happy'}</h1>
     <p>${i?'Snack khoai tây, khô gà hay bánh ngọt?<br> Rủ cả phòng đặt chung một đơn.':'Ở nhà có vợ - Ở công ty có DOP.<br>Siêu thị đồ ăn vặt online tại văn phòng.<br><span class="extra-copy">Chọn món cho riêng bạn hoặc cả nhóm.</span>'}</p>
     <div class="hero-actions">
      <button type="button" data-act="browse" class="icon-btn explore solid" aria-label="Xem sản phẩm" title="Xem sản phẩm">${svg('bag')}<span class="phone-caption">Xem sản phẩm</span></button>
@@ -242,14 +242,14 @@ function home(i){
 }
 let activeTour=null
 const shopIcons=['grid','spark','discount','flame','bundle','ticket']
-const {homeTour,mountTour,tourSections,tourPreset,tourSample,refresh}=useProductTour({viewport,svg,shopIcons,isDrawerOpen:()=>drawerOpen})
+const {homeTour,mountTour,tourSections,tourPreset,tourSample,refresh}=useProductTour({viewport,svg,shopIcons,isDrawerOpen:()=>drawerOpen,setHeaderSection:section=>{if(chrome.view==='home')chrome.department=section}})
 // The miniature is absolutely positioned and cannot displace another card.
 // The shelf and all product entry points use the same base items. Sizes
 // remain options on a product, never separate items in the catalog.
 function shelf(category){
  return `<div class="shelf-links">
    <div class="shelf-heading">
-    <h1>${shelfLabel(category)}</h1><div class="shelf-filter-outlet"></div>
+    <h1 class="signature-title">${shelfLabel(category)}</h1><div class="shelf-filter-outlet"></div>
    </div>
    <button type="button" class="active-member" data-act="group"></button>
   </div>
@@ -451,7 +451,7 @@ function shopPage(section){
  const products=section===5?`<div class="voucher-grid"></div>`:displayGrid()
  return `<div class="shop-inner">
   <div class="shop-heading">
-   <h1>${section===3&&note?'Bạn thường mua':shopSections[section][0]}</h1>
+   <h1 class="signature-title">${section===3&&note?'Bạn thường mua':shopSections[section][0]}</h1>
    ${shopNav(section)}
   </div>
   <button class="active-member shop-member" data-act="group"></button>
@@ -614,7 +614,7 @@ function syncChrome(view,i){
  viewport.style.setProperty('--accent',themes[theme][2])
  chrome.view=view
  chrome.department=view==='combo'||view==='shop'&&i===4?4
-  :view==='shop'&&[2,5].includes(i)||view==='detail'&&shopOrigin?.view==='shop'&&shopOrigin.i===2?2
+  :view==='shop'&&[2,5].includes(i)||view==='detail'&&shopOrigin?.view==='shop'&&[2,5].includes(shopOrigin.i)?2
   :['shelf','detail','shop'].includes(view)?0:-1
  const title=isContentView(view)?contentRoutes[view].title:view==='group'?'Đặt hàng nhóm':view==='home'?'Siêu thị đồ ăn vặt văn phòng':view==='shelf'?shelfLabel(i):view==='shop'?shopSections[i][0]:itemFor(i).name
  document.title=title+' · DOP Mart'
@@ -1061,6 +1061,7 @@ function closeDrawer(fromHistory=false,keepNative=false){
  if(!drawerOpen||submission)return
  captureDraft()
  drawerOpen=false
+ chrome.panel=''
  stepMotion?.cancel();stepMotion=null
  if(!fromHistory)layers.close()
  render(null,drawer)
@@ -1120,7 +1121,7 @@ function leaveGroupCheckoutPage(code){
 }
 
 function panel(title,content=null,foot=null,back='',left=false,notice=false,
- {search=false,focus='[data-drawer-title]',layer='dialog',orderId='',hash,nativePanel=false,preserve=false}={}){
+ {search=false,focus='[data-drawer-title]',layer='dialog',orderId='',hash,nativePanel=false,preserve=false,headerAction='',menu=false,signature=false}={}){
  if(live&&!nativePanel)native.invalidate()
  const page=taskRoutes[layer]
  if(!playing&&!demonstration)layers.enter(layer,hash??(layer==='cart'?'gio-hang':page&&page+(orderId?'/'+orderId:'')))
@@ -1131,6 +1132,7 @@ function panel(title,content=null,foot=null,back='',left=false,notice=false,
  captureDraft()
  if(!wasOpen)drawerOpener=document.activeElement
  drawerOpen=true
+ chrome.panel=headerAction||(['ads','stores'].includes(layer)?layer:/^(dat-hang-nhom|tham-gia\/)/.test(hash??'')?'group':'')
  if(!keep){
   undoAddition=null
   toast.hidden=true
@@ -1138,7 +1140,7 @@ function panel(title,content=null,foot=null,back='',left=false,notice=false,
  }
  const key=keep?panelVersion:++panelVersion
  const purchaseStep=layer==='cart'&&!isGuest()?1:layer==='checkout'?2:layer==='payment'?3:undefined
- render(h(DrawerPanel,{initial:!wasOpen,page:(page||layer==='cart')?layer:undefined,purchaseStep,title,back,left,notice,search,busy:Boolean(submission),sample:Boolean(demonstration&&!submission),
+ render(h(DrawerPanel,{initial:!wasOpen,page:(page||layer==='cart')?layer:undefined,menu,signature:signature||search||['cart','checkout','payment','orders','ads','stores'].includes(layer)||['ads','stores'].includes(headerAction),purchaseStep,title,back,left,notice,search,busy:Boolean(submission),sample:Boolean(demonstration&&!submission),
   copy:copyState,version:key,onClose:()=>closeDrawer()},{
   default:()=>h(Fragment,{key},Array.isArray(content)?content:[content]),
   footer:()=>h(Fragment,{key},Array.isArray(foot)?foot:[foot]),
@@ -1160,21 +1162,42 @@ function panel(title,content=null,foot=null,back='',left=false,notice=false,
 }
 
 function showMenu(){
+ const signedIn=Boolean(commerce?.token())
  const sections=[
-  shopSections.slice(1).map(([title],i)=>['shop-section',title,i+1]),
-  [['shelf','Sản phẩm',0],['orders','Đơn của tôi'],['favorites','Yêu thích'],['updates','Thông báo'],['group','Đặt hàng nhóm'],['ads','Rao vặt văn phòng'],['stores','Gian hàng liên kết']],
-  [['info','Giới thiệu & Hỏi đáp'],...(live?[['account','Tài khoản'],['addresses','Sổ địa chỉ']]:[]),['login','Đăng nhập'],['register','Đăng ký']]
+  ['D','Mua sắm',[['shelf','Sản phẩm',0],...shopSections.slice(1).map(([title],i)=>['shop-section',title,i+1])]],
+  ['O','Tiện ích',[['group','Đặt hàng nhóm'],['ads',live?'Rao vặt văn phòng · Demo':'Rao vặt văn phòng'],
+   ['stores',live?'Gian hàng liên kết · Demo':'Gian hàng liên kết'],...(!live?[['updates','Thông báo']]:[]),['info','Giới thiệu & Hỏi đáp']]],
+  ['P','Cá nhân',[['orders','Đơn của tôi'],['favorites','Yêu thích'],...(signedIn?
+   [['account','Tài khoản'],['addresses','Sổ địa chỉ']]:[['login','Đăng nhập'],['register','Đăng ký']])]],
  ]
+ const captions={ads:live?'Rao vặt · Demo':'Rao vặt',stores:live?'Gian hàng · Demo':'Gian hàng'}
  const icons={favorites:'heart',updates:'bell',orders:'orders',shelf:'grid',group:'people',ads:'board',stores:'store',info:'info',account:'person',addresses:'edit-name',login:'person',register:'edit'}
- const links=sections.map(items=>h('div',items.map(([a,title,i])=>h('button',{
-  type:'button','data-act':a,'data-id':i,title,'aria-label':title,
-  'aria-current':a===route.view&&route.i!==newFilter||a==='shop-section'&&(route.view==='shop'&&route.i===i||route.view==='shelf'&&route.i===newFilter&&i===1)?'page':undefined,
- },[glyph(a==='shop-section'?shopIcons[i]:icons[a]),h('span',title)]))))
+ const currentMenu=(action,id)=>{
+  if(chrome.panel)return action===chrome.panel
+  if(route.view==='home')return action==='home'
+  if(route.view==='about')return action==='info'
+  if(route.view==='combo')return action==='shop-section'&&id===4
+  const origin=route.view==='detail'?shopOrigin:route
+  if(origin?.view==='shop')return action==='shop-section'&&id===origin.i
+  if(origin?.view==='shelf'&&origin.i===newFilter)return action==='shop-section'&&id===1
+  if(route.view==='shelf'||route.view==='detail')return action==='shelf'
+  return action===route.view
+ }
+ const links=sections.map(([letter,heading,items],index)=>h('section',{
+  class:'menu-section','data-brand-letter':letter,'aria-labelledby':'navigation-group-'+index,
+ },[
+  h('h3',{id:'navigation-group-'+index,class:'signature-title'},heading),
+  h('div',items.map(([a,title,i])=>h('button',{
+   type:'button','data-act':a,'data-id':i,title,'aria-label':title,
+   'aria-current':currentMenu(a,i)?'page':undefined,
+  },[glyph(a==='shop-section'?shopIcons[i]:icons[a]),h('span',captions[a]??(a==='shop-section'&&[2,3].includes(i)?shopSections[i][2]:title))]))),
+ ]))
  const quick=[['home','Trang chủ','home-icon'],['find','Tìm món','search'],
-  ['cart',groupMode()?'Giỏ hàng nhóm':'Giỏ hàng','cart'],['share','Chia sẻ','share'],
+  ['cart',chrome.group||groupMode()?'Giỏ hàng nhóm':'Giỏ hàng','cart'],['share','Chia sẻ','share'],
   ['demo','Xem chuyển động','play']]
- const tools=quick.map(([a,label,icon])=>h('button',{type:'button','data-act':a,'aria-label':label,title:label},[glyph(icon),h('span',label)]))
- panel('DOP Mart',h('nav',{class:'menu-list'},links),h('nav',{class:'menu-tools','aria-label':'Truy cập nhanh'},tools),'',compactHeader.matches)
+ const tools=quick.map(([a,label,icon])=>h('button',{type:'button','data-act':a,'aria-label':label,title:label,
+  'aria-current':currentMenu(a)?'page':undefined},[glyph(icon),h('span',label)]))
+ panel('Menu',h('nav',{class:'menu-list','aria-label':'Điều hướng DOP Mart'},links),h('nav',{class:'menu-tools','aria-label':'Truy cập nhanh'},tools),'',compactHeader.matches,false,{menu:true})
 }
 function itemAttributes(p){
  const percent=reduction(p)
@@ -1733,7 +1756,7 @@ function projectEditor(){
  return `<div class="project-start">
   <div class="project-intro">
    ${hasTeam?'<button type="button" data-act="group" class="return-team"><span class="line-mark"></span>Quay lại</button>':''}
-   <h1>${hasTeam?'Tạo nhóm mới':'Đặt hàng nhóm'}</h1>
+   <h1 class="signature-title signature-display">${hasTeam?'Tạo nhóm mới':'Đặt hàng nhóm'}</h1>
    <p>Chọn món trên cùng một máy hoặc mời đồng nghiệp qua liên kết. DOP Mart tự chia tiền sau ưu đãi.</p>
   </div>
   ${projectArt()}
