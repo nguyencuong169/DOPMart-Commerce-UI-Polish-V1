@@ -30,7 +30,7 @@ test('catalog uses API photos, price, availability, default units and real combo
  activateLiveCatalog(data)
  const [tea,snack]=browseProductIds()
  const [bundle]=browseCombos()
- assert.deepEqual(localStorefront.products(1,0,{}),[tea])
+ assert.deepEqual(localStorefront.products(1,0,{}),[])
  assert.deepEqual(localStorefront.products(2,0,{}),[tea])
  assert.deepEqual(localStorefront.products(4,0,{}),[bundle.key])
  assert.equal(itemFor(tea).name,'Trà ổi')
@@ -93,14 +93,15 @@ test('TH true MILK artwork takes exact API paths without a frontend fallback',()
 
 test('sold-out SKUs and combos cannot leak into browsing, search or homepage collections',()=>{
  const loose={...rows[1],inventory:{quantity:4,availableQuantity:1},isNew:true,isFeatured:true}
+ const best={...rows[0],homeShelf:'best',bestSellerRank:1}
  const bundle={...rows[2],inventory:{quantity:1},comboComponents:[loose]}
  const soldCombo={...bundle,id:'combo:sold',inventory:{quantity:0}}
- for(const raw of [[rows[0],bundle,soldCombo],[rows[0],loose,bundle,soldCombo]]){
+ for(const raw of [[best,bundle,soldCombo],[best,loose,bundle,soldCombo]]){
   activateLiveCatalog(parseLiveCatalog(raw,categories))
   const [tea]=browseProductIds()
   assert.deepEqual(browseProductIds(),[tea])
   assert.deepEqual(findCatalog('Bánh gạo',0,null).products,[])
-  assert.deepEqual(localStorefront.products(1,0,{}),[tea])
+  assert.deepEqual(localStorefront.products(1,0,{}),[])
   assert.deepEqual(localStorefront.products(3,0,{}),[tea])
   const [offer]=browseCombos()
   assert.equal(browseCombos().length,1)
@@ -190,4 +191,19 @@ test('showroom captions retain flavor and product variants without editing API n
   assert.equal(showroomName(product),label)
   assert.equal(product.name,name)
  }
+})
+
+test('API-ranked sales, New and Sale are mutually exclusive and ordered by sales rank instead of Featured',()=>{
+ const entries = [
+  {...rows[0],id:'on-sale',homeShelf:'sale'},
+  {...rows[0],id:'fresh',homeShelf:'new',oldPrice:null},
+  {...rows[0],id:'second',homeShelf:'best',bestSellerRank:2,isFeatured:true},
+  {...rows[0],id:'first',homeShelf:'best',bestSellerRank:1,isFeatured:false},
+  {...rows[0],id:'featured-only',homeShelf:null,isFeatured:true},
+ ]
+ activateLiveCatalog(parseLiveCatalog(entries,categories))
+ const ids = (section:number) => localStorefront.products(section,0,{}).map(id=>itemFor(id).sourceId)
+ assert.deepEqual(ids(1),['fresh'])
+ assert.deepEqual(ids(2),['on-sale'])
+ assert.deepEqual(ids(3),['first','second'])
 })

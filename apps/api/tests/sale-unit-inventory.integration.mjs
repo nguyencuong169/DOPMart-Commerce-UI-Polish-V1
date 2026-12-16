@@ -10,6 +10,7 @@ assert.equal(new URL(process.env.DATABASE_URL).port,'55486');
 const db=new Client({connectionString:process.env.DATABASE_URL});
 const id='sku-00355',box='unit-00355-box',pack='unit-00355-pack',carton='unit-00355-carton';
 const line=(p,u)=>u?p+':'+u:p;
+const review=q=>({expectedTotal:q.total,reviewToken:q.reviewToken});
 const person={recipient:'Người nhận kiểm thử',phone:'0900000000',address:'Tầng 5, địa chỉ kiểm thử',payment:'cod'};
 async function query(sql,args=[]){return (await db.query(sql,args)).rows;}
 async function api(path,{method='GET',token,body,status}={}){
@@ -62,7 +63,7 @@ async function main(){
  const q=await api('/commerce/quote',{method:'POST',token:a.token,body:{productIds,code:v}});
  const units=await query('SELECT id,price,multiplier FROM "ProductUnit" WHERE id=ANY($1::text[])',[[box,pack]]);
  assert.equal(q.subtotal,units.find(x=>x.id===box).price+2*units.find(x=>x.id===pack).price);
- const body={...person,productIds,code:v,key:randomUUID()};
+ const body={...person,...review(q),productIds,code:v,key:randomUUID()};
  const result=await api('/commerce/checkout',{method:'POST',token:a.token,body});
  const checked=await checkOrder(result.id,a,q,v);
  assert.equal(checked.o.status,'pending');
@@ -82,7 +83,8 @@ async function main(){
  console.log('PASS 1 hộp + 2 lốc × 4:',JSON.stringify(before[id]),'at order',JSON.stringify([before[id][0],before[id][1]+9]),'after delivery',JSON.stringify(delivered[id]),'one ledger delta -9; retries did not double deduct.');
  await set(id,pack,1);
  const beforeCancel=await stock([id]),cancelIds=[line(id,pack)];
- const cancel=await api('/commerce/checkout',{method:'POST',token:a.token,body:{...person,key:randomUUID(),productIds:cancelIds}});
+ const cancelQuote=await api('/commerce/quote',{method:'POST',token:a.token,body:{productIds:cancelIds}});
+ const cancel=await api('/commerce/checkout',{method:'POST',token:a.token,body:{...person,...review(cancelQuote),key:randomUUID(),productIds:cancelIds}});
  await expectedStock(beforeCancel,{[id]:4},'pending');
  await change(cancel.id,'cancelled');
  await expectedStock(beforeCancel,{[id]:4},'cancelled');
@@ -90,7 +92,7 @@ async function main(){
  console.log('PASS cancellation releases 4 held units without changing physical stock.');
  await set(id,carton,1);
  const shortBefore=await stock([id]),ordersBefore=(await api('/commerce/orders',{token:a.token})).length;
- await api('/commerce/checkout',{method:'POST',token:a.token,status:409,body:{...person,key:randomUUID(),productIds:[line(id,carton)]}});
+ await api('/commerce/checkout',{method:'POST',token:a.token,status:409,body:{...person,expectedTotal:0,key:randomUUID(),productIds:[line(id,carton)]}});
  assert.deepEqual(await stock([id]),shortBefore);
  assert.equal((await api('/commerce/orders',{token:a.token})).length,ordersBefore);
  await set(id,carton,0);
@@ -109,7 +111,7 @@ async function main(){
  await api(groupPath+'/ready',{method:'POST',token:a.token,body:{}});
  const gq=await api(groupPath+'/quote',{method:'POST',token:a.token,body:{}});
  const beforeGroup=await stock(Object.keys(deltas));
- const go=await api(groupPath+'/checkout',{method:'POST',token:a.token,body:{...person,key:randomUUID(),expectedTotal:gq.total}});
+ const go=await api(groupPath+'/checkout',{method:'POST',token:a.token,body:{...person,...review(gq),key:randomUUID()}});
  await checkOrder(go.id,a,gq);
  const [link]=await query('SELECT "ownerId","orderId",status FROM "GroupOrder" WHERE id=$1',[group.id]);
  assert.deepEqual(link,{ownerId:a.id,orderId:go.id,status:'ORDERED'});
@@ -136,7 +138,7 @@ async function main(){
  assert.equal((await api('/products/'+encodeURIComponent(comboPid))).inventory.quantity,1);
  await set(comboPid,'',1);
  const cq=await api('/commerce/quote',{method:'POST',token:a.token,body:{productIds:[comboPid]}});
- const co=await api('/commerce/checkout',{method:'POST',token:a.token,body:{...person,key:randomUUID(),productIds:[comboPid]}});
+ const co=await api('/commerce/checkout',{method:'POST',token:a.token,body:{...person,...review(cq),key:randomUUID(),productIds:[comboPid]}});
  const milk=(await checkOrder(co.id,a,cq)).rows.filter(i=>i.productId===id);
  assert.equal(milk.reduce((n,x)=>n+x.quantity*x.unitMultiplier,0),4);
  assert.ok(milk.every(x=>x.unitId===pack&&x.unitMultiplier===4&&x.unitCostAtSale===38000));
@@ -155,7 +157,7 @@ async function main(){
  await api(g2p+'/ready',{method:'POST',token:a.token,body:{}});
  const gq2=await api(g2p+'/quote',{method:'POST',token:a.token,body:{}});
  assert.equal(gq2.subtotal,(await query('SELECT price FROM "ProductUnit" WHERE id=$1',[pack]))[0].price);
- const g2o=await api(g2p+'/checkout',{method:'POST',token:a.token,body:{...person,key:randomUUID(),expectedTotal:gq2.total}});
+ const g2o=await api(g2p+'/checkout',{method:'POST',token:a.token,body:{...person,...review(gq2),key:randomUUID()}});
  const g2check=await checkOrder(g2o.id,a,gq2);
  assert.equal(g2check.rows[0].unitMultiplier,4);
  assert.equal(g2check.rows[0].unitId,pack);
@@ -173,7 +175,7 @@ async function main(){
  await api(mp+'/items/'+id,{method:'PUT',token:a.token,status:409,body:{unitId:carton,quantity:1,expectedQuantity:0}});
  await api(mp+'/ready',{method:'POST',token:a.token,body:{}});
  const mq=await api(mp+'/quote',{method:'POST',token:a.token,body:{}});
- const mo=await api(mp+'/checkout',{method:'POST',token:a.token,body:{...person,key:randomUUID(),expectedTotal:mq.total}});
+ const mo=await api(mp+'/checkout',{method:'POST',token:a.token,body:{...person,...review(mq),key:randomUUID()}});
  const mi=(await checkOrder(mo.id,a,mq)).rows;
  assert.deepEqual(Object.fromEntries(mi.map(i=>[i.unitId,[i.quantity,i.unitMultiplier]])),{[box]:[1,1],[pack]:[1,4]});
  assert.deepEqual((await stock([id]))[id],[40,5]);

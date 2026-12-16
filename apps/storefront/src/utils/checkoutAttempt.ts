@@ -1,6 +1,6 @@
 import type { DeliveryFields } from './checkoutValidation';
 
-export interface CheckoutAttempt { key: string; fingerprint: string }
+export interface CheckoutAttempt { key: string; fingerprint: string; expectedTotal?: number; reviewToken?: string }
 export function checkoutFingerprint(delivery: DeliveryFields, code: string, cartSignature: string) {
   return JSON.stringify([delivery.name.trim(),delivery.phone.trim(),delivery.street.trim(),code,cartSignature]);
 }

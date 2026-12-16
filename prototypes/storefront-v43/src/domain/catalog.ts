@@ -145,7 +145,7 @@ const shopSections=[
  ['Danh mục sản phẩm','danh-muc','Tất cả'],
  ['Sản phẩm mới','san-pham-moi','Mới về'],
  ['Sản phẩm khuyến mãi','khuyen-mai','Khuyến mãi'],
- ['Gợi ý giờ nghỉ','ban-chay','Gợi ý'],
+ ['Sản phẩm bán chạy','ban-chay','Bán chạy'],
  ['Combo','combo','Combo'],
  ['Voucher','voucher','Voucher']
 ]
@@ -172,6 +172,7 @@ export const liveCombos:Combo[]=[]
 export const liveNew:number[]=[]
 export const livePromo:number[]=[]
 export const liveFeatured:number[]=[]
+export const liveBest:number[]=[]
 export const liveCategories:{id:string;value:number;label:string;icon:string}[]=[]
 const liveCategoryByValue=new Map<number,string>()
 const liveItemKeys=new Map<string,ItemId>()
@@ -192,7 +193,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
  variationIds.clear()
  legacyUnitIds.clear()
  for(const combo of liveCombos)delete comboByKey[combo.key]
- for(const list of [liveIds,liveCombos,liveNew,livePromo,liveFeatured,liveCategories])list.length=0
+ for(const list of [liveIds,liveCombos,liveNew,livePromo,liveFeatured,liveBest,liveCategories])list.length=0
  liveCategoryByValue.clear()
  liveItemKeys.clear()
  catalogState=data?'ready':'error'
@@ -210,6 +211,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   liveCategories.push({id,value:key,label,icon:thumbnailCategory[id]??'grid'})
  }
  const defaultArtIds=new Map<number,number>()
+ const bestRanks=new Map<number,number>()
  for(const row of data.products){
   if(row.components)continue
   const id=stableKey(row.id)
@@ -237,11 +239,13 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   }
   liveIds.push(id)
   if(row.available>0){
-   if(row.isNew)liveNew.push(id)
-   if(row.oldPrice)livePromo.push(id)
+   if(row.homeShelf==='sale'||(row.homeShelf===undefined&&row.oldPrice))livePromo.push(id)
+   else if(row.homeShelf==='new'||(row.homeShelf===undefined&&row.isNew))liveNew.push(id)
+   else if(row.homeShelf==='best'&&row.bestSellerRank!==undefined)bestRanks.set(id,row.bestSellerRank)
    if(row.isFeatured)liveFeatured.push(id)
   }
  }
+ liveBest.push(...[...bestRanks].sort((a,b)=>a[1]-b[1]).map(([id])=>id))
  for(const row of data.products){
   if(!row.components)continue
   const parts=row.components.map(p=>liveItemKeys.get(p.productId))

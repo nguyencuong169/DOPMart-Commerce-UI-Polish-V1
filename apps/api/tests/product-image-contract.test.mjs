@@ -66,15 +66,12 @@ test('product artwork components have no generated or embedded image fallback', 
   }
 });
 
-test('automatic image sync never invokes the legacy name migration', async () => {
-  const script = await readFile(resolve(repoRoot, 'apps/api/prisma/db-sync-catalog-images.ts'), 'utf8');
-  const list = /const upgrades = \[([\s\S]*?)\]/.exec(script)?.[1];
-  assert.ok(list);
-  const updates = [...list.matchAll(/'([^']+\.sql)'/g)].map(([, path]) => path);
-  assert.ok(updates.length > 0);
-  assert.ok(!updates.includes('20261215_short_catalog_names.sql'));
-  for (const path of updates) {
-    const sql = await readFile(resolve(repoRoot, 'apps/api/prisma/updates', path), 'utf8');
-    assert.doesNotMatch(sql, /\bSET\s+"?name"?\s*=/i, path);
+
+test('start, bootstrap and product seeds do not invoke an image sync', async () => {
+  for (const path of ['package.json', 'apps/api/package.json', 'apps/api/prisma/db-setup.ts',
+    'apps/api/prisma/db-seed-products.ts']) {
+    const script = await readFile(resolve(repoRoot, path), 'utf8');
+    assert.doesNotMatch(script, /db:sync-catalog|db-sync-catalog-images|20261215_short_catalog_names/, path);
+    if (!path.endsWith('.json')) assert.doesNotMatch(script, /\b(?:copyFile|cpSync)\b/, path);
   }
 });

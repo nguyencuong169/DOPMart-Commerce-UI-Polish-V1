@@ -35,7 +35,7 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
    const detail=await res.json().catch(()=>null)
    const message=res.status===401?'Thông tin đăng nhập không hợp lệ hoặc phiên đã hết hạn.':
     res.status===429?'Thử lại sau ít phút.':res.status===409?'Dữ liệu đã thay đổi hoặc thao tác chưa thực hiện được.':
-    res.status===400?'Kiểm tra lại thông tin, số lượng hoặc mã giảm giá.':
+    res.status===400?(detail?.code==='VOUCHER_NO_BENEFIT' ? detail.message : 'Kiểm tra lại thông tin, số lượng hoặc mã giảm giá.'):
     res.status===404?'Không tìm thấy dữ liệu.':'Chưa kết nối được API. Hãy thử lại.'
    throw Object.assign(new Error(message),{status:res.status,detail:detail?.message})
   }
@@ -149,5 +149,5 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
   await api('/wishlist/'+encodeURIComponent(productId),key,saved?'DELETE':'PUT')
   return !saved
  }
- return {count,add,favorite,token,authenticate,logout,account,cartRows,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions')}
+ return {count,add,favorite,token,authenticate,logout,account,cartRows,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
 }

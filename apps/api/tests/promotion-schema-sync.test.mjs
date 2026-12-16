@@ -17,6 +17,7 @@ test("Promotion.quantityLimit is represented in Prisma schema and the database b
   const promotionTable = ddl.match(/CREATE TABLE "Promotion"\s*\(([\s\S]*?)\n\);/)?.[1] ?? "";
   assert.match(promotionTable, /"quantityLimit"\s+INTEGER\s+NOT NULL\s+DEFAULT\s+0\s+CHECK\s*\("quantityLimit"\s*>=\s*0\)/i);
   assert.match(controller, /async function ensurePromotionQuota/);
-  assert.match(controller, /db\.order\.count\([\s\S]*promotionCode:[^}]+status:\s*\{\s*not:\s*"cancelled"/);
+  assert.match(controller, /effectivePromotionUsage = \{status:\{not:"cancelled"\},discount:\{gt:0\}\}/);
+  assert.match(controller, /db\.order\.count\([\s\S]*promotionCode:[^}]+\.\.\.effectivePromotionUsage/);
   assert.equal((controller.match(/await ensurePromotionQuota\(/g) ?? []).length, 4, "regular and group quote/checkout must all enforce the quota");
 });

@@ -26,6 +26,8 @@ import { StaffGuard, RequireRoles } from "./auth";
 import { digest, randomToken, hashPassword, verifyPassword } from "./security";
 import {
   quote,
+  checkoutReviewToken,
+  NoBenefitVoucherError,
   promotionQuotaAvailable,
   transition,
   sanitizePublicProduct,
@@ -71,13 +73,32 @@ function int(v: unknown, min = 0, max = 100000000) {
     throw new BadRequestException("Invalid number");
   return v;
 }
+function checkoutTotals(subtotal:number,promotion: Parameters<typeof quote>[1]) {
+  try { return quote(subtotal,promotion); }
+  catch (error) {
+    if(error instanceof NoBenefitVoucherError) {
+      throw new BadRequestException({
+        code: "VOUCHER_NO_BENEFIT",
+        message: promotion?.kind==="shipping" ? "Đơn giao nội bộ đã miễn phí, không cần dùng mã vận chuyển." : "Mã ưu đãi này không giảm tiền cho đơn hiện tại.",
+      });
+    }
+    throw new BadRequestException("Invalid voucher or total");
+  }
+}
+function assertCheckoutReview(body:any,total:number,reviewToken:string) {
+  if(!Number.isSafeInteger(body.expectedTotal) || body.expectedTotal!==total ||
+      (body.reviewToken!==undefined && body.reviewToken!==reviewToken))
+    throw new ConflictException({code:"CHECKOUT_REVIEW_REQUIRED",message:"Giỏ hàng hoặc ưu đãi đã thay đổi. Kiểm tra lại tổng tiền trước khi xác nhận."});
+}
+const effectivePromotionUsage = {status:{not:"cancelled"},discount:{gt:0}} satisfies Prisma.OrderWhereInput;
+
 async function ensurePromotionQuota(
   db: Pick<Prisma.TransactionClient, "order">,
   promotion: { code: string; quantityLimit: number } | null,
 ) {
   if (!promotion || promotion.quantityLimit === 0) return;
   const usedCount = await db.order.count({
-    where: { promotionCode: promotion.code, status: { not: "cancelled" } },
+    where: { promotionCode: promotion.code, ...effectivePromotionUsage },
   });
   if (!promotionQuotaAvailable(promotion.quantityLimit, usedCount))
     throw new ConflictException("Voucher usage limit reached");
@@ -316,7 +337,7 @@ export class CommerceController {
     if (!promotionCode || promotionCode.length > 50) throw new BadRequestException("Invalid voucher");
     const now = new Date();
     const promotion = await this.db.promotion.findFirst({
-      where: { code: promotionCode, active: true, AND: [
+      where: { code: promotionCode, active: true, kind: { not: "shipping" }, AND: [
         { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
         { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
       ] },
@@ -348,12 +369,9 @@ export class CommerceController {
         })
       : null;
     if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
+    const totals = checkoutTotals(plan.subtotal,promotion);
     await ensurePromotionQuota(this.db, promotion);
-    try {
-      return quote(plan.subtotal, promotion);
-    } catch {
-      throw new BadRequestException("Invalid voucher");
-    }
+    return {...totals,reviewToken:checkoutReviewToken(customerId,plan,promotion?.code??null,totals)};
   }
   @Get("cart") async cart(@Headers("authorization") h?: string) {
     const rows = await this.db.cartItem.findMany({
@@ -1053,12 +1071,9 @@ export class CommerceController {
         })
       : null;
     if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
+    const totals = checkoutTotals(plan.subtotal,promotion);
     await ensurePromotionQuota(this.db, promotion);
-    try {
-      return quote(plan.subtotal, promotion);
-    } catch {
-      throw new BadRequestException("Invalid voucher");
-    }
+    return {...totals,reviewToken:checkoutReviewToken(id,plan,promotion?.code??null,totals)};
   }
   @Post("group-orders/:id/checkout") async checkoutGroupOrder(
     @Headers("authorization") h: string,
@@ -1152,20 +1167,9 @@ export class CommerceController {
             : null;
           if (b?.code && !promotion)
             throw new BadRequestException("Unknown voucher");
+          const totals = checkoutTotals(plan.subtotal,promotion);
           await ensurePromotionQuota(tx, promotion);
-          let totals;
-          try {
-            totals = quote(plan.subtotal, promotion);
-          } catch {
-            throw new BadRequestException("Invalid voucher or total");
-          }
-          if (
-            b?.expectedTotal !== undefined &&
-            int(b.expectedTotal, 0) !== totals.total
-          )
-            throw new ConflictException(
-              "Group total changed; review the quote again",
-            );
+          assertCheckoutReview(b,totals.total,checkoutReviewToken(id,plan,promotion?.code??null,totals));
           const order = await tx.order.create({
             data: {
               customerId,
@@ -1263,13 +1267,9 @@ export class CommerceController {
             : null;
           if (b.code && !promotion)
             throw new BadRequestException("Unknown voucher");
+          const totals = checkoutTotals(plan.subtotal,promotion);
           await ensurePromotionQuota(tx, promotion);
-          let totals;
-          try {
-            totals = quote(plan.subtotal, promotion);
-          } catch {
-            throw new BadRequestException("Invalid voucher or total");
-          }
+          assertCheckoutReview(b,totals.total,checkoutReviewToken(customerId,plan,promotion?.code??null,totals));
           const order = await tx.order.create({
             data: {
               customerId,
@@ -1432,8 +1432,16 @@ export class CommerceAdminController {
     if(result.groupId)invalidateGroup(result.groupId);
     return {ok:true};
   }
-  @Get("promotions") @RequireRoles(...managers) promotions() {
-    return this.db.promotion.findMany();
+  @Get("promotions") @RequireRoles(...managers) async promotions() {
+    return this.db.$transaction(async tx => {
+      const rows = await tx.promotion.findMany();
+      const usage = await tx.order.groupBy({
+        by:["promotionCode"], orderBy:{promotionCode:"asc"},
+        where:{...effectivePromotionUsage,promotionCode:{not:null}}, _count:{_all:true},
+      });
+      const usedCount = new Map(usage.map(row=>[row.promotionCode,row._count._all]));
+      return rows.map(row=>({...row,usedCount:usedCount.get(row.code)??0}));
+    }, {isolationLevel:"RepeatableRead"});
   }
   @Put("promotions/:code") @RequireRoles(...managers) async promotion(
     @Param("code") raw: string,
@@ -1450,6 +1458,8 @@ export class CommerceAdminController {
       typeof b.active !== "boolean"
     )
       throw new BadRequestException();
+    if (kind === "shipping" && b.active)
+      throw new BadRequestException({code:"VOUCHER_NO_BENEFIT",message:"Giao nội bộ đã miễn phí. Không thể bật mã giảm phí vận chuyển."});
     const startsAt = b.startsAt ? new Date(str(b.startsAt)) : null,
       endsAt = b.endsAt ? new Date(str(b.endsAt)) : null;
     if (

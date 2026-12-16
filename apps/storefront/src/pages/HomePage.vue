@@ -77,17 +77,18 @@ const comboItems = computed(() =>
 );
 const shelves = computed(() => {
   const ordinary = products.filter((p) => p.category !== "combo");
-  const featured = ordinary.filter((p) => p.isFeatured);
-  const fresh = ordinary.filter((p) => p.isNew);
-  const deals = ordinary.filter((p) => p.oldPrice != null && p.oldPrice > p.price);
-  // Featured is a merchandising flag, not a sales ranking.
+  const deals = ordinary.filter((p) => p.homeShelf === "sale" ||
+    (p.homeShelf === undefined && p.oldPrice != null && p.oldPrice > p.price));
+  const dealIds = new Set(deals.map(p=>p.id));
+  const fresh = ordinary.filter((p) => p.homeShelf === "new" ||
+    (p.homeShelf === undefined && p.isNew && !dealIds.has(p.id)));
+  const best = ordinary.filter((p) => p.homeShelf === "best")
+    .sort((a,b)=>(a.bestSellerRank ?? Infinity)-(b.bestSellerRank ?? Infinity));
   return [
     { id: "new", mode: "new", title: "DOP New", items: fresh },
     { id: "sale", mode: "sale", title: "DOP Deals", items: deals },
     { id: "combo", mode: "combo", title: "DOP Combo", items: comboItems.value },
-    { id: "featured", mode: featured.length ? "featured" : "all",
-      title: featured.length ? "DOP Nổi bật" : "Khám phá",
-      items: featured.length ? featured : ordinary },
+    { id: "best", mode: "best", title: "DOP Best Seller", items: best },
     ...(personalized.value && recommended.value.length
       ? [{ id: "personal", mode: "all", title: "Dành cho bạn", items: recommended.value }]
       : []),
@@ -202,7 +203,7 @@ onMounted(loadHome);
               :loading="loading"
               :skeleton-count="HOME_SHELF_LIMIT"
               :eager-count="shelves.find((item) => item.items.length)?.id === shelf.id ? 4 : 0"
-              :shelf-context="shelf.id === 'featured' ? 'featured' : shelf.id === 'new' ? 'new' : shelf.id === 'combo' ? 'combo' : shelf.id === 'sale' ? 'deals' : 'default'"
+              :shelf-context="shelf.id === 'new' ? 'new' : shelf.id === 'combo' ? 'combo' : shelf.id === 'sale' ? 'deals' : 'default'"
               :empty-action-label="'Khám phá sản phẩm'"
               @empty-action="actions.openCollection(shelf.title, shelf.mode)"
               @wish="actions.toggleWish"

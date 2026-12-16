@@ -43,7 +43,7 @@ const pageSubtitle = computed(() => {
     '/categories': 'Quản lý danh mục và phân loại sản phẩm',
     '/inventory': 'Theo dõi tồn kho và lịch sử nhập xuất',
     '/receipts': 'Lập phiếu nhập kho & xác nhận cộng tồn',
-    '/reports': 'Phân tích tồn kho theo danh mục và giá trị hàng hóa',
+    '/reports': 'Đối soát doanh thu theo kỳ và giá trị tồn kho',
     '/promotions': 'Quản lý khuyến mãi & gói combo',
     '/staff': 'Quản lý tài khoản nhân viên & phân quyền trạm POS',
     '/': 'Tổng quan hoạt động trạm POS hôm nay',

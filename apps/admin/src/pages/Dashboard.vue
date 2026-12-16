@@ -21,6 +21,8 @@ import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import type { ProductSkuItem } from "../types/admin";
 import { resolveAdminProductImageUrl } from "../utils/productImage";
 import { matchesAdminSearch } from "../utils/adminSearch";
+import { isPeriodKey, latestRequest, vietnamDayKey, vietnamPeriod, type PeriodKey } from "../composables/periodFilter";
+import type { DashboardStats } from "../types/financialReport";
 function normalizeOrderProductName(value: string): string {
   return value
     .trim()
@@ -65,22 +67,8 @@ const searchQuery = useAdminHeaderSearch();
 const router = useRouter();
 const { showToast } = useToast();
 
-const stats = ref<{
-  products: number;
-  customers: number;
-  orders: number;
-  completedOrders: number;
-  completedOrderRevenue: number;
-  completedOrderSubtotal?: number;
-  completedOrderMerchandiseDiscount?: number;
-  completedOrderNetMerchandiseRevenue?: number;
-  completedOrderShippingCollected?: number;
-  completedOrderCogs: number;
-  completedOrderCostComplete: boolean;
-  completedOrderGrossProfitBeforeVoucher: number | null;
-  completedOrderNetProfit?: number | null;
-  dailyCompletedOrders: { createdAt: string; total: number; netMerchandiseRevenue?: number }[];
-} | null>(null);
+const stats = ref<DashboardStats | null>(null);
+const statsError = ref("");
 const error = ref("");
 const loading = ref(false);
 const catalogLoaded = ref(false);
@@ -138,8 +126,7 @@ function printDashboardReceipt() {
 
 function openReport(kpi: string) {
   if (kpi === "Doanh thu") {
-    router.push("/orders");
-    showToast("Mở danh sách đơn hàng để đối chiếu doanh thu", "neon", 1800);
+    router.push({ path: "/reports", query: { period: activePeriod.value } });
   } else if (kpi === "Đơn hàng") {
     router.push("/orders");
     showToast("Báo cáo đơn hàng mới", "sky", 1800);
@@ -174,7 +161,6 @@ const kpiOutVal = computed(() =>
 );
 const urgentSkuCount = computed(() => kpiLowVal.value + kpiOutVal.value);
 
-type PeriodKey = "today" | "week" | "month";
 
 const activePeriod = ref<PeriodKey>("today");
 
@@ -189,65 +175,38 @@ const periods: PeriodKey[] = ["today", "week", "month"];
 const periodFlash = ref(false);
 let periodFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
-function dateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function selectedDateRange() {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (activePeriod.value === "week") start.setDate(start.getDate() - 6);
-  if (activePeriod.value === "month") start.setDate(1);
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return { from: start.toISOString(), to: end.toISOString() };
-}
+const chartDays = ref(vietnamPeriod(activePeriod.value).chartDays);
+const beginStatsRequest = latestRequest();
 
 async function loadDashboardStats() {
-  const { from, to } = selectedDateRange();
-  const chartStart = new Date();
-  chartStart.setHours(0, 0, 0, 0);
-  chartStart.setDate(chartStart.getDate() - 6);
-  const chartEnd = new Date();
-  chartEnd.setHours(0, 0, 0, 0);
-  chartEnd.setDate(chartEnd.getDate() + 1);
-  stats.value = await adminRequest(
-    `/dashboard?from=${encodeURIComponent(from)}&to=${encodeURIComponent(
-      to
-    )}&chartFrom=${encodeURIComponent(
-      chartStart.toISOString()
-    )}&chartTo=${encodeURIComponent(chartEnd.toISOString())}`
-  );
+  const isLatest = beginStatsRequest();
+  const { chartDays: requestedDays, ...range } = vietnamPeriod(activePeriod.value);
+  statsError.value = "";
+  try {
+    const next = await adminRequest<DashboardStats>(
+      `/dashboard?${new URLSearchParams(range)}`,
+    );
+    if (!isLatest()) return;
+    if (next.completedOrderNetMerchandiseRevenue === undefined)
+      throw new Error("Missing financial report");
+    stats.value = next;
+    chartDays.value = requestedDays;
+  } catch {
+    if (!isLatest()) return;
+    stats.value = null;
+    statsError.value = "Không tải được thống kê theo kỳ đã chọn. Vui lòng thử lại.";
+  }
 }
 
 function setPeriod(period: string): void {
-  if (!["today", "week", "month"].includes(period)) return;
-  activePeriod.value = period as PeriodKey;
+  if (!isPeriodKey(period)) return;
+  activePeriod.value = period;
   stats.value = null;
   periodFlash.value = true;
   if (periodFlashTimer) clearTimeout(periodFlashTimer);
-  periodFlashTimer = setTimeout(() => {
-    periodFlash.value = false;
-  }, 700);
-  loadDashboardStats().catch(() => {
-    error.value = "Không tải được thống kê theo kỳ đã chọn. Vui lòng thử lại.";
-  });
+  periodFlashTimer = setTimeout(() => { periodFlash.value = false; }, 700);
+  void loadDashboardStats();
 }
-
-const periodOrders = computed(() =>
-  realOrders.value.filter((o) => {
-    const date = new Date(o.createdAt);
-    const now = new Date();
-    if (activePeriod.value === "today") return dateKey(date) === dateKey(now);
-    if (activePeriod.value === "week") {
-      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
-      return date >= start && date <= now;
-    }
-    return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
-  })
-);
 
 async function refreshDashboard() {
   if (loading.value) return;
@@ -299,11 +258,7 @@ watchEffect(() =>
 onMounted(async () => {
   loading.value = true;
   error.value = "";
-  try {
-    await loadDashboardStats();
-  } catch {
-    error.value = "Không tải được thống kê tổng quan. Kiểm tra kết nối và thử lại.";
-  }
+  await loadDashboardStats();
   try {
     await catalog.load();
     await catalog.loadCombos();
@@ -324,10 +279,8 @@ onMounted(async () => {
   }
 });
 
-const revenueToday = computed(() =>
-  stats.value ? (stats.value.completedOrderNetMerchandiseRevenue ?? stats.value.completedOrderRevenue) : null
-);
-const ordersToday = computed(() => stats.value?.orders ?? null);
+const revenueToday = computed(() => stats.value?.completedOrderNetMerchandiseRevenue ?? null);
+const ordersToday = computed(() => stats.value?.ordersCreatedInPeriod ?? null);
 
 function formatVnd(amount: number): string {
   return money(amount);
@@ -339,9 +292,9 @@ function formatVndShort(amount: number): string {
 }
 
 function weekdayLabel(iso: string): string {
-  const d = new Date(iso + "T00:00:00");
+  const d = new Date(iso + "T00:00:00Z");
   if (isNaN(d.getTime())) return iso;
-  const wd = d.getDay();
+  const wd = d.getUTCDay();
   const labels = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
   return labels[wd];
 }
@@ -369,22 +322,13 @@ const BAR_MAX_HEIGHT = 100;
 const barDays = computed(() => {
   const byDay = new Map<string, { total: number; count: number }>();
   (stats.value?.dailyCompletedOrders ?? []).forEach((o) => {
-    const key = dateKey(new Date(o.createdAt));
+    const key = vietnamDayKey(new Date(o.createdAt));
     const item = byDay.get(key) ?? { total: 0, count: 0 };
-    item.total += o.netMerchandiseRevenue ?? o.total;
+    item.total += o.netMerchandiseRevenue;
     item.count += 1;
     byDay.set(key, item);
   });
-  const today = new Date();
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() - 6 + index
-    );
-    const key = dateKey(date);
-    return { key, ...(byDay.get(key) ?? { total: 0, count: 0 }) };
-  });
+  const days = chartDays.value.map((key) => ({ key, ...(byDay.get(key) ?? { total: 0, count: 0 }) }));
   const maxTotal = Math.max(...days.map((day) => day.total), 1);
   const peak = Math.max(...days.map((day) => day.total));
   return days.map((day) => ({
@@ -545,6 +489,8 @@ function receiptFootStatusText(status: string): string {
     </template>
   </PosAlertBar>
 
+  <PosError v-if="statsError" :message="statsError" tone="coral" />
+
   <!-- 3 KPI TICKETS (1 DÒNG) -->
   <section class="pos-kpis" aria-label="Chỉ số vận hành">
     <KpiTicketCard
@@ -561,11 +507,11 @@ function receiptFootStatusText(status: string): string {
         value: revenueToday === null ? '—' : formatVnd(revenueToday),
         delta: stats?.completedOrderCostComplete
           ? 'LÃI GỘP SAU VOUCHER: ' +
-            formatVnd(stats.completedOrderNetProfit ?? stats.completedOrderGrossProfitBeforeVoucher ?? 0) +
+            formatVnd(stats.completedOrderNetProfit ?? 0) +
             ((revenueToday ?? 0) > 0
               ? ' (' +
                 Math.round(
-                  ((stats.completedOrderNetProfit ?? stats.completedOrderGrossProfitBeforeVoucher ?? 0) /
+                  ((stats.completedOrderNetProfit ?? 0) /
                     (revenueToday || 1)) *
                     1000
                 ) /
@@ -575,7 +521,7 @@ function receiptFootStatusText(status: string): string {
           : 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN',
         deltaTone:
           stats?.completedOrderCostComplete &&
-          (stats.completedOrderNetProfit ?? stats.completedOrderGrossProfitBeforeVoucher ?? 0) < 0
+          (stats.completedOrderNetProfit ?? 0) < 0
             ? 'coral'
             : 'sky',
         tone: 'neon',
@@ -596,7 +542,7 @@ function receiptFootStatusText(status: string): string {
             ? 'Đơn phát sinh 7 ngày'
             : 'Đơn phát sinh tháng này',
         value: ordersToday === null ? '—' : ordersToday + ' đơn',
-        delta: stats ? stats.completedOrders + ' đơn hoàn thành' : 'CHƯA CÓ DỮ LIỆU',
+        delta: stats ? stats.completedOrders + ' đơn giao xong trong kỳ' : 'CHƯA CÓ DỮ LIỆU',
         deltaTone: 'sky',
         tone: 'sky',
         hint: 'Chi tiết ›',
@@ -624,12 +570,13 @@ function receiptFootStatusText(status: string): string {
     <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
       <PosPanelHead
         title="Giá trị đơn hoàn thành 7 ngày"
-        subtitle="Doanh thu thuần sau khuyến mãi · miễn phí giao nội bộ · đủ 7 ngày"
-        :tagLabel="`Hôm nay • ${barDays[6]?.val || '0đ'}`"
+        subtitle="Doanh thu thuần tiền hàng sau voucher · theo ngày giao xong (giờ Việt Nam)"
+        :tagLabel="stats ? `Hôm nay • ${barDays[6]?.val || '0đ'}` : ''"
         tagTone="neon"
       />
 
       <svg
+        v-if="stats"
         class="bar-chart-svg"
         id="revenueBarSvg"
         viewBox="0 0 420 165"
@@ -719,7 +666,7 @@ function receiptFootStatusText(status: string): string {
         </g>
       </svg>
 
-      <div class="bar-hover-readout">
+      <div v-if="stats" class="bar-hover-readout">
         <span>
           <b>{{ barHover?.day || barDays[6]?.day || "Hôm nay" }}</b
           >:{' '} <span>{{ barHover?.val || barDays[6]?.val || "0đ" }}</span> (
@@ -1056,6 +1003,10 @@ function receiptFootStatusText(status: string): string {
             <div class="r80-item" style="padding-top: 2px">
               <span>Phí giao hàng:</span>
               <span>{{ (selectedOrder.shippingFee ?? 0) === 0 ? "Miễn phí" : (selectedOrder.shippingFee ?? 0).toLocaleString("vi-VN") + "đ" }}</span>
+            </div>
+            <div v-if="(selectedOrder.shippingDiscount ?? 0) > 0" class="r80-item">
+              <span>Giảm phí giao{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
+              <b>-{{ (selectedOrder.shippingDiscount ?? 0).toLocaleString("vi-VN") }}đ</b>
             </div>
             <div class="r80-grand-total">
               <span>TỔNG CỘNG</span>

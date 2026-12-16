@@ -34,7 +34,7 @@ function openCatalogCategory(id:string){
 }
 function openCollection(_title:string, mode:string){
   if(mode==='combo')return openCatalogCategory('combo');
-  resetCatalog();catalog.quick=['new','featured','sale'].includes(mode)?mode:'all';
+  resetCatalog();catalog.quick=['new','featured','sale','best'].includes(mode)?mode:'all';
   void router.push({name:'catalog',query:catalog.quick==='all'?{}:{quick:catalog.quick}});
 }
 function openDetail(id:string){if(!id)return;checkoutState.productId=id;checkoutState.view='pdp';if(router.currentRoute.value.name!=='pdp'||router.currentRoute.value.query.id!==id)void router.push({name:'pdp',query:{id}});}

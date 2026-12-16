@@ -214,9 +214,9 @@ async function preview(code = appliedCode.value) {
     }
   } catch (e) {
     if (seq === quoteSequence)
-      quoteFailure.value = code
+      quoteFailure.value = (e as {customerMessage?: string})?.customerMessage || (code
         ? "Chưa áp dụng được mã ưu đãi. Kiểm tra mã hoặc xóa mã và thử lại."
-        : "Chưa tính được tổng tiền. Vui lòng thử lại.";
+         : "Chưa tính được tổng tiền. Vui lòng thử lại.");
   } finally {
     if (seq === quoteSequence) {
       quoteBusy.value = false;
@@ -288,7 +288,7 @@ async function focusDeliveryField(field = firstInvalidDeliveryField(form)) {
   document.getElementById("chk-" + field)?.focus();
 }
 async function submit() {
-  if (!canOrder.value) return;
+  if (!canOrder.value || !serverQuote.value) return;
   fieldErrors.value = validateDelivery(form);
   failure.value = "";
   const first = firstInvalidDeliveryField(form);
@@ -306,6 +306,8 @@ async function submit() {
   const attempt = previousAttempt ?? {
     key: createId(),
     fingerprint: fingerprint.value,
+    expectedTotal: serverQuote.value.total,
+    reviewToken: serverQuote.value.reviewToken,
   };
   checkoutDraft.attempt = attempt;
   try {
@@ -320,6 +322,8 @@ async function submit() {
         payment: "cod",
         productIds: selected.value.map((i) => i.id),
         code: appliedCode.value || undefined,
+        expectedTotal: attempt.expectedTotal ?? serverQuote.value.total,
+        reviewToken: attempt.reviewToken ?? serverQuote.value.reviewToken,
       },
     );
     rememberServerOrder(order);
@@ -345,8 +349,10 @@ async function submit() {
       checkoutDraft.attempt = null;
       invalidateQuote();
       await reloadRemoteCart().catch(() => {});
+      submitting.value = false;
+      if (!voucherDirty.value) await preview();
       failure.value =
-        "Đơn hàng chưa được tạo. Kiểm tra lại số lượng, giá và mã ưu đãi trước khi thử lại.";
+        "Đơn chưa được tạo. Kiểm tra lại giá và ưu đãi, rồi xác nhận lại.";
     } else
       failure.value =
         "Chưa xác nhận được đơn hàng. Hãy kiểm tra đơn hàng của bạn hoặc thử lại với đúng thông tin ban đầu.";

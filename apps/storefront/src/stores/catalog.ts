@@ -29,8 +29,9 @@ export const searchHits=computed(()=>rankProducts(products,catalog.query,categor
 // depend on the other active filters, but keep the selected value removable.
 const matchingWithoutBrand = computed(() => searchHits.value.map(hit=>hit.product).filter(p =>
   (catalog.quick !== 'featured' || p.isFeatured) &&
-  (catalog.quick !== 'new' || p.isNew) &&
-  (catalog.quick !== 'sale' || (p.oldPrice != null && p.oldPrice > p.price)) &&
+  (catalog.quick !== 'new' || (p.homeShelf === undefined ? p.isNew && !(p.oldPrice != null && p.oldPrice > p.price) : p.homeShelf === 'new')) &&
+  (catalog.quick !== 'best' || p.homeShelf === 'best') &&
+  (catalog.quick !== 'sale' || (p.homeShelf === undefined ? p.oldPrice != null && p.oldPrice > p.price : p.homeShelf === 'sale')) &&
   (!catalog.maxPrice || p.price <= catalog.maxPrice) &&
   (!catalog.inStock || stockLimit(p)>0) && (!catalog.outOfStock || stockLimit(p)===0)
 ));
@@ -44,6 +45,7 @@ export function matchesCategory(p: Product, id: string) {
 }
 export const filtered = computed(() => {
   const list = matchingProducts.value.filter(p=>matchesCategory(p, catalog.category));
+  if (catalog.quick === 'best' && catalog.sort === 'popular' && !catalog.query.trim()) return list.sort((a,b)=>(a.bestSellerRank??Infinity)-(b.bestSellerRank??Infinity));
   return catalog.sort==='discount-desc'?list.sort((a,b)=>discountPercent(b.price,b.oldPrice)-discountPercent(a.price,a.oldPrice)||a.price-b.price):catalog.sort==='price-asc'?list.sort((a,b)=>a.price-b.price):catalog.sort==='price-desc'?list.sort((a,b)=>b.price-a.price):catalog.sort==='new'?list.sort((a,b)=>Number(b.isNew)-Number(a.isNew)):catalog.query.trim()?list:list.sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
 });
 export const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)));

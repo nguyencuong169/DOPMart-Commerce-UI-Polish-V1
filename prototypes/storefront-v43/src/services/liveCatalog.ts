@@ -16,6 +16,8 @@ export interface LiveProduct {
  defaultImage?:string
  isNew: boolean
  isFeatured: boolean
+ homeShelf?:'new'|'sale'|'best'|null
+ bestSellerRank?:number
  available: number
  onHand: number
  multiplier: number
@@ -84,7 +86,9 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
    // A pack-only legacy image is not a substitute for a verified single unit.
    image:selectedUnit?.image??(!selectedUnit||selectedUnit.isDefault||saleUnits.length===1?artworkUrl(value.imagePath,apiBase):undefined),
    defaultImage:artworkUrl(value.imagePath,apiBase),
-   isNew:value.isNew===true,isFeatured:value.isFeatured===true,available,onHand,multiplier,saleUnits,components,
+   isNew:value.isNew===true,isFeatured:value.isFeatured===true,
+   homeShelf:value.homeShelf==='best'||value.homeShelf==='new'||value.homeShelf==='sale'||value.homeShelf===null?value.homeShelf:undefined,
+   bestSellerRank:integer(value.bestSellerRank)?value.bestSellerRank:undefined,available,onHand,multiplier,saleUnits,components,
   })
  }
  const products=[...rows.values()].filter(p=>!p.components||p.components.every(part=>{

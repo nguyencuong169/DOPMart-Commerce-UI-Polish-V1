@@ -45,7 +45,8 @@ type PromoView = {
   firstOrderOnly: boolean;
   startDate: string;
   endDate: string;
-  savedToday: number;
+  usedCount?: number;
+  noShippingBenefit: boolean;
   enabled: boolean;
   status: string;
 };
@@ -117,7 +118,7 @@ const urgentCount = computed(() => kpiLowVal.value + kpiOutVal.value);
 const kpiItems = computed<KpiMetricItem[]>(() => {
   const now = Date.now();
   const activePromotions = catalog.promotions.filter((promotion) =>
-    promotion.active && (!promotion.startsAt || new Date(promotion.startsAt).getTime() <= now) &&
+    promotion.kind !== "shipping" && promotion.active && (!promotion.startsAt || new Date(promotion.startsAt).getTime() <= now) &&
     (!promotion.endsAt || new Date(promotion.endsAt).getTime() > now),
   ).length;
   const activeCombos = comboData.value.filter((combo) => combo.status === "active").length;
@@ -220,7 +221,8 @@ function mapPromotion(p: Promotion): PromoView {
   const now = Date.now();
   const startsAt = p.startsAt ? new Date(p.startsAt).getTime() : null;
   const endsAt = p.endsAt ? new Date(p.endsAt).getTime() : null;
-  const status = !p.active || (endsAt !== null && endsAt <= now)
+  const noShippingBenefit = p.kind === "shipping";
+  const status = noShippingBenefit || !p.active || (endsAt !== null && endsAt <= now)
     ? "paused"
     : startsAt !== null && startsAt > now
       ? "scheduled"
@@ -229,7 +231,7 @@ function mapPromotion(p: Promotion): PromoView {
     id: p.id,
     code: p.code,
     tag: p.kind.toUpperCase(),
-    occasion: p.kind === "shipping" ? "Miễn phí ship" : isPercent ? "Giảm phần trăm" : "Giảm cố định",
+    occasion: noShippingBenefit ? "Mã vận chuyển cũ" : isPercent ? "Giảm phần trăm" : "Giảm cố định",
     scenario: "Chương trình hệ thống",
     targetMode: "all",
     targetSku: "",
@@ -240,7 +242,7 @@ function mapPromotion(p: Promotion): PromoView {
     maxDiscount: !isPercent ? p.value : 0,
     benefit:
       p.kind === "shipping"
-        ? "Miễn phí vận chuyển"
+        ? "Không áp dụng: giao nội bộ đã miễn phí"
         : isPercent
           ? `Giảm ${p.value}%${p.minimum > 0 ? ` (đơn từ ${formatVnd(p.minimum)})` : ""}`
           : `Giảm ${formatVnd(p.value)}${p.minimum > 0 ? ` (đơn từ ${formatVnd(p.minimum)})` : ""}`,
@@ -249,7 +251,8 @@ function mapPromotion(p: Promotion): PromoView {
     firstOrderOnly: false,
     startDate: fmtDate(p.startsAt),
     endDate: fmtDate(p.endsAt),
-    savedToday: 0,
+    usedCount: p.usedCount,
+    noShippingBenefit,
     enabled: p.active,
     status,
   };
@@ -424,7 +427,7 @@ async function togglePromoStatus(code: string) {
   // Use the persisted API record: promoList formats dates for display and must
   // never be used as the source of values for a write operation.
   const current = catalog.promotions.find((item) => item.code === code);
-  if (!current) return;
+  if (!current || (current.kind === "shipping" && !current.active)) return;
   try {
     await catalog.updatePromotion(code, {
       kind: current.kind,
@@ -453,8 +456,9 @@ async function editPromo(code: string) {
       <select class="pos-input" id="editPromoKind">
         <option value="percent" ${p.kind === "percent" ? "selected" : ""}>Giảm phần trăm (%)</option>
         <option value="fixed" ${p.kind === "fixed" ? "selected" : ""}>Giảm cố định (VNĐ)</option>
-        <option value="shipping" ${p.kind === "shipping" ? "selected" : ""}>Miễn phí vận chuyển</option>
+        ${p.kind === "shipping" ? '<option value="shipping" selected>Mã vận chuyển cũ</option>' : ''}
       </select>
+      ${p.kind === "shipping" ? "<small>Giao nội bộ đã miễn phí. Mã vận chuyển chỉ có thể lưu ở trạng thái ngừng hoạt động.</small>" : ""}
     </div>
     <div class="promo-edit-grid">
       <div class="pos-field">
@@ -483,8 +487,8 @@ async function editPromo(code: string) {
     <div class="pos-field">
       <label>Trạng thái</label>
       <select class="pos-input" id="editPromoActive">
-        <option value="true" ${p.active === true ? "selected" : ""}>Hoạt động</option>
-        <option value="false" ${p.active === false ? "selected" : ""}>Ngừng hoạt động</option>
+        <option value="true" ${p.active && p.kind !== "shipping" ? "selected" : ""}>Hoạt động</option>
+        <option value="false" ${!p.active || p.kind === "shipping" ? "selected" : ""}>Ngừng hoạt động</option>
       </select>
     </div>
   `;
@@ -507,7 +511,11 @@ async function saveEditedPromo(code: string) {
   const activeSelect = document.getElementById("editPromoActive") as HTMLSelectElement | null;
   const kind = (kindSelect?.value || p.kind) as "fixed" | "percent" | "shipping";
   const value = Math.max(0, parseInt((valueInput?.value || "0"), 10) || p.value);
-  const minimum = Math.max(0, parseInt((minInput?.value || "0"), 10) || p.minimum);
+  const minimum = Number(minInput?.value ?? p.minimum);
+  if (minInput?.value === "" || !Number.isSafeInteger(minimum) || minimum < 0) {
+    showToast("Đơn tối thiểu phải là số nguyên không âm", "coral");
+    return;
+  }
   const quantityLimitRaw = quantityLimitInput?.value.trim() ?? String(p.quantityLimit);
   const quantityLimit = Number(quantityLimitRaw);
   if (quantityLimitRaw === "" || !Number.isSafeInteger(quantityLimit) || quantityLimit < 0) {
@@ -530,6 +538,10 @@ async function saveEditedPromo(code: string) {
   const startsAt = startDate ? startDate.toISOString() : null;
   const endsAt = endDate ? endDate.toISOString() : null;
   const active = (activeSelect?.value || String(p.active)) === "true";
+  if (kind === "shipping" && active) {
+    showToast("Không thể kích hoạt mã vận chuyển vì giao nội bộ đã miễn phí.", "amber");
+    return;
+  }
   try {
     await catalog.updatePromotion(code, { kind, value, minimum, quantityLimit, active, startsAt, endsAt });
     await catalog.loadPromotions();
@@ -767,7 +779,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
     >
       <PosPanelHead
         title="Danh sách chương trình khuyến mãi"
-        subtitle="Hỗ trợ Giảm phần trăm, Giảm cố định, Miễn phí ship • Theo mã & thời gian hiệu lực từ database"
+        subtitle="Giảm phần trăm hoặc theo số tiền • Lượt dùng không tính đơn đã hủy"
         :tagLabel="`HIỂN THỊ ${filteredVouchers.length} / ${promoCount} MÃ`"
         tagTone="neon"
       />
@@ -877,12 +889,12 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                 <div style="color: var(--text-dim);">E: {{ p.endDate }}</div>
               </td>
               <td>
-                <span class="text-dim">Chưa ghi nhận</span>
+                <span class="mono">{{ p.usedCount ?? "—" }}</span>
               </td>
               <td style="white-space: nowrap;">
                 <PosStatusTag
                   :label="
-                    p.status === 'active' ? 'Đang chạy' :
+                    p.noShippingBenefit ? 'Không áp dụng' : p.status === 'active' ? 'Đang chạy' :
                     p.status === 'scheduled' ? 'Sắp diễn ra' : 'Tạm dừng'
                   "
                   :tone="
@@ -896,6 +908,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                   <button
                     type="button"
                     class="act-btn act-btn--go"
+                    :disabled="p.noShippingBenefit && !p.enabled"
                     @click.stop="togglePromoStatus(p.code)"
                   >
                     {{ p.enabled ? 'Tạm dừng' : 'Kích hoạt' }}
@@ -945,7 +958,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                 }`
               "
             >
-              {{ p.status === 'active' ? 'Đang chạy' : p.status === 'scheduled' ? 'Sắp diễn ra' : 'Tạm dừng' }}
+              {{ p.noShippingBenefit ? 'Không áp dụng' : p.status === 'active' ? 'Đang chạy' : p.status === 'scheduled' ? 'Sắp diễn ra' : 'Tạm dừng' }}
             </span>
           </div>
           <div>
@@ -956,7 +969,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
               style="font-size: var(--fs-2xs); color: var(--text-dim); margin-top: 3px;"
             >
               {{ p.startDate }} → {{ p.endDate }}
-              (Lượt sử dụng: chưa ghi nhận)
+              (Lượt dùng: {{ p.usedCount ?? '—' }})
             </div>
           </div>
           <div class="m-promo-foot" @click.stop>
@@ -970,7 +983,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
             <button
               type="button"
               class="act-btn act-btn--go"
-              @click.stop="togglePromoStatus(p.code)"
+              :disabled="p.noShippingBenefit && !p.enabled"
+                    @click.stop="togglePromoStatus(p.code)"
             >
               {{ p.enabled ? 'Tạm dừng' : 'Kích hoạt' }}
             </button>

@@ -32,6 +32,7 @@ const groupPath=id=>'/group-orders/'+esc(id)
 
 export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCount,isOpen,drawer,makeId,showGroupCheckoutPage,leaveGroupCheckoutPage,groupCheckoutHost}){
  let afterLogin=null, view=0, active='', rows=[], offers=[], saved=[], code='', quote=null,draft={},pending=null
+ let quoteRequest=0,personalReviewNotice=''
  let group=null, events=null, busy=false, checkoutScope='', groupFresh=false, connected=false
  let shopping=readGroupShopping(localStorage)
  const groupKeys=new Map(),sendingGroup=shallowRef(false)
@@ -128,21 +129,26 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  const totals=q=>q?[
   pair('Tạm tính',money(q.subtotal)),
   pair('Phí giao hàng',q.shippingFee?money(q.shippingFee):'Miễn phí'),
-  q.merchandiseDiscount?pair('Ưu đãi sản phẩm','−'+money(q.merchandiseDiscount)):null,
+  q.merchandiseDiscount?pair(code?'Ưu đãi sản phẩm · '+code:'Ưu đãi sản phẩm','−'+money(q.merchandiseDiscount)):null,
   q.shippingDiscount?pair('Ưu đãi vận chuyển','−'+money(q.shippingDiscount)):null,
  ]:[]
  const subtotalRow=()=>pair('Tổng cộng',money(quote?.total??sum(rows)),'price-row grand')
  async function apply(next){
   const value=next.trim().toUpperCase()
   if(!api.token())return requireUser(()=>apply(value))
+  if(busy||pending)return
+  const origin=view, request=++quoteRequest
+  busy=true
   try{
-   const origin=view
    const fresh=await api.account('/quote','POST',{productIds:selection(rows),code:value||undefined})
-   if(origin!==view)return
+   if(origin!==view||request!==quoteRequest)return
    code=value;quote=fresh
+  }catch(e){if(origin===view&&request===quoteRequest)fail(e);return}
+  finally{busy=false}
+  if(origin===view&&request===quoteRequest){
    if(active==='cart')drawCart()
    else if(active==='payment'||active==='checkout')showPayment()
-  }catch(e){fail(e)}
+  }
  }
  function drawCart(){
   const foot=rows.length?[subtotalRow(),action('checkout','Tiếp tục')]:null
@@ -169,7 +175,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  const purchaseRows=groupId=>groupId?group?.items??[]:rows
  const summary=groupId=>h(PurchaseSummary,{count:purchaseRows(groupId).reduce((n,r)=>n+r.quantity,0)},{default:()=>h('div',{class:'summary'},[
   h('h3','Món đã chọn'),...purchaseRows(groupId).map(r=>pair(r.quantity+' × '+label(r)+(groupId?' · '+(r.unitName??r.product?.unit??''):'') ,money(r.quantity*price(r)))),
-  !groupId&&quote?.discount?pair('Mã '+code,'−'+money(quote.discount)):null,!groupId&&quote?.shippingFee?pair('Phí giao',money(quote.shippingFee)):null,
+  ...(!groupId&&quote?totals(quote):[]),
  ])})
  const groupFlow=children=>h('div',{class:'stack native-group-flow'},children)
  function groupReview(){
@@ -230,7 +236,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    foot:[pair('Tổng đơn nhóm',money(room.total??0),'price-row grand'),h(ReviewAction)],
    back:()=>leaveGroupCheckoutPage(room.inviteCode)})
  }
- async function checkout(){
+ async function checkout(showRenewedPayment=false){
   if(pending?.groupId)return notify('Hãy kiểm tra kết quả lần đặt trước trong đúng giỏ hàng.')
   if(checkoutScope&&checkoutScope!=='personal'){code='';quote=null;draft={}}
   checkoutScope='personal'
@@ -241,6 +247,8 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     const [profile,addresses]=await Promise.all([api.account('/profile'),api.account('/addresses'),syncOfferData().catch(()=>{})])
     try{quote=await quoteFor()}catch(e){if(!code)throw e;code='';quote=await quoteFor();fail(e)}
     if(!current())return
+    if(showRenewedPayment===true)return showPayment()
+    personalReviewNotice=''
     const address=addresses[0]
     draft={name:draft.name??address?.recipient??profile.name??'',phone:draft.phone??address?.phone??profile.phone??'',office:draft.office??address?.address??'',note:draft.note??''}
     render('Thông tin nhận hàng',h('div',{class:'checkout-layout'},[
@@ -265,6 +273,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     h('div',{class:'payment-delivery'},[h('h3','Thông tin nhận hàng'),h('p',draft.name),h('p',draft.phone),h('p',draft.office),draft.note?h('p',draft.note):null,
      !pending?button('Sửa thông tin nhận hàng',groupId?editGroup:checkout):null]),
     groupId&&quote?h('div',{class:'summary'},totals(quote)):null,
+    !groupId&&personalReviewNotice?message(personalReviewNotice,'attention'):null,
     !pending?(groupId?null:voucherUI(true)):message('Chưa xác nhận được kết quả lần gửi trước. Kiểm tra đơn hoặc gửi lại đúng thông tin.','attention'),
    ]),groupId?groupReview():summary(),
   ])
@@ -276,7 +285,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     foot:[pair('Tổng thanh toán (COD)',money(quote?.total??pending?.body.expectedTotal??0),'price-row grand'),h(ConfirmGroup)],
     back:editGroup,busy:sendingGroup})
   }
-  render('Thanh toán',content,[subtotalRow(),button(pending?'Kiểm tra lại lần gửi':'Xác nhận đặt hàng',()=>submit(),'main',{disabled:busy})],'checkout',{layer:'payment'})
+  render('Thanh toán',content,[subtotalRow(),button(pending?'Kiểm tra lại lần gửi':'Xác nhận đặt hàng',()=>submit(),'main',{disabled:busy||(!quote&&!pending)})],'checkout',{layer:'payment'})
  }
  async function verifyGroupCheckout(id){
   const origin=view
@@ -286,14 +295,16 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  }
  async function submit(groupId){
   if(busy||pending&&pending.groupId!==groupId||checkoutScope!==(groupId??'personal'))return
-  if(groupId&&(!pending&&!quote||group?.id!==groupId||active!=='group-checkout'))return
+  if(!pending&&!quote)return
+  if(groupId&&(group?.id!==groupId||active!=='group-checkout'))return
   const origin=view
   busy=true
   if(groupId)sendingGroup.value=true
   if(groupId&&!groupKeys.has(groupId))groupKeys.set(groupId,makeId())
   const body=pending?.body??{key:groupId?groupKeys.get(groupId):makeId(),recipient:draft.name,phone:draft.phone,
    address:draft.office+(draft.note?' · Ghi chú: '+draft.note:''),payment:'cod',code:code||undefined,
-   ...(groupId?{expectedTotal:quote.total}:{productIds:selection(rows)})}
+   expectedTotal:quote.total,reviewToken:quote.reviewToken,
+   ...(!groupId?{productIds:selection(rows)}:{})}
   const previous=pending
   pending={body,groupId}
   const room=groupId&&group?.id===groupId?group.inviteCode:null
@@ -303,7 +314,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    if(groupId&&origin!==view){pending=previous;return}
    sent=true
    const result=await api.account(groupId?groupPath(groupId)+'/checkout':'/checkout','POST',body)
-   pending=null;draft={};code='';quote=null
+   pending=null;draft={};code='';quote=null;personalReviewNotice=''
    await refreshCount().catch(()=>{})
    if(room){if(origin===view)await leaveGroupCheckoutPage(room);return}
    showOrder(result,true)
@@ -320,7 +331,12 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
      notify('Đơn chưa được tạo. Kiểm tra lại tổng tiền trước khi xác nhận.')
      return result
     }
-   }else if(!previous&&[400,401,404,409].includes(e.status))pending=null
+   }else if(!previous&&[400,401,404,409].includes(e.status)){
+    pending=null;quote=null;busy=false
+    if(origin!==view)return
+    personalReviewNotice='Đơn chưa được tạo. Kiểm tra lại giá và ưu đãi, rồi xác nhận lại.'
+    if(e.status!==401)return checkout(true)
+   }
    busy=false
    if(!groupId||origin===view){showPayment(groupId);fail(e)}
   }finally{if(groupId)sendingGroup.value=false;busy=false}

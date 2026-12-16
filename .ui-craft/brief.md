@@ -151,7 +151,7 @@ Before marking work complete:
 - Internal office delivery shipping fee is `0` VND across `quote`, checkout, group checkout, and Storefront totals.
 - Completed orders record `Order.completedAt`; Dashboard and `/reports` completed-order aggregates bucket by `completedAt` (falling back to `createdAt` only when `completedAt` is null for legacy rows).
 - Dashboard and `/reports` report net merchandise revenue (`subtotal - merchandiseDiscount`), COGS (`unitCostAtSale * quantity`), and realized gross profit after voucher (`netMerchandiseRevenue - COGS`), hiding gross profit when any completed line has unknown cost (`unitCostAtSale = null`). Legacy `completedOrderRevenue` and `completedOrderGrossProfitBeforeVoucher` remain exposed for API compatibility.
-- The Dashboard revenue KPI opens the order list for reconciliation; `/reports` presents both completed-order revenue/COGS/profit and inventory valuation by category.
+- The Dashboard revenue KPI opens `/reports` for the same selected period. Revenue summary, paginated completed-order detail and its own CSV reconcile by the Vietnam business calendar; keep the inventory valuation CSV separate. Keep orders created in period distinct from orders completed in period, with no mixed-cohort ratio. Net shipping, if present on a historical order, is separate from net merchandise revenue.
 
 ### Seed inventory and ledger consistency
 - The repeatable API seed must create opening inventory and its opening StockMovement only when an Inventory row is first created. Re-running seed must never overwrite live/test stock balances while retaining historical orders and movements.
@@ -168,7 +168,7 @@ Before marking work complete:
 ### Voucher and order financial snapshots
 - Quote responses expose total discount plus separate merchandise and shipping discounts. Storefront must render each reduction in its matching summary row; shipping vouchers must not appear as merchandise coupon savings.
 - Every newly created order stores voucher code, kind, configured value and split discount amounts as immutable checkout-time snapshots. Historical orders predating this migration retain a legacy fallback classification only; original voucher identity/type cannot be reconstructed reliably.
-- Keep Order.discount equal to merchandiseDiscount + shippingDiscount. Quote, normal checkout and group checkout use the same server-side calculation and persist the same snapshot.
+- Keep Order.discount equal to merchandiseDiscount + shippingDiscount. Quote, normal checkout and group checkout use the same server-side calculation and persist the same snapshot. Checkout validates the reviewed total before the first write; both storefronts also send the review token tied to the basket and voucher. Changed quotes require explicit reconfirmation. A code that reduces the actual payable amount by 0 VND is not a redemption and must not consume quota. Keep historical snapshots intact.
 
 ### Combo SKU revenue allocation and gross profit
 - When every combo component has an explicit discount percentage, allocate the persisted combo sale price across components in proportion to their discounted component totals; otherwise allocate by retail component totals. Use exact integer arithmetic and assign the final rounding remainder to the last component so saved OrderItem line totals equal the combo price exactly.

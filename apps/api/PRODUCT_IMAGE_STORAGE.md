@@ -11,38 +11,9 @@ Product images are stored as files on the API host. The database stores only the
 
 The stored path is relative to the API host, e.g. `uploads/products/<32-char-sha256-prefix>/<uuid>.webp`. Admin and Storefront resolve this path against `VITE_API_BASE_URL`'s API origin.
 
-## Database migration
+## Starting the catalog
 
-The migration adds `Product.imagePath` and removes the obsolete image payload column. Deploy migrations with:
-
-```bash
-npm run db:deploy
-npm run db:generate
-```
-
-Back up the database and image volume together before deploying. Configure `PRODUCT_IMAGES_ROOT` identically for every API instance sharing the same database.
-
-
-## Update existing catalog data for V43
-
-The published catalog fetches real product, inventory, category and combo records.
-Its product cards read the API's `ProductUnit.imagePath` or `Product.imagePath`, not packaged product imagery.
-After pulling the release, run this one command from the repo root on the V43 development machine with the API's existing `apps/api/.env`:
-
-```bash
-npm run dev:all:v43
-```
-
-This applies the photo release first, then starts Nest API, Admin, Storefront and V43.
-If those processes are already active, stop that local dev session normally before starting a new one; the script does not kill anything for you.
-On an already-running API host, the same photo sync can be run without starting dev processes via `npm run db:sync-catalog`.
-It writes only the 21 release-managed relative WebP paths to `PRODUCT_IMAGES_ROOT`, replacing an older file at an exact approved path and keeping the old bytes in the sibling `products.backups` directory (or `PRODUCT_IMAGE_BACKUPS_ROOT`), outside the public image volume. The backup directory must be writable by the operator.
-The DB update touches only exact known legacy image references, is safe to repeat,
-does not reset the DB, and does not change product names or touch staff uploads, custom paths or cleared values.
-If the SQL step fails, its transaction rolls back but files already written to the volume may remain. Check the database and volume separately before retrying; old replaced bytes are in the separate backup directory.
-Fresh setup and product seeding also apply the same canonical image updates.
-Do not use `db:setup` to update an existing database.
-V43 uses the live API catalog by default; explicit demo mode is separate and V43 does not submit real orders.
+`npm run dev:all:v43` starts the API and three frontends without copying images or editing DB paths. The API serves the files already present at the configured roots. The DB stores the relative paths and the authoritative product/unit mapping. Demo setup checks that referenced local files exist and rolls back on missing files; it does not download replacements or modify the image volume. For a separate demo host, provision the matching existing API upload volume or a backup of it out of band.
 
 Live product photos (including groups, unit views and combos) come from the API. The shared account, deals and order-group illustrations are served by the API at `/uploads/content/`. Homepage hero art, the three partner storefront illustrations and the classifieds illustration remain local. Navigation glyphs and explicit demo imagery are not catalog photos.
 

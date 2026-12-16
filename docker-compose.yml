@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_USER: dopmart
       POSTGRES_PASSWORD: dopmart_local
-      POSTGRES_DB: dopmart
+      POSTGRES_DB: dopmart_demo
     ports:
       - "127.0.0.1:5432:5432"
     volumes:

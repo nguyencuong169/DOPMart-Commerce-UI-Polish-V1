@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { lineIdentity } from './sale-unit.ts';
 export const RETAIL_MARKUP_PCT = 115;
 
@@ -24,11 +25,23 @@ export function sanitizeCustomerOrder<T extends { items?: Record<string, any>[] 
   };
 }
 
+export class NoBenefitVoucherError extends Error {}
+
+type ReviewLine = { productId:string; unitId?:string|null; unitMultiplier?:number; sourceComboId?:string|null; quantity:number; unitPrice:number };
+type ReviewCombo = { comboId:string; quantity:number; unitPrice:number };
+/** Compare the customer-visible basket and totals, not volatile stock or internal cost prices. */
+export function checkoutReviewToken(scope:string, plan:{lines:ReviewLine[]; snapshots:ReviewCombo[]}, promotionCode:string|null, totals:ReturnType<typeof quote>) {
+ const lines=plan.lines.map(l=>JSON.stringify([l.productId,l.unitId||null,l.unitMultiplier??1,l.sourceComboId||null,l.quantity,l.unitPrice])).sort();
+ const combos=plan.snapshots.map(c=>JSON.stringify([c.comboId,c.quantity,c.unitPrice])).sort();
+ return createHash('sha256').update(JSON.stringify([scope,lines,combos,promotionCode,totals.subtotal,totals.merchandiseDiscount,totals.shippingFee,totals.shippingDiscount,totals.total])).digest('hex');
+}
+
 export function quote(subtotal:number,p:{kind:string;value:number;minimum:number;active:boolean;startsAt:Date|null;endsAt:Date|null}|null,now=new Date()){
  if(!Number.isSafeInteger(subtotal)||subtotal<0||subtotal>2000000000)throw Error('subtotal');
  const shippingFee=0;let merchandiseDiscount=0,shippingDiscount=0;
  if(p){if(!p.active||subtotal<p.minimum||(p.startsAt&&p.startsAt>now)||(p.endsAt&&p.endsAt<=now)||!Number.isInteger(p.value)||p.value<=0)throw Error('voucher');switch(p.kind){case 'fixed':merchandiseDiscount=Math.min(subtotal,p.value);break;case 'percent':if(p.value>100)throw Error('percent');merchandiseDiscount=Math.floor(subtotal*p.value/100);break;case 'shipping':shippingDiscount=Math.min(shippingFee,p.value);break;default:throw Error('kind');}}
  const discount=merchandiseDiscount+shippingDiscount;
+ if(p&&discount===0)throw new NoBenefitVoucherError();
  return {subtotal,shippingFee,discount,merchandiseDiscount,shippingDiscount,total:subtotal+shippingFee-discount};
 }
 export function transition(from:string,to:string){return ({pending:['confirmed','cancelled'],confirmed:['shipping','cancelled'],shipping:['completed']} as Record<string,string[]>)[from]?.includes(to)??false;}

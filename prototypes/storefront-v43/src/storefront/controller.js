@@ -430,7 +430,7 @@ function detailSequence(id,origin){
 }
 
 function itemStatus(p,best){
- return [(newProducts.includes(p.id)||liveNew.includes(p.id))&&'Mới',best.includes(p.id)&&'Gợi ý'].filter(Boolean)
+ return [(newProducts.includes(p.id)||liveNew.includes(p.id))&&'Mới',best.includes(p.id)&&'Bán chạy'].filter(Boolean)
 }
 function mountProductGrid(grid, products, shelf) {
  if (!grid) return

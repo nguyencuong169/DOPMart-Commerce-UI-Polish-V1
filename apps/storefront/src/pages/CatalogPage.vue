@@ -75,6 +75,7 @@ const quick = [
   { id: "new", name: "Hàng mới về" },
   { id: "sale", name: "Đang giảm giá" },
   { id: "featured", name: "Nổi bật" },
+  { id: "best", name: "Bán chạy" },
 ];
 const sortSelectOptions = computed(() => [
   { value: "popular", label: catalog.query.trim() ? "Phù hợp nhất" : "Nổi bật" },

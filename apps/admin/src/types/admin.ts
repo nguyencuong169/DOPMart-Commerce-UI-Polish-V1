@@ -70,6 +70,7 @@ export interface ToastMessageItem {
 }
 
 export interface Promotion {
+  usedCount?: number;
   id: string;
   code: string;
   kind: 'fixed' | 'percent' | 'shipping';

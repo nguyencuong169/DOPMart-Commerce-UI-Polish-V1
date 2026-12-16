@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { quote, transition, retailPriceFromCost, sanitizePublicProduct, sanitizeCustomerOrder, groupOwnerCartCleanupPlan, groupIsOpen, groupCanEditOwnItems, groupCanCheckout } from "../src/commerce-domain.ts";
+import { checkoutReviewToken, NoBenefitVoucherError, quote, transition, retailPriceFromCost, sanitizePublicProduct, sanitizeCustomerOrder, groupOwnerCartCleanupPlan, groupIsOpen, groupCanEditOwnItems, groupCanCheckout } from "../src/commerce-domain.ts";
 const p = {
   kind: "shipping",
   value: 20000,
@@ -9,10 +9,9 @@ const p = {
   endsAt: null,
 };
 assert.equal(quote(100000, null).total, 100000);
-assert.equal(quote(100000, p).total, 100000);
+assert.throws(() => quote(100000, p), NoBenefitVoucherError);
 assert.equal(quote(100000, { ...p, kind: "percent", value: 10 }).total, 90000);
 assert.deepEqual(quote(100000, null), { subtotal: 100000, shippingFee: 0, discount: 0, merchandiseDiscount: 0, shippingDiscount: 0, total: 100000 });
-assert.deepEqual(quote(100000, p), { subtotal: 100000, shippingFee: 0, discount: 0, merchandiseDiscount: 0, shippingDiscount: 0, total: 100000 });
 assert.deepEqual(quote(100000, { ...p, kind: "fixed", value: 20000 }), { subtotal: 100000, shippingFee: 0, discount: 20000, merchandiseDiscount: 20000, shippingDiscount: 0, total: 80000 });
 assert.deepEqual(quote(100000, { ...p, kind: "percent", value: 10 }), { subtotal: 100000, shippingFee: 0, discount: 10000, merchandiseDiscount: 10000, shippingDiscount: 0, total: 90000 });
 assert.equal(retailPriceFromCost(0), 0);
@@ -116,3 +115,16 @@ assert.deepEqual(groupOwnerCartCleanupPlan([
 ]), [{productId:"milk",unitId:"pack",remainingQuantity:1}]);
 assert.deepEqual(groupOwnerCartCleanupPlan([{productId:"milk",quantity:2,copiedQuantity:2}],
  [{productId:"milk",unitId:"pack",quantity:2}],[{productId:"milk",unitId:"pack",quantity:2}]),[]);
+
+assert.throws(() => quote(1,{...p,kind:"percent",value:15}), NoBenefitVoucherError);
+assert.throws(() => quote(0,{...p,kind:"fixed",value:1000}), NoBenefitVoucherError);
+assert.equal(quote(2000,{...p,kind:"fixed",value:10000}).total,0);
+const a={productId:"a",unitId:"each",quantity:2,unitPrice:1000};
+const b={productId:"b",unitId:"each",quantity:1,unitPrice:2000};
+const q=quote(4000,null);
+const token=(lines,scope="test",code=null)=>checkoutReviewToken(scope,{lines,snapshots:[]},code,q);
+assert.equal(token([a,b]),token([b,a]));
+assert.notEqual(token([a,b]),token([{...a,quantity:1,unitPrice:2000},b])); // same total, different basket
+assert.notEqual(token([a,b]),token([{...a,unitId:"pack"},b]));
+assert.notEqual(token([a,b]),token([a,b],"different-cart"));
+assert.notEqual(token([a,b]),token([a,b],"test","different-voucher"));

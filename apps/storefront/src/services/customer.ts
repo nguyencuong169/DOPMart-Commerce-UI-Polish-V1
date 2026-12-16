@@ -55,6 +55,7 @@ export const busy = ref(false);
 export const error = ref('');
 
 export type Quote = {
+  reviewToken: string;
   subtotal: number;
   shippingFee: number;
   discount: number;
@@ -117,7 +118,12 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
       clearCustomerSessionState();
       restorePromise = null;
     }
-    throw Error('API ' + r.status);
+    const detail = r.status === 400 || r.status === 409
+      ? await r.json().catch(() => null) : null;
+    throw Object.assign(Error('API ' + r.status), {
+      reason: detail?.code,
+      customerMessage: detail?.code === 'VOUCHER_NO_BENEFIT' ? detail.message : undefined,
+    });
   }
   const result = await r.json() as T;
   if (authenticatedPath && token !== sentToken) throw Error('Session changed');

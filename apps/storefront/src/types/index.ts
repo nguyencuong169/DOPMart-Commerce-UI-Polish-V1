@@ -28,6 +28,8 @@ export interface Product {
   badge: string;
   isNew: boolean;
   isFeatured: boolean;
+  homeShelf?: 'new' | 'sale' | 'best' | null;
+  bestSellerRank?: number | null;
   desc: string;
   unit: string;
   brand: string;

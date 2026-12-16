@@ -1,3 +1,4 @@
+import { assertDemoTarget } from './demo-target';
 import 'dotenv/config';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
@@ -7,6 +8,7 @@ const apiRoot = process.cwd();
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL is required in apps/api/.env');
 
+assertDemoTarget(databaseUrl);
 const target = new URL(databaseUrl);
 if (!['postgresql:', 'postgres:'].includes(target.protocol)) {
   throw new Error('DATABASE_URL must be a PostgreSQL connection URL');

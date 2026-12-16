@@ -2,7 +2,7 @@
 SET client_encoding TO 'UTF8';
 
 -- DOPMart product catalog & opening stock DML (latest WinMart batch)
--- Contains 29 products (88 total units including Buy-XX-Get-YY promo items),
+-- Contains 29 tracked fallback SKUs. Inventory counts physical units, not packs,
 -- weighted-average import cost (costPrice) per base inventory unit, and listed sale prices.
 -- Default pack prices stay unchanged; their import cost is divided by 4 (milk/yogurt) or 6 (Red Bull).
 -- matching Inventory rows, confirmed opening StockReceipt (PN-WINMART-LATEST-01),
@@ -26,8 +26,8 @@ INSERT INTO "Product" (
   ('sku-00362', 'TH true MILK ít đường', 'Lốc 4 hộp 110ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk ít đường hộp nhỏ tiện lợi 110ml, lốc 4 hộp.', 27400, 5950, true, 6, 'uploads/products/sku-00362/packshot.webp', NULL, true, false, true),
   ('sku-00058', 'TH true MILK không đường', 'Lốc 4 hộp 180ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk không đường nguyên chất hộp 180ml, lốc 4 hộp.', 43700, 9500, true, 6, 'uploads/products/sku-00058/packshot.webp', NULL, true, false, true),
   ('sku-00355', 'TH true MILK ít đường', 'Lốc 4 hộp 180ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk ít đường thanh nhẹ hộp 180ml, lốc 4 hộp.', 43700, 9500, true, 6, 'uploads/products/sku-00355/packshot.webp', NULL, true, false, true),
-  ('sku-05823', 'Sữa chua Vinamilk không đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', 'Mới', 'Sữa chua ăn Vinamilk không đường lên men tự nhiên, mịn mát, lốc 4 hộp x 100g.', 26100, 5675, true, 6, 'uploads/products/sku-05823/packshot.webp', NULL, true, false, true),
-  ('sku-13828', 'Sữa chua Vinamilk ít đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', '', 'Sữa chua ăn Vinamilk ít đường dịu nhẹ, hỗ trợ tiêu hóa, lốc 4 hộp x 100g.', 26100, 5675, true, 6, 'uploads/products/sku-13828/packshot.webp', NULL, false, false, true),
+  ('sku-05823', 'Sữa chua Vinamilk không đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', 'Mới', 'Sữa chua ăn Vinamilk không đường lên men tự nhiên, mịn mát, lốc 4 hộp x 100g.', 26100, 5675, true, 6, 'uploads/products/sku-05823/studio-product.webp', NULL, true, false, true),
+  ('sku-13828', 'Sữa chua Vinamilk ít đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', '', 'Sữa chua ăn Vinamilk ít đường dịu nhẹ, hỗ trợ tiêu hóa, lốc 4 hộp x 100g.', 26100, 5675, true, 6, 'uploads/products/sku-13828/studio-product.webp', NULL, false, false, true),
   ('sku-04990', 'Red Bull', 'Lốc 6 lon 250ml', 'Red Bull', 'Thái Lan / Việt Nam', '12 tháng', '', '', '', '', 'drinks', 'Nổi bật', 'Lốc 6 lon nước tăng lực Red Bull 250ml tiếp năng lượng tỉnh táo cho giờ làm việc.', 70700, 10250, true, 6, 'uploads/products/sku-04990/packshot.webp', NULL, false, true, true),
   ('sku-07617', 'Red Bull Extra', 'Lon 250ml', 'Red Bull', 'Việt Nam', '12 tháng', '', '', '', '', 'drinks', 'Nổi bật', 'Nước tăng lực Red Bull Extra lon 250ml giàu vitamin B giúp bừng tỉnh tức thì.', 11200, 9700, true, 12, 'uploads/products/sku-07617/packshot.webp', NULL, false, true, true),
 
@@ -46,16 +46,16 @@ INSERT INTO "Product" (
 
   -- Bánh kẹo (candy — 11 SKUs, 29 units)
   ('sku-03188', 'Kẹo dẻo Zoo Jelly', 'Gói 100g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Zoo Jelly hình thú ngộ nghĩnh vị trái cây chua ngọt gói 100g.', 10700, 9300, true, 8, 'uploads/products/sku-03188/packshot.webp', NULL, true, false, true),
-  ('sku-27976', 'Kẹo dẻo Boom đào', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị đào thơm ngọt mềm dẻo chứa 30% nước ép.', 10300, 8925, true, 8, 'uploads/products/sku-27976/packshot.webp', NULL, true, false, true),
-  ('sku-27990', 'Kẹo dẻo Boom dâu', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị dâu tây chua ngọt tươi mát gói 52.5g.', 10300, 8925, true, 8, 'uploads/products/sku-27990/packshot.webp', NULL, true, false, true),
-  ('sku-27983', 'Kẹo dẻo Boom nho', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị nho đậm đà thơm dịu gói 52.5g.', 10300, 8925, true, 8, 'uploads/products/sku-27983/packshot.webp', NULL, true, false, true),
+  ('sku-27976', 'Kẹo dẻo Boom đào', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị đào thơm ngọt mềm dẻo chứa 30% nước ép.', 10300, 8925, true, 8, 'uploads/products/sku-27976/studio-product.webp', NULL, true, false, true),
+  ('sku-27990', 'Kẹo dẻo Boom dâu', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị dâu tây chua ngọt tươi mát gói 52.5g.', 10300, 8925, true, 8, 'uploads/products/sku-27990/studio-product.webp', NULL, true, false, true),
+  ('sku-27983', 'Kẹo dẻo Boom nho', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị nho đậm đà thơm dịu gói 52.5g.', 10300, 8925, true, 8, 'uploads/products/sku-27983/studio-product.webp', NULL, true, false, true),
   ('sku-26191', 'Bánh gạo Orion An tảo biển', 'Gói 111.3g', 'Orion', 'Việt Nam', '8 tháng', '', '', '', '', 'candy', '', 'Bánh gạo nướng giòn Orion An phủ tảo biển mặn ngọt hài hòa gói 111.3g.', 17700, 15400, true, 6, 'uploads/products/sku-26191/packshot.webp', NULL, false, false, true),
-  ('sku-09943', 'Bánh gạo Ichi', 'Gói 100g', 'Ichi', 'Việt Nam', '8 tháng', '', '', '', '', 'candy', '', 'Bánh gạo nướng Nhật Bản Ichi giòn tan vị mật ong nước tương gói 100g.', 22900, 19900, true, 6, 'uploads/products/sku-09943/packshot.webp', NULL, false, false, true),
-  ('sku-00341', 'Lotte Xylitol chanh bạc hà', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương chanh bạc hà the mát hũ 55.1g.', 30600, 26600, true, 6, 'uploads/products/sku-00341/packshot.webp', NULL, false, false, true),
-  ('sku-00334', 'Lotte Xylitol việt quất', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương việt quất thơm mát hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-00334/packshot.webp', NULL, false, false, true),
-  ('sku-00457', 'Lotte Xylitol dâu bạc hà', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương dâu bạc hà thanh mát hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-00457/packshot.webp', NULL, false, false, true),
-  ('sku-20219', 'Lotte Xylitol Cool', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol Cool bạc hà mát lạnh sảng khoái hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-20219/packshot.webp', NULL, false, false, true),
-  ('sku-80022', 'Cool Air bạc hà khuynh diệp', 'Hũ 55.4g', 'Cool Air', 'Thái Lan / Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum Cool Air bạc hà khuynh diệp thông cổ mát họng hũ 55.4g.', 29000, 25200, true, 6, 'uploads/products/sku-80022/packshot.webp', NULL, false, false, true),
+  ('sku-09943', 'Bánh gạo Ichi', 'Gói 100g', 'Ichi', 'Việt Nam', '8 tháng', '', '', '', '', 'candy', '', 'Bánh gạo nướng Nhật Bản Ichi giòn tan vị mật ong nước tương gói 100g.', 22900, 19900, true, 6, 'uploads/products/sku-09943/studio-product.webp', NULL, false, false, true),
+  ('sku-00341', 'Lotte Xylitol chanh bạc hà', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương chanh bạc hà the mát hũ 55.1g.', 30600, 26600, true, 6, 'uploads/products/sku-00341/studio-product.webp', NULL, false, false, true),
+  ('sku-00334', 'Lotte Xylitol việt quất', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương việt quất thơm mát hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-00334/studio-product.webp', NULL, false, false, true),
+  ('sku-00457', 'Lotte Xylitol dâu bạc hà', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương dâu bạc hà thanh mát hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-00457/studio-product.webp', NULL, false, false, true),
+  ('sku-20219', 'Lotte Xylitol Cool', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol Cool bạc hà mát lạnh sảng khoái hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-20219/studio-product.webp', NULL, false, false, true),
+  ('sku-80022', 'Cool Air bạc hà khuynh diệp', 'Hũ 55.4g', 'Cool Air', 'Thái Lan / Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum Cool Air bạc hà khuynh diệp thông cổ mát họng hũ 55.4g.', 29000, 25200, true, 6, 'uploads/products/sku-80022/studio-product.webp', NULL, false, false, true),
 
   -- Đồ khô (dry — 2 SKUs, 8 units)
   ('sku-23291', 'Đậu phộng Poca mực cay', 'Gói 68g', 'Poca', 'Việt Nam', '6 tháng', '', '', '', '', 'dry', 'Nổi bật', 'Đậu phộng da cá Poca giòn rụm phủ vị mực nướng cay đậm đà gói 68g.', 8500, 7425, true, 8, 'uploads/products/sku-23291/packshot.webp', NULL, false, true, true),
@@ -80,12 +80,12 @@ ON CONFLICT ("id") DO UPDATE SET
   "active" = EXCLUDED."active";
 
 INSERT INTO "Inventory" ("productId", "quantity", "reservedQuantity", "updatedAt") VALUES
-  ('sku-00362', 2, 0, NOW()),
-  ('sku-00058', 2, 0, NOW()),
-  ('sku-00355', 2, 0, NOW()),
-  ('sku-05823', 1, 0, NOW()),
-  ('sku-13828', 3, 0, NOW()),
-  ('sku-04990', 2, 0, NOW()),
+  ('sku-00362', 8, 0, NOW()),
+  ('sku-00058', 8, 0, NOW()),
+  ('sku-00355', 8, 0, NOW()),
+  ('sku-05823', 4, 0, NOW()),
+  ('sku-13828', 12, 0, NOW()),
+  ('sku-04990', 12, 0, NOW()),
   ('sku-07617', 6, 0, NOW()),
   ('sku-42276', 4, 0, NOW()),
   ('sku-26078', 4, 0, NOW()),
@@ -118,7 +118,7 @@ SELECT
   'rcpt-winmart-latest-01',
   'PN-WINMART-LATEST-01',
   'WinMart',
-  'Nhập lô hàng mới nhất từ đơn WinMart (29 mặt hàng, 88 đơn vị gồm chính + khuyến mãi tặng kèm, giá vốn bình quân gia quyền).',
+  'Nhập lô hàng mới nhất từ đơn WinMart (29 mặt hàng, số lượng theo đơn vị cơ sở, giá vốn bình quân gia quyền).',
   'CONFIRMED',
   s."id",
   NOW(),
@@ -174,39 +174,32 @@ INSERT INTO "ProductUnit" (
   "id", "productId", "name", "multiplier", "price", "oldPrice", "imagePath", "isDefault", "sortOrder"
 ) VALUES
   -- sku-00362: TH true Milk ít đường 110ml
-  ('unit-00362-box',    'sku-00362', 'Hộp 110ml',     1,   7000,  NULL, 'uploads/products/sku-00362/box.jpg',       false, 0),
+  ('unit-00362-box',    'sku-00362', 'Hộp 110ml',     1,   7000,  NULL, 'uploads/products/sku-00362/box.webp',       false, 0),
   ('unit-00362-pack',   'sku-00362', 'Lốc 4 hộp',     4,  27400,  NULL, 'uploads/products/sku-00362/packshot.webp', true,  1),
-  ('unit-00362-carton', 'sku-00362', 'Thùng 48 hộp', 48, 319000,  NULL, 'uploads/products/sku-00362/carton.jpg',    false, 2),
 
   -- sku-00058: TH true Milk không đường 180ml
   ('unit-00058-box',    'sku-00058', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00058/box.webp',       false, 0),
   ('unit-00058-pack',   'sku-00058', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00058/pack.webp',     true,  1),
-  ('unit-00058-carton', 'sku-00058', 'Thùng 48 hộp', 48, 505000,  NULL, 'uploads/products/sku-00058/carton.jpg',    false, 2),
 
   -- sku-00355: TH true Milk ít đường 180ml
   ('unit-00355-box',    'sku-00355', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00355/box.webp',       false, 0),
   ('unit-00355-pack',   'sku-00355', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00355/pack.jpg',      true,  1),
-  ('unit-00355-carton', 'sku-00355', 'Thùng 48 hộp', 48, 505000,  NULL, 'uploads/products/sku-00355/carton.jpg',    false, 2),
 
   -- sku-05823: Sữa chua Vinamilk không đường 100g
-  ('unit-05823-cup',    'sku-05823', 'Hộp 100g',      1,   7000,  NULL, 'uploads/products/sku-05823/cup.jpg',       false, 0),
-  ('unit-05823-pack',   'sku-05823', 'Lốc 4 hộp',     4,  26100,  NULL, 'uploads/products/sku-05823/packshot.webp', true,  1),
-  ('unit-05823-carton', 'sku-05823', 'Thùng 48 hộp', 48, 299000,  NULL, 'uploads/products/sku-05823/carton.jpg',    false, 2),
+  ('unit-05823-cup',    'sku-05823', 'Hộp 100g',      1,   7000,  NULL, 'uploads/products/sku-05823/studio-cup.webp',       false, 0),
+  ('unit-05823-pack',   'sku-05823', 'Lốc 4 hộp',     4,  26100,  NULL, 'uploads/products/sku-05823/studio-product.webp', true,  1),
 
   -- sku-13828: Sữa chua Vinamilk ít đường 100g
-  ('unit-13828-cup',    'sku-13828', 'Hộp 100g',      1,   7000,  NULL, 'uploads/products/sku-13828/cup.jpg',       false, 0),
-  ('unit-13828-pack',   'sku-13828', 'Lốc 4 hộp',     4,  26100,  NULL, 'uploads/products/sku-13828/packshot.webp', true,  1),
-  ('unit-13828-carton', 'sku-13828', 'Thùng 48 hộp', 48, 299000,  NULL, 'uploads/products/sku-13828/carton.jpg',    false, 2),
+  ('unit-13828-cup',    'sku-13828', 'Hộp 100g',      1,   7000,  NULL, 'uploads/products/sku-13828/studio-cup.webp',       false, 0),
+  ('unit-13828-pack',   'sku-13828', 'Lốc 4 hộp',     4,  26100,  NULL, 'uploads/products/sku-13828/studio-product.webp', true,  1),
 
   -- sku-04990: Nước tăng lực Red Bull lon 250ml
   ('unit-04990-can',    'sku-04990', 'Lon 250ml',     1,  12500,  NULL, 'uploads/products/sku-04990/can.webp',       false, 0),
   ('unit-04990-pack',   'sku-04990', 'Lốc 6 lon',     6,  70700,  NULL, 'uploads/products/sku-04990/pack.webp',     true,  1),
-  ('unit-04990-carton', 'sku-04990', 'Thùng 24 lon', 24, 275000,  NULL, 'uploads/products/sku-04990/carton.jpg',    false, 2),
 
   -- sku-07617: Nước tăng lực Red Bull Extra lon 250ml
   ('unit-07617-can',    'sku-07617', 'Lon 250ml',     1,  11200,  NULL, 'uploads/products/sku-07617/can.webp',      true,  0),
-  ('unit-07617-pack',   'sku-07617', 'Lốc 6 lon',     6,  65000,  NULL, 'uploads/products/sku-07617/pack.webp',     false, 1),
-  ('unit-07617-carton', 'sku-07617', 'Thùng 24 lon', 24, 252000,  NULL, 'uploads/products/sku-07617/carton.jpg',    false, 2)
+  ('unit-07617-pack',   'sku-07617', 'Lốc 6 lon',     6,  65000,  NULL, 'uploads/products/sku-07617/studio-pack.webp',     false, 1)
 ON CONFLICT ("productId", "name") DO UPDATE SET
   "multiplier" = EXCLUDED."multiplier",
   "price" = EXCLUDED."price",
@@ -214,3 +207,15 @@ ON CONFLICT ("productId", "name") DO UPDATE SET
   "imagePath" = EXCLUDED."imagePath",
   "isDefault" = EXCLUDED."isDefault",
   "sortOrder" = EXCLUDED."sortOrder";
+
+-- Every fallback SKU has an explicit single/default unit when no packs are defined.
+INSERT INTO "ProductUnit" ("id","productId","name","multiplier","price","oldPrice","imagePath","isDefault","sortOrder")
+SELECT 'unit-' || p.id || '-single',p.id,p.unit,1,p.price,p."oldPrice",p."imagePath",true,0
+FROM "Product" p JOIN "StockReceiptItem" opening ON opening."productId"=p.id
+WHERE opening."receiptId"='rcpt-winmart-latest-01' AND NOT EXISTS (
+  SELECT 1 FROM "ProductUnit" u WHERE u."productId"=p.id
+)
+ON CONFLICT DO NOTHING;
+
+UPDATE "Product" p SET "baseUnit"=u.name FROM "ProductUnit" u
+WHERE u."productId"=p.id AND u.multiplier=1 AND p."baseUnit" IS NULL;

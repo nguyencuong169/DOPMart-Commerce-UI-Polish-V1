@@ -19,9 +19,7 @@ psql --version
 
 Tạo `apps/api/.env`:
 ```env
-DATABASE_URL="postgresql://dopmart:YOUR_APP_PASSWORD@localhost:5432/dopmart?schema=public"
-PG_ADMIN_USER=postgres
-PG_ADMIN_PASSWORD=YOUR_POSTGRES_SUPERUSER_PASSWORD
+DATABASE_URL="postgresql://dopmart:YOUR_APP_PASSWORD@localhost:5432/dopmart_demo?schema=public"
 PORT=3000
 PRODUCT_IMAGES_ROOT=./uploads/products
 JWT_SECRET="replace-with-a-random-secret-at-least-32-characters"
@@ -35,24 +33,17 @@ Nếu `apps/api/.env` đã có `CORS_ORIGINS`, thêm `http://localhost:5175` và
 
 ## 3. Khởi tạo database
 
-Tất cả file SQL được lưu UTF-8. Script `db:setup` ép `PGCLIENTENCODING=UTF8` cho mọi tiến trình `psql`, tránh Windows tự dùng bảng mã vùng như SJIS/CP932 khi chạy dữ liệu tiếng Việt.
+Tạo trước DB local rỗng tên ví dụ `dopmart_demo`, thuộc role trong `DATABASE_URL`. Ví dụ: `createdb -h localhost -U dopmart dopmart_demo` nếu role có quyền tạo DB; nếu không, dùng công cụ quản trị để tạo DB và đặt đúng owner. Không chuyển cấu hình của API cửa hàng sang DB demo.
 
-**CẢNH BÁO: Lệnh dưới đây xoá toàn bộ bảng và dữ liệu trong schema `public` của database được chỉ định bởi `DATABASE_URL`. Hãy kiểm tra đúng database và backup trước khi chạy.**
-
-Dừng API trước, rồi chạy từ thư mục gốc:
 ```powershell
 npm ci
+npm ci --prefix prototypes/storefront-v43
 npm run db:setup
 ```
 
-- `apps/api/prisma/ddl.sql`: toàn bộ định nghĩa bảng, cột, khoá, index và constraint.
-- `apps/api/prisma/dml.sql`: 7 danh mục chuẩn cùng 3 admin và 3 user demo.
+Lệnh chỉ khởi tạo public schema rỗng trên loopback, không xóa dữ liệu cũ và không chép ảnh. Kết quả gồm catalog, sản phẩm/tồn kho/quy cách, combo, voucher và đơn giao xong mẫu. Terminal và `TEST_LOGIN_ACCOUNTS.generated.md` hiển thị email/mật khẩu vừa tạo cho ba tài khoản admin và ba khách demo. File local được Git ignore. [Danh sách vai trò](apps/TEST_LOGIN_ACCOUNTS.md).
 
-### Tài khoản kiểm thử
-
-`db:setup` tạo lại sáu tài khoản kiểm thử với mật khẩu ngẫu nhiên mới. Danh tính và vai trò được liệt kê trong [`apps/TEST_LOGIN_ACCOUNTS.md`](apps/TEST_LOGIN_ACCOUNTS.md); mật khẩu chỉ được ghi vào file local `TEST_LOGIN_ACCOUNTS.generated.md` ở thư mục gốc, file này đã được Git ignore. Đọc file local sau khi setup và đổi mật khẩu sau lần đăng nhập đầu tiên. Không sao chép mật khẩu vào tài liệu hoặc mã nguồn được commit.
-
-`db:setup` sinh Prisma Client, áp dụng cả ba file SQL trong một giao dịch và kiểm tra database qua Prisma. Khi chỉ cần sinh lại client từ `schema.prisma`, chạy `npm run db:generate`. Lệnh này không reset database.
+Để dùng catalog được trích từ DB hiện tại, chạy [quy trình xuất chỉ đọc](docs/database-workflow.md) trước khi setup bản demo. Các cổng không đổi: API 3000, Storefront 5173, Admin 5174, V43 5175.
 
 ## 4. Khởi động ứng dụng
 
@@ -77,6 +68,6 @@ npm ci --prefix prototypes/storefront-v43
 npm run dev:v43
 ```
 
-Sau khi thiết lập API và cơ sở dữ liệu, có thể chạy cả bốn dịch vụ bằng `npm run dev:all:v43`. Trang chủ v43 mặc định đọc danh mục từ API/database. Vite chuyển tiếp `/api`, `/uploads/products` và `/uploads/categories` sang API cổng `3000`. Giỏ, đăng nhập, checkout COD, voucher, đơn cá nhân và đặt nhóm chạy API qua `/live/` trên chính cổng 5175; không cần bật cổng 5173 để dùng V43. Chỉ dùng `http://localhost:5175/?demo=1` nếu muốn tạo đơn mô phỏng. Rao vặt và gian hàng liên kết vẫn chỉ có trong demo.
+Sau khi thiết lập API và cơ sở dữ liệu, có thể chạy cả bốn dịch vụ bằng `npm run dev:all:v43`. Trang chủ v43 mặc định đọc danh mục từ API/database. Vite chuyển tiếp `/api`, `/uploads/products` và `/uploads/categories` sang API cổng `3000`. Giỏ, đăng nhập, checkout COD, voucher, đơn cá nhân và đặt nhóm gọi cùng `/api` với danh mục; không cần bật cổng 5173 để dùng V43. Admin và báo cáo cũng dùng API này. Lệnh khởi động không tự đồng bộ ảnh hay ghi dữ liệu mẫu. Chỉ dùng `http://localhost:5175/?demo=1` nếu muốn tạo đơn mô phỏng. Rao vặt và gian hàng liên kết vẫn chỉ có trong demo.
 
-Không chạy QA seed trên database phát triển hoặc production.
+Không chạy QA seed hay `db:setup` trên DB cửa hàng. Để dùng dữ liệu thật, giữ nguyên `DATABASE_URL` đang được API danh mục sử dụng. Cấu hình ở `apps/api/.env` hoặc biến môi trường trên host API, không đặt chuỗi kết nối vào frontend. Root `npm start` và lệnh start trong workspace đều chạy với thư mục làm việc `apps/api`. Nếu các frontend được triển khai riêng, trỏ cả ba về cùng API danh mục đang chạy.

@@ -612,12 +612,16 @@ onUnmounted(() => {
             <span>{{ selectedOrder.subtotal.toLocaleString("vi-VN") }}đ</span>
           </div>
           <div v-if="(selectedOrder.merchandiseDiscount ?? 0) > 0" class="r80-item" style="border-bottom: none; padding-block: 2px">
-            <span>Ưu đãi{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
+            <span>Giảm tiền hàng{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
             <b>-{{ (selectedOrder.merchandiseDiscount ?? 0).toLocaleString("vi-VN") }}đ</b>
           </div>
           <div class="r80-item" style="padding-top: 2px">
             <span>Phí giao hàng:</span>
             <span>{{ (selectedOrder.shippingFee ?? 0) === 0 ? "Miễn phí" : (selectedOrder.shippingFee ?? 0).toLocaleString("vi-VN") + "đ" }}</span>
+          </div>
+          <div v-if="(selectedOrder.shippingDiscount ?? 0) > 0" class="r80-item" style="border-bottom: none; padding-block: 2px">
+            <span>Giảm phí giao{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
+            <b>-{{ (selectedOrder.shippingDiscount ?? 0).toLocaleString("vi-VN") }}đ</b>
           </div>
           <div class="r80-grand-total">
             <span>TỔNG CỘNG</span>

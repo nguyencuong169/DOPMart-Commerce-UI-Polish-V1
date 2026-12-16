@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
+import { assertDemoTarget } from './demo-target';
 import { existsSync, readdirSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 
@@ -8,6 +8,7 @@ const apiRoot = process.cwd();
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL is required in apps/api/.env');
 
+assertDemoTarget(databaseUrl);
 const target = new URL(databaseUrl);
 if (!['postgresql:', 'postgres:'].includes(target.protocol)) {
   throw new Error('DATABASE_URL must be a PostgreSQL connection URL');
@@ -60,6 +61,4 @@ execFileSync(
   ['-h', host, '-p', port, '-U', databaseUser, '-d', databaseName, '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', dmlProductsPath],
   { env: appEnv, stdio: 'inherit' },
 );
-const tsx = createRequire(resolve(apiRoot, 'package.json')).resolve('tsx/cli');
-execFileSync(process.execPath, [tsx, 'prisma/db-sync-catalog-images.ts'], { cwd: apiRoot, stdio: 'inherit' });
-console.log('DOPMart product catalog DML and canonical images applied successfully.');
+console.log('Product DML applied. No image files changed.');

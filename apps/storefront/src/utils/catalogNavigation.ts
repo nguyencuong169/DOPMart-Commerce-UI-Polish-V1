@@ -18,7 +18,7 @@ export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters
   const quick = stringOf(query.quick), sort = stringOf(query.sort);
   return {
     category: stringOf(query.category) || 'all',
-    quick: ['new','sale','featured'].includes(quick) ? quick : 'all',
+    quick: ['new','sale','featured','best'].includes(quick) ? quick : 'all',
     query: stringOf(query.q).slice(0,120),
     brand: stringOf(query.brand),
     maxPrice: integerOf(query.maxPrice,0),

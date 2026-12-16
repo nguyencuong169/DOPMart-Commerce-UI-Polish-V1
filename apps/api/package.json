@@ -7,17 +7,17 @@
     "build": "nest build",
     "start": "node dist/src/main.js",
     "typecheck": "tsc --noEmit",
-    "db:setup": "npm run db:generate && tsx prisma/db-setup.ts",
+    "db:setup": "npm run db:generate && node --import tsx prisma/db-setup.ts",
     "db:update:sale-units": "prisma db execute --schema prisma/schema.prisma --file prisma/updates/20261216_group_sale_units.sql && npm run db:generate",
     "db:update:voucher-wallet": "prisma db execute --schema prisma/schema.prisma --file prisma/updates/20261215_saved_voucher_wallet.sql && npm run db:generate",
     "db:seed:products": "tsx prisma/db-seed-products.ts",
     "db:seed:promotions": "tsx prisma/db-seed-promotions.ts",
     "db:seed": "npm run db:seed:products && npm run db:seed:promotions",
     "db:validate": "prisma validate",
-    "db:sync-catalog": "node --import tsx prisma/db-sync-catalog-images.ts",
     "db:generate": "prisma generate --schema prisma/schema.prisma",
     "admin:create": "tsx prisma/create-admin.ts",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "db:extract:catalog": "node --import tsx prisma/db-extract-catalog.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.0",

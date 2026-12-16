@@ -1,5 +1,5 @@
 import { newFilter } from '../domain/shelf.ts'
-import { catalog, combos, ids, newProducts, promotions, suggestedBest, catalogState, liveNew, livePromo, liveFeatured, browseProductIds, browseCombos, type ItemId } from '../domain/catalog.ts'
+import { catalog, combos, ids, newProducts, promotions, suggestedBest, catalogState, liveNew, livePromo, liveBest, browseProductIds, browseCombos, type ItemId } from '../domain/catalog.ts'
 import { readSession,writeSession,type Session } from '../domain/session.ts'
 
 // Synchronous cache boundary. Network adapters must hydrate the cache before mounting.
@@ -9,7 +9,7 @@ export interface StorefrontRepository {
  products(section:number,category:number,ordered:Session['ordered']):ItemId[]
 }
 export function bestSellers(ordered:Session['ordered']){
- if(catalogState!=='demo')return liveFeatured.slice(0,6)
+ if(catalogState!=='demo')return liveBest.slice(0,6)
  const ranked=ids.filter(id=>ordered[id]>0).sort((a,b)=>ordered[b]-ordered[a])
  return ranked.length?ranked.slice(0,6):suggestedBest
 }

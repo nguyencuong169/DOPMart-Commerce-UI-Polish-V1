@@ -1,72 +1,210 @@
-import {Controller,Get,UseGuards,BadRequestException,Query} from '@nestjs/common';
-import {PrismaService} from './prisma.service';
-import {StaffGuard,RequireRoles} from './auth';
-@Controller() export class ContentController {
- constructor(private db:PrismaService){}
- @Get('promotions') promotions(){const now=new Date();return this.db.promotion.findMany({where:{active:true,AND:[{OR:[{startsAt:null},{startsAt:{lte:now}}]},{OR:[{endsAt:null},{endsAt:{gt:now}}]}]}});}
+import { BadRequestException, Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from './prisma.service';
+import { StaffGuard, RequireRoles } from './auth';
+
+const DAY_MS = 86_400_000;
+const VIETNAM_OFFSET_MS = 7 * 3_600_000;
+const REPORT_ROLES = ['SUPER_ADMIN', 'STORE_MANAGER'];
+
+function dateRange(fromRaw: string, toRaw: string, maxDays: number) {
+  // Do not let an offset-less timestamp depend on the API server's timezone.
+  const parseDate = (raw: string) => {
+    if (typeof raw !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(raw)) throw new BadRequestException('Invalid dashboard date range');
+    const date = new Date(raw);
+    if (!Number.isFinite(+date)) throw new BadRequestException('Invalid dashboard date range');
+    return date;
+  };
+  const from = parseDate(fromRaw), to = parseDate(toRaw);
+  if (from >= to || +to - +from > maxDays * DAY_MS) throw new BadRequestException('Invalid dashboard date range');
+  return { gte: from, lt: to };
 }
-@Controller('admin') @UseGuards(StaffGuard) export class ContentAdminController {
- constructor(private db:PrismaService){}
- @Get('customers') @RequireRoles('SUPER_ADMIN','STORE_MANAGER','SALES_STAFF') customers(){return this.db.customer.findMany({select:{id:true,name:true,email:true,phone:true,_count:{select:{orders:true}}},take:100,orderBy:{id:'asc'}});}
- @Get('dashboard') @RequireRoles('SUPER_ADMIN','STORE_MANAGER') async dashboard(@Query('from') fromRaw:string,@Query('to') toRaw:string,@Query('chartFrom') chartFromRaw:string,@Query('chartTo') chartToRaw:string){
-  const parseDate=(value:string)=>{const date=new Date(value);if(!value||!Number.isFinite(date.getTime()))throw new BadRequestException('Invalid dashboard date range');return date;};
-  const from=parseDate(fromRaw),to=parseDate(toRaw),chartFrom=parseDate(chartFromRaw),chartTo=parseDate(chartToRaw);
-  if(from>=to||chartFrom>=chartTo||to.getTime()-from.getTime()>366*86400000||chartTo.getTime()-chartFrom.getTime()>10*86400000)throw new BadRequestException('Invalid dashboard date range');
-  const periodWhere={createdAt:{gte:from,lt:to}};
-  const completedPeriodWhere={
-   status:'completed',
-   OR:[
-    {completedAt:{gte:from,lt:to}},
-    {completedAt:null,createdAt:{gte:from,lt:to}},
-   ],
-  };
-  const completedChartWhere={
-   status:'completed',
-   OR:[
-    {completedAt:{gte:chartFrom,lt:chartTo}},
-    {completedAt:null,createdAt:{gte:chartFrom,lt:chartTo}},
-   ],
-  };
-  const [products,customers,orders,completedOrders,revenue,dailyCompletedOrderRows,completedOrderLines]=await Promise.all([
-   this.db.product.count({where:{active:true}}),
-   this.db.customer.count(),
-   this.db.order.count({where:periodWhere}),
-   this.db.order.count({where:completedPeriodWhere}),
-   this.db.order.aggregate({where:completedPeriodWhere,_sum:{total:true,subtotal:true,merchandiseDiscount:true,shippingFee:true,shippingDiscount:true}}),
-   this.db.order.findMany({where:completedChartWhere,select:{createdAt:true,completedAt:true,total:true,subtotal:true,merchandiseDiscount:true}}),
-   this.db.orderItem.findMany({where:{order:completedPeriodWhere},select:{quantity:true,unitPrice:true,unitCostAtSale:true}})
-  ]);
-  const dailyCompletedOrders=dailyCompletedOrderRows
-   .map(o=>({
-    createdAt:(o.completedAt??o.createdAt).toISOString(),
-    total:o.total,
-    netMerchandiseRevenue:o.subtotal-o.merchandiseDiscount,
-   }))
-   .sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
-  const completedOrderRevenue=revenue._sum.total??0;
-  const completedOrderSubtotal=revenue._sum.subtotal??0;
-  const completedOrderMerchandiseDiscount=revenue._sum.merchandiseDiscount??0;
-  const completedOrderNetMerchandiseRevenue=completedOrderSubtotal-completedOrderMerchandiseDiscount;
-  const completedOrderShippingCollected=(revenue._sum.shippingFee??0)-(revenue._sum.shippingDiscount??0);
-  const completedOrderCogs=completedOrderLines.reduce((sum,line)=>sum+(line.unitCostAtSale??0)*line.quantity,0);
-  const completedOrderCostComplete=completedOrderLines.every(line=>line.unitCostAtSale!==null);
-  const completedOrderGrossProfitBeforeVoucher=completedOrderCostComplete?completedOrderLines.reduce((sum,line)=>sum+(line.unitPrice-line.unitCostAtSale!)*line.quantity,0):null;
-  const completedOrderNetProfit=completedOrderCostComplete?completedOrderNetMerchandiseRevenue-completedOrderCogs:null;
+
+function completedDuring(period: ReturnType<typeof dateRange>): Prisma.OrderWhereInput {
   return {
-   products,
-   customers,
-   orders,
-   completedOrders,
-   completedOrderRevenue,
-   completedOrderSubtotal,
-   completedOrderMerchandiseDiscount,
-   completedOrderNetMerchandiseRevenue,
-   completedOrderShippingCollected,
-   completedOrderCogs,
-   completedOrderCostComplete,
-   completedOrderGrossProfitBeforeVoucher,
-   completedOrderNetProfit,
-   dailyCompletedOrders,
+    status: 'completed',
+    OR: [{ completedAt: period }, { completedAt: null, createdAt: period }],
   };
- }
+}
+
+const completedOrderSelect = {
+  id: true, createdAt: true, completedAt: true, promotionCode: true,
+  subtotal: true, merchandiseDiscount: true, shippingFee: true, shippingDiscount: true, total: true,
+} satisfies Prisma.OrderSelect;
+
+type ReportRow = Prisma.OrderGetPayload<{ select: typeof completedOrderSelect }> & { cost: bigint | null };
+
+function reportOrder(o: ReportRow) {
+  const netMerchandiseRevenue = o.subtotal - o.merchandiseDiscount;
+  const cogs = o.cost === null ? null : Number(o.cost);
+  return {
+    id: o.id,
+    recognizedAt: (o.completedAt ?? o.createdAt).toISOString(),
+    usedCreatedAtFallback: o.completedAt === null,
+    promotionCode: o.promotionCode,
+    subtotal: o.subtotal, merchandiseDiscount: o.merchandiseDiscount, netMerchandiseRevenue,
+    shippingFee: o.shippingFee, shippingDiscount: o.shippingDiscount,
+    shippingCollected: o.shippingFee - o.shippingDiscount,
+    total: o.total, cogs,
+    grossProfit: cogs === null ? null : netMerchandiseRevenue - cogs,
+  };
+}
+
+function csvCell(value: string | number | boolean | null) {
+  if (value === null) return '';
+  if (typeof value !== 'string') return String(value);
+  const safe = /^[\t\n\r]|^\s*[=+@-]/.test(value) ? "'" + value : value;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+
+function financialQueries(db: PrismaService, completed: Prisma.OrderWhereInput) {
+  return [
+    db.order.count({ where: completed }),
+    db.order.aggregate({ where: completed, _sum: {
+      total: true, subtotal: true, merchandiseDiscount: true, shippingFee: true, shippingDiscount: true,
+    } }),
+    db.orderItem.findMany({ where: { order: completed },
+      select: { orderId: true, quantity: true, unitCostAtSale: true } }),
+  ] as const;
+}
+
+function financialSummary(
+  completedOrders: number,
+  revenue: Awaited<ReturnType<typeof financialQueries>[1]>,
+  completedLines: Awaited<ReturnType<typeof financialQueries>[2]>,
+) {
+  const completedOrderRevenue = revenue._sum.total ?? 0;
+  const completedOrderSubtotal = revenue._sum.subtotal ?? 0;
+  const completedOrderMerchandiseDiscount = revenue._sum.merchandiseDiscount ?? 0;
+  const completedOrderNetMerchandiseRevenue = completedOrderSubtotal - completedOrderMerchandiseDiscount;
+  const completedOrderShippingFee = revenue._sum.shippingFee ?? 0;
+  const completedOrderShippingDiscount = revenue._sum.shippingDiscount ?? 0;
+  const completedOrderShippingCollected = completedOrderShippingFee - completedOrderShippingDiscount;
+  const completedOrderCostComplete = completedLines.every(line => line.unitCostAtSale !== null)
+    && new Set(completedLines.map(line => line.orderId)).size === completedOrders;
+  const completedOrderCogs = completedOrderCostComplete
+    ? completedLines.reduce((sum, line) => sum + line.unitCostAtSale! * line.quantity, 0) : null;
+  const completedOrderGrossProfitBeforeVoucher = completedOrderCogs === null ? null : completedOrderSubtotal - completedOrderCogs;
+  const completedOrderNetProfit = completedOrderCogs === null ? null : completedOrderNetMerchandiseRevenue - completedOrderCogs;
+  return {
+    completedOrders, completedOrderRevenue,
+    completedOrderSubtotal, completedOrderMerchandiseDiscount, completedOrderNetMerchandiseRevenue,
+    completedOrderShippingFee, completedOrderShippingDiscount, completedOrderShippingCollected,
+    completedOrderCogs, completedOrderCostComplete, completedOrderGrossProfitBeforeVoucher, completedOrderNetProfit,
+  };
+}
+
+@Controller()
+export class ContentController {
+  constructor(private db: PrismaService) {}
+  @Get('promotions') promotions() {
+    const now = new Date();
+    return this.db.promotion.findMany({ where: {
+      active: true, kind: { not: 'shipping' },
+      AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }],
+    } });
+  }
+}
+
+@Controller('admin')
+@UseGuards(StaffGuard)
+export class ContentAdminController {
+  constructor(private db: PrismaService) {}
+
+  @Get('customers')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER', 'SALES_STAFF')
+  customers() {
+    return this.db.customer.findMany({
+      select: { id: true, name: true, email: true, phone: true, _count: { select: { orders: true } } },
+      take: 100, orderBy: { id: 'asc' },
+    });
+  }
+
+  @Get('dashboard')
+  @RequireRoles(...REPORT_ROLES)
+  async dashboard(
+    @Query('from') fromRaw: string, @Query('to') toRaw: string,
+    @Query('chartFrom') chartFromRaw: string, @Query('chartTo') chartToRaw: string,
+  ) {
+    const period = dateRange(fromRaw, toRaw, 366);
+    const completedPeriodWhere = completedDuring(period);
+    const completedChartWhere = completedDuring(dateRange(chartFromRaw, chartToRaw, 10));
+    // Counters, daily bars and costs must reconcile even during a concurrent delivery.
+    const [products, customers, orders, dailyRows, completedOrders, revenue, completedLines] = await this.db.$transaction([
+      this.db.product.count({ where: { active: true } }),
+      this.db.customer.count(),
+      this.db.order.count({ where: { createdAt: period } }),
+      this.db.order.findMany({ where: completedChartWhere, select: completedOrderSelect }),
+      ...financialQueries(this.db, completedPeriodWhere),
+    ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    const dailyCompletedOrders = dailyRows
+      .map(o => ({
+        createdAt: (o.completedAt ?? o.createdAt).toISOString(), // Compatibility with existing bar consumers.
+        total: o.total,
+        netMerchandiseRevenue: o.subtotal - o.merchandiseDiscount,
+      }))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return { products, customers, orders, ordersCreatedInPeriod: orders, dailyCompletedOrders,
+      ...financialSummary(completedOrders, revenue, completedLines) };
+  }
+
+  @Get('reports/revenue')
+  @RequireRoles(...REPORT_ROLES)
+  async revenueReport(
+    @Query('from') from: string, @Query('to') to: string,
+    @Query('page') pageRaw?: string, @Query('format') format?: string,
+  ) {
+    const period = dateRange(from, to, 366);
+    const page = pageRaw === undefined ? 1 : Number(pageRaw);
+    if (!Number.isSafeInteger(page) || page < 1 || page > 1_000_000 || (format !== undefined && format !== 'csv'))
+      throw new BadRequestException('Invalid report page or format');
+    const pageSize = 20;
+    // Match the same inclusive-start / exclusive-end and legacy fallback used by dashboard.
+    // Explicit UTC conversion compares Prisma's UTC-stored timestamp columns without using the database session timezone.
+    const dateClause = Prisma.sql`
+      WHERE o.status = 'completed'
+      AND (
+        (o."completedAt" >= (${period.gte}::timestamptz AT TIME ZONE 'UTC')
+          AND o."completedAt" < (${period.lt}::timestamptz AT TIME ZONE 'UTC'))
+        OR (o."completedAt" IS NULL AND o."createdAt" >= (${period.gte}::timestamptz AT TIME ZONE 'UTC')
+          AND o."createdAt" < (${period.lt}::timestamptz AT TIME ZONE 'UTC'))
+      )
+    `;
+    const pagination = format === 'csv' ? Prisma.empty : Prisma.sql`LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
+    const detailQuery = this.db.$queryRaw<ReportRow[]>`
+      SELECT o.id, o."createdAt", o."completedAt", o."promotionCode",
+             o.subtotal, o."merchandiseDiscount", o."shippingFee", o."shippingDiscount", o.total,
+             costs.cost
+      FROM (
+        SELECT o.* FROM "Order" o ${dateClause}
+        ORDER BY COALESCE(o."completedAt", o."createdAt") DESC, o.id DESC
+        ${pagination}
+      ) o
+      LEFT JOIN LATERAL (
+        SELECT CASE WHEN COUNT(*) > 0 AND COUNT(*) = COUNT(i."unitCostAtSale")
+          THEN SUM(i."unitCostAtSale"::bigint * i.quantity)::bigint END AS cost
+        FROM "OrderItem" i WHERE i."orderId" = o.id
+      ) costs ON TRUE
+      ORDER BY COALESCE(o."completedAt", o."createdAt") DESC, o.id DESC
+    `;
+    if (format === 'csv') {
+      const rows = (await detailQuery).map(reportOrder);
+      const headings = [
+        'Mã đơn', 'Ngày ghi nhận (giờ Việt Nam)', 'Dùng ngày tạo thay thế', 'Voucher',
+        'Tiền hàng trước voucher', 'Giảm tiền hàng', 'Doanh thu thuần tiền hàng',
+        'Phí giao', 'Giảm phí giao', 'Phí giao thu', 'Tổng tiền đơn', 'Giá vốn', 'Lãi gộp sau voucher',
+      ];
+      const cells = rows.map(o => [
+        o.id, new Date(+new Date(o.recognizedAt) + VIETNAM_OFFSET_MS).toISOString().slice(0, 19).replace('T', ' '),
+        o.usedCreatedAtFallback ? 'Có' : 'Không', o.promotionCode,
+        o.subtotal, o.merchandiseDiscount, o.netMerchandiseRevenue, o.shippingFee, o.shippingDiscount,
+        o.shippingCollected, o.total, o.cogs, o.grossProfit,
+      ]);
+      return { csv: [headings, ...cells].map(row => row.map(csvCell).join(',')).join('\r\n') };
+    }
+    const [rows, total, revenue, completedLines] = await this.db.$transaction([
+      detailQuery, ...financialQueries(this.db, completedDuring(period)),
+    ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    return { page, pageSize, total, rows: rows.map(reportOrder), summary: financialSummary(total, revenue, completedLines) };
+  }
 }

@@ -24,8 +24,9 @@ assert.equal(await stock(),5);assert.equal(await physicalStock(),5);
 await call('/admin/products/'+product,'PATCH',{name:'QA product',category,price:25000,active:true,stock:3},staff);
 assert.equal(await stock(),3);assert.equal(await physicalStock(),3);
 await call('/commerce/cart/'+product,'PUT',{quantity:2},token);
-const q=await call('/commerce/quote','POST',{},token);assert.equal(q.total,65000);
-const body={key:id,address:'QA address',phone:'0900000000',recipient:'QA customer',payment:'cod'};
+const q=await call('/commerce/quote','POST',{},token);assert.equal(q.total,50000);assert.equal(q.shippingFee,0);
+const review=q=>({expectedTotal:q.total,reviewToken:q.reviewToken});
+const body={...review(q),key:id,address:'QA address',phone:'0900000000',recipient:'QA customer',payment:'cod'};
 const order=await call('/commerce/checkout','POST',body,token);
 assert.equal(order.total,q.total);assert.equal(await stock(),1);assert.equal(await physicalStock(),3);
 await call('/admin/products/'+product,'PATCH',{name:'QA product',category,price:25000,active:true,stock:1},staff,409);
@@ -60,7 +61,7 @@ await call('/commerce/quote','POST',{},token,409);
 await call('/commerce/cart/'+product,'PUT',{quantity:0},token);
 const cq=await call('/commerce/quote','POST',{productIds:[offerId]},token);
 assert.equal(cq.subtotal,34999);
-const cb={...body,key:id+'-combo',productIds:[offerId]};
+const cb={...body,...review(cq),key:id+'-combo',productIds:[offerId]};
 const co=await call('/commerce/checkout','POST',cb,token);
 assert.equal(co.total,cq.total);
 assert.deepEqual(co.combos.map(({comboId,name,quantity,unitPrice})=>({comboId,name,quantity,unitPrice})),[{comboId:combo.id,name:combo.name,quantity:1,unitPrice:34999}]);
@@ -91,8 +92,11 @@ const marginCombo=await call('/admin/combos','POST',{name:'QA explicit component
 assert.deepEqual(marginCombo.itemsResolved.map(i=>i.lineNet),[50000,100000]);
 const marginOffer='combo:'+marginCombo.id;
 await call('/commerce/cart/'+encodeURIComponent(marginOffer),'PUT',{quantity:1},token);
-const marginOrder=await call('/commerce/checkout','POST',{...body,key:id+'-explicit-margin',productIds:[marginOffer]},token);
-assert.deepEqual(marginOrder.items.map(i=>({productId:i.productId,unitPrice:i.unitPrice,unitCostAtSale:i.unitCostAtSale})).sort((x,y)=>x.productId.localeCompare(y.productId)),[
+const marginQuote=await call('/commerce/quote','POST',{productIds:[marginOffer]},token);
+const marginOrder=await call('/commerce/checkout','POST',{...body,...review(marginQuote),key:id+'-explicit-margin',productIds:[marginOffer]},token);
+assert.ok(marginOrder.items.every(line=>!('unitCostAtSale' in line)), 'customer must not see internal cost');
+const marginAdmin=(await call('/admin/orders','GET',undefined,staff)).find(o=>o.id===marginOrder.id);
+assert.deepEqual(marginAdmin.items.map(i=>({productId:i.productId,unitPrice:i.unitPrice,unitCostAtSale:i.unitCostAtSale})).sort((x,y)=>x.productId.localeCompare(y.productId)),[
  {productId:marginA,unitPrice:50000,unitCostAtSale:20000},
  {productId:marginB,unitPrice:100000,unitCostAtSale:20000},
 ].sort((x,y)=>x.productId.localeCompare(y.productId)));
@@ -103,30 +107,28 @@ console.log('PASS: explicit combo discounts match persisted SKU sale prices and 
 
 // Voucher quote breakdown and immutable checkout-time promotion snapshots.
 const voucherProduct=product+'-voucher-snapshot';
+await call('/admin/promotions/QA20K','PUT',{kind:'fixed',value:20000,minimum:0,active:true},staff);
+await call('/admin/promotions/QAFREE','PUT',{kind:'shipping',value:15000,minimum:0,active:false},staff);
 await call('/admin/products','POST',{id:voucherProduct,name:'QA voucher snapshot product',category,price:100000,active:true},staff);
 await call(`/admin/inventory/${voucherProduct}/movements`,'POST',{delta:2,reason:'QA voucher snapshot'},staff);
 await call('/commerce/cart/'+voucherProduct,'PUT',{quantity:1},token);
-const shippingQuote=await call('/commerce/quote','POST',{productIds:[voucherProduct],code:'QAFREE'},token);
-assert.equal(shippingQuote.discount,15000);assert.equal(shippingQuote.merchandiseDiscount,0);assert.equal(shippingQuote.shippingDiscount,15000);
-const shippingOrder=await call('/commerce/checkout','POST',{...body,key:id+'-shipping-voucher',productIds:[voucherProduct],code:'QAFREE'},token);
-assert.equal(shippingOrder.promotionCode,'QAFREE');assert.equal(shippingOrder.promotionKind,'shipping');assert.equal(shippingOrder.promotionValue,15000);
-assert.equal(shippingOrder.merchandiseDiscount,0);assert.equal(shippingOrder.shippingDiscount,15000);assert.equal(shippingOrder.discount,15000);
-await call('/admin/orders/'+shippingOrder.id,'PATCH',{status:'cancelled'},staff);
-await call('/commerce/cart/'+voucherProduct,'PUT',{quantity:1},token);
+await call('/commerce/quote','POST',{productIds:[voucherProduct],code:'QAFREE'},token,400);
+await call('/admin/promotions/QA-SHIPPING-'+id,'PUT',{kind:'shipping',value:15000,minimum:0,active:true},staff,400);
 const fixedQuote=await call('/commerce/quote','POST',{productIds:[voucherProduct],code:'QA20K'},token);
 assert.equal(fixedQuote.merchandiseDiscount,20000);assert.equal(fixedQuote.shippingDiscount,0);
-const fixedOrder=await call('/commerce/checkout','POST',{...body,key:id+'-fixed-voucher',productIds:[voucherProduct],code:'QA20K'},token);
+const fixedOrder=await call('/commerce/checkout','POST',{...body,...review(fixedQuote),key:id+'-fixed-voucher',productIds:[voucherProduct],code:'QA20K'},token);
 assert.equal(fixedOrder.promotionCode,'QA20K');assert.equal(fixedOrder.promotionKind,'fixed');assert.equal(fixedOrder.promotionValue,20000);assert.equal(fixedOrder.merchandiseDiscount,20000);assert.equal(fixedOrder.shippingDiscount,0);
 await call('/admin/orders/'+fixedOrder.id,'PATCH',{status:'cancelled'},staff);
 const voucherGroup=await call('/commerce/group-orders','POST',{name:'QA group voucher snapshot',durationMinutes:30},token);
 await call('/commerce/group-orders/'+voucherGroup.id+'/items/'+voucherProduct,'PUT',{quantity:1},token);
 await call('/commerce/group-orders/'+voucherGroup.id+'/close','POST',{},token);
-const voucherGroupQuote=await call('/commerce/group-orders/'+voucherGroup.id+'/quote','POST',{code:'QAFREE'},token);
-assert.equal(voucherGroupQuote.shippingDiscount,15000);assert.equal(voucherGroupQuote.merchandiseDiscount,0);
-const voucherGroupOrder=await call('/commerce/group-orders/'+voucherGroup.id+'/checkout','POST',{key:id+'-group-shipping-voucher',address:'QA group address',phone:'0900000000',recipient:'QA group owner',payment:'cod',code:'QAFREE',expectedTotal:voucherGroupQuote.total},token);
-assert.equal(voucherGroupOrder.promotionCode,'QAFREE');assert.equal(voucherGroupOrder.promotionKind,'shipping');assert.equal(voucherGroupOrder.shippingDiscount,15000);assert.equal(voucherGroupOrder.merchandiseDiscount,0);
+await call('/commerce/group-orders/'+voucherGroup.id+'/quote','POST',{code:'QAFREE'},token,400);
+const voucherGroupQuote=await call('/commerce/group-orders/'+voucherGroup.id+'/quote','POST',{code:'QA20K'},token);
+assert.equal(voucherGroupQuote.shippingDiscount,0);assert.equal(voucherGroupQuote.merchandiseDiscount,20000);
+const voucherGroupOrder=await call('/commerce/group-orders/'+voucherGroup.id+'/checkout','POST',{...body,...review(voucherGroupQuote),key:id+'-group-fixed-voucher',code:'QA20K'},token);
+assert.equal(voucherGroupOrder.promotionCode,'QA20K');assert.equal(voucherGroupOrder.promotionKind,'fixed');assert.equal(voucherGroupOrder.shippingDiscount,0);assert.equal(voucherGroupOrder.merchandiseDiscount,20000);
 await call('/admin/orders/'+voucherGroupOrder.id,'PATCH',{status:'cancelled'},staff);
-console.log('PASS: voucher breakdown and immutable snapshots for shipping and fixed vouchers');
+console.log('PASS: zero-benefit shipping vouchers rejected; fixed voucher splits preserved in both order flows');
 
 // Stock receipt draft/confirm lifecycle: draft must not affect stock; confirm exactly once.
 const receiptRef='QA-RECEIPT-'+id;
@@ -171,8 +173,14 @@ await call('/commerce/cart/'+sharedPathB,'PUT',{quantity:0},token);
 // The group-order planner must aggregate shared component demand in the same way.
 const sharedGroup=await call('/commerce/group-orders','POST',{name:'QA shared combo stock group',durationMinutes:30},token);
 await call('/commerce/group-orders/'+sharedGroup.id+'/items/'+sharedPathA,'PUT',{quantity:1},token);
+await call('/commerce/group-orders/'+sharedGroup.id+'/items/'+sharedPathB,'PUT',{quantity:1},token,409);
+await call(`/admin/inventory/${sharedSku}/movements`,'POST',{delta:1,reason:'QA temporarily make both combos available'},staff);
 await call('/commerce/group-orders/'+sharedGroup.id+'/items/'+sharedPathB,'PUT',{quantity:1},token);
+await call(`/admin/inventory/${sharedSku}/movements`,'POST',{delta:-1,reason:'QA stock changed before lock'},staff);
+await call('/commerce/group-orders/'+sharedGroup.id+'/close','POST',{},token,409);
+await call(`/admin/inventory/${sharedSku}/movements`,'POST',{delta:1,reason:'QA restore sufficient stock to lock'},staff);
 await call('/commerce/group-orders/'+sharedGroup.id+'/close','POST',{},token);
+await call(`/admin/inventory/${sharedSku}/movements`,'POST',{delta:-1,reason:'QA stock changed after lock'},staff);
 await call('/commerce/group-orders/'+sharedGroup.id+'/quote','POST',{},token,409);
 assert.equal((await call('/products/'+sharedSku)).inventory.quantity,3);
 console.log('PASS: multiple combos sharing one SKU cannot overcommit stock in cart or group checkout');
@@ -198,7 +206,9 @@ await call('/commerce/group-orders/join','POST',{inviteCode:group.inviteCode},gr
 await call('/commerce/group-orders/'+group.id+'/items/'+product,'PUT',{quantity:2},token);
 await call('/commerce/group-orders/'+group.id+'/items/'+product,'PUT',{quantity:1},groupToken);
 await call('/commerce/group-orders/'+group.id+'/close','POST',{},groupToken,401);
-const locked=await call('/commerce/group-orders/'+group.id+'/close','POST',{},token);
+const ownerReady=await call('/commerce/group-orders/'+group.id+'/close','POST',{},token);
+assert.equal(ownerReady.status,'OPEN');
+const locked=await call('/commerce/group-orders/'+group.id+'/ready','POST',{},groupToken);
 assert.equal(locked.status,'LOCKED');assert.equal(locked.itemCount,3);
 await call('/commerce/group-orders/'+group.id+'/items/'+product,'PUT',{quantity:3},groupToken,409);
 const groupQuote=await call('/commerce/group-orders/'+group.id+'/quote','POST',{},token);
@@ -254,6 +264,9 @@ assert.deepEqual(raceResults.map(r=>r.status).sort((a,b)=>a-b),[201,409],JSON.st
 assert.equal((await call('/products/'+raceProduct)).inventory.availableQuantity,0);
 const raceOrders=[await call('/commerce/orders','GET',undefined,token),await call('/commerce/orders','GET',undefined,groupToken)].flat();
 assert.equal(raceOrders.filter(o=>o.checkoutKey?.includes(id+'-race-')).length,1);
+// The losing customer's original line is intentionally preserved for review.
+await call('/commerce/cart/'+raceProduct,'PUT',{quantity:0},token);
+await call('/commerce/cart/'+raceProduct,'PUT',{quantity:0},groupToken);
 
 // Concurrency regression: member edit races with owner lock.
 // The edit may commit before lock or be rejected after lock, but it must never
@@ -270,7 +283,9 @@ const concurrentLock=fetch(base+'/commerce/group-orders/'+editRaceGroup.id+'/clo
 const [editResponse,lockResponse]=await Promise.all([concurrentEdit,concurrentLock]);
 const [editResult,lockResult]=await Promise.all([editResponse.json(),lockResponse.json()]);
 assert.ok([200,409].includes(editResponse.status),`concurrent edit should succeed or conflict, got ${editResponse.status}: ${JSON.stringify(editResult)}`);
-assert.equal(lockResponse.status,201,JSON.stringify(lockResult));
+assert.ok([201,409].includes(lockResponse.status),JSON.stringify(lockResult));
+if(lockResponse.status===409)await call('/commerce/group-orders/'+editRaceGroup.id+'/close','POST',{},token);
+await call('/commerce/group-orders/'+editRaceGroup.id+'/ready','POST',{},groupToken);
 const lockedAfterRace=await call('/commerce/group-orders/'+editRaceGroup.id,'GET',undefined,token);
 assert.equal(lockedAfterRace.status,'LOCKED');
 await call('/commerce/group-orders/'+editRaceGroup.id+'/items/'+editRaceProduct,'PUT',{quantity:2},groupToken,409);
@@ -281,7 +296,8 @@ console.log('PASS: member item update racing with owner lock returns a safe resu
 const stockBeforeFulfillment=await stock();
 await call('/commerce/cart/'+product,'PUT',{quantity:1},token);
 const physicalBeforeFulfillment=await physicalStock();
-const fulfillmentOrder=await call('/commerce/checkout','POST',{...body,key:id+'-fulfillment'},token);
+const fulfillmentQuote=await call('/commerce/quote','POST',{productIds:[product]},token);
+const fulfillmentOrder=await call('/commerce/checkout','POST',{...body,...review(fulfillmentQuote),productIds:[product],key:id+'-fulfillment'},token);
 assert.equal(await stock(),stockBeforeFulfillment-1);
 assert.equal(await physicalStock(),physicalBeforeFulfillment);
 await call('/admin/orders/'+fulfillmentOrder.id,'PATCH',{status:'confirmed'},staff);

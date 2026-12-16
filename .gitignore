@@ -22,3 +22,8 @@ test-results/
 firebase-applet-config.json
 public/assets/aistudio/
 
+
+# Read-only export from the store API database; review before sharing.
+/apps/api/prisma/catalog-baseline.generated/
+/apps/api/prisma/.catalog-export-*/
+/TEST_LOGIN_ACCOUNTS.generated.md.*.tmp
