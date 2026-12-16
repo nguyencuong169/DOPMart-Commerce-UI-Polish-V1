@@ -17,17 +17,25 @@
 }
 :is(.mirror,.shelf-grid) .ensemble .pack-reflection{--mirror-depth:10%;--mirror-alpha:.27}
 /* Share the detail settings with the legacy sprite fallback. */
-.detail-stage{--detail-mirror-depth:18%;--detail-mirror-alpha:.44}
+.detail-stage{
+ --detail-mirror-depth:18%;
+ --detail-mirror-alpha:.44;
+ --detail-mirror-gap:clamp(7px,2.6cqh,13px);
+ --detail-mirror-clearance:4px;
+ --detail-mirror-reserve:min(4.5cqh,15px);
+}
 [data-detail-tone=milk] .detail-stage{--detail-mirror-alpha:.32}
 .detail-stage .pack-reflection{
  --mirror-depth:var(--detail-mirror-depth);--mirror-alpha:var(--detail-mirror-alpha);
- /* Leave the adjacent navigation clear when the stage is short. */
- --mirror-end:min(var(--detail-mirror-depth),max(0px,calc((100cqh - var(--detail-art-height)) / 2 + 100% - var(--floor-y) - var(--detail-art-shift) - var(--mirror-gap,0px) - 4px)))
+ /* Fit the gap and the echo in the stage without moving the foot or its shadow. */
+ --detail-mirror-room:max(0px,calc((100cqh - var(--detail-art-height)) / 2 + 100% - var(--floor-y) - var(--detail-art-shift) - var(--detail-mirror-clearance)));
+ --mirror-gap:min(var(--detail-mirror-gap),max(0px,calc(var(--detail-mirror-room) - var(--detail-mirror-reserve))));
+ --mirror-end:min(var(--detail-mirror-depth),max(0px,calc(var(--detail-mirror-room) - var(--mirror-gap))));
 }
 @supports (mask-image:linear-gradient(black,transparent)){
  .detail-stage .reflect-sprite::after{
   content:"";position:absolute;inset:0;pointer-events:none;background:inherit;
-  transform:translateY(100%) scaleY(-1);opacity:var(--detail-mirror-alpha);filter:blur(.65px);
+  translate:0 var(--detail-mirror-gap);transform:translateY(100%) scaleY(-1);opacity:var(--detail-mirror-alpha);filter:blur(.65px);
   mask-image:linear-gradient(to top,black 0%,color-mix(in srgb,black 52%,transparent) calc(var(--detail-mirror-depth) * .38),transparent var(--detail-mirror-depth))
  }
 }
@@ -62,9 +70,8 @@
   --mirror-end:min(var(--mirror-depth),max(0px,calc((100% - var(--floor-y) + var(--art-gap,18px) - var(--mirror-gap) - 3px) / var(--card-mirror-scale))))
  }
  #viewport :is(.mirror,.shelf-grid) .ensemble .pack-reflection{--mirror-depth:23%;--mirror-alpha:.41}
- #viewport .detail-stage{--mirror-gap:clamp(6px,.7vw,11px)}
- :is(.mirror,.shelf-grid) .shop-art .reflect-sprite::after,
- .detail-stage .reflect-sprite::after{translate:0 var(--mirror-gap)}
+ #viewport .detail-stage{--detail-mirror-gap:clamp(16px,1.55vw,24px)}
+ :is(.mirror,.shelf-grid) .shop-art .reflect-sprite::after{translate:0 var(--mirror-gap)}
  #viewport .shop-card .shop-art .shade{
   background:radial-gradient(ellipse 26% 23% at var(--cast-anchor) 50%,color-mix(in srgb,black 78%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 53%,transparent) 49%,transparent 100%)
  }
@@ -101,6 +108,9 @@
 @media(max-width:560px),(orientation:landscape) and (max-height:525px){
  :is(.mirror,.shelf-grid) .pack-reflection{--mirror-depth:10%}
  .detail-stage{--detail-mirror-depth:13%}
+}
+@media(max-height:640px){
+ .detail-stage{--detail-mirror-clearance:1px;--detail-mirror-reserve:clamp(7px,3.4cqh,10px)}
 }
 @media(forced-colors:active){
  .pack-reflection,.reflect-sprite::after{display:none!important}

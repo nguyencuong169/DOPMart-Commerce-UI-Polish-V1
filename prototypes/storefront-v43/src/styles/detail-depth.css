@@ -6,6 +6,8 @@
  --depth-color:var(--depth-pack-tint,var(--detail-accent));
  --depth-rim:color-mix(in srgb,var(--on-brand) 66%,var(--depth-color));
  --depth-rim-opacity:.84;--depth-edge-opacity:.52;
+ --depth-outline-size:clamp(1.4px,.32cqw,2px);
+ --depth-outline:color-mix(in srgb,color-mix(in srgb,var(--depth-rim) 75%,var(--detail-accent)) 84%,transparent);
  --depth-sheen:color-mix(in srgb,color-mix(in srgb,var(--on-brand) 65%,var(--depth-color)) 64%,transparent);
  --depth-haze:color-mix(in srgb,var(--depth-color) 34%,transparent);
  --depth-core:color-mix(in srgb,var(--depth-color) 8%,transparent);
@@ -20,27 +22,30 @@
  font-weight:800;
 }
 .detail-depth-ink>span{
- display:block;white-space:nowrap;
+ /* Keep even the unscaled, overflowing glyph box centered before scale. */
+ display:flex;justify-content:center;white-space:nowrap;
  font-size:var(--depth-size);
 }
 .depth-face{
- position:relative;display:inline-block;font:inherit;color:transparent;background:var(--depth-fill);
+ position:relative;display:block;flex:none;font:inherit;color:transparent;background:var(--depth-fill);
  -webkit-background-clip:text;background-clip:text;
+ -webkit-text-stroke:var(--depth-outline-size) var(--depth-outline);
  /* Keep cap height and baselines stable. Only wide names condense along X. */
  scale:min(1,calc(var(--depth-fit) / var(--depth-line-width))) 1;
 }
 .depth-face::before{
- content:attr(data-depth-line);position:absolute;inset:0;
+ content:attr(data-depth-line);position:absolute;inset:0;-webkit-text-stroke:0;
  color:var(--detail-accent);opacity:var(--depth-edge-opacity);
  filter:url(#dop-depth-relief);
 }
 .depth-face::after{
- content:attr(data-depth-line);position:absolute;inset:0;
+ content:attr(data-depth-line);position:absolute;inset:0;-webkit-text-stroke:0;
  color:var(--depth-rim);opacity:var(--depth-rim-opacity);
  filter:url(#dop-depth-glass-rim);
 }
 [data-detail-tone=milk] .detail-depth{
  --depth-rim:color-mix(in srgb,var(--on-brand) 89%,var(--depth-color));--depth-rim-opacity:.83;--depth-edge-opacity:.54;
+ --depth-outline:color-mix(in srgb,color-mix(in srgb,var(--detail-ink) 58%,var(--depth-color)) 76%,transparent);
  --depth-sheen:color-mix(in srgb,var(--on-brand) 70%,transparent);
  --depth-haze:color-mix(in srgb,var(--depth-color) 15%,transparent);
  --depth-core:color-mix(in srgb,var(--depth-color) 3%,transparent);
@@ -56,7 +61,7 @@
  .detail-depth{display:none}
 }
 @media(max-width:800px),(max-aspect-ratio:11/10){
- .detail-depth{--depth-size:min(23vw,27cqw,7.5rem);--depth-fit:3.62;--depth-lift:clamp(12px,9cqh,45px)}
+ .detail-depth{--depth-size:min(23vw,27cqw,7.5rem);--depth-fit:3.62;--depth-lift:clamp(12px,9cqh,45px);--depth-outline-size:clamp(1.25px,.42cqw,1.55px)}
 }
 /* On short phones, reserve the dedicated clear strip for Back. */
 @media(max-height:640px) and (max-aspect-ratio:11/10){

@@ -149,7 +149,7 @@ with sync_playwright() as driver:
             expect(stage.locator(".shade")).to_be_visible()
             expect(stage.locator(".detail-cast-shadow")).to_be_visible()
             expect(stage.locator(".ground-pack > .ground-art-window img")).to_be_visible()
-            assert stage.evaluate("""el=>{
+            geometry=stage.evaluate("""el=>{
                 const pack=el.querySelector('.ground-pack');
                 const art=pack.querySelector(':scope > .ground-art-window img');
                 const mirror=pack.querySelector('.pack-reflection');
@@ -167,14 +167,18 @@ with sync_playwright() as driver:
                 const desktop=matchMedia('(min-width:801px) and (min-height:526px) and (min-aspect-ratio:11/10)').matches;
                 const castRect=cast.getBoundingClientRect();
                 const foot=rect.left+rect.width*parseFloat(getComputedStyle(pack).getPropertyValue('--floor-x'))/100;
-                return echo.includes(art.currentSrc)
+                const valid=echo.includes(art.currentSrc)
                   && getComputedStyle(mirror).maskImage!=='none'
                   && Number(getComputedStyle(mirror).opacity)>=.32
                   && parseFloat(getComputedStyle(pack).getPropertyValue('--detail-mirror-depth'))>=13
                   && echoEnd<=el.getBoundingClientRect().bottom
-                  && (desktop ? gap>=6 && gap<=11 && Math.abs(angle)<.01 && (castRect.left+castRect.right)/2<foot
-                    : Math.abs(gap)<1 && Math.abs(angle-.5)<.01);
+                  && (desktop ? Math.abs(angle)<.01 && (castRect.left+castRect.right)/2<foot
+                    : Math.abs(angle-.5)<.01);
+                return {valid,desktop,gap,visibleDepth:echoEnd-mirror.getBoundingClientRect().top};
             }""")
+            assert geometry["valid"],geometry
+            assert geometry["gap"]>=(16 if geometry["desktop"] else 4) and geometry["gap"]<=24.1,geometry
+            assert geometry["visibleDepth"]>=(15 if geometry["desktop"] else 7),geometry
         check_detail(collection,"Red Bull")
         if width!=320:
             page.screenshot(path=str(shots/f"ground-detail-{width}.png"),animations="disabled")

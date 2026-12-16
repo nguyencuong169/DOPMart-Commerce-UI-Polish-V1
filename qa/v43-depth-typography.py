@@ -4,7 +4,11 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 from v43_detail_fixtures import root, assets, products, row, shots
 
-products=[*products,row("sku-12880","Oishi bí đỏ","Gói 68g","packshot.webp",11000,"snacks")]
+products=[
+    *products,
+    row("sku-12880","Oishi bí đỏ","Gói 68g","packshot.webp",11000,"snacks"),
+    row("sku-00341","Lotte Xylitol chanh bạc hà","Hũ 55.1g","studio-product.webp",30600,"candy"),
+]
 shots.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
@@ -34,6 +38,7 @@ with sync_playwright() as pw:
             settled()
             expect(screen.locator("h1")).to_contain_text(name)
         measured=set()
+        outlines={}
         for name,lines,tag in [
             ("Red Bull",["RED","BULL"],"red-bull"),
             ("TH true MILK",["TRUE","MILK"],"milk"),
@@ -54,7 +59,10 @@ with sync_playwright() as pw:
             assert ink.locator(".depth-face").first.evaluate("x=>getComputedStyle(x).backgroundClip.split(',').every(v=>v.trim()==='text')")
             layers=ink.locator("span").first.evaluate("""x=>({
                 scale:getComputedStyle(x).scale,
-                stroke:getComputedStyle(x.querySelector('.depth-face')).webkitTextStrokeWidth,
+                stroke:parseFloat(getComputedStyle(x.querySelector('.depth-face')).webkitTextStrokeWidth),
+                outline:getComputedStyle(x.querySelector('.depth-face')).webkitTextStrokeColor,
+                bevelStroke:getComputedStyle(x.querySelector('.depth-face'),'::after').webkitTextStrokeWidth,
+                ink:getComputedStyle(x.querySelector('.depth-face')).color,
                 relief:getComputedStyle(x.querySelector('.depth-face'),'::before').filter,
                 edge:getComputedStyle(x.querySelector('.depth-face'),'::before').color,
                 glass:getComputedStyle(x.querySelector('.depth-face'),'::after').filter,
@@ -66,16 +74,18 @@ with sync_playwright() as pw:
                 count:getComputedStyle(x.querySelector('.depth-face'),'::after').animationIterationCount,
                 tint:getComputedStyle(x).getPropertyValue('--depth-pack-tint')
             })""")
-            assert layers["scale"]=="none" and layers["stroke"]=="0px" and "dop-depth-relief" in layers["relief"] and layers["edge"]==layers["badge"] and layers["width"]<=layers["available"]+1,layers
+            assert layers["scale"]=="none" and 1.2<=layers["stroke"]<=2 and layers["bevelStroke"]=="0px" and "dop-depth-relief" in layers["relief"] and layers["edge"]==layers["badge"] and layers["width"]<=layers["available"]+1,layers
             assert "dop-depth-glass-rim" in layers["glass"] and layers["fill"].count("gradient")==3,layers
             assert layers["animation"]==("none" if motion=="reduce" else "depth-breath") and layers["count"]=="1",layers
-            assert layers["tint"].startswith("hsl("),layers
+            assert layers["tint"].startswith("hsl(") and layers["ink"]=="rgba(0, 0, 0, 0)",layers
+            outlines[tag]=layers["outline"]
             if tag=="milk":
                 assert shell.locator(".shade").evaluate("x=>getComputedStyle(x).opacity")=="0.24"
                 assert float(cast.evaluate("x=>getComputedStyle(x).opacity"))<.35
             assert page.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight<=innerHeight+1")
             page.mouse.move(4,4)
             page.screenshot(path=str(shots/f"{width}-clean-{tag}.png"))
+        assert len(set(outlines.values()))==3,outlines
         open_card("Oishi bí đỏ","oishi")
         measured.update(ink.locator(".depth-face").evaluate_all("xs=>xs.map(x=>getComputedStyle(x).fontSize)"))
         assert len(measured)==1, measured
@@ -91,6 +101,30 @@ with sync_playwright() as pw:
                 c.color===b.color && (colors[0]+.05)/(colors[1]+.05)>=4.5
         }""")
         page.screenshot(path=str(shots/f"{width}-clean-oishi.png"))
+        open_card("Xylitol chanh","xylitol")
+        page.mouse.move(4,4)
+        page.wait_for_function("""() => {
+          const stage = document.querySelector(".detail-stage");
+          const center = el=>{const r=el.getBoundingClientRect();return r.left+r.width/2};
+          return Math.abs(center(stage.querySelector(".ground-pack"))-center(stage)) < .15;
+        }""")
+        expect(ink.locator("span")).to_have_text(["LOTTE","XYLITOL"])
+        page.evaluate("document.fonts.ready")
+        geometry=shell.evaluate("""stage=>{
+            const center=r=>r.left+r.width/2
+            const axis=center(stage.querySelector('.ground-pack').getBoundingClientRect())
+            const lines=[...stage.querySelectorAll('.depth-face')]
+            return {
+                offset:lines.map(line=>center(line.getBoundingClientRect())-axis),
+                width:lines.map(line=>line.getBoundingClientRect().width),
+                available:stage.clientWidth,
+                natural:lines[1].offsetWidth,
+                size:lines.map(line=>getComputedStyle(line).fontSize),
+            }
+        }""")
+        assert geometry["natural"]>geometry["available"] and max(geometry["width"])<=geometry["available"],geometry
+        assert max(map(abs,geometry["offset"]))<1 and set(geometry["size"])==measured,geometry
+        page.screenshot(path=str(shots/f"{width}-clean-xylitol.png"))
         page.emulate_media(forced_colors="active")
         expect(layer).to_be_hidden()
         expect(screen.locator("h1")).to_be_visible()
