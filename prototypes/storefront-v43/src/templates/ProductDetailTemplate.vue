@@ -11,6 +11,7 @@ import ComboShowcase from '../components/ComboShowcase.vue'
 import { comboPricing } from '../domain/comboPricing'
 import { adjacentLabel, detailDepthLines, detailDepthWidth, detailPresentation } from '../domain/detailPresentation'
 import ProductPack from '../components/ProductPack.vue'
+import { fitDepthPoster as vFitDepthPoster } from '../storefront/fitDepthPoster'
 import { fallbackGround, groundVars, type ProductGround } from '../domain/productGround'
 
 const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; neighbors?: (number | undefined)[] }>()
@@ -68,7 +69,7 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
     <div class="portrait">
       <ComboShowcase v-if="pricing" :pricing="pricing" />
       <div v-else class="detail-stage">
-        <div v-if="depthLines.length" class="detail-depth" aria-hidden="true">
+        <div v-if="depthLines.length" v-fit-depth-poster class="detail-depth" aria-hidden="true">
           <div class="detail-depth-ink">
             <span v-for="(line, index) in depthLines" :key="index"
               :style="{ '--depth-line-width': detailDepthWidth(line) }"><b class="depth-face" :data-depth-line="line">{{ line }}</b></span>

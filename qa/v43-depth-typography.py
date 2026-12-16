@@ -1,6 +1,7 @@
 """Check the clean ProductDetail, two shadows, and a single reduced-motion-aware liquid-glass breath."""
 import os
-from urllib.parse import urlparse
+import re
+from urllib.parse import quote, urlparse
 from playwright.sync_api import expect, sync_playwright
 from v43_detail_fixtures import root, assets, products, row, shots
 
@@ -12,7 +13,7 @@ products=[
 shots.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
-    for width,height,motion in [(1440,900,"no-preference"),(390,844,"no-preference"),(390,844,"reduce"),(320,568,"no-preference")]:
+    for width,height,motion in [(2560,1304,"no-preference"),(1440,900,"no-preference"),(390,844,"no-preference"),(390,844,"reduce"),(320,568,"no-preference")]:
         page=browser.new_page(viewport=dict(width=width,height=height),has_touch=width<800,reduced_motion=motion)
         errors=[]
         page.on("pageerror",lambda error:errors.append(str(error)))
@@ -31,13 +32,12 @@ with sync_playwright() as pw:
             expect(page.locator("#stage>.screen")).to_have_count(1)
             expect(page.locator(".detail-bg-current,.spatial-ghost-art")).to_have_count(0)
         def open_card(name,tag):
-            page.goto(root+"/?qa-clean="+tag+"#san-pham")
+            page.goto(root+"/?qa-clean="+tag+"#san-pham?q="+quote(name))
             card=page.locator(".shelf-grid .shop-card-link").filter(has_text=name).first
             card.locator(".main-pack img").evaluate("img=>img.decode()")
             card.click()
             settled()
             expect(screen.locator("h1")).to_contain_text(name)
-        measured=set()
         outlines={}
         for name,lines,tag in [
             ("Red Bull",["RED","BULL"],"red-bull"),
@@ -46,7 +46,20 @@ with sync_playwright() as pw:
         ]:
             open_card(name,tag)
             expect(ink.locator("span")).to_have_text(lines)
-            measured.update(ink.locator(".depth-face").evaluate_all("xs=>xs.map(x=>getComputedStyle(x).fontSize)"))
+            page.evaluate("document.fonts.ready")
+            expect(ink.locator(".depth-face").first).to_have_attribute("style", re.compile("--depth-poster-scale"))
+            insets=ink.evaluate("""el=>{
+                const bounds=el.getBoundingClientRect()
+                return [...el.querySelectorAll('.depth-face')].flatMap(x=>{
+                    const row=x.getBoundingClientRect()
+                    return [row.left-bounds.left,bounds.right-row.right]
+                })
+            }""")
+            assert all(2<=n<=4 for n in insets),insets
+            if width>=1440:
+                assert layer.evaluate("el=>Math.abs(el.getBoundingClientRect().right-innerWidth)<1")
+                assert layer.evaluate("el=>Math.abs(el.getBoundingClientRect().left-el.closest('.detail-stage').getBoundingClientRect().left)<1")
+            assert len(set(ink.locator(".depth-face").evaluate_all("xs=>xs.map(x=>getComputedStyle(x).fontSize)")))==1
             expect(layer).to_have_attribute("aria-hidden","true")
             pack.locator("img").evaluate("img=>img.decode()") if pack.locator("img").count() else pack.evaluate("im=>im.decode()")
             expect(shell.locator(".detail-studio,.detail-led-glow,.studio-core,.studio-beam")).to_have_count(0)
@@ -69,12 +82,12 @@ with sync_playwright() as pw:
                 fill:getComputedStyle(x.querySelector('.depth-face')).backgroundImage,
                 badge:getComputedStyle(x.closest('.detail-stage').querySelector('.detail-amount')).backgroundColor,
                 width:x.querySelector('.depth-face').getBoundingClientRect().width,
-                available:x.closest('.detail-stage').getBoundingClientRect().width,
+                available:x.closest('.detail-depth').getBoundingClientRect().width,
                 animation:getComputedStyle(x.querySelector('.depth-face'),'::after').animationName,
                 count:getComputedStyle(x.querySelector('.depth-face'),'::after').animationIterationCount,
                 tint:getComputedStyle(x).getPropertyValue('--depth-pack-tint')
             })""")
-            assert layers["scale"]=="none" and 1.2<=layers["stroke"]<=2 and layers["bevelStroke"]=="0px" and "dop-depth-relief" in layers["relief"] and layers["edge"]==layers["badge"] and layers["width"]<=layers["available"]+1,layers
+            assert layers["scale"]=="none" and 1.2<=layers["stroke"]<=3.2 and layers["bevelStroke"]=="0px" and "dop-depth-relief" in layers["relief"] and layers["edge"]==layers["badge"] and layers["width"]<=layers["available"]+1,layers
             assert "dop-depth-glass-rim" in layers["glass"] and layers["fill"].count("gradient")==3,layers
             assert layers["animation"]==("none" if motion=="reduce" else "depth-breath") and layers["count"]=="1",layers
             assert layers["tint"].startswith("hsl(") and layers["ink"]=="rgba(0, 0, 0, 0)",layers
@@ -87,8 +100,6 @@ with sync_playwright() as pw:
             page.screenshot(path=str(shots/f"{width}-clean-{tag}.png"))
         assert len(set(outlines.values()))==3,outlines
         open_card("Oishi bí đỏ","oishi")
-        measured.update(ink.locator(".depth-face").evaluate_all("xs=>xs.map(x=>getComputedStyle(x).fontSize)"))
-        assert len(measured)==1, measured
         assert screen.evaluate("""el=>{
             const b=getComputedStyle(el.querySelector('.detail-amount'))
             const c=getComputedStyle(el.querySelector('.purchase-btn'))
@@ -114,17 +125,32 @@ with sync_playwright() as pw:
             const center=r=>r.left+r.width/2
             const axis=center(stage.querySelector('.ground-pack').getBoundingClientRect())
             const lines=[...stage.querySelectorAll('.depth-face')]
+            const poster=stage.querySelector('.detail-depth').getBoundingClientRect()
             return {
-                offset:lines.map(line=>center(line.getBoundingClientRect())-axis),
+                offset:lines.map(line=>center(line.getBoundingClientRect())-center(poster)),
                 width:lines.map(line=>line.getBoundingClientRect().width),
-                available:stage.clientWidth,
+                available:poster.width,
+                artColumn:stage.clientWidth,
                 natural:lines[1].offsetWidth,
+                art:stage.querySelector('.ground-pack').getBoundingClientRect().height,
+                badge:stage.querySelector('.detail-amount').getBoundingClientRect().left-axis,
                 size:lines.map(line=>getComputedStyle(line).fontSize),
             }
         }""")
-        assert geometry["natural"]>geometry["available"] and max(geometry["width"])<=geometry["available"],geometry
-        assert max(map(abs,geometry["offset"]))<1 and set(geometry["size"])==measured,geometry
+        assert geometry["natural"]>geometry["artColumn"] and max(geometry["width"])<=geometry["available"],geometry
+        assert max(map(abs,geometry["offset"]))<1 and len(set(geometry["size"]))==1,geometry
+        if width>=1440:
+            ratio=float(geometry["size"][0].removesuffix("px"))/geometry["art"]
+            assert (.49 if width>=2560 else .42)<ratio<.51,geometry
+            assert .34<=geometry["badge"]/geometry["art"]<=.44,geometry
         page.screenshot(path=str(shots/f"{width}-clean-xylitol.png"))
+        if width==1440:
+            page.set_viewport_size({"width":1920,"height":1080})
+            page.wait_for_function("""() => {
+                const stage=document.querySelector('.detail-stage')
+                const width=stage.querySelector('.detail-depth').getBoundingClientRect().width
+                return [...stage.querySelectorAll('.depth-face')].every(x=>Math.abs(width-x.getBoundingClientRect().width-6)<1)
+            }""")
         page.emulate_media(forced_colors="active")
         expect(layer).to_be_hidden()
         expect(screen.locator("h1")).to_be_visible()
