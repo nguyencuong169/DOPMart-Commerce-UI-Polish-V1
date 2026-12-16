@@ -27,3 +27,13 @@ test('demo DB guard refuses live-looking, remote, shadow and overridden targets'
   'postgres://u:p@localhost/dopmart_demolition','https://localhost/dopmart_demo','postgres://u:p@localhost/dopmart_demo_'.padEnd(95,'a')])
   assert.throws(()=>assertDemoTarget(value));
 });
+
+test('only an exact, explicitly confirmed local dopmart can bypass the demo name', () => {
+ const local='postgres://u:p@127.0.0.1:5432/dopmart?schema=public';
+ assert.equal(assertDemoTarget(local,'dopmart'),'dopmart');
+ for (const confirmation of [undefined,'true','DOPMART','dopmart_demo']) assert.throws(()=>assertDemoTarget(local,confirmation));
+ for (const unsafe of [local.replace('127.0.0.1','example.com'),local.replace('public','private'),
+  local.replace('/dopmart?','/dopmart_demo?'),local.replace('/dopmart?','/dopmart_backup?')]) {
+  assert.throws(()=>assertDemoTarget(unsafe,'dopmart'));
+ }
+});

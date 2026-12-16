@@ -38,7 +38,17 @@ Cài phụ thuộc một lần bằng `npm ci`. Cấu hình **DB local dành ri�
 npm run db:setup
 ```
 
-Mỗi lần chạy, lệnh xóa và dựng lại schema `public` của DB demo được nhận diện, chạy đúng `ddl.sql` + `dml.sql` trong một giao dịch và kiểm tra dữ liệu. Không đụng DB `dopmart`, không chép/xóa ảnh trên đĩa, không cần `psql` hay seed riêng. Sau khi thành công, mở **`TEST_LOGIN_ACCOUNTS.generated.md`** ở thư mục gốc để lấy username/password mới của ba admin và ba khách. File không được commit. [Quy trình database và các tình huống test](docs/database-workflow.md).
+Mỗi lần chạy, lệnh xóa và dựng lại schema `public` của DB demo được nhận diện, chạy đúng `ddl.sql` + `dml.sql` trong một giao dịch và kiểm tra dữ liệu. Mặc định chặn DB `dopmart`, không chép/xóa ảnh trên đĩa, không cần `psql` hay seed riêng. Sau khi thành công, mở **`TEST_LOGIN_ACCOUNTS.generated.md`** ở thư mục gốc để lấy username/password mới của ba admin và ba khách. File không được commit. [Quy trình database và các tình huống test](docs/database-workflow.md).
+
+### Giữ tên `dopmart` nếu DB đó chỉ dùng để test
+
+Giữ user và mật khẩu hiện tại; trỏ `DATABASE_URL` vào `localhost:5432/dopmart?schema=public` (hoặc cổng PostgreSQL local thực tế). Thêm dòng sau vào **`apps/api/.env`**:
+
+```env
+DOPMART_CONFIRM_LOCAL_RESET=dopmart
+```
+
+Sau đó dùng cùng lệnh `npm run db:setup`. Việc xác nhận này cho phép **xóa toàn bộ schema public của DB `dopmart` local**, kể cả dữ liệu trước đây không do seed tạo. Tuyệt đối không bật nếu DB có dữ liệu cần giữ. Xóa dòng xác nhận khi không còn dùng DB này để test.
 
 ## 4. Khởi động ứng dụng
 

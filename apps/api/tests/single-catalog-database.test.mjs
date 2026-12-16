@@ -30,7 +30,7 @@ test('setup is the only public demo seed command and does not use psql', () => {
     assert.deepEqual(Object.keys(scripts).filter(name => /^db:seed(?::|$)/.test(name)), []);
   }
   const entry = readFileSync(root('apps/api/prisma/db-setup.ts'), 'utf8');
-  assert.match(entry, /assertDemoTarget\(databaseUrl\)/);
+  assert.match(entry, /assertDemoTarget\(databaseUrl, process\.env\.DOPMART_CONFIRM_LOCAL_RESET\)/);
   assert.match(entry, /recognized DOP Mart demo/);
   assert.match(entry, /DROP SCHEMA IF EXISTS public CASCADE/);
   assert.match(entry, /prisma\/ddl\.sql/);

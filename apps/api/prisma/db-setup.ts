@@ -19,6 +19,7 @@ async function connectDemo(url: string, name: string) {
   } catch (error) {
     await db.end().catch(() => undefined);
     if ((error as {code?: string}).code !== '3D000') throw error;
+    if (name === 'dopmart') throw new Error('The confirmed local dopmart DB does not exist. Check the PostgreSQL port and database name.');
   }
   const admin = new URL(url);
   admin.pathname = '/postgres'; // Maintenance connection is used only to CREATE the validated demo name.
@@ -42,7 +43,7 @@ async function connectDemo(url: string, name: string) {
   return created;
 }
 
-async function prepareReset(db: Client, name: string) {
+async function prepareReset(db: Client, name: string, explicitlyConfirmed: boolean) {
   const { rows: [target] } = await db.query(`SELECT current_database() AS name, ${loopback} AS local,
     pg_get_userbyid(d.datdba)=current_user AS owned,
     pg_encoding_to_char(d.encoding)='UTF8' AS utf8,
@@ -60,7 +61,9 @@ async function prepareReset(db: Client, name: string) {
   if (target.custom_schemas || target.extensions)
     throw new Error('Unexpected schemas or public extensions. Use a separate demo database; nothing was reset.');
 
-  if (target.populated && target.marker !== marker) {
+  // A direct dopmart reset is explicitly confirmed in local configuration.
+  // Every other populated DB still needs our marker or verified legacy fixtures.
+  if (target.populated && target.marker !== marker && !explicitlyConfirmed) {
     // Adopt only a canonical demo from the former one-time setup, not an arbitrary DB named *_demo.
     if (!target.legacy_tables || target.marker !== null && target.marker !== 'standard public schema')
       throw new Error('This DB is not a recognized DOP Mart demo. Nothing was reset.');
@@ -80,7 +83,8 @@ async function prepareReset(db: Client, name: string) {
 async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('db:setup is disabled in production.');
   const databaseUrl = process.env.DATABASE_URL;
-  const name = assertDemoTarget(databaseUrl);
+  const name = assertDemoTarget(databaseUrl, process.env.DOPMART_CONFIRM_LOCAL_RESET);
+  const explicitlyConfirmed = name === 'dopmart';
   const root = process.cwd();
   const ddl = readFileSync(resolve('prisma/ddl.sql'), 'utf8');
   const dml = readFileSync(resolve('prisma/dml.sql'), 'utf8');
@@ -92,7 +96,7 @@ async function main() {
     const credentials = await (async () => {
       try {
         await db.query("SET LOCAL search_path TO pg_catalog; SET LOCAL lock_timeout = '5s'; SET LOCAL TIME ZONE 'UTC'");
-        await prepareReset(db, name);
+        await prepareReset(db, name, explicitlyConfirmed);
         await db.query('SET LOCAL search_path TO public');
         await db.query(ddl);
         await db.query(dml);
