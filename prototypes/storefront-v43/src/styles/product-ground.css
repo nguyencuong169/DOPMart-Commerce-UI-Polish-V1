@@ -19,7 +19,11 @@
 /* Share the detail settings with the legacy sprite fallback. */
 .detail-stage{--detail-mirror-depth:18%;--detail-mirror-alpha:.44}
 [data-detail-tone=milk] .detail-stage{--detail-mirror-alpha:.32}
-.detail-stage .pack-reflection{--mirror-depth:var(--detail-mirror-depth);--mirror-alpha:var(--detail-mirror-alpha)}
+.detail-stage .pack-reflection{
+ --mirror-depth:var(--detail-mirror-depth);--mirror-alpha:var(--detail-mirror-alpha);
+ /* Leave the adjacent navigation clear when the stage is short. */
+ --mirror-end:min(var(--detail-mirror-depth),max(0px,calc((100cqh - var(--detail-art-height)) / 2 + 100% - var(--floor-y) - var(--detail-art-shift) - var(--mirror-gap,0px) - 4px)))
+}
 @supports (mask-image:linear-gradient(black,transparent)){
  .detail-stage .reflect-sprite::after{
   content:"";position:absolute;inset:0;pointer-events:none;background:inherit;
@@ -47,20 +51,18 @@
 @media(min-width:801px) and (min-height:526px) and (min-aspect-ratio:11/10){
  #viewport .shop-card .shop-art{--mirror-gap:clamp(9px,.78vw,13px);--card-mirror-scale:.62}
  #viewport .shelf-grid{--art-gap:clamp(27px,calc(var(--pack-height)*.17),43px)}
+ #viewport .combo-catalog .shop-grid.combo-grid{--art-gap:clamp(23px,2.65svh,32px)}
  #viewport :is(.mirror,.shelf-grid) .shop-art .pack-reflection{
   --mirror-alpha:.57;--mirror-depth:37%;
   scale:1 var(--card-mirror-scale);transform-origin:50% 0;
   filter:blur(.4px) saturate(.86);
   mask-image:linear-gradient(to bottom,black 0%,color-mix(in srgb,black 88%,transparent) calc(var(--mirror-end) * .28),color-mix(in srgb,black 42%,transparent) calc(var(--mirror-end) * .65),transparent var(--mirror-end))
  }
- #viewport :is(.mirror,.shelf-grid) .main-pack .pack-reflection{
+ #viewport :is(.mirror,.shelf-grid) :is(.main-pack,.ensemble) .pack-reflection{
   --mirror-end:min(var(--mirror-depth),max(0px,calc((100% - var(--floor-y) + var(--art-gap,18px) - var(--mirror-gap) - 3px) / var(--card-mirror-scale))))
  }
  #viewport :is(.mirror,.shelf-grid) .ensemble .pack-reflection{--mirror-depth:23%;--mirror-alpha:.41}
  #viewport .detail-stage{--mirror-gap:clamp(6px,.7vw,11px)}
- #viewport .detail-stage .pack-reflection{
-  --mirror-end:min(var(--detail-mirror-depth),calc((100cqh - var(--detail-art-height)) / 2 + 100% - var(--floor-y) - var(--mirror-gap) - 4px))
- }
  :is(.mirror,.shelf-grid) .shop-art .reflect-sprite::after,
  .detail-stage .reflect-sprite::after{translate:0 var(--mirror-gap)}
  #viewport .shop-card .shop-art .shade{

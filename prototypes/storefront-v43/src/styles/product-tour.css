@@ -565,3 +565,16 @@
  .combo-back .line-mark{display:none}
  .combo-back .ico{display:block}
 }
+
+/* The homepage packshots are wider than catalog cards. Move the cast's
+   soft body past their silhouette without breaking the carousel's clip. */
+@media(min-width:801px) and (min-height:526px) and (min-aspect-ratio:11/10){
+ #viewport .tour-stage .shop-card .shop-art .shade::after{
+  width:clamp(98px,54cqi,212px);height:88%;
+  background:
+   radial-gradient(ellipse 45% 38% at 71% 50%,color-mix(in srgb,black 58%,transparent),color-mix(in srgb,var(--shelf-shadow) 47%,transparent) 56%,transparent 100%),
+   radial-gradient(ellipse 58% 48% at 48% 50%,color-mix(in srgb,black 51%,transparent),color-mix(in srgb,var(--shelf-shadow) 35%,transparent) 60%,transparent 100%);
+  mask-image:linear-gradient(to right,transparent 6%,black 28%,black 88%,transparent);
+  opacity:.96;filter:blur(clamp(2.4px,.25vw,4.2px))
+ }
+}

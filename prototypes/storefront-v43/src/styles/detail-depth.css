@@ -1,9 +1,16 @@
-/* Original color ramp, sharper native text and a slim external relief. */
+/* Liquid glass: transparent core, narrow curved reflections, and a beveled edge. */
 .detail-depth{
  --depth-size:clamp(9rem,19.5vw,19rem);
  --depth-lift:clamp(20px,13cqh,84px);
- --depth-tone:color-mix(in srgb,var(--on-brand) 88%,var(--dp-bg-inner));
- --depth-fill:linear-gradient(180deg,color-mix(in srgb,var(--depth-tone) 41%,transparent),color-mix(in srgb,var(--depth-tone) 22%,transparent));
+ --depth-rim:color-mix(in srgb,var(--on-brand) 85%,var(--detail-accent));
+ --depth-rim-opacity:.79;--depth-edge-opacity:.64;
+ --depth-sheen:color-mix(in srgb,var(--on-brand) 53%,transparent);
+ --depth-haze:color-mix(in srgb,var(--detail-accent) 12%,transparent);
+ --depth-bounce:color-mix(in srgb,var(--detail-accent) 24%,transparent);
+ --depth-fill:
+  radial-gradient(ellipse 86% 73% at 23% -15%,transparent 63%,var(--depth-sheen) 69%,transparent 75%),
+  radial-gradient(ellipse 91% 65% at 87% 112%,transparent 65%,var(--depth-bounce) 71%,transparent 81%),
+  linear-gradient(168deg,var(--depth-haze),transparent 38% 65%,var(--depth-haze));
  position:absolute;z-index:-2;left:50%;top:43%;translate:-50% calc(-50% - var(--depth-lift));
  inline-size:100%;pointer-events:none;user-select:none;
  text-align:center;text-transform:uppercase;line-height:.87;letter-spacing:.02em;
@@ -19,11 +26,23 @@
 }
 .depth-face::before{
  content:attr(data-depth-line);position:absolute;inset:0;
- color:var(--detail-accent);opacity:.72;
+ color:var(--detail-accent);opacity:var(--depth-edge-opacity);
  filter:url(#dop-depth-relief);
 }
+.depth-face::after{
+ content:attr(data-depth-line);position:absolute;inset:0;
+ color:var(--depth-rim);opacity:var(--depth-rim-opacity);
+ filter:url(#dop-depth-glass-rim);
+}
 [data-detail-tone=milk] .detail-depth{
- --depth-fill:linear-gradient(180deg,color-mix(in srgb,var(--detail-ink) 21%,transparent),color-mix(in srgb,var(--detail-ink) 10%,transparent));
+ --depth-rim:var(--on-brand);--depth-rim-opacity:.95;--depth-edge-opacity:.68;
+ --depth-sheen:color-mix(in srgb,var(--on-brand) 94%,transparent);
+ --depth-haze:color-mix(in srgb,var(--detail-ink) 10%,transparent);
+ --depth-bounce:color-mix(in srgb,var(--detail-accent) 22%,transparent);
+}
+@media(forced-colors:active){
+ /* Decorative lettering repeats the accessible product title. */
+ .detail-depth{display:none}
 }
 @media(max-width:800px),(max-aspect-ratio:11/10){
  .detail-depth{--depth-size:clamp(5rem,28vw,8rem);--depth-lift:clamp(12px,9cqh,45px)}

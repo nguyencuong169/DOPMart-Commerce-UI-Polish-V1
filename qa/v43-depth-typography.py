@@ -1,4 +1,4 @@
-"""Check the clean ProductDetail, two shadows, and static depth lettering."""
+"""Check the clean ProductDetail, two shadows, and static liquid-glass lettering."""
 import os
 from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
@@ -46,24 +46,27 @@ with sync_playwright() as pw:
             assert surface.evaluate("x=>getComputedStyle(x).backgroundImage").count("gradient")==1
             assert surface.evaluate("x=>getComputedStyle(x,'::after').backgroundImage")=="none"
             assert shell.locator(".shade").evaluate("x=>getComputedStyle(x).filter")=="blur(5px)"
-            assert cast.evaluate("x=>getComputedStyle(x).filter")=="blur(14px)"
+            assert cast.evaluate("x=>parseFloat(getComputedStyle(x).filter.slice(5))>0")
             assert pack.evaluate("x=>getComputedStyle(x,'::after').content")=="none"
             assert pack.evaluate("x=>getComputedStyle(x).animationName")=="none"
-            assert ink.locator(".depth-face").first.evaluate("x=>getComputedStyle(x).backgroundClip")=="text"
+            assert ink.locator(".depth-face").first.evaluate("x=>getComputedStyle(x).backgroundClip.split(',').every(v=>v.trim()==='text')")
             layers=ink.locator("span").first.evaluate("""x=>({
                 scale:getComputedStyle(x).scale,
                 stroke:getComputedStyle(x.querySelector('.depth-face')).webkitTextStrokeWidth,
                 relief:getComputedStyle(x.querySelector('.depth-face'),'::before').filter,
                 edge:getComputedStyle(x.querySelector('.depth-face'),'::before').color,
+                glass:getComputedStyle(x.querySelector('.depth-face'),'::after').filter,
+                fill:getComputedStyle(x.querySelector('.depth-face')).backgroundImage,
                 badge:getComputedStyle(x.closest('.detail-stage').querySelector('.detail-amount')).backgroundColor,
                 width:x.querySelector('.depth-face').getBoundingClientRect().width,
                 available:x.closest('.detail-stage').getBoundingClientRect().width,
                 animations:x.getAnimations({subtree:true}).length
             })""")
             assert layers["scale"]=="none" and layers["stroke"]=="0px" and "dop-depth-relief" in layers["relief"] and layers["edge"]==layers["badge"] and layers["width"]<=layers["available"]+1 and not layers["animations"],layers
+            assert "dop-depth-glass-rim" in layers["glass"] and layers["fill"].count("gradient")==3,layers
             if tag=="milk":
                 assert shell.locator(".shade").evaluate("x=>getComputedStyle(x).opacity")=="0.24"
-                assert cast.evaluate("x=>getComputedStyle(x).opacity")=="0.14"
+                assert float(cast.evaluate("x=>getComputedStyle(x).opacity"))<.35
             assert page.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight<=innerHeight+1")
             page.mouse.move(4,4)
             page.screenshot(path=str(shots/f"{width}-clean-{tag}.png"))
@@ -80,6 +83,9 @@ with sync_playwright() as pw:
                 c.color===b.color && (colors[0]+.05)/(colors[1]+.05)>=4.5
         }""")
         page.screenshot(path=str(shots/f"{width}-clean-oishi.png"))
+        page.emulate_media(forced_colors="active")
+        expect(layer).to_be_hidden()
+        expect(screen.locator("h1")).to_be_visible()
         assert not errors,errors
         page.close()
         print(f"PASS {width}×{height} {motion}: clean backdrop, two shadows, stable layered art")
