@@ -182,7 +182,7 @@ watch(()=>route.name,()=>{updateScroll();scheduleBottomControls();},{flush:'post
 watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 </script>
 <template>
-<div ref="layout" class="storefront-layout" :data-group-task="groupTask || undefined" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
+<div ref="layout" class="storefront-layout" :data-group-task="groupTask || undefined" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-design-pattern="isHome ? 'chromatic-runway' : undefined" :style="isHome && surface ? { '--runway-origin': surface.height + 'px' } : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
 <div v-if="isHome" class="campaign-surface" aria-hidden="true" :style="surface ? {height: surface.height + 'px'} : undefined">
   <div v-if="surface" class="campaign-surface-glow" :style="surface.glow"></div>
 </div>

@@ -147,6 +147,7 @@ onBeforeUnmount(() => {
   <article
     ref="cardEl"
     class="product-card commerce-product-card"
+    :data-product-category="product.category"
     :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading, 'has-unit-picker-open': showUnitPicker }"
     :aria-busy="loading || adding || stepping || wishing || undefined"
   >

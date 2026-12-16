@@ -616,14 +616,6 @@
   background: var(--pantry-green);
 }
 
-#storefront-view.commerce-home #new-shelf .product-media {
-  background: color-mix(in srgb, var(--commerce-promo-warm) 48%, var(--commerce-paper));
-}
-
-#storefront-view.commerce-home #featured-shelf .product-media {
-  background: color-mix(in srgb, var(--pantry-green) 7%, var(--commerce-paper));
-}
-
 .home-banner {
   position: relative;
   isolation: isolate;
@@ -902,8 +894,8 @@
   overflow-y: visible;
 }
 
-/* Full-width backgrounds share their edge colors. The inner rail stays aligned
-   even when optional sale, combo or personalized shelves are missing. */
+/* The stage rail stays aligned even when optional shelves are missing.
+   Chromatic Runway paints the continuous scene behind the entire rail. */
 #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, .commerce-shelf, .commerce28-home-recent, .commerce214-home-state):not(#hero-section) {
   box-sizing: border-box;
   width: 100%;
@@ -912,12 +904,12 @@
   padding-inline: calc(max(0px, (100% - var(--container-max-width)) / 2) + var(--commerce-page-gutter));
   padding-block: var(--home-space);
   border-top: 0;
+  background: transparent;
 }
 
 #storefront-view.commerce-home > #categories-bar.commerce-categories:not(#hero-section) {
   position: relative;
   padding-top: clamp(24px, 2.5vw, 34px);
-  background: linear-gradient(var(--home-butter), transparent);
 }
 
 #storefront-view.commerce-home > #categories-bar::before {
@@ -926,36 +918,8 @@
   inset: auto 0 100%;
   height: var(--home-curve);
   border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  background: var(--home-butter);
+  background: var(--runway-mouth, var(--home-butter));
   pointer-events: none;
-}
-
-#storefront-view.commerce-home > #promo-banners {
-  background: linear-gradient(transparent, var(--home-butter), transparent);
-}
-
-#storefront-view.commerce-home > #promo-banners:has(+ :is(#combo-shelf, #sale-shelf)) {
-  background: linear-gradient(transparent, var(--home-butter));
-}
-
-#storefront-view.commerce-home > #sale-shelf:has(+ #combo-shelf) {
-  background: var(--home-butter);
-}
-
-#storefront-view.commerce-home > :is(#combo-shelf, #sale-shelf) {
-  background: linear-gradient(var(--home-butter), transparent);
-}
-
-#storefront-view.commerce-home > #featured-shelf {
-  background: linear-gradient(transparent, var(--home-mint));
-}
-
-#storefront-view.commerce-home > #personal-shelf {
-  background: var(--home-mint);
-}
-
-#storefront-view.commerce-home > #group-order-banner {
-  background: linear-gradient(var(--home-mint) 35%, transparent);
 }
 
 @media (min-width: 768px) {
@@ -1083,4 +1047,120 @@
 }
 @media(min-width:960px){
   .storefront-layout #hero-section .campaign-art { width:100%; max-width:660px; margin-inline:0; justify-self:end; }
+}
+
+
+/* Chromatic Runway — the hero, shelves, utilities and footer inhabit one scene.
+   All values derive from the established semantic/campaign palette.
+   The measured origin leaves the original hero artwork and masthead intact. */
+.storefront-layout[data-design-pattern="chromatic-runway"] {
+  --runway-pigment: var(--commerce-action);
+  --runway-gold: var(--commerce-promo-gold);
+  --runway-canvas: color-mix(in srgb, var(--commerce-promo-warm) 22%, var(--commerce-canvas));
+  --runway-mouth: color-mix(in srgb, var(--runway-pigment) 14%, var(--commerce-promo-warm));
+  --runway-ribbon: color-mix(in srgb, var(--runway-pigment) 17%, transparent);
+  --runway-amber: color-mix(in srgb, var(--runway-gold) 68%, transparent);
+  --runway-mint: color-mix(in srgb, var(--pantry-green) 9%, transparent);
+  --runway-glass: color-mix(in srgb, var(--commerce-paper) 72%, transparent);
+  --runway-edge: color-mix(in srgb, var(--runway-pigment) 15%, var(--commerce-line));
+  --runway-foot: color-mix(in srgb, var(--commerce-action-hover) 34%, var(--gray-700));
+  background-color: var(--runway-canvas);
+}
+
+.storefront-layout[data-design-pattern="chromatic-runway"][data-home-theme="value"] {
+  --runway-pigment: color-mix(in srgb, var(--commerce-action) 58%, var(--commerce-promo-gold));
+}
+
+.storefront-layout[data-design-pattern="chromatic-runway"][data-home-theme="break"] {
+  --runway-pigment: var(--commerce-promo-gold);
+}
+
+.storefront-layout[data-design-pattern="chromatic-runway"]::before {
+  content: "";
+  position: absolute;
+  inset: var(--runway-origin, 0px) 0 0;
+  z-index: 0;
+  pointer-events: none;
+  /* Broad asymmetric bands, not a set of isolated section backgrounds.
+     Percentage placement responds to optional shelves and viewport height. */
+  background:
+    linear-gradient(180deg, var(--runway-mouth), transparent clamp(120px, 18vw, 260px)),
+    radial-gradient(ellipse 92% 37% at 109% 20%, transparent 48%, var(--runway-ribbon) 54% 67%, transparent 83%),
+    radial-gradient(ellipse 100% 35% at -12% 43%, transparent 40%, var(--runway-amber) 51% 62%, transparent 82%),
+    radial-gradient(ellipse 94% 32% at 106% 73%, transparent 45%, var(--runway-mint) 55% 72%, transparent 86%),
+    linear-gradient(180deg, var(--runway-canvas) 0%, var(--commerce-paper) 47%, var(--runway-canvas) 83%, var(--runway-mouth) 100%);
+}
+
+.storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view.commerce-home {
+  --home-space: clamp(20px, 2.1vw, 36px);
+}
+
+/* Thin, quiet category surfaces and a soft stage for product photography.
+   Keep geometry, media dimensions, actions, focus and motion unchanged. */
+.storefront-layout[data-design-pattern="chromatic-runway"] #categories-bar .cat-card.shared-category-tile:not(.cat-skeleton-tile) {
+  background: var(--runway-glass);
+  border-color: var(--runway-edge);
+  box-shadow: var(--shadow-card);
+}
+
+.storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view .product-card.commerce-product-card:not(.loading) {
+  background-color: var(--runway-glass);
+  border-color: var(--runway-edge);
+  box-shadow: var(--shadow-card);
+}
+.storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view .commerce-product-card[data-product-category="snacks"] {
+  --runway-product-pigment: var(--commerce-promo-gold);
+}
+.storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view .commerce-product-card[data-product-category="candy"] {
+  --runway-product-pigment: var(--commerce-action);
+}
+.storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view .commerce-product-card[data-product-category="noodles"] {
+  --runway-product-pigment: color-mix(in srgb, var(--commerce-action) 40%, var(--commerce-promo-gold));
+}
+.storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view .commerce-product-card[data-product-category="drinks"],
+.storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view .commerce-product-card[data-product-category="dry"] {
+  --runway-product-pigment: var(--pantry-green);
+}
+.storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view .commerce-product-card:not(.loading) .product-media {
+  background-image: radial-gradient(ellipse at 50% 42%, var(--commerce-paper) 0%,
+    color-mix(in srgb, var(--runway-product-pigment, var(--runway-pigment)) 12%, var(--commerce-paper)) 48%,
+    color-mix(in srgb, var(--runway-product-pigment, var(--runway-pigment)) 8%, var(--commerce-neutral)) 100%);
+}
+
+/* Combo layout and its visible boundary remain invariant. */
+.storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view .product-card.commerce-combo-card:not(.loading) {
+  background-color: color-mix(in srgb, var(--commerce-paper) 88%, var(--commerce-promo-warm));
+  border-color: var(--commerce-line);
+}
+.storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view .commerce-combo-card:not(.loading) .product-media {
+  background-image: radial-gradient(ellipse at 50% 48%, var(--commerce-paper), var(--commerce-promo-warm));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view .product-card.commerce-product-card:not(.loading):hover,
+  .storefront-layout[data-design-pattern="chromatic-runway"] #categories-bar .cat-card.shared-category-tile:not(.cat-skeleton-tile):hover {
+    border-color: color-mix(in srgb, var(--commerce-action) 34%, var(--commerce-line));
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+
+/* Terminal brand note: preserve the dark footer's light text and link states. */
+.storefront-layout[data-design-pattern="chromatic-runway"] > .site-footer.commerce-footer {
+  z-index: 1;
+  background: linear-gradient(130deg, var(--runway-foot), var(--gray-700) 72%);
+  box-shadow: 0 -10px 30px color-mix(in srgb, var(--commerce-action) 9%, transparent);
+}
+
+@media (max-width: 767px) {
+  .storefront-layout[data-design-pattern="chromatic-runway"] #storefront-view.commerce-home {
+    --home-space: 16px;
+  }
+  .storefront-layout[data-design-pattern="chromatic-runway"]::before {
+    background:
+      linear-gradient(180deg, var(--runway-mouth), transparent 180px),
+      radial-gradient(ellipse 120% 33% at 118% 21%, transparent 38%, var(--runway-ribbon) 55% 70%, transparent 89%),
+      radial-gradient(ellipse 124% 32% at -16% 48%, transparent 42%, var(--runway-amber) 55% 68%, transparent 90%),
+      radial-gradient(ellipse 120% 30% at 115% 74%, transparent 40%, var(--runway-mint) 58% 72%, transparent 90%),
+      linear-gradient(180deg, var(--runway-canvas), var(--commerce-paper) 50%, var(--runway-canvas) 86%, var(--runway-mouth));
+  }
 }
