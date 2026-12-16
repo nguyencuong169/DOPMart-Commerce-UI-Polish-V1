@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import { computed, watch, ref, nextTick } from "vue";
 import { SlidersHorizontal, X, ShoppingCart, ArrowRight, Check, ChevronRight, RotateCcw } from "@lucide/vue";
 import {
@@ -69,6 +70,8 @@ async function goToPage(page:number){
   resultsHeading.value?.scrollIntoView({block:'start',behavior:'instant'});
 }
 const isComboView=computed(()=>catalog.category==='combo');
+const currentCategory = computed(() => categories.find(item => item.id === catalog.category && item.id !== 'all')?.name
+  ?? (isComboView.value ? 'Combo' : catalog.category === 'sale' ? 'Ưu đãi' : ''));
 const basket=computed(()=>catalogBasketSummary(commerce.cart,products));
 const quick = [
   { id: "all", name: "Mọi trạng thái" },
@@ -127,9 +130,8 @@ function count(id: string) {
     aria-label="Tất cả sản phẩm DOP Mart"
   >
     <div class="container">
-      <nav class="catalog-breadcrumb purchase-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page">Sản phẩm</span>
-      </nav>
+      <BreadcrumbTrail :parents="currentCategory ? [{ label: 'Sản phẩm', to: '/products' }] : []"
+        :current="currentCategory || 'Sản phẩm'" />
       <div class="catalog-layout" :class="{ 'catalog-combo-showroom': isComboView }">
         <aside class="catalog-sidebar" aria-label="Danh mục và bộ lọc sản phẩm">
           <div class="catalog-side-group">

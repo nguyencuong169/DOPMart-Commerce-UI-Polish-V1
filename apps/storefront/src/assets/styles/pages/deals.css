@@ -1200,9 +1200,6 @@
   gap: var(--commerce-section-gap);
 }
 
-#deals-view > .deals-hero > .container > .purchase-breadcrumb {
-  margin: 0 0 -4px;
-}
 
 @media (max-width: 959px) {
   #deals-view .voucher-strip {

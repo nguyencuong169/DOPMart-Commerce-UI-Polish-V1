@@ -1035,32 +1035,35 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 6px;
-  min-width: min(340px,calc(100vw - 32px));
-  border: 1px solid var(--border-hairline);
+  min-width: min(320px,calc(100vw - 32px));
+  border: 1px solid var(--commerce-line);
   border-radius: 14px;
-  background: white;
-  color: var(--text-main);
-  box-shadow: 0 10px 35px color-mix(in srgb, var(--commerce-action-hover) 15%, transparent);
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--commerce-ink) 16%, transparent);
 }
 
+@media (min-width: 960px) {
+  .commerce28-search-results.commerce-suggestions {
+    left: auto;
+    right: 0;
+    width: clamp(330px, 29vw, 420px);
+  }
+}
 .commerce28-search-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 10px;
-  font-size: 12px;
-  color: var(--text-secondary);
+  padding: 8px 10px;
+  margin-bottom: 2px;
+  min-height: 38px;
+  border-bottom: 1px solid var(--commerce-line);
+  font-size: 13px;
+  color: var(--commerce-muted);
 }
-
-.commerce28-search-head strong {
-  font-weight: 750;
-  color: var(--text-main);
-}
-
-.commerce28-search-head small {
-  font-size: 11px;
-}
+.commerce28-search-head strong { font-weight: 750; color: var(--commerce-ink); }
+.commerce28-search-head small { font-size: 12px; white-space: nowrap; }
 
 .commerce28-search-results .commerce28-search-head button {
   width: auto;
@@ -1558,12 +1561,6 @@
   }
 }
 
-@media (min-width: 1760px) {
-  #catalog-view .catalog213-results > .product-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 1023px) {
   #catalog-view .catalog213-results > .product-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2031,7 +2028,7 @@
   font-size: clamp(10px,.9vw,12px);
 }
 
-.storefront-layout .storefront-content #storefront-view.commerce-home > :is(.section-block,.commerce28-home-recent,.commerce213-about-wrap) {
+.storefront-layout .storefront-content #storefront-view.commerce-home > :is(.section-block,.commerce28-home-recent) {
   width: 100%;
   max-width: var(--container-max-width);
   max-inline-size: var(--container-max-width);
@@ -2162,7 +2159,7 @@
     max-height: min(420px, 60dvh);
     border-radius: 12px;
   }
-  #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, #featured-shelf, #combo-shelf, #new-shelf, .commerce28-home-recent, .commerce213-about-wrap) {
+  #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, #featured-shelf, #combo-shelf, #new-shelf, .commerce28-home-recent) {
     padding-inline: var(--commerce-page-gutter);
     padding-block: 10px;
   }

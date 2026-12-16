@@ -161,7 +161,14 @@ async function toggleWish(id:string){
   finally{wishlistPending.value=null;if(customer.remote)customer.busy.value=false;}
 }
 function toggleDrawer(open:boolean){setDrawerOpen(open);}
-function scrollToSection(id:string){if(id==='top')window.scrollTo({top:0,behavior:'smooth'});else document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});}
+function scrollToSection(id:string){
+  const behavior=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
+  if(id==='top'){window.scrollTo({top:0,behavior});return;}
+  const section=document.getElementById(id);
+  const service=section?.querySelector<HTMLDetailsElement>('details.footer-service');
+  if(service){service.open=true;service.querySelector('summary')?.focus({preventScroll:true});}
+  section?.scrollIntoView({behavior,block:'start'});
+}
 async function openStorefrontSection(id='top'){if(router.currentRoute.value.name!=='storefront')await router.push({name:'storefront'});requestAnimationFrame(()=>scrollToSection(id));}
 function selectOnlyCartItem(id:string){commerce.cart.forEach(i=>i.checked=i.id===id||i.productId===id);persist();}
 function toggleCartItemCheck(id:string){const item=commerce.cart.find(i=>i.id===id);if(item)item.checked=!item.checked;persist();}

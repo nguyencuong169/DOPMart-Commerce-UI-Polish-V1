@@ -597,6 +597,15 @@ onUnmounted(() => {
   .campaign-description { font-size: 13px; }
   .campaign-navigation { right: var(--commerce-page-gutter, 24px); bottom: 12px; }
 }
+@media (min-width: 960px) {
+  .campaign-banner {
+    --campaign-inset: max(var(--commerce-page-gutter), calc((100% - var(--commerce-masthead-width)) / 2));
+    padding-inline: var(--campaign-inset);
+    grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+    gap: clamp(12px, 1.4vw, 22px);
+  }
+  .campaign-navigation { right: var(--campaign-inset); }
+}
 @media (max-width: 767px) {
   #hero-section.campaign-hero { padding: 0; }
   .campaign-banner {

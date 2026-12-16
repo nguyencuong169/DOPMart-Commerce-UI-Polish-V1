@@ -787,26 +787,13 @@
   color: var(--commerce-action);
 }
 
-#storefront-view.commerce-home .commerce-about {
-  background: var(--commerce-paper);
-}
-
 #storefront-view.commerce-home > .section-block:not(#hero-section) > .container,
-#storefront-view.commerce-home > .commerce213-about-wrap,
-#storefront-view.commerce-home > .container:not(.commerce-about) {
+#storefront-view.commerce-home > .container {
   box-sizing: border-box;
   width: 100%;
   max-width: var(--container-max-width);
   margin-inline: auto;
   padding-inline: var(--commerce-page-gutter);
-}
-
-#storefront-view.commerce-home .commerce-about {
-  width: 100%;
-  max-width: none;
-  margin-inline: 0;
-  padding: clamp(24px, 3vw, 40px);
-  box-sizing: border-box;
 }
 
 #storefront-view.commerce-home .category-row {
@@ -917,7 +904,7 @@
 
 /* Full-width backgrounds share their edge colors. The inner rail stays aligned
    even when optional sale, combo or personalized shelves are missing. */
-#storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, .commerce-shelf, .commerce28-home-recent, .commerce213-about-wrap, .commerce214-home-state):not(#hero-section) {
+#storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, .commerce-shelf, .commerce28-home-recent, .commerce214-home-state):not(#hero-section) {
   box-sizing: border-box;
   width: 100%;
   max-width: none;
@@ -973,11 +960,14 @@
 
 @media (min-width: 768px) {
   #storefront-view.commerce-home #combo-shelf .commerce-combo-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: clamp(12px, 1.25vw, 20px);
   }
-  #storefront-view.commerce-home #combo-shelf .commerce-combo-grid:has(> :nth-child(5)) {
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+
+@media (min-width: 1200px) {
+  #storefront-view.commerce-home #combo-shelf .commerce-combo-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
@@ -996,82 +986,6 @@
   background: transparent;
   border: 0;
   border-radius: 0;
-}
-
-#storefront-view.commerce-home #about-dop.commerce-about {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 12px 28px;
-  padding: 4px 0 var(--home-space);
-  margin: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-
-#storefront-view.commerce-home #about-dop :is(svg, .home-about-title) {
-  color: var(--pantry-green);
-}
-
-#storefront-view.commerce-home #about-dop .about-eyebrow {
-  font: 700 11px/1.4 var(--font-body);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--commerce-action);
-  margin: 0;
-}
-
-#storefront-view.commerce-home #about-dop .about-message h2 {
-  font-size: clamp(20px, 2vw, 26px);
-  line-height: 1.25;
-  letter-spacing: -0.025em;
-  margin: 8px 0 10px;
-  text-wrap: balance;
-}
-
-#storefront-view.commerce-home #about-dop .about-message > p:not(.about-eyebrow) {
-  font-size: 14.5px;
-  line-height: 1.6;
-  margin-bottom: 0;
-  text-wrap: pretty;
-}
-
-#storefront-view.commerce-home #about-dop .about-benefits {
-  gap: 16px 24px;
-}
-
-#storefront-view.commerce-home #about-dop .about-benefits > div {
-  padding: 14px 0 0;
-  border-radius: 0;
-  background: transparent;
-  border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--commerce-line) 85%, transparent);
-}
-
-@media (min-width: 768px) {
-  #storefront-view.commerce-home #about-dop .about-benefits > div:nth-child(-n+2) {
-    padding-top: 0;
-    border-top: 0;
-  }
-}
-
-#storefront-view.commerce-home #about-dop .about-benefit-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: inline-grid;
-  place-items: center;
-  margin-bottom: 10px;
-  background: var(--commerce-action-soft);
-  color: var(--commerce-action);
-}
-
-#storefront-view.commerce-home #about-dop .about-benefits svg {
-  width: 18px;
-  height: 18px;
-  margin-bottom: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1150,10 +1064,6 @@
     line-height: 1.25;
     color: var(--commerce-ink);
   }
-  #storefront-view.commerce-home #about-dop.commerce-about {
-    flex-direction: column;
-    align-items: flex-start;
-  }
 }
 
 .customer26 .customer26-section-heading h2 {
@@ -1172,5 +1082,5 @@
   justify-self:center;
 }
 @media(min-width:960px){
-  .storefront-layout #hero-section .campaign-art { width:80%; }
+  .storefront-layout #hero-section .campaign-art { width:100%; max-width:660px; margin-inline:0; justify-self:end; }
 }

@@ -835,19 +835,6 @@
   min-height: 60vh;
 }
 
-.customer26-breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.customer26-breadcrumb a:hover {
-  color: var(--primary);
-}
-
 .customer26 .purchase-heading {
   margin: 18px 0 24px;
 }

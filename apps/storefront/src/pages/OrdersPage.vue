@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import DopSelect from "../components/common/DopSelect.vue";
@@ -285,12 +286,7 @@ onUnmounted(() => {
 <template>
   <main id="orders-view" class="account-view active customer26 purchase-page">
     <div class="container">
-      <nav class="customer26-breadcrumb purchase-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink
-        ><ChevronRight :size="14" /><RouterLink to="/account"
-          >Tài khoản</RouterLink
-        ><ChevronRight :size="14" /><span aria-current="page">Đơn hàng</span>
-      </nav>
+      <BreadcrumbTrail :parents="[{ label: 'Tài khoản', to: '/account' }]" current="Đơn hàng" />
       <PurchasePageHeader
         kicker="DOP MART · ĐƠN HÀNG"
         title="Đơn hàng của tôi"

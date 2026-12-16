@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Search, Menu, Heart, UserRound, ShoppingCart, X, Clock3, ArrowRight, Check } from '@lucide/vue';
 import { cartCount, wishlistCount } from '../stores/commerce';
 import { drawerOpen } from '../stores/mobileUi';
-import { products, categories, matchesCategory, loading as catalogLoading, error as catalogError, hasCatalogSnapshot } from '../stores/catalog';
+import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot } from '../stores/catalog';
 import { clearCatalogSearch } from '../utils/catalogNavigation';
 import { rankProducts } from '../utils/smartSearch';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
@@ -21,6 +21,7 @@ const cartActive=computed(()=>route.name==='cart'||route.name==='checkout');
 const accountLabel=computed(()=>isSignedIn.value?'Tài khoản của bạn':'Đăng nhập');
 const query=ref(''), focused=ref(false);
 const mobileSearchOpen=ref(false);
+const mobileSearchToggle=ref<HTMLButtonElement|null>(null);
 const headerEl=ref<HTMLElement|null>(null);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
 const primaryLinks = [
@@ -65,15 +66,9 @@ watch(()=>route.fullPath,()=>{
   focused.value=false;
   mobileSearchOpen.value=false;
 },{immediate:true});
-const searchCategory = ref('all');
-const searchCategories = computed(() => [{ id: 'all', name: 'Tất cả' }, ...categories.filter(category => category.id !== 'all')]);
-watch(() => route.fullPath, () => { searchCategory.value = 'all'; });
-const hits = computed(() => query.value.trim() || searchCategory.value !== 'all'
-  ? rankProducts(products, query.value, categories).filter(hit => matchesCategory(hit.product, searchCategory.value))
-  : []);
-
-const suggestions=computed(()=>hits.value.slice(0,5));
-const showSuggestions=computed(()=>focused.value&&(searchCategories.value.length>1||!!query.value.trim()||discovery.queries.length>0));
+const hits = computed(() => query.value.trim() ? rankProducts(products, query.value, categories) : []);
+const suggestions = computed(() => hits.value.slice(0, 5));
+const showSuggestions = computed(() => focused.value);
 async function search(value=query.value){
   const term=value.trim();
   query.value=term;recordSearch(term);
@@ -82,7 +77,7 @@ async function search(value=query.value){
   mobileSearchOpen.value=false;
   // Dismiss the software keyboard on submit/select, not while navigating suggestions.
   if(searchForm.value?.contains(document.activeElement)) (document.activeElement as HTMLElement)?.blur();
-  await router.push({name:'catalog',query:{...(term ? { q: term } : {}), ...(searchCategory.value !== 'all' ? { category: searchCategory.value } : {})}});
+  await router.push({name:'catalog',query:{...(term ? { q: term } : {})}});
   if(wasCatalog&&route.name==='catalog'){
     await nextTick();
     const heading=document.querySelector<HTMLElement>('#catalog-view .catalog-heading-group');
@@ -100,7 +95,17 @@ async function clearQuery(){
 function select(id:string){recordSearch(query.value);focused.value=false;mobileSearchOpen.value=false;if(searchForm.value?.contains(document.activeElement))(document.activeElement as HTMLElement)?.blur();actions.openDetail(id);}
 function clearHistory(){clearSearchHistory();searchInput.value?.focus();}
 async function navigateSuggestions(event:KeyboardEvent){
-  if(event.key==='Escape'){if(showSuggestions.value){focused.value=false;searchInput.value?.focus();focused.value=false;event.preventDefault();}else if(mobileSearchOpen.value){closeMobileSearch();event.preventDefault();}else if(focused.value){focused.value=false;event.preventDefault();}return;}
+  if (event.key === 'Escape' && (focused.value || mobileSearchOpen.value)) {
+    event.preventDefault();
+    if (mobileSearchOpen.value) {
+      closeMobileSearch();
+      mobileSearchToggle.value?.focus();
+    } else {
+      searchInput.value?.focus();
+      focused.value = false;
+    }
+    return;
+  }
   if(!['ArrowDown','ArrowUp'].includes(event.key)||(!query.value.trim()&&!discovery.queries.length))return;
   event.preventDefault();focused.value=true;await nextTick();
   const buttons=Array.from(searchForm.value?.querySelectorAll<HTMLButtonElement>('.commerce-suggestions button')??[]);
@@ -115,7 +120,7 @@ async function navigateSuggestions(event:KeyboardEvent){
     <div class="header-left">
       <button type="button" class="mobile-menu-btn" aria-label="Mở menu" aria-controls="mobile-drawer" :aria-expanded="drawerOpen" aria-haspopup="dialog" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
       <RouterLink class="brand-logo" to="/" aria-label="DOP Mart — Trang chủ"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span><span class="brand-sparks" aria-hidden="true">✦</span></RouterLink>
-      <button type="button" class="mobile-search-toggle" :class="{active: mobileSearchOpen || Boolean(query.trim())}" :aria-label="mobileSearchOpen ? 'Đóng tìm kiếm' : 'Mở tìm kiếm sản phẩm'" :aria-expanded="mobileSearchOpen" aria-controls="desktop-search" @click="toggleMobileSearch">
+      <button type="button" ref="mobileSearchToggle" class="mobile-search-toggle" :class="{active: mobileSearchOpen || Boolean(query.trim())}" :aria-label="mobileSearchOpen ? 'Đóng tìm kiếm' : 'Mở tìm kiếm sản phẩm'" :aria-expanded="mobileSearchOpen" aria-controls="desktop-search" @click="toggleMobileSearch">
         <X v-if="mobileSearchOpen" :size="20" aria-hidden="true"/>
         <Search v-else :size="20" aria-hidden="true"/>
       </button>
@@ -128,16 +133,16 @@ async function navigateSuggestions(event:KeyboardEvent){
     </nav>
     <form ref="searchForm" class="header-search commerce-search" :class="{'mobile-search-open': mobileSearchOpen}" role="search" @keydown="navigateSuggestions" @submit.prevent="search()" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
       <Search class="commerce-search-icon" :size="19" aria-hidden="true"/>
-      <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" enterkeyhint="search" aria-label="Tìm sản phẩm" placeholder="Bạn muốn mua gì hôm nay?" autocomplete="off" @focus="focused=true" @input="focused=true" :aria-controls="showSuggestions?'commerce28-search-suggestions':undefined" maxlength="120"/>
+      <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" enterkeyhint="search" aria-label="Tìm sản phẩm" placeholder="Tìm sản phẩm..." autocomplete="off" @focus="focused=true" @click="focused=true" @input="focused=true" :aria-controls="showSuggestions?'commerce28-search-suggestions':undefined" maxlength="120"/>
       <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="clearQuery"><X :size="17"/></button>
       <button type="submit" class="commerce-search-submit">Tìm</button>
       <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results">
-        <div v-if="searchCategories.length > 1" class="commerce-search-categories" role="group" aria-label="Danh mục tìm kiếm">
-          <button v-for="category in searchCategories" :key="category.id" type="button"
-            :aria-pressed="searchCategory === category.id" @click="searchCategory = category.id">{{ category.name }}</button>
-        </div>
-        <template v-if="!query.trim() && searchCategory === 'all'">
-          <div class="commerce28-search-head"><strong>Tìm kiếm gần đây</strong><button type="button" @click="clearHistory">Xóa</button></div>
+        <template v-if="!query.trim()">
+          <div class="commerce28-search-head">
+            <strong>{{ discovery.queries.length ? 'Tìm kiếm gần đây' : 'Tìm nhanh sản phẩm' }}</strong>
+            <button v-if="discovery.queries.length" type="button" aria-label="Xóa lịch sử tìm kiếm" @click="clearHistory">Xóa</button>
+          </div>
+          <p v-if="!discovery.queries.length" class="commerce28-search-note">Nhập tên món hoặc thương hiệu bạn muốn tìm.</p>
           <button v-for="term in discovery.queries" :key="term" type="button" class="commerce28-history-row" @click="search(term)"><Clock3 :size="17" aria-hidden="true"/><span>{{term}}</span><ArrowRight :size="15" aria-hidden="true"/></button>
         </template>
         <template v-else>
@@ -145,7 +150,7 @@ async function navigateSuggestions(event:KeyboardEvent){
           <button v-for="hit in suggestions" :key="hit.product.id" class="commerce28-search-product" type="button" @click="select(hit.product.id)"><ProductArtworkImage :product="hit.product" alt=""/><span><strong>{{hit.product.name}}</strong><small v-if="(hit.product.inventory?.availableQuantity??hit.product.inventory?.quantity??0)===0" class="commerce230-search-stock">Hết hàng</small><small v-else-if="hit.approximate">Kết quả gần đúng</small></span><b>{{formatMoney(hit.product.price)}}</b></button>
           <p v-if="!hits.length&&!catalogLoading&&!catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
           <p v-if="catalogError&&!hasCatalogSnapshot" class="commerce28-search-note">Mở trang sản phẩm để thử tải lại danh mục.</p>
-          <button type="submit" class="commerce28-search-all">Xem tất cả kết quả <ArrowRight :size="16" aria-hidden="true"/></button>
+          <button v-if="hits.length" type="submit" class="commerce28-search-all">Xem tất cả kết quả <ArrowRight :size="16" aria-hidden="true"/></button>
         </template>
       </div>
     </form>
@@ -159,26 +164,6 @@ async function navigateSuggestions(event:KeyboardEvent){
 </template>
 
 <style scoped>
-.commerce-search-categories {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 8px;
-}
-.commerce-search-categories button {
-  flex: none;
-  min-height: 44px;
-  padding-inline: 12px;
-  border: 1px solid var(--commerce-line);
-  border-radius: var(--commerce-control-radius);
-  color: var(--commerce-ink);
-  background: var(--commerce-paper);
-}
-.commerce-search-categories button[aria-pressed="true"] {
-  color: var(--commerce-paper);
-  background: var(--commerce-ink);
-}
-
 .site-header.commerce-header .header-actions{gap:8px;align-items:center}
 .site-header .header-actions .icon-btn{flex-shrink:0}
 .site-header .header-actions #hdr-account-btn.commerce-account-trigger{width:auto;min-width:0;height:40px;padding:0 13px;display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;position:relative;border-radius:var(--commerce-control-radius);transition:background-color .16s var(--ease-out),color .16s var(--ease-out),border-color .16s var(--ease-out)}

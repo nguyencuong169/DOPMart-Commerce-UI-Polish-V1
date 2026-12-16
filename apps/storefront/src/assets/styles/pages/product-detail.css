@@ -471,9 +471,6 @@ button.pdp25-bundle-item:hover {
   background: var(--commerce-canvas);
 }
 
-#pdp-view .purchase-breadcrumb {
-  margin-bottom: 14px;
-}
 
 #pdp-view .pdp25-hero {
   grid-template-columns: minmax(0,1.02fr) minmax(0,1fr);
@@ -1661,3 +1658,7 @@ button.pdp25-bundle-item:hover {
 }
 #pdp-view .pdp-combo-navigation a:hover { color:var(--commerce-action); border-color:var(--commerce-action); }
 #pdp-view .pdp-combo-navigation a:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
+
+@media (min-width: 960px) {
+  #pdp-view .pdp-related-carousel { --carousel-cols: 5; }
+}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import { computed, ref, watch, onBeforeUnmount } from "vue";
 import { RouterLink, useRoute } from "vue-router";
@@ -24,7 +25,7 @@ import * as customer from "../services/customer";
 import { actions } from "../runtime/storefront";
 import { commerce, wishlistPending } from "../stores/commerce";
 import { useTransientConfirmation } from "../composables/useTransientConfirmation";
-import { browseOrigin, catalogReturn } from "../stores/shoppingJourney";
+import { browseOrigin } from "../stores/shoppingJourney";
 import {
   products,
   categories,
@@ -87,6 +88,10 @@ const {
 } = useTransientConfirmation();
 const wishing = computed(() => wishlistPending.value === p.value?.id);
 const cat = computed(() => categories.find((c) => c.id === p.value?.category));
+const detailParents = computed(() => [
+  { label: 'Sản phẩm', to: '/products' },
+  ...(cat.value ? [{ label: cat.value.name, to: { name: 'catalog', query: { category: cat.value.id } } }] : []),
+]);
 const favorite = computed(
   () => !!p.value && commerce.wishlist.includes(p.value.id),
 );
@@ -360,17 +365,8 @@ void refreshComboContents();
     :class="{ 'has-purchase-rail': p }"
   >
     <div class="container">
-      <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink
-        ><ChevronRight :size="14" aria-hidden="true" />
-        <RouterLink :to="catalogReturn">Sản phẩm</RouterLink>
-        <template v-if="cat"
-          ><ChevronRight :size="14" aria-hidden="true" /><RouterLink
-            :to="{ name: 'catalog', query: { category: cat.id } }"
-            >{{ cat.name }}</RouterLink
-          ></template
-        >
-      </nav>
+      <BreadcrumbTrail :parents="detailParents"
+        :current="p?.name || (loading ? 'Chi tiết sản phẩm' : 'Không tìm thấy sản phẩm')" />
       <RouterLink
         v-if="browseOrigin && browseOrigin.path !== '/products'"
         :to="browseOrigin.path"
@@ -875,6 +871,7 @@ void refreshComboContents();
           />
           <HorizontalCarousel
             label="Sản phẩm gợi ý tương tự"
+            class="pdp-related-carousel"
             track-class="pdp211-related-carousel"
             item-variant="product"
           >

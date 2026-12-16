@@ -437,25 +437,6 @@
   }
 }
 
-.catalog-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  margin-bottom: 20px;
-}
-
-.catalog-breadcrumb a:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
-
-.catalog-breadcrumb [aria-current] {
-  font-weight: 650;
-  color: var(--text-main);
-}
-
 #catalog-view .catalog-heading-group {
   flex: 1 1 220px;
   min-width: 0;
@@ -509,9 +490,6 @@
 }
 
 @media (max-width: 959px) {
-  #catalog-view .catalog-breadcrumb {
-    margin-bottom: 12px;
-  }
   #catalog-view .catalog-mobile-pills {
     margin: 0 0 12px;
     padding: 2px 2px 6px;
@@ -1246,33 +1224,6 @@
   background-image: none;
 }
 
-:is(#catalog-view, .purchase-page) .purchase-breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--commerce-muted);
-  margin: 14px 0 12px;
-}
-
-:is(#catalog-view, .purchase-page) .purchase-breadcrumb a {
-  color: var(--commerce-muted);
-  text-decoration: none;
-  font-weight: 500;
-}
-
-:is(#catalog-view, .purchase-page) .purchase-breadcrumb a:hover {
-  color: var(--commerce-action);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-:is(#catalog-view, .purchase-page) .purchase-breadcrumb [aria-current="page"] {
-  color: var(--commerce-ink);
-  font-weight: 650;
-}
-
 #catalog-view .catalog-sidebar,
 #catalog-view .catalog-toolbar-surface,
 #catalog-view .catalog29-basket,
@@ -1328,35 +1279,6 @@
   padding-bottom: 44px;
 }
 
-:is(#catalog-view, #deals-view, .purchase-page, #login-view.commerce-login) .purchase-breadcrumb,
-:is(#catalog-view, #deals-view, .purchase-page, #login-view.commerce-login) .customer26-breadcrumb.purchase-breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--commerce-muted);
-  margin: 0 0 14px;
-}
-
-:is(#catalog-view, #deals-view, .purchase-page, #login-view.commerce-login) .purchase-breadcrumb a {
-  color: var(--commerce-muted);
-  text-decoration: none;
-  font-weight: 500;
-}
-
-:is(#catalog-view, #deals-view, .purchase-page, #login-view.commerce-login) .purchase-breadcrumb a:hover {
-  color: var(--commerce-action);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-:is(#catalog-view, #deals-view, .purchase-page, #login-view.commerce-login) .purchase-breadcrumb [aria-current="page"] {
-  color: var(--commerce-ink);
-  font-weight: 650;
-}
-
 @media (max-width: 959px) {
   #catalog-view .catalog-mobile-pills {
     scrollbar-width: none;
@@ -1368,11 +1290,6 @@
 }
 
 @media (max-width: 767px) {
-  :is(#catalog-view, #deals-view, .purchase-page, #login-view.commerce-login) .purchase-breadcrumb,
-  :is(#catalog-view, #deals-view, .purchase-page, #login-view.commerce-login) .customer26-breadcrumb.purchase-breadcrumb,
-  #catalog-view > .container > .catalog-breadcrumb.purchase-breadcrumb {
-    display: none;
-  }
   :is( #catalog-view, #deals-view, .purchase-page, #login-view.commerce-login ) {
     padding-top: 12px;
     padding-bottom: 24px;

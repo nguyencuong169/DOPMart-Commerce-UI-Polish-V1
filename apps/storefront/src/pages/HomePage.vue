@@ -24,13 +24,14 @@ import GroupOrderBanner from "../components/home/GroupOrderBanner.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { RouterLink } from "vue-router";
-import { Truck, Clock3, UsersRound, RotateCcw, Package, ArrowRight } from "@lucide/vue";
+import { UsersRound, RotateCcw, Package, ArrowRight } from "@lucide/vue";
 import * as customer from "../services/customer";
 import { activeGroup, groupMenuVisible } from "../stores/groupShopping";
 import { orderState, loadOrders } from "../stores/orders";
 import { isActiveOrder } from "../utils/customerOrders";
 import { formatMoney } from "../utils/formatMoney";
 const HOME_SHELF_LIMIT = 6;
+const HOME_COMBO_LIMIT = 5;
 const homeRoot = ref<HTMLElement | null>(null);
 useScrollReveal(homeRoot);
 const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
@@ -92,7 +93,10 @@ const shelves = computed(() => {
     ...(personalized.value && recommended.value.length
       ? [{ id: "personal", mode: "all", title: "Dành cho bạn", items: recommended.value }]
       : []),
-  ].map((shelf) => ({ ...shelf, items: shelf.items.slice(0, HOME_SHELF_LIMIT) }));
+  ].map((shelf) => {
+    const limit = shelf.id === "combo" ? HOME_COMBO_LIMIT : HOME_SHELF_LIMIT;
+    return { ...shelf, limit, items: shelf.items.slice(0, limit) };
+  });
 });
 function loadHome() {
   void Promise.all([loadProducts(), loadCategories(), loadCombos()]);
@@ -201,7 +205,7 @@ onMounted(loadHome);
             <ProductGrid
               :items="shelf.items"
               :loading="loading"
-              :skeleton-count="HOME_SHELF_LIMIT"
+              :skeleton-count="shelf.limit"
               :eager-count="shelves.find((item) => item.items.length)?.id === shelf.id ? 4 : 0"
               :shelf-context="shelf.id === 'new' ? 'new' : shelf.id === 'combo' ? 'combo' : shelf.id === 'sale' ? 'deals' : 'default'"
               :empty-action-label="'Khám phá sản phẩm'"
@@ -233,20 +237,6 @@ onMounted(loadHome);
         clearable
         @clear="clearViewed"
       />
-    </div>
-    <div class="container commerce213-about-wrap">
-      <section
-        id="about-dop"
-        class="commerce-about commerce-about--compact"
-        aria-labelledby="about-heading"
-        data-reveal
-      >
-        <h2 id="about-heading" class="home-about-title">DOP Mart</h2>
-        <div class="home-about-facts">
-          <span><Truck :size="18" aria-hidden="true" /> Giao nội bộ miễn phí</span>
-          <span><Clock3 :size="18" aria-hidden="true" /> 8:30 – 17:30 · Ngày làm việc</span>
-        </div>
-      </section>
     </div>
   </main>
 </template>
@@ -371,9 +361,6 @@ onMounted(loadHome);
   margin-inline: auto;
   padding-inline: var(--commerce-page-gutter);
 }
-.home-about-title { font-size: 16px; margin: 0; }
-.home-about-facts { display: flex; flex-wrap: wrap; gap: 8px 20px; }
-.home-about-facts span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 @media (max-width: 767px) {
   .office-quick-strip { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .office-quick-pill { padding: 7px 10px; gap: 8px; }

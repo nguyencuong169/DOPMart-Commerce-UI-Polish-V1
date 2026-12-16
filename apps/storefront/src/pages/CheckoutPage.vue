@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import DopSelect from "../components/common/DopSelect.vue";
@@ -17,7 +18,6 @@ import {
   AlertCircle,
   CheckCircle2,
   CircleAlert,
-  ChevronRight,
 } from "@lucide/vue";
 import * as customer from "../services/customer";
 import {
@@ -369,14 +369,7 @@ async function submit() {
     :class="{ 'has-purchase-rail': selected.length }"
   >
     <div class="container">
-      <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink
-        ><ChevronRight :size="14" aria-hidden="true" /><RouterLink to="/cart"
-          >Giỏ hàng</RouterLink
-        ><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page"
-          >Thanh toán</span
-        >
-      </nav>
+      <BreadcrumbTrail :parents="[{ label: 'Giỏ hàng', to: '/cart' }]" current="Thanh toán" />
       <PurchasePageHeader
         step="checkout"
         kicker="DOP MART · ĐẶT HÀNG"

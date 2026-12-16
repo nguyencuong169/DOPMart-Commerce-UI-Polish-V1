@@ -509,21 +509,6 @@ h6 {
   margin-top: 6px;
 }
 
-.purchase-breadcrumb {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 20px;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.purchase-breadcrumb a:hover {
-  color: var(--primary);
-  text-decoration: underline;
-}
-
 .purchase-quantity {
   display: inline-grid;
   grid-template-columns: 44px 30px 44px;
@@ -626,10 +611,6 @@ h6 {
   }
   .purchase-page .container {
     padding-inline: var(--commerce-page-gutter);
-  }
-  .purchase-breadcrumb {
-    margin-bottom: 12px;
-    font-size: 12px;
   }
   .purchase-rail-amount {
     display: grid;
@@ -1094,10 +1075,6 @@ h6 {
   padding-inline: var(--commerce-page-gutter);
 }
 
-.commerce-login.purchase-page .purchase-breadcrumb {
-  max-width: none;
-  margin-inline: 0;
-}
 
 @media (max-width: 767px) {
   #cart-view.purchase-page,

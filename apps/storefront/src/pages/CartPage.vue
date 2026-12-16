@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import { computed, ref, onMounted } from "vue";
@@ -14,7 +15,6 @@ import {
   AlertCircle,
   Plus,
   Check,
-  ChevronRight,
 } from "@lucide/vue";
 import { actions } from "../runtime/storefront";
 import {
@@ -222,12 +222,7 @@ async function removeSelected() {
     :class="{ 'has-purchase-rail': enriched.length }"
   >
     <div class="container">
-      <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink
-        ><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page"
-          >Giỏ hàng</span
-        >
-      </nav>
+      <BreadcrumbTrail current="Giỏ hàng" />
       <PurchasePageHeader
         step="cart"
         kicker="DOP MART · MUA SẮM"

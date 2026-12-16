@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import * as customer from "../services/customer";
 import {
   claimGuestCart,
@@ -15,7 +16,6 @@ import {
   ShoppingBasket,
   HeartHandshake,
   ArrowRight,
-  ChevronRight,
 } from "@lucide/vue";
 const route = useRoute();
 const isReg = ref(route.query.mode === "register"),
@@ -105,9 +105,7 @@ function changeMode() {
 <template>
   <main class="login-view active commerce-login purchase-page" id="login-view">
     <div class="container">
-      <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page">{{ isReg ? "Đăng ký" : "Đăng nhập" }}</span>
-      </nav>
+      <BreadcrumbTrail :current="isReg ? 'Đăng ký' : 'Đăng nhập'" />
       <div class="login-shell-card purchase-panel">
         <div class="login-grid">
           <div class="login-intro">

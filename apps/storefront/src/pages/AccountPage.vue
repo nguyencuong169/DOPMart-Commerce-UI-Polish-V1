@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import DopSelect from "../components/common/DopSelect.vue";
@@ -431,16 +432,8 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
 <template>
   <main id="account-view" class="account-view active customer26 purchase-page">
     <div class="container">
-      <nav class="customer26-breadcrumb purchase-breadcrumb" aria-label="Đường dẫn">
-        <RouterLink to="/">Trang chủ</RouterLink
-        ><ChevronRight :size="14" /><RouterLink
-          v-if="tab !== 'overview'"
-          to="/account"
-          >Tài khoản</RouterLink
-        ><ChevronRight v-if="tab !== 'overview'" :size="14" /><span aria-current="page">{{
-          tab === "overview" ? "Tài khoản" : titles[tab]
-        }}</span>
-      </nav>
+      <BreadcrumbTrail :parents="tab === 'overview' ? [] : [{ label: 'Tài khoản', to: '/account' }]"
+        :current="tab === 'overview' ? 'Tài khoản' : titles[tab]" />
       <PurchasePageHeader
         kicker="DOP MART · YOUR SPACE"
         :title="titles[tab]"

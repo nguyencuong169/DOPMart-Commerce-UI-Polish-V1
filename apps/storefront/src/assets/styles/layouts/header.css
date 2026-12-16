@@ -1012,6 +1012,20 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 }
 
 
+/* Align the desktop masthead with the campaign content without constraining its backdrop. */
+.storefront-layout { --commerce-masthead-width: 1200px; }
+@media (min-width: 960px) {
+  .site-header.commerce-header .header-inner {
+    width: min(calc(100% - 2 * var(--commerce-page-gutter)), var(--commerce-masthead-width));
+    padding-inline: 0;
+    gap: clamp(10px, 1.25vw, 18px);
+  }
+  .site-header.commerce-header .header-search {
+    flex: 1 1 310px;
+    max-width: 320px;
+  }
+}
+
 /* Header Navigation & Mode States (Desktop Primary Nav + Header Actions) */
 .commerce-header .commerce-primary-nav {
   display: none;
@@ -1022,7 +1036,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    gap: clamp(4px, 0.5vw, 8px);
+    gap: clamp(2px, 0.4vw, 6px);
   }
 }
 
@@ -1033,7 +1047,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   justify-content: center;
   height: 40px;
   min-height: 40px;
-  padding: 0 clamp(10px, 0.9vw, 14px);
+  padding: 0 clamp(8px, 0.8vw, 12px);
   border-radius: var(--commerce-control-radius);
   border: 1px solid transparent;
   background: transparent;

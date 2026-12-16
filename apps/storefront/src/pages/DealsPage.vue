@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import { actions } from "../runtime/storefront";
 import {
   dealsState,
@@ -18,8 +19,7 @@ import { contentArtwork } from "../utils/productArtwork";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
 import { computed, ref, onMounted } from "vue";
-import { RouterLink, useRouter } from "vue-router";
-import { ChevronRight } from "@lucide/vue";
+import { useRouter } from "vue-router";
 
 import { initialLoading, hasCatalogSnapshot } from "../stores/catalog";
 import { discountPercent } from "../utils/discountPercent";
@@ -101,9 +101,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
       aria-labelledby="deals-hero-heading"
     >
       <div class="container">
-        <nav class="purchase-breadcrumb" aria-label="Đường dẫn">
-          <RouterLink to="/">Trang chủ</RouterLink><ChevronRight :size="14" aria-hidden="true" /><span aria-current="page">Ưu đãi</span>
-        </nav>
+        <BreadcrumbTrail current="Ưu đãi" />
         <div class="deals-hero-card">
           <div class="deals-hero-grid">
             <div class="deals-hero-copy">
