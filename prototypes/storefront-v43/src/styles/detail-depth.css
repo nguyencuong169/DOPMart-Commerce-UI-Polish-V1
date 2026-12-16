@@ -1,0 +1,42 @@
+/* Original color ramp, sharper native text and a slim external relief. */
+.detail-depth{
+ --depth-size:clamp(9rem,19.5vw,19rem);
+ --depth-lift:clamp(20px,13cqh,84px);
+ --depth-tone:color-mix(in srgb,var(--on-brand) 88%,var(--dp-bg-inner));
+ --depth-fill:linear-gradient(180deg,color-mix(in srgb,var(--depth-tone) 41%,transparent),color-mix(in srgb,var(--depth-tone) 22%,transparent));
+ position:absolute;z-index:-2;left:50%;top:43%;translate:-50% calc(-50% - var(--depth-lift));
+ inline-size:100%;pointer-events:none;user-select:none;
+ text-align:center;text-transform:uppercase;line-height:.87;letter-spacing:.02em;
+ font-weight:800;
+}
+.detail-depth-ink>span{
+ display:block;white-space:nowrap;
+ font-size:min(var(--depth-size),calc(108cqw / var(--depth-line-width)),49cqh);
+}
+.depth-face{
+ position:relative;display:inline-block;font:inherit;color:transparent;background:var(--depth-fill);
+ -webkit-background-clip:text;background-clip:text;
+}
+.depth-face::before{
+ content:attr(data-depth-line);position:absolute;inset:0;
+ color:var(--detail-accent);opacity:.38;
+ filter:url(#dop-depth-relief);
+}
+[data-detail-tone=milk] .detail-depth{
+ --depth-fill:linear-gradient(180deg,color-mix(in srgb,var(--detail-ink) 21%,transparent),color-mix(in srgb,var(--detail-ink) 10%,transparent));
+}
+@media(max-width:800px),(max-aspect-ratio:11/10){
+ .detail-depth{--depth-size:clamp(5rem,28vw,8rem);--depth-lift:clamp(12px,9cqh,45px)}
+ .detail-depth-ink>span{font-size:min(var(--depth-size),calc(104cqw / var(--depth-line-width)),49cqh)}
+}
+/* On short phones, reserve the dedicated clear strip for Back. */
+@media(max-height:640px) and (max-aspect-ratio:11/10){
+ .detail-depth{--depth-clearance:52px;top:var(--depth-clearance);translate:-50% 0}
+ .detail-depth-ink>span{
+  font-size:min(var(--depth-size),calc(98cqw / var(--depth-line-width)),calc((100cqh - var(--depth-clearance) - 4px) / 1.74))
+ }
+}
+@media(orientation:landscape) and (max-height:540px){
+ .detail-depth{--depth-lift:12px}
+ .detail-depth-ink>span{font-size:min(var(--depth-size),calc(108cqw / var(--depth-line-width)),30cqh)}
+}

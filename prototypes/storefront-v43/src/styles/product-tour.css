@@ -217,7 +217,7 @@
 /* The bottom of each sprite is reflected about the same fixed floor. */
 .shop-grid.mirror{--art-gap:clamp(16px,calc(var(--pack-height) * .125),50px)}
 .shop-grid.mirror .shop-card-link strong{margin-top:var(--art-gap)}
-.mirror .shop-card .shop-art .shade,.detail:not(.combo-detail) .feature .shade{
+.mirror .shop-card .shop-art .shade{
  width:134%;height:8%;bottom:-4%;right:-17%;opacity:.55;transform:none;translate:none;scale:1;
  background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--shelf-shadow) 90%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 58%,transparent) 42%,transparent 100%);filter:blur(2px)
 }
@@ -225,14 +225,12 @@
 .mirror .shop-card .shop-art .ensemble .shade{width:102%;right:-1%;height:12%;opacity:.62}
 .mirror .ensemble .pack{filter:drop-shadow(-1px 3px 3px #06173766)}
 .mirror .pair .pack{position:relative}
-.mirror .shop-art .pack,.detail:not(.combo-detail) .feature>.pack{transform-origin:50% 100%}
+.mirror .shop-art .pack{transform-origin:50% 100%}
 .shop-card{--lift:2.3%;--fade:15%;--period:5.2s;--beat:-.18s}
 .shop-grid .shop-card{--fade:13%;--lift:1.85%}
-.detail:not(.combo-detail) .feature{--lift:1.25%;--fade:12%;--period:5.8s;--beat:0s}
 @supports (mask-image:linear-gradient(black,transparent)) or (-webkit-mask-image:linear-gradient(black,transparent)){
  .mirror .shop-art .main-pack .pack::after,
- .mirror .ensemble .pack:nth-of-type(even)::after,
- .detail:not(.combo-detail) .feature>.pack::after{
+ .mirror .ensemble .pack:nth-of-type(even)::after{
   content:"";position:absolute;inset:0;pointer-events:none;background:inherit;
   transform:translateY(100%) scaleY(-1);opacity:.43;filter:blur(.55px);
   -webkit-mask-image:linear-gradient(to top,#000 0%,#0008 calc(var(--fade)*.38),transparent var(--fade));
@@ -265,27 +263,23 @@
  .breathe .shop-card:nth-child(6n+4){--beat:-1.34s;--period:5.9s}
  .breathe .shop-card:nth-child(6n+5){--beat:-3.1s;--period:5.45s}
  .breathe .shop-card:nth-child(6n+6){--beat:-.92s;--period:5.72s}
- .breathe .shop-card,.detail .feature,.showcase{--play:paused}
+ .breathe .shop-card,.showcase{--play:paused}
  body:not(:has(#drawer[open])) #viewport:not(.playing) :is(
   .tour-stage.breathe.in-view .tour-window:not(.is-moving) .tour-panel:not([inert]) .shop-card:not([inert],:focus-within),
-  .shop-grid.breathe .shop-card.in-view:not(:focus-within),.detail:not(.retiring) .feature,.showcase
+  .shop-grid.breathe .shop-card.in-view:not(:focus-within),.showcase
  ){--play:running}
  #viewport.tour-pinned .showcase{--play:paused!important}
  .breathe .shop-art .main-pack .pack,.breathe .ensemble .pack,
  .breathe .shop-art .shade,
  .mirror.breathe .main-pack .pack::after,
- .mirror.breathe .ensemble .pack:nth-of-type(even)::after,
- .detail:not(.combo-detail) .feature>.pack,
- .detail:not(.combo-detail) .feature>.pack::after,
- .detail:not(.combo-detail) .feature>.shade{
+ .mirror.breathe .ensemble .pack:nth-of-type(even)::after{
   animation:pack-lift var(--period) ease-in-out var(--beat) infinite;
   animation-play-state:var(--play)
  }
- .breathe .shop-art .shade,.detail:not(.combo-detail) .feature>.shade{animation-name:floor-light}
+ .breathe .shop-art .shade{animation-name:floor-light}
  .breathe .ensemble .shade{animation-name:combo-floor-light}
  .mirror.breathe .main-pack .pack::after,
- .mirror.breathe .ensemble .pack:nth-of-type(even)::after,
- .detail:not(.combo-detail) .feature>.pack::after{animation-name:reflected-lift}
+ .mirror.breathe .ensemble .pack:nth-of-type(even)::after{animation-name:reflected-lift}
  .showcase .pack,.combo-feature .combo-stage-art{animation:hero-air 6s ease-in-out infinite;animation-play-state:var(--play)}
 }
 @media(hover:hover){

@@ -7,7 +7,7 @@ from v43_detail_fixtures import root, assets, shots, products
 shots.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ["CHROME"], args=["--no-sandbox","--disable-dev-shm-usage"])
-    for width,height in [(1440,900),(390,844),(320,640),(1024,768)]:
+    for width,height in [(1440,900),(390,844),(320,640),(1024,768),(1280,800),(1536,864)]:
         page=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
         errors=[]
         page.on("pageerror",lambda error:errors.append(str(error)))
@@ -17,9 +17,11 @@ with sync_playwright() as p:
         def open_card(name):
             page.goto(root+"/#san-pham")
             page.locator(".shelf-grid .shop-card-link").filter(has_text=name).first.click()
-            expect(page.locator(".detail-polished h1")).to_contain_text(name)
+            expect(page.locator("#stage>.screen:last-child .detail-polished h1")).to_contain_text(name)
+            page.wait_for_function("!document.querySelector('#stage>.screen:last-child>.surface').dataset.bgWave")
             page.locator(".detail-stage img").first.evaluate("img=>img.decode()")
-        panel=page.locator(".detail-polished")
+            expect(page.locator("#stage>.screen:last-child")).to_have_attribute("data-detail-palette","artwork")
+        panel=page.locator("#stage>.screen:last-child .detail-polished")
         intro=panel.locator(".product-intro")
         opt=panel.locator(".sale-unit-options")
         cta=panel.locator(".purchase-btn")
@@ -43,17 +45,27 @@ with sync_playwright() as p:
         expect(panel.locator(".detail-amount")).to_have_text("Lon 250ml")
         assert badge_text.inner_text().splitlines()==["Lon","250ml"]
         assert cta.evaluate("x=>getComputedStyle(x).backgroundColor")=="rgb(255, 255, 255)"
-        expect(panel.locator(".detail-watermark")).to_have_text("RED BULL")
+        expect(panel.locator(".detail-depth-ink > span")).to_have_text(['RED', 'BULL'])
         assert panel.locator(".feature>.pack").evaluate("(x)=>getComputedStyle(x,'::after').content")=="none"
         assert cta.bounding_box()["height"]==48
-        if width>=1024:
-            labels=panel.locator(".direction-name").all_text_contents()
-            assert len(labels)==2 and all(any(v in label for label in labels) for v in ("110ml","180ml")),labels
-            left=panel.locator(".direction.previous").bounding_box()
-            assert left["x"]+left["width"]+4<intro.bounding_box()["x"]
-            label=panel.locator(".direction.previous .direction-name")
-            assert label.bounding_box()["width"]<=84
-            assert intro.bounding_box()["x"]-label.bounding_box()["x"]-label.bounding_box()["width"]>=(16 if width>=1280 else 8)
+        rail=panel.get_by_role("navigation",name="Chuyển sản phẩm")
+        expect(rail).to_be_visible()
+        prev=rail.locator(".previous")
+        next_button=rail.locator(".next")
+        expect(prev.locator(".direction-name")).to_have_text("TH true MILK ít đường 180ml")
+        expect(next_button.locator(".direction-name")).to_have_text("TH true MILK ít đường 110ml")
+        stage_box=panel.locator(".detail-stage").bounding_box()
+        rail_box=rail.bounding_box()
+        intro_box=intro.bounding_box()
+        assert rail_box["y"]>=stage_box["y"]+stage_box["height"]-1,(rail_box,stage_box)
+        assert abs((rail_box["x"]+rail_box["width"]/2)-(stage_box["x"]+stage_box["width"]/2))<1
+        assert all(b.bounding_box()["height"]>=44 for b in (prev,next_button))
+        if desktop:
+            assert rail_box["x"]>=intro_box["x"]+intro_box["width"]+8,(rail_box,intro_box)
+            assert prev.locator(".step-arrow").bounding_box()["width"]>=44
+        else:
+            assert rail_box["y"]+rail_box["height"]<=intro_box["y"]+1,(rail_box,intro_box)
+            assert prev.locator(".step-arrow").bounding_box()["width"]>=34
         page.screenshot(path=str(shots/f"{width}-red-bull.png"))
         expect(opt.get_by_role("button",name="Lốc 6 lon 250ml",exact=False)).to_be_disabled()
         opt.get_by_role("button",name="Lốc 3 lon 250ml",exact=False).click()
@@ -62,9 +74,10 @@ with sync_playwright() as p:
         cta.focus()
         page.keyboard.press("ArrowRight")
         expect(intro.locator("h1")).to_contain_text("TH true MILK")
-        expect(panel.locator(".detail-watermark")).to_have_text("TRUE MILK")
+        page.wait_for_function("!document.querySelector('#stage>.screen:last-child>.surface').dataset.bgWave")
+        expect(panel.locator(".detail-depth-ink > span")).to_have_text(['TRUE', 'MILK'])
         panel.locator(".detail-stage img").first.evaluate("img=>img.decode()")
-        assert page.locator("#topbar").evaluate("x=>getComputedStyle(x).color")=="rgb(17, 52, 84)"
+        expect(page.locator("#topbar")).to_have_css("color","rgb(17, 52, 84)")
         check_fit()
         check_single_unit()
         assert badge_text.inner_text().splitlines()==["Hộp","110ml"]
@@ -81,7 +94,7 @@ with sync_playwright() as p:
         assert cta.evaluate("x=>getComputedStyle(x).backgroundColor")=="rgb(255, 255, 255)"
         expect(opt.get_by_role("button")).to_have_attribute("aria-pressed","true")
         expect(opt.get_by_role("button")).to_contain_text("Gói 100g")
-        expect(panel.locator(".detail-watermark")).to_have_text("ZOO JELLY")
+        expect(panel.locator(".detail-depth-ink > span")).to_have_text(['ZOO', 'JELLY'])
         variant=opt.bounding_box()
         if width<800:
             assert cta.bounding_box()["y"]-variant["y"]-variant["height"]<30
@@ -91,6 +104,14 @@ with sync_playwright() as p:
         assert panel.evaluate("x=>x.closest('.screen').dataset.detailTone")=="amber"
         check_fit()
         page.screenshot(path=str(shots/f"{width}-zoo.png"))
+        if width==1440:
+            old_next=panel.locator(".detail-switcher .next")
+            page.keyboard.press("Tab")
+            old_next.focus()
+            expect(old_next).to_be_focused()
+            old_next.press("Enter")
+            expect(panel.locator("h1")).not_to_have_text("Kẹo dẻo Zoo Jelly")
+            expect(panel.locator(".detail-switcher .next")).to_be_focused()
         assert not errors,errors
         print(f"PASS {width}×{height}: Red Bull, TH true MILK, Zoo Jelly")
         page.close()

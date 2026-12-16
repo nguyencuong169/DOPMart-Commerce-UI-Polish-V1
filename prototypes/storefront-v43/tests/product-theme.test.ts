@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { categoryBackdrop, themeFromPixels } from '../src/domain/productTheme.ts'
+
+type Sample=[number,number,number,number,number]
+const pixels=(...samples:Sample[])=>new Uint8ClampedArray(
+ samples.flatMap(([count,...rgba])=>Array.from({length:count},()=>rgba).flat()),
+)
+function hue(...samples:Sample[]){
+ const theme=themeFromPixels(pixels(...samples))
+ assert.ok(theme&&!theme.isLightBg)
+ return Number(theme.palette.inner.match(/^hsl\((\d+)/)?.[1])
+}
+test('transparent pixels do not vote and the red cluster wraps around 360°',()=>{
+ const result=hue([300,0,255,0,199],[20,216,18,30,255],[30,211,22,12,255],[9,30,180,210,255])
+ assert.ok(result<=10||result>=350)
+})
+test('dominant package area wins over saturated logo and side accents',()=>{
+ const golden=hue([71,222,157,56,255],[16,242,8,9,255],[13,0,176,36,255])
+ const yellow=hue([72,246,225,23,255],[10,219,22,17,255],[18,44,124,49,255])
+ assert.ok(golden>=31&&golden<=41)
+ assert.ok(yellow>=51&&yellow<=60)
+})
+test('white wrappers use a light theme; pure dark neutrals use the category fallback',()=>{
+ const blue=[25,25,220,255] as const
+ const white=[240,240,240,255] as const
+ assert.deepEqual(themeFromPixels(pixels([56,...white],[44,...blue],[900,0,0,0,0])),
+  {isLightBg:true,inner:'hsl(240, 48%, 93%)',outer:'hsl(240, 48%, 89%)'})
+ assert.equal(themeFromPixels(pixels([55,...white],[45,...blue]))?.isLightBg,false)
+ assert.equal(themeFromPixels(pixels([100,25,25,25,255])),null)
+ assert.equal(themeFromPixels(pixels([100,0,0,0,0])),null)
+ assert.notEqual(categoryBackdrop('Đồ uống').inner,categoryBackdrop('Kẹo').inner)
+})
+test('an icy pastel package uses the existing light chrome without any SKU input',()=>{
+ assert.deepEqual(themeFromPixels(pixels([25,242,244,246,255],[67,125,198,226,255],[8,25,31,47,255])),
+  {isLightBg:true,inner:'',outer:''})
+})
