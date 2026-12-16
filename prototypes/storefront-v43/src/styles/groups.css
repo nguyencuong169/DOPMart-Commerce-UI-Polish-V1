@@ -357,7 +357,7 @@
 body:has(#v43-group-checkout-page) .toast-wrap { inset-block:calc(74px + env(safe-area-inset-top)) auto; }
 
 #v43-group-checkout-page #v43-group-invite { gap:var(--space-2); }
-#v43-group-checkout-page #v43-group-invite input {
+#v43-group-checkout-page :is(#v43-group-invite,.group-tracking-link) input {
  width:100%; min-width:0; border:1px solid var(--divider); border-radius:10px;
  color:var(--on-brand); background:var(--control-fill); font:inherit;
 }
@@ -365,3 +365,15 @@ body:has(#v43-group-checkout-page) .toast-wrap { inset-block:calc(74px + env(saf
 @media(max-width:480px) {
  #v43-group-checkout-page .group-receiving textarea { min-height:76px; }
 }
+
+/* Group shopping uses the existing chrome and palettes; personal mode stays unchanged. */
+#topbar .group-cart-trigger { flex-direction:column; gap:1px; inline-size:max-content; min-inline-size:54px; padding-inline:3px; border-radius:10px; }
+#topbar .group-cart-caption { font-size:.67rem; line-height:1.2; font-weight:700; white-space:nowrap; }
+#drawer .group-search-context { border-inline-start:2px solid currentColor; padding-inline-start:var(--space-2); overflow-wrap:anywhere; }
+#drawer .group-join-section { padding-block-start:var(--space-3); border-block-start:1px solid var(--divider); }
+#v43-group-checkout-page .group-waiting { overflow-wrap:anywhere; }
+#v43-group-checkout-page .group-tracking-link { min-width:0; }
+#v43-group-checkout-page .group-tracking-link[open] > .stack { padding-block:var(--space-2); }
+#v43-group-checkout-page .group-tracking-link .btn { min-height:44px; }
+#v43-group-checkout-page .group-own-receipt { min-width:0; }
+#v43-group-checkout-page .progress { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); list-style:none; padding:var(--space-1) 0 0; margin:0; }

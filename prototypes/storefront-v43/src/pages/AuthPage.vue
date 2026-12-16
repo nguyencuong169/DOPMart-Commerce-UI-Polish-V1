@@ -6,7 +6,7 @@ import ValidatedForm from '../templates/ValidatedForm.vue'
 import BaseButton from '../components/common/BaseButton.vue'
 import StatusMessage from '../components/common/StatusMessage.vue'
 
-const props = defineProps<{ mode: 'login' | 'register'; authenticate?: (mode: string, values:FormValues)=>Promise<void> }>()
+const props = defineProps<{ mode: 'login' | 'register'; authenticate?: (mode: string, values:FormValues)=>Promise<void>; groupNotice?: string }>()
 const demoUser = shallowRef<{ name: string; email: string }>()
 const registration = computed(() => props.mode === 'register')
 const title = computed(() => demoUser.value ? 'Tài khoản mẫu' : registration.value ? 'Đăng ký' : 'Đăng nhập')
@@ -28,6 +28,7 @@ async function complete(values: FormValues) {
 <template>
   <ContentPageTemplate class="auth-page" :title="title" narrow>
     <p v-if="!authenticate" class="auth-note">{{ demoUser ? 'Bản thử DOP Mart' : 'Bản thử · Không dùng mật khẩu thật' }}</p>
+    <p v-if="groupNotice" class="auth-note">{{ groupNotice }}</p>
     <section class="auth-card" :aria-label="title">
       <template v-if="demoUser">
         <StatusMessage tone="success">{{ registration ? 'Đã tạo phiên đăng ký mẫu.' : 'Đã đăng nhập mẫu.' }}</StatusMessage>

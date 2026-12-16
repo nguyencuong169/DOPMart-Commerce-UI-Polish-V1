@@ -116,7 +116,7 @@ with sync_playwright() as p:
         host_link = host.url
         group = api("/commerce/group-orders/invite/" + code, host_token)
         path = "/commerce/group-orders/" + group["id"]
-        expect(hu.get_by_role("button", name="Chốt phần của tôi")).to_be_disabled()
+        expect(hu.get_by_role("button", name=re.compile("Chốt phần của tôi|Chốt không lấy món"))).to_be_disabled()
         # A URL copied from one app is accepted by the other app's invite field.
         if v43_host:
             member.goto(OFFICIAL + "/group-start")
@@ -155,7 +155,7 @@ with sync_playwright() as p:
         mu.get_by_role("button", name="Quay lại chọn món").click()
         expect(mu.get_by_role("heading", name="Chọn món")).to_be_visible()
         for ui in (mu, hu):
-            ui.get_by_role("button", name="Chốt phần của tôi").click()
+            ui.get_by_role("button", name=re.compile("Chốt phần của tôi|Chốt không lấy món")).click()
             ui.get_by_role("button", name="Xác nhận chốt", exact=True).click()
         if v43_host:
             hu.get_by_role("button", name="Đến nhận hàng", exact=True).click()
