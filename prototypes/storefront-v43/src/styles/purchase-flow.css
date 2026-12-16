@@ -166,7 +166,7 @@
  #drawer:is([data-page=cart],[data-page=checkout],[data-page=payment]) .dialog-head h2 { font-size:1.75rem; }
 }
 
-#drawer .purchase-steps {
+:is(#drawer,#v43-group-checkout-page) .purchase-steps {
  display:grid;
  grid-template-columns:repeat(3,minmax(0,1fr));
  gap:var(--space-2);
@@ -176,7 +176,7 @@
  list-style:none;
 }
 #drawer[data-page=cart]:has(.cart-lines) .purchase-steps { grid-column:1/-1; }
-#drawer .purchase-steps li {
+:is(#drawer,#v43-group-checkout-page) .purchase-steps li {
  display:flex;
  min-width:0;
  gap:var(--space-2);
@@ -188,12 +188,12 @@
  font-size:var(--label);
  line-height:1.18;
 }
-#drawer .purchase-steps li[aria-current=step] {
+:is(#drawer,#v43-group-checkout-page) .purchase-steps li[aria-current=step] {
  border-color:var(--on-brand);
  color:var(--on-brand);
  font-weight:700;
 }
-#drawer .step-number {
+:is(#drawer,#v43-group-checkout-page) .step-number {
  display:grid;
  place-items:center;
  flex:none;
@@ -203,9 +203,9 @@
  border:1px solid var(--divider);
  font-variant-numeric:tabular-nums;
 }
-#drawer .step-number .ico { width:14px; }
-#drawer .purchase-steps .step-done .step-number { background:var(--control-fill); }
-#drawer .purchase-steps [aria-current=step] .step-number {
+:is(#drawer,#v43-group-checkout-page) .step-number .ico { width:14px; }
+:is(#drawer,#v43-group-checkout-page) .purchase-steps .step-done .step-number { background:var(--control-fill); }
+:is(#drawer,#v43-group-checkout-page) .purchase-steps [aria-current=step] .step-number {
  color:var(--base);background:var(--on-brand);border-color:var(--on-brand);
 }
 #drawer[data-page=payment] .payment-choice {
@@ -218,8 +218,8 @@
 #drawer[data-page=payment] .payment-delivery p { color:var(--secondary);font-size:var(--label); }
 #drawer[data-page=payment] .payment-delivery { padding-block:var(--space-2); }
 @media (max-width:400px) {
- #drawer .purchase-steps li { gap:var(--space-1);font-size:.8rem; }
- #drawer .step-number { width:20px;height:20px; }
+ :is(#drawer,#v43-group-checkout-page) .purchase-steps li { gap:var(--space-1);font-size:.8rem; }
+ :is(#drawer,#v43-group-checkout-page) .step-number { width:20px;height:20px; }
 }
 
 /* Short landscape still scrolls the content, not the main action. */

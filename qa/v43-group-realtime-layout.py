@@ -30,7 +30,7 @@ def api(path, token=None, method="GET", body=None):
 def customer(name):
     user = {"name": name, "email": uuid.uuid4().hex + "@example.test", "password": "test-" + uuid.uuid4().hex}
     api("/customer/register", method="POST", body=user)
-    return api("/customer/login", method="POST", body=user)["token"]
+    return api("/customer/login", method="POST", body=user)["token"], user
 
 
 def layout(page, drawer, button, label):
@@ -44,12 +44,13 @@ def layout(page, drawer, button, label):
       if(!b) return {missing:label};
       range.selectNodeContents(target);
       const text=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
-      const r=panel.querySelector('[data-drawer-title]').getBoundingClientRect();
-      const close=panel.querySelector('.dialog-head .icon-btn').getBoundingClientRect();
+      const modal=panel.id==='drawer';
+      const r=panel.querySelector('[data-drawer-title],#group-page-title').getBoundingClientRect();
+      const icon=panel.querySelector('.dialog-head .icon-btn').getBoundingClientRect();
       return {
         contentHeight:c.height, footerHeight:f.height, ctaHeight:b.height,
         separate:c.bottom<=f.top+1, within:f.bottom<=innerHeight+1&&b.bottom<=f.bottom+1&&b.top>=f.top-1,
-        titleClear:r.right<=close.left+1,
+        titleClear:modal?r.right<=icon.left+1:r.left>=icon.right-1,
         noX:panel.scrollWidth<=panel.clientWidth+1&&inside.scrollWidth<=inside.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth+1,
         gutters:b.left>=d.left+8&&b.right<=d.right-8,
         legible:text.length>0&&text.every(t=>t.left>=b.left+4&&t.right<=b.right-4&&t.top>=b.top+2&&t.bottom<=b.bottom-2),
@@ -73,8 +74,8 @@ def check_widths(page, drawer, label, slug):
             page.screenshot(path=str(SHOTS / f"V43-dat-nhom-{slug}-{w}.png"), animations="disabled")
 
 
-owner_token = customer("Trưởng nhóm QA")
-member_token = customer("Thành viên QA")
+owner_token, owner_user = customer("Trưởng nhóm QA")
+member_token, _ = customer("Thành viên QA")
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ["CHROME"], args=["--no-sandbox", "--disable-dev-shm-usage"])
@@ -92,13 +93,13 @@ with sync_playwright() as p:
         page.on("pageerror", lambda error: errors.append(str(error)))
         streams[page] = []
         page.on("response", lambda res: streams[page].append(res.status) if res.url.endswith("/events") else None)
-        return page, page.locator("#drawer[open]")
+        return page, page.locator("#drawer[open], #v43-group-checkout-page")
 
     host, hd = session(owner_token, 1440, 900)
     member, md = session(member_token, 390, 844)
     device, dd = session(member_token, 375, 812)
     host.goto(BASE + "/#dat-hang-nhom")
-    hd.get_by_label("Tên nhóm").fill("Nhóm mua đồ ăn nhẹ kiểm thử chiều nay")
+    hd.get_by_label("Tên nhóm").fill("Nhóm ăn nhẹ chiều nay")
     hd.get_by_role("button", name="Tạo nhóm").click()
     expect(host).to_have_url(re.compile("#tham-gia/[A-Za-z0-9_-]+$"))
     room = host.url
@@ -135,7 +136,26 @@ with sync_playwright() as p:
         drawer.get_by_role("button", name="Chốt phần của tôi").click()
         drawer.get_by_role("button", name="Xác nhận chốt", exact=True).click()
     expect(md.get_by_role("heading", name="Giỏ hàng đã khóa")).to_be_visible(timeout=2000)
+    # Keeping a distinct personal basket must not affect any group route.
+    api("/commerce/cart/sku-03188", owner_token, "PUT", {"quantity": 1})
+    personal = api("/commerce/cart", owner_token)
+    assert len(personal) == 1 and personal[0]["productId"] == "sku-03188"
+    length_in_room = host.evaluate("history.length")
+    room_code = room.rsplit("/", 1)[-1]
+    receiving = BASE + "/#dat-nhom/" + room_code + "/nhan-hang"
+    paying = BASE + "/#dat-nhom/" + room_code + "/thanh-toan"
+    expect(host.locator("#drawer[open]")).to_be_visible()
+    hd.get_by_role("button", name="Đến nhận hàng", exact=True).click()
+    expect(host).to_have_url(receiving)
+    expect(host.get_by_role("main", name="Nhận hàng")).to_be_visible()
+    assert host.evaluate("history.length") == length_in_room + 1
+    expect(host.locator("#drawer[open]")).to_have_count(0)
     expect(hd.get_by_role("heading", name="Nhận hàng", exact=True)).to_be_visible()
+    # A member opening even the owner's checkout URL only sees the locked room.
+    device.goto(paying)
+    expect(device).to_have_url(room)
+    expect(dd.get_by_role("heading", name="Giỏ hàng đã khóa")).to_be_visible()
+    expect(dd.get_by_role("button", name="Xác nhận đặt hàng (COD)")).to_have_count(0)
     host.set_viewport_size({"width": 320, "height": 568})
     hd.get_by_role("button", name="Kiểm tra tổng tiền").click()
     recipient = hd.get_by_label("Người nhận", exact=True)
@@ -162,7 +182,37 @@ with sync_playwright() as p:
     check_widths(host, hd, "Xác nhận đặt hàng (COD)", "xac-nhan-cod")
     hd.get_by_role("button", name="Sửa thông tin nhận hàng").click()
     expect(hd.get_by_label("Địa chỉ giao hàng")).to_have_value(location)
+    hd.get_by_role("button", name="Kiểm tra tổng tiền").click()
+    expect(host).to_have_url(paying)
+    host.reload()
+    expect(host).to_have_url(receiving)
+    expect(hd.get_by_text("Kiểm tra lại thông tin nhận hàng và tổng tiền trước khi thanh toán.")).to_be_visible()
+    expect(hd.get_by_role("button", name="Xác nhận đặt hàng (COD)")).to_have_count(0)
+    expect(hd.get_by_label("Người nhận", exact=True)).to_have_value("")
+    host.go_back()
+    expect(host).to_have_url(room)
+    expect(host.locator("#drawer[open]")).to_be_visible()
+    hd.get_by_role("button", name="Đến nhận hàng", exact=True).click()
+    expect(host).to_have_url(receiving)
+    hd.get_by_role("button", name="Về giỏ nhóm", exact=True).click()
+    expect(host).to_have_url(room)
+    expect(host.locator("#drawer[open]")).to_be_visible()
+    assert host.evaluate("history.length") == length_in_room + 1
+    # Open a fresh, signed-out browser directly at the room's payment URL.
+    # Login (even after reload) returns to group receiving and never sends checkout.
+    signed_out = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce")
+    signed_out.on("pageerror", lambda error: errors.append(str(error)))
+    signed_out.goto(paying)
+    expect(signed_out.get_by_role("heading", name="Đăng nhập", exact=True)).to_be_visible()
+    signed_out.reload()
+    signed_out.locator("#login-email").fill(owner_user["email"])
+    signed_out.locator("#login-password").fill(owner_user["password"])
+    signed_out.get_by_role("button", name="Đăng nhập", exact=True).click()
+    expect(signed_out).to_have_url(receiving)
+    expect(signed_out.get_by_role("main", name="Nhận hàng")).to_be_visible()
+    expect(signed_out.get_by_role("button", name="Xác nhận đặt hàng (COD)")).to_have_count(0)
     assert api("/commerce/orders", owner_token) == []
+    assert api("/commerce/cart", owner_token) == personal
     assert not errors, errors
-    print(f"PASS native V43 SSE room + catalog across three browser sessions in {latency} ms; picker focus retained; ready/delivery/COD at six sizes; no order submitted.")
+    print(f"PASS native V43 SSE room + catalog across three browser sessions in {latency} ms; picker focus retained; ready/delivery/COD at six sizes; direct member URL denied, reload and Back preserve room scope and personal cart; no order submitted.")
     browser.close()

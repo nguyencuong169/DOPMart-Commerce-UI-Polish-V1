@@ -60,5 +60,5 @@ export function createPanelHistory(){
   }
   return false
  }
- return {enter,close,pop,restorePurchase,get closing(){return pending},get current(){return active?.layer},get parent(){return active?.parent}}
+ return {enter,close,pop,restorePurchase,detach:()=>{active=null},get closing(){return pending},get current(){return active?.layer},get parent(){return active?.parent}}
 }

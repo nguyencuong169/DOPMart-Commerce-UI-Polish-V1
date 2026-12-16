@@ -28,6 +28,8 @@ import { createSpatialMotion, enterSpatialPage, leaveSpatialPage } from './spati
 import { animate, rise, settledFrame as clearFrame, enterProduct, sweepProduct } from './productEntry'
 import CartLines from '../components/CartLines.vue'
 import DrawerPanel from '../components/DrawerPanel.vue'
+import GroupCheckoutPage from '../components/GroupCheckoutPage.vue'
+import { groupCheckoutPath, readGroupCheckoutPath } from './groupCheckoutRoute'
 import OfficeLinks from '../components/OfficeLinks.vue'
 import ProductCard from '../components/ProductCard.vue'
 import SearchDrawer from '../components/SearchDrawer.vue'
@@ -56,7 +58,7 @@ const html = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 const svg = (id,c='') => `<svg class="ico ${c}" aria-hidden="true"><use href="#${id}"/></svg>`
 const btn = (act,label,style='main',attrs='') => `<button class="btn ${style}" data-act="${act}" ${attrs}>${label}</button>`
 const icon = (act,label,name,id='',cls='') => `<button type="button" class="icon-btn ${cls}" aria-label="${html(label)}" title="${html(label)}" data-act="${act}" data-id="${id}">${svg(name)}</button>`
-const viewport=$('#viewport'),stage=$('#stage'),drawer=$('#drawer-host'),toast=$('#toast')
+const viewport=$('#viewport'),stage=$('#stage'),drawer=$('#drawer-host'),groupCheckoutHost=$('#group-checkout-host'),toast=$('#toast')
 const compactHeader=matchMedia('(max-width:800px),(max-width:1000px) and (max-aspect-ratio:11/10),(orientation:landscape) and (max-height:525px)')
 const verticalShelf=matchMedia('(max-width:800px) and (min-height:526px), (max-aspect-ratio:11/10) and (min-height:526px)')
 const mobile=matchMedia('(max-width:740px),(max-aspect-ratio:11/10)')
@@ -613,6 +615,7 @@ function linkTo(view,i,replace,filters){
  try{history[replace?'replaceState':'pushState'](info,'',routeHash(view,i,filters))}catch{}
 }
 async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilters){
+ if(!groupCheckoutHost.hidden){clearGroupCheckoutPage();native.invalidate()}
  if(mode==='push'&&(spatial.state.isTransitioning||viewport.classList.contains('spatial-page-busy')))return
  if(mode!=='push'){
   spatial.cleanup()
@@ -883,6 +886,11 @@ function openHash(initial=false,url=location){
   (catalogState!=='demo'&&/\/(?:products|catalog)\/?$/.test(url.pathname)?'products'+url.search:'')
  const [hash,params]=raw.split('?')
  if(live){
+  const groupCheckout=readGroupCheckoutPath(hash)
+  if(groupCheckout){
+   const task=()=>native.openGroup(groupCheckout.code,{checkoutStep:groupCheckout.step})
+   return initial?go('home',0,'initial').then(task):task()
+  }
   const direct={'gio-hang':cart,'nhan-hang':checkout,'thanh-toan':checkout,'don-hang':orders,
    'nhom':native.beginGroup,'dat-hang-nhom':native.beginGroup,'voucher':native.vouchers,
    'tai-khoan':native.account,'so-dia-chi':()=>native.account('addresses'),'vi-voucher':()=>native.account('wallet'),
@@ -945,10 +953,11 @@ function step(d){
 
 // A single Reka dialog is kept alive while moving between drawers.
 const layers=createPanelHistory()
+let leavingGroupCheckout=false,groupPageScroll=null
 let panelVersion=0,drawerOpen=false,drawerOpener=null,stepMotion=null
 const copyState=reactive({status:'',fallback:''})
-function closeDrawer(fromHistory=false){
- if(live)native.invalidate()
+function closeDrawer(fromHistory=false,keepNative=false){
+ if(live&&!keepNative)native.invalidate()
  if(!drawerOpen||submission)return
  captureDraft()
  drawerOpen=false
@@ -961,6 +970,55 @@ function closeDrawer(fromHistory=false){
   if(!drawerOpen&&document.activeElement===document.body&&opener instanceof HTMLElement&&opener.isConnected)opener.focus({preventScroll:true})
  })
 }
+// The room remains a drawer history entry; checkout is a sibling page, never a modal.
+function clearGroupCheckoutPage(){
+ leavingGroupCheckout=false
+ if(groupCheckoutHost.hidden)return
+ render(null,groupCheckoutHost)
+ groupCheckoutHost.hidden=true
+ viewport.hidden=false
+ if(groupPageScroll){window.scrollTo(groupPageScroll.x,groupPageScroll.y);groupPageScroll=null}
+}
+function showGroupCheckoutPage({code,step,groupName,title,body,foot,back,busy}){
+ const before=readGroupCheckoutPath(location.hash)
+ const roomHash='#tham-gia/'+code
+ const priorPanel=history.state?.dopPanel
+ const roomBack=before?.code===code?history.state?.dopGroupCheckout?.roomBack===true:
+  location.hash===roomHash&&priorPanel?.url===location.href
+ if(drawerOpen)closeDrawer(true,true)
+ layers.detach()
+ // One history entry per checkout. The in-page Back action changes payment to receiving
+ // without creating a duplicate room entry. Browser Back returns to the quick cart.
+ const target='#'+groupCheckoutPath(code,step)
+ if(!before||location.hash!==target||history.state?.dopGroupCheckout?.roomBack!==roomBack){
+  history[before?'replaceState':'pushState']({dopGroupCheckout:{code,roomBack}},'',target)
+ }
+ if(groupCheckoutHost.hidden)groupPageScroll={x:window.scrollX,y:window.scrollY}
+ viewport.hidden=true
+ groupCheckoutHost.hidden=false
+ const Page=()=>h(GroupCheckoutPage,{title,groupName,backLabel:step==='payment'?'Quay lại nhận hàng':'Về giỏ nhóm',busy:busy?.value,onBack:back},{
+  default:()=>body,
+  ...(foot?{footer:()=>foot}:{}),
+ })
+ render(h(Page),groupCheckoutHost)
+ const contents=$('.group-page-body',groupCheckoutHost)
+ if(contents)contents.scrollTop=0
+ $('#group-page-title',groupCheckoutHost)?.focus({preventScroll:true})
+}
+function leaveGroupCheckoutPage(code){
+ const current=readGroupCheckoutPath(location.hash)
+ if(leavingGroupCheckout)return
+ if(current?.code===code&&history.state?.dopGroupCheckout?.roomBack){
+  leavingGroupCheckout=true
+  history.back()
+  return
+ }
+ clearGroupCheckoutPage()
+ // A direct deep link has no prior room; replace it before opening the room once.
+ history.replaceState({},'',location.pathname+location.search)
+ return native.openGroup(code)
+}
+
 function panel(title,content=null,foot=null,back='',left=false,notice=false,
  {search=false,focus='[data-drawer-title]',layer='dialog',orderId='',hash,nativePanel=false,preserve=false}={}){
  if(live&&!nativePanel)native.invalidate()
@@ -2321,13 +2379,14 @@ function changeMember(name,index,adding){
 }
 window.addEventListener('popstate',()=>{
  if(submission){history.forward();return}
+ if(!groupCheckoutHost.hidden){clearGroupCheckoutPage();native.invalidate()}
  if(layers.pop({close:()=>closeDrawer(true),cart,checkout,payment:reviewPayment,orders,ads:()=>showAds(),stores:showStores,
   order:()=>live?native.orders(location.hash.split('/')[1]):orderPage(state.orders.find(o=>location.hash==='#don-hang/'+o.id)),dialog:()=>live&&location.hash.startsWith('#tham-gia/')?openHash():layers.close()}))return
  if(!returnEntry&&searchReturn&&['detail','combo'].includes(route.view)&&!/^#(mon-|combo-)/.test(location.hash))returnEntry=searchReturn&&{origin:searchReturn,search:searchReturn,scroll:searchReturn.scroll}
  openHash()
 })
 window.addEventListener('keydown',e=>{
- if(drawerOpen||e.ctrlKey||e.altKey||e.metaKey||!(e.target instanceof Element))return
+ if(!groupCheckoutHost.hidden||drawerOpen||e.ctrlKey||e.altKey||e.metaKey||!(e.target instanceof Element))return
  if(playing){stopReel();if(e.key==='Escape')return}
  if(e.key==='Escape'&&route.view==='group'&&creatingProject&&state.group){showGroup();return}
  if(e.key==='Escape')route.view==='detail'||route.view==='combo'?backFromDetail():go('home')
@@ -2361,7 +2420,7 @@ stage.addEventListener('touchend',e=>{
 stage.addEventListener('touchcancel',()=>dragStart=null)
 let wheelUntil=0
 window.addEventListener('wheel',e=>{
- if(drawerOpen||playing||route.view==='shop'||route.view==='group'||route.view==='shelf'||mobile.matches||Math.abs(e.deltaY)<25||e.ctrlKey||document.documentElement.scrollHeight>innerHeight+2)return
+ if(!groupCheckoutHost.hidden||drawerOpen||playing||route.view==='shop'||route.view==='group'||route.view==='shelf'||mobile.matches||Math.abs(e.deltaY)<25||e.ctrlKey||document.documentElement.scrollHeight>innerHeight+2)return
  if(Date.now()<wheelUntil){wheelUntil=Date.now()+350;return}
  wheelUntil=Date.now()+950
  if(route.view==='detail'||route.view==='combo')step(e.deltaY>0?1:-1)
@@ -2498,7 +2557,8 @@ window.setInterval(enforceDeadline,3000)
 window.addEventListener('focus',enforceDeadline)
 enforceDeadline()
 const native=commerce?createNativeCommerce({api:commerce,panel,go,notify,close:closeDrawer,copy:copyText,
- refreshCount:refreshLiveCount,isOpen:()=>drawerOpen,drawer,makeId}):null
+ refreshCount:refreshLiveCount,isOpen:()=>drawerOpen||!groupCheckoutHost.hidden,drawer,makeId,
+ showGroupCheckoutPage,leaveGroupCheckoutPage,groupCheckoutHost}):null
 if(live){
  void native.restoreShopping().then(refreshLiveCount)
  window.addEventListener('pageshow',()=>void native.restoreShopping().then(refreshLiveCount))

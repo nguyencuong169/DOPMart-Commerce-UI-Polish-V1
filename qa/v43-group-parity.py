@@ -42,7 +42,7 @@ def room_url(v43, code):
 
 
 def pane(page, v43):
-    return page.locator("#drawer[open]" if v43 else "main.group-studio")
+    return page.locator("#drawer[open], #v43-group-checkout-page" if v43 else "main.group-studio")
 
 
 def take(page, v43, label):
@@ -155,6 +155,8 @@ with sync_playwright() as p:
         for ui in (mu, hu):
             ui.get_by_role("button", name="Chốt phần của tôi").click()
             ui.get_by_role("button", name="Xác nhận chốt", exact=True).click()
+        if v43_host:
+            hu.get_by_role("button", name="Đến nhận hàng", exact=True).click()
         expect(hu.get_by_role("heading", name="Nhận hàng", exact=True)).to_be_visible()
         expect(mu.get_by_role("heading", name="Giỏ hàng đã khóa", exact=True)).to_be_visible()
         expect(mu.get_by_role("button", name="Kiểm tra tổng tiền")).to_have_count(0)

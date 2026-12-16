@@ -18,3 +18,9 @@ Chạy `DOP_GROUP_PARITY_FIXTURE=1 python qa/v43-group-parity.py` trên API Nest
 - Khi thành viên đang ở danh mục trong chế độ mua nhóm, số món trên giỏ cũng theo sự kiện SSE của cùng phòng. Vào phòng, chuyển chế độ hoặc đăng xuất thì dừng luồng không còn dùng. Khi SSE gián đoạn, tải lại theo chu kỳ; trạng thái và quyền vẫn lấy từ API.
 - Cập nhật từ thành viên khác không thay ô đang chọn, không kéo giỏ lên đầu. Các bước nhận hàng và thanh toán có vùng cuộn riêng, nút xác nhận không nằm đè lên biểu mẫu; mục tiền và nút xếp dọc ở màn hẹp, cạnh nhau trên desktop. Lỗi báo giá hiện ngay trong biểu mẫu.
 - Chạy `DOP_GROUP_PARITY_FIXTURE=1 python qa/v43-group-realtime-layout.py` trên fixture riêng để thử ba phiên V43 (trưởng nhóm và hai phiên của thành viên). Bài thử kéo dài chu kỳ poll để xác minh cập nhật qua SSE, kiểm tra focus và bố cục tại 320/375/390/768/844/1440 px; dừng trước khi xác nhận đơn. Dùng bài native đầy đủ để kiểm thử luồng COD và mất SSE.
+
+## Trang checkout nhóm V43
+
+Giỏ nhóm vẫn mở trong panel. Khi giỏ đã chốt, chỉ trưởng nhóm thấy **Đến nhận hàng**. Nút này mở trang toàn màn hình (main landmark riêng); desktop xem giỏ nhóm bên trái, mobile xem form trước và mở chi tiết giỏ khi cần. Hai bước ở `/#dat-nhom/<mã phòng>/nhan-hang` và `/#dat-nhom/<mã phòng>/thanh-toan`. URL không chứa thông tin cá nhân hoặc báo giá. Luồng cá nhân vẫn dùng URL và giao diện cũ.
+
+Truy cập trực tiếp hoặc tải lại luôn đọc lại phòng qua API. Nếu tải lại bước Thanh toán, phải nhập lại thông tin nhận hàng và lấy báo giá mới; không tự tạo đơn. Nút **Sửa thông tin nhận hàng** trở về bước trước trong cùng phiên và giữ nội dung vừa nhập. Browser Back về giỏ nhóm một lần; thanh toán xong cũng về đúng phòng. Mở URL checkout của trưởng nhóm bằng tài khoản thành viên chỉ mở phòng đã khóa. Bài `qa/v43-group-realtime-layout.py` giữ một giỏ cá nhân có sản phẩm khác trong lúc thử các đường dẫn trên để bắt nhầm luồng. Không thay schema, không yêu cầu reset DB.

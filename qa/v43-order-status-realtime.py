@@ -30,8 +30,15 @@ invite=room["inviteCode"]
 group_uri="/commerce/group-orders/"+group_id
 for member in (member_a,member_b):
     req("/commerce/group-orders/join","POST",{"inviteCode":invite},member)
-product=next(p for p in req("/products?availableOnly=1") if not p["id"].startswith("combo:"))
-req(group_uri+"/items/"+product["id"],"PUT",{"quantity":1,"expectedQuantity":0},member_a)
+# The shelf may list a single when there is not enough stock for the default pack.
+# Pick an explicit sellable unit rather than assuming the legacy default fits.
+product,unit=next(
+    (p,u)
+    for p in req("/products?availableOnly=1") if not p["id"].startswith("combo:")
+    for u in sorted(p.get("units",[]),key=lambda x:x["multiplier"])
+    if 0<u["multiplier"]<=p["inventory"]["availableQuantity"]
+)
+req(group_uri+"/items/"+product["id"],"PUT",{"unitId":unit["id"],"quantity":1,"expectedQuantity":0},member_a)
 for customer_token in (member_a,member_b,owner):
     req(group_uri+"/ready","POST",{},customer_token)
 quote=req(group_uri+"/quote","POST",{},owner)

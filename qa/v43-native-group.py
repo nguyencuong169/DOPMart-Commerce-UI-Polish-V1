@@ -32,7 +32,7 @@ with sync_playwright() as p:
         page.set_default_timeout(9000)
         page.on("pageerror",lambda e:errors.append(str(e)))
         if token: page.add_init_script("localStorage.setItem('dop_customer_access_token',"+json.dumps(token)+")")
-        return page,page.locator("#drawer[open]")
+        return page,page.locator("#drawer[open], #v43-group-checkout-page")
     host,hd=page(leader_token)
     guest,gd=page(None)
     def snap(page,key):
@@ -111,6 +111,7 @@ with sync_playwright() as p:
     def set_promo(value):
         call("/admin/promotions/"+promo,"PUT",{"kind":"fixed","value":value,"minimum":0,"active":True},staff)
     set_promo(1000)
+    hd.get_by_role("button",name="Đến nhận hàng",exact=True).click()
     expect(hd.get_by_role("heading",name="Nhận hàng",exact=True)).to_be_visible()
     expect(hd.locator("[aria-current=step]")).to_have_text(re.compile("Nhận hàng"))
     hd.get_by_label("Người nhận",exact=True).fill("Minh trưởng nhóm")

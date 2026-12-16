@@ -66,4 +66,5 @@ const navigation: {action: string; name: string; label: string; caption?: string
   </div>
   <div class="toast-wrap"><div id="toast" hidden role="status"></div></div>
   <div id="drawer-host"></div>
+  <div id="group-checkout-host" hidden></div>
 </template>
