@@ -9,11 +9,11 @@ jobs:
         env:
           POSTGRES_USER: dopmart
           POSTGRES_PASSWORD: dopmart_local
-          POSTGRES_DB: dopmart
+          POSTGRES_DB: dopmart_qa
         ports: ['5432:5432']
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      DATABASE_URL: postgresql://dopmart:dopmart_local@localhost:5432/dopmart?schema=public
+      DATABASE_URL: postgresql://dopmart:dopmart_local@localhost:5432/dopmart_qa?schema=public
       PG_ADMIN_USER: dopmart
       PG_ADMIN_PASSWORD: dopmart_local
       JWT_SECRET: ci-only-not-for-production-123456789
