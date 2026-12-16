@@ -13,7 +13,7 @@
  <symbol id="logo" viewBox="0 0 246 56">
   <circle cx="26.5" cy="24" r="21.5" fill="#ec1937" stroke="white" stroke-width="3.7"/>
   <circle cx="15.5" cy="41" r="10" fill="none" stroke="white" stroke-width="3.6"/>
-  <g fill="white" transform="translate(63,12) skewX(-12)" fill-rule="evenodd">
+  <g fill="var(--logo-wordmark, white)" transform="translate(63,12) skewX(-12)" fill-rule="evenodd">
    <path d="M0 1H15Q23 1 23 9V18Q23 26 15 26H0ZM7 7V20H13Q16 20 16 17V10Q16 7 13 7Z M25 9Q25 1 33 1H41Q49 1 49 9V18Q49 26 41 26H33Q25 26 25 18ZM32 10V17Q32 20 35 20H39Q42 20 42 17V10Q42 7 39 7H35Q32 7 32 10ZM51 1H67Q74 1 74 8V12Q74 19 67 19H58V26H51ZM58 7V13H65Q67 13 67 11V9Q67 7 65 7Z"/>
    <path d="M81 26V1H90L95 13 100 1H109V26H102V12L97 23H93L88 12V26ZM110 26 118 1H130L138 26H130L129 22H119L118 26ZM121 16H127L124 6ZM139 26V1H154Q162 1 162 8V12Q162 17 158 18L163 26H155L151 19H146V26ZM146 7V13H153Q155 13 155 11V9Q155 7 153 7Z" transform="translate(9,0) scale(.92,1)"/>
    <path d="M159 1H178V7H172V26H165V7H159Z"/>

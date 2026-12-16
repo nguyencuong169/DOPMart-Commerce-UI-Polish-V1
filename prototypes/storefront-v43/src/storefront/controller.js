@@ -16,6 +16,7 @@ import { catalogPriceOptions, DEFAULT_FILTERS } from '../domain/catalogNavigatio
 import ComboBreakdown from '../components/ComboBreakdown.vue'
 import ComboCatalog from '../pages/ComboCatalog.vue'
 import { hashFor, resolvePage, syncPage } from './router'
+import { adjacentProductId, detailPresentation } from '../domain/detailPresentation'
 import ProductDetailTemplate from '../templates/ProductDetailTemplate.vue'
 import AboutPage from '../pages/AboutPage.vue'
 import AuthPage from '../pages/AuthPage.vue'
@@ -23,6 +24,7 @@ import CheckoutForm from '../forms/CheckoutForm.vue'
 import PurchaseSummary from '../components/PurchaseSummary.vue'
 import { checkoutFields, validateForm } from '../forms/validation'
 import { contentRoutes, contentViewForSlug, isContentView } from './routes'
+import { createSpatialMotion, enterSpatialPage, leaveSpatialPage } from './spatialMotion'
 import { animate, rise, settledFrame as clearFrame, enterProduct, sweepProduct } from './productEntry'
 import CartLines from '../components/CartLines.vue'
 import DrawerPanel from '../components/DrawerPanel.vue'
@@ -59,6 +61,9 @@ const compactHeader=matchMedia('(max-width:800px),(max-width:1000px) and (max-as
 const verticalShelf=matchMedia('(max-width:800px) and (min-height:526px), (max-aspect-ratio:11/10) and (min-height:526px)')
 const mobile=matchMedia('(max-width:740px),(max-aspect-ratio:11/10)')
 const reduce=matchMedia('(prefers-reduced-motion:reduce)')
+const spatial=createSpatialMotion(viewport,reduce)
+let pageMotion=null
+if('scrollRestoration' in history)history.scrollRestoration='manual'
 function art(idx){
  const p=catalog[idx]
  if(p?.sourceId)return p.image
@@ -243,7 +248,7 @@ function shelf(category){
 }
 
 let shelfEvents=null
-function mountShelf(screen){
+function mountShelf(screen,skipInitial=false){
  const events=new AbortController()
  const grid=$('.shelf-grid',screen),markers=$('.pages',screen)
  // A horizontal swipe changes the category. Vertical scrolling and zoom stay native.
@@ -311,7 +316,7 @@ function mountShelf(screen){
  verticalShelf.addEventListener('change',()=>mountShelfFilters(screen,route.i),{signal:events.signal})
  // Reconnect on a category change so Vue may reuse cards without skipping their entrance.
  let entrance, wave=0
- function reveal(){
+ function reveal(skipVisible=false){
   const thisWave=++wave
   entrance?.disconnect()
   if(reduce.matches||!('IntersectionObserver' in window))return
@@ -361,7 +366,7 @@ function mountShelf(screen){
    return rect.bottom>headerEdge&&rect.top<innerHeight
   })
   const immediate=new Set(visible)
-  cards.forEach(card=>immediate.has(card)?playCard(card,true):entrance.observe(card))
+  cards.forEach(card=>immediate.has(card)?(!skipVisible&&playCard(card,true)):entrance.observe(card))
  }
  grid.addEventListener('focusin',e=>{
   const card=e.target.closest('.shop-card')
@@ -370,7 +375,7 @@ function mountShelf(screen){
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(size):null
  observer?.observe(grid)
  size()
- reveal()
+ reveal(skipInitial)
  return {size,reveal,topFor(page){return anchors[Math.max(0,Math.min(anchors.length-1,page-1))]??0},destroy(){events.abort();observer?.disconnect();entrance?.disconnect()}}
 }
 function liveShelfItems(category,filters){
@@ -508,10 +513,10 @@ function mountDetail(screen){
  const id=currentId()
  let limit=99-(basket()[id]||0)
  while(limit>1&&stockProblem(id,limit))limit--
- render(h(ProductDetailTemplate,{limit:Math.max(1,limit),item:route.i,size:serve,selectedId:id,fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
+ render(h(ProductDetailTemplate,{limit:Math.max(1,limit),item:route.i,size:serve,selectedId:id,neighbors:route.view==='detail' ? [-1,1].map(d=>adjacentProductId(detailIds,route.i,d)) : [],fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
 }
 function chooseSize(i,write=true){
- if(route.view!=='detail')return
+ if(route.view!=='detail'||write&&spatial.state.isTransitioning)return
  const demoSize=isDemoSize(route.i),units=liveUnitOptions(route.i)
  if(demoSize?!volumes[i]:!units.includes(i)&&i!==1)return
  serve=i
@@ -608,6 +613,16 @@ function linkTo(view,i,replace,filters){
  try{history[replace?'replaceState':'pushState'](info,'',routeHash(view,i,filters))}catch{}
 }
 async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilters){
+ if(mode==='push'&&(spatial.state.isTransitioning||viewport.classList.contains('spatial-page-busy')))return
+ if(mode!=='push'){
+  spatial.cleanup()
+  if(pageMotion){
+   const old=pageMotion
+   pageMotion=null
+   old.progress(1).kill()
+  }
+  viewport.classList.remove('spatial-page-busy')
+ }
  if(live){
   if(view==='group')return native.beginGroup()
   if(view==='shop'&&i===5)return native.vouchers()
@@ -650,6 +665,12 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   shelfEvents.reveal()
   return
  }
+ const shared=!reduce.matches&&!playing&&Boolean(before)&&
+  (from==='shelf'&&view==='detail'||from==='detail'&&view==='shelf')
+ const pagePair=!reduce.matches&&!playing&&Boolean(before)&&
+  (from==='home'&&view==='shelf'||from==='shelf'&&view==='home')
+ if(shared)spatial.capture(before,view==='detail'?i:route.i,view==='detail'?'to-detail':'to-list')
+ if(pagePair)viewport.classList.add('spatial-page-busy')
  const side=from===view&&(view==='detail'||view==='combo')&&!!before
  const first=mode==='initial'||mode==='replay'
  if(!first&&before&&view===route.view&&i===route.i&&(!filters||listHash(filters)===listHash(route.filters))&&!before.inert&&scroll!=='legacy'&&!(searchReturn&&mode==='push'&&side)){
@@ -684,8 +705,11 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  if(before){
   clearCardObservers(before)
   before.inert=true
-  const duration=first?0:leave(from,view)
+  const leaving=pagePair?leaveSpatialPage(before,from):null
+  if(leaving)pageMotion=leaving
+  const duration=first||shared?0:leaving?leaving.duration()*1000:leave(from,view)
   if(duration)await wait(duration)
+  if(leaving){leaving.progress(1).kill();if(pageMotion===leaving)pageMotion=null}
   if(version!==revision)return
  }
  shelfEvents?.destroy()
@@ -704,6 +728,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  screen.classList.toggle("brand-blue",theme===0)
  screen.classList.toggle('light-product',theme===3)
  screen.classList.toggle('midtone',[5,6].includes(theme))
+ if(view==='detail')screen.dataset.detailTone=detailPresentation(catalog[i]).tone
  if(view==='combo'){
   const colors=[...new Set(comboByKey[i].parts.map(id=>themes[catalog[id]?.theme]?.[1]).filter(Boolean))].slice(0,3)
   if(colors.length){
@@ -752,11 +777,11 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  }else{
   if(before&&side)clearOutlets(before)
   stage.replaceChildren(screen)
-  if(view==='home')startHome(screen,first||from!=='home')
+  if(view==='home'&&!pagePair)startHome(screen,first||from!=='home')
   if(view==='group')startGroup(screen)
  }
  syncChrome(view,i)
- if(isProduct)enterProduct(screen)
+ if(isProduct&&!shared)enterProduct(screen)
  if(isContent)rise($('.content-heading',screen),'9px',0,220,0)
  if(isProduct){
   const single=(view==='detail'?detailIds:comboKeys()).length<=1
@@ -765,7 +790,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  syncProducts()
  if(view==='home')activeTour=mountTour($('.home-collections',screen),scroll)
  else if(view==='shelf'){
-  shelfEvents=mountShelf(screen)
+  shelfEvents=mountShelf(screen,pagePair||shared)
   if(filters?.page>1&&!restoreShelfScroll)scroll=shelfEvents.topFor(filters.page)
   if(scroll==='legacy'){
    const card=$('.item [data-act=detail][data-id="0"]',screen)?.closest('.item')
@@ -788,7 +813,18 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  if(!first&&!playing&&!drawerOpen)stage.focus({preventScroll:true})
  const list=$('.combo-scroll',screen)
  if(list){window.scrollTo(0,0);list.scrollTop=scroll}
- else window.scrollTo(0,scroll)
+ else window.scrollTo({top:scroll,behavior:'instant'})
+ if(shared){
+  if(spatial.state.flight)spatial.arrive(screen)
+  else spatial.fade(screen)
+ }
+ if(pagePair){
+  const entering=enterSpatialPage(screen,view)
+  pageMotion=entering
+  entering.eventCallback('onComplete',()=>{
+   if(pageMotion===entering){pageMotion=null;viewport.classList.remove('spatial-page-busy')}
+  })
+ }
  activeTour?.reset()
  if(mode==='initial'&&tourPreset&&activeTour){
   const requested=activeTour
@@ -897,8 +933,8 @@ function step(d){
   return
  }
  if(route.view==='detail'){
-  const a=detailIds
-  if(a.length>1)go('detail',a[(a.indexOf(route.i)+a.length+d)%a.length],'push',0,1,d)
+  const next=adjacentProductId(detailIds,route.i,d)
+  if(next!==undefined)go('detail',next,'push',0,1,d)
  }else if(route.view==='combo'){
   const keys=comboKeys(),index=keys.indexOf(route.i)
   if(keys.length>1)go('combo',keys[(index+keys.length+d)%keys.length],'push',0,1,d)
@@ -2125,7 +2161,10 @@ function syncProducts(){
   if(button){
    const stop=!!issue||isLocked()
    button.disabled=stop
-   button.textContent=isLocked()?'Giỏ nhóm đã khóa':issue?(issue.includes('tạm đóng')?'Gian hàng tạm đóng':issue.includes('chỉ còn')?'Đã đạt giới hạn':'Tạm hết hàng'):'Thêm vào giỏ'
+   const status=isLocked()?'Giỏ nhóm đã khóa':issue?(issue.includes('tạm đóng')?'Gian hàng tạm đóng':issue.includes('chỉ còn')?'Đã đạt giới hạn':'Tạm hết hàng'):''
+   const label=$('.purchase-cta-label',button),stateLabel=$('.purchase-state-label',button)
+   if(label&&stateLabel){label.hidden=stop;stateLabel.hidden=!stop;stateLabel.textContent=status}
+   else button.textContent=status||'Thêm vào giỏ'
    $('.stock-label',panel)?.remove()
    if(issue)button.insertAdjacentHTML('beforebegin',`<span class="stock-label" role="status">${html(issue)}</span>`)
   }

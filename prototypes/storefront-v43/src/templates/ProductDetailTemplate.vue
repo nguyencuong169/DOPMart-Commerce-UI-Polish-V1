@@ -2,16 +2,17 @@
 import QuantityControl from '../components/common/QuantityControl.vue'
 import PriceDisplay from '../components/common/PriceDisplay.vue'
 import { computed, ref, watch } from 'vue'
-import { itemFor, isDemoSize, itemCount, liveUnitOptions, stores, variantId, volumes, type ItemId } from '../domain/catalog'
-import { money, reduction, unitCaption } from '../domain/format'
+import { catalog, itemFor, isDemoSize, itemCount, liveUnitOptions, productCategoryName, variantId, volumes, type ItemId } from '../domain/catalog'
+import { money, reduction } from '../domain/format'
 import DetailBackButton from '../components/common/DetailBackButton.vue'
 import ChoiceGroup from '../components/common/ChoiceGroup.vue'
 import AppIcon from '../components/AppIcon.vue'
 import ComboShowcase from '../components/ComboShowcase.vue'
 import { comboPricing } from '../domain/comboPricing'
+import { adjacentLabel, detailPresentation } from '../domain/detailPresentation'
 import ProductPack from '../components/ProductPack.vue'
 
-const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean }>()
+const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; neighbors?: (number | undefined)[] }>()
 const emit = defineEmits<{ size: [index: number] }>()
 const base = computed(() => itemFor(props.item))
 const pricing = computed(() => base.value.parts ? comboPricing(base.value) : null)
@@ -19,10 +20,10 @@ const combo = computed(() => Boolean(pricing.value))
 const drink = computed(() => !combo.value && isDemoSize(props.item))
 const sku = computed(() => drink.value ? variantId(Number(props.item), props.size) : Number(props.selectedId??props.item))
 const selected = computed(() => combo.value ? base.value : itemFor(sku.value))
-const sellOptions = computed(()=>liveUnitOptions(props.item).map(id=>{
+const sellOptions = computed(()=>(liveUnitOptions(props.item).length ? liveUnitOptions(props.item) : [sku.value]).map(id=>{
  const unit=itemFor(id)
  return {value:id,label:unit.unit+' · '+money(unit.price),text:unit.unit,detail:money(unit.price),
-  note:unit.available===0?'Chưa đủ tồn':undefined}
+  disabled:unit.available===0 && id!==sku.value, note:unit.available===0?'Chưa đủ tồn':undefined}
 }))
 const packSaving = computed(()=>!selected.value.parts&&selected.value.sourceId&&!base.value.parts&&base.value.multiplier===1
  ?Math.max(0,base.value.price*(selected.value.multiplier??1)-selected.value.price):0)
@@ -31,10 +32,13 @@ watch(sku,()=>{quantity.value=1})
 watch(()=>props.limit,()=>{quantity.value=Math.min(quantity.value,props.limit)})
 const noun = computed(() => combo.value ? 'Combo' : 'Sản phẩm')
 const backDestination = computed(() => props.fromSearch ? 'kết quả tìm kiếm' : 'danh sách ' + noun.value.toLocaleLowerCase('vi'))
-const intro = computed(() => 'desc' in base.value ? base.value.desc : '')
+const presentation = computed(() => detailPresentation({name: selected.value.name, desc: selected.value.desc ?? ''}))
+const intro = computed(() => combo.value ? base.value.desc : presentation.value.description)
+const navLabels = computed(() => (props.neighbors??[]).map(id => id===undefined ? '' :
+ adjacentLabel(catalog[id], Object.values(catalog).filter(product=>product.baseId===undefined))))
 const type = computed(() => combo.value ? 'is-bundle' : drink.value ? 'is-drink' : 'is-snack')
 const caption = computed(() => base.value.parts ? itemCount(base.value)+' món / combo'
- : drink.value ? 'Dung tích' : [unitCaption(selected.value.unit,base.value.baseUnit),stores[base.value.shop]?.name].filter(Boolean).join(' · '))
+ : drink.value ? 'Dung tích' : 'Quy cách')
 const off = computed(() => reduction(selected.value))
 const sizes = volumes.map((volume, value) => ({
  value, label: volume+' ml',
@@ -45,23 +49,29 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
 </script>
 
 <template>
-  <div class="focus-product" :class="type">
+  <div class="focus-product" :class="[type, { 'detail-polished': !combo }]">
     <DetailBackButton class="return-list-heading" :label="fromSearch ? 'Tìm món' : noun" :destination="backDestination" />
     <div class="product-intro">
+      <small v-if="!base.parts" class="detail-category">{{ productCategoryName(base.cat) }}</small>
       <h1>{{ base.name }}</h1>
       <p v-if="intro">{{ intro }}</p>
     </div>
     <div class="portrait">
       <ComboShowcase v-if="pricing" :pricing="pricing" />
-      <div v-else class="feature" :style="drink ? { '--scale': scales[size] } : undefined">
-        <i class="shade"></i><ProductPack :key="sku" :sku="sku" studio />
+      <div v-else class="detail-stage">
+        <div class="detail-watermark" aria-hidden="true">{{ presentation.led }}</div>
+        <div class="feature" :style="drink ? { '--scale': scales[size] } : undefined">
+          <i class="detail-led-glow" aria-hidden="true"></i><i class="shade" aria-hidden="true"></i>
+          <ProductPack :key="sku" :sku="sku" studio />
+        </div>
+        <span v-if="selected.unit" class="detail-amount">{{ selected.unit }}</span>
       </div>
-      <button v-for="direction in directions" :key="direction.action" type="button" class="line-btn direction"
-        :class="direction.className" :data-act="direction.action" :title="noun + ' ' + direction.label"
-        :aria-label="noun + ' ' + direction.label">
+      <button v-for="(direction, index) in directions" :key="direction.action" type="button" class="line-btn direction"
+        :class="direction.className" :data-act="direction.action" :title="navLabels[index] || noun + ' ' + direction.label"
+        :aria-label="noun + ' ' + direction.label + (navLabels[index] ? ': ' + navLabels[index] : '')">
         <svg class="step-arrow" aria-hidden="true" viewBox="0 0 46 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M2 11H44M34 2L44 11L34 20" />
-        </svg>
+        </svg><span v-if="navLabels[index]" class="direction-name">{{ navLabels[index] }}</span>
       </button>
     </div>
     <div class="purchase">
@@ -89,7 +99,7 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
       <p v-if="pricing && off" class="allocation-caption">Giá từng món được phân bổ theo giá mua lẻ.</p>
       <ChoiceGroup v-if="drink" class="sizes" label="Chọn dung tích" :value="size"
         :options="sizes" @change="emit('size', $event)" />
-      <ChoiceGroup v-if="sellOptions.length" class="sizes sale-unit-options" label="Chọn đơn vị bán" :value="sku"
+      <ChoiceGroup v-if="!combo && !drink && selected.unit" class="sizes sale-unit-options" label="Chọn đơn vị bán" :value="sku"
         :options="sellOptions" @change="emit('size', $event)" />
       <p v-if="packSaving" class="sale-unit-saving" aria-live="polite">Tiết kiệm {{ money(packSaving * quantity) }} so với mua lẻ</p>
       <div class="purchase-line">
@@ -97,7 +107,9 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
         <div class="detail-qty" role="group" aria-label="Số lượng">
           <QuantityControl :limit="limit" :name="base.name" :quantity="quantity" @step="quantity = Math.min(limit,Math.max(1,quantity+$event))" />
         </div>
-        <button type="button" :data-count="quantity" data-act="buy" class="purchase-btn">Thêm vào giỏ</button>
+        <button type="button" :data-count="quantity" data-act="buy" class="purchase-btn"><template v-if="combo">Thêm vào giỏ</template><template v-else>
+          <span class="purchase-cta-label">Thêm vào giỏ · {{ money(selected.price * quantity) }}</span><span class="purchase-state-label" hidden></span>
+        </template></button>
         <button type="button" class="active-member" data-act="group"></button>
       </div>
     </div>
