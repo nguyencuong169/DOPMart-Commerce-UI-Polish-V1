@@ -81,7 +81,7 @@ export function detailDepthWidth(line: string): number {
   width+(/[MW]/.test(c)?1.05:/[I1'’ -]/.test(c)?.48:.85),0))
 }
 
-export function adjacentProductId(ids: readonly number[], current: number, direction: -1 | 1) {
+export function adjacentProductId(ids: readonly number[], current: number, direction: number) {
  const index = ids.indexOf(current)
- return ids.length > 1 && index >= 0 ? ids[(index + ids.length + direction) % ids.length] : undefined
+ return ids.length > 1 && index >= 0 ? ids[(index + direction % ids.length + ids.length) % ids.length] : undefined
 }

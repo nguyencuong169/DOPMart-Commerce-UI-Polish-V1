@@ -1,7 +1,8 @@
 import { gsap } from 'gsap'
 import { useSpatialMotion, type Direction, type FlightRect } from '../stores/spatialMotion'
 import { decodeArtwork, freezeArtwork, withinBudget } from './motionArtwork'
-import { showroomTiming } from './motionTiming'
+import { detailMotionPreset, showroomTiming } from './motionTiming'
+import { artworkFlight, artworkInset } from '../domain/flightGeometry'
 
 const selector = (id:number) => `[data-act="detail"][data-id="${id}"] .main-pack .pack`
 const detailSelector = '.detail-stage .feature > .pack'
@@ -15,9 +16,6 @@ const sourceOf = (node:Element) => {
  const image=imageIn(node)
  return image?.currentSrc || image?.src || ''
 }
-const visible = ({left,top,width,height}:FlightRect,edge:number) =>
- [left,top,width,height].every(Number.isFinite) && width>3 && height>3 &&
- left>=-1 && left+width<=innerWidth+1 && top>=edge-2 && top+height<=innerHeight+1
 export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
  const state=useSpatialMotion()
  const host=shell.querySelector<HTMLElement>('#spatial-ghost')!
@@ -26,6 +24,8 @@ export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
  let restoreTarget: (()=>void)|null=null
  let ghost: HTMLElement|null=null
  let timeline: gsap.core.Animation|null=null
+ let flightAnimation: Animation|null=null
+ let sourceCrop:ReturnType<typeof artworkInset>=null
  let dimensions=''
  let originalFrame=''
  let run=0
@@ -33,6 +33,9 @@ export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
   run+=1
   timeline?.kill()
   timeline=null
+  flightAnimation?.cancel()
+  flightAnimation=null
+  sourceCrop=null
   restoreSource?.()
   restoreTarget?.()
   restoreSource=restoreTarget=null
@@ -46,6 +49,9 @@ export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
   node.style.visibility='hidden'
   return () => {node.style.visibility=old}
  }
+ function windowBounds(){
+  return {top:Math.max(0,header.getBoundingClientRect().bottom),left:0,right:innerWidth,bottom:innerHeight}
+ }
  function capture(screen:Element,id:number,direction:Direction){
   cleanup()
   if(reduce.matches)return false
@@ -54,14 +60,16 @@ export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
   const img=imageIn(node)
   const imageSrc=sourceOf(node)
   const rect=frame(node)
-  if(!img?.naturalWidth||!new URL(imageSrc,location.href).pathname.toLowerCase().endsWith('.webp')||
-     !visible(rect,header.getBoundingClientRect().bottom))return false
+  const crop=artworkInset(rect,windowBounds())
+  if(!img?.complete||!img.naturalWidth||!crop||!new URL(imageSrc,location.href).pathname.toLowerCase().endsWith('.webp'))return false
   const frozen=freezeArtwork(img,node!==img?img:undefined)
   if(!frozen)return false
   dimensions=size()
+  sourceCrop=crop
   originalFrame=node instanceof HTMLImageElement ? '' : img.getAttribute('style')??''
   ghost=document.createElement('div')
   ghost.className='spatial-ghost-art'
+  if(crop.clipped)ghost.style.clipPath=crop.clip
   Object.assign(ghost.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'})
   const copy=img.cloneNode() as HTMLImageElement
   copy.src=imageSrc
@@ -84,48 +92,54 @@ export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
  function fade(screen:Element){
   if(reduce.matches)return
   const node=screen.querySelector<HTMLElement>(detailSelector)??screen.querySelector<HTMLElement>('.shelf-grid')
-  if(node)gsap.fromTo(node,{opacity:.4,scale:.985},{opacity:1,scale:1,duration:.25,ease:'power2.out',clearProps:'transform,opacity',overwrite:'auto'})
+  if(node)gsap.fromTo(node,{opacity:.4,scale:.985},{opacity:1,scale:1,duration:showroomTiming.detail.fallback/1000,ease:'power2.out',clearProps:'transform,opacity',overwrite:'auto'})
  }
  function arrive(screen:Element){
   const flight=state.flight
-  if(!flight||!ghost||reduce.matches)return
+  if(!flight||!ghost||!sourceCrop||reduce.matches)return false
   const node=screen.querySelector<HTMLElement>(flight.direction==='to-detail'?detailSelector:selector(flight.productId))
   const img=node&&imageIn(node)
   const box=node&&frame(node)
   const initial=flight.sourceRect
-  if(!node||!img||!box||sourceOf(node)!==flight.imageSrc||dimensions!==size()||
-    !visible(box,header.getBoundingClientRect().bottom)||
-    Math.abs((box.width/box.height)/(initial.width/initial.height)-1)>.12||
+  const clip=box&&artworkInset(box,windowBounds())
+  const transform=box&&artworkFlight(initial,box)
+  if(!node||!img||!box||!clip||!transform||sourceOf(node)!==flight.imageSrc||dimensions!==size()||
     (node instanceof HTMLImageElement?'':img.getAttribute('style')??'')!==originalFrame){
-   cleanup();fade(screen);return
+   cleanup();return false
   }
   restoreTarget=mute(node)
+  const destinationDecoded=decodeArtwork(img)
   const token=run
   const shadow=flight.direction==='to-detail'?screen.querySelectorAll<HTMLElement>('.detail-stage :is(.shade,.detail-cast-shadow)'):[]
-  const surface=screen.querySelector<HTMLElement>(':scope > .surface')
+  const surface=flight.direction==='to-list'?screen.querySelector<HTMLElement>(':scope > .surface'):null
   const inside=flight.direction==='to-detail'?screen.querySelectorAll<HTMLElement>('.product-intro,.purchase'):[]
-  const tl=gsap.timeline({onComplete:()=>{
+  const cue=detailMotionPreset(matchMedia(showroomTiming.compactQuery).matches)
+  const frames: Keyframe[]=[{transform:'translate3d(0,0,0) scale(1)'},{transform}]
+  if(sourceCrop.clipped||clip.clipped){frames[0].clipPath=sourceCrop.clip;frames[1].clipPath=clip.clip}
+  ghost.dataset.flightMs=String(cue.flight)
+  flightAnimation=ghost.animate(frames,{duration:cue.flight,easing:showroomTiming.ease.artwork,fill:'both'})
+  void flightAnimation.finished.then(()=>{
    if(token!==run)return
-   // The travelling pixels stay visible at the target until its real image is decoded.
-   void withinBudget(decodeArtwork(img),showroomTiming.detail.photoBudget,false)
+   state.isTransitioning=false
+   // The backdrop may continue after the artwork lands. Hold only for a genuinely late decode.
+   void withinBudget(destinationDecoded,showroomTiming.detail.photoBudget,false)
     .then(()=>{if(token===run)cleanup()})
-  }})
+  },()=>{})
+  const tl=gsap.timeline()
   timeline=tl
-  tl.to(ghost,{x:box.left+box.width/2-initial.left-initial.width/2,
-   y:box.top+box.height/2-initial.top-initial.height/2,scale:box.height/initial.height,
-   duration:showroomTiming.detail.sharedFlight/1000,ease:'power3.inOut'},0)
-  if(surface)tl.fromTo(surface,{opacity:0},{opacity:1,duration:.38,ease:'power2.out',clearProps:'opacity'},0)
+  if(surface)tl.fromTo(surface,{opacity:0},{opacity:1,duration:cue.flight*.72/1000,ease:'power2.out',clearProps:'opacity'},0)
   if(shadow.length){
    const opacity=Array.from(shadow,el=>Number(getComputedStyle(el).opacity))
-   tl.fromTo(shadow,{opacity:0,scale:.8},
-    {opacity:(index:number)=>opacity[index],scale:1,duration:.25,clearProps:'opacity,transform'},.17)
+   tl.fromTo(shadow,{opacity:0,scale:.85},
+    {opacity:(index:number)=>opacity[index],scale:1,duration:.13,clearProps:'opacity,transform'},(cue.flight-130)/1000)
   }
-  if(inside.length)tl.fromTo(inside,{opacity:0,x:-12},{opacity:1,x:0,duration:.26,stagger:.05,clearProps:'opacity,transform'},.09)
+  if(inside.length)tl.fromTo(inside,{opacity:0,y:8},{opacity:1,y:0,duration:cue.infoIn/1000,stagger:.035,clearProps:'opacity,transform'},.075)
   // Reverting an interrupted timeline must not leave hidden text or shadows.
   const previous=restoreTarget
   restoreTarget=()=>{previous?.();surface?.style.removeProperty('opacity');[...Array.from(shadow),...Array.from(inside)].forEach(el=>{
    el.style.removeProperty('transform');el.style.removeProperty('opacity')
   })}
+  return true
  }
  function abort(){
   const wasMoving=Boolean(state.flight)

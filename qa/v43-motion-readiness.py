@@ -70,7 +70,7 @@ with sync_playwright() as pw:
         if preference!="reduce":assert page.evaluate("ghostEvidence.length>0")
         # The pack is warmed, except in a freshly reopened document where this
         # deterministic decode delay forces the bounded old-stage hold.
-        page.add_init_script("window.slowPackPath='sku-003';window.slowPackMs=1600;window.slowOnlyDetached=true")
+        page.add_init_script("window.slowPackPath='sku-003';window.slowPackMs=1600;window.slowOnlyDetached=true;if(navigator.connection)Object.defineProperty(navigator.connection,'saveData',{get:()=>true})")
         page.reload()
         expect(panel.locator("h1")).to_have_text("Red Bull")
         page.wait_for_function("!document.querySelector('#stage>.screen:last-child .surface').dataset.bgWave")
@@ -104,7 +104,7 @@ with sync_playwright() as pw:
           return result
         }""")
         assert hit["held"] and hit["elapsed"]>=180,hit
-        assert hit["wave"]==(180 if preference=="reduce" else 650 if w>800 else 480),hit
+        assert hit["wave"]==(180 if preference=="reduce" else 600 if w>800 else 500),hit
         if hit["mixed"]:
             assert hit["bar"]==hit["nav"]=="rgb(255, 255, 255)",hit
         expect(panel.locator("h1")).to_contain_text("TH true MILK")

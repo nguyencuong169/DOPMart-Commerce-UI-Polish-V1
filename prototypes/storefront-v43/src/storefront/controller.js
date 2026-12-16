@@ -541,6 +541,7 @@ function stepDetail(next,direction){
 }
 function chooseSize(i,write=true){
  if(route.view!=='detail'||write&&spatial.state.isTransitioning)return
+ if(spatial.state.flight&&!spatial.state.isTransitioning)spatial.cleanup()
  const demoSize=isDemoSize(route.i),units=liveUnitOptions(route.i)
  if(demoSize?!volumes[i]:!units.includes(i)&&i!==1)return
  serve=i
@@ -730,6 +731,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   const img=$(`.shop-card-link[data-act=detail][data-id="${i}"] .main-pack img`,before)
   if(img)primeProductTheme(img,catalog[i].image)
  }
+ if(spatial.state.flight&&!spatial.state.isTransitioning)spatial.cleanup()
  if(shared)spatial.capture(before,view==='detail'?i:route.i,view==='detail'?'to-detail':'to-list')
  if(pagePair)viewport.classList.add('spatial-page-busy')
  if(mode==='push'){
@@ -841,16 +843,6 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  }
  syncChrome(view,i)
  if(view==='combo'&&!shared)enterProduct(screen)
- if(view==='detail'){
-  detailMotion.enter(screen,{
-   edge:detailSide?(direction<0?'left':'right'):(from==='shelf'?'bottom':'top'),
-   direction,previousBackground,outgoing:detailSide?before:undefined,retire:retireDetail,shared:shared&&Boolean(spatial.state.flight),
-   artwork:warmDetailPacks.get(supportDetailPack(currentId()))?.image,
-  })
-  const artwork=$('.detail-stage .feature .pack:is(img), .detail-stage .feature .studio-pack img',screen)
-  if(artwork)prepareDetailPack(currentId(),'low',artwork)
-  warmAdjacentDetail(screen)
- }
  if(isContent)rise($('.content-heading',screen),'9px',0,220,0)
  if(isProduct){
   const single=(view==='detail'?detailIds:comboKeys()).length<=1
@@ -887,9 +879,17 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   ;(target||stage).focus({preventScroll:true})
  }
  if(view==='shelf')shelfEvents.reveal(shared)
- if(shared){
-  if(spatial.state.flight)spatial.arrive(screen)
-  else if(view!=='detail')spatial.fade(screen)
+ const flightStarted=shared&&spatial.arrive(screen)
+ if(shared&&!flightStarted&&view==='shelf')spatial.fade(screen)
+ if(view==='detail'){
+  detailMotion.enter(screen,{
+   edge:detailSide?(direction<0?'left':'right'):(from==='shelf'?'bottom':'top'),
+   direction,previousBackground,outgoing:detailSide?before:undefined,retire:retireDetail,shared:flightStarted,
+   artwork:warmDetailPacks.get(supportDetailPack(currentId()))?.image,
+  })
+  const artwork=$('.detail-stage .feature .pack:is(img), .detail-stage .feature .studio-pack img',screen)
+  if(artwork)prepareDetailPack(currentId(),'low',artwork)
+  warmAdjacentDetail(screen)
  }
  if(pagePair){
   const entering=enterSpatialPage(screen,view)
@@ -1006,9 +1006,9 @@ function step(d){
   return
  }
  if(route.view==='detail'){
-  if(detailMotion.queue(()=>{if(route.view==='detail')step(d)}))return
+  if(detailMotion.queue(d,delta=>{if(route.view==='detail'&&!drawerOpen)step(delta)}))return
   const next=adjacentProductId(detailIds,route.i,d)
-  if(next!==undefined)stepDetail(next,d)
+  if(next!==undefined&&next!==route.i)stepDetail(next,Math.sign(d))
  }else if(route.view==='combo'){
   const keys=comboKeys(),index=keys.indexOf(route.i)
   if(keys.length>1)go('combo',keys[(index+keys.length+d)%keys.length],'push',0,1,d)

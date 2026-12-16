@@ -16,6 +16,8 @@ test('labels and arrow destinations wrap together and omit missing items', () =>
  assert.equal(adjacentProductId(list,2,-1),11)
  assert.equal(adjacentProductId(list,2,1),14)
  assert.equal(adjacentProductId(list,14,1),11)
+ assert.equal(adjacentProductId(list,11,2),14)
+ assert.equal(adjacentProductId(list,11,-5),2)
  assert.equal(adjacentProductId([2],2,1),undefined)
  assert.equal(adjacentProductId(list,99,-1),undefined)
 })
