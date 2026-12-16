@@ -8,7 +8,7 @@ type Rule = (value: string, values: FormValues) => string | undefined
 export interface FormFieldSpec {
  name: string
  label: string
- type?: 'text' | 'datetime-local' | 'email' | 'password' | 'textarea' | 'select'
+ type?: 'text' | 'tel' | 'datetime-local' | 'email' | 'password' | 'textarea' | 'select'
  autocomplete?: string
  placeholder?: string
  help?: string

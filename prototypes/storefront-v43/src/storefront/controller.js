@@ -962,25 +962,33 @@ function closeDrawer(fromHistory=false){
  })
 }
 function panel(title,content=null,foot=null,back='',left=false,notice=false,
- {search=false,focus='[data-drawer-title]',layer='dialog',orderId='',hash,nativePanel=false}={}){
+ {search=false,focus='[data-drawer-title]',layer='dialog',orderId='',hash,nativePanel=false,preserve=false}={}){
  if(live&&!nativePanel)native.invalidate()
  const page=taskRoutes[layer]
  if(!playing&&!demonstration)layers.enter(layer,hash??(layer==='cart'?'gio-hang':page&&page+(orderId?'/'+orderId:'')))
  const wasOpen=drawerOpen
+ const keep=preserve&&wasOpen
+ const focused=keep?document.activeElement:null
  const oldStep=Number($('#drawer [data-purchase-step]',drawer)?.dataset.purchaseStep)
  captureDraft()
  if(!wasOpen)drawerOpener=document.activeElement
  drawerOpen=true
- undoAddition=null
- toast.hidden=true
- Object.assign(copyState,{status:'',fallback:''})
- const key=++panelVersion
+ if(!keep){
+  undoAddition=null
+  toast.hidden=true
+  Object.assign(copyState,{status:'',fallback:''})
+ }
+ const key=keep?panelVersion:++panelVersion
  const purchaseStep=layer==='cart'&&!isGuest()?1:layer==='checkout'?2:layer==='payment'?3:undefined
  render(h(DrawerPanel,{initial:!wasOpen,page:(page||layer==='cart')?layer:undefined,purchaseStep,title,back,left,notice,search,busy:Boolean(submission),sample:Boolean(demonstration&&!submission),
   copy:copyState,version:key,onClose:()=>closeDrawer()},{
   default:()=>h(Fragment,{key},Array.isArray(content)?content:[content]),
   footer:()=>h(Fragment,{key},Array.isArray(foot)?foot:[foot]),
  }),drawer)
+ if(keep){
+  if(focused&&!focused.isConnected)$(focus,drawer)?.focus({preventScroll:true})
+  return
+ }
  const current=$('#drawer',drawer)
  if(current&&(!search||wasOpen))current.scrollTop=0
  if(current&&wasOpen)$('.dialog-content',current).scrollTop=0

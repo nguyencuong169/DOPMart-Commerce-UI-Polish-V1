@@ -15,7 +15,7 @@ const describedBy = computed(() => [props.field.help && props.id+'-help', props.
     <Label :id="id+'-label'" :for="id" :class="{ sr: field.hideLabel }">{{ field.label }}</Label>
     <FormSelect v-if="field.type === 'select'" :id="id" v-model="value" :name="field.name" :options="field.options ?? []"
       :required="field.required" :error="error" :described-by="describedBy" />
-    <textarea v-else-if="field.type === 'textarea'" :id="id" v-model="value" :name="field.name" :maxlength="field.maxLength"
+    <textarea v-else-if="field.type === 'textarea'" :id="id" v-model="value" :name="field.name" :autocomplete="field.autocomplete" :maxlength="field.maxLength"
       :placeholder="field.placeholder" :required="field.required" :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="describedBy" rows="3"></textarea>
     <div v-else class="field-input" :class="{ 'field-password': field.type === 'password' }">

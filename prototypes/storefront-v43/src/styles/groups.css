@@ -197,3 +197,69 @@
  color:var(--on-brand); background:var(--control-fill); font:inherit;
 }
 #drawer #live-group-product:focus-visible { outline:2px solid var(--on-brand); outline-offset:2px; }
+
+/* Native V43 group forms: one scroller between the fixed header and actions. */
+#drawer[open]:has(.native-group-flow) { height:100dvh; max-height:100dvh; }
+#drawer:has(.native-group-flow) .dialog-head { align-items:start; gap:var(--space-2); }
+#drawer:has(.native-group-flow) .dialog-head h2 {
+ min-width:0; min-height:44px; align-content:center;
+ overflow-wrap:anywhere; text-wrap:pretty;
+}
+#drawer:has(.native-group-flow) .dialog-head > button { flex:0 0 44px; min-height:44px; }
+#drawer:has(.native-group-flow) .dialog-content {
+ min-height:0; scroll-padding-block:var(--space-4); padding-block:var(--space-4) var(--space-6);
+}
+#drawer:has(.native-group-flow) .dialog-foot:not(:empty) {
+ display:grid; grid-template-columns:minmax(0,1fr);
+ align-items:center; gap:var(--space-3);
+ padding-block:var(--space-3) max(var(--space-4),env(safe-area-inset-bottom));
+}
+#drawer:has(.native-group-flow) .dialog-foot .price-row {
+ display:flex; flex-wrap:wrap; justify-content:space-between;
+ margin:0; padding:0; gap:var(--space-1) var(--space-3);
+}
+#drawer:has(.native-group-flow) .dialog-foot .price-row b { white-space:nowrap; }
+#drawer:has(.native-group-flow) .dialog-foot .btn {
+ width:100%; min-height:48px; min-width:0; height:auto;
+ white-space:normal; line-height:1.35; text-wrap:balance;
+}
+#drawer .native-group-flow .group-steps li { overflow-wrap:anywhere; }
+#drawer .native-group-flow .validated-form { gap:var(--space-4); min-width:0; }
+#drawer .native-group-flow .field { min-width:0; gap:var(--space-2); }
+#drawer .native-group-flow .field > label { line-height:1.45; overflow-wrap:anywhere; }
+#drawer .native-group-flow :is(input,textarea,select) {
+ box-sizing:border-box; width:100%; max-width:100%; min-width:0;
+ font-size:16px; line-height:1.45; scroll-margin-block:var(--space-3);
+}
+#drawer .native-group-flow :is(input,select) { min-height:48px; }
+#drawer .native-group-flow input[readonly] { padding:0 var(--space-3); }
+#drawer .native-group-flow textarea { min-height:94px; max-height:45dvh; }
+#drawer .native-group-flow .field-error { line-height:1.45; overflow-wrap:anywhere; }
+#drawer .native-group-flow .cart-utilities { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+#drawer .native-group-flow .cart-utilities .btn { min-width:0; flex:0 1 auto; }
+#drawer .native-group-flow .payment-delivery {
+ display:grid; gap:var(--space-2); padding:var(--space-4);
+ border:1px solid var(--divider); border-radius:12px; min-width:0;
+}
+#drawer .native-group-flow .payment-delivery p { margin:0; overflow-wrap:anywhere; }
+#drawer .native-group-flow .payment-delivery .btn { justify-self:start; }
+#drawer .native-group-flow .summary-line { flex-wrap:wrap; min-width:0; }
+#drawer .native-group-flow .group-error,
+#drawer .native-group-flow .group-ready-confirm {
+ padding:var(--space-4); border:1px solid var(--divider); border-radius:12px;
+}
+#drawer .native-group-flow .group-voucher { border:1px solid var(--divider); border-radius:12px; padding:0 var(--space-3); }
+#drawer .native-group-flow .group-voucher summary { cursor:pointer; align-content:center; min-height:44px; }
+#drawer .native-group-flow .group-voucher .field { padding-bottom:var(--space-3); }
+@media(min-width:901px) {
+ #drawer:has(.native-group-flow) .dialog-foot:not(:empty) { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); }
+ #drawer:has(.native-group-flow) .dialog-foot:not(:empty) > :only-child { grid-column:2; }
+ #drawer .native-group-grid { column-gap:clamp(20px,3vw,40px); }
+}
+@media(max-width:380px) {
+ #drawer .native-group-flow .group-steps li { font-size:.75rem; }
+ #drawer .native-group-flow .group-steps .step-number { width:18px; height:18px; }
+}
+@media(max-height:440px) and (orientation:landscape) {
+ #drawer:has(.native-group-flow) .dialog-foot:not(:empty) { grid-template-columns:minmax(0,1fr) minmax(0,1fr); padding-block:var(--space-2); }
+}
