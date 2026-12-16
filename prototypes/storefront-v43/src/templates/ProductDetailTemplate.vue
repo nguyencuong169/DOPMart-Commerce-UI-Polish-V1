@@ -9,7 +9,7 @@ import ChoiceGroup from '../components/common/ChoiceGroup.vue'
 import AppIcon from '../components/AppIcon.vue'
 import ComboShowcase from '../components/ComboShowcase.vue'
 import { comboPricing } from '../domain/comboPricing'
-import { adjacentLabel, detailPresentation } from '../domain/detailPresentation'
+import { adjacentLabel, compactAdjacentLabel, detailDepthLines, detailDepthWidth, detailPresentation } from '../domain/detailPresentation'
 import ProductPack from '../components/ProductPack.vue'
 
 const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; neighbors?: (number | undefined)[] }>()
@@ -33,6 +33,7 @@ watch(()=>props.limit,()=>{quantity.value=Math.min(quantity.value,props.limit)})
 const noun = computed(() => combo.value ? 'Combo' : 'Sản phẩm')
 const backDestination = computed(() => props.fromSearch ? 'kết quả tìm kiếm' : 'danh sách ' + noun.value.toLocaleLowerCase('vi'))
 const presentation = computed(() => detailPresentation({name: selected.value.name, desc: selected.value.desc ?? ''}))
+const depthLines = computed(() => detailDepthLines(presentation.value.led))
 const intro = computed(() => combo.value ? base.value.desc : presentation.value.description)
 const navLabels = computed(() => (props.neighbors??[]).map(id => id===undefined ? '' :
  adjacentLabel(catalog[id], Object.values(catalog).filter(product=>product.baseId===undefined))))
@@ -65,9 +66,14 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
     <div class="portrait">
       <ComboShowcase v-if="pricing" :pricing="pricing" />
       <div v-else class="detail-stage">
-        <div class="detail-watermark" aria-hidden="true">{{ presentation.led }}</div>
+        <div v-if="depthLines.length" class="detail-depth" aria-hidden="true">
+          <div class="detail-depth-ink">
+            <span v-for="(line, index) in depthLines" :key="index"
+              :style="{ '--depth-line-width': detailDepthWidth(line) }">{{ line }}</span>
+          </div>
+        </div>
         <div class="feature" :style="drink ? { '--scale': scales[size] } : undefined">
-          <i class="detail-led-glow" aria-hidden="true"></i><i class="shade" aria-hidden="true"></i>
+          <i class="detail-cast-shadow" aria-hidden="true"></i><i class="shade" aria-hidden="true"></i>
           <ProductPack :key="sku" :sku="sku" studio />
         </div>
         <span v-if="selected.unit" class="detail-amount">
@@ -77,9 +83,12 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
       <button v-for="(direction, index) in directions" :key="direction.action" type="button" class="line-btn direction"
         :class="direction.className" :data-act="direction.action" :title="navLabels[index] || noun + ' ' + direction.label"
         :aria-label="noun + ' ' + direction.label + (navLabels[index] ? ': ' + navLabels[index] : '')">
-        <svg class="step-arrow" aria-hidden="true" viewBox="0 0 46 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <span class="direction-icon"><svg class="step-arrow" aria-hidden="true" viewBox="0 0 46 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M2 11H44M34 2L44 11L34 20" />
-        </svg><span v-if="navLabels[index]" class="direction-name">{{ navLabels[index] }}</span>
+        </svg></span><span v-if="navLabels[index]" class="direction-name">
+          <span class="direction-name-full">{{ navLabels[index] }}</span>
+          <span v-if="!combo" class="direction-name-short">{{ compactAdjacentLabel(navLabels[index]) }}</span>
+        </span>
       </button>
     </div>
     <div class="purchase">

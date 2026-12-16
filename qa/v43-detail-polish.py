@@ -7,7 +7,7 @@ from v43_detail_fixtures import root, assets, shots, products
 shots.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ["CHROME"], args=["--no-sandbox","--disable-dev-shm-usage"])
-    for width,height in [(1440,900),(390,844),(320,640),(1024,768)]:
+    for width,height in [(1440,900),(390,844),(320,640),(1024,768),(1280,800),(1536,864)]:
         page=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
         errors=[]
         page.on("pageerror",lambda error:errors.append(str(error)))
@@ -17,9 +17,10 @@ with sync_playwright() as p:
         def open_card(name):
             page.goto(root+"/#san-pham")
             page.locator(".shelf-grid .shop-card-link").filter(has_text=name).first.click()
-            expect(page.locator(".detail-polished h1")).to_contain_text(name)
+            expect(page.locator("#stage>.screen:last-child .detail-polished h1")).to_contain_text(name)
+            page.wait_for_function("!document.querySelector('#stage>.screen:last-child>.surface').dataset.bgWave")
             page.locator(".detail-stage img").first.evaluate("img=>img.decode()")
-        panel=page.locator(".detail-polished")
+        panel=page.locator("#stage>.screen:last-child .detail-polished")
         intro=panel.locator(".product-intro")
         opt=panel.locator(".sale-unit-options")
         cta=panel.locator(".purchase-btn")
@@ -43,7 +44,7 @@ with sync_playwright() as p:
         expect(panel.locator(".detail-amount")).to_have_text("Lon 250ml")
         assert badge_text.inner_text().splitlines()==["Lon","250ml"]
         assert cta.evaluate("x=>getComputedStyle(x).backgroundColor")=="rgb(255, 255, 255)"
-        expect(panel.locator(".detail-watermark")).to_have_text("RED BULL")
+        expect(panel.locator(".detail-depth-ink > span")).to_have_text(['RED', 'BULL'])
         assert panel.locator(".feature>.pack").evaluate("(x)=>getComputedStyle(x,'::after').content")=="none"
         assert cta.bounding_box()["height"]==48
         if width>=1024:
@@ -54,6 +55,13 @@ with sync_playwright() as p:
             label=panel.locator(".direction.previous .direction-name")
             assert label.bounding_box()["width"]<=84
             assert intro.bounding_box()["x"]-label.bounding_box()["x"]-label.bounding_box()["width"]>=(16 if width>=1280 else 8)
+            if width>=1280:
+                gap=intro.bounding_box()["x"]-left["x"]-left["width"]
+                assert left["x"]==16 and left["width"]<=72 and gap>=56,(left,gap)
+                assert panel.locator(".direction.previous .direction-icon").bounding_box()["width"]==40
+                assert panel.locator(".direction.previous .direction-name-short").is_visible()
+                assert label.evaluate("x=>getComputedStyle(x).whiteSpace")=="nowrap"
+                print(f"Safe-zone {width}: {gap:g}px")
         page.screenshot(path=str(shots/f"{width}-red-bull.png"))
         expect(opt.get_by_role("button",name="Lốc 6 lon 250ml",exact=False)).to_be_disabled()
         opt.get_by_role("button",name="Lốc 3 lon 250ml",exact=False).click()
@@ -62,7 +70,8 @@ with sync_playwright() as p:
         cta.focus()
         page.keyboard.press("ArrowRight")
         expect(intro.locator("h1")).to_contain_text("TH true MILK")
-        expect(panel.locator(".detail-watermark")).to_have_text("TRUE MILK")
+        page.wait_for_function("!document.querySelector('#stage>.screen:last-child>.surface').dataset.bgWave")
+        expect(panel.locator(".detail-depth-ink > span")).to_have_text(['TRUE', 'MILK'])
         panel.locator(".detail-stage img").first.evaluate("img=>img.decode()")
         assert page.locator("#topbar").evaluate("x=>getComputedStyle(x).color")=="rgb(17, 52, 84)"
         check_fit()
@@ -81,7 +90,7 @@ with sync_playwright() as p:
         assert cta.evaluate("x=>getComputedStyle(x).backgroundColor")=="rgb(255, 255, 255)"
         expect(opt.get_by_role("button")).to_have_attribute("aria-pressed","true")
         expect(opt.get_by_role("button")).to_contain_text("Gói 100g")
-        expect(panel.locator(".detail-watermark")).to_have_text("ZOO JELLY")
+        expect(panel.locator(".detail-depth-ink > span")).to_have_text(['ZOO', 'JELLY'])
         variant=opt.bounding_box()
         if width<800:
             assert cta.bounding_box()["y"]-variant["y"]-variant["height"]<30

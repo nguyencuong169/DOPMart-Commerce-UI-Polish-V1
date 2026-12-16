@@ -16,7 +16,7 @@ import { catalogPriceOptions, DEFAULT_FILTERS } from '../domain/catalogNavigatio
 import ComboBreakdown from '../components/ComboBreakdown.vue'
 import ComboCatalog from '../pages/ComboCatalog.vue'
 import { hashFor, resolvePage, syncPage } from './router'
-import { adjacentProductId, detailPresentation } from '../domain/detailPresentation'
+import { adjacentProductId } from '../domain/detailPresentation'
 import ProductDetailTemplate from '../templates/ProductDetailTemplate.vue'
 import AboutPage from '../pages/AboutPage.vue'
 import AuthPage from '../pages/AuthPage.vue'
@@ -24,6 +24,8 @@ import CheckoutForm from '../forms/CheckoutForm.vue'
 import PurchaseSummary from '../components/PurchaseSummary.vue'
 import { checkoutFields, validateForm } from '../forms/validation'
 import { contentRoutes, contentViewForSlug, isContentView } from './routes'
+import { createDetailStageMotion } from './detailStageMotion'
+import { createDetailBackdrop } from './detailBackdrop'
 import { createSpatialMotion, enterSpatialPage, leaveSpatialPage } from './spatialMotion'
 import { animate, rise, settledFrame as clearFrame, enterProduct, sweepProduct } from './productEntry'
 import CartLines from '../components/CartLines.vue'
@@ -62,6 +64,8 @@ const verticalShelf=matchMedia('(max-width:800px) and (min-height:526px), (max-a
 const mobile=matchMedia('(max-width:740px),(max-aspect-ratio:11/10)')
 const reduce=matchMedia('(prefers-reduced-motion:reduce)')
 const spatial=createSpatialMotion(viewport,reduce)
+const backdrop=createDetailBackdrop(stage)
+const detailMotion=createDetailStageMotion(reduce,()=>spatial.state.isTransitioning)
 let pageMotion=null
 if('scrollRestoration' in history)history.scrollRestoration='manual'
 function art(idx){
@@ -522,6 +526,7 @@ function chooseSize(i,write=true){
  serve=i
  const id=currentId(),product=catalog[id],active=stage.lastElementChild
  mountDetail(active)
+ backdrop.show(active,product)
  rise($('.feature .pack',active),'7px',0,205,0)
  syncPage(route.view,route.i,serve)
  if(write)try{history.replaceState(history.state,'',variantHash(route.i,serve))}catch{}
@@ -669,8 +674,6 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   (from==='shelf'&&view==='detail'||from==='detail'&&view==='shelf')
  const pagePair=!reduce.matches&&!playing&&Boolean(before)&&
   (from==='home'&&view==='shelf'||from==='shelf'&&view==='home')
- if(shared)spatial.capture(before,view==='detail'?i:route.i,view==='detail'?'to-detail':'to-list')
- if(pagePair)viewport.classList.add('spatial-page-busy')
  const side=from===view&&(view==='detail'||view==='combo')&&!!before
  const first=mode==='initial'||mode==='replay'
  if(!first&&before&&view===route.view&&i===route.i&&(!filters||listHash(filters)===listHash(route.filters))&&!before.inert&&scroll!=='legacy'&&!(searchReturn&&mode==='push'&&side)){
@@ -681,6 +684,13 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   else window.scrollTo(0,scroll)
   updateCart();return
  }
+ // Reset the decorative pointer transform before the shared pack is measured.
+ if(from==='detail')detailMotion.deactivate()
+ const previousSurface=view==='detail'&&!side&&before?$('.surface',before):null
+ const previousBackground=previousSurface?getComputedStyle(previousSurface).background:
+  view==='detail'&&!side?getComputedStyle(viewport).background:undefined
+ if(shared)spatial.capture(before,view==='detail'?i:route.i,view==='detail'?'to-detail':'to-list')
+ if(pagePair)viewport.classList.add('spatial-page-busy')
  if(mode==='push'){
   if(from==='shop'&&route.i===4){
    try{history.replaceState({comboY:listPosition()},'')}catch{}
@@ -707,7 +717,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   before.inert=true
   const leaving=pagePair?leaveSpatialPage(before,from):null
   if(leaving)pageMotion=leaving
-  const duration=first||shared?0:leaving?leaving.duration()*1000:leave(from,view)
+  const duration=first||shared||side&&view==='detail'?0:leaving?leaving.duration()*1000:leave(from,view)
   if(duration)await wait(duration)
   if(leaving){leaving.progress(1).kill();if(pageMotion===leaving)pageMotion=null}
   if(version!==revision)return
@@ -728,7 +738,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  screen.classList.toggle("brand-blue",theme===0)
  screen.classList.toggle('light-product',theme===3)
  screen.classList.toggle('midtone',[5,6].includes(theme))
- if(view==='detail')screen.dataset.detailTone=detailPresentation(catalog[i]).tone
+ if(view==='detail')backdrop.show(screen,catalog[currentId()])
  if(view==='combo'){
   const colors=[...new Set(comboByKey[i].parts.map(id=>themes[catalog[id]?.theme]?.[1]).filter(Boolean))].slice(0,3)
   if(colors.length){
@@ -762,11 +772,19 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  if(view==='home')
   $$('.tour-row',screen).forEach((row,index)=>mountProductGrid(row,collectionIds(tourSections[index]).slice(0,6),false))
  const clearOutlets=old=>{
+  backdrop.clear(old)
   if(old.classList.contains('combo-catalog'))render(null,$('.shop-inner',old))
   for(const outlet of $$('.office-links,.shelf-grid,.shop-grid,.tour-row,.voucher-grid,.shelf-filter-outlet,.group-form-outlet,.session-outlet,.detail-outlet,.content-outlet',old))render(null,outlet)
  }
  if(before&&!side)clearOutlets(before)
- if(side&&!first&&!reduce.matches){
+ const detailSide=view==='detail'&&side&&!first
+ let retireDetail
+ if(detailSide){
+  before.classList.add('retiring')
+  before.setAttribute('aria-hidden','true')
+  stage.replaceChildren(before,screen)
+  retireDetail=()=>{clearOutlets(before);before.remove()}
+ }else if(side&&!first&&!reduce.matches){
   before.classList.add('retiring')
   before.setAttribute('aria-hidden','true')
   stage.replaceChildren(before,screen)
@@ -781,7 +799,11 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   if(view==='group')startGroup(screen)
  }
  syncChrome(view,i)
- if(isProduct&&!shared)enterProduct(screen)
+ if(view==='combo'&&!shared)enterProduct(screen)
+ if(view==='detail')detailMotion.enter(screen,{
+  edge:detailSide?(direction<0?'left':'right'):(from==='shelf'?'bottom':'top'),
+  direction,previousBackground,outgoing:detailSide?before:undefined,retire:retireDetail,shared,
+ })
  if(isContent)rise($('.content-heading',screen),'9px',0,220,0)
  if(isProduct){
   const single=(view==='detail'?detailIds:comboKeys()).length<=1

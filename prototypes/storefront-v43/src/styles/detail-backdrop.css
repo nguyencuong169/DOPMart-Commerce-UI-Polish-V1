@@ -1,0 +1,7 @@
+/* The only backdrop is a wide ambient gradient, never a localized glow. */
+#viewport .screen[data-detail-backdrop=dark]>.surface{
+ background:radial-gradient(120% 100% at 68% 45%,var(--dp-bg-inner) 0%,var(--dp-bg-middle) var(--dp-bg-stop,59%),var(--dp-bg-outer) 100%);
+}
+#viewport #stage>.screen[data-detail-backdrop]>.surface::after{background:none}
+.detail-bg-current{position:absolute;inset:0;z-index:-2;pointer-events:none}
+.screen.detail[data-stage-outgoing] .direction{visibility:hidden}

@@ -2,22 +2,18 @@
 .screen[data-detail-tone]{
  --detail-ink:var(--on-brand);--detail-muted:var(--secondary);
  --detail-accent:var(--accent);--detail-accent-ink:#081d30;
- --detail-control:var(--control-fill);--detail-line:var(--divider);--detail-watermark:.06;
+ --detail-control:var(--control-fill);--detail-line:var(--divider);
  color:var(--detail-ink)
 }
-.screen[data-detail-tone=amber]{
- --detail-canvas:#061a22;--detail-wash:#0a2e38;--detail-accent:#facc15;--detail-led:#f59e0b
-}
-.screen[data-detail-tone=bull]{
- --detail-canvas:#081b36;--detail-wash:#153759;--detail-accent:#ffcf65
-}
+.screen[data-detail-tone=amber]{--detail-accent:#facc15}
+.screen[data-detail-tone=bull]{--detail-accent:#ffcf65}
 .screen[data-detail-tone=milk]{
- --detail-canvas:#b9dff4;--detail-wash:#e1f4ff;--detail-accent:#125d9f;
- --detail-accent-ink:var(--on-brand);--detail-ink:#113454;--detail-muted:#214c6b;--detail-watermark:.07;
+ --detail-canvas:#cbe7f8;--detail-wash:#e8f4fc;--detail-accent:#125d9f;
+ --detail-accent-ink:var(--on-brand);--detail-ink:#113454;--detail-muted:#214c6b;
  --detail-line:color-mix(in srgb,var(--detail-ink) 32%,transparent);
  --detail-control:color-mix(in srgb,var(--detail-ink) 7%,transparent)
 }
-.screen:is([data-detail-tone=amber],[data-detail-tone=bull],[data-detail-tone=milk])>.surface{
+.screen[data-detail-tone=milk]>.surface{
  background:radial-gradient(ellipse at 76% 38%,var(--detail-wash),var(--detail-canvas) 85%)
 }
 #viewport .screen[data-detail-tone=milk]>.surface::after{background:none}
@@ -49,22 +45,25 @@
 #viewport .detail-polished .current-price{border-color:var(--detail-line);margin-top:14px;padding-bottom:10px}
 #viewport .detail-polished .portrait{position:static;container-type:normal;height:min(68dvh,45vw);align-self:center}
 .detail-stage{--detail-art-height:min(80cqh,91cqw);--detail-art-shift:0px;position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100%;container-type:size}
-.detail-watermark{
- position:absolute;z-index:-2;inset:calc(min(42%,max(36px,calc((100cqh - var(--detail-art-height)) / 2 + 4px))) + var(--detail-art-shift)) 0 auto;translate:0 -77%;
- text-align:center;font-size:clamp(1.4rem,10cqw,6rem);font-weight:800;line-height:.95;
- letter-spacing:.1em;overflow-wrap:anywhere;color:var(--detail-ink);opacity:var(--detail-watermark);pointer-events:none
-}
 #viewport .detail-polished .portrait .feature{height:var(--detail-art-height);width:max-content;max-width:100%;isolation:isolate;translate:0 var(--detail-art-shift)}
 #viewport .detail-polished .feature>.pack::after{content:none;animation:none}
+/* Physical studio shadows, kept in the existing feature stacking context. */
 #viewport .detail-polished .feature .shade{
- inset:auto auto -3% 50%;translate:-50% 0;transform:none;width:112%;height:13%;
- opacity:1;animation:none;filter:blur(8px);
- background:radial-gradient(ellipse at center,color-mix(in srgb,black 58%,transparent),color-mix(in srgb,black 22%,transparent) 45%,transparent 72%)
+ inset:auto auto -2.5% 50%;translate:-50% 0;transform:none;width:110%;height:11%;
+ opacity:1;animation:none;filter:blur(5px);
+ background:radial-gradient(ellipse at center,color-mix(in srgb,black 55%,transparent),transparent 68%)
 }
-.detail-led-glow{
- position:absolute;z-index:-2;inset:auto auto -9% 50%;translate:-50% 0;width:175%;height:30%;
- pointer-events:none;opacity:.24;filter:blur(22px);
- background:radial-gradient(ellipse,var(--detail-led,var(--detail-accent)),transparent 72%)
+.detail-cast-shadow{
+ position:absolute;z-index:-2;inset:auto auto -9% 50%;width:145%;height:20%;
+ translate:calc(-39% + var(--stage-cast-x,0px)) var(--stage-cast-y,0px);
+ transform:skewX(-28deg);transform-origin:36% 50%;filter:blur(14px);pointer-events:none;
+ background:radial-gradient(ellipse at 35% 40%,color-mix(in srgb,black 34%,transparent),transparent 82%)
+}
+#viewport [data-detail-tone=milk] .detail-polished .feature .shade{
+ opacity:.24;background:radial-gradient(ellipse at center,var(--detail-ink),transparent 68%)
+}
+[data-detail-tone=milk] .detail-cast-shadow{
+ opacity:.14;background:radial-gradient(ellipse at 35% 40%,var(--detail-ink),transparent 82%)
 }
 .detail-amount{
  position:absolute;right:7%;bottom:max(2px,calc((100cqh - var(--detail-art-height)) / 2 - var(--detail-art-shift) - 12px));display:grid;place-items:center;
@@ -142,4 +141,27 @@
   grid-template-columns:clamp(144px,33%,180px)
  }
  #viewport .detail-polished .portrait .previous .direction-name{max-width:min(84px,calc(var(--edge) - 24px));font-size:11px}
+}
+
+/* Only desktop edge navigation and the symmetric 45/55 content inset. */
+.direction-icon{display:contents}
+.direction-name-short{display:none}
+@media(width >= 1280px) and (aspect-ratio > 11/10) and (height > 540px){
+ #viewport .detail-polished{--edge:144px}
+ #viewport .detail-polished .portrait .direction{
+  --edge-inset:16px;width:72px;max-width:72px;padding:0;gap:5px;justify-items:center;text-align:center;
+ }
+ #viewport .detail-polished .portrait .direction .direction-icon{
+  display:grid;place-items:center;width:40px;height:40px;border-radius:50%;
+  border:1px solid var(--detail-line);background:var(--detail-control);backdrop-filter:blur(12px);
+ }
+ #viewport .detail-polished .portrait .direction .step-arrow{width:24px;height:16px}
+ #viewport .detail-polished .portrait .direction .direction-name{
+  display:block;max-width:72px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+ }
+ .detail-polished .direction-name-short{display:inline}
+ .detail-polished .direction-name-full{display:none}
+}
+@media(width >= 1536px) and (aspect-ratio > 11/10) and (height > 540px){
+ #viewport .detail-polished{--edge:176px}
 }

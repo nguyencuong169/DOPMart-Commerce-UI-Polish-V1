@@ -97,7 +97,7 @@ export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
   }
   restoreTarget=mute(node)
   const token=run
-  const shadow=flight.direction==='to-detail'?screen.querySelectorAll<HTMLElement>('.detail-stage :is(.shade,.detail-led-glow)'):[]
+  const shadow=flight.direction==='to-detail'?screen.querySelectorAll<HTMLElement>('.detail-stage :is(.shade,.detail-cast-shadow)'):[]
   const surface=screen.querySelector<HTMLElement>(':scope > .surface')
   const inside=flight.direction==='to-detail'?screen.querySelectorAll<HTMLElement>('.product-intro,.purchase'):[]
   const tl=gsap.timeline({onComplete:()=>{
@@ -113,8 +113,11 @@ export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
    y:box.top+box.height/2-initial.top-initial.height/2,scale:box.height/initial.height,
    duration:.45,ease:'power3.inOut'},0)
   if(surface)tl.fromTo(surface,{opacity:0},{opacity:1,duration:.38,ease:'power2.out',clearProps:'opacity'},0)
-  if(shadow.length)tl.fromTo(shadow,{opacity:0,scale:.8},
-   {opacity:(_,el:HTMLElement)=>el.classList.contains('shade')?1:.24,scale:1,duration:.25,clearProps:'opacity,transform'},.17)
+  if(shadow.length){
+   const opacity=Array.from(shadow,el=>Number(getComputedStyle(el).opacity))
+   tl.fromTo(shadow,{opacity:0,scale:.8},
+    {opacity:(index:number)=>opacity[index],scale:1,duration:.25,clearProps:'opacity,transform'},.17)
+  }
   if(inside.length)tl.fromTo(inside,{opacity:0,x:-12},{opacity:1,x:0,duration:.26,stagger:.05,clearProps:'opacity,transform'},.09)
   // Reverting an interrupted timeline must not leave hidden text or shadows.
   const previous=restoreTarget

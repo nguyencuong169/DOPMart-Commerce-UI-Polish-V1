@@ -36,6 +36,51 @@ export function detailPresentation(product: Pick<Product, 'name' | 'desc'>) {
  }
 }
 
+/** Compact desktop edge text; the button still exposes the full name. */
+export function compactAdjacentLabel(label: string): string {
+ const key=plain(label)
+ if (/\bth true milk\b/.test(key)) {
+  const amount=compactMeasure(label)
+  return amount ? 'Milk '+amount : 'True Milk'
+ }
+ if (/\bzoo jelly\b/.test(key)) return 'Zoo Jelly'
+ if (/\bred bull\b/.test(key)) return 'Red Bull'
+ return label
+}
+
+// The poster is decorative; the accessible product name remains the full h1.
+export function detailDepthLines(shortName: string): string[] {
+ const words = shortName.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu) ?? []
+ const keys = words.map(plain)
+ const qualifiers = [
+  ['it','duong'],['khong','duong'],['co','duong'],['nguyen','chat'],
+  ['keo','deo'],['sua','tuoi'],['nuoc','tang','luc'],['vi'],
+ ]
+ const units = /^(?:ml|cl|kg|mg|g|l|lit|lon|hop|goi|tui|chai|loc|vi|thung)$/i
+ const identity = words.filter((word, i) => {
+  if (/^\d/.test(word) || units.test(keys[i])) return false
+  return !qualifiers.some(phrase=>phrase.some((_, offset)=>
+   phrase.every((token, j)=>keys[i-offset+j]===token)))
+ })
+ const selected = identity.length ? identity : words
+ const accents = new Set(['o long','viet quat','tra xanh','khoai tay','bi do','mat ong','bo sua',
+  'chanh bac ha','dau bac ha','chanh day','muoi ot','trung muoi'])
+ const lines:string[] = []
+ for(let i=0;i<selected.length&&lines.length<2;){
+  const length = [3,2].find(n=>accents.has(plain(selected.slice(i,i+n).join(' ')))
+   && i+n<=selected.length) ?? 1
+  lines.push(selected.slice(i,i+length).join(' ').toLocaleUpperCase('vi'))
+  i+=length
+ }
+ return lines
+}
+
+export function detailDepthWidth(line: string): number {
+ // Conservative natural width in em, used only to shrink long identities.
+ return Math.max(1,[...plain(line).toUpperCase()].reduce((width,c)=>
+  width+(/[MW]/.test(c)?1.05:/[I1'’ -]/.test(c)?.48:.85),0))
+}
+
 export function adjacentProductId(ids: readonly number[], current: number, direction: -1 | 1) {
  const index = ids.indexOf(current)
  return ids.length > 1 && index >= 0 ? ids[(index + ids.length + direction) % ids.length] : undefined

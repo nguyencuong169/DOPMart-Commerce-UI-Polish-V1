@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { adjacentLabel, adjacentProductId, detailPresentation } from '../src/domain/detailPresentation.ts'
+import { adjacentLabel, adjacentProductId, compactAdjacentLabel, detailDepthLines, detailDepthWidth, detailPresentation } from '../src/domain/detailPresentation.ts'
 
 test('neighbor labels distinguish the matching milk names without repeating a volume', () => {
  const large = {id:1,name:'TH true MILK ít đường',unit:'Hộp 180 ml'}
@@ -24,4 +24,21 @@ test('descriptions skip pack-dependent clauses and stage names use the short pro
  assert.equal(detailPresentation({name:'Trà',desc:'Lốc 6 lon 250ml. Vị trà thanh mát.'}).description,'Vị trà thanh mát.')
  assert.equal(detailPresentation({name:'Kẹo dẻo Zoo Jelly',desc:''}).tone,'amber')
  assert.equal(detailPresentation({name:'TH true MILK ít đường',desc:'Hộp 180ml.'}).led,'TRUE MILK')
+})
+
+test('depth poster splits known names and drops generic packaging without losing accents', () => {
+ const lines=(name:string)=>detailDepthLines(detailPresentation({name,desc:''}).led)
+ assert.deepEqual(lines('Red Bull 250ml'),['RED','BULL'])
+ assert.deepEqual(lines('TH true MILK ít đường 180ml'),['TRUE','MILK'])
+ assert.deepEqual(lines('Kẹo dẻo Zoo Jelly'),['ZOO','JELLY'])
+ assert.deepEqual(lines('Trà Ô Long ít đường 250 ml'),['TRÀ','Ô LONG'])
+ assert.deepEqual(lines('Kẹo dẻo Haribo Gói 80g'),['HARIBO'])
+ assert.deepEqual(lines('Oishi'),['OISHI'])
+ assert.ok(detailDepthWidth('WWW')>detailDepthWidth('III'))
+})
+
+test('desktop arrows keep the two matching milk sizes distinguishable in 72 pixels', () => {
+ assert.equal(compactAdjacentLabel('TH true MILK ít đường 110ml'),'Milk 110ml')
+ assert.equal(compactAdjacentLabel('TH true MILK ít đường 180ml'),'Milk 180ml')
+ assert.equal(compactAdjacentLabel('Kẹo dẻo Zoo Jelly Gói 100g'),'Zoo Jelly')
 })
