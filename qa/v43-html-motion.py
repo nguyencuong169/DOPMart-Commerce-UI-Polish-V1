@@ -14,7 +14,7 @@ probe = """(() => {
   let slot = this.matches('#stage > .screen') ? 'screen' :
    this.matches('.product-intro') ? 'intro' : this.matches('.purchase') ? 'purchase' :
    this.matches('.detail-stage .feature') ? 'stage-art' : this.matches('.feature .pack') ? 'pack' : this.matches('.surface') ? 'surface' :
-   this.matches('.shelf-grid .pair') ? 'shelf-pack' : '';
+   this.matches('.shelf-grid .pair') ? 'shelf-pack' : this.matches('.shelf-grid .item') ? 'shelf-card' : '';
   if(slot)stageMotion.push({slot, duration:options.duration, delay:options.delay,
    ease:options.easing, frames, screen:this.closest('.screen')?.className});
   return animate.call(this,frames,options);
@@ -72,7 +72,9 @@ def verify_case(page, width, height, reduced, reference):
     assert [(x["slot"],x["duration"],x["delay"]) for x in entry]==([] if reduced else [
         ("intro",260,0),("purchase",280,65),("stage-art",300,35)]),entry
     opening=played(page,"a.slot==='screen'&&a.frames.at(-1).opacity===.68")
-    assert [x["duration"] for x in opening]==([] if reduced else [140]),opening
+    assert not opening,opening
+    exit_cards=played(page,"a.slot==='shelf-card'&&a.frames.at(-1).transform==='translateY(100vh)'")
+    assert [(x["duration"],x["delay"]) for x in exit_cards]==([] if reduced else [(290,197),(290,163),(290,129)]),exit_cards
     page.evaluate("stageMotion.length=0")
     if not reduced:
         # Deliver both taps during the same reveal, regardless of host scheduling.

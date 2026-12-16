@@ -9,9 +9,7 @@
 #viewport .shelf .pages{right:max(6px,env(safe-area-inset-right));justify-content:center;width:var(--hit)}
 #viewport .shelf .pages button{width:var(--hit);height:var(--hit)}
 #viewport .shelf .pages::before{font-size:var(--label)}
-.shelf-grid{margin-inline:max(4vw,44px)}
 @media(max-width:800px),(max-aspect-ratio:11/10){
- .shelf-grid{margin-inline:max(6.5vw,24px)}
  #viewport .shelf .pages{right:env(safe-area-inset-right);pointer-events:none}
  #viewport .shelf .pages button{pointer-events:auto;justify-content:flex-end;padding-right:3px}
  #viewport .shelf .pages::before{justify-self:end;margin-right:6px}

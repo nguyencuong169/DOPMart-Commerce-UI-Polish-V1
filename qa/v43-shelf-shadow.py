@@ -1,0 +1,65 @@
+"""Compare the actual shelf shadow to the attached standalone HTML."""
+import os
+from urllib.parse import urlparse
+from playwright.sync_api import expect, sync_playwright
+from v43_detail_fixtures import root, products, assets, shots
+
+reference=os.environ["V43_HTML_REFERENCE"]
+before=os.getenv("V43_OLD_URL")
+for url in (reference,before):
+    if url: assert urlparse(url).hostname in ("localhost","127.0.0.1","::1")
+measure="""card=>{
+ const shade=card.querySelector('.pair>.shade'),pair=shade.parentElement;
+ const css=getComputedStyle(shade),style=getComputedStyle(pair);
+ const anchorX=shade.offsetLeft+shade.offsetWidth*.78;
+ const anchorY=shade.offsetTop+shade.offsetHeight*.48;
+ const pack=card.querySelector('.ground-pack');
+ return {paint:css.backgroundImage,filter:css.filter,transform:css.transform,
+  height:shade.offsetHeight/pair.offsetHeight,span:shade.offsetWidth/pair.offsetWidth,
+  after:getComputedStyle(shade,'::after').content,
+  footX:pack?Math.abs(anchorX-pair.offsetWidth/2-(parseFloat(style.getPropertyValue('--floor-x'))/100-.5)*pack.offsetWidth):null,
+  footY:pack?Math.abs(anchorY-pair.offsetHeight*parseFloat(style.getPropertyValue('--floor-y'))/100):null,
+  echo:!!card.querySelector('.pack-reflection')
+ };
+}"""
+shots.mkdir(parents=True,exist_ok=True)
+catalog=[*products,*[{**p,"id":f"shelf-shadow-{i}","name":"Thử "+p["name"]} for i,p in enumerate(products*2)]]
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
+    for w,h in ((1440,900),(390,844),(320,568)):
+        data={}
+        for label,url in [("html",reference),("after",root)]+([("before",before)] if before and w!=320 else []):
+            p=browser.new_page(viewport={"width":w,"height":h},has_touch=w<800,reduced_motion="reduce")
+            if label!="html":
+                p.route("**/api/products?*",lambda r:r.fulfill(json=catalog))
+                p.route("**/api/categories",lambda r:r.fulfill(json=[{"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"}]))
+                p.route("**/uploads/products/**",lambda r:r.fulfill(path=assets/urlparse(r.request.url).path.lstrip("/")))
+            p.goto(url+("#san-pham" if label=="html" else "/#san-pham"),wait_until="domcontentloaded")
+            cards=p.locator(".shelf-grid .item")
+            expect(cards.first).to_be_visible()
+            p.evaluate("document.fonts.ready")
+            data[label]=[]
+            for n in range(4):
+                card=cards.nth(n)
+                if label!="html":
+                    card.locator(".ground-art-window img").first.evaluate("img=>img.decode()")
+                    expect(card.locator(".pack-reflection").first).to_be_visible()
+                data[label].append(card.evaluate(measure))
+            if w!=320:p.screenshot(path=str(shots/f"shelf-shadow-{w}-{label}.png"),animations="disabled")
+            if label=="after" and w>=800:
+                p.emulate_media(reduced_motion="no-preference")
+                card=cards.first
+                card.locator(".shop-card-link").hover()
+                expect(card.locator(".shade")).to_have_css("scale","1.19 1.15")
+                p.mouse.move(0,0)
+                expect(card.locator(".shade")).to_have_css("scale","none")
+            p.close()
+        reference_by_shape=data["html"][0]
+        for a in data["after"]:
+            for k in ("paint","filter","transform"):
+                assert a[k]==reference_by_shape[k],(k,a,reference_by_shape)
+            assert abs(a["height"]-.16)<.014 and min(abs(a["span"]-2.8),abs(a["span"]-3.15))<.12,a
+            assert a["after"]=="none" and a["echo"],a
+            assert a["footX"]<2 and a["footY"]<3,a
+        print(f"PASS {w}×{h}: HTML paint, rotated leftward, at the API image foot",flush=True)
+    browser.close()

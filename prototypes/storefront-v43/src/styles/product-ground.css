@@ -42,11 +42,11 @@
 #viewport{--showroom-cast-angle:30deg}
 /* The contact stays at the foot. A separate 30° cast extends down-right,
    leaving the reflection on the vertical axis. */
-#viewport .shop-card .shop-art .shade{
+#viewport .shop-card .shop-art .shade:not(:where(.shelf-grid .pair > .shade)){
  --cast-anchor:29%;
  background:radial-gradient(ellipse 27% 30% at var(--cast-anchor) 53%,color-mix(in srgb,black 75%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 76%,transparent) 36%,transparent 100%)
 }
-#viewport .shop-card .shop-art .shade::after{
+#viewport .shop-card .shop-art .shade:not(:where(.shelf-grid .pair > .shade))::after{
  content:"";position:absolute;left:var(--cast-anchor);top:50%;width:70%;height:90%;
  transform-origin:0 50%;transform:translateY(-50%) rotate(var(--showroom-cast-angle));
  background:radial-gradient(ellipse 77% 48% at 7% 50%,color-mix(in srgb,black 56%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 56%,transparent) 44%,transparent 100%)
@@ -58,7 +58,8 @@
    rather than just the thick base of a jar. Leave a visible gap between the surfaces. */
 @media(min-width:801px) and (min-height:526px) and (min-aspect-ratio:11/10){
  #viewport .shop-card .shop-art{--mirror-gap:clamp(9px,.78vw,13px);--card-mirror-scale:.62}
- #viewport .shelf-grid{--art-gap:clamp(27px,calc(var(--pack-height)*.17),43px)}
+ /* Keep a small gap for the echo without increasing the HTML card's caption margin. */
+ #viewport .shelf-grid .shop-card .shop-art{--mirror-gap:min(clamp(9px,.78vw,13px),calc(var(--art-gap) * .42))}
  #viewport .combo-catalog .shop-grid.combo-grid{--art-gap:clamp(23px,2.65svh,32px)}
  #viewport :is(.mirror,.shelf-grid) .shop-art .pack-reflection{
   --mirror-alpha:.57;--mirror-depth:37%;
@@ -72,13 +73,13 @@
  #viewport :is(.mirror,.shelf-grid) .ensemble .pack-reflection{--mirror-depth:23%;--mirror-alpha:.41}
  #viewport .detail-stage{--detail-mirror-gap:clamp(16px,1.55vw,24px)}
  :is(.mirror,.shelf-grid) .shop-art .reflect-sprite::after{translate:0 var(--mirror-gap)}
- #viewport .shop-card .shop-art .shade{
+ #viewport .shop-card .shop-art .shade:not(:where(.shelf-grid .pair > .shade)){
   background:radial-gradient(ellipse 26% 23% at var(--cast-anchor) 50%,color-mix(in srgb,black 78%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 53%,transparent) 49%,transparent 100%)
  }
- #viewport .shop-card:not(.single-artwork) .pair .shade{
+ #viewport .shop-card:not(.single-artwork,.item) .pair .shade{
   left:50%;right:auto;bottom:-5%;width:164%;transform:translateX(-29%);opacity:.78
  }
- #viewport .shop-card .shop-art .shade::after{
+ #viewport .shop-card .shop-art .shade:not(:where(.shelf-grid .pair > .shade))::after{
   left:auto;right:calc(100% - var(--cast-anchor) - 7%);top:50%;
   width:clamp(88px,67cqi,210px);height:78%;transform:translateY(-50%);
   background:

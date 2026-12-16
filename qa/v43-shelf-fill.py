@@ -1,4 +1,4 @@
-"""The V43 shelf fills right-to-left once per visible card, without touching commerce."""
+"""Compare real shelf WAAPI keyframes with the supplied DOP-Mart.htm."""
 import os
 from urllib.parse import urlparse
 from playwright.sync_api import expect,sync_playwright
@@ -20,27 +20,41 @@ for group,count in [("snacks",18),("candy",12)]:
         item["imagePath"]=f"/uploads/products/sku-{sku}/{photo}"
         items.append(item)
 shots.mkdir(parents=True,exist_ok=True)
+hook=r"""(()=>{
+  window.effects=[];
+  const native=Element.prototype.animate;
+  Element.prototype.animate=function(frames,options){
+    const a=native.call(this,frames,options);
+    const card=this.closest('.shelf-grid .item');
+    const type=this.matches('.item')?'exit':this.matches('.pair,.ensemble')?'art':
+      this.matches('strong')?'title':this.matches('.price-line')?'price':'';
+    if(card && type)effects.push({slot:[...card.parentElement.children].indexOf(card),type,options,frames});
+    if(this.matches('.shelf>.shelf-links,.shelf>.pages'))
+      effects.push({slot:-1,type:this.matches('.pages')?'pages':'heading',options,frames});
+    return a;
+  };
+})()"""
+def phase(records,key,fill):
+    return [x for x in records if x['type']==key and x['options']['fill']==fill]
+def attached_reference(browser,w,h):
+    url=os.getenv('V43_HTML_REFERENCE')
+    if not url:return None
+    page=browser.new_page(viewport=dict(width=w,height=h))
+    page.add_init_script(hook)
+    page.goto(url+'#san-pham')
+    page.wait_for_function("effects.filter(e=>e.type==='art').length>=8")
+    entrance=page.evaluate("effects")
+    page.evaluate("effects=[];document.querySelector('.shelf .item .shop-card-link').click()")
+    page.wait_for_function("effects.filter(e=>e.type==='exit').length>=8")
+    exit=page.evaluate("effects")
+    page.close()
+    return entrance,exit
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
     for w,h,mode in [(1440,900,"no-preference"),(390,844,"no-preference"),(390,844,"reduce")]:
+        reference=attached_reference(browser,w,h) if mode!="reduce" else None
         page=browser.new_page(viewport=dict(width=w,height=h),reduced_motion=mode,has_touch=w<800)
-        page.add_init_script(r"""(()=>{
-          window.entrances=[];
-          const native=Element.prototype.animate;
-          Element.prototype.animate=function(frames,options){
-            const a=native.call(this,frames,options);
-            if(this.matches('.shelf-grid .shop-card')){
-              const grid=this.parentElement;
-              entrances.push({
-                slot:[...grid.children].indexOf(this), delay:options.delay,
-                duration:options.duration, top:this.offsetTop,
-                start:frames[0].transform.match(/-?\d+(?=px)/g).map(Number),
-                sku:this.querySelector('[data-id]').dataset.id
-              });
-            }
-            return a;
-          };
-        })()""")
+        page.add_init_script(hook)
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))
         page.route("**/api/products?*",lambda r:r.fulfill(json=items))
@@ -48,70 +62,73 @@ with sync_playwright() as pw:
         page.route("**/uploads/products/**",lambda r:r.fulfill(path=assets/urlparse(r.request.url).path.lstrip("/"),content_type="image/webp"))
         page.goto(root+"/#san-pham")
         grid=page.locator(".shelf-grid")
-        cards=grid.locator(".shop-card")
+        cards=grid.locator(".item")
         expect(cards).to_have_count(len(items))
-        cols=int(grid.evaluate("x=>getComputedStyle(x).getPropertyValue('--cols')"))
-        assert cols==(4 if w>800 else 2)
-        def wait_group():
-            page.wait_for_function("""()=>document.querySelector('.shelf-grid')
-                .getAnimations({subtree:true}).every(a=>a.id!=='shelf-fill')""")
-        def select(label,n):
-            page.evaluate("window.entrances=[]")
-            page.locator(".shop-filters").get_by_role("button",name=label,exact=True).click()
-            expect(cards).to_have_count(n)
-        select("Snack",18)
-        if mode!='reduce':page.wait_for_function('(n)=>entrances.length>=n',arg=cols*2)
-        seen=page.evaluate("entrances")
-        if mode!="reduce":
-            assert all(x["start"][0]<0 and x["start"][1]<0 for x in seen),seen
-            by_slot={x["slot"]:x for x in seen}
-            first=[by_slot[i]["delay"] for i in range(cols*2)]
-            assert first[:cols]==sorted(first[:cols],reverse=True) and first[cols:]==first[:cols],seen
-            assert first[cols-1]==0 and first[0]>0 and len(set(first[:cols]))==cols,first
-            if w>800:
-                select("Kẹo",12)
-                page.evaluate("window.entrances=[]")
-                # Freeze actual browser animations on the same task as the category switch.
-                page.locator(".shop-filters").get_by_role("button",name="Snack",exact=True).evaluate("""async button=>{
-                  button.click();
-                  const grid=document.querySelector('.shelf-grid');
-                  const capture=()=>grid.getAnimations({subtree:true}).filter(a=>a.id==='shelf-fill');
-                  let effects=capture();
-                  for(let i=0;i<30&&effects.length<8;i++){
-                    await new Promise(r=>requestAnimationFrame(r));
-                    effects=capture()
-                  }
-                  if(effects.length<8)throw Error('Expected two rows in the first fill');
-                  window.shelfCapture=effects;
-                  for(const a of effects){a.pause();a.currentTime=88}
-                  const cards=[...grid.querySelectorAll('.shop-card')].slice(0,8);
-                  await Promise.all(cards.map(card=>card.querySelector('.main-pack img')?.decode()));
-                }""")
-                page.screenshot(path=str(shots/"shelf-v43-right-to-left.png"))
-                page.evaluate("shelfCapture.forEach(a=>a.currentTime=185)")
-                page.screenshot(path=str(shots/"shelf-v43-mid-fill.png"))
-                page.evaluate("shelfCapture.forEach(a=>a.finish())")
-        else: assert seen==[],seen
-        wait_group()
-        page.screenshot(path=str(shots/f"shelf-v43-{w}-{mode}.png"))
-        shown=page.evaluate("entrances.map(x=>x.sku)")
-        page.evaluate("window.scrollTo(0,innerHeight-80)")
-        if mode!="reduce":
-            page.wait_for_function("(n)=>entrances.length>n",arg=len(shown))
-            wait_group()
-            after=page.evaluate("entrances")
-            assert len({x["sku"] for x in after})==len(after)
-            assert max(x["duration"] for x in after[len(shown):])<min(x["duration"] for x in after[:len(shown)])
-            fresh=after[len(shown):]
-            for top in {x["top"] for x in fresh}:
-                new_row=sorted((x for x in fresh if x["top"]==top),key=lambda x:x["slot"])
-                if len(new_row)>1: assert [x["delay"] for x in new_row]==sorted((x["delay"] for x in new_row),reverse=True),fresh
-        page.evaluate("window.scrollTo(0,0)")
-        wait_group()
-        if mode!="reduce": assert page.evaluate("entrances.length")==len(after)
-        else: assert page.evaluate("entrances.length")==0
-        select("Kẹo",12)
-        wait_group()
+        records=page.evaluate("effects")
+        def entrances(records,total,filtering=False):
+            if mode=="reduce":
+                assert records==[],records
+                return
+            for key in ['art','title','price']:
+                batch=phase(records,key,'backwards')
+                assert len(batch)==total,(key,len(batch),total)
+                if reference:
+                    source=phase(reference[0],key,'backwards')
+                    assert batch[:8]==source[:8],(key,batch[:8],source[:8])
+            art=phase(records,'art','backwards')[:8]
+            assert [x['options']['delay'] for x in art]==[105,70,35,0,185,150,115,80],art
+            assert all(x['options']['duration']==555 for x in art),art
+            for key in ['heading','pages']:
+                chrome=phase(records,key,'backwards')
+                assert len(chrome)==(0 if filtering else 1),(key,chrome)
+                if reference and not filtering: assert chrome==phase(reference[0],key,'backwards')
+        entrances(records,len(items))
+        page.wait_for_function("!document.querySelector('.shelf').getAnimations({subtree:true}).some(a=>a.id.startsWith('html-shelf-'))")
+        page.evaluate("window.scrollTo({top:innerHeight,behavior:'instant'})")
+        page.wait_for_function("scrollY>0")
+        page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+        assert page.evaluate("effects")==records
+        page.evaluate("effects=[]")
+        page.locator(".shop-filters").get_by_role("button",name="Snack",exact=True).click()
+        expect(cards).to_have_count(18)
+        entrances(page.evaluate("effects"),18,True)
+        def depart(target,title):
+            page.wait_for_function("!document.querySelector('.shelf').getAnimations({subtree:true}).some(a=>a.id.startsWith('html-shelf-'))")
+            evidence=target.evaluate("""async element=>{
+              window.effects=[];
+              const old=document.querySelector('.screen.shelf');
+              const stage=document.querySelector('#stage');
+              const start=performance.now();
+              element.click();
+              const instant=stage.lastElementChild!==old;
+              const held=old.isConnected;
+              if(!instant)await new Promise(resolve=>{
+                const ob=new MutationObserver(()=>{
+                  if(stage.lastElementChild===old)return;
+                  ob.disconnect();resolve();
+                });
+                ob.observe(stage,{childList:true});
+              });
+              return {records:effects,held,time:performance.now()-start};
+            }""")
+            if mode=="reduce":
+                assert not evidence['records'],evidence
+            else:
+                out=phase(evidence["records"],'exit','forwards')
+                assert evidence["held"] and evidence["time"]>=430 and len(out)>8,evidence
+                assert [x['options']['delay'] for x in out[:8]]==[197,163,129,95,102,68,34,0],out[:8]
+                for key in ['exit','heading','pages']:
+                    if reference:
+                        assert phase(evidence['records'],key,'forwards')[:8]==phase(reference[1],key,'forwards')[:8]
+                assert all(x['frames'][-1]['transform']=='translateY(100vh)' for x in out),out[:8]
+            expect(page.locator(title)).to_be_visible()
+        depart(cards.first.locator(".shop-card-link"),".detail-stage")
+        page.evaluate("effects=[]")
+        page.locator(".return-list-heading").click()
+        expect(cards).to_have_count(18)
+        entrances(page.evaluate("effects"),18,True)
+        depart(page.locator("#topbar .brand"),".home-fold")
         assert not errors,errors
-        print(f"PASS {w}x{h} {mode}: {cols} columns, switch, scroll without replay",flush=True)
+        print(f"PASS {w}×{h} {mode}: original in, category, no scroll replay, back, exit to Detail and Home",flush=True)
         page.close()
+    browser.close()

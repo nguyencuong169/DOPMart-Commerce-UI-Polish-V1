@@ -91,19 +91,17 @@ with sync_playwright() as driver:
             const echoPack=mirror.closest('.ground-pack');
             const floor=echoPack.getBoundingClientRect().top+echoPack.offsetHeight*parseFloat(getComputedStyle(echoPack).getPropertyValue('--floor-y'))/100;
             return {cast:shadow.offsetWidth, pack:pair.offsetWidth,
-              castLeft:parseFloat(after.left)+parseFloat(after.width)/2 < shadow.offsetWidth*.29,
+              extraCast:after.content,
               gap:mirror.getBoundingClientRect().top-floor,
               echoEnd:mirror.getBoundingClientRect().top + depth,
               title:card.querySelector('strong').getBoundingClientRect().top,
-              castAngle:new DOMMatrix(getComputedStyle(shadow,'::after').transform).b};
+              castAngle:new DOMMatrix(getComputedStyle(shadow).transform).b};
         }""")
         expect(shelf.locator(".shade").first).to_be_visible()
         assert geometry["cast"] >= geometry["pack"]*1.20,geometry
+        assert geometry["extraCast"]=="none" and abs(geometry["castAngle"]+.04362)<.002,geometry
         if width>=801:
-            assert geometry["castLeft"] and abs(geometry["castAngle"])<.01,geometry
-            assert 9<=geometry["gap"]<=13,geometry
-        else:
-            assert abs(geometry["castAngle"]-.5)<.01,geometry
+            assert 0<geometry["gap"]<=13,geometry
         assert geometry["echoEnd"] <= geometry["title"]+2,geometry
         if width>=801:
             # Verify the cast is visible in the painted pixels, not just that CSS points left.
@@ -119,13 +117,13 @@ with sync_playwright() as driver:
                 {"x":int(floor["x"]-floor["half"])-85,"y":int(floor["y"])-3,"width":28,"height":8}
             ]
             before=[Image.open(BytesIO(page.screenshot(clip=box))).convert("L") for box in windows]
-            no_cast=page.add_style_tag(content="#viewport .shelf-grid .shop-art .shade::after{visibility:hidden!important}")
+            no_cast=page.add_style_tag(content="#viewport .shelf-grid .shop-art .shade{visibility:hidden!important}")
             after=[Image.open(BytesIO(page.screenshot(clip=box))).convert("L") for box in windows]
             no_cast.evaluate("tag=>tag.remove()")
             darkening=[sum(b-a for a,b in zip(old.tobytes(),new.tobytes()))/(old.width*old.height)
                        for old,new in zip(before,after)]
             assert darkening[0]>=5 and darkening[0]>darkening[1]+5,darkening
-            assert darkening[0]>darkening[2]>=1,darkening # Tail is visible but lighter.
+            assert darkening[0]>darkening[2]>=0,darkening # The penumbra fades out to the left.
         if width!=320:
             page.screenshot(path=str(shots/f"ground-shelf-{width}.png"),animations="disabled")
 

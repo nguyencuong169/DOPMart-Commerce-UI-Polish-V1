@@ -31,25 +31,6 @@ with sync_playwright() as pw:
         shelf=page.locator(".shelf-grid")
         bull=shelf.get_by_role("button",name=re.compile("^Red Bull,"))
         expect(bull).to_be_visible()
-        if preference!="reduce":
-            # A remounted right-hand card can finish decoding after the reveal budget.
-            page.evaluate("""()=>{
-              window.slowPackPath='sku-00362';window.slowPackMs=580;
-              window.pendingEvidence=[];
-              new MutationObserver(events=>{
-                for(const event of events)if(event.target.matches('.shop-card[data-shelf-art=pending]')){
-                  const im=event.target.querySelector(".main-pack img[src*='sku-00362']");
-                  if(im)pendingEvidence.push(getComputedStyle(event.target.querySelector('.pair')).opacity);
-                }
-              }).observe(document.querySelector('#stage'),{subtree:true,attributes:true,attributeFilter:['data-shelf-art']});
-            }""")
-            page.evaluate("location.hash='#san-pham?category=candy'")
-            expect(shelf.locator(".shop-card")).to_have_count(1)
-            page.evaluate("location.hash='#san-pham?category=drinks'")
-            page.wait_for_function("pendingEvidence.includes('0')")
-            slow=shelf.locator(".shop-card").filter(has=page.locator(".main-pack img[src*='sku-00362']"))
-            expect(slow).not_to_have_attribute("data-shelf-art","pending")
-        page.evaluate("window.slowPackPath='';")
         bull.locator(".main-pack img").evaluate("x=>x.decode()")
         bull.click()
         panel=page.locator("#stage>.screen:last-child")
