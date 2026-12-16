@@ -3990,9 +3990,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/templates/ProductDetailTemplate.vue": {
-    "mtime": 1797380225.1663992,
-    "seen": 1797380237.5834243,
-    "ast_hash": "76ee2a8e04145250c6a43166cc817f73",
+    "mtime": 1797381768.1319304,
+    "seen": 1797381796.1055348,
+    "ast_hash": "a0732aa3eab6032c8cee54f21890a0c3",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/templates/ValidatedForm.vue": {
@@ -4794,9 +4794,9 @@
     "semantic_hash": ""
   },
   "qa/v43-detail-polish.py": {
-    "mtime": 1797381114.510361,
-    "seen": 1797381178.7669353,
-    "ast_hash": "c8828a77d0d55f08563879c9a89d4063",
+    "mtime": 1797381843.62828,
+    "seen": 1797381853.4714396,
+    "ast_hash": "bae078acebf6f527528a276ca61ff7cd",
     "semantic_hash": ""
   },
   "docs/v43-detail-polish.md": {

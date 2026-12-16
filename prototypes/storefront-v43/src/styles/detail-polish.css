@@ -129,3 +129,17 @@
  #viewport .detail-polished{height:auto;grid-template-rows:44px auto auto;padding-top:49px;padding-bottom:12px}
  #viewport .detail-polished .portrait{height:63dvh}
 }
+
+/* Final detail-only adjustments; keep the existing stage and layout intact. */
+#viewport [data-detail-tone=milk] .detail-polished .purchase-btn:enabled{
+ background:#0f2540;color:var(--on-brand)
+}
+@media(hover:hover){
+ #viewport [data-detail-tone=milk] .detail-polished .purchase-btn:enabled:hover{background:#16355b}
+}
+@media(width > 800px) and (aspect-ratio > 11/10) and (height > 540px){
+ #viewport .detail-polished .purchase .sale-unit-options:has(> button:only-child){
+  grid-template-columns:clamp(144px,33%,180px)
+ }
+ #viewport .detail-polished .portrait .previous .direction-name{max-width:min(84px,calc(var(--edge) - 24px));font-size:11px}
+}

@@ -23,6 +23,17 @@ with sync_playwright() as p:
         intro=panel.locator(".product-intro")
         opt=panel.locator(".sale-unit-options")
         cta=panel.locator(".purchase-btn")
+        desktop = width>800 and width/height>1.1 and height>540
+        badge_text=panel.locator(".detail-amount > span")
+        def check_single_unit():
+            card=opt.get_by_role("button")
+            expect(card).to_have_count(1)
+            size=card.bounding_box()["width"]
+            if desktop:
+                assert 143.5<=size<=180.5
+                assert abs(card.bounding_box()["x"]-opt.bounding_box()["x"])<1
+            else:
+                assert abs(size-opt.bounding_box()["width"])<1
         def check_fit():
             assert page.evaluate("document.documentElement.scrollHeight <= innerHeight + 1")
             assert cta.bounding_box()["y"]+cta.bounding_box()["height"]<=height+1
@@ -30,6 +41,8 @@ with sync_playwright() as p:
         check_fit()
         expect(intro.locator("p")).not_to_contain_text("250ml")
         expect(panel.locator(".detail-amount")).to_have_text("Lon 250ml")
+        assert badge_text.inner_text().splitlines()==["Lon","250ml"]
+        assert cta.evaluate("x=>getComputedStyle(x).backgroundColor")=="rgb(255, 255, 255)"
         expect(panel.locator(".detail-watermark")).to_have_text("RED BULL")
         assert panel.locator(".feature>.pack").evaluate("(x)=>getComputedStyle(x,'::after').content")=="none"
         assert cta.bounding_box()["height"]==48
@@ -38,6 +51,9 @@ with sync_playwright() as p:
             assert len(labels)==2 and all(any(v in label for label in labels) for v in ("110ml","180ml")),labels
             left=panel.locator(".direction.previous").bounding_box()
             assert left["x"]+left["width"]+4<intro.bounding_box()["x"]
+            label=panel.locator(".direction.previous .direction-name")
+            assert label.bounding_box()["width"]<=84
+            assert intro.bounding_box()["x"]-label.bounding_box()["x"]-label.bounding_box()["width"]>=(16 if width>=1280 else 8)
         page.screenshot(path=str(shots/f"{width}-red-bull.png"))
         expect(opt.get_by_role("button",name="Lốc 6 lon 250ml",exact=False)).to_be_disabled()
         opt.get_by_role("button",name="Lốc 3 lon 250ml",exact=False).click()
@@ -50,9 +66,19 @@ with sync_playwright() as p:
         panel.locator(".detail-stage img").first.evaluate("img=>img.decode()")
         assert page.locator("#topbar").evaluate("x=>getComputedStyle(x).color")=="rgb(17, 52, 84)"
         check_fit()
+        check_single_unit()
+        assert badge_text.inner_text().splitlines()==["Hộp","110ml"]
+        assert cta.evaluate("x=>[getComputedStyle(x).backgroundColor,getComputedStyle(x).color]")==["rgb(15, 37, 64)","rgb(255, 255, 255)"]
+        if desktop:
+            cta.hover()
+            page.wait_for_function("getComputedStyle(document.querySelector('.purchase-btn')).backgroundColor==='rgb(22, 53, 91)'")
+            page.mouse.move(width/2,8)
+            page.wait_for_function("getComputedStyle(document.querySelector('.purchase-btn')).backgroundColor==='rgb(15, 37, 64)'")
         page.screenshot(path=str(shots/f"{width}-milk.png"))
         open_card("Zoo Jelly")
-        expect(opt.get_by_role("button")).to_have_count(1)
+        check_single_unit()
+        assert badge_text.inner_text().splitlines()==["Gói","100g"]
+        assert cta.evaluate("x=>getComputedStyle(x).backgroundColor")=="rgb(255, 255, 255)"
         expect(opt.get_by_role("button")).to_have_attribute("aria-pressed","true")
         expect(opt.get_by_role("button")).to_contain_text("Gói 100g")
         expect(panel.locator(".detail-watermark")).to_have_text("ZOO JELLY")

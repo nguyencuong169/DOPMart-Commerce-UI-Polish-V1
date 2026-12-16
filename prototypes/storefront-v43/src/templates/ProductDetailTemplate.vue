@@ -36,6 +36,12 @@ const presentation = computed(() => detailPresentation({name: selected.value.nam
 const intro = computed(() => combo.value ? base.value.desc : presentation.value.description)
 const navLabels = computed(() => (props.neighbors??[]).map(id => id===undefined ? '' :
  adjacentLabel(catalog[id], Object.values(catalog).filter(product=>product.baseId===undefined))))
+const amountLines = computed(() => {
+ const unit = selected.value.unit.trim()
+ const match = unit.match(/^(.+?)\s+(\d+(?:[.,]\d+)?\s*(?:ml|cl|lít|l|mg|kg|g))$/iu)
+  ?? unit.match(/^(\D+?)\s+(\d+\s+.+)$/u)
+ return match ? [match[1], match[2]] : [unit]
+})
 const type = computed(() => combo.value ? 'is-bundle' : drink.value ? 'is-drink' : 'is-snack')
 const caption = computed(() => base.value.parts ? itemCount(base.value)+' món / combo'
  : drink.value ? 'Dung tích' : 'Quy cách')
@@ -64,7 +70,9 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
           <i class="detail-led-glow" aria-hidden="true"></i><i class="shade" aria-hidden="true"></i>
           <ProductPack :key="sku" :sku="sku" studio />
         </div>
-        <span v-if="selected.unit" class="detail-amount">{{ selected.unit }}</span>
+        <span v-if="selected.unit" class="detail-amount">
+          <span>{{ amountLines[0] }}<template v-if="amountLines[1]"><br>{{ ' ' + amountLines[1] }}</template></span>
+        </span>
       </div>
       <button v-for="(direction, index) in directions" :key="direction.action" type="button" class="line-btn direction"
         :class="direction.className" :data-act="direction.action" :title="navLabels[index] || noun + ' ' + direction.label"
