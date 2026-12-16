@@ -1,7 +1,16 @@
 /* The only backdrop is a wide ambient gradient, never a localized glow. */
-#viewport .screen[data-detail-backdrop=dark]>.surface{
- background:radial-gradient(120% 100% at 68% 45%,var(--dp-bg-inner) 0%,var(--dp-bg-middle) var(--dp-bg-stop,59%),var(--dp-bg-outer) 100%);
+#viewport .screen[data-detail-backdrop=dark] .surface{
+ background:radial-gradient(var(--dp-ambient,120% 100% at 68% 45%),var(--dp-bg-inner) 0%,var(--dp-bg-middle) var(--dp-bg-stop,59%),var(--dp-bg-outer) 100%);
 }
-#viewport #stage>.screen[data-detail-backdrop]>.surface::after{background:none}
+#viewport #stage>.screen[data-detail-backdrop] .surface::after{background:none}
 .detail-bg-current{position:absolute;inset:0;z-index:-2;pointer-events:none}
 .screen.detail[data-stage-outgoing] .direction{visibility:hidden}
+
+.detail-curtain{position:absolute;inset:0;z-index:-1;pointer-events:none;will-change:transform}
+.detail-curtain>.surface{will-change:transform}
+
+/* Keep the warmest field behind the pack, not beneath small text. */
+.screen[data-detail-backdrop=dark]{--dp-ambient:76% 110% at 77% 43%}
+@media(max-width:800px),(max-aspect-ratio:11/10){
+ .screen[data-detail-backdrop=dark]{--dp-ambient:112% 42% at 50% 23%}
+}

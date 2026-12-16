@@ -1,4 +1,4 @@
-import { plain, type Product } from './catalog.ts'
+import { plain } from './catalog.ts'
 
 export interface BackdropPalette {
  inner: string
@@ -11,27 +11,12 @@ export type ExtractedTheme =
  | { isLightBg: false; palette: BackdropPalette }
 
 const hsl = (h: number, s: number, l: number) => `hsl(${h}, ${s}%, ${l}%)`
-const dark = (h: number): BackdropPalette => ({
- inner:hsl(h,58,22), middle:hsl(h,60,13), outer:hsl(h,62,8), stop:59,
-})
-// Product-specific studio canvases. Commerce colours remain untouched.
-const presets = {
- bull:{inner:'#16306B',middle:'#0B193D',outer:'#060E24',stop:58},
- amber:{inner:'#0D4B52',middle:'#072B31',outer:'#04191D',stop:60},
- berry:dark(274),
- lime:dark(155),
- strawberry:dark(335),
-} satisfies Record<string,BackdropPalette>
-
-export function presetProductTheme(product: Pick<Product,'name'|'sourceId'>, tone: string) {
- if(tone==='milk'||product.sourceId==='sku-00355'||product.sourceId==='sku-00362')return {tone:'milk' as const, isLightBg:true as const}
- const name=plain(product.name)
- const preset = tone==='bull'||product.sourceId==='sku-04990' ? 'bull' :
-  tone==='amber'||product.sourceId==='sku-03188' ? 'amber' :
-  product.sourceId==='sku-00334'||/\bxylitol.*\b(?:viet quat|blueberry)\b/.test(name) ? 'berry' :
-  product.sourceId==='sku-00341'||/\bxylitol.*\b(?:chanh|lime)\b/.test(name) ? 'lime' :
-  product.sourceId==='sku-00457'||/\bxylitol.*\b(?:dau|strawberry)\b/.test(name) ? 'strawberry' : null
- return preset ? {tone:preset,isLightBg:false as const,palette:presets[preset]} : null
+function dark(hue: number, saturation = 64, level = 22): BackdropPalette {
+ return {
+  inner:hsl(hue,saturation,level),
+  middle:hsl(hue,Math.max(52,saturation-5),Math.round(level*.56)),
+  outer:hsl(hue,Math.max(52,saturation-9),8),stop:59,
+ }
 }
 
 export function categoryBackdrop(category: string): BackdropPalette {
@@ -42,59 +27,112 @@ export function categoryBackdrop(category: string): BackdropPalette {
  return dark(hue)
 }
 
-// Saturated midtones carry the package colour; bucket smoothing wraps red at 0°.
+const radians=Math.PI/180
+const distance=(a:number,b:number)=>Math.abs((a-b+540)%360-180)
+
+interface Sample {hue:number; saturation:number; weight:number}
+
+/** One sampler for all SKU/unit artwork. Area outweighs accents, and hue wraps at red. */
 export function themeFromPixels(pixels: Uint8ClampedArray, fallbackHue = 202): ExtractedTheme | null {
- const bins = new Float64Array(36)
- let opaque=0, white=0
+ const bins=new Float64Array(36)
+ const samples:Sample[]=[]
+ let opaque=0,white=0,pale=0
  for(let i=0;i+3<pixels.length;i+=4){
   if(pixels[i+3]<200)continue
   opaque++
   const r=pixels[i]/255,g=pixels[i+1]/255,b=pixels[i+2]/255
   const high=Math.max(r,g,b),low=Math.min(r,g,b),diff=high-low,l=(high+low)/2
   const s=diff===0 ? 0 : diff/(1-Math.abs(2*l-1))
-  if(l>.82&&s<.25)white++
-  if(s<.25||l<.10||l>.90)continue
-  const sector=high===r ? (g-b)/diff : high===g ? (b-r)/diff+2 : (r-g)/diff+4
+  const sector=diff===0 ? 0 : high===r ? (g-b)/diff : high===g ? (b-r)/diff+2 : (r-g)/diff+4
   const hue=(sector*60+360)%360
-  // Weight by saturation, while avoiding tiny saturated logos overwhelming the wrapper.
-  bins[Math.round(hue/10)%36]+=s*s
+  if(l>.82&&s<.25)white++
+  if(l>.68&&(s<.32||hue>=165&&hue<=245))pale++
+  if(diff<.11||s<.25||l<.12||l>.93)continue
+  // Each colored pixel contributes almost equally; a tiny saturated logo cannot beat the field.
+  const weight=.75+.25*s
+  samples.push({hue,saturation:s,weight})
+  bins[Math.round(hue/10)%36]+=weight
  }
  if(!opaque)return null
- let hue=fallbackHue,best=0
+ let seed=fallbackHue,best=0
  for(let i=0;i<36;i++){
-  const score=bins[i]+.5*(bins[(i+35)%36]+bins[(i+1)%36])
-  if(score>best){best=score;hue=i*10}
+  const score=bins[i]+.55*(bins[(i+35)%36]+bins[(i+1)%36])+.18*(bins[(i+34)%36]+bins[(i+2)%36])
+  if(score>best){best=score;seed=i*10}
  }
- return white/opaque>.55
-  ? {isLightBg:true,inner:hsl(hue,48,92),outer:hsl(hue,48,88)}
-  : best>0 ? {isLightBg:false,palette:dark(hue)} : null
+ let x=0,y=0,strength=0,total=0
+ for(const sample of samples){
+  if(distance(sample.hue,seed)>27)continue
+  x+=Math.cos(sample.hue*radians)*sample.weight
+  y+=Math.sin(sample.hue*radians)*sample.weight
+  strength+=sample.saturation*sample.weight
+  total+=sample.weight
+ }
+ const hue=total ? (Math.round(Math.atan2(y,x)/radians)+360)%360 : fallbackHue
+ // White packaging and cool pale paper are distinct from saturated yellow wraps.
+ if(white/opaque>.55||(white/opaque>.12&&pale/opaque>.68)){
+  if(hue>=180&&hue<=228)return {isLightBg:true,inner:'',outer:''} // existing ice-blue surface tokens
+  return {isLightBg:true,inner:hsl(hue,48,93),outer:hsl(hue,48,89)}
+ }
+ if(!total)return null
+ const saturation=Math.round(60+Math.min(1,strength/total)*28)
+ // Equalize the apparent intensity across hue families, not just name-matched products.
+ const luma=.2126*Math.max(0,Math.min(1,Math.abs(hue/60-3)-1))
+  +.7152*Math.max(0,Math.min(1,2-Math.abs(hue/60-2)))
+  +.0722*Math.max(0,Math.min(1,2-Math.abs(hue/60-4)))
+ const level=Math.round(35-5*luma)
+ return {isLightBg:false,palette:dark(hue,saturation,level)}
 }
 
-const sampleSize = 32
-const cache = new Map<string,{pending:Promise<ExtractedTheme|null>;result?:ExtractedTheme|null}>()
-function sampleImage(url: URL): Promise<ExtractedTheme|null> {
+/** Opaque packshots can carry a near-white shared photo background, not packaging. */
+function discardPhotoMatte(pixels:Uint8ClampedArray,size:number,left:number,top:number,right:number,bottom:number){
+ const matte=(i:number)=>pixels[i*4+3]>240&&Math.min(pixels[i*4],pixels[i*4+1],pixels[i*4+2])>=242
+ const boundary:number[]=[]
+ for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++)
+  if(y===top||y===bottom||x===left||x===right)boundary.push(y*size+x)
+ if(boundary.filter(matte).length<boundary.length*.75)return
+ const queue=boundary.filter(matte)
+ for(let n=0;n<queue.length;n++){
+  const i=queue[n],x=i%size,y=Math.floor(i/size)
+  if(!matte(i))continue
+  pixels[i*4+3]=0
+  if(y>top)queue.push(i-size)
+  if(y<bottom)queue.push(i+size)
+  if(x>left)queue.push(i-1)
+  if(x<right)queue.push(i+1)
+ }
+}
+
+const sampleSize=32
+const cache=new Map<string,{pending:Promise<ExtractedTheme|null>;result?:ExtractedTheme|null}>()
+function sampleDecoded(image:HTMLImageElement){
+ try{
+  if(!image.naturalWidth||!image.naturalHeight)return null
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=sampleSize
+  const context=canvas.getContext('2d')
+  if(!context)return null
+  const scale=sampleSize/Math.max(image.naturalWidth,image.naturalHeight)
+  const w=Math.max(1,Math.round(image.naturalWidth*scale)),h=Math.max(1,Math.round(image.naturalHeight*scale))
+  const x=Math.floor((sampleSize-w)/2),y=Math.floor((sampleSize-h)/2)
+  context.drawImage(image,x,y,w,h)
+  const pixels=context.getImageData(0,0,sampleSize,sampleSize).data
+  discardPhotoMatte(pixels,sampleSize,x,y,x+w-1,y+h-1)
+  return themeFromPixels(pixels)
+ }catch{return null}
+}
+function sampleImage(url:URL):Promise<ExtractedTheme|null>{
  return new Promise(resolve=>{
-  const image = new Image()
+  const image=new Image()
+  image.fetchPriority='low'
   if(url.origin!==location.origin)image.crossOrigin='anonymous'
-  function finish(result: ExtractedTheme|null){
+  function finish(result:ExtractedTheme|null){
    clearTimeout(timer)
    image.onload=image.onerror=null
    resolve(result)
   }
   const timer=setTimeout(()=>finish(null),4500)
   image.onerror=()=>finish(null)
-  image.onload=()=>{
-   try{
-    const canvas=document.createElement('canvas')
-    canvas.width=canvas.height=sampleSize
-    const context=canvas.getContext('2d')
-    if(!context||!image.naturalWidth||!image.naturalHeight){finish(null);return}
-    const scale=sampleSize/Math.max(image.naturalWidth,image.naturalHeight)
-    const w=Math.max(1,image.naturalWidth*scale),h=Math.max(1,image.naturalHeight*scale)
-    context.drawImage(image,(sampleSize-w)/2,(sampleSize-h)/2,w,h)
-    finish(themeFromPixels(context.getImageData(0,0,sampleSize,sampleSize).data))
-   }catch{finish(null)}
-  }
+  image.onload=()=>finish(sampleDecoded(image))
   image.src=url.href
  })
 }
@@ -107,6 +145,17 @@ function absoluteImage(imageUrl: string) {
 export function cachedProductTheme(imageUrl: string) {
  const url=absoluteImage(imageUrl)
  return url?cache.get(url.href)?.result:undefined
+}
+/** The shelf already has this image decoded. Reuse it when the browser allows canvas access. */
+export function primeProductTheme(image:HTMLImageElement,url:string){
+ const expected=absoluteImage(url)
+ if(!expected||!image.complete||!image.naturalWidth||(image.currentSrc||image.src)!==expected.href)return
+ if(cachedProductTheme(url))return
+ if(expected.origin!==location.origin&&!image.crossOrigin)return
+ const result=sampleDecoded(image)
+ if(!result)return
+ cache.set(expected.href,{pending:Promise.resolve(result),result})
+ if(cache.size>256)cache.delete(cache.keys().next().value!)
 }
 export function extractProductTheme(imageUrl: string): Promise<ExtractedTheme|null> {
  const url=absoluteImage(imageUrl)

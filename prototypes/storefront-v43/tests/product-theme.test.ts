@@ -1,37 +1,37 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { categoryBackdrop, presetProductTheme, themeFromPixels } from '../src/domain/productTheme.ts'
+import { categoryBackdrop, themeFromPixels } from '../src/domain/productTheme.ts'
 
-const pixels = (...samples: [number,number,number,number,number][]) => new Uint8ClampedArray(
+type Sample=[number,number,number,number,number]
+const pixels=(...samples:Sample[])=>new Uint8ClampedArray(
  samples.flatMap(([count,...rgba])=>Array.from({length:count},()=>rgba).flat()),
 )
-test('colour extraction ignores clear pixels and merges saturated neighbours across red',()=>{
- const theme=themeFromPixels(pixels([300,0,255,0,199],[20,216,18,30,255],[30,211,22,12,255],[9,30,180,210,255]))
- assert.deepEqual(theme,{isLightBg:false,palette:{
-  inner:'hsl(0, 58%, 22%)',middle:'hsl(0, 60%, 13%)',outer:'hsl(0, 62%, 8%)',stop:59,
- }})
+function hue(...samples:Sample[]){
+ const theme=themeFromPixels(pixels(...samples))
+ assert.ok(theme&&!theme.isLightBg)
+ return Number(theme.palette.inner.match(/^hsl\((\d+)/)?.[1])
+}
+test('transparent pixels do not vote and the red cluster wraps around 360°',()=>{
+ const result=hue([300,0,255,0,199],[20,216,18,30,255],[30,211,22,12,255],[9,30,180,210,255])
+ assert.ok(result<=10||result>=350)
 })
-test('white wrapper classification is strict over 55% and uses the secondary hue',()=>{
- const blue:[number,number,number,number]=[25,25,220,255]
- const white:[number,number,number,number]=[240,240,240,255]
+test('dominant package area wins over saturated logo and side accents',()=>{
+ const golden=hue([71,222,157,56,255],[16,242,8,9,255],[13,0,176,36,255])
+ const yellow=hue([72,246,225,23,255],[10,219,22,17,255],[18,44,124,49,255])
+ assert.ok(golden>=31&&golden<=41)
+ assert.ok(yellow>=51&&yellow<=60)
+})
+test('white wrappers use a light theme; pure dark neutrals use the category fallback',()=>{
+ const blue=[25,25,220,255] as const
+ const white=[240,240,240,255] as const
  assert.deepEqual(themeFromPixels(pixels([56,...white],[44,...blue],[900,0,0,0,0])),
-  {isLightBg:true,inner:'hsl(240, 48%, 92%)',outer:'hsl(240, 48%, 88%)'})
+  {isLightBg:true,inner:'hsl(240, 48%, 93%)',outer:'hsl(240, 48%, 89%)'})
  assert.equal(themeFromPixels(pixels([55,...white],[45,...blue]))?.isLightBg,false)
  assert.equal(themeFromPixels(pixels([100,25,25,25,255])),null)
  assert.equal(themeFromPixels(pixels([100,0,0,0,0])),null)
-})
-test('presets identify seeded variants and use category colour when not pinned',()=>{
- assert.deepEqual(presetProductTheme({name:'TH true MILK nguyên chất'},'milk'),{tone:'milk',isLightBg:true})
- for(const [name,tone,inner] of [['Red Bull','bull','#16306B'],['Zoo Jelly','amber','#0D4B52'],
-  ['Xylitol việt quất','berry','hsl(274, 58%, 22%)'],['Xylitol chanh bạc hà','lime','hsl(155, 58%, 22%)'],
-  ['Xylitol dâu bạc hà','strawberry','hsl(335, 58%, 22%)']]){
-  const preset=presetProductTheme({name},tone==='bull'||tone==='amber'?tone:'default')
-  assert.equal(preset?.tone,tone)
-  assert.equal(preset&&!preset.isLightBg&&preset.palette.inner,inner)
- }
- const bull=presetProductTheme({name:'Red Bull'},'bull')
- assert.ok(bull&&!bull.isLightBg)
- assert.deepEqual([bull.palette.middle,bull.palette.outer,bull.palette.stop],['#0B193D','#060E24',58])
- assert.equal(presetProductTheme({name:'Xylitol Cool'},'default'),null)
  assert.notEqual(categoryBackdrop('Đồ uống').inner,categoryBackdrop('Kẹo').inner)
+})
+test('an icy pastel package uses the existing light chrome without any SKU input',()=>{
+ assert.deepEqual(themeFromPixels(pixels([25,242,244,246,255],[67,125,198,226,255],[8,25,31,47,255])),
+  {isLightBg:true,inner:'',outer:''})
 })

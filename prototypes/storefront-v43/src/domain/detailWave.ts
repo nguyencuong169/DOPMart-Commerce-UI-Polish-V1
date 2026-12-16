@@ -1,30 +1,19 @@
 export type WaveEdge = 'right' | 'left' | 'bottom' | 'top'
 
-/** Closed SVG path in CSS pixels. Overscan and vanishing bend avoid seams. */
-export function detailWavePath(w:number,h:number,edge:WaveEdge,progress:number):string {
- const p=Math.max(0,Math.min(1,progress))
- const m=3, W=w+m,H=h+m
+/** Static curved leading edge. Its container travels; the paint inside stays fixed. */
+export function detailWaveCurtain(w:number,h:number,edge:WaveEdge) {
  const vertical=edge==='right'||edge==='left'
- const distance=vertical?w:h
- const a=Math.sin(Math.PI*p)*Math.min(distance*.12,94)
- const span=(distance+m*2)*p-m
- const n=(value:number)=>Math.round(value*10)/10
- switch(edge){
-  case 'right': {
-   const x=n(w-span)
-   return `M ${W} ${-m} H ${x} C ${n(x+a)} ${n(h*.28)} ${n(x-a*.86)} ${n(h*.7)} ${x} ${H} H ${W} Z`
-  }
-  case 'left': {
-   const x=n(span)
-   return `M ${-m} ${-m} H ${x} C ${n(x-a)} ${n(h*.28)} ${n(x+a*.86)} ${n(h*.7)} ${x} ${H} H ${-m} Z`
-  }
-  case 'bottom': {
-   const y=n(h-span)
-   return `M ${-m} ${H} V ${y} C ${n(w*.28)} ${n(y+a*.86)} ${n(w*.72)} ${n(y-a)} ${W} ${y} V ${H} Z`
-  }
-  case 'top': {
-   const y=n(span)
-   return `M ${-m} ${-m} V ${y} C ${n(w*.28)} ${n(y-a*.86)} ${n(w*.72)} ${n(y+a)} ${W} ${y} V ${-m} Z`
-  }
- }
+ const extent=vertical?w:h
+ const bend=Math.min(extent*.14,96)
+ const inset=bend+4
+ const travel=extent+inset*2
+ const W=w+inset,H=h+inset
+ const p=(n:number)=>Number(n.toFixed(1))
+ const x=edge==='right'?-inset:W
+ const y=edge==='bottom'?-inset:H
+ const sign=edge==='right'||edge==='bottom'?1:-1
+ const path=vertical
+  ? `M ${edge==='right'?W:-inset} ${-inset} H ${x} C ${p(x+sign*bend*2)} ${p(h*.23)} ${p(x-sign*bend*.5)} ${p(h*.76)} ${x} ${H} H ${edge==='right'?W:-inset} Z`
+  : `M ${-inset} ${edge==='bottom'?H:-inset} V ${y} C ${p(w*.23)} ${p(y+sign*bend*2)} ${p(w*.76)} ${p(y-sign*bend*.5)} ${W} ${y} V ${edge==='bottom'?H:-inset} Z`
+ return { path, axis:vertical?'X':'Y', offset:p(sign*travel) }
 }

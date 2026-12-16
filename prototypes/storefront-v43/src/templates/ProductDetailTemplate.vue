@@ -9,7 +9,7 @@ import ChoiceGroup from '../components/common/ChoiceGroup.vue'
 import AppIcon from '../components/AppIcon.vue'
 import ComboShowcase from '../components/ComboShowcase.vue'
 import { comboPricing } from '../domain/comboPricing'
-import { adjacentLabel, compactAdjacentLabel, detailDepthLines, detailDepthWidth, detailPresentation } from '../domain/detailPresentation'
+import { adjacentLabel, detailDepthLines, detailDepthWidth, detailPresentation } from '../domain/detailPresentation'
 import ProductPack from '../components/ProductPack.vue'
 
 const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; neighbors?: (number | undefined)[] }>()
@@ -80,16 +80,18 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
           <span>{{ amountLines[0] }}<template v-if="amountLines[1]"><br>{{ ' ' + amountLines[1] }}</template></span>
         </span>
       </div>
-      <button v-for="(direction, index) in directions" :key="direction.action" type="button" class="line-btn direction"
-        :class="direction.className" :data-act="direction.action" :title="navLabels[index] || noun + ' ' + direction.label"
-        :aria-label="noun + ' ' + direction.label + (navLabels[index] ? ': ' + navLabels[index] : '')">
-        <span class="direction-icon"><svg class="step-arrow" aria-hidden="true" viewBox="0 0 46 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2 11H44M34 2L44 11L34 20" />
-        </svg></span><span v-if="navLabels[index]" class="direction-name">
-          <span class="direction-name-full">{{ navLabels[index] }}</span>
-          <span v-if="!combo" class="direction-name-short">{{ compactAdjacentLabel(navLabels[index]) }}</span>
-        </span>
-      </button>
+      <component :is="combo ? 'div' : 'nav'" :class="combo ? 'combo-directions' : 'detail-switcher'"
+        :aria-label="combo ? undefined : 'Chuyển sản phẩm'">
+        <button v-for="(direction, index) in directions" :key="direction.action" type="button" class="line-btn direction"
+          :class="direction.className" :data-act="direction.action" :title="navLabels[index] || noun + ' ' + direction.label"
+          :aria-label="noun + ' ' + direction.label + (navLabels[index] ? ': ' + navLabels[index] : '')">
+          <svg class="step-arrow" aria-hidden="true" :viewBox="combo ? '0 0 46 22' : '0 0 68 20'"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path :d="combo ? 'M2 11H44M34 2L44 11L34 20' : 'M2 10H66M58 2L66 10L58 18'" />
+          </svg>
+          <span v-if="navLabels[index]" class="direction-name">{{ navLabels[index] }}</span>
+        </button>
+      </component>
     </div>
     <div class="purchase">
       <div v-if="pricing" class="combo-summary">

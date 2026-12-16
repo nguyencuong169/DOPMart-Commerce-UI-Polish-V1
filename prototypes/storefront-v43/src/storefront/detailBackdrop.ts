@@ -1,50 +1,74 @@
 import { productCategoryName, type Product } from '../domain/catalog'
 import { detailPresentation } from '../domain/detailPresentation'
-import { cachedProductTheme, categoryBackdrop, extractProductTheme, presetProductTheme, type BackdropPalette } from '../domain/productTheme'
+import { cachedProductTheme, categoryBackdrop, extractProductTheme, type ExtractedTheme } from '../domain/productTheme'
 
 export function createDetailBackdrop(stage: HTMLElement) {
- const jobs=new WeakMap<HTMLElement,object>()
- function dark(screen:HTMLElement,tone:string,palette:BackdropPalette){
-  screen.dataset.detailTone=tone
+ const jobs=new WeakMap<HTMLElement,AbortController>()
+ const fades=new WeakMap<HTMLElement,Animation>()
+ const reduce=matchMedia('(prefers-reduced-motion:reduce)')
+ function paint(screen:HTMLElement,tone:string,theme:ExtractedTheme,source:string){
+  screen.dataset.detailTone=theme.isLightBg?'milk':tone==='milk'?'default':tone
+  screen.dataset.detailPalette=source
+  if(theme.isLightBg){
+   screen.dataset.detailBackdrop=theme.inner?'light-auto':'light-fixed'
+   if(theme.inner)screen.style.setProperty('--detail-wash',theme.inner)
+   else screen.style.removeProperty('--detail-wash')
+   if(theme.outer)screen.style.setProperty('--detail-canvas',theme.outer)
+   else screen.style.removeProperty('--detail-canvas')
+   return
+  }
   screen.dataset.detailBackdrop='dark'
-  screen.style.setProperty('--dp-bg-inner',palette.inner)
-  screen.style.setProperty('--dp-bg-middle',palette.middle)
-  screen.style.setProperty('--dp-bg-outer',palette.outer)
-  screen.style.setProperty('--dp-bg-stop',palette.stop+'%')
+  for(const key of ['inner','middle','outer'] as const)screen.style.setProperty('--dp-bg-'+key,theme.palette[key])
+  screen.style.setProperty('--dp-bg-stop',theme.palette.stop+'%')
   screen.style.removeProperty('--detail-wash')
   screen.style.removeProperty('--detail-canvas')
  }
- function light(screen:HTMLElement,extracted?:{inner:string;outer:string}){
-  screen.dataset.detailTone='milk'
-  screen.dataset.detailBackdrop=extracted?'light-auto':'light-fixed'
-  if(extracted){
-   screen.style.setProperty('--detail-wash',extracted.inner)
-   screen.style.setProperty('--detail-canvas',extracted.outer)
-  }else{
-   screen.style.removeProperty('--detail-wash')
-   screen.style.removeProperty('--detail-canvas')
-  }
+ function clear(screen:HTMLElement){
+  jobs.get(screen)?.abort()
+  jobs.delete(screen)
+  fades.get(screen)?.cancel()
+  fades.delete(screen)
  }
  function show(screen:HTMLElement,product:Product){
-  const job={}
+  clear(screen)
+  const job=new AbortController()
   jobs.set(screen,job)
+  // Tone retains existing badge treatment only. The background never branches on name/SKU.
   const tone=detailPresentation(product).tone
-  const preset=presetProductTheme(product,tone)
-  if(preset){
-   if(preset.isLightBg)light(screen)
-   else dark(screen,preset.tone,preset.palette)
-   return
-  }
   const url=product.image
   const cached=url?cachedProductTheme(url):undefined
-  if(cached?.isLightBg){light(screen,cached);return}
-  dark(screen,tone,cached?.palette??categoryBackdrop(productCategoryName(product.cat)))
+  const fallback:ExtractedTheme={isLightBg:false,palette:categoryBackdrop(productCategoryName(product.cat))}
+  function apply(theme:ExtractedTheme,source:string){
+   if(job.signal.aborted)return
+   const surface=screen.querySelector<HTMLElement>('.surface')
+   if(surface?.dataset.bgWave){
+    const waveTime=surface.getAnimations()[0]?.currentTime
+    if(!reduce.matches&&typeof waveTime==='number'&&waveTime<88){paint(screen,tone,theme,source);return}
+    screen.addEventListener('detail-stage-ready',()=>apply(theme,source),{once:true,signal:job.signal})
+    return
+   }
+   const previous=surface&&screen.isConnected?getComputedStyle(surface).background:null
+   paint(screen,tone,theme,source)
+   if(!surface||!previous||previous===getComputedStyle(surface).background||reduce.matches)return
+   // Cold artwork may resolve after the wave. Dissolve from the old ambient paint
+   // without remounting the card, changing focus, or restarting the stage timeline.
+   const underlay=document.createElement('div')
+   underlay.className='detail-bg-current'
+   underlay.style.background=previous
+   surface.before(underlay)
+   const effect=surface.animate([{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'})
+   fades.set(screen,effect)
+   const cleanup=()=>{underlay.remove();if(fades.get(screen)===effect)fades.delete(screen)}
+   void effect.finished.then(cleanup,cleanup)
+  }
+  const keepCurrent=screen.isConnected&&!!screen.dataset.detailPalette&&url&&cached===undefined
+  if(!keepCurrent)apply(cached??fallback,cached?'artwork':'category')
   if(!url||cached!==undefined)return
   void extractProductTheme(url).then(result=>{
-   if(!result||jobs.get(screen)!==job||stage.lastElementChild!==screen||screen.inert)return
-   if(result.isLightBg)light(screen,result)
-   else dark(screen,tone,result.palette)
+   if(job.signal.aborted||stage.lastElementChild!==screen||screen.inert)return
+   if(result)apply(result,'artwork')
+   else if(keepCurrent)apply(fallback,'category')
   })
  }
- return {show,clear:(screen:HTMLElement)=>jobs.delete(screen)}
+ return {show,clear}
 }

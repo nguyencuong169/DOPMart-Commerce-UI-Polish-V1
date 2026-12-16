@@ -156,18 +156,9 @@ export function leaveSpatialPage(screen:Element,from:'home'|'shelf'){
 export function enterSpatialPage(screen:Element,view:'home'|'shelf'){
  const tl=gsap.timeline()
  if(view==='shelf'){
-  const grid=screen.querySelector('.shelf-grid')
-  const all=nodes(screen,'.shelf-grid .shop-card')
-  const group=all.filter(card=>{
-   const box=card.getBoundingClientRect()
-   return clamp(box.bottom/innerHeight)>0&&box.top<innerHeight
-  })
-  const columns=grid?Number(getComputedStyle(grid).getPropertyValue('--cols'))||4:4
-  const count=Math.ceil(group.length/columns)
+  // The shelf owns the column sequence, including the first fold.
   tl.fromTo(nodes(screen,'.shelf-links'),{y:-16,opacity:0},
    {y:0,opacity:1,duration:.28,ease:'power3.out',clearProps:'transform,opacity'},0)
-  if(group.length)tl.fromTo(group,{y:36,scale:.92,opacity:0},{y:0,scale:1,opacity:1,duration:.4,
-   ease:'power3.out',stagger:{amount:.22,from:'start',grid:[count,columns]},clearProps:'transform,opacity'},0)
  }else{
   tl.fromTo(nodes(screen,'.home-fold .copy,.home-fold .showcase,.office-links .office-link'),
    {opacity:0,y:16},{opacity:1,y:0,duration:.29,stagger:.038,ease:'power3.out',clearProps:'transform,opacity'})

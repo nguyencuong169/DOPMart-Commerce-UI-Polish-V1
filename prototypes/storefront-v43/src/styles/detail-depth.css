@@ -1,30 +1,29 @@
 /* Backdrop, sculpted lettering, shadows, then the physical pack and badge. */
 .detail-depth {
- --depth-size:clamp(7.2rem,14.5vw,14.5rem);
+ --depth-size:clamp(8.4rem,17vw,17rem);
  --depth-lift:clamp(20px,13cqh,84px);
  --depth-tone:color-mix(in srgb,var(--on-brand) 88%,var(--dp-bg-inner));
- --depth-fill:linear-gradient(180deg,color-mix(in srgb,var(--depth-tone) 14%,transparent),color-mix(in srgb,var(--depth-tone) 3%,transparent));
- position:absolute;z-index:-2;left:50%;top:41%;translate:-50% calc(-50% - var(--depth-lift));
+ --depth-fill:linear-gradient(180deg,color-mix(in srgb,var(--depth-tone) 41%,transparent),color-mix(in srgb,var(--depth-tone) 22%,transparent));
+ position:absolute;z-index:-2;left:50%;top:43%;translate:-50% calc(-50% - var(--depth-lift));
  inline-size:100%;pointer-events:none;user-select:none;
- text-align:center;text-transform:uppercase;line-height:.88;letter-spacing:.02em;font-weight:900;
- color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--on-brand) 5%,transparent);
+ text-align:center;text-transform:uppercase;line-height:.88;letter-spacing:.02em;font-weight:800;
+ color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--depth-tone) 24%,transparent);
 }
 .detail-depth-ink{
  translate:var(--stage-text-x,0px) var(--stage-text-y,0px);
 }
-[data-stage-choreography] .detail-depth-ink{overflow:clip;overflow-clip-margin:6px}
 .detail-depth-ink>span{
  display:block;white-space:nowrap;scale:1.12 1;
- font-size:min(var(--depth-size),calc(100cqw / var(--depth-line-width)),39cqh);
+ font-size:min(var(--depth-size),calc(115cqw / var(--depth-line-width)),46cqh);
  background:var(--depth-fill);-webkit-background-clip:text;background-clip:text;
 }
 .detail-depth-ink>span:nth-child(2){scale:1.22 1}
 [data-detail-tone=milk] .detail-depth {
- --depth-fill:linear-gradient(180deg,color-mix(in srgb,var(--detail-ink) 8.5%,transparent),color-mix(in srgb,var(--detail-ink) 2%,transparent));
+ --depth-fill:linear-gradient(180deg,color-mix(in srgb,var(--detail-ink) 21%,transparent),color-mix(in srgb,var(--detail-ink) 10%,transparent));
  -webkit-text-stroke:0;
 }
 @media(max-width:800px),(max-aspect-ratio:11/10){
- .detail-depth{--depth-size:clamp(4.2rem,23vw,6.2rem);--depth-lift:clamp(12px,9cqh,45px)}
+ .detail-depth{--depth-size:clamp(4.8rem,26.5vw,7.4rem);--depth-lift:clamp(12px,9cqh,45px)}
  .detail-depth-ink>span:nth-child(2){scale:1.17 1}
 }
 @media(orientation:landscape) and (max-height:540px){

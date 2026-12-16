@@ -13,10 +13,10 @@
  --detail-line:color-mix(in srgb,var(--detail-ink) 32%,transparent);
  --detail-control:color-mix(in srgb,var(--detail-ink) 7%,transparent)
 }
-.screen[data-detail-tone=milk]>.surface{
+.screen[data-detail-tone=milk] .surface{
  background:radial-gradient(ellipse at 76% 38%,var(--detail-wash),var(--detail-canvas) 85%)
 }
-#viewport .screen[data-detail-tone=milk]>.surface::after{background:none}
+#viewport .screen[data-detail-tone=milk] .surface::after{background:none}
 #viewport[data-view=detail]:has(#stage>.screen[data-detail-tone=milk]:last-child) #topbar{
  color:#113454;--logo-wordmark:currentColor
 }
@@ -43,7 +43,11 @@
 }
 #viewport .detail-polished :is(.more-facts,.variant-label,.current-price del,.active-member){color:var(--detail-muted)}
 #viewport .detail-polished .current-price{border-color:var(--detail-line);margin-top:14px;padding-bottom:10px}
-#viewport .detail-polished .portrait{position:static;container-type:normal;height:min(68dvh,45vw);align-self:center}
+#viewport .detail-polished .portrait{
+ position:relative;container-type:normal;height:min(73dvh,49vw);align-self:center;
+ display:grid;grid-template: minmax(0,1fr) auto / minmax(0,1fr);gap:6px
+}
+#viewport .detail-polished .portrait:not(:has(.detail-switcher .direction:not([hidden]))){grid-template-rows:minmax(0,1fr);gap:0}
 .detail-stage{--detail-art-height:min(80cqh,91cqw);--detail-art-shift:0px;position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100%;container-type:size}
 #viewport .detail-polished .portrait .feature{height:var(--detail-art-height);width:max-content;max-width:100%;isolation:isolate;translate:0 var(--detail-art-shift)}
 #viewport .detail-polished .feature>.pack::after{content:none;animation:none}
@@ -71,19 +75,29 @@
  text-align:center;text-wrap:balance;line-height:1.1;font-size:clamp(.66rem,2.8cqw,.81rem);font-weight:750;
  color:var(--detail-accent-ink);background:var(--detail-accent);pointer-events:none
 }
-#viewport .detail-polished .portrait .direction{
- --edge-inset:4px;top:53%;width:min(96px,calc(var(--edge) - 12px));min-height:48px;height:auto;padding:4px;
- display:grid;align-content:center;justify-items:start;gap:2px;
- color:var(--detail-muted);opacity:1;background:none;text-align:left;translate:0 -50%;
+.combo-directions{display:contents}
+.detail-switcher{
+ inline-size:min(100%,640px);justify-self:center;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:clamp(5px,1vw,12px);pointer-events:auto
 }
-#viewport .detail-polished .portrait .direction[hidden]{display:none}
-#viewport .detail-polished .portrait .previous{left:max(var(--edge-inset),env(safe-area-inset-left))}
-#viewport .detail-polished .portrait .next{right:max(var(--edge-inset),env(safe-area-inset-right));justify-items:end;text-align:right}
-#viewport .detail-polished .portrait .direction:is(:hover,:focus-visible){color:var(--detail-ink)}
-#viewport .detail-polished .portrait .direction .step-arrow{width:29px;max-height:18px}
-.direction-name{
- display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
- max-width:96px;font-size:clamp(11px,.82vw,12px);font-weight:600;line-height:1.18
+.detail-switcher:not(:has(.direction:not([hidden]))){display:none}
+#viewport .detail-polished .portrait .detail-switcher .direction{
+ position:static;inset:auto;width:100%;min-width:0;min-height:48px;height:auto;translate:none;opacity:1;
+ display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:clamp(7px,1vw,13px);
+ padding:6px clamp(7px,1.4vw,16px);border-top:1px solid var(--detail-line);
+ border-radius:0;color:var(--detail-ink);background:none;text-align:left
+}
+#viewport .detail-polished .portrait .detail-switcher .direction[hidden]{display:none}
+#viewport .detail-polished .portrait .detail-switcher .next{
+ grid-template-columns:minmax(0,1fr) auto;text-align:right
+}
+.detail-switcher .next .step-arrow{grid-column:2;grid-row:1;justify-self:end}
+.detail-switcher .next .direction-name{grid-column:1;grid-row:1}
+#viewport .detail-polished .detail-switcher .direction:is(:hover,:focus-visible){background:var(--detail-control)}
+#viewport .detail-polished .detail-switcher .step-arrow{width:clamp(36px,4.5vw,65px);height:20px}
+.detail-switcher .direction-name{
+ min-width:0;max-block-size:2.5em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+ overflow:hidden;overflow-wrap:anywhere;font-size:clamp(.73rem,1.03vw,.91rem);font-weight:650;line-height:1.22
 }
 #viewport .detail-polished .purchase .sizes button{
  color:var(--detail-ink);border:1px solid var(--detail-line);background:var(--detail-control);
@@ -107,7 +121,7 @@
   grid-template-rows:minmax(max(125px,calc((100dvh - var(--detail-header)) * .42)),1fr) auto auto
  }
  #viewport .detail-polished .portrait{position:relative;height:100%;min-height:0}
- .detail-stage{--detail-art-height:min(79cqh,76cqw);--detail-art-shift:clamp(0px,calc((100cqh - 340px) * .25),42px)}
+ .detail-stage{--detail-art-height:min(86cqh,76cqw);--detail-art-shift:clamp(0px,calc((100cqh - 290px) * .18),27px)}
  #viewport .detail-polished .return-list-heading{position:absolute;top:var(--detail-header);left:var(--edge);z-index:2;font-size:.8rem}
  #viewport .detail-polished .product-intro h1{font-size:clamp(1.34rem,6vw,2.45rem);text-wrap:wrap}
  #viewport .detail-polished .product-intro p{margin-top:4px;font-size:.83rem}
@@ -118,8 +132,8 @@
  #viewport .detail-polished .sale-unit-options button{min-height:45px;padding:4px}
  #viewport .detail-polished .purchase-line{margin-top:auto;padding-top:8px}
  #viewport .detail-polished .detail-amount{right:8%}
- #viewport .detail-polished .portrait .direction{top:52%;--edge-inset:-4px;width:44px;justify-items:center}
- #viewport .detail-polished .direction-name{display:none}
+ #viewport .detail-polished .detail-switcher .step-arrow{width:clamp(34px,9.8vw,45px);height:16px}
+ .detail-switcher .direction-name{font-size:clamp(.69rem,2.95vw,.83rem)}
 }
 @media(max-height:680px) and (max-aspect-ratio:11/10){
  #viewport .detail-polished{grid-template-rows:minmax(max(125px,calc((100dvh - var(--detail-header)) * .37)),1fr) auto auto}
@@ -140,27 +154,11 @@
  #viewport .detail-polished .purchase .sale-unit-options:has(> button:only-child){
   grid-template-columns:clamp(144px,33%,180px)
  }
- #viewport .detail-polished .portrait .previous .direction-name{max-width:min(84px,calc(var(--edge) - 24px));font-size:11px}
 }
 
-/* Only desktop edge navigation and the symmetric 45/55 content inset. */
-.direction-icon{display:contents}
-.direction-name-short{display:none}
+/* Keep the established asymmetric canvas gutters; the buttons now belong to the stage. */
 @media(width >= 1280px) and (aspect-ratio > 11/10) and (height > 540px){
  #viewport .detail-polished{--edge:144px}
- #viewport .detail-polished .portrait .direction{
-  --edge-inset:16px;width:72px;max-width:72px;padding:0;gap:5px;justify-items:center;text-align:center;
- }
- #viewport .detail-polished .portrait .direction .direction-icon{
-  display:grid;place-items:center;width:40px;height:40px;border-radius:50%;
-  border:1px solid var(--detail-line);background:var(--detail-control);backdrop-filter:blur(12px);
- }
- #viewport .detail-polished .portrait .direction .step-arrow{width:24px;height:16px}
- #viewport .detail-polished .portrait .direction .direction-name{
-  display:block;max-width:72px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
- }
- .detail-polished .direction-name-short{display:inline}
- .detail-polished .direction-name-full{display:none}
 }
 @media(width >= 1536px) and (aspect-ratio > 11/10) and (height > 540px){
  #viewport .detail-polished{--edge:176px}
