@@ -98,6 +98,7 @@
  .tour-row .shop-card-link:active{opacity:.93}
  .shop-card .pair .main-pack{transform:none!important}
 }
+/* Combos need wider stages than the individual packs: three across in the HTML. */
 @media(min-width:901px){
  #tour-panel-4{--shown:3}
  #tour-panel-4 .ensemble{width:calc(91% * var(--card-scale));height:min(100%,calc(30vw * var(--card-scale)))}
@@ -180,6 +181,18 @@
  }
 }
 .tour-tabs{grid-area:3/1;align-self:center}
+@keyframes tour-pen-stroke{
+ 0%{stroke-dashoffset:1.01;opacity:0}
+ 2%{opacity:1}
+ 100%{stroke-dashoffset:0;opacity:1}
+}
+@media(prefers-reduced-motion:no-preference){
+ .tour-title.pending .tour-signature{opacity:0}
+ .tour-title.signing .ink-shape{mask:var(--ink-mask)}
+ .tour-title.signing mask path{
+  stroke-dasharray:1.01 1.51;animation:tour-pen-stroke var(--ms) cubic-bezier(.35,.14,.48,.96) var(--delay) backwards
+ }
+}
 @media(max-width:900px){
  .tour-stage{--title-edge:6.5vw;--ink-height:clamp(34px,min(5.8svh,6.7vw),54px)}
 }
@@ -215,6 +228,16 @@
 .mirror .wide-pack .shop-art .shade{width:182%;right:-41%}
 .mirror .shop-card .shop-art .ensemble .shade{width:102%;right:-1%;height:12%;opacity:.62}
 .mirror .ensemble .pack{filter:drop-shadow(-1px 3px 3px #06173766)}
+/* HTML mirror floor: one contact ellipse under each pack or entire combo. */
+:is(.tour-stage,.combo-grid).mirror .shop-card .shop-art .ensemble .shade{height:9.5%;opacity:.4}
+:is(.tour-stage,.combo-grid).mirror .ensemble .pack{filter:drop-shadow(-1px 2px 2px color-mix(in srgb,var(--shelf-shadow) 20%,transparent))}
+.tour-stage .shop-card{--fade:13%}
+.tour-stage.mirror .shop-card.single-artwork .pair > .shade{
+ --tour-shadow-half:67%;
+ left:calc(50% + (var(--floor-x) - 50%) / .55 - var(--tour-shadow-half));right:auto;
+ bottom:calc(96% - var(--floor-y))
+}
+.tour-stage.mirror .shop-card.single-artwork.wide-pack .pair > .shade{--tour-shadow-half:91%}
 .mirror .pair .pack{position:relative}
 .mirror .shop-art .pack{transform-origin:50% 100%}
 .shop-card{--lift:2.3%;--fade:15%;--period:5.2s;--beat:-.18s}
@@ -266,7 +289,7 @@
   animation-play-state:var(--play)
  }
  .breathe .shop-art .shade{animation-name:floor-light}
- .breathe .ensemble .shade{animation-name:combo-floor-light}
+ .breathe .ensemble .shade:not(:where(.tour-stage *,.combo-grid *)){animation-name:combo-floor-light}
  .mirror.breathe .reflect-sprite::after{animation-name:reflected-lift}
  .showcase .pack,.combo-feature .combo-stage-art{animation:hero-air 6s ease-in-out infinite;animation-play-state:var(--play)}
 }
@@ -564,17 +587,4 @@
 @media (max-width:740px),(max-aspect-ratio:11/10),(orientation:landscape) and (max-height:525px){
  .combo-back .line-mark{display:none}
  .combo-back .ico{display:block}
-}
-
-/* The homepage packshots are wider than catalog cards. Move the cast's
-   soft body past their silhouette without breaking the carousel's clip. */
-@media(min-width:801px) and (min-height:526px) and (min-aspect-ratio:11/10){
- #viewport .tour-stage .shop-card .shop-art .shade::after{
-  width:clamp(98px,54cqi,212px);height:88%;
-  background:
-   radial-gradient(ellipse 45% 38% at 71% 50%,color-mix(in srgb,black 58%,transparent),color-mix(in srgb,var(--shelf-shadow) 47%,transparent) 56%,transparent 100%),
-   radial-gradient(ellipse 58% 48% at 48% 50%,color-mix(in srgb,black 51%,transparent),color-mix(in srgb,var(--shelf-shadow) 35%,transparent) 60%,transparent 100%);
-  mask-image:linear-gradient(to right,transparent 6%,black 28%,black 88%,transparent);
-  opacity:.96;filter:blur(clamp(2.4px,.25vw,4.2px))
- }
 }

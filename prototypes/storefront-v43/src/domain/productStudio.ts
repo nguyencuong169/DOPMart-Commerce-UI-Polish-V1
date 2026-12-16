@@ -1,3 +1,5 @@
+import type { ArtworkBox } from "./productGround"
+
 // v43 framing metadata for the exact assets audited in the seeded catalog.
 interface PhotoFrame { match:string; box:[number,number,number,number]; ratio:number; alphaFoot?:number; outline?:string }
 const frames:Readonly<Record<string,PhotoFrame>>=Object.freeze({
@@ -71,6 +73,17 @@ export function productStudioFrame(sku:string|undefined, currentImage:string|und
  return fitPhoto(frame,currentImage)
 }
 
+/** Fit the full silhouette sampled in a square contain canvas, not the
+ * old merchandising crop. Keep the existing stage size and floor baseline. */
+export function measuredStudioFrame(src:string,box:ArtworkBox,ratio:number) {
+ const w=Math.min(1,ratio),h=Math.min(1,1/ratio)
+ const left=(1-w)/2,top=(1-h)/2
+ return fitPhoto({match:src,ratio,box:[
+  (box.left-left)/w,(box.top-top)/h,
+  (box.left+box.width-left)/w,(box.top+box.height-top)/h,
+ ]},src)
+}
+
 function fitPhoto(frame:PhotoFrame,currentImage:string) {
  const [x0,y0,x1,y1]=frame.box
  // Fit the real silhouette in the existing square art slot, with a shared baseline.
@@ -80,7 +93,10 @@ function fitPhoto(frame:PhotoFrame,currentImage:string) {
  // The framing box controls size, not where the opaque pixels end.
  // Project the audited alpha foot through that crop without moving the art.
  const groundY=Math.min(1,.94+((frame.alphaFoot??y1)-y1)*h)
- return {src:currentImage,groundY,groundWidth:(x1-x0)*w,style:{
+ const artWidth=(x1-x0)*w,artHeight=.94-((.94-y1*h)+y0*h)
+ return {src:currentImage,groundY,groundWidth:artWidth,
+  artworkBox:{left:.5-artWidth/2,top:.94-artHeight,width:artWidth,height:artHeight},
+  style:{
   width:pct(w),height:pct(h),left:pct(.5-(x0+x1)*w/2),top:pct(.94-y1*h),
   clipPath:frame.outline,
  }}

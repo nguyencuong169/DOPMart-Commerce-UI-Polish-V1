@@ -1,14 +1,15 @@
 // Read the displayed alpha silhouette once per URL. Opaque and unreadable
 // images still get a shadow, but never a rectangular copy on the floor.
-export interface ProductGround { x: number; y: number; width: number; reflective: boolean }
+export interface ArtworkBox { left:number; top:number; width:number; height:number }
+export interface ProductGround { x: number; y: number; width: number; reflective: boolean; artworkBox?:ArtworkBox }
 export const studioGround: ProductGround={x:.5,y:.94,width:.56,reflective:true}
 export const fallbackGround: ProductGround={x:.5,y:.94,width:.58,reflective:false}
 const known=new Map<string,ProductGround>()
-const size=64
 
 const pending=new Map<string,Promise<ProductGround>>()
 
 function sampleGround(image:HTMLImageElement) {
+ const size=192
  let result=fallbackGround
  try {
   const canvas=document.createElement('canvas')
@@ -20,12 +21,16 @@ function sampleGround(image:HTMLImageElement) {
   pen.drawImage(image,(size-w)/2,(size-h)/2,w,h)
   const pixels=pen.getImageData(0,0,size,size).data
   const edges: {left:number;right:number;y:number}[]=[]
-  let clear=0
+  let clear=0,minX=size,minY=size,maxX=-1,maxY=-1
   for(let y=0;y<size;y++){
    let count=0,left=size,right=-1
    for(let x=0;x<size;x++){
     const alpha=pixels[(y*size+x)*4+3]
     if(alpha<40)clear++
+    if(alpha>=12){
+     minX=Math.min(minX,x);maxX=Math.max(maxX,x)
+     minY=Math.min(minY,y);maxY=Math.max(maxY,y)
+    }
     if(alpha<180)continue
     left=Math.min(x,left);right=x;count++
    }
@@ -37,7 +42,11 @@ function sampleGround(image:HTMLImageElement) {
    // the foot rather than using the width of one nearly empty row.
    const lower=edges.slice(-Math.ceil(size*.12))
    const left=Math.min(...lower.map(row=>row.left)),right=Math.max(...lower.map(row=>row.right))
-   result={x:(left+right+1)/(2*size),y:(foot.y+1)/size,width:(right-left+1)/size,reflective:true}
+   // Contact rows exclude narrow edges; the sprite viewport must not.
+   minX=Math.max(0,minX-1);minY=Math.max(0,minY-1)
+   maxX=Math.min(size-1,maxX+1);maxY=Math.min(size-1,maxY+1)
+   result={x:(left+right+1)/(2*size),y:(foot.y+1)/size,width:(right-left+1)/size,reflective:true,
+    artworkBox:{left:minX/size,top:minY/size,width:(maxX-minX+1)/size,height:(maxY-minY+1)/size}}
   }
  }catch{return fallbackGround}
  return result

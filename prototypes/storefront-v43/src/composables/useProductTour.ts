@@ -1,9 +1,9 @@
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { newPath } from '../domain/shelf'
-import newSignature from '../assets/titles/v43-new-signature.svg'
-import dealsSignature from '../assets/titles/v43-deals-signature.svg'
-import comboSignature from '../assets/titles/v43-combo-signature.svg'
+import newSignature from '../assets/titles/v43-new-signature.svg?raw'
+import dealsSignature from '../assets/titles/v43-deals-signature.svg?raw'
+import comboSignature from '../assets/titles/v43-combo-signature.svg?raw'
 import { shopSections } from '../domain/catalog'
 interface TourContext { viewport:HTMLElement; svg:(icon:string)=>string; isDrawerOpen:()=>boolean; setHeaderSection:(section:number)=>void; shopIcons:string[] }
 interface TourRange { first:number; end:number; moves:number; unit:number; visible:number; slot:number; columns:number[] }
@@ -16,6 +16,7 @@ const reduce=matchMedia('(prefers-reduced-motion:reduce)')
 const tourSections=[1,2,4]
 const tourTitles=['Sản phẩm mới','Khuyến mãi','Combo']
 const tourSignatures=[newSignature,dealsSignature,comboSignature]
+const signedTitles=new Set<number>()
 
 // Keep existing review links, while using the combined look for normal visits.
 const tourSample=new URLSearchParams(location.search).get('thu')??''
@@ -55,16 +56,37 @@ function mountTour(root:HTMLElement,restoreY=0){
  const links=$$('.tour-all',scene),events=new AbortController(),signal=events.signal
  const title=$('.tour-title',scene),stops=$$('.tour-stop',root)
  let onePage=false,sideways=false
+ // Run the same per-glyph pen masks as the standalone HTML, once per title.
+ let titleVisible=false
+ function sign(){
+  if(!titleVisible||current<0||signedTitles.has(current))return
+  signedTitles.add(current)
+  title.classList.remove('pending')
+  if(reduce.matches)return
+  title.classList.add('signing')
+  title.querySelector('svg>g:last-child mask path:last-child')?.addEventListener('animationend',event=>{
+   if(title.contains(event.currentTarget as Node))title.classList.remove('signing')
+  },{once:true})
+ }
  function heading(){
   const label=document.createElement('span')
   label.className='sr'
   label.textContent=tourTitles[current]
-  const shape=new Image()
-  shape.alt=''
-  shape.className='tour-signature'
-  shape.src=tourSignatures[current]
-  title.replaceChildren(label,shape)
+  // Static, checked-in SVG assets, never catalog/API markup.
+  const glyphs=new DOMParser().parseFromString(tourSignatures[current],'image/svg+xml').documentElement
+  title.classList.remove('signing')
+  title.classList.toggle('pending',!signedTitles.has(current)&&!reduce.matches)
+  title.replaceChildren(label,glyphs)
+  title.style.setProperty('--ratio',String(Number(glyphs.getAttribute('viewBox')?.split(' ')[2])/111))
+  sign()
  }
+ const inkObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(([record])=>{
+  if(signal.aborted)return
+  titleVisible=record.isIntersecting&&record.intersectionRatio>=.5
+  sign()
+ },{threshold:.5}):null
+ if(inkObserver)inkObserver.observe(title)
+ else titleVisible=true
  const bound=(x:number,min:number,max:number)=>Math.max(min,Math.min(max,x))
  const state={offset:0}
  let current=-1,visible:number,slot:number,run:number,ranges:TourRange[],total:number,trigger:ScrollTrigger,instant=false,drag:Drag|null=null,entered=false,destination=-1
@@ -177,15 +199,10 @@ function mountTour(root:HTMLElement,restoreY=0){
    gsap.killTweensOf(state)
    destination=state.offset=offset
    draw()
-   if(switching&&entered&&!instant)introduce(dir)
+   if(switching&&entered)introduce(dir)
   }else if(offset!==destination){
-   const first=Math.round(state.offset), direction=Math.sign(offset-first)
-   const incoming=cards[current].filter((_,n)=>{
-    const col=range.columns[n]
-    return col>=offset&&col<offset+visible&&(col<first||col>=first+visible)
-   })
-   if(direction<0)incoming.reverse()
-   incoming.forEach((card,n)=>arrive(card,direction,n*90))
+   // Within a desktop collection the reference moves the row as a unit.
+   // Only entering or switching collections replays the card stagger.
    destination=offset
    track.classList.add('is-moving')
    gsap.to(state,{offset,duration:.46,ease:'power3.out',overwrite:true,onUpdate:draw,
@@ -244,14 +261,14 @@ function mountTour(root:HTMLElement,restoreY=0){
   const record=records.find(item=>item.target===frames[current])
   if(!record)return
   scene.classList.toggle('in-view',record.isIntersecting)
-  if(record.isIntersecting&&record.intersectionRatio>=.32){
+  if(record.isIntersecting){
    if(!entered&&!restoring)introduce(1)
    entered=true
    restoring=false
   }else if(record.boundingClientRect.top>=innerHeight){
    entered=restoring=false
   }
- },{threshold:[0,.32]}) : null
+ },{threshold:0}) : null
  if(entry)frames.forEach(row=>entry.observe(row))
  else{entered=true;scene.classList.add('in-view')}
  track.addEventListener('focusin',e=>{
@@ -367,6 +384,7 @@ function mountTour(root:HTMLElement,restoreY=0){
    events.abort()
    trigger.kill()
    entry?.disconnect()
+   inkObserver?.disconnect()
    arrivals.forEach(animation=>animation.cancel())
    arrivals.clear()
    gsap.killTweensOf([state,...panels,...cards.flat()])

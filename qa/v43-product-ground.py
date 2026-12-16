@@ -47,31 +47,16 @@ with sync_playwright() as driver:
         page.locator(".tour-stage").scroll_into_view_if_needed()
         tour=page.locator(".tour-panel:not([hidden]) .main-pack .pack-reflection:visible")
         expect(tour.first).to_be_visible()
-        if width>=801:
-            # Homepage cartons are larger than catalog cards: assert the full
-            # rendered left-hand penumbra and that it fades before the clip.
-            floor=tour.first.locator("..").evaluate("""pack=>{
-                const r=pack.getBoundingClientRect(),s=getComputedStyle(pack);
-                const art=pack.closest('.shop-art').getBoundingClientRect();
-                return {x:r.left+r.width*.5,y:r.top+r.height*parseFloat(s.getPropertyValue('--floor-y'))/100,
-                    half:r.width*parseFloat(s.getPropertyValue('--floor-width'))/2,edge:art.left};
-            }""")
-            left=int(floor["x"]-floor["half"])
-            right=int(floor["x"]+floor["half"])
-            edge=int(floor["edge"])
-            y=int(floor["y"])-4
-            boxes=[
-                {"x":left-49,"y":y,"width":36,"height":8},
-                {"x":right+13,"y":y,"width":36,"height":8},
-                {"x":edge+1,"y":y,"width":3,"height":8}
-            ]
-            rendered=[Image.open(BytesIO(page.screenshot(clip=box))).convert("L") for box in boxes]
-            no_cast=page.add_style_tag(content="#viewport .tour-stage .shop-card .shop-art .shade::after{visibility:hidden!important}")
-            neutral=[Image.open(BytesIO(page.screenshot(clip=box))).convert("L") for box in boxes]
-            no_cast.evaluate("tag=>tag.remove()")
-            delta=[sum(b-a for a,b in zip(old.tobytes(),new.tobytes()))/(old.width*old.height)
-                   for old,new in zip(rendered,neutral)]
-            assert delta[0]>=11 and delta[0]>delta[1]+6 and delta[2]<2.8,delta
+        # The home reference uses a single, centered contact ellipse and an echo.
+        # Unlike the dedicated shelf, it has no independent left cast.
+        home_floor=tour.first.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' pair ')]").locator(".shade")
+        assert home_floor.evaluate("""shade=>{
+            const p=shade.parentElement;
+            const r=shade.getBoundingClientRect(), bounds=p.getBoundingClientRect();
+            return getComputedStyle(shade,'::after').content==='none'
+                && getComputedStyle(shade).filter==='blur(2px)'
+                && Math.abs(r.height/bounds.height-.08)<.02;
+        }""")
 
         page.goto(root+"/#san-pham")
         shelf=page.locator(".shelf-grid")

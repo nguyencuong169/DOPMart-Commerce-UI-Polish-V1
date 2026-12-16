@@ -43,7 +43,6 @@
  position:fixed;background:var(--mart);background-size:100% 100dvh
 }
 #viewport[data-view=home].tour-pinned #topbar{position:fixed}
-#viewport[data-view=home].tour-pinned .tour-stage{padding-block-start:max(var(--bar-height),7svh)}
 @media(max-width:1120px){
  #topbar .share-trigger{display:none}
  #topbar .brand{width:clamp(84px,10vw,111px)}

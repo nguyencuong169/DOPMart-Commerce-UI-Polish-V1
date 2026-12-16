@@ -3,39 +3,80 @@ import { computed, ref, watch, useTemplateRef } from 'vue'
 import { catalog } from '../domain/catalog'
 import AppIcon from './AppIcon.vue'
 import { packStyle } from '../domain/artwork'
-import { legacyMilkStudioFrame, productStudioFrame } from '../domain/productStudio'
+import { legacyMilkStudioFrame, measuredStudioFrame, productStudioFrame } from '../domain/productStudio'
 import { fallbackGround, groundVars, measureProductGround, studioGround, type ProductGround } from '../domain/productGround'
 
-const props = defineProps<{ sku: number; studio?: boolean; ground?: boolean; reflect?: boolean }>()
+const props = defineProps<{ sku: number; studio?: boolean; ground?: boolean; reflect?: boolean; ensemble?: boolean }>()
 const emit=defineEmits<{ floor: [ground:ProductGround] }>()
 const product = computed(() => catalog[props.sku])
 const failed=ref(false)
-const studioFrame=computed(()=>failed.value?undefined
- :(props.studio?productStudioFrame:legacyMilkStudioFrame)(product.value.sourceId,product.value.image))
-const reflectedPaint=computed(()=>({ ...studioFrame.value?.style, backgroundImage:'url('+JSON.stringify(product.value.image)+')' }))
-const photo=useTemplateRef<HTMLImageElement>('ground-photo')
+const photo=useTemplateRef<HTMLImageElement>('product-photo')
 const measured=ref<ProductGround>(fallbackGround)
+const pictureRatio=ref(1)
+const maskedFrame=computed(()=>{
+ if(failed.value)return
+ const frame=(props.studio?productStudioFrame:legacyMilkStudioFrame)(product.value.sourceId,product.value.image)
+ // Keep hand-drawn masks for known opaque legacy photos only.
+ return frame?.style.clipPath?frame:undefined
+})
+const studioFrame=computed(()=>{
+ if(maskedFrame.value)return maskedFrame.value
+ if(!props.ensemble&&props.studio&&product.value.image&&measured.value.artworkBox)
+  return measuredStudioFrame(product.value.image,measured.value.artworkBox,pictureRatio.value)
+})
+const artworkBox=computed(()=>{
+ if(studioFrame.value)return studioFrame.value.artworkBox
+ if(measured.value.artworkBox)return measured.value.artworkBox
+ const w=Math.min(1,pictureRatio.value),h=Math.min(1,1/pictureRatio.value)
+ return {left:(1-w)/2,top:(1-h)/2,width:w,height:h}
+})
+// Reproject the API photo into its tight, natural-aspect sprite slot. The
+// CSS width cap can now use visible packaging rather than transparent pixels.
+const photoStyle=computed(()=>{
+ const frame=studioFrame.value?.style
+ if(!props.ensemble)return frame
+ const b=artworkBox.value
+ const pct=(value:number)=>value+'%'
+ const n=(value:string|undefined,alt:number)=>value===undefined?alt:Number.parseFloat(value)
+ return {
+  width:pct(n(frame?.width,100)/b.width),
+  height:pct(n(frame?.height,100)/b.height),
+  left:pct((n(frame?.left,0)-b.left*100)/b.width),
+  top:pct((n(frame?.top,0)-b.top*100)/b.height),
+  clipPath:frame?.clipPath,
+ }
+})
+const reflectedPaint=computed(()=>({ ...photoStyle.value, backgroundImage:'url('+JSON.stringify(product.value.image)+')' }))
+const ensembleStyle=computed(()=>{
+ if(!props.ensemble)return undefined
+ const b=artworkBox.value
+ return {
+  '--art-ratio':b.width/b.height,aspectRatio:String(b.width/b.height),
+  '--floor-y':'100%',
+ }
+})
 const floor=computed(()=>studioFrame.value?{...studioGround,y:studioFrame.value.groundY,width:studioFrame.value.groundWidth}:measured.value)
-watch([()=>props.sku,()=>product.value.image],()=>{failed.value=false;measured.value=fallbackGround})
+watch([()=>props.sku,()=>product.value.image],()=>{failed.value=false;measured.value=fallbackGround;pictureRatio.value=1})
 watch(floor,value=>{if(props.ground)emit('floor',value)},{immediate:true})
 async function loaded(){
  const image=photo.value
- if(!image?.complete||!image.naturalWidth||studioFrame.value)return
+ if(!image?.complete||!image.naturalWidth||maskedFrame.value||!(props.ground||props.studio||props.ensemble))return
+ pictureRatio.value=image.naturalWidth/image.naturalHeight
  const url=image.currentSrc||image.src
  const result=await measureProductGround(image)
  if(photo.value===image&&(image.currentSrc||image.src)===url&&!failed.value)measured.value=result
 }
 watch(photo,loaded,{flush:'post'})
-function failedPhoto(){failed.value=true;measured.value=fallbackGround}
+function failedPhoto(){failed.value=true;measured.value=fallbackGround;pictureRatio.value=1}
 const pack = computed(() => product.value.sourceId ? null : packStyle(props.sku))
 </script>
 
 <template>
   <span v-if="ground && product.image && !failed" class="pack api-pack studio-pack ground-pack"
-    :style="groundVars(floor)" :data-reflective="reflect && floor.reflective ? '' : undefined" aria-hidden="true">
+    :class="{ 'ensemble-photo': ensemble }" :style="[groundVars(floor),ensembleStyle]" :data-reflective="reflect && floor.reflective ? '' : undefined" aria-hidden="true">
     <i class="ground-art-window">
-      <img ref="ground-photo" class="studio-photo" :class="{ 'ground-raw': !studioFrame }"
-        :src="product.image" :style="studioFrame?.style" alt="" draggable="false" decoding="async"
+      <img ref="product-photo" class="studio-photo" :class="{ 'ground-raw': !studioFrame }"
+        :src="product.image" :style="photoStyle" alt="" draggable="false" decoding="async"
         @load="loaded" @error="failedPhoto" />
     </i>
     <i v-if="reflect && floor.reflective" class="pack-reflection" aria-hidden="true">
@@ -45,12 +86,12 @@ const pack = computed(() => product.value.sourceId ? null : packStyle(props.sku)
       </i>
     </i>
   </span>
-  <span v-else-if="studioFrame" class="pack api-pack studio-pack" aria-hidden="true">
-    <img class="studio-photo" :src="studioFrame.src" :style="studioFrame.style" alt="" draggable="false" decoding="async"
-      @error="failed=true" />
+  <span v-else-if="product.image&&!failed&&(studio||maskedFrame)" class="pack api-pack studio-pack" aria-hidden="true">
+    <img ref="product-photo" class="studio-photo" :class="{ 'ground-raw': !studioFrame }" :src="product.image" :style="photoStyle"
+      alt="" draggable="false" decoding="async" @load="loaded" @error="failedPhoto" />
   </span>
   <img v-else-if="product.image&&!failed" class="pack api-pack" :src="product.image" alt="" draggable="false" decoding="async"
-    @error="failed=true" />
+    @error="failedPhoto" />
   <i v-else-if="pack" class="pack" :class="[pack.atlas, { 'reflect-sprite': reflect }]" :style="pack.style" aria-hidden="true"></i>
   <i v-else class="pack api-pack api-pack-empty" aria-hidden="true"><AppIcon name="bag" /></i>
 </template>

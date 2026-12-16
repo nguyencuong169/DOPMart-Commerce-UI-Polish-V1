@@ -114,28 +114,28 @@
  width:min(var(--limit,56cqw),calc(var(--art-ratio)*var(--height,96cqh)));
  filter:drop-shadow(-3px 5px 3px #06173755);transition:translate .38s;
 }
-.ensemble .pack:nth-child(odd of .pack){--height:82cqh;z-index:1;bottom:11%}
-.ensemble .pack:nth-child(2 of .pack){right:39%}
-.ensemble .pack:nth-child(3 of .pack){left:54%;--limit:44cqw}
-/* The two front packs expand symmetrically around the centre. Even at
-   max spread and lift, 51 + 45.5 * (1 + .05 + .006) stays below 100. */
+/* Match the HTML's sprite slots. Its shadow was the first <i>, so
+   nth-of-type(2) was the FIRST pack. Match pack order, not element tags. */
+.ensemble > .pack:nth-child(even of .pack){--height:82cqh;z-index:1;bottom:11%}
+.ensemble > .pack:nth-child(1 of .pack){right:39%}
+.ensemble > .pack:nth-child(2 of .pack){left:54%;--limit:44cqw}
 .ensemble.parts-3 .pack{--limit:45.5cqw}
-.parts-3 .pack:nth-child(2 of .pack){right:51%}
-.parts-3 .pack:nth-child(3 of .pack){inset-inline:0;margin-inline:auto;bottom:19%;--limit:48cqw}
-.parts-3 .pack:nth-child(4 of .pack){left:51%}
+.ensemble.parts-3 > .pack:nth-child(1 of .pack){right:51%}
+.ensemble.parts-3 > .pack:nth-child(2 of .pack){inset-inline:0;margin-inline:auto;bottom:19%;--limit:48cqw}
+.ensemble.parts-3 > .pack:nth-child(3 of .pack){left:51%}
 .ensemble.parts-4 .pack{--limit:44cqw}
-.parts-4 .pack:nth-child(2 of .pack){right:49%}
-.parts-4 .pack:nth-child(3 of .pack){left:23%;bottom:25%}
-.parts-4 .pack:nth-child(4 of .pack){left:42%}
-.parts-4 .pack:nth-child(5 of .pack){right:2%;bottom:14%;--limit:30cqw}
+.ensemble.parts-4 > .pack:nth-child(1 of .pack){right:49%}
+.ensemble.parts-4 > .pack:nth-child(2 of .pack){left:23%;bottom:25%}
+.ensemble.parts-4 > .pack:nth-child(3 of .pack){left:42%}
+.ensemble.parts-4 > .pack:nth-child(4 of .pack){right:2%;bottom:14%;--limit:30cqw}
 @media(prefers-reduced-motion:no-preference) and (min-width:741px) and (aspect-ratio>11/10){
  .shop-grid .shop-card:is(:hover,:has(:focus-visible)) .ensemble,
  .tour-window:not(.is-moving) .shop-card:is(:hover,:has(:focus-visible)) .ensemble{scale:1.075}
 }
 @media(prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
- :is(.shop-grid,.tour-window:not(.is-moving)) .shop-card:is(:hover,:has(:focus-visible)) .ensemble .pack:nth-child(odd of .pack){translate:0 -4%}
- :is(.shop-grid,.tour-window:not(.is-moving)) .shop-card:is(:hover,:has(:focus-visible)) .ensemble .pack:nth-child(2 of .pack){translate:-5% 0}
- :is(.shop-grid,.tour-window:not(.is-moving)) .shop-card:is(:hover,:has(:focus-visible)) .ensemble .pack:nth-child(4 of .pack){translate:5% 0}
+ :is(.shop-grid,.tour-window:not(.is-moving)) .shop-card:is(:hover,:has(:focus-visible)) .ensemble > .pack:nth-child(even of .pack){translate:0 -4%}
+ :is(.shop-grid,.tour-window:not(.is-moving)) .shop-card:is(:hover,:has(:focus-visible)) .ensemble > .pack:nth-child(1 of .pack){translate:-5% 0}
+ :is(.shop-grid,.tour-window:not(.is-moving)) .shop-card:is(:hover,:has(:focus-visible)) .ensemble > .pack:nth-child(3 of .pack){translate:5% 0}
 }
 @media(max-width:740px),(max-aspect-ratio:11/10){
 

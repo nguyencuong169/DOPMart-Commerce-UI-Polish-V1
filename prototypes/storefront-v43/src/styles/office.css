@@ -19,6 +19,6 @@
  #viewport[data-view=home] .promo.white strong{color:var(--reference-banner-ink)}
 }
 #viewport[data-view=home] .tour-stage .tour-title{
- height:var(--ink-height);width:max-content;transform:rotate(-2deg);transform-origin:0 60%;
+ height:var(--ink-height);width:calc(var(--ink-height) * var(--ratio,4.8));transform:rotate(-2deg);transform-origin:0 60%;
 }
-#viewport[data-view=home] .tour-signature{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;object-position:left center}
+#viewport[data-view=home] .tour-signature{display:block;height:100%;width:100%;overflow:visible}

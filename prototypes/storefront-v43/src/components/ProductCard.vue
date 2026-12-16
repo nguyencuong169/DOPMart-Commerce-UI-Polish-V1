@@ -38,7 +38,7 @@ function addSelection() {
     <button class="shop-card-link" :data-act="product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="description">
       <span class="shop-art">
         <span v-if="parts" class="ensemble" :class="'parts-' + parts.length" aria-hidden="true">
-          <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" :studio="shelf || tour" ground :reflect="i % 2 === 1" />
+          <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" studio ground ensemble :reflect="i % 2 === 0" />
         </span>
         <span v-else class="pair" :style="singleArtwork ? groundVars(ground) : undefined">
           <i class="shade"></i>
@@ -59,7 +59,7 @@ function addSelection() {
       <span v-if="percent" class="saving">−{{ percent }}%</span>
       <span v-else-if="isNew" class="saving new-badge">Mới</span>
       <button type="button" class="icon-btn touch-cart" :aria-label="addLabel" :title="addLabel" data-act="quick-add" :data-id="item">
-        <AppIcon :name="shelf || tour ? 'add-cart' : 'plus'" />
+        <AppIcon name="add-cart" />
       </button>
     </div>
     <div class="card-controls" role="group" :aria-label="'Chọn số lượng ' + product.name">
@@ -110,7 +110,7 @@ function addSelection() {
  }
 }
 /* The contact lobe stays anchored; the cast tapers to the right. */
-#viewport .shop-card.single-artwork:not(:where(.item)) .shop-art .shade{
+#viewport .shop-card.single-artwork:not(:where(.item,.tour-stage *)) .shop-art .shade{
  inset:auto auto calc(92.7% - var(--floor-y)) var(--floor-x);
  width:clamp(122%,calc(var(--floor-width) * 345%),218%);height:13%;
  transform:translateX(-29%);transform-origin:29% center;opacity:.84;
@@ -121,7 +121,7 @@ function addSelection() {
  @keyframes showroom-floor{0%,100%{opacity:.84}48%{opacity:.62}}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- #viewport .shop-card.single-artwork:not(:where(.item)):is(:hover,:has(:focus-visible)) .shade{
+ #viewport .shop-card.single-artwork:not(:where(.item,.tour-stage *)):is(:hover,:has(:focus-visible)) .shade{
   translate:0 9%;scale:1.13 1.05
  }
 }

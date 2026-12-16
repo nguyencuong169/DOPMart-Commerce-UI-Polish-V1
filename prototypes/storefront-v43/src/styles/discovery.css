@@ -24,13 +24,13 @@
  position:relative;display:grid;align-content:start;overflow:clip;margin:0 max(4vw,44px);gap:0;
  --columns:3;--rows:2;--row:max(225px,calc(100cqh / var(--rows)));
  grid-template-columns:repeat(var(--columns),minmax(0,1fr));grid-auto-rows:var(--row);
- --pack-height:min(22vw,calc(var(--row) - 126px));--art-gap:clamp(10px,1.75svh,24px)
+ --pack-height:min(calc(var(--card-scale) * min(29svh,24vw)),calc(var(--row) - 126px));--art-gap:clamp(10px,1.75svh,24px)
 }
 .combo-catalog .combo-grid .shop-card{
  justify-content:center;padding:0 4px 42px;scroll-margin:0;min-height:0
 }
 .combo-catalog .combo-grid .shop-art{height:var(--pack-height);max-height:none}
-.combo-catalog .combo-grid .ensemble{width:91%;max-width:calc(1.35 * var(--pack-height))}
+.combo-catalog .combo-grid .ensemble{width:calc(89% * var(--card-scale));max-width:calc(1.28 * var(--pack-height))}
 .combo-catalog .combo-grid .shop-card-link{scroll-margin:0;outline-offset:-1px}
 .combo-catalog .combo-grid .shop-card-link strong{
  font-size:clamp(1rem,1.25vw,1.35rem);line-height:1.3;min-height:0;margin:var(--art-gap) 0 0
@@ -82,5 +82,3 @@
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
  .tour-all:is(:hover,:focus-visible) .tour-arrow{translate:4px 0}
 }
-/* Only the homepage tour retains the larger discovery zoom. */
-#viewport .tour-stage{--card-scale:.955;--compact-scale:.975}

@@ -431,7 +431,13 @@ const cardObserver='IntersectionObserver' in window?new IntersectionObserver(ent
   target.dataset.arrived='1'
   if(reduce.matches)continue
   const delay=Number(target.dataset.motionDelay)
-  settleShowroomArt($('.shop-art',target),mobile.matches?12:20,mobile.matches?246:300,delay)
+  const art=$('.shop-art',target)
+  if(target.closest('.combo-grid')){
+   // The attached HTML reveals combo artwork horizontally as it enters view.
+   const enter=animate(art,[{opacity:0,transform:'translateX(-6vw)',filter:'blur(6px)'},
+    {opacity:1,offset:.65},clearFrame],440,delay)
+   if(enter)enter.id='html-combo-card-entry'
+  }else settleShowroomArt(art,mobile.matches?12:20,mobile.matches?246:300,delay)
  }
 },{threshold:.06}):null
 function revealCards(root){

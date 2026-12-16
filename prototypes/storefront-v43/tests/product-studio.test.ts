@@ -4,7 +4,7 @@ import { activateLiveCatalog, catalog, findCatalog, liveIds } from '../src/domai
 import { liveCatalogList } from '../src/domain/catalogList.ts'
 import { DEFAULT_FILTERS } from '../src/domain/catalogNavigation.ts'
 import { unitCaption } from '../src/domain/format.ts'
-import { productStudioFrame } from '../src/domain/productStudio.ts'
+import { measuredStudioFrame, productStudioFrame } from '../src/domain/productStudio.ts'
 import { parseLiveCatalog } from '../src/services/liveCatalog.ts'
 
 test('short identical names keep different SKU, volume, search and purchase data',()=>{
@@ -51,4 +51,19 @@ test('floor follows the opaque foot without changing the product crop',()=>{
  assert.ok(bull && bull.groundY>.94 && bull.groundY<1)
  const outlined=productStudioFrame('sku-04990','/uploads/products/sku-04990/can.jpg')
  assert.equal(outlined?.groundY,.94)
+})
+
+test('fits the full measured pack inside the same stage without stretching it',()=>{
+ for(const [ratio,box] of [
+  [1,{left:.26,top:.02,width:.48,height:.97}],
+  [2,{left:.03,top:.29,width:.94,height:.42}],
+  [.5,{left:.26,top:.04,width:.48,height:.92}],
+ ] as const){
+  const frame=measuredStudioFrame('/uploads/products/pack.webp',box,ratio)
+  const {left,top,width,height}=frame.artworkBox
+  assert.ok(left>=0&&top>=0&&left+width<=1&&top+height<=1)
+  assert.ok(Math.abs(width/height-box.width/box.height)<.0001)
+  assert.ok(Math.abs(top+height-.94)<.0001)
+  assert.ok(Math.abs(parseFloat(frame.style.width)/parseFloat(frame.style.height)-ratio)<.0001)
+ }
 })
