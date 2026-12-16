@@ -19,7 +19,7 @@
 }
 .depth-face::before{
  content:attr(data-depth-line);position:absolute;inset:0;
- color:var(--detail-accent);opacity:.38;
+ color:var(--detail-accent);opacity:.72;
  filter:url(#dop-depth-relief);
 }
 [data-detail-tone=milk] .detail-depth{

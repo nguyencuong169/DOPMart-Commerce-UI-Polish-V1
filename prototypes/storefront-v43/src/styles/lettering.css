@@ -46,3 +46,26 @@
   font-size:clamp(1.45rem,6svh,2.2rem);
  }
 }
+
+/* One decorative ink stroke for navigation groups and main V43 titles.
+   A generated shape leaves the title text intact when the catalog changes. */
+.signature-title::after{
+ content:"";
+ display:block;inline-size:clamp(60px,2.5em,116px);max-inline-size:100%;
+ block-size:clamp(7px,.31em,13px);margin-block-start:-.03em;
+ background-color:color-mix(in srgb,var(--secondary) 68%,var(--accent));
+ mask:url("../assets/signature-stroke.svg") left center / 100% 100% no-repeat;
+ pointer-events:none
+}
+.signature-display{font-family:"Dancing Script",Be,cursive;letter-spacing:normal}
+.content-heading h1.signature-display,#drawer .dialog-head h2.signature-display{letter-spacing:normal}
+#drawer .dialog-head h2.signature-display{font-size:clamp(1.68rem,4.5vw,2.4rem)}
+.auth-page .signature-title::after{margin-inline:auto}
+.hero .signature-title::after{margin-block-end:-.12em}
+.tour-title.signature-title::after{margin-block-start:-.16em}
+@media(max-width:740px),(max-aspect-ratio:11/10){
+ #viewport[data-view=shelf] .shelf-heading .signature-title::after{margin-inline:auto}
+}
+@media(orientation:landscape) and (max-height:525px){
+ #viewport[data-view=shelf] .shelf-heading .signature-title::after{margin-inline-start:0}
+}

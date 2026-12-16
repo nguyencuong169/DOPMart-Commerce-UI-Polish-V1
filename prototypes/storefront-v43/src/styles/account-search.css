@@ -114,12 +114,3 @@
 }
 
 #drawer.search-drawer .search-basket b { white-space:nowrap; }
-@media (min-width:801px) and (min-aspect-ratio:11/10) {
- #viewport:is([data-view=login],[data-view=register]) #nav .icon-btn {
-  flex-direction:row;
-  gap:var(--space-1);
-  height:var(--hit);
-  padding-inline:clamp(3px,.55vw,9px);
- }
- #viewport:is([data-view=login],[data-view=register]) #nav .ico { width:1em; }
-}

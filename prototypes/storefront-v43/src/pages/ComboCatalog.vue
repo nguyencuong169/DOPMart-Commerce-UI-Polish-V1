@@ -47,7 +47,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
  <div class="shop-heading">
-  <h1>Combo</h1>
+  <h1 class="signature-title">Combo</h1>
   <button class="active-member shop-member" data-act="group" hidden></button>
  </div>
  <div class="combo-body">

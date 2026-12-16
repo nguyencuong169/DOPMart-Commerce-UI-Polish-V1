@@ -2,11 +2,6 @@
 #viewport[data-view=home],.screen.home{overflow:clip}
 .screen.home>.surface{background:var(--base)}
 .home-fold{background:var(--mart)}
-#viewport[data-view=home].tour-pinned #topbar{
- position:fixed;height:var(--bar-height);padding-top:env(safe-area-inset-top);
- animation:tour-chrome .34s cubic-bezier(.2,.8,.2,1) both
-}
-@keyframes tour-chrome{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
 .home-collections{position:relative;height:calc(100dvh + var(--run,0px));width:100%;flex:none;overflow-anchor:none}
 .tour-stage{
  --shown:4;--row-edge:3.25%;
@@ -119,7 +114,6 @@
  .tour-tabs{gap:clamp(23px,6vw,56px)}
  .tour-tabs button{font-size:clamp(.875rem,2.2vw,1rem)}
  .tour-row .price-line{padding-top:0;gap:5px}
- #viewport[data-view=home].tour-pinned #topbar{height:calc(52px + env(safe-area-inset-top))}
 }
 @media(max-width:560px){
  .tour-stage{--shown:2;--row-edge:1.5%;--pack-limit:min(43.6svh,71vw);--wide-height:min(35svh,47vw)}
@@ -138,7 +132,6 @@
  .tour-tabs button{font-size:.9375rem}
 }
 @media(max-height:490px) and (orientation:landscape){
- #viewport[data-view=home].tour-pinned #topbar{height:50px}
  .tour-row .shop-card-link strong{font-size:.875rem}
  .tour-row .price-line{font-size:.8125rem}
 }
@@ -209,8 +202,6 @@
 }
 @media(max-height:490px) and (max-width:900px) and (orientation:landscape){
  .tour-stage{padding:2.5svh 0 0}
-}
-@media(prefers-reduced-motion:reduce){
 }
 
 
@@ -293,13 +284,7 @@
 .phone-caption{display:none}
 @media(max-width:740px),(max-aspect-ratio:11/10){
  :root{--vh:max(550px,100dvh)}
- #topbar{padding-inline:max(9px,3vw,env(safe-area-inset-left)) max(9px,3vw,env(safe-area-inset-right))}
- #topbar .brand{width:clamp(80px,22vw,108px)}
- #topbar .share-trigger{display:none}
- #topbar .ico{width:19px;stroke-width:1.75}
- #topbar .cart-trigger .ico{width:20px}
  .cart-count{top:1px;right:0;min-width:16px;font-size:11px;line-height:16px}
- #viewport:is([data-view=detail],[data-view=combo]) #topbar [data-act=find]{display:none}
  /* Preserve the phone reference's close-up hero and stacked promo strips. */
  .screen.home .home-fold .promos{order:2}
  .screen.home .home-collections{order:3}
@@ -519,8 +504,7 @@
 @media(orientation:landscape) and (max-height:525px){
  #viewport:is([data-view=detail],[data-view=combo]){height:100dvh;min-height:300px;--vh:max(300px,100dvh)}
  #viewport:is([data-view=detail],[data-view=combo]) #stage,.screen.detail{height:var(--vh);min-height:0}
- #viewport:is([data-view=detail],[data-view=combo]) #topbar{height:48px;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
- #viewport:is([data-view=detail],[data-view=combo]) :is(#nav,.share-trigger,.description,.facts,.ticks,.swatch){display:none}
+ #viewport:is([data-view=detail],[data-view=combo]) :is(.description,.facts,.ticks,.swatch){display:none}
  .screen.detail .product-name,.screen.detail .product-name.long{
   left:9%;width:39%;max-width:none;top:21%;line-height:1.14;text-align:left;text-wrap:balance;white-space:normal;
   font-size:clamp(1.07rem,min(3.55vw,6.4dvh),1.87rem)
@@ -562,7 +546,6 @@
 }
 @media(orientation:landscape) and (min-width:741px) and (max-height:525px){
  #viewport[data-view=home]{--vh:max(340px,100dvh)}
- #viewport[data-view=home] #topbar{height:48px}
  .home-fold{height:auto}
  .home-fold .hero{height:var(--vh)}
  .home-fold .hero .copy{top:22%;width:40%}

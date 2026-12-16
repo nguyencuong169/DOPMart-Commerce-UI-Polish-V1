@@ -7,6 +7,7 @@ import IconSprite from './components/IconSprite.vue'
 export interface Chrome {
   view: StorefrontView
   department: number
+  panel: string
   count: number
   group: boolean
   locked: boolean
@@ -45,8 +46,8 @@ const navigation: {action: string; name: string; label: string; caption?: string
         <button v-for="item in navigation" :key="item.name" class="icon-btn" :data-id="item.section"
           :data-act="item.action" :aria-label="item.label"
           :aria-haspopup="item.dialog ? 'dialog' : undefined"
-          :aria-current="(item.section === chrome.department || item.views.includes(chrome.view)) ? 'page' : undefined">
-          <AppIcon :name="item.name" /><span>{{ chrome.view === "home" ? item.label : (item.caption ?? item.label) }}</span>
+          :aria-current="(chrome.panel ? item.action === chrome.panel : item.section === chrome.department || item.views.includes(chrome.view)) ? 'page' : undefined">
+          <AppIcon :name="item.name" /><span>{{ item.caption ?? item.label }}</span>
         </button>
       </nav>
       <div class="bar-end">

@@ -163,23 +163,21 @@ with sync_playwright() as p:
         assert green==variable("--dp-bg-inner")
         open_card("Bao bì trắng")
         expect(screen).to_have_attribute("data-detail-backdrop","light-fixed")
-        assert screen.locator(".purchase-btn").evaluate("(x)=>getComputedStyle(x).backgroundColor")=="rgb(15, 37, 64)"
+        assert screen.locator(".purchase-btn").evaluate("(x)=>getComputedStyle(x).backgroundColor")==screen.locator(".detail-amount").evaluate("(x)=>getComputedStyle(x).backgroundColor")
         sample_contrast(4.5)
         open_card("Bao bì không cấp CORS")
         expect(screen).to_have_attribute("data-detail-palette","category")
         expect(screen.locator(".detail-stage img")).to_be_visible()
         assert screen.locator(".detail-stage img").evaluate("im=>im.complete&&im.naturalWidth>0")
         open_card("Kẹo dẻo Zoo Jelly")
-        frames=page.evaluate("""async ()=>{
-            const active=()=>document.querySelector('#stage>.screen:last-child');
-            const snapshot=()=>[active().querySelector('h1').textContent,active().querySelector('.surface').dataset.bgWave];
-            const next=()=>active().querySelector('.direction.next').click();
-            next(); await new Promise(r=>requestAnimationFrame(r)); const first=snapshot();
-            next(); await new Promise(r=>requestAnimationFrame(r)); return [first,snapshot()];
-        }""")
-        effect="fade" if motion=="reduce" else "right"
-        assert frames==[["Lotte Xylitol việt quất",effect]]*2,frames
-        expect(screen.locator("h1")).to_have_text("Lotte Xylitol chanh bạc hà")
+        # The standalone-wave test owns the frame timing/interruption contract.
+        # Here verify that settled artwork and the accent agree after each turn.
+        for name in ("Lotte Xylitol việt quất","Lotte Xylitol chanh bạc hà"):
+            screen.locator(".direction.next").click()
+            expect(screen.locator("h1")).to_have_text(name)
+            expect(page.locator("#stage>.screen")).to_have_count(1)
+            expect(page.locator("[data-site-reveal]")).to_have_count(0)
+            assert screen.locator(".purchase-btn").evaluate("(x)=>getComputedStyle(x).backgroundColor")==screen.locator(".detail-amount").evaluate("(x)=>getComputedStyle(x).backgroundColor")
         assert_hue(126,158)
         expect(page.locator("#stage>.screen")).to_have_count(1)
         if width<800:
@@ -205,5 +203,5 @@ with sync_playwright() as p:
         expect(page.locator(".detail-bg-current")).to_have_count(0)
         assert not errors,errors
         page.close()
-        print(f"PASS {width}×{height} {motion}: artwork, contrast, WebP, CORS, cache, interrupted wave")
+        print(f"PASS {width}×{height} {motion}: artwork, contrast, WebP, CORS, cache, and adjacent accents")
 image_host.shutdown()

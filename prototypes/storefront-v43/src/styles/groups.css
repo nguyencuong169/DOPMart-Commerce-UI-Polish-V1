@@ -1,13 +1,11 @@
 /* Đặt hàng nhóm */
 #viewport[data-view=group]{
- --nav-h:clamp(68px,10svh,110px);height:auto;min-height:100dvh;overflow:clip;
+ --nav-h:var(--bar-height);height:auto;min-height:100dvh;overflow:clip;
  --team-pad:var(--page-edge);--fine:#ffffff45;--muted:#dbeaff;
  background:var(--mart);background-size:100% 100dvh;background-attachment:fixed
 }
-#viewport[data-view=group] #topbar{height:var(--nav-h);position:fixed;background:var(--mart);background-size:100% 100dvh}
 #viewport[data-view=group] #stage,.screen.group{height:auto;min-height:100dvh;overflow:visible}
 .screen.group>.surface{display:none}
-#viewport[data-view=group] #topbar .brand{display:grid}
 .screen.group{padding:var(--nav-h) var(--team-pad) 0;--content-height:calc(100dvh - var(--nav-h))}
 .group .btn{min-height:54px;font-size:1rem;font-weight:600;padding-inline:26px}
 .project-start,.project-board{
@@ -106,9 +104,7 @@
  .project-board{column-gap:7%}
 }
 @media(max-width:780px),(max-aspect-ratio:11/10){
- #viewport[data-view=group]{--nav-h:calc(60px + env(safe-area-inset-top));--team-pad:max(6.15vw,env(safe-area-inset-left))}
- #viewport[data-view=group] #nav{display:none}
- #viewport[data-view=group] #topbar{display:flex}
+ #viewport[data-view=group]{--team-pad:max(6.15vw,env(safe-area-inset-left))}
  .project-start,.project-board{grid-template-columns:minmax(0,1fr);max-width:560px}
  .project-start{grid-template-areas:'intro' 'art' 'form';grid-template-rows:auto auto auto;gap:clamp(24px,4svh,45px);padding-block:clamp(18px,3.3vh,39px) max(32px,env(safe-area-inset-bottom))}
  .project-intro h1{font-size:clamp(2rem,8.75vw,3.6rem)}
@@ -155,9 +151,6 @@
  #new-group .btn{margin-top:4px}
 }
 @media(max-height:520px) and (orientation:landscape){
- #viewport[data-view=group]{--nav-h:48px}
- #viewport[data-view=group] #nav{display:none}
- #viewport[data-view=group] #topbar{display:flex}
  .project-start{grid-template-areas:'intro form' 'art form';grid-template-columns:44% 1fr;grid-template-rows:auto auto;gap:12px 6%;max-width:850px;padding-block:18px}
  .project-intro h1{font-size:1.72rem}
  .project-intro p{font-size:.9rem;line-height:1.42;margin-top:10px}

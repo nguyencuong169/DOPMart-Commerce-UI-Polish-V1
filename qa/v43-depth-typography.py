@@ -2,8 +2,9 @@
 import os
 from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
-from v43_detail_fixtures import root, assets, products, shots
+from v43_detail_fixtures import root, assets, products, row, shots
 
+products=[*products,row("sku-12880","Oishi bí đỏ","Gói 68g","packshot.webp",11000,"snacks")]
 shots.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
@@ -12,7 +13,7 @@ with sync_playwright() as pw:
         errors=[]
         page.on("pageerror",lambda error:errors.append(str(error)))
         page.route("**/api/products?*",lambda r:r.fulfill(json=products))
-        page.route("**/api/categories",lambda r:r.fulfill(json=[{"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"}]))
+        page.route("**/api/categories",lambda r:r.fulfill(json=[{"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"},{"id":"snacks","name":"Snack"}]))
         page.route("**/uploads/products/**",lambda r:r.fulfill(path=assets/urlparse(r.request.url).path.lstrip("/")) if (assets/urlparse(r.request.url).path.lstrip("/")).is_file() else r.fulfill(status=404))
         screen=page.locator("#stage>.screen:last-child")
         shell=screen.locator(".detail-stage")
@@ -66,6 +67,19 @@ with sync_playwright() as pw:
             assert page.evaluate("document.documentElement.scrollWidth===innerWidth && document.documentElement.scrollHeight<=innerHeight+1")
             page.mouse.move(4,4)
             page.screenshot(path=str(shots/f"{width}-clean-{tag}.png"))
+        open_card("Oishi bí đỏ","oishi")
+        assert screen.evaluate("""el=>{
+            const b=getComputedStyle(el.querySelector('.detail-amount'))
+            const c=getComputedStyle(el.querySelector('.purchase-btn'))
+            const edge=getComputedStyle(el.querySelector('.depth-face'),'::before')
+            const lum=(color)=>color.match(/[0-9]+/g).slice(0,3).map(v=>v/255)
+                .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+                .reduce((acc,v,i)=>acc+v*[.2126,.7152,.0722][i],0)
+            const colors=[lum(c.backgroundColor),lum(c.color)].sort((a,b)=>b-a)
+            return c.backgroundColor===b.backgroundColor && c.backgroundColor===edge.color &&
+                c.color===b.color && (colors[0]+.05)/(colors[1]+.05)>=4.5
+        }""")
+        page.screenshot(path=str(shots/f"{width}-clean-oishi.png"))
         assert not errors,errors
         page.close()
         print(f"PASS {width}×{height} {motion}: clean backdrop, two shadows, stable layered art")

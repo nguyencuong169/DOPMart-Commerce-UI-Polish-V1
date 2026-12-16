@@ -1,0 +1,89 @@
+/* Only the navigation dialog uses this layout. Other drawers keep their existing presentation. */
+#drawer.navigation-panel{--edge:clamp(14px,3.6vw,28px)}
+#drawer.navigation-panel .dialog-head{
+ padding-block:max(6px,env(safe-area-inset-top)) 6px;
+}
+#drawer.navigation-panel .menu-brand{
+ flex:none;inline-size:clamp(82px,11vw,104px);block-size:auto;
+ --logo-wordmark:currentColor
+}
+#drawer.navigation-panel .dialog-head h2{font-size:1.2rem}
+#drawer.navigation-panel .dialog-content{padding-block:10px 14px}
+#drawer.navigation-panel .menu-list{display:grid;gap:10px}
+#drawer.navigation-panel .menu-section h3{
+ margin:0 0 5px;padding-inline:8px;
+ color:var(--on-brand);
+ font:700 clamp(1.65rem,2.2vw,1.9rem)/1.22 "Dancing Script",Be,cursive;
+}
+#drawer.navigation-panel .menu-section button{
+ justify-content:flex-start;gap:9px;padding:4px 8px;line-height:1.25;
+ min-block-size:var(--hit);border-radius:8px;text-align:start;
+}
+#drawer.navigation-panel .menu-section button :is(svg,span){display:block}
+#drawer.navigation-panel .menu-section button svg{flex:none}
+#drawer.navigation-panel .menu-section button[aria-current=page]{
+ background:var(--control-fill);color:var(--on-brand);
+}
+#drawer.navigation-panel .menu-section button[aria-current=page]::after{inset:auto auto 4px 8px}
+#drawer.navigation-panel .dialog-foot{
+ padding-block:8px max(8px,env(safe-area-inset-bottom));
+ background:transparent;
+}
+#drawer.navigation-panel .menu-tools{gap:3px}
+#drawer.navigation-panel .menu-tools button{
+ min-block-size:var(--hit);padding:4px;gap:4px;border-radius:8px;
+ font-size:clamp(.66rem,1.7vw,.77rem);line-height:1.2;
+}
+#drawer.navigation-panel :is(.menu-list,.menu-tools) button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+/* Give the compact menu more room without growing the desktop sheet. */
+#drawer.navigation-panel.left .dialog-content{padding-block:18px 22px}
+#drawer.navigation-panel.left .menu-list{row-gap:22px}
+#drawer.navigation-panel.left .menu-section h3{margin-block-end:8px}
+#drawer.navigation-panel.left .menu-section>div{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;
+}
+#drawer.navigation-panel.left .menu-section button{
+ min-block-size:max(var(--hit),50px);padding-block:6px;font-size:.86rem
+}
+#drawer.navigation-panel.left .menu-tools{column-gap:6px}
+@media(min-width:801px) and (min-height:526px) and (aspect-ratio>11/10),
+      (min-width:1001px) and (min-height:526px){
+ .drawer-overlay.menu-overlay{
+  background:color-mix(in srgb,var(--shelf-shadow) 48%,transparent);
+  backdrop-filter:none
+ }
+ #drawer.navigation-panel:not(.left){
+  inset:auto 0 max(14px,env(safe-area-inset-bottom)) 0;margin-inline:auto;
+  width:max-content;max-width:calc(100vw - 40px);height:auto;max-height:calc(100dvh - 42px);
+  border:1px solid var(--divider);border-radius:20px;
+  box-shadow:0 14px 64px color-mix(in srgb,var(--shelf-shadow) 75%,transparent);
+  --edge:20px
+ }
+ #drawer.navigation-panel:not(.left)[open]{animation:navigation-sheet-in .24s var(--ui-ease)}
+ #drawer.navigation-panel:not(.left).continuing[open]{animation:none}
+ #drawer.navigation-panel:not(.left) .dialog-head{padding-block:5px}
+ #drawer.navigation-panel:not(.left) .menu-list{
+  grid-template-columns:repeat(3,minmax(156px,1fr));column-gap:12px
+ }
+ #drawer.navigation-panel:not(.left) .menu-section{
+  position:relative;isolation:isolate;overflow:clip
+ }
+ #drawer.navigation-panel:not(.left) .menu-section::before{
+  content:"";content:attr(data-brand-letter) / "";
+  position:absolute;inset:0;z-index:-1;
+  display:grid;place-items:center;padding-block-start:30px;
+  color:color-mix(in srgb,var(--on-brand) 12%,transparent);
+  font-size:clamp(7rem,12vw,10rem);font-weight:900;line-height:1;
+  pointer-events:none;user-select:none
+ }
+ #drawer.navigation-panel:not(.left) .menu-section+.menu-section{border-inline-start:1px solid var(--divider);padding-inline-start:10px}
+ #drawer.navigation-panel:not(.left) .menu-section button{font-size:.9rem}
+}
+@keyframes navigation-sheet-in{
+ from{opacity:0;translate:0 24px}
+ to{opacity:1;translate:0 0}
+}
+@media(prefers-reduced-motion:reduce){
+ #drawer.navigation-panel[open],#drawer.navigation-panel:not(.left)[open]{animation:none}
+}
+#drawer.navigation-panel .menu-tools button[aria-current=page]{background:var(--control-fill);color:var(--on-brand)}

@@ -2,8 +2,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
  <!-- The accent relief only paints outside the original glyph silhouette. -->
  <filter id="dop-depth-relief" x="-15%" y="-20%" width="130%" height="140%" color-interpolation-filters="sRGB">
-  <feOffset in="SourceGraphic" dx="1" dy="1.75" result="offset-face" />
-  <feGaussianBlur in="offset-face" stdDeviation=".45" result="soft-edge" />
+  <feMorphology in="SourceGraphic" operator="dilate" radius="1.15" result="outline" />
+  <feOffset in="outline" dx=".6" dy=".9" result="offset-edge" />
+  <feGaussianBlur in="offset-edge" stdDeviation=".4" result="soft-edge" />
   <feComposite in="soft-edge" in2="SourceAlpha" operator="out" />
  </filter>
  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>

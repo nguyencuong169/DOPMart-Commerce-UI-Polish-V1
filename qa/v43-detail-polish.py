@@ -27,6 +27,12 @@ with sync_playwright() as p:
         cta=panel.locator(".purchase-btn")
         desktop = width>800 and width/height>1.1 and height>540
         badge_text=panel.locator(".detail-amount > span")
+        def check_cta_accent():
+            assert cta.evaluate("""x=>{
+                const b=getComputedStyle(x.closest('.screen').querySelector('.detail-amount'))
+                const c=getComputedStyle(x)
+                return c.backgroundColor===b.backgroundColor && c.color===b.color
+            }""")
         def check_single_unit():
             card=opt.get_by_role("button")
             expect(card).to_have_count(1)
@@ -44,7 +50,7 @@ with sync_playwright() as p:
         expect(intro.locator("p")).not_to_contain_text("250ml")
         expect(panel.locator(".detail-amount")).to_have_text("Lon 250ml")
         assert badge_text.inner_text().splitlines()==["Lon","250ml"]
-        assert cta.evaluate("x=>getComputedStyle(x).backgroundColor")=="rgb(255, 255, 255)"
+        check_cta_accent()
         expect(panel.locator(".detail-depth-ink > span")).to_have_text(['RED', 'BULL'])
         assert panel.locator(".feature>.pack").evaluate("(x)=>getComputedStyle(x,'::after').content")=="none"
         assert cta.bounding_box()["height"]==48
@@ -81,17 +87,17 @@ with sync_playwright() as p:
         check_fit()
         check_single_unit()
         assert badge_text.inner_text().splitlines()==["Hộp","110ml"]
-        assert cta.evaluate("x=>[getComputedStyle(x).backgroundColor,getComputedStyle(x).color]")==["rgb(15, 37, 64)","rgb(255, 255, 255)"]
+        check_cta_accent()
         if desktop:
             cta.hover()
-            page.wait_for_function("getComputedStyle(document.querySelector('.purchase-btn')).backgroundColor==='rgb(22, 53, 91)'")
+            check_cta_accent()
             page.mouse.move(width/2,8)
-            page.wait_for_function("getComputedStyle(document.querySelector('.purchase-btn')).backgroundColor==='rgb(15, 37, 64)'")
+            check_cta_accent()
         page.screenshot(path=str(shots/f"{width}-milk.png"))
         open_card("Zoo Jelly")
         check_single_unit()
         assert badge_text.inner_text().splitlines()==["Gói","100g"]
-        assert cta.evaluate("x=>getComputedStyle(x).backgroundColor")=="rgb(255, 255, 255)"
+        check_cta_accent()
         expect(opt.get_by_role("button")).to_have_attribute("aria-pressed","true")
         expect(opt.get_by_role("button")).to_contain_text("Gói 100g")
         expect(panel.locator(".detail-depth-ink > span")).to_have_text(['ZOO', 'JELLY'])

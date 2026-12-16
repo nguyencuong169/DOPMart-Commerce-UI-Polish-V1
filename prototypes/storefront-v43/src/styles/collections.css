@@ -1,7 +1,6 @@
 /* The storefront uses the same edge-to-edge blue stage as the shelf. */
 #viewport[data-view=home],#viewport[data-view=shop]{height:auto;min-height:var(--vh)}
 #viewport:is([data-view=home],[data-view=shop]) #stage,.screen.home,.screen.shop{height:auto}
-#viewport[data-view=home] #topbar{height:var(--bar-height)}
 .home-fold{height:var(--vh);position:relative}
 .shop-inner{
  --gutter:var(--page-edge);
@@ -11,7 +10,6 @@
 }
 .shop-heading{display:flex;align-items:center;justify-content:space-between;gap:20px}
 #viewport[data-view=shop]{--shop-header:var(--bar-height)}
-#viewport[data-view=shop] #topbar{position:fixed;height:var(--shop-header);background:var(--mart);background-size:100% 100dvh;background-position:center top}
 .shop .surface{position:fixed}
 .shop-inner{padding-top:calc(var(--shop-header) + clamp(10px,2svh,36px))}
 .shop-filters,.shop-sections{display:flex;align-items:center;gap:clamp(6px,1.1vw,21px)}
@@ -25,7 +23,7 @@
 }
 .shop-filters [aria-pressed=true]::after,.shop-sections [aria-current]::after{scale:1}
 .shop-filters .ico,.shop-sections .ico{display:block;width:20px;height:20px;stroke-width:1.7}
-#topbar .icon-btn,.shop-filters button,.shop-sections a{position:relative}
+.shop-filters button,.shop-sections a{position:relative}
 #topbar .icon-btn::before,.shop-filters button::before,.shop-sections a::before{
  content:attr(aria-label);position:absolute;pointer-events:none;z-index:8;
  left:50%;top:calc(100% + 4px);translate:-50% -3px;padding:5px 10px;
@@ -33,17 +31,14 @@
  font:600 .85rem/1.45 Nunito,Be,sans-serif;white-space:nowrap;
  opacity:0;visibility:hidden;transition:opacity .14s,translate .14s,visibility .14s
 }
-#topbar .bar-start .icon-btn::before{left:0;translate:0 -3px}
-#topbar .cart-trigger::before{left:auto;right:0;translate:0 -3px}
-:is(#topbar .icon-btn,.shop-filters button,.shop-sections a):focus-visible::before{
+:is(.shop-filters button,.shop-sections a):focus-visible::before{
  opacity:1;visibility:visible;translate:-50% 0
 }
 @media(hover:hover) and (pointer:fine){
- :is(#topbar .icon-btn,.shop-filters button,.shop-sections a):hover::before{
+ :is(.shop-filters button,.shop-sections a):hover::before{
   opacity:1;visibility:visible;translate:-50% 0;transition-delay:.22s
  }
 }
-#topbar :is(.bar-start .icon-btn,.cart-trigger):is(:hover,:focus-visible)::before{translate:0 0}
 
 .shop-member,.shop-note{align-self:flex-start;max-width:100%;margin:12px 0 0;color:#eef6ff;font-size:.9rem}
 .shop-member{min-height:34px;text-decoration:underline;text-underline-offset:4px}
@@ -143,8 +138,7 @@
  :is(.shop-grid,.tour-window:not(.is-moving)) .shop-card:is(:hover,:has(:focus-visible)) .ensemble .pack:nth-of-type(4){translate:5% 0}
 }
 @media(max-width:740px),(max-aspect-ratio:11/10){
- #viewport[data-view=shop]{--shop-header:calc(52px + env(safe-area-inset-top))}
- #viewport[data-view=home] #topbar{height:calc(52px + env(safe-area-inset-top))}
+
  .screen.home{display:flex;flex-direction:column}
  .home-fold{display:contents}
  .home-fold .hero{order:1;background:var(--mart)}

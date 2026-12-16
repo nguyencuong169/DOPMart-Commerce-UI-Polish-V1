@@ -3,10 +3,6 @@
  .shop-heading .shop-sections a{flex-direction:row;padding:0 2px;font-size:clamp(.65rem,2.91vw,.78rem);gap:4px}
  .shop-heading .shop-sections a .ico{width:16px;height:16px}
 }
-@media(min-width:801px) and (max-width:950px){
- #nav .icon-btn{padding-inline:4px}
- #nav{gap:3px}
-}
 
 #viewport .portrait .direction{translate:0 -50%}
 .shelf .pages{justify-items:center;font-variant-numeric:tabular-nums}
@@ -15,35 +11,9 @@
 .shelf .pages[data-count]{min-width:24px}
 
 
-/* Match the HTML chrome on the homepage only. The menu still contains
-   account, deals, combos and all other live destinations. */
-#viewport[data-view=home] #topbar .mobile-menu{display:inline-flex}
-#viewport[data-view=home] #topbar .desktop-account,
-#viewport[data-view=home] #nav [data-act=shop-section],
-#viewport[data-view=home] #nav .icon-btn>span{display:none}
-#viewport[data-view=home] #topbar .brand{
- position:static;transform:none;width:clamp(102px,9.1vw,164px);
-}
-#viewport[data-view=home] #nav{
- gap:clamp(12px,1.55vw,32px)
-}
-#viewport[data-view=home] #nav .icon-btn{
- width:44px;height:44px;padding:0;
-}
-#viewport[data-view=home] #topbar #nav .ico{width:var(--header-icon)}
-#viewport[data-view=home] :is(.bar-start,.bar-end){gap:clamp(2px,.55vw,12px)}
 #viewport[data-view=home] .tour-all .tour-arrow{width:clamp(38px,3.7vw,68px);height:1.5px}
 #viewport[data-view=home] .tour-all .tour-arrow::after{
  width:clamp(8px,.57vw,12px);height:auto;aspect-ratio:1;border-width:1.65px 1.65px 0 0
-}
-@media(min-width:741px) and (max-width:1000px){
- #viewport[data-view=home] #topbar .brand{width:clamp(88px,10.7vw,106px)}
- #viewport[data-view=home] :is(.bar-start,.bar-end){gap:0}
- #viewport[data-view=home] #nav{gap:clamp(12px,1.6vw,16px)}
-}
-@media(max-width:740px),(max-aspect-ratio:11/10){
- #viewport[data-view=home] #topbar .brand{width:clamp(80px,22vw,108px)}
- #viewport[data-view=home] #topbar .share-trigger{display:none}
 }
 @media(max-width:740px),(max-aspect-ratio:11/10){
  #viewport[data-view=home] .promo.white strong{color:var(--reference-banner-ink)}

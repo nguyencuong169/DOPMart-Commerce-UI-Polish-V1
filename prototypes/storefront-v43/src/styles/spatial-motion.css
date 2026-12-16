@@ -1,3 +1,2 @@
 /* Home ↔ Catalog only. ProductDetail uses the Sites V36 scene reveal. */
 #viewport.spatial-page-busy{overflow:hidden}
-#viewport.spatial-page-busy #topbar{position:fixed;background:var(--mart);background-size:100% 100dvh}

@@ -111,7 +111,6 @@
 @media(max-width:560px) {
  .tour-heading .tour-person { display: none }
  .tour-all { min-width: 44px; padding-inline: 4px }
- #topbar .home-person { max-width: 26vw; margin-inline-start: 0 }
 }
 
 .shelf-filter-outlet { display: contents }

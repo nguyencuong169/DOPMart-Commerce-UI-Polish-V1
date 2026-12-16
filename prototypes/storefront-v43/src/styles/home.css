@@ -7,7 +7,6 @@
 .promos .promo{height:100%}
 .promos .tile-copy{transform:none}
 .promos .tile-copy>span{line-height:1.55}
-#viewport[data-view=home] #topbar{height:var(--bar-height)}
 #viewport[data-view=home] .home-fold .copy{top:53%;translate:0 -50%;left:9.5%;width:42%}
 #viewport[data-view=home] .copy h1{font-size:clamp(2.45rem,min(5vw,8.75svh),7.1rem);letter-spacing:-.05em;line-height:1.12;text-wrap:balance}
 #viewport[data-view=home] .copy p{font-size:clamp(1rem,1.33vw,1.5rem);max-width:23em;line-height:1.55;width:88%;text-wrap:balance;margin-top:clamp(16px,3vh,36px)}
@@ -37,7 +36,6 @@
  #viewport[data-view=home] .copy p{font-size:clamp(.9rem,3.72vw,1.25rem);width:91%;line-height:1.55;text-wrap:pretty;margin-top:15px}
  #viewport[data-view=home] .showcase{width:80%;left:59%;top:20%}
  #viewport[data-view=home] .salty .showcase{width:75%;left:60%;top:24%}
- #viewport[data-view=home] #topbar{height:calc(52px + env(safe-area-inset-top))}
  .hero-actions{flex-direction:column;align-items:flex-start;gap:3px;margin-top:20px}
  .hero-primary{min-height:46px;font-size:.94rem;padding:10px 22px}
  .hero-secondary{font-size:.9rem;padding-inline:6px}

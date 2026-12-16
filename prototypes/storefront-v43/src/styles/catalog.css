@@ -9,10 +9,6 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
 }
 #viewport[data-view=shelf]:has(.shelf-links .active-member:not(:empty)){--member-h:36px}
 #viewport[data-view=shelf] #stage{height:auto}
-#viewport[data-view=shelf] #topbar{
- position:fixed;height:var(--nav-h);padding-top:env(safe-area-inset-top);
- background:var(--mart);background-size:100% 100dvh
-}
 .screen.shelf{
  height:auto;overflow:clip;min-height:100dvh;padding-top:var(--head-h);
  --stage-height:calc(100dvh - var(--head-h) - env(safe-area-inset-bottom));
@@ -99,7 +95,7 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  #viewport .shelf-grid .item .shade{translate:none;scale:1}
 }
 @media(max-width:740px),(max-aspect-ratio:11/10){
- #viewport[data-view=shelf]{--edge:5vw;--nav-h:calc(52px + env(safe-area-inset-top));--filter-h:76px}
+ #viewport[data-view=shelf]{--edge:5vw;--filter-h:76px}
  .shelf-heading{justify-content:center;flex-direction:column;gap:5px}
  .shelf-heading .shop-filters{max-width:400px;gap:0;justify-content:space-between;width:100%}
  .shelf-heading .shop-filters button{
@@ -133,9 +129,7 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  .shelf-grid{--cols:3;--rows:3;--pack-limit:min(23vw,calc((var(--row-height) - 67px)*.8))}
 }
 @media(orientation:landscape) and (max-height:525px){
- #viewport[data-view=shelf]{--edge:6vw;--nav-h:calc(46px + env(safe-area-inset-top));--filter-h:44px}
- #viewport[data-view=shelf] #nav{display:none}
- #viewport[data-view=shelf] #topbar{display:flex}
+ #viewport[data-view=shelf]{--edge:6vw;--filter-h:44px}
  .shelf-heading{flex-direction:row;gap:2vw}
  .shelf-heading .shop-filters{gap:2.3vw;width:auto;max-width:none}
  .shelf-heading .shop-filters button{font-size:.81rem}
@@ -148,9 +142,6 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  .shelf-grid .touch-cart.icon-btn{margin-block:-7.5px}
  .shelf .pages{right:0}
  .shelf .pages button{height:40px;width:6vw}
-}
-@media(orientation:landscape) and (max-width:605px){
-
 }
 @media(prefers-reduced-motion:reduce){
  #viewport .shelf-grid .item .main-pack{transform:none!important}

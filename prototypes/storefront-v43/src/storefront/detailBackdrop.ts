@@ -1,7 +1,7 @@
-import { productCategoryName, type Product } from '../domain/catalog'
+import { productCategoryName, themes, type Product } from '../domain/catalog'
 import { detailPresentation } from '../domain/detailPresentation'
 import { refreshStageContrast, usesLightStage } from './stageContrast'
-import { cachedProductTheme, categoryBackdrop, extractProductTheme, type ExtractedTheme } from '../domain/productTheme'
+import { cachedProductTheme, categoryBackdrop, detailAccentUsesDarkInk, extractProductTheme, type ExtractedTheme } from '../domain/productTheme'
 
 export function createDetailBackdrop(stage: HTMLElement) {
  const jobs=new WeakMap<HTMLElement,AbortController>()
@@ -39,6 +39,10 @@ export function createDetailBackdrop(stage: HTMLElement) {
   jobs.set(screen,job)
   // Tone retains existing badge treatment only. The background never branches on name/SKU.
   const tone=detailPresentation(product).tone
+  // Snapshot the accent per scene so the outgoing badge and button keep their color through the wave.
+  const accent=themes[product.theme]?.[2]??themes[0][2]
+  screen.style.setProperty('--detail-pack-accent',accent)
+  screen.toggleAttribute('data-accent-dark-ink',detailAccentUsesDarkInk(accent))
   const url=product.image
   const cached=url?cachedProductTheme(url):undefined
   const fallback:ExtractedTheme={isLightBg:false,palette:categoryBackdrop(productCategoryName(product.cat))}
