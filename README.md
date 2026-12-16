@@ -35,14 +35,14 @@ To start all four services after the main app setup below, run `npm run dev:all:
 ## Local demo data
 
 Install Node.js 22.18+, PostgreSQL and both dependency sets (`npm ci` and `npm ci --prefix prototypes/storefront-v43`).
-Create an **empty local** database, e.g. `dopmart_demo`, owned by the demo app role. In the local copy of `apps/api/.env`, point `DATABASE_URL` there and configure `JWT_SECRET`.
+Configure the local copy of `apps/api/.env` to use a **disposable** PostgreSQL database such as `dopmart_demo`, owned by the configured role, and set `JWT_SECRET`. Stop the API before resetting. If the role has CREATEDB, setup can create the database on first run. Otherwise create it once in pgAdmin.
 
 ```sh
 npm run db:setup
 npm run dev:all:v43
 ```
 
-`db:setup` is the only demo initialization command; it loads the demo DDL/DML and runs reconciliation in one pass. It does not require `psql` in PATH. Do not run setup after a pull if you want to keep using the existing DB. For the V43 UI on that DB, keep the current API configuration and start with `npm run dev:all:v43`.
+`db:setup` is the only demo reset command. It replaces the recognized demo database’s public schema in one transaction, runs `ddl.sql` and `dml.sql`, verifies the fixtures, and writes new credentials to the Git-ignored `TEST_LOGIN_ACCOUNTS.generated.md`. It does not require `psql` in PATH. Do not run setup after a pull if you want to keep using the existing DB. For the V43 UI on that DB, keep the current API configuration and start with `npm run dev:all:v43`.
 
 Setup refuses an existing schema, non-local hosts and non-demo database names. It never drops data or synchronizes image files. The terminal and Git-ignored `TEST_LOGIN_ACCOUNTS.generated.md` show the demo logins.
 

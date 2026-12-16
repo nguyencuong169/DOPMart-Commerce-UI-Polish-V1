@@ -31,7 +31,11 @@ test('setup is the only public demo seed command and does not use psql', () => {
   }
   const entry = readFileSync(root('apps/api/prisma/db-setup.ts'), 'utf8');
   assert.match(entry, /assertDemoTarget\(databaseUrl\)/);
-  assert.match(entry, /only initializes an empty demo DB/);
+  assert.match(entry, /recognized DOP Mart demo/);
+  assert.match(entry, /DROP SCHEMA IF EXISTS public CASCADE/);
+  assert.match(entry, /prisma\/ddl\.sql/);
+  assert.match(entry, /prisma\/dml\.sql/);
+  assert.doesNotMatch(entry, /catalog-baseline\.generated|dml-demo-/);
   assert.match(entry, /verifyDemoCatalog\(db\)/);
   assert.doesNotMatch(entry, /\bpsql(?:\.exe)?\b/);
 });

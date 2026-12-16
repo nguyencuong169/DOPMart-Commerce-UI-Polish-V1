@@ -17,15 +17,19 @@ Cần `pg_dump` cùng major version hoặc mới hơn PostgreSQL server, trong P
 
 Xem diff với DDL đã commit và kiểm tra tương thích `schema.prisma` trước khi cập nhật baseline chung. Không commit bản xuất chứa giá vốn/dữ liệu kinh doanh nếu chưa duyệt; không ghi đè các file đã theo dõi bằng một dump chưa kiểm thử. Script từ chối ghi đè thư mục export cũ; lưu riêng bản đó trước khi xuất lại. Để chạy clone trên máy khác, cấp volume ảnh có đúng các path mà DB đã lưu.
 
-## Khởi tạo demo có dữ liệu đầy đủ
+## Reset demo đầy đủ bằng một lệnh
 
-Tạo **DB PostgreSQL local rỗng** với tên như `dopmart_demo`, schema `public`, thuộc role cấu hình trong bản local của `apps/api/.env`. DB đang dùng cho cửa hàng không phải mục tiêu. Cài phụ thuộc theo hướng dẫn, chạy **một lệnh** `npm run db:setup`, rồi `npm run dev:all:v43`. Không cần `psql` hoặc chạy seed sản phẩm, combo, voucher riêng.
+Dừng API. Trong `apps/api/.env` trỏ `DATABASE_URL` đến PostgreSQL **local**, ví dụ `dopmart_demo`, thuộc quyền sở hữu role đăng nhập. `dopmart` không bao giờ là mục tiêu reset. Biến môi trường `DATABASE_URL` ở terminal có ưu tiên hơn file `.env`. Nếu role có `CREATEDB`, script có thể tự tạo DB chưa tồn tại. Nếu không, tạo DB trống và chỉ định owner một lần ở pgAdmin.
 
-- Nếu có bộ export, setup dùng DDL/DML export và thêm tài khoản/đơn mẫu. Tồn từ bản xuất trở thành tồn đầu kỳ của DB demo, có bút toán mở sổ riêng. Những đơn mới mô phỏng chỉ thay đổi tồn và giữ chỗ trên DB demo; không chép đơn/lịch sử kho từ DB gốc. Đơn giao xong lẻ được chọn từ SKU đang còn hàng, không thuộc New hoặc Sale. Thiếu dữ liệu hoặc path ảnh thì setup báo lỗi, không tự bịa dữ liệu thay bản export.
-- Nếu chưa có bộ export, setup dùng baseline có trong repo: bảy danh mục, 29 SKU, tồn kho tính theo đơn vị lẻ, giá ưu đãi theo lốc/vỉ, không seed thùng; stock đầu kỳ được tăng để thử nhiều lượt mua và quy cách; combo/voucher dùng mốc tương đối từ ngày setup. Combo có mẫu 2–4 món, giới hạn theo ngày/giờ/suất và các trạng thái tạm ngừng, chưa mở, hết hạn. Voucher có giảm phần trăm/tiền cố định, có và không giới hạn lượt, đã hết lượt, hết hạn, chưa mở và tạm ngừng; mẫu vận chuyển luôn tắt vì giao nội bộ miễn phí.
-- Bộ đơn mẫu có giao xong, chờ xử lý, xác nhận, đang giao và đã hủy. Giao xong trừ tồn theo quy cách và ghi xuất kho; đơn đang xử lý chỉ giữ chỗ; đơn hủy không làm đổi tồn. Setup đối soát tồn, số giữ chỗ, chứng từ, dòng đơn, số suất combo và lượt voucher trước khi commit.
-- Khởi tạo áp dụng SQL và tài khoản trong một giao dịch. Không có lệnh drop/reset; chạy lại vào DB có bảng bị từ chối. Mỗi lần cần reset test, tạo một DB mới rỗng. Terminal và `TEST_LOGIN_ACCOUNTS.generated.md` hiển thị email/mật khẩu mới; file bị Git ignore.
-- DOP Deals/Sales, DOP New và DOP Best Seller không dùng trùng SKU trên cả hai storefront. Ưu tiên có giảm giá ở đơn vị lẻ → mới → bán chạy. Bán chạy xếp theo số đơn vị vật lý giao xong trong 30 ngày; không dùng cờ Nổi bật hoặc đơn chờ/hủy.
+```powershell
+npm run db:setup
+```
+
+- Đây là lệnh **xóa trắng dữ liệu trong schema public của DB demo**, không phải lệnh cập nhật DB cửa hàng. Lệnh chỉ chấp nhận DB UTF-8 trên loopback mang tên `dopmart_demo`, `dopmart_test`, `dopmart_qa` (có thể thêm hậu tố), do role hiện tại sở hữu. Nếu DB đã có dữ liệu, lệnh chỉ reset bản demo do setup tạo hoặc bản demo cũ có đúng dấu nhận biết. DB không nhận diện được, schema tùy chỉnh, extension ở public, và `NODE_ENV=production` đều bị từ chối.
+- Lệnh chạy đúng **`prisma/ddl.sql` → `prisma/dml.sql`** rồi kiểm tra trong một giao dịch. Nếu nạp hoặc đối soát dữ liệu lỗi trước commit, schema và dữ liệu demo cũ được giữ. Prisma kiểm thêm 25 model sau commit; nếu đã báo **DOP Mart demo DB ready** mà bước Prisma lỗi, xử lý lỗi Prisma trước khi reset lại.
+- Dữ liệu gồm danh mục, sản phẩm và quy cách/ảnh theo API, tồn mở sổ và mẫu hết hàng, sản phẩm Hot/Mới/Khuyến mãi/Bán chạy tách nhau, đơn lẻ và đơn combo theo năm trạng thái, combo 2–4 món, giới hạn tổng/khung giờ/thời hạn, voucher phần trăm/tiền cố định, voucher hết lượt/hết hạn/sắp mở/tạm ngừng, danh sách voucher đã lưu, địa chỉ, yêu thích, giỏ nhóm đang mở/đã chốt và lịch sử nhóm đã giao xong. Bán chạy dựa trên số đơn vị vật lý đã giao trong 30 ngày, không dựa trên cờ Hot.
+- Mở **`TEST_LOGIN_ACCOUNTS.generated.md`** ở thư mục gốc để lấy username/password ngẫu nhiên của 3 admin và 3 khách sau mỗi lần chạy. Mật khẩu cũ không còn dùng được; file bị Git ignore và không in mật khẩu ra terminal.
+- Lệnh luôn dùng bộ seed đã commit. Bản export từ `db:extract:catalog` chỉ phục vụ kiểm tra/đối chiếu; không tự thay bộ demo hoặc chép dữ liệu thật vào test. Ảnh trong thư mục API không bị đổi.
 
 ### Update catalog names in an existing database
 

@@ -4,9 +4,8 @@ export function assertDemoTarget(value: string | undefined) {
   const name = decodeURIComponent(target.pathname.slice(1));
   if (!['postgresql:', 'postgres:'].includes(target.protocol) ||
       !['localhost','127.0.0.1','[::1]'].includes(target.hostname) ||
-      !/^[a-z0-9]+(?:_[a-z0-9]+)*_(?:test|demo|qa)(?:_[a-z0-9]+)*$/i.test(name) ||
-      (target.searchParams.has('schema') && target.searchParams.get('schema') !== 'public') ||
-      ['host','port','dbname','options'].some(key => target.searchParams.has(key)))
-    throw new Error('db:setup requires an empty loopback PostgreSQL DB named e.g. dopmart_demo, using public schema.');
+      name.length > 63 || !/^dopmart_(?:test|demo|qa)(?:_[a-z0-9]+)*$/.test(name) ||
+      [...target.searchParams].some(([key, val]) => key !== 'schema' || val !== 'public'))
+    throw new Error('db:setup only resets a local demo DB, e.g. dopmart_demo (public schema). It never resets dopmart.');
   return name;
 }

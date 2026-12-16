@@ -40,8 +40,6 @@ jobs:
         run: npm run db:setup
       - name: Prisma schema validation
         run: npm run db:validate
-      - name: Prisma Client generation
-        run: npm run db:generate
       - name: Workspace typecheck
         run: npm run typecheck
       - name: Workspace unit tests

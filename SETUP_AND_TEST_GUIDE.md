@@ -30,19 +30,15 @@ Admin và Storefront mặc định gọi `/api` và `/uploads` qua cùng origin.
 
 Nếu `apps/api/.env` đã có `CORS_ORIGINS`, thêm `http://localhost:5175` và `http://127.0.0.1:5175` vào danh sách hiện có rồi khởi động lại API. Khi production gọi API khác origin, cấu hình danh sách theo đúng tên miền đã triển khai.
 
-## 3. Khởi tạo database
+## 3. Reset DB demo bằng một lệnh
 
-Tạo trước DB local rỗng tên ví dụ `dopmart_demo`, thuộc role trong `DATABASE_URL`. Ví dụ: `createdb -h localhost -U dopmart dopmart_demo` nếu role có quyền tạo DB; nếu không, dùng công cụ quản trị để tạo DB và đặt đúng owner. Không chuyển cấu hình của API cửa hàng sang DB demo.
+Cài phụ thuộc một lần bằng `npm ci`. Cấu hình **DB local dành riêng cho test** như `dopmart_demo` ở bước 2 và dừng API trước khi reset. Role phải là owner của DB demo. DB sẽ được tự tạo nếu role có `CREATEDB`; nếu không, tạo một lần qua pgAdmin rồi cấp đúng owner.
 
 ```powershell
-npm ci
-npm ci --prefix prototypes/storefront-v43
 npm run db:setup
 ```
 
-Lệnh chỉ khởi tạo public schema rỗng trên loopback, không xóa dữ liệu cũ và không chép ảnh. Kết quả gồm catalog, sản phẩm/tồn kho/quy cách, combo, voucher và đơn mẫu theo nhiều trạng thái. Không có bước seed riêng sau đó. Terminal và `TEST_LOGIN_ACCOUNTS.generated.md` hiển thị email/mật khẩu vừa tạo cho ba tài khoản admin và ba khách demo. File local được Git ignore. [Danh sách vai trò](apps/TEST_LOGIN_ACCOUNTS.md).
-
-Để dùng catalog được trích từ DB hiện tại, chạy [quy trình xuất chỉ đọc](docs/database-workflow.md) trước khi setup bản demo. Các cổng không đổi: API 3000, Storefront 5173, Admin 5174, V43 5175.
+Mỗi lần chạy, lệnh xóa và dựng lại schema `public` của DB demo được nhận diện, chạy đúng `ddl.sql` + `dml.sql` trong một giao dịch và kiểm tra dữ liệu. Không đụng DB `dopmart`, không chép/xóa ảnh trên đĩa, không cần `psql` hay seed riêng. Sau khi thành công, mở **`TEST_LOGIN_ACCOUNTS.generated.md`** ở thư mục gốc để lấy username/password mới của ba admin và ba khách. File không được commit. [Quy trình database và các tình huống test](docs/database-workflow.md).
 
 ## 4. Khởi động ứng dụng
 

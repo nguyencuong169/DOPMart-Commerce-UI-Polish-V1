@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const read=(name)=>readFileSync(new URL(`../prisma/${name}`,import.meta.url),'utf8');
-const seed=read('dml-products.sql');
+const seed=read('dml.sql');
 const patch=read('updates/20261215_short_catalog_names.sql');
 const rows=Array.from(seed.split('INSERT INTO "Inventory"')[0].matchAll(/^  \('(sku-\d+)', '([^']+)', '([^']+)',/gm));
 const migrations=Array.from(patch.matchAll(/^    \('(sku-\d+)', '([^']+)', '([^']+)'\)/gm));

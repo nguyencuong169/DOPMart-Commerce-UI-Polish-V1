@@ -1,18 +1,81 @@
 import type { Client } from 'pg';
 import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'node:path';
+import { catalogShelf } from '../src/catalog-shelves';
 
 export async function verifyDemoCatalog(db: Client) {
   const { rows:[counts] } = await db.query(`SELECT
     (SELECT count(*)::int FROM "Category") AS categories,
     (SELECT count(*)::int FROM "Product" WHERE active AND category <> 'combo') AS products,
     (SELECT count(*)::int FROM "ProductUnit") AS units,
-    (SELECT count(*)::int FROM "Combo" WHERE "isActive" AND status='active') AS combos,
-    (SELECT count(*)::int FROM "Promotion" WHERE active AND kind <> 'shipping') AS vouchers,
-    (SELECT count(*)::int FROM "Order" WHERE status='completed') AS orders`);
-  for (const [name, count] of Object.entries(counts)) {
-    if (!count) throw new Error('Incomplete demo baseline: no ' + name);
+    (SELECT count(*)::int FROM "Combo") AS combos,
+    (SELECT count(*)::int FROM "Promotion") AS vouchers,
+    (SELECT count(*)::int FROM "Order") AS orders,
+    (SELECT count(DISTINCT status)::int FROM "Order" WHERE status IN ('pending','confirmed','shipping','completed','cancelled')) AS "orderStates",
+    (SELECT count(*)::int FROM "Staff" WHERE active AND "passwordHash" IS NOT NULL) AS admins,
+    (SELECT count(*)::int FROM "Customer" WHERE "passwordHash" IS NOT NULL) AS customers,
+    (SELECT count(*)::int FROM "CustomerAddress") AS addresses,
+    (SELECT count(*)::int FROM "SavedVoucher") AS "savedVouchers",
+    (SELECT count(*)::int FROM "GroupOrder" WHERE status='OPEN') AS "openGroups",
+    (SELECT count(*)::int FROM "GroupOrder" WHERE status='LOCKED') AS "lockedGroups",
+    (SELECT count(*)::int FROM "GroupOrder" g JOIN "Order" o ON g."orderId"=o.id
+      WHERE g.status='ORDERED' AND o.status='completed' AND g."ownerId"=o."customerId"
+      AND NOT EXISTS (SELECT 1 FROM "GroupOrderItem" l WHERE l."groupId"=g.id)) AS "orderedGroups",
+    (SELECT count(*)::int FROM "GroupOrderItem") AS "groupCartLines",
+    (SELECT count(*)::int FROM "Inventory" WHERE quantity=0) AS "outOfStock"`);
+  const minimums: Record<string, number> = {
+    categories:7, products:29, units:29, combos:11, vouchers:13, orders:11, orderStates:5,
+    admins:3, customers:3, addresses:3, savedVouchers:3, openGroups:1, lockedGroups:1, orderedGroups:1, groupCartLines:5,outOfStock:1,
+  };
+  for (const [name, minimum] of Object.entries(minimums)) {
+    if (counts[name] < minimum) throw new Error(`Incomplete demo baseline: ${name}=${counts[name]}, expected at least ${minimum}`);
   }
+  const {rows:[coverage]} = await db.query(`
+    WITH live AS (
+      SELECT c.id, count(ci.id) AS size FROM "Combo" c JOIN "ComboItem" ci ON ci."comboId"=c.id
+      WHERE c."isActive" AND c.status='active'
+        AND (c."startDate" IS NULL OR c."startDate"<=NOW())
+        AND (c."endDate" IS NULL OR c."endDate">NOW()) GROUP BY c.id
+    )
+    SELECT
+      (SELECT count(DISTINCT size)=3 FROM live WHERE size IN(2,3,4)) AS "comboSizes",
+      EXISTS (SELECT FROM "Combo" WHERE "quantityLimit">0 AND "quantitySold">0) AS "limitedCombo",
+      EXISTS (SELECT FROM "Combo" WHERE "dailyHours" IS NOT NULL) AS "scheduledCombo",
+      (SELECT count(DISTINCT status)=2 FROM "Combo" WHERE status IN('active','paused')) AS "comboStates",
+      (SELECT count(DISTINCT kind)=2 FROM "Promotion" WHERE active AND kind IN('fixed','percent') AND "startsAt"<=NOW() AND "endsAt">NOW()) AS "usableVoucherTypes",
+      EXISTS (SELECT FROM "Promotion" WHERE active AND "quantityLimit"=0) AS "unlimitedVoucher",
+      EXISTS (SELECT FROM "Promotion" WHERE active AND "quantityLimit">0) AS "limitedVoucher",
+      EXISTS (SELECT FROM "Promotion" WHERE active AND "endsAt"<NOW()) AS "expiredVoucher",
+      EXISTS (SELECT FROM "Promotion" WHERE active AND "startsAt">NOW()) AS "futureVoucher",
+      EXISTS (SELECT FROM "Promotion" WHERE NOT active AND kind<>'shipping') AS "pausedVoucher",
+      EXISTS (SELECT FROM "Promotion" p JOIN "Order" o ON o."promotionCode"=p.code AND o.status<>'cancelled' AND o.discount>0
+        WHERE p."quantityLimit">0 GROUP BY p.id HAVING count(*)=p."quantityLimit") AS "exhaustedVoucher"`);
+  const missingCases=Object.entries(coverage).filter(([,ok])=>ok!==true).map(([name])=>name);
+  if (missingCases.length) throw new Error('Missing demo scenarios: '+missingCases.join(', '));
+
+  // Use exactly the same shelf classifier and physical-sales ranking as the API.
+  const {rows: ranks}=await db.query(`SELECT i."productId" AS id FROM "OrderItem" i JOIN "Order" o ON o.id=i."orderId"
+    WHERE o.status='completed' AND COALESCE(o."completedAt",o."createdAt") BETWEEN
+    (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')-INTERVAL '30 days' AND (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+    GROUP BY i."productId" HAVING sum(i.quantity::bigint*i."unitMultiplier")>0
+    ORDER BY sum(i.quantity::bigint*i."unitMultiplier") DESC,i."productId"`);
+  const ranked=new Map<string,number>(ranks.map((r,i)=>[r.id,i+1]));
+  const {rows: shelfProducts}=await db.query(`SELECT p.id,p."isNew",p."isFeatured",p.price,p."oldPrice",
+    json_build_object('quantity',i.quantity,'reservedQuantity',i."reservedQuantity") AS inventory,
+    (SELECT json_agg(u) FROM "ProductUnit" u WHERE u."productId"=p.id) AS units
+    FROM "Product" p JOIN "Inventory" i ON i."productId"=p.id WHERE p.active AND p.category<>'combo'`);
+  const shelves={saleProducts:0,newProducts:0,bestSellers:0,hotProducts:0};
+  for (const p of shelfProducts) {
+    const {homeShelf}=catalogShelf({...p,units:p.units??[]},ranked);
+    if (homeShelf==='sale') shelves.saleProducts++;
+    if (homeShelf==='new') shelves.newProducts++;
+    if (homeShelf==='best') shelves.bestSellers++;
+    if (p.isFeatured) {
+      if (homeShelf) throw new Error('Demo hot item overlaps another showcase shelf: '+p.id);
+      shelves.hotProducts++;
+    }
+  }
+  if (Object.values(shelves).some(n=>n===0)) throw new Error('Missing populated demo shelf: '+JSON.stringify(shelves));
   const { rows: malformed } = await db.query(`
     SELECT p.id FROM "Product" p WHERE p.active AND p.category <> 'combo' AND (
       NOT EXISTS (SELECT 1 FROM "Inventory" i WHERE i."productId"=p.id AND i.quantity >= 0)
@@ -95,5 +158,5 @@ export async function verifyDemoCatalog(db: Client) {
       AND (u."imagePath" ~ '^/?uploads/products/' OR (u."isDefault" AND p."imagePath" ~ '^/?uploads/products/'))
     ) LIMIT 10`);
   if (noSingleImage.length) throw new Error('Missing API single-unit image: '+noSingleImage.map(p=>p.id).join(', '));
-  return {...counts, imageFiles: images.length};
+  return {...counts, ...shelves, imageFiles: images.length};
 }

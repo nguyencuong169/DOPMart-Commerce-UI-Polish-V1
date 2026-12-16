@@ -3,7 +3,7 @@ SET client_encoding TO 'UTF8';
 
 -- DOPMart PostgreSQL schema baseline
 -- Source of truth for a fresh database. PostgreSQL 16+.
--- db:setup recreates the local test database from this baseline.
+-- db:setup replaces public only on a recognized disposable local DOP Mart demo.
 
 CREATE TABLE "Category" (
   "id" TEXT PRIMARY KEY,
