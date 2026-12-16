@@ -6,9 +6,10 @@ export interface BackdropPalette {
  outer: string
  stop: number
 }
-export type ExtractedTheme =
+export type ExtractedTheme = { depthTint?:string } & (
  | { isLightBg: true; inner: string; outer: string }
  | { isLightBg: false; palette: BackdropPalette }
+)
 
 const hsl = (h: number, s: number, l: number) => `hsl(${h}, ${s}%, ${l}%)`
 function dark(hue: number, saturation = 64, level = 22): BackdropPalette {
@@ -82,8 +83,9 @@ export function themeFromPixels(pixels: Uint8ClampedArray, fallbackHue = 202): E
  const hue=total ? (Math.round(Math.atan2(y,x)/radians)+360)%360 : fallbackHue
  // White packaging and cool pale paper are distinct from saturated yellow wraps.
  if(white/opaque>.55||(white/opaque>.12&&pale/opaque>.68)){
-  if(hue>=180&&hue<=228)return {isLightBg:true,inner:'',outer:''} // existing ice-blue surface tokens
-  return {isLightBg:true,inner:hsl(hue,48,93),outer:hsl(hue,48,89)}
+  const depthTint=hsl(hue,66,45)
+  if(hue>=180&&hue<=228)return {isLightBg:true,inner:'',outer:'',depthTint} // existing ice-blue surface tokens
+  return {isLightBg:true,inner:hsl(hue,48,93),outer:hsl(hue,48,89),depthTint}
  }
  if(!total)return null
  const saturation=Math.round(60+Math.min(1,strength/total)*28)
@@ -92,7 +94,7 @@ export function themeFromPixels(pixels: Uint8ClampedArray, fallbackHue = 202): E
   +.7152*Math.max(0,Math.min(1,2-Math.abs(hue/60-2)))
   +.0722*Math.max(0,Math.min(1,2-Math.abs(hue/60-4)))
  const level=Math.round(35-5*luma)
- return {isLightBg:false,palette:dark(hue,saturation,level)}
+ return {isLightBg:false,palette:dark(hue,saturation,level),depthTint:hsl(hue,saturation,70)}
 }
 
 /** Opaque packshots can carry a near-white shared photo background, not packaging. */

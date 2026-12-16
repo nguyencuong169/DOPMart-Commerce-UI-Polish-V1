@@ -25,15 +25,29 @@ test('white wrappers use a light theme; pure dark neutrals use the category fall
  const blue=[25,25,220,255] as const
  const white=[240,240,240,255] as const
  assert.deepEqual(themeFromPixels(pixels([56,...white],[44,...blue],[900,0,0,0,0])),
-  {isLightBg:true,inner:'hsl(240, 48%, 93%)',outer:'hsl(240, 48%, 89%)'})
+  {isLightBg:true,inner:'hsl(240, 48%, 93%)',outer:'hsl(240, 48%, 89%)',depthTint:'hsl(240, 66%, 45%)'})
  assert.equal(themeFromPixels(pixels([55,...white],[45,...blue]))?.isLightBg,false)
  assert.equal(themeFromPixels(pixels([100,25,25,25,255])),null)
  assert.equal(themeFromPixels(pixels([100,0,0,0,0])),null)
  assert.notEqual(categoryBackdrop('Đồ uống').inner,categoryBackdrop('Kẹo').inner)
 })
 test('an icy pastel package uses the existing light chrome without any SKU input',()=>{
- assert.deepEqual(themeFromPixels(pixels([25,242,244,246,255],[67,125,198,226,255],[8,25,31,47,255])),
-  {isLightBg:true,inner:'',outer:''})
+ const theme=themeFromPixels(pixels([25,242,244,246,255],[67,125,198,226,255],[8,25,31,47,255]))
+ assert.ok(theme?.isLightBg)
+ assert.equal(theme.inner,'')
+ assert.equal(theme.outer,'')
+ assert.match(theme.depthTint??'',/^hsl\(\d+, 66%, 45%\)$/)
+})
+
+test('glass tint follows pack hue without making dark backgrounds brighter',()=>{
+ const mint=themeFromPixels(pixels([75,20,151,73,255],[25,236,174,22,255]))
+ const berry=themeFromPixels(pixels([75,147,38,178,255],[25,236,174,22,255]))
+ assert.ok(mint&&!mint.isLightBg&&berry&&!berry.isLightBg)
+ assert.notEqual(mint.depthTint,berry.depthTint)
+ for(const t of [mint,berry]){
+  assert.equal(t.depthTint?.match(/^hsl\((\d+)/)?.[1],t.palette.inner.match(/^hsl\((\d+)/)?.[1])
+  assert.match(t.depthTint??'',/70%\)$/)
+ }
 })
 
 test('solid detail accents choose readable ink for blue, red, amber and ordinary brown packaging',()=>{

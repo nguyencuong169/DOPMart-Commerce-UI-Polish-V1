@@ -1,16 +1,19 @@
-/* Liquid glass: transparent core, narrow curved reflections, and a beveled edge. */
+/* Tinted glass borrows the photographed pack hue, not the purchase accent. */
 .detail-depth{
- --depth-size:clamp(9rem,19.5vw,19rem);
+ --depth-size:min(15vw,34cqw,14rem);
+ --depth-fit:2.88;
  --depth-lift:clamp(20px,13cqh,84px);
- --depth-rim:color-mix(in srgb,var(--on-brand) 85%,var(--detail-accent));
- --depth-rim-opacity:.79;--depth-edge-opacity:.64;
- --depth-sheen:color-mix(in srgb,var(--on-brand) 53%,transparent);
- --depth-haze:color-mix(in srgb,var(--detail-accent) 12%,transparent);
- --depth-bounce:color-mix(in srgb,var(--detail-accent) 24%,transparent);
+ --depth-color:var(--depth-pack-tint,var(--detail-accent));
+ --depth-rim:color-mix(in srgb,var(--on-brand) 66%,var(--depth-color));
+ --depth-rim-opacity:.84;--depth-edge-opacity:.52;
+ --depth-sheen:color-mix(in srgb,color-mix(in srgb,var(--on-brand) 65%,var(--depth-color)) 64%,transparent);
+ --depth-haze:color-mix(in srgb,var(--depth-color) 34%,transparent);
+ --depth-core:color-mix(in srgb,var(--depth-color) 8%,transparent);
+ --depth-bounce:color-mix(in srgb,var(--depth-color) 42%,transparent);
  --depth-fill:
-  radial-gradient(ellipse 86% 73% at 23% -15%,transparent 63%,var(--depth-sheen) 69%,transparent 75%),
-  radial-gradient(ellipse 91% 65% at 87% 112%,transparent 65%,var(--depth-bounce) 71%,transparent 81%),
-  linear-gradient(168deg,var(--depth-haze),transparent 38% 65%,var(--depth-haze));
+  radial-gradient(ellipse 86% 73% at 23% -15%,transparent 60%,var(--depth-sheen) 69%,transparent 79%),
+  radial-gradient(ellipse 91% 65% at 87% 112%,transparent 64%,var(--depth-bounce) 74%,transparent 86%),
+  linear-gradient(164deg,var(--depth-haze),var(--depth-core) 40% 62%,var(--depth-haze));
  position:absolute;z-index:-2;left:50%;top:43%;translate:-50% calc(-50% - var(--depth-lift));
  inline-size:100%;pointer-events:none;user-select:none;
  text-align:center;text-transform:uppercase;line-height:.87;letter-spacing:.02em;
@@ -18,11 +21,13 @@
 }
 .detail-depth-ink>span{
  display:block;white-space:nowrap;
- font-size:min(var(--depth-size),calc(108cqw / var(--depth-line-width)),49cqh);
+ font-size:var(--depth-size);
 }
 .depth-face{
  position:relative;display:inline-block;font:inherit;color:transparent;background:var(--depth-fill);
  -webkit-background-clip:text;background-clip:text;
+ /* Keep cap height and baselines stable. Only wide names condense along X. */
+ scale:min(1,calc(var(--depth-fit) / var(--depth-line-width))) 1;
 }
 .depth-face::before{
  content:attr(data-depth-line);position:absolute;inset:0;
@@ -35,27 +40,32 @@
  filter:url(#dop-depth-glass-rim);
 }
 [data-detail-tone=milk] .detail-depth{
- --depth-rim:var(--on-brand);--depth-rim-opacity:.95;--depth-edge-opacity:.68;
- --depth-sheen:color-mix(in srgb,var(--on-brand) 94%,transparent);
- --depth-haze:color-mix(in srgb,var(--detail-ink) 10%,transparent);
- --depth-bounce:color-mix(in srgb,var(--detail-accent) 22%,transparent);
+ --depth-rim:color-mix(in srgb,var(--on-brand) 89%,var(--depth-color));--depth-rim-opacity:.83;--depth-edge-opacity:.54;
+ --depth-sheen:color-mix(in srgb,var(--on-brand) 70%,transparent);
+ --depth-haze:color-mix(in srgb,var(--depth-color) 15%,transparent);
+ --depth-core:color-mix(in srgb,var(--depth-color) 3%,transparent);
+ --depth-bounce:color-mix(in srgb,var(--depth-color) 17%,transparent);
+}
+@media(prefers-reduced-motion:no-preference){
+ /* One rim-only breath after the route reveal; no movement or idle loop. */
+ .detail-depth .depth-face::after{animation:depth-breath 1.18s ease-in-out .36s 1}
+ @keyframes depth-breath{50%{opacity:min(1,calc(var(--depth-rim-opacity) + .16))}}
 }
 @media(forced-colors:active){
  /* Decorative lettering repeats the accessible product title. */
  .detail-depth{display:none}
 }
 @media(max-width:800px),(max-aspect-ratio:11/10){
- .detail-depth{--depth-size:clamp(5rem,28vw,8rem);--depth-lift:clamp(12px,9cqh,45px)}
- .detail-depth-ink>span{font-size:min(var(--depth-size),calc(104cqw / var(--depth-line-width)),49cqh)}
+ .detail-depth{--depth-size:min(23vw,27cqw,7.5rem);--depth-fit:3.62;--depth-lift:clamp(12px,9cqh,45px)}
 }
 /* On short phones, reserve the dedicated clear strip for Back. */
 @media(max-height:640px) and (max-aspect-ratio:11/10){
- .detail-depth{--depth-clearance:52px;top:var(--depth-clearance);translate:-50% 0}
- .detail-depth-ink>span{
-  font-size:min(var(--depth-size),calc(98cqw / var(--depth-line-width)),calc((100cqh - var(--depth-clearance) - 4px) / 1.74))
+ .detail-depth{
+  --depth-clearance:52px;
+  --depth-size:min(21vw,27cqw,max(2.25rem,calc((100dvh - 420px) / 1.74)));
+  top:var(--depth-clearance);translate:-50% 0
  }
 }
 @media(orientation:landscape) and (max-height:540px){
- .detail-depth{--depth-lift:12px}
- .detail-depth-ink>span{font-size:min(var(--depth-size),calc(108cqw / var(--depth-line-width)),30cqh)}
+ .detail-depth{--depth-lift:12px;--depth-size:min(15vw,34cqw,22dvh)}
 }

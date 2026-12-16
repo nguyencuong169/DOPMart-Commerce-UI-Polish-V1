@@ -10,6 +10,8 @@ export function createDetailBackdrop(stage: HTMLElement) {
  function paint(screen:HTMLElement,tone:string,theme:ExtractedTheme,source:string){
   screen.dataset.detailTone=theme.isLightBg?'milk':tone==='milk'?'default':tone
   screen.dataset.detailPalette=source
+  if(theme.depthTint)screen.style.setProperty('--depth-pack-tint',theme.depthTint)
+  else screen.style.removeProperty('--depth-pack-tint')
   if(theme.isLightBg){
    screen.dataset.detailBackdrop=theme.inner?'light-auto':'light-fixed'
    if(theme.inner)screen.style.setProperty('--detail-wash',theme.inner)

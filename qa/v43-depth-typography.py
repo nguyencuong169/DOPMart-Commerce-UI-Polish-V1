@@ -1,4 +1,4 @@
-"""Check the clean ProductDetail, two shadows, and static liquid-glass lettering."""
+"""Check the clean ProductDetail, two shadows, and a single reduced-motion-aware liquid-glass breath."""
 import os
 from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
@@ -8,7 +8,7 @@ products=[*products,row("sku-12880","Oishi bí đỏ","Gói 68g","packshot.webp"
 shots.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
-    for width,height,motion in [(1440,900,"no-preference"),(390,844,"no-preference"),(390,844,"reduce")]:
+    for width,height,motion in [(1440,900,"no-preference"),(390,844,"no-preference"),(390,844,"reduce"),(320,568,"no-preference")]:
         page=browser.new_page(viewport=dict(width=width,height=height),has_touch=width<800,reduced_motion=motion)
         errors=[]
         page.on("pageerror",lambda error:errors.append(str(error)))
@@ -33,6 +33,7 @@ with sync_playwright() as pw:
             card.click()
             settled()
             expect(screen.locator("h1")).to_contain_text(name)
+        measured=set()
         for name,lines,tag in [
             ("Red Bull",["RED","BULL"],"red-bull"),
             ("TH true MILK",["TRUE","MILK"],"milk"),
@@ -40,6 +41,7 @@ with sync_playwright() as pw:
         ]:
             open_card(name,tag)
             expect(ink.locator("span")).to_have_text(lines)
+            measured.update(ink.locator(".depth-face").evaluate_all("xs=>xs.map(x=>getComputedStyle(x).fontSize)"))
             expect(layer).to_have_attribute("aria-hidden","true")
             pack.locator("img").evaluate("img=>img.decode()") if pack.locator("img").count() else pack.evaluate("im=>im.decode()")
             expect(shell.locator(".detail-studio,.detail-led-glow,.studio-core,.studio-beam")).to_have_count(0)
@@ -60,10 +62,14 @@ with sync_playwright() as pw:
                 badge:getComputedStyle(x.closest('.detail-stage').querySelector('.detail-amount')).backgroundColor,
                 width:x.querySelector('.depth-face').getBoundingClientRect().width,
                 available:x.closest('.detail-stage').getBoundingClientRect().width,
-                animations:x.getAnimations({subtree:true}).length
+                animation:getComputedStyle(x.querySelector('.depth-face'),'::after').animationName,
+                count:getComputedStyle(x.querySelector('.depth-face'),'::after').animationIterationCount,
+                tint:getComputedStyle(x).getPropertyValue('--depth-pack-tint')
             })""")
-            assert layers["scale"]=="none" and layers["stroke"]=="0px" and "dop-depth-relief" in layers["relief"] and layers["edge"]==layers["badge"] and layers["width"]<=layers["available"]+1 and not layers["animations"],layers
+            assert layers["scale"]=="none" and layers["stroke"]=="0px" and "dop-depth-relief" in layers["relief"] and layers["edge"]==layers["badge"] and layers["width"]<=layers["available"]+1,layers
             assert "dop-depth-glass-rim" in layers["glass"] and layers["fill"].count("gradient")==3,layers
+            assert layers["animation"]==("none" if motion=="reduce" else "depth-breath") and layers["count"]=="1",layers
+            assert layers["tint"].startswith("hsl("),layers
             if tag=="milk":
                 assert shell.locator(".shade").evaluate("x=>getComputedStyle(x).opacity")=="0.24"
                 assert float(cast.evaluate("x=>getComputedStyle(x).opacity"))<.35
@@ -71,6 +77,8 @@ with sync_playwright() as pw:
             page.mouse.move(4,4)
             page.screenshot(path=str(shots/f"{width}-clean-{tag}.png"))
         open_card("Oishi bí đỏ","oishi")
+        measured.update(ink.locator(".depth-face").evaluate_all("xs=>xs.map(x=>getComputedStyle(x).fontSize)"))
+        assert len(measured)==1, measured
         assert screen.evaluate("""el=>{
             const b=getComputedStyle(el.querySelector('.detail-amount'))
             const c=getComputedStyle(el.querySelector('.purchase-btn'))
