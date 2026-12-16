@@ -209,8 +209,8 @@ function home(i){
  return `<div class="home-fold"><div class="hero ${i?'salty':''}">
    ${cover}
    <div class="copy">
-    <h1>${i?'Giòn tan<br>giờ nghỉ':'Small money<br>Big happy'}</h1>
-    <p>${i?'Snack khoai tây, khô gà hay bánh ngọt?<br> Rủ cả phòng đặt chung một đơn.':'Ở nhà có vợ - Ở công ty có DOP.<br>Siêu thị đồ ăn vặt online tại văn phòng.<br><span class="extra-copy">Chọn món cho riêng bạn hoặc cả nhóm.</span>'}</p>
+    <h1>${i?'Giòn tan<br>giờ nghỉ':'Small money<br>Big happiness'}</h1>
+    <p>${i?'Snack, bánh ngọt và món ngon cho giờ nghỉ.':'Ở nhà có vợ – ở công ty có DOP. Đồ ăn vặt cho giờ nghỉ.'}</p>
     <div class="hero-actions">
      <button type="button" data-act="browse" class="icon-btn explore solid" aria-label="Xem sản phẩm" title="Xem sản phẩm">${svg('bag')}<span class="phone-caption">Xem sản phẩm</span></button>
      <div class="steps" role="group" aria-label="Chuyển trang">
@@ -528,13 +528,13 @@ function chooseSize(i,write=true){
 let revision=0,playing=false,reelTimers=[],dragStart=null
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 function startHome(screen,initial){
- if(initial)rise($('#topbar'),'-16px',0,280,0)
+ if(initial)rise($('#topbar'),'-8px',0,220,0)
  const find=selector=>$('.home-fold .hero '+selector,screen)
- if(initial)rise(find('.pages'),'28vh',225,375)
- rise(find('.showcase'),'70vh',initial?88:0,initial?545:390,14)
- rise(find('h1'),'52vh',initial?112:0,435,9)
- rise(find('.copy p'),'40vh',initial?200:55,412)
- rise(find('.hero-actions'),'35vh',initial?285:105,395)
+ if(initial)rise(find('.pages'),'10px',75,240,0)
+ rise(find('.showcase'),'24px',initial?35:0,360,0)
+ rise(find('h1'),'14px',initial?55:0,320,0)
+ rise(find('.copy p'),'10px',initial?90:35,300,0)
+ rise(find('.hero-actions'),'8px',initial?125:65,280,0)
 }
 function leave(view,next){
  if(reduce.matches)return 0
@@ -549,8 +549,8 @@ function leave(view,next){
   const drop=(selector,delay,y,duration)=>animate($(selector,screen),[
    clearFrame,{opacity:1,offset:.36},{opacity:0,transform:`translateY(${y})`,filter:'blur(10px)'}
   ],duration,delay,'cubic-bezier(.6,.01,.68,.42)','forwards')
-  drop('.home-fold .copy',0,'55vh',240)
-  drop('.home-fold .showcase',20,'73vh',245)
+  drop('.home-fold .copy',0,'12px',165)
+  drop('.home-fold .showcase',15,'22px',185)
   return 265
  }
  if(view==='shelf'||view==='home'){

@@ -7,7 +7,7 @@ import AppIcon from './AppIcon.vue'
 import QuantityControl from './common/QuantityControl.vue'
 import PriceDisplay from './common/PriceDisplay.vue'
 import ProductPack from './ProductPack.vue'
-import { showroomName, showroomSize } from '../domain/showroomName'
+import { showroomName, showroomSize, showroomSaleUnit } from '../domain/showroomName'
 
 const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (id: ItemId, count: number) => void }>()
 const product = computed(() => itemFor(props.item))
@@ -20,6 +20,7 @@ const percent = computed(() => reduction(product.value))
 const isNew = computed(() => !props.tour && typeof props.item === 'number' && (newProducts.includes(props.item)||liveNew.includes(props.item)))
 const unitTag=computed(()=>singleArtwork.value
  ?product.value.unit.split(/\s+/)[0]?.toLocaleLowerCase('vi'):undefined)
+const tourUnit=computed(()=>props.tour && !product.value.parts && product.value.sourceId ? showroomSaleUnit(product.value) : undefined)
 const addLabel = computed(() => 'Thêm ' + product.value.name +(unitTag.value?' · '+product.value.unit:'')+ ' vào giỏ')
 const description = computed(() => product.value.name + (product.value.parts ? ', ' + itemCount(product.value) + ' món' : '')
   + (product.value.sourceId && !product.value.parts ? ', ' + unitCaption(product.value.unit,product.value.baseUnit) : '')
@@ -50,14 +51,17 @@ function addSelection() {
       <strong>{{ displayName }}</strong>
     </button>
     <div class="price-line">
-      <span v-if="product.parts" class="pack-count">{{ itemCount(product) }} món</span>
-      <PriceDisplay :amount="product.price" :compact="!singleArtwork" />
-      <small v-if="size" class="card-size">· {{ size }}</small>
+      <span class="price-meta">
+       <span v-if="product.parts" class="pack-count">{{ itemCount(product) }} món</span>
+      <PriceDisplay :amount="product.price" :compact="Boolean(tour) || !singleArtwork" />
+      <small v-if="tourUnit" class="price-unit">/ {{ tourUnit }}</small>
+       <small v-if="size" class="card-size">· {{ size }}</small>
       <small v-else-if="unitTag && !tour" class="price-unit">/ {{ unitTag }}</small>
       <span v-if="percent" class="saving">−{{ percent }}%</span>
       <span v-else-if="isNew" class="saving new-badge">Mới</span>
-      <button type="button" class="icon-btn touch-cart" :aria-label="addLabel" :title="addLabel" data-act="quick-add" :data-id="item">
-        <AppIcon :name="tour ? 'add-cart' : 'plus'" />
+      </span>
+       <button type="button" class="icon-btn touch-cart" :aria-label="addLabel" :title="addLabel" data-act="quick-add" :data-id="item">
+        <AppIcon name="plus" />
       </button>
     </div>
     <div class="card-controls" role="group" :aria-label="'Chọn số lượng ' + product.name">
@@ -126,6 +130,7 @@ function addSelection() {
   translate:0 9%;scale:1.13 1.05
  }
 }
+.price-meta{display:contents}
 .card-size{font-size:.72em;white-space:nowrap;color:var(--secondary)}
 .price-unit{font-size:.75em;opacity:.84;white-space:nowrap}
 @media(max-width:800px),(max-aspect-ratio:11/10),(max-width:950px) and (max-height:525px){

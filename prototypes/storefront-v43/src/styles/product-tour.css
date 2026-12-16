@@ -591,3 +591,34 @@
  .combo-back .line-mark{display:none}
  .combo-back .ico{display:block}
 }
+
+/* V44: reserve the add target and allow price metadata to wrap on narrow cards. */
+#viewport[data-view=home] .tour-row .shop-price{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:900px),(max-width:960px) and (orientation:landscape) and (max-height:500px){
+ #viewport[data-view=home] .tour-row .shop-card{height:100%;min-height:0}
+ #viewport[data-view=home] .tour-row .shop-card-link{
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  flex:1 1 auto;min-height:0;width:100%
+ }
+ #viewport[data-view=home] .tour-row .shop-art{flex:0 1 var(--pack-height);min-height:0;max-height:var(--pack-height)}
+ #viewport[data-view=home] .tour-row .wide-pack .pair{max-height:100%}
+ #viewport[data-view=home] .tour-row .shop-card-link strong{
+  flex:none;display:grid;align-content:center;min-height:2.5em;
+  margin:clamp(3px,1svh,8px) 3px 0;line-height:1.22;overflow-wrap:anywhere;text-wrap:balance
+ }
+ #viewport[data-view=home] .tour-row .price-line{width:100%;margin:0;min-height:var(--hit);gap:0;flex:none;padding-inline:2px}
+ #viewport[data-view=home] .tour-row .price-meta{
+  display:flex;flex:1 1 auto;min-width:0;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 4px
+ }
+ #viewport[data-view=home] .tour-row .price-meta :is(.price-unit,.card-size,.pack-count){font-size:.78em}
+ #viewport[data-view=home] .tour-row .saving{border:0;padding:0}
+ #viewport[data-view=home] .tour-row .price-line .touch-cart.icon-btn{
+  flex:0 0 var(--hit);width:var(--hit);height:var(--hit);margin:0
+ }
+ #viewport[data-view=home] .tour-row .price-line .touch-cart .ico{width:18px;height:18px}
+ #viewport[data-view=home] #tour-panel-4 .ensemble{width:100%;max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ #viewport[data-view=home].tour-pinned #topbar{animation:none}
+ #viewport[data-view=home] :is(.hero .pack,.hero .line-mark,.office-link,.tour-arrow){transition:none}
+}

@@ -18,19 +18,10 @@
 /* Match the HTML chrome on the homepage only. The menu still contains
    account, deals, combos and all other live destinations. */
 #viewport[data-view=home] #topbar .mobile-menu{display:inline-flex}
-#viewport[data-view=home] #topbar .desktop-account,
-#viewport[data-view=home] #nav [data-act=shop-section],
-#viewport[data-view=home] #nav .icon-btn>span{display:none}
+#viewport[data-view=home] #topbar .desktop-account{display:none}
 #viewport[data-view=home] #topbar .brand{
  position:static;transform:none;width:clamp(102px,9.1vw,164px);
 }
-#viewport[data-view=home] #nav{
- gap:clamp(12px,1.55vw,32px)
-}
-#viewport[data-view=home] #nav .icon-btn{
- width:44px;height:44px;padding:0;
-}
-#viewport[data-view=home] #topbar #nav .ico{width:var(--header-icon)}
 #viewport[data-view=home] :is(.bar-start,.bar-end){gap:clamp(2px,.55vw,12px)}
 #viewport[data-view=home] .tour-all .tour-arrow{width:clamp(38px,3.7vw,68px);height:1.5px}
 #viewport[data-view=home] .tour-all .tour-arrow::after{

@@ -44,3 +44,11 @@ export function showroomSize(product:Pick<Product,'name'|'sourceId'|'baseUnit'|'
     ??product.name.match(/(\d+)\s*ml\b/i)?.[1]
  return ml?`${ml} ml`:undefined
 }
+
+/** The showroom caption describes the actual selected sale unit. */
+export function showroomSaleUnit(product:Pick<Product,'unit'|'multiplier'>) {
+ const unit=product.unit.trim()
+ const head=unit.match(/^[\p{L}]+/u)?.[0]?.toLocaleLowerCase('vi')
+ if(!head)return unit
+ return (product.multiplier??1)>1?`${head} ${product.multiplier}`:head
+}

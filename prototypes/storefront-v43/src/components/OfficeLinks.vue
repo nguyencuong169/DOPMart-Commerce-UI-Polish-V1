@@ -13,16 +13,17 @@ const bottleStyle={
  ...(catalogState==='demo'?{}:{backgroundImage:`url("${apiOrigin}/uploads/content/v43-reference-bottles.webp")`}),
 }
 const links = [
- {action:'group',style:'white',title:'Đặt hàng nhóm',copy:catalogState==='demo'?'Cùng đồng nghiệp chọn món, gộp một đơn và chia tiền theo từng người.':'Cùng chọn món, trưởng nhóm chốt và thanh toán khi nhận.'},
- {action:'ads',style:'black',title:'Rao vặt',copy:'Mua, bán hoặc tặng đồ cho đồng nghiệp.'},
- {action:'stores',style:'blue',title:'Gian hàng liên kết',copy:'Thêm lựa chọn cho giờ nghỉ từ các cửa hàng đối tác.'},
+ {action:'group',icon:'people',demoOnly:false,style:'white',title:'Đặt hàng nhóm',copy:catalogState==='demo'?'Chọn món cùng đồng nghiệp.':'Cùng chọn món, trưởng nhóm thanh toán khi nhận.'},
+ {action:'ads',icon:'board',demoOnly:catalogState!=='demo',style:'black',title:'Rao vặt',copy:'Mua, bán hoặc tặng đồ.'},
+ {action:'stores',icon:'store',demoOnly:catalogState!=='demo',style:'blue',title:'Gian hàng liên kết',copy:'Khám phá món từ đối tác.'},
 ]
 </script>
 
 <template>
  <button v-for="link in links" :key="link.action" type="button" class="promo office-link" :class="link.style" :data-act="link.action"
-  :aria-label="link.title" :aria-haspopup="link.action==='group' ? undefined : 'dialog'">
-  <span class="tile-copy"><strong>{{ link.title }}</strong><span>{{ link.copy }}</span></span>
+  :aria-label="link.title" :aria-description="link.demoOnly ? 'Chỉ có trong bản demo' : undefined" :aria-haspopup="link.action==='group' ? undefined : 'dialog'">
+  <AppIcon :name="link.icon" class="office-icon" />
+    <span class="tile-copy"><strong>{{ link.title }}</strong><span>{{ link.demoOnly ? 'Chỉ có trong bản demo.' : link.copy }}</span><small v-if="link.demoOnly" class="office-demo" aria-hidden="true">Demo</small></span>
   <i v-if="link.action==='group'" class="pack" :class="bottle.atlas" :style="bottleStyle" aria-hidden="true"></i>
   <i v-if="link.action==='stores'" class="ice" aria-hidden="true"></i>
  </button>
