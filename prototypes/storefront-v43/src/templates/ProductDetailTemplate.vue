@@ -11,6 +11,7 @@ import ComboShowcase from '../components/ComboShowcase.vue'
 import { comboPricing } from '../domain/comboPricing'
 import { adjacentLabel, detailDepthLines, detailDepthWidth, detailPresentation } from '../domain/detailPresentation'
 import ProductPack from '../components/ProductPack.vue'
+import { fallbackGround, groundVars, type ProductGround } from '../domain/productGround'
 
 const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; neighbors?: (number | undefined)[] }>()
 const emit = defineEmits<{ size: [index: number] }>()
@@ -28,7 +29,8 @@ const sellOptions = computed(()=>(liveUnitOptions(props.item).length ? liveUnitO
 const packSaving = computed(()=>!selected.value.parts&&selected.value.sourceId&&!base.value.parts&&base.value.multiplier===1
  ?Math.max(0,base.value.price*(selected.value.multiplier??1)-selected.value.price):0)
 const quantity = ref(1)
-watch(sku,()=>{quantity.value=1})
+const ground=ref<ProductGround>(fallbackGround)
+watch(sku,()=>{quantity.value=1;ground.value=fallbackGround})
 watch(()=>props.limit,()=>{quantity.value=Math.min(quantity.value,props.limit)})
 const noun = computed(() => combo.value ? 'Combo' : 'Sản phẩm')
 const backDestination = computed(() => props.fromSearch ? 'kết quả tìm kiếm' : 'danh sách ' + noun.value.toLocaleLowerCase('vi'))
@@ -72,9 +74,9 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
               :style="{ '--depth-line-width': detailDepthWidth(line) }"><b class="depth-face" :data-depth-line="line">{{ line }}</b></span>
           </div>
         </div>
-        <div class="feature" :style="drink ? { '--scale': scales[size] } : undefined">
+        <div class="feature" :style="[groundVars(ground), drink ? { '--scale': scales[size] } : undefined]">
           <i class="detail-cast-shadow" aria-hidden="true"></i><i class="shade" aria-hidden="true"></i>
-          <ProductPack :key="sku" :sku="sku" studio />
+          <ProductPack :key="sku" :sku="sku" studio ground reflect @floor="ground=$event" />
         </div>
         <span v-if="selected.unit" class="detail-amount">
           <span>{{ amountLines[0] }}<template v-if="amountLines[1]"><br>{{ ' ' + amountLines[1] }}</template></span>

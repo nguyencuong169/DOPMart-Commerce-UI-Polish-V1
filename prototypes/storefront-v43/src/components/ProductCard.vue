@@ -8,10 +8,12 @@ import QuantityControl from './common/QuantityControl.vue'
 import PriceDisplay from './common/PriceDisplay.vue'
 import ProductPack from './ProductPack.vue'
 import { showroomName, showroomSize } from '../domain/showroomName'
+import { fallbackGround, groundVars, type ProductGround } from '../domain/productGround'
 
 const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (id: ItemId, count: number) => void }>()
 const product = computed(() => itemFor(props.item))
 const quantity = ref(1)
+const ground=ref<ProductGround>(fallbackGround)
 const parts = computed(() => product.value.parts ? comboDisplayParts(product.value) : undefined)
 const displayName = computed(() => showroomName(product.value))
 const size = computed(() => product.value.parts ? undefined : showroomSize(product.value))
@@ -36,15 +38,15 @@ function addSelection() {
     <button class="shop-card-link" :data-act="product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="description">
       <span class="shop-art">
         <span v-if="parts" class="ensemble" :class="'parts-' + parts.length" aria-hidden="true">
-          <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" :studio="shelf || tour" />
+          <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" :studio="shelf || tour" ground :reflect="i % 2 === 1" />
         </span>
-        <span v-else class="pair">
+        <span v-else class="pair" :style="singleArtwork ? groundVars(ground) : undefined">
           <i class="shade"></i>
           <span v-if="!singleArtwork" class="miniature"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
           <span v-else-if="'image' in product && product.image" class="pack-back" aria-hidden="true">
             <ProductPack :sku="Number(item)" :studio="shelf || tour" />
           </span>
-          <span class="main-pack"><ProductPack :sku="Number(item)" :studio="shelf || tour" /></span>
+          <span class="main-pack"><ProductPack :sku="Number(item)" :studio="shelf || tour" ground reflect @floor="ground=$event" /></span>
         </span>
       </span>
       <strong>{{ displayName }}</strong>
@@ -107,19 +109,16 @@ function addSelection() {
   opacity:1;scale:var(--rear-size);translate:var(--rear-shift) 0
  }
 }
-/* One soft ambient shadow plus a tighter contact shadow. Use the same
-   blue cast as the showroom, without adding pixels to the API artwork. */
+/* The contact lobe stays anchored; the cast tapers to the right. */
 #viewport .shop-card.single-artwork .shop-art .shade{
- --floor-ink:var(--shelf-shadow);
- width:152%;right:-26%;height:10%;bottom:-3.1%;opacity:.97;
- background:
-  radial-gradient(ellipse 37% 24% at 50% 44%,var(--floor-ink) 12%,color-mix(in srgb,var(--floor-ink) 78%,transparent) 50%,transparent 100%),
-  radial-gradient(ellipse 50% 45% at 50% 52%,color-mix(in srgb,var(--floor-ink) 84%,transparent) 12%,color-mix(in srgb,var(--floor-ink) 42%,transparent) 60%,transparent 100%);
- filter:blur(1.25px);transition:translate .45s var(--ui-ease),scale .45s var(--ui-ease)
+ inset:auto auto calc(92.7% - var(--floor-y)) var(--floor-x);
+ width:clamp(122%,calc(var(--floor-width) * 345%),218%);height:13%;
+ transform:translateX(-29%);transform-origin:29% center;opacity:.84;
+ filter:blur(2px);transition:translate .45s var(--ui-ease),scale .45s var(--ui-ease)
 }
 @media(prefers-reduced-motion:no-preference){
  #viewport .breathe .shop-card.single-artwork .shade{animation-name:showroom-floor}
- @keyframes showroom-floor{0%,100%{opacity:.97}48%{opacity:.79}}
+ @keyframes showroom-floor{0%,100%{opacity:.84}48%{opacity:.62}}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  #viewport .shop-card.single-artwork:is(:hover,:has(:focus-visible)) .shade{

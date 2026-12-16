@@ -30,7 +30,7 @@ export function bridgeDecodedArtwork(target:HTMLImageElement,decoded?:HTMLImageE
  if(!painter)return
  try{painter.drawImage(decoded,0,0,canvas.width,canvas.height)}catch{return}
  canvas.setAttribute('aria-hidden','true')
- const cropped=parent.classList.contains('studio-pack')
+ const cropped=target.classList.contains('studio-photo')&&!target.classList.contains('ground-raw')
  canvas.className=cropped?'detail-photo-bridge is-cropped':'pack detail-photo-bridge'
  if(cropped)canvas.setAttribute('style',target.getAttribute('style')??'')
  const visibility=target.style.visibility

@@ -1,3 +1,5 @@
+import { showroomApproach } from './motionTiming.ts'
+
 const entryEase = 'cubic-bezier(.16,.76,.22,1)'
 export const settledFrame = { opacity: 1, transform: 'none', filter: 'blur(0px)' }
 
@@ -15,12 +17,18 @@ export function rise(element: Element | null, distance: string, delay: number, d
  ], duration, delay)
 }
 
+export function settleShowroomArt(element:Element|null,distance:number,duration:number,delay=0,opacity=0){
+ return animate(element,[{opacity,...showroomApproach(distance)},{opacity:1,transform:'translate3d(0,0,0)'}],duration,delay)
+}
+
 export function enterProduct(screen: Element) {
  rise(screen.querySelector('.product-intro'), '10px', 0, 260, 0)
  rise(screen.querySelector('.purchase'), '8px', 65, 280, 0)
- const packs = screen.querySelectorAll('.feature .pack')
- packs.forEach((pack, index) => rise(pack, '19px', 35 + index * 38, 335, 1))
- animate(screen.querySelector('.combo-floor'), [{ opacity: 0 }, { opacity: 1 }], 340, 70)
+ // Pack, reflection and physical shadow land together; no independent blur.
+ const travel=innerWidth<=560?12:20
+ settleShowroomArt(screen.querySelector('.detail-stage .feature'),travel,300,35)
+ screen.querySelectorAll('.combo-lineup .part-image').forEach((part,index)=>
+  settleShowroomArt(part,travel,300,35+index*38))
 }
 
 export const sitesSweep = {duration:465,ease:'cubic-bezier(.48,.05,.42,.98)'} as const

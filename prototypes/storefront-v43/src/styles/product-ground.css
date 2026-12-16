@@ -1,0 +1,67 @@
+/* Product grids share the showroom reflection; compact thumbnails,
+   the standalone hero and the combo-detail lineup remain shadow-only. */
+.pack-reflection{
+ display:none;position:absolute;inset:var(--floor-y) 0 auto;
+ height:100%;pointer-events:none;filter:blur(.65px);opacity:var(--mirror-alpha,.34);
+ --mirror-depth:var(--fade,13%);
+ --mirror-end:var(--mirror-depth);
+ mask-image:linear-gradient(to bottom,black 0%,color-mix(in srgb,black 52%,transparent) calc(var(--mirror-end) * .38),transparent var(--mirror-end))
+}
+@supports (mask-image:linear-gradient(black,transparent)){
+ :is(.mirror,.shelf-grid,.detail-stage) .pack-reflection{display:block}
+}
+/* A card may sit close to its label on a short viewport. Fade to zero
+   before the label even when the artwork fills the frame down to its foot. */
+:is(.mirror,.shelf-grid) .main-pack .pack-reflection{
+ --mirror-end:min(var(--mirror-depth),calc(100% - var(--floor-y) + max(1px,var(--art-gap,8px) - 3px)))
+}
+:is(.mirror,.shelf-grid) .ensemble .pack-reflection{--mirror-depth:10%;--mirror-alpha:.27}
+/* Share the detail settings with the legacy sprite fallback. */
+.detail-stage{--detail-mirror-depth:18%;--detail-mirror-alpha:.44}
+[data-detail-tone=milk] .detail-stage{--detail-mirror-alpha:.32}
+.detail-stage .pack-reflection{--mirror-depth:var(--detail-mirror-depth);--mirror-alpha:var(--detail-mirror-alpha)}
+@supports (mask-image:linear-gradient(black,transparent)){
+ .detail-stage .reflect-sprite::after{
+  content:"";position:absolute;inset:0;pointer-events:none;background:inherit;
+  transform:translateY(100%) scaleY(-1);opacity:var(--detail-mirror-alpha);filter:blur(.65px);
+  mask-image:linear-gradient(to top,black 0%,color-mix(in srgb,black 52%,transparent) calc(var(--detail-mirror-depth) * .38),transparent var(--detail-mirror-depth))
+ }
+}
+#viewport{--showroom-cast-angle:30deg}
+/* The contact stays at the foot. A separate 30° cast extends down-right,
+   leaving the reflection on the vertical axis. */
+#viewport .shop-card .shop-art .shade{
+ --cast-anchor:29%;
+ background:radial-gradient(ellipse 27% 30% at var(--cast-anchor) 53%,color-mix(in srgb,black 75%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 76%,transparent) 36%,transparent 100%)
+}
+#viewport .shop-card .shop-art .shade::after{
+ content:"";position:absolute;left:var(--cast-anchor);top:50%;width:70%;height:90%;
+ transform-origin:0 50%;transform:translateY(-50%) rotate(var(--showroom-cast-angle));
+ background:radial-gradient(ellipse 77% 48% at 7% 50%,color-mix(in srgb,black 56%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 56%,transparent) 44%,transparent 100%)
+}
+#viewport .shop-card .shop-art .ensemble .shade{
+ --cast-anchor:42%;width:117%;right:-15%;height:13%;bottom:-6%;transform:none;opacity:.72
+}
+@media(prefers-reduced-motion:no-preference){
+ .mirror.breathe .pack-reflection{
+  animation:pack-floor-reflection var(--period) ease-in-out var(--beat) infinite;
+  animation-play-state:var(--play)
+ }
+ @keyframes pack-floor-reflection{
+  48%{translate:0 calc(var(--lift) * 2);opacity:.20}
+ }
+}
+@media(max-width:560px),(orientation:landscape) and (max-height:525px){
+ :is(.mirror,.shelf-grid) .pack-reflection{--mirror-depth:10%}
+ .detail-stage{--detail-mirror-depth:13%}
+}
+@media(forced-colors:active){
+ .pack-reflection,.reflect-sprite::after{display:none!important}
+}
+/* Combo details use an individual floor shadow per item, not a reflection. */
+.combo-lineup .part-image::before{
+ bottom:-2%;height:13%;
+ background:
+  radial-gradient(ellipse 29% 24% at center,color-mix(in srgb,var(--shelf-shadow) 78%,transparent),transparent),
+  radial-gradient(ellipse 49% 44% at center,color-mix(in srgb,var(--shelf-shadow) 48%,transparent),transparent)
+}

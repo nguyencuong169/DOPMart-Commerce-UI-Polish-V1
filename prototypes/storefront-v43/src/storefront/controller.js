@@ -32,7 +32,7 @@ import { extractProductTheme, primeProductTheme } from '../domain/productTheme'
 import { createShelfFill } from './shelfFill'
 import { enterSpatialPage, leaveSpatialPage } from './spatialMotion'
 import { usesLightStage, refreshStageContrast } from './stageContrast'
-import { animate, rise, settledFrame as clearFrame, enterProduct, sweepProduct } from './productEntry'
+import { animate, rise, settledFrame as clearFrame, enterProduct, sweepProduct, settleShowroomArt } from './productEntry'
 import { revealHtmlProduct } from './htmlProductWave'
 import CartLines from '../components/CartLines.vue'
 import DrawerPanel from '../components/DrawerPanel.vue'
@@ -253,7 +253,7 @@ function shelf(category){
    </div>
    <button type="button" class="active-member" data-act="group"></button>
   </div>
-  <div class="shelf-grid mirror" id="shop-grid" role="region" aria-label="${shelfLabel(category)}">
+  <div class="shelf-grid" id="shop-grid" role="region" aria-label="${shelfLabel(category)}">
   </div>
   <div class="pages" role="group" aria-label="Trang sản phẩm"></div>`
 }
@@ -432,7 +432,7 @@ const cardObserver='IntersectionObserver' in window?new IntersectionObserver(ent
   target.dataset.arrived='1'
   if(reduce.matches)continue
   const delay=Number(target.dataset.motionDelay)
-  animate($('.shop-art',target),[{opacity:0,transform:'translateX(-6vw)',filter:'blur(6px)'},{opacity:1,offset:.65},clearFrame],440,delay)
+  settleShowroomArt($('.shop-art',target),mobile.matches?12:20,mobile.matches?246:300,delay)
  }
 },{threshold:.06}):null
 function revealCards(root){

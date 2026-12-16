@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
     for w,h,mode in [(1440,900,"no-preference"),(390,844,"no-preference"),(390,844,"reduce")]:
         page=browser.new_page(viewport=dict(width=w,height=h),reduced_motion=mode,has_touch=w<800)
-        page.add_init_script("""(()=>{
+        page.add_init_script(r"""(()=>{
           window.entrances=[];
           const native=Element.prototype.animate;
           Element.prototype.animate=function(frames,options){
@@ -34,6 +34,7 @@ with sync_playwright() as pw:
               entrances.push({
                 slot:[...grid.children].indexOf(this), delay:options.delay,
                 duration:options.duration, top:this.offsetTop,
+                start:frames[0].transform.match(/-?\d+(?=px)/g).map(Number),
                 sku:this.querySelector('[data-id]').dataset.id
               });
             }
@@ -62,6 +63,7 @@ with sync_playwright() as pw:
         if mode!='reduce':page.wait_for_function('(n)=>entrances.length>=n',arg=cols*2)
         seen=page.evaluate("entrances")
         if mode!="reduce":
+            assert all(x["start"][0]<0 and x["start"][1]<0 for x in seen),seen
             by_slot={x["slot"]:x for x in seen}
             first=[by_slot[i]["delay"] for i in range(cols*2)]
             assert first[:cols]==sorted(first[:cols],reverse=True) and first[cols:]==first[:cols],seen

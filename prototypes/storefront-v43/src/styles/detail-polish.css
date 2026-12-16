@@ -54,24 +54,24 @@
 #viewport .detail-polished .portrait:not(:has(.detail-switcher .direction:not([hidden]))){grid-template-rows:minmax(0,1fr);gap:0}
 .detail-stage{--detail-art-height:min(80cqh,91cqw);--detail-art-shift:0px;position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100%;container-type:size}
 #viewport .detail-polished .portrait .feature{height:var(--detail-art-height);width:max-content;max-width:100%;isolation:isolate;translate:0 var(--detail-art-shift)}
-#viewport .detail-polished .feature>.pack::after{content:none;animation:none}
+
 /* Physical studio shadows, kept in the existing feature stacking context. */
 #viewport .detail-polished .feature .shade{
- inset:auto auto -2.5% 50%;translate:-50% 0;transform:none;width:110%;height:11%;
+ inset:auto auto calc(94.5% - var(--floor-y)) var(--floor-x);translate:-50% 0;transform:none;width:clamp(38%,calc(var(--floor-width) * 135%),110%);height:11%;
  opacity:1;animation:none;filter:blur(5px);
  background:radial-gradient(ellipse at center,color-mix(in srgb,black 55%,transparent),transparent 68%)
 }
 .detail-cast-shadow{
- position:absolute;z-index:-2;inset:auto auto -9% 50%;width:145%;height:20%;
- translate:-39% 0;
- transform:skewX(-28deg);transform-origin:36% 50%;filter:blur(14px);pointer-events:none;
- background:radial-gradient(ellipse at 35% 40%,color-mix(in srgb,black 34%,transparent),transparent 82%)
+ position:absolute;z-index:-2;inset:auto auto calc(92% - var(--floor-y)) var(--floor-x);width:clamp(76%,calc(var(--floor-width) * 225%),162%);height:14%;
+ translate:-24% 0;
+ transform:rotate(var(--showroom-cast-angle));transform-origin:24% 50%;filter:blur(10px);pointer-events:none;
+ background:radial-gradient(ellipse at 33% 40%,color-mix(in srgb,black 50%,transparent),transparent 79%)
 }
 #viewport [data-detail-tone=milk] .detail-polished .feature .shade{
  opacity:.24;background:radial-gradient(ellipse at center,var(--detail-ink),transparent 68%)
 }
 [data-detail-tone=milk] .detail-cast-shadow{
- opacity:.14;background:radial-gradient(ellipse at 35% 40%,var(--detail-ink),transparent 82%)
+ opacity:.22;background:radial-gradient(ellipse at 33% 40%,color-mix(in srgb,black 82%,var(--detail-ink)),transparent 79%)
 }
 .detail-amount{
  position:absolute;right:7%;bottom:max(2px,calc((100cqh - var(--detail-art-height)) / 2 - var(--detail-art-shift) - 12px));display:grid;place-items:center;

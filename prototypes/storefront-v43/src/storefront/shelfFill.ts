@@ -1,6 +1,6 @@
 import { animate } from './productEntry.ts'
 import { decodeArtwork, withinBudget } from './motionArtwork.ts'
-import { showroomTiming } from './motionTiming.ts'
+import { showroomApproach, showroomTiming } from './motionTiming.ts'
 
 export const shelfFillId='shelf-fill'
 const tuning=showroomTiming.shelf
@@ -76,7 +76,7 @@ export function createShelfFill(grid:HTMLElement,header:HTMLElement,reduce:Media
     // Card enters as a unit. A slow file has a quiet placeholder, never a
     // contact shadow by itself, and cannot hold the remaining columns.
     keep(animate(card,[
-     {opacity:0,transform:`translate3d(${pace.x}px,${pace.y}px,0)`},
+     {opacity:0,...showroomApproach(pace.travel)},
      {opacity:1,transform:'translate3d(0,0,0)'},
     ],pace.duration,delays[index],ease),shelfFillId)
    })

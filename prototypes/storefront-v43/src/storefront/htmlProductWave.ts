@@ -1,4 +1,4 @@
-import { animate } from './productEntry.ts'
+import { animate, settleShowroomArt } from './productEntry.ts'
 
 /** The side branch of wave(el, side) in Sites public/DOP-Mart.html. */
 export const htmlProductWave = {duration:345,ease:'cubic-bezier(.48,.05,.46,.98)'} as const
@@ -25,6 +25,12 @@ export function revealHtmlProduct(screen: HTMLElement, direction: number) {
  // Preserve the HTML wave exactly for Previous; mirror its geometry for Next.
  const fromRight=direction>0
  const reveal=animate(screen,fromRight?nextFrames:previousFrames,htmlProductWave.duration,0,htmlProductWave.ease)
- if(reveal)reveal.id='dop-mart-html-wave'
+ if(reveal){
+  reveal.id='dop-mart-html-wave'
+  // The curtain keeps the requested navigation direction. Only the art's
+  // short settling move follows the fixed studio light, for both controls.
+  const art=settleShowroomArt(screen.querySelector('.detail-stage .feature'),innerWidth<=560?8:13,285,24,.86)
+  if(art)art.id='showroom-stage-settle'
+ }
  return reveal
 }

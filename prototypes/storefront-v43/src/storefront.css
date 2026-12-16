@@ -29,3 +29,5 @@
 
 @import './styles/header.css';
 @import './styles/navigation-panel.css';
+
+@import "./styles/product-ground.css";

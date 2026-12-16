@@ -220,10 +220,9 @@
 .shop-card{--lift:2.3%;--fade:15%;--period:5.2s;--beat:-.18s}
 .shop-grid .shop-card{--fade:13%;--lift:1.85%}
 @supports (mask-image:linear-gradient(black,transparent)) or (-webkit-mask-image:linear-gradient(black,transparent)){
- .mirror .shop-art .main-pack .pack::after,
- .mirror .ensemble .pack:nth-of-type(even)::after{
+ :is(.mirror,.shelf-grid) .shop-art .reflect-sprite::after{
   content:"";position:absolute;inset:0;pointer-events:none;background:inherit;
-  transform:translateY(100%) scaleY(-1);opacity:.43;filter:blur(.55px);
+  transform:translateY(100%) scaleY(-1);opacity:.34;filter:blur(.65px);
   -webkit-mask-image:linear-gradient(to top,#000 0%,#0008 calc(var(--fade)*.38),transparent var(--fade));
   mask-image:linear-gradient(to top,#000 0%,#0008 calc(var(--fade)*.38),transparent var(--fade))
  }
@@ -233,8 +232,8 @@
  48%{transform:translateY(calc(-1 * var(--lift))) scale(1.012)}
 }
 @keyframes reflected-lift{
- 0%,100%{transform:translateY(100%) scaleY(-1);opacity:.43}
- 48%{transform:translateY(calc(100% + var(--lift)*2)) scaleY(-1);opacity:.26}
+ 0%,100%{transform:translateY(100%) scaleY(-1);opacity:.34}
+ 48%{transform:translateY(calc(100% + var(--lift)*2)) scaleY(-1);opacity:.20}
 }
 @keyframes floor-light{
  0%,100%{opacity:.55}
@@ -262,15 +261,13 @@
  #viewport.tour-pinned .showcase{--play:paused!important}
  .breathe .shop-art .main-pack .pack,.breathe .ensemble .pack,
  .breathe .shop-art .shade,
- .mirror.breathe .main-pack .pack::after,
- .mirror.breathe .ensemble .pack:nth-of-type(even)::after{
+ .mirror.breathe .reflect-sprite::after{
   animation:pack-lift var(--period) ease-in-out var(--beat) infinite;
   animation-play-state:var(--play)
  }
  .breathe .shop-art .shade{animation-name:floor-light}
  .breathe .ensemble .shade{animation-name:combo-floor-light}
- .mirror.breathe .main-pack .pack::after,
- .mirror.breathe .ensemble .pack:nth-of-type(even)::after{animation-name:reflected-lift}
+ .mirror.breathe .reflect-sprite::after{animation-name:reflected-lift}
  .showcase .pack,.combo-feature .combo-stage-art{animation:hero-air 6s ease-in-out infinite;animation-play-state:var(--play)}
 }
 @media(hover:hover){

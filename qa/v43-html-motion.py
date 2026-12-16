@@ -13,7 +13,7 @@ probe = """(() => {
  Element.prototype.animate = function(frames, options) {
   let slot = this.matches('#stage > .screen') ? 'screen' :
    this.matches('.product-intro') ? 'intro' : this.matches('.purchase') ? 'purchase' :
-   this.matches('.feature .pack') ? 'pack' : this.matches('.surface') ? 'surface' :
+   this.matches('.detail-stage .feature') ? 'stage-art' : this.matches('.feature .pack') ? 'pack' : this.matches('.surface') ? 'surface' :
    this.matches('.shelf-grid .pair') ? 'shelf-pack' : '';
   if(slot)stageMotion.push({slot, duration:options.duration, delay:options.delay,
    ease:options.easing, frames, screen:this.closest('.screen')?.className});
@@ -68,9 +68,9 @@ def verify_case(page, width, height, reduced, reference):
     expect(panel.locator("h1")).to_have_text("Red Bull")
     expect(panel.locator(".detail-stage .pack")).to_be_visible()
     assert not played(page,"a.slot==='screen'&&a.frames[0].clipPath")
-    entry=played(page,"a.slot==='intro'||a.slot==='purchase'||a.slot==='pack'")
+    entry=played(page,"['intro','purchase','stage-art'].includes(a.slot)")
     assert [(x["slot"],x["duration"],x["delay"]) for x in entry]==([] if reduced else [
-        ("intro",260,0),("purchase",280,65),("pack",335,35)]),entry
+        ("intro",260,0),("purchase",280,65),("stage-art",300,35)]),entry
     opening=played(page,"a.slot==='screen'&&a.frames.at(-1).opacity===.68")
     assert [x["duration"] for x in opening]==([] if reduced else [140]),opening
     page.evaluate("stageMotion.length=0")
@@ -95,6 +95,11 @@ def verify_case(page, width, height, reduced, reference):
     settled(page)
     waves=played(page,"a.slot==='screen'&&a.frames[0].clipPath")
     assert [x["duration"] for x in waves]==([] if reduced else [345,345])
+    landings=played(page,"a.slot==='stage-art'")
+    assert [a["duration"] for a in landings]==([] if reduced else [285,285])
+    for landing in landings:
+        assert re.match(r"translate3d\(-\d+px,-\d+px,0\)",landing["frames"][0]["transform"])
+        assert landing["frames"][-1]["transform"]=="translate3d(0,0,0)"
     if not reduced:
         assert signature(waves[1:])==signature(reference[1:])
         native=reference[0]

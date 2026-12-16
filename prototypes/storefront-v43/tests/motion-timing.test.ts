@@ -8,7 +8,7 @@ test('scroll is quieter than a deliberate category switch',()=>{
  for(const device of ['desktop','compact'] as const){
   assert.ok(scroll[device].duration<initial[device].duration)
   assert.ok(scroll[device].beat<initial[device].beat)
-  assert.ok(scroll[device].x<initial[device].x)
+  assert.ok(scroll[device].travel<initial[device].travel)
  }
  assert.ok(readyBudget<scroll.compact.duration)
 })
