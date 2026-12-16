@@ -26,6 +26,15 @@
  .detail-depth{--depth-size:clamp(4.8rem,26.5vw,7.4rem);--depth-lift:clamp(12px,9cqh,45px)}
  .detail-depth-ink>span:nth-child(2){scale:1.17 1}
 }
+/* Let the artwork keep its footprint; reserve only a letter-free strip for Back. */
+@media(max-height:640px) and (max-aspect-ratio:11/10){
+ .detail-depth{--depth-clearance:52px;top:var(--depth-clearance);translate:-50% 0}
+ .detail-depth-ink>span{
+  scale:1.4 1;
+  font-size:min(var(--depth-size),calc(88cqw / var(--depth-line-width)),calc((100cqh - var(--depth-clearance) - 4px) / 1.76))
+ }
+ .detail-depth-ink>span:nth-child(2){scale:1.48 1}
+}
 @media(orientation:landscape) and (max-height:540px){
  .detail-depth{--depth-lift:12px}
  .detail-depth-ink>span{font-size:min(var(--depth-size),calc(100cqw / var(--depth-line-width)),30cqh)}

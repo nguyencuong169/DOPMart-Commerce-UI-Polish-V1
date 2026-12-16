@@ -516,21 +516,26 @@ let detailIntent=0
 function stepDetail(next,direction){
  const screen=stage.lastElementChild,visibleRevision=revision,token=++detailIntent
  const rail=$('.detail-switcher',screen)
+ const clearCue=()=>{
+  rail?.removeAttribute('aria-busy')
+  if(rail)delete rail.dataset.pendingDirection
+ }
+ clearCue()
  const commit=()=>{
   if(detailIntent!==token||revision!==visibleRevision||route.view!=='detail'||stage.lastElementChild!==screen||drawerOpen)return
-  rail?.removeAttribute('aria-busy')
   void go('detail',next,'push',0,1,direction)
  }
  const ready=prepareDetailPack(next,'high')
  if(!ready||ready.ready||ready.failed){commit();return}
  const timings=showroomTiming.detail
+ if(rail)rail.dataset.pendingDirection=direction<0?'prev':'next'
  const cue=setTimeout(()=>{
   if(detailIntent===token&&revision===visibleRevision&&stage.lastElementChild===screen)
    rail?.setAttribute('aria-busy','true')
  },timings.waitingCue)
  void withinBudget(ready.pending,timings.photoBudget,false).then(()=>{
   clearTimeout(cue)
-  if(detailIntent===token)rail?.removeAttribute('aria-busy')
+  if(detailIntent===token)clearCue()
   commit()
  })
 }
@@ -632,6 +637,19 @@ function linkTo(view,i,replace,filters){
  }
  try{history[replace?'replaceState':'pushState'](info,'',routeHash(view,i,filters))}catch{}
 }
+function focusReturnedCard(screen,ids){
+ const barBottom=$('#topbar').getBoundingClientRect().bottom
+ for(const id of new Set(ids)){
+  if(id===undefined)continue
+  const card=$(`.shop-card-link[data-act=detail][data-id="${id}"]`,screen)
+  if(!card)continue
+  const rect=card.getBoundingClientRect()
+  if(rect.bottom<=Math.max(barBottom,rect.top)||rect.top>=innerHeight)continue
+  card.focus({preventScroll:true})
+  if(document.activeElement===card)return true
+ }
+ return false
+}
 async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilters){
  if(mode==='push'&&(spatial.state.isTransitioning||viewport.classList.contains('spatial-page-busy')))return
  if(mode!=='push'){
@@ -702,6 +720,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  // Adjacent stages carry their last painted pointer pose into the exit;
  // the shared List morph still measures the neutral pack.
  const preservePose=side&&view==='detail'&&!first
+ const shelfReturn=view==='shelf'&&from==='detail'?[route.i,shopOrigin?.returnItem]:null
  const directionalFocus=preservePose?document.activeElement?.closest('.detail-switcher .direction:focus-visible')?.dataset.act:null
  if(from==='detail'){backdrop.clear(before);detailMotion.deactivate(preservePose)}
  const previousSurface=view==='detail'&&!side&&before?$('.surface',before):null
@@ -729,7 +748,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   comboOrigin=['home','shop','shelf'].includes(from)?{...route,scroll:listPosition()}:null
  }
  if(view==='detail'&&from!=='detail'){
-  shopOrigin=['shelf','shop','home'].includes(from)?{...route,scroll:listPosition()}:null
+  shopOrigin=['shelf','shop','home'].includes(from)?{...route,scroll:listPosition(),returnItem:i}:null
   detailIds=detailSequence(i,shopOrigin)
  }
  if(view==='detail'&&(!detailIds.includes(i)||searchReturn))detailIds=detailSequence(i,shopOrigin)
@@ -860,13 +879,13 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
    fadeEdges()
   }
  }
- if(!first&&!playing&&!drawerOpen){
-  const target=directionalFocus?$(`.detail-switcher [data-act="${directionalFocus}"]:not([hidden])`,screen):null
-  ;(target||stage).focus({preventScroll:true})
- }
  const list=$('.combo-scroll',screen)
  if(list){window.scrollTo(0,0);list.scrollTop=scroll}
  else window.scrollTo({top:scroll,behavior:'instant'})
+ if(!first&&!playing&&!drawerOpen&&!(shelfReturn&&focusReturnedCard(screen,shelfReturn))){
+  const target=directionalFocus?$(`.detail-switcher [data-act="${directionalFocus}"]:not([hidden])`,screen):null
+  ;(target||stage).focus({preventScroll:true})
+ }
  if(view==='shelf')shelfEvents.reveal(shared)
  if(shared){
   if(spatial.state.flight)spatial.arrive(screen)

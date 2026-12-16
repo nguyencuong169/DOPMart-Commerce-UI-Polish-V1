@@ -176,7 +176,18 @@
 #viewport .screen:is([data-stage-mixed],[data-palette-mixed]) .detail-polished .detail-switcher .direction{
  background:color-mix(in srgb,black 78%,transparent);color:var(--on-brand);border-color:transparent;border-radius:8px
 }
-#viewport .detail-polished .detail-switcher[aria-busy=true] .step-arrow{opacity:.6}
+/* Acknowledge the requested side before waiting for artwork. Keep both targets usable. */
+#viewport .detail-polished .detail-switcher .direction:active,
+#viewport .detail-polished .detail-switcher[data-pending-direction=prev] [data-act=prev],
+#viewport .detail-polished .detail-switcher[data-pending-direction=next] [data-act=next]{
+ box-shadow:inset 0 0 0 1px var(--detail-line);border-top-color:currentColor
+}
+.detail-switcher .step-wait{display:none;grid-area:1 / 1;justify-self:start;font-weight:800;letter-spacing:.22em;line-height:1}
+.detail-switcher .next .step-wait{grid-column:2;justify-self:end}
+.detail-switcher[aria-busy=true][data-pending-direction=prev] [data-act=prev] .step-arrow,
+.detail-switcher[aria-busy=true][data-pending-direction=next] [data-act=next] .step-arrow{visibility:hidden}
+.detail-switcher[aria-busy=true][data-pending-direction=prev] [data-act=prev] .step-wait,
+.detail-switcher[aria-busy=true][data-pending-direction=next] [data-act=next] .step-wait{display:block}
 
 /* Slow artwork gets a faint reserved silhouette, never a free-floating shadow. */
 .detail-stage[data-stage-art-pending] .feature>:is(.shade,.detail-cast-shadow){visibility:hidden}

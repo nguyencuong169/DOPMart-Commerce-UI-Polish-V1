@@ -89,6 +89,7 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
             fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path :d="combo ? 'M2 11H44M34 2L44 11L34 20' : 'M2 10H66M58 2L66 10L58 18'" />
           </svg>
+          <span v-if="!combo" class="step-wait" aria-hidden="true">•••</span>
           <span v-if="navLabels[index]" class="direction-name">{{ navLabels[index] }}</span>
         </button>
       </component>
