@@ -1,5 +1,7 @@
 import { gsap } from 'gsap'
 import { useSpatialMotion, type Direction, type FlightRect } from '../stores/spatialMotion'
+import { decodeArtwork, freezeArtwork, withinBudget } from './motionArtwork'
+import { showroomTiming } from './motionTiming'
 
 const selector = (id:number) => `[data-act="detail"][data-id="${id}"] .main-pack .pack`
 const detailSelector = '.detail-stage .feature > .pack'
@@ -16,8 +18,6 @@ const sourceOf = (node:Element) => {
 const visible = ({left,top,width,height}:FlightRect,edge:number) =>
  [left,top,width,height].every(Number.isFinite) && width>3 && height>3 &&
  left>=-1 && left+width<=innerWidth+1 && top>=edge-2 && top+height<=innerHeight+1
-const clamp = (n:number) => Math.min(1,Math.max(0,n))
-
 export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
  const state=useSpatialMotion()
  const host=shell.querySelector<HTMLElement>('#spatial-ghost')!
@@ -56,6 +56,8 @@ export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
   const rect=frame(node)
   if(!img?.naturalWidth||!new URL(imageSrc,location.href).pathname.toLowerCase().endsWith('.webp')||
      !visible(rect,header.getBoundingClientRect().bottom))return false
+  const frozen=freezeArtwork(img,node!==img?img:undefined)
+  if(!frozen)return false
   dimensions=size()
   originalFrame=node instanceof HTMLImageElement ? '' : img.getAttribute('style')??''
   ghost=document.createElement('div')
@@ -67,7 +69,9 @@ export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
   copy.alt=''
   if(node===img)copy.removeAttribute('style')
   else copy.classList.add('spatial-ghost-cropped')
-  ghost.append(copy)
+  if(node!==img)frozen.classList.add('spatial-ghost-cropped')
+  copy.style.display='none'
+  ghost.append(copy,frozen)
   host.append(ghost)
   restoreSource=mute(node)
   state.flight={productId:id,imageSrc,sourceRect:rect,direction}
@@ -102,16 +106,14 @@ export function createSpatialMotion(shell:HTMLElement, reduce:MediaQueryList) {
   const inside=flight.direction==='to-detail'?screen.querySelectorAll<HTMLElement>('.product-intro,.purchase'):[]
   const tl=gsap.timeline({onComplete:()=>{
    if(token!==run)return
-   // A decoded source is already cached; wait briefly for the new element
-   // if the browser has not yet painted it at the destination.
-   if(img.complete&&img.naturalWidth){cleanup();return}
-   Promise.race([img.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,100))])
+   // The travelling pixels stay visible at the target until its real image is decoded.
+   void withinBudget(decodeArtwork(img),showroomTiming.detail.photoBudget,false)
     .then(()=>{if(token===run)cleanup()})
   }})
   timeline=tl
   tl.to(ghost,{x:box.left+box.width/2-initial.left-initial.width/2,
    y:box.top+box.height/2-initial.top-initial.height/2,scale:box.height/initial.height,
-   duration:.45,ease:'power3.inOut'},0)
+   duration:showroomTiming.detail.sharedFlight/1000,ease:'power3.inOut'},0)
   if(surface)tl.fromTo(surface,{opacity:0},{opacity:1,duration:.38,ease:'power2.out',clearProps:'opacity'},0)
   if(shadow.length){
    const opacity=Array.from(shadow,el=>Number(getComputedStyle(el).opacity))

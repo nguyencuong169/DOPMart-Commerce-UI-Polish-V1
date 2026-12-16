@@ -1,12 +1,13 @@
 import { animate } from './productEntry.ts'
+import { decodeArtwork, withinBudget } from './motionArtwork.ts'
+import { showroomTiming } from './motionTiming.ts'
 
 export const shelfFillId='shelf-fill'
-const duration=315
-const settleMs=62
+const tuning=showroomTiming.shelf
 const ease='cubic-bezier(.18,.74,.24,1)'
 
 /** Rightmost occupied column leads. Both rows in the same column move together. */
-export function shelfColumnDelays(slots:number[],columns:number,beat=settleMs){
+export function shelfColumnDelays(slots:number[],columns:number,beat:number=tuning.initial.desktop.beat){
  const rightmost=slots.reduce((last,slot)=>Math.max(last,slot%columns),0)
  return slots.map(slot=>(rightmost-slot%columns)*beat)
 }
@@ -24,7 +25,7 @@ export function createShelfFill(grid:HTMLElement,header:HTMLElement,reduce:Media
   if(frame)cancelAnimationFrame(frame)
   frame=0
   batch.clear()
-  slots.forEach((_,card)=>card.removeAttribute('data-shelf-pending'))
+  slots.forEach((_,card)=>{card.removeAttribute('data-shelf-pending');card.removeAttribute('data-shelf-art')})
   active.forEach(animation=>animation.cancel())
   active.clear()
  }
@@ -34,28 +35,51 @@ export function createShelfFill(grid:HTMLElement,header:HTMLElement,reduce:Media
  function visible(rect:DOMRect,top:number){
   return rect.bottom>top&&rect.top<innerHeight
  }
- function play(group:Element[]){
+ function keep(effect:Animation|undefined,id:string){
+  if(!effect)return
+  effect.id=id
+  active.add(effect)
+  const dispose=()=>active.delete(effect)
+  void effect.finished.then(dispose,dispose)
+ }
+ function play(group:Element[],first=false){
   const cards=group.filter(card=>slots.has(card)&&!seen.has(card))
+  if(!cards.length)return
+  const token=cycle
+  const top=header.getBoundingClientRect().bottom
   const columns=Math.max(1,Number(getComputedStyle(grid).getPropertyValue('--cols'))||4)
   const compact=columns<4||innerHeight<=525
-  const delays=shelfColumnDelays(cards.map(card=>slots.get(card)!),columns,compact?52:settleMs)
-  cards.forEach((card,index)=>{
+  const pace=(first?tuning.initial:tuning.scroll)[compact?'compact':'desktop']
+  const delays=shelfColumnDelays(cards.map(card=>slots.get(card)!),columns,pace.beat)
+  let released=false
+  const ready=cards.map(card=>{
    seen.add(card)
-   card.removeAttribute('data-shelf-pending')
    observer?.unobserve(card)
-   if(reduce.matches||card.contains(document.activeElement))return
-   // Reserve the final cells from frame one; only paint moves by a few pixels.
-   // Animating the parent leaves miniature/hover transforms on art children untouched.
-   const effect=animate(card,[
-    {opacity:0,transform:`translate3d(${compact?12:22}px,6px,0)`},
-    {opacity:1,transform:'translate3d(0,0,0)'},
-   ],compact?270:duration,delays[index],ease)
-   if(effect){
-    effect.id=shelfFillId
-    active.add(effect)
-    const dispose=()=>active.delete(effect)
-    void effect.finished.then(dispose,dispose)
-   }
+   const images=Array.from(card.querySelectorAll<HTMLImageElement>('.main-pack img,.ensemble img'))
+   if(!images.length)return Promise.resolve(true)
+   card.setAttribute('data-shelf-art','pending')
+   return Promise.all(images.map(decodeArtwork)).then(results=>{
+    if(token!==cycle)return false
+    // Errors remove the img in ProductPack and expose its existing fallback glyph.
+    card.removeAttribute('data-shelf-art')
+    if(released&&results.some(Boolean)&&!reduce.matches)
+     keep(animate(card.querySelector('.shop-art'),[{opacity:0},{opacity:1}],tuning.lateArt),shelfFillId+'-art')
+    return results.every(Boolean)
+   })
+  })
+  void withinBudget(Promise.all(ready),tuning.readyBudget,[]).then(()=>{
+   if(token!==cycle)return
+   released=true
+   cards.forEach((card,index)=>{
+    card.removeAttribute('data-shelf-pending')
+    if(reduce.matches||card.contains(document.activeElement)||!visible(card.getBoundingClientRect(),top))return
+    // Card enters as a unit. A slow file has a quiet placeholder, never a
+    // contact shadow by itself, and cannot hold the remaining columns.
+    keep(animate(card,[
+     {opacity:0,transform:`translate3d(${pace.x}px,${pace.y}px,0)`},
+     {opacity:1,transform:'translate3d(0,0,0)'},
+    ],pace.duration,delays[index],ease),shelfFillId)
+   })
   })
  }
  function reveal(skipVisible=false){
@@ -83,7 +107,7 @@ export function createShelfFill(grid:HTMLElement,header:HTMLElement,reduce:Media
   const top=header.getBoundingClientRect().bottom
   const initial=cards.filter(card=>visible(card.getBoundingClientRect(),top))
   if(skipVisible||reduce.matches)initial.forEach(card=>seen.add(card))
-  else play(initial)
+  else {initial.forEach(card=>{if(!card.contains(document.activeElement))card.setAttribute('data-shelf-pending','')});play(initial,true)}
   cards.forEach(card=>{
    if(seen.has(card))return
    card.setAttribute('data-shelf-pending','')
@@ -93,7 +117,7 @@ export function createShelfFill(grid:HTMLElement,header:HTMLElement,reduce:Media
  const focus=(event:FocusEvent)=>{
   if(!(event.target instanceof Element))return
   const card=event.target.closest('.shop-card')
-  if(card){seen.add(card);card.removeAttribute('data-shelf-pending');observer?.unobserve(card);finishFocus(card)}
+  if(card){play([card]);card.removeAttribute('data-shelf-pending');finishFocus(card)}
  }
  const preferences=()=>{if(reduce.matches){active.forEach(effect=>effect.cancel());active.clear()}}
  grid.addEventListener('focusin',focus)

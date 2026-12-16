@@ -27,6 +27,8 @@ import { checkoutFields, validateForm } from '../forms/validation'
 import { contentRoutes, contentViewForSlug, isContentView } from './routes'
 import { createDetailStageMotion } from './detailStageMotion'
 import { createDetailBackdrop } from './detailBackdrop'
+import { decodeArtwork, withinBudget } from './motionArtwork'
+import { showroomTiming } from './motionTiming'
 import { extractProductTheme, primeProductTheme } from '../domain/productTheme'
 import { createShelfFill } from './shelfFill'
 import { createSpatialMotion, enterSpatialPage, leaveSpatialPage } from './spatialMotion'
@@ -472,28 +474,65 @@ function mountDetail(screen){
  while(limit>1&&stockProblem(id,limit))limit--
  render(h(ProductDetailTemplate,{limit:Math.max(1,limit),item:route.i,size:serve,selectedId:id,neighbors:route.view==='detail' ? [-1,1].map(d=>adjacentProductId(detailIds,route.i,d)) : [],fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
 }
-// Keep only the nearest packshots ready; loading a new screen must not wait on them.
+// Adjacent packs warm in idle time. A cold navigation holds the current
+// product briefly rather than changing the visible buy controls too soon.
 const warmDetailPacks=new Map()
+function supportDetailPack(id){
+ const product=catalog[id]
+ return product?.image&&(productStudioFrame(product.sourceId,product.image)?.src||product.image)
+}
+function prepareDetailPack(id,priority='low',mounted){
+ const src=supportDetailPack(id)
+ if(!src)return null
+ const existing=warmDetailPacks.get(src)
+ if(existing){
+  if(priority==='high')existing.image.fetchPriority=priority
+  return existing
+ }
+ const image=mounted||document.createElement('img')
+ if(!mounted){image.fetchPriority=priority;image.src=src}
+ const pack={image,ready:false,failed:false,pending:null}
+ warmDetailPacks.set(src,pack)
+ if(warmDetailPacks.size>6)warmDetailPacks.delete(warmDetailPacks.keys().next().value)
+ pack.pending=decodeArtwork(image).then(ok=>{
+  pack.ready=ok;pack.failed=!ok
+  if(ok&&priority==='low'&&!mounted)void extractProductTheme(src)
+  if(!ok&&warmDetailPacks.get(src)===pack)warmDetailPacks.delete(src)
+  return ok
+ })
+ return pack
+}
 function warmAdjacentDetail(screen){
  if(navigator.connection?.saveData)return
  const origin=route.i
  const warm=()=>{
   if(route.view!=='detail'||route.i!==origin||stage.lastElementChild!==screen)return
-  for(const direction of [1,-1]){
-   const product=catalog[adjacentProductId(detailIds,origin,direction)]
-   if(!product?.image)continue
-   const src=productStudioFrame(product.sourceId,product.image)?.src||product.image
-   if(warmDetailPacks.has(src))continue
-   const img=document.createElement('img')
-   img.fetchPriority='low'
-   warmDetailPacks.set(src,img)
-   if(warmDetailPacks.size>6)warmDetailPacks.delete(warmDetailPacks.keys().next().value)
-   img.src=src
-   void img.decode().then(()=>extractProductTheme(src),()=>{if(warmDetailPacks.get(src)===img)warmDetailPacks.delete(src)})
-  }
+  for(const direction of [1,-1])prepareDetailPack(adjacentProductId(detailIds,origin,direction))
  }
  if(typeof requestIdleCallback==='function')requestIdleCallback(warm,{timeout:250})
  else setTimeout(warm,100)
+}
+let detailIntent=0
+function stepDetail(next,direction){
+ const screen=stage.lastElementChild,visibleRevision=revision,token=++detailIntent
+ const rail=$('.detail-switcher',screen)
+ const commit=()=>{
+  if(detailIntent!==token||revision!==visibleRevision||route.view!=='detail'||stage.lastElementChild!==screen||drawerOpen)return
+  rail?.removeAttribute('aria-busy')
+  void go('detail',next,'push',0,1,direction)
+ }
+ const ready=prepareDetailPack(next,'high')
+ if(!ready||ready.ready||ready.failed){commit();return}
+ const timings=showroomTiming.detail
+ const cue=setTimeout(()=>{
+  if(detailIntent===token&&revision===visibleRevision&&stage.lastElementChild===screen)
+   rail?.setAttribute('aria-busy','true')
+ },timings.waitingCue)
+ void withinBudget(ready.pending,timings.photoBudget,false).then(()=>{
+  clearTimeout(cue)
+  if(detailIntent===token)rail?.removeAttribute('aria-busy')
+  commit()
+ })
 }
 function chooseSize(i,write=true){
  if(route.view!=='detail'||write&&spatial.state.isTransitioning)return
@@ -786,8 +825,11 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  if(view==='detail'){
   detailMotion.enter(screen,{
    edge:detailSide?(direction<0?'left':'right'):(from==='shelf'?'bottom':'top'),
-   direction,previousBackground,outgoing:detailSide?before:undefined,retire:retireDetail,shared,
+   direction,previousBackground,outgoing:detailSide?before:undefined,retire:retireDetail,shared:shared&&Boolean(spatial.state.flight),
+   artwork:warmDetailPacks.get(supportDetailPack(currentId()))?.image,
   })
+  const artwork=$('.detail-stage .feature .pack:is(img), .detail-stage .feature .studio-pack img',screen)
+  if(artwork)prepareDetailPack(currentId(),'low',artwork)
   warmAdjacentDetail(screen)
  }
  if(isContent)rise($('.content-heading',screen),'9px',0,220,0)
@@ -828,7 +870,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  if(view==='shelf')shelfEvents.reveal(shared)
  if(shared){
   if(spatial.state.flight)spatial.arrive(screen)
-  else spatial.fade(screen)
+  else if(view!=='detail')spatial.fade(screen)
  }
  if(pagePair){
   const entering=enterSpatialPage(screen,view)
@@ -947,7 +989,7 @@ function step(d){
  if(route.view==='detail'){
   if(detailMotion.queue(()=>{if(route.view==='detail')step(d)}))return
   const next=adjacentProductId(detailIds,route.i,d)
-  if(next!==undefined)go('detail',next,'push',0,1,d)
+  if(next!==undefined)stepDetail(next,d)
  }else if(route.view==='combo'){
   const keys=comboKeys(),index=keys.indexOf(route.i)
   if(keys.length>1)go('combo',keys[(index+keys.length+d)%keys.length],'push',0,1,d)

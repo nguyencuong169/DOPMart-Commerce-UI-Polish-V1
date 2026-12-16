@@ -47,6 +47,15 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
 @media(prefers-reduced-motion:no-preference){
  .shelf-grid .shop-card[data-shelf-pending]:not(:focus-within){opacity:0}
 }
+/* The shadow is part of the artwork. Never reveal it on an empty pedestal. */
+.shelf-grid .shop-card[data-shelf-art] .shop-art{position:relative}
+.shelf-grid .shop-card[data-shelf-art] .shop-art>:is(.pair,.ensemble){opacity:0}
+.shelf-grid .shop-card[data-shelf-art] .shop-art::after{
+ content:"";position:absolute;inset:50% auto auto 50%;translate:-50% -50%;
+ inline-size:clamp(32px,6vw,82px);block-size:clamp(46px,8vw,110px);
+ border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:10%;
+ background:var(--control-fill);pointer-events:none
+}
 .shelf-grid .item{
  flex:0 0 calc(100% / var(--cols));height:var(--row-height);
  padding:0 0 34px;justify-content:center;scroll-margin-top:var(--head-h);position:relative

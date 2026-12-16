@@ -1,5 +1,6 @@
 import { productCategoryName, type Product } from '../domain/catalog'
 import { detailPresentation } from '../domain/detailPresentation'
+import { refreshStageContrast, usesLightStage } from './stageContrast'
 import { cachedProductTheme, categoryBackdrop, extractProductTheme, type ExtractedTheme } from '../domain/productTheme'
 
 export function createDetailBackdrop(stage: HTMLElement) {
@@ -15,6 +16,7 @@ export function createDetailBackdrop(stage: HTMLElement) {
    else screen.style.removeProperty('--detail-wash')
    if(theme.outer)screen.style.setProperty('--detail-canvas',theme.outer)
    else screen.style.removeProperty('--detail-canvas')
+   refreshStageContrast(screen)
    return
   }
   screen.dataset.detailBackdrop='dark'
@@ -22,12 +24,14 @@ export function createDetailBackdrop(stage: HTMLElement) {
   screen.style.setProperty('--dp-bg-stop',theme.palette.stop+'%')
   screen.style.removeProperty('--detail-wash')
   screen.style.removeProperty('--detail-canvas')
+  refreshStageContrast(screen)
  }
  function clear(screen:HTMLElement){
   jobs.get(screen)?.abort()
   jobs.delete(screen)
   fades.get(screen)?.cancel()
   fades.delete(screen)
+  delete screen.dataset.paletteMixed
  }
  function show(screen:HTMLElement,product:Product){
   clear(screen)
@@ -48,17 +52,19 @@ export function createDetailBackdrop(stage: HTMLElement) {
     return
    }
    const previous=surface&&screen.isConnected?getComputedStyle(surface).background:null
+   const wasLight=usesLightStage(screen)
    paint(screen,tone,theme,source)
    if(!surface||!previous||previous===getComputedStyle(surface).background||reduce.matches)return
    // Cold artwork may resolve after the wave. Dissolve from the old ambient paint
    // without remounting the card, changing focus, or restarting the stage timeline.
+   screen.toggleAttribute('data-palette-mixed',wasLight!==usesLightStage(screen))
    const underlay=document.createElement('div')
    underlay.className='detail-bg-current'
    underlay.style.background=previous
    surface.before(underlay)
    const effect=surface.animate([{opacity:0},{opacity:1}],{duration:220,easing:'ease-out'})
    fades.set(screen,effect)
-   const cleanup=()=>{underlay.remove();if(fades.get(screen)===effect)fades.delete(screen)}
+   const cleanup=()=>{underlay.remove();if(fades.get(screen)===effect){fades.delete(screen);delete screen.dataset.paletteMixed}}
    void effect.finished.then(cleanup,cleanup)
   }
   const keepCurrent=screen.isConnected&&!!screen.dataset.detailPalette&&url&&cached===undefined

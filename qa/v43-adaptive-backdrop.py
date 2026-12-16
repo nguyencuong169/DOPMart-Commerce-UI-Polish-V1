@@ -197,7 +197,6 @@ with sync_playwright() as p:
         open_card("Bao bì tải chậm")
         page.reload()
         expect(screen.locator("h1")).to_have_text("Bao bì tải chậm")
-        expect(screen).to_have_attribute("data-detail-palette","category")
         page.locator("#stage>.screen:last-child").evaluate("(el)=>el.dataset.testStay='same'")
         expect(screen).to_have_attribute("data-detail-palette","artwork")
         expect(screen).to_have_attribute("data-test-stay","same")

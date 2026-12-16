@@ -1,5 +1,8 @@
 import { gsap } from 'gsap'
 import { detailWaveCurtain, type WaveEdge } from '../domain/detailWave'
+import { showroomTiming } from './motionTiming'
+import { decodeArtwork, freezeArtwork } from './motionArtwork'
+import { refreshStageContrast, usesLightStage } from './stageContrast'
 
 type Entry = {
  edge:WaveEdge
@@ -8,14 +11,16 @@ type Entry = {
  outgoing?:HTMLElement
  retire?:()=>void
  shared:boolean
+ artwork?:HTMLImageElement
 }
 const pose='transform,opacity'
-const duration=.68
+const sec=(ms:number)=>ms/1000
 const all=(node:HTMLElement,selector:string)=>Array.from(node.querySelectorAll<HTMLElement>(selector))
 const packSelector='.detail-stage .feature>.pack'
 const pointerVars=['--stage-text-x','--stage-text-y','--stage-art-x','--stage-art-y','--stage-cast-x','--stage-cast-y']
 
 export function createDetailStageMotion(reduce:MediaQueryList, sharedFlight:()=>boolean) {
+ const compact=matchMedia('(max-width:800px),(max-aspect-ratio:11/10)')
  const hover=matchMedia('(width > 800px) and (aspect-ratio > 11/10) and (hover:hover) and (pointer:fine)')
  let dispose:((holdPose:boolean)=>void)|undefined
  let pending:(()=>void)|undefined
@@ -31,12 +36,42 @@ export function createDetailStageMotion(reduce:MediaQueryList, sharedFlight:()=>
   dispose=undefined
   cleanup?.(holdPose)
  }
- function enter(screen:HTMLElement,{edge,direction,previousBackground,outgoing,retire,shared}:Entry){
+ function enter(screen:HTMLElement,{edge,direction,previousBackground,outgoing,retire,shared,artwork}:Entry){
   deactivate()
   const studio=screen.querySelector<HTMLElement>('.detail-stage')
   const incoming=screen.querySelector<HTMLElement>(':scope > .surface')
   if(!studio||!incoming){retire?.();return}
   const stage=studio, surface=incoming
+  const pack=stage.querySelector<HTMLElement>('.feature>.pack')
+  const packImage=pack instanceof HTMLImageElement?pack:pack?.querySelector('img')
+  if(!shared&&pack&&packImage&&!(packImage.complete&&packImage.naturalWidth)){
+   const cropped=pack!==packImage
+   const warm=artwork&&artwork.src===packImage.src?freezeArtwork(artwork,cropped?packImage:undefined):null
+   if(warm){
+    if(cropped){
+     warm.className='stage-pack-bridge stage-pack-bridge-cropped'
+     pack.append(warm)
+    }else{
+     warm.className='pack stage-pack-bridge stage-pack-bridge-absolute'
+     pack.after(warm)
+    }
+    const visibility=packImage.style.visibility
+    packImage.style.visibility='hidden'
+    void decodeArtwork(packImage).then(()=>{
+     packImage.style.visibility=visibility
+     warm.remove()
+    })
+   }else{
+    stage.dataset.stageArtPending=''
+    void decodeArtwork(packImage).then(()=>{delete stage.dataset.stageArtPending})
+   }
+  }
+  const timing=showroomTiming.detail
+  const cue=timing[compact.matches?'compact':'desktop']
+  const reduced=sec(timing.reduced)
+  screen.dataset.stageFromLight=String(usesLightStage(outgoing))
+  screen.dataset.stageWaveMs=String(reduce.matches?timing.reduced:cue.wave)
+  refreshStageContrast(screen)
   const current=previousBackground&&!outgoing?document.createElement('div'):null
   if(current){
    current.className='detail-bg-current'
@@ -68,6 +103,8 @@ export function createDetailStageMotion(reduce:MediaQueryList, sharedFlight:()=>
    depthAnimations.forEach(animation=>animation.cancel())
    delete surface.dataset.bgWave
    delete screen.dataset.stageChoreography
+   delete screen.dataset.stageFromLight
+   delete screen.dataset.stageMixed
    for(const el of animated){
     el.style.removeProperty('transform')
     el.style.removeProperty('opacity')
@@ -98,9 +135,9 @@ export function createDetailStageMotion(reduce:MediaQueryList, sharedFlight:()=>
   }
   if(reduce.matches){
    surface.dataset.bgWave='fade'
-   show([surface],{opacity:0},{opacity:1,duration:.2,ease:'power1.out'},0)
-   show(all(screen,'.detail-stage,.product-intro,.purchase'),{opacity:0},{opacity:1,duration:.2,ease:'power1.out'},0)
-   if(outgoing)hide(all(outgoing,'.detail-stage,.product-intro,.purchase'),{opacity:0,duration:.2,ease:'power1.in'})
+   show([surface],{opacity:0},{opacity:1,duration:reduced,ease:'power1.out'},0)
+   show(all(screen,'.detail-stage,.product-intro,.purchase'),{opacity:0},{opacity:1,duration:reduced,ease:'power1.out'},0)
+   if(outgoing)hide(all(outgoing,'.detail-stage,.product-intro,.purchase'),{opacity:0,duration:reduced,ease:'power1.in'})
   }else{
    surface.dataset.bgWave=edge
    screen.dataset.stageChoreography=''
@@ -117,7 +154,7 @@ export function createDetailStageMotion(reduce:MediaQueryList, sharedFlight:()=>
     scene.style.clipPath=`path("${path}")`
     const time=waveAnimations[0]?.currentTime
     waveAnimations.forEach(animation=>animation.cancel())
-    const timing={duration:duration*1000,easing:'cubic-bezier(.52,.08,.24,1)',fill:'both' as const}
+    const timing={duration:cue.wave,easing:'cubic-bezier(.44,.08,.27,1)',fill:'both' as const}
     waveAnimations=[[scene,offset],[surface,-offset]].map(([el,start])=>
      (el as HTMLElement).animate([{transform:translate(axis,start as number)},{transform:translate(axis,0)}],timing))
     // One origin keeps the paint still inside the moving aperture.
@@ -135,27 +172,30 @@ export function createDetailStageMotion(reduce:MediaQueryList, sharedFlight:()=>
     observer.observe(scene)
    }
    // Keep the previous surface mounted until the directional curtain covers it.
-   timeline.to({}, {duration},0)
+   timeline.to({}, {duration:sec(cue.wave)},0)
    if(outgoing){
-    hide(all(outgoing,packSelector),{x:-direction*12,y:28,scale:.94,opacity:0,duration:.22,ease:'power2.in'})
-    depth(outgoing,'.detail-depth',[{opacity:1,transform:'translate3d(0,0,0)'},{opacity:0,transform:'translate3d(0,-12px,0)'}],
-     {duration:260,easing:'cubic-bezier(.37,0,.63,1)'})
-    hide(all(outgoing,'.detail-cast-shadow'),{scaleX:.6,opacity:0,duration:.18,ease:'power2.in'})
-    hide(all(outgoing,'.detail-stage .shade,.detail-amount,.product-intro,.purchase'),{opacity:0,duration:.19,ease:'power2.in'})
+    // Keep the physical pack on stage until the next one has already begun entering.
+    const cross=sec(cue.oldDelay), old=sec(cue.oldOut)
+    hide(all(outgoing,packSelector),{y:compact.matches?12:16,scale:.97,opacity:0,duration:old,ease:'power1.inOut'},cross)
+    depth(outgoing,'.detail-depth',[{opacity:1,transform:'translate3d(0,0,0)'},{opacity:0,transform:'translate3d(0,-10px,0)'}],
+     {delay:cue.oldDelay,duration:cue.oldOut,easing:'cubic-bezier(.37,0,.63,1)'})
+    hide(all(outgoing,'.detail-stage .shade,.detail-cast-shadow,.detail-amount'),{opacity:0,duration:old,ease:'power1.inOut'},cross)
+    hide(all(outgoing,'.product-intro,.purchase'),{opacity:0,duration:old,ease:'power1.inOut'},sec(cue.infoDelay/2))
    }
    if(!shared){
-    // Product and existing List flight never compete for the same transforms.
-    show(all(screen,packSelector),{y:72,scale:.9,rotation:-direction*3,opacity:0},
-     {y:0,scale:1,rotation:0,opacity:1,duration:.56,ease:'power3.out'},.14)
-    show(all(screen,'.detail-amount'),{opacity:0},{opacity:1,duration:.28,ease:'power2.out'},.26)
+    const start=sec(cue.packDelay), length=sec(cue.packIn)
+    // The pack and physical shadows now start together; text and price follow once.
+    show(all(screen,packSelector),{y:cue.packDistance,scale:.96,rotation:-direction*1.5,opacity:0},
+     {y:0,scale:1,rotation:0,opacity:1,duration:length,ease:'power3.out'},start)
+    show(all(screen,'.detail-amount'),{opacity:0},{opacity:1,duration:length*.65,ease:'power2.out'},start+.04)
     const shadows=all(screen,'.detail-stage :is(.shade,.detail-cast-shadow)')
     const opacity=shadows.map(el=>Number(getComputedStyle(el).opacity))
-    show(shadows,{scaleX:.45,opacity:0},{scaleX:1,opacity:(i:number)=>opacity[i],duration:.45,ease:'power3.out'},.24)
+    show(shadows,{scaleX:.68,opacity:0},{scaleX:1,opacity:(i:number)=>opacity[i],duration:length,ease:'power3.out'},start)
     show(all(screen,'.product-intro>*,.current-price,.purchase .variant-label,.purchase .sizes,.purchase-line'),
-     {y:18,opacity:0},{y:0,opacity:1,duration:.42,stagger:{amount:.12},ease:'power2.out'},.22)
+     {y:11,opacity:0},{y:0,opacity:1,duration:sec(cue.infoIn),stagger:{amount:compact.matches?.065:.09},ease:'power2.out'},sec(cue.infoDelay))
    }
-   depth(screen,'.detail-depth-ink',[{opacity:0,transform:'translate3d(0,-20px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],
-    {delay:200,duration:460,easing:'cubic-bezier(.39,.575,.565,1)'})
+   depth(screen,'.detail-depth-ink',[{opacity:0,transform:'translate3d(0,-14px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],
+    {delay:cue.posterDelay,duration:cue.posterIn,easing:'cubic-bezier(.39,.575,.565,1)'})
   }
   const motion={x:0,y:0}
   function paintPointer(){

@@ -59,6 +59,7 @@ with sync_playwright() as pw:
             page.locator(".shop-filters").get_by_role("button",name=label,exact=True).click()
             expect(cards).to_have_count(n)
         select("Snack",18)
+        if mode!='reduce':page.wait_for_function('(n)=>entrances.length>=n',arg=cols*2)
         seen=page.evaluate("entrances")
         if mode!="reduce":
             by_slot={x["slot"]:x for x in seen}
@@ -72,7 +73,12 @@ with sync_playwright() as pw:
                 page.locator(".shop-filters").get_by_role("button",name="Snack",exact=True).evaluate("""async button=>{
                   button.click();
                   const grid=document.querySelector('.shelf-grid');
-                  const effects=grid.getAnimations({subtree:true}).filter(a=>a.id==='shelf-fill');
+                  const capture=()=>grid.getAnimations({subtree:true}).filter(a=>a.id==='shelf-fill');
+                  let effects=capture();
+                  for(let i=0;i<30&&effects.length<8;i++){
+                    await new Promise(r=>requestAnimationFrame(r));
+                    effects=capture()
+                  }
                   if(effects.length<8)throw Error('Expected two rows in the first fill');
                   window.shelfCapture=effects;
                   for(const a of effects){a.pause();a.currentTime=88}
@@ -93,6 +99,7 @@ with sync_playwright() as pw:
             wait_group()
             after=page.evaluate("entrances")
             assert len({x["sku"] for x in after})==len(after)
+            assert max(x["duration"] for x in after[len(shown):])<min(x["duration"] for x in after[:len(shown)])
             fresh=after[len(shown):]
             for top in {x["top"] for x in fresh}:
                 new_row=sorted((x for x in fresh if x["top"]==top),key=lambda x:x["slot"])

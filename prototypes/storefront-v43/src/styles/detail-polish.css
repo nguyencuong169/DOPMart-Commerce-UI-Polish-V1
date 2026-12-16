@@ -163,3 +163,28 @@
 @media(width >= 1536px) and (aspect-ratio > 11/10) and (height > 540px){
  #viewport .detail-polished{--edge:176px}
 }
+
+
+/* Temporary high-contrast plate while dark and light surfaces overlap. */
+#viewport[data-view=detail]:has(#stage>.screen:last-child:is([data-stage-mixed],[data-palette-mixed])) #topbar{
+ color:var(--on-brand);--logo-wordmark:currentColor;
+ background:linear-gradient(180deg,color-mix(in srgb,black 78%,transparent) 72%,transparent)
+}
+#viewport[data-view=detail]:has(#stage>.screen:last-child:is([data-stage-mixed],[data-palette-mixed])) #topbar :is(#nav button,.icon-btn,.brand,.home-person){
+ color:inherit
+}
+#viewport .screen:is([data-stage-mixed],[data-palette-mixed]) .detail-polished .detail-switcher .direction{
+ background:color-mix(in srgb,black 78%,transparent);color:var(--on-brand);border-color:transparent;border-radius:8px
+}
+#viewport .detail-polished .detail-switcher[aria-busy=true] .step-arrow{opacity:.6}
+
+/* Slow artwork gets a faint reserved silhouette, never a free-floating shadow. */
+.detail-stage[data-stage-art-pending] .feature>:is(.shade,.detail-cast-shadow){visibility:hidden}
+.detail-stage[data-stage-art-pending] .feature::after{
+ content:"";position:absolute;inset:13% 24%;border-radius:12%;
+ border:1px solid var(--detail-line);background:var(--detail-control);pointer-events:none
+}
+
+.stage-pack-bridge{pointer-events:none}
+.stage-pack-bridge-cropped{position:absolute;display:block;max-width:none;object-fit:fill}
+.stage-pack-bridge-absolute{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
