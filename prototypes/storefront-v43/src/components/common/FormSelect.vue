@@ -7,6 +7,7 @@ defineProps<{
   id: string
   name: string
   options: readonly string[]
+  optionLabels?: Readonly<Record<string,string>>
   required?: boolean
   error?: string
   describedBy?: string
@@ -25,7 +26,7 @@ const model = defineModel<string>({ required: true })
       <SelectContent class="common-select-list" position="popper" :side-offset="6" :collision-padding="10">
         <SelectViewport>
           <SelectItem v-for="option in options" :key="option" :value="option" class="common-select-option">
-            <SelectItemText>{{ option }}</SelectItemText>
+            <SelectItemText>{{ optionLabels?.[option] ?? option }}</SelectItemText>
             <SelectItemIndicator as-child><AppIcon name="tick" /></SelectItemIndicator>
           </SelectItem>
         </SelectViewport>

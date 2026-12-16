@@ -18,6 +18,15 @@ export function createPanelHistory(){
   active=entry
   return {layer:entry.layer,base}
  }
+ function restoreRoom(){
+  const entry=history.state?.dopPanel as Entry | undefined
+  if(entry?.layer!=='dialog'||entry.url!==location.href||!/^#tham-gia\/[A-Za-z0-9_-]+$/.test(location.hash)||
+     !Number.isSafeInteger(entry.depth)||entry.depth<1||typeof entry.base!=='string')return false
+  const base=new URL(entry.base,location.href)
+  if(base.origin!==location.origin||base.pathname!==location.pathname||base.search!==location.search)return false
+  active=entry
+  return true
+ }
  function enter(layer:Layer, hash?:string){
   if (pending) return
   const base=active?.base ?? location.href
@@ -60,5 +69,5 @@ export function createPanelHistory(){
   }
   return false
  }
- return {enter,close,pop,restorePurchase,detach:()=>{active=null},get closing(){return pending},get current(){return active?.layer},get parent(){return active?.parent}}
+ return {enter,close,pop,restorePurchase,restoreRoom,detach:()=>{active=null},get closing(){return pending},get current(){return active?.layer},get parent(){return active?.parent}}
 }

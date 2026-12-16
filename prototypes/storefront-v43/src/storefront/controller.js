@@ -653,7 +653,7 @@ function focusReturnedCard(screen,ids){
  return false
 }
 async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilters){
- if(!groupCheckoutHost.hidden){clearGroupCheckoutPage();native.invalidate()}
+ if(!groupCheckoutHost.hidden){clearGroupCheckoutPage();layers.detach();native.invalidate()}
  if(mode==='push'&&viewport.classList.contains('spatial-page-busy'))return
  if(mode!=='push'){
   if(pageMotion){
@@ -1071,7 +1071,8 @@ function closeDrawer(fromHistory=false,keepNative=false){
   if(!drawerOpen&&document.activeElement===document.body&&opener instanceof HTMLElement&&opener.isConnected)opener.focus({preventScroll:true})
  })
 }
-// The room remains a drawer history entry; checkout is a sibling page, never a modal.
+// Reuse one page shell for the room and checkout. Room history still participates
+// in the layer stack so closing it returns to the catalog or menu it came from.
 function clearGroupCheckoutPage(){
  leavingGroupCheckout=false
  if(groupCheckoutHost.hidden)return
@@ -1079,6 +1080,37 @@ function clearGroupCheckoutPage(){
  groupCheckoutHost.hidden=true
  viewport.hidden=false
  if(groupPageScroll){window.scrollTo(groupPageScroll.x,groupPageScroll.y);groupPageScroll=null}
+}
+function closeGroupRoomPage(){
+ const entry=history.state?.dopPanel
+ clearGroupCheckoutPage()
+ native.invalidate()
+ if(entry?.base===location.href){
+  layers.detach()
+  history.replaceState({},'','#trang-chu')
+ }else layers.close()
+ nextTick(()=>$('#stage',viewport)?.focus({preventScroll:true}))
+}
+function showGroupRoomPage({code,title,body,foot,focus,preserve=false}){
+ const hash='tham-gia/'+code
+ const keep=preserve&&Boolean($('[data-stage=room]',groupCheckoutHost))&&location.hash==='#'+hash
+ const focused=keep?document.activeElement:null
+ if(drawerOpen)closeDrawer(true,true)
+ if(!layers.current&&location.hash==='#'+hash&&!layers.restoreRoom())history.replaceState({},'','#trang-chu')
+ layers.enter('dialog',hash)
+ if(groupCheckoutHost.hidden)groupPageScroll={x:window.scrollX,y:window.scrollY}
+ viewport.hidden=true
+ groupCheckoutHost.hidden=false
+ render(h(GroupCheckoutPage,{title,groupName:'Đặt hàng nhóm',room:true,backLabel:'Rời màn hình nhóm',onBack:closeGroupRoomPage},{
+  default:()=>body,
+  ...(foot?{footer:()=>foot}:{}),
+ }),groupCheckoutHost)
+ if(!keep){
+  const contents=$('.group-page-body',groupCheckoutHost)
+  if(contents)contents.scrollTop=0
+ }
+ if(focus||!keep||focused&&!focused.isConnected)
+  ($(focus||'#group-page-title',groupCheckoutHost)||$('#group-page-title',groupCheckoutHost))?.focus({preventScroll:!focus})
 }
 function showGroupCheckoutPage({code,step,groupName,title,body,foot,back,busy}){
  const before=readGroupCheckoutPath(location.hash)
@@ -1123,6 +1155,7 @@ function leaveGroupCheckoutPage(code){
 function panel(title,content=null,foot=null,back='',left=false,notice=false,
  {search=false,focus='[data-drawer-title]',layer='dialog',orderId='',hash,nativePanel=false,preserve=false,headerAction='',menu=false,signature=false}={}){
  if(live&&!nativePanel)native.invalidate()
+ if(!groupCheckoutHost.hidden)clearGroupCheckoutPage()
  const page=taskRoutes[layer]
  if(!playing&&!demonstration)layers.enter(layer,hash??(layer==='cart'?'gio-hang':page&&page+(orderId?'/'+orderId:'')))
  const wasOpen=drawerOpen
@@ -1262,10 +1295,13 @@ async function share(){
 const copyField=(value,label)=>h('textarea',{class:'summary-copy','aria-label':label,readonly:true,value})
 async function copyText(value){
  const key=panelVersion
+ const room=$('#v43-invite-link',groupCheckoutHost)
  try{
   await navigator.clipboard.writeText(value)
-  if(drawerOpen&&key===panelVersion)copyState.status='Đã sao chép'
+  if(room?.isConnected)notify('Đã sao chép link mời')
+  else if(drawerOpen&&key===panelVersion)copyState.status='Đã sao chép'
  }catch{
+  if(room?.isConnected){room.focus();room.select();notify('Chọn Sao chép để lấy link mời');return}
   if(!drawerOpen||key!==panelVersion)return
   copyState.fallback=value
   copyState.status='Chọn và sao chép nội dung trên'
@@ -2681,7 +2717,7 @@ window.addEventListener('focus',enforceDeadline)
 enforceDeadline()
 const native=commerce?createNativeCommerce({api:commerce,panel,go,notify,close:closeDrawer,copy:copyText,
  refreshCount:refreshLiveCount,isOpen:()=>drawerOpen||!groupCheckoutHost.hidden,drawer,makeId,
- showGroupCheckoutPage,leaveGroupCheckoutPage,groupCheckoutHost}):null
+ showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,groupCheckoutHost}):null
 if(live){
  void native.restoreShopping().then(refreshLiveCount)
  window.addEventListener('pageshow',()=>void native.restoreShopping().then(refreshLiveCount))
