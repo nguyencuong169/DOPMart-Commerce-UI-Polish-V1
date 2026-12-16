@@ -93,6 +93,13 @@ with sync_playwright() as pw:
             assert abs(rect["x"] + rect["width"] / 2 - width / 2) <= 1, rect
             assert 0 < height - rect["y"] - rect["height"] <= 24 and rect["width"] < width * .85, rect
             assert dialog.evaluate("el=>getComputedStyle(el.querySelector('.menu-list')).gridTemplateColumns.split(' ').length") == 3
+            assert dialog.locator(".menu-section").evaluate_all("""els=>els.every(section=>{
+                const mark = getComputedStyle(section,'::before');
+                const buttons = [...section.querySelectorAll('button')];
+                return mark.backgroundClip === 'text' && mark.webkitTextStrokeWidth === '1px'
+                    && mark.pointerEvents === 'none'
+                    && buttons.every(button=>button.getBoundingClientRect().height >= 48);
+            })""")
             for _ in range(23):
                 page.keyboard.press("Tab")
                 assert dialog.evaluate("el=>el.contains(document.activeElement)")
@@ -106,10 +113,11 @@ with sync_playwright() as pw:
         close_menu()
         expect(page.locator("#viewport")).to_have_attribute("data-view", "shelf")
         page.goto(root + "/#khuyen-mai")
+        expect(page.locator("#stage>.screen:last-child .shop-heading h1")).to_have_text("Khuyến mãi")
         page.locator(".shop-card-link").filter(has_text="Red Bull").first.click()
         expect(page.locator("#stage>.screen:last-child h1")).to_have_text("Red Bull")
         open_menu()
-        expect(active).to_have_attribute("aria-label", "Sản phẩm khuyến mãi")
+        expect(active).to_have_attribute("aria-label", "Khuyến mãi")
         close_menu()
         page.locator(".return-list-heading").click()
         expect(page.locator("#viewport")).to_have_attribute("data-view","shop")

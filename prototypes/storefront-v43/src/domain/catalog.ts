@@ -144,7 +144,7 @@ const vouchers=[
 const shopSections=[
  ['Danh mục sản phẩm','danh-muc','Tất cả'],
  ['Sản phẩm mới','san-pham-moi','Mới về'],
- ['Sản phẩm khuyến mãi','khuyen-mai','Khuyến mãi'],
+ ['Khuyến mãi','khuyen-mai','Khuyến mãi'],
  ['Sản phẩm bán chạy','ban-chay','Bán chạy'],
  ['Combo','combo','Combo'],
  ['Voucher','voucher','Voucher']

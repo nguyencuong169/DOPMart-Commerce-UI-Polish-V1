@@ -57,27 +57,42 @@
   width:max-content;max-width:calc(100vw - 40px);height:auto;max-height:calc(100dvh - 42px);
   border:1px solid var(--divider);border-radius:20px;
   box-shadow:0 14px 64px color-mix(in srgb,var(--shelf-shadow) 75%,transparent);
-  --edge:20px
+  --edge:24px
  }
  #drawer.navigation-panel:not(.left)[open]{animation:navigation-sheet-in .24s var(--ui-ease)}
  #drawer.navigation-panel:not(.left).continuing[open]{animation:none}
- #drawer.navigation-panel:not(.left) .dialog-head{padding-block:5px}
+ #drawer.navigation-panel:not(.left) .dialog-head{padding-block:8px}
+ #drawer.navigation-panel:not(.left) .dialog-content{padding-block:14px 16px}
  #drawer.navigation-panel:not(.left) .menu-list{
-  grid-template-columns:repeat(3,minmax(156px,1fr));column-gap:12px
+  grid-template-columns:repeat(3,minmax(174px,1fr));column-gap:14px
  }
  #drawer.navigation-panel:not(.left) .menu-section{
   position:relative;isolation:isolate;overflow:clip
  }
  #drawer.navigation-panel:not(.left) .menu-section::before{
   content:"";content:attr(data-brand-letter) / "";
-  position:absolute;inset:0;z-index:-1;
-  display:grid;place-items:center;padding-block-start:30px;
-  color:color-mix(in srgb,var(--on-brand) 12%,transparent);
-  font-size:clamp(7rem,12vw,10rem);font-weight:900;line-height:1;
+  position:absolute;inset:57% auto auto 50%;translate:-50% -50%;z-index:-1;
+  font-size:clamp(7rem,12vw,10rem);font-weight:900;line-height:1.1;
+  /* Thin light rim and a low-contrast reflection, without washing out labels. */
+  color:transparent;
+  background:linear-gradient(156deg,
+    color-mix(in srgb,var(--secondary) 14%,transparent) 14%,
+    transparent 46%,
+    color-mix(in srgb,var(--secondary) 9%,transparent) 50%,
+    transparent 62%,
+    color-mix(in srgb,var(--secondary) 7%,transparent) 88%);
+  background-clip:text;
+  -webkit-text-stroke:1px color-mix(in srgb,var(--secondary) 32%,transparent);
   pointer-events:none;user-select:none
  }
- #drawer.navigation-panel:not(.left) .menu-section+.menu-section{border-inline-start:1px solid var(--divider);padding-inline-start:10px}
- #drawer.navigation-panel:not(.left) .menu-section button{font-size:.9rem}
+ #drawer.navigation-panel:not(.left) .menu-section+.menu-section{border-inline-start:1px solid var(--divider);padding-inline-start:12px}
+ #drawer.navigation-panel:not(.left) .menu-section button{
+  min-block-size:48px;padding-inline:10px;font-size:.92rem;color:var(--on-brand)
+ }
+ #drawer.navigation-panel:not(.left) .menu-section button svg{opacity:1}
+ #drawer.navigation-panel:not(.left) .menu-section button[aria-current=page]::after{inset-inline-start:10px}
+ #drawer.navigation-panel:not(.left) .menu-tools{column-gap:8px}
+ #drawer.navigation-panel:not(.left) .menu-tools button{min-block-size:50px}
 }
 @keyframes navigation-sheet-in{
  from{opacity:0;translate:0 24px}
@@ -87,3 +102,7 @@
  #drawer.navigation-panel[open],#drawer.navigation-panel:not(.left)[open]{animation:none}
 }
 #drawer.navigation-panel .menu-tools button[aria-current=page]{background:var(--control-fill);color:var(--on-brand)}
+
+@media(forced-colors:active){
+ #drawer.navigation-panel:not(.left) .menu-section::before{display:none}
+}
