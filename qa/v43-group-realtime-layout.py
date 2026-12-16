@@ -112,6 +112,8 @@ with sync_playwright() as p:
     expect(device.locator("#topbar").get_by_role("button", name="Giỏ nhóm", exact=True)).to_be_visible()
     expect(hd.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
     expect(md.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
+    hd.get_by_role("button",name="Thêm món",exact=True).click()
+    md.get_by_role("button",name="Thêm món",exact=True).click()
     pick = hd.get_by_label("Chọn sản phẩm")
     pick.select_option(SKU)
     pick.focus()
@@ -144,7 +146,7 @@ with sync_playwright() as p:
     room_code = room.rsplit("/", 1)[-1]
     receiving = BASE + "/#dat-nhom/" + room_code + "/nhan-hang"
     paying = BASE + "/#dat-nhom/" + room_code + "/thanh-toan"
-    expect(host.locator("#drawer[open]")).to_be_visible()
+    expect(host.locator('#v43-group-checkout-page[data-stage=room]')).to_be_visible()
     hd.get_by_role("button", name="Đến nhận hàng", exact=True).click()
     expect(host).to_have_url(receiving)
     expect(host.get_by_role("main", name="Nhận hàng")).to_be_visible()
@@ -191,12 +193,12 @@ with sync_playwright() as p:
     expect(hd.get_by_label("Người nhận", exact=True)).to_have_value("")
     host.go_back()
     expect(host).to_have_url(room)
-    expect(host.locator("#drawer[open]")).to_be_visible()
+    expect(host.locator('#v43-group-checkout-page[data-stage=room]')).to_be_visible()
     hd.get_by_role("button", name="Đến nhận hàng", exact=True).click()
     expect(host).to_have_url(receiving)
     hd.get_by_role("button", name="Về giỏ nhóm", exact=True).click()
     expect(host).to_have_url(room)
-    expect(host.locator("#drawer[open]")).to_be_visible()
+    expect(host.locator('#v43-group-checkout-page[data-stage=room]')).to_be_visible()
     assert host.evaluate("history.length") == length_in_room + 1
     # Open a fresh, signed-out browser directly at the room's payment URL.
     # Login (even after reload) returns to group receiving and never sends checkout.

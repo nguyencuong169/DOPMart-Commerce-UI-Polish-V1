@@ -55,6 +55,7 @@ def take(page, v43, label):
 def add_milk(page, v43):
     ui = pane(page, v43)
     if v43:
+        ui.get_by_role("button", name="Thêm món", exact=True).click()
         ui.get_by_label("Chọn sản phẩm").select_option(SKU)
     else:
         ui.get_by_role("button", name=re.compile("^Chọn sản phẩm:")).click()
@@ -134,6 +135,7 @@ with sync_playwright() as p:
         for page, native in ((host, v43_host), (member, not v43_host)):
             ui = pane(page, native)
             if native:
+                ui.get_by_role("button", name="Thêm món", exact=True).click()
                 expect(ui.locator(f'#live-group-product option[value="{SKU}"]')).to_have_count(0)
             else:
                 ui.get_by_role("button", name=re.compile("^Chọn sản phẩm:")).click()

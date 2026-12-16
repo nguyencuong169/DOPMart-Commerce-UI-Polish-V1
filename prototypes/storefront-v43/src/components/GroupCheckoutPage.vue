@@ -1,10 +1,10 @@
 <script setup lang="ts">
-defineProps<{ title:string; groupName?:string; backLabel:string; busy?:boolean }>()
+defineProps<{ title:string; groupName?:string; room?:boolean; backLabel:string; busy?:boolean }>()
 defineEmits<{ back:[] }>()
 </script>
 
 <template>
- <main id="v43-group-checkout-page" aria-labelledby="group-page-title">
+ <main id="v43-group-checkout-page" :data-stage="room ? 'room' : 'checkout'" aria-labelledby="group-page-title">
   <header class="dialog-head group-page-head">
    <div class="group-page-wrap group-page-header">
     <button type="button" class="icon-btn" :aria-label="backLabel" :disabled="busy" @click="$emit('back')">

@@ -14,6 +14,7 @@ export interface FormFieldSpec {
  help?: string
  hideLabel?: boolean
  options?: readonly string[]
+ optionLabels?: Readonly<Record<string,string>>
  required?: boolean
  requiredMessage?: string
  maxLength?: number

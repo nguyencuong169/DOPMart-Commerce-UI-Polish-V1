@@ -59,7 +59,7 @@ with sync_playwright() as p:
         page.on("pageerror",lambda e:errors.append(str(e)))
         with page.expect_request(lambda r:r.url.endswith("/"+stream_id+"/events"),timeout=10000):
             page.goto(root+"/#"+path)
-        drawer=page.locator("#drawer[open]")
+        drawer=page.locator("#drawer[open], #v43-group-checkout-page")
         expect(drawer.get_by_text("Đã xác nhận",exact=True).first).to_be_visible()
         return page,drawer
     ctx_owner,ctx_a,ctx_b=map(context,(owner,member_a,member_b))

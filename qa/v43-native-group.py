@@ -41,19 +41,24 @@ with sync_playwright() as p:
         page.screenshot(path=str(shots/(str(size["width"])+"-group-"+key+".png")),animations="disabled")
     host.goto(root+"/#dat-hang-nhom")
     hd.get_by_label("Tên nhóm").fill("Bữa xế thử")
+    expect(hd.get_by_role("combobox",name="Thời gian mở nhóm")).to_have_text("30 phút")
     hd.get_by_role("button",name="Tạo nhóm",exact=True).click()
     expect(host).to_have_url(re.compile("#tham-gia/[A-Za-z0-9_-]+"))
+    expect(host.locator('#v43-group-checkout-page[data-stage=room]')).to_be_visible()
+    expect(host.locator("#drawer[open]")).to_have_count(0)
     invite=host.url
     invite_code=invite.split("/")[-1]
     group=call("/commerce/group-orders/invite/"+invite_code,token=leader_token)
     group_path="/commerce/group-orders/"+group["id"]
-    hd.get_by_role("button",name="Mời bằng liên kết").click()
+    hd.get_by_role("button",name="Mời đồng nghiệp").click()
     with host.expect_response(lambda r:r.url.endswith("/extend") and r.request.method=="POST") as extended:
         hd.get_by_role("button",name="Gia hạn 30 phút",exact=True).click()
     assert extended.value.ok
     fresh=call(group_path,token=leader_token)
     from datetime import datetime
     assert (datetime.fromisoformat(fresh["expiresAt"])-datetime.fromisoformat(group["expiresAt"])).total_seconds()==1800
+    hd.get_by_role("button",name="Mời đồng nghiệp").click()
+    expect(hd.locator("#v43-group-invite")).to_have_count(0)
     guest.goto(invite)
     expect(guest.get_by_role("heading",name="Đăng nhập",exact=True)).to_be_visible()
     guest.reload()
@@ -62,7 +67,14 @@ with sync_playwright() as p:
     guest.locator("#login-password").fill(password)
     guest.get_by_role("button",name="Đăng nhập",exact=True).click()
     gd.get_by_role("button",name="Tham gia nhóm",exact=True).click()
-    expect(hd.get_by_text("Linh thành viên",exact=True)).to_be_visible(timeout=3000)
+    expect(hd.get_by_text("Thành viên · 2 người",exact=True)).to_be_visible(timeout=3000)
+    roster=hd.locator(".group-roster-details")
+    if not roster.evaluate("el=>el.open"): roster.locator("summary").click()
+    expect(hd.get_by_text("Linh thành viên",exact=True)).to_be_visible()
+    # Own cart is visible without expanding the other members.
+    expect(gd.get_by_role("heading",name="Phần của bạn",exact=True)).to_be_visible()
+    gd.get_by_role("button",name="Thêm món",exact=True).click()
+    expect(gd.locator("#live-group-product")).to_be_focused()
     expect(gd.locator("#live-group-product")).to_have_value("")
     base_sku=gd.locator("#live-group-product option").filter(has_text="Red Bull Extra").first
     label=base_sku.inner_text().split(" · ")[0]
@@ -92,7 +104,16 @@ with sync_playwright() as p:
     expect(basket).to_be_visible()
     basket.click()
     expect(gd.get_by_role("heading",name="Bữa xế thử")).to_be_visible()
+    expect(gd.get_by_role("heading",name="Phần của bạn",exact=True)).to_be_visible()
+    if size["width"]<901:
+        expect(gd.locator(".group-roster-details")).not_to_have_attribute("open","")
+    # Reload maintains the room entry; closing hides the room without leaving the group.
+    history_length=guest.evaluate("history.length")
+    guest.reload()
+    expect(gd.get_by_role("heading",name="Bữa xế thử")).to_be_visible()
+    assert guest.evaluate("history.length")==history_length
     snap(host,"cart")
+    snap(guest,"member")
     gd.get_by_role("button",name="Chốt phần của tôi").click()
     gd.get_by_role("button",name="Quay lại chọn món").click()
     expect(gd.get_by_role("heading",name="Chọn món")).to_be_visible()
@@ -114,6 +135,7 @@ with sync_playwright() as p:
     hd.get_by_role("button",name="Đến nhận hàng",exact=True).click()
     expect(hd.get_by_role("heading",name="Nhận hàng",exact=True)).to_be_visible()
     expect(hd.locator("[aria-current=step]")).to_have_text(re.compile("Nhận hàng"))
+    snap(host,"receiving")
     hd.get_by_label("Người nhận",exact=True).fill("Minh trưởng nhóm")
     hd.get_by_label("Số điện thoại",exact=True).fill("0900000000")
     hd.get_by_label("Địa chỉ giao hàng").fill("Tầng 5")
@@ -122,6 +144,7 @@ with sync_playwright() as p:
     hd.get_by_role("button",name="Kiểm tra tổng tiền",exact=True).click()
     expect(hd.get_by_text("Thanh toán khi nhận hàng",exact=True)).to_be_visible()
     expect(hd.locator("[aria-current=step]")).to_have_text(re.compile("Thanh toán"))
+    snap(host,"payment")
     # Change the voucher after the host reviewed the total. The server must reject the stale total.
     set_promo(2000)
     with host.expect_response(lambda r:r.url.endswith("/checkout") and r.request.method=="POST") as denied:
