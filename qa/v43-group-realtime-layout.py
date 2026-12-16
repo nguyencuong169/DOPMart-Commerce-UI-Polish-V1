@@ -135,9 +135,18 @@ with sync_playwright() as p:
     md.get_by_role("button", name="Quay lại chọn món").click()
     expect(md.get_by_role("heading", name="Chọn món")).to_be_visible()
     for drawer in (md, hd):
-        drawer.get_by_role("button", name="Chốt phần của tôi").click()
+        drawer.get_by_role("button", name=re.compile("Chốt phần của tôi|Chốt không lấy món")).click()
         drawer.get_by_role("button", name="Xác nhận chốt", exact=True).click()
     expect(md.get_by_role("heading", name="Giỏ hàng đã khóa")).to_be_visible(timeout=2000)
+    # Another open tab must keep its group scope when this role confirms or the room locks.
+    expect(device.locator("#topbar .group-cart-trigger")).to_have_attribute("title", re.compile("^Giỏ nhóm đã chốt"))
+    device.locator("#topbar [data-act=find]:visible").click()
+    dd.get_by_role("searchbox").fill("Red Bull Extra")
+    dd.locator("#results .row").filter(has_text="Red Bull Extra").locator("[data-act=quick-add]").click()
+    expect(dd.get_by_text("Giỏ nhóm đã chốt hoặc hết hạn. Món chưa được thêm.")).to_be_visible()
+    assert api("/commerce/cart", member_token) == []
+    assert api("/commerce/group-orders/invite/" + room.rsplit("/", 1)[-1], member_token)["itemCount"] == 1
+
     # Keeping a distinct personal basket must not affect any group route.
     api("/commerce/cart/sku-03188", owner_token, "PUT", {"quantity": 1})
     personal = api("/commerce/cart", owner_token)

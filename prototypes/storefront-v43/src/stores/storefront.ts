@@ -6,7 +6,7 @@ import { catalogState } from '../domain/catalog'
 import type { Chrome } from '../App.vue'
 
 export const useShellStore=defineStore('shell',()=>{
- const chrome=reactive<Chrome>({view:'home', department:-1, panel:'', count:0,group:false,locked:false,member:''})
+ const chrome=reactive<Chrome>({view:'home', department:-1, panel:'', count:0,group:false,locked:false,member:'',groupName:''})
  const search=reactive({category:0,query:''})
  return {chrome,search}
 })
