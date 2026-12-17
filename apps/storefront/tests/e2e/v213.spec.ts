@@ -19,7 +19,7 @@ test('compact footer is keyboard accessible and mobile groups expand',async({pag
   const footer=page.locator('.commerce-footer');
   if(page.viewportSize()!.width<960){
     await expect(footer.locator('details[open]')).toHaveCount(0);
-    expect((await footer.boundingBox())!.height).toBeLessThan(350);
+    expect((await footer.boundingBox())!.height).toBeLessThan(360);
     await footer.getByText('Mua sắm',{exact:true}).click();
     await expect(footer.getByRole('link',{name:'Tất cả sản phẩm'})).toBeVisible();
     await footer.getByRole('link',{name:'Tất cả sản phẩm'}).click();

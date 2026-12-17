@@ -79,12 +79,15 @@ test('catalog presents one category navigation, with compact filters on mobile',
     await expect(categories).toBeVisible();
     await expect(panel).toBeHidden();
     await expect(categories.getByRole('button', { name: 'Đồ uống', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Bộ lọc', exact: true }).click();
+    await page.locator('.catalog-filter-toggle').click();
     await expect(panel).toBeVisible();
-    await page.getByLabel('Khoảng giá').selectOption('15000');
+    await page.getByRole('button', { name: /^Khoảng giá:/ }).click();
+    await page.getByRole('option', { name: /15\.000/ }).click();
     await expect(page).toHaveURL(/maxPrice=15000/);
     await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
     await expect(page).toHaveURL(/category=drinks$/);
+    const closeSheet = page.getByRole('button', { name: 'Đóng bộ lọc' });
+    if (await closeSheet.isVisible()) await closeSheet.click();
     await categories.getByRole('button', { name: 'Snack', exact: true }).click();
   }
   await expect(page).toHaveURL(/category=snacks/);

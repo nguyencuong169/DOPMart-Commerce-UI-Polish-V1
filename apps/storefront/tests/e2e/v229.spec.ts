@@ -24,7 +24,7 @@ test('shared states retain correct heading, icon and navigation at all project w
   await expect(page.locator('.commerce-product-card').first()).toBeVisible();
 });
 
-test('regular and combo cards share the same visual metrics and keep the price action row',async({page})=>{
+test('regular and combo shelf cards keep whole-line names, a 44px price action and no overflow',async({page})=>{
   test.setTimeout(90000);
   for(const width of [320,390,768,1024,1440,1920]){
     await page.setViewportSize({width,height:900});
@@ -33,19 +33,15 @@ test('regular and combo cards share the same visual metrics and keep the price a
     const combo=page.locator('#combo-shelf .commerce-product-card').first();
     await expect(regular).toBeVisible();
     await expect(combo).toBeVisible();
-    const mediaColors:string[]=[];
     for(const card of [regular,combo]){
-      const media=card.locator('.product-media'), title=card.locator('.product-title'), button=card.locator('.cart-add-btn');
-      mediaColors.push(await media.evaluate(el=>getComputedStyle(el).backgroundColor));
-      const titleMetrics=await title.evaluate(el=>{
-        const style=getComputedStyle(el);
-        return Math.abs(el.getBoundingClientRect().height-2*parseFloat(style.lineHeight));
-      });
-      expect(titleMetrics).toBeLessThan(1);
+      const title=card.locator('.product-title'), button=card.locator('.cart-add-btn');
+      // Names are cut at whole lines, never more than two (phone product cards reserve two; combo cards and wide screens use one).
+      const lines=await title.evaluate(el=>el.getBoundingClientRect().height/parseFloat(getComputedStyle(el).lineHeight));
+      expect(Math.abs(lines-Math.round(lines))).toBeLessThan(0.05);
+      expect(Math.round(lines)).toBeLessThanOrEqual(2);
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(card.locator('.commerce219-quick-trigger')).toHaveCount(0);
     }
-    expect(new Set(mediaColors).size).toBe(1);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
 });

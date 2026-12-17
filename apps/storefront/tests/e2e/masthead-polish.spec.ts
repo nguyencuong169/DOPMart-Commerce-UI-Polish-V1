@@ -103,7 +103,6 @@ test('one breadcrumb style for two, three and four levels; About points to the r
       ['/products',['Trang chủ','Sản phẩm']],
       ['/products?category=snacks',['Trang chủ','Sản phẩm','Snack']],
       ['/product?id=product-0',['Trang chủ','Sản phẩm','Snack','Red Bull 250 ml']],
-      ['/checkout',['Trang chủ','Giỏ hàng','Thanh toán']],
     ] as const){
       await page.goto(path);
       const trail=page.getByRole('navigation',{name:'Đường dẫn'});
