@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { categoryBackdrop, detailAccentUsesDarkInk, themeFromPixels } from '../src/domain/productTheme.ts'
+import { categoryProductTheme, detailAccentForTheme, detailAccentUsesDarkInk, themeFromPixels } from '../src/domain/productTheme.ts'
 
 type Sample=[number,number,number,number,number]
 const pixels=(...samples:Sample[])=>new Uint8ClampedArray(
@@ -25,11 +25,11 @@ test('white wrappers use a light theme; pure dark neutrals use the category fall
  const blue=[25,25,220,255] as const
  const white=[240,240,240,255] as const
  assert.deepEqual(themeFromPixels(pixels([56,...white],[44,...blue],[900,0,0,0,0])),
-  {isLightBg:true,inner:'hsl(240, 48%, 93%)',outer:'hsl(240, 48%, 89%)',depthTint:'hsl(240, 66%, 45%)'})
+  {hue:240,isLightBg:true,inner:'hsl(240, 48%, 93%)',outer:'hsl(240, 48%, 89%)',depthTint:'hsl(240, 66%, 45%)'})
  assert.equal(themeFromPixels(pixels([55,...white],[45,...blue]))?.isLightBg,false)
  assert.equal(themeFromPixels(pixels([100,25,25,25,255])),null)
  assert.equal(themeFromPixels(pixels([100,0,0,0,0])),null)
- assert.notEqual(categoryBackdrop('Đồ uống').inner,categoryBackdrop('Kẹo').inner)
+ assert.notEqual(categoryProductTheme('Đồ uống').hue,categoryProductTheme('Kẹo').hue)
 })
 test('an icy pastel package uses the existing light chrome without any SKU input',()=>{
  const theme=themeFromPixels(pixels([25,242,244,246,255],[67,125,198,226,255],[8,25,31,47,255]))
@@ -53,4 +53,21 @@ test('glass tint follows pack hue without making dark backgrounds brighter',()=>
 test('solid detail accents choose readable ink for blue, red, amber and ordinary brown packaging',()=>{
  for(const accent of ['#398bdd','#ffcf65','#facc15'])assert.equal(detailAccentUsesDarkInk(accent),true)
  for(const accent of ['#125d9f','#aa6036','#e32138','#427c29'])assert.equal(detailAccentUsesDarkInk(accent),false)
+})
+
+test('shared accent follows artwork and category fallback, with readable ink at every hue',()=>{
+ const warm=themeFromPixels(pixels([80,230,165,20,255]))
+ const green=themeFromPixels(pixels([80,25,170,75,255]))
+ assert.ok(warm&&green)
+ assert.notEqual(detailAccentForTheme(warm),detailAccentForTheme(green))
+ assert.notEqual(detailAccentForTheme(categoryProductTheme('Đồ uống')),detailAccentForTheme(categoryProductTheme('Kẹo')))
+ assert.ok(detailAccentUsesDarkInk(detailAccentForTheme({hue:45,isLightBg:false})))
+ assert.ok(!detailAccentUsesDarkInk(detailAccentForTheme({hue:202,isLightBg:true})))
+ const decode=(n:number)=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4
+ for(const isLightBg of [true,false])for(let hue=0;hue<360;hue++){
+  const accent=detailAccentForTheme({hue,isLightBg})
+  const luminance=[.2126,.7152,.0722].reduce((sum,w,i)=>sum+w*decode(parseInt(accent.slice(1+2*i,3+2*i),16)/255),0)
+  const contrast=detailAccentUsesDarkInk(accent)?(luminance+.05)/.05:1.05/(luminance+.05)
+  assert.ok(contrast>=4.5, `Hue ${hue}: ${contrast}`)
+ }
 })

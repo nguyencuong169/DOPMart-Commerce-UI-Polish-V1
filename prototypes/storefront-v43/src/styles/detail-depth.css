@@ -1,4 +1,4 @@
-/* Tinted glass borrows the photographed pack hue, not the purchase accent. */
+/* The glass fill stays translucent; both rim layers share the purchase accent. */
 .detail-depth{
  /* Use the same frame as the pack. A wide/tall viewport must not make
     the image outgrow its backdrop lettering; width remains the fit limit. */
@@ -8,7 +8,7 @@
  --depth-edge-clearance:3px;
  --depth-lift:clamp(20px,13cqh,84px);
  --depth-color:var(--depth-pack-tint,var(--detail-accent));
- --depth-rim:color-mix(in srgb,var(--on-brand) 66%,var(--depth-color));
+ --depth-rim:color-mix(in srgb,var(--on-brand) 66%,var(--detail-accent));
  --depth-rim-opacity:.84;--depth-edge-opacity:.52;
  --depth-outline-size:clamp(1.4px,calc(var(--detail-art-height) * .0041),3.2px);
  --depth-outline:color-mix(in srgb,color-mix(in srgb,var(--depth-rim) 75%,var(--detail-accent)) 84%,transparent);
@@ -56,8 +56,8 @@
  filter:url(#dop-depth-glass-rim);
 }
 [data-detail-tone=milk] .detail-depth{
- --depth-rim:color-mix(in srgb,var(--on-brand) 89%,var(--depth-color));--depth-rim-opacity:.83;--depth-edge-opacity:.54;
- --depth-outline:color-mix(in srgb,color-mix(in srgb,var(--detail-ink) 58%,var(--depth-color)) 76%,transparent);
+ --depth-rim:color-mix(in srgb,var(--on-brand) 89%,var(--detail-accent));--depth-rim-opacity:.83;--depth-edge-opacity:.54;
+ --depth-outline:color-mix(in srgb,color-mix(in srgb,var(--detail-ink) 58%,var(--detail-accent)) 76%,transparent);
  --depth-sheen:color-mix(in srgb,var(--on-brand) 70%,transparent);
  --depth-haze:color-mix(in srgb,var(--depth-color) 15%,transparent);
  --depth-core:color-mix(in srgb,var(--depth-color) 3%,transparent);

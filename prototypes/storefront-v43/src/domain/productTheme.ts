@@ -6,7 +6,7 @@ export interface BackdropPalette {
  outer: string
  stop: number
 }
-export type ExtractedTheme = { depthTint?:string } & (
+export type ExtractedTheme = { hue:number; depthTint?:string } & (
  | { isLightBg: true; inner: string; outer: string }
  | { isLightBg: false; palette: BackdropPalette }
 )
@@ -18,6 +18,20 @@ function dark(hue: number, saturation = 64, level = 22): BackdropPalette {
   middle:hsl(hue,Math.max(52,saturation-5),Math.round(level*.56)),
   outer:hsl(hue,Math.max(52,saturation-9),8),stop:59,
  }
+}
+
+/** One accent for the action, unit badge and glass rim. Keep a bright
+ * accent on dark stages and a deep accent on pale stages. */
+export function detailAccentForTheme(theme: Pick<ExtractedTheme, 'hue' | 'isLightBg'>):string {
+ const saturation = theme.isLightBg ? .74 : .84
+ const lightness = theme.isLightBg ? .28 : .66
+ const a = saturation * Math.min(lightness, 1 - lightness)
+ const channel = (n:number) => {
+  const k = (n + theme.hue / 30) % 12
+  const rgb = lightness - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+  return Math.round(255 * rgb).toString(16).padStart(2, '0')
+ }
+ return '#'+channel(0)+channel(8)+channel(4)
 }
 
 /** Pick the higher-contrast neutral ink for a solid sRGB hex accent. */
@@ -32,12 +46,12 @@ export function detailAccentUsesDarkInk(accent: string): boolean {
  return luminance >= Math.sqrt(.05*1.05)-.05
 }
 
-export function categoryBackdrop(category: string): BackdropPalette {
+export function categoryProductTheme(category: string): ExtractedTheme {
  const name=plain(category)
  const hue = /nuoc|uong|drink/.test(name) ? 217 :
   /keo|candy|gum/.test(name) ? 325 : /sua|dairy|milk/.test(name) ? 202 :
   /snack|banh|cake|chip|nut|hat|mi/.test(name) ? 32 : 188
- return dark(hue)
+ return { hue, isLightBg:false, palette:dark(hue) }
 }
 
 const radians=Math.PI/180
@@ -84,8 +98,8 @@ export function themeFromPixels(pixels: Uint8ClampedArray, fallbackHue = 202): E
  // White packaging and cool pale paper are distinct from saturated yellow wraps.
  if(white/opaque>.55||(white/opaque>.12&&pale/opaque>.68)){
   const depthTint=hsl(hue,66,45)
-  if(hue>=180&&hue<=228)return {isLightBg:true,inner:'',outer:'',depthTint} // existing ice-blue surface tokens
-  return {isLightBg:true,inner:hsl(hue,48,93),outer:hsl(hue,48,89),depthTint}
+  if(hue>=180&&hue<=228)return {hue,isLightBg:true,inner:'',outer:'',depthTint} // existing ice-blue surface tokens
+  return {hue,isLightBg:true,inner:hsl(hue,48,93),outer:hsl(hue,48,89),depthTint}
  }
  if(!total)return null
  const saturation=Math.round(60+Math.min(1,strength/total)*28)
@@ -94,7 +108,7 @@ export function themeFromPixels(pixels: Uint8ClampedArray, fallbackHue = 202): E
   +.7152*Math.max(0,Math.min(1,2-Math.abs(hue/60-2)))
   +.0722*Math.max(0,Math.min(1,2-Math.abs(hue/60-4)))
  const level=Math.round(35-5*luma)
- return {isLightBg:false,palette:dark(hue,saturation,level),depthTint:hsl(hue,saturation,70)}
+ return {hue,isLightBg:false,palette:dark(hue,saturation,level),depthTint:hsl(hue,saturation,70)}
 }
 
 /** Opaque packshots can carry a near-white shared photo background, not packaging. */

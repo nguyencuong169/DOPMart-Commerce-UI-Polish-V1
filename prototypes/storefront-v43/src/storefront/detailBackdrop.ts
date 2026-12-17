@@ -1,14 +1,16 @@
-import { productCategoryName, themes, type Product } from '../domain/catalog'
-import { detailPresentation } from '../domain/detailPresentation'
+import { productCategoryName, type Product } from '../domain/catalog'
 import { refreshStageContrast, usesLightStage } from './stageContrast'
-import { cachedProductTheme, categoryBackdrop, detailAccentUsesDarkInk, extractProductTheme, type ExtractedTheme } from '../domain/productTheme'
+import { cachedProductTheme, categoryProductTheme, detailAccentForTheme, detailAccentUsesDarkInk, extractProductTheme, type ExtractedTheme } from '../domain/productTheme'
 
 export function createDetailBackdrop(stage: HTMLElement) {
  const jobs=new WeakMap<HTMLElement,AbortController>()
  const fades=new WeakMap<HTMLElement,Animation>()
  const reduce=matchMedia('(prefers-reduced-motion:reduce)')
- function paint(screen:HTMLElement,tone:string,theme:ExtractedTheme,source:string){
-  screen.dataset.detailTone=theme.isLightBg?'milk':tone==='milk'?'default':tone
+ function paint(screen:HTMLElement,theme:ExtractedTheme,source:string){
+  screen.dataset.detailTone=theme.isLightBg?'milk':'default'
+  const accent=detailAccentForTheme(theme)
+  screen.style.setProperty('--detail-pack-accent',accent)
+  screen.toggleAttribute('data-accent-dark-ink',detailAccentUsesDarkInk(accent))
   screen.dataset.detailPalette=source
   if(theme.depthTint)screen.style.setProperty('--depth-pack-tint',theme.depthTint)
   else screen.style.removeProperty('--depth-pack-tint')
@@ -39,15 +41,9 @@ export function createDetailBackdrop(stage: HTMLElement) {
   clear(screen)
   const job=new AbortController()
   jobs.set(screen,job)
-  // Tone retains existing badge treatment only. The background never branches on name/SKU.
-  const tone=detailPresentation(product).tone
-  // Snapshot the accent per scene so the outgoing badge and button keep their color through the wave.
-  const accent=themes[product.theme]?.[2]??themes[0][2]
-  screen.style.setProperty('--detail-pack-accent',accent)
-  screen.toggleAttribute('data-accent-dark-ink',detailAccentUsesDarkInk(accent))
   const url=product.image
   const cached=url?cachedProductTheme(url):undefined
-  const fallback:ExtractedTheme={isLightBg:false,palette:categoryBackdrop(productCategoryName(product.cat))}
+  const fallback=categoryProductTheme(productCategoryName(product.cat))
   function apply(theme:ExtractedTheme,source:string){
    if(job.signal.aborted)return
    const surface=screen.querySelector<HTMLElement>('.surface')
@@ -57,7 +53,7 @@ export function createDetailBackdrop(stage: HTMLElement) {
    }
    const previous=surface&&screen.isConnected?getComputedStyle(surface).background:null
    const wasLight=usesLightStage(screen)
-   paint(screen,tone,theme,source)
+   paint(screen,theme,source)
    if(!surface||!previous||previous===getComputedStyle(surface).background||reduce.matches)return
    // Cold artwork may resolve after the wave. Dissolve from the old ambient paint
    // without remounting the card, changing focus, or restarting the stage timeline.

@@ -29,7 +29,7 @@ export function detailPresentation(product: Pick<Product, 'name' | 'desc'>) {
  const lines = product.desc.match(/[^.!?]+(?:[.!?]+|$)/gu) ?? []
  const copy = lines.map(s => s.trim()).filter(s => s && !measure.test(s) && !packaging.test(s)).slice(0, 2).join(' ')
  return {
-  led, tone: zoo ? 'amber' : milk ? 'milk' : bull ? 'bull' : 'default',
+  led,
   description: zoo ? 'Kẹo dẻo hình thú, vị trái cây chua ngọt.'
    : milk && name.includes('it duong') ? 'Sữa tươi tiệt trùng ít đường, vị thanh nhẹ.'
    : bull ? 'Nước tăng lực vị ngọt, ngon hơn khi uống lạnh.' : copy,

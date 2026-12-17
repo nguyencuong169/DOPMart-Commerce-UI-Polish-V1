@@ -1,19 +1,14 @@
 /* Product-only adaptive stage. Keep shelf/home/Combo surfaces and motion intact. */
 .screen[data-detail-tone]{
  --detail-ink:var(--on-brand);--detail-muted:var(--secondary);
- --detail-accent:var(--detail-pack-accent,var(--accent));--detail-accent-ink:var(--on-brand);--detail-accent-navy:#081d30;
+ --detail-accent:var(--detail-pack-accent,var(--accent));--detail-accent-ink:var(--on-brand);
  --detail-control:var(--control-fill);--detail-line:var(--divider);
  color:var(--detail-ink)
 }
 .screen[data-detail-tone][data-accent-dark-ink]{--detail-accent-ink:black}
-.screen[data-detail-tone=amber]{--detail-accent:#facc15}
-.screen[data-detail-tone=bull]{--detail-accent:#ffcf65}
-.screen[data-detail-tone]:is([data-detail-tone=amber],[data-detail-tone=bull]){
- --detail-accent-ink:var(--detail-accent-navy)
-}
-.screen[data-detail-tone=milk],.screen[data-detail-tone=milk][data-accent-dark-ink]{
- --detail-canvas:#cbe7f8;--detail-wash:#e8f4fc;--detail-accent:#125d9f;
- --detail-accent-ink:var(--on-brand);--detail-ink:#113454;--detail-muted:#214c6b;
+.screen[data-detail-tone=milk]{
+ --detail-canvas:#cbe7f8;--detail-wash:#e8f4fc;
+ --detail-ink:#113454;--detail-muted:#214c6b;
  --detail-line:color-mix(in srgb,var(--detail-ink) 32%,transparent);
  --detail-control:color-mix(in srgb,var(--detail-ink) 7%,transparent)
 }
@@ -166,9 +161,9 @@
  #viewport .detail-polished .portrait{height:63dvh}
 }
 
-/* Share the dosage accent in enabled states; retain the existing motion and disabled styling. */
+/* Switch fill and ink with the stage in the same frame; keep button motion. */
 #viewport .screen[data-detail-tone] .detail-polished .purchase-btn:enabled{
- background:var(--detail-accent);color:var(--detail-accent-ink)
+ background:var(--detail-accent);color:var(--detail-accent-ink);transition-property:transform
 }
 @media(width > 800px) and (aspect-ratio > 11/10) and (height > 540px){
  #viewport .detail-polished .purchase .sale-unit-options:has(> button:only-child){

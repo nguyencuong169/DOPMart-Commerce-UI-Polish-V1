@@ -24,7 +24,6 @@ test('labels and arrow destinations wrap together and omit missing items', () =>
 
 test('descriptions skip pack-dependent clauses and stage names use the short product identity', () => {
  assert.equal(detailPresentation({name:'Trà',desc:'Lốc 6 lon 250ml. Vị trà thanh mát.'}).description,'Vị trà thanh mát.')
- assert.equal(detailPresentation({name:'Kẹo dẻo Zoo Jelly',desc:''}).tone,'amber')
  assert.equal(detailPresentation({name:'TH true MILK ít đường',desc:'Hộp 180ml.'}).led,'TRUE MILK')
 })
 

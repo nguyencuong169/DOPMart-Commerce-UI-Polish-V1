@@ -1,4 +1,5 @@
 """Check artwork-led paint, cached WebP themes, CORS fallback, and interruption in Chromium."""
+import colorsys
 import io
 import os
 import re
@@ -132,10 +133,26 @@ with sync_playwright() as p:
                     for y in ys:
                         assert contrast(fg,img.getpixel((x,y)))>minimum,(fg,img.getpixel((x,y)),width,page.url)
 
+        def accent_snapshot(expected_hue=None):
+            colors=screen.evaluate("""el=>{
+                const c=el.querySelector('.purchase-btn'),badge=el.querySelector('.detail-amount'),face=el.querySelector('.depth-face');
+                const style=getComputedStyle(c);
+                return {fill:style.backgroundColor,ink:style.color,badge:getComputedStyle(badge).backgroundColor,
+                    edge:getComputedStyle(face,'::before').color,stroke:getComputedStyle(face).webkitTextStrokeColor};
+            }""")
+            assert colors["fill"]==colors["badge"]==colors["edge"],colors
+            fill=list(map(int,re.findall(r"\d+",colors["fill"])))
+            ink=list(map(int,re.findall(r"\d+",colors["ink"])))
+            assert contrast(ink,fill)>=4.5,colors
+            if expected_hue is not None:
+                hue=colorsys.rgb_to_hls(*(v/255 for v in fill))[0]*360
+                assert abs((hue-expected_hue+540)%360-180)<2,(colors,hue,expected_hue)
+            return colors
         def assert_hue(low,high):
             expect(screen).to_have_attribute("data-detail-palette","artwork")
             hue=int(re.match(r"hsl\((\d+)",variable("--dp-bg-inner")).group(1))
             assert low<=hue<=high,(hue,low,high,page.url)
+            return accent_snapshot(hue)
         names=[
             ("Red Bull",30,50,"red-bull"),
             ("Red Bull Extra",30,55,"red-bull-extra"),
@@ -152,21 +169,25 @@ with sync_playwright() as p:
             sample_contrast()
             if motion=="no-preference":page.screenshot(path=str(shots/f"{width}-common-{slug}.png"))
         open_card("Red Bull")
+        amber=accent_snapshot()
         screen.get_by_role("button",name=re.compile("Lốc 3 lon")).click()
-        assert_hue(139,154) # switching sale unit uses that unit's artwork, even under the same SKU
+        sale_unit=assert_hue(139,154) # same SKU, different photo
+        assert sale_unit["fill"]!=amber["fill"] and sale_unit["stroke"]!=amber["stroke"]
         open_card("Bao bì xanh")
-        assert_hue(139,154)
+        green_accent=assert_hue(139,154)
         green=variable("--dp-bg-inner")
         sample_contrast()
         open_card("Red Bull · Mẫu kiểm màu")
-        assert_hue(139,154) # a name match must never override the artwork
+        assert assert_hue(139,154)==green_accent # different name, same photographed colors
         assert green==variable("--dp-bg-inner")
         open_card("Bao bì trắng")
         expect(screen).to_have_attribute("data-detail-backdrop","light-fixed")
         assert screen.locator(".purchase-btn").evaluate("(x)=>getComputedStyle(x).backgroundColor")==screen.locator(".detail-amount").evaluate("(x)=>getComputedStyle(x).backgroundColor")
+        accent_snapshot(213)
         sample_contrast(4.5)
         open_card("Bao bì không cấp CORS")
         expect(screen).to_have_attribute("data-detail-palette","category")
+        accent_snapshot(325)
         expect(screen.locator(".detail-stage img")).to_be_visible()
         assert screen.locator(".detail-stage img").evaluate("im=>im.complete&&im.naturalWidth>0")
         open_card("Kẹo dẻo Zoo Jelly")
@@ -203,5 +224,5 @@ with sync_playwright() as p:
         expect(page.locator(".detail-bg-current")).to_have_count(0)
         assert not errors,errors
         page.close()
-        print(f"PASS {width}×{height} {motion}: artwork, contrast, WebP, CORS, cache, and adjacent accents")
+        print(f"PASS {width}×{height} {motion}: artwork, synced accent/rim, contrast, WebP, CORS, cache, and adjacent accents")
 image_host.shutdown()
