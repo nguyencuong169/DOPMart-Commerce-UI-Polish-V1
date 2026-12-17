@@ -70,7 +70,15 @@ def verify_case(page, width, height, reduced, reference):
     assert not played(page,"a.slot==='screen'&&a.frames[0].clipPath")
     entry=played(page,"['intro','purchase','stage-art'].includes(a.slot)")
     assert [(x["slot"],x["duration"],x["delay"]) for x in entry]==([] if reduced else [
-        ("intro",260,0),("purchase",280,65),("stage-art",300,35)]),entry
+        ("intro",140,0),("stage-art",330,105),("purchase",275,235)]),entry
+    vertical=played(page,"a.slot==='surface'&&a.frames[0].clipPath")
+    assert [(a["duration"],a["delay"]) for a in vertical]==([] if reduced else [(300,35)]),vertical
+    if not reduced:
+        assert len(vertical[0]["frames"])==25
+        assert vertical[0]["frames"][0]["clipPath"].startswith("polygon(-1% 112%")
+        assert entry[1]["frames"][0]["transform"] in ["translate3d(0,48vh,0)","translate3d(0,36vh,0)"]
+    settled(page)
+    expect(page.locator(".shelf-stage-underlay,[data-shelf-reveal]")).to_have_count(0)
     opening=played(page,"a.slot==='screen'&&a.frames.at(-1).opacity===.68")
     assert not opening,opening
     exit_cards=played(page,"a.slot==='shelf-card'&&a.frames.at(-1).transform==='translateY(100vh)'")

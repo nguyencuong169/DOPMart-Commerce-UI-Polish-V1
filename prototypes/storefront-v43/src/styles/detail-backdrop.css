@@ -11,3 +11,12 @@
 @media(max-width:800px),(max-aspect-ratio:11/10){
  .screen[data-detail-backdrop=dark]{--dp-ambient:112% 42% at 50% 23%}
 }
+
+/* The first title is readable over the outgoing brand blue, even for
+   a light incoming product. Restore the selected palette after the wave. */
+.screen[data-shelf-reveal][data-stage-mixed] .product-intro,
+#viewport .screen[data-shelf-reveal][data-stage-mixed] .product-intro :is(p,.detail-category),
+#viewport .screen[data-shelf-reveal][data-stage-mixed] .return-list-heading {
+ color:var(--on-brand);
+ text-shadow:0 1px 2px var(--base),0 0 3px var(--base);
+}

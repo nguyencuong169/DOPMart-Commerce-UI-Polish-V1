@@ -17,8 +17,11 @@ export function shelfEntryTiming(index: number, columns = 4) {
 }
 
 export const shelfExitDuration = 450
+export const shelfDropDuration = 290
 export const shelfExitDelay = (index: number, columns = 4) =>
  (index < columns ? 95 : 0) + (3 - (index % columns) * 3 / (columns - 1)) * 34
+// Wait for the last fully animated card only when opening a detail stage.
+export const shelfDetailExitDuration = shelfExitDelay(0) + shelfDropDuration
 
 /** One owner for list motion. Filter changes cancel the previous entrance;
  * native scrolling never starts a second animation on a card. */
@@ -128,18 +131,19 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
    track(rise(screen.querySelector('.pages'), '6vh', 330, 245), 'html-shelf-pages')
   }
  }
- function leave() {
+ function leave(complete = false) {
+  const duration = complete ? shelfDetailExitDuration : shelfExitDuration
   if (reduce.matches) return 0
   if (exitStarted !== undefined) {
    // Multiple route intents share one exit rather than restarting or stacking it.
    if ([...active].some(effect => effect.id === 'html-shelf-exit' && effect.playState !== 'idle'))
-    return Math.max(0, shelfExitDuration - (performance.now() - exitStarted))
+    return Math.max(0, duration - (performance.now() - exitStarted))
    exitStarted = undefined
   }
   exitStarted = performance.now()
   screen.classList.add('shelf-motion-busy')
   const columns = readColumns()
-  function drop(element: Element | null, delay: number, transform = 'translateY(100vh)', duration = 290) {
+  function drop(element: Element | null, delay: number, transform = 'translateY(100vh)', duration = shelfDropDuration) {
    track(animate(element, [
     settledFrame,
     { opacity: 1, offset: .36 },
@@ -149,7 +153,7 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
   screen.querySelectorAll('.shelf-grid .item').forEach((card, index) => drop(card, shelfExitDelay(index, columns)))
   drop(screen.querySelector('.shelf-links'), 0, 'translateY(12vh)', 180)
   drop(screen.querySelector('.pages'), 0, 'translateY(12vh)', 175)
-  return shelfExitDuration
+  return duration
  }
  const preferences = () => { if (reduce.matches) reset() }
  reduce.addEventListener('change', preferences)

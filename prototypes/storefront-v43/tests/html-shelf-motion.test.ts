@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { shelfEntryTiming, shelfExitDelay, shelfExitDuration } from '../src/storefront/htmlShelfMotion.ts'
+import { shelfEntryTiming, shelfExitDelay, shelfExitDuration, shelfDetailExitDuration } from '../src/storefront/htmlShelfMotion.ts'
 
 test('the HTML artwork wave leads with slot 4 and delays the second group',()=>{
  const first=Array.from({length:8},(_,i)=>shelfEntryTiming(i))
@@ -12,6 +12,7 @@ test('the HTML artwork wave leads with slot 4 and delays the second group',()=>{
 test('HTML exit drops lower cards first and cuts to the destination at 450ms',()=>{
  assert.deepEqual(Array.from({length:8},(_,i)=>shelfExitDelay(i)),[197,163,129,95,102,68,34,0])
  assert.equal(shelfExitDuration,450)
+ assert.equal(shelfDetailExitDuration,487)
 })
 
 test('five and six columns fill right to left with the same overall tempo',()=>{

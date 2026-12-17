@@ -34,6 +34,7 @@ import { leaveSpatialHome } from './spatialMotion'
 import { usesLightStage, refreshStageContrast } from './stageContrast'
 import { animate, rise, settledFrame as clearFrame, enterProduct, sweepProduct, settleShowroomArt, settleDetailUnit } from './productEntry'
 import { revealHtmlProduct } from './htmlProductWave'
+import { enterShelfDetail } from './shelfDetailMotion'
 import CartLines from '../components/CartLines.vue'
 import DrawerPanel from '../components/DrawerPanel.vue'
 import GroupCheckoutPage from '../components/GroupCheckoutPage.vue'
@@ -582,7 +583,7 @@ function leave(view,next){
  if(reduce.matches)return 0
  const screen=stage.lastElementChild
  if(!screen)return 0
- if(view==='shelf')return shelfEvents?.leave()??0
+ if(view==='shelf')return shelfEvents?.leave(next==='detail')??0
  if((next==='detail'||next==='combo')&&view!==next){
   animate(screen,[{opacity:1},{opacity:.68}],140,0,'ease-out','forwards')
   return 140
@@ -731,6 +732,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  pendingDetailStep=0
  retireProductSweep?.()
  const detailSide=side&&view==='detail'&&!first
+ const shelfReveal=from==='shelf'&&view==='detail'&&!first&&!reduce.matches
  const shelfReturn=view==='shelf'&&from==='detail'?[route.i,shopOrigin?.returnItem]:null
  const heroControl=from==='home'&&view==='home'?document.activeElement?.closest('.hero-switch button:focus-visible,.hero .pages button:focus-visible'):null
  const heroFocus=heroControl?.dataset.act==='slide'?`.hero .pages [data-id="${heroControl.dataset.id}"]`:heroControl?`.hero-switch [data-act="${heroControl.dataset.act}"]`:null
@@ -773,6 +775,8 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   if(leaving){leaving.progress(1).kill();if(pageMotion===leaving)pageMotion=null}
   if(version!==revision)return
  }
+ // Snapshot the fixed shelf paint before unmounting its grid or changing chrome.
+ const shelfPaint=shelfReveal?getComputedStyle($('.surface',before)).background:null
  shelfEvents?.destroy()
  shelfEvents=null
  activeTour?.destroy()
@@ -857,11 +861,32 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   else retire()
  }else{
   if(before&&side)clearOutlets(before)
+  if(shelfReveal&&!reduce.matches){
+   screen.dataset.stageFromLight=String(usesLightStage(before))
+   screen.dataset.siteReveal=''
+   refreshStageContrast(screen)
+  }
   stage.replaceChildren(screen)
   if(view==='group')startGroup(screen)
  }
  syncChrome(view,i)
- if(isProduct&&!detailSide)enterProduct(screen)
+ if(shelfReveal&&!reduce.matches){
+  const arrival=enterShelfDetail(screen,shelfPaint)
+  const retire=()=>{
+   if(retireProductSweep!==retire)return
+   retireProductSweep=null
+   arrival.cancel()
+   delete screen.dataset.stageFromLight
+   delete screen.dataset.stageMixed
+   delete screen.dataset.siteReveal
+   screen.dispatchEvent(new Event('detail-stage-ready'))
+   const queued=pendingDetailStep
+   pendingDetailStep=0
+   if(queued)queueMicrotask(()=>{if(stage.lastElementChild===screen&&!screen.inert&&!drawerOpen)step(queued)})
+  }
+  retireProductSweep=retire
+  void arrival.finished.then(retire,retire)
+ }else if(isProduct&&!detailSide)enterProduct(screen)
  if(isContent)rise($('.content-heading',screen),'9px',0,220,0)
  if(isProduct){
   const single=(view==='detail'?detailIds:comboKeys()).length<=1
@@ -904,7 +929,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
    const studio=$('.detail-stage',screen)
    const waiting=!(artwork.complete&&artwork.naturalWidth)
    const warm=warmDetailPacks.get(supportDetailPack(currentId()))
-   const bridge=detailSide&&waiting&&warm?.ready?bridgeDecodedArtwork(artwork,warm.image):undefined
+   const bridge=(detailSide||shelfReveal)&&waiting&&warm?.ready?bridgeDecodedArtwork(artwork,warm.image):undefined
    if(waiting&&!bridge)studio.dataset.stageArtPending=''
    void decodeArtwork(artwork).then(()=>{bridge?.();delete studio.dataset.stageArtPending})
    prepareDetailPack(currentId(),'low',artwork)
