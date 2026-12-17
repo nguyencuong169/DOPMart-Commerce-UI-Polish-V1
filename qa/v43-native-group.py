@@ -76,8 +76,10 @@ with sync_playwright() as p:
     expect(hd.get_by_text("Linh thành viên",exact=True)).to_be_visible()
     # Own cart is visible without expanding the other members.
     expect(gd.get_by_role("heading",name="Phần của bạn",exact=True)).to_be_visible()
-    gd.get_by_role("button",name="Thêm món",exact=True).click()
-    expect(gd.locator("#live-group-product")).to_be_focused()
+    if size["width"]<901:
+        gd.get_by_role("button",name="Thêm món",exact=True).click()
+        expect(gd.locator("#live-group-product")).to_be_focused()
+    expect(gd.locator("#live-group-product")).to_be_visible()
     expect(gd.locator("#live-group-product")).to_have_value("")
     base_sku=gd.locator("#live-group-product option").filter(has_text="Red Bull Extra").first
     label=base_sku.inner_text().split(" · ")[0]
@@ -124,7 +126,10 @@ with sync_playwright() as p:
     guest.reload()
     expect(gd.get_by_role("heading",name="Bữa xế thử")).to_be_visible()
     assert guest.evaluate("history.length")==history_length
-    expect(hd.get_by_text("Còn chọn: Linh thành viên")).to_be_visible()
+    if size["width"]>=901:
+        expect(roster.locator(".member-head").filter(has_text="Linh thành viên").get_by_text("Đang chọn",exact=True)).to_be_visible()
+    else:
+        expect(hd.get_by_text("Còn chọn: Linh thành viên")).to_be_visible()
     expect(hd.get_by_role("button",name="Chốt không lấy món")).to_be_enabled()
     snap(host,"cart")
     snap(guest,"member")
@@ -146,7 +151,6 @@ with sync_playwright() as p:
     def set_promo(value):
         call("/admin/promotions/"+promo,"PUT",{"kind":"fixed","value":value,"minimum":0,"active":True},staff)
     set_promo(1000)
-    hd.get_by_role("button",name="Đến nhận hàng",exact=True).click()
     expect(hd.get_by_role("heading",name="Nhận hàng",exact=True)).to_be_visible()
     expect(hd.locator("[aria-current=step]")).to_have_text(re.compile("Nhận hàng"))
     snap(host,"receiving")
