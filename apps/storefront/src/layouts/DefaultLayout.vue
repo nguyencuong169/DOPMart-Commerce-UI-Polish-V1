@@ -22,6 +22,17 @@ const route=useRoute();
 const showBrowseGroup=computed(()=>route.name==='catalog'||route.name==='pdp');
 function resumeBrowseGroup(){if(document.visibilityState==='visible')void restoreGroup();}
 const isHome=computed(()=>route.name==='storefront');
+// Home and the catalog get a skip link; the catalog one lands on the product list.
+const skipLink=computed(()=>route.name==='storefront'
+  ?{href:'#storefront-view',label:'Bỏ qua nội dung chính'}
+  :route.name==='catalog'?{href:'#catalog-results',label:'Bỏ qua tới danh sách sản phẩm'}:null);
+function skipToTarget(event:MouseEvent){
+  const target=document.querySelector<HTMLElement>(skipLink.value?.href??'');
+  if(!target)return;
+  event.preventDefault();
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start',behavior:'instant'});
+}
 const standaloneGroupTask=computed(()=>route.name==='group-orders'||route.name==='group-start');
 const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
@@ -197,7 +208,7 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 <div v-if="isHome" class="campaign-surface" aria-hidden="true" :style="surface ? {height: surface.height + 'px'} : undefined">
   <div v-if="surface" class="campaign-surface-glow" :style="surface.glow"></div>
 </div>
-<a v-if="isHome" class="skip-link" href="#storefront-view">Bỏ qua nội dung chính</a>
+<a v-if="skipLink" class="skip-link" :href="skipLink.href" @click="skipToTarget">{{ skipLink.label }}</a>
 <TopStrip v-if="!standaloneGroupTask" :inert="drawerOpen" />
 <SiteHeader v-if="!standaloneGroupTask" :inert="drawerOpen" />
 <DrawerBackdrop />

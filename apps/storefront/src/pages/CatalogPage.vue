@@ -123,14 +123,14 @@ const currentCategory = computed(() => categories.find(item => item.id === catal
   ?? (isComboView.value ? 'Combo' : ''));
 const basket=computed(()=>catalogBasketSummary(commerce.cart,products));
 const quick = [
-  { id: "all", name: "Mọi trạng thái" },
+  { id: "all", name: "Tất cả" },
   { id: "new", name: "Hàng mới về" },
   { id: "sale", name: "Đang giảm giá" },
   { id: "featured", name: "Nổi bật" },
   { id: "best", name: "Bán chạy" },
 ];
 const sortSelectOptions = computed(() => [
-  { value: "popular", label: catalog.query.trim() ? "Phù hợp nhất" : "Nổi bật" },
+  { value: "popular", label: catalog.query.trim() ? "Phù hợp nhất" : "Gợi ý của DOP" },
   { value: "new", label: "Hàng mới về" },
   { value: "price-asc", label: "Giá thấp đến cao" },
   { value: "price-desc", label: "Giá cao đến thấp" },
@@ -183,7 +183,7 @@ function count(id: string) {
   <section
     id="catalog-view"
     class="catalog-view active"
-    aria-label="Tất cả sản phẩm DOP Mart"
+    aria-label="Tất cả sản phẩm"
   >
     <div class="container">
       <BreadcrumbTrail :parents="currentCategory ? [{ label: 'Sản phẩm', to: '/products' }] : []"
@@ -213,7 +213,7 @@ function count(id: string) {
             />
           </div>
           <div class="catalog-side-group">
-            <h2 class="catalog-side-heading">Bộ lọc nhanh</h2>
+            <h2 class="catalog-side-heading">Lọc theo</h2>
             <button
               v-for="q in quick"
               :key="q.id"
@@ -228,7 +228,7 @@ function count(id: string) {
         </aside>
         <div class="catalog-main catalog-compact">
             <div class="catalog-toolbar-surface"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
-              <h1>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Khám phá sản phẩm')) }}</h1>
+              <h1>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Tất cả sản phẩm')) }}</h1>
               <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : filtered.length ? `${filtered.length} sản phẩm` : '0 sản phẩm' }}</p>
               <button v-if="activeFilterCount" type="button" class="catalog-meta-reset" @click="resetToolbarFilters"><RotateCcw :size="13" aria-hidden="true"/> Xóa bộ lọc</button>
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
@@ -282,7 +282,7 @@ function count(id: string) {
               </div>
               <div class="catalog-filter-field catalog-mobile-quick">
                 <DopSelect
-                  label="Trạng thái"
+                  label="Lọc theo"
                   :model-value="catalog.quick"
                   :options="quickSelectOptions"
                   :active="catalog.quick !== 'all'"
@@ -328,7 +328,7 @@ function count(id: string) {
             <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount}} món trong giỏ</strong><span>{{!basket.reviewRequired?'Tạm tính '+formatMoney(basket.subtotal):'Xem giỏ để kiểm tra số lượng và giá'}}</span></div>
             <RouterLink class="catalog29-basket-link" to="/cart">Xem giỏ <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
           </div>
-          <div class="catalog-results-surface purchase-panel">
+          <div id="catalog-results" class="catalog-results-surface purchase-panel" tabindex="-1">
             <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
             <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
             <div v-else-if="filtered.length" class="product-grid">

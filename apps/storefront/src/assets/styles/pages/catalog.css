@@ -1783,3 +1783,58 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* Group 3 — /products only: 44px touch targets, a 12px type floor, and one fewer white frame. */
+#catalog-view .catalog-sidebar .catalog-quick-btn {
+  height: 44px;
+  min-height: 44px;
+}
+
+#catalog-view .dop-select-trigger {
+  min-height: 44px;
+}
+
+#catalog-view .commerce-product-card .wish-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+#catalog-view .shared-category-tile--pill {
+  height: 44px;
+}
+
+#catalog-view .shared-category-tile--pill .cat-art {
+  width: 34px;
+  height: 34px;
+}
+
+#catalog-view .dop-select-label,
+#catalog-view .commerce-product-card .badge,
+#catalog-view #catalog-results .commerce-product-card .product-top .badge.badge-sale,
+#catalog-view .commerce-product-card .price-was {
+  font-size: 12px;
+}
+
+#catalog-view .commerce-stock-ribbon strong {
+  font-size: clamp(12px, 1vw, 13px);
+}
+
+#catalog-view .commerce-stock-ribbon span {
+  font-size: 12px;
+}
+
+#catalog-view #catalog-results:focus {
+  outline: none;
+}
+
+/* The product cards already carry their own frame, so the outer results panel is dropped on wide screens too. */
+#catalog-view .catalog-results-surface.purchase-panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  overflow: visible;
+}

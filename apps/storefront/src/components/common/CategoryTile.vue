@@ -30,10 +30,11 @@ watch(categoryImage, () => {
     :class="[
       'shared-category-tile',
       variant === 'tile' ? 'cat-card' : `shared-category-tile--${variant}`,
-      { active: selected },
+      { active: selected, 'is-empty': variant === 'row' && count === 0 },
     ]"
     :data-category="id"
     :aria-pressed="selected"
+    :aria-describedby="variant === 'row' && count !== undefined ? `category-count-${id}` : undefined"
     @click="emit('select', id)"
   >
     <span
@@ -60,7 +61,10 @@ watch(categoryImage, () => {
       <span class="cat-label">{{ name }}</span>
       <span v-if="caption && variant === 'tile'" class="category-offer-caption">{{ caption }}</span>
     </span>
-    <span v-if="count !== undefined && variant === 'row'" class="catalog-count">{{ count }}</span>
+    <template v-if="count !== undefined && variant === 'row'">
+      <span class="catalog-count" aria-hidden="true">{{ count }}</span>
+      <span :id="`category-count-${id}`" hidden>{{ count }} sản phẩm</span>
+    </template>
     <ArrowRight
       v-if="caption && variant === 'tile'"
       class="category-tile-arrow"
@@ -218,6 +222,14 @@ watch(categoryImage, () => {
 
 .shared-category-tile--row:hover .cat-art:not(.cat-art--image) {
   color: var(--commerce-action);
+}
+
+.shared-category-tile--row.is-empty:not([aria-pressed="true"]) {
+  color: var(--commerce-muted);
+}
+
+.shared-category-tile--row.is-empty:not([aria-pressed="true"]) .cat-art {
+  opacity: .55;
 }
 
 .shared-category-tile--row[aria-pressed="true"] {

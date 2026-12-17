@@ -196,8 +196,8 @@ onBeforeUnmount(() => {
         <ProductArtworkImage v-else class="product-img" :product="product" :eager="eager" />
       </RouterLink>
       <div v-if="soldOut && !loading" class="commerce-stock-ribbon">
-        <strong>{{ displayedStock > 0 ? 'Tạm hết hàng' : 'DOP Mart · Hết hàng' }}</strong>
-        <span>{{ displayedStock > 0 ? 'Số lượng đang được giữ cho các đơn khác' : 'Nhắn DOP để yêu cầu nhập hàng' }}</span>
+        <strong>{{ displayedStock > 0 ? 'Tạm hết hàng' : 'Hết hàng' }}</strong>
+        <span>{{ displayedStock > 0 ? 'Số lượng đang được giữ cho các đơn khác' : 'Nhắn DOP để yêu cầu nhập lại' }}</span>
       </div>
     </div>
     <div class="commerce-card-copy">
