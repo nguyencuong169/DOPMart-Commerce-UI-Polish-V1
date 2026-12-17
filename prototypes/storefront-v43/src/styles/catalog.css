@@ -46,7 +46,8 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
 .shelf-grid{
  --pack-height:calc(var(--pack-limit) * var(--card-scale));
  --cols:4;--rows:2;--row-height:calc(var(--stage-height) / var(--rows));
- --pack-limit:min(17.2vw,calc(var(--row-height)*.595),calc(var(--row-height) - 114px));
+ --shelf-reference-pack:min(17.2vw,calc(var(--row-height)*.595),calc(var(--row-height) - 114px));
+ --pack-limit:var(--shelf-reference-pack);
  --art-gap:clamp(9px,calc(var(--pack-height)*.08),26px);
  display:flex;flex-wrap:wrap;align-content:center;justify-content:center;
  margin-inline:max(var(--edge),env(safe-area-inset-left)) max(var(--edge),env(safe-area-inset-right));min-height:var(--stage-height);overflow-anchor:none;
@@ -63,7 +64,15 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  font-size:clamp(.875rem,min(1.08vw,2.02svh),1.3rem);line-height:1.32;
  margin:var(--art-gap) .22em 0;letter-spacing:-.008em;font-weight:600
 }
-.shelf-grid .price-line{margin:0;line-height:1.32;font-size:clamp(.815rem,min(1.03vw,1.96svh),1.125rem)}
+.shelf-grid .price-line{
+ margin:0;line-height:1.32;font-size:clamp(.815rem,min(1.03vw,1.96svh),1.125rem);
+ color:var(--on-brand);font-weight:600;text-shadow:0 1px 2px var(--shelf-shadow)
+}
+.shelf-grid .price-line :is(.price-unit,.card-size,.saving){color:inherit;opacity:1}
+/* Packaging supplies the visible name on this shelf only. Keep the text
+   for missing artwork; the detail button retains its full accessible label. */
+.shelf-grid .item.single-artwork:has(.main-pack img) .shop-card-link strong{display:none}
+.shelf-grid .item.single-artwork:has(.main-pack img) .price-line{margin-top:var(--art-gap)}
 .shelf-grid .card-controls{bottom:5px}
 .shelf-grid .item:is(:hover,:focus-within){z-index:1}
 .shelf .pages{position:fixed;z-index:2;top:calc(var(--head-h) + var(--stage-height) / 2)}
@@ -88,6 +97,28 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  .shelf-grid .item:has(:focus-visible) .miniature{transform:translateX(44%) scale(.79);opacity:1}
  #viewport .shelf-grid .wide-pack:is(:hover,:has(:focus-visible)) .main-pack{transform:translate(-23%,-2%) scale(1.08)}
  #viewport .shelf-grid .wide-pack:is(:hover,:has(:focus-visible)) .miniature{transform:translateX(40%) scale(.77);opacity:1}
+}
+/* Denser desktop shelves keep the same square pack framing and optical
+   SKU scale as Sản phẩm mới. Cap the slot by both the column and stage. */
+@media(min-width:1200px) and (min-height:600px) and (aspect-ratio>11/10){
+ .shelf-grid{
+  --cols:5;
+  --shelf-column:calc((100vw - 2 * var(--edge)) / var(--cols));
+  --pack-limit:min(calc(var(--shelf-column) / var(--card-scale)),calc((var(--row-height) - 102px) / var(--card-scale)));
+  /* Preserve the original photo-foot-to-title gap as the square slot grows.
+     The measured pack foot is at 94%, so not all slot growth is artwork. */
+  --shelf-reference-art:calc(var(--shelf-reference-pack) * var(--card-scale));
+  --art-gap:max(7px,calc(clamp(9px,calc(var(--shelf-reference-art) * .08),26px) - (var(--pack-height) - var(--shelf-reference-art)) * .06));
+ }
+ /* Reserve the caption space so a wrapped name cannot lift the product
+    off the shared floor or shift its price against neighboring packs. */
+ .shelf-grid .item strong{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  min-block-size:2lh;white-space:normal;overflow:hidden;overflow-wrap:anywhere
+ }
+}
+@media(min-width:1600px) and (min-height:600px) and (aspect-ratio>11/10){
+ .shelf-grid{--cols:6}
 }
 @media(max-width:1000px){
  #viewport[data-view=shelf]{--edge:7.25vw}

@@ -242,7 +242,7 @@ function shelf(category){
    </div>
    <button type="button" class="active-member" data-act="group"></button>
   </div>
-  <div class="shelf-grid" id="shop-grid" role="region" aria-label="${shelfLabel(category)}">
+  <div class="shelf-grid breathe" id="shop-grid" role="region" aria-label="${shelfLabel(category)}">
   </div>
   <div class="pages" role="group" aria-label="Trang sản phẩm"></div>`
 }

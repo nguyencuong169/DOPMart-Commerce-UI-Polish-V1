@@ -120,10 +120,10 @@ function select(i: number) {
   index.value = (i + HERO_SLIDES.length) % HERO_SLIDES.length;
   startTimer();
 }
-// Pointer hover/click must not indefinitely suspend the carousel.
+// Keyboard focus pauses rotation, including on the carousel controls.
 function onKeyboardFocus(event: FocusEvent) {
   const target = event.target as HTMLElement | null;
-  if (target?.matches(':focus-visible') && !target.closest('.campaign-navigation')) {
+  if (target?.matches(':focus-visible')) {
     paused.value = true;
     stopTimer();
     cancelPrefetch();
@@ -244,6 +244,7 @@ onUnmounted(() => {
             <div class="campaign-pagination">
               <button type="button" class="campaign-arrow" aria-label="Slide trước" @click="select(index - 1)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
               <button v-for="(item, i) in HERO_SLIDES" :key="item.id" type="button" class="campaign-dot campaign-tab" :class="{ 'is-active': i === index }" :aria-label="'Slide ' + (i + 1) + ': ' + item.label" :aria-pressed="i === index" @click="select(i)"><span></span></button>
+              <span class="campaign-counter" aria-hidden="true">{{ index + 1 }}/{{ HERO_SLIDES.length }}</span>
               <button type="button" class="campaign-arrow" aria-label="Slide sau" @click="select(index + 1)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10 6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             </div>
           </div>
@@ -554,6 +555,7 @@ onUnmounted(() => {
 .campaign-arrow, .campaign-pause { width: 44px; height: 44px; }
 .campaign-pause { background: #00193255 !important; border: 1px solid #fff4 !important; opacity: .85; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
 .campaign-dot { width: 40px; height: 44px; }
+.campaign-counter { display: none; }
 .campaign-dot span { display: block; width: 9px; height: 9px; background: transparent; border: 1.5px solid #fffc; border-radius: 50%; transition: background .2s, scale .2s; }
 .campaign-dot.is-active span { background: #fff; border-color: #fff; scale: 1.2; }
 .campaign-banner[data-theme="break"] .campaign-pagination,
@@ -620,7 +622,7 @@ onUnmounted(() => {
   .campaign-series { font-size: 9px; }
   .campaign-eyebrow { font-size: 10px; margin-bottom: 8px; }
   .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }
-  .campaign-description { font-size: 13px; line-height: 1.4; margin: 6px 0 8px; min-height: 0; max-width: 48ch; }
+  .campaign-description { font-size: 13px; line-height: 1.4; margin: 6px 0 8px; min-block-size: 2.8em; max-width: 48ch; }
   .campaign-philosophy { font-size: 12px; }
   /* On slides 2 and 3 the backdrop turns peach and pale gold right under the CTA, so the
      slogan carries its own dark tint (masthead ink token) and stays above 4.5:1 everywhere. */
@@ -633,7 +635,7 @@ onUnmounted(() => {
   }
   .campaign-note { display: none; }
   .campaign-cta { min-height: 44px; font-size: 12px; padding: 10px 14px; }
-  .campaign-art { margin-left: 0; width: 100%; aspect-ratio: 1.75; }
+  .campaign-art { margin-left: 0; width: 100%; aspect-ratio: 1.85; }
   .campaign-pack { inset: 0; width: 100%; height: 100%; }
   .campaign-floor { bottom: 3%; }
   .campaign-glow { inset: -48% -35%; }
@@ -645,12 +647,22 @@ onUnmounted(() => {
   .campaign-arrow, .campaign-pause { width: 44px; height: 44px; }
   .campaign-pause svg { width: 14px; height: 14px; }
   .campaign-arrow svg { width: 16px; height: 16px; }
-  .campaign-dot { width: 34px; height: 44px; }
-  .campaign-dot span { width: 7px; height: 7px; }
+  .campaign-pagination .campaign-dot { display: none; }
+  .campaign-counter {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    color: currentColor;
+    font: 700 12px/1 var(--font-body, system-ui);
+    font-variant-numeric: tabular-nums;
+  }
 }
 @media (max-width: 359px) {
   .campaign-copy { padding-inline: 0; }
-  .campaign-description { min-height: 0; }
+}
+@media (max-width: 359px) and (max-height: 650px) {
+  .campaign-banner { padding-bottom: 43px; }
+  .campaign-art { aspect-ratio: 2; }
 }
 @media (prefers-reduced-motion: reduce) {
   .campaign-eyebrow, .campaign-title, .campaign-description, .campaign-cta, .campaign-signature, .campaign-art,
