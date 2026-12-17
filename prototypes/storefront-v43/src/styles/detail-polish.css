@@ -41,6 +41,8 @@
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
  color:var(--detail-muted);font-size:clamp(.88rem,1.16vw,1.1rem);margin:8px 0 0;line-height:1.36;text-wrap:pretty
 }
+#viewport .detail-polished .product-intro .detail-full-description,
+#viewport .detail-polished .detail-desktop-actions{display:none}
 #viewport .detail-polished :is(.more-facts,.variant-label,.current-price del,.active-member){color:var(--detail-muted)}
 #viewport .detail-polished .current-price{border-color:var(--detail-line);margin-top:14px;padding-bottom:10px}
 #viewport .detail-polished .portrait{
@@ -57,6 +59,26 @@
  position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100%;container-type:size
 }
 #viewport .detail-polished .portrait .feature{height:var(--detail-art-height);width:max-content;max-width:100%;isolation:isolate;translate:0 var(--detail-art-shift)}
+
+/* Desktop shows catalog copy in the purchase column. Long descriptions
+   can extend the page; the art keeps its position in the first viewport. */
+@media(width > 800px) and (aspect-ratio > 11/10){
+ #viewport .detail-polished{
+  --detail-portrait-height:min(73dvh,49vw);
+  height:auto;
+ }
+ #viewport .detail-polished .portrait{
+  align-self:start;
+  margin-top:max(0px,calc((96dvh - var(--bar-height) - 52px - var(--detail-portrait-height)) / 2));
+ }
+ #viewport .detail-polished .product-intro .detail-short-description,
+ #viewport .detail-polished .detail-compact-info{display:none}
+ #viewport .detail-polished .product-intro .detail-full-description{
+  display:block;overflow:visible;white-space:pre-line;overflow-wrap:anywhere;
+ }
+ #viewport .detail-polished .detail-desktop-actions{display:flex;align-items:center;gap:8px}
+ #viewport .detail-polished .detail-favorite{justify-content:center;min-width:44px}
+}
 
 /* Give the product stage and poster the same full-bleed desktop grid
    cell. The pack fits the usable part of the stage; the switcher and

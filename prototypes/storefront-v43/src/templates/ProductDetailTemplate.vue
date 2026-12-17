@@ -46,6 +46,8 @@ const backDestination = computed(() => props.fromSearch ? 'kết quả tìm ki�
 const presentation = computed(() => detailPresentation({name: selected.value.name, desc: selected.value.desc ?? ''}))
 const depthLines = computed(() => detailDepthLines(presentation.value.led))
 const intro = computed(() => combo.value ? base.value.desc : presentation.value.description)
+const desktopDescription = computed(() => combo.value ? '' : selected.value.desc?.trim() || presentation.value.description)
+const hasNutrition = computed(() => !selected.value.parts && !!selected.value.facts?.length)
 const navLabels = computed(() => (props.neighbors??[]).map(id => id===undefined ? '' :
  adjacentLabel(catalog[id], Object.values(catalog).filter(product=>product.baseId===undefined))))
 const amountLines = computed(() => {
@@ -72,7 +74,8 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
     <div class="product-intro">
       <small v-if="!base.parts" class="detail-category">{{ productCategoryName(base.cat) }}</small>
       <h1>{{ base.name }}</h1>
-      <p v-if="intro">{{ intro }}</p>
+      <p v-if="intro" :class="{ 'detail-short-description': !combo }">{{ intro }}</p>
+      <p v-if="desktopDescription" class="detail-full-description">{{ desktopDescription }}</p>
     </div>
     <div class="portrait">
       <ComboShowcase v-if="pricing" :pricing="pricing" />
@@ -122,10 +125,19 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
         <span>−{{ off }}%</span></template>
       </div>
       <div class="variant-label"><span>{{ caption }}</span>
-        <button type="button" class="more-facts" :data-act="combo ? 'combo-info' : 'product-info'"
+        <button type="button" class="more-facts" :class="{ 'detail-compact-info': !combo }" :data-act="combo ? 'combo-info' : 'product-info'"
           :aria-label="combo ? 'Chi tiết giá và thành phần combo' : base.sourceId ? 'Thông tin sản phẩm' : 'Thông tin dinh dưỡng'">
           <AppIcon name="info" /><span>{{ combo ? 'Chi tiết giá' : base.sourceId ? 'Thông tin' : 'Dinh dưỡng' }}</span>
         </button>
+        <div v-if="!combo" class="detail-desktop-actions">
+          <button v-if="hasNutrition" type="button" class="more-facts" data-act="product-nutrition">
+            <AppIcon name="info" /><span>Dinh dưỡng</span>
+          </button>
+          <button type="button" class="more-facts detail-favorite" data-act="favorite"
+            aria-label="Cập nhật yêu thích" title="Cập nhật yêu thích">
+            <AppIcon name="heart" />
+          </button>
+        </div>
       </div>
       <p v-if="pricing && off" class="allocation-caption">Giá từng món được phân bổ theo giá mua lẻ.</p>
       <ChoiceGroup v-if="drink" class="sizes" label="Chọn dung tích" :value="size"

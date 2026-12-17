@@ -2642,6 +2642,11 @@ document.addEventListener('click',e=>{
   case 'clear':searchPanel(shop);break
   case 'detail':go('detail',i);break
   case 'product-info':showInfoProduct();break
+  case 'product-nutrition':{
+   const p=catalog[currentId()]
+   if(p?.facts?.length)panel(p.name,facts(p))
+   break
+  }
   case 'buy':add(currentId(),Number(target.dataset.count)||1);mountDetail(stage.lastElementChild);syncProducts();break
   case 'quick-add':add(target.dataset.id);break
   case 'undo-add':{
