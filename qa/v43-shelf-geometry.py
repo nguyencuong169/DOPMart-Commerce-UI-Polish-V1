@@ -20,6 +20,7 @@ measure = """grid=>{
  const box=el=>el.getBoundingClientRect();
  const g=box(grid), c=box(card), a=box(card.querySelector('.shop-art'));
  const title=box(card.querySelector('strong')), price=box(card.querySelector('.price-line'));
+ const imageOnly=!!card.querySelector('.main-pack img') && title.height===0;
  const filter=box(document.querySelector('.shelf-heading .shop-filters'));
  const button=box(document.querySelector('.shelf-heading .shop-filters button'));
  const header=box(document.querySelector('#topbar'));
@@ -27,7 +28,7 @@ measure = """grid=>{
   cols:+css.getPropertyValue('--cols'),rows:+css.getPropertyValue('--rows'),
   x:g.left,y:g.top,gridWidth:g.width,
   cardWidth:c.width,cardHeight:c.height, artWidth:a.width,artHeight:a.height,
-  captionGap:title.top-a.bottom,priceBottom:price.bottom,firstCardBottom:c.bottom,
+  captionGap:(imageOnly?price.top:title.top)-a.bottom,titleHidden:imageOnly,priceBottom:price.bottom,firstCardBottom:c.bottom,
   categoryBottom:filter.bottom,tapWidth:button.width,tapHeight:button.height,header:header.height,
   overflow:document.documentElement.scrollWidth-innerWidth
  };
@@ -61,6 +62,7 @@ with sync_playwright() as pw:
                 page.screenshot(path=str(shots/f"shelf-size-{width}-{label}.png"),animations="disabled")
             result[label]=page.locator(".shelf-grid").evaluate(measure)
             if label=="after":
+                assert result[label]["titleHidden"],result
                 expect(page.get_by_role("group",name="Loại sản phẩm")).to_have_attribute("data-orientation","horizontal")
                 if width==390:
                     filters=page.locator(".shop-filters")
