@@ -56,14 +56,17 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
 <style scoped>
 .stock-cloud.stock-cloud{
  position:absolute;z-index:2;left:var(--cloud-x,50%);bottom:calc(100% - var(--cloud-y,16%) + 4px);
- translate:-50% 0;width:min(var(--cloud-max,216px),var(--cloud-width,151%),calc(100cqi - 10px));aspect-ratio:244/101;
+ /* Grow continuously with the viewport, but never outrun the tile. */
+ --cloud-ideal:clamp(7.75rem,calc(6.75rem + 7.5vw),13.5rem);
+ translate:-50% 0;width:min(var(--cloud-ideal),173%,calc(100cqi - 24px));
+ aspect-ratio:244/101;
  height:auto;display:grid;place-items:center;pointer-events:none;isolation:isolate;container-type:inline-size;
  color:white;filter:drop-shadow(0 3px 3px color-mix(in srgb,black 23%,transparent));
 }
 .stock-cloud svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .stock-cloud .status-copy{
  position:relative;height:auto;display:grid;justify-items:center;margin-top:-2.8%;
- font-size:clamp(.69rem,8.5cqi,1.125rem);font-weight:400;line-height:1.14;
+ font-size:clamp(.75rem,8.55cqi,1.125rem);font-weight:400;line-height:1.14;
  letter-spacing:-.009em;white-space:nowrap;color:white;
  /* Tight edge contrast; keep the surrounding glass clear and the font regular. */
  -webkit-text-stroke:.16px currentColor;
