@@ -1,0 +1,64 @@
+<script setup lang="ts">
+import { useId } from 'vue'
+
+defineProps<{ held: boolean; productName: string }>()
+const id = useId()
+const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136 25C153 16 178 24 181 39C195 42 198 53 196 63C194 76 177 87 160 79C149 86 138 86 126 81C119 86 110 85 107 83C105 91 100 96 97 98C97 89 93 84 85 80C75 86 64 86 53 81C40 85 30 83 22 78C9 78 2 68 3 57C4 48 9 41 16 38Z'
+</script>
+
+<template>
+  <span class="stock-cloud" role="status">
+    <svg viewBox="0 0 200 101" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient :id="id + '-glass'" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop offset="0" stop-color="white" stop-opacity=".42"/>
+          <stop offset=".26" stop-color="white" stop-opacity=".14"/>
+          <stop offset=".49" stop-color="black" stop-opacity=".45"/>
+          <stop offset=".73" stop-color="black" stop-opacity=".28"/>
+          <stop offset=".91" stop-color="white" stop-opacity=".14"/>
+          <stop offset="1" stop-color="white" stop-opacity=".28"/>
+        </linearGradient>
+        <linearGradient :id="id + '-rim'" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop offset="0" stop-color="white"/>
+          <stop offset=".45" stop-color="lightgray"/>
+          <stop offset=".82" stop-color="whitesmoke"/>
+          <stop offset="1" stop-color="lightgray"/>
+        </linearGradient>
+        <radialGradient :id="id + '-sheen'">
+          <stop offset="0" stop-color="white" stop-opacity=".98"/>
+          <stop offset=".48" stop-color="white" stop-opacity=".75"/>
+          <stop offset="1" stop-color="white" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <path :d="silhouette" fill="none" stroke="black" stroke-opacity=".27" stroke-width="3" transform="translate(0 1.3)"/>
+      <path :d="silhouette" :fill="'url(#' + id + '-glass)'" :stroke="'url(#' + id + '-rim)'" stroke-width="1.9" stroke-linejoin="round"/>
+      <g :fill="'url(#' + id + '-sheen)'">
+        <ellipse cx="45" cy="30" rx="17" ry="5.7" transform="rotate(-29 45 30)"/>
+        <ellipse cx="93" cy="18" rx="26" ry="7.3" transform="rotate(-22 93 18)"/>
+        <ellipse cx="155" cy="29" rx="14" ry="4.8" transform="rotate(14 155 29)"/>
+      </g>
+    </svg>
+    <span class="status-copy"><span class="sr-only">{{ productName }}: </span><span aria-hidden="true">Sản phẩm</span><span>{{ held ? 'đang bị giữ chỗ' : 'tạm hết hàng' }}</span></span>
+  </span>
+</template>
+
+<style scoped>
+.stock-cloud.stock-cloud{
+ position:absolute;z-index:2;left:var(--cloud-x,50%);bottom:calc(100% - var(--cloud-y,16%) + 4px);
+ translate:-50% 0;width:min(var(--cloud-max,178px),var(--cloud-width,125%));aspect-ratio:200/101;
+ height:auto;display:grid;place-items:center;pointer-events:none;isolation:isolate;container-type:inline-size;
+ color:white;filter:drop-shadow(0 3px 3px color-mix(in srgb,black 34%,transparent));
+}
+.stock-cloud svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.stock-cloud .status-copy{
+ position:relative;height:auto;display:grid;justify-items:center;margin-top:-5%;font-size:clamp(.67rem,9.8cqi,1.05rem);
+ font-weight:400;line-height:1.035;letter-spacing:-.025em;white-space:nowrap;
+ text-shadow:0 1px 2px #14223b,0 0 4px #14223b;
+}
+.status-copy > span:not(.sr-only){position:static;height:auto;display:block}
+.status-copy .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+ .status-copy{animation:cloud-copy-breathe .85s ease-in-out 2}
+ @keyframes cloud-copy-breathe{0%,100%{text-shadow:0 1px 2px #14223b,0 0 4px #14223b}50%{text-shadow:0 1px 2px #14223b,0 0 4px #14223b,0 0 8px #dbe7ff}}
+}
+</style>

@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue'
 import type { LiveCatalog, LiveCatalogState } from '../services/liveCatalog.ts'
 import { rankProducts } from './catalogSearch.ts'
 import { unitArtwork } from './catalogArtwork.ts'
@@ -25,6 +26,7 @@ export interface Product extends ProductSeed {
  basePrice?: number
  baseUnit?: string
  onHand?: number
+ physicalStock?: number
  multiplier?: number
  available?: number
  baseId?:number
@@ -187,7 +189,38 @@ function stableKey(value:string):number {
  for(const byte of new TextEncoder().encode(value))h=Math.imul(h^byte,16777619)
  return 1000+(h>>>0)
 }
+// Refresh in place so a visible product does not change slots when its last
+// unit is reserved or released. Physical stock is not a sellable quantity.
+const liveStockRevision=shallowRef(0)
+const retainedCatalogStock=new Set<number>()
+export function cardStockState(id:ItemId):'held'|'sold-out'|null{
+ void liveStockRevision.value
+ if(typeof id!=='number')return null
+ const p=catalog[id]
+ if(!p?.sourceId || (p.available??0)>0)return null
+ return (p.physicalStock??0)>=(p.multiplier??1)?'held':'sold-out'
+}
+export const showCatalogProduct=(id:number)=>(catalog[id].available??0)>0||retainedCatalogStock.has(id)
+export function refreshCatalogStock(data:LiveCatalog){
+ const rows=new Map(data.products.map(row=>[row.id,row]))
+ for(const [sourceId,id] of liveItemKeys){
+  const row=rows.get(sourceId)
+  if(typeof id==='string'){
+   comboByKey[id].available=row?.available??0
+   continue
+  }
+  for(const key of [id,...liveUnitOptions(id).slice(1)]){
+   const p=catalog[key]
+   p.onHand=row?.onHand??0
+   p.physicalStock=row?.physicalStock
+   p.available=Math.floor(p.onHand/(p.multiplier??1))
+  }
+  if((catalog[id].available??0)>0||cardStockState(id)==='held')retainedCatalogStock.add(id)
+ }
+ liveStockRevision.value++
+}
 export function activateLiveCatalog(data:LiveCatalog|null){
+ retainedCatalogStock.clear()
  for(const id of liveIds)delete catalog[id]
  for(const variants of variationIds.values())for(const id of variants.slice(1))delete catalog[id]
  variationIds.clear()
@@ -200,7 +233,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
  if(!data)return
  const types=new Map<string,number>()
  const names=new Map(data.categories.map(c=>[c.id,c.name]))
- const usedCategories=new Set(data.products.filter(p=>!p.components&&p.available>0).map(p=>p.category))
+ const usedCategories=new Set(data.products.filter(p=>!p.components&&(p.available>0||(p.physicalStock??0)>=p.multiplier)).map(p=>p.category))
  for(const id of [...new Set([...names.keys(),...usedCategories])]){
   if(!usedCategories.has(id))continue
   const key=stableKey(id)
@@ -219,7 +252,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   liveItemKeys.set(row.id,id)
   catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:row.desc,cat:types.get(row.category)??0,
    shop:-1,theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
-   sourceId:row.id,brand:row.brand,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,multiplier:row.multiplier,image:row.image,available:row.available,
+   sourceId:row.id,brand:row.brand,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,physicalStock:row.physicalStock,multiplier:row.multiplier,image:row.image,available:row.available,
    unitKey:row.saleUnits[0]?.id,defaultSale:row.saleUnits.find(u=>u.isDefault)??row.saleUnits.find(u=>u.multiplier===1)}
   if(row.saleUnits.length>1){
    const keys=[id]
@@ -238,6 +271,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
    variationIds.set(id,keys)
   }
   liveIds.push(id)
+  if(row.available>0||cardStockState(id)==='held')retainedCatalogStock.add(id)
   if(row.available>0){
    if(row.homeShelf==='sale'||(row.homeShelf===undefined&&row.oldPrice))livePromo.push(id)
    else if(row.homeShelf==='new'||(row.homeShelf===undefined&&row.isNew))liveNew.push(id)

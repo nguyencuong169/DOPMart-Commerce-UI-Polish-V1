@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { ItemId } from '../domain/catalog'
-import { itemFor, newProducts, liveNew, itemCount, comboDisplayParts } from '../domain/catalog'
+import { itemFor, newProducts, liveNew, itemCount, comboDisplayParts, cardStockState } from '../domain/catalog'
 import { money, reduction, unitCaption } from '../domain/format'
 import AppIcon from './AppIcon.vue'
 import QuantityControl from './common/QuantityControl.vue'
 import PriceDisplay from './common/PriceDisplay.vue'
 import ProductPack from './ProductPack.vue'
+import StockCloud from './StockCloud.vue'
 import { showroomName, showroomSize } from '../domain/showroomName'
-import { fallbackGround, groundVars, type ProductGround } from '../domain/productGround'
+import { fallbackGround, groundVars, type ProductGround, type ArtworkBox } from '../domain/productGround'
 
 const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (id: ItemId, count: number) => void }>()
 const product = computed(() => itemFor(props.item))
+const stockState = computed(() => cardStockState(props.item))
+const unavailable = computed(() => stockState.value !== null)
+const artwork=ref<ArtworkBox>({left:0,top:.17,width:1,height:.83})
+const cloudAnchor=computed(()=>({
+ '--cloud-x':(artwork.value.left+artwork.value.width/2)*100+'%',
+ '--cloud-y':artwork.value.top*100+'%',
+}))
 const quantity = ref(1)
 const ground=ref<ProductGround>(fallbackGround)
 const parts = computed(() => product.value.parts ? comboDisplayParts(product.value) : undefined)
@@ -28,14 +36,15 @@ const description = computed(() => product.value.name + (product.value.parts ? '
   + (isNew.value ? ', mới' : '') + ', ' + money(product.value.price) + (percent.value ? ', giảm ' + percent.value + '%' : ''))
 
 function addSelection() {
+ if(unavailable.value)return
  props.add(props.item, quantity.value)
  quantity.value = 1
 }
 </script>
 
 <template>
-  <article class="shop-card" :class="{ item: shelf, 'single-artwork': singleArtwork, 'wide-pack': typeof item === 'number' && (item < 8 || product.parts === undefined && 'cat' in product && product.sourceId && product.theme === 5) }">
-    <button class="shop-card-link" :data-act="product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="description">
+  <article class="shop-card" :class="{ item: shelf, 'single-artwork': singleArtwork, 'stock-unavailable': unavailable, 'wide-pack': typeof item === 'number' && (item < 8 || product.parts === undefined && 'cat' in product && product.sourceId && product.theme === 5) }">
+    <component :is="unavailable ? 'div' : 'button'" class="shop-card-link" :type="unavailable ? undefined : 'button'" :data-act="unavailable ? undefined : product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="unavailable ? undefined : description">
       <span class="shop-art">
         <span v-if="parts" class="ensemble" :class="'parts-' + parts.length" aria-hidden="true">
           <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" studio ground ensemble :reflect="i % 2 === 0" />
@@ -43,15 +52,19 @@ function addSelection() {
         <span v-else class="pair" :style="singleArtwork ? groundVars(ground) : undefined">
           <i class="shade"></i>
           <span v-if="!singleArtwork" class="miniature"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
-          <span v-else-if="'image' in product && product.image" class="pack-back" aria-hidden="true">
+          <span v-else-if="!unavailable && 'image' in product && product.image" class="pack-back" aria-hidden="true">
             <ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" />
           </span>
-          <span class="main-pack"><ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" ground reflect @floor="ground=$event" /></span>
+          <span class="main-pack">
+            <ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" ground reflect @floor="ground=$event" @artwork="artwork=$event" />
+            <StockCloud v-if="unavailable" :held="stockState === 'held'" :product-name="product.name" :style="cloudAnchor" />
+          </span>
         </span>
       </span>
       <strong>{{ displayName }}</strong>
-    </button>
-    <div class="price-line">
+    </component>
+    <div v-if="unavailable" class="price-line stock-spacer" aria-hidden="true"></div>
+    <div v-else class="price-line">
       <span v-if="product.parts" class="pack-count">{{ itemCount(product) }} món</span>
       <PriceDisplay :amount="product.price" :compact="!singleArtwork" />
       <small v-if="size" class="card-size">· {{ size }}</small>
@@ -62,7 +75,7 @@ function addSelection() {
         <AppIcon name="add-cart" />
       </button>
     </div>
-    <div class="card-controls" role="group" :aria-label="'Chọn số lượng ' + product.name">
+    <div v-if="!unavailable" class="card-controls" role="group" :aria-label="'Chọn số lượng ' + product.name">
       <QuantityControl :name="product.name" :quantity="quantity" @step="quantity += $event" />
       <button type="button" class="icon-btn cart-add" :title="addLabel" :aria-label="addLabel" data-act="card-add" :data-id="item" @click.stop="addSelection">
         <AppIcon name="add-cart" />
@@ -104,10 +117,10 @@ function addSelection() {
  #viewport .shop-card.single-artwork .pair > .pack-back{
   display:flex;visibility:visible;scale:.72;filter:brightness(.93) blur(.35px)
  }
- #viewport :is(.shop-grid,.shelf-grid,.tour-window:not(.is-moving)) .shop-card.single-artwork:is(:hover,:has(:focus-visible)) .main-pack{
+ #viewport :is(.shop-grid,.shelf-grid,.tour-window:not(.is-moving)) .shop-card.single-artwork:not(.stock-unavailable):is(:hover,:has(:focus-visible)) .main-pack{
   scale:var(--front-size);translate:calc(-1 * var(--front-shift)) -2%
  }
- #viewport :is(.shop-grid,.shelf-grid,.tour-window:not(.is-moving)) .shop-card.single-artwork:is(:hover,:has(:focus-visible)) .pack-back{
+ #viewport :is(.shop-grid,.shelf-grid,.tour-window:not(.is-moving)) .shop-card.single-artwork:not(.stock-unavailable):is(:hover,:has(:focus-visible)) .pack-back{
   opacity:1;scale:var(--rear-size);translate:var(--rear-shift) 0
  }
 }
@@ -123,9 +136,17 @@ function addSelection() {
  @keyframes showroom-floor{0%,100%{opacity:.84}48%{opacity:.62}}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- #viewport .shop-card.single-artwork:not(:where(.item,.tour-stage *)):is(:hover,:has(:focus-visible)) .shade{
+ #viewport .shop-card.single-artwork:not(.stock-unavailable):not(:where(.item,.tour-stage *)):is(:hover,:has(:focus-visible)) .shade{
   translate:0 9%;scale:1.13 1.05
  }
+}
+#viewport .shop-card.stock-unavailable .shop-card-link{cursor:default;opacity:1}
+#viewport .shop-card.stock-unavailable .shop-art{overflow:visible;scale:none;opacity:1}
+#viewport .shop-card.stock-unavailable .main-pack{scale:1;translate:none;transform:none}
+#viewport .shop-card.stock-unavailable .price-line.stock-spacer{min-height:1.32em}
+.stock-unavailable{--cloud-width:125%}
+@media(max-width:800px),(max-aspect-ratio:11/10){
+ .stock-unavailable{--cloud-max:113px;--cloud-width:145%}
 }
 .card-size{font-size:.72em;white-space:nowrap;color:var(--secondary)}
 .price-unit{font-size:.75em;opacity:.84;white-space:nowrap}
