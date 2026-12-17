@@ -11,12 +11,12 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
     <svg viewBox="0 0 200 101" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient :id="id + '-glass'" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
-          <stop offset="0" stop-color="white" stop-opacity=".42"/>
-          <stop offset=".26" stop-color="white" stop-opacity=".14"/>
-          <stop offset=".49" stop-color="black" stop-opacity=".45"/>
-          <stop offset=".73" stop-color="black" stop-opacity=".28"/>
-          <stop offset=".91" stop-color="white" stop-opacity=".14"/>
-          <stop offset="1" stop-color="white" stop-opacity=".28"/>
+          <stop offset="0" stop-color="white" stop-opacity=".29"/>
+          <stop offset=".29" stop-color="white" stop-opacity=".08"/>
+          <stop offset=".51" stop-color="midnightblue" stop-opacity=".12"/>
+          <stop offset=".73" stop-color="midnightblue" stop-opacity=".10"/>
+          <stop offset=".94" stop-color="white" stop-opacity=".11"/>
+          <stop offset="1" stop-color="white" stop-opacity=".18"/>
         </linearGradient>
         <linearGradient :id="id + '-rim'" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
           <stop offset="0" stop-color="white"/>
@@ -25,8 +25,8 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
           <stop offset="1" stop-color="lightgray"/>
         </linearGradient>
         <radialGradient :id="id + '-sheen'">
-          <stop offset="0" stop-color="white" stop-opacity=".98"/>
-          <stop offset=".48" stop-color="white" stop-opacity=".75"/>
+          <stop offset="0" stop-color="white" stop-opacity=".88"/>
+          <stop offset=".48" stop-color="white" stop-opacity=".61"/>
           <stop offset="1" stop-color="white" stop-opacity="0"/>
         </radialGradient>
       </defs>
@@ -47,18 +47,22 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
  position:absolute;z-index:2;left:var(--cloud-x,50%);bottom:calc(100% - var(--cloud-y,16%) + 4px);
  translate:-50% 0;width:min(var(--cloud-max,178px),var(--cloud-width,125%));aspect-ratio:200/101;
  height:auto;display:grid;place-items:center;pointer-events:none;isolation:isolate;container-type:inline-size;
- color:white;filter:drop-shadow(0 3px 3px color-mix(in srgb,black 34%,transparent));
+ color:white;filter:drop-shadow(0 3px 3px color-mix(in srgb,black 23%,transparent));
 }
 .stock-cloud svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .stock-cloud .status-copy{
- position:relative;height:auto;display:grid;justify-items:center;margin-top:-5%;font-size:clamp(.67rem,9.8cqi,1.05rem);
- font-weight:400;line-height:1.035;letter-spacing:-.025em;white-space:nowrap;
- text-shadow:0 1px 2px #14223b,0 0 4px #14223b;
+ position:relative;height:auto;display:grid;justify-items:center;margin-top:-2.8%;
+ font-size:clamp(.69rem,10.2cqi,1.125rem);font-weight:400;line-height:1.14;
+ letter-spacing:-.009em;white-space:nowrap;color:white;
+ /* Tight edge contrast; keep the surrounding glass clear and the font regular. */
+ -webkit-text-stroke:.16px currentColor;
+ --copy-edge:0 -1px 1px #14223b,-1px 0 1px #14223b,1px 0 1px #14223b,0 1px 1px #14223b;
+ text-shadow:var(--copy-edge),0 1px 2px #14223b;
 }
 .status-copy > span:not(.sr-only){position:static;height:auto;display:block}
 .status-copy .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){
  .status-copy{animation:cloud-copy-breathe .85s ease-in-out 2}
- @keyframes cloud-copy-breathe{0%,100%{text-shadow:0 1px 2px #14223b,0 0 4px #14223b}50%{text-shadow:0 1px 2px #14223b,0 0 4px #14223b,0 0 8px #dbe7ff}}
+ @keyframes cloud-copy-breathe{0%,100%{text-shadow:var(--copy-edge),0 1px 2px #14223b}50%{text-shadow:var(--copy-edge),0 1px 2px #14223b,0 0 5px #dbe7ff}}
 }
 </style>
