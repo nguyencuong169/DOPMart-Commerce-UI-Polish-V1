@@ -175,6 +175,7 @@
 :is(#drawer,#v43-group-checkout-page) .group-review[open] summary::after { content:"−"; }
 @media (min-width:901px) {
  #drawer[open]:has(.native-group-flow) { width:min(100vw,1120px); }
+ #drawer[open]:has(#live-group-create) { width:min(100%,540px); }
  :is(#drawer,#v43-group-checkout-page) .native-group-grid:is(.has-roster,:has(.group-review)) {
   grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
  }
@@ -193,6 +194,8 @@
 
 /* Native V43 group forms: one scroller between the fixed header and actions. */
 #drawer[open]:has(.native-group-flow) { height:100dvh; max-height:100dvh; }
+/* Both entry actions follow their field width; do not change room or checkout actions. */
+#drawer:has(#live-group-create) :is(#live-group-create,#v43-group-invite-form) > .btn { width:100%; }
 #drawer:has(.native-group-flow) .dialog-head { align-items:start; gap:var(--space-2); }
 #drawer:has(.native-group-flow) .dialog-head h2 {
  min-width:0; min-height:44px; align-content:center;
