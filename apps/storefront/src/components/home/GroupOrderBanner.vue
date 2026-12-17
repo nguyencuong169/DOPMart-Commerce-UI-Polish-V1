@@ -10,9 +10,11 @@ import { stockLimit } from '../../utils/guestCart';
 import { resolveCardPriceUnit } from '../../utils/productCardDisplay';
 import { parseGroupInvite } from '../../utils/groupLifecycle';
 import { formatMoney } from '../../utils/formatMoney';
-import type { Product } from '../../types';
+import { pickGroupProducts } from '../../utils/groupPicks';
 import DopSelect from '../common/DopSelect.vue';
 
+// Ids of the products already on the page's shelves, so the suggestions here are new to the shopper.
+const props = defineProps<{ excludeIds?: readonly string[] }>();
 const router = useRouter();
 const duration = ref(30);
 const durationOptions = [
@@ -75,13 +77,7 @@ const groupPicks = computed(() => {
     product.category !== 'combo' && stockLimit(product) > 0 &&
     getProductArtwork(product) && !failedImages.value.has(getProductArtwork(product)),
   );
-  const picks: Product[] = [];
-  for (const category of ['snacks', 'drinks', 'dry']) {
-    const options = available.filter(product => product.category === category);
-    const pick = options.find(product => product.isFeatured) ?? options[0];
-    if (pick) picks.push(pick);
-  }
-  return [...picks, ...available.filter(product => !picks.includes(product))].slice(0, 3);
+  return pickGroupProducts(available, new Set(props.excludeIds ?? []));
 });
 </script>
 

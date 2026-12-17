@@ -146,3 +146,52 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   expect(sizes.bottom, 'copyright line').toBeGreaterThanOrEqual(12);
   expect(sizes.height, 'footer stays compact').toBeLessThan(330);
 });
+
+test('group banner suggests products the shelves are not already showing', async ({ page }) => {
+  const art = { imagePath: 'uploads/products/demo.webp' };
+  const catalog = [
+    // DOP New shows the first six new products. Snack 6, Nước 2 and Hạt 1 are the ones left off every shelf.
+    ...[1, 2, 3, 4, 5, 6].map(n => product(`n${n}`, `Snack ${n}`, art)),
+    product('d1', 'Nước 1', { ...art, category: 'drinks' }), product('d2', 'Nước 2', { ...art, category: 'drinks' }),
+    product('k1', 'Hạt 1', { ...art, category: 'dry', isNew: false }),
+  ];
+  // Catalog order: Snack 1-5, Nước 1, then Snack 6 and Nước 2, so the shelf ends after Nước 1.
+  const ordered = [...catalog.slice(0, 5), catalog[6], catalog[5], catalog[7], catalog[8]];
+  await page.route('**/api/products', route => route.fulfill({ json: ordered }));
+  await page.route('**/uploads/**', route => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'),
+  }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+
+  const picks = page.locator('#group-order-banner .group-pick span');
+  await expect(picks).toHaveCount(3);
+  const names = await picks.allTextContents();
+  const onShelves = await page.locator('.commerce-shelf .product-title').allTextContents();
+  expect(onShelves.length).toBeGreaterThan(0);
+  for (const name of names) expect(onShelves, `"${name}" is already on a shelf`).not.toContain(name);
+  expect(names).toEqual(['Snack 6', 'Nước 2', 'Hạt 1']);
+});
+
+test('footer top uses the same dome as the hero edge, at every width', async ({ page }) => {
+  for (const width of [390, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await expect(page.locator('#categories-bar .cat-card')).toHaveCount(7);
+    const edge = await page.evaluate(() => {
+      const footer = getComputedStyle(document.querySelector('footer#about-dop')!);
+      const hero = getComputedStyle(document.querySelector('#categories-bar')!, '::before');
+      // "50% 17.28px": a half-width horizontal radius and the dome height.
+      const [horizontal, vertical] = footer.borderTopLeftRadius.split(' ');
+      return {
+        horizontal, vertical: parseFloat(vertical), rightVertical: parseFloat(footer.borderTopRightRadius.split(' ')[1]),
+        bottom: footer.borderBottomLeftRadius, hero: parseFloat(hero.height),
+      };
+    });
+    expect(edge.horizontal).toBe('50%');
+    expect(edge.vertical, `dome height at ${width}px`).toBeCloseTo(edge.hero, 1);
+    expect(edge.rightVertical).toBeCloseTo(edge.hero, 1);
+    expect(edge.bottom).toBe('0px');
+  }
+});

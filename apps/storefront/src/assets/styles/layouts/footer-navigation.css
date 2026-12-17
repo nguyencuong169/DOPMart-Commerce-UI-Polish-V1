@@ -338,6 +338,8 @@
 .site-footer.commerce-footer {
   padding: 28px 0 14px;
   font-size: 13px;
+  /* The dome the hero leaves above the category row (same height token formula), so the page closes the way it opens. */
+  border-radius: 50% 50% 0 0 / clamp(6px, 1.2vw, 22px) clamp(6px, 1.2vw, 22px) 0 0;
 }
 
 .commerce-footer .footer-inner {
