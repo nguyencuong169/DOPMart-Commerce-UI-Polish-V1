@@ -18,6 +18,7 @@ import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import { matchesAdminSearch } from "../utils/adminSearch";
+import { orderChannel, orderTime, receiptUnit } from "../utils/orderDisplay";
 
 type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string|null;createdAt:string};
 type Order = {
@@ -34,14 +35,16 @@ type Order = {
   recipient: string;
   address: string;
   phone: string;
-  channel: string;
-  time: string;
+  channel?: string | null;
   createdAt: string;
   combos?: {comboId:string;name:string;quantity:number;unitPrice:number}[];
   items: {
     id: string;
     productId: string;
     productNameAtSale?: string | null;
+    unitName?: string | null;
+    unitMultiplier?: number;
+    sourceComboId?: string | null;
     quantity: number;
     unitPrice: number;
   }[];
@@ -105,7 +108,7 @@ const statusLabels: Record<string, { label: string; variant: string }> = {
 
 function actorName(event?:StatusEvent){return event?.staffName || (event?.staffId ? 'Nhân viên ('+event.staffId+')' : 'Chưa ghi nhận người xử lý');}
 function latestActor(order:Order){const events=order.statusHistory?.filter(e=>e.status===order.status)??[];return actorName(events[events.length-1]);}
-function receiptFootStatusText(status:string){if(status==='completed')return 'Đã thanh toán & hoàn tất hóa đơn';if(status==='cancelled')return 'Đơn hàng đã hủy';return 'Chờ xác nhận / thanh toán COD khi nhận hàng';}
+function receiptFootStatusText(status:string){if(status==='completed')return 'Đã thanh toán & hoàn tất hóa đơn';if(status==='cancelled')return 'Đã hủy. Không cần thanh toán.';return 'Chờ xác nhận / thanh toán COD khi nhận hàng';}
 function historyTime(value:string){return new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});}
 let orderLoadInFlight: Promise<void> | null = null;
 async function load(silent = false) {
@@ -170,14 +173,14 @@ function filteredOrders() {
   return rows.value.filter((o) => {
     if(!inPeriod(o.createdAt,activePeriod.value))return false;
     const mSt = activeStatus.value === "all" || o.status === activeStatus.value;
-    const mCh = ch === "all" || o.channel === ch;
+    const mCh = ch === "all" || orderChannel(o.channel) === ch;
     const mQ = matchesAdminSearch(
       searchQuery.value,
       o.id,
       o.recipient,
       o.phone,
       o.address,
-      o.channel,
+      orderChannel(o.channel),
       o.promotionCode,
       statusLabels[o.status]?.label,
       o.items.map((item) => `${item.productId} ${item.productNameAtSale ?? ''}`),
@@ -277,7 +280,7 @@ onUnmounted(() => {
 
       <div class="receipt-ticket">
         <div class="kpi-code">
-          <span>ORD_03 // SETTLED</span>
+          <span>ORD_03 // ORDER VALUE</span>
           <span>80MM</span>
         </div>
         <div class="kpi-title">Giá trị đơn chưa hủy</div>
@@ -375,6 +378,7 @@ onUnmounted(() => {
           <option value="POS Quầy">POS Quầy</option>
           <option value="DOP App">DOP App</option>
           <option value="GrabFood">GrabFood</option>
+          <option value="Chưa xác định">Chưa xác định</option>
         </select>
         
       </div>
@@ -404,13 +408,13 @@ onUnmounted(() => {
                 {{ o.id }}
               </td>
               <td class="mono" style="font-size: var(--fs-xs); color: var(--text-dim)">
-                {{ o.time || "08:54" }}
+                <time :datetime="o.createdAt">{{ orderTime(o.createdAt) }}</time>
               </td>
               <td style="font-weight: 700; color: var(--text-ink)">
                 {{ o.recipient }}
               </td>
               <td>{{ o.items.map((i) => i.productId).join(", ") }}</td>
-              <td>{{ o.channel || "POS Quầy" }}</td>
+              <td>{{ orderChannel(o.channel) }}</td>
               <td class="mono" style="font-weight: 800; color: var(--text-ink)">
                 {{ o.total.toLocaleString("vi-VN") }}₫
               </td>
@@ -473,6 +477,7 @@ onUnmounted(() => {
             />
           </div>
           <small v-if="o.status!=='pending'" class="order-actor">{{ latestActor(o) }}</small>
+          <small class="order-actor">{{ orderChannel(o.channel) }} · <time :datetime="o.createdAt">{{ orderTime(o.createdAt) }}</time></small>
           <div style="font-size: var(--fs-xs); color: var(--text-sub)">
             {{ o.items.map((i) => i.productId).join(", ") }}
           </div>
@@ -499,7 +504,7 @@ onUnmounted(() => {
       </div>
 
       <div class="table-foot-summary">
-        <span>Ca trực POS_01 • Admin: Cường</span>
+        <span>{{ visibleCount() }} đơn theo bộ lọc</span>
         <span style="color: var(--neon)">
           TỔNG GIÁ TRỊ ĐƠN CHƯA HỦY:
           <b>{{ filteredTotal().toLocaleString("vi-VN") }}đ</b>
@@ -546,7 +551,7 @@ onUnmounted(() => {
             <div
               style="font-size: 10px; color: #334155; font-weight: 700"
             >
-              QUẦY POS_01 • 128 NGUYỄN TRÃI
+              {{ orderChannel(selectedOrder.channel) }}
             </div>
           </div>
           <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
@@ -575,8 +580,11 @@ onUnmounted(() => {
               ><b>{{ selectedOrder.recipient }}</b>
             </div>
             <div class="r80-meta-row">
-              <span>Tổng tiền:</span
-              ><b>{{ selectedOrder.total.toLocaleString("vi-VN") }}đ</b>
+              <span>Giờ đặt (VN):</span><time :datetime="selectedOrder.createdAt">{{ orderTime(selectedOrder.createdAt) }}</time>
+            </div>
+            <div class="r80-meta-row">
+              <span>{{ selectedOrder.status === "cancelled" ? "Giá trị trước khi hủy:" : "Tổng tiền:" }}</span>
+              <b>{{ selectedOrder.total.toLocaleString("vi-VN") }}đ</b>
             </div>
           </div>
           <div class="r80-meta-grid r80-delivery-info">
@@ -604,8 +612,9 @@ onUnmounted(() => {
             class="r80-item"
             :key="i.id"
           >
-            <span>{{ i.productNameAtSale || i.productId }} (×{{ i.quantity }})</span>
-            <b>{{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ</b>
+            <span>{{ i.productNameAtSale || i.productId }}<br /><small>{{ receiptUnit(i) }}</small></span>
+            <small v-if="selectedOrder.combos?.some(c => c.comboId === i.sourceComboId)">Trong combo</small>
+            <b v-else>{{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ</b>
           </div>
           <div v-if="selectedOrder.subtotal !== undefined" class="r80-item" style="border-bottom: none; padding-bottom: 2px">
             <span>Tạm tính:</span>
@@ -624,7 +633,7 @@ onUnmounted(() => {
             <b>-{{ (selectedOrder.shippingDiscount ?? 0).toLocaleString("vi-VN") }}đ</b>
           </div>
           <div class="r80-grand-total">
-            <span>TỔNG CỘNG</span>
+            <span>{{ selectedOrder.status === "cancelled" ? "GIÁ TRỊ TRƯỚC KHI HỦY" : "TỔNG CỘNG" }}</span>
             <span>{{ selectedOrder.total.toLocaleString("vi-VN") }}đ</span>
           </div>
           <div class="r80-foot-note">

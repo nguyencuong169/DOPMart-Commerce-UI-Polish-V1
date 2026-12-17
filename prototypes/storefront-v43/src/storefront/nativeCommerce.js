@@ -127,10 +127,10 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  }
  function saveShopping(next){shopping=next;writeGroupShopping(localStorage,next);syncShoppingWatch()}
  const groupSteps=step=>h('ol',{class:'purchase-steps group-steps','aria-label':'Các bước đặt nhóm'},['Giỏ nhóm','Nhận hàng','Thanh toán'].map((text,i)=>h('li',{'aria-current':step===i+1?'step':undefined,class:{'step-done':step>i+1}},[h('span',{class:'step-number','aria-hidden':'true'},i+1),h('span',text)])))
- const totals=q=>q?[
+ const totals=(q,promoCode=q?.promotionCode)=>q?[
   pair('Tạm tính',money(q.subtotal)),
   pair('Phí giao hàng',q.shippingFee?money(q.shippingFee):'Miễn phí'),
-  q.merchandiseDiscount?pair(code?'Ưu đãi sản phẩm · '+code:'Ưu đãi sản phẩm','−'+money(q.merchandiseDiscount)):null,
+  q.merchandiseDiscount?pair(promoCode?'Ưu đãi sản phẩm · '+promoCode:'Ưu đãi sản phẩm','−'+money(q.merchandiseDiscount)):null,
   q.shippingDiscount?pair('Ưu đãi vận chuyển','−'+money(q.shippingDiscount)):null,
  ]:[]
  const subtotalRow=()=>pair('Tổng cộng',money(quote?.total??sum(rows)),'price-row grand')
@@ -181,7 +181,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  const purchaseRows=groupId=>groupId?group?.items??[]:rows
  const summary=groupId=>h(PurchaseSummary,{count:purchaseRows(groupId).reduce((n,r)=>n+r.quantity,0)},{default:()=>h('div',{class:'summary'},[
   h('h3','Món đã chọn'),...purchaseRows(groupId).map(r=>pair(r.quantity+' × '+label(r)+(groupId?' · '+(r.unitName??r.product?.unit??''):'') ,money(r.quantity*price(r)))),
-  ...(!groupId&&quote?totals(quote):[]),
+  ...(!groupId&&quote?totals(quote,code):[]),
  ])})
  const groupFlow=children=>h('div',{class:'stack native-group-flow'},children)
  function groupReview(){
@@ -282,7 +282,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
      !pending?button('Sửa thông tin nhận hàng',groupId?editGroup:checkout):null]),
     groupId&&quote?h('div',{class:'summary'},[
      previousTotal!=null?message(previousTotal===quote.total?'Đã kiểm tra lại giá và ưu đãi. Hãy xác nhận tổng tiền bên dưới.':'Tổng COD đã đổi: '+money(previousTotal)+' → '+money(quote.total)+'.','attention'):null,
-     ...totals(quote),
+     ...totals(quote,code),
     ]):null,
     !groupId&&personalReviewNotice?message(personalReviewNotice,'attention'):null,
     !pending?(groupId?null:voucherUI(true)):message('Chưa xác nhận được kết quả lần gửi trước. Kiểm tra đơn hoặc gửi lại đúng thông tin.','attention'),
@@ -369,14 +369,14 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   return stage<0?null:h('ol',{class:'progress','aria-label':'Tiến độ đơn','aria-live':live?'polite':undefined},steps.map((step,i)=>h('li',{class:i<=stage?'done':undefined,'aria-current':i===stage?'step':undefined},stateLabel(step))))
  }
  function orderBody(o){
-  const itemNames=(o.items??[]).filter(i=>!i.sourceComboId).map(i=>pair(i.quantity+' × '+(i.productNameAtSale||findItem(i.productId)?.name||i.productId),money((i.unitPrice??0)*i.quantity)))
+  const itemNames=(o.items??[]).filter(i=>!i.sourceComboId).map(i=>pair(i.quantity+' × '+(i.productNameAtSale||findItem(i.productId)?.name||i.productId)+(i.unitName?' · '+i.unitName:''),money((i.unitPrice??0)*i.quantity)))
   const comboNames=(o.combos??[]).map(i=>pair(i.quantity+' × '+i.name,money(i.unitPrice*i.quantity)))
   return stack([
    h('h3',{'aria-live':'polite'},stateLabel(o.status)),h('p',o.groupOrder?.name??'Cá nhân'),
    orderTracking(o.status),
-   h('div',{class:'summary'},[...comboNames,...itemNames,o.discount?pair('Ưu đãi','−'+money(o.discount)):null,pair('Tổng cộng',money(o.total),'price-row grand')]),
+   h('div',{class:'summary'},[...comboNames,...itemNames,...(o.subtotal==null?[]:totals(o)),o.discount&&!o.merchandiseDiscount&&!o.shippingDiscount?pair('Ưu đãi','−'+money(o.discount)):null,pair(o.status==='cancelled'?'Giá trị đơn trước khi hủy':'Tổng cộng',money(o.total),'price-row grand')]),
    o.address?h('p',[o.recipient,o.address].filter(Boolean).join(' · ')):null,
-   h('p',{class:'help'},'Thanh toán khi nhận hàng'),
+   h('p',{class:'help'},o.status==='cancelled'?'Không cần thanh toán.':'Thanh toán khi nhận hàng'),
   ])
  }
  function showOrder(o,created=false){
@@ -424,7 +424,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     const Body=()=>items.value.length||shared.value?stack([
      shared.value?sharedGroupRow(shared.value):null,
      ...items.value.map(o=>h('button',{type:'button',class:'history-row',key:o.id,onClick:()=>showOrder(o)},[
-      h('span',[h('b',o.id),h('small',new Date(o.createdAt).toLocaleString('vi-VN')),h('small',o.groupOrder?.name??'Cá nhân')]),
+      h('span',[h('b',o.id),h('small',new Date(o.createdAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})),h('small',o.groupOrder?.name??'Cá nhân')]),
       h('span',[h('b',money(o.total)),h('small',{'aria-live':'polite'},stateLabel(o.status))]),
      ])),
     ]):emptyState('orders','Chưa có đơn nào','Đơn của bạn sẽ xuất hiện ở đây sau khi xác nhận.')
@@ -840,7 +840,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
      ]):null,
      g.status==='EXPIRED'?message('Nhóm đã hết giờ và chưa có đơn. Hãy nhờ trưởng nhóm tạo nhóm mới.'):null,
    g.order?.id?h('div',{class:'stack'},[h('h3',terminal?'Đơn nhóm đã kết thúc':'Đã đặt đơn nhóm'),h('p','Mã đơn: '+g.order.id)]):null,
-   g.order?h('div',{class:'summary'},[...totals(g.order),pair('Tổng thanh toán COD',money(g.order.total),'price-row grand')]):null,
+   g.order?h('div',{class:'summary'},[...totals(g.order),pair(orderStatus==='cancelled'?'Giá trị đơn trước khi hủy':'Tổng thanh toán COD',money(g.order.total),'price-row grand'),orderStatus==='cancelled'?h('p',{class:'help'},'Không cần thanh toán.'):null]):null,
    g.order&&(!g.isOwner||me?.items.length)?h('div',{class:'stack'},[h('h3','Phần của bạn'),me?.items.length?rowLines(me.items,null,true,'group-own-receipt',false):h('p','Bạn không chọn món trong đơn này.')]):null,
    g.order&&!g.isOwner?h('details',{class:'group-review group-tracking-link'},[h('summary','Lưu link theo dõi đơn nhóm'),h('div',{class:'stack'},[
     h('label',{for:'v43-invite-link'},'Link theo dõi đơn nhóm'),h('input',{id:'v43-invite-link',readOnly:true,value:roomLink(g),onFocus:e=>e.currentTarget.select()}),

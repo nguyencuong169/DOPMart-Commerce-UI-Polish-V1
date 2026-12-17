@@ -49,7 +49,7 @@ async function remoteMutation(id:string,qty:number,absolute=false,unitId=''){
     const p=product(id);
     const unit=p?.units?.find(u=>u.id===unitId);
     const mult=unit?.multiplier||1;
-    const stock=p?Math.floor(stockLimit(p)/mult):99;
+    const stock=p?stockLimit(p,mult):99;
     const desired=absolute?qty:old+qty;
     if(desired>stock&&desired>old){showToast('Đã đạt số lượng tồn kho','error');return false;}
     await customer.request('/commerce/cart/'+encodeURIComponent(id),'PUT',{quantity:Math.max(0,Math.min(99,desired)),unitId});
@@ -253,7 +253,7 @@ export async function claimGuestCart(reviewExistingCart=false){
     const lineKey = item.unitId ? `${prodId}:${item.unitId}` : prodId;
     const current=commerce.cart.find(x=>x.id===lineKey)?.qty??0;
     const mult = item.unitMultiplier || 1;
-    const unitStock = Math.floor(stockLimit(p)/mult);
+    const unitStock = stockLimit(p,mult);
     const quantity=Math.max(current,mergeQuantity(current,item.qty,unitStock));
     if(quantity-current<item.qty)adjusted=true;
     if(quantity>current)await customer.request('/commerce/cart/'+encodeURIComponent(prodId),'PUT',{quantity,unitId:item.unitId||''});

@@ -95,7 +95,7 @@ export type ServerOrder = {
   shippingDiscount?: number;
   combos?: { comboId: string; name: string; quantity: number; unitPrice: number }[];
   groupOrder?: { id: string; name: string } | null;
-  items: { productId: string; quantity: number; unitPrice?: number; unitName?: string | null; unitMultiplier?: number; sourceComboId?: string | null }[];
+  items: { productId: string; quantity: number; productNameAtSale?: string | null; unitPrice?: number; unitId?: string | null; unitName?: string | null; unitMultiplier?: number; sourceComboId?: string | null }[];
 };
 
 export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
