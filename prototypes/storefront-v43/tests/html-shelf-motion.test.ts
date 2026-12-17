@@ -13,3 +13,15 @@ test('HTML exit drops lower cards first and cuts to the destination at 450ms',()
  assert.deepEqual(Array.from({length:8},(_,i)=>shelfExitDelay(i)),[197,163,129,95,102,68,34,0])
  assert.equal(shelfExitDuration,450)
 })
+
+test('five and six columns fill right to left with the same overall tempo',()=>{
+ for(const columns of [5, 6]){
+  const timings=Array.from({length:columns * 2},(_,i)=>shelfEntryTiming(i,columns))
+  assert.equal(timings[columns-1].artDelay,0)
+  assert.equal(timings[0].artDelay,105)
+  assert.equal(timings[columns*2-1].artDelay,80)
+  assert.ok(timings.slice(0,columns-1).every((t,i)=>t.artDelay>timings[i+1].artDelay))
+  assert.equal(shelfExitDelay(columns*2-1,columns),0)
+  assert.equal(shelfExitDelay(0,columns),197)
+ }
+})

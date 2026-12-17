@@ -51,8 +51,9 @@ def attached_reference(browser,w,h):
     return entrance,exit
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
-    for w,h,mode in [(1440,900,"no-preference"),(390,844,"no-preference"),(390,844,"reduce")]:
-        reference=attached_reference(browser,w,h) if mode!="reduce" else None
+    for w,h,mode in [(1440,900,"no-preference"),(1920,1080,"no-preference"),(390,844,"no-preference"),(390,844,"reduce")]:
+        columns=6 if w>=1600 else 5 if w>=1200 else 4
+        reference=attached_reference(browser,w,h) if mode!="reduce" and columns==4 else None
         page=browser.new_page(viewport=dict(width=w,height=h),reduced_motion=mode,has_touch=w<800)
         page.add_init_script(hook)
         errors=[]
@@ -76,7 +77,9 @@ with sync_playwright() as pw:
                     source=phase(reference[0],key,'backwards')
                     assert batch[:8]==source[:8],(key,batch[:8],source[:8])
             art=phase(records,'art','backwards')[:8]
-            assert [x['options']['delay'] for x in art]==[105,70,35,0,185,150,115,80],art
+            for i, record in enumerate(art):
+                expected=(3-(i%columns)*3/(columns-1))*35+(80 if i>=columns else 0)
+                assert abs(record['options']['delay']-expected)<.001,art
             assert all(x['options']['duration']==555 for x in art),art
             for key in ['heading','pages']:
                 chrome=phase(records,key,'backwards')
@@ -116,7 +119,9 @@ with sync_playwright() as pw:
             else:
                 out=phase(evidence["records"],'exit','forwards')
                 assert evidence["held"] and evidence["time"]>=430 and len(out)>8,evidence
-                assert [x['options']['delay'] for x in out[:8]]==[197,163,129,95,102,68,34,0],out[:8]
+                for i, record in enumerate(out[:8]):
+                    expected=(95 if i<columns else 0)+(3-(i%columns)*3/(columns-1))*34
+                    assert abs(record['options']['delay']-expected)<.001,out[:8]
                 for key in ['exit','heading','pages']:
                     if reference:
                         assert phase(evidence['records'],key,'forwards')[:8]==phase(reference[1],key,'forwards')[:8]
@@ -129,6 +134,6 @@ with sync_playwright() as pw:
         entrances(page.evaluate("effects"),18,True)
         depart(page.locator("#topbar .brand"),".home-fold")
         assert not errors,errors
-        print(f"PASS {w}×{h} {mode}: original in, category, no scroll replay, back, exit to Detail and Home",flush=True)
+        print(f"PASS {w}×{h} {mode}: right-to-left fill, category, no scroll replay, back, exit to Detail and Home",flush=True)
         page.close()
     browser.close()

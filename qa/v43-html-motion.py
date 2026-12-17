@@ -74,7 +74,7 @@ def verify_case(page, width, height, reduced, reference):
     opening=played(page,"a.slot==='screen'&&a.frames.at(-1).opacity===.68")
     assert not opening,opening
     exit_cards=played(page,"a.slot==='shelf-card'&&a.frames.at(-1).transform==='translateY(100vh)'")
-    assert [(x["duration"],x["delay"]) for x in exit_cards]==([] if reduced else [(290,197),(290,163),(290,129)]),exit_cards
+    assert [(x["duration"],x["delay"]) for x in exit_cards]==([] if reduced else [(290,197),(290,171.5),(290,146)] if width>=1200 else [(290,197),(290,163),(290,129)]),exit_cards
     page.evaluate("stageMotion.length=0")
     if not reduced:
         # Deliver both taps during the same reveal, regardless of host scheduling.

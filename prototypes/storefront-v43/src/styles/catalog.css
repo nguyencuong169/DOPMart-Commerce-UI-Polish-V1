@@ -89,6 +89,25 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  #viewport .shelf-grid .wide-pack:is(:hover,:has(:focus-visible)) .main-pack{transform:translate(-23%,-2%) scale(1.08)}
  #viewport .shelf-grid .wide-pack:is(:hover,:has(:focus-visible)) .miniature{transform:translateX(40%) scale(.77);opacity:1}
 }
+/* Denser desktop shelves keep the same square pack framing and optical
+   SKU scale as Sản phẩm mới. Cap the slot by both the column and stage. */
+@media(min-width:1200px) and (min-height:600px) and (aspect-ratio>11/10){
+ .shelf-grid{
+  --cols:5;
+  --shelf-column:calc((100vw - 2 * var(--edge)) / var(--cols));
+  --pack-limit:min(calc(var(--shelf-column) / var(--card-scale)),calc((var(--row-height) - 102px) / var(--card-scale)));
+  --art-gap:clamp(10px,calc(var(--pack-height) * .115),30px);
+ }
+ /* Reserve the caption space so a wrapped name cannot lift the product
+    off the shared floor or shift its price against neighboring packs. */
+ .shelf-grid .item strong{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  min-block-size:2lh;white-space:normal;overflow:hidden;overflow-wrap:anywhere
+ }
+}
+@media(min-width:1600px) and (min-height:600px) and (aspect-ratio>11/10){
+ .shelf-grid{--cols:6}
+}
 @media(max-width:1000px){
  #viewport[data-view=shelf]{--edge:7.25vw}
  .shelf-heading .shop-filters{gap:2.2vw}

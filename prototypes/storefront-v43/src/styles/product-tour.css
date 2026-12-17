@@ -279,18 +279,19 @@
  .breathe .shop-card,.showcase{--play:paused}
  body:not(:has(#drawer[open])) #viewport:not(.playing) :is(
   .tour-stage.breathe.in-view .tour-window:not(.is-moving) .tour-panel:not([inert]) .shop-card:not([inert],:focus-within),
+  .shelf:not(.shelf-motion-busy,.shelf-motion-hidden,[inert]) .shelf-grid.breathe .shop-card.in-view[data-shelf-art-ready]:not([inert],:focus-within),
   .shop-grid.breathe .shop-card.in-view:not(:focus-within),.showcase
  ){--play:running}
  #viewport.tour-pinned .showcase{--play:paused!important}
  .breathe .shop-art .main-pack .pack,.breathe .ensemble .pack,
  .breathe .shop-art .shade,
- .mirror.breathe .reflect-sprite::after{
+ :is(.mirror,.shelf-grid).breathe .reflect-sprite::after{
   animation:pack-lift var(--period) ease-in-out var(--beat) infinite;
   animation-play-state:var(--play)
  }
  .breathe .shop-art .shade{animation-name:floor-light}
  .breathe .ensemble .shade:not(:where(.tour-stage *,.combo-grid *)){animation-name:combo-floor-light}
- .mirror.breathe .reflect-sprite::after{animation-name:reflected-lift}
+ :is(.mirror,.shelf-grid).breathe .reflect-sprite::after{animation-name:reflected-lift}
  .showcase .pack,.combo-feature .combo-stage-art{animation:hero-air 6s ease-in-out infinite;animation-play-state:var(--play)}
 }
 @media(hover:hover){

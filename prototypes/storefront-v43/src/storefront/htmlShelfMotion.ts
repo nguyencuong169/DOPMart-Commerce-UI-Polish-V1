@@ -1,11 +1,14 @@
 import { animate, rise, settledFrame } from './productEntry.ts'
+import { decodeArtwork } from './motionArtwork.ts'
 
 /** Port of startShelf() and the shelf branch of leave() from DOP-Mart.htm.
  * The sample groups by four DOM slots even when the mobile grid has two columns.
  */
-export function shelfEntryTiming(index: number) {
- const column = index % 4
- const afterFirstRow = index >= 4
+export function shelfEntryTiming(index: number, columns = 4) {
+ // Widen the wave without stretching its duration. The narrow reference
+ // keeps its original four-slot timing even when it renders fewer columns.
+ const column = (index % columns) * 3 / (columns - 1)
+ const afterFirstRow = index >= columns
  return {
   distance: -(40 + column * 18),
   artDelay: (3 - column) * 35 + (afterFirstRow ? 80 : 0),
@@ -14,7 +17,8 @@ export function shelfEntryTiming(index: number) {
 }
 
 export const shelfExitDuration = 450
-export const shelfExitDelay = (index: number) => (index < 4 ? 95 : 0) + (3 - index % 4) * 34
+export const shelfExitDelay = (index: number, columns = 4) =>
+ (index < columns ? 95 : 0) + (3 - (index % columns) * 3 / (columns - 1)) * 34
 
 /** One owner for list motion. Filter changes cancel the previous entrance;
  * native scrolling never starts a second animation on a card. */
@@ -22,6 +26,13 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
  const active = new Set<Animation>()
  let arrivals: IntersectionObserver | undefined
  let exitStarted: number | undefined
+ let breathTimer: number | undefined
+ let session: AbortController | undefined
+ const readColumns = () => Math.max(4, Math.min(6, Number(getComputedStyle(screen.querySelector('.shelf-grid') ?? screen).getPropertyValue('--cols')) || 4))
+ const syncVisibility = () => screen.classList.toggle('shelf-motion-hidden', document.hidden)
+ const imageSelector = '.main-pack img, .ensemble img'
+ document.addEventListener('visibilitychange', syncVisibility)
+ syncVisibility()
 
  function track(effect: Animation | undefined, id: string) {
   if (!effect) return
@@ -34,6 +45,14 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
  function reset() {
   arrivals?.disconnect()
   arrivals = undefined
+  window.clearTimeout(breathTimer)
+  session?.abort()
+  session = undefined
+  screen.classList.remove('shelf-motion-busy')
+  screen.querySelectorAll('.shelf-grid .item').forEach(card => {
+   card.classList.remove('in-view')
+   card.removeAttribute('data-shelf-art-ready')
+  })
   active.forEach(effect => effect.cancel())
   active.clear()
   exitStarted = undefined
@@ -41,14 +60,45 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
  function enter(filtering = false) {
   reset()
   const cards = screen.querySelectorAll('.shelf-grid .item')
+  const columns = readColumns()
   if (!reduce.matches && 'IntersectionObserver' in window) {
-   // First entry belongs to the HTML choreography. Only cards below the
-   // initial viewport get the quieter one-shot focus cue when scrolled to.
+   const current = session = new AbortController()
+   const { signal } = current
+   screen.classList.add('shelf-motion-busy')
+   breathTimer = window.setTimeout(() => {
+    if (!signal.aborted && exitStarted === undefined) screen.classList.remove('shelf-motion-busy')
+   }, 750)
+   function prepare(card: Element) {
+    const images = [...card.querySelectorAll<HTMLImageElement>(imageSelector)]
+    if (!images.length) {
+     card.toggleAttribute('data-shelf-art-ready', Boolean(card.querySelector('.pack:not(.api-pack-empty)')))
+     return
+    }
+    if (images.some(img => !img.complete || !img.naturalWidth)) return
+    const paths = images.map(img => img.currentSrc)
+    void Promise.all(images.map(decodeArtwork)).then(ready => {
+     if (!signal.aborted && screen.contains(card) && ready.every(Boolean) &&
+       images.every((img, i) => card.contains(img) && img.currentSrc === paths[i])) {
+      card.setAttribute('data-shelf-art-ready', '')
+     }
+    })
+   }
+   screen.addEventListener('load', event => {
+    if (!(event.target instanceof HTMLImageElement) || !event.target.matches(imageSelector)) return
+    const card = event.target.closest('.shelf-grid .item')
+    if (card) prepare(card)
+   }, { capture: true, signal })
+   // The HTML entrance owns the opening sweep; only later scrolling
+   // into cards beyond the initial frame gets the existing one-shot cue.
+   const later = new WeakSet<Element>()
    const afterEntry = performance.now() + 750
    arrivals = new IntersectionObserver(entries => {
-    for (const { target, isIntersecting } of entries) {
-     if (!isIntersecting) continue
-     arrivals?.unobserve(target)
+    if (signal.aborted) return
+    for (const { target, isIntersecting, intersectionRatio } of entries) {
+     const visible = isIntersecting && intersectionRatio >= .24
+     target.classList.toggle('in-view', visible)
+     if (!visible || !later.has(target)) continue
+     later.delete(target)
      if (reduce.matches || screen.inert || performance.now() < afterEntry) continue
      const art = target.querySelector('.shop-art')
      track(animate(art, [
@@ -56,13 +106,15 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
       { scale: '1', opacity: 1 },
      ], 360, 0, 'cubic-bezier(.23,.62,.18,1)', 'none'), 'showcase-scroll-focus')
     }
-   }, { threshold: .24 })
+   }, { threshold: .24, rootMargin: '-64px 0px 0px' })
    for (const card of cards) {
-    if (card.getBoundingClientRect().top >= innerHeight) arrivals.observe(card)
+    if (card.getBoundingClientRect().top >= innerHeight) later.add(card)
+    prepare(card)
+    arrivals.observe(card)
    }
   }
   cards.forEach((card, index) => {
-   const { distance, artDelay, titleDelay } = shelfEntryTiming(index)
+   const { distance, artDelay, titleDelay } = shelfEntryTiming(index, columns)
    track(animate(card.querySelector('.shop-art > :is(.pair,.ensemble)'), [
     { transform: `translateX(${distance}vw)`, opacity: 0, filter: 'blur(13px)' },
     { offset: .36, opacity: 1, filter: 'blur(5px)' },
@@ -85,6 +137,8 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
    exitStarted = undefined
   }
   exitStarted = performance.now()
+  screen.classList.add('shelf-motion-busy')
+  const columns = readColumns()
   function drop(element: Element | null, delay: number, transform = 'translateY(100vh)', duration = 290) {
    track(animate(element, [
     settledFrame,
@@ -92,7 +146,7 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
     { opacity: 0, transform, filter: 'blur(10px)' },
    ], duration, delay, 'cubic-bezier(.6,.01,.68,.42)', 'forwards'), 'html-shelf-exit')
   }
-  screen.querySelectorAll('.shelf-grid .item').forEach((card, index) => drop(card, shelfExitDelay(index)))
+  screen.querySelectorAll('.shelf-grid .item').forEach((card, index) => drop(card, shelfExitDelay(index, columns)))
   drop(screen.querySelector('.shelf-links'), 0, 'translateY(12vh)', 180)
   drop(screen.querySelector('.pages'), 0, 'translateY(12vh)', 175)
   return shelfExitDuration
@@ -102,5 +156,7 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
  return { enter, leave, destroy() {
   reset()
   reduce.removeEventListener('change', preferences)
+  document.removeEventListener('visibilitychange', syncVisibility)
+  screen.classList.remove('shelf-motion-hidden')
  } }
 }

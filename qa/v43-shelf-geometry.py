@@ -70,9 +70,14 @@ with sync_playwright() as pw:
             assert not errors,errors
             page.close()
         a,r=result["after"],result["html"]
-        assert (a["cols"],a["rows"])==(r["cols"],r["rows"]),result
-        for k in ("x","y","gridWidth","cardWidth","cardHeight","artWidth","artHeight","captionGap"):
-            assert abs(a[k]-r[k])<=1,(width,height,k,result)
+        if width>=1200 and height>=600 and width/height>1.1:
+            assert (a["cols"],a["rows"])==(6 if width>=1600 else 5,2),result
+            assert abs(a["cardWidth"]*a["cols"]-a["gridWidth"])<=1,result
+            assert a["artHeight"] <= a["cardWidth"] + 1 and a["captionGap"]>0,result
+        else:
+            assert (a["cols"],a["rows"])==(r["cols"],r["rows"]),result
+            for k in ("x","y","gridWidth","cardWidth","cardHeight","artWidth","artHeight","captionGap"):
+                assert abs(a[k]-r[k])<=1,(width,height,k,result)
         assert a["overflow"]<=0 and a["tapWidth"]>=44 and a["tapHeight"]>=44,result
         assert a["priceBottom"]<=a["firstCardBottom"]+1,result
         assert a["categoryBottom"]<=a["y"]+2,result

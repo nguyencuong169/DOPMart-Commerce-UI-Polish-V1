@@ -103,7 +103,7 @@
  }
 }
 @media(prefers-reduced-motion:no-preference){
- .mirror.breathe .pack-reflection{
+ :is(.mirror,.shelf-grid).breathe .pack-reflection{
   animation:pack-floor-reflection var(--period) ease-in-out var(--beat) infinite;
   animation-play-state:var(--play)
  }
@@ -141,11 +141,13 @@
  :is(.shelf-grid,.promo-list-grid) .shop-card:has(:focus-visible) .pack-reflection{
   --showroom-focus-alpha:.14
  }
+ .shelf-grid.breathe .shop-card:has(:focus-visible) .pack-reflection{animation:none}
  #viewport :is(.shelf-grid,.promo-list-grid) .shop-card:has(:focus-visible) .shop-art .shade::after{opacity:.66}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  :is(.shelf-grid,.promo-list-grid) .shop-card:hover .pack-reflection{
   --showroom-focus-alpha:.14
  }
+ .shelf-grid.breathe .shop-card:hover .pack-reflection{animation:none}
  #viewport :is(.shelf-grid,.promo-list-grid) .shop-card:hover .shop-art .shade::after{opacity:.66}
 }
