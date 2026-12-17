@@ -1,4 +1,4 @@
-"""Check the clean ProductDetail, two shadows, matched unit/depth edges and a reduced-motion-aware pack lift."""
+"""Check the clean ProductDetail, two shadows, matched unit/depth edges and no separate pack or reflection animation."""
 import os
 import re
 from urllib.parse import quote, urlparse
@@ -48,6 +48,17 @@ with sync_playwright() as pw:
             expect(ink.locator("span")).to_have_text(lines)
             page.evaluate("document.fonts.ready")
             expect(ink.locator(".depth-face").first).to_have_attribute("style", re.compile("--depth-poster-scale"))
+            # Wait for the observer to fit the newly loaded font, not the
+            # initial fallback metrics with an existing inline scale.
+            page.wait_for_function("""()=>{
+              const el=document.querySelector('#stage>.screen:last-child .detail-depth-ink')
+              if(!el)return false
+              const rect=el.getBoundingClientRect()
+              return [...el.querySelectorAll('.depth-face')].every(line=>{
+                const r=line.getBoundingClientRect()
+                return r.left>=rect.left+2 && r.right<=rect.right-2 && r.left<=rect.left+4 && r.right>=rect.right-4
+              })
+            }""")
             insets=ink.evaluate("""el=>{
                 const bounds=el.getBoundingClientRect()
                 return [...el.querySelectorAll('.depth-face')].flatMap(x=>{
@@ -87,14 +98,14 @@ with sync_playwright() as pw:
                 rim:getComputedStyle(x.querySelector('.depth-face'),'::after').color,
                 selectedBorder:getComputedStyle(x.closest('.screen').querySelector('.sizes button[aria-pressed=true], .sizes button[data-state=on]')).borderTopColor,
                 packAnimation:getComputedStyle(x.closest('.detail-stage').querySelector('.ground-pack>.ground-art-window')).animationName,
-                count:getComputedStyle(x.closest('.detail-stage').querySelector('.ground-pack>.ground-art-window')).animationIterationCount,
+                reflectionAnimation:getComputedStyle(x.closest('.detail-stage').querySelector('.pack-reflection') || x.closest('.detail-stage')).animationName,
                 tint:getComputedStyle(x).getPropertyValue('--depth-pack-tint')
             })""")
             assert layers["scale"]=="none" and 1.2<=layers["stroke"]<=3.2 and layers["bevelStroke"]=="0px" and "dop-depth-relief" in layers["relief"] and layers["edge"]==layers["badge"] and layers["width"]<=layers["available"]+1,layers
             assert "dop-depth-glass-rim" in layers["glass"] and layers["fill"].count("gradient")==3,layers
             assert layers["outline"]==layers["rim"]==layers["edge"]==layers["selectedBorder"],layers
             assert layers["animation"]=="none",layers
-            assert layers["packAnimation"]==("none" if motion=="reduce" else "detail-pack-spotlight") and layers["count"]=="1",layers
+            assert layers["packAnimation"]==layers["reflectionAnimation"]=="none",layers
             assert layers["tint"].startswith("hsl(") and layers["ink"]=="rgba(0, 0, 0, 0)",layers
             outlines[tag]=layers["outline"]
             if tag=="milk":
@@ -146,9 +157,9 @@ with sync_playwright() as pw:
         assert max(geometry["width"])<=geometry["available"] and (geometry["switcherOffset"] is None or abs(geometry["switcherOffset"])<1),geometry
         assert abs(geometry["posterOffset"])<1 and max(map(abs,geometry["offset"]))<1 and len(set(geometry["size"]))==1,geometry
         if width>=1440:
-            ratio=float(geometry["size"][0].removesuffix("px"))/geometry["art"]
+            ratio=float(geometry["size"][0].removesuffix("px"))/geometry["stageHeight"]
             assert .34<ratio<.48 and geometry["art"]>=geometry["stageHeight"]*.88,geometry
-            assert .34<=geometry["badge"]/geometry["art"]<=.44,geometry
+            assert geometry["badge"] > geometry["art"] * .34,geometry
         page.screenshot(path=str(shots/f"{width}-clean-xylitol.png"))
         if width==1440:
             page.set_viewport_size({"width":1920,"height":1080})

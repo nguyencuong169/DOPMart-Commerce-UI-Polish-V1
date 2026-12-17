@@ -21,6 +21,19 @@ export function settleShowroomArt(element:Element|null,distance:number,duration:
  return animate(element,[{opacity,...showroomApproach(distance)},{opacity:1,transform:'translate3d(0,0,0)'}],duration,delay)
 }
 
+/** Switch the pack and its floor together. Only the latest variant may move. */
+export function settleDetailUnit(element: Element | null) {
+ if(!element)return
+ for(const effect of element.getAnimations()){
+  if(effect.id==='showroom-unit-change')effect.cancel()
+ }
+ const effect=animate(element,[
+  {opacity:.86,transform:'translate3d(0,7px,0)'},
+  {opacity:1,transform:'translate3d(0,0,0)'},
+ ],205)
+ if(effect)effect.id='showroom-unit-change'
+}
+
 export function enterProduct(screen: Element) {
  rise(screen.querySelector('.product-intro'), '10px', 0, 260, 0)
  rise(screen.querySelector('.purchase'), '8px', 65, 280, 0)

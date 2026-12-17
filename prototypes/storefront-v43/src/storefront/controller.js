@@ -32,7 +32,7 @@ import { extractProductTheme, primeProductTheme } from '../domain/productTheme'
 import { createHtmlShelfMotion } from './htmlShelfMotion'
 import { leaveSpatialHome } from './spatialMotion'
 import { usesLightStage, refreshStageContrast } from './stageContrast'
-import { animate, rise, settledFrame as clearFrame, enterProduct, sweepProduct, settleShowroomArt } from './productEntry'
+import { animate, rise, settledFrame as clearFrame, enterProduct, sweepProduct, settleShowroomArt, settleDetailUnit } from './productEntry'
 import { revealHtmlProduct } from './htmlProductWave'
 import CartLines from '../components/CartLines.vue'
 import DrawerPanel from '../components/DrawerPanel.vue'
@@ -543,7 +543,7 @@ function chooseSize(i,write=true){
  const id=currentId(),product=catalog[id],active=stage.lastElementChild
  mountDetail(active)
  backdrop.show(active,product)
- rise($('.feature .pack',active),'7px',0,205,0)
+ settleDetailUnit($('.detail-stage .feature',active))
  syncPage(route.view,route.i,serve)
  if(write)try{history.replaceState(history.state,'',variantHash(route.i,serve))}catch{}
  syncProducts()
