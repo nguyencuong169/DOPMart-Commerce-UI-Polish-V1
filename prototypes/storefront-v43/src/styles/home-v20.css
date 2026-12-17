@@ -165,3 +165,31 @@
 @media(orientation:landscape) and (min-width:741px) and (max-height:525px){
  .hero-switch{bottom:100%}
 }
+
+/* Clarify the three homepage entry points without moving the hero or changing runway geometry. */
+#viewport[data-view=home] .hero-actions .explore.solid{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ inline-size:auto;min-block-size:var(--hit);padding-inline:clamp(13px,1.15vw,22px);border-radius:999px;
+}
+#viewport[data-view=home] .home-explore-caption{
+ font-size:clamp(.75rem,.94vw,.95rem);line-height:1.25;font-weight:700;white-space:nowrap;
+}
+#viewport[data-view=home] .hero-actions .explore .ico{flex:none;width:20px;height:20px}
+#viewport[data-view=home] .hero-actions .explore:focus-visible{outline:2px solid var(--on-brand);outline-offset:4px}
+#viewport[data-view=home] .office-link-arrow{
+ display:block;width:18px;height:18px;margin-top:clamp(6px,1vw,14px);
+ rotate:-90deg;pointer-events:none
+}
+#viewport[data-view=home] .office-link.white .office-link-arrow{color:var(--reference-banner-ink)}
+#viewport[data-view=home] .office-link:focus-visible{outline:2px solid currentColor;outline-offset:-5px}
+#viewport[data-view=home] .tour-all{
+ gap:8px;white-space:nowrap;min-inline-size:var(--hit)
+}
+#viewport[data-view=home] .tour-all-caption{
+ font-size:clamp(.75rem,.95vw,.9rem);line-height:1.2;font-weight:700
+}
+#viewport[data-view=home] .tour-all:is(:hover,:focus-visible) .tour-all-caption{
+ text-decoration:underline;text-underline-offset:3px
+}
+#viewport[data-view=home] .tour-all:focus-visible{outline:2px solid currentColor;outline-offset:0}
+#viewport[data-view=home] .tour-all .tour-arrow{width:clamp(24px,3vw,44px)}

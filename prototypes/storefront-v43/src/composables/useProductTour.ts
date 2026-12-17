@@ -41,6 +41,7 @@ function homeTour(){
     ${tourSections.map((id,index)=>{
      const [name,slug]=shopSections[id]
      return `<a class="tour-all" data-act="shop-section" href="#${id===1?newPath:slug}" data-id="${id}" aria-label="Xem tất cả ${name.toLocaleLowerCase('vi')}" ${index===0?'':'hidden'}>
+     <span class="tour-all-caption" aria-hidden="true">Xem tất cả</span>
      <span class="tour-arrow" aria-hidden="true"></span>
     </a>`
     }).join('')}

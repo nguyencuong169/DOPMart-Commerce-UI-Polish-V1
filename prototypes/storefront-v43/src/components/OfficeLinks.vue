@@ -22,7 +22,10 @@ const links = [
 <template>
  <button v-for="link in links" :key="link.action" type="button" class="promo office-link" :class="link.style" :data-act="link.action"
   :aria-label="link.title" :aria-haspopup="link.action==='group' ? undefined : 'dialog'">
-  <span class="tile-copy"><strong>{{ link.title }}</strong><span>{{ link.copy }}</span></span>
+  <span class="tile-copy">
+   <strong>{{ link.title }}</strong><span>{{ link.copy }}</span>
+   <AppIcon name="select-team" class="office-link-arrow" />
+  </span>
   <i v-if="link.action==='group'" class="pack" :class="bottle.atlas" :style="bottleStyle" aria-hidden="true"></i>
   <i v-if="link.action==='stores'" class="ice" aria-hidden="true"></i>
  </button>

@@ -206,7 +206,7 @@ function notify(message,action,label){
  timer=setTimeout(()=>{toast.hidden=true;undoAddition=null},5300)
 }
 function pagination(i,what){
- return `<div class="pages">${['Nước ngọt','Đồ ăn vặt'].map((label,n)=>`<button data-act="${what}" data-id="${n}" title="${label}" aria-label="${label}" aria-pressed="${i===n}">${svg('vertical')}</button>`).join('')}</div>`
+ return `<div class="pages" role="group" aria-label="Chọn banner nổi bật">${['Nước ngọt','Đồ ăn vặt'].map((label,n)=>`<button data-act="${what}" data-id="${n}" title="${label}" aria-label="${label}" aria-pressed="${i===n}">${svg('vertical')}</button>`).join('')}</div>`
 }
 function home(i){
  // Site v24's two original hero visuals. In live mode, never open a demo SKU.
@@ -220,7 +220,7 @@ function home(i){
     <h1 class="signature-title">${i?'Giòn tan<br>giờ nghỉ':'Small money<br>Big happy'}</h1>
     <p>${i?'Snack khoai tây, khô gà hay bánh ngọt?<br> Rủ cả phòng đặt chung một đơn.':'Ở nhà có vợ - Ở công ty có DOP.<br>Siêu thị đồ ăn vặt online tại văn phòng.<br><span class="extra-copy">Chọn món cho riêng bạn hoặc cả nhóm.</span>'}</p>
     <div class="hero-actions">
-     <button type="button" data-act="browse" class="icon-btn explore solid" aria-label="Xem sản phẩm" title="Xem sản phẩm">${svg('bag')}<span class="phone-caption">Xem sản phẩm</span></button>
+     <button type="button" data-act="browse" class="icon-btn explore solid" aria-label="Xem sản phẩm" title="Xem sản phẩm">${svg('bag')}<span class="home-explore-caption">Xem sản phẩm</span></button>
     </div>
    </div>
    ${pagination(i,'slide')}
@@ -732,7 +732,8 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  retireProductSweep?.()
  const detailSide=side&&view==='detail'&&!first
  const shelfReturn=view==='shelf'&&from==='detail'?[route.i,shopOrigin?.returnItem]:null
- const heroFocus=from==='home'&&view==='home'?document.activeElement?.closest('.hero-switch button:focus-visible')?.dataset.act:null
+ const heroControl=from==='home'&&view==='home'?document.activeElement?.closest('.hero-switch button:focus-visible,.hero .pages button:focus-visible'):null
+ const heroFocus=heroControl?.dataset.act==='slide'?`.hero .pages [data-id="${heroControl.dataset.id}"]`:heroControl?`.hero-switch [data-act="${heroControl.dataset.act}"]`:null
  const directionalFocus=detailSide?document.activeElement?.closest('.detail-switcher .direction:focus-visible')?.dataset.act:null
  if(from==='detail')backdrop.clear(before)
  if(from==='shelf'&&view==='detail'&&catalog[i]?.image){
@@ -893,7 +894,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  if(list){window.scrollTo(0,0);list.scrollTop=scroll}
  else window.scrollTo({top:scroll,behavior:'instant'})
  if(!first&&!playing&&!drawerOpen&&!(shelfReturn&&focusReturnedCard(screen,shelfReturn))){
-  const target=heroFocus?$(`.hero-switch [data-act="${heroFocus}"]`,screen):directionalFocus?$(`.detail-switcher [data-act="${directionalFocus}"]:not([hidden])`,screen):null
+  const target=heroFocus?$(heroFocus,screen):directionalFocus?$(`.detail-switcher [data-act="${directionalFocus}"]:not([hidden])`,screen):null
   ;(target||stage).focus({preventScroll:true})
  }
  if(view==='shelf')shelfEvents.enter(from==='detail')
