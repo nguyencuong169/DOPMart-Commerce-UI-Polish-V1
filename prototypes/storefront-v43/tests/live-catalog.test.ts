@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { activateLiveCatalog, browseCombos, browseProductIds, catalog, findCatalog, itemCount, itemFor, liveUnitOptions, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
+import { activateLiveCatalog, browseCombos, browseProductIds, catalog, cardStockState, refreshCatalogStock, findCatalog, itemCount, itemFor, liveUnitOptions, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
 import { comboPricing } from '../src/domain/comboPricing.ts'
 import { showroomName, showroomSize } from "../src/domain/showroomName.ts"
+import { liveCatalogList, readListFilters } from '../src/domain/catalogList.ts'
 import { fetchLiveCatalog, parseLiveCatalog } from '../src/services/liveCatalog.ts'
 import { decodeSession } from '../src/domain/session.ts'
 import { localStorefront } from '../src/services/storefront.ts'
@@ -230,4 +231,25 @@ test('the TH 180 ml four-pack and its combo use the transparent cover without re
  milk.units[1].imagePath='uploads/products/user/custom.webp'
  const edited=parseLiveCatalog([milk],categories)
  assert.equal(edited.products[0].saleUnits[1].image,'/uploads/products/user/custom.webp')
+})
+
+
+test('a held listing stays in its slot until the last unit is released; never-in-stock items are hidden',()=>{
+ const held={...rows[0],inventory:{quantity:2,availableQuantity:0}}
+ const empty={...rows[1],inventory:{quantity:0,availableQuantity:0}}
+ const released={...held,inventory:{quantity:2,availableQuantity:1}}
+ activateLiveCatalog(parseLiveCatalog([held,empty],categories))
+ const filters=readListFilters()
+ const [id]=liveCatalogList(filters).items
+ assert.ok(id)
+ assert.equal(liveCatalogList(filters).total,1)
+ assert.equal(cardStockState(id),'held')
+ assert.match(liveStockProblem(id,[],1),/đã hết hàng/)
+ refreshCatalogStock(parseLiveCatalog([released,empty],categories))
+ assert.deepEqual(liveCatalogList(filters).items,[id])
+ assert.equal(cardStockState(id),null)
+ assert.equal(liveStockProblem(id,[],1),'')
+ refreshCatalogStock(parseLiveCatalog([{...held,inventory:{quantity:0,availableQuantity:0}},empty],categories))
+ assert.deepEqual(liveCatalogList(filters).items,[id])
+ assert.equal(cardStockState(id),'sold-out')
 })

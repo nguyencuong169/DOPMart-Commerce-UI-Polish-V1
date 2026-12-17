@@ -99,6 +99,8 @@ const shelves = computed(() => {
     return { ...shelf, limit, items: shelf.items.slice(0, limit) };
   });
 });
+// Products already on a shelf; the group-order banner suggests others.
+const shelfProductIds = computed(() => shelves.value.flatMap((shelf) => shelf.items.map((item) => item.id)));
 function loadHome() {
   void Promise.all([loadProducts(), loadCategories(), loadCombos()]);
   if (isSignedIn.value) void loadOrders();
@@ -216,12 +218,14 @@ onMounted(loadHome);
           </div>
         </div>
       </section>
+      <!-- Group ordering is the main reason to pick DOP, so it follows the first shelf. -->
+      <GroupOrderBanner v-if="shelf.id === 'new' && (hasCatalogItems || initialLoading)" :exclude-ids="shelfProductIds" />
+      <!-- Banners alternate with shelves so no two banners touch and no run of shelves is long. -->
       <PromoBanner
-        v-if="shelf.id === 'new' && (hasCatalogItems || initialLoading)"
+        v-if="shelf.id === 'sale' && (hasCatalogItems || initialLoading)"
         :loading="initialLoading"
       />
     </template>
-    <GroupOrderBanner v-if="hasCatalogItems || initialLoading" />
     <section v-if="!hasCatalogItems && !initialLoading" class="section-block home-voucher-fallback">
       <div class="container">
         <RouterLink to="/deals" class="home-banner-link">

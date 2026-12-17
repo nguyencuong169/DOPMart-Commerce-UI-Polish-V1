@@ -338,6 +338,8 @@
 .site-footer.commerce-footer {
   padding: 28px 0 14px;
   font-size: 13px;
+  /* The dome the hero leaves above the category row (same height token formula), so the page closes the way it opens. */
+  border-radius: 50% 50% 0 0 / clamp(6px, 1.2vw, 22px) clamp(6px, 1.2vw, 22px) 0 0;
 }
 
 .commerce-footer .footer-inner {
@@ -356,7 +358,7 @@
 }
 
 .commerce-footer .footer-brand-group p {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -372,7 +374,7 @@
   list-style: none;
   cursor: pointer;
   color: var(--commerce-paper);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   min-height: 30px;
 }
@@ -400,7 +402,7 @@
   line-height: 1.35;
   padding-block: 3px;
   color: var(--commerce-line);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .commerce-footer .footer-group nav :is(a,button):hover {
@@ -413,8 +415,23 @@
 
 .commerce-footer .footer-service p {
   margin-bottom: 6px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.45;
+}
+
+/* The free internal delivery is the reason to order here, so it reads as the headline of this column. */
+.commerce-footer .footer-perk span {
+  display: grid;
+  gap: 1px;
+}
+
+.commerce-footer .footer-perk strong {
+  color: var(--commerce-paper);
+  font-weight: 700;
+}
+
+.commerce-footer .footer-perk small {
+  font-size: 13px;
 }
 
 .commerce-footer .footer-service svg {
@@ -424,7 +441,8 @@
 .commerce-footer .footer-bottom {
   margin-top: 16px;
   padding-top: 10px;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1.35;
   gap: 6px 16px;
 }
 

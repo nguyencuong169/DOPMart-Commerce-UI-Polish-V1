@@ -23,7 +23,7 @@ test('shared states retain correct heading, icon and navigation at all project w
   const missing=page.locator('.commerce29-state');
   await expect(missing).toBeVisible();
   await expect(missing).toHaveAttribute('data-state','search');
-  await missing.getByRole('button',{name:'Xem toàn bộ sản phẩm'}).click();
+  await missing.getByRole('button',{name:'Xóa từ khóa'}).click();
   await expect(page.locator('.commerce-product-card').first()).toBeVisible();
 });
 

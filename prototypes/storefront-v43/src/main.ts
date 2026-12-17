@@ -6,7 +6,7 @@ import { useShellStore, useShoppingStore } from './stores/storefront'
 import { startStorefront } from './storefront/controller.js'
 import './styles/tokens.css'
 import './storefront.css'
-import { activateLiveCatalog } from './domain/catalog'
+import { activateLiveCatalog, catalogState, refreshCatalogStock } from './domain/catalog'
 import { liveApiBase } from './services/liveCommerce'
 import { fetchLiveCatalog } from './services/liveCatalog'
 import { registerLiveRoutes } from './storefront/router'
@@ -20,9 +20,26 @@ async function boot(){
   loading.setAttribute('role','status')
   loading.textContent='Đang tải danh mục DOP Mart…'
   document.querySelector('#app')?.replaceChildren(loading)
-  try{activateLiveCatalog(await fetchLiveCatalog(liveApiBase(import.meta.env.VITE_V43_API_BASE_URL)))}
+  const base=liveApiBase(import.meta.env.VITE_V43_API_BASE_URL)
+  const readCatalog=()=>fetchLiveCatalog(base,fetch,AbortSignal.timeout(5000),true)
+  try{activateLiveCatalog(await readCatalog())}
   catch{activateLiveCatalog(null)}
   registerLiveRoutes()
+  if(catalogState==='ready'){
+   let pending=false,lastCheck=Date.now()
+   const refreshStock=async()=>{
+    if(document.hidden||pending||Date.now()-lastCheck<2000)return
+    pending=true
+    lastCheck=Date.now()
+    try{refreshCatalogStock(await readCatalog())}
+    catch{/* Retain the last confirmed snapshot on transient failures. */}
+    finally{pending=false}
+   }
+   document.addEventListener('visibilitychange',refreshStock)
+   window.addEventListener('focus',refreshStock)
+   window.addEventListener('pageshow',refreshStock)
+   window.addEventListener('hashchange',refreshStock)
+  }
  }
  const pinia=createPinia()
  const shell=useShellStore(pinia)

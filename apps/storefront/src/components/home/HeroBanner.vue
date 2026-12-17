@@ -624,6 +624,15 @@ onUnmounted(() => {
   .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }
   .campaign-description { font-size: 13px; line-height: 1.4; margin: 6px 0 8px; min-block-size: 2.8em; max-width: 48ch; }
   .campaign-philosophy { font-size: 12px; }
+  /* On slides 2 and 3 the backdrop turns peach and pale gold right under the CTA, so the
+     slogan carries its own dark tint (masthead ink token) and stays above 4.5:1 everywhere. */
+  .campaign-signature {
+    align-self: flex-start;
+    margin-inline-start: -9px;
+    padding: 5px 9px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--campaign-masthead-ink, var(--commerce-action-hover)) 88%, transparent);
+  }
   .campaign-note { display: none; }
   .campaign-cta { min-height: 44px; font-size: 12px; padding: 10px 14px; }
   .campaign-art { margin-left: 0; width: 100%; aspect-ratio: 1.85; }

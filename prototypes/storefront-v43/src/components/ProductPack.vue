@@ -5,10 +5,10 @@ import { catalog } from '../domain/catalog'
 import AppIcon from './AppIcon.vue'
 import { packStyle } from '../domain/artwork'
 import { legacyMilkStudioFrame, measuredStudioFrame, productStudioFrame } from '../domain/productStudio'
-import { fallbackGround, groundVars, measureProductGround, studioGround, type ProductGround } from '../domain/productGround'
+import { fallbackGround, groundVars, measureProductGround, studioGround, type ProductGround, type ArtworkBox } from '../domain/productGround'
 
 const props = defineProps<{ sku: number; studio?: boolean; ground?: boolean; reflect?: boolean; ensemble?: boolean; compact?: boolean }>()
-const emit=defineEmits<{ floor: [ground:ProductGround] }>()
+const emit=defineEmits<{ floor: [ground:ProductGround]; artwork: [box:ArtworkBox] }>()
 const product = computed(() => catalog[props.sku])
 const size=computed(()=>(props.compact?compactProductPhotoSize:productPhotoSize)(product.value.image))
 const failed=ref(false)
@@ -67,6 +67,7 @@ const ensembleStyle=computed(()=>{
 const floor=computed(()=>studioFrame.value?{...studioGround,y:studioFrame.value.groundY,width:studioFrame.value.groundWidth}:measured.value)
 watch([()=>props.sku,()=>product.value.image],()=>{failed.value=false;measured.value=fallbackGround;pictureRatio.value=1})
 watch(floor,value=>{if(props.ground)emit('floor',value)},{immediate:true})
+watch(artworkBox,value=>{if(props.ground)emit('artwork',value)},{immediate:true})
 async function loaded(){
  const image=photo.value
  if(!image?.complete||!image.naturalWidth||maskedFrame.value||!(props.ground||props.studio||props.ensemble))return

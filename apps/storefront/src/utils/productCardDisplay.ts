@@ -70,6 +70,57 @@ export function formatUnitsSummary(units: ProductUnit[] | undefined): string {
 }
 
 /**
+ * Resolves the single spec line shown under a product title (pack size, weight
+ * or volume). Combos have none here: their line is the contents list from
+ * `resolveComboContents`.
+ * Multi-unit products already show their default unit next to the price, so the
+ * line lists only the other units and never repeats that label.
+ */
+export function resolveCardSpec(
+  product: Pick<Product, 'category' | 'unit' | 'price' | 'units'>,
+): string {
+  if (product.category === 'combo') return '';
+  const units = product.units ?? [];
+  if (units.length > 1) {
+    const priceUnit = resolveCardPriceUnit(product);
+    return units
+      .map((u) => u.name.trim())
+      .filter((name) => name && name !== priceUnit)
+      .join(' · ');
+  }
+  return product.unit?.trim() ?? '';
+}
+
+/**
+ * Lists what a combo contains on one line, e.g. "2× Red Bull Extra + Xúc xích heo Ponnie".
+ * The artwork shows each item once, so only this text tells a shopper how many of an item
+ * the combo holds. A quantity of 1 is left implicit; unnamed items are skipped.
+ */
+export function resolveComboContents(
+  lines: readonly { product: Pick<Product, 'name'>; quantity: number }[],
+): string {
+  return lines
+    .map(({ product, quantity }) => {
+      const name = product.name.trim();
+      if (!name) return '';
+      return quantity > 1 ? `${quantity}× ${name}` : name;
+    })
+    .filter(Boolean)
+    .join(' + ');
+}
+
+/**
+ * Builds the text a screen reader hears for a card control. The spec follows the
+ * label, so the visible name stays at the start of the accessible name, and two
+ * products that share a name remain distinguishable.
+ */
+export function withCardSpec(label: string, product: Pick<Product, 'category' | 'unit'>): string {
+  if (product.category === 'combo') return label;
+  const spec = product.unit?.trim();
+  return spec && !label.toLowerCase().includes(spec.toLowerCase()) ? `${label}, ${spec}` : label;
+}
+
+/**
  * Resolves stock caption and semantic urgency flags (never color-only).
  */
 export function resolveStockDisplay(quantity: number): StockDisplay {

@@ -1,4 +1,4 @@
-import { browseCombos, catalog, liveCategories, liveFeatured, liveIds, liveNew, type ItemId } from './catalog.ts'
+import { browseCombos, catalog, liveCategories, liveFeatured, liveIds, liveNew, showCatalogProduct, type ItemId } from './catalog.ts'
 import { clampPage, DEFAULT_FILTERS, PAGE_SIZE, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from './catalogNavigation.ts'
 import { rankProducts } from './catalogSearch.ts'
 import { newFilter } from './shelf.ts'
@@ -49,7 +49,7 @@ export function liveCatalogList(filters:CatalogFilters){
  const rows:CatalogListItem[]=liveIds.map(id=>{
   const p=catalog[id]
   return {id,name:p.name,brand:p.brand??'',keywords:p.desc,unit:[p.unit,p.baseUnit].filter(Boolean).join(' '),category:foundCategory.get(p.cat)??'',
-   price:p.price,oldPrice:p.originalPrice,inStock:(p.available??0)>0,isNew:newItems.has(id),isFeatured:featured.has(id)}
+   price:p.price,oldPrice:p.originalPrice,inStock:showCatalogProduct(id),isNew:newItems.has(id),isFeatured:featured.has(id)}
  })
  for(const c of filters.category==='combo'?browseCombos():[]){
   if(!c.sourceId)continue
