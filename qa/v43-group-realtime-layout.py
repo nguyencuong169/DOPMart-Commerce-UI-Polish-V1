@@ -111,7 +111,12 @@ with sync_playwright() as p:
     expect(dd.get_by_role("heading",name="Phần của bạn")).to_be_visible()
     expect(hd.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
     expect(md.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
-    hd.get_by_role("button",name="Thêm món",exact=True).click()
+    expect(hd.get_by_label("Chọn sản phẩm")).to_be_visible()
+    assert hd.locator(".group-page-actions").evaluate("""node => {
+      const total = node.querySelector(".price-row").getBoundingClientRect();
+      const button = node.querySelector("button").getBoundingClientRect();
+      return button.left > total.right && button.top <= total.top && button.bottom >= total.bottom;
+    }"""), "Desktop total must sit beside the primary action"
     md.get_by_role("button",name="Thêm món",exact=True).click()
     pick = hd.get_by_label("Chọn sản phẩm")
     pick.select_option(SKU)
@@ -133,7 +138,9 @@ with sync_playwright() as p:
     check_widths(member, md, "Xác nhận chốt", "xac-nhan-phan")
     md.get_by_role("button", name="Quay lại chọn món").click()
     expect(md.get_by_role("heading", name="Chọn món")).to_be_visible()
-    for drawer in (md, hd):
+    length_in_room = host.evaluate("history.length")
+    # Host confirms first. SSE from the member’s final confirmation advances the host.
+    for drawer in (hd, md):
         drawer.get_by_role("button", name=re.compile("Chốt phần của tôi|Chốt không lấy món")).click()
         drawer.get_by_role("button", name="Xác nhận chốt", exact=True).click()
     expect(md.get_by_role("heading", name="Giỏ hàng đã khóa")).to_be_visible(timeout=2000)
@@ -147,12 +154,9 @@ with sync_playwright() as p:
     api("/commerce/cart/sku-03188", owner_token, "PUT", {"quantity": 1})
     personal = api("/commerce/cart", owner_token)
     assert len(personal) == 1 and personal[0]["productId"] == "sku-03188"
-    length_in_room = host.evaluate("history.length")
     room_code = room.rsplit("/", 1)[-1]
     receiving = BASE + "/#dat-nhom/" + room_code + "/nhan-hang"
     paying = BASE + "/#dat-nhom/" + room_code + "/thanh-toan"
-    expect(host.locator('#v43-group-checkout-page[data-stage=room]')).to_be_visible()
-    hd.get_by_role("button", name="Đến nhận hàng", exact=True).click()
     expect(host).to_have_url(receiving)
     expect(host.get_by_role("main", name="Nhận hàng")).to_be_visible()
     assert host.evaluate("history.length") == length_in_room + 1
@@ -205,6 +209,14 @@ with sync_playwright() as p:
     expect(host).to_have_url(room)
     expect(host.locator('#v43-group-checkout-page[data-stage=room]')).to_be_visible()
     assert host.evaluate("history.length") == length_in_room + 1
+    host.reload()
+    expect(host).to_have_url(room)
+    expect(hd.get_by_role("button", name="Đến nhận hàng", exact=True)).to_be_visible()
+    # A fresh owner entry should go straight to receiving even when the room already locked.
+    owner_second, owner_second_ui = session(owner_token, 1440, 900)
+    owner_second.goto(room)
+    expect(owner_second).to_have_url(receiving)
+    expect(owner_second_ui.get_by_role("button", name="Kiểm tra tổng tiền")).to_be_visible()
     # Open a fresh, signed-out browser directly at the room's payment URL.
     # Login (even after reload) returns to group receiving and never sends checkout.
     signed_out = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce")

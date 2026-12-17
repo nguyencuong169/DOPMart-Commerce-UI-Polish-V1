@@ -1076,13 +1076,14 @@ function closeGroupRoomPage(){
  }else layers.close()
  nextTick(()=>$('#stage',viewport)?.focus({preventScroll:true}))
 }
-function showGroupRoomPage({code,title,body,foot,focus,preserve=false}){
+function showGroupRoomPage({code,title,body,foot,focus,preserve=false,review=false}){
  const hash='tham-gia/'+code
  const keep=preserve&&Boolean($('[data-stage=room]',groupCheckoutHost))&&location.hash==='#'+hash
  const focused=keep?document.activeElement:null
  if(drawerOpen)closeDrawer(true,true)
  if(!layers.current&&location.hash==='#'+hash&&!layers.restoreRoom())history.replaceState({},'','#trang-chu')
  layers.enter('dialog',hash)
+ if(review&&!isGroupReviewEntry(code))history.replaceState({...history.state,dopGroupReview:code},'')
  if(groupCheckoutHost.hidden)groupPageScroll={x:window.scrollX,y:window.scrollY}
  viewport.hidden=true
  groupCheckoutHost.hidden=false
@@ -1097,6 +1098,9 @@ function showGroupRoomPage({code,title,body,foot,focus,preserve=false}){
  if(focus||!keep||focused&&!focused.isConnected)
   ($(focus||'#group-page-title',groupCheckoutHost)||$('#group-page-title',groupCheckoutHost))?.focus({preventScroll:!focus})
 }
+function isGroupReviewEntry(code){
+ return location.hash==='#tham-gia/'+code&&history.state?.dopGroupReview===code
+}
 function showGroupCheckoutPage({code,step,groupName,title,body,foot,back,busy}){
  const before=readGroupCheckoutPath(location.hash)
  const roomHash='#tham-gia/'+code
@@ -1104,6 +1108,8 @@ function showGroupCheckoutPage({code,step,groupName,title,body,foot,back,busy}){
  const roomBack=before?.code===code?history.state?.dopGroupCheckout?.roomBack===true:
   location.hash===roomHash&&priorPanel?.url===location.href
  if(drawerOpen)closeDrawer(true,true)
+ // Mark the room entry beneath checkout so Back is a deliberate review, not a redirect loop.
+ if(!before&&roomBack&&!isGroupReviewEntry(code))history.replaceState({...history.state,dopGroupReview:code},'')
  layers.detach()
  // One history entry per checkout. The in-page Back action changes payment to receiving
  // without creating a duplicate room entry. Browser Back returns to the quick cart.
@@ -1134,7 +1140,7 @@ function leaveGroupCheckoutPage(code){
  clearGroupCheckoutPage()
  // A direct deep link has no prior room; replace it before opening the room once.
  history.replaceState({},'',location.pathname+location.search)
- return native.openGroup(code)
+ return native.openGroup(code,{review:true})
 }
 
 function panel(title,content=null,foot=null,back='',left=false,notice=false,
@@ -2700,7 +2706,7 @@ window.addEventListener('focus',enforceDeadline)
 enforceDeadline()
 const native=commerce?createNativeCommerce({api:commerce,panel,go,notify,close:closeDrawer,copy:copyText,
  refreshCount:refreshLiveCount,isOpen:()=>drawerOpen||!groupCheckoutHost.hidden,drawer,makeId,
- showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,groupCheckoutHost}):null
+ showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost}):null
 if(live){
  void native.restoreShopping().then(refreshLiveCount)
  window.addEventListener('pageshow',()=>void native.restoreShopping().then(refreshLiveCount))

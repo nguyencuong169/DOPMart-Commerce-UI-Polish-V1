@@ -376,3 +376,51 @@ body:has(#v43-group-checkout-page) .toast-wrap { inset-block:calc(74px + env(saf
 #v43-group-checkout-page .group-tracking-link .btn { min-height:44px; }
 #v43-group-checkout-page .group-own-receipt { min-width:0; }
 #v43-group-checkout-page .progress { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); list-style:none; padding:var(--space-1) 0 0; margin:0; }
+
+/* Room desk: one line for progress, one task, one compact group summary. */
+#v43-group-checkout-page .group-toolbar,
+#v43-group-checkout-page .group-roster-head { display:grid; gap:var(--space-2); min-width:0; }
+#v43-group-checkout-page .group-ready-count {
+ margin:0; color:var(--secondary); font-size:var(--label); font-variant-numeric:tabular-nums;
+}
+@media(min-width:901px) {
+ #v43-group-checkout-page .group-page-wrap { max-width:1040px; }
+ #v43-group-checkout-page .group-page-body { padding-block:var(--space-3) var(--space-5); }
+ #v43-group-checkout-page .native-group-flow { gap:var(--space-4); }
+ #v43-group-checkout-page .group-toolbar {
+  grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  gap:var(--space-2) var(--space-5); padding-block-end:var(--space-2);
+  border-block-end:1px solid var(--divider);
+ }
+ #v43-group-checkout-page .group-toolbar > :only-child { grid-column:1/-1; }
+ #v43-group-checkout-page .group-toolbar .group-steps { max-width:480px; }
+ #v43-group-checkout-page .group-toolbar .native-group-meta { padding:0; }
+ #v43-group-checkout-page .group-room-status { flex:0 1 auto; }
+ #v43-group-checkout-page .group-roster-head {
+  grid-template-columns:minmax(0,1fr) auto; align-items:baseline;
+ }
+ /* Expanded desktop rows already say who is still choosing. Keep the hint when collapsed. */
+ #v43-group-checkout-page .native-group-roster:has(details[open]) .group-waiting { display:none; }
+ #v43-group-checkout-page .group-roster-details summary {
+  padding-block:var(--space-2); align-content:center; color:var(--secondary);
+  font-size:var(--label); border-block-start:1px solid var(--divider);
+ }
+ #v43-group-checkout-page .native-group-roster .member-head {
+  display:flex; align-items:baseline; justify-content:space-between; gap:var(--space-2);
+ }
+ #v43-group-checkout-page .native-group-roster .member-head span { text-align:end; }
+ #v43-group-checkout-page #v43-group-picker {
+  padding-block-start:var(--space-3); border-block-start:1px solid var(--divider);
+ }
+ #v43-group-checkout-page .group-product-picker {
+  display:grid; grid-template-columns:minmax(0,1fr) auto;
+  align-items:end; gap:var(--space-2) var(--space-3);
+ }
+ #v43-group-checkout-page .group-product-picker > h3 { grid-column:1/-1; }
+ #v43-group-checkout-page .group-product-picker > .btn { min-height:48px; }
+ #v43-group-checkout-page .group-page-actions {
+  display:flex; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-3) var(--space-5);
+ }
+ #v43-group-checkout-page .group-page-actions .price-row { flex:0 1 auto; gap:var(--space-4); }
+ #v43-group-checkout-page .group-page-actions .btn { flex:0 1 auto; width:auto; min-width:min(100%,220px); }
+}

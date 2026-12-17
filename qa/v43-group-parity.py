@@ -55,7 +55,8 @@ def take(page, v43, label):
 def add_milk(page, v43):
     ui = pane(page, v43)
     if v43:
-        ui.get_by_role("button", name="Thêm món", exact=True).click()
+        if not ui.get_by_label("Chọn sản phẩm").is_visible():
+            ui.get_by_role("button", name="Thêm món", exact=True).click()
         ui.get_by_label("Chọn sản phẩm").select_option(SKU)
     else:
         ui.get_by_role("button", name=re.compile("^Chọn sản phẩm:")).click()
@@ -135,7 +136,9 @@ with sync_playwright() as p:
         for page, native in ((host, v43_host), (member, not v43_host)):
             ui = pane(page, native)
             if native:
-                ui.get_by_role("button", name="Thêm món", exact=True).click()
+                if not ui.get_by_label("Chọn sản phẩm").is_visible():
+                    ui.get_by_role("button", name="Thêm món", exact=True).click()
+                expect(ui.get_by_label("Chọn sản phẩm")).to_be_visible()
                 expect(ui.locator(f'#live-group-product option[value="{SKU}"]')).to_have_count(0)
             else:
                 ui.get_by_role("button", name=re.compile("^Chọn sản phẩm:")).click()
@@ -170,8 +173,6 @@ with sync_playwright() as p:
         for ui in (mu, hu):
             ui.get_by_role("button", name=re.compile("Chốt phần của tôi|Chốt không lấy món")).click()
             ui.get_by_role("button", name="Xác nhận chốt", exact=True).click()
-        if v43_host:
-            hu.get_by_role("button", name="Đến nhận hàng", exact=True).click()
         expect(hu.get_by_role("heading", name="Nhận hàng", exact=True)).to_be_visible()
         expect(mu.get_by_role("heading", name="Giỏ hàng đã khóa", exact=True)).to_be_visible()
         expect(mu.get_by_role("button", name="Kiểm tra tổng tiền")).to_have_count(0)
