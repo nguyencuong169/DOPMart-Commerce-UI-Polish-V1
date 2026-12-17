@@ -18,11 +18,17 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
           <stop offset=".94" stop-color="white" stop-opacity=".11"/>
           <stop offset="1" stop-color="white" stop-opacity=".18"/>
         </linearGradient>
-        <linearGradient :id="id + '-rim'" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
+        <linearGradient :id="id + '-rim'" x1=".16" x2=".69" y1="0" y2="1" gradientUnits="objectBoundingBox">
           <stop offset="0" stop-color="white"/>
-          <stop offset=".45" stop-color="lightgray"/>
-          <stop offset=".82" stop-color="whitesmoke"/>
-          <stop offset="1" stop-color="lightgray"/>
+          <stop offset=".30" stop-color="#e2e9f3"/>
+          <stop offset=".50" stop-color="#a8c5ee"/>
+          <stop offset=".71" stop-color="#5186d4"/>
+          <stop offset=".91" stop-color="#0745aa"/>
+          <stop offset="1" stop-color="#083580"/>
+        </linearGradient>
+        <linearGradient :id="id + '-rim-reflection'" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
+          <stop offset=".38" stop-color="#265dad" stop-opacity="0"/>
+          <stop offset="1" stop-color="#a8c5ee" stop-opacity=".82"/>
         </linearGradient>
         <radialGradient :id="id + '-sheen'">
           <stop offset="0" stop-color="white" stop-opacity=".88"/>
@@ -31,7 +37,8 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
         </radialGradient>
       </defs>
       <path :d="silhouette" fill="none" stroke="black" stroke-opacity=".27" stroke-width="3" transform="translate(0 1.3)"/>
-      <path :d="silhouette" :fill="'url(#' + id + '-glass)'" :stroke="'url(#' + id + '-rim)'" stroke-width="1.9" stroke-linejoin="round"/>
+      <path :d="silhouette" fill="none" :stroke="'url(#' + id + '-rim-reflection)'" stroke-width="3" stroke-linejoin="round" transform="translate(0 .65)"/>
+      <path :d="silhouette" :fill="'url(#' + id + '-glass)'" :stroke="'url(#' + id + '-rim)'" stroke-width="2.1" stroke-linejoin="round"/>
       <g :fill="'url(#' + id + '-sheen)'">
         <ellipse cx="45" cy="30" rx="17" ry="5.7" transform="rotate(-29 45 30)"/>
         <ellipse cx="93" cy="18" rx="26" ry="7.3" transform="rotate(-22 93 18)"/>
