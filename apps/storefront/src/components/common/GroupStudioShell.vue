@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { RouterLink } from 'vue-router';
-import { ArrowLeft } from '@lucide/vue';
+import BreadcrumbTrail from './BreadcrumbTrail.vue';
 import '../../assets/styles/pages/group-studio.css';
 
-const props=withDefaults(defineProps<{title:string; back:string; backLabel:string; presentation?:'studio'|'commerce'}>(), {
+const props=withDefaults(defineProps<{title:string; back:string; backLabel:string; backCrumb:string; presentation?:'studio'|'commerce'}>(), {
   presentation:'studio',
 });
 const body=ref<HTMLElement>();
@@ -13,27 +12,23 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
 
 <template>
   <main class="group-studio" :data-presentation="presentation">
-    <section v-if="presentation==='commerce'" class="gs-overview">
+    <div :class="presentation === 'commerce' ? 'gs-overview' : 'gs-shell-heading'">
       <header class="gs-head">
-        <RouterLink :to="back" class="gs-icon" :aria-label="backLabel" :title="backLabel"><ArrowLeft :size="22" aria-hidden="true"/></RouterLink>
-        <div class="gs-intro">
-          <span class="gs-kicker">Đặt hàng nhóm</span>
+        <BreadcrumbTrail class="gs-breadcrumb" compact hide-home :current="presentation === 'commerce' ? 'Đặt hàng nhóm' : title"
+          :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]">
+          <template v-if="presentation === 'studio'" #current>
+            <h1 class="gs-inline-title" aria-current="page">{{title}}</h1>
+          </template>
+        </BreadcrumbTrail>
+        <div v-if="presentation === 'commerce'" class="gs-intro">
           <h1>{{title}}</h1>
-          <p>Chọn món của bạn. Chủ nhóm khóa và đặt hàng chung.</p>
+          <p>Mỗi người chọn món. Trưởng nhóm đặt chung.</p>
         </div>
         <slot name="tools" />
       </header>
       <slot name="progress" />
-      <slot name="overview" />
-    </section>
-    <template v-else>
-      <header class="gs-head">
-        <RouterLink :to="back" class="gs-icon" :aria-label="backLabel" :title="backLabel"><ArrowLeft :size="22" aria-hidden="true"/></RouterLink>
-        <h1>{{title}}</h1>
-        <slot name="tools" />
-      </header>
-      <slot name="progress" />
-    </template>
+      <slot name="overview" v-if="presentation === 'commerce'" />
+    </div>
     <div ref="body" class="gs-scroll"><div class="gs-inner"><slot /></div></div>
     <footer v-if="$slots.footer" class="gs-foot"><div class="gs-foot-inner"><slot name="footer" /></div></footer>
   </main>

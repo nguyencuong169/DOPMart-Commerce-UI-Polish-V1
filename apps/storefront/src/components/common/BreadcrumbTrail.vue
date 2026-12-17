@@ -2,22 +2,22 @@
 import { RouterLink, type RouteLocationRaw } from "vue-router";
 import { ChevronRight } from "@lucide/vue";
 
-defineProps<{ parents?: readonly { label: string; to: RouteLocationRaw }[]; current: string }>();
+defineProps<{ parents?: readonly { label: string; to: RouteLocationRaw; ariaLabel?: string }[]; current: string; compact?: boolean; hideHome?: boolean }>();
 </script>
 
 <template>
-  <nav class="breadcrumb-trail" aria-label="Đường dẫn">
+  <nav class="breadcrumb-trail" :class="{ 'breadcrumb-trail--compact': compact }" aria-label="Đường dẫn">
     <ol role="list">
-      <li><RouterLink to="/">Trang chủ</RouterLink></li>
+      <li v-if="!hideHome"><RouterLink to="/">Trang chủ</RouterLink></li>
       <li v-for="(parent, i) in parents" :key="i">
-        <ChevronRight :size="13" aria-hidden="true" />
+        <ChevronRight v-if="!hideHome || i > 0" :size="13" aria-hidden="true" />
         <RouterLink :to="parent.to" custom v-slot="{ href, navigate }">
-          <a :href="href" @click="navigate">{{ parent.label }}</a>
+          <a :href="href" :aria-label="parent.ariaLabel" @click="navigate">{{ parent.label }}</a>
         </RouterLink>
       </li>
       <li>
-        <ChevronRight :size="13" aria-hidden="true" />
-        <span aria-current="page">{{ current }}</span>
+        <ChevronRight v-if="!hideHome || parents?.length" :size="13" aria-hidden="true" />
+        <slot name="current"><span aria-current="page">{{ current }}</span></slot>
       </li>
     </ol>
   </nav>
@@ -49,5 +49,13 @@ a:focus-visible { outline: 2px solid var(--commerce-focus); outline-offset: 3px;
 @media (max-width: 767px) {
   .breadcrumb-trail { font-size: 12px; margin-block-end: 10px; }
   ol, li { column-gap: 6px; }
+}
+.breadcrumb-trail--compact { margin: 0; font-size: 12px; }
+.breadcrumb-trail--compact ol { align-items: center; gap: 0 6px; }
+.breadcrumb-trail--compact li { align-items: center; gap: 5px; }
+.breadcrumb-trail--compact svg { width: 11px; height: 11px; }
+.breadcrumb-trail--compact a { display: inline-flex; align-items: center; min-height: 32px; }
+@media (pointer: coarse) {
+  .breadcrumb-trail--compact a { min-height: 36px; }
 }
 </style>

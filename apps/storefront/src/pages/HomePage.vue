@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useScrollReveal } from "../composables/useScrollReveal";
 import {
   products,
@@ -24,36 +24,15 @@ import GroupOrderBanner from "../components/home/GroupOrderBanner.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { RouterLink } from "vue-router";
-import { UsersRound, RotateCcw, Package, ArrowRight } from "@lucide/vue";
-import * as customer from "../services/customer";
-import { activeGroup, browseGroup, groupMenuVisible } from "../stores/groupShopping";
-import { orderState, loadOrders } from "../stores/orders";
-import { isActiveOrder } from "../utils/customerOrders";
-import { formatMoney } from "../utils/formatMoney";
+import { ArrowRight } from "@lucide/vue";
 const HOME_SHELF_LIMIT = 6;
 const HOME_COMBO_LIMIT = 5;
 const homeRoot = ref<HTMLElement | null>(null);
 useScrollReveal(homeRoot);
 const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
-const isSignedIn = computed(() => (customer.remote ? customer.connected.value : false));
 const hasCatalogItems = computed(() => products.length > 0);
 const showEmptyCatalog = computed(
   () => !loading.value && !initialLoading.value && !error.value && !hasCatalogItems.value,
-);
-const liveGroup = computed(() => (groupMenuVisible.value &&
-  (browseGroup.value || activeGroup.value?.status === 'ORDERED')) ? activeGroup.value : null);
-const activeOrder = computed(() =>
-  [...orderState.orders]
-    .filter((o) => isActiveOrder(o.statusKey))
-    .sort((a, b) => b.isoDate.localeCompare(a.isoDate))[0] ?? null,
-);
-const latestDeliveredOrder = computed(() =>
-  [...orderState.orders]
-    .filter((o) => o.statusKey === "delivered" || o.statusKey === "completed")
-    .sort((a, b) => b.isoDate.localeCompare(a.isoDate))[0] ?? null,
-);
-const showWorkspaceStrip = computed(
-  () => Boolean(liveGroup.value || activeOrder.value || latestDeliveredOrder.value),
 );
 const personalized = computed(
   () =>
@@ -103,11 +82,7 @@ const shelves = computed(() => {
 const shelfProductIds = computed(() => shelves.value.flatMap((shelf) => shelf.items.map((item) => item.id)));
 function loadHome() {
   void Promise.all([loadProducts(), loadCategories(), loadCombos()]);
-  if (isSignedIn.value) void loadOrders();
 }
-watch(isSignedIn, (signedIn) => {
-  if (signedIn) void loadOrders();
-});
 onMounted(loadHome);
 </script>
 <template>
@@ -115,51 +90,6 @@ onMounted(loadHome);
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />
-    <section
-      v-if="showWorkspaceStrip"
-      class="container office-quick-strip-wrap"
-      aria-label="Tiện ích nhanh văn phòng"
-      data-reveal
-    >
-      <div class="office-quick-strip">
-        <RouterLink
-          v-if="liveGroup"
-          :to="{ name: 'group-order', params: { code: liveGroup.inviteCode } }"
-          class="office-quick-pill office-quick-pill--group"
-        >
-          <span class="office-quick-icon"><UsersRound :size="16" aria-hidden="true" /></span>
-          <span class="office-quick-copy">
-            <strong>{{ liveGroup.name || "Phòng đặt nhóm đang mở" }}</strong>
-            <small>{{ browseGroup ? 'Giỏ nhóm · ' + browseGroup.label : 'Theo dõi đơn nhóm' }}</small>
-          </span>
-          <ArrowRight class="office-quick-arrow" :size="15" aria-hidden="true" />
-        </RouterLink>
-        <RouterLink
-          v-if="activeOrder"
-          :to="{ name: 'orders', query: { order: activeOrder.id } }"
-          class="office-quick-pill"
-        >
-          <span class="office-quick-icon"><Package :size="16" aria-hidden="true" /></span>
-          <span class="office-quick-copy">
-            <strong>Đơn #{{ activeOrder.id }} · {{ activeOrder.status }}</strong>
-            <small>Theo dõi giao tận văn phòng</small>
-          </span>
-          <ArrowRight class="office-quick-arrow" :size="15" aria-hidden="true" />
-        </RouterLink>
-        <RouterLink
-          v-if="latestDeliveredOrder"
-          :to="{ name: 'orders', query: { order: latestDeliveredOrder.id, rebuy: '1' } }"
-          class="office-quick-pill"
-        >
-          <span class="office-quick-icon"><RotateCcw :size="16" aria-hidden="true" /></span>
-          <span class="office-quick-copy">
-            <strong>Đặt lại đơn quen #{{ latestDeliveredOrder.id }}</strong>
-            <small>{{ formatMoney(latestDeliveredOrder.total) }} · Chọn lại món nhanh</small>
-          </span>
-          <ArrowRight class="office-quick-arrow" :size="15" aria-hidden="true" />
-        </RouterLink>
-      </div>
-    </section>
     <div v-if="error && !hasCatalogSnapshot" class="container commerce214-home-state">
       <EmptyState
         variant="error"
@@ -265,111 +195,10 @@ onMounted(loadHome);
   opacity: 1;
   transform: none;
 }
-.office-quick-strip-wrap {
-  margin-top: 16px;
-}
-.office-quick-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 10px;
-}
-.office-quick-pill {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--commerce-control-radius, 10px);
-  border: 1px solid var(--commerce-line);
-  background: var(--commerce-paper);
-  color: var(--commerce-ink);
-  text-decoration: none;
-  box-shadow: var(--commerce-panel-shadow);
-  transition:
-    border-color 160ms var(--ease-out),
-    transform 160ms var(--ease-out),
-    background-color 160ms var(--ease-out),
-    box-shadow 180ms var(--ease-out);
-}
-.office-quick-arrow {
-  flex-shrink: 0;
-  color: var(--commerce-muted);
-  transition: transform 160ms var(--ease-out), color 160ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .office-quick-pill:hover {
-    border-color: color-mix(in srgb, var(--commerce-action) 48%, var(--commerce-line));
-    box-shadow: var(--shadow-card-hover);
-    transform: translateY(-2px);
-  }
-  .office-quick-pill:hover .office-quick-arrow {
-    color: var(--commerce-action);
-    transform: translateX(3px);
-  }
-  .office-quick-pill--group:hover {
-    border-color: color-mix(in srgb, var(--pantry-green) 58%, var(--commerce-line));
-  }
-  .office-quick-pill--group:hover .office-quick-arrow {
-    color: var(--commerce-success);
-  }
-}
-.office-quick-pill:active {
-  transform: scale(0.985);
-}
-.office-quick-pill:focus-visible {
-  outline: 2px solid var(--commerce-focus);
-  outline-offset: 2px;
-}
-.office-quick-pill--group {
-  border-color: color-mix(in srgb, var(--pantry-green) 32%, var(--commerce-line));
-  background: color-mix(in srgb, var(--pantry-green) 5%, var(--commerce-paper));
-}
-.office-quick-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  background: var(--commerce-action-soft);
-  color: var(--commerce-action);
-}
-.office-quick-pill--group .office-quick-icon {
-  background: var(--commerce-success-bg);
-  color: var(--commerce-success);
-}
-.office-quick-copy {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.office-quick-copy strong {
-  font-size: 13.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.office-quick-copy small {
-  font-size: 12.5px;
-  color: var(--commerce-muted);
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 #storefront-view > .home-voucher-fallback {
   max-width: var(--container-max-width);
   margin-inline: auto;
   padding-inline: var(--commerce-page-gutter);
-}
-@media (max-width: 767px) {
-  .office-quick-strip { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .office-quick-pill { padding: 7px 10px; gap: 8px; }
-  .office-quick-copy strong { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) {
   :deep([data-reveal]),
@@ -378,11 +207,6 @@ onMounted(loadHome);
     opacity: 1;
     transform: none;
     transition: none;
-  }
-  .office-quick-pill,
-  .office-quick-arrow {
-    transition: none;
-    transform: none;
   }
 }
 </style>

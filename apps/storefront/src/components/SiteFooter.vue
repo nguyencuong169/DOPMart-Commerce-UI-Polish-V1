@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { groupCartEntry } from '../utils/groupLifecycle';
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ChevronDown, Clock3, ShoppingBag, Truck } from '@lucide/vue';
@@ -23,7 +24,7 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
       <nav aria-label="Mua sắm"><RouterLink to="/products">Tất cả sản phẩm</RouterLink><RouterLink v-for="category in shopCategories" :key="category.id" :to="`/products?category=${encodeURIComponent(category.id)}`">{{ category.name }}</RouterLink></nav>
     </details>
     <details class="footer-group" :open="desktop"><summary>Khách hàng <ChevronDown :size="16" aria-hidden="true"/></summary>
-      <nav aria-label="Hỗ trợ"><RouterLink to="/group-start">Đặt nhóm</RouterLink><RouterLink to="/account">Tài khoản của tôi</RouterLink><RouterLink to="/orders">Theo dõi đơn hàng</RouterLink><RouterLink to="/cart">Giỏ hàng</RouterLink><RouterLink to="/deals">Ưu đãi</RouterLink></nav>
+      <nav aria-label="Hỗ trợ"><RouterLink :to="groupCartEntry">Đặt nhóm</RouterLink><RouterLink to="/account">Tài khoản của tôi</RouterLink><RouterLink to="/orders">Theo dõi đơn hàng</RouterLink><RouterLink to="/cart">Giỏ hàng</RouterLink><RouterLink to="/deals">Ưu đãi</RouterLink></nav>
     </details>
     <details class="footer-group footer-service" :open="desktop"><summary>Thông tin cửa hàng <ChevronDown :size="16" aria-hidden="true"/></summary>
       <div class="footer-service-content"><p><Clock3/> 8:30 – 17:30</p><p><Truck/> Giao hàng tại văn phòng</p><p class="footer-perk"><ShoppingBag/><span><strong>Miễn phí giao hàng nội bộ</strong><small>Ưu đãi được xác nhận tại bước thanh toán.</small></span></p></div>

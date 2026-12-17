@@ -27,3 +27,6 @@ export function parseGroupInvite(raw:string){
  const code=value.match(/(?:#tham-gia|\/group-order)\/([A-Za-z0-9_-]{1,200})(?:[?#/]|$)/)?.[1]??value
  return /^[A-Za-z0-9_-]{1,200}$/.test(code)?code:null
 }
+
+export const groupCartEntryHash = '#cart-group-order';
+export const groupCartEntry = '/cart' + groupCartEntryHash;

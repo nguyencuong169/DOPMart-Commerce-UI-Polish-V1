@@ -8,7 +8,7 @@ import { products } from '../../stores/catalog';
 import { getProductArtwork } from '../../utils/productArtwork';
 import { stockLimit } from '../../utils/guestCart';
 import { resolveCardPriceUnit } from '../../utils/productCardDisplay';
-import { parseGroupInvite } from '../../utils/groupLifecycle';
+import { groupCartEntry, parseGroupInvite } from '../../utils/groupLifecycle';
 import { formatMoney } from '../../utils/formatMoney';
 import { pickGroupProducts } from '../../utils/groupPicks';
 import DopSelect from '../common/DopSelect.vue';
@@ -44,7 +44,7 @@ async function handleCreateGroup() {
   }
   if (!customer.connected.value) {
     actions.showToast('Đăng nhập để mở phòng đặt đơn nhóm cùng đồng nghiệp.');
-    void router.push({ name: 'login', query: { redirect: '/group-start' } });
+    void router.push({ name: 'login', query: { redirect: groupCartEntry } });
     return;
   }
   busy.value = true;

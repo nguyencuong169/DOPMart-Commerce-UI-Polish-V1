@@ -12,7 +12,7 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
 </script>
 
 <template>
-  <GroupStudioShell title="Đặt hàng nhóm" back="/cart" back-label="Về giỏ hàng">
+  <GroupStudioShell title="Nhóm của tôi" back="/cart" back-crumb="Giỏ hàng" back-label="Về giỏ hàng">
     <div class="group-history-page gs-desk">
       <section v-if="activeGroup" class="gs-desk" aria-label="Giỏ nhóm đang hoạt động">
         <h2>Nhóm đang hoạt động</h2>
@@ -22,7 +22,7 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
         </RouterLink>
         <div v-if="activeGroup.status==='OPEN'" class="gs-actions">
           <button class="gs-button" :aria-pressed="shoppingMode==='personal'" @click="setShoppingMode('personal')">Mua cá nhân</button>
-          <RouterLink v-if="canAddGroup()" class="gs-button" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" @click="setShoppingMode('group')">Tiếp tục mua nhóm</RouterLink>
+          <RouterLink v-if="canAddGroup()" class="gs-button" :to="{name:'catalog'}" @click="setShoppingMode('group')">Tiếp tục mua nhóm</RouterLink>
         </div>
       </section>
       <section v-if="history.length" class="gs-desk" aria-label="Lịch sử đơn nhóm">
@@ -35,6 +35,6 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
       <p v-if="loading" class="gs-muted">Đang tải…</p>
       <p v-else-if="!activeGroup&&!history.length" class="gs-muted">Bạn chưa có đơn nhóm đang hoạt động.</p>
     </div>
-    <template #footer><RouterLink to="/products" class="gs-button gs-primary">Tiếp tục mua sắm</RouterLink></template>
+    <template #footer><RouterLink to="/products" class="gs-button gs-primary" @click="setShoppingMode('personal')">Mua cá nhân</RouterLink></template>
   </GroupStudioShell>
 </template>

@@ -3,14 +3,13 @@ import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import { computed, ref, onMounted } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink } from "vue-router";
 import {
   ArrowLeft,
   ArrowRight,
   Trash2,
   Truck,
   Ticket,
-  UsersRound,
   LockKeyhole,
   AlertCircle,
   Plus,
@@ -39,6 +38,7 @@ import {
   type PromoThreshold,
 } from "../utils/voucherProgress";
 import { shoppingReturn } from "../stores/shoppingJourney";
+import { groupMenuVisible, setShoppingMode } from "../stores/groupShopping";
 import { formatMoney } from "../utils/formatMoney";
 import { needsCartQuantityReview } from "../utils/cartTotals";
 import { useCartTotals } from "../composables/useCartTotals";
@@ -47,21 +47,18 @@ import QuantitySelector from "../components/common/QuantitySelector.vue";
 import DopSelect from "../components/common/DopSelect.vue";
 import ProductCard from "../components/ProductCard.vue";
 import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
+import CartGroupEntry from "../components/common/CartGroupEntry.vue";
 
-const router = useRouter();
-const groupDuration = ref(30);
-const groupDurationOptions = [
-  { value: 15, label: "15 phút" },
-  { value: 30, label: "30 phút" },
-  { value: 60, label: "60 phút" },
-];
+// This route is the personal basket, including the add buttons on its recommended items.
+// Switching mode does not forget the active group or change either basket.
+setShoppingMode("personal");
+const cartTitle = computed(() => groupMenuVisible.value ? "Giỏ cá nhân" : "Giỏ hàng");
 const budgetOptions = [
   { value: 0, label: "Mọi mức giá" },
   { value: 15000, label: "Đến 15.000đ" },
   { value: 30000, label: "Đến 30.000đ" },
   { value: 50000, label: "Đến 50.000đ" },
 ];
-const groupBusy = ref(false);
 const totals = useCartTotals();
 const comboOffers = computed(() =>
   products
@@ -78,31 +75,6 @@ const comboOffers = computed(() =>
     )
     .slice(0, 3),
 );
-async function createGroupOrder() {
-  if (groupBusy.value) return;
-  if (!customer.remote) {
-    actions.showToast("Đặt nhóm cần kết nối API và tài khoản khách hàng.", "error");
-    return;
-  }
-  if (!customer.connected.value) {
-    void router.push({ name: "login", query: { redirect: "/cart" } });
-    return;
-  }
-  groupBusy.value = true;
-  try {
-    const group = await customer.request<{ inviteCode: string }>(
-      "/commerce/group-orders",
-      "POST",
-      { name: "Đơn nhóm DOP Mart", durationMinutes: groupDuration.value },
-    );
-    await router.push({ name: "group-order", params: { code: group.inviteCode } });
-  } catch {
-    actions.showToast("Chưa tạo được nhóm đặt hàng. Vui lòng thử lại.", "error");
-  } finally {
-    groupBusy.value = false;
-  }
-}
-
 const enriched = computed(() => totals.value.enriched);
 const selected = computed(() => totals.value.selectedItems);
 const rawQty = (id: string) => commerce.cart.find((i) => i.id === id)?.qty ?? 0;
@@ -222,11 +194,11 @@ async function removeSelected() {
     :class="{ 'has-purchase-rail': enriched.length }"
   >
     <div class="container">
-      <BreadcrumbTrail current="Giỏ hàng" />
+      <BreadcrumbTrail :current="cartTitle" />
       <PurchasePageHeader
         step="cart"
         kicker="DOP MART · MUA SẮM"
-        title="Giỏ hàng"
+        :title="cartTitle"
         :description="
           enriched.length
             ? enriched.length + ' loại sản phẩm trong giỏ'
@@ -254,40 +226,10 @@ async function removeSelected() {
             <ArrowRight :size="18" aria-hidden="true" /></RouterLink
         ></template>
       </EmptyState>
+      <CartGroupEntry v-if="!commerce.cart.length" class="cart-group-entry--empty" />
       <div v-else class="purchase-layout">
         <div class="purchase-column">
-          <section id="cart-group-order" class="purchase-panel cart25-team">
-            <div class="cart25-team-icon">
-              <UsersRound :size="24" aria-hidden="true" />
-            </div>
-            <div class="cart25-team-content">
-              <div class="cart25-team-info">
-                <h2>Gom đơn cùng đồng nghiệp</h2>
-                <p>Tạo nhóm riêng để cùng chọn món, giao chung 1 đơn tận văn phòng.</p>
-              </div>
-              <div class="cart25-team-controls">
-                <div class="cart25-team-duration">
-                  <DopSelect
-                    :model-value="groupDuration"
-                    :options="groupDurationOptions"
-                    label="Thời gian mở nhóm"
-                    :show-label="false"
-                    size="lg"
-                    :disabled="groupBusy"
-                    @change="groupDuration = Number($event)"
-                  />
-                </div>
-                <button
-                  type="button"
-                  class="purchase-btn purchase-btn-primary cart-group-cta"
-                  :disabled="groupBusy"
-                  @click="createGroupOrder"
-                >
-                  <UsersRound :size="18" aria-hidden="true"/> {{ groupBusy ? "Đang tạo nhóm…" : "Đặt nhóm" }} <ArrowRight :size="17" aria-hidden="true"/>
-                </button>
-              </div>
-            </div>
-          </section>
+          <CartGroupEntry />
           <section
             v-if="enriched.length"
             class="purchase-panel cart25-items"
