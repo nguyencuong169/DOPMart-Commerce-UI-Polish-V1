@@ -1,4 +1,4 @@
-"""Check the clean ProductDetail, two shadows, and a single reduced-motion-aware liquid-glass breath."""
+"""Check the clean ProductDetail, two shadows, matched unit/depth edges and a reduced-motion-aware pack lift."""
 import os
 import re
 from urllib.parse import quote, urlparse
@@ -12,12 +12,12 @@ products=[
 ]
 shots.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
     for width,height,motion in [(2560,1304,"no-preference"),(1440,900,"no-preference"),(390,844,"no-preference"),(390,844,"reduce"),(320,568,"no-preference")]:
+        browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage",*os.getenv("V43_CHROME_ARGS","").split()])
         page=browser.new_page(viewport=dict(width=width,height=height),has_touch=width<800,reduced_motion=motion)
         errors=[]
         page.on("pageerror",lambda error:errors.append(str(error)))
-        page.route("**/api/products?*",lambda r:r.fulfill(json=products))
+        page.route("**/api/products*",lambda r:r.fulfill(json=products))
         page.route("**/api/categories",lambda r:r.fulfill(json=[{"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"},{"id":"snacks","name":"Snack"}]))
         page.route("**/uploads/products/**",lambda r:r.fulfill(path=assets/urlparse(r.request.url).path.lstrip("/")) if (assets/urlparse(r.request.url).path.lstrip("/")).is_file() else r.fulfill(status=404))
         screen=page.locator("#stage>.screen:last-child")
@@ -84,12 +84,17 @@ with sync_playwright() as pw:
                 width:x.querySelector('.depth-face').getBoundingClientRect().width,
                 available:x.closest('.detail-depth').getBoundingClientRect().width,
                 animation:getComputedStyle(x.querySelector('.depth-face'),'::after').animationName,
-                count:getComputedStyle(x.querySelector('.depth-face'),'::after').animationIterationCount,
+                rim:getComputedStyle(x.querySelector('.depth-face'),'::after').color,
+                selectedBorder:getComputedStyle(x.closest('.screen').querySelector('.sizes button[aria-pressed=true], .sizes button[data-state=on]')).borderTopColor,
+                packAnimation:getComputedStyle(x.closest('.detail-stage').querySelector('.ground-pack>.ground-art-window')).animationName,
+                count:getComputedStyle(x.closest('.detail-stage').querySelector('.ground-pack>.ground-art-window')).animationIterationCount,
                 tint:getComputedStyle(x).getPropertyValue('--depth-pack-tint')
             })""")
             assert layers["scale"]=="none" and 1.2<=layers["stroke"]<=3.2 and layers["bevelStroke"]=="0px" and "dop-depth-relief" in layers["relief"] and layers["edge"]==layers["badge"] and layers["width"]<=layers["available"]+1,layers
             assert "dop-depth-glass-rim" in layers["glass"] and layers["fill"].count("gradient")==3,layers
-            assert layers["animation"]==("none" if motion=="reduce" else "depth-breath") and layers["count"]=="1",layers
+            assert layers["outline"]==layers["rim"]==layers["edge"]==layers["selectedBorder"],layers
+            assert layers["animation"]=="none",layers
+            assert layers["packAnimation"]==("none" if motion=="reduce" else "detail-pack-spotlight") and layers["count"]=="1",layers
             assert layers["tint"].startswith("hsl(") and layers["ink"]=="rgba(0, 0, 0, 0)",layers
             outlines[tag]=layers["outline"]
             if tag=="milk":
@@ -131,17 +136,18 @@ with sync_playwright() as pw:
                 posterOffset:center(poster)-axis,
                 width:lines.map(line=>line.getBoundingClientRect().width),
                 available:poster.width,
-                switcherOffset:center(stage.nextElementSibling.getBoundingClientRect())-axis,
+                switcherOffset:stage.nextElementSibling.getClientRects().length ? center(stage.nextElementSibling.getBoundingClientRect())-axis : null,
                 art:stage.querySelector('.ground-pack').getBoundingClientRect().height,
+                stageHeight:stage.getBoundingClientRect().height,
                 badge:stage.querySelector('.detail-amount').getBoundingClientRect().left-axis,
                 size:lines.map(line=>getComputedStyle(line).fontSize),
             }
         }""")
-        assert max(geometry["width"])<=geometry["available"] and abs(geometry["switcherOffset"])<1,geometry
+        assert max(geometry["width"])<=geometry["available"] and (geometry["switcherOffset"] is None or abs(geometry["switcherOffset"])<1),geometry
         assert abs(geometry["posterOffset"])<1 and max(map(abs,geometry["offset"]))<1 and len(set(geometry["size"]))==1,geometry
         if width>=1440:
             ratio=float(geometry["size"][0].removesuffix("px"))/geometry["art"]
-            assert (.49 if width>=2560 else .42)<ratio<.51,geometry
+            assert .34<ratio<.48 and geometry["art"]>=geometry["stageHeight"]*.88,geometry
             assert .34<=geometry["badge"]/geometry["art"]<=.44,geometry
         page.screenshot(path=str(shots/f"{width}-clean-xylitol.png"))
         if width==1440:
@@ -159,5 +165,5 @@ with sync_playwright() as pw:
         expect(layer).to_be_hidden()
         expect(screen.locator("h1")).to_be_visible()
         assert not errors,errors
-        page.close()
+        browser.close()
         print(f"PASS {width}×{height} {motion}: clean backdrop, two shadows, stable layered art")

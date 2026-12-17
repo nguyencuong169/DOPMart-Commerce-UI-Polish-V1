@@ -1,17 +1,15 @@
-/* The glass fill stays translucent; both rim layers share the purchase accent. */
+/* Glass tint stays independent; the outlines use the selected-unit edge exactly. */
 .detail-depth{
- /* Use the same frame as the pack. A wide/tall viewport must not make
-    the image outgrow its backdrop lettering; width remains the fit limit. */
- --depth-size:min(calc(var(--detail-art-height) * .5),calc(var(--detail-frame-width) * .365));
+ /* Keep backdrop typography at its own scale while the foreground pack grows. */
+ --depth-size:min(calc(var(--detail-poster-art) * .5),calc(var(--detail-frame-width) * .365));
  --depth-fit:2.92;
  /* Fill the portrait column edge to edge; leave room only for the glass rim. */
  --depth-edge-clearance:3px;
  --depth-lift:clamp(20px,13cqh,84px);
  --depth-color:var(--depth-pack-tint,var(--detail-accent));
- --depth-rim:color-mix(in srgb,var(--on-brand) 66%,var(--detail-accent));
+ --depth-rim:var(--detail-selection-edge);
  --depth-rim-opacity:.84;--depth-edge-opacity:.52;
- --depth-outline-size:clamp(1.4px,calc(var(--detail-art-height) * .0041),3.2px);
- --depth-outline:color-mix(in srgb,color-mix(in srgb,var(--depth-rim) 75%,var(--detail-accent)) 84%,transparent);
+ --depth-outline-size:clamp(1.35px,calc(var(--detail-poster-art) * .0037),2.7px);
  --depth-sheen:color-mix(in srgb,color-mix(in srgb,var(--on-brand) 65%,var(--depth-color)) 64%,transparent);
  --depth-haze:color-mix(in srgb,var(--depth-color) 34%,transparent);
  --depth-core:color-mix(in srgb,var(--depth-color) 8%,transparent);
@@ -33,13 +31,13 @@
 .depth-face{
  position:relative;display:block;flex:none;font:inherit;color:transparent;background:var(--depth-fill);
  -webkit-background-clip:text;background-clip:text;
- -webkit-text-stroke:var(--depth-outline-size) var(--depth-outline);
+ -webkit-text-stroke:var(--depth-outline-size) var(--depth-rim);
  /* Keep cap height and baselines stable. Only wide names condense along X. */
  scale:var(--depth-poster-scale,min(1,calc(var(--depth-fit) / var(--depth-line-width)))) 1;
 }
 .depth-face::before{
  content:attr(data-depth-line);position:absolute;inset:0;-webkit-text-stroke:0;
- color:var(--detail-accent);opacity:var(--depth-edge-opacity);
+ color:var(--depth-rim);opacity:var(--depth-edge-opacity);
  filter:url(#dop-depth-relief);
 }
 .depth-face::after{
@@ -48,24 +46,18 @@
  filter:url(#dop-depth-glass-rim);
 }
 [data-detail-tone=milk] .detail-depth{
- --depth-rim:color-mix(in srgb,var(--on-brand) 89%,var(--detail-accent));--depth-rim-opacity:.83;--depth-edge-opacity:.54;
- --depth-outline:color-mix(in srgb,color-mix(in srgb,var(--detail-ink) 58%,var(--detail-accent)) 76%,transparent);
+ --depth-rim-opacity:.83;--depth-edge-opacity:.54;
  --depth-sheen:color-mix(in srgb,var(--on-brand) 70%,transparent);
  --depth-haze:color-mix(in srgb,var(--depth-color) 15%,transparent);
  --depth-core:color-mix(in srgb,var(--depth-color) 3%,transparent);
  --depth-bounce:color-mix(in srgb,var(--depth-color) 17%,transparent);
-}
-@media(prefers-reduced-motion:no-preference){
- /* One rim-only breath after the route reveal; no movement or idle loop. */
- .detail-depth .depth-face::after{animation:depth-breath 1.18s ease-in-out .36s 1}
- @keyframes depth-breath{50%{opacity:min(1,calc(var(--depth-rim-opacity) + .16))}}
 }
 @media(forced-colors:active){
  /* Decorative lettering repeats the accessible product title. */
  .detail-depth{display:none}
 }
 @media(max-width:800px),(max-aspect-ratio:11/10){
- .detail-depth{--depth-size:min(calc(var(--detail-art-height) * .36),30cqw);--depth-fit:3.55;--depth-lift:clamp(12px,9cqh,45px);--depth-outline-size:clamp(1.25px,.42cqw,1.55px)}
+ .detail-depth{--depth-size:min(calc(var(--detail-poster-art) * .36),30cqw);--depth-fit:3.55;--depth-lift:clamp(12px,9cqh,45px);--depth-outline-size:clamp(1.25px,.42cqw,1.55px)}
 }
 /* On short phones, reserve the dedicated clear strip for Back. */
 @media(max-height:640px) and (max-aspect-ratio:11/10){
@@ -76,5 +68,5 @@
  }
 }
 @media(orientation:landscape) and (max-height:540px){
- .detail-depth{--depth-lift:12px;--depth-size:min(calc(var(--detail-art-height) * .46),calc(var(--detail-frame-width) * .365),24dvh)}
+ .detail-depth{--depth-lift:12px;--depth-size:min(calc(var(--detail-poster-art) * .46),calc(var(--detail-frame-width) * .365),24dvh)}
 }

@@ -12,7 +12,7 @@ import { comboPricing } from '../domain/comboPricing'
 import { adjacentLabel, detailDepthLines, detailDepthWidth, detailPresentation } from '../domain/detailPresentation'
 import ProductPack from '../components/ProductPack.vue'
 import { fitDepthPoster as vFitDepthPoster } from '../storefront/fitDepthPoster'
-import { fallbackGround, groundVars, type ProductGround } from '../domain/productGround'
+import { fallbackGround, groundVars, type ArtworkBox, type ProductGround } from '../domain/productGround'
 
 const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; neighbors?: (number | undefined)[] }>()
 const emit = defineEmits<{ size: [index: number] }>()
@@ -31,7 +31,9 @@ const packSaving = computed(()=>!selected.value.parts&&selected.value.sourceId&&
  ?Math.max(0,base.value.price*(selected.value.multiplier??1)-selected.value.price):0)
 const quantity = ref(1)
 const ground=ref<ProductGround>(fallbackGround)
-watch(sku,()=>{quantity.value=1;ground.value=fallbackGround})
+const artwork=ref<ArtworkBox>()
+const wideArt=computed(()=>!!artwork.value && artwork.value.width >= artwork.value.height * .98)
+watch(sku,()=>{quantity.value=1;ground.value=fallbackGround;artwork.value=undefined})
 watch(()=>props.limit,()=>{quantity.value=Math.min(quantity.value,props.limit)})
 const noun = computed(() => combo.value ? 'Combo' : 'Sản phẩm')
 const backDestination = computed(() => props.fromSearch ? 'kết quả tìm kiếm' : 'danh sách ' + noun.value.toLocaleLowerCase('vi'))
@@ -68,7 +70,7 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
     </div>
     <div class="portrait">
       <ComboShowcase v-if="pricing" :pricing="pricing" />
-      <div v-else class="detail-stage">
+      <div v-else class="detail-stage" :class="{ 'detail-stage-wide-art': wideArt }">
         <div v-if="depthLines.length" v-fit-depth-poster class="detail-depth" aria-hidden="true">
           <div class="detail-depth-ink">
             <span v-for="(line, index) in depthLines" :key="index"
@@ -77,7 +79,7 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
         </div>
         <div class="feature" :style="[groundVars(ground), drink ? { '--scale': scales[size] } : undefined]">
           <i class="detail-cast-shadow" aria-hidden="true"></i><i class="shade" aria-hidden="true"></i>
-          <ProductPack :key="sku" :sku="sku" studio ground reflect @floor="ground=$event" />
+          <ProductPack :key="sku" :sku="sku" studio ground reflect @floor="ground=$event" @artwork="artwork=$event" />
         </div>
         <span v-if="selected.unit" class="detail-amount">
           <span>{{ amountLines[0] }}<template v-if="amountLines[1]"><br>{{ ' ' + amountLines[1] }}</template></span>

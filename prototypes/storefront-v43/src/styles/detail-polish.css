@@ -3,6 +3,7 @@
  --detail-ink:var(--on-brand);--detail-muted:var(--secondary);
  --detail-accent:var(--detail-pack-accent,var(--accent));--detail-accent-ink:var(--on-brand);
  --detail-control:var(--control-fill);--detail-line:var(--divider);
+ --detail-selection-edge:var(--detail-accent);
  color:var(--detail-ink)
 }
 .screen[data-detail-tone][data-accent-dark-ink]{--detail-accent-ink:black}
@@ -47,12 +48,19 @@
  display:grid;grid-template: minmax(0,1fr) auto / minmax(0,1fr);gap:6px
 }
 #viewport .detail-polished .portrait:not(:has(.detail-switcher .direction:not([hidden]))){grid-template-rows:minmax(0,1fr);gap:0}
-.detail-stage{--detail-frame-width:100cqw;--detail-art-height:min(80cqh,calc(var(--detail-frame-width) * .91));--detail-art-shift:0px;position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100%;container-type:size}
+.detail-stage{
+ --detail-frame-width:100cqw;
+ --detail-poster-art:min(80cqh,calc(var(--detail-frame-width) * .91));
+ /* Fill the safe studio area, not the entire viewport or the adjacent buy column. */
+ --detail-art-height:min(96cqh,calc(var(--detail-frame-width) * 1.07));
+ --detail-art-shift:0px;
+ position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100%;container-type:size
+}
 #viewport .detail-polished .portrait .feature{height:var(--detail-art-height);width:max-content;max-width:100%;isolation:isolate;translate:0 var(--detail-art-shift)}
 
 /* Give the product stage and poster the same full-bleed desktop grid
-   cell. Only the scene expands; keep the pack and switcher at their
-   existing size limits and leave the purchase column and mobile alone. */
+   cell. The pack fits the usable part of the stage; the switcher and
+   purchase column keep their own widths. */
 @media(width > 800px) and (aspect-ratio > 11/10){
  #viewport .detail-polished .portrait:has(> .detail-stage){inline-size:calc(100% + var(--edge))}
  .detail-stage{--detail-frame-width:calc(100cqw - var(--edge))}
@@ -86,10 +94,16 @@
 }
 @media(width > 800px) and (aspect-ratio > 11/10){
  .detail-amount{
-  --detail-amount-size:clamp(48px,calc(var(--detail-art-height) * .141),88px);
+  --detail-amount-size:clamp(48px,calc(var(--detail-poster-art) * .141),88px);
   right:auto;
   left:min(calc(93% - var(--detail-amount-size)),calc(50% + var(--detail-art-height) * .39 + clamp(7px,calc(var(--detail-frame-width) * .0145),16px)));
  }
+}
+/* Wide boxes and multi-packs own the whole lower stage. Leave their
+   side label in the clear upper corner, not on top of the packaging. */
+#viewport .detail-stage-wide-art .detail-amount{
+ left:auto;right:clamp(8px,3cqw,24px);top:clamp(6px,1.5cqh,12px);bottom:auto;
+ --detail-amount-size:clamp(43px,11cqw,58px);
 }
 .combo-directions{display:contents}
 .detail-switcher{
@@ -120,7 +134,7 @@
  background:color-mix(in srgb,var(--detail-ink) 3%,transparent);
 }
 #viewport .detail-polished .purchase .sizes button:is([aria-pressed=true],[data-state=on]):enabled{
- border-color:var(--detail-accent);
+ border-color:var(--detail-selection-edge);
  background:color-mix(in srgb,var(--detail-accent) 16%,transparent);
  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--detail-accent) 32%,transparent)
 }
@@ -148,7 +162,11 @@
   grid-template-rows:minmax(max(125px,calc((100dvh - var(--detail-header)) * .42)),1fr) auto auto
  }
  #viewport .detail-polished .portrait{position:relative;height:100%;min-height:0}
- .detail-stage{--detail-art-height:min(86cqh,76cqw);--detail-art-shift:clamp(0px,calc((100cqh - 290px) * .18),27px)}
+ .detail-stage{
+  --detail-poster-art:min(86cqh,76cqw);
+  --detail-art-height:min(92cqh,85cqw);
+  --detail-art-shift:clamp(0px,calc((100cqh - 290px) * .08),12px);
+ }
  #viewport .detail-polished .return-list-heading{position:absolute;top:var(--detail-header);left:var(--edge);z-index:2;font-size:.8rem}
  #viewport .detail-polished .product-intro h1{font-size:clamp(1.34rem,6vw,2.45rem);text-wrap:wrap}
  #viewport .detail-polished .product-intro p{margin-top:4px;font-size:.83rem}
@@ -229,3 +247,23 @@
 /* Same slot/crop as the final image; no independently animated overlay. */
 .detail-photo-bridge:not(.is-cropped){position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .detail-photo-bridge.is-cropped{position:absolute;display:block;max-width:none;object-fit:fill}
+
+
+/* The same packshot that participates in the route reveal gets one small
+   spotlight lift after the sweep. The purchase UI and shelf motion stay still. */
+@media(prefers-reduced-motion:no-preference){
+ .screen:not(.retiring,[data-site-reveal]) .detail-stage:not([data-stage-art-pending]) .feature:has(.ground-pack) .ground-pack>.ground-art-window{
+  transform-origin:50% 90%;
+  animation:detail-pack-spotlight 1.15s cubic-bezier(.25,.6,.3,1) .34s 1 both
+ }
+ @keyframes detail-pack-spotlight{
+  0%,100%{translate:0 0;scale:1}
+  48%{translate:0 calc(-1 * clamp(4px,1.6cqh,11px));scale:1.024}
+ }
+ .screen:not(.retiring,[data-site-reveal]) .detail-stage:not([data-stage-art-pending]) .feature .pack-reflection{
+  animation:detail-floor-echo 1.15s ease-in-out .34s 1
+ }
+ @keyframes detail-floor-echo{
+  50%{translate:0 clamp(1px,.65cqh,4px);opacity:calc(var(--mirror-alpha) * .76)}
+ }
+}
