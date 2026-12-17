@@ -14,6 +14,7 @@ for (const width of [320, 390, 768, 1440, 1920]) {
       const bounds = el.getBoundingClientRect();
       return Array.from(el.querySelectorAll('button')).every(button => {
         const rect = button.getBoundingClientRect();
+        if (!rect.width) return true; // hidden controls (the wishlist heart needs a login) take no space
         return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
       });
     });

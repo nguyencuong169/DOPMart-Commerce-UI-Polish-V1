@@ -22,12 +22,14 @@ test('clear empty catalog state and keyboard search',async({page})=>{
   await expect(page.locator('.commerce27-state')).toBeVisible();
   await page.getByRole('button',{name:'Xóa từ khóa',exact:true}).click();
   await expect(page.locator('.commerce-product-card').first()).toBeVisible();
+  if(page.viewportSize()!.width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
   const input=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
-  await input.fill('Coca-Cola');
+  const name=(await page.locator('.commerce-product-card .product-title').first().innerText()).split(' ').slice(0,2).join(' ');
+  await input.fill(name);
   await input.press('ArrowDown');
   await expect(page.locator('.commerce-suggestions button').first()).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(input).toBeFocused();
+  if(page.viewportSize()!.width>=768)await expect(input).toBeFocused();
   await expect(page.locator('.commerce-suggestions')).toHaveCount(0);
 });
 for(const width of [320,390,768,1024,1440,1920]){

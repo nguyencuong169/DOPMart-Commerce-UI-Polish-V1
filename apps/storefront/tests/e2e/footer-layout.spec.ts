@@ -4,13 +4,18 @@ async function assertFooterAtEnd(page:Page) {
   const footer=page.locator('.site-footer.commerce-footer');
   await expect(footer).toHaveCSS('position','static');
   await expect.poll(async()=>page.evaluate(()=>{
-    // The footer must be reachable above fixed mobile navigation and purchase controls.
+    // The dark footer runs to the window edge, and its last line must clear the fixed mobile navigation and purchase controls.
     window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
-    const footer=document.querySelector('.site-footer')!.getBoundingClientRect();
+    const footerEl=document.querySelector('.site-footer')!;
+    const footer=footerEl.getBoundingClientRect();
     const fixed=Array.from(document.querySelectorAll('.mobile-bnav,.purchase-mobile-rail'))
       .filter(el=>getComputedStyle(el).position==='fixed'&&el.getBoundingClientRect().height>0)
       .map(el=>el.getBoundingClientRect().top);
-    return Math.abs(footer.bottom-Math.min(innerHeight,...fixed));
+    const lastLine=Math.max(...Array.from(footerEl.querySelectorAll('*'))
+      .filter(el=>!el.children.length&&el.textContent?.trim()&&el.checkVisibility({checkVisibilityCSS:true}))
+      .map(el=>el.getBoundingClientRect().bottom));
+    const clearance=Math.min(innerHeight,...fixed)-lastLine;
+    return Math.abs(footer.bottom-innerHeight)+(clearance<0?99:0);
   })).toBeLessThanOrEqual(2);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 }

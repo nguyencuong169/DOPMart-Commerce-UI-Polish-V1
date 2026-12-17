@@ -25,8 +25,8 @@ test.beforeEach(async ({ page }) => {
 });
 test('unit picker still opens, selects and returns to the card', async ({page})=>{
   await page.setViewportSize({width:390,height:850});
-  await page.goto('/');
-  const card=page.locator('#featured-shelf .product-card').filter({hasText:'Nước uống nhiều quy cách'});
+  await page.goto('/products');
+  const card=page.locator('.commerce-product-card').filter({hasText:'Nước uống nhiều quy cách'});
   await card.getByRole('button',{name:/Chọn quy cách/}).click();
   const dialog=card.getByRole('dialog');
   await expect(dialog).toBeVisible();

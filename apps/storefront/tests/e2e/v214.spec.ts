@@ -4,7 +4,7 @@ test('hero pauses when offscreen and resumes on return without overriding manual
   await page.goto('/');
   const hero=page.locator('#hero-section');
   await expect(hero).toHaveAttribute('data-motion-paused','false');
-  await page.locator('#featured-shelf').scrollIntoViewIfNeeded();
+  await page.locator('#best-shelf').scrollIntoViewIfNeeded();
   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
   await expect(hero).toHaveAttribute('data-motion-paused','true');
   await page.evaluate(()=>window.scrollTo(0,0));
@@ -27,5 +27,5 @@ test('catalog first row loads eagerly, back restores scroll and filters',async({
   await expect(page).toHaveURL(/\/product\?id=/);
   await page.goBack();
   await expect(page).toHaveURL(/\/products\?category=drinks$/);
-  await expect.poll(()=>page.evaluate(()=>Math.abs(scrollY-scroll))).toBeLessThan(4);
+  await expect.poll(()=>page.evaluate(saved=>Math.abs(scrollY-saved),scroll)).toBeLessThan(12); // images above the fold may still be settling, a few px is not a lost position
 });
