@@ -861,6 +861,12 @@
   min-height: clamp(460px, 56dvh, 540px);
 }
 
+@media (max-width: 767px) {
+  .storefront-layout #hero-section .campaign-banner {
+    min-height: 0;
+  }
+}
+
 .storefront-layout .storefront-content #storefront-view.commerce-home > .section-block > .container,
 .storefront-layout .storefront-content #storefront-view.commerce-home > .container {
   width: 100%;

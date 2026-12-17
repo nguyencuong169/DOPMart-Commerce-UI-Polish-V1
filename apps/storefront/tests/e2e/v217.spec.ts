@@ -5,9 +5,9 @@ test('mobile hero loads responsive artwork with original fallback',async({page})
   await page.goto('/');
   const hero=page.locator('#hero-section');
   await expect(hero.locator('.campaign-pack')).toHaveAttribute('srcset',/768w.*1448w/);
-  await expect.poll(()=>hero.locator('.campaign-pack').evaluate(img=>(img as HTMLImageElement).currentSrc)).toContain('-mobile-');
-  await hero.locator('.campaign-tab').nth(1).click();
-  await expect.poll(()=>hero.locator('.campaign-pack').evaluate(img=>(img as HTMLImageElement).currentSrc)).toContain('premium-noodles-modern-corrected-mobile-');
+  await expect.poll(()=>hero.locator('.campaign-pack').evaluate(img=>(img as HTMLImageElement).currentSrc)).toMatch(/-mobile(?:-|\.webp)/);
+  await hero.getByRole('button',{name:'Slide sau',exact:true}).click();
+  await expect.poll(()=>hero.locator('.campaign-pack').evaluate(img=>(img as HTMLImageElement).currentSrc)).toMatch(/premium-noodles-modern-corrected-mobile(?:-|\.webp)/);
   await expect(hero.locator('.campaign-burst--front')).toHaveAttribute('srcset',/768w.*1448w/);
 });
 test('catalog uses compact packshots; detail retains original and loads zoom on demand',async({page})=>{

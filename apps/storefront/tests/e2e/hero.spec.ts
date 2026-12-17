@@ -1,4 +1,20 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
+
+const themes=['brand','value','break'];
+async function selectSlide(hero:Locator,index:number){
+  const button=hero.locator('.campaign-tab').nth(index);
+  if(await button.isVisible()){
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed','true');
+  }else{
+    const current=themes.indexOf(await hero.locator('.campaign-banner').getAttribute('data-theme')??'brand');
+    if(current!==index){
+      await hero.getByRole('button',{name:(current+1)%themes.length===index?'Slide sau':'Slide trước',exact:true}).click();
+    }
+    await expect(hero.locator('.campaign-counter')).toHaveText((index+1) + '/3');
+  }
+  await expect(hero.locator('.campaign-banner')).toHaveAttribute('data-theme',themes[index]!);
+}
 
 test('campaign carousel presents one CTA per slide and navigates to the intended store section', async ({ page }) => {
   const errors: string[] = [];
@@ -6,16 +22,14 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
   await page.emulateMedia({ reducedMotion: 'reduce' });
 
   const slides = [
-    { name: 'Slide 1: Chào DOP Mart', cta: 'Khám phá DOP Mart', url: '/products' },
-    { name: 'Slide 2: Tiêu chí DOP', cta: 'Khám phá mì ly', url: '/products?category=noodles' },
-    { name: 'Slide 3: Giờ nghỉ cùng DOP', cta: 'Khám phá đồ uống', url: '/products?category=drinks' },
+    { cta: 'Xem sản phẩm', url: '/products' },
+    { cta: 'Khám phá mì ly', url: '/products?category=noodles' },
+    { cta: 'Khám phá đồ uống', url: '/products?category=drinks' },
   ];
-  for (const item of slides) {
+  for (const [index,item] of slides.entries()) {
     await page.goto('/');
     const hero = page.locator('#hero-section');
-    const tab = hero.getByRole('button', { name: item.name, exact: true });
-    await tab.click();
-    await expect(tab).toHaveAttribute('aria-pressed', 'true');
+    await selectSlide(hero,index);
     await expect(hero.locator('.campaign-cta')).toHaveCount(1);
     await expect(hero.getByRole('button', { name: item.cta, exact: true })).toBeVisible();
     await expect.poll(() => hero.locator('img').evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
@@ -65,9 +79,9 @@ test('carousel arrows wrap and reduced motion disables autoplay initially', asyn
   const hero = page.locator('#hero-section');
   await expect(hero.getByRole('button', { name: 'Phát tự động', exact: true })).toBeVisible();
   await hero.getByRole('button', { name: 'Slide trước', exact: true }).click();
-  await expect(hero.getByRole('button', { name: 'Slide 3: Giờ nghỉ cùng DOP', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(hero.locator('.campaign-banner')).toHaveAttribute('data-theme','break');
   await hero.getByRole('button', { name: 'Slide sau', exact: true }).click();
-  await expect(hero.getByRole('button', { name: 'Slide 1: Chào DOP Mart', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(hero.locator('.campaign-banner')).toHaveAttribute('data-theme','brand');
 });
 
 for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
@@ -77,7 +91,7 @@ for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
  await page.goto('/');
  const hero=page.locator('#hero-section');
  for(let i=0;i<3;i++){
- await hero.locator('.campaign-tab').nth(i).click();
+ await selectSlide(hero,i);
  await expect(hero.locator('.campaign-art-text')).toHaveCount(0);
  await expect(hero.locator('.campaign-tab-index')).toHaveCount(0);
  const fits=await hero.locator('.campaign-title span').evaluateAll(nodes=>nodes.every(n=>{
@@ -137,7 +151,7 @@ test('artwork and independent effects move continuously and can be paused', asyn
   }
   await hero.getByRole('button', { name: 'Phát tự động', exact: true }).click();
   await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-play-state', 'running');
-  await hero.locator('.campaign-tab').nth(1).click();
+  await selectSlide(hero,1);
   await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-iteration-count', 'infinite');
   await expect(hero.locator('.campaign-ingredient').first()).toHaveCSS('animation-play-state', 'running');
   await hero.getByRole('button', { name: 'Tạm dừng tự động', exact: true }).click();
@@ -152,16 +166,16 @@ test('autoplay continues with pointer hover and after manually selecting a slide
   const hero = page.locator('#hero-section');
   await hero.locator('.campaign-cta').hover();
   await page.clock.fastForward(6600);
-  await expect(hero.locator('.campaign-tab').nth(1)).toHaveAttribute('aria-pressed', 'true');
-  await hero.locator('.campaign-tab').nth(2).click();
+  await expect(hero.locator('.campaign-banner')).toHaveAttribute('data-theme','value');
+  await selectSlide(hero,2);
   await page.clock.fastForward(6600);
-  await expect(hero.locator('.campaign-tab').nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(hero.locator('.campaign-banner')).toHaveAttribute('data-theme','brand');
   await hero.getByRole('button', { name: 'Tạm dừng tự động', exact: true }).click();
   await page.clock.fastForward(6600);
-  await expect(hero.locator('.campaign-tab').nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(hero.locator('.campaign-banner')).toHaveAttribute('data-theme','brand');
   await hero.getByRole('button', { name: 'Phát tự động', exact: true }).click();
   await page.clock.fastForward(6600);
-  await expect(hero.locator('.campaign-tab').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(hero.locator('.campaign-banner')).toHaveAttribute('data-theme','value');
 });
 
 test('the original noodle ribbon and ice effect have no opaque canvas border', async ({ page }) => {
@@ -169,7 +183,7 @@ test('the original noodle ribbon and ice effect have no opaque canvas border', a
   await page.goto('/');
   const hero = page.locator('#hero-section');
   for (const index of [1, 2]) {
-    await hero.locator('.campaign-tab').nth(index).click();
+    await selectSlide(hero,index);
     const effect = hero.locator('.campaign-burst--back');
     await expect.poll(() => effect.evaluate(img => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0)).toBe(true);
     const maxEdgeAlpha = await effect.evaluate(el => {
@@ -196,7 +210,7 @@ test('studio lighting fades on all edges and ice and condensation animate indepe
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   const hero = page.locator('#hero-section');
-  await hero.locator('.campaign-tab').nth(2).click();
+  await selectSlide(hero,2);
   const lighting = page.locator('.campaign-surface-glow');
   await expect(lighting).toHaveCSS('background-image', /closest-side/);
   const rayMask = await lighting.evaluate(el => getComputedStyle(el, '::after').maskImage);
@@ -209,4 +223,25 @@ test('studio lighting fades on all edges and ice and condensation animate indepe
   await hero.getByRole('button', { name: 'Tạm dừng tự động', exact: true }).click();
   await expect(hero.locator('.campaign-droplet').first()).toHaveCSS('animation-play-state', 'paused');
   await expect(hero.locator('.campaign-ingredient--ice').first()).toHaveCSS('animation-play-state', 'paused');
+});
+
+test('keyboard focus on carousel controls pauses until explicitly resumed', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await page.goto('/');
+  const hero = page.locator('#hero-section');
+  const previous = hero.getByRole('button', { name: 'Slide trước', exact: true });
+  await page.keyboard.press('Tab');
+  await previous.focus();
+  await expect(previous).toBeFocused();
+  await expect(hero.getByRole('button', { name: 'Phát tự động', exact: true })).toBeVisible();
+  await page.clock.fastForward(6600);
+  await expect(hero.locator('.campaign-counter')).toHaveText('1/3');
+  await page.getByRole('link', { name: 'Sản phẩm', exact: true }).last().focus();
+  await page.clock.fastForward(6600);
+  await expect(hero.locator('.campaign-counter')).toHaveText('1/3');
+  await hero.getByRole('button', { name: 'Phát tự động', exact: true }).press('Enter');
+  await page.clock.fastForward(6600);
+  await expect(hero.locator('.campaign-counter')).toHaveText('2/3');
 });
