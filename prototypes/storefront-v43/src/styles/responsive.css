@@ -126,3 +126,13 @@
  .shelf-grid .item .price-line .saving{padding-inline:2px}
  .search-filters.tabs button{flex-direction:column;gap:3px;font-size:.71rem}
 }
+
+
+/* Compact rows keep their product cue at 320px without squeezing the action. */
+@media(max-width:370px){
+ .row .item-photo { display:flex; width:38px; }
+ .row .item-photo.combo-photo { display:grid; }
+ #results .item-photo { width:38px; }
+ .wishlist-row{gap:6px}
+ .wishlist-row .line-text{min-width:0}
+}

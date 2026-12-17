@@ -265,6 +265,27 @@ export const isDemoSize=(id:ItemId)=>typeof id==='number'&&id>=8&&id<16
 export const productCategoryName=(id:number)=>liveCategoryByValue.get(id)??categories[id]??'Sản phẩm'
 export const browseProductIds=(store:number|null=null)=>catalogState==='demo'||store!==null?ids:liveIds.filter(id=>(catalog[id].available??0)>0)
 export const browseCombos=()=>catalogState==='demo'?combos:liveCombos.filter(c=>(c.available??0)>0)
+// Cart rows without a unit ID predate unit selection. The server sells the
+// advertised default, which need not be the smallest unit used on the shelf.
+export function commerceRowItemId(row:{
+ productId:string;unitId?:string|null;unit?:{id?:string}|null;unitMultiplier?:number|null
+}):ItemId|undefined {
+ const key=liveItemKeys.get(row.productId)
+ if(key===undefined)return
+ const unitId=row.unitId||row.unit?.id
+ if(typeof key==='string')return unitId?undefined:key
+ const product=catalog[key]
+ const expectedId=unitId||product.defaultSale?.id
+ const id=expectedId
+  ? [key,...liveUnitOptions(key).slice(1)].find(id=>catalog[id]?.unitKey===expectedId)
+  : product.unitKey?undefined:key
+ if(id===undefined)return
+ // An in-flight or stale catalog may disagree with the server; leave the
+ // thumbnail empty rather than depicting a different pack size.
+ const multiplier=catalog[id]?.multiplier??1
+ if(row.unitMultiplier!=null&&row.unitMultiplier!==multiplier)return
+ return id
+}
 export const comboDisplayParts=(item:Pick<Combo,'parts'|'displayParts'>)=>item.displayParts??item.parts
 export const itemCount=(item:Product|Combo)=>item.parts?(item.quantities??item.parts.map(()=>1)).reduce((a,b)=>a+b,0):1
 

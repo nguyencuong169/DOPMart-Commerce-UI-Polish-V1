@@ -49,8 +49,12 @@
  align-items:center;
  padding-block:var(--space-3);
 }
-#drawer .cart-line > .photo { display:flex;width:100%;min-width:0; }
+#drawer .cart-line > .photo { width:100%;min-width:0; }
+#drawer .cart-line > .photo:not(.combo-photo) { display:flex; }
 #drawer .cart-line .photo .pack { height:100%; }
+.purchase-summary-item .item-photo { flex:none; width:38px; }
+.purchase-summary-item .line-text small { display:block; color:var(--muted); }
+.purchase-summary-item > strong { white-space:nowrap; }
 #drawer .cart-line .line-text b { font-size:clamp(.92rem,1.3vw,1.05rem);line-height:1.35; }
 #drawer .cart-line .line-text small { font-size:var(--label);line-height:1.3;margin-top:var(--space-1); }
 #drawer .cart-line .row-buttons { gap:var(--space-1);align-self:center;font-variant-numeric:tabular-nums; }

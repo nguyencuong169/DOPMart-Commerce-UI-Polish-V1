@@ -96,6 +96,16 @@ with sync_playwright() as p:
     drawer.get_by_role("button",name="Áp dụng "+code,exact=True).click()
     expect(drawer.get_by_role("button",name="Gỡ mã "+code,exact=True)).to_be_visible()
     save("payment")
+    summary=drawer.locator(".order-summary")
+    toggle=summary.locator(".order-toggle")
+    if toggle.count():
+        toggle.click()
+    line=summary.locator(".purchase-summary-item")
+    expect(line.first.locator("img").first).to_be_visible()
+    line.first.locator("img").evaluate_all("images=>Promise.all(images.map(i=>i.decode()))")
+    expect(line.first.locator("img")).to_have_count(len(combo["comboItems"]))
+    line.first.scroll_into_view_if_needed()
+    save("payment-thumbnails")
     drawer.get_by_role("button",name="Xác nhận đặt hàng",exact=True).click()
     expect(drawer.get_by_role("heading",name="Đã tạo đơn hàng",exact=True)).to_be_visible()
     order=api("/commerce/orders",token=token)[0]

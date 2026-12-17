@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { activateLiveCatalog, catalog, findCatalog, liveIds } from '../src/domain/catalog.ts'
+import { compactProductPhotoSize, productPhotoSize } from '../../../apps/product-photo-size.ts'
+import { activateLiveCatalog, catalog, commerceRowItemId, findCatalog, itemFor, liveIds } from '../src/domain/catalog.ts'
 import { liveCatalogList } from '../src/domain/catalogList.ts'
 import { DEFAULT_FILTERS } from '../src/domain/catalogNavigation.ts'
 import { unitCaption } from '../src/domain/format.ts'
@@ -77,4 +78,38 @@ test('optical sizing holds the baseline and natural aspect for cartons and wide 
   assert.ok(Math.abs(b.left+b.width/2-.5)<1e-6)
   assert.ok(Math.abs(b.top+b.height-frame.groundY)<1e-6)
  }
+})
+
+
+test('thumbnail sizes distinguish units and keep a readability floor',()=>{
+ const size=(path:string)=>compactProductPhotoSize('/uploads/products/'+path)
+ const big=size('sku-00355/box.webp')!
+ const small=size('sku-00362/box.webp')!
+ assert.ok(big.edge>small.edge*1.2)
+ assert.ok(big.edge>productPhotoSize('/uploads/products/sku-00355/box.webp')!.edge)
+ assert.equal(size('sku-05823/studio-cup.webp')?.edge,.64)
+ assert.equal(size('sku-07617/studio-pack.webp')?.edge,.98)
+ assert.equal(size('sku-00355/custom.webp'),undefined)
+})
+
+test('cart artwork follows the API sale unit instead of the smallest catalog unit',()=>{
+ const productId='sku-00355',box='unit-00355-box',pack='unit-00355-pack'
+ const row={id:productId,name:'TH true MILK ít đường',unit:'Lốc 4 hộp',price:43700,
+  imagePath:'uploads/products/sku-00355/pack.jpg',category:'drinks',inventory:{quantity:40},
+  units:[{id:pack,name:'Lốc 4 hộp',price:43700,multiplier:4,isDefault:true},
+   {id:box,name:'Hộp 180ml',price:11000,multiplier:1,imagePath:'uploads/products/sku-00355/box.webp'}],
+ }
+ activateLiveCatalog(parseLiveCatalog([row],[{id:'drinks',name:'Đồ uống'}]))
+ try {
+  for(const line of [{unitId:'',unitMultiplier:4},{unitId:'',unit:{id:pack},unitMultiplier:4},{unitId:pack,unitMultiplier:4}]){
+   const id=commerceRowItemId({productId,...line})
+   assert.notEqual(id,undefined)
+   assert.equal(itemFor(id!).image,'/uploads/products/sku-00355/packshot.webp')
+  }
+  const id=commerceRowItemId({productId,unitId:box,unitMultiplier:1})
+  assert.notEqual(id,undefined)
+  assert.equal(itemFor(id!).image,'/uploads/products/sku-00355/box.webp')
+  assert.equal(commerceRowItemId({productId,unitId:'retired'}),undefined)
+  assert.equal(commerceRowItemId({productId,unitId:pack,unitMultiplier:1}),undefined)
+ } finally { activateLiveCatalog(null) }
 })

@@ -1267,7 +1267,7 @@ function backFromDetail(){
 
 function showInfoProduct(){
  const id=currentId(),p=catalog[id]
- panel(p.name,stack([h(ItemPhoto,{item:id,class:'detail-media'}),itemAttributes(p),h('p',p.desc),p.facts.length?facts(p):null,favoriteLink(),
+ panel(p.name,stack([h(ItemPhoto,{item:id,detail:true,class:'detail-media'}),itemAttributes(p),h('p',p.desc),p.facts.length?facts(p):null,favoriteLink(),
   smallAction('share','Chia sẻ sản phẩm','case-entry',{},'share')]),
   h('div',{class:'price-action'},[h('div',[h('strong',{'aria-live':'polite'},money(p.price)),
    groupMode()?h('small','Đang chọn cho '+me().name):null]),iconAction('buy','Thêm vào giỏ','add-cart',{class:'solid'})]))

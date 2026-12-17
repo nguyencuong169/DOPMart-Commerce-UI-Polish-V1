@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch, useTemplateRef } from 'vue'
-import { productPhotoSize } from '../../../../apps/product-photo-size'
+import { compactProductPhotoSize, productPhotoSize } from '../../../../apps/product-photo-size'
 import { catalog } from '../domain/catalog'
 import AppIcon from './AppIcon.vue'
 import { packStyle } from '../domain/artwork'
 import { legacyMilkStudioFrame, measuredStudioFrame, productStudioFrame } from '../domain/productStudio'
 import { fallbackGround, groundVars, measureProductGround, studioGround, type ProductGround } from '../domain/productGround'
 
-const props = defineProps<{ sku: number; studio?: boolean; ground?: boolean; reflect?: boolean; ensemble?: boolean }>()
+const props = defineProps<{ sku: number; studio?: boolean; ground?: boolean; reflect?: boolean; ensemble?: boolean; compact?: boolean }>()
 const emit=defineEmits<{ floor: [ground:ProductGround] }>()
 const product = computed(() => catalog[props.sku])
-const size=computed(()=>productPhotoSize(product.value.image))
+const size=computed(()=>(props.compact?compactProductPhotoSize:productPhotoSize)(product.value.image))
 const failed=ref(false)
 const photo=useTemplateRef<HTMLImageElement>('product-photo')
 const measured=ref<ProductGround>(fallbackGround)

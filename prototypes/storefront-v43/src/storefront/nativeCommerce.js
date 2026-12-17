@@ -2,7 +2,7 @@
 import { h, shallowRef } from 'vue'
 import { watchOrderUpdates } from '../services/orderUpdates'
 import { normalizeOrderStatus, orderProgress } from '../../../../apps/storefront/src/utils/customerOrders.ts'
-import { catalog, liveCombos } from '../domain/catalog'
+import { catalog, commerceRowItemId, itemFor, liveCombos } from '../domain/catalog'
 import { acceptsGroupSnapshot,canCheckoutGroup,canEditGroup,groupDeliveryPhone,groupClock,groupIsOpen,isGroupFinished,readGroupShopping,writeGroupShopping,parseGroupInvite } from '../domain/groupCommerce'
 import { money } from '../domain/format'
 import { phoneField, teamNameField, voucherField } from '../forms/validation'
@@ -87,13 +87,14 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  function button(label,fn,variant='light',attrs={}){return action(undefined,label,variant,{onClick:fn,...attrs})}
  function notice(e,retry){return stack([message(errorText(e),'attention'),retry?button('Thử lại',retry):null])}
  const rowLines=(lines,edit,groupRows=false,css='cart-lines',showCurrentPrice=true)=>h('div',{class:css},lines.map(r=>{
-  const entry=findEntry(r.productId,r.unitId)
+  const photo=commerceRowItemId(r)
+  const thumbnail=photo===undefined?null:itemFor(photo)
   const item=idOf(r.productId,r.unitId),name=label(r)
-  const unit=r.unitName??r.product?.unit??entry?.[1]?.unit??''
+  const unit=r.unitName??r.product?.unit??thumbnail?.unit??''
   const controlName=groupRows&&unit?name+' · '+unit:name
-  const cap=Math.min(99,Number(r.availableUnitStock??entry?.[1]?.available??99))
+  const cap=Math.min(99,Number(r.availableUnitStock??findItem(r.productId,r.unitId)?.available??99))
   return h('div',{class:'row cart-line',key:item},[
-   entry?entry[1].parts?h('span',[h(ItemPhoto,{item:entry[0]})]):h(ItemPhoto,{item:entry[0]}):h('span',{class:'photo','aria-hidden':true}),
+   photo!==undefined?h(ItemPhoto,{item:photo}):h('span',{class:'photo','aria-hidden':true}),
    h('div',{class:'line-text'},[h('b',name),h('small',unit+' · '+r.quantity+' phần'),
     edit?h('div',{class:'qty'},[h(QuantityControl,{name:controlName,quantity:r.quantity,limit:cap,onStep:step=>edit(r,Math.max(1,Math.min(cap,r.quantity+step)))})]):null]),
    h('div',{class:'row-buttons'},[showCurrentPrice?h('strong',money(r.quantity*price(r))):null,edit?iconAction(undefined,'Xóa '+controlName,'trash',{onClick:()=>edit(r,0)}):null]),
@@ -180,7 +181,16 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  }
  const purchaseRows=groupId=>groupId?group?.items??[]:rows
  const summary=groupId=>h(PurchaseSummary,{count:purchaseRows(groupId).reduce((n,r)=>n+r.quantity,0)},{default:()=>h('div',{class:'summary'},[
-  h('h3','Món đã chọn'),...purchaseRows(groupId).map(r=>pair(r.quantity+' × '+label(r)+(groupId?' · '+(r.unitName??r.product?.unit??''):'') ,money(r.quantity*price(r)))),
+  h('h3','Món đã chọn'),...purchaseRows(groupId).map(r=>{
+   const photo=commerceRowItemId(r)
+   const thumbnail=photo===undefined?null:itemFor(photo)
+   const unit=r.unitName??r.product?.unit??thumbnail?.unit
+   return h('div',{class:'summary-line purchase-summary-item'},[
+    photo!==undefined?h(ItemPhoto,{item:photo}):null,
+    h('span',{class:'line-text'},[r.quantity+' × '+label(r),unit?h('small',unit):null]),
+    h('strong',money(r.quantity*price(r))),
+   ])
+  }),
   ...(!groupId&&quote?totals(quote,code):[]),
  ])})
  const groupFlow=children=>h('div',{class:'stack native-group-flow'},children)
@@ -474,7 +484,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
      const rows=await api.account('/wishlist');if(!current())return
      return render('Yêu thích',rows.length?stack(rows.map(r=>{
       const entry=findEntry(r.productId)
-      return h('div',{class:'row'},[entry?h(ItemPhoto,{item:entry[0]}):null,h('b',label(r)),entry?action(entry[1].parts?'combo-detail':'detail','Xem món','light',{'data-id':entry[0]}):null,
+      return h('div',{class:'row wishlist-row'},[entry?h(ItemPhoto,{item:entry[0]}):null,h('span',{class:'line-text'},[h('b',label(r)),entry?.[1]?.unit?h('small',entry[1].unit):null]),entry?action(entry[1].parts?'combo-detail':'detail','Xem món','light',{'data-id':entry[0]}):null,
        button('Bỏ lưu',async()=>{try{await api.account('/wishlist/'+esc(r.productId),'DELETE');await account('wishlist')}catch(e){fail(e)}})])
      })):emptyState('heart','Chưa lưu món nào','Lưu từ trang chi tiết sản phẩm.'),null,'account')
     }

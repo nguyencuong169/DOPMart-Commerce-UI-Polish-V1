@@ -80,3 +80,13 @@ export function productPhotoSize(src?: string) {
   const edge = sizes[group];
   return { edge, scale: edge * 192 / span };
 }
+
+
+// Compact rows share the catalogue ratios, with a readability floor for
+// small tubs and jars and enough gutter for wide multi-packs.
+export function compactProductPhotoSize(src?: string) {
+  const photo = productPhotoSize(src);
+  if (!photo) return;
+  const edge = Math.max(.64, Math.min(.98, photo.edge * 1.18));
+  return { edge, scale: photo.scale * edge / photo.edge };
+}
