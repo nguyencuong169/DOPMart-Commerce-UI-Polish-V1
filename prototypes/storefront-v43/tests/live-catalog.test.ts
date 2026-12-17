@@ -207,3 +207,27 @@ test('API-ranked sales, New and Sale are mutually exclusive and ordered by sales
  assert.deepEqual(ids(2),['on-sale'])
  assert.deepEqual(ids(3),['first','second'])
 })
+
+test('the TH 180 ml four-pack and its combo use the transparent cover without replacing the single or custom photos', () => {
+ const path = 'uploads/products/sku-00355/'
+ const milk = { id:'sku-00355', name:'TH true MILK ít đường', category:'drinks', price:43700,
+  inventory:{quantity:8}, imagePath:path+'packshot.webp',
+  units:[
+   {id:'single',name:'Hộp',price:11500,multiplier:1,imagePath:path+'box.webp'},
+   {id:'pack',name:'Lốc',price:43700,multiplier:4,imagePath:path+'pack.jpg',isDefault:true},
+  ] }
+ const offer = { id:'combo:milk',name:'Bữa sáng',category:'combo',price:48000,inventory:{quantity:2},
+  comboItems:[{productId:milk.id,qty:1},{productId:'sku-snack',qty:1}] }
+ const base = 'https://example.test'
+ const data = parseLiveCatalog([milk,rows[1],offer],categories,base+'/api')
+ activateLiveCatalog(data)
+ const single = browseProductIds().find(id=>catalog[id].sourceId===milk.id)!
+ const [,pack] = liveUnitOptions(single)
+ assert.equal(catalog[single].image,base+'/'+path+'box.webp')
+ assert.equal(catalog[pack].image,base+'/'+path+'packshot.webp')
+ assert.equal(browseCombos()[0].displayParts?.[0],pack)
+ assert.equal(milk.units[1].imagePath,path+'pack.jpg')
+ milk.units[1].imagePath='uploads/products/user/custom.webp'
+ const edited=parseLiveCatalog([milk],categories)
+ assert.equal(edited.products[0].saleUnits[1].image,'/uploads/products/user/custom.webp')
+})

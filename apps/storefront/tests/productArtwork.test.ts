@@ -54,3 +54,12 @@ describe('actual discount', () => {
     expect(discountPercent(-1, 20000)).toBe(0);
   });
 });
+
+it('uses the transparent TH four-pack only for the original seeded JPEG', () => {
+  vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.com/api');
+  const root = 'https://api.example.com/uploads/products/';
+  expect(resolveProductImageUrl('uploads/products/sku-00355/pack.jpg')).toBe(root + 'sku-00355/packshot.webp');
+  for (const file of ['sku-00355/box.webp', 'sku-00058/pack.jpg', 'custom/upload.jpg']) {
+    expect(resolveProductImageUrl('uploads/products/' + file)).toBe(root + file);
+  }
+});

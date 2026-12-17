@@ -1,3 +1,4 @@
+import { productDisplayPath } from '../../../product-image-path';
 import type { Product, ProductUnit } from '../types';
 import { resolveApiBaseUrl } from './apiBase';
 
@@ -9,7 +10,7 @@ function apiOrigin(): string {
 export function resolveProductImageUrl(imagePath?: string | null): string {
   const path = typeof imagePath === 'string' ? imagePath.trim() : '';
   if (!path.startsWith('uploads/products/') || path.includes('\\') || path.split('/').includes('..')) return '';
-  return apiOrigin() + '/' + path;
+  return apiOrigin() + '/' + productDisplayPath(path);
 }
 
 /** Category image paths are relative API paths; invalid, emoji, and missing values return empty. */

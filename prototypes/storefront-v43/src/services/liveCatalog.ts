@@ -1,3 +1,4 @@
+import { productDisplayPath } from '../../../../apps/product-image-path.ts';
 export interface LiveSaleUnit {
  id:string; name:string; price:number; multiplier:number; oldPrice?:number; image?:string; isDefault:boolean
 }
@@ -35,7 +36,7 @@ export function artworkUrl(raw:unknown, apiBase:string):string|undefined {
  // The public API serves product art under /uploads; never resolve arbitrary URLs from catalog records.
  const path=raw.replace(/^\//,'')
  if(!/^uploads\/products\/(?:[\w.-]+\/)*[\w.-]+\.(?:png|webp|jpe?g|avif|gif)$/i.test(path)||path.split('/').some(v=>v==='..'||v==='.'))return
- return apiBase.replace(/\/api\/?$/,'').replace(/\/$/,'')+'/'+path
+ return apiBase.replace(/\/api\/?$/,'').replace(/\/$/,'')+'/'+productDisplayPath(path)
 }
 
 export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/api'):LiveCatalog {
