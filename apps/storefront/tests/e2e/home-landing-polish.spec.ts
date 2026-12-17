@@ -10,7 +10,10 @@ const products = [
   product('a', 'Snack A'), product('b', 'Snack B'), product('c', 'Snack C'),
   product('sale', 'Snack ưu đãi', { isNew: false, oldPrice: 15000 }),
   // A combo makes the combo shelf the last block, as on the real page.
-  product('combo:x', 'Combo X', { category: 'combo', isNew: false, price: 15000, oldPrice: 20000 }),
+  product('combo:x', 'Combo X', {
+    category: 'combo', isNew: false, price: 15000, oldPrice: 20000,
+    comboItems: [{ productId: 'a', qty: 2 }, { productId: 'b', qty: 1 }],
+  }),
 ];
 const categories = ['Đồ uống', 'Snack', 'Mì & Ăn liền', 'Bánh kẹo', 'Đồ khô', 'Combo', 'Ưu đãi']
   .map((name, index) => ({ id: `cat-${index}`, name }));
@@ -94,4 +97,52 @@ test('the last shelf leaves room before the footer, and nothing overflows sidewa
     expect(gap, `gap to footer at ${width}px`).toBeGreaterThanOrEqual(minGap);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
+});
+
+test('combo card says what the combo contains, including how many of each item', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const card = page.locator('#combo-shelf .product-card', { hasText: 'Combo X' });
+  await expect(card).toBeVisible();
+  await expect(card.locator('.commerce-units-tag--contents')).toHaveText('2× Snack A + Snack B');
+  // A regular product keeps its single-line pack-size spec.
+  const regular = page.locator('#new-shelf .product-card', { hasText: 'Snack C' });
+  await expect(regular.locator('.commerce-units-tag')).toHaveText('Gói');
+  await expect(regular.locator('.commerce-units-tag--contents')).toHaveCount(0);
+});
+
+test('footer: group ordering is reachable, categories match the catalog, text is readable', async ({ page }) => {
+  // Out of order on purpose: the footer must follow sortOrder, not the API's array order.
+  const api = [
+    { id: 'combo', name: 'Combo', sortOrder: 6 }, { id: 'sale', name: 'Ưu đãi', sortOrder: 7 },
+    { id: 'drinks', name: 'Đồ uống', sortOrder: 1 }, { id: 'dry', name: 'Đồ khô', sortOrder: 5 },
+    { id: 'noodles', name: 'Mì & Ăn liền', sortOrder: 3 }, { id: 'snacks', name: 'Snack', sortOrder: 2 },
+    { id: 'candy', name: 'Bánh kẹo', sortOrder: 4 },
+  ];
+  await page.route('**/api/categories', route => route.fulfill({ json: api }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const footer = page.locator('footer#about-dop');
+  await footer.scrollIntoViewIfNeeded();
+
+  await expect(footer.getByRole('navigation', { name: 'Mua sắm' }).getByRole('link')).toHaveText(
+    ['Tất cả sản phẩm', 'Đồ uống', 'Snack', 'Mì & Ăn liền', 'Bánh kẹo', 'Đồ khô', 'Combo'],
+  );
+  await expect(footer.getByRole('link', { name: 'Đặt nhóm' })).toHaveAttribute('href', '/group-start');
+  await expect(footer.getByRole('link', { name: 'Ưu đãi' })).toHaveAttribute('href', '/deals');
+  await expect(footer.getByText('Miễn phí giao hàng nội bộ')).toBeVisible();
+
+  const sizes = await footer.evaluate(el => {
+    const px = (node: Element | null) => parseFloat(getComputedStyle(node!).fontSize);
+    return {
+      link: px(el.querySelector('nav a')), title: px(el.querySelector('summary')),
+      info: px(el.querySelector('.footer-service-content p')), bottom: px(el.querySelector('.footer-bottom span')),
+      height: el.getBoundingClientRect().height,
+    };
+  });
+  expect(sizes.link, 'footer links').toBeGreaterThanOrEqual(14);
+  expect(sizes.title, 'group titles').toBeGreaterThanOrEqual(14);
+  expect(sizes.info, 'store info').toBeGreaterThanOrEqual(13);
+  expect(sizes.bottom, 'copyright line').toBeGreaterThanOrEqual(12);
+  expect(sizes.height, 'footer stays compact').toBeLessThan(330);
 });

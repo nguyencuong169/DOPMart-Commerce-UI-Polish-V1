@@ -5,6 +5,7 @@ import {
   formatUnitsSummary,
   resolveStockDisplay,
   resolveCardSpec,
+  resolveComboContents,
   withCardSpec,
 } from '../src/utils/productCardDisplay';
 import type { ProductUnit } from '../src/types';
@@ -81,6 +82,16 @@ describe('productCardDisplay', () => {
   it('leaves combos without a spec line', () => {
     expect(resolveCardSpec({ category: 'combo', unit: 'gói', price: 53400, units: [] })).toBe('');
     expect(withCardSpec('Combo Pantry Nhóm Đủ Vị', { category: 'combo', unit: 'gói' })).toBe('Combo Pantry Nhóm Đủ Vị');
+  });
+
+  it('lists combo contents on one line, with a count only where it is more than one', () => {
+    const line = (name: string, quantity: number) => ({ product: { name }, quantity });
+    expect(resolveComboContents([line('Red Bull Extra', 2), line('Xúc xích heo Ponnie', 1)]))
+      .toBe('2× Red Bull Extra + Xúc xích heo Ponnie');
+    // A product named like a number is not misread as a count: only real quantities get the ×.
+    expect(resolveComboContents([line('7Up', 1), line('Poca', 3)])).toBe('7Up + 3× Poca');
+    expect(resolveComboContents([line('  ', 1), line(' Snack A ', 1)])).toBe('Snack A');
+    expect(resolveComboContents([])).toBe('');
   });
 
   it('keeps the visible name first and adds the spec to accessible names', () => {

@@ -71,7 +71,8 @@ export function formatUnitsSummary(units: ProductUnit[] | undefined): string {
 
 /**
  * Resolves the single spec line shown under a product title (pack size, weight
- * or volume). Combos list their contents instead, so they have no spec line.
+ * or volume). Combos have none here: their line is the contents list from
+ * `resolveComboContents`.
  * Multi-unit products already show their default unit next to the price, so the
  * line lists only the other units and never repeats that label.
  */
@@ -88,6 +89,24 @@ export function resolveCardSpec(
       .join(' · ');
   }
   return product.unit?.trim() ?? '';
+}
+
+/**
+ * Lists what a combo contains on one line, e.g. "2× Red Bull Extra + Xúc xích heo Ponnie".
+ * The artwork shows each item once, so only this text tells a shopper how many of an item
+ * the combo holds. A quantity of 1 is left implicit; unnamed items are skipped.
+ */
+export function resolveComboContents(
+  lines: readonly { product: Pick<Product, 'name'>; quantity: number }[],
+): string {
+  return lines
+    .map(({ product, quantity }) => {
+      const name = product.name.trim();
+      if (!name) return '';
+      return quantity > 1 ? `${quantity}× ${name}` : name;
+    })
+    .filter(Boolean)
+    .join(' + ');
 }
 
 /**

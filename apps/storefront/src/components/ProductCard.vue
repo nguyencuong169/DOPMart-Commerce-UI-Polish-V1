@@ -14,12 +14,13 @@ import {
   resolveCardBadge,
   resolveCardPriceUnit,
   resolveCardSpec,
+  resolveComboContents,
   withCardSpec,
   resolveStockDisplay,
   type ShelfBadgeContext,
 } from '../utils/productCardDisplay';
 
-import { comboComponents } from '../stores/catalog';
+import { comboComposition, comboComponents } from '../stores/catalog';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = withDefaults(
   defineProps<{ product: Product; loading?: boolean; eager?: boolean; shelfContext?: ShelfBadgeContext }>(),
@@ -53,7 +54,13 @@ const { confirmed: showAdded, confirm, clear } = useTransientConfirmation();
 const wishing = computed(() => wishlistPending.value === props.product.id);
 const hasUnits = computed(() => (props.product.units?.length ?? 0) > 1);
 const units = computed(() => props.product.units ?? []);
-const specLine = computed(() => resolveCardSpec(props.product));
+const isCombo = computed(() => props.product.category === 'combo');
+// A combo lists what it contains; anything else shows its pack size or volume.
+const specLine = computed(() =>
+  isCombo.value
+    ? resolveComboContents(comboComposition.value.get(props.product.id) ?? [])
+    : resolveCardSpec(props.product),
+);
 // Accessible names carry the spec, so same-name products stay distinguishable.
 const titleLabel = computed(() => {
   const label = withCardSpec(props.product.name, props.product);
@@ -203,7 +210,7 @@ onBeforeUnmount(() => {
         @click="loading && $event.preventDefault()"
       >{{ product.name }}</RouterLink>
       <div class="commerce-card-subinfo">
-        <span v-if="specLine" class="commerce-units-tag" :title="specLine">{{ specLine }}</span>
+        <span v-if="specLine" class="commerce-units-tag" :class="{ 'commerce-units-tag--contents': isCombo }" :title="specLine">{{ specLine }}</span>
         <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->
         <span v-if="stockInfo.isLow && !soldOut" class="commerce-stock-quantity" data-low="true">{{ stockInfo.caption }}</span>
       </div>
@@ -335,6 +342,14 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.commerce-units-tag--contents {
+  /* A combo lists several items, so it may wrap to two lines before it truncates. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
 }
 .commerce-stock-quantity {
   display: block;
