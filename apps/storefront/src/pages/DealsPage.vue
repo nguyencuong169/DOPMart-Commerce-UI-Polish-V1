@@ -36,6 +36,12 @@ const comboDeals = computed(() =>
     )
     .slice(0, 5),
 );
+// Prefer individual items in the first row while keeping combos available
+// in the complete results and their own collection.
+const dealItems = computed(() => dealsState.category === 'all'
+  ? [...hotItems.value.filter(p => p.category !== 'combo'), ...hotItems.value.filter(p => p.category === 'combo')]
+  : hotItems.value,
+);
 void loadProducts();
 
 async function loadVouchers() {
@@ -115,8 +121,9 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
               </p>
               <div class="deals-hero-actions">
                 <button type="button" class="purchase-btn purchase-btn-primary" @click="pick('all')">
-                  Khám phá ưu đãi →
+                  Xem món giảm giá →
                 </button>
+                <a class="purchase-text-link deals-voucher-jump" href="#deals-vouchers">Mã ưu đãi</a>
               </div>
             </div>
 
@@ -132,8 +139,46 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             </div>
           </div>
         </div>
+      </div>
+    </section>
 
-        <!-- 2. Today's Promo Vouchers Strip -->
+    <!-- Món giảm giá -->
+    <section
+      id="deals-hot-shelf"
+      class="section-block"
+      aria-labelledby="deals-hot-heading"
+    >
+      <div class="container">
+        <SectionHeader
+          title="Sản phẩm đang giảm giá"
+          description="Giá ưu đãi cập nhật theo từng danh mục."
+          heading-id="deals-hot-heading"
+          :action-label="`Đến giỏ hàng (${cartCount}) →`"
+          @action="actions.switchView('cart')"
+        />
+
+        <DealsFilter v-model="dealsState.category" />
+
+        <div
+          id="deals-hot-grid"
+          class="product-grid commerce-deals-grid"
+          :aria-busy="loading"
+        >
+          <ProductGrid
+            :items="dealItems"
+            :loading="initialLoading"
+            :error="hasCatalogSnapshot ? null : error"
+            empty-message="Hiện chưa có sản phẩm giảm giá trong mục này."
+            empty-action-label="Khám phá sản phẩm"
+            @empty-action="actions.openCatalogCategory('all')"
+            @retry="loadProducts"
+            @wish="actions.toggleWish"
+          />
+        </div>
+      </div>
+    </section>
+    <section class="section-block deals-wallet-shelf" aria-labelledby="deals-vouchers-heading">
+      <div class="container">
         <div
           class="coupon-strip-card"
           id="deals-vouchers"
@@ -201,7 +246,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
       </div>
     </section>
 
-    <!-- 3. 'Combo ưu đãi — Tiết kiệm hơn mỗi ngày' -->
+    <!-- Combo ưu đãi -->
     <section
       v-if="comboDeals.length || initialLoading || (error && !hasCatalogSnapshot)"
       id="deals-combos-sec"
@@ -243,40 +288,21 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
       </div>
     </section>
 
-    <!-- 4. 'Sản phẩm đang giảm giá' with Filter Chips -->
-    <section
-      id="deals-hot-shelf"
-      class="section-block"
-      aria-labelledby="deals-hot-heading"
-    >
-      <div class="container">
-        <SectionHeader
-          title="Sản phẩm đang giảm giá"
-          description="Giá ưu đãi cập nhật theo từng danh mục."
-          heading-id="deals-hot-heading"
-          :action-label="`Đến giỏ hàng (${cartCount}) →`"
-          @action="actions.switchView('cart')"
-        />
-
-        <DealsFilter v-model="dealsState.category" />
-
-        <div
-          id="deals-hot-grid"
-          class="product-grid commerce-deals-grid"
-          :aria-busy="loading"
-        >
-          <ProductGrid
-            :items="hotItems"
-            :loading="initialLoading"
-            :error="hasCatalogSnapshot ? null : error"
-            empty-message="Hiện chưa có sản phẩm giảm giá trong mục này."
-            empty-action-label="Khám phá sản phẩm"
-            @empty-action="actions.openCatalogCategory('all')"
-            @retry="loadProducts"
-            @wish="actions.toggleWish"
-          />
-        </div>
-      </div>
-    </section>
   </section>
 </template>
+
+<style scoped>
+.deals-voucher-jump {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.deals-voucher-jump:focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 3px;
+}
+#deals-vouchers {
+  margin-top: 0;
+  scroll-margin-top: var(--commerce-anchor-offset, 96px);
+}
+</style>

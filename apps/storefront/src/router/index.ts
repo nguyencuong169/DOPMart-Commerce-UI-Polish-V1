@@ -1,5 +1,6 @@
-import { createRouter, createWebHistory } from 'vue-router';
-import { ref } from 'vue';
+import { createRouter, createWebHistory, type RouterScrollBehavior } from 'vue-router';
+import { nextTick, ref } from 'vue';
+import {loadProducts} from '../stores/catalog';
 import {remote,connected,restoreSession} from '../services/customer';
 import {browseOrigin} from '../stores/shoppingJourney';
 import {captureBrowseOrigin,resumeBrowseScroll} from '../utils/shoppingJourney';
@@ -16,14 +17,23 @@ const GroupOrderPage = () => import('../pages/GroupOrderPage.vue');
 const GroupStartPage = () => import('../pages/GroupStartPage.vue');
 const GroupOrdersPage = () => import('../pages/GroupOrdersPage.vue');
 const fromV43 = import.meta.env.BASE_URL === '/live/';
+const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
+  if(savedPosition)return savedPosition;
+  const resumeTop=resumeBrowseScroll(browseOrigin.value,from,to);
+  if(resumeTop!==null)return {top:resumeTop,left:0,behavior:'instant'};
+  if(to.name==='deals'&&to.hash==='#deals-vouchers'){
+    // Loading the deal grid changes the height above the voucher shelf.
+    await loadProducts();
+    await nextTick();
+    if(router.currentRoute.value.fullPath!==to.fullPath)return false;
+    const target=document.getElementById('deals-vouchers');
+    if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
+  }
+  if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id))return {top:0,left:0};
+  return false;
+};
 export const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL),
-  scrollBehavior(to,from,savedPosition){
-    if(savedPosition)return savedPosition;
-    const resumeTop=resumeBrowseScroll(browseOrigin.value,from,to);
-    if(resumeTop!==null)return {top:resumeTop,left:0,behavior:'instant'};
-    if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id))return {top:0,left:0};
-    return false;
-  },
+  scrollBehavior,
   routes: [
   { name: 'storefront', path: '/', component: HomePage },
   { name: 'account', path: '/account', component: AccountPage },

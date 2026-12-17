@@ -25,7 +25,7 @@
                       </span>
                       <div style="min-width: 0;">
                         <div style="font-family: 'Be Vietnam Pro', 'Inter', sans-serif; font-size: 15px; font-weight: 800; color: var(--text-main);">{{ v.title }}</div>
-                        <span class="voucher-code">{{v.code}}</span>
+                        <span v-if="v.title !== v.code" class="voucher-code">{{v.code}}</span>
                         <div style="font-size: 11px; color: var(--text-muted); line-height: 1.3;">{{ v.desc }}</div>
                       </div>
                     </div>
