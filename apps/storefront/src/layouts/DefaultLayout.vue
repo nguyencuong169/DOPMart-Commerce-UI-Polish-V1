@@ -22,7 +22,7 @@ const route=useRoute();
 const showBrowseGroup=computed(()=>route.name==='catalog'||route.name==='pdp');
 function resumeBrowseGroup(){if(document.visibilityState==='visible')void restoreGroup();}
 const isHome=computed(()=>route.name==='storefront');
-const groupTask=computed(()=>route.name==='group-order'||route.name==='group-orders'||route.name==='group-start');
+const standaloneGroupTask=computed(()=>route.name==='group-orders'||route.name==='group-start');
 const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);
@@ -193,21 +193,21 @@ watch(()=>route.name,()=>{updateScroll();scheduleBottomControls();},{flush:'post
 watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 </script>
 <template>
-<div ref="layout" class="storefront-layout" :data-group-task="groupTask || undefined" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
+<div ref="layout" class="storefront-layout" :data-group-task="standaloneGroupTask || undefined" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
 <div v-if="isHome" class="campaign-surface" aria-hidden="true" :style="surface ? {height: surface.height + 'px'} : undefined">
   <div v-if="surface" class="campaign-surface-glow" :style="surface.glow"></div>
 </div>
 <a v-if="isHome" class="skip-link" href="#storefront-view">Bỏ qua nội dung chính</a>
-<TopStrip v-if="!groupTask" :inert="drawerOpen" />
-<SiteHeader v-if="!groupTask" :inert="drawerOpen" />
+<TopStrip v-if="!standaloneGroupTask" :inert="drawerOpen" />
+<SiteHeader v-if="!standaloneGroupTask" :inert="drawerOpen" />
 <DrawerBackdrop />
 <MobileDrawer />
 <div ref="content" class="storefront-content" :inert="drawerOpen">
   <GroupBrowseShortcut v-if="showBrowseGroup && browseGroup" :room="browseGroup" />
   <RouterView />
 </div>
-<SiteFooter v-if="!groupTask" :inert="drawerOpen" />
-<MobileBnav v-if="!groupTask" :inert="drawerOpen" />
+<SiteFooter v-if="!standaloneGroupTask" :inert="drawerOpen" />
+<MobileBnav v-if="!standaloneGroupTask" :inert="drawerOpen" />
 <DetailModal :inert="drawerOpen" />
 <CartModal :inert="drawerOpen" />
 <WishlistModal :inert="drawerOpen" />

@@ -127,7 +127,7 @@ with sync_playwright() as p:
         else:
             member.goto(V43 + "/#dat-hang-nhom")
             mu.get_by_label("Link hoặc mã mời").fill(host_link)
-            mu.get_by_role("button", name="Mở nhóm").click()
+            mu.get_by_role("button", name="Xem nhóm").click()
         login(member, not v43_host, member_user)
         expect(member).to_have_url(room_url(not v43_host, code))
         mu.get_by_role("button", name="Tham gia nhóm").click()

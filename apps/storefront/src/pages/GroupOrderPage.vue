@@ -34,6 +34,7 @@ const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
 const selectedArtwork=computed(()=>products.find(p=>p.id===selectedProduct.value));
 const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value&&!myMember.value.readyAt);
 const readyCount=computed(()=>group.value?.members?.filter(m=>m.readyAt).length||0);
+const readyProgress=computed(()=>group.value?.members?.length?readyCount.value/group.value.members.length*100:0);
 const readyConfirm=ref(false);
 const shell=ref<InstanceType<typeof GroupStudioShell>>();
 const inviteOpen=ref(false),showCart=ref(false);
@@ -173,6 +174,7 @@ async function copyInvite(){
     if (window.isSecureContext && navigator.clipboard?.writeText) {
       try { await navigator.clipboard.writeText(inviteLink.value); actions.showToast("Đã sao chép link mời nhóm","success"); return; } catch { /* fallback */ }
     }
+    if(!inviteOpen.value){inviteOpen.value=true;await nextTick();}
     const input=inviteInput.value;
     if (!input) throw Error("Invite input unavailable");
     input.focus(); input.select(); input.setSelectionRange(0,input.value.length);
@@ -208,35 +210,41 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 </script>
 
 <template>
-  <GroupStudioShell ref="shell" :title="group?.name || 'Đặt hàng nhóm'" back="/cart" back-label="Về giỏ hàng">
-    <template v-if="isOpen && group?.isMember" #tools>
+  <GroupStudioShell ref="shell" presentation="commerce" :title="group?.name || 'Đặt hàng nhóm'" back="/cart" back-label="Về giỏ hàng">
+    <template v-if="group?.isMember" #tools>
       <div class="gs-head-tools">
-        <button type="button" class="gs-icon" aria-label="Mời bằng liên kết" title="Mời bằng liên kết"
-          :aria-expanded="inviteOpen" aria-controls="group-invite" @click="inviteOpen=!inviteOpen"><Link :size="21" aria-hidden="true"/></button>
+        <RouterLink to="/products" class="gs-button gs-head-action">Tiếp tục mua sắm</RouterLink>
+        <button type="button" class="gs-button gs-head-action" :aria-expanded="inviteOpen" aria-controls="group-invite"
+          @click="inviteOpen=!inviteOpen"><Link :size="16" aria-hidden="true"/> Mời thành viên</button>
       </div>
     </template>
-    <template v-if="group?.isMember&&!finished" #progress>
+    <template v-if="group?.isMember" #progress>
       <ol class="gs-steps" aria-label="Các bước đặt nhóm">
-        <li :aria-current="stage==='cart'?'step':undefined"><span aria-hidden="true">1</span>Giỏ nhóm</li>
-        <li :aria-current="stage==='delivery'?'step':undefined"><span aria-hidden="true">2</span>Nhận hàng</li>
-        <li :aria-current="stage==='payment'||stage==='order'?'step':undefined"><span aria-hidden="true">3</span>Thanh toán</li>
+        <li :data-complete="stage!=='cart'" :aria-current="stage==='cart'?'step':undefined"><span aria-hidden="true"><Check v-if="stage!=='cart'" :size="15"/><template v-else>1</template></span>Giỏ hàng nhóm</li>
+        <li :data-complete="stage==='order'" :aria-current="stage==='delivery'||stage==='payment'?'step':undefined"><span aria-hidden="true"><Check v-if="stage==='order'" :size="15"/><template v-else>2</template></span>Thanh toán</li>
+        <li :data-complete="stage==='order'" :aria-current="stage==='order'?'step':undefined"><span aria-hidden="true"><Check v-if="stage==='order'" :size="15"/><template v-else>3</template></span>Theo dõi đơn</li>
       </ol>
+    </template>
+    <template v-if="group" #overview>
+      <div class="gs-meta">
+        <strong class="group-order-state" :data-status="group.status">{{statusLabel}}</strong>
+        <span v-if="isOpen"><Clock3 :size="14" aria-hidden="true"/> Còn thời gian chọn món: <strong>{{remainingLabel}}</strong></span>
+        <span v-if="group.isMember" role="status">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span>
+        <div v-if="isOpen&&group.isMember" class="gs-status-actions">
+          <button type="button" class="gs-button" :disabled="busy" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép link mời</button>
+          <button v-if="group.isOwner" type="button" class="gs-button" :disabled="busy||!synchronized" @click="extendGroup">Gia hạn 30 phút</button>
+        </div>
+      </div>
     </template>
     <p v-if="loading" role="status">Đang tải nhóm…</p>
     <div v-else-if="failure&&!group" role="alert" class="gs-actions">{{failure}} <button class="gs-button" @click="loadGroup()">Thử lại</button></div>
     <template v-else-if="group">
-      <div class="gs-meta">
-        <strong class="group-order-state" :data-status="group.status">{{statusLabel}}</strong>
-        <span v-if="isOpen"><Clock3 :size="14" aria-hidden="true"/> {{remainingLabel}}</span>
-        <span v-if="group.isMember" role="status">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span>
-      </div>
       <div v-if="inviteOpen&&isOpen&&group.isMember" id="group-invite" class="gs-form">
         <label for="group-invite-url">Link mời tham gia nhóm</label>
         <div class="gs-invite-row">
           <input id="group-invite-url" ref="inviteInput" :value="inviteLink" readonly class="gs-input" @focus="inviteInput?.select()"/>
           <button type="button" class="gs-button" aria-label="Sao chép link mời" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép</button>
         </div>
-        <button v-if="group.isOwner" class="gs-link" :disabled="busy||!synchronized" @click="extendGroup">Gia hạn 30 phút</button>
       </div>
       <section v-if="!group.isMember" class="gs-desk">
         <h2>{{group.owner?.name || 'Chủ nhóm'}} mời bạn tham gia</h2>
@@ -245,21 +253,43 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
       <div v-else class="gs-sections">
         <div class="gs-desk">
           <p v-if="failure" class="gs-delivery-error gs-muted" tabindex="-1" role="alert">{{failure}}</p>
-          <section v-if="readyConfirm&&canEdit" class="gs-desk gs-compact-summary" role="group" aria-label="Xác nhận chốt món">
-            <h2>Chốt phần của bạn?</h2>
-            <p class="gs-muted">Sau khi chốt, bạn không thể sửa món. Nhóm khóa khi tất cả đã chốt.</p>
-            <button type="button" class="gs-link" @click="readyConfirm=false">Quay lại chọn món</button>
-          </section>
-          <section v-else-if="canEdit" class="gs-desk">
-            <h2>Chọn món</h2>
-            <div class="gs-add">
+          <section v-if="stage==='cart'" class="gs-own-cart" aria-label="Giỏ hàng của bạn">
+            <div class="gs-roster-heading">
+              <h2><ShoppingBag :size="19" aria-hidden="true"/> Giỏ hàng của bạn</h2>
+              <p class="gs-muted">Phần món của bạn trong đơn nhóm</p>
+            </div>
+            <div v-if="canEdit&&!readyConfirm" class="gs-add">
               <CatalogProductArtwork v-if="selectedArtwork" class="gs-photo" :product="selectedArtwork"/>
               <DopSelect :model-value="selectedProduct" :options="[{value:'',label:'Chọn sản phẩm'},...eligibleProducts.map(p=>({value:p.id,label:p.name+' · '+formatMoney(p.price)}))]"
                 label="Chọn sản phẩm" :show-label="false" size="lg" variant="inverse" :disabled="busy" @change="selectedProduct=String($event)"/>
               <button class="gs-button" :disabled="busy||!selectedProduct" @click="addSelected"><Plus :size="17" aria-hidden="true"/> Thêm món</button>
             </div>
+            <section v-if="readyConfirm&&canEdit" class="gs-compact-summary" role="group" aria-label="Xác nhận chốt món">
+              <h2>Chốt phần của bạn?</h2>
+              <p class="gs-muted">Sau khi chốt, bạn không thể sửa món. Nhóm khóa khi tất cả đã chốt.</p>
+              <button type="button" class="gs-link" @click="readyConfirm=false">Quay lại chọn món</button>
+            </section>
+            <div v-if="myMember" class="gs-member gs-own-member">
+              <div class="gs-member-head">
+                <div class="gs-name"><strong>{{myMember.customer.name}}</strong><small>{{myMember.customerId===group.ownerId?'Trưởng nhóm':'Bạn'}}</small></div>
+                <span class="gs-ready" :class="{'gs-ready-on':myMember.readyAt}"><Check v-if="myMember.readyAt" :size="14" aria-hidden="true"/>{{myMember.readyAt?'Đã chốt':'Đang chọn'}}</span>
+              </div>
+              <div v-for="item in myMember.items" :key="item.id" class="gs-line" :class="{'gs-line-edit':canEdit}">
+                <CatalogProductArtwork class="gs-photo" :product="item.product"/>
+                <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}} · SL {{item.quantity}}</span></div>
+                <strong class="gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
+                <div v-if="canEdit" class="gs-actions gs-qty">
+                  <button class="gs-icon" type="button" :aria-label="'Giảm số lượng '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,item.quantity-1)">−</button>
+                  <button class="gs-icon" type="button" :aria-label="'Tăng số lượng '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,item.quantity+1)">+</button>
+                </div>
+              </div>
+              <p v-if="!myMember.items.length" class="gs-muted">Chưa chọn sản phẩm.</p>
+            </div>
+            <button v-if="canEdit" type="button" class="gs-button gs-primary" :disabled="busy||!groupQuantity" @click="closeGroup">
+              <LockKeyhole :size="16" aria-hidden="true"/>Xác nhận chọn xong
+            </button>
+            <p v-else-if="myMember?.readyAt" class="gs-muted" role="status">Bạn đã chốt. Đang chờ các thành viên còn lại.</p>
           </section>
-          <p v-else-if="isOpen&&myMember?.readyAt" class="gs-muted" role="status">Bạn đã chốt. Đang chờ các thành viên còn lại.</p>
           <section v-if="!group.isOwner&&group.status==='LOCKED'" class="gs-desk" role="status">
             <h2>Giỏ hàng đã khóa</h2><p class="gs-muted">{{group.checkoutInProgress?'Trưởng nhóm đang đặt hàng.':'Chờ trưởng nhóm đặt cho cả nhóm.'}}</p>
           </section>
@@ -310,37 +340,42 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           </section>
           <section v-if="group.status==='EXPIRED'" class="gs-desk"><h2>Nhóm đã hết giờ</h2><p class="gs-muted">Không có đơn được tạo. Hãy nhờ trưởng nhóm mở phiên mới.</p></section>
         </div>
-        <section v-if="!finished" class="gs-roster" data-testid="group-cart-panel" aria-label="Giỏ hàng nhóm">
+        <section v-if="!finished" class="gs-roster" data-testid="group-cart-panel" aria-label="Giỏ hàng đồng nghiệp">
           <div class="gs-roster-heading">
-            <h2>Giỏ hàng nhóm</h2>
+            <h2><UsersRound :size="19" aria-hidden="true"/> Giỏ hàng đồng nghiệp</h2>
             <p class="gs-muted">{{readyCount}}/{{group.members.length}} đã chốt · {{groupQuantity}} sản phẩm<span class="sr-only"> · {{realtime?'Đồng bộ trực tiếp':'Đồng bộ định kỳ'}}</span></p>
           </div>
           <button v-if="reviewing&&!wide" class="gs-button" :aria-expanded="showCart" aria-controls="group-cart-items" @click="showCart=!showCart">{{showCart?'Ẩn chi tiết':'Xem '+groupQuantity+' món'}}</button>
+          <div class="gs-ready-progress" role="progressbar" aria-label="Thành viên đã sẵn sàng" :aria-valuenow="readyCount" :aria-valuemax="group.members.length" :aria-valuemin="0">
+            <span :style="{width:readyProgress+'%'}"></span>
+          </div>
           <div v-if="!reviewing||wide||showCart" id="group-cart-items">
-            <div v-for="member in group.members" :key="member.id" class="gs-member">
+            <div v-for="member in group.members.filter(member => !member.isMe)" :key="member.id" class="gs-member">
               <div class="gs-member-head">
-                <div class="gs-name"><strong>{{member.customer.name}}</strong><small>{{member.customerId===group.ownerId?'Trưởng nhóm':member.isMe?'Bạn':''}}</small></div>
+                <div class="gs-name"><strong>{{member.customer.name}}</strong><small>{{member.customerId===group.ownerId?'Trưởng nhóm':''}}</small></div>
                 <span class="gs-ready" :class="{'gs-ready-on':member.readyAt}"><Check v-if="member.readyAt" :size="14" aria-hidden="true"/>{{member.readyAt?'Đã chốt':'Đang chọn'}}</span>
               </div>
-              <div v-for="item in member.items" :key="item.id" class="gs-line" :class="{'gs-line-edit':canEdit&&member.isMe}">
+              <div v-for="item in member.items" :key="item.id" class="gs-line">
                 <CatalogProductArtwork class="gs-photo" :product="item.product"/>
                 <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}} · SL {{item.quantity}}</span></div>
                 <strong class="gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
-                <div v-if="canEdit&&member.isMe" class="gs-actions gs-qty">
-                  <button class="gs-icon" type="button" :aria-label="'Giảm số lượng '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,item.quantity-1,item.unitId)">−</button>
-                  <button class="gs-icon" type="button" :aria-label="'Tăng số lượng '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,item.quantity+1,item.unitId)">+</button>
-                </div>
               </div>
               <p v-if="!member.items.length" class="gs-muted">Chưa chọn món</p>
             </div>
+            <p v-if="group.members.length<=1" class="gs-muted">Chưa có đồng nghiệp tham gia.</p>
+          </div>
+          <div class="gs-foot-total"><span>Tổng đơn nhóm</span><strong>{{formatMoney(group.order?.total??groupTotal)}}</strong></div>
+          <div v-if="group.isOwner&&stage==='cart'" class="gs-checkout-footer">
+            <span>{{readyCount}}/{{group.members.length}} thành viên đã xác nhận</span>
+            <button type="button" class="gs-button gs-primary" disabled>Tiếp tục thanh toán</button>
           </div>
         </section>
       </div>
     </template>
-    <template v-if="group && (!finished || group.isOwner)" #footer>
-      <div v-if="group.isMember&&!finished" class="gs-foot-total"><span>{{stage==='payment'?'Tổng thanh toán (COD)':'Tổng đơn nhóm'}}</span><strong>{{formatMoney(group.order?.total??quote?.total??groupTotal)}}</strong></div>
+    <template v-if="group && (!finished || group.isOwner) && (!group.isMember || stage!=='cart')" #footer>
+      <div v-if="group.isMember&&!finished&&stage!=='cart'" class="gs-foot-total"><span>{{stage==='payment'?'Tổng thanh toán (COD)':'Tổng đơn nhóm'}}</span><strong>{{formatMoney(group.order?.total??quote?.total??groupTotal)}}</strong></div>
       <button v-if="!group.isMember" type="button" class="gs-button gs-primary" :disabled="busy||!synchronized||!isOpen" @click="joinGroup">Tham gia nhóm</button>
-      <button v-else-if="canEdit" type="button" class="gs-button gs-primary" :disabled="busy||!groupQuantity" @click="closeGroup"><LockKeyhole :size="16" aria-hidden="true"/>{{readyConfirm?'Xác nhận chốt':'Chốt phần của tôi'}}</button>
+      <button v-else-if="canEdit&&stage!=='cart'" type="button" class="gs-button gs-primary" :disabled="busy||!groupQuantity" @click="closeGroup"><LockKeyhole :size="16" aria-hidden="true"/>{{readyConfirm?'Xác nhận chốt':'Chốt phần của tôi'}}</button>
       <button v-else-if="stage==='delivery'" type="submit" form="group-delivery" class="gs-button gs-primary" :disabled="busy||!synchronized||group.checkoutInProgress">Kiểm tra tổng tiền</button>
       <button v-else-if="stage==='payment'" type="button" class="gs-button gs-primary" :disabled="busy||!synchronized||group.checkoutInProgress" @click="checkout"><ShoppingBag :size="16" aria-hidden="true"/>{{group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'}}</button>
       <RouterLink v-else-if="finished&&group.isOwner" to="/group-orders" class="gs-button gs-primary">Lịch sử đơn nhóm</RouterLink>
@@ -362,18 +397,22 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 .gs-name small { color:var(--gs-muted); font-size:.78rem; }
 .gs-ready { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:24px; background:var(--gs-control); font-size:.79rem; white-space:nowrap; }
 .gs-ready-on { background:var(--gs-selected); }
-.gs-line { display:grid; grid-template-columns:56px minmax(0,1fr) max-content; align-items:center; gap:10px; min-width:0; }
-.gs-line .gs-photo, .gs-add .gs-photo { width:52px; height:56px; background:transparent; border:0; }
-.gs-photo :deep(img) { filter:drop-shadow(0 6px 8px var(--commerce-ink)); }
+.gs-line { display:grid; grid-template-columns:64px minmax(0,1fr) max-content; align-items:center; gap:10px; min-width:0; }
+.gs-line .gs-photo, .gs-add .gs-photo { width:64px; height:64px; }
+.gs-photo :deep(img) { filter:none; object-fit:contain; padding:4px; }
 .gs-item-name { display:grid; min-width:0; overflow-wrap:anywhere; gap:2px; }
 .gs-item-name strong { font-size:.91rem; }
-.gs-line-price { white-space:nowrap; font-size:.91rem; }
+.gs-line-price { white-space:nowrap; font-size:.91rem; font-variant-numeric:tabular-nums; }
 .gs-qty { grid-column:2/4; justify-content:end; }
 .gs-qty .gs-icon { border-radius:50%; background:var(--gs-control); font-size:1.05rem; }
 .gs-roster-heading { display:grid; gap:3px; }
 .gs-delivery-error { border-inline-start:3px solid var(--gs-line); padding-inline-start:10px; }
 @media (min-width:901px) {
-  .gs-line-edit { grid-template-columns:56px minmax(0,1fr) max-content max-content; }
+  .gs-line-edit { grid-template-columns:64px minmax(0,1fr) max-content max-content; }
   .gs-line-edit .gs-qty { grid-column:auto; }
+}
+@media (max-width:640px) {
+  .gs-line { grid-template-columns:52px minmax(0,1fr) max-content; }
+  .gs-line .gs-photo, .gs-add .gs-photo { width:52px; height:52px; }
 }
 </style>

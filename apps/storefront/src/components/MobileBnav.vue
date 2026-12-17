@@ -1,34 +1,76 @@
 <script setup lang="ts">
 import { RouterLink, useRoute } from 'vue-router';
-import { LayoutGrid, Gift, ShoppingCart, UserRound, Check } from '@lucide/vue';
+import { computed, type Component } from 'vue';
+import { LayoutGrid, Gift, ShoppingCart, UsersRound, UserRound, Check } from '@lucide/vue';
 import { cartCount } from '../stores/commerce';
+import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../stores/groupShopping';
 import { remote, connected } from '../services/customer';
 import { auth } from '../stores/auth';
 
 const route = useRoute();
 const isSignedIn = () => (remote ? connected.value : auth.signedIn);
+const hasActiveGroup = computed(() => groupMenuVisible.value && !!activeGroup.value);
 
-const items = [
-  { to: '/products', label: 'Sản phẩm', icon: LayoutGrid, names: ['catalog', 'pdp'] },
-  { to: '/cart', label: 'Giỏ hàng', icon: ShoppingCart, names: ['cart', 'checkout', 'group-order'] },
-  { to: '/deals', label: 'Ưu đãi', icon: Gift, names: ['deals'] },
-  { to: '/account', label: 'Tài khoản', icon: UserRound, names: ['account', 'orders', 'login'] },
-];
+type NavigationItem = {
+  to: string;
+  label: string;
+  icon: Component;
+  names: string[];
+  ariaLabel?: string;
+  count?: number;
+};
+
+const items = computed<NavigationItem[]>(() => {
+  const activeGroupVisible = hasActiveGroup.value;
+  const navigation: NavigationItem[] = [
+    { to: '/products', label: 'Sản phẩm', icon: LayoutGrid, names: ['catalog', 'pdp'] },
+    {
+      to: '/cart',
+      label: activeGroupVisible ? 'Cá nhân' : 'Giỏ hàng',
+      icon: ShoppingCart,
+      names: ['cart', 'checkout'],
+      ariaLabel: `${activeGroupVisible ? 'Giỏ cá nhân' : 'Giỏ hàng'}, ${cartCount.value} sản phẩm`,
+      count: cartCount.value,
+    },
+  ];
+
+  if (activeGroupVisible && activeGroup.value) {
+    navigation.push({
+      to: `/group-order/${encodeURIComponent(activeGroup.value.inviteCode)}`,
+      label: 'Giỏ nhóm',
+      icon: UsersRound,
+      names: ['group-order', 'group-orders'],
+      ariaLabel: `Giỏ nhóm, ${groupCount.value} sản phẩm`,
+      count: groupCount.value,
+    });
+  }
+
+  navigation.push(
+    { to: '/deals', label: 'Ưu đãi', icon: Gift, names: ['deals'] },
+    { to: '/account', label: 'Tài khoản', icon: UserRound, names: ['account', 'orders', 'login'] },
+  );
+  return navigation;
+});
+
+function handleItemClick(item: NavigationItem) {
+  if (item.to === '/cart') setShoppingMode('personal');
+}
 </script>
 
 <template>
-  <nav class="mobile-bnav mobile-bnav--flat" aria-label="Điều hướng di động">
+  <nav class="mobile-bnav mobile-bnav--flat" :class="{ 'mobile-bnav--group-active': hasActiveGroup }" aria-label="Điều hướng di động">
     <RouterLink
       v-for="item in items"
       :key="item.to"
       :to="item.to"
+      @click="handleItemClick(item)"
       class="bnav-item"
       :class="{
         active: item.names.includes(String(route.name)),
         'bnav-item--cart': item.to === '/cart',
       }"
       :aria-current="item.names.includes(String(route.name)) ? 'page' : undefined"
-      :aria-label="item.to === '/cart' ? `Giỏ hàng, ${cartCount} sản phẩm` : undefined"
+      :aria-label="item.ariaLabel"
     >
       <span
         class="bnav-icon-wrap"
@@ -39,11 +81,11 @@ const items = [
       >
         <component :is="item.icon" :size="20" aria-hidden="true" />
         <span
-          v-if="item.to === '/cart' && cartCount"
+          v-if="item.count"
           class="bnav-badge show commerce233-count"
-          :key="cartCount"
+          :key="`${item.to}:${item.count}`"
           aria-hidden="true"
-        >{{ cartCount > 99 ? '99+' : cartCount }}</span>
+        >{{ item.count > 99 ? '99+' : item.count }}</span>
         <Check
           v-if="item.to === '/account' && isSignedIn()"
           :size="9"
@@ -58,6 +100,10 @@ const items = [
 
 <style scoped>
 /* Flat, uniform 5-tab mobile bottom navigation (zero raised button or glow) */
+.mobile-bnav.mobile-bnav--group-active {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .bnav-icon-wrap {
   position: relative;
   z-index: 2;

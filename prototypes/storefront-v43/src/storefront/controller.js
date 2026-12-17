@@ -328,8 +328,8 @@ function mountShelf(screen){
  return {size,enter:motion.enter,leave:motion.leave,topFor(page){return anchors[Math.max(0,Math.min(anchors.length-1,page-1))]??0},destroy(){events.abort();observer?.disconnect();motion.destroy()}}
 }
 function liveShelfItems(category,filters){
- if(!filters||listHash(filters)===listHash(readListFilters({},category)))return collectionIds(0,category)
- return liveCatalogList(filters).items
+ if(catalogState==='demo')return collectionIds(0,category)
+ return liveCatalogList(filters??readListFilters({},category)).items
 }
 function catalogShelf(filters){
  if(filters.category==='all'&&filters.quick==='new')return newFilter

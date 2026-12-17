@@ -21,6 +21,7 @@ export interface LiveProduct {
  bestSellerRank?:number
  available: number
  onHand: number
+ physicalStock?: number
  multiplier: number
  saleUnits:LiveSaleUnit[]
  components?: {productId:string;qty:number}[]
@@ -70,6 +71,8 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
   const previous=selectedUnit?selectedUnit.oldPrice:value.oldPrice
   const stock=record(value.inventory)?value.inventory.availableQuantity??value.inventory.quantity:0
   const onHand=integer(stock)?stock:0
+  const rawQuantity=record(value.inventory)?value.inventory.quantity:undefined
+  const physicalStock=integer(rawQuantity)?rawQuantity:undefined
   const multiplier=selectedUnit?.multiplier??1
   const available=Math.floor(onHand/multiplier)
   const sourceParts=Array.isArray(value.comboItems)?value.comboItems:[]
@@ -89,7 +92,7 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
    defaultImage:artworkUrl(value.imagePath,apiBase),
    isNew:value.isNew===true,isFeatured:value.isFeatured===true,
    homeShelf:value.homeShelf==='best'||value.homeShelf==='new'||value.homeShelf==='sale'||value.homeShelf===null?value.homeShelf:undefined,
-   bestSellerRank:integer(value.bestSellerRank)?value.bestSellerRank:undefined,available,onHand,multiplier,saleUnits,components,
+   bestSellerRank:integer(value.bestSellerRank)?value.bestSellerRank:undefined,available,onHand,physicalStock,multiplier,saleUnits,components,
   })
  }
  const products=[...rows.values()].filter(p=>!p.components||p.components.every(part=>{
@@ -101,13 +104,13 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
  return {products,categories}
 }
 
-export async function fetchLiveCatalog(base='/api', request=fetch, signal=AbortSignal.timeout(5000)):Promise<LiveCatalog> {
+export async function fetchLiveCatalog(base='/api', request=fetch, signal=AbortSignal.timeout(5000),includeHeld=false):Promise<LiveCatalog> {
  const root=base.replace(/\/$/,'')
  async function json(path:string){
   const response=await request(root+path,{signal,headers:{Accept:'application/json'},cache:'no-store'})
   if(!response.ok)throw Error('Catalog request failed: '+response.status)
   return response.json()
  }
- const [products,categories]=await Promise.all([json('/products?availableOnly=1'),json('/categories')])
+ const [products,categories]=await Promise.all([json(includeHeld?'/products':'/products?availableOnly=1'),json('/categories')])
  return parseLiveCatalog(products,categories,root)
 }
