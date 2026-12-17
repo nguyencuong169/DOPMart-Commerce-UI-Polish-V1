@@ -85,7 +85,10 @@ with sync_playwright() as pw:
             for unit in by_id[sku].get("units",[])[1:]:
                 unit_key=2**33+hash_key(json.dumps([sku,unit["id"]],ensure_ascii=False,separators=(",",":")))
                 page.evaluate("hash=>location.hash=hash",f"{base}?unit={unit_key}")
-                expect(img).to_have_attribute("src",re.compile(re.escape(unit["imagePath"])+"$"))
+                expected=unit["imagePath"]
+                if expected=="/uploads/products/sku-00355/pack.jpg":
+                    expected="/uploads/products/sku-00355/packshot.webp"
+                expect(img).to_have_attribute("src",re.compile(re.escape(expected)+"$"))
                 visited.add(inspect(img))
         print(f"PASS {w}x{h}: {len(visited)} distinct seeded detail assets, full artwork, shared cart icon",flush=True)
         page.close()

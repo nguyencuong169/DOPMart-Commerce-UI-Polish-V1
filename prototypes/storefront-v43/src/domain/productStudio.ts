@@ -75,20 +75,22 @@ export function productStudioFrame(sku:string|undefined, currentImage:string|und
 
 /** Fit the full silhouette sampled in a square contain canvas, not the
  * old merchandising crop. Keep the existing stage size and floor baseline. */
-export function measuredStudioFrame(src:string,box:ArtworkBox,ratio:number) {
+export function measuredStudioFrame(src:string,box:ArtworkBox,ratio:number,edge?:number) {
  const w=Math.min(1,ratio),h=Math.min(1,1/ratio)
  const left=(1-w)/2,top=(1-h)/2
  return fitPhoto({match:src,ratio,box:[
   (box.left-left)/w,(box.top-top)/h,
   (box.left+box.width-left)/w,(box.top+box.height-top)/h,
- ]},src)
+ ]},src,edge)
 }
 
-function fitPhoto(frame:PhotoFrame,currentImage:string) {
+function fitPhoto(frame:PhotoFrame,currentImage:string,edge?:number) {
  const [x0,y0,x1,y1]=frame.box
  // Fit the real silhouette in the existing square art slot, with a shared baseline.
  // Tall cartons and wide multipacks keep their aspect ratios; no label is stretched.
- const h=Math.min(.86/(y1-y0),.91/((x1-x0)*frame.ratio)),w=h*frame.ratio
+ const width=(x1-x0)*frame.ratio,height=y1-y0
+ const h=edge===undefined?Math.min(.86/height,.91/width):edge/Math.max(width,height)
+ const w=h*frame.ratio
  const pct=(n:number)=>(100*n).toFixed(3)+'%'
  // The framing box controls size, not where the opaque pixels end.
  // Project the audited alpha foot through that crop without moving the art.

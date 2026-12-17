@@ -75,11 +75,11 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
    API artwork is square inside the .55:1 pair: align the 78% focal point
    of the HTML shadow to the measured foot instead of the transparent box. */
 #viewport .shelf-grid .item.single-artwork .pair > .shade{
- --shadow-anchor:218.4%;
- left:calc(50% + (var(--floor-x) - 50%) / .55 - var(--shadow-anchor));right:auto;
+ --shadow-width:clamp(180%,calc(134% + var(--floor-width) * 236%),315%);
+ width:var(--shadow-width);
+ left:calc(50% + (var(--floor-x) - 50%) / .55 - var(--shadow-width) * .78);right:auto;
  bottom:calc(91.32% - var(--floor-y))
 }
-#viewport .shelf-grid .item.single-artwork.wide-pack .pair > .shade{--shadow-anchor:245.7%}
 @media(min-width:741px) and (aspect-ratio>11/10) and (min-height:526px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  #viewport .shelf-grid .item:is(:hover,:has(:focus-visible)) .pair > .shade{translate:-10% 33%;scale:1.19 1.15}
 }

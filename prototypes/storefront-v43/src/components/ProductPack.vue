@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, useTemplateRef } from 'vue'
+import { productPhotoSize } from '../../../../apps/product-photo-size'
 import { catalog } from '../domain/catalog'
 import AppIcon from './AppIcon.vue'
 import { packStyle } from '../domain/artwork'
@@ -9,6 +10,7 @@ import { fallbackGround, groundVars, measureProductGround, studioGround, type Pr
 const props = defineProps<{ sku: number; studio?: boolean; ground?: boolean; reflect?: boolean; ensemble?: boolean }>()
 const emit=defineEmits<{ floor: [ground:ProductGround] }>()
 const product = computed(() => catalog[props.sku])
+const size=computed(()=>productPhotoSize(product.value.image))
 const failed=ref(false)
 const photo=useTemplateRef<HTMLImageElement>('product-photo')
 const measured=ref<ProductGround>(fallbackGround)
@@ -22,7 +24,7 @@ const maskedFrame=computed(()=>{
 const studioFrame=computed(()=>{
  if(maskedFrame.value)return maskedFrame.value
  if(!props.ensemble&&props.studio&&product.value.image&&measured.value.artworkBox)
-  return measuredStudioFrame(product.value.image,measured.value.artworkBox,pictureRatio.value)
+  return measuredStudioFrame(product.value.image,measured.value.artworkBox,pictureRatio.value,size.value?.edge)
 })
 const artworkBox=computed(()=>{
  if(studioFrame.value)return studioFrame.value.artworkBox
@@ -51,6 +53,8 @@ const ensembleStyle=computed(()=>{
  if(!props.ensemble)return undefined
  const b=artworkBox.value
  return {
+  // Normalize against a common square before the front/back row limits.
+  '--pack-width':size.value?size.value.edge*Math.min(1,b.width/b.height):undefined,
   '--art-ratio':b.width/b.height,aspectRatio:String(b.width/b.height),
   '--floor-y':'100%',
  }

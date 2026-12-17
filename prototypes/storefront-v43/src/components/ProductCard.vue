@@ -44,9 +44,9 @@ function addSelection() {
           <i class="shade"></i>
           <span v-if="!singleArtwork" class="miniature"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
           <span v-else-if="'image' in product && product.image" class="pack-back" aria-hidden="true">
-            <ProductPack :sku="Number(item)" :studio="shelf || tour" />
+            <ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" />
           </span>
-          <span class="main-pack"><ProductPack :sku="Number(item)" :studio="shelf || tour" ground reflect @floor="ground=$event" /></span>
+          <span class="main-pack"><ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" ground reflect @floor="ground=$event" /></span>
         </span>
       </span>
       <strong>{{ displayName }}</strong>
@@ -76,6 +76,8 @@ function addSelection() {
    hover. The live API image uses a square canvas, so cap the offsets by
    the card's actual width rather than the transparent canvas width. */
 #viewport .shop-card.single-artwork .shop-art{container-type:inline-size;overflow-x:clip;overflow-y:visible}
+/* A single common square for both wide and tall live photos. */
+#viewport .shop-card.single-artwork .shop-art .pair{height:100%;max-height:100cqi}
 /* In the catalog the stage clips the sweep, not each card. Per-card
    clipping turns the HTML's long sweep into an apparent fade-in. */
 #viewport .shelf-grid .shop-card.single-artwork .shop-art{overflow:visible}

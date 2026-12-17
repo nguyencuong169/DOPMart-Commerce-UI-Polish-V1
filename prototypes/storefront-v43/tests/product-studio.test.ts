@@ -67,3 +67,14 @@ test('fits the full measured pack inside the same stage without stretching it',(
   assert.ok(Math.abs(parseFloat(frame.style.width)/parseFloat(frame.style.height)-ratio)<.0001)
  }
 })
+
+test('optical sizing holds the baseline and natural aspect for cartons and wide packs',()=>{
+ for(const [width,height,edge] of [[.47,.97,.76],[.55,.90,.60],[.9,.53,.92],[.9,.47,.81]]){
+  const frame=measuredStudioFrame('photo',{left:.03,top:.01,width,height},1,edge)
+  const b=frame.artworkBox
+  assert.ok(Math.abs(Math.max(b.width,b.height)-edge)<1e-6)
+  assert.ok(Math.abs(b.width/b.height-width/height)<1e-6)
+  assert.ok(Math.abs(b.left+b.width/2-.5)<1e-6)
+  assert.ok(Math.abs(b.top+b.height-frame.groundY)<1e-6)
+ }
+})
