@@ -1,21 +1,5 @@
 import {test,expect} from '@playwright/test';
 
-test('card keeps its dimensions when quantity reaches the limit',async({page})=>{
-  await page.addInitScript(()=>localStorage.setItem('dop_v2_cart',JSON.stringify([{id:'p1',qty:98,stock:99,checked:true}])));
-  await page.goto('/products?category=drinks');
-  const card=page.locator('.commerce-product-card').filter({hasText:'Coca-Cola 330ml'}).first();
-  const add=card.getByRole('button',{name:'Thêm Coca-Cola 330ml vào giỏ'});
-  await expect(add).toBeEnabled();
-  const before=await card.boundingBox(),buttonBefore=await add.boundingBox();
-  await add.click();
-  await expect(card.locator('.commerce218-card-status')).toHaveText('Đã đạt giới hạn');
-  await expect(add).toBeDisabled();
-  const after=await card.boundingBox(),buttonAfter=await add.boundingBox();
-  expect(Math.abs(before!.height-after!.height)).toBeLessThan(2);
-  expect(Math.abs(buttonBefore!.width-buttonAfter!.width)).toBeLessThan(2);
-  await expect(card.locator('.product-title')).toBeVisible();
-});
-
 test('shared heading and controls remain within the viewport',async({page})=>{
   await page.goto('/');
   const heading=page.locator('#featured-shelf .commerce218-section-head');

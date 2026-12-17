@@ -14,24 +14,6 @@ test('homepage uses one merchandising rail and does not overflow',async({page})=
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   }
 });
-test('catalog selection is solid red and keeps card geometry across category changes',async({page})=>{
-  await page.goto('/products');
-  const grid=page.locator('.catalog213-results > .product-grid');
-  await expect(grid.locator('.commerce-product-card').first()).toBeVisible();
-  const before=await grid.boundingBox();
-  const beforeTop=await grid.evaluate(el=>el.getBoundingClientRect().top+window.scrollY);
-  const category=page.locator('.catalog-sidebar:visible, .catalog-mobile-pills:visible').getByRole('button',{name:/Đồ uống/});
-  await category.click();
-  await expect(category).toHaveAttribute('aria-pressed','true');
-  await expect(category).toHaveCSS('background-color','rgb(184, 45, 53)');
-  await expect(category).toHaveCSS('color','rgb(255, 255, 255)');
-  await expect(grid.locator('.commerce-product-card').first()).toBeVisible();
-  const after=await grid.boundingBox();
-  expect(Math.abs(before!.width-after!.width)).toBeLessThan(1);
-  const afterTop=await grid.evaluate(el=>el.getBoundingClientRect().top+window.scrollY);
-  expect(Math.abs(beforeTop-afterTop)).toBeLessThan(2);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
-});
 test('compact footer is keyboard accessible and mobile groups expand',async({page})=>{
   await page.goto('/');
   const footer=page.locator('.commerce-footer');

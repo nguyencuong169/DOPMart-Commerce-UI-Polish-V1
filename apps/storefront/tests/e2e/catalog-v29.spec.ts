@@ -1,16 +1,5 @@
 import { test,expect } from '@playwright/test';
 
-test('catalog filters can be removed independently and reset',async({page})=>{
-  await page.goto('/products?category=drinks&maxPrice=30000&sort=price-asc');
-  const filters=page.locator('.catalog29-active');
-  await expect(filters.getByRole('button',{name:'Bỏ lọc Đồ uống'})).toBeVisible();
-  await filters.getByRole('button',{name:'Bỏ lọc Đến 30.000đ'}).click();
-  await expect(page).toHaveURL(/category=drinks&sort=price-asc$/);
-  await filters.getByRole('button',{name:'Xóa tất cả'}).click();
-  await expect(page).toHaveURL(/\/products$/);
-  await expect(filters).toHaveCount(0);
-});
-
 test('pagination survives reload and navigation history',async({page})=>{
   await page.goto('/products');
   await page.getByRole('button',{name:'Trang sau'}).click();

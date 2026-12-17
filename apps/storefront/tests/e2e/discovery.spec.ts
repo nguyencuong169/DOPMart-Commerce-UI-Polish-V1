@@ -19,8 +19,11 @@ for (const width of [320, 390, 768, 1440, 1920]) {
     });
     expect(fits).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // "Ưu đãi" is one destination: the tile opens /deals, and discounted products stay reachable through the sale filter.
     await categories.getByRole('button', {name:'Ưu đãi',exact:true}).click();
-    await expect(page).toHaveURL(/category=sale/);
+    await expect(page).toHaveURL(/\/deals$/);
+    await page.goto('/products?category=sale');
+    await expect(page).toHaveURL(/\/products\?quick=sale$/);
     await expect(page.locator('#catalog-view .commerce-product-card').first()).toBeVisible();
     await expect(page.locator('#catalog-view .commerce-product-card .badge-sale').first()).toBeVisible();
     await page.locator('#catalog-view .commerce-product-card .product-title').first().focus();

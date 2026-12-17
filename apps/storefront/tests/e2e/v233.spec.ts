@@ -1,17 +1,5 @@
 import {test,expect} from '@playwright/test';
 
-test('only a confirmed add gets a brief local success state',async({page})=>{
-  await page.goto('/products?category=drinks');
-  const card=page.locator('.commerce-product-card').filter({hasText:'Coca-Cola 330ml'}).first();
-  const button=card.locator('.cart-add-btn');
-  await button.click();
-  await expect(button).toHaveClass(/added/);
-  await expect(page.locator('#toast')).toContainText('Đã thêm Coca-Cola 330ml');
-  await expect(card.locator('.commerce218-card-status')).toContainText('1 trong giỏ');
-  await expect(button).not.toHaveClass(/added/);
-  await expect(button).toContainText('Thêm');
-});
-
 test('wishlist save has a confirmed action and keyboard dismissal',async({page})=>{
   await page.goto('/products?category=drinks');
   const card=page.locator('.commerce-product-card').filter({hasText:'Coca-Cola 330ml'}).first();

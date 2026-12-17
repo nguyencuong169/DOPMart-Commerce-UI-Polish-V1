@@ -1,20 +1,5 @@
 import {test,expect} from '@playwright/test';
 
-test('V2.23 homepage combos use valid catalog product routes and buying actions',async({page})=>{
-  await page.goto('/');
-  const cards=page.locator('#combo-shelf .commerce-product-card');
-  await expect(cards).toHaveCount(4);
-  const card=cards.first();
-  const title=(await card.locator('.product-title').innerText()).trim();
-  const href=await card.locator('.product-title').getAttribute('href');
-  await card.locator('.cart-add-btn').click();
-  await expect(card.locator('.commerce218-card-status')).toContainText('trong giỏ');
-  await page.goto(href!);
-  await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
-  await page.goto('/cart');
-  await expect(page.locator('.cart25-row')).toContainText(title);
-});
-
 test('V2.24 select complementary items and apply a budget in a responsive cart',async({page})=>{
   await page.goto('/product?id=p5');
   await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();

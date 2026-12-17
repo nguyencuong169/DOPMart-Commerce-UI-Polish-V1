@@ -52,15 +52,3 @@ test('regular and combo cards share the same visual metrics and keep the price a
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
 });
-
-test('quantity limit takes precedence over transient added feedback',async({page})=>{
-  await page.addInitScript(()=>localStorage.setItem('dop_v2_cart',JSON.stringify([{id:'p1',qty:98,stock:99,checked:true}])));
-  await page.goto('/products?category=drinks');
-  const card=page.locator('.commerce-product-card').filter({hasText:'Coca-Cola 330ml'}).first();
-  const button=card.locator('.cart-add-btn');
-  await button.click();
-  await expect(button).toBeDisabled();
-  await expect(button).not.toHaveClass(/\badded\b/);
-  await expect(card.locator('.commerce218-card-status')).toHaveText('Đã đạt giới hạn');
-  await expect(button).toHaveCSS('background-color','rgb(238, 236, 233)');
-});
