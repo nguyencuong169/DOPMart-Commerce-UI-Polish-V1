@@ -300,7 +300,8 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
                 <div class="gs-pair"><span>Phí giao hàng</span><strong>{{group.order.shippingFee===0?'Miễn phí':formatMoney(group.order.shippingFee)}}</strong></div>
                 <div v-if="group.order.merchandiseDiscount" class="gs-pair"><span>Ưu đãi sản phẩm</span><strong>−{{formatMoney(group.order.merchandiseDiscount)}}</strong></div>
                 <div v-if="group.order.shippingDiscount" class="gs-pair"><span>Ưu đãi vận chuyển</span><strong>−{{formatMoney(group.order.shippingDiscount)}}</strong></div>
-                <div class="gs-pair"><span>Tổng thanh toán COD</span><strong>{{formatMoney(group.order.total)}}</strong></div>
+                <div class="gs-pair"><span>{{group.order.status==='cancelled'?'Giá trị đơn trước khi hủy':'Tổng thanh toán COD'}}</span><strong>{{formatMoney(group.order.total)}}</strong></div>
+                <p v-if="group.order.status==='cancelled'" class="gs-muted">Không cần thanh toán.</p>
               </div>
             </template>
             <div v-if="group.isOwner" class="gs-actions">

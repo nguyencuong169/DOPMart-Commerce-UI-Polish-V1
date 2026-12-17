@@ -112,7 +112,7 @@ function rebuyItems(o:Order){
 }
 const rebuyPlan = computed(() =>
   rebuyOrder.value
-    ? planRebuy(rebuyItems(rebuyOrder.value), products, commerce.cart)
+    ? planRebuy(rebuyItems(rebuyOrder.value), products, commerce.cart, excluded.value)
     : [],
 );
 const rebuySummary = computed(() =>
@@ -155,7 +155,7 @@ const filtered = computed(() =>
       (o) =>
         matchesOrderStatus(o.statusKey, status.value) &&
         normalizeSearch(
-          [o.id, o.groupOrder?.name||'', ...(o.combos??[]).map(c=>c.name), ...o.items.map((i) => product(i.id)?.name ?? i.id)].join(" "),
+          [o.id, o.groupOrder?.name||'', ...(o.combos??[]).map(c=>c.name), ...o.items.map((i) => i.nameAtSale ?? product(i.id)?.name ?? i.id)].join(" "),
         ).includes(normalizeSearch(search.value.trim())),
     )
     .sort((a, b) =>
@@ -225,18 +225,12 @@ async function rebuy(o: Order) {
     for (const row of plan) {
       if (remote && !connected.value) break;
       if (!product(row.id)) continue;
-      const current = commerce.cart.find((i) => i.id === row.id)?.qty ?? 0;
-      const available =
-        planRebuy(
-          [{ id: row.id, qty: row.quantity }],
-          products,
-          commerce.cart,
-        )[0]?.quantity ?? 0;
-      if (available > 0 && (await actions.addToCart(row.id, available))) {
-        added += Math.max(
-          0,
-          (commerce.cart.find((i) => i.id === row.id)?.qty ?? 0) - current,
-        );
+      const lineQty = () => commerce.cart.find(i => i.id === row.key ||
+        (i.productId === row.id && (i.unitId ?? '') === row.unitId))?.qty ?? 0;
+      const current = lineQty();
+      const available = planRebuy([{id:row.id,qty:row.quantity,unitId:row.unitId,unitName:row.unitName,unitMultiplier:row.unitMultiplier}],products,commerce.cart)[0]?.quantity ?? 0;
+      if(available>0&&await actions.addToCart(row.id,available,row.unitId)){
+        added+=Math.max(0,lineQty()-current);
       }
     }
     if (remote && !connected.value) {
@@ -521,11 +515,11 @@ onUnmounted(() => {
                     product(it.id) ? { name: 'pdp', query: { id: it.id } } : {}
                   "
                   class="customer26-order-product"
-                  :aria-label="product(it.id)?.name || 'Sản phẩm không còn bán'"
+                  :aria-label="it.nameAtSale || product(it.id)?.name || 'Sản phẩm không còn bán'"
                   ><CatalogProductArtwork :product="product(it.id)" />
                   <div>
                     <strong>{{
-                      product(it.id)?.name || "Sản phẩm không còn bán"
+                      it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán"
                     }}</strong><small>Số lượng: {{ it.qty }}<template v-if="it.unitName"> · {{ it.unitName }}</template></small>
                   </div></component
                 >
@@ -535,7 +529,7 @@ onUnmounted(() => {
               </div>
               <div class="customer26-order-footer">
                 <div>
-                  <small>{{ quantity(o) }} sản phẩm · Tổng thanh toán</small
+                  <small>{{ quantity(o) }} sản phẩm · {{ o.statusKey === "cancelled" ? "Giá trị trước khi hủy" : "Tổng thanh toán" }}</small
                   ><strong>{{ formatMoney(o.total) }}</strong>
                 </div>
                 <div class="customer26-order-actions">
@@ -597,18 +591,18 @@ onUnmounted(() => {
                 <template v-else>
                   <label
                     v-for="row in rebuyPlan"
-                    :key="row.id"
+                    :key="row.key"
                     class="customer216-rebuy-line"
                     :class="{ unavailable: row.quantity === 0 }"
                   >
                     <input
                       type="checkbox"
-                      :aria-label="'Mua lại ' + row.name"
-                      :checked="row.quantity > 0 && !excluded.includes(row.id)"
+                      :aria-label="'Mua lại ' + row.name + (row.unitName ? ' · ' + row.unitName : '')"
+                      :checked="row.quantity > 0 && !excluded.includes(row.key)"
                       :disabled="row.quantity === 0 || !!rebuying"
                       @change="
                         toggleRebuyItem(
-                          row.id,
+                          row.key,
                           ($event.target as HTMLInputElement).checked,
                         )
                       "
@@ -616,7 +610,9 @@ onUnmounted(() => {
                     <CatalogProductArtwork :product="product(row.id)" alt="" />
                     <span
                       ><strong>{{ row.name }}</strong
-                      ><small v-if="row.quantity === 0"
+                      ><small v-if="row.unitName">{{ row.unitName }}</small>
+                      <small v-if="row.unavailableUnit">Không còn đúng đơn vị đã mua</small>
+                      <small v-else-if="row.quantity === 0"
                         >Không thể thêm vào giỏ</small
                       ><small v-else-if="row.quantity < row.requested"
                         >Còn có thể thêm {{ row.quantity }} /
@@ -665,11 +661,10 @@ onUnmounted(() => {
                   class="customer26-detail-line"
                 >
                   <span
-                    >{{ product(it.id)?.name || "Sản phẩm không còn bán" }}<template v-if="it.unitName"> ({{ it.unitName }})</template> ×
+                    >{{ it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán" }}<template v-if="it.unitName"> ({{ it.unitName }})</template> ×
                     {{ it.qty }}</span
-                  ><strong v-if="it.unitPrice != null">{{
-                    formatMoney(it.unitPrice * it.qty)
-                  }}</strong>
+                  ><small v-if="o.combos?.some(c => c.comboId === it.sourceComboId)">Thành phần combo · không tính thêm</small>
+                  <strong v-else-if="it.unitPrice != null">{{ formatMoney(it.unitPrice * it.qty) }}</strong>
                 </div>
                 <template v-if="o.subtotal != null"
                   ><h3>Chi phí đơn hàng</h3>
@@ -684,19 +679,26 @@ onUnmounted(() => {
                     <span>Phí giao hàng</span
                     ><strong>{{ o.shippingFee === 0 ? 'Miễn phí' : formatMoney(o.shippingFee) }}</strong>
                   </div>
-                  <div v-if="o.discount" class="customer26-detail-line">
-                    <span>Ưu đãi</span
-                    ><strong>−{{ formatMoney(o.discount) }}</strong>
+                  <div v-if="o.merchandiseDiscount" class="customer26-detail-line">
+                    <span>Ưu đãi sản phẩm{{ o.promotionCode ? ' · ' + o.promotionCode : '' }}</span>
+                    <strong>−{{ formatMoney(o.merchandiseDiscount) }}</strong>
+                  </div>
+                  <div v-if="o.shippingDiscount" class="customer26-detail-line">
+                    <span>Ưu đãi vận chuyển</span><strong>−{{ formatMoney(o.shippingDiscount) }}</strong>
+                  </div>
+                  <div v-if="o.discount && !o.merchandiseDiscount && !o.shippingDiscount" class="customer26-detail-line">
+                    <span>Ưu đãi</span><strong>−{{ formatMoney(o.discount) }}</strong>
                   </div></template
                 >
                 <div class="customer26-detail-line customer212-total">
-                  <span>Tổng thanh toán</span
-                  ><strong>{{ formatMoney(o.total) }}</strong>
+                  <span>{{ o.statusKey === "cancelled" ? "Giá trị đơn trước khi hủy" : "Tổng thanh toán" }}</span>
+                  <strong>{{ formatMoney(o.total) }}</strong>
                 </div>
                 <div v-if="delivery(o)" class="purchase-note">
                   <Truck :size="18" /> {{ delivery(o) }}
                 </div>
-                <p v-if="o.payment" class="customer26-muted">
+                <p v-if="o.statusKey === 'cancelled'" class="customer26-muted">Không cần thanh toán.</p>
+                <p v-else-if="o.payment" class="customer26-muted">
                   Thanh toán:
                   {{ o.payment === "cod" ? "Khi nhận hàng (COD)" : o.payment }}
                 </p>

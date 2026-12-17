@@ -1330,6 +1330,7 @@ export class CommerceAdminController {
       include: {
         items: true,
         combos: true,
+        groupOrder: { select: { id: true } },
         customer: { select: { name: true, email: true } },
       },
       orderBy: { createdAt: "desc" },
@@ -1379,9 +1380,11 @@ export class CommerceAdminController {
       });
       histories.set(orderId, history);
     }
-    return orders.map((o) => ({
-      ...o,
-      statusHistory: histories.get(o.id) ?? [],
+    return orders.map(({ groupOrder, ...order }) => ({
+      ...order,
+      // The linked room proves an app sale; other orders have no recorded channel.
+      channel: groupOrder ? "DOP App" : null,
+      statusHistory: histories.get(order.id) ?? [],
     }));
   }
   @Patch("orders/:id") @RequireRoles(...sales) async status(
