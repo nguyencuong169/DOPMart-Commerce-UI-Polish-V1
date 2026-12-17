@@ -8,7 +8,7 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
 
 <template>
   <span class="stock-cloud" role="status">
-    <svg viewBox="0 0 200 101" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 200 101" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient :id="id + '-glass'" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
           <stop offset="0" stop-color="white" stop-opacity=".29"/>
@@ -45,21 +45,25 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
         <ellipse cx="155" cy="29" rx="14" ry="4.8" transform="rotate(14 155 29)"/>
       </g>
     </svg>
-    <span class="status-copy"><span class="sr-only">{{ productName }}: </span><span aria-hidden="true">Sản phẩm</span><span>{{ held ? 'đang bị giữ chỗ' : 'tạm hết hàng' }}</span></span>
+    <span class="status-copy">
+      <span class="sr-only">{{ productName }}: </span>
+      <span class="status-heading" aria-hidden="true">Sản phẩm</span>
+      <span>{{ held ? 'đang bị giữ chỗ' : 'tạm hết hàng' }}</span>
+    </span>
   </span>
 </template>
 
 <style scoped>
 .stock-cloud.stock-cloud{
  position:absolute;z-index:2;left:var(--cloud-x,50%);bottom:calc(100% - var(--cloud-y,16%) + 4px);
- translate:-50% 0;width:min(var(--cloud-max,178px),var(--cloud-width,125%));aspect-ratio:200/101;
+ translate:-50% 0;width:min(var(--cloud-max,216px),var(--cloud-width,151%),calc(100cqi - 10px));aspect-ratio:244/101;
  height:auto;display:grid;place-items:center;pointer-events:none;isolation:isolate;container-type:inline-size;
  color:white;filter:drop-shadow(0 3px 3px color-mix(in srgb,black 23%,transparent));
 }
 .stock-cloud svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .stock-cloud .status-copy{
  position:relative;height:auto;display:grid;justify-items:center;margin-top:-2.8%;
- font-size:clamp(.69rem,10.2cqi,1.125rem);font-weight:400;line-height:1.14;
+ font-size:clamp(.69rem,8.5cqi,1.125rem);font-weight:400;line-height:1.14;
  letter-spacing:-.009em;white-space:nowrap;color:white;
  /* Tight edge contrast; keep the surrounding glass clear and the font regular. */
  -webkit-text-stroke:.16px currentColor;
@@ -67,6 +71,11 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
  text-shadow:var(--copy-edge),0 1px 2px #14223b;
 }
 .status-copy > span:not(.sr-only){position:static;height:auto;display:block}
+.status-copy > .status-heading:not(.sr-only){display:inline-flex;align-items:center;gap:.42em}
+.status-heading::before{
+ content:"";display:block;inline-size:.42em;block-size:.42em;flex:none;border-radius:50%;
+ background:#ffae54;box-shadow:0 0 0 1px #5b321a;
+}
 .status-copy .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){
  .status-copy{animation:cloud-copy-breathe .85s ease-in-out 2}

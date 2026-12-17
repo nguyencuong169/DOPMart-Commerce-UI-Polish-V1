@@ -144,9 +144,8 @@ function addSelection() {
 #viewport .shop-card.stock-unavailable .shop-art{overflow:visible;scale:none;opacity:1}
 #viewport .shop-card.stock-unavailable .main-pack{scale:1;translate:none;transform:none}
 #viewport .shop-card.stock-unavailable .price-line.stock-spacer{min-height:1.32em}
-.stock-unavailable{--cloud-width:125%}
 @media(max-width:800px),(max-aspect-ratio:11/10){
- .stock-unavailable{--cloud-max:113px;--cloud-width:145%}
+ .stock-unavailable{--cloud-max:137px;--cloud-width:173%}
 }
 .card-size{font-size:.72em;white-space:nowrap;color:var(--secondary)}
 .price-unit{font-size:.75em;opacity:.84;white-space:nowrap}
