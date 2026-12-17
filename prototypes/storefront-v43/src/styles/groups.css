@@ -385,11 +385,11 @@ body:has(#v43-group-checkout-page) .toast-wrap { inset-block:calc(74px + env(saf
 }
 @media(min-width:901px) {
  #v43-group-checkout-page .group-page-wrap { max-width:1040px; }
- #v43-group-checkout-page .group-page-body { padding-block:var(--space-3) var(--space-5); }
+ #v43-group-checkout-page .group-page-body { padding-block:var(--space-3) var(--space-6); }
  #v43-group-checkout-page .native-group-flow { gap:var(--space-4); }
  #v43-group-checkout-page .group-toolbar {
   grid-template-columns:minmax(0,1fr) auto; align-items:center;
-  gap:var(--space-2) var(--space-5); padding-block-end:var(--space-2);
+  gap:var(--space-2) var(--space-6); padding-block-end:var(--space-2);
   border-block-end:1px solid var(--divider);
  }
  #v43-group-checkout-page .group-toolbar > :only-child { grid-column:1/-1; }
@@ -419,7 +419,7 @@ body:has(#v43-group-checkout-page) .toast-wrap { inset-block:calc(74px + env(saf
  #v43-group-checkout-page .group-product-picker > h3 { grid-column:1/-1; }
  #v43-group-checkout-page .group-product-picker > .btn { min-height:48px; }
  #v43-group-checkout-page .group-page-actions {
-  display:flex; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-3) var(--space-5);
+  display:flex; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-3) var(--space-6);
  }
  #v43-group-checkout-page .group-page-actions .price-row { flex:0 1 auto; gap:var(--space-4); }
  #v43-group-checkout-page .group-page-actions .btn { flex:0 1 auto; width:auto; min-width:min(100%,220px); }

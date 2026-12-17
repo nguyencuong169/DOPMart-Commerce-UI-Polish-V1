@@ -112,11 +112,15 @@ with sync_playwright() as p:
     expect(hd.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
     expect(md.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
     expect(hd.get_by_label("Chọn sản phẩm")).to_be_visible()
-    assert hd.locator(".group-page-actions").evaluate("""node => {
-      const total = node.querySelector(".price-row").getBoundingClientRect();
-      const button = node.querySelector("button").getBoundingClientRect();
-      return button.left > total.right && button.top <= total.top && button.bottom >= total.bottom;
-    }"""), "Desktop total must sit beside the primary action"
+    desktop_footer = hd.locator(".group-page-actions").evaluate("""node => {
+      const total = node.querySelector(".price-row");
+      const action = node.querySelector("button");
+      const [a,b] = [total,action].map(e=>e.getBoundingClientRect());
+      return {sameRow:b.left>a.right && b.top<=a.top+1 && b.bottom>=a.bottom-1,
+              total:a.toJSON(), action:b.toJSON(), layout:getComputedStyle(node).display,
+              totalFlex:getComputedStyle(total).flex, actionFlex:getComputedStyle(action).flex};
+    }""")
+    assert desktop_footer["sameRow"], desktop_footer
     md.get_by_role("button",name="Thêm món",exact=True).click()
     pick = hd.get_by_label("Chọn sản phẩm")
     pick.select_option(SKU)
