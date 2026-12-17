@@ -4,6 +4,8 @@ import {
   resolveCardPriceUnit,
   formatUnitsSummary,
   resolveStockDisplay,
+  resolveCardSpec,
+  withCardSpec,
 } from '../src/utils/productCardDisplay';
 import type { ProductUnit } from '../src/types';
 
@@ -58,6 +60,38 @@ describe('productCardDisplay', () => {
     ]);
     expect(summary).toBe('Hộp · Lốc (4 hộp) · Thùng (48 hộp)');
     expect(formatUnitsSummary([makeUnit({ name: 'Gói' })])).toBe('');
+  });
+
+  it('shows one spec line without repeating the unit already next to the price', () => {
+    const milk = (unit: string, boxName: string) => ({
+      category: 'drinks',
+      unit,
+      price: 43700,
+      units: [
+        makeUnit({ id: 'box', name: boxName, multiplier: 1, price: 11500, isDefault: false }),
+        makeUnit({ id: 'pack', name: 'Lốc 4 hộp', multiplier: 4, price: 43700, isDefault: true }),
+      ],
+    });
+    expect(resolveCardSpec(milk('Lốc 4 hộp 180ml', 'Hộp 180ml'))).toBe('Hộp 180ml');
+    expect(resolveCardSpec(milk('Lốc 4 hộp 110ml', 'Hộp 110ml'))).toBe('Hộp 110ml');
+    expect(resolveCardSpec({ category: 'candy', unit: 'Gói 100g', price: 20000, units: [makeUnit({ name: 'Gói 100g' })] })).toBe('Gói 100g');
+    expect(resolveCardSpec({ category: 'candy', unit: ' ', price: 20000, units: [] })).toBe('');
+  });
+
+  it('leaves combos without a spec line', () => {
+    expect(resolveCardSpec({ category: 'combo', unit: 'gói', price: 53400, units: [] })).toBe('');
+    expect(withCardSpec('Combo Pantry Nhóm Đủ Vị', { category: 'combo', unit: 'gói' })).toBe('Combo Pantry Nhóm Đủ Vị');
+  });
+
+  it('keeps the visible name first and adds the spec to accessible names', () => {
+    const a = { category: 'drinks', unit: 'Lốc 4 hộp 180ml' };
+    const b = { category: 'drinks', unit: 'Lốc 4 hộp 110ml' };
+    expect(withCardSpec('TH true MILK ít đường', a)).toBe('TH true MILK ít đường, Lốc 4 hộp 180ml');
+    expect(withCardSpec('TH true MILK ít đường', b)).not.toBe(withCardSpec('TH true MILK ít đường', a));
+    expect(withCardSpec('Thêm Red Bull vào giỏ', { category: 'drinks', unit: 'Lốc 6 lon 250ml' })).toMatch(/^Thêm Red Bull vào giỏ, /);
+    // Already in the name: no repetition.
+    expect(withCardSpec('Sữa 180ml', { category: 'drinks', unit: '180ml' })).toBe('Sữa 180ml');
+    expect(withCardSpec('Kẹo dẻo Zoo Jelly', { category: 'candy', unit: '' })).toBe('Kẹo dẻo Zoo Jelly');
   });
 
   it('distinguishes out-of-stock, low-stock, and in-stock states', () => {

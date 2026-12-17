@@ -7,21 +7,25 @@ import { formatMoney } from '../../utils/formatMoney';
 import { actions } from '../../runtime/storefront';
 import { categories, products } from '../../stores/catalog';
 import { resolveCategoryImageUrl } from '../../utils/productArtwork';
+import { comboDealsOf, maxComboSaving, pickHeadlineOffer, pickSpotlightCombo, type Promotion } from '../../utils/promoSpotlight';
 import CatalogProductArtwork from '../common/CatalogProductArtwork.vue';
 const props = defineProps<{ loading?: boolean }>();
-const featuredCombo = computed(() => products.find(product => product.category === 'combo') ?? null);
+const comboDeals = computed(() => comboDealsOf(products));
+const featuredCombo = computed(() => pickSpotlightCombo(comboDeals.value));
+const comboMaxSaving = computed(() => maxComboSaving(comboDeals.value));
+const comboDescription = computed(() => comboMaxSaving.value > 0
+  ? `Tiết kiệm đến ${comboMaxSaving.value}%.`
+  : 'Mua trọn bộ, tiết kiệm hơn mua lẻ.');
 const comboCategoryImage = computed(() => {
   const icon = categories.find(category => category.id === 'combo')?.icon || 'uploads/categories/combo.webp';
   return resolveCategoryImageUrl(icon);
 });
 const comboArtFailed = ref(false);
-type Promotion = { code: string; kind: string; minimum: number; value: number };
 const offer = ref<Promotion>();
 
 onMounted(async () => {
   try {
-    const promotions = await request<Promotion[]>('/promotions');
-    offer.value = promotions.find(p => p.kind === 'percent' && p.value > 0 && p.value <= 100 && p.code);
+    offer.value = pickHeadlineOffer(await request<Promotion[]>('/promotions'));
   } catch {
     // The deals page remains available when the promotion preview fails.
     offer.value = undefined;
@@ -38,11 +42,11 @@ onMounted(async () => {
       <div v-else class="promo-grid">
         <article class="home-banner promo-card promo-card--combo">
           <div class="promo-copy">
-            <h2 class="home-banner-title">Mua chung,<span>vui hơn!</span></h2>
-            <p class="home-banner-description">Combo ăn vặt cho cả nhóm.</p>
+            <h2 class="home-banner-title">Combo ăn vặt,<span>rẻ hơn mua lẻ</span></h2>
+            <p class="home-banner-description">{{ comboDescription }}</p>
             <div class="promo-actions">
               <button type="button" class="home-banner-button home-banner-button--primary" @click="actions.openCollection('Combo Tiết Kiệm', 'combo')">
-                Khám phá combo <ArrowRight :size="16" aria-hidden="true" />
+                Xem combo <ArrowRight :size="16" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -55,17 +59,19 @@ onMounted(async () => {
 
         <article class="home-banner promo-card promo-card--offers">
           <div class="promo-copy">
-            <h2 class="home-banner-title">Săn deal,<span>tiết kiệm ngay</span></h2>
+            <h2 class="home-banner-title">
+              <template v-if="offer">Giảm thêm<span>cho cả đơn</span></template>
+              <template v-else>Mã giảm giá<span>tại DOP Mart</span></template>
+            </h2>
             <p class="home-banner-description">
-              {{ offer ? `Giảm ${offer.value}% cho đơn từ ${formatMoney(offer.minimum)}.` : 'Khám phá mã giảm giá tại DOP Mart.' }}
+              {{ offer
+                ? `Giảm ${offer.value}% cho đơn từ ${formatMoney(offer.minimum)}. Dùng cùng hàng giảm giá và combo, mỗi đơn 1 mã.`
+                : 'Xem các mã giảm giá đang có tại DOP Mart.' }}
             </p>
             <div class="promo-actions">
               <RouterLink class="home-banner-button" to="/deals">
-                Voucher DOP <ArrowRight :size="16" aria-hidden="true" />
+                Xem mã giảm giá <ArrowRight :size="16" aria-hidden="true" />
               </RouterLink>
-              <button v-if="products.some(p => p.oldPrice && p.oldPrice > p.price)" type="button" class="home-banner-link" @click="actions.openCollection('Ưu đãi', 'sale')">
-                Hàng giảm giá
-              </button>
             </div>
           </div>
           <div class="promo-ticket">
@@ -84,7 +90,7 @@ onMounted(async () => {
 <style scoped>
 .promo-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   overflow: hidden;
   border-radius: var(--commerce-panel-radius);
   background: radial-gradient(ellipse at 90% 60%, var(--commerce-action), transparent 48%),

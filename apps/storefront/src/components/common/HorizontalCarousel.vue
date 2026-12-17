@@ -200,7 +200,7 @@ onBeforeUnmount(() => {
   }
 }
 
-@media (min-width: 1680px) {
+@media (min-width: 1280px) {
   .dop-carousel--category {
     --carousel-cols: 7;
     --carousel-gap: 16px;

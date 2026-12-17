@@ -70,6 +70,38 @@ export function formatUnitsSummary(units: ProductUnit[] | undefined): string {
 }
 
 /**
+ * Resolves the single spec line shown under a product title (pack size, weight
+ * or volume). Combos list their contents instead, so they have no spec line.
+ * Multi-unit products already show their default unit next to the price, so the
+ * line lists only the other units and never repeats that label.
+ */
+export function resolveCardSpec(
+  product: Pick<Product, 'category' | 'unit' | 'price' | 'units'>,
+): string {
+  if (product.category === 'combo') return '';
+  const units = product.units ?? [];
+  if (units.length > 1) {
+    const priceUnit = resolveCardPriceUnit(product);
+    return units
+      .map((u) => u.name.trim())
+      .filter((name) => name && name !== priceUnit)
+      .join(' · ');
+  }
+  return product.unit?.trim() ?? '';
+}
+
+/**
+ * Builds the text a screen reader hears for a card control. The spec follows the
+ * label, so the visible name stays at the start of the accessible name, and two
+ * products that share a name remain distinguishable.
+ */
+export function withCardSpec(label: string, product: Pick<Product, 'category' | 'unit'>): string {
+  if (product.category === 'combo') return label;
+  const spec = product.unit?.trim();
+  return spec && !label.toLowerCase().includes(spec.toLowerCase()) ? `${label}, ${spec}` : label;
+}
+
+/**
  * Resolves stock caption and semantic urgency flags (never color-only).
  */
 export function resolveStockDisplay(quantity: number): StockDisplay {

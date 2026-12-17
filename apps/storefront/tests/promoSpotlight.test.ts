@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import type { Product } from '../src/types';
+import { discountPercent } from '../src/utils/discountPercent';
+import { comboDealsOf, maxComboSaving, pickHeadlineOffer, pickSpotlightCombo } from '../src/utils/promoSpotlight';
+
+const combo = (id: string, price: number, oldPrice: number | null, quantity = 10, extra: Partial<Product> = {}): Product => ({
+  id, name: id, price, oldPrice, category: 'combo', badge: '', isNew: false, isFeatured: false, desc: '', unit: 'gói',
+  brand: '', origin: '', shelfLife: '', calories: '', sugar: '', sodium: '', protein: '',
+  inventory: { quantity }, imagePath: null, ...extra,
+});
+const promo = (code: string, kind: string, value: number, minimum: number) => ({ code, kind, value, minimum });
+
+describe('pickHeadlineOffer', () => {
+  const rows = [
+    promo('YEAREND15', 'percent', 15, 200000),
+    promo('GIAM20K', 'fixed', 20000, 150000),
+    promo('OFFICE12', 'percent', 12, 120000),
+    promo('DOP10', 'percent', 10, 50000),
+  ];
+
+  it('takes the percent code with the lowest minimum, whatever order the API returns', () => {
+    expect(pickHeadlineOffer(rows)?.code).toBe('DOP10');
+    expect(pickHeadlineOffer([...rows].reverse())?.code).toBe('DOP10');
+  });
+
+  it('breaks a tie on minimum by the bigger discount, then by code', () => {
+    expect(pickHeadlineOffer([promo('B', 'percent', 10, 50000), promo('A', 'percent', 12, 50000)])?.code).toBe('A');
+    expect(pickHeadlineOffer([promo('B', 'percent', 10, 50000), promo('A', 'percent', 10, 50000)])?.code).toBe('A');
+  });
+
+  it('ignores fixed, shipping and invalid codes and does not mutate its input', () => {
+    const input = [promo('FIX', 'fixed', 10000, 0), promo('SHIP', 'shipping', 0, 0), promo('BAD', 'percent', 0, 0), promo('OVER', 'percent', 101, 0)];
+    const copy = [...input];
+    expect(pickHeadlineOffer(input)).toBeUndefined();
+    expect(input).toEqual(copy);
+  });
+});
+
+describe('combo spotlight', () => {
+  const list = [
+    combo('small', 29600, 32210),        // 8%
+    combo('deadline', 118700, 139600),   // 14%
+    combo('pantry', 86100, 100220),      // 14%
+    combo('soldout', 10000, 20000, 0),   // 50% but cannot be bought
+    combo('plain', 5000, null),          // no saving
+  ];
+
+  it('keeps only combos in stock and measures the saving against buying separately', () => {
+    const deals = comboDealsOf([...list, { ...list[0], id: 'sku', category: 'snacks' }]);
+    expect(deals.map(deal => deal.product.id)).toEqual(['small', 'deadline', 'pantry', 'plain']);
+    // Rounded down like the card badge: 139.600 -> 118.700 is 14.97%, shown as -14%.
+    expect(deals.map(deal => deal.percent)).toEqual([8, 14, 14, 0]);
+    for (const deal of deals) expect(deal.percent).toBe(discountPercent(deal.product.price, deal.product.oldPrice));
+  });
+
+  it('reports the deepest saving among combos that can be bought', () => {
+    expect(maxComboSaving(comboDealsOf(list))).toBe(14);
+    expect(maxComboSaving([])).toBe(0);
+  });
+
+  it('spotlights the deepest saving, cheaper on a tie', () => {
+    expect(pickSpotlightCombo(comboDealsOf(list))?.id).toBe('pantry'); // 14% like deadline, but cheaper
+    expect(pickSpotlightCombo(comboDealsOf([
+      combo('a', 20000, 25000), combo('b', 16000, 20000),
+    ]))?.id).toBe('b');
+    expect(pickSpotlightCombo([])).toBeNull();
+  });
+});

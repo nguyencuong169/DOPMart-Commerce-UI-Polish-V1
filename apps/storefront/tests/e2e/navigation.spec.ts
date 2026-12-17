@@ -99,7 +99,8 @@ for (const width of [960, 1024, 1280, 1440, 1920]) {
     const nav = header.getByRole('navigation', { name: 'Điều hướng chính' });
     await expect(nav).toBeVisible();
     await expect(header.getByRole('button', { name: 'Mở menu' })).toBeHidden();
-    await expect(nav.getByRole('link')).toHaveCount(4);
+    await expect(nav.getByRole('link')).toHaveCount(5);
+    await expect(nav.getByRole('link', { name: 'Đặt nhóm', exact: true })).toHaveAttribute('href', '/group-start');
     const fits = await header.evaluate(el => {
       const bounds = el.getBoundingClientRect();
       const children = Array.from(el.querySelector('.header-inner')!.children).map(child => child.getBoundingClientRect());

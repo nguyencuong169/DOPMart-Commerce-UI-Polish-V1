@@ -2741,7 +2741,6 @@
 @media (max-width:767px) {
   #storefront-view.commerce-home .commerce-product-card .product-title { white-space:normal; overflow-wrap:anywhere; text-overflow:clip; min-height:2.7em; }
   #storefront-view.commerce-home .commerce-product-card .commerce-card-subinfo { min-height:1.4em; }
-  #storefront-view.commerce-home .commerce-product-card .commerce-units-tag { display:none; }
   #storefront-view.commerce-home .commerce-product-card .price-unit { white-space:normal; overflow-wrap:anywhere; }
   #storefront-view.commerce-home .commerce-product-card .product-media img.product-img { object-fit:contain; mix-blend-mode:normal; }
   #storefront-view.commerce-home .product-card.commerce-product-card { grid-template-columns:minmax(0,1fr); grid-template-areas:"visual" "copy" "price" "action"; grid-template-rows:auto auto auto 44px; }

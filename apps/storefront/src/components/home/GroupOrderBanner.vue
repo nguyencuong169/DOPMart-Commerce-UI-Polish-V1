@@ -107,6 +107,7 @@ const groupPicks = computed(() => {
                 label="Thời gian mở nhóm"
                 :show-label="false"
                 size="lg"
+                variant="inverse"
                 :disabled="busy"
                 @change="duration = Number($event)"
               />
@@ -226,6 +227,17 @@ const groupPicks = computed(() => {
 .group-banner-cta,
 .group-invite-submit {
   white-space: nowrap;
+}
+
+/* The default red action sits at 1.2:1 on this green card. Gold keeps the action the brightest
+   element here; the duration picker is the quiet inverse select. */
+.group-banner-cta:not(:disabled) {
+  background: var(--commerce-promo-gold);
+  color: var(--commerce-ink);
+}
+
+.group-banner-cta:not(:disabled):is(:hover, :active) {
+  background: color-mix(in srgb, var(--commerce-promo-gold) 86%, var(--commerce-paper));
 }
 
 .group-invite-form {

@@ -13,7 +13,8 @@ import { formatMoney } from '../utils/formatMoney';
 import {
   resolveCardBadge,
   resolveCardPriceUnit,
-  formatUnitsSummary,
+  resolveCardSpec,
+  withCardSpec,
   resolveStockDisplay,
   type ShelfBadgeContext,
 } from '../utils/productCardDisplay';
@@ -52,7 +53,12 @@ const { confirmed: showAdded, confirm, clear } = useTransientConfirmation();
 const wishing = computed(() => wishlistPending.value === props.product.id);
 const hasUnits = computed(() => (props.product.units?.length ?? 0) > 1);
 const units = computed(() => props.product.units ?? []);
-const unitsSummary = computed(() => formatUnitsSummary(units.value));
+const specLine = computed(() => resolveCardSpec(props.product));
+// Accessible names carry the spec, so same-name products stay distinguishable.
+const titleLabel = computed(() => {
+  const label = withCardSpec(props.product.name, props.product);
+  return label === props.product.name ? undefined : label;
+});
 const showUnitPicker = ref(false);
 let alive = true;
 
@@ -159,7 +165,7 @@ onBeforeUnmount(() => {
           class="wish-btn"
           :class="{ active: favorite }"
           :aria-pressed="favorite"
-          :aria-label="'Yêu thích ' + product.name"
+          :aria-label="withCardSpec('Yêu thích ' + product.name, product)"
           :disabled="loading || wishlistPending !== null"
           :aria-busy="wishing || undefined"
           @click="emit('wish', product.id)"
@@ -168,10 +174,13 @@ onBeforeUnmount(() => {
           <Heart v-else :size="17" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true" />
         </button>
       </div>
+      <!-- Same destination as the title link: kept clickable for pointer users but
+           out of the Tab order and accessibility tree so each card has one link. -->
       <RouterLink
         class="product-media"
         :to="{ name: 'pdp', query: { id: product.id } }"
-        :aria-label="'Xem ' + product.name"
+        tabindex="-1"
+        aria-hidden="true"
         :aria-disabled="loading || undefined"
         @click="loading && $event.preventDefault()"
       >
@@ -187,15 +196,16 @@ onBeforeUnmount(() => {
     <div class="commerce-card-copy">
       <RouterLink
         class="product-title"
-         :aria-label="product.name"
+        :aria-label="titleLabel"
         :to="{ name: 'pdp', query: { id: product.id } }"
         :title="product.name"
         :aria-disabled="loading || undefined"
         @click="loading && $event.preventDefault()"
       >{{ product.name }}</RouterLink>
       <div class="commerce-card-subinfo">
-        <span v-if="unitsSummary" class="commerce-units-tag" :title="unitsSummary">{{ unitsSummary }}</span>
-        <span class="commerce-stock-quantity" :data-low="stockInfo.isLow || undefined">{{ stockInfo.caption }}</span>
+        <span v-if="specLine" class="commerce-units-tag" :title="specLine">{{ specLine }}</span>
+        <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->
+        <span v-if="stockInfo.isLow && !soldOut" class="commerce-stock-quantity" data-low="true">{{ stockInfo.caption }}</span>
       </div>
     </div>
     <div class="product-bottom">
@@ -230,7 +240,7 @@ onBeforeUnmount(() => {
         type="button"
         class="cart-add-btn"
         :class="{ added: showAdded, 'has-units': hasUnits, 'has-unit-cart': hasUnits && inCart > 0 }"
-        :aria-label="hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + product.name + ' vào giỏ'"
+        :aria-label="withCardSpec(hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + product.name + ' vào giỏ', product)"
         :aria-expanded="hasUnits ? showUnitPicker : undefined"
         :title="soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : 'Thêm vào giỏ'"
         :disabled="soldOut || (!hasUnits && atLimit) || loading || adding"
@@ -307,7 +317,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 2px;
   margin-top: 2px;
-  min-height: 32px;
+  /* One spec line; low stock adds a second. Keeps rows aligned across cards. */
+  min-height: 16px;
   justify-content: flex-start;
   min-width: 0;
   max-width: 100%;
@@ -317,7 +328,7 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.32;
   color: var(--commerce-muted);
   font-weight: 500;
@@ -329,7 +340,7 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.32;
   color: var(--commerce-muted);
   font-variant-numeric: tabular-nums;
@@ -465,7 +476,7 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .card-unit-in-cart {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--commerce-action);
   white-space: nowrap;

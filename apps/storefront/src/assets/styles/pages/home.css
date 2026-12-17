@@ -581,7 +581,10 @@
 
 #categories-bar.commerce-categories .category-row {
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: clamp(10px, 1.5vw, 20px);
+  /* The carousel sizes each tile from --carousel-gap. Keep the real gap and the variable equal,
+     otherwise seven tiles overflow the row by 6 x the difference and the last one is clipped. */
+  --carousel-gap: clamp(10px, 1.5vw, 20px);
+  gap: var(--carousel-gap);
 }
 
 #categories-bar.commerce-categories .cat-label {
@@ -782,6 +785,11 @@
   --home-space: clamp(16px, 1.8vw, 22px);
 }
 
+/* The last shelf used to sit 22px above the footer, tighter than any other gap on the page. */
+#storefront-view.commerce-home {
+  padding-bottom: clamp(16px, 2.2vw, 26px);
+}
+
 #storefront-view.commerce-home .section-kicker,
 #storefront-view.commerce-home .inline-link {
   color: var(--commerce-action);
@@ -952,10 +960,6 @@
 
 #storefront-view.commerce-home > #personal-shelf {
   background: var(--home-mint);
-}
-
-#storefront-view.commerce-home > #group-order-banner {
-  background: linear-gradient(var(--home-mint) 35%, transparent);
 }
 
 @media (min-width: 768px) {

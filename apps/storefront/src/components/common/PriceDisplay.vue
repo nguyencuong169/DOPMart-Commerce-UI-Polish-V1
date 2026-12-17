@@ -30,7 +30,7 @@ defineProps<{ price: number; oldPrice?: number | null; unitLabel?: string | null
   font-variant-numeric: tabular-nums;
 }
 .price-unit {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
   color: var(--commerce-muted);
