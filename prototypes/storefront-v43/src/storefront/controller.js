@@ -93,21 +93,13 @@ const frameSample=new URLSearchParams(location.search).get('khung')
 const live=catalogState!=='demo'
 const commerce=live?createLiveCommerce(liveApiBase(import.meta.env.VITE_V43_API_BASE_URL),localStorage):null
 let liveCount=0,liveBusy=false,cartWriteVersion=0
-const liveGroupBadge=reactive({net:null})
 
 async function refreshLiveCount(){
  if(!commerce||liveBusy)return
- const badge=native.groupHeader()
- chrome.group=!!badge
- liveGroupBadge.net=badge?.net??null
- chrome.groupName=badge?.name??''
- chrome.member=badge?.member??''
- chrome.locked=!!badge?.locked
- if(badge){liveCount=badge.count;chrome.count=badge.count;return}
  const readVersion=cartWriteVersion
  try{
   const count=await commerce.count()
-  if(readVersion===cartWriteVersion&&!native.groupHeader()){liveCount=count;chrome.count=count}
+  if(readVersion===cartWriteVersion){liveCount=count;chrome.count=count}
  }catch{/* API outage must not invent cart contents. */}
 }
 function demoOnly(title,hash){
@@ -1300,9 +1292,9 @@ function searchPanel(store=null,keep=false){
  shop=store
  if(!keep)Object.assign(searchModel,{category:store===null&&route.filters&&route.i!==newFilter?route.i:0,query:store===null?route.filters?.query??'':''})
  panel(store===null?'Tìm món':stores[store].name,
-  h(SearchDrawer,{store,search:searchModel,basket:basket(),recent:state.recent,onClearRecent:()=>{state.recent.splice(0);save()},team:live?'':me()?.name??'',groupContext:live?chrome:undefined,onChange:()=>nextTick(syncSearchResults)}),
+  h(SearchDrawer,{store,search:searchModel,basket:basket(),recent:state.recent,onClearRecent:()=>{state.recent.splice(0);save()},team:live?'':me()?.name??'',onChange:()=>nextTick(syncSearchResults)}),
   [store===null&&route.filters&&catalogState==='ready'?uiAction('catalog-list-filters','Lọc danh mục','light'):null,
-   h(SearchFooter,{feedback:quick,summary:()=>live?({count:chrome.count,net:liveGroupBadge.net,group:chrome.group}):({count:sum(false),net:payable()})})],store===null?'':'stores',false,false,{search:true,focus:store===null&&!keep?'#query':undefined})
+   h(SearchFooter,{feedback:quick,summary:()=>live?({count:chrome.count,net:null}):({count:sum(false),net:payable()})})],store===null?'':'stores',false,false,{search:true,focus:store===null&&!keep?'#query':undefined})
  syncSearchResults()
 }
 function showCatalogListFilters(){
@@ -1336,24 +1328,19 @@ async function addLive(i,n){
   cartWriteVersion++
   const p=itemFor(i)
   if(searching){rememberSearch();quick.message='Đang thêm…';quick.undo=false}
-  const forGroup=native.isShoppingGroup()
-  const grouped=forGroup?await native.addGroupProduct(p,n):null
-  if(forGroup&&!grouped)throw Error('Chưa thêm món. Mở lại giỏ nhóm để kiểm tra.')
-  if(grouped?.group){
-   const badge=native.groupHeader()
-   chrome.group=!!badge;chrome.groupName=badge?.name??'';chrome.locked=!!badge?.locked
-   chrome.member=badge?.member??'';liveGroupBadge.net=badge?.net??null;liveCount=badge?.count??liveCount
-  }else liveCount=await commerce.add(p,n)
+  // Storefront parity: browsing and searching always affect the personal basket.
+  // The group room is the only entry point that mutates a member's group items.
+  liveCount=await commerce.add(p,n)
   chrome.count=liveCount
-  const added=(grouped?'Đã thêm vào giỏ nhóm · ':'Đã thêm ')+n+' × '+p.name
+  const added='Đã thêm '+n+' × '+p.name
   if(sameSearch())quick.message=added
-  else{if(drawerOpen&&panelAtStart===panelVersion)closeDrawer();notify(added,'cart',grouped?'Xem giỏ nhóm':'Xem giỏ')}
+  else{if(drawerOpen&&panelAtStart===panelVersion)closeDrawer();notify(added,'cart','Xem giỏ')}
  }catch(e){
   const message=e instanceof Error?e.message:'Chưa thêm được vào giỏ.'
   if(sameSearch())quick.message=message
   else notify(message)
  }
- finally{liveBusy=false;if(native.isShoppingGroup()||chrome.group)void refreshLiveCount()}
+ finally{liveBusy=false}
 }
 function add(i,n=1){
  if(live)return addLive(i,n)

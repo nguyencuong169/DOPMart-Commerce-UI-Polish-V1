@@ -81,35 +81,40 @@ with sync_playwright() as p:
     expect(gd.locator("#live-group-product")).to_have_value("")
     base_sku=gd.locator("#live-group-product option").filter(has_text="Red Bull Extra").first
     label=base_sku.inner_text().split(" · ")[0]
-    gd.locator("#live-group-product").select_option(value=base_sku.get_attribute("value"))
+    sku=base_sku.get_attribute("value")
+    gd.locator("#live-group-product").select_option(value=sku)
     with guest.expect_response(lambda r:r.request.method=="PUT" and "/items/" in r.url) as update:
         gd.get_by_role("button",name="Thêm món",exact=True).click()
     response=update.value
     assert response.ok,(response.status,response.text())
     expect(hd.locator(".cart-lines").get_by_text(label,exact=True)).to_be_visible(timeout=3000)
-    # Continue shopping through the native V43 catalog and reload before adding.
-    gd.get_by_role("button",name="Tiếp tục mua nhóm",exact=True).click()
-    expect(guest.locator(".shelf-grid .shop-card").first).to_be_visible()
-    expect(guest.locator("#topbar .group-cart-caption")).to_have_text("Giỏ nhóm")
-    expect(guest.locator("#topbar .group-cart-trigger")).to_have_attribute("title",re.compile("Bữa xế thử"))
-    snap(guest,"group-catalog")
+    # Same product, two independent baskets. Group additions happen inside the room.
+    gd.get_by_role("button",name="Thêm món",exact=True).click()
+    expect(hd.locator(".cart-line").get_by_text(re.compile("2 phần"))).to_be_visible(timeout=4000)
+    assert call("/commerce/cart",token=member_token)==[]
+    gd.get_by_role("button",name="Giỏ cá nhân",exact=True).click()
+    expect(gd.get_by_role("heading",name="Giỏ hàng",exact=True)).to_be_visible()
+    expect(gd.get_by_role("heading",name="Giỏ hàng còn trống")).to_be_visible()
+    expect(gd.get_by_role("button",name=re.compile("Bữa xế thử"))).to_be_visible()
+    guest.goto(root+"/#danh-muc")
     guest.reload()
-    expect(guest.locator(".shelf-grid .shop-card").first).to_be_visible()
     guest.locator("#topbar [data-act=find]:visible").click()
     gd.get_by_role("searchbox").fill(label)
-    expect(gd.get_by_text("Đang mua cho nhóm · Bữa xế thử")).to_be_visible()
     result=gd.locator("#results .row").filter(has=guest.get_by_text(label,exact=True))
     expect(result).to_have_count(1)
-    with guest.expect_response(lambda r:r.request.method=="PUT" and "/items/" in r.url) as through_catalog:
+    with guest.expect_response(lambda r:r.request.method=="PUT" and "/commerce/cart/" in r.url) as through_catalog:
         result.locator("[data-act=quick-add]").click()
     assert through_catalog.value.ok
     items=next(m["items"] for m in call(group_path,token=member_token)["members"] if m["isMe"])
-    assert sum(i["quantity"] for i in items)==2,[(i["product"]["name"],i["quantity"]) for i in items]
-    assert call("/commerce/cart",token=member_token)==[], "Group add must never touch the personal cart"
-    expect(hd.locator(".cart-line").get_by_text(re.compile("2 phần"))).to_be_visible(timeout=4000)
-    basket=gd.get_by_role("button",name=re.compile("Giỏ nhóm · 2 món"))
+    assert sum(i["quantity"] for i in items)==2
+    personal=call("/commerce/cart",token=member_token)
+    assert len(personal)==1 and personal[0]["quantity"]==1 and personal[0]["productId"]==sku
+    basket=gd.get_by_role("button",name="Giỏ · 1 món",exact=True)
     expect(basket).to_be_visible()
     basket.click()
+    expect(gd.get_by_role("heading",name="Giỏ hàng",exact=True)).to_be_visible()
+    snap(guest,"personal-cart")
+    gd.get_by_role("button",name=re.compile("Bữa xế thử")).click()
     expect(gd.get_by_role("heading",name="Bữa xế thử")).to_be_visible()
     expect(gd.get_by_role("heading",name="Phần của bạn",exact=True)).to_be_visible()
     if size["width"]<901:
@@ -179,6 +184,8 @@ with sync_playwright() as p:
     assert order["groupOrder"]["name"]=="Bữa xế thử"
     assert order["discount"]==2000
     assert call("/commerce/orders",token=member_token)==[]
+    identity=lambda rows: [(r["productId"],r.get("unitId"),r["quantity"]) for r in rows]
+    assert identity(call("/commerce/cart",token=member_token))==identity(personal)
     call("/admin/orders/"+order["id"],"PATCH",{"status":"confirmed"},staff)
     expect(gd.get_by_role("list",name="Tiến độ đơn").locator("[aria-current=step]")).to_have_text("Đã xác nhận",timeout=3000)
     guest.route("**/events",lambda route:route.abort())
@@ -208,4 +215,4 @@ with sync_playwright() as p:
     expect(hd.get_by_role("button",name=re.compile("Bữa xế thử"))).to_be_visible()
     snap(host,"history")
     assert not errors,errors
-    print("PASS native V43 group: invite across login reload and extension, catalog group shopping after reload, no personal cart leak, permissions, stale quote rejection, single COD order, live and fallback fulfilment, terminal cleanup and host-only history.")
+    print("PASS native V43 group: invite across login reload and extension, group and personal purchase paths after reload, no cross-cart leak, permissions, stale quote rejection, single COD order, live and fallback fulfilment, terminal cleanup and host-only history.")

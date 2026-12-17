@@ -12,7 +12,6 @@ export interface Chrome {
   group: boolean
   locked: boolean
   member: string
-  groupName: string
 }
 
 defineProps<{ chrome: Chrome }>()
@@ -54,11 +53,9 @@ const navigation: {action: string; name: string; label: string; caption?: string
       <div class="bar-end">
         <IconButton class="share-trigger" action="share" icon="share" label="Chia sẻ" />
         <IconButton action="find" icon="search" label="Tìm món" dialog />
-        <button class="icon-btn cart-trigger" :class="{'group-cart-trigger': chrome.groupName}" data-act="cart" aria-haspopup="dialog"
-          :title="chrome.groupName ? (chrome.locked ? 'Giỏ nhóm đã chốt · ' : 'Đang mua cho nhóm · ') + chrome.groupName : undefined"
+        <button class="icon-btn cart-trigger" data-act="cart" aria-haspopup="dialog"
           :aria-label="(chrome.group ? 'Giỏ nhóm' : 'Giỏ hàng') + (chrome.count ? ', ' + chrome.count + ' món' : '')">
-          <AppIcon :name="chrome.groupName && chrome.locked ? 'lock' : 'cart'" />
-          <span v-if="chrome.groupName" class="group-cart-caption" aria-hidden="true">Giỏ nhóm</span>
+          <AppIcon name="cart" />
           <span class="cart-count" aria-hidden="true" :hidden="!chrome.count">{{ chrome.count > 99 ? '99+' : chrome.count }}</span>
         </button>
         <IconButton class="desktop-account" action="menu" icon="person" label="Tài khoản và tiện ích" dialog />

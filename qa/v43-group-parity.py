@@ -149,6 +149,19 @@ with sync_playwright() as p:
         expect(hu.get_by_text("TH true MILK ít đường", exact=True)).to_be_visible()
         check_user_cart(api(path, host_token), member_user, PACK)
         assert api("/commerce/cart", member_token) == []
+        # With a live group, ordinary Storefront PDP still targets the personal cart.
+        # The V43 native suite exercises the corresponding catalog/search path.
+        if v43_host:
+            member.goto(OFFICIAL + "/product?id=sku-07617")
+            with member.expect_response(lambda r: r.request.method=="PUT" and "/commerce/cart/sku-07617" in r.url) as personal_add:
+                member.get_by_role("button",name="Thêm vào giỏ",exact=True).click()
+            assert personal_add.value.ok
+            personal=api("/commerce/cart",member_token)
+            assert len(personal)==1 and personal[0]["productId"]=="sku-07617" and personal[0]["quantity"]==1
+            check_user_cart(api(path,host_token),member_user,PACK)
+            member.goto(room_url(False,code))
+        else:
+            personal=[]
         take(host, v43_host, ("v43" if v43_host else "storefront") + "-desktop-room")
         take(member, not v43_host, ("storefront" if v43_host else "v43") + "-mobile-room")
         mu.get_by_role("button", name="Chốt phần của tôi").click()
@@ -174,6 +187,8 @@ with sync_playwright() as p:
         # Exercise duplicate activation while the request is still pending.
         hu.get_by_role("button", name="Xác nhận đặt hàng (COD)").evaluate("b => { b.click(); b.click(); }")
         expect(mu.get_by_text(re.compile("Mã đơn:"))).to_be_visible()
+        identity=lambda rows: [(r["productId"],r.get("unitId"),r["quantity"]) for r in rows]
+        assert identity(api("/commerce/cart",member_token))==identity(personal)
         result = api(path, host_token)
         assert result["status"] == "ORDERED" and result["order"]["total"] == 27400
         order_id = result["orderId"]

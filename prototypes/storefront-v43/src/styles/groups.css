@@ -366,10 +366,9 @@ body:has(#v43-group-checkout-page) .toast-wrap { inset-block:calc(74px + env(saf
  #v43-group-checkout-page .group-receiving textarea { min-height:76px; }
 }
 
-/* Group shopping uses the existing chrome and palettes; personal mode stays unchanged. */
-#topbar .group-cart-trigger { flex-direction:column; gap:1px; inline-size:max-content; min-inline-size:54px; padding-inline:3px; border-radius:10px; }
-#topbar .group-cart-caption { font-size:.67rem; line-height:1.2; font-weight:700; white-space:nowrap; }
-#drawer .group-search-context { border-inline-start:2px solid currentColor; padding-inline-start:var(--space-2); overflow-wrap:anywhere; }
+/* Keep a distinct room entry in the personal cart. */
+#drawer .cart-group-entry .history-row { min-height:44px; }
+#drawer .cart-group-entry .history-row b { overflow-wrap:anywhere; }
 #drawer .group-join-section { padding-block-start:var(--space-3); border-block-start:1px solid var(--divider); }
 #v43-group-checkout-page .group-waiting { overflow-wrap:anywhere; }
 #v43-group-checkout-page .group-tracking-link { min-width:0; }
