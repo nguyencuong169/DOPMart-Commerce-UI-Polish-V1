@@ -3642,9 +3642,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/OfficeLinks.vue": {
-    "mtime": 1797477287.5516932,
-    "seen": 1797477302.9459474,
-    "ast_hash": "5b42ad6732f44205d17deaed8436aed9",
+    "mtime": 1797485135.6241865,
+    "seen": 1797485203.6464627,
+    "ast_hash": "a9a1b8d2dd0cbf5bf34ebff09b7631ae",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/OrderReview.vue": {
@@ -3768,9 +3768,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/composables/useProductTour.ts": {
-    "mtime": 1797477287.553455,
-    "seen": 1797477302.9459715,
-    "ast_hash": "fbab06c6d552f8321a5bd0033185fb3e",
+    "mtime": 1797485135.6244793,
+    "seen": 1797485203.6464884,
+    "ast_hash": "2c1ff4eaba60235869a8b9111947500f",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/domain/artwork.ts": {
@@ -3918,9 +3918,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/controller.js": {
-    "mtime": 1797483174.736988,
-    "seen": 1797483336.7344234,
-    "ast_hash": "17f12b86a00fccb987c502d2aa7c2e46",
+    "mtime": 1797485135.623718,
+    "seen": 1797485203.6465292,
+    "ast_hash": "50af2ded8657169247e86c5dac613266",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/drawerViews.ts": {
@@ -5028,9 +5028,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/styles/home-v20.css": {
-    "mtime": 1797477287.559517,
-    "seen": 1797477302.9460495,
-    "ast_hash": "b59258ac370d27cb06b3e6069d05d835",
+    "mtime": 1797485185.1102648,
+    "seen": 1797485203.6466153,
+    "ast_hash": "469e3539279a1c46e1e94cf4704ce2bb",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/styles/home.css": {
@@ -5541,6 +5541,12 @@
     "mtime": 1797483088.8472986,
     "seen": 1797483336.7345538,
     "ast_hash": "5c49af37c56bd8db1d1601ac9cfc2116",
+    "semantic_hash": ""
+  },
+  "qa/v43-home-wayfinding.py": {
+    "mtime": 1797485153.8135204,
+    "seen": 1797485203.6467054,
+    "ast_hash": "b3f66c81960b381156edf9108f98cdb1",
     "semantic_hash": ""
   },
   "package-lock.json": {
