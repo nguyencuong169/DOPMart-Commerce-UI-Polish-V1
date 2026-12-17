@@ -33,6 +33,12 @@ const quantity = ref(1)
 const ground=ref<ProductGround>(fallbackGround)
 const artwork=ref<ArtworkBox>()
 const wideArt=computed(()=>!!artwork.value && artwork.value.width >= artwork.value.height * .98)
+const compactJar=computed(()=>{
+ const box=artwork.value
+ const ratio=box?.height ? box.width / box.height : 0
+ // Use the selected pack's silhouette and unit, not a brand name or a fixed SKU.
+ return /^hũ(?:\s|$)/iu.test(selected.value.unit.trim().normalize('NFC')) && ratio >= .55 && ratio < .98
+})
 watch(sku,()=>{quantity.value=1;ground.value=fallbackGround;artwork.value=undefined})
 watch(()=>props.limit,()=>{quantity.value=Math.min(quantity.value,props.limit)})
 const noun = computed(() => combo.value ? 'Combo' : 'Sản phẩm')
@@ -70,7 +76,7 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
     </div>
     <div class="portrait">
       <ComboShowcase v-if="pricing" :pricing="pricing" />
-      <div v-else class="detail-stage" :class="{ 'detail-stage-wide-art': wideArt }">
+      <div v-else class="detail-stage" :class="{ 'detail-stage-wide-art': wideArt, 'detail-stage-compact-jar': compactJar }">
         <div v-if="depthLines.length" v-fit-depth-poster class="detail-depth" aria-hidden="true">
           <div class="detail-depth-ink">
             <span v-for="(line, index) in depthLines" :key="index"

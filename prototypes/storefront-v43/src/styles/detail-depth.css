@@ -52,6 +52,16 @@
  --depth-core:color-mix(in srgb,var(--depth-color) 3%,transparent);
  --depth-bounce:color-mix(in srgb,var(--depth-color) 17%,transparent);
 }
+/* Keep the selected-unit hue, but make the glass less reflective behind jars. */
+@media(width > 800px) and (aspect-ratio > 11/10) and (height > 540px){
+ .detail-stage-compact-jar .detail-depth{
+  --depth-outline-size:clamp(1.15px,calc(var(--detail-poster-art) * .0028),2px);
+  --depth-rim-opacity:.54;--depth-edge-opacity:.27;
+  --depth-sheen:color-mix(in srgb,color-mix(in srgb,var(--on-brand) 65%,var(--depth-color)) 25%,transparent);
+  --depth-haze:color-mix(in srgb,var(--depth-color) 21%,transparent);
+  --depth-bounce:color-mix(in srgb,var(--depth-color) 20%,transparent);
+ }
+}
 @media(forced-colors:active){
  /* Decorative lettering repeats the accessible product title. */
  .detail-depth{display:none}

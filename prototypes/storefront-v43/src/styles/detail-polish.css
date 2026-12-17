@@ -67,6 +67,16 @@
  .detail-stage + .detail-switcher{inline-size:min(calc(100% - var(--edge)),640px)}
 }
 
+/* A short jar needs more visual weight than a tall carton. Move the whole
+   pack group so its shadow and reflection stay aligned with the packaging. */
+@media(width > 800px) and (aspect-ratio > 11/10) and (height > 540px){
+ .detail-stage.detail-stage-compact-jar{
+  --detail-art-height:min(110cqh,calc(var(--detail-frame-width) * 1.12));
+  --detail-art-shift:calc(-1 * clamp(38px,11.5cqh,76px));
+  --detail-mirror-depth:6%;--detail-mirror-alpha:.29;
+ }
+}
+
 /* Physical studio shadows, kept in the existing feature stacking context. */
 #viewport .detail-polished .feature .shade{
  inset:auto auto calc(94.5% - var(--floor-y)) var(--floor-x);translate:-50% 0;transform:none;width:clamp(38%,calc(var(--floor-width) * 135%),110%);height:11%;
