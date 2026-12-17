@@ -3,7 +3,8 @@ export interface CatalogFilters {
   category: string; quick: string; query: string; brand: string;
   maxPrice: number; inStock: boolean; outOfStock: boolean; sort: string; page: number;
 }
-export const PAGE_SIZE = 15;
+// 12 divides evenly into the grid's 2, 3 and 4 columns, so every full page ends on a complete row.
+export const PAGE_SIZE = 12;
 export const DEFAULT_FILTERS: CatalogFilters = {
   category:'all', quick:'all', query:'', brand:'', maxPrice:0, inStock:false, outOfStock:false, sort:'popular', page:1,
 };
@@ -15,10 +16,12 @@ const integerOf = (value: unknown, fallback: number) => {
   return Number.isSafeInteger(n) && n > 0 ? n : fallback;
 };
 export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters {
-  const quick = stringOf(query.quick), sort = stringOf(query.sort);
+  const quick = stringOf(query.quick), sort = stringOf(query.sort), category = stringOf(query.category);
+  // "Ưu đãi" is a filter, not a shelf category: older ?category=sale links open the sale filter.
+  const legacySale = category === 'sale';
   return {
-    category: stringOf(query.category) || 'all',
-    quick: ['new','sale','featured','best'].includes(quick) ? quick : 'all',
+    category: legacySale ? 'all' : category || 'all',
+    quick: legacySale ? 'sale' : ['new','sale','featured','best'].includes(quick) ? quick : 'all',
     query: stringOf(query.q).slice(0,120),
     brand: stringOf(query.brand),
     maxPrice: integerOf(query.maxPrice,0),

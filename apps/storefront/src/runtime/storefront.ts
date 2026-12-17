@@ -28,6 +28,8 @@ function switchView(view:string,tab='overview'){
   navigationHandler?.(view,tab);
 }
 function openCatalogCategory(id:string){
+  // "Ưu đãi" is a page of its own, the same destination as the menu item.
+  if(id==='sale'){void router.push({name:'deals'});return;}
   resetCatalog();
   catalog.category=id;
   void router.push({name:'catalog',query:id==='all'?{}:{category:id}});

@@ -1729,3 +1729,47 @@
   overflow-wrap: break-word;
   min-height: 2lh;
 }
+
+/* Desktop (>=960px): "Xóa bộ lọc" sits beside the result count instead of inside the filter row.
+   Adding a fifth control to that row made the toolbar wrap and grow by ~74px at 1440px. */
+.catalog-meta-reset { display: none; }
+@media (min-width: 960px) {
+  #catalog-view .catalog-toolbar-surface .catalog-meta-reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: -4px 0 -4px 10px;
+    padding: 4px 4px 4px 10px;
+    border: 0;
+    border-left: 1px solid var(--commerce-line);
+    border-radius: 0;
+    background: transparent;
+    color: var(--commerce-action);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 650;
+    line-height: 1.4;
+    vertical-align: baseline;
+    cursor: pointer;
+  }
+  #catalog-view .catalog-toolbar-surface .catalog-meta-reset:hover { color: var(--commerce-action-hover); text-decoration: underline; }
+  #catalog-view .catalog-extra-filters .catalog-sheet-reset { display: none; }
+}
+
+/* Catalog product grid: 2, 3 or 4 columns only, matching the 12-card page size so a full page
+   never ends on a partial row. Combo view keeps its own rules. */
+@media (max-width: 767px) {
+  #catalog-view .catalog-layout:not(.catalog-combo-showroom) .catalog213-results > .product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  #catalog-view .catalog-layout:not(.catalog-combo-showroom) .catalog213-results > .product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1280px) {
+  #catalog-view .catalog-layout:not(.catalog-combo-showroom) .catalog213-results > .product-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

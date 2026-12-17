@@ -8,9 +8,23 @@ const categoryAliases:Record<string,string>={
   drinks:'do uong nuoc giai khat',snacks:'snack bim bim khoai tay an vat',noodles:'mi tom mi goi mi an lien mi ly',
   candy:'banh keo banh quy do ngot',dry:'do kho hat dau phong',combo:'combo goi ket hop'
 };
-function brandAliases(p:Product){
+// Words shoppers type that never appear in a product name. Each row is matched against the
+// normalized product name; add a row when a new brand or product line arrives.
+const nameSynonyms:readonly (readonly [RegExp,string])[]=[
+  [/\bred bull\b/,'bo huc redbull nuoc tang luc nang luong energy drink'],
+  [/\bcoca cola\b/,'cocacola coke'],
+  [/\blay s\b/,'lays'],
+  [/\bhao hao\b/,'haohao'],
+  [/\bmilk\b/,'sua'],
+  [/\b(xylitol|cool air)\b/,'keo cao su gum']
+];
+// A product on sale is found by the words that describe a sale, matching the "Dang giam gia" filter.
+const SALE_WORDS='giam gia khuyen mai uu dai sale';
+function productAliases(p:Product){
   const name=searchTokens(p.name);
-  return /\bred bull\b/.test(name)?'bo huc redbull':/\bcoca cola\b/.test(name)?'cocacola coke':/\blay s\b/.test(name)?'lays':/\bhao hao\b/.test(name)?'haohao':'';
+  const words=nameSynonyms.filter(([pattern])=>pattern.test(name)).map(([,alias])=>alias);
+  if(p.oldPrice!=null&&p.oldPrice>p.price)words.push(SALE_WORDS);
+  return words.join(' ');
 }
 // A single typo (insert/delete/substitute/adjacent swap) is allowed only for longer words.
 // Numbers and short tokens must match literally to avoid returning the wrong pack size.
@@ -26,6 +40,8 @@ function oneTypo(a:string,b:string){
   while(i<short.length&&j<long.length){if(short[i]===long[j]){i++;j++;}else{miss++;j++;if(miss>1)return false;}}
   return true;
 }
+// Two letters are too short to be a word prefix: "mi" (noodles) would otherwise match every "milk".
+const MIN_PREFIX=3;
 export type SearchHit={product:Product;score:number;approximate:boolean};
 export function rankProducts(products:readonly Product[],query:string,categories:readonly {id:string;name:string}[]=[]):SearchHit[]{
   const q=searchTokens(query).slice(0,120).trim();
@@ -35,14 +51,14 @@ export function rankProducts(products:readonly Product[],query:string,categories
   for(const product of products){
     const name=searchTokens(product.name),brand=searchTokens(product.brand),unit=searchTokens(product.unit);
     const category=searchTokens((categories.find(c=>c.id===product.category)?.name??'')+' '+(categoryAliases[product.category]??product.category));
-    const alias=brandAliases(product);
+    const alias=productAliases(product);
     const core=new Set((name+' '+brand+' '+unit+' '+alias).split(' '));
     const terms=new Set((category+' '+name+' '+brand+' '+unit+' '+alias).split(' '));
     let score=0,approximate=false,miss=false;
     for(const token of tokens){
       if(core.has(token))score+=12;
       else if(terms.has(token))score+=7;
-      else if(token.length>=2&&/^[a-z]+$/.test(token)&&[...core].some(word=>word.startsWith(token)))score+=5;
+      else if(token.length>=MIN_PREFIX&&/^[a-z]+$/.test(token)&&[...core].some(word=>word.startsWith(token)))score+=5;
       else if(token.length>=3&&/^[a-z]+$/.test(token)&&category.split(' ').some(word=>word.startsWith(token)))score+=3;
       else if([...core].some(word=>oneTypo(token,word))){score+=2;approximate=true;}
       else if(tokens.length===1&&token.length>=4&&/^[a-z]+$/.test(token)&&name.replace(/ /g,'').includes(token)){score+=9;}

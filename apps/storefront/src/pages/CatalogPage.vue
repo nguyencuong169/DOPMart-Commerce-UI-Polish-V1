@@ -28,7 +28,8 @@ import { formatMoney } from "../utils/formatMoney";
 import { DEFAULT_FILTERS, PAGE_SIZE, clampPage, pageWindow, catalogPriceOptions, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from "../utils/catalogNavigation";
 
 import { actions } from "../runtime/storefront";
-const catList = categories;
+// Discounted products are reached through the "Đang giảm giá" filter and the /deals page, not as a category.
+const catList = computed(() => categories.filter(c => c.id !== 'sale'));
 const route=useRoute(),router=useRouter();
 const mobileFiltersOpen=ref(false);
 const filterToggle=ref<HTMLButtonElement|null>(null);
@@ -84,6 +85,7 @@ function readRoute(){
     catalog.page=clampPage(state.page,totalPages.value);
     if(state.page!==catalog.page)void router.replace({name:'catalog',query:writeCatalogQuery(catalog)});
   }
+  if(route.query.category==='sale')void router.replace({name:'catalog',query:writeCatalogQuery({...state,page:catalog.page})});
 }
 watch(()=>route.fullPath,readRoute,{immediate:true});
 watch(loading,(busy)=>{if(!busy)readRoute();});
@@ -107,6 +109,8 @@ function runEmptyAction(action:CatalogEmptyAction){
   else void navigate({category:'all'});
 }
 async function resetSheetFilters(){clearFilters();await nextTick();sheetDone.value?.focus({preventScroll:true});}
+// The toolbar's own reset button disappears once the filters are gone, so focus moves to the results heading.
+async function resetToolbarFilters(){clearFilters();await nextTick();resultsHeading.value?.focus({preventScroll:true});}
 async function goToPage(page:number){
   if(page===catalog.page)return;
   await navigate({page},true);
@@ -116,7 +120,7 @@ async function goToPage(page:number){
 }
 const isComboView=computed(()=>catalog.category==='combo');
 const currentCategory = computed(() => categories.find(item => item.id === catalog.category && item.id !== 'all')?.name
-  ?? (isComboView.value ? 'Combo' : catalog.category === 'sale' ? 'Ưu đãi' : ''));
+  ?? (isComboView.value ? 'Combo' : ''));
 const basket=computed(()=>catalogBasketSummary(commerce.cart,products));
 const quick = [
   { id: "all", name: "Mọi trạng thái" },
@@ -226,6 +230,7 @@ function count(id: string) {
             <div class="catalog-toolbar-surface"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
               <h1>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Khám phá sản phẩm')) }}</h1>
               <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : filtered.length ? `${filtered.length} sản phẩm` : '0 sản phẩm' }}</p>
+              <button v-if="activeFilterCount" type="button" class="catalog-meta-reset" @click="resetToolbarFilters"><RotateCcw :size="13" aria-hidden="true"/> Xóa bộ lọc</button>
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
           <nav class="catalog-mobile-pills" aria-label="Danh mục sản phẩm">
@@ -324,7 +329,7 @@ function count(id: string) {
             <RouterLink class="catalog29-basket-link" to="/cart">Xem giỏ <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
           </div>
           <div class="catalog-results-surface purchase-panel">
-            <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="10"/></div>
+            <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
             <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
             <div v-else-if="filtered.length" class="product-grid">
                 <ProductGrid

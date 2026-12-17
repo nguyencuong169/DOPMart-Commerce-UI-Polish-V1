@@ -33,3 +33,9 @@ it('keeps custom budget URLs selectable',()=>{
   expect(catalogPriceOptions(20000)).toEqual([10000,15000,20000,30000,50000,100000]);
   expect(catalogPriceOptions(15000).filter(n=>n===15000)).toHaveLength(1);
 });
+
+it('opens old ?category=sale links as the sale filter, since Ưu đãi is not a category',()=>{
+  expect(readCatalogQuery({category:'sale'})).toEqual({...DEFAULT_FILTERS,quick:'sale'});
+  expect(writeCatalogQuery(readCatalogQuery({category:'sale',maxPrice:'20000'}))).toEqual({quick:'sale',maxPrice:'20000'});
+  expect(readCatalogQuery({category:'drinks',quick:'sale'})).toMatchObject({category:'drinks',quick:'sale'});
+});

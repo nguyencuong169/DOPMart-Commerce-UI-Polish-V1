@@ -59,8 +59,8 @@ test('five homepage combos, five wide catalog columns and a balanced masthead on
   }
   await page.goto('/products');
   const grid=page.locator('.catalog213-results > .product-grid');
-  await expect(grid.locator('.product-card')).toHaveCount(15);
-  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(5);
+  await expect(grid.locator('.product-card')).toHaveCount(12);
+  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(4);
   await expect(page.getByRole('button',{name:'Trang 2'})).toBeVisible();
 });
 
