@@ -1,7 +1,7 @@
 import { ref, computed, watch } from 'vue';
 import * as customer from '../services/customer';
 import { products } from './catalog';
-import { isGroupFinished } from '../utils/groupLifecycle';
+import { groupBrowseLabel, isGroupFinished } from '../utils/groupLifecycle';
 
 type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;unitId?:string;quantity:number}[]}[] };
 type GroupHistory = {id:string;inviteCode:string;name:string;status:string;expiresAt:string;isOwner:boolean;order?:{status:string;total:number}|null};
@@ -13,6 +13,21 @@ export const activeGroup=ref<Snapshot|null>(null);
 export const shoppingMode=ref<'personal'|'group'>('personal');
 export const groupBusy=ref(false);
 export const groupFresh=ref(false);
+const browseTime=ref(Date.now());
+export const browseGroup=computed(()=>{
+ const group=activeGroup.value;
+ const label=group&&groupFresh.value?groupBrowseLabel(group,browseTime.value):'';
+ return group&&label?{code:group.inviteCode,label}:null;
+});
+let browseExpiry:ReturnType<typeof setTimeout>|undefined;
+watch(activeGroup,(group)=>{
+ clearTimeout(browseExpiry);
+ browseTime.value=Date.now();
+ if(group?.status==='OPEN'){
+  const delay=Date.parse(group.expiresAt)-browseTime.value;
+  if(delay>0)browseExpiry=setTimeout(()=>{browseTime.value=Date.now();void refreshGroup();},delay+20);
+ }
+},{flush:'sync'});
 let generation=0;
 let pendingCode='';
 let restoreTask:Promise<void>|undefined;
@@ -52,17 +67,16 @@ export function canAddGroup(){const g=activeGroup.value;return !!(customer.conne
 function save(){try{if(activeGroup.value)localStorage.setItem(key,JSON.stringify({code:activeGroup.value.inviteCode,mode:shoppingMode.value}));else localStorage.removeItem(key);}catch{}}
 export function forgetGroup(id:string){if(activeGroup.value?.id!==id)return;generation++;stopStream();pendingCode='';activeGroup.value=null;groupFresh.value=false;shoppingMode.value='personal';save();}
 export function setShoppingMode(mode:'personal'|'group'){if(mode==='group'&&!canAddGroup())return;shoppingMode.value=mode;save();}
-export function rememberGroup(next:Snapshot,activate=false){
+export function rememberGroup(next:Snapshot,{select=false}:{select?:boolean}={}){
  if(!next.isMember||!customer.connected.value)return;
  if(activeGroup.value?.id===next.id&&(next.revision??0)<(activeGroup.value.revision??0))return;
- if(activeGroup.value?.id!==next.id){if(!activate&&activeGroup.value)return;generation++;stopStream();shoppingMode.value='personal';}
+ if(activeGroup.value?.id!==next.id){if(!select&&activeGroup.value)return;generation++;stopStream();shoppingMode.value='personal';}
  if(isGroupFinished(next)){if(activeGroup.value?.id===next.id)forgetGroup(next.id);else if(!activeGroup.value&&pendingCode===next.inviteCode){pendingCode='';shoppingMode.value='personal';save();}void refreshGroupHistory();return;}
  activeGroup.value=next;groupFresh.value=true;
  if(next.status!=='OPEN')shoppingMode.value='personal';
  if(next.status==='ORDERED'&&!groupHistory.value.some(g=>g.id===next.id))void refreshGroupHistory();
  if(!stream&&reconnect===undefined&&['OPEN','LOCKED','ORDERED'].includes(next.status))startStream(next.id);
  if(!['OPEN','LOCKED','ORDERED'].includes(next.status))stopStream();
- if(activate&&canAddGroup())shoppingMode.value='group';
  save();
 }
 export async function refreshGroup(code=activeGroup.value?.inviteCode??pendingCode){
@@ -70,9 +84,17 @@ export async function refreshGroup(code=activeGroup.value?.inviteCode??pendingCo
  const version=generation,sequence=++refreshSequence;
  try{const next=await customer.request<Snapshot>('/commerce/group-orders/invite/'+encodeURIComponent(code));
  if(version!==generation||sequence!==refreshSequence||!customer.connected.value)return;
+ if(next.inviteCode!==code)return;
  if(!next.isMember){if(activeGroup.value)forgetGroup(activeGroup.value.id);else{pendingCode='';shoppingMode.value='personal';save();}return;}
  if(!activeGroup.value||activeGroup.value.inviteCode===code)rememberGroup(next);
- }catch{if(version===generation&&sequence===refreshSequence)groupFresh.value=false;}
+ }catch(error){
+  if(version!==generation||sequence!==refreshSequence)return;
+  groupFresh.value=false;
+  if((error as {status?:number}).status===404){
+   if(activeGroup.value?.inviteCode===code)forgetGroup(activeGroup.value.id);
+   else if(!activeGroup.value&&pendingCode===code){pendingCode='';save();}
+  }
+ }
 }
 export function restoreGroup(){
  if(restoreTask)return restoreTask;
@@ -98,4 +120,4 @@ export async function addGroupProduct(id:string,qty:number,unitId?:string){
  await refreshGroup(group.inviteCode);return true;
  }catch{await refreshGroup();return false;}finally{groupBusy.value=false;}
 }
-watch(customer.connected,(connected)=>{if(connected){void restoreGroup();void refreshGroupHistory();}else{groupHistory.value=[];generation++;stopStream();pendingCode='';activeGroup.value=null;groupFresh.value=false;shoppingMode.value='personal';save();}},{flush:'sync'});
+watch(customer.connected,(connected,wasConnected)=>{if(connected){void restoreGroup();void refreshGroupHistory();}else if(wasConnected){groupHistory.value=[];generation++;stopStream();pendingCode='';activeGroup.value=null;groupFresh.value=false;shoppingMode.value='personal';save();}},{flush:'sync',immediate:true});

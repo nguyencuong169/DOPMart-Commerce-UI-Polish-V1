@@ -100,11 +100,11 @@ function startStream(){
   });
 }
 const synchronized=ref(false);
-function acceptSnapshot(next:Group){
+function acceptSnapshot(next:Group,select=!group.value?.isMember){
   if(disposed||next.inviteCode!==code.value)return;
   if(!group.value||next.id!==group.value.id||(next.revision??0)>=(group.value.revision??0)){
     group.value=next;
-    if(next.isMember)rememberGroup(next);
+    if(next.isMember)rememberGroup(next,{select});
   }
 }
 const checkoutKey=ref(createId());

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import TopStrip from "../components/TopStrip.vue"
 import SiteHeader from "../components/SiteHeader.vue"
+import GroupBrowseShortcut from "../components/common/GroupBrowseShortcut.vue"
+import { browseGroup, restoreGroup } from "../stores/groupShopping"
 import DrawerBackdrop from "../components/DrawerBackdrop.vue"
 import MobileDrawer from "../components/MobileDrawer.vue"
 import SiteFooter from "../components/SiteFooter.vue"
@@ -17,6 +19,8 @@ import { activeHeroTheme } from "../stores/home";
 import { drawerOpen } from "../stores/mobileUi";
 import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewport";
 const route=useRoute();
+const showBrowseGroup=computed(()=>route.name==='catalog'||route.name==='pdp');
+function resumeBrowseGroup(){if(document.visibilityState==='visible')void restoreGroup();}
 const isHome=computed(()=>route.name==='storefront');
 const groupTask=computed(()=>route.name==='group-order'||route.name==='group-orders'||route.name==='group-start');
 const scrolled=ref(false);
@@ -140,6 +144,10 @@ function refreshSurface(){
   measureSurface();
 }
 onMounted(()=>{
+  resumeBrowseGroup();
+  window.addEventListener("pageshow",resumeBrowseGroup);
+  window.addEventListener("online",resumeBrowseGroup);
+  document.addEventListener("visibilitychange",resumeBrowseGroup);
   updateScroll();
   if(typeof ResizeObserver!=='undefined')observer=new ResizeObserver(measureSurface);
   refreshSurface();
@@ -161,6 +169,9 @@ onMounted(()=>{
   window.addEventListener('scroll',updateScroll,{passive:true});
 });
 onUnmounted(()=>{
+  window.removeEventListener("pageshow",resumeBrowseGroup);
+  window.removeEventListener("online",resumeBrowseGroup);
+  document.removeEventListener("visibilitychange",resumeBrowseGroup);
   cancelAnimationFrame(viewportFrame);
   window.visualViewport?.removeEventListener('resize',scheduleViewport);
   window.visualViewport?.removeEventListener('scroll',scheduleViewport);
@@ -191,7 +202,10 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 <SiteHeader v-if="!groupTask" :inert="drawerOpen" />
 <DrawerBackdrop />
 <MobileDrawer />
-<div ref="content" class="storefront-content" :inert="drawerOpen"><RouterView /></div>
+<div ref="content" class="storefront-content" :inert="drawerOpen">
+  <GroupBrowseShortcut v-if="showBrowseGroup && browseGroup" :room="browseGroup" />
+  <RouterView />
+</div>
 <SiteFooter v-if="!groupTask" :inert="drawerOpen" />
 <MobileBnav v-if="!groupTask" :inert="drawerOpen" />
 <DetailModal :inert="drawerOpen" />

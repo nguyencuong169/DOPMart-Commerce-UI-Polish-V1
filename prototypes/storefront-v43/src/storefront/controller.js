@@ -2669,6 +2669,7 @@ document.addEventListener('click',e=>{
   case 'checkout':checkout();break
   case 'copy-cart':copyText(receipt().text);break
 
+  case 'browse-group':if(live&&chrome.groupShortcut)native.openGroup(chrome.groupShortcut.code);break
   case 'group-start':if(live)native.beginGroup();else showGroup();break
   case 'group':if(live){if(target.closest('#drawer'))native.groupBack();else native.beginGroup()}else showGroup();break
   case 'teams':projectList();break
@@ -2706,7 +2707,7 @@ window.addEventListener('focus',enforceDeadline)
 enforceDeadline()
 const native=commerce?createNativeCommerce({api:commerce,panel,go,notify,close:closeDrawer,copy:copyText,
  refreshCount:refreshLiveCount,isOpen:()=>drawerOpen||!groupCheckoutHost.hidden,drawer,makeId,
- showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost}):null
+ showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut:entry=>{chrome.groupShortcut=entry}}):null
 if(live){
  void native.restoreShopping().then(refreshLiveCount)
  window.addEventListener('pageshow',()=>void native.restoreShopping().then(refreshLiveCount))

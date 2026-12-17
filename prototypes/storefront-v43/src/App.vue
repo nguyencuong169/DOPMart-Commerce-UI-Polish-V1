@@ -12,6 +12,7 @@ export interface Chrome {
   group: boolean
   locked: boolean
   member: string
+  groupShortcut: { code: string; label: string } | null
 }
 
 defineProps<{ chrome: Chrome }>()
@@ -34,6 +35,12 @@ const navigation: {action: string; name: string; label: string; caption?: string
         <IconButton class="mobile-menu" action="menu" icon="menu-icon" label="Mở menu" dialog />
         <button data-act="home" class="brand" aria-label="DOP Mart – Trang chủ">
           <svg aria-hidden="true" viewBox="0 0 246 56"><use href="#logo" /></svg>
+        </button>
+        <button v-if="chrome.groupShortcut && ['home','shelf','shop','detail','combo'].includes(chrome.view)"
+          type="button" data-act="browse-group" class="browse-group-link" data-testid="browse-group-shortcut"
+          :aria-label="'Giỏ nhóm · ' + chrome.groupShortcut.label" :title="'Giỏ nhóm · ' + chrome.groupShortcut.label">
+          <AppIcon name="people" />
+          <span>Giỏ nhóm · {{ chrome.groupShortcut.label }}</span>
         </button>
         <button class="home-person" data-act="group" :hidden="!chrome.group"
           :aria-label="chrome.group ? (chrome.locked ? 'Đã khóa giỏ nhóm' : 'Đang chọn cho ' + chrome.member) + '. Quản lý nhóm' : 'Đặt hàng nhóm'"

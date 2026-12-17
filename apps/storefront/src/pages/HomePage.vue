@@ -26,7 +26,7 @@ import SectionHeader from "../components/common/SectionHeader.vue";
 import { RouterLink } from "vue-router";
 import { UsersRound, RotateCcw, Package, ArrowRight } from "@lucide/vue";
 import * as customer from "../services/customer";
-import { activeGroup, groupMenuVisible } from "../stores/groupShopping";
+import { activeGroup, browseGroup, groupMenuVisible } from "../stores/groupShopping";
 import { orderState, loadOrders } from "../stores/orders";
 import { isActiveOrder } from "../utils/customerOrders";
 import { formatMoney } from "../utils/formatMoney";
@@ -40,7 +40,8 @@ const hasCatalogItems = computed(() => products.length > 0);
 const showEmptyCatalog = computed(
   () => !loading.value && !initialLoading.value && !error.value && !hasCatalogItems.value,
 );
-const liveGroup = computed(() => (groupMenuVisible.value ? activeGroup.value : null));
+const liveGroup = computed(() => (groupMenuVisible.value &&
+  (browseGroup.value || activeGroup.value?.status === 'ORDERED')) ? activeGroup.value : null);
 const activeOrder = computed(() =>
   [...orderState.orders]
     .filter((o) => isActiveOrder(o.statusKey))
@@ -127,7 +128,7 @@ onMounted(loadHome);
           <span class="office-quick-icon"><UsersRound :size="16" aria-hidden="true" /></span>
           <span class="office-quick-copy">
             <strong>{{ liveGroup.name || "Phòng đặt nhóm đang mở" }}</strong>
-            <small>{{ liveGroup.members.length }} thành viên · Vào chọn món tiếp</small>
+            <small>{{ browseGroup ? 'Giỏ nhóm · ' + browseGroup.label : 'Theo dõi đơn nhóm' }}</small>
           </span>
           <ArrowRight class="office-quick-arrow" :size="15" aria-hidden="true" />
         </RouterLink>

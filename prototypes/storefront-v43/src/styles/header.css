@@ -61,3 +61,16 @@
  #viewport{--bar-height:calc(48px + env(safe-area-inset-top))}
 }
 @media(prefers-reduced-motion:reduce){#topbar #nav button::after{transition:none}}
+
+/* The room shortcut is separate from the personal cart badge. */
+#topbar .browse-group-link{
+ display:inline-flex;align-items:center;gap:6px;max-inline-size:100%;
+ padding-inline:8px;border:0;border-radius:8px;
+ background:transparent;font-size:clamp(.72rem,.84vw,.88rem);font-weight:650;white-space:nowrap
+}
+.browse-group-link .ico{flex:none}
+.browse-group-link:hover span{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:1180px){
+ #topbar .browse-group-link{padding-inline:0;justify-content:center}
+ #topbar .browse-group-link span{display:none}
+}

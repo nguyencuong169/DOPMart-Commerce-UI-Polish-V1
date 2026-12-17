@@ -6,6 +6,16 @@ export function isGroupFinished(group: GroupLifecycle): boolean {
     || (group.status === 'ORDERED' && ['completed', 'cancelled'].includes(group.order?.status ?? ''));
 }
 
+export function groupBrowseLabel(group: GroupLifecycle & {
+  isMember?: boolean; isOwner?: boolean; expiresAt: string;
+  members?: { readyAt?: string | null }[];
+}, now = Date.now()): string {
+  if (!group.isMember) return '';
+  if (group.status === 'LOCKED') return group.isOwner ? 'Tiếp tục nhận hàng' : 'Chờ trưởng nhóm';
+  if (group.status !== 'OPEN' || !(Date.parse(group.expiresAt) > now) || !group.members?.length) return '';
+  return `${group.members.filter(member => member.readyAt).length}/${group.members.length} đã chốt`;
+}
+
 export function groupDeliveryPhone(value: string): boolean {
   return /^\+?[0-9\s.-]{8,16}$/.test(value.trim()) && value.replace(/\D/g, '').length >= 8;
 }

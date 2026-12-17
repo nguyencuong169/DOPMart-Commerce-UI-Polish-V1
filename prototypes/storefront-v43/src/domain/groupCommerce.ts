@@ -1,4 +1,4 @@
-import { groupDeliveryPhone, isGroupFinished, parseGroupInvite } from '../../../../apps/storefront/src/utils/groupLifecycle.ts'
+import { groupBrowseLabel, groupDeliveryPhone, isGroupFinished, parseGroupInvite } from '../../../../apps/storefront/src/utils/groupLifecycle.ts'
 
 type Group = {
  id:string; inviteCode:string; status:string; expiresAt:string; revision?:number
@@ -6,7 +6,7 @@ type Group = {
  order?:{status:string}|null
  members?:{isMe?:boolean;readyAt?:string|null}[]
 }
-export { groupDeliveryPhone, isGroupFinished, parseGroupInvite }
+export { groupBrowseLabel, groupDeliveryPhone, isGroupFinished, parseGroupInvite }
 export const groupIsOpen=(g:Group|null,now=Date.now())=>!!g&&g.status==='OPEN'&&Date.parse(g.expiresAt)>now
 export const canEditGroup=(g:Group|null,now=Date.now())=>groupIsOpen(g,now)&&!!g?.isMember&&!!g.members?.some(m=>m.isMe&&!m.readyAt)
 export const canCheckoutGroup=(g:Group|null)=>!!g?.isOwner&&!!g.isMember&&g.status==='LOCKED'&&!g.checkoutInProgress

@@ -3,7 +3,7 @@ import { h, shallowRef } from 'vue'
 import { watchOrderUpdates } from '../services/orderUpdates'
 import { normalizeOrderStatus, orderProgress } from '../../../../apps/storefront/src/utils/customerOrders.ts'
 import { catalog, commerceRowItemId, itemFor, liveCombos } from '../domain/catalog'
-import { acceptsGroupSnapshot,canCheckoutGroup,canEditGroup,groupDeliveryPhone,groupClock,groupIsOpen,isGroupFinished,readGroupShopping,writeGroupShopping,parseGroupInvite } from '../domain/groupCommerce'
+import { acceptsGroupSnapshot,canCheckoutGroup,canEditGroup,groupBrowseLabel,groupDeliveryPhone,groupClock,groupIsOpen,isGroupFinished,readGroupShopping,writeGroupShopping,parseGroupInvite } from '../domain/groupCommerce'
 import { money } from '../domain/format'
 import { phoneField, teamNameField, voucherField } from '../forms/validation'
 import CheckoutForm from '../forms/CheckoutForm.vue'
@@ -30,12 +30,25 @@ const nameField={name:'name',label:'Họ và tên',required:true,maxLength:200,a
 const addressFields=[{...nameField,name:'recipient',label:'Người nhận'},phoneField,{name:'address',label:'Địa chỉ chi tiết',required:true,maxLength:500}]
 const groupPath=id=>'/group-orders/'+esc(id)
 
-export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCount,isOpen,drawer,makeId,showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost}){
+export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCount,isOpen,drawer,makeId,showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut}){
  let afterLogin=null, view=0, active='', rows=[], offers=[], saved=[], code='', quote=null,draft={},pending=null
  let quoteRequest=0,personalReviewNotice=''
  let group=null, events=null, busy=false, checkoutScope='', groupFresh=false, connected=false
  let shopping=readGroupShopping(localStorage)
  const shoppingSnapshot=shallowRef(null)
+ let shortcutExpiry, shortcutSession=''
+ function publishShortcut(group=null){
+  clearTimeout(shortcutExpiry)
+  const label=group&&api.token()?groupBrowseLabel(group):''
+  shortcutSession=label?api.token():''
+  onGroupShortcut(label?{code:group.inviteCode,label}:null)
+  if(label&&group.status==='OPEN'){
+   shortcutExpiry=setTimeout(()=>{
+    publishShortcut()
+    if(active!=='group'&&active!=='group-checkout')void restoreShopping()
+   },Math.max(0,Date.parse(group.expiresAt)-Date.now())+20)
+  }
+ }
  const groupKeys=new Map(),sendingGroup=shallowRef(false),checkoutAvailable=shallowRef(false)
  let inviteOpen=false,rosterOpen=false,pickerOpen=false,readyConfirm=false,groupError='',orderWatch=null,shoppingWatch=null
  let restoreNumber=0, reviewRoom=false
@@ -80,7 +93,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  async function logout(){
   try{await api.logout()}catch(e){if(e.status!==401)return fail(e);localStorage.removeItem('dop_customer_access_token')}
   invalidate();rows=[];draft={};pending=null;code='';quote=null;group=null;checkoutScope='';readyConfirm=false;inviteOpen=false;saved=[];afterLogin=null;groupKeys.clear();saveShopping(null)
-  shoppingSnapshot.value=null;savePendingInvite(null)
+  shoppingSnapshot.value=null;publishShortcut();savePendingInvite(null)
   await refreshCount();close();notify('Đã đăng xuất')
  }
  function invalidate(){++view;active='';readyConfirm=false;stopGroupEvents();stopOrderWatch();syncShoppingWatch()}
@@ -511,20 +524,21 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  function stopGroupEvents(){
   if(events){events.abort();events=null}
  }
- function rememberShopping(next){
-  if(shopping&&shopping.code!==next.inviteCode)return
+ function rememberShopping(next,{select=false}={}){
+  if(shopping&&shopping.code!==next.inviteCode&&!select)return
   if(!acceptsGroupSnapshot(shoppingSnapshot.value,next,next.inviteCode))return
   if(!next.isMember||isGroupFinished(next)){
-   if(shopping?.code===next.inviteCode){shoppingSnapshot.value=null;saveShopping(null);void refreshCount()}
+   if(shopping?.code===next.inviteCode){shoppingSnapshot.value=null;publishShortcut();saveShopping(null);void refreshCount()}
    return
   }
   shoppingSnapshot.value=next
+  publishShortcut(next)
   saveShopping({code:next.inviteCode,mode:'personal'})
  }
- function touchGroup(next,{track=true}={}){
+ function touchGroup(next,{track=true,select=false}={}){
   if(!acceptsGroupSnapshot(group,next,next.inviteCode))return false
   group=next;groupFresh=true;checkoutAvailable.value=canCheckoutGroup(next)
-  if(track)rememberShopping(next)
+  if(track)rememberShopping(next,{select})
   return true
  }
  function syncShoppingWatch(){
@@ -545,16 +559,19 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  async function restoreShopping(){
   const prior=shopping??readGroupShopping(localStorage)
   const session=api.token()
-  if(!prior||!session)return
+  if(!session){publishShortcut();return}
+  if(!prior)return
   const ticket=++restoreNumber
   const current=()=>ticket===restoreNumber&&api.token()===session&&shopping?.code===prior.code
   try{
    const g=await api.account('/group-orders/invite/'+esc(prior.code))
-   if(!current())return
-   if(!g.isMember||isGroupFinished(g)){shoppingSnapshot.value=null;saveShopping(null);await refreshCount();return}
+   if(!current()||g.inviteCode!==prior.code)return
+   if(!g.isMember||isGroupFinished(g)){shoppingSnapshot.value=null;publishShortcut();saveShopping(null);await refreshCount();return}
    rememberShopping(g)
   }catch(e){
-   if(current()&&(e.status===401||e.status===404)){shoppingSnapshot.value=null;saveShopping(null);await refreshCount()}
+   if(!current())return
+   publishShortcut()
+   if(e.status===401||e.status===404){shoppingSnapshot.value=null;saveShopping(null);await refreshCount()}
   }
  }
  function resumeShopping(g){
@@ -652,7 +669,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    try{
     const next=await api.account('/group-orders/invite/'+esc(code))
     if(!current())return
-    touchGroup(next)
+    touchGroup(next,{select:!!next.isMember})
     if(checkoutStep){
      if(!canCheckoutGroup(group))return leaveGroupCheckoutPage(code)
      enterGroupCheckout(current,checkoutStep,reviewNotice,previousTotal)
@@ -661,7 +678,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     else if(!next.isMember&&groupIsOpen(next))watchInviteExpiry(next,current)
    }catch(e){
     if(!current())return
-    if(e.status===401){localStorage.removeItem('dop_customer_access_token');savePendingInvite(code,checkoutStep);return requireUser(()=>openGroup(code,{checkoutStep}))}
+    if(e.status===401){localStorage.removeItem('dop_customer_access_token');publishShortcut();savePendingInvite(code,checkoutStep);return requireUser(()=>openGroup(code,{checkoutStep}))}
     if(checkoutStep){
      showGroupCheckoutPage({title:'Không tải được nhóm',code,step:'receiving',
       body:notice(e,()=>openGroup(code,{checkoutStep:'receiving'})),back:()=>leaveGroupCheckoutPage(code)})
@@ -894,6 +911,6 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  }
  return {authenticate,authNotice,cart,checkout,payment:()=>showPayment(),
   orders,vouchers,account,beginGroup,openGroup,invalidate,restoreShopping,
-  keepGroupCurrent:()=>{if(!busy&&!shoppingWatch&&active!=='group'&&active!=='group-checkout'&&shopping&&document.visibilityState==='visible')void restoreShopping()},
+  keepGroupCurrent:()=>{if(shortcutSession&&shortcutSession!==api.token())publishShortcut();if(!busy&&!shoppingWatch&&active!=='group'&&active!=='group-checkout'&&shopping&&document.visibilityState==='visible')void restoreShopping()},
   groupBack:()=>group?.inviteCode?openGroup(group.inviteCode):beginGroup()}
 }
