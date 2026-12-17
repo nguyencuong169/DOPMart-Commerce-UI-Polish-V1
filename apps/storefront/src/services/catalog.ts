@@ -1,5 +1,5 @@
 import type { Product } from '../types';
-import { createHttpClient } from './http';
+import { createHttpClient, HttpError } from './http';
 import { resolveApiBaseUrl } from '../utils/apiBase';
 
 export interface CatalogService {
@@ -11,7 +11,11 @@ export function createRemoteCatalog(baseUrl: string): CatalogService {
   const request = createHttpClient(baseUrl);
   return {
     list: () => request<Product[]>('/products'),
-    detail: id => request<Product | null>('/products/' + encodeURIComponent(id)),
+    // A product that does not exist (removed, or a mistyped link) is "not found", not a failed load.
+    detail: id => request<Product | null>('/products/' + encodeURIComponent(id)).catch(error => {
+      if (error instanceof HttpError && error.status === 404) return null;
+      throw error;
+    }),
   };
 }
 

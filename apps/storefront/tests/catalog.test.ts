@@ -11,6 +11,13 @@ afterEach(() => {
 });
 
 describe('remote catalog', () => {
+  it('treats a missing product as not found, but a server failure as an error', async () => {
+    // The service captures fetch when it is created, so stub first.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })));
+    await expect(createRemoteCatalog('https://api.example/api').detail('gone')).resolves.toBeNull();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 500 })));
+    await expect(createRemoteCatalog('https://api.example/api').detail('gone')).rejects.toThrow();
+  });
   it('loads products from the API endpoint', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(PRODUCTS), {
       status: 200,
