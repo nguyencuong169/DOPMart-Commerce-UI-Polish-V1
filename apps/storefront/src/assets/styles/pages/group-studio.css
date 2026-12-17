@@ -11,6 +11,8 @@
   --gs-selected:var(--commerce-action-soft);
   --gs-gutter:max(14px,calc((100% - 1120px)/2),env(safe-area-inset-left),env(safe-area-inset-right));
   --gs-panel-padding:20px;
+  --gs-review-columns:minmax(0,1fr) minmax(0,42%);
+  --gs-review-inset:calc(var(--gs-panel-padding) + 1px);
   display:flex;
   flex-direction:column;
   width:100%;
@@ -253,12 +255,19 @@
 @media (min-width:901px) {
   /* Checkout keeps the same roster breakpoint as the current component. */
   .group-studio .gs-sections:has(#group-delivery, [data-testid="group-payment-panel"]) {
-    grid-template-columns:minmax(0,1fr) minmax(0,42%);
+    grid-template-columns:var(--gs-review-columns);
     column-gap:clamp(24px,4.5vw,64px);
   }
   .group-studio .gs-sections:has(#group-delivery, [data-testid="group-payment-panel"]) > .gs-roster { grid-area:1 / 1; }
   .group-studio .gs-sections:has(#group-delivery, [data-testid="group-payment-panel"]) > .gs-desk { grid-area:1 / 2; }
   .group-studio .gs-foot-inner { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+  /* Use the same review column for both labels and the busy state. */
+  .group-studio:has(#group-delivery, [data-testid="group-payment-panel"]) .gs-foot-inner {
+    grid-template-columns:var(--gs-review-columns);
+  }
+  .group-studio:has(#group-delivery, [data-testid="group-payment-panel"]) .gs-foot-inner > .gs-primary {
+    margin-inline:var(--gs-review-inset);
+  }
 }
 @media (max-width:640px) {
   .group-studio { --gs-panel-padding:15px; }
