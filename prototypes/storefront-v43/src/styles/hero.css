@@ -14,15 +14,10 @@
 .copy h1{font-size:min(4.78vw,8.3vh);line-height:1.12;letter-spacing:-.052em;font-weight:700}
 .copy p{text-wrap:balance;font-size:clamp(.875rem,min(1.21vw,2.2vh),1.5rem);line-height:1.65;margin-top:calc(var(--vh)*.028);color:#edf5ff;max-width:88%;letter-spacing:-.008em}
 .salty .copy p{max-width:82%}
-.hero-actions,.steps{display:flex;align-items:center;width:fit-content;pointer-events:auto}
+.hero-actions{display:flex;align-items:center;width:fit-content;pointer-events:auto}
 .hero-actions{margin-top:clamp(16px,4vh,56px);gap:clamp(16px,2.4vw,38px)}
 .explore.solid{width:clamp(48px,4.25vw,68px);height:clamp(48px,4.25vw,68px)}
 .explore .ico{width:46%;height:46%}
-.steps .line-btn{width:48px}
-.steps .line-btn[data-act=prev]{color:#ffffffbf}
-.steps .line-btn[data-act=next]{width:60px}
-.steps [data-act=next] .line-mark{width:42px}
-.steps .line-btn:hover{color:white}
 .promos{position:absolute;bottom:0;width:100%;height:32.99%;display:flex;align-items:flex-end}
 .promo{isolation:isolate;position:relative;overflow:hidden;text-align:left;display:block;height:100%;flex:none}
 .promo .tile-copy{position:absolute;display:block;left:14.2%;width:73.3%;top:21%;transition:transform .3s}

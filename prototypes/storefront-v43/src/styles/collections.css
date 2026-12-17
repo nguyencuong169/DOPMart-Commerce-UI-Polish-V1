@@ -236,3 +236,11 @@
  .combo-actions{top:70%;left:50%;translate:-50% 0}
  .combo-back{bottom:max(6px,env(safe-area-inset-bottom))}
 }
+
+/* Only the promotion route becomes denser; home shelves keep their HTML proportions. */
+@media(min-width:1024px) and (min-aspect-ratio:11/10){
+ .shop-grid.promo-list-grid{--pack-limit:min(25svh,12vw)}
+ .promo-list-grid .shop-card{flex-basis:calc(100% / 6)}
+ .promo-list-grid .shop-art .pair{max-width:100%}
+ .promo-list-grid .card-controls .icon-btn:not(.cart-add){width:34px}
+}

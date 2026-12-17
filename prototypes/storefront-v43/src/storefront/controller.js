@@ -30,7 +30,7 @@ import { bridgeDecodedArtwork, decodeArtwork, withinBudget } from './motionArtwo
 import { showroomTiming } from './motionTiming'
 import { extractProductTheme, primeProductTheme } from '../domain/productTheme'
 import { createHtmlShelfMotion } from './htmlShelfMotion'
-import { enterSpatialHome, leaveSpatialHome } from './spatialMotion'
+import { leaveSpatialHome } from './spatialMotion'
 import { usesLightStage, refreshStageContrast } from './stageContrast'
 import { animate, rise, settledFrame as clearFrame, enterProduct, sweepProduct, settleShowroomArt } from './productEntry'
 import { revealHtmlProduct } from './htmlProductWave'
@@ -221,9 +221,6 @@ function home(i){
     <p>${i?'Snack khoai tây, khô gà hay bánh ngọt?<br> Rủ cả phòng đặt chung một đơn.':'Ở nhà có vợ - Ở công ty có DOP.<br>Siêu thị đồ ăn vặt online tại văn phòng.<br><span class="extra-copy">Chọn món cho riêng bạn hoặc cả nhóm.</span>'}</p>
     <div class="hero-actions">
      <button type="button" data-act="browse" class="icon-btn explore solid" aria-label="Xem sản phẩm" title="Xem sản phẩm">${svg('bag')}<span class="phone-caption">Xem sản phẩm</span></button>
-     <div class="steps" role="group" aria-label="Chuyển trang">
-      <button type="button" class="line-btn" data-act="prev" aria-label="Trang trước" title="Trang trước"><span class="line-mark"></span></button><button type="button" class="line-btn" data-act="next" aria-label="Trang sau" title="Trang sau"><span class="line-mark"></span></button>
-     </div>
     </div>
    </div>
    ${pagination(i,'slide')}
@@ -396,8 +393,8 @@ function mountProductGrid(grid, products, shelf) {
  }
  render(h(Fragment,products.map(id=>h(ProductCard,{key:id,item:id,shelf,tour,add:onAdd}))),grid)
 }
-function displayGrid(){
- return '<div class="shop-grid mirror breathe"></div>'
+function displayGrid(section){
+ return `<div class="shop-grid mirror ${section===2?'promo-list-grid':'breathe'}"></div>`
 }
 
 function mountShelfFilters(screen,category){
@@ -445,7 +442,7 @@ function clearCardObservers(root){
 function shopPage(section){
  if(section===4)return '<div class="shop-inner"></div>'
  const note=section===3&&ids.some(id=>state.ordered[id]>0)?'Theo đơn thử trên thiết bị này.':''
- const products=section===5?`<div class="voucher-grid"></div>`:displayGrid()
+ const products=section===5?`<div class="voucher-grid"></div>`:displayGrid(section)
  return `<div class="shop-inner">
   <div class="shop-heading">
    <h1 class="signature-title">${section===3&&note?'Bạn thường mua':shopSections[section][0]}</h1>
@@ -556,14 +553,30 @@ function chooseSize(i,write=true){
 // The automatic demo uses the same views and transitions as normal navigation.
 let revision=0,playing=false,reelTimers=[],dragStart=null
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-function startHome(screen,initial){
- if(initial)rise($('#topbar'),'-16px',0,280,0)
- const find=selector=>$('.home-fold .hero '+selector,screen)
- if(initial)rise(find('.pages'),'28vh',225,375)
- rise(find('.showcase'),'70vh',initial?88:0,initial?545:390,14)
- rise(find('h1'),'52vh',initial?112:0,435,9)
- rise(find('.copy p'),'40vh',initial?200:55,412)
- rise(find('.hero-actions'),'35vh',initial?285:105,395)
+function startHome(screen,fullEntrance,animateHeader){
+ const riseHome=(selector,distance,delay,duration,blur=5)=>{
+  // An independent translate leaves the mobile artwork's resting rotation intact.
+  const effect=animate($(selector,screen),[
+   {opacity:0,translate:'0 '+distance,filter:'blur('+blur+'px)'},
+   {opacity:1,offset:.55},
+   {opacity:1,translate:'0 0',filter:'none'}
+  ],duration,delay)
+  if(effect)effect.id='html-home-entry'
+ }
+ // Keep the shared header anchored on return navigation.
+ if(animateHeader)rise($('#topbar'),'-115%',30,380)
+ if(fullEntrance){
+  riseHome('.office-link.white','105%',15,345)
+  riseHome('.office-link.black','115%',0,330)
+  riseHome('.office-link.blue','115%',28,360)
+  riseHome('.promos .play','42vh',0,380)
+  riseHome('.hero-switch','42vh',15,380)
+  riseHome('.hero .pages','28vh',225,375)
+ }
+ riseHome('.hero .showcase','70vh',fullEntrance?88:0,fullEntrance?545:390,14)
+ riseHome('.hero h1','52vh',fullEntrance?112:0,435,9)
+ riseHome('.hero .copy p','40vh',fullEntrance?200:55,412)
+ riseHome('.hero-actions','35vh',fullEntrance?285:105,395)
 }
 function leave(view,next){
  if(reduce.matches)return 0
@@ -719,6 +732,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  retireProductSweep?.()
  const detailSide=side&&view==='detail'&&!first
  const shelfReturn=view==='shelf'&&from==='detail'?[route.i,shopOrigin?.returnItem]:null
+ const heroFocus=from==='home'&&view==='home'?document.activeElement?.closest('.hero-switch button:focus-visible')?.dataset.act:null
  const directionalFocus=detailSide?document.activeElement?.closest('.detail-switcher .direction:focus-visible')?.dataset.act:null
  if(from==='detail')backdrop.clear(before)
  if(from==='shelf'&&view==='detail'&&catalog[i]?.image){
@@ -843,7 +857,6 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  }else{
   if(before&&side)clearOutlets(before)
   stage.replaceChildren(screen)
-  if(view==='home'&&!pagePair)startHome(screen,first||from!=='home')
   if(view==='group')startGroup(screen)
  }
  syncChrome(view,i)
@@ -880,7 +893,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  if(list){window.scrollTo(0,0);list.scrollTop=scroll}
  else window.scrollTo({top:scroll,behavior:'instant'})
  if(!first&&!playing&&!drawerOpen&&!(shelfReturn&&focusReturnedCard(screen,shelfReturn))){
-  const target=directionalFocus?$(`.detail-switcher [data-act="${directionalFocus}"]:not([hidden])`,screen):null
+  const target=heroFocus?$(`.hero-switch [data-act="${heroFocus}"]`,screen):directionalFocus?$(`.detail-switcher [data-act="${directionalFocus}"]:not([hidden])`,screen):null
   ;(target||stage).focus({preventScroll:true})
  }
  if(view==='shelf')shelfEvents.enter(from==='detail')
@@ -897,13 +910,8 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   }
   warmAdjacentDetail(screen)
  }
- if(pagePair&&view==='home'){
-  const entering=enterSpatialHome(screen)
-  pageMotion=entering
-  entering.eventCallback('onComplete',()=>{
-   if(pageMotion===entering){pageMotion=null;viewport.classList.remove('spatial-page-busy')}
-  })
- }else if(pagePair)viewport.classList.remove('spatial-page-busy')
+ if(view==='home')startHome(screen,first||from!=='home',first)
+ if(pagePair)viewport.classList.remove('spatial-page-busy')
  activeTour?.reset()
  if(mode==='initial'&&tourPreset&&activeTour){
   const requested=activeTour

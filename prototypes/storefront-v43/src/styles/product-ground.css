@@ -2,7 +2,7 @@
    the standalone hero and the combo-detail lineup remain shadow-only. */
 .pack-reflection{
  display:none;position:absolute;inset:calc(var(--floor-y) + var(--mirror-gap,0px)) 0 auto;
- height:100%;pointer-events:none;filter:blur(.65px);opacity:var(--mirror-alpha,.34);
+ height:100%;pointer-events:none;filter:blur(.65px);opacity:min(.73,calc(var(--mirror-alpha,.34) + var(--showroom-focus-alpha,0)));
  --mirror-depth:var(--fade,13%);
  --mirror-end:var(--mirror-depth);
  mask-image:linear-gradient(to bottom,black 0%,color-mix(in srgb,black 52%,transparent) calc(var(--mirror-end) * .38),transparent var(--mirror-end))
@@ -127,4 +127,25 @@
  background:
   radial-gradient(ellipse 29% 24% at center,color-mix(in srgb,var(--shelf-shadow) 78%,transparent),transparent),
   radial-gradient(ellipse 49% 44% at center,color-mix(in srgb,var(--shelf-shadow) 48%,transparent),transparent)
+}
+
+/* Reveal a soft floor highlight on hover/focus without making every card bob.
+   The pack silhouette, label and cart targets keep their existing geometry. */
+@media(prefers-reduced-motion:no-preference){
+ :is(.shelf-grid,.promo-list-grid) .shop-card .pack-reflection{
+  transition:opacity 330ms var(--ui-ease)
+ }
+ :is(.shelf-grid,.promo-list-grid) .shop-card .shade::after{
+  transition:opacity 330ms var(--ui-ease)
+ }
+ :is(.shelf-grid,.promo-list-grid) .shop-card:has(:focus-visible) .pack-reflection{
+  --showroom-focus-alpha:.14
+ }
+ #viewport :is(.shelf-grid,.promo-list-grid) .shop-card:has(:focus-visible) .shop-art .shade::after{opacity:.66}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ :is(.shelf-grid,.promo-list-grid) .shop-card:hover .pack-reflection{
+  --showroom-focus-alpha:.14
+ }
+ #viewport :is(.shelf-grid,.promo-list-grid) .shop-card:hover .shop-art .shade::after{opacity:.66}
 }

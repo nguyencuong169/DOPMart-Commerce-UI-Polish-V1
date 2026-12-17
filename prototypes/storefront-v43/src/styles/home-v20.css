@@ -38,7 +38,7 @@
  }
  #viewport[data-view=home] .hero .copy :is(p br:last-of-type,p .extra-copy){display:none}
  #viewport[data-view=home] .hero-actions{margin-top:5vw;gap:0}
- #viewport[data-view=home] :is(.hero .pages,.hero-actions .steps,.home-fold .play){display:none}
+ #viewport[data-view=home] :is(.hero .pages,.home-fold .play){display:none}
  #viewport[data-view=home] .promo{height:55vw}
  #viewport[data-view=home] .promos .promo.white{height:58.2vw}
  #viewport[data-view=home] .promo.black{height:49vw}
@@ -142,4 +142,26 @@
  #viewport[data-view=home] .home-fold .hero .copy{left:7%;top:22%;width:40%}
  #viewport[data-view=home] .promos .promo.white{height:100%}
  #viewport[data-view=home] .promos .promo .tile-copy{top:14%}
+}
+
+/* The square controls end at the seam between Group and Classifieds. */
+.hero-switch{
+ --hero-switch-size:clamp(44px,3.65vw,68px);
+ position:absolute;right:50.7%;bottom:78.53%;z-index:2;display:flex
+}
+.hero-switch button{
+ width:var(--hero-switch-size);height:var(--hero-switch-size);display:grid;place-items:center;
+ background:var(--commerce-action,var(--reference-banner-ink));color:var(--on-brand);
+ transition:background-color var(--ui-fast) var(--ui-ease)
+}
+.hero-switch button + button{border-inline-start:1px solid var(--divider)}
+.hero-switch button:is(:hover,:focus-visible){background-color:var(--commerce-action-hover,var(--bright))}
+.hero-switch button:focus-visible{outline:2px solid var(--on-brand);outline-offset:-4px}
+.hero-switch .ico{width:42%;height:42%;rotate:90deg}
+.hero-switch [data-act=next] .ico{rotate:-90deg}
+@media(max-width:740px),(max-aspect-ratio:11/10){
+ .hero-switch{bottom:100%;right:max(var(--space-3),env(safe-area-inset-right))}
+}
+@media(orientation:landscape) and (min-width:741px) and (max-height:525px){
+ .hero-switch{bottom:100%}
 }

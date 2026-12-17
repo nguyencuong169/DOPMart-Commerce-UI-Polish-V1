@@ -20,6 +20,7 @@ export const shelfExitDelay = (index: number) => (index < 4 ? 95 : 0) + (3 - ind
  * native scrolling never starts a second animation on a card. */
 export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryList) {
  const active = new Set<Animation>()
+ let arrivals: IntersectionObserver | undefined
  let exitStarted: number | undefined
 
  function track(effect: Animation | undefined, id: string) {
@@ -31,13 +32,36 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
   void effect.finished.then(id === 'html-shelf-exit' ? undefined : remove, remove)
  }
  function reset() {
+  arrivals?.disconnect()
+  arrivals = undefined
   active.forEach(effect => effect.cancel())
   active.clear()
   exitStarted = undefined
  }
  function enter(filtering = false) {
   reset()
-  screen.querySelectorAll('.shelf-grid .item').forEach((card, index) => {
+  const cards = screen.querySelectorAll('.shelf-grid .item')
+  if (!reduce.matches && 'IntersectionObserver' in window) {
+   // First entry belongs to the HTML choreography. Only cards below the
+   // initial viewport get the quieter one-shot focus cue when scrolled to.
+   const afterEntry = performance.now() + 750
+   arrivals = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+     if (!isIntersecting) continue
+     arrivals?.unobserve(target)
+     if (reduce.matches || screen.inert || performance.now() < afterEntry) continue
+     const art = target.querySelector('.shop-art')
+     track(animate(art, [
+      { scale: '.976', opacity: .78 },
+      { scale: '1', opacity: 1 },
+     ], 360, 0, 'cubic-bezier(.23,.62,.18,1)', 'none'), 'showcase-scroll-focus')
+    }
+   }, { threshold: .24 })
+   for (const card of cards) {
+    if (card.getBoundingClientRect().top >= innerHeight) arrivals.observe(card)
+   }
+  }
+  cards.forEach((card, index) => {
    const { distance, artDelay, titleDelay } = shelfEntryTiming(index)
    track(animate(card.querySelector('.shop-art > :is(.pair,.ensemble)'), [
     { transform: `translateX(${distance}vw)`, opacity: 0, filter: 'blur(13px)' },

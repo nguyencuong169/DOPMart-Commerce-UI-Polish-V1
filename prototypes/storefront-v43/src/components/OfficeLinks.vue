@@ -26,5 +26,9 @@ const links = [
   <i v-if="link.action==='group'" class="pack" :class="bottle.atlas" :style="bottleStyle" aria-hidden="true"></i>
   <i v-if="link.action==='stores'" class="ice" aria-hidden="true"></i>
  </button>
+ <div class="hero-switch" role="group" aria-label="Chuyển banner nổi bật">
+  <button type="button" data-act="prev" aria-label="Banner trước" title="Banner trước"><AppIcon name="select-team" /></button>
+  <button type="button" data-act="next" aria-label="Banner sau" title="Banner sau"><AppIcon name="select-team" /></button>
+ </div>
  <button type="button" class="play" data-act="demo" title="Xem chuyển động" aria-label="Xem chuyển động"><AppIcon name="play" /></button>
 </template>
