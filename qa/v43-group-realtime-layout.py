@@ -106,10 +106,9 @@ with sync_playwright() as p:
     member.goto(room)
     md.get_by_role("button", name="Tham gia nhóm").click()
     expect(hd.get_by_text("Thành viên QA", exact=True)).to_be_visible(timeout=2500)
-    device.goto(room)
     with device.expect_response(lambda r: r.url.endswith("/events") and r.ok):
-        dd.get_by_role("button", name="Tiếp tục mua nhóm").click()
-    expect(device.locator("#topbar").get_by_role("button", name="Giỏ nhóm", exact=True)).to_be_visible()
+        device.goto(room)
+    expect(dd.get_by_role("heading",name="Phần của bạn")).to_be_visible()
     expect(hd.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
     expect(md.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
     hd.get_by_role("button",name="Thêm món",exact=True).click()
@@ -122,7 +121,7 @@ with sync_playwright() as p:
     start = time.monotonic()
     md.get_by_role("button", name="Thêm món", exact=True).click()
     expect(hd.get_by_text("Red Bull Extra", exact=True)).to_be_visible(timeout=2000)
-    expect(device.locator("#topbar").get_by_role("button", name="Giỏ nhóm, 1 món", exact=True)).to_be_visible(timeout=2000)
+    expect(dd.get_by_text("Red Bull Extra", exact=True)).to_be_visible(timeout=2000)
     latency = round((time.monotonic()-start)*1000)
     assert all(200 in captures for captures in streams.values()), streams
     expect(pick).to_be_focused()
@@ -138,12 +137,9 @@ with sync_playwright() as p:
         drawer.get_by_role("button", name=re.compile("Chốt phần của tôi|Chốt không lấy món")).click()
         drawer.get_by_role("button", name="Xác nhận chốt", exact=True).click()
     expect(md.get_by_role("heading", name="Giỏ hàng đã khóa")).to_be_visible(timeout=2000)
-    # Another open tab must keep its group scope when this role confirms or the room locks.
-    expect(device.locator("#topbar .group-cart-trigger")).to_have_attribute("title", re.compile("^Giỏ nhóm đã chốt"))
-    device.locator("#topbar [data-act=find]:visible").click()
-    dd.get_by_role("searchbox").fill("Red Bull Extra")
-    dd.locator("#results .row").filter(has_text="Red Bull Extra").locator("[data-act=quick-add]").click()
-    expect(dd.get_by_text("Giỏ nhóm đã chốt hoặc hết hạn. Món chưa được thêm.")).to_be_visible()
+    # Another open tab must become read-only when this role confirms or the room locks.
+    expect(dd.get_by_role("heading",name="Giỏ hàng đã khóa")).to_be_visible()
+    expect(dd.get_by_role("button",name="Thêm món",exact=True)).to_have_count(0)
     assert api("/commerce/cart", member_token) == []
     assert api("/commerce/group-orders/invite/" + room.rsplit("/", 1)[-1], member_token)["itemCount"] == 1
 

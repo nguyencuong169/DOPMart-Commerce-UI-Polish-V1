@@ -7,7 +7,7 @@ import IconButton from './common/IconButton.vue'
 import SearchResults from './SearchResults.vue'
 import { categories, categoryOptions, catalog, findCatalog, browseProductIds, catalogState, liveCategories } from '../domain/catalog'
 
-const props = defineProps<{ store: number | null; search: { category: number; query: string }; team: string; groupContext?: {groupName:string; locked:boolean}; recent:string[]; basket: Record<string,number> }>()
+const props = defineProps<{ store: number | null; search: { category: number; query: string }; team: string; recent:string[]; basket: Record<string,number> }>()
 const emit = defineEmits<{ change: []; clearRecent:[] }>()
 const types = computed(() => new Set(browseProductIds(props.store).filter(id => props.store === null || catalog[id].shop === props.store).map(id => catalog[id].cat)))
 const filters = computed(() => [...(catalogState==='demo'||props.store!==null?categoryOptions:[categoryOptions[0],...liveCategories]), { label: 'Combo', value: categories.length, icon: 'bundle' }]
@@ -42,8 +42,7 @@ function category(value: number) {
     <AppIcon name="clock"/><button v-for="q in recent" :key="q" type="button" @click="search.query=q; $emit('change')">{{q}}</button>
     <button aria-label="Xóa tìm kiếm gần đây" type="button" @click="$emit('clearRecent')"><AppIcon name="close"/></button>
   </div>
-  <p v-if="groupContext?.groupName" class="group-search-context" role="status">{{ groupContext.locked ? 'Giỏ nhóm đã chốt · ' : 'Đang mua cho nhóm · ' }}<strong>{{ groupContext.groupName }}</strong></p>
-  <p v-else-if="team" class="help">Đang chọn cho {{ team }}</p>
+  <p v-if="team" class="help">Đang chọn cho {{ team }}</p>
   <p id="count" role="status">{{ count }}</p>
   <div id="results"><SearchResults :basket="basket" :products="matches.products" :sets="matches.sets" :store="store" /></div>
 </template>
