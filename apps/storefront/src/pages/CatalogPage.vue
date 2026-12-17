@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
-import { computed, watch, ref, nextTick } from "vue";
+import { computed, watch, ref, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { SlidersHorizontal, X, ShoppingCart, ArrowRight, Check, ChevronRight, RotateCcw } from "@lucide/vue";
 import {
   catalog,
@@ -22,6 +22,8 @@ import CategoryTile from "../components/common/CategoryTile.vue";
 import DopSelect from "../components/common/DopSelect.vue";
 import { cartCount, commerce } from "../stores/commerce";
 import { catalogBasketSummary } from "../utils/cartTotals";
+import { inertOutside, trapTab } from "../utils/modalFocus";
+import { describeEmptyCatalog, type CatalogEmptyAction } from "../utils/catalogEmpty";
 import { formatMoney } from "../utils/formatMoney";
 import { DEFAULT_FILTERS, PAGE_SIZE, clampPage, pageWindow, catalogPriceOptions, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from "../utils/catalogNavigation";
 
@@ -31,6 +33,41 @@ const route=useRoute(),router=useRouter();
 const mobileFiltersOpen=ref(false);
 const filterToggle=ref<HTMLButtonElement|null>(null);
 async function closeFilters(){if(!mobileFiltersOpen.value)return;mobileFiltersOpen.value=false;await nextTick();filterToggle.value?.focus({preventScroll:true});}
+// Below 768px the filters open as a bottom sheet: a modal dialog that owns focus,
+// hides the page behind it from Tab and screen readers, and closes on Escape.
+const sheetPanel=ref<HTMLElement|null>(null);
+const sheetClose=ref<HTMLButtonElement|null>(null);
+const sheetDone=ref<HTMLButtonElement|null>(null);
+const isSheetViewport=ref(false);
+const sheetActive=computed(()=>mobileFiltersOpen.value&&isSheetViewport.value);
+let sheetQuery:MediaQueryList|undefined;
+let releaseSheet:(()=>void)|undefined;
+const syncSheetViewport=()=>{isSheetViewport.value=!!sheetQuery?.matches;};
+function onSheetKeydown(event:KeyboardEvent){
+  if(event.key==='Escape'){event.preventDefault();void closeFilters();return;}
+  if(sheetPanel.value)trapTab(event,sheetPanel.value);
+}
+function leaveSheet(){
+  document.removeEventListener('keydown',onSheetKeydown);
+  releaseSheet?.();
+  releaseSheet=undefined;
+}
+watch(sheetActive,async(active)=>{
+  leaveSheet();
+  if(!active)return;
+  await nextTick();
+  const panel=sheetPanel.value;
+  if(!panel||!sheetActive.value)return;
+  releaseSheet=inertOutside(panel,element=>element.classList.contains('catalog-sheet-backdrop'));
+  document.addEventListener('keydown',onSheetKeydown);
+  sheetClose.value?.focus({preventScroll:true});
+});
+onMounted(()=>{
+  sheetQuery=window.matchMedia('(max-width: 767px)');
+  syncSheetViewport();
+  sheetQuery.addEventListener('change',syncSheetViewport);
+});
+onBeforeUnmount(()=>{sheetQuery?.removeEventListener('change',syncSheetViewport);leaveSheet();});
 const activeFilterCount=computed(()=>Number(catalog.sort!=='popular')+Number(catalog.quick!=='all')+Number(!!catalog.brand)+Number(!!catalog.maxPrice)+Number(catalog.inStock||catalog.outOfStock));
 const brands=availableBrands;
 const priceOptions=computed(()=>catalogPriceOptions(catalog.maxPrice));
@@ -61,7 +98,15 @@ async function navigate(patch:Partial<CatalogFilters>,pageChange=false){
   finally {if(revision===navigationRevision)pendingFilters=undefined;}
 }
 function changeFilter(patch:Partial<CatalogFilters>){void navigate(patch);}
-function clearFilters(){void navigate(DEFAULT_FILTERS);}
+// "Xóa bộ lọc" resets only what the Lọc & sắp xếp panel controls; the keyword and category stay.
+const FILTER_RESET:Partial<CatalogFilters>={sort:DEFAULT_FILTERS.sort,quick:DEFAULT_FILTERS.quick,brand:DEFAULT_FILTERS.brand,maxPrice:DEFAULT_FILTERS.maxPrice,inStock:false,outOfStock:false};
+function clearFilters(){void navigate(FILTER_RESET);}
+function runEmptyAction(action:CatalogEmptyAction){
+  if(action==='clear-query')void navigate({query:''});
+  else if(action==='clear-filters')clearFilters();
+  else void navigate({category:'all'});
+}
+async function resetSheetFilters(){clearFilters();await nextTick();sheetDone.value?.focus({preventScroll:true});}
 async function goToPage(page:number){
   if(page===catalog.page)return;
   await navigate({page},true);
@@ -109,6 +154,13 @@ const stockSelectOptions = [
 const stockFilterValue = computed(() =>
   catalog.inStock ? "in" : catalog.outOfStock ? "out" : "all",
 );
+const hasActiveFilters=computed(()=>catalog.quick!=='all'||!!catalog.brand||!!catalog.maxPrice||catalog.inStock||catalog.outOfStock);
+const emptyCopy=computed(()=>describeEmptyCatalog({
+  query:catalog.query.trim(),
+  categoryName:catalog.category!=='all'?currentCategory.value:'',
+  hasFilters:hasActiveFilters.value,
+  hasProducts:products.length>0,
+}));
 const pages=computed(()=>pageWindow(catalog.page,totalPages.value));
 const approximate=computed(()=>catalog.query.trim()&&filtered.value.length>0&&searchHits.value.some(hit=>hit.approximate&&filtered.value.some(p=>p.id===hit.product.id)));
 const start = computed(() =>
@@ -198,7 +250,7 @@ function count(id: string) {
           <p v-if="approximate" class="commerce28-match-note">Bao gồm kết quả gần đúng theo từ khóa của bạn.</p>
           <div class="catalog-controls-row">
             <span class="catalog-mobile-count" aria-live="polite">{{ initialLoading ? 'Đang tải…' : error && !hasCatalogSnapshot ? '0 sản phẩm' : `${filtered.length} sản phẩm` }}</span>
-            <button ref="filterToggle" type="button" class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen">
+            <button ref="filterToggle" type="button" class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen" :aria-haspopup="isSheetViewport?'dialog':undefined" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen">
               <SlidersHorizontal :size="15" aria-hidden="true"/>
               <span class="filter-label-desktop">Bộ lọc</span>
               <span class="filter-label-mobile">Lọc &amp; sắp xếp</span>
@@ -206,12 +258,12 @@ function count(id: string) {
               <ChevronRight class="filter-chevron-mobile" :size="14" aria-hidden="true"/>
             </button>
           <div v-if="mobileFiltersOpen" class="catalog-sheet-backdrop" aria-hidden="true" @click="closeFilters"></div>
-          <div id="catalog-filter-panel" class="catalog-extra-filters" :class="{'mobile-open':mobileFiltersOpen}" @keydown.esc="closeFilters">
+          <div id="catalog-filter-panel" ref="sheetPanel" class="catalog-extra-filters" :class="{'mobile-open':mobileFiltersOpen}" :role="sheetActive?'dialog':undefined" :aria-modal="sheetActive||undefined" :aria-labelledby="sheetActive?'catalog-sheet-title':undefined" :tabindex="sheetActive?-1:undefined">
               <div class="catalog-sheet-header">
                 <span class="catalog-sheet-handle" aria-hidden="true"></span>
                 <div class="catalog-sheet-title-row">
-                  <strong>Lọc &amp; sắp xếp</strong>
-                  <button type="button" class="catalog-sheet-close" aria-label="Đóng bộ lọc" @click="closeFilters"><X :size="18" aria-hidden="true"/></button>
+                  <strong id="catalog-sheet-title">Lọc &amp; sắp xếp</strong>
+                  <button ref="sheetClose" type="button" class="catalog-sheet-close" aria-label="Đóng bộ lọc" @click="closeFilters"><X :size="18" aria-hidden="true"/></button>
                 </div>
               </div>
               <div class="catalog-filter-field catalog-sort-wrap">
@@ -260,8 +312,8 @@ function count(id: string) {
                 />
               </div>
               <div class="catalog-sheet-actions">
-                <button v-if="activeFilterCount" type="button" class="purchase-btn purchase-btn-outline catalog-sheet-reset" @click="clearFilters"><RotateCcw :size="14" aria-hidden="true"/> Xóa bộ lọc</button>
-                <button type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} sản phẩm</button>
+                <button v-if="activeFilterCount" type="button" class="purchase-btn purchase-btn-outline catalog-sheet-reset" @click="resetSheetFilters"><RotateCcw :size="14" aria-hidden="true"/> Xóa bộ lọc</button>
+                <button ref="sheetDone" type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} sản phẩm</button>
               </div>
             </div>
           </div>
@@ -280,7 +332,11 @@ function count(id: string) {
                   @wish="actions.toggleWish"
                 />
               </div>
-              <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" message="Thử chọn danh mục hoặc bộ lọc khác." action-label="Xem toàn bộ sản phẩm" @action="clearFilters"/>
+              <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" :message="emptyCopy.message">
+                <template v-if="emptyCopy.actions.length" #actions>
+                  <button v-for="action in emptyCopy.actions" :key="action.id" type="button" class="purchase-btn purchase-btn-outline" @click="runEmptyAction(action.id)">{{ action.label }}</button>
+                </template>
+              </EmptyState>
             </div>
             <div class="catalog213-pagination"><nav v-if="hasCatalogSnapshot&&filtered.length&&totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">
                 <span class="catalog-page-summary"

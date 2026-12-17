@@ -1388,6 +1388,11 @@
     color: var(--commerce-action);
     background: transparent;
   }
+  html:has(#catalog-filter-panel.mobile-open),
+  html:has(#catalog-filter-panel.mobile-open) body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
   #catalog-view .catalog-compact .catalog-extra-filters.mobile-open {
     position: fixed;
     left: 0;
@@ -1709,3 +1714,18 @@
 }
 
 
+
+/* Catalog names may wrap to two lines. Look-alike SKUs differ in their last words
+   ("không đường" / "ít đường"), so a single-line ellipsis hides the part that matters.
+   Two lines are always reserved so the spec line and price row align across a grid row. */
+#catalog-view .product-grid .commerce-product-card .product-title,
+#catalog-view .product-grid .commerce-product-card.commerce-combo-card .product-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  min-height: 2lh;
+}
