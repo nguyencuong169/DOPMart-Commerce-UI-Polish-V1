@@ -2,7 +2,7 @@
 .detail-depth{
  /* Use the same frame as the pack. A wide/tall viewport must not make
     the image outgrow its backdrop lettering; width remains the fit limit. */
- --depth-size:min(calc(var(--detail-art-height) * .5),36.5cqw);
+ --depth-size:min(calc(var(--detail-art-height) * .5),calc(var(--detail-frame-width) * .365));
  --depth-fit:2.92;
  /* Fill the portrait column edge to edge; leave room only for the glass rim. */
  --depth-edge-clearance:3px;
@@ -24,14 +24,6 @@
  inline-size:100%;pointer-events:none;user-select:none;
  text-align:center;text-transform:uppercase;line-height:.87;letter-spacing:.02em;
  font-weight:800;
-}
-/* The poster can use the desktop's outer gutter; the pack and controls
-   stay on the original grid. Start at the column break, not in the copy. */
-@media(width > 800px) and (aspect-ratio > 11/10){
- .detail-depth{
-  left:0;translate:0 calc(-50% - var(--depth-lift));
-  inline-size:calc(100% + var(--edge))
- }
 }
 .detail-depth-ink>span{
  /* Keep even the unscaled, overflowing glyph box centered before scale. */
@@ -84,5 +76,5 @@
  }
 }
 @media(orientation:landscape) and (max-height:540px){
- .detail-depth{--depth-lift:12px;--depth-size:min(calc(var(--detail-art-height) * .46),36.5cqw,24dvh)}
+ .detail-depth{--depth-lift:12px;--depth-size:min(calc(var(--detail-art-height) * .46),calc(var(--detail-frame-width) * .365),24dvh)}
 }

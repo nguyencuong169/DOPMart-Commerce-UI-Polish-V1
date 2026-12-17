@@ -127,18 +127,18 @@ with sync_playwright() as pw:
             const lines=[...stage.querySelectorAll('.depth-face')]
             const poster=stage.querySelector('.detail-depth').getBoundingClientRect()
             return {
-                offset:lines.map(line=>center(line.getBoundingClientRect())-center(poster)),
+                offset:lines.map(line=>center(line.getBoundingClientRect())-axis),
+                posterOffset:center(poster)-axis,
                 width:lines.map(line=>line.getBoundingClientRect().width),
                 available:poster.width,
-                artColumn:stage.clientWidth,
-                natural:lines[1].offsetWidth,
+                switcherOffset:center(stage.nextElementSibling.getBoundingClientRect())-axis,
                 art:stage.querySelector('.ground-pack').getBoundingClientRect().height,
                 badge:stage.querySelector('.detail-amount').getBoundingClientRect().left-axis,
                 size:lines.map(line=>getComputedStyle(line).fontSize),
             }
         }""")
-        assert geometry["natural"]>geometry["artColumn"] and max(geometry["width"])<=geometry["available"],geometry
-        assert max(map(abs,geometry["offset"]))<1 and len(set(geometry["size"]))==1,geometry
+        assert max(geometry["width"])<=geometry["available"] and abs(geometry["switcherOffset"])<1,geometry
+        assert abs(geometry["posterOffset"])<1 and max(map(abs,geometry["offset"]))<1 and len(set(geometry["size"]))==1,geometry
         if width>=1440:
             ratio=float(geometry["size"][0].removesuffix("px"))/geometry["art"]
             assert (.49 if width>=2560 else .42)<ratio<.51,geometry
@@ -149,7 +149,11 @@ with sync_playwright() as pw:
             page.wait_for_function("""() => {
                 const stage=document.querySelector('.detail-stage')
                 const width=stage.querySelector('.detail-depth').getBoundingClientRect().width
-                return [...stage.querySelectorAll('.depth-face')].every(x=>Math.abs(width-x.getBoundingClientRect().width-6)<1)
+                const axis=stage.querySelector('.ground-pack').getBoundingClientRect();
+                return [...stage.querySelectorAll('.depth-face')].every(x=>{
+                    const r=x.getBoundingClientRect();
+                    return Math.abs(width-r.width-6)<1 && Math.abs((r.left+r.right-axis.left-axis.right)/2)<1;
+                })
             }""")
         page.emulate_media(forced_colors="active")
         expect(layer).to_be_hidden()

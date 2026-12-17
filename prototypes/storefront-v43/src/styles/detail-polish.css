@@ -47,8 +47,17 @@
  display:grid;grid-template: minmax(0,1fr) auto / minmax(0,1fr);gap:6px
 }
 #viewport .detail-polished .portrait:not(:has(.detail-switcher .direction:not([hidden]))){grid-template-rows:minmax(0,1fr);gap:0}
-.detail-stage{--detail-art-height:min(80cqh,91cqw);--detail-art-shift:0px;position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100%;container-type:size}
+.detail-stage{--detail-frame-width:100cqw;--detail-art-height:min(80cqh,calc(var(--detail-frame-width) * .91));--detail-art-shift:0px;position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100%;container-type:size}
 #viewport .detail-polished .portrait .feature{height:var(--detail-art-height);width:max-content;max-width:100%;isolation:isolate;translate:0 var(--detail-art-shift)}
+
+/* Give the product stage and poster the same full-bleed desktop grid
+   cell. Only the scene expands; keep the pack and switcher at their
+   existing size limits and leave the purchase column and mobile alone. */
+@media(width > 800px) and (aspect-ratio > 11/10){
+ #viewport .detail-polished .portrait:has(> .detail-stage){inline-size:calc(100% + var(--edge))}
+ .detail-stage{--detail-frame-width:calc(100cqw - var(--edge))}
+ .detail-stage + .detail-switcher{inline-size:min(calc(100% - var(--edge)),640px)}
+}
 
 /* Physical studio shadows, kept in the existing feature stacking context. */
 #viewport .detail-polished .feature .shade{
@@ -79,7 +88,7 @@
  .detail-amount{
   --detail-amount-size:clamp(48px,calc(var(--detail-art-height) * .141),88px);
   right:auto;
-  left:min(calc(93% - var(--detail-amount-size)),calc(50% + var(--detail-art-height) * .39 + clamp(7px,1.45cqw,16px)));
+  left:min(calc(93% - var(--detail-amount-size)),calc(50% + var(--detail-art-height) * .39 + clamp(7px,calc(var(--detail-frame-width) * .0145),16px)));
  }
 }
 .combo-directions{display:contents}
