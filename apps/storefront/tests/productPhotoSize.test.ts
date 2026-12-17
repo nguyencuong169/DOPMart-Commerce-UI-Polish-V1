@@ -22,6 +22,19 @@ describe('visible packaging size', () => {
     expect(photo('05823/studio-cup.webp').edge).toBeLessThan(photo('05823/studio-product.webp').edge);
   });
 
+  it('keeps legacy WebP paths and larger case units on the same scale', () => {
+    for (const [legacy, current] of [
+      ['05823/packshot.webp', '05823/studio-product.webp'],
+      ['13828/packshot.webp', '13828/studio-product.webp'],
+      ['80022/packshot.webp', '80022/studio-product.webp'],
+      ['07617/pack.webp', '07617/studio-pack.webp'],
+    ]) {
+      expect(photo(legacy).edge).toBe(photo(current).edge);
+    }
+    expect(photo('00355/studio-carton.webp').edge).toBeGreaterThan(photo('00355/packshot.webp').edge);
+    expect(photo('07617/studio-carton.webp').edge).toBeGreaterThan(photo('07617/studio-pack.webp').edge);
+  });
+
   it('matches only the known asset on any API host', () => {
     expect(productPhotoSize('https://api.example.com/uploads/products/sku-00355/box.webp?v=2')).toEqual(photo('00355/box.webp'));
     expect(productPhotoSize('/uploads/products/sku-00355/new.webp')).toBeUndefined();

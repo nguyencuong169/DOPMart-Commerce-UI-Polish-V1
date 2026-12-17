@@ -36,7 +36,12 @@ const artworkBox=computed(()=>{
 // CSS width cap can now use visible packaging rather than transparent pixels.
 const photoStyle=computed(()=>{
  const frame=studioFrame.value?.style
- if(!props.ensemble)return frame
+ if(!props.ensemble){
+  // If a separate API host does not allow pixel sampling, keep the
+  // calibrated silhouette size rather than showing the full-size canvas.
+  if(!frame&&props.studio&&size.value)return {'--raw-photo-scale':size.value.scale}
+  return frame
+ }
  const b=artworkBox.value
  const pct=(value:number)=>value+'%'
  const n=(value:string|undefined,alt:number)=>value===undefined?alt:Number.parseFloat(value)
@@ -106,7 +111,7 @@ const pack = computed(() => product.value.sourceId ? null : packStyle(props.sku)
 .studio-photo{position:absolute;display:block;max-width:none;object-fit:fill}
 .studio-pack.ground-pack{overflow:visible}
 .ground-art-window{display:block;position:absolute;inset:0;overflow:clip}
-.studio-photo.ground-raw{inset:0;width:100%;height:100%;object-fit:contain}
+.studio-photo.ground-raw{inset:0;width:100%;height:100%;object-fit:contain;scale:var(--raw-photo-scale,1);transform-origin:50% 94%}
 .reflection-paint{background-size:100% 100%;background-repeat:no-repeat;background-position:center}
 .reflection-paint.ground-raw{background-size:contain}
 .pack-reflection>.ground-art-window{
