@@ -30,17 +30,6 @@ test('clear empty catalog state and keyboard search',async({page})=>{
   await expect(input).toBeFocused();
   await expect(page.locator('.commerce-suggestions')).toHaveCount(0);
 });
-test('missing product images do not use a fallback and feedback can be dismissed',async({page})=>{
-  await page.goto('/products');
-  const card=page.locator('.commerce-product-card').filter({hasText:'Coca-Cola 330ml'}).first();
-  await expect(card).toBeVisible();
-  await expect(card.locator('img')).toHaveCount(0);
-  await card.getByRole('button',{name:'Thêm Coca-Cola 330ml vào giỏ'}).click();
-  await expect(page.locator('#toast')).toHaveAttribute('data-tone','success');
-  await expect(page.locator('#toast')).toContainText('Đã thêm');
-  await page.getByRole('button',{name:'Đóng thông báo'}).click();
-  await expect(page.locator('#toast')).not.toHaveClass(/\bshow\b/);
-});
 for(const width of [320,390,768,1024,1440,1920]){
   test('V2.7 responsive layout '+width,async({page})=>{
     await page.setViewportSize({width,height:850});

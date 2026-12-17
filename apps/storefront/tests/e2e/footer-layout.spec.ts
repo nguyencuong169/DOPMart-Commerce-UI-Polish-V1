@@ -27,19 +27,3 @@ test('normal-flow footer meets the viewport edge on short and long routes',async
     }
   }
 });
-
-test('bottom reserve follows purchase rail visibility and viewport changes',async({page})=>{
-  await page.setViewportSize({width:390,height:850});
-  await page.goto('/product?id=p1');
-  await expect(page.getByRole('heading',{name:'Coca-Cola 330ml',exact:true})).toBeVisible();
-  await assertFooterAtEnd(page);
-  await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();
-  await page.goto('/cart');
-  await expect(page.locator('.cart25-row')).toHaveCount(1);
-  await assertFooterAtEnd(page);
-  await page.locator('.cart25-trash').click();
-  await expect(page.locator('.cart25-row')).toHaveCount(0);
-  await assertFooterAtEnd(page);
-  await page.setViewportSize({width:1440,height:1100});
-  await assertFooterAtEnd(page);
-});

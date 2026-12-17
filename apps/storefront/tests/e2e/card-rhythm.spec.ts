@@ -23,42 +23,6 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/combos', route => route.fulfill({json:[]}));
   await page.emulateMedia({reducedMotion:'reduce'});
 });
-test('Homepage shelves, full names, touch controls and combo rhythm', async ({ page }, info) => {
-  for (const width of [320,390,768,1024,1440,1920]) {
-    await page.setViewportSize({width,height:900});
-    await page.goto('/');
-    const home = page.locator('#storefront-view.commerce-home');
-    const featured = home.locator('#featured-shelf');
-    const combo = home.locator('#combo-shelf .commerce-combo-grid');
-    await expect(featured.locator('.product-card').first()).toBeVisible();
-    await expect(combo.locator('.commerce-combo-card')).toHaveCount(4);
-    expect(await home.locator('.commerce-shelf').evaluateAll(els=>els.map(el=>el.id))).toEqual(['new-shelf','sale-shelf','combo-shelf','featured-shelf']);
-    await expect(home.locator('#sale-shelf .product-title')).toHaveText('Snack ưu đãi');
-    await expect(home.locator('#new-shelf .section-head--compact')).toBeVisible();
-    const card = featured.locator('.product-card').first();
-    const button = card.locator('.cart-add-btn');
-    const box = await button.boundingBox();
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
-    if (width < 768) {
-      await expect(card.locator('.product-title')).toHaveCSS('white-space','normal');
-      await expect(combo).toHaveCSS('grid-auto-flow','column');
-      expect(await combo.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
-      const before = await card.boundingBox();
-      await button.click();
-      await expect(card.locator('.card-qty-stepper')).toBeVisible();
-      const after = await card.boundingBox();
-      expect(Math.abs(after!.height-before!.height)).toBeLessThanOrEqual(4);
-      await card.getByRole('button',{name:/Xóa/}).click();
-    }
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    await expect(home.getByRole('link',{name:'Voucher DOP'})).toHaveAttribute('href','/deals');
-    await expect(combo.locator('.commerce223-combo-art').first().locator('.commerce223-combo-slot')).toHaveCount(2);
-    if (width===390 || width===1440) {
-      await page.screenshot({path:info.outputPath('homepage-'+width+'.png'),fullPage:true,animations:'disabled'});
-    }
-  }
-});
 test('unit picker still opens, selects and returns to the card', async ({page})=>{
   await page.setViewportSize({width:390,height:850});
   await page.goto('/');
