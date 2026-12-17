@@ -36,12 +36,13 @@ const comboDeals = computed(() =>
     )
     .slice(0, 5),
 );
-// Prefer individual items in the first row while keeping combos available
-// in the complete results and their own collection.
-const dealItems = computed(() => dealsState.category === 'all'
-  ? [...hotItems.value.filter(p => p.category !== 'combo'), ...hotItems.value.filter(p => p.category === 'combo')]
-  : hotItems.value,
-);
+// Keep the offer filter complete, but give bundles their own wider tracks
+// when the results include both individual products and combos.
+const filteredDealProducts = computed(() => hotItems.value.filter(p => p.category !== 'combo'));
+const filteredDealCombos = computed(() => hotItems.value.filter(p => p.category === 'combo'));
+const comboOnlyDeals = computed(() => dealsState.category === 'combo'
+  || (!filteredDealProducts.value.length && filteredDealCombos.value.length > 0));
+const dealItems = computed(() => comboOnlyDeals.value ? filteredDealCombos.value : filteredDealProducts.value);
 void loadProducts();
 
 async function loadVouchers() {
@@ -148,7 +149,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
       class="section-block"
       aria-labelledby="deals-hot-heading"
     >
-      <div class="container">
+      <div class="container commerce-grid-rail">
         <SectionHeader
           title="Sản phẩm đang giảm giá"
           description="Giá ưu đãi cập nhật theo từng danh mục."
@@ -161,7 +162,8 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
 
         <div
           id="deals-hot-grid"
-          class="product-grid commerce-deals-grid"
+          class="product-grid commerce-deals-grid commerce-adaptive-grid"
+          :class="{ 'commerce-adaptive-grid--combo': comboOnlyDeals }"
           :aria-busy="loading"
         >
           <ProductGrid
@@ -174,6 +176,14 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             @retry="loadProducts"
             @wish="actions.toggleWish"
           />
+        </div>
+        <div
+          v-if="!comboOnlyDeals && filteredDealCombos.length"
+          class="product-grid commerce-deals-grid commerce-adaptive-grid commerce-adaptive-grid--combo deals-filtered-combos"
+          role="group"
+          aria-label="Combo giảm giá trong kết quả lọc"
+        >
+          <ProductGrid :items="filteredDealCombos" @wish="actions.toggleWish" />
         </div>
       </div>
     </section>
@@ -253,7 +263,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
       class="section-block"
       aria-labelledby="deals-combos-heading"
     >
-      <div class="container">
+      <div class="container commerce-grid-rail">
         <SectionHeader
           title="Combo ưu đãi"
           description="Tiết kiệm hơn mỗi ngày với combo giờ nghỉ văn phòng."
@@ -273,7 +283,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
           </button>
         </p>
         <div
-          class="product-grid commerce-deals-grid"
+          class="product-grid commerce-deals-grid commerce-adaptive-grid commerce-adaptive-grid--combo"
           id="deals-combos-grid"
           :aria-busy="loading"
         >

@@ -110,13 +110,25 @@ test('the home category tile for Ưu đãi opens the deals page', async ({ page 
   await expect(page).toHaveURL(/\/deals$/);
 });
 
-test('pages hold 12 products and always end on a full row (2, 3 or 4 columns)', async ({ page }) => {
-  for (const [width, expectedColumns] of [[390, 2], [768, 3], [1100, 3], [1279, 3], [1280, 4], [1440, 4]] as const) {
+test('All products adapts its columns but keeps a stable 12-product page', async ({ page }) => {
+  for (const [width, expectedColumns] of [[390, 2], [768, 3], [1100, 4], [1279, 4], [1280, 4], [1440, 5], [2048, 6]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/products');
     await expect(page.locator('#catalog-view .commerce-product-card')).toHaveCount(12);
     expect(await columns(page), `columns at ${width}px`).toBe(expectedColumns);
-    expect(12 % expectedColumns).toBe(0);
+    if (width >= 768) {
+      const box = await page.locator('#catalog-filter-panel').evaluate(panel => {
+        const visible = [...panel.querySelectorAll('.catalog-filter-field')]
+          .filter(field => getComputedStyle(field).display !== 'none')
+          .map(field => field.getBoundingClientRect());
+        return { count: visible.length, tops: [...new Set(visible.map(rect => Math.round(rect.top)))],
+          within: visible.every(rect => rect.right <= panel.getBoundingClientRect().right + 1) };
+      });
+      expect(box.count).toBe(width < 960 ? 5 : 4);
+      expect(box.tops).toHaveLength(1);
+      expect(box.within).toBe(true);
+    }
+
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.goto('/products?page=2');

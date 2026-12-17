@@ -122,7 +122,7 @@ onMounted(loadHome);
         :class="{ 'commerce-combo-shelf': shelf.id === 'combo' }"
         :aria-labelledby="shelf.id + '-heading'"
       >
-        <div class="container" data-reveal>
+        <div class="container commerce-grid-rail" data-reveal>
           <SectionHeader
             :title="shelf.title"
             compact
@@ -131,8 +131,8 @@ onMounted(loadHome);
             @action="actions.openCollection(shelf.title, shelf.mode)"
           />
           <div
-            class="product-grid commerce-shelf-grid"
-            :class="{ 'commerce-combo-grid': shelf.id === 'combo' }"
+            class="product-grid commerce-shelf-grid commerce-adaptive-grid commerce-adaptive-grid--home"
+            :class="{ 'commerce-combo-grid commerce-adaptive-grid--combo': shelf.id === 'combo' }"
             :aria-busy="loading"
           >
             <ProductGrid

@@ -26,3 +26,6 @@
 @import "./pages/commerce.css";
 @import "./pages/deals.css";
 @import "./pages/auth.css";
+
+/* Shared catalog density, after the page-specific card treatments. */
+@import "./components/commerce-adaptive-grid.css";

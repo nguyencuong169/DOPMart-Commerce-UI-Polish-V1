@@ -612,7 +612,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
                 ><strong>{{ formatMoney(o.total) }}</strong></RouterLink
               >
             </section>
-            <section class="purchase-panel">
+            <section class="purchase-panel commerce-grid-rail">
               <div class="customer26-section-heading">
                 <div>
                   <h2>Món dành cho bạn</h2>
@@ -631,7 +631,8 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
                 /></RouterLink>
               </div>
               <div
-                class="product-grid customer26-grid"
+                class="product-grid customer26-grid commerce-adaptive-grid"
+                :class="{ 'commerce-adaptive-grid--combo': suggestions.length && suggestions.every(item => item.category === 'combo') }"
                 :aria-busy="catalogLoading"
               >
                 <ProductGrid
@@ -653,7 +654,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
               @clear="clearViewed"
             />
           </template>
-          <section v-else-if="tab === 'wishlist'" class="purchase-panel">
+          <section v-else-if="tab === 'wishlist'" class="purchase-panel commerce-grid-rail">
             <div class="customer26-section-heading">
               <div>
                 <h2>Danh sách đã lưu</h2>
@@ -728,7 +729,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             </div>
             <div
               v-if="initialLoading"
-              class="product-grid customer26-grid"
+              class="product-grid customer26-grid commerce-adaptive-grid"
               aria-busy="true"
             >
               <ProductGrid :items="[]" loading />
@@ -781,7 +782,11 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
                   <ArrowRight :size="17" aria-hidden="true" /></RouterLink
               ></template>
             </EmptyState>
-            <div v-else class="product-grid customer26-grid">
+            <div
+              v-else
+              class="product-grid customer26-grid commerce-adaptive-grid"
+              :class="{ 'commerce-adaptive-grid--combo': filteredWishes.every(item => item.category === 'combo') }"
+            >
               <div
                 v-for="p in filteredWishes"
                 :key="p.id"

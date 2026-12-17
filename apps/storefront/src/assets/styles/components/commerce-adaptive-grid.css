@@ -1,0 +1,82 @@
+/* One density scale for full shopping grids, based on the usable rail after
+   the sidebar and gutters. Combos always get one fewer, wider track. */
+.commerce-grid-rail {
+  container: commerce-card-rail / inline-size;
+}
+
+.storefront-layout :is(#catalog-view, #storefront-view, #deals-view, #cart-view, #pdp-view, #account-view) .commerce-grid-rail .product-grid.commerce-adaptive-grid {
+  display: grid;
+  grid-template-columns: repeat(calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0)), minmax(0, 1fr));
+  gap: clamp(10px, 1.25vw, 20px);
+}
+
+.commerce-adaptive-grid--combo {
+  --commerce-column-offset: 1;
+}
+
+@media (min-width: 768px) {
+  @container commerce-card-rail (min-width: 450px) {
+    .commerce-adaptive-grid {
+      --commerce-product-columns: 3;
+    }
+  }
+}
+@media (min-width: 1100px) {
+  @container commerce-card-rail (min-width: 700px) {
+    .commerce-adaptive-grid {
+      --commerce-product-columns: 4;
+    }
+  }
+}
+@media (min-width: 1360px) {
+  @container commerce-card-rail (min-width: 816px) {
+    .commerce-adaptive-grid {
+      --commerce-product-columns: 5;
+    }
+  }
+}
+@media (min-width: 1720px) {
+  @container commerce-card-rail (min-width: 1048px) {
+    .commerce-adaptive-grid {
+      --commerce-product-columns: 6;
+    }
+  }
+}
+
+/* Home is a preview (the section link opens the full list). Hide the partial
+   last row of ordinary products only; keep every loaded combo accessible. */
+@media (max-width: 767px) {
+  .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+5) {
+    display: none;
+  }
+
+  .storefront-layout #storefront-view .commerce-grid-rail .product-grid.commerce-adaptive-grid--home.commerce-adaptive-grid--combo {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(82%, 320px);
+    gap: 16px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    padding-block: 4px 8px;
+  }
+  .commerce-adaptive-grid--home.commerce-adaptive-grid--combo > * {
+    scroll-snap-align: start;
+  }
+}
+
+@media (min-width: 1100px) and (max-width: 1359px) {
+  .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+5) {
+    display: none;
+  }
+}
+@media (min-width: 1360px) and (max-width: 1719px) {
+  .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+6) {
+    display: none;
+  }
+}
+
+.commerce-adaptive-grid.deals-filtered-combos {
+  margin-block-start: clamp(14px, 2vw, 28px);
+}

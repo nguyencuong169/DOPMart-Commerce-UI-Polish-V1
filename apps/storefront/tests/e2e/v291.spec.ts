@@ -26,7 +26,8 @@ test('discounts have a single full-width grid and saving a voucher asks anonymou
   await expect(grid.locator(':scope > .commerce-product-card').first()).toBeVisible();
   await expect(grid.locator('.product-grid')).toHaveCount(0);
   const columns=await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
-  expect(columns).toBe(page.viewportSize()!.width>=768?4:2);
+  const width=page.viewportSize()!.width;
+  expect(columns).toBe(width>=1720?6:width>=1360?5:width>=1100?4:width>=768?3:2);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   // Saving a voucher needs an account: anonymous visitors are sent to sign in and come back to the vouchers.
   await page.locator('.voucher-ticket .btn-save-code').first().click();

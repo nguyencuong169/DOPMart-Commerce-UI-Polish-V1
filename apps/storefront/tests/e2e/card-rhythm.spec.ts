@@ -63,3 +63,46 @@ test('Combo cards keep a visible frame across home, catalog and deals', async ({
     }
   }
 });
+
+test('responsive browsing grids reserve one fewer track for bundles', async ({page}) => {
+  const ordinary = Array.from({length:8}, (_, i) => item('shelf-'+i, 'Món ưu đãi '+i, {
+    oldPrice: 18000, homeShelf: 'sale',
+  }));
+  const bundles = Array.from({length:7}, (_, i) => item('combo:shelf-'+i, 'Combo ưu đãi '+i, {
+    category: 'combo', oldPrice:20000, comboItems:[{productId:'shelf-0',qty:1},{productId:'shelf-1',qty:1}],
+  }));
+  await page.route('**/api/products', route => route.fulfill({json:[...ordinary,...bundles]}));
+  await page.route('**/api/promotions', route => route.fulfill({json:[]}));
+  const columns = (selector: string) => page.locator(selector).evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  const matrix = [[390,2],[768,3],[1280,4],[1440,5],[2048,6],[2560,6]] as const;
+  for (const [path, productGrid, comboGrid] of [
+    ['/', '#sale-shelf .commerce-adaptive-grid', '#combo-shelf .commerce-adaptive-grid'],
+    ['/deals', '#deals-hot-grid', '#deals-combos-grid'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator(productGrid+' .commerce-product-card').first()).toBeVisible();
+    await expect(page.locator(comboGrid+' .commerce-combo-card').first()).toBeVisible();
+    for (const [width, expected] of matrix) {
+      await page.setViewportSize({width,height:900});
+      expect(await columns(productGrid), path+' at '+width).toBe(expected);
+      if (path !== '/' || width >= 768) expect(await columns(comboGrid), path+' combo at '+width).toBe(expected-1);
+      else expect(await page.locator(comboGrid).evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+      expect(await noOverflow()).toBe(true);
+    }
+  }
+  await page.getByRole('button',{name:'Combo',exact:true}).click();
+  await expect(page.locator('#deals-hot-grid .commerce-combo-card')).toHaveCount(7);
+  expect(await columns('#deals-hot-grid')).toBe(5);
+  for (const [suffix, isCombo] of [['',false],['?category=snacks',false],['?category=combo',true]] as const) {
+    await page.goto('/products'+suffix);
+    const selector = '.catalog213-results > .product-grid';
+    await expect(page.locator(selector+' .commerce-product-card').first()).toBeVisible();
+    for (const [width, expected] of matrix) {
+      await page.setViewportSize({width,height:900});
+      expect(await columns(selector), suffix+' at '+width).toBe(expected-Number(isCombo));
+      expect(await noOverflow()).toBe(true);
+    }
+    if(isCombo) await expect(page.locator(selector+' .commerce-combo-card')).toHaveCount(7);
+  }
+});

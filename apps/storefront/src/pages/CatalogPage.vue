@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import { computed, watch, ref, nextTick, onMounted, onBeforeUnmount } from "vue";
-import { SlidersHorizontal, X, ShoppingCart, ArrowRight, Check, ChevronRight, RotateCcw } from "@lucide/vue";
+import { SlidersHorizontal, X, Check, ChevronRight, RotateCcw } from "@lucide/vue";
 import {
   catalog,
   filtered,
@@ -20,8 +20,6 @@ import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import CategoryTile from "../components/common/CategoryTile.vue";
 import DopSelect from "../components/common/DopSelect.vue";
-import { useBrowseBasket } from "../composables/useBrowseBasket";
-import { catalogBasketSummary } from "../utils/cartTotals";
 import { inertOutside, trapTab } from "../utils/modalFocus";
 import { describeEmptyCatalog, type CatalogEmptyAction } from "../utils/catalogEmpty";
 import { formatMoney } from "../utils/formatMoney";
@@ -121,9 +119,6 @@ async function goToPage(page:number){
 const isComboView=computed(()=>catalog.category==='combo');
 const currentCategory = computed(() => categories.find(item => item.id === catalog.category && item.id !== 'all')?.name
   ?? (isComboView.value ? 'Combo' : ''));
-const {lines: basketLines, route: basketRoute, forGroup} = useBrowseBasket();
-const cartCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
-const basket=computed(()=>catalogBasketSummary(basketLines.value,products));
 const quick = [
   { id: "all", name: "Tất cả" },
   { id: "new", name: "Hàng mới về" },
@@ -325,15 +320,10 @@ function count(id: string) {
             </div>
           </div>
           </div>
-          <div v-if="cartCount" class="catalog29-basket commerce219-basket" :data-empty="!cartCount" :aria-label="forGroup ? 'Giỏ nhóm hiện tại' : 'Giỏ hàng hiện tại'">
-            <span class="catalog29-basket-icon"><ShoppingCart :size="18" aria-hidden="true"/></span>
-            <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount}} món trong {{forGroup ? 'giỏ nhóm' : 'giỏ'}}</strong><span>{{!basket.reviewRequired?'Tạm tính '+formatMoney(basket.subtotal):'Xem giỏ để kiểm tra số lượng và giá'}}</span></div>
-            <RouterLink class="catalog29-basket-link" :to="basketRoute">{{forGroup ? 'Xem giỏ nhóm' : 'Xem giỏ'}} <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
-          </div>
-          <div id="catalog-results" class="catalog-results-surface purchase-panel" tabindex="-1">
-            <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
+          <div id="catalog-results" class="catalog-results-surface purchase-panel commerce-grid-rail" tabindex="-1">
+            <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
             <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
-            <div v-else-if="filtered.length" class="product-grid">
+            <div v-else-if="filtered.length" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }">
                 <ProductGrid
                   :items="pageItems" :eager-count="4"
                   @wish="actions.toggleWish"

@@ -501,11 +501,6 @@
   margin-top: clamp(28px,4vw,52px);
 }
 
-#deals-view .commerce-deals-grid {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(12px, 1.25vw, 20px);
-}
-
 .cart25-voucher {
   display: flex;
   gap: 10px;
@@ -1211,27 +1206,6 @@
   }
 }
 
-@media (min-width: 1720px) {
-  #deals-view .commerce-deals-grid,
-  #deals-view #deals-hot-grid.commerce-deals-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 1199px) {
-  #deals-view .commerce-deals-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-  }
-}
-
-@media (max-width: 959px) {
-  #deals-view .commerce-deals-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-  }
-}
-
 @media (max-width: 767px) {
   #deals-view {
     padding-top: 12px;
@@ -1248,11 +1222,6 @@
   }
   #deals-view > :last-child {
     padding-bottom: 0;
-  }
-  #deals-view .commerce-deals-grid,
-  #deals-view #deals-hot-grid.commerce-deals-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
   }
   #deals-view > .deals-hero > .container {
     display: grid;

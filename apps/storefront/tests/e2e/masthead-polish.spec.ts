@@ -28,15 +28,14 @@ async function installFixture(page:Page) {
 }
 const noDocumentOverflow = (page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
 
-test('five homepage combos, five wide catalog columns and a balanced masthead on all slides', async ({page})=>{
+test('homepage combo shelf, six wide catalog columns and a balanced masthead on all slides', async ({page})=>{
   await installFixture(page);
   for(const width of [960,1024,1200,1440,1920]){
     await page.setViewportSize({width,height:900});
     await page.goto('/');
     await expect(page.locator('#combo-shelf .commerce-combo-card')).toHaveCount(5);
-    if(width>=1200) {
-      expect(await page.locator('#combo-shelf .commerce-combo-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(5);
-    }
+    const comboColumns = width >= 1720 ? 5 : width >= 1360 ? 4 : width >= 1100 ? 3 : 2;
+    expect(await page.locator('#combo-shelf .commerce-combo-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(comboColumns);
     for(let i=0;i<3;i++){
       await page.locator('.campaign-tab').nth(i).click();
       await expect(page.locator('.campaign-tab').nth(i)).toHaveAttribute('aria-pressed','true');
@@ -60,7 +59,7 @@ test('five homepage combos, five wide catalog columns and a balanced masthead on
   await page.goto('/products');
   const grid=page.locator('.catalog213-results > .product-grid');
   await expect(grid.locator('.product-card')).toHaveCount(12);
-  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(4);
+  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(6);
   await expect(page.getByRole('button',{name:'Trang 2'})).toBeVisible();
 });
 

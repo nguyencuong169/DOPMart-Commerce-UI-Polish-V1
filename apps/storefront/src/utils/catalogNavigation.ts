@@ -3,7 +3,7 @@ export interface CatalogFilters {
   category: string; quick: string; query: string; brand: string;
   maxPrice: number; inStock: boolean; outOfStock: boolean; sort: string; page: number;
 }
-// 12 divides evenly into the grid's 2, 3 and 4 columns, so every full page ends on a complete row.
+// Keep page boundaries stable as the responsive grid changes column count.
 export const PAGE_SIZE = 12;
 export const DEFAULT_FILTERS: CatalogFilters = {
   category:'all', quick:'all', query:'', brand:'', maxPrice:0, inStock:false, outOfStock:false, sort:'popular', page:1,

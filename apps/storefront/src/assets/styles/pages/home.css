@@ -968,25 +968,6 @@
   background: var(--home-mint);
 }
 
-@media (min-width: 768px) {
-  #storefront-view.commerce-home #combo-shelf .commerce-combo-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(12px, 1.25vw, 20px);
-  }
-}
-
-@media (min-width: 1200px) {
-  #storefront-view.commerce-home #combo-shelf .commerce-combo-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 768px) and (max-width: 959px) {
-  #storefront-view.commerce-home #combo-shelf .commerce-combo-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, .commerce-shelf) > .container {
   box-sizing: border-box;
   width: 100%;
