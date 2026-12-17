@@ -20,7 +20,7 @@ import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import CategoryTile from "../components/common/CategoryTile.vue";
 import DopSelect from "../components/common/DopSelect.vue";
-import { cartCount, commerce } from "../stores/commerce";
+import { useBrowseBasket } from "../composables/useBrowseBasket";
 import { catalogBasketSummary } from "../utils/cartTotals";
 import { inertOutside, trapTab } from "../utils/modalFocus";
 import { describeEmptyCatalog, type CatalogEmptyAction } from "../utils/catalogEmpty";
@@ -121,7 +121,9 @@ async function goToPage(page:number){
 const isComboView=computed(()=>catalog.category==='combo');
 const currentCategory = computed(() => categories.find(item => item.id === catalog.category && item.id !== 'all')?.name
   ?? (isComboView.value ? 'Combo' : ''));
-const basket=computed(()=>catalogBasketSummary(commerce.cart,products));
+const {lines: basketLines, route: basketRoute, forGroup} = useBrowseBasket();
+const cartCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
+const basket=computed(()=>catalogBasketSummary(basketLines.value,products));
 const quick = [
   { id: "all", name: "Tất cả" },
   { id: "new", name: "Hàng mới về" },
@@ -323,10 +325,10 @@ function count(id: string) {
             </div>
           </div>
           </div>
-          <div v-if="cartCount" class="catalog29-basket commerce219-basket" :data-empty="!cartCount" aria-label="Giỏ hàng hiện tại">
+          <div v-if="cartCount" class="catalog29-basket commerce219-basket" :data-empty="!cartCount" :aria-label="forGroup ? 'Giỏ nhóm hiện tại' : 'Giỏ hàng hiện tại'">
             <span class="catalog29-basket-icon"><ShoppingCart :size="18" aria-hidden="true"/></span>
-            <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount}} món trong giỏ</strong><span>{{!basket.reviewRequired?'Tạm tính '+formatMoney(basket.subtotal):'Xem giỏ để kiểm tra số lượng và giá'}}</span></div>
-            <RouterLink class="catalog29-basket-link" to="/cart">Xem giỏ <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
+            <div class="catalog29-basket-copy" aria-live="polite"><strong>{{cartCount}} món trong {{forGroup ? 'giỏ nhóm' : 'giỏ'}}</strong><span>{{!basket.reviewRequired?'Tạm tính '+formatMoney(basket.subtotal):'Xem giỏ để kiểm tra số lượng và giá'}}</span></div>
+            <RouterLink class="catalog29-basket-link" :to="basketRoute">{{forGroup ? 'Xem giỏ nhóm' : 'Xem giỏ'}} <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
           </div>
           <div id="catalog-results" class="catalog-results-surface purchase-panel" tabindex="-1">
             <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>

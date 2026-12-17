@@ -128,7 +128,7 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   await expect(footer.getByRole('navigation', { name: 'Mua sắm' }).getByRole('link')).toHaveText(
     ['Tất cả sản phẩm', 'Đồ uống', 'Snack', 'Mì & Ăn liền', 'Bánh kẹo', 'Đồ khô', 'Combo'],
   );
-  await expect(footer.getByRole('link', { name: 'Đặt nhóm' })).toHaveAttribute('href', '/group-start');
+  await expect(footer.getByRole('link', { name: 'Đặt nhóm' })).toHaveAttribute('href', '/cart#cart-group-order');
   await expect(footer.getByRole('link', { name: 'Ưu đãi' })).toHaveAttribute('href', '/deals');
   await expect(footer.getByText('Miễn phí giao hàng nội bộ')).toBeVisible();
 

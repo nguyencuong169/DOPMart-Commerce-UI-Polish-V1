@@ -5,7 +5,7 @@ import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, X } from '@lucid
 import type { Product, ProductUnit } from '../types';
 import { commerce, wishlistPending } from '../stores/commerce';
 import { useTransientConfirmation } from '../composables/useTransientConfirmation';
-import { actions } from '../runtime/storefront';
+import { useBrowseBasket } from '../composables/useBrowseBasket';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { stockLimit } from '../utils/guestCart';
@@ -32,8 +32,10 @@ const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const soldOut = computed(() => stockLimit(props.product) === 0);
 const badge = computed(() => resolveCardBadge(props.product, props.shelfContext));
 const priceUnitLabel = computed(() => resolveCardPriceUnit(props.product));
+const { lines: basketLines, blocked: groupBlocked, forGroup, add, step, target } = useBrowseBasket();
+const addLabel = computed(() => forGroup.value ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ');
 const cartLines = computed(() =>
-  commerce.cart.filter(i => i.id === props.product.id || i.productId === props.product.id)
+  basketLines.value.filter(i => i.id === props.product.id || i.productId === props.product.id)
 );
 const inCart = computed(() => cartLines.value.reduce((sum, i) => sum + i.qty, 0));
 const primaryCartLine = computed(() => cartLines.value[0]);
@@ -98,7 +100,7 @@ watch(showUnitPicker, (open) => {
   }
 });
 
-watch(() => props.product.id, () => {
+watch([() => props.product.id, target], () => {
   clear();
   closeUnitPicker();
 });
@@ -108,7 +110,7 @@ function unitInCartQty(unitId: string) {
   return cartLines.value.find(i => i.unitId === unitId)?.qty ?? 0;
 }
 async function addOne() {
-  if (adding.value || stepping.value || props.loading || soldOut.value) return;
+  if (groupBlocked.value || adding.value || stepping.value || props.loading || soldOut.value) return;
   if (hasUnits.value) {
     showUnitPicker.value = !showUnitPicker.value;
     return;
@@ -118,16 +120,16 @@ async function addOne() {
   clear();
   adding.value = true;
   try {
-    if (await actions.addToCart(id, 1) && alive && props.product.id === id) confirm();
+    if (await add(id, 1) && alive && props.product.id === id) confirm();
   } finally {
     adding.value = false;
   }
 }
 async function addWithUnit(u: ProductUnit) {
-  if (adding.value || props.loading) return;
+  if (groupBlocked.value || adding.value || props.loading) return;
   adding.value = true;
   try {
-    if (await actions.addToCart(props.product.id, 1, u.id) && alive) {
+    if (await add(props.product.id, 1, u.id) && alive) {
       closeUnitPicker();
       confirm();
     }
@@ -136,14 +138,14 @@ async function addWithUnit(u: ProductUnit) {
   }
 }
 async function stepQuantity(delta: number) {
-  if (stepping.value || adding.value || props.loading) return;
+  if (groupBlocked.value || stepping.value || adding.value || props.loading) return;
   if (delta > 0 && (soldOut.value || atLimit.value)) return;
   stepping.value = true;
   try {
     if (inCart.value === 0 && delta > 0) {
-      await actions.addToCart(props.product.id, 1);
+      await add(props.product.id, 1);
     } else if (primaryCartLine.value) {
-      await actions.changeCart(primaryCartLine.value.id, delta);
+      await step(primaryCartLine.value, delta);
     }
   } finally {
     stepping.value = false;
@@ -224,7 +226,7 @@ onBeforeUnmount(() => {
           type="button"
           class="card-qty-btn"
           :aria-label="inCart === 1 ? 'Xóa ' + product.name + ' khỏi giỏ' : 'Giảm số lượng ' + product.name"
-          :disabled="loading || stepping || adding"
+          :disabled="groupBlocked || loading || stepping || adding"
           @click="stepQuantity(-1)"
         >
           <Minus :size="14" aria-hidden="true" />
@@ -234,7 +236,7 @@ onBeforeUnmount(() => {
           type="button"
           class="card-qty-btn card-qty-btn--plus"
           :aria-label="'Tăng số lượng ' + product.name"
-          :disabled="atLimit || loading || stepping || adding"
+          :disabled="groupBlocked || atLimit || loading || stepping || adding"
           @click="stepQuantity(1)"
         >
           <Plus :size="14" aria-hidden="true" />
@@ -247,10 +249,10 @@ onBeforeUnmount(() => {
         type="button"
         class="cart-add-btn"
         :class="{ added: showAdded, 'has-units': hasUnits, 'has-unit-cart': hasUnits && inCart > 0 }"
-        :aria-label="withCardSpec(hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + product.name + ' vào giỏ', product)"
+        :aria-label="withCardSpec(hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + product.name + (forGroup ? ' vào giỏ nhóm' : ' vào giỏ'), product)"
         :aria-expanded="hasUnits ? showUnitPicker : undefined"
-        :title="soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : 'Thêm vào giỏ'"
-        :disabled="soldOut || (!hasUnits && atLimit) || loading || adding"
+        :title="soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : addLabel"
+        :disabled="groupBlocked || soldOut || (!hasUnits && atLimit) || loading || adding"
         :aria-busy="adding || undefined"
         @click="addOne"
       >
@@ -258,7 +260,7 @@ onBeforeUnmount(() => {
         <Check v-else-if="showAdded" :size="17" aria-hidden="true" />
         <ShoppingCart v-else class="cart-add-cart-icon" :size="18" aria-hidden="true" />
         <span v-if="hasUnits && inCart > 0 && !adding && !showAdded" class="cart-unit-badge-count" aria-hidden="true">{{ inCart }}</span>
-        <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : 'Thêm vào giỏ' }}</span>
+        <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : addLabel }}</span>
       </button>
     </div>
 
@@ -293,7 +295,7 @@ onBeforeUnmount(() => {
           :key="u.id"
           type="button"
           class="card-unit-option"
-          :disabled="loading || adding"
+          :disabled="groupBlocked || loading || adding"
           @click="addWithUnit(u)"
         >
           <span class="card-unit-info">

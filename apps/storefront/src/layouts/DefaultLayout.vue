@@ -2,7 +2,7 @@
 import TopStrip from "../components/TopStrip.vue"
 import SiteHeader from "../components/SiteHeader.vue"
 import GroupBrowseShortcut from "../components/common/GroupBrowseShortcut.vue"
-import { browseGroup, restoreGroup } from "../stores/groupShopping"
+import { browseGroup, restoreGroup, shoppingForGroup } from "../stores/groupShopping"
 import DrawerBackdrop from "../components/DrawerBackdrop.vue"
 import MobileDrawer from "../components/MobileDrawer.vue"
 import SiteFooter from "../components/SiteFooter.vue"
@@ -20,6 +20,7 @@ import { drawerOpen } from "../stores/mobileUi";
 import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewport";
 const route=useRoute();
 const showBrowseGroup=computed(()=>route.name==='catalog'||route.name==='pdp');
+const showGroupMode=computed(()=>shoppingForGroup.value&&['storefront','catalog','pdp','deals','wishlist'].includes(String(route.name)));
 function resumeBrowseGroup(){if(document.visibilityState==='visible')void restoreGroup();}
 const isHome=computed(()=>route.name==='storefront');
 // Home and the catalog get a skip link; the catalog one lands on the product list.
@@ -33,7 +34,7 @@ function skipToTarget(event:MouseEvent){
   target.focus({preventScroll:true});
   target.scrollIntoView({block:'start',behavior:'instant'});
 }
-const standaloneGroupTask=computed(()=>route.name==='group-orders'||route.name==='group-start');
+const standaloneGroupTask=computed(()=>route.name==='group-orders');
 const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);
@@ -214,7 +215,7 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 <DrawerBackdrop />
 <MobileDrawer />
 <div ref="content" class="storefront-content" :inert="drawerOpen">
-  <GroupBrowseShortcut v-if="showBrowseGroup && browseGroup" :room="browseGroup" />
+  <GroupBrowseShortcut v-if="(showBrowseGroup && browseGroup) || showGroupMode" :room="browseGroup" />
   <RouterView />
 </div>
 <SiteFooter v-if="!standaloneGroupTask" :inert="drawerOpen" />

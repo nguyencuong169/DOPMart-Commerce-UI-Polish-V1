@@ -4,6 +4,7 @@ import {loadProducts} from '../stores/catalog';
 import {remote,connected,restoreSession} from '../services/customer';
 import {browseOrigin} from '../stores/shoppingJourney';
 import {captureBrowseOrigin,resumeBrowseScroll} from '../utils/shoppingJourney';
+import {groupCartEntryHash} from '../utils/groupLifecycle';
 const HomePage = () => import('../pages/HomePage.vue');
 const AccountPage = () => import('../pages/AccountPage.vue');
 const CartPage = () => import('../pages/CartPage.vue');
@@ -14,13 +15,19 @@ const DealsPage = () => import('../pages/DealsPage.vue');
 const CatalogPage = () => import('../pages/CatalogPage.vue');
 const ProductDetailPage = () => import('../pages/ProductDetailPage.vue');
 const GroupOrderPage = () => import('../pages/GroupOrderPage.vue');
-const GroupStartPage = () => import('../pages/GroupStartPage.vue');
+
 const GroupOrdersPage = () => import('../pages/GroupOrdersPage.vue');
 const fromV43 = import.meta.env.BASE_URL === '/live/';
 const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
   if(savedPosition)return savedPosition;
   const resumeTop=resumeBrowseScroll(browseOrigin.value,from,to);
   if(resumeTop!==null)return {top:resumeTop,left:0,behavior:'instant'};
+  if(to.name==='cart'&&to.hash===groupCartEntryHash){
+    await nextTick();
+    if(router.currentRoute.value.fullPath!==to.fullPath)return false;
+    const target=document.getElementById(groupCartEntryHash.slice(1));
+    if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
+  }
   if(to.name==='deals'&&to.hash==='#deals-vouchers'){
     // Loading the deal grid changes the height above the voucher shelf.
     await loadProducts();
@@ -39,7 +46,7 @@ export const router = createRouter({ history: createWebHistory(import.meta.env.B
   { name: 'account', path: '/account', component: AccountPage },
   { name: 'cart', path: '/cart', component: CartPage },
   { name: 'group-order', path: '/group-order/:code', component: GroupOrderPage },
-  { name: 'group-start', path: '/group-start', component: GroupStartPage },
+  { path: '/group-start', redirect: { name: 'cart', hash: groupCartEntryHash } },
   { name: 'group-orders', path: '/group-orders', component: GroupOrdersPage },
   { name: 'checkout', path: '/checkout', component: CheckoutPage },
   { name: 'orders', path: '/orders', component: OrdersPage },
