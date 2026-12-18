@@ -428,6 +428,27 @@
   white-space: nowrap;
 }
 
+/* "Hoàn tác" is a button, not a link: same look as the toast link action,
+   not the square close button. */
+.commerce27-toast button.commerce215-toast-action,
+.commerce27-toast.toast-msg button.commerce215-toast-action {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  display: inline-flex;
+  padding: 0 11px;
+  border: 0;
+  background: var(--commerce-paper);
+  color: var(--commerce-action-hover);
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.commerce27-toast button.commerce215-toast-action:hover {
+  background: var(--commerce-neutral);
+}
+
 .commerce215-toast-action:hover {
   background: var(--commerce-neutral);
 }
@@ -452,7 +473,8 @@
     grid-row: 1;
     grid-column: 2;
   }
-  .commerce215-toast-action {
+  .commerce215-toast-action,
+  .commerce27-toast:has(.commerce215-toast-action) button.commerce215-toast-action {
     grid-row: 2;
     grid-column: 1/-1;
   }

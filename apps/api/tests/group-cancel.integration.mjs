@@ -60,9 +60,14 @@ await ok(idle, `${routes}/${g.id}/leave`, 'POST');
 assert.equal((await group(owner, g.id)).status, 'LOCKED');
 assert.equal((await call(member, `${routes}/${g.id}/leave`, 'POST')).status, 409, 'cannot leave a locked group');
 
-// 3. The owner cancels a locked group; it becomes terminal and read-only.
+// 3. The owner cancels a locked group; it becomes terminal and read-only, and every
+//    member's group basket is deleted (nothing moves into personal carts).
+const memberCartBefore = await ok(member, '/commerce/cart');
 view = await ok(owner, `${routes}/${g.id}/cancel`, 'POST');
 assert.equal(view.status, 'CANCELLED');
+assert.equal(view.itemCount ?? 0, 0);
+assert.ok(view.members.every(m => m.items.length === 0), 'group baskets emptied');
+assert.deepEqual(await ok(member, '/commerce/cart'), memberCartBefore, 'member personal cart untouched');
 assert.equal((await ok(owner, `${routes}/${g.id}/cancel`, 'POST')).status, 'CANCELLED', 'cancel is idempotent');
 assert.equal((await call(owner, `${routes}/${g.id}/quote`, 'POST', {})).status, 409, 'no checkout after cancel');
 assert.equal((await call(owner, `${routes}/${g.id}/extend`, 'POST', { minutes: 15 })).status, 409, 'no extend after cancel');
@@ -78,4 +83,20 @@ assert.deepEqual((await ok(owner, '/commerce/cart')).map(i => [i.productId, i.un
   before.map(i => [i.productId, i.unitId, i.quantity]));
 assert.equal((await call(owner, `${routes}/${g.id}/items/${product}`, 'PUT', { quantity: 2, unitId: pack })).status, 409);
 
-console.log('PASS group cancel/leave: member leave + idempotence, idle member unblocks lock, owner-only cancel, terminal state, personal cart kept');
+// 5. The owner removes an idle member: their items go, and the ready members' group locks.
+g = await ok(owner, routes, 'POST', { durationMinutes: 30 });
+await join(member, g); await join(idle, g);
+await add(member, g.id, 1); await add(idle, g.id, 1);
+await ok(member, `${routes}/${g.id}/ready`, 'POST');
+await ok(owner, `${routes}/${g.id}/ready`, 'POST');
+const idleId = (await group(owner, g.id)).members.find(m => m.customer.name === 'Thành viên chưa chốt').id;
+const ownerId = (await group(owner, g.id)).members.find(m => m.isMe).id;
+assert.equal((await call(member, `${routes}/${g.id}/members/${idleId}`, 'DELETE')).status, 401, 'only the owner removes');
+assert.equal((await call(owner, `${routes}/${g.id}/members/${ownerId}`, 'DELETE')).status, 409, 'owner cannot remove self');
+view = await ok(owner, `${routes}/${g.id}/members/${idleId}`, 'DELETE');
+assert.equal(view.status, 'LOCKED');
+assert.equal(view.members.length, 2);
+assert.equal((await ok(owner, `${routes}/${g.id}/members/${idleId}`, 'DELETE')).members.length, 2, 'remove is idempotent');
+assert.equal((await call(idle, `${routes}/${g.id}/items/${product}`, 'PUT', { quantity: 1, unitId: pack })).status, 409, 'removed member cannot edit a locked group');
+
+console.log('PASS group cancel/leave/remove: member leave + idempotence, idle member unblocks lock, owner-only cancel, terminal state, personal cart kept, owner removes idle member');

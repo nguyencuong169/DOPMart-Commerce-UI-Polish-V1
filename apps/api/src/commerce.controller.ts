@@ -1087,10 +1087,44 @@ export class CommerceController {
       if(group.status==="CANCELLED")return;
       if(!groupCanCancel(group.status,true,activeGroupCheckouts.has(id)))
         throw new ConflictException(group.status==="ORDERED"?"Group already ordered":activeGroupCheckouts.has(id)?"Checkout already in progress":"Group cannot be cancelled");
-      // Items stay attached for the record; the owner's personal cart was only copied, never moved.
+      // Disbanding drops every member's group basket (nothing moves into personal carts);
+      // the owner's personal cart was only copied at creation, so it stays as it was.
+      await tx.groupOrderItem.deleteMany({where:{groupId:id}});
       await tx.groupOrder.update({where:{id},data:{status:"CANCELLED",closedAt:new Date(),revision:{increment:1}}});
     });
     invalidateGroup(id);
+    return this.groupView(id,customerId);
+  }
+  /** Removes one member and their group items, then re-evaluates the lock (shared by leave and remove). */
+  private async dropMember(tx:Prisma.TransactionClient,id:string,members:{id:string;readyAt:Date|null}[],memberId:string){
+    await tx.groupOrderItem.deleteMany({where:{memberId}});
+    await tx.groupOrderMember.delete({where:{id:memberId}});
+    const remaining=members.filter(m=>m.id!==memberId).map(m=>({ready:m.readyAt!==null}));
+    let next=groupAfterLeave(remaining,await tx.groupOrderItem.count({where:{groupId:id}}));
+    if(next==="lock"){
+      // Same check as the last "ready": if stock no longer covers the cart, stay open.
+      try{await this.planGroupOrder(tx,id);}catch(e){if(!(e instanceof ConflictException))throw e;next="open";}
+    }
+    if(next==="reset")await tx.groupOrderMember.updateMany({where:{groupId:id},data:{readyAt:null}});
+    await tx.groupOrder.update({where:{id},data:{revision:{increment:1},...(next==="lock"?{status:"LOCKED",closedAt:new Date()}:{})}});
+  }
+  @Delete("group-orders/:id/members/:memberId") async removeGroupMember(
+    @Headers("authorization") h:string,@Param("id") id:string,@Param("memberId") memberId:string,
+  ){
+    const customerId=await this.customer(h);
+    await this.expireGroup(id);
+    const removed=await this.groupMutation(async tx=>{
+      const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
+      if(!group)throw new NotFoundException();
+      if(group.ownerId!==customerId)throw new UnauthorizedException();
+      const member=group.members.find(m=>m.id===memberId);
+      if(!member)return false;
+      if(member.customerId===group.ownerId)throw new ConflictException("The owner cannot be removed; cancel the group instead");
+      if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
+      await this.dropMember(tx,id,group.members,member.id);
+      return true;
+    });
+    if(removed)invalidateGroup(id);
     return this.groupView(id,customerId);
   }
   @Post("group-orders/:id/leave") async leaveGroupOrder(
@@ -1105,16 +1139,7 @@ export class CommerceController {
       if(!member)return false;
       if(group.ownerId===customerId)throw new ConflictException("Owner cannot leave; cancel the group instead");
       if(!groupCanLeave(group.status,group.expiresAt,false))throw new ConflictException("Group is closed");
-      await tx.groupOrderItem.deleteMany({where:{memberId:member.id}});
-      await tx.groupOrderMember.delete({where:{id:member.id}});
-      const remaining=group.members.filter(m=>m.id!==member.id).map(m=>({ready:m.readyAt!==null}));
-      let next=groupAfterLeave(remaining,await tx.groupOrderItem.count({where:{groupId:id}}));
-      if(next==="lock"){
-        // Same check as the last "ready": if stock no longer covers the cart, stay open.
-        try{await this.planGroupOrder(tx,id);}catch(e){if(!(e instanceof ConflictException))throw e;next="open";}
-      }
-      if(next==="reset")await tx.groupOrderMember.updateMany({where:{groupId:id},data:{readyAt:null}});
-      await tx.groupOrder.update({where:{id},data:{revision:{increment:1},...(next==="lock"?{status:"LOCKED",closedAt:new Date()}:{})}});
+      await this.dropMember(tx,id,group.members,member.id);
       return true;
     });
     if(left)invalidateGroup(id);

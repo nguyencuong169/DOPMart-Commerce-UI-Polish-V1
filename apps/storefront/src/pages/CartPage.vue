@@ -16,6 +16,7 @@ import {
   Check,
 } from "@lucide/vue";
 import { actions } from "../runtime/storefront";
+import { notify } from "../stores/feedback";
 import {
   products,
   loadProducts,
@@ -168,25 +169,32 @@ async function changeQty(id: string, old: number, next: number) {
     pending.value = false;
   }
 }
-async function remove(id: string) {
-  if (busy.value) return;
+// Removal is immediate; the toast offers "Hoàn tác" (8s) to put the same lines back.
+async function removeLines(ids: string[]) {
+  if (busy.value || !ids.length) return;
   pending.value = true;
+  const snapshot = commerce.cart.filter((line) => ids.includes(line.id))
+    .map((line) => ({ id: line.id, productId: line.productId || line.id.split(":")[0], unitId: line.unitId || "", qty: line.qty }));
   try {
-    await actions.removeCartItem(id);
+    for (const id of ids) await actions.removeCartItem(id);
   } finally {
     pending.value = false;
   }
+  const removed = snapshot.filter((line) => !commerce.cart.some((item) => item.id === line.id));
+  if (!removed.length) return;
+  const count = removed.reduce((sum, line) => sum + line.qty, 0);
+  notify(removed.length === 1 ? "Đã xóa " + count + " sản phẩm khỏi giỏ" : "Đã xóa " + removed.length + " dòng (" + count + " sản phẩm) khỏi giỏ", "success", null, async () => {
+    pending.value = true;
+    try {
+      for (const line of removed) await actions.addToCart(line.productId, line.qty, line.unitId);
+      notify("Đã hoàn tác", "success");
+    } finally {
+      pending.value = false;
+    }
+  });
 }
-async function removeSelected() {
-  if (busy.value) return;
-  pending.value = true;
-  try {
-    for (const item of [...selected.value])
-      await actions.removeCartItem(item.id);
-  } finally {
-    pending.value = false;
-  }
-}
+const remove = (id: string) => removeLines([id]);
+const removeSelected = () => removeLines(selected.value.map((item) => item.id));
 </script>
 <template>
   <main

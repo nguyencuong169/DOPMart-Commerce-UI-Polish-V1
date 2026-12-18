@@ -2,7 +2,7 @@
 import { CheckCircle2, AlertCircle, Info, X } from '@lucide/vue';
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { feedback, dismissFeedback, pauseFeedback, resumeFeedback } from '../stores/feedback';
+import { feedback, dismissFeedback, pauseFeedback, resumeFeedback, undoFeedback } from '../stores/feedback';
 const toast=ref<HTMLElement|null>(null);
 const target=computed(()=>feedback.action==='wishlist'?'/account?tab=wishlist':'/cart');
 const actionLabel=computed(()=>feedback.action==='wishlist'?'Xem yêu thích':'Xem giỏ');
@@ -45,7 +45,8 @@ onBeforeUnmount(()=>{
         <span :key="feedback.sequence">{{feedback.message}}</span>
       </template>
     </div>
-    <RouterLink v-if="feedback.visible && feedback.action" :to="target" class="commerce215-toast-action" @click="dismissFeedback">{{actionLabel}}</RouterLink>
+    <button v-if="feedback.visible && feedback.undo" type="button" class="commerce215-toast-action" @click="undoFeedback">Hoàn tác</button>
+    <RouterLink v-else-if="feedback.visible && feedback.action" :to="target" class="commerce215-toast-action" @click="dismissFeedback">{{actionLabel}}</RouterLink>
     <button v-if="feedback.visible" type="button" aria-label="Đóng thông báo" @click="close"><X :size="18" aria-hidden="true"/></button>
   </div>
   </div>
