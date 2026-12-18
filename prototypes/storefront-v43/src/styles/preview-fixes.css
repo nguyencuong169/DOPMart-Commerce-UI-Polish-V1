@@ -2,14 +2,11 @@
 
 /* 1 · Header nav = the strong, boxed control (dark track, current page filled white).
    Category filter = light, secondary row (inline icon + label, soft fill on the current one, no box). */
-#topbar #nav{padding:4px;gap:2px;border-radius:20px;background:#0a2a5c66;border:1px solid #ffffff2e}
+#topbar #nav{padding:4px;gap:2px;border-radius:20px}
 #topbar #nav button{border-radius:16px}
 #topbar #nav button[aria-current=page]{background:#fff;color:#123a77;opacity:1}
 #topbar #nav button[aria-current=page]::after{display:none}
 @media(hover:hover){#topbar #nav button:not([aria-current=page]):hover{background:#ffffff1f}}
-#viewport[data-view=detail] #topbar #nav{
- background:color-mix(in srgb,currentColor 12%,transparent);border-color:color-mix(in srgb,currentColor 24%,transparent)
-}
 #viewport[data-view=detail] #topbar #nav button[aria-current=page]{background:color-mix(in srgb,currentColor 18%,transparent);color:inherit}
 
 #viewport .shelf-heading .shop-filters{padding-inline:0;gap:4px}
@@ -32,10 +29,7 @@
 }
 .office-link .tile-copy>.soon-tag{position:absolute;bottom:100%;left:0;margin-bottom:10px}
 #nav .nav-label{display:inline-flex;align-items:center;gap:6px}
-#nav .nav-label .soon-tag{padding:2px 6px;font-size:.75rem;background:color-mix(in srgb,currentColor 16%,transparent);color:inherit;border-color:color-mix(in srgb,currentColor 38%,transparent)}
-#nav .icon-btn .soon-tag{opacity:1}
 /* Narrow desktops: no room for the pill beside the label; keep the dimming and the aria text */
-@media(max-width:900px){#nav .nav-label .soon-tag{display:none}}
 
 /* 3 · Showroom/tour price: 16px semibold (was 14px regular); unit and size stay secondary at 13px */
 .tour-row .price-line{font-size:1rem;font-weight:600}
@@ -114,3 +108,47 @@
 :where(b,strong,h1,h2,h3,h4,h5,h6,th){font-weight:600}
 /* 15. No reflection on cards (detail keeps it): the name sits right under the product. */
 @media(min-width:801px) and (min-aspect-ratio:11/10){#viewport .tour-row .shop-card-link strong{margin-top:clamp(4px,.5vw,8px)}}
+
+/* 16. App bar. Fixed, 64px on desktop, no fill of its own at the top of a page;
+   a veil appears once content scrolls under it (bar + catalog filters as one band).
+   Both sit above the product cards, which otherwise paint over them. */
+@media(min-width:801px) and (min-aspect-ratio:11/10) and (min-height:526px){#viewport{--bar-height:64px}}
+#topbar{border-bottom:1px solid transparent;transition:background-color .24s,border-color .24s,box-shadow .24s}
+#viewport:is([data-view=shelf],[data-view=shop],[data-view=group],.spatial-page-busy) #topbar{z-index:60}
+#viewport[data-view=shelf] #stage .shelf-links{z-index:59}
+#viewport.is-scrolled:is([data-view=shelf],[data-view=shop],[data-view=group]) #topbar{
+ background:color-mix(in srgb,var(--base) 90%,transparent);backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2)}
+#viewport.is-scrolled:is([data-view=shop],[data-view=group]) #topbar{border-bottom-color:#ffffff1f;box-shadow:0 14px 30px -20px #04102e}
+#viewport.is-scrolled[data-view=shelf] #stage .shelf-links{
+ background:color-mix(in srgb,var(--base) 90%,transparent);backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);
+ border-bottom:1px solid #ffffff1f;box-shadow:0 14px 30px -20px #04102e}
+/* Catalog filters: the bar owns the one filled plate; filters are text with an underline. */
+#viewport .shelf-heading .shop-filters button[aria-pressed=true]{background:transparent}
+/* Phone: logo left, search, cart and account right; sections move to a bottom tab bar. */
+.app-tabbar{display:none}
+@media(max-width:800px),(max-width:1000px) and (max-aspect-ratio:11/10),(orientation:landscape) and (max-height:525px){
+ #topbar .mobile-menu{display:none}
+ #topbar .brand{position:static;transform:none;margin-inline-start:6px}
+ #viewport #topbar .desktop-account{display:inline-flex}
+ .app-tabbar{
+  display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:61;
+  inset:auto 12px max(14px,env(safe-area-inset-bottom));max-inline-size:480px;margin-inline:auto;
+  block-size:64px;padding:6px;border-radius:22px;border:1px solid #ffffff24;
+  background:color-mix(in srgb,var(--base) 84%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 18px 40px -18px #04102e99;transition:transform .475s cubic-bezier(.32,.72,0,1),opacity .2s}
+ .app-tabbar[inert]{transform:translateY(calc(100% + 28px));opacity:0}
+ .app-tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-block-size:44px;
+  border-radius:16px;color:#ffffffc7;font-size:.75rem;font-weight:500;line-height:1}
+ .app-tabbar .ico{width:20px;height:20px;stroke-width:1.6}
+ .app-tabbar button[aria-current=page]{background:#fff;color:#123a77;font-weight:600}
+ .app-tabbar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+ #viewport[data-view=shelf] .shelf-grid{padding-bottom:84px}
+ /* Deals: the last row ran past the bottom edge and could not be reached (also on master).
+    Let the page scroll to it, with room for the tab bar after the last card. */
+ #viewport[data-view=shop]:has(.promo-list-grid){height:auto;overflow-x:clip;overflow-y:visible}
+ #viewport[data-view=shop] .screen.shop:has(.promo-list-grid){overflow-x:clip;overflow-y:visible}
+ #viewport[data-view=shop] .promo-list-grid::after{content:"";flex:0 0 100%;block-size:96px}
+ #viewport[data-view=shop] .combo-scroll{padding-bottom:96px}
+ #viewport[data-view=home] #stage>.screen:last-child{padding-bottom:84px}
+}
+@media(prefers-reduced-motion:reduce){.app-tabbar{transition:none}#topbar{transition:none}}

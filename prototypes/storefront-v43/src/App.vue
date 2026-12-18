@@ -3,9 +3,12 @@ import AppIcon from './components/AppIcon.vue'
 import IconButton from './components/common/IconButton.vue'
 import type { StorefrontView } from './storefront/routes'
 import IconSprite from './components/IconSprite.vue'
-import { catalogState } from './domain/catalog'
+import { onBeforeUnmount, onMounted } from 'vue'
 
-const comingSoon = () => catalogState !== 'demo'
+// The bar gains a veil only once content has scrolled under it.
+const markScrolled = () => document.getElementById('viewport')?.classList.toggle('is-scrolled', scrollY > 4)
+onMounted(() => { addEventListener('scroll', markScrolled, { passive: true }); markScrolled() })
+onBeforeUnmount(() => removeEventListener('scroll', markScrolled))
 
 const skipToStage = () => {
   const stage = document.getElementById('stage')
@@ -25,16 +28,19 @@ export interface Chrome {
   groupShortcut: { code: string; label: string } | null
 }
 
-defineProps<{ chrome: Chrome }>()
+const props = defineProps<{ chrome: Chrome }>()
 
-const navigation: {action: string; name: string; label: string; caption?: string; section?: number; views: string[]; dialog?: boolean; soon?: boolean}[] = [
+// Four sections only. Rao vặt, Gian hàng and Chia sẻ live in the menu.
+const navigation: {action: string; name: string; label: string; caption?: string; section?: number; views: string[]}[] = [
   { action: 'browse', name: 'grid', label: 'Sản phẩm', section: 0, views: [] },
   { action: 'shop-section', name: 'discount', label: 'Khuyến mãi', section: 2, views: [] },
   { action: 'shop-section', name: 'bundle', label: 'Combo', section: 4, views: [] },
-  { action: 'group', name: 'people', label: 'Đặt hàng nhóm', views: ['group'] },
-  { action: 'ads', name: 'board', label: 'Rao vặt văn phòng', caption: 'Rao vặt', dialog: true, soon: true, views: [] },
-  { action: 'stores', name: 'store', label: 'Gian hàng liên kết', caption: 'Gian hàng', dialog: true, soon: true, views: [] },
+  { action: 'group', name: 'people', label: 'Đặt hàng nhóm', caption: 'Đặt nhóm', views: ['group'] },
 ]
+const isCurrent = (item: typeof navigation[number]) =>
+  props.chrome.panel ? item.action === props.chrome.panel : item.section === props.chrome.department || item.views.includes(props.chrome.view)
+// Phone tab bar: top-level screens only; detail screens own the bottom edge.
+const tabbarViews = ['home', 'shelf', 'shop', 'combo', 'group']
 </script>
 
 <template>
@@ -62,14 +68,11 @@ const navigation: {action: string; name: string; label: string; caption?: string
       </div>
       <nav id="nav" aria-label="Điều hướng chính">
         <button v-for="item in navigation" :key="item.name" class="icon-btn" :data-id="item.section"
-          :data-act="item.action" :aria-label="item.soon && comingSoon() ? item.label + ' – sắp có' : item.label"
-          :aria-haspopup="item.dialog ? 'dialog' : undefined"
-          :aria-current="(chrome.panel ? item.action === chrome.panel : item.section === chrome.department || item.views.includes(chrome.view)) ? 'page' : undefined">
-          <span class="nav-label">{{ item.caption ?? item.label }}<em v-if="item.soon && comingSoon()" class="soon-tag" aria-hidden="true">Sắp có</em></span>
+          :data-act="item.action" :aria-label="item.label" :aria-current="isCurrent(item) ? 'page' : undefined">
+          <span class="nav-label">{{ item.caption ?? item.label }}</span>
         </button>
       </nav>
       <div class="bar-end">
-        <IconButton class="share-trigger" action="share" icon="share" label="Chia sẻ" />
         <IconButton action="find" icon="search" label="Tìm món" dialog />
         <button class="icon-btn cart-trigger" data-act="cart" aria-haspopup="dialog"
           :aria-label="(chrome.group ? 'Giỏ nhóm' : 'Giỏ hàng') + (chrome.count ? ', ' + chrome.count + ' món' : '')">
@@ -79,6 +82,13 @@ const navigation: {action: string; name: string; label: string; caption?: string
         <IconButton class="desktop-account" action="menu" icon="person" label="Tài khoản và tiện ích" dialog />
       </div>
     </header>
+    <nav class="app-tabbar" aria-label="Mục chính" :inert="!tabbarViews.includes(chrome.view) || undefined">
+      <button v-for="item in navigation" :key="'tab-' + item.name" type="button" :data-id="item.section"
+        :data-act="item.action" :aria-label="item.label" :aria-current="isCurrent(item) ? 'page' : undefined">
+        <AppIcon :name="item.name" />
+        <span>{{ item.caption ?? item.label }}</span>
+      </button>
+    </nav>
     <main id="stage" tabindex="-1"></main>
     <span class="sr" id="live" aria-live="polite"></span>
   </div>

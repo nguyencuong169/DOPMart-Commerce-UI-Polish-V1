@@ -239,10 +239,13 @@ const {homeTour,mountTour,tourSections,tourPreset,tourSample,refresh}=useProduct
 // The miniature is absolutely positioned and cannot displace another card.
 // The shelf and all product entry points use the same base items. Sizes
 // remain options on a product, never separate items in the catalog.
+// "Sản phẩm" already shows as the current tab; keep it for screen readers only.
+const isAllShelf=title=>title==='Sản phẩm'
+function setShelfTitle(h1,title){h1.textContent=title;h1.classList.toggle('sr',isAllShelf(title))}
 function shelf(category){
  return `<div class="shelf-links">
    <div class="shelf-heading">
-    <h1 class="signature-title">${shelfLabel(category)}</h1><div class="shelf-filter-outlet"></div>
+    <h1 class="signature-title${isAllShelf(shelfLabel(category))?' sr':''}">${shelfLabel(category)}</h1><div class="shelf-filter-outlet"></div>
    </div>
    <button type="button" class="active-member" data-act="group"></button>
   </div>
@@ -358,7 +361,7 @@ function filterShop(category){
  mountShelfFilters(screen,category)
  const products=collectionIds(0,category)
  mountProductGrid(grid,products,true)
- $('.shelf-heading h1',screen).textContent=shelfLabel(category)
+ setShelfTitle($('.shelf-heading h1',screen),shelfLabel(category))
  grid.setAttribute('aria-label',shelfLabel(category))
  window.scrollTo(0,0)
  shelfEvents.size()
@@ -709,7 +712,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   mountShelfFilters(before,i)
   const grid=$('.shelf-grid',before),products=liveShelfItems(i,filters),title=liveShelfTitle(i,filters)
   mountProductGrid(grid,products,true)
-  $('.shelf-heading h1',before).textContent=title
+  setShelfTitle($('.shelf-heading h1',before),title)
   grid.setAttribute('aria-label',title)
   shelfEvents.size()
   window.scrollTo(0,restoreShelfScroll?scroll:shelfEvents.topFor(filters.page))
@@ -824,7 +827,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  if(view==='group')mountGroupForm(screen)
  if(view==='shelf'){
   mountShelfFilters(screen,i)
-  $('.shelf-heading h1',screen).textContent=liveShelfTitle(i,filters)
+  setShelfTitle($('.shelf-heading h1',screen),liveShelfTitle(i,filters))
   $('.shelf-grid',screen).setAttribute('aria-label',liveShelfTitle(i,filters))
  }
  if(view==='shop'&&i===4){
