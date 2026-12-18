@@ -11,6 +11,24 @@ const products = ['Bánh gạo DOP', 'Khoai tây DOP', 'Red Bull Extra'].map((na
 async function fixture(page: Page, ready = false) {
   await page.addInitScript(() => {
     localStorage.setItem('dop_customer_access_token', 'fixture-member');
+    // Model a persistent SSE connection. Fulfilling a single mocked frame
+    // through page.route immediately ends the stream and races the next click.
+    const fetchApi = window.fetch.bind(window);
+    window.fetch = (input, options) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!new URL(url, location.href).pathname.endsWith('/events')) return fetchApi(input, options);
+      const signal = options?.signal;
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          if (signal?.aborted) { controller.close(); return; }
+          controller.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n'));
+          signal?.addEventListener('abort', () => {
+            if (controller.desiredSize !== null && controller.desiredSize > 0) controller.close();
+          }, {once:true});
+        },
+      });
+      return Promise.resolve(new Response(stream, {headers:{'Content-Type':'text/event-stream'}}));
+    };
   });
   const phase = {status: 'OPEN', orderStatus: '', isMember: true, version: 0};
   const writes: {id: string; unitId: string; quantity: number}[] = [];
@@ -41,14 +59,11 @@ async function fixture(page: Page, ready = false) {
     } else if (path === '/commerce/cart' || path.startsWith('/commerce/cart/')) {
       if (request.method() !== 'GET') personalWrites.push(path);
       json = [{productId: 'product-0', quantity: 4, product: products[0]}];
-    } else if (path === '/commerce/profile') json = {id: 'member', name: 'Thành viên', email: 'test@example.test'};
+    } else if (path === '/commerce/wishlist') json = [{productId: 'product-1'}];
+    else if (path === '/commerce/profile') json = {id: 'member', name: 'Thành viên', email: 'test@example.test'};
     else if (path === '/products') json = products;
     else if (path.startsWith('/products/')) json = products.find(p => p.id === path.split('/').at(-1));
     else if (path === '/categories') json = [{id: 'snacks', name: 'Snack'}];
-    else if (path.endsWith('/events')) {
-      await route.fulfill({status: 200, contentType: 'text/event-stream', body: 'data: {"kind":"sync"}\n\n'});
-      return;
-    }
     await route.fulfill({status: json ? 200 : 404, json: json ?? {}});
   });
   await page.emulateMedia({reducedMotion: 'reduce'});
@@ -66,6 +81,16 @@ for (const width of [320, 390, 1440]) {
     await page.goto('/group-order/lunch');
     const cart = page.getByRole('region', {name: 'Giỏ hàng của bạn'});
     await expect(cart).toBeVisible();
+    const others = page.getByRole('region', {name: 'Giỏ hàng đồng nghiệp'});
+    await expect(others).toBeVisible();
+    const [mineBox, othersBox] = await Promise.all([cart.boundingBox(), others.boundingBox()]);
+    if (!mineBox || !othersBox) throw new Error('Expected both cart panels');
+    if (width >= 901) {
+      expect(mineBox.x + mineBox.width).toBeLessThan(othersBox.x);
+      expect(Math.abs(mineBox.y - othersBox.y)).toBeLessThan(32);
+    } else {
+      expect(mineBox.y + mineBox.height).toBeLessThan(othersBox.y);
+    }
     await expect(cart.getByText('Chọn sản phẩm', {exact: true})).toHaveCount(0);
     await expect(cart.getByRole('searchbox')).toHaveCount(0);
     const continueLink = page.getByRole('link', {name: 'Tiếp tục mua sắm', exact: true});
@@ -93,7 +118,8 @@ for (const width of [320, 390, 1440]) {
     ]);
     expect(personalWrites).toEqual([]);
     await page.getByRole('link', {name: 'Xem giỏ nhóm', exact: true}).first().click();
-    await expect(cart.getByText('Lốc 6 lon · SL 1')).toBeVisible();
+    await expect(cart.getByText('Lốc 6 lon', {exact: true})).toBeVisible();
+    await expect(cart.getByRole('group', {name: 'Số lượng Red Bull Extra'}).locator('output')).toHaveText('1');
   });
 }
 
@@ -185,4 +211,42 @@ test('refresh clears a persisted group shopping target once the group expires', 
   await expect(page.getByRole('link', {name: 'Giỏ hàng, 4 sản phẩm'})).toBeVisible();
   await expect(page.getByTestId('group-shopping-mode')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('dop_group_shopping_v1'))).toBeNull();
+});
+
+
+test('sticky signal and shopping destinations agree on mobile', async ({page}) => {
+  await page.setViewportSize({width:390,height:780});
+  const {writes,personalWrites} = await fixture(page);
+  const signal = page.locator('.group-signal');
+  await page.goto('/group-order/lunch');
+  await page.getByRole('link',{name:'Tiếp tục mua sắm',exact:true}).click();
+  await expect(signal).toHaveAttribute('data-state','ready');
+  await page.evaluate(() => scrollTo(0,300));
+  await expect.poll(async () => {
+    const [bar,header] = await Promise.all([
+      signal.boundingBox(), page.locator('.site-header').boundingBox(),
+    ]);
+    return !!bar && !!header && bar.y >= header.y + header.height - 1 && bar.y < 115;
+  }).toBe(true);
+  await page.goto('/deals');
+  await expect(page.getByRole('button',{name:/Đến giỏ nhóm \(0\)/})).toBeVisible();
+  await page.getByRole('button',{name:/Đến giỏ nhóm/}).click();
+  await expect(page).toHaveURL(/group-order\/lunch$/);
+  await page.getByRole('link',{name:'Tiếp tục mua sắm',exact:true}).click();
+  await page.goto('/account?tab=wishlist');
+  await expect(signal).toHaveAttribute('data-state','ready');
+  await page.getByRole('button',{name:'Chọn món',exact:true}).click();
+  await page.getByRole('checkbox',{name:'Chọn Khoai tây DOP'}).check();
+  await page.getByRole('button',{name:'Thêm vào giỏ nhóm',exact:true}).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(personalWrites).toEqual([]);
+  const feedback = page.locator('.customer212-feedback');
+  await expect(feedback).toContainText('1 món vào giỏ nhóm');
+  await expect(feedback.getByRole('link',{name:'Xem giỏ nhóm'})).toHaveAttribute('href','/group-order/lunch');
+  await page.getByRole('button',{name:'Mua cá nhân',exact:true}).click();
+  await expect(signal).toHaveCount(0);
+  await page.getByRole('checkbox',{name:'Chọn Khoai tây DOP'}).check();
+  await page.getByRole('button',{name:'Thêm vào giỏ cá nhân',exact:true}).click();
+  await expect.poll(() => personalWrites.length).toBe(1);
+  expect(writes).toHaveLength(1);
 });

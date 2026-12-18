@@ -3,13 +3,14 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter, RouterLink } from "vue-router";
 import { ArrowLeft, Check, Clock3, Copy, Link, LockKeyhole, ShoppingBag, UsersRound } from "@lucide/vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
+import QuantitySelector from "../components/common/QuantitySelector.vue";
 import GroupStudioShell from "../components/common/GroupStudioShell.vue";
 import * as customer from "../services/customer";
 import { shoppingReturn } from "../stores/shoppingJourney";
 import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
-import { groupDeliveryPhone, isGroupFinished } from "../utils/groupLifecycle";
+import { groupDeliveryPhone, isGroupFinished, isGroupShoppingPage } from "../utils/groupLifecycle";
 import { rememberGroup, setShoppingMode } from "../stores/groupShopping";
 
 type GroupItem = { id:string; productId:string; unitId?:string; quantity:number; product:{id:string;name:string;price:number;unit:string;imagePath?:string|null;active:boolean;inventory?:{quantity:number}} };
@@ -129,7 +130,7 @@ async function loadGroup(silent=false):Promise<void>{
 // The normal storefront links and the resume action use the same group basket.
 onBeforeRouteLeave(to=>{
   const room=group.value;
-  if(!room?.isMember||!canEdit.value||!['storefront','catalog','pdp','deals'].includes(String(to.name)))return;
+  if(!room?.isMember||!canEdit.value||!isGroupShoppingPage(to.name, to.query.tab))return;
   rememberGroup(room,{select:true});
   setShoppingMode('group');
 });
@@ -225,7 +226,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
     <template v-if="group" #overview>
       <div class="gs-meta">
         <strong class="group-order-state" :data-status="group.status">{{statusLabel}}</strong>
-        <span v-if="isOpen"><Clock3 :size="14" aria-hidden="true"/> Còn thời gian chọn món: <strong>{{remainingLabel}}</strong></span>
+        <span v-if="isOpen"><Clock3 :size="14" aria-hidden="true"/> Còn <strong>{{remainingLabel}}</strong></span>
         <span v-if="group.isMember" role="status">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span>
         <div v-if="isOpen&&group.isMember" class="gs-status-actions">
           <button type="button" class="gs-button" :disabled="busy" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép link mời</button>
@@ -253,7 +254,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           <section v-if="stage==='cart'" class="gs-own-cart" aria-label="Giỏ hàng của bạn">
             <div class="gs-roster-heading">
               <h2><ShoppingBag :size="19" aria-hidden="true"/> Giỏ hàng của bạn</h2>
-              <p class="gs-muted">Phần món của bạn trong đơn nhóm</p>
+              <p class="gs-muted">{{ myMember?.customerId === group.ownerId ? 'Trưởng nhóm' : 'Thành viên' }} · {{ myMember?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0 }} món</p>
             </div>
             <section v-if="readyConfirm&&canEdit" class="gs-compact-summary" role="group" aria-label="Xác nhận chốt món">
               <h2>Chốt phần của bạn?</h2>
@@ -262,17 +263,15 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
             </section>
             <div v-if="myMember" class="gs-member gs-own-member">
               <div class="gs-member-head">
-                <div class="gs-name"><strong>{{myMember.customer.name}}</strong><small>{{myMember.customerId===group.ownerId?'Trưởng nhóm':'Bạn'}}</small></div>
+                <div class="gs-name"><strong>{{myMember.customer.name}}</strong></div>
                 <span class="gs-ready" :class="{'gs-ready-on':myMember.readyAt}"><Check v-if="myMember.readyAt" :size="14" aria-hidden="true"/>{{myMember.readyAt?'Đã chốt':'Đang chọn'}}</span>
               </div>
               <div v-for="item in myMember.items" :key="item.id" class="gs-line" :class="{'gs-line-edit':canEdit}">
                 <CatalogProductArtwork class="gs-photo" :product="item.product"/>
-                <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}} · SL {{item.quantity}}</span></div>
+                <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}}<template v-if="!canEdit"> · SL {{item.quantity}}</template></span></div>
                 <strong class="gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
-                <div v-if="canEdit" class="gs-actions gs-qty">
-                  <button class="gs-icon" type="button" :aria-label="'Giảm số lượng '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,item.quantity-1,item.unitId)">−</button>
-                  <button class="gs-icon" type="button" :aria-label="'Tăng số lượng '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,item.quantity+1,item.unitId)">+</button>
-                </div>
+                <QuantitySelector v-if="canEdit" class="gs-qty" :model-value="item.quantity" :min="0" :max="99" :disabled="busy"
+                  :label="'Số lượng '+item.product.name" @update:model-value="setQuantity(item.productId,$event,item.unitId)" />
               </div>
               <p v-if="!myMember.items.length" class="gs-muted">Chưa chọn sản phẩm.</p>
             </div>
@@ -357,7 +356,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           </div>
           <div class="gs-foot-total"><span>Tổng đơn nhóm</span><strong>{{formatMoney(group.order?.total??groupTotal)}}</strong></div>
           <div v-if="group.isOwner&&stage==='cart'" class="gs-checkout-footer">
-            <span>{{readyCount}}/{{group.members.length}} thành viên đã xác nhận</span>
+            <span>Thanh toán sau khi cả nhóm chốt.</span>
             <button type="button" class="gs-button gs-primary" disabled>Tiếp tục thanh toán</button>
           </div>
         </section>
@@ -388,11 +387,11 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 .gs-item-name { display:grid; min-width:0; overflow-wrap:anywhere; gap:2px; }
 .gs-item-name strong { font-size:.91rem; }
 .gs-line-price { white-space:nowrap; font-size:.91rem; font-variant-numeric:tabular-nums; }
-.gs-qty { grid-column:2/4; justify-content:end; }
-.gs-qty .gs-icon { border-radius:50%; background:var(--gs-control); font-size:1.05rem; }
-.gs-roster-heading { display:grid; gap:3px; }
+.gs-qty { grid-column:2/4; justify-self:start; }
+.gs-roster-heading { display:grid; gap:4px; }
+.gs-own-member .gs-line + .gs-line { border-top:1px solid var(--gs-line); padding-top:8px; }
 .gs-delivery-error { border-inline-start:3px solid var(--gs-line); padding-inline-start:10px; }
-@media (min-width:901px) {
+@media (min-width:1100px) {
   .gs-line-edit { grid-template-columns:64px minmax(0,1fr) max-content max-content; }
   .gs-line-edit .gs-qty { grid-column:auto; }
 }

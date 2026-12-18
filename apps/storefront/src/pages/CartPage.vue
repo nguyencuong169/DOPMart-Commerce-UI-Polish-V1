@@ -47,6 +47,7 @@ import QuantitySelector from "../components/common/QuantitySelector.vue";
 import DopSelect from "../components/common/DopSelect.vue";
 import ProductCard from "../components/ProductCard.vue";
 import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
+import "../assets/styles/pages/cart-workspace.css";
 import CartGroupEntry from "../components/common/CartGroupEntry.vue";
 
 // This route is the personal basket, including the add buttons on its recommended items.
@@ -190,10 +191,10 @@ async function removeSelected() {
 <template>
   <main
     id="cart-view"
-    class="commerce-view active purchase-page cart25"
+    class="commerce-view active purchase-page cart25 cart-workspace"
     :class="{ 'has-purchase-rail': enriched.length }"
   >
-    <div class="container">
+    <div class="container cart-workspace-body">
       <BreadcrumbTrail :current="cartTitle" />
       <PurchasePageHeader
         step="cart"
@@ -212,9 +213,10 @@ async function removeSelected() {
           ></template
         >
       </PurchasePageHeader>
+      <CartGroupEntry />
       <EmptyState
         v-if="!commerce.cart.length"
-        class="purchase-panel purchase-empty"
+        class="purchase-panel purchase-empty cart-empty-panel"
         icon="cart"
         heading-level="h2"
         title="Giỏ hàng đang trống"
@@ -226,10 +228,8 @@ async function removeSelected() {
             <ArrowRight :size="18" aria-hidden="true" /></RouterLink
         ></template>
       </EmptyState>
-      <CartGroupEntry v-if="!commerce.cart.length" class="cart-group-entry--empty" />
       <div v-else class="purchase-layout">
         <div class="purchase-column">
-          <CartGroupEntry />
           <section
             v-if="enriched.length"
             class="purchase-panel cart25-items"
@@ -369,7 +369,7 @@ async function removeSelected() {
           </section>
           <section
             v-else-if="unavailable.length"
-            class="purchase-panel"
+            class="purchase-panel cart-unavailable"
             aria-label="Sản phẩm không khả dụng"
           >
             <div class="purchase-panel-heading">
@@ -377,7 +377,7 @@ async function removeSelected() {
                 <AlertCircle :size="20" aria-hidden="true" /> Sản phẩm không khả
                 dụng
               </h2>
-              <p>Không tính vào đơn hàng. Bạn có thể xóa khỏi giỏ.</p>
+              <p>Không tính vào đơn hàng hoặc giỏ nhóm. Bạn có thể giữ hoặc xóa các món này.</p>
             </div>
             <div
               v-for="item in unavailable"
@@ -631,136 +631,6 @@ async function removeSelected() {
 </template>
 
 <style scoped>
-.cart25-team {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 16px;
-  background: var(--commerce-paper);
-  color: var(--commerce-ink);
-  border: 1px solid var(--commerce-line);
-  border-radius: var(--commerce-panel-radius);
-  padding: 16px 20px;
-  margin-bottom: 14px;
-  box-shadow: var(--commerce-panel-shadow);
-}
-.cart25-team-icon {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  color: var(--commerce-action);
-  background: var(--commerce-action-soft);
-  border-radius: 12px;
-  flex-shrink: 0;
-}
-.cart25-team-content {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.cart25-team-info {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.cart25-team-info h2 {
-  font-size: 15.5px;
-  font-weight: 750;
-  color: var(--commerce-ink);
-  margin: 0;
-  line-height: 1.3;
-}
-.cart25-team-info p {
-  font-size: 12.5px;
-  color: var(--commerce-muted);
-  margin: 3px 0 0;
-  line-height: 1.45;
-}
-.cart25-team-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.cart25-team-duration {
-  min-width: 116px;
-}
-.cart25-team-duration :deep(.dop-select-trigger) {
-  min-height: 40px;
-  height: 40px;
-}
-.cart25-team-controls .cart-group-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 40px;
-  height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--commerce-action);
-  border-radius: var(--commerce-control-radius);
-  background: var(--commerce-action);
-  color: var(--commerce-paper);
-  font-weight: 700;
-  font-size: 13.5px;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 150ms ease;
-}
-.cart25-team-controls .cart-group-cta:hover:not(:disabled) {
-  background: var(--commerce-action-hover);
-  border-color: var(--commerce-action-hover);
-}
-@media (max-width: 767px) {
-  .cart25-team {
-    padding: 12px 14px;
-    gap: 12px;
-    margin-bottom: 12px;
-  }
-  .cart25-team-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-  }
-  .cart25-team-content {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-  .cart25-team-info h2 {
-    font-size: 14.5px;
-  }
-  .cart25-team-info p {
-    font-size: 12px;
-  }
-  .cart25-team-controls {
-    display: grid;
-    grid-template-columns: 110px minmax(0, 1fr);
-    width: 100%;
-    gap: 8px;
-  }
-  .cart25-team-duration {
-    min-width: 0;
-    width: 100%;
-  }
-  .cart25-team-duration :deep(.dop-select-trigger) {
-    min-height: 40px;
-    height: 40px;
-    padding: 0 10px;
-    font-size: 12.5px;
-  }
-  .cart25-team-controls .cart-group-cta {
-    width: 100%;
-    min-height: 40px;
-    height: 40px;
-    padding: 0 12px;
-    font-size: 13px;
-  }
-}
 .cart25-item-unit-badge {
   display: inline-block;
   width: fit-content;

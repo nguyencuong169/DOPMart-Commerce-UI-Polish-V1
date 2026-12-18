@@ -16,11 +16,13 @@ import Toast from "../components/Toast.vue"
 import { RouterView, useRoute } from "vue-router";
 import { computed, onMounted, onUnmounted, ref, watch, nextTick } from "vue";
 import { activeHeroTheme } from "../stores/home";
+import { auth } from "../stores/auth";
+import { isGroupShoppingPage } from "../utils/groupLifecycle";
 import { drawerOpen } from "../stores/mobileUi";
 import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewport";
 const route=useRoute();
 const showBrowseGroup=computed(()=>route.name==='catalog'||route.name==='pdp');
-const showGroupMode=computed(()=>shoppingForGroup.value&&['storefront','catalog','pdp','deals','wishlist'].includes(String(route.name)));
+const showGroupMode = computed(() => shoppingForGroup.value && isGroupShoppingPage(route.name, route.query.tab ?? auth.tab));
 function resumeBrowseGroup(){if(document.visibilityState==='visible')void restoreGroup();}
 const isHome=computed(()=>route.name==='storefront');
 // Home and the catalog get a skip link; the catalog one lands on the product list.
@@ -205,7 +207,7 @@ watch(()=>route.name,()=>{updateScroll();scheduleBottomControls();},{flush:'post
 watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 </script>
 <template>
-<div ref="layout" class="storefront-layout" :data-group-task="standaloneGroupTask || undefined" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
+<div ref="layout" class="storefront-layout" :data-group-task="standaloneGroupTask || undefined" :data-group-signal="showGroupMode || undefined" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
 <div v-if="isHome" class="campaign-surface" aria-hidden="true" :style="surface ? {height: surface.height + 'px'} : undefined">
   <div v-if="surface" class="campaign-surface-glow" :style="surface.glow"></div>
 </div>
@@ -228,3 +230,7 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 <Toast :inert="drawerOpen" />
 </div>
 </template>
+
+<style scoped>
+.storefront-layout[data-group-signal] { --group-signal-height:49px; }
+</style>

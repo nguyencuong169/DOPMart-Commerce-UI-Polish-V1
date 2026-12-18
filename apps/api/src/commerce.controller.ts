@@ -1,4 +1,4 @@
-import { lineIdentity, resolveSaleUnit } from './sale-unit';
+import { lineIdentity, resolveSaleUnit, type SellableProduct } from './sale-unit';
 import { merge, of, interval, filter, map, takeUntil, timer, concatMap, takeWhile } from "rxjs";
 import { invalidateGroup, groupInvalidations } from "./group-order-events";
 import {
@@ -680,6 +680,14 @@ export class CommerceController {
       include: { product: {include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}} },
       orderBy: { productId: "asc" },
     });
+    return this.planGroupItems(tx, items);
+  }
+
+  private async planGroupItems(
+    tx: Prisma.TransactionClient,
+    items: { productId: string; unitId: string; quantity: number; product: SellableProduct & { active: boolean; category: string } }[],
+    { now = new Date(), includeCost = true } = {},
+  ) {
     if (!items.length) throw new ConflictException("Group cart is empty");
     const managed = new Map<string, number>();
     const lines: {
@@ -713,7 +721,6 @@ export class CommerceController {
         unitName:sale.name,unitId:sale.id||null,unitMultiplier:sale.multiplier});
 
     }
-    const now = new Date();
     for (const [comboId, quantity] of managed) {
       const combo = await findCombo(tx, comboId);
       if (!combo) throw new ConflictException("Combo unavailable");
@@ -753,6 +760,7 @@ export class CommerceController {
     for (const [productId, quantity] of deductions)
       if (quantity > (available.get(productId) ?? 0))
         throw new ConflictException("Insufficient stock");
+    if (!includeCost) return { managed, lines, snapshots, subtotal, deductions };
     const costRows = await tx.product.findMany({
       where: { id: { in: [...deductions.keys()] } },
       select: { id: true, name: true, costPrice: true, costKnown: true },
@@ -766,7 +774,7 @@ export class CommerceController {
       line.unitCostAtSale=cost===null?null:cost*(line.unitMultiplier??1);
       line.productNameAtSale = nameById.get(line.productId);
     }
-    return { items, managed, lines, snapshots, subtotal, deductions };
+    return { managed, lines, snapshots, subtotal, deductions };
   }
   private async expireGroup(id: string) {
     const expired = await this.db.groupOrder.updateMany({
@@ -815,39 +823,65 @@ export class CommerceController {
       const member = await tx.groupOrderMember.create({
         data: { groupId: row.id, customerId: ownerId },
       });
-      const cart=await tx.cartItem.findMany({
-        where:{customerId:ownerId},
-        include:{product:{include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}}},
+      const cart = await tx.cartItem.findMany({
+        where: { customerId: ownerId },
+        include: { product: { include: { units: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] } } } },
+        orderBy: [{ productId: "asc" }, { unitId: "asc" }],
       });
-      const initial=new Map<string,{productId:string;unitId:string;quantity:number}>();
-      const ownerCartSnapshot=[];
-      for(const item of cart){
-        const comboId=managedComboId(item.productId);
-        let unitId="";
-        if(comboId!==null)await ensureComboReference(tx,item.productId,item.quantity);
-        else{
-          if(!item.product.active||item.product.category==="combo")throw new ConflictException("Cart product unavailable");
-          const sale=resolveSaleUnit(item.product,item.unitId);
-          if(!sale)throw new ConflictException("Cart sale unit unavailable");
-          unitId=sale.id;
+      // An invite is independent of stale personal-cart lines. Only carry lines
+      // that can be ordered together; skipped lines remain in the personal cart.
+      const normalize = (items: typeof cart) => {
+        const merged = new Map<string, (typeof cart)[number]>();
+        for (const item of items) {
+          const unitId = managedComboId(item.productId) !== null ? "" : resolveSaleUnit(item.product, item.unitId)?.id;
+          if (unitId === undefined) throw new ConflictException("Cart sale unit unavailable");
+          const key = lineIdentity(item.productId, unitId);
+          const quantity = (merged.get(key)?.quantity ?? 0) + item.quantity;
+          if (quantity < 1 || quantity > 99) throw new ConflictException("Cart quantity exceeds group line limit");
+          merged.set(key, { ...item, unitId, quantity });
         }
-        const key=lineIdentity(item.productId,unitId);
-        const existing=initial.get(key);
-        const quantity=(existing?.quantity??0)+item.quantity;
-        if(quantity>99)throw new ConflictException("Cart quantity exceeds group line limit");
-        initial.set(key,{productId:item.productId,unitId,quantity});
-        ownerCartSnapshot.push({productId:item.productId,unitId:item.unitId,groupUnitId:unitId,
-          quantity:item.quantity,copiedQuantity:item.quantity});
+        return [...merged.values()];
+      };
+      const now = new Date();
+      const validate = async (items: typeof cart) => {
+        const normalized = normalize(items);
+        await this.planGroupItems(tx, normalized, { now, includeCost: false });
+        return normalized;
+      };
+      let accepted = cart;
+      let initial: typeof cart = [];
+      if (cart.length) {
+        try {
+          initial = await validate(cart);
+        } catch (error) {
+          if (!(error instanceof ConflictException)) throw error;
+          accepted = [];
+          for (const item of cart) {
+            try {
+              initial = await validate([...accepted, item]);
+              accepted.push(item);
+            } catch (candidateError) {
+              if (!(candidateError instanceof ConflictException)) throw candidateError;
+            }
+          }
+        }
       }
-      if(initial.size){
-        await tx.groupOrderItem.createMany({data:[...initial.values()].map(i=>({groupId:row.id,memberId:member.id,...i}))});
-        await this.planGroupOrder(tx,row.id);
-        await tx.groupOrder.update({where:{id:row.id},data:{ownerCartSnapshot}});
+      if (initial.length) {
+        await tx.groupOrderItem.createMany({ data: initial.map(({ productId, unitId, quantity }) => ({
+          groupId: row.id, memberId: member.id, productId, unitId, quantity,
+        })) });
+        const ownerCartSnapshot = accepted.map(item => ({
+          productId: item.productId, unitId: item.unitId,
+          groupUnitId: managedComboId(item.productId) !== null ? "" : resolveSaleUnit(item.product, item.unitId)!.id,
+          quantity: item.quantity, copiedQuantity: item.quantity,
+        }));
+        await tx.groupOrder.update({ where: { id: row.id }, data: { ownerCartSnapshot } });
       }
-      return row;
+      return { id: row.id, inviteCode: row.inviteCode, skippedCartLineCount: cart.length - accepted.length };
     });
     return {
       ...(await this.groupView(group.id, ownerId)),
+      skippedCartLineCount: group.skippedCartLineCount,
       inviteUrl: "/group-order/" + group.inviteCode,
     };
   }

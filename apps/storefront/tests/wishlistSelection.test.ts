@@ -16,4 +16,12 @@ describe('V2.12 wishlist selection',()=>{
   expect(result.total).toBe(first.price+third.price);
   expect(result.skipped).toBe(2);
  });
+ it('uses default pack stock and price in the active basket',()=>{
+  const pack={id:'pack-six',name:'Lốc 6',multiplier:6,price:65000,isDefault:true};
+  const packed={...first,price:15000,inventory:{quantity:7},units:[pack]};
+  expect(planWishlistSelection([packed.id],[packed],[]).total).toBe(65000);
+  const selected=[{id:packed.id+':'+pack.id,productId:packed.id,unitId:pack.id,unitMultiplier:6,qty:1,stock:1,checked:true}];
+  expect(planWishlistSelection([packed.id],[packed],selected).eligible).toEqual([]);
+ });
+
 });

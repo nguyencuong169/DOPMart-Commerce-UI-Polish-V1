@@ -10,7 +10,7 @@ import {
   error,
   saveVoucher as storeVoucher,
 } from "../stores/deals";
-import { cartCount } from "../stores/commerce";
+import { useBrowseBasket } from "../composables/useBrowseBasket";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import VoucherCard from "../components/deals/VoucherCard.vue";
@@ -26,6 +26,8 @@ import { discountPercent } from "../utils/discountPercent";
 import * as customer from "../services/customer";
 
 const router = useRouter();
+const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
+const basketCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
 const vouchers = ref<any[]>([]);
 const voucherError = ref(false);
 const vouchersLoading = ref(true);
@@ -154,8 +156,8 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
           title="Sản phẩm đang giảm giá"
           description="Giá ưu đãi cập nhật theo từng danh mục."
           heading-id="deals-hot-heading"
-          :action-label="`Đến giỏ hàng (${cartCount}) →`"
-          @action="actions.switchView('cart')"
+          :action-label="`${forGroup ? 'Đến giỏ nhóm' : 'Đến giỏ hàng'} (${basketCount}) →`"
+          @action="router.push(basketRoute)"
         />
 
         <DealsFilter v-model="dealsState.category" />

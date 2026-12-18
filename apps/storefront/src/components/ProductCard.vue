@@ -277,13 +277,13 @@ onBeforeUnmount(() => {
       v-if="showUnitPicker"
       class="card-unit-popover" tabindex="-1"
       role="dialog"
-      :aria-label="'Chọn quy cách cho ' + product.name"
+      :aria-label="'Chọn quy cách cho ' + product.name + ' · ' + addLabel"
       @click.stop
     >
       <div class="card-unit-header">
         <div class="card-unit-heading">
           <span class="card-unit-title">Chọn quy cách</span>
-          <span class="card-unit-product">{{ product.name }}</span>
+          <span class="card-unit-product">{{ product.name }} · {{ addLabel }}</span>
         </div>
         <button type="button" class="card-unit-close" @click="closeUnitPicker" aria-label="Đóng chọn quy cách">
           <X :size="16" aria-hidden="true" />

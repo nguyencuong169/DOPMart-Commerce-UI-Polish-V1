@@ -59,10 +59,12 @@ import { isActiveOrder } from "../utils/customerOrders";
 import {
   filterWishProducts,
   planWishlistSelection,
+  wishlistDefaultUnit,
   type WishlistFilter,
 } from "../utils/wishlistSelection";
 import { dealsState, loadSavedVouchers, removeSavedVoucher } from "../stores/deals";
 import { checkoutDraft } from "../stores/checkoutDraft";
+import { useBrowseBasket } from "../composables/useBrowseBasket";
 const router = useRouter();
 const isSignedIn = computed(() => customer.connected.value);
 import { contentArtwork } from "../utils/productArtwork";
@@ -92,13 +94,15 @@ const selecting = ref(false),
   selectedIds = ref<string[]>([]),
   bulkBusy = ref(false),
   bulkMessage = ref(""),
+  bulkBasketCode = ref(""),
   wishLoading = ref(false),
   wishError = ref("");
+const { lines: basketLines, forGroup, blocked: groupBasketBlocked, add: addToBasket, target: basketTarget } = useBrowseBasket();
 const selectedPlan = computed(() =>
-  planWishlistSelection(selectedIds.value, wishes.value, commerce.cart),
+  planWishlistSelection(selectedIds.value, wishes.value, basketLines.value),
 );
 const eligible = (id: string) =>
-  planWishlistSelection([id], wishes.value, commerce.cart).eligible.length > 0;
+  planWishlistSelection([id], wishes.value, basketLines.value).eligible.length > 0;
 function selectWish(id: string, checked: boolean) {
   if (checked && eligible(id)) {
     selectedIds.value = [...new Set([...selectedIds.value, id])];
@@ -130,28 +134,29 @@ async function addSelected() {
   if (
     bulkBusy.value ||
     customer.busy.value ||
+    groupBasketBlocked.value ||
     !selectedPlan.value.eligible.length
   )
     return;
-  const ids = [...selectedIds.value],
-    plan = selectedPlan.value;
+  const ids = [...selectedIds.value];
+  const plan = selectedPlan.value;
+  // A batch must have one destination: never fall through to a personal cart
+  // if the group is closed or the user switches modes while a request is in flight.
+  const target = basketTarget.value;
+  const destination = target ? "giỏ nhóm" : "giỏ cá nhân";
+  bulkBasketCode.value = target;
   bulkBusy.value = true;
   bulkMessage.value = "";
   const added: string[] = [];
   try {
     for (const p of plan.eligible) {
-      if (!customer.connected.value) break;
-      if (await actions.addToCart(p.id, 1)) added.push(p.id);
+      if (!customer.connected.value || basketTarget.value !== target || groupBasketBlocked.value) break;
+      if (await addToBasket(p.id, 1, wishlistDefaultUnit(p)?.id, target)) added.push(p.id);
     }
     selectedIds.value = ids.filter((id) => !added.includes(id));
-    bulkMessage.value =
-      added.length === ids.length
-        ? "Đã thêm " + added.length + " món vào giỏ hàng."
-        : "Đã thêm " +
-          added.length +
-          "/" +
-          ids.length +
-          " món. Một số món không thể thêm do tồn kho hoặc kết nối.";
+    bulkMessage.value = added.length === ids.length
+      ? `Đã thêm ${added.length} món vào ${destination}.`
+      : `Đã thêm ${added.length}/${ids.length} món vào ${destination}. Kiểm tra trạng thái giỏ hoặc tồn kho.`;
   } finally {
     bulkBusy.value = false;
   }
@@ -173,7 +178,7 @@ const filteredWishes = computed(() => {
   const rows = filterWishProducts(
     wishes.value,
     wishFilter.value,
-    commerce.cart,
+    basketLines.value,
   ).filter((p) =>
     normalizeSearch(p.name + " " + p.brand).includes(
       normalizeSearch(search.value.trim()),
@@ -825,17 +830,18 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
                 :disabled="
                   bulkBusy ||
                   customer.busy.value ||
+                  groupBasketBlocked ||
                   !selectedPlan.eligible.length
                 "
                 @click="addSelected"
               >
-                {{ bulkBusy ? "Đang thêm…" : "Thêm đã chọn" }}
+                {{ bulkBusy ? "Đang thêm…" : forGroup ? "Thêm vào giỏ nhóm" : "Thêm vào giỏ cá nhân" }}
               </button>
             </div>
             <div v-if="bulkMessage" class="customer212-feedback" role="status">
               {{ bulkMessage }}
-              <RouterLink to="/cart" class="purchase-text-link"
-                >Xem giỏ hàng <ArrowRight :size="16"
+              <RouterLink :to="bulkBasketCode ? { name: 'group-order', params: { code: bulkBasketCode } } : '/cart'"
+                class="purchase-text-link">{{ bulkBasketCode ? "Xem giỏ nhóm" : "Xem giỏ cá nhân" }} <ArrowRight :size="16"
               /></RouterLink>
             </div>
             <p

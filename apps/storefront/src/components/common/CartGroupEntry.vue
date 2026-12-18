@@ -4,7 +4,7 @@ import { RouterLink, useRouter } from 'vue-router';
 import { ArrowRight, Link, UsersRound } from '@lucide/vue';
 import * as customer from '../../services/customer';
 import { actions } from '../../runtime/storefront';
-import { groupCartEntry, parseGroupInvite } from '../../utils/groupLifecycle';
+import { groupCartEntry, groupCreateNotice, parseGroupInvite, type CreatedGroup } from '../../utils/groupLifecycle';
 import DopSelect from './DopSelect.vue';
 
 const router = useRouter();
@@ -37,10 +37,12 @@ async function createGroup() {
   }
   busy.value = true;
   try {
-    const group = await customer.request<{ inviteCode: string }>(
+    const group = await customer.request<CreatedGroup>(
       '/commerce/group-orders', 'POST', { name: 'Đơn nhóm DOP Mart', durationMinutes: duration.value },
     );
     await router.push({ name: 'group-order', params: { code: group.inviteCode } });
+    const notice = groupCreateNotice(group);
+    if (notice) actions.showToast(notice);
   } catch {
     actions.showToast('Chưa tạo được nhóm đặt hàng. Vui lòng thử lại.', 'error');
   } finally {
@@ -59,17 +61,18 @@ function joinGroup() {
 </script>
 
 <template>
-  <section id="cart-group-order" class="purchase-panel cart25-team" aria-labelledby="cart-group-heading">
-    <div class="cart25-team-icon"><UsersRound :size="24" aria-hidden="true" /></div>
-    <div class="cart25-team-content">
-      <div class="cart25-team-info">
+  <section id="cart-group-order" class="purchase-panel cart-group-entry" aria-labelledby="cart-group-heading">
+    <div class="cart-group-intro">
+      <div class="cart-group-emblem"><UsersRound :size="21" aria-hidden="true" /></div>
+      <div class="cart-group-info">
         <h2 id="cart-group-heading">Gom đơn cùng đồng nghiệp</h2>
         <p>Mỗi người chọn món. Trưởng nhóm đặt chung.</p>
       </div>
-      <div class="cart25-team-controls">
+    </div>
+      <div class="cart-group-controls">
         <DopSelect :model-value="duration" :options="options" label="Thời gian mở nhóm"
           :show-label="false" size="lg" :disabled="busy" @change="duration = Number($event)" />
-        <button type="button" class="purchase-btn purchase-btn-primary cart-group-cta" :disabled="busy" @click="createGroup">
+        <button type="button" class="purchase-btn purchase-btn-outline cart-group-cta" :disabled="busy" @click="createGroup">
           {{ busy ? 'Đang tạo nhóm…' : 'Tạo nhóm' }}
         </button>
       </div>
@@ -86,20 +89,39 @@ function joinGroup() {
         <div v-if="inviteError" id="cart-group-invite-error" role="alert">{{ inviteError }}</div>
         <button type="submit" class="purchase-btn purchase-btn-outline">Vào nhóm</button>
       </form>
-    </div>
   </section>
 </template>
 
 <style scoped>
-.cart25-team { scroll-margin-top: calc(var(--commerce-sticky-height, 56px) + 18px); }
-.cart-group-entry--empty { margin-block: 12px; }
-.cart25-team-content { min-width: 0; }
-.cart25-team-controls { max-width: 340px; margin-block-start: 8px; }
-.cart-group-links { grid-column: 1/-1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
-.cart-group-links .purchase-text-link { min-height: 36px; }
-.cart-group-invite { grid-column: 1/-1; display: grid; max-width: 440px; gap: 8px; padding: 10px; border-radius: var(--commerce-control-radius); background: var(--commerce-neutral); }
-.cart-group-invite label { font-size: .875rem; font-weight: 700; }
-.cart-group-invite input { min-width: 0; width: 100%; }
-.cart-group-invite [role="alert"] { color: var(--commerce-action); font-size: .875rem; }
-.cart-group-invite .purchase-btn { width: fit-content; margin-left: 0; }
+.cart-group-entry { display:grid; gap:6px 24px; align-items:center; scroll-margin-top:calc(var(--commerce-sticky-height,56px) + 18px); }
+.cart-group-intro { display:flex; align-items:center; gap:12px; min-width:0; }
+.cart-group-emblem { width:42px; height:42px; flex:none; display:grid; place-items:center; border-radius:var(--commerce-control-radius); background:var(--commerce-action-soft); color:var(--commerce-action); }
+.cart-group-info h2 { margin:0; font:750 var(--commerce-panel-heading-size)/1.3 var(--font-heading); }
+.cart-group-info p { margin:3px 0 0; color:var(--commerce-muted); font-size:.875rem; line-height:1.4; }
+.cart-group-controls { display:grid; grid-template-columns:minmax(100px,1fr) minmax(104px,1fr); align-items:center; gap:8px; }
+.cart-group-controls :deep(.dop-select-trigger) { min-height:44px; height:44px; }
+.cart-group-entry .cart-group-controls .cart-group-cta { margin:0; min-height:44px; white-space:nowrap; padding-inline:12px; background:var(--commerce-paper); color:var(--commerce-action); border-color:var(--commerce-action); }
+.cart-group-entry .cart-group-controls .cart-group-cta:hover:not(:disabled) { background:var(--commerce-action-soft); }
+.cart-group-entry .cart-group-controls .cart-group-cta:disabled { background:var(--commerce-disabled-bg); color:var(--commerce-disabled-ink); border-color:var(--commerce-line); }
+.cart-group-links { display:flex; align-items:center; flex-wrap:wrap; gap:2px 14px; }
+.cart-group-links .purchase-text-link { min-height:44px; }
+.cart-group-invite { grid-column:1/-1; display:grid; max-width:420px; gap:8px; padding-top:12px; border-top:1px solid var(--commerce-line); }
+.cart-group-invite label { font-size:.875rem; font-weight:700; }
+.cart-group-invite input { min-width:0; width:100%; }
+.cart-group-invite [role="alert"] { color:var(--commerce-action); font-size:.875rem; }
+.cart-group-invite .purchase-btn { width:fit-content; margin-left:0; }
+@media (min-width:768px) {
+  .cart-group-entry { grid-template-columns:minmax(0,1fr) auto; }
+  .cart-group-intro { grid-row:span 2; }
+  .cart-group-links { justify-content:flex-end; }
+}
+@media (min-width:1000px) {
+  .cart-group-entry { grid-template-columns:minmax(0,1fr) auto auto; gap:12px 20px; }
+  .cart-group-intro { grid-row:auto; }
+  .cart-group-controls { grid-column:2; grid-row:1; }
+  .cart-group-links { grid-column:3; grid-row:1; }
+}
+@media (max-width:767px) {
+  .cart-group-entry { gap:8px; }
+}
 </style>

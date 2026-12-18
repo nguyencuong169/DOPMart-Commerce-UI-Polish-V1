@@ -30,3 +30,16 @@ export function parseGroupInvite(raw:string){
 
 export const groupCartEntryHash = '#cart-group-order';
 export const groupCartEntry = '/cart' + groupCartEntryHash;
+
+export type CreatedGroup = { inviteCode: string; skippedCartLineCount?: number };
+
+export function groupCreateNotice(group: CreatedGroup) {
+  const count = group.skippedCartLineCount ?? 0;
+  return count > 0 ? `Đã tạo nhóm. ${count} dòng không khả dụng vẫn ở giỏ cá nhân.` : '';
+}
+
+/** Pages with browse add actions; cart, checkout and order history are separate. */
+export function isGroupShoppingPage(name: unknown, accountTab: unknown): boolean {
+  return ['storefront', 'catalog', 'pdp', 'deals'].includes(String(name))
+    || (name === 'account' && ['overview', 'wishlist'].includes(String(accountTab ?? 'overview')));
+}

@@ -8,7 +8,7 @@ import { products } from '../../stores/catalog';
 import { getProductArtwork } from '../../utils/productArtwork';
 import { stockLimit } from '../../utils/guestCart';
 import { resolveCardPriceUnit } from '../../utils/productCardDisplay';
-import { groupCartEntry, parseGroupInvite } from '../../utils/groupLifecycle';
+import { groupCartEntry, groupCreateNotice, parseGroupInvite, type CreatedGroup } from '../../utils/groupLifecycle';
 import { formatMoney } from '../../utils/formatMoney';
 import { pickGroupProducts } from '../../utils/groupPicks';
 import DopSelect from '../common/DopSelect.vue';
@@ -49,12 +49,14 @@ async function handleCreateGroup() {
   }
   busy.value = true;
   try {
-    const group = await customer.request<{ inviteCode: string }>(
+    const group = await customer.request<CreatedGroup>(
       '/commerce/group-orders',
       'POST',
       { name: 'Đơn nhóm DOP Mart', durationMinutes: duration.value },
     );
     await router.push({ name: 'group-order', params: { code: group.inviteCode } });
+    const notice = groupCreateNotice(group);
+    if (notice) actions.showToast(notice);
   } catch {
     actions.showToast('Chưa tạo được nhóm đặt hàng. Vui lòng thử lại.', 'error');
   } finally {

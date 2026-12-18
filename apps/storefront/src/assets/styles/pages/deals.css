@@ -643,7 +643,7 @@
 #deals-view > .section-block {
   margin: 0;
   padding: clamp(24px,4vw,44px) 0;
-  scroll-margin-top: calc(var(--commerce-sticky-height,74px) + 14px);
+  scroll-margin-top: calc(var(--commerce-sticky-height,74px) + var(--group-signal-height,0px) + 14px);
 }
 
 #deals-view #deals-combos-sec {

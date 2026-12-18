@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import BreadcrumbTrail from './BreadcrumbTrail.vue';
 import '../../assets/styles/pages/group-studio.css';
+import '../../assets/styles/pages/cart-workspace.css';
 
 const props=withDefaults(defineProps<{title:string; back:string; backLabel:string; backCrumb:string; presentation?:'studio'|'commerce'}>(), {
   presentation:'studio',
@@ -11,7 +12,7 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
 </script>
 
 <template>
-  <main class="group-studio" :data-presentation="presentation">
+  <main class="group-studio" :class="{ 'cart-workspace': presentation === 'commerce' }" :data-presentation="presentation">
     <div :class="presentation === 'commerce' ? 'gs-overview' : 'gs-shell-heading'">
       <header class="gs-head">
         <BreadcrumbTrail class="gs-breadcrumb" compact hide-home :current="presentation === 'commerce' ? 'Đặt hàng nhóm' : title"
