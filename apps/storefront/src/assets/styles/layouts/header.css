@@ -1024,6 +1024,36 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
     flex: 1 1 310px;
     max-width: 320px;
   }
+  .site-header.commerce-header .commerce-search .search-field {
+    padding-inline-end: 58px;
+  }
+  .site-header.commerce-header .commerce-search:has(.commerce-clear) .search-field {
+    padding-inline-end: 90px;
+  }
+  .site-header.commerce-header .commerce-search-submit {
+    width: 50px;
+    padding-inline: 0;
+  }
+  .site-header.commerce-header .commerce-clear {
+    inset-inline-end: 54px;
+    width: 32px;
+    height: 40px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+}
+
+@media (min-width: 960px) and (max-width: 1100px) {
+  .site-header.commerce-header .header-inner {
+    gap: 8px;
+  }
+  .site-header.commerce-header .commerce-primary-nav {
+    gap: 2px;
+  }
+  .site-header.commerce-header .commerce-primary-nav a {
+    padding-inline: 5px;
+  }
 }
 
 /* Header Navigation & Mode States (Desktop Primary Nav + Header Actions) */

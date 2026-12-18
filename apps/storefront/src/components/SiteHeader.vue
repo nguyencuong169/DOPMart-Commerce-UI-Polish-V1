@@ -20,6 +20,7 @@ const isSignedIn=computed(()=>remote?connected.value:auth.signedIn);
 const wishlistActive=computed(()=>route.name==='account'&&(route.query.tab==='wishlist'||(!route.query.tab&&auth.tab==='wishlist')));
 const accountActive=computed(()=>route.name==='login'||(route.name==='account'&&!wishlistActive.value)||route.name==='orders');
 const cartActive=computed(()=>(route.name==='cart'&&route.hash!==groupCartEntryHash)||route.name==='checkout');
+const personalCartLabel=computed(()=>groupMenuVisible.value?'Giỏ cá nhân':'Giỏ hàng');
 const accountLabel=computed(()=>isSignedIn.value?'Tài khoản của bạn':'Đăng nhập');
 const query=ref(''), focused=ref(false);
 const mobileSearchOpen=ref(false);
@@ -158,10 +159,10 @@ async function navigateSuggestions(event:KeyboardEvent){
       </div>
     </form>
     <div class="header-actions">
-      <button class="icon-btn desktop-only-icon commerce-wishlist-trigger" :aria-current="wishlistActive?'page':undefined" aria-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="19"/><span class="badge-dot commerce233-count" :key="wishlistCount" :class="{show:wishlistCount>0}" aria-hidden="true">{{wishlistCount>99?'99+':wishlistCount}}</span></button>
-      <button id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :title="accountLabel" :aria-current="accountActive?'page':undefined" @click="actions.toggleAccountView()"><span class="commerce-account-icon"><UserRound :size="19"/><Check v-if="isSignedIn" :size="10" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
-      <RouterLink id="hdr-cart-btn" to="/cart" @click="setShoppingMode('personal')" class="icon-btn commerce-cart-link" :aria-current="cartActive?'page':undefined" :aria-label="`${groupMenuVisible?'Giỏ cá nhân':'Giỏ hàng'}, ${cartCount} sản phẩm`"><ShoppingCart :size="19"/><span class="cart-link-label">{{groupMenuVisible?'Giỏ cá nhân':'Giỏ hàng'}}</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
-      <RouterLink v-if="groupMenuVisible&&activeGroup" id="hdr-group-cart-btn" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" class="icon-btn desktop-only-icon commerce-cart-link group-header-link" :aria-current="route.name==='group-order'?'page':undefined" :aria-label="`Giỏ nhóm, ${groupCount} sản phẩm`" title="Giỏ nhóm"><UsersRound :size="19" aria-hidden="true"/><span class="cart-link-label">Giỏ nhóm</span><span v-if="groupCount" class="badge-dot show" aria-hidden="true">{{groupCount>99?'99+':groupCount}}</span></RouterLink>
+      <button class="icon-btn desktop-only-icon commerce-wishlist-trigger" :aria-current="wishlistActive?'page':undefined" :aria-label="wishlistCount ? `Yêu thích, ${wishlistCount} sản phẩm` : 'Yêu thích'" data-action-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="19"/><span class="badge-dot commerce233-count" :key="wishlistCount" :class="{show:wishlistCount>0}" aria-hidden="true">{{wishlistCount>99?'99+':wishlistCount}}</span></button>
+      <button id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :data-action-label="accountLabel" :aria-current="accountActive?'page':undefined" @click="actions.toggleAccountView()"><span class="commerce-account-icon"><UserRound :size="19"/><Check v-if="isSignedIn" :size="10" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
+      <RouterLink id="hdr-cart-btn" to="/cart" @click="setShoppingMode('personal')" class="icon-btn commerce-cart-link" :data-action-label="personalCartLabel" :aria-current="cartActive?'page':undefined" :aria-label="`${personalCartLabel}, ${cartCount} sản phẩm`"><ShoppingCart :size="19"/><span class="cart-link-label">{{personalCartLabel}}</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
+      <RouterLink v-if="groupMenuVisible&&activeGroup" id="hdr-group-cart-btn" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" class="icon-btn desktop-only-icon commerce-cart-link group-header-link" :aria-current="route.name==='group-order'?'page':undefined" :aria-label="`Giỏ nhóm, ${groupCount} sản phẩm`" data-action-label="Giỏ nhóm"><UsersRound :size="19" aria-hidden="true"/><span class="cart-link-label">Giỏ nhóm</span><span v-if="groupCount" class="badge-dot show" aria-hidden="true">{{groupCount>99?'99+':groupCount}}</span></RouterLink>
     </div>
   </div>
 </header>
@@ -175,10 +176,6 @@ async function navigateSuggestions(event:KeyboardEvent){
 .commerce-account-check{position:absolute;right:-5px;bottom:-3px;padding:1px;border:1.5px solid var(--commerce-paper);border-radius:50%;background:var(--commerce-action);color:var(--commerce-paper);box-sizing:content-box;transition:background-color .16s var(--ease-out),color .16s var(--ease-out),border-color .16s var(--ease-out)}
 .commerce-account-label{font-size:13.5px;line-height:1;font-weight:650;white-space:nowrap;color:inherit;transition:color .16s var(--ease-out)}
 .commerce-account-trigger:focus-visible{outline:2px solid var(--commerce-focus);outline-offset:2px}
-@media(min-width:960px) and (max-width:1199px){
-  .site-header .header-actions #hdr-account-btn.commerce-account-trigger{width:40px;padding:0}
-  .commerce-account-label{display:none}
-}
 @media(max-width:767px){
   .site-header.commerce-header .header-actions{gap:6px}
   .site-header .header-actions .desktop-only-icon,
@@ -188,11 +185,25 @@ async function navigateSuggestions(event:KeyboardEvent){
 .site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn,#hdr-cart-btn,#hdr-group-cart-btn)[aria-current="page"]:hover{background:var(--commerce-action-hover)!important;border-color:var(--commerce-action-hover)!important}
 .site-header #hdr-account-btn[aria-current="page"] :is(.commerce-account-icon,.commerce-account-label){color:var(--commerce-paper)!important}
 .site-header #hdr-account-btn[aria-current="page"] .commerce-account-check{background:var(--commerce-paper)!important;color:var(--commerce-action)!important;border-color:var(--commerce-action)}
-@media(min-width:1200px){
-  .site-header :is(#hdr-cart-btn,#hdr-group-cart-btn) .badge-dot{position:static;top:auto;right:auto;transform:none;min-width:20px;height:20px;padding:0 6px;border-radius:9999px;font-size:11px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums;background:var(--commerce-action);color:var(--commerce-paper);border:0;align-items:center;justify-content:center;display:none}
-  .site-header :is(#hdr-cart-btn,#hdr-group-cart-btn) .badge-dot.show{display:inline-flex}
-}
 .site-header :is(#hdr-cart-btn,#hdr-group-cart-btn)[aria-current="page"] .badge-dot{background:var(--commerce-paper)!important;color:var(--commerce-action)!important}
 .site-header .group-header-link{position:relative;min-width:44px;white-space:nowrap}
 @media(max-width:1100px){.site-header .group-header-link .cart-link-label{display:none}}
+@media(min-width:960px){
+  .site-header .header-actions .icon-btn[data-action-label],
+  .site-header .header-actions #hdr-account-btn.commerce-account-trigger{
+    width:44px;min-width:44px;height:44px;padding:0;
+  }
+  .site-header .header-actions :is(.commerce-account-label,.cart-link-label){display:none}
+  .site-header .header-actions .icon-btn[data-action-label]::after{
+    content:attr(data-action-label);
+    position:absolute;inset-block-start:100%;inset-inline-end:0;
+    padding:5px 8px;border-radius:var(--commerce-control-radius);
+    background:var(--commerce-ink);color:var(--commerce-paper);
+    font-size:12px;font-weight:600;line-height:1.3;white-space:nowrap;
+    opacity:0;visibility:hidden;z-index:1;
+  }
+  .site-header .header-actions .icon-btn[data-action-label]:is(:hover,:focus-visible)::after{
+    opacity:1;visibility:visible;
+  }
+}
 </style>

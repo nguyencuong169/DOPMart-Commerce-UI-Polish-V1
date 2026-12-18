@@ -11,15 +11,23 @@ const combos=Array.from({length:7},(_,i)=>({
   ...products[0], id:'combo:'+i, name:'Combo '+i, category:'combo',
   comboItems:[{productId:products[0]!.id,qty:1},{productId:products[1]!.id,qty:1}],
 }));
-async function installFixture(page:Page) {
-  await page.addInitScript(() => {
+async function installFixture(page:Page, withGroup = false) {
+  await page.addInitScript((activeGroup) => {
     localStorage.setItem('dop_customer_access_token','mock-browser-test');
-  });
+    if(activeGroup)localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'demo-room',mode:'personal'}));
+  }, withGroup);
   await page.route('**/api/**', async route => {
     const path=new URL(route.request().url()).pathname;
     const id=path.startsWith('/api/products/')?decodeURIComponent(path.slice(14)):undefined;
     const result=id?[...combos,...products].find(p=>p.id===id):
       path==='/api/commerce/profile'?{name:'Khách kiểm thử',email:'preview@example.test'}:
+      withGroup&&path==='/api/commerce/cart'?[{productId:'product-0',quantity:3,product:{...products[0],active:true}}]:
+      withGroup&&path==='/api/commerce/wishlist'?[{productId:'product-1'}]:
+      withGroup&&path==='/api/commerce/group-orders/invite/demo-room'?{
+        id:'fixture-group',inviteCode:'demo-room',name:'Nhóm kiểm thử',status:'OPEN',
+        expiresAt:new Date(Date.now()+60000).toISOString(),isMember:true,
+        members:[{isMe:true,items:[{productId:'product-0',quantity:2}]}],
+      }:
       path==='/api/products'?[...combos,...products]:path==='/api/categories'?
         [{id:'snacks',name:'Snack'},{id:'combo',name:'Combo'}]:[];
     await route.fulfill({ status:result?200:404, json:result??{} });
@@ -115,4 +123,37 @@ test('one breadcrumb style for two, three and four levels; About points to the r
   await expect(page.locator('main #about-dop')).toHaveCount(0);
   await page.getByRole('navigation',{name:'Điều hướng chính'}).getByRole('link',{name:'Về DOP Mart'}).click();
   await expect(page.locator('footer#about-dop')).toBeInViewport();
+});
+
+test('desktop icon actions preserve both carts and leave usable width for search',async({page})=>{
+  await installFixture(page,true);
+  for(const width of [960,1024,1280,1366,1440,1882,2048]){
+    await page.setViewportSize({width,height:900});
+    await page.goto('/');
+    const group=page.getByRole('link',{name:'Giỏ nhóm, 2 sản phẩm'});
+    const personal=page.getByRole('link',{name:'Giỏ cá nhân, 3 sản phẩm'});
+    await expect(group).toHaveAttribute('href','/group-order/demo-room');
+    await expect(personal).toHaveAttribute('href','/cart');
+    await expect(group.locator('.badge-dot')).toBeVisible();
+    await expect(personal.locator('.badge-dot')).toBeVisible();
+    await expect(page.locator('.header-actions .cart-link-label').first()).toBeHidden();
+    await page.locator('#hdr-account-btn').hover();
+    expect(await page.locator('#hdr-account-btn').evaluate(el=>getComputedStyle(el,'::after').visibility)).toBe('visible');
+    const sizes=await page.locator('.header-inner').evaluate(el=>{
+      const form=el.querySelector('form')!.getBoundingClientRect();
+      const buttons=Array.from(el.querySelectorAll('.header-actions .icon-btn'));
+      return {form:form.width,gap:buttons[0]!.getBoundingClientRect().left-form.right,
+        buttons:buttons.map(button=>[button.getBoundingClientRect().width,button.getBoundingClientRect().height])};
+    });
+    expect(sizes.form).toBeGreaterThanOrEqual(width>=1280?240:165);
+    expect(sizes.gap).toBeGreaterThanOrEqual(0);
+    expect(sizes.buttons).toEqual(Array.from({length:4},()=>[44,44]));
+    const input=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
+    await input.fill('Red Bull');
+    await expect(page.locator('.commerce28-search-results')).toContainText('Red Bull 250 ml');
+    await input.press('Escape');
+    await input.press('Enter');
+    await expect(page).toHaveURL(/\/products\?q=Red\+Bull$/);
+    expect(await noDocumentOverflow(page)).toBe(true);
+  }
 });
