@@ -57,7 +57,7 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
   active.clear()
   exitStarted = undefined
  }
- function enter(filtering = false, returningId?: number) {
+ function enter(mode: 'open' | 'filter' | 'restore' = 'open') {
   reset()
   const cards = screen.querySelectorAll('.shelf-grid .item')
   const columns = readColumns()
@@ -113,11 +113,12 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
     arrivals.observe(card)
    }
   }
+  // The shelf is already established when returning from Detail. Its images,
+  // prices and stock notes stay in their slots while the single pack lands.
+  if (mode === 'restore') return
   cards.forEach((card, index) => {
    const { distance, artDelay, titleDelay } = shelfEntryTiming(index, columns)
-   const link=card.querySelector<HTMLElement>('.shop-card-link[data-act=detail]')
-   if(returningId===undefined||link?.dataset.id!==String(returningId))
-    track(animate(card.querySelector('.shop-art > :is(.pair,.ensemble)'), [
+   track(animate(card.querySelector('.shop-art > :is(.pair,.ensemble)'), [
     { transform: `translateX(${distance}vw)`, opacity: 0, filter: 'blur(13px)' },
     { offset: .36, opacity: 1, filter: 'blur(5px)' },
     settledFrame,
@@ -125,7 +126,7 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
    track(rise(card.querySelector('strong'), '14px', titleDelay, 215, 2), 'html-shelf-title')
    track(rise(card.querySelector('.price-line'), '10px', titleDelay + 25, 200, 1), 'html-shelf-price')
   })
-  if (!filtering) {
+  if (mode === 'open') {
    track(rise(screen.querySelector('.shelf-links'), '3vh', 220, 225), 'html-shelf-heading')
    track(rise(screen.querySelector('.pages'), '6vh', 330, 245), 'html-shelf-pages')
   }

@@ -8,3 +8,6 @@
 .screen[data-shelf-flight-priming]{background:var(--flight-under)}
 .screen[data-shelf-flight-priming] > .surface{opacity:0}
 .screen[data-shelf-flight-priming] :is(.product-intro,.detail-depth,.detail-amount,.purchase,.detail-switcher,.detail-cast-shadow,.shade,.pack-reflection){visibility:hidden}
+
+.shelf-flight-paint.shelf-flight-return-fade{inset:0;clip-path:none;will-change:opacity}
+#viewport .shelf-grid .shop-card[data-shelf-flight-landing] :is(.pair > .shade,.pack-back){visibility:hidden}

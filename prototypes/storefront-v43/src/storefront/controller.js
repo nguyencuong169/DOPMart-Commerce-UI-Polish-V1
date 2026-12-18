@@ -368,7 +368,7 @@ function filterShop(category){
  syncProducts()
  syncChrome('shelf',category)
  $('#live').textContent=shelfLabel(category)+', '+products.length+' sản phẩm'
- shelfEvents.enter(true)
+ shelfEvents.enter('filter')
 }
 
 function detailSequence(id,origin){
@@ -719,7 +719,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   syncProducts()
   syncChrome(view,i)
   $('#live').textContent=title+', '+products.length+' sản phẩm'
-  shelfEvents.enter(true)
+  shelfEvents.enter('filter')
   return
  }
  const pagePair=!reduce.matches&&!playing&&Boolean(before)&&
@@ -925,10 +925,11 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   const target=heroFocus?$(heroFocus,screen):directionalFocus?$(`.detail-switcher [data-act="${directionalFocus}"]:not([hidden])`,screen):null
   ;(target||stage).focus({preventScroll:true})
  }
- let crossed=false
  if(flight){
   let exit
+  const landingCard=returnPose?.closest('.shop-card')
   const clearOutgoing=()=>{
+   landingCard?.removeAttribute('data-shelf-flight-landing')
    window.clearTimeout(exit)
    if(!outgoingShelf||!before.isConnected)return
    outgoingShelf.destroy()
@@ -945,8 +946,9 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
    screen.style.removeProperty('--flight-under')
   }
   if(targetArt)targetArt.style.visibility='hidden'
+  landingCard?.setAttribute('data-shelf-flight-landing','')
   if(outgoingShelf)flight.source.pack.style.visibility='hidden'
-  if(opening){screen.dataset.shelfFlightPriming='';screen.style.setProperty('--flight-under',flight.paint)}
+  if(flight.paint){screen.dataset.shelfFlightPriming='';screen.style.setProperty('--flight-under',flight.paint)}
   cancelShelfFlight=()=>{restorePrime();if(returnPose)returnPose.style.transition=returnTransition;pinned.ghost.remove();clearOutgoing()}
   const targetImage=targetPack?.matches('img')?targetPack:targetPack?.querySelector('img')
   if(targetImage)await withinBudget(decodeArtwork(targetImage).then(async ready=>{
@@ -958,7 +960,6 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   restorePrime()
   const cancel=playShelfFlight(pinned,screen,flight,headerEdge(),clearOutgoing)
   if(cancel){
-   crossed=true
    cancelShelfFlight=cancel
    if(outgoingShelf)exit=window.setTimeout(clearOutgoing,410)
   }else{
@@ -970,7 +971,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   }
  }
  if(returnPose)returnPose.style.transition=returnTransition
- if(view==='shelf')shelfEvents.enter(from==='detail',crossed?flight.id:undefined)
+ if(view==='shelf')shelfEvents.enter(from==='detail'?'restore':'open')
  if(view==='detail'){
   const artwork=$('.detail-stage .feature .pack:is(img), .detail-stage .feature .studio-pack img',screen)
   if(artwork){

@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 from v43_detail_fixtures import assets, products, root
 
-probe = """window.flights=[];
+probe = """window.flights=[];window.returnLayers=[];
 const animate=Element.prototype.animate;
 Element.prototype.animate=function(frames, options) {
  const phase=this.dataset.shelfFlight;
@@ -16,6 +16,13 @@ Element.prototype.animate=function(frames, options) {
    from.left+m.e,from.top+m.f,from.width*m.a,from.height*m.d],
    start:[from.left,from.top,from.width,from.height],
    destination:this.children[1]?.src});
+ }
+ if(this.matches('.shelf-flight-paint') || this.closest('.shelf-grid')){
+  returnLayers.push({
+   paint:this.matches('.shelf-flight-paint'),
+   slide:frames.some(f=>typeof f.transform==='string'&&f.transform.startsWith('translate3d(0,109%')),
+   card:this.matches('.pair,.ensemble,.name-text,strong,.price-line')
+  });
  }
  return animate.apply(this,arguments);
 };"""
@@ -57,6 +64,10 @@ def case(page, width, height, reduced):
     expect(ghost).to_have_count(0)
     expect(target).to_be_visible()
     detail=box(target)
+    # Reset motion probes immediately before Back; the initial shelf entrance still moves.
+    if not reduced:
+        assert any(row['paint'] and row['slide'] for row in page.evaluate('returnLayers'))
+    page.evaluate('returnLayers.length=0')
     # The in-app Back hits the same history path as Android/browser Back.
     back=page.locator('#stage>.detail :is(.return-list-heading,.return-list-purchase):visible').first
     back.focus()
@@ -64,6 +75,11 @@ def case(page, width, height, reduced):
     expect(card).to_be_focused()
     expect(ghost).to_have_count(0)
     expect(pack).to_be_visible()
+    expect(page.locator('[data-shelf-flight-landing]')).to_have_count(0)
+    layers=page.evaluate('returnLayers')
+    assert not any(row['card'] or row['slide'] for row in layers),layers
+    if not reduced:
+        assert len([row for row in layers if row['paint']])==1,layers
     expect(page).to_have_url(re.compile(r'#san-pham\?category=drinks$'))
     assert abs(page.evaluate('scrollY')-scroll)<3
     close(box(pack),before)

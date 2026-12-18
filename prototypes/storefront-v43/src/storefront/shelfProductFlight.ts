@@ -114,9 +114,13 @@ export function playShelfFlight(
  if(opening)wave.style.background=flight.paint
  wave.append(paint)
  surface?.after(wave)
- const move=['translate3d(0,109%,0)','translate3d(0,0,0)']
- track(animate(paint,(opening?move:[...move].reverse()).map(transform=>({transform})),390,0,ease,'both'))
- if(opening){
+ if(!opening){
+  // Blend the old palette in place. A downward wipe leaves a thin moving
+  // stripe at the bottom of the shelf long after the background feels settled.
+  paint.classList.add('shelf-flight-return-fade')
+  track(animate(paint,[{opacity:1},{opacity:0}],230,0,'ease-out','both'))
+ }else{
+  track(animate(paint,[{transform:'translate3d(0,109%,0)'},{transform:'translate3d(0,0,0)'}],390,0,ease,'both'))
   track(animate(surface,[{opacity:0},{opacity:0}],390,0,ease,'both'))
   track(rise(screen.querySelector('.product-intro'),'7px',90,235,0))
   track(rise(screen.querySelector('.detail-depth'),'9px',170,250,0))
