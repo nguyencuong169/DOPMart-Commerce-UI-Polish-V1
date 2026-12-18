@@ -186,3 +186,42 @@
  #viewport .shop-grid.promo-list-grid:not(:has(.shop-card:nth-child(7))){--pack-limit:min(24svh,13vw)}
  #viewport .shop-grid.promo-list-grid:not(:has(.shop-card:nth-child(7))) .shop-card{flex-basis:calc(100% / 3)}
 }
+
+/* 18. Group shopping parity with apps/storefront. */
+/* "Đang mua cho nhóm": a floating strip while add buttons fill the group basket. */
+.group-mode-signal{position:fixed;z-index:58;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);
+ display:flex;align-items:center;gap:4px;max-inline-size:calc(100vw - 24px);padding:4px 4px 4px 16px;border-radius:999px;
+ background:color-mix(in srgb,var(--base) 90%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+ border:1px solid #ffffff2e;color:#fff;box-shadow:0 18px 40px -18px #04102e99;font-size:.875rem}
+.group-mode-signal[data-state=paused]{border-color:#ffffff1f}
+.group-mode-text{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;margin-inline-end:6px}
+.group-mode-text .ico{width:18px;height:18px}
+.group-mode-text strong{font-weight:600}
+.group-mode-link{min-block-size:44px;padding-inline:14px;border-radius:999px;font-weight:500;white-space:nowrap}
+.group-mode-link:first-of-type{background:#fff;color:#123a77;font-weight:600}
+.group-mode-link:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:800px),(max-width:1000px) and (max-aspect-ratio:11/10),(orientation:landscape) and (max-height:525px){
+ .group-mode-signal{left:12px;right:12px;transform:none;max-inline-size:480px;margin-inline:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 74px);
+  font-size:.8125rem;padding-inline-start:12px;border-radius:18px}
+ .group-mode-text{flex:1;min-inline-size:0;white-space:normal;line-height:1.3;margin-inline-end:2px}
+ .group-mode-link{padding-inline:10px;flex:none}
+ #viewport:has(.group-mode-signal)[data-view=shelf] .shelf-grid{padding-bottom:144px}
+}
+@media(max-width:400px){
+ .group-mode-signal{flex-wrap:wrap;row-gap:2px;padding:8px 6px 6px}
+ .group-mode-text{flex:1 0 100%;padding-inline:8px}
+ .group-mode-link{flex:1 1 0}
+}
+@media(min-width:801px) and (min-aspect-ratio:11/10){#viewport:has(.group-mode-signal)[data-view=shelf] .shelf-grid{padding-bottom:84px}}
+/* Cart: "Gom đơn cùng đồng nghiệp" entry (storefront CartGroupEntry). */
+#drawer .cart-group-entry{display:grid;gap:10px 20px;padding:16px;margin-bottom:16px;border-radius:16px;border:1px solid #ffffff24;background:#ffffff0f}
+#drawer .cart-group-intro h3{font-size:1rem;font-weight:600;margin:0}
+#drawer .cart-group-intro p{margin:4px 0 0;font-size:.875rem;opacity:.8}
+#drawer .cart-group-controls{display:grid;grid-template-columns:minmax(100px,1fr) minmax(104px,1fr);gap:8px}
+#drawer .cart-group-controls select{min-block-size:44px;border-radius:12px;padding-inline:12px;background:#ffffff14;color:inherit;border:1px solid #ffffff3d;font:inherit}
+#drawer .cart-group-controls select option{color:#123a77}
+#drawer .cart-group-cta{min-block-size:44px;margin:0}
+#drawer .cart-group-links{display:flex;flex-wrap:wrap;gap:2px 16px}
+#drawer .cart-group-link{min-block-size:44px;font-size:.875rem;font-weight:500;text-decoration:underline;text-underline-offset:.25em}
+#drawer .cart-group-invite input{min-block-size:44px}
+@media(min-width:901px){#drawer .cart-group-entry{grid-template-columns:minmax(0,1fr) auto;align-items:center}#drawer .cart-group-links,#drawer .cart-group-invite{grid-column:1/-1}}

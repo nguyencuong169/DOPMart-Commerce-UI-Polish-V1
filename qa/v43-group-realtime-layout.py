@@ -99,7 +99,7 @@ with sync_playwright() as p:
     member, md = session(member_token, 390, 844)
     device, dd = session(member_token, 375, 812)
     host.goto(BASE + "/#dat-hang-nhom")
-    hd.get_by_label("Tên nhóm").fill("Nhóm ăn nhẹ chiều nay")
+    expect(hd.get_by_label("Tên nhóm")).to_have_count(0)
     hd.get_by_role("button", name="Tạo nhóm").click()
     expect(host).to_have_url(re.compile("#tham-gia/[A-Za-z0-9_-]+$"))
     room = host.url
@@ -111,7 +111,8 @@ with sync_playwright() as p:
     expect(dd.get_by_role("heading",name="Phần của bạn")).to_be_visible()
     expect(hd.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
     expect(md.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
-    expect(hd.get_by_label("Chọn sản phẩm")).to_be_visible()
+    # Storefront parity: no in-room picker; the room offers "Tiếp tục mua sắm".
+    expect(hd.get_by_label("Chọn sản phẩm")).to_have_count(0)
     desktop_footer = hd.locator(".group-page-actions").evaluate("""node => {
       const total = node.querySelector(".price-row");
       const action = node.querySelector("button");
@@ -121,36 +122,43 @@ with sync_playwright() as p:
               totalFlex:getComputedStyle(total).flex, actionFlex:getComputedStyle(action).flex};
     }""")
     assert desktop_footer["sameRow"], desktop_footer
-    md.get_by_role("button",name="Thêm món",exact=True).click()
-    pick = hd.get_by_label("Chọn sản phẩm")
-    pick.select_option(SKU)
-    pick.focus()
-    pick.evaluate("e=>e.dataset.focusProof='kept'")
-    md.get_by_label("Chọn sản phẩm").select_option(SKU)
+    keep = hd.get_by_role("button", name="Tiếp tục mua sắm", exact=True)
+    keep.focus()
+    keep.evaluate("e=>e.dataset.focusProof='kept'")
+    md.get_by_role("button", name="Tiếp tục mua sắm", exact=True).click()
+    expect(member.get_by_test_id("group-shopping-mode")).to_have_text("Đang mua cho nhóm")
+    member.locator("#topbar [data-act=find]:visible").click()
+    md.get_by_role("searchbox").fill("Red Bull Extra")
+    row = md.locator("#results .row").filter(has=member.get_by_text("Red Bull Extra", exact=True))
+    expect(row).to_have_count(1)
     start = time.monotonic()
-    md.get_by_role("button", name="Thêm món", exact=True).click()
+    with member.expect_response(lambda r: r.request.method == "PUT" and "/items/" + SKU in r.url) as added:
+        row.locator("[data-act=quick-add]").click()
+    assert added.value.ok, added.value.status
     expect(hd.get_by_text("Red Bull Extra", exact=True)).to_be_visible(timeout=2000)
     expect(dd.get_by_text("Red Bull Extra", exact=True)).to_be_visible(timeout=2000)
     latency = round((time.monotonic()-start)*1000)
     assert all(200 in captures for captures in streams.values()), streams
-    expect(pick).to_be_focused()
-    expect(pick).to_have_value(SKU)
-    expect(pick).to_have_attribute("data-focus-proof", "kept")
+    expect(keep).to_be_focused()
+    expect(keep).to_have_attribute("data-focus-proof", "kept")
+    member.keyboard.press("Escape")
+    member.locator(".group-mode-signal [data-act=browse-group]").click()
+    expect(md.get_by_role("heading", name="Phần của bạn")).to_be_visible()
     assert api("/commerce/cart", member_token) == []
 
-    md.get_by_role("button", name="Chốt phần của tôi").click()
+    md.get_by_role("button", name="Xác nhận chọn xong").click()
     check_widths(member, md, "Xác nhận chốt", "xac-nhan-phan")
     md.get_by_role("button", name="Quay lại chọn món").click()
-    expect(md.get_by_role("heading", name="Chọn món")).to_be_visible()
+    expect(md.get_by_role("button", name="Tiếp tục mua sắm", exact=True)).to_be_visible()
     length_in_room = host.evaluate("history.length")
     # Host confirms first. SSE from the member’s final confirmation advances the host.
     for drawer in (hd, md):
-        drawer.get_by_role("button", name=re.compile("Chốt phần của tôi|Chốt không lấy món")).click()
+        drawer.get_by_role("button", name="Xác nhận chọn xong").click()
         drawer.get_by_role("button", name="Xác nhận chốt", exact=True).click()
     expect(md.get_by_role("heading", name="Giỏ hàng đã khóa")).to_be_visible(timeout=2000)
     # Another open tab must become read-only when this role confirms or the room locks.
     expect(dd.get_by_role("heading",name="Giỏ hàng đã khóa")).to_be_visible()
-    expect(dd.get_by_role("button",name="Thêm món",exact=True)).to_have_count(0)
+    expect(dd.get_by_role("button",name="Tiếp tục mua sắm",exact=True)).to_have_count(0)
     assert api("/commerce/cart", member_token) == []
     assert api("/commerce/group-orders/invite/" + room.rsplit("/", 1)[-1], member_token)["itemCount"] == 1
 
@@ -237,5 +245,5 @@ with sync_playwright() as p:
     assert api("/commerce/orders", owner_token) == []
     assert api("/commerce/cart", owner_token) == personal
     assert not errors, errors
-    print(f"PASS native V43 SSE room + catalog across three browser sessions in {latency} ms; picker focus retained; ready/delivery/COD at six sizes; direct member URL denied, reload and Back preserve room scope and personal cart; no order submitted.")
+    print(f"PASS native V43 SSE room + catalog across three browser sessions in {latency} ms; room focus retained; ready/delivery/COD at six sizes; direct member URL denied, reload and Back preserve room scope and personal cart; no order submitted.")
     browser.close()

@@ -37,13 +37,14 @@ with sync_playwright() as pw:
                 expect(nav).to_be_hidden()
                 expect(menu).to_be_visible()
             else:
-                expect(nav.get_by_role("button")).to_have_count(6)
+                expect(nav.get_by_role("button")).to_have_count(4)
                 expect(nav).to_be_visible()
                 current=nav.locator("[aria-current=page]")
                 if active:
                     expect(current).to_have_attribute("aria-label",active)
-                    assert current.evaluate("el=>getComputedStyle(el).backgroundColor")== "rgba(0, 0, 0, 0)"
-                    assert current.evaluate("el=>getComputedStyle(el,'::after').transform").startswith("matrix(1, 0, 0, 1,")
+                    # Active section is a solid pill (no underline marker) since the text-only header.
+                    assert current.evaluate("el=>getComputedStyle(el).backgroundColor")!= "rgba(0, 0, 0, 0)"
+                    assert current.evaluate("el=>getComputedStyle(el,'::after').display")=="none"
                 else:
                     expect(current).to_have_count(0)
             dimensions=header.evaluate("""e=>[e.offsetHeight,...['.brand','#nav','.bar-end'].map(s=>{
@@ -92,8 +93,9 @@ with sync_playwright() as pw:
         if not compact:
             page.goto(root+"/#")
             nav.get_by_role("button",name="Đặt hàng nhóm",exact=True).click()
-            expect(page.locator("#drawer")).to_be_visible()
-            expect(nav.locator("[aria-current=page]")).to_have_attribute("data-act","group")
+            # Storefront parity: "Đặt nhóm" opens the cart at its group entry.
+            expect(page.locator("#drawer #cart-group-order")).to_be_visible()
+            expect(page.locator("#cart-group-duration")).to_be_focused()
             if width==1440:
                 header.screenshot(path=str(shots/"1440-header-group.png"))
             page.keyboard.press("Escape")
