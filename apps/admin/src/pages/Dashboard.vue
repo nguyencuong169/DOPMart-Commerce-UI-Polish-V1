@@ -18,7 +18,6 @@ import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import type { ProductSkuItem } from "../types/admin";
 import OrderItemThumb from "../components/common/OrderItemThumb.vue";
-import { receiptUnit } from "../utils/orderDisplay";
 import { matchesAdminSearch } from "../utils/adminSearch";
 import { isPeriodKey, latestRequest, vietnamDayKey, vietnamPeriod, type PeriodKey } from "../composables/periodFilter";
 import type { DashboardStats } from "../types/financialReport";
@@ -45,12 +44,6 @@ const hasDashboardAccess = computed(() =>
 type RealOrder = {
   id: string;
   status: string;
-  subtotal?: number;
-  shippingFee?: number;
-  discount?: number;
-  merchandiseDiscount?: number;
-  shippingDiscount?: number;
-  promotionCode?: string | null;
   total: number;
   recipient: string;
   createdAt: string;
@@ -60,9 +53,6 @@ type RealOrder = {
     productNameAtSale?: string | null;
     imagePath?: string | null;
     quantity: number;
-    unitPrice: number;
-    unitName?: string | null;
-    unitMultiplier?: number;
   }[];
 };
 const realOrders = ref<RealOrder[]>([]);
@@ -77,25 +67,10 @@ const realStatusToDashboard: Record<string, OrderStatus> = {
 
 const RECENT_ORDER_LIMIT = 10;
 
-const selectedOrder = ref<RealOrder | null>(null);
-const detailPanelOpen = ref(false);
-
+// Both entry points must use the same order drawer, saved amounts and print path.
 function openOrderDetail(o: { id: string }) {
-  const real = realOrders.value.find((r) => r.id === o.id) || null;
-  if (real) {
-    selectedOrder.value = real;
-    detailPanelOpen.value = true;
-  }
-}
-
-function closeOrderDetail() {
-  detailPanelOpen.value = false;
-  selectedOrder.value = null;
-}
-
-function printDashboardReceipt() {
-  if (!selectedOrder.value || !detailPanelOpen.value) return;
-  window.print();
+  if (!maySeeOrders.value) return;
+  void router.push({ path: "/orders", query: { order: o.id, period: activePeriod.value } });
 }
 
 function openReport(kpi: string) {
@@ -367,15 +342,6 @@ const allRealOrders = computed(() =>
     .filter((o) => matchesAdminSearch(searchQuery.value, o.id, o.customer, o.products, o.statusLabel))
 );
 
-function productName(productId: string): string {
-  const p = catalog.products.find((pp) => pp.id === productId);
-  return p ? p.name : productId;
-}
-
-function mappedOrderStatus(o: RealOrder): OrderStatus {
-  return realStatusToDashboard[o.status] || "wait";
-}
-
 const lowStockProducts = computed(() =>
   catalogLoaded.value
     ? catalog.products
@@ -405,11 +371,6 @@ function dashboardOrderStatusLabel(status: string) {
   return Object.hasOwn(dashboardOrderStatusLabels, status) ? dashboardOrderStatusLabels[status] : "Chưa xác định";
 }
 
-function receiptFootStatusText(status: string): string {
-  if (status === "completed") return "Đã thanh toán & hoàn tất hóa đơn";
-  if (status === "cancelled") return "Đơn hàng đã hủy. Không cần thanh toán.";
-  return "Chờ xác nhận / thanh toán COD khi nhận hàng";
-}
 </script>
 
 <template>
@@ -823,116 +784,6 @@ function receiptFootStatusText(status: string): string {
       </div>
     </div>
   </section>
-
-  <Teleport to="body">
-    <div
-      v-if="detailPanelOpen"
-      class="pos-drawer-backdrop"
-      @click.self="closeOrderDetail"
-    >
-      <div
-        class="pos-drawer-panel"
-        :class="`pos-drawer--${
-          selectedOrder ? statusTone[mappedOrderStatus(selectedOrder)] || 'neon' : 'neon'
-        }`"
-      >
-        <div class="pos-drawer-head">
-          <h3 class="pos-drawer-head-title">
-            BIÊN LAI 80MM // {{ selectedOrder?.id || "" }}
-          </h3>
-          <button
-            type="button"
-            class="act-btn"
-            @click="closeOrderDetail"
-            aria-label="Đóng"
-          >
-            ✕
-          </button>
-        </div>
-        <div class="pos-drawer-body">
-          <div v-if="selectedOrder" class="receipt-80mm">
-            <div class="r80-store-head">
-              <div class="r80-logo-badge">DOP&nbsp;MART&nbsp;SYSTEM</div>
-              <div style="font-size: 10px; color: #334155; font-weight: 700">
-                QUẦY POS_01 • 128 NGUYỄN TRÃI
-              </div>
-            </div>
-            <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
-            <div
-              class="r80-status-stamp"
-              :class="
-                  'r80-status-stamp--' +
-                    mappedOrderStatus(selectedOrder)
-                "
-            >
-              <span>TRẠNG THÁI BILL</span>
-              <span>
-                {{
-                  dashboardOrderStatusLabel(selectedOrder.status)
-                }}
-              </span>
-            </div>
-            <div class="r80-meta-grid">
-              <div class="r80-meta-row">
-                <span>Số hóa đơn:</span><b>{{ selectedOrder.id }}</b>
-              </div>
-              <div class="r80-meta-row">
-                <span>Khách hàng:</span><b>{{ selectedOrder.recipient }}</b>
-              </div>
-              <div class="r80-meta-row">
-                <span>Tổng tiền:</span
-                ><b> {{ selectedOrder.total.toLocaleString("vi-VN") }}đ </b>
-              </div>
-            </div>
-            <div
-              v-for="i in selectedOrder.items"
-              class="r80-item"
-              :key="i.id"
-            >
-              <span>{{ i.productNameAtSale || productName(i.productId) }} · {{ receiptUnit(i) }}</span>
-              <b> {{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ </b>
-            </div>
-            <div v-if="selectedOrder.subtotal !== undefined" class="r80-item" style="border-bottom: none; padding-bottom: 2px">
-              <span>Tạm tính:</span>
-              <span>{{ selectedOrder.subtotal.toLocaleString("vi-VN") }}đ</span>
-            </div>
-            <div v-if="(selectedOrder.merchandiseDiscount ?? 0) > 0" class="r80-item" style="border-bottom: none; padding-block: 2px">
-              <span>Ưu đãi{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
-              <b>-{{ (selectedOrder.merchandiseDiscount ?? 0).toLocaleString("vi-VN") }}đ</b>
-            </div>
-            <div class="r80-item" style="padding-top: 2px">
-              <span>Phí giao hàng:</span>
-              <span>{{ (selectedOrder.shippingFee ?? 0) === 0 ? "Miễn phí" : (selectedOrder.shippingFee ?? 0).toLocaleString("vi-VN") + "đ" }}</span>
-            </div>
-            <div v-if="(selectedOrder.shippingDiscount ?? 0) > 0" class="r80-item">
-              <span>Giảm phí giao{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
-              <b>-{{ (selectedOrder.shippingDiscount ?? 0).toLocaleString("vi-VN") }}đ</b>
-            </div>
-            <div class="r80-grand-total">
-              <span>TỔNG CỘNG</span>
-              <span> {{ selectedOrder.total.toLocaleString("vi-VN") }}đ </span>
-            </div>
-            <div class="r80-foot-note">
-              <span style="font-size: 10px; color: #475569; font-weight: 700">
-                {{ receiptFootStatusText(selectedOrder.status) }}
-              </span>
-              <span>★ SMALL MONEY - BIG HAPPY ★</span>
-            </div>
-          </div>
-        </div>
-        <div class="pos-drawer-foot">
-          <button type="button" class="pos-btn" @click="closeOrderDetail">Đóng</button>
-          <button
-            type="button"
-            class="pos-btn pos-btn--neon"
-            @click="printDashboardReceipt"
-          >
-            In bill 80mm
-          </button>
-        </div>
-      </div>
-    </div>
-  </Teleport>
 
 </template>
 
@@ -1356,231 +1207,6 @@ function receiptFootStatusText(status: string): string {
   background: var(--neon);
 }
 
-/* ---- Order detail drawer ---- */
-.pos-drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-overlay);
-  background: rgba(4, 6, 9, 0.78);
-  display: flex;
-  justify-content: flex-end;
-}
-
-.pos-drawer-panel {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 440px;
-  height: 100%;
-  background: var(--surface-pos);
-  border-top: 1.5px dashed var(--line-neon);
-  border-bottom: 1.5px dashed var(--line-neon);
-  border-right: 1.5px dashed var(--line-neon);
-  border-left: 4px solid var(--neon);
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  animation: posDrawerIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-  transition: border-left-color 0.18s ease;
-}
-
-.pos-drawer--amber {
-  border-left-color: var(--amber);
-}
-.pos-drawer--coral {
-  border-left-color: var(--coral);
-}
-.pos-drawer--sky {
-  border-left-color: var(--sky);
-}
-
-@keyframes posDrawerIn {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.pos-drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 12px;
-  margin-bottom: 14px;
-  border-bottom: 1.5px dashed var(--line-crisp);
-}
-
-.pos-drawer-head-title {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-family: var(--font-mono);
-  font-size: var(--fs-lg);
-  font-weight: 800;
-  color: var(--neon);
-}
-
-.pos-drawer-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pos-drawer-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding-top: 14px;
-  margin-top: 16px;
-  border-top: 1.5px dashed var(--line-crisp);
-}
-
-.receipt-80mm {
-  position: relative;
-  background: #f8fafc;
-  color: #0f172a;
-  padding: 22px 18px 24px;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.55;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
-  border-left: 1px solid #cbd5e1;
-  border-right: 1px solid #cbd5e1;
-  margin-top: 10px;
-}
-
-.receipt-80mm::before,
-.receipt-80mm::after {
-  content: "";
-  position: absolute;
-  left: -1px;
-  right: -1px;
-  height: 7px;
-  background-size: 12px 7px;
-  background-repeat: repeat-x;
-}
-
-.receipt-80mm::before {
-  top: -7px;
-  background-image: linear-gradient(135deg, transparent 50%, #f8fafc 50%),
-    linear-gradient(225deg, transparent 50%, #f8fafc 50%);
-  background-position: 0 0, 6px 0;
-}
-
-.receipt-80mm::after {
-  bottom: -7px;
-  background-image: linear-gradient(45deg, transparent 50%, #f8fafc 50%),
-    linear-gradient(315deg, transparent 50%, #f8fafc 50%);
-  background-position: 0 0, 6px 0;
-}
-
-.r80-store-head {
-  text-align: center;
-  padding-bottom: 12px;
-  border-bottom: 1.5px dashed #64748b;
-}
-
-.r80-logo-badge {
-  display: inline-block;
-  background: #0f172a;
-  color: #4ade80;
-  font-weight: 800;
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  padding: 3px 10px;
-  border-radius: 4px;
-  margin-bottom: 6px;
-}
-
-.r80-title {
-  text-align: center;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  color: #090c10;
-  margin: 12px 0 8px;
-}
-
-.r80-meta-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 9px 0 10px;
-  margin-bottom: 6px;
-  border-bottom: 1px dashed #94a3b8;
-  font-size: 11px;
-  color: #1e293b;
-}
-
-.r80-meta-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.r80-status-stamp {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 10px 0 8px;
-  padding: 7px 10px;
-  border-radius: 5px;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  border: 1.5px dashed currentColor;
-}
-
-.r80-status-stamp--wait {
-  color: #92400e;
-  background: rgba(251, 191, 36, 0.16);
-}
-
-.r80-status-stamp--go {
-  color: #075985;
-  background: rgba(56, 189, 248, 0.16);
-}
-
-.r80-status-stamp--done {
-  color: #166534;
-  background: rgba(74, 222, 128, 0.18);
-}
-
-.r80-item {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px dotted #cbd5e1;
-}
-
-.r80-grand-total {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 0;
-  margin: 10px 0 12px;
-  border-top: 1.5px solid #0f172a;
-  border-bottom: 1.5px solid #0f172a;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.r80-foot-note {
-  text-align: center;
-  padding-top: 6px;
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #0f172a;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 /* ---- Time-limited period-change feedback ---- */
 .period-flash {
   animation: periodFlash 0.6s ease;
@@ -1602,44 +1228,6 @@ function receiptFootStatusText(status: string): string {
   .pos-bento-2 {
     gap: 12px;
   }
-  .pos-drawer-backdrop {
-    align-items: flex-end;
-  }
-  .pos-drawer-panel {
-    width: 100%;
-    max-width: 100%;
-    height: auto;
-    max-height: 90dvh;
-    border-left-width: 1.5px;
-    border-left-style: dashed;
-    border-top: 4px solid var(--neon);
-    border-radius: 16px 16px 0 0;
-    padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
-    animation: posDrawerInMobile 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .pos-drawer--amber.pos-drawer-panel {
-    border-top-color: var(--amber);
-    border-left-color: var(--line-amber);
-  }
-  .pos-drawer--coral.pos-drawer-panel {
-    border-top-color: var(--coral);
-    border-left-color: var(--line-coral);
-  }
-  .pos-drawer--sky.pos-drawer-panel {
-    border-top-color: var(--sky);
-    border-left-color: var(--line-sky);
-  }
-  .pos-drawer-head .act-btn {
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .pos-drawer-foot {
-    flex-wrap: wrap;
-  }
-  .pos-drawer-foot .pos-btn {
-    flex: 1 1 auto;
-    min-height: 44px;
-  }
   .cat-bar-row {
     min-height: 44px;
     padding: 9px 10px;
@@ -1648,14 +1236,7 @@ function receiptFootStatusText(status: string): string {
     min-height: 48px;
     padding: 12px 4px;
   }
-  @keyframes posDrawerInMobile {
-    from {
-      transform: translateY(100%);
-    }
-    to {
-      transform: translateY(0);
-    }
-  }
+
 }
 
 /* Mobile breakpoints */
@@ -2059,66 +1640,6 @@ function receiptFootStatusText(status: string): string {
     overflow-y: auto;
     overscroll-behavior: auto;
     scrollbar-width: thin;
-  }
-}
-</style>
-<style scoped>
-@media print {
-  @page {
-    size: 80mm auto;
-    margin: 3mm;
-  }
-  :global(html),
-  :global(body) {
-    background: #fff !important;
-    margin: 0 !important;
-  }
-  :global(body *) {
-    visibility: hidden !important;
-  }
-  :global(.pos-drawer-backdrop),
-  :global(.pos-drawer-panel),
-  :global(.pos-drawer-body),
-  :global(.receipt-80mm),
-  :global(.receipt-80mm *) {
-    visibility: visible !important;
-  }
-  :global(.pos-drawer-backdrop) {
-    display: block !important;
-    position: static !important;
-    inset: auto !important;
-    background: transparent !important;
-  }
-  :global(.pos-drawer-panel) {
-    display: block !important;
-    position: static !important;
-    width: auto !important;
-    max-width: none !important;
-    height: auto !important;
-    max-height: none !important;
-    padding: 0 !important;
-    overflow: visible !important;
-    transform: none !important;
-    border: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-  :global(.pos-drawer-head),
-  :global(.pos-drawer-foot) {
-    display: none !important;
-  }
-  :global(.pos-drawer-body) {
-    display: block !important;
-    overflow: visible !important;
-  }
-  :global(.receipt-80mm) {
-    width: 80mm !important;
-    max-width: 80mm !important;
-    margin: 0 auto !important;
-    padding: 3mm !important;
-    box-shadow: none !important;
-    border: 0 !important;
-    break-inside: avoid;
   }
 }
 </style>

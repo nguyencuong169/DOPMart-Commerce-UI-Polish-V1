@@ -19,7 +19,7 @@ import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import { orderChannel, orderItemName, orderItemNames, orderDateTime, orderTime, receiptUnit } from "../utils/orderDisplay";
 import { printOrderReceiptPaper } from "../utils/orderReceiptPrint";
-import { receiptFootStatusText, unclassifiedReceiptDiscount } from "../utils/orderReceiptPresentation";
+import { receiptFootStatusText, receiptDiscountReconciliation } from "../utils/orderReceiptPresentation";
 
 type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string|null;createdAt:string};
 type Order = {
@@ -87,6 +87,7 @@ const selectedDataStale = ref(false);
 const currentPage = ref(1);
 const panelOpen = ref(false);
 const selectedOrder = ref<Order | null>(null);
+const selectedDiscount = computed(() => selectedOrder.value ? receiptDiscountReconciliation(selectedOrder.value) : null);
 const receiptPanel = ref<HTMLElement | null>(null);
 const receiptPaper = ref<HTMLElement | null>(null);
 const receiptPrintError = ref("");
@@ -99,6 +100,12 @@ const { rememberTrigger } = useDialogFocus(panelOpen, receiptPanel, {
 const activeStatus = ref("all");
 const searchQuery = useAdminHeaderSearch();
 const channelFilter = ref("all");
+const linkedOrderId = computed(() => typeof route.query.order === "string"
+  && route.query.order.length <= 200 ? route.query.order : "");
+const linkedOrderLoading = ref(false);
+const linkedOrderError = ref("");
+let linkedOrderRequest = 0;
+
 
 const activePeriod = computed<PeriodKey>(() => isPeriodKey(route.query.period) ? route.query.period : "today");
 const isBacklog = computed(() => route.query.scope === "backlog");
@@ -134,7 +141,7 @@ watchEffect(()=>shellActions.setActions([
     onChange: setPeriod
   }] : []),
   { type: 'button', label: '↻ Làm mới', class: 'orders-refresh-action', variant: 'filter',
-    disabled: busy.value || isRefreshing.value || confirmOpen.value, onClick: () => { void refreshManually(); } }
+    disabled: busy.value || isRefreshing.value || linkedOrderLoading.value || confirmOpen.value, onClick: () => { void refreshManually(); } }
 ]));
 
 const next: Record<string, string[]> = {
@@ -291,6 +298,7 @@ async function refreshManually() {
   if (busy.value || isRefreshing.value || confirmOpen.value) return;
   const trigger = document.activeElement;
   await load();
+  if (linkedOrderId.value && !panelOpen.value) await openLinkedOrder(linkedOrderId.value);
   await nextTick();
   if (!(trigger instanceof HTMLElement) || !trigger.classList.contains("orders-refresh-action")) return;
   if (document.activeElement === document.body || document.activeElement === trigger) {
@@ -417,7 +425,44 @@ async function change(order: Order, status: string, event: MouseEvent) {
     if (reconciled && !panelOpen.value) mutationFeedback.value?.scrollIntoView({ block: "nearest" });
   }
 }
+async function openLinkedOrder(id: string) {
+  const request = ++linkedOrderRequest;
+  linkedOrderError.value = "";
+  linkedOrderLoading.value = !!id;
+  if (!id) return;
+  try {
+    const order = await adminRequest<Order>("/orders/" + encodeURIComponent(id));
+    if (request !== linkedOrderRequest || linkedOrderId.value !== id || !staff.value) return;
+    rememberTrigger(null);
+    selectedOrder.value = order;
+    selectedDataStale.value = false;
+    panelOpen.value = true;
+  } catch (err) {
+    if (request !== linkedOrderRequest) return;
+    linkedOrderError.value = err instanceof AdminRequestError && err.status === 404
+      ? "Không tìm thấy đơn đã chọn."
+      : accessDenied(err) ? "Không có quyền xem đơn đã chọn hoặc phiên đã hết hạn."
+      : "Không tải được đơn đã chọn. Chọn Làm mới để thử lại.";
+  } finally {
+    if (request === linkedOrderRequest) linkedOrderLoading.value = false;
+  }
+}
+watch(linkedOrderId, id => {
+  if (panelOpen.value && id && selectedOrder.value?.id !== id) {
+    panelOpen.value = false;
+    selectedOrder.value = null;
+  }
+  void openLinkedOrder(id);
+}, { immediate: true });
+
+function clearLinkedOrder() {
+  linkedOrderRequest++;
+  linkedOrderError.value = "";
+  linkedOrderLoading.value = false;
+  if (linkedOrderId.value) void router.replace({ query: { ...route.query, order: undefined } });
+}
 function openOrder(order: Order, event: MouseEvent) {
+  clearLinkedOrder();
   const target = event.currentTarget as HTMLElement | null;
   rememberTrigger(target instanceof HTMLButtonElement
     ? target
@@ -427,6 +472,7 @@ function openOrder(order: Order, event: MouseEvent) {
   panelOpen.value = true;
 }
 function closePanel() {
+  clearLinkedOrder();
   panelOpen.value = false;
   selectedOrder.value = null;
   selectedDataStale.value = false;
@@ -494,6 +540,7 @@ onMounted(() => {
   window.addEventListener("focus", refreshOrdersWhenVisible);
 });
 onUnmounted(() => {
+  linkedOrderRequest++;
   generation++;
   window.clearTimeout(searchTimer);
   if (orderRefreshTimer !== undefined) window.clearInterval(orderRefreshTimer);
@@ -503,6 +550,8 @@ onUnmounted(() => {
 </script>
 <template>
   <div class="pos-orders-page">
+    <PosAlertBar v-if="linkedOrderLoading" tone="sky" role="status">Đang tải đơn đã chọn…</PosAlertBar>
+    <PosError v-else-if="linkedOrderError" :message="linkedOrderError" tone="coral" />
 
   <PosSkeleton v-if="loading && !results" :lines="3" :blocks="2" />
   <PosAlertBar v-if="isStale" tone="amber" role="status" data-testid="orders-stale">
@@ -881,7 +930,7 @@ onUnmounted(() => {
             :key="i.id"
           >
             <span class="r80-item-product">
-              <OrderItemThumb :image-path="i.imagePath" />
+              <OrderItemThumb :image-path="i.imagePath" on-receipt />
               <span>{{ orderItemName(i) }}<br /><small>{{ receiptUnit(i) }}</small></span>
             </span>
             <small v-if="selectedOrder.combos?.some(c => c.comboId === i.sourceComboId)">Trong combo</small>
@@ -903,15 +952,16 @@ onUnmounted(() => {
             <span>Giảm phí giao{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
             <b>-{{ (selectedOrder.shippingDiscount ?? 0).toLocaleString("vi-VN") }}đ</b>
           </div>
-          <div v-if="unclassifiedReceiptDiscount(selectedOrder) > 0" class="r80-item">
+          <div v-if="selectedDiscount && selectedDiscount.unclassifiedDiscount > 0" class="r80-item">
             <span>Ưu đãi chưa phân loại{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
-            <b>-{{ unclassifiedReceiptDiscount(selectedOrder).toLocaleString("vi-VN") }}đ</b>
+            <b>-{{ selectedDiscount.unclassifiedDiscount.toLocaleString("vi-VN") }}đ</b>
           </div>
           <div class="r80-grand-total">
             <span>{{ selectedOrder.status === "cancelled" ? "GIÁ TRỊ TRƯỚC KHI HỦY" : "TỔNG CỘNG" }}</span>
             <span>{{ selectedOrder.total.toLocaleString("vi-VN") }}đ</span>
           </div>
           <div class="r80-foot-note">
+            <span v-if="selectedDiscount?.needsReconciliation">Cần đối chiếu chi tiết tiền hàng và phí giao. Tổng tiền theo đơn đã lưu.</span>
             <span class="r80-foot-status">
               {{ receiptFootStatusText(selectedOrder.status, selectedOrder.payment) }}
             </span>

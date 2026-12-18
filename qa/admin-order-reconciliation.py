@@ -146,7 +146,7 @@ assert verify(start,till_now())==after
 print("CANCELED group no deduction/revenue; returned six reserved units",flush=True)
 # A legacy single order with an amount to collect, but no classified discount.
 mutate_fixture('''INSERT INTO "Order" (id,"customerId",status,subtotal,discount,total,"createdAt","completedAt")
-SELECT 'qa-legacy-unclassified',"customerId",'completed',10000,2000,8000,$2::timestamp,$2::timestamp FROM "Order" WHERE id=$1''',[sale["id"],utc_string(till_now()-timedelta(milliseconds=1))])
+SELECT 'qa-legacy-unclassified',"customerId",'completed',10000,0,8000,$2::timestamp,$2::timestamp FROM "Order" WHERE id=$1''',[sale["id"],utc_string(till_now()-timedelta(milliseconds=1))])
 legacy_id="qa-legacy-unclassified"
 old=next(r for r in report()["rows"] if r["id"]==legacy_id)
 assert (old["total"],old["merchandiseDiscount"],old["netMerchandiseRevenue"],
@@ -194,6 +194,44 @@ with sync_playwright() as pw:
     expect(page.locator('tbody tr').filter(has_text=sale["id"])).to_contain_text("75.100")
     expect(page.locator('tbody tr').filter(has_text=legacy_id)).to_contain_text("Giảm chưa phân loại")
     expect(page.locator(".revenue-summary--key").get_by_text(re.compile(f"{after[2]+8000:,}".replace(",",r"\.")+r"\s*₫"))).to_be_visible()
+    # Both Dashboard and a direct link (including orders outside the list period)
+    # must open the actual Admin Orders bill, never a separate POS receipt.
+    page.goto("http://127.0.0.1:5174/")
+    combo_row=page.locator("#ordersBody tr").filter(has_text="demo-order-combo")
+    combo_row.get_by_role("button",name="Xem ›").click()
+    expect(page).to_have_url(re.compile(r"/orders\?order=demo-order-combo"))
+    bill=page.locator(".receipt-80mm")
+    expect(bill).to_contain_text("DOP App")
+    expect(bill).to_contain_text("Combo đã mua")
+    expect(bill).to_contain_text("Trong combo")
+    expect(bill).not_to_contain_text("QUẦY POS_01")
+    expect(bill).not_to_contain_text("Đã thanh toán")
+    page.keyboard.press("Escape")
+    expect(bill).to_have_count(0)
+    expect(page).not_to_have_url(re.compile(r"[?&]order="))
+    page.go_back()
+    expect(page.locator("#ordersBody")).to_be_visible()
+
+    page.goto("http://127.0.0.1:5174/orders?order="+legacy_id)
+    expect(bill).to_contain_text("Ưu đãi chưa phân loại:")
+    expect(bill).to_contain_text("-2.000đ")
+    expect(bill).to_contain_text("8.000đ")
+
+    page.goto("http://127.0.0.1:5174/orders?order=qa-nonexistent")
+    expect(page.get_by_text("Không tìm thấy đơn đã chọn.",exact=True)).to_be_visible()
+    expect(bill).to_have_count(0)
+    once={"count":0}
+    def unavailable_once(route):
+        once["count"]+=1
+        if once["count"]==1: route.fulfill(status=503,json={"message":"Fixture unavailable"})
+        else: route.continue_()
+    pattern="**/api/admin/orders/"+sale["id"]
+    page.route(pattern,unavailable_once)
+    page.goto("http://127.0.0.1:5174/orders?order="+sale["id"])
+    expect(page.get_by_text("Không tải được đơn đã chọn. Chọn Làm mới để thử lại.",exact=True)).to_be_visible()
+    page.get_by_role("button",name=re.compile("Làm mới")).click()
+    expect(bill).to_contain_text(sale["id"])
+    page.unroute(pattern,unavailable_once)
     for width in [1440,768,375]:
         page.set_viewport_size({"width":width,"height":900})
         page.goto("http://127.0.0.1:5174/orders")
@@ -203,6 +241,9 @@ with sync_playwright() as pw:
         expect(page.locator(".receipt-80mm")).to_be_visible()
         names=page.locator(".receipt-80mm .r80-item-product img")
         expect(names).to_have_count(3)
+        assert page.locator(".receipt-80mm .order-item-thumb").evaluate_all(
+            "els => els.every(el => getComputedStyle(el).backgroundColor === 'rgb(255, 255, 255)')"
+        )
         for path in ("sku-00355/box.webp","sku-00355/packshot.webp","sku-07617/packshot.webp"):
             expect(names.and_(page.locator(f"img[src$='{path}']"))).to_have_count(1)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -211,8 +252,21 @@ with sync_playwright() as pw:
             if shots:
                 Path(shots).mkdir(parents=True,exist_ok=True)
                 page.locator('.r80-item-product').last.evaluate("el => el.scrollIntoView({block: 'center'})")
-                page.wait_for_function("[...document.querySelectorAll('.r80-item-product img')].every(img => img.naturalWidth > 0)")
+                names.evaluate_all("async els => { await Promise.all(els.map(img => img.decode())); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); }")
                 page.screenshot(path=str(Path(shots)/"anh-dung-quy-cach.png"),animations="disabled")
+    packid="unit-00355-pack"
+    mutate_fixture('UPDATE "ProductUnit" SET multiplier=6,name=$2 WHERE id=$1',[packid,"Lốc 6 hộp"])
+    try:
+        page.goto("http://127.0.0.1:5174/orders?order="+sale["id"])
+        saved=page.locator(".r80-item-product").filter(has_text="Lốc 4 hộp")
+        expect(saved).to_be_visible()
+        expect(saved.locator(".order-item-thumb svg")).to_have_count(1)
+        expect(saved.locator("img")).to_have_count(0)
+        expect(bill).not_to_contain_text("Lốc 6 hộp")
+        expect(bill).to_contain_text("75.100đ")
+    finally:
+        mutate_fixture('UPDATE "ProductUnit" SET multiplier=4,name=$2 WHERE id=$1',[packid,"Lốc 4 hộp"])
+    print("PASS: white receipt artwork, single Dashboard→Orders receipt, 404/retry, saved unit survives catalog edit.",flush=True)
     mutate_fixture('UPDATE "Order" SET "shippingFee"=3000,total=11000 WHERE id=$1',[legacy_id])
     page.goto("http://127.0.0.1:5174/")
     expect(page.locator("#revenueBarSvg .bar-col-group").last).to_have_attribute("data-val","—")
