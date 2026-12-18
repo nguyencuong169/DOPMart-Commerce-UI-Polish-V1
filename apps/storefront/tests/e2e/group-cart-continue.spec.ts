@@ -250,3 +250,34 @@ test('sticky signal and shopping destinations agree on mobile', async ({page}) =
   await expect.poll(() => personalWrites.length).toBe(1);
   expect(writes).toHaveLength(1);
 });
+
+test('carts, checkout and group history follow the Storefront content edges', async ({page}) => {
+  test.setTimeout(90000);
+  await fixture(page);
+  const contentEdges = (selector: string, inner = false) => page.locator(selector).first().evaluate((el, usePadding) => {
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return {
+      left: box.left + (usePadding ? parseFloat(style.paddingLeft) : 0),
+      right: box.right - (usePadding ? parseFloat(style.paddingRight) : 0),
+    };
+  }, inner);
+  for (const width of [320, 390, 768, 1440, 2048]) {
+    await page.setViewportSize({width, height:900});
+    await page.goto('/products');
+    const reference = await contentEdges('#catalog-view > .container', true);
+    await page.goto('/group-order/lunch');
+    await expect(page.getByRole('region',{name:'Giỏ hàng đồng nghiệp'})).toBeVisible();
+    const group = await contentEdges('.group-studio .gs-overview');
+    await page.goto('/group-orders');
+    const history = await contentEdges('.group-studio .group-history-page');
+    await page.goto('/cart');
+    const cart = await contentEdges('#cart-view > .container', true);
+    await page.goto('/checkout');
+    const checkout = await contentEdges('#checkout-view > .container', true);
+    for (const [name, edges] of Object.entries({group, history, cart, checkout})) {
+      expect(Math.abs(edges.left-reference.left), name+' left at '+width).toBeLessThan(1);
+      expect(Math.abs(edges.right-reference.right), name+' right at '+width).toBeLessThan(1);
+    }
+  }
+});

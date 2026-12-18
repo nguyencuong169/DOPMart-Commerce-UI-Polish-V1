@@ -1,23 +1,6 @@
-/* Shared geometry and surfaces for the personal cart and the Storefront group room. */
+/* Cart-specific panels reuse the shared Storefront .container for page width. */
 .cart-workspace {
-  --cart-workspace-width: 1200px;
-  --cart-workspace-gutter: clamp(14px, 3vw, 36px);
-  --cart-workspace-space: clamp(14px, 1.5vw, 20px);
   --cart-workspace-panel-padding: clamp(14px, 1.65vw, 24px);
-}
-
-#cart-view.cart-workspace > .cart-workspace-body,
-.group-studio.cart-workspace[data-presentation="commerce"] {
-  box-sizing: border-box;
-  width: min(var(--cart-workspace-width), calc(100% - 2 * var(--cart-workspace-gutter)));
-  max-width: none;
-  margin-inline: auto;
-  padding-inline: 0;
-}
-
-#cart-view.cart-workspace .purchase-layout,
-#cart-view.cart-workspace .purchase-column {
-  gap: var(--cart-workspace-space);
 }
 
 #cart-view.cart-workspace .purchase-layout { align-items: start; }
@@ -28,7 +11,7 @@
 }
 
 #cart-view.cart-workspace :is(.cart-group-entry,.cart-empty-panel) {
-  margin: 0 0 var(--cart-workspace-space);
+  margin: 0 0 var(--commerce-section-gap);
 }
 
 #cart-view.cart-workspace .cart-unavailable .purchase-panel-heading { margin: 0 0 8px; }
@@ -47,4 +30,4 @@
   box-shadow: var(--commerce-panel-shadow);
 }
 
-.group-studio.cart-workspace[data-presentation="commerce"] :is(.gs-inner,.gs-sections) { gap: var(--cart-workspace-space); }
+.group-studio.cart-workspace[data-presentation="commerce"] :is(.gs-inner,.gs-sections) { gap: var(--commerce-section-gap); }

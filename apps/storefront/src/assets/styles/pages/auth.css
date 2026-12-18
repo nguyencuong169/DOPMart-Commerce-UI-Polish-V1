@@ -547,11 +547,9 @@
     padding-top: 20px;
     padding-bottom: 48px;
   }
-  #login-view.commerce-login > .container {
-    max-width: 1040px;
-    margin-inline: auto;
-  }
   .commerce-login .login-shell-card.purchase-panel {
+    /* The breadcrumb uses the normal page rail; the form retains its readable width. */
+    max-width: calc(1040px - 2 * var(--commerce-page-gutter));
     box-shadow: var(--commerce-panel-shadow);
   }
   .commerce-login .login-shell-card .login-intro,

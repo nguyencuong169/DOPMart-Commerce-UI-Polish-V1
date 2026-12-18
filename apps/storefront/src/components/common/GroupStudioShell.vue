@@ -12,7 +12,7 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
 </script>
 
 <template>
-  <main class="group-studio" :class="{ 'cart-workspace': presentation === 'commerce' }" :data-presentation="presentation">
+  <main class="group-studio" :class="{ 'container cart-workspace': presentation === 'commerce' }" :data-presentation="presentation">
     <div :class="presentation === 'commerce' ? 'gs-overview' : 'gs-shell-heading'">
       <header class="gs-head">
         <BreadcrumbTrail class="gs-breadcrumb" compact hide-home :current="presentation === 'commerce' ? 'Đặt hàng nhóm' : title"

@@ -194,7 +194,7 @@ async function removeSelected() {
     class="commerce-view active purchase-page cart25 cart-workspace"
     :class="{ 'has-purchase-rail': enriched.length }"
   >
-    <div class="container cart-workspace-body">
+    <div class="container">
       <BreadcrumbTrail :current="cartTitle" />
       <PurchasePageHeader
         step="cart"

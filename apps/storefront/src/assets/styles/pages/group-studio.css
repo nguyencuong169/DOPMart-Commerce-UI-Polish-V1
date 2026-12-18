@@ -9,7 +9,13 @@
   --gs-line:var(--commerce-line);
   --gs-control:var(--commerce-neutral);
   --gs-selected:var(--commerce-action-soft);
-  --gs-gutter:max(14px,calc((100% - 1120px)/2),env(safe-area-inset-left),env(safe-area-inset-right));
+  /* The standalone history shell scrolls internally, so align its three
+     regions with the same content edge as a normal Storefront container. */
+  --gs-gutter:max(
+    calc(max(0px, (100% - var(--container-max-width, 1440px)) / 2) + var(--commerce-page-gutter, 14px)),
+    env(safe-area-inset-left,0px),
+    env(safe-area-inset-right,0px)
+  );
   --gs-panel-padding:20px;
   --gs-review-columns:minmax(0,7fr) minmax(0,5fr);
   display:flex;
@@ -275,6 +281,11 @@
   .group-studio .gs-sections:has(#group-delivery, [data-testid="group-payment-panel"]) > .gs-desk { grid-area:1 / 1; }
   .group-studio .gs-sections:has(#group-delivery, [data-testid="group-payment-panel"]) > .gs-roster { grid-area:1 / 2; }
   .group-studio .gs-foot-inner { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+  .group-studio[data-presentation="studio"] .gs-foot-inner > .gs-button:only-child {
+    grid-column:1/-1;
+    justify-self:end;
+    min-inline-size:180px;
+  }
   .group-studio:has(#group-delivery, [data-testid="group-payment-panel"]) .gs-foot-inner {
     grid-template-columns:var(--gs-review-columns);
     column-gap:clamp(20px,3vw,40px);
@@ -296,7 +307,9 @@
   .group-studio .gs-button:not(:disabled):active { transform:none; }
 }
 
-.group-studio[data-presentation="commerce"] {
+.group-studio[data-presentation="commerce"].container {
+  /* This page is itself the route root; override the flex root's 100% cap. */
+  max-inline-size:var(--container-max-width,1440px);
   display:block;
   height:auto;
   min-height:0;
@@ -342,7 +355,7 @@
 }
 .group-studio[data-presentation="commerce"] .gs-button { border-radius:var(--commerce-control-radius); }
 .group-studio[data-presentation="commerce"] .gs-scroll { overflow:visible; }
-.group-studio[data-presentation="commerce"] .gs-inner { padding:var(--cart-workspace-space) 0 0; }
+.group-studio[data-presentation="commerce"] .gs-inner { padding:var(--commerce-section-gap) 0 0; }
 .group-studio[data-presentation="commerce"] .gs-own-cart {
   display:grid;
   align-content:start;
@@ -388,7 +401,7 @@
 .group-studio[data-presentation="commerce"] .gs-checkout-footer > span { color:var(--commerce-muted); font-size:.82rem; }
 .group-studio[data-presentation="commerce"] .gs-foot {
   max-width:100%;
-  margin-top:var(--cart-workspace-space);
+  margin-top:var(--commerce-section-gap);
   padding:0 0 max(12px,env(safe-area-inset-bottom));
   border:0;
   background:transparent;
@@ -399,7 +412,7 @@
     align-items:start;
   }
   .group-studio[data-presentation="commerce"] .gs-sections:has(#group-delivery,[data-testid="group-payment-panel"]) {
-    column-gap:var(--cart-workspace-space);
+    column-gap:var(--commerce-section-gap);
   }
 }
 @media (max-width:767px) {
