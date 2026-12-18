@@ -331,3 +331,12 @@
  :is(.tour-row,.shop-grid,.promo-list-grid) .shop-card .price-line{gap:2px;column-gap:2px}
  :is(.tour-row,.shop-grid,.promo-list-grid) .shop-card .price-line .saving{padding-inline:0}
 }
+
+/* 25 · Home tour: the "Mới về · Khuyến mãi · Combo" row under the products is gone; the script
+   title already names the section and scrolling moves between them. The tabs stay in the DOM
+   for keyboard and screen-reader users and appear only while one of them has focus. */
+.home-collections .tour-stage .tour-tabs:not(:focus-within){
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+}
+.home-collections .tour-stage .tour-tabs:focus-within{position:absolute;left:50%;bottom:16px;translate:-50% 0;z-index:3;
+ padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--base) 88%,transparent)}

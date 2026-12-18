@@ -59,7 +59,8 @@ with sync_playwright() as p:
               return b.height>0&&b.top>=a.top&&b.bottom<=a.bottom&&b.left>=a.left&&b.right<=a.right;
             }""")
         tiles.first.click()
-        expect(page.get_by_role("heading",name="Đặt hàng nhóm",exact=True)).to_be_visible()
+        # Storefront parity: the group tile opens the cart at its group entry.
+        expect(page.locator("#cart-group-order")).to_be_visible()
         assert not errors,errors
         print(f"PASS {w}x{h}: hero, keyboard slide focus, three collection destinations and group entry",flush=True)
         page.close()

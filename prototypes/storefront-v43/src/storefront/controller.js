@@ -241,12 +241,13 @@ const {homeTour,mountTour,tourSections,tourPreset,tourSample,refresh}=useProduct
 // The shelf and all product entry points use the same base items. Sizes
 // remain options on a product, never separate items in the catalog.
 // "Sản phẩm" already shows as the current tab; keep it for screen readers only.
-const isAllShelf=title=>title==='Sản phẩm'
-function setShelfTitle(h1,title){h1.textContent=title;h1.classList.toggle('sr',isAllShelf(title))}
+// Every category keeps its script title on the left and the chips on the right, "Tất cả" included,
+// so switching category never shifts the bar.
+function setShelfTitle(h1,title){h1.textContent=title;h1.classList.remove('sr')}
 function shelf(category){
  return `<div class="shelf-links">
    <div class="shelf-heading">
-    <h1 class="signature-title${isAllShelf(shelfLabel(category))?' sr':''}">${shelfLabel(category)}</h1><div class="shelf-filter-outlet"></div>
+    <h1 class="signature-title">${shelfLabel(category)}</h1><div class="shelf-filter-outlet"></div>
    </div>
    <button type="button" class="active-member" data-act="group"></button>
   </div>
@@ -2659,6 +2660,16 @@ window.addEventListener('keydown',e=>{
 stage.addEventListener('touchstart',e=>{
  dragStart=e.target.closest('.home-collections,.shelf-grid')?null:e.touches[0]
 },{passive:true})
+let shelfTouch=null
+stage.addEventListener('touchstart',e=>{
+ shelfTouch=route.view==='shelf'&&e.touches.length===1&&e.target.closest('.shelf-grid')?e.touches[0]:null
+},{passive:true})
+stage.addEventListener('touchend',e=>{
+ if(!shelfTouch||drawerOpen)return
+ const t=e.changedTouches[0],dx=t.clientX-shelfTouch.clientX,dy=t.clientY-shelfTouch.clientY
+ shelfTouch=null
+ if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.8)shelfCategory(dx<0?1:-1)
+},{passive:true})
 stage.addEventListener('touchend',e=>{
  if(!dragStart||drawerOpen)return
  const t=e.changedTouches[0],dx=t.clientX-dragStart.clientX,dy=t.clientY-dragStart.clientY
@@ -2669,6 +2680,53 @@ stage.addEventListener('touchend',e=>{
  dragStart=null
 },{passive:true})
 stage.addEventListener('touchcancel',()=>dragStart=null)
+// Catalog, wheel: one notch moves exactly one product row (rows 1-2 → 2-3 → 3-4 …).
+// A trackpad flick is one gesture: further events within the burst are absorbed.
+// Catalog, sideways (trackpad swipe, Shift+wheel, touch swipe): previous/next category.
+function shelfStops(){
+ const grid=$('#stage>.screen:last-child .shelf-grid')
+ if(!grid)return []
+ const bar=$('#stage>.screen:last-child .shelf-links')
+ const cover=Math.max($('#topbar')?.getBoundingClientRect().bottom??0,bar&&getComputedStyle(bar).position!=='static'?bar.getBoundingClientRect().bottom:0)
+ const tops=[...new Set($$('.item',grid).filter(el=>el.offsetParent).map(el=>Math.round(el.getBoundingClientRect().top+scrollY)))].sort((a,b)=>a-b)
+ const max=document.documentElement.scrollHeight-innerHeight
+ // Row 1 is the resting position (top of page); each next stop puts the next row just under the bars.
+ return [0,...tops.slice(1).map(top=>Math.min(max,Math.max(0,top-cover-12)))].filter((y,i,all)=>i===0||y>all[i-1]+4)
+}
+function shelfCategory(step){
+ const chips=$$('#stage>.screen:last-child .shop-filters button:not([disabled])')
+ const at=chips.findIndex(b=>b.getAttribute('aria-pressed')==='true')
+ const next=chips[at+step]
+ if(at<0||!next)return false
+ next.click();next.scrollIntoView({block:'nearest',inline:'nearest'})
+ return true
+}
+let rowWheelUntil=0,sideWheel=0,sideUntil=0
+window.addEventListener('wheel',e=>{
+ if(route.view!=='shelf'||drawerOpen||!groupCheckoutHost.hidden||playing||e.ctrlKey||e.target.closest?.('.shelf-links,.dialog,#drawer'))return
+ const sideways=e.shiftKey?e.deltaY:e.deltaX
+ if(Math.abs(sideways)>Math.abs(e.shiftKey?0:e.deltaY)){
+  e.preventDefault()
+  if(Date.now()<sideUntil){sideUntil=Date.now()+220;return}
+  sideWheel+=sideways
+  if(Math.abs(sideWheel)<60)return
+  const dir=sideWheel>0?1:-1;sideWheel=0;sideUntil=Date.now()+650
+  shelfCategory(dir)
+  return
+ }
+ if(mobile.matches||Math.abs(e.deltaY)<1)return
+ const stops=shelfStops()
+ if(stops.length<2)return
+ e.preventDefault()
+ if(Date.now()<rowWheelUntil){rowWheelUntil=Date.now()+160;return}
+ rowWheelUntil=Date.now()+(reduce.matches?220:460)
+ const y=scrollY,dir=e.deltaY>0?1:-1
+ let at=0
+ for(let i=0;i<stops.length;i++)if(stops[i]<=y+6)at=i
+ if(dir<0&&stops[at]<y-6)at++ // between stops: going up lands on the stop above
+ const target=stops[Math.max(0,Math.min(stops.length-1,at+dir))]
+ if(Math.abs(target-y)>2)window.scrollTo({top:target,behavior:reduce.matches?'auto':'smooth'})
+},{passive:false})
 let wheelUntil=0
 window.addEventListener('wheel',e=>{
  if(!groupCheckoutHost.hidden||drawerOpen||playing||route.view==='shop'||route.view==='group'||route.view==='shelf'||mobile.matches||Math.abs(e.deltaY)<25||e.ctrlKey||document.documentElement.scrollHeight>innerHeight+2)return
