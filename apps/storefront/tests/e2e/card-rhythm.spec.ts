@@ -98,10 +98,26 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
     await page.goto('/products'+suffix);
     const selector = '.catalog213-results > .product-grid';
     await expect(page.locator(selector+' .commerce-product-card').first()).toBeVisible();
+    const card = page.locator(selector+' .commerce-product-card').first();
+    let previousWideCard = 0;
     for (const [width, expected] of matrix) {
       await page.setViewportSize({width,height:900});
-      expect(await columns(selector), suffix+' at '+width).toBe(expected-Number(isCombo));
-      expect(await noOverflow()).toBe(true);
+      const label = (suffix || 'all products')+' at '+width;
+      expect(await columns(selector), label).toBe(Math.min(5, expected-Number(isCombo)));
+      expect(await noOverflow(), label).toBe(true);
+      if (width >= 1440) {
+        const sidebar = page.locator('#catalog-view .catalog-sidebar');
+        await expect(sidebar).toBeVisible();
+        const menu = (await sidebar.boundingBox())!;
+        const tile = (await card.boundingBox())!;
+        expect(menu.x+menu.width, label+' sidebar').toBeLessThan(tile.x);
+        if (!isCombo) {
+          const media = (await card.locator('.product-media').boundingBox())!;
+          expect(Math.abs(media.width-media.height), label+' proportional packshot').toBeLessThan(2);
+          if (width === 2048) expect(tile.width, label+' fluid card').toBeGreaterThan(previousWideCard);
+        }
+        previousWideCard = tile.width;
+      }
     }
     if(isCombo) await expect(page.locator(selector+' .commerce-combo-card')).toHaveCount(7);
   }

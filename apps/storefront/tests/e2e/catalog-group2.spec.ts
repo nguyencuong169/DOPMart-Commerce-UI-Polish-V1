@@ -111,7 +111,7 @@ test('the home category tile for Ưu đãi opens the deals page', async ({ page 
 });
 
 test('All products adapts its columns but keeps a stable 12-product page', async ({ page }) => {
-  for (const [width, expectedColumns] of [[390, 2], [768, 3], [1100, 4], [1279, 4], [1280, 4], [1440, 5], [2048, 6]] as const) {
+  for (const [width, expectedColumns] of [[390, 2], [768, 3], [1100, 4], [1279, 4], [1280, 4], [1440, 5], [1720, 5], [2048, 5], [2560, 5]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/products');
     await expect(page.locator('#catalog-view .commerce-product-card')).toHaveCount(12);

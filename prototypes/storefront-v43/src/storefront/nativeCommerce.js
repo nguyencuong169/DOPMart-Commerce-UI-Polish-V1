@@ -175,7 +175,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   const foot=rows.length?[subtotalRow(),action('checkout','Tiếp tục')]:null
   const groupEntry=smallAction('group-start','Đặt hàng nhóm','case-entry',{},'people')
   render('Giỏ hàng',rows.length?h('div',{class:'cart-layout'},[
-   h('div',{class:'cart-main'},[h(ActiveGroupEntry),rowLines(rows,change),smallAction('more','Chọn thêm món','add-more')]),
+   h('div',{class:'cart-main'},[h(ActiveGroupEntry),rowLines(rows,change),smallAction('more','Chọn thêm món','add-more',{},'plus')]),
    h('div',{class:'cart-side'},[h('details',{class:'cart-voucher',open:code?true:undefined},[h('summary',['Mã giảm giá',code?h('small',code):null]),voucherUI(true)]),
     h('div',{class:'cart-utilities'},[smallAction('orders','Đơn của tôi','case-entry',{},'orders'),groupEntry])]),
   ]):stack([h(ActiveGroupEntry),emptyState('cart','Giỏ hàng còn trống','Chọn món cho giờ nghỉ tiếp theo nhé.',[action('browse','Xem sản phẩm'),groupEntry])]),foot,'',{layer:'cart'})
