@@ -6,6 +6,7 @@ import { adminRequest, staff } from '../auth';
 import PosError from '../components/common/PosError.vue';
 import PosModalSheet from '../components/common/PosModalSheet.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
+import { useToast } from '../composables/useToast';
 import { matchesAdminSearch } from '../utils/adminSearch';
 
 const roles = [
@@ -15,6 +16,14 @@ const roles = [
   'WAREHOUSE_STAFF',
   'SALES_STAFF',
 ];
+const roleLabels: Record<string, string> = {
+  SUPER_ADMIN: 'Quản trị hệ thống',
+  STORE_MANAGER: 'Quản lý cửa hàng',
+  PRODUCT_MANAGER: 'Quản lý sản phẩm',
+  WAREHOUSE_STAFF: 'Nhân viên kho',
+  SALES_STAFF: 'Nhân viên bán hàng',
+};
+const { showToast } = useToast();
 type Row = {
   id: string;
   email: string;
@@ -23,9 +32,18 @@ type Row = {
   active: boolean;
 };
 const rows = ref<Row[]>([]);
+const drafts = ref<Record<string, Pick<Row, 'role' | 'active'>>>({});
+const pending = ref<Row | null>(null);
+const saving = ref(false);
+const saveError = ref('');
+const pendingDraft = computed(() => pending.value ? drafts.value[pending.value.id] : undefined);
+function changed(row: Row) {
+  const draft = drafts.value[row.id];
+  return Boolean(draft && (draft.role !== row.role || draft.active !== row.active));
+}
 const searchQuery = useAdminHeaderSearch();
 const filteredRows = computed(() =>
-  rows.value.filter((row) => matchesAdminSearch(searchQuery.value, row.id, row.name, row.email, row.role, row.active ? 'đang bật hoạt động' : 'đã khóa')),
+  rows.value.filter((row) => matchesAdminSearch(searchQuery.value, row.id, row.name, row.email, row.role, roleLabels[row.role], row.active ? 'đang bật hoạt động' : 'đã khóa')),
 );
 const error = ref('');
 const createError = ref('');
@@ -51,21 +69,17 @@ async function load() {
   busy.value = true;
   error.value = '';
   try {
-    rows.value = await adminRequest<Row[]>('/staff');
+    const incoming = await adminRequest<Row[]>('/staff');
+    const persisted = new Map(rows.value.map(row => [row.id, row]));
+    drafts.value = Object.fromEntries(incoming.map(row => {
+      const old = persisted.get(row.id);
+      // Preserve unsaved edits on unrelated rows; do not reuse drafts after another admin changes the same row.
+      const keep = old && old.role === row.role && old.active === row.active && changed(old);
+      return [row.id, keep ? drafts.value[row.id] : { role: row.role, active: row.active }];
+    }));
+    rows.value = incoming;
   } catch (e) {
     error.value = 'Không tải được danh sách nhân viên. Kiểm tra kết nối và thử lại.';
-  } finally {
-    busy.value = false;
-  }
-}
-async function action(fn: () => Promise<unknown>) {
-  busy.value = true;
-  error.value = '';
-  try {
-    await fn();
-    await load();
-  } catch (e) {
-    error.value = 'Thao tác trên nhân viên thất bại. Thử lại hoặc liên hệ quản trị viên.';
   } finally {
     busy.value = false;
   }
@@ -85,13 +99,28 @@ async function create() {
     creating.value = false;
   }
 }
-function save(row: Row) {
-  void action(() =>
-    adminRequest('/staff/' + encodeURIComponent(row.id), 'PATCH', {
-      role: row.role,
-      active: row.active,
-    }),
-  );
+function requestSave(row: Row) {
+  if (busy.value || saving.value || row.id === staff.value?.id || !changed(row)) return;
+  saveError.value = '';
+  pending.value = row;
+}
+async function confirmSave() {
+  const row = pending.value;
+  const draft = pendingDraft.value;
+  if (!row || !draft || !changed(row) || saving.value || row.id === staff.value?.id) return;
+  saving.value = true;
+  saveError.value = '';
+  try {
+    const updated = await adminRequest<Row>('/staff/' + encodeURIComponent(row.id), 'PATCH', { ...draft });
+    rows.value = rows.value.map(item => item.id === updated.id ? updated : item);
+    drafts.value[updated.id] = { role: updated.role, active: updated.active };
+    pending.value = null;
+    showToast('Đã lưu quyền truy cập', 'neon');
+  } catch {
+    saveError.value = 'Không lưu được quyền truy cập. Thử lại hoặc làm mới danh sách để kiểm tra.';
+  } finally {
+    saving.value = false;
+  }
 }
 onMounted(load);
 const shellActions = provideHeaderActions();
@@ -101,7 +130,7 @@ watchEffect(() =>
       type: 'button',
       label: busy.value ? 'Đang tải…' : '↻ Làm mới',
       variant: 'filter',
-      disabled: busy.value,
+      disabled: busy.value || saving.value || pending.value !== null,
       onClick: () => {
         void load();
       },
@@ -110,7 +139,7 @@ watchEffect(() =>
       type: 'button',
       label: '+ Tạo nhân viên',
       variant: 'primary',
-      disabled: busy.value,
+      disabled: busy.value || saving.value || pending.value !== null,
       onClick: openCreateModal,
     },
   ]),
@@ -125,7 +154,7 @@ watchEffect(() =>
       <div class="panel-head">
         <div>
           <h2>Danh sách nhân viên</h2>
-          <p>Điều chỉnh vai trò hoặc trạng thái hoạt động trực tiếp trên bảng</p>
+          <p>Thay đổi vai trò hoặc quyền truy cập, rồi bấm Lưu.</p>
         </div>
         <div class="act-group">
           <span class="tag-pos tag-pos--sky">{{ filteredRows.length }} / {{ rows.length }} TÀI KHOẢN</span>
@@ -150,27 +179,27 @@ watchEffect(() =>
                 </div>
               </td>
               <td>
-                <select v-model="row.role" class="staff-role-select" :disabled="busy || row.id === staff?.id">
-                  <option v-for="r in roles" :key="r">{{ r }}</option>
+                <select v-model="drafts[row.id].role" class="staff-role-select" :aria-label="`Vai trò của ${row.name}`" :disabled="busy || row.id === staff?.id">
+                  <option v-for="r in roles" :key="r" :value="r">{{ roleLabels[r] }}</option>
                 </select>
               </td>
               <td>
                 <label class="staff-active-toggle">
                   <input
                     type="checkbox"
-                    v-model="row.active"
+                    v-model="drafts[row.id].active"
                     :disabled="busy || row.id === staff?.id"
                     aria-label="Hoạt động"
                   />
-                  <span>{{ row.active ? 'Bật' : 'Khóa' }}</span>
+                  <span>{{ drafts[row.id].active ? 'Bật' : 'Khóa' }}</span>
                 </label>
               </td>
               <td>
                 <button
                   type="button"
                   class="act-btn act-btn--primary"
-                  :disabled="busy || row.id === staff?.id"
-                  @click="save(row)"
+                  :disabled="busy || saving || row.id === staff?.id || !changed(row)"
+                  @click="requestSave(row)"
                 >
                   Lưu
                 </button>
@@ -201,25 +230,25 @@ watchEffect(() =>
           </div>
           <label class="staff-mobile-field">
             <span>Vai trò</span>
-            <select v-model="row.role" class="staff-role-select" :disabled="busy || row.id === staff?.id">
-              <option v-for="r in roles" :key="r">{{ r }}</option>
+            <select v-model="drafts[row.id].role" class="staff-role-select" :aria-label="`Vai trò của ${row.name}`" :disabled="busy || row.id === staff?.id">
+              <option v-for="r in roles" :key="r" :value="r">{{ roleLabels[r] }}</option>
             </select>
           </label>
           <div class="pos-mobile-card-actions">
             <label class="staff-active-toggle">
               <input
                 type="checkbox"
-                v-model="row.active"
+                v-model="drafts[row.id].active"
                 :disabled="busy || row.id === staff?.id"
                 aria-label="Hoạt động"
               />
-              <span>{{ row.active ? 'Bật tài khoản' : 'Khóa tài khoản' }}</span>
+              <span>{{ drafts[row.id].active ? 'Bật tài khoản' : 'Khóa tài khoản' }}</span>
             </label>
             <button
               type="button"
               class="act-btn act-btn--primary"
-              :disabled="busy || row.id === staff?.id"
-              @click="save(row)"
+              :disabled="busy || saving || row.id === staff?.id || !changed(row)"
+              @click="requestSave(row)"
             >
               Lưu
             </button>
@@ -227,6 +256,23 @@ watchEffect(() =>
         </div>
       </div>
     </section>
+
+    <PosModalSheet
+      :is-open="pending !== null"
+      title="Lưu quyền truy cập?"
+      tone="amber"
+      :busy="saving"
+      @update:is-open="open => { if (!open) pending = null; }"
+      @confirm="confirmSave"
+    >
+      <template v-if="pending && pendingDraft">
+        <strong>{{ pending.name }}</strong>
+        <p v-if="pending.role !== pendingDraft.role">Vai trò: {{ roleLabels[pending.role] }} → {{ roleLabels[pendingDraft.role] }}</p>
+        <p v-if="pending.active !== pendingDraft.active">Tài khoản: {{ pending.active ? 'Đang bật' : 'Đã khóa' }} → {{ pendingDraft.active ? 'Đang bật' : 'Đã khóa' }}</p>
+        <p>Phiên đăng nhập hiện tại sẽ kết thúc. {{ pendingDraft.active ? 'Nhân viên cần đăng nhập lại.' : 'Tài khoản sẽ không đăng nhập được.' }}</p>
+      </template>
+      <PosError :message="saveError" tone="coral" />
+    </PosModalSheet>
 
     <PosModalSheet
       :is-open="createModalOpen"
@@ -252,7 +298,7 @@ watchEffect(() =>
         <label class="pos-admin-field">
           <span>Vai trò</span>
           <select v-model="form.role" :disabled="creating">
-            <option v-for="r in roles" :key="r">{{ r }}</option>
+            <option v-for="r in roles" :key="r" :value="r">{{ roleLabels[r] }}</option>
           </select>
         </label>
         <label class="pos-admin-field">

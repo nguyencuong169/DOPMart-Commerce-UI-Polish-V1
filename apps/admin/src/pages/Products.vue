@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useConfirmDialog } from "../composables/useConfirmDialog";
+import { useDialogFocus } from "../composables/useDialogFocus";
 import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { ref, computed, onMounted, unref, watch } from "vue";
@@ -15,13 +16,13 @@ import PosSelect from "../components/common/PosSelect.vue";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
 import PosPanelHead from "../components/common/PosPanelHead.vue";
-import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useAutoFitPageSize } from "../composables/useAutoFitPageSize";
 import { useToast } from "../composables/useToast";
 import type { AdminProduct } from "../domain";
 import { downloadProductImportTemplate } from "../utils/productImportTemplate";
+import { importStockCell } from "../utils/productSavePayload";
 import { resolveAdminProductImageUrl } from "../utils/productImage";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import { matchesAdminSearch } from "../utils/adminSearch";
@@ -52,7 +53,11 @@ const rightPanelMode = ref<"detail" | "form">("detail");
 const rightPanelProduct = ref<AdminProduct | null>(null);
 const csvModalOpen = ref(false);
 const csvFile = ref<File | null>(null);
-const csvPreview = ref<any[]>([]);
+const csvPreview = ref<ImportRow[]>([]);
+const csvPanel = ref<HTMLElement | null>(null);
+const csvInput = ref<HTMLInputElement | null>(null);
+const csvError = ref("");
+const csvReadyCount = computed(() => csvPreview.value.filter((row) => !row.errors.length).length);
 
 const imageInput = ref<HTMLInputElement | null>(null);
 const pendingImageFile = ref<File | null>(null);
@@ -617,7 +622,14 @@ function closeRightPanel() {
   if (!loading.value && !imageBusy.value && !confirmOpen.value) resetPanel();
 }
 
+const { rememberTrigger: rememberCsvTrigger } = useDialogFocus(csvModalOpen, csvPanel, {
+  onClose: closeCsvModal,
+  suspended: () => confirmOpen.value,
+});
 function openCsvModal() {
+  rememberCsvTrigger(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  csvError.value = "";
+  importResult.value = null;
   csvModalOpen.value = true;
 }
 
@@ -629,7 +641,7 @@ async function downloadImportTemplate() {
     downloadProductImportTemplate(catalog.categories);
     showToast("Đã tạo file Excel với danh mục mới nhất", "neon");
   } catch (e) {
-    error.value = e instanceof Error ? e.message : "Không thể tải mẫu import";
+    csvError.value = e instanceof Error ? e.message : "Không thể tải mẫu import";
   }
 }
 
@@ -646,6 +658,7 @@ type ImportRow = {
   errors: string[];
   warnings: string[];
   action: "create" | "update" | "skip";
+  preserveStock: boolean;
 };
 const importing = ref(false);
 const importResult = ref<{
@@ -684,6 +697,8 @@ function onCsvFile(event: Event) {
   if (importing.value || confirmOpen.value) return;
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file) return;
+  (event.target as HTMLInputElement).value = "";
+  csvError.value = "";
   csvFile.value = file;
   csvPreview.value = [];
   importResult.value = null;
@@ -740,7 +755,7 @@ function onCsvFile(event: Event) {
             : undefined;
           const target =
             targetInput === "" ? (existing?.target ?? 10) : Number(targetInput);
-          const stock = stockInput === "" ? (existing?.stock ?? 0) : Number(stockInput);
+          const { stock, preserveStock } = importStockCell(stockInput, existing);
           const costPrice =
             idx.costPrice >= 0 && get("costPrice") !== ""
               ? Number(get("costPrice"))
@@ -810,14 +825,16 @@ function onCsvFile(event: Event) {
             errors,
             warnings,
             action: existing ? "update" : "create",
+            preserveStock,
           } as ImportRow;
         });
+      if (!csvPreview.value.length) csvError.value = "Chưa có dòng sản phẩm. Hãy bỏ dòng ví dụ và điền dữ liệu.";
     } catch (e) {
-      error.value = e instanceof Error ? e.message : "Không đọc được CSV";
+      csvError.value = e instanceof Error ? e.message : "Không đọc được CSV";
     }
   };
   reader.onerror = () => {
-    error.value = "Không thể đọc file CSV";
+    if (csvFile.value === file) csvError.value = "Không thể đọc file CSV";
   };
   reader.readAsText(file, "UTF-8");
 }
@@ -850,6 +867,9 @@ async function confirmCsvImport() {
         await catalog.save(
           row.product,
           row.action === "create" ? "create" : "update",
+          undefined,
+          false,
+          { preserveStock: row.preserveStock },
         );
         if (row.action === "create") result.created++;
         else result.updated++;
@@ -991,98 +1011,36 @@ watchEffect(() =>
       class="pos-fade"
     />
 
-    <!-- URGENT ALERT BAR -->
-    <PosAlertBar v-if="urgentCount > 0" tone="coral">
-      <template #message>
-        <span class="flex flex-center gap-10">
-          <span class="pos-dot-urgent"></span>
-          <span id="urgentAlertText">
-            <b>Cần xử lý ngay:</b>
-            <span v-if="kpiOutVal > 0">{{ kpiOutVal }} mã hết hàng</span>
-            <span v-if="kpiLowVal > 0">{{ kpiLowVal }} mã tồn thấp</span>
-            cần bổ sung.
-          </span>
-        </span>
-      </template>
-      <template #actions>
-        <div class="flex flex-center gap-8 flex-wrap">
-          <button
-            type="button"
-            class="act-btn act-btn--amber"
-            @click="statusFilter = 'urgent'"
-          >
-            Lọc cần nhập gấp
-          </button>
-        </div>
-      </template>
-    </PosAlertBar>
+    <section class="receipt-ticket" id="catalogSection" ref="catalogCardRef" aria-label="Sản phẩm trong kho">
+      <div class="catalog-wayfinding">
+        <details class="catalog-metrics">
+          <summary>Chỉ số kho</summary>
+          <section class="pos-kpis" aria-label="Chỉ số vận hành">
+            <KpiTicketCard
+              v-for="kpi in kpiItems"
+              :key="kpi.id"
+              :item="kpi"
+              @select="(id) => { if (id === 'all' || id === 'urgent' || id === 'out') handleStatusChange(id); }"
+            />
+          </section>
+        </details>
+        <button
+          v-if="urgentCount > 0"
+          type="button"
+          class="act-btn act-btn--amber catalog-urgent"
+          :aria-pressed="statusFilter === 'urgent'"
+          @click="handleStatusChange('urgent')"
+        >
+          {{ urgentCount }} SKU cần nhập
+        </button>
+      </div>
 
-    <!-- 4 KPI TICKETS -->
-    <section class="pos-kpis" aria-label="Chỉ số vận hành">
-      <KpiTicketCard
-        v-for="kpi in kpiItems"
-        :key="kpi.id"
-        :item="kpi"
-        @select="
-          (id) => {
-            if (id === 'all') statusFilter = 'all';
-            else if (id === 'urgent') statusFilter = 'urgent';
-            else if (id === 'out') statusFilter = 'out';
-          }
-        "
-      />
-    </section>
-
-    <!-- MAIN CATALOG & INVENTORY TICKET -->
-    <section class="receipt-ticket" id="catalogSection" ref="catalogCardRef">
-      <!-- FILTER TOOLBAR -->
       <div class="filter-toolbar">
-        <div class="chip-group">
-          <button
-            type="button"
-            class="pos-chip"
-            :class="{ active: statusFilter === 'all' }"
-            @click="statusFilter = 'all'"
-          >
-            Tất cả
-          </button>
-          <button
-            type="button"
-            class="pos-chip"
-            :class="{ active: statusFilter === 'urgent' }"
-            @click="statusFilter = 'urgent'"
-          >
-            Cần xử lý ngay
-          </button>
-          <button
-            type="button"
-            class="pos-chip"
-            :class="{ active: statusFilter === 'low' }"
-            @click="statusFilter = 'low'"
-          >
-            Tồn thấp (&lt;50%)
-          </button>
-          <button
-            type="button"
-            class="pos-chip"
-            :class="{ active: statusFilter === 'out' }"
-            @click="statusFilter = 'out'"
-          >
-            Hết hàng
-          </button>
-          <button
-            type="button"
-            class="pos-chip"
-            :class="{ active: statusFilter === 'active' }"
-            @click="statusFilter = 'active'"
-          >
-            Đang bán
-          </button>
-        </div>
-
         <div class="select-group">
           <PosSelect
+            compact
             :model-value="categoryFilter"
+            aria-label="Lọc theo danh mục"
             :options="[
               { label: 'Danh mục: Tất cả', value: 'all' },
               ...unref(catalog.categories).map((c) => ({
@@ -1093,7 +1051,9 @@ watchEffect(() =>
             @update:model-value="handleCategoryChange"
           />
           <PosSelect
+            compact
             :model-value="statusFilter"
+            aria-label="Lọc theo trạng thái"
             :options="[
               { label: 'Trạng thái: Tất cả', value: 'all' },
               { label: 'Cần nhập gấp', value: 'urgent' },
@@ -1105,7 +1065,9 @@ watchEffect(() =>
             @update:model-value="handleStatusChange"
           />
           <PosSelect
+            compact
             :model-value="sortMode"
+            aria-label="Sắp xếp sản phẩm"
             :options="[
               { label: 'Sắp xếp: Ưu tiên nhập gấp', value: 'urgent_first' },
               { label: 'Tồn kho: Thấp đến cao', value: 'stock_asc' },
@@ -1316,6 +1278,7 @@ watchEffect(() =>
           <span class="text-dim">Hiển thị mỗi trang:</span>
           <PosSelect
             :model-value="pageSize"
+            aria-label="Số sản phẩm mỗi trang"
             @update:model-value="handlePageSizeChange"
             :options="[
               { label: '5 SKU', value: 5 },
@@ -1350,120 +1313,115 @@ watchEffect(() =>
     </section>
 
     <!-- CSV IMPORT -->
-    <div
-      v-if="csvModalOpen"
-      class="csv-import-backdrop"
-      @click.self="closeCsvModal"
-    >
-      <section
-        class="csv-import-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="csvImportTitle"
+    <Teleport to="body">
+      <div
+        v-if="csvModalOpen"
+        class="csv-import-backdrop"
+        @click.self="closeCsvModal"
       >
-        <header class="csv-import-head">
-          <div>
-            <h2 id="csvImportTitle">IMPORT SẢN PHẨM HÀNG LOẠT</h2>
-            <p>
-              Excel mẫu có dropdown danh mục và hướng dẫn · Điền xong lưu thành
-              CSV UTF-8 để import
-            </p>
+        <section
+          ref="csvPanel"
+          class="csv-import-panel"
+          role="dialog"
+          tabindex="-1"
+          :aria-busy="importing || undefined"
+          aria-modal="true"
+          aria-labelledby="csvImportTitle"
+          aria-describedby="csvImportIntro"
+        >
+          <header class="csv-import-head">
+            <div>
+              <h2 id="csvImportTitle">Import sản phẩm hàng loạt</h2>
+              <p id="csvImportIntro">Điền mẫu Excel, lưu dưới dạng CSV UTF-8 rồi kiểm tra trước khi nhập.</p>
+            </div>
+          </header>
+          <ol class="csv-import-steps" aria-label="Tiến trình import">
+            <li :aria-current="!csvPreview.length && !importResult ? 'step' : undefined">1. Chọn tệp</li>
+            <li :aria-current="csvPreview.length && !importResult ? 'step' : undefined">2. Kiểm tra dữ liệu</li>
+            <li :aria-current="importResult ? 'step' : undefined">3. Kết quả</li>
+          </ol>
+          <div class="csv-import-tools">
+            <button type="button" class="act-btn" @click="downloadImportTemplate" :disabled="importing">
+              Tải mẫu Excel
+            </button>
+            <button type="button" class="act-btn" :class="{ 'act-btn--go': !csvReadyCount || !!importResult }" @click="csvInput?.click()" :disabled="importing">
+              {{ csvFile ? "Đổi tệp CSV" : "Chọn tệp CSV" }}
+            </button>
+            <input ref="csvInput" type="file" accept=".csv,text/csv" hidden @change="onCsvFile" />
+            <span v-if="csvFile" class="csv-file-name">{{ csvFile.name }}</span>
           </div>
-          <button type="button" class="act-btn" @click="closeCsvModal">
-            Đóng ✕
-          </button>
-        </header>
-        <div class="csv-import-tools">
-          <button type="button" class="act-btn" @click="downloadImportTemplate">
-            Tải mẫu Excel (.xlsx) · Dropdown danh mục
-          </button>
-          <label class="act-btn act-btn--go"
-            >Chọn file CSV<input
-              type="file"
-              accept=".csv,text/csv"
-              hidden
-              @change="onCsvFile"
-          /></label>
-          <span v-if="csvFile" class="csv-file-name">{{ csvFile.name }}</span>
-        </div>
-        <p v-if="error" class="csv-import-error">{{ error }}</p>
-        <div v-if="csvPreview.length" class="csv-preview-wrap">
-          <div class="csv-import-counts">
-            <span>{{ csvPreview.length }} dòng</span
-            ><span class="csv-count-ok"
-              >{{ csvPreview.filter((r) => !r.errors.length).length }} hợp
-              lệ</span
-            ><span class="csv-count-bad"
-              >{{ csvPreview.filter((r) => r.errors.length).length }} lỗi</span
+          <p v-if="csvError" class="csv-import-error" role="alert">{{ csvError }}</p>
+          <div v-if="csvPreview.length" class="csv-import-counts" role="status">
+            <span>{{ csvPreview.length }} dòng</span>
+            <span class="csv-count-ok">{{ csvReadyCount }} hợp lệ</span>
+            <span class="csv-count-bad">{{ csvPreview.length - csvReadyCount }} lỗi</span>
+          </div>
+          <div v-if="csvPreview.length" class="csv-preview-wrap" role="region" aria-label="Xem trước dữ liệu CSV" tabindex="0">
+            <table class="csv-preview-table">
+              <thead>
+                <tr>
+                  <th>Dòng</th>
+                  <th>SKU</th>
+                  <th>Tên sản phẩm</th>
+                  <th>Danh mục</th>
+                  <th>Giá bán</th>
+                  <th>Giá vốn</th>
+                  <th>Tồn kho</th>
+                  <th>Hành động</th>
+                  <th>Kiểm tra</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="r in csvPreview" :key="r.row">
+                  <td>{{ r.row }}</td>
+                  <td>{{ r.product.id || "Tự động cấp" }}</td>
+                  <td>{{ r.product.name }}</td>
+                  <td>{{ r.product.category }}</td>
+                  <td>{{ formatVnd(r.product.price) }}</td>
+                  <td>
+                    {{
+                      r.product.costPrice
+                        ? formatVnd(r.product.costPrice)
+                        : "Chưa xác định"
+                    }}
+                  </td>
+                  <td>{{ r.preserveStock ? "Giữ tồn hiện tại" : r.product.stock.toLocaleString("vi-VN") }}</td>
+                  <td>{{ r.action === "create" ? "Thêm mới" : "Cập nhật" }}</td>
+                  <td>
+                    <span v-if="r.errors.length" class="csv-count-bad">{{
+                      r.errors.join("; ")
+                    }}</span><span
+                      v-else-if="r.warnings.length"
+                      class="csv-count-warn"
+                      >{{ r.warnings.join("; ") }}</span
+                    ><span v-else class="csv-count-ok">Hợp lệ</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-if="importResult" class="csv-import-result" role="status">
+            Hoàn tất: {{ importResult.created }} thêm mới ·
+            {{ importResult.updated }} cập nhật · {{ importResult.skipped }} bỏ
+            qua do lỗi · {{ importResult.failed }} thất bại
+          </div>
+          <footer class="csv-import-foot">
+            <button type="button" class="pos-btn" @click="closeCsvModal" :disabled="importing">
+              Đóng
+            </button>
+            <button
+              v-if="!importResult"
+              type="button"
+              class="pos-btn pos-btn--primary"
+              :disabled="importing || loading || !csvReadyCount"
+              @click="confirmCsvImport"
             >
-          </div>
-          <table class="csv-preview-table">
-            <thead>
-              <tr>
-                <th>Dòng</th>
-                <th>SKU</th>
-                <th>Tên sản phẩm</th>
-                <th>Danh mục</th>
-                <th>Giá bán</th>
-                <th>Giá vốn</th>
-                <th>Tồn kho</th>
-                <th>Hành động</th>
-                <th>Kiểm tra</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="r in csvPreview" :key="r.row">
-                <td>{{ r.row }}</td>
-                <td>{{ r.product.id || "Tự động cấp" }}</td>
-                <td>{{ r.product.name }}</td>
-                <td>{{ r.product.category }}</td>
-                <td>{{ formatVnd(r.product.price) }}</td>
-                <td>
-                  {{
-                    r.product.costPrice
-                      ? formatVnd(r.product.costPrice)
-                      : "Chưa xác định"
-                  }}
-                </td>
-                <td>{{ r.product.stock.toLocaleString("vi-VN") }}</td>
-                <td>{{ r.action === "create" ? "Thêm mới" : "Cập nhật" }}</td>
-                <td>
-                  <span v-if="r.errors.length" class="csv-count-bad">{{
-                    r.errors.join("; ")
-                  }}</span><span
-                    v-else-if="r.warnings.length"
-                    class="csv-count-warn"
-                    >{{ r.warnings.join("; ") }}</span
-                  ><span v-else class="csv-count-ok">Hợp lệ</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div v-if="importResult" class="csv-import-result">
-          Hoàn tất: {{ importResult.created }} thêm mới ·
-          {{ importResult.updated }} cập nhật · {{ importResult.skipped }} bỏ
-          qua do lỗi · {{ importResult.failed }} thất bại
-        </div>
-        <footer class="csv-import-foot">
-          <button type="button" class="pos-btn" @click="closeCsvModal">
-            Đóng</button
-          ><button
-            type="button"
-            class="pos-btn pos-btn--primary"
-            :disabled="
-              importing ||
-              !!importResult ||
-              !csvPreview.length ||
-              !csvPreview.some((r) => !r.errors.length)
-            "
-            @click="confirmCsvImport"
-          >
-            {{ importing ? "Đang import…" : "Xác nhận Import" }}
-          </button>
-        </footer>
-      </section>
-    </div>
+              {{ importing ? "Đang nhập…" : csvReadyCount ? `Nhập ${csvReadyCount} dòng hợp lệ` : "Xác nhận import" }}
+            </button>
+          </footer>
+        </section>
+      </div>
+    </Teleport>
 
     <!-- RIGHT PANEL -->
     <Teleport to="body">
@@ -1958,28 +1916,6 @@ watchEffect(() =>
 </template>
 
 <style scoped>
-.pos-alert-bar {
-  background: rgba(255, 107, 87, 0.09);
-  border-top: 2px dashed var(--line-coral);
-  border-right: 2px dashed var(--line-coral);
-  border-bottom: 2px dashed var(--line-coral);
-  border-left: 4px solid var(--coral);
-  border-radius: var(--radius-lg);
-  padding: 11px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-sub);
-  margin-bottom: 4px;
-}
-.pos-alert-bar b {
-  color: var(--text-ink);
-  font-weight: 800;
-}
 
 .pos-kpis {
   display: grid;
@@ -2000,24 +1936,6 @@ watchEffect(() =>
 .select-group {
   order: 1;
 }
-.product-filter-actions {
-  order: 2;
-}
-.chip-group {
-  order: 3;
-  flex-basis: 100%;
-}
-.product-filter-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  flex: 0 0 auto;
-  margin-left: auto;
-}
-.product-filter-actions .act-btn {
-  white-space: nowrap;
-}
 .pagination-summary {
   display: flex;
   align-items: center;
@@ -2026,35 +1944,6 @@ watchEffect(() =>
 }
 .pagination-summary b {
   color: var(--text-ink);
-}
-.chip-group {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-.pos-chip {
-  padding: 6px 11px;
-  border-radius: var(--radius-md);
-  border: 1.5px solid var(--line-crisp);
-  background: var(--surface-pos);
-  color: var(--text-sub);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-  white-space: nowrap;
-}
-.pos-chip:hover,
-.pos-chip:focus-visible {
-  border-color: var(--line-bright);
-  color: var(--text-ink);
-}
-.pos-chip.active {
-  background: var(--neon-soft);
-  border-color: var(--neon);
-  color: var(--neon);
 }
 .select-group {
   display: flex;
@@ -2649,14 +2538,6 @@ tbody tr:hover td {
   }
 }
 @media (max-width: 640px) {
-  .chip-group {
-    flex-basis: auto;
-    width: 100%;
-    min-width: 0;
-  }
-  .chip-group .pos-chip {
-    min-height: 44px;
-  }
   .select-group {
     width: 100%;
     min-width: 0;
@@ -2698,17 +2579,6 @@ tbody tr:hover td {
   .filter-toolbar {
     flex-direction: column;
     align-items: stretch;
-  }
-  .chip-group {
-    flex-basis: auto;
-    width: 100%;
-    min-width: 0;
-  }
-  .product-filter-actions {
-    width: 100%;
-    margin-left: 0;
-    justify-content: flex-start;
-    flex-wrap: wrap;
   }
   .select-group {
     width: 100%;
@@ -2788,14 +2658,6 @@ tbody tr:hover td {
 }
 .fw-800 {
   font-weight: 800;
-}
-.pos-dot-urgent {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--coral);
-  flex-shrink: 0;
 }
 .empty-td {
   text-align: center;
@@ -2908,6 +2770,38 @@ tbody tr:hover td {
   }
 }
 
+/* Keep the primary list above the fold; optional stock KPIs stay available. */
+.catalog-wayfinding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.catalog-metrics summary {
+  width: fit-content;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px dashed var(--line-bright);
+  border-radius: var(--radius-md);
+  color: var(--text-ink);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+.catalog-metrics[open] { flex-basis: 100%; }
+.catalog-metrics[open] > .pos-kpis { margin: 8px 0 0; }
+.catalog-wayfinding .catalog-urgent { min-height: 36px; }
+.catalog-urgent[aria-pressed="true"] { border-color: var(--amber); background: var(--amber-soft); }
+#catalogSection .filter-toolbar { margin-bottom: 8px; }
+#catalogSection .table-wrap td { padding: 8px 10px; }
+#catalogSection .table-wrap .prod-cell { gap: 10px; min-width: 205px; }
+#catalogSection .table-wrap .prod-thumb { width: 50px; height: 50px; }
+@media (max-width: 640px) {
+  .catalog-metrics summary, .catalog-wayfinding .catalog-urgent { min-height: 44px; padding-block: 11px; }
+  #catalogSection .select-group { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #catalogSection .select-group > :last-child { grid-column: 1 / -1; }
+}
 /* Fill the remaining admin viewport; catalog rows scroll inside the panel. */
 .pos-products-page {
   display: flex;
@@ -2917,11 +2811,6 @@ tbody tr:hover td {
   min-width: 0;
   overflow: hidden;
   gap: 14px;
-}
-.pos-products-page > .pos-alert-bar,
-.pos-products-page > .pos-kpis {
-  flex: 0 0 auto;
-  margin: 0;
 }
 .pos-products-page #catalogSection {
   display: flex;
@@ -2998,8 +2887,9 @@ tbody tr:hover td {
   flex-direction: column;
   gap: 14px;
   width: min(1180px, 96vw);
-  max-height: 90vh;
+  max-height: 90dvh;
   min-height: 0;
+  overflow: auto;
   padding: 18px;
   background: var(--surface-pos);
   border: 1px solid var(--line-bright);
@@ -3027,19 +2917,39 @@ tbody tr:hover td {
   color: var(--text-dim);
   font-size: var(--fs-xs);
 }
-.csv-import-tools {
+.csv-import-tools,
+.csv-import-counts {
   justify-content: flex-start;
 }
-.csv-import-tools a {
-  color: var(--text-ink);
-  text-decoration: none;
+.csv-import-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--line-crisp);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+.csv-import-steps [aria-current="step"] {
+  color: var(--neon);
+  font-weight: 800;
+}
+.csv-import-panel:focus-visible,
+.csv-preview-wrap:focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: -2px;
 }
 .csv-file-name {
   color: var(--text-sub);
   font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 .csv-preview-wrap {
-  min-height: 0;
+  min-height: 72px;
+  max-height: 52dvh;
   overflow: auto;
   border: 1px solid var(--line-crisp);
   border-radius: var(--radius-md);
@@ -3095,8 +3005,12 @@ tbody tr:hover td {
   }
   .csv-import-panel {
     width: 100%;
-    max-height: 94vh;
+    max-height: 94dvh;
     padding: 12px;
+  }
+  .csv-import-tools button,
+  .csv-import-foot button {
+    min-height: 44px;
   }
   .csv-preview-table {
     min-width: 760px;
@@ -3206,7 +3120,6 @@ tbody tr:hover td {
   }
   .filter-toolbar,
   .select-group,
-  .chip-group,
   .pagination-bar {
     min-width: 0;
     max-width: 100%;

@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { validateProduct, type AdminProduct } from "./domain";
 import { adminRequest } from "./auth";
+import { productSavePayload, type ProductSaveOptions } from "./utils/productSavePayload";
 import type { Promotion, PromotionUpsert } from "./types/admin";
 
 type Row = Omit<AdminProduct, "stock"> & {
@@ -144,12 +145,11 @@ export const useAdmin = defineStore("admin", () => {
     combos.value = combos.value.filter((c) => c.id !== id);
   }
 
-  async function save(p: AdminProduct, mode?: "create" | "update", imageFile?: File | null, clearImage = false) {
+  async function save(p: AdminProduct, mode?: "create" | "update", imageFile?: File | null, clearImage = false, options?: ProductSaveOptions) {
     const e = validateProduct(p);
     if (e) throw Error(e);
     const exists = mode ? mode === "update" : products.value.some((x) => x.id === p.id);
-    const { imagePreviewUrl: _imagePreviewUrl, imagePath: _imagePath, stock, ...basePayload } = p;
-    const payload = exists ? { ...basePayload, stock } : { ...basePayload, initialStock: stock };
+    const payload = productSavePayload(p, exists ? "update" : "create", options);
     const saved = await adminRequest<Row>("/products" + (exists ? "/" + encodeURIComponent(p.id) : ""), exists ? "PATCH" : "POST", payload);
     try {
       if (imageFile) {

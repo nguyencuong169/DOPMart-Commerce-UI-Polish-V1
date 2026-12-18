@@ -18,6 +18,7 @@ function updateGlobalSearch(value: string) { globalSearch.value = value; }
 const isLogin = computed(() => route.path === '/login');
 
 const searchPlaceholder = computed(() => {
+  if (route.path === '/reports' && route.query.tab !== 'inventory') return '';
   const placeholders: Record<string, string> = {
     '/': 'Tìm đơn hàng gần đây hoặc SKU cần nhập…',
     '/products': 'Tìm tên, mã SKU, thương hiệu, danh mục…',

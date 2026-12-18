@@ -22,3 +22,18 @@ export function receiptUnit(item: { quantity: number; unitName?: string | null; 
   const pack = multiplier > 1 && !showsPackCount ? ` (${multiplier} đơn vị lẻ mỗi đơn vị bán)` : "";
   return `${item.quantity} × ${unit || "Gói"}${pack}`;
 }
+
+export function orderItemName(item: { productId: string; productNameAtSale?: string | null }) {
+  return item.productNameAtSale?.trim() || item.productId;
+}
+
+export function orderItemNames(order: {
+  items: { productId: string; productNameAtSale?: string | null; sourceComboId?: string | null }[];
+  combos?: { comboId: string; name: string }[];
+}): string[] {
+  const comboIds = new Set(order.combos?.map((combo) => combo.comboId));
+  return [
+    ...(order.combos?.map((combo) => combo.name.trim() || combo.comboId) ?? []),
+    ...order.items.filter((item) => !item.sourceComboId || !comboIds.has(item.sourceComboId)).map(orderItemName),
+  ];
+}

@@ -491,7 +491,197 @@ function receiptFootStatusText(status: string): string {
 
   <PosError v-if="statsError" :message="statsError" tone="coral" />
 
-  <!-- 3 KPI TICKETS (1 DÒNG) -->
+  <section class="pos-bento-2 pos-bento-grow dashboard-operations" aria-label="Việc cần theo dõi">
+    <div class="receipt-ticket" id="ordersSection">
+      <PosPanelHead title="Đơn hàng gần đây" />
+      <div
+        class="pos-table-wrap dashboard-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Đơn hàng gần đây"
+      >
+        <table class="pos-table" id="ordersTable">
+          <thead style="position: sticky; top: 0">
+            <tr>
+              <th>Mã đơn</th>
+              <th>Khách</th>
+              <th>Sản phẩm</th>
+              <th>Tổng tiền</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody">
+            <tr v-if="!allRealOrders.length">
+              <td colspan="6" class="recent-empty">{{ searchQuery.trim() ? 'Không có đơn gần đây phù hợp.' : 'Chưa có đơn hàng.' }}</td>
+            </tr>
+            <tr
+              v-for="o in allRealOrders"
+              :key="o.id"
+              :data-status="o.status"
+              class="mono"
+              @click="openOrderDetail(o)"
+            >
+              <td style="font-weight: 800; color: var(--text-ink); white-space: nowrap">
+                {{ o.id }}
+              </td>
+              <td class="dash-cust-cell">{{ o.customer }}</td>
+              <td>
+                <div class="prod-box">
+                  <template
+                    v-for="item in getOrderProductItems(o.products).slice(0, 1)"
+                    :key="item.name"
+                  >
+                    <div
+                      v-if="item.images.length"
+                      class="prod-thumb"
+                      :class="{ 'prod-thumb--combo': item.images.length > 1 }"
+                    >
+                      <img
+                        v-for="(src, index) in item.images"
+                        :key="index"
+                        width="36"
+                        height="36"
+                        :src="src"
+                        :alt="item.name"
+                      />
+                    </div>
+                  </template>
+                  <div>
+                    <div class="prod-title">{{ o.products }}</div>
+                    <div class="prod-meta">
+                      {{ o.products.split(",").length }} sản phẩm
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td
+                class="mono"
+                style="font-weight: 800; color: var(--text-ink); white-space: nowrap"
+              >
+                {{ formatVnd(o.total) }}
+              </td>
+              <td style="white-space: nowrap">
+                <PosStatusTag
+                  :label="statusLabelMap[o.status]"
+                  :tone="statusTone[o.status]"
+                />
+              </td>
+              <td style="white-space: nowrap">
+                <button type="button" class="act-btn" @click.stop="openOrderDetail(o)">
+                  Xem ›
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mobile-orders-list" aria-label="Đơn hàng gần đây">
+        <div v-if="!allRealOrders.length" class="recent-empty">{{ searchQuery.trim() ? 'Không có đơn gần đây phù hợp.' : 'Chưa có đơn hàng.' }}</div>
+        <div
+          v-for="o in allRealOrders"
+          :key="`m-${o.id}`"
+          class="m-dash-order-card"
+          :class="`m-dash-order-card--${statusTone[o.status]}`"
+          @click="openOrderDetail(o)"
+        >
+          <div class="m-dash-order-top">
+            <div class="m-dash-order-id mono">{{ o.id }} • {{ o.customer }}</div>
+            <PosStatusTag
+              :label="statusLabelMap[o.status]"
+              :tone="statusTone[o.status]"
+            />
+          </div>
+          <div class="m-dash-order-prod">
+            <div
+              v-if="getOrderProductItems(o.products)[0]?.images.length"
+              class="prod-thumb"
+              :class="{
+                'prod-thumb--combo':
+                  getOrderProductItems(o.products)[0].images.length > 1,
+              }"
+            >
+              <img
+                v-for="(src, index) in getOrderProductItems(o.products)[0].images"
+                :key="index"
+                width="44"
+                height="44"
+                :src="src"
+                :alt="o.products"
+              />
+            </div>
+            <div class="m-dash-order-prod-meta">
+              <div class="m-dash-order-title">{{ o.products }}</div>
+              <div class="prod-meta">{{ o.products.split(",").length }} sản phẩm</div>
+            </div>
+          </div>
+          <div class="m-dash-order-foot">
+            <span class="mono m-dash-order-total">{{ formatVnd(o.total) }}</span>
+            <button type="button" class="act-btn" @click.stop="openOrderDetail(o)">
+              Xem ›
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="recent-orders-footer">
+        <span>{{ allRealOrders.length }} / {{ Math.min(realOrders.length, RECENT_ORDER_LIMIT) }} đơn gần nhất</span
+        ><button type="button" class="act-btn" @click="router.push('/orders')">
+          Xem tất cả đơn hàng ›
+        </button>
+      </div>
+    </div>
+
+    <div class="receipt-ticket" id="stockSection">
+      <PosPanelHead
+        title="Tồn kho cần nhập"
+        :tagLabel="`${lowStockProducts.length} mã`"
+        tagTone="amber"
+      />
+
+      <div
+        v-if="lowStockProducts.length > 0"
+        class="stock-list dashboard-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Tồn kho cần nhập"
+      >
+        <button
+          v-for="p in lowStockProducts"
+          :key="p.id"
+          type="button"
+          class="stock-row"
+          :aria-label="`Nhập kho: ${p.name}, tồn ${p.stock} trên định mức ${p.target} ${p.unit ?? ''}`"
+          @click="openStockInModal(p.id)"
+        >
+          <span class="stock-main">
+            <span class="stock-top">
+              <b>{{ p.name }}</b>
+              <span class="stock-right">
+                <span class="stock-qty">{{ p.stock }} / {{ p.target }} {{ p.unit }}</span>
+                <span class="stock-sug">+{{ Math.max(1, p.target - p.stock) }} {{ p.unit }}</span>
+              </span>
+            </span>
+            <span class="stock-meter" aria-hidden="true">
+              <span
+                class="stock-fill"
+                :style="{
+                  width: Math.min(100, Math.round((p.stock / p.target) * 100)) + '%',
+                  background: p.stock < p.target / 2 ? 'var(--coral)' : 'var(--amber)',
+                }"
+              />
+            </span>
+          </span>
+        </button>
+      </div>
+      <div v-else class="empty-stock">
+        <p style="color: var(--text-dim); font-size: var(--fs-xs)">
+          {{ searchQuery.trim() ? 'Không có sản phẩm cần nhập kho phù hợp.' : 'Không có sản phẩm nào cần nhập kho.' }}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chỉ số và xu hướng nằm sau danh sách việc cần theo dõi. -->
   <section class="pos-kpis" aria-label="Chỉ số vận hành">
     <KpiTicketCard
       :item="{
@@ -565,8 +755,7 @@ function receiptFootStatusText(status: string): string {
     />
   </section>
 
-  <!-- HÀNG 2: BIỂU ĐỒ DOANH THU 7 NGÀY & TỶ TRỌNG DANH MỤC -->
-  <section class="pos-bento-2">
+  <section class="pos-bento-2" aria-label="Xu hướng và cơ cấu sản phẩm">
     <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
       <PosPanelHead
         title="Giá trị đơn hoàn thành 7 ngày"
@@ -724,202 +913,6 @@ function receiptFootStatusText(status: string): string {
       </div>
       <div v-else class="cat-bars-empty">
         Chưa có dữ liệu sản phẩm đang kinh doanh.
-      </div>
-    </div>
-  </section>
-
-  <!-- HÀNG 3: ĐƠN HÀNG GẦN ĐÂY & SẢN PHẨM / KHO HÀNG CẦN NHẬP -->
-  <section class="pos-bento-2 pos-bento-grow">
-    <div class="receipt-ticket" id="ordersSection">
-      <PosPanelHead title="Đơn hàng gần đây" subtitle="10 đơn hàng mới nhất" />
-      <div
-        class="pos-table-wrap dashboard-scroll"
-        tabindex="0"
-        role="region"
-        aria-label="Đơn hàng gần đây"
-      >
-        <table class="pos-table" id="ordersTable">
-          <thead style="position: sticky; top: 0">
-            <tr>
-              <th>Mã đơn</th>
-              <th>Khách</th>
-              <th>Sản phẩm</th>
-              <th>Tổng tiền</th>
-              <th>Trạng thái</th>
-              <th>Thao tác</th>
-            </tr>
-          </thead>
-          <tbody id="ordersBody">
-            <tr v-if="!allRealOrders.length">
-              <td colspan="6" class="recent-empty">{{ searchQuery.trim() ? 'Không có đơn gần đây phù hợp.' : 'Chưa có đơn hàng.' }}</td>
-            </tr>
-            <tr
-              v-for="o in allRealOrders"
-              :key="o.id"
-              :data-status="o.status"
-              class="mono"
-              @click="openOrderDetail(o)"
-            >
-              <td style="font-weight: 800; color: var(--text-ink); white-space: nowrap">
-                {{ o.id }}
-              </td>
-              <td class="dash-cust-cell">{{ o.customer }}</td>
-              <td>
-                <div class="prod-box">
-                  <template
-                    v-for="item in getOrderProductItems(o.products).slice(0, 1)"
-                    :key="item.name"
-                  >
-                    <div
-                      v-if="item.images.length"
-                      class="prod-thumb"
-                      :class="{ 'prod-thumb--combo': item.images.length > 1 }"
-                    >
-                      <img
-                        v-for="(src, index) in item.images"
-                        :key="index"
-                        width="36"
-                        height="36"
-                        :src="src"
-                        :alt="item.name"
-                      />
-                    </div>
-                  </template>
-                  <div>
-                    <div class="prod-title">{{ o.products }}</div>
-                    <div class="prod-meta">
-                      {{ o.products.split(",").length }} sản phẩm
-                    </div>
-                  </div>
-                </div>
-              </td>
-              <td
-                class="mono"
-                style="font-weight: 800; color: var(--text-ink); white-space: nowrap"
-              >
-                {{ formatVnd(o.total) }}
-              </td>
-              <td style="white-space: nowrap">
-                <PosStatusTag
-                  :label="statusLabelMap[o.status]"
-                  :tone="statusTone[o.status]"
-                />
-              </td>
-              <td style="white-space: nowrap">
-                <button type="button" class="act-btn" @click.stop="openOrderDetail(o)">
-                  Xem ›
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="mobile-orders-list" aria-label="Đơn hàng gần đây">
-        <div v-if="!allRealOrders.length" class="recent-empty">{{ searchQuery.trim() ? 'Không có đơn gần đây phù hợp.' : 'Chưa có đơn hàng.' }}</div>
-        <div
-          v-for="o in allRealOrders"
-          :key="`m-${o.id}`"
-          class="m-dash-order-card"
-          :class="`m-dash-order-card--${statusTone[o.status]}`"
-          @click="openOrderDetail(o)"
-        >
-          <div class="m-dash-order-top">
-            <div class="m-dash-order-id mono">{{ o.id }} • {{ o.customer }}</div>
-            <PosStatusTag
-              :label="statusLabelMap[o.status]"
-              :tone="statusTone[o.status]"
-            />
-          </div>
-          <div class="m-dash-order-prod">
-            <div
-              v-if="getOrderProductItems(o.products)[0]?.images.length"
-              class="prod-thumb"
-              :class="{
-                'prod-thumb--combo':
-                  getOrderProductItems(o.products)[0].images.length > 1,
-              }"
-            >
-              <img
-                v-for="(src, index) in getOrderProductItems(o.products)[0].images"
-                :key="index"
-                width="44"
-                height="44"
-                :src="src"
-                :alt="o.products"
-              />
-            </div>
-            <div class="m-dash-order-prod-meta">
-              <div class="m-dash-order-title">{{ o.products }}</div>
-              <div class="prod-meta">{{ o.products.split(",").length }} sản phẩm</div>
-            </div>
-          </div>
-          <div class="m-dash-order-foot">
-            <span class="mono m-dash-order-total">{{ formatVnd(o.total) }}</span>
-            <button type="button" class="act-btn" @click.stop="openOrderDetail(o)">
-              Xem ›
-            </button>
-          </div>
-        </div>
-      </div>
-      <div class="recent-orders-footer">
-        <span>{{ allRealOrders.length }} / {{ Math.min(realOrders.length, RECENT_ORDER_LIMIT) }} đơn gần nhất</span
-        ><button type="button" class="act-btn" @click="router.push('/orders')">
-          Xem tất cả đơn hàng ›
-        </button>
-      </div>
-    </div>
-
-    <div class="receipt-ticket" id="stockSection">
-      <PosPanelHead
-        title="Tồn kho cần nhập"
-        subtitle="Danh sách sản phẩm cần nhập kho"
-        :tagLabel="urgentSkuCount + ' mã'"
-        tagTone="amber"
-      />
-
-      <div
-        v-if="lowStockProducts.length > 0"
-        class="stock-list dashboard-scroll"
-        tabindex="0"
-        role="region"
-        aria-label="Tồn kho cần nhập"
-      >
-        <div
-          v-for="p in lowStockProducts"
-          :key="p.id"
-          class="stock-row"
-          @click="openStockInModal(p.id)"
-        >
-          <div class="stock-main">
-            <div class="stock-top">
-              <b>{{ p.name }}</b>
-              <div class="stock-right">
-                <span class="stock-sug"
-                  >+{{ Math.max(1, p.target - p.stock) }} {{ p.unit }}</span
-                >
-                <span class="stock-qty"
-                  >{{ p.stock }} /
-                  {{ p.target }}
-                  {{ p.unit }}</span
-                >
-              </div>
-            </div>
-            <div class="stock-meter">
-              <div
-                class="stock-fill"
-                :style="{
-                  width: Math.min(100, Math.round((p.stock / p.target) * 100)) + '%',
-                  background: p.stock < p.target / 2 ? 'var(--coral)' : 'var(--amber)',
-                }"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-      <div v-else class="empty-stock">
-        <p style="color: var(--text-dim); font-size: var(--fs-xs)">
-          {{ searchQuery.trim() ? 'Không có sản phẩm cần nhập kho phù hợp.' : 'Không có sản phẩm nào cần nhập kho.' }}
-        </p>
       </div>
     </div>
   </section>
@@ -2156,6 +2149,44 @@ function receiptFootStatusText(status: string): string {
   }
   #ordersSection .mobile-orders-list {
     display: flex;
+  }
+}
+/* Prioritize the operational work queue; charts can continue below the fold. */
+.dashboard-operations {
+  align-items: start;
+}
+.dashboard-operations > .receipt-ticket {
+  padding: 12px;
+}
+.dashboard-operations #ordersSection .dashboard-scroll,
+.dashboard-operations #stockSection .dashboard-scroll {
+  min-height: 0;
+  max-height: clamp(214px, 35dvh, 340px);
+}
+.stock-row {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--line-crisp);
+  border-radius: 4px;
+}
+.stock-row:hover, .stock-row:focus-visible {
+  background: var(--surface-elev);
+}
+.stock-row:focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: -2px;
+}
+.stock-main, .stock-meter, .stock-fill { display: block; }
+@media (max-width: 860px) {
+  .dashboard-operations > .receipt-ticket { padding: 10px; }
+  .dashboard-operations #ordersSection .mobile-orders-list {
+    max-height: min(320px, 40dvh);
+    overflow-y: auto;
+    overscroll-behavior: auto;
+    scrollbar-width: thin;
   }
 }
 </style>

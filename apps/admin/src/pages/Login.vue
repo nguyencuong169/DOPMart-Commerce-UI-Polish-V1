@@ -8,17 +8,12 @@ import { login } from "../auth";
 
 const email = ref("");
 const password = ref("");
-const error = ref("");
 const busy = ref(false);
 const alertShow = ref(false);
 const alertTitle = ref("");
 const alertMessage = ref("");
 const alertType = ref("neon");
 const resetModalOpen = ref(false);
-const resetEmail = ref("");
-const terminal = ref("POS_01");
-const shift = ref("CA_SANG");
-const rememberMe = ref(true);
 const passwordVisible = ref(false);
 const loginTicketShake = ref(false);
 
@@ -93,32 +88,20 @@ async function submit() {
   busy.value = true;
   try {
     await login(e, p);
-    showAlert(
-      "neon",
-      `XÁC THỰC THÀNH CÔNG // ${terminal.value} • ${shift.value}`,
-      "Xin chào Quản trị viên. Đang nạp bảng điều khiển Cyber POS Receipt...",
-    );
-    showToast(`AUTH_OK // ${terminal.value} ONLINE`);
+    showToast("Đã đăng nhập");
     await router.replace("/");
   } catch {
     triggerShake();
     showAlert(
       "coral",
-      "TỪ CHỐI TRUY CẬP // AUTH_FAILED",
+      "Không đăng nhập được",
       'Sai email quản trị hoặc mật khẩu. Vui lòng kiểm tra lại thông tin.',
     );
-    showToast("Sai thông tin đăng nhập", "coral");
   } finally {
     busy.value = false;
   }
 }
 
-function handleResetSubmit() {
-  if(!resetEmail.value.trim())return;
-  closeResetModal();
-  showAlert("amber","KHÔI PHỤC MẬT KHẨU","Chức năng gửi OTP chưa được kết nối. Vui lòng liên hệ quản trị viên để đặt lại mật khẩu.");
-  showToast("Chưa hỗ trợ gửi OTP", "amber");
-}
 </script>
 
 <template>
@@ -158,17 +141,8 @@ function handleResetSubmit() {
       </div>
 
       <form @submit.prevent="submit" class="pos-form" novalidate>
-        <!-- Email / Admin ID -->
         <div class="pos-field">
-          <label for="email">
-            <span>Email hoặc Mã nhân sự Admin</span>
-            <span
-              class="mono"
-              style="font-size: var(--fs-2xs); color: var(--text-dim)"
-            >
-              ID // EMAIL
-            </span>
-          </label>
+          <label for="email">Email quản trị</label>
           <div class="pos-input-wrap">
             <svg
               class="pos-input-icon"
@@ -186,7 +160,9 @@ function handleResetSubmit() {
               name="email"
               class="pos-input pos-input--mono"
               :class="{ 'is-error': emailErr }"
-              autocomplete="email"
+              :aria-invalid="emailErr || undefined"
+              :aria-describedby="emailErr ? 'emailErr' : undefined"
+              autocomplete="username"
               placeholder="cuong.admin@dopmart.vn"
               v-model="email"
               required
@@ -223,6 +199,8 @@ function handleResetSubmit() {
               class="pos-input pos-input--mono"
               :class="{ 'is-error': passErr }"
               style="padding-right: 76px"
+              :aria-invalid="passErr || undefined"
+              :aria-describedby="passErr ? 'passErr' : undefined"
               autocomplete="current-password"
               placeholder="••••••••"
               v-model="password"
@@ -232,7 +210,7 @@ function handleResetSubmit() {
               type="button"
               class="pos-eye-btn"
               @click="togglePassword"
-              aria-label="Hiển thị mật khẩu"
+              :aria-label="passwordVisible ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'"
             >
               <span>{{ passwordVisible ? "ẨN" : "HIỆN" }}</span>
             </button>
@@ -261,12 +239,9 @@ function handleResetSubmit() {
 
   <PosModalSheet v-model:is-open="resetModalOpen" title="Khôi phục mật khẩu" tone="neon">
     <template #body>
-      <p>Nhập email quản trị viên. Chức năng gửi OTP chưa được kết nối; vui lòng liên hệ quản trị viên để đặt lại mật khẩu.</p>
-      <form id="resetForm" @submit.prevent="handleResetSubmit">
-        <div class="pos-field"><label for="resetEmail">Email quản trị viên</label><input id="resetEmail" v-model="resetEmail" type="email" class="pos-input pos-input--mono" required /></div>
-      </form>
+      <p>Liên hệ quản trị viên DOP Mart để đặt lại mật khẩu cho tài khoản của bạn.</p>
     </template>
-    <template #footer><button type="button" class="pos-btn" @click="closeResetModal">Đóng</button><button type="submit" form="resetForm" class="pos-btn pos-btn--neon">Kiểm tra hỗ trợ</button></template>
+    <template #footer><button type="button" class="pos-btn pos-btn--primary" @click="closeResetModal">Đã hiểu</button></template>
   </PosModalSheet>
 </template>
 

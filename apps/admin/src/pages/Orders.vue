@@ -3,22 +3,18 @@ import PosModalSheet from '../components/common/PosModalSheet.vue';
 import {useConfirmDialog} from '../composables/useConfirmDialog';
 const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
 
-import { watchEffect } from "vue";
-import { inPeriod } from '../composables/periodFilter';
-
-
-import { ref, onMounted, onUnmounted, computed } from "vue";
+import { ref, onMounted, onUnmounted, computed, watchEffect } from "vue";
+import { isPeriodKey, type PeriodKey } from '../composables/periodFilter';
+import { useDialogFocus } from '../composables/useDialogFocus';
 import { adminRequest } from "../auth";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
-import PosPanelHead from "../components/common/PosPanelHead.vue";
 import PosAlertBar from "../components/common/PosAlertBar.vue";
-import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
-import { matchesAdminSearch } from "../utils/adminSearch";
-import { orderChannel, orderTime, receiptUnit } from "../utils/orderDisplay";
+import { countOrderStatuses, scopedOrderRows } from "../utils/orderFilter";
+import { orderChannel, orderItemName, orderItemNames, orderTime, receiptUnit } from "../utils/orderDisplay";
 
 type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string|null;createdAt:string};
 type Order = {
@@ -51,15 +47,20 @@ type Order = {
 };
 const rows = ref<Order[]>([]),
   error = ref(""),
-  busy = ref(false),
-  detail = ref("");
+  busy = ref(false);
 const panelOpen = ref(false);
 const selectedOrder = ref<Order | null>(null);
+const receiptPanel = ref<HTMLElement | null>(null);
+const listHeading = ref<HTMLElement | null>(null);
+const { rememberTrigger } = useDialogFocus(panelOpen, receiptPanel, {
+  onClose: closePanel,
+  suspended: () => confirmOpen.value,
+  fallbackFocus: () => listHeading.value,
+});
 const activeStatus = ref("all");
 const searchQuery = useAdminHeaderSearch();
 const channelFilter = ref("all");
 
-type PeriodKey = "today" | "week" | "month";
 const activePeriod = ref<PeriodKey>("today");
 const periodLabels = ref<Record<PeriodKey, string>>({
   today: "Hôm nay",
@@ -69,7 +70,7 @@ const periodLabels = ref<Record<PeriodKey, string>>({
 const periods: PeriodKey[] = ["today", "week", "month"];
 
 function setPeriod(period: string): void {
-  activePeriod.value = period as PeriodKey;
+  if (isPeriodKey(period)) activePeriod.value = period;
 }
 
 // Provide header actions for AdminShell
@@ -100,7 +101,7 @@ function availableActions(status: string): string[] {
 }
 const statusLabels: Record<string, { label: string; variant: string }> = {
   pending: { label: "Chờ duyệt", variant: "amber" },
-  confirmed: { label: "Xác nhận", variant: "sky" },
+  confirmed: { label: "Đã xác nhận", variant: "sky" },
   shipping: { label: "Đang giao", variant: "sky" },
   cancelled: { label: "Đã hủy", variant: "coral" },
   completed: { label: "Đã giao", variant: "neon" },
@@ -156,7 +157,11 @@ async function change(id: string, status: string) {
     busy.value = false;
   }
 }
-function openOrder(order: Order) {
+function openOrder(order: Order, event: MouseEvent) {
+  const target = event.currentTarget as HTMLElement | null;
+  rememberTrigger(target instanceof HTMLButtonElement
+    ? target
+    : target?.querySelector<HTMLButtonElement>('[data-order-receipt]') ?? null);
   selectedOrder.value = order;
   panelOpen.value = true;
 }
@@ -168,38 +173,35 @@ function printOrderReceipt() {
   if (!selectedOrder.value || !panelOpen.value) return;
   window.print();
 }
-function filteredOrders() {
-  const ch = channelFilter.value;
-  return rows.value.filter((o) => {
-    if(!inPeriod(o.createdAt,activePeriod.value))return false;
-    const mSt = activeStatus.value === "all" || o.status === activeStatus.value;
-    const mCh = ch === "all" || orderChannel(o.channel) === ch;
-    const mQ = matchesAdminSearch(
-      searchQuery.value,
-      o.id,
-      o.recipient,
-      o.phone,
-      o.address,
-      orderChannel(o.channel),
-      o.promotionCode,
-      statusLabels[o.status]?.label,
-      o.items.map((item) => `${item.productId} ${item.productNameAtSale ?? ''}`),
-      o.combos?.map((combo) => combo.name),
-    );
-    return mSt && mCh && mQ;
-  });
-}
-function pendingCount() {
-  return filteredOrders().filter((o) => o.status === "pending").length;
-}
-function filteredTotal() {
-  return filteredOrders().filter((o) => o.status !== 'cancelled').reduce((s, o) => s + o.total, 0);
-}
-function visibleCount() {
-  return filteredOrders().length;
-}
-function setStatusTab(st: string) {
-  activeStatus.value = st;
+const scopedOrders = computed(() => scopedOrderRows(rows.value, {
+  period: activePeriod.value,
+  channel: channelFilter.value,
+  query: searchQuery.value,
+  statusLabel: (status) => statusLabels[status]?.label,
+}));
+const scopedStatusCounts = computed(() => countOrderStatuses(scopedOrders.value));
+const statusTabs = computed(() => [
+  { value: "all", label: "Tất cả", count: scopedOrders.value.length },
+  ...Object.entries(statusLabels).map(([value, { label }]) => ({
+    value, label, count: scopedStatusCounts.value.get(value) ?? 0,
+  })),
+]);
+const pendingCount = computed(() => scopedStatusCounts.value.get("pending") ?? 0);
+const queueCount = computed(() => ["pending", "confirmed", "shipping"]
+  .reduce((total, status) => total + (scopedStatusCounts.value.get(status) ?? 0), 0));
+const filteredOrders = computed(() => activeStatus.value === "all"
+  ? scopedOrders.value
+  : scopedOrders.value.filter((order) => order.status === activeStatus.value));
+const filteredTotal = computed(() => filteredOrders.value
+  .filter((order) => order.status !== "cancelled")
+  .reduce((total, order) => total + order.total, 0));
+const visibleOrders = computed(() => filteredOrders.value.map((order) => ({
+  order, itemNames: orderItemNames(order),
+})));
+const hasQueryOrChannel = computed(() => !!searchQuery.value.trim() || channelFilter.value !== "all");
+function clearSearchAndChannel() {
+  searchQuery.value = "";
+  channelFilter.value = "all";
 }
 const ORDER_REFRESH_INTERVAL = 15_000;
 let orderRefreshTimer: number | undefined;
@@ -227,17 +229,17 @@ onUnmounted(() => {
   <PosError v-if="error && !busy" :message="error" tone="coral" />
 
   <PosAlertBar
-      v-else-if="pendingCount() > 0"
+      v-else-if="pendingCount > 0"
       tone="coral"
     >
       <span>
         <b>Cần xử lý ngay:</b>
-        <span>{{ pendingCount() }} đơn chờ duyệt</span>
+        <span>{{ pendingCount }} đơn chờ duyệt</span>
       </span>
       <button
         type="button"
         class="act-btn act-btn--go"
-        @click="setStatusTab('pending')"
+        @click="activeStatus = 'pending'"
       >
         Lọc chờ duyệt
       </button>
@@ -249,8 +251,8 @@ onUnmounted(() => {
           <span>ORD_01 // TOTAL</span>
           <span>LIVE</span>
         </div>
-        <div class="kpi-title">Tổng đơn trong kỳ</div>
-        <div class="kpi-num">{{ visibleCount() }} đơn</div>
+        <div class="kpi-title">Tổng đơn trong phạm vi</div>
+        <div class="kpi-num">{{ scopedOrders.length }} đơn</div>
         <div class="kpi-foot">
           <span class="tag-pos tag-pos--neon">DỮ LIỆU ĐƠN HÀNG</span>
         </div>
@@ -263,15 +265,7 @@ onUnmounted(() => {
         </div>
         <div class="kpi-title">Chờ duyệt &amp; đang giao</div>
         <div class="kpi-num">
-          {{
-            filteredOrders().filter(
-              (o) =>
-                o.status === "pending" ||
-                o.status === "confirmed" ||
-                o.status === "shipping",
-            ).length
-          }}
-          đơn
+          {{ queueCount }} đơn
         </div>
         <div class="kpi-foot">
           <span class="tag-pos tag-pos--amber">XỬ LÝ NGAY</span>
@@ -285,7 +279,7 @@ onUnmounted(() => {
         </div>
         <div class="kpi-title">Giá trị đơn chưa hủy</div>
         <div class="kpi-num">
-          {{ filteredTotal().toLocaleString("vi-VN") }}đ
+          {{ filteredTotal.toLocaleString("vi-VN") }}đ
         </div>
         <div class="kpi-foot">
           <span class="tag-pos tag-pos--sky">THEO BỘ LỌC HIỆN TẠI</span>
@@ -299,72 +293,28 @@ onUnmounted(() => {
     >
       <div class="panel-head">
         <div>
-          <h2>Danh sách hóa đơn POS</h2>
-          <p>
-            Bấm vào hóa đơn để mở Right Panel xem biên lai 80mm hoặc chỉnh sửa
-          </p>
+          <h2 ref="listHeading" tabindex="-1">Đơn hàng</h2>
+          <p>{{ periodLabels[activePeriod] }} · Chọn đơn để xem chi tiết và biên lai</p>
         </div>
         <span class="tag-pos tag-pos--neon">
-          HIỂN THỊ {{ visibleCount() }} / {{ rows.length }} ĐƠN
+          {{ visibleOrders.length }} / {{ scopedOrders.length }} đơn
         </span>
       </div>
 
       <div class="filter-toolbar">
         
-        <div class="pos-mini-tabs" id="statusTabs">
+        <div class="pos-mini-tabs" id="statusTabs" role="group" aria-label="Lọc trạng thái đơn hàng">
           <button
+            v-for="tab in statusTabs"
+            :key="tab.value"
             type="button"
             class="pos-mini-tab"
-            :class="{ active: activeStatus === 'all' }"
-            data-status="all"
-            @click="activeStatus = 'all'"
+            :class="{ active: activeStatus === tab.value }"
+            :aria-pressed="activeStatus === tab.value"
+            :data-status="tab.value"
+            @click="activeStatus = tab.value"
           >
-            Tất cả (<span>{{ rows.length }}</span>)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: activeStatus === 'pending' }"
-            data-status="pending"
-            @click="activeStatus = 'pending'"
-          >
-            Chờ duyệt (<span>{{ rows.filter((o) => o.status === 'pending').length }}</span>)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: activeStatus === 'confirmed' }"
-            data-status="confirmed"
-            @click="activeStatus = 'confirmed'"
-          >
-            Đã xác nhận (<span>{{ rows.filter((o) => o.status === 'confirmed').length }}</span>)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: activeStatus === 'shipping' }"
-            data-status="shipping"
-            @click="activeStatus = 'shipping'"
-          >
-            Đang giao (<span>{{ rows.filter((o) => o.status === 'shipping').length }}</span>)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: activeStatus === 'cancelled' }"
-            data-status="cancelled"
-            @click="activeStatus = 'cancelled'"
-          >
-            Đã hủy (<span>{{ rows.filter((o) => o.status === 'cancelled').length }}</span>)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: activeStatus === 'completed' }"
-            data-status="completed"
-            @click="activeStatus = 'completed'"
-          >
-            Đã giao (<span>{{ rows.filter((o) => o.status === 'completed').length }}</span>)
+            {{ tab.label }} ({{ tab.count }})
           </button>
         </div>
 
@@ -383,7 +333,20 @@ onUnmounted(() => {
         
       </div>
 
-      <div class="pos-table-wrap">
+      <div v-if="!busy && !error && !visibleOrders.length" class="orders-empty" data-testid="orders-empty">
+        <p role="status">
+          <strong>Không có đơn phù hợp</strong>
+          <span>{{ scopedOrders.length ? "Không có đơn ở trạng thái đã chọn." : `Không tìm thấy đơn trong kỳ «${periodLabels[activePeriod]}» với bộ lọc hiện tại.` }}</span>
+        </p>
+        <div class="orders-empty-actions">
+          <button v-if="activeStatus !== 'all'" type="button" class="pos-btn" @click="activeStatus = 'all'">Bỏ lọc trạng thái</button>
+          <button v-if="hasQueryOrChannel" type="button" class="pos-btn" @click="clearSearchAndChannel">Xóa tìm kiếm và lọc kênh</button>
+          <button v-if="!scopedOrders.length && activePeriod === 'today'" type="button" class="pos-btn" @click="setPeriod('week')">Xem 7 ngày</button>
+          <button v-if="!scopedOrders.length && activePeriod !== 'month'" type="button" class="pos-btn" @click="setPeriod('month')">Xem tháng này</button>
+        </div>
+      </div>
+
+      <div v-if="visibleOrders.length" class="pos-table-wrap">
         <table class="pos-table">
           <thead>
             <tr>
@@ -399,9 +362,9 @@ onUnmounted(() => {
           </thead>
           <tbody id="ordersBody">
             <tr
-              v-for="o in filteredOrders()"
+              v-for="{ order: o, itemNames } in visibleOrders"
               :key="o.id"
-              @click="openOrder(o)"
+              @click="openOrder(o, $event)"
               class="receipt-ticket--clickable"
             >
               <td class="mono" style="font-weight: 800; color: var(--text-ink)">
@@ -413,7 +376,10 @@ onUnmounted(() => {
               <td style="font-weight: 700; color: var(--text-ink)">
                 {{ o.recipient }}
               </td>
-              <td>{{ o.items.map((i) => i.productId).join(", ") }}</td>
+              <td class="order-items-cell">
+                <span class="order-items-name" :title="itemNames.join(', ')">{{ itemNames[0] || "Chưa có sản phẩm" }}</span>
+                <small v-if="itemNames.length > 1" class="order-actor">+{{ itemNames.length - 1 }} mục</small>
+              </td>
               <td>{{ orderChannel(o.channel) }}</td>
               <td class="mono" style="font-weight: 800; color: var(--text-ink)">
                 {{ o.total.toLocaleString("vi-VN") }}₫
@@ -446,9 +412,10 @@ onUnmounted(() => {
                   <button
                     type="button"
                     class="act-btn"
-                    @click="openOrder(o)"
+                    data-order-receipt
+                    @click="openOrder(o, $event)"
                   >
-                    Bill 80mm
+                    Biên lai 80mm
                   </button>
                 </div>
               </td>
@@ -457,12 +424,12 @@ onUnmounted(() => {
         </table>
       </div>
 
-      <div class="mobile-cards-list" id="mobileOrdersList">
+      <div v-if="visibleOrders.length" class="mobile-cards-list" id="mobileOrdersList">
         <div
-          v-for="o in filteredOrders()"
+          v-for="{ order: o, itemNames } in visibleOrders"
           :key="o.id"
           class="m-order-card"
-          @click="openOrder(o)"
+          @click="openOrder(o, $event)"
         >
           <div class="m-order-top">
             <span class="mono" style="font-weight: 800; color: var(--text-ink)">
@@ -478,8 +445,9 @@ onUnmounted(() => {
           </div>
           <small v-if="o.status!=='pending'" class="order-actor">{{ latestActor(o) }}</small>
           <small class="order-actor">{{ orderChannel(o.channel) }} · <time :datetime="o.createdAt">{{ orderTime(o.createdAt) }}</time></small>
-          <div style="font-size: var(--fs-xs); color: var(--text-sub)">
-            {{ o.items.map((i) => i.productId).join(", ") }}
+          <div class="mobile-order-items">
+            <span>{{ itemNames[0] || "Chưa có sản phẩm" }}</span>
+            <small v-if="itemNames.length > 1" class="order-actor">+{{ itemNames.length - 1 }} mục</small>
           </div>
           <div class="m-order-foot">
             <span class="mono" style="font-weight: 800; color: var(--neon)">
@@ -497,39 +465,42 @@ onUnmounted(() => {
               >
                 {{ transitionLabels[status] }}
               </button>
-              <button type="button" class="act-btn" @click="openOrder(o)">Bill 80mm</button>
+              <button type="button" class="act-btn" data-order-receipt @click="openOrder(o, $event)">Biên lai 80mm</button>
             </div>
           </div>
         </div>
       </div>
 
       <div class="table-foot-summary">
-        <span>{{ visibleCount() }} đơn theo bộ lọc</span>
+        <span>{{ visibleOrders.length }} đơn đang hiển thị</span>
         <span style="color: var(--neon)">
           TỔNG GIÁ TRỊ ĐƠN CHƯA HỦY:
-          <b>{{ filteredTotal().toLocaleString("vi-VN") }}đ</b>
+          <b>{{ filteredTotal.toLocaleString("vi-VN") }}đ</b>
         </span>
       </div>
     </section>
 
   <Teleport to="body">
   <div
-    class="pos-drawer-backdrop"
+    v-if="panelOpen"
+    class="pos-drawer-backdrop open"
     id="posDrawer"
-    :class="{ open: panelOpen }"
     @click.self="closePanel"
   >
     <aside
+      ref="receiptPanel"
       class="pos-right-panel"
       role="dialog"
-      aria-modal="true"
+      :aria-modal="!confirmOpen"
+      :inert="confirmOpen"
       aria-labelledby="panelTitle"
+      tabindex="-1"
     >
       <div class="pos-panel-head">
         <h3 id="panelTitle">
-          {{ selectedOrder ? "BIEN_LAI_80MM // " + selectedOrder.id : "" }}
+          {{ selectedOrder ? "Biên lai · " + selectedOrder.id : "Biên lai" }}
         </h3>
-        <button type="button" class="act-btn" @click="closePanel">
+        <button type="button" class="act-btn" aria-label="Đóng biên lai" @click="closePanel">
           ✕
         </button>
       </div>
@@ -612,7 +583,7 @@ onUnmounted(() => {
             class="r80-item"
             :key="i.id"
           >
-            <span>{{ i.productNameAtSale || i.productId }}<br /><small>{{ receiptUnit(i) }}</small></span>
+            <span>{{ orderItemName(i) }}<br /><small>{{ receiptUnit(i) }}</small></span>
             <small v-if="selectedOrder.combos?.some(c => c.comboId === i.sourceComboId)">Trong combo</small>
             <b v-else>{{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ</b>
           </div>
@@ -668,7 +639,7 @@ onUnmounted(() => {
           class="pos-btn pos-btn--neon"
           @click="printOrderReceipt"
         >
-          In bill 80mm
+          In biên lai 80mm
         </button>
       </div>
     </aside>
@@ -681,6 +652,30 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* Empty results are actionable and shared by both table and mobile cards. */
+.orders-empty {
+  flex: 1 1 auto;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-height: 150px;
+  padding: 18px 12px;
+  color: var(--text-sub);
+  text-align: center;
+}
+.orders-empty p { display: grid; gap: 4px; margin: 0; font-size: var(--fs-sm); }
+.orders-empty strong { color: var(--text-ink); }
+.orders-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.order-items-cell { max-width: 20ch; white-space: normal; }
+.order-items-name, .mobile-order-items { overflow-wrap: anywhere; }
+.mobile-order-items { font-size: var(--fs-xs); color: var(--text-sub); }
+.pos-right-panel:focus-visible, .panel-head h2:focus-visible { outline-offset: -4px; }
+@media (max-width: 860px) {
+  .orders-empty { min-height: 132px; }
+  .orders-empty .pos-btn { min-height: 44px; }
+}
+
 /* Orders row hover enhancement */
 .receipt-ticket--clickable:hover,
 .receipt-ticket--clickable:focus-visible {

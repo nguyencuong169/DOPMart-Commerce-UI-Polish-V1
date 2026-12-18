@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { watchEffect } from "vue";
-import { ref, reactive, onMounted, computed, watch } from "vue";
+import { ref, reactive, onMounted, onUnmounted, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAdmin } from "../store";
 import { money } from "../domain";
@@ -13,10 +13,12 @@ import PosPanelHead from "../components/common/PosPanelHead.vue";
 import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
+import { useDialogFocus } from "../composables/useDialogFocus";
 import { useToast } from "../composables/useToast";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import { matchesAdminSearch } from "../utils/adminSearch";
+import { voucherStates, voucherStatus } from "../utils/voucherStatus";
 import type {
   ProductStatusFilter,
   ProductSortMode,
@@ -47,8 +49,9 @@ type PromoView = {
   endDate: string;
   usedCount?: number;
   noShippingBenefit: boolean;
+  quantityLimit: number;
   enabled: boolean;
-  status: string;
+  status: keyof typeof voucherStates;
 };
 
 type ComboItem = {
@@ -98,10 +101,18 @@ const { showToast } = useToast();
 
 const searchQuery = useAdminHeaderSearch();
 const categoryFilter = ref<string>("all");
-const statusFilter = ref<string>("all");
+const voucherStatusFilter = ref("all");
+const comboStatusFilter = ref("all");
+const promoWrites = ref(new Set<string>());
+const promoClock = ref(Date.now());
+let promoTimer: ReturnType<typeof setInterval>;
+onMounted(() => { promoTimer = setInterval(() => { promoClock.value = Date.now(); }, 15_000); });
+onUnmounted(() => clearInterval(promoTimer));
 const promoModule = ref<"vouchers" | "combos">("vouchers");
 const period = ref<string>("today");
 const drawerOpen = ref(false);
+const drawerPanel = ref<HTMLElement | null>(null);
+useDialogFocus(drawerOpen, drawerPanel, { onClose: closeDrawer });
 const drawerTitle = ref<string>("");
 const drawerBody = ref<string>("");
 const drawerFoot = ref<string>("");
@@ -116,11 +127,7 @@ const kpiOutVal = computed(
 const urgentCount = computed(() => kpiLowVal.value + kpiOutVal.value);
 
 const kpiItems = computed<KpiMetricItem[]>(() => {
-  const now = Date.now();
-  const activePromotions = catalog.promotions.filter((promotion) =>
-    promotion.kind !== "shipping" && promotion.active && (!promotion.startsAt || new Date(promotion.startsAt).getTime() <= now) &&
-    (!promotion.endsAt || new Date(promotion.endsAt).getTime() > now),
-  ).length;
+  const activePromotions = activePromoCount.value;
   const activeCombos = comboData.value.filter((combo) => combo.status === "active").length;
 
   return [
@@ -218,15 +225,8 @@ function toLocalDateTimeInput(iso: string | null): string {
 
 function mapPromotion(p: Promotion): PromoView {
   const isPercent = p.kind === "percent";
-  const now = Date.now();
-  const startsAt = p.startsAt ? new Date(p.startsAt).getTime() : null;
-  const endsAt = p.endsAt ? new Date(p.endsAt).getTime() : null;
   const noShippingBenefit = p.kind === "shipping";
-  const status = noShippingBenefit || !p.active || (endsAt !== null && endsAt <= now)
-    ? "paused"
-    : startsAt !== null && startsAt > now
-      ? "scheduled"
-      : "active";
+  const status = voucherStatus(p, promoClock.value);
   return {
     id: p.id,
     code: p.code,
@@ -252,6 +252,7 @@ function mapPromotion(p: Promotion): PromoView {
     startDate: fmtDate(p.startsAt),
     endDate: fmtDate(p.endsAt),
     usedCount: p.usedCount,
+    quantityLimit: p.quantityLimit,
     noShippingBenefit,
     enabled: p.active,
     status,
@@ -262,7 +263,6 @@ const promoList = computed<PromoView[]>(() => catalog.promotions.map(mapPromotio
 
 const promoCount = computed(() => promoList.value.length);
 const activePromoCount = computed(() => promoList.value.filter((p) => p.status === "active").length);
-const pausedPromoCount = computed(() => promoList.value.filter((p) => p.status === "paused").length);
 
 const comboData = computed<Combo[]>(() => catalog.combos.map((c) => ({
   code: c.code,
@@ -315,12 +315,6 @@ function handleDrawerAction(event: MouseEvent) {
     case 'save-promo': void saveEditedPromo(code); break;
     case 'print': if (drawerOpen.value) window.print(); break;
   }
-}
-
-function getPromoBadge(status: string): string {
-  if (status === "active") return "Đang chạy";
-  if (status === "scheduled") return "Sắp diễn ra";
-  return "Tạm dừng";
 }
 
 function evaluateComboBreakdown(combo: Combo): Combo {
@@ -381,19 +375,24 @@ function evaluateComboBreakdown(combo: Combo): Combo {
   } as Combo;
 }
 
-const filteredVouchers = computed(() => {
-  const typeFilter = categoryFilter.value;
-  return promoList.value.filter((p) => {
-    const mStatus = statusFilter.value === "all" || p.status === statusFilter.value;
-    const mType = typeFilter === "all" || p.scenario === typeFilter;
-    const mQ = matchesAdminSearch(searchQuery.value, p.code, p.name, p.scope, p.scenario, p.occasion, p.benefit);
-    return mStatus && mType && mQ;
-  });
-});
+const voucherSearchResults = computed(() => promoList.value.filter((p) => {
+  const typeMatches = categoryFilter.value === "all" || p.tag.toLowerCase() === categoryFilter.value;
+  return typeMatches && matchesAdminSearch(searchQuery.value, p.code, p.name, p.scope, p.occasion, p.benefit, voucherStates[p.status].label);
+}));
+const voucherStatusOptions = computed(() => [
+  { label: `Trạng thái: Tất cả (${voucherSearchResults.value.length})`, value: "all" },
+  ...Object.entries(voucherStates).map(([value, state]) => ({
+    label: `${state.label} (${voucherSearchResults.value.filter((p) => p.status === value).length})`,
+    value,
+  })),
+]);
+const filteredVouchers = computed(() => voucherSearchResults.value.filter(
+  (p) => voucherStatusFilter.value === "all" || p.status === voucherStatusFilter.value,
+));
 
 const filteredCombos = computed(() => {
   return comboData.value.filter((c) => {
-    const mStatus = statusFilter.value === "all" || c.status === statusFilter.value;
+    const mStatus = comboStatusFilter.value === "all" || c.status === comboStatusFilter.value;
     const calc = evaluateComboBreakdown(c);
     const mQ = matchesAdminSearch(searchQuery.value, c.code, c.name, c.dailyHours, c.status, calc.itemsResolved?.map((l) => `${l.sku} ${l.name}`));
     return mStatus && mQ;
@@ -402,7 +401,7 @@ const filteredCombos = computed(() => {
 
 const pageSize = ref(5);
 const currentPage = ref(1);
-watch([searchQuery, categoryFilter, statusFilter, promoModule], () => { currentPage.value = 1; });
+watch([searchQuery, categoryFilter, voucherStatusFilter, comboStatusFilter, promoModule], () => { currentPage.value = 1; });
 
 const pagedVouchers = computed(() => {
   const list = filteredVouchers.value;
@@ -427,7 +426,8 @@ async function togglePromoStatus(code: string) {
   // Use the persisted API record: promoList formats dates for display and must
   // never be used as the source of values for a write operation.
   const current = catalog.promotions.find((item) => item.code === code);
-  if (!current || (current.kind === "shipping" && !current.active)) return;
+  if (!current || promoWrites.value.has(code) || (current.kind === "shipping" && !current.active)) return;
+  promoWrites.value.add(code);
   try {
     await catalog.updatePromotion(code, {
       kind: current.kind,
@@ -439,9 +439,11 @@ async function togglePromoStatus(code: string) {
       quantityLimit: current.quantityLimit,
     });
     await catalog.loadPromotions();
-    showToast(`${code} → ${current.active ? "TẠM DỪNG" : "ĐANG CHẠY"}`, "neon");
+    showToast(current.active ? `Đã tạm dừng ${code}` : `Đã bật ${code}. Hiệu lực theo thời hạn và lượt dùng.`, "neon");
   } catch {
     showToast("Không cập nhật được khuyến mãi", "coral");
+  } finally {
+    promoWrites.value.delete(code);
   }
 }
 
@@ -557,7 +559,7 @@ function openPromoCoupon(code: string) {
   if (!p) return;
   const isActive = p.status === "active";
   const stampCls = isActive ? "r80-status-stamp--done" : p.status === "scheduled" ? "r80-status-stamp--go" : "r80-status-stamp--wait";
-  const stampText = isActive ? "● ĐANG CHẠY" : p.status === "scheduled" ? "◷ SẮP DIỄN RA" : "❚❚ TẠM DỪNG";
+  const stampText = voucherStates[p.status].label.toLocaleUpperCase("vi");
   drawerTitle.value = `BIÊN LAI 80MM // ${p.code}`;
   drawerBody.value = `
     <div class="thermal-paper-wrap">
@@ -575,7 +577,7 @@ function openPromoCoupon(code: string) {
           <div class="r80-meta-row"><span>Mã voucher:</span><b>${p.code} (${p.occasion})</b></div>
           <div class="r80-meta-row"><span>Bắt đầu:</span><b>${p.startDate}</b></div>
           <div class="r80-meta-row"><span>Kết thúc:</span><b>${p.endDate}</b></div>
-          <div class="r80-meta-row"><span>Lượt đã dùng:</span><b>Chưa ghi nhận trên hệ thống</b></div>
+          <div class="r80-meta-row"><span>Lượt đã dùng:</span><b>${p.usedCount ?? "—"}${p.quantityLimit > 0 ? ` / ${p.quantityLimit}` : ""}</b></div>
         </div>
         <div class="r80-item">
           <span>${p.name}<br><small style="color:#475569;">${p.scope}</small></span>
@@ -605,6 +607,8 @@ async function toggleComboStatus(code: string) {
   try{await catalog.updateCombo(c.id,{status,isActive:true});showToast('Đã cập nhật combo','neon');}
   catch{showToast('Không cập nhật được combo','coral');}
 }
+
+const sampleCombo = computed(() => comboData.value.find(c => c.status === "active") ?? comboData.value[0]);
 
 function openComboReceipt(code: string) {
   const c = comboData.value.find((item) => item.code === code);
@@ -742,16 +746,17 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
           <button
             type="button"
             class="act-btn act-btn--go"
-            @click="promoModule = 'combos'"
+            :disabled="!sampleCombo"
+            @click="sampleCombo && openComboReceipt(sampleCombo.code)"
           >
-            Xem bill Combo mẫu
+            Xem biên lai Combo
           </button>
           <button
             type="button"
             class="act-btn"
-            @click="promoModule = 'combos'"
+            @click="openCreateComboPanel()"
           >
-            Đóng gói Combo mới
+            Tạo Combo
           </button>
         </div>
       </template>
@@ -785,45 +790,20 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       />
 
       <div class="filter-toolbar">
-        <div class="pos-mini-tabs" id="promoStatusTabs">
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: statusFilter === 'all' }"
-            @click="statusFilter = 'all'"
-          >
-            Tất cả (<span id="pcnt-all">{{ promoCount }}</span>)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: statusFilter === 'active' }"
-            @click="statusFilter = 'active'"
-          >
-            Đang chạy (<span id="pcnt-active">{{ activePromoCount }}</span>)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: statusFilter === 'paused' }"
-            @click="statusFilter = 'paused'"
-          >
-            Tạm dừng (<span id="pcnt-paused">{{ pausedPromoCount }}</span>)
-          </button>
-        </div>
-
         <PosSelect
-          :model-value="categoryFilter"
+          v-model="voucherStatusFilter"
+          :options="voucherStatusOptions"
+          aria-label="Trạng thái voucher"
+        />
+        <PosSelect
+          v-model="categoryFilter"
           :options="[
-            { label: 'Kịch bản: Tất cả', value: 'all' },
-            { label: 'Lễ hội / Sự kiện', value: 'Lễ hội / Sự kiện' },
-            { label: 'Thành viên mới', value: 'Thành viên mới' },
-            { label: 'Theo số lượng', value: 'Theo số lượng' },
-            { label: 'Theo sản phẩm', value: 'Theo sản phẩm' },
+            { label: 'Loại mã: Tất cả', value: 'all' },
+            { label: 'Giảm theo phần trăm', value: 'percent' },
+            { label: 'Giảm theo số tiền', value: 'fixed' },
+            { label: 'Mã vận chuyển cũ', value: 'shipping' },
           ]"
-          @update:model-value="
-            (val) => (categoryFilter = val as string)
-          "
+          aria-label="Loại mã voucher"
         />
       </div>
 
@@ -889,18 +869,12 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                 <div style="color: var(--text-dim);">E: {{ p.endDate }}</div>
               </td>
               <td>
-                <span class="mono">{{ p.usedCount ?? "—" }}</span>
+                <span class="mono">{{ p.usedCount ?? "—" }}{{ p.quantityLimit > 0 ? ` / ${p.quantityLimit}` : "" }}</span>
               </td>
               <td style="white-space: nowrap;">
                 <PosStatusTag
-                  :label="
-                    p.noShippingBenefit ? 'Không áp dụng' : p.status === 'active' ? 'Đang chạy' :
-                    p.status === 'scheduled' ? 'Sắp diễn ra' : 'Tạm dừng'
-                  "
-                  :tone="
-                    p.status === 'active' ? 'neon' :
-                    p.status === 'scheduled' ? 'sky' : 'amber'
-                  "
+                  :label="voucherStates[p.status].label"
+                  :tone="voucherStates[p.status].tone"
                 />
               </td>
               <td style="white-space: nowrap;">
@@ -908,10 +882,10 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                   <button
                     type="button"
                     class="act-btn act-btn--go"
-                    :disabled="p.noShippingBenefit && !p.enabled"
+                    :disabled="promoWrites.has(p.code) || (p.noShippingBenefit && !p.enabled)"
                     @click.stop="togglePromoStatus(p.code)"
                   >
-                    {{ p.enabled ? 'Tạm dừng' : 'Kích hoạt' }}
+                    {{ p.enabled ? 'Tạm dừng' : 'Bật lại' }}
                   </button>
                   <button
                     type="button"
@@ -950,16 +924,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
             <span class="mono" style="font-weight: 800; color: var(--neon);">
               {{ p.code }} • {{ p.occasion }}
             </span>
-            <span
-              class="tag-pos"
-              :class="
-                `tag-pos--${
-                  p.status === 'active' ? 'neon' : p.status === 'scheduled' ? 'sky' : 'amber'
-                }`
-              "
-            >
-              {{ p.noShippingBenefit ? 'Không áp dụng' : p.status === 'active' ? 'Đang chạy' : p.status === 'scheduled' ? 'Sắp diễn ra' : 'Tạm dừng' }}
-            </span>
+            <PosStatusTag :label="voucherStates[p.status].label" :tone="voucherStates[p.status].tone" />
           </div>
           <div>
             <div class="promo-title">{{ p.name }}</div>
@@ -969,7 +934,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
               style="font-size: var(--fs-2xs); color: var(--text-dim); margin-top: 3px;"
             >
               {{ p.startDate }} → {{ p.endDate }}
-              (Lượt dùng: {{ p.usedCount ?? '—' }})
+              (Lượt dùng: {{ p.usedCount ?? '—' }}{{ p.quantityLimit > 0 ? ` / ${p.quantityLimit}` : '' }})
             </div>
           </div>
           <div class="m-promo-foot" @click.stop>
@@ -980,13 +945,14 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
             >
               Sửa mã
             </button>
+            <button type="button" class="act-btn" @click.stop="openPromoCoupon(p.code)">Tem 80mm</button>
             <button
               type="button"
               class="act-btn act-btn--go"
-              :disabled="p.noShippingBenefit && !p.enabled"
+              :disabled="promoWrites.has(p.code) || (p.noShippingBenefit && !p.enabled)"
                     @click.stop="togglePromoStatus(p.code)"
             >
-              {{ p.enabled ? 'Tạm dừng' : 'Kích hoạt' }}
+              {{ p.enabled ? 'Tạm dừng' : 'Bật lại' }}
             </button>
           </div>
         </div>
@@ -1021,32 +987,32 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
           <button
             type="button"
             class="pos-mini-tab"
-            :class="{ active: statusFilter === 'all' }"
-            @click="statusFilter = 'all'"
+            :class="{ active: comboStatusFilter === 'all' }"
+            @click="comboStatusFilter = 'all'"
           >
             Tất cả (<span id="ccnt-all">{{ comboCount }}</span>)
           </button>
           <button
             type="button"
             class="pos-mini-tab"
-            :class="{ active: statusFilter === 'active' }"
-            @click="statusFilter = 'active'"
+            :class="{ active: comboStatusFilter === 'active' }"
+            @click="comboStatusFilter = 'active'"
           >
             Đang mở bán (<span id="ccnt-active">{{ activeComboCount }}</span>)
           </button>
           <button
             type="button"
             class="pos-mini-tab"
-            :class="{ active: statusFilter === 'scheduled' }"
-            @click="statusFilter = 'scheduled'"
+            :class="{ active: comboStatusFilter === 'scheduled' }"
+            @click="comboStatusFilter = 'scheduled'"
           >
             Theo khung giờ (<span id="ccnt-scheduled">{{ scheduledComboCount }}</span>)
           </button>
           <button
             type="button"
             class="pos-mini-tab"
-            :class="{ active: statusFilter === 'paused' }"
-            @click="statusFilter = 'paused'"
+            :class="{ active: comboStatusFilter === 'paused' }"
+            @click="comboStatusFilter = 'paused'"
           >
             Tạm ngưng (<span id="ccnt-paused">{{ comboCount - activeComboCount - scheduledComboCount }}</span>)
           </button>
@@ -1272,10 +1238,10 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       :class="{ open: drawerOpen }"
       @click.self="closeDrawer"
     >
-      <aside class="pos-right-panel" role="dialog" aria-modal="true">
+      <aside ref="drawerPanel" class="pos-right-panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle" tabindex="-1">
         <div class="pos-panel-head">
           <h3 id="panelTitle">{{ drawerTitle }}</h3>
-          <button type="button" class="act-btn" @click="closeDrawer">✕</button>
+          <button type="button" class="act-btn" aria-label="Đóng bảng" @click="closeDrawer">✕</button>
         </div>
         <div class="pos-panel-body" v-html="drawerBody"></div>
         <div class="pos-panel-foot" v-html="drawerFoot" @click="handleDrawerAction"></div>

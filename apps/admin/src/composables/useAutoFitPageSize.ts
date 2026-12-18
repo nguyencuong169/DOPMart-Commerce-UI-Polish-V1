@@ -12,14 +12,14 @@ export function useAutoFitPageSize(
     if (!el || typeof window === 'undefined') return defaultSize;
 
     const mobile = window.innerWidth <= 860;
-    const rowHeight = mobile ? 168 : 94;
+    const rowHeight = mobile ? 168 : 69;
     const bottomReserve = mobile ? 84 : 28;
     const rect = el.getBoundingClientRect();
     const usableHeight = Math.max(
       rowHeight,
       window.innerHeight - rect.top - bottomReserve - 135
     );
-    return Math.max(3, Math.min(20, Math.floor(usableHeight / rowHeight)));
+    return Math.max(mobile ? 3 : 5, Math.min(20, Math.floor(usableHeight / rowHeight)));
   }
 
   function recalculate() {

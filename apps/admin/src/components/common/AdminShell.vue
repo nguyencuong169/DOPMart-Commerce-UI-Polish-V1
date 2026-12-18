@@ -277,7 +277,7 @@ onUnmounted(() => {
           <h1 class="pos-page-title">{{ pageTitle }}</h1>
           <p v-if="pageSubtitle" class="pos-page-subtitle">{{ pageSubtitle }}</p>
         </div>
-        <div class="pos-topbar-center">
+        <div v-if="searchPlaceholder" class="pos-topbar-center">
           <div class="pos-search-box">
             <input
               ref="searchInputRef"

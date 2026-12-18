@@ -14,6 +14,18 @@ export class StaffController {
  @Patch(':id') async update(@Param('id') id:string,@Body() b:any,@Req() req:any){
   if(id===req.staff.id)throw new BadRequestException('Cannot change own access');
   if(!roles.some(r=>r===b?.role)||typeof b.active!=='boolean')throw new BadRequestException('Invalid access');
-  return this.db.$transaction(async tx=>{const old=await tx.staff.findUnique({where:{id}});if(!old)throw new NotFoundException();const row=await tx.staff.update({where:{id},data:{role:b.role,active:b.active},select});await tx.staffSession.updateMany({where:{staffId:id,revokedAt:null},data:{revokedAt:new Date()}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'STAFF_ACCESS:'+id}});return row;});
+  return this.db.$transaction(async tx => {
+    const old = await tx.staff.findUnique({ where: { id }, select });
+    if (!old) throw new NotFoundException();
+    if (old.role === b.role && old.active === b.active) return old;
+    const changed = await tx.staff.updateMany({
+      where: { id, role: old.role, active: old.active },
+      data: { role: b.role, active: b.active },
+    });
+    if (changed.count !== 1) throw new ConflictException('Staff access was changed. Reload and try again.');
+    await tx.staffSession.updateMany({ where: { staffId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+    await tx.auditLog.create({ data: { staffId: req.staff.id, action: 'STAFF_ACCESS:' + id } });
+    return { ...old, role: b.role, active: b.active };
+  });
  }
 }

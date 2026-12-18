@@ -4,7 +4,7 @@ import {useConfirmDialog} from '../composables/useConfirmDialog';
 const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
 
 import { inPeriod, type PeriodKey } from '../composables/periodFilter';
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
 import { provideHeaderActions } from '../composables/useHeaderActions';
 import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
 import { useRoute } from 'vue-router';
@@ -16,10 +16,9 @@ import PosSkeleton from '../components/common/PosSkeleton.vue';
 import PosAlertBar from '../components/common/PosAlertBar.vue';
 import PosRightPanel from '../components/common/PosRightPanel.vue';
 import PosPanelHead from '../components/common/PosPanelHead.vue';
-import PosActGroup from '../components/common/PosActGroup.vue';
+import ComboProductPicker from '../components/combos/ComboProductPicker.vue';
 import PosStatusTag from '../components/common/PosStatusTag.vue';
 
-import ReceiptTicket from '../components/common/ReceiptTicket.vue';
 import type { Combo } from '../store';
 import { resolveAdminProductImageUrl } from '../utils/productImage';
 import { matchesAdminSearch } from '../utils/adminSearch';
@@ -30,10 +29,8 @@ const { showToast } = useToast();
 
 const combos = computed(() => s.combos);
 const comboError = computed(() => s.comboError);
-const comboCount = computed(() => combos.value.length);
+const catalogCount = computed(() => combos.value.length);
 function comboStatusLabel(c: {isActive:boolean;status:string;availableSets:number;availabilityReason?:string}) { return !c.isActive||c.status==='paused'?'Tạm ngừng':c.availabilityReason==='scheduled'?'Theo khung giờ':c.availabilityReason==='invalid'?'Cấu hình không khả dụng':c.availabilityReason==='limit'?'Hết suất giới hạn':c.availableSets>0?'Còn hàng':'Thiếu tồn kho thành phần'; }
-const comboSets = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.availableSets ?? 0), 0));
-const comboSavings = computed(() => combos.value.reduce((n, c) => n + Math.max(0, c.totalDiscount ?? 0), 0));
 function comboItemImage(item: { imagePath?: string | null }): string { return resolveAdminProductImageUrl(item.imagePath); }
 
 const loaded = ref(false);
@@ -47,7 +44,14 @@ function comboFilterKey(c: Combo): Exclude<ComboFilter,'all'> {
 }
 const headerSearch = useAdminHeaderSearch();
 const { setActions: setHeaderActions, clearActions: clearHeaderActions } = provideHeaderActions();
-const quickPeriod = ref<PeriodKey>('month');
+const createdPeriod = ref<'all' | PeriodKey>('all');
+const statusOptions: { key: ComboFilter; label: string }[] = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'active', label: 'Đang bán' },
+  { key: 'scheduled', label: 'Chờ mở bán' },
+  { key: 'paused', label: 'Tạm ngừng' },
+  { key: 'unavailable', label: 'Chưa khả dụng' },
+];
 
 const panelOpen = ref(false);
 const editing = ref(false);
@@ -57,7 +61,7 @@ const form=ref({code:'',name:'',desc:'',quantityLimit:0,startDate:'',endDate:'',
 const eligible=computed(()=>s.products.filter(p=>p.active&&p.category!=='combo').map(p=>{
  const unit=p.units?.find(u=>u.isDefault)??p.units?.find(u=>u.multiplier===1);
  const multiplier=unit?.multiplier??1;
- return {...p,unit:unit?.name??p.unit,price:unit?.price??p.price,multiplier,
+ return {...p,catalogUnit:p.unit,unit:unit?.name??p.unit,price:unit?.price??p.price,multiplier,
   costPrice:p.costPrice===undefined?undefined:p.costPrice*multiplier,
   availableStock:p.availableStock??Math.max(0,p.stock-(p.reservedQuantity??0))};
 }));
@@ -102,14 +106,24 @@ async function saveComboForm(){
 
 const scopedCombos = computed(() => {
   return combos.value.filter((c) => {
-    if (!inPeriod(c.createdAt,quickPeriod.value)) return false;
+    if (createdPeriod.value !== 'all' && !inPeriod(c.createdAt, createdPeriod.value)) return false;
     if (!matchesAdminSearch(headerSearch.value, c.code, c.name, c.status, comboStatusLabel(c), c.desc, c.itemsResolved?.map((item) => `${item.sku} ${item.name}`), c.items.map((item) => item.productId))) return false;
     return true;
   });
 });
 const statusCounts = computed(()=>{const counts={all:scopedCombos.value.length,active:0,scheduled:0,paused:0,unavailable:0};for(const c of scopedCombos.value)counts[comboFilterKey(c)]++;return counts;});
 const filteredCombos=computed(()=>scopedCombos.value.filter(c=>filterStatus.value==='all'||comboFilterKey(c)===filterStatus.value));
-const badgeLabel = computed(() => `${filteredCombos.value.length} / ${scopedCombos.value.length} COMBO`);
+const badgeLabel = computed(() => `Hiện ${filteredCombos.value.length}/${catalogCount.value} combo`);
+const comboSets = computed(() => filteredCombos.value.reduce((n, c) => n + Math.max(0, c.availableSets ?? 0), 0));
+const comboSavings = computed(() => filteredCombos.value.reduce((n, c) => n + Math.max(0, c.totalDiscount ?? 0), 0));
+const hasFilters = computed(() => filterStatus.value !== 'all' || createdPeriod.value !== 'all' || !!headerSearch.value.trim());
+
+function clearFilters() {
+  filterStatus.value = 'all';
+  createdPeriod.value = 'all';
+  headerSearch.value = '';
+  void nextTick(() => document.getElementById('combo-filter-all')?.focus());
+}
 
 const emptyCombo: Combo = {
   id: '',
@@ -152,17 +166,6 @@ async function load() {
 function syncHeaderActions() {
   setHeaderActions([
     {
-      type: 'period-group',
-      label: 'Khoảng thời gian',
-      periods: [
-        { label: 'Hôm nay', value: 'today' },
-        { label: '7 ngày', value: 'week' },
-        { label: 'Tháng này', value: 'month' },
-      ],
-      activeValue: quickPeriod.value,
-      onChange: (value) => { quickPeriod.value = value as PeriodKey; },
-    },
-    {
       type: 'button',
       label: refreshing.value ? 'Đang tải…' : '↻ Làm mới',
       variant: 'filter',
@@ -176,7 +179,7 @@ function syncHeaderActions() {
     },
   ]);
 }
-watch([quickPeriod, refreshing], syncHeaderActions, { flush: 'sync' });
+watch(refreshing, syncHeaderActions, { flush: 'sync' });
 syncHeaderActions();
 
 function formatTimeRange(c: Combo): string {
@@ -246,49 +249,52 @@ onUnmounted(clearHeaderActions);
   <PosSkeleton v-if="!loaded && !comboError" :lines="2" :blocks="1" />
 
   <div v-if="loaded && !comboError" class="pos-workspace pos-combos-workspace">
-    <PosAlertBar message="Logic Combo: Suất khả dụng = MIN(Tồn kho từng SKU / Số lượng trong gói) • Tự khóa khi bất kỳ SKU thành phần nào hết hàng" tone="amber" />
-
-    <section class="pos-kpis" aria-label="Chỉ số gói Combo">
-      <div class="receipt-ticket" style="cursor:default">
-        <div class="kpi-code mono"><span>COM_01 // LIVE</span><span>POS_01</span></div>
-        <p class="kpi-label">Tổng gói Combo</p>
-        <div class="kpi-val mono">{{ comboCount }} gói</div>
-        <div class="kpi-foot"><span class="tag-pos tag-pos--neon">MỞ BÁN</span></div>
-      </div>
-      <div class="receipt-ticket receipt-ticket--amber" style="cursor:default">
-        <div class="kpi-code mono"><span>COM_02 // SETS</span><span style="color:var(--amber);">SUẤT</span></div>
-        <p class="kpi-label">Tổng suất Combo khả dụng</p>
-        <div class="kpi-val mono">{{ comboSets }} suất</div>
-        <div class="kpi-foot"><span class="tag-pos tag-pos--amber">TỪNG SKU</span></div>
-      </div>
-      <div class="receipt-ticket" style="cursor:default">
-        <div class="kpi-code mono"><span>COM_03 // SAVED</span><span>80MM</span></div>
-        <p class="kpi-label">Tổng giảm giá cấu hình (mỗi gói)</p>
-        <div class="kpi-val mono">{{ money(comboSavings) }}</div>
-        <div class="kpi-foot"><span class="tag-pos tag-pos--sky">PHÂN BỔ TỪNG MÓN</span></div>
-      </div>
-    </section>
-
     <section class="receipt-ticket receipt-ticket--amber receipt-ticket--fit pos-combo-list">
-      <PosPanelHead title="Danh sách gói combo sản phẩm" subtitle="Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món • Khung giờ Available &amp; Tồn kho khả dụng" :tag-label="badgeLabel" tagTone="amber" />
+      <PosPanelHead title="Danh sách combo" :tag-label="badgeLabel" tagTone="amber" />
       <div class="filter-toolbar">
-        <div class="pos-mini-tabs">
-          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'all' }" @click="filterStatus = 'all'">Tất cả (<span>{{ statusCounts.all }}</span>)</button>
-          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'active' }" @click="filterStatus = 'active'">Đang mở bán (<span>{{ statusCounts.active }}</span>)</button>
-          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'scheduled' }" @click="filterStatus = 'scheduled'">Theo khung giờ (<span>{{ statusCounts.scheduled }}</span>)</button>
-          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'paused' }" @click="filterStatus = 'paused'">Tạm ngừng (<span>{{ statusCounts.paused }}</span>)</button>
-          <button type="button" class="pos-mini-tab" :class="{ active: filterStatus === 'unavailable' }" @click="filterStatus = 'unavailable'">Chưa khả dụng (<span>{{ statusCounts.unavailable }}</span>)</button>
+        <div class="pos-mini-tabs" role="group" aria-label="Lọc trạng thái combo">
+          <button
+            v-for="option in statusOptions"
+            :id="`combo-filter-${option.key}`"
+            :key="option.key"
+            type="button"
+            class="pos-mini-tab"
+            :class="{ active: filterStatus === option.key }"
+            :aria-pressed="filterStatus === option.key"
+            @click="filterStatus = option.key"
+          >{{ option.label }} ({{ statusCounts[option.key] }})</button>
         </div>
+        <label class="combo-period-filter" for="combo-created-period">
+          <span>Ngày tạo</span>
+          <select id="combo-created-period" v-model="createdPeriod" class="pos-input">
+            <option value="all">Mọi thời điểm</option>
+            <option value="today">Hôm nay</option>
+            <option value="week">7 ngày gần đây</option>
+            <option value="month">Tháng này</option>
+          </select>
+        </label>
       </div>
 
-      <div class="pos-table-wrap" style="overflow-x: auto">
+      <div class="combo-list-summary" aria-live="polite">
+        <span><b>{{ comboSets }}</b> suất khả dụng cộng gộp</span>
+        <span><b>{{ money(comboSavings) }}</b> tổng mức giảm cấu hình</span>
+      </div>
+
+      <div v-if="!filteredCombos.length" class="combo-empty">
+        <h3>{{ hasFilters || catalogCount ? 'Không có combo khớp bộ lọc' : 'Chưa có combo' }}</h3>
+        <p>{{ hasFilters || catalogCount ? 'Thử bỏ bộ lọc để xem lại toàn bộ danh sách.' : 'Tạo combo đầu tiên từ các sản phẩm đang kinh doanh.' }}</p>
+        <button v-if="hasFilters" type="button" class="act-btn" @click="clearFilters">Bỏ bộ lọc</button>
+        <button v-else type="button" class="act-btn act-btn--go" @click="openDetail(emptyCombo)">Tạo combo</button>
+      </div>
+
+      <div v-if="filteredCombos.length" class="pos-table-wrap" role="region" aria-label="Bảng danh sách combo" tabindex="0">
         <table class="pos-table">
           <thead style="position: sticky; top: 0">
             <tr>
               <th>Mã Combo</th>
               <th>Tên gói &amp; Thành phần SKU</th>
               <th>Giá lẻ → Giá Combo</th>
-              <th>Thời gian Available</th>
+              <th>Lịch bán</th>
               <th>Suất khả dụng</th>
               <th>Trạng thái</th>
               <th>Thao tác</th>
@@ -326,20 +332,7 @@ onUnmounted(clearHeaderActions);
         </table>
       </div>
 
-      <div class="mobile-cards-list" v-if="filteredCombos.length === 0">
-        <div class="m-order-card">
-          <div class="m-order-top">
-            <span class="mono" style="font-weight:800;color:var(--text-ink);">Chưa có combo</span>
-            <span class="tag-pos tag-pos--sky">TRỐNG</span>
-          </div>
-          <div style="font-size:var(--fs-xs);color:var(--text-dim);">Tạo gói Combo đầu tiên từ danh mục sản phẩm.</div>
-          <div class="m-order-foot">
-            <span class="mono" style="font-weight:800;color:var(--neon);">0 suất</span>
-            
-          </div>
-        </div>
-      </div>
-      <div class="mobile-cards-list" v-else>
+      <div v-if="filteredCombos.length" class="mobile-cards-list">
         <div v-for="c in filteredCombos" :key="c.id" class="m-order-card">
           <div class="m-order-top">
             <span class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.code }} • {{ c.name }}</span>
@@ -356,10 +349,6 @@ onUnmounted(clearHeaderActions);
         </div>
       </div>
 
-      <div class="table-foot-summary">
-        <span>Suất Combo khả dụng = MIN(Tồn kho từng SKU / Số lượng trong Combo) • Giá từng món theo % giảm đã cấu hình</span>
-        <span style="color:var(--amber);">TIẾT KIỆM QUA COMBO: <b>{{ money(comboSavings) }}</b></span>
-      </div>
     </section>
 
     <PosRightPanel v-model:is-open="panelOpen" :busy="saving" :title="editing ? 'SỬA COMBO' : selectedCombo?.id ? 'CHI TIẾT COMBO' : 'TẠO COMBO'" tone="amber" width="820px" max-width="96vw">
@@ -391,12 +380,13 @@ onUnmounted(clearHeaderActions);
             </div>
             <div class="combo-form-items">
               <div v-for="(item,idx) in form.items" :key="idx" class="combo-create-row">
-                <label class="combo-form-field combo-form-product">Sản phẩm {{idx+1}}
-                  <select v-model="item.productId" class="pos-input" :aria-label="'Sản phẩm '+(idx+1)">
-                    <option value="" disabled>Chọn sản phẩm</option>
-                    <option v-for="p in eligible" :key="p.id" :value="p.id" :disabled="form.items.some((i,j)=>j!==idx&&i.productId===p.id)">{{p.name}} · tồn {{p.stock}}</option>
-                  </select>
-                </label>
+                <ComboProductPicker
+                  v-model="item.productId"
+                  class="combo-form-product"
+                  :label="`Sản phẩm ${idx+1}`"
+                  :products="eligible"
+                  :disabled-ids="form.items.filter((_, row) => row !== idx).map(row => row.productId)"
+                />
                 <label class="combo-form-field combo-form-qty">Số lượng
                   <input v-model.number="item.qty" type="number" min="1" max="99" class="pos-input" :aria-label="'Số lượng '+(idx+1)" />
                 </label>
@@ -630,18 +620,50 @@ onUnmounted(clearHeaderActions);
   color: var(--text-ink);
   text-align: right;
 }
-.table-foot-summary {
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1.5px dashed var(--line-crisp);
+.combo-period-filter {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-family: var(--font-mono);
+  gap: 8px;
+  color: var(--text-sub);
   font-size: var(--fs-xs);
-  color: var(--text-dim);
+  font-weight: 700;
+}
+.combo-period-filter select {
+  min-height: 36px;
+  border: 1px solid var(--line-bright);
+  border-radius: 8px;
+  background: var(--surface-elev);
+  color: var(--text-ink);
+  color-scheme: dark;
+  font: inherit;
+  padding: 4px 8px;
+}
+.combo-list-summary {
+  display: flex;
+  gap: 4px 16px;
   flex-wrap: wrap;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  padding: 0 0 10px;
+}
+.combo-list-summary b { color: var(--text-ink); }
+.combo-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 132px;
+  border: 1px dashed var(--line-bright);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  color: var(--text-sub);
+}
+.combo-empty h3 { margin: 0; color: var(--text-ink); font-size: var(--fs-sm); }
+.combo-empty p { margin: 0; font-size: var(--fs-xs); }
+@media (max-width: 640px) {
+  .combo-period-filter select, .combo-empty .act-btn { min-height: 44px; }
 }
 .m-order-card {
   background: var(--surface-elev);
@@ -781,9 +803,6 @@ onUnmounted(clearHeaderActions);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.pos-combo-list > .table-foot-summary {
-  flex: 0 0 auto;
-}
 @media (max-width: 860px) {
   :global(.pos-content:has(.pos-combos-workspace)) {
     overflow: visible;
@@ -914,7 +933,7 @@ onUnmounted(clearHeaderActions);
 .combo-create-row {
   display: grid;
   grid-template-columns: minmax(0,1fr) 82px 96px 34px;
-  align-items: end;
+  align-items: start;
   gap: 8px;
   padding: 10px;
   background: var(--bg-pos);
@@ -929,6 +948,7 @@ onUnmounted(clearHeaderActions);
   justify-content: center;
   width: 34px;
   height: 40px;
+  margin-top: calc(var(--fs-xs) * 1.5 + 6px);
   border: 1px solid var(--line-coral-border);
   border-radius: var(--radius-md);
   background: var(--coral-soft);
@@ -984,6 +1004,7 @@ onUnmounted(clearHeaderActions);
     padding: 8px;
   }
   .combo-create-row .pos-input { padding: 8px 7px; font-size: var(--fs-xs); }
+  .combo-remove-item { height: 44px; }
   .combo-price-summary { grid-template-columns: 1fr; }
   .combo-price-summary > div { flex-direction: row; align-items: center; justify-content: space-between; }
 }

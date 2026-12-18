@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { watchEffect } from "vue";
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, nextTick, onMounted } from "vue";
 import { adminRequest } from "../auth";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
-import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import PosRightPanel from "../components/common/PosRightPanel.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
@@ -23,7 +22,21 @@ const rows = ref<Customer[]>([]);
 const searchQuery = useAdminHeaderSearch();
 const error = ref("");
 const busy = ref(false);
-const activeTier = ref<"all" | "vip" | "reg" | "new">("all");
+type CustomerTier = "all" | "vip" | "reg" | "new";
+const activeTier = ref<CustomerTier>("all");
+const tierOptions: { key: CustomerTier; label: string }[] = [
+  { key: "all", label: "Tất cả" },
+  { key: "vip", label: "VIP" },
+  { key: "reg", label: "Thân thiết" },
+  { key: "new", label: "Mới" },
+];
+const hasFilters = computed(() => activeTier.value !== "all" || !!searchQuery.value.trim());
+
+function clearFilters() {
+  searchQuery.value = "";
+  activeTier.value = "all";
+  void nextTick(() => document.getElementById("customer-tier-all")?.focus());
+}
 const panelOpen = ref(false);
 const panelMode = ref<"create" | "edit" | "receipt">("create");
 const selected = ref<Customer | null>(null);
@@ -47,14 +60,16 @@ function tierTone(t: string) {
   return "sky";
 }
 
-const filtered = computed(() => {
-  return rows.value.filter((x) => {
-    const mQ = matchesAdminSearch(searchQuery.value, x.id, x.name, x.email, x.phone, tierLabel(tierOf(x._count.orders)));
-    const mTier =
-      activeTier.value === "all" ||
-      tierOf(x._count.orders) === activeTier.value;
-    return mQ && mTier;
-  });
+const searchMatches = computed(() => rows.value.filter((customer) =>
+  matchesAdminSearch(searchQuery.value, customer.id, customer.name, customer.email, customer.phone, tierLabel(tierOf(customer._count.orders))),
+));
+const filtered = computed(() => searchMatches.value.filter((customer) =>
+  activeTier.value === "all" || tierOf(customer._count.orders) === activeTier.value,
+));
+const tierCounts = computed(() => {
+  const counts = { all: searchMatches.value.length, vip: 0, reg: 0, new: 0 };
+  for (const customer of searchMatches.value) counts[tierOf(customer._count.orders)]++;
+  return counts;
 });
 
 const vipCount = computed(
@@ -204,146 +219,42 @@ onMounted(() => {
     <PosSkeleton v-if="busy" :lines="4" :blocks="1" />
     <PosError v-if="error && !busy" :message="error" tone="coral" />
 
-    <section class="pos-kpis" aria-label="Chỉ số khách hàng">
-      <div class="receipt-ticket">
-        <div class="kpi-code">
-          <span>CST_01 // MEMBERS</span>
-          <span>POS_01</span>
-        </div>
-        <div class="kpi-title">Tổng khách hàng đăng ký</div>
-        <div class="kpi-num">{{ rows.length }} khách</div>
-        <div class="sparkline">
-          <div class="spark-bar" style="height: 28%"></div>
-          <div class="spark-bar" style="height: 62%"></div>
-          <div class="spark-bar" style="height: 44%"></div>
-          <div class="spark-bar" style="height: 80%"></div>
-          <div class="spark-bar" style="height: 55%"></div>
-          <div class="spark-bar" style="height: 90%"></div>
-          <div class="spark-bar" style="height: 70%"></div>
-        </div>
-        <div class="kpi-foot">
-          <span class="tag-pos tag-pos--neon">▲ +2 tuần này</span>
-        </div>
-      </div>
+    <dl v-if="rows.length" class="customer-overview" aria-label="Tổng quan khách hàng">
+      <div><dt>Khách đã đăng ký</dt><dd>{{ rows.length }}</dd></div>
+      <div><dt>VIP &amp; thân thiết</dt><dd>{{ vipCount + regCount }}</dd></div>
+      <div><dt>Đơn hàng</dt><dd>{{ totalOrders }} <small>· TB {{ Math.round(totalOrders / Math.max(rows.length, 1)) }} đơn/khách</small></dd></div>
+    </dl>
 
-      <div class="receipt-ticket receipt-ticket--amber">
-        <div class="kpi-code">
-          <span>CST_02 // VIP</span>
-          <span style="color: var(--amber)">GOLD/VIP</span>
-        </div>
-        <div class="kpi-title">Hội viên VIP &amp; Thân thiết</div>
-        <div class="kpi-num">{{ vipCount + regCount }} hội viên</div>
-        <div class="kpi-foot">
-          <span class="tag-pos tag-pos--amber">TÍCH ĐIỂM 2X</span>
-        </div>
-      </div>
-
-      <div class="receipt-ticket receipt-ticket--sky">
-        <div class="kpi-code">
-          <span>CST_03 // SPEND</span>
-          <span style="color: var(--sky)">80MM</span>
-        </div>
-        <div class="kpi-title">Tổng đơn hàng</div>
-        <div class="kpi-num">{{ totalOrders }} đơn</div>
-        <div class="kpi-foot">
-          <span class="tag-pos tag-pos--sky"
-            >TB {{ Math.round(totalOrders / Math.max(rows.length, 1)) }} đơn /
-            KH</span
-          >
-        </div>
-      </div>
-    </section>
-
-    <PosAlertBar v-if="rows.length > 0" tone="neon">
-      <span>
-        <b>Hội viên tích cực:</b>
-        <b>{{ topCustomer }}</b>
-        &amp; đủ điều kiện nhận voucher ưu đãi quầy POS_01.
-      </span>
-      <button
-        type="button"
-        class="act-btn act-btn--go"
-        @click="activeTier = 'vip'"
-      >
-        Lọc VIP
-      </button>
-    </PosAlertBar>
-
-    <section class="receipt-ticket receipt-ticket--full-height">
+    <section class="receipt-ticket receipt-ticket--full-height" aria-labelledby="customers-list-title">
       <div class="panel-head">
-        <div>
-          <p class="panel-head-desc">
-            Bấm vào từng khách hàng để xem biên lai 80mm hoặc cộng điểm nhanh
-          </p>
-        </div>
-        <span class="tag-pos tag-pos--neon">
-          Hiển thị {{ filtered.length }} / {{ rows.length }} khách
-        </span>
+        <h2 id="customers-list-title">Danh sách khách hàng</h2>
+        <span class="tag-pos tag-pos--neon" aria-live="polite">Hiện {{ filtered.length }}/{{ rows.length }} khách</span>
       </div>
 
       <div class="filter-toolbar">
-        <div class="pos-mini-tabs">
+        <div class="pos-mini-tabs" role="group" aria-label="Lọc theo hạng khách hàng">
           <button
+            v-for="tier in tierOptions"
+            :id="`customer-tier-${tier.key}`"
+            :key="tier.key"
             type="button"
             class="pos-mini-tab"
-            :class="{ active: activeTier === 'all' }"
-            @click="activeTier = 'all'"
-          >
-            Tất cả (<span>{{ rows.length }}</span
-            >)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: activeTier === 'vip' }"
-            @click="activeTier = 'vip'"
-          >
-            VIP (<span>{{ vipCount }}</span
-            >)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: activeTier === 'reg' }"
-            @click="activeTier = 'reg'"
-          >
-            Thân thiết (<span>{{ regCount }}</span
-            >)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: activeTier === 'new' }"
-            @click="activeTier = 'new'"
-          >
-            Mới (<span>{{ rows.length - vipCount - regCount }}</span
-            >)
-          </button>
+            :class="{ active: activeTier === tier.key }"
+            :aria-pressed="activeTier === tier.key"
+            @click="activeTier = tier.key"
+          >{{ tier.label }} ({{ tierCounts[tier.key] }})</button>
         </div>
-
-        <div class="pos-header-search cust-search-wrap">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            v-model="searchQuery"
-            type="text"
-            class="pos-search"
-            placeholder="Tìm mã khách, tên, email, SĐT…"
-            aria-label="Tìm khách hàng"
-          />
-          <span class="pos-kbd mono">/</span>
-        </div>
-        
+        <span v-if="rows.length" class="customer-loyalty-note">Nhiều đơn nhất: <b>{{ topCustomer }}</b></span>
       </div>
 
-      <div class="pos-table-wrap">
+      <div v-if="!filtered.length && !busy && !error" class="customer-empty">
+        <h3>{{ hasFilters && rows.length ? 'Không tìm thấy khách phù hợp' : 'Chưa có khách hàng' }}</h3>
+        <p>{{ hasFilters && rows.length ? 'Thử tìm bằng tên, email hoặc bỏ lọc theo hạng.' : 'Thêm khách hàng để bắt đầu tích điểm.' }}</p>
+        <button v-if="hasFilters && rows.length" type="button" class="act-btn" @click="clearFilters">Bỏ bộ lọc</button>
+        <button v-else type="button" class="act-btn act-btn--go" @click="openCreate">Thêm khách</button>
+      </div>
+
+      <div v-if="filtered.length" class="pos-table-wrap" role="region" aria-label="Bảng khách hàng" tabindex="0">
         <table class="pos-table">
           <thead>
             <tr>
@@ -360,9 +271,6 @@ onMounted(() => {
               v-for="x in filtered"
               :key="x.id"
               @click="openReceipt(x)"
-              tabindex="0"
-              role="button"
-              @keydown.enter="openReceipt(x)"
             >
               <td>
                 <div class="cust-identity">
@@ -402,61 +310,22 @@ onMounted(() => {
                 />
               </td>
               <td style="white-space: nowrap">
-                <div class="act-group">
-                  <button
-                    type="button"
-                    class="act-btn act-btn--go"
-                    @click.stop="addOrders(x, 20)"
-                  >
-                    +20 điểm
-                  </button>
-                  <button
-                    type="button"
-                    class="act-btn"
-                    @click.stop="openReceipt(x)"
-                  >
+                <div class="act-group customer-row-actions">
+                  <button type="button" class="act-btn act-btn--go" @click.stop="openReceipt(x)">
                     Xem phiếu 80mm
                   </button>
-                  <button
-                    type="button"
-                    class="act-btn"
-                    @click.stop="openEdit(x)"
-                  >
-                    Sửa
+                  <button type="button" class="act-btn" @click.stop="addOrders(x, 20)">
+                    +20 điểm
                   </button>
+                  <button type="button" class="act-btn" @click.stop="openEdit(x)">Sửa</button>
                 </div>
-              </td>
-            </tr>
-            <tr v-if="!filtered.length && !busy">
-              <td colspan="6" class="empty-state">
-                <svg
-                  class="empty-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                >
-                  <path d="M20 12H4" />
-                  <path d="M12 20V4" />
-                </svg>
-                <div class="empty-title">Chưa có khách hàng</div>
-                <div class="empty-desc">
-                  Tạo khách hàng đầu tiên để bắt đầu tích điểm.
-                </div>
-                <button
-                  type="button"
-                  class="act-btn act-btn--go"
-                  @click="openCreate"
-                >
-                  + Thêm khách
-                </button>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div class="mobile-cards-list">
+      <div v-if="filtered.length" class="mobile-cards-list">
         <div
           v-for="x in filtered"
           :key="x.id"
@@ -480,13 +349,8 @@ onMounted(() => {
             <span class="mono" style="font-weight: 800; color: var(--neon)"
               >{{ x._count.orders }} đơn</span
             >
-            <button
-              type="button"
-              class="act-btn act-btn--go"
-              @click.stop="addOrders(x, 20)"
-            >
-              +20 điểm
-            </button>
+            <button type="button" class="act-btn act-btn--go" @click.stop="openReceipt(x)">Xem phiếu</button>
+            <button type="button" class="act-btn" @click.stop="addOrders(x, 20)">+20 điểm</button>
             <button type="button" class="act-btn" @click.stop="openEdit(x)">
               Sửa
             </button>
@@ -495,7 +359,7 @@ onMounted(() => {
       </div>
 
       <div class="table-foot-summary">
-        <span>Trạm tích điểm POS_01 • Quy đổi: 100 điểm = 10.000đ</span>
+        <span>Tích điểm · 100 điểm = 10.000đ · VIP và thân thiết: 2×</span>
         <span style="color: var(--neon)"
           >Tổng đơn lọc:
           <b
@@ -688,12 +552,7 @@ onMounted(() => {
   height: 100%;
   overflow: hidden;
   padding-bottom: 0;
-  gap: 14px;
-}
-.pos-page-wrap > .pos-kpis,
-.pos-page-wrap > .pos-alert-bar {
-  flex: 0 0 auto;
-  margin: 0;
+  gap: 10px;
 }
 .pos-page-wrap > .receipt-ticket--full-height {
   display: flex;
@@ -729,12 +588,36 @@ onMounted(() => {
   gap: 12px;
   flex-wrap: wrap;
 }
-.panel-head-desc {
+.panel-head h2 {
   margin: 0;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--text-dim);
+  color: var(--text-ink);
+  font-size: var(--fs-sm);
 }
+.customer-overview {
+  display: flex;
+  align-items: center;
+  gap: 5px 16px;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line-crisp);
+  border-radius: var(--radius-md);
+  background: var(--surface-pos);
+  font-size: var(--fs-xs);
+}
+.customer-overview > div {
+  display: inline-flex;
+  gap: 4px 7px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.customer-overview dt, .customer-overview small, .customer-loyalty-note { color: var(--text-dim); }
+.customer-overview dd { margin: 0; color: var(--text-ink); font-weight: 800; }
+.customer-overview small { font-weight: 500; }
+.customer-loyalty-note { font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.customer-loyalty-note b { color: var(--text-sub); }
+.customer-row-actions { flex-wrap: wrap; }
 .cust-identity {
   display: flex;
   align-items: center;
@@ -760,27 +643,6 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
 }
-.sparkline {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 24px;
-  margin-top: 6px;
-}
-.spark-bar {
-  width: 4px;
-  border-radius: 2px;
-  background: var(--line-bright);
-}
-.spark-bar:nth-child(2) {
-  background: var(--neon);
-}
-.spark-bar:nth-child(4) {
-  background: var(--neon);
-}
-.spark-bar:nth-child(6) {
-  background: var(--neon);
-}
 .mobile-cards-list {
   display: none;
   flex-direction: column;
@@ -793,10 +655,11 @@ onMounted(() => {
   border-bottom: 1.5px dashed var(--line-bright);
   border-left: 4px solid var(--neon);
   border-radius: 10px;
-  padding: 12px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .m-card-top,
@@ -821,27 +684,20 @@ onMounted(() => {
 .m-card-foot > .act-btn {
   min-height: 44px;
 }
-.empty-state {
+.customer-empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-height: 120px;
+  padding: 16px;
   text-align: center;
-  padding: 32px 0;
   color: var(--text-dim);
 }
-.empty-icon {
-  width: 32px;
-  height: 32px;
-  margin: 0 0 10px;
-  opacity: 0.5;
-  display: block;
-}
-.empty-title {
-  font-weight: 700;
-  color: var(--text-sub);
-  margin: 0 0 6px;
-}
-.empty-desc {
-  font-size: var(--fs-xs);
-  margin: 0 0 14px;
-}
+.customer-empty h3, .customer-empty p { margin: 0; }
+.customer-empty h3 { font-size: var(--fs-sm); color: var(--text-ink); }
+.customer-empty p { font-size: var(--fs-xs); }
 .receipt-80mm {
   position: relative;
   background: #f8fafc;
@@ -981,58 +837,13 @@ onMounted(() => {
   z-index: 2;
   background: var(--bg-pos);
 }
-.cust-search-wrap {
-  flex: 1 1 260px;
-  max-width: 360px;
-  min-width: 0;
-}
 .pos-table-wrap {
   flex: 1 1 auto;
   min-height: 0;
   overflow-x: auto;
   overflow-y: hidden;
 }
-.pos-kpis {
-  margin-bottom: 4px;
-}
-
-/* Compact KPI cards on Customers without changing the shared receipt-card system. */
-.pos-page-wrap > .pos-kpis {
-  gap: 10px;
-  margin-bottom: 0;
-}
-.pos-page-wrap > .pos-kpis > .receipt-ticket {
-  min-height: 0;
-  padding: 10px 13px;
-}
-.pos-page-wrap > .pos-kpis .kpi-code {
-  font-size: 9px;
-  line-height: 1.25;
-}
-.pos-page-wrap > .pos-kpis .kpi-title {
-  margin: 3px 0 4px;
-  font-size: 11px;
-  line-height: 1.35;
-}
-.pos-page-wrap > .pos-kpis .kpi-num {
-  margin-bottom: 4px;
-  font-size: clamp(18px, 1.65vw, 22px);
-  line-height: 1.2;
-}
-.pos-page-wrap > .pos-kpis .kpi-foot {
-  margin-top: 2px;
-}
-.pos-page-wrap > .pos-kpis .sparkline {
-  height: 22px;
-  margin: 3px 0;
-}
 @media (max-width: 860px) {
-  .cust-search-wrap .pos-kbd {
-    display: none;
-  }
-  .cust-search-wrap .pos-search {
-    padding-right: 12px;
-  }
   .pos-page-wrap {
     gap: 12px;
     height: auto;
@@ -1053,14 +864,9 @@ onMounted(() => {
     flex: 0 0 auto;
     padding-bottom: 0;
   }
-  .pos-page-wrap > .pos-kpis {
-    gap: 8px;
-  }
-  .pos-page-wrap > .pos-kpis > .receipt-ticket {
-    flex-basis: 68%;
-    padding: 9px 11px;
-  }
-  .pos-search,
+  .customer-empty .act-btn { min-height: 44px; }
+  .m-card-foot > span { flex-basis: 100%; }
+  .m-card-foot > .act-btn { flex: 1 0 auto; justify-content: center; }
   .pos-input {
     min-height: 44px;
     font-size: 16px;
@@ -1082,27 +888,11 @@ onMounted(() => {
     min-height: 44px;
     flex: 0 0 auto;
   }
-  .cust-search-wrap {
-    flex: 1 1 100%;
-    width: 100%;
-    max-width: none;
-  }
 }
 @media (max-width: 480px) {
-  .pos-page-wrap > .pos-kpis > .receipt-ticket {
-    flex-basis: 76%;
-  }
-  .m-card-foot > .act-btn {
-    flex: 1 1 calc(50% - 4px);
-    justify-content: center;
-  }
   .r80-meta-row {
     flex-wrap: wrap;
     gap: 4px;
   }
-}
-
-.pos-alert-bar {
-  margin: 4px 0;
 }
 </style>

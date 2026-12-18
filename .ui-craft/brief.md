@@ -179,3 +179,15 @@ Before marking work complete:
 - **Preserve Cyber POS Receipt dashed-border signature in Admin:** Keep the established `.receipt-ticket` dashed border + accent left edge visual motif across DOP Mart Admin rather than flattening workspace panels to generic SaaS solid hairlines. When polishing Admin toward SaaS quality, focus on readable accented Vietnamese panel titles (replacing `[ALL_CAPS_SNAKE_CASE]` codes), honest zero-baseline charts, and clean operator UX (removing placeholder `"Soon"` items and hardcoded timestamps).
 - **Storefront-first polish priority:** Apply Commerce/SaaS conversion polish on `apps/storefront` first while strictly respecting the Storefront semantic color token contract (`qa/storefront-color-tokens.mjs`) and Playwright card/hero invariants.
 
+
+### Admin operational polish
+- Order status-tab counts share the time range, search, and channel scope of the list, before the selected status is applied. Empty states distinguish a status with zero results from an empty base scope. Prefer product/actual combo names in the list; show historical SKU if no name can be resolved.
+- Combo availability tabs default to every creation date. An optional **Ngày tạo** filter must never be presented as a sales validity interval; status badges remain based on the effective server availability. The catalog picker must identify both the SKU and its selling unit; it does not change the selected item ID or unit logic.
+- Inventory separates **Tồn hiện tại** from **Lịch sử nhập/xuất** using one local tab bar. The history period control belongs to the history tab; do not apply it to current stock. Display quantity, reservation and availability in the same base stock unit.
+- The existing wide CSV preview and printable receipt are specialized overlays, not alternate confirmation patterns. Share keyboard containment and focus restoration through `useDialogFocus`; suspend the parent trap while its `PosModalSheet` confirmation is open. Actual bulk mutations still require the shared confirmation.
+
+### Admin catalog and receipt follow-up
+- A CSV update of an existing SKU with an empty stock cell must omit `stock` from the PATCH, not serialize preview-time stock. A numeric cell (including zero) is an explicit stock adjustment; a new SKU still sends `initialStock` (blank means zero).
+- In the receipt draft, manual unit cost belongs to the specific line, SKU and purchase unit. Confirm a change of SKU or unit after manual entry, keeping the old value for later without reinterpreting it in the new unit. Navigating back to the on-page list preserves the unsaved draft until it is saved or the operator leaves the page.
+- At `/reports`, period filters and revenue export belong to Doanh thu; category search and inventory export belong to Tồn kho. Revenue links keep their `period` when switching tabs. Do not imply that the stock valuation is historical.
+- Current worklists start with actionable records. Dashboard worklists precede charts, catalog KPIs remain available on demand, receipt/category forms start explicitly from their lists, and Customers uses one shared search.

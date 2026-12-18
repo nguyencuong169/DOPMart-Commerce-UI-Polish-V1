@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PosModalSheet from '../components/common/PosModalSheet.vue';
+import PosRightPanel from '../components/common/PosRightPanel.vue';
 import {useConfirmDialog} from '../composables/useConfirmDialog';
 const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
 
@@ -23,6 +24,8 @@ const name = ref('');
 const icon = ref('');
 const sortOrder = ref(0);
 const editing = ref(false);
+const formOpen = ref(false);
+const formError = ref('');
 const error = ref('');
 const busy = ref(false);
 const imageInput = ref<HTMLInputElement | null>(null);
@@ -50,10 +53,10 @@ function chooseImage(event: Event) {
   input.value = '';
   if (!file || busy.value) return;
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-    error.value = 'Ảnh danh mục phải là JPEG, PNG hoặc WebP và không vượt quá 5 MB.';
+    formError.value = 'Ảnh danh mục phải là JPEG, PNG hoặc WebP và không vượt quá 5 MB.';
     return;
   }
-  error.value = '';
+  formError.value = '';
   revokePendingPreview();
   pendingImageFile.value = file;
   pendingPreviewUrl.value = URL.createObjectURL(file);
@@ -64,6 +67,7 @@ function clearFormImage() {
   revokePendingPreview();
   pendingImageFile.value = null;
   clearImageRequested.value = true;
+  formError.value = '';
   if (resolveAdminCategoryImageUrl(icon.value)) {
     icon.value = '';
   }
@@ -85,7 +89,7 @@ function isMissingCategoryError(e: unknown) {
 async function save() {
   if (busy.value) return;
   busy.value = true;
-  error.value = '';
+  formError.value = '';
   try {
     const saved = await adminRequest<{ id: string }>(
       '/categories' + (editing.value ? '/' + encodeURIComponent(id.value) : ''),
@@ -113,15 +117,17 @@ async function save() {
       await adminRequest('/categories/' + encodeURIComponent(targetId) + '/images', 'DELETE');
     }
     await s.load();
+    formOpen.value = false;
     resetForm();
     error.value = '';
   } catch (e) {
     if (editing.value && isMissingCategoryError(e)) {
+      formOpen.value = false;
       resetForm();
       try { await s.load(); } catch { /* Keep the missing-category message visible. */ }
       error.value = 'Danh mục không tồn tại';
     } else {
-      error.value = 'Lưu danh mục thất bại. Kiểm tra mã, tên và ảnh danh mục, sau đó thử lại.';
+      formError.value = 'Lưu danh mục thất bại. Kiểm tra mã, tên và ảnh danh mục, sau đó thử lại.';
     }
   } finally {
     busy.value = false;
@@ -136,6 +142,18 @@ function resetForm() {
   revokePendingPreview();
   pendingImageFile.value = null;
   clearImageRequested.value = false;
+}
+function startCreate() {
+  if (busy.value) return;
+  resetForm();
+  formError.value = '';
+  formOpen.value = true;
+}
+function closeForm() {
+  if (busy.value) return;
+  formOpen.value = false;
+  resetForm();
+  formError.value = '';
 }
 function isCategoryInUseError(e: unknown) {
   const message = e instanceof Error ? e.message : String(e ?? '');
@@ -170,6 +188,8 @@ async function remove(key: string) {
   }
 }
 function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: number }) {
+  if (busy.value) return;
+  formError.value = '';
   id.value = c.id;
   name.value = c.name;
   icon.value = c.icon ?? '';
@@ -178,70 +198,25 @@ function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: num
   revokePendingPreview();
   pendingImageFile.value = null;
   clearImageRequested.value = false;
+  formOpen.value = true;
 }
-const shellActions=provideHeaderActions();
-watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void refreshCategories();}}]));
+const shellActions = provideHeaderActions();
+watchEffect(() => shellActions.setActions([
+  { type: 'button', label: '↻ Làm mới', variant: 'filter', disabled: busy.value, onClick: () => { void refreshCategories(); } },
+  { type: 'button', label: '+ Thêm danh mục', variant: 'primary', disabled: busy.value, onClick: startCreate },
+]));
 </script>
 <template>
   <div class="pos-workspace pos-simple-page pos-categories-page">
 
     <PosError :message="error" tone="coral" />
-    <PosSkeleton v-if="busy" :lines="2" :blocks="1" />
+    <PosSkeleton v-if="busy && !s.categories.length && !formOpen" :lines="2" :blocks="1" />
 
-    <section v-if="!busy" class="receipt-ticket pos-data-panel">
-      <div class="panel-head">
-        <div>
-          <h2>Tạo hoặc cập nhật danh mục</h2>
-          <p>Thông tin danh mục được quản lý và đồng bộ qua API</p>
-        </div>
-        <span class="tag-pos tag-pos--neon">{{ editing ? 'ĐANG CHỈNH SỬA' : 'DANH MỤC MỚI' }}</span>
-      </div>
-      <form class="pos-admin-form pos-admin-form--categories" @submit.prevent="save">
-        <label class="pos-admin-field">
-          <span>Mã danh mục</span>
-          <input v-model="id" :readonly="editing" required placeholder="Ví dụ: snacks" />
-        </label>
-        <label class="pos-admin-field">
-          <span>Tên danh mục</span>
-          <input v-model="name" required placeholder="Tên hiển thị" />
-        </label>
-        <label class="pos-admin-field">
-          <span>Đường dẫn ảnh / Icon</span>
-          <input v-model="icon" maxlength="255" placeholder="uploads/categories/snacks.webp" @input="clearImageRequested = false" />
-        </label>
-        <label class="pos-admin-field">
-          <span>Thứ tự hiển thị</span>
-          <input v-model.number="sortOrder" type="number" min="0" max="100000" required />
-        </label>
-        <div class="pos-admin-field pos-admin-field--wide">
-          <span>Ảnh danh mục catalog</span>
-          <div class="cat-image-row">
-            <div class="cat-thumb cat-thumb--preview">
-              <img v-if="formImagePreview" :src="formImagePreview" :alt="name || 'Ảnh danh mục'" />
-              <span v-else class="cat-thumb-empty">{{ icon && !icon.startsWith('uploads/') ? icon : 'CHƯA CÓ ẢNH' }}</span>
-            </div>
-            <div class="cat-image-controls">
-              <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp" class="cat-file-input" @change="chooseImage" />
-              <div class="act-group">
-                <button type="button" class="pos-btn" :disabled="busy" @click="imageInput?.click()">Chọn ảnh tải lên</button>
-                <button v-if="formImagePreview" type="button" class="pos-btn pos-btn--coral" :disabled="busy" @click="clearFormImage">Xóa ảnh</button>
-              </div>
-              <p class="cat-image-hint">Hỗ trợ JPEG, PNG, WebP (tối đa 5 MB). Đường dẫn lưu dạng <span class="mono">uploads/categories/...</span></p>
-            </div>
-          </div>
-        </div>
-        <div class="pos-admin-form-actions">
-          <button type="submit" class="pos-btn pos-btn--neon" :disabled="busy">Lưu danh mục</button>
-          <button type="button" class="pos-btn" :disabled="busy" @click="resetForm">Hủy</button>
-        </div>
-      </form>
-    </section>
-
-    <section v-if="!busy" class="receipt-ticket pos-data-panel">
+    <section v-if="!busy || s.categories.length" class="receipt-ticket pos-data-panel" :aria-busy="busy">
       <div class="panel-head">
         <div>
           <h2>Danh sách danh mục</h2>
-          <p>Danh mục đang được sử dụng trong catalog sản phẩm</p>
+          <p>Thứ tự này được dùng để hiển thị danh mục sản phẩm.</p>
         </div>
         <div class="act-group"><span class="tag-pos tag-pos--sky">{{ filteredCategories.length }} / {{ s.categories.length }} MỤC</span></div>
       </div>
@@ -251,7 +226,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
             <tr>
               <th>Mã</th>
               <th>Danh mục</th>
-              <th>Ảnh / Thứ tự</th>
+              <th>Thứ tự</th>
               <th>Số sản phẩm</th>
               <th>Thao tác</th>
             </tr>
@@ -268,12 +243,12 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
                   <span>{{ c.name }}</span>
                 </div>
               </td>
-              <td class="mono">{{ c.icon || '—' }} / {{ c.sortOrder }}</td>
+              <td class="mono">{{ c.sortOrder ?? 0 }}</td>
               <td class="mono">{{ s.products.filter((p) => p.category === c.id).length }}</td>
               <td>
                 <div class="act-group">
-                  <button type="button" class="act-btn act-btn--primary" @click="startEdit(c)">Sửa</button>
-                  <button type="button" class="act-btn act-btn--coral" @click="remove(c.id)">Xóa</button>
+                  <button type="button" class="act-btn act-btn--primary" :disabled="busy" :aria-label="`Sửa danh mục ${c.name}`" @click="startEdit(c)">Sửa</button>
+                  <button type="button" class="act-btn act-btn--coral" :disabled="busy" :aria-label="`Xóa danh mục ${c.name}`" @click="remove(c.id)">Xóa</button>
                 </div>
               </td>
             </tr>
@@ -300,23 +275,71 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
             <span class="tag-pos tag-pos--sky">{{ s.products.filter((p) => p.category === c.id).length }} SP</span>
           </div>
           <div class="pos-mobile-card-meta">
-            <div class="pos-mobile-card-kv">
-              <span>Ảnh / Icon</span>
-              <b class="mono cat-path-text">{{ c.icon || '—' }}</b>
-            </div>
+
             <div class="pos-mobile-card-kv">
               <span>Thứ tự</span>
               <b class="mono">{{ c.sortOrder ?? 0 }}</b>
             </div>
           </div>
           <div class="pos-mobile-card-actions">
-            <button type="button" class="act-btn act-btn--primary" @click="startEdit(c)">Sửa</button>
-            <button type="button" class="act-btn act-btn--coral" @click="remove(c.id)">Xóa</button>
+            <button type="button" class="act-btn act-btn--primary" :disabled="busy" :aria-label="`Sửa danh mục ${c.name}`" @click="startEdit(c)">Sửa</button>
+            <button type="button" class="act-btn act-btn--coral" :disabled="busy" :aria-label="`Xóa danh mục ${c.name}`" @click="remove(c.id)">Xóa</button>
           </div>
         </div>
       </div>
     </section>
   </div>
+  <Teleport to="body">
+    <PosRightPanel :is-open="formOpen" :title="editing ? 'Sửa danh mục' : 'Thêm danh mục'" width="560px" :busy="busy" @update:is-open="closeForm">
+      <template #body>
+        <PosError v-if="formError" :message="formError" tone="coral" />
+        <form id="category-edit-form" class="category-form" @submit.prevent="save">
+          <div class="category-form-grid">
+            <label>
+              <span>Tên danh mục</span>
+              <input v-model="name" :disabled="busy" placeholder="Ví dụ: Đồ uống" required />
+            </label>
+            <label>
+              <span>Mã danh mục</span>
+              <input v-model="id" :disabled="busy" :readonly="editing" placeholder="Ví dụ: drinks" required />
+            </label>
+          </div>
+          <label>
+            <span>Thứ tự hiển thị</span>
+            <input v-model.number="sortOrder" :disabled="busy" type="number" min="0" max="100000" required />
+          </label>
+          <div class="category-image-field">
+            <strong>Ảnh danh mục</strong>
+            <div class="cat-image-row">
+              <div class="cat-thumb cat-thumb--preview">
+                <img v-if="formImagePreview" :src="formImagePreview" :alt="name || 'Ảnh danh mục'" />
+                <span v-else class="cat-thumb-empty">Chưa có ảnh</span>
+              </div>
+              <div class="cat-image-controls">
+                <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp" class="cat-file-input" @change="chooseImage" />
+                <div class="act-group">
+                  <button type="button" class="pos-btn" :disabled="busy" @click="imageInput?.click()">Chọn ảnh</button>
+                  <button v-if="formImagePreview" type="button" class="pos-btn pos-btn--coral" :disabled="busy" @click="clearFormImage">Xóa ảnh</button>
+                </div>
+                <p class="cat-image-hint">JPEG, PNG hoặc WebP. Tối đa 5 MB.</p>
+              </div>
+            </div>
+          </div>
+          <details class="category-form-advanced">
+            <summary>Đường dẫn ảnh hoặc icon</summary>
+            <label>
+              <span>Đường dẫn ảnh hoặc icon</span>
+              <input v-model="icon" :disabled="busy" maxlength="255" placeholder="uploads/categories/drinks.webp" @input="clearImageRequested = false" />
+            </label>
+          </details>
+        </form>
+      </template>
+      <template #foot>
+        <button type="button" class="pos-btn" :disabled="busy" @click="closeForm">Hủy</button>
+        <button type="submit" form="category-edit-form" class="pos-btn pos-btn--primary" :disabled="busy">{{ busy ? 'Đang lưu…' : 'Lưu danh mục' }}</button>
+      </template>
+    </PosRightPanel>
+  </Teleport>
 <Teleport to="body"><PosModalSheet :is-open="confirmOpen" :title="confirmTitle" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)"><template #body><p class="pos-confirm-desc">{{confirmMessage}}</p></template></PosModalSheet></Teleport>
 </template>
 
@@ -382,8 +405,26 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:busy.value?'Đang 
   font-size: var(--fs-xs);
   font-weight: 500;
 }
-.cat-path-text {
-  overflow-wrap: anywhere;
+.category-form { display: grid; gap: 16px; max-width: none; }
+.category-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.category-form label { display: grid; gap: 6px; min-width: 0; color: var(--text-sub); font-size: var(--fs-xs); font-weight: 700; }
+.category-form input:not([type="file"]) {
+  width: 100%; min-height: 42px; background: var(--surface-elev); color: var(--text-ink);
+  border: 1px solid var(--line-bright); border-radius: var(--radius-sm); font: inherit;
+}
+.category-form input:read-only { color: var(--text-dim); }
+.category-form input::placeholder { color: var(--text-dim); }
+.category-image-field { display: grid; gap: 10px; }
+.category-image-field > strong, .category-form-advanced { font-size: var(--fs-xs); color: var(--text-sub); }
+.category-form-advanced { border-top: 1px dashed var(--line-crisp); padding-top: 10px; }
+.category-form-advanced > summary { display: list-item; cursor: pointer; min-height: 34px; padding-top: 6px; }
+.category-form-advanced > label { margin-top: 8px; }
+.category-form-advanced label > span { color: var(--text-dim); }
+@media (max-width: 560px) {
+  .category-form { gap: 12px; }
+  .category-form-grid { grid-template-columns: 1fr; }
+  .category-form .pos-btn, .category-form-advanced > summary { min-height: 44px; }
+  .category-form input:not([type="file"]) { min-height: 44px; font-size: 16px; }
 }
 .pos-error {
   background: rgba(255, 107, 87, 0.11);
