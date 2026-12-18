@@ -27,9 +27,12 @@ export function detailPresentation(product: Pick<Product, 'name' | 'desc'>) {
  // Catalog descriptions belong to the SKU, not to a sale unit. Skip any
  // sentence that promises a specific package rather than rewriting its facts.
  const lines = product.desc.match(/[^.!?]+(?:[.!?]+|$)/gu) ?? []
- const copy = lines.map(s => s.trim()).filter(s => s && !measure.test(s) && !packaging.test(s)).slice(0, 2).join(' ')
+ const facts = lines.map(s => s.trim()).filter(s => s && !measure.test(s) && !packaging.test(s))
+ const copy = facts.slice(0, 2).join(' ')
  return {
   led,
+  // Desktop shows the whole SKU description, with the same package sentences removed.
+  fullDescription: facts.join(' '),
   description: zoo ? 'Kẹo dẻo hình thú, vị trái cây chua ngọt.'
    : milk && name.includes('it duong') ? 'Sữa tươi tiệt trùng ít đường, vị thanh nhẹ.'
    : bull ? 'Nước tăng lực vị ngọt, ngon hơn khi uống lạnh.' : copy,

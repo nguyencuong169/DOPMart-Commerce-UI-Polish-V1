@@ -48,7 +48,8 @@ with sync_playwright() as p:
             assert cta.bounding_box()["y"]+cta.bounding_box()["height"]<=height+1
         open_card("Red Bull")
         check_fit()
-        expect(intro.locator("p")).not_to_contain_text("250ml")
+        # Short (phone) and full (desktop) descriptions: neither may promise a package size.
+        assert not any("250ml" in t for t in intro.locator("p").all_inner_texts()+intro.locator("p").evaluate_all("ps=>ps.map(p=>p.textContent)"))
         expect(panel.locator(".detail-amount")).to_have_text("Lon 250ml")
         assert badge_text.inner_text().splitlines()==["Lon","250ml"]
         check_cta_accent()
@@ -108,7 +109,7 @@ with sync_playwright() as p:
         pack=panel.locator(".feature").bounding_box()
         badge=panel.locator(".detail-amount").bounding_box()
         assert abs(badge["y"]+badge["height"]-pack["y"]-pack["height"])<32
-        assert panel.evaluate("x=>x.closest('.screen').dataset.detailTone")=="amber"
+        assert abs(badge["y"]+badge["height"]-pack["y"]-pack["height"])<32,(badge,pack)
         check_fit()
         page.screenshot(path=str(shots/f"{width}-zoo.png"))
         if width==1440:

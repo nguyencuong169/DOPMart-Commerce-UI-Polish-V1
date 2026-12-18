@@ -47,7 +47,7 @@ const backDestination = computed(() => props.fromSearch ? 'kết quả tìm ki�
 const presentation = computed(() => detailPresentation({name: selected.value.name, desc: selected.value.desc ?? ''}))
 const depthLines = computed(() => detailDepthLines(presentation.value.led))
 const intro = computed(() => combo.value ? base.value.desc : presentation.value.description)
-const desktopDescription = computed(() => combo.value ? '' : selected.value.desc?.trim() || presentation.value.description)
+const desktopDescription = computed(() => combo.value ? '' : presentation.value.fullDescription || presentation.value.description)
 const hasNutrition = computed(() => !selected.value.parts && !!selected.value.facts?.length)
 const navLabels = computed(() => (props.neighbors??[]).map(id => id===undefined ? '' :
  adjacentLabel(catalog[id], Object.values(catalog).filter(product=>product.baseId===undefined))))

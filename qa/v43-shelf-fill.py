@@ -132,7 +132,10 @@ with sync_playwright() as pw:
         page.evaluate("effects=[]")
         page.locator(".return-list-heading").click()
         expect(cards).to_have_count(18)
-        entrances(page.evaluate("effects"),18,True)
+        # Since 6046181 the catalog stays still on Back (the shared product flight lands instead),
+        # so no card replays its entrance.
+        back=page.evaluate("effects")
+        assert not any(x['type'] in ('art','title','price') for x in back),back[:4]
         depart(page.locator("#topbar .brand"),".home-fold")
         assert not errors,errors
         print(f"PASS {w}×{h} {mode}: right-to-left fill, category, no scroll replay, back, exit to Detail and Home",flush=True)

@@ -43,3 +43,9 @@ test('desktop arrows keep the two matching milk sizes distinguishable in 72 pixe
  assert.equal(compactAdjacentLabel('TH true MILK ít đường 180ml'),'Milk 180ml')
  assert.equal(compactAdjacentLabel('Kẹo dẻo Zoo Jelly Gói 100g'),'Zoo Jelly')
 })
+
+test('desktop full description keeps every SKU sentence but drops package claims', () => {
+ const p=detailPresentation({name:'Snack Oishi',desc:'Giòn tan, vị tôm cay. Gói 40g. Hợp ăn xế cùng đồng nghiệp. Thùng 24 gói.'})
+ assert.equal(p.fullDescription,'Giòn tan, vị tôm cay. Hợp ăn xế cùng đồng nghiệp.')
+ assert.equal(detailPresentation({name:'Red Bull',desc:'Lon 250ml.'}).fullDescription,'')
+})

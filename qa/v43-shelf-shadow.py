@@ -20,7 +20,8 @@ measure="""card=>{
   after:getComputedStyle(shade,'::after').content,
   footX:pack?Math.abs(anchorX-pair.offsetWidth/2-(parseFloat(style.getPropertyValue('--floor-x'))/100-.5)*pack.offsetWidth):null,
   footY:pack?Math.abs(anchorY-pair.offsetHeight*parseFloat(style.getPropertyValue('--floor-y'))/100):null,
-  echo:!!card.querySelector('.pack-reflection')
+  echo:!!card.querySelector('.pack-reflection'),
+  floorWidth:parseFloat(style.getPropertyValue('--floor-width'))
  };
 }"""
 shots.mkdir(parents=True,exist_ok=True)
@@ -44,7 +45,12 @@ with sync_playwright() as pw:
                 card=cards.nth(n)
                 if label!="html":
                     card.locator(".ground-art-window img").first.evaluate("img=>img.decode()")
-                    expect(card.locator(".pack-reflection").first).to_be_visible()
+                    # Cards dropped the mirror reflection (0d0aec9); only the detail stage keeps it.
+                    expect(card.locator(".pack-reflection")).to_have_count(0)
+                    # The reflection used to appear only after the foot was measured; wait for that measurement instead.
+                    card.evaluate("""c=>new Promise(done=>{let last='',same=0;const t=setInterval(()=>{
+                      const v=getComputedStyle(c.querySelector('.pair')).getPropertyValue('--floor-width')+'|'+c.querySelector('.pair>.shade').offsetWidth;
+                      same=v===last?same+1:0;last=v;if(same>=3){clearInterval(t);done()}},50)})""")
                 data[label].append(card.evaluate(measure))
             if w!=320:p.screenshot(path=str(shots/f"shelf-shadow-{w}-{label}.png"),animations="disabled")
             if label=="after" and w>=800:
@@ -59,8 +65,10 @@ with sync_playwright() as pw:
         for a in data["after"]:
             for k in ("paint","filter","transform"):
                 assert a[k]==reference_by_shape[k],(k,a,reference_by_shape)
-            assert abs(a["height"]-.16)<.014 and min(abs(a["span"]-2.8),abs(a["span"]-3.15))<.12,a
-            assert a["after"]=="none" and a["echo"],a
+            # Since a385c57 the shadow width follows the measured foot: clamp(180%, 134% + floor * 236%, 315%).
+            expected_span=min(3.15,max(1.8,1.34+a["floorWidth"]*2.36))
+            assert abs(a["height"]-.16)<.014 and abs(a["span"]-expected_span)<.03,(a,expected_span)
+            assert a["after"]=="none" and not a["echo"],a
             assert a["footX"]<2 and a["footY"]<3,a
         print(f"PASS {w}×{h}: HTML paint, rotated leftward, at the API image foot",flush=True)
     browser.close()

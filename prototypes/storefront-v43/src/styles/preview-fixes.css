@@ -236,3 +236,16 @@
 /* The room title receives focus programmatically on open so screen readers announce it.
    It is not a control, so no ring (it also clipped the "Đặt hàng nhóm" eyebrow). */
 #group-page-title:focus{outline:none}
+/* 20 · Shortest phones (iPhone SE 1st gen, 320×568): with three sale units the buy button
+   fell 1–9px below the fold and the depth poster touched the back link. Tighten only here. */
+@media(max-height:600px) and (max-aspect-ratio:11/10){
+ #viewport .detail-polished .sale-unit-options{gap:4px}
+ #viewport .detail-polished .sale-unit-options button{min-height:38px;padding:2px 6px;line-height:1.12}
+ #viewport .detail-polished .current-price{margin-top:4px;padding-bottom:3px}
+ #viewport .detail-polished .purchase-line{padding-top:6px}
+}
+/* Phones up to 700px tall (incl. 375×667): the centred depth poster rose behind the
+   "Sản phẩm" back link. Anchor it below the link, as the ≤640px rule already does. */
+@media(max-height:700px) and (max-aspect-ratio:11/10){
+ .detail-depth{--depth-clearance:60px;top:var(--depth-clearance);translate:-50% 0}
+}
