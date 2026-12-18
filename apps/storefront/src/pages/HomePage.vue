@@ -156,7 +156,7 @@ onMounted(loadHome);
         :loading="initialLoading"
       />
     </template>
-    <section v-if="!hasCatalogItems && !initialLoading" class="section-block home-voucher-fallback">
+    <section v-if="!hasCatalogItems && !initialLoading && !showEmptyCatalog" class="section-block home-voucher-fallback">
       <div class="container">
         <RouterLink to="/deals" class="home-banner-link">
           Voucher DOP <ArrowRight :size="16" aria-hidden="true" />
@@ -178,7 +178,7 @@ onMounted(loadHome);
 
 <style scoped>
 :deep([data-reveal]) {
-  transition: opacity 380ms var(--ease-out), transform 380ms var(--ease-out);
+  transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out);
 }
 :deep([data-reveal][data-reveal-state="hidden"]) {
   opacity: 0;
