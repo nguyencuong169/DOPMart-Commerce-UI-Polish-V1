@@ -157,12 +157,12 @@
 .group-studio .gs-roster .gs-member-head { padding-bottom:10px; border-bottom:1px solid var(--commerce-line); }
 .group-studio .gs-roster .gs-ready { border-radius:var(--commerce-control-radius); background:var(--commerce-action-soft); color:var(--commerce-action); }
 .group-studio .gs-roster .gs-ready-on { background:var(--commerce-success-bg); color:var(--commerce-success); }
-.group-studio :is(.gs-roster .gs-line,.gs-inner .gs-add) .gs-photo {
+.group-studio .gs-roster .gs-line .gs-photo {
   border:1px solid var(--commerce-line);
   border-radius:var(--commerce-media-radius);
   background:var(--commerce-neutral);
 }
-.group-studio :is(.gs-roster .gs-line,.gs-inner .gs-add) .gs-photo img { filter:none; }
+.group-studio .gs-roster .gs-line .gs-photo img { filter:none; }
 .group-studio .gs-roster .gs-qty button.gs-icon {
   border:1px solid var(--commerce-field-line);
   border-radius:var(--commerce-control-radius);
@@ -210,7 +210,7 @@
   cursor:pointer;
   transition:background-color 150ms ease-out,border-color 150ms ease-out,transform 100ms ease-out;
 }
-.group-studio .gs-primary, .group-studio .gs-add > .gs-button {
+.group-studio .gs-primary {
   background:var(--commerce-action);
   color:var(--commerce-paper);
   border-color:var(--commerce-action);
@@ -221,7 +221,7 @@
     background:var(--commerce-neutral);
     border-color:var(--commerce-field-line);
   }
-  .group-studio :is(.gs-primary,.gs-add > .gs-button):hover:not(:disabled) {
+  .group-studio .gs-primary:hover:not(:disabled) {
     background:var(--commerce-action-hover);
     border-color:var(--commerce-action-hover);
   }
@@ -248,19 +248,6 @@
   color:var(--commerce-ink);
   font:inherit;
 }
-/* Group picker retains its existing inverse prop; restore this route's light treatment only. */
-.group-studio .gs-add .dop-select--inverse .dop-select-trigger {
-  color:var(--commerce-ink);
-  background:var(--commerce-paper);
-  border-color:var(--commerce-field-line);
-}
-.group-studio .gs-add .dop-select--inverse .dop-select-trigger svg { color:var(--commerce-muted); }
-.group-studio .gs-add .dop-select--inverse .dop-select-trigger:is([aria-expanded="true"],:focus-visible) {
-  border-color:var(--commerce-action);
-  outline:2px solid var(--commerce-focus);
-  outline-offset:2px;
-}
-.group-studio .gs-add .dop-select--inverse .dop-select-trigger[aria-expanded="true"] svg { color:var(--commerce-action); }
 .group-studio .gs-form textarea { resize:vertical; }
 .group-studio .gs-input::placeholder, .group-studio .gs-muted { color:var(--gs-muted); }
 .group-studio .gs-muted { font-size:.88rem; }
@@ -300,8 +287,7 @@
 }
 @media (max-width:640px) {
   .group-studio { --gs-panel-padding:15px; }
-  .group-studio .gs-inner .gs-add { grid-template-columns:minmax(0,1fr); align-items:stretch; }
-  .group-studio .gs-inner .gs-add > .gs-button, .group-studio .gs-foot .gs-button { width:100%; }
+  .group-studio .gs-foot .gs-button { width:100%; }
   .group-studio .gs-steps li { font-size:11px; }
 }
 @media (max-height:480px) {
@@ -480,6 +466,11 @@
     min-width:0;
     white-space:normal;
   }
+  .group-studio[data-presentation="commerce"] .gs-head-tools:has(> .gs-continue-shopping) > .gs-button {
+    padding-inline:10px;
+    gap:6px;
+  }
+  .group-studio[data-presentation="commerce"] .gs-head-tools > .gs-continue-shopping { flex-grow:1.15; }
   .group-studio[data-presentation="commerce"] .gs-head-tools svg { flex:none; }
   .group-studio[data-presentation="commerce"] .gs-status-actions {
     width:100%;
@@ -507,14 +498,10 @@
 @media (min-width:901px) {
   .group-studio[data-presentation="commerce"] { padding-bottom:56px; }
   .group-studio[data-presentation="commerce"] .gs-own-cart {
-    grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);
     gap:11px;
   }
   .group-studio[data-presentation="commerce"] .gs-own-cart > :is(.gs-compact-summary,.gs-member,.gs-button) {
     grid-column:1/-1;
-  }
-  .group-studio[data-presentation="commerce"] .gs-own-cart > .gs-add {
-    align-self:center;
   }
   .group-studio[data-presentation="commerce"] .gs-meta {
     display:grid;

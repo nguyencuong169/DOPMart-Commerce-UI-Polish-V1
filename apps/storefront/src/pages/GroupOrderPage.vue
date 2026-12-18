@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { useRoute, useRouter, RouterLink } from "vue-router";
-import { Check, Clock3, Copy, Link, LockKeyhole, Plus, ShoppingBag, UsersRound } from "@lucide/vue";
+import { onBeforeRouteLeave, useRoute, useRouter, RouterLink } from "vue-router";
+import { ArrowLeft, Check, Clock3, Copy, Link, LockKeyhole, ShoppingBag, UsersRound } from "@lucide/vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import GroupStudioShell from "../components/common/GroupStudioShell.vue";
-import DopSelect from "../components/common/DopSelect.vue";
 import * as customer from "../services/customer";
-import { products, loadProducts } from "../stores/catalog";
+import { shoppingReturn } from "../stores/shoppingJourney";
 import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
@@ -22,7 +21,7 @@ const code=computed(()=>String(route.params.code||""));
 const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
 const inviteInput=ref<HTMLInputElement|null>(null);
 const group=ref<Group|null>(null),loading=ref(true),busy=ref(false),failure=ref("");
-const selectedProduct=ref(""),voucher=ref(""),quote=ref<Quote|null>(null);
+const voucher=ref(""),quote=ref<Quote|null>(null);
 const delivery=ref({recipient:"",phone:"",address:""});
 const now=ref(Date.now());
 let ticker:number|undefined,poller:number|undefined;
@@ -31,7 +30,6 @@ const remainingLabel=computed(()=>{const seconds=Math.ceil(remaining.value/1000)
 const isOpen=computed(()=>group.value?.status==="OPEN"&&remaining.value>0);
 const finished=computed(()=>!!group.value&&isGroupFinished(group.value));
 const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
-const selectedArtwork=computed(()=>products.find(p=>p.id===selectedProduct.value));
 const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value&&!myMember.value.readyAt);
 const readyCount=computed(()=>group.value?.members?.filter(m=>m.readyAt).length||0);
 const readyProgress=computed(()=>group.value?.members?.length?readyCount.value/group.value.members.length*100:0);
@@ -61,11 +59,6 @@ function validateDelivery(){
   return false;
 }
 const myItems=computed(()=>myMember.value?.items||[]);
-const eligibleProducts=computed(()=>products.flatMap(p=>{
-  const unit=p.units?.find(x=>x.isDefault)??p.units?.find(x=>x.multiplier===1);
-  if((p.inventory?.availableQuantity??p.inventory?.quantity??0)<(unit?.multiplier??1))return [];
-  return [{...p,price:unit?.price??p.price,unit:unit?.name??p.unit,saleUnitId:unit?.id??""}];
-}));
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
 const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity,0)||0);
 const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"};
@@ -133,11 +126,13 @@ async function loadGroup(silent=false):Promise<void>{
   inFlight=task();
   try{await inFlight;}finally{inFlight=null;}
 }
-function browseForGroup(){
-  if(!group.value||!canEdit.value)return;
-  rememberGroup(group.value,{select:true});
-  if(setShoppingMode('group'))void router.push({name:'catalog'});
-}
+// The normal storefront links and the resume action use the same group basket.
+onBeforeRouteLeave(to=>{
+  const room=group.value;
+  if(!room?.isMember||!canEdit.value||!['storefront','catalog','pdp','deals'].includes(String(to.name)))return;
+  rememberGroup(room,{select:true});
+  setShoppingMode('group');
+});
 async function joinGroup(){
   if(busy.value||!synchronized.value||!isOpen.value)return;
   busy.value=true;failure.value="";
@@ -151,13 +146,6 @@ async function setQuantity(productId:string,quantity:number,unitId=""){
   try{await customer.request("/commerce/group-orders/"+group.value.id+"/items/"+encodeURIComponent(productId),"PUT",{quantity,unitId,expectedQuantity:myItems.value.find(i=>i.productId===productId&&(i.unitId??"")===unitId)?.quantity??0});await loadGroup();}
   catch{await loadGroup(true);failure.value="Không cập nhật được số lượng. Có thể tồn kho không đủ hoặc nhóm đã chốt.";}
   finally{busy.value=false;}
-}
-async function addSelected(){
-  if(!selectedProduct.value)return;
-  const requested=eligibleProducts.value.find(p=>p.id===selectedProduct.value)?.saleUnitId??"";
-  const row=myItems.value.find(i=>i.productId===selectedProduct.value&&(i.unitId??"")===requested)
-    ??myItems.value.find(i=>i.productId===selectedProduct.value&&!i.unitId);
-  await setQuantity(selectedProduct.value,(row?.quantity??0)+1,row?.unitId??requested);
 }
 async function closeGroup(){
   if(!group.value||!canEdit.value||busy.value||!groupQuantity.value)return;
@@ -206,7 +194,7 @@ async function checkout(){
   }catch{await loadGroup(true);if(String(group.value?.status)!=="ORDERED"){quote.value=null;failure.value="Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và tồn kho trước khi thử lại.";}}
   finally{busy.value=false;}
 }
-onMounted(()=>{void loadProducts();void loadGroup();ticker=window.setInterval(()=>{now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
+onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
 function refreshVisible(){if(document.visibilityState==="visible"){void loadGroup(true);if(!realtime.value)startStream();}}
 watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
@@ -219,7 +207,9 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
   <GroupStudioShell ref="shell" presentation="commerce" :title="group?.name || 'Đặt hàng nhóm'" back="/cart" back-crumb="Giỏ hàng" back-label="Về giỏ hàng">
     <template v-if="group?.isMember" #tools>
       <div class="gs-head-tools">
-        <button v-if="canEdit" type="button" class="gs-button gs-primary gs-head-action" aria-label="Chọn món trong cửa hàng" @click="browseForGroup">Chọn món</button>
+        <RouterLink v-if="canEdit" :to="shoppingReturn" class="gs-button gs-head-action gs-continue-shopping">
+          <ArrowLeft :size="16" aria-hidden="true"/> Tiếp tục mua sắm
+        </RouterLink>
         <RouterLink v-else to="/products" class="gs-button gs-head-action" @click="setShoppingMode('personal')">Mua cá nhân</RouterLink>
         <button v-if="isOpen" type="button" class="gs-button gs-head-action" :aria-expanded="inviteOpen" aria-controls="group-invite"
           @click="inviteOpen=!inviteOpen"><Link :size="16" aria-hidden="true"/> Mời thành viên</button>
@@ -264,12 +254,6 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
             <div class="gs-roster-heading">
               <h2><ShoppingBag :size="19" aria-hidden="true"/> Giỏ hàng của bạn</h2>
               <p class="gs-muted">Phần món của bạn trong đơn nhóm</p>
-            </div>
-            <div v-if="canEdit&&!readyConfirm" class="gs-add">
-              <CatalogProductArtwork v-if="selectedArtwork" class="gs-photo" :product="selectedArtwork"/>
-              <DopSelect :model-value="selectedProduct" :options="[{value:'',label:'Chọn sản phẩm'},...eligibleProducts.map(p=>({value:p.id,label:p.name+' · '+formatMoney(p.price)}))]"
-                label="Chọn sản phẩm" :show-label="false" size="lg" variant="inverse" :disabled="busy" @change="selectedProduct=String($event)"/>
-              <button class="gs-button" :disabled="busy||!selectedProduct" @click="addSelected"><Plus :size="17" aria-hidden="true"/> Thêm món</button>
             </div>
             <section v-if="readyConfirm&&canEdit" class="gs-compact-summary" role="group" aria-label="Xác nhận chốt món">
               <h2>Chốt phần của bạn?</h2>
@@ -392,12 +376,6 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 
 <style scoped>
 .gs-invite-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
-.gs-add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; }
-.gs-add > :deep(.gs-photo) { grid-column:1/-1; }
-.gs-add :deep(.dop-select) { min-width:0; }
-.gs-add :deep(.dop-select-list) { background:var(--gs-base); color:var(--gs-ink); border-color:var(--gs-line); }
-.gs-add :deep(.dop-select-list button) { color:var(--gs-ink); }
-.gs-add :deep(.dop-select-list button:is(:hover,:focus-visible,[aria-selected=true])) { background:var(--gs-selected); }
 .gs-member { display:grid; gap:8px; padding-block:12px; border-top:1px solid var(--gs-line); }
 .gs-member-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
 .gs-name { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; min-width:0; overflow-wrap:anywhere; }
@@ -405,7 +383,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 .gs-ready { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:24px; background:var(--gs-control); font-size:.79rem; white-space:nowrap; }
 .gs-ready-on { background:var(--gs-selected); }
 .gs-line { display:grid; grid-template-columns:64px minmax(0,1fr) max-content; align-items:center; gap:10px; min-width:0; }
-.gs-line .gs-photo, .gs-add .gs-photo { width:64px; height:64px; }
+.gs-line .gs-photo { width:64px; height:64px; }
 .gs-photo :deep(img) { filter:none; object-fit:contain; padding:4px; }
 .gs-item-name { display:grid; min-width:0; overflow-wrap:anywhere; gap:2px; }
 .gs-item-name strong { font-size:.91rem; }
@@ -420,6 +398,6 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 }
 @media (max-width:640px) {
   .gs-line { grid-template-columns:52px minmax(0,1fr) max-content; }
-  .gs-line .gs-photo, .gs-add .gs-photo { width:52px; height:52px; }
+  .gs-line .gs-photo { width:52px; height:52px; }
 }
 </style>

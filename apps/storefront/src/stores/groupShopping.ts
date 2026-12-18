@@ -80,7 +80,14 @@ function save(){
   else localStorage.removeItem(key);
  }catch{}
 }
-export function forgetGroup(id:string){if(activeGroup.value?.id!==id)return;generation++;stopStream();pendingCode='';activeGroup.value=null;groupFresh.value=false;save();}
+function discardGroup(code:string){
+ if(activeGroup.value?.inviteCode===code){
+  generation++;stopStream();activeGroup.value=null;groupFresh.value=false;
+ }
+ if(pendingCode===code)pendingCode='';
+ if(groupTarget.value===code)groupTarget.value='';
+ save();
+}
 export function setShoppingMode(mode:'personal'|'group'){
  if(mode==='group'&&!canAddGroup())return false;
  groupTarget.value=mode==='group'?activeGroup.value!.inviteCode:'';
@@ -90,7 +97,7 @@ export function rememberGroup(next:Snapshot,{select=false}:{select?:boolean}={})
  if(!next.isMember||!customer.connected.value)return;
  if(activeGroup.value?.id===next.id&&(next.revision??0)<(activeGroup.value.revision??0))return;
  if(activeGroup.value?.id!==next.id){if(!select&&activeGroup.value)return;generation++;stopStream();}
- if(isGroupFinished(next)){if(activeGroup.value?.id===next.id)forgetGroup(next.id);else if(!activeGroup.value&&pendingCode===next.inviteCode){pendingCode='';save();}void refreshGroupHistory();return;}
+ if(isGroupFinished(next)){discardGroup(next.inviteCode);void refreshGroupHistory();return;}
  activeGroup.value=next;groupFresh.value=true;
  if(next.status==='ORDERED'&&!groupHistory.value.some(g=>g.id===next.id))void refreshGroupHistory();
  if(!stream&&reconnect===undefined&&['OPEN','LOCKED','ORDERED'].includes(next.status))startStream(next.id);
@@ -103,15 +110,12 @@ export async function refreshGroup(code=activeGroup.value?.inviteCode??pendingCo
  try{const next=await customer.request<Snapshot>('/commerce/group-orders/invite/'+encodeURIComponent(code));
  if(version!==generation||sequence!==refreshSequence||!customer.connected.value)return;
  if(next.inviteCode!==code)return;
- if(!next.isMember){if(activeGroup.value)forgetGroup(activeGroup.value.id);else{pendingCode='';save();}return;}
+ if(!next.isMember){discardGroup(code);return;}
  if(!activeGroup.value||activeGroup.value.inviteCode===code)rememberGroup(next);
  }catch(error){
   if(version!==generation||sequence!==refreshSequence)return;
   groupFresh.value=false;
-  if((error as {status?:number}).status===404){
-   if(activeGroup.value?.inviteCode===code)forgetGroup(activeGroup.value.id);
-   else if(!activeGroup.value&&pendingCode===code){pendingCode='';save();}
-  }
+  if((error as {status?:number}).status===404)discardGroup(code);
  }
 }
 export function restoreGroup(){
@@ -121,10 +125,11 @@ export function restoreGroup(){
  restoreTask=(async()=>{
   try{
    const saved=persistedTarget();
-   if(!saved.code)return;
-   pendingCode=saved.code;
-   await refreshGroup(saved.code);
-   if(pendingCode===saved.code)pendingCode='';
+   const code=saved.code||(saved.mode==='group'?saved.target:'');
+   if(!code)return;
+   pendingCode=code;
+   await refreshGroup(code);
+   if(pendingCode===code)pendingCode='';
   }finally{groupRestoring.value=false;}
  })().finally(()=>{restoreTask=undefined;});
  return restoreTask;

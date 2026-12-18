@@ -1,0 +1,188 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const products = ['Bánh gạo DOP', 'Khoai tây DOP', 'Red Bull Extra'].map((name, i) => ({
+  id: 'product-' + i, name, price: 15000, oldPrice: null, category: 'snacks', badge: '',
+  isNew: true, isFeatured: false, desc: '', unit: 'Gói', brand: 'DOP', origin: '',
+  shelfLife: '', calories: '', sugar: '', sodium: '', protein: '', inventory: {quantity: 30}, active: true,
+  ...(i === 2 ? {units: [{id: 'can', name: 'Lon', multiplier: 1, price: 15000, isDefault: true},
+    {id: 'six', name: 'Lốc 6 lon', multiplier: 6, price: 84000}]} : {}),
+}));
+
+async function fixture(page: Page, ready = false) {
+  await page.addInitScript(() => {
+    localStorage.setItem('dop_customer_access_token', 'fixture-member');
+  });
+  const phase = {status: 'OPEN', orderStatus: '', isMember: true, version: 0};
+  const writes: {id: string; unitId: string; quantity: number}[] = [];
+  const personalWrites: string[] = [];
+  const lines: {id: string; productId: string; unitId: string; quantity: number; product: typeof products[number]}[] = [];
+  await page.route('**/api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/api/, '');
+    const snapshot = {id: 'group-1', inviteCode: 'lunch', name: 'Nhóm DOP', status: phase.status,
+      order: phase.orderStatus ? {status: phase.orderStatus} : null,
+      revision: phase.version + writes.length, expiresAt: new Date(Date.now() + 120000).toISOString(),
+      ownerId: 'host', owner: {id: 'host', name: 'Trưởng nhóm'}, isOwner: false, isMember: phase.isMember,
+      members: [{id: 'member', customerId: 'member', isMe: true, customer: {id: 'member', name: 'Thành viên'},
+        items: lines, readyAt: ready ? '2026-12-15T12:00:00Z' : null}], items: lines, total: 0, itemCount: lines.length};
+    let json: unknown = [];
+    if (path === '/commerce/group-orders/invite/lunch') json = snapshot;
+    else if (path.startsWith('/commerce/group-orders/group-1/items/') && request.method() === 'PUT') {
+      const id = path.split('/').at(-1)!;
+      const {unitId, quantity} = request.postDataJSON();
+      const product = products.find(p => p.id === id)!;
+      const unit = product.units?.find(u => u.id === unitId);
+      writes.push({id, unitId, quantity});
+      const index = lines.findIndex(row => row.productId === id && row.unitId === unitId);
+      if (index >= 0) lines.splice(index, 1);
+      if (quantity) lines.push({id: id + ':' + unitId, productId: id, unitId, quantity,
+        product: {...product, unit: unit?.name ?? product.unit, price: unit?.price ?? product.price}});
+      json = snapshot;
+    } else if (path === '/commerce/cart' || path.startsWith('/commerce/cart/')) {
+      if (request.method() !== 'GET') personalWrites.push(path);
+      json = [{productId: 'product-0', quantity: 4, product: products[0]}];
+    } else if (path === '/commerce/profile') json = {id: 'member', name: 'Thành viên', email: 'test@example.test'};
+    else if (path === '/products') json = products;
+    else if (path.startsWith('/products/')) json = products.find(p => p.id === path.split('/').at(-1));
+    else if (path === '/categories') json = [{id: 'snacks', name: 'Snack'}];
+    else if (path.endsWith('/events')) {
+      await route.fulfill({status: 200, contentType: 'text/event-stream', body: 'data: {"kind":"sync"}\n\n'});
+      return;
+    }
+    await route.fulfill({status: json ? 200 : 404, json: json ?? {}});
+  });
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  return {writes, personalWrites, async setPhase(status: string, orderStatus = '', isMember = true) {
+    Object.assign(phase, {status, orderStatus, isMember, version: phase.version + 1});
+    // Use the app's real background-tab restoration path, without a page reload.
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));
+  }};
+}
+
+for (const width of [320, 390, 1440]) {
+  test(`continue shopping from group room at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 900});
+    const {writes, personalWrites} = await fixture(page);
+    await page.goto('/group-order/lunch');
+    const cart = page.getByRole('region', {name: 'Giỏ hàng của bạn'});
+    await expect(cart).toBeVisible();
+    await expect(cart.getByText('Chọn sản phẩm', {exact: true})).toHaveCount(0);
+    await expect(cart.getByRole('searchbox')).toHaveCount(0);
+    const continueLink = page.getByRole('link', {name: 'Tiếp tục mua sắm', exact: true});
+    await expect(continueLink).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (process.env.CAPTURE_GROUP_AFTER) await page.screenshot({path: `/tmp/group-continue-after-${width}.png`});
+    await continueLink.click();
+    await expect(page).toHaveURL(/\/products$/);
+    await page.getByRole('button', {name: /Thêm Khoai tây DOP vào giỏ nhóm/}).click();
+    await expect.poll(() => writes.length).toBe(1);
+    await page.getByRole('link', {name: 'DOP Mart — Trang chủ'}).click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole('button', {name: /Thêm Bánh gạo DOP vào giỏ nhóm/}).first().click();
+    await expect.poll(() => writes.length).toBe(2);
+    if (width < 768) await page.getByRole('button', {name: 'Mở tìm kiếm sản phẩm'}).click();
+    const search = page.getByRole('searchbox', {name: 'Tìm sản phẩm'});
+    await search.fill('red bull');
+    await page.locator('.commerce28-search-results').getByText('Red Bull Extra', {exact: true}).click();
+    await expect(page).toHaveURL(/\/product\?id=product-2$/);
+    await page.getByRole('radio', {name: /Lốc 6 lon/}).click();
+    await page.getByRole('button', {name: 'Thêm vào giỏ nhóm', exact: true}).click();
+    await expect.poll(() => writes).toEqual([
+      {id: 'product-1', unitId: '', quantity: 1}, {id: 'product-0', unitId: '', quantity: 1},
+      {id: 'product-2', unitId: 'six', quantity: 1},
+    ]);
+    expect(personalWrites).toEqual([]);
+    await page.getByRole('link', {name: 'Xem giỏ nhóm', exact: true}).first().click();
+    await expect(cart.getByText('Lốc 6 lon · SL 1')).toBeVisible();
+  });
+}
+
+test('homepage link can leave the room directly, but confirmed members cannot resume group shopping', async ({page}) => {
+  const accepted = await fixture(page);
+  await page.goto('/group-order/lunch');
+  await expect(page.getByRole('link', {name: 'Tiếp tục mua sắm'})).toBeVisible();
+  await page.getByRole('link', {name: 'DOP Mart — Trang chủ'}).click();
+  await page.getByRole('button', {name: /Thêm Bánh gạo DOP vào giỏ nhóm/}).first().click();
+  await expect.poll(() => accepted.writes.length).toBe(1);
+
+  const confirmed = await page.context().browser()!.newPage({baseURL: new URL(page.url()).origin});
+  const locked = await fixture(confirmed, true);
+  await confirmed.goto('/group-order/lunch');
+  await expect(confirmed.getByRole('region', {name: 'Giỏ hàng của bạn'}).getByText('Đã chốt', {exact: true})).toBeVisible();
+  await expect(confirmed.getByRole('link', {name: 'Tiếp tục mua sắm'})).toHaveCount(0);
+  await confirmed.getByRole('link', {name: 'DOP Mart — Trang chủ'}).click();
+  await confirmed.getByRole('button', {name: /Thêm Khoai tây DOP vào giỏ(?! nhóm)/}).first().click();
+  await expect.poll(() => locked.personalWrites).toEqual(['/commerce/cart/product-1']);
+  expect(locked.writes).toEqual([]);
+  await confirmed.close();
+});
+
+for (const [width, terminal] of [[390, 'completed'], [1440, 'cancelled']] as const) {
+  test(`group cart icon and badge follow the member lifecycle at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 900});
+    const api = await fixture(page, false);
+    const nav = width < 768 ? page.getByRole('navigation', {name: 'Điều hướng di động'}) : page.locator('.header-actions');
+    const groupCart = (count: number) => nav.getByRole('link', {name: `Giỏ nhóm, ${count} sản phẩm`, exact: true});
+    const badge = (count: number) => groupCart(count).locator('.badge-dot,.bnav-badge');
+    const mode = page.getByTestId('group-shopping-mode');
+    const personal = (name: string) => nav.getByRole('link', {name: `${name}, 4 sản phẩm`});
+
+    await page.goto('/');
+    await expect(personal('Giỏ hàng')).toBeVisible();
+    await expect(groupCart(0)).toHaveCount(0);
+    // Simulate a user opening their invite on this same window.
+    await page.goto('/group-order/lunch');
+    await expect(groupCart(0)).toBeVisible();
+    await expect(badge(0)).toHaveCount(0);
+    await page.getByRole('link', {name: 'DOP Mart — Trang chủ'}).click();
+    await expect(mode).toHaveText('Đang mua cho nhóm');
+
+    const add = page.getByRole('button', {name: /Thêm Khoai tây DOP vào giỏ nhóm/}).first();
+    await add.click();
+    await expect(badge(1)).toHaveText('1');
+    await expect(groupCart(1)).toHaveAttribute('href', '/group-order/lunch');
+    await expect(personal('Giỏ cá nhân')).toBeVisible();
+    await page.getByRole('button', {name: 'Xóa Khoai tây DOP khỏi giỏ'}).first().click();
+    await expect(groupCart(0)).toBeVisible();
+    await expect(badge(0)).toHaveCount(0);
+    await add.click();
+    await expect(badge(1)).toHaveText('1');
+    expect(api.personalWrites).toEqual([]);
+    if (process.env.CAPTURE_LIFECYCLE_FIXED) {
+      await mode.scrollIntoViewIfNeeded();
+      await page.screenshot({path: `/tmp/dop-group-open-${width}.png`});
+    }
+
+    await api.setPhase('LOCKED');
+    await expect(groupCart(1)).toBeVisible();
+    await expect(mode).toHaveText('Chưa thể thêm món vào nhóm');
+    await api.setPhase('ORDERED', 'shipping');
+    await expect.poll(() => page.evaluate(() => !!document.querySelector('[data-shopping-group]'))).toBe(true);
+    await expect(groupCart(1)).toBeVisible();
+    await api.setPhase('ORDERED', terminal);
+    await expect(groupCart(1)).toHaveCount(0);
+    await expect(personal('Giỏ hàng')).toBeVisible();
+    await expect(mode).toHaveCount(0);
+    await page.reload();
+    await expect(personal('Giỏ hàng')).toBeVisible();
+    await expect(mode).toHaveCount(0);
+    if (process.env.CAPTURE_LIFECYCLE_FIXED) await page.screenshot({path: `/tmp/dop-group-ended-after-${width}.png`});
+    await page.getByRole('button', {name: /Thêm Khoai tây DOP vào giỏ(?! nhóm)/}).first().click();
+    await expect.poll(() => api.personalWrites).toEqual(['/commerce/cart/product-1']);
+    expect(api.writes).toHaveLength(3);
+  });
+}
+
+test('refresh clears a persisted group shopping target once the group expires', async ({page}) => {
+  await fixture(page);
+  await page.route('**/api/commerce/group-orders/invite/lunch', route => route.fulfill({
+    status: 200, json: {id: 'group-1', inviteCode: 'lunch', isMember: true, status: 'EXPIRED'},
+  }));
+  // Recover old clients whose group code was removed without clearing their shopping target.
+  await page.addInitScript(() => localStorage.setItem('dop_group_shopping_v1',
+    JSON.stringify({code: '', mode: 'group', target: 'lunch'})));
+  await page.goto('/');
+  await expect(page.getByRole('link', {name: 'Giỏ hàng, 4 sản phẩm'})).toBeVisible();
+  await expect(page.getByTestId('group-shopping-mode')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('dop_group_shopping_v1'))).toBeNull();
+});
