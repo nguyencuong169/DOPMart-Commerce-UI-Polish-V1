@@ -121,4 +121,21 @@ with sync_playwright() as p:
  expect(print_button).to_be_focused()
  assert pg.evaluate('window.printCalls')==0
  print('PASS: stale receipt blocked until inline refresh; completed mutations announce status and restore focus.')
+ # Long IDs and account names must not push the status outside a 320 px card.
+ narrow='qa-long-id-without-spaces-abcdefghijklmnopqrstuvwxyz'
+ narrow_order={**read('/admin/orders/'+shipping),'id':narrow,'status':'pending',
+  'recipient':'Người nhận mẫu','customer':{'name':'Tài khoản thử nghiệm '+narrow},'channel':'DOP App'}
+ pg.keyboard.press('Escape')
+ pg.set_viewport_size({'width':320,'height':720})
+ pg.route(pattern,lambda route: route.fulfill(json={
+  'rows':[narrow_order],'counts':{'pending':1},'scopeTotal':1,'backlogCount':1,
+  'total':1,'page':1,'pageSize':20,'totalPages':1,'filteredTotal':str(narrow_order['total']),
+ }))
+ pg.goto(base+'/orders')
+ card=row(narrow);expect(card).to_be_visible()
+ badge=card.locator('.m-order-top .tag-pos');expect(badge).to_have_text('Chờ duyệt')
+ assert badge.bounding_box()['x']+badge.bounding_box()['width'] <= card.bounding_box()['x']+card.bounding_box()['width']
+ assert card.locator('.m-order-identity').evaluate('el => el.scrollWidth <= el.clientWidth')
+ pg.screenshot(path=out/'long-id-status-320.jpg')
+ print('PASS: a long order ID keeps its full status badge within the 320 px card.')
  browser.close()

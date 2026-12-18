@@ -673,10 +673,11 @@ onUnmounted(() => {
           @click="openOrder(o, $event)"
         >
           <div class="m-order-top">
-            <span class="mono" style="font-weight: 800; color: var(--text-ink)">
-              {{ o.id }} • {{ o.recipient?.trim() || "Chưa có tên người nhận" }}
-            </span>
-            <PosStatusTag
+            <div class="m-order-identity">
+              <span class="mono">{{ o.id }}</span>
+              <small>{{ o.recipient?.trim() || "Chưa có tên người nhận" }}</small>
+            </div>
+            <PosStatusTag size="sm"
               :label="statusLabels[o.status]?.label || o.status"
               :tone="
                 statusLabels[o.status]?.variant as
@@ -1257,6 +1258,18 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 8px;
 }
+.m-order-top { align-items: flex-start; }
+.m-order-identity {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  color: var(--text-ink);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.m-order-identity > small { font-size: var(--fs-xs); font-weight: 600; }
+.m-order-top > :deep(.tag-pos) { flex: 0 0 auto; max-width: 100%; }
 .m-order-foot {
   padding-top: 8px;
   border-top: 1px dashed var(--line-crisp);
