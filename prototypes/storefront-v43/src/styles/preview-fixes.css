@@ -303,4 +303,9 @@
   --detail-art-height:min(80cqh,100cqw);
   --detail-art-shift:clamp(0px,calc((100cqh - var(--detail-art-height)) * .25),40px);
  }
+ /* Same place for every pack: bottom-right at the art's foot (it may overlap the pack). */
+ #viewport .detail-stage-wide-art .detail-amount{
+  top:auto;left:auto;right:7%;--detail-amount-size:clamp(48px,12cqw,68px);
+  bottom:max(2px,calc((100cqh - var(--detail-art-height)) / 2 - var(--detail-art-shift) - 12px));
+ }
 }
