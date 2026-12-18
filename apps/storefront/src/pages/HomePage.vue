@@ -86,7 +86,7 @@ function loadHome() {
 onMounted(loadHome);
 </script>
 <template>
-  <main id="storefront-view" ref="homeRoot" class="commerce-home" lang="vi" tabindex="-1">
+  <main id="storefront-view" ref="homeRoot" class="commerce-home" lang="vi">
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />
@@ -177,9 +177,6 @@ onMounted(loadHome);
 </template>
 
 <style scoped>
-#storefront-view:focus {
-  outline: none;
-}
 :deep([data-reveal]) {
   transition: opacity 380ms var(--ease-out), transform 380ms var(--ease-out);
 }
