@@ -189,5 +189,9 @@ if __name__=='__main__':
             browser=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote','--single-process'])
             case(browser.new_page(viewport={'width':width,'height':height},has_touch=width<800,
                  reduced_motion='reduce' if reduced else 'no-preference'),width,height,reduced)
-            if width==390 and not reduced: missing_small_art(browser)
             browser.close()
+            if width==390 and not reduced:
+                # Its own browser: a second page in the single-process browser above can crash it.
+                small=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu'])
+                missing_small_art(small)
+                small.close()

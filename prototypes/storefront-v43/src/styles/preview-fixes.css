@@ -309,3 +309,25 @@
   bottom:max(2px,calc((100cqh - var(--detail-art-height)) / 2 - var(--detail-art-shift) - 12px));
  }
 }
+
+/* 23 · Desktop: wide packs also keep the size badge at the art's foot, bottom-right
+   (it used to sit in the top corner over the depth poster). */
+@media(width > 800px) and (aspect-ratio > 11/10){
+ #viewport .detail-stage-wide-art .detail-amount{
+  top:auto;right:auto;
+  --detail-amount-size:clamp(48px,calc(var(--detail-poster-art) * .141),88px);
+  bottom:max(2px,calc((100cqh - var(--detail-art-height)) / 2 - var(--detail-art-shift) - 12px));
+  left:min(calc(93% - var(--detail-amount-size)),calc(50% + var(--detail-art-height) * .42));
+ }
+}
+
+/* 24 · Two-column combo cards on phones: "3 món | 46.900đ | −14% | cart" was ~25px wider than
+   the 182px card and pushed into the neighbour. The part list above already says what is inside,
+   so drop the count here (as the combo catalog already does). */
+@media(max-width:480px){
+ :is(.tour-row,.shop-grid,.promo-list-grid) .shop-card .price-line .pack-count{display:none}
+}
+@media(max-width:360px){
+ :is(.tour-row,.shop-grid,.promo-list-grid) .shop-card .price-line{gap:2px;column-gap:2px}
+ :is(.tour-row,.shop-grid,.promo-list-grid) .shop-card .price-line .saving{padding-inline:0}
+}
