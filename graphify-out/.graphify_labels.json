@@ -15,7 +15,6 @@
   "28": "HeroBanner.vue",
   "29": "CheckoutPage.vue",
   "30": "AccountPage.vue",
-  "31": "CartPage.vue",
   "32": "router/index.ts",
   "35": "DefaultLayout.vue",
   "37": "AdminShell.vue",

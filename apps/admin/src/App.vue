@@ -28,7 +28,7 @@ const searchPlaceholder = computed(() => {
     '/categories': 'Tìm mã, tên hoặc ảnh danh mục…',
     '/inventory': 'Tìm SKU, sản phẩm, lý do hoặc nhân viên…',
     '/receipts': 'Tìm mã phiếu, nhà cung cấp hoặc sản phẩm…',
-    '/promotions': 'Tìm mã, chương trình, phạm vi hoặc sản phẩm…',
+    '/promotions': 'Tìm mã, combo, sản phẩm…',
     '/reports': 'Tìm danh mục trong báo cáo tồn kho…',
     '/staff': 'Tìm tên, email hoặc vai trò nhân viên…',
   };

@@ -2,9 +2,10 @@
 import ReceiptTicket from './ReceiptTicket.vue';
 import type { KpiMetricItem } from '../../types/admin';
 
-defineProps<{
+withDefaults(defineProps<{
   item: KpiMetricItem;
-}>();
+  interactive?: boolean;
+}>(), { interactive: true });
 
 const emit = defineEmits<{
   (e: 'select', id: string): void;
@@ -15,7 +16,7 @@ const emit = defineEmits<{
   <ReceiptTicket
     :tone="item.tone || 'neon'"
     :class="{ 'kpi-card--hero': item.hero }"
-    clickable
+    :clickable="interactive"
     @click="emit('select', item.id)"
   >
     <div class="kpi-code mono">

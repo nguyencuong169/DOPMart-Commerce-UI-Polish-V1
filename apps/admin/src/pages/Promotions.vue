@@ -10,8 +10,7 @@ import PosSelect from "../components/common/PosSelect.vue";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
 import PosPanelHead from "../components/common/PosPanelHead.vue";
-import PosAlertBar from "../components/common/PosAlertBar.vue";
-import PosActGroup from "../components/common/PosActGroup.vue";
+import PosPagination from "../components/common/PosPagination.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useDialogFocus } from "../composables/useDialogFocus";
 import { useToast } from "../composables/useToast";
@@ -151,7 +150,7 @@ const kpiItems = computed<KpiMetricItem[]>(() => {
       delta: "THEO TRẠNG THÁI API",
       deltaTone: "up",
       tone: "amber",
-      hint: "Mở tab Combo ›",
+      hint: "Tổng số gói đang bán",
     },
     {
       id: "total-combos",
@@ -162,7 +161,7 @@ const kpiItems = computed<KpiMetricItem[]>(() => {
       delta: "BAO GỒM ĐANG BÁN & TẠM DỪNG",
       deltaTone: "sky",
       tone: "sky",
-      hint: "Danh mục Combo",
+      hint: `Đã bán ${totalComboSold.value} suất`,
     },
   ];
 });
@@ -380,7 +379,7 @@ const voucherSearchResults = computed(() => promoList.value.filter((p) => {
   return typeMatches && matchesAdminSearch(searchQuery.value, p.code, p.name, p.scope, p.occasion, p.benefit, voucherStates[p.status].label);
 }));
 const voucherStatusOptions = computed(() => [
-  { label: `Trạng thái: Tất cả (${voucherSearchResults.value.length})`, value: "all" },
+  { label: "Mọi trạng thái", value: "all" },
   ...Object.entries(voucherStates).map(([value, state]) => ({
     label: `${state.label} (${voucherSearchResults.value.filter((p) => p.status === value).length})`,
     value,
@@ -399,14 +398,21 @@ const filteredCombos = computed(() => {
   });
 });
 
-const pageSize = ref(5);
-const currentPage = ref(1);
-watch([searchQuery, categoryFilter, voucherStatusFilter, comboStatusFilter, promoModule], () => { currentPage.value = 1; });
+const pageSize = 5;
+const voucherPage = ref(1);
+const comboPage = ref(1);
+const voucherPages = computed(() => Math.max(1, Math.ceil(filteredVouchers.value.length / pageSize)));
+const comboPages = computed(() => Math.max(1, Math.ceil(filteredCombos.value.length / pageSize)));
+watch(searchQuery, () => { voucherPage.value = 1; comboPage.value = 1; });
+watch([categoryFilter, voucherStatusFilter], () => { voucherPage.value = 1; });
+watch(comboStatusFilter, () => { comboPage.value = 1; });
+watch(voucherPages, count => { voucherPage.value = Math.min(voucherPage.value, count); });
+watch(comboPages, count => { comboPage.value = Math.min(comboPage.value, count); });
 
 const pagedVouchers = computed(() => {
   const list = filteredVouchers.value;
-  const start = (currentPage.value - 1) * pageSize.value;
-  return list.slice(start, start + pageSize.value).map((p) => {
+  const start = (Math.min(voucherPage.value, voucherPages.value) - 1) * pageSize;
+  return list.slice(start, start + pageSize).map((p) => {
     const condParts: string[] = [];
     if (p.firstOrderOnly) condParts.push("Đơn đầu thành viên mới");
     if (p.minQty > 1) condParts.push(`SL ≥ ${p.minQty}`);
@@ -418,8 +424,8 @@ const pagedVouchers = computed(() => {
 
 const pagedCombos = computed(() => {
   const list = filteredCombos.value;
-  const start = (currentPage.value - 1) * pageSize.value;
-  return list.slice(start, start + pageSize.value).map((c) => evaluateComboBreakdown(c));
+  const start = (Math.min(comboPage.value, comboPages.value) - 1) * pageSize;
+  return list.slice(start, start + pageSize).map((c) => evaluateComboBreakdown(c));
 });
 
 async function togglePromoStatus(code: string) {
@@ -680,14 +686,14 @@ function openCreateComboPanel() {
 }
 
 const refreshing = ref(false);
-async function loadPromotions() {
+async function loadPromotions(notify = false) {
   if (refreshing.value) return;
   refreshing.value = true;
   try {
     await catalog.load();
     await catalog.loadCombos();
     await catalog.loadPromotions();
-    showToast(`Tải ${catalog.promotions.length} chương trình KM`, "neon");
+    if (notify) showToast("Đã làm mới khuyến mãi và combo", "neon");
   } catch {
     showToast("Không tải được danh sách khuyến mãi", "coral");
   } finally {
@@ -702,7 +708,7 @@ onMounted(() => {
   loadPromotions();
 });
 const shellActions=provideHeaderActions();
-watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:refreshing.value,onClick:()=>{void loadPromotions();}}]));
+watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:refreshing.value,onClick:()=>{void loadPromotions(true);}}]));
 </script>
 <template>
 
@@ -713,68 +719,39 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
           type="button"
           class="module-tab-btn"
           :class="{ active: promoModule === 'vouchers' }"
+          :aria-pressed="promoModule === 'vouchers'"
           @click="promoModule = 'vouchers'"
         >
-          <span>MÃ GIẢM GIÁ &amp; LỄ HỘI</span>
+          <span>Mã giảm giá</span>
           <span class="m-pill">{{ promoCount }}</span>
         </button>
         <button
           type="button"
           class="module-tab-btn"
           :class="{ active: promoModule === 'combos' }"
+          :aria-pressed="promoModule === 'combos'"
           @click="promoModule = 'combos'"
         >
-          <span>GÓI COMBO POS (NHÓM SP)</span>
+          <span>Combo</span>
           <span class="m-pill">{{ comboCount }}</span>
         </button>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="tag-pos tag-pos--sky">PRO-RATA PRICING // PHÂN BỔ GIẢM GIÁ TỪNG MÓN</span></div>
+      <div v-if="promoModule === 'combos'" class="act-group">
+        <button type="button" class="act-btn" :disabled="!sampleCombo" @click="sampleCombo && openComboReceipt(sampleCombo.code)">
+          Xem biên lai Combo
+        </button>
+        <button type="button" class="act-btn act-btn--primary" @click="openCreateComboPanel()">
+          Tạo Combo
+        </button>
+      </div>
     </div>
 
-    <!-- ALERT BAR -->
-    <PosAlertBar tone="amber">
-      <template #message>
-        <span>
-          <b>Logic Combo &amp; Khuyến mãi:</b>
-          Gói Combo phân bổ tiền giảm theo tỷ trọng giá từng SKU để trừ kho
-          &amp; in bill <b>80mm</b> chuẩn xác • Tự bật/tắt theo khung giờ
-          <b>Available</b>.
-        </span>
-      </template>
-      <template #actions>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button
-            type="button"
-            class="act-btn act-btn--go"
-            :disabled="!sampleCombo"
-            @click="sampleCombo && openComboReceipt(sampleCombo.code)"
-          >
-            Xem biên lai Combo
-          </button>
-          <button
-            type="button"
-            class="act-btn"
-            @click="openCreateComboPanel()"
-          >
-            Tạo Combo
-          </button>
-        </div>
-      </template>
-    </PosAlertBar>
-
-    <!-- KPI STRIP -->
-    <section class="pos-kpis" aria-label="Chỉ số khuyến mãi & combo">
-      <KpiTicketCard
-        v-for="kpi in kpiItems"
-        :key="kpi.id"
-        :item="kpi"
-        @select="
-          (id) => {
-            if (id === 'combo') promoModule = 'combos';
-          }
-        "
-      />
-    </section>
+    <details class="promo-insights">
+      <summary>Chỉ số khuyến mãi và combo</summary>
+      <section class="pos-kpis" aria-label="Chỉ số khuyến mãi và combo">
+        <KpiTicketCard v-for="kpi in kpiItems" :key="kpi.id" :item="kpi" :interactive="false" />
+      </section>
+    </details>
 
     <!-- VOUCHER VIEW -->
     <section
@@ -783,13 +760,13 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       id="promoSection"
     >
       <PosPanelHead
-        title="Danh sách chương trình khuyến mãi"
-        subtitle="Giảm phần trăm hoặc theo số tiền • Lượt dùng không tính đơn đã hủy"
+        title="Danh sách mã giảm giá"
+        subtitle="Lượt dùng không tính đơn đã hủy"
         :tagLabel="`HIỂN THỊ ${filteredVouchers.length} / ${promoCount} MÃ`"
         tagTone="neon"
       />
 
-      <div class="filter-toolbar">
+      <div class="filter-toolbar voucher-filter-toolbar">
         <PosSelect
           v-model="voucherStatusFilter"
           :options="voucherStatusOptions"
@@ -798,13 +775,14 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
         <PosSelect
           v-model="categoryFilter"
           :options="[
-            { label: 'Loại mã: Tất cả', value: 'all' },
+            { label: 'Mọi loại mã', value: 'all' },
             { label: 'Giảm theo phần trăm', value: 'percent' },
             { label: 'Giảm theo số tiền', value: 'fixed' },
             { label: 'Mã vận chuyển cũ', value: 'shipping' },
           ]"
           aria-label="Loại mã voucher"
         />
+        <PosPagination v-if="voucherPages > 1" v-model:page="voucherPage" :total-pages="voucherPages" label="Phân trang voucher" />
       </div>
 
       <!-- DESKTOP TABLE WITH OVERFLOW + STICKY HEADER -->
@@ -906,7 +884,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
             </tr>
             <tr v-if="pagedVouchers.length === 0">
               <td colspan="7" style="text-align: center; padding: 24px; color: var(--text-dim);">
-                Không có chương trình khuyến mãi phù hợp.
+                {{ refreshing ? "Đang tải mã giảm giá…" : "Không có mã giảm giá phù hợp." }}
               </td>
             </tr>
           </tbody>
@@ -914,6 +892,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       </div>
 
       <div class="mobile-cards-list" id="mobilePromoList">
+        <p v-if="!pagedVouchers.length && !refreshing" class="pos-empty-cell">Không có mã giảm giá phù hợp.</p>
         <div
           v-for="p in pagedVouchers"
           :key="p.code"
@@ -958,15 +937,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
         </div>
       </div>
 
-      <div class="table-foot-summary">
-        <span id="footPromoSummary">
-          Doanh thu thuần = Doanh thu gộp − Chiết khấu KM • In tách dòng trên
-          biên lai 80mm
-        </span>
-        <span style="color: var(--neon);">
-          SỐ MÃ KHUYẾN MÃI ĐANG ÁP DỤNG: <b id="footPromoTotal">{{ activePromoCount }}</b>
-        </span>
-      </div>
     </section>
 
     <!-- COMBO VIEW -->
@@ -1018,13 +988,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
           </button>
         </div>
 
-        <button
-          type="button"
-          class="act-btn act-btn--go"
-          @click="openCreateComboPanel()"
-        >
-          + Tạo gói Combo mới
-        </button>
+        <PosPagination v-if="comboPages > 1" v-model:page="comboPage" :total-pages="comboPages" label="Phân trang combo" />
       </div>
 
       <!-- DESKTOP TABLE WITH OVERFLOW + STICKY HEADER -->
@@ -1035,7 +999,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
               <th>Mã Combo</th>
               <th>Tên gói &amp; Thành phần SKU</th>
               <th>Giá lẻ → Giá Combo</th>
-              <th>Thời gian Available</th>
+              <th>Hiệu lực</th>
               <th>Suất khả dụng</th>
               <th>Trạng thái</th>
               <th>Thao tác</th>
@@ -1158,6 +1122,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       </div>
 
       <div class="mobile-cards-list" id="mobileComboList">
+        <p v-if="!pagedCombos.length && !refreshing" class="pos-empty-cell">Không có combo phù hợp.</p>
         <div
           v-for="c in pagedCombos"
           :key="c.code"
@@ -1219,16 +1184,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
         </div>
       </div>
 
-      <div class="table-foot-summary">
-        <span>
-          Suất Combo khả dụng = MIN(Tồn kho từng SKU / Số lượng trong Combo) •
-          Tự phân bổ giá từng món trên Bill 80mm
-        </span>
-        <span style="color: var(--amber);">
-          SỐ SUẤT COMBO ĐÃ BÁN (LŨY KẾ):
-          <b id="footComboSold">{{ totalComboSold }}</b>
-        </span>
-      </div>
     </section>
 
   <!-- RIGHT DRAWER PANEL -->
@@ -1296,27 +1251,36 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   color: inherit;
 }
 
-.pos-alert-bar {
-  background: rgba(251, 191, 36, 0.09);
-  border-top: 1.5px dashed var(--line-amber);
-  border-right: 1.5px dashed var(--line-amber);
-  border-bottom: 1.5px dashed var(--line-amber);
-  border-left: 4px solid var(--amber);
-  border-radius: 10px;
-  padding: 11px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  font-size: var(--fs-sm);
-  font-weight: 600;
+.promo-insights {
   color: var(--text-sub);
-  margin-bottom: 4px;
+  border: 1px dashed var(--line-crisp);
+  border-radius: 8px;
 }
-.pos-alert-bar b {
-  color: var(--text-ink);
-  font-weight: 800;
+.promo-insights summary {
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.promo-insights[open] .pos-kpis {
+  padding: 0 12px 12px;
+  box-sizing: border-box;
+}
+@media (min-width: 375px) and (max-width: 860px) {
+  .filter-toolbar.voucher-filter-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  }
+  .voucher-filter-toolbar > .pos-page-nav { grid-column: 1 / -1; }
+  .voucher-filter-toolbar > .pos-select { width: 100%; }
+}
+@media (max-width: 860px) {
+  .module-switch-bar .act-btn { min-height: 44px; }
+  .promo-insights summary {
+    min-height: 44px;
+    padding-block: 12px;
+    box-sizing: border-box;
+  }
 }
 
 .pos-kpis {
@@ -1484,20 +1448,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   gap: 6px;
   flex-wrap: wrap;
 }
-.table-foot-summary {
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1.5px dashed var(--line-crisp);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-dim);
-  flex-wrap: wrap;
-}
-
 .mobile-cards-list {
   display: none;
   flex-direction: column;
