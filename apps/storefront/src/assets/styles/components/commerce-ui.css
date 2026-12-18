@@ -226,8 +226,9 @@ h6 {
   align-items: center;
   gap: 8px;
   min-height: 38px;
-  font-size: 13px;
+  font-size: var(--commerce-decision-label-size);
   font-weight: 650;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
@@ -246,6 +247,7 @@ h6 {
 
 .purchase-steps [aria-current="step"] {
   color: var(--primary);
+  font-weight: 750;
 }
 
 .purchase-steps [aria-current="step"] .purchase-step-number {
@@ -596,7 +598,8 @@ h6 {
     justify-content: center;
   }
   .purchase-steps > :is(a,span) {
-    font-size: 11px;
+    min-width: 0;
+    white-space: normal;
     gap: 4px;
   }
   .purchase-step-number {
@@ -1124,13 +1127,11 @@ h6 {
   }
   .purchase-page .purchase-page-header .purchase-steps > :is(a, span) {
     min-height: 24px;
-    font-size: 11px;
     gap: 4px;
   }
   .purchase-page .purchase-page-header .purchase-step-number {
     width: 20px;
     height: 20px;
-    font-size: 10.5px;
   }
   .purchase-page .purchase-page-header .commerce218-page-heading {
     display: flex;

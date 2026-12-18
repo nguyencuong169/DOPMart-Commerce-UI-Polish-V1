@@ -557,7 +557,7 @@ void refreshComboContents();
                     <del v-if="u.oldPrice && u.oldPrice > u.price">{{ formatMoney(u.oldPrice) }}</del>
                   </div>
                   <span v-if="u.multiplier > 1 && p.price" class="pdp25-unit-card-per">
-                    ~{{ formatMoney(Math.round(u.price / u.multiplier)) }}/{{ p.baseUnit || 'hộp' }}
+                    ~{{ formatMoney(Math.round(u.price / u.multiplier)) }} / <span class="pdp25-unit-card-base-unit">{{ p.baseUnit || 'hộp' }}</span>
                   </span>
                 </button>
               </div>

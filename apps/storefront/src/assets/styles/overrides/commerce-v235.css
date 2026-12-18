@@ -54,7 +54,8 @@
   --commerce-media-radius: 10px;
   --commerce-title-size: clamp(22px, 2.25vw, 28px);
   --commerce-campaign-title-size: clamp(34px, 3.6vw, 46px);
-  --commerce-heading-weight: 750;
+  --commerce-heading-weight: 800;
+  --commerce-decision-label-size: 0.8125rem;
   --commerce-page-title-font: var(--commerce-heading-weight) var(--commerce-title-size)/1.2 var(--font-heading);
   --commerce-section-title-font: var(--commerce-heading-weight) var(--commerce-section-size)/1.25 var(--font-heading);
   --commerce-panel-title-font: var(--commerce-heading-weight) var(--commerce-panel-heading-size)/1.3 var(--font-heading);
@@ -68,6 +69,7 @@
 @media (max-width: 767px) {
   :root {
     --commerce-sticky-height: 50px;
+    --commerce-decision-label-size: 0.75rem;
     --commerce-card-title: 13px;
     --commerce-card-leading: 1.34;
     --commerce-nav-space: var(--commerce-nav-measured,calc(64px + env(safe-area-inset-bottom,0px)));

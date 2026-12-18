@@ -58,7 +58,7 @@ async function loadVouchers() {
     vouchers.value = rows.map((p) => ({
       code: p.code,
       title: p.code,
-      desc: `${p.kind === "percent" ? "Giảm " + p.value + "%" : p.kind === "shipping" ? "Giảm phí giao tối đa " + formatMoney(p.value) : "Giảm " + formatMoney(p.value)} · Đơn từ ${formatMoney(p.minimum)}`,
+      desc: `${p.kind === "percent" ? "Giảm " + p.value + "%" : p.kind === "shipping" ? "Giảm phí giao tối đa " + formatMoney(p.value) : "Giảm " + formatMoney(p.value)} ·\u00a0Đơn\u00a0từ\u00a0${formatMoney(p.minimum)}`,
       amount: p.kind === "percent" ? 0 : p.value,
       tone: "peach",
       icon: "ticket",

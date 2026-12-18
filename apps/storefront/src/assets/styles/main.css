@@ -2,6 +2,7 @@
 
 /* 1. Base & Tailwind */
 @import "./base/global.css";
+@import "./base/storefront-fonts.css";
 
 /* 2. Design Tokens (Palette & Layout Scales) */
 @import "./tokens/design-tokens.css";

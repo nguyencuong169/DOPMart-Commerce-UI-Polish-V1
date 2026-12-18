@@ -95,8 +95,8 @@
   min-height:56px;
   padding-inline:4px;
   color:var(--gs-muted);
-  font-size:.8125rem;
-  line-height:1.2;
+  font-size:var(--commerce-decision-label-size);
+  line-height:1.25;
   text-align:center;
   overflow-wrap:anywhere;
 }
@@ -293,7 +293,6 @@
 @media (max-width:640px) {
   .group-studio { --gs-panel-padding:15px; }
   .group-studio .gs-foot .gs-button { width:100%; }
-  .group-studio .gs-steps li { font-size:11px; }
 }
 @media (max-height:480px) {
   .group-studio .gs-head { margin-block-start:max(4px,env(safe-area-inset-top)); padding-block:0; }

@@ -1611,12 +1611,19 @@ button.pdp25-bundle-item:hover {
 }
 
 #pdp-view .pdp25-unit-card-per {
-  font-size: 11px;
+  font-size: var(--commerce-decision-label-size);
   color: var(--commerce-muted);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   margin-top: 2px;
 }
 
 
+
+#pdp-view .pdp25-unit-card-base-unit {
+  display: inline-block;
+  max-inline-size: 100%;
+}
 
 /* Component details are part of the purchase panel, not a second distant section. */
 #pdp-view .pdp25-info .commerce-combo-inline {

@@ -16,7 +16,7 @@
   .commerce218-section-head .section-heading,
   .commerce28-shelf .commerce28-shelf-head h2,
   #pdp-view .pdp25-related .section-head.commerce218-section-head h2,
-  #deals-view .commerce218-section-head h2
+  #deals-view :is(.commerce218-section-head h2, .coupon-strip-title)
 ) {
   font: var(--commerce-section-title-font);
   letter-spacing: -0.025em;
@@ -27,7 +27,6 @@
   .purchase-panel-heading h2,
   .customer26 .customer26-section-heading h2,
   .cart-group-info h2,
-  #deals-view .coupon-strip-title,
   #checkout-view :is(.purchase-panel-heading, .checkout25-heading) h2,
   #cart-view .commerce224-head h2
 ) {
