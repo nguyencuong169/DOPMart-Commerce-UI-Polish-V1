@@ -287,3 +287,20 @@
   position:absolute;right:16px;top:50%;width:8px;height:8px;margin-top:-6px;pointer-events:none;
   border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
 }
+
+/* 22 · Phone detail: with the text trimmed, the stage had ~130px of empty floor under the pack.
+   Upright packs (cans, cartons, jars: the transparent sides of the square photo absorb the extra
+   width) grow up to 118% of the stage width and sit lower; wide packs keep the width-safe size. */
+@media(max-width:800px),(max-aspect-ratio:11/10){
+ .detail-stage:not(.detail-stage-wide-art){
+  --detail-art-height:min(84cqh,118cqw);
+  --detail-art-shift:clamp(0px,calc((100cqh - var(--detail-art-height)) * .25),40px);
+ }
+ /* Square photo boxes wider than the stage: equal negative margins keep them centred. */
+ #viewport .detail-polished .detail-stage:not(.detail-stage-wide-art) .feature{max-width:none;margin-inline:min(0px,calc((100cqw - var(--detail-art-height)) / 2))}
+ /* Wide packs fill most of their box, so they grow only to the full stage width. */
+ .detail-stage.detail-stage-wide-art{
+  --detail-art-height:min(80cqh,100cqw);
+  --detail-art-shift:clamp(0px,calc((100cqh - var(--detail-art-height)) * .25),40px);
+ }
+}
