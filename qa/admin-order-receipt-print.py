@@ -16,8 +16,16 @@ assert re.fullmatch(r'postgresql://[^@]+@127\.0\.0\.1:\d+/dopmart_qa_[a-z_]+',os
 base='http://127.0.0.1:5174'
 out=Path(os.environ.get('DOP_RECEIPT_PDF_OUTPUT','/tmp/dop-orders-receipt-proof'));out.mkdir(parents=True,exist_ok=True)
 order_api='**/api/admin/orders/worklist?*'
-def mock_long(route):
+def mock_receipts(route):
  query=route.request.url
+ if 'qa-receipt-empty' in query or 'qa-receipt-comboonly' in query:
+  combo='qa-receipt-comboonly' in query
+  row=dict(id='qa-receipt-comboonly' if combo else 'qa-receipt-empty',
+           status='completed',payment='cod',createdAt='2026-12-17T17:12:00.000Z',
+           subtotal=None,shippingFee=None,total=50000,recipient='  ',address='  ',phone='  ',
+           items=[],combos=[dict(comboId='legacy',name='Combo đã lưu',quantity=1,unitPrice=50000)] if combo else [])
+  route.fulfill(json=dict(rows=[row],counts=dict(completed=1),total=1,scopeTotal=1,page=1,pageSize=20,totalPages=1,filteredTotal='50000',backlogCount=0))
+  return
  if 'qa-receipt-long' not in query:
   route.continue_();return
  items=[dict(id=f'line-{i}',productId='qa-long',productNameAtSale=f'Món QA {i:02} – Gói dài tiếng Việt & <gói> cần đóng',unitName='Lốc 6 lon',unitMultiplier=6,quantity=1,unitPrice=12000,sourceComboId='combo-qa' if i==1 else None) for i in range(1,49)]
@@ -28,9 +36,22 @@ def open_receipt(p,orderid):
  expect(p.locator('#ordersBody tr:visible, .m-order-card:visible').first).to_be_visible()
  p.locator('input.pos-search').fill(orderid)
  row=p.locator('#ordersBody tr:visible, .m-order-card:visible').filter(has_text=orderid)
- row.get_by_role('button',name='Xem đơn & biên lai').click()
+ button=row.get_by_role('button',name='Xem đơn & biên lai')
+ expect(button).to_be_visible()
+ if p.viewport_size['width'] <= 860:
+  for action in row.get_by_role('button').all():
+   size=action.bounding_box()
+   # Chromium can report 43.99997 for a CSS 44px target under fractional transforms.
+   assert size and min(size['width'],size['height'])>=43.98,(p.viewport_size,action.inner_text(),size)
+ button.click()
  expect(p.locator('.receipt-80mm')).to_contain_text(orderid)
-def check_pdf(p,w,tag,expected_snippets,min_pages=1,exact_pages=None):
+ assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+ if p.viewport_size['width'] <= 860:
+  for action in p.get_by_role('dialog',name='Đơn '+orderid,exact=True).get_by_role('button').all():
+   size=action.bounding_box()
+   # Chromium can report 43.99997 for a CSS 44px target under fractional transforms.
+   assert size and min(size['width'],size['height'])>=43.98,(p.viewport_size,action.inner_text(),size)
+def check_pdf(p,w,tag,expected_snippets,min_pages=1,exact_pages=None,missing_amounts=False):
  print_button=p.get_by_role('button',name='In biên lai 80mm')
  before=p.evaluate('window.printCalls')
  print_button.click()
@@ -54,7 +75,10 @@ def check_pdf(p,w,tag,expected_snippets,min_pages=1,exact_pages=None):
  assert len(contents)==pages and 'PHIẾU THANH TOÁN BÁN LẺ' in contents[0],(pages,contents)
  alltext=' '.join(contents)
  for phrase in expected_snippets: assert phrase in alltext,(phrase,alltext)
- for forbidden in ['Lịch sử xử lý đơn hàng','In biên lai 80mm','Quầy vận hành','Đóng chi tiết đơn','Chờ xác nhận /']:
+ forbidden_snippets=['Lịch sử xử lý đơn hàng','In biên lai 80mm','Quầy vận hành','Đóng chi tiết đơn','Chờ xác nhận /']
+ if missing_amounts:
+  forbidden_snippets += ['Tạm tính:', 'Phí giao hàng:', 'Miễn phí','Chi tiết thành phần và sản phẩm lẻ bên dưới.']
+ for forbidden in forbidden_snippets:
   assert forbidden not in alltext,forbidden
  p.emulate_media(media='screen')
  if root.count(): p.evaluate("window.dispatchEvent(new Event('afterprint'))")
@@ -62,7 +86,7 @@ def check_pdf(p,w,tag,expected_snippets,min_pages=1,exact_pages=None):
  print(tag,w,width,'pt',pages,'page(s)',flush=True)
 with sync_playwright() as play:
  b=play.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox'])
- for w,h in [(1440,900),(390,844),(375,812)]:
+ for w,h in [(1440,900),(768,900),(390,844),(375,812),(320,720)]:
   p=b.new_page(viewport={'width':w,'height':h},timezone_id='Asia/Ho_Chi_Minh',locale='vi-VN')
   p.set_default_timeout(8000)
   p.add_init_script('window.printCalls=0;window.print=()=>window.printCalls++')
@@ -77,11 +101,22 @@ with sync_playwright() as play:
   p.screenshot(path=out/f'shipping-{w}-screen.jpg')
   check_pdf(p,w,'shipping',['demo-order-shipping','Lốc 6 lon','Đơn đang giao.','Ngày / giờ đặt (VN):'],exact_pages=1)
   p.keyboard.press('Escape')
-  p.route(order_api,mock_long)
+  p.route(order_api,mock_receipts)
   open_receipt(p,'qa-receipt-long')
   expect(p.locator('.receipt-80mm')).to_contain_text('Đã hủy. Không cần thanh toán.')
   expect(p.locator('.receipt-80mm')).to_contain_text('Ưu đãi chưa phân loại')
   p.screenshot(path=out/f'cancelled-long-{w}-screen.jpg')
   check_pdf(p,w,'cancelled-long',['qa-receipt-long','Đã hủy. Không cần thanh toán.','GIÁ TRỊ TRƯỚC KHI HỦY','Ưu đãi chưa phân loại','13.100đ','12.000đ','550.900đ','Món QA 01','Món QA 48','Trong combo','Lốc 6 lon','18/12/2026 · 20:05'],min_pages=2)
+  for kind, message in [('empty','Chưa có dòng hàng được lưu.'),('comboonly','Chưa có chi tiết thành phần được lưu.')]:
+   p.keyboard.press('Escape')
+   open_receipt(p,'qa-receipt-'+kind)
+   receipt=p.locator('.receipt-80mm')
+   expect(receipt.locator('.r80-meta-row').filter(has_text='Khách hàng:')).to_contain_text('Chưa có thông tin')
+   expect(receipt.locator('.r80-empty-items')).to_have_text(message)
+   expect(receipt.get_by_text('Tạm tính:',exact=True)).to_have_count(0)
+   expect(receipt.get_by_text('Phí giao hàng:',exact=True)).to_have_count(0)
+   expect(receipt.locator('.r80-grand-total')).to_contain_text('50.000đ')
+   p.screenshot(path=out/f'legacy-{kind}-{w}-screen.jpg')
+   check_pdf(p,w,'legacy-'+kind,[message,'Chưa có thông tin','Chưa có địa chỉ giao hàng','50.000đ','18/12/2026 · 00:12'],exact_pages=1,missing_amounts=True)
   p.close()
  b.close()

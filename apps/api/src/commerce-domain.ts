@@ -16,12 +16,13 @@ export function sanitizePublicProduct<T extends Record<string, any>>(product: T)
   return rest;
 }
 
-/** Strip internal cost snapshots from customer-facing order payloads. */
-export function sanitizeCustomerOrder<T extends { items?: Record<string, any>[] }>(order: T): T {
-  if (!Array.isArray(order.items)) return order;
+/** Keep internal provenance and cost snapshots out of customer-facing payloads. */
+export function sanitizeCustomerOrder<T extends { sourceChannel?: string | null; items?: Record<string, any>[] }>(order: T): Omit<T, 'sourceChannel'> {
+  const { sourceChannel: _source, ...publicOrder } = order;
+  if (!Array.isArray(publicOrder.items)) return publicOrder;
   return {
-    ...order,
-    items: order.items.map(({ unitCostAtSale: _unitCostAtSale, ...item }) => item),
+    ...publicOrder,
+    items: publicOrder.items.map(({ unitCostAtSale: _unitCostAtSale, ...item }) => item),
   };
 }
 

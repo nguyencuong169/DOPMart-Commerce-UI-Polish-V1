@@ -92,6 +92,7 @@ model Order {
   customer Customer @relation(fields: [customerId], references: [id])
   status String @default("pending")
   checkoutKey String?
+  sourceChannel String?
   address String @default("")
   phone String @default("")
   recipient String @default("")

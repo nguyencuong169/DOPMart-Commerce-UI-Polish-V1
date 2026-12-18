@@ -22,7 +22,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
-import { adminOrderIncludes, loadAdminOrderWorklist, type AdminOrderRecord } from "./admin-order-worklist";
+import { DOP_APP_ORDER_SOURCE, adminOrderIncludes, loadAdminOrderWorklist, type AdminOrderRecord } from "./admin-order-worklist";
 import { Prisma } from "@prisma/client";
 import { StaffGuard, RequireRoles } from "./auth";
 import { digest, randomToken, hashPassword, verifyPassword } from "./security";
@@ -1258,6 +1258,7 @@ export class CommerceController {
             data: {
               customerId,
               checkoutKey,
+              sourceChannel: DOP_APP_ORDER_SOURCE,
               address,
               phone,
               recipient,
@@ -1358,6 +1359,7 @@ export class CommerceController {
             data: {
               customerId,
               checkoutKey: key,
+              sourceChannel: DOP_APP_ORDER_SOURCE,
               address,
               phone,
               recipient,
@@ -1475,10 +1477,10 @@ export class CommerceAdminController {
       });
       histories.set(orderId, history);
     }
-    return orders.map(({ groupOrder, ...order }) => ({
+    return orders.map(({ groupOrder, sourceChannel, ...order }) => ({
       ...order,
-      // The linked room proves an app sale; other orders have no recorded channel.
-      channel: groupOrder ? "DOP App" : null,
+      // A persisted checkout source or a legacy linked room proves an app sale.
+      channel: sourceChannel === DOP_APP_ORDER_SOURCE || (sourceChannel === null && groupOrder) ? "DOP App" : null,
       statusHistory: histories.get(order.id) ?? [],
     }));
   }
@@ -1487,6 +1489,10 @@ export class CommerceAdminController {
     @Body() b: any,
     @Req() req: any,
   ) {
+    const expectedStatus = b?.expectedStatus;
+    if (expectedStatus !== undefined && !["pending", "confirmed", "shipping", "completed", "cancelled"].includes(expectedStatus)) {
+      throw new BadRequestException("Trạng thái được đối chiếu không hợp lệ");
+    }
     const orderChanged = () => new ConflictException({
       code: "ORDER_STATE_CHANGED",
       message: "Trạng thái đơn vừa thay đổi. Hãy kiểm tra lại trước khi thao tác.",
@@ -1499,7 +1505,7 @@ export class CommerceAdminController {
         });
         if (!o) throw new NotFoundException();
         const status = str(b?.status);
-        if (!transition(o.status, status))
+        if ((expectedStatus !== undefined && o.status !== expectedStatus) || !transition(o.status, status))
           throw orderChanged();
         const r = await tx.order.updateMany({
           where: { id, status: o.status },
