@@ -1,0 +1,85 @@
+/* v43 preview: visual fixes from the design critique (not committed). */
+
+/* 1 · Header nav = the strong, boxed control (dark track, current page filled white).
+   Category filter = light, secondary row (inline icon + label, soft fill on the current one, no box). */
+#topbar #nav{padding:4px;gap:2px;border-radius:20px;background:#0a2a5c66;border:1px solid #ffffff2e}
+#topbar #nav button{border-radius:16px}
+#topbar #nav button[aria-current=page]{background:#fff;color:#123a77;opacity:1}
+#topbar #nav button[aria-current=page]::after{display:none}
+@media(hover:hover){#topbar #nav button:not([aria-current=page]):hover{background:#ffffff1f}}
+#viewport[data-view=detail] #topbar #nav{
+ background:color-mix(in srgb,currentColor 12%,transparent);border-color:color-mix(in srgb,currentColor 24%,transparent)
+}
+#viewport[data-view=detail] #topbar #nav button[aria-current=page]{background:color-mix(in srgb,currentColor 18%,transparent);color:inherit}
+
+#viewport .shelf-heading .shop-filters{padding-inline:0;gap:4px}
+#viewport .shelf-heading .shop-filters button{
+ display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;
+ width:auto;flex:none;padding-inline:13px;white-space:nowrap;border-radius:12px;color:#d0e2fa
+}
+#viewport .shelf-heading .shop-filters button>span{font-size:.875rem;font-weight:500;line-height:1}
+#viewport .shelf-heading .shop-filters button[aria-pressed=true]{background:#ffffff2e;color:#fff}
+#viewport .shelf-heading .shop-filters button[aria-pressed=true]>span{font-weight:600}
+@media(max-width:800px),(max-aspect-ratio:11/10){
+ #viewport .shelf-heading .shop-filters{justify-content:flex-start;max-width:none;width:100%;gap:2px}
+ #viewport .shelf-heading .shop-filters button{flex:0 0 auto;min-width:0;width:auto;padding-inline:12px}
+}
+
+/* 2 · "Sắp có" on the two entries that only open a demo dialog */
+.soon-tag{
+ font-style:normal;font-weight:700;font-size:.75rem;line-height:1;letter-spacing:0;white-space:nowrap;
+ padding:4px 8px;border-radius:999px;background:#ffffff26;color:inherit;border:1px solid #ffffff59
+}
+.office-link .tile-copy>.soon-tag{position:absolute;bottom:100%;left:0;margin-bottom:10px}
+#nav .nav-label{display:inline-flex;align-items:center;gap:6px}
+#nav .nav-label .soon-tag{padding:2px 6px;font-size:.75rem;background:color-mix(in srgb,currentColor 16%,transparent);color:inherit;border-color:color-mix(in srgb,currentColor 38%,transparent)}
+#nav .icon-btn:has(.soon-tag) :is(.ico,.nav-label){opacity:.88}
+#nav .icon-btn .soon-tag{opacity:1}
+/* Narrow desktops: no room for the pill beside the label; keep the dimming and the aria text */
+@media(max-width:900px){#nav .nav-label .soon-tag{display:none}}
+
+/* 3 · Showroom/tour price: 16px semibold (was 14px regular); unit and size stay secondary at 13px */
+.tour-row .price-line{font-size:1rem;font-weight:600}
+.tour-row .price-line :is(.price-unit,.card-size,.saving,.pack-count,small){font-size:.8125rem;font-weight:500}
+
+/* 4 · 12px floor for units and badges on the catalog shelf */
+.shelf-grid .price-line :is(.price-unit,.card-size,.saving,.pack-count,small){font-size:max(.75rem,.8125em)}
+
+/* 5 · Hero pager: visible, thicker marks */
+.hero .pages .ico{stroke-width:3.2}
+.hero .pages button[aria-pressed=false] .ico{opacity:.45}
+
+/* 6 · Play button label */
+.play{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.play .play-label{
+ position:absolute;top:calc(100% + 6px);left:50%;translate:-50% 0;white-space:nowrap;
+ font-size:.75rem;font-weight:700;color:white;text-shadow:0 1px 3px #0008;pointer-events:none
+}
+
+/* 7 · Mobile hero CTA: filled white like desktop (was outline-only) */
+@media(max-width:740px),(max-aspect-ratio:11/10){
+ #viewport[data-view=home] .hero-actions .explore.solid{background:#fff;color:var(--brand-ink,#123a77);border-color:transparent}
+ #viewport[data-view=home] .hero-actions .explore.solid:active{background:#e6eefb}
+}
+
+/* Mid-width desktops: keep all seven labelled chips on one row */
+@media(min-width:801px) and (max-width:1180px) and (min-aspect-ratio:11/10){
+ #viewport .shelf-heading .shop-filters{gap:0}
+ #viewport .shelf-heading .shop-filters button{padding-inline:8px;gap:5px}
+ #viewport .shelf-heading .shop-filters button>span{font-size:.8125rem}
+}
+@media(min-width:801px) and (max-width:900px) and (min-aspect-ratio:11/10){
+ #viewport .shelf-heading .shop-filters button:not([aria-pressed=true])>span{display:none}
+}
+
+/* (8) Dead-end tiles (Rao vặt, Gian hàng liên kết) read as secondary: an opaque mid-blue (so the hero art does not show through) with an inset outline,
+   no giant DOP letters and no ice art. Đặt hàng nhóm stays the only solid tile. Geometry is unchanged. */
+#viewport .office-link:is(.black,.blue){background:color-mix(in srgb,#0a2a5c 55%,#1e65b0);box-shadow:inset 0 0 0 1px #ffffff2e}
+#viewport .office-link.black::before{display:none}
+#viewport .office-link.blue .ice{display:none}
+
+/* (9) Header navigation is text only: the catalog chips below keep their icons, so the two levels
+   no longer look alike. The track keeps the same outer height so the bar does not shift. */
+#topbar #nav button{flex-direction:row;align-items:center;justify-content:center;block-size:auto;min-block-size:44px;padding-inline:clamp(8px,.9vw,14px)}
+#topbar #nav button{font-size:clamp(.75rem,1vw,.92rem)}
+@media(max-width:900px){#topbar #nav{gap:0}#topbar #nav button{padding-inline:6px}}

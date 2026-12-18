@@ -3,6 +3,9 @@ import AppIcon from './components/AppIcon.vue'
 import IconButton from './components/common/IconButton.vue'
 import type { StorefrontView } from './storefront/routes'
 import IconSprite from './components/IconSprite.vue'
+import { catalogState } from './domain/catalog'
+
+const comingSoon = () => catalogState !== 'demo'
 
 export interface Chrome {
   view: StorefrontView
@@ -17,13 +20,13 @@ export interface Chrome {
 
 defineProps<{ chrome: Chrome }>()
 
-const navigation: {action: string; name: string; label: string; caption?: string; section?: number; views: string[]; dialog?: boolean}[] = [
+const navigation: {action: string; name: string; label: string; caption?: string; section?: number; views: string[]; dialog?: boolean; soon?: boolean}[] = [
   { action: 'browse', name: 'grid', label: 'Sản phẩm', section: 0, views: [] },
   { action: 'shop-section', name: 'discount', label: 'Khuyến mãi', section: 2, views: [] },
   { action: 'shop-section', name: 'bundle', label: 'Combo', section: 4, views: [] },
   { action: 'group', name: 'people', label: 'Đặt hàng nhóm', views: ['group'] },
-  { action: 'ads', name: 'board', label: 'Rao vặt văn phòng', caption: 'Rao vặt', dialog: true, views: [] },
-  { action: 'stores', name: 'store', label: 'Gian hàng liên kết', caption: 'Gian hàng', dialog: true, views: [] },
+  { action: 'ads', name: 'board', label: 'Rao vặt văn phòng', caption: 'Rao vặt', dialog: true, soon: true, views: [] },
+  { action: 'stores', name: 'store', label: 'Gian hàng liên kết', caption: 'Gian hàng', dialog: true, soon: true, views: [] },
 ]
 </script>
 
@@ -51,10 +54,10 @@ const navigation: {action: string; name: string; label: string; caption?: string
       </div>
       <nav id="nav" aria-label="Điều hướng chính">
         <button v-for="item in navigation" :key="item.name" class="icon-btn" :data-id="item.section"
-          :data-act="item.action" :aria-label="item.label"
+          :data-act="item.action" :aria-label="item.soon && comingSoon() ? item.label + ' – sắp có' : item.label"
           :aria-haspopup="item.dialog ? 'dialog' : undefined"
           :aria-current="(chrome.panel ? item.action === chrome.panel : item.section === chrome.department || item.views.includes(chrome.view)) ? 'page' : undefined">
-          <AppIcon :name="item.name" /><span>{{ item.caption ?? item.label }}</span>
+          <span class="nav-label">{{ item.caption ?? item.label }}<em v-if="item.soon && comingSoon()" class="soon-tag" aria-hidden="true">Sắp có</em></span>
         </button>
       </nav>
       <div class="bar-end">

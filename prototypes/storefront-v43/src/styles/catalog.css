@@ -71,7 +71,10 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
 .shelf-grid .price-line :is(.price-unit,.card-size,.saving){color:inherit;opacity:1}
 /* Packaging supplies the visible name on this shelf only. Keep the text
    for missing artwork; the detail button retains its full accessible label. */
-.shelf-grid .item.single-artwork:has(.main-pack img) .shop-card-link strong{display:none}
+.shelf-grid .item.single-artwork:has(.main-pack img) .shop-card-link strong{
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+ min-height:2.64em;text-align:center;text-wrap:balance
+}
 .shelf-grid .item.single-artwork:has(.main-pack img) .price-line{margin-top:var(--art-gap)}
 .shelf-grid .card-controls{bottom:5px}
 .shelf-grid .item:is(:hover,:focus-within){z-index:1}

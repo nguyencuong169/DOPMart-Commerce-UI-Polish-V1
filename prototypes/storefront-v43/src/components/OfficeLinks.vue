@@ -14,16 +14,16 @@ const bottleStyle={
 }
 const links = [
  {action:'group',style:'white',title:'Đặt hàng nhóm',copy:catalogState==='demo'?'Cùng đồng nghiệp chọn món, gộp một đơn và chia tiền theo từng người.':'Cùng chọn món, trưởng nhóm chốt và thanh toán khi nhận.'},
- {action:'ads',style:'black',title:'Rao vặt',copy:'Mua, bán hoặc tặng đồ cho đồng nghiệp.'},
- {action:'stores',style:'blue',title:'Gian hàng liên kết',copy:'Thêm lựa chọn cho giờ nghỉ từ các cửa hàng đối tác.'},
+ {action:'ads',style:'black',title:'Rao vặt',copy:'Mua, bán hoặc tặng đồ cho đồng nghiệp.',soon:catalogState!=='demo'},
+ {action:'stores',style:'blue',title:'Gian hàng liên kết',copy:'Thêm lựa chọn cho giờ nghỉ từ các cửa hàng đối tác.',soon:catalogState!=='demo'},
 ]
 </script>
 
 <template>
  <button v-for="link in links" :key="link.action" type="button" class="promo office-link" :class="link.style" :data-act="link.action"
-  :aria-label="link.title" :aria-haspopup="link.action==='group' ? undefined : 'dialog'">
+  :aria-label="link.soon ? link.title + ' – sắp có' : link.title" :aria-haspopup="link.action==='group' ? undefined : 'dialog'">
   <span class="tile-copy">
-   <strong>{{ link.title }}</strong><span>{{ link.copy }}</span>
+   <em v-if="link.soon" class="soon-tag" aria-hidden="true">Sắp có</em><strong>{{ link.title }}</strong><span>{{ link.copy }}</span>
    <AppIcon name="select-team" class="office-link-arrow" />
   </span>
   <i v-if="link.action==='group'" class="pack" :class="bottle.atlas" :style="bottleStyle" aria-hidden="true"></i>
@@ -33,5 +33,5 @@ const links = [
   <button type="button" data-act="prev" aria-label="Banner trước" title="Banner trước"><AppIcon name="select-team" /></button>
   <button type="button" data-act="next" aria-label="Banner sau" title="Banner sau"><AppIcon name="select-team" /></button>
  </div>
- <button type="button" class="play" data-act="demo" title="Xem chuyển động" aria-label="Xem chuyển động"><AppIcon name="play" /></button>
+ <button type="button" class="play" data-act="demo" title="Xem chuyển động" aria-label="Xem chuyển động"><AppIcon name="play" /><span class="play-label">Xem chuyển động</span></button>
 </template>

@@ -206,7 +206,7 @@ function notify(message,action,label){
  timer=setTimeout(()=>{toast.hidden=true;undoAddition=null},5300)
 }
 function pagination(i,what){
- return `<div class="pages" role="group" aria-label="Chọn banner nổi bật">${['Nước ngọt','Đồ ăn vặt'].map((label,n)=>`<button data-act="${what}" data-id="${n}" title="${label}" aria-label="${label}" aria-pressed="${i===n}">${svg('vertical')}</button>`).join('')}</div>`
+ return `<div class="pages" role="group" aria-label="Chọn banner nổi bật">${['Nước ngọt','Đồ ăn vặt'].map((label,n)=>`<button data-act="${what}" data-id="${n}" title="Banner ${n+1}: ${label}" aria-label="Banner ${n+1} trên 2: ${label}" aria-pressed="${i===n}">${svg('vertical')}</button>`).join('')}</div>`
 }
 function home(i){
  // Site v24's two original hero visuals. In live mode, never open a demo SKU.
@@ -401,7 +401,7 @@ function mountShelfFilters(screen,category){
 
  render(h(ChoiceGroup,{class:'shop-filters',value:category,label:'Loại sản phẩm',controls:'shop-grid',
   options:currentShelfOptions(),
-  showLabels:false,onChange:filterShop}),$('.shelf-filter-outlet',screen))
+  showLabels:true,onChange:filterShop}),$('.shelf-filter-outlet',screen))
 }
 function shopNav(section){
  if(section!==2&&section!==5)return ''
@@ -1190,12 +1190,12 @@ function showMenu(){
  const signedIn=Boolean(commerce?.token())
  const sections=[
   ['D','Mua sắm',[['shelf','Sản phẩm',0],...shopSections.slice(1).map(([title],i)=>['shop-section',title,i+1])]],
-  ['O','Tiện ích',[['group','Đặt hàng nhóm'],['ads',live?'Rao vặt văn phòng · Demo':'Rao vặt văn phòng'],
-   ['stores',live?'Gian hàng liên kết · Demo':'Gian hàng liên kết'],...(!live?[['updates','Thông báo']]:[]),['info','Giới thiệu & Hỏi đáp']]],
+  ['O','Tiện ích',[['group','Đặt hàng nhóm'],['ads',live?'Rao vặt văn phòng · Sắp có':'Rao vặt văn phòng'],
+   ['stores',live?'Gian hàng liên kết · Sắp có':'Gian hàng liên kết'],...(!live?[['updates','Thông báo']]:[]),['info','Giới thiệu & Hỏi đáp']]],
   ['P','Cá nhân',[['orders','Đơn của tôi'],['favorites','Yêu thích'],...(signedIn?
    [['account','Tài khoản'],['addresses','Sổ địa chỉ']]:[['login','Đăng nhập'],['register','Đăng ký']])]],
  ]
- const captions={ads:live?'Rao vặt · Demo':'Rao vặt',stores:live?'Gian hàng · Demo':'Gian hàng'}
+ const captions={ads:live?'Rao vặt · Sắp có':'Rao vặt',stores:live?'Gian hàng · Sắp có':'Gian hàng'}
  const icons={favorites:'heart',updates:'bell',orders:'orders',shelf:'grid',group:'people',ads:'board',stores:'store',info:'info',account:'person',addresses:'edit-name',login:'person',register:'edit'}
  const currentMenu=(action,id)=>{
   if(chrome.panel)return action===chrome.panel
