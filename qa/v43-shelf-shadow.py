@@ -1,4 +1,5 @@
 """Compare the actual shelf shadow to the attached standalone HTML."""
+import re
 import os
 from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
@@ -31,7 +32,7 @@ with sync_playwright() as pw:
         for label,url in [("html",reference),("after",root)]+([("before",before)] if before and w!=320 else []):
             p=browser.new_page(viewport={"width":w,"height":h},has_touch=w<800,reduced_motion="reduce")
             if label!="html":
-                p.route("**/api/products?*",lambda r:r.fulfill(json=catalog))
+                p.route(re.compile(r"/api/products(\?.*)?$"),lambda r:r.fulfill(json=catalog))
                 p.route("**/api/categories",lambda r:r.fulfill(json=[{"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"}]))
                 p.route("**/uploads/products/**",lambda r:r.fulfill(path=assets/urlparse(r.request.url).path.lstrip("/")))
             p.goto(url+("#san-pham" if label=="html" else "/#san-pham"),wait_until="domcontentloaded")

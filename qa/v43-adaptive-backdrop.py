@@ -66,7 +66,7 @@ with sync_playwright() as p:
         page=browser.new_page(viewport={"width":width,"height":height},reduced_motion=motion,has_touch=width<800)
         errors=[]
         page.on("pageerror",lambda err:errors.append(str(err)))
-        page.route("**/api/products?*",lambda r:r.fulfill(json=catalog_fixture+extras))
+        page.route(re.compile(r"/api/products(\?.*)?$"),lambda r:r.fulfill(json=catalog_fixture+extras))
         page.route("**/api/categories",lambda r:r.fulfill(json=[{"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"}]))
         page.add_init_script("""(()=>{
             window.ledSamples=[];

@@ -1,4 +1,5 @@
 """Measure size against the attached HTML, not against a copy of V43 CSS."""
+import re
 import os
 from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
@@ -34,7 +35,7 @@ measure = """grid=>{
  };
 }"""
 def route_api(page):
-    page.route("**/api/products?*",lambda route:route.fulfill(json=variants))
+    page.route(re.compile(r"/api/products(\?.*)?$"),lambda route:route.fulfill(json=variants))
     page.route("**/api/categories",lambda route:route.fulfill(json=[
         {"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"}]))
     page.route("**/uploads/products/**",lambda route:route.fulfill(

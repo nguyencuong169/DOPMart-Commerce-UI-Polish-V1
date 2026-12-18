@@ -28,7 +28,7 @@ with sync_playwright() as pw:
             p=browser.new_page(viewport={"width":width,"height":height},has_touch=mobile,reduced_motion="reduce")
             if name!="html":
                 p.add_init_script("localStorage.setItem('dop_customer_access_token','local-test-token')")
-                p.route("**/api/products?*",lambda r:r.fulfill(json=products))
+                p.route(re.compile(r"/api/products(\?.*)?$"),lambda r:r.fulfill(json=products))
                 p.route("**/api/categories",lambda r:r.fulfill(json=[{"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"}]))
                 p.route("**/uploads/products/**",lambda r:r.fulfill(path=assets/urlparse(r.request.url).path.lstrip("/")))
                 p.route("**/api/commerce/cart**",lambda r:(writes.append((r.request.url,r.request.post_data_json)),r.fulfill(json={})) if r.request.method=="PUT" else r.fulfill(json=[]))
