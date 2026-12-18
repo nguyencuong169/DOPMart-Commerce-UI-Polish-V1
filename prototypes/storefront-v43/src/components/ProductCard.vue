@@ -61,7 +61,7 @@ function addSelection() {
           </span>
         </span>
       </span>
-      <strong>{{ displayName }}</strong>
+      <strong><span class="name-text">{{ displayName }}</span></strong>
     </component>
     <div v-if="unavailable" class="price-line stock-spacer" aria-hidden="true"></div>
     <div v-else class="price-line">
