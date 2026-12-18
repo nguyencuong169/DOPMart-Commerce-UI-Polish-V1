@@ -2820,7 +2820,7 @@ window.addEventListener('focus',enforceDeadline)
 enforceDeadline()
 const native=commerce?createNativeCommerce({api:commerce,panel,go,notify,close:closeDrawer,copy:copyText,
  refreshCount:refreshLiveCount,isOpen:()=>drawerOpen||!groupCheckoutHost.hidden,drawer,makeId,
- showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut:entry=>{chrome.groupShortcut=entry},onGroupMode:mode=>{chrome.groupMode=mode;addsToGroup.value=!!mode?.ready}}):null
+ showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut:entry=>{chrome.groupShortcut=entry},onGroupMode:mode=>{chrome.groupMode=mode;addsToGroup.value=!!mode}}):null
 if(live){
  void native.restoreShopping().then(refreshLiveCount)
  window.addEventListener('pageshow',()=>void native.restoreShopping().then(refreshLiveCount))

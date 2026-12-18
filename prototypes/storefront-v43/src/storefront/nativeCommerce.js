@@ -52,7 +52,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  let afterLogin=null, view=0, active='', rows=[], offers=[], saved=[], code='', quote=null,draft={},pending=null
  let quoteRequest=0,personalReviewNotice=''
  let group=null, events=null, busy=false, checkoutScope='', groupFresh=false, connected=false
- let shopping=readGroupShopping(localStorage)
+ let shopping=readGroupShopping(localStorage), shoppingEpoch=0, shoppingFresh=false, shoppingChecking=false
  const shoppingSnapshot=shallowRef(null)
  let shortcutExpiry, shortcutSession=''
  function publishShortcut(group=null){
@@ -62,7 +62,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   onGroupShortcut(label?{code:group.inviteCode,label}:null)
   if(label&&group.status==='OPEN'){
    shortcutExpiry=setTimeout(()=>{
-    publishShortcut()
+    publishShortcut();publishMode()
     if(active!=='group'&&active!=='group-checkout')void restoreShopping()
    },Math.max(0,Date.parse(group.expiresAt)-Date.now())+20)
   }
@@ -157,30 +157,46 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    ...catalog,
   ])
  }
- function saveShopping(next){shopping=next;writeGroupShopping(localStorage,next);syncShoppingWatch();publishMode()}
+ function saveShopping(next){
+  if(shopping?.code!==next?.code||shopping?.mode!==next?.mode)shoppingEpoch++
+  shopping=next
+  if(!next)shoppingFresh=false
+  writeGroupShopping(localStorage,next);syncShoppingWatch();publishMode()
+ }
  // Storefront parity: in group mode the normal add buttons fill the group basket.
  function publishMode(){
   const g=shoppingSnapshot.value
-  onGroupMode(shopping?.mode==='group'&&g&&g.inviteCode===shopping.code&&!isGroupFinished(g)?{code:g.inviteCode,ready:canEditGroup(g)}:null)
+  onGroupMode(shoppingForGroup()?{code:shopping.code,ready:shoppingFresh&&g?.inviteCode===shopping.code&&canEditGroup(g)}:null)
  }
  function setShoppingMode(mode){
   const g=shoppingSnapshot.value
   if(mode==='group'){
-   if(!g||!canEditGroup(g))return false
+   if(!shoppingFresh||!g||!canEditGroup(g))return false
    saveShopping({code:g.inviteCode,mode:'group'});return true
   }
   if(shopping&&shopping.mode!=='personal')saveShopping({code:shopping.code,mode:'personal'})
   return true
  }
- function shoppingForGroup(){return shopping?.mode==='group'&&!!shoppingSnapshot.value&&shoppingSnapshot.value.inviteCode===shopping.code}
+ // The selected destination survives verification failures. A missing room
+ // snapshot must never turn an explicit group purchase into a personal one.
+ function shoppingForGroup(){return !!api.token()&&shopping?.mode==='group'}
  async function addToGroupBasket(product,n=1){
-  const target=shopping?.mode==='group'?shopping.code:''
+  const session=api.token(), target=shoppingForGroup()?shopping.code:'', epoch=shoppingEpoch
+  const current=()=>shoppingEpoch===epoch&&api.token()===session&&shoppingForGroup()&&shopping.code===target
   if(!target)return {ok:false,message:'Chưa chọn nhóm để mua.'}
+  if(!shoppingFresh||shoppingSnapshot.value?.inviteCode!==target){
+   if(!shoppingChecking)void restoreShopping()
+   return {ok:false,message:'Chưa xác nhận được giỏ nhóm. Hãy thử lại sau.'}
+  }
   let g
-  try{g=await api.account('/group-orders/invite/'+esc(target))}catch{return {ok:false,message:'Không tải được nhóm. Hãy thử lại.'}}
-  if(shopping?.code!==target)return {ok:false,message:'Nhóm đã thay đổi. Hãy thử lại.'}
+  try{g=await api.account('/group-orders/invite/'+esc(target))}
+  catch{
+   if(current()){shoppingFresh=false;publishMode()}
+   return {ok:false,message:'Không tải được nhóm. Hãy thử lại.'}
+  }
+  if(!current()||g.inviteCode!==target)return {ok:false,message:'Giỏ đang chọn đã thay đổi. Hãy thử lại.'}
   rememberShopping(g)
-  if(!canEditGroup(g))return {ok:false,message:'Nhóm đã chốt hoặc hết giờ. Không thể thêm món.'}
+  if(!current()||!canEditGroup(g))return {ok:false,message:'Nhóm đã chốt hoặc hết giờ. Không thể thêm món.'}
   const me=g.members?.find(m=>m.isMe)
   const id=product.sourceId,fallback=product.defaultSale?.id??''
   const requested=product.unitKey??fallback
@@ -634,6 +650,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    return
   }
   shoppingSnapshot.value=next
+  shoppingFresh=true
   publishShortcut(next)
   saveShopping({code:next.inviteCode,mode:shopping?.code===next.inviteCode?shopping.mode:'personal'})
  }
@@ -661,9 +678,11 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  async function restoreShopping(){
   const prior=shopping??readGroupShopping(localStorage)
   const session=api.token()
+  publishMode()
   if(!session){publishShortcut();return}
   if(!prior)return
   const ticket=++restoreNumber
+  shoppingChecking=true
   const current=()=>ticket===restoreNumber&&api.token()===session&&shopping?.code===prior.code
   try{
    const g=await api.account('/group-orders/invite/'+esc(prior.code))
@@ -672,9 +691,10 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    rememberShopping(g)
   }catch(e){
    if(!current())return
-   publishShortcut()
+   shoppingFresh=false
+   publishShortcut();publishMode()
    if(e.status===401||e.status===404){shoppingSnapshot.value=null;saveShopping(null);await refreshCount()}
-  }
+  }finally{if(ticket===restoreNumber)shoppingChecking=false}
  }
  function resumeShopping(g){
   shopForGroup(g)
