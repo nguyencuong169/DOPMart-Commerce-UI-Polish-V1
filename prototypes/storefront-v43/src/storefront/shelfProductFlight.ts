@@ -68,7 +68,7 @@ export function pinShelfFlight(host: HTMLElement, flight: NonNullable<ReturnType
 
 export function playShelfFlight(
  pinned: ReturnType<typeof pinShelfFlight>, screen: HTMLElement, flight: NonNullable<ReturnType<typeof captureShelfFlight>>,
- header: number, outgoingDone: () => void,
+ header: number, outgoingDone: () => void, returnScene?: HTMLElement | null,
 ) {
  const {source,opening}=flight
  const targetPack=shelfFlightTarget(screen,flight)
@@ -83,10 +83,11 @@ export function playShelfFlight(
  realArt.style.visibility='hidden'
  const animations:Animation[]=[]
  const track=(a:Animation|undefined)=>{if(a)animations.push(a);return a}
+ const pace=opening?ease:'cubic-bezier(.28,.30,.25,1)'
  const sx=b.width/a.width,sy=b.height/a.height
  const artTravel=[{transform:flightTransform(0,0,1,1)},
   {transform:flightTransform(next.x/sx-old.x,next.y/sy-old.y,next.width/(old.width*sx),next.height/(old.height*sy))}]
- track(animate(copy,artTravel,duration,0,ease,'both'))
+ track(animate(copy,artTravel,duration,0,pace,'both'))
  // Detail can be showing a lốc while the catalog slot still shows a lon/hộp.
  // Bring the selected package back, then blend to the catalog's own artwork
  // before handing off at that slot. Never use a different product's image.
@@ -95,31 +96,32 @@ export function playShelfFlight(
   incoming.src=target.src
   incoming.style.opacity='0'
   ghost.append(incoming)
-  track(animate(incoming,artTravel,duration,0,ease,'both'))
+  track(animate(incoming,artTravel,duration,0,pace,'both'))
   const fade=[{opacity:0,offset:0},{opacity:0,offset:.43},{opacity:1,offset:.86},{opacity:1,offset:1}]
   track(animate(incoming,fade,duration,0,'linear','both'))
   track(animate(copy,fade.map(frame=>({...frame,opacity:1-frame.opacity})),duration,0,'linear','both'))
  }
 
  const outer=track(animate(ghost,[{transform:flightTransform(0,0,1,1)},
-  {transform:flightTransform(b.left-a.left,b.top-a.top,sx,sy)}],duration,0,ease,'both'))
+  {transform:flightTransform(b.left-a.left,b.top-a.top,sx,sy)}],duration,0,pace,'both'))
 
- const surface=screen.querySelector<HTMLElement>(':scope > .surface')
- const wave=document.createElement('div')
- wave.className='shelf-flight-wave'
- wave.setAttribute('aria-hidden','true')
- const paint=document.createElement('div')
- paint.className='shelf-flight-paint'
- paint.style.background=opening&&surface?getComputedStyle(surface).background:flight.paint
- if(opening)wave.style.background=flight.paint
- wave.append(paint)
- surface?.after(wave)
+ let wave: HTMLElement | undefined
  if(!opening){
-  // Blend the old palette in place. A downward wipe leaves a thin moving
-  // stripe at the bottom of the shelf long after the background feels settled.
-  paint.classList.add('shelf-flight-return-fade')
-  track(animate(paint,[{opacity:1},{opacity:0}],230,0,'ease-out','both'))
+  // Retain the actual outgoing scene while the list appears underneath.
+  // Fading only its tint would leave the text and neighbouring cards cutting
+  // abruptly even when the pack's measured path is continuous.
+  track(animate(returnScene??null,[{opacity:1},{opacity:0}],235,0,'ease-in-out','both'))
  }else{
+  const surface=screen.querySelector<HTMLElement>(':scope > .surface')
+  wave=document.createElement('div')
+  wave.className='shelf-flight-wave'
+  wave.setAttribute('aria-hidden','true')
+  wave.style.background=flight.paint
+  const paint=document.createElement('div')
+  paint.className='shelf-flight-paint'
+  paint.style.background=surface?getComputedStyle(surface).background:flight.paint
+  wave.append(paint)
+  surface?.after(wave)
   track(animate(paint,[{transform:'translate3d(0,109%,0)'},{transform:'translate3d(0,0,0)'}],390,0,ease,'both'))
   track(animate(surface,[{opacity:0},{opacity:0}],390,0,ease,'both'))
   track(rise(screen.querySelector('.return-list-heading'),'4px',100,200,0))
@@ -143,7 +145,7 @@ export function playShelfFlight(
   realArt.style.visibility=previous
   animations.forEach(effect=>effect.cancel())
   ghost.remove()
-  wave.remove()
+  wave?.remove()
   outgoingDone()
  }
  const options={passive:true,signal:abort.signal}

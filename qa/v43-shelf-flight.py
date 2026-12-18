@@ -27,11 +27,14 @@ Element.prototype.animate=function(frames, options) {
   flights.push({phase,src:this.firstElementChild.src,end:[
    from.left+m.e,from.top+m.f,from.width*m.a,from.height*m.d],
    start:[from.left,from.top,from.width,from.height],
-   destination:this.children[1]?.src});
+   destination:this.children[1]?.src,at:performance.now()});
  }
- if(this.matches('.shelf-flight-paint') || this.closest('.shelf-grid')){
+ if(this.matches('.shelf-flight-paint,.shelf-flight-return-scene') || this.closest('.shelf-grid')){
   returnLayers.push({
    paint:this.matches('.shelf-flight-paint'),
+   oldDetail:this.matches('.shelf-flight-return-scene'),
+   stableFade:frames[0].opacity===1&&frames.at(-1).opacity===0&&frames.every(f=>!f.transform),
+   duration:options.duration,at:performance.now(),
    slide,
    card:this.matches('.pair,.ensemble,.name-text,strong,.price-line')
   });
@@ -97,11 +100,14 @@ def case(page, width, height, reduced):
     expect(card).to_be_focused()
     expect(ghost).to_have_count(0)
     expect(pack).to_be_visible()
-    expect(page.locator('[data-shelf-flight-landing]')).to_have_count(0)
+    expect(page.locator('[data-shelf-flight-landing],.shelf-flight-return-scene')).to_have_count(0)
     layers=page.evaluate('returnLayers')
     assert not any(row['card'] or row['slide'] for row in layers),layers
     if not reduced:
-        assert len([row for row in layers if row['paint']])==1,layers
+        outgoing=[row for row in layers if row['oldDetail']]
+        assert len(outgoing)==1 and outgoing[0]['stableFade'] and outgoing[0]['duration']>=180,layers
+        back_launch=next(event['at'] for event in page.evaluate('flights') if event['phase']=='back')
+        assert abs(outgoing[0]['at']-back_launch)<16,layers
     expect(page).to_have_url(re.compile(r'#san-pham\?category=drinks$'))
     assert abs(page.evaluate('scrollY')-scroll)<3
     close(box(pack),before)

@@ -750,6 +750,8 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  // The selected image detaches before the real shelf drops. Leave it pinned
  // while every card (including the selected card's label/price) exits.
  const openingPin=flight&&opening?pinShelfFlight(viewport,flight):null
+ const returnScene=flight&&!opening?before:null
+ const returnBounds=returnScene?.getBoundingClientRect()
  const exitGuard=openingPin?new AbortController():null
  if(openingPin){
   const originalArt=flight.source.pack.closest('.pair')??flight.source.pack
@@ -866,7 +868,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   if(old.classList.contains('combo-catalog'))render(null,$('.shop-inner',old))
   for(const outlet of $$('.office-links,.shelf-grid,.shop-grid,.tour-row,.voucher-grid,.shelf-filter-outlet,.group-form-outlet,.session-outlet,.detail-outlet,.content-outlet',old))render(null,outlet)
  }
- if(before&&!side)clearOutlets(before)
+ if(before&&!side&&!returnScene)clearOutlets(before)
  if(side&&!first&&!reduce.matches){
   before.classList.add('retiring')
   before.setAttribute('aria-hidden','true')
@@ -896,7 +898,13 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   else retire()
  }else{
   if(before&&side)clearOutlets(before)
-  stage.replaceChildren(screen)
+  if(returnScene){
+   returnScene.classList.add('shelf-flight-return-scene')
+   returnScene.setAttribute('aria-hidden','true')
+   Object.assign(returnScene.style,{left:returnBounds.left+'px',top:returnBounds.top+'px',
+    width:returnBounds.width+'px',height:returnBounds.height+'px'})
+   stage.replaceChildren(returnScene,screen)
+  }else stage.replaceChildren(screen)
   if(view==='group')startGroup(screen)
  }
  syncChrome(view,i)
@@ -943,8 +951,12 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  }
  if(flight){
   const landingCard=returnPose?.closest('.shop-card')
-  const clearLanding=()=>landingCard?.removeAttribute('data-shelf-flight-landing')
+  const clearLanding=()=>{
+   landingCard?.removeAttribute('data-shelf-flight-landing')
+   if(returnScene?.isConnected){clearOutlets(returnScene);returnScene.remove()}
+  }
   const pinned=openingPin??pinShelfFlight(viewport,flight)
+  if(returnScene)flight.source.pack.style.visibility='hidden'
   const targetPack=shelfFlightTarget(screen,flight)
   const targetArt=targetPack?.querySelector('.ground-art-window')??targetPack
   const savedVisibility=targetArt?.style.visibility
@@ -955,7 +967,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   }
   if(targetArt)targetArt.style.visibility='hidden'
   landingCard?.setAttribute('data-shelf-flight-landing','')
-  if(flight.paint){screen.dataset.shelfFlightPriming='';screen.style.setProperty('--flight-under',flight.paint)}
+  if(opening&&flight.paint){screen.dataset.shelfFlightPriming='';screen.style.setProperty('--flight-under',flight.paint)}
   cancelShelfFlight=()=>{restorePrime();if(returnPose)returnPose.style.transition=returnTransition;pinned.ghost.remove();clearLanding()}
   const targetImage=targetPack?.matches('img')?targetPack:targetPack?.querySelector('img')
   if(targetImage)await withinBudget(decodeArtwork(targetImage).then(async ready=>{
@@ -965,7 +977,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   }),75,undefined)
   if(version!==revision)return
   restorePrime()
-   const cancel=pinned.ghost.isConnected?playShelfFlight(pinned,screen,flight,headerEdge(),clearLanding):undefined
+  const cancel=pinned.ghost.isConnected?playShelfFlight(pinned,screen,flight,headerEdge(),clearLanding,returnScene):undefined
   if(cancel){
    cancelShelfFlight=cancel
   }else{
