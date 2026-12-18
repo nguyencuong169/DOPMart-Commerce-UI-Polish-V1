@@ -100,8 +100,11 @@ function formatFinancialDate(iso: string) {
     timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
   }).format(new Date(iso));
 }
+function reportMoney(value: number) {
+  return money(value === 0 ? 0 : value);
+}
 function optionalMoney(value: number | null) {
-  return value === null ? 'Chưa đủ dữ liệu' : money(value);
+  return value === null ? 'Chưa đủ dữ liệu' : reportMoney(value);
 }
 const rows = computed(() =>
   s.categories.map((c) => {
@@ -145,7 +148,8 @@ function downloadInventory() {
       '"' + (/^[\t\n\r]|^\s*[=+@-]/.test(r.name) ? "'" : '') + r.name.replaceAll('"', '""') + '"',
       r.count, r.unknownCostCount ? '' : r.value, r.retailValue, r.potentialProfit ?? '', r.unknownCostCount,
     ].join(',')).join('\r\n');
-  saveCsv('ton-kho.csv', csv);
+  const day = vietnamDayKey(new Date());
+  saveCsv(`ton-kho-${searchQuery.value.trim() ? 'theo-bo-loc-' : ''}${day}.csv`, csv);
 }
 async function downloadRevenue() {
   if (exportPending.value || !report.value || loading.value || error.value) return;
@@ -178,7 +182,7 @@ watchEffect(() => {
   ]);
 });
 const rangeLabel = computed(() => {
-  const range = loadedRange.value;
+  const range = !report.value ? vietnamPeriod(period.value) : loadedRange.value;
   const format = (iso: string) => iso.split('-').reverse().join('/');
   const first = format(vietnamDayKey(new Date(range.from)));
   const last = format(vietnamDayKey(new Date(+new Date(range.to) - 1)));
@@ -196,6 +200,10 @@ const rangeLabel = computed(() => {
 
     <div v-show="activeTab === 'revenue'" id="reports-panel-revenue" class="report-tabpanel"
       role="tabpanel" aria-labelledby="reports-tab-revenue" tabindex="0">
+    <div class="report-period-note">
+      <b>Kỳ báo cáo · {{ rangeLabel }}</b>
+      <span>Chỉ tính đơn đã giao trong kỳ theo giờ Việt Nam. Đơn cũ thiếu ngày hoàn thành dùng ngày tạo.</span>
+    </div>
     <PosError v-if="error" :message="error" tone="coral" />
     <PosError v-if="exportError" :message="exportError" tone="coral" />
     <PosSkeleton v-if="loading && !report" :lines="2" :blocks="1" />
@@ -204,29 +212,28 @@ const rangeLabel = computed(() => {
       <div class="panel-head">
         <div>
           <h2>Doanh thu và lãi gộp</h2>
-          <p>{{ rangeLabel }} · {{ dashboardStats.completedOrders }} đơn đã giao</p>
+          <p>{{ dashboardStats.completedOrders }} đơn đã giao · Không gồm phí giao trong doanh thu tiền hàng</p>
         </div>
-        <button type="button" class="pos-btn report-export" :disabled="loading || exportPending" @click="downloadRevenue">
-          {{ exportPending ? 'Đang xuất…' : '↓ CSV doanh thu' }}
+        <button type="button" class="pos-btn report-export" :aria-label="`Xuất CSV doanh thu kỳ ${rangeLabel}`" :disabled="loading || exportPending" @click="downloadRevenue">
+          {{ exportPending ? 'Đang xuất…' : '↓ CSV kỳ này' }}
         </button>
       </div>
       <dl class="revenue-summary revenue-summary--key">
-        <div><dt>Doanh thu thuần tiền hàng</dt><dd>{{ money(dashboardStats.completedOrderNetMerchandiseRevenue) }}</dd></div>
-        <div><dt>Giá vốn hàng bán</dt><dd>{{ optionalMoney(dashboardStats.completedOrderCogs) }}</dd></div>
+        <div><dt>Doanh thu thuần tiền hàng</dt><dd>{{ reportMoney(dashboardStats.completedOrderNetMerchandiseRevenue) }}</dd></div>
+        <div><dt>Voucher giảm tiền hàng</dt><dd>{{ reportMoney(-dashboardStats.completedOrderMerchandiseDiscount) }}</dd></div>
         <div><dt>Lãi gộp sau voucher</dt><dd>
           {{ optionalMoney(dashboardStats.completedOrderNetProfit) }}
           <span v-if="netProfitMarginPct !== null"> ({{ netProfitMarginPct }}%)</span>
         </dd></div>
       </dl>
       <dl class="revenue-summary">
-        <div><dt>Tiền hàng trước voucher</dt><dd>{{ money(dashboardStats.completedOrderSubtotal) }}</dd></div>
-        <div><dt>Giảm tiền hàng</dt><dd>{{ money(-dashboardStats.completedOrderMerchandiseDiscount) }}</dd></div>
+        <div><dt>Tiền hàng trước voucher</dt><dd>{{ reportMoney(dashboardStats.completedOrderSubtotal) }}</dd></div>
+        <div><dt>Giá vốn hàng bán</dt><dd>{{ optionalMoney(dashboardStats.completedOrderCogs) }}</dd></div>
         <div v-if="dashboardStats.completedOrderShippingFee || dashboardStats.completedOrderShippingDiscount">
-          <dt>Phí giao sau ưu đãi</dt><dd>{{ money(dashboardStats.completedOrderShippingCollected) }}</dd>
+          <dt>Phí giao sau ưu đãi</dt><dd>{{ reportMoney(dashboardStats.completedOrderShippingCollected) }}</dd>
         </div>
-        <div><dt>Tổng tiền đơn</dt><dd>{{ money(dashboardStats.completedOrderRevenue) }}</dd></div>
+        <div><dt>Tổng tiền đơn</dt><dd>{{ reportMoney(dashboardStats.completedOrderRevenue) }}</dd></div>
       </dl>
-      <p class="report-note">Chỉ tính đơn đã giao trong kỳ (giờ Việt Nam). Đơn cũ thiếu ngày hoàn thành dùng ngày tạo.</p>
     </section>
 
     <section v-if="report && !error" class="receipt-ticket pos-data-panel" :aria-busy="loading">
@@ -245,11 +252,11 @@ const rangeLabel = computed(() => {
               <br v-if="order.usedCreatedAtFallback" /><small v-if="order.usedCreatedAtFallback">Theo ngày tạo</small>
             </th>
             <td>{{ order.promotionCode || '—' }}<br v-if="order.merchandiseDiscount" />
-              <small v-if="order.merchandiseDiscount">{{ money(-order.merchandiseDiscount) }}</small>
+              <small v-if="order.merchandiseDiscount">{{ reportMoney(-order.merchandiseDiscount) }}</small>
             </td>
-            <td class="mono">{{ money(order.netMerchandiseRevenue) }}</td>
-            <td class="mono">{{ money(order.shippingCollected) }}</td>
-            <td class="mono">{{ money(order.total) }}</td>
+            <td class="mono">{{ reportMoney(order.netMerchandiseRevenue) }}</td>
+            <td class="mono">{{ reportMoney(order.shippingCollected) }}</td>
+            <td class="mono">{{ reportMoney(order.total) }}</td>
             <td class="mono">{{ optionalMoney(order.cogs) }}</td>
             <td class="mono">{{ optionalMoney(order.grossProfit) }}</td>
           </tr></tbody>
@@ -263,13 +270,13 @@ const rangeLabel = computed(() => {
           </div>
           <div class="pos-mobile-card-meta">
             <div v-if="order.promotionCode || order.merchandiseDiscount" class="pos-mobile-card-kv">
-              <span>Voucher {{ order.promotionCode }}</span><b>{{ money(-order.merchandiseDiscount) }}</b>
+              <span>Voucher {{ order.promotionCode }}</span><b>{{ reportMoney(-order.merchandiseDiscount) }}</b>
             </div>
-            <div class="pos-mobile-card-kv"><span>Tiền hàng thuần</span><b>{{ money(order.netMerchandiseRevenue) }}</b></div>
+            <div class="pos-mobile-card-kv"><span>Tiền hàng thuần</span><b>{{ reportMoney(order.netMerchandiseRevenue) }}</b></div>
             <div v-if="order.shippingCollected" class="pos-mobile-card-kv">
-              <span>Phí giao sau ưu đãi</span><b>{{ money(order.shippingCollected) }}</b>
+              <span>Phí giao sau ưu đãi</span><b>{{ reportMoney(order.shippingCollected) }}</b>
             </div>
-            <div class="pos-mobile-card-kv"><span>Tổng tiền đơn</span><b>{{ money(order.total) }}</b></div>
+            <div class="pos-mobile-card-kv"><span>Tổng tiền đơn</span><b>{{ reportMoney(order.total) }}</b></div>
             <div class="pos-mobile-card-kv"><span>Giá vốn</span><b>{{ optionalMoney(order.cogs) }}</b></div>
             <div class="pos-mobile-card-kv"><span>Lãi gộp</span><b>{{ optionalMoney(order.grossProfit) }}</b></div>
           </div>
@@ -292,7 +299,7 @@ const rangeLabel = computed(() => {
           <h2>Giá trị tồn kho theo danh mục</h2>
           <p>Tồn kho hiện tại · {{ filteredRows.length }} / {{ rows.length }} danh mục</p>
         </div>
-        <button type="button" class="pos-btn report-export" :disabled="inventoryLoading || !!inventoryError" @click="downloadInventory">↓ CSV tồn kho</button>
+        <button type="button" class="pos-btn report-export" :disabled="inventoryLoading || !!inventoryError || !filteredRows.length" @click="downloadInventory">{{ searchQuery.trim() ? '↓ CSV kết quả lọc' : '↓ CSV tồn hiện tại' }}</button>
       </div>
       <details class="report-method">
         <summary>Cách tính giá trị tồn</summary>
@@ -316,17 +323,17 @@ const rangeLabel = computed(() => {
             <tr v-for="r in filteredRows" :key="r.name">
               <td>{{ r.name }}</td>
               <td>{{ r.count }}</td>
-              <td class="mono">{{ r.unknownCostCount ? 'Chưa đủ dữ liệu' : money(r.value) }}</td>
-              <td class="mono">{{ money(r.retailValue) }}</td>
-              <td class="mono">{{ r.potentialProfit === null ? 'Chưa đủ dữ liệu' : money(r.potentialProfit) }}</td>
+              <td class="mono">{{ r.unknownCostCount ? 'Chưa đủ dữ liệu' : reportMoney(r.value) }}</td>
+              <td class="mono">{{ reportMoney(r.retailValue) }}</td>
+              <td class="mono">{{ r.potentialProfit === null ? 'Chưa đủ dữ liệu' : reportMoney(r.potentialProfit) }}</td>
               <td>{{ r.unknownCostCount }}</td>
             </tr>
             <tr v-if="filteredRows.length > 0" style="font-weight: 800">
               <td>Tổng cộng</td>
               <td>{{ filteredRows.reduce((n, r) => n + r.count, 0) }}</td>
-              <td class="mono">{{ totalUnknownCost ? 'Chưa đủ dữ liệu' : money(totalCostValue) }}</td>
-              <td class="mono">{{ money(totalRetailValue) }}</td>
-              <td class="mono">{{ totalUnknownCost ? 'Chưa đủ dữ liệu' : money(totalRetailValue - totalCostValue) }}</td>
+              <td class="mono">{{ totalUnknownCost ? 'Chưa đủ dữ liệu' : reportMoney(totalCostValue) }}</td>
+              <td class="mono">{{ reportMoney(totalRetailValue) }}</td>
+              <td class="mono">{{ totalUnknownCost ? 'Chưa đủ dữ liệu' : reportMoney(totalRetailValue - totalCostValue) }}</td>
               <td>{{ totalUnknownCost }}</td>
             </tr>
             <tr v-if="filteredRows.length === 0">
@@ -350,15 +357,15 @@ const rangeLabel = computed(() => {
           <div class="pos-mobile-card-meta">
             <div class="pos-mobile-card-kv">
               <span>Giá trị tồn (giá vốn)</span>
-              <b class="mono">{{ r.unknownCostCount ? 'Chưa đủ dữ liệu' : money(r.value) }}</b>
+              <b class="mono">{{ r.unknownCostCount ? 'Chưa đủ dữ liệu' : reportMoney(r.value) }}</b>
             </div>
             <div class="pos-mobile-card-kv">
               <span>Giá trị tồn (giá bán)</span>
-              <b class="mono">{{ money(r.retailValue) }}</b>
+              <b class="mono">{{ reportMoney(r.retailValue) }}</b>
             </div>
             <div class="pos-mobile-card-kv">
               <span>Lãi gộp tiềm năng</span>
-              <b class="mono">{{ r.potentialProfit === null ? 'Chưa đủ dữ liệu' : money(r.potentialProfit) }}</b>
+              <b class="mono">{{ r.potentialProfit === null ? 'Chưa đủ dữ liệu' : reportMoney(r.potentialProfit) }}</b>
             </div>
             <div class="pos-mobile-card-kv">
               <span>SKU thiếu giá vốn</span>
@@ -384,8 +391,9 @@ const rangeLabel = computed(() => {
 .report-tabs button[aria-selected="true"] { border-color: var(--line-neon-border); color: var(--neon); background: var(--neon-soft); }
 .report-tabs button:focus-visible, .report-tabpanel:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
 .report-tabpanel { display: grid; align-content: start; min-width: 0; gap: 12px; }
-.report-note, .report-method { margin: 0; padding: 10px 18px; color: var(--text-dim); font-size: var(--fs-xs); }
-.report-note { border-top: 1px dashed var(--line-crisp); }
+.report-method { margin: 0; padding: 10px 18px; color: var(--text-dim); font-size: var(--fs-xs); }
+.report-period-note { display: grid; gap: 4px; padding: 8px 12px; border-left: 2px solid var(--sky); color: var(--text-sub); font-size: var(--fs-xs); }
+.report-period-note b { color: var(--text-ink); }
 .report-method summary { cursor: pointer; width: fit-content; color: var(--text-sub); }
 .report-method p { margin: 5px 0 0; }
 .pos-report-page .pos-table td:nth-child(n+3), .pos-report-page .pos-table th:nth-child(n+3) { text-align: right; }
@@ -407,7 +415,7 @@ const rangeLabel = computed(() => {
 .revenue-summary dd { margin: 4px 0 0; font-family: var(--font-mono); font-weight: 800; }
 .revenue-pages { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 18px; }
 @media (max-width: 860px) {
-  .revenue-summary, .revenue-pages, .report-note, .report-method { padding: 12px 14px; }
+  .revenue-summary, .revenue-pages, .report-method { padding: 12px 14px; }
   .report-tabs { width: 100%; }
   .report-tabs button { flex: 1 1 0; min-width: 0; min-height: 44px; }
   .report-export { min-height: 44px; }

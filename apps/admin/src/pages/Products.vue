@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { useConfirmDialog } from "../composables/useConfirmDialog";
 import { useDialogFocus } from "../composables/useDialogFocus";
-import { watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
-import { ref, computed, onMounted, unref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { ref, computed, nextTick, onMounted, watch, watchEffect } from "vue";
 import { useAdmin } from "../store";
 import { money, retailPriceFromCost, grossMarginPct } from "../domain";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
@@ -30,10 +28,8 @@ import type {
   ProductStatusFilter,
   ProductSortMode,
   KpiMetricItem,
-  NavItemConfig,
 } from "../types/admin";
 
-const route = useRoute();
 const catalog = useAdmin();
 const { showToast } = useToast();
 
@@ -45,6 +41,25 @@ const currentPage = ref<number>(1);
 const catalogCardRef = ref<HTMLElement | null>(null);
 const { pageSize, isAutoFit, setManualPageSize, enableAutoFit } =
   useAutoFitPageSize(catalogCardRef, 5);
+const PRODUCT_PAGE_SIZE_KEY = "dop-admin-products-page-size";
+const MANUAL_PAGE_SIZES = [5, 8, 12];
+const mobileActionsOpen = ref(false);
+const loadError = ref("");
+const lastLoadedAt = ref<Date>();
+const hasCatalogSnapshot = computed(() => !!lastLoadedAt.value || catalog.products.length > 0);
+const lastLoadedTime = computed(() =>
+  lastLoadedAt.value ? new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh",
+  }).format(lastLoadedAt.value) : "",
+);
+const categoryNames = computed(() => new Map(catalog.categories.map(({ id, name }) => [id, name])));
+function categoryName(key: string) {
+  return categoryNames.value.get(key) ?? "Danh mục chưa xác định";
+}
+function baseUnit(product: AdminProduct) {
+  return product.units?.find((unit) => unit.multiplier === 1)?.name.trim()
+    || product.baseUnit?.trim() || product.unit?.trim() || "đơn vị";
+}
 
 const draft = ref<AdminProduct | null>(null);
 const editingId = ref<string | null>(null);
@@ -121,19 +136,6 @@ function clearImage() {
 }
 const error = ref("");
 const loading = ref(false);
-
-const navItems = computed<NavItemConfig[]>(() => [
-  { key: "/", label: "Tổng quan", to: "/" },
-  {
-    key: "/products",
-    label: "Sản phẩm & Kho",
-    to: "/products",
-    badge: urgentCount.value,
-  },
-  { key: "/orders", label: "Đơn hàng", to: "/orders" },
-  { key: "/customers", label: "Khách hàng", to: "/customers" },
-  { key: "/reports", label: "Báo cáo", to: "/reports" },
-]);
 
 const kpiLowVal = computed(
   () =>
@@ -217,7 +219,7 @@ const filteredProducts = computed<AdminProduct[]>(() => {
       p.sku,
       p.name,
       p.category,
-      catalog.categories.find((category) => category.id === p.category)?.name,
+      categoryNames.value.get(p.category),
       p.brand,
       p.origin,
     );
@@ -254,11 +256,17 @@ watch(searchQuery, () => { currentPage.value = 1; });
 const totalPages = computed(() =>
   Math.max(1, Math.ceil(filteredProducts.value.length / pageSize.value)),
 );
-const pagedProducts = computed(() => {
-  const safePage = Math.min(currentPage.value, totalPages.value);
-  const start = (safePage - 1) * pageSize.value;
-  return filteredProducts.value.slice(start, start + pageSize.value);
-});
+const visiblePage = computed(() => Math.min(currentPage.value, totalPages.value));
+const pageStart = computed(() => (visiblePage.value - 1) * pageSize.value);
+const pagedProducts = computed(() =>
+  filteredProducts.value.slice(pageStart.value, pageStart.value + pageSize.value),
+);
+watch(totalPages, () => { currentPage.value = visiblePage.value; });
+const pageSizeOptions = computed(() => [
+  { label: isAutoFit.value ? `Tự vừa màn hình · ${pageSize.value} SKU` : "Tự vừa màn hình", value: "auto" },
+  ...MANUAL_PAGE_SIZES.map((size) => ({ label: `${size} SKU`, value: String(size) })),
+]);
+const pageSizeModel = computed(() => isAutoFit.value ? "auto" : String(pageSize.value));
 
 function formatVnd(amount: number): string {
   return money(amount);
@@ -271,7 +279,8 @@ function getStockMeta(p: AdminProduct) {
   const isOut = stock === 0;
   const isLow = stock > 0 && stock < target;
   const suggestAdd = Math.max(0, target - stock);
-  return { stock, target, pct, isOut, isLow, suggestAdd };
+  const available = Math.max(0, p.availableStock ?? (stock - (p.reservedQuantity ?? 0)));
+  return { stock, target, pct, isOut, isLow, suggestAdd, available };
 }
 
 function stockTone(stock: number, target = 10): "neon" | "amber" | "coral" {
@@ -888,19 +897,29 @@ async function confirmCsvImport() {
     importing.value = false;
   }
 }
-async function refreshProducts() {
+async function refreshProducts(notify = true) {
   if (loading.value) return;
   loading.value = true;
-  error.value = "";
+  loadError.value = "";
   try {
     await catalog.load();
-    currentPage.value = Math.min(currentPage.value, totalPages.value);
-    showToast("Đã cập nhật danh sách sản phẩm và danh mục", "neon");
+    lastLoadedAt.value = new Date();
+    currentPage.value = visiblePage.value;
+    if (notify) showToast("Đã cập nhật danh sách sản phẩm và danh mục", "neon");
   } catch {
-    error.value = "Không tải được dữ liệu sản phẩm & kho. Vui lòng thử lại.";
+    loadError.value = hasCatalogSnapshot.value
+      ? "Không cập nhật được sản phẩm & kho. Danh sách đang hiển thị dữ liệu đã tải trước đó."
+      : "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử Làm mới.";
   } finally {
     loading.value = false;
   }
+}
+
+async function runMobileAction(action: () => void) {
+  mobileActionsOpen.value = false;
+  await nextTick();
+  await nextTick(); // Let the sheet restore focus before opening another dialog.
+  action();
 }
 
 function resetFilters() {
@@ -935,27 +954,35 @@ function handleSortChange(val: string) {
   currentPage.value = 1;
 }
 
-function handlePageSizeChange(val: string) {
-  setManualPageSize(Number(val));
+function applyPageSize(value: string) {
+  if (value === "auto") enableAutoFit();
+  else {
+    const size = Number(value);
+    if (!MANUAL_PAGE_SIZES.includes(size)) return false;
+    setManualPageSize(size);
+  }
+  return true;
+}
+
+function handlePageSizeChange(value: string) {
+  if (!applyPageSize(value)) return;
+  try { localStorage.setItem(PRODUCT_PAGE_SIZE_KEY, value); } catch { /* Storage may be unavailable. */ }
   currentPage.value = 1;
 }
 
 function changePage(dir: number) {
-  const next = currentPage.value + dir;
-  if (next >= 1 && next <= totalPages.value) currentPage.value = next;
+  const next = visiblePage.value + dir;
+  if (next >= 1 && next <= totalPages.value) {
+    currentPage.value = next;
+    const table = catalogCardRef.value?.querySelector<HTMLElement>(".table-wrap");
+    if (table) table.scrollTop = 0;
+  }
 }
 
-onMounted(async () => {
-  loading.value = true;
-  error.value = "";
-  try {
-    await catalog.load();
-  } catch {
-    error.value =
-      "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử Làm mới.";
-  } finally {
-    loading.value = false;
-  }
+onMounted(() => {
+  try { applyPageSize(localStorage.getItem(PRODUCT_PAGE_SIZE_KEY) ?? "auto"); }
+  catch { /* Keep auto fit when storage is unavailable. */ }
+  void refreshProducts(false);
 });
 
 const shellActions = provideHeaderActions();
@@ -964,6 +991,7 @@ watchEffect(() =>
     {
       type: "button",
       label: "Đặt lại lọc",
+      class: "product-action-desktop",
       variant: "filter",
       disabled: false,
       onClick: () => {
@@ -973,6 +1001,7 @@ watchEffect(() =>
     {
       type: "button",
       label: loading.value ? "Đang tải…" : "↻ Làm mới",
+      class: "product-action-desktop",
       variant: "filter",
       disabled: loading.value,
       onClick: () => {
@@ -981,12 +1010,20 @@ watchEffect(() =>
     },
     {
       type: "button",
-      label: "↑ Import hàng loạt",
+      label: "↑ Nhập tệp CSV",
+      class: "product-action-desktop",
       variant: "filter",
       disabled: false,
       onClick: () => {
         void openCsvModal();
       },
+    },
+    {
+      type: "button",
+      label: "Thêm thao tác",
+      variant: "action",
+      class: "product-action-mobile",
+      onClick: () => { mobileActionsOpen.value = true; },
     },
     {
       type: "button",
@@ -1004,8 +1041,13 @@ watchEffect(() =>
 <template>
   <div class="pos-products-page">
     <PosSkeleton v-if="loading" :lines="3" :blocks="1" class="pos-fade" />
+    <div v-if="loadError && !loading" class="catalog-load-feedback">
+      <PosError :message="loadError" :tone="hasCatalogSnapshot ? 'amber' : 'coral'" />
+      <span v-if="lastLoadedTime" class="catalog-last-update">Lần tải thành công gần nhất: {{ lastLoadedTime }} (giờ Việt Nam)</span>
+      <button type="button" class="pos-btn" @click="refreshProducts()">Thử tải lại</button>
+    </div>
     <PosError
-      v-if="error && !loading"
+      v-if="error && !loading && !rightPanelOpen"
       :message="error"
       tone="coral"
       class="pos-fade"
@@ -1037,45 +1079,51 @@ watchEffect(() =>
 
       <div class="filter-toolbar">
         <div class="select-group">
-          <PosSelect
-            compact
-            :model-value="categoryFilter"
-            aria-label="Lọc theo danh mục"
-            :options="[
-              { label: 'Danh mục: Tất cả', value: 'all' },
-              ...unref(catalog.categories).map((c) => ({
-                label: c.name,
-                value: c.id,
-              })),
-            ]"
-            @update:model-value="handleCategoryChange"
-          />
-          <PosSelect
-            compact
-            :model-value="statusFilter"
-            aria-label="Lọc theo trạng thái"
-            :options="[
-              { label: 'Trạng thái: Tất cả', value: 'all' },
-              { label: 'Cần nhập gấp', value: 'urgent' },
-              { label: 'Tồn kho thấp', value: 'low' },
-              { label: 'Hết hàng', value: 'out' },
-              { label: 'Đang mở bán', value: 'active' },
-              { label: 'Đã ngừng bán', value: 'archived' },
-            ]"
-            @update:model-value="handleStatusChange"
-          />
-          <PosSelect
-            compact
-            :model-value="sortMode"
-            aria-label="Sắp xếp sản phẩm"
-            :options="[
-              { label: 'Sắp xếp: Ưu tiên nhập gấp', value: 'urgent_first' },
-              { label: 'Tồn kho: Thấp đến cao', value: 'stock_asc' },
-              { label: 'Giá bán: Cao đến thấp', value: 'price_desc' },
-              { label: 'Tên sản phẩm: A → Z', value: 'name_asc' },
-            ]"
-            @update:model-value="handleSortChange"
-          />
+          <label class="catalog-filter">
+            <span>Danh mục</span>
+            <PosSelect
+              compact
+              :model-value="categoryFilter"
+              aria-label="Lọc theo danh mục"
+              :options="[
+                { label: 'Tất cả', value: 'all' },
+                ...catalog.categories.map((c) => ({ label: c.name, value: c.id })),
+              ]"
+              @update:model-value="handleCategoryChange"
+            />
+          </label>
+          <label class="catalog-filter">
+            <span>Trạng thái</span>
+            <PosSelect
+              compact
+              :model-value="statusFilter"
+              aria-label="Lọc theo trạng thái"
+              :options="[
+                { label: 'Tất cả', value: 'all' },
+                { label: 'Cần nhập gấp', value: 'urgent' },
+                { label: 'Tồn kho thấp', value: 'low' },
+                { label: 'Hết hàng', value: 'out' },
+                { label: 'Đang mở bán', value: 'active' },
+                { label: 'Đã ngừng bán', value: 'archived' },
+              ]"
+              @update:model-value="handleStatusChange"
+            />
+          </label>
+          <label class="catalog-filter">
+            <span>Sắp xếp</span>
+            <PosSelect
+              compact
+              :model-value="sortMode"
+              aria-label="Sắp xếp sản phẩm"
+              :options="[
+                { label: 'Ưu tiên nhập gấp', value: 'urgent_first' },
+                { label: 'Tồn kho: Thấp đến cao', value: 'stock_asc' },
+                { label: 'Giá bán: Cao đến thấp', value: 'price_desc' },
+                { label: 'Tên sản phẩm: A → Z', value: 'name_asc' },
+              ]"
+              @update:model-value="handleSortChange"
+            />
+          </label>
         </div>
       </div>
 
@@ -1084,10 +1132,10 @@ watchEffect(() =>
         <table>
           <thead style="position: sticky; top: 0">
             <tr>
-              <th>Sản phẩm (Ảnh nhận diện)</th>
+              <th>Sản phẩm</th>
               <th>Danh mục</th>
-              <th>Giá bán</th>
-              <th>Mức tồn kho</th>
+              <th>Giá bán cơ sở</th>
+              <th>Tồn kho</th>
               <th>Trạng thái</th>
               <th>Thao tác nhanh</th>
             </tr>
@@ -1113,25 +1161,23 @@ watchEffect(() =>
                     </span>
                   </div>
                   <div>
-                    <div class="prod-name">{{ p.name }}</div>
+                    <button type="button" class="prod-name prod-open" @click.stop="viewDetail(p)">{{ p.name }}</button>
                     <div class="prod-sku mono">{{ p.id }}</div>
                   </div>
                 </div>
               </td>
-              <td class="nowrap">{{ p.category }}</td>
+              <td>{{ categoryName(p.category) }}</td>
               <td class="mono price-cell">
-                {{ formatVnd(p.price) }}
+                {{ formatVnd(p.price) }} <span class="catalog-unit">/ {{ baseUnit(p) }}</span>
               </td>
               <td>
                 <div class="stock-cell-box">
-                  <div class="stock-cell-top">
-                    <span
-                      >{{ getStockMeta(p).stock }} /
-                      {{ getStockMeta(p).target }}</span
-                    >
-                    <span>{{ getStockMeta(p).pct }}%</span>
+                  <div class="stock-cell-top">{{ getStockMeta(p).available }} {{ baseUnit(p) }} khả dụng</div>
+                  <div class="catalog-stock-detail">
+                    Tồn {{ getStockMeta(p).stock }} · Định mức {{ getStockMeta(p).target }}
+                    <template v-if="p.reservedQuantity"> · Giữ {{ p.reservedQuantity }}</template>
                   </div>
-                  <div class="stock-meter">
+                  <div class="stock-meter" aria-hidden="true">
                     <div
                       class="stock-fill"
                       :style="{ '--stock-pct': getStockMeta(p).pct + '%' }"
@@ -1149,14 +1195,13 @@ watchEffect(() =>
               <td class="nowrap">
                 <div class="act-group">
                   <button
+                    v-if="p.active && getStockMeta(p).suggestAdd > 0"
                     type="button"
                     class="act-btn act-btn--go"
                     @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)"
-                    :disabled="
-                      loading || !p.active || getStockMeta(p).suggestAdd === 0
-                    "
+                    :disabled="loading"
                   >
-                    +{{ getStockMeta(p).suggestAdd }}
+                    Nhập {{ getStockMeta(p).suggestAdd }}
                   </button>
                   <button
                     type="button"
@@ -1179,8 +1224,9 @@ watchEffect(() =>
             </tr>
             <tr v-if="pagedProducts.length === 0">
               <td class="empty-td" colspan="6">
-                Không có sản phẩm khớp bộ lọc
+                {{ loading ? 'Đang tải sản phẩm…' : loadError && !hasCatalogSnapshot ? 'Chưa có dữ liệu để hiển thị.' : 'Không có sản phẩm khớp bộ lọc' }}
                 <button
+                  v-if="!loading && (!loadError || hasCatalogSnapshot)"
                   type="button"
                   class="pos-btn pos-btn--primary"
                   @click="resetFilters"
@@ -1195,6 +1241,10 @@ watchEffect(() =>
 
       <!-- MOBILE TOUCH CARDS -->
       <div class="mobile-prod-list">
+        <div v-if="!pagedProducts.length" class="pos-mobile-empty">
+          {{ loading ? 'Đang tải sản phẩm…' : loadError && !hasCatalogSnapshot ? 'Chưa có dữ liệu để hiển thị.' : 'Không có sản phẩm khớp bộ lọc' }}
+          <button v-if="!loading && (!loadError || hasCatalogSnapshot)" type="button" class="pos-btn" @click="resetFilters">Đặt lại bộ lọc</button>
+        </div>
         <div
           v-for="p in pagedProducts"
           :key="p.id"
@@ -1223,7 +1273,7 @@ watchEffect(() =>
                 </span>
               </div>
               <div>
-                <div class="prod-name">{{ p.name }}</div>
+                <button type="button" class="prod-name prod-open" @click.stop="viewDetail(p)">{{ p.name }}</button>
                 <div class="prod-sku mono">{{ p.id }}</div>
               </div>
             </div>
@@ -1233,15 +1283,17 @@ watchEffect(() =>
               >{{ stockLabel(p.stock, p.active, p.target) }}</span
             >
           </div>
+          <div class="catalog-mobile-meta">
+            <span><b>{{ formatVnd(p.price) }}</b> / {{ baseUnit(p) }} · {{ categoryName(p.category) }}</span>
+            <span><b>{{ getStockMeta(p).available }} {{ baseUnit(p) }} khả dụng</b> · Tồn {{ getStockMeta(p).stock }} · Định mức {{ getStockMeta(p).target }}<template v-if="p.reservedQuantity"> · Giữ {{ p.reservedQuantity }}</template></span>
+          </div>
           <div class="m-prod-foot">
-            <span class="mono text-ink fw-800">{{ formatVnd(p.price) }}</span>
             <button
+              v-if="p.active && getStockMeta(p).suggestAdd > 0"
               type="button"
               class="act-btn act-btn--go"
               @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)"
-              :disabled="
-                loading || !p.active || getStockMeta(p).suggestAdd === 0
-              "
+              :disabled="loading"
             >
               Nhập {{ getStockMeta(p).suggestAdd }}
             </button>
@@ -1267,24 +1319,19 @@ watchEffect(() =>
 
       <!-- PAGINATION -->
       <div class="pagination-bar">
-        <div class="pagination-summary">
-          <b>{{ filteredProducts.length }} SKU</b>
-          <span
-            >· Hiển thị {{ pagedProducts.length }} sản phẩm · Trang
-            {{ currentPage }} / {{ totalPages }}</span
-          >
-        </div>
+        <p class="pagination-summary" aria-live="polite">
+          <template v-if="pagedProducts.length">
+            Hiển thị {{ pageStart + 1 }}–{{ pageStart + pagedProducts.length }} / <b>{{ filteredProducts.length }} SKU</b>
+          </template>
+          <b v-else>0 SKU</b>
+        </p>
         <div class="flex flex-center gap-8">
-          <span class="text-dim">Hiển thị mỗi trang:</span>
+          <span class="text-dim">Mỗi trang</span>
           <PosSelect
-            :model-value="pageSize"
+            :model-value="pageSizeModel"
             aria-label="Số sản phẩm mỗi trang"
             @update:model-value="handlePageSizeChange"
-            :options="[
-              { label: '5 SKU', value: 5 },
-              { label: '8 SKU', value: 8 },
-              { label: '12 SKU', value: 12 },
-            ]"
+            :options="pageSizeOptions"
             compact
           />
         </div>
@@ -1292,18 +1339,18 @@ watchEffect(() =>
           <button
             type="button"
             class="act-btn"
-            :disabled="currentPage <= 1"
+            :disabled="visiblePage <= 1"
             @click="changePage(-1)"
           >
             ‹ Trước
           </button>
           <span class="mono text-ink fw-800 px-8"
-            >Trang {{ currentPage }} / {{ totalPages }}</span
+            >Trang {{ visiblePage }} / {{ totalPages }}</span
           >
           <button
             type="button"
             class="act-btn"
-            :disabled="currentPage >= totalPages"
+            :disabled="visiblePage >= totalPages"
             @click="changePage(1)"
           >
             Sau ›
@@ -1311,6 +1358,19 @@ watchEffect(() =>
         </div>
       </div>
     </section>
+
+    <PosModalSheet
+      :is-open="mobileActionsOpen"
+      title="Thêm thao tác"
+      :footer-actions="false"
+      @update:is-open="mobileActionsOpen = $event"
+    >
+      <div class="catalog-mobile-actions">
+        <button type="button" class="pos-btn" @click="runMobileAction(resetFilters)">Đặt lại bộ lọc</button>
+        <button type="button" class="pos-btn" :disabled="loading" @click="runMobileAction(refreshProducts)">Làm mới danh sách</button>
+        <button type="button" class="pos-btn" :disabled="loading || importing" @click="runMobileAction(openCsvModal)">Nhập tệp CSV</button>
+      </div>
+    </PosModalSheet>
 
     <!-- CSV IMPORT -->
     <Teleport to="body">
@@ -1376,7 +1436,7 @@ watchEffect(() =>
                   <td>{{ r.row }}</td>
                   <td>{{ r.product.id || "Tự động cấp" }}</td>
                   <td>{{ r.product.name }}</td>
-                  <td>{{ r.product.category }}</td>
+                  <td>{{ categoryNames.get(r.product.category) ?? (r.product.category || "Chưa nhập") }}</td>
                   <td>{{ formatVnd(r.product.price) }}</td>
                   <td>
                     {{
@@ -1516,7 +1576,7 @@ watchEffect(() =>
                 <span>Mã SKU</span><b>{{ rightPanelProduct.id }}</b>
               </div>
               <div class="detail-meta-row">
-                <span>Danh mục</span><b>{{ rightPanelProduct.category }}</b>
+                <span>Danh mục</span><b>{{ categoryName(rightPanelProduct.category) }}</b>
               </div>
               <div class="detail-meta-row">
                 <span>Giá vốn bình quân</span
@@ -1529,8 +1589,7 @@ watchEffect(() =>
               <div class="detail-meta-row">
                 <span>Giá bán</span
                 ><b class="mono"
-                  >{{ formatVnd(rightPanelProduct.price)
-                  }}<template
+                  >{{ formatVnd(rightPanelProduct.price) }} / {{ baseUnit(rightPanelProduct) }}<template
                     v-if="rightPanelProduct.costKnown && (rightPanelProduct.costPrice ?? 0) > 0"
                   >
                     · lãi
@@ -1550,7 +1609,7 @@ watchEffect(() =>
                   }}<template v-if="(rightPanelProduct.reservedQuantity ?? 0) > 0">
                     (khả dụng {{ rightPanelProduct.availableStock ?? rightPanelProduct.stock }}, đang giữ
                     {{ rightPanelProduct.reservedQuantity }})</template
-                  ></b
+                  > {{ baseUnit(rightPanelProduct) }}</b
                 >
                 <span
                   class="tag-pos tag-pos-small"
@@ -1565,7 +1624,7 @@ watchEffect(() =>
                 >
               </div>
               <div class="detail-meta-row">
-                <span>Đơn vị</span><b>{{ rightPanelProduct.unit }}</b>
+                <span>Đơn vị</span><b>{{ baseUnit(rightPanelProduct) }}</b>
               </div>
               <div class="detail-meta-row">
                 <span>Thương hiệu</span
@@ -1618,254 +1677,271 @@ watchEffect(() =>
               class="pos-form-grid"
             >
               <p v-if="error" class="form-error full" role="alert">{{ error }}</p>
-              <div class="pos-field full">
-                <label>Tên sản phẩm *</label>
-                <input
-                  type="text"
-                  v-model="draft.name"
-                  required
-                  class="pos-input"
-                  placeholder="VD: Trà Bí Đao Wonderfarm 310ml"
-                />
-              </div>
-              <div v-if="editingId !== null" class="pos-field">
-                <label>Mã SKU</label>
-                <input
-                  type="text"
-                  v-model="draft.id"
-                  readonly
-                  class="pos-input mono"
-                />
-              </div>
-              <div class="pos-field" :class="{ full: editingId === null }">
-                <label>Danh mục *</label>
-                <select v-model="draft.category" class="pos-input" required>
-                  <option disabled value="">Chọn danh mục</option>
-                  <option
-                    v-for="c in catalog.categories"
-                    :key="c.id"
-                    :value="c.id"
+              <fieldset class="product-form-section">
+                <legend>Thông tin</legend>
+                <div class="pos-field full">
+                  <label for="product-name">Tên sản phẩm *</label>
+                  <input
+                    type="text"
+                    id="product-name"
+                    v-model="draft.name"
+                    required
+                    class="pos-input"
+                    placeholder="VD: Trà Bí Đao Wonderfarm 310ml"
+                  />
+                </div>
+                <div v-if="editingId !== null" class="pos-field">
+                  <label for="product-sku">Mã SKU</label>
+                  <input
+                    type="text"
+                    id="product-sku"
+                    v-model="draft.id"
+                    readonly
+                    class="pos-input mono"
+                  />
+                </div>
+                <div class="pos-field" :class="{ full: editingId === null }">
+                  <label for="product-category">Danh mục *</label>
+                  <select id="product-category" v-model="draft.category" class="pos-input" required>
+                    <option disabled value="">Chọn danh mục</option>
+                    <option
+                      v-for="c in catalog.categories"
+                      :key="c.id"
+                      :value="c.id"
+                    >
+                      {{ c.name }}
+                    </option>
+                  </select>
+                </div>
+              </fieldset>
+              <fieldset class="product-form-section">
+                <legend>Giá &amp; quy cách</legend>
+                <div class="pos-field">
+                  <label for="product-price">Giá bán cơ sở (VNĐ)</label>
+                  <div style="display: flex; gap: 6px; align-items: center">
+                    <input
+                      type="number"
+                      id="product-price"
+                      v-model.number="draft.price"
+                      min="0"
+                      step="1"
+                      required
+                      class="pos-input mono"
+                      placeholder="0"
+                    />
+                    <button
+                      v-if="(draft.costPrice ?? 0) > 0"
+                      type="button"
+                      class="act-btn"
+                      title="Tính giá bán = 115% giá vốn (làm tròn 100đ)"
+                      @click="applyRecommendedRetailPrice"
+                    >
+                      115%
+                    </button>
+                  </div>
+                  <small
+                    v-if="(draft.costPrice ?? 0) > 0 && draft.price <= (draft.costPrice ?? 0)"
+                    style="color: var(--coral); font-weight: 700"
                   >
-                    {{ c.name }}
-                  </option>
-                </select>
-              </div>
-              <div class="pos-field">
-                <label>Giá bán (VNĐ)</label>
-                <div style="display: flex; gap: 6px; align-items: center">
+                    Cảnh báo: Giá bán đang thấp hơn hoặc bằng giá vốn (bán lỗ).
+                  </small>
+                  <small v-else-if="(draft.costPrice ?? 0) > 0" class="text-dim">
+                    Biên lãi trên giá bán:
+                    {{ grossMarginPct(draft.price, draft.costPrice ?? 0) }}% · Gợi ý
+                    115%: {{ formatVnd(retailPriceFromCost(draft.costPrice ?? 0)) }}
+                  </small>
+                </div>
+                <div class="pos-field">
+                  <label for="product-cost">{{
+                    editingId === null
+                      ? "Giá vốn ban đầu (VNĐ)"
+                      : "Giá vốn bình quân (VNĐ)"
+                  }}</label>
                   <input
                     type="number"
-                    v-model.number="draft.price"
+                    id="product-cost"
+                    v-model.number="draft.costPrice"
+                    :readonly="editingId !== null"
                     min="0"
+                    step="1"
+                    class="pos-input mono"
+                    placeholder="Nhập giá vốn"
+                  />
+                  <small v-if="editingId !== null" class="text-dim"
+                    >Tự tính từ phiếu nhập kho.</small
+                  >
+                </div>
+                <div class="pos-field">
+                  <label for="product-unit">Đơn vị cơ sở (đơn vị tồn kho)</label>
+                  <input
+                    type="text"
+                    id="product-unit"
+                    v-model="draft.unit"
+                    class="pos-input"
+                    placeholder="hộp / gói / chai"
+                  />
+                  <small class="text-dim">Tồn kho luôn được quy đổi về đơn vị này.</small>
+                </div>
+                <div class="pos-field full">
+                  <span class="product-uom-heading">Đơn vị bán / nhập bổ sung</span>
+                  <div
+                    v-for="(unit, index) in (draft.units || []).filter((item) => item.multiplier !== 1)"
+                    :key="unit.id || index"
+                    class="uom-admin-row"
+                  >
+                    <input
+                      v-model="unit.name"
+                      :aria-label="`Tên đơn vị bổ sung ${index + 1}`"
+                      class="pos-input"
+                      placeholder="Tên đơn vị: lốc, vỉ, thùng..."
+                    />
+                    <label class="uom-admin-field">
+                      <span>Quy đổi</span>
+                      <input
+                        v-model.number="unit.multiplier"
+                        type="number"
+                        min="2"
+                        step="1"
+                        class="pos-input mono"
+                      />
+                    </label>
+                    <label class="uom-admin-field">
+                      <span>Giá bán (VNĐ)</span>
+                      <input
+                        v-model.number="unit.price"
+                        type="number"
+                        min="0"
+                        step="1"
+                        class="pos-input mono"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      class="pos-btn"
+                      @click="removeProductUnit((draft.units || []).indexOf(unit))"
+                    >
+                      Bỏ
+                    </button>
+                  </div>
+                  <div>
+                    <button type="button" class="pos-btn" @click="addProductUnit">
+                      + Thêm đơn vị
+                    </button>
+                  </div>
+                  <small class="text-dim"
+                    >Ví dụ: 1 lốc = 4 hộp, 1 thùng = 24 lon; giá bán mỗi đơn vị đặt riêng theo quy cách.</small
+                  >
+                </div>
+              </fieldset>
+              <fieldset class="product-form-section">
+                <legend>Kho &amp; ảnh</legend>
+                <div class="pos-field">
+                  <label for="product-stock">{{
+                    editingId === null
+                      ? "Số lượng tồn kho ban đầu"
+                      : "Tồn kho hiện tại"
+                  }}</label>
+                  <input
+                    type="number"
+                    id="product-stock"
+                    v-model.number="draft.stock"
+                    min="0"
+                    max="1000000"
+                    step="1"
+                    required
+                    inputmode="numeric"
+                    class="pos-input mono"
+                  />
+                </div>
+                <div class="pos-field">
+                  <label for="product-target">Định mức tồn</label>
+                  <input
+                    type="number"
+                    id="product-target"
+                    v-model.number="draft.target"
+                    min="1"
+                    max="1000000"
                     step="1"
                     required
                     class="pos-input mono"
-                    placeholder="0"
                   />
-                  <button
-                    v-if="(draft.costPrice ?? 0) > 0"
-                    type="button"
-                    class="act-btn"
-                    title="Tính giá bán = 115% giá vốn (làm tròn 100đ)"
-                    @click="applyRecommendedRetailPrice"
-                  >
-                    115%
-                  </button>
                 </div>
-                <small
-                  v-if="(draft.costPrice ?? 0) > 0 && draft.price <= (draft.costPrice ?? 0)"
-                  style="color: var(--coral); font-weight: 700"
-                >
-                  Cảnh báo: Giá bán đang thấp hơn hoặc bằng giá vốn (bán lỗ).
-                </small>
-                <small v-else-if="(draft.costPrice ?? 0) > 0" class="text-dim">
-                  Biên lãi trên giá bán:
-                  {{ grossMarginPct(draft.price, draft.costPrice ?? 0) }}% · Gợi ý
-                  115%: {{ formatVnd(retailPriceFromCost(draft.costPrice ?? 0)) }}
-                </small>
-              </div>
-              <div class="pos-field">
-                <label>{{
-                  editingId === null
-                    ? "Giá vốn ban đầu (VNĐ)"
-                    : "Giá vốn bình quân (VNĐ)"
-                }}</label>
-                <input
-                  type="number"
-                  v-model.number="draft.costPrice"
-                  :readonly="editingId !== null"
-                  min="0"
-                  step="1"
-                  class="pos-input mono"
-                  placeholder="Nhập giá vốn"
-                />
-                <small v-if="editingId !== null" class="text-dim"
-                  >Tự tính từ phiếu nhập kho.</small
-                >
-              </div>
-              <div class="pos-field">
-                <label>Đơn vị cơ sở (đơn vị tồn kho)</label>
-                <input
-                  type="text"
-                  v-model="draft.unit"
-                  class="pos-input"
-                  placeholder="hộp / gói / chai"
-                />
-                <small class="text-dim">Tồn kho luôn được quy đổi về đơn vị này.</small>
-              </div>
-              <div class="pos-field full">
-                <label>Đơn vị bán / nhập bổ sung</label>
-                <div
-                  v-for="(unit, index) in (draft.units || []).filter((item) => item.multiplier !== 1)"
-                  :key="unit.id || index"
-                  class="uom-admin-row"
-                >
-                  <input
-                    v-model="unit.name"
+                <div class="pos-field full">
+                  <label for="product-selling">Trạng thái kinh doanh</label>
+                  <select id="product-selling"
                     class="pos-input"
-                    placeholder="Tên đơn vị: lốc, vỉ, thùng..."
-                  />
-                  <label class="uom-admin-field">
-                    <span>Quy đổi</span>
-                    <input
-                      v-model.number="unit.multiplier"
-                      type="number"
-                      min="2"
-                      step="1"
-                      class="pos-input mono"
-                    />
-                  </label>
-                  <label class="uom-admin-field">
-                    <span>Giá bán (VNĐ)</span>
-                    <input
-                      v-model.number="unit.price"
-                      type="number"
-                      min="0"
-                      step="1"
-                      class="pos-input mono"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    class="pos-btn"
-                    @click="removeProductUnit((draft.units || []).indexOf(unit))"
-                  >
-                    Bỏ
-                  </button>
-                </div>
-                <div>
-                  <button type="button" class="pos-btn" @click="addProductUnit">
-                    + Thêm đơn vị
-                  </button>
-                </div>
-                <small class="text-dim"
-                  >Ví dụ: 1 lốc = 4 hộp, 1 thùng = 24 lon; giá bán mỗi đơn vị đặt riêng theo quy cách.</small
-                >
-              </div>
-              <div class="pos-field">
-                <label>{{
-                  editingId === null
-                    ? "Số lượng tồn kho ban đầu"
-                    : "Tồn kho hiện tại"
-                }}</label>
-                <input
-                  type="number"
-                  v-model.number="draft.stock"
-                  min="0"
-                  max="1000000"
-                  step="1"
-                  required
-                  inputmode="numeric"
-                  class="pos-input mono"
-                />
-              </div>
-              <div class="pos-field">
-                <label>Định mức tồn</label>
-                <input
-                  type="number"
-                  v-model.number="draft.target"
-                  min="1"
-                  max="1000000"
-                  step="1"
-                  required
-                  class="pos-input mono"
-                />
-              </div>
-              <div class="pos-field full">
-                <label>Trạng thái kinh doanh</label>
-                <select
-                  class="pos-input"
-                  :value="draft?.selling ? '1' : '0'"
-                  @change="
-                    (e) => {
-                      const t = e.target as HTMLSelectElement;
-                      if (draft) draft.selling = t.value === '1';
-                    }
-                  "
-                >
-                  <option value="1">Đang mở bán tại quầy &amp; app</option>
-                  <option value="0">Tạm ngưng bán</option>
-                </select>
-              </div>
-              <div class="pos-field full upload-field-bottom">
-                <label>Ảnh sản phẩm (Tải ảnh lên từ thiết bị)</label>
-                <div class="upload-box" :class="{ 'has-error': imageUploadError }">
-                  <div class="upload-preview">
-                    <img
-                      width="72"
-                      height="72"
-                      :src="draft.imagePreviewUrl || getProductImageSrc(draft)"
-                      v-if="!clearImageRequested && (draft.imagePreviewUrl || getProductImageSrc(draft))"
-                      :alt="draft.name"
-                    />
-                  </div>
-                  <div
-                    style="
-                      display: flex;
-                      align-items: center;
-                      justify-content: space-between;
-                      gap: 8px;
-                      flex-wrap: wrap;
-                      width: 100%;
+                    :value="draft?.selling ? '1' : '0'"
+                    @change="
+                      (e) => {
+                        const t = e.target as HTMLSelectElement;
+                        if (draft) draft.selling = t.value === '1';
+                      }
                     "
                   >
-                    <input
-                      ref="imageInput"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      hidden
-                      @change="chooseImage"
-                    />
-                    <span class="text-dim fs-2xs">{{
-                      imageBusy
-                        ? "Đang xử lý ảnh…"
-                        : imageName ||
-                          (draft.imagePreviewUrl || draft.imagePath
-                            ? "Đã có ảnh sản phẩm"
-                            : "Chưa chọn file ảnh mới")
-                    }}</span>
-                    <div style="display: flex; gap: 6px; flex-wrap: wrap">
-                      <button
-                        type="button"
-                        class="pos-btn"
-                        :disabled="imageBusy || loading"
-                        @click="imageInput?.click()"
-                        style="flex: 1"
-                      >
-                        Chọn ảnh tải lên
-                      </button>
-                      <button
-                        type="button"
-                        class="pos-btn"
-                        :disabled="imageBusy || loading"
-                        @click="clearImage"
-                      >
-                        Dùng ảnh mặc định
-                      </button>
+                    <option value="1">Đang mở bán tại quầy &amp; app</option>
+                    <option value="0">Tạm ngưng bán</option>
+                  </select>
+                </div>
+                <div class="pos-field full upload-field-bottom">
+                  <span class="product-uom-heading">Ảnh sản phẩm</span>
+                  <div class="upload-box" :class="{ 'has-error': imageUploadError }">
+                    <div class="upload-preview">
+                      <img
+                        width="72"
+                        height="72"
+                        :src="draft.imagePreviewUrl || getProductImageSrc(draft)"
+                        v-if="!clearImageRequested && (draft.imagePreviewUrl || getProductImageSrc(draft))"
+                        :alt="draft.name"
+                      />
+                    </div>
+                    <div
+                      style="
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 8px;
+                        flex-wrap: wrap;
+                        width: 100%;
+                      "
+                    >
+                      <input
+                        ref="imageInput"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        hidden
+                        @change="chooseImage"
+                      />
+                      <span class="text-dim fs-2xs">{{
+                        imageBusy
+                          ? "Đang xử lý ảnh…"
+                          : imageName ||
+                            (draft.imagePreviewUrl || draft.imagePath
+                              ? "Đã có ảnh sản phẩm"
+                              : "Chưa chọn file ảnh mới")
+                      }}</span>
+                      <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                        <button
+                          type="button"
+                          class="pos-btn"
+                          :disabled="imageBusy || loading"
+                          @click="imageInput?.click()"
+                          style="flex: 1"
+                        >
+                          Chọn ảnh tải lên
+                        </button>
+                        <button
+                          type="button"
+                          class="pos-btn"
+                          :disabled="imageBusy || loading"
+                          @click="clearImage"
+                        >
+                          Dùng ảnh mặc định
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </fieldset>
             </form>
           </div>
         </template>
@@ -2833,45 +2909,6 @@ tbody tr:hover td {
   }
 }
 
-:global(.pos-header-actions .product-header-import) {
-  background: var(--surface-pill);
-  border: 1.5px dashed var(--line-bright);
-  color: var(--text-ink);
-}
-:global(.pos-header-actions .product-header-import:hover) {
-  border-color: var(--neon);
-  color: var(--neon);
-}
-:global(.pos-header-actions .product-header-add) {
-  background: var(--neon);
-  border-color: var(--neon);
-  color: #07110a;
-}
-:global(.pos-header-actions .product-header-add:hover) {
-  background: #6ee79b;
-  border-color: #6ee79b;
-  color: #07110a;
-}
-@media (max-width: 860px) {
-  .pos-products-page {
-    gap: 12px;
-  }
-  :global(.pos-topbar-right) {
-    min-width: 0;
-  }
-  :global(.pos-header-actions) {
-    justify-content: flex-start;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-}
-@media (max-width: 600px) {
-  :global(.pos-header-actions .product-header-import),
-  :global(.pos-header-actions .product-header-add) {
-    min-height: 44px;
-    padding: 8px 12px;
-  }
-}
 .csv-import-backdrop {
   position: fixed;
   inset: 0;
@@ -3229,5 +3266,57 @@ tbody tr:hover td {
   .uom-admin-row > button {
     grid-column: 1 / -1;
   }
+}
+
+/* Product-only layout: retain POS shell, shared controls and modal focus contracts. */
+:global(.pos-header-actions > .product-action-mobile) { display: none; }
+.catalog-mobile-actions { display: grid; gap: 8px; }
+.catalog-mobile-actions .pos-btn { min-height: 44px; }
+.catalog-load-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--text-sub); }
+.catalog-load-feedback :deep(.pos-error) { flex: 1 1 100%; margin: 0; }
+.catalog-last-update,
+.catalog-stock-detail,
+.catalog-unit { color: var(--text-sub); font: 500 var(--fs-xs)/1.35 var(--font-sans); }
+.catalog-stock-detail { margin-bottom: 4px; }
+.catalog-filter { display: grid; gap: 4px; min-width: 0; color: var(--text-sub); font-size: var(--fs-xs); font-weight: 700; }
+.catalog-filter :deep(.pos-select) { width: 100%; }
+.filter-toolbar .select-group { align-items: end; }
+.catalog-mobile-meta { display: grid; gap: 4px; color: var(--text-sub); font-size: var(--fs-xs); line-height: 1.4; overflow-wrap: anywhere; }
+.catalog-mobile-meta b { color: var(--text-ink); }
+.product-uom-heading { font-size: var(--fs-xs); font-weight: 700; color: var(--text-sub); }
+.pagination-summary { flex-wrap: wrap; margin: 0; }
+.prod-open { border: 0; padding: 0; background: transparent; text-align: left; cursor: pointer; }
+.prod-open:hover { text-decoration: underline; }
+.prod-open:focus-visible { outline: 2px solid var(--neon); outline-offset: 3px; border-radius: 2px; }
+.product-form-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 16px;
+  grid-column: 1 / -1;
+  margin: 0;
+  min-width: 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px dashed var(--line-crisp);
+}
+.product-form-section > legend {
+  padding: 0 10px 0 0;
+  font-weight: 800;
+  color: var(--text-ink);
+  font-size: var(--fs-sm);
+}
+.product-form-section > :is(.pos-field, .pos-field > div) { min-width: 0; }
+@media (max-width: 860px) {
+  :global(.pos-header-actions > .product-action-desktop) { display: none; }
+  :global(.pos-header-actions > .product-action-mobile) { display: inline-flex; }
+  .m-prod-foot .act-btn, .catalog-load-feedback .pos-btn { min-height: 44px; }
+  .m-prod-card .prod-open { min-height: 44px; }
+  .pos-mobile-empty .pos-btn { min-height: 44px; margin-inline-start: 6px; }
+  .product-form-section :is(.pos-btn, .act-btn) { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .product-form-section { grid-template-columns: minmax(0, 1fr); }
+  #catalogSection .select-group { gap: 6px 8px; }
+  .pagination-bar > .flex { flex-wrap: wrap; }
 }
 </style>

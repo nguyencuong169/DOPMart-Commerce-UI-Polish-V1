@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watchEffect } from 'vue';
+import { computed, nextTick, onMounted, ref, watch, watchEffect } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import PosButton from '../components/common/PosButton.vue';
 import PosError from '../components/common/PosError.vue';
 import PosModalSheet from '../components/common/PosModalSheet.vue';
+import PosRightPanel from '../components/common/PosRightPanel.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 import { inPeriod, type PeriodKey } from '../composables/periodFilter';
 import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
@@ -15,6 +18,8 @@ import { matchesAdminSearch } from '../utils/adminSearch';
 
 const { confirmOpen, confirmTitle, confirmMessage, confirmTone, askConfirm, finishConfirm } = useConfirmDialog();
 const catalog = useAdmin();
+const route = useRoute();
+const router = useRouter();
 const searchQuery = useAdminHeaderSearch();
 const quickPeriod = ref<PeriodKey>('month');
 
@@ -34,7 +39,7 @@ type Receipt = {
   status: string;
   createdAt: string;
   confirmedAt?: string | null;
-  items: Array<Line & { product?: { name: string; unit: string } }>;
+  items: Array<Omit<Line, 'unitName'> & { unitName: string | null; product?: { name: string; unit: string } }>;
 };
 
 let nextLineKey = 0;
@@ -51,9 +56,12 @@ function newLine(): DraftLine {
 }
 
 const rows = ref<Receipt[]>([]);
+const selectedReceipt = ref<Receipt | null>(null);
 const busy = ref(false);
 const saving = ref(false);
 const loadError = ref('');
+const catalogError = ref('');
+const catalogBusy = ref(false);
 const actionError = ref('');
 const message = ref('');
 const formOpen = ref(false);
@@ -74,6 +82,18 @@ function receiptDate(value: string) {
   const date = new Date(value);
   return Number.isFinite(+date) ? dateLabel.format(date) : '—';
 }
+const receiptAmountFormat = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+function lineTotal(line: Receipt['items'][number]) {
+  return BigInt(line.quantity) * BigInt(line.unitCost);
+}
+function persistedUnit(line: Receipt['items'][number]) {
+  if (line.unitName?.trim()) return line.unitName;
+  // Old receipts may not store the purchase unit; don't present today's catalog as a historical snapshot.
+  return line.multiplier === 1 ? 'đơn vị cơ sở' : 'đơn vị nhập';
+}
+const selectedReceiptTotal = computed(() =>
+  selectedReceipt.value?.items.reduce((sum, line) => sum + lineTotal(line), 0n) ?? 0n,
+);
 const filteredRows = computed(() => rows.value.filter(r =>
   inPeriod(r.createdAt, quickPeriod.value) &&
   matchesAdminSearch(searchQuery.value, r.id, r.reference, r.supplierName, r.notes, r.status,
@@ -164,16 +184,30 @@ async function load() {
   loadError.value = '';
   try {
     rows.value = await adminRequest<Receipt[]>('/inventory/receipts');
-    await catalog.load();
   } catch {
     loadError.value = 'Không tải được dữ liệu phiếu nhập. Hãy thử làm mới.';
   } finally {
     busy.value = false;
   }
+  await loadReceiptCatalog();
+}
+async function loadReceiptCatalog() {
+  if (catalogBusy.value) return;
+  catalogBusy.value = true;
+  catalogError.value = '';
+  try {
+    await catalog.load();
+    prefillLinkedSku();
+  } catch {
+    catalogError.value = 'Không tải được danh sách sản phẩm và quy cách. Hãy thử lại trước khi lập phiếu.';
+  } finally {
+    catalogBusy.value = false;
+  }
 }
 
 async function openForm() {
   formOpen.value = true;
+  prefillLinkedSku();
   actionError.value = '';
   message.value = '';
   await nextTick();
@@ -183,15 +217,34 @@ async function openForm() {
 async function openList() {
   formOpen.value = false;
   actionError.value = '';
+  if (route.query.create === '1') {
+    await router.replace({ query: { ...route.query, create: undefined, sku: undefined } });
+  }
   await nextTick();
   createButton.value?.focus();
+}
+function prefillLinkedSku() {
+  const sku = route.query.sku;
+  if (!formOpen.value || route.query.create !== '1' || typeof sku !== 'string' || hasUnsavedDraft.value) return;
+  const product = catalog.products.find(p => p.active && p.id === sku);
+  if (!product) return;
+  const units = getProductUnits(product.id);
+  const unit = units.find(u => u.name === product.unit) || units[0];
+  if (!unit) return;
+  const line = lines.value[0];
+  if (!line) return;
+  line.productId = product.id;
+  line.unitName = unit.name;
+  line.multiplier = unit.multiplier;
+  line.unitCost = product.costKnown && (product.costPrice ?? 0) > 0
+    ? (product.costPrice ?? 0) * unit.multiplier : '';
 }
 
 function addLine() { lines.value.push(newLine()); }
 function removeLine(i: number) { if (lines.value.length > 1) lines.value.splice(i, 1); }
 
 async function saveDraft() {
-  if (saving.value || confirmOpen.value) return;
+  if (saving.value || confirmOpen.value || catalogError.value || catalogBusy.value) return;
   message.value = '';
   if (!reference.value.trim() || !supplierName.value.trim() || lines.value.some(l =>
     !l.productId || typeof l.quantity !== 'number' || !Number.isSafeInteger(l.quantity) || l.quantity < 1 ||
@@ -232,7 +285,9 @@ async function confirmReceipt(row: Receipt) {
   saving.value = true;
   actionError.value = '';
   try {
-    await adminRequest('/inventory/receipts/' + encodeURIComponent(row.id) + '/confirm', 'POST', {});
+    const receipt = await adminRequest<Receipt>('/inventory/receipts/' + encodeURIComponent(row.id) + '/confirm', 'POST', {});
+    row.status = receipt.status;
+    row.confirmedAt = receipt.confirmedAt;
     message.value = `Đã xác nhận phiếu ${row.reference} và ghi nhận vào tồn kho.`;
     await load();
   } catch (e) {
@@ -242,6 +297,9 @@ async function confirmReceipt(row: Receipt) {
   }
 }
 
+watch(() => route.query.create, create => {
+  if (create === '1' && !formOpen.value) void openForm();
+}, { immediate: true });
 onMounted(load);
 const shellActions = provideHeaderActions();
 watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
@@ -291,8 +349,10 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
                 <td><span class="tag-pos" :class="r.status === 'CONFIRMED' ? 'tag-pos--neon' : 'tag-pos--amber'">{{ r.status === 'CONFIRMED' ? 'Đã xác nhận' : 'Nháp' }}</span></td>
                 <td class="mono"><time :datetime="r.createdAt">{{ receiptDate(r.createdAt) }}</time></td>
                 <td>
-                  <button v-if="r.status === 'DRAFT'" type="button" class="pos-btn pos-btn--neon" :disabled="saving" @click="confirmReceipt(r)">Xác nhận nhập</button>
-                  <span v-else>Đã ghi kho</span>
+                  <div class="receipt-row-actions">
+                    <button type="button" class="act-btn act-btn--ghost" :aria-label="'Xem phiếu ' + r.reference" @click="selectedReceipt = r">Xem phiếu</button>
+                    <button v-if="r.status === 'DRAFT'" type="button" class="act-btn act-btn--go" :disabled="busy || saving || !!loadError" @click="confirmReceipt(r)">Xác nhận nhập</button>
+                  </div>
                 </td>
               </tr>
               <tr v-if="!filteredRows.length"><td colspan="6" class="pos-empty-cell">{{ emptyMessage }}</td></tr>
@@ -313,8 +373,9 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
               <div class="pos-mobile-card-kv"><span>Số dòng SKU</span><b class="mono">{{ r.items.length }} dòng</b></div>
               <div class="pos-mobile-card-kv"><span>Ngày tạo</span><b class="mono"><time :datetime="r.createdAt">{{ receiptDate(r.createdAt) }}</time></b></div>
             </div>
-            <div v-if="r.status === 'DRAFT'" class="pos-mobile-card-actions">
-              <button type="button" class="pos-btn pos-btn--neon" :disabled="saving" @click="confirmReceipt(r)">Xác nhận nhập</button>
+            <div class="pos-mobile-card-actions">
+              <PosButton :aria-label="'Xem phiếu ' + r.reference" @click="selectedReceipt = r">Xem phiếu</PosButton>
+              <PosButton v-if="r.status === 'DRAFT'" tone="primary" :disabled="busy || saving || !!loadError" @click="confirmReceipt(r)">Xác nhận nhập</PosButton>
             </div>
           </article>
         </div>
@@ -329,6 +390,9 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
         </div>
         <button type="button" class="pos-btn pos-btn--ghost receipt-back-btn" :disabled="saving" @click="openList">← Danh sách phiếu</button>
       </div>
+      <PosError :message="catalogError" tone="coral" />
+      <p v-if="catalogBusy" class="receipt-detail-muted" role="status">Đang tải sản phẩm và quy cách…</p>
+      <PosButton v-if="catalogError" @click="loadReceiptCatalog">Tải lại sản phẩm</PosButton>
       <form class="pos-admin-form" @submit.prevent="saveDraft">
         <label class="pos-admin-field">
           <span>Mã phiếu</span>
@@ -389,17 +453,88 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
             <span>Tạm tính</span>
             <strong class="receipt-total mono">{{ money(total) }}</strong>
           </div>
-          <button class="pos-btn pos-btn--neon" type="submit" :disabled="saving">{{ saving ? 'Đang lưu…' : 'Lưu phiếu nháp' }}</button>
+          <button class="pos-btn pos-btn--neon" type="submit" :disabled="saving || catalogBusy || !!catalogError">{{ saving ? 'Đang lưu…' : 'Lưu phiếu nháp' }}</button>
         </div>
       </form>
     </section>
   </div>
+
+
+  <PosRightPanel
+    :is-open="!!selectedReceipt"
+    :title="selectedReceipt ? 'Phiếu nhập ' + selectedReceipt.reference : 'Phiếu nhập kho'"
+    tone="sky"
+    width="620px"
+    @update:is-open="!$event && (selectedReceipt = null)"
+  >
+    <template #body>
+      <template v-if="selectedReceipt">
+        <div class="receipt-detail-state">
+          <span class="tag-pos" :class="selectedReceipt.status === 'CONFIRMED' ? 'tag-pos--neon' : 'tag-pos--amber'">
+            {{ selectedReceipt.status === 'CONFIRMED' ? 'Đã ghi kho' : 'Phiếu nháp · Chưa ghi kho' }}
+          </span>
+          <span>{{ selectedReceipt.items.length }} dòng hàng</span>
+        </div>
+        <dl class="receipt-detail-facts">
+          <div><dt>Nhà cung cấp</dt><dd>{{ selectedReceipt.supplierName }}</dd></div>
+          <div><dt>Ngày tạo</dt><dd><time :datetime="selectedReceipt.createdAt">{{ receiptDate(selectedReceipt.createdAt) }}</time></dd></div>
+          <div v-if="selectedReceipt.status === 'CONFIRMED'">
+            <dt>Ngày ghi kho</dt>
+            <dd>
+              <time v-if="selectedReceipt.confirmedAt" :datetime="selectedReceipt.confirmedAt">{{ receiptDate(selectedReceipt.confirmedAt) }}</time>
+              <span v-else>Không ghi nhận thời điểm</span>
+            </dd>
+          </div>
+          <div v-if="selectedReceipt.notes" class="receipt-detail-note"><dt>Ghi chú</dt><dd>{{ selectedReceipt.notes }}</dd></div>
+        </dl>
+        <div v-if="selectedReceipt.items.length" class="receipt-detail-total">
+          <span>Tổng giá nhập</span>
+          <strong class="mono">{{ receiptAmountFormat.format(selectedReceiptTotal) }}</strong>
+        </div>
+        <h4 class="receipt-detail-heading">Chi tiết hàng nhập</h4>
+        <p v-if="!selectedReceipt.items.length" class="receipt-detail-muted">Phiếu không có dòng hàng.</p>
+        <ul v-else class="receipt-detail-lines">
+          <li v-for="line in selectedReceipt.items" :key="line.productId">
+            <div class="receipt-detail-item">
+              <strong>{{ line.product?.name || line.productId }}</strong>
+              <small class="mono">{{ line.productId }}</small>
+            </div>
+            <dl class="receipt-detail-facts receipt-line-facts">
+              <div>
+                <dt>Số lượng nhập</dt><dd>{{ line.quantity }} {{ persistedUnit(line) }}</dd>
+                <small v-if="line.multiplier > 1">{{ line.quantity * line.multiplier }} đơn vị cơ sở (×{{ line.multiplier }})</small>
+              </div>
+              <div><dt>Giá nhập/đơn vị</dt><dd class="mono">{{ money(line.unitCost) }}</dd></div>
+              <div><dt>Thành tiền</dt><dd class="mono">{{ receiptAmountFormat.format(lineTotal(line)) }}</dd></div>
+            </dl>
+          </li>
+        </ul>
+      </template>
+    </template>
+    <template #foot>
+      <PosButton @click="selectedReceipt = null">Đóng phiếu</PosButton>
+    </template>
+  </PosRightPanel>
 
   <PosModalSheet :is-open="confirmOpen" :title="confirmTitle" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)">
     <template #body><p class="pos-confirm-desc">{{ confirmMessage }}</p></template>
   </PosModalSheet>
 </template>
 <style scoped>
+.receipt-row-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.receipt-detail-state{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;color:var(--text-sub);font-size:var(--fs-xs)}
+.receipt-detail-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:10px 12px;background:var(--surface-elev);border:1px dashed var(--line-crisp);border-radius:8px}
+.receipt-detail-facts dt,.receipt-detail-facts small,.receipt-detail-item small,.receipt-detail-muted{color:var(--text-sub);font-size:var(--fs-xs)}
+.receipt-detail-facts dd{margin:2px 0 0;color:var(--text-ink);font-size:var(--fs-sm);font-weight:700;overflow-wrap:anywhere}
+.receipt-detail-note{grid-column:1/-1}
+.receipt-detail-heading{margin:4px 0 0;font-size:var(--fs-sm)}
+.receipt-detail-lines{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.receipt-detail-lines li{padding:10px 12px;border:1px dashed var(--line-crisp);border-radius:8px}
+.receipt-detail-item{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-bottom:8px;overflow-wrap:anywhere}
+.receipt-line-facts{grid-template-columns:repeat(3,minmax(0,1fr));padding:0;background:transparent;border:0}
+.receipt-detail-total{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px dashed var(--line-crisp)}
+.receipt-detail-total strong{color:var(--neon);overflow-wrap:anywhere}
+@media(max-width:480px){.receipt-line-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .receipt-message{padding:10px 12px;border-left:3px solid var(--neon);background:var(--surface-elev);color:var(--text-ink);border-radius:8px;font-size:var(--fs-xs);font-weight:700}
 .receipt-total{color:var(--neon);font-size:var(--fs-md);font-weight:800;white-space:nowrap;flex-shrink:0}
 .receipt-lines{grid-column:1/-1;display:flex;flex-direction:column;gap:10px;width:100%;min-width:0}

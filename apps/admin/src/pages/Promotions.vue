@@ -209,6 +209,7 @@ function fmtDate(iso: string | null): string {
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
+      timeZone: "Asia/Ho_Chi_Minh",
       hour: "2-digit",
       minute: "2-digit",
     });
@@ -273,8 +274,8 @@ const comboData = computed<Combo[]>(() => catalog.combos.map((c) => {
     name: c.name,
     items: c.items.map((i) => ({ sku: i.productId, qty: i.qty })),
     comboPrice: c.comboPrice,
-    startDate: c.startDate ? new Date(c.startDate).toLocaleDateString("vi-VN") : "",
-    endDate: c.endDate ? new Date(c.endDate).toLocaleDateString("vi-VN") : "",
+    startDate: c.startDate ? new Date(c.startDate).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "",
+    endDate: c.endDate ? new Date(c.endDate).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "",
     dailyHours: c.dailyHours ?? "",
     quantitySold: c.quantitySold,
     allowStackPromo: false,
@@ -636,8 +637,6 @@ async function toggleComboStatus(code: string) {
   }
 }
 
-const sampleCombo = computed(() => comboData.value.find(c => c.status === "active") ?? comboData.value[0]);
-
 function openComboReceipt(code: string) {
   const c = comboData.value.find((item) => item.code === code);
   if (!c) return;
@@ -703,9 +702,6 @@ function openComboReceipt(code: string) {
   drawerOpen.value = true;
 }
 
-function openCreateComboPanel() {
-  void router.push({path:'/combos',query:{create:'1'}});
-}
 
 const refreshing = ref(false);
 async function loadPromotions(notify = false) {
@@ -754,18 +750,11 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
           :aria-pressed="promoModule === 'combos'"
           @click="promoModule = 'combos'"
         >
-          <span>Combo</span>
+          <span>Ưu đãi trong combo</span>
           <span class="m-pill">{{ comboCount }}</span>
         </button>
       </div>
-      <div v-if="promoModule === 'combos'" class="act-group">
-        <button type="button" class="act-btn" :disabled="!sampleCombo" @click="sampleCombo && openComboReceipt(sampleCombo.code)">
-          Xem biên lai Combo
-        </button>
-        <button type="button" class="act-btn act-btn--primary" @click="openCreateComboPanel()">
-          Tạo Combo
-        </button>
-      </div>
+      <RouterLink v-if="promoModule === 'combos'" class="pos-btn pos-btn--primary" to="/combos">Quản lý combo bán</RouterLink>
     </div>
 
     <details class="promo-insights">
@@ -782,8 +771,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       id="promoSection"
     >
       <PosPanelHead
-        title="Danh sách mã giảm giá"
-        subtitle="Lượt dùng không tính đơn đã hủy"
+        title="Chương trình mã giảm giá"
+        subtitle="Dùng khi thanh toán · Lượt dùng không tính đơn đã hủy"
         :tagLabel="`HIỂN THỊ ${filteredVouchers.length} / ${promoCount} MÃ`"
         tagTone="neon"
       />
@@ -815,9 +804,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
               <th>Mã &amp; Sự kiện</th>
               <th>Chương trình &amp; Phạm vi</th>
               <th>Mức giảm &amp; Điều kiện</th>
-              <th>Hiệu lực (Start – End)</th>
+              <th>Trạng thái &amp; hiệu lực</th>
               <th>Lượt dùng</th>
-              <th>Trạng thái</th>
               <th>Thao tác</th>
             </tr>
           </thead>
@@ -864,18 +852,17 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                 style="white-space: nowrap; font-size: var(--fs-2xs);"
               >
                 <div style="color: var(--text-sub);">
-                  S: {{ p.startDate }}
+                  <PosStatusTag
+                    :label="voucherStates[p.status].label"
+                    :tone="voucherStates[p.status].tone"
+                  />
                 </div>
-                <div style="color: var(--text-dim);">E: {{ p.endDate }}</div>
+                <div class="promo-meta">{{ p.startDate ? `Từ ${p.startDate}` : 'Không giới hạn ngày bắt đầu' }}</div>
+                <div class="promo-meta">{{ p.endDate ? `Đến ${p.endDate}` : 'Không có ngày hết hạn' }}</div>
               </td>
               <td>
-                <span class="mono">{{ p.usedCount ?? "—" }}{{ p.quantityLimit > 0 ? ` / ${p.quantityLimit}` : "" }}</span>
-              </td>
-              <td style="white-space: nowrap;">
-                <PosStatusTag
-                  :label="voucherStates[p.status].label"
-                  :tone="voucherStates[p.status].tone"
-                />
+                <span v-if="p.usedCount !== undefined" class="mono">{{ p.usedCount }}{{ p.quantityLimit > 0 ? ` / ${p.quantityLimit}` : "" }} lượt</span>
+                <span v-else class="promo-meta">Chưa ghi nhận</span>
               </td>
               <td style="white-space: nowrap;">
                 <div class="act-group">
@@ -934,8 +921,9 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
               class="mono"
               style="font-size: var(--fs-2xs); color: var(--text-dim); margin-top: 3px;"
             >
-              {{ p.startDate }} → {{ p.endDate }}
-              (Lượt dùng: {{ p.usedCount ?? '—' }}{{ p.quantityLimit > 0 ? ` / ${p.quantityLimit}` : '' }})
+              {{ p.startDate ? `Từ ${p.startDate}` : 'Không giới hạn ngày bắt đầu' }} ·
+              {{ p.endDate ? `Đến ${p.endDate}` : 'Không có ngày hết hạn' }}
+              <div>{{ p.usedCount === undefined ? 'Chưa ghi nhận lượt dùng' : `Đã dùng ${p.usedCount}${p.quantityLimit > 0 ? ` / ${p.quantityLimit}` : ''} lượt` }}</div>
             </div>
           </div>
           <div class="m-promo-foot" @click.stop>
@@ -968,8 +956,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       id="comboSection"
     >
       <PosPanelHead
-        title="Danh sách combo"
-        subtitle="Lịch bán, suất khả dụng và mức giảm của từng gói"
+        title="Mức giảm trong combo"
+        subtitle="Xem mức giảm từng món, lịch bán và suất khả dụng. Quản lý cấu hình gói tại trang Combo bán."
         :tagLabel="`HIỂN THỊ ${filteredCombos.length} / ${comboCount} COMBO`"
         tagTone="amber"
       />
@@ -1046,11 +1034,12 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                 class="mono"
                 style="font-size: var(--fs-2xs);"
               >
-                <div v-if="c.dailyHours" style="color: var(--text-ink); font-weight: 700;">
-                  {{ c.dailyHours }}
+                <div style="color: var(--text-ink); font-weight: 700;">
+                  {{ c.dailyHours || 'Cả ngày' }}
                 </div>
                 <div style="color: var(--text-dim);">
-                  {{ c.startDate }} → {{ c.endDate }}
+                  {{ c.startDate ? `Từ ${c.startDate}` : 'Không giới hạn ngày bắt đầu' }}
+                  <br />{{ c.endDate ? `Đến ${c.endDate}` : 'Không có ngày hết hạn' }}
                 </div>
               </td>
               <td class="mono">
@@ -1114,6 +1103,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
           </div>
           <div>
             <div class="promo-title">{{ c.name }}</div>
+            <div class="promo-meta">{{ c.startDate ? `Từ ${c.startDate}` : 'Không giới hạn ngày bắt đầu' }} · {{ c.endDate ? `Đến ${c.endDate}` : 'Không có ngày hết hạn' }}</div>
             <div class="promo-meta">
               {{
                 (c.itemsResolved || [])
@@ -1134,7 +1124,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
               class="mono"
               style="font-size: var(--fs-2xs); color: var(--text-dim);"
             >
-              Còn {{ c.availableSets }} suất
+              Còn {{ c.availableSets ?? 0 }} suất · Đã bán {{ c.quantitySold }}
             </span>
             <button type="button" class="act-btn" :disabled="comboWrites.has(c.code)" @click.stop="toggleComboStatus(c.code)">
               {{ c.toggleLabel }}
@@ -1241,7 +1231,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   .voucher-filter-toolbar > .pos-select { width: 100%; }
 }
 @media (max-width: 860px) {
-  .module-switch-bar .act-btn { min-height: 44px; }
+  .module-switch-bar :is(.pos-btn, .module-tab-btn) { min-height: 44px; }
   .promo-insights summary {
     min-height: 44px;
     padding-block: 12px;

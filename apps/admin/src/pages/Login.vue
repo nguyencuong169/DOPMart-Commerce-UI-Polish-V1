@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 import PosModalSheet from "../components/common/PosModalSheet.vue";
 import {useToast} from "../composables/useToast";
 const {showToast}=useToast();
@@ -16,6 +16,9 @@ const alertType = ref("neon");
 const resetModalOpen = ref(false);
 const passwordVisible = ref(false);
 const loginTicketShake = ref(false);
+const emailField = ref<HTMLInputElement | null>(null);
+const passwordField = ref<HTMLInputElement | null>(null);
+const alertBanner = ref<HTMLElement | null>(null);
 
 const router = useRouter();
 
@@ -43,7 +46,7 @@ function showAlert(type: string, title: string, msg: string) {
 function triggerShake() {
   loginTicketShake.value = false;
   // force reflow
-  void (document.getElementById("loginTicket") as HTMLElement).offsetWidth;
+  void document.getElementById("loginTicket")?.offsetWidth;
   loginTicketShake.value = true;
 }
 
@@ -81,7 +84,8 @@ async function submit() {
 
   if (!valid) {
     triggerShake();
-    showToast("Kiểm tra lại thông tin", "amber");
+    await nextTick();
+    (emailErr.value ? emailField.value : passwordField.value)?.focus();
     return;
   }
 
@@ -90,15 +94,24 @@ async function submit() {
     await login(e, p);
     showToast("Đã đăng nhập");
     await router.replace("/");
-  } catch {
+  } catch (error: unknown) {
     triggerShake();
+    const status = error instanceof Error ? error.message.match(/\((\d{3})\)$/)?.[1] : undefined;
     showAlert(
       "coral",
       "Không đăng nhập được",
-      'Sai email quản trị hoặc mật khẩu. Vui lòng kiểm tra lại thông tin.',
+      status === '400' || status === '401' || status === '403'
+        ? 'Không xác thực được thông tin. Kiểm tra email và mật khẩu quản trị.'
+        : status === '429'
+          ? 'Có quá nhiều lần thử. Vui lòng đợi rồi thử lại.'
+          : 'Chưa thể kết nối hoặc xác thực với máy chủ. Vui lòng thử lại.',
     );
   } finally {
     busy.value = false;
+    if (alertShow.value) {
+      await nextTick();
+      alertBanner.value?.focus();
+    }
   }
 }
 
@@ -133,6 +146,8 @@ async function submit() {
       <!-- Alert Banner -->
       <div
         v-if="alertShow"
+        ref="alertBanner"
+        tabindex="-1"
         :class="['pos-alert-banner show', `pos-alert-banner--${alertType}`]"
         role="alert"
       >
@@ -140,7 +155,7 @@ async function submit() {
         <span>{{ alertMessage }}</span>
       </div>
 
-      <form @submit.prevent="submit" class="pos-form" novalidate>
+      <form @submit.prevent="submit" class="pos-form" :aria-busy="busy" novalidate>
         <div class="pos-field">
           <label for="email">Email quản trị</label>
           <div class="pos-input-wrap">
@@ -157,13 +172,15 @@ async function submit() {
             <input
               type="email"
               id="email"
+              ref="emailField"
+              @input="emailErr = false; hideAlert()"
               name="email"
               class="pos-input pos-input--mono"
               :class="{ 'is-error': emailErr }"
               :aria-invalid="emailErr || undefined"
               :aria-describedby="emailErr ? 'emailErr' : undefined"
               autocomplete="username"
-              placeholder="cuong.admin@dopmart.vn"
+              placeholder="nhanvien@dopmart.vn"
               v-model="email"
               required
             />
@@ -175,12 +192,12 @@ async function submit() {
 
         <!-- Password -->
         <div class="pos-field">
-          <label for="password">
-            <span>Mật khẩu truy cập</span>
+          <div class="pos-field-caption">
+            <label for="password">Mật khẩu truy cập</label>
             <button type="button" class="pos-link-btn" @click="openResetModal">
               Quên mật khẩu?
             </button>
-          </label>
+          </div>
           <div class="pos-input-wrap">
             <svg
               class="pos-input-icon"
@@ -195,6 +212,8 @@ async function submit() {
             <input
               :type="passwordVisible ? 'text' : 'password'"
               id="password"
+              ref="passwordField"
+              @input="passErr = false; hideAlert()"
               name="password"
               class="pos-input pos-input--mono"
               :class="{ 'is-error': passErr }"
@@ -210,6 +229,7 @@ async function submit() {
               type="button"
               class="pos-eye-btn"
               @click="togglePassword"
+              :aria-pressed="passwordVisible"
               :aria-label="passwordVisible ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'"
             >
               <span>{{ passwordVisible ? "ẨN" : "HIỆN" }}</span>
@@ -526,6 +546,9 @@ async function submit() {
   margin-bottom: 6px;
 }
 
+.pos-field-caption { display: flex; align-items: center; justify-content: space-between; }
+.pos-field-caption label { margin-bottom: 0; }
+
 .pos-link-btn {
   border: none;
   background: transparent;
@@ -834,10 +857,10 @@ async function submit() {
 
 @media (max-width: 640px) {
   .pos-eye-btn {
-    min-height: 38px;
+    min-height: 44px;
   }
   .pos-link-btn {
-    min-height: 40px;
+    min-height: 44px;
   }
   #submitBtn {
     min-height: 46px;
@@ -860,6 +883,7 @@ async function submit() {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .receipt-ticket.shake { animation: none; }
   *,
   *::before,
   *::after {

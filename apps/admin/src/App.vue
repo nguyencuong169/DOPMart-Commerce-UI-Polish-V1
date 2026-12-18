@@ -6,6 +6,7 @@ import { provideHeaderRoot } from './composables/useHeaderActions';
 import AdminShell, { type NavItemConfig } from './components/common/AdminShell.vue';
 import { canVisit } from './router';
 import { staff } from './auth';
+import { staffRoleLabels } from './utils/staffRole';
 
 const route = useRoute();
 provideHeaderRoot();
@@ -16,6 +17,8 @@ provide('adminHeaderSearch', globalSearch);
 function updateGlobalSearch(value: string) { globalSearch.value = value; }
 
 const isLogin = computed(() => route.path === '/login');
+const cashierName = computed(() => staff.value?.name?.trim() || staff.value?.email || 'Tài khoản');
+const cashierRole = computed(() => staff.value?.role ? (staffRoleLabels[staff.value.role] ?? 'Nhân viên') : '');
 
 const searchPlaceholder = computed(() => {
   if (route.path === '/reports' && route.query.tab !== 'inventory') return '';
@@ -37,15 +40,15 @@ const searchPlaceholder = computed(() => {
 
 const pageSubtitle = computed(() => {
   const subtitles: Record<string, string> = {
-    '/orders': 'Duyệt đơn giao nhanh & in biên lai tại POS_01 (80MM)',
+    '/orders': 'Duyệt đơn, theo dõi giao hàng và in biên lai',
     '/products': 'Quản lý sản phẩm & tồn kho tại quầy',
-    '/combos': 'Bộ combo & gói món đã thiết lập sẵn',
+    '/combos': 'Quản lý combo bán như một sản phẩm',
     '/customers': 'Danh sách khách hàng & lịch sử mua hàng',
     '/categories': 'Quản lý danh mục và phân loại sản phẩm',
     '/inventory': 'Theo dõi tồn kho và lịch sử nhập xuất',
     '/receipts': 'Lập phiếu nhập kho & xác nhận cộng tồn',
     '/reports': 'Đối soát doanh thu theo kỳ và giá trị tồn kho',
-    '/promotions': 'Quản lý khuyến mãi & gói combo',
+    '/promotions': 'Quản lý voucher và chương trình ưu đãi',
     '/staff': 'Quản lý tài khoản nhân viên & phân quyền trạm POS',
     '/': 'Tổng quan hoạt động trạm POS hôm nay',
   };
@@ -72,6 +75,7 @@ const navItems = computed(() =>
 
 const todayLabel = computed(() =>
   new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -91,16 +95,15 @@ const todayLabel = computed(() =>
     :search-value="globalSearch"
     @update:search-value="updateGlobalSearch"
     :search-placeholder="searchPlaceholder"
-    terminal-code="POS_01 // 80MM"
-    cashier-name="Cường"
-    cashier-role="ADMIN_01"
+    :cashier-name="cashierName"
+    :cashier-role="cashierRole"
     :page-title="String(route.meta?.title || '')"
     :page-subtitle="pageSubtitle"
   >
     <template #topbar-actions>
       <span class="pos-status-chip">
         <span class="pos-status-dot"></span>
-        POS ONLINE • {{ todayLabel }}
+        Ngày làm việc · {{ todayLabel }}
       </span>
     </template>
     <div class="pos-route-frame">

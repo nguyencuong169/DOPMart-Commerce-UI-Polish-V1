@@ -2,6 +2,8 @@
 import { watchEffect } from "vue";
 import { ref, computed, nextTick, onMounted } from "vue";
 import { adminRequest } from "../auth";
+import { money } from "../domain";
+import PosButton from "../components/common/PosButton.vue";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
@@ -38,9 +40,28 @@ function clearFilters() {
   void nextTick(() => document.getElementById("customer-tier-all")?.focus());
 }
 const panelOpen = ref(false);
-const panelMode = ref<"create" | "edit" | "receipt">("create");
+const panelMode = ref<"orders" | "profile">("orders");
 const selected = ref<Customer | null>(null);
-const newForm = ref({ name: "", phone: "", channel: "POS Quầy" as const });
+type CustomerOrder = { id: string; status: string; total: number; createdAt: string };
+type CustomerOrderPage = { page: number; pageSize: number; total: number; rows: CustomerOrder[] };
+const history = ref<CustomerOrderPage | null>(null);
+const historyBusy = ref(false);
+const historyError = ref("");
+let historyRequest = 0;
+const historyPages = computed(() => Math.max(1, Math.ceil((history.value?.total ?? 0) / (history.value?.pageSize ?? 20))));
+const orderStatuses = {
+  pending: { label: "Chờ duyệt", tone: "amber" },
+  confirmed: { label: "Đã xác nhận", tone: "sky" },
+  shipping: { label: "Đang giao", tone: "sky" },
+  cancelled: { label: "Đã hủy", tone: "coral" },
+  completed: { label: "Đã giao", tone: "neon" },
+} as const;
+function orderStatus(value: string) {
+  return orderStatuses[value as keyof typeof orderStatuses] ?? { label: "Chưa xác định", tone: "sky" as const };
+}
+const orderTime = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
+});
 
 function tierOf(orders: number): "vip" | "reg" | "new" {
   if (orders >= 10) return "vip";
@@ -110,103 +131,40 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-function openCreate() {
-  panelMode.value = "create";
-  panelOpen.value = true;
-  selected.value = null;
-  newForm.value = { name: "", phone: "", channel: "POS Quầy" };
-}
-
-function openEdit(customer: Customer) {
-  panelMode.value = "edit";
-  panelOpen.value = true;
-  selected.value = customer;
-  newForm.value = {
-    name: customer.name,
-    phone: customer.phone || "",
-    channel: "POS Quầy",
-  };
-}
-
-async function submitEdit() {
-  if (!selected.value) return;
-  if (busy.value) return;
+async function loadHistory(page = 1) {
+  const customer = selected.value;
+  if (!customer || historyBusy.value) return;
+  const request = ++historyRequest;
+  historyBusy.value = true;
+  historyError.value = "";
   try {
-    await adminRequest(
-      `/customers/${encodeURIComponent(selected.value.id)}`,
-      "PATCH",
-      {
-        name: newForm.value.name,
-        phone: newForm.value.phone,
-        channel: newForm.value.channel,
-      },
+    const result = await adminRequest<CustomerOrderPage>(
+      `/customers/${encodeURIComponent(customer.id)}/orders?page=${page}`,
     );
-    const idx = rows.value.findIndex((x) => x.id === selected.value!.id);
-    if (idx !== -1) {
-      rows.value[idx].name = newForm.value.name;
-      rows.value[idx].phone = newForm.value.phone;
-    }
-    closePanel();
-  } catch (e) {
-    error.value = "Không cập nhật được thông tin khách hàng. Vui lòng thử lại.";
+    if (request === historyRequest) history.value = result;
+  } catch {
+    if (request === historyRequest) historyError.value = "Không tải được lịch sử đơn. Vui lòng thử lại.";
+  } finally {
+    if (request === historyRequest) historyBusy.value = false;
   }
 }
-
-function openReceipt(customer: Customer) {
-  panelMode.value = "receipt";
-  panelOpen.value = true;
+function openPanel(customer: Customer, mode: "orders" | "profile") {
   selected.value = customer;
+  panelMode.value = mode;
+  panelOpen.value = true;
+  if (mode === "orders") void loadHistory();
 }
-
 function closePanel() {
+  historyRequest++;
   panelOpen.value = false;
   selected.value = null;
+  history.value = null;
+  historyError.value = "";
+  historyBusy.value = false;
 }
-
-async function submitCreate() {
-  const name = newForm.value.name.trim() || "Khách mới";
-  const phone = newForm.value.phone.trim() || "0900 000 000";
-  try {
-    const created = await adminRequest<Customer>("/customers", "POST", {
-      name,
-      phone,
-      email: "",
-      channel: newForm.value.channel,
-    });
-    rows.value.unshift(created);
-    closePanel();
-  } catch (e) {
-    error.value = "Không tạo được khách hàng. Kiểm tra kết nối và thử lại.";
-  }
-}
-
-async function addOrders(customer: Customer, n: number) {
-  if (busy.value) return;
-  try {
-    await adminRequest(
-      `/customers/${encodeURIComponent(customer.id)}`,
-      "PATCH",
-      {
-        _count: { orders: customer._count.orders + n },
-      },
-    );
-    customer._count.orders += n;
-    closePanel();
-  } catch (e) {
-    error.value = "Không cập nhật được điểm. Vui lòng thử lại.";
-  }
-}
-
-const shellActions=provideHeaderActions();
-watchEffect(()=>shellActions.setActions([
-  {type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}},
-  {
-    type: "button",
-    label: "+ Thêm khách",
-    variant: "primary",
-    onClick: openCreate,
-    class: "pos-action-primary",
-  },
+const shellActions = provideHeaderActions();
+watchEffect(() => shellActions.setActions([
+  { type: "button", label: busy.value ? "Đang tải…" : "↻ Làm mới", variant: "filter", disabled: busy.value, onClick: () => { void load(); } },
 ]));
 
 onMounted(() => {
@@ -249,9 +207,8 @@ onMounted(() => {
 
       <div v-if="!filtered.length && !busy && !error" class="customer-empty">
         <h3>{{ hasFilters && rows.length ? 'Không tìm thấy khách phù hợp' : 'Chưa có khách hàng' }}</h3>
-        <p>{{ hasFilters && rows.length ? 'Thử tìm bằng tên, email hoặc bỏ lọc theo hạng.' : 'Thêm khách hàng để bắt đầu tích điểm.' }}</p>
+        <p>{{ hasFilters && rows.length ? 'Thử tìm bằng tên, email hoặc bỏ lọc theo hạng.' : 'Khi có khách đăng ký, hồ sơ và đơn của họ sẽ xuất hiện tại đây.' }}</p>
         <button v-if="hasFilters && rows.length" type="button" class="act-btn" @click="clearFilters">Bỏ bộ lọc</button>
-        <button v-else type="button" class="act-btn act-btn--go" @click="openCreate">Thêm khách</button>
       </div>
 
       <div v-if="filtered.length" class="pos-table-wrap" role="region" aria-label="Bảng khách hàng" tabindex="0">
@@ -270,7 +227,6 @@ onMounted(() => {
             <tr
               v-for="x in filtered"
               :key="x.id"
-              @click="openReceipt(x)"
             >
               <td>
                 <div class="cust-identity">
@@ -311,13 +267,8 @@ onMounted(() => {
               </td>
               <td style="white-space: nowrap">
                 <div class="act-group customer-row-actions">
-                  <button type="button" class="act-btn act-btn--go" @click.stop="openReceipt(x)">
-                    Xem phiếu 80mm
-                  </button>
-                  <button type="button" class="act-btn" @click.stop="addOrders(x, 20)">
-                    +20 điểm
-                  </button>
-                  <button type="button" class="act-btn" @click.stop="openEdit(x)">Sửa</button>
+                  <PosButton tone="primary" @click="openPanel(x, 'orders')">Lịch sử đơn</PosButton>
+                  <PosButton @click="openPanel(x, 'profile')">Hồ sơ</PosButton>
                 </div>
               </td>
             </tr>
@@ -330,7 +281,6 @@ onMounted(() => {
           v-for="x in filtered"
           :key="x.id"
           class="m-cust-card"
-          @click="openReceipt(x)"
         >
           <div class="m-card-top">
             <span class="mono" style="font-weight: 800; color: var(--text-ink)"
@@ -349,17 +299,14 @@ onMounted(() => {
             <span class="mono" style="font-weight: 800; color: var(--neon)"
               >{{ x._count.orders }} đơn</span
             >
-            <button type="button" class="act-btn act-btn--go" @click.stop="openReceipt(x)">Xem phiếu</button>
-            <button type="button" class="act-btn" @click.stop="addOrders(x, 20)">+20 điểm</button>
-            <button type="button" class="act-btn" @click.stop="openEdit(x)">
-              Sửa
-            </button>
+            <PosButton tone="primary" @click="openPanel(x, 'orders')">Lịch sử đơn</PosButton>
+            <PosButton @click="openPanel(x, 'profile')">Hồ sơ</PosButton>
           </div>
         </div>
       </div>
 
       <div class="table-foot-summary">
-        <span>Tích điểm · 100 điểm = 10.000đ · VIP và thân thiết: 2×</span>
+        <span>Hạng khách dựa trên số đơn đã ghi nhận.</span>
         <span style="color: var(--neon)"
           >Tổng đơn lọc:
           <b
@@ -370,178 +317,73 @@ onMounted(() => {
     </section>
 
     <PosRightPanel
-      v-model:is-open="panelOpen"
-      :title="
-        panelMode === 'create'
-          ? 'Thêm hội viên POS'
-          : panelMode === 'edit'
-            ? 'Sửa thông tin khách hàng'
-            : `Phiếu 80MM // ${selected?.id}`
-      "
+      :is-open="panelOpen"
+      :title="panelMode === 'orders' ? 'Lịch sử đơn' : 'Hồ sơ khách hàng'"
       tone="neon"
-      @update:is-open="closePanel"
+      width="480px"
+      @update:is-open="open => { if (!open) closePanel(); }"
     >
       <template #body>
-        <div v-if="panelMode === 'create'">
-          <div class="pos-field">
-            <label for="newCustName">Họ tên khách hàng</label>
-            <input
-              id="newCustName"
-              v-model="newForm.name"
-              type="text"
-              class="pos-input"
-              placeholder="Hoàng Nam"
-            />
+        <template v-if="selected">
+          <div class="customer-panel-identity">
+            <strong>{{ selected.name }}</strong>
+            <span class="mono">{{ selected.id }}</span>
           </div>
-          <div class="pos-field">
-            <label for="newCustPhone">Số điện thoại</label>
-            <input
-              id="newCustPhone"
-              v-model="newForm.phone"
-              type="text"
-              class="pos-input mono"
-              placeholder="0909 887 654"
-            />
-          </div>
-          <div class="pos-field">
-            <label for="newCustChannel">Kênh mua sắm</label>
-            <select
-              id="newCustChannel"
-              v-model="newForm.channel"
-              class="pos-input"
-            >
-              <option>POS Quầy</option>
-              <option>DOP App</option>
-              <option>GrabFood</option>
-            </select>
-          </div>
-        </div>
-        <div v-else-if="panelMode === 'edit' && selected">
-          <div class="pos-field">
-            <label for="editCustName">Họ tên khách hàng</label>
-            <input
-              id="editCustName"
-              v-model="newForm.name"
-              type="text"
-              class="pos-input"
-              placeholder="Hoàng Nam"
-            />
-          </div>
-          <div class="pos-field">
-            <label for="editCustPhone">Số điện thoại</label>
-            <input
-              id="editCustPhone"
-              v-model="newForm.phone"
-              type="text"
-              class="pos-input mono"
-              placeholder="0909 887 654"
-            />
-          </div>
-          <div class="pos-field">
-            <label for="editCustChannel">Kênh mua sắm</label>
-            <select
-              id="editCustChannel"
-              v-model="newForm.channel"
-              class="pos-input"
-            >
-              <option>POS Quầy</option>
-              <option>DOP App</option>
-              <option>GrabFood</option>
-            </select>
-          </div>
-        </div>
-        <div v-else-if="selected" class="receipt-80mm">
-          <div class="r80-store-head">
-            <div class="r80-logo-badge">DOP MART SYSTEM</div>
-            <div style="font-size: 10px; color: #334155; font-weight: 700">
-              QUẦY POS_01 (80MM) • 128 NGUYỄN TRÃI
+          <template v-if="panelMode === 'orders'">
+            <div :aria-busy="historyBusy">
+              <PosError :message="historyError" tone="coral" />
+              <PosButton v-if="historyError" @click="loadHistory(history?.page ?? 1)">Thử lại</PosButton>
+              <PosSkeleton v-if="historyBusy && !history" :lines="3" :blocks="1" />
+              <p v-else-if="history && !history.rows.length">Khách hàng này chưa có đơn hàng.</p>
+              <ol v-else-if="history" class="customer-history-list">
+                <li v-for="order in history.rows" :key="order.id">
+                  <div class="customer-history-top">
+                    <strong class="mono">{{ order.id }}</strong>
+                    <PosStatusTag :label="orderStatus(order.status).label" :tone="orderStatus(order.status).tone" />
+                  </div>
+                  <div class="customer-history-meta">
+                    <time :datetime="order.createdAt">{{ orderTime.format(new Date(order.createdAt)) }}</time>
+                    <b class="mono">{{ money(order.total) }}</b>
+                  </div>
+                </li>
+              </ol>
+              <nav v-if="history && historyPages > 1" class="customer-history-nav" aria-label="Phân trang lịch sử đơn">
+                <PosButton :disabled="historyBusy || history.page <= 1" @click="loadHistory(history.page - 1)">Trang trước</PosButton>
+                <span class="mono" aria-live="polite">{{ history.page }} / {{ historyPages }}</span>
+                <PosButton :disabled="historyBusy || history.page >= historyPages" @click="loadHistory(history.page + 1)">Trang sau</PosButton>
+              </nav>
             </div>
-          </div>
-          <div class="r80-title">Phiếu tích điểm hội viên</div>
-          <div
-            class="r80-status-stamp"
-            :class="`r80-status-stamp--${tierOf(selected._count.orders)}`"
-          >
-            <span>Hạng thành viên</span>
-            <span>{{ tierLabel(tierOf(selected._count.orders)) }}</span>
-          </div>
-          <div class="r80-meta-grid">
-            <div class="r80-meta-row">
-              <span>Mã hội viên:</span><b>{{ selected.id }}</b>
-            </div>
-            <div class="r80-meta-row">
-              <span>Họ tên:</span><b>{{ selected.name }}</b>
-            </div>
-            <div class="r80-meta-row">
-              <span>Số điện thoại:</span><b>{{ selected.phone || "—" }}</b>
-            </div>
-            <div class="r80-meta-row">
-              <span>Email:</span><b>{{ selected.email || "—" }}</b>
-            </div>
-          </div>
-          <div class="r80-item">
-            <span>Chi tiêu tích lũy</span
-            ><b>{{ selected._count.orders }} đơn</b>
-          </div>
-          <div class="r80-item">
-            <span>Điểm khả dụng</span
-            ><b>{{ selected._count.orders * 100 }} điểm</b>
-          </div>
-          <div class="r80-grand-total">
-            <span>Ưu đãi quy đổi</span
-            ><b
-              >{{
-                (selected._count.orders * 10000).toLocaleString("vi-VN")
-              }}đ</b
-            >
-          </div>
-          <div class="r80-foot-note">
-            <span>★ SMALL MONEY - BIG HAPPY ★</span>
-          </div>
-        </div>
-      </template>
-      <template #foot>
-        <template v-if="panelMode === 'create'">
-          <button type="button" class="pos-btn" @click="closePanel">Hủy</button>
-          <button
-            type="button"
-            class="pos-btn pos-btn--neon"
-            @click="submitCreate"
-          >
-            Lưu hội viên
-          </button>
-        </template>
-        <template v-else-if="panelMode === 'edit'">
-          <button type="button" class="pos-btn" @click="closePanel">Hủy</button>
-          <button
-            type="button"
-            class="pos-btn pos-btn--neon"
-            @click="submitEdit"
-          >
-            Cập nhật
-          </button>
-        </template>
-        <template v-else>
-          <button type="button" class="pos-btn" @click="closePanel">
-            Đóng
-          </button>
-          <button
-            type="button"
-            class="pos-btn pos-btn--neon"
-            @click="
-              selected && addOrders(selected, 20);
-              closePanel();
-            "
-          >
-            +20 điểm
-          </button>
+          </template>
+          <template v-else>
+            <dl class="customer-history-list">
+              <div class="customer-history-meta"><dt>Email</dt><dd>{{ selected.email || 'Chưa có' }}</dd></div>
+              <div class="customer-history-meta"><dt>Số điện thoại</dt><dd>{{ selected.phone || 'Chưa có' }}</dd></div>
+              <div class="customer-history-meta"><dt>Số đơn</dt><dd>{{ selected._count.orders }}</dd></div>
+              <div class="customer-history-meta"><dt>Hạng</dt><dd>{{ tierLabel(tierOf(selected._count.orders)) }}</dd></div>
+            </dl>
+            <p class="customer-profile-note">Hồ sơ chỉ đọc. Admin chưa hỗ trợ chỉnh hồ sơ hoặc cấp điểm tại đây.</p>
+          </template>
         </template>
       </template>
+      <template #foot><PosButton @click="closePanel">Đóng</PosButton></template>
     </PosRightPanel>
   </div>
 </template>
 
 <style scoped>
+.customer-panel-identity { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.customer-panel-identity strong { color: var(--text-ink); font-size: var(--fs-md); }
+.customer-panel-identity span, .customer-profile-note { color: var(--text-sub); font-size: var(--fs-xs); }
+.customer-history-list { display: grid; gap: 10px; padding: 0; margin: 4px 0 12px; list-style: none; }
+.customer-history-list li { display: grid; gap: 8px; padding: 10px; background: var(--surface-elev); border: 1px dashed var(--line-crisp); border-radius: 8px; }
+.customer-history-top, .customer-history-meta, .customer-history-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.customer-history-top strong, .customer-history-meta dd { overflow-wrap: anywhere; min-width: 0; }
+.customer-history-meta { color: var(--text-sub); font-size: var(--fs-xs); }
+.customer-history-meta dd { margin: 0; color: var(--text-ink); }
+@media (max-width: 860px) {
+  .m-card-foot :deep(.pos-btn), .customer-history-nav :deep(.pos-btn) { min-height: 44px; }
+}
+
 .pos-page-wrap {
   display: flex;
   flex: 1 1 auto;
@@ -698,139 +540,6 @@ onMounted(() => {
 .customer-empty h3, .customer-empty p { margin: 0; }
 .customer-empty h3 { font-size: var(--fs-sm); color: var(--text-ink); }
 .customer-empty p { font-size: var(--fs-xs); }
-.receipt-80mm {
-  position: relative;
-  background: #f8fafc;
-  color: #0f172a;
-  padding: 22px 18px 24px;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.55;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
-  border-left: 1px solid #cbd5e1;
-  border-right: 1px solid #cbd5e1;
-  margin-top: 10px;
-}
-.r80-store-head {
-  text-align: center;
-  padding-bottom: 12px;
-  border-bottom: 1.5px dashed #64748b;
-}
-.r80-logo-badge {
-  display: inline-block;
-  background: #0f172a;
-  color: #4ade80;
-  font-weight: 800;
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  padding: 3px 10px;
-  border-radius: 4px;
-  margin-bottom: 6px;
-}
-.r80-title {
-  text-align: center;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  color: #090c10;
-  margin: 12px 0 8px;
-}
-.r80-meta-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 9px 0 10px;
-  margin-bottom: 6px;
-  border-bottom: 1px dashed #94a3b8;
-  font-size: 11px;
-  color: #1e293b;
-}
-.r80-meta-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-.r80-status-stamp {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 10px 0 8px;
-  padding: 7px 10px;
-  border-radius: 5px;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  border: 1.5px dashed currentColor;
-}
-.r80-status-stamp--vip {
-  color: #92400e;
-  background: rgba(251, 191, 36, 0.16);
-}
-.r80-status-stamp--reg {
-  color: #166534;
-  background: rgba(74, 222, 128, 0.18);
-}
-.r80-status-stamp--new {
-  color: #075985;
-  background: rgba(56, 189, 248, 0.16);
-}
-.r80-item {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px dotted #cbd5e1;
-}
-.r80-grand-total {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 0;
-  margin: 10px 0 12px;
-  border-top: 1.5px solid #0f172a;
-  border-bottom: 1.5px solid #0f172a;
-  font-size: 13px;
-  font-weight: 800;
-}
-.r80-foot-note {
-  text-align: center;
-  padding-top: 6px;
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #0f172a;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.pos-field {
-  margin-bottom: 10px;
-}
-.pos-field label {
-  display: block;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--text-sub);
-  margin-bottom: 5px;
-}
-.pos-input {
-  width: 100%;
-  background: var(--bg-pos);
-  border: 1.5px solid var(--line-crisp);
-  border-radius: 8px;
-  padding: 9px 11px;
-  color: var(--text-ink);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  outline: none;
-}
-.pos-input:focus {
-  border-color: var(--neon);
-}
-.pos-input:focus-visible {
-  outline: 2px solid var(--neon);
-  outline-offset: 2px;
-}
 .pos-table th {
   position: sticky;
   top: 0;
@@ -867,10 +576,6 @@ onMounted(() => {
   .customer-empty .act-btn { min-height: 44px; }
   .m-card-foot > span { flex-basis: 100%; }
   .m-card-foot > .act-btn { flex: 1 0 auto; justify-content: center; }
-  .pos-input {
-    min-height: 44px;
-    font-size: 16px;
-  }
 }
 @media (max-width: 640px) {
   .filter-toolbar {
@@ -890,9 +595,5 @@ onMounted(() => {
   }
 }
 @media (max-width: 480px) {
-  .r80-meta-row {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
 }
 </style>

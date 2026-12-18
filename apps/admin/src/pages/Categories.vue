@@ -19,6 +19,16 @@ const searchQuery = useAdminHeaderSearch();
 const filteredCategories = computed(() =>
   s.categories.filter((c) => matchesAdminSearch(searchQuery.value, c.id, c.name, c.icon)),
 );
+const linkedCounts = computed(() => {
+  const counts = new Map<string, number>();
+  for (const product of s.products) {
+    counts.set(product.category, (counts.get(product.category) ?? 0) + 1);
+  }
+  return counts;
+});
+const linkedCount = (key: string) => linkedCounts.value.get(key) ?? 0;
+const deleteImpact = ref<{ name: string; count: number } | null>(null);
+
 const id = ref('');
 const name = ref('');
 const icon = ref('');
@@ -159,14 +169,20 @@ function isCategoryInUseError(e: unknown) {
   const message = e instanceof Error ? e.message : String(e ?? '');
   return /sản phẩm|product|foreign.?key|constraint|referenced|in use|đang sử dụng|ràng buộc/i.test(message);
 }
-const categoryInUseMessage = 'Không thể xóa danh mục này vì vẫn còn sản phẩm thuộc danh mục. Vui lòng chuyển sản phẩm sang danh mục khác hoặc xóa sản phẩm trước.';
-async function remove(key: string) {
-  if (busy.value || !await askConfirm('Xác nhận xóa danh mục', `Xóa danh mục ${key}? Danh mục đang có sản phẩm sẽ không được xóa.`) || busy.value) return;
+const categoryInUseMessage = 'Danh mục còn sản phẩm liên kết. Hãy chuyển các SKU sang danh mục khác, kể cả SKU đã ngừng bán, rồi thử lại.';
+async function remove(category: { id: string; name: string }) {
+  if (busy.value || confirmOpen.value || deleteImpact.value) return;
+  const key = category.id;
   error.value = '';
-  if (s.products.some((product) => product.category === key)) {
-    error.value = categoryInUseMessage;
+  const count = linkedCount(key);
+  if (count > 0) {
+    deleteImpact.value = { name: category.name, count };
     return;
   }
+  if (!await askConfirm(
+    'Xác nhận xóa danh mục',
+    `Xóa vĩnh viễn danh mục “${category.name}”? Danh sách đang hiển thị 0 sản phẩm liên kết. Hệ thống sẽ kiểm tra lại trước khi xóa.`,
+  ) || busy.value) return;
   busy.value = true;
   error.value = '';
   try {
@@ -244,11 +260,11 @@ watchEffect(() => shellActions.setActions([
                 </div>
               </td>
               <td class="mono">{{ c.sortOrder ?? 0 }}</td>
-              <td class="mono">{{ s.products.filter((p) => p.category === c.id).length }}</td>
+              <td class="mono">{{ linkedCount(c.id) }}</td>
               <td>
                 <div class="act-group">
                   <button type="button" class="act-btn act-btn--primary" :disabled="busy" :aria-label="`Sửa danh mục ${c.name}`" @click="startEdit(c)">Sửa</button>
-                  <button type="button" class="act-btn act-btn--coral" :disabled="busy" :aria-label="`Xóa danh mục ${c.name}`" @click="remove(c.id)">Xóa</button>
+                  <button type="button" class="act-btn act-btn--coral" :disabled="busy" :aria-label="`Xóa danh mục ${c.name}`" @click="remove(c)">Xóa</button>
                 </div>
               </td>
             </tr>
@@ -272,7 +288,7 @@ watchEffect(() => shellActions.setActions([
                 <div class="pos-mobile-card-sub mono">{{ c.id }}</div>
               </div>
             </div>
-            <span class="tag-pos tag-pos--sky">{{ s.products.filter((p) => p.category === c.id).length }} SP</span>
+            <span class="tag-pos tag-pos--sky">{{ linkedCount(c.id) }} SP</span>
           </div>
           <div class="pos-mobile-card-meta">
 
@@ -283,7 +299,7 @@ watchEffect(() => shellActions.setActions([
           </div>
           <div class="pos-mobile-card-actions">
             <button type="button" class="act-btn act-btn--primary" :disabled="busy" :aria-label="`Sửa danh mục ${c.name}`" @click="startEdit(c)">Sửa</button>
-            <button type="button" class="act-btn act-btn--coral" :disabled="busy" :aria-label="`Xóa danh mục ${c.name}`" @click="remove(c.id)">Xóa</button>
+            <button type="button" class="act-btn act-btn--coral" :disabled="busy" :aria-label="`Xóa danh mục ${c.name}`" @click="remove(c)">Xóa</button>
           </div>
         </div>
       </div>
@@ -294,6 +310,9 @@ watchEffect(() => shellActions.setActions([
       <template #body>
         <PosError v-if="formError" :message="formError" tone="coral" />
         <form id="category-edit-form" class="category-form" @submit.prevent="save">
+          <p v-if="editing" class="category-linked-note">
+            {{ linkedCount(id) }} sản phẩm liên kết. Đổi tên, ảnh hoặc thứ tự không chuyển các sản phẩm sang danh mục khác.
+          </p>
           <div class="category-form-grid">
             <label>
               <span>Tên danh mục</span>
@@ -340,6 +359,23 @@ watchEffect(() => shellActions.setActions([
       </template>
     </PosRightPanel>
   </Teleport>
+  <PosModalSheet
+    :is-open="!!deleteImpact"
+    title="Chưa thể xóa danh mục"
+    tone="amber"
+    :footer-actions="false"
+    @update:is-open="deleteImpact = null"
+  >
+    <template #body>
+      <p class="pos-confirm-desc" v-if="deleteImpact">
+        “{{ deleteImpact.name }}” đang có <strong>{{ deleteImpact.count }} sản phẩm liên kết</strong>.
+        Hãy chuyển các SKU sang danh mục khác, kể cả SKU đã ngừng bán, rồi thử lại.
+      </p>
+    </template>
+    <template #footer>
+      <button type="button" class="pos-btn" @click="deleteImpact = null">Đóng</button>
+    </template>
+  </PosModalSheet>
 <Teleport to="body"><PosModalSheet :is-open="confirmOpen" :title="confirmTitle" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)"><template #body><p class="pos-confirm-desc">{{confirmMessage}}</p></template></PosModalSheet></Teleport>
 </template>
 
@@ -406,6 +442,7 @@ watchEffect(() => shellActions.setActions([
   font-weight: 500;
 }
 .category-form { display: grid; gap: 16px; max-width: none; }
+.category-linked-note { margin: 0; color: var(--text-sub); font-size: var(--fs-xs); }
 .category-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .category-form label { display: grid; gap: 6px; min-width: 0; color: var(--text-sub); font-size: var(--fs-xs); font-weight: 700; }
 .category-form input:not([type="file"]) {

@@ -3,19 +3,17 @@ import { watchEffect } from "vue";
 import { ref, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
 import { adminRequest } from "../auth";
+import { canVisit } from "../router";
 import { useAdmin } from "../store";
 import { money } from "../domain";
-import { useToast } from "../composables/useToast";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import PosButton from "../components/common/PosButton.vue";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
 import PosPanelHead from "../components/common/PosPanelHead.vue";
 import PosAlertBar from "../components/common/PosAlertBar.vue";
-import PosActGroup from "../components/common/PosActGroup.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
-import PosStockInModal from "../components/common/PosStockInModal.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import type { ProductSkuItem } from "../types/admin";
@@ -65,7 +63,7 @@ function getOrderProductItems(value: string): Array<{ name: string; images: stri
 const catalog = useAdmin();
 const searchQuery = useAdminHeaderSearch();
 const router = useRouter();
-const { showToast } = useToast();
+
 
 const stats = ref<DashboardStats | null>(null);
 const statsError = ref("");
@@ -99,9 +97,6 @@ const realStatusToDashboard: Record<string, OrderStatus> = {
 
 const RECENT_ORDER_LIMIT = 10;
 
-const stockInModalOpen = ref<boolean>(false);
-const preselectProductId = ref<string>("");
-
 const selectedOrder = ref<RealOrder | null>(null);
 const detailPanelOpen = ref(false);
 
@@ -110,7 +105,6 @@ function openOrderDetail(o: { id: string }) {
   if (real) {
     selectedOrder.value = real;
     detailPanelOpen.value = true;
-    showToast("Đang mở chi tiết đơn hàng...", "neon", 1800);
   }
 }
 
@@ -129,16 +123,14 @@ function openReport(kpi: string) {
     router.push({ path: "/reports", query: { period: activePeriod.value } });
   } else if (kpi === "Đơn hàng") {
     router.push("/orders");
-    showToast("Báo cáo đơn hàng mới", "sky", 1800);
   } else {
-    router.push("/inventory");
-    showToast("Báo cáo tồn kho thấp", "amber", 1800);
+    openReorder();
   }
 }
 
-function openStockInModal(productId?: string) {
-  preselectProductId.value = productId ?? "";
-  stockInModalOpen.value = true;
+function openReorder(sku?: string) {
+  if (!canVisit("/inventory")) return;
+  void router.push({ path: "/inventory", query: { focus: "reorder", ...(sku ? { sku } : {}) } });
 }
 
 const barHover = ref<{
@@ -245,12 +237,6 @@ watchEffect(() =>
       label: "↻ Làm mới",
       variant: "filter",
       onClick: refreshDashboard,
-    },
-    {
-      type: "button",
-      label: `+ Nhập kho ${urgentSkuCount.value} mã`,
-      variant: "primary",
-      onClick: () => openStockInModal(),
     },
   ])
 );
@@ -461,31 +447,17 @@ function receiptFootStatusText(status: string): string {
   <PosSkeleton v-if="loading" :lines="3" :blocks="2" />
   <PosError v-if="error" :message="error" tone="coral" />
 
-  <!-- THANH CẦN XỬ LÝ NGAY -->
   <PosAlertBar
     v-if="urgentSkuCount > 0"
-    tone="coral"
-    :message="`Cần xử lý ngay: ${kpiOutVal > 0 ? kpiOutVal + ' mã hết hàng' : ''} ${
-      kpiLowVal > 0 ? kpiLowVal + ' mã tồn kho thấp' : ''
-    } cần bổ sung.`"
+    :tone="kpiOutVal > 0 ? 'coral' : 'amber'"
   >
-    <template #actions>
-      <PosActGroup
-        :buttons="[
-          {
-            label: 'Quản lý đơn hàng',
-            tone: 'primary',
-            handler: () => router.push('/orders'),
-          },
-          { label: 'Lập phiếu nhập', tone: 'ghost' },
-        ]"
-        @click="
-          (btn) => {
-            if (btn.label === 'Lập phiếu nhập') router.push('/receipts');
-            if (btn.label === 'Quản lý đơn hàng') router.push('/orders');
-          }
-        "
-      />
+    <span>
+      <b>{{ urgentSkuCount }} mã cần nhập</b>
+      <template v-if="kpiOutVal"> · {{ kpiOutVal }} hết hàng</template>
+      <template v-if="kpiLowVal"> · {{ kpiLowVal }} dưới định mức</template>
+    </span>
+    <template v-if="canVisit('/inventory')" #actions>
+      <PosButton tone="primary" @click="openReorder()">Xem mã cần nhập</PosButton>
     </template>
   </PosAlertBar>
 
@@ -493,7 +465,7 @@ function receiptFootStatusText(status: string): string {
 
   <section class="pos-bento-2 pos-bento-grow dashboard-operations" aria-label="Việc cần theo dõi">
     <div class="receipt-ticket" id="ordersSection">
-      <PosPanelHead title="Đơn hàng gần đây" />
+      <PosPanelHead title="Đơn hàng gần đây" :subtitle="allRealOrders.length > 5 ? 'Cuộn danh sách để xem thêm.' : undefined" />
       <div
         class="pos-table-wrap dashboard-scroll"
         tabindex="0"
@@ -501,7 +473,7 @@ function receiptFootStatusText(status: string): string {
         aria-label="Đơn hàng gần đây"
       >
         <table class="pos-table" id="ordersTable">
-          <thead style="position: sticky; top: 0">
+          <thead>
             <tr>
               <th>Mã đơn</th>
               <th>Khách</th>
@@ -625,7 +597,7 @@ function receiptFootStatusText(status: string): string {
       </div>
       <div class="recent-orders-footer">
         <span>{{ allRealOrders.length }} / {{ Math.min(realOrders.length, RECENT_ORDER_LIMIT) }} đơn gần nhất</span
-        ><button type="button" class="act-btn" @click="router.push('/orders')">
+        ><button v-if="canVisit('/orders')" type="button" class="act-btn" @click="router.push('/orders')">
           Xem tất cả đơn hàng ›
         </button>
       </div>
@@ -650,15 +622,16 @@ function receiptFootStatusText(status: string): string {
           :key="p.id"
           type="button"
           class="stock-row"
-          :aria-label="`Nhập kho: ${p.name}, tồn ${p.stock} trên định mức ${p.target} ${p.unit ?? ''}`"
-          @click="openStockInModal(p.id)"
+          :aria-label="`Xem tồn kho ${p.name}: còn ${p.stock}, định mức ${p.target} ${p.unit ?? ''}`"
+          :disabled="!canVisit('/inventory')"
+          @click="openReorder(p.id)"
         >
           <span class="stock-main">
             <span class="stock-top">
               <b>{{ p.name }}</b>
               <span class="stock-right">
                 <span class="stock-qty">{{ p.stock }} / {{ p.target }} {{ p.unit }}</span>
-                <span class="stock-sug">+{{ Math.max(1, p.target - p.stock) }} {{ p.unit }}</span>
+                <span class="stock-sug">Thiếu {{ p.target - p.stock }} {{ p.unit }}</span>
               </span>
             </span>
             <span class="stock-meter" aria-hidden="true">
@@ -686,8 +659,8 @@ function receiptFootStatusText(status: string): string {
     <KpiTicketCard
       :item="{
         id: 'rev',
-        code: 'KPI_01 // REV',
-        tag: 'CATALOG',
+        code: 'Doanh thu',
+        tag: 'Đã giao',
         label:
           activePeriod === 'today'
             ? 'Doanh thu thuần đơn hoàn thành hôm nay'
@@ -716,15 +689,16 @@ function receiptFootStatusText(status: string): string {
             : 'sky',
         tone: 'neon',
         hero: true,
-        hint: 'Chi tiết ›',
+        hint: canVisit('/reports') ? 'Chi tiết ›' : undefined,
       }"
-      @click="openReport('Doanh thu')"
+      :interactive="canVisit('/reports')"
+      @select="canVisit('/reports') && openReport('Doanh thu')"
     />
     <KpiTicketCard
       :item="{
         id: 'bills',
-        code: 'KPI_02 // BILLS',
-        tag: 'LIVE',
+        code: 'Đơn hàng',
+        tag: 'Theo kỳ',
         label:
           activePeriod === 'today'
             ? 'Đơn phát sinh hôm nay'
@@ -735,23 +709,25 @@ function receiptFootStatusText(status: string): string {
         delta: stats ? stats.completedOrders + ' đơn giao xong trong kỳ' : 'CHƯA CÓ DỮ LIỆU',
         deltaTone: 'sky',
         tone: 'sky',
-        hint: 'Chi tiết ›',
+        hint: canVisit('/orders') ? 'Chi tiết ›' : undefined,
       }"
-      @click="openReport('Đơn hàng')"
+      :interactive="canVisit('/orders')"
+      @select="canVisit('/orders') && openReport('Đơn hàng')"
     />
     <KpiTicketCard
       :item="{
         id: 'stock',
-        code: 'KPI_03 // SKU_STOCK',
-        tag: 'REPLENISH',
-        label: 'Sản phẩm sắp hết',
+        code: 'Tồn kho',
+        tag: 'Theo định mức',
+        label: 'Sản phẩm cần nhập',
         value: catalogLoaded ? urgentSkuCount + ' mã' : '—',
-        delta: catalogLoaded ? 'NHẬP NGAY' : 'CHƯA CÓ DỮ LIỆU',
+        delta: !catalogLoaded ? 'Chưa có dữ liệu' : urgentSkuCount ? 'Hết hàng hoặc dưới định mức' : 'Không có mã cần nhập',
         deltaTone: 'warn',
-        tone: 'amber',
-        hint: 'Xem kho ›',
+        tone: urgentSkuCount ? 'amber' : 'sky',
+        hint: canVisit('/inventory') ? 'Xem kho ›' : undefined,
       }"
-      @click="openReport('Tồn kho')"
+      :interactive="canVisit('/inventory')"
+      @select="canVisit('/inventory') && openReport('Tồn kho')"
     />
   </section>
 
@@ -1027,12 +1003,6 @@ function receiptFootStatusText(status: string): string {
     </div>
   </Teleport>
 
-  <PosStockInModal
-    :is-open="stockInModalOpen"
-    :preselect-product-id="preselectProductId"
-    @update:is-open="stockInModalOpen = $event"
-    @submitted="() => showToast('Đã cập nhật tồn kho', 'neon')"
-  />
 </template>
 
 <style scoped>
@@ -2070,6 +2040,8 @@ function receiptFootStatusText(status: string): string {
 #stockSection .stock-row {
   flex-shrink: 0;
 }
+#ordersTable thead { position: sticky; top: 0; z-index: 1; background: var(--surface-pos); }
+.stock-row:disabled { cursor: default; }
 #ordersSection .dashboard-scroll:focus-visible,
 #stockSection .dashboard-scroll:focus-visible {
   outline: 2px solid var(--neon);

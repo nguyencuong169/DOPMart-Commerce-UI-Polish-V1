@@ -9,7 +9,6 @@ import { useDialogFocus } from '../composables/useDialogFocus';
 import { adminRequest } from "../auth";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
-import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
@@ -186,9 +185,9 @@ const statusTabs = computed(() => [
     value, label, count: scopedStatusCounts.value.get(value) ?? 0,
   })),
 ]);
-const pendingCount = computed(() => scopedStatusCounts.value.get("pending") ?? 0);
-const queueCount = computed(() => ["pending", "confirmed", "shipping"]
-  .reduce((total, status) => total + (scopedStatusCounts.value.get(status) ?? 0), 0));
+const queueStatuses = ["pending", "confirmed", "shipping"];
+const queueTabs = computed(() => statusTabs.value.filter(({ value }) => queueStatuses.includes(value)));
+const queueCount = computed(() => queueTabs.value.reduce((total, tab) => total + tab.count, 0));
 const filteredOrders = computed(() => activeStatus.value === "all"
   ? scopedOrders.value
   : scopedOrders.value.filter((order) => order.status === activeStatus.value));
@@ -228,62 +227,34 @@ onUnmounted(() => {
   <PosSkeleton v-if="busy" :lines="3" :blocks="2" />
   <PosError v-if="error && !busy" :message="error" tone="coral" />
 
-  <PosAlertBar
-      v-else-if="pendingCount > 0"
-      tone="coral"
-    >
-      <span>
-        <b>Cần xử lý ngay:</b>
-        <span>{{ pendingCount }} đơn chờ duyệt</span>
-      </span>
-      <button
-        type="button"
-        class="act-btn act-btn--go"
-        @click="activeStatus = 'pending'"
-      >
-        Lọc chờ duyệt
-      </button>
-    </PosAlertBar>
-
-    <section class="pos-kpis" aria-label="Chỉ số đơn hàng">
+    <section v-if="!busy && !error" class="pos-kpis orders-kpis" aria-label="Chỉ số đơn hàng">
       <div class="receipt-ticket">
-        <div class="kpi-code">
-          <span>ORD_01 // TOTAL</span>
-          <span>LIVE</span>
-        </div>
-        <div class="kpi-title">Tổng đơn trong phạm vi</div>
+        <div class="kpi-title">Tổng đơn trong kỳ và bộ lọc</div>
         <div class="kpi-num">{{ scopedOrders.length }} đơn</div>
-        <div class="kpi-foot">
-          <span class="tag-pos tag-pos--neon">DỮ LIỆU ĐƠN HÀNG</span>
-        </div>
+        <div class="kpi-foot">{{ periodLabels[activePeriod] }}</div>
       </div>
 
-      <div class="receipt-ticket receipt-ticket--amber">
-        <div class="kpi-code">
-          <span>ORD_02 // QUEUE</span>
-          <span style="color: var(--amber)">ACTION</span>
+      <div class="receipt-ticket" :class="{ 'receipt-ticket--amber': queueCount > 0 }">
+        <div class="kpi-title">Đơn cần xử lý</div>
+        <div class="kpi-num">{{ queueCount }} đơn</div>
+        <div v-if="queueCount" class="kpi-foot order-lanes">
+          <button
+            v-for="tab in queueTabs.filter(t => t.count > 0)"
+            :key="tab.value"
+            type="button"
+            class="act-btn"
+            :class="{ 'act-btn--amber': tab.value === 'pending' }"
+            :aria-pressed="activeStatus === tab.value"
+            @click="activeStatus = tab.value"
+          >{{ tab.label }} · {{ tab.count }}</button>
         </div>
-        <div class="kpi-title">Chờ duyệt &amp; đang giao</div>
-        <div class="kpi-num">
-          {{ queueCount }} đơn
-        </div>
-        <div class="kpi-foot">
-          <span class="tag-pos tag-pos--amber">XỬ LÝ NGAY</span>
-        </div>
+        <div v-else class="kpi-foot">Không có đơn cần xử lý</div>
       </div>
 
       <div class="receipt-ticket">
-        <div class="kpi-code">
-          <span>ORD_03 // ORDER VALUE</span>
-          <span>80MM</span>
-        </div>
         <div class="kpi-title">Giá trị đơn chưa hủy</div>
-        <div class="kpi-num">
-          {{ filteredTotal.toLocaleString("vi-VN") }}đ
-        </div>
-        <div class="kpi-foot">
-          <span class="tag-pos tag-pos--sky">THEO BỘ LỌC HIỆN TẠI</span>
-        </div>
+        <div class="kpi-num">{{ filteredTotal.toLocaleString("vi-VN") }}đ</div>
+        <div class="kpi-foot">Theo bộ lọc hiện tại · khác doanh thu đã giao</div>
       </div>
     </section>
 
@@ -293,8 +264,8 @@ onUnmounted(() => {
     >
       <div class="panel-head">
         <div>
-          <h2 ref="listHeading" tabindex="-1">Đơn hàng</h2>
-          <p>{{ periodLabels[activePeriod] }} · Chọn đơn để xem chi tiết và biên lai</p>
+          <h2 ref="listHeading" tabindex="-1">Danh sách đơn</h2>
+          <p>{{ periodLabels[activePeriod] }} · Chọn đơn để xem chi tiết</p>
         </div>
         <span class="tag-pos tag-pos--neon">
           {{ visibleOrders.length }} / {{ scopedOrders.length }} đơn
@@ -303,6 +274,17 @@ onUnmounted(() => {
 
       <div class="filter-toolbar">
         
+        <div v-if="!busy && !error" class="orders-mobile-queue" role="group" aria-label="Đơn cần xử lý">
+          <template v-if="queueCount">
+            <button v-for="tab in queueTabs.filter(t => t.count > 0)" :key="tab.value"
+              type="button" class="act-btn" :aria-pressed="activeStatus === tab.value"
+              @click="activeStatus = tab.value">{{ tab.label }} · {{ tab.count }}</button>
+          </template>
+          <span v-else>Không có đơn cần xử lý</span>
+        </div>
+        <select v-model="activeStatus" class="pos-filter-select orders-status-select" aria-label="Lọc trạng thái đơn hàng">
+          <option v-for="tab in statusTabs" :key="tab.value" :value="tab.value">{{ tab.label }} ({{ tab.count }})</option>
+        </select>
         <div class="pos-mini-tabs" id="statusTabs" role="group" aria-label="Lọc trạng thái đơn hàng">
           <button
             v-for="tab in statusTabs"
@@ -415,7 +397,7 @@ onUnmounted(() => {
                     data-order-receipt
                     @click="openOrder(o, $event)"
                   >
-                    Biên lai 80mm
+                    Xem đơn &amp; biên lai
                   </button>
                 </div>
               </td>
@@ -465,7 +447,7 @@ onUnmounted(() => {
               >
                 {{ transitionLabels[status] }}
               </button>
-              <button type="button" class="act-btn" data-order-receipt @click="openOrder(o, $event)">Biên lai 80mm</button>
+              <button type="button" class="act-btn" data-order-receipt @click="openOrder(o, $event)">Xem đơn &amp; biên lai</button>
             </div>
           </div>
         </div>
@@ -474,7 +456,7 @@ onUnmounted(() => {
       <div class="table-foot-summary">
         <span>{{ visibleOrders.length }} đơn đang hiển thị</span>
         <span style="color: var(--neon)">
-          TỔNG GIÁ TRỊ ĐƠN CHƯA HỦY:
+          Giá trị đơn chưa hủy:
           <b>{{ filteredTotal.toLocaleString("vi-VN") }}đ</b>
         </span>
       </div>
@@ -498,9 +480,9 @@ onUnmounted(() => {
     >
       <div class="pos-panel-head">
         <h3 id="panelTitle">
-          {{ selectedOrder ? "Biên lai · " + selectedOrder.id : "Biên lai" }}
+          {{ selectedOrder ? "Đơn " + selectedOrder.id : "Chi tiết đơn" }}
         </h3>
-        <button type="button" class="act-btn" aria-label="Đóng biên lai" @click="closePanel">
+        <button type="button" class="act-btn" aria-label="Đóng chi tiết đơn" @click="closePanel">
           ✕
         </button>
       </div>
@@ -652,6 +634,35 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* Compact worklist on touch layouts; monetary summary stays in the list footer. */
+.order-lanes { display: flex; flex-wrap: wrap; gap: 6px; }
+.orders-mobile-queue, .orders-status-select { display: none; }
+.filter-toolbar [aria-pressed="true"], .order-lanes [aria-pressed="true"] {
+  color: var(--neon);
+  border-color: var(--line-neon);
+}
+@media (max-width: 860px) {
+  .orders-kpis, #statusTabs { display: none; }
+  .orders-status-select { display: block; }
+  .filter-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 6px;
+  }
+  .filter-toolbar > select { min-width: 0; width: 100%; font-size: var(--fs-xs); }
+  .orders-mobile-queue {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    color: var(--text-sub);
+    font-size: var(--fs-xs);
+  }
+  .orders-mobile-queue .act-btn { min-height: 44px; }
+  .orders-mobile-queue > span { padding: 4px 0; }
+}
+
 /* Empty results are actionable and shared by both table and mobile cards. */
 .orders-empty {
   flex: 1 1 auto;
@@ -1119,9 +1130,6 @@ onUnmounted(() => {
   .pos-header-search .pos-kbd { display: none; }
   .pos-search { min-height: 44px; font-size: 16px; padding-right: 12px; }
   .receipt-ticket--full-height { min-height: 0; }
-  .pos-kpis { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; padding-bottom: 4px; scrollbar-width: none; }
-  .pos-kpis::-webkit-scrollbar { display: none; }
-  .pos-kpis .receipt-ticket { flex: 0 0 74%; scroll-snap-align: start; }
   .pos-table-wrap { display: none; }
   .mobile-cards-list { display: flex; }
   .pos-drawer-backdrop { align-items: flex-end; }
@@ -1149,9 +1157,6 @@ onUnmounted(() => {
   .pos-mini-tabs { width: 100%; }
   .m-order-actions .act-btn,
   .order-panel-actions .act-btn { min-height: 44px; }
-}
-@media (max-width: 480px) {
-  .pos-kpis .receipt-ticket { flex: 0 0 84%; }
 }
 .m-order-actions,.order-panel-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .m-order-actions{justify-content:flex-end}

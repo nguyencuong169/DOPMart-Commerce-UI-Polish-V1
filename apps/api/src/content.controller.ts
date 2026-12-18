@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, NotFoundException, Param, Query, UseGuards } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from './prisma.service';
 import { StaffGuard, RequireRoles } from './auth';
@@ -118,6 +118,30 @@ export class ContentAdminController {
       select: { id: true, name: true, email: true, phone: true, _count: { select: { orders: true } } },
       take: 100, orderBy: { id: 'asc' },
     });
+  }
+
+  @Get('customers/:id/orders')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER', 'SALES_STAFF')
+  async customerOrders(@Param('id') id: string, @Query('page') pageRaw = '1') {
+    const page = Number(pageRaw);
+    if (!/^\d+$/.test(pageRaw) || !Number.isSafeInteger(page) || page < 1 || page > 10000) {
+      throw new BadRequestException('Trang lịch sử đơn không hợp lệ');
+    }
+    const pageSize = 20;
+    const customer = await this.db.customer.findUnique({
+      where: { id },
+      select: {
+        _count: { select: { orders: true } },
+        orders: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+          select: { id: true, status: true, total: true, createdAt: true },
+        },
+      },
+    });
+    if (!customer) throw new NotFoundException('Không tìm thấy khách hàng');
+    return { page, pageSize, total: customer._count.orders, rows: customer.orders };
   }
 
   @Get('dashboard')

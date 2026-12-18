@@ -107,11 +107,12 @@ Mọi trang trong hệ thống quản trị **DOP Mart** (**Dashboard Tổng qua
 
 ### 5.3. Danh Mục Sản Phẩm & Tồn Kho (`#catalogSection`)
 
-* **Tự động fit chiều cao (`computeAutoFitPageSize()` & `applyResponsiveCatalogFit()`):** Khi `pageSizeMode === 'auto'`, khối danh mục giãn `flex: 1 1 auto` và tự tính số dòng hiển thị theo chiều cao khung nhìn thực tế; đổi sang thủ công khi người dùng chọn số SKU/trang trong `#pageSizeSelect`.
+* **Tự động fit chiều cao (`computeAutoFitPageSize()` & `applyResponsiveCatalogFit()`):** Khi `pageSizeMode === 'auto'`, khối danh mục giãn `flex: 1 1 auto` và tự tính số dòng hiển thị theo chiều cao khung nhìn thực tế; đổi sang thủ công khi người dùng chọn 5, 8 hoặc 12 SKU. Bản Admin hiển thị lựa chọn “Tự vừa màn hình” kèm số SKU hiện tại khi dùng chế độ tự động, lưu chế độ đã chọn khi mở lại trang và hiển thị dải kết quả chính xác.
 * **Bộ lọc & Sắp xếp đồng bộ:**
   * Chip nhanh: `Tất cả`, `Cần xử lý ngay`, `Tồn thấp (<50%)`, `Hết hàng`, `Đang bán`.
   * Combobox (`.pos-select` tùy biến mũi tên SVG + `color-scheme: dark`): lọc danh mục (`Đồ uống`, `Snack`, `Bánh kẹo`, `Mì & ăn liền`, `Đồ khô`, `Combo`), lọc trạng thái, sắp xếp (`Ưu tiên nhập gấp`, `Tồn kho: Thấp đến cao`, `Giá bán: Cao đến thấp`, `Tên sản phẩm: A → Z`).
-* **Thao tác trực tiếp trên từng SKU:** Nhập nhanh số lượng đề xuất (`+...`) hoặc `+12`, mở **Right Panel** sửa (`Sửa`), bật/tắt trạng thái bán (`Tạm ngưng` / `Mở bán`), và xóa SKU (`Xóa`).
+* **Dữ liệu mỗi SKU:** Dùng tên danh mục lấy từ catalog thay cho mã nội bộ, ghi rõ giá trên đơn vị cơ sở và tách lượng khả dụng, tồn vật lý, đang giữ và định mức. Chỉ hiện nút nhập đề xuất khi còn thiếu so với định mức tồn vật lý, không có nút “+0”.
+* **Thao tác trực tiếp trên từng SKU:** Bấm tên để mở chi tiết (hỗ trợ bàn phím), dùng “Sửa” để mở Right Panel và “Xóa” để ngừng bán qua hộp xác nhận. Khi thất bại lúc Làm mới, giữ dữ liệu đã tải nhưng phải báo đó là dữ liệu cũ và hiện thời điểm gần nhất nếu có.
 
 ### 5.4. Right Panel & Modal Import / Edit Hàng Loạt CSV
 
@@ -123,4 +124,5 @@ Mọi trang trong hệ thống quản trị **DOP Mart** (**Dashboard Tổng qua
 ## 6. Quy Chuẩn Mobile (`<= 860px`) & Phím Tắt
 
 * **KPI Strip & Touch Cards:** Dải KPI chuyển sang cuộn ngang `scroll-snap-type: x mandatory`, bảng chuyển thành danh sách thẻ cảm ứng `.m-prod-card`, kết hợp **Mobile Bottom Navigation** và ngăn menu trượt lên từ đáy (`#mobileBottomMenu`) / drawer điều hướng.
+* **Thao tác phụ trên mobile:** Đặt lại bộ lọc, làm mới và nhập tệp CSV nằm chung trong sheet “Thêm thao tác” ở header. Giữ tìm kiếm và Thêm sản phẩm trực tiếp. Nhãn danh mục / trạng thái / sắp xếp đứng ngoài ô chọn để không cắt mất tên bộ lọc.
 * **Phím tắt hỗ trợ:** Nhấn `/` để focus ô tìm kiếm; nhấn `Esc` để đóng Right Panel, Drawer/Bottom Menu hoặc CSV Modal.

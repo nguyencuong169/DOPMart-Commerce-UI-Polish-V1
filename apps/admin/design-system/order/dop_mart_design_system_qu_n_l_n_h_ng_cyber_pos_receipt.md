@@ -89,3 +89,7 @@ Tài liệu đặc tả **Design System** cho màn hình **Quản lý Đơn hàn
 * **KPI Strip vuốt ngang:** `.pos-kpis` chuyển sang cuộn ngang `scroll-snap-type: x mandatory` (`flex: 0 0 74%`, `84%` trên `<= 480px`), ẩn thanh cuộn.
 * **Touch Receipt Cards:** Ẩn `.pos-table-wrap` và hiển thị `.mobile-cards-list` với từng thẻ `.m-order-card` có viền `1.5px dashed var(--line-bright)` + cạnh trái `4px solid var(--neon)`, bấm vào thẻ mở Right Panel/Bottom Sheet.
 * **Bottom Sheet & Fixed Bottom Nav:** Right Panel neo sát đáy màn hình (`align-items: flex-end`, bo góc trên `16px`, viền trên `4px solid var(--neon)`), kết hợp thanh 5 nút `.pos-bottom-nav` cố định đáy với vùng chạm tối thiểu `44px` và chừa `env(safe-area-inset-bottom)`.
+### Thứ tự quét màn hình vận hành (2026-12-18)
+- Hiển thị bộ đếm theo kỳ, kênh và từ khóa hiện tại. Chỉ có nút lọc nhanh khi trạng thái có việc; 0 đơn hiển thị nhãn trung tính.
+- Ở 860 px trở xuống, hiển thị hành động theo trạng thái, hai bộ lọc gọn và danh sách ngay sau đó. Tổng giá trị đơn chưa hủy nằm cuối danh sách và không được gọi là doanh thu đã giao.
+- “Xem đơn & biên lai” mở bảng chi tiết. Nút “In biên lai 80mm” trong bảng này gọi hộp thoại in thật và giữ mẫu in hiện có.

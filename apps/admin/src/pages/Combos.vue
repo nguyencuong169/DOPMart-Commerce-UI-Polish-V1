@@ -180,10 +180,10 @@ syncHeaderActions();
 
 function formatTimeRange(c: Combo): string {
   const parts: string[] = [];
-  if (c.startDate) parts.push(new Date(c.startDate).toLocaleDateString('vi-VN'));
-  if (c.endDate) parts.push('→ ' + new Date(c.endDate).toLocaleDateString('vi-VN'));
+  if (c.startDate) parts.push('Từ ' + new Date(c.startDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }));
+  if (c.endDate) parts.push('Đến ' + new Date(c.endDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }));
   if (c.dailyHours) parts.push(c.dailyHours);
-  return parts.length ? parts.join(' ') : '—';
+  return parts.length ? parts.join(' · ') : 'Không giới hạn lịch bán';
 }
 
 function dateInput(value?: string) {
@@ -255,7 +255,7 @@ onUnmounted(clearHeaderActions);
 
   <div v-if="loaded && !comboError" class="pos-workspace pos-combos-workspace">
     <section class="receipt-ticket receipt-ticket--amber receipt-ticket--fit pos-combo-list">
-      <PosPanelHead title="Danh sách combo" :tag-label="badgeLabel" tagTone="amber" />
+      <PosPanelHead title="Combo bán theo gói" subtitle="Gộp SKU thành gói bán · Quản lý thành phần, giá gói, lịch bán và suất khả dụng" :tag-label="badgeLabel" tagTone="amber" />
       <div class="filter-toolbar">
         <div class="pos-mini-tabs" role="group" aria-label="Lọc trạng thái combo">
           <button
@@ -300,7 +300,7 @@ onUnmounted(clearHeaderActions);
               <th>Tên gói &amp; Thành phần SKU</th>
               <th>Giá lẻ → Giá Combo</th>
               <th>Lịch bán</th>
-              <th>Suất khả dụng</th>
+              <th>Suất khả dụng / Đã bán</th>
               <th>Trạng thái</th>
               <th>Thao tác</th>
             </tr>
@@ -320,7 +320,7 @@ onUnmounted(clearHeaderActions);
                 <div v-if="c.totalRetail" class="mono" style="font-size:var(--fs-2xs);color:var(--text-dim);text-decoration:line-through;">{{ money(c.totalRetail) }}</div>
               </td>
               <td class="mono" style="font-size:var(--fs-2xs);color:var(--text-sub);">{{ formatTimeRange(c) }}</td>
-              <td class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.availableSets }} suất</td>
+              <td class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.availableSets }} suất<div class="combo-row-metadata">Đã bán {{ c.quantitySold }} suất</div></td>
               <td>
                 <PosStatusTag :label="comboStatusLabel(c)" :tone="comboStatusDetails(c).tone" />
               </td>
@@ -344,8 +344,9 @@ onUnmounted(clearHeaderActions);
             <PosStatusTag :label="comboStatusLabel(c)" :tone="comboStatusDetails(c).tone" size="sm" />
           </div>
           <div style="font-size:var(--fs-xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).length }} SKU • {{ money(c.comboPrice) }}</div>
+          <div class="combo-row-metadata">{{ formatTimeRange(c) }}</div>
           <div class="m-order-foot">
-            <span class="mono" style="font-weight:800;color:var(--neon);">{{ c.availableSets }} suất • tiết kiệm {{ money(c.totalDiscount ?? 0) }} / gói</span>
+            <span class="mono" style="font-weight:800;color:var(--neon);">{{ c.availableSets }} suất · Đã bán {{ c.quantitySold }} · Tiết kiệm {{ money(c.totalDiscount ?? 0) }} / gói</span>
             <button type="button" class="act-btn act-btn--go" :disabled="saving" @click="openDetail(c)">Chi tiết</button>
             <button type="button" class="act-btn" :disabled="saving" @click="openEdit(c)">Sửa</button>
             <button type="button" class="act-btn" :disabled="saving" @click="toggleCombo(c)">{{ comboSellingToggle(c).label }}</button>
@@ -489,6 +490,7 @@ onUnmounted(clearHeaderActions);
 </template>
 
 <style scoped>
+.combo-row-metadata { color: var(--text-sub); font-size: var(--fs-2xs); font-weight: 600; overflow-wrap: anywhere; }
 .combo-create-form{display:grid;gap:12px;padding:12px;min-width:0}.combo-create-form label{display:grid;gap:4px}.combo-create-row{display:grid;grid-template-columns:minmax(0,1fr) 58px 94px auto;gap:6px;align-items:center}.combo-discount-field{display:grid;gap:3px;font-size:11px;color:var(--text-sub)}.combo-create-form .pos-input{width:100%;min-width:0;box-sizing:border-box}
 
 .pos-workspace {

@@ -31,9 +31,9 @@ const props = withDefaults(
   {
     searchPlaceholder: 'Tìm mã #DM, khách hàng, sản phẩm & tồn kho…',
     searchValue: '',
-    terminalCode: 'POS_01 // 80MM',
-    cashierName: 'Cường',
-    cashierRole: 'ADMIN_01',
+    terminalCode: 'Quầy vận hành',
+    cashierName: 'Tài khoản',
+    cashierRole: '',
     pageTitle: '',
     pageSubtitle: ''
   }
@@ -227,7 +227,6 @@ onUnmounted(() => {
 
       <div class="pos-side-foot">
         <b>DOP Mart • Small Money, Big Happy</b>
-        <span>Auto-Rail &amp; Drawer đồng bộ</span>
       </div>
       <div class="pos-user-wrap">
         <button
@@ -237,6 +236,7 @@ onUnmounted(() => {
           aria-haspopup="menu"
           :aria-expanded="userMenuOpen"
           aria-label="Mở menu tài khoản"
+          :title="cashierRole ? `${cashierName} · ${cashierRole}` : cashierName"
           @click="toggleUserMenu"
           ref="userTriggerRef"
         >

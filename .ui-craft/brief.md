@@ -191,3 +191,9 @@ Before marking work complete:
 - In the receipt draft, manual unit cost belongs to the specific line, SKU and purchase unit. Confirm a change of SKU or unit after manual entry, keeping the old value for later without reinterpreting it in the new unit. Navigating back to the on-page list preserves the unsaved draft until it is saved or the operator leaves the page.
 - At `/reports`, period filters and revenue export belong to Doanh thu; category search and inventory export belong to Tồn kho. Revenue links keep their `period` when switching tabs. Do not imply that the stock valuation is historical.
 - Current worklists start with actionable records. Dashboard worklists precede charts, catalog KPIs remain available on demand, receipt/category forms start explicitly from their lists, and Customers uses one shared search.
+
+### Admin critique follow-up: readable operational states
+- Account chrome and the current-staff marker read the authenticated session; never hardcode an operator or role. Treat displayed roles as labels, not an authorization mechanism.
+- Orders use one filter scope for action counts; suppress urgent calls to action when the queue is empty. At touch widths, use a compact action strip plus status/channel selectors above the worklist; keep monetary scope visible in the list footer. Show and print 80 mm receipts from the existing detail panel.
+- Dashboard restock links target the Inventory exception list (`focus=reorder`, optional exact `sku`). Count and prioritize active SKU against persisted physical-stock targets, and display holds and availability separately. Receiving details are read-only; only the draft action can post stock. Manual adjustments show before/after in the same stock unit.
+- Customer history is read-only and scoped to the persisted customer relation. Do not infer loyalty or orders from contact text or show actions without a matching API.
