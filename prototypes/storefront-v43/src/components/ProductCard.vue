@@ -47,7 +47,7 @@ function addSelection() {
     <component :is="unavailable ? 'div' : 'button'" class="shop-card-link" :type="unavailable ? undefined : 'button'" :data-act="unavailable ? undefined : product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="unavailable ? undefined : description">
       <span class="shop-art">
         <span v-if="parts" class="ensemble" :class="'parts-' + parts.length" aria-hidden="true">
-          <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" studio ground ensemble :reflect="i % 2 === 0" />
+          <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" studio ground ensemble />
         </span>
         <span v-else class="pair" :style="singleArtwork ? groundVars(ground) : undefined">
           <i class="shade"></i>
@@ -56,7 +56,7 @@ function addSelection() {
             <ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" />
           </span>
           <span class="main-pack">
-            <ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" ground reflect @floor="ground=$event" @artwork="artwork=$event" />
+            <ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" ground @floor="ground=$event" @artwork="artwork=$event" />
             <StockCloud v-if="unavailable" :held="stockState === 'held'" :product-name="product.name" :style="cloudAnchor" />
           </span>
         </span>

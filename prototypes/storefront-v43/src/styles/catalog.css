@@ -72,7 +72,7 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
 /* Packaging supplies the visible name on this shelf only. Keep the text
    for missing artwork; the detail button retains its full accessible label. */
 .shelf-grid .item.single-artwork:has(.main-pack img) .shop-card-link strong{
- display:flex;align-items:flex-end;justify-content:center;min-height:2.64em
+ display:block;min-height:0
 }
 /* The name sits on the bottom of a two-line box, so it stays the same distance from the price
    whether it takes one or two lines. */
