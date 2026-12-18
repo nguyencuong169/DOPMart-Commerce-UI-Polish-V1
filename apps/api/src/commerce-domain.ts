@@ -88,6 +88,22 @@ export function groupCanEditOwnItems(status:string,expiresAt:Date,isMember:boole
 export function groupCanCheckout(status:string,isOwner:boolean){
  return status==='LOCKED'&&isOwner;
 }
+/** Only the owner cancels, and only before an order exists or while checkout is not running. */
+export function groupCanCancel(status:string,isOwner:boolean,checkoutInProgress=false){
+ return isOwner&&!checkoutInProgress&&(status==='OPEN'||status==='LOCKED');
+}
+/** Members (never the owner) may leave while the group is still open for edits. */
+export function groupCanLeave(status:string,expiresAt:Date,isOwner:boolean,now=new Date()){
+ return !isOwner&&groupIsOpen(status,expiresAt,now);
+}
+/**
+ * After a member leaves: lock when everyone left is ready and items remain (an idle
+ * member no longer blocks the group); clear ready marks when the group became empty.
+ */
+export function groupAfterLeave(remaining:{ready:boolean}[],itemCount:number):'open'|'lock'|'reset'{
+ if(!itemCount)return remaining.some(m=>m.ready)?'reset':'open';
+ return remaining.length>0&&remaining.every(m=>m.ready)?'lock':'open';
+}
 
 
 /** A zero limit means unlimited; cancelled orders do not consume a voucher use. */

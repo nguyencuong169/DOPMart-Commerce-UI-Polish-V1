@@ -11,7 +11,7 @@ import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
 import { groupDeliveryPhone, isGroupFinished, isGroupShoppingPage } from "../utils/groupLifecycle";
-import { rememberGroup, setShoppingMode } from "../stores/groupShopping";
+import { forgetGroup, rememberGroup, setShoppingMode } from "../stores/groupShopping";
 
 type GroupItem = { id:string; productId:string; unitId?:string; quantity:number; product:{id:string;name:string;price:number;unit:string;imagePath?:string|null;active:boolean;inventory?:{quantity:number}} };
 type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:string|null; customer:{id:string;name:string}; items:GroupItem[] };
@@ -62,7 +62,7 @@ function validateDelivery(){
 const myItems=computed(()=>myMember.value?.items||[]);
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
 const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity,0)||0);
-const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian"};
+const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian",CANCELLED:"Đã hủy nhóm"};
 const statusLabel=computed(()=>statusLabels[group.value?.status||""]||"Không xác định");
 let inFlight:Promise<void>|null=null;
 let disposed=false;
@@ -155,6 +155,26 @@ async function closeGroup(){
   try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+group.value.id+"/ready","POST",{}));readyConfirm.value=false;}
   catch{await loadGroup(true);failure.value="Chưa thể chốt phần của bạn. Hãy kiểm tra tồn kho và trạng thái nhóm trước khi thử lại.";}
   finally{busy.value=false;}
+}
+// Owner cancels the whole group; a member leaves it and their group items go with them.
+const exitConfirm=ref(false);
+const canExit=computed(()=>{
+  const g=group.value;
+  return !!g?.isMember&&!finished.value&&!g.order&&!g.checkoutInProgress&&(g.isOwner?(isOpen.value||g.status==="LOCKED"):isOpen.value);
+});
+watch(canExit,value=>{if(!value)exitConfirm.value=false;});
+async function exitGroup(){
+  const g=group.value;
+  if(!g||!canExit.value||busy.value||!synchronized.value)return;
+  busy.value=true;failure.value="";
+  try{
+    if(g.isOwner){acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+g.id+"/cancel","POST",{}));setShoppingMode("personal");}
+    else{await customer.request("/commerce/group-orders/"+g.id+"/leave","POST",{});forgetGroup(g.inviteCode);setShoppingMode("personal");await router.push("/cart");}
+    exitConfirm.value=false;
+  }catch{
+    exitConfirm.value=false;await loadGroup(true);
+    failure.value=g.isOwner?"Không thể hủy nhóm. Nhóm có thể đang thanh toán hoặc đã đặt hàng.":"Không thể rời nhóm. Nhóm có thể đã chốt.";
+  }finally{busy.value=false;}
 }
 async function extendGroup(){
   if(!group.value?.isOwner||!isOpen.value||busy.value||!synchronized.value)return;
@@ -329,6 +349,18 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
             </div>
           </section>
           <section v-if="group.status==='EXPIRED'" class="gs-desk"><h2>Nhóm đã hết giờ</h2><p class="gs-muted">Không có đơn được tạo. Hãy nhờ trưởng nhóm mở phiên mới.</p></section>
+          <section v-if="group.status==='CANCELLED'" class="gs-desk" role="status"><h2>Nhóm đã hủy</h2><p class="gs-muted">{{group.isOwner?'Bạn đã hủy nhóm. Không có đơn được tạo; giỏ cá nhân vẫn giữ nguyên.':'Trưởng nhóm đã hủy nhóm. Không có đơn được tạo.'}}</p></section>
+          <section v-if="canExit" class="gs-exit" :aria-label="group.isOwner?'Hủy nhóm':'Rời nhóm'">
+            <button v-if="!exitConfirm" type="button" class="gs-link" @click="exitConfirm=true">{{group.isOwner?'Hủy nhóm':'Rời nhóm'}}</button>
+            <div v-else class="gs-compact-summary" role="group" :aria-label="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'">
+              <h2>{{group.isOwner?'Hủy nhóm này?':'Rời nhóm này?'}}</h2>
+              <p class="gs-muted">{{group.isOwner?'Mọi thành viên sẽ không thể chọn món hay đặt đơn nữa. Giỏ cá nhân của bạn giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại bằng link mời khi nhóm còn mở.'}}</p>
+              <div class="gs-exit-actions">
+                <button type="button" class="gs-button gs-primary" :disabled="busy||!synchronized" @click="exitGroup">{{group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'}}</button>
+                <button type="button" class="gs-button" :disabled="busy" @click="exitConfirm=false">Giữ nhóm</button>
+              </div>
+            </div>
+          </section>
         </div>
         <section v-if="!finished" class="gs-roster" data-testid="group-cart-panel" aria-label="Giỏ hàng đồng nghiệp">
           <div class="gs-roster-heading">
