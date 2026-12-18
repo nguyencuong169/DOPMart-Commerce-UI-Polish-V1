@@ -438,9 +438,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/HomePage.vue": {
-    "mtime": 1797582035.312259,
-    "seen": 1797582339.640488,
-    "ast_hash": "e99ce403a1a43eeafbc9d053110c7a79",
+    "mtime": 1797583489.608355,
+    "seen": 1797583510.5577574,
+    "ast_hash": "195d69eceeb85d8941dda3e9ff5b6d8d",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/LoginPage.vue": {
