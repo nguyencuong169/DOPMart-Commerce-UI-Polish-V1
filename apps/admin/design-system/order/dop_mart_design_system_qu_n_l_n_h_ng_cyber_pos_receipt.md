@@ -110,3 +110,4 @@ Tài liệu đặc tả **Design System** cho màn hình **Quản lý Đơn hàn
 - Lỗi mạng chỉ giữ bản đã tải khớp chính xác bộ lọc/phạm vi hiện tại, kèm giờ cập nhật. Không đổi trạng thái khi dữ liệu cũ; biên lai phải làm mới trước khi in. Dữ liệu ngoài quyền phải được dọn thay vì giữ.
 - Dùng “Người nhận” cùng dòng “Tài khoản đặt” khi hai người khác nhau. Kênh DOP App được ghi cho checkout mới; đơn lịch sử thiếu căn cứ vẫn “Chưa xác định”. Hai kênh chưa ghi nhận không xuất hiện trong bộ lọc.
 - Trình tự đưa bản này vào DB hiện có: chạy migration bổ sung cột nguồn đơn trước khi đưa phiên bản API mới lên. Không dùng setup/reset để nâng cấp schema. Không hồi tố đơn cũ.
+- Khi phản hồi đổi trạng thái bị mất hoặc trả lỗi máy chủ, đọc lại danh sách và đúng đơn liên quan (kể cả khi đơn đã rời bộ lọc). Không gửi lại lệnh ghi. Chỉ báo trạng thái đã được đối chiếu; nếu chưa đọc được, yêu cầu làm mới trước khi thao tác.

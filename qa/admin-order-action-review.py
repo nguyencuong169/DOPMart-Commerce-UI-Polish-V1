@@ -121,6 +121,40 @@ with sync_playwright() as p:
  expect(print_button).to_be_focused()
  assert pg.evaluate('window.printCalls')==0
  print('PASS: stale receipt blocked until inline refresh; completed mutations announce status and restore focus.')
+ # A 503 may arrive before or after the server commits. Reconcile with reads only.
+ pg.keyboard.press('Escape')
+ expect(fresh).to_have_count(0)
+ uncertain_patch='**/api/admin/orders/'+shipping
+ fail_after_commit=False
+ uncertain_attempts=[]
+ before_uncertain=inv()
+ def throw_uncertain_response(route):
+  if route.request.method!='PATCH':
+   route.continue_();return
+  uncertain_attempts.append(route.request.post_data_json)
+  if fail_after_commit:
+   actual=route.fetch()
+   assert actual.ok,actual.text()
+  route.fulfill(status=503,json={'message':'QA write response unavailable'})
+ pg.route(uncertain_patch,throw_uncertain_response)
+ def complete_from_list():
+  command(row(shipping),'Xác nhận đã giao')
+  command(confirm('Xác nhận đã giao đơn?'),'Xác nhận đã giao')
+ complete_from_list()
+ expect(pg.get_by_role('status').filter(has_text='Trạng thái chưa khớp')).to_be_visible()
+ expect(row(shipping)).to_contain_text('Đang giao')
+ assert current(shipping)['status']=='shipping' and inv()==before_uncertain
+ assert len(uncertain_attempts)==1
+ fail_after_commit=True
+ complete_from_list()
+ expect(pg.get_by_role('status').filter(has_text=re.compile('Đã đối chiếu.*Đã giao'))).to_be_in_viewport()
+ expect(row(shipping)).to_have_count(0)
+ assert len(uncertain_attempts)==2
+ assert current(shipping)['status']=='completed'
+ assert len([x for x in current(shipping)['statusHistory'] if x['status']=='completed'])==1
+ assert inv()=={'quantity':before_uncertain['quantity']-6,'held':before_uncertain['held']-6}
+ pg.unroute(uncertain_patch)
+ print('PASS: uncertain write before/after commit reconciles without automatically retrying PATCH.')
  # Long IDs and account names must not push the status outside a 320 px card.
  narrow='qa-long-id-without-spaces-abcdefghijklmnopqrstuvwxyz'
  narrow_order={**read('/admin/orders/'+shipping),'id':narrow,'status':'pending',

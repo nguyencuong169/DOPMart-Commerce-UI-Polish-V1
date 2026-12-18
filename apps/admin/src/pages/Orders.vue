@@ -75,6 +75,7 @@ const snapshot = ref<WorklistSnapshot | null>(null);
 const failure = ref<{ key: string; message: string } | null>(null);
 const mutationError = ref("");
 const conflictNotice = ref("");
+const mutationFeedback = ref<HTMLElement | null>(null);
 const actionNotice = ref<{ id: string; text: string } | null>(null);
 const loading = ref(true);
 const mutating = ref(false);
@@ -340,6 +341,34 @@ const reviewedStep = ref<{ order: Order; status: ConfirmableStep } | null>(null)
 function stepNeedsConfirmation(status: string): status is ConfirmableStep {
   return Object.hasOwn(stepConfirmations, status);
 }
+function mayHaveWritten(err: unknown) {
+  return !(err instanceof AdminRequestError) || err.status === 408 || err.status >= 500;
+}
+async function reconcileOrderWrite(id: string, targetStatus: string) {
+  // A timeout can occur after the transaction commits. Read state; never send PATCH again.
+  conflictNotice.value = "Mất phản hồi từ máy chủ. Đang đối chiếu lại trạng thái đơn…";
+  const refreshed = await load();
+  let actual = refreshed ? results.value?.rows.find(item => item.id === id) : undefined;
+  if (refreshed && !actual && selectedOrder.value?.id === id && !isReceiptStale.value) {
+    actual = selectedOrder.value;
+  }
+  if (refreshed && !actual) {
+    try {
+      // Completed/cancelled orders may have left a backlog or status filter.
+      actual = await adminRequest<Order>("/orders/" + encodeURIComponent(id));
+    } catch (err) {
+      if (accessDenied(err)) await load();
+    }
+  }
+  if (!actual) {
+    conflictNotice.value = "Chưa xác minh được kết quả. Chọn Làm mới trước khi thao tác tiếp; hệ thống không gửi lại lệnh.";
+  } else if (actual.status === targetStatus) {
+    conflictNotice.value = "";
+    actionNotice.value = { id, text: `Đã đối chiếu: đơn ${id} đang ở trạng thái ${statusLabels[actual.status]?.label || actual.status}.` };
+  } else {
+    conflictNotice.value = `Đã tải lại đơn ${id}: ${statusLabels[actual.status]?.label || actual.status}. Trạng thái chưa khớp thao tác vừa chọn; hãy kiểm tra trước khi thử lại.`;
+  }
+}
 async function change(order: Order, status: string, event: MouseEvent) {
   if (!canMutate.value || confirmOpen.value) return;
   const triggeredWithFocus = document.activeElement === event.currentTarget;
@@ -357,6 +386,7 @@ async function change(order: Order, status: string, event: MouseEvent) {
   mutationError.value = "";
   conflictNotice.value = "";
   actionNotice.value = null;
+  let reconciled = false;
   try {
     await adminRequest("/orders/" + encodeURIComponent(id), "PATCH", { status, expectedStatus });
     await load();
@@ -367,6 +397,12 @@ async function change(order: Order, status: string, event: MouseEvent) {
       conflictNotice.value = refreshed
         ? "Đơn vừa được cập nhật đồng thời. Danh sách đã tải lại; hãy kiểm tra trạng thái mới."
         : "Đơn vừa được cập nhật đồng thời. Chọn Làm mới trước khi thao tác tiếp.";
+    } else if (accessDenied(err)) {
+      await load();
+      mutationError.value = "Không thể cập nhật vì tài khoản không có quyền hoặc phiên đăng nhập đã hết hạn.";
+    } else if (mayHaveWritten(err)) {
+      reconciled = true;
+      await reconcileOrderWrite(id, status);
     } else {
       mutationError.value = "Cập nhật trạng thái đơn hàng thất bại. Kiểm tra lại trước khi thử lại.";
     }
@@ -376,6 +412,7 @@ async function change(order: Order, status: string, event: MouseEvent) {
     if (triggeredWithFocus && document.activeElement === document.body) {
       (panelOpen.value ? receiptPanel.value : listHeading.value)?.focus({ preventScroll: true });
     }
+    if (reconciled && !panelOpen.value) mutationFeedback.value?.scrollIntoView({ block: "nearest" });
   }
 }
 function openOrder(order: Order, event: MouseEvent) {
@@ -471,9 +508,11 @@ onUnmounted(() => {
       Bấm «Làm mới» trước khi xử lý đơn.</span>
   </PosAlertBar>
   <PosError v-else-if="error && !isRefreshing" :message="error" tone="coral" />
-  <PosError v-if="mutationError && !panelOpen" :message="mutationError" tone="coral" />
-  <PosAlertBar v-if="conflictNotice && !panelOpen" tone="sky" role="status">{{ conflictNotice }}</PosAlertBar>
-  <PosAlertBar v-if="actionNotice && !panelOpen" tone="neon" role="status">{{ actionNotice.text }}</PosAlertBar>
+  <div v-if="!panelOpen && (mutationError || conflictNotice || actionNotice)" ref="mutationFeedback" class="order-mutation-feedback">
+    <PosError v-if="mutationError" :message="mutationError" tone="coral" />
+    <PosAlertBar v-if="conflictNotice" tone="sky" role="status">{{ conflictNotice }}</PosAlertBar>
+    <PosAlertBar v-if="actionNotice" tone="neon" role="status">{{ actionNotice.text }}</PosAlertBar>
+  </div>
 
     <section v-if="scopeResults" class="pos-kpis orders-kpis"
       :class="{ 'orders-kpis--backlog': isBacklog }" aria-label="Chỉ số đơn hàng">
@@ -933,6 +972,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.order-mutation-feedback { scroll-margin-top: 12px; }
 .order-confirm-summary {
   display: grid; gap: 5px; margin: 0 0 12px; padding: 8px 10px;
   border: 1px dashed var(--line-bright); border-radius: 8px;
