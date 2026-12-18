@@ -22,6 +22,7 @@ import PosStatusTag from '../components/common/PosStatusTag.vue';
 import type { Combo } from '../store';
 import { resolveAdminProductImageUrl } from '../utils/productImage';
 import { matchesAdminSearch } from '../utils/adminSearch';
+import { comboSellingToggle, comboStatusDetails, type ComboStatusGroup } from '../utils/comboStatus';
 
 const s = useAdmin();
 const route=useRoute();
@@ -30,25 +31,20 @@ const { showToast } = useToast();
 const combos = computed(() => s.combos);
 const comboError = computed(() => s.comboError);
 const catalogCount = computed(() => combos.value.length);
-function comboStatusLabel(c: {isActive:boolean;status:string;availableSets:number;availabilityReason?:string}) { return !c.isActive||c.status==='paused'?'Tạm ngừng':c.availabilityReason==='scheduled'?'Theo khung giờ':c.availabilityReason==='invalid'?'Cấu hình không khả dụng':c.availabilityReason==='limit'?'Hết suất giới hạn':c.availableSets>0?'Còn hàng':'Thiếu tồn kho thành phần'; }
+const comboStatusLabel = (combo: Combo) => comboStatusDetails(combo).label;
 function comboItemImage(item: { imagePath?: string | null }): string { return resolveAdminProductImageUrl(item.imagePath); }
 
 const loaded = ref(false);
-type ComboFilter = 'all' | 'active' | 'scheduled' | 'paused' | 'unavailable';
+type ComboFilter = 'all' | ComboStatusGroup;
 const filterStatus = ref<ComboFilter>('all');
-function comboFilterKey(c: Combo): Exclude<ComboFilter,'all'> {
- if(!c.isActive || c.status==='paused') return 'paused';
- if(c.availabilityReason==='scheduled') return 'scheduled';
- if(c.status==='active' && c.availableSets>0) return 'active';
- return 'unavailable';
-}
+const comboFilterKey = (combo: Combo) => comboStatusDetails(combo).group;
 const headerSearch = useAdminHeaderSearch();
 const { setActions: setHeaderActions, clearActions: clearHeaderActions } = provideHeaderActions();
 const createdPeriod = ref<'all' | PeriodKey>('all');
 const statusOptions: { key: ComboFilter; label: string }[] = [
   { key: 'all', label: 'Tất cả' },
   { key: 'active', label: 'Đang bán' },
-  { key: 'scheduled', label: 'Chờ mở bán' },
+  { key: 'scheduled', label: 'Theo lịch' },
   { key: 'paused', label: 'Tạm ngừng' },
   { key: 'unavailable', label: 'Chưa khả dụng' },
 ];
@@ -228,8 +224,17 @@ function closePanel() {
 async function toggleCombo(c: Combo) {
   if(saving.value||confirmOpen.value)return;
   saving.value=true;
-  const opening=!c.isActive||c.status==='paused';
-  try{const updated=await s.updateCombo(c.id,{isActive:true,status:opening?'active':'paused'});if(selectedCombo.value?.id===updated.id)selectedCombo.value=updated;showToast(opening?(comboFilterKey(updated)==='active'?'Đã mở bán combo':'Đã bật combo · '+comboStatusLabel(updated)):'Đã tắt combo',opening&&comboFilterKey(updated)!=='active'?'amber':'neon');}catch{showToast('Không cập nhật được combo','coral');}finally{saving.value=false;}
+  const { opening, payload } = comboSellingToggle(c);
+  try {
+    const updated = await s.updateCombo(c.id, payload);
+    if (selectedCombo.value?.id === updated.id) selectedCombo.value = updated;
+    const status = comboStatusDetails(updated);
+    showToast(opening ? `Đã bật bán · ${status.label}` : 'Đã tắt bán combo', opening && status.group !== 'active' ? 'amber' : 'neon');
+  } catch {
+    showToast('Không cập nhật được combo', 'coral');
+  } finally {
+    saving.value = false;
+  }
 }
 
 async function removeCombo(c: Combo) {
@@ -317,13 +322,13 @@ onUnmounted(clearHeaderActions);
               <td class="mono" style="font-size:var(--fs-2xs);color:var(--text-sub);">{{ formatTimeRange(c) }}</td>
               <td class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.availableSets }} suất</td>
               <td>
-                <PosStatusTag :label="comboStatusLabel(c)" :tone="comboFilterKey(c)==='active' ? 'neon' : comboFilterKey(c)==='scheduled' ? 'amber' : 'coral'" />
+                <PosStatusTag :label="comboStatusLabel(c)" :tone="comboStatusDetails(c).tone" />
               </td>
               <td>
                 <div class="act-group">
                   <button type="button" class="act-btn act-btn--go" :disabled="saving" @click="openDetail(c)">Xem chi tiết</button>
                   <button type="button" class="act-btn" :disabled="saving" @click="openEdit(c)">Sửa</button>
-                  <button type="button" class="act-btn" :disabled="saving" @click="toggleCombo(c)">{{ c.isActive&&c.status!=='paused' ? 'Tắt bán' : 'Mở bán' }}</button>
+                  <button type="button" class="act-btn" :disabled="saving" @click="toggleCombo(c)">{{ comboSellingToggle(c).label }}</button>
                   <button type="button" class="act-btn act-btn--coral" :disabled="saving" @click="removeCombo(c)">Xoá</button>
                 </div>
               </td>
@@ -336,14 +341,14 @@ onUnmounted(clearHeaderActions);
         <div v-for="c in filteredCombos" :key="c.id" class="m-order-card">
           <div class="m-order-top">
             <span class="mono" style="font-weight:800;color:var(--text-ink);">{{ c.code }} • {{ c.name }}</span>
-            <PosStatusTag :label="comboStatusLabel(c)" :tone="comboFilterKey(c)==='active' ? 'neon' : comboFilterKey(c)==='scheduled' ? 'amber' : 'coral'" size="sm" />
+            <PosStatusTag :label="comboStatusLabel(c)" :tone="comboStatusDetails(c).tone" size="sm" />
           </div>
           <div style="font-size:var(--fs-xs);color:var(--text-dim);">{{ (c.itemsResolved ?? []).length }} SKU • {{ money(c.comboPrice) }}</div>
           <div class="m-order-foot">
             <span class="mono" style="font-weight:800;color:var(--neon);">{{ c.availableSets }} suất • tiết kiệm {{ money(c.totalDiscount ?? 0) }} / gói</span>
             <button type="button" class="act-btn act-btn--go" :disabled="saving" @click="openDetail(c)">Chi tiết</button>
             <button type="button" class="act-btn" :disabled="saving" @click="openEdit(c)">Sửa</button>
-            <button type="button" class="act-btn" :disabled="saving" @click="toggleCombo(c)">{{ c.isActive&&c.status!=='paused' ? 'Tắt bán' : 'Mở bán' }}</button>
+            <button type="button" class="act-btn" :disabled="saving" @click="toggleCombo(c)">{{ comboSellingToggle(c).label }}</button>
             <button type="button" class="act-btn act-btn--coral" :disabled="saving" @click="removeCombo(c)">Xoá</button>
           </div>
         </div>

@@ -17,6 +17,7 @@ import { useToast } from "../composables/useToast";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import { matchesAdminSearch } from "../utils/adminSearch";
+import { comboSellingToggle, comboStatusDetails, type ComboStatusGroup } from "../utils/comboStatus";
 import { voucherStates, voucherStatus } from "../utils/voucherStatus";
 import type {
   ProductStatusFilter,
@@ -78,8 +79,9 @@ type Combo = {
   dailyHours: string;
   quantitySold: number;
   allowStackPromo: boolean;
-  status: string;
-  availabilityReason?: string;
+  status: ComboStatusGroup;
+  statusDetails: ReturnType<typeof comboStatusDetails>;
+  toggleLabel: string;
   itemsResolved?: ComboItem[];
   totalRetail?: number;
   totalDiscount?: number;
@@ -103,6 +105,7 @@ const categoryFilter = ref<string>("all");
 const voucherStatusFilter = ref("all");
 const comboStatusFilter = ref("all");
 const promoWrites = ref(new Set<string>());
+const comboWrites = ref(new Set<string>());
 const promoClock = ref(Date.now());
 let promoTimer: ReturnType<typeof setInterval>;
 onMounted(() => { promoTimer = setInterval(() => { promoClock.value = Date.now(); }, 15_000); });
@@ -263,28 +266,30 @@ const promoList = computed<PromoView[]>(() => catalog.promotions.map(mapPromotio
 const promoCount = computed(() => promoList.value.length);
 const activePromoCount = computed(() => promoList.value.filter((p) => p.status === "active").length);
 
-const comboData = computed<Combo[]>(() => catalog.combos.map((c) => ({
-  code: c.code,
-  name: c.name,
-  items: c.items.map((i) => ({ sku: i.productId, qty: i.qty })),
-  comboPrice: c.comboPrice,
-  startDate: c.startDate ? new Date(c.startDate).toLocaleDateString("vi-VN") : "",
-  endDate: c.endDate ? new Date(c.endDate).toLocaleDateString("vi-VN") : "",
-  dailyHours: c.dailyHours ?? "",
-  quantitySold: c.quantitySold,
-  allowStackPromo: false,
-  status: c.availabilityReason === "available" ? "active" : c.availabilityReason === "scheduled" ? "scheduled" : "paused",
-  availabilityReason: c.availabilityReason,
-  itemsResolved: c.itemsResolved,
-  totalRetail: c.totalRetail,
-  totalDiscount: c.totalDiscount,
-  savePct: c.savePct,
-  availableSets: c.availableSets,
-})));
+const comboData = computed<Combo[]>(() => catalog.combos.map((c) => {
+  const statusDetails = comboStatusDetails(c, promoClock.value);
+  return {
+    code: c.code,
+    name: c.name,
+    items: c.items.map((i) => ({ sku: i.productId, qty: i.qty })),
+    comboPrice: c.comboPrice,
+    startDate: c.startDate ? new Date(c.startDate).toLocaleDateString("vi-VN") : "",
+    endDate: c.endDate ? new Date(c.endDate).toLocaleDateString("vi-VN") : "",
+    dailyHours: c.dailyHours ?? "",
+    quantitySold: c.quantitySold,
+    allowStackPromo: false,
+    status: statusDetails.group,
+    statusDetails,
+    toggleLabel: comboSellingToggle(c).label,
+    itemsResolved: c.itemsResolved,
+    totalRetail: c.totalRetail,
+    totalDiscount: c.totalDiscount,
+    savePct: c.savePct,
+    availableSets: c.availableSets,
+  };
+}));
 
 const comboCount = computed(() => catalog.combos.length);
-const activeComboCount = computed(() => comboData.value.filter((c) => c.status === "active").length);
-const scheduledComboCount = computed(() => comboData.value.filter((c) => c.status === "scheduled").length);
 const totalComboSold = computed(() => catalog.combos.reduce((n, c) => n + c.quantitySold, 0));
 
 function formatVnd(amount: number): string {
@@ -389,14 +394,22 @@ const filteredVouchers = computed(() => voucherSearchResults.value.filter(
   (p) => voucherStatusFilter.value === "all" || p.status === voucherStatusFilter.value,
 ));
 
-const filteredCombos = computed(() => {
-  return comboData.value.filter((c) => {
-    const mStatus = comboStatusFilter.value === "all" || c.status === comboStatusFilter.value;
-    const calc = evaluateComboBreakdown(c);
-    const mQ = matchesAdminSearch(searchQuery.value, c.code, c.name, c.dailyHours, c.status, calc.itemsResolved?.map((l) => `${l.sku} ${l.name}`));
-    return mStatus && mQ;
-  });
-});
+const comboSearchResults = computed(() => comboData.value.filter(c => {
+  const calc = evaluateComboBreakdown(c);
+  return matchesAdminSearch(searchQuery.value, c.code, c.name, c.dailyHours, c.statusDetails.label, calc.itemsResolved?.map(l => `${l.sku} ${l.name}`));
+}));
+const comboStatusOptions = computed(() => [
+  { label: 'Mọi trạng thái', value: 'all' },
+  ...[
+    { value: 'active', label: 'Đang bán' },
+    { value: 'scheduled', label: 'Theo lịch' },
+    { value: 'paused', label: 'Tạm ngừng' },
+    { value: 'unavailable', label: 'Chưa khả dụng' },
+  ].map(o => ({ ...o, label: `${o.label} (${comboSearchResults.value.filter(c => c.status === o.value).length})` })),
+]);
+const filteredCombos = computed(() => comboSearchResults.value.filter(c =>
+  comboStatusFilter.value === 'all' || c.status === comboStatusFilter.value,
+));
 
 const pageSize = 5;
 const voucherPage = ref(1);
@@ -608,10 +621,19 @@ function openPromoCoupon(code: string) {
 }
 
 async function toggleComboStatus(code: string) {
-  const c=catalog.combos.find(item=>item.code===code);if(!c)return;
-  const status=c.isActive&&c.status==='active'?'paused':'active';
-  try{await catalog.updateCombo(c.id,{status,isActive:true});showToast('Đã cập nhật combo','neon');}
-  catch{showToast('Không cập nhật được combo','coral');}
+  const combo = catalog.combos.find(item => item.code === code);
+  if (!combo || comboWrites.value.has(code)) return;
+  comboWrites.value.add(code);
+  const { opening, payload } = comboSellingToggle(combo);
+  try {
+    const updated = await catalog.updateCombo(combo.id, payload);
+    const status = comboStatusDetails(updated);
+    showToast(opening ? `Đã bật bán · ${status.label}` : 'Đã tắt bán combo', opening && status.group !== 'active' ? 'amber' : 'neon');
+  } catch {
+    showToast('Không cập nhật được combo', 'coral');
+  } finally {
+    comboWrites.value.delete(code);
+  }
 }
 
 const sampleCombo = computed(() => comboData.value.find(c => c.status === "active") ?? comboData.value[0]);
@@ -626,7 +648,7 @@ function openComboReceipt(code: string) {
     : null;
   const isActive = c.status === "active";
   const stampCls = isActive ? "r80-status-stamp--done" : c.status === "scheduled" ? "r80-status-stamp--go" : "r80-status-stamp--wait";
-  const stampText = isActive ? "● ĐANG MỞ BÁN" : c.status === "scheduled" ? "◷ THEO KHUNG GIỜ" : "❚❚ TẠM NGƯNG";
+  const stampText = c.statusDetails.label.toLocaleUpperCase("vi");
   drawerTitle.value = `BILL_COMBO_80MM // ${c.code}`;
   drawerBody.value = `
     <div class="thermal-paper-wrap">
@@ -946,48 +968,14 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       id="comboSection"
     >
       <PosPanelHead
-        title="Danh sách gói combo sản phẩm"
-        subtitle="Gộp nhiều SKU thành gói Combo • Phân bổ tiền giảm từng món • Khung giờ Available &amp; Tồn kho khả dụng"
+        title="Danh sách combo"
+        subtitle="Lịch bán, suất khả dụng và mức giảm của từng gói"
         :tagLabel="`HIỂN THỊ ${filteredCombos.length} / ${comboCount} COMBO`"
         tagTone="amber"
       />
 
       <div class="filter-toolbar">
-        <div class="pos-mini-tabs" id="comboStatusTabs">
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: comboStatusFilter === 'all' }"
-            @click="comboStatusFilter = 'all'"
-          >
-            Tất cả (<span id="ccnt-all">{{ comboCount }}</span>)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: comboStatusFilter === 'active' }"
-            @click="comboStatusFilter = 'active'"
-          >
-            Đang mở bán (<span id="ccnt-active">{{ activeComboCount }}</span>)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: comboStatusFilter === 'scheduled' }"
-            @click="comboStatusFilter = 'scheduled'"
-          >
-            Theo khung giờ (<span id="ccnt-scheduled">{{ scheduledComboCount }}</span>)
-          </button>
-          <button
-            type="button"
-            class="pos-mini-tab"
-            :class="{ active: comboStatusFilter === 'paused' }"
-            @click="comboStatusFilter = 'paused'"
-          >
-            Tạm ngưng (<span id="ccnt-paused">{{ comboCount - activeComboCount - scheduledComboCount }}</span>)
-          </button>
-        </div>
-
+        <PosSelect v-model="comboStatusFilter" :options="comboStatusOptions" aria-label="Trạng thái combo" />
         <PosPagination v-if="comboPages > 1" v-model:page="comboPage" :total-pages="comboPages" label="Phân trang combo" />
       </div>
 
@@ -1011,7 +999,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
               :key="c.code"
               class="promo-row"
             >
-              <td class="mono" style="white-space: nowrap;">
+              <td class="mono">
                 <div style="font-weight: 800; color: var(--amber);">
                   {{ c.code }}
                 </div>
@@ -1036,7 +1024,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                   </span>
                 </div>
               </td>
-              <td class="mono" style="white-space: nowrap;">
+              <td class="mono">
                 <div
                   style="font-size: var(--fs-2xs); color: var(--text-dim); text-decoration: line-through;"
                 >
@@ -1056,16 +1044,16 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
               </td>
               <td
                 class="mono"
-                style="white-space: nowrap; font-size: var(--fs-2xs);"
+                style="font-size: var(--fs-2xs);"
               >
-                <div style="color: var(--text-ink); font-weight: 700;">
-                  ⏰ {{ c.dailyHours }}
+                <div v-if="c.dailyHours" style="color: var(--text-ink); font-weight: 700;">
+                  {{ c.dailyHours }}
                 </div>
                 <div style="color: var(--text-dim);">
                   {{ c.startDate }} → {{ c.endDate }}
                 </div>
               </td>
-              <td class="mono" style="white-space: nowrap;">
+              <td class="mono">
                 <span
                   class="tag-pos"
                   :class="
@@ -1077,30 +1065,18 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                   {{ (c.availableSets || 0) }} suất
                 </span>
               </td>
-              <td style="white-space: nowrap;">
-                <span
-                  class="tag-pos"
-                  :class="
-                    `tag-pos--${
-                      c.status === 'active'
-                        ? 'neon'
-                        : c.status === 'scheduled'
-                        ? 'sky'
-                        : 'amber'
-                    }`
-                  "
-                >
-                  {{ c.status === 'active' ? 'Đang mở bán' : c.status === 'scheduled' ? 'Theo khung giờ' : 'Tạm ngưng' }}
-                </span>
+              <td>
+                <PosStatusTag :label="c.statusDetails.label" :tone="c.statusDetails.tone" />
               </td>
-              <td style="white-space: nowrap;">
+              <td>
                 <div class="act-group">
                   <button
                     type="button"
                     class="act-btn act-btn--go"
+                    :disabled="comboWrites.has(c.code)"
                     @click.stop="toggleComboStatus(c.code)"
                   >
-                    {{ c.status === 'active' ? 'Tạm ngưng' : 'Mở bán' }}
+                    {{ c.toggleLabel }}
                   </button>
                   <button
                     type="button"
@@ -1132,22 +1108,9 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
         >
           <div class="m-promo-top">
             <span class="mono" style="font-weight: 800; color: var(--amber);">
-              {{ c.code }} • {{ c.dailyHours }}
+              {{ c.code }}{{ c.dailyHours ? ` • ${c.dailyHours}` : "" }}
             </span>
-            <span
-              class="tag-pos"
-              :class="
-                `tag-pos--${
-                  c.status === 'active'
-                    ? 'neon'
-                    : c.status === 'scheduled'
-                    ? 'sky'
-                    : 'amber'
-                }`
-              "
-            >
-              {{ c.status === 'active' ? 'Đang mở bán' : c.status === 'scheduled' ? 'Theo khung giờ' : 'Tạm ngưng' }}
-            </span>
+            <PosStatusTag :label="c.statusDetails.label" :tone="c.statusDetails.tone" size="sm" />
           </div>
           <div>
             <div class="promo-title">{{ c.name }}</div>
@@ -1173,6 +1136,9 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
             >
               Còn {{ c.availableSets }} suất
             </span>
+            <button type="button" class="act-btn" :disabled="comboWrites.has(c.code)" @click.stop="toggleComboStatus(c.code)">
+              {{ c.toggleLabel }}
+            </button>
             <button
               type="button"
               class="act-btn act-btn--go"
@@ -1324,15 +1290,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
-.pos-mini-tabs {
-  display: inline-flex;
-  background: var(--bg-pos);
-  border: 1.5px dashed var(--line-crisp);
-  border-radius: 8px;
-  padding: 3px;
-  gap: 3px;
-  flex-wrap: wrap;
-}
 /* TABLE WITH OVERFLOW + STICKY HEADER (fixes detector findings) */
 .pos-table-wrap {
   width: 100%;
@@ -1367,6 +1324,38 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   font-weight: 600;
   vertical-align: middle;
 }
+/* Keep the status and both row actions visible on standard desktop screens. */
+#comboTable {
+  table-layout: fixed;
+  min-width: 740px;
+}
+#comboTable th,
+#comboTable td {
+  box-sizing: border-box;
+  padding-inline: 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#comboTable th:nth-child(1) { width: 14%; }
+#comboTable th:nth-child(2) { width: 25%; }
+#comboTable th:nth-child(3) { width: 14%; }
+#comboTable th:nth-child(4) { width: 13%; }
+#comboTable th:nth-child(5) { width: 8%; }
+#comboTable th:nth-child(6) { width: 15%; }
+#comboTable th:nth-child(7) { width: 11%; }
+#comboTable .combo-item-chip {
+  display: inline-block;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#comboTable td:nth-child(6) :deep(.tag-pos) {
+  white-space: normal;
+}
+#comboTable .act-group {
+  display: grid;
+  align-items: stretch;
+}
+#comboTable .act-btn { white-space: nowrap; }
 .pos-table tbody tr {
   cursor: pointer;
   transition: background-color 0.14s ease;
@@ -1961,7 +1950,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
 }
 @media (max-width: 640px) {
   .module-tab-btn,
-  .pos-mini-tab,
   .m-promo-foot > .act-btn {
     min-height: 44px;
   }
@@ -1980,9 +1968,6 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   }
   .tag-pos--sky {
     white-space: normal;
-  }
-  .pos-mini-tabs {
-    width: 100%;
   }
   .m-promo-foot > .act-btn {
     flex: 1 1 calc(50% - 8px);
