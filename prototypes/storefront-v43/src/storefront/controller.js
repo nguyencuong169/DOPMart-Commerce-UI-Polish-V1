@@ -2705,7 +2705,10 @@ document.addEventListener('click',e=>{
   case 'prev':step(-1);break
   case 'slide':go('home',i);break
   case 'close':closeDrawer();break
-  case 'browse':go('shelf',0);break
+  case 'browse':
+   if(route.view==='detail'&&shopOrigin?.view==='shelf'&&!searchReturn)backFromDetail()
+   else go('shelf',0)
+   break
   case 'more':if(route.view==='shelf')closeDrawer();else go('shop',route.view==='shop'&&route.i!==5?route.i:0);break
   case 'back':backFromDetail();break
   case 'shop-section':go('shop',i);break

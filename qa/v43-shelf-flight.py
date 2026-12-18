@@ -14,7 +14,8 @@ Element.prototype.animate=function(frames, options) {
   const m=new DOMMatrix(frames.at(-1).transform);
   flights.push({phase,src:this.firstElementChild.src,end:[
    from.left+m.e,from.top+m.f,from.width*m.a,from.height*m.d],
-   start:[from.left,from.top,from.width,from.height]});
+   start:[from.left,from.top,from.width,from.height],
+   destination:this.children[1]?.src});
  }
  return animate.apply(this,arguments);
 };"""
@@ -57,7 +58,9 @@ def case(page, width, height, reduced):
     expect(target).to_be_visible()
     detail=box(target)
     # The in-app Back hits the same history path as Android/browser Back.
-    page.locator('#stage>.detail .return-list-heading').evaluate('el=>el.click()')
+    back=page.locator('#stage>.detail :is(.return-list-heading,.return-list-purchase):visible').first
+    back.focus()
+    page.keyboard.press('Enter')
     expect(card).to_be_focused()
     expect(ghost).to_have_count(0)
     expect(pack).to_be_visible()
@@ -86,6 +89,37 @@ def case(page, width, height, reduced):
         expect(card).to_be_focused()
         expect(ghost).to_have_count(0)
         assert not errors,errors
+    if width==1440 and not reduced:
+        # The app bar previously opened a new unfiltered shelf and skipped the return animation.
+        page.evaluate('flights.length=0')
+        card.click()
+        expect(target).to_be_visible()
+        expect(ghost).to_have_count(0)
+        page.locator('#nav [data-act=browse]').click()
+        expect(card).to_be_focused()
+        expect(ghost).to_have_count(0)
+        expect(page).to_have_url(re.compile(r'#san-pham\?category=drinks$'))
+        events=page.evaluate('flights')
+        assert [event['phase'] for event in events]==['open','back'],events
+        close(events[1]['end'],box(pack))
+
+        # The product remains the same even if Detail is showing a different sale unit.
+        page.evaluate('flights.length=0')
+        card.click()
+        expect(ghost).to_have_count(0)
+        page.locator('.sale-unit-options button').filter(has_text='Lốc 3 lon 250ml').click()
+        artwork=target.locator('img') if target.evaluate("node=>node.tagName!=='IMG'") else target
+        expect(artwork).to_have_attribute('src',re.compile(r'/pack\.webp$'))
+        artwork.evaluate("node=>node.decode()")
+        page.locator('#stage>.detail .detail-stage .feature').evaluate(
+            "node=>Promise.allSettled(node.getAnimations({subtree:true}).map(a=>a.finished))")
+        page.locator('.return-list-heading:visible').click()
+        expect(card).to_be_focused()
+        expect(ghost).to_have_count(0)
+        events=page.evaluate('flights')
+        assert [event['phase'] for event in events]==['open','back'],events
+        assert events[1]['src'].endswith('/pack.webp') and events[1]['destination'].endswith('/can.webp'),events
+        close(events[1]['end'],box(pack))
     print(f'PASS {width}×{height} reduce={reduced}: exact image, landing, scroll, filter and focus',flush=True)
 
 if __name__=='__main__':

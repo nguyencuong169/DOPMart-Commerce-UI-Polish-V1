@@ -15,7 +15,7 @@ function picture(pack: HTMLElement, pixels?: HTMLImageElement) {
  const img = pack instanceof HTMLImageElement ? pack : pack.querySelector('img')
  if (!img) return
  const src = img.currentSrc || img.src
- const natural = img.naturalWidth ? img : pixels
+ const natural = img.naturalWidth ? img : pixels && (pixels.currentSrc || pixels.src) === src ? pixels : undefined
  if (!src || !natural?.naturalWidth || !natural.naturalHeight) return
  const frame = rect(img.closest('.ground-art-window') ?? pack)
  const box = rect(img), style = getComputedStyle(img)
@@ -73,7 +73,7 @@ export function playShelfFlight(
  const {source,opening}=flight
  const targetPack=shelfFlightTarget(screen,flight)
  const target=targetPack&&picture(targetPack,source.img)
- if (!target || target.src !== source.src || !onScreen(target.frame,header) ||
+ if (!target || (opening && target.src !== source.src) || !onScreen(target.frame,header) ||
      flight.viewport[0]!==innerWidth || flight.viewport[1]!==innerHeight ||
      matchMedia('(prefers-reduced-motion: reduce)').matches) return
  const {ghost,copy}=pinned
@@ -84,10 +84,25 @@ export function playShelfFlight(
  const animations:Animation[]=[]
  const track=(a:Animation|undefined)=>{if(a)animations.push(a);return a}
  const sx=b.width/a.width,sy=b.height/a.height
+ const artTravel=[{transform:flightTransform(0,0,1,1)},
+  {transform:flightTransform(next.x/sx-old.x,next.y/sy-old.y,next.width/(old.width*sx),next.height/(old.height*sy))}]
+ track(animate(copy,artTravel,duration,0,ease,'both'))
+ // Detail can be showing a lốc while the catalog slot still shows a lon/hộp.
+ // Bring the selected package back, then blend to the catalog's own artwork
+ // before handing off at that slot. Never use a different product's image.
+ if(!opening&&target.src!==source.src){
+  const incoming=copy.cloneNode() as HTMLImageElement
+  incoming.src=target.src
+  incoming.style.opacity='0'
+  ghost.append(incoming)
+  track(animate(incoming,artTravel,duration,0,ease,'both'))
+  const fade=[{opacity:0,offset:0},{opacity:0,offset:.43},{opacity:1,offset:.86},{opacity:1,offset:1}]
+  track(animate(incoming,fade,duration,0,'linear','both'))
+  track(animate(copy,fade.map(frame=>({...frame,opacity:1-frame.opacity})),duration,0,'linear','both'))
+ }
+
  const outer=track(animate(ghost,[{transform:flightTransform(0,0,1,1)},
   {transform:flightTransform(b.left-a.left,b.top-a.top,sx,sy)}],duration,0,ease,'both'))
- track(animate(copy,[{transform:flightTransform(0,0,1,1)},
-  {transform:flightTransform(next.x/sx-old.x,next.y/sy-old.y,next.width/(old.width*sx),next.height/(old.height*sy))}],duration,0,ease,'both'))
 
  const surface=screen.querySelector<HTMLElement>(':scope > .surface')
  const wave=document.createElement('div')
