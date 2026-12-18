@@ -163,6 +163,18 @@ const canExit=computed(()=>{
   return !!g?.isMember&&!finished.value&&!g.order&&!g.checkoutInProgress&&(g.isOwner?(isOpen.value||g.status==="LOCKED"):isOpen.value);
 });
 watch(canExit,value=>{if(!value)exitConfirm.value=false;});
+// Owner only, while open: removing an idle colleague lets the ready ones lock the group.
+const removeTarget=ref("");
+const canRemove=computed(()=>!!group.value?.isOwner&&isOpen.value&&synchronized.value);
+watch(canRemove,value=>{if(!value)removeTarget.value="";});
+async function removeMember(memberId:string){
+  const g=group.value;
+  if(!g||!canRemove.value||busy.value)return;
+  busy.value=true;failure.value="";
+  try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+g.id+"/members/"+encodeURIComponent(memberId),"DELETE"));}
+  catch{await loadGroup(true);failure.value="Chưa xóa được thành viên. Nhóm có thể đã chốt.";}
+  finally{removeTarget.value="";busy.value=false;}
+}
 async function exitGroup(){
   const g=group.value;
   if(!g||!canExit.value||busy.value||!synchronized.value)return;
@@ -354,7 +366,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
             <button v-if="!exitConfirm" type="button" class="gs-link" @click="exitConfirm=true">{{group.isOwner?'Hủy nhóm':'Rời nhóm'}}</button>
             <div v-else class="gs-compact-summary" role="group" :aria-label="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'">
               <h2>{{group.isOwner?'Hủy nhóm này?':'Rời nhóm này?'}}</h2>
-              <p class="gs-muted">{{group.isOwner?'Mọi thành viên sẽ không thể chọn món hay đặt đơn nữa. Giỏ cá nhân của bạn giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại bằng link mời khi nhóm còn mở.'}}</p>
+              <p class="gs-muted">{{group.isOwner?'Nhóm giải tán: món mọi người đã chọn trong nhóm sẽ bị xóa, không ai đặt đơn được nữa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại bằng link mời khi nhóm còn mở.'}}</p>
               <div class="gs-exit-actions">
                 <button type="button" class="gs-button gs-primary" :disabled="busy||!synchronized" @click="exitGroup">{{group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'}}</button>
                 <button type="button" class="gs-button" :disabled="busy" @click="exitConfirm=false">Giữ nhóm</button>
@@ -383,6 +395,16 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
                 <strong class="gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
               </div>
               <p v-if="!member.items.length" class="gs-muted">Chưa chọn món</p>
+              <template v-if="canRemove&&member.customerId!==group.ownerId">
+                <div v-if="removeTarget===member.id" class="gs-compact-summary gs-remove-confirm" role="group" :aria-label="'Xác nhận xóa '+member.customer.name+' khỏi nhóm'">
+                  <p>Xóa {{member.customer.name}} khỏi nhóm? Món họ đã chọn sẽ bị bỏ.</p>
+                  <div class="gs-exit-actions">
+                    <button type="button" class="gs-button gs-primary" :disabled="busy||!synchronized" @click="removeMember(member.id)">Xóa khỏi nhóm</button>
+                    <button type="button" class="gs-button" :disabled="busy" @click="removeTarget=''">Giữ lại</button>
+                  </div>
+                </div>
+                <button v-else type="button" class="gs-link" @click="removeTarget=member.id">Xóa khỏi nhóm</button>
+              </template>
             </div>
             <p v-if="group.members.length<=1" class="gs-muted">Chưa có đồng nghiệp tham gia.</p>
           </div>

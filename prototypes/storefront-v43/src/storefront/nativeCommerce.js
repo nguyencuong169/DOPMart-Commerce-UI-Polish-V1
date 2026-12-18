@@ -68,7 +68,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   }
  }
  const groupKeys=new Map(),sendingGroup=shallowRef(false),checkoutAvailable=shallowRef(false)
- let inviteOpen=false,rosterOpen=false,pickerOpen=false,readyConfirm=false,exitConfirm=false,groupError='',orderWatch=null,shoppingWatch=null
+ let inviteOpen=false,rosterOpen=false,pickerOpen=false,readyConfirm=false,exitConfirm=false,removeTarget='',groupError='',orderWatch=null,shoppingWatch=null
  let restoreNumber=0, reviewRoom=false
  const pendingInviteKey='dop-v43-pending-invite'
  const pendingCheckoutKey='dop-v43-pending-checkout'
@@ -114,7 +114,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   shoppingSnapshot.value=null;publishShortcut();savePendingInvite(null)
   await refreshCount();close();notify('Đã đăng xuất')
  }
- function invalidate(){++view;active='';readyConfirm=false;exitConfirm=false;stopGroupEvents();stopOrderWatch();syncShoppingWatch()}
+ function invalidate(){++view;active='';readyConfirm=false;exitConfirm=false;removeTarget='';stopGroupEvents();stopOrderWatch();syncShoppingWatch()}
  function button(label,fn,variant='light',attrs={}){return action(undefined,label,variant,{onClick:fn,...attrs})}
  function notice(e,retry){return stack([message(errorText(e),'attention'),retry?button('Thử lại',retry):null])}
  const rowLines=(lines,edit,groupRows=false,css='cart-lines',showCurrentPrice=true)=>h('div',{class:css},lines.map(r=>{
@@ -782,7 +782,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   if(!api.token())savePendingInvite(code,checkoutStep)
   return requireUser(()=>sequence(checkoutStep?'group-checkout':'group',async current=>{
    reviewRoom=review||isGroupReviewEntry(code)
-   readyConfirm=false;exitConfirm=false;groupError='';inviteOpen=false;rosterOpen=matchMedia('(min-width:901px)').matches;pickerOpen=focusPicker||rosterOpen;groupFresh=false;connected=false;checkoutAvailable.value=false
+   readyConfirm=false;exitConfirm=false;removeTarget='';groupError='';inviteOpen=false;rosterOpen=matchMedia('(min-width:901px)').matches;pickerOpen=focusPicker||rosterOpen;groupFresh=false;connected=false;checkoutAvailable.value=false
    if(checkoutStep){
     showGroupCheckoutPage({title:'Đang tải nhóm',code,step:checkoutStep,
      body:message('Đang kiểm tra giỏ hàng nhóm…'),back:()=>leaveGroupCheckoutPage(code)})
@@ -886,6 +886,20 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   })()
  }
  // Owner cancels the whole group; a member leaves it (their items go with them).
+ async function removeMember(g,m){
+  if(busy||!groupFresh)return
+  busy=true
+  const origin=view
+  groupError=''
+  try{
+   await api.account(groupPath(g.id)+'/members/'+esc(m.id),'DELETE')
+   removeTarget=''
+   if(origin===view)notify('Đã xóa '+(m.customer?.name||'thành viên')+' khỏi nhóm')
+  }catch{
+   if(origin===view){removeTarget='';groupError='Chưa xóa được thành viên. Nhóm có thể đã chốt.'}
+  }finally{busy=false}
+  if(origin===view)return openGroup(g.inviteCode)
+ }
  async function exitGroup(g){
   if(busy||!groupFresh)return
   busy=true
@@ -894,6 +908,8 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   try{
    await api.account(groupPath(g.id)+(owner?'/cancel':'/leave'),'POST')
    if(shopping?.code===g.inviteCode)saveShopping(owner?{code:g.inviteCode,mode:'personal'}:null)
+   // A member who left is no longer in the group: forget it so "Nhóm đang hoạt động" and the header shortcut go away.
+   if(!owner&&shoppingSnapshot.value?.id===g.id){shoppingSnapshot.value=null;publishShortcut();void refreshCount()}
    exitConfirm=false
    if(origin!==view)return
    notify(owner?'Đã hủy nhóm':'Đã rời nhóm')
@@ -962,6 +978,9 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   const waiting=teammates.filter(m=>!m.readyAt).map(m=>m.customer?.name||'Thành viên')
   const noItems=!me?.items.length
   const canExit=!terminal&&!g.order&&!g.checkoutInProgress&&(g.isOwner?(open||g.status==='LOCKED'):open)
+  // Owner only, while the group is open: an idle colleague no longer has to block the lock.
+  const canRemove=g.isOwner&&open&&groupFresh
+  if(!canRemove)removeTarget=''
   if(!canExit)exitConfirm=false
   const finishLabel='Xác nhận chọn xong' // Storefront parity: same label with or without own items
   const roster=!terminal?h('section',{class:'stack native-group-roster','aria-label':'Giỏ hàng đồng nghiệp','data-testid':'group-cart-panel'},[
@@ -975,6 +994,15 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     h('div',{class:'cart-lines'},teammates.map(m=>h('section',{key:m.id},[
      h('div',{class:'member-head'},[h('b',m.customer?.name||'Thành viên'),h('span',(m.customerId===g.ownerId?'Trưởng nhóm · ':'')+(m.readyAt?'Đã chốt':'Đang chọn'))]),
      m.items.length?rowLines(m.items,null,true,'cart-lines',!g.order):h('p','Chưa chọn món'),
+     canRemove&&m.customerId!==g.ownerId?(removeTarget===m.id
+      ?h('div',{class:'stack group-remove-confirm',role:'group','aria-label':'Xác nhận xóa '+(m.customer?.name||'thành viên')+' khỏi nhóm'},[
+        h('p',{tabindex:-1},'Xóa '+(m.customer?.name||'thành viên')+' khỏi nhóm? Món họ đã chọn sẽ bị bỏ.'),
+        h('div',{class:'cart-utilities'},[
+         button('Xóa khỏi nhóm',()=>removeMember(g,m),'main',{disabled:!groupFresh}),
+         button('Giữ lại',()=>{removeTarget='';drawGroup(selectedValue,undefined,true)}),
+        ]),
+       ])
+      :button('Xóa khỏi nhóm',()=>{removeTarget=m.id;rosterOpen=true;drawGroup(selectedValue,'.group-remove-confirm p',true)},'light',{class:'group-exit-link'})):null,
     ]))),
    ]):h('p','Mời đồng nghiệp để cùng chọn món.'),
   ]):null
@@ -1027,7 +1055,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
      canExit&&!exitConfirm&&!readyConfirm?button(g.isOwner?'Hủy nhóm':'Rời nhóm',()=>{exitConfirm=true;drawGroup(selectedValue,'.group-exit-confirm h3',true)},'light',{class:'group-exit-link'}):null,
      canExit&&exitConfirm?h('section',{class:'stack group-exit-confirm',role:'group','aria-label':g.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'},[
       h('h3',{tabindex:-1},g.isOwner?'Hủy nhóm này?':'Rời nhóm này?'),
-      h('p',g.isOwner?'Mọi thành viên sẽ không thể chọn món hay đặt đơn nữa. Giỏ cá nhân của bạn giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại bằng link mời khi nhóm còn mở.'),
+      h('p',g.isOwner?'Nhóm giải tán: món mọi người đã chọn trong nhóm sẽ bị xóa, không ai đặt đơn được nữa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại bằng link mời khi nhóm còn mở.'),
       h('div',{class:'cart-utilities'},[
        button(g.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm',()=>exitGroup(g),'main',{disabled:!groupFresh}),
        button('Giữ nhóm',()=>{exitConfirm=false;drawGroup(selectedValue,'.group-exit-link',true)}),

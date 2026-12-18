@@ -434,3 +434,6 @@
 .group-studio .gs-exit { display:grid; justify-items:start; gap:8px; }
 .group-studio .gs-exit .gs-compact-summary { justify-self:stretch; }
 .group-studio .gs-exit-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.group-studio .gs-member .gs-link { justify-self:start; }
+.group-studio .gs-remove-confirm { margin-top:8px; }
+.group-studio .gs-remove-confirm p { margin:0 0 8px; }

@@ -1,4 +1,5 @@
 import { notify, type FeedbackTone, type FeedbackAction } from '../stores/feedback';
+import { cartErrorMessage } from '../utils/cartErrors';
 import { checkoutDraft, clearCheckoutDraft } from '../stores/checkoutDraft';
 import { commerce, checkoutState, wishlistPending } from '../stores/commerce';
 import { catalog, products, loadProducts, resetCatalog } from '../stores/catalog';
@@ -56,7 +57,7 @@ async function remoteMutation(id:string,qty:number,absolute=false,unitId=''){
     if(desired>stock&&desired>old){showToast('Đã đạt số lượng tồn kho','error');return false;}
     await customer.request('/commerce/cart/'+encodeURIComponent(id),'PUT',{quantity:Math.max(0,Math.min(99,desired)),unitId});
     await reloadRemoteCart();return true;
-  }catch(e){showToast(String(e),'error');return false;}finally{customer.busy.value=false;}
+  }catch(e){showToast(cartErrorMessage(e),'error');return false;}finally{customer.busy.value=false;}
 }
 async function addToCart(id:string,qty=1,unitId=''){
   const p=product(id);
