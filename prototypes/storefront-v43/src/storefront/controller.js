@@ -747,9 +747,26 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  const headerEdge=()=>$('#topbar').getBoundingClientRect().bottom
  const flight=!first&&!playing&&!reduce.matches&&!drawerOpen&&(opening||exactReturn)
   ?captureShelfFlight(before,opening?i:shelfReturn[0],opening,headerEdge()):null
- const outgoingShelf=flight&&opening?shelfEvents:null
- const outgoingBox=outgoingShelf?before.getBoundingClientRect():null
- const outgoingPadding=outgoingShelf?getComputedStyle(before).paddingTop:null
+ // The selected image detaches before the real shelf drops. Leave it pinned
+ // while every card (including the selected card's label/price) exits.
+ const openingPin=flight&&opening?pinShelfFlight(viewport,flight):null
+ const exitGuard=openingPin?new AbortController():null
+ if(openingPin){
+  const originalArt=flight.source.pack.closest('.pair')??flight.source.pack
+  const saved=originalArt.style.opacity
+  originalArt.style.opacity='0'
+  const cancel=()=>{
+   exitGuard.abort()
+   openingPin.ghost.remove()
+   originalArt.style.opacity=saved
+  }
+  window.addEventListener('resize',cancel,{passive:true,signal:exitGuard.signal})
+  window.visualViewport?.addEventListener('resize',cancel,{passive:true,signal:exitGuard.signal})
+  const y=window.scrollY
+  window.addEventListener('scroll',()=>{if(Math.abs(window.scrollY-y)>2)cancel()},{passive:true,signal:exitGuard.signal})
+  reduce.addEventListener('change',cancel,{signal:exitGuard.signal})
+  cancelShelfFlight=cancel
+ }
  const heroControl=from==='home'&&view==='home'?document.activeElement?.closest('.hero-switch button:focus-visible,.hero .pages button:focus-visible'):null
  const heroFocus=heroControl?.dataset.act==='slide'?`.hero .pages [data-id="${heroControl.dataset.id}"]`:heroControl?`.hero-switch [data-act="${heroControl.dataset.act}"]`:null
  const directionalFocus=detailSide?document.activeElement?.closest('.detail-switcher .direction:focus-visible')?.dataset.act:null
@@ -787,11 +804,15 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   const leaving=pagePair&&from==='home'?leaveSpatialHome(before):null
   if(leaving)pageMotion=leaving
   const duration=first||flight&&!opening?0:leaving?leaving.duration()*1000:leave(from,view)
-  if(duration&&!flight)await wait(duration)
+  if(duration&&openingPin){
+   const exits=before.getAnimations({subtree:true}).filter(effect=>effect.id==='html-shelf-exit')
+   await withinBudget(Promise.allSettled(exits.map(effect=>effect.finished)),duration+100,undefined)
+  }else if(duration)await wait(duration)
   if(leaving){leaving.progress(1).kill();if(pageMotion===leaving)pageMotion=null}
   if(version!==revision)return
  }
- if(!outgoingShelf)shelfEvents?.destroy()
+ exitGuard?.abort()
+ shelfEvents?.destroy()
  shelfEvents=null
  activeTour?.destroy()
  activeTour=null
@@ -845,7 +866,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   if(old.classList.contains('combo-catalog'))render(null,$('.shop-inner',old))
   for(const outlet of $$('.office-links,.shelf-grid,.shop-grid,.tour-row,.voucher-grid,.shelf-filter-outlet,.group-form-outlet,.session-outlet,.detail-outlet,.content-outlet',old))render(null,outlet)
  }
- if(before&&!side&&!outgoingShelf)clearOutlets(before)
+ if(before&&!side)clearOutlets(before)
  if(side&&!first&&!reduce.matches){
   before.classList.add('retiring')
   before.setAttribute('aria-hidden','true')
@@ -875,12 +896,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   else retire()
  }else{
   if(before&&side)clearOutlets(before)
-  if(outgoingShelf){
-   before.classList.add('shelf-flight-outgoing')
-   before.setAttribute('aria-hidden','true')
-   Object.assign(before.style,{left:outgoingBox.left+'px',top:outgoingBox.top+'px',width:outgoingBox.width+'px',paddingTop:outgoingPadding})
-   stage.replaceChildren(before,screen)
-  }else stage.replaceChildren(screen)
+  stage.replaceChildren(screen)
   if(view==='group')startGroup(screen)
  }
  syncChrome(view,i)
@@ -926,17 +942,9 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   ;(target||stage).focus({preventScroll:true})
  }
  if(flight){
-  let exit
   const landingCard=returnPose?.closest('.shop-card')
-  const clearOutgoing=()=>{
-   landingCard?.removeAttribute('data-shelf-flight-landing')
-   window.clearTimeout(exit)
-   if(!outgoingShelf||!before.isConnected)return
-   outgoingShelf.destroy()
-   clearOutlets(before)
-   before.remove()
-  }
-  const pinned=pinShelfFlight(viewport,flight)
+  const clearLanding=()=>landingCard?.removeAttribute('data-shelf-flight-landing')
+  const pinned=openingPin??pinShelfFlight(viewport,flight)
   const targetPack=shelfFlightTarget(screen,flight)
   const targetArt=targetPack?.querySelector('.ground-art-window')??targetPack
   const savedVisibility=targetArt?.style.visibility
@@ -947,9 +955,8 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   }
   if(targetArt)targetArt.style.visibility='hidden'
   landingCard?.setAttribute('data-shelf-flight-landing','')
-  if(outgoingShelf)flight.source.pack.style.visibility='hidden'
   if(flight.paint){screen.dataset.shelfFlightPriming='';screen.style.setProperty('--flight-under',flight.paint)}
-  cancelShelfFlight=()=>{restorePrime();if(returnPose)returnPose.style.transition=returnTransition;pinned.ghost.remove();clearOutgoing()}
+  cancelShelfFlight=()=>{restorePrime();if(returnPose)returnPose.style.transition=returnTransition;pinned.ghost.remove();clearLanding()}
   const targetImage=targetPack?.matches('img')?targetPack:targetPack?.querySelector('img')
   if(targetImage)await withinBudget(decodeArtwork(targetImage).then(async ready=>{
    if(ready)await measureProductGround(targetImage)
@@ -958,15 +965,14 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   }),75,undefined)
   if(version!==revision)return
   restorePrime()
-  const cancel=playShelfFlight(pinned,screen,flight,headerEdge(),clearOutgoing)
+   const cancel=pinned.ghost.isConnected?playShelfFlight(pinned,screen,flight,headerEdge(),clearLanding):undefined
   if(cancel){
    cancelShelfFlight=cancel
-   if(outgoingShelf)exit=window.setTimeout(clearOutgoing,410)
   }else{
    pendingDetailStep=0
    cancelShelfFlight=null
    pinned.ghost.remove()
-   clearOutgoing()
+   clearLanding()
    if(opening)enterProduct(screen)
   }
  }

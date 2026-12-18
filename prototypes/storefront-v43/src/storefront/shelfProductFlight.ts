@@ -122,6 +122,7 @@ export function playShelfFlight(
  }else{
   track(animate(paint,[{transform:'translate3d(0,109%,0)'},{transform:'translate3d(0,0,0)'}],390,0,ease,'both'))
   track(animate(surface,[{opacity:0},{opacity:0}],390,0,ease,'both'))
+  track(rise(screen.querySelector('.return-list-heading'),'4px',100,200,0))
   track(rise(screen.querySelector('.product-intro'),'7px',90,235,0))
   track(rise(screen.querySelector('.detail-depth'),'9px',170,250,0))
   track(rise(screen.querySelector('.detail-amount'),'9px',276,205,0))

@@ -5,10 +5,22 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 from v43_detail_fixtures import assets, products, root
 
-probe = """window.flights=[];window.returnLayers=[];
+# Match the current API contract: top-level art describes the default pack,
+# whereas the v43 shelf must keep showing the smaller unit’s own photo.
+red_bull={**products[1],'imagePath':'/uploads/products/sku-04990/pack.webp',
+          'units':[{**unit,'isDefault': unit['multiplier']==6} for unit in products[1]['units']]}
+api_products=[products[0],red_bull,*products[2:]]
+
+probe = """window.flights=[];window.returnLayers=[];window.openingBeats=[];
 const animate=Element.prototype.animate;
 Element.prototype.animate=function(frames, options) {
  const phase=this.dataset.shelfFlight;
+ const slide=frames.some(f=>typeof f.transform==='string'&&f.transform.startsWith('translate3d(0,109%'));
+ if(this.matches('.shelf-grid .item')&&frames.some(f=>f.transform==='translateY(100vh)')){
+  openingBeats.push({stage:'fall',at:performance.now(),end:performance.now()+options.delay+options.duration});
+ }
+ if(phase==='open')openingBeats.push({stage:'flight',at:performance.now()});
+ if(this.matches('.shelf-flight-paint')&&slide)openingBeats.push({stage:'wave',at:performance.now()});
  if(phase){
   const from=this.getBoundingClientRect();
   const m=new DOMMatrix(frames.at(-1).transform);
@@ -20,7 +32,7 @@ Element.prototype.animate=function(frames, options) {
  if(this.matches('.shelf-flight-paint') || this.closest('.shelf-grid')){
   returnLayers.push({
    paint:this.matches('.shelf-flight-paint'),
-   slide:frames.some(f=>typeof f.transform==='string'&&f.transform.startsWith('translate3d(0,109%')),
+   slide,
    card:this.matches('.pair,.ensemble,.name-text,strong,.price-line')
   });
  }
@@ -38,7 +50,7 @@ def close(a,b,delta=3):
     assert max(abs(x-y) for x,y in zip(a,b))<delta,(a,b)
 
 def case(page, width, height, reduced):
-    page.route('**/api/**',lambda r:r.fulfill(json=products if '/products' in r.request.url else [
+    page.route('**/api/**',lambda r:r.fulfill(json=api_products if '/products' in r.request.url else [
         {'id':'drinks','name':'Đồ uống'},{'id':'candy','name':'Kẹo'}] if '/categories' in r.request.url else []))
     page.route('**/uploads/**',lambda r:r.fulfill(path=assets/urlparse(r.request.url).path.lstrip('/')))
     page.add_init_script(probe)
@@ -49,6 +61,7 @@ def case(page, width, height, reduced):
     expect(card).to_be_visible()
     photo=card.locator('.main-pack img')
     photo.evaluate('img=>img.decode()')
+    expect(photo).to_have_attribute('src',re.compile(r'/can\.webp$'))
     card.scroll_into_view_if_needed()
     page.wait_for_function("!document.querySelector('.shelf-grid').getAnimations({subtree:true}).some(x=>x.id==='html-shelf-art'&&x.playState==='running')")
     pack=card.locator('.main-pack .pack')
@@ -64,6 +77,15 @@ def case(page, width, height, reduced):
     expect(ghost).to_have_count(0)
     expect(target).to_be_visible()
     detail=box(target)
+    beats=page.evaluate('openingBeats')
+    if reduced:
+        assert beats==[],beats
+    else:
+        drops=[beat for beat in beats if beat['stage']=='fall']
+        wave=next(beat['at'] for beat in beats if beat['stage']=='wave')
+        flight_start=next(beat['at'] for beat in beats if beat['stage']=='flight')
+        assert len(drops)==3 and min(wave,flight_start)>=max(beat['end'] for beat in drops)-22,beats
+        assert abs(wave-flight_start)<16,beats
     # Reset motion probes immediately before Back; the initial shelf entrance still moves.
     if not reduced:
         assert any(row['paint'] and row['slide'] for row in page.evaluate('returnLayers'))
@@ -138,10 +160,28 @@ def case(page, width, height, reduced):
         close(events[1]['end'],box(pack))
     print(f'PASS {width}×{height} reduce={reduced}: exact image, landing, scroll, filter and focus',flush=True)
 
+def missing_small_art(browser):
+    page=browser.new_page(viewport={'width':390,'height':844},has_touch=True)
+    item={**red_bull,'units':[{**unit,'imagePath':None} if unit['multiplier']==1 else unit for unit in red_bull['units']]}
+    page.route('**/api/**',lambda r:r.fulfill(json=[item] if '/products' in r.request.url else
+        [{'id':'drinks','name':'Đồ uống'}] if '/categories' in r.request.url else []))
+    page.add_init_script(probe)
+    page.goto(root+'/#san-pham?category=drinks')
+    card=page.get_by_role('button',name=re.compile(r'^Red Bull,'))
+    expect(card.locator('.main-pack .api-pack-empty')).to_be_visible()
+    expect(card.get_by_text('Red Bull',exact=True)).to_be_visible()
+    card.click()
+    expect(page.locator('#stage>.detail h1')).to_have_text('Red Bull')
+    expect(page.locator('#stage>.detail .feature .api-pack-empty')).to_be_visible()
+    assert not page.evaluate('flights')
+    print('PASS missing smaller-unit art: keep the fallback label rather than morph a wrong-sized pack',flush=True)
+    page.close()
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         for width,height,reduced in [(1440,900,False),(390,844,False),(320,568,False),(390,844,True)]:
             browser=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote','--single-process'])
             case(browser.new_page(viewport={'width':width,'height':height},has_touch=width<800,
                  reduced_motion='reduce' if reduced else 'no-preference'),width,height,reduced)
+            if width==390 and not reduced: missing_small_art(browser)
             browser.close()

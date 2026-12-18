@@ -2,12 +2,10 @@
 .shelf-flight-art img{position:absolute;display:block;max-width:none;transform-origin:0 0;pointer-events:none}
 .shelf-flight-wave{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
 .shelf-flight-paint{position:absolute;inset:-8% 0 0;clip-path:polygon(0 6%,20% 5.8%,40% 4.8%,60% 3.4%,80% 2.2%,100% 1.7%,100% 100%,0 100%);will-change:transform}
-#stage>.screen.shelf-flight-outgoing{position:fixed;z-index:3;pointer-events:none}
-.shelf-flight-outgoing>.surface{visibility:hidden}
 
 .screen[data-shelf-flight-priming]{background:var(--flight-under)}
 .screen[data-shelf-flight-priming] > .surface{opacity:0}
-.screen[data-shelf-flight-priming] :is(.product-intro,.detail-depth,.detail-amount,.purchase,.detail-switcher,.detail-cast-shadow,.shade,.pack-reflection){visibility:hidden}
+.screen[data-shelf-flight-priming] :is(.return-list-heading,.product-intro,.detail-depth,.detail-amount,.purchase,.detail-switcher,.detail-cast-shadow,.shade,.pack-reflection){visibility:hidden}
 
 .shelf-flight-paint.shelf-flight-return-fade{inset:0;clip-path:none;will-change:opacity}
 #viewport .shelf-grid .shop-card[data-shelf-flight-landing] :is(.pair > .shade,.pack-back){visibility:hidden}
