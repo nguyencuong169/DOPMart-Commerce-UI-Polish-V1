@@ -10,6 +10,20 @@ export function orderTime(createdAt: string) {
   return Number.isFinite(date.getTime()) ? orderClock.format(date) : "Chưa xác định";
 }
 
+const orderCalendar = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+export function orderDateTime(createdAt: string) {
+  const date = new Date(createdAt);
+  return Number.isFinite(date.getTime())
+    ? `${orderCalendar.format(date)} · ${orderClock.format(date)}`
+    : "Chưa xác định";
+}
+
 export function orderChannel(channel?: string | null) {
   return channel?.trim() || "Chưa xác định";
 }

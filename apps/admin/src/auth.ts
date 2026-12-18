@@ -84,6 +84,12 @@ export async function logout() {
     removeStorageItem('dopmart_staff');
   }
 }
+export class AdminRequestError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+    this.name = 'AdminRequestError';
+  }
+}
 export async function adminRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   if (!await checkSession()) throw Error('Ph\u00ean \u0111\u0103ng nh\u1eadp h\u1ebft h\u1ea1n');
   const r = await fetch(base + '/admin' + path, {
@@ -93,12 +99,14 @@ export async function adminRequest<T>(path: string, method = 'GET', body?: unkno
   });
   if (!r.ok) {
     let message = 'API: ' + r.status;
+    let code: string | undefined;
     try {
       const payload = await r.json();
+      if (typeof payload?.code === 'string') code = payload.code;
       const detail = Array.isArray(payload?.message) ? payload.message.join(', ') : payload?.message;
       if (typeof detail === 'string' && detail.trim()) message = detail;
     } catch { /* keep status fallback */ }
-    throw Error(message);
+    throw new AdminRequestError(message, r.status, code);
   }
   return r.json() as Promise<T>;
 }

@@ -21,8 +21,8 @@ describe('admin combo status and sale switch', () => {
   it('sends the operation its label promises regardless of availability', () => {
     const scheduled = { ...live, availabilityReason: 'scheduled' };
     expect(comboSellingToggle(scheduled))
-      .toEqual({ opening: false, label: 'Tắt bán', payload: { status: 'paused', isActive: true } });
+      .toEqual({ opening: false, label: 'Tắt bán', status: 'paused' });
     expect(comboSellingToggle({ ...live, status: 'paused' }))
-      .toEqual({ opening: true, label: 'Bật bán', payload: { status: 'active', isActive: true } });
+      .toEqual({ opening: true, label: 'Bật bán', status: 'active' });
   });
 });

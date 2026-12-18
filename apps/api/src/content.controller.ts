@@ -2,6 +2,7 @@ import { BadRequestException, Controller, Get, NotFoundException, Param, Query, 
 import { Prisma } from '@prisma/client';
 import { PrismaService } from './prisma.service';
 import { StaffGuard, RequireRoles } from './auth';
+import { orderRevenueBreakdown, type SavedOrderAmounts } from './order-revenue-breakdown';
 
 const DAY_MS = 86_400_000;
 const VIETNAM_OFFSET_MS = 7 * 3_600_000;
@@ -35,18 +36,17 @@ const completedOrderSelect = {
 type ReportRow = Prisma.OrderGetPayload<{ select: typeof completedOrderSelect }> & { cost: bigint | null };
 
 function reportOrder(o: ReportRow) {
-  const netMerchandiseRevenue = o.subtotal - o.merchandiseDiscount;
+  const amounts = orderRevenueBreakdown(o);
   const cogs = o.cost === null ? null : Number(o.cost);
   return {
     id: o.id,
     recognizedAt: (o.completedAt ?? o.createdAt).toISOString(),
     usedCreatedAtFallback: o.completedAt === null,
     promotionCode: o.promotionCode,
-    subtotal: o.subtotal, merchandiseDiscount: o.merchandiseDiscount, netMerchandiseRevenue,
+    subtotal: o.subtotal, merchandiseDiscount: o.merchandiseDiscount, ...amounts,
     shippingFee: o.shippingFee, shippingDiscount: o.shippingDiscount,
-    shippingCollected: o.shippingFee - o.shippingDiscount,
     total: o.total, cogs,
-    grossProfit: cogs === null ? null : netMerchandiseRevenue - cogs,
+    grossProfit: cogs === null || amounts.netMerchandiseRevenue === null ? null : amounts.netMerchandiseRevenue - cogs,
   };
 }
 
@@ -59,8 +59,7 @@ function csvCell(value: string | number | boolean | null) {
 
 function financialQueries(db: PrismaService, completed: Prisma.OrderWhereInput) {
   return [
-    db.order.count({ where: completed }),
-    db.order.aggregate({ where: completed, _sum: {
+    db.order.findMany({ where: completed, select: {
       total: true, subtotal: true, merchandiseDiscount: true, shippingFee: true, shippingDiscount: true,
     } }),
     db.orderItem.findMany({ where: { order: completed },
@@ -69,27 +68,40 @@ function financialQueries(db: PrismaService, completed: Prisma.OrderWhereInput) 
 }
 
 function financialSummary(
-  completedOrders: number,
-  revenue: Awaited<ReturnType<typeof financialQueries>[1]>,
-  completedLines: Awaited<ReturnType<typeof financialQueries>[2]>,
+  revenue: SavedOrderAmounts[],
+  completedLines: Awaited<ReturnType<typeof financialQueries>[1]>,
 ) {
-  const completedOrderRevenue = revenue._sum.total ?? 0;
-  const completedOrderSubtotal = revenue._sum.subtotal ?? 0;
-  const completedOrderMerchandiseDiscount = revenue._sum.merchandiseDiscount ?? 0;
-  const completedOrderNetMerchandiseRevenue = completedOrderSubtotal - completedOrderMerchandiseDiscount;
-  const completedOrderShippingFee = revenue._sum.shippingFee ?? 0;
-  const completedOrderShippingDiscount = revenue._sum.shippingDiscount ?? 0;
-  const completedOrderShippingCollected = completedOrderShippingFee - completedOrderShippingDiscount;
+  const completedOrders = revenue.length;
+  let completedOrderRevenue = 0, completedOrderSubtotal = 0, completedOrderMerchandiseDiscount = 0;
+  let completedOrderShippingFee = 0, completedOrderShippingDiscount = 0;
+  let merchandiseTotal = 0, shippingTotal = 0;
+  let completedOrderUnclassifiedDiscount = 0, completedOrderUnreconciledCount = 0;
+  for (const o of revenue) {
+    const amounts = orderRevenueBreakdown(o);
+    completedOrderRevenue += o.total;
+    completedOrderSubtotal += o.subtotal;
+    completedOrderMerchandiseDiscount += o.merchandiseDiscount;
+    completedOrderShippingFee += o.shippingFee;
+    completedOrderShippingDiscount += o.shippingDiscount;
+    completedOrderUnclassifiedDiscount += amounts.unclassifiedDiscount;
+    if (amounts.needsReconciliation) completedOrderUnreconciledCount++;
+    merchandiseTotal += amounts.netMerchandiseRevenue ?? 0;
+    shippingTotal += amounts.shippingCollected ?? 0;
+  }
+  const completedOrderNetMerchandiseRevenue = completedOrderUnreconciledCount ? null : merchandiseTotal;
+  const completedOrderShippingCollected = completedOrderUnreconciledCount ? null : shippingTotal;
   const completedOrderCostComplete = completedLines.every(line => line.unitCostAtSale !== null)
     && new Set(completedLines.map(line => line.orderId)).size === completedOrders;
   const completedOrderCogs = completedOrderCostComplete
     ? completedLines.reduce((sum, line) => sum + line.unitCostAtSale! * line.quantity, 0) : null;
   const completedOrderGrossProfitBeforeVoucher = completedOrderCogs === null ? null : completedOrderSubtotal - completedOrderCogs;
-  const completedOrderNetProfit = completedOrderCogs === null ? null : completedOrderNetMerchandiseRevenue - completedOrderCogs;
+  const completedOrderNetProfit = completedOrderCogs === null || completedOrderNetMerchandiseRevenue === null
+    ? null : completedOrderNetMerchandiseRevenue - completedOrderCogs;
   return {
     completedOrders, completedOrderRevenue,
     completedOrderSubtotal, completedOrderMerchandiseDiscount, completedOrderNetMerchandiseRevenue,
     completedOrderShippingFee, completedOrderShippingDiscount, completedOrderShippingCollected,
+    completedOrderUnclassifiedDiscount, completedOrderUnreconciledCount,
     completedOrderCogs, completedOrderCostComplete, completedOrderGrossProfitBeforeVoucher, completedOrderNetProfit,
   };
 }
@@ -154,7 +166,7 @@ export class ContentAdminController {
     const completedPeriodWhere = completedDuring(period);
     const completedChartWhere = completedDuring(dateRange(chartFromRaw, chartToRaw, 10));
     // Counters, daily bars and costs must reconcile even during a concurrent delivery.
-    const [products, customers, orders, dailyRows, completedOrders, revenue, completedLines] = await this.db.$transaction([
+    const [products, customers, orders, dailyRows, revenue, completedLines] = await this.db.$transaction([
       this.db.product.count({ where: { active: true } }),
       this.db.customer.count(),
       this.db.order.count({ where: { createdAt: period } }),
@@ -165,11 +177,11 @@ export class ContentAdminController {
       .map(o => ({
         createdAt: (o.completedAt ?? o.createdAt).toISOString(), // Compatibility with existing bar consumers.
         total: o.total,
-        netMerchandiseRevenue: o.subtotal - o.merchandiseDiscount,
+        netMerchandiseRevenue: orderRevenueBreakdown(o).netMerchandiseRevenue,
       }))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     return { products, customers, orders, ordersCreatedInPeriod: orders, dailyCompletedOrders,
-      ...financialSummary(completedOrders, revenue, completedLines) };
+      ...financialSummary(revenue, completedLines) };
   }
 
   @Get('reports/revenue')
@@ -216,19 +228,20 @@ export class ContentAdminController {
       const headings = [
         'Mã đơn', 'Ngày ghi nhận (giờ Việt Nam)', 'Dùng ngày tạo thay thế', 'Voucher',
         'Tiền hàng trước voucher', 'Giảm tiền hàng', 'Doanh thu thuần tiền hàng',
-        'Phí giao', 'Giảm phí giao', 'Phí giao thu', 'Tổng tiền đơn', 'Giá vốn', 'Lãi gộp sau voucher',
+        'Phí giao', 'Giảm phí giao', 'Phí giao thu', 'Tổng tiền đơn', 'Giá vốn', 'Lãi gộp sau giảm giá', 'Giảm chưa phân loại', 'Cần đối chiếu',
       ];
       const cells = rows.map(o => [
         o.id, new Date(+new Date(o.recognizedAt) + VIETNAM_OFFSET_MS).toISOString().slice(0, 19).replace('T', ' '),
         o.usedCreatedAtFallback ? 'Có' : 'Không', o.promotionCode,
         o.subtotal, o.merchandiseDiscount, o.netMerchandiseRevenue, o.shippingFee, o.shippingDiscount,
         o.shippingCollected, o.total, o.cogs, o.grossProfit,
+        o.unclassifiedDiscount || null, o.needsReconciliation ? 'Có' : 'Không',
       ]);
       return { csv: [headings, ...cells].map(row => row.map(csvCell).join(',')).join('\r\n') };
     }
-    const [rows, total, revenue, completedLines] = await this.db.$transaction([
+    const [rows, revenue, completedLines] = await this.db.$transaction([
       detailQuery, ...financialQueries(this.db, completedDuring(period)),
     ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
-    return { page, pageSize, total, rows: rows.map(reportOrder), summary: financialSummary(total, revenue, completedLines) };
+    return { page, pageSize, total: revenue.length, rows: rows.map(reportOrder), summary: financialSummary(revenue, completedLines) };
   }
 }

@@ -82,6 +82,7 @@ CREATE TABLE "Order" (
   "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
   "status" TEXT NOT NULL DEFAULT 'pending',
   "checkoutKey" TEXT,
+  "sourceChannel" TEXT,
   "address" TEXT NOT NULL DEFAULT '',
   "phone" TEXT NOT NULL DEFAULT '',
   "recipient" TEXT NOT NULL DEFAULT '',

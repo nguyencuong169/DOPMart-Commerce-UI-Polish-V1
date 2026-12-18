@@ -9,10 +9,12 @@ import { money } from '../domain';
 import { isPeriodKey, latestRequest, vietnamDayKey, vietnamPeriod, type PeriodKey } from '../composables/periodFilter';
 import type { RevenuePage } from '../types/financialReport';
 import PosButton from '../components/common/PosButton.vue';
+import PosAlertBar from '../components/common/PosAlertBar.vue';
 import PosPanelHead from '../components/common/PosPanelHead.vue';
 import PosError from '../components/common/PosError.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 import { matchesAdminSearch } from '../utils/adminSearch';
+import { inventoryValuation } from '../utils/inventoryValuation';
 
 const s = useAdmin();
 const searchQuery = useAdminHeaderSearch();
@@ -106,31 +108,28 @@ function reportMoney(value: number) {
 function optionalMoney(value: number | null) {
   return value === null ? 'Chưa đủ dữ liệu' : reportMoney(value);
 }
+const inventoryCurrency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+function inventoryAmount(value: bigint | null) {
+  return value === null ? 'Chưa đủ dữ liệu' : inventoryCurrency.format(value);
+}
 const rows = computed(() =>
-  s.categories.map((c) => {
-    const activeItems = s.products.filter((p) => p.active && p.category === c.id);
-    const unknownCostCount = activeItems.filter((p) => p.stock > 0 && !p.costKnown).length;
-    const costValue = activeItems
-      .filter((p) => p.costKnown)
-      .reduce((n, p) => n + (p.costPrice ?? 0) * p.stock, 0);
-    const retailValue = activeItems.reduce((n, p) => n + p.price * p.stock, 0);
-    return {
-      name: c.name,
-      count: activeItems.length,
-      unknownCostCount,
-      value: costValue,
-      retailValue,
-      potentialProfit: unknownCostCount ? null : retailValue - costValue,
-    };
-  }),
+  s.categories.map(category => ({
+    id: category.id,
+    name: category.name,
+    ...inventoryValuation(s.products.filter(product => product.category === category.id)),
+  })),
 );
 const filteredRows = computed(() => rows.value.filter((row) => matchesAdminSearch(searchQuery.value, row.name)));
+const totalProducts = computed(() => filteredRows.value.reduce((n, row) => n + row.count, 0));
 const totalUnknownCost = computed(() => filteredRows.value.reduce((n, r) => n + r.unknownCostCount, 0));
-const totalCostValue = computed(() => filteredRows.value.reduce((n, r) => n + r.value, 0));
-const totalRetailValue = computed(() => filteredRows.value.reduce((n, r) => n + r.retailValue, 0));
+const totalUnknownBasePrice = computed(() => filteredRows.value.reduce((n, r) => n + r.unknownBasePriceCount, 0));
+const totalCostValue = computed(() => totalUnknownCost.value ? null : filteredRows.value.reduce((n, r) => n + r.value, 0n));
+const totalRetailValue = computed(() => totalUnknownBasePrice.value ? null : filteredRows.value.reduce((n, r) => n + (r.retailValue ?? 0n), 0n));
+const totalPotentialProfit = computed(() => totalRetailValue.value === null || totalCostValue.value === null
+  ? null : totalRetailValue.value - totalCostValue.value);
 const netProfitMarginPct = computed(() => {
   const st = dashboardStats.value;
-  if (!st?.completedOrderCostComplete || st.completedOrderNetProfit === null || st.completedOrderNetMerchandiseRevenue <= 0) return null;
+  if (!st?.completedOrderCostComplete || st.completedOrderNetProfit === null || st.completedOrderNetMerchandiseRevenue === null || st.completedOrderNetMerchandiseRevenue <= 0) return null;
   return Math.round((st.completedOrderNetProfit / st.completedOrderNetMerchandiseRevenue) * 1000) / 10;
 });
 function saveCsv(filename: string, csv: string) {
@@ -143,10 +142,10 @@ function saveCsv(filename: string, csv: string) {
 }
 function downloadInventory() {
   const csv =
-    'Danh mục,Số sản phẩm,Giá trị tồn theo giá vốn,Giá trị tồn theo giá bán,Lãi gộp tiềm năng,SKU thiếu giá vốn\r\n' +
+    'Danh mục,Số sản phẩm,Giá trị tồn theo giá vốn,Giá trị tồn theo giá bán,Lãi gộp tiềm năng,SKU thiếu giá vốn,SKU thiếu giá bán cơ sở\r\n' +
     filteredRows.value.map((r) => [
       '"' + (/^[\t\n\r]|^\s*[=+@-]/.test(r.name) ? "'" : '') + r.name.replaceAll('"', '""') + '"',
-      r.count, r.unknownCostCount ? '' : r.value, r.retailValue, r.potentialProfit ?? '', r.unknownCostCount,
+      r.count, r.unknownCostCount ? '' : r.value, r.retailValue ?? '', r.potentialProfit ?? '', r.unknownCostCount, r.unknownBasePriceCount,
     ].join(',')).join('\r\n');
   const day = vietnamDayKey(new Date());
   saveCsv(`ton-kho-${searchQuery.value.trim() ? 'theo-bo-loc-' : ''}${day}.csv`, csv);
@@ -218,19 +217,25 @@ const rangeLabel = computed(() => {
           {{ exportPending ? 'Đang xuất…' : '↓ CSV kỳ này' }}
         </button>
       </div>
+      <PosAlertBar v-if="dashboardStats.completedOrderUnreconciledCount" tone="amber" role="status">
+        {{ dashboardStats.completedOrderUnreconciledCount }} đơn chưa tách được tiền hàng và phí giao. Tổng tiền đơn vẫn lấy theo số đã lưu.
+      </PosAlertBar>
       <dl class="revenue-summary revenue-summary--key">
-        <div><dt>Doanh thu thuần tiền hàng</dt><dd>{{ reportMoney(dashboardStats.completedOrderNetMerchandiseRevenue) }}</dd></div>
+        <div><dt>Doanh thu thuần tiền hàng</dt><dd>{{ optionalMoney(dashboardStats.completedOrderNetMerchandiseRevenue) }}</dd></div>
         <div><dt>Voucher giảm tiền hàng</dt><dd>{{ reportMoney(-dashboardStats.completedOrderMerchandiseDiscount) }}</dd></div>
-        <div><dt>Lãi gộp sau voucher</dt><dd>
+        <div><dt>Lãi gộp sau giảm giá</dt><dd>
           {{ optionalMoney(dashboardStats.completedOrderNetProfit) }}
           <span v-if="netProfitMarginPct !== null"> ({{ netProfitMarginPct }}%)</span>
         </dd></div>
       </dl>
       <dl class="revenue-summary">
         <div><dt>Tiền hàng trước voucher</dt><dd>{{ reportMoney(dashboardStats.completedOrderSubtotal) }}</dd></div>
+        <div v-if="dashboardStats.completedOrderUnclassifiedDiscount">
+          <dt>Giảm chưa phân loại</dt><dd>{{ reportMoney(-dashboardStats.completedOrderUnclassifiedDiscount) }}</dd>
+        </div>
         <div><dt>Giá vốn hàng bán</dt><dd>{{ optionalMoney(dashboardStats.completedOrderCogs) }}</dd></div>
         <div v-if="dashboardStats.completedOrderShippingFee || dashboardStats.completedOrderShippingDiscount">
-          <dt>Phí giao sau ưu đãi</dt><dd>{{ reportMoney(dashboardStats.completedOrderShippingCollected) }}</dd>
+          <dt>Phí giao sau ưu đãi</dt><dd>{{ optionalMoney(dashboardStats.completedOrderShippingCollected) }}</dd>
         </div>
         <div><dt>Tổng tiền đơn</dt><dd>{{ reportMoney(dashboardStats.completedOrderRevenue) }}</dd></div>
       </dl>
@@ -238,12 +243,12 @@ const rangeLabel = computed(() => {
 
     <section v-if="report && !error" class="receipt-ticket pos-data-panel" :aria-busy="loading">
       <PosPanelHead title="Đơn hàng ghi nhận doanh thu"
-        subtitle="Số liệu sau voucher, không cộng phí giao vào doanh thu tiền hàng." />
+        subtitle="Số liệu sau giảm giá, không cộng phí giao vào doanh thu tiền hàng." />
       <div v-if="report.rows.length === 0" class="pos-empty-cell">Không có đơn hoàn thành trong trang này.</div>
       <div v-else class="pos-table-wrap" role="region" aria-label="Chi tiết doanh thu theo đơn" tabindex="0">
         <table class="pos-table">
           <thead><tr>
-            <th scope="col">Mã đơn / Ghi nhận</th><th scope="col">Voucher</th>
+            <th scope="col">Mã đơn / Ghi nhận</th><th scope="col">Ưu đãi</th>
             <th scope="col">Tiền hàng thuần</th><th scope="col">Phí giao sau ưu đãi</th>
             <th scope="col">Tổng tiền đơn</th><th scope="col">Giá vốn</th><th scope="col">Lãi gộp</th>
           </tr></thead>
@@ -253,9 +258,11 @@ const rangeLabel = computed(() => {
             </th>
             <td>{{ order.promotionCode || '—' }}<br v-if="order.merchandiseDiscount" />
               <small v-if="order.merchandiseDiscount">{{ reportMoney(-order.merchandiseDiscount) }}</small>
+              <small v-if="order.unclassifiedDiscount"><br />Giảm chưa phân loại: {{ reportMoney(-order.unclassifiedDiscount) }}</small>
+              <small v-if="order.needsReconciliation"><br />Cần đối chiếu</small>
             </td>
-            <td class="mono">{{ reportMoney(order.netMerchandiseRevenue) }}</td>
-            <td class="mono">{{ reportMoney(order.shippingCollected) }}</td>
+            <td class="mono">{{ optionalMoney(order.netMerchandiseRevenue) }}</td>
+            <td class="mono">{{ optionalMoney(order.shippingCollected) }}</td>
             <td class="mono">{{ reportMoney(order.total) }}</td>
             <td class="mono">{{ optionalMoney(order.cogs) }}</td>
             <td class="mono">{{ optionalMoney(order.grossProfit) }}</td>
@@ -272,9 +279,13 @@ const rangeLabel = computed(() => {
             <div v-if="order.promotionCode || order.merchandiseDiscount" class="pos-mobile-card-kv">
               <span>Voucher {{ order.promotionCode }}</span><b>{{ reportMoney(-order.merchandiseDiscount) }}</b>
             </div>
-            <div class="pos-mobile-card-kv"><span>Tiền hàng thuần</span><b>{{ reportMoney(order.netMerchandiseRevenue) }}</b></div>
-            <div v-if="order.shippingCollected" class="pos-mobile-card-kv">
-              <span>Phí giao sau ưu đãi</span><b>{{ reportMoney(order.shippingCollected) }}</b>
+            <div v-if="order.unclassifiedDiscount" class="pos-mobile-card-kv">
+              <span>Giảm chưa phân loại</span><b>{{ reportMoney(-order.unclassifiedDiscount) }}</b>
+            </div>
+            <p v-if="order.needsReconciliation">Cần đối chiếu tiền hàng và phí giao.</p>
+            <div class="pos-mobile-card-kv"><span>Tiền hàng thuần</span><b>{{ optionalMoney(order.netMerchandiseRevenue) }}</b></div>
+            <div v-if="order.shippingCollected !== 0" class="pos-mobile-card-kv">
+              <span>Phí giao sau ưu đãi</span><b>{{ optionalMoney(order.shippingCollected) }}</b>
             </div>
             <div class="pos-mobile-card-kv"><span>Tổng tiền đơn</span><b>{{ reportMoney(order.total) }}</b></div>
             <div class="pos-mobile-card-kv"><span>Giá vốn</span><b>{{ optionalMoney(order.cogs) }}</b></div>
@@ -303,7 +314,7 @@ const rangeLabel = computed(() => {
       </div>
       <details class="report-method">
         <summary>Cách tính giá trị tồn</summary>
-        <p>Chỉ tính sản phẩm đang kinh doanh. Đối chiếu giá vốn bình quân và giá bán niêm yết (115%). Nếu còn SKU thiếu giá vốn, tổng giá vốn và lãi tiềm năng không được hiển thị.</p>
+        <p>Chỉ tính tồn vật lý của sản phẩm đang kinh doanh, gồm phần đang giữ. Dùng giá vốn bình quân và giá bán mỗi đơn vị cơ sở, không dùng giá của cả lốc. Chỉ hiện tổng tiền khi đủ giá tương ứng.</p>
       </details>
       <PosError v-if="inventoryError" :message="inventoryError" tone="coral" />
       <PosSkeleton v-if="inventoryLoading" :lines="2" :blocks="1" />
@@ -317,38 +328,58 @@ const rangeLabel = computed(() => {
               <th>Giá trị tồn (giá bán)</th>
               <th>Lãi gộp tiềm năng</th>
               <th>SKU thiếu giá vốn</th>
+              <th>SKU thiếu giá cơ sở</th>
             </tr>
           </thead>
           <tbody v-if="!inventoryLoading && !inventoryError">
-            <tr v-for="r in filteredRows" :key="r.name">
+            <tr v-for="r in filteredRows" :key="r.id">
               <td>{{ r.name }}</td>
               <td>{{ r.count }}</td>
-              <td class="mono">{{ r.unknownCostCount ? 'Chưa đủ dữ liệu' : reportMoney(r.value) }}</td>
-              <td class="mono">{{ reportMoney(r.retailValue) }}</td>
-              <td class="mono">{{ r.potentialProfit === null ? 'Chưa đủ dữ liệu' : reportMoney(r.potentialProfit) }}</td>
+              <td class="mono">{{ inventoryAmount(r.unknownCostCount ? null : r.value) }}</td>
+              <td class="mono">{{ inventoryAmount(r.retailValue) }}</td>
+              <td class="mono">{{ inventoryAmount(r.potentialProfit) }}</td>
               <td>{{ r.unknownCostCount }}</td>
+              <td>{{ r.unknownBasePriceCount }}</td>
             </tr>
             <tr v-if="filteredRows.length > 0" style="font-weight: 800">
               <td>Tổng cộng</td>
-              <td>{{ filteredRows.reduce((n, r) => n + r.count, 0) }}</td>
-              <td class="mono">{{ totalUnknownCost ? 'Chưa đủ dữ liệu' : reportMoney(totalCostValue) }}</td>
-              <td class="mono">{{ reportMoney(totalRetailValue) }}</td>
-              <td class="mono">{{ totalUnknownCost ? 'Chưa đủ dữ liệu' : reportMoney(totalRetailValue - totalCostValue) }}</td>
+              <td>{{ totalProducts }}</td>
+              <td class="mono">{{ inventoryAmount(totalCostValue) }}</td>
+              <td class="mono">{{ inventoryAmount(totalRetailValue) }}</td>
+              <td class="mono">{{ inventoryAmount(totalPotentialProfit) }}</td>
               <td>{{ totalUnknownCost }}</td>
+              <td>{{ totalUnknownBasePrice }}</td>
             </tr>
             <tr v-if="filteredRows.length === 0">
-              <td colspan="6" class="pos-empty-cell">{{ searchQuery.trim() ? 'Không có danh mục phù hợp.' : 'Chưa có dữ liệu báo cáo' }}</td>
+              <td colspan="7" class="pos-empty-cell">{{ searchQuery.trim() ? 'Không có danh mục phù hợp.' : 'Chưa có dữ liệu báo cáo' }}</td>
             </tr>
           </tbody>
         </table>
       </div>
       <div v-if="!inventoryLoading && !inventoryError" class="pos-mobile-list" aria-label="Giá trị tồn kho theo danh mục">
         <div v-if="filteredRows.length === 0" class="pos-mobile-empty">{{ searchQuery.trim() ? 'Không có danh mục phù hợp.' : 'Chưa có dữ liệu báo cáo' }}</div>
+        <div v-if="filteredRows.length" class="pos-mobile-card" :class="(totalUnknownCost || totalUnknownBasePrice) ? 'pos-mobile-card--amber' : ''"
+          aria-label="Tổng giá trị tồn kho theo bộ lọc">
+          <div class="pos-mobile-card-head">
+            <div class="pos-mobile-card-title">Tổng cộng</div>
+            <span class="tag-pos tag-pos--sky">{{ totalProducts }} SP</span>
+          </div>
+          <div class="pos-mobile-card-meta">
+            <div class="pos-mobile-card-kv"><span>Giá trị tồn (giá vốn)</span>
+              <b class="mono">{{ inventoryAmount(totalCostValue) }}</b></div>
+            <div class="pos-mobile-card-kv"><span>Giá trị tồn (giá bán)</span>
+              <b class="mono">{{ inventoryAmount(totalRetailValue) }}</b></div>
+            <div class="pos-mobile-card-kv"><span>Lãi gộp tiềm năng</span>
+              <b class="mono">{{ inventoryAmount(totalPotentialProfit) }}</b></div>
+            <div class="pos-mobile-card-kv"><span>SKU thiếu giá vốn</span><b class="mono">{{ totalUnknownCost }}</b></div>
+            <div class="pos-mobile-card-kv"><span>SKU thiếu giá cơ sở</span><b class="mono">{{ totalUnknownBasePrice }}</b></div>
+          </div>
+        </div>
         <div
           v-for="r in filteredRows"
-          :key="`m-${r.name}`"
+          :key="`m-${r.id}`"
           class="pos-mobile-card"
-          :class="r.unknownCostCount ? 'pos-mobile-card--amber' : ''"
+          :class="(r.unknownCostCount || r.unknownBasePriceCount) ? 'pos-mobile-card--amber' : ''"
         >
           <div class="pos-mobile-card-head">
             <div class="pos-mobile-card-title">{{ r.name }}</div>
@@ -357,19 +388,22 @@ const rangeLabel = computed(() => {
           <div class="pos-mobile-card-meta">
             <div class="pos-mobile-card-kv">
               <span>Giá trị tồn (giá vốn)</span>
-              <b class="mono">{{ r.unknownCostCount ? 'Chưa đủ dữ liệu' : reportMoney(r.value) }}</b>
+              <b class="mono">{{ inventoryAmount(r.unknownCostCount ? null : r.value) }}</b>
             </div>
             <div class="pos-mobile-card-kv">
               <span>Giá trị tồn (giá bán)</span>
-              <b class="mono">{{ reportMoney(r.retailValue) }}</b>
+              <b class="mono">{{ inventoryAmount(r.retailValue) }}</b>
             </div>
             <div class="pos-mobile-card-kv">
               <span>Lãi gộp tiềm năng</span>
-              <b class="mono">{{ r.potentialProfit === null ? 'Chưa đủ dữ liệu' : reportMoney(r.potentialProfit) }}</b>
+              <b class="mono">{{ inventoryAmount(r.potentialProfit) }}</b>
             </div>
             <div class="pos-mobile-card-kv">
               <span>SKU thiếu giá vốn</span>
               <b class="mono">{{ r.unknownCostCount }}</b>
+            </div>
+            <div class="pos-mobile-card-kv">
+              <span>SKU thiếu giá cơ sở</span><b class="mono">{{ r.unknownBasePriceCount }}</b>
             </div>
           </div>
         </div>

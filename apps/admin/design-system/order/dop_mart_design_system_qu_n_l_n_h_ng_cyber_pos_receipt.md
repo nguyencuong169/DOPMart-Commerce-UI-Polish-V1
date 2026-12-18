@@ -93,3 +93,26 @@ Tài liệu đặc tả **Design System** cho màn hình **Quản lý Đơn hàn
 - Hiển thị bộ đếm theo kỳ, kênh và từ khóa hiện tại. Chỉ có nút lọc nhanh khi trạng thái có việc; 0 đơn hiển thị nhãn trung tính.
 - Ở 860 px trở xuống, hiển thị hành động theo trạng thái, hai bộ lọc gọn và danh sách ngay sau đó. Tổng giá trị đơn chưa hủy nằm cuối danh sách và không được gọi là doanh thu đã giao.
 - “Xem đơn & biên lai” mở bảng chi tiết. Nút “In biên lai 80mm” trong bảng này gọi hộp thoại in thật và giữ mẫu in hiện có.
+
+### Đối soát số liệu danh sách (2026-12-18)
+- Bộ đếm tính theo kỳ Việt Nam, kênh và từ khóa trước khi chọn trạng thái. Khi chọn trạng thái, tổng tiền và tổng số đơn tính trên toàn bộ kết quả của trạng thái đó, không riêng trang đang mở.
+- Dùng thanh phân trang Admin chung, hiện dải dòng đang xem và tổng kết quả. Khi đổi trang bằng bàn phím, trả focus về tiêu đề danh sách. Đóng chi tiết đơn vẫn trả focus về nơi mở nếu nút còn hiện.
+
+### Nghiệm thu trải nghiệm xử lý đơn
+- “Theo kỳ” giữ khoảng ngày đang chọn. Hàng đợi “Cần xử lý · mọi ngày” chứa chờ duyệt, đã xác nhận và đang giao, ưu tiên ngày đặt cũ nhất. Khung chi tiết và lịch sử theo múi giờ Việt Nam.
+- Mobile có phân trang đầu danh sách khi nhiều trang; tìm kiếm có nút xóa. Khi thao tác đồng thời, lần sau nhận trạng thái xung đột 409 và danh sách/chi tiết tự đối chiếu lại; không gửi lặp thao tác ghi kho.
+- Biên lai chỉ in vùng nội dung, không đưa khung Admin vào bố cục in. Khổ 80 mm trên Chromium có thể được driver máy in quy đổi; biên lai dài phải ngắt trang có nội dung, không có trang trắng.
+- Kiểm browser print bằng `qa/admin-order-receipt-print.py` trên API/Admin và DB thử nghiệm; tập lệnh kiểm ngày, quy cách snapshot, ưu đãi, trạng thái COD/hủy, 80 mm và từng trang. Kiểm kho và xung đột bằng `apps/api/tests/admin-order-concurrency.integration.mjs`. Không dùng tài khoản hoặc dữ liệu production để chạy bộ fixture.
+
+### Xác nhận thao tác và dữ liệu cũ
+- “Chuyển sang đang giao”, “Xác nhận đã giao” và “Hủy đơn” mở hộp xác nhận cùng mã đơn, người nhận, số tiền và hậu quả. Nút thoát hủy là “Giữ đơn”; nút cam kết là “Hủy đơn”. Còn chờ duyệt → xác nhận giữ thao tác nhanh vì vẫn có thể hủy theo nghiệp vụ.
+- Kết quả ghi thành công phải được thông báo kể cả khi đơn rời hàng đợi. Khi yêu cầu xem lại tranh chấp với người khác, dùng trạng thái đã xem để đối chiếu; lỗi 409 không được tự gửi lại.
+- Lỗi mạng chỉ giữ bản đã tải khớp chính xác bộ lọc/phạm vi hiện tại, kèm giờ cập nhật. Không đổi trạng thái khi dữ liệu cũ; biên lai phải làm mới trước khi in. Dữ liệu ngoài quyền phải được dọn thay vì giữ.
+- Dùng “Người nhận” cùng dòng “Tài khoản đặt” khi hai người khác nhau. Kênh DOP App được ghi cho checkout mới; đơn lịch sử thiếu căn cứ vẫn “Chưa xác định”. Hai kênh chưa ghi nhận không xuất hiện trong bộ lọc.
+- Trình tự đưa bản này vào DB hiện có: chạy migration bổ sung cột nguồn đơn trước khi đưa phiên bản API mới lên. Không dùng setup/reset để nâng cấp schema. Không hồi tố đơn cũ.
+- Khi phản hồi đổi trạng thái bị mất hoặc trả lỗi máy chủ, đọc lại danh sách và đúng đơn liên quan (kể cả khi đơn đã rời bộ lọc). Không gửi lại lệnh ghi. Chỉ báo trạng thái đã được đối chiếu; nếu chưa đọc được, yêu cầu làm mới trước khi thao tác.
+
+### Ảnh dòng hàng và đối chiếu doanh thu cũ
+- Ảnh minh họa trong ngăn chi tiết lấy theo SKU và quy cách đã lưu của từng dòng; ảnh bị thiếu hoặc bị lỗi thì dùng biểu tượng hộp trung tính. Đây là ảnh danh mục hiện tại, không phải ảnh lưu theo ngày mua. Không đưa ảnh vào bản in 80 mm.
+- Giá trị đơn giữ nguyên theo DB. Báo cáo tách riêng giảm chưa phân loại; khi không đủ căn cứ phân bổ giữa tiền hàng và phí giao, hiển thị “Chưa đủ dữ liệu” thay cho một con số phỏng đoán. Dashboard, báo cáo, CSV và lãi gộp dùng cùng quy tắc.
+- Ảnh trên bill điện tử không có viền hay ô nền riêng, đặt trực tiếp trên giấy trắng; ảnh Tổng quan giữ nền riêng. Bill trên màn hình ưu tiên nội dung 13 px, thông tin phụ 12 px, tổng tiền 16 px; giảm lề trên điện thoại để chữ không bị bó. Nút Xem tại Tổng quan mở đúng đơn trong ngăn Đơn hàng thay vì sinh một bill riêng. Cả hai lối vào dùng chung trạng thái, combo, tổng tiền và bản in nhiệt.

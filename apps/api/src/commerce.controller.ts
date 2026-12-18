@@ -12,6 +12,7 @@ import {
   Delete,
   Body,
   Param,
+  Query,
   Req,
   Headers,
   UseGuards,
@@ -21,6 +22,8 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
+import { DOP_APP_ORDER_SOURCE, adminOrderIncludes, loadAdminOrderWorklist, type AdminOrderRecord } from "./admin-order-worklist";
+import { orderItemImage } from "./order-item-image";
 import { Prisma } from "@prisma/client";
 import { StaffGuard, RequireRoles } from "./auth";
 import { digest, randomToken, hashPassword, verifyPassword } from "./security";
@@ -1281,6 +1284,7 @@ export class CommerceController {
             data: {
               customerId,
               checkoutKey,
+              sourceChannel: DOP_APP_ORDER_SOURCE,
               address,
               phone,
               recipient,
@@ -1381,6 +1385,7 @@ export class CommerceController {
             data: {
               customerId,
               checkoutKey: key,
+              sourceChannel: DOP_APP_ORDER_SOURCE,
               address,
               phone,
               recipient,
@@ -1433,22 +1438,33 @@ export class CommerceController {
 export class CommerceAdminController {
   constructor(private db: PrismaService) {}
   @Get("orders") @RequireRoles(...sales) async orders() {
-    const orders = await this.db.order.findMany({
-      include: {
-        items: true,
-        combos: true,
-        groupOrder: { select: { id: true } },
-        customer: { select: { name: true, email: true } },
-      },
-      orderBy: { createdAt: "desc" },
+    // Keep the existing latest-orders contract for Dashboard and prior consumers.
+    return this.withOrderHistory(this.db, await this.db.order.findMany({
+      include: adminOrderIncludes,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 100,
-    });
+    }));
+  }
+  @Get("orders/worklist") @RequireRoles(...sales) async orderWorklist(@Query() query: Record<string, unknown>) {
+    return this.db.$transaction(async tx => {
+      const result = await loadAdminOrderWorklist(tx, query);
+      return { ...result, rows: await this.withOrderHistory(tx, result.rows) };
+    }, { isolationLevel: "RepeatableRead" });
+  }
+  @Get("orders/:id") @RequireRoles(...sales) async orderDetails(@Param("id") id: string) {
+    return this.db.$transaction(async tx => {
+      const order = await tx.order.findUnique({ where: { id }, include: adminOrderIncludes });
+      if (!order) throw new NotFoundException();
+      return (await this.withOrderHistory(tx, [order]))[0];
+    }, { isolationLevel: "RepeatableRead" });
+  }
+  private async withOrderHistory(tx: Prisma.TransactionClient, orders: AdminOrderRecord[]) {
     const statuses = ["confirmed", "shipping", "completed", "cancelled"];
     const actions = orders.flatMap((o) =>
       statuses.map((status) => "ORDER:" + o.id + ":" + status),
     );
     const logs = actions.length
-      ? await this.db.auditLog.findMany({
+      ? await tx.auditLog.findMany({
           where: { action: { in: actions } },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
           select: { id: true, action: true, staffId: true, createdAt: true },
@@ -1458,7 +1474,7 @@ export class CommerceAdminController {
       ...new Set(logs.flatMap((log) => (log.staffId ? [log.staffId] : []))),
     ];
     const staff = staffIds.length
-      ? await this.db.staff.findMany({
+      ? await tx.staff.findMany({
           where: { id: { in: staffIds } },
           select: { id: true, name: true },
         })
@@ -1487,10 +1503,11 @@ export class CommerceAdminController {
       });
       histories.set(orderId, history);
     }
-    return orders.map(({ groupOrder, ...order }) => ({
+    return orders.map(({ groupOrder, sourceChannel, items, ...order }) => ({
       ...order,
-      // The linked room proves an app sale; other orders have no recorded channel.
-      channel: groupOrder ? "DOP App" : null,
+      items: items.map(({ product, ...item }) => ({ ...item, imagePath: orderItemImage({ ...item, product }) })),
+      // A persisted checkout source or a legacy linked room proves an app sale.
+      channel: sourceChannel === DOP_APP_ORDER_SOURCE || (sourceChannel === null && groupOrder) ? "DOP App" : null,
       statusHistory: histories.get(order.id) ?? [],
     }));
   }
@@ -1499,6 +1516,14 @@ export class CommerceAdminController {
     @Body() b: any,
     @Req() req: any,
   ) {
+    const expectedStatus = b?.expectedStatus;
+    if (expectedStatus !== undefined && !["pending", "confirmed", "shipping", "completed", "cancelled"].includes(expectedStatus)) {
+      throw new BadRequestException("Trạng thái được đối chiếu không hợp lệ");
+    }
+    const orderChanged = () => new ConflictException({
+      code: "ORDER_STATE_CHANGED",
+      message: "Trạng thái đơn vừa thay đổi. Hãy kiểm tra lại trước khi thao tác.",
+    });
     const result = await this.db.$transaction(
       async (tx) => {
         const o = await tx.order.findUnique({
@@ -1507,13 +1532,13 @@ export class CommerceAdminController {
         });
         if (!o) throw new NotFoundException();
         const status = str(b?.status);
-        if (!transition(o.status, status))
-          throw new ConflictException("Invalid transition");
+        if ((expectedStatus !== undefined && o.status !== expectedStatus) || !transition(o.status, status))
+          throw orderChanged();
         const r = await tx.order.updateMany({
           where: { id, status: o.status },
           data: status === "completed" ? { status, completedAt: new Date() } : { status },
         });
-        if (r.count !== 1) throw new ConflictException();
+        if (r.count !== 1) throw orderChanged();
         if (status === "cancelled")
           for (const combo of o.combos) {
             const restored = await tx.combo.updateMany({
@@ -1538,7 +1563,10 @@ export class CommerceAdminController {
         return { ok: true, groupId:group?.id };
       },
       { isolationLevel: "Serializable" },
-    );
+    ).catch(error => {
+      if ((error as { code?: string })?.code === "P2034") throw orderChanged();
+      throw error;
+    });
     if(result.groupId)invalidateGroup(result.groupId);
     return {ok:true};
   }

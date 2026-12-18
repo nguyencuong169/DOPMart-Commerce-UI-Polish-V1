@@ -140,6 +140,13 @@ export const useAdmin = defineStore("admin", () => {
     return res;
   }
 
+  async function updateComboSellingStatus(id: string, status: 'active' | 'paused') {
+    const res = await adminRequest<Combo>(`/combos/${encodeURIComponent(id)}/selling-status`, "PATCH", { status });
+    const idx = combos.value.findIndex((combo) => combo.id === id);
+    if (idx >= 0) combos.value[idx] = res;
+    return res;
+  }
+
   async function removeCombo(id: string) {
     await adminRequest(`/combos/${id}`, "DELETE");
     combos.value = combos.value.filter((c) => c.id !== id);
@@ -197,6 +204,7 @@ export const useAdmin = defineStore("admin", () => {
     loadPromotions,
     saveCombo,
     updateCombo,
+    updateComboSellingStatus,
     updatePromotion,
     removeCombo,
     save,

@@ -15,6 +15,7 @@ import { money } from '../domain';
 import { receiptPricePreview } from '../utils/receiptPricePreview';
 import { useAdmin } from '../store';
 import { matchesAdminSearch } from '../utils/adminSearch';
+import { baseSaleUnit } from '../utils/baseSaleUnit';
 
 const { confirmOpen, confirmTitle, confirmMessage, confirmTone, askConfirm, finishConfirm } = useConfirmDialog();
 const catalog = useAdmin();
@@ -108,7 +109,13 @@ const emptyMessage = computed(() => {
 function getProductUnits(productId: string) {
   const p = catalog.products.find(x => x.id === productId);
   if (!p) return [];
-  return p.units?.length ? p.units : [{ name: p.unit || 'Đơn vị', multiplier: 1, price: p.price }];
+  const base = baseSaleUnit(p);
+  return p.units?.length ? p.units : base ? [base] : [];
+}
+function preferredPurchaseUnit(productId: string) {
+  const p = catalog.products.find(product => product.id === productId);
+  if (!p) return undefined;
+  return baseSaleUnit(p) ?? getProductUnits(productId)[0];
 }
 
 function priceKey(productId: string, unitName: string, multiplier: number) {
@@ -136,7 +143,7 @@ async function changePurchaseChoice(line: DraftLine, event: Event, field: 'produ
   const product = catalog.products.find(p => p.id === productId);
   const units = getProductUnits(productId);
   const unit = productChanged
-    ? units.find(u => u.name === product?.unit) || units[0]
+    ? preferredPurchaseUnit(productId)
     : units.find(u => u.name === requested);
   if (productId && (!product || !unit)) return;
 
@@ -174,7 +181,7 @@ function linePricePreview(line: DraftLine) {
   const p = catalog.products.find(x => x.id === line.productId);
   if (!p || typeof line.quantity !== 'number' || !Number.isSafeInteger(line.quantity) || line.quantity < 1 ||
     typeof line.unitCost !== 'number' || !Number.isSafeInteger(line.unitCost) || line.unitCost < 0) return null;
-  return receiptPricePreview(p, line.quantity, line.unitCost, line.multiplier);
+  return receiptPricePreview({ ...p, hasBaseSalePrice: baseSaleUnit(p) !== null }, line.quantity, line.unitCost, line.multiplier);
 }
 const linePreviews = computed(() => lines.value.map(linePricePreview));
 
@@ -228,8 +235,7 @@ function prefillLinkedSku() {
   if (!formOpen.value || route.query.create !== '1' || typeof sku !== 'string' || hasUnsavedDraft.value) return;
   const product = catalog.products.find(p => p.active && p.id === sku);
   if (!product) return;
-  const units = getProductUnits(product.id);
-  const unit = units.find(u => u.name === product.unit) || units[0];
+  const unit = preferredPurchaseUnit(product.id);
   if (!unit) return;
   const line = lines.value[0];
   if (!line) return;
@@ -436,7 +442,7 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
               <template v-else>
                 Giá vốn BQ dự kiến: <b>{{ money(linePreviews[i]!.nextCost!) }}</b> ·
                 <template v-if="linePreviews[i]!.nextPrice !== null">
-                  Giá bán dự kiến (115%): <b>{{ money(linePreviews[i]!.nextPrice!) }}</b>
+                  Giá bán cơ sở dự kiến (115%): <b>{{ money(linePreviews[i]!.nextPrice!) }}</b> · Không đổi giá quy cách lớn.
                 </template>
                 <template v-else>Giá bán giữ nguyên.</template>
               </template>

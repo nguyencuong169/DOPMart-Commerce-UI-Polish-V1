@@ -46,6 +46,6 @@ export function comboSellingToggle(combo: Pick<ComboStatusInput, 'isActive' | 's
   return {
     opening,
     label: opening ? 'Bật bán' : 'Tắt bán',
-    payload: { isActive: true, status: opening ? 'active' : 'paused' },
+    status: opening ? 'active' as const : 'paused' as const,
   };
 }
