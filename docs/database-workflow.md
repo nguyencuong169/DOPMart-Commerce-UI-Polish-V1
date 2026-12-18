@@ -68,3 +68,13 @@ Tồn kho luôn tính bằng đơn vị cơ sở. Số lượng thành phần co
 Cập nhật quy cách không đổi giá bán hoặc tồn của DB hiện hữu. Bộ seed demo ghi giá vốn nhập theo đơn vị cơ sở, với số tồn riêng cho môi trường test. Không chạy lại seed lên DB đang dùng. Các DB đã nhập seed cũ có thể còn giá vốn tính theo lốc; đối chiếu sổ nhập và xác nhận giá vốn theo hộp/lon trước khi tin báo cáo lãi. Migration trên không ghi đè giá vốn của DB hiện hữu.
 
 Không dùng bản cập nhật này để tự điều chỉnh đơn đã phát sinh sai trước đây. Kiểm kê và đối soát các đơn cũ riêng trước khi điều chỉnh tồn.
+
+### Đồng bộ ảnh vỉ/lốc trên database hiện có
+
+Với database đang chạy, kiểm tra `DATABASE_URL` trỏ đúng đích. Chạy từ thư mục gốc sau khi lấy code và thư mục ảnh API của bản mới:
+
+```powershell
+npm run db:update:pack-images
+```
+
+Lệnh chỉ đổi đường dẫn cũ đã biết của tối đa bốn dòng quy cách, khi ảnh bìa còn trỏ đúng WebP chuẩn. Không ghi đè ảnh tùy chỉnh, không xóa file cũ, không cập nhật tồn kho hoặc đơn hàng. Chạy lại được; không dùng `db:setup` để cập nhật ảnh. DB mới đã dùng đường dẫn chuẩn từ seed.

@@ -6,6 +6,7 @@ import { COMBO_PREFIX, comboIsVisible, comboProduct, managedComboId } from './co
 import { sanitizePublicProduct } from './commerce-domain';
 import { catalogShelf, rankCatalogSales } from './catalog-shelves';
 import { findCombo, listComboProducts } from './combo-offers';
+import { resolveSaleUnit, type SellableProduct } from './sale-unit';
 @ApiTags('Catalog')
 @Controller()
 export class CatalogController {
@@ -64,7 +65,7 @@ export class CatalogController {
   const comboId=managedComboId(id);
   if(comboId!==null){const c=await findCombo(this.db,comboId);if(c&&comboIsVisible(c))return comboProduct(c);throw new NotFoundException('Combo not found');}
   const p=await this.db.product.findFirst({where:{id,active:true,category:{not:'combo'}},include:{inventory:true,units:{orderBy:{sortOrder:'asc'}}}});
-  if(!p)throw new NotFoundException('Product not found');return {...sanitizePublicProduct(p),inventory:p.inventory?{quantity:p.inventory.quantity,availableQuantity:Math.max(0,p.inventory.quantity-p.inventory.reservedQuantity)}:null};
+  if(!p)throw new NotFoundException('Product not found');return publicListing(p);
  }
  @Get('categories') async categories(){
   const rows=await this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});
@@ -73,7 +74,8 @@ export class CatalogController {
  }
 }
 
-function publicListing<T extends {inventory:{quantity:number;reservedQuantity:number}|null}>(p:T){
- return {...sanitizePublicProduct(p),inventory:p.inventory
+function publicListing<T extends SellableProduct & {inventory:{quantity:number;reservedQuantity:number}|null}>(p:T){
+ // Use the same sale unit as pricing and combos. A missing unit photo is not a different pack.
+ return {...sanitizePublicProduct(p),imagePath:resolveSaleUnit(p)?.imagePath ?? null,inventory:p.inventory
   ?{quantity:p.inventory.quantity,availableQuantity:Math.max(0,p.inventory.quantity-p.inventory.reservedQuantity)}:null};
 }

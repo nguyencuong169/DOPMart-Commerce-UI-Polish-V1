@@ -23,6 +23,7 @@
     "check": "npm run db:validate && npm run typecheck && npm run test && npm run build",
     "db:setup": "npm run db:setup -w @dopmart/api",
     "db:update:sale-units": "npm run db:update:sale-units -w @dopmart/api",
+    "db:update:pack-images": "npm run db:update:pack-images -w @dopmart/api",
     "db:update:voucher-wallet": "npm run db:update:voucher-wallet -w @dopmart/api",
     "db:validate": "npm run db:validate -w @dopmart/api",
     "db:generate": "npm run db:generate -w @dopmart/api",

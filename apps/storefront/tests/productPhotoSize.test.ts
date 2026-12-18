@@ -10,8 +10,8 @@ describe('visible packaging size', () => {
     const b = photo('00355/box.webp');
     expect(a.scale * 187).toBeCloseTo(b.scale * 186);
     expect(a.edge).toBeGreaterThan(photo('00362/box.webp').edge);
-    expect(photo('00355/pack.jpg').edge).toBe(photo('00058/pack.webp').edge);
-    expect(photo('00355/pack.jpg').edge).toBeGreaterThan(photo('00362/packshot.webp').edge);
+    expect(photo('00355/packshot.webp').edge).toBe(photo('00058/pack.webp').edge);
+    expect(photo('00355/packshot.webp').edge).toBeGreaterThan(photo('00362/packshot.webp').edge);
   });
 
   it('keeps the same sizes across flavors and distinguishes single units from packs', () => {

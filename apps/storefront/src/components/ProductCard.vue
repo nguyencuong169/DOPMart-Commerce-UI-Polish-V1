@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
       >
         <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
         <ComboArtwork v-if="components.length" :items="components" :eager="eager" />
-        <ProductArtworkImage v-else class="product-img" :product="product" :eager="eager" />
+        <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="product" :eager="eager" />
       </RouterLink>
       <div v-if="soldOut && !loading" class="commerce-stock-ribbon">
         <strong>{{ displayedStock > 0 ? 'Tạm hết hàng' : 'Hết hàng' }}</strong>

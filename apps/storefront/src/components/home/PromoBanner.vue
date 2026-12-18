@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { ArrowRight, Package, TicketPercent } from '@lucide/vue';
+import { ArrowRight, TicketPercent } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import { request } from '../../services/customer';
 import { formatMoney } from '../../utils/formatMoney';
 import { actions } from '../../runtime/storefront';
-import { categories, products } from '../../stores/catalog';
-import { resolveCategoryImageUrl } from '../../utils/productArtwork';
+import { products } from '../../stores/catalog';
 import { comboDealsOf, maxComboSaving, pickHeadlineOffer, pickSpotlightCombo, type Promotion } from '../../utils/promoSpotlight';
 import CatalogProductArtwork from '../common/CatalogProductArtwork.vue';
 const props = defineProps<{ loading?: boolean }>();
@@ -16,11 +15,6 @@ const comboMaxSaving = computed(() => maxComboSaving(comboDeals.value));
 const comboDescription = computed(() => comboMaxSaving.value > 0
   ? `Tiết kiệm đến ${comboMaxSaving.value}%.`
   : 'Mua trọn bộ, tiết kiệm hơn mua lẻ.');
-const comboCategoryImage = computed(() => {
-  const icon = categories.find(category => category.id === 'combo')?.icon || 'uploads/categories/combo.webp';
-  return resolveCategoryImageUrl(icon);
-});
-const comboArtFailed = ref(false);
 const offer = ref<Promotion>();
 
 onMounted(async () => {
@@ -50,10 +44,8 @@ onMounted(async () => {
               </button>
             </div>
           </div>
-          <div class="promo-art" :class="{ 'promo-art--photo': !featuredCombo && comboCategoryImage && !comboArtFailed }" aria-hidden="true">
-            <CatalogProductArtwork v-if="featuredCombo" :product="featuredCombo" />
-            <img v-else-if="comboCategoryImage && !comboArtFailed" :src="comboCategoryImage" alt="" width="960" height="720" loading="lazy" decoding="async" @error="comboArtFailed = true" />
-            <Package v-else class="promo-art-icon" :size="44" />
+          <div v-if="featuredCombo" class="promo-art" aria-hidden="true">
+            <CatalogProductArtwork :product="featuredCombo" />
           </div>
         </article>
 
@@ -140,17 +132,6 @@ onMounted(async () => {
   color: var(--commerce-action-hover);
 }
 
-.promo-art--photo {
-  mask-image: linear-gradient(to right, transparent, var(--commerce-ink) 30%);
-}
-
-.promo-art > img {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .promo-ticket {
   position: absolute;
   right: 7%;
@@ -198,9 +179,6 @@ onMounted(async () => {
   }
   .promo-art {
     width: 49%;
-  }
-  .promo-art > img {
-    object-position: 45% center;
   }
   .promo-ticket {
     right: 5%;

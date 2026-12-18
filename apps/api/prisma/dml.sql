@@ -157,11 +157,11 @@ INSERT INTO "ProductUnit" (
 
   -- sku-00058: TH true Milk không đường 180ml
   ('unit-00058-box',    'sku-00058', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00058/box.webp',       false, 0),
-  ('unit-00058-pack',   'sku-00058', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00058/pack.webp',     true,  1),
+  ('unit-00058-pack',   'sku-00058', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00058/packshot.webp',     true,  1),
 
   -- sku-00355: TH true Milk ít đường 180ml
   ('unit-00355-box',    'sku-00355', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00355/box.webp',       false, 0),
-  ('unit-00355-pack',   'sku-00355', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00355/pack.jpg',      true,  1),
+  ('unit-00355-pack',   'sku-00355', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00355/packshot.webp',      true,  1),
 
   -- sku-05823: Sữa chua Vinamilk không đường 100g
   ('unit-05823-cup',    'sku-05823', 'Hộp 100g',      1,   7000,  NULL, 'uploads/products/sku-05823/studio-cup.webp',       false, 0),
@@ -173,10 +173,10 @@ INSERT INTO "ProductUnit" (
 
   -- sku-04990: Nước tăng lực Red Bull lon 250ml
   ('unit-04990-can',    'sku-04990', 'Lon 250ml',     1,  12500,  NULL, 'uploads/products/sku-04990/can.webp',       false, 0),
-  ('unit-04990-pack',   'sku-04990', 'Lốc 6 lon',     6,  70700,  NULL, 'uploads/products/sku-04990/pack.webp',     true,  1),
+  ('unit-04990-pack',   'sku-04990', 'Lốc 6 lon',     6,  70700,  NULL, 'uploads/products/sku-04990/packshot.webp',     true,  1),
 
   -- sku-07617: Nước tăng lực Red Bull Extra lon 250ml
-  ('unit-07617-can',    'sku-07617', 'Lon 250ml',     1,  11200,  NULL, 'uploads/products/sku-07617/can.webp',      true,  0),
+  ('unit-07617-can',    'sku-07617', 'Lon 250ml',     1,  11200,  NULL, 'uploads/products/sku-07617/packshot.webp',      true,  0),
   ('unit-07617-pack',   'sku-07617', 'Lốc 6 lon',     6,  65000,  NULL, 'uploads/products/sku-07617/studio-pack.webp',     false, 1)
 ON CONFLICT ("productId", "name") DO UPDATE SET
   "multiplier" = EXCLUDED."multiplier",

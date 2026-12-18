@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolveProductImageUrl, resolveCategoryImageUrl, getProductArtwork, NO_PRODUCT_ARTWORK } from '../src/utils/productArtwork';
+import { resolveProductImageUrl, resolveCategoryImageUrl, getProductArtwork, imageForSaleUnit, NO_PRODUCT_ARTWORK } from '../src/utils/productArtwork';
 import { discountPercent } from '../src/utils/discountPercent';
 
 afterEach(() => vi.unstubAllEnvs());
@@ -55,11 +55,18 @@ describe('actual discount', () => {
   });
 });
 
-it('uses the transparent TH four-pack only for the original seeded JPEG', () => {
+it('renders the API path verbatim instead of substituting another file', () => {
   vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.com/api');
   const root = 'https://api.example.com/uploads/products/';
-  expect(resolveProductImageUrl('uploads/products/sku-00355/pack.jpg')).toBe(root + 'sku-00355/packshot.webp');
+  expect(resolveProductImageUrl('uploads/products/sku-00355/pack.jpg')).toBe(root + 'sku-00355/pack.jpg');
   for (const file of ['sku-00355/box.webp', 'sku-00058/pack.jpg', 'custom/upload.jpg']) {
     expect(resolveProductImageUrl('uploads/products/' + file)).toBe(root + file);
   }
+});
+
+it('never uses the product cover for a selected unit with no image', () => {
+  const product = { imagePath: 'uploads/products/demo/pack.webp' };
+  expect(imageForSaleUnit(product)).toBe(product.imagePath);
+  expect(imageForSaleUnit(product, { imagePath: null })).toBeNull();
+  expect(imageForSaleUnit(product, { imagePath: 'uploads/products/demo/single.webp' })).toBe('uploads/products/demo/single.webp');
 });
