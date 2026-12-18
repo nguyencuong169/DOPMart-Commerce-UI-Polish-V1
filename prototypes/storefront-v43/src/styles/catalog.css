@@ -72,17 +72,10 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  color:var(--on-brand);font-weight:600;text-shadow:0 1px 2px var(--shelf-shadow)
 }
 .shelf-grid .price-line :is(.price-unit,.card-size,.saving){color:inherit;opacity:1}
-/* Packaging supplies the visible name on this shelf only. Keep the text
-   for missing artwork; the detail button retains its full accessible label. */
-.shelf-grid .item.single-artwork:has(.main-pack img) .shop-card-link strong{
- display:block;min-height:0
-}
-/* The name sits on the bottom of a two-line box, so it stays the same distance from the price
-   whether it takes one or two lines. */
-.shelf-grid .item.single-artwork:has(.main-pack img) .shop-card-link strong .name-text{
- display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
- max-width:100%;text-align:center;text-wrap:balance
-}
+/* Packaging is the label on this shelf. If the image fails, ProductPack
+   swaps it for a generic icon, and the visible name automatically returns.
+   The detail button and held-stock announcement still carry the full name. */
+.shelf-grid .item.single-artwork:has(.main-pack img) .shop-card-link strong{display:none}
 .shelf-grid .item.single-artwork:has(.main-pack img) .price-line{margin-top:var(--art-gap)}
 .shelf-grid .card-controls{bottom:5px}
 .shelf-grid .item:is(:hover,:focus-within){z-index:1}
