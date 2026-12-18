@@ -3,7 +3,7 @@ import os
 import re
 from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
-from v43_detail_fixtures import assets, products, root
+from v43_detail_fixtures import assets, products, root, choose_unit
 
 # Match the current API contract: top-level art describes the default pack,
 # whereas the v43 shelf must keep showing the smaller unit’s own photo.
@@ -151,7 +151,7 @@ def case(page, width, height, reduced):
         page.evaluate('flights.length=0')
         card.click()
         expect(ghost).to_have_count(0)
-        page.locator('.sale-unit-options button').filter(has_text='Lốc 3 lon 250ml').click()
+        choose_unit(page.locator('#stage>.screen:last-child'),'Lốc 3 lon 250ml')
         artwork=target.locator('img') if target.evaluate("node=>node.tagName!=='IMG'") else target
         expect(artwork).to_have_attribute('src',re.compile(r'/pack\.webp$'))
         artwork.evaluate("node=>node.decode()")

@@ -3,6 +3,7 @@ import json
 import os
 import re
 import uuid
+from v43_detail_fixtures import choose_unit
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -70,7 +71,7 @@ def add_milk(page, v43):
         row = drawer.locator("#results .row").filter(has=page.get_by_text(MILK, exact=True)).filter(has_text="110ml")
         row.get_by_text(MILK, exact=True).click()
         detail = page.locator("#stage>.screen:last-child")
-        detail.get_by_role("group", name="Chọn đơn vị bán").get_by_role("button", name=re.compile("Lốc 4")).click()
+        choose_unit(detail, "Lốc 4")
         buy = detail.locator(".purchase-btn")
         expect(buy).to_contain_text("Thêm vào giỏ nhóm")
         with page.expect_response(adds) as added:

@@ -3,7 +3,7 @@ import re
 import os
 from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
-from v43_detail_fixtures import root, assets, products
+from v43_detail_fixtures import root, assets, products, choose_unit
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
  for width,height,motion in [(1440,900,"no-preference"),(390,844,"no-preference"),(390,844,"reduce")]:
@@ -43,7 +43,7 @@ with sync_playwright() as pw:
   expect(page.locator(".shelf-grid .shop-card")).to_have_count(3)
   expect(page).to_have_url(shelf_url)
   open_bull()
-  page.locator(".sale-unit-options").get_by_role("button",name="Lốc 3 lon",exact=False).click()
+  choose_unit(page.locator("#stage>.screen:last-child"),"Lốc 3 lon")
   page.locator(".purchase-btn").click()
   expect(page.locator("#toast")).to_contain_text("Đã thêm")
   assert len(writes)==1 and writes[0][0].endswith("/sku-04990") and writes[0][1]=={"unitId":"rb-3","quantity":1},writes

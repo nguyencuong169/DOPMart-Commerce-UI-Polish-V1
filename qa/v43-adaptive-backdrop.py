@@ -8,7 +8,7 @@ from threading import Thread
 from urllib.parse import urlparse
 from PIL import Image, ImageDraw
 from playwright.sync_api import expect, sync_playwright
-from v43_detail_fixtures import root, assets, products, row, shots
+from v43_detail_fixtures import root, assets, products, row, shots, choose_unit
 
 def wrapper(light):
     f=io.BytesIO()
@@ -120,6 +120,7 @@ with sync_playwright() as p:
             # Keep the grid exactly in place while sampling paint beneath the text.
             title=screen.locator(".product-intro h1")
             label=screen.locator(".detail-category")
+            if not label.is_visible():label=title  # phones drop the category eyebrow
             fg=label.evaluate(r"e=>getComputedStyle(e).color.match(/\d+/g).slice(0,3).map(Number)")
             label_box=label.bounding_box()
             title_box=title.bounding_box()
@@ -170,7 +171,7 @@ with sync_playwright() as p:
             if motion=="no-preference":page.screenshot(path=str(shots/f"{width}-common-{slug}.png"))
         open_card("Red Bull")
         amber=accent_snapshot()
-        screen.get_by_role("button",name=re.compile("Lốc 3 lon")).click()
+        choose_unit(screen,"Lốc 3 lon")
         sale_unit=assert_hue(139,154) # same SKU, different photo
         assert sale_unit["fill"]!=amber["fill"] and sale_unit["stroke"]!=amber["stroke"]
         open_card("Bao bì xanh")

@@ -3,7 +3,7 @@ import re
 import os
 from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
-from v43_detail_fixtures import root, assets, shots, products
+from v43_detail_fixtures import root, assets, shots, products, choose_unit
 
 shots.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as p:
@@ -34,7 +34,13 @@ with sync_playwright() as p:
                 const c=getComputedStyle(x)
                 return c.backgroundColor===b.backgroundColor && c.color===b.color
             }""")
+        portrait=width<=800 or width/height<=1.1
         def check_single_unit():
+            if portrait:
+                # Phones: one sale unit needs no control (badge + buy button already say it).
+                expect(opt).to_be_hidden()
+                expect(panel.locator(".sale-unit-select")).to_have_count(0)
+                return
             card=opt.get_by_role("button")
             expect(card).to_have_count(1)
             size=card.bounding_box()["width"]
@@ -75,8 +81,12 @@ with sync_playwright() as p:
             assert rail_box["y"]+rail_box["height"]<=intro_box["y"]+1,(rail_box,intro_box)
             assert prev.locator(".step-arrow").bounding_box()["width"]>=34
         page.screenshot(path=str(shots/f"{width}-red-bull.png"))
-        expect(opt.get_by_role("button",name="Lốc 6 lon 250ml",exact=False)).to_be_disabled()
-        opt.get_by_role("button",name="Lốc 3 lon 250ml",exact=False).click()
+        if portrait:
+            options=panel.locator(".sale-unit-select select").evaluate("s=>[...s.options].map(o=>[o.text,o.disabled])")
+            assert [d for t,d in options if "Lốc 6" in t]==[True],options
+        else:
+            expect(opt.get_by_role("button",name="Lốc 6 lon 250ml",exact=False)).to_be_disabled()
+        choose_unit(panel,"Lốc 3 lon 250ml")
         expect(panel.locator(".detail-amount")).to_have_text("Lốc 3 lon 250ml")
         expect(cta).to_contain_text("42.500")
         cta.focus()
@@ -100,12 +110,13 @@ with sync_playwright() as p:
         check_single_unit()
         assert badge_text.inner_text().splitlines()==["Gói","100g"]
         check_cta_accent()
-        expect(opt.get_by_role("button")).to_have_attribute("aria-pressed","true")
-        expect(opt.get_by_role("button")).to_contain_text("Gói 100g")
+        if not portrait:
+            expect(opt.get_by_role("button")).to_have_attribute("aria-pressed","true")
+            expect(opt.get_by_role("button")).to_contain_text("Gói 100g")
         expect(panel.locator(".detail-depth-ink > span")).to_have_text(['ZOO', 'JELLY'])
-        variant=opt.bounding_box()
+        variant=opt.bounding_box() if not portrait else intro.locator("h1").bounding_box()
         if width<800:
-            assert cta.bounding_box()["y"]-variant["y"]-variant["height"]<30
+            assert cta.bounding_box()["y"]-variant["y"]-variant["height"]<30,(variant,cta.bounding_box())
         pack=panel.locator(".feature").bounding_box()
         badge=panel.locator(".detail-amount").bounding_box()
         assert abs(badge["y"]+badge["height"]-pack["y"]-pack["height"])<32

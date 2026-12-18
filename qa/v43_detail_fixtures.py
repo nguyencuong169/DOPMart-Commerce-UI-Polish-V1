@@ -22,3 +22,13 @@ products = [
     row("sku-00362","TH true MILK ít đường","Hộp 110ml","box.webp",6700),
     row("sku-03188","Kẹo dẻo Zoo Jelly","Gói 100g","packshot.webp",10700,"candy"),
 ]
+
+
+def choose_unit(scope, name):
+    """Pick a sale unit on Detail: a dropdown on phones, option cards on wide screens."""
+    select = scope.locator(".sale-unit-select select")
+    if select.is_visible():
+        label = next(t for t in select.locator("option").all_inner_texts() if name in t)
+        select.select_option(label=label)
+    else:
+        scope.locator(".sale-unit-options").get_by_role("button", name=name, exact=False).click()

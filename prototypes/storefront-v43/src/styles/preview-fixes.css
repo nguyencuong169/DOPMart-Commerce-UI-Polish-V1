@@ -249,3 +249,41 @@
 @media(max-height:700px) and (max-aspect-ratio:11/10){
  .detail-depth{--depth-clearance:60px;top:var(--depth-clearance);translate:-50% 0}
 }
+
+/* 21 · Phone detail: the image leads. One compact row replaces the option cards
+   (native select → OS picker), and text the image or the buy button already says is dropped. */
+.sale-unit-select,.detail-intro-info{display:none}
+@media(max-width:800px),(max-aspect-ratio:11/10){
+ #viewport .detail-polished .product-intro .detail-category,
+ #viewport .detail-polished .product-intro .detail-short-description{display:none}
+ /* The buy button carries the total; keep the price line only when it shows a discount. */
+ #viewport .detail-polished .current-price:not(:has(del)){display:none}
+ #viewport .detail-polished .variant-label.has-unit-select{display:flex;align-items:center;gap:8px}
+ #viewport .detail-polished .variant-label.has-unit-select>span:first-child{display:none}
+ #viewport .detail-polished .purchase:has(.has-unit-select) .sale-unit-options{display:none}
+ #viewport .detail-polished .purchase:has(.has-unit-select) .sale-unit-saving{display:none}
+ /* Info sits next to the name, so the purchase rows hold only what changes the order. */
+ #viewport .detail-polished .product-intro{display:flex;align-items:center;gap:6px}
+ #viewport .detail-polished .product-intro h1{flex:1;min-width:0}
+ #viewport .detail-polished .detail-intro-info{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;margin-right:-10px;
+  border:0;border-radius:50%;background:transparent;color:inherit;opacity:.8}
+ #viewport .detail-polished .detail-intro-info svg{width:20px;height:20px}
+ #viewport .detail-polished .detail-intro-info:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+ #viewport .detail-polished .variant-label .detail-compact-info{display:none}
+ #viewport .detail-polished .variant-label.single-unit{display:none}
+ /* One sale unit: the image badge and the buy button already say it. */
+ #viewport .detail-polished .variant-label.single-unit{display:flex;justify-content:flex-end;min-height:0}
+ #viewport .detail-polished .variant-label.single-unit>span:first-child{display:none}
+ #viewport .detail-polished .purchase:has(.single-unit) .sale-unit-options{display:none}
+ #viewport .detail-polished .sale-unit-select{display:block;position:relative;flex:1;min-width:0}
+ #viewport .detail-polished .sale-unit-select select{
+  appearance:none;-webkit-appearance:none;width:100%;min-height:44px;padding:0 38px 0 14px;
+  border:1px solid color-mix(in srgb,currentColor 38%,transparent);border-radius:14px;
+  background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;font:inherit;font-size:.9rem;font-weight:500;
+  text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+ #viewport .detail-polished .sale-unit-select select:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+ #viewport .detail-polished .sale-unit-select select option{color:#123454;background:#fff}
+ #viewport .detail-polished .sale-unit-select .select-chevron{
+  position:absolute;right:16px;top:50%;width:8px;height:8px;margin-top:-6px;pointer-events:none;
+  border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+}

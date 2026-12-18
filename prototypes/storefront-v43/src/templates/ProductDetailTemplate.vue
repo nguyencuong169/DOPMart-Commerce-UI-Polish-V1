@@ -28,6 +28,13 @@ const sellOptions = computed(()=>(liveUnitOptions(props.item).length ? liveUnitO
  return {value:id,label:unit.unit+' · '+money(unit.price),text:unit.unit,detail:money(unit.price),
   disabled:unit.available===0 && id!==sku.value, note:unit.available===0?'Chưa đủ tồn':undefined}
 }))
+// Phones: a compact dropdown instead of option cards, so the product image keeps the space.
+const unitChoices = computed(()=>!combo.value && !drink.value && selected.value.unit && sellOptions.value.length>1 ? sellOptions.value.map(option=>{
+ const unit=itemFor(option.value)
+ const m=(unit as {multiplier?:number}).multiplier??1
+ const saving=((base.value as {multiplier?:number}).multiplier??1)===1&&m>1?Math.max(0,base.value.price*m-unit.price):0
+ return {...option,text:unit.unit+' · '+money(unit.price)+(saving?' · tiết kiệm '+money(saving):'')+(option.note?' · '+option.note:'')}
+}) : [])
 const packSaving = computed(()=>!selected.value.parts&&selected.value.sourceId&&!base.value.parts&&base.value.multiplier===1
  ?Math.max(0,base.value.price*(selected.value.multiplier??1)-selected.value.price):0)
 const quantity = ref(1)
@@ -75,6 +82,8 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
     <div class="product-intro">
       <small v-if="!base.parts" class="detail-category">{{ productCategoryName(base.cat) }}</small>
       <h1>{{ base.name }}</h1>
+      <button v-if="!combo" type="button" class="detail-intro-info" :data-act="'product-info'"
+        :aria-label="base.sourceId ? 'Thông tin sản phẩm' : 'Thông tin dinh dưỡng'"><AppIcon name="info" /></button>
       <p v-if="intro" :class="{ 'detail-short-description': !combo }">{{ intro }}</p>
       <p v-if="desktopDescription" class="detail-full-description">{{ desktopDescription }}</p>
     </div>
@@ -125,7 +134,14 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
         <b aria-live="polite"><PriceDisplay :amount="selected.price * quantity" /></b><template v-if="off && selected.originalPrice"><del>{{ money(selected.originalPrice * quantity) }}</del>
         <span>−{{ off }}%</span></template>
       </div>
-      <div class="variant-label"><span>{{ caption }}</span>
+      <div class="variant-label" :class="{ 'has-unit-select': unitChoices.length, 'single-unit': !combo && !drink && sellOptions.length === 1 }"><span>{{ caption }}</span>
+        <label v-if="unitChoices.length" class="sale-unit-select">
+          <span class="sr">Chọn đơn vị bán</span>
+          <select :value="String(sku)" @change="emit('size', Number(($event.target as HTMLSelectElement).value))">
+            <option v-for="option in unitChoices" :key="option.value" :value="String(option.value)" :disabled="option.disabled">{{ option.text }}</option>
+          </select>
+          <i class="select-chevron" aria-hidden="true"></i>
+        </label>
         <button type="button" class="more-facts" :class="{ 'detail-compact-info': !combo }" :data-act="combo ? 'combo-info' : 'product-info'"
           :aria-label="combo ? 'Chi tiết giá và thành phần combo' : base.sourceId ? 'Thông tin sản phẩm' : 'Thông tin dinh dưỡng'">
           <AppIcon name="info" /><span>{{ combo ? 'Chi tiết giá' : base.sourceId ? 'Thông tin' : 'Dinh dưỡng' }}</span>

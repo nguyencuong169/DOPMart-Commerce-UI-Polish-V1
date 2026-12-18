@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
-from v43_detail_fixtures import assets, products, root, shots
+from v43_detail_fixtures import assets, products, root, shots, choose_unit
 
 shots.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as pw:
@@ -70,19 +70,34 @@ with sync_playwright() as pw:
         expect(panel).to_have_attribute("data-detail-palette","artwork")
         expect(panel.locator(".detail-stage img").first).to_be_visible()
         expect(header.get_by_role("button",name="Tìm món",exact=True)).to_be_visible()
-        units=panel.get_by_role("group",name="Chọn đơn vị bán")
-        selected=units.get_by_role("button",name=re.compile("Lon 250ml"))
-        available=units.get_by_role("button",name=re.compile("Lốc 3"))
-        disabled=units.get_by_role("button",name=re.compile("Lốc 6"))
-        expect(selected).to_have_attribute("aria-pressed","true")
-        expect(disabled).to_be_disabled()
-        assert selected.evaluate("e=>getComputedStyle(e).backgroundColor")!=available.evaluate("e=>getComputedStyle(e).backgroundColor")
-        assert disabled.evaluate("e=>getComputedStyle(e).borderTopStyle")=="dashed"
-        available.click()
-        expect(available).to_have_attribute("aria-pressed","true")
-        expect(panel.locator(".detail-amount")).to_contain_text("3 lon")
-        selected.click()
-        expect(selected).to_have_attribute("aria-pressed","true")
+        portrait=width<=800 or width/height<=1.1
+        if portrait:
+            # Phones: one compact dropdown (native picker) instead of option cards.
+            expect(panel.get_by_role("group",name="Chọn đơn vị bán")).to_be_hidden()
+            pick=panel.locator(".sale-unit-select select")
+            expect(pick).to_have_accessible_name("Chọn đơn vị bán")
+            expect(pick.locator("option:checked")).to_contain_text("Lon 250ml")
+            options=pick.evaluate("s=>[...s.options].map(o=>[o.text,o.disabled])")
+            assert [d for t,d in options if "Lốc 6" in t]==[True] and "Chưa đủ tồn" in options[-1][0],options
+            assert pick.bounding_box()["height"]>=44
+            choose_unit(panel,"Lốc 3")
+            expect(panel.locator(".detail-amount")).to_contain_text("3 lon")
+            choose_unit(panel,"Lon 250ml")
+            expect(pick.locator("option:checked")).to_contain_text("Lon 250ml")
+        else:
+            units=panel.get_by_role("group",name="Chọn đơn vị bán")
+            selected=units.get_by_role("button",name=re.compile("Lon 250ml"))
+            available=units.get_by_role("button",name=re.compile("Lốc 3"))
+            disabled=units.get_by_role("button",name=re.compile("Lốc 6"))
+            expect(selected).to_have_attribute("aria-pressed","true")
+            expect(disabled).to_be_disabled()
+            assert selected.evaluate("e=>getComputedStyle(e).backgroundColor")!=available.evaluate("e=>getComputedStyle(e).backgroundColor")
+            assert disabled.evaluate("e=>getComputedStyle(e).borderTopStyle")=="dashed"
+            available.click()
+            expect(available).to_have_attribute("aria-pressed","true")
+            expect(panel.locator(".detail-amount")).to_contain_text("3 lon")
+            selected.click()
+            expect(selected).to_have_attribute("aria-pressed","true")
         artwork=panel.locator(".feature img").first
         expect(artwork).to_have_attribute("src",re.compile("can\\.webp"))
         artwork.evaluate("im=>im.decode()")
