@@ -13,17 +13,17 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
 
 <template>
   <main class="group-studio" :class="{ 'container cart-workspace': presentation === 'commerce' }" :data-presentation="presentation">
+    <div v-if="presentation === 'commerce'" class="gs-page-breadcrumb">
+      <BreadcrumbTrail current="Đặt hàng nhóm" :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]" />
+    </div>
     <div :class="presentation === 'commerce' ? 'gs-overview' : 'gs-shell-heading'">
+      <div v-if="presentation === 'studio'" class="gs-page-breadcrumb">
+        <BreadcrumbTrail :current="title" :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]" />
+      </div>
       <header class="gs-head">
-        <BreadcrumbTrail class="gs-breadcrumb" compact hide-home :current="presentation === 'commerce' ? 'Đặt hàng nhóm' : title"
-          :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]">
-          <template v-if="presentation === 'studio'" #current>
-            <h1 class="gs-inline-title" aria-current="page">{{title}}</h1>
-          </template>
-        </BreadcrumbTrail>
-        <div v-if="presentation === 'commerce'" class="gs-intro">
-          <h1>{{title}}</h1>
-          <p>Mỗi người chọn món. Trưởng nhóm đặt chung.</p>
+        <div class="gs-intro">
+          <h1 class="commerce-page-title">{{ title }}</h1>
+          <p v-if="presentation === 'commerce'">Mỗi người chọn món. Trưởng nhóm đặt chung.</p>
         </div>
         <slot name="tools" />
       </header>

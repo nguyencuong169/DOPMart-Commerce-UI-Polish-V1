@@ -444,7 +444,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
         :title="titles[tab]"
         description="Quản lý trải nghiệm mua sắm tại DOP Mart."
       >
-        <template #action
+        <template v-if="!isSignedIn || tab === 'overview'" #action
           ><button
             v-if="isSignedIn"
             class="purchase-btn purchase-btn-outline"
@@ -660,7 +660,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             />
           </template>
           <section v-else-if="tab === 'wishlist'" class="purchase-panel commerce-grid-rail">
-            <div class="customer26-section-heading">
+            <div class="customer26-section-heading customer26-wishlist-heading">
               <div>
                 <h2>Danh sách đã lưu</h2>
                 <p>
@@ -718,13 +718,13 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
                 ><Search :size="18" /><input
                   v-model="search"
                   aria-label="Tìm sản phẩm yêu thích"
-                  placeholder="Tìm món yêu thích..." /></label
+                  placeholder="Tìm món" /></label
               ><DopSelect
                 :model-value="sort"
                 :options="[
-                  { value: 'saved', label: 'Lưu gần nhất' },
-                  { value: 'price-asc', label: 'Giá thấp đến cao' },
-                  { value: 'price-desc', label: 'Giá cao đến thấp' },
+                  { value: 'saved', label: 'Mới lưu' },
+                  { value: 'price-asc', label: 'Giá tăng' },
+                  { value: 'price-desc', label: 'Giá giảm' },
                 ]"
                 label="Sắp xếp yêu thích"
                 :show-label="false"
@@ -1138,21 +1138,12 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
               </div>
             </form>
           </section>
-          <section v-else-if="tab === 'payments'" class="purchase-panel">
-            <div class="customer26-section-heading">
-              <div>
-                <h2>Thanh toán</h2>
-                <p>Phương thức hiện có tại cửa hàng.</p>
-              </div>
-            </div>
+          <section v-else-if="tab === 'payments'" class="purchase-panel customer26-payment-panel">
             <div class="customer26-address">
               <Banknote :size="28" />
               <div>
                 <strong>Thanh toán khi nhận hàng (COD)</strong>
-                <p>
-                  Thanh toán cho đơn hàng khi nhận sản phẩm. Không cần lưu thông
-                  tin thẻ.
-                </p>
+                <p>Không cần lưu thông tin thẻ.</p>
               </div>
             </div>
           </section>

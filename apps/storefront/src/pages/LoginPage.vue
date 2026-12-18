@@ -110,8 +110,8 @@ function changeMode() {
         <div class="login-grid">
           <div class="login-intro">
             <p class="section-kicker">DOP MART · FOR OFFICE, FOR YOU</p>
-            <h1>Small Money.<br /><span>Big Happy.</span></h1>
-            <h2>Giờ nghỉ vui hơn, mỗi ngày.</h2>
+            <p class="login-brand-statement">Small Money.<br /><span>Big Happy.</span></p>
+            <p class="login-brand-promise">Giờ nghỉ vui hơn, mỗi ngày.</p>
             <p>
               Đăng nhập để lưu món yêu thích, quản lý giỏ hàng và theo dõi đơn hàng.
             </p>
@@ -131,7 +131,7 @@ function changeMode() {
               </div>
               <p class="login-brand-tagline">Small Money. Big Happy.</p>
             </div>
-            <h2>{{ isReg ? "Tạo tài khoản" : "Chào mừng trở lại" }}</h2>
+            <h1 class="commerce-page-title">{{ isReg ? "Tạo tài khoản" : "Chào mừng trở lại" }}</h1>
             <p class="login-description">
               {{
                 purchaseLogin

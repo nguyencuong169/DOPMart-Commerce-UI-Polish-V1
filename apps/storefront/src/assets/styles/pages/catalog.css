@@ -1330,9 +1330,9 @@
     display: grid;
     gap: 8px;
   }
-  /* Phones show the active category in the pills, so the title is not drawn.
-     It stays in the accessibility tree (h1, result count, focus target after a search). */
-  #catalog-view .catalog-compact .catalog-heading-group {
+  /* Category pills already name the catalog view on phones. Search is different:
+     keep its actual query visible without duplicating the result-count row. */
+  #catalog-view .catalog-compact:not(.catalog-search-context) .catalog-heading-group {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1342,6 +1342,15 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  #catalog-view .catalog-search-context .catalog-heading-group {
+    display:block;
+    min-height:0;
+    margin:0;
+    padding:0 0 4px;
+  }
+  #catalog-view .catalog-search-context .catalog-heading-group :is(.catalog-result-meta,.catalog-meta-reset,.commerce214-refresh-label) {
+    display:none;
   }
   #catalog-view .catalog-mobile-pills {
     margin: 0 calc(var(--commerce-page-gutter) * -1);

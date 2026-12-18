@@ -27,5 +27,9 @@
 @import "./pages/deals.css";
 @import "./pages/auth.css";
 
+/* Shared typography and spacing resolve across the page treatments. */
+@import "./components/commerce-rhythm.css";
+@import "./components/commerce-density.css";
+
 /* Shared catalog density, after the page-specific card treatments. */
 @import "./components/commerce-adaptive-grid.css";

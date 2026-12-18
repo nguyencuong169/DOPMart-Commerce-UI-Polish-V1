@@ -281,3 +281,101 @@ test('carts, checkout and group history follow the Storefront content edges', as
     }
   }
 });
+
+test('Storefront page titles share typography and phone search shows the query', async ({page}) => {
+  test.setTimeout(45000);
+  await page.setViewportSize({width:1440,height:900});
+  await fixture(page);
+  const pageTitleStyle = () => page.locator('.storefront-content .commerce-page-title').first().evaluate(el => {
+    const s = getComputedStyle(el);
+    return [s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight];
+  });
+  await page.goto('/products');
+  const reference = await pageTitleStyle();
+  for (const url of ['/product?id=product-0','/account','/orders','/group-order/lunch','/group-orders','/login']) {
+    await page.goto(url);
+    await expect.poll(pageTitleStyle, {message:url}).toEqual(reference);
+  }
+  await page.setViewportSize({width:320,height:900});
+  const query = 'Bánh gạo '.repeat(12).trim();
+  await page.goto('/products?q='+encodeURIComponent(query));
+  const title = page.getByRole('heading',{level:1,name:`Kết quả cho “${query}”`});
+  const box = await title.boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(100);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goto('/cart');
+  await expect(page.getByRole('navigation',{name:'Tiến trình đặt hàng'}).locator('[aria-current="step"]')).toContainText('Giỏ hàng');
+  await page.goto('/checkout');
+  await expect(page.getByRole('navigation',{name:'Tiến trình đặt hàng'}).locator('[aria-current="step"]')).toContainText('Thanh toán');
+});
+
+test('wishlist controls fit the phone panel and recent-shelf heading can wrap', async ({ page }) => {
+  await fixture(page);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width,height:850});
+    await page.goto('/account?tab=payments');
+    const heading = page.locator('.commerce218-page-heading');
+    await expect(heading.getByRole('heading', {name:'Phương thức thanh toán'})).toBeVisible();
+    expect(await heading.locator('h1').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+
+    await page.goto('/account?tab=wishlist');
+    const panel = page.locator('.customer26-wishlist-heading');
+    const select = panel.getByRole('button', {name:'Chọn món',exact:true});
+    await expect(select).toBeVisible();
+    const bounds = (await panel.boundingBox())!;
+    for (const button of [select, panel.getByRole('button', {name:'Làm mới'})]) {
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    const sort = page.getByRole('button', {name:'Sắp xếp yêu thích: Mới lưu'});
+    await expect(sort).toBeVisible();
+    expect(await sort.locator('span').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await sort.click();
+    await page.getByRole('option', {name:'Giá tăng'}).click();
+    await expect(page.getByRole('button', {name:'Sắp xếp yêu thích: Giá tăng'})).toBeVisible();
+    await select.click();
+    await expect(panel.getByRole('button', {name:'Hủy chọn'})).toBeVisible();
+    await page.goto('/product?id=product-1');
+    await expect(page.locator('#pdp-view h1')).toContainText('Khoai tây DOP');
+    await page.goto('/account');
+    const recent = page.getByRole('heading', {name:'Sản phẩm đã xem gần đây'});
+    await expect(recent).toBeVisible();
+    expect(await recent.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
+
+test('logout is only an account overview action and still signs out', async ({page}) => {
+  await fixture(page);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({width,height:900});
+    for (const tab of ['wishlist','vouchers','addresses','profile','payments']) {
+      await page.goto('/account?tab='+tab);
+      await expect(page.locator('#account-view .commerce-page-title')).toBeVisible();
+      await expect(page.getByRole('button',{name:'Đăng xuất',exact:true})).toHaveCount(0);
+    }
+    await page.goto('/account');
+    const logout = page.getByRole('button',{name:'Đăng xuất',exact:true});
+    await expect(logout).toBeVisible();
+    const box = (await logout.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 10);
+  }
+  await page.getByRole('button',{name:'Đăng xuất',exact:true}).click();
+  await expect(page).toHaveURL(/\/login(?:\?|$)/);
+  expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBeNull();
+});
+
+
+test('payment settings show one page title and keep the COD details', async ({page}) => {
+  await fixture(page);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto('/account?tab=payments');
+    const account = page.locator('#account-view');
+    await expect(account.getByRole('heading', {name:'Phương thức thanh toán',exact:true})).toHaveCount(1);
+    await expect(account.getByRole('heading', {name:'Thanh toán',exact:true})).toHaveCount(0);
+    await expect(account.getByText('Thanh toán khi nhận hàng (COD)',{exact:true})).toBeVisible();
+    await expect(account.getByText('Không cần lưu thông tin thẻ.',{exact:true})).toBeVisible();
+  }
+});

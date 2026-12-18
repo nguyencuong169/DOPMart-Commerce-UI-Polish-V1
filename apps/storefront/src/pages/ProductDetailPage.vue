@@ -81,6 +81,7 @@ const loading = ref(true),
   loadError = ref(false),
   qty = ref(1),
   pending = ref(false);
+const unavailableTitle = computed(() => loadError.value ? "Chưa tải được sản phẩm" : "Không tìm thấy sản phẩm");
 const pendingAction = ref<"add" | "buy" | "bundle" | null>(null);
 const {
   confirmed: added,
@@ -369,7 +370,7 @@ void refreshComboContents();
   >
     <div class="container">
       <BreadcrumbTrail :parents="detailParents"
-        :current="p?.name || (loading ? 'Chi tiết sản phẩm' : 'Không tìm thấy sản phẩm')" />
+        :current="p?.name || (loading ? 'Chi tiết sản phẩm' : unavailableTitle)" />
       <RouterLink
         v-if="browseOrigin && browseOrigin.path !== '/products'"
         :to="browseOrigin.path"
@@ -481,7 +482,7 @@ void refreshComboContents();
                 >{{ soldOut ? "Hết hàng" : "Còn hàng" }}</span
               >
             </div>
-            <h1>{{ p.name }}</h1>
+            <h1 class="commerce-page-title">{{ p.name }}</h1>
             <div class="pdp211-price-panel">
               <span class="pdp211-price-label">Giá bán</span>
               <div class="pdp25-prices">
@@ -895,9 +896,7 @@ void refreshComboContents();
         class="purchase-empty purchase-panel"
         :variant="loadError ? 'error' : 'search'"
         heading-level="h1"
-        :title="
-          loadError ? 'Chưa tải được sản phẩm' : 'Không tìm thấy sản phẩm'
-        "
+        :title="unavailableTitle"
         :message="
           loadError
             ? 'Kiểm tra kết nối và thử lại.'

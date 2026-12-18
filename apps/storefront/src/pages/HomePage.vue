@@ -86,7 +86,7 @@ function loadHome() {
 onMounted(loadHome);
 </script>
 <template>
-  <main id="storefront-view" ref="homeRoot" class="commerce-home" lang="vi">
+  <main id="storefront-view" ref="homeRoot" class="commerce-home" lang="vi" tabindex="-1">
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar :loading="loading && !products.length" />

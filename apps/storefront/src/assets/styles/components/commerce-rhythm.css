@@ -1,0 +1,53 @@
+/* Storefront content roles. Marketing artwork, product names, and numeric prices
+   retain their distinct treatments; these rules cover page/section headings. */
+.storefront-content :is(#catalog-view, #pdp-view, #cart-view, #checkout-view, #account-view, #orders-view, #deals-view, #login-view) {
+  padding-block-start: var(--commerce-page-entry-space);
+  padding-block-end: var(--commerce-page-end-space);
+}
+
+.storefront-content :is(.commerce-page-title, .commerce218-page-heading h1, #catalog-view .catalog-compact .catalog-heading-group h1, #pdp-view .pdp25-info h1, #login-view .login-shell-card .login-card h1) {
+  font: var(--commerce-page-title-font);
+  letter-spacing: -0.028em;
+  color: var(--commerce-ink);
+  overflow-wrap: anywhere;
+}
+
+.storefront-content :is(
+  .commerce218-section-head .section-heading,
+  .commerce28-shelf .commerce28-shelf-head h2,
+  #pdp-view .pdp25-related .section-head.commerce218-section-head h2,
+  #deals-view .commerce218-section-head h2
+) {
+  font: var(--commerce-section-title-font);
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.storefront-content :is(
+  .purchase-panel-heading h2,
+  .customer26 .customer26-section-heading h2,
+  .cart-group-info h2,
+  #deals-view .coupon-strip-title,
+  #checkout-view :is(.purchase-panel-heading, .checkout25-heading) h2,
+  #cart-view .commerce224-head h2
+) {
+  font: var(--commerce-panel-title-font);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.storefront-content :is(#cart-view, #checkout-view) :is(.purchase-layout, .purchase-column) {
+  gap: var(--commerce-section-gap);
+}
+
+@media (max-width: 767px) {
+  .storefront-content #cart-view .commerce224-head h2 {
+    white-space: normal;
+  }
+}
+
+/* These shelves are the one level above form panels, even in Account. */
+.storefront-content #account-view .customer26-content > section.purchase-panel:has(.customer26-grid > :is(.product-card,.customer212-wish-card)) .customer26-section-heading h2 {
+  font: var(--commerce-section-title-font);
+  letter-spacing: -0.025em;
+}

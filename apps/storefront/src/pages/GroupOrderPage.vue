@@ -398,5 +398,20 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 @media (max-width:640px) {
   .gs-line { grid-template-columns:52px minmax(0,1fr) max-content; }
   .gs-line .gs-photo { width:52px; height:52px; }
+  /* Keep product, extended price and quantity visible without a third row. */
+  .gs-line-edit {
+    grid-template-columns:52px minmax(120px,1fr) minmax(0,max-content);
+    gap:4px 8px;
+  }
+  .gs-line-edit .gs-photo { grid-area:1 / 1 / 3; }
+  .gs-line-edit .gs-item-name { grid-area:1 / 2 / 2 / 4; }
+  .gs-line-edit .gs-qty { grid-area:2 / 2; }
+  .gs-line-edit .gs-line-price {
+    grid-area:2 / 3;
+    justify-self:end;
+    text-align:end;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
 }
 </style>

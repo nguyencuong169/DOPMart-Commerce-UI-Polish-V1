@@ -4,7 +4,7 @@ test('mobile drawer manages focus, navigation and the background',async({page})=
   test.skip(page.viewportSize()!.width>=960,'Mobile menu only');
   await page.goto('/');
   const trigger=page.locator('.mobile-menu-btn');
-  const dialog=page.getByRole('dialog',{name:'Menu di động'});
+  const dialog=page.getByRole('dialog',{name:'Menu danh mục và tiện ích'});
   await expect(trigger).toHaveAttribute('aria-expanded','false');
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded','true');

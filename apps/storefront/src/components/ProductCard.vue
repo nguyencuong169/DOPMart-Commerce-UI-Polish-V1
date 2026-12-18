@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
         :aria-disabled="loading || undefined"
         @click="loading && $event.preventDefault()"
       >{{ product.name }}</RouterLink>
-      <div class="commerce-card-subinfo">
+      <div v-if="specLine || (stockInfo.isLow && !soldOut)" class="commerce-card-subinfo">
         <span v-if="specLine" class="commerce-units-tag" :class="{ 'commerce-units-tag--contents': isCombo }" :title="specLine">{{ specLine }}</span>
         <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->
         <span v-if="stockInfo.isLow && !soldOut" class="commerce-stock-quantity" data-low="true">{{ stockInfo.caption }}</span>
@@ -549,14 +549,16 @@ onBeforeUnmount(() => {
     position: fixed;
     left: 12px;
     right: 12px;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
-    padding: 14px;
+    bottom: calc(max(var(--commerce-nav-space,64px), var(--commerce-rail-space,0px)) + 8px);
+    max-height: min(70dvh, 520px);
+    overflow-y: auto;
+    padding: 12px;
     border-radius: 16px;
     z-index: 80;
     box-shadow: 0 18px 42px color-mix(in srgb, var(--commerce-ink) 28%, transparent);
   }
   .card-unit-header {
-    margin-bottom: 10px;
+    margin-bottom: 6px;
     padding: 0;
   }
   .card-unit-title {
@@ -573,11 +575,11 @@ onBeforeUnmount(() => {
     margin: -6px -4px -6px 0;
   }
   .card-unit-list {
-    gap: 8px;
+    gap: 6px;
   }
   .card-unit-option {
-    min-height: 46px;
-    padding: 10px 12px;
+    min-height: 44px;
+    padding: 8px 12px;
     border-radius: 10px;
   }
   .card-unit-name,

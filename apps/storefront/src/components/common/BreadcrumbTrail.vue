@@ -25,9 +25,9 @@ defineProps<{ parents?: readonly { label: string; to: RouteLocationRaw; ariaLabe
 
 <style scoped>
 .breadcrumb-trail {
-  margin-block: 0 14px;
+  margin-block: 0 var(--commerce-breadcrumb-gap);
   color: var(--commerce-muted);
-  font: 500 13px/1.5 var(--font-body);
+  font: 500 var(--commerce-breadcrumb-size)/1.5 var(--font-body);
 }
 ol {
   display: flex;
@@ -48,7 +48,6 @@ a:hover { color: var(--commerce-action); text-decoration: underline; text-underl
 a:focus-visible { outline: 2px solid var(--commerce-focus); outline-offset: 3px; border-radius: 2px; }
 [aria-current] { color: var(--commerce-ink); font-weight: 700; }
 @media (max-width: 767px) {
-  .breadcrumb-trail { font-size: 12px; margin-block-end: 10px; }
   ol, li { column-gap: 6px; }
 }
 .breadcrumb-trail--compact { margin: 0; font-size: 12px; }

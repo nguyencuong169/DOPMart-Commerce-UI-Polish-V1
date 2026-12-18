@@ -122,3 +122,69 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
     if(isCombo) await expect(page.locator(selector+' .commerce-combo-card')).toHaveCount(7);
   }
 });
+
+test('centered empty state and compact unit picker keep actions reachable at 320px', async ({page}) => {
+  await page.setViewportSize({width:320,height:800});
+  await page.goto('/products?q=khong-co-mon-nay');
+  const state = page.locator('.commerce29-state');
+  await expect(state.getByRole('heading',{name:'Chưa tìm thấy sản phẩm'})).toBeVisible();
+  const reset = state.getByRole('button',{name:'Xóa từ khóa'});
+  await expect(reset).toBeVisible();
+  expect((await reset.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const stateBox = (await state.boundingBox())!;
+  const iconBox = (await state.locator('.commerce27-state-icon').boundingBox())!;
+  const headingBox = (await state.getByRole('heading').boundingBox())!;
+  expect(Math.abs((iconBox.x + iconBox.width / 2) - (stateBox.x + stateBox.width / 2))).toBeLessThan(2);
+  expect(iconBox.y + iconBox.height).toBeLessThanOrEqual(headingBox.y);
+  await reset.click();
+  const picker = page.getByRole('button',{name:/Chọn quy cách cho Nước uống nhiều quy cách/});
+  await picker.click();
+  const dialog = page.getByRole('dialog',{name:/Chọn quy cách cho Nước uống nhiều quy cách/});
+  for (const button of [dialog.getByRole('button',{name:'Đóng chọn quy cách'}), dialog.getByRole('button',{name:/Lốc 4 lon/})]) {
+    await expect(button).toBeVisible();
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('Deals starts on the same breadcrumb rail as Catalog', async ({ page }) => {
+  const measure = async (content: string) => {
+    await expect(page.locator(content)).toBeVisible();
+    return page.evaluate(selector => {
+      const box = (query: string) => document.querySelector(query)!.getBoundingClientRect();
+      const header = box('.site-header');
+      const trail = box('.breadcrumb-trail');
+      return {
+        top: trail.top - header.bottom,
+        left: trail.left,
+        after: box(selector).top - trail.bottom,
+      };
+    }, content);
+  };
+
+  for (const width of [320, 390, 768, 1440, 2048]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/products');
+    const catalog = await measure('.catalog-layout');
+    await page.goto('/deals');
+    const deals = await measure('.deals-hero-card');
+    for (const key of ['top', 'left', 'after'] as const) {
+      expect(Math.abs(deals[key] - catalog[key]), `${key} at ${width}px`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test('product detail breadcrumb distinguishes a connection error and a missing item', async ({page}) => {
+  let status = 503;
+  await page.route('**/api/products/unavailable', route => route.fulfill({status,json:{}}));
+  await page.goto('/product?id=unavailable');
+  const current = page.getByRole('navigation',{name:'Đường dẫn'}).locator('[aria-current=page]');
+  await expect(page.getByRole('heading',{name:'Chưa tải được sản phẩm'})).toBeVisible();
+  await expect(current).toHaveText('Chưa tải được sản phẩm');
+  status = 404;
+  await page.getByRole('button',{name:'Thử lại'}).click();
+  await expect(page.getByRole('heading',{name:'Không tìm thấy sản phẩm'})).toBeVisible();
+  await expect(current).toHaveText('Không tìm thấy sản phẩm');
+});

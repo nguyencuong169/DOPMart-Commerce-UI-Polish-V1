@@ -22,6 +22,10 @@ async function assertFooterAtEnd(page:Page) {
 
 test('normal-flow footer meets the viewport edge on short and long routes',async({page})=>{
   test.setTimeout(180000);
+  // Keep the unknown-product route in its not-found state even when the
+  // storefront is served without an API.
+  await page.route('**/api/products', route => route.fulfill({json:[]}));
+  await page.route('**/api/products/unknown', route => route.fulfill({status:404,json:{}}));
   for(const width of [320,390,768,1024,1440,1920]){
     await page.setViewportSize({width,height:1100});
     for(const route of ['/cart','/checkout','/orders?order=unknown','/account?tab=wishlist','/login','/product?id=unknown','/products?q=unmatchedquery','/deals','/']){

@@ -103,6 +103,10 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
     <!-- Skip link for keyboard users -->
     <a href="#deals-view" class="skip-link">Bỏ qua nội dung chính</a>
 
+    <div class="container">
+      <BreadcrumbTrail current="Ưu đãi" />
+    </div>
+
     <!-- 1. Hero Banner -->
     <section
       class="deals-hero"
@@ -110,7 +114,6 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
       aria-labelledby="deals-hero-heading"
     >
       <div class="container">
-        <BreadcrumbTrail current="Ưu đãi" />
         <div class="deals-hero-card">
           <div class="deals-hero-grid">
             <div class="deals-hero-copy">

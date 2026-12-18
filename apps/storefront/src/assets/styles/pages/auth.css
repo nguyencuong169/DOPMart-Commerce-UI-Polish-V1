@@ -121,23 +121,23 @@
   font-weight: 750;
 }
 
-.login-intro h1 {
+.login-intro .login-brand-statement {
   font: 800 clamp(40px,5vw,68px)/1.04 var(--font-heading);
   letter-spacing: -.055em;
   margin: 14px 0 24px;
 }
 
-.login-intro h1 span {
+.login-intro .login-brand-statement span {
   color: var(--primary);
 }
 
-.login-intro h2 {
+.login-intro .login-brand-promise {
   font-size: 22px;
   font-weight: 700;
   margin-bottom: 8px;
 }
 
-.login-intro>p:not(.section-kicker) {
+.login-intro > p:not(.section-kicker,.login-brand-statement,.login-brand-promise) {
   max-width: 43ch;
   color: var(--text-secondary);
 }
@@ -167,7 +167,7 @@
   max-width: 520px;
 }
 
-.commerce-login .login-card h2 {
+.commerce-login .login-card h1 {
   font-size: 24px;
   font-weight: 750;
 }
@@ -224,11 +224,11 @@
 }
 
 @media (max-width: 767px) {
-  .commerce-login .login-intro h1 {
+  .commerce-login .login-intro .login-brand-statement {
     font-size: 40px;
     margin: 10px 0 14px;
   }
-  .login-intro h2 {
+  .login-intro .login-brand-promise {
     font-size: 18px;
   }
   .login-benefits {
@@ -284,7 +284,7 @@
   }
 }
 
-.commerce-login .login-card h2 {
+.commerce-login .login-card h1 {
   font: 750 var(--commerce-panel-heading-size)/1.35 var(--font-heading);
   letter-spacing: -.02em;
 }
@@ -362,8 +362,7 @@
 }
 
 #login-view.commerce-login.purchase-page {
-  padding-top: 20px;
-  padding-bottom: 44px;
+  padding-block: var(--commerce-page-entry-space) var(--commerce-page-end-space);
 }
 
 .commerce-login .login-shell-card.purchase-panel {
@@ -424,7 +423,7 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    padding: 16px 0 32px;
+    padding: var(--commerce-page-entry-space) 0 var(--commerce-page-end-space);
     background:
       radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--commerce-action) 9%, transparent) 0%, transparent 48%),
       var(--commerce-canvas);
@@ -481,12 +480,7 @@
     letter-spacing: 0.03em;
     color: var(--commerce-action);
   }
-  .commerce-login .login-shell-card .login-card h2 {
-    font-size: 19.5px;
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    text-align: center;
-  }
+  .commerce-login .login-shell-card .login-card h1 { text-align: center; }
   .commerce-login .login-shell-card .login-description {
     margin: 4px 0 16px;
     font-size: 13px;
@@ -544,8 +538,7 @@
 
 @media (min-width: 768px) {
   #login-view.commerce-login.purchase-page {
-    padding-top: 20px;
-    padding-bottom: 48px;
+    padding-block: var(--commerce-page-entry-space) var(--commerce-page-end-space);
   }
   .commerce-login .login-shell-card.purchase-panel {
     /* The breadcrumb uses the normal page rail; the form retains its readable width. */
@@ -556,13 +549,13 @@
   .commerce-login .login-shell-card .login-card {
     padding: clamp(28px, 3.2vw, 44px);
   }
-  .commerce-login .login-shell-card .login-intro h1 {
-    font-size: clamp(34px, 3.6vw, 46px);
+  .commerce-login .login-shell-card .login-intro .login-brand-statement {
+    font-size: var(--commerce-campaign-title-size);
     line-height: 1.08;
     letter-spacing: -0.035em;
     margin: 6px 0 10px;
   }
-  .commerce-login .login-shell-card .login-intro h2 {
+  .commerce-login .login-shell-card .login-intro .login-brand-promise {
     font-size: clamp(16px, 1.45vw, 19px);
     line-height: 1.4;
     margin-bottom: 8px;
