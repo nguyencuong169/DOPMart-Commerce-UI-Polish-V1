@@ -908,6 +908,8 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   try{
    await api.account(groupPath(g.id)+(owner?'/cancel':'/leave'),'POST')
    if(shopping?.code===g.inviteCode)saveShopping(owner?{code:g.inviteCode,mode:'personal'}:null)
+   // A member who left is no longer in the group: forget it so "Nhóm đang hoạt động" and the header shortcut go away.
+   if(!owner&&shoppingSnapshot.value?.id===g.id){shoppingSnapshot.value=null;publishShortcut();void refreshCount()}
    exitConfirm=false
    if(origin!==view)return
    notify(owner?'Đã hủy nhóm':'Đã rời nhóm')
