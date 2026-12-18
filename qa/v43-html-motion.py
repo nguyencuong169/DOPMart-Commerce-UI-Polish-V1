@@ -12,6 +12,7 @@ probe = """(() => {
  const animate = Element.prototype.animate;
  Element.prototype.animate = function(frames, options) {
   let slot = this.matches('#stage > .screen') ? 'screen' :
+   this.matches('.shelf-flight-art') ? 'flight' : this.matches('.shelf-flight-paint') ? 'shelf-wave' :
    this.matches('.product-intro') ? 'intro' : this.matches('.purchase') ? 'purchase' :
    this.matches('.detail-stage .feature') ? 'stage-art' : this.matches('.feature .pack') ? 'pack' : this.matches('.surface') ? 'surface' :
    this.matches('.shelf-grid .pair') ? 'shelf-pack' : this.matches('.shelf-grid .item') ? 'shelf-card' : '';
@@ -22,7 +23,7 @@ probe = """(() => {
 })()"""
 
 def configure(page):
-    page.route("**/api/products?*", lambda route: route.fulfill(json=products))
+    page.route("**/api/products*", lambda route: route.fulfill(json=products))
     page.route("**/api/categories", lambda route: route.fulfill(json=[
         {"id": "drinks", "name": "Đồ uống"}, {"id": "candy", "name": "Kẹo"},
     ]))
@@ -36,7 +37,7 @@ def played(page, predicate):
 
 def settled(page):
     expect(page.locator("#stage>.screen")).to_have_count(1)
-    expect(page.locator(".screen.retiring,[data-site-reveal],.spatial-ghost-art,.detail-curtain")).to_have_count(0)
+    expect(page.locator(".screen.retiring,[data-site-reveal],.spatial-ghost-art,.detail-curtain,.shelf-flight-art,.shelf-flight-wave,.shelf-flight-outgoing")).to_have_count(0)
 
 def standalone_turns(page):
     page.add_init_script(probe)
@@ -63,6 +64,7 @@ def verify_case(page, width, height, reduced, reference):
     bull=shelf.get_by_role("button",name=re.compile("^Red Bull,"))
     bull.locator(".main-pack img").evaluate("x=>x.decode()")
     expect(bull).to_be_visible()
+    page.wait_for_function("!document.querySelector('.shelf-grid').getAnimations({subtree:true}).some(x=>x.id==='html-shelf-art'&&x.playState==='running')")
     bull.focus()
     page.keyboard.press("Enter")
     expect(panel.locator("h1")).to_have_text("Red Bull")
@@ -70,7 +72,12 @@ def verify_case(page, width, height, reduced, reference):
     assert not played(page,"a.slot==='screen'&&a.frames[0].clipPath")
     entry=played(page,"['intro','purchase','stage-art'].includes(a.slot)")
     assert [(x["slot"],x["duration"],x["delay"]) for x in entry]==([] if reduced else [
-        ("intro",260,0),("purchase",280,65),("stage-art",300,35)]),entry
+        ("intro",235,90),("purchase",220,305)]),entry
+    if not reduced:
+        page.wait_for_function("stageMotion.some(a=>a.slot==='flight')")
+    assert len(played(page,"a.slot==='flight'"))==(0 if reduced else 1)
+    assert len(played(page,"a.slot==='shelf-wave'"))==(0 if reduced else 1)
+    settled(page)
     opening=played(page,"a.slot==='screen'&&a.frames.at(-1).opacity===.68")
     assert not opening,opening
     exit_cards=played(page,"a.slot==='shelf-card'&&a.frames.at(-1).transform==='translateY(100vh)'")

@@ -36,3 +36,13 @@ Small outlines on icons and labels retain legibility instead. Depth lettering
 is enlarged without horizontal stretching and retains the original color ramp.
 A static edge-only relief is masked out of the glyph face, so it does not darken
 the interior. Neither adds a timeline or changes the 345 ms reveal.
+
+## Catalog ⇄ Detail
+When the selected shelf and detail stages share a decoded packshot, a fixed
+image copy travels between the measured crop windows. Back restores the exact
+category, scroll, and focused card before measuring its landing pose. The
+background wave moves separately using a fixed curved mask; the incoming
+product does not run a second lift. The original shelf timing still owns the
+other cards. Missing or mismatched artwork, changed return destinations, and
+reduced motion keep ordinary navigation. Detail-to-detail and unit motion
+remain separate. Browser regression: `qa/v43-shelf-flight.py`.

@@ -57,7 +57,7 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
   active.clear()
   exitStarted = undefined
  }
- function enter(filtering = false) {
+ function enter(filtering = false, returningId?: number) {
   reset()
   const cards = screen.querySelectorAll('.shelf-grid .item')
   const columns = readColumns()
@@ -115,7 +115,9 @@ export function createHtmlShelfMotion(screen: HTMLElement, reduce: MediaQueryLis
   }
   cards.forEach((card, index) => {
    const { distance, artDelay, titleDelay } = shelfEntryTiming(index, columns)
-   track(animate(card.querySelector('.shop-art > :is(.pair,.ensemble)'), [
+   const link=card.querySelector<HTMLElement>('.shop-card-link[data-act=detail]')
+   if(returningId===undefined||link?.dataset.id!==String(returningId))
+    track(animate(card.querySelector('.shop-art > :is(.pair,.ensemble)'), [
     { transform: `translateX(${distance}vw)`, opacity: 0, filter: 'blur(13px)' },
     { offset: .36, opacity: 1, filter: 'blur(5px)' },
     settledFrame,

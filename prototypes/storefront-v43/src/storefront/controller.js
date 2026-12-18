@@ -18,6 +18,7 @@ import ComboCatalog from '../pages/ComboCatalog.vue'
 import { hashFor, resolvePage, syncPage } from './router'
 import { adjacentProductId } from '../domain/detailPresentation'
 import { productStudioFrame } from '../domain/productStudio'
+import { measureProductGround } from '../domain/productGround'
 import ProductDetailTemplate from '../templates/ProductDetailTemplate.vue'
 import AboutPage from '../pages/AboutPage.vue'
 import AuthPage from '../pages/AuthPage.vue'
@@ -30,6 +31,7 @@ import { bridgeDecodedArtwork, decodeArtwork, withinBudget } from './motionArtwo
 import { showroomTiming } from './motionTiming'
 import { extractProductTheme, primeProductTheme } from '../domain/productTheme'
 import { createHtmlShelfMotion } from './htmlShelfMotion'
+import { captureShelfFlight, pinShelfFlight, playShelfFlight, shelfFlightTarget } from './shelfProductFlight'
 import { leaveSpatialHome } from './spatialMotion'
 import { usesLightStage, refreshStageContrast } from './stageContrast'
 import { animate, rise, settledFrame as clearFrame, enterProduct, sweepProduct, settleShowroomArt, settleDetailUnit } from './productEntry'
@@ -71,7 +73,7 @@ const compactHeader=matchMedia('(max-width:800px),(max-width:1000px) and (max-as
 const mobile=matchMedia('(max-width:740px),(max-aspect-ratio:11/10)')
 const reduce=matchMedia('(prefers-reduced-motion:reduce)')
 const backdrop=createDetailBackdrop(stage)
-let retireProductSweep=null, pendingDetailStep=0
+let retireProductSweep=null, pendingDetailStep=0, cancelShelfFlight=null
 let pageMotion=null
 if('scrollRestoration' in history)history.scrollRestoration='manual'
 function art(idx){
@@ -732,8 +734,19 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  // Retire an interrupted reveal before reusing its incoming screen.
  pendingDetailStep=0
  retireProductSweep?.()
+ cancelShelfFlight?.()
+ cancelShelfFlight=null
  const detailSide=side&&view==='detail'&&!first
  const shelfReturn=view==='shelf'&&from==='detail'?[route.i,shopOrigin?.returnItem]:null
+ const opening=from==='shelf'&&view==='detail'
+ const exactReturn=shelfReturn&&shopOrigin?.view==='shelf'&&shelfReturn[0]===shelfReturn[1]&&
+  shopOrigin.i===i&&listHash(shopOrigin.filters)===listHash(filters)
+ const headerEdge=()=>$('#topbar').getBoundingClientRect().bottom
+ const flight=!first&&!playing&&!reduce.matches&&!drawerOpen&&(opening||exactReturn)
+  ?captureShelfFlight(before,opening?i:shelfReturn[0],opening,headerEdge()):null
+ const outgoingShelf=flight&&opening?shelfEvents:null
+ const outgoingBox=outgoingShelf?before.getBoundingClientRect():null
+ const outgoingPadding=outgoingShelf?getComputedStyle(before).paddingTop:null
  const heroControl=from==='home'&&view==='home'?document.activeElement?.closest('.hero-switch button:focus-visible,.hero .pages button:focus-visible'):null
  const heroFocus=heroControl?.dataset.act==='slide'?`.hero .pages [data-id="${heroControl.dataset.id}"]`:heroControl?`.hero-switch [data-act="${heroControl.dataset.act}"]`:null
  const directionalFocus=detailSide?document.activeElement?.closest('.detail-switcher .direction:focus-visible')?.dataset.act:null
@@ -770,12 +783,12 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   before.inert=true
   const leaving=pagePair&&from==='home'?leaveSpatialHome(before):null
   if(leaving)pageMotion=leaving
-  const duration=first?0:leaving?leaving.duration()*1000:leave(from,view)
-  if(duration)await wait(duration)
+  const duration=first||flight&&!opening?0:leaving?leaving.duration()*1000:leave(from,view)
+  if(duration&&!flight)await wait(duration)
   if(leaving){leaving.progress(1).kill();if(pageMotion===leaving)pageMotion=null}
   if(version!==revision)return
  }
- shelfEvents?.destroy()
+ if(!outgoingShelf)shelfEvents?.destroy()
  shelfEvents=null
  activeTour?.destroy()
  activeTour=null
@@ -829,7 +842,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   if(old.classList.contains('combo-catalog'))render(null,$('.shop-inner',old))
   for(const outlet of $$('.office-links,.shelf-grid,.shop-grid,.tour-row,.voucher-grid,.shelf-filter-outlet,.group-form-outlet,.session-outlet,.detail-outlet,.content-outlet',old))render(null,outlet)
  }
- if(before&&!side)clearOutlets(before)
+ if(before&&!side&&!outgoingShelf)clearOutlets(before)
  if(side&&!first&&!reduce.matches){
   before.classList.add('retiring')
   before.setAttribute('aria-hidden','true')
@@ -859,11 +872,16 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   else retire()
  }else{
   if(before&&side)clearOutlets(before)
-  stage.replaceChildren(screen)
+  if(outgoingShelf){
+   before.classList.add('shelf-flight-outgoing')
+   before.setAttribute('aria-hidden','true')
+   Object.assign(before.style,{left:outgoingBox.left+'px',top:outgoingBox.top+'px',width:outgoingBox.width+'px',paddingTop:outgoingPadding})
+   stage.replaceChildren(before,screen)
+  }else stage.replaceChildren(screen)
   if(view==='group')startGroup(screen)
  }
  syncChrome(view,i)
- if(isProduct&&!detailSide)enterProduct(screen)
+ if(isProduct&&!detailSide&&!flight)enterProduct(screen)
  if(isContent)rise($('.content-heading',screen),'9px',0,220,0)
  if(isProduct){
   const single=(view==='detail'?detailIds:comboKeys()).length<=1
@@ -895,11 +913,61 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  const list=$('.combo-scroll',screen)
  if(list){window.scrollTo(0,0);list.scrollTop=scroll}
  else window.scrollTo({top:scroll,behavior:'instant'})
+ // Back restores focus before measuring. Snap the card's focus pose for
+ // this measurement so its normal hover transition cannot move the target.
+ const returnPose=flight&&!opening?shelfFlightTarget(screen,flight)?.closest('.main-pack'):null
+ const returnTransition=returnPose?.style.transition
+ if(returnPose)returnPose.style.transition='none'
  if(!first&&!playing&&!drawerOpen&&!(shelfReturn&&focusReturnedCard(screen,shelfReturn))){
   const target=heroFocus?$(heroFocus,screen):directionalFocus?$(`.detail-switcher [data-act="${directionalFocus}"]:not([hidden])`,screen):null
   ;(target||stage).focus({preventScroll:true})
  }
- if(view==='shelf')shelfEvents.enter(from==='detail')
+ let crossed=false
+ if(flight){
+  let exit
+  const clearOutgoing=()=>{
+   window.clearTimeout(exit)
+   if(!outgoingShelf||!before.isConnected)return
+   outgoingShelf.destroy()
+   clearOutlets(before)
+   before.remove()
+  }
+  const pinned=pinShelfFlight(viewport,flight)
+  const targetPack=shelfFlightTarget(screen,flight)
+  const targetArt=targetPack?.querySelector('.ground-art-window')??targetPack
+  const savedVisibility=targetArt?.style.visibility
+  const restorePrime=()=>{
+   if(targetArt)targetArt.style.visibility=savedVisibility
+   delete screen.dataset.shelfFlightPriming
+   screen.style.removeProperty('--flight-under')
+  }
+  if(targetArt)targetArt.style.visibility='hidden'
+  if(outgoingShelf)flight.source.pack.style.visibility='hidden'
+  if(opening){screen.dataset.shelfFlightPriming='';screen.style.setProperty('--flight-under',flight.paint)}
+  cancelShelfFlight=()=>{restorePrime();if(returnPose)returnPose.style.transition=returnTransition;pinned.ghost.remove();clearOutgoing()}
+  const targetImage=targetPack?.matches('img')?targetPack:targetPack?.querySelector('img')
+  if(targetImage)await withinBudget(decodeArtwork(targetImage).then(async ready=>{
+   if(ready)await measureProductGround(targetImage)
+   await nextTick()
+   await nextTick()
+  }),75,undefined)
+  if(version!==revision)return
+  restorePrime()
+  const cancel=playShelfFlight(pinned,screen,flight,headerEdge(),clearOutgoing)
+  if(cancel){
+   crossed=true
+   cancelShelfFlight=cancel
+   if(outgoingShelf)exit=window.setTimeout(clearOutgoing,410)
+  }else{
+   pendingDetailStep=0
+   cancelShelfFlight=null
+   pinned.ghost.remove()
+   clearOutgoing()
+   if(opening)enterProduct(screen)
+  }
+ }
+ if(returnPose)returnPose.style.transition=returnTransition
+ if(view==='shelf')shelfEvents.enter(from==='detail',crossed?flight.id:undefined)
  if(view==='detail'){
   const artwork=$('.detail-stage .feature .pack:is(img), .detail-stage .feature .studio-pack img',screen)
   if(artwork){
