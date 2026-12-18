@@ -225,3 +225,14 @@
 #drawer .cart-group-link{min-block-size:44px;font-size:.875rem;font-weight:500;text-decoration:underline;text-underline-offset:.25em}
 #drawer .cart-group-invite input{min-block-size:44px}
 @media(min-width:901px){#drawer .cart-group-entry{grid-template-columns:minmax(0,1fr) auto;align-items:center}#drawer .cart-group-links,#drawer .cart-group-invite{grid-column:1/-1}}
+
+/* 19 · Group room secondary actions stay quiet: "Mua cá nhân" sizes to its label and
+   "Hủy nhóm"/"Rời nhóm" reads as a text link, so neither outweighs "Tiếp tục mua sắm". */
+#v43-group-checkout-page .group-personal-link{justify-self:start;align-self:flex-start;width:auto;padding-inline:var(--space-3,20px)}
+#v43-group-checkout-page .group-exit-link{justify-self:start;align-self:flex-start;width:auto;min-height:44px;padding-inline:0;
+ background:transparent;border:0;box-shadow:none;color:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px;opacity:.86}
+#v43-group-checkout-page .group-exit-link:hover{opacity:1}
+#v43-group-checkout-page .group-exit-confirm .cart-utilities{flex-wrap:wrap}
+/* The room title receives focus programmatically on open so screen readers announce it.
+   It is not a control, so no ring (it also clipped the "Đặt hàng nhóm" eyebrow). */
+#group-page-title:focus{outline:none}

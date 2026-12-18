@@ -6,7 +6,7 @@ import EmptyState from './common/EmptyState.vue'
 import ItemPhoto from './ItemPhoto.vue'
 import { itemFor, type ItemId } from '../domain/catalog'
 import { money, reduction } from '../domain/format'
-import { cartWord } from '../domain/addTarget'
+import { cartWord, groupPaused } from '../domain/addTarget'
 
 const props = defineProps<{ basket:Record<string,number>; products: number[]; sets: string[]; store: number | null }>()
 const sections = computed(() => [
@@ -27,7 +27,7 @@ const sections = computed(() => [
           <small>{{ product.parts ? product.parts.length + ' món' : product.unit }} · <span class="result-price">{{ money(product.price) }}</span><template v-if="product.originalPrice && reduction(product)"> <del>{{ money(product.originalPrice) }}</del></template></small>
         </span>
       </button>
-      <IconButton class="btnadd" action="quick-add" icon="add-cart" :data-id="id" :label="'Thêm ' + product.name + ' ' + cartWord()">
+      <IconButton class="btnadd" action="quick-add" icon="add-cart" :data-id="id" :disabled="groupPaused" :label="'Thêm ' + product.name + ' ' + cartWord()">
        <small v-if="basket[id]" class="result-qty">{{basket[id]}}</small>
       </IconButton>
     </div>

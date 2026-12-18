@@ -52,7 +52,7 @@ export interface Chrome {
   locked: boolean
   member: string
   groupShortcut: { code: string; label: string } | null
-  groupMode: { code: string; ready: boolean } | null
+  groupMode: { code: string; ready: boolean; blocked?: boolean } | null
 }
 
 const props = defineProps<{ chrome: Chrome }>()

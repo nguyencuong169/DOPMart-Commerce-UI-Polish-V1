@@ -72,12 +72,12 @@ with sync_playwright() as p:
     guest.locator("#login-password").fill(password)
     guest.get_by_role("button",name="Đăng nhập",exact=True).click()
     gd.get_by_role("button",name="Tham gia nhóm",exact=True).click()
-    expect(hd.get_by_text("Thành viên · 2 người",exact=True)).to_be_visible(timeout=3000)
+    expect(hd.get_by_text("0/2 người đã chốt",exact=True)).to_be_visible(timeout=3000)
     roster=hd.locator(".group-roster-details")
     if not roster.evaluate("el=>el.open"): roster.locator("summary").click()
     expect(hd.get_by_text("Linh thành viên",exact=True)).to_be_visible()
     # Own cart is visible without expanding the other members.
-    expect(gd.get_by_role("heading",name="Phần của bạn",exact=True)).to_be_visible()
+    expect(gd.get_by_role("heading",name="Giỏ hàng của bạn",exact=True)).to_be_visible()
     # Storefront parity: no in-room picker. Members shop the normal catalog in group mode.
     expect(gd.locator("#live-group-product")).to_have_count(0)
     milk=next(x for x in call("/products?availableOnly=1") if x["name"].startswith("Red Bull Extra"))
@@ -116,7 +116,7 @@ with sync_playwright() as p:
     snap(guest,"personal-cart")
     gd.get_by_role("button",name=re.compile(GROUP)).click()
     expect(gd.get_by_role("heading",name=GROUP)).to_be_visible()
-    expect(gd.get_by_role("heading",name="Phần của bạn",exact=True)).to_be_visible()
+    expect(gd.get_by_role("heading",name="Giỏ hàng của bạn",exact=True)).to_be_visible()
     if size["width"]<901:
         expect(gd.locator(".group-roster-details")).not_to_have_attribute("open","")
     # Reload maintains the room entry; closing hides the room without leaving the group.

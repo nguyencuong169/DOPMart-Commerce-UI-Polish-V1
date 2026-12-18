@@ -9,7 +9,7 @@ import PriceDisplay from './common/PriceDisplay.vue'
 import ProductPack from './ProductPack.vue'
 import StockCloud from './StockCloud.vue'
 import { showroomName, showroomSize } from '../domain/showroomName'
-import { cartWord } from '../domain/addTarget'
+import { cartWord, groupPaused } from '../domain/addTarget'
 import { fallbackGround, groundVars, type ProductGround, type ArtworkBox } from '../domain/productGround'
 
 const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (id: ItemId, count: number) => void }>()
@@ -78,13 +78,13 @@ function addSelection() {
       <small v-else-if="unitTag && !tour" class="price-unit">/ {{ unitTag }}</small>
       <span v-if="percent" class="saving">−{{ percent }}%</span>
       <span v-else-if="isNew" class="saving new-badge">Mới</span>
-      <button type="button" class="icon-btn touch-cart" :aria-label="addLabel" :title="addLabel" data-act="quick-add" :data-id="item">
+      <button type="button" class="icon-btn touch-cart" :aria-label="addLabel" :title="addLabel" data-act="quick-add" :data-id="item" :disabled="groupPaused">
         <AppIcon name="add-cart" />
       </button>
     </div>
     <div v-if="!unavailable" class="card-controls" role="group" :aria-label="'Chọn số lượng ' + product.name">
       <QuantityControl :name="product.name" :quantity="quantity" @step="quantity += $event" />
-      <button type="button" class="icon-btn cart-add" :title="addLabel" :aria-label="addLabel" data-act="card-add" :data-id="item" @click.stop="addSelection">
+      <button type="button" class="icon-btn cart-add" :title="addLabel" :aria-label="addLabel" data-act="card-add" :data-id="item" :disabled="groupPaused" @click.stop="addSelection">
         <AppIcon name="add-cart" />
       </button>
     </div>

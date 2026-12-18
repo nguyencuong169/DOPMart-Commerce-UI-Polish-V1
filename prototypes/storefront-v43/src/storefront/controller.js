@@ -28,7 +28,7 @@ import { checkoutFields, validateForm } from '../forms/validation'
 import { contentRoutes, contentViewForSlug, isContentView } from './routes'
 import { createDetailBackdrop } from './detailBackdrop'
 import { bridgeDecodedArtwork, decodeArtwork, withinBudget } from './motionArtwork'
-import { addsToGroup, cartWord } from '../domain/addTarget'
+import { addsToGroup, cartWord, groupPaused } from '../domain/addTarget'
 import { showroomTiming } from './motionTiming'
 import { extractProductTheme, primeProductTheme } from '../domain/productTheme'
 import { createHtmlShelfMotion } from './htmlShelfMotion'
@@ -2476,9 +2476,9 @@ function syncProducts(){
   const id=currentId(),issue=stockProblem(id,1),isImage=(scenario==='image'&&Number(id)===8)||hasImageError(panel)
   const button=$('.purchase-btn',panel),presentation=$('.feature',panel)
   if(button){
-   const stop=!!issue||isLocked()
+   const stop=!!issue||isLocked()||groupPaused.value
    button.disabled=stop
-   const status=isLocked()?'Giỏ nhóm đã khóa':issue?(issue.includes('tạm đóng')?'Gian hàng tạm đóng':issue.includes('chỉ còn')?'Đã đạt giới hạn':'Tạm hết hàng'):''
+   const status=groupPaused.value?'Chưa thể thêm vào nhóm':isLocked()?'Giỏ nhóm đã khóa':issue?(issue.includes('tạm đóng')?'Gian hàng tạm đóng':issue.includes('chỉ còn')?'Đã đạt giới hạn':'Tạm hết hàng'):''
    const label=$('.purchase-cta-label',button),stateLabel=$('.purchase-state-label',button)
    if(label&&stateLabel){label.hidden=stop;stateLabel.hidden=!stop;stateLabel.textContent=status}
    else button.textContent=status||'Thêm '+cartWord()
@@ -2820,7 +2820,7 @@ window.addEventListener('focus',enforceDeadline)
 enforceDeadline()
 const native=commerce?createNativeCommerce({api:commerce,panel,go,notify,close:closeDrawer,copy:copyText,
  refreshCount:refreshLiveCount,isOpen:()=>drawerOpen||!groupCheckoutHost.hidden,drawer,makeId,
- showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut:entry=>{chrome.groupShortcut=entry},onGroupMode:mode=>{chrome.groupMode=mode;addsToGroup.value=!!mode}}):null
+ showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut:entry=>{chrome.groupShortcut=entry},onGroupMode:mode=>{chrome.groupMode=mode;addsToGroup.value=!!mode;groupPaused.value=!!mode?.blocked}}):null
 if(live){
  void native.restoreShopping().then(refreshLiveCount)
  window.addEventListener('pageshow',()=>void native.restoreShopping().then(refreshLiveCount))

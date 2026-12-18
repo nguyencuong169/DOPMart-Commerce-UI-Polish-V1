@@ -108,7 +108,7 @@ with sync_playwright() as p:
     expect(hd.get_by_text("Thành viên QA", exact=True)).to_be_visible(timeout=2500)
     with device.expect_response(lambda r: r.url.endswith("/events") and r.ok):
         device.goto(room)
-    expect(dd.get_by_role("heading",name="Phần của bạn")).to_be_visible()
+    expect(dd.get_by_role("heading",name="Giỏ hàng của bạn")).to_be_visible()
     expect(hd.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
     expect(md.get_by_text("Đồng bộ trực tiếp", exact=True)).to_be_visible()
     # Storefront parity: no in-room picker; the room offers "Tiếp tục mua sắm".
@@ -143,7 +143,7 @@ with sync_playwright() as p:
     expect(keep).to_have_attribute("data-focus-proof", "kept")
     member.keyboard.press("Escape")
     member.locator(".group-mode-signal [data-act=browse-group]").click()
-    expect(md.get_by_role("heading", name="Phần của bạn")).to_be_visible()
+    expect(md.get_by_role("heading", name="Giỏ hàng của bạn")).to_be_visible()
     assert api("/commerce/cart", member_token) == []
 
     md.get_by_role("button", name="Xác nhận chọn xong").click()

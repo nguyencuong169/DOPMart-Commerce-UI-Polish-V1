@@ -166,7 +166,9 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  // Storefront parity: in group mode the normal add buttons fill the group basket.
  function publishMode(){
   const g=shoppingSnapshot.value
-  onGroupMode(shoppingForGroup()?{code:shopping.code,ready:shoppingFresh&&g?.inviteCode===shopping.code&&canEditGroup(g)}:null)
+  const known=shoppingFresh&&g?.inviteCode===shopping?.code
+  // blocked: verified that this member can no longer add (ready/locked). Unverified stays clickable so the tap can explain.
+  onGroupMode(shoppingForGroup()?{code:shopping.code,ready:known&&canEditGroup(g),blocked:known&&!canEditGroup(g)}:null)
  }
  function setShoppingMode(mode){
   const g=shoppingSnapshot.value
@@ -962,9 +964,9 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   const canExit=!terminal&&!g.order&&!g.checkoutInProgress&&(g.isOwner?(open||g.status==='LOCKED'):open)
   if(!canExit)exitConfirm=false
   const finishLabel='Xác nhận chọn xong' // Storefront parity: same label with or without own items
-  const roster=!terminal?h('section',{class:'stack native-group-roster','aria-label':'Thành viên','data-testid':'group-cart-panel'},[
+  const roster=!terminal?h('section',{class:'stack native-group-roster','aria-label':'Giỏ hàng đồng nghiệp','data-testid':'group-cart-panel'},[
    h('div',{class:'group-roster-head'},[
-    h('h3','Thành viên · '+g.members.length+' người'),
+    h('h3','Giỏ hàng đồng nghiệp'),
     h('p',{class:'group-ready-count'},g.members.filter(m=>m.readyAt).length+'/'+g.members.length+' người đã chốt'),
    ]),
    open&&waiting.length?h('p',{class:'group-waiting'},'Còn chọn: '+waiting.slice(0,2).join(', ')+(waiting.length>2?' và '+(waiting.length-2)+' người khác':'')):null,
@@ -997,7 +999,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    ]):null,
    h('div',{class:['native-group-grid',{'has-roster':roster}]},[
     h('section',{class:'stack native-group-task'},[
-     !terminal&&!g.order?h('h3','Phần của bạn'):null,
+     !terminal&&!g.order?h('h3','Giỏ hàng của bạn'):null, // storefront parity
      !terminal&&!g.order&&me?.items.length?rowLines(me.items,editable&&!readyConfirm?(r,n)=>set(r.productId,n,r.quantity,r.unitId):null,true):null,
      open&&!me?.items.length&&!readyConfirm?h('p','Bạn chưa chọn món.'):null,
      groupError?h('p',{role:'alert'},groupError):null,
