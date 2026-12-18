@@ -97,3 +97,12 @@
 @media(max-width:800px),(max-aspect-ratio:11/10){#viewport .detail-switcher .direction-name{font-size:clamp(.75rem,2.95vw,.83rem)}}
 #viewport .cart-count{font-size:.75rem}
 #drawer .menu-tools button span{font-size:.75rem}
+
+/* 12. Mobile polish: "Chọn thêm món" reads as a button (outlined pill + plus icon) */
+#drawer .add-more{padding-inline:18px;border-radius:999px;box-shadow:inset 0 0 0 1px #ffffff52}
+#drawer .add-more:hover{background:#ffffff19;text-decoration:none}
+/* Menu bottom bar: one line for every label, the last item sized to its text */
+#drawer.navigation-panel .dialog-foot nav.menu-tools{grid-template-columns:repeat(4,minmax(44px,1fr)) auto;column-gap:2px}
+#drawer.navigation-panel .dialog-foot nav.menu-tools button{padding-inline:2px}
+#drawer.navigation-panel .dialog-foot nav.menu-tools button:last-child{padding-inline:6px}
+#drawer.navigation-panel .dialog-foot nav.menu-tools button span{white-space:nowrap;text-align:center}

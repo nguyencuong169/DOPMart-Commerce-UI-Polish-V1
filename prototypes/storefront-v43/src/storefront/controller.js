@@ -1220,10 +1220,10 @@ function showMenu(){
   },[glyph(a==='shop-section'?shopIcons[i]:icons[a]),h('span',captions[a]??(a==='shop-section'&&[2,3].includes(i)?shopSections[i][2]:title))]))),
  ]))
  const quick=[['home','Trang chủ','home-icon'],['find','Tìm món','search'],
-  ['cart',chrome.group||groupMode()?'Giỏ hàng nhóm':'Giỏ hàng','cart'],['share','Chia sẻ','share'],
-  ['demo','Xem chuyển động','play']]
- const tools=quick.map(([a,label,icon])=>h('button',{type:'button','data-act':a,'aria-label':label,title:label,
-  'aria-current':currentMenu(a)?'page':undefined},[glyph(icon),h('span',label)]))
+  ['cart',chrome.group||groupMode()?'Giỏ hàng nhóm':'Giỏ hàng','cart',chrome.group||groupMode()?'Giỏ nhóm':undefined],['share','Chia sẻ','share'],
+  ['demo','Xem chuyển động','play','Chuyển động']]
+ const tools=quick.map(([a,label,icon,caption])=>h('button',{type:'button','data-act':a,'aria-label':label,title:label,
+  'aria-current':currentMenu(a)?'page':undefined},[glyph(icon),h('span',caption??label)]))
  panel('Menu',h('nav',{class:'menu-list','aria-label':'Điều hướng DOP Mart'},links),h('nav',{class:'menu-tools','aria-label':'Truy cập nhanh'},tools),'',compactHeader.matches,false,{menu:true})
 }
 function itemAttributes(p){
