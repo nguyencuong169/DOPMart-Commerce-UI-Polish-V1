@@ -28,6 +28,7 @@
     "db:generate": "npm run db:generate -w @dopmart/api",
     "lint:colors": "node qa/storefront-color-tokens.mjs",
     "graphify:sync-check": "node scripts/graphify-sync-check.mjs",
+    "graphify:update": "graphify update . --force",
     "prepare": "husky",
     "db:extract:catalog": "npm run db:extract:catalog -w @dopmart/api"
   },

@@ -1,7 +1,6 @@
 {
   "0": "index-aiVaTCEW.js",
   "1": "CheckoutPage-m46QRk39.js",
-  "3": "DealsPage-BJkYrwFM.js",
   "4": "Products.vue",
   "5": "stores/catalog.ts",
   "7": "app.module.ts",
@@ -20,7 +19,6 @@
   "30": "AccountPage.vue",
   "31": "CartPage.vue",
   "32": "router/index.ts",
-  "33": "Categories.vue",
   "35": "DefaultLayout.vue",
   "37": "AdminShell.vue",
   "41": "commerce.controller.ts",
@@ -98,7 +96,6 @@
   "159": "Friction log",
   "160": "Or",
   "164": "7. AI / Streaming Surfaces",
-  "166": "UI Craft — Minimal",
   "168": "Product image storage",
   "170": "search-filter",
   "171": "pricing",
