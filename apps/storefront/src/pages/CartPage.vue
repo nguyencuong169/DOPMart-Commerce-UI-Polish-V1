@@ -29,6 +29,7 @@ import { commerce, checkoutState } from "../stores/commerce";
 import { checkoutDraft } from "../stores/checkoutDraft";
 import { dealsState } from "../stores/deals";
 import * as customer from "../services/customer";
+import CartProductName from "../components/common/CartProductName.vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import PriceDisplay from "../components/common/PriceDisplay.vue";
 import { stockLimit } from "../utils/guestCart";
@@ -276,11 +277,10 @@ async function removeSelected() {
                   ><CatalogProductArtwork :product="item.product"
                 /></RouterLink>
                 <div class="cart25-product-copy">
-                  <RouterLink
+                  <CartProductName
                     :to="{ name: 'pdp', query: { id: item.productId || item.id } }"
-                    class="cart25-product-name"
-                    >{{ item.product.name }}</RouterLink
-                  >
+                    :name="item.product.name"
+                  />
                   <span v-if="item.unitName" class="cart25-item-unit-badge">{{ item.unitName }}</span>
                   <small class="cart25-stock" v-if="item.product.inventory"
                     >Còn {{ item.stock }} {{ item.unitName || 'sản phẩm' }}</small
