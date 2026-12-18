@@ -213,7 +213,9 @@ function home(i){
  const illustration=i?0:8
  const coverAction=catalogState==='demo'?'detail':'browse'
  const coverLabel=(i?'Snack khoai tây':'DOP Classic')+(coverAction==='browse'?' · Xem danh mục sản phẩm':'')
- const cover=`<button type="button" class="showcase" data-act="${coverAction}" data-id="${illustration}" aria-label="${html(coverLabel)}">${art(illustration)}</button>`
+ // In live mode the cover does the same thing as "Xem sản phẩm", so keyboard and screen reader users skip it.
+ const coverRedundant=coverAction==='browse'?' tabindex="-1" aria-hidden="true"':''
+ const cover=`<button type="button" class="showcase" data-act="${coverAction}" data-id="${illustration}" aria-label="${html(coverLabel)}"${coverRedundant}>${art(illustration)}</button>`
  return `<div class="home-fold"><div class="hero ${i?'salty':''}">
    ${cover}
    <div class="copy">

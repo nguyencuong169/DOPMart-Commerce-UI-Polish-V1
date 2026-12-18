@@ -7,6 +7,13 @@ import { catalogState } from './domain/catalog'
 
 const comingSoon = () => catalogState !== 'demo'
 
+const skipToStage = () => {
+  const stage = document.getElementById('stage')
+  if (!stage) return
+  stage.focus({ preventScroll: true })
+  stage.scrollIntoView({ block: 'start' })
+}
+
 export interface Chrome {
   view: StorefrontView
   department: number
@@ -33,6 +40,7 @@ const navigation: {action: string; name: string; label: string; caption?: string
 <template>
   <IconSprite />
   <div id="viewport" data-view="home">
+    <a class="skip-link" href="#stage" @click.prevent="skipToStage">Bỏ qua nội dung chính</a>
     <header id="topbar">
       <div class="bar-start">
         <IconButton class="mobile-menu" action="menu" icon="menu-icon" label="Mở menu" dialog />
