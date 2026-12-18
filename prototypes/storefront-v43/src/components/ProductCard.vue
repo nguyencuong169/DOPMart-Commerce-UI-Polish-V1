@@ -31,7 +31,12 @@ const isNew = computed(() => !props.tour && typeof props.item === 'number' && (n
 const unitTag=computed(()=>singleArtwork.value
  ?product.value.unit.split(/\s+/)[0]?.toLocaleLowerCase('vi'):undefined)
 const addLabel = computed(() => 'Thêm ' + product.value.name +(unitTag.value?' · '+product.value.unit:'')+ ' vào giỏ')
-const description = computed(() => product.value.name + (product.value.parts ? ', ' + itemCount(product.value) + ' món' : '')
+// Combos say what is inside: "Red Bull · Xúc xích Ponnie" (quantity when more than one).
+const partsSummary = computed(() => product.value.parts ? product.value.parts.map((id, i) => {
+  const qty = (product.value as { quantities?: number[] }).quantities?.[i] ?? 1
+  return (qty > 1 ? qty + '× ' : '') + showroomName(itemFor(id as ItemId))
+}).join(' · ') : '')
+const description = computed(() => product.value.name + (product.value.parts ? ', ' + itemCount(product.value) + ' món: ' + partsSummary.value : '')
   + (product.value.sourceId && !product.value.parts ? ', ' + unitCaption(product.value.unit,product.value.baseUnit) : '')
   + (isNew.value ? ', mới' : '') + ', ' + money(product.value.price) + (percent.value ? ', giảm ' + percent.value + '%' : ''))
 
@@ -62,6 +67,7 @@ function addSelection() {
         </span>
       </span>
       <strong><span class="name-text">{{ displayName }}</span></strong>
+        <small v-if="partsSummary" class="combo-parts" aria-hidden="true">{{ partsSummary }}</small>
     </component>
     <div v-if="unavailable" class="price-line stock-spacer" aria-hidden="true"></div>
     <div v-else class="price-line">

@@ -8,7 +8,7 @@ defineProps<{ feedback: { message:string; undo:boolean }; summary: () => {count:
   <span>{{feedback.message}}</span>
   <button type="button" v-if="feedback.undo" class="undo-add" data-act="undo-add">Hoàn tác</button>
  </div>
- <BaseButton class="search-basket" action="cart">
+ <BaseButton class="search-basket" :class="{ 'is-empty': !summary().count }" action="cart">
   <span>Giỏ · {{summary().count}} món</span><b v-if="summary().net!==null">{{money(summary().net ?? 0)}}</b>
  </BaseButton>
 </template>

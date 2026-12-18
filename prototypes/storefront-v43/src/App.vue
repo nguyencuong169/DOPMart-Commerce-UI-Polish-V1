@@ -7,8 +7,34 @@ import { onBeforeUnmount, onMounted } from 'vue'
 
 // The bar gains a veil only once content has scrolled under it.
 const markScrolled = () => document.getElementById('viewport')?.classList.toggle('is-scrolled', scrollY > 4)
-onMounted(() => { addEventListener('scroll', markScrolled, { passive: true }); markScrolled() })
-onBeforeUnmount(() => removeEventListener('scroll', markScrolled))
+// Chip rows that scroll sideways fade at the edge that still has more chips.
+const strips = '.search-filters, .shop-filters'
+const fade = (el: Element) => {
+  if (!(el instanceof HTMLElement)) return
+  el.classList.toggle('more-before', el.scrollLeft > 2)
+  el.classList.toggle('more-after', el.scrollWidth - el.clientWidth - el.scrollLeft > 2)
+}
+let fadeQueued = false
+const fadeAll = () => {
+  if (fadeQueued) return
+  fadeQueued = true
+  requestAnimationFrame(() => { fadeQueued = false; document.querySelectorAll(strips).forEach(fade) })
+}
+const onStripScroll = (event: Event) => { if (event.target instanceof Element && event.target.matches(strips)) fade(event.target) }
+const stripObserver = new MutationObserver(fadeAll)
+onMounted(() => {
+  addEventListener('scroll', markScrolled, { passive: true }); markScrolled()
+  document.addEventListener('scroll', onStripScroll, { capture: true, passive: true })
+  addEventListener('resize', fadeAll)
+  stripObserver.observe(document.body, { childList: true, subtree: true })
+  fadeAll()
+})
+onBeforeUnmount(() => {
+  removeEventListener('scroll', markScrolled)
+  document.removeEventListener('scroll', onStripScroll, { capture: true })
+  removeEventListener('resize', fadeAll)
+  stripObserver.disconnect()
+})
 
 const skipToStage = () => {
   const stage = document.getElementById('stage')

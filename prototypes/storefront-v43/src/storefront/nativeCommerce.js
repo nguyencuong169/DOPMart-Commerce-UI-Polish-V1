@@ -12,6 +12,7 @@ import PurchaseSummary from '../components/PurchaseSummary.vue'
 import ItemPhoto from '../components/ItemPhoto.vue'
 import QuantityControl from '../components/common/QuantityControl.vue'
 import { action, smallAction, iconAction, emptyState, message, pair, stack, validated, submitAction } from './drawerViews'
+import { showroomName } from '../domain/showroomName'
 
 const esc=encodeURIComponent
 const roomLabels={OPEN:'Đang chọn món',LOCKED:'Đã chốt nhóm',EXPIRED:'Đã hết hạn',ORDERED:'Đã đặt đơn'}
@@ -26,6 +27,24 @@ const label=row=>row.product?.name??findItem(row.productId,row.unitId)?.name??ro
 const candidates=()=>[...Object.entries(catalog),...liveCombos.map(x=>[x.key,x])]
 const findEntry=(id,unit='')=>candidates().find(([,p])=>p.sourceId===id&&(p.unitKey??'')===unit)??candidates().find(([,p])=>p.sourceId===id&&!p.baseId)
 const findItem=(id,unit)=>findEntry(id,unit)?.[1]
+// A short cart gets a few add-ons (deals first, then new items) instead of empty space.
+const suggestions=rows=>{
+ if(rows.length>2)return null
+ const inCart=new Set(rows.map(row=>row.productId))
+ const pick=Object.entries(catalog).filter(([,p])=>p.sourceId&&!p.baseId&&!p.parts&&p.available!==0&&!inCart.has(p.sourceId))
+  .map(([key,p],order)=>({key,p,rank:(p.originalPrice>p.price?2:0)+(p.isNew?1:0),order}))
+  .sort((a,b)=>b.rank-a.rank||a.order-b.order).slice(0,4)
+ if(!pick.length)return null
+ return h('section',{class:'cart-suggest','aria-labelledby':'cart-suggest-title'},[
+  h('h3',{id:'cart-suggest-title'},'Hay mua kèm'),
+  h('ul',{class:'cart-suggest-list'},pick.map(({key,p})=>h('li',{class:'cart-suggest-item'},[
+   h(ItemPhoto,{item:key}),
+   h('span',{class:'cart-suggest-name'},showroomName(p)),
+   h('span',{class:'cart-suggest-price'},money(p.price)),
+   iconAction('quick-add','Thêm '+p.name+' vào giỏ','add-cart',{'data-id':key}),
+  ]))),
+ ])
+}
 const nameField={name:'name',label:'Họ và tên',required:true,maxLength:200,autocomplete:'name'}
 const addressFields=[{...nameField,name:'recipient',label:'Người nhận'},phoneField,{name:'address',label:'Địa chỉ chi tiết',required:true,maxLength:500}]
 const groupPath=id=>'/group-orders/'+esc(id)
@@ -175,7 +194,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   const foot=rows.length?[subtotalRow(),action('checkout','Tiếp tục')]:null
   const groupEntry=smallAction('group-start','Đặt hàng nhóm','case-entry',{},'people')
   render('Giỏ hàng',rows.length?h('div',{class:'cart-layout'},[
-   h('div',{class:'cart-main'},[h(ActiveGroupEntry),rowLines(rows,change),smallAction('more','Chọn thêm món','add-more',{},'plus')]),
+   h('div',{class:'cart-main'},[h(ActiveGroupEntry),rowLines(rows,change),smallAction('more','Chọn thêm món','add-more',{},'plus'),suggestions(rows)]),
    h('div',{class:'cart-side'},[h('details',{class:'cart-voucher',open:code?true:undefined},[h('summary',['Mã giảm giá',code?h('small',code):null]),voucherUI(true)]),
     h('div',{class:'cart-utilities'},[smallAction('orders','Đơn của tôi','case-entry',{},'orders'),groupEntry])]),
   ]):stack([h(ActiveGroupEntry),emptyState('cart','Giỏ hàng còn trống','Chọn món cho giờ nghỉ tiếp theo nhé.',[action('browse','Xem sản phẩm'),groupEntry])]),foot,'',{layer:'cart'})

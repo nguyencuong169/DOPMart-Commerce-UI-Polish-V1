@@ -1422,6 +1422,8 @@ async function addLive(i,n){
   chrome.count=liveCount
   const added='Đã thêm '+n+' × '+p.name
   if(sameSearch())quick.message=added
+  // Adding from inside the cart (add-ons) refreshes the cart in place instead of closing it.
+  else if(drawerOpen&&panelAtStart===panelVersion&&layers.current==='cart'){cart();notify(added)}
   else{if(drawerOpen&&panelAtStart===panelVersion)closeDrawer();notify(added,'cart','Xem giỏ')}
  }catch(e){
   const message=e instanceof Error?e.message:'Chưa thêm được vào giỏ.'
