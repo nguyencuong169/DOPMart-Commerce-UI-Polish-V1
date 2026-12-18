@@ -15,7 +15,7 @@
 }
 .project-start{grid-template-areas:'intro art' 'form art';grid-template-rows:auto auto}
 .project-intro{grid-area:intro}
-.project-intro h1,.team-name h1{line-height:1.13;font-weight:700;letter-spacing:-.046em;font-size:clamp(2.4rem,4.62vw,5rem);overflow-wrap:anywhere}
+.project-intro h1,.team-name h1{line-height:1.13;font-weight:600;letter-spacing:-.046em;font-size:clamp(2.4rem,4.62vw,5rem);overflow-wrap:anywhere}
 .project-intro p{font-size:clamp(1rem,1.26vw,1.25rem);max-width:27em;margin-top:20px;line-height:1.55;color:var(--muted);text-wrap:pretty}
 #new-group{grid-area:form;max-width:465px;display:grid;gap:25px;margin-top:clamp(32px,5.6vh,68px);grid-template-columns:minmax(0,1fr)}
 #new-group .field{font-weight:500;gap:0;font-size:.94rem}
@@ -313,7 +313,7 @@
 #v43-group-checkout-page .group-review summary,
 #v43-group-checkout-page .group-roster-details summary { overflow-wrap:anywhere; }
 #v43-group-checkout-page .group-roster-details summary {
- cursor:pointer; min-height:44px; padding-block:var(--space-3); font-weight:700;
+ cursor:pointer; min-height:44px; padding-block:var(--space-3); font-weight:600;
 }
 #v43-group-checkout-page .group-room-status { flex:1 1 160px; min-width:0; }
 #v43-group-checkout-page .group-room-status > div {

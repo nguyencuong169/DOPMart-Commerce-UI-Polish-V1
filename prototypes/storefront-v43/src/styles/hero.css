@@ -11,7 +11,7 @@
  .salty .showcase:hover .pack{transform:rotate(3deg) scale(1.03)}
 }
 .copy{position:absolute;left:9.5%;top:28%;width:37%;pointer-events:none}
-.copy h1{font-size:min(4.78vw,8.3vh);line-height:1.12;letter-spacing:-.052em;font-weight:700}
+.copy h1{font-size:min(4.78vw,8.3vh);line-height:1.12;letter-spacing:-.052em;font-weight:600}
 .copy p{text-wrap:balance;font-size:clamp(.875rem,min(1.21vw,2.2vh),1.5rem);line-height:1.65;margin-top:calc(var(--vh)*.028);color:#edf5ff;max-width:88%;letter-spacing:-.008em}
 .salty .copy p{max-width:82%}
 .hero-actions{display:flex;align-items:center;width:fit-content;pointer-events:auto}
@@ -21,7 +21,7 @@
 .promos{position:absolute;bottom:0;width:100%;height:32.99%;display:flex;align-items:flex-end}
 .promo{isolation:isolate;position:relative;overflow:hidden;text-align:left;display:block;height:100%;flex:none}
 .promo .tile-copy{position:absolute;display:block;left:14.2%;width:73.3%;top:21%;transition:transform .3s}
-.promo strong{font-size:clamp(1rem,min(1.62vw,3.2vh),2rem);line-height:1.35;display:block;letter-spacing:-.014em;font-weight:700}
+.promo strong{font-size:clamp(1rem,min(1.62vw,3.2vh),2rem);line-height:1.35;display:block;letter-spacing:-.014em;font-weight:600}
 .tile-copy>span{display:block;margin-top:calc(var(--vh) * .017);font-size:clamp(.875rem,min(1.1vw,1.96vh),1.375rem);letter-spacing:-.003em;line-height:1.53;color:#fffffff0}
 .white{width:49.3%;height:78.53%;background:#fff;color:#0a0a0c}
 .white .tile-copy{top:22.2%;left:19.25%;width:52%}

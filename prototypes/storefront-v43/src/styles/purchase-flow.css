@@ -110,7 +110,7 @@
  min-height:var(--hit);
  padding-inline:0;
  border-block-start:1px solid var(--divider);
- font-weight:700;
+ font-weight:600;
 }
 #drawer .form-disclosure summary {
  display:flex;
@@ -120,11 +120,11 @@
  cursor:pointer;
  color:var(--secondary);
 }
-#drawer .form-disclosure summary::before { content:"+";font-weight:700; }
+#drawer .form-disclosure summary::before { content:"+";font-weight:600; }
 #drawer .form-disclosure[open] summary::before { content:"−"; }
 #drawer .cart-utilities { display:flex;flex-wrap:wrap;gap:0 var(--space-4); }
 #drawer .cart-utilities button { min-height:var(--hit);width:auto; }
-#drawer .saved-places [aria-pressed=true] { font-weight:700;text-decoration:underline; }
+#drawer .saved-places [aria-pressed=true] { font-weight:600;text-decoration:underline; }
 #drawer:is([data-page=checkout],[data-page=payment]) .dialog-foot .grand { flex-basis:100%; }
 #drawer:is([data-page=checkout],[data-page=payment]) .dialog-foot .btn { max-width:none; }
 @media (min-width:901px) and (min-height:640px) {
@@ -195,7 +195,7 @@
 :is(#drawer,#v43-group-checkout-page) .purchase-steps li[aria-current=step] {
  border-color:var(--on-brand);
  color:var(--on-brand);
- font-weight:700;
+ font-weight:600;
 }
 :is(#drawer,#v43-group-checkout-page) .step-number {
  display:grid;

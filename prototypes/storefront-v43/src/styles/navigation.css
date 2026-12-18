@@ -5,7 +5,7 @@
  .brand{width:clamp(88px,10.7vw,106px)}
 }
 .cart-trigger{position:relative}
-.cart-count{position:absolute;top:1px;right:0;min-width:16px;line-height:16px;padding:0 4px;border-radius:10px;background:#d41336;color:white;font-size:.6875rem;font-weight:700}
+.cart-count{position:absolute;top:1px;right:0;min-width:16px;line-height:16px;padding:0 4px;border-radius:10px;background:#d41336;color:white;font-size:.6875rem;font-weight:600}
 .icon-btn,.line-btn{display:inline-flex;flex:none;align-items:center;justify-content:center;border-radius:50%;width:44px;height:44px}
 .icon-btn.solid{background:#fff;color:#123a77;width:50px;height:50px}
 .icon-btn.ghost{border:1px solid #ffffff60}

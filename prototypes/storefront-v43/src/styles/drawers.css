@@ -67,7 +67,7 @@ body:has(#drawer[open]){overflow:hidden}
 #drawer h3{font-size:20px;line-height:1.4;letter-spacing:-.026em;overflow-wrap:anywhere}
 #drawer p{color:var(--muted);font-size:1rem;line-height:1.6;overflow-wrap:anywhere}
 #drawer h3+p,.member-head+p{margin-top:6px}
-.btn{min-height:50px;border-radius:99px;font-weight:700;font-size:15px;line-height:1.4;gap:10px;padding:10px 22px;overflow-wrap:anywhere;text-align:center}
+.btn{min-height:50px;border-radius:99px;font-weight:600;font-size:15px;line-height:1.4;gap:10px;padding:10px 22px;overflow-wrap:anywhere;text-align:center}
 .btn.main{background:white;color:#133c7f}
 .btn.main:hover{background:#e4f2ff;transform:translateY(-1px)}
 .btn.light{border:1.5px solid #ffffffbf;color:white}
@@ -110,12 +110,12 @@ body:has(#drawer[open]){overflow:hidden}
 .line-text,.search-item{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left}
 .line-text b{display:block;font-size:15px;letter-spacing:-.02em}
 .line-text small,.details{font-size:13px;display:block;color:var(--muted);margin-top:4px}
-.price{display:block;font-weight:700;font-size:23px;margin:12px 0}
+.price{display:block;font-weight:600;font-size:23px;margin:12px 0}
 .row-buttons{flex-direction:column;align-items:flex-end;align-self:flex-start}
 .row-buttons .icon-btn{margin-right:-10px}
 .row-buttons .ico,.ad .ico{width:18px}
 .qty-row{width:100%;font-size:.9375rem;font-weight:600}
-.qty{border:1px solid var(--line);border-radius:100px;background:var(--soft);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.qty{border:1px solid var(--line);border-radius:100px;background:var(--soft);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
 .qty output{min-width:18px;text-align:center}
 .qty .ico{width:17px}
 .row .qty{margin-top:10px}
@@ -127,7 +127,7 @@ body:has(#drawer[open]){overflow:hidden}
 .member[aria-pressed=true] .roundel{background:white;color:#183970}
 .merchant .line-mark{width:30px;height:1.5px;opacity:.7}
 .merchant:hover .line-mark{opacity:1;scale:1.15 1}
-.roundel,.success-icon{width:46px;height:46px;border-radius:100%;background:#ffffff20;font-weight:700;flex:none}
+.roundel,.success-icon{width:46px;height:46px;border-radius:100%;background:#ffffff20;font-weight:600;flex:none}
 .person-entry{margin-top:22px;align-items:flex-end}
 .person-entry .field{flex:1;min-width:0}
 #drawer .form-error{color:#ffe197;font-weight:600;margin-top:6px}
@@ -136,7 +136,7 @@ body:has(#drawer[open]){overflow:hidden}
 .horizon .inline-link{flex:none}
 .ad{padding:21px 0;border-bottom:1px solid var(--line)}
 .ad:last-child{border:0}
-.chip{border-radius:25px;background:#9ad5ff35;padding:5px 13px;font-size:12px;font-weight:700}
+.chip{border-radius:25px;background:#9ad5ff35;padding:5px 13px;font-size:12px;font-weight:600}
 #drawer .ad h3{font-size:18px;margin-top:10px}
 .ad p{white-space:pre-line}
 #drawer .ad .contact{font-size:13px;font-weight:600;margin-top:12px;color:#fff}
@@ -223,7 +223,7 @@ body:has(#drawer[open]){overflow:hidden}
  .spec{top:50.7%;width:30.8%;height:16.5%}
  .spec .measure{display:grid;grid-template-columns:1fr;grid-template-rows:repeat(4,1fr);padding:0;gap:0;align-items:stretch;justify-content:stretch;background:none}
  .measure>*{padding-left:16%;background:var(--accent);display:flex;line-height:1.45}
- .measure strong,.measure b{align-items:flex-end;font-size:clamp(16px,min(4.92vw,2.55vh),30px);letter-spacing:-.02em;font-weight:700;margin:0}
+ .measure strong,.measure b{align-items:flex-end;font-size:clamp(16px,min(4.92vw,2.55vh),30px);letter-spacing:-.02em;font-weight:600;margin:0}
  .measure small{font-size:clamp(10px,min(2.7vw,1.45vh),18px)}
  .measure b,.measure small:last-child{background:var(--under)}
  .dark-spec .measure b,.dark-spec .measure small:last-child{background:#a71021}

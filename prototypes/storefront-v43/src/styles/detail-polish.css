@@ -35,7 +35,7 @@
 #viewport .detail-polished .return-list-heading{display:flex;align-self:start;color:var(--detail-muted)}
 #viewport .detail-polished .return-list-purchase{display:none}
 #viewport .detail-polished .product-intro{text-align:left;padding-top:0}
-.detail-category{display:block;margin-bottom:4px;color:var(--detail-muted);font-size:.7rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+.detail-category{display:block;margin-bottom:4px;color:var(--detail-muted);font-size:.7rem;font-weight:600;letter-spacing:.13em;text-transform:uppercase}
 #viewport .detail-polished .product-intro h1{font-size:clamp(1.8rem,4.4vw,4.5rem);text-wrap:balance}
 #viewport .detail-polished .product-intro p{
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
@@ -121,7 +121,7 @@
  position:absolute;right:7%;bottom:max(2px,calc((100cqh - var(--detail-art-height)) / 2 - var(--detail-art-shift) - 12px));display:grid;place-items:center;
  --detail-amount-size:clamp(48px,12cqw,68px);
  width:var(--detail-amount-size);aspect-ratio:1;padding:4px;border-radius:9px;
- text-align:center;text-wrap:balance;line-height:1.1;font-size:clamp(.66rem,2.8cqw,.81rem);font-weight:700;
+ text-align:center;text-wrap:balance;line-height:1.1;font-size:clamp(.66rem,2.8cqw,.81rem);font-weight:600;
  color:var(--detail-accent-ink);background:var(--detail-accent);pointer-events:none
 }
 @media(width > 800px) and (aspect-ratio > 11/10){

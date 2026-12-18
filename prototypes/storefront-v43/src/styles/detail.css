@@ -11,7 +11,7 @@
 .return-list .line-mark{width:20px;height:1.5px}
 .return-list:hover{color:white}
 .product-intro{grid-area:intro;align-self:end;padding-top:clamp(14px,2.2vh,35px)}
-.product-intro h1{font-size:clamp(2.3rem,min(4.25vw,7.55svh),5.6rem);font-weight:700;letter-spacing:-.046em;line-height:1.14;text-wrap:balance}
+.product-intro h1{font-size:clamp(2.3rem,min(4.25vw,7.55svh),5.6rem);font-weight:600;letter-spacing:-.046em;line-height:1.14;text-wrap:balance}
 .product-intro p{max-width:33em;color:#e9f2ff;font-size:clamp(1rem,1.18vw,1.25rem);line-height:1.55;text-wrap:pretty;margin-top:1em}
 .portrait{grid-area:portrait;position:relative;align-self:center;display:flex;justify-content:center;align-items:center;width:100%;height:min(70dvh,55vw);container-type:size}
 #viewport .focus-product .portrait .feature{
@@ -36,7 +36,7 @@
 #viewport .purchase .sizes{position:static;width:100%;height:auto;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:5px 8px}
 #viewport .purchase .sizes button{display:grid;place-items:center;place-content:center;width:100%;height:clamp(44px,5.4svh,56px);font-weight:500;font-size:1rem;border-radius:10px;opacity:1;position:relative;color:#ecf5ff;transition:background .18s}
 #viewport .purchase .sizes button:hover{background:#ffffff12}
-#viewport .purchase .sizes button[aria-pressed=true]{background:#ffffff20;color:#fff;font-weight:700}
+#viewport .purchase .sizes button[aria-pressed=true]{background:#ffffff20;color:#fff;font-weight:600}
 .purchase .sizes [aria-pressed=true]::after{content:"";position:absolute;bottom:5px;width:24px;height:1.5px;background:white}
 .purchase-line{display:flex;flex-direction:column;align-items:stretch;margin-top:clamp(16px,3svh,36px);gap:10px}
 .purchase .active-member{max-width:100%;font-size:.9rem;color:var(--mist);text-decoration:underline;text-underline-offset:3px;min-height:28px}

@@ -29,12 +29,12 @@
 .combo-part strong{text-wrap:balance;font-weight:600}
 .combo-part small{color:#dfedff;font-size:.89em;margin-top:4px}
 .part-value{display:flex;justify-content:center;gap:3px .5em;flex-wrap:wrap;align-items:baseline;margin-top:.65em}
-.part-value b{font-size:1.13em;font-weight:700}
+.part-value b{font-size:1.13em;font-weight:600}
 .part-value del{font-size:.87em;color:#d8e9fa}
 .combo-summary{padding-block:clamp(20px,3.2vh,42px);border-bottom:1px solid var(--divider)}
 .bundle-price{display:flex;align-items:center;gap:15px}
 .bundle-price b{font-size:clamp(1.85rem,2.65vw,3.35rem);line-height:1.18;letter-spacing:-.04em}
-.bundle-off{padding:4px 10px;background:#c2f3db;color:#0a4838;border-radius:20px;font-size:1rem;font-weight:700}
+.bundle-off{padding:4px 10px;background:#c2f3db;color:#0a4838;border-radius:20px;font-size:1rem;font-weight:600}
 .combo-summary p{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;margin-top:10px;color:var(--secondary);font-size:clamp(.9rem,1vw,1.12rem)}
 .combo-summary p strong{color:#c2f3db;margin-left:6px;font-weight:600}
 .allocation-caption,.split-note{font-size:.9rem;line-height:1.55;color:#dbeafd}

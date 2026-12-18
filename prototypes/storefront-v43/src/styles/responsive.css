@@ -59,7 +59,7 @@
  }
  :where(.shop-grid,.shelf-grid) .shop-card .price-line .saving {
   padding:2px 4px; border:0; border-radius:4px; background:#0d285c;
-  font-size:.75rem; font-weight:700;
+  font-size:.75rem; font-weight:600;
  }
  :where(.shop-grid,.shelf-grid) .shop-card .price-line .pack-count { display:none }
  :where(.shop-grid,.shelf-grid) .shop-card .price-line .touch-cart.icon-btn {

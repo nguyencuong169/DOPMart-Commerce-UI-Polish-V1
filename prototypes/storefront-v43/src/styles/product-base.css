@@ -43,7 +43,7 @@
 .sizes,.snack-unit{position:absolute;top:max(76%,calc(67% + 52px));left:9%;width:43.6%;height:14%;display:flex;align-items:flex-end;justify-content:space-between}
 .sizes button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:14.5%;height:100%;opacity:.54}
 .sizes button[aria-pressed=true],.sizes button:hover{opacity:1}
-.sizes span{font-size:clamp(11px,min(1.2vw,2.1vh),26px);line-height:1.4;font-weight:700;margin-top:calc(var(--vh)*.012)}
+.sizes span{font-size:clamp(11px,min(1.2vw,2.1vh),26px);line-height:1.4;font-weight:600;margin-top:calc(var(--vh)*.012)}
 .sizes svg{height:calc(var(--size)*.685);width:auto}
 .sizes i{height:27%;aspect-ratio:.54;border-radius:10%;background:currentColor}
 .snack-unit{left:11.2%;align-items:center;justify-content:start;gap:10px;font-size:clamp(12px,1.22vw,25px);color:#ffffffcf}

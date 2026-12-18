@@ -7,7 +7,7 @@
 .member-head strong:last-child,.summary-line b{white-space:nowrap}
 .member-head>div{min-width:0}
 .menu-list button[aria-current=page] .ico{opacity:1;stroke-width:2}
-.menu-list button[aria-current=page]{font-weight:700}
+.menu-list button[aria-current=page]{font-weight:600}
 .menu-tools button{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:7px;font-size:.75rem;flex:1;min-height:48px}
 .menu-tools .ico{width:20px;height:20px}
 .tabs button{min-height:44px}
