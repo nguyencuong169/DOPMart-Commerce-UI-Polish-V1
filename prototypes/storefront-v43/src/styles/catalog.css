@@ -51,6 +51,9 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  --art-gap:clamp(9px,calc(var(--pack-height)*.08),26px);
  display:flex;flex-wrap:wrap;align-content:center;justify-content:center;
  margin-inline:max(var(--edge),env(safe-area-inset-left)) max(var(--edge),env(safe-area-inset-right));min-height:var(--stage-height);overflow-anchor:none;
+ /* Leave the roof of tall products’ notices below the fixed filters.
+    This is independent of stock, so releasing a hold never moves a card. */
+ padding-block-start:clamp(0px,calc((1050px - 100svh) * .16),46px);
  touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none
 }
 .shelf-grid .item{

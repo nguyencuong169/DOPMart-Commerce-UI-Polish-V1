@@ -13,8 +13,8 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
         <linearGradient :id="id + '-glass'" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
           <stop offset="0" stop-color="white" stop-opacity=".29"/>
           <stop offset=".29" stop-color="white" stop-opacity=".08"/>
-          <stop offset=".51" stop-color="midnightblue" stop-opacity=".12"/>
-          <stop offset=".73" stop-color="midnightblue" stop-opacity=".10"/>
+          <stop offset=".51" stop-color="#153869" stop-opacity=".21"/>
+          <stop offset=".73" stop-color="#183f70" stop-opacity=".16"/>
           <stop offset=".94" stop-color="white" stop-opacity=".11"/>
           <stop offset="1" stop-color="white" stop-opacity=".18"/>
         </linearGradient>
@@ -36,7 +36,7 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
           <stop offset="1" stop-color="white" stop-opacity="0"/>
         </radialGradient>
       </defs>
-      <path :d="silhouette" fill="none" stroke="black" stroke-opacity=".27" stroke-width="3" transform="translate(0 1.3)"/>
+      <path :d="silhouette" fill="none" stroke="black" stroke-opacity=".13" stroke-width="3" transform="translate(0 1.3)"/>
       <path :d="silhouette" fill="none" :stroke="'url(#' + id + '-rim-reflection)'" stroke-width="3" stroke-linejoin="round" transform="translate(0 .65)"/>
       <path :d="silhouette" :fill="'url(#' + id + '-glass)'" :stroke="'url(#' + id + '-rim)'" stroke-width="2.1" stroke-linejoin="round"/>
       <g :fill="'url(#' + id + '-sheen)'">
@@ -48,7 +48,7 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
     <span class="status-copy">
       <span class="sr-only">{{ productName }}: </span>
       <span class="status-heading" aria-hidden="true">Sản phẩm</span>
-      <span>{{ held ? 'đang bị giữ chỗ' : 'tạm hết hàng' }}</span>
+      <span class="status-label">{{ held ? 'đang bị giữ chỗ' : 'tạm hết hàng' }}</span>
     </span>
   </span>
 </template>
@@ -66,22 +66,24 @@ const silhouette = 'M16 38C20 21 39 14 62 23C70 6 101 0 120 12C128 16 133 21 136
 .stock-cloud svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .stock-cloud .status-copy{
  position:relative;height:auto;display:grid;justify-items:center;margin-top:-2.8%;
- font-size:clamp(.75rem,8.55cqi,1.125rem);font-weight:400;line-height:1.14;
- letter-spacing:-.009em;white-space:nowrap;color:white;
- /* Tight edge contrast; keep the surrounding glass clear and the font regular. */
- -webkit-text-stroke:.16px currentColor;
- --copy-edge:0 -1px 1px #14223b,-1px 0 1px #14223b,1px 0 1px #14223b,0 1px 1px #14223b;
- text-shadow:var(--copy-edge),0 1px 2px #14223b;
+ font-size:clamp(.75rem,8.2cqi,1.1rem);font-weight:400;line-height:1.13;
+ letter-spacing:0;white-space:nowrap;color:white;
+ text-shadow:0 1px 2px #122c58,0 0 7px #0e2854;
 }
 .status-copy > span:not(.sr-only){position:static;height:auto;display:block}
-.status-copy > .status-heading:not(.sr-only){display:inline-flex;align-items:center;gap:.42em}
+.status-copy > .status-heading:not(.sr-only){display:inline-flex;align-items:center;gap:.48em;font-size:max(.75rem,.9em);color:#edf6ff}
+.status-copy > .status-label:not(.sr-only){font-weight:600}
 .status-heading::before{
- content:"";display:block;inline-size:.42em;block-size:.42em;flex:none;border-radius:50%;
- background:#ffae54;box-shadow:0 0 0 1px #5b321a;
+ content:"";display:block;inline-size:.39em;block-size:.39em;flex:none;border-radius:50%;
+ background:#ffc078;box-shadow:0 0 0 .11em #ffc07830;
 }
 .status-copy .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(prefers-reduced-motion:no-preference){
- .status-copy{animation:cloud-copy-breathe .85s ease-in-out 2}
- @keyframes cloud-copy-breathe{0%,100%{text-shadow:var(--copy-edge),0 1px 2px #14223b}50%{text-shadow:var(--copy-edge),0 1px 2px #14223b,0 0 5px #dbe7ff}}
+ .status-heading::before{animation:cloud-signal 1.25s ease-out 1}
+ @keyframes cloud-signal{
+  0%{box-shadow:0 0 0 .1em #ffc07875}
+  68%{box-shadow:0 0 0 .32em #ffc07800}
+  100%{box-shadow:0 0 0 .11em #ffc07830}
+ }
 }
 </style>
