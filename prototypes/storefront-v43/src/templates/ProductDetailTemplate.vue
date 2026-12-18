@@ -7,6 +7,7 @@ import { money, reduction } from '../domain/format'
 import DetailBackButton from '../components/common/DetailBackButton.vue'
 import ChoiceGroup from '../components/common/ChoiceGroup.vue'
 import AppIcon from '../components/AppIcon.vue'
+import { cartWord } from '../domain/addTarget'
 import ComboShowcase from '../components/ComboShowcase.vue'
 import { comboPricing } from '../domain/comboPricing'
 import { adjacentLabel, detailDepthLines, detailDepthWidth, detailPresentation } from '../domain/detailPresentation'
@@ -150,8 +151,8 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
         <div class="detail-qty" role="group" aria-label="Số lượng">
           <QuantityControl :limit="limit" :name="base.name" :quantity="quantity" @step="quantity = Math.min(limit,Math.max(1,quantity+$event))" />
         </div>
-        <button type="button" :data-count="quantity" data-act="buy" class="purchase-btn"><template v-if="combo">Thêm vào giỏ</template><template v-else>
-          <span class="purchase-cta-label">Thêm vào giỏ · {{ money(selected.price * quantity) }}</span><span class="purchase-state-label" hidden></span>
+        <button type="button" :data-count="quantity" data-act="buy" class="purchase-btn"><template v-if="combo">Thêm {{ cartWord() }}</template><template v-else>
+          <span class="purchase-cta-label">Thêm {{ cartWord() }} · {{ money(selected.price * quantity) }}</span><span class="purchase-state-label" hidden></span>
         </template></button>
         <button type="button" class="active-member" data-act="group"></button>
       </div>

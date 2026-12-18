@@ -28,6 +28,7 @@ import { checkoutFields, validateForm } from '../forms/validation'
 import { contentRoutes, contentViewForSlug, isContentView } from './routes'
 import { createDetailBackdrop } from './detailBackdrop'
 import { bridgeDecodedArtwork, decodeArtwork, withinBudget } from './motionArtwork'
+import { addsToGroup, cartWord } from '../domain/addTarget'
 import { showroomTiming } from './motionTiming'
 import { extractProductTheme, primeProductTheme } from '../domain/productTheme'
 import { createHtmlShelfMotion } from './htmlShelfMotion'
@@ -1435,8 +1436,15 @@ async function addLive(i,n){
   cartWriteVersion++
   const p=itemFor(i)
   if(searching){rememberSearch();quick.message='Đang thêm…';quick.undo=false}
-  // Storefront parity: browsing and searching always affect the personal basket.
-  // The group room is the only entry point that mutates a member's group items.
+  // Storefront parity: in group mode ("Đang mua cho nhóm") every add button fills the group basket;
+  // otherwise browsing and searching affect the personal basket.
+  if(native.shoppingForGroup()){
+   const result=await native.addToGroupBasket(p,n)
+   const text=result.ok?'Đã thêm '+n+' × '+p.name+' vào giỏ nhóm':result.message
+   if(sameSearch())quick.message=text
+   else{if(drawerOpen&&panelAtStart===panelVersion&&layers.current!=='cart')closeDrawer();notify(text,result.ok?'browse-group':undefined,result.ok?'Xem giỏ nhóm':undefined)}
+   return
+  }
   liveCount=await commerce.add(p,n)
   chrome.count=liveCount
   const added='Đã thêm '+n+' × '+p.name
@@ -2473,7 +2481,7 @@ function syncProducts(){
    const status=isLocked()?'Giỏ nhóm đã khóa':issue?(issue.includes('tạm đóng')?'Gian hàng tạm đóng':issue.includes('chỉ còn')?'Đã đạt giới hạn':'Tạm hết hàng'):''
    const label=$('.purchase-cta-label',button),stateLabel=$('.purchase-state-label',button)
    if(label&&stateLabel){label.hidden=stop;stateLabel.hidden=!stop;stateLabel.textContent=status}
-   else button.textContent=status||'Thêm vào giỏ'
+   else button.textContent=status||'Thêm '+cartWord()
    $('.stock-label',panel)?.remove()
    if(issue)button.insertAdjacentHTML('beforebegin',`<span class="stock-label" role="status">${html(issue)}</span>`)
   }
@@ -2772,9 +2780,11 @@ document.addEventListener('click',e=>{
   case 'checkout':checkout();break
   case 'copy-cart':copyText(receipt().text);break
 
-  case 'browse-group':if(live&&chrome.groupShortcut)native.openGroup(chrome.groupShortcut.code);break
+  case 'browse-group':{const room=chrome.groupShortcut??chrome.groupMode;if(live&&room)native.openGroup(room.code);break}
   case 'group-start':if(live)native.beginGroup();else showGroup();break
-  case 'group':if(live){if(target.closest('#drawer'))native.groupBack();else native.beginGroup()}else showGroup();break
+  // Storefront parity: "Đặt nhóm" opens the cart at the group entry (create, join, my groups).
+  case 'group':if(live){if(target.closest('#drawer'))native.groupBack();else void native.groupEntry()}else showGroup();break
+  case 'group-mode-personal':if(live)native.setShoppingMode('personal');break
   case 'teams':projectList();break
   case 'create-team':
    closeDrawer();creatingProject=true;redrawGroup()
@@ -2810,7 +2820,7 @@ window.addEventListener('focus',enforceDeadline)
 enforceDeadline()
 const native=commerce?createNativeCommerce({api:commerce,panel,go,notify,close:closeDrawer,copy:copyText,
  refreshCount:refreshLiveCount,isOpen:()=>drawerOpen||!groupCheckoutHost.hidden,drawer,makeId,
- showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut:entry=>{chrome.groupShortcut=entry}}):null
+ showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut:entry=>{chrome.groupShortcut=entry},onGroupMode:mode=>{chrome.groupMode=mode;addsToGroup.value=!!mode?.ready}}):null
 if(live){
  void native.restoreShopping().then(refreshLiveCount)
  window.addEventListener('pageshow',()=>void native.restoreShopping().then(refreshLiveCount))

@@ -9,6 +9,7 @@ import PriceDisplay from './common/PriceDisplay.vue'
 import ProductPack from './ProductPack.vue'
 import StockCloud from './StockCloud.vue'
 import { showroomName, showroomSize } from '../domain/showroomName'
+import { cartWord } from '../domain/addTarget'
 import { fallbackGround, groundVars, type ProductGround, type ArtworkBox } from '../domain/productGround'
 
 const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (id: ItemId, count: number) => void }>()
@@ -30,7 +31,7 @@ const percent = computed(() => reduction(product.value))
 const isNew = computed(() => !props.tour && typeof props.item === 'number' && (newProducts.includes(props.item)||liveNew.includes(props.item)))
 const unitTag=computed(()=>singleArtwork.value
  ?product.value.unit.split(/\s+/)[0]?.toLocaleLowerCase('vi'):undefined)
-const addLabel = computed(() => 'Thêm ' + product.value.name +(unitTag.value?' · '+product.value.unit:'')+ ' vào giỏ')
+const addLabel = computed(() => 'Thêm ' + product.value.name +(unitTag.value?' · '+product.value.unit:'')+ ' ' + cartWord())
 // Combos say what is inside: "Red Bull · Xúc xích Ponnie" (quantity when more than one).
 const partsSummary = computed(() => product.value.parts ? product.value.parts.map((id, i) => {
   const qty = (product.value as { quantities?: number[] }).quantities?.[i] ?? 1

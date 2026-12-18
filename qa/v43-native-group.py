@@ -22,6 +22,7 @@ def create(name):
     user={"name":name,"email":uuid.uuid4().hex+"@example.test","password":password}
     call("/customer/register","POST",user)
     return user,call("/customer/login","POST",user)["token"]
+GROUP="Đơn nhóm DOP Mart"
 leader,leader_token=create("Minh trưởng nhóm")
 member,member_token=create("Linh thành viên")
 with sync_playwright() as p:
@@ -40,7 +41,8 @@ with sync_playwright() as p:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
         page.screenshot(path=str(shots/(str(size["width"])+"-group-"+key+".png")),animations="disabled")
     host.goto(root+"/#dat-hang-nhom")
-    hd.get_by_label("Tên nhóm").fill("Bữa xế thử")
+    # Storefront parity: groups get the fixed default name; there is no name field.
+    expect(hd.get_by_label("Tên nhóm")).to_have_count(0)
     expect(hd.get_by_role("combobox",name="Thời gian mở nhóm")).to_have_text("30 phút")
     hd.get_by_role("button",name="Tạo nhóm",exact=True).click()
     expect(host).to_have_url(re.compile("#tham-gia/[A-Za-z0-9_-]+"))
@@ -76,72 +78,68 @@ with sync_playwright() as p:
     expect(hd.get_by_text("Linh thành viên",exact=True)).to_be_visible()
     # Own cart is visible without expanding the other members.
     expect(gd.get_by_role("heading",name="Phần của bạn",exact=True)).to_be_visible()
-    if size["width"]<901:
-        gd.get_by_role("button",name="Thêm món",exact=True).click()
-        expect(gd.locator("#live-group-product")).to_be_focused()
-    expect(gd.locator("#live-group-product")).to_be_visible()
-    expect(gd.locator("#live-group-product")).to_have_value("")
-    base_sku=gd.locator("#live-group-product option").filter(has_text="Red Bull Extra").first
-    label=base_sku.inner_text().split(" · ")[0]
-    sku=base_sku.get_attribute("value")
-    gd.locator("#live-group-product").select_option(value=sku)
-    with guest.expect_response(lambda r:r.request.method=="PUT" and "/items/" in r.url) as update:
-        gd.get_by_role("button",name="Thêm món",exact=True).click()
-    response=update.value
-    assert response.ok,(response.status,response.text())
+    # Storefront parity: no in-room picker. Members shop the normal catalog in group mode.
+    expect(gd.locator("#live-group-product")).to_have_count(0)
+    milk=next(x for x in call("/products?availableOnly=1") if x["name"].startswith("Red Bull Extra"))
+    label,sku=milk["name"],milk["id"]
+    gd.get_by_role("button",name="Tiếp tục mua sắm",exact=True).click()
+    mode=guest.get_by_test_id("group-shopping-mode")
+    expect(mode).to_have_text("Đang mua cho nhóm")
+    def quick_add(pattern):
+        guest.locator("#topbar [data-act=find]:visible").click()
+        gd.get_by_role("searchbox").fill(label)
+        result=gd.locator("#results .row").filter(has=guest.get_by_text(label,exact=True))
+        expect(result).to_have_count(1)
+        target="vào giỏ nhóm" if pattern=="/items/" else "vào giỏ"
+        expect(result.locator("[data-act=quick-add]")).to_have_attribute("aria-label","Thêm "+label+" "+target)
+        with guest.expect_response(lambda r:r.request.method=="PUT" and pattern in r.url) as added:
+            result.locator("[data-act=quick-add]").click()
+        assert added.value.ok,(added.value.status,added.value.text())
+        guest.keyboard.press("Escape")
+    quick_add("/items/")
     expect(hd.locator(".cart-lines").get_by_text(label,exact=True)).to_be_visible(timeout=3000)
-    # Same product, two independent baskets. Group additions happen inside the room.
-    gd.get_by_role("button",name="Thêm món",exact=True).click()
+    quick_add("/items/")
     expect(hd.locator(".cart-line").get_by_text(re.compile("2 phần"))).to_be_visible(timeout=4000)
     assert call("/commerce/cart",token=member_token)==[]
-    gd.get_by_role("button",name="Giỏ cá nhân",exact=True).click()
-    expect(gd.get_by_role("heading",name="Giỏ hàng",exact=True)).to_be_visible()
-    expect(gd.get_by_role("heading",name="Giỏ hàng còn trống")).to_be_visible()
-    expect(gd.get_by_role("button",name=re.compile("Bữa xế thử"))).to_be_visible()
-    guest.goto(root+"/#danh-muc")
+    # "Mua cá nhân" on the group strip switches adds back to the personal cart.
+    guest.locator(".group-mode-signal [data-act=group-mode-personal]").click()
+    expect(mode).to_have_count(0)
     guest.reload()
-    guest.locator("#topbar [data-act=find]:visible").click()
-    gd.get_by_role("searchbox").fill(label)
-    result=gd.locator("#results .row").filter(has=guest.get_by_text(label,exact=True))
-    expect(result).to_have_count(1)
-    with guest.expect_response(lambda r:r.request.method=="PUT" and "/commerce/cart/" in r.url) as through_catalog:
-        result.locator("[data-act=quick-add]").click()
-    assert through_catalog.value.ok
+    quick_add("/commerce/cart/")
     items=next(m["items"] for m in call(group_path,token=member_token)["members"] if m["isMe"])
     assert sum(i["quantity"] for i in items)==2
     personal=call("/commerce/cart",token=member_token)
     assert len(personal)==1 and personal[0]["quantity"]==1 and personal[0]["productId"]==sku
-    basket=gd.get_by_role("button",name="Giỏ · 1 món",exact=True)
-    expect(basket).to_be_visible()
-    basket.click()
-    expect(gd.get_by_role("heading",name="Giỏ hàng",exact=True)).to_be_visible()
+    guest.locator("#topbar [data-act=cart]:visible").first.click()
+    expect(gd.get_by_role("heading",name="Giỏ cá nhân",exact=True)).to_be_visible()
+    expect(gd.locator("#cart-group-order")).to_be_visible()
     snap(guest,"personal-cart")
-    gd.get_by_role("button",name=re.compile("Bữa xế thử")).click()
-    expect(gd.get_by_role("heading",name="Bữa xế thử")).to_be_visible()
+    gd.get_by_role("button",name=re.compile(GROUP)).click()
+    expect(gd.get_by_role("heading",name=GROUP)).to_be_visible()
     expect(gd.get_by_role("heading",name="Phần của bạn",exact=True)).to_be_visible()
     if size["width"]<901:
         expect(gd.locator(".group-roster-details")).not_to_have_attribute("open","")
     # Reload maintains the room entry; closing hides the room without leaving the group.
     history_length=guest.evaluate("history.length")
     guest.reload()
-    expect(gd.get_by_role("heading",name="Bữa xế thử")).to_be_visible()
+    expect(gd.get_by_role("heading",name=GROUP)).to_be_visible()
     assert guest.evaluate("history.length")==history_length
     if size["width"]>=901:
         expect(roster.locator(".member-head").filter(has_text="Linh thành viên").get_by_text("Đang chọn",exact=True)).to_be_visible()
     else:
         expect(hd.get_by_text("Còn chọn: Linh thành viên")).to_be_visible()
-    expect(hd.get_by_role("button",name="Chốt không lấy món")).to_be_enabled()
+    expect(hd.get_by_role("button",name="Xác nhận chọn xong")).to_be_enabled()
     snap(host,"cart")
     snap(guest,"member")
-    gd.get_by_role("button",name=re.compile("Chốt phần của tôi|Chốt không lấy món")).click()
+    gd.get_by_role("button",name="Xác nhận chọn xong").click()
     gd.get_by_role("button",name="Quay lại chọn món").click()
-    expect(gd.get_by_role("heading",name="Chọn món")).to_be_visible()
+    expect(gd.get_by_role("button",name="Tiếp tục mua sắm",exact=True)).to_be_visible()
     for d in (gd,hd):
-        d.get_by_role("button",name=re.compile("Chốt phần của tôi|Chốt không lấy món")).click()
+        d.get_by_role("button",name="Xác nhận chọn xong").click()
         d.get_by_role("button",name="Xác nhận chốt",exact=True).click()
     expect(gd.get_by_text("Đã chốt nhóm",exact=True)).to_be_visible(timeout=3000)
     assert not gd.get_by_role("button",name="Kiểm tra tổng tiền").count()
-    assert not gd.get_by_role("button",name="Thêm món").count()
+    assert not gd.get_by_role("button",name="Tiếp tục mua sắm").count()
     try:
         call(group_path+"/checkout","POST",{"key":"guest-denied","recipient":"Khách","phone":"0900000000","address":"Tầng 5","payment":"cod"},member_token)
         raise AssertionError("Member must not be able to submit checkout")
@@ -185,7 +183,7 @@ with sync_playwright() as p:
     snap(host,"placed")
     expect(gd.get_by_role("list",name="Tiến độ đơn").locator("[aria-current=step]")).to_have_text("Chờ xác nhận",timeout=3000)
     order=call("/commerce/orders",token=leader_token)[0]
-    assert order["groupOrder"]["name"]=="Bữa xế thử"
+    assert order["groupOrder"]["name"]==GROUP
     assert order["discount"]==2000
     assert call("/commerce/orders",token=member_token)==[]
     identity=lambda rows: [(r["productId"],r.get("unitId"),r["quantity"]) for r in rows]
@@ -210,13 +208,13 @@ with sync_playwright() as p:
     gd.get_by_text("Lưu link theo dõi đơn nhóm",exact=True).click()
     expect(gd.get_by_label("Link theo dõi đơn nhóm")).to_have_value(invite)
     snap(guest,"member-receipt")
-    assert call("/commerce/group-orders",token=leader_token)[0]["name"]=="Bữa xế thử"
+    assert call("/commerce/group-orders",token=leader_token)[0]["name"]==GROUP
     assert call("/commerce/group-orders",token=member_token)==[]
     snap(host,"complete")
     hd.get_by_role("button",name="Lịch sử đơn nhóm",exact=True).click()
     expect(hd.get_by_role("heading",name="Lịch sử đơn nhóm",exact=True)).to_be_visible()
     expect(hd.get_by_label("Tên nhóm")).to_have_count(0)
-    expect(hd.get_by_role("button",name=re.compile("Bữa xế thử"))).to_be_visible()
+    expect(hd.get_by_role("button",name=re.compile(GROUP))).to_be_visible()
     snap(host,"history")
     assert not errors,errors
     print("PASS native V43 group: invite across login reload and extension, group and personal purchase paths after reload, no cross-cart leak, permissions, stale quote rejection, single COD order, live and fallback fulfilment, terminal cleanup and host-only history.")

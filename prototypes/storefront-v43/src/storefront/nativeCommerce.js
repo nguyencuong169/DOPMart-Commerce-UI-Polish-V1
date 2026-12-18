@@ -1,13 +1,12 @@
 // V43 presentation stays in its own drawer and form components. The server owns prices, stock and status.
-import { h, shallowRef } from 'vue'
+import { h, ref, shallowRef } from 'vue'
 import { watchOrderUpdates } from '../services/orderUpdates'
 import { normalizeOrderStatus, orderProgress } from '../../../../apps/storefront/src/utils/customerOrders.ts'
 import { catalog, commerceRowItemId, itemFor, liveCombos } from '../domain/catalog'
 import { acceptsGroupSnapshot,canCheckoutGroup,canEditGroup,groupBrowseLabel,groupDeliveryPhone,groupClock,groupIsOpen,isGroupFinished,readGroupShopping,writeGroupShopping,parseGroupInvite } from '../domain/groupCommerce'
 import { money } from '../domain/format'
-import { phoneField, teamNameField, voucherField } from '../forms/validation'
+import { phoneField, voucherField } from '../forms/validation'
 import CheckoutForm from '../forms/CheckoutForm.vue'
-import GroupProductPicker from '../components/GroupProductPicker.vue'
 import PurchaseSummary from '../components/PurchaseSummary.vue'
 import ItemPhoto from '../components/ItemPhoto.vue'
 import QuantityControl from '../components/common/QuantityControl.vue'
@@ -49,7 +48,7 @@ const nameField={name:'name',label:'Họ và tên',required:true,maxLength:200,a
 const addressFields=[{...nameField,name:'recipient',label:'Người nhận'},phoneField,{name:'address',label:'Địa chỉ chi tiết',required:true,maxLength:500}]
 const groupPath=id=>'/group-orders/'+esc(id)
 
-export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCount,isOpen,drawer,makeId,showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut}){
+export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCount,isOpen,drawer,makeId,showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut,onGroupMode=()=>{}}){
  let afterLogin=null, view=0, active='', rows=[], offers=[], saved=[], code='', quote=null,draft={},pending=null
  let quoteRequest=0,personalReviewNotice=''
  let group=null, events=null, busy=false, checkoutScope='', groupFresh=false, connected=false
@@ -158,7 +157,46 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    ...catalog,
   ])
  }
- function saveShopping(next){shopping=next;writeGroupShopping(localStorage,next);syncShoppingWatch()}
+ function saveShopping(next){shopping=next;writeGroupShopping(localStorage,next);syncShoppingWatch();publishMode()}
+ // Storefront parity: in group mode the normal add buttons fill the group basket.
+ function publishMode(){
+  const g=shoppingSnapshot.value
+  onGroupMode(shopping?.mode==='group'&&g&&g.inviteCode===shopping.code&&!isGroupFinished(g)?{code:g.inviteCode,ready:canEditGroup(g)}:null)
+ }
+ function setShoppingMode(mode){
+  const g=shoppingSnapshot.value
+  if(mode==='group'){
+   if(!g||!canEditGroup(g))return false
+   saveShopping({code:g.inviteCode,mode:'group'});return true
+  }
+  if(shopping&&shopping.mode!=='personal')saveShopping({code:shopping.code,mode:'personal'})
+  return true
+ }
+ function shoppingForGroup(){return shopping?.mode==='group'&&!!shoppingSnapshot.value&&shoppingSnapshot.value.inviteCode===shopping.code}
+ async function addToGroupBasket(product,n=1){
+  const target=shopping?.mode==='group'?shopping.code:''
+  if(!target)return {ok:false,message:'Chưa chọn nhóm để mua.'}
+  let g
+  try{g=await api.account('/group-orders/invite/'+esc(target))}catch{return {ok:false,message:'Không tải được nhóm. Hãy thử lại.'}}
+  if(shopping?.code!==target)return {ok:false,message:'Nhóm đã thay đổi. Hãy thử lại.'}
+  rememberShopping(g)
+  if(!canEditGroup(g))return {ok:false,message:'Nhóm đã chốt hoặc hết giờ. Không thể thêm món.'}
+  const me=g.members?.find(m=>m.isMe)
+  const id=product.sourceId,fallback=product.defaultSale?.id??''
+  const requested=product.unitKey??fallback
+  const line=me?.items.find(x=>x.productId===id&&(x.unitId??'')===requested)??(requested===fallback?me?.items.find(x=>x.productId===id&&!x.unitId):undefined)
+  const previous=line?.quantity??0,quantity=previous+n
+  if(quantity>99)return {ok:false,message:'Tối đa 99 phần mỗi món'}
+  try{await api.account(groupPath(g.id)+'/items/'+esc(id),'PUT',{quantity,unitId:line?.unitId??requested,expectedQuantity:previous})}
+  catch{await restoreShopping();return {ok:false,message:'Không thêm được vào giỏ nhóm. Có thể tồn kho không đủ hoặc nhóm đã chốt.'}}
+  await restoreShopping()
+  return {ok:true}
+ }
+ function shopForGroup(g){
+  rememberShopping(g,{select:true})
+  if(!setShoppingMode('group'))return
+  void go('shelf',0)
+ }
  const groupSteps=step=>h('ol',{class:'purchase-steps group-steps','aria-label':'Các bước đặt nhóm'},['Giỏ nhóm','Nhận hàng','Thanh toán'].map((text,i)=>h('li',{'aria-current':step===i+1?'step':undefined,class:{'step-done':step>i+1}},[h('span',{class:'step-number','aria-hidden':'true'},i+1),h('span',text)])))
  const totals=(q,promoCode=q?.promotionCode)=>q?[
   pair('Tạm tính',money(q.subtotal)),
@@ -190,16 +228,61 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    h('h3','Nhóm đang hoạt động'),sharedGroupRow(room),
   ]):null
  }
+ // Storefront parity (CartGroupEntry): create a group, join by code, or open "Nhóm của tôi" from the cart.
+ function createGroupNow(minutes){
+  return requireUser(async()=>{
+   if(busy)return
+   busy=true
+   try{
+    const created=await api.account('/group-orders','POST',{name:'Đơn nhóm DOP Mart',durationMinutes:minutes})
+    saveShopping({code:created.inviteCode,mode:'personal'});shoppingSnapshot.value=null
+    touchGroup(created)
+    await openGroup(created.inviteCode)
+   }catch(e){fail(e)}finally{busy=false}
+  })
+ }
+ const CartGroupEntry={setup(){
+  const duration=ref('30'),joinOpen=ref(false),invite=ref(''),error=ref('')
+  const join=event=>{
+   event.preventDefault()
+   const invitation=parseGroupInvite(invite.value)
+   if(invitation)void openGroup(invitation)
+   else{error.value='Mã hoặc link chưa hợp lệ.';document.getElementById('cart-group-code')?.focus()}
+  }
+  return()=>h('section',{id:'cart-group-order',class:'cart-group-entry','aria-labelledby':'cart-group-heading'},[
+   h('div',{class:'cart-group-intro'},[h('h3',{id:'cart-group-heading'},'Gom đơn cùng đồng nghiệp'),h('p','Mỗi người chọn món. Trưởng nhóm đặt chung.')]),
+   h('div',{class:'cart-group-controls'},[
+    h('label',{class:'sr',for:'cart-group-duration'},'Thời gian mở nhóm'),
+    h('select',{id:'cart-group-duration',value:duration.value,onChange:e=>{duration.value=e.target.value}},[15,30,60].map(v=>h('option',{value:String(v)},v+' phút'))),
+    h('button',{type:'button',class:'btn light cart-group-cta',onClick:()=>createGroupNow(Number(duration.value))},'Tạo nhóm'),
+   ]),
+   h('div',{class:'cart-group-links'},[
+    h('button',{type:'button',class:'cart-group-link','aria-expanded':joinOpen.value?'true':'false','aria-controls':'cart-group-invite',
+     onClick:()=>{joinOpen.value=!joinOpen.value;error.value=''}},joinOpen.value?'Đóng nhập mã':'Nhập mã mời'),
+    h('button',{type:'button',class:'cart-group-link',onClick:()=>beginGroup()},'Nhóm của tôi'),
+   ]),
+   joinOpen.value?h('form',{id:'cart-group-invite',class:'stack cart-group-invite',onSubmit:join},[
+    h('label',{for:'cart-group-code'},'Mã mời hoặc link nhóm'),
+    h('input',{id:'cart-group-code',value:invite.value,autocomplete:'off',placeholder:'Nhập mã hoặc dán link',
+     'aria-invalid':error.value?'true':undefined,'aria-describedby':error.value?'cart-group-invite-error':undefined,
+     onInput:e=>{invite.value=e.target.value;error.value=''}}),
+    error.value?h('p',{id:'cart-group-invite-error',role:'alert'},error.value):null,
+    h('button',{type:'submit',class:'btn light'},'Vào nhóm'),
+   ]):null,
+  ])
+ }}
  function drawCart(){
   const foot=rows.length?[subtotalRow(),action('checkout','Tiếp tục')]:null
-  const groupEntry=smallAction('group-start','Đặt hàng nhóm','case-entry',{},'people')
-  render('Giỏ hàng',rows.length?h('div',{class:'cart-layout'},[
-   h('div',{class:'cart-main'},[h(ActiveGroupEntry),rowLines(rows,change),smallAction('more','Chọn thêm món','add-more',{},'plus'),suggestions(rows)]),
+  const g=shoppingSnapshot.value
+  const title=g&&!isGroupFinished(g)?'Giỏ cá nhân':'Giỏ hàng'
+  render(title,rows.length?h('div',{class:'cart-layout'},[
+   h('div',{class:'cart-main'},[h(CartGroupEntry),h(ActiveGroupEntry),rowLines(rows,change),smallAction('more','Chọn thêm món','add-more',{},'plus'),suggestions(rows)]),
    h('div',{class:'cart-side'},[h('details',{class:'cart-voucher',open:code?true:undefined},[h('summary',['Mã giảm giá',code?h('small',code):null]),voucherUI(true)]),
-    h('div',{class:'cart-utilities'},[smallAction('orders','Đơn của tôi','case-entry',{},'orders'),groupEntry])]),
-  ]):stack([h(ActiveGroupEntry),emptyState('cart','Giỏ hàng còn trống','Chọn món cho giờ nghỉ tiếp theo nhé.',[action('browse','Xem sản phẩm'),groupEntry])]),foot,'',{layer:'cart'})
+    h('div',{class:'cart-utilities'},[smallAction('orders','Đơn của tôi','case-entry',{},'orders')])]),
+  ]):stack([h(CartGroupEntry),h(ActiveGroupEntry),emptyState('cart','Giỏ hàng còn trống','Chọn món cho giờ nghỉ tiếp theo nhé.',[action('browse','Xem sản phẩm')])]),foot,'',{layer:'cart'})
  }
  async function cart(){
+  setShoppingMode('personal')
   if(checkoutScope&&checkoutScope!=='personal'&&!pending){checkoutScope='personal';code='';quote=null;draft={}}
   return sequence('cart',async current=>{
    try{
@@ -552,7 +635,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   }
   shoppingSnapshot.value=next
   publishShortcut(next)
-  saveShopping({code:next.inviteCode,mode:'personal'})
+  saveShopping({code:next.inviteCode,mode:shopping?.code===next.inviteCode?shopping.mode:'personal'})
  }
  function touchGroup(next,{track=true,select=false}={}){
   if(!acceptsGroupSnapshot(group,next,next.inviteCode))return false
@@ -594,7 +677,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   }
  }
  function resumeShopping(g){
-  return openGroup(g.inviteCode,{focusPicker:true})
+  shopForGroup(g)
  }
  async function beginGroup({historyOnly=false}={}){
   if(!api.token())return sequence('group-start',()=>createGroupForm([]))
@@ -645,7 +728,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    if(busy)return
    busy=true
    try{
-    const created=await api.account('/group-orders','POST',{name:v.name||'Đơn nhóm DOP Mart',durationMinutes:Number(v.durationMinutes)})
+    const created=await api.account('/group-orders','POST',{name:'Đơn nhóm DOP Mart',durationMinutes:Number(v.durationMinutes)})
     saveShopping({code:created.inviteCode,mode:'personal'});shoppingSnapshot.value=null
     touchGroup(created)
     await openGroup(created.inviteCode)
@@ -653,7 +736,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   })
   render('Đặt hàng nhóm',groupFlow([
    h('div',{class:'stack'},[h('h3','Tạo nhóm mới'),h('p','Mỗi người tự chọn món. Trưởng nhóm đặt một đơn chung.'),h('p',{class:'help'},'Món trong giỏ cá nhân được sao chép vào phần của bạn khi tạo nhóm.')]),
-   validated('live-group-create',[{...teamNameField([]),required:false},{name:'durationMinutes',label:'Thời gian mở nhóm',type:'select',options:['15','30','60'],optionLabels:{15:'15 phút',30:'30 phút',60:'60 phút'},required:true}],create,
+   validated('live-group-create',[{name:'durationMinutes',label:'Thời gian mở nhóm',type:'select',options:['15','30','60'],optionLabels:{15:'15 phút',30:'30 phút',60:'60 phút'},required:true}],create,
     {initialValues:{durationMinutes:'30'}},[submitAction('live-group-create','Tạo nhóm')]),
    h('section',{class:'stack group-join-section'},[h('h3','Có mã hoặc link mời?'),joinByCode()]),...(liveHistory?[liveHistory]:groupHistoryRows(history)),
   ]),null,'menu',{hash:'dat-hang-nhom'})
@@ -832,18 +915,13 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     try{await api.account('/group-orders/join','POST',{inviteCode:g.inviteCode});await openGroup(g.inviteCode)}
     catch(e){if(e.status===409)await openGroup(g.inviteCode);else fail(e)}finally{busy=false}
    },'main'):button('Về đặt hàng nhóm',()=>beginGroup())})
-  const distinct=new Set()
-  const list=candidates().filter(([,p])=>{
-   if(!p.sourceId||p.baseId||distinct.has(p.sourceId)||!(p.defaultSale?p.onHand>=p.defaultSale.multiplier:p.available>0))return false
-   distinct.add(p.sourceId);return true
-  })
   const orderStatus=g.order?.status
   const terminal=isGroupFinished(g)
   const stage=g.status==='ORDERED'?3:g.status==='LOCKED'&&g.isOwner?2:1
   const teammates=g.members.filter(m=>!m.isMe)
   const waiting=teammates.filter(m=>!m.readyAt).map(m=>m.customer?.name||'Thành viên')
   const noItems=!me?.items.length
-  const finishLabel=noItems?'Chốt không lấy món':'Chốt phần của tôi'
+  const finishLabel='Xác nhận chọn xong' // Storefront parity: same label with or without own items
   const roster=!terminal?h('section',{class:'stack native-group-roster','aria-label':'Thành viên','data-testid':'group-cart-panel'},[
    h('div',{class:'group-roster-head'},[
     h('h3','Thành viên · '+g.members.length+' người'),
@@ -858,15 +936,6 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     ]))),
    ]):h('p','Mời đồng nghiệp để cùng chọn món.'),
   ]):null
-  const pickerOptions=list.map(([,p])=>({id:p.sourceId,label:p.name+' · '+money(p.defaultSale?.price??p.price)}))
-  const addFromPicker=id=>{
-   const product=list.find(([,p])=>p.sourceId===id)?.[1]
-   if(!product)return
-   const requested=product.defaultSale?.id??''
-   const line=me.items.find(x=>x.productId===id&&(x.unitId??'')===requested)??me.items.find(x=>x.productId===id&&!x.unitId)
-   const previous=line?.quantity??0
-   if(previous<99)set(id,previous+1,previous,line?.unitId??requested)
-  }
   const selectedValue=groupCheckoutHost.querySelector('#live-group-product')?.value??selected
   showGroupRoomPage({code:g.inviteCode,title:g.name,review:reviewRoom,body:groupFlow([
    groupToolbar(orderStatus&&!terminal?orderTracking(orderStatus,true):!terminal?groupSteps(stage):null,
@@ -906,16 +975,12 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    ])]):null,
    editable&&readyConfirm?h('section',{class:'stack group-ready-confirm',role:'group','aria-label':'Xác nhận chốt món'},[
     h('h3',{tabindex:-1},noItems?'Chốt mà không lấy món?':'Chốt phần của bạn?'),h('p',noItems?'Bạn không có món trong đơn này. Giỏ khóa khi mọi người đã chốt.':'Bạn không thể sửa món sau khi chốt. Giỏ khóa khi mọi người đã chốt.'),
-    button('Quay lại chọn món',()=>{readyConfirm=false;pickerOpen=true;groupError='';drawGroup(selectedValue,'#live-group-product',true)}),
+    button('Quay lại chọn món',()=>{readyConfirm=false;groupError='';drawGroup(selectedValue,undefined,true)}),
    ]):null,
      editable&&!readyConfirm?h('div',{class:'cart-utilities group-room-tools'},[
-      !pickerOpen?button('Thêm món',()=>{pickerOpen=true;drawGroup(selectedValue,'#live-group-product',true)}):null,
-      button('Giỏ cá nhân',cart,'light',{class:'group-personal-link'}),
+      button('Tiếp tục mua sắm',()=>shopForGroup(g),'main'),
      ]):null,
-     !editable&&!terminal?button('Giỏ cá nhân',cart,'light',{class:'group-personal-link'}):null,
-     editable&&!readyConfirm&&pickerOpen?h('div',{id:'v43-group-picker'},[
-      h(GroupProductPicker,{options:pickerOptions,initial:selectedValue,onAdd:addFromPicker}),
-     ]):null,
+     !editable&&!terminal?button('Mua cá nhân',()=>{setShoppingMode('personal');void go('shelf',0)},'light',{class:'group-personal-link'}):null,
      g.status==='LOCKED'&&g.isOwner?message(g.checkoutInProgress?'Đang xử lý đơn nhóm…':groupFresh?'Giỏ đã chốt. Kiểm tra thông tin nhận hàng trước khi thanh toán.':'Đang kết nối lại'):null,
     ]),
     roster,
@@ -929,7 +994,8 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    button('Đến nhận hàng',()=>openGroup(g.inviteCode,{checkoutStep:'receiving'}),'main',{disabled:!groupFresh||!canCheckoutGroup(g)}):null],focus,preserve})
  }
  return {authenticate,authNotice,cart,checkout,payment:()=>showPayment(),
-  orders,vouchers,account,beginGroup,openGroup,invalidate,restoreShopping,
+  orders,vouchers,account,beginGroup,openGroup,invalidate,restoreShopping,setShoppingMode,shoppingForGroup,addToGroupBasket,
+  groupEntry:async()=>{await cart();document.getElementById('cart-group-order')?.scrollIntoView({block:'start'});document.getElementById('cart-group-duration')?.focus({preventScroll:true})},
   keepGroupCurrent:()=>{if(shortcutSession&&shortcutSession!==api.token())publishShortcut();if(!busy&&!shoppingWatch&&active!=='group'&&active!=='group-checkout'&&shopping&&document.visibilityState==='visible')void restoreShopping()},
   groupBack:()=>group?.inviteCode?openGroup(group.inviteCode):beginGroup()}
 }

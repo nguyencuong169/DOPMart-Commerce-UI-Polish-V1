@@ -52,16 +52,39 @@ def take(page, v43, label):
     page.screenshot(path=str(shots / (label + ".png")), animations="disabled")
 
 
+MILK = "TH true MILK ít đường"
+
+
 def add_milk(page, v43):
+    """Storefront parity: no in-room picker. Shop the catalog in group mode, then return to the room."""
     ui = pane(page, v43)
+    adds = lambda r: r.request.method == "PUT" and "/items/" + SKU in r.url
     if v43:
-        if not ui.get_by_label("Chọn sản phẩm").is_visible():
-            ui.get_by_role("button", name="Thêm món", exact=True).click()
-        ui.get_by_label("Chọn sản phẩm").select_option(SKU)
+        ui.get_by_role("button", name="Tiếp tục mua sắm", exact=True).click()
+        expect(page.get_by_test_id("group-shopping-mode")).to_have_text("Đang mua cho nhóm")
+        page.locator("#topbar [data-act=find]:visible").click()
+        drawer = page.locator("#drawer[open]")
+        drawer.get_by_role("searchbox").fill(MILK)
+        # Two products share this name; sku-00362 is the 110ml one. V43 search lists its base unit,
+        # so pick the default "Lốc 4 hộp" pack on the detail page, as the Storefront PDP does by default.
+        row = drawer.locator("#results .row").filter(has=page.get_by_text(MILK, exact=True)).filter(has_text="110ml")
+        row.get_by_text(MILK, exact=True).click()
+        detail = page.locator("#stage>.screen:last-child")
+        detail.get_by_role("group", name="Chọn đơn vị bán").get_by_role("button", name=re.compile("Lốc 4")).click()
+        buy = detail.locator(".purchase-btn")
+        expect(buy).to_contain_text("Thêm vào giỏ nhóm")
+        with page.expect_response(adds) as added:
+            buy.click()
+        page.locator(".group-mode-signal [data-act=browse-group]").click()
     else:
-        ui.get_by_role("button", name=re.compile("^Chọn sản phẩm:")).click()
-        ui.get_by_role("option", name="TH true MILK ít đường · 27.400đ", exact=True).click()
-    ui.get_by_role("button", name="Thêm món", exact=True).click()
+        ui.get_by_role("link", name="Tiếp tục mua sắm", exact=True).click()
+        expect(page).to_have_url(re.compile(r"/products$"))
+        page.goto(OFFICIAL + "/product?id=" + SKU)
+        with page.expect_response(adds) as added:
+            page.get_by_role("button", name="Thêm vào giỏ nhóm", exact=True).click()
+        page.get_by_role("link", name="Xem giỏ nhóm", exact=True).first.click()
+    assert added.value.ok, added.value.status
+    expect(pane(page, v43).get_by_text(MILK, exact=True)).to_be_visible()
 
 
 def login(page, v43, user):
@@ -96,7 +119,6 @@ with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ["CHROME"], args=["--no-sandbox", "--disable-dev-shm-usage"])
     for v43_host in (False, True):
         stock_to(3)
-        host_name = ("V43" if v43_host else "Storefront") + " QA " + run
         _, host_token = register("Trưởng nhóm QA", True)
         member_user, _ = register("Thành viên QA")
         hctx = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
@@ -107,23 +129,30 @@ with sync_playwright() as p:
         for page in (host, member):
             page.set_default_timeout(12000)
             page.on("pageerror", lambda error: errors.append(str(error)))
-        host.goto(V43 + "/#dat-hang-nhom" if v43_host else OFFICIAL + "/group-start")
-        hu, mu = pane(host, v43_host), pane(member, not v43_host)
+        # Both apps start groups from the cart entry ("Đặt nhóm" / old /group-start link) with the default name.
         if v43_host:
-            hu.get_by_label("Tên nhóm").fill(host_name)
-        hu.get_by_role("button", name="Tạo nhóm", exact=True).click()
+            host.goto(V43 + "/")
+            host.locator("#topbar #nav [data-act=group]").click()
+        else:
+            host.goto(OFFICIAL + "/group-start")
+        hu, mu = pane(host, v43_host), pane(member, not v43_host)
+        entry = host.locator("#cart-group-order")
+        expect(entry).to_be_visible()
+        expect(host.get_by_label("Tên nhóm")).to_have_count(0)
+        entry.get_by_role("button", name="Tạo nhóm", exact=True).click()
         expect(host).to_have_url(re.compile(r"(#tham-gia|/group-order)/[A-Za-z0-9_-]+$"))
         code = host.url.rsplit("/", 1)[-1]
         host_link = host.url
         group = api("/commerce/group-orders/invite/" + code, host_token)
         path = "/commerce/group-orders/" + group["id"]
-        expect(hu.get_by_role("button", name=re.compile("Chốt phần của tôi|Chốt không lấy món"))).to_be_disabled()
+        expect(hu.get_by_role("button", name="Xác nhận chọn xong")).to_be_disabled()
         # A URL copied from one app is accepted by the other app's invite field.
         if v43_host:
             member.goto(OFFICIAL + "/group-start")
-            mu.get_by_role("button", name="Nhập mã mời").click()
-            mu.get_by_label("Mã mời hoặc link nhóm").fill(host_link)
-            mu.get_by_role("button", name="Vào nhóm").click()
+            join = member.locator("#cart-group-order")
+            join.get_by_role("button", name="Nhập mã mời").click()
+            join.get_by_label("Mã mời hoặc link nhóm").fill(host_link)
+            join.get_by_role("button", name="Vào nhóm").click()
         else:
             member.goto(V43 + "/#dat-hang-nhom")
             mu.get_by_label("Link hoặc mã mời").fill(host_link)
@@ -133,17 +162,6 @@ with sync_playwright() as p:
         mu.get_by_role("button", name="Tham gia nhóm").click()
         member_token = member.evaluate("localStorage.getItem('dop_customer_access_token')")
         expect(hu.get_by_text("Thành viên QA", exact=True)).to_be_visible()
-        for page, native in ((host, v43_host), (member, not v43_host)):
-            ui = pane(page, native)
-            if native:
-                if not ui.get_by_label("Chọn sản phẩm").is_visible():
-                    ui.get_by_role("button", name="Thêm món", exact=True).click()
-                expect(ui.get_by_label("Chọn sản phẩm")).to_be_visible()
-                expect(ui.locator(f'#live-group-product option[value="{SKU}"]')).to_have_count(0)
-            else:
-                ui.get_by_role("button", name=re.compile("^Chọn sản phẩm:")).click()
-                expect(ui.get_by_role("option", name="TH true MILK ít đường · 27.400đ", exact=True)).to_have_count(0)
-                page.keyboard.press("Escape")
         assert any(x["id"] == SKU for x in api("/products?availableOnly=1"))
         stock_to(4)
         host.reload()
@@ -152,10 +170,11 @@ with sync_playwright() as p:
         expect(hu.get_by_text("TH true MILK ít đường", exact=True)).to_be_visible()
         check_user_cart(api(path, host_token), member_user, PACK)
         assert api("/commerce/cart", member_token) == []
-        # With a live group, ordinary Storefront PDP still targets the personal cart.
+        # In group mode adds go to the group; "Mua cá nhân" switches the PDP back to the personal cart.
         # The V43 native suite exercises the corresponding catalog/search path.
         if v43_host:
             member.goto(OFFICIAL + "/product?id=sku-07617")
+            member.get_by_role("button", name="Mua cá nhân", exact=True).first.click()
             with member.expect_response(lambda r: r.request.method=="PUT" and "/commerce/cart/sku-07617" in r.url) as personal_add:
                 member.get_by_role("button",name="Thêm vào giỏ",exact=True).click()
             assert personal_add.value.ok
@@ -167,12 +186,12 @@ with sync_playwright() as p:
             personal=[]
         take(host, v43_host, ("v43" if v43_host else "storefront") + "-desktop-room")
         take(member, not v43_host, ("storefront" if v43_host else "v43") + "-mobile-room")
-        mu.get_by_role("button", name="Chốt phần của tôi").click()
+        mu.get_by_role("button", name="Xác nhận chọn xong").click()
         mu.get_by_role("button", name="Quay lại chọn món").click()
-        expect(mu.get_by_role("heading", name="Chọn món")).to_be_visible()
+        expect(mu.get_by_text("Tiếp tục mua sắm", exact=True)).to_be_visible()
         for ui in (mu, hu):
-            ui.get_by_role("button", name=re.compile("Chốt phần của tôi|Chốt không lấy món")).click()
-            ui.get_by_role("button", name="Xác nhận chốt", exact=True).click()
+            ui.get_by_role("button", name="Xác nhận chọn xong").click()
+            ui.get_by_role("button", name=re.compile(r"^(Xác nhận chốt|Xác nhận chọn xong)$")).click()
         expect(hu.get_by_role("heading", name="Nhận hàng", exact=True)).to_be_visible()
         expect(mu.get_by_role("heading", name="Giỏ hàng đã khóa", exact=True)).to_be_visible()
         expect(mu.get_by_role("button", name="Kiểm tra tổng tiền")).to_have_count(0)
@@ -211,5 +230,5 @@ with sync_playwright() as p:
         mctx.close()
         hctx.close()
         print("PASS", "V43 → storefront" if v43_host else "storefront → V43",
-              "invite/sign-in, default-pack stock boundary, shared cart, confirm/cancel, owner COD, polling, history and stock")
+              "invite/sign-in, catalog adds in group mode, shared cart, confirm/cancel, owner COD, polling, history and stock")
     browser.close()

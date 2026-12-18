@@ -52,6 +52,7 @@ export interface Chrome {
   locked: boolean
   member: string
   groupShortcut: { code: string; label: string } | null
+  groupMode: { code: string; ready: boolean } | null
 }
 
 const props = defineProps<{ chrome: Chrome }>()
@@ -115,6 +116,14 @@ const tabbarViews = ['home', 'shelf', 'shop', 'combo', 'group']
         <span>{{ item.caption ?? item.label }}</span>
       </button>
     </nav>
+    <!-- Storefront parity (GroupBrowseShortcut): shown while the add buttons fill the group basket. -->
+    <div v-if="chrome.groupMode && ['home','shelf','shop','detail','combo'].includes(chrome.view)" class="group-mode-signal"
+      :data-state="chrome.groupMode.ready ? 'ready' : 'paused'">
+      <span role="status" class="group-mode-text"><AppIcon name="people" />
+        <strong data-testid="group-shopping-mode">{{ chrome.groupMode.ready ? 'Đang mua cho nhóm' : 'Chưa thể thêm món vào nhóm' }}</strong></span>
+      <button type="button" data-act="browse-group" class="group-mode-link">Xem giỏ nhóm</button>
+      <button type="button" data-act="group-mode-personal" class="group-mode-link">Mua cá nhân</button>
+    </div>
     <main id="stage" tabindex="-1"></main>
     <span class="sr" id="live" aria-live="polite"></span>
   </div>
