@@ -309,3 +309,14 @@
   bottom:max(2px,calc((100cqh - var(--detail-art-height)) / 2 - var(--detail-art-shift) - 12px));
  }
 }
+
+/* 23 · Desktop: wide packs also keep the size badge at the art's foot, bottom-right
+   (it used to sit in the top corner over the depth poster). */
+@media(width > 800px) and (aspect-ratio > 11/10){
+ #viewport .detail-stage-wide-art .detail-amount{
+  top:auto;right:auto;
+  --detail-amount-size:clamp(48px,calc(var(--detail-poster-art) * .141),88px);
+  bottom:max(2px,calc((100cqh - var(--detail-art-height)) / 2 - var(--detail-art-shift) - 12px));
+  left:min(calc(93% - var(--detail-amount-size)),calc(50% + var(--detail-art-height) * .42));
+ }
+}
