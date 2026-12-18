@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { checkoutReviewToken, NoBenefitVoucherError, quote, transition, retailPriceFromCost, sanitizePublicProduct, sanitizeCustomerOrder, groupOwnerCartCleanupPlan, groupIsOpen, groupCanEditOwnItems, groupCanCheckout } from "../src/commerce-domain.ts";
+import { checkoutReviewToken, NoBenefitVoucherError, quote, transition, retailPriceFromCost, sanitizePublicProduct, sanitizeCustomerOrder, groupOwnerCartCleanupPlan, groupIsOpen, groupCanEditOwnItems, groupCanCheckout, groupCanCancel, groupCanLeave, groupAfterLeave } from "../src/commerce-domain.ts";
 const p = {
   kind: "shipping",
   value: 20000,
@@ -128,3 +128,19 @@ assert.notEqual(token([a,b]),token([{...a,quantity:1,unitPrice:2000},b])); // sa
 assert.notEqual(token([a,b]),token([{...a,unitId:"pack"},b]));
 assert.notEqual(token([a,b]),token([a,b],"different-cart"));
 assert.notEqual(token([a,b]),token([a,b],"test","different-voucher"));
+
+// Group cancel / leave rules.
+assert.equal(groupCanCancel("OPEN", true), true);
+assert.equal(groupCanCancel("LOCKED", true), true);
+assert.equal(groupCanCancel("LOCKED", true, true), false); // checkout running
+assert.equal(groupCanCancel("OPEN", false), false); // members cannot cancel
+for (const status of ["ORDERED", "EXPIRED", "CANCELLED"]) assert.equal(groupCanCancel(status, true), false);
+const later = new Date(Date.now() + 60000), earlier = new Date(Date.now() - 1000);
+assert.equal(groupCanLeave("OPEN", later, false), true);
+assert.equal(groupCanLeave("OPEN", later, true), false); // owner cancels instead
+assert.equal(groupCanLeave("OPEN", earlier, false), false);
+assert.equal(groupCanLeave("LOCKED", later, false), false);
+assert.equal(groupAfterLeave([{ ready: true }], 2), "lock"); // idle member no longer blocks
+assert.equal(groupAfterLeave([{ ready: true }, { ready: false }], 2), "open");
+assert.equal(groupAfterLeave([{ ready: true }], 0), "reset");
+assert.equal(groupAfterLeave([{ ready: false }], 0), "open");

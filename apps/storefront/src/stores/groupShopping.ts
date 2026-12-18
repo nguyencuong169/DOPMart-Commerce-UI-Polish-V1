@@ -88,6 +88,8 @@ function discardGroup(code:string){
  if(groupTarget.value===code)groupTarget.value='';
  save();
 }
+/** After leaving a group, drop its local state (stream, target, snapshot). */
+export function forgetGroup(code:string){discardGroup(code);}
 export function setShoppingMode(mode:'personal'|'group'){
  if(mode==='group'&&!canAddGroup())return false;
  groupTarget.value=mode==='group'?activeGroup.value!.inviteCode:'';

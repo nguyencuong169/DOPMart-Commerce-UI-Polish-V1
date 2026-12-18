@@ -430,3 +430,8 @@
 @media (prefers-reduced-motion:reduce) {
   .group-studio[data-presentation="commerce"] .gs-ready-progress span { transition:none; }
 }
+
+/* Cancel / leave group: quiet link, inline confirm with the existing compact summary. */
+.group-studio .gs-exit { display:grid; justify-items:start; gap:8px; }
+.group-studio .gs-exit .gs-compact-summary { justify-self:stretch; }
+.group-studio .gs-exit-actions { display:flex; flex-wrap:wrap; gap:8px; }
