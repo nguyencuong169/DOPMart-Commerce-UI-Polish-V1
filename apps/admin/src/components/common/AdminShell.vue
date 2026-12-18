@@ -22,6 +22,7 @@ const props = withDefaults(
     navItems: NavItemConfig[];
     searchPlaceholder?: string;
     searchValue?: string;
+    searchClearable?: boolean;
     terminalCode?: string;
     cashierName?: string;
     cashierRole?: string;
@@ -47,6 +48,10 @@ const emit = defineEmits<{
 const router = useRouter();
 const route = useRoute();
 const searchInputRef = ref<HTMLInputElement | null>(null);
+function clearSearch() {
+  emit('update:searchValue', '');
+  searchInputRef.value?.focus();
+}
 const { isMobile, isSidebarRail, isDrawerOpen, openDrawer, closeDrawer, toggleSidebar } =
   useResponsiveShell();
 
@@ -278,7 +283,7 @@ onUnmounted(() => {
           <p v-if="pageSubtitle" class="pos-page-subtitle">{{ pageSubtitle }}</p>
         </div>
         <div v-if="searchPlaceholder" class="pos-topbar-center">
-          <div class="pos-search-box">
+          <div class="pos-search-box" :class="{ 'has-clear': searchClearable && searchValue }">
             <input
               ref="searchInputRef"
               type="text"
@@ -288,7 +293,9 @@ onUnmounted(() => {
               :placeholder="searchPlaceholder"
               @input="$emit('update:searchValue', ($event.target as HTMLInputElement).value)"
             />
-            <span class="pos-kbd mono">/</span>
+            <button v-if="searchClearable && searchValue" type="button" class="act-btn search-clear"
+              aria-label="Xóa từ khóa tìm đơn" @click="clearSearch">×</button>
+            <span v-else class="pos-kbd mono">/</span>
           </div>
         </div>
         <div class="pos-topbar-right">
@@ -1385,5 +1392,21 @@ onUnmounted(() => {
   }
   .pos-bottom-nav { padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); gap: 3px; }
   .pos-bnav-label { font-size: 10px; }
+}
+/* Clear stays next to the search field without consuming a second toolbar row. */
+.pos-search-box.has-clear .pos-search { padding-inline-end: 42px; }
+.search-clear {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  font-size: 18px;
+}
+@media (max-width: 860px) {
+  .pos-search-box.has-clear .pos-search { padding-inline-end: 49px; }
+  .search-clear { inset-inline-end: 1px; width: 44px; min-height: 44px; }
 }
 </style>

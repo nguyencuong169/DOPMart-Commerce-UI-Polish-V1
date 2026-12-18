@@ -93,6 +93,7 @@ const todayLabel = computed(() =>
     v-else
     :nav-items="navItems"
     :search-value="globalSearch"
+    :search-clearable="route.path === '/orders'"
     @update:search-value="updateGlobalSearch"
     :search-placeholder="searchPlaceholder"
     :cashier-name="cashierName"

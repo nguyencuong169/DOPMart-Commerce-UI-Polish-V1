@@ -1487,6 +1487,10 @@ export class CommerceAdminController {
     @Body() b: any,
     @Req() req: any,
   ) {
+    const orderChanged = () => new ConflictException({
+      code: "ORDER_STATE_CHANGED",
+      message: "Trạng thái đơn vừa thay đổi. Hãy kiểm tra lại trước khi thao tác.",
+    });
     const result = await this.db.$transaction(
       async (tx) => {
         const o = await tx.order.findUnique({
@@ -1496,12 +1500,12 @@ export class CommerceAdminController {
         if (!o) throw new NotFoundException();
         const status = str(b?.status);
         if (!transition(o.status, status))
-          throw new ConflictException("Invalid transition");
+          throw orderChanged();
         const r = await tx.order.updateMany({
           where: { id, status: o.status },
           data: status === "completed" ? { status, completedAt: new Date() } : { status },
         });
-        if (r.count !== 1) throw new ConflictException();
+        if (r.count !== 1) throw orderChanged();
         if (status === "cancelled")
           for (const combo of o.combos) {
             const restored = await tx.combo.updateMany({
@@ -1526,7 +1530,10 @@ export class CommerceAdminController {
         return { ok: true, groupId:group?.id };
       },
       { isolationLevel: "Serializable" },
-    );
+    ).catch(error => {
+      if ((error as { code?: string })?.code === "P2034") throw orderChanged();
+      throw error;
+    });
     if(result.groupId)invalidateGroup(result.groupId);
     return {ok:true};
   }

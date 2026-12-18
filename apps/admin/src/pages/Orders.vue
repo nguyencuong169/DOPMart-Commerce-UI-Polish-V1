@@ -7,14 +7,17 @@ import { ref, nextTick, onMounted, onUnmounted, computed, watch, watchEffect } f
 import { useRoute, useRouter } from "vue-router";
 import { isPeriodKey, vietnamPeriod, type PeriodKey } from '../composables/periodFilter';
 import { useDialogFocus } from '../composables/useDialogFocus';
-import { adminRequest } from "../auth";
+import { adminRequest, AdminRequestError } from "../auth";
 import PosError from "../components/common/PosError.vue";
+import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import PosPagination from "../components/common/PosPagination.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
-import { orderChannel, orderItemName, orderItemNames, orderTime, receiptUnit } from "../utils/orderDisplay";
+import { orderChannel, orderItemName, orderItemNames, orderDateTime, orderTime, receiptUnit } from "../utils/orderDisplay";
+import { printOrderReceiptPaper } from "../utils/orderReceiptPrint";
+import { receiptFootStatusText, unclassifiedReceiptDiscount } from "../utils/orderReceiptPresentation";
 
 type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string|null;createdAt:string};
 type Order = {
@@ -31,6 +34,7 @@ type Order = {
   recipient: string;
   address: string;
   phone: string;
+  payment?: string | null;
   channel?: string | null;
   createdAt: string;
   combos?: {comboId:string;name:string;quantity:number;unitPrice:number}[];
@@ -49,6 +53,7 @@ type Worklist = {
   rows: Order[];
   counts: Record<string, number>;
   scopeTotal: number;
+  backlogCount: number;
   total: number;
   page: number;
   pageSize: number;
@@ -60,6 +65,7 @@ const router = useRouter();
 const results = ref<Worklist | null>(null);
 const error = ref("");
 const mutationError = ref("");
+const conflictNotice = ref("");
 const loading = ref(true);
 const mutating = ref(false);
 const busy = computed(() => loading.value || mutating.value);
@@ -67,6 +73,8 @@ const currentPage = ref(1);
 const panelOpen = ref(false);
 const selectedOrder = ref<Order | null>(null);
 const receiptPanel = ref<HTMLElement | null>(null);
+const receiptPaper = ref<HTMLElement | null>(null);
+const receiptPrintError = ref("");
 const listHeading = ref<HTMLElement | null>(null);
 const { rememberTrigger } = useDialogFocus(panelOpen, receiptPanel, {
   onClose: closePanel,
@@ -78,6 +86,16 @@ const searchQuery = useAdminHeaderSearch();
 const channelFilter = ref("all");
 
 const activePeriod = computed<PeriodKey>(() => isPeriodKey(route.query.period) ? route.query.period : "today");
+const isBacklog = computed(() => route.query.scope === "backlog");
+const showOrderDate = computed(() => isBacklog.value || activePeriod.value !== "today");
+const displayOrderTime = (createdAt: string) => showOrderDate.value ? orderDateTime(createdAt) : orderTime(createdAt);
+const queueStatuses = ["pending", "confirmed", "shipping"];
+watch(isBacklog, () => { activeStatus.value = "all"; }, { flush: "sync" });
+
+function setOrderScope(backlog: boolean) {
+  if (backlog === isBacklog.value) return;
+  void router.replace({ query: { ...route.query, scope: backlog ? "backlog" : undefined } });
+}
 const periodLabels = ref<Record<PeriodKey, string>>({
   today: "Hôm nay",
   week: "7 ngày",
@@ -94,12 +112,12 @@ function setPeriod(period: string): void {
 // Provide header actions for AdminShell
 const shellActions=provideHeaderActions();
 watchEffect(()=>shellActions.setActions([
-  {
-    type: 'period-group',
+  ...(!isBacklog.value ? [{
+    type: 'period-group' as const,
     periods: periods.map(p => ({ label: periodLabels.value[p], value: p })),
     activeValue: activePeriod.value,
     onChange: setPeriod
-  },
+  }] : []),
   {type:'button',label:busy.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:busy.value,onClick:()=>{void load();}}
 ]));
 
@@ -127,7 +145,6 @@ const statusLabels: Record<string, { label: string; variant: string }> = {
 
 function actorName(event?:StatusEvent){return event?.staffName || (event?.staffId ? 'Nhân viên ('+event.staffId+')' : 'Chưa ghi nhận người xử lý');}
 function latestActor(order:Order){const events=order.statusHistory?.filter(e=>e.status===order.status)??[];return actorName(events[events.length-1]);}
-function receiptFootStatusText(status:string){if(status==='completed')return 'Đã thanh toán & hoàn tất hóa đơn';if(status==='cancelled')return 'Đã hủy. Không cần thanh toán.';return 'Chờ xác nhận / thanh toán COD khi nhận hàng';}
 function historyTime(value:string){return new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});}
 const channels: Record<string, string> = {
   all: "all", "DOP App": "app", "Chưa xác định": "unknown", "POS Quầy": "counter", GrabFood: "grab",
@@ -144,7 +161,8 @@ async function load(silent = false) {
   }
   const { from, to } = vietnamPeriod(activePeriod.value);
   const params = new URLSearchParams({
-    from, to, status: activeStatus.value, channel: channels[channelFilter.value] ?? "all",
+    ...(isBacklog.value ? { scope: "backlog" } : { from, to }),
+    status: activeStatus.value, channel: channels[channelFilter.value] ?? "all",
     q: searchQuery.value.trim().slice(0, 200), page: String(currentPage.value),
   });
   try {
@@ -167,15 +185,17 @@ async function load(silent = false) {
         }
       }
     }
+    return request === generation;
   } catch {
     if (request === generation) error.value = "Không tải được danh sách đơn hàng. Kiểm tra kết nối và nhấn Làm mới.";
   } finally {
     if (request === generation) loading.value = false;
   }
 }
-watch([activePeriod, activeStatus, channelFilter, searchQuery], (next, prev) => {
+watch([activePeriod, activeStatus, channelFilter, searchQuery, isBacklog], (next, prev) => {
   currentPage.value = 1;
   mutationError.value = "";
+  conflictNotice.value = "";
   if (next[3] !== prev[3]) {
     generation++;
     loading.value = true;
@@ -196,11 +216,19 @@ async function change(id: string, status: string) {
   if (busy.value) return;
   mutating.value = true;
   mutationError.value = "";
+  conflictNotice.value = "";
   try {
     await adminRequest("/orders/" + encodeURIComponent(id), "PATCH", { status });
     await load();
-  } catch {
-    mutationError.value = "Cập nhật trạng thái đơn hàng thất bại. Thử lại hoặc liên hệ quản trị viên.";
+  } catch (err) {
+    if (err instanceof AdminRequestError && err.status === 409 && err.code === "ORDER_STATE_CHANGED") {
+      const refreshed = await load();
+      conflictNotice.value = refreshed
+        ? "Đơn vừa được cập nhật đồng thời. Danh sách đã tải lại; hãy kiểm tra trạng thái mới."
+        : "Đơn vừa được cập nhật đồng thời. Chọn Làm mới trước khi thao tác tiếp.";
+    } else {
+      mutationError.value = "Cập nhật trạng thái đơn hàng thất bại. Kiểm tra lại trước khi thử lại.";
+    }
   } finally {
     mutating.value = false;
   }
@@ -218,17 +246,22 @@ function closePanel() {
   selectedOrder.value = null;
 }
 function printOrderReceipt() {
-  if (!selectedOrder.value || !panelOpen.value) return;
-  window.print();
+  if (!selectedOrder.value || !panelOpen.value || !receiptPaper.value) return;
+  receiptPrintError.value = "";
+  try {
+    printOrderReceiptPaper(receiptPaper.value);
+  } catch {
+    receiptPrintError.value = "Không mở được hộp thoại in. Hãy thử lại hoặc dùng trình duyệt hỗ trợ in.";
+  }
 }
+watch(() => selectedOrder.value?.id, () => { receiptPrintError.value = ""; });
 const scopedCount = computed(() => results.value?.scopeTotal ?? 0);
 const statusTabs = computed(() => [
   { value: "all", label: "Tất cả", count: scopedCount.value },
-  ...Object.entries(statusLabels).map(([value, { label }]) => ({
-    value, label, count: results.value?.counts[value] ?? 0,
-  })),
+  ...Object.entries(statusLabels)
+    .filter(([value]) => !isBacklog.value || queueStatuses.includes(value))
+    .map(([value, { label }]) => ({ value, label, count: results.value?.counts[value] ?? 0 })),
 ]);
-const queueStatuses = ["pending", "confirmed", "shipping"];
 const queueTabs = computed(() => statusTabs.value.filter(({ value }) => queueStatuses.includes(value)));
 const queueCount = computed(() => queueTabs.value.reduce((total, tab) => total + tab.count, 0));
 const filteredTotal = computed(() => BigInt(results.value?.filteredTotal ?? "0").toLocaleString("vi-VN"));
@@ -272,10 +305,12 @@ onUnmounted(() => {
 
   <PosSkeleton v-if="loading && !results" :lines="3" :blocks="2" />
   <PosError v-if="error && !loading" :message="error" tone="coral" />
-  <PosError v-if="mutationError" :message="mutationError" tone="coral" />
+  <PosError v-if="mutationError && !panelOpen" :message="mutationError" tone="coral" />
+  <PosAlertBar v-if="conflictNotice && !panelOpen" tone="sky" role="status">{{ conflictNotice }}</PosAlertBar>
 
-    <section v-if="!busy && !error" class="pos-kpis orders-kpis" aria-label="Chỉ số đơn hàng">
-      <div class="receipt-ticket">
+    <section v-if="!busy && !error" class="pos-kpis orders-kpis"
+      :class="{ 'orders-kpis--backlog': isBacklog }" aria-label="Chỉ số đơn hàng">
+      <div v-if="!isBacklog" class="receipt-ticket">
         <div class="kpi-title">Tổng đơn trong kỳ và bộ lọc</div>
         <div class="kpi-num">{{ scopedCount }} đơn</div>
         <div class="kpi-foot">{{ periodLabels[activePeriod] }}</div>
@@ -313,7 +348,7 @@ onUnmounted(() => {
       <div class="panel-head">
         <div>
           <h2 ref="listHeading" tabindex="-1">Danh sách đơn</h2>
-          <p>{{ periodLabels[activePeriod] }} · Chọn đơn để xem chi tiết</p>
+          <p>{{ isBacklog ? "Mọi ngày đặt · Đơn cũ nhất lên trước" : periodLabels[activePeriod] + " · Chọn đơn để xem chi tiết" }}</p>
         </div>
         <span class="tag-pos tag-pos--neon">
           {{ loading ? "Đang cập nhật…" : error ? "Chưa có dữ liệu" : shownRange }}
@@ -321,8 +356,13 @@ onUnmounted(() => {
       </div>
 
       <div class="filter-toolbar">
-        
-        <div v-if="!busy && !error" class="orders-mobile-queue" role="group" aria-label="Đơn cần xử lý">
+        <div class="order-scopes" role="group" aria-label="Phạm vi danh sách đơn">
+          <button type="button" class="pos-btn pos-btn--ghost" :aria-pressed="!isBacklog"
+            @click="setOrderScope(false)">Theo kỳ</button>
+          <button type="button" class="pos-btn pos-btn--ghost" :aria-pressed="isBacklog"
+            @click="setOrderScope(true)">Cần xử lý · mọi ngày<template v-if="!loading && !error && results"> ({{ results.backlogCount }})</template></button>
+        </div>
+        <div v-if="!busy && !error && !isBacklog && queueCount" class="orders-mobile-queue" role="group" aria-label="Đơn cần xử lý">
           <template v-if="queueCount">
             <button v-for="tab in queueTabs.filter(t => t.count > 0)" :key="tab.value"
               type="button" class="act-btn" :aria-pressed="activeStatus === tab.value"
@@ -360,19 +400,22 @@ onUnmounted(() => {
           <option value="GrabFood">GrabFood</option>
           <option value="Chưa xác định">Chưa xác định</option>
         </select>
-        
+        <div v-if="!loading && !error && results && results.totalPages > 1" class="orders-top-pagination">
+          <PosPagination :page="results.page" :total-pages="results.totalPages"
+            label="Phân trang đầu danh sách" @update:page="changePage" />
+        </div>
       </div>
 
       <div v-if="!busy && !error && !visibleOrders.length" class="orders-empty" data-testid="orders-empty">
         <p role="status">
           <strong>Không có đơn phù hợp</strong>
-          <span>{{ scopedCount ? "Không có đơn ở trạng thái đã chọn." : `Không tìm thấy đơn trong kỳ «${periodLabels[activePeriod]}» với bộ lọc hiện tại.` }}</span>
+          <span>{{ scopedCount ? "Không có đơn ở trạng thái đã chọn." : isBacklog ? "Không tìm thấy đơn cần xử lý với bộ lọc hiện tại." : `Không tìm thấy đơn trong kỳ «${periodLabels[activePeriod]}» với bộ lọc hiện tại.` }}</span>
         </p>
         <div class="orders-empty-actions">
           <button v-if="activeStatus !== 'all'" type="button" class="pos-btn" @click="activeStatus = 'all'">Bỏ lọc trạng thái</button>
           <button v-if="hasQueryOrChannel" type="button" class="pos-btn" @click="clearSearchAndChannel">Xóa tìm kiếm và lọc kênh</button>
-          <button v-if="!scopedCount && activePeriod === 'today'" type="button" class="pos-btn" @click="setPeriod('week')">Xem 7 ngày</button>
-          <button v-if="!scopedCount && activePeriod !== 'month'" type="button" class="pos-btn" @click="setPeriod('month')">Xem tháng này</button>
+          <button v-if="!isBacklog && !scopedCount && activePeriod === 'today'" type="button" class="pos-btn" @click="setPeriod('week')">Xem 7 ngày</button>
+          <button v-if="!isBacklog && !scopedCount && activePeriod !== 'month'" type="button" class="pos-btn" @click="setPeriod('month')">Xem tháng này</button>
         </div>
       </div>
 
@@ -381,7 +424,7 @@ onUnmounted(() => {
           <thead>
             <tr>
               <th>Mã đơn</th>
-              <th>Giờ</th>
+              <th>{{ showOrderDate ? "Ngày / giờ đặt" : "Giờ đặt" }}</th>
               <th>Khách hàng</th>
               <th>Sản phẩm</th>
               <th>Kênh</th>
@@ -394,6 +437,7 @@ onUnmounted(() => {
             <tr
               v-for="{ order: o, itemNames } in visibleOrders"
               :key="o.id"
+              :data-order-id="o.id"
               @click="openOrder(o, $event)"
               class="receipt-ticket--clickable"
             >
@@ -401,7 +445,7 @@ onUnmounted(() => {
                 {{ o.id }}
               </td>
               <td class="mono" style="font-size: var(--fs-xs); color: var(--text-dim)">
-                <time :datetime="o.createdAt">{{ orderTime(o.createdAt) }}</time>
+                <time :datetime="o.createdAt">{{ displayOrderTime(o.createdAt) }}</time>
               </td>
               <td style="font-weight: 700; color: var(--text-ink)">
                 {{ o.recipient }}
@@ -458,6 +502,7 @@ onUnmounted(() => {
         <div
           v-for="{ order: o, itemNames } in visibleOrders"
           :key="o.id"
+          :data-order-id="o.id"
           class="m-order-card"
           @click="openOrder(o, $event)"
         >
@@ -474,7 +519,7 @@ onUnmounted(() => {
             />
           </div>
           <small v-if="o.status!=='pending'" class="order-actor">{{ latestActor(o) }}</small>
-          <small class="order-actor">{{ orderChannel(o.channel) }} · <time :datetime="o.createdAt">{{ orderTime(o.createdAt) }}</time></small>
+          <small class="order-actor">{{ orderChannel(o.channel) }} · <time :datetime="o.createdAt">{{ displayOrderTime(o.createdAt) }}</time></small>
           <div class="mobile-order-items">
             <span>{{ itemNames[0] || "Chưa có sản phẩm" }}</span>
             <small v-if="itemNames.length > 1" class="order-actor">+{{ itemNames.length - 1 }} mục</small>
@@ -537,6 +582,8 @@ onUnmounted(() => {
         </button>
       </div>
       <div class="pos-panel-body" v-if="selectedOrder">
+        <PosError v-if="mutationError" :message="mutationError" tone="coral" />
+        <PosAlertBar v-if="conflictNotice" tone="sky" role="status">{{ conflictNotice }}</PosAlertBar>
         <section class="order-history" aria-label="Lịch sử xử lý đơn hàng">
           <h3>Lịch sử xử lý đơn hàng</h3>
           <p v-if="!selectedOrder.statusHistory?.length" class="order-actor">Chưa có lịch sử xử lý được ghi nhận.</p>
@@ -548,12 +595,11 @@ onUnmounted(() => {
             </li>
           </ol>
         </section>
-        <div class="receipt-80mm">
+        <PosError v-if="receiptPrintError" :message="receiptPrintError" tone="coral" />
+        <div ref="receiptPaper" class="receipt-80mm">
           <div class="r80-store-head">
             <div class="r80-logo-badge">DOP&nbsp;MART&nbsp;SYSTEM</div>
-            <div
-              style="font-size: 10px; color: #334155; font-weight: 700"
-            >
+            <div class="r80-channel">
               {{ orderChannel(selectedOrder.channel) }}
             </div>
           </div>
@@ -583,7 +629,7 @@ onUnmounted(() => {
               ><b>{{ selectedOrder.recipient }}</b>
             </div>
             <div class="r80-meta-row">
-              <span>Giờ đặt (VN):</span><time :datetime="selectedOrder.createdAt">{{ orderTime(selectedOrder.createdAt) }}</time>
+              <span>Ngày / giờ đặt (VN):</span><time :datetime="selectedOrder.createdAt">{{ orderDateTime(selectedOrder.createdAt) }}</time>
             </div>
             <div class="r80-meta-row">
               <span>{{ selectedOrder.status === "cancelled" ? "Giá trị trước khi hủy:" : "Tổng tiền:" }}</span>
@@ -619,7 +665,7 @@ onUnmounted(() => {
             <small v-if="selectedOrder.combos?.some(c => c.comboId === i.sourceComboId)">Trong combo</small>
             <b v-else>{{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ</b>
           </div>
-          <div v-if="selectedOrder.subtotal !== undefined" class="r80-item" style="border-bottom: none; padding-bottom: 2px">
+          <div v-if="selectedOrder.subtotal != null" class="r80-item" style="border-bottom: none; padding-bottom: 2px">
             <span>Tạm tính:</span>
             <span>{{ selectedOrder.subtotal.toLocaleString("vi-VN") }}đ</span>
           </div>
@@ -627,7 +673,7 @@ onUnmounted(() => {
             <span>Giảm tiền hàng{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
             <b>-{{ (selectedOrder.merchandiseDiscount ?? 0).toLocaleString("vi-VN") }}đ</b>
           </div>
-          <div class="r80-item" style="padding-top: 2px">
+          <div v-if="selectedOrder.shippingFee != null" class="r80-item" style="padding-top: 2px">
             <span>Phí giao hàng:</span>
             <span>{{ (selectedOrder.shippingFee ?? 0) === 0 ? "Miễn phí" : (selectedOrder.shippingFee ?? 0).toLocaleString("vi-VN") + "đ" }}</span>
           </div>
@@ -635,15 +681,17 @@ onUnmounted(() => {
             <span>Giảm phí giao{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
             <b>-{{ (selectedOrder.shippingDiscount ?? 0).toLocaleString("vi-VN") }}đ</b>
           </div>
+          <div v-if="unclassifiedReceiptDiscount(selectedOrder) > 0" class="r80-item">
+            <span>Ưu đãi chưa phân loại{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
+            <b>-{{ unclassifiedReceiptDiscount(selectedOrder).toLocaleString("vi-VN") }}đ</b>
+          </div>
           <div class="r80-grand-total">
             <span>{{ selectedOrder.status === "cancelled" ? "GIÁ TRỊ TRƯỚC KHI HỦY" : "TỔNG CỘNG" }}</span>
             <span>{{ selectedOrder.total.toLocaleString("vi-VN") }}đ</span>
           </div>
           <div class="r80-foot-note">
-            <span
-              style="font-size: 10px; color: #475569; font-weight: 700"
-            >
-              {{ receiptFootStatusText(selectedOrder.status) }}
+            <span class="r80-foot-status">
+              {{ receiptFootStatusText(selectedOrder.status, selectedOrder.payment) }}
             </span>
             <span>★ SMALL MONEY - BIG HAPPY ★</span>
           </div>
@@ -685,8 +733,14 @@ onUnmounted(() => {
 
 <style scoped>
 /* Compact worklist on touch layouts; monetary summary stays in the list footer. */
+.orders-kpis--backlog { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .order-lanes { display: flex; flex-wrap: wrap; gap: 6px; }
-.orders-mobile-queue, .orders-status-select { display: none; }
+.orders-mobile-queue, .orders-status-select, .orders-top-pagination { display: none; }
+.order-scopes { display: flex; gap: 6px; flex-wrap: wrap; flex-basis: 100%; }
+.order-scopes .pos-btn[aria-pressed="true"] {
+  color: var(--neon);
+  border-color: var(--line-neon);
+}
 .filter-toolbar [aria-pressed="true"], .order-lanes [aria-pressed="true"] {
   color: var(--neon);
   border-color: var(--line-neon);
@@ -694,6 +748,9 @@ onUnmounted(() => {
 @media (max-width: 860px) {
   .orders-kpis, #statusTabs { display: none; }
   .orders-status-select { display: block; }
+  .order-scopes, .orders-top-pagination { grid-column: 1 / -1; }
+  .order-scopes .pos-btn { min-height: 44px; }
+  .orders-top-pagination { display: block; }
   .filter-toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1049,7 +1106,9 @@ onUnmounted(() => {
   border-left: 1px solid #CBD5E1;
   border-right: 1px solid #CBD5E1;
   margin-top: 10px;
+  overflow-wrap: anywhere;
 }
+.r80-channel, .r80-foot-status { font-size: 10px; color: #334155; font-weight: 700; }
 .receipt-80mm::before,
 .receipt-80mm::after {
   content: "";
@@ -1127,17 +1186,21 @@ onUnmounted(() => {
   letter-spacing: 0.04em;
   border: 1.5px dashed currentColor;
 }
-.r80-status-stamp--wait {
+.r80-status-stamp--amber {
   color: #92400E;
   background: rgba(251, 191, 36, 0.16);
 }
-.r80-status-stamp--go {
+.r80-status-stamp--sky {
   color: #075985;
   background: rgba(56, 189, 248, 0.16);
 }
-.r80-status-stamp--done {
+.r80-status-stamp--neon {
   color: #166534;
   background: rgba(74, 222, 128, 0.18);
+}
+.r80-status-stamp--coral {
+  color: #991B1B;
+  background: #FEE2E2;
 }
 .r80-item {
   display: flex;
@@ -1281,19 +1344,5 @@ onUnmounted(() => {
     height: auto;
     max-height: none;
   }
-}
-</style>
-
-<style scoped>
-@media print {
-  @page { size: 80mm auto; margin: 3mm; }
-  :global(html), :global(body) { background: #fff !important; margin: 0 !important; }
-  :global(body *) { visibility: hidden !important; }
-  :global(.pos-drawer-backdrop), :global(.pos-right-panel), :global(.pos-panel-body), :global(.receipt-80mm), :global(.receipt-80mm *) { visibility: visible !important; }
-  :global(.pos-drawer-backdrop) { display: block !important; position: static !important; inset: auto !important; background: transparent !important; }
-  :global(.pos-right-panel) { display: block !important; position: static !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; padding: 0 !important; overflow: visible !important; transform: none !important; border: 0 !important; background: transparent !important; }
-  :global(.pos-panel-head), :global(.order-history), :global(.pos-panel-foot) { display: none !important; }
-  :global(.pos-panel-body) { display: block !important; overflow: visible !important; }
-  :global(.receipt-80mm) { width: 80mm !important; max-width: 80mm !important; margin: 0 auto !important; padding: 3mm !important; box-shadow: none !important; border: 0 !important; break-inside: avoid; }
 }
 </style>

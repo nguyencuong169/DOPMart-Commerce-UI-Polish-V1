@@ -1,0 +1,87 @@
+"""Receipt print regression on the seeded local, throwaway Admin fixture.
+
+Start the Admin/API against a disposable loopback DB seeded with prisma/ddl.sql
+and dml.sql. Provide DOP_GROUP_PARITY_FIXTURE=1, DATABASE_URL, CHROME,
+DOP_QA_STAFF_EMAIL and DOP_QA_STAFF_PASSWORD. Requires Playwright and Poppler's
+pdfinfo/pdftotext. Outputs go to DOP_RECEIPT_PDF_OUTPUT or /tmp/dop-orders-receipt-proof.
+This checks the browser's print pipeline, not a physical thermal printer.
+"""
+from pathlib import Path
+from subprocess import check_output
+from playwright.sync_api import sync_playwright, expect
+import os
+import re
+assert os.environ['DOP_GROUP_PARITY_FIXTURE']=='1'
+assert re.fullmatch(r'postgresql://[^@]+@127\.0\.0\.1:\d+/dopmart_qa_[a-z_]+',os.environ['DATABASE_URL'])
+base='http://127.0.0.1:5174'
+out=Path(os.environ.get('DOP_RECEIPT_PDF_OUTPUT','/tmp/dop-orders-receipt-proof'));out.mkdir(parents=True,exist_ok=True)
+order_api='**/api/admin/orders/worklist?*'
+def mock_long(route):
+ query=route.request.url
+ if 'qa-receipt-long' not in query:
+  route.continue_();return
+ items=[dict(id=f'line-{i}',productId='qa-long',productNameAtSale=f'Món QA {i:02} – Gói dài tiếng Việt & <gói> cần đóng',unitName='Lốc 6 lon',unitMultiplier=6,quantity=1,unitPrice=12000,sourceComboId='combo-qa' if i==1 else None) for i in range(1,49)]
+ subtotal=12000*len(items)
+ row=dict(id='qa-receipt-long',status='cancelled',payment='cod',subtotal=subtotal,discount=25100,merchandiseDiscount=12000,shippingDiscount=0,shippingFee=0,promotionCode='QA25',total=subtotal-25100,recipient='Khách mẫu tiếng Việt & <không HTML>',address='  /  '.join(['Đường trắc nghiệm giao dài thật nhiều dòng tới A'*2]*4),phone='0900000000',channel='Chưa xác định',createdAt='2026-12-18T13:05:00.000Z',items=items,combos=[dict(comboId='combo-qa',name='Combo QA',quantity=1,unitPrice=12000)])
+ route.fulfill(json=dict(rows=[row],counts=dict(cancelled=1),total=1,scopeTotal=1,page=1,pageSize=20,totalPages=1,filteredTotal='0',backlogCount=0))
+def open_receipt(p,orderid):
+ expect(p.locator('#ordersBody tr:visible, .m-order-card:visible').first).to_be_visible()
+ p.locator('input.pos-search').fill(orderid)
+ row=p.locator('#ordersBody tr:visible, .m-order-card:visible').filter(has_text=orderid)
+ row.get_by_role('button',name='Xem đơn & biên lai').click()
+ expect(p.locator('.receipt-80mm')).to_contain_text(orderid)
+def check_pdf(p,w,tag,expected_snippets,min_pages=1,exact_pages=None):
+ print_button=p.get_by_role('button',name='In biên lai 80mm')
+ before=p.evaluate('window.printCalls')
+ print_button.click()
+ assert p.evaluate('window.printCalls')==before+1
+ root=p.locator('#order-receipt-print-root')
+ expect(root).to_have_count(1)
+ assert not root.locator('script, img, button, input').count()
+ p.emulate_media(media='print')
+ assert p.evaluate("getComputedStyle(document.querySelector('#app')).display")=='none'
+ assert root.evaluate("el=>getComputedStyle(el.querySelector('.r80-title')).visibility")=='visible'
+ pdf=out/f'{tag}-{w}-80mm.pdf'
+ p.pdf(path=pdf,prefer_css_page_size=True,print_background=False,display_header_footer=False)
+ info=check_output(['pdfinfo',pdf],text=True)
+ width=float(re.search(r'Page size:\s*(\d+(?:\.\d+)?)\s*x',info)[1])
+ pages=int(re.search(r'Pages:\s*(\d+)',info)[1]);assert pages>=min_pages
+ if exact_pages: assert pages==exact_pages,pages
+ assert abs(width-226.77)<1,(width,info)
+ text=check_output(['pdftotext','-layout',pdf,'-'],text=True)
+ (out/f'{tag}-{w}-80mm.txt').write_text(text)
+ contents=[' '.join(page.split()) for page in text.split('\f') if page.strip()]
+ assert len(contents)==pages and 'PHIẾU THANH TOÁN BÁN LẺ' in contents[0],(pages,contents)
+ alltext=' '.join(contents)
+ for phrase in expected_snippets: assert phrase in alltext,(phrase,alltext)
+ for forbidden in ['Lịch sử xử lý đơn hàng','In biên lai 80mm','Quầy vận hành','Đóng chi tiết đơn','Chờ xác nhận /']:
+  assert forbidden not in alltext,forbidden
+ p.emulate_media(media='screen')
+ if root.count(): p.evaluate("window.dispatchEvent(new Event('afterprint'))")
+ expect(root).to_have_count(0)
+ print(tag,w,width,'pt',pages,'page(s)',flush=True)
+with sync_playwright() as play:
+ b=play.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox'])
+ for w,h in [(1440,900),(390,844),(375,812)]:
+  p=b.new_page(viewport={'width':w,'height':h},timezone_id='Asia/Ho_Chi_Minh',locale='vi-VN')
+  p.set_default_timeout(8000)
+  p.add_init_script('window.printCalls=0;window.print=()=>window.printCalls++')
+  p.goto(base+'/login');p.locator('input[type=email]').fill(os.environ['DOP_QA_STAFF_EMAIL']);p.locator('input[type=password]').fill(os.environ['DOP_QA_STAFF_PASSWORD']);p.locator('button[type=submit]').click();p.wait_for_url(base+'/')
+  # SPA navigation deliberately keeps Dashboard's older print CSS loaded.
+  nav=p.locator('.pos-bottom-nav' if w <= 860 else 'aside')
+  nav.get_by_role('button',name='Đơn hàng',exact=True).first.click()
+  p.wait_for_url(base+'/orders')
+  open_receipt(p,'demo-order-shipping')
+  expect(p.locator('.receipt-80mm')).to_contain_text('Lốc 6 lon')
+  expect(p.locator('.r80-foot-status')).to_contain_text('Đơn đang giao.')
+  p.screenshot(path=out/f'shipping-{w}-screen.jpg')
+  check_pdf(p,w,'shipping',['demo-order-shipping','Lốc 6 lon','Đơn đang giao.','Ngày / giờ đặt (VN):'],exact_pages=1)
+  p.keyboard.press('Escape')
+  p.route(order_api,mock_long)
+  open_receipt(p,'qa-receipt-long')
+  expect(p.locator('.receipt-80mm')).to_contain_text('Đã hủy. Không cần thanh toán.')
+  expect(p.locator('.receipt-80mm')).to_contain_text('Ưu đãi chưa phân loại')
+  p.screenshot(path=out/f'cancelled-long-{w}-screen.jpg')
+  check_pdf(p,w,'cancelled-long',['qa-receipt-long','Đã hủy. Không cần thanh toán.','GIÁ TRỊ TRƯỚC KHI HỦY','Ưu đãi chưa phân loại','13.100đ','12.000đ','550.900đ','Món QA 01','Món QA 48','Trong combo','Lốc 6 lon','18/12/2026 · 20:05'],min_pages=2)
+  p.close()
+ b.close()

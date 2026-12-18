@@ -1,7 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
-const statuses = ['pending', 'confirmed', 'shipping', 'cancelled', 'completed'] as const;
+const actionableStatuses = ['pending', 'confirmed', 'shipping'] as const;
+const statuses = [...actionableStatuses, 'cancelled', 'completed'] as const;
 const channel = {
   app: 'DOP App',
   unknown: 'Chưa xác định',
@@ -22,10 +23,20 @@ const folder = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/
 const finiteDate = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) ? new Date(value) : new Date(NaN);
 
 function parse(input: Record<string, unknown>) {
-  const from = finiteDate(input.from);
-  const to = finiteDate(input.to);
-  if (!(+to > +from && +to - +from <= 32 * 86_400_000)) {
-    throw new BadRequestException('Kỳ tra cứu đơn hàng không hợp lệ');
+  const scope = input.scope === undefined ? 'period' : input.scope;
+  if (scope !== 'period' && scope !== 'backlog') {
+    throw new BadRequestException('Phạm vi tra cứu đơn hàng không hợp lệ');
+  }
+  let period: { from: Date; to: Date } | undefined;
+  if (scope === 'period') {
+    const from = finiteDate(input.from);
+    const to = finiteDate(input.to);
+    if (!(+to > +from && +to - +from <= 32 * 86_400_000)) {
+      throw new BadRequestException('Kỳ tra cứu đơn hàng không hợp lệ');
+    }
+    period = { from, to };
+  } else if (input.from !== undefined || input.to !== undefined) {
+    throw new BadRequestException('Đơn cần xử lý không giới hạn theo kỳ tra cứu');
   }
   const status = input.status ?? 'all';
   if (typeof status !== 'string' || (status !== 'all' && !statuses.some(s => s === status))) {
@@ -41,7 +52,7 @@ function parse(input: Record<string, unknown>) {
   if (typeof pageRaw !== 'string' || !/^\d{1,7}$/.test(pageRaw) || Number(pageRaw) < 1) {
     throw new BadRequestException('Trang đơn hàng không hợp lệ');
   }
-  return { from, to, status, channelKey, q: folder(q), page: Number(pageRaw) };
+  return { period, status, channelKey, q: folder(q), page: Number(pageRaw) };
 }
 
 /** Source of channel attribution: only orders linked to a group room are currently marked DOP App. */
@@ -51,7 +62,8 @@ const statusLabel = Prisma.sql`CASE o.status WHEN 'pending' THEN 'Chờ duyệt'
   WHEN 'shipping' THEN 'Đang giao' WHEN 'cancelled' THEN 'Đã hủy' WHEN 'completed' THEN 'Đã giao' ELSE o.status END`;
 
 export async function loadAdminOrderWorklist(tx: Prisma.TransactionClient, input: Record<string, unknown>) {
-  const { from, to, status, channelKey, q, page: requestedPage } = parse(input);
+  const { period, status, channelKey, q, page: requestedPage } = parse(input);
+  const now = new Date();
   const channelScope = channelKey === 'all' ? Prisma.empty
     : channelKey === 'app' ? Prisma.sql`AND ${linkedGroup}`
     : channelKey === 'unknown' ? Prisma.sql`AND NOT ${linkedGroup}`
@@ -68,10 +80,12 @@ export async function loadAdminOrderWorklist(tx: Prisma.TransactionClient, input
     ), NFD)), ${'đ' + combiningMarks}, 'd'), ${q}
   ) > 0` : Prisma.empty;
   // Prisma stores this column as a UTC timestamp without time zone.
-  const scope = Prisma.sql`o."createdAt" >= (${from}::timestamptz AT TIME ZONE 'UTC')
-    AND o."createdAt" < (${to}::timestamptz AT TIME ZONE 'UTC')
-    AND o."createdAt" <= (${new Date()}::timestamptz AT TIME ZONE 'UTC')
+  const baseScope = Prisma.sql`o."createdAt" <= (${now}::timestamptz AT TIME ZONE 'UTC')
     ${channelScope} ${keywordScope}`;
+  const backlogScope = Prisma.sql`${baseScope} AND o.status IN (${Prisma.join(actionableStatuses)})`;
+  const scope = period ? Prisma.sql`${baseScope}
+    AND o."createdAt" >= (${period.from}::timestamptz AT TIME ZONE 'UTC')
+    AND o."createdAt" < (${period.to}::timestamptz AT TIME ZONE 'UTC')` : backlogScope;
 
   const groups = await tx.$queryRaw<{ status: string; count: bigint; sum: bigint | null }[]>`
     SELECT o.status, count(*) AS count, sum(o.total) AS sum
@@ -90,18 +104,28 @@ export async function loadAdminOrderWorklist(tx: Prisma.TransactionClient, input
       if (group.status !== 'cancelled') sum += group.sum ?? 0n;
     }
   }
+  // Across all dates, but honors the same search/channel; the selected status
+  // remains a row filter, so the preview still describes the whole queue.
+  const backlogCount = period
+    ? Number((await tx.$queryRaw<{ count: bigint }[]>`
+        SELECT count(*) AS count FROM "Order" o WHERE ${backlogScope}
+      `)[0].count)
+    : scopeTotal;
   const pageSize = 20;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(totalPages, requestedPage);
   const statusScope = status === 'all' ? Prisma.empty : Prisma.sql`AND o.status = ${status}`;
+  // Operate on the oldest unresolved orders first; keep date history newest first.
+  const sqlDirection = period ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+  const direction = period ? 'desc' : 'asc';
   const ids = total === 0 ? [] : await tx.$queryRaw<{ id: string }[]>`
     SELECT o.id FROM "Order" o WHERE ${scope} ${statusScope}
-    ORDER BY o."createdAt" DESC, o.id DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    ORDER BY o."createdAt" ${sqlDirection}, o.id ${sqlDirection} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
   `;
   const rows = ids.length ? await tx.order.findMany({
     where: { id: { in: ids.map(x => x.id) } },
     include: adminOrderIncludes,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    orderBy: [{ createdAt: direction }, { id: direction }],
   }) : [];
-  return { rows, counts, scopeTotal, total, page, pageSize, totalPages, filteredTotal: sum.toString() };
+  return { rows, counts, scopeTotal, total, page, pageSize, totalPages, filteredTotal: sum.toString(), backlogCount };
 }

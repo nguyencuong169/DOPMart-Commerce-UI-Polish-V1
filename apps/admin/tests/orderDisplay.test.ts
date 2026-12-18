@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { orderChannel, orderTime, receiptUnit } from "../src/utils/orderDisplay";
+import { orderChannel, orderDateTime, orderTime, receiptUnit } from "../src/utils/orderDisplay";
 
 it("renders missing sales provenance explicitly instead of guessing POS", () => {
   expect(orderChannel("DOP App")).toBe("DOP App");
@@ -10,6 +10,8 @@ it("renders missing sales provenance explicitly instead of guessing POS", () => 
 it("shows the actual creation time in Vietnam, crossing midnight", () => {
   expect(orderTime("2026-12-16T17:04:00.000Z")).toBe("00:04");
   expect(orderTime("invalid")).toBe("Chưa xác định");
+  expect(orderDateTime("2026-12-16T17:04:00.000Z")).toBe("17/12/2026 · 00:04");
+  expect(orderDateTime("invalid")).toBe("Chưa xác định");
 });
 
 it("uses the historical selling unit and adds pack size only when the name omits it", () => {

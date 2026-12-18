@@ -97,3 +97,9 @@ Tài liệu đặc tả **Design System** cho màn hình **Quản lý Đơn hàn
 ### Đối soát số liệu danh sách (2026-12-18)
 - Bộ đếm tính theo kỳ Việt Nam, kênh và từ khóa trước khi chọn trạng thái. Khi chọn trạng thái, tổng tiền và tổng số đơn tính trên toàn bộ kết quả của trạng thái đó, không riêng trang đang mở.
 - Dùng thanh phân trang Admin chung, hiện dải dòng đang xem và tổng kết quả. Khi đổi trang bằng bàn phím, trả focus về tiêu đề danh sách. Đóng chi tiết đơn vẫn trả focus về nơi mở nếu nút còn hiện.
+
+### Nghiệm thu trải nghiệm xử lý đơn
+- “Theo kỳ” giữ khoảng ngày đang chọn. Hàng đợi “Cần xử lý · mọi ngày” chứa chờ duyệt, đã xác nhận và đang giao, ưu tiên ngày đặt cũ nhất. Khung chi tiết và lịch sử theo múi giờ Việt Nam.
+- Mobile có phân trang đầu danh sách khi nhiều trang; tìm kiếm có nút xóa. Khi thao tác đồng thời, lần sau nhận trạng thái xung đột 409 và danh sách/chi tiết tự đối chiếu lại; không gửi lặp thao tác ghi kho.
+- Biên lai chỉ in vùng nội dung, không đưa khung Admin vào bố cục in. Khổ 80 mm trên Chromium có thể được driver máy in quy đổi; biên lai dài phải ngắt trang có nội dung, không có trang trắng.
+- Kiểm browser print bằng `qa/admin-order-receipt-print.py` trên API/Admin và DB thử nghiệm; tập lệnh kiểm ngày, quy cách snapshot, ưu đãi, trạng thái COD/hủy, 80 mm và từng trang. Kiểm kho và xung đột bằng `apps/api/tests/admin-order-concurrency.integration.mjs`. Không dùng tài khoản hoặc dữ liệu production để chạy bộ fixture.
