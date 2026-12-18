@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PosButton from "../components/common/PosButton.vue";
+import OrderItemThumb from "../components/common/OrderItemThumb.vue";
 import PosModalSheet from '../components/common/PosModalSheet.vue';
 import {useConfirmDialog} from '../composables/useConfirmDialog';
 const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
@@ -44,6 +45,7 @@ type Order = {
     id: string;
     productId: string;
     productNameAtSale?: string | null;
+    imagePath?: string | null;
     unitName?: string | null;
     unitMultiplier?: number;
     sourceComboId?: string | null;
@@ -878,7 +880,10 @@ onUnmounted(() => {
             class="r80-item"
             :key="i.id"
           >
-            <span>{{ orderItemName(i) }}<br /><small>{{ receiptUnit(i) }}</small></span>
+            <span class="r80-item-product">
+              <OrderItemThumb :image-path="i.imagePath" />
+              <span>{{ orderItemName(i) }}<br /><small>{{ receiptUnit(i) }}</small></span>
+            </span>
             <small v-if="selectedOrder.combos?.some(c => c.comboId === i.sourceComboId)">Trong combo</small>
             <b v-else>{{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ</b>
           </div>
@@ -1481,6 +1486,9 @@ onUnmounted(() => {
   padding: 9px 0;
   border-bottom: 1px dotted #CBD5E1;
 }
+.r80-item-product { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.r80-item-product > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.r80-item-product :deep(.order-item-thumb) { width: 32px; height: 32px; }
 .r80-grand-total {
   display: flex;
   justify-content: space-between;

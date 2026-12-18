@@ -89,6 +89,7 @@ export function printOrderReceiptPaper(source: HTMLElement) {
   // Copy only rendered, already escaped data. The print artifact does not inherit
   // the CSS or layout context of the desktop drawer or mobile bottom sheet.
   paper.classList.remove('receipt-80mm');
+  paper.querySelectorAll('[data-receipt-screen-only]').forEach(element => element.remove());
   for (const element of [paper, ...Array.from(paper.querySelectorAll('*'))]) {
     for (const attr of Array.from(element.attributes)) {
       if (attr.name.startsWith('data-v-')) element.removeAttribute(attr.name);

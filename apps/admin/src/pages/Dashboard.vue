@@ -17,50 +17,11 @@ import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import type { ProductSkuItem } from "../types/admin";
-import { resolveAdminProductImageUrl } from "../utils/productImage";
+import OrderItemThumb from "../components/common/OrderItemThumb.vue";
 import { receiptUnit } from "../utils/orderDisplay";
 import { matchesAdminSearch } from "../utils/adminSearch";
 import { isPeriodKey, latestRequest, vietnamDayKey, vietnamPeriod, type PeriodKey } from "../composables/periodFilter";
 import type { DashboardStats } from "../types/financialReport";
-function normalizeOrderProductName(value: string): string {
-  return value
-    .trim()
-    .replace(/\s*[x×]\s*\d+$/i, "")
-    .toLocaleLowerCase("vi");
-}
-
-function getOrderProductItems(value: string): Array<{ name: string; images: string[] }> {
-  return value
-    .split(",")
-    .map((name) => name.trim())
-    .filter(Boolean)
-    .map((name) => {
-      const normalized = normalizeOrderProductName(name);
-      const product = catalog.products.find(
-        (item) => item.name.trim().toLocaleLowerCase("vi") === normalized
-      );
-      if (product)
-        return {
-          name,
-          images: [resolveAdminProductImageUrl(product.imagePath)].filter(Boolean),
-        };
-      const combo = catalog.combos.find(
-        (item) => item.name.trim().toLocaleLowerCase("vi") === normalized
-      );
-      const images = combo
-        ? combo.items
-            .map(
-              (line) =>
-                catalog.products.find((item) => item.id === line.productId)?.imagePath
-            )
-            .map(resolveAdminProductImageUrl)
-            .filter(Boolean)
-            .slice(0, 4)
-        : [];
-      return { name, images };
-    });
-}
-
 const catalog = useAdmin();
 const searchQuery = useAdminHeaderSearch();
 const router = useRouter();
@@ -76,7 +37,6 @@ const statsLoading = ref(false);
 const maySeeReports = computed(() => canVisit("/reports"));
 const maySeeOrders = computed(() => canVisit("/orders"));
 const maySeeCatalog = computed(() => canVisit("/products"));
-const maySeeCombos = computed(() => canVisit("/combos"));
 const maySeeInventory = computed(() => canVisit("/inventory"));
 const hasDashboardAccess = computed(() =>
   maySeeReports.value || maySeeOrders.value || maySeeCatalog.value || maySeeInventory.value
@@ -98,6 +58,7 @@ type RealOrder = {
     id: string;
     productId: string;
     productNameAtSale?: string | null;
+    imagePath?: string | null;
     quantity: number;
     unitPrice: number;
     unitName?: string | null;
@@ -237,9 +198,6 @@ async function refreshDashboard() {
       maySeeCatalog.value || maySeeInventory.value
         ? loadPart(catalog.load().then(() => { catalogLoaded.value = true; }), "danh mục sản phẩm và kho")
         : undefined,
-      maySeeCombos.value && maySeeOrders.value
-        ? loadPart(catalog.loadCombos(), "combo")
-        : undefined,
       maySeeOrders.value
         ? loadPart(adminRequest<RealOrder[]>("/orders").then((orders) => {
             realOrders.value = orders;
@@ -315,29 +273,32 @@ const BAR_MAX_HEIGHT = 100;
 
 // Bar chart data from real orders grouped by day (7 days, honest 0 baseline)
 const barDays = computed(() => {
-  const byDay = new Map<string, { total: number; count: number }>();
+  const byDay = new Map<string, { total: number; count: number; incomplete: boolean }>();
   (stats.value?.dailyCompletedOrders ?? []).forEach((o) => {
     const key = vietnamDayKey(new Date(o.createdAt));
-    const item = byDay.get(key) ?? { total: 0, count: 0 };
-    item.total += o.netMerchandiseRevenue;
+    const item = byDay.get(key) ?? { total: 0, count: 0, incomplete: false };
+    if (o.netMerchandiseRevenue === null) item.incomplete = true;
+    else item.total += o.netMerchandiseRevenue;
     item.count += 1;
     byDay.set(key, item);
   });
-  const days = chartDays.value.map((key) => ({ key, ...(byDay.get(key) ?? { total: 0, count: 0 }) }));
-  const maxTotal = Math.max(...days.map((day) => day.total), 1);
-  const peak = Math.max(...days.map((day) => day.total));
+  const days = chartDays.value.map((key) => ({ key, ...(byDay.get(key) ?? { total: 0, count: 0, incomplete: false }) }));
+  const peak = Math.max(0, ...days.filter(day => !day.incomplete).map(day => day.total));
+  const maxTotal = Math.max(peak, 1);
   return days.map((day) => ({
     key: day.key,
     day: weekdayLabel(day.key),
-    val: formatVndShort(day.total),
+    val: day.incomplete ? "—" : formatVndShort(day.total),
+    incomplete: day.incomplete,
     valNum: day.total,
     bills: `${day.count} đơn hoàn thành`,
-    note: day.total > 0 && day.total === peak ? "Giá trị cao nhất" : "Giá trị trong ngày",
+    note: day.incomplete ? "Chưa tách được tiền hàng và phí giao"
+      : day.total > 0 && day.total === peak ? "Giá trị cao nhất" : "Giá trị trong ngày",
     height:
-      day.total > 0
+      !day.incomplete && day.total > 0
         ? Math.max(4, Math.round((day.total / maxTotal) * BAR_MAX_HEIGHT))
         : 0,
-    isPeak: day.total > 0 && day.total === peak,
+    isPeak: !day.incomplete && day.total > 0 && day.total === peak,
   }));
 });
 
@@ -395,7 +356,9 @@ const allRealOrders = computed(() =>
       return {
         id: o.id,
         customer: o.recipient || "Khách lẻ",
-        products: prodNames || "Sản phẩm",
+        products: prodNames || "Chưa có dòng hàng",
+        lineCount: o.items.length,
+        productImage: o.items[0]?.imagePath,
         total: o.total,
         status,
         statusLabel: dashboardOrderStatusLabel(o.status),
@@ -511,29 +474,11 @@ function receiptFootStatusText(status: string): string {
               <td class="dash-cust-cell">{{ o.customer }}</td>
               <td>
                 <div class="prod-box">
-                  <template
-                    v-for="item in getOrderProductItems(o.products).slice(0, 1)"
-                    :key="item.name"
-                  >
-                    <div
-                      v-if="item.images.length"
-                      class="prod-thumb"
-                      :class="{ 'prod-thumb--combo': item.images.length > 1 }"
-                    >
-                      <img
-                        v-for="(src, index) in item.images"
-                        :key="index"
-                        width="36"
-                        height="36"
-                        :src="src"
-                        :alt="item.name"
-                      />
-                    </div>
-                  </template>
+                  <OrderItemThumb v-if="o.lineCount" :image-path="o.productImage" />
                   <div>
                     <div class="prod-title">{{ o.products }}</div>
                     <div class="prod-meta">
-                      {{ o.products.split(",").length }} sản phẩm
+                      {{ o.lineCount }} dòng hàng
                     </div>
                   </div>
                 </div>
@@ -576,26 +521,10 @@ function receiptFootStatusText(status: string): string {
             />
           </div>
           <div class="m-dash-order-prod">
-            <div
-              v-if="getOrderProductItems(o.products)[0]?.images.length"
-              class="prod-thumb"
-              :class="{
-                'prod-thumb--combo':
-                  getOrderProductItems(o.products)[0].images.length > 1,
-              }"
-            >
-              <img
-                v-for="(src, index) in getOrderProductItems(o.products)[0].images"
-                :key="index"
-                width="44"
-                height="44"
-                :src="src"
-                :alt="o.products"
-              />
-            </div>
+            <OrderItemThumb v-if="o.lineCount" :image-path="o.productImage" />
             <div class="m-dash-order-prod-meta">
               <div class="m-dash-order-title">{{ o.products }}</div>
-              <div class="prod-meta">{{ o.products.split(",").length }} sản phẩm</div>
+              <div class="prod-meta">{{ o.lineCount }} dòng hàng</div>
             </div>
           </div>
           <div class="m-dash-order-foot">
@@ -680,25 +609,15 @@ function receiptFootStatusText(status: string): string {
             ? 'Doanh thu thuần đơn hoàn thành 7 ngày'
             : 'Doanh thu thuần đơn hoàn thành tháng này',
         value: revenueToday === null ? '—' : formatVnd(revenueToday),
-        delta: stats?.completedOrderCostComplete
-          ? 'LÃI GỘP SAU VOUCHER: ' +
-            formatVnd(stats.completedOrderNetProfit ?? 0) +
-            ((revenueToday ?? 0) > 0
-              ? ' (' +
-                Math.round(
-                  ((stats.completedOrderNetProfit ?? 0) /
-                    (revenueToday || 1)) *
-                    1000
-                ) /
-                  10 +
-                '%)'
-              : '')
-          : (stats ? 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN' : statsLoading ? 'ĐANG TẢI' : 'CHƯA CÓ DỮ LIỆU'),
-        deltaTone:
-          stats?.completedOrderCostComplete &&
-          (stats.completedOrderNetProfit ?? 0) < 0
-            ? 'coral'
-            : 'sky',
+        delta: stats?.completedOrderUnreconciledCount
+          ? 'CẦN ĐỐI CHIẾU: ' + stats.completedOrderUnreconciledCount + ' đơn'
+          : stats?.completedOrderNetProfit != null
+            ? 'LÃI GỘP SAU GIẢM GIÁ: ' + formatVnd(stats.completedOrderNetProfit) +
+                (revenueToday && revenueToday > 0
+                  ? ' (' + Math.round((stats.completedOrderNetProfit / revenueToday) * 1000) / 10 + '%)'
+                  : '')
+            : (stats ? 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN' : statsLoading ? 'ĐANG TẢI' : 'CHƯA CÓ DỮ LIỆU'),
+        deltaTone: (stats?.completedOrderNetProfit ?? 0) < 0 ? 'coral' : 'sky',
         tone: 'neon',
         hero: true,
         hint: 'Chi tiết ›',
@@ -789,11 +708,12 @@ function receiptFootStatusText(status: string): string {
           v-for="(b, i) in barDays"
           :key="b.key"
           class="bar-col-group"
-          :class="{ active: b.isPeak, 'bar-col-group--zero': b.height === 0 }"
+          :class="{ active: b.isPeak, 'bar-col-group--zero': b.height === 0 && !b.incomplete }"
           :data-day="b.day"
           :data-val="b.val"
           :data-bills="b.bills"
           :data-note="b.note"
+          :aria-label="`${b.day}: ${b.val}, ${b.bills}. ${b.note}`"
           :tabindex="0"
           @focus="setBarHover(b.day, b.val, b.bills, b.note)"
           @blur="clearBarHover"
@@ -821,7 +741,7 @@ function receiptFootStatusText(status: string): string {
             :stroke-width="b.isPeak ? 1.5 : 1.2"
           />
           <rect
-            v-else
+            v-else-if="!b.incomplete"
             class="bar-zero-tick"
             :x="barX(i)"
             y="126"
@@ -850,7 +770,7 @@ function receiptFootStatusText(status: string): string {
           )
         </span>
         <span style="color: var(--text-dim)">{{
-          barHover?.note || "Tổng giá trị đơn hoàn thành"
+          barHover?.note || barDays[6]?.note || "Tổng giá trị đơn hoàn thành"
         }}</span>
       </div>
     </div>
@@ -1276,40 +1196,6 @@ function receiptFootStatusText(status: string): string {
 .prod-box > div:last-child {
   min-width: 0;
   flex: 1 1 auto;
-}
-
-.prod-thumb {
-  width: 44px;
-  height: 44px;
-  border-radius: 9px;
-  background: var(--surface-elev);
-  border: 1.5px dashed var(--line-bright);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.prod-thumb--combo {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  overflow: hidden;
-}
-.prod-thumb--combo img {
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  object-fit: cover;
-}
-.prod-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
 }
 
 .prod-title {
@@ -1976,10 +1862,7 @@ function receiptFootStatusText(status: string): string {
   max-width: 155px;
   gap: 8px;
 }
-#ordersSection .prod-thumb {
-  width: 36px;
-  height: 36px;
-}
+
 @media (max-width: 1360px) {
   #ordersSection .pos-table th,
   #ordersSection .pos-table td {

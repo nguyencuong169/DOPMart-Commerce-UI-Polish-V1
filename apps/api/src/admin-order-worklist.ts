@@ -13,7 +13,13 @@ const channel = {
 } as const;
 
 export const adminOrderIncludes = {
-  items: true,
+  items: {
+    orderBy: { id: 'asc' },
+    include: { product: { select: {
+      imagePath: true,
+      units: { select: { id: true, name: true, multiplier: true, imagePath: true } },
+    } } },
+  },
   combos: true,
   groupOrder: { select: { id: true } },
   customer: { select: { name: true, email: true } },

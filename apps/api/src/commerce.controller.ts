@@ -23,6 +23,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
 import { DOP_APP_ORDER_SOURCE, adminOrderIncludes, loadAdminOrderWorklist, type AdminOrderRecord } from "./admin-order-worklist";
+import { orderItemImage } from "./order-item-image";
 import { Prisma } from "@prisma/client";
 import { StaffGuard, RequireRoles } from "./auth";
 import { digest, randomToken, hashPassword, verifyPassword } from "./security";
@@ -1477,8 +1478,9 @@ export class CommerceAdminController {
       });
       histories.set(orderId, history);
     }
-    return orders.map(({ groupOrder, sourceChannel, ...order }) => ({
+    return orders.map(({ groupOrder, sourceChannel, items, ...order }) => ({
       ...order,
+      items: items.map(({ product, ...item }) => ({ ...item, imagePath: orderItemImage({ ...item, product }) })),
       // A persisted checkout source or a legacy linked room proves an app sale.
       channel: sourceChannel === DOP_APP_ORDER_SOURCE || (sourceChannel === null && groupOrder) ? "DOP App" : null,
       statusHistory: histories.get(order.id) ?? [],

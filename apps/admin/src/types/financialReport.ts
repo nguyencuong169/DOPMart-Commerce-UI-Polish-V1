@@ -3,10 +3,12 @@ export type FinancialSummary = {
   completedOrderRevenue: number;
   completedOrderSubtotal: number;
   completedOrderMerchandiseDiscount: number;
-  completedOrderNetMerchandiseRevenue: number;
+  completedOrderNetMerchandiseRevenue: number | null;
   completedOrderShippingFee: number;
   completedOrderShippingDiscount: number;
-  completedOrderShippingCollected: number;
+  completedOrderShippingCollected: number | null;
+  completedOrderUnclassifiedDiscount: number;
+  completedOrderUnreconciledCount: number;
   completedOrderCogs: number | null;
   completedOrderCostComplete: boolean;
   completedOrderGrossProfitBeforeVoucher: number | null;
@@ -15,7 +17,7 @@ export type FinancialSummary = {
 
 export type DashboardStats = FinancialSummary & {
   ordersCreatedInPeriod: number;
-  dailyCompletedOrders: { createdAt: string; total: number; netMerchandiseRevenue: number }[];
+  dailyCompletedOrders: { createdAt: string; total: number; netMerchandiseRevenue: number | null }[];
 };
 
 export type RevenueOrder = {
@@ -25,8 +27,10 @@ export type RevenueOrder = {
   promotionCode: string | null;
   subtotal: number;
   merchandiseDiscount: number;
-  netMerchandiseRevenue: number;
-  shippingCollected: number;
+  netMerchandiseRevenue: number | null;
+  shippingCollected: number | null;
+  unclassifiedDiscount: number;
+  needsReconciliation: boolean;
   total: number;
   cogs: number | null;
   grossProfit: number | null;

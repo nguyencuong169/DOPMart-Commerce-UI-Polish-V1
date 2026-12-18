@@ -111,3 +111,7 @@ Tài liệu đặc tả **Design System** cho màn hình **Quản lý Đơn hàn
 - Dùng “Người nhận” cùng dòng “Tài khoản đặt” khi hai người khác nhau. Kênh DOP App được ghi cho checkout mới; đơn lịch sử thiếu căn cứ vẫn “Chưa xác định”. Hai kênh chưa ghi nhận không xuất hiện trong bộ lọc.
 - Trình tự đưa bản này vào DB hiện có: chạy migration bổ sung cột nguồn đơn trước khi đưa phiên bản API mới lên. Không dùng setup/reset để nâng cấp schema. Không hồi tố đơn cũ.
 - Khi phản hồi đổi trạng thái bị mất hoặc trả lỗi máy chủ, đọc lại danh sách và đúng đơn liên quan (kể cả khi đơn đã rời bộ lọc). Không gửi lại lệnh ghi. Chỉ báo trạng thái đã được đối chiếu; nếu chưa đọc được, yêu cầu làm mới trước khi thao tác.
+
+### Ảnh dòng hàng và đối chiếu doanh thu cũ
+- Ảnh minh họa trong ngăn chi tiết lấy theo SKU và quy cách đã lưu của từng dòng; ảnh bị thiếu hoặc bị lỗi thì dùng biểu tượng hộp trung tính. Đây là ảnh danh mục hiện tại, không phải ảnh lưu theo ngày mua. Không đưa ảnh vào bản in 80 mm.
+- Giá trị đơn giữ nguyên theo DB. Báo cáo tách riêng giảm chưa phân loại; khi không đủ căn cứ phân bổ giữa tiền hàng và phí giao, hiển thị “Chưa đủ dữ liệu” thay cho một con số phỏng đoán. Dashboard, báo cáo, CSV và lãi gộp dùng cùng quy tắc.
