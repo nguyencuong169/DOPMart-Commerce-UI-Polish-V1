@@ -111,6 +111,6 @@
 #viewport .shop-card .price-line :is(.price-unit,.card-size,.saving,.pack-count){font-size:max(.75rem,.8125em)}
 #drawer .grand b{font-weight:inherit}
 /* 14. Weights: 400 body, 500 labels, 600 titles and prices. b/strong default to 600 (UA 'bolder' gave 700, or 900 when nested). Dancing Script keeps its only cut, 700. */
-:where(b,strong){font-weight:600}
+:where(b,strong,h1,h2,h3,h4,h5,h6,th){font-weight:600}
 /* 15. No reflection on cards (detail keeps it): the name sits right under the product. */
 @media(min-width:801px) and (min-aspect-ratio:11/10){#viewport .tour-row .shop-card-link strong{margin-top:clamp(4px,.5vw,8px)}}
