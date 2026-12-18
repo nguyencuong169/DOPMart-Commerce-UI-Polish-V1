@@ -32,7 +32,9 @@ const failedUrl = ref('');
   color: var(--text-dim);
 }
 .order-item-thumb--receipt {
-  background: var(--surface-receipt-artwork);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--line-bright);
 }
 .order-item-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }

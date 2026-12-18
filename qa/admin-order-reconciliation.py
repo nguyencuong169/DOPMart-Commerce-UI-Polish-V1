@@ -232,7 +232,7 @@ with sync_playwright() as pw:
     page.get_by_role("button",name=re.compile("Làm mới")).click()
     expect(bill).to_contain_text(sale["id"])
     page.unroute(pattern,unavailable_once)
-    for width in [1440,768,375]:
+    for width in [1440,768,375,320]:
         page.set_viewport_size({"width":width,"height":900})
         page.goto("http://127.0.0.1:5174/orders")
         page.locator("input.pos-search").fill(sale["id"])
@@ -241,19 +241,26 @@ with sync_playwright() as pw:
         expect(page.locator(".receipt-80mm")).to_be_visible()
         names=page.locator(".receipt-80mm .r80-item-product img")
         expect(names).to_have_count(3)
-        assert page.locator(".receipt-80mm .order-item-thumb").evaluate_all(
-            "els => els.every(el => getComputedStyle(el).backgroundColor === 'rgb(255, 255, 255)')"
-        )
+        assert bill.evaluate("""el => {
+          const sheet = getComputedStyle(el);
+          return sheet.backgroundColor === "rgb(255, 255, 255)" && parseFloat(sheet.fontSize) >= 13
+            && Array.from(el.querySelectorAll(".order-item-thumb")).every(thumb => {
+              const style = getComputedStyle(thumb);
+              return style.backgroundColor === "rgba(0, 0, 0, 0)" && style.borderTopWidth === "0px";
+            }) && parseFloat(getComputedStyle(el.querySelector(".r80-grand-total")).fontSize) >= 16
+            && el.scrollWidth <= el.clientWidth + 1;
+        }""")
+        assert bill.locator(".r80-item-product small").first.evaluate("el => parseFloat(getComputedStyle(el).fontSize)") >= 12
         for path in ("sku-00355/box.webp","sku-00355/packshot.webp","sku-07617/packshot.webp"):
             expect(names.and_(page.locator(f"img[src$='{path}']"))).to_have_count(1)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-        if width==375:
+        if width in (375,320):
             shots=os.getenv("DOP_ORDER_RECONCILIATION_SHOTS")
             if shots:
                 Path(shots).mkdir(parents=True,exist_ok=True)
                 page.locator('.r80-item-product').last.evaluate("el => el.scrollIntoView({block: 'center'})")
                 names.evaluate_all("async els => { await Promise.all(els.map(img => img.decode())); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); }")
-                page.screenshot(path=str(Path(shots)/"anh-dung-quy-cach.png"),animations="disabled")
+                page.screenshot(path=str(Path(shots)/f"bill-ro-net-{width}px.png"),animations="disabled")
     packid="unit-00355-pack"
     mutate_fixture('UPDATE "ProductUnit" SET multiplier=6,name=$2 WHERE id=$1',[packid,"Lốc 6 hộp"])
     try:
@@ -266,7 +273,7 @@ with sync_playwright() as pw:
         expect(bill).to_contain_text("75.100đ")
     finally:
         mutate_fixture('UPDATE "ProductUnit" SET multiplier=4,name=$2 WHERE id=$1',[packid,"Lốc 4 hộp"])
-    print("PASS: white receipt artwork, single Dashboard→Orders receipt, 404/retry, saved unit survives catalog edit.",flush=True)
+    print("PASS: verified borderless artwork and white readable bill, single Dashboard→Orders receipt, 404/retry, saved unit survives catalog edit.",flush=True)
     mutate_fixture('UPDATE "Order" SET "shippingFee"=3000,total=11000 WHERE id=$1',[legacy_id])
     page.goto("http://127.0.0.1:5174/")
     expect(page.locator("#revenueBarSvg .bar-col-group").last).to_have_attribute("data-val","—")
@@ -277,7 +284,7 @@ with sync_playwright() as pw:
     expect(legacy_card).to_contain_text("Chưa đủ dữ liệu")
     browser.close()
 mutate_fixture('DELETE FROM "Order" WHERE id=$1',[legacy_id])
-print("PASS: exact SKU/unit images in Dashboard and receipt drawer at 1440/768/375; legacy Dashboard, report UI and CSV agree.",flush=True)
+print("PASS: exact SKU/unit images in Dashboard and receipt drawer at 1440/768/375/320; legacy Dashboard, report UI and CSV agree.",flush=True)
 # A purchase made before local midnight must still count at the time it was delivered.
 mutate_fixture('UPDATE "Order" SET "createdAt"=$1 WHERE id=$2',[utc_string(start-timedelta(minutes=1)),sale["id"]])
 assert verify(start,till_now())==after

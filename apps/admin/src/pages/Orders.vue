@@ -1423,19 +1423,19 @@ onUnmounted(() => {
 }
 .receipt-80mm {
   position: relative;
-  background: #F8FAFC;
+  background: var(--surface-receipt-paper);
   color: #0F172A;
   padding: 22px 18px 24px;
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.55;
+  font-size: var(--fs-sm);
+  line-height: 1.52;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
   border-left: 1px solid #CBD5E1;
   border-right: 1px solid #CBD5E1;
   margin-top: 10px;
   overflow-wrap: anywhere;
 }
-.r80-channel, .r80-foot-status { font-size: 10px; color: #334155; font-weight: 700; }
+.r80-channel, .r80-foot-status { font-size: var(--fs-xs); color: #334155; font-weight: 700; }
 .receipt-80mm::before,
 .receipt-80mm::after {
   content: "";
@@ -1448,14 +1448,14 @@ onUnmounted(() => {
 }
 .receipt-80mm::before {
   top: -7px;
-  background-image: linear-gradient(135deg, transparent 50%, #F8FAFC 50%),
-                    linear-gradient(225deg, transparent 50%, #F8FAFC 50%);
+  background-image: linear-gradient(135deg, transparent 50%, var(--surface-receipt-paper) 50%),
+                    linear-gradient(225deg, transparent 50%, var(--surface-receipt-paper) 50%);
   background-position: 0 0, 6px 0;
 }
 .receipt-80mm::after {
   bottom: -7px;
-  background-image: linear-gradient(45deg, transparent 50%, #F8FAFC 50%),
-                    linear-gradient(315deg, transparent 50%, #F8FAFC 50%);
+  background-image: linear-gradient(45deg, transparent 50%, var(--surface-receipt-paper) 50%),
+                    linear-gradient(315deg, transparent 50%, var(--surface-receipt-paper) 50%);
   background-position: 0 0, 6px 0;
 }
 .r80-store-head {
@@ -1476,7 +1476,7 @@ onUnmounted(() => {
 }
 .r80-title {
   text-align: center;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
   letter-spacing: 0.05em;
   color: #090C10;
@@ -1484,7 +1484,6 @@ onUnmounted(() => {
 }
 .r80-delivery-info { overflow-wrap: anywhere; }
 .r80-delivery-info > strong { display: block; margin-bottom: 6px; }
-.r80-meta-row--address b { max-width: 65%; text-align: right; white-space: normal; overflow-wrap: anywhere; }
 .r80-meta-grid {
   display: flex;
   flex-direction: column;
@@ -1492,14 +1491,16 @@ onUnmounted(() => {
   padding: 9px 0 10px;
   margin-bottom: 6px;
   border-bottom: 1px dashed #94A3B8;
-  font-size: 11px;
+  font-size: var(--fs-sm);
   color: #1E293B;
 }
 .r80-meta-row {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
+.r80-meta-row > * { min-width: 0; }
+.r80-meta-row > :last-child { flex: 0 1 auto; max-width: 66%; text-align: right; }
 .r80-status-stamp {
   display: flex;
   align-items: center;
@@ -1508,7 +1509,7 @@ onUnmounted(() => {
   margin: 10px 0 8px;
   padding: 7px 10px;
   border-radius: 5px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 800;
   letter-spacing: 0.04em;
   border: 1.5px dashed currentColor;
@@ -1536,23 +1537,28 @@ onUnmounted(() => {
   padding: 9px 0;
   border-bottom: 1px dotted #CBD5E1;
 }
+.r80-item > :last-child { flex-shrink: 0; text-align: right; }
+.r80-item-product small, .r80-item > small { font-size: var(--fs-xs); }
 .r80-item-product { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .r80-item-product > span:last-child { min-width: 0; overflow-wrap: anywhere; }
-.r80-item-product :deep(.order-item-thumb) { width: 32px; height: 32px; }
+.r80-item-product :deep(.order-item-thumb) { width: 34px; height: 34px; }
 .r80-grand-total {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
+  gap: 8px;
   padding: 10px 0;
   margin: 10px 0 12px;
   border-top: 1.5px solid #0F172A;
   border-bottom: 1.5px solid #0F172A;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 800;
 }
+.r80-grand-total > :last-child { flex-shrink: 0; }
 .r80-foot-note {
   text-align: center;
   padding-top: 6px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 800;
   color: #0F172A;
   display: flex;
@@ -1598,6 +1604,8 @@ onUnmounted(() => {
   .pos-filter-select { min-height: 44px; font-size: 16px; }
 }
 @media (max-width: 640px) {
+  .pos-right-panel { padding-inline: 12px; }
+  .receipt-80mm { padding-inline: 14px; }
   .pos-filter-select { width: 100%; }
   .pos-mini-tabs { width: 100%; }
 }
