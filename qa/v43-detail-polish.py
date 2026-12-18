@@ -1,4 +1,5 @@
 """Read-only visual regression with API-shaped fixtures and checked-in packshots."""
+import re
 import os
 from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
@@ -11,7 +12,7 @@ with sync_playwright() as p:
         page=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
         errors=[]
         page.on("pageerror",lambda error:errors.append(str(error)))
-        page.route("**/api/products?*",lambda r: r.fulfill(json=products))
+        page.route(re.compile(r"/api/products(\?.*)?$"),lambda r: r.fulfill(json=products))
         page.route("**/api/categories",lambda r: r.fulfill(json=[{"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"}]))
         page.route("**/uploads/products/**",lambda r: r.fulfill(path=assets / urlparse(r.request.url).path.lstrip("/")) if (assets / urlparse(r.request.url).path.lstrip("/")).is_file() else r.fulfill(status=404))
         def open_card(name):

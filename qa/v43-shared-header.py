@@ -18,13 +18,15 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={"width":width,"height":height},has_touch=compact,reduced_motion="reduce")
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
-        page.route("**/api/products?*",lambda r:r.fulfill(json=products))
+        page.route(re.compile(r"/api/products(\?.*)?$"),lambda r:r.fulfill(json=products))
         page.route("**/api/categories",lambda r:r.fulfill(json=[{"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"}]))
         page.route("**/api/**",lambda r:r.fallback() if re.search(r"/api/(products|categories)\b",r.request.url) else r.fulfill(json=[]))
         page.route("**/uploads/**",lambda r:r.fulfill(path=assets/urlparse(r.request.url).path.lstrip("/")) if (assets/urlparse(r.request.url).path.lstrip("/")).is_file() else r.fulfill(status=404))
         header=page.locator("#topbar")
         nav=header.locator("#nav")
-        menu=header.get_by_role("button",name="Mở menu",exact=True)
+        # Since the app bar, phones open the menu from the account button; sections live in the bottom tab bar.
+        menu=header.get_by_role("button",name="Tài khoản và tiện ích",exact=True)
+        tabbar=page.locator(".app-tabbar")
         panel=page.locator("#stage>.screen:last-child")
         expected=None
         for route,active in [("",""),("san-pham","Sản phẩm"),("khuyen-mai","Khuyến mãi"),("combo","Combo"),("dang-nhap",""),("dang-ky","")]:
@@ -36,6 +38,11 @@ with sync_playwright() as pw:
             if compact:
                 expect(nav).to_be_hidden()
                 expect(menu).to_be_visible()
+                if route in ("","san-pham","khuyen-mai","combo"):
+                    expect(tabbar.get_by_role("button")).to_have_count(4)
+                    current=tabbar.locator("[aria-current=page]")
+                    if active: expect(current).to_have_attribute("aria-label",active)
+                    else: expect(current).to_have_count(0)
             else:
                 expect(nav.get_by_role("button")).to_have_count(4)
                 expect(nav).to_be_visible()

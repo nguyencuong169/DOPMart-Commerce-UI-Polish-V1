@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     if os.environ.get("V43_ONLY_REDUCED"):cases=cases[-1:]
     for w,h,preference in cases:
         page=browser.new_page(viewport=dict(width=w,height=h),has_touch=w<800,reduced_motion=preference)
-        page.route("**/api/products?*",lambda r:r.fulfill(json=products))
+        page.route(re.compile(r"/api/products(\?.*)?$"),lambda r:r.fulfill(json=products))
         page.route("**/api/categories",lambda r:r.fulfill(json=[{"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"}]))
         page.route("**/uploads/products/**",lambda r:r.fulfill(path=assets/urlparse(r.request.url).path.lstrip("/")))
         page.add_init_script("""(()=>{

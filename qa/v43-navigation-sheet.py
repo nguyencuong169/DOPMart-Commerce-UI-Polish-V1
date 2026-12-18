@@ -34,7 +34,8 @@ with sync_playwright() as pw:
         page.route("**/api/**", respond)
         page.route("**/uploads/**", lambda r: r.fulfill(path=assets / urlparse(r.request.url).path.lstrip("/"))
                    if (assets / urlparse(r.request.url).path.lstrip("/")).is_file() else r.fulfill(status=404))
-        opener = page.get_by_role("button", name="Mở menu" if mobile else "Tài khoản và tiện ích", exact=True)
+        # Since the app bar, phones also open the menu from the account button.
+        opener = page.get_by_role("button", name="Tài khoản và tiện ích", exact=True)
         dialog = page.get_by_role("dialog", name="Menu", exact=True)
         active = dialog.locator(".menu-list [aria-current=page]")
 
@@ -157,14 +158,14 @@ with sync_playwright() as pw:
             page.goto(root + "/")
             for label, title in [
                 ("Voucher", "Voucher"), ("Đặt hàng nhóm", "Đặt hàng nhóm"),
-                ("Rao vặt văn phòng · Demo", "Rao vặt văn phòng"),
-                ("Gian hàng liên kết · Demo", "Gian hàng liên kết"),
+                ("Rao vặt văn phòng · Sắp có", "Rao vặt văn phòng"),
+                ("Gian hàng liên kết · Sắp có", "Gian hàng liên kết"),
                 ("Chia sẻ", "Chia sẻ"),
             ]:
                 select(label)
                 target = page.get_by_role("dialog", name=title, exact=True)
                 expect(target).to_be_visible()
-                if "· Demo" in label:
+                if "· Sắp có" in label:
                     expect(target.get_by_role("button", name="Mở demo")).to_be_visible()
                 if label == "Chia sẻ":
                     expect(target.get_by_role("textbox", name="Nội dung chia sẻ")).to_have_value(

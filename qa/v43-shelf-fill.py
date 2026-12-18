@@ -1,4 +1,5 @@
 """Compare real shelf WAAPI keyframes with the supplied DOP-Mart.htm."""
+import re
 import os
 from urllib.parse import urlparse
 from playwright.sync_api import expect,sync_playwright
@@ -58,7 +59,7 @@ with sync_playwright() as pw:
         page.add_init_script(hook)
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))
-        page.route("**/api/products?*",lambda r:r.fulfill(json=items))
+        page.route(re.compile(r"/api/products(\?.*)?$"),lambda r:r.fulfill(json=items))
         page.route("**/api/categories",lambda r:r.fulfill(json=[{"id":"snacks","name":"Snack"},{"id":"candy","name":"Kẹo"}]))
         page.route("**/uploads/products/**",lambda r:r.fulfill(path=assets/urlparse(r.request.url).path.lstrip("/"),content_type="image/webp"))
         page.goto(root+"/#san-pham")

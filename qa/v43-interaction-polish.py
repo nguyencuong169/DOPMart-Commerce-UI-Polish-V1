@@ -8,7 +8,7 @@ from v43_detail_fixtures import assets, products, root, shots
 
 
 def configure(page):
-    page.route("**/api/products?*", lambda route: route.fulfill(json=products))
+    page.route(re.compile(r"/api/products(\?.*)?$"), lambda route: route.fulfill(json=products))
     page.route("**/api/categories", lambda route: route.fulfill(json=[
         {"id": "drinks", "name": "Đồ uống"}, {"id": "candy", "name": "Kẹo"},
     ]))

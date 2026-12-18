@@ -1,4 +1,5 @@
 """Check the merged V43 motion, browser history and authenticated cart API contract."""
+import re
 import os
 from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
@@ -9,7 +10,7 @@ with sync_playwright() as pw:
   page=browser.new_page(viewport=dict(width=width,height=height),reduced_motion=motion,has_touch=width<800)
   errors=[]; writes=[]
   page.on("pageerror",lambda error: errors.append(str(error)))
-  page.route("**/api/products?*",lambda r:r.fulfill(json=products))
+  page.route(re.compile(r"/api/products(\?.*)?$"),lambda r:r.fulfill(json=products))
   page.route("**/api/categories",lambda r:r.fulfill(json=[{"id":"drinks","name":"Đồ uống"},{"id":"candy","name":"Kẹo"}]))
   page.route("**/uploads/products/**",lambda r:r.fulfill(path=assets/urlparse(r.request.url).path.lstrip("/")) if (assets/urlparse(r.request.url).path.lstrip("/")).is_file() else r.fulfill(status=404))
   page.route("**/api/commerce/cart**",lambda r:(writes.append((r.request.url,r.request.post_data_json)),r.fulfill(json={})) if r.request.method=="PUT" else r.fulfill(json=[]))
