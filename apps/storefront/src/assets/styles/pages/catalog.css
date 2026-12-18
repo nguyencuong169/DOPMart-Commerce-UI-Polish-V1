@@ -1730,6 +1730,23 @@
   min-height: 2lh;
 }
 
+/* In search, reserve the second title line for the text that distinguishes the SKU. */
+#catalog-view .product-grid .commerce-product-card .product-title--search-variant {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+}
+.product-title--search-variant .product-title__search-main {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.product-title--search-variant .product-title__search-variant {
+  display: block;
+  overflow-wrap: normal;
+}
+
 /* Desktop: "Xóa bộ lọc" sits beside the result count instead of inside the filter row.
    Adding a fifth control to that row made the toolbar wrap and grow by ~74px at 1440px. */
 .catalog-meta-reset { display: none; }

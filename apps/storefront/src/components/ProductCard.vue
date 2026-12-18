@@ -7,6 +7,7 @@ import { commerce, wishlistPending } from '../stores/commerce';
 import { useTransientConfirmation } from '../composables/useTransientConfirmation';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
+import type { SearchCardTitle } from '../utils/searchCardTitle';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { stockLimit } from '../utils/guestCart';
 import { formatMoney } from '../utils/formatMoney';
@@ -23,7 +24,7 @@ import {
 import { comboComposition, comboComponents } from '../stores/catalog';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = withDefaults(
-  defineProps<{ product: Product; loading?: boolean; eager?: boolean; shelfContext?: ShelfBadgeContext }>(),
+  defineProps<{ product: Product; loading?: boolean; eager?: boolean; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
@@ -65,6 +66,11 @@ const specLine = computed(() =>
 );
 // Accessible names carry the spec, so same-name products stay distinguishable.
 const titleLabel = computed(() => {
+  if (props.searchTitle) {
+    const visible = `${props.searchTitle.main} ${props.searchTitle.variant}`;
+    const label = withCardSpec(visible, props.product);
+    return visible === props.product.name ? label : `${label}. Tên đầy đủ: ${props.product.name}`;
+  }
   const label = withCardSpec(props.product.name, props.product);
   return label === props.product.name ? undefined : label;
 });
@@ -205,12 +211,19 @@ onBeforeUnmount(() => {
     <div class="commerce-card-copy">
       <RouterLink
         class="product-title"
+        :class="{ 'product-title--search-variant': searchTitle }"
         :aria-label="titleLabel"
         :to="{ name: 'pdp', query: { id: product.id } }"
         :title="product.name"
         :aria-disabled="loading || undefined"
         @click="loading && $event.preventDefault()"
-      >{{ product.name }}</RouterLink>
+      >
+        <template v-if="searchTitle">
+          <span class="product-title__search-main">{{ searchTitle.main }}</span>
+          <span class="product-title__search-variant">{{ searchTitle.variant }}</span>
+        </template>
+        <template v-else>{{ product.name }}</template>
+      </RouterLink>
       <div v-if="specLine || (stockInfo.isLow && !soldOut)" class="commerce-card-subinfo">
         <span v-if="specLine" class="commerce-units-tag" :class="{ 'commerce-units-tag--contents': isCombo }" :title="specLine">{{ specLine }}</span>
         <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->

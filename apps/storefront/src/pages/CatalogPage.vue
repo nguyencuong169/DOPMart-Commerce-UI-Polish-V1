@@ -23,6 +23,7 @@ import DopSelect from "../components/common/DopSelect.vue";
 import { inertOutside, trapTab } from "../utils/modalFocus";
 import { describeEmptyCatalog, type CatalogEmptyAction } from "../utils/catalogEmpty";
 import { formatMoney } from "../utils/formatMoney";
+import { buildSearchCardTitles } from "../utils/searchCardTitle";
 import { DEFAULT_FILTERS, PAGE_SIZE, clampPage, pageWindow, catalogPriceOptions, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from "../utils/catalogNavigation";
 
 import { actions } from "../runtime/storefront";
@@ -162,6 +163,7 @@ const emptyCopy=computed(()=>describeEmptyCatalog({
   hasFilters:hasActiveFilters.value,
   hasProducts:products.length>0,
 }));
+const searchCardTitles = computed(() => catalog.query.trim() ? buildSearchCardTitles(products) : undefined);
 const pages=computed(()=>pageWindow(catalog.page,totalPages.value));
 const approximate=computed(()=>catalog.query.trim()&&filtered.value.length>0&&searchHits.value.some(hit=>hit.approximate&&filtered.value.some(p=>p.id===hit.product.id)));
 const start = computed(() =>
@@ -325,7 +327,7 @@ function count(id: string) {
             <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
             <div v-else-if="filtered.length" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }">
                 <ProductGrid
-                  :items="pageItems" :eager-count="4"
+                  :items="pageItems" :eager-count="4" :search-card-titles="searchCardTitles"
                   @wish="actions.toggleWish"
                 />
               </div>
