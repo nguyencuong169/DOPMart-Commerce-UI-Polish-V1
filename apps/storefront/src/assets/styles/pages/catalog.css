@@ -1239,7 +1239,18 @@
 }
 
 #catalog-view .catalog-results-surface.purchase-panel {
+  /* Reserve the sixth desktop slot for the category sidebar. */
+  --commerce-max-columns: 5;
   padding: clamp(14px, 1.8vw, 22px);
+}
+
+/* On desktop the packshot stage grows with the actual card track, not the viewport. */
+@media (min-width: 960px) {
+  #catalog-view .catalog-results-surface .commerce-product-card:not(.commerce-combo-card) .product-media {
+    height: auto;
+    min-height: 150px;
+    aspect-ratio: 1;
+  }
 }
 
 #catalog-view .catalog213-results {

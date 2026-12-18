@@ -6,7 +6,7 @@
 
 .storefront-layout :is(#catalog-view, #storefront-view, #deals-view, #cart-view, #pdp-view, #account-view) .commerce-grid-rail .product-grid.commerce-adaptive-grid {
   display: grid;
-  grid-template-columns: repeat(calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0)), minmax(0, 1fr));
+  grid-template-columns: repeat(min(var(--commerce-max-columns, 6), calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0))), minmax(0, 1fr));
   gap: clamp(10px, 1.25vw, 20px);
 }
 
