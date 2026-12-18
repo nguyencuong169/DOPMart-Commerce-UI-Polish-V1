@@ -625,13 +625,13 @@ async function toggleComboStatus(code: string) {
   const combo = catalog.combos.find(item => item.code === code);
   if (!combo || comboWrites.value.has(code)) return;
   comboWrites.value.add(code);
-  const { opening, payload } = comboSellingToggle(combo);
+  const { opening, status: nextStatus } = comboSellingToggle(combo);
   try {
-    const updated = await catalog.updateCombo(combo.id, payload);
+    const updated = await catalog.updateComboSellingStatus(combo.id, nextStatus);
     const status = comboStatusDetails(updated);
     showToast(opening ? `Đã bật bán · ${status.label}` : 'Đã tắt bán combo', opening && status.group !== 'active' ? 'amber' : 'neon');
-  } catch {
-    showToast('Không cập nhật được combo', 'coral');
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'Không cập nhật được combo', 'coral', 5500);
   } finally {
     comboWrites.value.delete(code);
   }

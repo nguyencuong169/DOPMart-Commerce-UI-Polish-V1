@@ -105,6 +105,41 @@ await call('/admin/orders/'+marginOrder.id,'PATCH',{status:'cancelled'},staff);
 await call('/admin/combos/'+marginCombo.id,'PUT',{comboPrice:140000},staff,400);
 console.log('PASS: explicit combo discounts match persisted SKU sale prices and reject inconsistent combo price edits');
 
+// Selling switches are independent of price writes, but stale explicit pricing
+// must not be a way to reopen a paused combo on either staff endpoint.
+const marginPath = '/admin/combos/' + marginCombo.id;
+const sellingPath = marginPath + '/selling-status';
+const legacyMarginPath = '/combos/' + marginCombo.id;
+const marginCartPath = '/commerce/cart/' + encodeURIComponent(marginOffer);
+await call(marginCartPath, 'PUT', { quantity: 1 }, token);
+await call('/admin/products/' + marginA, 'PATCH', {name:'QA margin A',category,price:120000,active:true}, staff);
+const reviewedBeforePause = await call('/commerce/quote','POST',{productIds:[marginOffer]},token);
+assert.equal(reviewedBeforePause.total, 150000);
+await call(sellingPath, 'PATCH', { status: 'paused' }, token, 401);
+await call(sellingPath, 'PATCH', { status: 'paused', comboPrice: 1 }, staff, 400);
+const fullyPaused = await call(sellingPath, 'PATCH', { status: 'paused' }, staff);
+assert.equal(fullyPaused.status, 'paused'); assert.equal(fullyPaused.isActive, true);
+assert.equal(fullyPaused.comboPrice, 150000); assert.equal(fullyPaused.quantitySold, 0);
+assert.equal(fullyPaused.availableSets, 0);
+assert.ok((await call('/admin/combos','GET',undefined,staff)).some(c=>c.id===marginCombo.id&&c.status==='paused'));
+await call('/products/' + encodeURIComponent(marginOffer), 'GET', undefined, undefined, 404);
+await call('/commerce/quote','POST',{productIds:[marginOffer]},token,409);
+await call('/commerce/checkout','POST',{...body,...review(reviewedBeforePause),key:id+'-after-pause',productIds:[marginOffer]},token,409);
+assert.equal(await physicalStock(marginA),5);
+await call(sellingPath, 'PATCH', { status: 'active' }, staff, 400);
+await call(marginPath, 'PUT', { status: 'active', isActive: true }, staff, 400);
+await call(legacyMarginPath, 'PUT', { status: 'active' }, staff, 400);
+await call(legacyMarginPath, 'PUT', { comboPrice: 100 }, staff, 400);
+assert.equal((await call(marginPath,'GET',undefined,staff)).status,'paused');
+await call(marginPath, 'PUT', { comboPrice: 160000 }, staff);
+assert.equal((await call(sellingPath, 'PATCH', { status: 'active' }, staff)).status, 'active');
+assert.equal((await call('/commerce/quote','POST',{productIds:[marginOffer]},token)).total,160000);
+await call(marginCartPath,'PUT',{quantity:0},token);
+await call(marginPath, 'DELETE', undefined, staff);
+await call(sellingPath, 'PATCH', { status: 'active' }, staff, 404);
+await call(legacyMarginPath, 'PUT', { status: 'active', isActive: true }, staff, 404);
+console.log('PASS: price drift cannot block pause or bypass re-enable, checkout or archive guards');
+
 // Voucher quote breakdown and immutable checkout-time promotion snapshots.
 const voucherProduct=product+'-voucher-snapshot';
 await call('/admin/promotions/QA20K','PUT',{kind:'fixed',value:20000,minimum:0,active:true},staff);

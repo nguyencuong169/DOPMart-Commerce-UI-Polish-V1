@@ -1,8 +1,9 @@
 import { resolveSaleUnit } from './sale-unit';
-import { Controller, Get, Post, Put, Delete, Param, Body, NotFoundException, BadRequestException, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Delete, Param, Body, NotFoundException, BadRequestException, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { comboAvailable, comboHoursValid, comboAvailabilityReason } from './combo-domain';
 import { PrismaService } from './prisma.service';
+import { assertConfiguredComboPrice, readComboSellingStatus, setComboSellingStatus } from './combo-selling';
 import { StaffGuard, RequireRoles } from './auth';
 
 const managers = ['SUPER_ADMIN', 'STORE_MANAGER', 'PRODUCT_MANAGER'];
@@ -50,7 +51,7 @@ export class ComboAdminController {
 
   @Get()
   @RequireRoles(...managers)
-  @ApiOperation({ summary: 'List all combos with items resolved' })
+  @ApiOperation({ summary: 'List non-archived combos with items resolved' })
   async list() {
     const combos = await this.db.combo.findMany({
       where: { isActive: true },
@@ -157,12 +158,27 @@ export class ComboAdminController {
     return this.resolveCombo(combo);
   }
 
+  @Patch(':id/selling-status')
+  @RequireRoles(...managers)
+  @ApiOperation({ summary: 'Enable or pause selling without modifying combo configuration' })
+  async updateSellingStatus(@Param('id') id: string, @Body() data: unknown) {
+    const status = readComboSellingStatus(data);
+    if (!status) throw new BadRequestException('Chỉ chấp nhận trạng thái bán active hoặc paused');
+    return this.resolveCombo(await setComboSellingStatus(this.db, id, status));
+  }
+
   @Put(':id')
   @RequireRoles(...managers)
   @ApiOperation({ summary: 'Update combo' })
   async update(@Param('id') id: string, @Body() data: UpdateComboDto) {
+    const status = readComboSellingStatus(data, true);
+    if (status) return this.resolveCombo(await setComboSellingStatus(this.db, id, status));
     const existing = await this.db.combo.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Combo not found');
+    if (!existing.isActive && data.isActive === true) {
+      throw new NotFoundException('Combo không tồn tại hoặc đã lưu trữ');
+    }
+
 
     validateSchedule(data);
     if(data.name!==undefined&&(typeof data.name!=='string'||!data.name.trim()||data.name.trim().length>200))throw new BadRequestException('Tên Combo không hợp lệ');
@@ -190,17 +206,18 @@ export class ComboAdminController {
 
     }
 
-    const effectiveItems = data.items ?? await this.db.comboItem.findMany({where:{comboId:id},select:{productId:true,qty:true,discountPct:true}});
-    const effectiveComboPrice = data.comboPrice ?? existing.comboPrice;
-    if (effectiveItems.length && effectiveItems.every(item => item.discountPct !== null && item.discountPct !== undefined)) {
-      let calculated = 0;
-      for (const item of effectiveItems) {
-        const product = await this.db.product.findUniqueOrThrow({ where: { id: item.productId }, include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}} });
-        calculated += Math.round(resolveSaleUnit(product)!.price * item.qty * (100 - item.discountPct!) / 100);
-      }
-      if (calculated !== effectiveComboPrice) {
-        throw new BadRequestException('Giá combo không khớp tổng giá sau khi áp dụng % giảm từng sản phẩm');
-      }
+    const effectiveItems = data.items ?? await this.db.comboItem.findMany({
+      where: { comboId: id }, select: { productId: true, qty: true, discountPct: true },
+    });
+    if (effectiveItems.length && effectiveItems.every(item => item.discountPct != null)) {
+      const configuredItems = await Promise.all(effectiveItems.map(async item => ({
+        ...item,
+        product: await this.db.product.findUniqueOrThrow({
+          where: { id: item.productId },
+          include: { units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
+        }),
+      })));
+      assertConfiguredComboPrice(configuredItems, data.comboPrice ?? existing.comboPrice);
     }
 
     const combo = await this.db.combo.update({

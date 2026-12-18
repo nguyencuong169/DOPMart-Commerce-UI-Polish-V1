@@ -4,7 +4,9 @@ import PosModalSheet from './PosModalSheet.vue';
 import PosSelect from './PosSelect.vue';
 import { adminRequest } from '../../auth';
 import { useAdmin } from '../../store';
-import { money, retailPriceFromCost, weightedAverageCost, type AdminProduct } from '../../domain';
+import { money, type AdminProduct } from '../../domain';
+import { baseSaleUnit, stockUnitName } from '../../utils/baseSaleUnit';
+import { receiptPricePreview } from '../../utils/receiptPricePreview';
 
 interface Props {
   isOpen: boolean;
@@ -42,18 +44,13 @@ const selectedProduct = computed(() =>
   products.value.find((p) => p.id === form.value.productId),
 );
 
-const projectedCost = computed(() => {
+const preview = computed(() => {
   const p = selectedProduct.value;
   if (!p || !Number.isSafeInteger(form.value.quantity) || form.value.quantity <= 0 || !Number.isSafeInteger(form.value.unitCost) || form.value.unitCost < 0) return null;
-  if (p.stock === 0) return form.value.unitCost;
-  if (!p.costKnown) return null;
-  return weightedAverageCost(p.stock, p.costPrice ?? 0, form.value.quantity, form.value.unitCost);
+  return receiptPricePreview({ ...p, hasBaseSalePrice: baseSaleUnit(p) !== null }, form.value.quantity, form.value.unitCost, 1);
 });
-
-const projectedRetailPrice = computed(() => {
-  if (projectedCost.value === null || projectedCost.value <= 0) return null;
-  return retailPriceFromCost(projectedCost.value);
-});
+const projectedCost = computed(() => preview.value?.nextCost ?? null);
+const projectedRetailPrice = computed(() => preview.value?.nextPrice ?? null);
 
 async function loadProducts() {
   try {
@@ -122,10 +119,10 @@ async function handleConfirm() {
       reference,
       supplierName: supplier,
       notes: form.value.note.trim() || 'Nhập bổ sung nhanh từ màn hình quản trị',
-      items: [{ productId: form.value.productId, quantity: qty, unitCost }],
+      items: [{ productId: form.value.productId, quantity: qty, unitCost, unitName: selectedProduct.value ? stockUnitName(selectedProduct.value) : undefined }],
     });
     await adminRequest(`/inventory/receipts/${encodeURIComponent(receipt.id)}/confirm`, 'POST', {});
-    await catalog.load();
+    await catalog.load().catch(() => undefined);
     emit('submitted');
     emit('update:isOpen', false);
     form.value = { productId: '', quantity: 1, unitCost: 0, supplierName: 'Nhập bổ sung', note: '' };
@@ -183,7 +180,7 @@ function handleCancel() {
           </div>
 
           <div class="stock-in-field">
-            <label class="pos-label mono">ĐƠN GIÁ NHẬP (VNĐ)</label>
+            <label class="pos-label mono">ĐƠN GIÁ NHẬP (VNĐ)<template v-if="selectedProduct"> / {{ stockUnitName(selectedProduct) }}</template></label>
             <input
               type="number"
               v-model.number="form.unitCost"
@@ -207,10 +204,10 @@ function handleCancel() {
         </div>
 
         <div v-if="selectedProduct" class="stock-preview-box">
-          <div>Tồn kho hiện tại: <b class="mono">{{ selectedProduct.stock }} {{ selectedProduct.unit }}</b> → Sau nhập: <b class="mono">{{ selectedProduct.stock + Math.max(0, form.quantity || 0) }} {{ selectedProduct.unit }}</b></div>
+          <div>Tồn kho hiện tại: <b class="mono">{{ selectedProduct.stock }} {{ stockUnitName(selectedProduct) }}</b> → Sau nhập: <b class="mono">{{ selectedProduct.stock + Math.max(0, form.quantity || 0) }} {{ stockUnitName(selectedProduct) }}</b></div>
           <div v-if="projectedCost !== null">Giá vốn bình quân mới: <b class="mono">{{ money(projectedCost) }}</b></div>
           <div v-else>Giá vốn bình quân: <b class="mono">Chưa đủ dữ liệu giá vốn tồn cũ</b></div>
-          <div v-if="projectedRetailPrice !== null">Giá bán niêm yết tự động (115%): <b class="mono">{{ money(projectedRetailPrice) }}</b></div>
+          <div v-if="projectedRetailPrice !== null">Giá bán cơ sở tự động (115%): <b class="mono">{{ money(projectedRetailPrice) }}</b></div>
         </div>
 
         <div class="stock-in-field">

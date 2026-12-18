@@ -224,14 +224,14 @@ function closePanel() {
 async function toggleCombo(c: Combo) {
   if(saving.value||confirmOpen.value)return;
   saving.value=true;
-  const { opening, payload } = comboSellingToggle(c);
+  const { opening, status: nextStatus } = comboSellingToggle(c);
   try {
-    const updated = await s.updateCombo(c.id, payload);
+    const updated = await s.updateComboSellingStatus(c.id, nextStatus);
     if (selectedCombo.value?.id === updated.id) selectedCombo.value = updated;
     const status = comboStatusDetails(updated);
     showToast(opening ? `Đã bật bán · ${status.label}` : 'Đã tắt bán combo', opening && status.group !== 'active' ? 'amber' : 'neon');
-  } catch {
-    showToast('Không cập nhật được combo', 'coral');
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'Không cập nhật được combo', 'coral', 5500);
   } finally {
     saving.value = false;
   }

@@ -93,3 +93,7 @@ Tài liệu đặc tả **Design System** cho màn hình **Quản lý Đơn hàn
 - Hiển thị bộ đếm theo kỳ, kênh và từ khóa hiện tại. Chỉ có nút lọc nhanh khi trạng thái có việc; 0 đơn hiển thị nhãn trung tính.
 - Ở 860 px trở xuống, hiển thị hành động theo trạng thái, hai bộ lọc gọn và danh sách ngay sau đó. Tổng giá trị đơn chưa hủy nằm cuối danh sách và không được gọi là doanh thu đã giao.
 - “Xem đơn & biên lai” mở bảng chi tiết. Nút “In biên lai 80mm” trong bảng này gọi hộp thoại in thật và giữ mẫu in hiện có.
+
+### Đối soát số liệu danh sách (2026-12-18)
+- Bộ đếm tính theo kỳ Việt Nam, kênh và từ khóa trước khi chọn trạng thái. Khi chọn trạng thái, tổng tiền và tổng số đơn tính trên toàn bộ kết quả của trạng thái đó, không riêng trang đang mở.
+- Dùng thanh phân trang Admin chung, hiện dải dòng đang xem và tổng kết quả. Khi đổi trang bằng bàn phím, trả focus về tiêu đề danh sách. Đóng chi tiết đơn vẫn trả focus về nơi mở nếu nút còn hiện.

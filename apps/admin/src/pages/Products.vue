@@ -24,6 +24,7 @@ import { importStockCell } from "../utils/productSavePayload";
 import { resolveAdminProductImageUrl } from "../utils/productImage";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import { matchesAdminSearch } from "../utils/adminSearch";
+import { baseSaleUnit, stockUnitName } from "../utils/baseSaleUnit";
 import type {
   ProductStatusFilter,
   ProductSortMode,
@@ -56,9 +57,19 @@ const categoryNames = computed(() => new Map(catalog.categories.map(({ id, name 
 function categoryName(key: string) {
   return categoryNames.value.get(key) ?? "Danh mục chưa xác định";
 }
-function baseUnit(product: AdminProduct) {
-  return product.units?.find((unit) => unit.multiplier === 1)?.name.trim()
-    || product.baseUnit?.trim() || product.unit?.trim() || "đơn vị";
+const baseUnit = stockUnitName;
+const basePrice = (product: AdminProduct) => baseSaleUnit(product)?.price ?? null;
+function formatBasePrice(product: AdminProduct) {
+  const price = basePrice(product);
+  return price === null ? "Chưa xác định" : formatVnd(price);
+}
+function draftUnits(product: AdminProduct) {
+  const base = baseSaleUnit(product);
+  const units = product.units?.filter(unit => unit !== base).map(unit => ({ ...unit })) ?? [];
+  // If the SKU was configured with packs only, require a price for a real base unit
+  // rather than saving any pack price as the per-stock-unit price.
+  return [base ? { ...base, isDefault: base.isDefault ?? units.length === 0, sortOrder: base.sortOrder ?? 0 }
+    : { name: product.baseUnit ?? "", multiplier: 1, price: NaN, isDefault: units.length === 0, sortOrder: 0 }, ...units];
 }
 
 const draft = ref<AdminProduct | null>(null);
@@ -245,7 +256,7 @@ const filteredProducts = computed<AdminProduct[]>(() => {
       return a.stock - b.stock;
     }
     if (sortMode.value === "stock_asc") return a.stock - b.stock;
-    if (sortMode.value === "price_desc") return b.price - a.price;
+    if (sortMode.value === "price_desc") return (basePrice(b) ?? -1) - (basePrice(a) ?? -1);
     if (sortMode.value === "name_asc")
       return a.name.localeCompare(b.name, "vi");
     return 0;
@@ -505,17 +516,10 @@ function edit(p?: AdminProduct) {
   draft.value = p
     ? {
         ...p,
-        units: p.units?.length
-          ? p.units.map((unit) => ({ ...unit }))
-          : [
-              {
-                name: p.unit || "đơn vị",
-                multiplier: 1,
-                price: p.price,
-                isDefault: true,
-                sortOrder: 0,
-              },
-            ],
+        unit: baseSaleUnit(p)?.name ?? p.baseUnit ?? "",
+        price: basePrice(p) ?? NaN,
+        oldPrice: baseSaleUnit(p)?.oldPrice ?? null,
+        units: draftUnits(p),
         sku: p.id,
         selling: p.active,
       }
@@ -811,6 +815,10 @@ function onCsvFile(event: Event) {
             warnings.push(
               "Giá vốn SKU hiện có không cập nhật qua import; hãy dùng phiếu nhập kho để tính lại giá vốn bình quân.",
             );
+          const existingBase = existing && baseSaleUnit(existing);
+          if (existing?.units?.length && !existingBase) errors.push("SKU chưa có quy cách cơ sở. Hãy bổ sung trong màn hình Sửa trước khi nhập CSV.");
+          const incomingUnit = idx.unit >= 0 ? get("unit") : "";
+          const inventoryUnit = incomingUnit || existingBase?.name || existing?.unit;
           const product: AdminProduct = {
             ...existing,
             id,
@@ -823,7 +831,11 @@ function onCsvFile(event: Event) {
             selling: existing?.selling ?? true,
             sku: id,
             active: existing?.active ?? true,
-            unit: idx.unit >= 0 ? get("unit") : existing?.unit,
+            unit: inventoryUnit,
+            ...(existing?.units?.length && existingBase ? {
+              units: [{ ...existingBase, price, name: inventoryUnit || existingBase.name },
+                ...existing.units.filter(unit => unit !== existingBase)],
+            } : {}),
             brand: idx.brand >= 0 ? get("brand") : existing?.brand,
             origin: idx.origin >= 0 ? get("origin") : existing?.origin,
             desc: idx.desc >= 0 ? get("desc") : existing?.desc,
@@ -1168,7 +1180,7 @@ watchEffect(() =>
               </td>
               <td>{{ categoryName(p.category) }}</td>
               <td class="mono price-cell">
-                {{ formatVnd(p.price) }} <span class="catalog-unit">/ {{ baseUnit(p) }}</span>
+                {{ formatBasePrice(p) }} <span v-if="basePrice(p) !== null" class="catalog-unit">/ {{ baseUnit(p) }}</span>
               </td>
               <td>
                 <div class="stock-cell-box">
@@ -1284,7 +1296,7 @@ watchEffect(() =>
             >
           </div>
           <div class="catalog-mobile-meta">
-            <span><b>{{ formatVnd(p.price) }}</b> / {{ baseUnit(p) }} · {{ categoryName(p.category) }}</span>
+            <span><b>{{ formatBasePrice(p) }}</b><template v-if="basePrice(p) !== null"> / {{ baseUnit(p) }}</template> · {{ categoryName(p.category) }}</span>
             <span><b>{{ getStockMeta(p).available }} {{ baseUnit(p) }} khả dụng</b> · Tồn {{ getStockMeta(p).stock }} · Định mức {{ getStockMeta(p).target }}<template v-if="p.reservedQuantity"> · Giữ {{ p.reservedQuantity }}</template></span>
           </div>
           <div class="m-prod-foot">
@@ -1587,15 +1599,15 @@ watchEffect(() =>
                 }}</b>
               </div>
               <div class="detail-meta-row">
-                <span>Giá bán</span
+                <span>Giá bán cơ sở</span
                 ><b class="mono"
-                  >{{ formatVnd(rightPanelProduct.price) }} / {{ baseUnit(rightPanelProduct) }}<template
-                    v-if="rightPanelProduct.costKnown && (rightPanelProduct.costPrice ?? 0) > 0"
+                  >{{ formatBasePrice(rightPanelProduct) }}<template v-if="basePrice(rightPanelProduct) !== null"> / {{ baseUnit(rightPanelProduct) }}</template><template
+                    v-if="basePrice(rightPanelProduct) !== null && rightPanelProduct.costKnown && (rightPanelProduct.costPrice ?? 0) > 0"
                   >
                     · lãi
                     {{
                       grossMarginPct(
-                        rightPanelProduct.price,
+                        basePrice(rightPanelProduct) ?? 0,
                         rightPanelProduct.costPrice ?? 0,
                       )
                     }}%</template
@@ -1985,7 +1997,7 @@ watchEffect(() =>
       :preselect-product-id="stockInProductId"
       :preselect-quantity="stockInQuantity"
       @update:is-open="stockInModalOpen = $event"
-      @submitted="() => showToast('Đã nhập kho & cập nhật giá vốn/giá bán 115%', 'neon')"
+      @submitted="() => showToast('Đã xác nhận phiếu và ghi nhận nhập kho', 'neon')"
     />
     <!-- TOAST -->
   </div>

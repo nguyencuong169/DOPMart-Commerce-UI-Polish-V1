@@ -18,6 +18,7 @@ import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import type { ProductSkuItem } from "../types/admin";
 import { resolveAdminProductImageUrl } from "../utils/productImage";
+import { receiptUnit } from "../utils/orderDisplay";
 import { matchesAdminSearch } from "../utils/adminSearch";
 import { isPeriodKey, latestRequest, vietnamDayKey, vietnamPeriod, type PeriodKey } from "../composables/periodFilter";
 import type { DashboardStats } from "../types/financialReport";
@@ -70,6 +71,16 @@ const statsError = ref("");
 const error = ref("");
 const loading = ref(false);
 const catalogLoaded = ref(false);
+const ordersLoaded = ref(false);
+const statsLoading = ref(false);
+const maySeeReports = computed(() => canVisit("/reports"));
+const maySeeOrders = computed(() => canVisit("/orders"));
+const maySeeCatalog = computed(() => canVisit("/products"));
+const maySeeCombos = computed(() => canVisit("/combos"));
+const maySeeInventory = computed(() => canVisit("/inventory"));
+const hasDashboardAccess = computed(() =>
+  maySeeReports.value || maySeeOrders.value || maySeeCatalog.value || maySeeInventory.value
+);
 
 type RealOrder = {
   id: string;
@@ -83,7 +94,15 @@ type RealOrder = {
   total: number;
   recipient: string;
   createdAt: string;
-  items: { productId: string; productNameAtSale?: string | null; quantity: number; unitPrice: number }[];
+  items: {
+    id: string;
+    productId: string;
+    productNameAtSale?: string | null;
+    quantity: number;
+    unitPrice: number;
+    unitName?: string | null;
+    unitMultiplier?: number;
+  }[];
 };
 const realOrders = ref<RealOrder[]>([]);
 
@@ -122,14 +141,14 @@ function openReport(kpi: string) {
   if (kpi === "Doanh thu") {
     router.push({ path: "/reports", query: { period: activePeriod.value } });
   } else if (kpi === "Đơn hàng") {
-    router.push("/orders");
+    void router.push({ path: "/orders", query: { period: activePeriod.value } });
   } else {
     openReorder();
   }
 }
 
 function openReorder(sku?: string) {
-  if (!canVisit("/inventory")) return;
+  if (!maySeeInventory.value) return;
   void router.push({ path: "/inventory", query: { focus: "reorder", ...(sku ? { sku } : {}) } });
 }
 
@@ -171,7 +190,9 @@ const chartDays = ref(vietnamPeriod(activePeriod.value).chartDays);
 const beginStatsRequest = latestRequest();
 
 async function loadDashboardStats() {
+  if (!maySeeReports.value) return;
   const isLatest = beginStatsRequest();
+  statsLoading.value = true;
   const { chartDays: requestedDays, ...range } = vietnamPeriod(activePeriod.value);
   statsError.value = "";
   try {
@@ -187,11 +208,13 @@ async function loadDashboardStats() {
     if (!isLatest()) return;
     stats.value = null;
     statsError.value = "Không tải được thống kê theo kỳ đã chọn. Vui lòng thử lại.";
+  } finally {
+    if (isLatest()) statsLoading.value = false;
   }
 }
 
 function setPeriod(period: string): void {
-  if (!isPeriodKey(period)) return;
+  if (!maySeeReports.value || !isPeriodKey(period) || period === activePeriod.value) return;
   activePeriod.value = period;
   stats.value = null;
   periodFlash.value = true;
@@ -201,69 +224,55 @@ function setPeriod(period: string): void {
 }
 
 async function refreshDashboard() {
-  if (loading.value) return;
+  if (!hasDashboardAccess.value || loading.value) return;
   loading.value = true;
   error.value = "";
+  const failures: string[] = [];
+  function loadPart(task: Promise<unknown>, label: string) {
+    return task.catch(() => { failures.push(label); });
+  }
   try {
     await Promise.all([
-      loadDashboardStats(),
-      catalog.load().then(() => {
-        catalogLoaded.value = true;
-      }),
-      catalog.loadCombos(),
-      adminRequest<RealOrder[]>("/orders").then((orders) => {
-        realOrders.value = orders;
-      }),
+      maySeeReports.value ? loadDashboardStats() : undefined,
+      maySeeCatalog.value || maySeeInventory.value
+        ? loadPart(catalog.load().then(() => { catalogLoaded.value = true; }), "danh mục sản phẩm và kho")
+        : undefined,
+      maySeeCombos.value && maySeeOrders.value
+        ? loadPart(catalog.loadCombos(), "combo")
+        : undefined,
+      maySeeOrders.value
+        ? loadPart(adminRequest<RealOrder[]>("/orders").then((orders) => {
+            realOrders.value = orders;
+            ordersLoaded.value = true;
+          }), "đơn hàng gần đây")
+        : undefined,
     ]);
-  } catch {
-    error.value = "Không thể làm mới đầy đủ dữ liệu tổng quan. Vui lòng thử lại.";
+    if (failures.length) error.value = `Không tải được ${failures.join(", ")}. Vui lòng thử lại.`;
   } finally {
     loading.value = false;
   }
 }
 
-// Provide header actions for AdminShell
 const shellActions = provideHeaderActions();
 watchEffect(() =>
-  shellActions.setActions([
-    {
-      type: "period-group",
+  shellActions.setActions(hasDashboardAccess.value ? [
+    ...(maySeeReports.value ? [{
+      type: "period-group" as const,
       periods: periods.map((p) => ({ label: periodLabels.value[p], value: p })),
       activeValue: activePeriod.value,
       onChange: setPeriod,
-    },
+    }] : []),
     {
       type: "button",
-      label: "↻ Làm mới",
+      label: loading.value ? "Đang tải…" : "↻ Làm mới",
       variant: "filter",
+      disabled: loading.value,
       onClick: refreshDashboard,
     },
-  ])
+  ] : [])
 );
 
-onMounted(async () => {
-  loading.value = true;
-  error.value = "";
-  await loadDashboardStats();
-  try {
-    await catalog.load();
-    await catalog.loadCombos();
-    catalogLoaded.value = true;
-  } catch {
-    catalogLoaded.value = false;
-    error.value =
-      error.value ||
-      "Không tải được dữ liệu sản phẩm & kho. Kiểm tra kết nối và thử lại.";
-  }
-  try {
-    realOrders.value = await adminRequest<RealOrder[]>("/orders");
-  } catch {
-    error.value =
-      error.value || "Không tải được danh sách đơn hàng. Kiểm tra kết nối và thử lại.";
-  } finally {
-    loading.value = false;
-  }
-});
+onMounted(refreshDashboard);
 
 const revenueToday = computed(() => stats.value?.completedOrderNetMerchandiseRevenue ?? null);
 const ordersToday = computed(() => stats.value?.ordersCreatedInPeriod ?? null);
@@ -335,48 +344,41 @@ const barDays = computed(() => {
 const barX = (i: number) => 34 + i * 54;
 const barY = (h: number) => BAR_BASELINE_Y - h;
 
-// Horizontal proportion bars from catalog categories (sorted descending by SKU count)
-const categoryMap: Record<string, { label: string; color: string; order: number }> = {
-  drinks: { label: "Đồ uống", color: "var(--cat-drink)", order: 0 },
-  snacks: { label: "Snack", color: "var(--cat-snack)", order: 1 },
-  noodles: { label: "Mì & ăn liền", color: "var(--cat-noodle)", order: 2 },
-  candy: { label: "Bánh kẹo", color: "var(--cat-sweet)", order: 3 },
-  dry: { label: "Đồ khô", color: "var(--cat-dry)", order: 4 },
-  combo: { label: "Combo", color: "var(--cat-combo)", order: 5 },
+// Colors are visual accents only; category membership and labels come from the catalog.
+const categoryColors: Readonly<Record<string, string>> = {
+  drinks: "var(--cat-drink)",
+  snacks: "var(--cat-snack)",
+  noodles: "var(--cat-noodle)",
+  candy: "var(--cat-sweet)",
+  dry: "var(--cat-dry)",
+  combo: "var(--cat-combo)",
 };
-
-const categoryBars = computed(() => {
-  if (!catalogLoaded.value) return [];
-  const counts: Record<string, number> = {};
-  catalog.products
-    .filter((p) => p.active)
-    .forEach((p) => {
-      if (categoryMap[p.category]) {
-        counts[p.category] = (counts[p.category] || 0) + 1;
-      }
-    });
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  if (!total) return [];
-  return Object.entries(categoryMap)
-    .filter(([k]) => counts[k])
-    .sort((a, b) => counts[b[0]] - counts[a[0]] || a[1].order - b[1].order)
-    .map(([k, m]) => {
-      const count = counts[k];
-      const pctNum = Math.round((count / total) * 100);
-      return {
-        key: k,
-        cat: m.label,
-        count,
-        pctNum,
-        pct: `${pctNum}%`,
-        color: m.color,
-      };
-    });
-});
-
-const totalActiveCatalogCount = computed(() =>
-  categoryBars.value.reduce((sum, item) => sum + item.count, 0)
+const categoryById = computed(() => new Map(catalog.categories.map(c => [c.id, c])));
+const activeCatalogProducts = computed(() =>
+  catalogLoaded.value ? catalog.products.filter(p => p.active) : []
 );
+const totalActiveCatalogCount = computed(() => activeCatalogProducts.value.length);
+const categoryBars = computed(() => {
+  const total = totalActiveCatalogCount.value;
+  if (!total) return [];
+  const counts = new Map<string, number>();
+  for (const product of activeCatalogProducts.value) {
+    counts.set(product.category, (counts.get(product.category) ?? 0) + 1);
+  }
+  return [...counts].map(([key, count]) => {
+    const category = categoryById.value.get(key);
+    const pctNum = (count / total) * 100;
+    return {
+      key, count, pctNum,
+      cat: category?.name || key || "Chưa phân loại",
+      sortOrder: category?.sortOrder ?? Number.MAX_SAFE_INTEGER,
+      pct: `${Math.round(pctNum)}%`,
+      color: Object.hasOwn(categoryColors, key) ? categoryColors[key] : "var(--sky)",
+    };
+  }).sort((a, b) =>
+    b.count - a.count || a.sortOrder - b.sortOrder || a.cat.localeCompare(b.cat, "vi")
+  );
+});
 
 const allRealOrders = computed(() =>
   [...realOrders.value]
@@ -387,7 +389,7 @@ const allRealOrders = computed(() =>
       const prodNames = o.items
         .map((i) => {
           const p = catalog.products.find((pp) => pp.id === i.productId);
-          return p ? p.name : i.productId;
+          return i.productNameAtSale || p?.name || i.productId;
         })
         .join(", ");
       return {
@@ -396,7 +398,7 @@ const allRealOrders = computed(() =>
         products: prodNames || "Sản phẩm",
         total: o.total,
         status,
-        statusLabel: statusLabelMap.value[status],
+        statusLabel: dashboardOrderStatusLabel(o.status),
       };
     })
     .filter((o) => matchesAdminSearch(searchQuery.value, o.id, o.customer, o.products, o.statusLabel))
@@ -414,7 +416,7 @@ function mappedOrderStatus(o: RealOrder): OrderStatus {
 const lowStockProducts = computed(() =>
   catalogLoaded.value
     ? catalog.products
-        .filter((p) => p.active && p.stock < p.target && matchesAdminSearch(searchQuery.value, p.id, p.name, p.category))
+        .filter((p) => p.active && p.stock < p.target && matchesAdminSearch(searchQuery.value, p.id, p.name, p.category, categoryById.value.get(p.category)?.name, p.unit))
         .sort((a, b) => a.stock - b.stock)
     : []
 );
@@ -429,16 +431,20 @@ const statusTone = ref<StatusTone>({
   cancel: "coral",
 });
 
-const statusLabelMap = ref<Record<OrderStatus, string>>({
-  done: "Đã giao",
-  go: "Đang giao",
-  wait: "Chờ duyệt",
-  cancel: "Đã hủy",
-});
+const dashboardOrderStatusLabels: Readonly<Record<string, string>> = {
+  completed: "Đã giao",
+  confirmed: "Đã xác nhận",
+  shipping: "Đang giao",
+  pending: "Chờ duyệt",
+  cancelled: "Đã hủy",
+};
+function dashboardOrderStatusLabel(status: string) {
+  return Object.hasOwn(dashboardOrderStatusLabels, status) ? dashboardOrderStatusLabels[status] : "Chưa xác định";
+}
 
 function receiptFootStatusText(status: string): string {
   if (status === "completed") return "Đã thanh toán & hoàn tất hóa đơn";
-  if (status === "cancelled") return "Đơn hàng đã hủy";
+  if (status === "cancelled") return "Đơn hàng đã hủy. Không cần thanh toán.";
   return "Chờ xác nhận / thanh toán COD khi nhận hàng";
 }
 </script>
@@ -447,8 +453,12 @@ function receiptFootStatusText(status: string): string {
   <PosSkeleton v-if="loading" :lines="3" :blocks="2" />
   <PosError v-if="error" :message="error" tone="coral" />
 
+  <PosAlertBar v-if="!hasDashboardAccess" tone="sky">
+    Tài khoản này chưa được cấp quyền xem các mục tổng quan.
+  </PosAlertBar>
+
   <PosAlertBar
-    v-if="urgentSkuCount > 0"
+    v-if="maySeeInventory && urgentSkuCount > 0"
     :tone="kpiOutVal > 0 ? 'coral' : 'amber'"
   >
     <span>
@@ -456,15 +466,16 @@ function receiptFootStatusText(status: string): string {
       <template v-if="kpiOutVal"> · {{ kpiOutVal }} hết hàng</template>
       <template v-if="kpiLowVal"> · {{ kpiLowVal }} dưới định mức</template>
     </span>
-    <template v-if="canVisit('/inventory')" #actions>
+    <template #actions>
       <PosButton tone="primary" @click="openReorder()">Xem mã cần nhập</PosButton>
     </template>
   </PosAlertBar>
 
   <PosError v-if="statsError" :message="statsError" tone="coral" />
 
-  <section class="pos-bento-2 pos-bento-grow dashboard-operations" aria-label="Việc cần theo dõi">
-    <div class="receipt-ticket" id="ordersSection">
+  <section v-if="maySeeOrders || maySeeInventory" class="pos-bento-2 pos-bento-grow dashboard-operations"
+    :class="{ 'dashboard-bento-single': !maySeeOrders || !maySeeInventory }" aria-label="Việc cần theo dõi">
+    <div v-if="maySeeOrders" class="receipt-ticket" id="ordersSection">
       <PosPanelHead title="Đơn hàng gần đây" :subtitle="allRealOrders.length > 5 ? 'Cuộn danh sách để xem thêm.' : undefined" />
       <div
         class="pos-table-wrap dashboard-scroll"
@@ -484,7 +495,7 @@ function receiptFootStatusText(status: string): string {
             </tr>
           </thead>
           <tbody id="ordersBody">
-            <tr v-if="!allRealOrders.length">
+            <tr v-if="ordersLoaded && !allRealOrders.length">
               <td colspan="6" class="recent-empty">{{ searchQuery.trim() ? 'Không có đơn gần đây phù hợp.' : 'Chưa có đơn hàng.' }}</td>
             </tr>
             <tr
@@ -535,7 +546,7 @@ function receiptFootStatusText(status: string): string {
               </td>
               <td style="white-space: nowrap">
                 <PosStatusTag
-                  :label="statusLabelMap[o.status]"
+                  :label="o.statusLabel"
                   :tone="statusTone[o.status]"
                 />
               </td>
@@ -549,7 +560,7 @@ function receiptFootStatusText(status: string): string {
         </table>
       </div>
       <div class="mobile-orders-list" aria-label="Đơn hàng gần đây">
-        <div v-if="!allRealOrders.length" class="recent-empty">{{ searchQuery.trim() ? 'Không có đơn gần đây phù hợp.' : 'Chưa có đơn hàng.' }}</div>
+        <div v-if="ordersLoaded && !allRealOrders.length" class="recent-empty">{{ searchQuery.trim() ? 'Không có đơn gần đây phù hợp.' : 'Chưa có đơn hàng.' }}</div>
         <div
           v-for="o in allRealOrders"
           :key="`m-${o.id}`"
@@ -560,7 +571,7 @@ function receiptFootStatusText(status: string): string {
           <div class="m-dash-order-top">
             <div class="m-dash-order-id mono">{{ o.id }} • {{ o.customer }}</div>
             <PosStatusTag
-              :label="statusLabelMap[o.status]"
+              :label="o.statusLabel"
               :tone="statusTone[o.status]"
             />
           </div>
@@ -596,17 +607,17 @@ function receiptFootStatusText(status: string): string {
         </div>
       </div>
       <div class="recent-orders-footer">
-        <span>{{ allRealOrders.length }} / {{ Math.min(realOrders.length, RECENT_ORDER_LIMIT) }} đơn gần nhất</span
-        ><button v-if="canVisit('/orders')" type="button" class="act-btn" @click="router.push('/orders')">
+        <span v-if="ordersLoaded">{{ allRealOrders.length }} / {{ Math.min(realOrders.length, RECENT_ORDER_LIMIT) }} đơn gần nhất</span
+        ><button type="button" class="act-btn" @click="openReport('Đơn hàng')">
           Xem tất cả đơn hàng ›
         </button>
       </div>
     </div>
 
-    <div class="receipt-ticket" id="stockSection">
+    <div v-if="maySeeInventory" class="receipt-ticket" id="stockSection">
       <PosPanelHead
         title="Tồn kho cần nhập"
-        :tagLabel="`${lowStockProducts.length} mã`"
+        :tagLabel="catalogLoaded ? (searchQuery.trim() ? `${lowStockProducts.length} / ${urgentSkuCount} mã` : `${urgentSkuCount} mã`) : ''"
         tagTone="amber"
       />
 
@@ -623,7 +634,6 @@ function receiptFootStatusText(status: string): string {
           type="button"
           class="stock-row"
           :aria-label="`Xem tồn kho ${p.name}: còn ${p.stock}, định mức ${p.target} ${p.unit ?? ''}`"
-          :disabled="!canVisit('/inventory')"
           @click="openReorder(p.id)"
         >
           <span class="stock-main">
@@ -646,7 +656,7 @@ function receiptFootStatusText(status: string): string {
           </span>
         </button>
       </div>
-      <div v-else class="empty-stock">
+      <div v-else-if="catalogLoaded" class="empty-stock">
         <p style="color: var(--text-dim); font-size: var(--fs-xs)">
           {{ searchQuery.trim() ? 'Không có sản phẩm cần nhập kho phù hợp.' : 'Không có sản phẩm nào cần nhập kho.' }}
         </p>
@@ -655,8 +665,10 @@ function receiptFootStatusText(status: string): string {
   </section>
 
   <!-- Chỉ số và xu hướng nằm sau danh sách việc cần theo dõi. -->
-  <section class="pos-kpis" aria-label="Chỉ số vận hành">
-    <KpiTicketCard
+  <section v-if="maySeeReports || maySeeInventory" class="pos-kpis"
+    :class="{ 'dashboard-kpis-without-stock': maySeeReports && !maySeeInventory, 'dashboard-bento-single': !maySeeReports }"
+    aria-label="Chỉ số vận hành">
+    <KpiTicketCard v-if="maySeeReports"
       :item="{
         id: 'rev',
         code: 'Doanh thu',
@@ -681,7 +693,7 @@ function receiptFootStatusText(status: string): string {
                   10 +
                 '%)'
               : '')
-          : 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN',
+          : (stats ? 'CHƯA ĐỦ DỮ LIỆU GIÁ VỐN' : statsLoading ? 'ĐANG TẢI' : 'CHƯA CÓ DỮ LIỆU'),
         deltaTone:
           stats?.completedOrderCostComplete &&
           (stats.completedOrderNetProfit ?? 0) < 0
@@ -689,12 +701,11 @@ function receiptFootStatusText(status: string): string {
             : 'sky',
         tone: 'neon',
         hero: true,
-        hint: canVisit('/reports') ? 'Chi tiết ›' : undefined,
+        hint: 'Chi tiết ›',
       }"
-      :interactive="canVisit('/reports')"
-      @select="canVisit('/reports') && openReport('Doanh thu')"
+      @select="openReport('Doanh thu')"
     />
-    <KpiTicketCard
+    <KpiTicketCard v-if="maySeeReports"
       :item="{
         id: 'bills',
         code: 'Đơn hàng',
@@ -709,12 +720,12 @@ function receiptFootStatusText(status: string): string {
         delta: stats ? stats.completedOrders + ' đơn giao xong trong kỳ' : 'CHƯA CÓ DỮ LIỆU',
         deltaTone: 'sky',
         tone: 'sky',
-        hint: canVisit('/orders') ? 'Chi tiết ›' : undefined,
+        hint: maySeeOrders ? 'Chi tiết ›' : undefined,
       }"
-      :interactive="canVisit('/orders')"
-      @select="canVisit('/orders') && openReport('Đơn hàng')"
+      :interactive="maySeeOrders"
+      @select="maySeeOrders && openReport('Đơn hàng')"
     />
-    <KpiTicketCard
+    <KpiTicketCard v-if="maySeeInventory"
       :item="{
         id: 'stock',
         code: 'Tồn kho',
@@ -724,15 +735,15 @@ function receiptFootStatusText(status: string): string {
         delta: !catalogLoaded ? 'Chưa có dữ liệu' : urgentSkuCount ? 'Hết hàng hoặc dưới định mức' : 'Không có mã cần nhập',
         deltaTone: 'warn',
         tone: urgentSkuCount ? 'amber' : 'sky',
-        hint: canVisit('/inventory') ? 'Xem kho ›' : undefined,
+        hint: 'Xem kho ›',
       }"
-      :interactive="canVisit('/inventory')"
-      @select="canVisit('/inventory') && openReport('Tồn kho')"
+      @select="openReport('Tồn kho')"
     />
   </section>
 
-  <section class="pos-bento-2" aria-label="Xu hướng và cơ cấu sản phẩm">
-    <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
+  <section v-if="maySeeReports || maySeeCatalog" class="pos-bento-2"
+    :class="{ 'dashboard-bento-single': !maySeeReports || !maySeeCatalog }" aria-label="Xu hướng và cơ cấu sản phẩm">
+    <div v-if="maySeeReports" class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
       <PosPanelHead
         title="Giá trị đơn hoàn thành 7 ngày"
         subtitle="Doanh thu thuần tiền hàng sau voucher · theo ngày giao xong (giờ Việt Nam)"
@@ -845,11 +856,11 @@ function receiptFootStatusText(status: string): string {
     </div>
 
     <!-- TỶ TRỌNG DANH MỤC -->
-    <div class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
+    <div v-if="maySeeCatalog" class="receipt-ticket" :class="{ 'period-flash': periodFlash }">
       <PosPanelHead
         title="Cơ cấu sản phẩm theo danh mục"
         subtitle="Tỷ lệ số sản phẩm đang kinh doanh theo danh mục"
-        :tagLabel="`${totalActiveCatalogCount} SKU • ${categoryBars.length} nhóm`"
+        :tagLabel="catalogLoaded ? `${totalActiveCatalogCount} SKU • ${categoryBars.length} nhóm` : ''"
         tagTone="neon"
       />
 
@@ -863,12 +874,12 @@ function receiptFootStatusText(status: string): string {
           v-for="item in categoryBars"
           :key="item.key"
           class="cat-bar-row"
-          :class="{ active: activeCategory === item.cat }"
+          :class="{ active: activeCategory === item.key }"
           role="listitem"
           tabindex="0"
-          @mouseenter="setActiveCategory(item.cat)"
+          @mouseenter="setActiveCategory(item.key)"
           @mouseleave="clearActiveCategory"
-          @focus="setActiveCategory(item.cat)"
+          @focus="setActiveCategory(item.key)"
           @blur="clearActiveCategory"
         >
           <div class="cat-bar-meta">
@@ -882,12 +893,12 @@ function receiptFootStatusText(status: string): string {
           <div class="cat-bar-track" aria-hidden="true">
             <div
               class="cat-bar-fill"
-              :style="{ width: `${Math.max(item.pctNum, 2)}%`, background: item.color }"
+              :style="{ width: `${item.pctNum}%`, background: item.color }"
             ></div>
           </div>
         </div>
       </div>
-      <div v-else class="cat-bars-empty">
+      <div v-else-if="catalogLoaded" class="cat-bars-empty">
         Chưa có dữ liệu sản phẩm đang kinh doanh.
       </div>
     </div>
@@ -931,13 +942,13 @@ function receiptFootStatusText(status: string): string {
               class="r80-status-stamp"
               :class="
                   'r80-status-stamp--' +
-                    (mappedOrderStatus(selectedOrder) as any)
+                    mappedOrderStatus(selectedOrder)
                 "
             >
               <span>TRẠNG THÁI BILL</span>
               <span>
                 {{
-                  statusLabelMap[mappedOrderStatus(selectedOrder)] || selectedOrder.status
+                  dashboardOrderStatusLabel(selectedOrder.status)
                 }}
               </span>
             </div>
@@ -956,9 +967,9 @@ function receiptFootStatusText(status: string): string {
             <div
               v-for="i in selectedOrder.items"
               class="r80-item"
-              :key="`item-${i.productId}`"
+              :key="i.id"
             >
-              <span>{{ i.productNameAtSale || productName(i.productId) }} (×{{ i.quantity }})</span>
+              <span>{{ i.productNameAtSale || productName(i.productId) }} · {{ receiptUnit(i) }}</span>
               <b> {{ (i.unitPrice * i.quantity).toLocaleString("vi-VN") }}đ </b>
             </div>
             <div v-if="selectedOrder.subtotal !== undefined" class="r80-item" style="border-bottom: none; padding-bottom: 2px">
@@ -2123,6 +2134,12 @@ function receiptFootStatusText(status: string): string {
     display: flex;
   }
 }
+/* Role-scoped sections use the full row when there is only one authorized panel. */
+.dashboard-bento-single { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 861px) {
+  .dashboard-kpis-without-stock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Prioritize the operational work queue; charts can continue below the fold. */
 .dashboard-operations {
   align-items: start;

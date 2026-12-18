@@ -44,6 +44,12 @@ Mỗi gói Combo hỗ trợ 2 lớp thời gian hoạt động đồng thời:
 1. **Khoảng ngày hiệu lực (`startDate` $\rightarrow$ `endDate`):** Ví dụ mở bán theo mùa lễ hội `15/12/2026 – 25/12/2026`.
 2. **Khung giờ mở bán trong ngày (`dailyHours`):** Ví dụ *Combo Bữa Sáng `06:00 – 10:30`*, *Combo Xế Chiều `13:30 – 22:00`*. Ngoài khung giờ này, trạng thái hiển thị `Theo khung giờ` để thu ngân nhận biết.
 
+### 2.4. Bật / tắt bán trong Admin hiện hành
+
+- Hai màn hình **Combo bán** và **Khuyến mãi → Ưu đãi trong combo** dùng chung thao tác trạng thái. Tắt bán chỉ chuyển sang “Tạm ngừng”, giữ combo trong danh sách, không ghi giá, tồn kho, số đã bán hoặc dữ liệu đơn.
+- Tắt bán vẫn được phép khi giá SKU thành phần đã thay đổi. Với combo cấu hình tỷ lệ giảm từng món, nếu tổng giá không còn khớp, **Bật bán** bị chặn và hướng dẫn chỉnh giá tại **Combo bán**. Sau khi sửa giá, người vận hành chủ động bật lại. Lịch bán, tồn khả dụng và hạn mức vẫn do máy chủ áp dụng.
+- Bản ghi không còn hoạt động ở cấp lưu trữ (`isActive=false`) không được bật lại bằng công tắc bán. Không suy đoán bản ghi cũ là tạm ngừng chỉ từ nhãn trạng thái; không tự khôi phục.
+
 ---
 
 ## 3. Phân Loại 4 Kịch Bản Voucher Khuyến Mãi

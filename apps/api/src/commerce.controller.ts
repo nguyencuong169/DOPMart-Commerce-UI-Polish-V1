@@ -12,6 +12,7 @@ import {
   Delete,
   Body,
   Param,
+  Query,
   Req,
   Headers,
   UseGuards,
@@ -21,6 +22,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
+import { adminOrderIncludes, loadAdminOrderWorklist, type AdminOrderRecord } from "./admin-order-worklist";
 import { Prisma } from "@prisma/client";
 import { StaffGuard, RequireRoles } from "./auth";
 import { digest, randomToken, hashPassword, verifyPassword } from "./security";
@@ -1408,22 +1410,33 @@ export class CommerceController {
 export class CommerceAdminController {
   constructor(private db: PrismaService) {}
   @Get("orders") @RequireRoles(...sales) async orders() {
-    const orders = await this.db.order.findMany({
-      include: {
-        items: true,
-        combos: true,
-        groupOrder: { select: { id: true } },
-        customer: { select: { name: true, email: true } },
-      },
-      orderBy: { createdAt: "desc" },
+    // Keep the existing latest-orders contract for Dashboard and prior consumers.
+    return this.withOrderHistory(this.db, await this.db.order.findMany({
+      include: adminOrderIncludes,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 100,
-    });
+    }));
+  }
+  @Get("orders/worklist") @RequireRoles(...sales) async orderWorklist(@Query() query: Record<string, unknown>) {
+    return this.db.$transaction(async tx => {
+      const result = await loadAdminOrderWorklist(tx, query);
+      return { ...result, rows: await this.withOrderHistory(tx, result.rows) };
+    }, { isolationLevel: "RepeatableRead" });
+  }
+  @Get("orders/:id") @RequireRoles(...sales) async orderDetails(@Param("id") id: string) {
+    return this.db.$transaction(async tx => {
+      const order = await tx.order.findUnique({ where: { id }, include: adminOrderIncludes });
+      if (!order) throw new NotFoundException();
+      return (await this.withOrderHistory(tx, [order]))[0];
+    }, { isolationLevel: "RepeatableRead" });
+  }
+  private async withOrderHistory(tx: Prisma.TransactionClient, orders: AdminOrderRecord[]) {
     const statuses = ["confirmed", "shipping", "completed", "cancelled"];
     const actions = orders.flatMap((o) =>
       statuses.map((status) => "ORDER:" + o.id + ":" + status),
     );
     const logs = actions.length
-      ? await this.db.auditLog.findMany({
+      ? await tx.auditLog.findMany({
           where: { action: { in: actions } },
           orderBy: [{ createdAt: "asc" }, { id: "asc" }],
           select: { id: true, action: true, staffId: true, createdAt: true },
@@ -1433,7 +1446,7 @@ export class CommerceAdminController {
       ...new Set(logs.flatMap((log) => (log.staffId ? [log.staffId] : []))),
     ];
     const staff = staffIds.length
-      ? await this.db.staff.findMany({
+      ? await tx.staff.findMany({
           where: { id: { in: staffIds } },
           select: { id: true, name: true },
         })

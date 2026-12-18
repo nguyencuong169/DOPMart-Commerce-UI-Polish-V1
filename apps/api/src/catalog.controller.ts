@@ -76,6 +76,9 @@ export class CatalogController {
 
 function publicListing<T extends SellableProduct & {inventory:{quantity:number;reservedQuantity:number}|null}>(p:T){
  // Use the same sale unit as pricing and combos. A missing unit photo is not a different pack.
- return {...sanitizePublicProduct(p),imagePath:resolveSaleUnit(p)?.imagePath ?? null,inventory:p.inventory
+ const sale=resolveSaleUnit(p);
+ return {...sanitizePublicProduct(p),
+  ...(sale?.id?{unit:sale.name,price:sale.price,oldPrice:sale.oldPrice??null}:{}),
+  imagePath:sale?.imagePath ?? null,inventory:p.inventory
   ?{quantity:p.inventory.quantity,availableQuantity:Math.max(0,p.inventory.quantity-p.inventory.reservedQuantity)}:null};
 }

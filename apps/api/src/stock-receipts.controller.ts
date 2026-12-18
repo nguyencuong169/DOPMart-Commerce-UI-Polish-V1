@@ -2,11 +2,11 @@ import {Body,ConflictException,Controller,Get,NotFoundException,Param,Post,Req,U
 import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
 import {retailPriceFromCost} from './commerce-domain';
+import {receiptBaseSaleUnit,receiptWeightedCost} from './stock-receipt-pricing';
 
 const roles=['SUPER_ADMIN','STORE_MANAGER','WAREHOUSE_STAFF'];
 function text(v:unknown,max=200){if(typeof v!=='string'||!v.trim()||v.trim().length>max)throw new BadRequestException('Invalid text');return v.trim();}
 function int(v:unknown,min=0,max=2147483647){if(typeof v!=='number'||!Number.isSafeInteger(v)||v<min||v>max)throw new BadRequestException('Invalid number');return v;}
-function weightedAverageCost(oldQuantity:number,oldCost:number,addedQuantity:number,addedCost:number,totalQuantity:number){const numerator=BigInt(oldQuantity)*BigInt(oldCost)+BigInt(addedQuantity)*BigInt(addedCost);return Number((numerator+BigInt(totalQuantity)/2n)/BigInt(totalQuantity));}
 
 @Controller('admin/inventory/receipts') @UseGuards(StaffGuard) @RequireRoles(...roles)
 export class StockReceiptsController {
@@ -21,7 +21,7 @@ export class StockReceiptsController {
    const productId=text(x?.productId,100),
      quantity=int(x?.quantity,1,1000000),
      unitCost=int(x?.unitCost,0,2147483647),
-     multiplier=typeof x?.multiplier==='number'&&Number.isInteger(x.multiplier)&&x.multiplier>0?x.multiplier:1,
+     multiplier=x?.multiplier===undefined?1:int(x.multiplier,1,100000),
      unitName=typeof x?.unitName==='string'?x.unitName.slice(0,50):null;
    if(seen.has(productId))throw new BadRequestException('Duplicate product line');
    seen.add(productId);
@@ -40,14 +40,32 @@ export class StockReceiptsController {
     for(const line of receipt.items){
      const mult=line.multiplier&&line.multiplier>0?line.multiplier:1;
      const baseAddedQty=line.quantity*mult;
-     const baseAddedCost=Math.round(line.unitCost/mult);
-     const current=await tx.inventory.findUnique({where:{productId:line.productId},include:{product:{select:{costPrice:true,costKnown:true}}}});
-     if(!current||current.quantity>2147483647-baseAddedQty)throw new ConflictException('Inventory missing or quantity overflow: '+line.productId);
-     const nextQuantity=current.quantity+baseAddedQty;
-     const nextCost=current.quantity===0?baseAddedCost:current.product.costKnown?weightedAverageCost(current.quantity,current.product.costPrice,baseAddedQty,baseAddedCost,nextQuantity):current.product.costPrice;
-     const nextPrice=nextCost>0?retailPriceFromCost(nextCost):undefined;
-     await tx.inventory.update({where:{productId:line.productId},data:{quantity:nextQuantity}});
-     if(current.quantity===0||current.product.costKnown)await tx.product.update({where:{id:line.productId},data:{costPrice:nextCost,costKnown:true,...(nextPrice!==undefined?{price:nextPrice}:{})}});
+     const current=await tx.inventory.findUnique({
+      where:{productId:line.productId},
+      include:{product:{select:{costPrice:true,costKnown:true,price:true,unit:true,baseUnit:true,units:{
+       orderBy:[{sortOrder:'asc'},{id:'asc'}],
+       select:{id:true,name:true,multiplier:true,price:true,oldPrice:true,isDefault:true,sortOrder:true},
+      }}}},
+     });
+     if(!current||!Number.isSafeInteger(baseAddedQty)||baseAddedQty<1||current.quantity>2147483647-baseAddedQty)throw new ConflictException('Tồn kho không hợp lệ hoặc số lượng nhập vượt giới hạn: '+line.productId);
+     await tx.inventory.update({where:{productId:line.productId},data:{quantity:current.quantity+baseAddedQty}});
+     const product=current.product;
+     if(current.quantity===0||product.costKnown){
+      const nextCost=receiptWeightedCost(current.quantity,product.costPrice,line.quantity,line.unitCost,mult);
+      const base=receiptBaseSaleUnit(product);
+      // The Product snapshot uses the base price, as Admin create/update does. Keep
+      // larger commercial units and their default flag unchanged.
+      let nextPrice:number|undefined;
+      if(nextCost>0&&(base||product.units.length===0)){
+       if(nextCost>1_800_000_000)throw new ConflictException('Giá vốn vượt giới hạn để tính giá bán: '+line.productId);
+       nextPrice=retailPriceFromCost(nextCost);
+      }
+      if(base&&nextPrice!==undefined)await tx.productUnit.update({where:{id:base.id},data:{price:nextPrice}});
+      await tx.product.update({where:{id:line.productId},data:{
+       costPrice:nextCost,costKnown:true,...(nextPrice!==undefined?{price:nextPrice}:{}),
+       ...(base&&nextPrice!==undefined?{unit:base.name,baseUnit:base.name,oldPrice:base.oldPrice}:{}),
+      }});
+     }
      await tx.stockMovement.create({data:{productId:line.productId,delta:baseAddedQty,reason:'Phiếu nhập '+receipt.reference,staffId:req.staff.id,receiptId:id}});
     }
     await tx.auditLog.create({data:{staffId:req.staff.id,action:'STOCK_RECEIPT_CONFIRM:'+id}});

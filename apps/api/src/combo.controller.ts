@@ -5,6 +5,7 @@ import { StaffGuard, RequireRoles } from './auth';
 import { comboAvailable, comboHoursValid, comboAvailabilityReason } from './combo-domain';
 import { sanitizePublicProduct } from './commerce-domain';
 import { PrismaService } from './prisma.service';
+import { assertConfiguredComboPrice, readComboSellingStatus, setComboSellingStatus } from './combo-selling';
 
 class CreateComboDto {
   code!: string;
@@ -154,8 +155,14 @@ export class ComboController {
   @RequireRoles('SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER')
   @ApiOperation({ summary: 'Update combo' })
   async update(@Param('id') id: string, @Body() data: UpdateComboDto) {
+    const status = readComboSellingStatus(data, true);
+    if (status) return this.resolveCombo(await setComboSellingStatus(this.db, id, status));
     const existing = await this.db.combo.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Combo not found');
+    if (!existing.isActive && data.isActive === true) {
+      throw new NotFoundException('Combo không tồn tại hoặc đã lưu trữ');
+    }
+
 
     validateSchedule(data);
     if(data.name!==undefined&&(typeof data.name!=='string'||!data.name.trim()||data.name.trim().length>200))throw new BadRequestException('Invalid combo name');
@@ -183,14 +190,19 @@ export class ComboController {
 
     }
 
-    if (data.items && data.items.every(item => item.discountPct !== undefined)) {
-      let calculated = 0;
-      for (const item of data.items) {
-        const product = await this.db.product.findUniqueOrThrow({ where: { id: item.productId }, include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}} });
-        calculated += Math.round(resolveSaleUnit(product)!.price * item.qty * (100 - item.discountPct!) / 100);
-      }
-      if (data.comboPrice === undefined || calculated !== data.comboPrice) {
-        throw new BadRequestException('Giá combo không khớp tổng giá sau khi áp dụng % giảm từng sản phẩm');
+    if (data.items || data.comboPrice !== undefined || data.status === 'active' || data.isActive === true) {
+      const effectiveItems = data.items ?? await this.db.comboItem.findMany({
+        where: { comboId: id }, select: { productId: true, qty: true, discountPct: true },
+      });
+      if (effectiveItems.length && effectiveItems.every(item => item.discountPct != null)) {
+        const configuredItems = await Promise.all(effectiveItems.map(async item => ({
+          ...item,
+          product: await this.db.product.findUniqueOrThrow({
+            where: { id: item.productId },
+            include: { units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
+          }),
+        })));
+        assertConfiguredComboPrice(configuredItems, data.comboPrice ?? existing.comboPrice);
       }
     }
 

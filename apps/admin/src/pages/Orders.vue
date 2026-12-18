@@ -3,16 +3,17 @@ import PosModalSheet from '../components/common/PosModalSheet.vue';
 import {useConfirmDialog} from '../composables/useConfirmDialog';
 const {confirmOpen,confirmTitle,confirmMessage,confirmTone,askConfirm,finishConfirm}=useConfirmDialog();
 
-import { ref, onMounted, onUnmounted, computed, watchEffect } from "vue";
-import { isPeriodKey, type PeriodKey } from '../composables/periodFilter';
+import { ref, nextTick, onMounted, onUnmounted, computed, watch, watchEffect } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { isPeriodKey, vietnamPeriod, type PeriodKey } from '../composables/periodFilter';
 import { useDialogFocus } from '../composables/useDialogFocus';
 import { adminRequest } from "../auth";
 import PosError from "../components/common/PosError.vue";
 import PosSkeleton from "../components/common/PosSkeleton.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
+import PosPagination from "../components/common/PosPagination.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
-import { countOrderStatuses, scopedOrderRows } from "../utils/orderFilter";
 import { orderChannel, orderItemName, orderItemNames, orderTime, receiptUnit } from "../utils/orderDisplay";
 
 type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string|null;createdAt:string};
@@ -44,9 +45,25 @@ type Order = {
     unitPrice: number;
   }[];
 };
-const rows = ref<Order[]>([]),
-  error = ref(""),
-  busy = ref(false);
+type Worklist = {
+  rows: Order[];
+  counts: Record<string, number>;
+  scopeTotal: number;
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  filteredTotal: string;
+};
+const route = useRoute();
+const router = useRouter();
+const results = ref<Worklist | null>(null);
+const error = ref("");
+const mutationError = ref("");
+const loading = ref(true);
+const mutating = ref(false);
+const busy = computed(() => loading.value || mutating.value);
+const currentPage = ref(1);
 const panelOpen = ref(false);
 const selectedOrder = ref<Order | null>(null);
 const receiptPanel = ref<HTMLElement | null>(null);
@@ -60,7 +77,7 @@ const activeStatus = ref("all");
 const searchQuery = useAdminHeaderSearch();
 const channelFilter = ref("all");
 
-const activePeriod = ref<PeriodKey>("today");
+const activePeriod = computed<PeriodKey>(() => isPeriodKey(route.query.period) ? route.query.period : "today");
 const periodLabels = ref<Record<PeriodKey, string>>({
   today: "Hôm nay",
   week: "7 ngày",
@@ -69,7 +86,9 @@ const periodLabels = ref<Record<PeriodKey, string>>({
 const periods: PeriodKey[] = ["today", "week", "month"];
 
 function setPeriod(period: string): void {
-  if (isPeriodKey(period)) activePeriod.value = period;
+  if (isPeriodKey(period) && period !== activePeriod.value) {
+    void router.replace({ query: { ...route.query, period: period === "today" ? undefined : period } });
+  }
 }
 
 // Provide header actions for AdminShell
@@ -110,50 +129,80 @@ function actorName(event?:StatusEvent){return event?.staffName || (event?.staffI
 function latestActor(order:Order){const events=order.statusHistory?.filter(e=>e.status===order.status)??[];return actorName(events[events.length-1]);}
 function receiptFootStatusText(status:string){if(status==='completed')return 'Đã thanh toán & hoàn tất hóa đơn';if(status==='cancelled')return 'Đã hủy. Không cần thanh toán.';return 'Chờ xác nhận / thanh toán COD khi nhận hàng';}
 function historyTime(value:string){return new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});}
-let orderLoadInFlight: Promise<void> | null = null;
+const channels: Record<string, string> = {
+  all: "all", "DOP App": "app", "Chưa xác định": "unknown", "POS Quầy": "counter", GrabFood: "grab",
+};
+let generation = 0;
+let searchTimer: number | undefined;
 async function load(silent = false) {
-  if (orderLoadInFlight) {
-    if (silent) return orderLoadInFlight;
-    await orderLoadInFlight;
+  if (silent && loading.value) return;
+  const request = ++generation;
+  window.clearTimeout(searchTimer);
+  if (!silent) {
+    loading.value = true;
+    error.value = "";
   }
-  if (!silent) busy.value = true;
-  error.value = "";
-  const task = (async () => {
-    try {
-      rows.value = await adminRequest<Order[]>("/orders");
-      if (selectedOrder.value) {
-        selectedOrder.value = rows.value.find((o) => o.id === selectedOrder.value?.id) || null;
-        if (!selectedOrder.value) panelOpen.value = false;
-      }
-    } catch (e) {
-      error.value =
-        "Không tải được danh sách đơn hàng. Kiểm tra kết nối và nhấn Làm mới.";
-    } finally {
-      if (!silent) busy.value = false;
-    }
-  })();
-  orderLoadInFlight = task;
+  const { from, to } = vietnamPeriod(activePeriod.value);
+  const params = new URLSearchParams({
+    from, to, status: activeStatus.value, channel: channels[channelFilter.value] ?? "all",
+    q: searchQuery.value.trim().slice(0, 200), page: String(currentPage.value),
+  });
   try {
-    await task;
+    const next = await adminRequest<Worklist>("/orders/worklist?" + params);
+    if (request !== generation) return;
+    results.value = next;
+    currentPage.value = next.page;
+    error.value = "";
+    const selected = selectedOrder.value;
+    if (selected) {
+      const visible = next.rows.find(order => order.id === selected.id);
+      if (visible) selectedOrder.value = visible;
+      else {
+        // A status update can move the open order outside the current filtered page.
+        try {
+          const latest = await adminRequest<Order>("/orders/" + encodeURIComponent(selected.id));
+          if (request === generation && selectedOrder.value?.id === selected.id) selectedOrder.value = latest;
+        } catch {
+          if (request === generation && selectedOrder.value?.id === selected.id) closePanel();
+        }
+      }
+    }
+  } catch {
+    if (request === generation) error.value = "Không tải được danh sách đơn hàng. Kiểm tra kết nối và nhấn Làm mới.";
   } finally {
-    if (orderLoadInFlight === task) orderLoadInFlight = null;
+    if (request === generation) loading.value = false;
   }
+}
+watch([activePeriod, activeStatus, channelFilter, searchQuery], (next, prev) => {
+  currentPage.value = 1;
+  mutationError.value = "";
+  if (next[3] !== prev[3]) {
+    generation++;
+    loading.value = true;
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => { void load(); }, 180);
+  } else void load();
+});
+async function changePage(page: number) {
+  if (busy.value || page === currentPage.value) return;
+  currentPage.value = page;
+  await load();
+  await nextTick();
+  listHeading.value?.focus();
 }
 async function change(id: string, status: string) {
   if (busy.value) return;
-  if (status === "cancelled" && !await askConfirm("Xác nhận hủy đơn", `Hủy đơn ${id} và hoàn tồn kho?`)) return;
+  if (status === "cancelled" && !await askConfirm("Xác nhận hủy đơn", `Hủy đơn ${id} và giải phóng số lượng đang giữ?`)) return;
   if (busy.value) return;
-  busy.value = true;
-  error.value = "";
+  mutating.value = true;
+  mutationError.value = "";
   try {
-    await adminRequest("/orders/" + encodeURIComponent(id), "PATCH", {
-      status,
-    });
+    await adminRequest("/orders/" + encodeURIComponent(id), "PATCH", { status });
     await load();
-  } catch (e) {
-    error.value = `Cập nhật trạng thái đơn hàng thất bại. Thử lại hoặc liên hệ quản trị viên.`;
+  } catch {
+    mutationError.value = "Cập nhật trạng thái đơn hàng thất bại. Thử lại hoặc liên hệ quản trị viên.";
   } finally {
-    busy.value = false;
+    mutating.value = false;
   }
 }
 function openOrder(order: Order, event: MouseEvent) {
@@ -172,31 +221,26 @@ function printOrderReceipt() {
   if (!selectedOrder.value || !panelOpen.value) return;
   window.print();
 }
-const scopedOrders = computed(() => scopedOrderRows(rows.value, {
-  period: activePeriod.value,
-  channel: channelFilter.value,
-  query: searchQuery.value,
-  statusLabel: (status) => statusLabels[status]?.label,
-}));
-const scopedStatusCounts = computed(() => countOrderStatuses(scopedOrders.value));
+const scopedCount = computed(() => results.value?.scopeTotal ?? 0);
 const statusTabs = computed(() => [
-  { value: "all", label: "Tất cả", count: scopedOrders.value.length },
+  { value: "all", label: "Tất cả", count: scopedCount.value },
   ...Object.entries(statusLabels).map(([value, { label }]) => ({
-    value, label, count: scopedStatusCounts.value.get(value) ?? 0,
+    value, label, count: results.value?.counts[value] ?? 0,
   })),
 ]);
 const queueStatuses = ["pending", "confirmed", "shipping"];
 const queueTabs = computed(() => statusTabs.value.filter(({ value }) => queueStatuses.includes(value)));
 const queueCount = computed(() => queueTabs.value.reduce((total, tab) => total + tab.count, 0));
-const filteredOrders = computed(() => activeStatus.value === "all"
-  ? scopedOrders.value
-  : scopedOrders.value.filter((order) => order.status === activeStatus.value));
-const filteredTotal = computed(() => filteredOrders.value
-  .filter((order) => order.status !== "cancelled")
-  .reduce((total, order) => total + order.total, 0));
-const visibleOrders = computed(() => filteredOrders.value.map((order) => ({
+const filteredTotal = computed(() => BigInt(results.value?.filteredTotal ?? "0").toLocaleString("vi-VN"));
+const visibleOrders = computed(() => (results.value?.rows ?? []).map((order) => ({
   order, itemNames: orderItemNames(order),
 })));
+const shownRange = computed(() => {
+  const result = results.value;
+  if (!result?.rows.length) return "0 đơn";
+  const offset = (result.page - 1) * result.pageSize;
+  return `${offset + 1}–${offset + result.rows.length} / ${result.total} đơn`;
+});
 const hasQueryOrChannel = computed(() => !!searchQuery.value.trim() || channelFilter.value !== "all");
 function clearSearchAndChannel() {
   searchQuery.value = "";
@@ -216,6 +260,8 @@ onMounted(() => {
   window.addEventListener("focus", refreshOrdersWhenVisible);
 });
 onUnmounted(() => {
+  generation++;
+  window.clearTimeout(searchTimer);
   if (orderRefreshTimer !== undefined) window.clearInterval(orderRefreshTimer);
   document.removeEventListener("visibilitychange", refreshOrdersWhenVisible);
   window.removeEventListener("focus", refreshOrdersWhenVisible);
@@ -224,13 +270,14 @@ onUnmounted(() => {
 <template>
   <div class="pos-orders-page">
 
-  <PosSkeleton v-if="busy" :lines="3" :blocks="2" />
-  <PosError v-if="error && !busy" :message="error" tone="coral" />
+  <PosSkeleton v-if="loading && !results" :lines="3" :blocks="2" />
+  <PosError v-if="error && !loading" :message="error" tone="coral" />
+  <PosError v-if="mutationError" :message="mutationError" tone="coral" />
 
     <section v-if="!busy && !error" class="pos-kpis orders-kpis" aria-label="Chỉ số đơn hàng">
       <div class="receipt-ticket">
         <div class="kpi-title">Tổng đơn trong kỳ và bộ lọc</div>
-        <div class="kpi-num">{{ scopedOrders.length }} đơn</div>
+        <div class="kpi-num">{{ scopedCount }} đơn</div>
         <div class="kpi-foot">{{ periodLabels[activePeriod] }}</div>
       </div>
 
@@ -253,7 +300,7 @@ onUnmounted(() => {
 
       <div class="receipt-ticket">
         <div class="kpi-title">Giá trị đơn chưa hủy</div>
-        <div class="kpi-num">{{ filteredTotal.toLocaleString("vi-VN") }}đ</div>
+        <div class="kpi-num">{{ filteredTotal }}đ</div>
         <div class="kpi-foot">Theo bộ lọc hiện tại · khác doanh thu đã giao</div>
       </div>
     </section>
@@ -261,6 +308,7 @@ onUnmounted(() => {
     <section
       class="receipt-ticket receipt-ticket--full-height"
       id="ordersSection"
+      :aria-busy="busy"
     >
       <div class="panel-head">
         <div>
@@ -268,7 +316,7 @@ onUnmounted(() => {
           <p>{{ periodLabels[activePeriod] }} · Chọn đơn để xem chi tiết</p>
         </div>
         <span class="tag-pos tag-pos--neon">
-          {{ visibleOrders.length }} / {{ scopedOrders.length }} đơn
+          {{ loading ? "Đang cập nhật…" : error ? "Chưa có dữ liệu" : shownRange }}
         </span>
       </div>
 
@@ -283,7 +331,7 @@ onUnmounted(() => {
           <span v-else>Không có đơn cần xử lý</span>
         </div>
         <select v-model="activeStatus" class="pos-filter-select orders-status-select" aria-label="Lọc trạng thái đơn hàng">
-          <option v-for="tab in statusTabs" :key="tab.value" :value="tab.value">{{ tab.label }} ({{ tab.count }})</option>
+          <option v-for="tab in statusTabs" :key="tab.value" :value="tab.value">{{ tab.label }}{{ loading || error ? "" : ` (${tab.count})` }}</option>
         </select>
         <div class="pos-mini-tabs" id="statusTabs" role="group" aria-label="Lọc trạng thái đơn hàng">
           <button
@@ -296,7 +344,7 @@ onUnmounted(() => {
             :data-status="tab.value"
             @click="activeStatus = tab.value"
           >
-            {{ tab.label }} ({{ tab.count }})
+            {{ tab.label }}{{ loading || error ? "" : ` (${tab.count})` }}
           </button>
         </div>
 
@@ -318,17 +366,17 @@ onUnmounted(() => {
       <div v-if="!busy && !error && !visibleOrders.length" class="orders-empty" data-testid="orders-empty">
         <p role="status">
           <strong>Không có đơn phù hợp</strong>
-          <span>{{ scopedOrders.length ? "Không có đơn ở trạng thái đã chọn." : `Không tìm thấy đơn trong kỳ «${periodLabels[activePeriod]}» với bộ lọc hiện tại.` }}</span>
+          <span>{{ scopedCount ? "Không có đơn ở trạng thái đã chọn." : `Không tìm thấy đơn trong kỳ «${periodLabels[activePeriod]}» với bộ lọc hiện tại.` }}</span>
         </p>
         <div class="orders-empty-actions">
           <button v-if="activeStatus !== 'all'" type="button" class="pos-btn" @click="activeStatus = 'all'">Bỏ lọc trạng thái</button>
           <button v-if="hasQueryOrChannel" type="button" class="pos-btn" @click="clearSearchAndChannel">Xóa tìm kiếm và lọc kênh</button>
-          <button v-if="!scopedOrders.length && activePeriod === 'today'" type="button" class="pos-btn" @click="setPeriod('week')">Xem 7 ngày</button>
-          <button v-if="!scopedOrders.length && activePeriod !== 'month'" type="button" class="pos-btn" @click="setPeriod('month')">Xem tháng này</button>
+          <button v-if="!scopedCount && activePeriod === 'today'" type="button" class="pos-btn" @click="setPeriod('week')">Xem 7 ngày</button>
+          <button v-if="!scopedCount && activePeriod !== 'month'" type="button" class="pos-btn" @click="setPeriod('month')">Xem tháng này</button>
         </div>
       </div>
 
-      <div v-if="visibleOrders.length" class="pos-table-wrap">
+      <div v-if="!loading && !error && visibleOrders.length" class="pos-table-wrap">
         <table class="pos-table">
           <thead>
             <tr>
@@ -406,7 +454,7 @@ onUnmounted(() => {
         </table>
       </div>
 
-      <div v-if="visibleOrders.length" class="mobile-cards-list" id="mobileOrdersList">
+      <div v-if="!loading && !error && visibleOrders.length" class="mobile-cards-list" id="mobileOrdersList">
         <div
           v-for="{ order: o, itemNames } in visibleOrders"
           :key="o.id"
@@ -453,12 +501,14 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="table-foot-summary">
-        <span>{{ visibleOrders.length }} đơn đang hiển thị</span>
+      <div v-if="!loading && !error && results" class="table-foot-summary">
+        <span>Hiển thị {{ shownRange }}</span>
         <span style="color: var(--neon)">
           Giá trị đơn chưa hủy:
-          <b>{{ filteredTotal.toLocaleString("vi-VN") }}đ</b>
+          <b>{{ filteredTotal }}đ</b>
         </span>
+        <PosPagination v-if="results.totalPages > 1" :page="results.page" :total-pages="results.totalPages"
+          label="Phân trang đơn hàng" @update:page="changePage" />
       </div>
     </section>
 
