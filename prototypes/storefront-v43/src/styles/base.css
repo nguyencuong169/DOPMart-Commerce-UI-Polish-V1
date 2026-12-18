@@ -3,7 +3,6 @@
 @font-face{font-family:Be;font-weight:600;font-display:swap;src:url(../assets/be-vietnam-600.woff) format("woff")}
 @font-face{font-family:Be;font-weight:700;font-display:swap;src:url(../assets/be-vietnam-700.woff) format("woff")}
 @font-face{font-family:Be;font-weight:800;font-display:swap;src:url(../assets/be-vietnam-800.woff) format("woff")}
-@font-face{font-family:Nunito;font-weight:600;font-display:swap;src:url(../assets/nunito-600.woff) format("woff")}
 :root{
  --base:#16316c;
  --bar-height:clamp(56px,8.4svh,88px);

@@ -76,7 +76,7 @@
 }
 
 /* Compact catalog toolbar and artwork that scale with the available stage. */
-.tour-all {gap:var(--space-2);font-weight:650;font-size:clamp(.8rem,2.8vw,.95rem);white-space:nowrap}
+.tour-all {gap:var(--space-2);font-weight:600;font-size:clamp(.8rem,2.8vw,.95rem);white-space:nowrap}
 .tour-arrow {width:1.3em;height:1px;background:currentColor;position:relative;transition:translate .24s}
 .tour-arrow::after {content:"";position:absolute;inset-inline-end:0;top:50%;width:.45em;height:.45em;border:solid currentColor;border-width:1px 1px 0 0;transform:translateY(-50%) rotate(45deg)}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){

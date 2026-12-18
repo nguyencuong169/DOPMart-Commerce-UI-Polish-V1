@@ -72,7 +72,7 @@
  #drawer.navigation-panel:not(.left) .menu-section::before{
   content:"";content:attr(data-brand-letter) / "";
   position:absolute;inset:57% auto auto 50%;translate:-50% -50%;z-index:-1;
-  font-size:clamp(7rem,12vw,10rem);font-weight:900;line-height:1.1;
+  font-size:clamp(7rem,12vw,10rem);font-weight:800;line-height:1.1;
   /* Thin light rim and a low-contrast reflection, without washing out labels. */
   color:transparent;
   background:linear-gradient(156deg,

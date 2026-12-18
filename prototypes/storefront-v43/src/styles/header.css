@@ -66,7 +66,7 @@
 #topbar .browse-group-link{
  display:inline-flex;align-items:center;gap:6px;max-inline-size:100%;
  padding-inline:8px;border:0;border-radius:8px;
- background:transparent;font-size:clamp(.72rem,.84vw,.88rem);font-weight:650;white-space:nowrap
+ background:transparent;font-size:clamp(.72rem,.84vw,.88rem);font-weight:600;white-space:nowrap
 }
 .browse-group-link .ico{flex:none}
 .browse-group-link:hover span{text-decoration:underline;text-underline-offset:4px}

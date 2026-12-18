@@ -140,7 +140,7 @@
 
 /* Hand-lettered title and its collection link. */
 .shop-heading,.tour-all,.tour-tabs button{
- font-family:Nunito,Be,Arial,sans-serif;font-weight:600
+ font-family:Be,Arial,sans-serif;font-weight:600
 }
 .tour-stage{
  --title-edge:clamp(24px,6.8vw,208px);--ink-height:clamp(36px,min(5.65svh,4.6vw),74px);

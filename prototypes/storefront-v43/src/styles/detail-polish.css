@@ -121,7 +121,7 @@
  position:absolute;right:7%;bottom:max(2px,calc((100cqh - var(--detail-art-height)) / 2 - var(--detail-art-shift) - 12px));display:grid;place-items:center;
  --detail-amount-size:clamp(48px,12cqw,68px);
  width:var(--detail-amount-size);aspect-ratio:1;padding:4px;border-radius:9px;
- text-align:center;text-wrap:balance;line-height:1.1;font-size:clamp(.66rem,2.8cqw,.81rem);font-weight:750;
+ text-align:center;text-wrap:balance;line-height:1.1;font-size:clamp(.66rem,2.8cqw,.81rem);font-weight:700;
  color:var(--detail-accent-ink);background:var(--detail-accent);pointer-events:none
 }
 @media(width > 800px) and (aspect-ratio > 11/10){
@@ -159,7 +159,7 @@
 #viewport .detail-polished .detail-switcher .step-arrow{width:clamp(36px,4.5vw,65px);height:20px}
 .detail-switcher .direction-name{
  min-width:0;max-block-size:2.5em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
- overflow:hidden;overflow-wrap:anywhere;font-size:clamp(.73rem,1.03vw,.91rem);font-weight:650;line-height:1.22
+ overflow:hidden;overflow-wrap:anywhere;font-size:clamp(.73rem,1.03vw,.91rem);font-weight:600;line-height:1.22
 }
 #viewport .detail-polished .purchase .sizes button{
  color:var(--detail-ink);border:1px solid var(--detail-line);
