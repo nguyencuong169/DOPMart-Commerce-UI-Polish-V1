@@ -29,7 +29,7 @@ import { notificationPreferences, saveNotificationPreferences } from "./announce
 import { orderItemImage } from "./order-item-image";
 import { Prisma } from "@prisma/client";
 import { AuthService, StaffGuard, RequireRoles } from "./auth";
-import { NotificationEvents } from "./notification-events";
+import { NotificationEvents, adminDashboardScopes, publishDashboardChanges } from "./notification-events";
 import { digest, randomToken, hashPassword, verifyPassword } from "./security";
 import {
   quote,
@@ -1551,12 +1551,14 @@ export class CommerceAdminController {
   }
   @Sse("notifications/events")
   @Header("X-Accel-Buffering", "no")
-  @RequireRoles(...sales)
-  notificationStream(@Req() req: { staff: { id: string } }, @Headers("authorization") h?: string) {
-    const id = req.staff.id;
-    return this.notificationEvents.stream({ type: "staff", id }, async () => {
+  @RequireRoles(...sales, "WAREHOUSE_STAFF")
+  notificationStream(@Req() req: { staff: { id: string; role: string } }, @Headers("authorization") h?: string) {
+    const { id, role } = req.staff;
+    return this.notificationEvents.stream({
+      type: "staff", id, inbox: sales.includes(role), dashboard: adminDashboardScopes(role),
+    }, async () => {
       const staff = await this.auth.session(h);
-      return staff.id === id && sales.includes(staff.role);
+      return staff.id === id && staff.role === role;
     });
   }
   @Patch("notifications/:id/read") @RequireRoles(...sales) async readNotification(
@@ -1694,6 +1696,9 @@ export class CommerceAdminController {
         });
         if (group) await tx.groupOrder.update({ where: { id: group.id }, data: { revision: { increment: 1 } } });
         await notifyOrderStatus(tx, o, status, group);
+        if (status === "completed") await publishDashboardChanges(tx, "orders", "stock", "finance");
+        else if (status === "cancelled") await publishDashboardChanges(tx, "orders", "stock");
+        else await publishDashboardChanges(tx, "orders");
         return { ok: true, groupId:group?.id };
       },
       { isolationLevel: "Serializable" },

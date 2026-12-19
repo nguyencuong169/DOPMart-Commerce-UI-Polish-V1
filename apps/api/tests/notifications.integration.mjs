@@ -24,6 +24,7 @@ async function connectInbox(prefix, token) {
   assert.match(response.headers.get("content-type"), /^text\/event-stream/);
   const reader = response.body.getReader(), decoder = new TextDecoder();
   let syncs = 0, pending = "";
+  const dashboard = new Map();
   const started = performance.now();
   void (async () => {
     while (true) {
@@ -34,7 +35,10 @@ async function connectInbox(prefix, token) {
       pending = frames.pop() ?? "";
       for (const frame of frames) {
         const data = frame.split("\n").find(line => line.startsWith("data:"));
-        if (data && JSON.parse(data.slice(5)).kind === "sync") syncs++;
+        if (!data) continue;
+        const kind = JSON.parse(data.slice(5)).kind;
+        if (kind === "sync") syncs++;
+        else if (kind?.startsWith("dashboard-")) dashboard.set(kind,(dashboard.get(kind) ?? 0) + 1);
       }
     }
   })().catch(() => {});
@@ -44,7 +48,13 @@ async function connectInbox(prefix, token) {
     assert.ok(syncs >= target, prefix + " stream did not update (fallback polling is not part of this test)");
   };
   await ready(1);
-  return { ready, count: () => syncs, initialMs: Math.round(performance.now() - started) };
+  const dashboardCount = kind => dashboard.get("dashboard-" + kind) ?? 0;
+  const dashboardReady = async (kind, target) => {
+    const until = performance.now() + 2_000;
+    while (dashboardCount(kind) < target && performance.now() < until) await sleep(15);
+    assert.ok(dashboardCount(kind) >= target, "Dashboard did not receive " + kind);
+  };
+  return { ready, count: () => syncs, dashboardCount, dashboardReady, initialMs: Math.round(performance.now() - started) };
 }
 
 const accountReport = readFileSync(new URL("../../../TEST_LOGIN_ACCOUNTS.generated.md", import.meta.url), "utf8");
@@ -110,11 +120,23 @@ try {
   assert.equal((await staffFeed(sales)).unreadCount,0);
   await sleep(120);
   assert.deepEqual([ownerStream,memberStream,staff1Stream,staff2Stream].map(s => s.count()), [1,1,1,1]);
+  for (const stream of [staff1Stream, staff2Stream]) {
+    await stream.dashboardReady("resync",1);
+    assert.equal(stream.dashboardCount("stock"),0);
+    assert.equal(stream.dashboardCount("orders"),0);
+  }
   const placedAt = performance.now();
   const order = await req("/commerce/checkout", { method:"POST",token:owner,body:checkout });
   assert.equal((await req("/commerce/checkout", { method:"POST",token:owner,body:checkout })).id,order.id);
   await Promise.all([ownerStream.ready(2),staff1Stream.ready(2),staff2Stream.ready(2)]);
   const deliveredMs = Math.round(performance.now() - placedAt);
+  await Promise.all([
+    staff1Stream.dashboardReady("orders",1), staff1Stream.dashboardReady("stock",1),
+    staff2Stream.dashboardReady("orders",1), staff2Stream.dashboardReady("stock",1),
+  ]);
+  assert.equal(staff1Stream.dashboardCount("finance"),0);
+  assert.equal(ownerStream.dashboardCount("orders"),0);
+  assert.equal(ownerStream.dashboardCount("resync"),0);
   await sleep(120);
   assert.deepEqual([ownerStream,memberStream,staff1Stream,staff2Stream].map(s => s.count()), [2,1,2,2]);
   const href = "/orders?order=" + order.id;
@@ -140,6 +162,10 @@ try {
   await status(order.id,"confirmed","pending",409);
   await status(order.id,"shipping","confirmed");
   await status(order.id,"completed","shipping");
+  await Promise.all([
+    staff1Stream.dashboardReady("finance",1), staff2Stream.dashboardReady("finance",1),
+    staff1Stream.dashboardReady("stock",2), staff2Stream.dashboardReady("stock",2),
+  ]);
   assert.deepEqual(
     (await customerFeed(owner)).items.filter(i => i.href === href).map(i => i.kind).sort(),
     ["order_completed","order_confirmed","order_placed","order_shipping"],

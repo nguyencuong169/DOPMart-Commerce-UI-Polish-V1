@@ -3,6 +3,7 @@ import AdminNotifications from './components/common/AdminNotifications.vue';
 import PosToast from './components/common/PosToast.vue';
 import { useRoute } from 'vue-router';
 import { computed, provide, ref, watch } from 'vue';
+import { provideAdminEvents } from './composables/useAdminEvents';
 import { provideHeaderRoot } from './composables/useHeaderActions';
 import AdminShell, { type NavItemConfig } from './components/common/AdminShell.vue';
 import { canVisit } from './router';
@@ -19,14 +20,21 @@ function updateGlobalSearch(value: string) { globalSearch.value = value; }
 
 const isLogin = computed(() => route.path === '/login');
 const notificationStaffId = computed(() => canVisit('/orders') ? staff.value?.id : undefined);
+provideAdminEvents(() => !isLogin.value && (canVisit('/orders') ||
+  (route.path === '/' && canVisit('/inventory'))) ? staff.value : null);
 const cashierName = computed(() => staff.value?.name?.trim() || staff.value?.email || 'Tài khoản');
 const cashierRole = computed(() => staff.value?.role ? (staffRoleLabels[staff.value.role] ?? 'Nhân viên') : '');
 
 const searchPlaceholder = computed(() => {
   if (route.path === '/announcements') return '';
+  if (route.path === '/') {
+    const orders = canVisit('/orders');
+    const inventory = canVisit('/inventory');
+    return orders && inventory ? 'Tìm đơn cần xử lý hoặc SKU…'
+      : orders ? 'Tìm đơn cần xử lý…' : inventory ? 'Tìm SKU cần chú ý…' : '';
+  }
   if (route.path === '/reports' && route.query.tab !== 'inventory') return '';
   const placeholders: Record<string, string> = {
-    '/': 'Tìm đơn hàng gần đây hoặc SKU cần nhập…',
     '/products': 'Tìm tên, mã SKU, thương hiệu, danh mục…',
     '/combos': 'Tìm mã, tên Combo, SKU hoặc sản phẩm trong Combo…',
     '/orders': 'Tìm mã đơn, khách hàng, sản phẩm, kênh…',
@@ -54,7 +62,7 @@ const pageSubtitle = computed(() => {
     '/promotions': 'Quản lý voucher và chương trình ưu đãi',
     '/announcements': 'Soạn và gửi thông báo trong ứng dụng',
     '/staff': 'Quản lý tài khoản nhân viên & phân quyền trạm POS',
-    '/': 'Tổng quan hoạt động trạm POS hôm nay',
+    '/': 'Việc cần xử lý tại quầy',
   };
   return subtitles[route.path] || '';
 });

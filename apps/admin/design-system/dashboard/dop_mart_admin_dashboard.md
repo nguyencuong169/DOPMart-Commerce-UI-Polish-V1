@@ -1,5 +1,15 @@
 # DOP MART ADMIN — KIẾN TRÚC VUE 3 + TYPESCRIPT
 
+## Tổng quan ca trực (2026-12-20)
+
+Đây là quy định hiện hành cho `apps/admin/src/pages/Dashboard.vue`. Bản HTML tĩnh và các ví dụ kiến trúc bên dưới là tham chiếu ngôn ngữ POS; không sao chép bố cục cũ có donut danh mục, KPI tồn kho và bảng đơn gần đây.
+
+- Desktop: **Đơn cần xử lý (60%) | Kho cần chú ý (40%)**, sau đó **Kết quả bán hàng**. Mobile xếp dọc; 3 đơn và tối đa 3 SKU, không cuộn lồng. Dùng các component và token POS hiện có.
+- Đơn: truy vấn backlog qua API có sẵn (`sort=priority` chỉ được bật ở Dashboard), tìm kiếm ở server trước phân trang. Chờ duyệt → Đã xác nhận → Đang giao; cũ hơn trước trong mỗi nhóm. Mở chi tiết hoặc danh sách xử lý; không đổi trạng thái tại đây.
+- Kho: khả dụng bằng tồn vật lý trừ lượng giữ; thiếu theo định mức tính trên **tồn vật lý**, theo đơn vị kho. Khi chỉ hết khả dụng, mở đúng SKU mà không ép lọc nhập thêm. Không thay cách tính nhập kho ở màn Tồn kho.
+- Bán hàng: doanh thu thuần tiền hàng và lãi gộp sau giảm giá theo kỳ; số đơn đã giao là dòng phụ. Chỉ một biểu đồ 7 ngày gần nhất (theo giờ Việt Nam), chọn được bằng bấm/chạm và bàn phím. Doanh thu không xác định hiển thị cần đối chiếu, không dùng 0. Không đổi công thức báo cáo hay quyền hiện có.
+- Realtime: Dashboard và chuông dùng chung một luồng SSE Admin. Khi giao dịch ghi đơn/kho hoàn tất, server chỉ gửi tín hiệu làm mới từng phần mà vai trò được phép xem. Tab đang mở lấy lại dữ liệu, không thay kỳ/chữ tìm kiếm; tab nền dồn tín hiệu và tải lại khi quay về. Còn kiểm tra dự phòng 30 giây khi đang xem Dashboard. Không thêm bảng DB hay kết nối riêng cho chuông.
+
 ## 1. Tóm Tắt Kiến Trúc Thư Mục & Common Components Dùng Chung
 
 ```text
@@ -29,7 +39,7 @@ src/
 │       ├── PosToast.vue               # Toast thông báo nổi dùng chung toàn hệ thống
 │       └── AutoFitPagination.vue      # Thanh phân trang + chế độ AUTO fit chiều cao / chọn số dòng thủ công
 ├── views/
-│   ├── OverviewView.vue               # Màn hình Tổng quan (KPI, Biểu đồ 7 ngày & Donut danh mục, Đơn gần đây, Tồn kho thấp)
+│   ├── OverviewView.vue               # Màn hình Tổng quan (Đơn cần xử lý, Kho cần chú ý, Kết quả bán hàng và biểu đồ 7 ngày)
 │   ├── ProductsInventoryView.vue      # Màn hình Sản phẩm & Kho hàng (Auto-fit chiều cao, lọc/sắp xếp, Right Panel, Import/Edit CSV)
 │   ├── OrdersView.vue                 # Màn hình Đơn hàng (dùng chung AdminShell, ReceiptTicket, PosChip, PosSelect, PosModalSheet)
 │   ├── CustomersView.vue              # Màn hình Khách hàng (dùng chung layout & common UI components)

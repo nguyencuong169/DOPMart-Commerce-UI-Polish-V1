@@ -3,6 +3,7 @@
 export function subscribeNotificationEvents(
   connect: (signal: AbortSignal) => Promise<Response>,
   onChange: () => void,
+  onSignal?: (kind: string) => void,
 ): () => void {
   const idleMs = 40_000;
   const maxDelay = 30_000;
@@ -51,7 +52,10 @@ export function subscribeNotificationEvents(
               try {
                 const event = JSON.parse(message) as { kind?: string };
                 if (event.kind === 'sync' || event.kind === 'heartbeat') delay = 1_000;
-                if (!stopped && !attempt.signal.aborted && event.kind === 'sync') onChange();
+                if (!stopped && !attempt.signal.aborted) {
+                  if (event.kind === 'sync') onChange();
+                  else if (typeof event.kind === 'string' && event.kind !== 'heartbeat') onSignal?.(event.kind);
+                }
               } catch {
                 // Ignore malformed frames; the next canonical snapshot is authoritative.
               }

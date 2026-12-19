@@ -2,8 +2,8 @@
 import { Bell, CheckCheck, ChevronRight } from '@lucide/vue';
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { subscribeNotificationEvents } from '../../../../realtime-notifications';
-import { AdminRequestError, adminRequest, connectAdminNotificationEvents, staff } from '../../auth';
+import { useAdminEvents } from '../../composables/useAdminEvents';
+import { AdminRequestError, adminRequest, staff } from '../../auth';
 import { canVisit } from '../../router';
 import { orderDateTime } from '../../utils/orderDisplay';
 import { notificationOrderRoute } from '../../utils/notificationLink';
@@ -53,6 +53,7 @@ let active = false;
 let timer: ReturnType<typeof setInterval> | undefined;
 let refreshTask: Promise<void> | null = null;
 let refreshQueued = false;
+const subscribeEvents = useAdminEvents();
 let stopEvents: (() => void) | undefined;
 let version = 0;
 let lastRefreshAt = 0;
@@ -96,20 +97,6 @@ function refresh(afterMutation = false): Promise<void> {
 
 function flushQueuedRefresh() {
   if (refreshQueued && mutation.value === null) void refresh();
-}
-
-function syncEventSubscription() {
-  if (!ownsSession()) {
-    stopEvents?.();
-    stopEvents = undefined;
-    refreshQueued = false;
-  } else if (!stopEvents) {
-    const staffId = props.staffId;
-    stopEvents = subscribeNotificationEvents(
-      signal => connectAdminNotificationEvents(staffId, signal),
-      () => { if (ownsSession() && props.staffId === staffId) void refresh(); },
-    );
-  }
 }
 
 function poll() {
@@ -170,19 +157,19 @@ function follow(item: NotificationItem, event: MouseEvent) {
 }
 
 watch(() => route.fullPath, () => { open.value = false; });
-watch([() => staff.value?.id, () => canVisit('/orders'), () => props.staffId], syncEventSubscription, { flush: 'sync' });
 
 onMounted(() => {
   active = true;
   poll();
-  syncEventSubscription();
+  stopEvents = subscribeEvents(event => { if (event === "sync") void refresh(); });
   timer = setInterval(poll, 30_000);
   document.addEventListener('visibilitychange', poll);
   window.addEventListener('focus', poll);
 });
 onUnmounted(() => {
   active = false;
-  syncEventSubscription();
+  stopEvents?.();
+  refreshQueued = false;
   clearInterval(timer);
   document.removeEventListener('visibilitychange', poll);
   window.removeEventListener('focus', poll);

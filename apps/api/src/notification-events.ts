@@ -4,9 +4,29 @@ import { Subject, auditTime, concatMap, filter, interval, map, merge, of, takeUn
 import { Prisma } from '@prisma/client';
 
 const channel = 'dopmart_notification_events';
-type Audience = { type: 'customer' | 'staff'; id: string };
-type Invalidation = Audience | { type: 'staff-all' } | { type: 'resync' };
-type Signal = 'sync' | 'heartbeat';
+const dashboardScopes = ['orders', 'stock', 'finance'] as const;
+export type DashboardScope = typeof dashboardScopes[number];
+type InboxAudience = { type: 'customer' | 'staff'; id: string };
+type Audience = InboxAudience & { inbox?: boolean; dashboard?: readonly DashboardScope[] };
+type Invalidation = InboxAudience | { type: 'staff-all' } | { type: 'resync' } | { type: 'dashboard'; scope: DashboardScope };
+type Signal = 'sync' | 'heartbeat' | 'dashboard-resync' | `dashboard-${DashboardScope}`;
+
+export function adminDashboardScopes(role: string): readonly DashboardScope[] {
+  if (role === 'SUPER_ADMIN' || role === 'STORE_MANAGER') return dashboardScopes;
+  if (role === 'SALES_STAFF') return ['orders'];
+  if (role === 'WAREHOUSE_STAFF') return ['stock'];
+  return [];
+}
+
+export async function publishDashboardChanges(tx: Prisma.TransactionClient, ...scopes: DashboardScope[]) {
+  if (!scopes.length) return;
+  await tx.$queryRaw`
+    SELECT 1 FROM (
+      SELECT pg_notify(${channel}, json_build_object('type', 'dashboard', 'scope', scope)::text)
+      FROM unnest(ARRAY[${Prisma.join([...new Set(scopes)])}]::text[]) AS scope
+    ) AS notification
+  `;
+}
 
 // LISTEN events become visible only after the writer commits. They carry no
 // order or notification content; recipients always fetch their scoped inbox.
@@ -69,6 +89,7 @@ export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
       try {
         const event = JSON.parse(msg.payload) as Invalidation;
         if (event.type === 'staff-all' ||
+          (event.type === 'dashboard' && dashboardScopes.includes(event.scope)) ||
           ((event.type === 'customer' || event.type === 'staff') && typeof event.id === 'string' && event.id.length <= 200)) {
           this.events.next(event);
         }
@@ -91,14 +112,29 @@ export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
   }
 
   stream(audience: Audience, authorized: () => Promise<boolean>) {
+    const inbox = audience.inbox !== false;
+    const dashboards = audience.type === 'staff' ? audience.dashboard ?? [] : [];
+    const initial: Signal[] = [...(inbox ? ['sync' as const] : []),
+      ...(dashboards.length ? ['dashboard-resync' as const] : [])];
     return merge(
-      of<Signal>('sync'),
-      this.events.pipe(
+      of(...initial),
+      ...(inbox ? [this.events.pipe(
         filter(event => event.type === 'resync' ||
-          (event.type === 'staff-all' ? audience.type === 'staff' : event.type === audience.type && event.id === audience.id)),
+          (event.type === 'staff-all' ? audience.type === 'staff'
+            : (event.type === 'customer' || event.type === 'staff') &&
+              event.type === audience.type && event.id === audience.id)),
         auditTime(30),
         map((): Signal => 'sync'),
-      ),
+      )] : []),
+      ...(dashboards.length ? [this.events.pipe(
+        filter(event => event.type === 'resync'),
+        map((): Signal => 'dashboard-resync'),
+      )] : []),
+      ...dashboards.map(scope => this.events.pipe(
+        filter(event => event.type === 'dashboard' && event.scope === scope),
+        auditTime(30),
+        map((): Signal => `dashboard-${scope}`),
+      )),
       interval(15_000).pipe(map((): Signal => 'heartbeat')),
     ).pipe(
       concatMap(async kind => {

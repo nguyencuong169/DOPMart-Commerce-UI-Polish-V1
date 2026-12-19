@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import type { PrismaService } from "./prisma.service";
-import { publishCustomerInbox, publishStaffInbox } from "./notification-events";
+import { publishCustomerInbox, publishDashboardChanges, publishStaffInbox } from "./notification-events";
 
 type OrderAudience = {
   id: string;
@@ -59,6 +59,7 @@ export async function notifyOrderPlaced(tx: Prisma.TransactionClient, order: Ord
     },
   });
   await publishStaffInbox(tx);
+  await publishDashboardChanges(tx, "orders", "stock");
   await notifyOrderCustomers(
     tx, order, group, "order_placed",
     group ? "Đã đặt đơn nhóm" : "Đã đặt hàng",

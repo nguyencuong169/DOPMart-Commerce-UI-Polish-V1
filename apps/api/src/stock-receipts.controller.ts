@@ -1,4 +1,5 @@
 import {Body,ConflictException,Controller,Get,NotFoundException,Param,Post,Req,UseGuards,BadRequestException} from '@nestjs/common';
+import {publishDashboardChanges} from './notification-events';
 import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
 import {retailPriceFromCost} from './commerce-domain';
@@ -69,6 +70,7 @@ export class StockReceiptsController {
      await tx.stockMovement.create({data:{productId:line.productId,delta:baseAddedQty,reason:'Phiếu nhập '+receipt.reference,staffId:req.staff.id,receiptId:id}});
     }
     await tx.auditLog.create({data:{staffId:req.staff.id,action:'STOCK_RECEIPT_CONFIRM:'+id}});
+    await publishDashboardChanges(tx, 'stock');
     return tx.stockReceipt.findUnique({where:{id},include:{items:true}});
    },{isolationLevel:'Serializable'});
   } catch(e:any) {

@@ -66,6 +66,11 @@ function parse(input: Record<string, unknown>) {
   } else if (input.from !== undefined || input.to !== undefined) {
     throw new BadRequestException('Đơn cần xử lý không giới hạn theo kỳ tra cứu');
   }
+  // Only the dashboard opts into status priority. Existing backlog consumers stay chronological.
+  const sort = input.sort ?? 'time';
+  if (sort !== 'time' && (sort !== 'priority' || scope !== 'backlog')) {
+    throw new BadRequestException('Thứ tự xử lý đơn hàng không hợp lệ');
+  }
   const status = input.status ?? 'all';
   if (typeof status !== 'string' || (status !== 'all' && !statuses.some(s => s === status))) {
     throw new BadRequestException('Trạng thái đơn không hợp lệ');
@@ -80,7 +85,7 @@ function parse(input: Record<string, unknown>) {
   if (typeof pageRaw !== 'string' || !/^\d{1,7}$/.test(pageRaw) || Number(pageRaw) < 1) {
     throw new BadRequestException('Trang đơn hàng không hợp lệ');
   }
-  return { period, status, channelKey, q: folder(q), phone: searchPhone(q), page: Number(pageRaw) };
+  return { period, sort, status, channelKey, q: folder(q), phone: searchPhone(q), page: Number(pageRaw) };
 }
 
 /** Explicit checkout source takes priority; use a known group link only for legacy rows. */
@@ -91,7 +96,7 @@ const statusLabel = Prisma.sql`CASE o.status WHEN 'pending' THEN 'Chờ duyệt'
   WHEN 'shipping' THEN 'Đang giao' WHEN 'cancelled' THEN 'Đã hủy' WHEN 'completed' THEN 'Đã giao' ELSE o.status END`;
 
 export async function loadAdminOrderWorklist(tx: Prisma.TransactionClient, input: Record<string, unknown>) {
-  const { period, status, channelKey, q, phone, page: requestedPage } = parse(input);
+  const { period, sort, status, channelKey, q, phone, page: requestedPage } = parse(input);
   const now = new Date();
   const channelScope = channelKey === 'all' ? Prisma.empty
     : channelKey === 'app' ? Prisma.sql`AND ${appChannel}`
@@ -152,15 +157,18 @@ export async function loadAdminOrderWorklist(tx: Prisma.TransactionClient, input
   const statusScope = status === 'all' ? Prisma.empty : Prisma.sql`AND o.status = ${status}`;
   // Operate on the oldest unresolved orders first; keep date history newest first.
   const sqlDirection = period ? Prisma.sql`DESC` : Prisma.sql`ASC`;
-  const direction = period ? 'desc' : 'asc';
+  const priority = sort === 'priority'
+    ? Prisma.sql`CASE o.status WHEN 'pending' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END,`
+    : Prisma.empty;
   const ids = total === 0 ? [] : await tx.$queryRaw<{ id: string }[]>`
     SELECT o.id FROM ${orderTable} WHERE ${scope} ${statusScope}
-    ORDER BY o."createdAt" ${sqlDirection}, o.id ${sqlDirection} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    ORDER BY ${priority} o."createdAt" ${sqlDirection}, o.id ${sqlDirection} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
   `;
-  const rows = ids.length ? await tx.order.findMany({
+  const records = ids.length ? await tx.order.findMany({
     where: { id: { in: ids.map(x => x.id) } },
     include: adminOrderIncludes,
-    orderBy: [{ createdAt: direction }, { id: direction }],
   }) : [];
+  const byId = new Map(records.map(row => [row.id, row]));
+  const rows = ids.flatMap(({ id }) => { const row = byId.get(id); return row ? [row] : []; });
   return { rows, counts, scopeTotal, total, page, pageSize, totalPages, filteredTotal: sum.toString(), backlogCount };
 }

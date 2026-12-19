@@ -140,6 +140,17 @@ test('explicit backlog searches all actionable orders before paging without wide
       assert.equal(later.page, 2);
       assert.deepEqual(later.rows.map(x => x.id), [20, 21, 22, 23, 'recent'].map(orderId));
 
+      // A new pending order still precedes the oldest confirmed/shipping order only
+      // in the opt-in dashboard sort. Default chronological pagination is unchanged.
+      await tx.order.update({ where: { id: orderId(7) }, data: { createdAt: new Date(now - 120_000) } });
+      const priority = await loadAdminOrderWorklist(tx, { ...backlog, sort: 'priority' });
+      assert.equal(priority.total, all.total);
+      assert.deepEqual(priority.rows.slice(0, 9).map(x => x.id), [0, 1, 2, 3, 4, 5, 6, 7, 8].map(orderId));
+      assert.deepEqual((await loadAdminOrderWorklist(tx, backlog)).rows.slice(6, 9).map(x => x.id), [6, 8, 9].map(orderId));
+      await tx.order.update({ where: { id: orderId(7) }, data: { createdAt: new Date(old + 7) } });
+      await assert.rejects(loadAdminOrderWorklist(tx, { ...period, sort: 'priority' }), { status: 400 });
+      await assert.rejects(loadAdminOrderWorklist(tx, { ...backlog, sort: 'unknown' }), { status: 400 });
+
       const app = await loadAdminOrderWorklist(tx, { ...backlog, channel: 'app' });
       assert.equal(app.scopeTotal, 3);
       assert.deepEqual(app.rows.map(x => x.id), [3, 13, 23].map(orderId));
