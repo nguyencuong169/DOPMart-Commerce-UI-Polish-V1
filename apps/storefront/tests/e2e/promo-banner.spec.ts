@@ -32,36 +32,40 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-test('combo and voucher tiles state concrete savings and how the code stacks', async ({ page }) => {
+test('combo header and deals voucher state concrete savings and how the code stacks', async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    const promo = page.locator('#promo-banners');
-    await expect(promo.getByRole('heading', { name: 'Combo ăn vặt, rẻ hơn mua lẻ' })).toBeVisible();
+    const combo = page.locator('#combo-shelf');
+    await expect(combo.getByRole('heading', { name: 'DOP Combo' })).toBeVisible();
+    await expect(combo.locator('.home-combos-head')).toContainText('Combo ăn vặt, rẻ hơn mua lẻ.');
     // Matches the card badge (rounded down) and ignores the sold-out 50% combo.
-    await expect(promo).toContainText('Tiết kiệm đến 14%.');
-    await expect(promo.getByRole('button', { name: 'Xem combo' })).toBeVisible();
+    await expect(combo.locator('.home-combos-head')).toContainText('Tiết kiệm đến 14%.');
+    await expect(combo.getByRole('button', { name: 'Xem combo' })).toBeVisible();
 
-    await expect(promo.getByRole('heading', { name: 'Giảm thêm cho cả đơn' })).toBeVisible();
+    const voucher = page.locator('#sale-shelf .deals-voucher');
+    await expect(voucher.getByRole('heading', { name: 'Giảm thêm cho cả đơn' })).toBeVisible();
     // The lowest-minimum percent code is shown even though it is last in the API response.
-    await expect(promo).toContainText('Giảm 10% cho đơn từ 50.000đ.');
-    await expect(promo).toContainText('Dùng cùng hàng giảm giá và combo, mỗi đơn 1 mã.');
-    await expect(promo.locator('.promo-ticket')).toContainText('DOP10');
-    await expect(promo.getByRole('link', { name: 'Xem mã giảm giá' })).toHaveAttribute('href', '/deals');
+    await expect(voucher).toContainText('Giảm 10% cho đơn từ 50.000đ.');
+    await expect(voucher).toContainText('Dùng cùng hàng giảm giá và combo, mỗi đơn 1 mã.');
+    await expect(voucher.locator('.deals-voucher-ticket')).toContainText('DOP10');
+    await expect(voucher.getByRole('link', { name: 'Xem mã giảm giá' })).toHaveAttribute('href', '/deals');
 
-    // Retired slogans must not come back, and the group banner keeps the "nhóm" wording to itself.
+    // The old standalone banner is gone, and retired slogans must not come back.
+    await expect(page.locator('#promo-banners')).toHaveCount(0);
     for (const text of ['Mua chung', 'Săn deal', 'Khám phá combo', 'Voucher DOP']) {
-      await expect(promo.getByText(text)).toHaveCount(0);
+      await expect(voucher.getByText(text)).toHaveCount(0);
+      await expect(combo.locator('.home-combos-head').getByText(text)).toHaveCount(0);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
 
-test('voucher tile falls back when there is no percent code', async ({ page }) => {
+test('deals voucher falls back when there is no percent code', async ({ page }) => {
   await page.route('**/api/promotions', route => route.fulfill({ json: [promotions[1]] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const promo = page.locator('#promo-banners');
-  await expect(promo.getByRole('heading', { name: 'Mã giảm giá tại DOP Mart' })).toBeVisible();
-  await expect(promo).toContainText('Xem các mã giảm giá đang có tại DOP Mart.');
+  const voucher = page.locator('#sale-shelf .deals-voucher');
+  await expect(voucher.getByRole('heading', { name: 'Mã giảm giá tại DOP Mart' })).toBeVisible();
+  await expect(voucher).toContainText('Xem các mã giảm giá đang có tại DOP Mart.');
 });

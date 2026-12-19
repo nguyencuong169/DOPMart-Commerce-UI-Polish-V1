@@ -19,14 +19,17 @@ import { actions } from "../runtime/storefront";
 import ProductGrid from "../components/ProductGrid.vue";
 import HeroBanner from "../components/home/HeroBanner.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
-import PromoBanner from "../components/home/PromoBanner.vue";
+import DealsVoucherBar from "../components/home/DealsVoucherBar.vue";
 import GroupOrderBanner from "../components/home/GroupOrderBanner.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { RouterLink } from "vue-router";
 import { ArrowRight } from "@lucide/vue";
+import { comboDealsOf, maxComboSaving } from "../utils/promoSpotlight";
 const HOME_SHELF_LIMIT = 6;
 const HOME_COMBO_LIMIT = 5;
+// Deals sit in a bento: two wide cards over three small ones.
+const HOME_DEALS_LIMIT = 5;
 const homeRoot = ref<HTMLElement | null>(null);
 useScrollReveal(homeRoot);
 const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
@@ -74,10 +77,12 @@ const shelves = computed(() => {
       ? [{ id: "personal", mode: "all", title: "Dành cho bạn", items: recommended.value }]
       : []),
   ].map((shelf) => {
-    const limit = shelf.id === "combo" ? HOME_COMBO_LIMIT : HOME_SHELF_LIMIT;
+    const limit = shelf.id === "combo" ? HOME_COMBO_LIMIT : shelf.id === "sale" ? HOME_DEALS_LIMIT : HOME_SHELF_LIMIT;
     return { ...shelf, limit, items: shelf.items.slice(0, limit) };
   });
 });
+// Same rounding as the card badge, and sold-out combos never drive the headline.
+const comboSaving = computed(() => maxComboSaving(comboDealsOf(products)));
 // Products already on a shelf; the group-order banner suggests others.
 const shelfProductIds = computed(() => shelves.value.flatMap((shelf) => shelf.items.map((item) => item.id)));
 function loadHome() {
@@ -115,11 +120,71 @@ onMounted(loadHome);
       />
     </div>
     <template v-for="shelf in shelves" :key="shelf.id">
+      <!-- DOP Deals: red band, bento of deal cards, then the order-wide voucher. -->
       <section
-        v-if="shelf.items.length || initialLoading"
+        v-if="shelf.id === 'sale' && (shelf.items.length || initialLoading || hasCatalogItems)"
+        id="sale-shelf"
+        class="section-block commerce-shelf home-deals"
+        aria-labelledby="sale-heading"
+      >
+        <div class="container commerce-grid-rail" data-reveal>
+          <template v-if="shelf.items.length || initialLoading">
+            <SectionHeader
+              :title="shelf.title"
+              compact
+              heading-id="sale-heading"
+              action-label="Xem tất cả"
+              @action="actions.openCollection(shelf.title, shelf.mode)"
+            />
+            <div class="product-grid home-deals-grid" :aria-busy="loading">
+              <ProductGrid
+                :items="shelf.items"
+                :loading="loading"
+                :skeleton-count="shelf.limit"
+                shelf-context="deals"
+                @wish="actions.toggleWish"
+              />
+            </div>
+          </template>
+          <h2 v-else id="sale-heading" class="commerce27-sr-only">{{ shelf.title }}</h2>
+          <DealsVoucherBar />
+        </div>
+      </section>
+      <!-- DOP Combo: cream band, one row per combo with its items and price. -->
+      <section
+        v-else-if="shelf.id === 'combo' && (shelf.items.length || initialLoading)"
+        id="combo-shelf"
+        class="section-block commerce-shelf commerce-combo-shelf home-combos"
+        aria-labelledby="combo-heading"
+      >
+        <div class="container commerce-grid-rail" data-reveal>
+          <div class="home-combos-head">
+            <div class="home-combos-copy">
+              <h2 id="combo-heading" class="section-heading">{{ shelf.title }}</h2>
+              <p>
+                <strong>Combo ăn vặt, rẻ hơn mua lẻ.</strong>
+                {{ comboSaving > 0 ? `Tiết kiệm đến ${comboSaving}%.` : 'Mua trọn bộ, tiết kiệm hơn mua lẻ.' }}
+              </p>
+            </div>
+            <button type="button" class="home-banner-button home-banner-button--primary" @click="actions.openCollection(shelf.title, shelf.mode)">
+              Xem combo <ArrowRight :size="16" aria-hidden="true" />
+            </button>
+          </div>
+          <div class="product-grid home-combo-list" :aria-busy="loading">
+            <ProductGrid
+              :items="shelf.items"
+              :loading="loading"
+              :skeleton-count="shelf.limit"
+              shelf-context="combo"
+              @wish="actions.toggleWish"
+            />
+          </div>
+        </div>
+      </section>
+      <section
+        v-else-if="!['sale', 'combo'].includes(shelf.id) && (shelf.items.length || initialLoading)"
         :id="shelf.id + '-shelf'"
         class="section-block commerce-shelf"
-        :class="{ 'commerce-combo-shelf': shelf.id === 'combo' }"
         :aria-labelledby="shelf.id + '-heading'"
       >
         <div class="container commerce-grid-rail" data-reveal>
@@ -132,7 +197,6 @@ onMounted(loadHome);
           />
           <div
             class="product-grid commerce-shelf-grid commerce-adaptive-grid commerce-adaptive-grid--home"
-            :class="{ 'commerce-combo-grid commerce-adaptive-grid--combo': shelf.id === 'combo' }"
             :aria-busy="loading"
           >
             <ProductGrid
@@ -140,7 +204,7 @@ onMounted(loadHome);
               :loading="loading"
               :skeleton-count="shelf.limit"
               :eager-count="shelves.find((item) => item.items.length)?.id === shelf.id ? 4 : 0"
-              :shelf-context="shelf.id === 'new' ? 'new' : shelf.id === 'combo' ? 'combo' : shelf.id === 'sale' ? 'deals' : 'default'"
+              :shelf-context="shelf.id === 'new' ? 'new' : 'default'"
               :empty-action-label="'Khám phá sản phẩm'"
               @empty-action="actions.openCollection(shelf.title, shelf.mode)"
               @wish="actions.toggleWish"
@@ -150,11 +214,6 @@ onMounted(loadHome);
       </section>
       <!-- Group ordering is the main reason to pick DOP, so it follows the first shelf. -->
       <GroupOrderBanner v-if="shelf.id === 'new' && (hasCatalogItems || initialLoading)" :exclude-ids="shelfProductIds" />
-      <!-- Banners alternate with shelves so no two banners touch and no run of shelves is long. -->
-      <PromoBanner
-        v-if="shelf.id === 'sale' && (hasCatalogItems || initialLoading)"
-        :loading="initialLoading"
-      />
     </template>
     <section v-if="!hasCatalogItems && !initialLoading && !showEmptyCatalog" class="section-block home-voucher-fallback">
       <div class="container">

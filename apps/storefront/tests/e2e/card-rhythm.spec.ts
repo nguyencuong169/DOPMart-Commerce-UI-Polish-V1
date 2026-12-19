@@ -76,8 +76,16 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
   const columns = (selector: string) => page.locator(selector).evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
   const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   const matrix = [[390,2],[768,3],[1280,4],[1440,5],[2048,6],[2560,6]] as const;
+  // Home has its own layouts: a deals bento (6 → 2 → 1 tracks) and one combo per row.
+  await page.goto('/');
+  await expect(page.locator('#sale-shelf .home-deals-grid .commerce-product-card').first()).toBeVisible();
+  for (const [width, deals] of [[390,1],[768,2],[1280,6],[1440,6],[2048,6]] as const) {
+    await page.setViewportSize({width,height:900});
+    expect(await columns('#sale-shelf .home-deals-grid'), 'home deals at '+width).toBe(deals);
+    expect(await columns('#combo-shelf .home-combo-list'), 'home combo at '+width).toBe(1);
+    expect(await noOverflow()).toBe(true);
+  }
   for (const [path, productGrid, comboGrid] of [
-    ['/', '#sale-shelf .commerce-adaptive-grid', '#combo-shelf .commerce-adaptive-grid'],
     ['/deals', '#deals-hot-grid', '#deals-combos-grid'],
   ] as const) {
     await page.goto(path);
@@ -86,8 +94,7 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
     for (const [width, expected] of matrix) {
       await page.setViewportSize({width,height:900});
       expect(await columns(productGrid), path+' at '+width).toBe(expected);
-      if (path !== '/' || width >= 768) expect(await columns(comboGrid), path+' combo at '+width).toBe(expected-1);
-      else expect(await page.locator(comboGrid).evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+      expect(await columns(comboGrid), path+' combo at '+width).toBe(expected-1);
       expect(await noOverflow()).toBe(true);
     }
   }

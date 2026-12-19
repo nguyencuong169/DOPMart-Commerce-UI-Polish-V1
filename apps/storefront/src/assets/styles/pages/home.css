@@ -944,21 +944,7 @@
   pointer-events: none;
 }
 
-#storefront-view.commerce-home > #promo-banners {
-  background: linear-gradient(transparent, var(--home-butter), transparent);
-}
-
-#storefront-view.commerce-home > #promo-banners:has(+ :is(#combo-shelf, #sale-shelf)) {
-  background: linear-gradient(transparent, var(--home-butter));
-}
-
-#storefront-view.commerce-home > #sale-shelf:has(+ #combo-shelf) {
-  background: var(--home-butter);
-}
-
-#storefront-view.commerce-home > :is(#combo-shelf, #sale-shelf) {
-  background: linear-gradient(var(--home-butter), transparent);
-}
+/* #sale-shelf and #combo-shelf paint their own bands in home-deals.css. */
 
 #storefront-view.commerce-home > #featured-shelf {
   background: linear-gradient(transparent, var(--home-mint));
