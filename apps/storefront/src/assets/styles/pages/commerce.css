@@ -133,7 +133,6 @@
 
 .product-img {
   transition: transform var(--motion-normal) var(--ease-out);
-  filter: drop-shadow(0 7px 7px color-mix(in srgb, var(--commerce-action-hover) 13%, transparent));
 }
 
 .price-was {

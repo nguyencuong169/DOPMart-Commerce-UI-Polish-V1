@@ -155,7 +155,6 @@
   width: auto;
   height: auto;
   object-fit: contain;
-  filter: drop-shadow(0 5px 7px color-mix(in srgb, var(--commerce-action-hover) 8%, transparent));
 }
 
 .product-title {
@@ -2782,4 +2781,32 @@
       justify-self: end;
     }
   }
+}
+
+/* Shelf-only shadow: darker contact at the foot and a thin cast toward the left. */
+.commerce-product-card:not(.commerce-combo-card) .product-media.has-product-floor:has(> img.product-img)::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: var(--product-floor-position) auto auto 50%;
+  width: 68%;
+  height: clamp(8px, 7%, 13px);
+  margin: 0;
+  border-radius: 50%;
+  translate: -65% -38%;
+  background:
+    radial-gradient(ellipse 34% 48% at 65% 46%,
+      color-mix(in srgb, var(--commerce-ink) 45%, transparent),
+      color-mix(in srgb, var(--commerce-ink) 23%, transparent) 40%, transparent 100%),
+    radial-gradient(ellipse 49% 54% at 45% 53%,
+      color-mix(in srgb, var(--commerce-ink) 27%, transparent),
+      color-mix(in srgb, var(--commerce-ink) 14%, transparent) 53%, transparent 100%);
+  opacity: 1;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.commerce-product-card:not(.commerce-combo-card) .product-media > img.product-img {
+  position: relative;
+  z-index: 1;
 }

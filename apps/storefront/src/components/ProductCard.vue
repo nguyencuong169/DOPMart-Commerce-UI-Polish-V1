@@ -3,6 +3,8 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, X } from '@lucide/vue';
 import type { Product, ProductUnit } from '../types';
+import { productPhotoSize } from '../../../product-photo-size';
+import { resolveProductImageUrl } from '../utils/productArtwork';
 import { commerce, wishlistPending } from '../stores/commerce';
 import { useTransientConfirmation } from '../composables/useTransientConfirmation';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
@@ -58,6 +60,12 @@ const wishing = computed(() => wishlistPending.value === props.product.id);
 const hasUnits = computed(() => (props.product.units?.length ?? 0) > 1);
 const units = computed(() => props.product.units ?? []);
 const isCombo = computed(() => props.product.category === 'combo');
+const floorShadowStyle = computed(() => {
+  if (isCombo.value || props.loading) return undefined;
+  const photo = productPhotoSize(resolveProductImageUrl(props.product.imagePath));
+  // The audited cutouts share a centered footprint; smaller packs sit higher in the slot.
+  return photo && { '--product-floor-position': `${50 + 42 * photo.edge}%` };
+});
 // A combo lists what it contains; anything else shows its pack size or volume.
 const specLine = computed(() =>
   isCombo.value
@@ -193,6 +201,8 @@ onBeforeUnmount(() => {
            out of the Tab order and accessibility tree so each card has one link. -->
       <RouterLink
         class="product-media"
+        :class="{ 'has-product-floor': floorShadowStyle }"
+        :style="floorShadowStyle"
         :to="{ name: 'pdp', query: { id: product.id } }"
         tabindex="-1"
         aria-hidden="true"
