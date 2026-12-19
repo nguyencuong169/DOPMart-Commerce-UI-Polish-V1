@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.87.0",
+    "@noble/hashes": "1.8.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "fflate": "0.8.3",

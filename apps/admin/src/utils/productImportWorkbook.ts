@@ -1,4 +1,8 @@
 import { unzipSync } from "fflate";
+import { sha256 } from "@noble/hashes/sha256";
+import { bytesToHex } from "@noble/hashes/utils";
+
+export const workbookFingerprint = (bytes: ArrayBuffer) => bytesToHex(sha256(new Uint8Array(bytes)));
 
 import { PRODUCT_IMPORT_MAX_BYTES, PRODUCT_IMPORT_MAX_ROWS, PRODUCT_IMPORT_SHEET } from "./productImportFormat";
 const MAX_PART_BYTES = 8 * 1024 * 1024;

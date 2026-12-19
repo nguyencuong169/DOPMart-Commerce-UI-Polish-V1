@@ -138,3 +138,7 @@ Mọi trang trong hệ thống quản trị **DOP Mart** (**Dashboard Tổng qua
 - Panel Chi tiết hiển thị các quy cách bán thực tế: tên, hệ số quy đổi, giá riêng và quy cách mặc định. Không nhân giá đơn vị để thay cho giá lốc/vỉ/thùng.
 - XLSX cập nhật SKU chỉ đổi giá và (nếu có nhập) tên quy cách cơ sở. Quy cách bổ sung, ảnh quy cách, tồn kho, giá vốn hiện có và trạng thái bán không được gửi lại từ bản xem trước. Ô định mức bỏ trống giữ giá trị hiện tại. Combo dùng màn hình quản lý riêng.
 - Dùng chính file mẫu .xlsx để nhập. Đọc sheet “Nhap san pham” (hoặc sheet dữ liệu hiển thị đầu tiên nếu dùng file riêng), tối đa 500 dòng / 5 MB. Giữ mô tả nhiều dòng và số dòng Excel. Không nhập công thức hoặc CSV.
+
+- Nếu mất phản hồi, tạm dừng và hiển thị số dòng chưa xác nhận. Thử lại ngay trong hộp thoại hoặc chọn lại nguyên tệp .xlsx chưa chỉnh sửa; dòng đã lưu trả về SKU cũ, không cập nhật hoặc cộng tồn lần nữa. Tệp đã sửa/lưu lại là lượt nhập mới.
+
+- Hộp thoại nhập Excel luôn có một CTA chính theo bước: chọn tệp, nhập các dòng hợp lệ, thử lại hoặc đóng kết quả. Bảng desktop ghim tiêu đề cột; mobile trình bày toàn bộ dữ liệu mỗi dòng dưới dạng thẻ, không cuộn ngang. Kết quả và số dòng chưa xác nhận nằm trên danh sách, CTA ở chân hộp thoại.

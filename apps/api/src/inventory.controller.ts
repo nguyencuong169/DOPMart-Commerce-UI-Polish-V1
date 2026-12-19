@@ -7,6 +7,7 @@ import {ApiBearerAuth,ApiTags} from '@nestjs/swagger';
 import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
 import {COMBO_PREFIX} from './combo-domain';
+import {lockProductImportReceipt, productImportReceipt, saveProductImportReceipt, type ProductImportIntent} from './product-import-receipt';
 const managers=['SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER'];
 const warehouse=['SUPER_ADMIN','STORE_MANAGER','WAREHOUSE_STAFF'];
 function str(v:unknown,max=200){if(typeof v!=='string'||!v.trim()||v.length>max)throw new BadRequestException('Invalid text');return v.trim();}
@@ -149,9 +150,66 @@ export class InventoryController {
  }
  @Get('products') async list(){const rows=await this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true,units:{orderBy:[{sortOrder:'asc'},{multiplier:'asc'}]}},orderBy:{id:'asc'}});return rows;}
  @Get('categories') categories(){return this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});}
- @Post('products') @RequireRoles(...managers) async create(@Body() b:any,@Req() req:any){const data=product(b);const units=b.units===undefined?null:normalizeProductUnits(b.units);if(units){const baseUnit=units.find(u=>u.multiplier===1)!;data.unit=baseUnit.name;data.price=baseUnit.price;}const initialStock=b.initialStock===undefined?0:integer(b.initialStock,0,1000000);const requestedId=b.id===undefined||b.id===''?null:str(b.id);if(requestedId?.startsWith(COMBO_PREFIX))throw new BadRequestException('Reserved combo ID');return this.db.$transaction(async tx=>{await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(742019, 1)`;let id=requestedId;if(!id){const existing=await tx.product.findMany({where:{id:{startsWith:'SKU-ID'}},select:{id:true}});let max=0n;for(const row of existing){const match=/^SKU-ID(\d+)$/.exec(row.id);if(match){const n=BigInt(match[1]);if(n>max)max=n;}}id='SKU-ID'+String(max+1n).padStart(2,'0');}if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');if(await tx.product.findUnique({where:{id}}))throw new ConflictException('Duplicate ID');const p=await tx.product.create({data:{id,unit:'',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',badge:'',desc:'',...data,costKnown:data.costPrice!==undefined&&data.costPrice>0,inventory:{create:{quantity:initialStock}}}});if(units)await syncProductUnits(tx,id,units);if(initialStock>0)await tx.stockMovement.create({data:{productId:id,delta:initialStock,reason:'Tồn kho ban đầu khi tạo sản phẩm',staffId:req.staff.id}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_CREATE:'+id}});await publishDashboardChanges(tx,'stock');return p;});}
+ @Post('products/import-row') @RequireRoles(...managers)
+ async importRow(@Body() b:any,@Req() req:any){
+  if(typeof b?.fileHash!=='string'||!/^[0-9a-f]{64}$/.test(b.fileHash))
+   throw new BadRequestException('Mã tệp Excel không hợp lệ.');
+  const intent={fileHash:b.fileHash,row:integer(b.row,1,1048576)};
+  if(!b.product||typeof b.product!=='object'||Array.isArray(b.product)||b.product.units!==undefined)
+   throw new BadRequestException('Dữ liệu dòng Excel không hợp lệ.');
+  if(b.mode==='create'){
+   if(b.product.id!==undefined&&b.product.id!=='')
+    throw new BadRequestException('Để trống SKU khi nhập sản phẩm mới.');
+   return this.createProduct({...b.product,active:true},req,intent);
+  }
+  if(b.mode==='update')
+   return this.updateProduct(str(b.product.id),{...b.product,saleUnitWrite:'base-only'},req,intent);
+  throw new BadRequestException('Hành động nhập Excel không hợp lệ.');
+ }
+
+ @Post('products') @RequireRoles(...managers)
+ async create(@Body() b:any,@Req() req:any){return this.createProduct(b,req);}
+ private async createProduct(b:any,req:any,intent?:ProductImportIntent){
+  const data=product(b);
+  const units=b.units===undefined?null:normalizeProductUnits(b.units);
+  if(units){
+   const baseUnit=units.find(u=>u.multiplier===1)!;
+   data.unit=baseUnit.name;
+   data.price=baseUnit.price;
+  }
+  const initialStock=b.initialStock===undefined?0:integer(b.initialStock,0,1000000);
+  const requestedId=b.id===undefined||b.id===''?null:str(b.id);
+  if(requestedId?.startsWith(COMBO_PREFIX))throw new BadRequestException('Reserved combo ID');
+  const receipt=intent&&productImportReceipt(intent,['create',data,initialStock]);
+  return this.db.$transaction(async tx=>{
+   if(receipt){
+    const saved=await lockProductImportReceipt(tx,receipt);
+    if(saved)return saved;
+   }
+   await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(742019, 1)`;
+   let id=requestedId;
+   if(!id){
+    const existing=await tx.product.findMany({where:{id:{startsWith:'SKU-ID'}},select:{id:true}});
+    let max=0n;
+    for(const row of existing){
+     const match=/^SKU-ID(\d+)$/.exec(row.id);
+     if(match){const n=BigInt(match[1]);if(n>max)max=n;}
+    }
+    id='SKU-ID'+String(max+1n).padStart(2,'0');
+   }
+   if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');
+   if(await tx.product.findUnique({where:{id}}))throw new ConflictException('Duplicate ID');
+   const p=await tx.product.create({data:{id,unit:'',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',badge:'',desc:'',...data,costKnown:data.costPrice!==undefined&&data.costPrice>0,inventory:{create:{quantity:initialStock}}}});
+   if(units)await syncProductUnits(tx,id,units);
+   if(initialStock>0)await tx.stockMovement.create({data:{productId:id,delta:initialStock,reason:'Tồn kho ban đầu khi tạo sản phẩm',staffId:req.staff.id}});
+   await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_CREATE:'+id}});
+   await publishDashboardChanges(tx,'stock');
+   return receipt ? saveProductImportReceipt(tx,receipt,req.staff.id,id) : p;
+  });
+ }
  @Patch('products/:id') @RequireRoles(...managers)
- async update(@Param('id') id:string,@Body() b:any,@Req() req:any){
+ async update(@Param('id') id:string,@Body() b:any,@Req() req:any){return this.updateProduct(id,b,req);}
+ private async updateProduct(id:string,b:any,req:any,intent?:ProductImportIntent){
   if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Managed combo');
   // A metadata form must never replay a stale stock snapshot.
   if(b && (Object.hasOwn(b,'stock') || Object.hasOwn(b,'initialStock'))){
@@ -181,7 +239,12 @@ export class InventoryController {
    data.unit=baseUnit.name;
    data.price=baseUnit.price;
   }
+  const receipt=intent&&productImportReceipt(intent,['update',id,data]);
   return this.db.$transaction(async tx=>{
+   if(receipt){
+    const saved=await lockProductImportReceipt(tx,receipt);
+    if(saved)return saved;
+   }
    if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');
    // Both explicit unit edits and image writes serialize on the product row.
    const [current]=await tx.$queryRaw<{category:string}[]>`
@@ -209,7 +272,7 @@ export class InventoryController {
    if(units)await syncProductUnits(tx,id,units);
    await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_UPDATE:'+id}});
    await publishDashboardChanges(tx,'stock');
-   return p;
+   return receipt ? saveProductImportReceipt(tx,receipt,req.staff.id,id) : p;
   });
  }
  @Delete('products/:id') @RequireRoles(...managers) async archive(@Param('id') id:string,@Req() req:any){if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Managed combo');return this.db.$transaction(async tx=>{if(!await tx.product.findUnique({where:{id}}))throw new NotFoundException();await tx.product.update({where:{id},data:{active:false}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_ARCHIVE:'+id}});await publishDashboardChanges(tx,'stock');return {ok:true};});}

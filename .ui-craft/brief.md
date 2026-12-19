@@ -193,6 +193,7 @@ Before marking work complete:
 
 ### Admin catalog and receipt follow-up
 - Existing-SKU catalog forms and XLSX metadata updates never write physical stock. The XLSX stock cell is for new SKUs only; use audited inventory movements or stock receipts for changes after creation.
+- XLSX writes use the exact file digest and worksheet row; a durable receipt is stored in the same PostgreSQL transaction as the product and stock audit. Receipt replay returns the original SKU without applying any writes. Unknown outcomes pause the batch; retries send unresolved rows with the same identities. Do not deduplicate unrelated files by product name.
 - In the receipt draft, manual unit cost belongs to the specific line, SKU and purchase unit. Confirm a change of SKU or unit after manual entry, keeping the old value for later without reinterpreting it in the new unit. Navigating back to the on-page list preserves the unsaved draft until it is saved or the operator leaves the page.
 - At `/reports`, period filters and revenue export belong to Doanh thu; category search and inventory export belong to Tồn kho. Revenue links keep their `period` when switching tabs. Do not imply that the stock valuation is historical.
 - Current worklists start with actionable records. Dashboard worklists precede charts, catalog KPIs remain available on demand, receipt/category forms start explicitly from their lists, and Customers uses one shared search.

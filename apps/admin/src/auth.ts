@@ -102,10 +102,11 @@ export class AdminRequestError extends Error {
     this.name = 'AdminRequestError';
   }
 }
-export async function adminRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function adminRequest<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   if (!await checkSession()) throw Error('Ph\u00ean \u0111\u0103ng nh\u1eadp h\u1ebft h\u1ea1n');
   const r = await fetch(base + '/admin' + path, {
     method,
+    signal,
     headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Authorization: 'Bearer ' + access },
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body)
   });

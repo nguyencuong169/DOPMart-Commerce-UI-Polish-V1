@@ -177,6 +177,20 @@ export const useAdmin = defineStore("admin", () => {
     if (!options?.deferReload) await load().catch(() => undefined);
     return saved;
   }
+  async function importProductRow(
+    product: AdminProduct, mode: "create" | "update", fileHash: string, row: number, keepTarget: boolean,
+  ) {
+    const result = await adminRequest<{ id: string; replayed: boolean }>(
+      "/products/import-row", "POST", {
+        fileHash, row, mode,
+        product: productSavePayload(product, mode, { keepTarget, saleUnitWrite: mode === "update" ? "base-only" : undefined }),
+      }, AbortSignal.timeout(20000),
+    );
+    if (!result || typeof result.id !== "string" || !result.id || typeof result.replayed !== "boolean")
+      throw new Error("Chưa nhận được xác nhận lưu từ API.");
+    return result;
+  }
+
   async function remove(id: string) {
     await adminRequest("/products/" + encodeURIComponent(id), "DELETE");
     products.value = products.value.map(product =>
@@ -211,6 +225,7 @@ export const useAdmin = defineStore("admin", () => {
     updatePromotion,
     removeCombo,
     save,
+    importProductRow,
     remove,
     adjust,
   };

@@ -1566,9 +1566,9 @@
     "semantic_hash": ""
   },
   "apps/admin/package.json": {
-    "mtime": 1797706304.645227,
-    "seen": 1797706324.525273,
-    "ast_hash": "1abcd8af30b9dc7a191b2f536d2a68d4",
+    "mtime": 1797706882.7953608,
+    "seen": 1797707011.4903104,
+    "ast_hash": "bd9dc3a01d56045b4de49a7c31c93223",
     "semantic_hash": ""
   },
   "apps/admin/src/App.vue": {
@@ -1578,9 +1578,9 @@
     "semantic_hash": ""
   },
   "apps/admin/src/auth.ts": {
-    "mtime": 1797669411.3809474,
-    "seen": 1797706324.52529,
-    "ast_hash": "c2280fbda4469c29636681ed9bbe1ba9",
+    "mtime": 1797706925.3441331,
+    "seen": 1797707011.4903212,
+    "ast_hash": "efba8f2b3169287737c057f75d9caf8d",
     "semantic_hash": ""
   },
   "apps/admin/src/components/RecordsPage.vue": {
@@ -1824,9 +1824,9 @@
     "semantic_hash": ""
   },
   "apps/admin/src/pages/Products.vue": {
-    "mtime": 1797706365.613008,
-    "seen": 1797706375.2674975,
-    "ast_hash": "2d9d6123479161c25023371a4f94f0da",
+    "mtime": 1797707618.7828846,
+    "seen": 1797707634.1668184,
+    "ast_hash": "ff0a750590ae14492363ddfbc97a735c",
     "semantic_hash": ""
   },
   "apps/admin/src/pages/Promotions.vue": {
@@ -1866,9 +1866,9 @@
     "semantic_hash": ""
   },
   "apps/admin/src/store.ts": {
-    "mtime": 1797706304.645227,
-    "seen": 1797706324.5255048,
-    "ast_hash": "7353f8a5df824e9de47da0d3abf1c8e4",
+    "mtime": 1797706925.3444326,
+    "seen": 1797707011.4903955,
+    "ast_hash": "d9b1af730dc96d4af64c1542a6644f76",
     "semantic_hash": ""
   },
   "apps/admin/src/types/admin.ts": {
@@ -1920,9 +1920,9 @@
     "semantic_hash": ""
   },
   "apps/admin/vite.config.ts": {
-    "mtime": 1797706304.645227,
-    "seen": 1797706324.5256562,
-    "ast_hash": "d0fa760b0ecdc47f82fe89aa167af9ee",
+    "mtime": 1797706925.3448136,
+    "seen": 1797707011.4904652,
+    "ast_hash": "82236d751b3aea03bf2ba8c8d4ba2626",
     "semantic_hash": ""
   },
   "apps/api/add_combo_product.js": {
@@ -2040,9 +2040,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/inventory.controller.ts": {
-    "mtime": 1797706304.649227,
-    "seen": 1797706324.5257952,
-    "ast_hash": "3b41aef986479156b5ccde8efccdd687",
+    "mtime": 1797706899.8398254,
+    "seen": 1797707011.4905267,
+    "ast_hash": "522f39e8687389e6918820df809106b2",
     "semantic_hash": ""
   },
   "apps/api/src/main.ts": {
@@ -2682,9 +2682,9 @@
     "semantic_hash": ""
   },
   ".ui-craft/brief.md": {
-    "mtime": 1797706304.645227,
-    "seen": 1797706324.527764,
-    "ast_hash": "7ad45df1750ce899f14ffdcf62026b51",
+    "mtime": 1797706973.590583,
+    "seen": 1797707011.4913452,
+    "ast_hash": "1ae016abec350fe76064548d69fc697c",
     "semantic_hash": ""
   },
   ".ui-craft/decisions.md": {
@@ -2826,9 +2826,9 @@
     "semantic_hash": ""
   },
   "apps/admin/design-system/products/dop_mart_design_system_products.md": {
-    "mtime": 1797706304.645227,
-    "seen": 1797706324.5278246,
-    "ast_hash": "91bd38d5eaafe0c50f418ead5684b0ec",
+    "mtime": 1797707555.5723162,
+    "seen": 1797707613.355108,
+    "ast_hash": "52e7d59de67d21a56596872753794fb3",
     "semantic_hash": ""
   },
   "apps/admin/design-system/promts.md": {
@@ -6390,9 +6390,9 @@
     "semantic_hash": ""
   },
   "apps/admin/src/utils/productImportWorkbook.ts": {
-    "mtime": 1797706304.645227,
-    "seen": 1797706324.5255685,
-    "ast_hash": "5df6bc76c70621998d5db63e91fd98aa",
+    "mtime": 1797706925.3446615,
+    "seen": 1797707011.4904258,
+    "ast_hash": "3941c47de0ef335fb692edfdf30944a1",
     "semantic_hash": ""
   },
   "apps/admin/src/utils/quickStockReceipt.ts": {
@@ -6426,15 +6426,33 @@
     "semantic_hash": ""
   },
   "qa/admin-product-xlsx.py": {
-    "mtime": 1797706365.6135871,
-    "seen": 1797706375.2690692,
-    "ast_hash": "6161957f193fd8c86312e2e2c7c3f5cf",
+    "mtime": 1797707590.6201408,
+    "seen": 1797707613.3546116,
+    "ast_hash": "814b9a446b4409ddc8c44d35e757f8b5",
+    "semantic_hash": ""
+  },
+  "apps/api/src/product-import-receipt.ts": {
+    "mtime": 1797706899.8128383,
+    "seen": 1797707011.490538,
+    "ast_hash": "ba53e8abf60af63143b92e742c120c36",
+    "semantic_hash": ""
+  },
+  "apps/api/tests/product-import-retry.integration.mjs": {
+    "mtime": 1797706956.80884,
+    "seen": 1797707011.4905748,
+    "ast_hash": "327c03c521271853023b40ece09b8d2e",
+    "semantic_hash": ""
+  },
+  "qa/admin-xlsx-retry.py": {
+    "mtime": 1797707584.9741244,
+    "seen": 1797707613.3546152,
+    "ast_hash": "ae36844e9482df9d9e67d914d719188a",
     "semantic_hash": ""
   },
   "package-lock.json": {
-    "mtime": 1797706304.6972268,
-    "seen": 1797706324.528672,
-    "ast_hash": "7b74ce02d1dbc357c8eaa791355db209",
+    "mtime": 1797706883.0900571,
+    "seen": 1797707011.4916956,
+    "ast_hash": "b94796f42f897957003cc03f5592b3de",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/package-lock.json": {

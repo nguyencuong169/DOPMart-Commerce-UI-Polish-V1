@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { CircleAlert, CircleCheck, Download, FileSpreadsheet, PauseCircle, RotateCcw, Upload } from "@lucide/vue";
+import PosButton from "../components/common/PosButton.vue";
 import { useConfirmDialog } from "../composables/useConfirmDialog";
 import { useDialogFocus } from "../composables/useDialogFocus";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { ref, computed, nextTick, onMounted, watch, watchEffect } from "vue";
 import { useAdmin } from "../store";
-import { staff } from "../auth";
+import { AdminRequestError, staff } from "../auth";
 import { canVisit } from "../router";
 import { stockSignals } from "../utils/stockSignals";
 import { money, retailPriceFromCost, grossMarginPct } from "../domain";
@@ -90,6 +92,7 @@ const rightPanelMode = ref<"detail" | "form">("detail");
 const rightPanelProduct = ref<AdminProduct | null>(null);
 const xlsxModalOpen = ref(false);
 const xlsxFile = ref<File | null>(null);
+let xlsxFileHash = "";
 const xlsxPreview = ref<ImportRow[]>([]);
 const xlsxPanel = ref<HTMLElement | null>(null);
 const xlsxInput = ref<HTMLInputElement | null>(null);
@@ -611,6 +614,7 @@ function closeXlsxModal() {
   if (importing.value || confirmOpen.value) return;
   xlsxModalOpen.value = false;
   xlsxFile.value = null;
+  xlsxFileHash = "";
   readingWorkbook.value = false;
   xlsxPreview.value = [];
 }
@@ -620,7 +624,8 @@ type ImportRow = {
   product: AdminProduct;
   errors: string[];
   warnings: string[];
-  action: "create" | "update" | "skip";
+  action: "create" | "update";
+  outcome?: { state: "saved" | "replayed"; id: string } | { state: "failed" | "uncertain"; message: string };
   preserveStock: boolean;
   hasTarget: boolean;
 };
@@ -630,7 +635,10 @@ const importResult = ref<{
   updated: number;
   skipped: number;
   failed: number;
+  replayed: number;
+  pending: number;
 } | null>(null);
+const canRetryXlsxImport = computed(() => (importResult.value?.pending ?? 0) > 0);
 function normalizeName(value: string) {
   return value
     .normalize("NFC")
@@ -645,6 +653,7 @@ async function onXlsxFile(event: Event) {
   (event.target as HTMLInputElement).value = "";
   xlsxError.value = "";
   xlsxFile.value = file;
+  xlsxFileHash = "";
   xlsxPreview.value = [];
   importResult.value = null;
   readingWorkbook.value = true;
@@ -652,7 +661,7 @@ async function onXlsxFile(event: Event) {
     if (!/\.xlsx$/i.test(file.name)) throw new Error("Chỉ hỗ trợ tệp Excel .xlsx.");
     if (file.size > PRODUCT_IMPORT_MAX_BYTES)
       throw new Error("Tệp Excel vượt quá 5 MB. Hãy chia thành nhiều tệp nhỏ hơn.");
-    const [{ parseProductImportWorkbook }, bytes] = await Promise.all([
+    const [{ parseProductImportWorkbook, workbookFingerprint }, bytes] = await Promise.all([
       import("../utils/productImportWorkbook"),
       file.arrayBuffer(),
     ]);
@@ -785,6 +794,7 @@ async function onXlsxFile(event: Event) {
           preserveStock,
         } as ImportRow;
       });
+    xlsxFileHash = workbookFingerprint(bytes);
     if (!xlsxPreview.value.length) xlsxError.value = "Chưa có dòng sản phẩm. Hãy bỏ dòng ví dụ và điền dữ liệu.";
   } catch (e) {
     if (xlsxFile.value === file) xlsxError.value = e instanceof Error ? e.message : "Không đọc được tệp Excel.";
@@ -793,53 +803,57 @@ async function onXlsxFile(event: Event) {
   }
 }
 async function confirmXlsxImport() {
-  if (
-    !mayManageProducts.value ||
-    readingWorkbook.value ||
-    importing.value ||
-    loading.value ||
-    confirmOpen.value ||
-    importResult.value
-  )
-    return;
-  const rows = xlsxPreview.value as ImportRow[];
-  const valid = rows.filter((r) => !r.errors.length);
-  const warnings = valid.filter((r) => r.warnings.length);
-  if (!valid.length) return;
-  if (
-    !(await askConfirm(
-      "Xác nhận import",
-      `Thêm ${valid.filter((r) => r.action === "create").length} sản phẩm, cập nhật ${valid.filter((r) => r.action === "update").length} sản phẩm; ${rows.length - valid.length} dòng lỗi bỏ qua, ${warnings.length} dòng cảnh báo. Tiếp tục?`,
-      warnings.length ? "amber" : "neon",
-    ))
-  )
-    return;
-  if (importing.value || loading.value || importResult.value) return;
+  if (!mayManageProducts.value || readingWorkbook.value || importing.value || loading.value ||
+      confirmOpen.value || importResult.value || !xlsxFileHash) return;
+  const ready = xlsxPreview.value.filter(row => !row.errors.length);
+  if (!ready.length) return;
+  const warnings = ready.filter(row => row.warnings.length).length;
+  if (!(await askConfirm(
+    "Xác nhận import",
+    `Nhập tối đa ${ready.length} dòng (dòng đã lưu sẽ không ghi lại); ${xlsxPreview.value.length - ready.length} dòng lỗi bỏ qua, ${warnings} dòng cảnh báo. Tiếp tục?`,
+    warnings ? "amber" : "neon",
+  ))) return;
+  await runXlsxImport();
+}
+
+async function runXlsxImport() {
+  if (!mayManageProducts.value || importing.value || loading.value || readingWorkbook.value ||
+      confirmOpen.value || !xlsxFileHash) return;
+  const ready = xlsxPreview.value.filter(row => !row.errors.length);
+  const pendingRows = ready.filter(row => !row.outcome || row.outcome.state === "uncertain");
+  if (!pendingRows.length) return;
+  const fileHash = xlsxFileHash;
   importing.value = true;
-  const result = { created: 0, updated: 0, skipped: 0, failed: 0 };
   try {
-    for (const row of valid) {
+    for (const row of pendingRows) {
       try {
-        await catalog.save(
-          row.product,
-          row.action === "create" ? "create" : "update",
-          undefined,
-          false,
-          {
-            saleUnitWrite: row.action === "update" ? "base-only" : undefined,
-            keepTarget: row.action === "update" && !row.hasTarget,
-            deferReload: true,
-          },
+        const { id, replayed } = await catalog.importProductRow(
+          row.product, row.action, fileHash, row.row, row.action === "update" && !row.hasTarget,
         );
-        if (row.action === "create") result.created++;
-        else result.updated++;
+        row.outcome = { state: replayed ? "replayed" : "saved", id };
       } catch (e) {
-        result.failed++;
-        row.errors.push(e instanceof Error ? e.message : "Lưu thất bại");
+        const message = e instanceof Error ? e.message : "Không nhận được xác nhận lưu.";
+        if (e instanceof AdminRequestError && [400, 404, 409, 413, 415, 422].includes(e.status)) {
+          row.outcome = { state: "failed", message };
+          continue;
+        }
+        // Unknown outcome, expired session, server busy, or connection lost.
+        // Pause before sending later rows. Repeating this row is safe.
+        row.outcome = { state: "uncertain", message: e instanceof AdminRequestError && [401, 403].includes(e.status)
+          ? "Kiểm tra lại phiên đăng nhập hoặc quyền nhập sản phẩm."
+          : "Chưa nhận được phản hồi từ máy chủ." };
+        break;
       }
     }
-    result.skipped = rows.length - valid.length;
-    if (result.created || result.updated) {
+    const result = {
+      created: ready.filter(row => row.action === "create" && row.outcome?.state === "saved").length,
+      updated: ready.filter(row => row.action === "update" && row.outcome?.state === "saved").length,
+      replayed: ready.filter(row => row.outcome?.state === "replayed").length,
+      skipped: xlsxPreview.value.length - ready.length,
+      failed: ready.filter(row => row.outcome?.state === "failed").length,
+      pending: ready.filter(row => !row.outcome || row.outcome.state === "uncertain").length,
+    };
+    if (!result.pending && (result.created || result.updated || result.replayed)) {
       try {
         await catalog.load();
         lastLoadedAt.value = new Date();
@@ -849,10 +863,6 @@ async function confirmXlsxImport() {
       }
     }
     importResult.value = result;
-    showToast(
-      `Nhập Excel: ${result.created} tạo mới, ${result.updated} cập nhật, ${result.failed} lỗi, ${result.skipped} bỏ qua`,
-      result.failed ? "coral" : result.skipped ? "amber" : "neon",
-    );
   } finally {
     importing.value = false;
   }
@@ -1255,11 +1265,7 @@ watchEffect(() => shellActions.setActions([
 
     <!-- XLSX IMPORT -->
     <Teleport to="body">
-      <div
-        v-if="xlsxModalOpen"
-        class="xlsx-import-backdrop"
-        @click.self="closeXlsxModal"
-      >
+      <div v-if="xlsxModalOpen" class="xlsx-import-backdrop" @click.self="closeXlsxModal">
         <section
           ref="xlsxPanel"
           class="xlsx-import-panel"
@@ -1273,96 +1279,124 @@ watchEffect(() => shellActions.setActions([
           <header class="xlsx-import-head">
             <div>
               <h2 id="xlsxImportTitle">Nhập sản phẩm hàng loạt</h2>
-              <p id="xlsxImportIntro">Tải mẫu, điền sheet “Nhap san pham” rồi chọn lại tệp .xlsx. Tối đa 500 dòng và 5 MB.</p>
+              <p id="xlsxImportIntro">{{ importResult ? "Đối soát kết quả theo từng dòng trong tệp." : "Chọn tệp .xlsx để kiểm tra trước khi nhập." }}</p>
             </div>
+            <span v-if="!xlsxFile" class="xlsx-format-label">Tối đa 500 dòng · 5 MB</span>
           </header>
-          <ol class="xlsx-import-steps" aria-label="Tiến trình import">
-            <li :aria-current="!xlsxPreview.length && !importResult ? 'step' : undefined">1. Chọn tệp</li>
-            <li :aria-current="xlsxPreview.length && !importResult ? 'step' : undefined">2. Kiểm tra dữ liệu</li>
-            <li :aria-current="importResult ? 'step' : undefined">3. Kết quả</li>
+          <ol class="xlsx-import-steps" aria-label="Tiến trình nhập">
+            <li :aria-current="!xlsxPreview.length && !importResult ? 'step' : undefined"><b aria-hidden="true">1</b> Chọn tệp</li>
+            <li :aria-current="xlsxPreview.length && !importResult ? 'step' : undefined"><b aria-hidden="true">2</b> Xem trước</li>
+            <li :aria-current="importResult ? 'step' : undefined"><b aria-hidden="true">3</b> Kết quả</li>
           </ol>
-          <div class="xlsx-import-tools">
-            <button type="button" class="act-btn" @click="downloadImportTemplate" :disabled="importing">
-              Tải mẫu Excel
-            </button>
-            <button type="button" class="act-btn" :class="{ 'act-btn--go': !xlsxReadyCount || !!importResult }" @click="xlsxInput?.click()" :disabled="importing">
-              {{ xlsxFile ? "Đổi tệp .xlsx" : "Chọn tệp .xlsx" }}
-            </button>
-            <input ref="xlsxInput" type="file" :accept="'.xlsx,' + PRODUCT_IMPORT_MIME" hidden @change="onXlsxFile" />
-            <span v-if="xlsxFile" class="xlsx-file-name">{{ xlsxFile.name }}</span>
+
+          <div class="xlsx-import-body">
+            <div class="xlsx-import-tools">
+              <div v-if="xlsxFile" class="xlsx-file-meta">
+                <FileSpreadsheet :size="17" aria-hidden="true" />
+                <span class="xlsx-file-name" :title="xlsxFile.name">{{ xlsxFile.name }}</span>
+              </div>
+              <div v-else class="xlsx-file-meta xlsx-file-empty">
+                <FileSpreadsheet :size="18" aria-hidden="true" />
+                <div><strong>Chưa chọn tệp</strong><small>Điền sheet “Nhap san pham” trong mẫu Excel.</small></div>
+              </div>
+              <div class="xlsx-file-actions">
+                <PosButton @click="downloadImportTemplate" :disabled="importing">
+                  <Download :size="15" aria-hidden="true" /> Tải mẫu Excel
+                </PosButton>
+                <PosButton v-if="xlsxFile && (xlsxPreview.length || importResult)" @click="xlsxInput?.click()" :disabled="importing">
+                  Đổi tệp .xlsx
+                </PosButton>
+              </div>
+              <input ref="xlsxInput" type="file" :accept="'.xlsx,' + PRODUCT_IMPORT_MIME" hidden @change="onXlsxFile" />
+            </div>
+
+            <p v-if="readingWorkbook" class="xlsx-message" role="status">Đang đọc tệp Excel…</p>
+            <p v-else-if="xlsxError" class="xlsx-import-error xlsx-message" role="alert">{{ xlsxError }}</p>
+
+            <div v-if="importResult" class="xlsx-import-result" :class="{
+              'xlsx-import-result--paused': importResult.pending,
+              'xlsx-import-result--failed': !importResult.pending && importResult.failed,
+            }" role="status">
+              <PauseCircle v-if="importResult.pending" :size="19" aria-hidden="true" />
+              <CircleAlert v-else-if="importResult.failed" :size="19" aria-hidden="true" />
+              <CircleCheck v-else :size="19" aria-hidden="true" />
+              <div>
+                <strong>{{ importResult.pending ? "Đã tạm dừng" : "Hoàn tất" }}</strong>
+                <ul aria-label="Kết quả theo dòng">
+                  <li v-if="importResult.pending"><b>{{ importResult.pending }}</b> chưa xác nhận</li>
+                  <li v-if="importResult.created"><b>{{ importResult.created }}</b> thêm mới</li>
+                  <li v-if="importResult.updated"><b>{{ importResult.updated }}</b> cập nhật</li>
+                  <li v-if="importResult.replayed"><b>{{ importResult.replayed }}</b> đã lưu trước đó</li>
+                  <li v-if="importResult.skipped"><b>{{ importResult.skipped }}</b> bỏ qua do lỗi</li>
+                  <li v-if="importResult.failed"><b>{{ importResult.failed }}</b> thất bại</li>
+                </ul>
+                <p v-if="importResult.pending">Nếu đã đóng màn hình, chọn lại đúng tệp chưa chỉnh sửa. Dòng đã lưu sẽ không được ghi lần nữa.</p>
+              </div>
+            </div>
+            <div v-else-if="xlsxPreview.length" class="xlsx-import-counts" role="status">
+              <strong>Xem trước</strong>
+              <span>{{ xlsxPreview.length }} dòng</span>
+              <span v-if="xlsxReadyCount" class="xlsx-count-ok">{{ xlsxReadyCount }} hợp lệ</span>
+              <span v-if="xlsxPreview.length > xlsxReadyCount" class="xlsx-count-bad">{{ xlsxPreview.length - xlsxReadyCount }} lỗi</span>
+            </div>
+
+            <div v-if="xlsxPreview.length" class="xlsx-preview-wrap" role="region" aria-label="Xem trước dữ liệu Excel" tabindex="0">
+              <table class="xlsx-preview-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Dòng</th>
+                    <th scope="col" role="columnheader">SKU</th>
+                    <th scope="col" role="columnheader">Tên sản phẩm</th>
+                    <th scope="col" role="columnheader">Danh mục</th>
+                    <th scope="col" role="columnheader" class="xlsx-number">Giá bán</th>
+                    <th scope="col" role="columnheader" class="xlsx-number">Giá vốn</th>
+                    <th scope="col" role="columnheader" class="xlsx-number">Tồn kho</th>
+                    <th scope="col" role="columnheader">Hành động</th>
+                    <th scope="col" role="columnheader">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  <tr v-for="r in xlsxPreview" :key="r.row" role="row">
+                    <td role="cell" class="xlsx-col-row"><small aria-hidden="true">Dòng</small>{{ r.row }}</td>
+                    <td role="cell" class="xlsx-col-sku"><small aria-hidden="true">SKU</small>{{ r.outcome && "id" in r.outcome ? r.outcome.id : r.product.id || "Tự động cấp" }}</td>
+                    <td role="cell" class="xlsx-col-title">{{ r.product.name || "Chưa nhập tên" }}</td>
+                    <td role="cell" class="xlsx-col-category"><small aria-hidden="true">Danh mục</small>{{ categoryNames.get(r.product.category) ?? (r.product.category || "Chưa nhập") }}</td>
+                    <td role="cell" class="xlsx-col-price xlsx-number"><small aria-hidden="true">Giá bán</small>{{ Number.isFinite(r.product.price) ? formatVnd(r.product.price) : "—" }}</td>
+                    <td role="cell" class="xlsx-col-cost xlsx-number"><small aria-hidden="true">Giá vốn</small>{{ r.product.costPrice ? formatVnd(r.product.costPrice) : "Chưa xác định" }}</td>
+                    <td role="cell" class="xlsx-col-stock xlsx-number"><small aria-hidden="true">Tồn kho</small>{{ r.preserveStock ? "Giữ nguyên" : Number.isFinite(r.product.stock) ? r.product.stock.toLocaleString("vi-VN") : "—" }}</td>
+                    <td role="cell" class="xlsx-col-action">{{ r.action === "create" ? "Thêm mới" : "Cập nhật" }}</td>
+                    <td role="cell" class="xlsx-col-status">
+                      <span v-if="r.outcome && 'id' in r.outcome" class="xlsx-count-ok">
+                        {{ r.outcome.state === "replayed" ? "Đã lưu trước đó" : "Đã lưu" }}
+                      </span>
+                      <span v-else-if="r.outcome?.state === 'uncertain'" class="xlsx-count-warn">Chưa xác nhận · {{ r.outcome.message }}</span>
+                      <span v-else-if="r.outcome?.state === 'failed'" class="xlsx-count-bad">{{ r.outcome.message }}</span>
+                      <span v-else-if="r.errors.length" class="xlsx-count-bad">{{ r.errors.join("; ") }}</span>
+                      <span v-else-if="importResult?.pending" class="text-dim">Chưa gửi</span>
+                      <span v-else-if="r.warnings.length" class="xlsx-count-warn">{{ r.warnings.join("; ") }}</span>
+                      <span v-else>Hợp lệ</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-          <p v-if="readingWorkbook" role="status">Đang đọc tệp Excel…</p>
-          <p v-else-if="xlsxError" class="xlsx-import-error" role="alert">{{ xlsxError }}</p>
-          <div v-if="xlsxPreview.length" class="xlsx-import-counts" role="status">
-            <span>{{ xlsxPreview.length }} dòng</span>
-            <span class="xlsx-count-ok">{{ xlsxReadyCount }} hợp lệ</span>
-            <span class="xlsx-count-bad">{{ xlsxPreview.length - xlsxReadyCount }} lỗi</span>
-          </div>
-          <div v-if="xlsxPreview.length" class="xlsx-preview-wrap" role="region" aria-label="Xem trước dữ liệu Excel" tabindex="0">
-            <table class="xlsx-preview-table">
-              <thead>
-                <tr>
-                  <th>Dòng</th>
-                  <th>SKU</th>
-                  <th>Tên sản phẩm</th>
-                  <th>Danh mục</th>
-                  <th>Giá bán</th>
-                  <th>Giá vốn</th>
-                  <th>Tồn kho</th>
-                  <th>Hành động</th>
-                  <th>Kiểm tra</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="r in xlsxPreview" :key="r.row">
-                  <td>{{ r.row }}</td>
-                  <td>{{ r.product.id || "Tự động cấp" }}</td>
-                  <td>{{ r.product.name }}</td>
-                  <td>{{ categoryNames.get(r.product.category) ?? (r.product.category || "Chưa nhập") }}</td>
-                  <td>{{ formatVnd(r.product.price) }}</td>
-                  <td>
-                    {{
-                      r.product.costPrice
-                        ? formatVnd(r.product.costPrice)
-                        : "Chưa xác định"
-                    }}
-                  </td>
-                  <td>{{ r.preserveStock ? "Giữ tồn hiện tại" : r.product.stock.toLocaleString("vi-VN") }}</td>
-                  <td>{{ r.action === "create" ? "Thêm mới" : "Cập nhật" }}</td>
-                  <td>
-                    <span v-if="r.errors.length" class="xlsx-count-bad">{{
-                      r.errors.join("; ")
-                    }}</span><span
-                      v-else-if="r.warnings.length"
-                      class="xlsx-count-warn"
-                      >{{ r.warnings.join("; ") }}</span
-                    ><span v-else class="xlsx-count-ok">Hợp lệ</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div v-if="importResult" class="xlsx-import-result" role="status">
-            Hoàn tất: {{ importResult.created }} thêm mới ·
-            {{ importResult.updated }} cập nhật · {{ importResult.skipped }} bỏ
-            qua do lỗi · {{ importResult.failed }} thất bại
-            <p v-if="importResult.failed || (importResult.skipped && importResult.created)">
-              Nếu nhập lại, chỉ giữ các dòng chưa được lưu. Kiểm tra danh sách trước để tránh tạo trùng SKU.
-            </p>
-          </div>
+
           <footer class="xlsx-import-foot">
-            <button type="button" class="pos-btn" @click="closeXlsxModal" :disabled="importing">
+            <PosButton :tone="importResult && !canRetryXlsxImport ? 'primary' : 'ghost'" :disabled="importing" @click="closeXlsxModal">
               Đóng
-            </button>
-            <button
-              v-if="!importResult"
-              type="button"
-              class="pos-btn pos-btn--primary"
-              :disabled="readingWorkbook || importing || loading || !xlsxReadyCount"
-              @click="confirmXlsxImport"
-            >
+            </PosButton>
+            <PosButton v-if="!xlsxPreview.length && !importResult" tone="primary" :loading="readingWorkbook" @click="xlsxInput?.click()">
+              <Upload v-if="!readingWorkbook" :size="15" aria-hidden="true" />
+              {{ readingWorkbook ? "Đang đọc tệp…" : xlsxFile ? "Chọn tệp khác" : "Chọn tệp .xlsx" }}
+            </PosButton>
+            <PosButton v-else-if="!importResult" tone="primary" :loading="importing" :disabled="loading || !xlsxReadyCount" @click="confirmXlsxImport">
               {{ importing ? "Đang nhập…" : xlsxReadyCount ? `Nhập ${xlsxReadyCount} dòng hợp lệ` : "Xác nhận import" }}
-            </button>
+            </PosButton>
+            <PosButton v-else-if="canRetryXlsxImport" tone="primary" :loading="importing" :disabled="loading" @click="runXlsxImport">
+              <RotateCcw v-if="!importing" :size="15" aria-hidden="true" />
+              {{ importing ? "Đang thử lại…" : "Thử lại các dòng chưa xác nhận" }}
+            </PosButton>
           </footer>
         </section>
       </div>
@@ -2790,21 +2824,18 @@ tbody tr:hover td {
   position: fixed;
   inset: 0;
   z-index: var(--z-overlay);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
-  background: rgba(4, 6, 9, 0.76);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--overlay-strong, rgba(4, 6, 9, 0.76));
 }
 .xlsx-import-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  width: min(1180px, 96vw);
-  max-height: 90dvh;
-  min-height: 0;
-  overflow: auto;
-  padding: 18px;
+  width: min(1080px, 100%);
+  min-width: 0;
+  max-height: min(90dvh, 840px);
+  overflow: hidden;
   background: var(--surface-pos);
   border: 1px solid var(--line-bright);
   border-radius: var(--radius-lg);
@@ -2812,123 +2843,256 @@ tbody tr:hover td {
   color: var(--text-ink);
 }
 .xlsx-import-head,
-.xlsx-import-foot,
-.xlsx-import-tools,
-.xlsx-import-counts {
+.xlsx-import-steps,
+.xlsx-import-foot {
+  flex: 0 0 auto;
+  padding-inline: 20px;
+}
+.xlsx-import-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
   flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-block: 14px 11px;
 }
 .xlsx-import-head h2 {
   margin: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-xl, 18px);
+  line-height: 1.24;
   font-weight: 800;
 }
 .xlsx-import-head p {
   margin: 4px 0 0;
   color: var(--text-dim);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
 }
-.xlsx-import-tools,
-.xlsx-import-counts {
-  justify-content: flex-start;
+.xlsx-format-label {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
 }
 .xlsx-import-steps {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
+  align-items: center;
+  gap: clamp(8px, 2vw, 22px);
   list-style: none;
   margin: 0;
-  padding: 8px 0;
+  padding-block: 7px;
   border-block: 1px solid var(--line-crisp);
   color: var(--text-dim);
   font-size: var(--fs-xs);
 }
-.xlsx-import-steps [aria-current="step"] {
-  color: var(--neon);
-  font-weight: 800;
+.xlsx-import-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
 }
-.xlsx-import-panel:focus-visible,
-.xlsx-preview-wrap:focus-visible {
-  outline: 2px solid var(--neon);
-  outline-offset: -2px;
+.xlsx-import-steps b {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--line-crisp);
+  font-size: var(--fs-2xs);
 }
-.xlsx-file-name {
-  color: var(--text-sub);
-  font-size: var(--fs-xs);
-  overflow-wrap: anywhere;
+.xlsx-import-steps [aria-current="step"] { color: var(--text-ink); font-weight: 800; }
+.xlsx-import-steps [aria-current="step"] b { color: var(--neon); border-color: var(--line-neon); }
+.xlsx-import-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 20px;
+}
+.xlsx-import-tools,
+.xlsx-import-counts,
+.xlsx-file-actions,
+.xlsx-file-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
+.xlsx-import-tools { justify-content: space-between; gap: 10px 12px; flex-wrap: wrap; }
+.xlsx-file-meta {
+  flex: 1 1 180px;
+  color: var(--text-ink);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.xlsx-file-meta svg { flex: none; color: var(--text-dim); }
+.xlsx-file-empty { padding-block: 5px; }
+.xlsx-file-empty small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+.xlsx-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xlsx-file-actions { flex-wrap: wrap; }
+.xlsx-import-counts {
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+.xlsx-import-counts strong { color: var(--text-ink); font-size: var(--fs-sm); margin-right: 3px; }
+.xlsx-import-panel:focus-visible,
+.xlsx-preview-wrap:focus-visible { outline: 2px solid var(--sky); outline-offset: -2px; }
 .xlsx-preview-wrap {
-  min-height: 72px;
-  max-height: 52dvh;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-height: 45dvh;
   overflow: auto;
   border: 1px solid var(--line-crisp);
   border-radius: var(--radius-md);
+  scrollbar-gutter: stable;
 }
 .xlsx-preview-table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-xs);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.38;
 }
 .xlsx-preview-table th,
 .xlsx-preview-table td {
-  padding: 9px 10px;
+  padding: 8px 9px;
   text-align: left;
   border-bottom: 1px solid var(--line-crisp);
   vertical-align: top;
-}
-.xlsx-preview-table td {
-  white-space: normal;
   overflow-wrap: anywhere;
 }
-.xlsx-count-ok {
-  color: var(--neon);
-}
-.xlsx-count-bad,
-.xlsx-import-error {
-  color: var(--coral);
-}
-.xlsx-count-warn {
-  color: var(--amber);
-}
-.xlsx-import-error {
-  margin: 0;
+.xlsx-preview-table th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--surface-elev);
+  color: var(--text-sub);
+  font-family: var(--font-sans);
   font-size: var(--fs-xs);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
 }
+.xlsx-preview-table td { font-weight: 500; }
+.xlsx-preview-table td.xlsx-col-title { font-weight: 700; }
+.xlsx-preview-table tbody tr:last-child td { border-bottom: 0; }
+.xlsx-preview-table .xlsx-number { text-align: right; font-variant-numeric: tabular-nums; }
+.xlsx-preview-table td small { display: none; }
+.xlsx-col-row, .xlsx-col-category, .xlsx-col-action, .xlsx-col-status { color: var(--text-sub); }
+.xlsx-preview-table th:nth-child(3) { width: 22%; }
+.xlsx-preview-table th:last-child { width: 25%; }
+.xlsx-col-title { min-width: 130px; }
+.xlsx-col-status { min-width: 94px; }
+.xlsx-col-sku { font-family: var(--font-mono); font-size: var(--fs-xs); }
+@media (pointer: coarse) {
+  .xlsx-import-tools .pos-btn, .xlsx-import-foot .pos-btn { min-height: 44px; }
+}
+.xlsx-count-ok { color: var(--neon); }
+.xlsx-count-bad, .xlsx-import-error { color: var(--coral); }
+.xlsx-count-warn { color: var(--amber); }
+.xlsx-message { margin: 0; font-size: var(--fs-xs); }
 .xlsx-import-result {
-  padding: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 11px;
   background: var(--neon-soft);
+  border: 1px solid var(--line-neon);
   border-radius: var(--radius-md);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
 }
+.xlsx-import-result svg { flex: none; color: var(--neon); }
+.xlsx-import-result--paused { background: var(--amber-soft); border-color: var(--line-amber); }
+.xlsx-import-result--paused svg { color: var(--amber); }
+.xlsx-import-result--failed { background: var(--coral-soft); border-color: var(--line-coral-border); }
+.xlsx-import-result--failed svg { color: var(--coral); }
+.xlsx-import-result ul {
+  display: flex;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 3px 0 0;
+  list-style: none;
+  color: var(--text-sub);
+}
+.xlsx-import-result p { margin: 4px 0 0; color: var(--text-sub); font-size: var(--fs-xs); }
 .xlsx-import-foot {
+  display: flex;
+  align-items: center;
   justify-content: flex-end;
-  padding-top: 10px;
-  border-top: 1px dashed var(--line-crisp);
+  gap: 8px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line-crisp);
 }
-.xlsx-import-foot button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-@media (max-width: 600px) {
-  .xlsx-import-backdrop {
-    padding: 6px;
+.xlsx-import-foot .pos-btn { white-space: normal; }
+@media (max-width: 780px) {
+  .xlsx-import-backdrop { padding: 8px; }
+  .xlsx-import-panel { max-height: calc(100dvh - 16px); }
+  .xlsx-import-head, .xlsx-import-steps, .xlsx-import-foot, .xlsx-import-body { padding-inline: 12px; }
+  .xlsx-import-head { padding-block: 11px 9px; }
+  .xlsx-import-body { gap: 8px; padding-block: 9px; }
+  .xlsx-import-tools .pos-btn, .xlsx-import-foot .pos-btn { min-height: 44px; }
+  .xlsx-file-meta:not(.xlsx-file-empty) { flex-basis: 76px; }
+  .xlsx-preview-wrap { max-height: none; overflow: hidden; scrollbar-gutter: auto; }
+  .xlsx-preview-table, .xlsx-preview-table tbody { display: block; }
+  .xlsx-preview-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  .xlsx-import-panel {
-    width: 100%;
-    max-height: 94dvh;
-    padding: 12px;
+  .xlsx-preview-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 8px;
+    padding: 9px;
+    border-bottom: 1px solid var(--line-crisp);
   }
-  .xlsx-import-tools button,
-  .xlsx-import-foot button {
-    min-height: 44px;
+  .xlsx-preview-table tbody tr:last-child { border-bottom: 0; }
+  .xlsx-preview-table td, .xlsx-preview-table .xlsx-number {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    font-size: var(--fs-xs);
   }
-  .xlsx-preview-table {
-    min-width: 760px;
+  .xlsx-preview-table td small {
+    display: block;
+    color: var(--text-dim);
+    font-family: var(--font-sans);
+    font-size: var(--fs-2xs);
+    line-height: 1.35;
   }
+  .xlsx-preview-table .xlsx-col-title { grid-area: 1 / 1 / 2 / 3; font-size: var(--fs-md); }
+  .xlsx-preview-table .xlsx-col-action { grid-area: 1 / 3 / 2 / 4; text-align: right; align-self: baseline; }
+  .xlsx-col-row { grid-area: 2 / 1 / 3 / 2; }
+  .xlsx-col-sku { grid-area: 2 / 2 / 3 / 3; }
+  .xlsx-col-category { grid-area: 2 / 3 / 3 / 4; }
+  .xlsx-col-price { grid-area: 3 / 1 / 4 / 2; }
+  .xlsx-col-cost { grid-area: 3 / 2 / 4 / 3; }
+  .xlsx-col-stock { grid-area: 3 / 3 / 4 / 4; }
+  .xlsx-preview-table .xlsx-col-status {
+    grid-column: 1 / -1;
+    padding-top: 4px;
+    border-top: 1px dashed var(--line-crisp);
+  }
+  .xlsx-import-foot { padding-block: 8px; }
+  .xlsx-import-foot .pos-btn--primary { flex: 1 1 auto; }
 }
 
 .pos-form-grid .pos-input {

@@ -135,7 +135,7 @@ with sync_playwright() as runner:
         [None, "Combo không nhập", "Combo", 10000],
     ], shared=True))
     preview = dialog.get_by_role("region", name="Xem trước dữ liệu Excel")
-    expect(preview.get_by_role("row", name=re.compile("Dòng bị lỗi")).get_by_role("cell").first).to_have_text("5")
+    expect(preview.get_by_role("row", name=re.compile("Dòng bị lỗi")).get_by_role("cell").first).to_have_text("5", use_inner_text=True)
     expect(preview.get_by_role("row", name=re.compile("Combo không nhập"))).to_contain_text("Combo chỉ quản lý")
     page.screenshot(path=OUT / "xlsx-preview-1440.png")
     confirm(dialog)
@@ -177,7 +177,7 @@ with sync_playwright() as runner:
     close(dialog)
     print("PASS concurrent added pack and artwork, stock and blank optional description preserved.")
 
-    for width, height in [(768, 1024), (375, 812)]:
+    for width, height in [(768, 1024), (375, 812), (320, 568)]:
         page.set_viewport_size({"width": width, "height": height})
         page.get_by_role("button", name="Thao tác", exact=True).click()
         dialog = open_import()
@@ -185,6 +185,30 @@ with sync_playwright() as runner:
         expect(dialog.get_by_role("region", name="Xem trước dữ liệu Excel")).to_be_visible()
         assert dialog.evaluate("(node) => node.getBoundingClientRect().width <= innerWidth")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        region = dialog.get_by_role("region", name="Xem trước dữ liệu Excel")
+        assert region.evaluate("(node) => node.scrollWidth <= node.clientWidth")
+        assert dialog.get_by_role("button", name="Nhập 1 dòng hợp lệ").evaluate("(node) => node.getBoundingClientRect().height >= 44")
         page.screenshot(path=OUT / f"xlsx-preview-{width}.png")
         close(dialog)
-    print("PASS 1440 desktop, 768 tablet, 375 mobile workbook preview; no outer horizontal overflow.")
+    for width, height in [(1440, 900), (320, 568)]:
+        page.set_viewport_size({"width": width, "height": height})
+        if width < 860:
+            page.get_by_role("button", name="Thao tác", exact=True).click()
+        dialog = open_import()
+        upload(dialog, workbook([HEADER] + [
+            [None, f"QA xem trước dòng {i}", "drinks", 2000] for i in range(24)
+        ]))
+        action = dialog.get_by_role("button", name="Nhập 24 dòng hợp lệ")
+        expect(action).to_be_enabled()
+        footer_before = action.bounding_box()["y"]
+        scroll_area = dialog.locator(".xlsx-preview-wrap" if width > 780 else ".xlsx-import-body")
+        expect(dialog.get_by_text("QA xem trước dòng 23", exact=True)).to_be_attached()
+        scroll_area.evaluate("(node) => node.scrollTop = node.scrollHeight")
+        assert scroll_area.evaluate("(node) => node.scrollTop > 0")
+        assert abs(action.bounding_box()["y"] - footer_before) < 1
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        action.focus()
+        page.keyboard.press("Tab")
+        assert dialog.evaluate("(node) => node.contains(document.activeElement)")
+        close(dialog)
+    print("PASS: 1440 / 768 / 375 / 320 widths; no horizontal overflow, 24-row scroll keeps CTA visible, keyboard focus stays in dialog.")
