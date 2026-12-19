@@ -13,6 +13,7 @@ type ArtworkProduct = Pick<Product, 'id' | 'name' | 'unit'> & {
 const props = withDefaults(defineProps<{
   product?: ArtworkProduct | null;
   priority?: boolean;
+  floor?: boolean;
   eager?: boolean;
   alt?: string;
 }>(), { priority: false, eager: false });
@@ -32,6 +33,7 @@ watchEffect(() => {
   <ComboArtwork
     v-if="isCombo && components.length"
     :items="components"
+    :floor="floor"
     :eager="eager"
     :priority="priority"
   />

@@ -34,3 +34,5 @@
 
 /* Shared catalog density, after the page-specific card treatments. */
 @import "./components/commerce-adaptive-grid.css";
+
+@import "./components/product-floor.css";

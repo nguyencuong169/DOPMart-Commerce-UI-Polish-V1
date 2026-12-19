@@ -3,8 +3,7 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, X } from '@lucide/vue';
 import type { Product, ProductUnit } from '../types';
-import { productPhotoSize } from '../../../product-photo-size';
-import { resolveProductImageUrl } from '../utils/productArtwork';
+import { productFloorStyle } from '../utils/productFloor';
 import { commerce, wishlistPending } from '../stores/commerce';
 import { useTransientConfirmation } from '../composables/useTransientConfirmation';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
@@ -60,12 +59,9 @@ const wishing = computed(() => wishlistPending.value === props.product.id);
 const hasUnits = computed(() => (props.product.units?.length ?? 0) > 1);
 const units = computed(() => props.product.units ?? []);
 const isCombo = computed(() => props.product.category === 'combo');
-const floorShadowStyle = computed(() => {
-  if (isCombo.value || props.loading) return undefined;
-  const photo = productPhotoSize(resolveProductImageUrl(props.product.imagePath));
-  // The audited cutouts share a centered footprint; smaller packs sit higher in the slot.
-  return photo && { '--product-floor-position': `${50 + 42 * photo.edge}%` };
-});
+const floorShadowStyle = computed(() =>
+  isCombo.value || props.loading ? undefined : productFloorStyle(props.product.imagePath),
+);
 // A combo lists what it contains; anything else shows its pack size or volume.
 const specLine = computed(() =>
   isCombo.value
@@ -210,7 +206,7 @@ onBeforeUnmount(() => {
         @click="loading && $event.preventDefault()"
       >
         <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
-        <ComboArtwork v-if="components.length" :items="components" :eager="eager" />
+        <ComboArtwork v-if="components.length" :items="components" :eager="eager" floor />
         <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="product" :eager="eager" />
       </RouterLink>
       <div v-if="soldOut && !loading" class="commerce-stock-ribbon">

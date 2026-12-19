@@ -1,0 +1,65 @@
+/* One floor treatment: darker contact under the pack, fading into a leftward cast.
+   Opt in on artwork stages only, never on thumbnails or campaign illustrations. */
+:is(.has-product-floor:has(> img), .combo-has-floor:has(> .commerce223-combo-slot > img))::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: var(--product-floor-position, 76%) auto auto 50%;
+  width: var(--product-floor-width, 68%);
+  height: var(--product-floor-height, clamp(8px, 7%, 13px));
+  margin: 0;
+  border-radius: 50%;
+  translate: -65% -38%;
+  background:
+    radial-gradient(ellipse 34% 48% at 65% 46%,
+      color-mix(in srgb, var(--commerce-ink) 45%, transparent),
+      color-mix(in srgb, var(--commerce-ink) 23%, transparent) 40%, transparent 100%),
+    radial-gradient(ellipse 49% 54% at 45% 53%,
+      color-mix(in srgb, var(--commerce-ink) 27%, transparent),
+      color-mix(in srgb, var(--commerce-ink) 14%, transparent) 53%, transparent 100%);
+  opacity: 1;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* A single floor per composition, not a shadow around each individual pack. */
+.combo-has-floor {
+  isolation: isolate;
+  --product-floor-position: 75%;
+  --product-floor-width: 76%;
+}
+.combo-has-floor[data-count="3"],
+.combo-has-floor[data-count="4"] {
+  --product-floor-position: 84%;
+}
+.combo-has-floor > .commerce223-combo-slot,
+.combo-has-floor > .commerce223-combo-more {
+  z-index: 1;
+}
+
+#pdp-view .pdp25-stage.has-product-floor {
+  --product-floor-width: 51%;
+  --product-floor-height: clamp(9px, 4%, 22px);
+}
+#pdp-view .pdp25-stage.has-product-floor > img {
+  z-index: 1;
+}
+#pdp-view .pdp25-stage.has-product-floor > :is(.pdp25-new, .pdp211-zoom) {
+  z-index: 2;
+}
+#pdp-view .pdp25-stage .combo-has-floor {
+  --product-floor-position: 71.5%;
+  --product-floor-height: clamp(9px, 4%, 22px);
+}
+#pdp-view .pdp25-stage .combo-has-floor:is([data-count="3"], [data-count="4"]) {
+  --product-floor-position: 84%;
+}
+.commerce219-quick-photo.has-product-floor {
+  position: relative;
+  isolation: isolate;
+}
+.commerce219-quick-photo.has-product-floor > img {
+  position: relative;
+  z-index: 1;
+  scale: var(--photo-scale, 1);
+}
