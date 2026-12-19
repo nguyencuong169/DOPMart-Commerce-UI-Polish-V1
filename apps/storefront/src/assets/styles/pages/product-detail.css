@@ -1009,6 +1009,25 @@ button.pdp25-bundle-item:hover {
   object-fit: contain;
 }
 
+/* The stage has room: every pack side by side at one scale, on one baseline in the
+   middle band of the stage (not stretched to its full height). */
+#pdp-view .pdp25-stage .commerce223-combo-art:is([data-count="2"], [data-count="3"], [data-count="4"]) {
+  grid-template-rows: minmax(0, 64%);
+  align-content: center;
+}
+
+#pdp-view .pdp25-stage .commerce223-combo-art[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#pdp-view .pdp25-stage .commerce223-combo-art[data-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+#pdp-view .pdp25-stage .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:first-child {
+  grid-row: auto;
+}
+
 .commerce225-combo {
   margin: var(--commerce-section-gap) 0 0;
 }

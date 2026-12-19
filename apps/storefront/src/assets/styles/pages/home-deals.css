@@ -434,7 +434,7 @@
 }
 
 /* Small thumbnails read as a list; the long floor shadow would run under the "+" signs. */
-#storefront-view.commerce-home #combo-shelf .home-combo-list .combo-has-floor::after {
+#storefront-view.commerce-home #combo-shelf .home-combo-list .combo-has-floor > .commerce223-combo-slot::after {
   display: none;
 }
 
