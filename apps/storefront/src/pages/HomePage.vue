@@ -193,6 +193,16 @@ onMounted(loadHome);
               shelf-context="combo"
               @wish="actions.toggleWish"
             />
+            <!-- Two columns on wide screens: an odd count leaves one cell, which leads to every combo. -->
+            <button
+              v-if="!loading && shelf.items.length % 2 === 1"
+              type="button"
+              class="home-combo-more"
+              @click="actions.openCollection(shelf.title, shelf.mode)"
+            >
+              <span>Xem tất cả combo</span>
+              <ArrowRight :size="20" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </section>

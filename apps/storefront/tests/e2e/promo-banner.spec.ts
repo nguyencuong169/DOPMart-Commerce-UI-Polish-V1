@@ -42,6 +42,10 @@ test('combo header and deals voucher state concrete savings and how the code sta
     // Matches the card badge (rounded down) and ignores the sold-out 50% combo.
     await expect(combo.locator('.home-combos-head')).toContainText('Tiết kiệm đến 14%.');
     await expect(combo.getByRole('button', { name: 'Xem combo' })).toBeVisible();
+    // Three combos in two columns leave one cell; it leads to every combo, and only exists on wide screens.
+    const more = combo.getByRole('button', { name: 'Xem tất cả combo' });
+    if (width >= 1200) await expect(more).toBeVisible();
+    else await expect(more).toBeHidden();
 
     // Both bands share one head: title, the biggest saving, a pill action.
     const deals = page.locator('#sale-shelf .home-band-head');

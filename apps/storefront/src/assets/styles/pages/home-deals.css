@@ -485,6 +485,67 @@
   display: none;
 }
 
+/* The "all combos" cell only exists in the two-column layout. */
+#storefront-view.commerce-home #combo-shelf .home-combo-more {
+  display: none;
+}
+
+/* ── Wide desktop: two columns of combo cards ──────────────── */
+@media (min-width: 1200px) {
+  #storefront-view.commerce-home #combo-shelf .home-combo-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  /* Card in two lines: badge + photos = price, then name with heart and cart. */
+  #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "media price price"
+      "copy wish cart";
+    grid-template-rows: auto auto;
+    column-gap: 8px;
+    row-gap: 10px;
+    padding: 14px 18px;
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card :is(.wish-btn, .cart-add-btn) {
+    align-self: end;
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card .card-qty-stepper {
+    grid-area: 2 / 2 / 3 / 4;
+    align-self: end;
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 100%;
+    padding: 18px;
+    border: 2px dashed color-mix(in srgb, var(--commerce-action) 45%, transparent);
+    border-radius: var(--commerce-card-radius);
+    background: color-mix(in srgb, var(--commerce-paper) 55%, transparent);
+    color: var(--commerce-action-hover);
+    font: italic 900 clamp(18px, 1.6vw, 24px)/1.2 var(--font-heading);
+    letter-spacing: -0.02em;
+    cursor: pointer;
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-more:is(:hover, :active) {
+    border-style: solid;
+    background: var(--commerce-paper);
+    color: var(--commerce-action);
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-more:focus-visible {
+    outline: 2px solid var(--commerce-focus);
+    outline-offset: 2px;
+  }
+}
+
 /* ── Tablet and phone ───────────────────────────────────────── */
 @media (max-width: 1024px) {
   /* Narrower rows: smaller thumbnails so the combo name keeps its width. */

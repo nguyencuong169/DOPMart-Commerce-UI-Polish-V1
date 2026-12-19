@@ -86,7 +86,7 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
     const row = page.locator('#sale-shelf .home-deals-grid--small');
     if (small) expect(await columns('#sale-shelf .home-deals-grid--small'), 'home small deals at '+width).toBe(small);
     else expect(await row.evaluate(el => getComputedStyle(el).display === 'flex' && el.scrollWidth > el.clientWidth)).toBe(true);
-    expect(await columns('#combo-shelf .home-combo-list'), 'home combo at '+width).toBe(1);
+    expect(await columns('#combo-shelf .home-combo-list'), 'home combo at '+width).toBe(width >= 1200 ? 2 : 1);
     expect(await noOverflow()).toBe(true);
   }
   for (const [path, productGrid, comboGrid] of [
