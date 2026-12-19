@@ -26,9 +26,12 @@ function liveHistory(): Plugin {
    let hash=invite?'tham-gia/'+invite[1]:aliases[path]
    if(!hash)return next()
    if(path==='/live/login'&&url.searchParams.get('mode')==='register')hash='dang-ky'
-   if(path==='/live/account')hash=({addresses:'so-dia-chi',profile:'ho-so',vouchers:'vi-voucher',wishlist:'yeu-thich'} as Record<string,string>)[url.searchParams.get('tab')||'']||hash
+   if(path==='/live/account')hash=({addresses:'so-dia-chi',profile:'ho-so',vouchers:'vi-voucher',wishlist:'yeu-thich',payments:'phuong-thuc-thanh-toan',notifications:'cai-dat-thong-bao'} as Record<string,string>)[url.searchParams.get('tab')||'']||hash
    const order=url.searchParams.get('order')
-   if(path==='/live/orders'&&order&&/^[A-Za-z0-9_-]{1,100}$/.test(order))hash+='/' + order
+   if(path==='/live/orders'){
+    if(order&&/^[A-Za-z0-9_-]{1,100}$/.test(order))hash+='/' + order + (url.searchParams.get('rebuy')==='1'?'/mua-lai':'')
+    else if(url.searchParams.get('status')==='active')hash+='?trang-thai=dang-xu-ly'
+   }
    res.statusCode=302
    res.setHeader('Location','/#'+hash)
    res.end()
@@ -40,6 +43,7 @@ function liveHistory(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [liveHistory(), vue()],
+  resolve: { dedupe: ['vue'] },
   server: localServer,
   preview: localServer,
   build: { rollupOptions: { output: { manualChunks: { motion: ['gsap','gsap/ScrollTrigger'], framework: ['vue','pinia','vue-router'] } } } },

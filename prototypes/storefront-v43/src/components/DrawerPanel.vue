@@ -4,7 +4,7 @@ import { DialogContent, DialogDescription, DialogOverlay, DialogRoot, DialogTitl
 import AppIcon from './AppIcon.vue'
 import IconButton from './common/IconButton.vue'
 
-const props = defineProps<{ initial:boolean; page?:string; menu?:boolean; signature?:boolean; purchaseStep?:number; title: string; back: string; sample: boolean; left: boolean; busy: boolean; notice: boolean; search: boolean;
+const props = defineProps<{ initial:boolean; page?:string; customer?:boolean; menu?:boolean; signature?:boolean; purchaseStep?:number; title: string; back: string; sample: boolean; left: boolean; busy: boolean; notice: boolean; search: boolean;
   presentation?:string; localBack?:()=>void; localBackLabel?:string;
   copy: { status: string; fallback: string }; version: number }>()
 const purchaseSteps = ['Giỏ hàng', 'Nhận hàng', 'Thanh toán']
@@ -15,15 +15,28 @@ watch(() => props.copy.fallback, async fallback => {
  input.value?.focus()
  input.value?.select()
 })
+function onEscape(event:KeyboardEvent){
+ const more=event.target instanceof HTMLElement
+  ?event.target.closest('#drawer')?.querySelector<HTMLDetailsElement>('details[data-customer-more][open]')
+  :null
+ if(more&&more.getClientRects().length){
+  event.preventDefault()
+  more.open=false
+  more.querySelector('summary')?.focus({preventScroll:true})
+ }else if(props.busy||props.localBack){
+  event.preventDefault()
+  if(!props.busy)props.localBack?.()
+ }
+}
 const emit = defineEmits<{ close: [] }>()
 </script>
 
 <template>
   <DialogRoot :open="true" @update:open="open => { if (!open && !busy) emit('close') }">
     <DialogOverlay class="drawer-overlay" :class="{ 'search-overlay': search, 'menu-overlay': menu }" />
-    <DialogContent id="drawer" open :data-page="page||undefined" :data-presentation="presentation" :class="{ continuing:!initial, left, 'has-notice': notice, 'search-drawer': search, 'navigation-panel': menu }"
+    <DialogContent id="drawer" open :data-page="page||undefined" :data-presentation="presentation" :data-customer="customer?'':undefined" :class="{ continuing:!initial, left, 'has-notice': notice, 'search-drawer': search, 'navigation-panel': menu }"
       @open-auto-focus.prevent @close-auto-focus.prevent
-      @escape-key-down="event => { if (busy || localBack) event.preventDefault(); if (!busy) localBack?.() }"
+      @escape-key-down="onEscape"
       @pointer-down-outside="event => { if (busy) event.preventDefault() }">
       <div class="dialog-head">
         <button v-if="back || localBack" type="button" class="line-btn back" :data-act="localBack ? undefined : back" :title="localBack ? (localBackLabel || 'Về chi tiết đơn') : 'Quay lại'" :aria-label="localBack ? (localBackLabel || 'Về chi tiết đơn') : 'Quay lại'" @click="localBack?.()">

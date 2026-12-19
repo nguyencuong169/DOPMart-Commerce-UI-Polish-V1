@@ -15,7 +15,7 @@ import ProductPack from '../components/ProductPack.vue'
 import { fitDepthPoster as vFitDepthPoster } from '../storefront/fitDepthPoster'
 import { fallbackGround, groundVars, type ArtworkBox, type ProductGround } from '../domain/productGround'
 
-const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; neighbors?: (number | undefined)[] }>()
+const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; liveActions?:boolean; neighbors?: (number | undefined)[] }>()
 const emit = defineEmits<{ size: [index: number] }>()
 const base = computed(() => itemFor(props.item))
 const pricing = computed(() => base.value.parts ? comboPricing(base.value) : null)
@@ -170,6 +170,10 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
         <button type="button" :data-count="quantity" data-act="buy" class="purchase-btn"><template v-if="combo">Thêm {{ cartWord() }}</template><template v-else>
           <span class="purchase-cta-label">Thêm {{ cartWord() }} · {{ money(selected.price * quantity) }}</span><span class="purchase-state-label" hidden></span>
         </template></button>
+        <div v-if="liveActions && !combo" class="detail-purchase-links">
+          <button type="button" data-act="buy-now" :data-count="quantity" :disabled="selected.available===0">Mua ngay</button>
+          <button type="button" data-act="detail-pair">Mua kèm</button>
+        </div>
         <button type="button" class="active-member" data-act="group"></button>
       </div>
     </div>

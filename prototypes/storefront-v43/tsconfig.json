@@ -11,6 +11,7 @@
     "isolatedModules": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "paths": { "vue": ["./node_modules/vue"] },
     "types": ["vite/client"]
   },
   "include": ["src/**/*.ts", "src/**/*.vue"]

@@ -11,8 +11,8 @@ export const action = (name: string, label: string, variant: 'main' | 'light' = 
  h(BaseButton, { action: name, variant, ...attrs }, () => label)
 export const iconAction = (name: string, label: string, icon: string, attrs = {}) =>
  h(IconButton, { action: name, label, icon, ...attrs })
-export const submitAction = (form: string, label: string) =>
- h(BaseButton, { type: 'submit', form }, () => label)
+export const submitAction = (form: string, label: string, disabled = false) =>
+ h(BaseButton, { type: 'submit', form, disabled }, () => label)
 export const smallAction = (name: string, label: string, className: string, attrs = {}, icon?: string) =>
  h('button', { type: 'button', 'data-act': name, class: className, ...attrs }, icon ? [glyph(icon), label] : label)
 export const stack = (children: VNodeChild[]) => h('div', { class: 'stack' }, children)

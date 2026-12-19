@@ -138,3 +138,36 @@
 }
 /* Do not slide a drawer under the pointer again when returning from a full page. */
 #drawer[open].continuing{animation:none}
+
+#drawer[data-customer] {--edge:max(var(--page-edge),(100vw - 1160px)/2)}
+#drawer[data-customer] .dialog-head {padding-block:max(15px,env(safe-area-inset-top)) 12px}
+#drawer[data-customer] .dialog-content {padding-block:8px 24px}
+#drawer[data-customer] .dialog-foot:not(:has(.btn,[role=status])) {display:none}
+#drawer[data-customer] .content-card {padding:clamp(12px,2vw,22px);background:var(--soft);border-color:var(--divider)}
+#drawer[data-customer] .customer-actions{display:flex;gap:8px;flex-wrap:wrap}
+#drawer[data-customer] .customer-actions .btn{min-block-size:var(--hit)}
+#drawer[data-customer] .customer-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,124px),1fr));gap:8px}
+#drawer[data-customer] .customer-greeting{display:flex;align-items:center;gap:10px;padding-block:3px}
+#drawer[data-customer] .customer-greeting .ico{width:21px;height:21px;flex:none}
+#drawer[data-customer] .customer-feature{border-inline-start:2px solid var(--secondary)}
+#drawer[data-customer] .customer-feature .btn{justify-self:start;min-block-size:var(--hit)}
+#drawer[data-customer] .customer-feature .progress{margin-block:0}
+#drawer[data-customer] .customer-stats button{display:grid;text-align:start;justify-items:start;gap:2px;min-block-size:var(--hit);padding:8px 10px;border:1px solid var(--divider);border-radius:10px;background:var(--control-fill);font-size:.84rem;line-height:1.3}
+#drawer[data-customer] .customer-stats button:hover{background:var(--soft);border-color:currentColor}
+#drawer[data-customer] .customer-account-end{justify-content:space-between;border-block-start:1px solid var(--divider);padding-block-start:12px}
+#drawer[data-customer] .customer-order-reference{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+#drawer[data-customer] .customer-copy-reference{min-block-size:var(--hit);max-inline-size:100%;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--divider);border-radius:8px;color:var(--muted);padding-inline:8px;font-size:.8rem;text-align:start;overflow-wrap:anywhere}
+#drawer[data-customer] .customer-copy-reference .ico{inline-size:17px;block-size:17px;flex:none}
+#drawer[data-customer] .customer-copy-reference:hover{background:var(--wash);color:var(--on-brand)}
+#drawer[data-customer] .dialog-foot:has(>.btn:only-child){justify-content:flex-end}
+#drawer[data-customer] .customer-stats b{font-size:1.3rem}
+#drawer[data-customer] .customer-order-card{display:grid;gap:9px}
+#drawer[data-customer] .content-card.stack{gap:10px}
+#drawer[data-customer] .content-card.stack>h3+p{margin-top:0}
+@media(min-width:761px){
+ #drawer[data-customer] .customer-workspace-main .stack > .btn{justify-self:start}
+ #drawer[data-customer] .customer-stats button{padding-inline:14px}
+}
+
+#drawer[data-customer] .customer-address-toolbar{display:flex;justify-content:flex-start}
+#drawer[data-customer] .customer-address-toolbar .btn{min-block-size:var(--hit)}

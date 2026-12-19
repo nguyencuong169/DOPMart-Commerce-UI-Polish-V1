@@ -36,6 +36,8 @@
  gap: clamp(17px, 3vw, 30px);
 }
 .content-page > * { width:min(100%,960px); min-width:0 }
+.content-page-embedded { min-height:0; padding:0; gap:16px }
+.content-page-embedded > * { width:100% }
 .content-page-narrow > * { width:min(100%,500px) }
 .content-heading { display: grid; gap: 11px }
 .content-heading h1 { font-size: clamp(1.95rem, 4.65vw, 4rem); line-height: 1.12; letter-spacing: -.044em }

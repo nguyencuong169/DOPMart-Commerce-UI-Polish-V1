@@ -55,11 +55,16 @@ with sync_playwright() as p:
             page.screenshot(path=shots / name, animations="disabled")
         open_at("tai-khoan")
         drawer = page.locator("#drawer[data-page=account]")
-        active = lambda title: drawer.locator("nav").get_by_role("link", name=title, exact=True)
-        expect(drawer.get_by_text(user["email"], exact=True)).to_be_visible()
-        for title, slug in [("Hồ sơ","ho-so"),("Sổ địa chỉ","so-dia-chi"),("Ví voucher","vi-voucher"),("Yêu thích","yeu-thich"),("Tổng quan","tai-khoan")]:
+        def active(title):
+            nav=drawer.get_by_role("navigation",name="Quản lý tài khoản")
+            link=nav.get_by_role("link",name=title,exact=True)
+            if width<761 and title not in ("Tổng quan","Đơn của tôi") and not link.is_visible():
+                nav.locator("summary").click()
+            return link
+        expect(drawer.get_by_role("heading",name="Xin chào, "+user["name"],exact=True)).to_be_visible()
+        for title, slug in [("Thông tin cá nhân","ho-so"),("Sổ địa chỉ","so-dia-chi"),("Ví voucher","vi-voucher"),("Yêu thích","yeu-thich"),("Tổng quan","tai-khoan")]:
             active(title).click()
-            expect(drawer.get_by_role("heading", name=title, exact=True)).to_be_focused()
+            expect(drawer.get_by_role("heading", name="Tài khoản" if title=="Tổng quan" else title, exact=True)).to_be_focused()
             expect(active(title)).to_have_attribute("aria-current", "page")
             assert page.url.endswith("#"+slug)
             assert drawer.evaluate("(e,w) => e.getBoundingClientRect().width == w && e.scrollWidth <= w", width)
@@ -73,16 +78,15 @@ with sync_playwright() as p:
         if voucher:
             expect(drawer.get_by_text(voucher,exact=True)).to_be_visible()
         else:
-            expect(drawer.get_by_text("Chưa lưu mã nào",exact=True)).to_be_visible()
-        page.keyboard.press("Escape")
-        expect(active("Tổng quan")).to_have_attribute("aria-current", "page")
-        drawer.get_by_role("button", name="Đơn của tôi", exact=True).click()
+            expect(drawer.get_by_text("Chưa có mã đã lưu",exact=True)).to_be_visible()
+        active("Tổng quan").click()
+        active("Đơn của tôi").click()
         orders = page.locator("#drawer[data-page=orders]")
-        expect(orders.get_by_text(order["id"], exact=True)).to_be_visible()
+        expect(orders.get_by_role("button",name="Sao chép mã đơn "+order["id"],exact=True)).to_be_visible()
         page.keyboard.press("Escape")
         expect(active("Tổng quan")).to_have_attribute("aria-current", "page")
         if width==390:
-            active("Hồ sơ").click()
+            active("Thông tin cá nhân").click()
             profile = drawer.locator("#live-profile")
             profile.locator("[name=name]").fill("Người mua thử đã sửa")
             profile.locator("[name=phone]").fill("0900000001")
@@ -98,13 +102,13 @@ with sync_playwright() as p:
                 popup.locator("[name="+field+"]").fill(value)
             popup.get_by_role("button",name="Lưu địa chỉ").click()
             expect(drawer.get_by_text("Địa chỉ thử",exact=True)).to_be_visible()
-            drawer.get_by_role("button",name="Sửa địa chỉ QA").click()
+            drawer.locator("[data-address-id]").get_by_role("button",name="Sửa",exact=True).click()
             popup.locator("[name=address]").fill("Địa chỉ thử mới")
             popup.get_by_role("button",name="Lưu địa chỉ").click()
             expect(drawer.get_by_text("Địa chỉ thử mới",exact=True)).to_be_visible()
-            drawer.get_by_role("button",name="Xóa địa chỉ QA").click()
+            drawer.locator("[data-address-id]").get_by_role("button",name="Xóa",exact=True).click()
             popup.get_by_role("button",name="Xác nhận xóa").click()
-            expect(drawer.get_by_text("Chưa có địa chỉ nhận hàng")).to_be_visible()
+            expect(drawer.get_by_text("Chưa lưu địa chỉ")).to_be_visible()
             assert api("/commerce/addresses",token)==[]
         for target, kind in [("don-hang","orders"),("don-hang/"+order["id"],"order")]:
             page.route("**/api/commerce/orders", lambda r: r.fulfill(status=503,json={"message":"disposable fixture"}))
@@ -118,7 +122,7 @@ with sync_playwright() as p:
             page.unroute("**/api/commerce/orders")
             screen.get_by_role("button",name="Thử lại",exact=True).click()
             if kind == "orders":
-                expect(screen.get_by_text(order["id"],exact=True)).to_be_visible()
+                expect(screen.get_by_role("button",name="Sao chép mã đơn "+order["id"],exact=True)).to_be_visible()
             else:
                 expect(screen.get_by_role("button",name="Mua lại",exact=True)).to_be_visible()
         assert not errors, errors

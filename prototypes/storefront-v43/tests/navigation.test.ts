@@ -25,7 +25,7 @@ test('Three purchase steps restore on Back and Forward without duplicating entri
  const cart=()=>layers.enter('cart','gio-hang')
  const delivery=()=>layers.enter('checkout','nhan-hang')
  const payment=()=>layers.enter('payment','thanh-toan')
- const handlers={cart,checkout:delivery,payment,close:()=>{},dialog:()=>{},ads:()=>{},stores:()=>{},order:()=>{},orders:()=>{},account:()=>{},vouchers:()=>{},groupHome:()=>{},groupHistory:()=>{}}
+ const handlers={cart,checkout:delivery,payment,close:()=>{},dialog:()=>{},ads:()=>{},stores:()=>{},order:()=>{},orders:()=>{},account:()=>{},vouchers:()=>{},groupHome:()=>{},groupHistory:()=>{},rebuy:()=>{}}
  cart();delivery();payment()
  assert.equal(layers.current,'payment')
  assert.equal(layers.parent,'checkout')

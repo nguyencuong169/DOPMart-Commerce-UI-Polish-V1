@@ -93,11 +93,11 @@ with sync_playwright() as p:
         page.on("request", lambda q: writes.append(q.url) if q.method in ("PUT","POST","PATCH","DELETE") else None)
         drawer.get_by_role("button",name="Thêm món đã chọn").click()
         expect(panel.get_by_role("status")).to_contain_text("Đã thêm 1 phần vào giỏ cá nhân")
-        expect(page).to_have_url(WEB+"/#"+owner_path)
+        expect(page).to_have_url(WEB+"/#"+owner_path+"/mua-lai")
         assert page.evaluate("JSON.parse(localStorage.getItem('dop-v43-group-shopping')).mode") == "group"
         assert writes == [WEB+"/api/commerce/cart/"+sku], writes
     m = start(member,390,844,"don-hang/"+history["id"])
-    expect(m.locator("#drawer[open]").get_by_role("heading",name="Đơn của tôi",exact=True)).to_be_visible()
+    expect(m.locator("#drawer[open]").get_by_role("heading",name="Không tìm thấy đơn",exact=True).first).to_be_visible()
     expect(m.locator("#drawer[open]").get_by_text(history["id"],exact=True)).to_have_count(0)
     assert request(group,member)["isMember"]
     expect(m.locator("#drawer[open]").get_by_role("button",name="Mua lại",exact=True)).to_have_count(0)

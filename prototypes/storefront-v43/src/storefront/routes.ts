@@ -41,3 +41,14 @@ export const groupSections = [
  {id:'start',slug:'dat-hang-nhom',title:'Bắt đầu',icon:'people'},
  {id:'history',slug:'lich-su-nhom',title:'Lịch sử đơn nhóm',icon:'orders'},
 ] as const
+
+export const customerSections = [
+ {id:'overview',slug:'tai-khoan',title:'Tổng quan',icon:'person'},
+ {id:'orders',slug:'don-hang',title:'Đơn của tôi',icon:'orders'},
+ {id:'profile',slug:'ho-so',title:'Thông tin cá nhân',icon:'edit-name'},
+ {id:'addresses',slug:'so-dia-chi',title:'Sổ địa chỉ',icon:'home-icon'},
+ {id:'wallet',slug:'vi-voucher',title:'Ví voucher',icon:'ticket'},
+ {id:'wishlist',slug:'yeu-thich',title:'Yêu thích',icon:'heart'},
+ {id:'payments',slug:'phuong-thuc-thanh-toan',title:'Phương thức thanh toán',icon:'bag'},
+ {id:'notifications',slug:'cai-dat-thong-bao',title:'Cài đặt thông báo',icon:'bell'},
+] as const

@@ -2,6 +2,8 @@
 import AppIcon from './components/AppIcon.vue'
 import IconButton from './components/common/IconButton.vue'
 import type { StorefrontView } from './storefront/routes'
+import NotificationInbox from './components/NotificationInbox.vue'
+import type { createLiveCommerce } from './services/liveCommerce'
 import IconSprite from './components/IconSprite.vue'
 import { onBeforeUnmount, onMounted } from 'vue'
 import StorefrontFooter from './components/StorefrontFooter.vue'
@@ -56,7 +58,7 @@ export interface Chrome {
   groupMode: { code: string; ready: boolean; blocked?: boolean } | null
 }
 
-const props = defineProps<{ chrome: Chrome }>()
+const props = defineProps<{ chrome: Chrome; commerce: ReturnType<typeof createLiveCommerce> | null }>()
 
 // Four sections only. Rao vặt, Gian hàng and Chia sẻ live in the menu.
 const navigation: {action: string; name: string; label: string; caption?: string; section?: number; views: string[]}[] = [
@@ -103,6 +105,8 @@ const tabbarViews = ['home', 'shelf', 'shop', 'combo', 'group']
       </nav>
       <div class="bar-end">
         <IconButton action="find" icon="search" label="Tìm món" dialog />
+        <NotificationInbox v-if="commerce" :commerce="commerce" :surface="chrome.view + ':' + chrome.panel"
+          :blocked="Boolean(chrome.panel)" />
         <button class="icon-btn cart-trigger" data-act="cart" aria-haspopup="dialog"
           :aria-label="(chrome.group ? 'Giỏ nhóm' : 'Giỏ hàng') + (chrome.count ? ', ' + chrome.count + ' món' : '')">
           <AppIcon name="cart" />

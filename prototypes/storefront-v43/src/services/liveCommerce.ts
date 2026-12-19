@@ -1,4 +1,5 @@
 import type { VoucherCatalog } from '../domain/voucherCatalog.ts'
+import { subscribeNotificationEvents } from '../../../../apps/realtime-notifications.ts'
 import { readGuestCart, writeGuestCart } from '../../../../apps/storefront/src/utils/guestCart.ts'
 import { CUSTOMER_ACCESS_TOKEN_KEY } from '../../../../apps/storefront/src/utils/customerSession.ts'
 import { resolveApiBaseUrl } from '../../../../apps/storefront/src/utils/apiBase.ts'
@@ -7,6 +8,8 @@ import type { RebuyCartLine, RebuyLine, RebuyProduct } from '../domain/rebuy.ts'
 import type { Combo, Product } from '../domain/catalog.ts'
 
 type ServerLine = { productId:string; unitId?:string; quantity:number; unitMultiplier?:number }
+
+export const liveSessionEvent = 'dop-v43-customer-session'
 
 export const liveApiBase = (configured?: string) => resolveApiBaseUrl(configured)
 export function liveLine(item: Product|Combo) {
@@ -27,6 +30,12 @@ function assertAvailable(item:Product|Combo,line:ReturnType<typeof liveLine>,sel
 
 export function createLiveCommerce(base:string, storage:Storage, request=fetch) {
  const token=()=>storage.getItem(CUSTOMER_ACCESS_TOKEN_KEY)
+ function setToken(value:string|null){
+  if(value) storage.setItem(CUSTOMER_ACCESS_TOKEN_KEY,value)
+  else storage.removeItem(CUSTOMER_ACCESS_TOKEN_KEY)
+  if(typeof window!=='undefined')window.dispatchEvent(new Event(liveSessionEvent))
+ }
+ function expire(key:string|null){if(key&&key===token())setToken(null)}
  async function requestJson<T>(path:string,method='GET',body?:unknown,key=token()):Promise<T>{
   const res=await request(base+path,{
    method,cache:'no-store',redirect:'error',
@@ -54,8 +63,9 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
  async function authenticate(mode:string,body:{name?:string;email:string;password:string}){
   if (mode==='register')await requestJson('/customer/register','POST',body,null)
   const {token:key}=await requestJson<{token:string}>('/customer/login','POST',body,null)
-  storage.setItem(CUSTOMER_ACCESS_TOKEN_KEY,key)
+  setToken(key)
   const guest=readGuestCart(storage)
+  const unchecked:string[]=[]
   // Preserve exact sale units. Leave failed rows in the guest cart; never erase a row before its write succeeds.
   if(guest.length){
    const rows=await api<ServerLine[]>('/cart',key)
@@ -67,18 +77,23 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
     try{
      await api('/cart/'+encodeURIComponent(row.productId),key,'PUT',{unitId,quantity:Math.min(99,before+row.qty)})
     }catch{continue}
+    if(!before&&row.checked===false)unchecked.push(row.id)
     remaining=remaining.filter(r=>r.id!==row.id)
     writeGuestCart(storage,remaining)
    }
   }
+  return unchecked
  }
  async function logout(){
   await account('/logout','POST')
-  storage.removeItem(CUSTOMER_ACCESS_TOKEN_KEY)
+  setToken(null)
  }
  async function cartRows(){
   const key=token()
   return key?api<any[]>('/cart',key):readGuestCart(storage).map(r=>({...r,quantity:r.qty}))
+ }
+ function setGuestCartChecks(ids:ReadonlySet<string>){
+  if(!token())writeGuestCart(storage,readGuestCart(storage).map(row=>({...row,checked:ids.has(row.id)})))
  }
  async function setQuantity(row:{productId:string;unitId?:string},quantity:number){
   const unitId=row.unitId??'',key=token()
@@ -117,10 +132,11 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
   return key?(await api<ServerLine[]>('/cart',key)).reduce((n,x)=>n+x.quantity,0)
     :readGuestCart(storage).reduce((n,x)=>n+x.qty,0)
  }
- async function add(item:Product|Combo, qty:number){
+ async function add(item:Product|Combo, qty:number, expectedSession?:string){
   const line=liveLine(item)
   if(!Number.isSafeInteger(qty)||qty<1)throw Error('Số lượng không hợp lệ.')
   const key=token()
+  if(expectedSession!==undefined&&key!==expectedSession)throw Error('Phiên mua hàng đã thay đổi.')
   if(key){
    const rows=await api<ServerLine[]>('/cart',key)
    const before=rows.find(x=>x.productId===line.productId&&(x.unitId||'')===line.unitId)?.quantity??0
@@ -178,5 +194,23 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
   await api('/wishlist/'+encodeURIComponent(productId),key,saved?'DELETE':'PUT')
   return !saved
  }
- return {count,add,favorite,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,authenticate,logout,account,cartRows,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
+ async function inboxRequest<T>(path:string,method='GET',body?:unknown){
+  const key=token()
+  if(!key)throw Error('Vui lòng đăng nhập.')
+  try{return await api<T>(path,key,method,body)}
+  catch(error){if((error as {status?:number}).status===401)expire(key);throw error}
+ }
+ function inboxEvents(onChange:()=>void){
+  return subscribeNotificationEvents(async signal=>{
+   const key=token()
+   if(!key||signal.aborted)throw Error('Phiên thông báo đã kết thúc.')
+   const response=await request(base+'/commerce/notifications/events',{
+    headers:{Accept:'text/event-stream',Authorization:'Bearer '+key},
+    cache:'no-store',credentials:'omit',redirect:'error',signal,
+   })
+   if(response.status===401&&!signal.aborted)expire(key)
+   return response
+  },onChange)
+ }
+ return {count,add,favorite,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
 }

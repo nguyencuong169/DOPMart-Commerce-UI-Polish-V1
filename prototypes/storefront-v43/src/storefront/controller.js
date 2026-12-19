@@ -1,6 +1,6 @@
+import { rememberRecentView } from '../domain/recentViews.ts'
 import { createNativeCommerce } from './nativeCommerce'
-import { createLiveCommerce, liveApiBase } from '../services/liveCommerce'
-import { accountTabForSlug, promotionSections, taskRoutes } from './routes'
+import { promotionSections, taskRoutes } from './routes'
 import { reviewOrder, recentValue, renewSession, queuePart, decidePart } from '../domain/workflows'
 import PartnersPage from '../pages/PartnersPage.vue'
 import SearchFooter from '../components/SearchFooter.vue'
@@ -62,7 +62,7 @@ import { allocations, total } from '../domain/cart'
 
 
 /** Compatibility controller for the original motion, routes, and demo flows. */
-export function startStorefront(shell,shopping) {
+export function startStorefront(shell,shopping,commerce) {
 const {chrome,search:searchModel}=shell
 const {session:state,collectionIds,suggested:bestSellers}=shopping
 const $ = (sel,root=document) => root.querySelector(sel)
@@ -96,7 +96,6 @@ function itemPhoto(id,extra=''){
 }
 const frameSample=new URLSearchParams(location.search).get('khung')
 const live=catalogState!=='demo'
-const commerce=live?createLiveCommerce(liveApiBase(import.meta.env.VITE_V43_API_BASE_URL),localStorage):null
 let liveCount=0,liveBusy=false,cartWriteVersion=0
 
 async function refreshLiveCount(){
@@ -474,7 +473,7 @@ function mountDetail(screen){
  const id=currentId()
  let limit=99-(basket()[id]||0)
  while(limit>1&&stockProblem(id,limit))limit--
- render(h(ProductDetailTemplate,{limit:Math.max(1,limit),item:route.i,size:serve,selectedId:id,neighbors:route.view==='detail' ? [-1,1].map(d=>adjacentProductId(detailIds,route.i,d)) : [],fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
+ render(h(ProductDetailTemplate,{limit:Math.max(1,limit),item:route.i,size:serve,selectedId:id,liveActions:live&&catalogState==='ready'&&!!itemFor(id).sourceId,neighbors:route.view==='detail' ? [-1,1].map(d=>adjacentProductId(detailIds,route.i,d)) : [],fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
 }
 // Adjacent packs warm in idle time. A cold navigation holds the current
 // product briefly rather than changing the visible buy controls too soon.
@@ -906,6 +905,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   }else stage.replaceChildren(screen)
   if(view==='group'&&!live)startGroup(screen)
  }
+ if (live && !playing && (view==='detail'||view==='combo')) rememberRecentView(sessionStorage,itemFor(i)?.sourceId)
  syncChrome(view,i)
  if(isProduct&&!detailSide&&!flight)enterProduct(screen)
  if(isContent)rise($('.content-heading',screen),'9px',0,220,0)
@@ -1067,11 +1067,13 @@ function openHash(initial=false,url=location){
    const task=()=>native.openGroup(groupCheckout.code,{checkoutStep:groupCheckout.step})
    return initial?go('home',0,'initial').then(task):task()
   }
-  const direct={'gio-hang':cart,'nhan-hang':checkout,'thanh-toan':checkout,'don-hang':orders,
+  const direct={'gio-hang':cart,'nhan-hang':checkout,'thanh-toan':checkout,'don-hang':()=>native.orders(undefined,params==='trang-thai=dang-xu-ly'?'active':'all'),
    'rao-vat':showAds,'gian-hang':showStores,
-  }
-  const accountTab=accountTabForSlug(hash)
-  const task=accountTab?()=>native.account(accountTab):direct[hash]??(hash.startsWith('don-hang/')?()=>native.orders(hash.split('/')[1]):
+   'tai-khoan':()=>native.account(),'so-dia-chi':()=>native.account('addresses'),'vi-voucher':()=>native.account('wallet'),
+   'ho-so':()=>native.account('profile'),'yeu-thich':()=>native.account('wishlist'),
+   'phuong-thuc-thanh-toan':()=>native.account('payments'),
+   'cai-dat-thong-bao':()=>native.account('notifications')}
+  const task=direct[hash]??(hash.startsWith('don-hang/')?()=>native.orders(hash.split('/')[1],'all',hash.split('/')[2]==='mua-lai'):
    hash.startsWith('tham-gia/')?()=>native.openGroup(hash.split('/')[1]):null)
   if(task)return initial?go('home',0,'initial').then(task):task()
   if(hash==='tinh-huong')return go('home',0,'initial').then(()=>demoOnly('Tình huống mẫu','tinh-huong'))
@@ -1236,7 +1238,7 @@ function leaveGroupCheckoutPage(code){
 }
 
 function panel(title,content=null,foot=null,back='',left=false,notice=false,
- {search=false,focus='[data-drawer-title]',layer='dialog',orderId='',hash,nativePanel=false,preserve=false,headerAction='',menu=false,signature=false,presentation,localBack,localBackLabel}={}){
+ {search=false,customer=false,focus='[data-drawer-title]',layer='dialog',orderId='',hash,nativePanel=false,preserve=false,headerAction='',menu=false,signature=false,presentation,localBack,localBackLabel}={}){
  if(live&&!nativePanel)native.invalidate()
  if(!groupCheckoutHost.hidden)clearGroupCheckoutPage()
  const page=taskRoutes[layer]
@@ -1256,7 +1258,7 @@ function panel(title,content=null,foot=null,back='',left=false,notice=false,
  }
  const key=keep?panelVersion:++panelVersion
  const purchaseStep=layer==='cart'&&!isGuest()?1:layer==='checkout'?2:layer==='payment'?3:undefined
- render(h(DrawerPanel,{initial:!wasOpen,page:(page||layer==='cart')?layer:undefined,menu,signature:signature||search||['cart','checkout','payment','orders','ads','stores'].includes(layer)||['ads','stores'].includes(headerAction),purchaseStep,title,back,left,notice,search,busy:Boolean(submission),sample:Boolean(demonstration&&!submission),
+ render(h(DrawerPanel,{initial:!wasOpen,page:(page||layer==='cart'||customer)?layer:undefined,customer,menu,signature:signature||search||['cart','checkout','payment','orders','ads','stores'].includes(layer)||['ads','stores'].includes(headerAction),purchaseStep,title,back,left,notice,search,busy:Boolean(submission),sample:Boolean(demonstration&&!submission),
   copy:copyState,version:key,presentation,localBack,localBackLabel,onClose:localBack??(()=>closeDrawer())},{
   default:()=>h(Fragment,{key},Array.isArray(content)?content:[content]),
   footer:()=>h(Fragment,{key},Array.isArray(foot)?foot:[foot]),
@@ -1443,7 +1445,9 @@ async function addLive(i,n){
    else{if(drawerOpen&&panelAtStart===panelVersion&&layers.current!=='cart')closeDrawer();notify(text,result.ok?'browse-group':undefined,result.ok?'Xem giỏ nhóm':undefined)}
    return
   }
+  const accountAtStart=commerce.token()
   liveCount=await commerce.add(p,n)
+  if(commerce.token()===accountAtStart)native.recheckCartLine(p)
   chrome.count=liveCount
   const added='Đã thêm '+n+' × '+p.name
   if(sameSearch())quick.message=added
@@ -2626,18 +2630,24 @@ function changeMember(name,index,adding){
  person?.scrollIntoView({block:'nearest'})
  $('#live').textContent=(adding?'Đã thêm ':'Đã đổi tên thành ')+name
 }
+window.addEventListener('dop-v43-notification-open',event=>{
+ const target=event.detail
+ if(!live||!target||submission)return
+ if(target.type==='offer')void go('shop',2)
+ else if(target.type==='group')void native.openGroup(target.code)
+ else if(target.type==='order')void native.orders(target.id)
+})
 window.addEventListener('popstate',()=>{
  if(submission){history.forward();return}
  if(!groupCheckoutHost.hidden){clearGroupCheckoutPage();native.invalidate()}
- if(layers.pop({close:()=>closeDrawer(true),cart,checkout,payment:reviewPayment,orders,ads:()=>showAds(),stores:showStores,
-  account:()=>live&&native.account(accountTabForSlug(location.hash.slice(1))),
+ if(layers.pop({close:()=>closeDrawer(true),cart,checkout,payment:reviewPayment,account:()=>openHash(),rebuy:()=>openHash(),orders:()=>live?openHash():orders(),ads:()=>showAds(),stores:showStores,
   vouchers:()=>{layers.detach();openHash()},groupHome:()=>{layers.detach();openHash()},groupHistory:()=>{layers.detach();openHash()},
   order:()=>live?native.orders(location.hash.split('/')[1]):orderPage(state.orders.find(o=>location.hash==='#don-hang/'+o.id)),dialog:()=>live&&location.hash.startsWith('#tham-gia/')?openHash():layers.close()}))return
  if(!returnEntry&&searchReturn&&['detail','combo'].includes(route.view)&&!/^#(mon-|combo-)/.test(location.hash))returnEntry=searchReturn&&{origin:searchReturn,search:searchReturn,scroll:searchReturn.scroll}
  openHash()
 })
 window.addEventListener('keydown',e=>{
- if(!groupCheckoutHost.hidden||drawerOpen||e.ctrlKey||e.altKey||e.metaKey||!(e.target instanceof Element))return
+ if(e.defaultPrevented||document.querySelector('.v43-inbox[open],.v43-inbox[data-open=true]')||!groupCheckoutHost.hidden||drawerOpen||e.ctrlKey||e.altKey||e.metaKey||!(e.target instanceof Element))return
  if(playing){stopReel();if(e.key==='Escape')return}
  if(e.key==='Escape'&&route.view==='group'&&creatingProject&&state.group){showGroup();return}
  if(e.key==='Escape')route.view==='detail'||route.view==='combo'?backFromDetail():go('home')
@@ -2728,7 +2738,7 @@ window.addEventListener('wheel',e=>{
 },{passive:false})
 let wheelUntil=0
 window.addEventListener('wheel',e=>{
- if(!groupCheckoutHost.hidden||drawerOpen||playing||route.view==='shop'||route.view==='group'||route.view==='shelf'||mobile.matches||Math.abs(e.deltaY)<25||e.ctrlKey||document.documentElement.scrollHeight>innerHeight+2)return
+ if(document.querySelector('.v43-inbox[open],.v43-inbox[data-open=true]')||!groupCheckoutHost.hidden||drawerOpen||playing||route.view==='shop'||route.view==='group'||route.view==='shelf'||mobile.matches||Math.abs(e.deltaY)<25||e.ctrlKey||document.documentElement.scrollHeight>innerHeight+2)return
  if(Date.now()<wheelUntil){wheelUntil=Date.now()+350;return}
  wheelUntil=Date.now()+950
  if(route.view==='detail'||route.view==='combo')step(e.deltaY>0?1:-1)
@@ -2760,6 +2770,7 @@ document.addEventListener('click',e=>{
   case 'info':go('about');break
   case 'login':case 'register':go(action);break
   case 'account':if(live)native.account();break
+  case 'account-back':if(layers.parent==='account')history.back();else if(live)native.account();break
   case 'addresses':if(live)native.account('addresses');break
   case 'share':share();break
   case 'copy-share':copyText($('.summary-copy',drawer).value);break
@@ -2810,6 +2821,17 @@ document.addEventListener('click',e=>{
    break
   }
   case 'buy':add(currentId(),Number(target.dataset.count)||1);mountDetail(stage.lastElementChild);syncProducts();break
+  case 'buy-now':{
+   if(!live||liveBusy||route.view!=='detail')break
+   const id=currentId(),page=stage.lastElementChild,origin=panelVersion
+   liveBusy=true;target.disabled=true;target.setAttribute('aria-busy','true')
+   void Promise.resolve(native.buyNow(itemFor(id),Number(target.dataset.count)||1,()=>route.view==='detail'&&currentId()===id&&stage.lastElementChild===page&&panelVersion===origin)).finally(()=>{
+    liveBusy=false
+    if(target.isConnected){target.disabled=itemFor(id).available===0;target.removeAttribute('aria-busy')}
+   })
+   break
+  }
+  case 'detail-pair':if(live&&!liveBusy&&route.view==='detail')void native.addPair(itemFor(route.i));break
   case 'quick-add':add(target.dataset.id);break
   case 'undo-add':{
    if(!undoAddition||isLocked())break

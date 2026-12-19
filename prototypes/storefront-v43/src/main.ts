@@ -7,7 +7,7 @@ import { startStorefront } from './storefront/controller.js'
 import './styles/tokens.css'
 import './storefront.css'
 import { activateLiveCatalog, catalogState, refreshCatalogStock } from './domain/catalog'
-import { liveApiBase } from './services/liveCommerce'
+import { createLiveCommerce, liveApiBase } from './services/liveCommerce'
 import { fetchLiveCatalog } from './services/liveCatalog'
 import { registerLiveRoutes } from './storefront/router'
 
@@ -44,7 +44,8 @@ async function boot(){
  const pinia=createPinia()
  const shell=useShellStore(pinia)
  const shopping=useShoppingStore(pinia)
- createApp(App,{chrome:shell.chrome}).use(pinia).use(router).mount('#app')
- startStorefront(shell,shopping)
+ const commerce=demo?null:createLiveCommerce(liveApiBase(import.meta.env.VITE_V43_API_BASE_URL),localStorage)
+ createApp(App,{chrome:shell.chrome,commerce}).use(pinia).use(router).mount('#app')
+ startStorefront(shell,shopping,commerce)
 }
 void boot()
