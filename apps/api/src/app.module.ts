@@ -9,11 +9,12 @@ import { AuthService, AuthController, StaffGuard, AdminSecurityController } from
 import { Module, Controller, Get } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaService } from './prisma.service';
+import { NotificationEvents } from './notification-events';
 import { CatalogController } from './catalog.controller';
 @Controller('health')
 class HealthController {
   constructor(private readonly db:PrismaService){}
   @Get() async check(){await this.db.$queryRaw`SELECT 1`;return {status:'ok',database:'connected'};}
 }
-@Module({imports:[ConfigModule.forRoot({isGlobal:true})],controllers:[StaffController,ContentController,ContentAdminController,CustomerController,CommerceController,CommerceAdminController,InventoryController,StockReceiptsController,HealthController,CatalogController,AuthController,AdminSecurityController,ComboController,ComboAdminController],providers:[PrismaService,AuthService,StaffGuard]})
+@Module({imports:[ConfigModule.forRoot({isGlobal:true})],controllers:[StaffController,ContentController,ContentAdminController,CustomerController,CommerceController,CommerceAdminController,InventoryController,StockReceiptsController,HealthController,CatalogController,AuthController,AdminSecurityController,ComboController,ComboAdminController],providers:[PrismaService,AuthService,StaffGuard,NotificationEvents]})
 export class AppModule {}

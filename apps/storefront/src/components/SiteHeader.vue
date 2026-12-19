@@ -2,7 +2,7 @@
 import { groupCartEntry, groupCartEntryHash } from '../utils/groupLifecycle';
 import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, ArrowRight, Check } from '@lucide/vue';
+import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, ArrowRight, Check, Info } from '@lucide/vue';
 import { cartCount, wishlistCount } from '../stores/commerce';
 import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../stores/groupShopping';
 import { drawerOpen } from '../stores/mobileUi';
@@ -12,11 +12,13 @@ import { rankProducts } from '../utils/smartSearch';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
 import { formatMoney } from '../utils/formatMoney';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
+import NotificationInbox from './common/NotificationInbox.vue';
 import { actions } from '../runtime/storefront';
 import { remote, connected } from '../services/customer';
 import { auth } from '../stores/auth';
 const route=useRoute(), router=useRouter();
 const isSignedIn=computed(()=>remote?connected.value:auth.signedIn);
+const showNotifications=computed(()=>connected.value && import.meta.env.BASE_URL !== '/live/');
 const wishlistActive=computed(()=>route.name==='account'&&(route.query.tab==='wishlist'||(!route.query.tab&&auth.tab==='wishlist')));
 const accountActive=computed(()=>route.name==='login'||(route.name==='account'&&!wishlistActive.value)||route.name==='orders');
 const cartActive=computed(()=>(route.name==='cart'&&route.hash!==groupCartEntryHash)||route.name==='checkout');
@@ -119,7 +121,7 @@ async function navigateSuggestions(event:KeyboardEvent){
 }
 </script>
 <template>
-<header ref="headerEl" class="site-header commerce-header" :class="{'mobile-search-active': mobileSearchOpen}">
+<header ref="headerEl" class="site-header commerce-header" :class="{'mobile-search-active': mobileSearchOpen, 'has-notifications': showNotifications}">
   <div class="header-inner">
     <div class="header-left">
       <button type="button" class="mobile-menu-btn" aria-label="Mở menu" aria-controls="mobile-drawer" :aria-expanded="drawerOpen" aria-haspopup="dialog" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
@@ -133,7 +135,10 @@ async function navigateSuggestions(event:KeyboardEvent){
       <RouterLink v-for="link in primaryLinks" :key="link.to" :to="link.to" custom v-slot="{ href, navigate }">
         <a :href="href" :aria-current="link.active() ? 'page' : undefined" @click="navigate">{{ link.label }}</a>
       </RouterLink>
-      <a href="/#about-dop" @click="openAbout">Về DOP Mart</a>
+      <a href="/#about-dop" class="commerce-about-link" aria-label="Về DOP Mart" title="Về DOP Mart" @click="openAbout">
+        <Info class="commerce-about-icon" :size="18" aria-hidden="true" />
+        <span>Về DOP Mart</span>
+      </a>
     </nav>
     <form ref="searchForm" class="header-search commerce-search" :class="{'mobile-search-open': mobileSearchOpen}" role="search" @keydown="navigateSuggestions" @submit.prevent="search()" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
       <Search class="commerce-search-icon" :size="19" aria-hidden="true"/>
@@ -159,6 +164,7 @@ async function navigateSuggestions(event:KeyboardEvent){
       </div>
     </form>
     <div class="header-actions">
+      <NotificationInbox v-if="showNotifications" />
       <button class="icon-btn desktop-only-icon commerce-wishlist-trigger" :aria-current="wishlistActive?'page':undefined" :aria-label="wishlistCount ? `Yêu thích, ${wishlistCount} sản phẩm` : 'Yêu thích'" data-action-label="Yêu thích" @click="actions.openWishlist()"><Heart :size="19"/><span class="badge-dot commerce233-count" :key="wishlistCount" :class="{show:wishlistCount>0}" aria-hidden="true">{{wishlistCount>99?'99+':wishlistCount}}</span></button>
       <button id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :data-action-label="accountLabel" :aria-current="accountActive?'page':undefined" @click="actions.toggleAccountView()"><span class="commerce-account-icon"><UserRound :size="19"/><Check v-if="isSignedIn" :size="10" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
       <RouterLink id="hdr-cart-btn" to="/cart" @click="setShoppingMode('personal')" class="icon-btn commerce-cart-link" :data-action-label="personalCartLabel" :aria-current="cartActive?'page':undefined" :aria-label="`${personalCartLabel}, ${cartCount} sản phẩm`"><ShoppingCart :size="19"/><span class="cart-link-label">{{personalCartLabel}}</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
@@ -180,6 +186,19 @@ async function navigateSuggestions(event:KeyboardEvent){
   .site-header.commerce-header .header-actions{gap:6px}
   .site-header .header-actions .desktop-only-icon,
   .site-header .header-actions #hdr-account-btn.commerce-account-trigger{display:none!important}
+  .site-header.commerce-header.has-notifications:not(.mobile-search-active) .header-left {
+    grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+  }
+  .site-header.commerce-header.has-notifications:not(.mobile-search-active) .mobile-search-toggle { grid-column: 4; }
+  .site-header.commerce-header.has-notifications .header-actions { display: contents; }
+  .site-header.commerce-header.has-notifications .header-actions #hdr-cart-btn { display: none !important; }
+  .site-header.commerce-header.has-notifications :deep(.commerce-notification-trigger) {
+    position: absolute;
+    inset-inline-end: calc(var(--commerce-page-gutter) + 50px);
+    top: 3px;
+    z-index: 3;
+  }
+  .site-header.commerce-header.mobile-search-active.has-notifications :deep(.commerce-notification-trigger) { visibility: hidden; }
 }
 .site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn,#hdr-cart-btn,#hdr-group-cart-btn)[aria-current="page"]{background:var(--commerce-action)!important;color:var(--commerce-paper)!important;border-color:var(--commerce-action)!important}
 .site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn,#hdr-cart-btn,#hdr-group-cart-btn)[aria-current="page"]:hover{background:var(--commerce-action-hover)!important;border-color:var(--commerce-action-hover)!important}
@@ -187,6 +206,21 @@ async function navigateSuggestions(event:KeyboardEvent){
 .site-header #hdr-account-btn[aria-current="page"] .commerce-account-check{background:var(--commerce-paper)!important;color:var(--commerce-action)!important;border-color:var(--commerce-action)}
 .site-header :is(#hdr-cart-btn,#hdr-group-cart-btn)[aria-current="page"] .badge-dot{background:var(--commerce-paper)!important;color:var(--commerce-action)!important}
 .site-header .group-header-link{position:relative;min-width:44px;white-space:nowrap}
+.commerce-about-icon { display: none; }
+@media (min-width: 768px) and (max-width: 959px) {
+  .site-header.has-notifications .header-actions .icon-btn[data-action-label],
+  .site-header.has-notifications .header-actions #hdr-account-btn.commerce-account-trigger {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .site-header.has-notifications .header-actions :is(.commerce-account-label,.cart-link-label) { display: none; }
+}
+@media (min-width: 960px) and (max-width: 1100px) {
+  .site-header.has-notifications .commerce-about-link > span { display: none; }
+  .site-header.has-notifications .commerce-about-icon { display: block; }
+}
 @media(max-width:1100px){.site-header .group-header-link .cart-link-label{display:none}}
 @media(min-width:960px){
   .site-header .header-actions .icon-btn[data-action-label],

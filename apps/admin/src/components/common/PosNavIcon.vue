@@ -55,6 +55,10 @@ defineProps<{
       <line x1="16" y1="8" x2="8" y2="16" />
       <rect x="3" y="3" width="18" height="18" rx="3" />
     </template>
+    <template v-else-if="routeKey === '/announcements'">
+      <path d="M3 11a2 2 0 0 1 2-2h4l9-5v16l-9-5H5a2 2 0 0 1-2-2z" />
+      <path d="m7 15 2 5h4l-2-5M22 10v4" />
+    </template>
     <template v-else-if="routeKey === '/reports'">
       <line x1="18" y1="20" x2="18" y2="10" />
       <line x1="12" y1="20" x2="12" y2="4" />

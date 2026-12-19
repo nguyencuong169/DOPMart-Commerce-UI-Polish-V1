@@ -277,7 +277,7 @@ onUnmounted(() => {
 
     <!-- Main Area -->
     <div class="pos-main">
-      <header class="pos-topbar">
+      <header class="pos-topbar" :class="{ 'pos-topbar--notifications': $slots.notifications }">
         <div class="pos-topbar-left">
           <h1 class="pos-page-title">{{ pageTitle }}</h1>
           <p v-if="pageSubtitle" class="pos-page-subtitle">{{ pageSubtitle }}</p>
@@ -299,56 +299,59 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="pos-topbar-right">
-          <!-- Dynamic header actions from pages -->
-          <div v-if="hasHeaderActions" class="pos-header-actions">
-            <!-- Period group (Dashboard, Orders) -->
-            <div v-for="action in periodGroupActions" :key="action.periods.map(p => p.value).join('-')" class="pos-period-group">
+          <div class="pos-topbar-action-content">
+            <!-- Dynamic header actions from pages -->
+            <div v-if="hasHeaderActions" class="pos-header-actions">
+              <!-- Period group (Dashboard, Orders) -->
+              <div v-for="action in periodGroupActions" :key="action.periods.map(p => p.value).join('-')" class="pos-period-group">
+                <button
+                  v-for="period in action.periods"
+                  :key="period.value"
+                  type="button"
+                  class="pos-period-btn"
+                  :class="{ active: action.activeValue === period.value }" :aria-pressed="action.activeValue === period.value"
+                  @click="action.onChange(period.value)"
+                >
+                  {{ period.label }}
+                </button>
+              </div>
+              <!-- Filter/action chips -->
               <button
-                v-for="period in action.periods"
-                :key="period.value"
+                v-for="action in chipActions"
+                :key="action.label"
                 type="button"
-                class="pos-period-btn"
-                :class="{ active: action.activeValue === period.value }" :aria-pressed="action.activeValue === period.value"
-                @click="action.onChange(period.value)"
+                class="pos-chip"
+                :class="[
+                  'pos-chip--' + (action.variant || 'filter'),
+                  { 'pos-chip--active': action.active },
+                  action.class
+                ]"
+                @click="action.onClick"
               >
-                {{ period.label }}
+                {{ action.label }}
+              </button>
+              <!-- Primary action buttons -->
+              <button
+                v-for="action in buttonActions"
+                :key="action.label"
+                type="button"
+                class="pos-btn pos-shell-action"
+                :class="[action.variant === 'primary' ? 'pos-action-primary pos-btn--primary' : 'pos-btn--ghost', action.class]" :disabled="action.disabled"
+                @click="action.onClick"
+              >
+                {{ action.label }}
               </button>
             </div>
-            <!-- Filter/action chips -->
-            <button
-              v-for="action in chipActions"
-              :key="action.label"
-              type="button"
-              class="pos-chip"
-              :class="[
-                'pos-chip--' + (action.variant || 'filter'),
-                { 'pos-chip--active': action.active },
-                action.class
-              ]"
-              @click="action.onClick"
-            >
-              {{ action.label }}
-            </button>
-            <!-- Primary action buttons -->
-            <button
-              v-for="action in buttonActions"
-              :key="action.label"
-              type="button"
-              class="pos-btn pos-shell-action"
-              :class="[action.variant === 'primary' ? 'pos-action-primary pos-btn--primary' : 'pos-btn--ghost', action.class]" :disabled="action.disabled"
-              @click="action.onClick"
-            >
-              {{ action.label }}
-            </button>
+            <!-- Fallback to slot for backward compatibility -->
+            <div v-else>
+              <slot name="topbar-actions">
+                <button type="button" class="pos-btn pos-action-primary pos-btn--primary" @click="emit('quickAction')">
+                  + Tạo đơn POS
+                </button>
+              </slot>
+            </div>
           </div>
-          <!-- Fallback to slot for backward compatibility -->
-          <div v-else>
-            <slot name="topbar-actions">
-              <button type="button" class="pos-btn pos-action-primary pos-btn--primary" @click="emit('quickAction')">
-                + Tạo đơn POS
-              </button>
-            </slot>
-          </div>
+          <slot name="notifications" />
         </div>
       </header>
 
@@ -1016,6 +1019,11 @@ onUnmounted(() => {
   flex-wrap: wrap;
   min-width: 0;
 }
+.pos-topbar-action-content { min-width: 0; }
+.pos-topbar--notifications .pos-topbar-right {
+  margin-inline-start: auto;
+  flex-wrap: nowrap;
+}
 .pos-action-primary {
   padding: 8px 13px;
   border-radius: 8px;
@@ -1223,6 +1231,9 @@ onUnmounted(() => {
   box-sizing: border-box;
 }
 .pos-main {
+  /* Expanding the rail fixes the sidebar in place; the work area keeps its grid column. */
+  grid-column: 2;
+  grid-row: 1;
   width: 100%;
   max-width: 100%;
   height: 100dvh;
@@ -1328,6 +1339,7 @@ onUnmounted(() => {
   }
 }
 @media (max-width: 860px) {
+  .pos-shell--mobile .pos-main { grid-column: 1; }
   .pos-shell--mobile,
   .pos-shell--mobile .pos-main {
     height: 100dvh;
@@ -1343,6 +1355,7 @@ onUnmounted(() => {
     gap: 8px 10px;
   }
   .pos-topbar-left { flex: 1 1 100%; }
+  .pos-topbar--notifications .pos-topbar-left { flex: 1 1 0; }
   .pos-page-title, .pos-page-subtitle { white-space: normal; }
   .pos-topbar-center { flex: 1 1 100%; max-width: none; order: 2; }
   .pos-topbar .pos-kbd { display: none; }
@@ -1352,6 +1365,8 @@ onUnmounted(() => {
     padding: 8px 12px;
   }
   .pos-topbar-right { flex: 1 1 100%; order: 3; }
+  .pos-topbar--notifications .pos-topbar-right { display: contents; }
+  .pos-topbar--notifications .pos-topbar-action-content { flex: 1 1 100%; order: 3; }
   .pos-header-actions { width: 100%; justify-content: flex-start; }
   .pos-shell--mobile .pos-nav-link { min-height: 44px; }
   .pos-shell--mobile .pos-user-menu {

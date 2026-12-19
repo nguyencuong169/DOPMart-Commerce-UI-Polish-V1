@@ -23,6 +23,11 @@ async function main(): Promise<void> {
       include: { items: { include: { product: { include: { inventory: true } } } } },
     }),
     db.comboItem.findMany({ take: 1 }),
+    db.customerNotification.findMany({ take: 1 }),
+    db.customerNotificationPreference.findMany({ take: 1 }),
+    db.announcementCampaign.findMany({ take: 1 }),
+    db.staffNotification.findMany({ take: 1, include: { reads: true } }),
+    db.staffNotificationRead.findMany({ take: 1 }),
     db.staffSession.findMany({ take: 1, include: { staff: true } }),
     db.auditLog.findMany({ take: 1 }),
     db.stockReceipt.findMany({ take: 1, include: { items: true } }),
@@ -38,7 +43,7 @@ async function main(): Promise<void> {
     db.groupOrderItem.findMany({ take: 1 }),
   ]);
 
-  console.log('Prisma database contract OK: all 25 models are queryable.');
+  console.log('Prisma database contract OK: all 30 models are queryable.');
 }
 
 main()

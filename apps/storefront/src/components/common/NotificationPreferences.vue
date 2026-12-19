@@ -1,0 +1,229 @@
+<script setup lang="ts">
+import { Bell, Newspaper, Tag } from '@lucide/vue';
+import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { connected, request } from '../../services/customer';
+
+type Preferences = { news: boolean; promotions: boolean };
+type PreferenceChange = { key: keyof Preferences; enabled: boolean };
+
+const endpoint = '/commerce/notification-preferences';
+const choices = [
+  { key: 'news', title: 'Tin DOP Mart', description: 'Tin mới từ cửa hàng.', icon: Newspaper },
+  { key: 'promotions', title: 'Khuyến mãi', description: 'Ưu đãi và chương trình giảm giá.', icon: Tag },
+] as const;
+const headingId = useId();
+const preferences = ref<Preferences | null>(null);
+const loading = ref(false);
+const saving = ref(false);
+const failedLoad = ref(false);
+const failedChange = ref<PreferenceChange | null>(null);
+const notice = ref('');
+let mounted = false;
+let session = 0;
+
+function isActive(owner: number) {
+  return mounted && connected.value && session === owner;
+}
+
+function validate(value: Preferences) {
+  if (typeof value?.news !== 'boolean' || typeof value?.promotions !== 'boolean') {
+    throw Error('Invalid notification preferences');
+  }
+  return value;
+}
+
+async function load() {
+  if (!isActive(session) || loading.value || saving.value) return;
+  const owner = session;
+  loading.value = true;
+  failedLoad.value = false;
+  try {
+    const result = validate(await request<Preferences>(endpoint));
+    if (isActive(owner)) preferences.value = result;
+  } catch {
+    if (isActive(owner)) failedLoad.value = true;
+  } finally {
+    if (isActive(owner)) loading.value = false;
+  }
+}
+
+async function save(change: PreferenceChange) {
+  if (!isActive(session) || !preferences.value || saving.value || loading.value) return;
+  const owner = session;
+  saving.value = true;
+  failedChange.value = null;
+  notice.value = '';
+  try {
+    // Keep the last confirmed setting visible until the server confirms the new choice.
+    const result = validate(await request<Preferences>(endpoint, 'PATCH', { [change.key]: change.enabled }));
+    if (isActive(owner)) {
+      preferences.value = result;
+      notice.value = 'Đã lưu tùy chọn.';
+    }
+  } catch {
+    if (isActive(owner)) failedChange.value = change;
+  } finally {
+    if (isActive(owner)) saving.value = false;
+  }
+}
+
+function toggle(key: keyof Preferences) {
+  if (preferences.value) void save({ key, enabled: !preferences.value[key] });
+}
+
+watch(connected, signedIn => {
+  ++session;
+  preferences.value = null;
+  loading.value = false;
+  saving.value = false;
+  failedLoad.value = false;
+  failedChange.value = null;
+  notice.value = '';
+  if (signedIn) void load();
+}, { flush: 'sync' });
+
+onMounted(() => {
+  mounted = true;
+  void load();
+});
+onBeforeUnmount(() => {
+  mounted = false;
+  ++session;
+});
+</script>
+
+<template>
+  <section class="purchase-panel notification-preferences" :aria-labelledby="headingId">
+    <div class="customer26-section-heading">
+      <div>
+        <h2 :id="headingId">Tùy chọn nhận tin</h2>
+        <p>Chỉ nhận tin trong DOP Mart. Thông báo đơn hàng luôn hoạt động.</p>
+      </div>
+      <Bell :size="24" class="customer26-accent" aria-hidden="true" />
+    </div>
+
+    <p v-if="loading" class="preference-feedback" role="status">Đang tải tùy chọn…</p>
+    <div v-else-if="failedLoad" class="preference-feedback preference-feedback--error" role="status">
+      <span>Chưa tải được tùy chọn nhận tin.</span>
+      <button type="button" class="purchase-btn purchase-btn-outline" @click="load">Thử lại</button>
+    </div>
+
+    <div v-if="preferences" class="preference-list" :aria-busy="saving || undefined">
+      <button
+        v-for="choice in choices"
+        :key="choice.key"
+        type="button"
+        class="preference-choice"
+        role="switch"
+        :aria-label="choice.title"
+        :aria-describedby="`${headingId}-${choice.key}`"
+        :aria-checked="preferences[choice.key]"
+        :aria-disabled="saving || undefined"
+        @click="toggle(choice.key)"
+      >
+        <span class="preference-icon">
+          <component :is="choice.icon" :size="20" aria-hidden="true" />
+        </span>
+        <span class="preference-copy">
+          <strong>{{ choice.title }}</strong>
+          <small :id="`${headingId}-${choice.key}`">{{ choice.description }}</small>
+        </span>
+        <span class="preference-indicator" aria-hidden="true">
+          <span class="preference-track"></span>
+          <small>{{ preferences[choice.key] ? 'Bật' : 'Tắt' }}</small>
+        </span>
+      </button>
+    </div>
+
+    <p v-if="saving || notice" class="preference-feedback" role="status">{{ saving ? 'Đang lưu…' : notice }}</p>
+    <div v-if="failedChange" class="preference-feedback preference-feedback--error" role="status">
+      <span>Chưa xác nhận được thay đổi.</span>
+      <button type="button" class="purchase-btn purchase-btn-outline" @click="save(failedChange)">Thử lưu lại</button>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.notification-preferences .customer26-section-heading {
+  align-items: flex-start;
+}
+.notification-preferences .customer26-section-heading > svg { flex-shrink: 0; }
+.preference-list {
+  display: grid;
+  gap: 8px;
+}
+.preference-choice {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-control-radius);
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.preference-choice:hover:not([aria-disabled='true']) { background: var(--commerce-neutral); }
+.preference-choice:focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+}
+.preference-choice[aria-disabled='true'] { cursor: wait; }
+.preference-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: var(--commerce-control-radius);
+  background: var(--commerce-neutral);
+  color: var(--commerce-action);
+}
+.preference-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.preference-copy strong,
+.preference-copy small { display: block; }
+.preference-copy strong { font-size: 14px; font-weight: 700; }
+.preference-copy small,
+.preference-indicator small { color: var(--commerce-muted); font-size: 12px; }
+.preference-indicator {
+  display: grid;
+  flex-shrink: 0;
+  justify-items: center;
+  gap: 2px;
+}
+.preference-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border: 1px solid var(--commerce-muted);
+  border-radius: 999px;
+  background: var(--commerce-muted);
+}
+.preference-track::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--commerce-paper);
+}
+.preference-choice[aria-checked='true'] .preference-track {
+  background: var(--commerce-action);
+  border-color: var(--commerce-action);
+}
+.preference-choice[aria-checked='true'] .preference-track::before { inset-inline-start: auto; inset-inline-end: 2px; }
+.preference-feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin: 10px 0 0;
+  color: var(--commerce-muted);
+  font-size: 13px;
+}
+.preference-feedback--error { color: var(--commerce-action-hover); }
+</style>

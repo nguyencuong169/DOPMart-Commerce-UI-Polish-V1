@@ -53,6 +53,7 @@ import { discovery, clearViewed, clearDiscovery } from "../stores/discovery";
 import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import CustomerNav from "../components/common/CustomerNav.vue";
+import NotificationPreferences from "../components/common/NotificationPreferences.vue";
 import ProductCard from "../components/ProductCard.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
 import { isActiveOrder } from "../utils/customerOrders";
@@ -67,6 +68,7 @@ import { checkoutDraft } from "../stores/checkoutDraft";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 const router = useRouter();
 const isSignedIn = computed(() => customer.connected.value);
+const showNotificationPreferences = computed(() => isSignedIn.value && import.meta.env.BASE_URL !== "/live/");
 import { contentArtwork } from "../utils/productArtwork";
 const titles: Record<string, string> = {
   overview: "Tài khoản của tôi",
@@ -75,9 +77,11 @@ const titles: Record<string, string> = {
   addresses: "Sổ địa chỉ",
   profile: "Thông tin cá nhân",
   payments: "Phương thức thanh toán",
+  notifications: "Thông báo",
 };
 const tab = computed(() =>
-  Object.prototype.hasOwnProperty.call(titles, auth.tab) ? auth.tab : "overview",
+  Object.prototype.hasOwnProperty.call(titles, auth.tab) &&
+  (auth.tab !== "notifications" || showNotificationPreferences.value) ? auth.tab : "overview",
 );
 const wishes = computed(() =>
   products.filter((p) => commerce.wishlist.includes(p.id)),
@@ -461,7 +465,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
         >
       </PurchasePageHeader>
       <div class="customer26-layout">
-        <CustomerNav :current="tab" />
+        <CustomerNav :current="tab" :show-notification-preferences="showNotificationPreferences" />
         <div class="customer26-content">
           <template v-if="tab === 'overview'">
             <section class="customer26-welcome">
@@ -1138,6 +1142,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
               </div>
             </form>
           </section>
+          <NotificationPreferences v-else-if="tab === 'notifications' && showNotificationPreferences" />
           <section v-else-if="tab === 'payments'" class="purchase-panel customer26-payment-panel">
             <div class="customer26-address">
               <Banknote :size="28" />

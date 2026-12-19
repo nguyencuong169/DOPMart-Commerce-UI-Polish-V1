@@ -47,3 +47,55 @@ npm run dev:all:v43
 Setup refuses an existing schema, non-local hosts and non-demo database names. It never drops data or synchronizes image files. The terminal and Git-ignored `TEST_LOGIN_ACCOUNTS.generated.md` show the demo logins.
 
 The existing API DB remains authoritative. To build a demo from it, run the read-only export on the API host first. See [database workflow](docs/database-workflow.md) for commands, exactly what is exported and how to keep API image files available.
+
+## In-app notifications
+
+The Storefront bell shows checkout and delivery updates for a signed-in customer.
+A group member opens the shared room; only the owner opens the personal order.
+The Admin bell shows new online orders to staff with Orders access. Reading a
+notice applies only to that account. The inbox shows the 50 newest notices and
+counts all unread notices. An authenticated SSE stream refreshes the inbox
+after checkout, a status change or a read receipt. PostgreSQL `LISTEN/NOTIFY`
+carries only invalidation signals across API instances, after commit. The UI
+reconnects and refreshes the authoritative inbox; the 30-second visible-tab
+poll remains available if streaming is interrupted. No browser push, SMS or
+email delivery is configured.
+
+Run the API with a PostgreSQL URL that supports a session connection for
+`LISTEN` (direct PostgreSQL or session pooling). Proxies must allow streaming
+on `/api/commerce/notifications/events` and `/api/admin/notifications/events`
+without buffering. SSE adds no tables beyond the notification migration.
+
+For an **existing** database, stop the API and run `npm run db:update:announcements` (includes the notification tables),
+then rebuild/restart the API and frontends. This adds the notification tables
+and regenerates Prisma Client. It does not reset the DB or backfill old order
+history. Apply the migration **before** starting the updated API; notification
+writes belong to the same transaction as checkout and order status changes.
+
+QA: with a disposable local DB named `dopmart_qa_*` prepared by `db:setup`,
+start its local API and run
+`DOP_NOTIFICATIONS_FIXTURE=1 DOP_NOTIFICATIONS_API=http://127.0.0.1:3000/api node apps/api/tests/notifications.integration.mjs`
+with the matching `DATABASE_URL`. The test creates synthetic customers and
+orders and checks duplicate requests, rollback, permissions, read isolation
+and SSE delivery. Set `DOP_NOTIFICATIONS_STREAM_API` to a second local API
+against the same test database to verify delivery across instances.
+
+### DOP Mart news and offers
+
+Storefront customers can independently opt into **Tin DOP Mart** and
+**Khuyến mãi** in Account → Thông báo, also linked from the in-app inbox.
+Both are off by default and switching them off does not stop order alerts.
+
+Admin **Tin DOP Mart** is available only to super admins and store managers.
+They create/edit a draft, review the live count of subscribers, then confirm
+publication. The database rechecks the draft revision and audience before
+recording one notification per eligible account, in one transaction. A
+changed draft or count must be reviewed again; retries do not duplicate sends.
+Offers link to the Storefront deals page; a general news item may have no link.
+Campaigns use the same SSE inbox; no email, SMS or browser push is sent.
+
+On an existing database run `npm run db:update:announcements` before starting the
+new API. The migration does not backfill subscriptions or send any messages.
+For an end-to-end API check on a freshly seeded disposable database, run
+`DOP_ANNOUNCEMENTS_FIXTURE=1 DOP_ANNOUNCEMENTS_API=http://127.0.0.1:3000/api node apps/api/tests/announcements.integration.mjs`
+with the matching local `DATABASE_URL`. It publishes only synthetic test campaigns.

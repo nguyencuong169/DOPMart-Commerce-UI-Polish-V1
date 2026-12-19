@@ -1,5 +1,6 @@
-import { BadRequestException, Controller, Get, NotFoundException, Param, Query, UseGuards } from '@nestjs/common';
+import { Body, Patch, Post, BadRequestException, Controller, Get, NotFoundException, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { announcementAudience, createAnnouncementCampaign, listAnnouncementCampaigns, publishAnnouncementCampaign, updateAnnouncementCampaign } from './announcements';
 import { PrismaService } from './prisma.service';
 import { StaffGuard, RequireRoles } from './auth';
 import { orderRevenueBreakdown, type SavedOrderAmounts } from './order-revenue-breakdown';
@@ -122,6 +123,32 @@ export class ContentController {
 @UseGuards(StaffGuard)
 export class ContentAdminController {
   constructor(private db: PrismaService) {}
+
+  @Get('announcement-campaigns')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  listCampaigns() { return listAnnouncementCampaigns(this.db); }
+
+  @Post('announcement-campaigns')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  createCampaign(@Req() req: { staff: { id: string } }, @Body() body: unknown) {
+    return createAnnouncementCampaign(this.db, req.staff.id, body);
+  }
+
+  @Patch('announcement-campaigns/:id')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  editCampaign(@Param('id') id: string, @Body() body: unknown) {
+    return updateAnnouncementCampaign(this.db, id, body);
+  }
+
+  @Get('announcement-campaigns/:id/audience')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  campaignAudience(@Param('id') id: string) { return announcementAudience(this.db, id); }
+
+  @Post('announcement-campaigns/:id/publish')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  publishCampaign(@Req() req: { staff: { id: string } }, @Param('id') id: string, @Body() body: unknown) {
+    return publishAnnouncementCampaign(this.db, req.staff.id, id, body);
+  }
 
   @Get('customers')
   @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER', 'SALES_STAFF')

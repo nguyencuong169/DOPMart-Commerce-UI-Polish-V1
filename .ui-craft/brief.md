@@ -114,6 +114,11 @@ Before marking work complete:
 - Do not ship visible action controls with empty handlers. If an action is not implemented, remove it or clearly present it as unavailable; never label a no-op control as a working action.
 
 
+### Header notification inbox (2026-12-19)
+- The Storefront and Admin notification bells open a nonmodal panel beneath the bell at their desktop breakpoints. The panel aligns its right edge with the bell, keeps a viewport gutter, and scrolls the inbox rather than the page. The bell toggles it; an outside click or Escape closes it. Escape and explicit close return focus to the bell.
+- Keep the original mobile bottom sheet and focus containment. In browsers without native popover support, keep the original panel/dialog. Admin reuses `PosRightPanel` with an opt-in header anchor; other panels and confirmations keep their existing presentation.
+
+
 ### Admin print and inventory interaction (2026-12-07)
 - A control labeled “In” or “Print” must invoke the browser print flow for the actual printable artifact; closing a drawer or showing a success toast is not printing. For 80mm receipts, isolate the receipt in print media and hide application chrome, drawer controls and unrelated content.
 - Inventory mutation forms must prevent duplicate submissions, expose a pending state, disable editable controls while saving, and keep history/refresh controls available with an explicit loading state. Refresh history only after a successful audited stock movement; do not hide the history section while it is loading.
