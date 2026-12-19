@@ -1867,6 +1867,21 @@
   container: combo-stage / inline-size;
 }
 
+/* Pack photos are square with wide transparent margins. In a narrow cell the square
+   shrank to the cell width and the pack looked tiny next to single-product cards, so
+   the photo may run past its cell sideways: only the transparent margins overlap and
+   the pack is sized by the cell height instead. */
+.commerce-product-card .commerce223-combo-slot {
+  overflow: visible;
+}
+.commerce-product-card .commerce223-combo-slot > img {
+  flex: none;
+  width: 155%;
+  max-width: none;
+  height: 100%;
+  margin-inline: -27.5%;
+}
+
 /* Packs side by side at one scale when each gets about 62px; narrower cards keep
    the compact 1 + 2 / 2 x 2 arrangement. */
 @container combo-stage (min-width: 190px) {
