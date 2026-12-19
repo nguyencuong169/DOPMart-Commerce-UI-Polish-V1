@@ -79,3 +79,34 @@ test('deals voucher falls back when there is no percent code', async ({ page }) 
   await expect(voucher.getByRole('heading', { name: 'Mã giảm giá tại DOP Mart' })).toBeVisible();
   await expect(voucher).toContainText('Xem các mã giảm giá đang có tại DOP Mart.');
 });
+
+test('deals and combo switch between list and grid, and remember the choice', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    for (const [shelf, list, grid] of [
+      ['#sale-shelf', '.home-deals-grid--wide', '.home-deals-tiles'],
+      ['#combo-shelf', '.home-combo-list', '.commerce-combo-grid'],
+    ] as const) {
+      const section = page.locator(shelf);
+      const toList = section.getByRole('button', { name: 'Xem dạng danh sách' });
+      const toGrid = section.getByRole('button', { name: 'Xem dạng lưới' });
+      // List is the default design.
+      await expect(toList).toHaveAttribute('aria-pressed', 'true');
+      await expect(section.locator(list)).toBeVisible();
+      await toGrid.click();
+      await expect(toGrid).toHaveAttribute('aria-pressed', 'true');
+      await expect(section.locator(grid)).toBeVisible();
+      await expect(section.locator(list)).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+    await page.reload();
+    await expect(page.locator('#sale-shelf .home-deals-tiles')).toBeVisible();
+    await expect(page.locator('#combo-shelf .commerce-combo-grid')).toBeVisible();
+    await page.locator('#sale-shelf').getByRole('button', { name: 'Xem dạng danh sách' }).click();
+    await expect(page.locator('#sale-shelf .home-deals-grid--wide')).toBeVisible();
+    await page.evaluate(() => localStorage.clear());
+  }
+});
