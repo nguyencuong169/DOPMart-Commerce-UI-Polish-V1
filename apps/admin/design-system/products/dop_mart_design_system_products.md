@@ -142,3 +142,6 @@ Mọi trang trong hệ thống quản trị **DOP Mart** (**Dashboard Tổng qua
 - Nếu mất phản hồi, tạm dừng và hiển thị số dòng chưa xác nhận. Thử lại ngay trong hộp thoại hoặc chọn lại nguyên tệp .xlsx chưa chỉnh sửa; dòng đã lưu trả về SKU cũ, không cập nhật hoặc cộng tồn lần nữa. Tệp đã sửa/lưu lại là lượt nhập mới.
 
 - Hộp thoại nhập Excel luôn có một CTA chính theo bước: chọn tệp, nhập các dòng hợp lệ, thử lại hoặc đóng kết quả. Bảng desktop ghim tiêu đề cột; mobile trình bày toàn bộ dữ liệu mỗi dòng dưới dạng thẻ, không cuộn ngang. Kết quả và số dòng chưa xác nhận nằm trên danh sách, CTA ở chân hộp thoại.
+
+- Danh sách ưu tiên đối chiếu giá cơ sở và tồn khả dụng: giá căn phải trên desktop, tác vụ nhập thiếu tồn có nhấn amber. Panel chi tiết nhóm ảnh, giá và nhận diện SKU, tiếp theo là các số tồn và giá từng quy cách. Giữ nút chỉnh sửa hoặc nhập kho là hành động chính theo quyền; ngừng bán vẫn đi qua xác nhận.
+- Form Thêm/Sửa chia nhóm thông tin, giá/quy cách, tồn/trạng thái và ảnh. Giá và tồn hiển thị theo cặp trên mobile, gợi ý giá đặt sát trường giá, mỗi quy cách có nhãn riêng, ảnh là preview nhỏ. Nút lưu ở chân panel, không cuộn cùng nội dung.

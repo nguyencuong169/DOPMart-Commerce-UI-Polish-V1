@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert, CircleCheck, Download, FileSpreadsheet, PauseCircle, RotateCcw, Upload } from "@lucide/vue";
+import { ArrowLeft, Image as ImageIcon, CircleAlert, CircleCheck, Download, FileSpreadsheet, PauseCircle, RotateCcw, Upload } from "@lucide/vue";
 import PosButton from "../components/common/PosButton.vue";
 import { useConfirmDialog } from "../composables/useConfirmDialog";
 import { useDialogFocus } from "../composables/useDialogFocus";
@@ -89,7 +89,18 @@ let initialUnitSignature = "";
 const unitSignature = (units: NonNullable<AdminProduct["units"]>) => JSON.stringify(units.map(({ name, multiplier, price, oldPrice, isDefault }) => [name.trim(), multiplier, price, oldPrice ?? null, !!isDefault]));
 const rightPanelOpen = ref(false);
 const rightPanelMode = ref<"detail" | "form">("detail");
+const productDetailView = ref<HTMLElement | null>(null);
+const productFormView = ref<HTMLElement | null>(null);
+// Switching modes unmounts the button that opened the new view. Keep
+// focus inside the shared drawer so its Escape/Tab handling still works.
+watch(rightPanelMode, (mode) => {
+  if (!rightPanelOpen.value) return;
+  const view = mode === "form" ? productFormView.value : productDetailView.value;
+  view?.closest(".pos-panel-body")?.scrollTo({ top: 0 });
+  view?.focus({ preventScroll: true });
+}, { flush: "post" });
 const rightPanelProduct = ref<AdminProduct | null>(null);
+const detailStock = computed(() => rightPanelProduct.value ? stockSignals(rightPanelProduct.value) : null);
 const xlsxModalOpen = ref(false);
 const xlsxFile = ref<File | null>(null);
 let xlsxFileHash = "";
@@ -568,10 +579,6 @@ function viewDetail(p: AdminProduct) {
   rightPanelOpen.value = true;
 }
 
-function openFormMode() {
-  if (rightPanelProduct.value && rightPanelMode.value !== "form")
-    edit(rightPanelProduct.value);
-}
 function resetPanel() {
   rightPanelOpen.value = false;
   rightPanelMode.value = "detail";
@@ -1069,13 +1076,13 @@ watchEffect(() => shellActions.setActions([
       </div>
 
       <!-- DESKTOP TABLE -->
-      <div class="table-wrap" style="overflow-x: auto">
+      <div class="table-wrap catalog-table-wrap">
         <table>
-          <thead style="position: sticky; top: 0">
+          <thead>
             <tr>
               <th>Sản phẩm</th>
               <th>Danh mục</th>
-              <th>Giá bán cơ sở</th>
+              <th class="catalog-price-head">Giá bán cơ sở</th>
               <th>Tồn kho</th>
               <th>Trạng thái bán</th>
               <th>Thao tác nhanh</th>
@@ -1109,7 +1116,8 @@ watchEffect(() => shellActions.setActions([
               </td>
               <td>{{ categoryName(p.category) }}</td>
               <td class="mono price-cell">
-                {{ formatBasePrice(p) }} <span v-if="basePrice(p) !== null" class="catalog-unit">/ {{ baseUnit(p) }}</span>
+                <span class="catalog-price-number">{{ formatBasePrice(p) }}</span>
+                <span v-if="basePrice(p) !== null" class="catalog-unit">/ {{ baseUnit(p) }}</span>
               </td>
               <td>
                 <div class="stock-cell-box">
@@ -1133,7 +1141,7 @@ watchEffect(() => shellActions.setActions([
                   <button
                     v-if="mayReceiveStock && p.active && getStockMeta(p).suggestAdd > 0"
                     type="button"
-                    class="act-btn act-btn--go"
+                    class="act-btn act-btn--amber"
                     @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)"
                     :disabled="loading"
                   >
@@ -1156,9 +1164,9 @@ watchEffect(() => shellActions.setActions([
               <td class="empty-td" colspan="6">
                 {{ loading ? 'Đang tải sản phẩm…' : loadError && !hasCatalogSnapshot ? 'Chưa có dữ liệu để hiển thị.' : 'Không có sản phẩm khớp bộ lọc' }}
                 <button
-                  v-if="!loading && (!loadError || hasCatalogSnapshot)"
+                  v-if="!loading && filtersActive && (!loadError || hasCatalogSnapshot)"
                   type="button"
-                  class="pos-btn pos-btn--primary"
+                  class="pos-btn pos-btn--ghost"
                   @click="resetFilters"
                 >
                   Đặt lại bộ lọc
@@ -1173,7 +1181,7 @@ watchEffect(() => shellActions.setActions([
       <div class="mobile-prod-list">
         <div v-if="!pagedProducts.length" class="pos-mobile-empty">
           {{ loading ? 'Đang tải sản phẩm…' : loadError && !hasCatalogSnapshot ? 'Chưa có dữ liệu để hiển thị.' : 'Không có sản phẩm khớp bộ lọc' }}
-          <button v-if="!loading && (!loadError || hasCatalogSnapshot)" type="button" class="pos-btn" @click="resetFilters">Đặt lại bộ lọc</button>
+          <button v-if="!loading && filtersActive && (!loadError || hasCatalogSnapshot)" type="button" class="pos-btn pos-btn--ghost" @click="resetFilters">Đặt lại bộ lọc</button>
         </div>
         <div
           v-for="p in pagedProducts"
@@ -1199,11 +1207,11 @@ watchEffect(() => shellActions.setActions([
           </div>
           <div class="catalog-mobile-meta">
             <span><b>{{ formatBasePrice(p) }}</b><template v-if="basePrice(p) !== null"> / {{ baseUnit(p) }}</template> · {{ categoryName(p.category) }}</span>
-            <span><b>{{ getStockMeta(p).available }} {{ baseUnit(p) }} khả dụng</b><template v-if="p.reservedQuantity || getStockMeta(p).suggestAdd > 0"> · Tồn {{ p.stock }}<template v-if="p.reservedQuantity"> · Giữ {{ p.reservedQuantity }}</template></template></span>
+            <span><b class="product-available">Khả dụng: {{ getStockMeta(p).available }}<template v-if="basePrice(p) === null"> {{ baseUnit(p) }}</template></b><template v-if="p.reservedQuantity || getStockMeta(p).suggestAdd > 0"> · Tồn {{ p.stock }}<template v-if="p.reservedQuantity"> · Giữ {{ p.reservedQuantity }}</template></template></span>
           </div>
           <div v-if="!p.active || getStockMeta(p).available === 0 || getStockMeta(p).suggestAdd > 0" class="m-prod-foot">
             <PosStatusTag :label="stockSignals(p).stockLabel" :tone="stockSignals(p).stockTone" size="sm" />
-            <button v-if="mayReceiveStock && p.active && getStockMeta(p).suggestAdd > 0" type="button" class="act-btn act-btn--go"
+            <button v-if="mayReceiveStock && p.active && getStockMeta(p).suggestAdd > 0" type="button" class="act-btn act-btn--amber"
               :disabled="loading" @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)">Nhập {{ getStockMeta(p).suggestAdd }}</button>
           </div>
         </div>
@@ -1414,6 +1422,7 @@ watchEffect(() => shellActions.setActions([
               : 'Thêm sản phẩm mới'
             : rightPanelProduct?.name || 'Chi tiết sản phẩm'
         "
+        class="product-panel"
         width="720px"
         max-width="96vw"
         tone="neon"
@@ -1421,102 +1430,50 @@ watchEffect(() => shellActions.setActions([
         @update:is-open="closeRightPanel"
       >
         <template #body>
-          <div v-if="rightPanelProduct && mayManageProducts" class="rp-mode-tabs">
-            <button
-              type="button"
-              class="rp-mode-tab"
-              :class="{ active: rightPanelMode === 'detail' }"
-              :disabled="loading || imageBusy || confirmOpen"
-              @click="
-                draft = null;
-                rightPanelMode = 'detail';
-              "
-            >
-              Chi tiết sản phẩm
-            </button>
-            <button
-              type="button"
-              class="rp-mode-tab"
-              :class="{ active: rightPanelMode === 'form' }"
-              :disabled="loading || imageBusy || confirmOpen"
-              @click="openFormMode"
-            >
-              Chỉnh sửa
-            </button>
-          </div>
-
           <!-- DETAIL VIEW -->
-          <div
-            v-if="rightPanelMode === 'detail' && rightPanelProduct"
-            class="detail-view"
-            id="rpDetailView"
-          >
-            <div class="detail-meta-list tabular">
-              <div class="detail-meta-row">
-                <span>Mã SKU</span><b>{{ rightPanelProduct.id }}</b>
+          <div v-if="rightPanelMode === 'detail' && rightPanelProduct && detailStock" ref="productDetailView" class="detail-view" id="rpDetailView" tabindex="-1">
+            <section class="product-detail-overview" aria-label="Thông tin sản phẩm">
+              <div v-if="getProductImageSrc(rightPanelProduct)" class="product-detail-image">
+                <img :src="getProductImageSrc(rightPanelProduct)" :alt="rightPanelProduct.name" draggable="false" />
               </div>
-              <div class="detail-meta-row">
-                <span>Danh mục</span><b>{{ categoryName(rightPanelProduct.category) }}</b>
+              <div class="product-detail-summary">
+                <div class="product-detail-eyeline">
+                  <span>{{ categoryName(rightPanelProduct.category) }}</span>
+                  <PosStatusTag :label="rightPanelProduct.active ? 'Đang bán' : 'Ngừng bán'"
+                    :tone="rightPanelProduct.active ? 'neon' : 'sky'" size="sm" />
+                </div>
+                <p class="product-detail-price">
+                  <strong>{{ formatBasePrice(rightPanelProduct) }}</strong>
+                  <span v-if="basePrice(rightPanelProduct) !== null">/ {{ baseUnit(rightPanelProduct) }}</span>
+                </p>
+                <dl class="product-detail-facts">
+                  <div><dt>SKU</dt><dd class="mono">{{ rightPanelProduct.id }}</dd></div>
+                  <div><dt>Giá vốn bình quân</dt><dd>{{ rightPanelProduct.costKnown ? formatVnd(rightPanelProduct.costPrice ?? 0) : "Chưa xác định" }}</dd></div>
+                  <div v-if="basePrice(rightPanelProduct) !== null && rightPanelProduct.costKnown && (rightPanelProduct.costPrice ?? 0) > 0">
+                    <dt>Biên lãi</dt><dd>{{ grossMarginPct(basePrice(rightPanelProduct) ?? 0, rightPanelProduct.costPrice ?? 0) }}%</dd>
+                  </div>
+                  <div v-if="rightPanelProduct.brand"><dt>Thương hiệu</dt><dd>{{ rightPanelProduct.brand }}</dd></div>
+                  <div v-if="rightPanelProduct.origin"><dt>Xuất xứ</dt><dd>{{ rightPanelProduct.origin }}</dd></div>
+                </dl>
               </div>
-              <div class="detail-meta-row">
-                <span>Giá vốn bình quân</span
-                ><b class="mono">{{
-                  rightPanelProduct.costKnown
-                    ? formatVnd(rightPanelProduct.costPrice ?? 0)
-                    : "Chưa xác định"
-                }}</b>
+            </section>
+            <section class="detail-meta-list" aria-labelledby="detail-stock-title">
+              <div class="product-detail-section-heading">
+                <h3 id="detail-stock-title">Tồn kho <small>· {{ baseUnit(rightPanelProduct) }}</small></h3>
+                <PosStatusTag :label="detailStock.stockLabel" :tone="detailStock.stockTone" size="sm" />
               </div>
-              <div class="detail-meta-row">
-                <span>Giá bán cơ sở</span
-                ><b class="mono"
-                  >{{ formatBasePrice(rightPanelProduct) }}<template v-if="basePrice(rightPanelProduct) !== null"> / {{ baseUnit(rightPanelProduct) }}</template><template
-                    v-if="basePrice(rightPanelProduct) !== null && rightPanelProduct.costKnown && (rightPanelProduct.costPrice ?? 0) > 0"
-                  >
-                    · lãi
-                    {{
-                      grossMarginPct(
-                        basePrice(rightPanelProduct) ?? 0,
-                        rightPanelProduct.costPrice ?? 0,
-                      )
-                    }}%</template
-                  ></b
-                >
-              </div>
-              <div class="detail-meta-row detail-stock-row">
-                <span>Tồn kho</span>
-                <b class="mono"
-                  >{{ rightPanelProduct.stock
-                  }}<template v-if="(rightPanelProduct.reservedQuantity ?? 0) > 0">
-                    (khả dụng {{ rightPanelProduct.availableStock ?? rightPanelProduct.stock }}, đang giữ
-                    {{ rightPanelProduct.reservedQuantity }})</template
-                  > {{ baseUnit(rightPanelProduct) }}</b
-                >
-                <PosStatusTag :label="stockSignals(rightPanelProduct).stockLabel"
-                   :tone="stockSignals(rightPanelProduct).stockTone" size="sm" />
-              </div>
-              <div class="detail-meta-row">
-                <span>Trạng thái bán</span><b>{{ rightPanelProduct.active ? 'Đang bán' : 'Ngừng bán' }}</b>
-              </div>
-
-              <div class="detail-meta-row">
-                <span>Thương hiệu</span
-                ><b>{{ rightPanelProduct.brand || "—" }}</b>
-              </div>
-              <div class="detail-meta-row">
-                <span>Xuất xứ</span><b>{{ rightPanelProduct.origin || "—" }}</b>
-              </div>
-            </div>
-            <div class="detail-hero-img">
-              <img
-                :src="getProductImageSrc(rightPanelProduct)"
-                :alt="rightPanelProduct.name"
-              />
-            </div>
+              <dl class="product-stock-metrics">
+                <div><dt>Khả dụng</dt><dd>{{ detailStock.available }}</dd></div>
+                <div><dt>Tồn vật lý</dt><dd>{{ detailStock.physical }}</dd></div>
+                <div><dt>Đang giữ</dt><dd>{{ detailStock.reserved }}</dd></div>
+                <div><dt>Định mức</dt><dd>{{ detailStock.target }}</dd></div>
+              </dl>
+            </section>
             <section v-if="rightPanelProduct.units?.length" class="detail-meta-list detail-unit-list" aria-labelledby="detail-unit-title">
-              <h3 id="detail-unit-title">Quy cách bán</h3>
+              <div class="product-detail-section-heading"><h3 id="detail-unit-title">Quy cách bán</h3></div>
               <ul>
                 <li v-for="unit in rightPanelProduct.units" :key="unit.id ?? unit.name" class="detail-unit-row">
-                  <div>
+                  <div class="product-detail-unit-name">
                     <b>{{ unit.name }}</b>
                     <p>{{ unit.multiplier === 1 ? "Đơn vị cơ sở" : unit.multiplier + " × " + baseUnit(rightPanelProduct) }}</p>
                   </div>
@@ -1525,16 +1482,22 @@ watchEffect(() => shellActions.setActions([
                 </li>
               </ul>
             </section>
-
           </div>
 
           <!-- FORM VIEW -->
           <div
             v-if="rightPanelMode === 'form' && draft"
+            ref="productFormView"
             class="form-view"
             id="rpFormView"
-            style="display: flex; flex-direction: column; gap: 12px"
+            tabindex="-1"
           >
+            <PosButton v-if="rightPanelProduct" class="product-back-to-detail"
+              :disabled="loading || imageBusy || confirmOpen"
+              title="Về chi tiết và bỏ thay đổi chưa lưu"
+              @click="rightPanelProduct && viewDetail(rightPanelProduct)">
+              <ArrowLeft :size="14" aria-hidden="true" /> Chi tiết sản phẩm
+            </PosButton>
             <form
               :key="editingId ?? 'new-product'"
               @submit.prevent="save"
@@ -1543,7 +1506,7 @@ watchEffect(() => shellActions.setActions([
             >
               <p v-if="error" class="form-error full" role="alert">{{ error }}</p>
               <fieldset class="product-form-section">
-                <legend>Thông tin</legend>
+                <legend>Thông tin sản phẩm</legend>
                 <div class="pos-field full">
                   <label for="product-name">Tên sản phẩm *</label>
                   <input
@@ -1552,7 +1515,7 @@ watchEffect(() => shellActions.setActions([
                     v-model="draft.name"
                     required
                     class="pos-input"
-                    placeholder="VD: Trà Bí Đao Wonderfarm 310ml"
+                    placeholder="Ví dụ: Trà bí đao 310 ml"
                   />
                 </div>
                 <div v-if="editingId !== null" class="pos-field">
@@ -1579,11 +1542,11 @@ watchEffect(() => shellActions.setActions([
                   </select>
                 </div>
               </fieldset>
-              <fieldset class="product-form-section">
-                <legend>Giá &amp; quy cách</legend>
+              <fieldset class="product-form-section product-price-section">
+                <legend>Giá và quy cách</legend>
                 <div class="pos-field">
-                  <label for="product-price">Giá bán cơ sở (VNĐ)</label>
-                  <div style="display: flex; gap: 6px; align-items: center">
+                  <label for="product-price">Giá bán cơ sở <small>(đ)</small></label>
+                  <div class="product-price-input">
                     <input
                       type="number"
                       id="product-price"
@@ -1597,7 +1560,7 @@ watchEffect(() => shellActions.setActions([
                     <button
                       v-if="(draft.costPrice ?? 0) > 0"
                       type="button"
-                      class="act-btn"
+                      class="pos-btn pos-btn--ghost"
                       title="Tính giá bán = 115% giá vốn (làm tròn 100đ)"
                       @click="applyRecommendedRetailPrice"
                     >
@@ -1606,22 +1569,20 @@ watchEffect(() => shellActions.setActions([
                   </div>
                   <small
                     v-if="(draft.costPrice ?? 0) > 0 && draft.price <= (draft.costPrice ?? 0)"
-                    style="color: var(--coral); font-weight: 700"
+                    class="product-price-warning"
                   >
-                    Cảnh báo: Giá bán đang thấp hơn hoặc bằng giá vốn (bán lỗ).
+                    Giá bán không cao hơn giá vốn.
                   </small>
                   <small v-else-if="(draft.costPrice ?? 0) > 0" class="text-dim">
-                    Biên lãi trên giá bán:
-                    {{ grossMarginPct(draft.price, draft.costPrice ?? 0) }}% · Gợi ý
-                    115%: {{ formatVnd(retailPriceFromCost(draft.costPrice ?? 0)) }}
+                    Biên lãi {{ grossMarginPct(draft.price, draft.costPrice ?? 0) }}% · Gợi ý {{ formatVnd(retailPriceFromCost(draft.costPrice ?? 0)) }}
                   </small>
                 </div>
                 <div class="pos-field">
                   <label for="product-cost">{{
                     editingId === null
-                      ? "Giá vốn ban đầu (VNĐ)"
-                      : "Giá vốn bình quân (VNĐ)"
-                  }}</label>
+                      ? "Giá vốn ban đầu"
+                      : "Giá vốn bình quân"
+                  }} <small>(đ)</small></label>
                   <input
                     type="number"
                     id="product-cost"
@@ -1636,8 +1597,8 @@ watchEffect(() => shellActions.setActions([
                     >Tự tính từ phiếu nhập kho.</small
                   >
                 </div>
-                <div class="pos-field">
-                  <label for="product-unit">Đơn vị cơ sở (đơn vị tồn kho)</label>
+                <div class="pos-field full">
+                  <label for="product-unit">Đơn vị cơ sở</label>
                   <input
                     type="text"
                     id="product-unit"
@@ -1645,23 +1606,25 @@ watchEffect(() => shellActions.setActions([
                     class="pos-input"
                     placeholder="hộp / gói / chai"
                   />
-                  <small class="text-dim">Tồn kho luôn được quy đổi về đơn vị này.</small>
+                  <small class="text-dim">Đơn vị dùng để tính tồn kho.</small>
                 </div>
-                <div class="pos-field full">
-                  <span class="product-uom-heading">Đơn vị bán / nhập bổ sung</span>
+                <div class="pos-field full product-unit-editor">
+                  <div class="product-unit-editor-head">
+                    <span class="product-uom-heading">Quy cách bổ sung</span>
+                    <PosButton @click="addProductUnit">+ Thêm đơn vị</PosButton>
+                  </div>
                   <div
                     v-for="(unit, index) in (draft.units || []).filter((item) => item.multiplier !== 1)"
                     :key="unit.id || index"
                     class="uom-admin-row"
                   >
-                    <input
-                      v-model="unit.name"
-                      :aria-label="`Tên đơn vị bổ sung ${index + 1}`"
-                      class="pos-input"
-                      placeholder="Tên đơn vị: lốc, vỉ, thùng..."
-                    />
+                    <label class="uom-admin-field product-unit-name">
+                      <span>Tên quy cách</span>
+                      <input v-model="unit.name" :aria-label="`Tên đơn vị bổ sung ${index + 1}`"
+                        class="pos-input" placeholder="Lốc, vỉ, thùng…" />
+                    </label>
                     <label class="uom-admin-field">
-                      <span>Quy đổi</span>
+                      <span>Hệ số quy đổi</span>
                       <input
                         v-model.number="unit.multiplier"
                         type="number"
@@ -1671,7 +1634,7 @@ watchEffect(() => shellActions.setActions([
                       />
                     </label>
                     <label class="uom-admin-field">
-                      <span>Giá bán (VNĐ)</span>
+                      <span>Giá bán (đ)</span>
                       <input
                         v-model.number="unit.price"
                         type="number"
@@ -1682,28 +1645,21 @@ watchEffect(() => shellActions.setActions([
                     </label>
                     <button
                       type="button"
-                      class="pos-btn"
+                      class="pos-btn pos-btn--ghost product-unit-remove"
                       @click="removeProductUnit((draft.units || []).indexOf(unit))"
                     >
                       Bỏ
                     </button>
                   </div>
-                  <div>
-                    <button type="button" class="pos-btn" @click="addProductUnit">
-                      + Thêm đơn vị
-                    </button>
-                  </div>
-                  <small class="text-dim"
-                    >Ví dụ: 1 lốc = 4 hộp, 1 thùng = 24 lon; giá bán mỗi đơn vị đặt riêng theo quy cách.</small
-                  >
+                  <small class="text-dim">Ví dụ: lốc 4 hộp có hệ số 4 và giá bán riêng.</small>
                 </div>
               </fieldset>
-              <fieldset class="product-form-section">
-                <legend>Tồn kho &amp; kinh doanh</legend>
+              <fieldset class="product-form-section product-inventory-section">
+                <legend>Tồn kho và trạng thái bán</legend>
                 <div class="pos-field">
                   <label for="product-stock">{{
                     editingId === null
-                      ? "Số lượng tồn kho ban đầu"
+                      ? "Tồn kho ban đầu"
                       : "Tồn kho hiện tại"
                   }}</label>
                   <input
@@ -1718,7 +1674,7 @@ watchEffect(() => shellActions.setActions([
                     inputmode="numeric"
                     class="pos-input mono"
                   />
-                  <small v-if="editingId !== null" class="text-dim">Tồn từ lần tải. Đổi số lượng bằng phiếu nhập hoặc điều chỉnh tồn.</small>
+
                 </div>
                 <div class="pos-field">
                   <label for="product-target">Định mức tồn</label>
@@ -1733,8 +1689,9 @@ watchEffect(() => shellActions.setActions([
                     class="pos-input mono"
                   />
                 </div>
+                <small v-if="editingId !== null" class="pos-field full text-dim">Tồn hiện tại chỉ đọc. Dùng phiếu nhập hoặc điều chỉnh tồn để đổi số lượng.</small>
                 <div class="pos-field full">
-                  <label for="product-selling">Trạng thái kinh doanh</label>
+                  <label for="product-selling">Trạng thái bán</label>
                   <select id="product-selling"
                     class="pos-input"
                     :value="draft?.selling ? '1' : '0'"
@@ -1745,8 +1702,8 @@ watchEffect(() => shellActions.setActions([
                       }
                     "
                   >
-                    <option value="1">Đang mở bán tại quầy &amp; app</option>
-                    <option value="0">Tạm ngưng bán</option>
+                    <option value="1">Đang bán tại quầy và app</option>
+                    <option value="0">Ngừng bán</option>
                   </select>
                 </div>
               </fieldset>
@@ -1761,18 +1718,11 @@ watchEffect(() => shellActions.setActions([
                         :src="draft.imagePreviewUrl || getProductImageSrc(draft)"
                         v-if="!clearImageRequested && (draft.imagePreviewUrl || getProductImageSrc(draft))"
                         :alt="draft.name"
+                        draggable="false"
                       />
+                      <ImageIcon v-else :size="24" aria-hidden="true" />
                     </div>
-                    <div
-                      style="
-                        display: flex;
-                        align-items: center;
-                        justify-content: space-between;
-                        gap: 8px;
-                        flex-wrap: wrap;
-                        width: 100%;
-                      "
-                    >
+                    <div class="product-upload-content">
                       <input
                         ref="imageInput"
                         type="file"
@@ -1780,7 +1730,7 @@ watchEffect(() => shellActions.setActions([
                         hidden
                         @change="chooseImage"
                       />
-                      <span class="text-dim fs-2xs">{{
+                      <span class="product-upload-status">{{
                         imageBusy
                           ? "Đang xử lý ảnh…"
                           : clearImageRequested
@@ -1788,22 +1738,22 @@ watchEffect(() => shellActions.setActions([
                             : imageName ||
                             (draft.imagePreviewUrl || draft.imagePath
                               ? "Đã có ảnh sản phẩm"
-                              : "Chưa chọn file ảnh mới")
+                              : "Chưa chọn ảnh")
                       }}</span>
-                      <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                      <div class="product-upload-actions">
                         <button
                           type="button"
-                          class="pos-btn"
+                          class="pos-btn pos-btn--ghost"
                           :disabled="imageBusy || loading"
                           @click="imageInput?.click()"
-                          style="flex: 1"
                         >
                           Chọn ảnh tải lên
                         </button>
                         <button
                           type="button"
-                          class="pos-btn"
-                          :disabled="imageBusy || loading || (!draft.imagePath && !draft.imagePreviewUrl)"
+                          class="pos-btn pos-btn--ghost"
+                          v-if="draft.imagePath || draft.imagePreviewUrl"
+                          :disabled="imageBusy || loading"
                           @click="clearImage"
                         >
                           Bỏ ảnh sản phẩm
@@ -1821,7 +1771,8 @@ watchEffect(() => shellActions.setActions([
               <button
                 v-if="mayReceiveStock && rightPanelProduct.active"
                 type="button"
-                class="pos-btn pos-btn--primary flex-1"
+                class="pos-btn"
+                :class="mayManageProducts ? 'pos-btn--ghost' : 'pos-btn--primary'"
                 @click="receiveFromDetail(rightPanelProduct)"
               >
                 + Nhập bổ sung nhanh
@@ -1829,34 +1780,37 @@ watchEffect(() => shellActions.setActions([
               <button
                 v-if="mayManageProducts"
                 type="button"
-                class="pos-btn"
+                class="pos-btn pos-btn--primary"
                 @click="edit(rightPanelProduct ?? undefined)"
               >
                 Chỉnh sửa SKU
               </button>
               <RouterLink v-if="canVisit('/inventory')" class="pos-btn pos-btn--ghost"
                 :to="{ path: '/inventory', query: { sku: rightPanelProduct.id } }">Xem tồn kho ›</RouterLink>
-              <button v-if="mayManageProducts && rightPanelProduct.active" type="button" class="pos-btn pos-btn--coral"
+              <button v-if="mayManageProducts && rightPanelProduct.active" type="button" class="pos-btn pos-btn--ghost product-archive"
                 :disabled="loading" @click="remove(rightPanelProduct)">Ngừng bán</button>
             </div>
+          <div v-if="rightPanelMode === 'form'" class="product-form-actions">
           <button
-            v-if="rightPanelMode === 'form' || (!mayManageProducts && !mayReceiveStock && !canVisit('/inventory'))"
             type="button"
             class="pos-btn"
             :disabled="loading || imageBusy"
             @click="closeRightPanel"
           >
-            {{ rightPanelMode === "form" ? "Hủy" : "Đóng" }}
+            Hủy
           </button>
-          <button
-            v-if="rightPanelMode === 'form'"
+          <PosButton
+            tone="primary"
             type="submit"
             form="product-edit-form"
-            class="pos-btn pos-btn--primary"
-            :disabled="loading || imageBusy || confirmOpen"
+            :loading="loading"
+            :disabled="imageBusy || confirmOpen"
           >
             {{ loading ? "Đang lưu…" : "Lưu sản phẩm" }}
-          </button>
+          </PosButton>
+          </div>
+          <PosButton v-else-if="rightPanelMode === 'detail' && !mayManageProducts && !canVisit('/inventory') && !(mayReceiveStock && rightPanelProduct?.active)"
+            @click="closeRightPanel">Đóng</PosButton>
         </template>
       </PosRightPanel>
     </Teleport>
@@ -2230,108 +2184,6 @@ tbody tr:hover td {
   font-weight: 800;
   color: var(--neon);
 }
-.rp-mode-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  background: var(--bg-pos);
-  padding: 4px;
-  border-radius: var(--radius-lg);
-  border: 1.5px solid var(--line-crisp);
-}
-.rp-mode-tab {
-  padding: 7px 10px;
-  border-radius: var(--radius-md);
-  border: none;
-  background: transparent;
-  color: var(--text-dim);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-}
-.rp-mode-tab.active {
-  background: var(--surface-elev);
-  color: var(--neon);
-  border: 1px solid var(--line-neon-border);
-}
-.detail-view {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.detail-actions {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.detail-hero-img {
-  width: 100%;
-  height: var(--component-hero-height);
-  border-radius: var(--radius-lg);
-  border: 1.5px solid var(--line-bright);
-  background: var(--surface-elev);
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.detail-hero-img img {
-  width: 100%;
-  max-width: 100%;
-  height: 100%;
-  object-fit: scale-down;
-  display: block;
-  user-drag: none;
-  -webkit-user-drag: none;
-}
-.detail-meta-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: var(--surface-elev);
-  border: 1.5px dashed var(--line-crisp);
-  border-radius: var(--radius-lg);
-  padding: 12px 14px;
-  font-size: var(--fs-xs);
-}
-@media (max-width: 860px) {
-  .detail-unit-list { order: 1; }
-  .detail-hero-img { order: 2; }
-  .detail-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .detail-actions .pos-btn { min-width: 0; white-space: normal; text-align: center; padding-inline: 5px; }
-  .detail-actions .pos-btn--primary { grid-column: 1 / -1; }
-  .detail-actions .pos-btn:only-child { grid-column: 1 / -1; }
-}
-.detail-unit-list h3 { margin: 0; font: inherit; font-weight: 800; }
-.detail-unit-list ul { padding: 0; margin: 0; list-style: none; }
-.detail-unit-row {
-  display: flex;
-  align-items: center;
-  gap: 6px 8px;
-  flex-wrap: wrap;
-  padding-block: 6px;
-  border-top: 1px dashed var(--line-crisp);
-}
-.detail-unit-row > div { flex: 1 1 100px; min-width: 0; overflow-wrap: anywhere; }
-.detail-unit-row p { margin: 2px 0 0; color: var(--text-dim); }
-.detail-unit-price { margin-left: auto; white-space: nowrap; }
-.detail-meta-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-}
-.detail-stock-row { flex-wrap: wrap; gap: 4px 8px; }
-.detail-meta-row span {
-  color: var(--text-dim);
-}
-.detail-meta-row b {
-  color: var(--text-ink);
-}
 .pos-form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2365,16 +2217,7 @@ tbody tr:hover td {
 .pos-input:focus {
   border-color: var(--neon);
 }
-.upload-box {
-  border: 1.5px dashed var(--line-bright);
-  border-radius: var(--radius-lg);
-  padding: 12px;
-  background: var(--surface-elev);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
- .form-error {
+.form-error {
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--line-coral);
@@ -2386,84 +2229,6 @@ tbody tr:hover td {
   font-weight: 700;
   line-height: 1.5;
 }
-.upload-box.has-error {
-  border: 1.5px solid var(--coral);
-  background: rgba(255, 107, 87, 0.07);
-  box-shadow: 0 0 0 2px rgba(255, 107, 87, 0.12);
-}
-.upload-box.has-error .upload-preview {
-  border-color: var(--coral);
-}
-.upload-preview {
-  width: 72px;
-  height: 72px;
-  border-radius: 8px;
-  border: 1.5px solid var(--line-bright);
-  background: var(--bg-pos);
-  overflow: hidden;
-  flex-shrink: 0;
-}
-.upload-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  user-drag: none;
-  -webkit-user-drag: none;
-}
-
-/* Desktop Right Panel: ảnh hiển thị lấp đầy phần không gian trống bên dưới thông tin */
-@media (min-width: 861px) {
-  #rpDetailView,
-  #rpFormView {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
-  #rpDetailView .detail-hero-img {
-    order: 2;
-    flex: 1 1 0px;
-    min-height: 190px;
-    margin-top: 2px;
-  }
-
-  #rpDetailView > div:nth-child(1) {
-    order: 0;
-  }
-
-  #rpDetailView .detail-meta-list {
-    order: 1;
-  }
-
-  #rpDetailView .detail-unit-list { order: 2; }
-
-  #rpFormView .upload-field-bottom {
-    order: 2;
-    flex: 1 1 auto;
-    min-height: 165px;
-    display: flex;
-    flex-direction: column;
-  }
-
-  #rpFormView .upload-field-bottom .upload-box {
-    flex: 1 1 auto;
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  #rpFormView .upload-field-bottom .upload-preview {
-    width: 100%;
-    flex: 1 1 auto;
-    min-height: 120px;
-    height: auto;
-  }
-
-  #rpFormView > div:last-child {
-    order: 3;
-    margin-top: 0;
-  }
-}
-
 @media (max-width: 980px) {
   .pos-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2688,55 +2453,6 @@ tbody tr:hover td {
 }
 .mt-8 {
   margin-top: 8px;
-}
-
-@media (min-width: 861px) {
-  #rpDetailView,
-  #rpFormView {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
-  #rpDetailView .detail-hero-img {
-    order: 2;
-    flex: 1 1 0px;
-    min-height: var(--component-hero-height-desktop);
-    margin-top: 2px;
-  }
-
-  #rpDetailView > div:nth-child(2) {
-    order: 0;
-  }
-
-  #rpDetailView .detail-meta-list {
-    order: 1;
-  }
-
-
-  #rpFormView .upload-field-bottom {
-    order: 2;
-    flex: 1 1 0px;
-    min-height: 165px;
-    display: flex;
-    flex-direction: column;
-  }
-
-  #rpFormView .upload-field-bottom .upload-box {
-    flex: 1 1 0px;
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  #rpFormView .upload-field-bottom .upload-preview {
-    width: 100%;
-    flex: 1 1 0px;
-    min-height: 120px;
-  }
-
-  #rpFormView > div:last-child {
-    order: 3;
-    margin-top: 0;
-  }
 }
 
 .pos-fade {
@@ -3115,7 +2831,7 @@ tbody tr:hover td {
 }
 .pos-form-grid select.pos-input {
   padding-right: 30px;
-  background-image: url("data:image/svg+xml,%3Xlsxg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23aeb8c8' stroke-width='1.5'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23aeb8c8' stroke-width='1.5'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
@@ -3213,102 +2929,6 @@ tbody tr:hover td {
   }
 }
 
-#rpFormView .upload-field-bottom {
-  min-height: 220px;
-  flex-shrink: 0;
-}
-#rpFormView .upload-box {
-  flex-direction: column;
-  align-items: stretch;
-  min-width: 0;
-}
-#rpFormView .upload-preview {
-  width: 100%;
-  height: clamp(180px, 25vh, 260px);
-  min-height: 180px;
-  flex: 0 0 auto;
-  box-sizing: border-box;
-}
-#rpFormView .upload-preview img {
-  object-fit: contain;
-}
-@media (max-width: 860px) {
-  #rpFormView .upload-field-bottom {
-    min-height: 0;
-  }
-  #rpFormView .upload-preview {
-    height: 180px;
-    min-height: 180px;
-  }
-}
-/* Product form: natural reading order; shared panel owns scrolling and footer. */
-#rpFormView {
-  flex: 0 0 auto;
-  min-width: 0;
-}
-#rpFormView .pos-form-grid {
-  align-items: start;
-  gap: 14px 16px;
-}
-#rpFormView .pos-form-grid > * {
-  order: 0;
-  min-width: 0;
-}
-#rpFormView .pos-field label {
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-#rpFormView .upload-field-bottom {
-  order: 0;
-  min-height: 0;
-  flex: none;
-}
-#rpFormView .upload-box {
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap;
-}
-#rpFormView .upload-preview {
-  width: 112px;
-  height: 112px;
-  min-height: 112px;
-  flex: 0 0 112px;
-}
-#rpFormView .upload-preview img {
-  object-fit: contain;
-}
-.uom-admin-row {
-  display: grid;
-  grid-template-columns: minmax(120px, 1.2fr) minmax(84px, 0.7fr) minmax(116px, 1fr) auto;
-  gap: 8px;
-  align-items: end;
-  margin: 8px 0;
-}
-.uom-admin-field {
-  display: grid;
-  gap: 4px;
-  font-size: var(--fs-2xs);
-  color: var(--text-dim);
-}
-@media (max-width: 640px) {
-  #rpFormView .pos-form-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  #rpFormView .upload-preview {
-    width: 100%;
-    height: 150px;
-    flex: 0 0 auto;
-  }
-  .uom-admin-row {
-    grid-template-columns: 1fr 1fr;
-  }
-  .uom-admin-row > input,
-  .uom-admin-row > button {
-    grid-column: 1 / -1;
-  }
-}
-
 /* Product-only layout: retain POS shell, shared controls and modal focus contracts. */
 :global(.pos-header-actions > .product-action-mobile) { display: none; }
 .catalog-mobile-actions { display: grid; gap: 8px; }
@@ -3382,5 +3002,187 @@ tbody tr:hover td {
   #catalogSection .m-prod-foot :deep(.tag-pos) { justify-self: start; max-width: 100%; }
   #catalogSection .m-prod-foot > .act-btn { flex: 0 0 auto; min-height: 44px; }
   #catalogSection .catalog-clear-filters { min-height: 44px; }
+}
+/* Product-only polish: one spacing system for the shared drawer, never for Excel. */
+.catalog-table-wrap thead th {
+  padding-top: 8px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.catalog-table-wrap .catalog-price-head,
+.catalog-table-wrap .price-cell { text-align: right; }
+.catalog-table-wrap .price-cell { font-variant-numeric: tabular-nums; }
+.catalog-table-wrap .catalog-price-number, .catalog-table-wrap .catalog-unit { display: block; }
+#catalogSection .prod-open:not(:focus-visible):hover { color: var(--text-ink); text-underline-offset: 3px; }
+#catalogSection .catalog-urgent { color: var(--amber); border-color: var(--line-amber); }
+#catalogSection .catalog-urgent[aria-pressed="true"] { background: var(--amber-soft); }
+#catalogSection .catalog-stock-detail { line-height: 1.3; }
+#catalogSection :is(.catalog-product-row, .m-prod-foot) .act-btn--amber { color: var(--amber); border-color: var(--line-amber-border); }
+#catalogSection .m-prod-foot .act-btn--amber:hover:not(:disabled) { color: var(--text-ink); background: var(--surface-elev); }
+#catalogSection .m-prod-card .catalog-mobile-meta { gap: 3px; }
+.catalog-mobile-meta .catalog-unit { white-space: normal; font-size: inherit; }
+.catalog-mobile-meta .product-available { font-variant-numeric: tabular-nums; }
+
+.product-panel :deep(.pos-panel-head-title) {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  line-height: 1.24;
+  color: var(--text-ink);
+}
+.product-panel :deep(.pos-panel-body) { gap: 12px; }
+.product-panel :deep(.pos-panel-foot) { padding-block: 11px; }
+.detail-view { display: grid; gap: 11px; min-width: 0; }
+.detail-view:focus, #rpFormView:focus { outline: none; }
+.product-detail-overview,
+.detail-meta-list {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-crisp);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elev);
+}
+.product-detail-overview { display: flex; align-items: flex-start; gap: 14px; }
+.product-detail-image {
+  flex: 0 0 108px;
+  aspect-ratio: 1;
+  padding: 8px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-crisp);
+  border-radius: var(--radius-md);
+  background: var(--bg-pos);
+}
+.product-detail-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.product-detail-summary { flex: 1; min-width: 0; }
+.product-detail-eyeline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+  color: var(--text-sub);
+  font-size: var(--fs-xs);
+}
+.product-detail-price {
+  margin: 6px 0 8px;
+  color: var(--text-ink);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 6px;
+  line-height: 1.25;
+}
+.product-detail-price strong { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.product-detail-price span { color: var(--text-dim); font-size: var(--fs-xs); }
+.product-detail-facts {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 13px;
+}
+.product-detail-facts div { display: flex; gap: 4px; align-items: baseline; min-width: 0; font-size: var(--fs-xs); }
+.product-detail-facts dt, .product-stock-metrics dt { color: var(--text-dim); }
+.product-detail-facts dd, .product-stock-metrics dd { margin: 0; color: var(--text-ink); font-weight: 700; overflow-wrap: anywhere; }
+.product-detail-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 5px 10px; flex-wrap: wrap; }
+.product-detail-section-heading h3 { margin: 0; font-size: var(--fs-md); font-weight: 800; }
+.product-detail-section-heading small { color: var(--text-dim); font-size: var(--fs-xs); font-weight: 500; }
+.product-stock-metrics { margin: 8px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.product-stock-metrics dt { font-size: var(--fs-xs); line-height: 1.25; }
+.product-stock-metrics dd { margin-top: 3px; font-family: var(--font-mono); font-size: var(--fs-lg); line-height: 1.25; font-variant-numeric: tabular-nums; }
+.detail-unit-list ul { padding: 0; margin: 6px 0 0; list-style: none; }
+.detail-unit-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; padding-block: 7px; border-top: 1px dashed var(--line-crisp); font-size: var(--fs-sm); }
+.detail-unit-row:last-child { padding-bottom: 0; }
+.product-detail-unit-name { flex: 1 1 105px; min-width: 0; overflow-wrap: anywhere; }
+.product-detail-unit-name p { margin: 2px 0 0; color: var(--text-dim); font-size: var(--fs-xs); }
+.detail-unit-price { margin-inline-start: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.detail-actions, .product-form-actions { width: 100%; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
+.detail-actions .pos-btn { white-space: normal; }
+.detail-actions .product-archive { color: var(--coral); border-color: var(--line-coral-border); }
+.detail-actions .product-archive:hover:not(:disabled) { color: var(--coral); background: var(--coral-soft); border-color: var(--coral); }
+.detail-actions .pos-btn--primary { flex: 1 1 auto; }
+#rpFormView { display: grid; min-width: 0; gap: 9px; }
+#rpFormView .pos-form-grid { display: grid; gap: 12px; }
+.product-back-to-detail { justify-self: start; }
+.product-price-input { display: flex; gap: 5px; min-width: 0; align-items: stretch; }
+.product-price-input .pos-input { flex: 1; min-width: 0; }
+.product-price-input .pos-btn { flex: none; padding-inline: 8px; }
+.product-price-warning { color: var(--coral); font-weight: 700; }
+.pos-field > small { font-size: var(--fs-xs); line-height: 1.35; }
+.product-unit-editor { gap: 7px; }
+.product-unit-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.uom-admin-row {
+  display: grid;
+  grid-template-columns: minmax(128px, 1.35fr) minmax(80px, .68fr) minmax(100px, 1fr) auto;
+  gap: 7px;
+  align-items: end;
+  padding: 8px;
+  border: 1px solid var(--line-crisp);
+  border-radius: var(--radius-md);
+  background: var(--surface-elev);
+}
+.uom-admin-field { display: grid; gap: 3px; min-width: 0; }
+.product-unit-remove { min-height: 40px; }
+.upload-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px dashed var(--line-bright);
+  border-radius: var(--radius-md);
+  background: var(--surface-elev);
+}
+.upload-box.has-error { border-color: var(--coral); background: var(--coral-soft); }
+.upload-preview {
+  flex: 0 0 78px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+  background: var(--bg-pos);
+  border: 1px solid var(--line-crisp);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.upload-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.product-upload-content { min-width: 0; flex: 1; display: grid; gap: 6px; }
+.product-upload-status { color: var(--text-sub); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.product-upload-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 860px) {
+  .product-panel :deep(.pos-panel-head-title) { font-size: var(--fs-lg); }
+  .product-panel :deep(.pos-panel-head) { padding: 8px 12px; }
+  .product-panel :deep(.pos-panel-body) { padding: 9px 12px; }
+  .product-panel :deep(.pos-panel-foot) { padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .product-detail-overview { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 8px; padding: 9px; }
+  .product-detail-overview:not(:has(.product-detail-image)) { grid-template-columns: minmax(0, 1fr); }
+  .product-detail-image { padding: 5px; }
+  .product-detail-eyeline { gap: 3px 6px; }
+  .product-detail-facts { gap: 4px 9px; }
+  .detail-meta-list { padding: 9px; }
+  .product-stock-metrics { gap: 5px; }
+  .detail-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .detail-actions .pos-btn { min-width: 0; min-height: 44px; padding-inline: 4px; text-align: center; }
+  .detail-actions .pos-btn--primary { grid-column: 1 / -1; grid-row: 1; }
+  .detail-actions .pos-btn:only-child { grid-column: 1 / -1; }
+  .product-form-actions .pos-btn { min-height: 44px; }
+  .product-form-actions .pos-btn--primary { flex: 1 1 auto; }
+  #catalogSection .page-btns .act-btn { min-height: 44px; min-width: 44px; }
+  .product-back-to-detail { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  #rpFormView .product-price-section, #rpFormView .product-inventory-section { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #rpFormView .pos-form-grid { gap: 10px; }
+  .uom-admin-row { grid-template-columns: 1fr 1fr; }
+  .uom-admin-row > .product-unit-name { grid-column: 1 / -1; }
+  .product-unit-remove { grid-column: 2; justify-self: end; }
+  .product-upload-actions .pos-btn { white-space: normal; }
+}
+@media (max-width: 360px) {
+  .product-price-input { flex-wrap: wrap; }
+  .product-price-input .pos-input { min-width: 100%; }
 }
 </style>
