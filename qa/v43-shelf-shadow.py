@@ -1,4 +1,4 @@
-"""Compare the actual shelf shadow to the attached standalone HTML."""
+"""Shelf shadow: a short contact + ambient shadow centred on the measured foot (replaced the HTML's long left band)."""
 import re
 import os
 from urllib.parse import urlparse
@@ -12,8 +12,8 @@ for url in (reference,before):
 measure="""card=>{
  const shade=card.querySelector('.pair>.shade'),pair=shade.parentElement;
  const css=getComputedStyle(shade),style=getComputedStyle(pair);
- const anchorX=shade.offsetLeft+shade.offsetWidth*.78;
- const anchorY=shade.offsetTop+shade.offsetHeight*.48;
+ const anchorX=shade.offsetLeft+shade.offsetWidth*.5;
+ const anchorY=shade.offsetTop+shade.offsetHeight*.5;
  const pack=card.querySelector('.ground-pack');
  return {paint:css.backgroundImage,filter:css.filter,transform:css.transform,
   height:shade.offsetHeight/pair.offsetHeight,span:shade.offsetWidth/pair.offsetWidth,
@@ -57,18 +57,18 @@ with sync_playwright() as pw:
                 p.emulate_media(reduced_motion="no-preference")
                 card=cards.first
                 card.locator(".shop-card-link").hover()
-                expect(card.locator(".shade")).to_have_css("scale","1.19 1.15")
+                expect(card.locator(".shade")).to_have_css("scale","1.12 1.1")
                 p.mouse.move(0,0)
                 expect(card.locator(".shade")).to_have_css("scale","none")
             p.close()
-        reference_by_shape=data["html"][0]
         for a in data["after"]:
-            for k in ("paint","filter","transform"):
-                assert a[k]==reference_by_shape[k],(k,a,reference_by_shape)
-            # Since a385c57 the shadow width follows the measured foot: clamp(180%, 134% + floor * 236%, 315%).
-            expected_span=min(3.15,max(1.8,1.34+a["floorWidth"]*2.36))
-            assert abs(a["height"]-.16)<.014 and abs(a["span"]-expected_span)<.03,(a,expected_span)
+            # Two layers (dark contact + light ambient), no rotation, light blur.
+            assert a["paint"].count("radial-gradient")==2 and a["transform"]=="none" and a["filter"]=="blur(2px)",a
+            # Width follows the measured foot: clamp(85%, 36% + floor * 150%, 150%) of the pair.
+            expected_span=min(1.5,max(.85,.36+a["floorWidth"]*1.5))
+            assert abs(a["height"]-.15)<.014 and abs(a["span"]-expected_span)<.03,(a,expected_span)
             assert a["after"]=="none" and not a["echo"],a
-            assert a["footX"]<2 and a["footY"]<3,a
-        print(f"PASS {w}×{h}: HTML paint, rotated leftward, at the API image foot",flush=True)
+            # Core sits just below the foot (in front of the pack), never more than ~10px off.
+            assert a["footX"]<2 and a["footY"]<11,a
+        print(f"PASS {w}×{h}: short two-layer shadow under the API image foot",flush=True)
     browser.close()

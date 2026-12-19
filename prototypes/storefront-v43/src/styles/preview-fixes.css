@@ -340,3 +340,30 @@
 }
 .home-collections .tour-stage .tour-tabs:focus-within{position:absolute;left:50%;bottom:16px;translate:-50% 0;z-index:3;
  padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--base) 88%,transparent)}
+
+/* 26 · Product shadow: a dark contact shadow at the foot plus a short ambient one, scaled to the
+   measured foot. It replaces the long left-leaning band that merged neighbours into one dark
+   strip; the ambient leans right, the same way Detail's cast shadow falls. */
+#viewport .shelf-grid .item .pair > .shade,
+#viewport .shelf-grid .item.single-artwork .pair > .shade{
+ --shadow-width:clamp(85%,calc(36% + var(--floor-width,.5) * 150%),150%);
+ width:var(--shadow-width);height:15%;
+ left:calc(50% + (var(--floor-x,50%) - 50%) / .55 - var(--shadow-width) * .5);right:auto;
+ /* Centre a few px below the foot: the dark core shows in front, not hidden behind the pack. */
+ bottom:calc(90% - var(--floor-y,94%));
+ transform:none;filter:blur(2px);opacity:1;
+ background:
+  radial-gradient(32% 36% at 48% 50%,var(--shelf-shadow) 0%,color-mix(in srgb,var(--shelf-shadow) 72%,transparent) 55%,transparent 80%),
+  radial-gradient(56% 52% at 58% 54%,color-mix(in srgb,var(--shelf-shadow) 64%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 30%,transparent) 52%,transparent 76%);
+}
+@media(min-width:741px) and (aspect-ratio>11/10) and (min-height:526px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ #viewport .shelf-grid .item:is(:hover,:has(:focus-visible)) .pair > .shade{translate:0 10%;scale:1.12 1.1}
+}
+/* Home collections use the same short shadow (they have no measured foot: centred, sized to the pack). */
+#viewport .home-collections .shop-card .shop-art .shade{
+ width:124%;right:-12%;height:12%;bottom:-1%;transform:none;filter:blur(1.6px);opacity:1;
+ background:
+  radial-gradient(32% 36% at 48% 50%,var(--shelf-shadow) 0%,color-mix(in srgb,var(--shelf-shadow) 72%,transparent) 55%,transparent 80%),
+  radial-gradient(56% 52% at 58% 54%,color-mix(in srgb,var(--shelf-shadow) 64%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 30%,transparent) 52%,transparent 76%);
+}
+#viewport .home-collections .shop-card.wide-pack .shop-art .shade{width:150%;right:-25%}
