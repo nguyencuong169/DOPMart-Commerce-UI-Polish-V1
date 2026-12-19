@@ -33,8 +33,10 @@ import { NotificationEvents } from "./notification-events";
 import { digest, randomToken, hashPassword, verifyPassword } from "./security";
 import {
   quote,
+  bestVoucherRecommendation,
   checkoutReviewToken,
   NoBenefitVoucherError,
+  VoucherMinimumError,
   promotionQuotaAvailable,
   transition,
   sanitizePublicProduct,
@@ -83,9 +85,23 @@ function int(v: unknown, min = 0, max = 100000000) {
     throw new BadRequestException("Invalid number");
   return v;
 }
-function checkoutTotals(subtotal:number,promotion: Parameters<typeof quote>[1]) {
-  try { return quote(subtotal,promotion); }
+type CheckoutPromotion = NonNullable<Parameters<typeof quote>[1]> & {code:string; quantityLimit:number};
+const voucherCurrency = new Intl.NumberFormat("vi-VN");
+async function checkoutTotals(db: Pick<Prisma.TransactionClient, "order">,subtotal:number,promotion:CheckoutPromotion|null) {
+  let totals: ReturnType<typeof quote>;
+  try { totals = quote(subtotal,promotion); }
   catch (error) {
+    if(error instanceof VoucherMinimumError) {
+      // Do not suggest a minimum for a code that has already used up its quota.
+      await ensurePromotionQuota(db,promotion);
+      throw new BadRequestException({
+        code:"VOUCHER_MINIMUM_NOT_MET",
+        minimumSubtotal:error.minimum,
+        eligibleSubtotal:error.subtotal,
+        shortfall:error.shortfall,
+        message:`Mã này yêu cầu đơn từ ${voucherCurrency.format(error.minimum)}đ. Đơn còn thiếu ${voucherCurrency.format(error.shortfall)}đ.`,
+      });
+    }
     if(error instanceof NoBenefitVoucherError) {
       throw new BadRequestException({
         code: "VOUCHER_NO_BENEFIT",
@@ -94,6 +110,8 @@ function checkoutTotals(subtotal:number,promotion: Parameters<typeof quote>[1]) 
     }
     throw new BadRequestException("Invalid voucher or total");
   }
+  await ensurePromotionQuota(db,promotion);
+  return totals;
 }
 function assertCheckoutReview(body:any,total:number,reviewToken:string) {
   if(!Number.isSafeInteger(body.expectedTotal) || body.expectedTotal!==total ||
@@ -431,6 +449,23 @@ export class CommerceController {
     await this.db.savedVoucher.deleteMany({ where: { customerId, promotionCode } });
     return { ok: true };
   }
+  private async recommendMerchandiseVoucher(subtotal: number) {
+    const now=new Date();
+    const rows=await this.db.promotion.findMany({
+      where:{active:true,minimum:{lte:subtotal},kind:{in:["fixed","percent"]},AND:[
+        {OR:[{startsAt:null},{startsAt:{lte:now}}]},
+        {OR:[{endsAt:null},{endsAt:{gt:now}}]},
+      ]},
+      select:{code:true,kind:true,value:true,minimum:true,quantityLimit:true,active:true,startsAt:true,endsAt:true},
+    });
+    const capped=rows.filter(p=>p.quantityLimit>0).map(p=>p.code);
+    const counts=capped.length?await this.db.order.groupBy({
+      by:["promotionCode"],where:{promotionCode:{in:capped},...effectivePromotionUsage},_count:{_all:true},
+    }):[];
+    const used=new Map(counts.map(r=>[r.promotionCode,r._count._all]));
+    return bestVoucherRecommendation(subtotal,rows.map(p=>({...p,used:used.get(p.code)??0})),now);
+  }
+
   @Post("quote") async preview(
     @Headers("authorization") h: string,
     @Body() b: any,
@@ -443,9 +478,14 @@ export class CommerceController {
         })
       : null;
     if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
-    const totals = checkoutTotals(plan.subtotal,promotion);
-    await ensurePromotionQuota(this.db, promotion);
-    return {...totals,reviewToken:checkoutReviewToken(customerId,plan,promotion?.code??null,totals)};
+    const totals = await checkoutTotals(this.db,plan.subtotal,promotion);
+    const reviewToken=checkoutReviewToken(customerId,plan,promotion?.code??null,totals);
+    if(b?.includeVoucherRecommendation===true&&!promotion) {
+      // Suggestion availability must not block a valid checkout quote.
+      try {return {...totals,reviewToken,voucherRecommendation:await this.recommendMerchandiseVoucher(plan.subtotal)};}
+      catch { /* Keep the valid base quote and the manual voucher flow. */ }
+    }
+    return {...totals,reviewToken};
   }
   @Get("cart") async cart(@Headers("authorization") h?: string) {
     const rows = await this.db.cartItem.findMany({
@@ -1249,8 +1289,7 @@ export class CommerceController {
         })
       : null;
     if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
-    const totals = checkoutTotals(plan.subtotal,promotion);
-    await ensurePromotionQuota(this.db, promotion);
+    const totals = await checkoutTotals(this.db,plan.subtotal,promotion);
     return {...totals,reviewToken:checkoutReviewToken(id,plan,promotion?.code??null,totals)};
   }
   @Post("group-orders/:id/checkout") async checkoutGroupOrder(
@@ -1347,8 +1386,7 @@ export class CommerceController {
             : null;
           if (b?.code && !promotion)
             throw new BadRequestException("Unknown voucher");
-          const totals = checkoutTotals(plan.subtotal,promotion);
-          await ensurePromotionQuota(tx, promotion);
+          const totals = await checkoutTotals(tx,plan.subtotal,promotion);
           assertCheckoutReview(b,totals.total,checkoutReviewToken(id,plan,promotion?.code??null,totals));
           const order = await tx.order.create({
             data: {
@@ -1449,8 +1487,7 @@ export class CommerceController {
             : null;
           if (b.code && !promotion)
             throw new BadRequestException("Unknown voucher");
-          const totals = checkoutTotals(plan.subtotal,promotion);
-          await ensurePromotionQuota(tx, promotion);
+          const totals = await checkoutTotals(tx,plan.subtotal,promotion);
           assertCheckoutReview(b,totals.total,checkoutReviewToken(customerId,plan,promotion?.code??null,totals));
           const order = await tx.order.create({
             data: {

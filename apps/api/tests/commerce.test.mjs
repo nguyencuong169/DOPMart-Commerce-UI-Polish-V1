@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { checkoutReviewToken, NoBenefitVoucherError, quote, transition, retailPriceFromCost, sanitizePublicProduct, sanitizeCustomerOrder, groupOwnerCartCleanupPlan, groupIsOpen, groupCanEditOwnItems, groupCanCheckout, groupCanCancel, groupCanLeave, groupAfterLeave } from "../src/commerce-domain.ts";
+import { bestVoucherRecommendation, checkoutReviewToken, NoBenefitVoucherError, VoucherMinimumError, quote, transition, retailPriceFromCost, sanitizePublicProduct, sanitizeCustomerOrder, groupOwnerCartCleanupPlan, groupIsOpen, groupCanEditOwnItems, groupCanCheckout, groupCanCancel, groupCanLeave, groupAfterLeave } from "../src/commerce-domain.ts";
 const p = {
   kind: "shipping",
   value: 20000,
@@ -24,7 +24,13 @@ assert.deepEqual(sanitizePublicProduct({ id: "sku-1", price: 10000, costPrice: 8
 assert.deepEqual(sanitizeCustomerOrder({ id: "ord-1", sourceChannel: "dop_app", items: [{ productId: "sku-1", quantity: 2, unitPrice: 10000, unitCostAtSale: 8700 }] }), { id: "ord-1", items: [{ productId: "sku-1", quantity: 2, unitPrice: 10000 }] });
 assert.deepEqual(sanitizeCustomerOrder({ id: "ord-2", sourceChannel: null }), { id: "ord-2" });
 assert.throws(() => quote(100000, { ...p, active: false }));
-assert.throws(() => quote(100000, { ...p, minimum: 200000 }));
+assert.throws(() => quote(100000, { ...p, minimum: 200000 }), NoBenefitVoucherError);
+const minimumOffer = { ...p, kind: "percent", value: 15, minimum: 200000 };
+assert.throws(() => quote(141400, minimumOffer), error => error instanceof VoucherMinimumError &&
+  error.minimum===200000 && error.subtotal===141400 && error.shortfall===58600);
+assert.equal(quote(200000, minimumOffer).total, 170000);
+assert.throws(() => quote(141400, { ...minimumOffer, endsAt:new Date("2020-01-01") }),
+  error => !(error instanceof VoucherMinimumError));
 assert.equal(transition("pending", "cancelled"), true);
 assert.equal(transition("cancelled", "cancelled"), false);
 assert.equal(transition("shipping", "cancelled"), false);
@@ -145,3 +151,21 @@ assert.equal(groupAfterLeave([{ ready: true }], 2), "lock"); // idle member no l
 assert.equal(groupAfterLeave([{ ready: true }, { ready: false }], 2), "open");
 assert.equal(groupAfterLeave([{ ready: true }], 0), "reset");
 assert.equal(groupAfterLeave([{ ready: false }], 0), "open");
+
+const recBase={...p,kind:"percent",minimum:0,quantityLimit:0,used:0};
+const recNow=new Date("2026-12-01T12:00:00Z");
+assert.deepEqual(bestVoucherRecommendation(141400,[
+ {...recBase,code:"DOP10",value:10},
+ {...recBase,code:"A-FIXED",kind:"fixed",value:16968},
+ {...recBase,code:"OFFICE12",value:12},
+ {...recBase,code:"OUT-OF-QUOTA",value:99,quantityLimit:2,used:2},
+ {...recBase,code:"TOO-HIGH",value:90,minimum:150000},
+ {...recBase,code:"FUTURE",value:80,startsAt:new Date("2027-01-01")},
+ {...recBase,code:"EXPIRED",value:80,endsAt:recNow},
+ {...recBase,code:"FREE-SHIP",kind:"shipping",value:20000},
+],recNow),{code:"A-FIXED",discount:16968,total:124432});
+assert.equal(bestVoucherRecommendation(50,[{...recBase,code:"NO",minimum:100,value:50}],recNow),null);
+assert.deepEqual(bestVoucherRecommendation(141400,[
+ {...recBase,code:"BIG-PERCENT",value:13},
+ {...recBase,code:"MORE-CASH",kind:"fixed",value:20000},
+],recNow),{code:"MORE-CASH",discount:20000,total:121400});

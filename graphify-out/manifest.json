@@ -2016,15 +2016,15 @@
     "semantic_hash": ""
   },
   "apps/api/src/commerce-domain.ts": {
-    "mtime": 1797667886.606899,
-    "seen": 1797668267.587526,
-    "ast_hash": "18e6aa7ed31b1af899c8a41da0ed7209",
+    "mtime": 1797698522.6616185,
+    "seen": 1797698599.075358,
+    "ast_hash": "9eaf2e24b52d85679beeefcfa160b825",
     "semantic_hash": ""
   },
   "apps/api/src/commerce.controller.ts": {
-    "mtime": 1797694940.2804298,
-    "seen": 1797695023.1474226,
-    "ast_hash": "1b20ad7374028f128c649b0a2916c3b1",
+    "mtime": 1797698522.6631527,
+    "seen": 1797698599.0753598,
+    "ast_hash": "153777db5133eb24b67a85d5337c046a",
     "semantic_hash": ""
   },
   "apps/api/src/content.controller.ts": {
@@ -2100,9 +2100,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/commerce.test.mjs": {
-    "mtime": 1797667886.6088915,
-    "seen": 1797668267.5875635,
-    "ast_hash": "2ace7713c16d51a7f9679c6f88a154a6",
+    "mtime": 1797698522.6636686,
+    "seen": 1797698599.0753965,
+    "ast_hash": "c4086ddc1e97343b58073b471a49d921",
     "semantic_hash": ""
   },
   "apps/api/tests/hardening.test.mjs": {
@@ -2124,9 +2124,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/promotion-schema-sync.test.mjs": {
-    "mtime": 1797667886.6088915,
-    "seen": 1797668267.5875797,
-    "ast_hash": "222b5f9a577c963792b9e0b038f1cc47",
+    "mtime": 1797697941.0950453,
+    "seen": 1797697971.30188,
+    "ast_hash": "c2bf7a8060ac7699d4d1a2488ebfc7b5",
     "semantic_hash": ""
   },
   "apps/api/tsconfig.json": {
@@ -3510,9 +3510,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/App.vue": {
-    "mtime": 1797694940.3552117,
-    "seen": 1797695023.1477907,
-    "ast_hash": "e8b004d7e66110cf7b2a3f0b8926cadc",
+    "mtime": 1797696417.4124243,
+    "seen": 1797696452.0834498,
+    "ast_hash": "108e950d3cbd8a00ea72d1fdc2e094d7",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/AppIcon.vue": {
@@ -3540,9 +3540,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/DrawerPanel.vue": {
-    "mtime": 1797694985.1349711,
-    "seen": 1797695023.1477988,
-    "ast_hash": "a27649149695c6a572b8817f36c65609",
+    "mtime": 1797696274.2050688,
+    "seen": 1797696452.083465,
+    "ast_hash": "96f3b518d9ac7a72b6815fe73233b259",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/IconSprite.vue": {
@@ -3864,9 +3864,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/routes.ts": {
-    "mtime": 1797694985.138767,
-    "seen": 1797695023.1479027,
-    "ast_hash": "fabea8d50a5e4b6dd094c30f68210a5f",
+    "mtime": 1797696417.4122496,
+    "seen": 1797696452.0836744,
+    "ast_hash": "17e64211c18b9b12555f6c1a130437eb",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/stores/storefront.ts": {
@@ -4434,9 +4434,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/services/liveCommerce.ts": {
-    "mtime": 1797694985.1353297,
-    "seen": 1797695023.147883,
-    "ast_hash": "97708133daa7b8fc042026c307ba2adb",
+    "mtime": 1797697904.9586623,
+    "seen": 1797697971.3023958,
+    "ast_hash": "8042f44917c39e60096b1aeb0328528a",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/live-commerce.test.ts": {
@@ -4626,9 +4626,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/nativeCommerce.js": {
-    "mtime": 1797695136.918204,
-    "seen": 1797695146.9982107,
-    "ast_hash": "df43fcaa0477cab2d808f7587cf6f01a",
+    "mtime": 1797698522.7222652,
+    "seen": 1797698599.0758495,
+    "ast_hash": "5b1db86ea32b4f7abd478f7bc4784011",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/group-commerce.test.ts": {
@@ -4722,9 +4722,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/GroupCheckoutPage.vue": {
-    "mtime": 1797667887.2976592,
-    "seen": 1797668267.5879326,
-    "ast_hash": "1f3de4616091a451fd58b2c81695c443",
+    "mtime": 1797696274.2051954,
+    "seen": 1797696452.0834677,
+    "ast_hash": "190f43dfa3fbbec74d85a45d5f2ecac8",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/groupCheckoutRoute.ts": {
@@ -5814,9 +5814,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront.css": {
-    "mtime": 1797667887.3005114,
-    "seen": 1797668267.5880098,
-    "ast_hash": "690118d583ca4f32f6466067b69fca38",
+    "mtime": 1797696297.3846288,
+    "seen": 1797696452.0836403,
+    "ast_hash": "870e92d5a169812360c575b451f071f1",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/styles/account-search.css": {
@@ -6282,9 +6282,39 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/PARITY-STOREFRONT.md": {
-    "mtime": 1797695136.9189048,
-    "seen": 1797695146.9985528,
-    "ast_hash": "78586a9da6a2e66f4bb4e11c964cfc26",
+    "mtime": 1797698589.575115,
+    "seen": 1797698599.076219,
+    "ast_hash": "1a4f33fd1d139512bdcfcff536a1859c",
+    "semantic_hash": ""
+  },
+  "prototypes/storefront-v43/src/components/TaskBrand.vue": {
+    "mtime": 1797696274.163763,
+    "seen": 1797696452.0835102,
+    "ast_hash": "02c090070fddde9d1f52650c587b662c",
+    "semantic_hash": ""
+  },
+  "prototypes/storefront-v43/src/styles/payment-review.css": {
+    "mtime": 1797698545.5012066,
+    "seen": 1797698599.075888,
+    "ast_hash": "f0f3097b778d90943b54607a19e92682",
+    "semantic_hash": ""
+  },
+  "prototypes/storefront-v43/src/templates/PaymentReviewTemplate.vue": {
+    "mtime": 1797696297.382326,
+    "seen": 1797696452.083774,
+    "ast_hash": "968a3e67d94e03ee3001117dc573c993",
+    "semantic_hash": ""
+  },
+  "prototypes/storefront-v43/tests/ui/payment-review.cjs": {
+    "mtime": 1797698545.501915,
+    "seen": 1797698599.0759466,
+    "ast_hash": "37be98ef3968e50d20af744381919f3a",
+    "semantic_hash": ""
+  },
+  "prototypes/storefront-v43/src/components/PaymentVoucher.vue": {
+    "mtime": 1797698561.171886,
+    "seen": 1797698599.0757604,
+    "ast_hash": "f1c770d2917a7edab7079789693fa3f8",
     "semantic_hash": ""
   },
   "package-lock.json": {

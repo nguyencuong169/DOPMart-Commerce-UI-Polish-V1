@@ -75,3 +75,28 @@ Phạm vi: COD cá nhân, cùng tab trình duyệt. Không coi đây là bằng 
 ## Tích hợp với bản Voucher và template trên master
 
 Giữ trang Voucher, cách xác minh mã trong Ví voucher, trang nhóm và luồng Mua lại đã phát hành. Mua lại dùng giá, quy cách và tồn kho tại thời điểm xác nhận, không tự gửi lại khi mất phản hồi; có thể tải lại trực tiếp trang xem trước. Bố cục chọn voucher trong giỏ và checkout không đổi. Bản tích hợp không đổi API, cơ sở dữ liệu, Storefront 5173 hoặc Admin.
+
+## Template, header và footer V43
+
+| Nhóm màn hình | Template / khung | Header và cuối trang |
+| --- | --- | --- |
+| Trang chủ, sàn danh mục, danh sách mới, khuyến mãi, combo | Sàn diễn hiện có trong App | Header và StorefrontFooter chung, footer sau nội dung |
+| Voucher, giới thiệu, bắt đầu nhóm và lịch sử nhóm | ContentPageTemplate qua trang nội dung / SectionHubPage | Header và footer cửa hàng dùng chung |
+| Chi tiết sản phẩm / combo | ProductDetailTemplate | Header cửa hàng; không thêm footer làm dài sân khấu |
+| Đăng nhập / đăng ký | ContentPageTemplate | Header cửa hàng, không lặp điều hướng cuối form |
+| Tài khoản / đơn hàng | CustomerWorkspace + ContentPageTemplate trong DrawerPanel | Header tác vụ có logo; không tạo thanh đáy rỗng |
+| Giỏ, nhận hàng, thanh toán cá nhân | DrawerPanel; PaymentReviewTemplate ở bước 3 | Logo, điều hướng bước và thanh hành động dùng chung; không có link marketing trong checkout |
+| Phòng nhóm và thanh toán nhóm | GroupCheckoutPage | Header tác vụ dùng lại logo; thanh cuối chỉ xuất hiện khi có hành động |
+| Tìm kiếm, menu, chuông, mua kèm | Drawer hoặc popover theo mục đích | Header ngữ cảnh, không lặp header/footer cửa hàng |
+
+Màn Thanh toán cá nhân: ảnh quy cách chính xác và chi phí ở một khối; địa chỉ, COD và mã ưu đãi ở khối bên cạnh (xếp dọc trên mobile). Mã vẫn được kiểm tra trên API; nhập tay và danh sách mã đều còn. Không đổi các bước, yêu cầu đặt đơn, giỏ nhóm hoặc logic khôi phục COD. Dời gợi ý dưới cùng của giỏ sang cột phụ để không còn tiêu đề gợi ý bị cắt sát thanh thanh toán.
+
+### Voucher chưa đủ giá trị đơn tối thiểu
+
+API trả mã lỗi VOUCHER_MINIMUM_NOT_MET kèm mức yêu cầu, tạm tính các món đã chọn và phần thiếu. Mã hết lượt, hết hạn hoặc không giảm được phí giao hàng không gợi mua thêm. V43 hiển thị lỗi cạnh form nhập mã (không thay tổng hoặc mã thành công trước đó), xóa phản hồi cũ khi sửa mã và không hiển thị kết quả của phiên/khung khác. Không tự áp mã, không cộng dồn, không ghi lượt khi báo giá; không cần thay schema hoặc chạy lại DB.
+
+Kiểm chứng: build/test API và V43; payment-review.cjs dùng DB cách ly để thử lỗi 400, vị trí thông báo và áp lại mã ở 320×568, 390×844, 1440×900.
+
+### Đề xuất một mã ưu đãi ở bước Thanh toán cá nhân
+
+V43 yêu cầu gợi ý khi báo giá mà chưa có mã. API xét đúng các quy cách đã chọn, loại mã không hoạt động, ngoài kỳ, hết lượt, dưới mức tối thiểu hoặc không giảm được tiền; chỉ trả một mã có tổng phải trả thấp nhất. Tổng đang hiển thị, số lượt và giỏ không đổi cho đến khi khách chủ động bấm Áp dụng; lần bấm luôn báo giá lại với mã cụ thể. Lỗi khi lấy gợi ý không chặn báo giá gốc hay nhập mã tay. Sau khi áp, chỉ hiển thị mã hiện tại, khoản giảm, Đổi mã và Gỡ; không tự thay. Đơn nhóm và Storefront 5173 không bật gợi ý; không đổi quy tắc một mã mỗi đơn, không cần thay schema.

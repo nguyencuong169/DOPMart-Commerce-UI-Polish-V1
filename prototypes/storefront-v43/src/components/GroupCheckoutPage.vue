@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TaskBrand from './TaskBrand.vue'
+
 defineProps<{ title:string; groupName?:string; room?:boolean; backLabel:string; busy?:boolean }>()
 defineEmits<{ back:[] }>()
 </script>
@@ -14,6 +16,7 @@ defineEmits<{ back:[] }>()
      <p v-if="groupName" class="group-page-eyebrow">{{ groupName }}</p>
      <h1 class="signature-title signature-display" id="group-page-title" tabindex="-1">{{ title }}</h1>
     </div>
+    <TaskBrand />
    </div>
   </header>
   <div class="dialog-content group-page-body">

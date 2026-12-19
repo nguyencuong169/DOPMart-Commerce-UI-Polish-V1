@@ -13,6 +13,8 @@ import { money } from '../domain/format'
 import { phoneField, voucherField } from '../forms/validation'
 import CheckoutForm from '../forms/CheckoutForm.vue'
 import PurchaseSummary from '../components/PurchaseSummary.vue'
+import PaymentReviewTemplate from '../templates/PaymentReviewTemplate.vue'
+import PaymentVoucher from '../components/PaymentVoucher.vue'
 import NotificationPreferences from '../components/NotificationPreferences.vue'
 import CustomerWorkspace from '../components/CustomerWorkspace.vue'
 import { customerSections } from './routes'
@@ -21,6 +23,7 @@ import WishlistPanel from '../components/WishlistPanel.vue'
 import { planRebuy } from '../domain/rebuy'
 import ItemPhoto from '../components/ItemPhoto.vue'
 import QuantityControl from '../components/common/QuantityControl.vue'
+import StatusMessage from '../components/common/StatusMessage.vue'
 import { glyph, action, smallAction, iconAction, emptyState, message, pair, stack, validated, submitAction } from './drawerViews'
 import { showroomName } from '../domain/showroomName'
 import SectionHubPage from '../pages/SectionHubPage.vue'
@@ -97,6 +100,9 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   syncCartSelection(false)
   if(api.token())unchecked.delete(liveLine(item).id)
  }
+ const voucherFeedback=ref(''),quickVoucherFeedback=ref(false),voucherApplying=ref(false)
+ let voucherInputRevision=0
+ function clearVoucherFeedback(){voucherFeedback.value='';voucherInputRevision++}
  let quoteRequest=0,personalReviewNotice=''
  let group=null, events=null, busy=false, checkoutScope='', groupFresh=false, connected=false
  let shopping=readGroupShopping(localStorage), shoppingEpoch=0, shoppingFresh=false, shoppingChecking=false
@@ -139,6 +145,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  }
  const fail=e=>notify(errorText(e))
  function sequence(name,draw){
+  clearVoucherFeedback()
   stopGroupEvents();stopOrderWatch()
   active=name
   syncShoppingWatch()
@@ -219,7 +226,9 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  function syncOfferData(){
   return Promise.all([api.promotions(),api.token()?api.account('/saved-vouchers').catch(()=>null):[]]).then(([all,mine])=>{offers=all;saved=mine??[]})
  }
- function voucherUI(){
+ function voucherError(place){return voucherFeedback.value&&quickVoucherFeedback.value===(place==='quick')?h(StatusMessage,{id:'live-voucher-error',tone:'error'},()=>voucherFeedback.value):null}
+ function voucherUI(compactPayment=false){
+  const Feedback=()=>voucherError('manual')
   const catalog=offers.map(o=>{
    const discount=o.kind==='percent'?o.value+'%':o.kind==='shipping'?'Phí giao hàng':money(o.value)
    return h('div',{class:'row'},[
@@ -227,9 +236,13 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     h('div',{class:'row-buttons'},[button('Áp dụng '+o.code,()=>apply(o.code))]),
    ])
   })
-  return h('div',{class:'stack'},[
-   validated('live-voucher',[{...voucherField([]),rules:[]}],data=>apply(data.code),{compact:true,initialValues:{code}},[submitAction('live-voucher','Áp dụng')]),
-   code?button('Gỡ mã '+code,()=>apply('')):null,...catalog,
+  return h('div',{class:compactPayment?'payment-voucher-body':'stack',onInput:clearVoucherFeedback},[
+   validated('live-voucher',[{...voucherField([]),...(compactPayment?{label:'Nhập mã'}:{}),rules:[]}],data=>apply(data.code),{compact:true,initialValues:{code}},[compactPayment?action(undefined,'Áp dụng','light',{type:'submit',form:'live-voucher'}):submitAction('live-voucher','Áp dụng')]),
+   h(Feedback),
+   code&&!compactPayment?button('Gỡ mã '+code,()=>apply('')):null,
+   compactPayment&&catalog.length?h('details',{class:'payment-more payment-offer-list'},[
+    h('summary','Xem mã hiện có'),h('div',{class:'stack'},catalog),
+   ]):compactPayment?null:catalog,
   ])
  }
  function saveShopping(next){
@@ -409,21 +422,34 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   q.shippingDiscount?pair('Ưu đãi vận chuyển','−'+money(q.shippingDiscount)):null,
  ]:[]
  const subtotalRow=()=>pair('Tổng cộng',money(quote?.total??sum(chosenRows())),'price-row grand')
- async function apply(next){
+ async function apply(next,source='manual'){
   const value=next.trim().toUpperCase()
-  if(!api.token())return requireUser(()=>apply(value))
+  if(!api.token())return requireUser(()=>apply(value,source))
   if(busy||pending||!chosenRows().length||needsQtyReview())return
-  const origin=view, request=++quoteRequest
-  busy=true
+  clearVoucherFeedback()
+  const owner=api.token(), origin=view, request=++quoteRequest, inputRevision=voucherInputRevision
+  const current=()=>origin===view&&request===quoteRequest&&api.token()===owner
+  quickVoucherFeedback.value=source==='quick'
+  busy=true;voucherApplying.value=true
   try{
-   const fresh=await api.account('/quote','POST',{productIds:selection(chosenRows()),code:value||undefined})
-   if(origin!==view||request!==quoteRequest)return
+   const fresh=await api.account('/quote','POST',{
+    productIds:selection(chosenRows()),code:value||undefined,
+    ...(active==='payment'&&!value?{includeVoucherRecommendation:true}:{}),
+   })
+   if(!current())return
    code=value;quote=fresh
-  }catch(e){if(origin===view&&request===quoteRequest)fail(e);return}
-  finally{busy=false}
-  if(origin===view&&request===quoteRequest){
+  }catch(e){
+   if(current()&&inputRevision===voucherInputRevision){
+    voucherFeedback.value=errorText(e)
+    void nextTick(()=>{
+     if(current()&&inputRevision===voucherInputRevision)drawer.querySelector('#live-voucher-error')?.scrollIntoView({block:'nearest'})
+    })
+   }
+   return
+  }finally{busy=false;voucherApplying.value=false}
+  if(current()){
    if(active==='cart')drawCart()
-   else if(active==='payment'||active==='checkout')showPayment()
+   else if(active==='payment'||active==='checkout')showPayment(undefined,undefined,{focus:'#payment-voucher-state',preserve:true})
   }
  }
  const ActiveGroupEntry=()=>{
@@ -557,9 +583,9 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    ]):null,
   ])
   render(title,rows.length?h('div',{class:'cart-layout'},[
-   h('div',{class:'cart-main'},[undo,basket,smallAction('more','Chọn thêm món','add-more',{},'plus'),h(CartGroupEntry),h(ActiveGroupEntry),suggestions(rows)]),
+   h('div',{class:'cart-main'},[undo,basket,smallAction('more','Chọn thêm món','add-more',{},'plus'),h(CartGroupEntry),h(ActiveGroupEntry)]),
    h('div',{class:'cart-side'},[h('details',{class:'cart-voucher',open:code?true:undefined},[h('summary',['Mã giảm giá',code?h('small',code):null]),voucherUI()]),
-    h('div',{class:'cart-utilities'},[smallAction('orders','Đơn của tôi','case-entry',{},'orders')])]),
+    h('div',{class:'cart-utilities'},[smallAction('orders','Đơn của tôi','case-entry',{},'orders')]),suggestions(rows)]),
   ]):stack([h(CartGroupEntry),h(ActiveGroupEntry),undo,emptyState('cart','Giỏ hàng còn trống','Chọn món cho giờ nghỉ tiếp theo nhé.',[action('browse','Xem sản phẩm')])]),foot,'',{layer:'cart',preserve})
  }
  async function cart(){
@@ -576,17 +602,19 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   })
  }
  const purchaseRows=groupId=>groupId?group?.items??[]:chosenRows()
- const summary=groupId=>h(PurchaseSummary,{count:purchaseRows(groupId).reduce((n,r)=>n+r.quantity,0)},{default:()=>h('div',{class:'summary'},[
-  h('h3','Món đã chọn'),...purchaseRows(groupId).map(r=>{
+ const purchaseItem=r=>{
    const photo=commerceRowItemId(r)
    const thumbnail=photo===undefined?null:itemFor(photo)
    const unit=r.unitName??r.product?.unit??thumbnail?.unit
-   return h('div',{class:'summary-line purchase-summary-item'},[
-    photo!==undefined?h(ItemPhoto,{item:photo}):null,
-    h('span',{class:'line-text'},[r.quantity+' × '+label(r),unit?h('small',unit):null]),
+   return h('div',{class:'summary-line purchase-summary-item',key:cartKey(r)},[
+    photo!==undefined?h(ItemPhoto,{item:photo}):h('span',{class:'payment-photo-empty','aria-hidden':true}),
+    h('span',{class:'line-text'},[h('b',r.quantity+' × '+label(r)),unit?h('small',unit):null]),
     h('strong',money(r.quantity*price(r))),
    ])
-  }),
+
+ }
+ const summary=groupId=>h(PurchaseSummary,{count:purchaseRows(groupId).reduce((n,r)=>n+r.quantity,0)},{default:()=>h('div',{class:'summary'},[
+  h('h3','Món đã chọn'),...purchaseRows(groupId).map(purchaseItem),
   ...(!groupId&&quote?totals(quote,code):[]),
  ])})
  const groupFlow=children=>h('div',{class:'stack native-group-flow'},children)
@@ -601,7 +629,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    ]))),
   ])
  }
- const quoteFor=groupId=>api.account(groupId?groupPath(groupId)+'/quote':'/quote','POST',groupId?{code:code||undefined}:{productIds:selection(chosenRows()),code:code||undefined})
+ const quoteFor=groupId=>api.account(groupId?groupPath(groupId)+'/quote':'/quote','POST',groupId?{code:code||undefined}:{productIds:selection(chosenRows()),code:code||undefined,includeVoucherRecommendation:!code})
  const groupConnection=()=>h('p',{class:'group-page-sync',role:'status','data-group-connection':''},
   !groupFresh?'Đang kết nối lại':connected?'Đồng bộ trực tiếp':'Đồng bộ định kỳ')
  function groupDelivery(groupId,current,reviewNotice='',previousTotal){
@@ -678,25 +706,42 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    }catch(e){if(current())render('Thông tin nhận hàng',notice(e,()=>checkout()),null,'cart',{layer:'checkout'})}
   }))
  }
- function showPayment(groupId,previousTotal){
+ function showPayment(groupId,previousTotal,panelOptions={}){
   if(groupId&&group?.id!==groupId)return
   const editGroup=()=>{if(!sendingGroup.value)void openGroup(group.inviteCode,{checkoutStep:'receiving'})}
   if(!draft.name||!draft.phone||!draft.office)return groupId?editGroup():checkout()
   active=groupId?'group-checkout':'payment'
-  const content=h('div',{class:groupId?'native-group-grid':'checkout-layout'},[
-   h('section',{class:['stack delivery-info payment-method',groupId?'native-group-task':null]},[
+  const selected=purchaseRows()
+  const unresolved=message('Chưa xác nhận được kết quả lần gửi trước. Kiểm tra đơn hoặc gửi lại đúng thông tin.','attention')
+  const content=groupId?h('div',{class:'native-group-grid'},[
+   h('section',{class:'stack delivery-info payment-method native-group-task'},[
     h('p',{class:'payment-choice'},h('strong','Thanh toán khi nhận hàng')),
     h('div',{class:'payment-delivery'},[h('h3','Thông tin nhận hàng'),h('p',draft.name),h('p',draft.phone),h('p',draft.office),draft.note?h('p',draft.note):null,
-     !pending?button('Sửa thông tin nhận hàng',groupId?editGroup:checkout):null]),
-    groupId&&quote?h('div',{class:'summary'},[
+     !pending?button('Sửa thông tin nhận hàng',editGroup):null]),
+    quote?h('div',{class:'summary'},[
      previousTotal!=null?message(previousTotal===quote.total?'Đã kiểm tra lại giá và ưu đãi. Hãy xác nhận tổng tiền bên dưới.':'Tổng COD đã đổi: '+money(previousTotal)+' → '+money(quote.total)+'.','attention'):null,
      ...totals(quote,code),
     ]):null,
-    !groupId&&personalReviewNotice?message(personalReviewNotice,'attention'):null,
-    !pending?(groupId?null:voucherUI()):message('Chưa xác nhận được kết quả lần gửi trước. Kiểm tra đơn hoặc gửi lại đúng thông tin.','attention'),
-    !groupId&&pending?smallAction('orders','Kiểm tra đơn hàng của tôi','case-entry',{},'orders'):null,
-   ]),groupId?groupReview():summary(),
-  ])
+    pending?unresolved:null,
+   ]),groupReview(),
+  ]):h(PaymentReviewTemplate,{
+   recipient:draft.name,phone:draft.phone,address:draft.office,note:draft.note,pending:!!pending,
+   quantity:selected.reduce((n,r)=>n+r.quantity,0),extraLines:Math.max(0,selected.length-1),
+   onEditDelivery:()=>checkout(),
+  },{
+   'first-item':()=>selected.length?purchaseItem(selected[0]):null,
+   'other-items':()=>selected.slice(1).map(purchaseItem),
+   ...(quote?{costs:()=>totals(quote,code)}:{}),
+   ...(!pending?{voucher:()=>h(PaymentVoucher,{
+    activeCode:code,activeDiscount:quote?.discount,recommendation:quote?.voucherRecommendation,
+    applying:voucherApplying.value,onApply:offer=>apply(offer,'quick'),onRemove:()=>apply('','quick'),
+   },{default:()=>voucherUI(true),'quick-feedback':()=>voucherError('quick')})}:{}),
+   state:()=>[
+    personalReviewNotice?message(personalReviewNotice,'attention'):null,
+    pending?unresolved:null,
+    pending?smallAction('orders','Kiểm tra đơn hàng của tôi','case-entry',{},'orders'):null,
+   ],
+  })
   const ConfirmGroup=()=>button(sendingGroup.value?'Đang xác nhận…':pending?'Kiểm tra lại lần gửi':'Xác nhận đặt hàng (COD)',
    ()=>submit(groupId),'main',{disabled:sendingGroup.value||(!pending&&!checkoutAvailable.value)})
   if(groupId){
@@ -705,7 +750,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     foot:[pair('Tổng thanh toán',money(quote?.total??pending?.body.expectedTotal??0),'price-row grand'),h(ConfirmGroup)],
     back:editGroup,busy:sendingGroup})
   }
-  render('Thanh toán',content,[subtotalRow(),button(pending?'Kiểm tra lại lần gửi':'Xác nhận đặt hàng',()=>submit(),'main',{disabled:busy||(!quote&&!pending)})],'checkout',{layer:'payment'})
+  render('Thanh toán',content,[subtotalRow(),button(pending?'Kiểm tra lại lần gửi':'Xác nhận đặt hàng',()=>submit(),'main',{disabled:busy||(!quote&&!pending)})],'checkout',{layer:'payment',...panelOptions})
  }
  async function verifyGroupCheckout(id){
   const origin=view

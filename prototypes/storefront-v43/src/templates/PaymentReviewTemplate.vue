@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import AppIcon from '../components/AppIcon.vue'
+
+defineProps<{ recipient: string; phone: string; address: string; note?: string; pending: boolean; quantity: number; extraLines: number }>()
+defineEmits<{ editDelivery: [] }>()
+</script>
+
+<template>
+  <div class="checkout-layout payment-review">
+    <section class="payment-review-card payment-review-order" aria-labelledby="payment-order-title">
+      <header class="payment-review-heading">
+        <h3 id="payment-order-title">Đơn của bạn</h3>
+        <span v-if="quantity" class="payment-count">{{ quantity }} món</span>
+      </header>
+      <div class="payment-items">
+        <slot name="first-item" />
+      </div>
+      <details v-if="extraLines" class="payment-more">
+        <summary>Xem thêm {{ extraLines }} dòng</summary>
+        <div class="payment-items">
+          <slot name="other-items" />
+        </div>
+      </details>
+      <div v-if="$slots.costs" class="payment-review-costs">
+        <slot name="costs" />
+      </div>
+    </section>
+
+    <div class="delivery-info payment-review-side">
+      <section class="payment-review-card payment-review-delivery" aria-labelledby="payment-delivery-title">
+        <header class="payment-review-heading">
+          <h3 id="payment-delivery-title">Nhận hàng</h3>
+          <button v-if="!pending" type="button" class="btn light payment-edit" aria-label="Sửa thông tin nhận hàng"
+            @click="$emit('editDelivery')"><AppIcon name="edit" /> Sửa</button>
+        </header>
+        <div class="payment-recipient">
+          <strong>{{ recipient }}</strong><span>{{ phone }}</span>
+        </div>
+        <p>{{ address }}</p>
+        <p v-if="note" class="payment-note">{{ note }}</p>
+        <div class="payment-cod">
+          <AppIcon name="bag" />
+          <span>Thanh toán khi nhận hàng</span><span class="payment-cod-label">COD</span>
+        </div>
+      </section>
+      <slot name="voucher" />
+      <slot name="state" />
+    </div>
+  </div>
+</template>

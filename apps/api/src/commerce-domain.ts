@@ -27,6 +27,16 @@ export function sanitizeCustomerOrder<T extends { sourceChannel?: string | null;
 }
 
 export class NoBenefitVoucherError extends Error {}
+export class VoucherMinimumError extends Error {
+ readonly minimum: number
+ readonly subtotal: number
+ constructor(minimum: number, subtotal: number) {
+  super('Voucher minimum not reached')
+  this.minimum = minimum
+  this.subtotal = subtotal
+ }
+ get shortfall(){return this.minimum-this.subtotal}
+}
 
 type ReviewLine = { productId:string; unitId?:string|null; unitMultiplier?:number; sourceComboId?:string|null; quantity:number; unitPrice:number };
 type ReviewCombo = { comboId:string; quantity:number; unitPrice:number };
@@ -40,11 +50,43 @@ export function checkoutReviewToken(scope:string, plan:{lines:ReviewLine[]; snap
 export function quote(subtotal:number,p:{kind:string;value:number;minimum:number;active:boolean;startsAt:Date|null;endsAt:Date|null}|null,now=new Date()){
  if(!Number.isSafeInteger(subtotal)||subtotal<0||subtotal>2000000000)throw Error('subtotal');
  const shippingFee=0;let merchandiseDiscount=0,shippingDiscount=0;
- if(p){if(!p.active||subtotal<p.minimum||(p.startsAt&&p.startsAt>now)||(p.endsAt&&p.endsAt<=now)||!Number.isInteger(p.value)||p.value<=0)throw Error('voucher');switch(p.kind){case 'fixed':merchandiseDiscount=Math.min(subtotal,p.value);break;case 'percent':if(p.value>100)throw Error('percent');merchandiseDiscount=Math.floor(subtotal*p.value/100);break;case 'shipping':shippingDiscount=Math.min(shippingFee,p.value);break;default:throw Error('kind');}}
+ if(p){
+  if(!p.active||(p.startsAt&&p.startsAt>now)||(p.endsAt&&p.endsAt<=now)||!Number.isInteger(p.value)||p.value<=0)throw Error('voucher');
+  switch(p.kind){
+   case 'fixed':merchandiseDiscount=Math.min(subtotal,p.value);break;
+   case 'percent':if(p.value>100)throw Error('percent');merchandiseDiscount=Math.floor(subtotal*p.value/100);break;
+   case 'shipping':shippingDiscount=Math.min(shippingFee,p.value);break;
+   default:throw Error('kind');
+  }
+  if(subtotal<p.minimum){
+   // A shipping code has no benefit for free internal delivery; don't tell customers to buy more.
+   if(p.kind==='shipping')throw new NoBenefitVoucherError();
+   throw new VoucherMinimumError(p.minimum,subtotal);
+  }
+ }
  const discount=merchandiseDiscount+shippingDiscount;
  if(p&&discount===0)throw new NoBenefitVoucherError();
  return {subtotal,shippingFee,discount,merchandiseDiscount,shippingDiscount,total:subtotal+shippingFee-discount};
 }
+/** Evaluate the same single-code quote used for checkout, without mutating a basket. */
+export function bestVoucherRecommendation(
+ subtotal: number,
+ candidates: readonly (NonNullable<Parameters<typeof quote>[1]> & { code: string; quantityLimit: number; used: number })[],
+ now = new Date(),
+) {
+ let best: { code: string; discount: number; total: number } | null = null;
+ for(const p of candidates){
+  if(p.kind==='shipping'||!promotionQuotaAvailable(p.quantityLimit,p.used))continue;
+  try{
+   const {discount,total}=quote(subtotal,p,now);
+   if(!best||total<best.total||(total===best.total&&p.code<best.code))best={code:p.code,discount,total};
+  }catch{
+   // Not eligible for this exact basket (time, minimum, invalid rule, or no benefit).
+  }
+ }
+ return best;
+}
+
 export function transition(from:string,to:string){return ({pending:['confirmed','cancelled'],confirmed:['shipping','cancelled'],shipping:['completed']} as Record<string,string[]>)[from]?.includes(to)??false;}
 
 

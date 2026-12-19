@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppIcon from './components/AppIcon.vue'
 import IconButton from './components/common/IconButton.vue'
-import type { StorefrontView } from './storefront/routes'
+import { usesStorefrontFooter, type StorefrontView } from './storefront/routes'
 import NotificationInbox from './components/NotificationInbox.vue'
 import type { createLiveCommerce } from './services/liveCommerce'
 import IconSprite from './components/IconSprite.vue'
@@ -131,7 +131,7 @@ const tabbarViews = ['home', 'shelf', 'shop', 'combo', 'group']
       <button type="button" data-act="group-mode-personal" class="group-mode-link">Mua cá nhân</button>
     </div>
     <main id="stage" tabindex="-1"></main>
-    <StorefrontFooter v-if="chrome.view==='about' || chrome.view==='group' || (chrome.view==='shop' && chrome.department===2)"
+    <StorefrontFooter v-if="usesStorefrontFooter(chrome.view)"
       @navigate="footerNavigate" />
     <span class="sr" id="live" aria-live="polite"></span>
   </div>

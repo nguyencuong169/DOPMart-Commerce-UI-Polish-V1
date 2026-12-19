@@ -11,6 +11,11 @@ export const contentRoutes = {
 export type ContentView = keyof typeof contentRoutes
 export type StorefrontView = ContentView | 'home' | 'shelf' | 'shop' | 'detail' | 'combo' | 'group'
 
+// Store links belong on flowing public pages, not focused checkout or full-bleed detail.
+export function usesStorefrontFooter(view: StorefrontView) {
+ return view==='home'||view==='shelf'||view==='shop'||view==='group'||view==='about'
+}
+
 export function isContentView(view: string): view is ContentView {
  return Object.hasOwn(contentRoutes, view)
 }
