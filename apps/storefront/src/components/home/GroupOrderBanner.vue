@@ -160,15 +160,17 @@ const groupPicks = computed(() => {
             class="group-pick"
             :to="{ name: 'pdp', query: { id: product.id } }"
           >
-            <img
-              :src="getProductArtwork(product)"
-              width="200"
-              height="200"
-              alt=""
-              loading="lazy"
-              decoding="async"
-              @error="failedImages.add(getProductArtwork(product))"
-            />
+            <span class="group-pick-stage has-product-floor">
+              <img
+                :src="getProductArtwork(product)"
+                width="200"
+                height="200"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                @error="failedImages.add(getProductArtwork(product))"
+              />
+            </span>
             <span>{{ product.name }}</span>
             <small>{{ resolveCardPriceUnit(product) || product.unit }}</small>
             <strong>{{ formatMoney(product.price) }}</strong>
@@ -294,19 +296,28 @@ const groupPicks = computed(() => {
   background: color-mix(in srgb, var(--pantry-green) 22%, var(--commerce-paper));
 }
 
-.group-pick img {
+.group-pick-stage {
+  position: relative;
+  isolation: isolate;
   width: 92%;
   height: clamp(132px, 12vw, 180px);
+  --product-floor-position: 96%;
+}
+.group-pick img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   transform: rotate(-8deg);
-  filter: drop-shadow(0 8px 5px color-mix(in srgb, var(--commerce-ink) 16%, transparent));
 }
 
 .group-pick:nth-child(2) img {
   transform: rotate(6deg);
 }
 
-.group-pick span {
+.group-pick > span:not(.group-pick-stage) {
   margin: auto 0;
 }
 
@@ -349,7 +360,7 @@ const groupPicks = computed(() => {
     padding: 4px 5px 10px;
   }
 
-  .group-pick img {
+  .group-pick-stage {
     height: clamp(80px, 25vw, 155px);
   }
 

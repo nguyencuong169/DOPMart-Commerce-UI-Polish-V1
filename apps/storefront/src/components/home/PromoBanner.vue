@@ -45,7 +45,7 @@ onMounted(async () => {
             </div>
           </div>
           <div v-if="featuredCombo" class="promo-art" aria-hidden="true">
-            <CatalogProductArtwork :product="featuredCombo" />
+            <CatalogProductArtwork :product="featuredCombo" floor />
           </div>
         </article>
 

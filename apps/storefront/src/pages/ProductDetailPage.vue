@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { productFloorStyle } from '../utils/productFloor';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import { computed, ref, watch, onBeforeUnmount } from "vue";
@@ -177,7 +178,9 @@ const comboNavigation = computed(() => {
   return adjacentComboIds(source,p.value.id);
 });
 // A static ambient color wash uses the actual component photography; no generated palette or extra API.
-const comboAmbient = computed(() => comboArt.value.filter(product => getProductArtwork(product) !== NO_PRODUCT_ARTWORK).slice(0, 3));
+const detailFloor = computed(() =>
+  comboArt.value.length ? undefined : productFloorStyle(displayProduct.value?.imagePath),
+);
 const comboContentsLoading = ref(false);
 async function refreshComboContents(){
   if(comboContentsLoading.value)return;
@@ -404,15 +407,14 @@ void refreshComboContents();
               <span v-else aria-hidden="true"></span>
               <RouterLink v-if="comboNavigation.next" :to="{name:'pdp',query:{id:comboNavigation.next}}" aria-label="Combo tiếp theo"><ChevronRight :size="20" aria-hidden="true"/></RouterLink>
             </nav>
-            <div class="pdp25-stage" :class="{'pdp25-stage--combo':comboAmbient.length>0}">
-              <div v-if="comboAmbient.length" class="pdp-combo-ambient" aria-hidden="true">
-                <span v-for="product in comboAmbient" :key="product.id"><ProductArtworkImage :product="product" alt="" /></span>
-              </div>
+            <div class="pdp25-stage"
+              :class="{ 'pdp25-stage--combo': comboArt.length, 'has-product-floor': detailFloor }"
+              :style="detailFloor">
               <span v-if="p.isNew" class="pdp25-new">Mới</span>
               <ComboArtwork
                 v-if="comboArt.length"
                 :items="comboArt"
-                eager
+                eager floor
               /><ProductArtworkImage v-else :product="displayProduct" priority />
               <button
                 v-if="hasArtwork"

@@ -3740,9 +3740,6 @@
     border: 0;
     align-self: center;
   }
-  #cart-view .cart25-image img {
-    filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--commerce-ink) 10%, transparent));
-  }
   #cart-view .cart25-product-copy {
     grid-column: 3 / 5;
     grid-row: 1;
