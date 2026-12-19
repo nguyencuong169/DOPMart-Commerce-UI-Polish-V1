@@ -193,11 +193,13 @@ onMounted(loadHome);
               shelf-context="combo"
               @wish="actions.toggleWish"
             />
-            <!-- Two columns on wide screens: an odd count leaves one cell, which leads to every combo. -->
+            <!-- Leads to every combo: fills the odd cell of the two-column layout, and closes the
+                 three combos that phones show. -->
             <button
-              v-if="!loading && shelf.items.length % 2 === 1"
+              v-if="!loading && (shelf.items.length % 2 === 1 || shelf.items.length > 3)"
               type="button"
               class="home-combo-more"
+              :class="{ 'home-combo-more--fill': shelf.items.length % 2 === 1, 'home-combo-more--phone': shelf.items.length > 3 }"
               @click="actions.openCollection(shelf.title, shelf.mode)"
             >
               <span>Xem tất cả combo</span>

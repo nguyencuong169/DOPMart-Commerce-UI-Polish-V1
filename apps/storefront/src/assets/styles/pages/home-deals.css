@@ -518,8 +518,17 @@
     align-self: end;
   }
 
-  #storefront-view.commerce-home #combo-shelf .home-combo-more {
+  #storefront-view.commerce-home #combo-shelf .home-combo-more--fill {
     display: flex;
+  }
+
+  /* Larger photos in the two-column cards bring back some appetite. */
+  #storefront-view.commerce-home #combo-shelf .home-combo-list .commerce223-combo-slot {
+    width: clamp(64px, 5.4vw, 84px);
+    height: clamp(64px, 5.4vw, 84px);
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-more {
     align-items: center;
     justify-content: center;
     gap: 10px;
@@ -690,18 +699,39 @@
     padding: 12px;
   }
 
-  /* Rows have room for the heart that the generic phone card hides. */
+  /* No heart on phone rows, like every other phone product card. */
   #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card .wish-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    align-self: end;
-    width: 44px;
-    height: 44px;
+    display: none;
   }
 
-  #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card:has(.card-qty-stepper) .wish-btn {
+  /* Phones show three combos, then a link to all of them. */
+  #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card:nth-child(n + 4) {
     display: none;
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-more--phone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 10px 16px;
+    border: 2px dashed color-mix(in srgb, var(--commerce-action) 45%, transparent);
+    border-radius: var(--commerce-card-radius);
+    background: color-mix(in srgb, var(--commerce-paper) 55%, transparent);
+    color: var(--commerce-action-hover);
+    font: italic 900 17px/1.2 var(--font-heading);
+    cursor: pointer;
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-more--phone:active {
+    border-style: solid;
+    background: var(--commerce-paper);
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-more--phone:focus-visible {
+    outline: 2px solid var(--commerce-focus);
+    outline-offset: 2px;
   }
 
   #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card .card-qty-stepper {
