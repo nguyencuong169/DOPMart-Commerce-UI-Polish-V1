@@ -614,6 +614,47 @@
   display: none;
 }
 
+/* Grid view: the "all combos" cell spans the columns the last row leaves empty.
+   The track count is the shared adaptive-grid formula; mod() needs a current browser,
+   and older ones simply get a single cell. */
+#storefront-view.commerce-home #combo-shelf .home-combo-more--grid {
+  --combo-columns: min(var(--commerce-max-columns, 6), calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0)));
+  display: flex;
+  grid-column: span calc(var(--combo-columns) - mod(var(--combo-count), var(--combo-columns)));
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 18px;
+  border: 2px dashed color-mix(in srgb, var(--commerce-action) 45%, transparent);
+  border-radius: var(--commerce-card-radius);
+  background: color-mix(in srgb, var(--commerce-paper) 55%, transparent);
+  color: var(--commerce-action-hover);
+  font: italic 900 clamp(18px, 1.6vw, 24px)/1.2 var(--font-heading);
+  letter-spacing: -0.02em;
+  cursor: pointer;
+}
+
+#storefront-view.commerce-home #combo-shelf .home-combo-more--grid:is(:hover, :active) {
+  border-style: solid;
+  background: var(--commerce-paper);
+  color: var(--commerce-action);
+}
+
+#storefront-view.commerce-home #combo-shelf .home-combo-more--grid:focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+}
+
+/* Phones scroll the grid sideways: the cell is simply the last card of the row. */
+@media (max-width: 767px) {
+  #storefront-view.commerce-home #combo-shelf .home-combo-more--grid {
+    grid-column: auto;
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
 /* ── Wide desktop: two columns of combo cards ──────────────── */
 @media (min-width: 1200px) {
   #storefront-view.commerce-home #combo-shelf .home-combo-list {

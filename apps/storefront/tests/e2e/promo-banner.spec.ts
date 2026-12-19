@@ -105,6 +105,8 @@ test('deals and combo switch between list and grid, and remember the choice', as
     await page.reload();
     await expect(page.locator('#sale-shelf .home-deals-tiles')).toBeVisible();
     await expect(page.locator('#combo-shelf .commerce-combo-grid')).toBeVisible();
+    // The grid's last row is closed by the link to every combo.
+    await expect(page.locator('#combo-shelf .commerce-combo-grid').getByRole('button', { name: 'Xem tất cả combo' })).toBeVisible();
     await page.locator('#sale-shelf').getByRole('button', { name: 'Xem dạng danh sách' }).click();
     await expect(page.locator('#sale-shelf .home-deals-grid--wide')).toBeVisible();
     await page.evaluate(() => localStorage.clear());

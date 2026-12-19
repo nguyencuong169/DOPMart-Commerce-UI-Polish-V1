@@ -244,6 +244,17 @@ onMounted(loadHome);
               shelf-context="combo"
               @wish="actions.toggleWish"
             />
+            <!-- Takes whatever the last row leaves (a slim bar when the row is full). -->
+            <button
+              v-if="!loading && shelf.items.length"
+              type="button"
+              class="home-combo-more home-combo-more--grid"
+              :style="{ '--combo-count': shelf.items.length }"
+              @click="actions.openCollection(shelf.title, shelf.mode)"
+            >
+              <span>Xem tất cả combo</span>
+              <ArrowRight :size="20" aria-hidden="true" />
+            </button>
           </div>
           <div v-else class="product-grid home-combo-list" :aria-busy="loading">
             <ProductGrid
