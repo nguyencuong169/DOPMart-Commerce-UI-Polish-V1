@@ -312,3 +312,63 @@ CREATE INDEX "GroupOrder_ownerId_createdAt_idx" ON "GroupOrder"("ownerId", "crea
 CREATE INDEX "GroupOrder_status_expiresAt_idx" ON "GroupOrder"("status", "expiresAt");
 CREATE INDEX "GroupOrderMember_customerId_joinedAt_idx" ON "GroupOrderMember"("customerId", "joinedAt");
 CREATE INDEX "GroupOrderItem_groupId_productId_idx" ON "GroupOrderItem"("groupId", "productId");
+
+CREATE TABLE "CustomerNotification" (
+  "id" TEXT PRIMARY KEY,
+  "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "kind" TEXT NOT NULL,
+  "title" TEXT NOT NULL,
+  "body" TEXT NOT NULL,
+  "href" TEXT,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "readAt" TIMESTAMP(3)
+);
+
+CREATE TABLE "StaffNotification" (
+  "id" TEXT PRIMARY KEY,
+  "kind" TEXT NOT NULL,
+  "title" TEXT NOT NULL,
+  "body" TEXT NOT NULL,
+  "href" TEXT,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "StaffNotificationRead" (
+  "notificationId" TEXT NOT NULL REFERENCES "StaffNotification"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "staffId" TEXT NOT NULL REFERENCES "Staff"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "readAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("notificationId", "staffId")
+);
+
+CREATE INDEX "CustomerNotification_customerId_createdAt_id_idx" ON "CustomerNotification"("customerId","createdAt","id");
+CREATE INDEX "CustomerNotification_customerId_readAt_idx" ON "CustomerNotification"("customerId","readAt");
+CREATE INDEX "StaffNotification_createdAt_id_idx" ON "StaffNotification"("createdAt","id");
+CREATE INDEX "StaffNotificationRead_staffId_idx" ON "StaffNotificationRead"("staffId");
+
+CREATE TABLE "CustomerNotificationPreference" (
+  "customerId" TEXT PRIMARY KEY REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "news" BOOLEAN NOT NULL DEFAULT false,
+  "promotions" BOOLEAN NOT NULL DEFAULT false,
+  "updatedAt" TIMESTAMP(3) NOT NULL
+);
+
+CREATE TABLE "AnnouncementCampaign" (
+  "id" TEXT PRIMARY KEY,
+  "kind" TEXT NOT NULL CHECK ("kind" IN ('news','promotions')),
+  "title" TEXT NOT NULL,
+  "body" TEXT NOT NULL,
+  "revision" INTEGER NOT NULL DEFAULT 1 CHECK ("revision" >= 1),
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP(3) NOT NULL,
+  "createdById" TEXT REFERENCES "Staff"("id") ON UPDATE CASCADE ON DELETE SET NULL,
+  "publishedAt" TIMESTAMP(3),
+  "publishedById" TEXT REFERENCES "Staff"("id") ON UPDATE CASCADE ON DELETE SET NULL,
+  "recipientCount" INTEGER,
+  CHECK (("publishedAt" IS NULL AND "recipientCount" IS NULL) OR
+         ("publishedAt" IS NOT NULL AND "recipientCount" IS NOT NULL AND "recipientCount" > 0))
+);
+CREATE INDEX "AnnouncementCampaign_updatedAt_id_idx" ON "AnnouncementCampaign"("updatedAt","id");
+ALTER TABLE "CustomerNotification"
+  ADD COLUMN "campaignId" TEXT REFERENCES "AnnouncementCampaign"("id") ON UPDATE CASCADE ON DELETE SET NULL;
+CREATE UNIQUE INDEX "CustomerNotification_customerId_campaignId_key" ON "CustomerNotification"("customerId","campaignId");
+CREATE INDEX "CustomerNotification_campaignId_idx" ON "CustomerNotification"("campaignId");

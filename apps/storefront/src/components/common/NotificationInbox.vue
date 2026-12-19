@@ -1,0 +1,504 @@
+<script setup lang="ts">
+import { ArrowRight, Bell, Check, CheckCheck, Settings, X } from '@lucide/vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { useHeaderPopover } from '../../../../use-header-popover';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { connected, request, subscribeCustomerNotifications } from '../../services/customer';
+import { notificationDestination } from '../../utils/notificationDestination';
+
+type Notice = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  href: string | null;
+  createdAt: string;
+  readAt: string | null;
+};
+type Inbox = { items: Notice[]; unreadCount: number };
+
+const refreshInterval = 30_000;
+const route = useRoute();
+const router = useRouter();
+const panelId = useId(), titleId = useId();
+const dialog = ref<HTMLDialogElement | null>(null);
+const closeButton = ref<HTMLButtonElement | null>(null);
+const trigger = ref<HTMLButtonElement | null>(null);
+const opened = ref(false);
+const { anchored, place } = useHeaderPopover(
+  () => trigger.value, dialog, () => opened.value, 768, close,
+);
+const snapshot = ref<Inbox | null>(null);
+const loading = ref(false);
+const loadError = ref(false);
+const readError = ref(false);
+const saving = ref(false);
+const unread = computed(() => snapshot.value?.unreadCount ?? 0);
+const triggerLabel = computed(() => unread.value ? `Thông báo, ${unread.value} chưa đọc` : 'Thông báo');
+const notices = computed(() => {
+  const recent = (snapshot.value?.items ?? []).map(notice => {
+    const destination = notificationDestination(notice.href);
+    const group = destination?.startsWith('/group-order/') ?? false;
+    const order = group || destination?.startsWith('/orders?') || notice.kind.startsWith('order_');
+    const typeLabel = notice.kind === 'announcement_promotions' ? 'Khuyến mãi'
+      : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
+      : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
+    const actionLabel = group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi' : 'Xem đơn hàng';
+    return { ...notice, destination, typeLabel, actionLabel, priority: !notice.readAt && order ? 0 : 1 };
+  });
+  // Prioritize unread order activity without changing the server's recent window
+  // or the relative order of notices inside either bucket.
+  return recent.sort((a, b) => a.priority - b.priority);
+});
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
+let disposed = false, session = 0, requestVersion = 0, timer: number | undefined;
+let refreshQueued = false;
+let stopEvents: (() => void) | undefined;
+const isActive = (owner: number) => !disposed && connected.value && session === owner;
+
+function formatDate(value: string) {
+  const date = new Date(value);
+  return Number.isFinite(date.valueOf()) ? dateFormat.format(date) : '';
+}
+
+async function refresh() {
+  if (disposed || !connected.value || loading.value || saving.value) return;
+  const owner = session, version = ++requestVersion;
+  loading.value = true;
+  try {
+    const result = await request<Inbox>('/commerce/notifications');
+    if (!isActive(owner) || version !== requestVersion) return;
+    if (!Array.isArray(result?.items) || !Number.isSafeInteger(result.unreadCount) || result.unreadCount < 0) {
+      throw Error('Invalid notification response');
+    }
+    snapshot.value = result;
+    loadError.value = false;
+  } catch {
+    if (isActive(owner) && version === requestVersion) loadError.value = true;
+  } finally {
+    if (isActive(owner)) {
+      loading.value = false;
+      drainRefresh();
+    }
+  }
+}
+
+// Events are invalidation signals, not inbox data. Keep one follow-up even
+// when a burst arrives during a slow snapshot or a read receipt.
+function drainRefresh() {
+  if (!refreshQueued || loading.value || saving.value || !isActive(session)) return;
+  refreshQueued = false;
+  void refresh();
+}
+
+function requestLiveRefresh() {
+  refreshQueued = true;
+  drainRefresh();
+}
+
+function startEvents() {
+  if (stopEvents || !isActive(session)) return;
+  const owner = session;
+  stopEvents = subscribeCustomerNotifications(() => {
+    if (isActive(owner)) requestLiveRefresh();
+  });
+}
+
+function removeEvents() {
+  stopEvents?.();
+  stopEvents = undefined;
+  refreshQueued = false;
+}
+
+function refreshVisible() {
+  if (document.visibilityState === 'visible') void refresh();
+}
+
+function close(restoreFocus = true) {
+  if (opened.value && dialog.value?.hasAttribute('popover')) {
+    dialog.value.hidePopover();
+    if (restoreFocus && connected.value && !disposed) trigger.value?.focus({ preventScroll: true });
+  }
+  if (dialog.value?.open) dialog.value.close();
+  opened.value = false;
+}
+
+function onClose() {
+  opened.value = false;
+  if (connected.value && !disposed) trigger.value?.focus({ preventScroll: true });
+}
+
+async function open() {
+  if (!connected.value || !dialog.value) return;
+  if (opened.value) { close(); return; }
+  readError.value = false;
+  if (anchored.value) {
+    place();
+    dialog.value.showPopover();
+  } else {
+    dialog.value.showModal();
+  }
+  opened.value = true;
+  await nextTick();
+  if (!opened.value) return;
+  closeButton.value?.focus({ preventScroll: true });
+  void refresh();
+}
+
+// Any previous GET may have started before the read receipt. Discard it,
+// then fetch a new snapshot after the server confirms the mutation.
+async function markRead(id?: string) {
+  if (saving.value || !connected.value) return false;
+  const owner = session;
+  ++requestVersion;
+  readError.value = false;
+  saving.value = true;
+  let saved = false;
+  try {
+    const result = await (id
+      ? request<{ ok: boolean }>(`/commerce/notifications/${encodeURIComponent(id)}/read`, 'PATCH')
+      : request<{ ok: boolean }>('/commerce/notifications/read-all', 'POST'));
+    if (!isActive(owner)) return false;
+    if (result?.ok !== true) throw Error('Notification was not updated');
+    if (snapshot.value) {
+      const now = new Date().toISOString();
+      const previouslyUnread = id && snapshot.value.items.some(item => item.id === id && !item.readAt);
+      snapshot.value = {
+        items: snapshot.value.items.map(item => !item.readAt && (!id || item.id === id) ? { ...item, readAt: now } : item),
+        unreadCount: id ? Math.max(0, snapshot.value.unreadCount - Number(Boolean(previouslyUnread))) : 0,
+      };
+    }
+    saved = true;
+    return true;
+  } catch {
+    if (isActive(owner)) readError.value = true;
+    return false;
+  } finally {
+    if (isActive(owner)) {
+      saving.value = false;
+      if (saved) requestLiveRefresh();
+      else drainRefresh();
+    }
+  }
+}
+
+async function markWithFocus(event: MouseEvent, id?: string) {
+  const control = event.currentTarget as HTMLButtonElement;
+  if (!await markRead(id)) return;
+  await nextTick();
+  // A successful receipt can remove the focused control. Restore focus
+  // inside the sheet unless the shopper already moved elsewhere.
+  if (opened.value && !control.isConnected && document.activeElement === document.body) {
+    closeButton.value?.focus({ preventScroll: true });
+  }
+}
+
+function visit(event: MouseEvent, notice: Notice, destination: string) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (!isActive(session) || !opened.value) return;
+  // A read receipt is ancillary. Never delay opening an order/group for it,
+  // and leave unread state intact if the server cannot save it.
+  if (!notice.readAt) void markRead(notice.id);
+  close();
+  void router.push(destination);
+}
+
+watch(() => route.fullPath, () => close());
+watch(connected, active => {
+  ++session;
+  ++requestVersion;
+  removeEvents();
+  snapshot.value = null;
+  loading.value = false;
+  saving.value = false;
+  readError.value = false;
+  loadError.value = false;
+  close();
+  if (active) {
+    refreshVisible();
+    startEvents();
+  }
+}, { flush: 'sync' });
+
+onMounted(() => {
+  refreshVisible();
+  startEvents();
+  timer = window.setInterval(refreshVisible, refreshInterval);
+  document.addEventListener('visibilitychange', refreshVisible);
+  window.addEventListener('online', refreshVisible);
+});
+onBeforeUnmount(() => {
+  disposed = true;
+  removeEvents();
+  window.clearInterval(timer);
+  document.removeEventListener('visibilitychange', refreshVisible);
+  window.removeEventListener('online', refreshVisible);
+  close();
+});
+</script>
+
+<template>
+  <button
+    ref="trigger" type="button" class="icon-btn commerce-notification-trigger"
+    :aria-label="triggerLabel" :aria-controls="panelId" :aria-expanded="opened"
+    aria-haspopup="dialog" data-action-label="Thông báo" @click="open"
+  >
+    <Bell :size="19" aria-hidden="true" />
+    <span v-if="unread" class="notification-count" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
+  </button>
+
+  <Teleport to="body">
+    <dialog :id="panelId" ref="dialog" class="storefront-notifications"
+      :popover="anchored ? 'manual' : undefined" :aria-labelledby="titleId"
+      @close="onClose" @click.self="close()">
+      <div class="notification-panel">
+        <header class="notification-head">
+          <div class="notification-heading">
+            <h2 :id="titleId">Thông báo</h2>
+            <p class="notification-subtitle" role="status">{{ unread ? `${unread} chưa đọc` : 'Đơn hàng và tin DOP Mart' }}</p>
+          </div>
+          <button ref="closeButton" type="button" class="notification-close" aria-label="Đóng thông báo" @click="close()">
+            <X :size="20" aria-hidden="true" />
+          </button>
+        </header>
+
+        <div v-if="unread" class="notification-toolbar">
+          <button type="button" class="notification-action" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
+            <CheckCheck :size="16" aria-hidden="true" /> Đánh dấu tất cả đã đọc
+          </button>
+        </div>
+
+        <div v-if="readError || loadError" class="notification-feedback" role="status">
+          <span>{{ readError ? 'Chưa đánh dấu được. Vui lòng thử lại.' : 'Chưa tải được thông báo.' }}</span>
+          <button v-if="loadError" type="button" class="notification-action" :disabled="loading || saving" @click="refresh">Thử lại</button>
+        </div>
+
+        <div class="notification-scroll" :aria-busy="(loading && !snapshot) || saving || undefined">
+          <div v-if="loading && !snapshot" class="notification-state" role="status">Đang tải thông báo…</div>
+          <div v-else-if="snapshot && notices.length === 0" class="notification-state">
+            <Bell :size="24" aria-hidden="true" />
+            <strong>Chưa có thông báo</strong>
+            <span>Cập nhật đơn hàng và tin bạn đăng ký sẽ xuất hiện ở đây.</span>
+          </div>
+          <ol v-else-if="notices.length" class="notification-list" aria-label="Thông báo gần đây">
+            <li v-for="notice in notices" :key="notice.id" class="notification-row" :class="{ 'notification-row--unread': !notice.readAt }">
+              <div class="notification-row-copy">
+                <div class="notification-meta">
+                  <span v-if="notice.typeLabel" class="notification-type">{{ notice.typeLabel }}</span>
+                  <span v-if="!notice.readAt" class="notification-unread-label">Chưa đọc</span>
+                  <time v-if="formatDate(notice.createdAt)" :datetime="notice.createdAt">{{ formatDate(notice.createdAt) }}</time>
+                </div>
+                <strong>{{ notice.title }}</strong>
+                <p>{{ notice.body }}</p>
+                <RouterLink v-if="notice.destination" :to="notice.destination" custom v-slot="{ href }">
+                  <a :href="href" class="notification-action" :aria-label="`${notice.actionLabel}: ${notice.title}`" @click="visit($event, notice, notice.destination)">
+                    {{ notice.actionLabel }} <ArrowRight :size="15" aria-hidden="true" />
+                  </a>
+                </RouterLink>
+              </div>
+              <button
+                v-if="!notice.readAt" type="button" class="notification-read"
+                :aria-label="`Đánh dấu đã đọc: ${notice.title}`" :aria-disabled="saving || undefined"
+                @click="markWithFocus($event, notice.id)"
+              ><Check :size="18" aria-hidden="true" /></button>
+            </li>
+          </ol>
+        </div>
+        <footer class="notification-footer">
+          <RouterLink :to="{ name: 'account', query: { tab: 'notifications' } }" class="notification-action" @click="close()">
+            <Settings :size="16" aria-hidden="true" /> Cài đặt thông báo
+          </RouterLink>
+        </footer>
+      </div>
+    </dialog>
+  </Teleport>
+</template>
+
+<style scoped>
+.commerce-notification-trigger {
+  position: relative;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.notification-count {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  min-width: 17px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
+  font: 750 10px/1.5 var(--font-body);
+  text-align: center;
+}
+.storefront-notifications {
+  position: fixed;
+  inset: 0;
+  width: min(calc(100% - 32px), 456px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-panel-radius, 18px);
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  box-shadow: 0 18px 64px color-mix(in srgb, var(--commerce-ink) 22%, transparent);
+  font: 400 14px/1.45 var(--font-body);
+}
+.storefront-notifications[popover] {
+  inset: var(--header-popover-top) auto auto max(var(--header-popover-gutter), calc(var(--header-popover-end) - 432px));
+  width: min(432px, calc(var(--header-popover-end) - var(--header-popover-gutter)));
+  margin: 0;
+}
+.storefront-notifications[popover] .notification-panel {
+  max-height: min(570px, calc(100dvh - var(--header-popover-top) - var(--header-popover-gutter)));
+}
+.storefront-notifications::backdrop {
+  background: color-mix(in srgb, var(--commerce-ink) 48%, transparent);
+}
+.storefront-notifications[popover]::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+.notification-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: min(calc(100dvh - 32px), 570px);
+}
+.notification-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px 10px;
+}
+.notification-heading { min-width: 0; }
+.notification-head h2 {
+  margin: 0;
+  font: 750 23px/1.25 var(--font-heading);
+}
+.notification-subtitle {
+  margin: 2px 0 0;
+  color: var(--commerce-muted);
+}
+.notification-close,
+.notification-read {
+  display: grid;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-control-radius);
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  cursor: pointer;
+}
+.notification-toolbar { padding: 0 18px; }
+.notification-footer {
+  flex-shrink: 0;
+  padding: 3px 12px;
+  border-block-start: 1px solid var(--commerce-line);
+}
+.notification-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--commerce-control-radius);
+  background: transparent;
+  color: var(--commerce-action);
+  font: 650 13px/1.3 var(--font-body);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.notification-action:hover,
+.notification-close:hover,
+.notification-read:hover {
+  background: var(--commerce-neutral);
+  color: var(--commerce-action-hover);
+}
+.notification-action:disabled,
+:is(.notification-action,.notification-read)[aria-disabled='true'] {
+  cursor: wait;
+  opacity: 0.65;
+}
+:is(.commerce-notification-trigger,.notification-action,.notification-close,.notification-read):focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+}
+.notification-feedback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 18px;
+  color: var(--commerce-action-hover);
+}
+.notification-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block-start: 1px solid var(--commerce-line);
+}
+.notification-state {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--commerce-muted);
+}
+.notification-state strong { color: var(--commerce-ink); }
+.notification-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notification-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 18px;
+  border-block-end: 1px solid var(--commerce-line);
+}
+.notification-row:last-child { border-block-end: 0; }
+.notification-row--unread { background: var(--commerce-neutral); }
+.notification-row-copy { min-width: 0; overflow-wrap: anywhere; }
+.notification-row-copy strong { display: block; }
+.notification-row-copy p { margin: 3px 0 0; color: var(--commerce-muted); }
+.notification-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 12px; }
+.notification-type { font-weight: 650; }
+.notification-meta time { color: var(--commerce-muted); }
+.notification-unread-label {
+  color: var(--commerce-action);
+  font-size: 12px;
+  font-weight: 700;
+}
+.notification-row .notification-action { margin-inline-start: -6px; }
+@media (max-width: 767px) {
+  .storefront-notifications {
+    inset: auto 0 0;
+    width: 100%;
+    margin: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .notification-panel {
+    max-height: min(calc(100dvh - 16px), 640px);
+    padding-block-end: env(safe-area-inset-bottom, 0px);
+  }
+}
+</style>

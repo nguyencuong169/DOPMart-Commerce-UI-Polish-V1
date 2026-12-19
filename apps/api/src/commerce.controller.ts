@@ -23,9 +23,12 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
 import { DOP_APP_ORDER_SOURCE, adminOrderIncludes, loadAdminOrderWorklist, type AdminOrderRecord } from "./admin-order-worklist";
+import { customerInbox, notifyOrderPlaced, notifyOrderStatus, readCustomerNotifications, readStaffNotifications, staffInbox } from "./notifications";
+import { notificationPreferences, saveNotificationPreferences } from "./announcements";
 import { orderItemImage } from "./order-item-image";
 import { Prisma } from "@prisma/client";
-import { StaffGuard, RequireRoles } from "./auth";
+import { AuthService, StaffGuard, RequireRoles } from "./auth";
+import { NotificationEvents } from "./notification-events";
 import { digest, randomToken, hashPassword, verifyPassword } from "./security";
 import {
   quote,
@@ -201,7 +204,7 @@ export class CustomerController {
 }
 @Controller("commerce")
 export class CommerceController {
-  constructor(private db: PrismaService) {}
+  constructor(private db: PrismaService, private notificationEvents: NotificationEvents) {}
   private async customer(h?: string) {
     if (!h?.startsWith("Bearer ")) throw new UnauthorizedException();
     const s = await this.db.customerSession.findUnique({
@@ -209,6 +212,27 @@ export class CommerceController {
     });
     if (!s || s.expiresAt <= new Date()) throw new UnauthorizedException();
     return s.customerId;
+  }
+  @Get("notification-preferences") async preferences(@Headers("authorization") h?: string) {
+    return notificationPreferences(this.db, await this.customer(h));
+  }
+  @Patch("notification-preferences") async savePreferences(@Headers("authorization") h: string, @Body() body: unknown) {
+    return saveNotificationPreferences(this.db, await this.customer(h), body);
+  }
+  @Get("notifications") async notifications(@Headers("authorization") h?: string) {
+    return customerInbox(this.db, await this.customer(h));
+  }
+  @Sse("notifications/events")
+  @Header("X-Accel-Buffering", "no")
+  async notificationStream(@Headers("authorization") h?: string) {
+    const id = await this.customer(h);
+    return this.notificationEvents.stream({ type: "customer", id }, async () => await this.customer(h) === id);
+  }
+  @Patch("notifications/:id/read") async readNotification(@Headers("authorization") h: string, @Param("id") id: string) {
+    return readCustomerNotifications(this.db, await this.customer(h), str(id, 200));
+  }
+  @Post("notifications/read-all") async readAllNotifications(@Headers("authorization") h?: string) {
+    return readCustomerNotifications(this.db, await this.customer(h));
   }
   @Post("logout") async logout(@Headers("authorization") h?: string) {
     await this.customer(h);
@@ -1205,7 +1229,9 @@ export class CommerceController {
     try {
       const result = await this.db.$transaction(
         async (tx) => {
-          const group = await tx.groupOrder.findUnique({ where: { id } });
+          const group = await tx.groupOrder.findUnique({
+            where: { id }, include: { members: { select: { customerId: true } } },
+          });
           if (!group) throw new NotFoundException();
           if (group.ownerId !== customerId) throw new UnauthorizedException();
           const clearUnchangedOwnerCartItems = async () => {
@@ -1314,6 +1340,7 @@ export class CommerceController {
               closedAt: new Date(),
             },
           });
+          await notifyOrderPlaced(tx, order, group);
           return sanitizeCustomerOrder(order);
         },
         { isolationLevel: "Serializable" },
@@ -1414,6 +1441,7 @@ export class CommerceController {
               },
             });
           }
+          await notifyOrderPlaced(tx, order);
           return sanitizeCustomerOrder(order);
         },
         { isolationLevel: "Serializable" },
@@ -1436,7 +1464,28 @@ export class CommerceController {
 @Controller("admin")
 @UseGuards(StaffGuard)
 export class CommerceAdminController {
-  constructor(private db: PrismaService) {}
+  constructor(private db: PrismaService, private notificationEvents: NotificationEvents, private auth: AuthService) {}
+  @Get("notifications") @RequireRoles(...sales) async notifications(@Req() req: { staff: { id: string } }) {
+    return staffInbox(this.db, req.staff.id);
+  }
+  @Sse("notifications/events")
+  @Header("X-Accel-Buffering", "no")
+  @RequireRoles(...sales)
+  notificationStream(@Req() req: { staff: { id: string } }, @Headers("authorization") h?: string) {
+    const id = req.staff.id;
+    return this.notificationEvents.stream({ type: "staff", id }, async () => {
+      const staff = await this.auth.session(h);
+      return staff.id === id && sales.includes(staff.role);
+    });
+  }
+  @Patch("notifications/:id/read") @RequireRoles(...sales) async readNotification(
+    @Req() req: { staff: { id: string } }, @Param("id") id: string,
+  ) {
+    return readStaffNotifications(this.db, req.staff.id, str(id, 200));
+  }
+  @Post("notifications/read-all") @RequireRoles(...sales) async readAllNotifications(@Req() req: { staff: { id: string } }) {
+    return readStaffNotifications(this.db, req.staff.id);
+  }
   @Get("orders") @RequireRoles(...sales) async orders() {
     // Keep the existing latest-orders contract for Dashboard and prior consumers.
     return this.withOrderHistory(this.db, await this.db.order.findMany({
@@ -1558,8 +1607,12 @@ export class CommerceAdminController {
         await tx.auditLog.create({
           data: { staffId: req.staff.id, action: "ORDER:" + id + ":" + status },
         });
-        const group = await tx.groupOrder.findUnique({where:{orderId:id},select:{id:true}});
-        if(group)await tx.groupOrder.update({where:{id:group.id},data:{revision:{increment:1}}});
+        const group = await tx.groupOrder.findUnique({
+          where: { orderId: id },
+          select: { id: true, inviteCode: true, members: { select: { customerId: true } } },
+        });
+        if (group) await tx.groupOrder.update({ where: { id: group.id }, data: { revision: { increment: 1 } } });
+        await notifyOrderStatus(tx, o, status, group);
         return { ok: true, groupId:group?.id };
       },
       { isolationLevel: "Serializable" },

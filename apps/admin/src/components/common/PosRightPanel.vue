@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch, nextTick, onUnmounted } from 'vue';
+import { ref, watch, nextTick, onUnmounted, useId } from 'vue';
+import { useHeaderPopover } from '../../../../use-header-popover';
 import type { TicketTone } from '../../types/admin';
 
 const props = withDefaults(defineProps<{
@@ -9,6 +10,8 @@ const props = withDefaults(defineProps<{
   maxWidth?: string;
   tone?: TicketTone;
   busy?: boolean;
+  headerAnchor?: HTMLElement | null;
+  panelId?: string;
 }>(), {
   isOpen: false,
   title: 'CHI TIẾT',
@@ -19,11 +22,21 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ (e: 'update:isOpen', value: boolean): void }>();
 const panel = ref<HTMLElement | null>(null);
+const titleId = useId();
+const closeControl = ref<HTMLButtonElement | null>(null);
+const { anchored, place } = useHeaderPopover(
+  () => props.headerAnchor, panel, () => props.isOpen, 861, dismiss,
+);
+let restoreFocusOnClose = true;
 let previousFocus: HTMLElement | null = null;
 
-function close() {
-  if (!props.busy) emit('update:isOpen', false);
+function dismiss(restoreFocus: boolean) {
+  if (props.busy) return;
+  restoreFocusOnClose = restoreFocus;
+  emit('update:isOpen', false);
 }
+
+function close() { dismiss(true); }
 
 function handleKeydown(event: KeyboardEvent) {
   if (!props.isOpen) return;
@@ -32,7 +45,7 @@ function handleKeydown(event: KeyboardEvent) {
     close();
     return;
   }
-  if (event.key !== 'Tab' || !panel.value) return;
+  if (event.key !== 'Tab' || !panel.value || anchored.value) return;
 
   const focusable = Array.from(panel.value.querySelectorAll<HTMLElement>(
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -56,11 +69,18 @@ function handleKeydown(event: KeyboardEvent) {
 watch(() => props.isOpen, async open => {
   if (open) {
     previousFocus = document.activeElement as HTMLElement | null;
+    restoreFocusOnClose = true;
     await nextTick();
-    panel.value?.focus();
+    if (!props.isOpen) return;
+    if (anchored.value) {
+      place();
+      panel.value?.showPopover();
+    }
+    (anchored.value ? closeControl.value : panel.value)?.focus({ preventScroll: true });
   } else {
     await nextTick();
-    previousFocus?.focus();
+    if (props.isOpen) return;
+    if (restoreFocusOnClose) (props.headerAnchor ?? previousFocus)?.focus({ preventScroll: true });
     previousFocus = null;
   }
 }, { immediate: true });
@@ -69,22 +89,24 @@ onUnmounted(() => previousFocus?.focus());
 </script>
 
 <template>
-  <div v-if="isOpen" class="pos-drawer-backdrop" @click.self="close">
+  <div v-if="isOpen" :class="anchored ? 'pos-header-popover-host' : 'pos-drawer-backdrop'" @click.self="close">
     <aside
+      :id="panelId"
       ref="panel"
       class="pos-right-panel"
-      :style="{ width, maxWidth }"
+      :popover="anchored ? 'manual' : undefined"
+      :style="anchored ? { '--header-popover-width': width } : { width, maxWidth }"
       :class="`pos-drawer--${tone}`"
       role="dialog"
-      aria-modal="true"
-      aria-labelledby="pos-right-panel-title"
+      :aria-modal="anchored ? undefined : 'true'"
+      :aria-labelledby="titleId"
       tabindex="-1"
       @keydown="handleKeydown"
       @click.stop
     >
       <div class="pos-panel-head">
-        <h3 id="pos-right-panel-title" class="pos-panel-head-title">{{ title }}</h3>
-        <button type="button" class="pos-close-x mono" :disabled="busy" @click="close" aria-label="Đóng">✕</button>
+        <h3 :id="titleId" class="pos-panel-head-title">{{ title }}</h3>
+        <button ref="closeControl" type="button" class="pos-close-x mono" :disabled="busy" @click="close" aria-label="Đóng">✕</button>
       </div>
       <div class="pos-panel-body"><slot name="body" /></div>
       <div class="pos-panel-foot"><slot name="foot" /></div>
@@ -121,6 +143,20 @@ onUnmounted(() => previousFocus?.focus());
   outline: none;
   transform: translateX(0);
 }
+.pos-header-popover-host { display: contents; }
+.pos-right-panel[popover] {
+  position: fixed;
+  inset: var(--header-popover-top) auto auto max(var(--header-popover-gutter), calc(var(--header-popover-end) - var(--header-popover-width)));
+  margin: 0;
+  padding: 0;
+  height: auto;
+  width: min(var(--header-popover-width), calc(var(--header-popover-end) - var(--header-popover-gutter)));
+  max-width: none;
+  max-height: min(570px, calc(100dvh - var(--header-popover-top) - var(--header-popover-gutter)));
+  border-radius: 12px;
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--bg-pos) 70%, transparent);
+}
+.pos-right-panel[popover]:not(:popover-open) { display: none; }
 .pos-drawer--amber { border-left-color: var(--amber); }
 .pos-drawer--coral { border-left-color: var(--coral); }
 .pos-drawer--sky { border-left-color: var(--sky); }

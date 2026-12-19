@@ -12,6 +12,8 @@
     "db:update:pack-images": "prisma db execute --schema prisma/schema.prisma --file prisma/updates/20261218_pack_image_paths.sql",
     "db:update:voucher-wallet": "prisma db execute --schema prisma/schema.prisma --file prisma/updates/20261215_saved_voucher_wallet.sql && npm run db:generate",
     "db:update:order-source": "prisma db execute --schema prisma/schema.prisma --file prisma/migrations/20261218220000_order_source_channel/migration.sql",
+    "db:update:notifications": "prisma db execute --schema prisma/schema.prisma --file prisma/migrations/20261219150000_in_app_notifications/migration.sql && npm run db:generate",
+    "db:update:announcements": "prisma db execute --schema prisma/schema.prisma --file prisma/migrations/20261219150000_in_app_notifications/migration.sql && prisma db execute --schema prisma/schema.prisma --file prisma/migrations/20261219154500_announcement_campaigns/migration.sql && npm run db:generate",
     "db:validate": "prisma validate",
     "db:generate": "prisma generate --schema prisma/schema.prisma",
     "admin:create": "tsx prisma/create-admin.ts",

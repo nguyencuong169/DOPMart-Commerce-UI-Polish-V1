@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AdminNotifications from './components/common/AdminNotifications.vue';
 import PosToast from './components/common/PosToast.vue';
 import { useRoute } from 'vue-router';
 import { computed, provide, ref, watch } from 'vue';
@@ -17,10 +18,12 @@ provide('adminHeaderSearch', globalSearch);
 function updateGlobalSearch(value: string) { globalSearch.value = value; }
 
 const isLogin = computed(() => route.path === '/login');
+const notificationStaffId = computed(() => canVisit('/orders') ? staff.value?.id : undefined);
 const cashierName = computed(() => staff.value?.name?.trim() || staff.value?.email || 'Tài khoản');
 const cashierRole = computed(() => staff.value?.role ? (staffRoleLabels[staff.value.role] ?? 'Nhân viên') : '');
 
 const searchPlaceholder = computed(() => {
+  if (route.path === '/announcements') return '';
   if (route.path === '/reports' && route.query.tab !== 'inventory') return '';
   const placeholders: Record<string, string> = {
     '/': 'Tìm đơn hàng gần đây hoặc SKU cần nhập…',
@@ -49,6 +52,7 @@ const pageSubtitle = computed(() => {
     '/receipts': 'Lập phiếu nhập kho & xác nhận cộng tồn',
     '/reports': 'Đối soát doanh thu theo kỳ và giá trị tồn kho',
     '/promotions': 'Quản lý voucher và chương trình ưu đãi',
+    '/announcements': 'Soạn và gửi thông báo trong ứng dụng',
     '/staff': 'Quản lý tài khoản nhân viên & phân quyền trạm POS',
     '/': 'Tổng quan hoạt động trạm POS hôm nay',
   };
@@ -65,12 +69,13 @@ const allNavItems: NavItemConfig[] = [
   { key: '/inventory', label: 'Tồn kho', mobileLabel: 'Tồn kho', to: '/inventory' },
   { key: '/receipts', label: 'Phiếu nhập kho', mobileLabel: 'Nhập kho', to: '/receipts' },
   { key: '/promotions', label: 'Khuyến mãi', mobileLabel: 'Khuyến mãi', to: '/promotions' },
+  { key: '/announcements', label: 'Tin DOP Mart', to: '/announcements' },
   { key: '/reports', label: 'Báo cáo', mobileLabel: 'Báo cáo', to: '/reports' },
   { key: '/staff', label: 'Nhân viên', mobileLabel: 'Nhân viên', to: '/staff' },
 ];
 
 const navItems = computed(() =>
-  allNavItems.filter((item) => !staff.value || canVisit(item.to))
+  allNavItems.filter((item) => item.to === '/announcements' ? canVisit(item.to) : !staff.value || canVisit(item.to))
 );
 
 const todayLabel = computed(() =>
@@ -101,6 +106,9 @@ const todayLabel = computed(() =>
     :page-title="String(route.meta?.title || '')"
     :page-subtitle="pageSubtitle"
   >
+    <template v-if="notificationStaffId" #notifications>
+      <AdminNotifications :key="notificationStaffId" :staff-id="notificationStaffId" />
+    </template>
     <template #topbar-actions>
       <span class="pos-status-chip">
         <span class="pos-status-dot"></span>

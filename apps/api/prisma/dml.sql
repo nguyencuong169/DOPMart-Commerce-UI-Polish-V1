@@ -651,3 +651,21 @@ WITH chosen AS (
 )
 INSERT INTO "StockMovement"(id,"productId",delta,reason,"staffId","createdAt")
 SELECT 'sm-demo-out-of-stock-'||id,id,-quantity,'DEMO_STOCK_FIXTURE','seed-staff-1',NOW() FROM cleared;
+
+-- One recipient-scoped demo event and one staff inbox event. A real existing
+-- database starts fresh after the additive migration; do not backfill old orders.
+INSERT INTO "CustomerNotification"("id","customerId","kind","title","body","href","createdAt")
+SELECT 'demo-notification-order-completed',"customerId",'order_completed','Đã giao hàng',
+       'Đơn hàng của bạn đã giao thành công. Mã đơn #…' || right(id,8) || '.','/orders?order=' || id,COALESCE("completedAt","createdAt")
+FROM "Order" WHERE id='demo-order-combo';
+
+INSERT INTO "StaffNotification"("id","kind","title","body","href","createdAt")
+SELECT 'demo-staff-notification-order','order_placed','Có đơn hàng mới',
+       'Mở đơn để kiểm tra và xác nhận. Mã đơn #…' || right(id,8) || '.','/orders?order=' || id,"createdAt"
+FROM "Order" WHERE status='pending' ORDER BY "createdAt" DESC,id DESC LIMIT 1;
+
+-- Demo draft only. No customer is opted in by seed and this writes no inbox notices.
+INSERT INTO "AnnouncementCampaign"("id","kind","title","body","createdById","updatedAt")
+VALUES ('demo-announcement-draft','news','Tin DOP Mart (bản nháp)',
+        'Bản nháp kiểm thử. Chưa phát hành và không có người nhận.',
+        'seed-staff-1',CURRENT_TIMESTAMP);

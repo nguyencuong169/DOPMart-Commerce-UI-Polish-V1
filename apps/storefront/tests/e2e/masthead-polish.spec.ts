@@ -147,7 +147,7 @@ test('desktop icon actions preserve both carts and leave usable width for search
     });
     expect(sizes.form).toBeGreaterThanOrEqual(width>=1280?240:165);
     expect(sizes.gap).toBeGreaterThanOrEqual(0);
-    expect(sizes.buttons).toEqual(Array.from({length:4},()=>[44,44]));
+    expect(sizes.buttons).toEqual(Array.from({length:5},()=>[44,44]));
     const input=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
     await input.fill('Red Bull');
     await expect(page.locator('.commerce28-search-results')).toContainText('Red Bull 250 ml');

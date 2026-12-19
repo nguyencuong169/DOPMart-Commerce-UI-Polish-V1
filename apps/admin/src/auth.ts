@@ -84,6 +84,18 @@ export async function logout() {
     removeStorageItem('dopmart_staff');
   }
 }
+/** Connect with the current staff token. Reconnects read it again after session refresh. */
+export async function connectAdminNotificationEvents(staffId: string, signal: AbortSignal): Promise<Response> {
+  signal.throwIfAborted();
+  if (!access || staff.value?.id !== staffId) throw new DOMException('Phiên đã thay đổi', 'AbortError');
+  return fetch(base + '/admin/notifications/events', {
+    headers: { Accept: 'text/event-stream', Authorization: 'Bearer ' + access },
+    cache: 'no-store',
+    redirect: 'error',
+    signal,
+  });
+}
+
 export class AdminRequestError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);

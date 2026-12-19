@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router';
 import { LayoutDashboard, Package, Heart, MapPin, UserRound, Banknote, Settings, Bell, ChevronRight, Ticket } from '@lucide/vue';
 import { remote } from '../../services/customer';
 import { auth } from '../../stores/auth';
-const props=defineProps<{current:string}>();
+const props=defineProps<{current:string;showNotificationPreferences?:boolean}>();
 const nav=ref<HTMLElement|null>(null);
 async function revealCurrent(){
   await nextTick();
@@ -19,12 +19,13 @@ watch(()=>props.current,revealCurrent);
 const links=computed(()=>[
  {key:'overview',label:'Tổng quan',icon:LayoutDashboard},
  {key:'orders',label:'Đơn hàng',icon:Package},
+ ...(props.showNotificationPreferences?[{key:'notifications',label:'Thông báo',icon:Bell}]:[]),
  {key:'wishlist',label:'Yêu thích',icon:Heart},
  {key:'vouchers',label:'Mã ưu đãi',icon:Ticket},
  {key:'addresses',label:'Sổ địa chỉ',icon:MapPin},
  {key:'profile',label:'Thông tin cá nhân',icon:UserRound},
  {key:'payments',label:'Thanh toán',icon:Banknote},
- ...(!remote?[{key:'settings',label:'Cài đặt',icon:Settings},{key:'notifications',label:'Thông báo',icon:Bell}]:[])
+ ...(!remote?[{key:'settings',label:'Cài đặt',icon:Settings}]:[])
 ]);
 </script>
 <template>

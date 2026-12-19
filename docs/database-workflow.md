@@ -78,3 +78,28 @@ npm run db:update:pack-images
 ```
 
 Lệnh chỉ đổi đường dẫn cũ đã biết của tối đa bốn dòng quy cách, khi ảnh bìa còn trỏ đúng WebP chuẩn. Không ghi đè ảnh tùy chỉnh, không xóa file cũ, không cập nhật tồn kho hoặc đơn hàng. Chạy lại được; không dùng `db:setup` để cập nhật ảnh. DB mới đã dùng đường dẫn chuẩn từ seed.
+
+### Thêm thông báo trong ứng dụng trên database đang dùng
+
+Dừng API, xác nhận `DATABASE_URL` đúng đích, rồi chạy:
+
+```powershell
+npm run db:update:notifications
+```
+
+Lệnh thêm ba bảng thông báo và trạng thái đã đọc, rồi tạo lại Prisma Client.
+Có thể chạy lại, không reset, không sửa đơn cũ, tồn kho hoặc tài khoản. Không
+backfill thông báo cho đơn lịch sử. Khởi động API phiên bản mới **sau** migration.
+`db:setup` chỉ cần khi muốn tạo lại môi trường demo dùng một lần.
+
+### Thêm đăng ký nhận tin và khuyến mãi
+
+Dừng API, kiểm tra `DATABASE_URL` đúng đích rồi chạy từ thư mục gốc:
+
+```powershell
+npm run db:update:announcements
+```
+
+Lệnh gồm cả bước thêm bảng thông báo nếu DB chưa có, rồi thêm bảng tùy chọn
+nhận tin và chiến dịch. Có thể chạy lại; không reset, không tự đăng ký tài
+khoản sẵn có, không phát hành tin. Khởi động API mới sau khi chạy xong.

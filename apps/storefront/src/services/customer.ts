@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { subscribeNotificationEvents } from '../../../realtime-notifications';
 import type { Product } from '../types';
 import { resolveApiBaseUrl } from '../utils/apiBase';
 import { auth } from '../stores/auth';
@@ -15,6 +16,15 @@ function clearCustomerSessionState() {
   auth.signedIn = false;
   auth.addresses.splice(0);
   Object.assign(auth.profile, { name: '', email: '', phone: '', dob: '' });
+}
+
+function expireUnauthorizedSession(sentToken: string) {
+  if (!sentToken || token !== sentToken) return;
+  token = '';
+  if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
+  connected.value = false;
+  clearCustomerSessionState();
+  restorePromise = null;
 }
 
 export function restoreSession(): Promise<boolean> {
@@ -111,13 +121,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
   });
   if (authenticatedPath && token !== sentToken) throw Error('Session changed');
   if (!r.ok) {
-    if (r.status === 401 && authenticatedPath && sentToken) {
-      token = '';
-      if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
-      connected.value = false;
-      clearCustomerSessionState();
-      restorePromise = null;
-    }
+    if (r.status === 401 && authenticatedPath) expireUnauthorizedSession(sentToken);
     const detail = r.status === 400 || r.status === 409
       ? await r.json().catch(() => null) : null;
     throw Object.assign(Error('API ' + r.status), {
@@ -154,6 +158,22 @@ export async function logout() {
     clearCustomerSessionState();
     restorePromise = null;
   }
+}
+
+export function subscribeCustomerNotifications(onChange: () => void): () => void {
+  return subscribeNotificationEvents(async signal => {
+    const sentToken = token;
+    if (!sentToken || !connected.value || signal.aborted) throw Error('Notification session unavailable');
+    const response = await fetch(base + '/commerce/notifications/events', {
+      headers: { Accept: 'text/event-stream', Authorization: 'Bearer ' + sentToken },
+      signal,
+      cache: 'no-store',
+      credentials: 'omit',
+      redirect: 'error',
+    });
+    if (!signal.aborted && response.status === 401) expireUnauthorizedSession(sentToken);
+    return response;
+  }, onChange);
 }
 
 export async function streamGroupEvents(

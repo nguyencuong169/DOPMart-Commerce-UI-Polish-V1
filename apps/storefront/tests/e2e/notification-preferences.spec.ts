@@ -1,0 +1,183 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const settingsPath = '/account?tab=notifications';
+const prefsPath = '/api/commerce/notification-preferences';
+const promo = {
+  id: 'promo-inbox', kind: 'promotion', title: 'Ưu đãi cuối tuần', body: 'Xem các món đang giảm giá.',
+  href: '/deals', createdAt: '2026-12-19T08:00:00Z', readAt: null as string | null,
+};
+const news = {
+  id: 'news-inbox', kind: 'news', title: 'Tin cửa hàng', body: 'DOP Mart có món mới.',
+  href: null, createdAt: '2026-12-19T07:00:00Z', readAt: null as string | null,
+};
+
+async function fixture(page: Page, options: { signedIn?: boolean; fetchFailure?: boolean; saveFailure?: boolean } = {}) {
+  const inbox = [promo, news].map(item => ({ ...item }));
+  const preferences = new Map([
+    ['fixture-a', { news: false, promotions: false }],
+    ['fixture-b', { news: false, promotions: true }],
+  ]);
+  const updates: Array<{ token: string; change: Record<string, boolean> }> = [];
+  let loads = 0, fetchFailure = options.fetchFailure, saveFailure = options.saveFailure;
+  if (options.signedIn !== false) await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'fixture-a'));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    const token = (route.request().headers().authorization ?? '').replace(/^Bearer /, '');
+    if (path === prefsPath) {
+      const values = preferences.get(token);
+      if (route.request().method() === 'GET') loads++;
+      if (!values) return route.fulfill({ status: 401, json: {} });
+      if (route.request().method() === 'GET') {
+        if (fetchFailure) {
+          fetchFailure = false;
+          return route.fulfill({ status: 503, json: {} });
+        }
+      } else if (route.request().method() === 'PATCH') {
+        const change = route.request().postDataJSON() as Record<string, boolean>;
+        updates.push({ token, change });
+        if (saveFailure) {
+          saveFailure = false;
+          return route.fulfill({ status: 503, json: {} });
+        }
+        Object.assign(values, change);
+      } else return route.fulfill({ status: 405, json: {} });
+      return route.fulfill({ json: values });
+    }
+    if (path.endsWith('/commerce/notifications/events')) {
+      return route.fulfill({ status: 503, json: {} });
+    }
+    if (path.endsWith('/commerce/notifications')) {
+      return route.fulfill({ json: { items: inbox, unreadCount: inbox.filter(item => !item.readAt).length } });
+    }
+    if (path.endsWith('/commerce/notifications/promo-inbox/read')) {
+      inbox[0].readAt = '2026-12-19T08:30:00Z';
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path.endsWith('/commerce/profile')) {
+      if (!preferences.has(token)) return route.fulfill({ status: 401, json: {} });
+      return route.fulfill({ json: { name: token === 'fixture-a' ? 'Khách thử A' : 'Khách thử B', email: 'preview@example.test' } });
+    }
+    if (path.endsWith('/customer/login')) return route.fulfill({ json: { token: 'fixture-b' } });
+    return route.fulfill({ json: [] });
+  });
+  await page.route('**/uploads/content/premium-snack-mobile.webp', route => route.fulfill({ status: 404 }));
+  return { loads: () => loads, updates };
+}
+
+test('an inbox footer opens durable account preferences; switches persist independently', async ({ page }) => {
+  const { loads, updates } = await fixture(page);
+  await page.goto('/');
+  expect(loads()).toBe(0);
+  await page.getByRole('button', { name: 'Thông báo, 2 chưa đọc' }).click();
+  const inbox = page.getByRole('dialog', { name: 'Thông báo' });
+  await expect(inbox.getByRole('link', { name: 'Cài đặt thông báo' })).toBeVisible();
+  await expect(inbox.getByRole('switch')).toHaveCount(0);
+  await inbox.getByRole('link', { name: 'Cài đặt thông báo' }).click();
+  await expect(page).toHaveURL(/\/account\?tab=notifications$/);
+  await expect(inbox).toBeHidden();
+  const nav = page.getByRole('navigation', { name: 'Điều hướng tài khoản' });
+  await expect(nav.getByRole('link', { name: 'Thông báo' })).toHaveAttribute('aria-current', 'page');
+  const newsSwitch = page.getByRole('switch', { name: 'Tin DOP Mart' });
+  const promoSwitch = page.getByRole('switch', { name: 'Khuyến mãi' });
+  await expect(newsSwitch).not.toBeChecked();
+  await expect(promoSwitch).not.toBeChecked();
+  await expect(page.getByText('Thông báo đơn hàng luôn hoạt động.', { exact: false })).toBeVisible();
+
+  if (process.env.DOP_NOTIFICATION_PREVIEW_DIR) {
+    const width = page.viewportSize()?.width;
+    if (width === 390 || width === 1440) {
+      await page.screenshot({ path: `${process.env.DOP_NOTIFICATION_PREVIEW_DIR}/storefront-tu-chon-thong-bao-${width}.png` });
+    }
+  }
+  await newsSwitch.focus();
+  await page.keyboard.press('Space');
+  await expect(newsSwitch).toBeChecked();
+  await expect(promoSwitch).not.toBeChecked();
+  await promoSwitch.click();
+  await expect(promoSwitch).toBeChecked();
+  await page.reload();
+  await expect(newsSwitch).toBeChecked();
+  await expect(promoSwitch).toBeChecked();
+  await newsSwitch.click();
+  await expect(newsSwitch).not.toBeChecked();
+  await expect(promoSwitch).toBeChecked();
+  expect(updates.map(item => item.change)).toEqual([{ news: true }, { promotions: true }, { news: false }]);
+  await expect(page.getByRole('button', { name: 'Thông báo, 2 chưa đọc' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('campaign notices link only to offers, while DOP Mart news needs no link', async ({ page }) => {
+  await fixture(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Thông báo, 2 chưa đọc' }).click();
+  const inbox = page.getByRole('dialog', { name: 'Thông báo' });
+  const offers = inbox.getByRole('link', { name: 'Xem ưu đãi: Ưu đãi cuối tuần' });
+  await expect(offers).toHaveAttribute('href', '/deals');
+  await expect(inbox.getByText(news.title, { exact: true })).toBeVisible();
+  await expect(inbox.getByRole('link', { name: /Tin cửa hàng/ })).toHaveCount(0);
+  await offers.click();
+  await expect(page).toHaveURL(/\/deals$/);
+  await expect(page.getByRole('button', { name: 'Thông báo, 1 chưa đọc' })).toBeVisible();
+});
+
+test('load and save failures retain the confirmed settings and support retry', async ({ page }) => {
+  const { updates } = await fixture(page, { fetchFailure: true, saveFailure: true });
+  await page.goto(settingsPath);
+  await expect(page.getByText('Chưa tải được tùy chọn nhận tin.')).toBeVisible();
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+  const newsSwitch = page.getByRole('switch', { name: 'Tin DOP Mart' });
+  const promoSwitch = page.getByRole('switch', { name: 'Khuyến mãi' });
+  await expect(newsSwitch).not.toBeChecked();
+  await promoSwitch.click();
+  await expect(page.getByText('Chưa xác nhận được thay đổi.')).toBeVisible();
+  await expect(promoSwitch).not.toBeChecked();
+  await expect(newsSwitch).not.toBeChecked();
+  await page.getByRole('button', { name: 'Thử lưu lại' }).click();
+  await expect(promoSwitch).toBeChecked();
+  await expect(newsSwitch).not.toBeChecked();
+  expect(updates.map(item => item.change)).toEqual([{ promotions: true }, { promotions: true }]);
+});
+
+test('a guest cannot load preferences from the direct account URL', async ({ page }) => {
+  const { loads, updates } = await fixture(page, { signedIn: false });
+  await page.goto(settingsPath);
+  await expect(page).toHaveURL(/\/login\?redirect=/);
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  expect(loads()).toBe(0);
+  expect(updates).toEqual([]);
+});
+
+test('a pending save from a signed-out account cannot overwrite the new account display', async ({ page }) => {
+  const { updates } = await fixture(page);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/commerce/notification-preferences', async route => {
+    if (route.request().method() === 'PATCH') await pending;
+    return route.fallback();
+  });
+  await page.goto(settingsPath);
+  const newsSwitch = page.getByRole('switch', { name: 'Tin DOP Mart' });
+  await expect(newsSwitch).not.toBeChecked();
+  const saveSent = page.waitForRequest(request => request.method() === 'PATCH' && request.url().endsWith(prefsPath));
+  await newsSwitch.click();
+  await saveSent;
+  try {
+    await page.getByRole('navigation', { name: 'Điều hướng tài khoản' }).getByRole('link', { name: 'Tổng quan' }).click();
+    await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.locator('#auth-contact').fill('fixture-b@example.test');
+    await page.locator('#auth-pass').fill('Fixture123456');
+    await page.locator('form').getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: 'Điều hướng tài khoản' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Điều hướng tài khoản' }).getByRole('link', { name: 'Thông báo' }).click();
+    await expect(newsSwitch).not.toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Khuyến mãi' })).toBeChecked();
+  } finally {
+    release();
+  }
+  await expect.poll(() => updates).toEqual([{ token: 'fixture-a', change: { news: true } }]);
+  await expect(newsSwitch).not.toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Khuyến mãi' })).toBeChecked();
+});
