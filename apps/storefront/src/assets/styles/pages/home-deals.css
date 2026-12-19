@@ -485,6 +485,61 @@
   display: none;
 }
 
+/* Loading combo rows keep the row shape: photos strip, two text lines, price and cart. */
+#storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card.commerce27-card-skeleton {
+  grid-template-columns: minmax(140px, 240px) minmax(0, 1fr) auto;
+  grid-template-areas: "media copy foot";
+  grid-template-rows: auto;
+  min-height: 92px;
+}
+
+#storefront-view.commerce-home #combo-shelf .home-combo-list > .commerce27-card-skeleton .commerce27-skeleton-media {
+  grid-area: media;
+  width: 100%;
+  height: 56px;
+  aspect-ratio: auto;
+  margin: 0;
+}
+
+#storefront-view.commerce-home #combo-shelf .home-combo-list > .commerce27-card-skeleton .commerce27-skeleton-copy {
+  grid-area: copy;
+  margin: 0;
+}
+
+#storefront-view.commerce-home #combo-shelf .home-combo-list > .commerce27-card-skeleton .commerce-card-skeleton-footer {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+
+#storefront-view.commerce-home #combo-shelf .home-combo-list > .commerce27-card-skeleton .commerce27-skeleton-price {
+  width: 84px;
+  height: 26px;
+}
+
+#storefront-view.commerce-home #combo-shelf .home-combo-list > .commerce27-card-skeleton .commerce27-skeleton-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+}
+
+@media (max-width: 640px) {
+  #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card.commerce27-card-skeleton {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "media foot"
+      "copy copy";
+    grid-template-rows: auto auto;
+    min-height: 0;
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-list > .commerce27-card-skeleton .commerce27-skeleton-media {
+    height: 40px;
+  }
+}
+
 /* The "all combos" cell only exists in the two-column layout. */
 #storefront-view.commerce-home #combo-shelf .home-combo-more {
   display: none;
