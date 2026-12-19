@@ -234,3 +234,59 @@
   overflow-y:auto;
  }
 }
+
+/* Order detail and its focused reorder review share the v43 drawer shell. */
+#drawer .order-detail-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;inline-size:min(100%,520px)}
+#drawer .order-detail-actions .btn{min-height:44px}
+#drawer[data-presentation=rebuy]{--edge:max(6vw,(100vw - 1060px)/2)}
+#drawer[data-presentation=rebuy] .dialog-head{border-block-end:1px solid var(--line)}
+#drawer[data-presentation=rebuy] .dialog-head h2{padding:0}
+#drawer[data-presentation=rebuy] .dialog-content{padding-block:16px 24px}
+#drawer .rebuy-box{display:grid;gap:24px;min-width:0}
+#drawer .rebuy-box :where(h3,p,ul),#drawer .rebuy-summary :where(p,small){margin:0}
+#drawer .rebuy-context{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;color:var(--muted);font-size:.82rem}
+#drawer .rebuy-context b{font-weight:600;overflow-wrap:anywhere}
+#drawer .rebuy-section{display:grid;min-width:0;gap:6px}
+#drawer .rebuy-section>p{color:var(--muted);font-size:.83rem;line-height:1.5;margin:0 0 4px}
+#drawer .rebuy-lines{padding:0;list-style:none;display:grid;gap:8px}
+#drawer .rebuy-lines>li{min-width:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#drawer .rebuy-lines>li.rebuy-row-picked{border-color:var(--muted);background:var(--wash)}
+#drawer .rebuy-choice{display:grid;grid-template-columns:22px 48px minmax(0,1fr) auto;align-items:center;gap:9px;padding:9px 11px;min-height:52px;cursor:pointer}
+#drawer .rebuy-choice:has(input:disabled){cursor:default}
+#drawer .rebuy-choice:has(input:focus-visible){outline:2px solid currentColor;outline-offset:-3px;border-radius:14px}
+#drawer .rebuy-choice input{inline-size:18px;block-size:18px;margin:0}
+#drawer .rebuy-photo{display:grid;place-items:center;inline-size:48px;block-size:44px;min-width:0;border-radius:8px;background:var(--soft);font-size:.72rem;color:var(--muted)}
+#drawer .rebuy-photo .photo{inline-size:100%;block-size:100%;overflow:hidden}
+#drawer .rebuy-choice :is(.line-text,.rebuy-price){display:grid;min-width:0;gap:3px;overflow-wrap:anywhere}
+#drawer .rebuy-choice .line-text small{margin:0}
+#drawer .rebuy-price{font-variant-numeric:tabular-nums;text-align:right;font-size:.92rem}
+#drawer .rebuy-price small{font-size:.72rem}
+#drawer .rebuy-components{display:grid;gap:5px;border-block-start:1px solid var(--line);padding:8px 12px;font-size:.85rem;overflow-wrap:anywhere}
+#drawer .rebuy-components ul{padding-inline-start:1.1em}
+#drawer .rebuy-warning{border-inline-start:2px solid var(--muted);padding:8px 10px;background:var(--wash);font-size:.88rem}
+#drawer .rebuy-summary{display:grid;gap:12px;inline-size:100%;min-width:0}
+#drawer .rebuy-destination,#drawer .rebuy-total{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#drawer .rebuy-total{border-block-start:1px solid var(--line);padding-block-start:9px;font-size:.87rem}
+#drawer .rebuy-summary .rebuy-total span:last-child{display:flex;align-items:baseline;gap:7px}
+#drawer .rebuy-total strong{font-variant-numeric:tabular-nums;font-size:1.25rem;white-space:nowrap}
+#drawer .rebuy-summary small{flex-basis:auto;text-align:start;font-size:.78rem;color:var(--muted)}
+#drawer .rebuy-summary p.rebuy-note{font-size:.74rem;text-align:center;line-height:1.35}
+#drawer .rebuy-summary .btn{min-height:44px}
+@media(min-width:801px) and (min-aspect-ratio:11/10){
+ #drawer[data-presentation=rebuy][open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(258px,30%);grid-template-rows:auto minmax(0,1fr);column-gap:clamp(24px,4vw,52px);padding-inline:var(--edge)}
+ #drawer[data-presentation=rebuy] .dialog-head{grid-column:1/-1;padding-inline:0}
+ #drawer[data-presentation=rebuy] .dialog-content{grid-column:1;min-width:0;padding-inline:0 5px}
+ #drawer[data-presentation=rebuy] .dialog-foot{grid-column:2;grid-row:2;align-self:start;max-block-size:100%;overflow:auto;padding:16px 0;border:0}
+ #drawer[data-presentation=rebuy] .rebuy-summary{padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--soft)}
+}
+@media(max-width:800px),(max-aspect-ratio:11/10){
+ #drawer[data-presentation=rebuy] .dialog-content{padding-block:12px 20px}
+ #drawer[data-presentation=rebuy] .dialog-foot{padding-block:8px max(9px,env(safe-area-inset-bottom))}
+ #drawer .rebuy-box{gap:17px}
+ #drawer .rebuy-summary{gap:7px}
+ #drawer .rebuy-total{padding-block-start:5px}
+ #drawer .rebuy-total strong{font-size:1.13rem}
+ #drawer .rebuy-photo{inline-size:36px;block-size:38px}
+ #drawer .rebuy-choice{grid-template-columns:18px 36px minmax(0,1fr) auto;gap:6px;padding-inline:7px}
+ #drawer .rebuy-price{font-size:.84rem}
+}

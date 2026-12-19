@@ -45,6 +45,7 @@
  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15.5 4.2A2.5 2.5 0 0 0 13 3H6a3 3 0 0 0-3 3v7a2.5 2.5 0 0 0 2 2.5"/></symbol>
  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 13.2A2 2 0 0 0 8 21h8a2 2 0 0 0 2-1.8L19 6M10 10v7m4-7v7"/></symbol>
  <symbol id="store" viewBox="0 0 24 24"><path d="M4 12v9h16v-9M5 3h14l3 6a3.3 3.3 0 0 1-6.6 0 3.4 3.4 0 0 1-6.8 0A3.3 3.3 0 0 1 2 9ZM9 21v-6h6v6"/></symbol>
+ <symbol id="bookmark" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></symbol>
  <symbol id="ticket" viewBox="0 0 24 24"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4Zm11 0v2m0 3v2m0 3v2"/></symbol>
  <symbol id="board" viewBox="0 0 24 24"><path d="M4.5 9H8l11-5v15L8 14H4.5A2.5 2.5 0 0 1 2 11.5 2.5 2.5 0 0 1 4.5 9ZM8 9v5m-3 0 1.5 6h3L8 14m13-4a2.4 2.4 0 0 1 0 3"/></symbol>
  <symbol id="share" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.6"/><circle cx="18" cy="5" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M7.4 10.7 15.6 6.3M7.4 13.3l8.2 4.4"/></symbol>

@@ -130,14 +130,14 @@ with sync_playwright() as p:
         for page in (host, member):
             page.set_default_timeout(12000)
             page.on("pageerror", lambda error: errors.append(str(error)))
-        # Both apps start groups from the cart entry ("Đặt nhóm" / old /group-start link) with the default name.
+        # Both apps start groups with the same default name; v43 has a public entry page.
         if v43_host:
             host.goto(V43 + "/")
             host.locator("#topbar #nav [data-act=group]").click()
         else:
             host.goto(OFFICIAL + "/group-start")
         hu, mu = pane(host, v43_host), pane(member, not v43_host)
-        entry = host.locator("#cart-group-order")
+        entry = host.locator("#stage .v43-public-hub" if v43_host else "#cart-group-order")
         expect(entry).to_be_visible()
         expect(host.get_by_label("Tên nhóm")).to_have_count(0)
         entry.get_by_role("button", name="Tạo nhóm", exact=True).click()
@@ -156,8 +156,9 @@ with sync_playwright() as p:
             join.get_by_role("button", name="Vào nhóm").click()
         else:
             member.goto(V43 + "/#dat-hang-nhom")
-            mu.get_by_label("Link hoặc mã mời").fill(host_link)
-            mu.get_by_role("button", name="Xem nhóm").click()
+            join=member.locator("#stage .v43-public-hub")
+            join.get_by_label("Link hoặc mã mời").fill(host_link)
+            join.get_by_role("button", name="Xem nhóm").click()
         login(member, not v43_host, member_user)
         expect(member).to_have_url(room_url(not v43_host, code))
         mu.get_by_role("button", name="Tham gia nhóm").click()
@@ -225,8 +226,9 @@ with sync_playwright() as p:
         expect(mu.get_by_text(re.compile(r"^(Trạng thái: )?Đã giao$"))).to_be_visible()
         assert api("/products/" + SKU)["inventory"]["quantity"] == 0
         hu.get_by_role("button" if v43_host else "link", name="Lịch sử đơn nhóm").click()
-        expect(hu.get_by_role("heading", name="Lịch sử đơn nhóm")).to_be_visible()
-        expect(hu.get_by_role("button" if v43_host else "link", name=re.compile(group["name"]))).to_contain_text("Đã giao")
+        history_view=host.locator("#stage .v43-public-hub") if v43_host else hu
+        expect(history_view.get_by_role("heading", name="Lịch sử đơn nhóm")).to_be_visible()
+        expect(history_view.get_by_role("button" if v43_host else "link", name=re.compile(group["name"]))).to_contain_text("Đã giao")
         assert not errors, errors
         mctx.close()
         hctx.close()

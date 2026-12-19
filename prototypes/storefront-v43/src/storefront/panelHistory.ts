@@ -1,4 +1,5 @@
-export type Layer = 'dialog' | 'cart' | 'checkout' | 'payment' | 'orders' | 'order' | 'ads' | 'stores'
+import { accountTabForSlug, taskRoutes } from './routes.ts'
+export type Layer = 'dialog' | 'cart' | 'checkout' | 'payment' | 'orders' | 'order' | 'account' | 'vouchers' | 'groupHome' | 'groupHistory' | 'ads' | 'stores'
 type Entry = { layer: Layer; parent?: Layer; depth: number; url: string; base: string }
 export function createPanelHistory(){
  let active: Entry | null = null
@@ -27,6 +28,24 @@ export function createPanelHistory(){
   active=entry
   return true
  }
+ // Restore an existing native task entry on reload, never invent a parent for a cold link.
+ function restoreTask(){
+  const entry=history.state?.dopPanel as Entry|undefined
+  if(!entry||entry.url!==location.href||!Number.isSafeInteger(entry.depth)||entry.depth<1||
+     entry.depth>32||typeof entry.base!=='string')return false
+  const hash=location.hash.slice(1)
+  const valid=entry.layer==='account'?!!accountTabForSlug(hash):
+   entry.layer==='order'?/^don-hang\/[A-Za-z0-9_-]{1,100}$/.test(hash):
+   (['orders','ads','stores'] as const)
+    .some(layer=>entry.layer===layer&&taskRoutes[layer]===hash)
+  if(!valid||entry.parent&&entry.depth<2)return false
+  try{
+   const base=new URL(entry.base,location.href), current=new URL(location.href)
+   if(base.origin!==current.origin||base.pathname!==current.pathname||base.search!==current.search)return false
+  }catch{return false}
+  active=entry
+  return true
+ }
  function enter(layer:Layer, hash?:string){
   if (pending) return
   const base=active?.base ?? location.href
@@ -34,7 +53,7 @@ export function createPanelHistory(){
   if(active?.layer===layer && active.url === url)return
   const push=!active || (active.layer==='cart' && layer==='checkout') ||
    (active.layer==='checkout' && layer==='payment') ||
-   (active.layer==='orders'&&layer==='order') || (active.layer==='stores'&&layer==='dialog')
+   (active.layer==='orders'&&layer==='order') || (active.layer==='account'&&layer==='orders') || (active.layer==='stores'&&layer==='dialog')
   const depth=(active?.depth||0)+Number(push)
   const parent=push?active?.layer:active?.parent
   const entry: Entry={layer,depth,url,base,parent}
@@ -69,5 +88,5 @@ export function createPanelHistory(){
   }
   return false
  }
- return {enter,close,pop,restorePurchase,restoreRoom,detach:()=>{active=null},get closing(){return pending},get current(){return active?.layer},get parent(){return active?.parent}}
+ return {enter,close,pop,restorePurchase,restoreRoom,restoreTask,detach:()=>{active=null},get closing(){return pending},get current(){return active?.layer},get parent(){return active?.parent}}
 }

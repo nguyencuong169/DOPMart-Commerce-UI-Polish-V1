@@ -44,7 +44,7 @@ with sync_playwright() as p:
     # Storefront parity: groups get the fixed default name; there is no name field.
     expect(hd.get_by_label("Tên nhóm")).to_have_count(0)
     expect(hd.get_by_role("combobox",name="Thời gian mở nhóm")).to_have_text("30 phút")
-    hd.get_by_role("button",name="Tạo nhóm",exact=True).click()
+    host.locator("#stage .v43-public-hub").get_by_role("button",name="Tạo nhóm",exact=True).click()
     expect(host).to_have_url(re.compile("#tham-gia/[A-Za-z0-9_-]+"))
     expect(host.locator('#v43-group-checkout-page[data-stage=room]')).to_be_visible()
     expect(host.locator("#drawer[open]")).to_have_count(0)
@@ -212,9 +212,10 @@ with sync_playwright() as p:
     assert call("/commerce/group-orders",token=member_token)==[]
     snap(host,"complete")
     hd.get_by_role("button",name="Lịch sử đơn nhóm",exact=True).click()
-    expect(hd.get_by_role("heading",name="Lịch sử đơn nhóm",exact=True)).to_be_visible()
-    expect(hd.get_by_label("Tên nhóm")).to_have_count(0)
-    expect(hd.get_by_role("button",name=re.compile(GROUP))).to_be_visible()
+    history=host.locator("#stage .v43-public-hub")
+    expect(history.get_by_role("heading",name="Lịch sử đơn nhóm",exact=True)).to_be_visible()
+    expect(history.get_by_label("Tên nhóm")).to_have_count(0)
+    expect(history.get_by_role("button",name=re.compile(GROUP))).to_be_visible()
     snap(host,"history")
     assert not errors,errors
     print("PASS native V43 group: invite across login reload and extension, group and personal purchase paths after reload, no cross-cart leak, permissions, stale quote rejection, single COD order, live and fallback fulfilment, terminal cleanup and host-only history.")

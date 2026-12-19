@@ -5,6 +5,7 @@ import AppIcon from './AppIcon.vue'
 import IconButton from './common/IconButton.vue'
 
 const props = defineProps<{ initial:boolean; page?:string; menu?:boolean; signature?:boolean; purchaseStep?:number; title: string; back: string; sample: boolean; left: boolean; busy: boolean; notice: boolean; search: boolean;
+  presentation?:string; localBack?:()=>void; localBackLabel?:string;
   copy: { status: string; fallback: string }; version: number }>()
 const purchaseSteps = ['Giỏ hàng', 'Nhận hàng', 'Thanh toán']
 const input = useTemplateRef<HTMLTextAreaElement>('copy-input')
@@ -20,18 +21,18 @@ const emit = defineEmits<{ close: [] }>()
 <template>
   <DialogRoot :open="true" @update:open="open => { if (!open && !busy) emit('close') }">
     <DialogOverlay class="drawer-overlay" :class="{ 'search-overlay': search, 'menu-overlay': menu }" />
-    <DialogContent id="drawer" open :data-page="page||undefined" :class="{ continuing:!initial, left, 'has-notice': notice, 'search-drawer': search, 'navigation-panel': menu }"
+    <DialogContent id="drawer" open :data-page="page||undefined" :data-presentation="presentation" :class="{ continuing:!initial, left, 'has-notice': notice, 'search-drawer': search, 'navigation-panel': menu }"
       @open-auto-focus.prevent @close-auto-focus.prevent
-      @escape-key-down="event => { if (busy) event.preventDefault() }"
+      @escape-key-down="event => { if (busy || localBack) event.preventDefault(); if (!busy) localBack?.() }"
       @pointer-down-outside="event => { if (busy) event.preventDefault() }">
       <div class="dialog-head">
-        <button v-if="back" type="button" class="line-btn back" :data-act="back" title="Quay lại" aria-label="Quay lại">
+        <button v-if="back || localBack" type="button" class="line-btn back" :data-act="localBack ? undefined : back" :title="localBack ? (localBackLabel || 'Về chi tiết đơn') : 'Quay lại'" :aria-label="localBack ? (localBackLabel || 'Về chi tiết đơn') : 'Quay lại'" @click="localBack?.()">
           <span class="line-mark" aria-hidden="true"></span>
         </button>
         <svg v-if="menu" class="menu-brand" viewBox="0 0 246 56" aria-hidden="true" focusable="false"><use href="#logo" /></svg>
         <DialogTitle data-drawer-title tabindex="-1" :class="{ 'signature-title signature-display': signature }">{{ title }}</DialogTitle>
         <DialogDescription class="sr">{{ title }} · DOP Mart</DialogDescription>
-        <IconButton action="close" icon="close" label="Đóng" :disabled="busy" />
+        <IconButton v-if="!localBack" action="close" icon="close" label="Đóng" :disabled="busy" />
       </div>
       <ol v-if="purchaseStep" class="purchase-steps" :data-purchase-step="purchaseStep" aria-label="Các bước đặt hàng">
         <li v-for="(step, i) in purchaseSteps" :key="step"

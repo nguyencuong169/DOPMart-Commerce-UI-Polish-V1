@@ -4,6 +4,7 @@ import IconButton from './components/common/IconButton.vue'
 import type { StorefrontView } from './storefront/routes'
 import IconSprite from './components/IconSprite.vue'
 import { onBeforeUnmount, onMounted } from 'vue'
+import StorefrontFooter from './components/StorefrontFooter.vue'
 
 // The bar gains a veil only once content has scrolled under it.
 const markScrolled = () => document.getElementById('viewport')?.classList.toggle('is-scrolled', scrollY > 4)
@@ -67,6 +68,7 @@ const navigation: {action: string; name: string; label: string; caption?: string
 const isCurrent = (item: typeof navigation[number]) =>
   props.chrome.panel ? item.action === props.chrome.panel : item.section === props.chrome.department || item.views.includes(props.chrome.view)
 // Phone tab bar: top-level screens only; detail screens own the bottom edge.
+const footerNavigate=(path:string)=>{if(location.hash!=='#'+path)location.hash=path}
 const tabbarViews = ['home', 'shelf', 'shop', 'combo', 'group']
 </script>
 
@@ -125,6 +127,8 @@ const tabbarViews = ['home', 'shelf', 'shop', 'combo', 'group']
       <button type="button" data-act="group-mode-personal" class="group-mode-link">Mua cá nhân</button>
     </div>
     <main id="stage" tabindex="-1"></main>
+    <StorefrontFooter v-if="chrome.view==='about' || chrome.view==='group' || (chrome.view==='shop' && chrome.department===2)"
+      @navigate="footerNavigate" />
     <span class="sr" id="live" aria-live="polite"></span>
   </div>
   <div class="toast-wrap"><div id="toast" hidden role="status"></div></div>

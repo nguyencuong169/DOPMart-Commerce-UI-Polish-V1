@@ -1,5 +1,5 @@
 export const taskRoutes = {
- checkout:'nhan-hang', payment:'thanh-toan', orders:'don-hang', order:'don-hang', stores:'gian-hang',ads:'rao-vat',
+ checkout:'nhan-hang', payment:'thanh-toan', orders:'don-hang', order:'don-hang', account:'tai-khoan', vouchers:'voucher', groupHome:'dat-hang-nhom', groupHistory:'lich-su-nhom', stores:'gian-hang',ads:'rao-vat',
 } as const
 
 export const contentRoutes = {
@@ -18,3 +18,26 @@ export function isContentView(view: string): view is ContentView {
 export function contentViewForSlug(slug: string) {
  return (Object.keys(contentRoutes) as ContentView[]).find(view => contentRoutes[view].slug === slug)
 }
+
+export const accountRoutes = {
+ overview: {slug:'tai-khoan',title:'Tổng quan',icon:'person'},
+ profile: {slug:'ho-so',title:'Hồ sơ',icon:'edit-name'},
+ addresses: {slug:'so-dia-chi',title:'Sổ địa chỉ',icon:'home-icon'},
+ wallet: {slug:'vi-voucher',title:'Ví voucher',icon:'ticket'},
+ wishlist: {slug:'yeu-thich',title:'Yêu thích',icon:'heart'},
+} as const
+
+export type AccountTab = keyof typeof accountRoutes
+export function accountTabForSlug(slug:string):AccountTab|undefined {
+ return (Object.keys(accountRoutes) as AccountTab[]).find(key=>accountRoutes[key].slug===slug)
+}
+
+export const promotionSections = [
+ {id:'offers',slug:'khuyen-mai',title:'Món giảm giá',icon:'discount'},
+ {id:'vouchers',slug:'voucher',title:'Voucher',icon:'ticket'},
+] as const
+
+export const groupSections = [
+ {id:'start',slug:'dat-hang-nhom',title:'Bắt đầu',icon:'people'},
+ {id:'history',slug:'lich-su-nhom',title:'Lịch sử đơn nhóm',icon:'orders'},
+] as const

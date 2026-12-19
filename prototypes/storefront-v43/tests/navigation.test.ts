@@ -25,7 +25,7 @@ test('Three purchase steps restore on Back and Forward without duplicating entri
  const cart=()=>layers.enter('cart','gio-hang')
  const delivery=()=>layers.enter('checkout','nhan-hang')
  const payment=()=>layers.enter('payment','thanh-toan')
- const handlers={cart,checkout:delivery,payment,close:()=>{},dialog:()=>{},ads:()=>{},stores:()=>{},order:()=>{},orders:()=>{}}
+ const handlers={cart,checkout:delivery,payment,close:()=>{},dialog:()=>{},ads:()=>{},stores:()=>{},order:()=>{},orders:()=>{},account:()=>{},vouchers:()=>{},groupHome:()=>{},groupHistory:()=>{}}
  cart();delivery();payment()
  assert.equal(layers.current,'payment')
  assert.equal(layers.parent,'checkout')
@@ -48,4 +48,39 @@ test('Three purchase steps restore on Back and Forward without duplicating entri
  await closed
  assert.equal(location.href,'https://example.test/#san-pham')
  assert.equal(layers.current,undefined)
+})
+
+test('Native task refresh retains its valid parent without adding an entry', () => {
+ const location=new URL('https://example.test/#tai-khoan')
+ const entries:Array<{url:string;state:object}>=[{url:location.href,state:{}}]
+ let i=0
+ let cold=false
+ const history={
+  get state(){return cold?{}:entries[i]!.state},
+  pushState(state:object,_:string,url:string){entries.splice(++i,entries.length,{state,url});location.href=url},
+  replaceState(state:object,_:string,url:string){entries[i]={state,url};location.href=url},
+  go(n:number){i+=n;location.href=entries[i]!.url}
+ }
+ Object.assign(globalThis,{location,history})
+ const flow=createPanelHistory()
+ flow.enter('account','tai-khoan')
+ flow.enter('orders','don-hang')
+ const refreshed=createPanelHistory()
+ assert.ok(refreshed.restoreTask())
+ assert.equal(refreshed.parent,'account')
+ const entriesBefore=entries.length
+ refreshed.enter('orders','don-hang')
+ assert.equal(entries.length,entriesBefore)
+ history.go(-1)
+ assert.equal(location.hash,'#tai-khoan')
+ const publicPage=createPanelHistory()
+ publicPage.enter('groupHome','dat-hang-nhom')
+ assert.equal(createPanelHistory().restoreTask(),false)
+ cold=true
+ const direct=createPanelHistory()
+ assert.equal(direct.restoreTask(),false)
+ assert.equal(direct.parent,undefined)
+ cold=false
+ location.hash='#thanh-toan'
+ assert.equal(direct.restoreTask(),false)
 })

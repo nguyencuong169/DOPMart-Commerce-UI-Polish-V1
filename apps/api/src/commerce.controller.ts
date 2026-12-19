@@ -1,3 +1,4 @@
+import { publicVoucherCard } from './voucher-catalog';
 import { lineIdentity, resolveSaleUnit, type SellableProduct } from './sale-unit';
 import { merge, of, interval, filter, map, takeUntil, timer, concatMap, takeWhile } from "rxjs";
 import { invalidateGroup, groupInvalidations } from "./group-order-events";
@@ -349,6 +350,49 @@ export class CommerceController {
       where: { customerId: await this.customer(h), productId },
     });
     return { ok: true };
+  }
+  @Get("voucher-catalog") async voucherCatalog(@Headers("authorization") h?: string) {
+    const customerId = h ? await this.customer(h) : null;
+    const now = new Date();
+    const [wallet, redemptions] = customerId ? await Promise.all([
+      this.db.savedVoucher.findMany({where:{customerId},select:{promotionCode:true}}),
+      this.db.order.groupBy({
+        by:["promotionCode"],
+        where:{customerId,promotionCode:{not:null},OR:[{promotionKind:null},{promotionKind:{not:"shipping"}}],...effectivePromotionUsage},
+        _count:{_all:true},
+      }),
+    ]) : [[], []];
+    const saved = new Set(wallet.map(r=>r.promotionCode));
+    const own = new Map(redemptions.flatMap(r=>r.promotionCode ? [[r.promotionCode,r._count._all] as const] : []));
+    const personalCodes = [...new Set([...saved,...own.keys()])];
+    const promotions = await this.db.promotion.findMany({
+      where:{kind:{not:"shipping"},OR:[
+        {active:true,AND:[
+          {OR:[{startsAt:null},{startsAt:{lte:now}}]},
+          {OR:[{endsAt:null},{endsAt:{gt:now}}]},
+        ]},
+        ...(personalCodes.length?[{code:{in:personalCodes}}]:[]),
+      ]},
+      select:{code:true,kind:true,value:true,minimum:true,quantityLimit:true,active:true,startsAt:true,endsAt:true},
+      orderBy:[{startsAt:{sort:"desc",nulls:"last"}},{code:"asc"}],
+    });
+    const limited = promotions.filter(p=>p.quantityLimit>0).map(p=>p.code);
+    const usage = limited.length ? await this.db.order.groupBy({
+      by:["promotionCode"],where:{promotionCode:{in:limited},...effectivePromotionUsage},_count:{_all:true},
+    }) : [];
+    const currentUsage = new Map(usage.map(r=>[r.promotionCode,r._count._all]));
+    const live = promotions.map(p=>publicVoucherCard(p,currentUsage.get(p.code)??0,customerId?(own.get(p.code)??0):null,saved.has(p.code),now));
+    const currentCodes = new Set(live.map(p=>p.code));
+    const old = customerId ? [...own.keys()].filter(code=>!currentCodes.has(code)) : [];
+    const historical = old.length ? await this.db.order.findMany({
+      where:{customerId:customerId!,promotionCode:{in:old},OR:[{promotionKind:null},{promotionKind:{not:"shipping"}}],...effectivePromotionUsage},
+      distinct:["promotionCode"],orderBy:[{createdAt:"desc"},{id:"desc"}],
+      select:{promotionCode:true,promotionKind:true,promotionValue:true},
+    }) : [];
+    return {signedIn:!!customerId,offers:[...live,...historical.map(r=>({
+      code:r.promotionCode!,kind:r.promotionKind,value:r.promotionValue,minimum:null,
+      startsAt:null,endsAt:null,status:"archived",isNew:false,ownUses:own.get(r.promotionCode!)??0,saved:false,
+    }))]};
   }
   @Get("saved-vouchers") async savedVouchers(@Headers("authorization") h: string) {
     return this.db.savedVoucher.findMany({

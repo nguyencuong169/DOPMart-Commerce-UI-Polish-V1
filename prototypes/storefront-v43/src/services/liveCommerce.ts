@@ -1,7 +1,9 @@
+import type { VoucherCatalog } from '../domain/voucherCatalog.ts'
 import { readGuestCart, writeGuestCart } from '../../../../apps/storefront/src/utils/guestCart.ts'
 import { CUSTOMER_ACCESS_TOKEN_KEY } from '../../../../apps/storefront/src/utils/customerSession.ts'
 import { resolveApiBaseUrl } from '../../../../apps/storefront/src/utils/apiBase.ts'
 import type { CartItem } from '../../../../apps/storefront/src/types/index.ts'
+import type { RebuyCartLine, RebuyLine, RebuyProduct } from '../domain/rebuy.ts'
 import type { Combo, Product } from '../domain/catalog.ts'
 
 type ServerLine = { productId:string; unitId?:string; quantity:number; unitMultiplier?:number }
@@ -140,6 +142,33 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
   if(saved.find(x=>x.id===line.id)?.qty!==next.qty)throw Error('Trình duyệt không lưu được giỏ. Hãy đăng nhập rồi thử lại.')
   return saved.reduce((n,x)=>n+x.qty,0)
  }
+ // Rebuy is account-only. It must not use the browsing destination or guest cart.
+ async function rebuySnapshot(session:string) {
+  if(!session||token()!==session)throw Error('Phiên đăng nhập đã thay đổi.')
+  const [products,cart]=await Promise.all([
+   requestJson<RebuyProduct[]>('/products','GET',undefined,null),
+   api<RebuyCartLine[]>('/cart',session),
+  ])
+  if(token()!==session)throw Error('Phiên đăng nhập đã thay đổi.')
+  if(!Array.isArray(products)||!Array.isArray(cart))throw Error('Chưa tải được giá và tồn kho hiện tại.')
+  return {products,cart}
+ }
+ async function addRebuyLine(session:string,row:RebuyLine,stillCurrent:()=>boolean) {
+  if(!session||token()!==session||!stillCurrent())return 'stopped'
+  const latest=await api<RebuyCartLine[]>('/cart',session)
+  if(!stillCurrent()||token()!==session)return 'stopped'
+  const exact=latest.find(r=>r.productId===row.productId&&(r.unitId??'')===row.unitId)
+  const before=exact?.quantity??0
+  if(before!==row.before||row.quantity<1||before+row.quantity>99)return 'changed'
+  try{
+   await api('/cart/'+encodeURIComponent(row.productId),session,'PUT',{unitId:row.unitId,quantity:before+row.quantity})
+   return 'added'
+  }catch(e){
+   if([400,401,403,404,409,422].includes((e as {status?:number}).status??0))return 'rejected'
+   // A lost response may still have committed the write. Do not send it again.
+   return 'unknown'
+  }
+ }
  async function favorite(item:Product|Combo){
   const key=token()
   if(!key)return null
@@ -149,5 +178,5 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
   await api('/wishlist/'+encodeURIComponent(productId),key,saved?'DELETE':'PUT')
   return !saved
  }
- return {count,add,favorite,token,authenticate,logout,account,cartRows,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
+ return {count,add,favorite,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,authenticate,logout,account,cartRows,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
 }
