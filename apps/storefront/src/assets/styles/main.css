@@ -36,3 +36,6 @@
 @import "./components/commerce-adaptive-grid.css";
 
 @import "./components/product-floor.css";
+
+/* Home deals bento and combo rows, after every shared card grid. */
+@import "./pages/home-deals.css";

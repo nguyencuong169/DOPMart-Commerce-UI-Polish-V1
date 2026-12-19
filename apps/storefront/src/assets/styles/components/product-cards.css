@@ -1863,6 +1863,43 @@
   overflow: hidden;
 }
 
+.commerce-product-card .product-media:has(> .commerce223-combo-art) {
+  container: combo-stage / inline-size;
+}
+
+/* Pack photos are square with wide transparent margins. In a narrow cell the square
+   shrank to the cell width and the pack looked tiny next to single-product cards, so
+   the photo may run past its cell sideways: only the transparent margins overlap and
+   the pack is sized by the cell height instead. */
+.commerce-product-card .commerce223-combo-slot {
+  overflow: visible;
+}
+.commerce-product-card .commerce223-combo-slot > img {
+  flex: none;
+  width: 155%;
+  max-width: none;
+  height: 100%;
+  margin-inline: -27.5%;
+}
+
+/* Packs side by side at one scale when each gets about 62px; narrower cards keep
+   the compact 1 + 2 / 2 x 2 arrangement. */
+@container combo-stage (min-width: 190px) {
+  .commerce-product-card .commerce223-combo-art[data-count="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .commerce-product-card .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:first-child {
+    grid-row: auto;
+  }
+}
+@container combo-stage (min-width: 250px) {
+  .commerce-product-card .commerce223-combo-art[data-count="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
 .commerce-product-card .commerce223-combo-art:has(.commerce223-combo-more) {
   padding-bottom: 20px;
 }

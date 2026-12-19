@@ -6,7 +6,7 @@ test('homepage uses one merchandising rail and does not overflow',async({page})=
     await page.goto('/');
     await expect(page.locator('#best-shelf .commerce-product-card').first()).toBeVisible();
     const rail=await page.locator('#best-shelf > .container').boundingBox();
-    for(const selector of ['#categories-bar > .container','#combo-shelf > .container','#promo-banners > .container']){
+    for(const selector of ['#categories-bar > .container','#combo-shelf > .container','#sale-shelf > .container']){
       const box=await page.locator(selector).boundingBox();
       expect(Math.abs(box!.x-rail!.x)).toBeLessThan(1);
       expect(Math.abs(box!.width-rail!.width)).toBeLessThan(1);

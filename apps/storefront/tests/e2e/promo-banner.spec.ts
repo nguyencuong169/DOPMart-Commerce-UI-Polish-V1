@@ -32,36 +32,83 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-test('combo and voucher tiles state concrete savings and how the code stacks', async ({ page }) => {
+test('combo header and deals voucher state concrete savings and how the code stacks', async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    const promo = page.locator('#promo-banners');
-    await expect(promo.getByRole('heading', { name: 'Combo ăn vặt, rẻ hơn mua lẻ' })).toBeVisible();
+    const combo = page.locator('#combo-shelf');
+    await expect(combo.getByRole('heading', { name: 'DOP Combo' })).toBeVisible();
+    await expect(combo.locator('.home-combos-head')).toContainText('Combo ăn vặt, rẻ hơn mua lẻ.');
     // Matches the card badge (rounded down) and ignores the sold-out 50% combo.
-    await expect(promo).toContainText('Tiết kiệm đến 14%.');
-    await expect(promo.getByRole('button', { name: 'Xem combo' })).toBeVisible();
+    await expect(combo.locator('.home-combos-head')).toContainText('Tiết kiệm đến 14%.');
+    await expect(combo.getByRole('button', { name: 'Xem combo' })).toBeVisible();
+    // Three combos in two columns leave one cell; it leads to every combo, and only exists on wide screens.
+    const more = combo.getByRole('button', { name: 'Xem tất cả combo' });
+    if (width >= 1200) await expect(more).toBeVisible();
+    else await expect(more).toBeHidden();
 
-    await expect(promo.getByRole('heading', { name: 'Giảm thêm cho cả đơn' })).toBeVisible();
+    // Both bands share one head: title, the biggest saving, a pill action.
+    const deals = page.locator('#sale-shelf .home-band-head');
+    await expect(deals.getByRole('heading', { name: 'DOP Deals' })).toBeVisible();
+    await expect(deals).toContainText('Giảm đến 20% hôm nay.');
+    await expect(deals.getByRole('button', { name: 'Xem tất cả' })).toBeVisible();
+
+    const voucher = page.locator('#sale-shelf .deals-voucher');
+    await expect(voucher.getByRole('heading', { name: 'Giảm thêm cho cả đơn' })).toBeVisible();
     // The lowest-minimum percent code is shown even though it is last in the API response.
-    await expect(promo).toContainText('Giảm 10% cho đơn từ 50.000đ.');
-    await expect(promo).toContainText('Dùng cùng hàng giảm giá và combo, mỗi đơn 1 mã.');
-    await expect(promo.locator('.promo-ticket')).toContainText('DOP10');
-    await expect(promo.getByRole('link', { name: 'Xem mã giảm giá' })).toHaveAttribute('href', '/deals');
+    await expect(voucher).toContainText('Giảm 10% cho đơn từ 50.000đ.');
+    await expect(voucher).toContainText('Dùng cùng hàng giảm giá và combo, mỗi đơn 1 mã.');
+    await expect(voucher.locator('.deals-voucher-ticket')).toContainText('DOP10');
+    await expect(voucher.getByRole('link', { name: 'Xem mã giảm giá' })).toHaveAttribute('href', '/deals');
 
-    // Retired slogans must not come back, and the group banner keeps the "nhóm" wording to itself.
+    // The old standalone banner is gone, and retired slogans must not come back.
+    await expect(page.locator('#promo-banners')).toHaveCount(0);
     for (const text of ['Mua chung', 'Săn deal', 'Khám phá combo', 'Voucher DOP']) {
-      await expect(promo.getByText(text)).toHaveCount(0);
+      await expect(voucher.getByText(text)).toHaveCount(0);
+      await expect(combo.locator('.home-combos-head').getByText(text)).toHaveCount(0);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
 
-test('voucher tile falls back when there is no percent code', async ({ page }) => {
+test('deals voucher falls back when there is no percent code', async ({ page }) => {
   await page.route('**/api/promotions', route => route.fulfill({ json: [promotions[1]] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const promo = page.locator('#promo-banners');
-  await expect(promo.getByRole('heading', { name: 'Mã giảm giá tại DOP Mart' })).toBeVisible();
-  await expect(promo).toContainText('Xem các mã giảm giá đang có tại DOP Mart.');
+  const voucher = page.locator('#sale-shelf .deals-voucher');
+  await expect(voucher.getByRole('heading', { name: 'Mã giảm giá tại DOP Mart' })).toBeVisible();
+  await expect(voucher).toContainText('Xem các mã giảm giá đang có tại DOP Mart.');
+});
+
+test('deals and combo switch between list and grid, and remember the choice', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    for (const [shelf, list, grid] of [
+      ['#sale-shelf', '.home-deals-grid--wide', '.home-deals-tiles'],
+      ['#combo-shelf', '.home-combo-list', '.commerce-combo-grid'],
+    ] as const) {
+      const section = page.locator(shelf);
+      const toList = section.getByRole('button', { name: 'Xem dạng danh sách' });
+      const toGrid = section.getByRole('button', { name: 'Xem dạng lưới' });
+      // List is the default design.
+      await expect(toList).toHaveAttribute('aria-pressed', 'true');
+      await expect(section.locator(list)).toBeVisible();
+      await toGrid.click();
+      await expect(toGrid).toHaveAttribute('aria-pressed', 'true');
+      await expect(section.locator(grid)).toBeVisible();
+      await expect(section.locator(list)).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+    await page.reload();
+    await expect(page.locator('#sale-shelf .home-deals-tiles')).toBeVisible();
+    await expect(page.locator('#combo-shelf .commerce-combo-grid')).toBeVisible();
+    // The grid's last row is closed by the link to every combo.
+    await expect(page.locator('#combo-shelf .commerce-combo-grid').getByRole('button', { name: 'Xem tất cả combo' })).toBeVisible();
+    await page.locator('#sale-shelf').getByRole('button', { name: 'Xem dạng danh sách' }).click();
+    await expect(page.locator('#sale-shelf .home-deals-grid--wide')).toBeVisible();
+    await page.evaluate(() => localStorage.clear());
+  }
 });

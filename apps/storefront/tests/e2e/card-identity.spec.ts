@@ -65,11 +65,12 @@ test('stock is mentioned only when it is low', async ({ page }) => {
   await expect(shelf.getByText('Sắp hết · còn 3')).toHaveCount(1);
 });
 
-test('banners alternate with shelves: group order after the first shelf, promo after deals', async ({ page }) => {
+test('group banner follows the first shelf; deals carry the voucher and precede combo', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await expect(page.locator('#group-order-banner')).toHaveCount(1);
-  await expect(page.locator('#promo-banners')).toHaveCount(1);
+  await expect(page.locator('#promo-banners')).toHaveCount(0);
+  await expect(page.locator('#sale-shelf .deals-voucher')).toHaveCount(1);
   const ids = await page.locator('#storefront-view > *').evaluateAll(els => els.map(el => el.id).filter(Boolean));
   const at = (id: string) => ids.indexOf(id);
   const shelves = ids.filter(value => value.endsWith('-shelf'));
@@ -79,17 +80,6 @@ test('banners alternate with shelves: group order after the first shelf, promo a
   for (const id of shelves.filter(value => value !== 'new-shelf')) {
     expect(at(id)).toBeGreaterThan(at('group-order-banner'));
   }
-
-  // The combo/voucher banner sits after the deals shelf and before the shelves that follow it.
-  expect(at('promo-banners')).toBeGreaterThan(at('sale-shelf'));
-  for (const id of shelves.filter(value => !['new-shelf', 'sale-shelf'].includes(value))) {
-    expect(at(id)).toBeGreaterThan(at('promo-banners'));
-  }
-
-  // Two banners never touch: a shelf always sits between them.
-  const between = ids.slice(
-    Math.min(at('group-order-banner'), at('promo-banners')) + 1,
-    Math.max(at('group-order-banner'), at('promo-banners')),
-  );
-  expect(between.some(value => value.endsWith('-shelf'))).toBe(true);
+  // The red deals band sits right before the cream combo band.
+  if (at('combo-shelf') >= 0 && at('sale-shelf') >= 0) expect(at('combo-shelf')).toBe(at('sale-shelf') + 1);
 });

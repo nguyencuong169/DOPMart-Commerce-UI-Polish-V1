@@ -42,8 +42,8 @@ test('homepage combo shelf, six wide catalog columns and a balanced masthead on 
     await page.setViewportSize({width,height:900});
     await page.goto('/');
     await expect(page.locator('#combo-shelf .commerce-combo-card')).toHaveCount(5);
-    const comboColumns = width >= 1720 ? 5 : width >= 1360 ? 4 : width >= 1100 ? 3 : 2;
-    expect(await page.locator('#combo-shelf .commerce-combo-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(comboColumns);
+    // Home lists combos in one column, two from 1200px so wide rows do not leave a gap.
+    expect(await page.locator('#combo-shelf .home-combo-list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(width >= 1200 ? 2 : 1);
     for(let i=0;i<3;i++){
       await page.locator('.campaign-tab').nth(i).click();
       await expect(page.locator('.campaign-tab').nth(i)).toHaveAttribute('aria-pressed','true');
