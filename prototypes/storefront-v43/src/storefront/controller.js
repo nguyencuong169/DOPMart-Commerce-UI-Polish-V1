@@ -32,6 +32,7 @@ import { addsToGroup, cartWord, groupPaused } from '../domain/addTarget'
 import { showroomTiming } from './motionTiming'
 import { extractProductTheme, primeProductTheme } from '../domain/productTheme'
 import { createHtmlShelfMotion } from './htmlShelfMotion'
+import { createShelfTouch, createShelfWheel, horizontalSwipe, leavesSwipeAxis, nextShelfRow, shelfRowStops } from './shelfNavigation'
 import { captureShelfFlight, pinShelfFlight, playShelfFlight, shelfFlightTarget } from './shelfProductFlight'
 import { leaveSpatialHome } from './spatialMotion'
 import { usesLightStage, refreshStageContrast } from './stageContrast'
@@ -266,22 +267,59 @@ let shelfEvents=null
 function mountShelf(screen){
  const events=new AbortController()
  const grid=$('.shelf-grid',screen),markers=$('.pages',screen)
- // A horizontal swipe changes the category. Vertical scrolling and zoom stay native.
- let start=null,swiped=false
- grid.addEventListener('pointerdown',event=>{
-  swiped=false
-  start=event.isPrimary&&event.button===0?event:null
- },{signal:events.signal})
- window.addEventListener('pointercancel',()=>{start=null},{signal:events.signal})
+ // Touch owns touch swipes. Pointer events are only for mouse/pen so a
+ // physical touch cannot navigate twice through pointerup + touchend.
+ const shelfTouch=createShelfTouch()
+ let pointerStart=null,swiped=false
+ const eligible=target=>shelfInputAllowed(screen)&&target instanceof Element&&grid.contains(target)&&
+  !target.closest('.card-controls,.touch-cart,input,textarea,select,[contenteditable],button:not(.shop-card-link),a:not(.shop-card-link)')
+ const resetInput=()=>{shelfTouch.cancel();pointerStart=null;swiped=false}
+ const swipe=(direction,event)=>{
+  if(!direction||!shelfInputAllowed(screen)||event.defaultPrevented||!event.cancelable)return
+  // Suppress the compatibility click even at a catalog boundary.
+  event.preventDefault()
+  shelfCategory(direction)
+  swiped=true // filterShop invalidates the old contact, not its compatibility click
+ }
+ const opts={signal:events.signal,passive:true}
+ window.addEventListener('touchstart',event=>{
+  resetInput()
+  shelfTouch.start(event.touches,eligible(event.target),revision)
+ },opts)
+ window.addEventListener('touchmove',event=>{
+  // Reserve only clear horizontal motion while cancelable. Native vertical
+  // scrolling/pinch remain untouched; an uncancelable end cannot navigate.
+  const horizontal=shelfTouch.move(event.touches,shelfInputAllowed(screen)&&!event.defaultPrevented,revision)
+  if(horizontal&&event.cancelable)event.preventDefault()
+ },{signal:events.signal,passive:false})
+ window.addEventListener('touchend',event=>{
+  // end() always retires the contact, even on a blocked/malformed end.
+  const direction=shelfTouch.end(event.changedTouches,event.touches.length,
+   shelfInputAllowed(screen)&&event.cancelable&&!event.defaultPrevented,revision)
+  swipe(direction,event)
+ },{signal:events.signal,passive:false})
+ window.addEventListener('touchcancel',resetInput,opts)
+ window.addEventListener('pointerdown',event=>{
+  if(event.pointerType==='touch')return
+  resetInput()
+  if(event.isPrimary&&event.button===0&&eligible(event.target))
+   pointerStart={pointerId:event.pointerId,clientX:event.clientX,clientY:event.clientY,revision}
+ },opts)
+ window.addEventListener('pointermove',event=>{
+  if(pointerStart&&event.pointerId===pointerStart.pointerId&&leavesSwipeAxis(pointerStart,event))pointerStart=null
+ },opts)
+ window.addEventListener('pointercancel',event=>{
+  if(pointerStart?.pointerId===event.pointerId)pointerStart=null
+ },opts)
  window.addEventListener('pointerup',event=>{
-  if(!start||start.pointerId!==event.pointerId)return
-  const dx=event.clientX-start.clientX,dy=event.clientY-start.clientY
-  start=null
-  if(Math.abs(dx)<=50||Math.abs(dx)<=Math.abs(dy)*1.6||drawerOpen)return
-  swiped=true
-  if(playing)stopReel()
-  step(dx<0?1:-1)
- },{signal:events.signal})
+  if(event.pointerType==='touch'||!pointerStart||pointerStart.pointerId!==event.pointerId)return
+  const start=pointerStart
+  pointerStart=null
+  if(start.revision===revision)swipe(horizontalSwipe(start,event),event)
+ },{signal:events.signal,passive:false})
+ window.addEventListener('blur',resetInput,opts)
+ window.addEventListener('pagehide',resetInput,opts)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput()},opts)
  grid.addEventListener('click',event=>{
   if(swiped&&event.detail){
    event.stopPropagation()
@@ -340,7 +378,7 @@ function mountShelf(screen){
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(size):null
  observer?.observe(grid)
  size()
- return {size,enter:motion.enter,leave:motion.leave,topFor(page){return anchors[Math.max(0,Math.min(anchors.length-1,page-1))]??0},destroy(){events.abort();observer?.disconnect();motion.destroy()}}
+ return {size,resetInput,enter:motion.enter,leave:motion.leave,topFor(page){return anchors[Math.max(0,Math.min(anchors.length-1,page-1))]??0},destroy(){events.abort();observer?.disconnect();motion.destroy()}}
 }
 function liveShelfItems(category,filters){
  if(catalogState==='demo')return collectionIds(0,category)
@@ -354,7 +392,8 @@ function liveShelfTitle(category,filters){
  return filters?.category==='combo'?'Combo':shelfLabel(category)
 }
 function filterShop(category){
- if(route.view!=='shelf'||stage.lastElementChild?.inert||!currentShelfOptions().some(o=>o.value===category))return
+ if(!shelfInputAllowed(stage.lastElementChild)||!currentShelfOptions().some(o=>o.value===category&&!o.disabled))return
+ retireShelfInput()
  if(route.filters){
   const next={...route.filters,...(category===newFilter?{category:'all',quick:'new'}:{
    category:liveCategories.find(c=>c.value===category)?.id??'all',quick:route.i===newFilter?'all':route.filters.quick,
@@ -670,6 +709,8 @@ function focusReturnedCard(screen,ids){
 async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilters){
  if(!groupCheckoutHost.hidden){clearGroupCheckoutPage();layers.detach();native.invalidate()}
  if(mode==='push'&&viewport.classList.contains('spatial-page-busy'))return
+ retireShelfInput()
+ if(route.view==='shelf'&&mode==='push')window.scrollTo({top:window.scrollY,behavior:'instant'})
  if(mode!=='push'){
   if(pageMotion){
    const old=pageMotion
@@ -682,8 +723,8 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  if(view==='shop'&&i===4&&mode==='history')scroll=history.state?.comboY??scroll
  const filters=view==='shelf'&&catalogState!=='demo'?(requestedFilters??readListFilters({},i)):undefined
  if(filters)i=catalogShelf(filters)
- const restoreShelfScroll=view==='shelf'&&mode==='history'&&typeof history.state?.shelfY==='number'
- if(restoreShelfScroll)scroll=history.state.shelfY
+ const restoreShelfScroll=view==='shelf'&&(mode==='history'||mode==='initial')&&Number.isFinite(history.state?.shelfY)
+ if(restoreShelfScroll)scroll=Math.max(0,history.state.shelfY)
  if(drawerOpen)closeDrawer()
  if(layers.closing)await layers.closing
  toast.hidden=true
@@ -709,7 +750,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   setShelfTitle($('.shelf-heading h1',before),title)
   grid.setAttribute('aria-label',title)
   shelfEvents.size()
-  window.scrollTo(0,restoreShelfScroll?scroll:shelfEvents.topFor(filters.page))
+  window.scrollTo({top:restoreShelfScroll?scroll:shelfEvents.topFor(filters.page),behavior:'instant'})
   syncProducts()
   syncChrome(view,i)
   $('#live').textContent=title+', '+products.length+' sản phẩm'
@@ -725,6 +766,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   if(view==='detail'&&searchReturn)detailIds=detailSequence(i,shopOrigin)
   const list=$('.combo-scroll',before)
   if(list)list.scrollTop=scroll
+  else if(view==='shelf')window.scrollTo({top:scroll,behavior:'instant'})
   else window.scrollTo(0,scroll)
   updateCart();return
  }
@@ -1037,6 +1079,7 @@ function stopReel(){
 function playReel(){
  stopReel()
  if(drawerOpen)closeDrawer()
+ retireShelfInput()
  playing=true
  viewport.classList.add('playing')
  const at=(ms,task)=>reelTimers.push(setTimeout(task,ms))
@@ -1113,9 +1156,7 @@ function openHash(initial=false,url=location){
 function step(d){
  if(route.view==='shop'||route.view==='group'||isContentView(route.view))return
  if(route.view==='shelf'){
-  const index=currentShelfOptions().findIndex(option=>option.value===route.i)
-  const next=currentShelfOptions()[index+d]
-  if(next)filterShop(next.value)
+  shelfCategory(d)
   return
  }
  if(route.view==='detail'){
@@ -1171,6 +1212,7 @@ function closeGroupRoomPage(){
  nextTick(()=>$('#stage',viewport)?.focus({preventScroll:true}))
 }
 function showGroupRoomPage({code,title,body,foot,focus,preserve=false,review=false}){
+ retireShelfInput()
  const hash='tham-gia/'+code
  const keep=preserve&&Boolean($('[data-stage=room]',groupCheckoutHost))&&location.hash==='#'+hash
  const focused=keep?document.activeElement:null
@@ -1196,6 +1238,7 @@ function isGroupReviewEntry(code){
  return location.hash==='#tham-gia/'+code&&history.state?.dopGroupReview===code
 }
 function showGroupCheckoutPage({code,step,groupName,title,body,foot,back,busy}){
+ retireShelfInput()
  const before=readGroupCheckoutPath(location.hash)
  const roomHash='#tham-gia/'+code
  const priorPanel=history.state?.dopPanel
@@ -1239,6 +1282,7 @@ function leaveGroupCheckoutPage(code){
 
 function panel(title,content=null,foot=null,back='',left=false,notice=false,
  {search=false,customer=false,focus='[data-drawer-title]',layer='dialog',orderId='',hash,nativePanel=false,preserve=false,headerAction='',menu=false,signature=false,presentation,localBack,localBackLabel}={}){
+ retireShelfInput()
  if(live&&!nativePanel)native.invalidate()
  if(!groupCheckoutHost.hidden)clearGroupCheckoutPage()
  const page=taskRoutes[layer]
@@ -2669,79 +2713,103 @@ window.addEventListener('keydown',e=>{
   step(e.key==='ArrowLeft'?-1:1)
  }
 })
+// Outside the catalog, preserve the original stage gesture, with the same
+// cancellation hygiene. Catalog contacts are exclusively owned by mountShelf.
 stage.addEventListener('touchstart',e=>{
- dragStart=e.target.closest('.home-collections,.shelf-grid')?null:e.touches[0]
-},{passive:true})
-let shelfTouch=null
-stage.addEventListener('touchstart',e=>{
- shelfTouch=route.view==='shelf'&&e.touches.length===1&&e.target.closest('.shelf-grid')?e.touches[0]:null
+ dragStart=route.view==='shelf'||e.touches.length!==1||e.target.closest('.home-collections,.shelf-grid')?null:e.touches[0]
 },{passive:true})
 stage.addEventListener('touchend',e=>{
- if(!shelfTouch||drawerOpen)return
- const t=e.changedTouches[0],dx=t.clientX-shelfTouch.clientX,dy=t.clientY-shelfTouch.clientY
- shelfTouch=null
- if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.8)shelfCategory(dx<0?1:-1)
-},{passive:true})
-stage.addEventListener('touchend',e=>{
- if(!dragStart||drawerOpen)return
- const t=e.changedTouches[0],dx=t.clientX-dragStart.clientX,dy=t.clientY-dragStart.clientY
+ const start=dragStart
+ dragStart=null
+ if(!start||route.view==='shelf'||drawerOpen||!groupCheckoutHost.hidden||e.touches.length)return
+ const t=Array.from(e.changedTouches).find(t=>t.identifier===start.identifier)
+ if(!t)return
+ const dx=t.clientX-start.clientX,dy=t.clientY-start.clientY
  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.6){
   if(playing)stopReel()
   step(dx<0?1:-1)
  }
- dragStart=null
 },{passive:true})
 stage.addEventListener('touchcancel',()=>dragStart=null)
-// Catalog, wheel: one notch moves exactly one product row (rows 1-2 → 2-3 → 3-4 …).
-// A trackpad flick is one gesture: further events within the burst are absorbed.
-// Catalog, sideways (trackpad swipe, Shift+wheel, touch swipe): previous/next category.
+function shelfInputAllowed(screen){
+ return route.view==='shelf'&&screen===stage.lastElementChild&&screen?.classList.contains('shelf')&&
+  !screen.inert&&!viewport.hidden&&!drawerOpen&&!layers.closing&&groupCheckoutHost.hidden&&!playing&&!submission&&
+  !viewport.classList.contains('spatial-page-busy')&&!$('.shelf-flight-return-scene',stage)&&
+  !document.querySelector('.v43-inbox[open],.v43-inbox[data-open=true]')
+}
 function shelfStops(){
  const grid=$('#stage>.screen:last-child .shelf-grid')
- if(!grid)return []
- const bar=$('#stage>.screen:last-child .shelf-links')
- const cover=Math.max($('#topbar')?.getBoundingClientRect().bottom??0,bar&&getComputedStyle(bar).position!=='static'?bar.getBoundingClientRect().bottom:0)
- const tops=[...new Set($$('.item',grid).filter(el=>el.offsetParent).map(el=>Math.round(el.getBoundingClientRect().top+scrollY)))].sort((a,b)=>a-b)
- const max=document.documentElement.scrollHeight-innerHeight
- // Row 1 is the resting position (top of page); each next stop puts the next row just under the bars.
- return [0,...tops.slice(1).map(top=>Math.min(max,Math.max(0,top-cover-12)))].filter((y,i,all)=>i===0||y>all[i-1]+4)
+ if(!grid)return [0]
+ // Layout positions (offsetTop), rather than animated rectangles or the
+ // currently transforming heading, keep row stops stable while cards enter.
+ const rows=$$('.item',grid).filter(el=>el.offsetParent).map(el=>el.offsetTop)
+ return shelfRowStops(rows,document.documentElement.scrollHeight-innerHeight)
 }
-function shelfCategory(step){
- const chips=$$('#stage>.screen:last-child .shop-filters button:not([disabled])')
- const at=chips.findIndex(b=>b.getAttribute('aria-pressed')==='true')
- const next=chips[at+step]
+function shelfCategory(direction){
+ const screen=stage.lastElementChild
+ if(!shelfInputAllowed(screen))return false
+ const options=currentShelfOptions().filter(o=>!o.disabled)
+ const at=options.findIndex(o=>o.value===route.i)
+ const next=options[at+direction]
  if(at<0||!next)return false
- next.click();next.scrollIntoView({block:'nearest',inline:'nearest'})
+ filterShop(next.value)
+ // Only scroll the overflow strip, never the document whose position the
+ // category/nav history owns. Re-query after Vue has updated the selection.
+ nextTick(()=>{
+  if(!shelfInputAllowed(screen)||route.i!==next.value)return
+  const strip=$('.shop-filters',screen),chip=strip&&$('button[aria-pressed=true]',strip)
+  if(!chip)return
+  const a=strip.getBoundingClientRect(),b=chip.getBoundingClientRect()
+  if(b.left<a.left)strip.scrollLeft+=b.left-a.left
+  else if(b.right>a.right)strip.scrollLeft+=b.right-a.right
+ })
  return true
 }
-let rowWheelUntil=0,sideWheel=0,sideUntil=0
+const shelfWheel=createShelfWheel()
+let rowTarget=null,rowTargetTime=0
+function retireShelfInput(){
+ shelfEvents?.resetInput()
+ shelfWheel.interrupt(performance.now())
+ rowTarget=null
+}
+function resetShelfWheel(){
+ shelfWheel.reset()
+ rowTarget=null
+}
+window.addEventListener('blur',resetShelfWheel,{passive:true})
+window.addEventListener('pagehide',resetShelfWheel,{passive:true})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetShelfWheel()})
+window.addEventListener('scrollend',()=>{rowTarget=null},{passive:true})
+for(const event of ['pointerdown','touchstart','keydown'])
+ window.addEventListener(event,()=>{rowTarget=null},{passive:true})
+window.addEventListener('resize',resetShelfWheel,{passive:true})
 window.addEventListener('wheel',e=>{
- if(route.view!=='shelf'||drawerOpen||!groupCheckoutHost.hidden||playing||e.ctrlKey||e.target.closest?.('.shelf-links,.dialog,#drawer'))return
- const sideways=e.shiftKey?e.deltaY:e.deltaX
- if(Math.abs(sideways)>Math.abs(e.shiftKey?0:e.deltaY)){
-  e.preventDefault()
-  if(Date.now()<sideUntil){sideUntil=Date.now()+220;return}
-  sideWheel+=sideways
-  if(Math.abs(sideWheel)<60)return
-  const dir=sideWheel>0?1:-1;sideWheel=0;sideUntil=Date.now()+650
-  shelfCategory(dir)
+ const time=performance.now()
+ if(!shelfInputAllowed(stage.lastElementChild)||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||
+    e.target.closest?.('.shelf-links,.dialog,#drawer-host,#topbar,.app-tabbar,.group-mode-signal,.toast-wrap,.pages,.card-controls,.touch-cart,input,textarea,select,[contenteditable]')){
+  shelfWheel.interrupt(time)
+  rowTarget=null
   return
  }
- if(mobile.matches||Math.abs(e.deltaY)<1)return
- const stops=shelfStops()
- if(stops.length<2)return
- e.preventDefault()
- if(Date.now()<rowWheelUntil){rowWheelUntil=Date.now()+160;return}
- rowWheelUntil=Date.now()+(reduce.matches?220:460)
- const y=scrollY,dir=e.deltaY>0?1:-1
- let at=0
- for(let i=0;i<stops.length;i++)if(stops[i]<=y+6)at=i
- if(dir<0&&stops[at]<y-6)at++ // between stops: going up lands on the stop above
- const target=stops[Math.max(0,Math.min(stops.length-1,at+dir))]
- if(Math.abs(target-y)>2)window.scrollTo({top:target,behavior:reduce.matches?'auto':'smooth'})
+ const mode=e.deltaMode // Read mode before deltas (browser compatibility).
+ const action=shelfWheel.sample({x:e.deltaX,y:e.deltaY,mode,shift:e.shiftKey,time,height:innerHeight},!mobile.matches)
+ if(action.consume&&e.cancelable)e.preventDefault()
+ if(!e.cancelable||!action.consume)return
+ if(action.category){
+  rowTarget=null
+  shelfCategory(action.category)
+ }else if(action.row){
+  const stops=shelfStops(),y=window.scrollY
+  // Rapid discrete wheel notches can arrive before smooth scrolling ends.
+  const origin=rowTarget!==null&&time-rowTargetTime<450?rowTarget:y
+  const target=nextShelfRow(stops,origin,action.row)
+  rowTarget=target;rowTargetTime=time
+  if(Math.abs(target-y)>2)window.scrollTo({top:target,behavior:reduce.matches?'instant':'smooth'})
+ }
 },{passive:false})
 let wheelUntil=0
 window.addEventListener('wheel',e=>{
- if(document.querySelector('.v43-inbox[open],.v43-inbox[data-open=true]')||!groupCheckoutHost.hidden||drawerOpen||playing||route.view==='shop'||route.view==='group'||route.view==='shelf'||mobile.matches||Math.abs(e.deltaY)<25||e.ctrlKey||document.documentElement.scrollHeight>innerHeight+2)return
+ if(shelfWheel.active(performance.now())||document.querySelector('.v43-inbox[open],.v43-inbox[data-open=true]')||!groupCheckoutHost.hidden||drawerOpen||playing||route.view==='shop'||route.view==='group'||route.view==='shelf'||mobile.matches||Math.abs(e.deltaY)<25||e.ctrlKey||document.documentElement.scrollHeight>innerHeight+2)return
  if(Date.now()<wheelUntil){wheelUntil=Date.now()+350;return}
  wheelUntil=Date.now()+950
  if(route.view==='detail'||route.view==='combo')step(e.deltaY>0?1:-1)
