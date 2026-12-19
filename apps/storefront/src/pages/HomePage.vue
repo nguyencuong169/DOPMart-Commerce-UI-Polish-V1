@@ -93,6 +93,7 @@ onMounted(loadHome);
     <div v-if="error && !hasCatalogSnapshot" class="container commerce214-home-state">
       <EmptyState
         variant="error"
+        heading-level="h2"
         title="Chưa tải được sản phẩm"
         message="Kiểm tra kết nối và thử lại."
         action-label="Thử lại"
@@ -108,6 +109,7 @@ onMounted(loadHome);
     <div v-if="showEmptyCatalog" class="container commerce214-home-state">
       <EmptyState
         variant="search"
+        heading-level="h2"
         title="Chưa có sản phẩm để giới thiệu"
         message="Danh mục đang được cập nhật. Bạn có thể tải lại hoặc quay lại sau ít phút."
         action-label="Tải lại"
