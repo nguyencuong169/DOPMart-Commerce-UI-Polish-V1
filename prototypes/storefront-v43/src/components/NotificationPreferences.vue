@@ -27,7 +27,8 @@ onBeforeUnmount(()=>{live=false})
   <p>Chỉ nhận tin trong DOP Mart. Thông báo đơn hàng không thay đổi.</p>
   <button v-for="choice in settings ? choices : []" :key="choice.key" type="button" role="switch" class="v43-preference"
     :aria-label="choice.label" :aria-checked="settings?.[choice.key]" :aria-disabled="busy" @click="request(choice.key)">
-   <span>{{ choice.label }}</span><strong aria-hidden="true">{{ settings?.[choice.key] ? 'Bật' : 'Tắt' }}</strong>
+   <span class="v43-preference-copy"><span class="v43-preference-title">{{ choice.label }}</span></span>
+   <span class="v43-switch-control" aria-hidden="true"><strong class="v43-switch-state">{{ settings?.[choice.key] ? 'Bật' : 'Tắt' }}</strong><span class="v43-switch-track"><span class="v43-switch-thumb" /></span></span>
   </button>
   <p v-if="busy || message" role="status">{{ busy ? (settings ? 'Đang lưu…' : 'Đang tải…') : message }}</p>
   <button v-if="!settings && !busy && message" type="button" class="notification-action" @click="request()">Thử lại</button>

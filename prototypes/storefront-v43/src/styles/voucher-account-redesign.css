@@ -1,0 +1,1569 @@
+/* ==========================================================================
+   V43 Voucher & Customer Account Redesign — Showroom Glass Design System
+   Harmonizes /#voucher and /#tai-khoan (+ all 8 sub-functions, order detail,
+   and rebuy) with V43 Homepage, Product List & Step 1 Cart.
+   ========================================================================== */
+
+#viewport .v43-voucher-page,
+.v43-inbox-preferences,
+#drawer:is([data-customer], [data-page=account], [data-page=order], [data-presentation=rebuy]) {
+  --va-glass: linear-gradient(165deg, rgba(255, 255, 255, .105), rgba(255, 255, 255, .04));
+  --va-glass-strong: linear-gradient(160deg, rgba(255, 255, 255, .135), rgba(255, 255, 255, .055));
+  --va-glass-soft: rgba(255, 255, 255, .055);
+  --va-glass-hover: rgba(255, 255, 255, .092);
+  --va-glass-deep: rgba(7, 26, 66, .46);
+  --va-border: rgba(203, 230, 255, .22);
+  --va-border-strong: rgba(203, 230, 255, .38);
+  --va-pedestal: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, .19), rgba(255, 255, 255, .055));
+  --va-ink-pill: #133c7f;
+  --va-gold: #ffe29a;
+  --va-gold-bg: rgba(255, 226, 154, .16);
+  --va-mint: #a9f3d0;
+  --va-mint-bg: rgba(169, 243, 208, .16);
+  --va-rose: #ffd0d7;
+  --va-rose-bg: rgba(255, 160, 178, .16);
+}
+
+/* ==========================================================================
+   1. Màn hình Voucher (/#voucher) — Perforated Dual-Foil Studio Tickets
+   ========================================================================== */
+
+#viewport .v43-public-hub .v43-voucher-page {
+  padding-block: calc(var(--bar-height) + clamp(12px, 1.4vw, 20px)) 32px;
+  gap: clamp(10px, 1.1vw, 15px);
+}
+
+.v43-voucher-page .content-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 12px;
+}
+
+.v43-voucher-page .content-heading p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--secondary);
+  font-size: clamp(.86rem, 1.15vw, .96rem);
+  line-height: 1.45;
+}
+
+.v43-voucher-page .v43-voucher-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.v43-voucher-page .v43-voucher-toolbar .btn {
+  min-height: var(--hit);
+  padding-inline: 15px;
+  border-radius: 99px;
+  border: 1px solid var(--va-border);
+  background: var(--va-glass-soft);
+  font-size: .86rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.v43-voucher-page .v43-voucher-toolbar .btn:last-child {
+  border-color: var(--va-border-strong);
+  background: rgba(255, 255, 255, .1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v43-voucher-page .v43-voucher-toolbar .btn:hover {
+    border-color: var(--va-border-strong);
+    background: rgba(255, 255, 255, .15);
+  }
+}
+
+/* Filter Bar — Segmented capsule rail, aligned to the existing end gutter */
+.v43-voucher-page .v43-voucher-filters {
+  display: grid;
+  gap: 8px;
+  padding-block: 0 8px;
+  border-block-end: 1px solid rgba(203, 230, 255, .18);
+}
+
+.v43-voucher-page .v43-voucher-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  min-width: 0;
+}
+
+.v43-voucher-page .v43-voucher-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  max-inline-size: 100%;
+  padding: 2px 0 2px 2px;
+  border-radius: 99px;
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--va-border);
+  background: var(--va-glass-deep);
+}
+
+.v43-voucher-page .v43-voucher-chips button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--hit);
+  padding: 6px 14px;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(232, 243, 255, .88);
+  font-size: .86rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v43-voucher-page .v43-voucher-chips button:not([aria-pressed=true]):hover {
+    color: #fff;
+    background: rgba(255, 255, 255, .08);
+  }
+}
+
+.v43-voucher-page .v43-voucher-chips button[aria-pressed=true] {
+  background: var(--on-brand, #fff);
+  border-color: var(--on-brand, #fff);
+  color: var(--va-ink-pill);
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(3, 19, 50, .24);
+}
+
+.v43-voucher-page .v43-voucher-chips button span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.65em;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .13);
+  color: inherit;
+  font-size: .74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.v43-voucher-page .v43-voucher-chips button[aria-pressed=true] span {
+  background: rgba(19, 60, 127, .12);
+  color: var(--va-ink-pill);
+}
+
+.v43-voucher-page .v43-voucher-signin {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--hit);
+  padding: 6px 14px;
+  border-radius: 99px;
+  border: 1px dashed var(--va-border-strong);
+  background: rgba(255, 255, 255, .045);
+  color: var(--on-brand, #fff);
+  font-size: .83rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.v43-voucher-page .v43-voucher-signin .ico {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v43-voucher-page .v43-voucher-signin:hover {
+    border-style: solid;
+    background: rgba(255, 255, 255, .11);
+  }
+}
+
+.v43-voucher-page .v43-voucher-filter-note {
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: var(--va-gold-bg);
+  color: var(--va-gold);
+  font-size: .8rem;
+  font-weight: 600;
+}
+
+/* Empty & Loading Voucher States */
+.v43-voucher-page .v43-voucher-state {
+  padding: clamp(26px, 4.5vw, 42px) clamp(20px, 3vw, 32px);
+  border-radius: 20px;
+  border: 1px solid var(--va-border);
+  background: var(--va-glass);
+  box-shadow: 0 12px 32px rgba(3, 19, 50, .18);
+}
+
+.v43-voucher-page .v43-voucher-empty {
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.v43-voucher-page .v43-voucher-empty-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 54px;
+  block-size: 54px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .1);
+  border: 1px solid rgba(255, 255, 255, .18);
+}
+
+.v43-voucher-page .v43-voucher-empty-icon .ico {
+  inline-size: 24px;
+  block-size: 24px;
+  color: var(--va-gold);
+}
+
+.v43-voucher-page .v43-voucher-empty p {
+  color: var(--secondary);
+  font-size: .92rem;
+}
+
+/* Ticket Grid & Studio Perforated Cards */
+.v43-voucher-page .v43-ticket-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.v43-voucher-page .v43-ticket {
+  --stub: clamp(104px, 30%, 148px);
+  --punch: 8px;
+  --ticket-stub-paper: #f3f9ff;
+  --ticket-stub-bg: linear-gradient(160deg, var(--ticket-stub-paper) 0%, #cde5ff 100%);
+  --ticket-stub-ink: #102c62;
+  --ticket-stamp-bg: rgba(16, 44, 98, .1);
+  min-height: 128px;
+  border-radius: 18px;
+  border: 1px solid rgba(203, 230, 255, .26);
+  background: var(--va-glass);
+  box-shadow: 0 10px 26px rgba(3, 19, 50, .18);
+  /* Retain the shared tear-seam and serrated-edge mask in templates.css. */
+  transition: transform var(--ui-fast, .18s) var(--ui-ease, ease), border-color var(--ui-fast, .18s) var(--ui-ease, ease), background-color var(--ui-fast, .18s) var(--ui-ease, ease);
+}
+
+
+@media (hover: hover) and (pointer: fine) {
+  .v43-voucher-page .v43-ticket:not(.v43-ticket-unavailable):hover {
+    transform: translateY(-2px);
+    border-color: var(--va-border-strong);
+    background: var(--va-glass-strong);
+  }
+}
+
+/* Warm Champagne-Gold Foil for Cash Amount Vouchers (harmonizes with V43 royal navy) */
+.v43-voucher-page .v43-ticket--amount {
+  --ticket-stub-paper: #fff8e6;
+  --ticket-stub-bg: linear-gradient(160deg, var(--ticket-stub-paper) 0%, #ffdf96 100%);
+  --ticket-stub-ink: #1c2d52;
+  --ticket-stamp-bg: rgba(28, 45, 82, .1);
+}
+
+.v43-voucher-page .v43-ticket-unavailable {
+  --ticket-stub-paper: #dde6f3;
+  --ticket-stub-bg: linear-gradient(160deg, var(--ticket-stub-paper) 0%, #bcc9dd 100%);
+  --ticket-stub-ink: #2f405f;
+  box-shadow: none;
+}
+
+.v43-voucher-page .v43-ticket-stub {
+  padding: 8px 7px;
+  gap: 4px;
+  background: var(--ticket-stub-bg) var(--ticket-stub-paper);
+  color: var(--ticket-stub-ink);
+  border-inline-end: 1.5px dashed rgba(16, 44, 98, .28);
+}
+
+.v43-voucher-page .v43-ticket-brand {
+  --logo-wordmark: var(--ticket-stub-ink);
+  width: clamp(56px, 5vw, 70px);
+  opacity: .92;
+}
+
+.v43-voucher-page .v43-ticket-kind {
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  opacity: .78;
+}
+
+.v43-voucher-page .v43-ticket-stub strong {
+  font-size: clamp(1.48rem, 2.5vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.05;
+}
+
+.v43-voucher-page .v43-ticket--amount .v43-ticket-stub strong {
+  font-size: clamp(1.16rem, 1.85vw, 1.62rem);
+}
+
+.v43-voucher-page .v43-ticket-availability {
+  margin-top: 2px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--ticket-stamp-bg);
+  font-size: .71rem;
+  font-weight: 700;
+}
+
+.v43-voucher-page .v43-ticket-availability[data-ready=true] {
+  color: #0e4a38;
+  background: #d3f5e4;
+}
+
+.v43-voucher-page .v43-ticket-unavailable .v43-ticket-availability {
+  border-radius: 99px;
+  border-color: rgba(47, 64, 95, .36);
+}
+
+/* Ticket Body Hierarchy */
+.v43-voucher-page .v43-ticket-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px clamp(12px, 1.3vw, 15px) 9px;
+}
+
+.v43-voucher-page .v43-ticket-head {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.v43-voucher-page .v43-ticket-code {
+  display: grid;
+  gap: 3px;
+  justify-content: stretch;
+  align-items: start;
+}
+
+.v43-voucher-page .v43-ticket-code h2 {
+  font-size: clamp(1.06rem, 1.38vw, 1.28rem);
+  font-weight: 800;
+  letter-spacing: .04em;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+  color: #fff;
+}
+
+.v43-voucher-page .v43-ticket-min {
+  justify-content: flex-start;
+  margin: 0;
+  text-align: start;
+  color: var(--secondary);
+  font-size: .84rem;
+  line-height: 1.35;
+}
+
+.v43-voucher-page .v43-ticket-min strong {
+  color: #fff;
+  font-weight: 700;
+}
+
+@container v43-voucher-ticket (min-width: 350px) {
+  .v43-voucher-page .v43-ticket-code {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 3px 8px;
+  }
+  .v43-voucher-page .v43-ticket-code h2 { min-width: 0; }
+  .v43-voucher-page .v43-ticket-min { text-align: start; }
+}
+
+.v43-voucher-page .v43-ticket-flags {
+  gap: 4px;
+}
+
+.v43-voucher-page .v43-ticket-flags span {
+  padding: 2px 7px;
+  border-radius: 99px;
+  border: 1px solid rgba(203, 230, 255, .2);
+  background: rgba(255, 255, 255, .06);
+  color: var(--secondary);
+  font-size: .73rem;
+  font-weight: 600;
+}
+
+.v43-voucher-page .v43-ticket-flags .v43-ticket-new {
+  background: var(--va-gold-bg);
+  border-color: rgba(255, 226, 154, .38);
+  color: var(--va-gold);
+  font-weight: 700;
+}
+
+.v43-voucher-page .v43-ticket-usage[data-used=true] {
+  background: var(--va-mint-bg);
+  border-color: rgba(169, 243, 208, .34);
+  color: var(--va-mint);
+  font-weight: 700;
+}
+
+.v43-voucher-page .v43-ticket-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(203, 230, 255, .15);
+}
+
+.v43-voucher-page .v43-ticket-actions .btn {
+  min-height: var(--hit);
+  padding-inline: 14px;
+  border-radius: 99px;
+  font-size: .84rem;
+  font-weight: 700;
+  min-inline-size: 96px;
+}
+
+.v43-voucher-page .v43-ticket-actions .v43-ticket-save {
+  border-color: var(--va-border-strong);
+  background: rgba(255, 255, 255, .055);
+  font-weight: 600;
+}
+
+.v43-voucher-page .v43-ticket-actions .v43-ticket-save[data-saved=true] {
+  border-color: rgba(169, 243, 208, .45);
+  background: rgba(169, 243, 208, .14);
+  color: #e8fff3;
+}
+
+/* Mobile Responsive Voucher Refinements (Overrides cramped 600px grid in templates.css) */
+@media (max-width: 820px) {
+  .v43-voucher-page .v43-ticket-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  #viewport .v43-public-hub .v43-voucher-page {
+    padding-block: calc(var(--bar-height) + 8px) 32px;
+    gap: 6px;
+  }
+  .v43-voucher-page .content-heading { gap: 3px 10px; }
+  .v43-voucher-page .content-heading p { font-size: .8rem; line-height: 1.3; }
+  #viewport .v43-voucher-page .v43-voucher-toolbar .btn {
+    padding-inline: 7px;
+    font-size: .76rem;
+    gap: 5px;
+  }
+  .v43-voucher-page .v43-voucher-toolbar .btn .ico { display: none; }
+  .v43-voucher-page .v43-voucher-filters { padding-block: 0 5px; gap: 0; }
+  .v43-voucher-page .v43-voucher-filter-bar { gap: 6px; }
+  .v43-voucher-page .v43-voucher-chips {
+    display: grid;
+    inline-size: min(100%, 13rem);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(44px, 1fr);
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px var(--va-border);
+  }
+  .v43-voucher-page .v43-voucher-chips:has(> button:nth-child(5)) {
+    inline-size: min(100%, 20rem);
+    grid-template-columns: minmax(44px,.93fr) minmax(44px,1fr) minmax(44px,.73fr) minmax(44px,1.29fr) minmax(44px,1.09fr);
+  }
+  .v43-voucher-page .v43-voucher-chips button {
+    min-width: 44px;
+    min-height: var(--hit);
+    padding: 3px 0;
+    border-radius: 10px;
+    font-size: .75rem;
+    line-height: 1.2;
+  }
+  .v43-voucher-page .v43-voucher-chips button span { display: none; }
+  .v43-voucher-page .v43-ticket-grid { gap: 6px; }
+  .v43-voucher-page .v43-ticket {
+    --stub: clamp(86px, 29%, 126px);
+    --punch: 7px;
+    min-height: 0;
+  }
+  .v43-voucher-page .v43-ticket-stub { padding: 6px 5px; gap: 3px; }
+  .v43-voucher-page .v43-ticket-stub strong { font-size: clamp(1.21rem, 5.7vw, 1.88rem); }
+  .v43-voucher-page .v43-ticket--amount .v43-ticket-stub strong {
+    font-size: clamp(.94rem, 4.6vw, 1.35rem);
+  }
+  .v43-voucher-page .v43-ticket-kind { font-size: .7rem; }
+  .v43-voucher-page .v43-ticket-availability { padding: 3px 6px; margin-top: 2px; }
+  .v43-voucher-page .v43-ticket-body { padding: 5px 11px; gap: 3px; }
+  .v43-voucher-page .v43-ticket-head { gap: 3px; }
+  .v43-voucher-page .v43-ticket-code { gap: 2px; }
+  .v43-voucher-page .v43-ticket-code h2 { font-size: clamp(.98rem, 4.3vw, 1.17rem); line-height: 1.18; }
+  .v43-voucher-page .v43-ticket-min { font-size: .8125rem; line-height: 1.25; }
+  .v43-voucher-page .v43-ticket-flags { gap: 3px; }
+  .v43-voucher-page .v43-ticket-flags span { font-size: .7rem; padding: 2px 4px; gap: 3px; }
+  .v43-voucher-page .v43-ticket-flags .ico { inline-size: 10px; block-size: 10px; }
+  .v43-voucher-page .v43-ticket-actions { gap: 4px; padding-top: 2px; }
+  #viewport .v43-voucher-page .v43-ticket-actions .btn {
+    min-inline-size: 84px;
+    padding-inline: 8px;
+    font-size: .8rem;
+  }
+  #viewport .v43-voucher-page .v43-ticket-actions .v43-ticket-save {
+    min-inline-size: var(--hit);
+    inline-size: var(--hit);
+    padding-inline: 0;
+    gap: 0;
+  }
+  .v43-voucher-page .v43-ticket-save .v43-save-label { display: none; }
+  .v43-voucher-page .v43-ticket-actions .v43-ticket-save .ico {
+    inline-size: 18px;
+    block-size: 18px;
+  }
+}
+
+/* ==========================================================================
+   2. Khung Quản lý Tài khoản & Demo Shell (#drawer[data-customer] / [data-page=account])
+   ========================================================================== */
+
+#drawer[data-customer] {
+  --edge: max(var(--page-edge), (100vw - 1180px) / 2);
+}
+
+#drawer[data-customer] .dialog-head {
+  padding-block: max(12px, env(safe-area-inset-top)) 8px;
+  border-block-end: 1px solid rgba(203, 230, 255, .15);
+}
+
+#drawer[data-customer] .dialog-content {
+  padding-block: clamp(8px, 1.2vw, 16px) 24px;
+}
+
+/* Shared Glass Content Cards inside Account & Order Views */
+#drawer:is([data-customer], [data-page=account], [data-page=order]) .content-card {
+  padding: clamp(12px, 1.25vw, 16px);
+  border-radius: 16px;
+  border: 1px solid var(--va-border);
+  background: var(--va-glass);
+  box-shadow: 0 10px 26px rgba(3, 19, 50, .16);
+}
+
+#drawer[data-customer] .customer-workspace-main > .stack {
+  gap: clamp(10px, 1.1vw, 14px);
+}
+
+/* Demo AccountPage.vue shell harmony */
+#drawer .account-nav {
+  padding: 10px;
+  border-radius: 20px;
+  border: 1px solid var(--va-border);
+  background: rgba(255, 255, 255, .048);
+  box-shadow: 0 12px 30px rgba(3, 19, 50, .16);
+}
+
+#drawer .account-nav a {
+  border-radius: 13px;
+  color: rgba(232, 243, 255, .88);
+  font-weight: 500;
+}
+
+#drawer .account-nav a[aria-current=page] {
+  background: var(--on-brand, #fff);
+  border-color: var(--on-brand, #fff);
+  color: var(--va-ink-pill);
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(4, 18, 48, .22);
+}
+
+/* ==========================================================================
+   3. Sub-function ① — Tổng quan (/#tai-khoan)
+   ========================================================================== */
+
+/* Executive Identity Hero Card */
+#drawer[data-customer] .customer-greeting {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--va-border);
+  background: linear-gradient(135deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .045));
+  box-shadow: 0 10px 26px rgba(3, 19, 50, .16);
+}
+
+#drawer[data-customer] .customer-avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #cde5ff);
+  color: var(--va-ink-pill);
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  box-shadow: 0 4px 12px rgba(4, 18, 48, .25);
+}
+
+#drawer[data-customer] .customer-avatar .ico {
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+#drawer[data-customer] .customer-greeting-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+#drawer[data-customer] .customer-greeting h3 {
+  font-size: clamp(1rem, 1.3vw, 1.15rem);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.28;
+}
+
+#drawer[data-customer] .customer-greeting-email {
+  color: var(--secondary);
+  font-size: .83rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#drawer[data-customer] .customer-overview-orders { gap: clamp(10px, 1vw, 14px); }
+#drawer[data-customer] .customer-overview-recent { gap: 6px; }
+#drawer[data-customer] .customer-overview-recent > .btn { justify-self: end; }
+
+/* Active Order Spotlight Card */
+#drawer[data-customer] .customer-feature {
+  border-inline-start: 1px solid var(--va-border-strong);
+  border-color: var(--va-border-strong);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .145), rgba(45, 116, 188, .14));
+  gap: 8px;
+}
+
+#drawer[data-customer] .customer-feature-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+}
+
+#drawer[data-customer] .customer-feature-head h3 {
+  font-size: 1.04rem;
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+
+/* Semantic Order Status Pill (reused across Overview, Order List & Order Detail) */
+.customer-status-pill,
+#drawer[data-customer] .customer-order-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 226, 154, .36);
+  background: var(--va-gold-bg);
+  color: var(--va-gold);
+  font-size: .78rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.customer-status-pill::before,
+#drawer[data-customer] .customer-order-state::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+:is(.customer-status-pill, #drawer[data-customer] .customer-order-state)[data-status-key=delivered] {
+  border-color: rgba(169, 243, 208, .38);
+  background: var(--va-mint-bg);
+  color: var(--va-mint);
+}
+
+:is(.customer-status-pill, #drawer[data-customer] .customer-order-state)[data-status-key=cancelled] {
+  border-color: rgba(255, 196, 206, .32);
+  background: var(--va-rose-bg);
+  color: var(--va-rose);
+}
+
+/* Elevated 4-Step Progress Tracker */
+#drawer:is([data-customer], [data-page=order]) .progress {
+  padding: 4px 2px 0;
+}
+
+#drawer:is([data-customer], [data-page=order]) .progress li {
+  padding-top: 23px;
+  font-size: .8rem;
+  color: rgba(218, 234, 255, .76);
+}
+
+#drawer:is([data-customer], [data-page=order]) .progress li::before {
+  top: 8px;
+  height: 2px;
+  background: rgba(184, 214, 247, .32);
+}
+
+#drawer:is([data-customer], [data-page=order]) .progress li::after {
+  top: 2px;
+  width: 13px;
+  height: 13px;
+  background: #173a78;
+  border: 2px solid rgba(208, 229, 255, .58);
+  box-shadow: 0 0 0 3px rgba(15, 42, 93, .75);
+}
+
+#drawer:is([data-customer], [data-page=order]) .progress .done {
+  color: #fff;
+  font-weight: 600;
+}
+
+#drawer:is([data-customer], [data-page=order]) .progress .done::before {
+  background: linear-gradient(90deg, #fff, #ffe29a);
+}
+
+#drawer:is([data-customer], [data-page=order]) .progress .done::after {
+  background: #fff;
+  border-color: #fff;
+}
+
+#drawer:is([data-customer], [data-page=order]) .progress [aria-current]::after {
+  background: var(--va-gold);
+  border-color: #fff;
+  box-shadow: 0 0 0 5px rgba(255, 226, 154, .26);
+}
+
+/* 4 Bento KPI Stat Tiles */
+#drawer[data-customer] .customer-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#drawer[data-customer] .customer-stats button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-block-size: 56px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  border: 1px solid var(--va-border);
+  background: var(--va-glass);
+  box-shadow: 0 8px 20px rgba(3, 19, 50, .13);
+  transition: transform var(--ui-fast, .18s) var(--ui-ease, ease), border-color var(--ui-fast, .18s) var(--ui-ease, ease), background-color var(--ui-fast, .18s) var(--ui-ease, ease);
+}
+
+#drawer[data-customer] .customer-stats b {
+  font-size: clamp(1.28rem, 1.7vw, 1.5rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+#drawer[data-customer] .customer-stats span {
+  color: var(--secondary);
+  font-size: .82rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #drawer[data-customer] .customer-stats button:hover {
+    transform: translateY(-2px);
+    border-color: var(--va-border-strong);
+    background: var(--va-glass-hover);
+  }
+}
+
+/* Recent Orders History Rows */
+#drawer[data-customer] .history-row {
+  align-items: center;
+  padding: 7px 10px;
+  margin-inline: -4px;
+  width: calc(100% + 8px);
+  border-radius: 13px;
+  border-bottom: 1px solid rgba(203, 230, 255, .14);
+  transition: background-color var(--ui-fast, .18s) var(--ui-ease, ease);
+}
+
+#drawer[data-customer] .history-row:last-of-type {
+  border-bottom: 0;
+}
+
+#drawer[data-customer] .history-row > b {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #drawer[data-customer] .history-row:hover {
+    background: rgba(255, 255, 255, .075);
+  }
+}
+
+#drawer[data-customer] .customer-section-link {
+  justify-self: start;
+  min-height: var(--hit);
+  padding: 8px 16px;
+  border-radius: 99px;
+  border: 1px solid var(--va-border-strong);
+  background: rgba(255, 255, 255, .06);
+  font-size: .86rem;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #drawer[data-customer] .customer-section-link:hover {
+    background: rgba(255, 255, 255, .13);
+  }
+}
+
+/* Studio Product Pedestals for "Đã xem gần đây" & "Có thể bạn thích" */
+#drawer[data-customer] .customer-discovery-card {
+  gap: 10px;
+}
+
+#drawer[data-customer] .customer-discovery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+#drawer[data-customer] .customer-discovery-head button {
+  min-height: var(--hit);
+  padding-inline: 10px;
+  border-radius: 99px;
+  color: var(--secondary);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+#drawer[data-customer] .customer-product-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 10px;
+  border-radius: 13px;
+  border: 1px solid rgba(203, 230, 255, .16);
+  background: rgba(255, 255, 255, .04);
+}
+
+#drawer[data-customer] .customer-product-row > .photo {
+  inline-size: 48px;
+  block-size: 48px;
+  padding: 5px;
+  border-radius: 13px;
+  background: var(--va-pedestal);
+  border: 1px solid rgba(255, 255, 255, .13);
+}
+
+#drawer[data-customer] .customer-product-row > .photo .pack {
+  height: 88%;
+  filter: drop-shadow(0 5px 7px rgba(4, 18, 48, .44));
+}
+
+#drawer[data-customer] .customer-product-row .btn {
+  border-radius: 99px;
+  padding-inline: 15px;
+  font-size: .83rem;
+}
+
+/* Account Footer Bar (Browse + Quiet Outlined Logout) */
+#drawer[data-customer] .customer-account-end {
+  align-items: center;
+  justify-content: space-between;
+  padding-block-start: 10px;
+  border-block-start: 1px solid rgba(203, 230, 255, .18);
+}
+
+#drawer[data-customer] .customer-account-end .btn {
+  border-radius: 99px;
+  padding-inline: 18px;
+}
+
+#drawer[data-customer] .customer-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--hit);
+  padding: 8px 18px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 196, 206, .34);
+  background: rgba(255, 160, 178, .08);
+  color: #ffe5ea;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #drawer[data-customer] .customer-logout-btn:hover {
+    border-color: rgba(255, 196, 206, .6);
+    background: rgba(255, 160, 178, .18);
+  }
+}
+
+/* ==========================================================================
+   4. Sub-function ② — Đơn của tôi, Chi tiết đơn & Mua lại
+   ========================================================================== */
+
+/* Order Detail Hero Status Card & Receipt Structure */
+#drawer[data-customer] .customer-order-hero {
+  gap: 12px;
+  border-color: var(--va-border-strong);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .13), rgba(45, 116, 188, .11));
+}
+
+#drawer[data-customer] .customer-order-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+#drawer[data-customer] .customer-order-hero-top h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+#drawer[data-customer] .customer-copy-reference {
+  border-radius: 99px;
+  padding-inline: 12px;
+  border-color: var(--va-border-strong);
+  background: rgba(7, 26, 66, .45);
+  color: var(--on-brand, #fff);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .78rem;
+}
+
+#drawer[data-customer] .customer-order-status-note {
+  margin: 0;
+  color: var(--secondary);
+  font-size: .88rem;
+}
+
+#drawer[data-customer] .customer-combo-part {
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid rgba(203, 230, 255, .24);
+  color: var(--secondary);
+  font-size: .86rem;
+}
+
+#drawer[data-customer] .customer-combo-part b {
+  font-size: .75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .07);
+  color: var(--secondary);
+}
+
+#drawer[data-customer] .customer-delivery-grid {
+  display: grid;
+  gap: 4px;
+}
+
+#drawer[data-customer] .customer-delivery-recipient {
+  font-weight: 700;
+  color: #fff;
+}
+
+#drawer[data-customer] .customer-delivery-address {
+  color: var(--secondary);
+  font-size: .9rem;
+}
+
+/* Rebuy ("Mua lại") Showroom Elevation */
+#drawer[data-presentation=rebuy] .dialog-head {
+  border-block-end-color: rgba(203, 230, 255, .18);
+}
+
+#drawer[data-presentation=rebuy] .rebuy-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  padding: 5px 13px;
+  border-radius: 99px;
+  border: 1px solid var(--va-border);
+  background: var(--va-glass-soft);
+  color: var(--secondary);
+  font-size: .8125rem;
+}
+
+#drawer[data-presentation=rebuy] .rebuy-context b {
+  color: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+#drawer[data-presentation=rebuy] .rebuy-lines > li {
+  border-radius: 16px;
+  border-color: var(--va-border);
+  background: var(--va-glass);
+  box-shadow: 0 6px 18px rgba(3, 19, 50, .14);
+  transition: border-color var(--ui-fast, .18s) var(--ui-ease, ease), background-color var(--ui-fast, .18s) var(--ui-ease, ease);
+}
+
+#drawer[data-presentation=rebuy] .rebuy-lines > li.rebuy-row-picked {
+  border-color: var(--va-border-strong);
+  background: var(--va-glass-strong);
+}
+
+#drawer[data-presentation=rebuy] .rebuy-lines > li.rebuy-row-disabled {
+  opacity: .64;
+  box-shadow: none;
+}
+
+#drawer[data-presentation=rebuy] .rebuy-choice {
+  grid-template-columns: 24px 56px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 11px 14px;
+}
+
+#drawer[data-presentation=rebuy] .rebuy-choice input {
+  accent-color: #fff;
+}
+
+#drawer[data-presentation=rebuy] .rebuy-photo {
+  inline-size: 56px;
+  block-size: 56px;
+  padding: 5px;
+  border-radius: 13px;
+  background: var(--va-pedestal);
+  border: 1px solid rgba(255, 255, 255, .14);
+}
+
+#drawer[data-presentation=rebuy] .rebuy-components {
+  background: rgba(6, 22, 58, .36);
+  border-block-start-color: rgba(203, 230, 255, .15);
+  padding: 10px 14px 12px;
+  color: var(--secondary);
+}
+
+@media (min-width: 801px) and (min-aspect-ratio: 11/10) {
+  #drawer[data-presentation=rebuy] .rebuy-summary {
+    padding: 18px;
+    border-radius: 18px;
+    border: 1px solid var(--va-border-strong);
+    background: var(--va-glass-strong);
+    box-shadow: 0 12px 30px rgba(3, 19, 50, .2);
+  }
+}
+
+/* ==========================================================================
+   5. Sub-function ③ & ④ — Thông tin cá nhân & Sổ địa chỉ
+   ========================================================================== */
+
+/* Profile Read-only Email Identity Row & Clean Form Inputs */
+#drawer[data-customer] .customer-identity-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(203, 230, 255, .18);
+  background: var(--va-glass-deep);
+  color: var(--secondary);
+  font-size: .88rem;
+}
+
+#drawer[data-customer] .customer-identity-badge strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+#drawer[data-customer] .validated-form {
+  display: grid;
+  gap: 10px;
+}
+
+#drawer[data-customer] .validated-form .field :is(input, textarea) {
+  min-height: var(--hit);
+  border-radius: 12px;
+  border-color: var(--va-border);
+  background: rgba(8, 28, 70, .42);
+  transition: border-color var(--ui-fast, .18s) var(--ui-ease, ease), background-color var(--ui-fast, .18s) var(--ui-ease, ease);
+}
+
+#drawer[data-customer] .validated-form .field :is(input, textarea):focus {
+  border-color: #fff;
+  background: rgba(8, 28, 70, .62);
+}
+
+@media (min-width: 720px) {
+  #drawer[data-customer] #live-profile {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  #drawer[data-customer] #live-profile > .btn {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Address Cards — Balanced Horizontal Showroom Layout */
+#drawer[data-customer] .customer-address-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#drawer[data-customer] .customer-address-toolbar .btn {
+  border-radius: 99px;
+  padding-inline: 18px;
+}
+
+#drawer[data-customer] .customer-address-card {
+  transition: border-color var(--ui-fast, .18s) var(--ui-ease, ease), background-color var(--ui-fast, .18s) var(--ui-ease, ease);
+}
+
+#drawer[data-customer] .customer-address-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+#drawer[data-customer] .customer-address-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+#drawer[data-customer] .customer-address-head b {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+#drawer[data-customer] .customer-address-phone {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .09);
+  color: var(--secondary);
+  font-size: .79rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#drawer[data-customer] .customer-address-line {
+  display: block;
+  margin-top: 5px;
+  color: #e6f1ff;
+  font-size: .91rem;
+  line-height: 1.45;
+}
+
+#drawer[data-customer] .customer-address-card .customer-actions .btn {
+  border-radius: 99px;
+  padding-inline: 16px;
+}
+
+#drawer[data-customer] .customer-address-confirm {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: 4px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 196, 206, .35);
+  background: rgba(118, 24, 48, .28);
+}
+
+#drawer[data-customer] .customer-address-confirm p {
+  margin: 0;
+  color: #ffe8ec;
+  font-size: .88rem;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   6. Sub-function ⑤, ⑦ & ⑧ — Ví voucher, Thanh toán & Thông báo
+   ========================================================================== */
+
+/* Ví voucher — Mini Studio Voucher Cards */
+#drawer[data-customer] .customer-wallet-list {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+#drawer[data-customer] .customer-wallet-card {
+  display: grid;
+  grid-template-columns: minmax(76px, 88px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--va-border);
+  background: var(--va-glass);
+  box-shadow: 0 8px 22px rgba(3, 19, 50, .15);
+}
+
+#drawer[data-customer] .customer-wallet-badge {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-inline-size: 0;
+  min-block-size: 54px;
+  overflow-wrap: anywhere;
+  padding: 6px 5px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #f3f9ff 0%, #cde5ff 100%);
+  color: #102c62;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+#drawer[data-customer] .customer-wallet-badge[data-kind=amount] {
+  background: linear-gradient(160deg, #fff8e6 0%, #ffdf96 100%);
+  color: #1c2d52;
+}
+
+#drawer[data-customer] .customer-wallet-badge strong {
+  font-size: clamp(.9rem, 1.3vw, 1.05rem);
+  font-weight: 800;
+  letter-spacing: -.025em;
+  line-height: 1.1;
+}
+
+#drawer[data-customer] .customer-wallet-badge small {
+  font-size: .68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  opacity: .78;
+}
+
+#drawer[data-customer] .customer-wallet-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+#drawer[data-customer] .customer-wallet-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+}
+
+#drawer[data-customer] .customer-wallet-title b {
+  font-size: .98rem;
+  font-weight: 800;
+  letter-spacing: .025em;
+  overflow-wrap: anywhere;
+}
+
+#drawer[data-customer] .customer-wallet-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .1);
+  color: var(--secondary);
+  font-size: .74rem;
+  font-weight: 700;
+}
+
+#drawer[data-customer] .customer-wallet-status[data-ready=true] {
+  background: var(--va-mint-bg);
+  color: var(--va-mint);
+}
+
+#drawer[data-customer] .customer-wallet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  color: var(--secondary);
+  font-size: .82rem;
+}
+
+#drawer[data-customer] .customer-wallet-card .account-actions .btn {
+  border-radius: 99px;
+  padding-inline: 12px;
+}
+
+/* Phương thức thanh toán — Reassuring COD Method Card */
+#drawer[data-customer] .customer-payment-card {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+#drawer[data-customer] .customer-payment-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 15px;
+  background: var(--va-pedestal);
+  border: 1px solid rgba(255, 255, 255, .18);
+  color: var(--va-gold);
+}
+
+#drawer[data-customer] .customer-payment-icon .ico {
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+#drawer[data-customer] .customer-payment-body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+#drawer[data-customer] .customer-payment-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+#drawer[data-customer] .customer-payment-head h3 {
+  font-size: 1.06rem;
+  font-weight: 700;
+}
+
+#drawer[data-customer] .customer-payment-default {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--va-mint-bg);
+  border: 1px solid rgba(169, 243, 208, .35);
+  color: var(--va-mint);
+  font-size: .74rem;
+  font-weight: 700;
+}
+
+#drawer[data-customer] .customer-payment-body p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+
+/* Cài đặt thông báo — Tactile Pill Toggle Switches (Account & Header Inbox) */
+#drawer[data-customer] .v43-inbox-preferences {
+  display: grid;
+  gap: 8px;
+  padding: clamp(12px, 1.25vw, 16px);
+  border-radius: 16px;
+  border: 1px solid var(--va-border);
+  background: var(--va-glass);
+  box-shadow: 0 10px 26px rgba(3, 19, 50, .16);
+}
+
+#drawer[data-customer] .v43-inbox-preferences > p:first-child {
+  margin: 0 0 2px;
+  color: var(--secondary);
+  font-size: .88rem;
+}
+
+.v43-inbox-preferences .v43-preference {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(203, 230, 255, .2);
+  background: rgba(255, 255, 255, .045);
+  transition: border-color var(--ui-fast, .18s) var(--ui-ease, ease), background-color var(--ui-fast, .18s) var(--ui-ease, ease);
+}
+
+#drawer[data-customer] .v43-inbox-preferences .v43-preference {
+  min-block-size: var(--hit);
+  padding: 8px 12px;
+}
+
+.v43-inbox-preferences .v43-preference[aria-checked=true] {
+  border-color: rgba(203, 230, 255, .42);
+  background: rgba(255, 255, 255, .095);
+}
+
+.v43-inbox-preferences .v43-preference-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.v43-inbox-preferences .v43-preference-title {
+  font-size: .93rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.v43-inbox-preferences .v43-preference-desc {
+  font-size: .79rem;
+  color: var(--secondary);
+  line-height: 1.35;
+}
+
+.v43-inbox-preferences .v43-switch-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.v43-inbox-preferences .v43-switch-state {
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--secondary);
+}
+
+.v43-inbox-preferences .v43-preference[aria-checked=true] .v43-switch-state {
+  color: #fff;
+}
+
+.v43-inbox-preferences .v43-switch-track {
+  position: relative;
+  inline-size: 44px;
+  block-size: 25px;
+  border-radius: 99px;
+  border: 1px solid rgba(203, 230, 255, .32);
+  background: rgba(7, 24, 60, .62);
+  transition: background-color var(--ui-fast, .18s) var(--ui-ease, ease), border-color var(--ui-fast, .18s) var(--ui-ease, ease);
+}
+
+.v43-inbox-preferences .v43-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  inline-size: 19px;
+  block-size: 19px;
+  border-radius: 50%;
+  background: rgba(230, 241, 255, .86);
+  box-shadow: 0 2px 6px rgba(3, 15, 40, .35);
+  transition: transform var(--ui-fast, .18s) var(--ui-ease, ease), background-color var(--ui-fast, .18s) var(--ui-ease, ease);
+}
+
+.v43-inbox-preferences .v43-preference[aria-checked=true] .v43-switch-track {
+  background: #fff;
+  border-color: #fff;
+}
+
+.v43-inbox-preferences .v43-preference[aria-checked=true] .v43-switch-thumb {
+  transform: translate3d(19px, 0, 0);
+  background: var(--va-ink-pill);
+}
+
+/* ==========================================================================
+   7. Responsive Adjustments across Account Sub-Functions (Tablet / 390px / 320px)
+   ========================================================================== */
+
+@media (max-width: 920px) {
+  #drawer[data-customer] .customer-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  #drawer[data-customer] .customer-greeting {
+    grid-template-columns: 34px minmax(0, 1fr);
+    padding: 7px 10px;
+    gap: 8px;
+  }
+  #drawer[data-customer] .customer-avatar {
+    inline-size: 34px;
+    block-size: 34px;
+    font-size: .96rem;
+  }
+  #drawer[data-customer] .customer-address-view {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #drawer[data-customer] .customer-wallet-card {
+    grid-template-columns: minmax(70px, 78px) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 4px 9px;
+  }
+  #drawer[data-customer] .customer-wallet-card .customer-wallet-badge {
+    grid-row: 1 / span 2;
+    align-self: stretch;
+  }
+  #drawer[data-customer] .customer-wallet-card .account-actions {
+    grid-column: 2;
+    gap: 5px;
+    justify-content: flex-end;
+  }
+  #drawer[data-customer] .customer-wallet-card .account-actions .customer-wallet-remove {
+    min-inline-size: var(--hit);
+    inline-size: var(--hit);
+    padding-inline: 0;
+    font-size: 0;
+    gap: 0;
+  }
+  #drawer[data-customer] .customer-wallet-remove .ico { inline-size: 18px; block-size: 18px; }
+  #drawer[data-customer] .customer-payment-card {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 12px;
+  }
+  #drawer[data-customer] .customer-payment-icon {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+  #drawer[data-customer] .customer-product-row {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  #drawer[data-customer] .customer-product-row > .photo {
+    inline-size: 48px;
+    block-size: 48px;
+  }
+}
+
+@media (max-width: 360px) {
+  #drawer[data-customer] .customer-stats button {
+    padding: 7px 8px;
+    min-block-size: 56px;
+  }
+  #drawer[data-customer] .customer-product-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  #drawer[data-customer] .customer-product-row .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v43-voucher-page .v43-ticket,
+  #drawer[data-customer] .customer-stats button,
+  .v43-inbox-preferences .v43-switch-track,
+  .v43-inbox-preferences .v43-switch-thumb {
+    transition: none !important;
+  }
+}

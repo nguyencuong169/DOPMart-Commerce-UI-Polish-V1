@@ -79,16 +79,21 @@ const saving=(o:VoucherCatalogOffer)=>o.value===null?'—':o.kind==='percent'?o.
     <div v-else-if="!snapshot" class="content-card v43-voucher-state" role="status">Đang tải voucher…</div>
     <template v-else>
       <section class="v43-voucher-filters" aria-label="Lọc voucher">
-        <div class="v43-voucher-chips" role="group" aria-label="Trạng thái voucher">
-          <button v-for="item in filters" :key="item.id" type="button" :aria-pressed="filter===item.id" @click="filter=item.id">
-            {{ item.label }} <span aria-hidden="true">{{ item.count }}</span>
+        <div class="v43-voucher-filter-bar">
+          <div class="v43-voucher-chips" role="group" aria-label="Trạng thái voucher">
+            <button v-for="item in filters" :key="item.id" type="button" :aria-pressed="filter===item.id" @click="filter=item.id">
+              {{ item.label }} <span aria-hidden="true">{{ item.count }}</span>
+            </button>
+          </div>
+          <button v-if="!snapshot.signedIn" type="button" class="v43-voucher-signin" @click="signIn">
+            <AppIcon name="person" aria-hidden="true" /><span>Đăng nhập để xem mã đã dùng</span>
           </button>
+          <p v-else-if="filter==='new'" class="v43-voucher-filter-note">Áp dụng trong 7 ngày qua</p>
         </div>
-        <button v-if="!snapshot.signedIn" type="button" class="v43-voucher-signin" @click="signIn">Đăng nhập để xem mã đã dùng</button>
-        <p v-else-if="filter==='new'" class="v43-voucher-filter-note">Các mã bắt đầu áp dụng trong 7 ngày qua.</p>
         <p class="sr" role="status">{{ selectedOffers.length }} mã trong mục {{ filters.find(f=>f.id===filter)?.label }}.</p>
       </section>
-      <div v-if="!selectedOffers.length" class="content-card v43-voucher-state">
+      <div v-if="!selectedOffers.length" class="content-card v43-voucher-state v43-voucher-empty">
+        <span class="v43-voucher-empty-icon" aria-hidden="true"><AppIcon name="ticket" /></span>
         <h2>{{ filter==='used'?'Bạn chưa dùng voucher nào':'Không có voucher trong mục này' }}</h2>
         <p>{{ filter==='new'?'Chưa có mã mới mở trong 7 ngày qua.':'Bạn có thể chọn mục khác để xem.' }}</p>
       </div>
@@ -99,28 +104,31 @@ const saving=(o:VoucherCatalogOffer)=>o.value===null?'—':o.kind==='percent'?o.
           <div class="v43-ticket-stub">
             <svg class="v43-ticket-brand" viewBox="0 0 246 56" role="img" aria-label="DOP Mart"><use href="#logo" /></svg>
             <div class="v43-ticket-value">
-              <span>{{ offer.value===null?'Mã ưu đãi':offer.kind==='percent'?'Giảm theo %':'Giảm tiền' }}</span>
+              <span class="v43-ticket-kind">{{ offer.value===null?'Mã ưu đãi':offer.kind==='percent'?'Giảm %':'Giảm tiền' }}</span>
               <strong :class="{'v43-ticket-long':saving(offer).length>9}">{{ saving(offer) }}</strong>
               <span class="v43-ticket-availability" :data-ready="offer.status==='available'">{{ voucherStatusLabel[offer.status] }}</span>
             </div>
           </div>
           <div class="v43-ticket-body">
-            <div class="v43-ticket-code">
-              <h2>{{ offer.code }}</h2>
-              <p v-if="offer.minimum" class="v43-ticket-min"><span>Đơn từ</span> <strong>{{ money(offer.minimum) }}</strong></p>
-              <p v-else class="v43-ticket-min">{{ offer.minimum===null?'Không còn thông tin điều kiện':'Không yêu cầu đơn tối thiểu' }}</p>
-            </div>
-            <div v-if="offer.isNew||offer.ownUses!==null" class="v43-ticket-flags">
-              <span v-if="offer.isNew" class="v43-ticket-new"><AppIcon name="spark" aria-hidden="true" />Mới mở</span>
-              <span v-if="offer.ownUses!==null" class="v43-ticket-usage" :data-used="offer.ownUses>0">
-                <AppIcon v-if="offer.ownUses>0" name="tick" aria-hidden="true" />{{ offer.ownUses>0 ? 'Đã dùng '+offer.ownUses+' lần' : 'Chưa dùng' }}
-              </span>
+            <div class="v43-ticket-head">
+              <div class="v43-ticket-code">
+                <h2>{{ offer.code }}</h2>
+                <p v-if="offer.minimum" class="v43-ticket-min"><span>Đơn từ</span> <strong>{{ money(offer.minimum) }}</strong></p>
+                <p v-else class="v43-ticket-min">{{ offer.minimum===null?'Không còn thông tin điều kiện':'Không yêu cầu đơn tối thiểu' }}</p>
+              </div>
+              <div v-if="offer.isNew||offer.ownUses!==null" class="v43-ticket-flags">
+                <span v-if="offer.isNew" class="v43-ticket-new"><AppIcon name="spark" aria-hidden="true" />Mới mở</span>
+                <span v-if="offer.ownUses!==null" class="v43-ticket-usage" :data-used="offer.ownUses>0">
+                  <AppIcon v-if="offer.ownUses>0" name="tick" aria-hidden="true" />{{ offer.ownUses>0 ? 'Đã dùng '+offer.ownUses+' lần' : 'Chưa dùng' }}
+                </span>
+              </div>
             </div>
             <div class="v43-ticket-actions" v-if="offer.status==='available'||offer.saved">
               <BaseButton variant="light" class="v43-ticket-save" :icon="offer.saved?'tick':'bookmark'"
                 :disabled="!!busy" :data-saved="offer.saved" :aria-label="(offer.saved?'Bỏ lưu ':'Lưu mã ')+offer.code"
-                @click="toggle(offer)">{{ offer.saved?'Bỏ lưu':'Lưu mã' }}</BaseButton>
-              <BaseButton v-if="offer.status==='available'" :aria-label="voucherUseLabel(offer)+' '+offer.code" @click="use(offer.code)">{{ voucherUseLabel(offer) }}</BaseButton>
+                :title="(offer.saved?'Bỏ lưu ':'Lưu mã ')+offer.code"
+                @click="toggle(offer)"><span class="v43-save-label">{{ offer.saved?'Bỏ lưu':'Lưu mã' }}</span></BaseButton>
+              <BaseButton v-if="offer.status==='available'" variant="main" :aria-label="voucherUseLabel(offer)+' '+offer.code" @click="use(offer.code)">{{ voucherUseLabel(offer) }}</BaseButton>
             </div>
           </div>
         </li>

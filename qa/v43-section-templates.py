@@ -180,7 +180,13 @@ with sync_playwright() as p:
         first=cards.first
         if width<600:
             top=first.bounding_box()["y"]
-            assert top<=250 and first.bounding_box()["height"]<=134, (width,first.bounding_box())
+            assert top<=210 and first.bounding_box()["height"] <= (124 if width==320 else 116), (width,first.bounding_box())
+            # Compact bookmark remains a full touch target and retains its accessible label.
+            assert first.locator(".v43-ticket-save").evaluate("""e=>e.offsetWidth>=44&&e.offsetWidth<=48&&
+                e.offsetHeight>=44&&getComputedStyle(e.querySelector('.v43-save-label')).display==='none'""")
+            if width==390:
+                assert first.locator("h2").evaluate("""e=>Math.abs(e.getBoundingClientRect().top-
+                    e.nextElementSibling.getBoundingClientRect().top)<5""")
             assert toolbar.evaluate("""el=>[...el.querySelectorAll('a,button')].every(n=>Math.abs(n.getBoundingClientRect().y-el.getBoundingClientRect().y)<3)""")
             assert vouchers.locator(".v43-voucher-chips").evaluate("""e=>e.offsetHeight===44&&e.scrollWidth<=e.clientWidth+1&&
                 [...e.querySelectorAll('button')].every(b=>b.offsetWidth>=44&&parseFloat(getComputedStyle(b).fontSize)>=12)""")
@@ -191,6 +197,8 @@ with sync_playwright() as p:
                 }""")
             assert cards.nth(2).bounding_box()["y"] < height
             print(f"Voucher mobile {width}px: first ticket y={top:.0f}, height={first.bounding_box()['height']:.0f}")
+        else:
+            assert first.bounding_box()["height"]<=144, (width,first.bounding_box())
         capture("v43-voucher")
         group_tabs=vouchers.get_by_role("group",name="Trạng thái voucher")
         group_tabs.get_by_role("button",name="Đã dùng").click()

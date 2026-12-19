@@ -62,12 +62,35 @@ with sync_playwright() as p:
                 nav.locator("summary").click()
             return link
         expect(drawer.get_by_role("heading",name="Xin chào, "+user["name"],exact=True)).to_be_visible()
-        for title, slug in [("Thông tin cá nhân","ho-so"),("Sổ địa chỉ","so-dia-chi"),("Ví voucher","vi-voucher"),("Yêu thích","yeu-thich"),("Tổng quan","tai-khoan")]:
+        feature=drawer.locator(".customer-feature")
+        expect(feature).to_be_visible()
+        stats=drawer.locator(".customer-stat")
+        expect(stats).to_have_count(4)
+        assert all(b.evaluate("e=>e.offsetHeight>=44&&e.offsetHeight<=70&&e.scrollWidth<=e.clientWidth+2") for b in stats.all())
+        assert drawer.locator(".customer-greeting").bounding_box()["height"]<=60
+        for title, slug in [("Thông tin cá nhân","ho-so"),("Sổ địa chỉ","so-dia-chi"),("Ví voucher","vi-voucher"),("Yêu thích","yeu-thich"),("Phương thức thanh toán","phuong-thuc-thanh-toan"),("Cài đặt thông báo","cai-dat-thong-bao"),("Tổng quan","tai-khoan")]:
             active(title).click()
             expect(drawer.get_by_role("heading", name="Tài khoản" if title=="Tổng quan" else title, exact=True)).to_be_focused()
             expect(active(title)).to_have_attribute("aria-current", "page")
+            # Inspecting a mobile shortcut opens its popover; dismiss it before testing content.
+            menu=drawer.locator(".customer-shortcuts details[open] summary")
+            if menu.is_visible():
+                menu.click()
             assert page.url.endswith("#"+slug)
             assert drawer.evaluate("(e,w) => e.getBoundingClientRect().width == w && e.scrollWidth <= w", width)
+            if slug=="phuong-thuc-thanh-toan":
+                expect(drawer.get_by_role("heading",name="Thanh toán khi nhận hàng (COD)")).to_be_visible()
+            if slug=="cai-dat-thong-bao":
+                switch=drawer.get_by_role("switch",name="Tin DOP Mart")
+                expect(switch).to_be_visible()
+                if width==390:
+                    previous=switch.get_attribute("aria-checked")
+                    with page.expect_response(lambda r: r.url.endswith("/notification-preferences") and r.request.method=="PATCH") as saved:
+                        switch.click()
+                    assert saved.value.ok
+                    expect(switch).to_have_attribute("aria-checked","false" if previous=="true" else "true")
+                    open_at(slug)
+                    expect(switch).to_have_attribute("aria-checked","false" if previous=="true" else "true")
         open_at("yeu-thich")
         expect(drawer.get_by_text("TH true MILK ít đường",exact=True)).to_be_visible()
         if width==1440:
@@ -77,6 +100,14 @@ with sync_playwright() as p:
         active("Ví voucher").click()
         if voucher:
             expect(drawer.get_by_text(voucher,exact=True)).to_be_visible()
+            wallet_card=drawer.locator(".customer-wallet-card").filter(has_text=voucher)
+            assert wallet_card.bounding_box()["height"] <= (128 if width<761 else 90)
+            assert wallet_card.evaluate("""e=>e.scrollWidth<=e.clientWidth+2&&
+                [...e.querySelectorAll('button')].every(b=>b.offsetWidth>=44&&b.offsetHeight>=44)""")
+            remove=wallet_card.get_by_role("button",name="Bỏ lưu "+voucher,exact=True)
+            expect(remove).to_have_attribute("title","Bỏ lưu "+voucher)
+            if width<761:
+                assert remove.bounding_box()["width"]<=48
         else:
             expect(drawer.get_by_text("Chưa có mã đã lưu",exact=True)).to_be_visible()
         active("Tổng quan").click()
@@ -94,7 +125,10 @@ with sync_playwright() as p:
                 profile.get_by_role("button",name="Lưu thay đổi").click()
             assert saved.value.ok
             expect(profile.locator("[name=name]")).to_have_value("Người mua thử đã sửa")
-            assert api("/commerce/profile",token)["phone"] == "0900000001"
+            saved_profile = api("/commerce/profile",token)
+            assert saved_profile["phone"] == "0900000001"
+            assert saved_profile["name"] == "Người mua thử đã sửa"
+            user["name"] = saved_profile["name"]  # Subsequent viewport checks use persisted name.
             active("Sổ địa chỉ").click()
             drawer.get_by_role("button",name="Thêm địa chỉ").click()
             popup = page.locator("#drawer[open]")
@@ -136,4 +170,4 @@ with sync_playwright() as p:
     expect(pg.locator("#drawer[data-page=account]").get_by_role("heading",name="Ví voucher",exact=True)).to_be_visible()
     assert pg.url.endswith("#vi-voucher")
     browser.close()
-print("PASS 320/390/1440: 5 account tabs, exact routes, focus, profile + address CRUD, loading failure + retry for list and detail, signed-out deep link continuation.")
+print("PASS 320/390/1440: 7 account tabs, preference persistence, exact routes, focus, profile + address CRUD, loading failure + retry for list and detail, signed-out deep link continuation.")
