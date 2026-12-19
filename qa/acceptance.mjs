@@ -18,10 +18,17 @@ const stock=async()=> (await call('/products/'+product)).inventory.availableQuan
 const physicalStock=async(id=product)=> (await call('/products/'+id)).inventory.quantity;
 assert.equal(await stock(),3);
 assert.equal(await physicalStock(),3);
-// Product edit accepts an absolute stock count and refuses to reduce below reservations.
-await call('/admin/products/'+product,'PATCH',{name:'QA product',category,price:25000,active:true,stock:5},staff);
+// Catalog changes cannot write stock; only an audited physical adjustment can.
+const productMetadata={name:'QA product',category,price:25000,active:true};
+const adjustStock=(delta,status)=>call(`/admin/inventory/${product}/movements`,'POST',{delta,reason:'QA product stock check'},staff,status);
+await call('/admin/products/'+product,'PATCH',{...productMetadata,stock:5},staff,400);
+await call('/admin/products/'+product,'PATCH',{...productMetadata,initialStock:5},staff,400);
+assert.equal(await physicalStock(),3);
+await adjustStock(2);
 assert.equal(await stock(),5);assert.equal(await physicalStock(),5);
-await call('/admin/products/'+product,'PATCH',{name:'QA product',category,price:25000,active:true,stock:3},staff);
+await call('/admin/products/'+product,'PATCH',{...productMetadata,name:'QA product renamed'},staff);
+assert.equal(await physicalStock(),5);
+await adjustStock(-2);
 assert.equal(await stock(),3);assert.equal(await physicalStock(),3);
 await call('/commerce/cart/'+product,'PUT',{quantity:2},token);
 const q=await call('/commerce/quote','POST',{},token);assert.equal(q.total,50000);assert.equal(q.shippingFee,0);
@@ -29,7 +36,7 @@ const review=q=>({expectedTotal:q.total,reviewToken:q.reviewToken});
 const body={...review(q),key:id,address:'QA address',phone:'0900000000',recipient:'QA customer',payment:'cod'};
 const order=await call('/commerce/checkout','POST',body,token);
 assert.equal(order.total,q.total);assert.equal(await stock(),1);assert.equal(await physicalStock(),3);
-await call('/admin/products/'+product,'PATCH',{name:'QA product',category,price:25000,active:true,stock:1},staff,409);
+await adjustStock(-2,409);
 assert.equal(await physicalStock(),3);
 const again=await call('/commerce/checkout','POST',body,token);assert.equal(again.id,order.id);assert.equal(await stock(),1);
 assert.ok((await call('/commerce/orders','GET',undefined,token)).some(o=>o.id===order.id));

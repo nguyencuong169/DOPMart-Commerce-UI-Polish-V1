@@ -1,3 +1,5 @@
+import { PRODUCT_IMPORT_MIME, PRODUCT_IMPORT_SHEET } from "./productImportFormat";
+
 type TemplateCategory = { id: string; name: string };
 
 const xmlEscape = (value: unknown) =>
@@ -34,13 +36,13 @@ function zipFiles(files: Record<string, string>) {
     const crc = crc32(data);
     const local = new Uint8Array([
       ...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0),
-      ...u16(0), ...u16(0), ...u32(crc), ...u32(data.length),
+      ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length),
       ...u32(data.length), ...u16(name.length), ...u16(0), ...name, ...data,
     ]);
     chunks.push(local);
     central.push(new Uint8Array([
       ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800),
-      ...u16(0), ...u16(0), ...u32(crc), ...u32(data.length),
+      ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length),
       ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0),
       ...u16(0), ...u16(0), ...u32(0), ...u32(offset), ...name,
     ]));
@@ -75,8 +77,8 @@ function sheetXml(rows: unknown[][], validation = false) {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetViews><sheetView showGridLines="1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="20"/><sheetData>${rowXml}</sheetData>${validationXml}</worksheet>`;
 }
 
-export function downloadProductImportTemplate(categories: TemplateCategory[]) {
-  const activeCategories = categories.filter((category) => category.id && category.name);
+export function buildProductImportTemplate(categories: TemplateCategory[]) {
+  const activeCategories = categories.filter((category) => category.id && category.id !== "combo" && category.name);
   const inputRows: unknown[][] = [
     ["SKU", "Tên sản phẩm", "Danh mục", "Giá bán (VND)", "Giá vốn ban đầu (VND)", "Đơn vị", "Thương hiệu", "Xuất xứ", "Mô tả", "Định mức tồn", "Số lượng tồn", "Ghi chú"],
     ["__EXAMPLE__", "Nước suối 500ml", activeCategories[0]?.name ?? "", 7000, 4500, "Chai 500ml", "Thương hiệu mẫu", "Việt Nam", "Mô tả ngắn về sản phẩm", 10, 25, "DÒNG MẪU - XÓA TRƯỚC KHI IMPORT"],
@@ -91,19 +93,19 @@ export function downloadProductImportTemplate(categories: TemplateCategory[]) {
     ["SKU", "Không", "Để trống để hệ thống tự cấp SKU-IDxx khi tạo mới. Chỉ nhập SKU đang tồn tại để cập nhật; mã không tồn tại bị báo lỗi.", "SKU-ID01 (cập nhật)"],
     ["Tên sản phẩm", "Có", "Tên hiển thị trên hệ thống. Tên trùng SKU khác sẽ được cảnh báo.", "Nước suối 500ml"],
     ["Danh mục", "Có", "Chọn từ dropdown. Danh sách được lấy từ hệ thống tại thời điểm tải file.", activeCategories[0]?.name ?? "Chọn danh mục"],
-    ["Giá bán (VND)", "Có", "Giá bán niêm yết cho khách hàng.", "7000"],
+    ["Giá bán (VND)", "Có", "Giá bán của quy cách cơ sở (hệ số 1). Không đổi giá các lốc/vỉ/thùng.", "7000"],
     ["Giá vốn ban đầu (VND)", "Không", "Giá nhập/giá vốn của tồn kho ban đầu. Để trống nếu chưa xác định; giá vốn sẽ được cập nhật từ phiếu nhập đã xác nhận.", "4500"],
-    ["Đơn vị", "Không", "Đơn vị / quy cách bán.", "Chai 500ml"],
+    ["Đơn vị", "Không", "Tên quy cách cơ sở. Để trống khi cập nhật để giữ tên hiện tại.", "Chai 500ml"],
     ["Thương hiệu", "Không", "Tên thương hiệu.", "La Vie"],
     ["Xuất xứ", "Không", "Nơi sản xuất / xuất xứ.", "Việt Nam"],
     ["Mô tả", "Không", "Mô tả sản phẩm, tối đa 5.000 ký tự.", "Nước khoáng thiên nhiên"],
     ["Lưu ý", "", "Dòng __EXAMPLE__ là dòng minh họa và tự động bỏ qua. Xóa dòng này trước khi nhập dữ liệu thật.", ""],
     ["Định mức tồn", "Không", "Số nguyên từ 1 đến 1.000.000; mặc định 10 khi tạo mới, giữ nguyên khi cập nhật nếu bỏ trống.", "10"],
-    ["Số lượng tồn", "Không", "Số nguyên từ 0 đến 1.000.000. Khi tạo mới: mặc định 0 nếu để trống. Khi cập nhật SKU: để trống để giữ tồn kho hiện tại; nhập số mới để điều chỉnh tồn kho.", "25"],
-    ["Lưu ý", "", "Sau khi điền Excel, chọn Save As / CSV UTF-8 rồi tải file CSV vào màn hình Import.", ""],
-    ["Lưu ý", "", "Tên danh mục trong dropdown phải giữ nguyên; không tự gõ tên khác.", ""],
+    ["Số lượng tồn", "Không", "Số nguyên từ 0 đến 1.000.000. Khi tạo mới: mặc định 0 nếu để trống. Khi cập nhật SKU: bắt buộc để trống để giữ tồn hiện tại. Muốn đổi tồn, dùng Phiếu nhập hoặc Điều chỉnh tồn.", "25"],
+    ["Lưu ý", "", "Nhập trực tiếp tệp .xlsx, chỉ đọc sheet Nhap san pham. Tối đa 500 dòng sản phẩm và 5 MB.", ""],
+    ["Lưu ý", "", "Giữ nguyên tiêu đề cột. Dán giá trị thay cho công thức; ô tùy chọn bỏ trống sẽ giữ dữ liệu của SKU hiện có.", ""],
   ];
-  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="Nhap san pham" sheetId="1" r:id="rId1"/><sheet name="Danh muc" sheetId="2" r:id="rId2"/><sheet name="Huong dan" sheetId="3" r:id="rId3"/></sheets><definedNames><definedName name="CategoryOptions">'Danh muc'!$A$2:$A$${Math.max(2, activeCategories.length + 1)}</definedName></definedNames></workbook>`;
+  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="${PRODUCT_IMPORT_SHEET}" sheetId="1" r:id="rId1"/><sheet name="Danh muc" sheetId="2" r:id="rId2"/><sheet name="Huong dan" sheetId="3" r:id="rId3"/></sheets><definedNames><definedName name="CategoryOptions">'Danh muc'!$A$2:$A$${Math.max(2, activeCategories.length + 1)}</definedName></definedNames></workbook>`;
   const files: Record<string, string> = {
     "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
     "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
@@ -113,7 +115,11 @@ export function downloadProductImportTemplate(categories: TemplateCategory[]) {
     "xl/worksheets/sheet2.xml": sheetXml(categoryRows),
     "xl/worksheets/sheet3.xml": sheetXml(guideRows),
   };
-  const blob = new Blob([zipFiles(files)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  return zipFiles(files);
+}
+
+export function downloadProductImportTemplate(categories: TemplateCategory[]) {
+  const blob = new Blob([buildProductImportTemplate(categories)], { type: PRODUCT_IMPORT_MIME });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;

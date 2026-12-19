@@ -174,12 +174,15 @@ export const useAdmin = defineStore("admin", () => {
       throw failure;
     }
     // A successful mutation must not be reported as failed just because refresh failed.
-    await load().catch(() => undefined);
+    if (!options?.deferReload) await load().catch(() => undefined);
     return saved;
   }
   async function remove(id: string) {
     await adminRequest("/products/" + encodeURIComponent(id), "DELETE");
-    await load();
+    products.value = products.value.map(product =>
+      product.id === id ? { ...product, active: false, selling: false } : product,
+    );
+    await load().catch(() => undefined);
   }
   async function adjust(id: string, delta: number, reason: string) {
     await adminRequest(

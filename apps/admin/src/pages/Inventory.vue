@@ -12,6 +12,7 @@ import PosModalSheet from '../components/common/PosModalSheet.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 import type { AdminProduct } from '../domain';
 import { matchesAdminSearch } from '../utils/adminSearch';
+import { stockSignals } from '../utils/stockSignals';
 
 const s = useAdmin();
 const route = useRoute();
@@ -67,32 +68,22 @@ const movements = ref<{
 }[]>([]);
 const productsById = computed(() => new Map(s.products.map((p) => [p.id, p])));
 const selectedProduct = computed(() => productsById.value.get(id.value));
-function needsReorder(p: AdminProduct) {
-  return p.active && p.stock < p.target;
-}
-function stockPriority(p: AdminProduct) {
-  if (p.active && p.stock === 0) return 0;
-  if (needsReorder(p)) return 1;
-  return p.active ? 2 : 3;
-}
-function stockStatus(p: AdminProduct) {
-  const priority = stockPriority(p);
-  if (priority === 0) return { label: 'Hết hàng', tone: 'coral' };
-  if (priority === 1) return { label: 'Dưới định mức', tone: 'amber' };
-  if (priority === 3) return { label: 'Đã ngừng bán', tone: 'sky' };
-  return { label: 'Bình thường', tone: 'neon' };
+function stockPriority(stock: ReturnType<typeof stockSignals>) {
+  if (stock.saleState === 'unavailable') return 0;
+  if (stock.needsRestock) return 1;
+  return stock.active ? 2 : 3;
 }
 const searchableStock = computed(() =>
-  s.products.filter((p) => matchesAdminSearch(searchQuery.value, p.id, p.sku, p.name, p.category, inventoryUnit(p))),
+  s.products.filter((p) => matchesAdminSearch(searchQuery.value, p.id, p.sku, p.name, p.category, inventoryUnit(p)))
+    .map((product) => ({ product, stock: stockSignals(product) })),
 );
-const reorderCount = computed(() => searchableStock.value.filter(needsReorder).length);
+const reorderCount = computed(() => searchableStock.value.filter(({ stock }) => stock.needsRestock).length);
 const filteredProducts = computed(() =>
   searchableStock.value
-    .filter((p) => (!reorderOnly.value || needsReorder(p)) && (
+    .filter(({ product: p, stock }) => (!reorderOnly.value || stock.needsRestock) && (
       !focusedSku.value || [p.id, p.sku].some(sku => sku?.toLowerCase() === focusedSku.value.toLowerCase())
     ))
-    .sort((a, b) => stockPriority(a) - stockPriority(b) ||
-      (needsReorder(a) && needsReorder(b) ? (b.target - b.stock) - (a.target - a.stock) : 0)),
+    .sort((a, b) => stockPriority(a.stock) - stockPriority(b.stock) || b.stock.shortage - a.stock.shortage),
 );
 const emptyStockMessage = computed(() => {
   if (!s.products.length) return 'Chưa có sản phẩm trong kho.';
@@ -164,8 +155,8 @@ const savingDelta = computed(() => typeof delta.value === 'number' && Number.isS
 const adjustmentPreview = computed(() => {
   const product = selectedProduct.value;
   if (!product || savingDelta.value === null) return null;
-  const physical = product.stock + savingDelta.value;
-  const held = product.reservedQuantity ?? 0;
+  const { physical: before, reserved: held } = stockSignals(product);
+  const physical = before + savingDelta.value;
   return { physical, available: physical - held, held };
 });
 const adjustmentValidation = computed(() => {
@@ -182,7 +173,7 @@ const canApply = computed(() => !stockError.value && !stockBusy.value && !adjust
   !!adjustmentPreview.value && !!reason.value.trim());
 function openAdjustModal() {
   adjustError.value = '';
-  const inFocus = filteredProducts.value.length === 1 && focusedSku.value ? filteredProducts.value[0] : undefined;
+  const inFocus = filteredProducts.value.length === 1 && focusedSku.value ? filteredProducts.value[0].product : undefined;
   if (inFocus) id.value = inFocus.id;
   adjustModalOpen.value = true;
 }
@@ -271,7 +262,7 @@ watchEffect(() =>
       <div class="panel-head">
         <div>
           <h2>Tồn kho hiện tại</h2>
-          <p>Cảnh báo nhập hàng dựa trên tồn vật lý và định mức của từng SKU.</p>
+          <p>Khả dụng để bán đã trừ hàng đang giữ. Cần nhập dựa trên tồn vật lý.</p>
         </div>
         <div class="inventory-head-actions">
           <span class="tag-pos tag-pos--sky" aria-live="polite">{{ filteredProducts.length }} / {{ s.products.length }} SKU</span>
@@ -301,26 +292,24 @@ watchEffect(() =>
               <th>Đang giữ</th>
               <th>Khả dụng</th>
               <th>Định mức</th>
-              <th>Cảnh báo</th>
+              <th>Tình trạng kho</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="p in filteredProducts" :key="p.id">
+            <tr v-for="{ product: p, stock } in filteredProducts" :key="p.id">
               <td>
                 <strong>{{ p.name }}</strong>
                 <small class="inventory-product-unit">{{ p.sku || p.id }} · {{ inventoryUnit(p) }}</small>
               </td>
-              <td class="mono">{{ p.stock }}</td>
-              <td class="mono">{{ p.reservedQuantity ?? 0 }}</td>
-              <td class="mono inventory-available">{{ p.availableStock ?? p.stock }}</td>
-              <td class="mono">{{ p.target }}</td>
+              <td class="mono">{{ stock.physical }}</td>
+              <td class="mono">{{ stock.reserved }}</td>
+              <td class="mono inventory-available">{{ stock.available }}</td>
+              <td class="mono">{{ stock.target }}</td>
               <td>
-                <span
-                  class="tag-pos"
-                  :class="'tag-pos--' + stockStatus(p).tone"
-                >
-                  {{ stockStatus(p).label }}
-                </span>
+                <div class="inventory-stock-status">
+                  <span class="tag-pos" :class="'tag-pos--' + stock.saleTone">{{ stock.saleLabel }}</span>
+                  <span v-if="stock.needsRestock" class="tag-pos tag-pos--amber">Cần nhập</span>
+                </div>
               </td>
             </tr>
             <tr v-if="filteredProducts.length === 0">
@@ -332,38 +321,36 @@ watchEffect(() =>
       <div class="pos-mobile-list" aria-label="Tồn kho hiện tại">
         <div v-if="filteredProducts.length === 0" class="pos-mobile-empty">{{ emptyStockMessage }}</div>
         <div
-          v-for="p in filteredProducts"
+          v-for="{ product: p, stock } in filteredProducts"
           :key="`m-stock-${p.id}`"
           class="pos-mobile-card"
-          :class="stockPriority(p) === 0 ? 'pos-mobile-card--coral' : stockPriority(p) === 1 ? 'pos-mobile-card--amber' : ''"
+          :class="stock.saleState === 'unavailable' ? 'pos-mobile-card--coral' : stock.needsRestock ? 'pos-mobile-card--amber' : ''"
         >
           <div class="pos-mobile-card-head">
             <div>
               <div class="pos-mobile-card-title">{{ p.name }}</div>
               <div class="pos-mobile-card-sub">{{ p.sku || p.id }} · {{ inventoryUnit(p) }}</div>
             </div>
-            <span
-              class="tag-pos"
-              :class="'tag-pos--' + stockStatus(p).tone"
-            >
-              {{ stockStatus(p).label }}
-            </span>
+            <div class="inventory-stock-status">
+              <span class="tag-pos" :class="'tag-pos--' + stock.saleTone">{{ stock.saleLabel }}</span>
+              <span v-if="stock.needsRestock" class="tag-pos tag-pos--amber">Cần nhập</span>
+            </div>
           </div>
           <div class="pos-mobile-card-meta inventory-quantity-grid">
             <div class="pos-mobile-card-kv">
               <span>Tồn vật lý</span>
-              <b class="mono">{{ p.stock }}</b>
+              <b class="mono">{{ stock.physical }}</b>
             </div>
             <div class="pos-mobile-card-kv">
               <span>Đang giữ</span>
-              <b class="mono">{{ p.reservedQuantity ?? 0 }}</b>
+              <b class="mono">{{ stock.reserved }}</b>
             </div>
             <div class="pos-mobile-card-kv">
               <span>Khả dụng</span>
-              <b class="mono">{{ p.availableStock ?? p.stock }}</b>
+              <b class="mono">{{ stock.available }}</b>
             </div>
           </div>
-          <small class="inventory-product-unit">Định mức: {{ p.target }}</small>
+          <small class="inventory-product-unit">Định mức: {{ stock.target }}</small>
         </div>
       </div>
       </template>
@@ -498,8 +485,8 @@ watchEffect(() =>
         </label>
         <div v-if="adjustmentPreview && selectedProduct" class="inv-adjust-preview" aria-live="polite">
           <strong>Trước → Sau <small>({{ inventoryUnit(selectedProduct) }})</small></strong>
-          <p>Tồn vật lý: <b>{{ selectedProduct.stock }} → {{ adjustmentPreview.physical }}</b></p>
-          <p>Khả dụng: <b>{{ selectedProduct.availableStock ?? (selectedProduct.stock - (selectedProduct.reservedQuantity ?? 0)) }} → {{ adjustmentPreview.available }}</b> · Đang giữ: {{ adjustmentPreview.held }}</p>
+          <p>Tồn vật lý: <b>{{ stockSignals(selectedProduct).physical }} → {{ adjustmentPreview.physical }}</b></p>
+          <p>Khả dụng: <b>{{ stockSignals(selectedProduct).available }} → {{ adjustmentPreview.available }}</b> · Đang giữ: {{ adjustmentPreview.held }}</p>
           <p v-if="reason.trim()">Lý do: {{ reason.trim() }}</p>
           <p v-if="savingDelta !== null && savingDelta > 0" class="inv-cost-warning">
             Tăng thủ công sẽ đánh dấu SKU thiếu giá vốn.
@@ -586,6 +573,13 @@ watchEffect(() =>
 .inventory-period-filter select { width: auto; }
 .inventory-period-filter select:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
 .inventory-available { font-weight: 700; }
+.inventory-stock-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px;
+}
+.pos-mobile-card-head .inventory-stock-status { justify-content: flex-end; }
 .pos-inventory-page .inventory-quantity-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px 8px;

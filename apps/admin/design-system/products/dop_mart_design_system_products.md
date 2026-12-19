@@ -1,5 +1,12 @@
 # DOP Mart Design System — Quản lý sản phẩm & Kho hàng
 
+## Sản phẩm & Kho (2026-12-20)
+- Sửa thông tin SKU không ghi tồn. Chỉ cho nhập tồn ban đầu khi tạo mới; phiếu nhập và điều chỉnh tồn quản lý số lượng sau đó. SKU đã có phải để trống cột tồn khi nhập XLSX.
+- Tách trạng thái kinh doanh và hàng khả dụng. Định mức so với tồn vật lý, không dùng tồn khả dụng để đặt lượng cần nhập.
+- Từng vai trò chỉ thấy thao tác được phép. Ngừng bán nằm trong chi tiết, có xác nhận và không xóa lịch sử.
+- Mobile dùng bộ lọc thu gọn và thẻ SKU ngắn, desktop tự tính số dòng hoàn chỉnh bên dưới tiêu đề bảng.
+
+
 Tài liệu đặc tả hệ thống thiết kế (**Design System**) chuẩn hóa cho **DOP Mart Admin** (trọng tâm tại màn hình **Quản lý sản phẩm & Kho hàng** và áp dụng đồng bộ cho **Dashboard Tổng quan**, **Đơn hàng**, **Khách hàng**, **Báo cáo**), theo ngôn ngữ **Cyber POS Receipt** kết hợp khả năng tự động co giãn chiều cao và thao tác kho nhanh.
 
 ---
@@ -11,7 +18,7 @@ Tài liệu đặc tả hệ thống thiết kế (**Design System**) chuẩn h�
   1. **Biên lai kỹ thuật số (`receipt-ticket` & `pos-alert-bar`):** Nền tối `#090C10` kết hợp lưới chấm kỹ thuật `18px`, cạnh trái `4px solid` theo ngữ cảnh và **3 cạnh còn lại (`top`, `right`, `bottom`) dùng `1.5px dashed`** chuyển đậm hơn khi hover.
   2. **Nhận diện thị giác bằng hình ảnh SKU lớn:** Ảnh sản phẩm hiển thị `68×68px` trên bảng desktop, `64×64px` trên thẻ mobile và mở rộng chiếm không gian phía dưới trong **Right Panel** để nhân viên nhận diện nhanh mặt hàng.
   3. **Tự động giãn chiều cao & Fit số dòng (`AUTO`):** Khu vực `[DANH_MUC_SAN_PHAM_VA_TON_KHO]` giãn lấp đầy phần chiều cao còn lại trong khung nhìn và tự tính số lượng SKU/trang phù hợp với chiều cao hiện tại (trừ khi người dùng chọn thủ công số SKU/trang).
-  4. **Thao tác kho & dữ liệu hàng loạt:** Hỗ trợ nhập bổ sung nhanh theo định mức đề xuất, bật/tắt trạng thái bán, xóa SKU, chỉnh sửa chi tiết trong **Right Panel**, và **Import / Edit hàng loạt qua CSV** có xem trước trước khi áp dụng.
+  4. **Thao tác kho & dữ liệu hàng loạt:** Hỗ trợ nhập bổ sung nhanh theo định mức đề xuất, bật/tắt trạng thái bán, xóa SKU, chỉnh sửa chi tiết trong **Right Panel**, và **Import / Edit hàng loạt qua XLSX** có xem trước trước khi áp dụng.
 
 ---
 
@@ -22,7 +29,7 @@ Tài liệu đặc tả hệ thống thiết kế (**Design System**) chuẩn h�
 | Token | Giá trị | Vai trò sử dụng |
 | :--- | :--- | :--- |
 | `--bg-pos` | `#090C10` | Nền tổng thể không gian làm việc POS |
-| `--surface-pos` | `#10151D` | Bề mặt thẻ biên lai (`.receipt-ticket`), Right Panel, Modal CSV, Combobox |
+| `--surface-pos` | `#10151D` | Bề mặt thẻ biên lai (`.receipt-ticket`), Right Panel, Modal XLSX, Combobox |
 | `--surface-elev` | `#151C27` | Nút hành động, thẻ sản phẩm mobile, ô xem trước upload |
 | `--surface-pill` | `#1A2331` | Nhãn phím tắt `/`, pill phụ trợ |
 
@@ -54,7 +61,7 @@ Tài liệu đặc tả hệ thống thiết kế (**Design System**) chuẩn h�
 ## 3. Typography & Thang Tỷ Lệ Chữ
 
 * **Font Sans:** `"Be Vietnam Pro"` (`500`, `600`, `700`, `800`) cho tiêu đề, tên sản phẩm, nhãn bộ lọc và form.
-* **Font Mono:** `"JetBrains Mono"` (`600`, `700`, `800`) kèm `font-variant-numeric: tabular-nums` (`tnum`) cho mã SKU, số liệu KPI, giá tiền, mức tồn kho (`stock / target`), phân trang và nội dung CSV.
+* **Font Mono:** `"JetBrains Mono"` (`600`, `700`, `800`) kèm `font-variant-numeric: tabular-nums` (`tnum`) cho mã SKU, số liệu KPI, giá tiền, mức tồn kho (`stock / target`), phân trang và nội dung XLSX.
 
 | Biến | Kích thước | Thành phần áp dụng |
 | :--- | :--- | :--- |
@@ -63,7 +70,7 @@ Tài liệu đặc tả hệ thống thiết kế (**Design System**) chuẩn h�
 | `--fs-lg` | `15px` | Tiêu đề khối `[DANH_MUC_SAN_PHAM_VA_TON_KHO]` và tiêu đề Right Panel / Modal |
 | `--fs-md` | `14px` | Cỡ chữ nền chuẩn, tên sản phẩm trong bảng/thẻ |
 | `--fs-sm` | `13px` | Ô tìm kiếm, ô nhập liệu form, nội dung bảng, mục điều hướng |
-| `--fs-xs` | `12px` | Nút `.pos-btn`, combobox `.pos-select`, thông tin phân trang, xem trước CSV |
+| `--fs-xs` | `12px` | Nút `.pos-btn`, combobox `.pos-select`, thông tin phân trang, xem trước XLSX |
 | `--fs-2xs` | `11px` | Mã `KPI_01 // SKU`, chip bộ lọc `.pos-chip`, nút thao tác `.act-btn`, nhãn Bottom Nav |
 
 ---
@@ -75,7 +82,7 @@ Mọi trang trong hệ thống quản trị **DOP Mart** (**Dashboard Tổng qua
 ### 4.1. Danh sách mục điều hướng chuẩn (`.pos-nav`)
 
 1. **Tổng quan** (`data-nav="Tổng quan"`) — màn hình tổng hợp doanh thu, đơn hàng và cảnh báo vận hành.
-2. **Sản phẩm & Kho** (`data-nav="Sản phẩm & Kho hàng"`) — danh mục SKU, tồn kho, nhập nhanh & CSV, kèm badge số lượng mã cần xử lý (`.nav-badge`).
+2. **Sản phẩm & Kho** (`data-nav="Sản phẩm & Kho hàng"`) — danh mục SKU, tồn kho, nhập nhanh & XLSX, kèm badge số lượng mã cần xử lý (`.nav-badge`).
 3. **Đơn hàng** (`data-nav="Đơn hàng"`) — theo dõi và duyệt/hoàn tất hóa đơn tại quầy/app.
 4. **Khách hàng** (`data-nav="Khách hàng"`) — danh sách & lịch sử mua hàng của khách.
 5. **Báo cáo** (`data-nav="Báo cáo"`) — phân tích xu hướng bán hàng và hiệu quả tồn kho.
@@ -114,15 +121,20 @@ Mọi trang trong hệ thống quản trị **DOP Mart** (**Dashboard Tổng qua
 * **Dữ liệu mỗi SKU:** Dùng tên danh mục lấy từ catalog thay cho mã nội bộ, ghi rõ giá trên đơn vị cơ sở và tách lượng khả dụng, tồn vật lý, đang giữ và định mức. Chỉ hiện nút nhập đề xuất khi còn thiếu so với định mức tồn vật lý, không có nút “+0”.
 * **Thao tác trực tiếp trên từng SKU:** Bấm tên để mở chi tiết (hỗ trợ bàn phím), dùng “Sửa” để mở Right Panel và “Xóa” để ngừng bán qua hộp xác nhận. Khi thất bại lúc Làm mới, giữ dữ liệu đã tải nhưng phải báo đó là dữ liệu cũ và hiện thời điểm gần nhất nếu có.
 
-### 5.4. Right Panel & Modal Import / Edit Hàng Loạt CSV
+### 5.4. Right Panel & Modal Import / Edit Hàng Loạt XLSX
 
 * **Right Panel (`#productRightPanel`):** Trượt từ phải sang với 2 chế độ **Chi tiết SKU** và **Đăng ký / Cập nhật** (hỗ trợ tải ảnh lên hoặc dùng ảnh nhận diện theo danh mục; trên desktop ảnh hiển thị rộng ở phần không gian bên dưới).
-* **CSV Bulk Modal (`#csvBulkModal`):** Cho phép tải file `.csv` mẫu, tải danh sách SKU hiện tại ra `.csv` để sửa hàng loạt, chọn file `.csv` hoặc dán trực tiếp, xem trước phân loại **Cập nhật** (khớp theo `sku`) / **Thêm mới** trước khi áp dụng.
+* **Nhập hàng loạt:** Tải mẫu và chọn trực tiếp tệp `.xlsx`. Xem trước từng dòng theo số dòng Excel, phân loại **Cập nhật** / **Thêm mới**, rồi xác nhận qua modal chung.
 
 ---
 
 ## 6. Quy Chuẩn Mobile (`<= 860px`) & Phím Tắt
 
 * **KPI Strip & Touch Cards:** Dải KPI chuyển sang cuộn ngang `scroll-snap-type: x mandatory`, bảng chuyển thành danh sách thẻ cảm ứng `.m-prod-card`, kết hợp **Mobile Bottom Navigation** và ngăn menu trượt lên từ đáy (`#mobileBottomMenu`) / drawer điều hướng.
-* **Thao tác phụ trên mobile:** Đặt lại bộ lọc, làm mới và nhập tệp CSV nằm chung trong sheet “Thêm thao tác” ở header. Giữ tìm kiếm và Thêm sản phẩm trực tiếp. Nhãn danh mục / trạng thái / sắp xếp đứng ngoài ô chọn để không cắt mất tên bộ lọc.
-* **Phím tắt hỗ trợ:** Nhấn `/` để focus ô tìm kiếm; nhấn `Esc` để đóng Right Panel, Drawer/Bottom Menu hoặc CSV Modal.
+* **Thao tác phụ trên mobile:** Đặt lại bộ lọc, làm mới và nhập tệp XLSX nằm chung trong sheet “Thêm thao tác” ở header. Giữ tìm kiếm và Thêm sản phẩm trực tiếp. Nhãn danh mục / trạng thái / sắp xếp đứng ngoài ô chọn để không cắt mất tên bộ lọc.
+* **Phím tắt hỗ trợ:** Nhấn `/` để focus ô tìm kiếm; nhấn `Esc` để đóng Right Panel, Drawer/Bottom Menu hoặc XLSX Modal.
+
+### Chi tiết và nhập XLSX
+- Panel Chi tiết hiển thị các quy cách bán thực tế: tên, hệ số quy đổi, giá riêng và quy cách mặc định. Không nhân giá đơn vị để thay cho giá lốc/vỉ/thùng.
+- XLSX cập nhật SKU chỉ đổi giá và (nếu có nhập) tên quy cách cơ sở. Quy cách bổ sung, ảnh quy cách, tồn kho, giá vốn hiện có và trạng thái bán không được gửi lại từ bản xem trước. Ô định mức bỏ trống giữ giá trị hiện tại. Combo dùng màn hình quản lý riêng.
+- Dùng chính file mẫu .xlsx để nhập. Đọc sheet “Nhap san pham” (hoặc sheet dữ liệu hiển thị đầu tiên nếu dùng file riêng), tối đa 500 dòng / 5 MB. Giữ mô tả nhiều dòng và số dòng Excel. Không nhập công thức hoặc CSV.

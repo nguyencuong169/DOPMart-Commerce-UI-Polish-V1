@@ -2,11 +2,12 @@
 import { ref, computed, watch } from 'vue';
 import PosModalSheet from './PosModalSheet.vue';
 import PosSelect from './PosSelect.vue';
-import { adminRequest } from '../../auth';
+import { AdminRequestError, adminRequest, staff } from '../../auth';
 import { useAdmin } from '../../store';
 import { money, type AdminProduct } from '../../domain';
 import { baseSaleUnit, stockUnitName } from '../../utils/baseSaleUnit';
 import { receiptPricePreview } from '../../utils/receiptPricePreview';
+import { submitQuickStockReceipt, type QuickStockAttempt, type QuickStockReceipt } from '../../utils/quickStockReceipt';
 
 interface Props {
   isOpen: boolean;
@@ -30,15 +31,58 @@ const emit = defineEmits<Emits>();
 const catalog = useAdmin();
 const products = ref<AdminProduct[]>([]);
 const loading = ref(false);
+const pending = ref<QuickStockAttempt | null>(null);
+const locked = computed(() => loading.value || pending.value !== null);
+const storagePrefix = 'dopmart_quick_stock:';
+const attemptKey = computed(() => staff.value ? storagePrefix + staff.value.id : '');
+const receiptPath = '/inventory/receipts';
+const receiptTransport = {
+  create: (draft: QuickStockAttempt['draft']) => adminRequest<QuickStockReceipt>(receiptPath, 'POST', draft),
+  find: async (reference: string) => (await adminRequest<QuickStockReceipt[]>(receiptPath)).find(r => r.reference === reference),
+  read: (id: string) => adminRequest<QuickStockReceipt>(receiptPath + '/' + encodeURIComponent(id)),
+  confirm: (id: string) => adminRequest<QuickStockReceipt>(receiptPath + '/' + encodeURIComponent(id) + '/confirm', 'POST', {}),
+};
+
+function rememberAttempt(attempt: QuickStockAttempt | null, key = attemptKey.value) {
+  if (key === attemptKey.value) pending.value = attempt;
+  if (!key) return;
+  try {
+    if (attempt) sessionStorage.setItem(key, JSON.stringify(attempt));
+    else sessionStorage.removeItem(key);
+  } catch { /* Same mounted dialog still retains the attempt if storage is unavailable. */ }
+}
+
+function restoreAttempt() {
+  const key = attemptKey.value;
+  if (!key) return;
+  try {
+    const saved = sessionStorage.getItem(key);
+    if (saved) pending.value = JSON.parse(saved) as QuickStockAttempt;
+  } catch { /* Storage may be disabled. */ }
+}
+
+watch(attemptKey, () => {
+  pending.value = null;
+  restoreAttempt();
+});
+
 const error = ref('');
 
-const form = ref({
+const emptyForm = () => ({
   productId: '',
   quantity: 1,
   unitCost: 0,
   supplierName: 'Nhập bổ sung',
   note: '',
 });
+const form = ref(emptyForm());
+const productOptions = computed(() => [
+  { label: 'Chọn sản phẩm...', value: '' },
+  ...products.value.filter(p => p.active).map(p => ({
+    label: [p.name, p.variantLabel, p.sku].filter(Boolean).join(' · '),
+    value: p.id,
+  })),
+]);
 
 const selectedProduct = computed(() =>
   products.value.find((p) => p.id === form.value.productId),
@@ -62,11 +106,9 @@ async function loadProducts() {
       costKnown: x.costKnown ?? false,
     }));
     const current = products.value.find((x) => x.id === form.value.productId);
-    if (current?.costKnown && (current.costPrice ?? 0) > 0) {
-      form.value.unitCost = current.costPrice ?? 0;
-    }
+    if (!locked.value && form.value.unitCost === 0 && current?.costKnown) form.value.unitCost = current.costPrice ?? 0;
   } catch {
-    error.value = 'Không tải được danh sách sản phẩm';
+    if (!error.value) error.value = 'Không tải được danh sách sản phẩm';
   }
 }
 
@@ -74,61 +116,93 @@ watch(
   () => form.value.productId,
   (nextId) => {
     const current = products.value.find((x) => x.id === nextId);
-    if (current?.costKnown && (current.costPrice ?? 0) > 0) {
-      form.value.unitCost = current.costPrice ?? 0;
-    }
+    if (!locked.value) form.value.unitCost = current?.costKnown ? current.costPrice ?? 0 : 0;
   },
 );
 
 watch(
   () => props.isOpen,
   (open) => {
-    if (open) {
-      loadProducts();
-      if (props.preselectProductId) {
-        form.value.productId = props.preselectProductId;
-      }
-      form.value.quantity = Math.max(1, props.preselectQuantity || 1);
+    if (!open) return;
+    restoreAttempt();
+    const draft = pending.value?.draft;
+    if (draft) {
+      const item = draft.items[0];
+      form.value = {
+        productId: item.productId,
+        quantity: item.quantity,
+        unitCost: item.unitCost,
+        supplierName: draft.supplierName,
+        note: draft.notes,
+      };
+      error.value = 'Phiếu nhập đang chờ đối chiếu. Hãy kiểm tra lại phiếu hiện tại.';
+    } else {
+      form.value = {
+        ...emptyForm(),
+        productId: props.preselectProductId,
+        quantity: Math.max(1, props.preselectQuantity || 1),
+      };
       error.value = '';
     }
+    void loadProducts();
   },
+  { immediate: true },
 );
 
 async function handleConfirm() {
   if (loading.value) return;
-  const qty = form.value.quantity;
-  const unitCost = form.value.unitCost;
-  const supplier = form.value.supplierName.trim();
-  if (!form.value.productId || !Number.isSafeInteger(qty) || qty <= 0) {
-    error.value = 'Chọn sản phẩm và nhập số lượng > 0';
-    return;
+  const key = attemptKey.value;
+  let attempt = pending.value;
+  const firstAttempt = !attempt;
+  if (!attempt) {
+    const { quantity, unitCost, productId, note } = form.value;
+    const supplierName = form.value.supplierName.trim();
+    const product = selectedProduct.value;
+    if (!product?.active || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1_000_000) {
+      error.value = 'Chọn sản phẩm và nhập số lượng từ 1 đến 1.000.000.';
+      return;
+    }
+    if (!Number.isSafeInteger(unitCost) || unitCost < 0 || unitCost > 2_147_483_647) {
+      error.value = 'Đơn giá nhập phải là số nguyên từ 0 đến 2.147.483.647 VNĐ.';
+      return;
+    }
+    if (!supplierName) {
+      error.value = 'Nhập tên nhà cung cấp.';
+      return;
+    }
+    attempt = {
+      draft: {
+        reference: `PN-NHANH-${Date.now()}-${Math.random().toString(36).slice(2, 10).toUpperCase()}`,
+        supplierName,
+        notes: note.trim() || 'Nhập bổ sung nhanh từ màn hình quản trị',
+        items: [{ productId, quantity, unitCost, unitName: stockUnitName(product) }],
+      },
+    };
+    rememberAttempt(attempt, key);
   }
-  if (!Number.isSafeInteger(unitCost) || unitCost < 0) {
-    error.value = 'Đơn giá nhập phải là số nguyên không âm (VNĐ)';
-    return;
-  }
-  if (!supplier) {
-    error.value = 'Nhập tên nhà cung cấp';
-    return;
-  }
+  const current = attempt;
   loading.value = true;
   error.value = '';
   try {
-    const reference = `PN-NHANH-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-    const receipt = await adminRequest<{ id: string }>('/inventory/receipts', 'POST', {
-      reference,
-      supplierName: supplier,
-      notes: form.value.note.trim() || 'Nhập bổ sung nhanh từ màn hình quản trị',
-      items: [{ productId: form.value.productId, quantity: qty, unitCost, unitName: selectedProduct.value ? stockUnitName(selectedProduct.value) : undefined }],
-    });
-    await adminRequest(`/inventory/receipts/${encodeURIComponent(receipt.id)}/confirm`, 'POST', {});
+    await submitQuickStockReceipt(
+      current,
+      receiptTransport,
+      id => rememberAttempt({ ...current, id }, key),
+      cause => firstAttempt && cause instanceof AdminRequestError && cause.status === 400,
+      () => rememberAttempt(null, key),
+    );
+    rememberAttempt(null, key);
+    if (attemptKey.value !== key) return;
     await catalog.load().catch(() => undefined);
     emit('submitted');
     emit('update:isOpen', false);
-    form.value = { productId: '', quantity: 1, unitCost: 0, supplierName: 'Nhập bổ sung', note: '' };
+    form.value = emptyForm();
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : 'Nhập kho thất bại';
-    error.value = msg;
+    if (attemptKey.value !== key) return;
+    const message = e instanceof Error ? e.message : 'Nhập kho thất bại.';
+    error.value = pending.value
+      ? `${message} Mã phiếu: ${current.draft.reference}. Hãy kiểm tra lại cùng phiếu này.`
+      : message;
   } finally {
     loading.value = false;
   }
@@ -137,8 +211,10 @@ async function handleConfirm() {
 function handleCancel() {
   if (loading.value) return;
   emit('update:isOpen', false);
-  form.value = { productId: '', quantity: 1, unitCost: 0, supplierName: 'Nhập bổ sung', note: '' };
-  error.value = '';
+  if (!pending.value) {
+    form.value = emptyForm();
+    error.value = '';
+  }
 }
 </script>
 
@@ -152,7 +228,7 @@ function handleCancel() {
     @update:is-open="handleCancel"
   >
     <template #body>
-      <div v-if="error" class="pos-error stock-in-error">
+      <div v-if="error" class="pos-error stock-in-error" role="alert">
         {{ error }}
       </div>
 
@@ -161,8 +237,9 @@ function handleCancel() {
           <label class="pos-label mono">SẢN PHẨM</label>
           <PosSelect
             v-model="form.productId"
-            :options="products.filter(p => p.active).map(p => ({ label: p.name, value: p.id }))"
-            placeholder="Chọn sản phẩm..."
+            :options="productOptions"
+            :disabled="locked"
+            aria-label="Sản phẩm"
           />
         </div>
 
@@ -172,6 +249,7 @@ function handleCancel() {
             <input
               type="number"
               v-model.number="form.quantity"
+              :disabled="locked"
               min="1"
               step="1"
               inputmode="numeric"
@@ -184,6 +262,7 @@ function handleCancel() {
             <input
               type="number"
               v-model.number="form.unitCost"
+              :disabled="locked"
               min="0"
               step="1"
               inputmode="numeric"
@@ -197,6 +276,7 @@ function handleCancel() {
           <input
             type="text"
             v-model="form.supplierName"
+            :disabled="locked"
             maxlength="160"
             class="pos-input"
             placeholder="Tên nhà cung cấp..."
@@ -214,6 +294,7 @@ function handleCancel() {
           <label class="pos-label mono">GHI CHÚ</label>
           <textarea
             v-model="form.note"
+            :disabled="locked"
             rows="2"
             class="pos-input stock-in-note"
             placeholder="Ghi chú thêm..."
@@ -223,8 +304,8 @@ function handleCancel() {
     </template>
 
     <template #footer>
-      <button type="button" class="pos-btn" :disabled="loading" @click="handleCancel">Hủy</button>
-      <button type="button" class="pos-btn pos-btn--neon" :disabled="loading" @click="handleConfirm">{{ loading ? 'Đang lưu...' : 'Xác nhận nhập' }}</button>
+      <button type="button" class="pos-btn" :disabled="loading" @click="handleCancel">{{ pending ? 'Đóng' : 'Hủy' }}</button>
+      <button type="button" class="pos-btn pos-btn--neon" :disabled="loading" @click="handleConfirm">{{ loading ? 'Đang xử lý…' : pending ? 'Kiểm tra và thử lại' : 'Xác nhận nhập' }}</button>
     </template>
   </PosModalSheet>
 </template>

@@ -1,12 +1,10 @@
 import type { AdminProduct } from "../domain";
+import { stockSignals } from "./stockSignals";
 
 export function dashboardStockAlerts(products: AdminProduct[]) {
   return products.flatMap(product => {
-    if (!product.active) return [];
-    const available = Math.max(0, product.availableStock ?? product.stock - (product.reservedQuantity ?? 0));
-    // Restock is a physical stock decision; reservations are a separate selling signal.
-    const shortage = Math.max(0, product.target - product.stock);
-    if (available > 0 && shortage === 0) return [];
+    const { active, available, shortage, needsRestock, saleState } = stockSignals(product);
+    if (!active || (saleState !== 'unavailable' && !needsRestock)) return [];
     const unit = product.units?.find(u => u.multiplier === 1)?.name?.trim()
       || product.baseUnit?.trim() || product.unit?.trim() || "đơn vị";
     return [{ product, available, shortage, unit }];

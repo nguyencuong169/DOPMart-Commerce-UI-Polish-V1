@@ -89,12 +89,41 @@ await checkThumbnail(null);
 await call('/'+second,{raw:true});
 await call('/'+baseImage,{raw:true});
 
+// A CSV preview may predate a separate staff update. The apply request must
+// preserve the newly added pack and its asset, and must not reopen a SKU.
+const newPack = {name:'Thùng 12 lon',multiplier:12,price:57000,imagePath:baseImage};
+await call('/api/admin/products/'+id,{
+ method:'PATCH',token,body:{name:id,category,active:false,price:5000,target:21,units:[...unitData(),newPack]},
+});
+const beforeCsv = await readAdmin();
+await call('/api/admin/products/'+id,{
+ method:'PATCH',token,body:{name:'CSV '+id,category,active:true,price:5500,saleUnitWrite:'base-only'},
+});
+const afterCsv = await readAdmin();
+assert.equal(afterCsv.price,5500);
+assert.equal(afterCsv.active,false);
+assert.equal(afterCsv.target,21);
+assert.deepEqual(afterCsv.inventory,beforeCsv.inventory);
+assert.deepEqual(afterCsv.units.filter(unit=>unit.multiplier!==1),beforeCsv.units.filter(unit=>unit.multiplier!==1));
+assert.equal(afterCsv.units.find(unit=>unit.multiplier===1).price,5500);
+assert.equal(afterCsv.units.find(unit=>unit.multiplier===1).imagePath,baseImage);
+await call('/api/admin/products/'+id,{
+ method:'PATCH',token,status:409,body:{name:'May not be applied',category,price:1,unit:newPack.name,saleUnitWrite:'base-only'},
+});
+assert.equal((await readAdmin()).name,afterCsv.name);
+await call('/api/admin/products/'+id,{
+ method:'PATCH',token,body:{name:afterCsv.name,category,active:false,price:1,unit:'Stale baseline',saleUnitWrite:'preserve'},
+});
+assert.deepEqual((await readAdmin()).units,afterCsv.units);
+assert.equal((await readAdmin()).price,5500);
+console.log('Passed: CSV base-only update preserves stock, archive, target, alternate units and artwork; conflicting base name rejected; metadata edit preserves sale units.');
+
 const unitsAssets=new Map([
  ['unit-05823-cup','sku-05823/studio-cup.webp'],
  ['unit-13828-cup','sku-13828/studio-cup.webp'],
- ['unit-00058-carton','sku-00058/studio-carton.webp'],
- ['unit-00355-carton','sku-00355/studio-carton.webp'],
- ['unit-07617-carton','sku-07617/studio-carton.webp'],
+ ['unit-00058-pack','sku-00058/packshot.webp'],
+ ['unit-00355-pack','sku-00355/packshot.webp'],
+ ['unit-07617-can','sku-07617/packshot.webp'],
  ['unit-07617-pack','sku-07617/studio-pack.webp'],
 ]);
 const rows=await call('/api/products');
