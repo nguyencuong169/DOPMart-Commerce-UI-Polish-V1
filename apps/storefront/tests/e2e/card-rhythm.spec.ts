@@ -76,12 +76,16 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
   const columns = (selector: string) => page.locator(selector).evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
   const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   const matrix = [[390,2],[768,3],[1280,4],[1440,5],[2048,6],[2560,6]] as const;
-  // Home has its own layouts: a deals bento (6 → 2 → 1 tracks) and one combo per row.
+  // Home has its own layouts: two wide deal cards over three small ones (a swipe row
+  // on phones), and one combo per row.
   await page.goto('/');
-  await expect(page.locator('#sale-shelf .home-deals-grid .commerce-product-card').first()).toBeVisible();
-  for (const [width, deals] of [[390,1],[768,2],[1280,6],[1440,6],[2048,6]] as const) {
+  await expect(page.locator('#sale-shelf .home-deals-grid--wide .commerce-product-card').first()).toBeVisible();
+  for (const [width, wide, small] of [[390,1,0],[768,2,3],[1280,2,3],[1440,2,3],[2048,2,3]] as const) {
     await page.setViewportSize({width,height:900});
-    expect(await columns('#sale-shelf .home-deals-grid'), 'home deals at '+width).toBe(deals);
+    expect(await columns('#sale-shelf .home-deals-grid--wide'), 'home wide deals at '+width).toBe(wide);
+    const row = page.locator('#sale-shelf .home-deals-grid--small');
+    if (small) expect(await columns('#sale-shelf .home-deals-grid--small'), 'home small deals at '+width).toBe(small);
+    else expect(await row.evaluate(el => getComputedStyle(el).display === 'flex' && el.scrollWidth > el.clientWidth)).toBe(true);
     expect(await columns('#combo-shelf .home-combo-list'), 'home combo at '+width).toBe(1);
     expect(await noOverflow()).toBe(true);
   }

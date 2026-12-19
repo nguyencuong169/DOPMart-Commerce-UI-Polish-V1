@@ -26,6 +26,7 @@ import SectionHeader from "../components/common/SectionHeader.vue";
 import { RouterLink } from "vue-router";
 import { ArrowRight } from "@lucide/vue";
 import { comboDealsOf, maxComboSaving } from "../utils/promoSpotlight";
+import { discountPercent } from "../utils/discountPercent";
 const HOME_SHELF_LIMIT = 6;
 const HOME_COMBO_LIMIT = 5;
 // Deals sit in a bento: two wide cards over three small ones.
@@ -83,6 +84,8 @@ const shelves = computed(() => {
 });
 // Same rounding as the card badge, and sold-out combos never drive the headline.
 const comboSaving = computed(() => maxComboSaving(comboDealsOf(products)));
+const dealsShelf = computed(() => shelves.value.find((shelf) => shelf.id === "sale")?.items ?? []);
+const dealSaving = computed(() => Math.max(0, ...dealsShelf.value.map((p) => discountPercent(p.price, p.oldPrice))));
 // Products already on a shelf; the group-order banner suggests others.
 const shelfProductIds = computed(() => shelves.value.flatMap((shelf) => shelf.items.map((item) => item.id)));
 function loadHome() {
@@ -129,18 +132,30 @@ onMounted(loadHome);
       >
         <div class="container commerce-grid-rail" data-reveal>
           <template v-if="shelf.items.length || initialLoading">
-            <SectionHeader
-              :title="shelf.title"
-              compact
-              heading-id="sale-heading"
-              action-label="Xem tất cả"
-              @action="actions.openCollection(shelf.title, shelf.mode)"
-            />
-            <div class="product-grid home-deals-grid" :aria-busy="loading">
+            <div class="home-band-head">
+              <div class="home-band-copy">
+                <h2 id="sale-heading" class="section-heading">{{ shelf.title }}</h2>
+                <p>{{ dealSaving > 0 ? `Giảm đến ${dealSaving}% hôm nay.` : 'Hàng đang giảm giá tại DOP Mart.' }}</p>
+              </div>
+              <button type="button" class="home-banner-button home-band-action" @click="actions.openCollection(shelf.title, shelf.mode)">
+                Xem tất cả <ArrowRight :size="16" aria-hidden="true" />
+              </button>
+            </div>
+            <!-- Two wide cards, then the small ones (a swipe row on phones). -->
+            <div class="product-grid home-deals-grid home-deals-grid--wide" :aria-busy="loading">
               <ProductGrid
-                :items="shelf.items"
+                :items="shelf.items.slice(0, 2)"
                 :loading="loading"
-                :skeleton-count="shelf.limit"
+                :skeleton-count="2"
+                shelf-context="deals"
+                @wish="actions.toggleWish"
+              />
+            </div>
+            <div v-if="shelf.items.length > 2 || (loading && !shelf.items.length)" class="product-grid home-deals-grid home-deals-grid--small" :aria-busy="loading">
+              <ProductGrid
+                :items="shelf.items.slice(2)"
+                :loading="loading"
+                :skeleton-count="3"
                 shelf-context="deals"
                 @wish="actions.toggleWish"
               />
@@ -158,15 +173,15 @@ onMounted(loadHome);
         aria-labelledby="combo-heading"
       >
         <div class="container commerce-grid-rail" data-reveal>
-          <div class="home-combos-head">
-            <div class="home-combos-copy">
+          <div class="home-band-head home-combos-head">
+            <div class="home-band-copy home-combos-copy">
               <h2 id="combo-heading" class="section-heading">{{ shelf.title }}</h2>
               <p>
                 <strong>Combo ăn vặt, rẻ hơn mua lẻ.</strong>
                 {{ comboSaving > 0 ? `Tiết kiệm đến ${comboSaving}%.` : 'Mua trọn bộ, tiết kiệm hơn mua lẻ.' }}
               </p>
             </div>
-            <button type="button" class="home-banner-button home-banner-button--primary" @click="actions.openCollection(shelf.title, shelf.mode)">
+            <button type="button" class="home-banner-button home-banner-button--primary home-band-action" @click="actions.openCollection(shelf.title, shelf.mode)">
               Xem combo <ArrowRight :size="16" aria-hidden="true" />
             </button>
           </div>

@@ -43,6 +43,12 @@ test('combo header and deals voucher state concrete savings and how the code sta
     await expect(combo.locator('.home-combos-head')).toContainText('Tiết kiệm đến 14%.');
     await expect(combo.getByRole('button', { name: 'Xem combo' })).toBeVisible();
 
+    // Both bands share one head: title, the biggest saving, a pill action.
+    const deals = page.locator('#sale-shelf .home-band-head');
+    await expect(deals.getByRole('heading', { name: 'DOP Deals' })).toBeVisible();
+    await expect(deals).toContainText('Giảm đến 20% hôm nay.');
+    await expect(deals.getByRole('button', { name: 'Xem tất cả' })).toBeVisible();
+
     const voucher = page.locator('#sale-shelf .deals-voucher');
     await expect(voucher.getByRole('heading', { name: 'Giảm thêm cho cả đơn' })).toBeVisible();
     // The lowest-minimum percent code is shown even though it is last in the API response.
