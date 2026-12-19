@@ -14,8 +14,15 @@ test('homepage skips navigation and explains an empty catalog',async({page})=>{
   await expect(skipLink).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#storefront-view')).toBeFocused();
-  await expect(page.getByRole('heading',{name:'Chưa có sản phẩm để giới thiệu'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Chưa có sản phẩm để giới thiệu',level:2})).toBeVisible();
   await expect(page.locator('#promo-banners,#group-order-banner')).toHaveCount(0);
+});
+test('homepage exposes the catalog error at the same heading level as product shelves', async ({ page }) => {
+  await page.route('**/api/products*', route => route.fulfill({ status: 503, json: {} }));
+  await page.route('**/api/categories*', route => route.fulfill({ json: [] }));
+  await page.route('**/api/combos*', route => route.fulfill({ json: [] }));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Chưa tải được sản phẩm', level: 2 })).toBeVisible();
 });
 test('clear empty catalog state and keyboard search',async({page})=>{
   await page.goto('/products?q=not-a-product');

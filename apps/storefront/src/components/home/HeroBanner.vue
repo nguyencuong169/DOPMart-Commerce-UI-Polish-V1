@@ -321,29 +321,30 @@ onUnmounted(() => {
 .campaign-eyebrow {
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: .14em;
+  letter-spacing: .08em;
+  font-kerning: normal;
   margin-bottom: 16px;
   color: var(--campaign-accent);
   animation: campaign-copy-enter 300ms var(--ease-out) 0ms both;
 }
 .campaign-title {
-  font-family: 'Be Vietnam Pro', 'Inter', sans-serif;
+  font-family: var(--font-heading);
   font-size: clamp(30px, 3.8vw, 66px);
   font-size: clamp(20px, 12.4cqi, 76px);
-  line-height: .99;
+  line-height: 1.2;
   font-weight: 900;
-  font-style: italic;
-  letter-spacing: -.055em;
+  font-kerning: normal;
+  letter-spacing: normal;
   color: #fff;
   margin: 0;
   text-shadow: 0 3px 28px #0002;
   animation: campaign-copy-enter 340ms var(--ease-out) 45ms both;
 }
 .campaign-title span { display: block; white-space: nowrap; }
-.campaign-accent { color: var(--campaign-accent); margin-top: 7px; }
+.campaign-accent { color: var(--campaign-accent); }
 .campaign-description {
-  font-size: clamp(14px, 1.15vw, 17px);
-  line-height: 1.65;
+  font-size: clamp(var(--text-sm), 1.15vw, 17px);
+  line-height: 1.4;
   max-width: 39ch;
   margin: 16px 0 20px;
   color: var(--campaign-muted);
@@ -596,7 +597,6 @@ onUnmounted(() => {
 @media (min-width: 768px) and (max-width: 1050px) {
   .campaign-banner { min-height: 420px; padding: 20px var(--commerce-page-gutter, 24px) 56px; grid-template-columns: 42% 58%; }
   .campaign-copy { padding: 12px 0; gap: 16px; }
-  .campaign-description { font-size: 13px; }
   .campaign-navigation { right: var(--commerce-page-gutter, 24px); bottom: 12px; }
 }
 @media (min-width: 960px) {
@@ -622,7 +622,7 @@ onUnmounted(() => {
   .campaign-series { font-size: 9px; }
   .campaign-eyebrow { font-size: 10px; margin-bottom: 8px; }
   .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }
-  .campaign-description { font-size: 13px; line-height: 1.4; margin: 6px 0 8px; min-block-size: 2.8em; max-width: 48ch; }
+  .campaign-description { margin: 6px 0 8px; min-block-size: 2.8em; max-width: 48ch; }
   .campaign-philosophy { font-size: 12px; }
   /* On slides 2 and 3 the backdrop turns peach and pale gold right under the CTA, so the
      slogan carries its own dark tint (masthead ink token) and stays above 4.5:1 everywhere. */
@@ -634,7 +634,7 @@ onUnmounted(() => {
     background: color-mix(in srgb, var(--campaign-masthead-ink, var(--commerce-action-hover)) 88%, transparent);
   }
   .campaign-note { display: none; }
-  .campaign-cta { min-height: 44px; font-size: 12px; padding: 10px 14px; }
+  .campaign-cta { min-height: 44px; padding: 10px 14px; }
   .campaign-art { margin-left: 0; width: 100%; aspect-ratio: 1.85; }
   .campaign-pack { inset: 0; width: 100%; height: 100%; }
   .campaign-floor { bottom: 3%; }
