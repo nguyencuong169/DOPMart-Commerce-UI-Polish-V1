@@ -394,6 +394,13 @@
   font: 900 18px/1 var(--font-heading);
 }
 
+/* A photo that is missing or failed keeps its place, so no "+" is left standing alone. */
+#storefront-view.commerce-home #combo-shelf .home-combo-list .commerce223-combo-slot:not(:has(img)) {
+  border: 1px dashed color-mix(in srgb, var(--commerce-ink) 22%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--commerce-promo-gold) 35%, var(--commerce-paper));
+}
+
 #storefront-view.commerce-home #combo-shelf .home-combo-list .commerce223-combo-more {
   position: static;
   font: 700 12px/1.2 var(--font-body);
@@ -411,11 +418,37 @@
   -webkit-line-clamp: 2;
 }
 
+/* Every item of the combo is listed in full: this line is what the shopper is buying. */
+#storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card :is(.commerce-card-subinfo, .commerce-units-tag) {
+  display: block;
+  max-width: none;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+}
+
+/* "items = price": the sum reads left to right, like the reference layout. */
 #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card .price-col {
   grid-area: price;
   display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
   justify-items: end;
-  gap: 3px;
+  column-gap: 10px;
+  row-gap: 3px;
+}
+
+#storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card .price-col::before {
+  content: "=" / "";
+  grid-area: 1 / 1;
+  color: var(--commerce-action);
+  font: 900 20px/1 var(--font-heading);
+}
+
+#storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card .price-col > * {
+  grid-column: 2;
 }
 
 /* Combo price on a red tag, like a shelf price card. */
@@ -586,20 +619,35 @@
 
   /* Combo row in two lines: thumbnails + price, then name + cart. */
   #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "media price"
-      "copy cart";
+      "media price price"
+      "copy wish cart";
     grid-template-rows: auto auto;
+    column-gap: 6px;
     row-gap: 8px;
     padding: 12px;
   }
 
+  /* Rows have room for the heart that the generic phone card hides. */
   #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card .wish-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: end;
+    width: 44px;
+    height: 44px;
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card:has(.card-qty-stepper) .wish-btn {
     display: none;
   }
 
-  #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card :is(.cart-add-btn, .card-qty-stepper) {
+  #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card .card-qty-stepper {
+    grid-area: 2 / 2 / 3 / 4;
+  }
+
+  #storefront-view.commerce-home #combo-shelf .home-combo-list > .product-card .cart-add-btn {
     grid-area: cart;
     align-self: end;
     justify-self: end;
