@@ -27,8 +27,12 @@ const groups = computed(() => {
       <div v-for="{ id, count, product } in lines" :key="id" class="row cart-line">
         <ItemPhoto :item="id" />
         <div class="line-text">
-          <b>{{ product.name }}</b><small>{{ product.unit }}<template v-if="count > 1"> · {{ money(product.price) }}/phần</template></small>
-          <small v-if="locked">{{ count }} phần</small>
+          <b>{{ product.name }}</b>
+          <small class="cart-line-meta">
+            <span class="cart-unit-pill">{{ product.unit }}</span>
+            <span v-if="count > 1" class="cart-unit-price">{{ money(product.price) }}/phần</span>
+          </small>
+          <small v-if="locked" class="cart-locked-qty">{{ count }} phần</small>
           <div v-else class="qty">
             <QuantityControl :name="product.name" :quantity="count" :item="id" :member="index" />
           </div>

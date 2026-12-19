@@ -1497,9 +1497,10 @@ function voucherOptions(inCart){
 }
 function cartVoucher(){
  const best=vouchers.filter(v=>!expiredCode(v)&&v.min<=sum()).sort((a,b)=>b.amount-a.amount)[0]
- const hint=discount()?'Đang dùng '+voucherCode():best?best.code+' · Giảm '+money(best.amount):'Xem ưu đãi hoặc nhập mã'
- return h('details',{class:'cart-voucher'},[
-  h('summary',['Mã giảm giá',h('small',hint)]),voucherOptions(true),
+ const hint=discount()?'Đang dùng '+voucherCode():best?best.code+' · Giảm '+money(best.amount):'Nhập mã'
+ return h('details',{class:['cart-voucher',discount()?'has-active':null]},[
+  h('summary',[h('span',{class:'cart-voucher-lead'},[glyph('ticket'),h('span','Mã giảm giá')]),h('small',hint)]),
+  voucherOptions(true),
   validated('apply-voucher',[voucherField(vouchers.map(v=>v.code))],
    data=>setVoucher(data.code.toUpperCase(),true),{compact:true},
    [iconAction(undefined,'Áp dụng mã','tick',{type:'submit',class:'solid'})]),
@@ -1521,10 +1522,12 @@ function cart(){
  ]
  const notice=feedback()
  if(!sum()){
-  panel(title,[...top,notice,emptyState('cart','Giỏ hàng còn trống','Chọn món cho giờ nghỉ tiếp theo nhé.',[
-   isLocked()?uiAction('group','Quản lý nhóm'):uiAction('browse','Xem sản phẩm'),
-   smallAction('orders','Đơn của tôi','inline-link'),
-  ])],inTeam?uiAction('individual','Về giỏ cá nhân','light'):uiAction('group','Đặt hàng nhóm','light'),'',false,false,{layer:'cart'})
+  panel(title,[h('div',{class:'cart-empty-stage'},[...top,notice,emptyState('cart','Giỏ hàng còn trống','Chọn món cho giờ nghỉ tiếp theo nhé.',[
+   h('div',{class:'cart-empty-actions'},[
+    isLocked()?uiAction('group','Quản lý nhóm'):uiAction('browse','Xem sản phẩm'),
+    smallAction('orders','Đơn của tôi','case-entry',{},'orders'),
+   ]),
+  ])])],inTeam?uiAction('individual','Về giỏ cá nhân','light'):uiAction('group','Đặt hàng nhóm','light'),'',false,false,{layer:'cart'})
   return
  }
  const footer=[

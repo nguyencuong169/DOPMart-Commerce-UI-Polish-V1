@@ -1,0 +1,756 @@
+/* ==========================================================================
+   V43 Cart Redesign — Minimalist Showroom Glass & Step-1 Focus
+   Step 1 ("Giỏ hàng") owns basket curation, quick add-ons & group mode only;
+   detailed cost breakdown & voucher recommendations live at Step 3 ("Thanh toán").
+   ========================================================================== */
+
+#drawer[data-page=cart] {
+  --cart-glass: linear-gradient(165deg, rgba(255, 255, 255, .105), rgba(255, 255, 255, .042));
+  --cart-glass-soft: rgba(255, 255, 255, .055);
+  --cart-glass-hover: rgba(255, 255, 255, .088);
+  --cart-border: rgba(203, 230, 255, .22);
+  --cart-border-strong: rgba(203, 230, 255, .36);
+  --cart-pedestal: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, .18), rgba(255, 255, 255, .055));
+  --cart-gold: #ffe29a;
+  --cart-mint: #a9f3d0;
+}
+
+/* Main two-zone composition */
+#drawer[data-page=cart] .cart-layout {
+  display: grid;
+  gap: clamp(18px, 2.4vw, 28px);
+}
+
+#drawer[data-page=cart] .cart-main,
+#drawer[data-page=cart] .cart-side {
+  display: grid;
+  align-content: start;
+  gap: clamp(12px, 1.5vw, 16px);
+  min-width: 0;
+}
+
+#drawer[data-page=cart] .cart-basket {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Undo / contextual status bar */
+#drawer[data-page=cart] .undo-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--cart-border-strong);
+  background: rgba(13, 47, 108, .72);
+  box-shadow: 0 8px 22px rgba(3, 19, 50, .28);
+  font-size: var(--label);
+}
+
+#drawer[data-page=cart] .undo-line button {
+  flex: none;
+  min-height: var(--hit);
+  padding: 8px 16px;
+  border-radius: 99px;
+  background: var(--on-brand);
+  color: var(--reference-banner-ink);
+  font-size: .8125rem;
+  font-weight: 700;
+}
+
+/* Selection command bar (Select All + Live Status Pill + Remove Selected) */
+#drawer[data-page=cart] .cart-select-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 6px 12px 6px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--cart-border);
+  background: var(--cart-glass-soft);
+}
+
+#drawer[data-page=cart] .cart-select-lead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+#drawer[data-page=cart] .cart-select-all {
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--on-brand);
+}
+
+#drawer[data-page=cart] :is(.cart-select-all, .cart-line-check) input {
+  inline-size: 18px;
+  block-size: 18px;
+  accent-color: #fff;
+  cursor: pointer;
+}
+
+#drawer[data-page=cart] .cart-picked-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .11);
+  color: var(--secondary);
+  font-size: .78rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+#drawer[data-page=cart] .cart-select-tools > .btn {
+  min-block-size: var(--hit);
+  padding: 8px 14px;
+  border-width: 1px;
+  border-color: var(--cart-border-strong);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+/* Cart Lines Container & Studio Line Cards */
+#drawer[data-page=cart] .cart-lines {
+  display: grid;
+  gap: 10px;
+}
+
+#drawer[data-page=cart] .member-head {
+  margin-top: 4px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--cart-border);
+  background: rgba(255, 255, 255, .08);
+}
+
+#drawer[data-page=cart] .member-head small {
+  display: block;
+  margin-top: 2px;
+  color: var(--secondary);
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#drawer[data-page=cart] .cart-line {
+  display: grid;
+  grid-template-columns: clamp(60px, 9.5vw, 78px) minmax(0, 1fr) max-content;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--cart-border);
+  background: var(--cart-glass);
+  box-shadow: 0 6px 18px rgba(3, 19, 50, .16);
+  transition: background-color var(--ui-fast) var(--ui-ease), border-color var(--ui-fast) var(--ui-ease), opacity var(--ui-fast) var(--ui-ease), transform var(--ui-fast) var(--ui-ease);
+}
+
+#drawer[data-page=cart] .cart-select-line {
+  grid-template-columns: 36px clamp(58px, 8.5vw, 74px) minmax(0, 1fr) max-content;
+  column-gap: 12px;
+  padding-inline-start: 10px;
+}
+
+#drawer[data-page=cart] .cart-line.is-unchecked,
+#drawer[data-page=cart] .cart-select-line:has(.cart-line-check input:not(:checked)) {
+  opacity: .66;
+  background: rgba(255, 255, 255, .028);
+  border-color: rgba(203, 230, 255, .13);
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #drawer[data-page=cart] .cart-line:hover {
+    border-color: var(--cart-border-strong);
+    background: var(--cart-glass-hover);
+  }
+}
+
+/* Studio Pack Pedestal — echoes V43 Product List pack framing */
+#drawer[data-page=cart] .cart-line > .photo {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 13px;
+  padding: 5px;
+  background: var(--cart-pedestal);
+  border: 1px solid rgba(255, 255, 255, .13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+
+#drawer[data-page=cart] .cart-line > .photo .pack {
+  height: 88%;
+  filter: drop-shadow(0 6px 8px rgba(4, 18, 48, .48));
+}
+
+/* Line Text & Unit Spec Hierarchy */
+#drawer[data-page=cart] .cart-line .line-text {
+  display: grid;
+  gap: 4px;
+  align-content: center;
+  min-width: 0;
+}
+
+#drawer[data-page=cart] .cart-line .line-text b {
+  font-size: clamp(.92rem, 1.15vw, 1.02rem);
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -.015em;
+  color: var(--on-brand);
+}
+
+#drawer[data-page=cart] .cart-line .cart-line-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: .8rem;
+  line-height: 1.3;
+  color: var(--secondary);
+}
+
+#drawer[data-page=cart] .cart-unit-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .095);
+  color: var(--on-brand);
+  font-size: .76rem;
+  font-weight: 500;
+}
+
+#drawer[data-page=cart] .cart-unit-price {
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+#drawer[data-page=cart] .cart-stock-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(255, 211, 106, .18);
+  color: var(--cart-gold);
+  font-size: .74rem;
+  font-weight: 600;
+}
+
+/* Tactile Quantity Stepper */
+#drawer[data-page=cart] .cart-line .qty {
+  justify-self: start;
+  margin-top: 4px;
+  border-radius: 99px;
+  border: 1px solid rgba(203, 230, 255, .26);
+  background: rgba(7, 27, 68, .56);
+  padding-inline: 2px;
+}
+
+#drawer[data-page=cart] .cart-line .qty .icon-btn {
+  width: var(--hit);
+  height: var(--hit);
+  min-width: var(--hit);
+  min-height: var(--hit);
+}
+
+#drawer[data-page=cart] .cart-line .qty output {
+  min-width: 2.3ch;
+  padding-inline: 4px;
+  font-size: .92rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Right Price & Quiet Trash Column */
+#drawer[data-page=cart] .cart-line .row-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: 6px;
+  padding-block: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+#drawer[data-page=cart] .cart-line .row-buttons strong {
+  font-size: clamp(.96rem, 1.2vw, 1.08rem);
+  font-weight: 700;
+  letter-spacing: -.018em;
+  color: var(--on-brand);
+  white-space: nowrap;
+}
+
+#drawer[data-page=cart] .cart-line .row-buttons .icon-btn {
+  width: var(--hit);
+  height: var(--hit);
+  margin: 0 -8px -6px 0;
+  border-radius: 12px;
+  color: var(--secondary);
+  opacity: .74;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #drawer[data-page=cart] .cart-line .row-buttons .icon-btn:hover {
+    opacity: 1;
+    color: var(--on-brand);
+    background: rgba(255, 255, 255, .12);
+  }
+}
+
+/* Secondary "+ Chọn thêm món" bar */
+#drawer[data-page=cart] .add-more {
+  justify-self: start;
+  margin: 0;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--hit);
+  padding: 8px 18px;
+  border-radius: 99px;
+  border: 1px dashed var(--cart-border-strong);
+  background: rgba(255, 255, 255, .045);
+  color: var(--on-brand);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #drawer[data-page=cart] .add-more:hover {
+    border-style: solid;
+    background: rgba(255, 255, 255, .11);
+  }
+}
+
+#drawer[data-page=cart] .add-more .ico {
+  width: 17px;
+  height: 17px;
+}
+
+/* Unavailable items section */
+#drawer[data-page=cart] .cart-unavailable {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px dashed rgba(203, 230, 255, .28);
+  background: rgba(6, 24, 62, .42);
+}
+
+#drawer[data-page=cart] .cart-unavailable h3 {
+  font-size: .95rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+#drawer[data-page=cart] .cart-unavailable > p {
+  font-size: .8125rem;
+  margin: 0;
+  color: var(--secondary);
+}
+
+#drawer[data-page=cart] .cart-unavailable .row {
+  padding: 10px 0 4px;
+  border-bottom-color: rgba(203, 230, 255, .14);
+  opacity: .78;
+}
+
+#drawer[data-page=cart] .cart-unavailable .row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+/* ==========================================================================
+   Right Column (.cart-side): Quick Add-ons, Group Order Mode & Step-1 Hint
+   ========================================================================== */
+
+/* "Hay mua kèm" Showroom Add-ons */
+#drawer[data-page=cart] .cart-side .cart-suggest {
+  margin-top: 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--cart-border);
+  background: var(--cart-glass);
+  box-shadow: 0 8px 24px rgba(3, 19, 50, .16);
+}
+
+#drawer[data-page=cart] .cart-suggest h3 {
+  font-size: .92rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--on-brand);
+  margin: 0 0 12px;
+}
+
+#drawer[data-page=cart] .cart-suggest-list {
+  gap: 10px;
+}
+
+#drawer[data-page=cart] .cart-side .cart-suggest-item {
+  grid-template-rows: 58px auto auto auto;
+  gap: 4px;
+  padding: 9px 6px 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(203, 230, 255, .14);
+  background: rgba(255, 255, 255, .04);
+  transition: transform var(--ui-fast) var(--ui-ease), background-color var(--ui-fast) var(--ui-ease), border-color var(--ui-fast) var(--ui-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #drawer[data-page=cart] .cart-side .cart-suggest-item:hover {
+    transform: translateY(-2px);
+    border-color: var(--cart-border-strong);
+    background: rgba(255, 255, 255, .09);
+  }
+}
+
+#drawer[data-page=cart] .cart-side .cart-suggest-item .item-photo {
+  width: min(100%, 56px);
+  height: 56px;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--cart-pedestal);
+}
+
+#drawer[data-page=cart] .cart-suggest-name {
+  font-size: .78rem;
+  line-height: 1.28;
+  min-block-size: 2.56em;
+}
+
+#drawer[data-page=cart] .cart-suggest-price {
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#drawer[data-page=cart] .cart-suggest-item .icon-btn {
+  width: var(--hit);
+  height: var(--hit);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .12);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #drawer[data-page=cart] .cart-suggest-item .icon-btn:hover {
+    background: var(--on-brand);
+    color: var(--reference-banner-ink);
+  }
+}
+
+/* Group Order Entry Card (stacked cleanly in .cart-side, horizontal in empty state) */
+#drawer[data-page=cart] .cart-group-entry {
+  margin-bottom: 0;
+  padding: 15px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--cart-border);
+  background: linear-gradient(145deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .032));
+}
+
+#drawer[data-page=cart] .cart-side .cart-group-entry {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+#drawer[data-page=cart] .cart-group-intro h3 {
+  font-size: .95rem;
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+
+#drawer[data-page=cart] .cart-group-intro p {
+  font-size: .82rem;
+  color: var(--secondary);
+  opacity: .92;
+}
+
+/* Quiet Step-1 Perks & Quick Utilities Strip */
+#drawer[data-page=cart] .cart-step-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-top: 2px;
+}
+
+#drawer[data-page=cart] .cart-step-perks {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: .8rem;
+  line-height: 1.4;
+  color: var(--secondary);
+}
+
+#drawer[data-page=cart] .cart-step-perks .ico {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--cart-mint);
+}
+
+/* Demo-only voucher disclosure styling (kept clean for ?demo=1 flows) */
+#drawer[data-page=cart] .cart-voucher {
+  padding: 2px 15px;
+  border-radius: 16px;
+  border: 1px solid var(--cart-border);
+  background: var(--cart-glass-soft);
+}
+
+#drawer[data-page=cart] .cart-voucher[open] {
+  padding-bottom: 14px;
+  border-color: var(--cart-border-strong);
+  background: rgba(11, 41, 96, .52);
+}
+
+#drawer[data-page=cart] .cart-voucher > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 46px;
+  padding-block: 6px;
+  list-style: none;
+  font-size: .92rem;
+  font-weight: 600;
+}
+
+#drawer[data-page=cart] .cart-voucher > summary::-webkit-details-marker {
+  display: none;
+}
+
+#drawer[data-page=cart] .cart-voucher-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#drawer[data-page=cart] .cart-voucher-lead .ico {
+  width: 18px;
+  height: 18px;
+  color: var(--cart-gold);
+}
+
+#drawer[data-page=cart] .cart-voucher > summary small {
+  margin: 0 0 0 auto;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .1);
+  color: var(--secondary);
+  font-size: .76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#drawer[data-page=cart] .cart-voucher.has-active > summary small {
+  background: rgba(255, 226, 154, .2);
+  color: var(--cart-gold);
+}
+
+#drawer[data-page=cart] .cart-voucher > summary::after {
+  content: "";
+  inline-size: 7px;
+  block-size: 7px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--ui-fast) var(--ui-ease);
+}
+
+#drawer[data-page=cart] .cart-voucher[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+/* Quick Utilities Pill */
+#drawer[data-page=cart] .cart-utilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#drawer[data-page=cart] :is(.cart-utilities, .cart-empty-actions) .case-entry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--hit);
+  padding: 8px 16px;
+  border-radius: 99px;
+  border: 1px solid var(--cart-border);
+  background: rgba(255, 255, 255, .05);
+  color: var(--secondary);
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+#drawer[data-page=cart] :is(.cart-utilities, .cart-empty-actions) .case-entry .ico {
+  width: 17px;
+  height: 17px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #drawer[data-page=cart] :is(.cart-utilities, .cart-empty-actions) .case-entry:hover {
+    color: var(--on-brand);
+    border-color: var(--cart-border-strong);
+    background: rgba(255, 255, 255, .11);
+  }
+}
+
+/* Empty Cart Stage — Focused, Balanced & Luxurious */
+#drawer[data-page=cart] .cart-empty-stage {
+  display: grid;
+  gap: 18px;
+  max-width: 680px;
+  width: 100%;
+  margin-inline: auto;
+  padding-block: clamp(8px, 2svh, 24px);
+}
+
+#drawer[data-page=cart] .cart-empty-stage .empty {
+  padding: clamp(32px, 5.5svh, 48px) 20px;
+  border-radius: 22px;
+  border: 1px solid var(--cart-border);
+  background: var(--cart-glass);
+  box-shadow: 0 14px 36px rgba(3, 19, 50, .22);
+}
+
+#drawer[data-page=cart] .cart-empty-stage .empty > .ico {
+  width: 58px;
+  height: 58px;
+  padding: 14px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .1);
+  border: 1px solid rgba(255, 255, 255, .18);
+}
+
+#drawer[data-page=cart] .cart-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 12px;
+  margin-top: 6px;
+}
+
+#drawer[data-page=cart] .cart-empty-actions .btn {
+  flex: 0 0 auto;
+  min-height: var(--hit);
+}
+
+/* Docked Footer — Single Authoritative Step-1 Total & Primary CTA */
+#drawer[data-page=cart] .dialog-foot {
+  border-top-color: var(--cart-border);
+}
+
+@media (max-width: 900px), (max-height: 639px) {
+  #drawer[data-page=cart] .dialog-foot {
+    background: rgba(11, 37, 87, .88);
+    backdrop-filter: blur(14px);
+  }
+}
+
+/* Responsive Breakpoints (Tablet, Mobile 390px, Narrow 320px) */
+@media (max-width: 560px) {
+  #drawer[data-page=cart] .cart-select-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 10px;
+    padding: 6px 10px 8px 12px;
+  }
+  #drawer[data-page=cart] .cart-select-lead {
+    display: contents;
+  }
+  #drawer[data-page=cart] .cart-select-all {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  #drawer[data-page=cart] .cart-select-tools > .btn {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #drawer[data-page=cart] .cart-picked-pill {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+    padding: 1px 8px;
+    background: transparent;
+    padding-inline-start: 26px;
+    font-size: .76rem;
+  }
+}
+
+@media (max-width: 520px) {
+  #drawer[data-page=cart] .cart-line {
+    grid-template-columns: 56px minmax(0, 1fr) max-content;
+    gap: 10px;
+    padding: 11px 12px;
+  }
+  #drawer[data-page=cart] .cart-select-line {
+    grid-template-columns: 32px 52px minmax(0, 1fr) max-content;
+    column-gap: 9px;
+    padding-inline-start: 8px;
+  }
+  #drawer[data-page=cart] .cart-suggest-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 370px) {
+  #drawer[data-page=cart] .cart-line > .photo {
+    display: flex;
+  }
+  #drawer[data-page=cart] .cart-line {
+    grid-template-columns: 44px minmax(0, 1fr) max-content;
+    gap: 8px;
+    padding: 10px;
+  }
+  #drawer[data-page=cart] .cart-select-line {
+    grid-template-columns: 26px 42px minmax(0, 1fr) max-content;
+    column-gap: 7px;
+    padding-inline: 8px 9px;
+  }
+  #drawer[data-page=cart] .cart-select-tools {
+    padding: 6px 10px;
+  }
+  #drawer[data-page=cart] .cart-picked-pill {
+    display: none;
+  }
+  #drawer[data-page=cart] .cart-line .qty .icon-btn {
+    width: 38px;
+    height: var(--hit);
+    min-width: 38px;
+    min-height: var(--hit);
+  }
+}
+
+/* Subtle GPU-composited entrance choreography (respects reduced motion) */
+@media (prefers-reduced-motion: no-preference) {
+  #drawer[data-page=cart]:not(.continuing) :is(.cart-line, .cart-suggest, .cart-group-entry) {
+    animation: v43-cart-rise 240ms var(--ui-ease) both;
+  }
+  #drawer[data-page=cart]:not(.continuing) .cart-line:nth-child(2) { animation-delay: 25ms; }
+  #drawer[data-page=cart]:not(.continuing) .cart-line:nth-child(3) { animation-delay: 50ms; }
+  #drawer[data-page=cart]:not(.continuing) .cart-suggest { animation-delay: 35ms; }
+  #drawer[data-page=cart]:not(.continuing) .cart-group-entry { animation-delay: 60ms; }
+}
+
+@keyframes v43-cart-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}

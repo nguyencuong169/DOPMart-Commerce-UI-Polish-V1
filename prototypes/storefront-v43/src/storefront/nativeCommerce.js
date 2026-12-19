@@ -44,9 +44,8 @@ const label=row=>row.product?.name??findItem(row.productId,row.unitId)?.name??ro
 const candidates=()=>[...Object.entries(catalog),...liveCombos.map(x=>[x.key,x])]
 const findEntry=(id,unit='')=>candidates().find(([,p])=>p.sourceId===id&&(p.unitKey??'')===unit)??candidates().find(([,p])=>p.sourceId===id&&!p.baseId)
 const findItem=(id,unit)=>findEntry(id,unit)?.[1]
-// A short cart gets a few add-ons (deals first, then new items) instead of empty space.
+// Curated impulse add-ons (deals first, then new items) for Step 1 Cart.
 const suggestions=rows=>{
- if(rows.length>2)return null
  const inCart=new Set(rows.map(row=>row.productId))
  const pick=Object.entries(catalog).filter(([,p])=>p.sourceId&&!p.baseId&&!p.parts&&p.available!==0&&!inCart.has(p.sourceId))
   .map(([key,p],order)=>({key,p,rank:(p.originalPrice>p.price?2:0)+(p.isNew?1:0),order}))
@@ -207,13 +206,23 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   const unit=r.unitName??r.product?.unit??thumbnail?.unit??''
   const controlName=groupRows&&unit?name+' · '+unit:name
   const cap=showChecks?cartStock(r):Math.min(99,Number(r.availableUnitStock??findItem(r.productId,r.unitId)?.available??99))
-  return h('div',{class:['row cart-line',showChecks?'cart-select-line':null],key:item,'data-cart-key':showChecks?item:undefined},[
-   showChecks?h('label',{class:'cart-line-check'},[h('input',{type:'checkbox',checked:checked(r),disabled:busy,
+  const isPicked=!showChecks||checked(r)
+  const overCap=showChecks&&needsCartQuantityReview(r.quantity,cap)
+  const unitPrice=price(r)
+  return h('div',{class:['row cart-line',showChecks?'cart-select-line':null,!isPicked?'is-unchecked':null],key:item,'data-cart-key':showChecks?item:undefined},[
+   showChecks?h('label',{class:'cart-line-check'},[h('input',{type:'checkbox',checked:isPicked,disabled:busy,
     'aria-label':'Chọn '+name+(unit?' · '+unit:''),onChange:e=>toggleCartSelection([r],e.target.checked)})]):null,
    photo!==undefined?h(ItemPhoto,{item:photo}):h('span',{class:'photo','aria-hidden':true}),
-   h('div',{class:'line-text'},[h('b',name),h('small',unit+' · '+r.quantity+' phần'),
-    edit?h('div',{class:'qty'},[h(QuantityControl,{name:controlName,quantity:r.quantity,limit:cap,onStep:step=>edit(r,Math.max(1,Math.min(cap,r.quantity+step)))})]):null]),
-   h('div',{class:'row-buttons'},[showCurrentPrice?h('strong',money(r.quantity*price(r))):null,edit?iconAction(undefined,'Xóa '+controlName,'trash',{onClick:()=>showChecks?removeCartRows([r]):edit(r,0)}):null]),
+   h('div',{class:'line-text'},[
+    h('b',name),
+    edit?h('small',{class:'cart-line-meta'},[
+     unit?h('span',{class:'cart-unit-pill'},unit):null,
+     showCurrentPrice&&r.quantity>1?h('span',{class:'cart-unit-price'},money(unitPrice)+'/phần'):null,
+     overCap?h('span',{class:'cart-stock-tag'},'Còn tối đa '+cap):null,
+    ]):h('small',unit+(unit?' · ':'')+r.quantity+' phần'),
+    edit?h('div',{class:'qty'},[h(QuantityControl,{name:controlName,quantity:r.quantity,limit:cap,onStep:step=>edit(r,Math.max(1,Math.min(cap,r.quantity+step)))})]):null,
+   ]),
+   h('div',{class:'row-buttons'},[showCurrentPrice?h('strong',money(r.quantity*unitPrice)):null,edit?iconAction(undefined,'Xóa '+controlName,'trash',{onClick:()=>showChecks?removeCartRows([r]):edit(r,0)}):null]),
   ])
  }))
  async function change(r,quantity){
@@ -231,18 +240,35 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   const Feedback=()=>voucherError('manual')
   const catalog=offers.map(o=>{
    const discount=o.kind==='percent'?o.value+'%':o.kind==='shipping'?'Phí giao hàng':money(o.value)
+   const isCurrent=!compactPayment&&code&&o.code===code
+   if(!compactPayment){
+    return h('div',{class:['cart-offer-row',isCurrent?'is-active':null],key:o.code},[
+     h('div',{class:'line-text'},[h('b',o.code),h('small','Giảm '+discount+(o.minimum?' · Đơn từ '+money(o.minimum):''))]),
+     button(isCurrent?'Đang dùng':'Áp dụng',()=>apply(isCurrent?'':o.code),'light',{'aria-label':(isCurrent?'Gỡ mã ':'Áp dụng ')+o.code}),
+    ])
+   }
    return h('div',{class:'row'},[
     h('div',{class:'line-text'},[h('b',o.code),h('small',discount+(o.minimum?' · Từ '+money(o.minimum):''))]),
     h('div',{class:'row-buttons'},[button('Áp dụng '+o.code,()=>apply(o.code))]),
    ])
   })
-  return h('div',{class:compactPayment?'payment-voucher-body':'stack',onInput:clearVoucherFeedback},[
-   validated('live-voucher',[{...voucherField([]),...(compactPayment?{label:'Nhập mã'}:{}),rules:[]}],data=>apply(data.code),{compact:true,initialValues:{code}},[compactPayment?action(undefined,'Áp dụng','light',{type:'submit',form:'live-voucher'}):submitAction('live-voucher','Áp dụng')]),
+  if(!compactPayment){
+   return h('div',{class:'cart-voucher-panel',onInput:clearVoucherFeedback},[
+    code?h('div',{class:'cart-voucher-active',role:'status'},[
+     h('span',['Đang áp dụng ',h('strong',code)]),
+     button('Gỡ mã',()=>apply(''),'light',{'aria-label':'Gỡ mã '+code}),
+    ]):null,
+    validated('live-voucher',[{...voucherField([]),label:'Nhập mã ưu đãi',rules:[]}],data=>apply(data.code),{compact:true,initialValues:{code}},[action(undefined,'Áp dụng','main',{type:'submit',form:'live-voucher'})]),
+    h(Feedback),
+    catalog.length?h('div',{class:'cart-offer-list','aria-label':'Danh sách mã ưu đãi'},catalog):null,
+   ])
+  }
+  return h('div',{class:'payment-voucher-body',onInput:clearVoucherFeedback},[
+   validated('live-voucher',[{...voucherField([]),...(compactPayment?{label:'Nhập mã'}:{}),rules:[]}],data=>apply(data.code),{compact:true,initialValues:{code}},[action(undefined,'Áp dụng','light',{type:'submit',form:'live-voucher'})]),
    h(Feedback),
-   code&&!compactPayment?button('Gỡ mã '+code,()=>apply('')):null,
    compactPayment&&catalog.length?h('details',{class:'payment-more payment-offer-list'},[
     h('summary','Xem mã hiện có'),h('div',{class:'stack'},catalog),
-   ]):compactPayment?null:catalog,
+   ]):null,
   ])
  }
  function saveShopping(next){
@@ -506,7 +532,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
   const selected=chosenRows()
   if(!api.token()||!selected.length||needsQtyReview())return
   try{
-   const fresh=await api.account('/quote','POST',{productIds:selection(selected),code:code||undefined})
+   const fresh=await api.account('/quote','POST',{productIds:selection(selected),code:code||undefined,includeVoucherRecommendation:!code})
    if(current()&&request===quoteRequest)quote=fresh
   }catch(e){
    if(!current()||request!==quoteRequest)return
@@ -557,6 +583,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  function drawCart(preserve=false){
   const available=rows.filter(inStock),picked=chosenRows(),unknown=rows.filter(row=>!inStock(row))
   const all=available.length>0&&picked.length===available.length
+  const pickedUnits=picked.reduce((n,row)=>n+row.quantity,0)
   const foot=rows.length?[subtotalRow(),action('checkout','Tiếp tục','main',{disabled:!picked.length||needsQtyReview()})]:null
   const g=shoppingSnapshot.value
   const title=g&&!isGroupFinished(g)?'Giỏ cá nhân':'Giỏ hàng'
@@ -564,17 +591,18 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    h('span','Đã xóa '+cartUndo.rows.reduce((n,row)=>n+row.quantity,0)+' sản phẩm khỏi giỏ'),
    button('Hoàn tác',restoreCartRows),
   ]):null
-  const basket=h('section',{class:'stack','aria-label':'Sản phẩm trong giỏ hàng'},[
+  const basket=h('section',{class:'cart-basket','aria-label':'Sản phẩm trong giỏ hàng'},[
    available.length?h('div',{class:'cart-select-tools'},[
-    h('label',{class:'cart-select-all'},[h('input',{type:'checkbox',checked:all,indeterminate:picked.length>0&&!all,
-     disabled:busy,onChange:e=>toggleCartSelection(available,e.target.checked)}),h('span','Chọn tất cả ('+available.length+')')]),
+    h('div',{class:'cart-select-lead'},[
+     h('label',{class:'cart-select-all'},[h('input',{type:'checkbox',checked:all,indeterminate:picked.length>0&&!all,
+      disabled:busy,onChange:e=>toggleCartSelection(available,e.target.checked)}),h('span','Chọn tất cả ('+available.length+')')]),
+     h('span',{class:'cart-picked-pill',role:'status'},picked.length?'Đã chọn '+pickedUnits+' món'+(picked.length<available.length?' · Giữ lại món chưa chọn':''):'Chưa chọn món thanh toán'),
+    ]),
     button('Xóa đã chọn',()=>removeCartRows(picked),'light',{disabled:!picked.length||busy}),
    ]):null,
    available.length?rowLines(available,change,false,'cart-lines',true,true):null,
-   available.length?h('p',{role:'status'},picked.length?'Đã chọn '+picked.reduce((n,row)=>n+row.quantity,0)+' sản phẩm'+(picked.length<available.length?' · Món chưa chọn vẫn ở trong giỏ.':''):
-    'Chọn sản phẩm muốn thanh toán. Các món khác sẽ được giữ lại.'):null,
    needsQtyReview()?message('Vui lòng cập nhật số lượng sản phẩm theo tồn kho trước khi thanh toán.','attention'):null,
-   unknown.length?h('section',{class:'stack','aria-label':'Sản phẩm không khả dụng'},[
+   unknown.length?h('section',{class:'cart-unavailable','aria-label':'Sản phẩm không khả dụng'},[
     h('h3','Sản phẩm không khả dụng'),h('p','Không tính vào đơn hàng. Bạn có thể xóa khỏi giỏ.'),
     ...unknown.map(row=>h('div',{class:'row',key:cartKey(row)},[
      h('div',{class:'line-text'},[h('b',label(row)),h('small',row.unitName??'')]),
@@ -582,11 +610,32 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     ])),
    ]):null,
   ])
+  const stepNote=h('div',{class:'cart-step-meta'},[
+   h('p',{class:'cart-step-perks'},[
+    glyph('ticket'),
+    h('span',code?'Đang giữ mã '+code+' · Áp dụng ở bước Thanh toán':'Miễn phí giao văn phòng · Mã ưu đãi ở bước Thanh toán'),
+   ]),
+   h('div',{class:'cart-utilities'},[smallAction('orders','Đơn của tôi','case-entry',{},'orders')]),
+  ])
   render(title,rows.length?h('div',{class:'cart-layout'},[
-   h('div',{class:'cart-main'},[undo,basket,smallAction('more','Chọn thêm món','add-more',{},'plus'),h(CartGroupEntry),h(ActiveGroupEntry)]),
-   h('div',{class:'cart-side'},[h('details',{class:'cart-voucher',open:code?true:undefined},[h('summary',['Mã giảm giá',code?h('small',code):null]),voucherUI()]),
-    h('div',{class:'cart-utilities'},[smallAction('orders','Đơn của tôi','case-entry',{},'orders')]),suggestions(rows)]),
-  ]):stack([h(CartGroupEntry),h(ActiveGroupEntry),undo,emptyState('cart','Giỏ hàng còn trống','Chọn món cho giờ nghỉ tiếp theo nhé.',[action('browse','Xem sản phẩm')])]),foot,'',{layer:'cart',preserve})
+   h('div',{class:'cart-main'},[undo,basket,smallAction('more','Chọn thêm món','add-more',{},'plus')]),
+   h('div',{class:'cart-side'},[
+    suggestions(rows),
+    h(ActiveGroupEntry),
+    h(CartGroupEntry),
+    stepNote,
+   ]),
+  ]):h('div',{class:'cart-empty-stage'},[
+   undo,
+   emptyState('cart','Giỏ hàng còn trống','Chọn món cho giờ nghỉ tiếp theo nhé.',[
+    h('div',{class:'cart-empty-actions'},[
+     action('browse','Xem sản phẩm'),
+     smallAction('orders','Đơn của tôi','case-entry',{},'orders'),
+    ]),
+   ]),
+   h(ActiveGroupEntry),
+   h(CartGroupEntry),
+  ]),foot,'',{layer:'cart',preserve})
  }
  async function cart(){
   setShoppingMode('personal')
