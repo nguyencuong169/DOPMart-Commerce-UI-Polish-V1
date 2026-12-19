@@ -8,6 +8,7 @@
     "start": "node dist/src/main.js",
     "typecheck": "tsc --noEmit",
     "db:setup": "npm run db:generate && node --import tsx prisma/db-setup.ts",
+    "db:upgrade": "npm run db:generate && node --import tsx prisma/db-upgrade.ts",
     "db:update:sale-units": "prisma db execute --schema prisma/schema.prisma --file prisma/updates/20261216_group_sale_units.sql && npm run db:generate",
     "db:update:pack-images": "prisma db execute --schema prisma/schema.prisma --file prisma/updates/20261218_pack_image_paths.sql",
     "db:update:voucher-wallet": "prisma db execute --schema prisma/schema.prisma --file prisma/updates/20261215_saved_voucher_wallet.sql && npm run db:generate",

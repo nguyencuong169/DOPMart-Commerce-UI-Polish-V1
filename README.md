@@ -66,9 +66,9 @@ Run the API with a PostgreSQL URL that supports a session connection for
 on `/api/commerce/notifications/events` and `/api/admin/notifications/events`
 without buffering. SSE adds no tables beyond the notification migration.
 
-For an **existing** database, stop the API and run `npm run db:update:announcements` (includes the notification tables),
-then rebuild/restart the API and frontends. This adds the notification tables
-and regenerates Prisma Client. It does not reset the DB or backfill old order
+For an **existing** database, stop the API and run `npm run db:upgrade` (includes notification tables and all other required schema updates),
+then rebuild/restart the API and frontends. The upgrade applies required schema
+changes and regenerates Prisma Client. It does not reset the DB or backfill old order
 history. Apply the migration **before** starting the updated API; notification
 writes belong to the same transaction as checkout and order status changes.
 
@@ -94,7 +94,7 @@ changed draft or count must be reviewed again; retries do not duplicate sends.
 Offers link to the Storefront deals page; a general news item may have no link.
 Campaigns use the same SSE inbox; no email, SMS or browser push is sent.
 
-On an existing database run `npm run db:update:announcements` before starting the
+On an existing database run `npm run db:upgrade` before starting the
 new API. The migration does not backfill subscriptions or send any messages.
 For an end-to-end API check on a freshly seeded disposable database, run
 `DOP_ANNOUNCEMENTS_FIXTURE=1 DOP_ANNOUNCEMENTS_API=http://127.0.0.1:3000/api node apps/api/tests/announcements.integration.mjs`

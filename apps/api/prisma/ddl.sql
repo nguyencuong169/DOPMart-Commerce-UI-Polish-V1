@@ -3,6 +3,7 @@ SET client_encoding TO 'UTF8';
 
 -- DOPMart PostgreSQL schema baseline
 -- Source of truth for a fresh database. PostgreSQL 16+.
+-- Existing databases use db:upgrade, never this baseline.
 -- db:setup replaces public only on a recognized disposable local DOP Mart demo.
 
 CREATE TABLE "Category" (
@@ -121,7 +122,8 @@ CREATE TABLE "Promotion" (
   "kind" TEXT NOT NULL,
   "value" INTEGER NOT NULL CHECK ("value" >= 0),
   "minimum" INTEGER NOT NULL DEFAULT 0 CHECK ("minimum" >= 0),
-  "quantityLimit" INTEGER NOT NULL DEFAULT 0 CHECK ("quantityLimit" >= 0),
+  "quantityLimit" INTEGER NOT NULL DEFAULT 0
+    CONSTRAINT "Promotion_quantityLimit_nonnegative" CHECK ("quantityLimit" >= 0),
   "active" BOOLEAN NOT NULL DEFAULT false,
   "startsAt" TIMESTAMP(3),
   "endsAt" TIMESTAMP(3)

@@ -1,6 +1,18 @@
 # Database workflow
 
-## DB chuẩn của API (không reset)
+## Nâng cấp DB đang dùng bằng một lệnh
+
+Dừng API, sao lưu và xác nhận `DATABASE_URL` trong môi trường hoặc `apps/api/.env` trỏ đúng DB. Từ thư mục gốc:
+
+```sh
+npm run db:upgrade
+```
+
+Lệnh tạo lại Prisma Client, rồi cập nhật schema trong **một giao dịch**: hạn mức voucher, Ví voucher, quy cách giỏ nhóm, `Order.sourceChannel`, thông báo, tùy chọn nhận tin và chiến dịch. Có thể chạy lại. Nếu một bước SQL lỗi, toàn bộ thay đổi của lượt chạy được rollback. Lệnh dùng schema `public` của DB DOP Mart sẵn có; không tự tạo DB, reset, nạp seed, cập nhật ảnh/tên sản phẩm hay tự phát hành tin. Nguồn của đơn cũ không bị gán lại.
+
+Sau khi lệnh thành công, build/khởi động lại API. Không chạy riêng các lệnh schema `db:update:*` nữa. Các script cũ còn giữ để tương thích, không phải các bước bổ sung. Nếu đang dùng một DB rất cũ chưa có các bảng cơ sở (như `ProductUnit` hay `GroupOrderItem`), lệnh sẽ dừng thay vì tự suy đoán hoặc nạp dữ liệu đè lên DB.
+
+## Trích bản đối chiếu từ DB chuẩn (chỉ đọc)
 
 Giữ nguyên `DATABASE_URL` và volume ảnh trên máy đang chạy API danh mục. Storefront (5173), Admin (5174) và V43 (5175) đều gọi cùng Nest API (3000). Khởi động bằng `npm run dev:all:v43` không ghi DB hay đồng bộ ảnh. Không chạy `db:setup` trên DB chuẩn.
 
@@ -31,6 +43,16 @@ npm run db:setup
 - Mở **`TEST_LOGIN_ACCOUNTS.generated.md`** ở thư mục gốc để lấy username/password ngẫu nhiên của 3 admin và 3 khách sau mỗi lần chạy. Mật khẩu cũ không còn dùng được; file bị Git ignore và không in mật khẩu ra terminal.
 - Lệnh luôn dùng bộ seed đã commit. Bản export từ `db:extract:catalog` chỉ phục vụ kiểm tra/đối chiếu; không tự thay bộ demo hoặc chép dữ liệu thật vào test. Ảnh trong thư mục API không bị đổi.
 
+### Chạy SQL trực tiếp trên DB demo trống
+
+Nếu chỉ cần nạp schema và fixture SQL mà không cần tài khoản đăng nhập demo, dùng `psql` trên **DB demo trống đã chọn**, không dùng trên DB đang vận hành:
+
+```sh
+psql -X -v ON_ERROR_STOP=1 --single-transaction -d dopmart_demo -f apps/api/prisma/ddl.sql -f apps/api/prisma/dml.sql
+```
+
+Tùy chọn này không tạo mật khẩu hoặc Prisma Client. Nếu cần môi trường demo đầy đủ chỉ dùng `npm run db:setup` như trên.
+
 ### Update catalog names in an existing database
 
 Use the name-only patch only after selecting and confirming the authorized target and backing up its catalog:
@@ -41,35 +63,11 @@ psql -X -v ON_ERROR_STOP=1 -f apps/api/prisma/updates/20261215_short_catalog_nam
 
 The patch changes up to 29 active products from the tracked catalog. It matches each exact SKU and its known previous name, returns the affected SKUs and old/new names, and is safe to re-run. A customized or archived product is not overwritten. Identical short names on differently sized SKUs are intentional; the SKU and separate unit fields still distinguish them. Prices, inventory, images, packages, combos, and order snapshots are not changed by this patch. Use the canonical seed for fresh setup only; do not use `db:setup` or re-seed inventory just to rename products.
 
-### Cập nhật ví voucher trên database đang dùng
+### Sau khi nâng cấp
 
-Sau khi pull bản có ví voucher, dừng API và kiểm tra `DATABASE_URL` trỏ đúng database. Chạy một lệnh:
+Ví voucher lưu theo tài khoản; mã cũ chỉ lưu trên trình duyệt không tự gán cho ai. Mã đã lưu không giữ chỗ hoặc tính lượt dùng. Nếu nhóm cũ đang mở/đã khóa, trưởng nhóm cần kiểm lại quy cách và giá trước khi xác nhận báo giá. Tồn kho vẫn tính theo đơn vị cơ sở; không dùng nâng cấp schema để chỉnh lại tồn, giá vốn hoặc đơn lịch sử.
 
-```powershell
-npm run db:update:voucher-wallet
-```
-
-Lệnh chỉ thêm bảng `SavedVoucher`, khóa ngoại và chỉ mục, rồi tạo lại Prisma Client. Có thể chạy lại; không xóa bảng, đơn hàng, lịch sử hay dữ liệu sản phẩm. Sau đó khởi động lại API và V43. Không dùng `db:setup` cho lần cập nhật này.
-
-Danh sách mã đã lưu mới theo tài khoản, đồng bộ khi đăng nhập trên trình duyệt khác. Mã cũ chỉ lưu trên trình duyệt không tự gán cho bất kỳ tài khoản nào, tránh gộp dữ liệu khi nhiều người dùng chung máy. Lưu mã không giữ chỗ hoặc làm thay đổi hạn mức; API vẫn kiểm tra giá trị, ngưỡng và lượt dùng tại checkout.
-
-### Cập nhật quy cách đặt nhóm trên database đang dùng
-
-Dừng API, xác nhận `DATABASE_URL` đúng database, rồi chạy từ thư mục gốc:
-
-```powershell
-npm run db:update:sale-units
-```
-
-Lệnh chỉ thêm `GroupOrderItem.unitId`, cập nhật khóa duy nhất để một thành viên có thể mua cùng SKU theo nhiều quy cách, rồi tạo lại Prisma Client. Chạy lại được. Không reset, seed lại, sửa tồn kho, chứng từ, đơn hàng hay các dòng đã chốt. Nếu có nhóm cũ đang mở/đã khóa, trưởng nhóm cần kiểm lại quy cách và giá trước khi xác nhận lại báo giá. Giỏ cá nhân sao chép từ phiên cũ thiếu khóa quy cách được giữ nguyên để không xóa nhầm.
-
-Tồn kho luôn tính bằng đơn vị cơ sở. Số lượng thành phần combo tính theo đơn vị bán mặc định của từng sản phẩm (ví dụ 1 lốc = 4 hộp); giá bán combo đã cấu hình không bị ghi đè. Giỏ nhóm giữ quy cách đã chọn/sao chép; yêu cầu cũ không chỉ định quy cách dùng đơn vị bán mặc định hiển thị. Đơn mới lưu tên, mã, hệ số và giá vốn theo quy cách, cộng số lượng vật lý theo SKU. Đặt giữ chỗ, hủy trả giữ chỗ, và chỉ khi giao xong mới trừ tồn vật lý.
-
-Cập nhật quy cách không đổi giá bán hoặc tồn của DB hiện hữu. Bộ seed demo ghi giá vốn nhập theo đơn vị cơ sở, với số tồn riêng cho môi trường test. Không chạy lại seed lên DB đang dùng. Các DB đã nhập seed cũ có thể còn giá vốn tính theo lốc; đối chiếu sổ nhập và xác nhận giá vốn theo hộp/lon trước khi tin báo cáo lãi. Migration trên không ghi đè giá vốn của DB hiện hữu.
-
-Không dùng bản cập nhật này để tự điều chỉnh đơn đã phát sinh sai trước đây. Kiểm kê và đối soát các đơn cũ riêng trước khi điều chỉnh tồn.
-
-### Đồng bộ ảnh vỉ/lốc trên database hiện có
+### Đồng bộ ảnh vỉ/lốc (tùy chọn, không cần để nâng cấp schema)
 
 Với database đang chạy, kiểm tra `DATABASE_URL` trỏ đúng đích. Chạy từ thư mục gốc sau khi lấy code và thư mục ảnh API của bản mới:
 
@@ -78,28 +76,3 @@ npm run db:update:pack-images
 ```
 
 Lệnh chỉ đổi đường dẫn cũ đã biết của tối đa bốn dòng quy cách, khi ảnh bìa còn trỏ đúng WebP chuẩn. Không ghi đè ảnh tùy chỉnh, không xóa file cũ, không cập nhật tồn kho hoặc đơn hàng. Chạy lại được; không dùng `db:setup` để cập nhật ảnh. DB mới đã dùng đường dẫn chuẩn từ seed.
-
-### Thêm thông báo trong ứng dụng trên database đang dùng
-
-Dừng API, xác nhận `DATABASE_URL` đúng đích, rồi chạy:
-
-```powershell
-npm run db:update:notifications
-```
-
-Lệnh thêm ba bảng thông báo và trạng thái đã đọc, rồi tạo lại Prisma Client.
-Có thể chạy lại, không reset, không sửa đơn cũ, tồn kho hoặc tài khoản. Không
-backfill thông báo cho đơn lịch sử. Khởi động API phiên bản mới **sau** migration.
-`db:setup` chỉ cần khi muốn tạo lại môi trường demo dùng một lần.
-
-### Thêm đăng ký nhận tin và khuyến mãi
-
-Dừng API, kiểm tra `DATABASE_URL` đúng đích rồi chạy từ thư mục gốc:
-
-```powershell
-npm run db:update:announcements
-```
-
-Lệnh gồm cả bước thêm bảng thông báo nếu DB chưa có, rồi thêm bảng tùy chọn
-nhận tin và chiến dịch. Có thể chạy lại; không reset, không tự đăng ký tài
-khoản sẵn có, không phát hành tin. Khởi động API mới sau khi chạy xong.
