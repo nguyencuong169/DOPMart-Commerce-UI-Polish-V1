@@ -1938,9 +1938,9 @@
     "semantic_hash": "ecd666a484ab8d24546551d2ffb9fb03"
   },
   "apps/api/package.json": {
-    "mtime": 1797768105.1634345,
-    "seen": 1797768132.5099564,
-    "ast_hash": "fb78026067c634dd81b745fd4c141364",
+    "mtime": 1797768509.292079,
+    "seen": 1797768725.3114514,
+    "ast_hash": "d68b1b05af994295f13a66b75f262a13",
     "semantic_hash": ""
   },
   "apps/api/prisma/create-admin.ts": {
@@ -1950,9 +1950,9 @@
     "semantic_hash": ""
   },
   "apps/api/prisma/db-setup.ts": {
-    "mtime": 1797768105.164434,
-    "seen": 1797768132.5099645,
-    "ast_hash": "67c71c04844a4358d01bc9650bfed7ac",
+    "mtime": 1797768509.292079,
+    "seen": 1797768725.311457,
+    "ast_hash": "4f7e8701b31a2b9e23ac133a467d151a",
     "semantic_hash": ""
   },
   "apps/api/prisma/db-smoke-check.ts": {
@@ -2850,9 +2850,9 @@
     "semantic_hash": ""
   },
   "docs/database-workflow.md": {
-    "mtime": 1797768105.1724334,
-    "seen": 1797768132.5115345,
-    "ast_hash": "2c8956fe3403b0966a613be17a231e5c",
+    "mtime": 1797768509.292079,
+    "seen": 1797768725.312406,
+    "ast_hash": "d70734a0ccfd2953370ff6b6f4e74be8",
     "semantic_hash": ""
   },
   "docs/group-order-realtime.md": {
@@ -4716,9 +4716,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/single-catalog-database.test.mjs": {
-    "mtime": 1797768105.1694334,
-    "seen": 1797768132.5101311,
-    "ast_hash": "3f6c9422ca4b077bd66db39a43145fe0",
+    "mtime": 1797768703.3368957,
+    "seen": 1797768725.3115551,
+    "ast_hash": "9698753586cdaa9b366d2201110ef173",
     "semantic_hash": ""
   },
   "apps/api/prisma/db-extract-catalog.ts": {
@@ -6363,6 +6363,12 @@
     "mtime": 1797768105.1664333,
     "seen": 1797768132.5099747,
     "ast_hash": "a34d0b050819a9c8deb0cac14e17ae0e",
+    "semantic_hash": ""
+  },
+  "apps/api/prisma/setup-client.ts": {
+    "mtime": 1797768509.292079,
+    "seen": 1797768725.3114674,
+    "ast_hash": "f50f08f1373bd7bc206c83cf7e33e8f4",
     "semantic_hash": ""
   },
   "package-lock.json": {

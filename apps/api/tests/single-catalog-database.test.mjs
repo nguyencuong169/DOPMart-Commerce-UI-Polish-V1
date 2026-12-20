@@ -25,12 +25,15 @@ test('setup is the only public demo seed command and does not use psql', () => {
   const main = JSON.parse(readFileSync(root('package.json'), 'utf8')).scripts;
   const api = JSON.parse(readFileSync(root('apps/api/package.json'), 'utf8')).scripts;
   assert.equal(main['db:setup'], 'npm run db:setup -w @dopmart/api');
-  assert.match(api['db:setup'], /db-setup\.ts$/);
+  assert.equal(api['db:setup'], 'node --import tsx prisma/db-setup.ts');
   for (const scripts of [main, api]) {
     assert.deepEqual(Object.keys(scripts).filter(name => /^db:(?:seed|upgrade|update)(?::|$)/.test(name)), []);
   }
   const entry = readFileSync(root('apps/api/prisma/db-setup.ts'), 'utf8');
-  assert.match(entry, /assertDemoTarget\(databaseUrl, process\.env\.DOPMART_CONFIRM_LOCAL_RESET\)/);
+  const target = entry.indexOf('assertDemoTarget(databaseUrl, process.env.DOPMART_CONFIRM_LOCAL_RESET)');
+  const client = entry.indexOf('ensureSetupClient()');
+  assert.ok(target >= 0 && target < client && client < entry.indexOf('await connectDemo('),
+    'Check the target and prepare Prisma Client before opening or creating the demo database');
   assert.match(entry, /recognized DOP Mart demo/);
   assert.match(entry, /DROP SCHEMA IF EXISTS public CASCADE/);
   assert.match(entry, /prisma\/ddl\.sql/);

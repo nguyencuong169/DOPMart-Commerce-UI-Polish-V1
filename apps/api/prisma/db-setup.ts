@@ -6,6 +6,7 @@ import { Client } from 'pg';
 import { assertDemoTarget } from './demo-target';
 import { verifyDemoCatalog } from './demo-catalog-check';
 import { createDemoLoginReport } from './demo-login-report';
+import { ensureSetupClient } from './setup-client';
 
 const marker = 'DOP Mart disposable demo database';
 const loopback = `inet_server_addr() IN ('127.0.0.1'::inet, '::1'::inet)`;
@@ -84,6 +85,7 @@ async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('db:setup is disabled in production.');
   const databaseUrl = process.env.DATABASE_URL;
   const name = assertDemoTarget(databaseUrl, process.env.DOPMART_CONFIRM_LOCAL_RESET);
+  ensureSetupClient();
   const explicitlyConfirmed = name === 'dopmart';
   const root = process.cwd();
   const ddl = readFileSync(resolve('prisma/ddl.sql'), 'utf8');

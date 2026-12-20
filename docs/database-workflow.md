@@ -8,6 +8,8 @@ Dừng API. Trong `apps/api/.env` trỏ `DATABASE_URL` đến PostgreSQL **local
 npm run db:setup
 ```
 
+Trên Windows, `db:setup` dùng lại Prisma Client khi phiên bản và schema khớp và có sẵn DLL. Nếu cần tạo lại client và gặp `EPERM` ở `query_engine-windows.dll.node`, dừng cả tiến trình `npm run dev` của API bằng Ctrl+C rồi chạy lại `npm run db:setup`. Lỗi ở bước này xảy ra trước khi reset DB.
+
 DDL đặt múi giờ mặc định của database là UTC để thời điểm ghi từ SQL và Prisma khớp nhau. Báo cáo vẫn tính ngày theo giờ Việt Nam. Sáu SKU bán theo lốc có giá đơn vị cơ sở trong `Product`, giá lốc và quy cách mặc định trong `ProductUnit`. Bộ dữ liệu có cả SKU còn hàng dưới ngưỡng nhập và SKU đã hết hàng.
 
 - Đây là lệnh **xóa trắng dữ liệu trong schema public của DB demo**, không phải lệnh cập nhật DB cửa hàng. Lệnh chỉ chấp nhận DB UTF-8 trên loopback mang tên `dopmart_demo`, `dopmart_test`, `dopmart_qa` (có thể thêm hậu tố), do role hiện tại sở hữu. Nếu DB đã có dữ liệu, lệnh chỉ reset bản demo do setup tạo hoặc bản demo cũ có đúng dấu nhận biết. DB demo không nhận diện được, schema tùy chỉnh, extension ở public, và `NODE_ENV=production` đều bị từ chối. Riêng **DB `dopmart` local đã xác nhận chỉ chứa dữ liệu test**, dùng `DATABASE_URL` trỏ đúng DB này và thêm `DOPMART_CONFIRM_LOCAL_RESET=dopmart` trong `apps/api/.env`. Lệnh sẽ xóa schema public ngay cả khi chưa có dấu nhận diện demo. Các kiểm tra loopback, owner, UTF-8 và production vẫn áp dụng. Gỡ dòng xác nhận để khóa lại.
