@@ -136,7 +136,10 @@ with sync_playwright() as p:
     member_ctx, member_page = new_page(browser, 390, 844, member, "v2")
     host_ctx, host_page = new_page(browser, 1440, 900, owner, "v2")
     shell_nodes=(".gs-overview",".gs-steps",".gs-roster",".gs-room-summary")
+    # The HTML version flag is available before the async open-room contents.
+    expect(host_page.locator(".gs-stage-room")).to_be_visible()
     for selector in shell_nodes:
+        expect(host_page.locator(selector)).to_have_count(1)
         host_page.evaluate("(k)=>{(window._roomNodes??={})[k]=document.querySelector(k)}", selector)
     original_url=host_page.url
     original_background=host_page.locator(".gs-room-workspace").evaluate("(e)=>getComputedStyle(e,'::before').backgroundImage")

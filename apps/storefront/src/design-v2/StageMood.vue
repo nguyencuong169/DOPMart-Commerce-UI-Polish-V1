@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
-import { ArrowRight } from '@lucide/vue';
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { ArrowRight, Pause, Play } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import MotionTrack from './MotionTrack.vue';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { formatMoney } from '../utils/formatMoney';
 import type { Product } from '../types';
+import { pickMoodProduct, stageArtwork, stageBasketState, stageUnit } from './stageMerchandising';
 
-const props=defineProps<{products:readonly Product[]}>();
+const props=defineProps<{products:readonly Product[]; paused?:boolean}>();
+const emit=defineEmits<{ 'toggle-motion': [] }>();
 const basket=useBrowseBasket();
 const busy=ref(false);
 const scenes = [
@@ -43,7 +45,7 @@ function fadeSceneColor(fromId: MoodId, toId: MoodId) {
   colorAnimation?.cancel();
   colorAnimation=undefined;
   colorFlight=undefined;
-  if (!target || !target.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (props.paused || !target || !target.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   // New stage is a solid CSS color below. Only the surface with the outgoing
   // color fades out: no per-frame painting or blending of the entire section.
   target.style.backgroundColor=old;
@@ -55,11 +57,9 @@ function fadeSceneColor(fromId: MoodId, toId: MoodId) {
 
 const scene = computed(() => scenes.find(s=>s.id===selected.value)!);
 const moodLayers = computed(() => scenes.map(s => {
-  const product = props.products.find(p=>p.id===s.sku)
-    ?? (s.id==='sweet'?props.products.find(p=>/zoo|jelly|kẹo dẻo/i.test(p.name)):undefined)
-    ?? props.products.find(p=>p.category===s.category && (p.inventory?.availableQuantity ?? p.inventory?.quantity ?? 0)>0);
-  const unit = product?.units?.find(u=>u.isDefault) ?? product?.units?.[0];
-  const artwork = product && { ...product, imagePath:unit?.imagePath || product.imagePath };
+  const product = pickMoodProduct(props.products, s);
+  const unit = product ? stageUnit(product) : undefined;
+  const artwork = product ? stageArtwork(product) : undefined;
   return { id:s.id, product, unit, artwork };
 }));
 const moodPick = computed(() => moodLayers.value.find(item=>item.id===selected.value)!);
@@ -86,7 +86,8 @@ function scheduleMoodWarmup() {
   }, { rootMargin:'420px 0px' });
   warmObserver.observe(moodSection.value);
 }
-const moodUnavailable = computed(() => !moodProduct.value || (moodProduct.value.inventory?.availableQuantity ?? moodProduct.value.inventory?.quantity ?? 0)<(moodUnit.value?.multiplier ?? 1));
+const moodUnavailable = computed(() => !moodProduct.value || stageBasketState(moodProduct.value, basket.lines.value).atLimit);
+watch(() => props.paused, paused => { if (paused) { colorAnimation?.cancel(); colorAnimation=undefined; colorFlight=undefined; } });
 const moodPrice = computed(() => formatMoney(moodUnit.value?.price ?? moodProduct.value?.price ?? 0));
 async function addMood() {
   const item=moodProduct.value;
@@ -113,11 +114,12 @@ onBeforeUnmount(()=>{warmObserver?.disconnect();colorAnimation?.cancel();});
             <span v-for="item in moodLayers" :key="item.id" :data-active="item.id===selected"
               :aria-hidden="item.id!==selected || undefined">{{ item.product ? item.product.name+' · '+(item.unit?.name || item.product.unit) : 'Chọn mood để tìm món hợp giờ nghỉ.' }}</span>
           </p>
+          <button class="v2-motion-toggle" type="button" :aria-pressed="paused" aria-label="Tạm dừng hiệu ứng sân khấu" @click="emit('toggle-motion')"><Play v-if="paused" :size="16" aria-hidden="true"/><Pause v-else :size="16" aria-hidden="true"/>{{ paused ? 'Tiếp tục hiệu ứng' : 'Dừng hiệu ứng' }}</button>
           <div class="v2-mood-tabs" role="group" aria-label="Chọn mood">
             <button v-for="item in scenes" :key="item.id" type="button" :aria-pressed="selected===item.id" @click="pickMood(item.id)">{{ item.label }}</button>
           </div>
           <button v-if="moodProduct" class="v2-act" type="button" :disabled="busy||basket.blocked.value||moodUnavailable" @click="addMood">
-            {{ moodUnavailable?'Tạm hết hàng':(basket.forGroup.value?'Thêm vào giỏ nhóm':'Thêm vào giỏ')+' · '+moodPrice }}
+            {{ moodUnavailable?'Đã đạt giới hạn':(basket.forGroup.value?'Thêm vào giỏ nhóm':'Thêm vào giỏ')+' · '+moodPrice }}
           </button>
           <RouterLink v-else class="v2-act" :to="{name:'catalog'}">Xem sản phẩm <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
         </div>

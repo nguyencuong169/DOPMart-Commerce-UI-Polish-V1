@@ -17,8 +17,11 @@ import { products, loadProducts, loadCategories, loadCombos, loading, error, has
 import { formatMoney } from '../utils/formatMoney';
 import { connected, request } from '../services/customer';
 import { dealsState, saveVoucher } from '../stores/deals';
-import { pickHeadlineOffer, pickSpotlightCombo, comboDealsOf, maxComboSaving, type Promotion } from '../utils/promoSpotlight';
+import { pickHeadlineOffer, pickSpotlightCombo, comboDealsOf, maxComboSaving } from '../utils/promoSpotlight';
 import { discountPercent } from '../utils/discountPercent';
+import { offerAvailable, stageAvailable, stageUnit, stageWord, type HomeOffer } from './stageMerchandising';
+
+const motionPaused = ref(false);
 let stageMotionObserver: IntersectionObserver | undefined;
 // Keep all four mock motions, but do not spend frames on off-screen stages.
 const vStageMotion: Directive<HTMLElement> = {
@@ -34,10 +37,17 @@ const vStageMotion: Directive<HTMLElement> = {
   },
   unmounted(el) { stageMotionObserver?.unobserve(el); },
 };
-type HomeOffer = Promotion & { status: string; endsAt: string | null };
-const offer = ref<HomeOffer>();
+const offers = ref<HomeOffer[]>([]);
 const clock = ref(Date.now());
-let voucherClock: ReturnType<typeof setInterval> | undefined;
+const offerPhase = ref<'loading'|'ready'|'error'>('loading');
+const eligibleOffers = computed(() => offers.value.filter(p => offerAvailable(p, clock.value)));
+const offer = computed(() => {
+  const pick = pickHeadlineOffer(eligibleOffers.value);
+  return eligibleOffers.value.find(p=>p.code===pick?.code);
+});
+let offerLoading=false;
+let disposed=false;
+let voucherClock: ReturnType<typeof setTimeout> | undefined;
 const router = useRouter();
 const offerSaved = computed(() => !!offer.value && dealsState.saved.includes(offer.value.code));
 const offerFeedback = ref('');
@@ -55,22 +65,23 @@ const timeLeft = computed(() => {
     { value: minutes % 60, unit: 'phút' },
   ];
 });
-const ordinary = computed(() => products.filter(p=>p.category!=='combo'));
-const deals = computed(() => ordinary.value.filter(p=>p.homeShelf==='sale'||(p.homeShelf===undefined&&discountPercent(p.price,p.oldPrice)>0)).slice(0,5));
+const ordinary = computed(() => products.filter(p=>p.category!=='combo' && stageAvailable(p)));
+const deals = computed(() => ordinary.value.filter(p=>p.homeShelf==='sale'||(p.homeShelf===undefined&&stageDiscount(p)>0)).slice(0,5));
 const fresh = computed(() => ordinary.value.filter(p=>p.homeShelf==='new'||(p.homeShelf===undefined&&p.isNew&&!deals.value.includes(p))).slice(0,3));
-const combos = computed(() => products.filter(p=>p.category==='combo').slice(0,4));
-const recent = computed(() => resolveRecent(products, discovery.viewed, '', 6));
+const combos = computed(() => products.filter(p=>p.category==='combo' && stageAvailable(p)).slice(0,4));
+const recent = computed(() => resolveRecent(products.filter(stageAvailable), discovery.viewed, '', 6));
 const best = computed(() => ordinary.value.filter(p=>p.homeShelf==='best').sort((a,b)=>(a.bestSellerRank??Infinity)-(b.bestSellerRank??Infinity)).slice(0,5));
 const picks = computed(() => discovery.viewed.length || commerce.wishlist.length || commerce.cart.length
   ? recommendations(ordinary.value,{mode:'personal',viewed:discovery.viewed,wishlist:commerce.wishlist,cart:commerce.cart,limit:5})
   : []);
-const comboDeals = computed(() => comboDealsOf(products));
+const comboDeals = computed(() => comboDealsOf(products.filter(stageAvailable)));
 const spotlight = computed(() => pickSpotlightCombo(comboDeals.value));
 const comboSaving = computed(() => maxComboSaving(comboDeals.value));
-const dealSaving = computed(() => Math.max(0,...deals.value.map(p=>{
-  const unit = p.units?.find(u=>u.isDefault) ?? p.units?.[0];
-  return discountPercent(unit?.price ?? p.price, unit?.oldPrice ?? p.oldPrice);
-})));
+function stageDiscount(p: (typeof products)[number]) {
+  const unit = stageUnit(p);
+  return discountPercent(unit?.price ?? p.price, unit ? unit.oldPrice : p.oldPrice);
+}
+const dealSaving = computed(() => Math.max(0,...deals.value.map(stageDiscount)));
 const tones = ['orange','purple','sun','ice','green'];
 const dealTones = ['cream','orange','ice','yellow','green'];
 const duoTones = ['duo-sun','duo-ice','duo-apricot','duo-pink'];
@@ -87,17 +98,25 @@ async function load() {
   await Promise.all([loadProducts(),loadCategories(),loadCombos(),loadHomeOffer()]);
 }
 async function loadHomeOffer() {
+  if (offerLoading || disposed) return;
+  offerLoading=true;
+  offerPhase.value='loading';
   try {
-    const {offers} = await request<{ offers: HomeOffer[] }>('/commerce/voucher-catalog');
-    const eligible = offers.filter(p=>p.status==='available' && (!p.endsAt || Date.parse(p.endsAt)>Date.now()));
-    const pick = pickHeadlineOffer(eligible);
-    offer.value = eligible.find(p=>p.code===pick?.code);
-  } catch { offer.value=undefined; }
+    const result = await request<{ offers: HomeOffer[] }>('/commerce/voucher-catalog');
+    if (!Array.isArray(result.offers)) throw new Error('Invalid voucher catalog');
+    if (disposed) return;
+    offers.value=result.offers;
+    clock.value=Date.now();
+    offerPhase.value='ready';
+    scheduleVoucherClock();
+  } catch {
+    if (!disposed) { offers.value=[]; offerPhase.value='error'; }
+  } finally { offerLoading=false; }
 }
 async function saveHomeOffer() {
   const code = offer.value?.code;
   if (!code || offerSaved.value || dealsState.walletBusy) return;
-  if (offer.value?.endsAt && Date.parse(offer.value.endsAt) <= Date.now()) {
+  if (!offer.value || !offerAvailable(offer.value, Date.now())) {
     offerFeedback.value = 'Mã vừa hết hạn. Đang cập nhật ưu đãi.';
     await loadHomeOffer();
     return;
@@ -113,29 +132,46 @@ async function saveHomeOffer() {
     await loadHomeOffer();
   }
 }
-onMounted(() => {
-  void load();
-  voucherClock = setInterval(() => {
-    clock.value = Date.now();
-    if (offer.value?.endsAt && Date.parse(offer.value.endsAt) <= clock.value) {
-      offer.value = undefined;
-      void loadHomeOffer();
+function scheduleVoucherClock() {
+  clearTimeout(voucherClock);
+  if (disposed || !offers.value.length) return;
+  // Update the minute-level display without ticking the entire home each second.
+  // Wake at the exact next offer boundary if it comes sooner.
+  const now = Date.now();
+  let delay = 30_000;
+  for (const item of offers.value) {
+    for (const date of [item.startsAt, item.endsAt]) {
+      const delta = date ? Date.parse(date) - now : 0;
+      if (delta > 0) delay = Math.min(delay, delta);
     }
-  }, 30000);
-});
+  }
+  voucherClock = setTimeout(() => {
+    const previous = offer.value;
+    const oldTime = clock.value;
+    clock.value = Date.now();
+    const opened = offers.value.some(item => {
+      const starts = item.startsAt ? Date.parse(item.startsAt) : NaN;
+      return item.status === 'scheduled' && starts > oldTime && starts <= clock.value;
+    });
+    if (opened || (previous && !offerAvailable(previous, clock.value))) void loadHomeOffer();
+    scheduleVoucherClock();
+  }, delay);
+}
+onMounted(() => { void load(); });
 onBeforeUnmount(() => {
+  disposed=true;
   stageMotionObserver?.disconnect();
-  clearInterval(voucherClock);
+  clearTimeout(voucherClock);
 });
 </script>
 <template>
-  <main id="storefront-view" class="commerce-home v2-stage-home" lang="vi" tabindex="-1">
+  <main id="storefront-view" class="commerce-home v2-stage-home" :data-stage-paused="motionPaused || undefined" lang="vi" tabindex="-1">
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <div v-if="error&&!hasCatalogSnapshot" class="v2-wrap">
       <EmptyState variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="load" />
     </div>
-    <StageMood v-stage-motion :products="ordinary" />
+    <StageMood v-stage-motion :products="ordinary" :paused="motionPaused" @toggle-motion="motionPaused=!motionPaused" />
     <div v-stage-motion class="v2-ribbon"><span class="v2-ribbon-copy">{{ ticker }}</span><MotionTrack :text="ticker + ' ◆'" /></div>
 
     <section v-stage-motion class="v2-week" aria-label="Ưu đãi nổi bật">
@@ -145,7 +181,9 @@ onBeforeUnmount(() => {
           <div class="v2-drop-copy"><p class="v2-kicker">ƯU ĐÃI DOP MART</p><h2>{{ offer?'Giảm thêm '+offer.value+'% cho cả đơn':'Khám phá mã giảm giá' }}</h2>
             <p v-if="offer">Đơn từ {{ formatMoney(offer.minimum) }}. <template v-if="offerExpiry">Đến {{ offerExpiry }}. </template>Kiểm tra điều kiện khi thanh toán.</p>
             <div v-if="timeLeft.length" class="v2-offer-clock"><span>Còn</span><span v-for="part in timeLeft" :key="part.unit"><strong>{{ part.value }}</strong>{{ part.unit }}</span></div>
-            <div v-if="offer" class="v2-voucher-actions">
+            <div v-if="offerPhase==='loading'" role="status">Đang tải voucher…</div>
+            <div v-else-if="offerPhase==='error'" class="v2-voucher-actions"><p role="status">Chưa tải được voucher.</p><button class="v2-act" type="button" @click="loadHomeOffer">Thử lại</button></div>
+            <div v-else-if="offer" class="v2-voucher-actions">
               <span class="v2-voucher-code">{{ offer.code }}</span>
               <button class="v2-act v2-voucher-save" type="button" :disabled="offerSaved||dealsState.walletBusy" @click="saveHomeOffer">{{ offerSaved ? 'Đã lưu mã' : 'Lưu mã' }}</button>
             </div>
@@ -158,10 +196,12 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
+    <CategoryBar :loading="loading&&!products.length" />
+
     <section v-if="fresh.length" id="new-shelf" class="v2-shelf v2-new" aria-labelledby="v2-new-heading">
       <div class="v2-wrap">
         <div class="v2-section-head"><div><p class="v2-kicker">TIẾT MỤC MỚI</p><h2 id="v2-new-heading">Vừa lên sân khấu</h2></div><RouterLink :to="{name:'catalog',query:{quick:'new'}}">Xem cả chương trình <ArrowRight :size="18" aria-hidden="true"/></RouterLink></div>
-        <div class="v2-grid v2-grid-three"><StageCard v-for="(p,i) in fresh" :key="p.id" :product="p" kind="new" :tone="tones[i]!" :word="['GIÒN','MÁT','DẺO'][i]" /></div>
+        <div class="v2-grid v2-grid-three"><StageCard v-for="(p,i) in fresh" :key="p.id" :product="p" kind="new" :tone="tones[i]!" :word="stageWord(p)" /></div>
       </div>
     </section>
     <section v-if="deals.length" v-stage-motion id="sale-shelf" class="v2-shelf v2-deals" aria-labelledby="v2-deals-heading">
@@ -204,7 +244,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </section>
-    <CategoryBar :loading="loading&&!products.length" />
     <section v-if="best.length||picks.length||recent.length" class="v2-shelf v2-discovery" aria-label="Khám phá thêm">
       <div class="v2-wrap">
         <template v-if="best.length">
