@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import BreadcrumbTrail from './BreadcrumbTrail.vue';
-import '../../assets/styles/pages/group-studio.css';
-import '../../assets/styles/pages/cart-workspace.css';
+import '@storefront-group-studio.css';
+import '@storefront-cart-workspace.css';
 
 const props=withDefaults(defineProps<{title:string; back:string; backLabel:string; backCrumb:string; presentation?:'studio'|'commerce'}>(), {
   presentation:'studio',

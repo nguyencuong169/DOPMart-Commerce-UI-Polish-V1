@@ -1,0 +1,5 @@
+
+/* Keep full-resolution zoom and compact cart icons independent of shelf size. */
+img.product-img, .pdp25-stage > img, .commerce223-combo-slot > img {
+  scale: var(--photo-scale, 1);
+}

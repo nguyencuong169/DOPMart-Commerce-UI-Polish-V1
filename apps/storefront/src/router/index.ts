@@ -5,7 +5,7 @@ import {remote,connected,restoreSession} from '../services/customer';
 import {browseOrigin} from '../stores/shoppingJourney';
 import {captureBrowseOrigin,resumeBrowseScroll} from '../utils/shoppingJourney';
 import {groupCartEntryHash} from '../utils/groupLifecycle';
-const HomePage = () => import('../pages/HomePage.vue');
+const HomePage = () => import('@storefront-home.vue');
 const AccountPage = () => import('../pages/AccountPage.vue');
 const CartPage = () => import('../pages/CartPage.vue');
 const CheckoutPage = () => import('../pages/CheckoutPage.vue');

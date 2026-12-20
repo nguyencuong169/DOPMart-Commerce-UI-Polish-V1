@@ -1,0 +1,14 @@
+
+.deals-voucher-jump {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.deals-voucher-jump:focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 3px;
+}
+#deals-vouchers {
+  margin-top: 0;
+  scroll-margin-top: var(--commerce-anchor-offset, 96px);
+}

@@ -1,0 +1,20 @@
+
+.price-main {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.price-now,
+.price-was {
+  font-variant-numeric: tabular-nums;
+}
+.price-unit {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--commerce-muted);
+  white-space: nowrap;
+}

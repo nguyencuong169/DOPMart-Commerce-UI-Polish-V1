@@ -13,7 +13,8 @@
       "vite/client"
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@storefront-home.vue": ["./src/pages/HomePage.vue"]
     },
     "noEmit": true
   },

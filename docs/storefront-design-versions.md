@@ -1,0 +1,38 @@
+# DOP Mart Storefront: V1 và V2 Sân khấu màu
+
+V1 vẫn là mặc định và không đổi thiết kế. Mỗi tiến trình dùng một bản, giữ port 5173:
+
+| Bản | Chạy dev (từ repo root) | Build | Thư mục output |
+| --- | --- | --- | --- |
+| V1 | `npm run dev:storefront` | `npm run build -w @dopmart/storefront` | `apps/storefront/dist` |
+| V2 | `npm run dev:storefront:v2` | `npm run build:storefront:v2` | `apps/storefront/dist-v2` |
+
+Dừng V1 trước khi chạy V2 trên cùng port. Root build/start và các link production
+hiện có tiếp tục phục vụ V1. Có thể phục vụ V2 từ output riêng trên một origin thử
+nghiệm, với SPA fallback và API như V1. Cả hai dùng chung API 3000, store, route và
+logic nghiệp vụ. Admin và prototype v43 không phụ thuộc hai build này.
+
+## Ranh giới CSS
+
+- V1: `src/assets/styles/main.css` và scoped styles hiện hữu. V2:
+  `src/assets/styles-v2/main.css` và scoped sheets riêng ở `styles-v2/sfc/`.
+  Hai thư mục không import lẫn nhau. SFC dùng chung được Vite trỏ tới CSS riêng
+  trước khi biên dịch V2; thiếu file V2 thì build dừng, không fallback V1.
+- Các sheet nền của shell, giỏ hàng, đơn hàng và form được chụp lại một lần
+  để giữ layout và khả năng thao tác từ component dùng chung. Sau lần tách này,
+  chỉnh stylesheet theo từng version, không đồng bộ hay load chéo. Có thể chia
+  sẻ font và artwork, không chia sẻ CSS sản phẩm.
+- Homepage V2 là entry Vue riêng, không dùng HTML/React export làm runtime.
+  Vite kiểm module graph của cả hai build. Color guard chỉ cho phép các
+  khai báo trang trí đã duyệt trong `tokens/stage-v2.css`; semantic CTA/thông báo
+  tiếp tục theo token giao dịch hiện có.
+
+## Phạm vi mockup
+
+Nguồn thiết kế: **Homepage · Sân khấu màu-html.zip**. Giữ hero, dựng các sân khấu
+Mood, Voucher/Combo nổi bật, New, Deals, Combo và Nhóm theo mẫu. Tồn, giá, combo
+và mã lấy từ API; không dựng mã giảm giá, hạn chót hay đơn giả. Artwork packshot
+dùng chính asset đang khai báo của sản phẩm. Gian hàng đồng nghiệp và Rao vặt
+là minh họa trong mockup, chưa có nghiệp vụ nên được ghi rõ. Các route không có
+artboard trong ZIP dùng palette/surface/typography V2 và giữ cấu trúc thao tác
+hiện có; không coi đó là bản sao một mockup chưa cung cấp.

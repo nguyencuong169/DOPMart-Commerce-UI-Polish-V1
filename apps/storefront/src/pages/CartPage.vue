@@ -49,7 +49,7 @@ import QuantitySelector from "../components/common/QuantitySelector.vue";
 import DopSelect from "../components/common/DopSelect.vue";
 import ProductCard from "../components/ProductCard.vue";
 import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
-import "../assets/styles/pages/cart-workspace.css";
+import '@storefront-cart-workspace.css';
 import CartGroupEntry from "../components/common/CartGroupEntry.vue";
 
 // This route is the personal basket, including the add buttons on its recommended items.

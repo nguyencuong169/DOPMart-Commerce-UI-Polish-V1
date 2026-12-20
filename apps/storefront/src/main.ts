@@ -3,7 +3,9 @@ import { createPinia } from 'pinia';
 import App from './App.vue';
 import { router } from './router';
 import { initializeStores } from './stores';
-import './assets/styles/main.css';
+import '@storefront-design.css';
+
+document.documentElement.dataset.storefrontDesign = __STOREFRONT_DESIGN__;
 import { loadProducts, loadCategories } from './stores/catalog';
 import { preloadLandingHero } from './utils/heroArtwork';
 

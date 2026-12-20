@@ -1,0 +1,30 @@
+
+:deep([data-reveal]) {
+  transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out);
+}
+:deep([data-reveal][data-reveal-state="hidden"]) {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+}
+:deep([data-reveal][data-reveal-state="visible"]) {
+  opacity: 1;
+  transform: none;
+}
+:deep([data-reveal]:focus-within) {
+  opacity: 1;
+  transform: none;
+}
+#storefront-view > .home-voucher-fallback {
+  max-width: var(--container-max-width);
+  margin-inline: auto;
+  padding-inline: var(--commerce-page-gutter);
+}
+@media (prefers-reduced-motion: reduce) {
+  :deep([data-reveal]),
+  :deep([data-reveal][data-reveal-state="hidden"]),
+  :deep([data-reveal][data-reveal-state="visible"]) {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

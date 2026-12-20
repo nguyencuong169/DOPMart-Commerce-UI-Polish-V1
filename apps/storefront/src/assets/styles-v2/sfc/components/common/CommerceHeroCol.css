@@ -1,0 +1,27 @@
+
+.commerce-hero-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  align-items: flex-start;
+}
+.commerce-page-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text-main);
+}
+.commerce-page-title span {
+  color: var(--primary);
+}
+.commerce-page-sub {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin: 0;
+}
+.commerce-mascot-wrap {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}

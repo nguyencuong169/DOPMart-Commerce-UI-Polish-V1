@@ -1,0 +1,28 @@
+/* Decorative palette approved from Homepage · Sân khấu màu (not semantic CTA/status colors). */
+:root {
+  --v2-stage-navy: #13306b;
+  --v2-stage-night: #0f2e66;
+  --v2-stage-yellow: #f2b81a;
+  --v2-stage-sun: #ffd21f;
+  --v2-stage-orange: #f26a1b;
+  --v2-stage-purple: #6b2e8f;
+  --v2-stage-ice: #cfe6ff;
+  --v2-stage-cloud: #dce9ff;
+  --v2-stage-sky: #c9dbfa;
+  --v2-stage-cream: #fff6e6;
+  --v2-stage-cream-dark: #ffe7b0;
+  --v2-stage-coral: #ffb38a;
+  --v2-stage-rose: #ffb3cf;
+  --v2-stage-blush: #fff0ec;
+  --v2-stage-green: #1f7a3a;
+  --v2-stage-forest: #145a2a;
+  --v2-stage-mint: #eaf7ef;
+  --v2-stage-mint-deep: #cdebd8;
+  --v2-stage-olive: #9bbe6a;
+  --v2-stage-wine: #6e1520;
+  --v2-stage-deals: #9e1b27;
+  --v2-stage-beam: #c9343f;
+  --v2-stage-deep-red: #a20d25;
+  --v2-stage-cocoa: #2a1f1a;
+  --v2-stage-pepper: #2a1205;
+}
