@@ -60,7 +60,11 @@ def screenshot(page, name, element=None):
     (element if element else page).screenshot(path=f"{shots}/{name}.png",animations="disabled")
 
 def no_overflow(page):
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"),page.evaluate("""() => ({
+      width:innerWidth, scroll:document.documentElement.scrollWidth, overflowing:
+        [...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1)
+          .map(e=>[e.tagName,e.getAttribute('class'),e.getBoundingClientRect().right]).slice(0,16)
+    })""")
 
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"])
@@ -129,33 +133,33 @@ with sync_playwright() as p:
         if width in (390,1440):
             screenshot(page,f"group-hub-{width}")
         visit(page,group_route,"v2")
-        flow=page.locator(".gs-stage-flow.gs-stage-checkout")
-        expect(flow.locator(".purchase-steps [aria-current=step]")).to_contain_text("Nhận hàng")
-        expect(flow.locator("h1")).to_have_text("Thanh toán")
-        expect(flow.locator("h1")).to_have_css("color",forest)
+        flow=page.locator(".gs-stage-flow.gs-room-workspace")
+        expect(flow.locator(".gs-steps [aria-current=step]")).to_contain_text("Thanh toán")
+        expect(flow.locator("h1")).to_have_text(room["name"])
+        expect(flow.locator("h1")).to_have_css("color","rgb(255, 255, 255)")
         expect(flow.locator("h1")).to_have_css("font-style","italic")
         assert page.locator(".storefront-layout").evaluate("(e) => getComputedStyle(e).background")==outer_canvas
-        expect(flow.locator(".gs-checkout-context")).to_have_css("background-color",tint)
-        expect(flow.locator(".gs-checkout-context")).to_contain_text("2/2 đã chốt")
+        expect(flow.locator(".gs-meta [data-status=LOCKED]")).to_have_text("Đã chốt nhóm")
         form=flow.locator("#group-delivery")
-        summary=flow.get_by_role("complementary",name="Đơn hàng của nhóm")
+        summary=flow.locator(".gs-room-summary")
         roster=flow.get_by_test_id("group-cart-panel")
+        expect(roster.get_by_role("heading")).to_have_text("Thành viên · 2/2 đã chốt")
         expect(summary).to_have_css("position","static")
-        expect(summary).to_have_css("border-top-left-radius","32px" if width>=768 else "20px")
-        expect(summary.locator(".gs-review-total")).to_have_css("background-color",forest)
         expect(summary.locator(".gs-review-items")).to_have_css("background-color",tint)
         expect(form.locator("details")).to_have_css("background-color",tint)
-        expect(flow.locator(".gs-foot")).to_have_count(0)
-        desk=flow.locator(".gs-checkout-delivery")
+        expect(flow.locator(".gs-foot,.purchase-steps")).to_have_count(0)
+        desk=flow.locator(".gs-sections > .gs-desk")
         def doc_box(node):
             return node.evaluate("(e)=>{const r=e.getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,w:r.width,h:r.height}}")
         d,c,r=[doc_box(node) for node in (desk,summary,roster)]
-        if width>=960:
-            assert abs(c["w"]-400)<1 and abs(c["x"]-d["x"]-d["w"]-28)<1,(d,c)
-            assert abs(c["y"]-d["y"])<1 and abs(r["w"]-(c["x"]+c["w"]-d["x"]))<1,(d,c,r)
+        if width>=901:
+            assert abs(r["w"]-d["w"])<1 and abs(d["y"]-r["y"])<1 and r["x"]<d["x"],(d,r)
+            assert c["y"]>=max(r["y"]+r["h"],d["y"]+d["h"])+12,(d,c,r)
+            assert abs(c["w"]-(d["x"]+d["w"]-r["x"]))<1,(d,c,r)
         else:
-            assert c["y"]>=d["y"]+d["h"]+14
-        assert r["y"]>=c["y"]+c["h"]+14,(d,c,r)
+            assert c["y"]>=d["y"]+d["h"]+11 and r["y"]>=c["y"]+c["h"]+11,(d,c,r)
+        for suffix in (".gs-overview",".gs-steps",".gs-roster",".gs-room-summary"):
+            page.evaluate("(k)=>{ (window._groupNodes??={})[k]=document.querySelector(k) }",suffix)
         for label,value in [("Người nhận",address["recipient"]),("Số điện thoại",address["phone"]),("Địa chỉ giao hàng",address["address"])]:
             field=form.get_by_label(label,exact=True)
             field.fill(value)
@@ -171,21 +175,22 @@ with sync_playwright() as p:
         panel=flow.get_by_test_id("group-payment-panel")
         expect(panel).to_be_visible()
         expect(panel.get_by_role("heading",name="Kiểm tra · Thông tin nhận hàng")).to_be_focused()
-        expect(flow.locator(".purchase-steps [aria-current=step]")).to_contain_text("Kiểm tra đơn")
+        expect(flow.locator(".gs-steps [aria-current=step]")).to_contain_text("Thanh toán")
         expect(panel.locator(".gs-flow-cod")).to_have_css("background-color",tint)
-        expect(summary.locator(".gs-review-total")).to_have_css("background-color",forest)
+        assert page.evaluate("Object.entries(window._groupNodes).every(([k,e])=>e===document.querySelector(k))")
         expect(form.get_by_label("Địa chỉ giao hàng",exact=True)).to_have_value(address["address"])
         expect(form.get_by_label("Địa chỉ giao hàng",exact=True)).to_have_attribute("readonly","")
         expect(voucher_field).to_have_value("DOP10")
         expect(summary.get_by_text("Tổng thanh toán (COD)",exact=True)).to_be_visible()
         expect(summary.get_by_text("50.400đ",exact=True)).to_be_visible()
-        expect(summary.get_by_text("Ưu đãi sản phẩm",exact=True)).to_be_visible()
+        expect(summary.get_by_text("Đã trừ ưu đãi 5.600đ",exact=True)).to_be_visible()
         expect(panel.get_by_text("Phí giao hàng",exact=True)).to_have_count(0)
         assert abs(doc_box(summary)["y"]-summary_position["y"])<=2,(doc_box(summary),summary_position)
         if width==390:
             lines=summary.locator("details summary")
             lines.click()
             expect(summary.get_by_text("Red Bull Extra",exact=True)).to_be_visible()
+            expect(summary.get_by_text("Ưu đãi sản phẩm",exact=True)).to_be_visible()
             lines.click()
         panel.get_by_role("button",name="Sửa thông tin nhận hàng").press("Enter")
         expect(button).to_be_focused()

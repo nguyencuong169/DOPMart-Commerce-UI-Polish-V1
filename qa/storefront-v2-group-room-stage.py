@@ -135,6 +135,22 @@ with sync_playwright() as p:
 
     member_ctx, member_page = new_page(browser, 390, 844, member, "v2")
     host_ctx, host_page = new_page(browser, 1440, 900, owner, "v2")
+    shell_nodes=(".gs-overview",".gs-steps",".gs-roster",".gs-room-summary")
+    for selector in shell_nodes:
+        host_page.evaluate("(k)=>{(window._roomNodes??={})[k]=document.querySelector(k)}", selector)
+    original_url=host_page.url
+    original_background=host_page.locator(".gs-room-workspace").evaluate("(e)=>getComputedStyle(e,'::before').backgroundImage")
+    def same_room():
+        assert host_page.url==original_url
+        assert host_page.evaluate("Object.entries(window._roomNodes).every(([k,e])=>e===document.querySelector(k))")
+        assert host_page.locator(".gs-room-workspace").evaluate("(e)=>getComputedStyle(e,'::before').backgroundImage")==original_background
+    def room_capture(step):
+        if not shots:
+            return
+        host_page.evaluate("document.activeElement.blur();window.scrollTo(0,0)")
+        host_page.evaluate("document.fonts.ready")
+        host_page.screenshot(path=f"{shots}/one-room-{step}.png",animations="disabled",full_page=True)
+    room_capture("02-choose")
     ready = member_page.get_by_role("button", name="Xác nhận chọn xong")
     ready.click()
     expect(member_page.get_by_role("group", name="Xác nhận chốt món")).to_be_visible()
@@ -143,8 +159,24 @@ with sync_playwright() as p:
     api(group_path + "/ready", "POST", {}, other)
     expect(host_page.locator("#group-delivery")).to_be_visible()
     expect(host_page.locator(".gs-stage-room")).to_have_count(0)
+    same_room()
+    expect(host_page.locator(".gs-steps [aria-current]")).to_contain_text("Thanh toán")
+    form=host_page.locator("#group-delivery")
+    for label,value in (("Người nhận","Hà kiểm thử"),("Số điện thoại","0900000000"),("Địa chỉ giao hàng","Phòng thiết kế, tầng 5")):
+        form.get_by_label(label,exact=True).fill(value)
+    room_capture("03-delivery")
+    host_page.get_by_role("button",name="Kiểm tra tổng tiền",exact=True).press("Enter")
+    expect(host_page.get_by_test_id("group-payment-panel")).to_be_visible()
+    same_room()
     assert not api("/commerce/orders", token=owner)
+    room_capture("03-review")
+    host_page.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True).press("Enter")
+    expect(host_page.locator(".gs-steps [aria-current]")).to_contain_text("Theo dõi đơn",timeout=12000)
+    same_room()
+    expect(host_page.get_by_test_id("group-order-status")).to_be_visible()
+    assert len(api("/commerce/orders",token=owner))==1
+    room_capture("04-tracking")
     for c in (member_ctx, host_ctx):
         c.close()
     browser.close()
-    print("PASS V1 legacy room; V2 real ready events and locked transition to delivery without placing an order", flush=True)
+    print("PASS live room on one URL with the same frame, steps, members and total through ready, delivery, review and one fixture COD", flush=True)

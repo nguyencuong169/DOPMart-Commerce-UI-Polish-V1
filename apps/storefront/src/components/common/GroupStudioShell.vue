@@ -13,11 +13,10 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
 
 <template>
   <main class="group-studio" :class="{ 'container cart-workspace': presentation === 'commerce', 'gs-stage-room': stageRoom, 'gs-stage-flow': stageFlow }" :data-presentation="presentation">
-    <div v-if="presentation === 'commerce' && !$slots.checkout" class="gs-page-breadcrumb">
+    <div v-if="presentation === 'commerce'" class="gs-page-breadcrumb">
       <BreadcrumbTrail current="Đặt hàng nhóm" :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]" />
     </div>
-    <slot v-if="$slots.checkout" name="checkout" />
-    <div v-else :class="presentation === 'commerce' ? 'gs-overview' : 'gs-shell-heading'">
+    <div :class="presentation === 'commerce' ? 'gs-overview' : 'gs-shell-heading'">
       <div v-if="presentation === 'studio'" class="gs-page-breadcrumb">
         <BreadcrumbTrail :current="title" :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]" />
       </div>
@@ -25,7 +24,7 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
         <div class="gs-intro">
           <p v-if="kicker" class="gs-kicker">{{ kicker }}</p>
           <h1 :class="stageRoom || stageFlow ? 'gs-room-title' : 'commerce-page-title'">{{ title }}</h1>
-          <p v-if="presentation === 'commerce' && !stageRoom">{{ description || 'Mỗi người chọn món. Trưởng nhóm đặt chung.' }}</p>
+          <p v-if="presentation === 'commerce' && !stageRoom && !stageFlow">{{ description || 'Mỗi người chọn món. Trưởng nhóm đặt chung.' }}</p>
         </div>
         <slot name="tools" />
       </header>

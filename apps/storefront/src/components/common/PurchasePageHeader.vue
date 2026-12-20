@@ -5,7 +5,6 @@ import PurchaseSteps from "./PurchaseSteps.vue";
 defineProps<{
   step?: "cart" | "checkout" | "review";
   reviewFlow?: boolean;
-  groupSteps?: boolean;
   visibleTitle?: boolean;
   kicker: string;
   title: string;
@@ -18,7 +17,7 @@ defineProps<{
     <template v-if="step">
       <div class="purchase-stepped-bar">
         <h1 v-if="!visibleTitle" class="sr-only">{{ title }}</h1>
-        <PurchaseSteps :current="step" :review-flow="reviewFlow" :group="groupSteps" />
+        <PurchaseSteps :current="step" :review-flow="reviewFlow" />
         <div v-if="$slots.action" class="purchase-stepped-action">
           <slot name="action" />
         </div>
