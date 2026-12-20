@@ -275,9 +275,18 @@ onBeforeUnmount(() => {
       </div>
     </section>
     <section class="v2-shelf v2-office" aria-labelledby="v2-office-heading">
-      <div class="v2-wrap v2-two"><div><p class="v2-kicker">KHÔNG GIAN ĐỒNG NGHIỆP</p><h2 id="v2-office-heading">Món quê cũng lên sân khấu</h2>
-        <p>Khám phá góc cộng đồng của DOP. Rao vặt và gian hàng chưa mở đăng tin.</p></div>
-        <div class="v2-office-panels"><RouterLink to="/community#v2-office-shops"><Store aria-hidden="true"/> Gian hàng đồng nghiệp</RouterLink><RouterLink to="/community"><MessageSquare aria-hidden="true"/> Rao vặt</RouterLink></div>
+      <div class="v2-wrap v2-two">
+        <div>
+          <p class="v2-kicker">GIAN HÀNG ĐỒNG NGHIỆP</p>
+          <h2 id="v2-office-heading">Món quê cũng lên sân khấu</h2>
+          <div class="v2-home-office-empty"><Store aria-hidden="true"/><p>Gian hàng chưa mở đăng món.</p></div>
+          <RouterLink class="v2-act" to="/community#v2-office-shops">Xem gian hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
+        </div>
+        <div>
+          <h3>Rao vặt</h3>
+          <div class="v2-home-office-empty"><MessageSquare aria-hidden="true"/><p>Chưa mở đăng tin rao vặt.</p></div>
+          <RouterLink class="v2-act v2-home-office-board" to="/community">Xem rao vặt <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
+        </div>
       </div>
     </section>
     <CategoryBar :loading="loading&&!products.length" />

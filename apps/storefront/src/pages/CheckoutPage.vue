@@ -451,10 +451,11 @@ async function submit() {
               <MapPin :size="23" aria-hidden="true" />
               <div>
                 <h2>Thông tin giao hàng</h2>
-                <p>Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.</p>
+                <p>{{ v2 && savedAddresses.length ? 'Chọn địa chỉ đã lưu hoặc nhập mới.' : 'Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.' }}</p>
               </div>
               <span
                 class="checkout215-progress"
+                :class="{ 'sr-only': v2 }"
                 :data-complete="deliveryProgress === 3"
                 ><Check
                   v-if="deliveryProgress === 3"
@@ -465,7 +466,7 @@ async function submit() {
               >
             </div>
             <div v-if="savedAddresses.length" class="checkout25-field">
-              <span :id="v2 ? 'v2-saved-addresses-label' : undefined" class="checkout25-field-label">Địa chỉ đã lưu</span>
+              <span :id="v2 ? 'v2-saved-addresses-label' : undefined" class="checkout25-field-label" :class="{ 'sr-only': v2 }">Địa chỉ đã lưu</span>
               <div v-if="v2" class="v2-checkout-addresses" role="group" aria-labelledby="v2-saved-addresses-label">
                 <button v-for="address in savedAddresses" :key="address.id" type="button"
                   :aria-pressed="addressId === address.id" :disabled="submitting"
@@ -589,7 +590,7 @@ async function submit() {
               <Banknote :size="23" aria-hidden="true" />
               <div>
                 <h2>Phương thức thanh toán</h2>
-                <p>Chọn hình thức được hỗ trợ tại DOP Mart.</p>
+                <p v-if="!v2">Chọn hình thức được hỗ trợ tại DOP Mart.</p>
               </div>
             </div>
             <label class="checkout25-payment"
@@ -690,7 +691,7 @@ async function submit() {
             <ShoppingBag :size="23" aria-hidden="true" />
             <div>
               <h2>Đơn hàng của bạn</h2>
-              <p>{{ selectedCount }} sản phẩm</p>
+              <p :class="{ 'sr-only': v2 }">{{ selectedCount }} sản phẩm</p>
             </div>
           </div>
           <div class="checkout25-order-list">
@@ -784,6 +785,7 @@ async function submit() {
             >Kiểm tra đơn hàng của tôi <ArrowRight :size="16"
           /></RouterLink>
           <div
+            v-if="!v2 || reviewSnapshot"
             class="commerce226-ready"
             aria-label="Kiểm tra trước khi đặt hàng"
           >
@@ -856,8 +858,8 @@ async function submit() {
             </button>
           </div>
           <p class="purchase-summary-foot">
-            <LockKeyhole :size="16" aria-hidden="true" /> Chỉ xác nhận khi thông
-            tin đã chính xác.
+            <LockKeyhole v-if="!v2 || reviewSnapshot" :size="16" aria-hidden="true" />
+            {{ v2 && !reviewSnapshot ? 'Bạn xem lại đơn trước khi đặt.' : 'Chỉ xác nhận khi thông tin đã chính xác.' }}
           </p>
         </aside>
       </div>

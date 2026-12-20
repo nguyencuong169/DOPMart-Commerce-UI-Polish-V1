@@ -350,7 +350,8 @@ onBeforeUnmount(() => {
       <div class="notification-panel">
         <header class="notification-head">
           <div class="notification-heading">
-            <h2 :id="titleId" ref="pageTitle" :tabindex="expandedPage ? -1 : undefined">{{ expandedPage ? 'Tất cả thông báo' : 'Thông báo' }}</h2>
+            <h1 v-if="expandedPage" :id="titleId" ref="pageTitle" tabindex="-1">Tất cả thông báo</h1>
+            <h2 v-else :id="titleId">Thông báo</h2>
             <p class="notification-subtitle" role="status">{{ unread ? `${unread} chưa đọc` : 'Đơn hàng và tin DOP Mart' }}</p>
           </div>
           <button v-if="!expandedPage" ref="closeButton" type="button" class="notification-close" aria-label="Đóng thông báo" @click="close()">

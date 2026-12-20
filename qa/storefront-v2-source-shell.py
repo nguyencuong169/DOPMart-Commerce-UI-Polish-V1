@@ -63,6 +63,13 @@ with sync_playwright() as p:
                 expect(page.locator(selector).locator("h1")).to_have_css("color", "rgb(255, 255, 255)")
             if key == "deals":
                 expect(page.locator('.v2-deals-ticket[data-status="available"] h3').first).to_have_css("color", "rgb(255, 255, 255)")
+                if width >= 1024:
+                    actions=page.locator(".v2-deals-stage-actions").bounding_box()
+                    kicker=page.locator(".v2-deals-wallet .v2-deals-kicker").bounding_box()
+                    first=page.locator(".v2-deals-ticket").first.bounding_box()
+                    hero=page.locator(".v2-deals-stage").bounding_box()
+                    assert kicker["y"] >= actions["y"] + actions["height"] + 12, (actions,kicker)
+                    assert first["y"] < hero["y"] + hero["height"], (first,hero)
             if key == "group" and width == 1440:
                 first = page.locator(".v2-group-hub-intro").bounding_box()
                 form = page.locator("#v2-group-create").bounding_box()
@@ -73,11 +80,35 @@ with sync_playwright() as p:
             assert css and all(path.startswith("/assets-v2/") for path in css), css
             assert page.evaluate("()=>document.documentElement.scrollWidth <= innerWidth+2"), (key,width)
             if width != 320:
-                if key == "deals":
-                    page.locator("#deals-vouchers").scroll_into_view_if_needed()
-                    page.evaluate("scrollBy(0,-120)")
                 page.evaluate("document.fonts.ready")
+                page.evaluate("window.scrollTo(0,0)")
                 page.screenshot(path=out/f"{key}-{width}.png", animations="disabled")
+                if key == "deals":
+                    page.locator("#deals-vouchers-heading").scroll_into_view_if_needed()
+                    page.screenshot(path=out/f"deals-wallet-{width}.png", animations="disabled")
+        # The Community artboard must not imply a working posting or marketplace API.
+        page.goto(origin + "/community?ui=v2")
+        expect(page.get_by_role("heading", name="Chưa mở đăng tin")).to_be_visible()
+        expect(page.get_by_role("button", name="Đăng bài", exact=True)).to_have_count(0)
+        expect(page.get_by_role("link", name="Đặt hàng nhóm", exact=True).first).to_have_attribute("href", "/group-orders")
+        page.goto(origin + "/product?id=dop-audit-missing&ui=v2")
+        expect(page.get_by_role("heading", name="Món này không có trên kệ.")).to_be_visible(timeout=12000)
+        expect(page.get_by_role("link", name="Xem sản phẩm", exact=True)).to_have_attribute("href", "/products")
+        page.goto(origin + "/news?ui=v2")
+        expect(page.get_by_role("heading", name="Chưa có tin đã nhận")).to_be_visible()
+        page.get_by_role("link", name="Cài đặt nhận tin").click()
+        expect(page.locator(".v2-notification-page").get_by_role("button", name="Tin DOP Mart", exact=True)).to_have_attribute("aria-pressed", "true")
+        guest=browser.new_context(viewport={"width":width,"height":900}, reduced_motion="reduce", has_touch=width<600)
+        sign_in=guest.new_page()
+        sign_in.goto(origin + "/news?ui=v2")
+        news_sign_in=sign_in.locator("#v2-news-page").get_by_role("link",name="Đăng nhập")
+        expect(news_sign_in).to_have_attribute("href", "/login?redirect=/news")
+        news_sign_in.click()
+        expect(sign_in.locator("#login-view")).to_be_visible()
+        if width != 320:
+            sign_in.evaluate("document.fonts.ready")
+            sign_in.screenshot(path=out/f"auth-{width}.png",animations="disabled")
+        guest.close()
         assert not errors, errors
         page.goto(origin + "/news?ui=v1", wait_until="domcontentloaded")
         expect(page.locator("html")).to_have_attribute("data-storefront-design","v1")
@@ -85,6 +116,6 @@ with sync_playwright() as p:
         expect(page.locator("#v2-news-page")).to_have_count(0)
         assert page.evaluate("()=>!getComputedStyle(document.documentElement).getPropertyValue('--v2-stage-community').trim()")
         assert all(path.startswith("/assets/") for path in page.locator('link[rel="stylesheet"]').evaluate_all("nodes=>nodes.map(e=>new URL(e.href).pathname)"))
-        print(f"PASS {width}: 13 V2 routes, red V2 shell, responsive layout, and V1 isolation", flush=True)
+        print(f"PASS {width}: 14 V2 screens + missing PDP state, responsive layout, and V1 isolation", flush=True)
         context.close()
     browser.close()

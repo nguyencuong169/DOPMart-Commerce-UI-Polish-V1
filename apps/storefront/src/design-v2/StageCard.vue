@@ -44,11 +44,13 @@ async function choose() {
       <span v-if="kind==='combo'&&linked.length>1" class="v2-combo-plus" aria-hidden="true">+</span>
     </RouterLink>
     <div class="v2-card-info">
-      <div>
+      <RouterLink v-if="kind==='deal'" class="v2-card-name" :to="{name:'pdp',query:{id:product.id}}">{{ product.name }}</RouterLink>
+      <div v-else>
         <RouterLink class="v2-card-name" :to="{name:'pdp',query:{id:product.id}}">{{ product.name }}</RouterLink>
         <p v-if="kind==='combo'&&comboLine">{{ comboLine }}</p>
-        <p v-if="kind!=='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
+        <p v-else-if="kind!=='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
       </div>
+      <p v-if="kind==='deal'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
       <p v-if="kind==='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><span v-if="saving&&old"><del>{{ formatMoney(old) }}</del> · −{{ saving }}%</span></p>
       <button type="button" class="v2-pick" :data-in-basket="quantity > 0 || undefined" :disabled="soldOut||blocked||adding" :aria-busy="adding"
         :aria-label="soldOut?'Hết hàng: '+product.name:'Thêm '+product.name+' vào '+(forGroup?'giỏ nhóm':'giỏ hàng')+(quantity?', đang có '+quantity:'')"

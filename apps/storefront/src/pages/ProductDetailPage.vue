@@ -662,11 +662,11 @@ void refreshComboContents();
               Mua ngay sẽ thanh toán {{ plan.checkoutQuantity }} sản phẩm này ·
               {{ formatMoney(plan.checkoutSubtotal) }} (miễn phí giao hàng văn phòng).
             </p>
-            <div v-if="v2" class="v2-pdp-purchase-row">
+            <div v-if="v2" class="v2-pdp-purchase-row purchase-mobile-rail">
               <div class="pdp25-quantity-row">
                 <QuantitySelector v-model="visibleQuantity" :max="maxQty" :disabled="busy || !maxQty"/>
               </div>
-              <div class="v2-pdp-add-rail purchase-mobile-rail">
+              <div class="v2-pdp-add-rail">
                 <button type="button" class="purchase-btn purchase-btn-primary v2-pdp-add"
                   :class="{ 'commerce233-confirmed': added }" :disabled="busy || !maxQty"
                   :aria-busy="pendingAction === 'add' || undefined"

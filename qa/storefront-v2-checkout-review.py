@@ -80,6 +80,10 @@ with sync_playwright() as p:
         page.get_by_role("button",name="Xác nhận đặt hàng",exact=True).click()
         expect(page).to_have_url(re.compile(r"/orders\?order=.*created=1"),timeout=15000)
         expect(page.get_by_role("heading",name="Cảm ơn bạn đã mua sắm!")).to_be_visible()
+        success=page.get_by_role("region",name="Xác nhận đơn hàng")
+        expect(success).to_have_css("background-color","rgb(31, 122, 58)")
+        expect(success.locator(".commerce226-confirm-icon")).to_have_css("width","86px" if width>=768 else "60px")
+        expect(success.get_by_role("button",name="Theo dõi đơn")).to_have_css("background-color","rgb(255, 197, 49)")
         assert len(submissions)==1 and submissions[0]["address"]=="Phòng QA, tầng 6"
         assert len(api("/commerce/orders",token=token))==1
         page.goto(BASE+"/account?tab=notifications",wait_until="domcontentloaded")

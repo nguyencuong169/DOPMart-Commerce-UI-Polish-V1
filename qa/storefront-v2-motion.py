@@ -38,6 +38,15 @@ with sync_playwright() as p:
         if not mobile:
             expect(page.locator(".v2-mood-art")).to_have_css("height","640px")
             expect(page.locator(ART)).to_have_css("height","540px")
+            expect(page.locator(".v2-mood")).to_have_css("border-top-left-radius","56px")
+            expect(page.locator(".v2-new .v2-stage-card").first).to_have_css("min-height","636px")
+            expect(page.locator(".v2-deals .v2-stage-card").first).to_have_css("min-height","406px")
+            expect(page.locator(".v2-combos .v2-stage-card").first).to_have_css("min-height","388px")
+        else:
+            mood_rows = page.locator(".v2-mood-tabs button").evaluate_all(
+                "buttons=>buttons.reduce((rows,b)=>{const y=b.offsetTop; rows[y]=(rows[y]||0)+1;return rows;},{})"
+            )
+            assert list(mood_rows.values()) == [2,2], mood_rows
         for selector, name, duration, pseudo in [
             (ART,"v2-stage-bob","4.6s",None),
             (".v2-mood-pack[data-active=true]","v2-stage-breathe","4.6s","::before"),

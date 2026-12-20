@@ -13,7 +13,6 @@
 }
 #catalog-view.v2-catalog .v2-catalog-stage .breadcrumb-trail,
 #catalog-view.v2-catalog .v2-catalog-stage .breadcrumb-trail :is(ol,li,span,a) { color:inherit; }
-.v2-catalog-stage-line { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:16px; align-items:end; }
 .v2-catalog-kicker { margin:12px 0 6px; font-size:.76rem; font-weight:850; letter-spacing:.18em; text-transform:uppercase; }
 #catalog-view.v2-catalog #v2-catalog-title {
   font:italic 900 clamp(2.55rem,5.5vw,5.1rem)/.96 var(--font-heading);
@@ -81,7 +80,6 @@
   gap:4px 7px; width:100%; margin:0; padding-inline:0;
 }
 @media(max-width:1000px) {
-  .v2-catalog-stage-line { grid-template-columns:minmax(0,1fr); }
   .v2-catalog-categories { justify-content:flex-start; }
   .storefront-layout #catalog-view.v2-catalog .commerce-grid-rail .product-grid.commerce-adaptive-grid { --v2-shelf-columns:3; }
 }
@@ -124,22 +122,50 @@
   margin-block-end:28px;
 }
 #catalog-view.v2-catalog .v2-catalog-stage-line {
-  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.52fr); align-items:end;
+  /* Products.dc.html: content-sized heading and right-aligned chips share the baseline.
+     Unlike fixed grid fractions, the row leaves the chips their natural width on desktop. */
+  display:flex; justify-content:space-between; align-items:flex-end;
   gap:24px; margin-block-start:18px;
 }
+#catalog-view.v2-catalog .v2-catalog-stage-line > div:first-child {
+  flex:0 1 auto; min-inline-size:0;
+}
 #catalog-view.v2-catalog .v2-catalog-kicker { margin:0 0 8px; font-size:13px; letter-spacing:.24em; }
+@media (min-width: 901px) and (pointer: fine) {
+  /* The desktop export has a 16px crumb line, not the global 36px navigation rail.
+     Extend the hit target into the surrounding whitespace without growing the banner. */
+  #catalog-view.v2-catalog:not(.v2-combo-showroom) .v2-catalog-stage .breadcrumb-trail {
+    margin:0; font:600 13px/16px var(--font-body);
+  }
+  #catalog-view.v2-catalog:not(.v2-combo-showroom) .v2-catalog-stage .breadcrumb-trail a {
+    position:relative; padding-block:0;
+  }
+  #catalog-view.v2-catalog:not(.v2-combo-showroom) .v2-catalog-stage .breadcrumb-trail a::after {
+    content:""; position:absolute; inset:-8px 0;
+  }
+  #catalog-view.v2-catalog:not(.v2-combo-showroom) .v2-catalog-kicker { line-height:16px; }
+}
+
 #catalog-view.v2-catalog #v2-catalog-title { font-size:clamp(40px,6.55vw,84px); line-height:.95; }
 #catalog-view.v2-catalog .v2-catalog-word {
   bottom:clamp(-70px,-5.4vw,-26px); color:var(--v2-stage-shelf-word,var(--v2-stage-pepper));
   opacity:1; font-size:clamp(98px,20.3vw,260px); line-height:.8; letter-spacing:-.06em;
 }
-#catalog-view.v2-catalog .v2-catalog-categories { gap:8px; justify-content:flex-end; }
+#catalog-view.v2-catalog .v2-catalog-categories {
+  flex:0 1 auto; min-inline-size:0; max-inline-size:100%;
+  flex-wrap:nowrap; gap:8px; justify-content:safe flex-end;
+  overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:none;
+}
+#catalog-view.v2-catalog .v2-catalog-categories button { white-space:nowrap; }
+#catalog-view.v2-catalog .v2-catalog-categories button:focus-visible {
+  outline:2px solid currentColor; outline-offset:-5px;
+}
 #catalog-view.v2-catalog .v2-catalog-categories button {
-  min-height:48px; padding-inline:20px; border:2px solid var(--v2-stage-pepper);
+  min-height:48px; padding-inline:clamp(12px,1.43vw,20px); border:2px solid var(--v2-stage-pepper);
   color:var(--v2-stage-pepper); background:transparent; font-size:15px;
 }
 #catalog-view.v2-catalog .v2-catalog-categories button[aria-pressed="true"] {
-  color:var(--v2-stage-shelf-paper,var(--v2-stage-cream)); background:var(--v2-stage-pepper);
+  color:var(--v2-stage-orange); background:var(--v2-stage-pepper);
 }
 #catalog-view.v2-catalog .v2-catalog-quick { align-items:center; }
 #catalog-view.v2-catalog .v2-catalog-filter-label { flex:none; font-size:13px; font-weight:700; }
@@ -235,8 +261,8 @@
 }
 @media (max-width:900px) {
   .storefront-layout #catalog-view.v2-catalog:not(.v2-combo-showroom) .commerce-grid-rail .product-grid.commerce-adaptive-grid { --v2-shelf-columns:2; }
-  #catalog-view.v2-catalog .v2-catalog-stage-line { grid-template-columns:minmax(0,1fr); gap:12px; }
-  #catalog-view.v2-catalog .v2-catalog-categories { justify-content:flex-start; }
+  #catalog-view.v2-catalog .v2-catalog-stage-line { flex-direction:column; align-items:stretch; gap:12px; }
+  #catalog-view.v2-catalog .v2-catalog-categories { flex:none; justify-content:flex-start; }
 }
 @media (max-width:767px) {
   #catalog-view.v2-catalog .v2-catalog-categories button { min-height:44px; padding-inline:13px; font-size:13px; }
@@ -262,4 +288,11 @@
     width:44px;height:44px;
   }
   #catalog-view.v2-catalog:not(.v2-combo-showroom) .v2-catalog-shelf-combo { min-height:280px; border-radius:22px; padding:12px; }
+}
+/* Give the live seventh category room without pushing it below the heading. */
+@media (min-width: 901px) and (max-width: 1179px) {
+  #catalog-view.v2-catalog .v2-catalog-stage-line { gap:16px; }
+  #catalog-view.v2-catalog #v2-catalog-title { font-size:clamp(46px,5.7vw,68px); }
+  #catalog-view.v2-catalog .v2-catalog-categories { gap:6px; }
+  #catalog-view.v2-catalog .v2-catalog-categories button { padding-inline:10px; font-size:14px; }
 }

@@ -51,7 +51,9 @@ import { busy, remote, connected } from "../services/customer";
 import CustomerNav from "../components/common/CustomerNav.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
 const v2 = __STOREFRONT_DESIGN__ === "v2";
-const tabs = [["all", "Tất cả"], ...orderStatuses];
+const tabs = v2
+  ? [["all", "Tất cả"], ["active", "Đang xử lý"], ["delivered", "Đã nhận"], ["cancelled", "Đã hủy"]]
+  : [["all", "Tất cả"], ...orderStatuses];
 const route = useRoute(),
   router = useRouter();
 const recoveryNotice = ref("");
@@ -79,11 +81,12 @@ async function refreshOrders() {
     busy.value = false;
   }
 }
-const initialStatus = () =>
-  typeof route.query.status === "string" &&
-  tabs.some(([key]) => key === route.query.status)
-    ? route.query.status
-    : "all";
+const initialStatus = () => {
+  const status = route.query.status;
+  if (typeof status !== "string") return "all";
+  if (v2 && isActiveOrder(status)) return "active";
+  return tabs.some(([key]) => key === status) ? status : "all";
+};
 const status = ref(initialStatus()),
   search = ref(typeof route.query.order === "string" ? route.query.order : ""),
   sort = ref("new"),
@@ -345,7 +348,8 @@ onUnmounted(() => {
         aria-label="Xác nhận đơn hàng"
       >
         <div class="commerce226-confirm-icon">
-          <CheckCircle2 :size="32" aria-hidden="true" />
+          <Check v-if="v2" :size="46" :stroke-width="3.5" aria-hidden="true" />
+          <CheckCircle2 v-else :size="32" aria-hidden="true" />
         </div>
         <div class="commerce226-confirm-copy">
           <p class="purchase-kicker">HOÀN TẤT ĐẶT HÀNG</p>
@@ -713,8 +717,7 @@ onUnmounted(() => {
                 <header v-if="splitOrders" class="v2-order-detail-head">
                   <div>
                     <p class="purchase-kicker">ĐƠN #{{ o.id }}</p>
-                    <h2>{{ o.status }}</h2>
-                    <p>{{ orderStatusMessage(o.statusKey) }}</p>
+                    <h2>{{ orderStatusMessage(o.statusKey) }}</h2>
                   </div>
                   <button type="button" class="purchase-btn purchase-btn-primary"
                     :disabled="!!rebuying || busy || catalogLoading || !!catalogError"

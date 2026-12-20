@@ -172,12 +172,13 @@
 
 /* Homepage layout from Main.dc.html (exported Claude Color Stage, artboard 1440).
    The live carousel keeps its controls; the rounded stage overlaps its surround, not the buttons. */
-.v2-stage-home { --home-curve:clamp(22px,4vw,56px); }
+.v2-stage-home { --v2-home-overlap:clamp(24px,4.05vw,56px); }
+.storefront-layout .storefront-content #storefront-view.v2-stage-home #hero-section.campaign-hero { padding-block-end:var(--v2-home-overlap); }
 .v2-stage-home .v2-wrap { width:min(calc(100% - clamp(32px,4.45vw,64px)),1280px); padding-inline:0; }
 .v2-stage-home .v2-shelf { padding-block:clamp(48px,6.67vw,96px); }
 .v2-stage-home .v2-mood {
-  margin-block-start:calc(-1 * var(--home-curve));
-  border-radius:var(--home-curve) var(--home-curve) 0 0;
+  margin-block-start:calc(-1 * var(--v2-home-overlap));
+  border-radius:var(--v2-home-overlap) var(--v2-home-overlap) 0 0;
 }
 .v2-stage-home > .v2-wrap + .v2-mood { margin-block-start:0; }
 .v2-stage-home .v2-mood-layout {
@@ -260,27 +261,34 @@
 .v2-stage-home :is(.v2-voucher-save,.v2-group-create):hover:not(:disabled) { background:var(--v2-stage-sun); }
 .v2-stage-home :is(.v2-new,.v2-deals) .v2-section-head a { color:var(--v2-stage-gold,var(--v2-stage-yellow)); }
 .v2-stage-home .v2-new { padding-block-end:clamp(56px,7.23vw,104px); }
-.v2-stage-home :is(.v2-new,.v2-deals,.v2-combos) .v2-section-head h2 { font-size:clamp(2.3rem,4.45vw,4rem); }
+.v2-stage-home :is(.v2-new,.v2-deals,.v2-combos) .v2-section-head h2 { font-size:clamp(2.3rem,4.45vw,4rem); line-height:1; }
 .v2-stage-home .v2-grid-three { gap:22px; }
 .v2-stage-home .v2-grid-five { gap:18px; }
 .v2-stage-home :is(.v2-new,.v2-deals) .v2-grid { perspective:1200px; }
 .v2-stage-home .v2-deals {
   background:radial-gradient(120% 90% at 50% 0%,var(--v2-stage-beam),var(--v2-stage-deals) 50%,var(--v2-stage-wine));
 }
+.v2-stage-home .v2-combos { color:var(--v2-stage-cocoa); }
+.v2-stage-home .v2-combos .v2-section-head a { color:var(--v2-stage-wine); }
 .v2-stage-home .v2-combos .v2-kicker { color:var(--v2-stage-primary,var(--v2-stage-dop-red)); }
 .v2-stage-home .v2-combos .v2-wordmark { inset-block-end:24px; font-size:clamp(140px,20.84vw,300px); line-height:.8; letter-spacing:-.06em; -webkit-text-stroke:2px var(--v2-stage-combo-outline,var(--v2-stage-mint-deep)); }
 .v2-stage-home .v2-stage-card[data-tone="sun"] { --card-paper:var(--v2-stage-sun); --card-ink:var(--v2-stage-sweet-ink,var(--v2-stage-forest)); }
 .v2-stage-home .v2-stage-card[data-kind="new"] {
-  min-height:clamp(420px,40.28vw,580px); padding:clamp(15px,1.95vw,28px); border-radius:36px;
+  min-height:clamp(420px,44.17vw,636px); padding:clamp(15px,1.95vw,28px); border-radius:36px;
   box-shadow:0 30px 50px -30px color-mix(in srgb,var(--v2-stage-cocoa) 60%,transparent);
 }
 .v2-stage-home .v2-stage-card[data-kind="deal"] {
-  min-height:370px; padding:18px; border-radius:30px;
+  min-height:406px; padding:18px; border-radius:30px; overflow:visible; grid-template-rows:220px minmax(0,1fr);
   box-shadow:0 26px 40px -26px color-mix(in srgb,var(--v2-stage-wine) 70%,transparent);
 }
 .v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) .v2-card-info { padding:0; align-items:end; }
+.v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-info { grid-template-rows:1fr auto; row-gap:8px; }
+.v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-name { grid-column:1 / -1; }
+.v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-price { display:grid; gap:0; }
+.v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-price strong { font-size:clamp(1rem,1.53vw,1.375rem); }
+.v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-price del { font-size:.75rem; }
 .v2-stage-home .v2-stage-card[data-kind="new"] .v2-card-stage { min-height:0; margin-block-end:16px; }
-.v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-stage { min-height:220px; margin-block-end:10px; }
+.v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-stage { min-height:0; }
 .v2-stage-home .v2-stage-card[data-kind="new"] .v2-card-photos { inset:auto 0 14px; height:min(75%,300px); }
 .v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-photos { inset:auto 0 10px; height:clamp(130px,14vw,200px); }
 .v2-stage-home .v2-stage-card[data-kind="new"] .v2-card-word {
@@ -297,13 +305,13 @@
   background:var(--v2-stage-gold,var(--v2-stage-yellow)); color:var(--v2-stage-cocoa);
   font:italic 900 17px var(--font-heading); box-shadow:0 10px 18px -8px color-mix(in srgb,var(--v2-stage-cocoa) 50%,transparent);
 }
-.v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-tag { inset:-11px -8px auto auto; }
+.v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-tag { inset:-30px -28px auto auto; }
 .v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) .v2-pick { background:var(--card-ink); color:var(--card-paper); }
 .v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) .v2-pick:hover:not(:disabled) { background:color-mix(in srgb,var(--card-ink) 84%,var(--card-paper)); }
 .v2-stage-home .v2-stage-card[data-kind="new"] .v2-pick { min-width:56px; min-height:56px; }
 .v2-stage-home .v2-stage-card[data-kind="deal"] .v2-pick { min-width:48px; min-height:48px; }
 .v2-stage-home .v2-stage-card[data-kind="combo"] {
-  min-height:340px; border-radius:34px; padding:clamp(14px,1.67vw,24px);
+  min-height:388px; border-radius:34px; padding:clamp(14px,1.67vw,24px);
   --card-second:var(--v2-stage-green);
   box-shadow:0 24px 40px -28px color-mix(in srgb,var(--v2-stage-cocoa) 60%,transparent);
 }
@@ -359,6 +367,19 @@
 .v2-stage-home .v2-ensemble > div:nth-child(2) img { animation-delay:-1.1s; }
 .v2-stage-home .v2-ensemble > div:nth-child(3) img { animation-delay:-2.2s; }
 .v2-stage-home .v2-ensemble > div:nth-child(4) img { animation-delay:-3.3s; }
+.v2-stage-home .v2-office { background:linear-gradient(var(--v2-stage-blush),var(--v2-stage-community-paper)); }
+.v2-stage-home .v2-office .v2-two { grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr); gap:clamp(24px,2.78vw,40px); }
+.v2-stage-home .v2-office .v2-kicker { color:var(--v2-stage-primary); }
+.v2-stage-home .v2-office h2 { font-size:clamp(2.15rem,3.62vw,3.25rem); line-height:1; text-wrap:initial; }
+.v2-stage-home .v2-office h3 { font:italic 900 clamp(1.5rem,2.09vw,1.875rem)/1 var(--font-heading); margin:0; }
+.v2-stage-home .v2-home-office-empty {
+  display:flex; align-items:center; gap:12px; min-height:96px; padding:16px 18px; margin:24px 0;
+  border-radius:22px; background:white; color:var(--v2-stage-cocoa);
+}
+.v2-stage-home .v2-home-office-empty > svg { flex:none; color:var(--v2-stage-primary); }
+.v2-stage-home .v2-home-office-empty > p { margin:0; }
+.v2-stage-home .v2-office .v2-home-office-board { background:var(--v2-stage-cocoa); color:var(--v2-stage-gold); }
+.v2-stage-home .v2-office .v2-home-office-board:hover { background:var(--v2-stage-wine); }
 
 /* Offscreen animations resume where they stopped; transitions still use the mock timings. */
 .v2-stage-home [data-stage-motion="idle"] :is(.v2-motion-track-lap,.v2-price-sticker,.v2-card-tag,.v2-mood-pack img,.v2-ensemble img),
@@ -368,8 +389,11 @@
 .v2-stage-home .v2-mood-pack[data-active="false"] img,
 .v2-stage-home .v2-mood-pack[data-active="false"]::before { animation-play-state:paused; }
 
+@media(max-width:1150px) and (min-width:901px) {
+  .v2-stage-home .v2-mood-tabs button { padding-inline:clamp(8px,calc((100vw - 900px) * .04),18px); }
+}
 @media(max-width:900px) {
-  .v2-stage-home .v2-mood-layout,.v2-stage-home .v2-week .v2-two,.v2-stage-home .v2-grid-three,.v2-stage-home .v2-combos .v2-two,.v2-stage-home .v2-group .v2-two { grid-template-columns:minmax(0,1fr); }
+  .v2-stage-home .v2-mood-layout,.v2-stage-home .v2-week .v2-two,.v2-stage-home .v2-grid-three,.v2-stage-home .v2-combos .v2-two,.v2-stage-home .v2-group .v2-two,.v2-stage-home .v2-office .v2-two { grid-template-columns:minmax(0,1fr); }
   .v2-stage-home .v2-mood-copy { padding-block-end:0; }
   .v2-stage-home .v2-mood-art { --v2-pack-size:clamp(260px,62vw,420px); }
   .v2-stage-home .v2-grid-five { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -378,7 +402,8 @@
 @media(max-width:600px) {
   .v2-stage-home .v2-mood-layout { gap:12px; }
   .v2-stage-home .v2-mood-copy h2 { font-size:clamp(2.2rem,9.5vw,3.65rem); }
-  .v2-stage-home .v2-mood-tabs button { padding-inline:10px; font-size:13px; }
+  .v2-stage-home .v2-mood-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-width:350px; }
+  .v2-stage-home .v2-mood-tabs button { padding-inline:8px; font-size:13px; }
   .v2-stage-home .v2-mood-copy > .v2-act { margin-block-start:20px; min-height:50px; font-size:14px; }
   .v2-stage-home .v2-ribbon { transform:rotate(-.8deg); }
   .v2-stage-home .v2-drop { grid-template-columns:clamp(80px,25vw,112px) minmax(0,1fr); min-height:230px; border-radius:24px; }
@@ -390,9 +415,8 @@
   .v2-stage-home .v2-offer-clock strong { font-size:16px; }
   .v2-stage-home .v2-voucher-code { padding:8px; font-size:14px; }
   .v2-stage-home .v2-stage-card[data-kind="new"] { min-height:370px; border-radius:28px; }
-  .v2-stage-home .v2-stage-card[data-kind="deal"] { min-height:275px; border-radius:22px; padding:10px; }
-  .v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-stage { min-height:155px; }
-  .v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-tag { width:49px; font-size:14px; }
+  .v2-stage-home .v2-stage-card[data-kind="deal"] { min-height:275px; border-radius:22px; padding:10px; grid-template-rows:155px minmax(0,1fr); }
+  .v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-tag { width:49px; font-size:14px; inset:-15px -15px auto auto; }
   .v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-info { gap:5px; }
   .v2-stage-home .v2-stage-card[data-kind="deal"] .v2-pick { min-width:44px; min-height:44px; }
   .v2-stage-home .v2-stage-card[data-kind="combo"] { min-height:278px; border-radius:24px; }
@@ -408,6 +432,9 @@
 
 /* Spec.dc.html: press settles toward the surface for 120 ms, then resumes hover. */
 @media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine) {
+  .v2-stage-home :is(.v2-new,.v2-deals) .v2-stage-card:is(:hover,:has(:focus-visible)) {
+    box-shadow:0 40px 50px -26px color-mix(in srgb,var(--card-ink) 60%,transparent);
+  }
   .v2-stage-home :is(.v2-new,.v2-deals) .v2-stage-card:has(:is(button,a):active) {
     --v2-card-lift:translateY(-2px) scale(.98);
     --v2-art-lift:translateY(-12px) scale(1.02);

@@ -165,7 +165,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
     <!-- Skip link for keyboard users -->
     <a href="#deals-view" class="skip-link">Bỏ qua nội dung chính</a>
 
-    <div class="container">
+    <div v-if="!v2" class="container">
       <BreadcrumbTrail current="Ưu đãi" />
     </div>
 

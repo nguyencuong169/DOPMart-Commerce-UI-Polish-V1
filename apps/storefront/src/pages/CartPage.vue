@@ -238,18 +238,26 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
         >
       </PurchasePageHeader>
       <CartGroupEntry v-if="!v2" />
+      <section v-if="v2 && !commerce.cart.length" class="purchase-panel v2-cart-empty" aria-labelledby="v2-cart-empty-heading">
+        <div class="v2-cart-empty-art" aria-hidden="true"><span>Giỏ trống</span></div>
+        <h2 id="v2-cart-empty-heading">Giỏ đang trống</h2>
+        <p>Chưa có món nào. Chọn theo mood hoặc ghé Deals xem món đang giảm giá.</p>
+        <div class="v2-cart-empty-actions">
+          <RouterLink to="/deals" class="purchase-btn purchase-btn-primary">Xem Deals</RouterLink>
+          <button type="button" class="purchase-btn purchase-btn-outline" @click="actions.openStorefrontSection('v2-mood-title')">Chọn theo mood</button>
+        </div>
+      </section>
       <EmptyState
-        v-if="!commerce.cart.length"
+        v-else-if="!commerce.cart.length"
         class="purchase-panel purchase-empty cart-empty-panel"
         icon="cart"
         heading-level="h2"
         title="Giỏ hàng đang trống"
-        :message="v2 ? 'Chưa có món nào. Ghé kệ sản phẩm hoặc xem các món đang giảm giá.' : 'Khám phá snack, mì ly, đồ uống và combo tại DOP Mart.'"
+        message="Khám phá snack, mì ly, đồ uống và combo tại DOP Mart."
       >
         <template #actions>
-          <RouterLink v-if="v2" to="/deals" class="purchase-btn purchase-btn-outline">Xem Deals</RouterLink>
           <RouterLink to="/products" class="purchase-btn purchase-btn-primary">
-            {{ v2 ? 'Xem sản phẩm' : 'Khám phá cửa hàng' }}
+            Khám phá cửa hàng
             <ArrowRight :size="18" aria-hidden="true" />
           </RouterLink>
         </template>
@@ -368,7 +376,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                 <Trash2 :size="19" aria-hidden="true" />
               </button>
             </article>
-            <div class="cart25-selection" aria-live="polite">
+            <div class="cart25-selection" :class="{ 'sr-only': v2 }" aria-live="polite">
               Đã chọn <strong>{{ selectedCount }}</strong> sản phẩm
               <span v-if="!selectedCount">· Chọn sản phẩm để thanh toán</span
               ><span v-else-if="unselectedCount"
@@ -461,7 +469,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             :coupon-code="checkoutState.coupon?.code"
             :grand-total="totals.grandTotal"
           />
-          <p v-if="customer.remote" class="purchase-note">
+          <p v-if="customer.remote && !v2" class="purchase-note">
             <Truck :size="18" aria-hidden="true" /> Miễn phí giao hàng nội bộ văn phòng. Ưu đãi được xác nhận tại bước thanh toán.
           </p>
           <div v-else-if="!customer.remote" class="cart25-voucher">
@@ -490,7 +498,27 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             <button type="button" class="purchase-btn" :disabled="busy || !selected.length || !manualVoucher.trim()"
               @click="keepVoucher">Chọn mã</button>
           </div>
-          <section class="cart215-vouchers" aria-label="Ưu đãi của bạn">
+          <div v-if="v2 && customer.remote" class="v2-cart-voucher-meta">
+            <p v-if="voucherProgress && (!checkoutDraft.voucher || checkoutDraft.voucher === voucherProgress.code)" class="v2-cart-voucher-hint">
+              {{ voucherProgress.unlocked ? 'Đã đạt mức tối thiểu cho mã ' + voucherProgress.code + '.' : voucherProgress.label }}
+            </p>
+            <div v-if="checkoutDraft.voucher" class="v2-cart-voucher-picked" role="status">
+              <span>Đã chọn {{ checkoutDraft.voucher }}. Kiểm tra mã tại thanh toán.</span>
+              <button type="button" class="purchase-text-link" @click="checkoutDraft.voucher = null">Bỏ chọn</button>
+            </div>
+            <details v-if="savedCodes.length || voucherProgress?.unlocked" class="v2-cart-voucher-wallet">
+              <summary>Ưu đãi của bạn</summary>
+              <div class="cart215-code-list">
+                <button v-if="voucherProgress?.unlocked && !savedCodes.includes(voucherProgress.code)"
+                  type="button" :aria-pressed="checkoutDraft.voucher === voucherProgress.code" :disabled="busy"
+                  @click="checkoutDraft.voucher = checkoutDraft.voucher === voucherProgress.code ? null : voucherProgress.code">{{ voucherProgress.code }}</button>
+                <button v-for="code in savedCodes" :key="code" type="button" :aria-pressed="checkoutDraft.voucher === code" :disabled="busy"
+                  @click="checkoutDraft.voucher = checkoutDraft.voucher === code ? null : code">{{ code }}</button>
+              </div>
+              <RouterLink to="/deals" class="purchase-text-link">Xem ưu đãi</RouterLink>
+            </details>
+          </div>
+          <section v-else class="cart215-vouchers" aria-label="Ưu đãi của bạn">
             <div class="cart215-voucher-heading">
               <strong
                 ><Ticket :size="17" aria-hidden="true" /> Ưu đãi của bạn</strong
@@ -612,13 +640,12 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
               Thanh toán<template v-if="selectedCount">{{ v2 ? ` · ${selected.length} dòng` : ` (${selectedCount})` }}</template> <ArrowRight :size="18" aria-hidden="true" />
             </button>
           </div>
-          <p class="purchase-summary-foot">
+          <p v-if="!v2" class="purchase-summary-foot">
             <LockKeyhole :size="16" aria-hidden="true" /> Kiểm tra đơn hàng
             trước khi xác nhận.
           </p>
         </aside>
       </div>
-      <CartGroupEntry v-if="v2" />
       <section
         v-if="enriched.length && cartSuggestions.length"
         class="purchase-panel commerce224-cross-sell"
@@ -673,6 +700,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             : 'Khám phá những món nổi bật và gợi ý phù hợp tại DOP Mart.'
         "
       />
+      <CartGroupEntry v-if="v2" />
     </div>
   </main>
 </template>

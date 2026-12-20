@@ -191,7 +191,7 @@
 .v2-notification-page .notification-scroll { overflow:visible; max-height:none; }
 .v2-notification-page .notification-head { padding-inline:0; }
 .v2-notification-page :is(.notification-toolbar,.notification-list) { padding-inline:0; }
-.v2-notification-page .notification-heading h2 {
+.v2-notification-page .notification-heading h1 {
   font:italic 900 clamp(1.6rem,3.2vw,2.65rem)/1.05 var(--font-heading);
   letter-spacing:-.045em; color:var(--v2-stage-navy);
 }
@@ -222,9 +222,10 @@
   background:transparent;
   box-shadow:none;
 }
-.v2-notification-page .notification-heading h2 {
+.v2-notification-page .notification-heading h1 {
   color:var(--v2-stage-cocoa);
-  font:italic 900 clamp(32px,4.2vw,60px)/1 var(--font-heading);
+  margin:0;
+  font:italic 900 clamp(32px,4.2vw,56px)/1 var(--font-heading);
   letter-spacing:-.01em;
 }
 .v2-notification-page .notification-head { margin-bottom:12px; }

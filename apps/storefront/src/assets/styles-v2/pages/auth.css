@@ -621,6 +621,9 @@
   animation:v2-stage-breathe var(--v2-motion-float) ease-in-out infinite;
 }
 .v2-auth-art > span {
+  --v2-bob-start:-6deg;
+  --v2-bob-mid:-3deg;
+  --v2-bob-rise:-18px;
   position:relative;
   display:block;
   width:100%;

@@ -322,9 +322,6 @@
   }
   #pdp-view.v2-pdp .pdp25-hero { grid-template-columns:minmax(0,1fr); min-height:0; row-gap:3px; padding-block:5px 14px; }
   #pdp-view.v2-pdp .pdp25-info { margin-block-start:0; }
-  #pdp-view.v2-pdp .v2-pdp-purchase-row { display:contents; }
-  #pdp-view.v2-pdp .v2-pdp-purchase-row .purchase-quantity { width:max-content; }
-  #pdp-view.v2-pdp .v2-pdp-add-rail { padding:6px max(12px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)); }
   #pdp-view.v2-pdp .v2-pdp-add { font-size:.92rem; }
   #pdp-view.v2-pdp .pdp25-stage { height:clamp(224px,62vw,335px); }
   .v2-pdp-pair { grid-template-columns:minmax(0,1fr); gap:12px; }
@@ -382,7 +379,6 @@
 }
 #pdp-view.v2-pdp[data-v2-shelf="snacks"] .pdp25-meta { column-gap:10px; }
 #pdp-view.v2-pdp[data-v2-shelf="snacks"] .pdp25-meta > span:not(.pdp25-stock) { letter-spacing:.2em; }
-#pdp-view.v2-pdp[data-v2-shelf="snacks"] .v2-pdp-category::before { content:"·"; margin-inline-end:8px; }
 #pdp-view.v2-pdp[data-v2-shelf="snacks"] .pdp25-prices strong { font-size:clamp(32px,3.44vw,44px); }
 #pdp-view.v2-pdp .v2-pdp-fits p { margin:0 0 8px; color:var(--commerce-muted); font-size:13px; font-weight:700; }
 #pdp-view.v2-pdp .v2-pdp-fits ul { display:flex; gap:8px; flex-wrap:wrap; margin:0; padding:0; list-style:none; }
@@ -462,4 +458,59 @@
   #pdp-view.v2-pdp .v2-pdp-shelf-grid .commerce-product-card { min-height:224px; padding:10px; }
   #pdp-view.v2-pdp .v2-pdp-shelf-grid .commerce-product-card .product-media { height:130px; min-height:130px; }
   #pdp-view.v2-pdp .v2-pdp-shelf-grid .commerce-product-card .product-media img { height:110px; }
+}
+
+/* Detail.dc uses one column below 900px for every pack shape. Keep tap targets
+   unchanged; compact the card's gaps and price caption rather than controls. */
+#pdp-view.v2-pdp[data-v2-shelf="snacks"] .pdp25-info { gap:9px; }
+#pdp-view.v2-pdp[data-v2-shelf="snacks"] .pdp211-price-panel {
+  display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline;
+}
+#pdp-view.v2-pdp .pdp25-meta .v2-pdp-category::before { content:"·"; margin-inline-end:6px; }
+#pdp-view.v2-pdp .pdp25-meta:not(:has(> span:first-child:not(.v2-pdp-category))) .v2-pdp-category::before { content:none; }
+@media (min-width:901px) and (pointer:fine) {
+  #pdp-view.v2-pdp .v2-pdp-crumbs .breadcrumb-trail a { min-height:24px; padding-block:2px; }
+  #pdp-view.v2-pdp[data-v2-shelf="snacks"] .pdp25-info { margin-block-start:clamp(30px,3.3vw,46px); }
+}
+@media (min-width:768px) and (max-width:900px) {
+  #pdp-view.v2-pdp:not([data-v2-shelf="snacks"]) .pdp25-hero {
+    grid-template-columns:minmax(0,1fr); gap:12px; padding-block:14px 24px; min-height:0;
+  }
+  #pdp-view.v2-pdp:not([data-v2-shelf="snacks"]) .pdp25-stage {
+    aspect-ratio:auto; height:clamp(320px,52vw,440px);
+  }
+  #pdp-view.v2-pdp:not([data-v2-shelf="snacks"]) .pdp25-info {
+    margin-block-start:0; padding:clamp(20px,3.5vw,28px);
+  }
+}
+@media (max-width:767px) {
+  #pdp-view.v2-pdp .v2-pdp-fits ul { gap:6px; }
+  #pdp-view.v2-pdp .v2-pdp-fits li { padding:7px 10px; font-size:13px; }
+  #pdp-view.v2-pdp .v2-pdp-purchase-row {
+    grid-template-columns:120px minmax(0,1fr); gap:8px;
+    padding:6px max(10px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  }
+  #pdp-view.v2-pdp .v2-pdp-purchase-row .purchase-quantity { min-height:48px; }
+  #pdp-view.v2-pdp .v2-pdp-purchase-row .v2-pdp-add { font-size:clamp(.78rem,3.45vw,.92rem); line-height:1.1; }
+  #pdp-view.v2-pdp .pdp25-info :is(.v2-pdp-alternatives,.v2-pdp-facts) {
+    scroll-margin-block-end:calc(76px + env(safe-area-inset-bottom,0px));
+  }
+}
+
+/* The same-shelf cards in Detail.dc have their own quieter motion recipe. */
+@media (prefers-reduced-motion:no-preference) {
+  .storefront-layout #pdp-view.v2-pdp[data-v2-shelf] .v2-pdp-shelf-grid .commerce-product-card:not(.has-unit-picker-open):has(:focus-visible) {
+    --v2-card-lift:translateY(-6px);
+    --v2-art-lift:translateY(-18px) scale(1.06) rotate(-3deg);
+    --v2-shadow-lift:none;
+    --v2-shadow-fade:1;
+  }
+  @media (hover:hover) and (pointer:fine) {
+    .storefront-layout #pdp-view.v2-pdp[data-v2-shelf] .v2-pdp-shelf-grid .commerce-product-card:not(.has-unit-picker-open):hover {
+      --v2-card-lift:translateY(-6px);
+      --v2-art-lift:translateY(-18px) scale(1.06) rotate(-3deg);
+      --v2-shadow-lift:none;
+      --v2-shadow-fade:1;
+    }
+  }
 }

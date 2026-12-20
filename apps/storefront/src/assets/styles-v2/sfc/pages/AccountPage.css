@@ -1,11 +1,14 @@
 /* Account.dc.html / Notify.dc.html: only the isolated V2 build loads this sheet. */
-.v2-account-overview.customer26,
-.v2-notifications-view.customer26 {
+#account-view.v2-account-overview.customer26,
+#account-view.v2-notifications-view.customer26 {
   background:var(--v2-stage-cream);
   color:var(--v2-stage-cocoa);
 }
 .v2-account-overview.customer26 > .container,
-.v2-notifications-view.customer26 > .container { max-width:1280px; }
+.v2-notifications-view.customer26 > .container {
+  max-width:1344px;
+  padding-inline:clamp(14px,2.25vw,32px);
+}
 .v2-account-overview .customer26-content {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -39,6 +42,7 @@
 }
 .v2-account-greeting h1 {
   margin:0;
+  color:var(--v2-stage-cocoa);
   font:italic 900 clamp(30px,4.2vw,60px)/1 var(--font-heading);
   letter-spacing:-.01em;
   overflow-wrap:anywhere;
@@ -108,6 +112,8 @@
 .v2-account-tile-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
 .v2-account-tile-heading h2 { margin:0; }
 .v2-account-profile-preview,.v2-account-address-preview { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
+.v2-account-profile-preview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.v2-account-profile-preview > div:last-child { grid-column:1/-1; }
 .v2-account-profile-preview > div,.v2-account-address-preview li {
   padding:10px 12px;
   border:1px solid var(--v2-stage-line);
@@ -136,6 +142,7 @@
 @media (max-width:760px) {
   .v2-account-overview .customer26-content,.v2-account-secondary,.v2-notification-board { grid-template-columns:minmax(0,1fr); gap:16px; }
   .v2-account-greeting { flex-wrap:wrap; align-items:flex-start; }
+  .v2-account-profile-preview { grid-template-columns:minmax(0,1fr); }
 }
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
   .v2-account-metrics a:hover { transform:translateY(-4px); }
