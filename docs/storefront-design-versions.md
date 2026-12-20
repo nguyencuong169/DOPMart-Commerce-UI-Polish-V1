@@ -52,8 +52,8 @@ hiện có; không coi đó là bản sao một mockup chưa cung cấp.
 Kệ Snack dựa trên artboard “Danh sách sản phẩm · kệ Snack”: nền cam phẳng,
 danh mục ở đầu, lọc nhanh, hai kiểu xem và màu nền ảnh packshot. Bộ lọc dùng
 trạng thái thực của catalog thay vì gắn nhãn mood không có trong dữ liệu.
-Các chip tự xuống hàng khi không đủ chỗ; hãng, giá và tồn kho nằm trong
-Bộ lọc mở rộng. Cụm
+Trên desktop, chip hiện trực tiếp và tự xuống hàng nếu không đủ chỗ. Trên
+mobile, một nút “Bộ lọc” mở danh mục, lọc nhanh, sắp xếp và các lựa chọn còn lại. Cụm
 “Combo cùng kệ” chỉ xuất hiện trên trang đầu của một danh mục chưa lọc, khi có
 combo còn hàng với ít nhất hai món khác nhau thuộc danh mục đó. Số kết quả và
 phân trang chỉ tính sản phẩm trong bộ lọc, không cộng đề xuất combo.

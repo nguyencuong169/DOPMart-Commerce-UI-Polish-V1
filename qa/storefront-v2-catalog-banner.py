@@ -3,6 +3,7 @@
 Optional: DOP_COLOR_STAGE_MOCK is the local HTTP origin for the original ZIP.
 """
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
@@ -33,6 +34,26 @@ with sync_playwright() as p:
         page.evaluate("document.fonts.ready")
         stage = page.locator(".v2-catalog-stage")
         nav = stage.get_by_role("navigation", name="Danh mục sản phẩm")
+        if width < 768:
+            expect(nav).to_have_count(0)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 2")
+            if width == 390:
+                page.screenshot(path=out/"v2-390.png", animations="disabled")
+            page.get_by_role("button", name="Bộ lọc", exact=True).click()
+            panel = page.get_by_role("dialog", name="Bộ lọc sản phẩm")
+            panel.get_by_role("button", name=re.compile("^Danh mục:")).click()
+            panel.get_by_role("option", name="Combo", exact=True).click()
+            expect(page.locator(".v2-combo-stage")).to_be_visible()
+            expect(panel).to_have_count(0)
+            trigger = page.get_by_role("button", name="Bộ lọc", exact=True)
+            expect(trigger).to_be_focused()
+            trigger.click()
+            expect(page.get_by_role("dialog", name="Bộ lọc combo").get_by_role("button", name="Đóng bộ lọc")).to_be_focused()
+            page.keyboard.press("Escape")
+            expect(trigger).to_be_focused()
+            print(width, "compact mobile dropdown; Combo navigation intact", flush=True)
+            page.close()
+            continue
         live = measure(stage, nav)
         assert live["size"]["rows"] == 1, (width, live)
         if width >= 1024:
@@ -44,7 +65,7 @@ with sync_playwright() as p:
         combo.scroll_into_view_if_needed()
         assert combo.evaluate("""b=>{const a=b.parentElement.getBoundingClientRect(), c=b.getBoundingClientRect();
             return c.left>=a.left-1 && c.right<=a.right+1}"""), (width, live)
-        # Return to the first chip before capture so the mobile scroll affordance is visible.
+        # Return to the first chip before capturing the desktop banner.
         combo.evaluate("e=>e.blur()")
         nav.evaluate("e=>e.scrollLeft=0")
         page.evaluate("window.scrollTo(0,0)")

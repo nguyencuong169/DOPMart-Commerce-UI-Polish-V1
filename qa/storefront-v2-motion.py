@@ -135,13 +135,22 @@ with sync_playwright() as p:
         else:
             assert card.locator(".product-media img").evaluate("""e=>getComputedStyle(e).transitionDuration
                 .split(",").every(duration=>parseFloat(duration)<0.001)""")
+        if mobile:
+            filter_button = page.locator(".v2-catalog-filter-toggle")
+            filter_button.click()
         page.get_by_role("button", name="Danh sách", exact=True).click()
+        if mobile:
+            page.keyboard.press("Escape")
         expect(page.locator("#catalog-view")).to_have_attribute("data-view","list")
         expect(card).to_have_css("transform","none")
         card.locator(".product-title").click()
         expect(page.locator(".pdp25-stage")).to_be_visible()
         page.go_back()
+        if mobile:
+            filter_button.click()
         expect(page.get_by_role("button", name="Danh sách", exact=True)).to_have_attribute("aria-pressed","true")
+        if mobile:
+            page.keyboard.press("Escape")
 
         page_ready(page, "/product?id=sku-12880", ".pdp25-stage img")
         motion(page,".v2-pdp-word .v2-motion-track-lap","v2-stage-scroll","40s",reduced)

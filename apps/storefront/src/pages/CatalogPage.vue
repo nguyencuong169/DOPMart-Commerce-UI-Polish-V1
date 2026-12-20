@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import { computed, watch, ref, nextTick, onMounted, onBeforeUnmount, defineAsyncComponent } from "vue";
-import { SlidersHorizontal, X, Check, ChevronRight, RotateCcw, LayoutGrid, List } from "@lucide/vue";
+import { SlidersHorizontal, X, Check, ChevronDown, ChevronRight, RotateCcw, LayoutGrid, List } from "@lucide/vue";
 import {
   catalog,
   filtered as storeFiltered,
@@ -86,7 +86,10 @@ async function closeFilters(){if(!mobileFiltersOpen.value)return;mobileFiltersOp
 const sheetPanel=ref<HTMLElement|null>(null);
 const sheetClose=ref<HTMLButtonElement|null>(null);
 const sheetDone=ref<HTMLButtonElement|null>(null);
-const isSheetViewport=ref(false);
+const isSheetViewport=ref(v2 && typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+const v2Mobile = computed(() => v2 && isSheetViewport.value);
+// Re-enter the new shelf normally when its whole stage changes.
+watch(v2Combo, () => { if (v2Mobile.value) void closeFilters(); });
 const sheetActive=computed(()=>mobileFiltersOpen.value&&isSheetViewport.value);
 let sheetQuery:MediaQueryList|undefined;
 let releaseSheet:(()=>void)|undefined;
@@ -120,8 +123,9 @@ const extraFilterCount = computed(() => Number(!!catalog.brand) + Number(!!catal
   + Number(catalog.inStock || catalog.outOfStock));
 const activeFilterCount = computed(() => extraFilterCount.value + Number(catalog.sort !== 'popular')
   + Number(catalog.quick !== 'all') + Number(!!comboFacet.value));
-const v2DisclosureCount = computed(() => extraFilterCount.value + (v2Combo.value
-  ? Number(catalog.sort !== 'popular') + Number(catalog.quick !== 'all') : 0));
+const v2DisclosureCount = computed(() => v2Mobile.value ? activeFilterCount.value :
+  extraFilterCount.value + (v2Combo.value
+    ? Number(catalog.sort !== 'popular') + Number(catalog.quick !== 'all') : 0));
 function onV2FilterEscape(event: KeyboardEvent) {
   if (!v2 || sheetActive.value || !mobileFiltersOpen.value || event.defaultPrevented) return;
   event.preventDefault();
@@ -195,6 +199,14 @@ const sortSelectOptions = computed(() => [
 const quickSelectOptions = computed(() =>
   quick.map((q) => ({ value: q.id, label: q.name })),
 );
+const categorySelectOptions = computed(() => [
+  { value: 'all', label: 'Tất cả danh mục' },
+  ...catList.value.map(item => ({ value: item.id, label: item.name })),
+]);
+const comboFacetSelectOptions = computed(() => [
+  { value: '', label: 'Mọi thành phần' },
+  ...comboFacets.value.map(item => ({ value: item.id, label: item.name })),
+]);
 const brandSelectOptions = computed(() => [
   { value: "", label: "Tất cả" },
   ...brands.value.map((b) => ({ value: b, label: b })),
@@ -284,7 +296,7 @@ function count(id: string) {
             <p class="v2-catalog-kicker">{{ currentCategory ? 'Kệ '+currentCategory : 'Sân khấu sản phẩm' }}{{ stageCount }}</p>
             <h1 id="v2-catalog-title"><template v-if="catalog.category === 'snacks' && !catalog.query.trim()">Snack giòn<br>cứu đói.</template><template v-else>{{ stageTitle }}</template></h1>
           </div>
-          <nav class="v2-catalog-categories" aria-label="Danh mục sản phẩm">
+          <nav v-if="!v2Mobile" class="v2-catalog-categories" aria-label="Danh mục sản phẩm">
             <button type="button" :aria-pressed="catalog.category === 'all'" @click="category('all')">Tất cả</button>
             <button v-for="item in catList" :key="item.id" type="button"
               :aria-pressed="catalog.category === item.id" @click="category(item.id, true)">{{ item.name }}</button>
@@ -363,20 +375,20 @@ function count(id: string) {
             />
           </nav>
           <div v-if="v2" class="v2-catalog-viewbar" @keydown.esc="onV2FilterEscape">
-            <div v-if="v2Combo" role="group" aria-label="Lọc combo theo thành phần" class="v2-combo-facets">
+            <div v-if="v2Combo && !v2Mobile" role="group" aria-label="Lọc combo theo thành phần" class="v2-combo-facets">
               <button type="button" aria-label="Tất cả combo" :aria-pressed="!comboFacet" @click="selectComboFacet('')">
                 Tất cả<span v-if="hasCatalogSnapshot"> · {{ storeFiltered.length }}</span>
               </button>
               <button v-for="item in comboFacets" :key="item.id" type="button" :aria-pressed="comboFacet===item.id"
                 @click="selectComboFacet(item.id)">{{ item.name }}</button>
             </div>
-            <div v-else role="group" aria-label="Lọc nhanh" class="v2-catalog-quick">
+            <div v-else-if="!v2Mobile" role="group" aria-label="Lọc nhanh" class="v2-catalog-quick">
               <span class="v2-catalog-filter-label">Lọc nhanh</span>
               <button v-for="item in quick" :key="item.id" type="button"
                 :aria-pressed="catalog.quick === item.id" @click="filter(item.id)">{{ item.name }}</button>
             </div>
             <div class="v2-catalog-tools">
-              <template v-if="!v2Combo">
+              <template v-if="!v2Combo && !v2Mobile">
                 <div class="v2-catalog-sort">
                   <DopSelect
                     label="Sắp xếp"
@@ -397,6 +409,7 @@ function count(id: string) {
                 <SlidersHorizontal :size="15" aria-hidden="true"/>
                 <span>Bộ lọc</span>
                 <span v-if="v2DisclosureCount" class="catalog-filter-count">{{ v2DisclosureCount }}</span>
+                <ChevronDown v-if="v2Mobile" :size="15" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -422,7 +435,15 @@ function count(id: string) {
                   <button ref="sheetClose" type="button" class="catalog-sheet-close" aria-label="Đóng bộ lọc" @click="closeFilters"><X :size="18" aria-hidden="true"/></button>
                 </div>
               </div>
-              <div v-if="!v2 || v2Combo" class="catalog-filter-field catalog-sort-wrap">
+              <div v-if="v2Mobile" class="catalog-filter-field">
+                <DopSelect label="Danh mục" :model-value="catalog.category" :options="categorySelectOptions"
+                  @change="category(String($event))" />
+              </div>
+              <div v-if="v2Mobile && v2Combo && comboFacets.length" class="catalog-filter-field">
+                <DopSelect label="Thành phần combo" :model-value="comboFacet" :options="comboFacetSelectOptions"
+                  :active="!!comboFacet" @change="selectComboFacet(String($event))" />
+              </div>
+              <div v-if="!v2 || v2Combo || v2Mobile" class="catalog-filter-field catalog-sort-wrap">
                 <DopSelect
                   label="Sắp xếp"
                   :model-value="catalog.sort"
@@ -431,9 +452,9 @@ function count(id: string) {
                   @change="changeFilter({ sort: String($event) })"
                 />
               </div>
-              <div v-if="!v2 || v2Combo" class="catalog-filter-field catalog-mobile-quick">
+              <div v-if="!v2 || v2Combo || v2Mobile" class="catalog-filter-field catalog-mobile-quick">
                 <DopSelect
-                  label="Lọc theo"
+                  :label="v2Mobile ? 'Lọc nhanh' : 'Lọc theo'"
                   :model-value="catalog.quick"
                   :options="quickSelectOptions"
                   :active="catalog.quick !== 'all'"
@@ -467,7 +488,7 @@ function count(id: string) {
                   @change="changeFilter({ inStock: String($event) === 'in', outOfStock: String($event) === 'out' })"
                 />
               </div>
-              <div v-if="v2Combo" role="group" aria-label="Kiểu xem" class="v2-catalog-view-controls v2-combo-view-options">
+              <div v-if="v2Combo || v2Mobile" role="group" aria-label="Kiểu xem" class="v2-catalog-view-controls v2-combo-view-options">
                 <button type="button" :aria-pressed="mode === 'grid'" @click="selectMode('grid')"><LayoutGrid :size="16" aria-hidden="true"/> Lưới</button>
                 <button type="button" :aria-pressed="mode === 'list'" @click="selectMode('list')"><List :size="16" aria-hidden="true"/> Danh sách</button>
               </div>

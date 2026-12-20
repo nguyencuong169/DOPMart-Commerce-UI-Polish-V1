@@ -39,7 +39,7 @@ with sync_playwright() as pw:
         expect(page.locator(".v2-discovery, #categories-bar")).to_have_count(0)
         page.go_back()
         stage.get_by_role("link", name="Xem sản phẩm").click()
-        expect(page.locator(".v2-catalog-categories")).to_be_visible()
+        expect(page.locator(".v2-catalog-filter-toggle")).to_be_visible()
         page.goto(base + "/product?id=unknown-claude-qa&ui=v2")
         expect(stage.get_by_role("heading", name="Món này không có trên kệ.")).to_be_visible()
         assert page.evaluate("()=>[...document.querySelectorAll('link[rel=stylesheet]')].every(e=>e.href.includes('/assets-v2/'))")

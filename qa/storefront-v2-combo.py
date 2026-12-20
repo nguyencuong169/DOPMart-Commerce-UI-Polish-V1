@@ -83,29 +83,42 @@ with sync_playwright() as p:
         expect(page.locator(".cart25-row").filter(has_text=name)).to_be_visible(timeout=12000)
 
         page.goto(v2 + combo_path + "&ui=v2", wait_until="domcontentloaded")
-        facet_bar = page.get_by_role("group", name="Lọc combo theo thành phần")
-        facet = facet_bar.get_by_role("button").nth(1)
-        facet.click(timeout=12000)
-        expect(facet).to_have_attribute("aria-pressed", "true")
+        toolbar = page.locator(".v2-catalog-viewbar")
+        filter_button = toolbar.get_by_role("button", name="Bộ lọc")
+        panel = page.locator("#catalog-filter-panel")
+        facet_bar = toolbar.get_by_role("group", name="Lọc combo theo thành phần")
+        mobile = width < 768
+        if mobile:
+            expect(facet_bar).to_have_count(0)
+            expect(toolbar.get_by_role("button")).to_have_count(1)
+            filter_button.click()
+            expect(page.get_by_role("dialog", name="Bộ lọc combo")).to_be_visible()
+            ingredient = panel.get_by_role("button", name=re.compile("^Thành phần combo:"))
+            ingredient.click()
+            options = panel.get_by_role("listbox", name="Thành phần combo").get_by_role("option")
+            expect(options.nth(1)).to_be_visible()
+            option_name = options.nth(1).inner_text()
+            options.nth(1).click()
+            expect(ingredient).to_contain_text(option_name)
+        else:
+            facet = facet_bar.get_by_role("button").nth(1)
+            facet.click(timeout=12000)
+            expect(facet).to_have_attribute("aria-pressed", "true")
         expect(featured).to_have_count(0)
         selected = parse_qs(urlsplit(page.url).query)["comboWith"][0]
         assert selected
         page.reload(wait_until="domcontentloaded")
-        expect(facet).to_have_attribute("aria-pressed", "true", timeout=12000)
-        toolbar = page.locator(".v2-catalog-viewbar")
-        filter_button = toolbar.get_by_role("button", name="Bộ lọc")
-        panel = page.locator("#catalog-filter-panel")
         expect(toolbar.get_by_role("group", name="Lọc nhanh")).to_have_count(0)
         expect(panel).to_be_hidden()
-        assert facet_bar.evaluate("""bar=>[...bar.querySelectorAll('button')].every(button=>{
-            const r=button.getBoundingClientRect(), b=bar.getBoundingClientRect();
-            return r.width>0 && r.left>=b.left-1 && r.right<=b.right+1 &&
-                r.top>=b.top-1 && r.bottom<=b.bottom+1 && r.right<=innerWidth+1;
-        })"""), "Every ingredient chip must fit without horizontal scrolling"
-        if width == 1440:
+        if mobile:
+            filter_button.click()
+            expect(ingredient).to_contain_text(option_name)
+            expect(panel.get_by_role("button", name=re.compile("^Danh mục:"))).to_contain_text("Combo")
+        else:
+            expect(facet).to_have_attribute("aria-pressed", "true", timeout=12000)
             assert abs(facet.bounding_box()["y"] - filter_button.bounding_box()["y"]) <= 4
             assert toolbar.bounding_box()["height"] < 60
-        filter_button.click()
+            filter_button.click()
         expect(panel).to_be_visible()
         panel.get_by_role("group", name="Kiểu xem").get_by_role("button", name="Danh sách").click()
         expect(page.locator("#catalog-view")).to_have_attribute("data-view", "list")

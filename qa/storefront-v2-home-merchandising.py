@@ -91,7 +91,7 @@ with sync_playwright() as pw:
         page.locator(".footer-design-link").click()
         expect(page.locator("html")).to_have_attribute("data-storefront-design","v2")
         page.goto(origin+"/products?category=snacks&ui=v2",wait_until="domcontentloaded")
-        expect(page.locator(".v2-catalog-categories")).to_be_visible()
+        expect(page.locator(".v2-catalog-filter-toggle")).to_be_visible()
         assert not errors, errors
         print(f"PASS {width}: stock, smallest unit, voucher, mock section order, catalog tabs, pause, footer V1↔V2",flush=True)
         context.close()
