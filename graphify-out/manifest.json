@@ -2238,9 +2238,9 @@
     "semantic_hash": ""
   },
   "qa/storefront-color-tokens.mjs": {
-    "mtime": 1797777434.127487,
-    "seen": 1797777478.514342,
-    "ast_hash": "2668cfa3bf008ce4e11144cee2ec3b86",
+    "mtime": 1797782517.5155613,
+    "seen": 1797782591.1942136,
+    "ast_hash": "0072ca1b2f0101fdab8195b53f6190bf",
     "semantic_hash": ""
   },
   "scripts/graphify-sync-check.mjs": {
@@ -6072,15 +6072,15 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v2/StageCard.vue": {
-    "mtime": 1797755724.940342,
-    "seen": 1797768132.5103602,
-    "ast_hash": "b81ddf8512e82283ea2f3b4397ff51f3",
+    "mtime": 1797782475.3865821,
+    "seen": 1797782591.1935978,
+    "ast_hash": "a0eb36039ef448eabf3eb7e26ece7dc2",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v2/StageHome.vue": {
-    "mtime": 1797768104.9545333,
-    "seen": 1797768132.5103633,
-    "ast_hash": "63525de1fbde7f876ddff6a10ba94f09",
+    "mtime": 1797782625.335101,
+    "seen": 1797782639.0680518,
+    "ast_hash": "4f02a9c4cee0567c7201908aa6567548",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-version.d.ts": {
@@ -6222,21 +6222,21 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v2/stageMerchandising.ts": {
-    "mtime": 1797755724.94534,
-    "seen": 1797768132.510369,
-    "ast_hash": "c8b91bcb73e3847112ea337baacedd35",
+    "mtime": 1797782625.3941836,
+    "seen": 1797782639.0680587,
+    "ast_hash": "addf2864d44fcd16e7f7e4cb672e7aa6",
     "semantic_hash": ""
   },
   "apps/storefront/tests/stageMerchandising.test.ts": {
-    "mtime": 1797755724.9553509,
-    "seen": 1797768132.510676,
-    "ast_hash": "c870f9e7091708ddd1ec77c2e503d507",
+    "mtime": 1797782625.3953996,
+    "seen": 1797782639.068385,
+    "ast_hash": "3efcace199fb34780e8f31e8da6f1e1b",
     "semantic_hash": ""
   },
   "qa/storefront-v2-home-merchandising.py": {
-    "mtime": 1797777500.39629,
-    "seen": 1797777523.0444984,
-    "ast_hash": "47f036328d2b3e96e74b6dffaa0eda05",
+    "mtime": 1797782575.7844079,
+    "seen": 1797782591.1942337,
+    "ast_hash": "d5c9bafd9de4cd8de7d44e6ed2f1aeee",
     "semantic_hash": ""
   },
   "apps/storefront/storefront-style-paths.ts": {
@@ -6396,9 +6396,33 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/tokens/stage-v2.css": {
-    "mtime": 1797777434.126871,
-    "seen": 1797777478.5131488,
-    "ast_hash": "a31120d4474e73e413d85c21c9bf3ab0",
+    "mtime": 1797782517.5144742,
+    "seen": 1797782591.1934607,
+    "ast_hash": "7b4eff0bc978a0a75b7c53924b90c22a",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/assets/styles-v2/media/th-cloud-sky.png": {
+    "mtime": 1797782451.5664701,
+    "seen": 1797782591.1946585,
+    "ast_hash": "e827a26272611b32170cb4047e0a56b3",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/assets/styles-v2/pages/stage-v2.css": {
+    "mtime": 1797782625.3326547,
+    "seen": 1797782639.0676336,
+    "ast_hash": "b1f8f6c20b41fb14d7571e2d46525948",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/design-v2/stagePackTheme.ts": {
+    "mtime": 1797782451.5306268,
+    "seen": 1797782591.1936038,
+    "ast_hash": "51618fb1b50c8c391570eed2587a0a53",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/stagePackTheme.test.ts": {
+    "mtime": 1797782535.8032386,
+    "seen": 1797782591.1937866,
+    "ast_hash": "326dfd59088742987dc0b8d26f924316",
     "semantic_hash": ""
   }
 }

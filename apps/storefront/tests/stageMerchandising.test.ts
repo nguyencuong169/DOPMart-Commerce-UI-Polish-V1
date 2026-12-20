@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Product, ProductUnit, CartItem } from '../src/types';
-import { stageAvailable, stageArtwork, stageBasketState, stageUnit, pickMoodProduct, stageWord, offerAvailable } from '../src/design-v2/stageMerchandising';
+import { stageAvailable, stageArtwork, stageBasketState, stageComboProductIds, stageComboShelf, stageUnit, pickMoodProduct, stageWord, offerAvailable } from '../src/design-v2/stageMerchandising';
 
 const unit = (id: string, multiplier: number, extra: Partial<ProductUnit> = {}): ProductUnit => ({
   id, productId: 'sku', multiplier, price: 10000 * multiplier, oldPrice: null, name: id,
@@ -51,10 +51,26 @@ describe('V2 stage merchandising — isolated from V1 default unit', () => {
     expect(pickMoodProduct([unavailable,noPhoto],scene)?.id).toBe('noPhoto');
     expect(pickMoodProduct([unavailable],scene)).toBeUndefined();
   });
-  it('uses category words rather than display index', () => {
-    expect(stageWord(product('a'))).toBe('MÁT');
-    expect(stageWord(product('a',{category:'snacks'}))).toBe('GIÒN');
-    expect(stageWord(product('a',{category:'other'}))).toBe('MỚI');
+  it('uses explicitly named attributes and never invents a word from the category', () => {
+    expect(stageWord(product('milk', {name: 'TH true MILK không đường'}))).toBe('KHÔNG ĐƯỜNG');
+    expect(stageWord(product('milk', {name: 'Sữa', variantLabel: 'Ít đường · 110ml'}))).toBe('ÍT ĐƯỜNG');
+    expect(stageWord(product('oishi', {name: 'Snack Oishi bí đỏ bò nướng'}))).toBe('BÍ ĐỎ');
+    expect(stageWord(product('gum', {name: 'Gum', variantLabel: 'không đường hóa học'}))).toBeUndefined();
+    expect(stageWord(product('unknown', {name: 'Sữa tươi', category: 'drinks'}))).toBeUndefined();
+    expect(stageWord(product('glued', {name: 'notít đường', category: 'drinks'}))).toBeUndefined();
+  });
+  it('creates one color lane per distinct ingredient, not per unit in its recipe', () => {
+    const p = product('combo', {comboItems: [{productId:'a', qty:2}, {productId:'b', qty:1}, {productId:'a', qty:1}]});
+    expect(stageComboProductIds(p)).toEqual(['a','b']);
+    expect(p.comboItems?.map(row => row.qty)).toEqual([2,1,1]);
+  });
+  it('pairs 2 + 4 and 3 + 3 without changing which combos are featured', () => {
+    const c = (id: string, count: number) => product(id, {
+      comboItems: Array.from({length: count}, (_, i) => ({productId:String(i), qty:1})),
+    });
+    const listings = [c('first',2), c('second',3), c('third',3), c('fourth',4)];
+    expect(stageComboShelf(listings).map(p => p.id)).toEqual(['first','fourth','second','third']);
+    expect(listings.map(p => p.id)).toEqual(['first','second','third','fourth']);
   });
   it('honors exact voucher start and expiry, status, and rejects malformed dates', () => {
     const now=Date.parse('2026-12-20T08:00:00Z');

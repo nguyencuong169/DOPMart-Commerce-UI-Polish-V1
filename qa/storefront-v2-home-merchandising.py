@@ -58,8 +58,9 @@ with sync_playwright() as pw:
         expect(page.locator(".v2-mood-description [data-active=true]")).to_contain_text(other["name"])
         expect(page.locator(".v2-mood-description [data-active=true]")).to_contain_text("Lon")
         expect(page.locator(".v2-mood .v2-act")).to_be_disabled()
-        card=page.locator("#new-shelf .v2-stage-card").filter(has_text=other["name"]).first
+        card=page.locator("#new-shelf .v2-stage-card").filter(has=page.get_by_role("link", name="Xem "+other["name"], exact=True)).first
         expect(card).to_be_visible()
+        expect(card.locator(".v2-card-name")).to_have_count(0)
         expect(card.locator(".v2-card-price small")).to_have_text("Lon")
         expect(card.locator(".v2-card-price del")).to_have_count(0)
         expect(card.locator(".v2-pick")).to_be_disabled()
@@ -67,6 +68,7 @@ with sync_playwright() as pw:
         expect(page.locator(".v2-drop")).to_contain_text("Chưa tải được voucher.")
         page.locator(".v2-drop").get_by_role("button",name="Thử lại").click()
         expect(page.locator(".v2-voucher-code")).to_have_text("VALID")
+        expect(page.get_by_role("link",name="Xem tất cả voucher")).to_have_attribute("href","/deals#deals-vouchers")
         # Main.dc.html goes directly from featured offers to the new-product stage.
         expect(page.locator("#categories-bar")).to_have_count(0)
         expect(page.locator(".v2-stage-home > .v2-week + #new-shelf")).to_have_count(1)

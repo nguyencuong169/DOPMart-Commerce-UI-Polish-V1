@@ -68,3 +68,45 @@
   --v2-stage-enter: 300ms;
   --v2-stage-exit: 150ms;
 }
+
+/* Audited packshot palette for V2 Home; these colors are not action/status tokens. */
+.v2-stage-home {
+  --v2-stage-pack-can-gold-top: #ffc234;
+  --v2-stage-pack-can-gold-base: #e59008;
+  --v2-stage-pack-tomato-top: #ea4a39;
+  --v2-stage-pack-tomato-base: #b82326;
+  --v2-stage-pack-dairy-blue-top: #318ddd;
+  --v2-stage-pack-dairy-blue-base: #1e51a8;
+  --v2-stage-pack-olive-top: #7fa12a;
+  --v2-stage-pack-olive-base: #58741f;
+  --v2-stage-pack-zoo-blue-top: #07a1bc;
+  --v2-stage-pack-zoo-blue-base: #0778a6;
+  --v2-stage-pack-corn-top: #a3cd31;
+  --v2-stage-pack-corn-base: #5e9b28;
+  --v2-stage-pack-pumpkin-top: #fb903d;
+  --v2-stage-pack-pumpkin-base: #ef681f;
+  --v2-stage-pack-emerald-top: #18a76d;
+  --v2-stage-pack-emerald-base: #08714a;
+  --v2-stage-pack-squid-top: #9250b0;
+  --v2-stage-pack-squid-base: #63328c;
+  --v2-stage-pack-peach-top: #fa933c;
+  --v2-stage-pack-peach-base: #e66439;
+  --v2-stage-pack-strawberry-top: #e85072;
+  --v2-stage-pack-strawberry-base: #bb2e52;
+  --v2-stage-pack-grape-top: #9850cd;
+  --v2-stage-pack-grape-base: #622ba0;
+  --v2-stage-pack-cheese-top: #ffda3d;
+  --v2-stage-pack-cheese-base: #ffb514;
+  --v2-stage-pack-nori-top: #127081;
+  --v2-stage-pack-nori-base: #075361;
+  --v2-stage-pack-cobalt-top: #335fbc;
+  --v2-stage-pack-cobalt-base: #164494;
+  --v2-stage-pack-rice-top: #ffe07e;
+  --v2-stage-pack-rice-base: #f3b944;
+  --v2-stage-pack-milk-top: #80c7f2;
+  --v2-stage-pack-milk-base: #e4f6ff;
+  --v2-stage-market: #ffe8c8;
+  --v2-stage-bulletin: #e2edff;
+  --v2-stage-office-paper: #fff7ed;
+  --v2-stage-sky-ink: #123e64;
+}
