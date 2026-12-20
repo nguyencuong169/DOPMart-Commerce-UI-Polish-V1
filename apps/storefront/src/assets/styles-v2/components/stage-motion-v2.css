@@ -1,8 +1,8 @@
 /* Motion shared by the three Color Stage screens; never compiled into V1. */
 [data-storefront-design="v2"] {
-  --v2-motion-ease: cubic-bezier(.16,1,.3,1);
-  --v2-motion-swap: 300ms;
-  --v2-motion-hover: 200ms;
+  --v2-motion-ease: var(--v2-stage-ease);
+  --v2-motion-swap: var(--v2-stage-enter);
+  --v2-motion-hover: var(--v2-stage-hover);
   --v2-motion-float: 4.6s;
 }
 

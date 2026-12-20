@@ -47,3 +47,6 @@
 @import "./pages/office-stage-v2.css";
 @import "./pages/purchase-stage-v2.css";
 @import "./pages/offers-stage-v2.css";
+
+/* Legibility floor, after every page treatment. */
+@import "./components/stage-type-floor-v2.css";

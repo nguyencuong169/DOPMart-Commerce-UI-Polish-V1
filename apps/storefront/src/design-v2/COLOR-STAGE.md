@@ -18,6 +18,29 @@ Real data takes precedence over mock content. Do not show sample dates, counts, 
 
 Build both versions with `npm run build -w @dopmart/storefront`. V1 keeps `dist/assets`; V2 uses `dist-v2/assets-v2`. Run `qa/storefront-v2-source-shell.py` against a disposable fixture and dual preview at 320, 390, and 1440 px. V1 must not load V2 styles, have V2 routes, or change its default selection.
 
+## Token rules
+
+Tokens live in `assets/styles-v2/tokens/stage-v2.css`. `tests/stageDesignSystem.test.ts` enforces this section.
+
+**Accent text: choose by ground, not by swatch.** Every pair clears 4.5:1.
+
+| Role | Use on | Do not use on |
+|---|---|---|
+| `--v2-accent-on-deep` (gold) | navy, night, purple, DOP red, deals, deep red, wine, forest | primary, green, community |
+| `--v2-accent-on-vivid` (cream) | primary, green, community | light papers |
+| `--v2-accent-on-paper` (primary) | white, cream, mint, blush, shelf/green/community papers | any saturated stage |
+
+Gold and yellow remain valid on green for display type of 24 px and up (3:1), such as the group headline.
+Body text is white on navy, purple, DOP red, deals, primary, green, forest, community and shelf leaf; it is pepper on yellow, sun, orange, gold, coral, rose, olive and cream. Never white on orange or yellow. Do not fade small text with `opacity`; it silently lowers contrast.
+
+**Labels** never go below `--v2-stage-label-size` (12 px). Exceptions: the logo wordmark, and the five-tab mobile bar under 360 px (11 px). `components/stage-type-floor-v2.css` applies the floor to captions on product cards, campaign and mobile navigation; the cart, checkout, account, order and group sheets set the token themselves, and so does any new V2 sheet.
+
+**Radius:** `input` 14, `panel` 20, `card` 28, `feature` 36, `floor` 48, `pill`. Fluid `clamp()` radii from the artboards stay as they are.
+
+**Motion:** `--v2-stage-press` 120 ms, `hover` 200 ms, `enter` 300 ms, `exit` 150 ms, with `--v2-stage-ease`. `--v2-motion-*` are aliases of these for the shared motion sheet.
+
+**Product card tones** set `--v2-shelf-art` and `--v2-shelf-ink` together. Text inside the card inherits the ink, including unit and stock lines. The default tone is wrapped in `:where()` so that a per-product tone wins.
+
 ## Mood motion and measurement
 
 `StageMood.vue` owns the active mood. The copy keeps its layout footprint while artwork transitions independently. Only opacity/transform change frame-to-frame on the artwork and stage color; avoid full-surface blend modes and live backdrop blur behind the solid V2 bars. Loops outside the active stage can pause when off-screen. Respect reduced motion and retain the explicit real-SKU/quantity action.

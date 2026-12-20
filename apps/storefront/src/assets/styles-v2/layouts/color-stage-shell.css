@@ -25,7 +25,7 @@
 [data-storefront-design="v2"] .storefront-layout[data-stage-page] .site-header.commerce-header .header-actions .icon-btn {
   background: color-mix(in srgb, white 14%, transparent);
   border-color: transparent;
-  border-radius: 999px;
+  border-radius: var(--v2-stage-radius-pill);
 }
 [data-storefront-design="v2"] .storefront-layout[data-stage-page] .site-header.commerce-header .header-actions .commerce-cart-link {
   background: var(--v2-stage-gold);
@@ -42,7 +42,7 @@
 [data-storefront-design="v2"] .site-header.commerce-header .header-inner { gap: clamp(8px, 1.2vw, 18px); }
 [data-storefront-design="v2"] .site-header.commerce-header .commerce-primary-nav { gap: 2px; }
 [data-storefront-design="v2"] .storefront-layout[data-stage-page] .site-header.commerce-header .commerce-primary-nav a {
-  border-radius: 999px;
+  border-radius: var(--v2-stage-radius-pill);
   padding-inline: clamp(6px, 1vw, 13px);
 }
 [data-storefront-design="v2"] .storefront-layout[data-stage-page] .site-header.commerce-header .commerce-primary-nav a:is(:hover,[aria-current="page"]) {

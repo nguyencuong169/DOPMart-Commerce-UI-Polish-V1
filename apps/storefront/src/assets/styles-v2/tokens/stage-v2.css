@@ -46,22 +46,27 @@
   --v2-stage-shelf-milk: #fff4e8;
   --v2-stage-shelf-line: #e8b89a;
 
-  --v2-stage-space-1: 4px;
-  --v2-stage-space-2: 8px;
-  --v2-stage-space-3: 12px;
-  --v2-stage-space-4: 16px;
-  --v2-stage-space-6: 24px;
   --v2-stage-space-8: 32px;
   --v2-stage-space-12: 48px;
-  --v2-stage-space-18: 72px;
   --v2-stage-space-24: 96px;
   --v2-stage-radius-input: 14px;
   --v2-stage-radius-panel: 20px;
   --v2-stage-radius-card: 28px;
   --v2-stage-radius-feature: 36px;
   --v2-stage-radius-floor: 48px;
+  --v2-stage-radius-pill: 999px;
   --v2-stage-press: 120ms;
   --v2-stage-hover: 200ms;
   --v2-stage-enter: 300ms;
   --v2-stage-exit: 150ms;
+  --v2-stage-ease: cubic-bezier(.16,1,.3,1);
+
+  /* Smallest readable label on any V2 surface (the logo wordmark is exempt). */
+  --v2-stage-label-size: .75rem;
+
+  /* Accent text, by the ground under it. Each pair clears 4.5:1; see
+     tests/stageDesignSystem.test.ts. Pick the role, not a swatch. */
+  --v2-accent-on-deep: var(--v2-stage-gold);      /* navy, purple, dop-red, deals, deep-red, wine, forest */
+  --v2-accent-on-vivid: var(--v2-stage-cream);    /* primary, green, community */
+  --v2-accent-on-paper: var(--v2-stage-primary);  /* white, cream, mint, blush and the route papers */
 }

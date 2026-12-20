@@ -229,7 +229,7 @@
 }
 
 .about-eyebrow {
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
   letter-spacing: .1em;
   color: var(--primary);
   font-weight: 700;
@@ -427,7 +427,7 @@
 
 .cart25-unit-price del {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
 }
 
 .cart25-line-total {
@@ -689,7 +689,7 @@
   border-radius: 12px;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
   font-weight: 700;
 }
 
@@ -707,7 +707,7 @@
 }
 
 .checkout25-order-copy small {
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
   color: var(--text-secondary);
 }
 
@@ -820,7 +820,7 @@
 }
 
 .cart25-stock-review {
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
   line-height: 1.35;
   text-align: left;
   white-space: normal;
@@ -888,7 +888,7 @@
 .customer26-identity small {
   display: block;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
 }
 
 .customer26-nav {
@@ -962,7 +962,7 @@
 }
 
 .customer26-welcome > div > p:first-child {
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
   font-weight: 700;
   letter-spacing: .1em;
   color: var(--commerce-action-soft);
@@ -1338,7 +1338,7 @@
 }
 
 .customer26-filters button span {
-  font-size: 10px;
+  font-size: var(--v2-stage-label-size);
   border-radius: 99px;
   padding: 2px 5px;
   background: var(--commerce-neutral);
@@ -1482,7 +1482,7 @@
 }
 
 .customer26-timeline small {
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
   line-height: 1.35;
 }
 
@@ -1573,7 +1573,7 @@
     padding: 11px;
   }
   .customer26-stats a > span {
-    font-size: 11px;
+    font-size: var(--v2-stage-label-size);
   }
   .customer26-stats a > svg:last-child {
     display: none;
@@ -1629,7 +1629,7 @@
     flex-wrap: wrap;
   }
   .customer26-timeline small {
-    font-size: 10px;
+    font-size: var(--v2-stage-label-size);
   }
 }
 
@@ -1791,7 +1791,7 @@
 }
 
 .checkout210-code span {
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
   font-weight: 600;
   margin-left: auto;
 }
@@ -1871,7 +1871,7 @@
     text-align: right;
   }
   .cart210-savings {
-    font-size: 11px;
+    font-size: var(--v2-stage-label-size);
     padding: 9px;
   }
   .order210-confirmation {
@@ -2062,7 +2062,7 @@
   }
   .customer212-tracking .customer26-timeline small {
     overflow-wrap: anywhere;
-    font-size: 11px;
+    font-size: var(--v2-stage-label-size);
   }
   .customer212-selection>.purchase-btn {
     flex: 1 0 100%;
@@ -2137,7 +2137,7 @@
 
 .commerce214-refresh-label {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
   font-weight: 600;
   white-space: nowrap;
   margin-left: 8px;
@@ -2202,7 +2202,7 @@
   border-radius: 6px;
   background: var(--commerce-paper);
   color: var(--commerce-muted);
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -2545,7 +2545,7 @@
   margin-bottom: 16px;
   color: var(--commerce-action);
   font-weight: 750;
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
   letter-spacing: .1em;
 }
 
@@ -2839,7 +2839,7 @@
   background: white;
   border: 1px solid var(--commerce-line);
   color: var(--commerce-muted);
-  font-size: 11px;
+  font-size: var(--v2-stage-label-size);
   font-weight: 650;
   border-radius: 6px;
   padding: 3px 6px;
@@ -4017,7 +4017,7 @@
     border-radius: 16px;
   }
   .customer26 .customer26-welcome > div > p:first-child {
-    font-size: 10.5px;
+    font-size: var(--v2-stage-label-size);
     letter-spacing: 0.08em;
   }
   .customer26 .customer26-welcome h2 {
@@ -4088,7 +4088,7 @@
   .customer26 .customer26-stats a > span {
     grid-column: 2 / 4;
     grid-row: 2;
-    font-size: 11.5px;
+    font-size: var(--v2-stage-label-size);
     font-weight: 600;
     color: var(--commerce-muted);
     white-space: nowrap;
@@ -4254,7 +4254,7 @@
     background: var(--commerce-action-soft);
   }
   .customer26 .customer26-status {
-    font-size: 11px;
+    font-size: var(--v2-stage-label-size);
     padding: 4px 8px;
     white-space: nowrap;
   }

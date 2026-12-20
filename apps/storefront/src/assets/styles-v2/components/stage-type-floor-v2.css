@@ -1,0 +1,16 @@
+/* V2 type floor. The shared commerce sheets were copied with 10-11px captions;
+   V2 labels never go below --v2-stage-label-size. Loaded last, V2 only. */
+[data-storefront-design="v2"] .storefront-layout .commerce-product-card :is(.product-top .badge.badge, .price-col .price-was),
+[data-storefront-design="v2"] .storefront-layout #deals-view .commerce-product-card .product-top .badge.badge-sale,
+[data-storefront-design="v2"] .storefront-layout .commerce28-eyebrow,
+[data-storefront-design="v2"] .storefront-layout :is(.campaign-eyebrow, .campaign-note) {
+  font-size: var(--v2-stage-label-size);
+}
+[data-storefront-design="v2"] .storefront-layout .mobile-bnav .bnav-label {
+  font-size: var(--v2-stage-label-size);
+  letter-spacing: -.01em;
+}
+/* Five tabs share 320px: 11px is the largest size that keeps "Đăng nhập" whole. */
+@media (max-width: 359px) {
+  [data-storefront-design="v2"] .storefront-layout .mobile-bnav .bnav-label { font-size: .6875rem; }
+}

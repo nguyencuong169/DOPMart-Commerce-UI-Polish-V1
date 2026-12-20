@@ -134,8 +134,6 @@
   display: none;
   position: relative;
   flex: 1;
-  max-width: var(--space-97-5);
-  min-width: var(--space-45);
 }
 
 @media (min-width: 768px) {

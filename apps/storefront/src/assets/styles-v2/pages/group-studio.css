@@ -511,7 +511,7 @@
   min-height:44px;
   padding:8px 16px;
   border:1px solid currentColor;
-  border-radius:999px;
+  border-radius:var(--v2-stage-radius-pill);
   background:white;
   color:var(--v2-stage-forest);
   font:800 .875rem/1.3 var(--font-body);
@@ -588,7 +588,7 @@
   justify-self:start;
   gap:5px;
   padding:5px 9px;
-  border-radius:999px;
+  border-radius:var(--v2-stage-radius-pill);
   background:var(--v2-stage-cream-dark);
   color:var(--v2-stage-cocoa);
   font:800 .75rem/1.25 var(--font-body);
@@ -623,7 +623,7 @@
   min-height:52px;
   padding:9px 14px;
   border:1px solid var(--v2-group-border);
-  border-radius:14px;
+  border-radius:var(--v2-stage-radius-input);
   color:var(--v2-stage-cocoa);
   background:white;
   font:500 1rem/1.35 var(--font-body);
@@ -639,7 +639,7 @@
   min-height:44px;
   padding:0 14px;
   border:1px solid var(--v2-group-border);
-  border-radius:999px;
+  border-radius:var(--v2-stage-radius-pill);
   cursor:pointer;
   font-size:.875rem;
   font-weight:750;
@@ -655,7 +655,7 @@
   align-items:flex-start;
   margin:0;
   padding:11px 12px;
-  border-radius:14px;
+  border-radius:var(--v2-stage-radius-input);
   background:var(--v2-stage-cream);
   color:var(--v2-stage-cocoa);
   font-size:.84rem;
@@ -694,7 +694,7 @@
 }
 [data-stage-page="group-order"] .group-studio[data-presentation="commerce"] .gs-intro .gs-kicker {
   color:var(--v2-stage-forest);
-  font:800 .7rem/1.4 var(--font-body);
+  font:800 var(--v2-stage-label-size)/1.4 var(--font-body);
   letter-spacing:.11em;
 }
 [data-stage-page="group-order"] .group-studio[data-presentation="commerce"] .gs-overview .commerce-page-title {
@@ -778,7 +778,7 @@
 .group-studio.gs-stage-room[data-presentation="commerce"] .gs-room-extend {
   margin-top:6px;
   min-height:44px;
-  border-radius:999px;
+  border-radius:var(--v2-stage-radius-pill);
   color:white;
   border:1px solid white;
   background:transparent;
@@ -802,7 +802,7 @@
   min-height:0;
   padding:7px 13px;
   line-height:1.2;
-  border-radius:999px;
+  border-radius:var(--v2-stage-radius-pill);
   background:var(--gs-room-chip);
   color:white;
   font-weight:700;
@@ -853,7 +853,7 @@
   min-height:44px;
   padding-inline:14px;
   border:1px solid transparent;
-  border-radius:999px;
+  border-radius:var(--v2-stage-radius-pill);
   background:var(--v2-stage-gold);
   color:var(--v2-stage-cocoa);
 }
@@ -912,7 +912,7 @@
 .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-room-ready-note {
   margin:0;
   padding:13px 14px;
-  border-radius:14px;
+  border-radius:var(--v2-stage-radius-input);
   color:var(--v2-stage-forest);
   background:var(--v2-stage-green-paper);
   font-size:.875rem;
@@ -1000,10 +1000,10 @@
   .storefront-layout[data-stage-page="group-order"] .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-overview .gs-room-title {
     font-size:clamp(1.22rem,5.8vw,1.58rem);
   }
-  .storefront-layout[data-stage-page="group-order"] .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-intro .gs-kicker { font-size:.65rem; }
+  .storefront-layout[data-stage-page="group-order"] .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-intro .gs-kicker { font-size:var(--v2-stage-label-size); }
   .group-studio.gs-stage-room[data-presentation="commerce"] .gs-room-clock { grid-area:1 / 2; }
   .group-studio.gs-stage-room[data-presentation="commerce"] .gs-room-clock strong { font-size:clamp(1.6rem,7vw,2.2rem); }
-  .group-studio.gs-stage-room[data-presentation="commerce"] .gs-room-clock > span { font-size:.72rem; }
+  .group-studio.gs-stage-room[data-presentation="commerce"] .gs-room-clock > span { font-size:var(--v2-stage-label-size); }
   .group-studio.gs-stage-room[data-presentation="commerce"] .gs-room-extend { margin-top:1px; padding:0 9px; font-size:.75rem; }
   .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-room-wide { display:none; }
   .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-room-short { display:inline; }
@@ -1014,7 +1014,7 @@
     gap:4px;
   }
   .storefront-layout[data-stage-page="group-order"] .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-steps li { padding:6px 8px; font-size:.75rem; }
-  .group-studio.gs-stage-room[data-presentation="commerce"] .gs-room-invite { padding:3px 4px 3px 9px; gap:4px 6px; border-radius:14px; }
+  .group-studio.gs-stage-room[data-presentation="commerce"] .gs-room-invite { padding:3px 4px 3px 9px; gap:4px 6px; border-radius:var(--v2-stage-radius-input); }
   .group-studio.gs-stage-room[data-presentation="commerce"] .gs-room-copy { padding-inline:9px; font-size:.8125rem; }
   .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-room-member-row { grid-template-columns:28px minmax(0,1fr) auto 44px; gap:5px; }
   .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-room-avatar { width:28px;height:28px; }
@@ -1043,7 +1043,7 @@
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-flow-tools .gs-button {
   min-height:44px;
   border:1px solid white;
-  border-radius:999px;
+  border-radius:var(--v2-stage-radius-pill);
   background:transparent;
   color:white;
 }
@@ -1116,7 +1116,7 @@
   color:var(--v2-stage-cocoa);
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] > .gs-foot .gs-foot-total { background:none; }
-.group-studio.gs-stage-flow[data-presentation="commerce"] > .gs-foot .gs-button { min-height:44px; border-radius:999px; }
+.group-studio.gs-stage-flow[data-presentation="commerce"] > .gs-foot .gs-button { min-height:44px; border-radius:var(--v2-stage-radius-pill); }
 @media (max-width:600px) {
   .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-flow-tools .gs-button {
     padding-inline:8px;
@@ -1145,13 +1145,13 @@
 }
 .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-room-summary > .gs-button {
   min-height:44px;
-  border-radius:999px;
+  border-radius:var(--v2-stage-radius-pill);
   white-space:normal;
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-review-items {
   min-width:0;
   border:1px solid var(--gs-flow-line);
-  border-radius:14px;
+  border-radius:var(--v2-stage-radius-input);
   background:var(--gs-flow-tint);
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-review-items summary {

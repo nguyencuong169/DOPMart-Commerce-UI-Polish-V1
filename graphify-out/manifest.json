@@ -2682,9 +2682,9 @@
     "semantic_hash": ""
   },
   ".ui-craft/brief.md": {
-    "mtime": 1797768105.160433,
-    "seen": 1797768132.511449,
-    "ast_hash": "7fd53dafa016d7409d98bc77fce8b899",
+    "mtime": 1797776410.1365714,
+    "seen": 1797776579.110793,
+    "ast_hash": "39db5edd4a8b93ac25d4f0f73e851f2a",
     "semantic_hash": ""
   },
   ".ui-craft/decisions.md": {
@@ -6162,9 +6162,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v2/COLOR-STAGE.md": {
-    "mtime": 1797768105.1714332,
-    "seen": 1797768132.5115294,
-    "ast_hash": "6f2c35abe8834ba471de91c211e689cc",
+    "mtime": 1797776990.0577517,
+    "seen": 1797776997.5392654,
+    "ast_hash": "d4b1f9002067063eccc48cd7aefc889e",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v2/OfficeStage.vue": {
@@ -6369,6 +6369,12 @@
     "mtime": 1797768509.292079,
     "seen": 1797768725.3114674,
     "ast_hash": "f50f08f1373bd7bc206c83cf7e33e8f4",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/stageDesignSystem.test.ts": {
+    "mtime": 1797776789.2449923,
+    "seen": 1797776997.5386212,
+    "ast_hash": "e9386e81fe5709d6aec6474f4bd00507",
     "semantic_hash": ""
   },
   "package-lock.json": {
