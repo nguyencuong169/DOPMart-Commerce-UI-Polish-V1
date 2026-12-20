@@ -116,10 +116,10 @@ const saving=(o:VoucherCatalogOffer)=>o.value===null?'—':o.kind==='percent'?o.
                 <p v-if="offer.minimum" class="v43-ticket-min"><span>Đơn từ</span> <strong>{{ money(offer.minimum) }}</strong></p>
                 <p v-else class="v43-ticket-min">{{ offer.minimum===null?'Không còn thông tin điều kiện':'Không yêu cầu đơn tối thiểu' }}</p>
               </div>
-              <div v-if="offer.isNew||offer.ownUses!==null" class="v43-ticket-flags">
+              <div v-if="offer.isNew||(offer.ownUses??0)>0" class="v43-ticket-flags">
                 <span v-if="offer.isNew" class="v43-ticket-new"><AppIcon name="spark" aria-hidden="true" />Mới mở</span>
-                <span v-if="offer.ownUses!==null" class="v43-ticket-usage" :data-used="offer.ownUses>0">
-                  <AppIcon v-if="offer.ownUses>0" name="tick" aria-hidden="true" />{{ offer.ownUses>0 ? 'Đã dùng '+offer.ownUses+' lần' : 'Chưa dùng' }}
+                <span v-if="(offer.ownUses??0)>0" class="v43-ticket-usage" data-used="true">
+                  <AppIcon name="tick" aria-hidden="true" />Đã dùng {{ offer.ownUses }} lần
                 </span>
               </div>
             </div>

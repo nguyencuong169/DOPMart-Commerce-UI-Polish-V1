@@ -549,10 +549,6 @@
    2. Khung Quản lý Tài khoản & Demo Shell (#drawer[data-customer] / [data-page=account])
    ========================================================================== */
 
-#drawer[data-customer] {
-  --edge: max(var(--page-edge), (100vw - 1180px) / 2);
-}
-
 #drawer[data-customer] .dialog-head {
   padding-block: max(12px, env(safe-area-inset-top)) 8px;
   border-block-end: 1px solid rgba(203, 230, 255, .15);
@@ -1014,10 +1010,6 @@
 /* ==========================================================================
    Rebuy ("Mua lại") — Showroom Cards & Interactive Combo Component Showcase
    ========================================================================== */
-
-#drawer[data-presentation=rebuy] {
-  --edge: max(clamp(16px, 4.5vw, 54px), (100vw - 1160px) / 2, env(safe-area-inset-left), env(safe-area-inset-right));
-}
 
 #drawer[data-presentation=rebuy] .dialog-head {
   border-block-end-color: rgba(203, 230, 255, .16);
@@ -2219,3 +2211,20 @@
     transition: none !important;
   }
 }
+
+/* Account landmarks rather than campaign typography. */
+#drawer[data-customer] .dialog-head h2[data-drawer-title],
+#drawer[data-presentation=rebuy] .dialog-head h2[data-drawer-title] {
+ font:700 clamp(1.25rem,2.6vw,2.1rem)/1.22 Be,Arial,sans-serif;
+ letter-spacing:-.025em;overflow-wrap:anywhere;text-wrap:wrap;
+}
+#drawer[data-customer] .dialog-head h2[data-drawer-title]::after,
+#drawer[data-presentation=rebuy] .dialog-head h2[data-drawer-title]::after {content:none}
+#drawer[data-customer] .customer-wallet-notice{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+ gap:var(--space-1) var(--space-3);padding:var(--space-2) var(--space-3);
+ border-radius:12px;background:var(--control-fill);font-size:var(--label);
+}
+#drawer[data-customer] .customer-wallet-notice .btn{min-height:var(--hit);flex:none}
+#drawer[data-customer] .customer-overview-recent{box-shadow:none}
+#drawer[data-customer] .customer-order-meta> b{font-size:clamp(1rem,1.4vw,1.25rem)}

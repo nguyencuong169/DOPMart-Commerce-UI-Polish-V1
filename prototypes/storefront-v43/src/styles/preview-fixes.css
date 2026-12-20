@@ -132,18 +132,42 @@
  #topbar .mobile-menu{display:none}
  #topbar .brand{position:static;transform:none;margin-inline-start:6px}
  #viewport #topbar .desktop-account{display:inline-flex}
+ #viewport{--dock-row:60px;--dock-height:calc(var(--dock-row) + env(safe-area-inset-bottom))}
  .app-tabbar{
-  display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:61;
-  inset:auto 12px max(14px,env(safe-area-inset-bottom));max-inline-size:480px;margin-inline:auto;
-  block-size:64px;padding:6px;border-radius:22px;border:1px solid #ffffff24;
-  background:color-mix(in srgb,var(--base) 84%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  box-shadow:0 18px 40px -18px #04102e99;transition:transform .475s cubic-bezier(.32,.72,0,1),opacity .2s}
- .app-tabbar[inert]{transform:translateY(calc(100% + 28px));opacity:0}
- .app-tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-block-size:44px;
-  border-radius:16px;color:#ffffffc7;font-size:.75rem;font-weight:500;line-height:1}
- .app-tabbar .ico{width:20px;height:20px;stroke-width:1.6}
- .app-tabbar button[aria-current=page]{background:#fff;color:#123a77;font-weight:600}
- .app-tabbar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  --dock-start:max(var(--space-1),env(safe-area-inset-left));
+  --dock-end:max(var(--space-1),env(safe-area-inset-right));
+  --icon-row:25px;--label-row:14px;--tab-gap:3px;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;z-index:61;
+  inset:auto 0 0;block-size:var(--dock-height);padding:0 var(--dock-end) env(safe-area-inset-bottom) var(--dock-start);
+  box-shadow:inset 0 1px var(--divider),0 -10px 28px -16px var(--shelf-shadow);
+  background:color-mix(in srgb,var(--base) 80%,var(--shelf-shadow) 14%);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  transition:transform .35s var(--ui-ease),opacity .18s;
+ }
+ .app-tabbar[inert]{transform:translateY(100%);opacity:0;pointer-events:none}
+ .app-tabbar .tab-indicator{
+  position:absolute;pointer-events:none;inset-inline-start:var(--dock-start);
+  inset-block-start:calc((var(--dock-row) - var(--icon-row) - var(--tab-gap) - var(--label-row)) / 2);
+  inline-size:calc((100% - var(--dock-start) - var(--dock-end)) / 4);block-size:var(--icon-row);
+  transform:translateX(calc(var(--tab-index) * 100%));opacity:0;
+  transition:transform .3s var(--ui-ease),opacity .16s ease-out;
+  display:grid;place-items:center;
+ }
+ .app-tabbar[data-active=true]:not([inert]) .tab-indicator{opacity:1}
+ .app-tabbar .tab-indicator::before{
+  content:"";inline-size:42px;block-size:100%;border-radius:999px;
+  background:color-mix(in srgb,var(--bright) 48%,transparent);
+ }
+ .app-tabbar button{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--tab-gap);
+  min-inline-size:0;min-block-size:var(--hit);padding:0 2px;border-radius:12px;
+  color:var(--secondary);background:transparent;font-size:.72rem;font-weight:500;line-height:var(--label-row);
+ }
+ .app-tabbar .tab-label{text-align:center;white-space:nowrap;letter-spacing:-.025em}
+ .app-tabbar .tab-icon{display:grid;place-items:center;block-size:var(--icon-row)}
+ .app-tabbar .ico{width:19px;height:19px;stroke-width:1.65}
+ .app-tabbar button[aria-current=page]{color:var(--on-brand);font-weight:700}
+ .app-tabbar button:focus-visible{outline:2px solid var(--on-brand);outline-offset:-4px}
  #viewport[data-view=shelf] .shelf-grid{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
  /* Deals: the last row ran past the bottom edge and could not be reached (also on master).
     Let the page scroll to it, with room for the tab bar after the last card. */
@@ -154,7 +178,7 @@
  #viewport[data-view=home] #stage>.screen:last-child{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
  #viewport[data-view=home] .promos{padding-bottom:12px}
 }
-@media(prefers-reduced-motion:reduce){.app-tabbar{transition:none}#topbar{transition:none}}
+@media(prefers-reduced-motion:reduce){.app-tabbar,.app-tabbar .tab-indicator{transition:none}#topbar{transition:none}}
 
 /* 17. Remaining polish (review 2026-12-18). */
 /* Search drawer: the cart action is quiet until the cart has something in it. */
@@ -172,8 +196,8 @@
 @media(orientation:landscape) and (max-height:525px){
  /* The active filter chip already names the category here; keep the title for screen readers only. */
  #viewport .shelf-heading .signature-title{position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
- .app-tabbar{block-size:52px;border-radius:18px;padding:4px}
- .app-tabbar button{flex-direction:row;gap:6px;border-radius:14px}
+ #viewport{--dock-row:48px}
+ .app-tabbar{--icon-row:22px;--tab-gap:1px}
  #viewport[data-view=shelf] .shelf-grid{padding-bottom:70px}
 }
 /* Cart add-ons. */
@@ -204,7 +228,7 @@
 .group-mode-link:first-of-type{background:#fff;color:#123a77;font-weight:600}
 .group-mode-link:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media(max-width:800px),(max-width:1000px) and (max-aspect-ratio:11/10),(orientation:landscape) and (max-height:525px){
- .group-mode-signal{left:12px;right:12px;transform:none;max-inline-size:480px;margin-inline:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 74px);
+ .group-mode-signal{left:12px;right:12px;transform:none;max-inline-size:480px;margin-inline:auto;bottom:calc(var(--dock-height) + var(--space-2));
   font-size:.8125rem;padding-inline-start:12px;border-radius:18px}
  .group-mode-text{flex:1;min-inline-size:0;white-space:normal;line-height:1.3;margin-inline-end:2px}
  .group-mode-link{padding-inline:10px;flex:none}
@@ -344,9 +368,7 @@
 .home-collections .tour-stage .tour-tabs:focus-within{position:absolute;left:50%;bottom:16px;translate:-50% 0;z-index:3;
  padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--base) 88%,transparent)}
 
-/* 26 · Product shadow: a dark contact shadow at the foot plus a short ambient one, scaled to the
-   measured foot. It replaces the long left-leaning band that merged neighbours into one dark
-   strip; the ambient leans right, the same way Detail's cast shadow falls. */
+/* 26 · Shelf and home contact ellipses. The shared nine-o’clock cast lives in product-ground.css. */
 #viewport .shelf-grid .item .pair > .shade,
 #viewport .shelf-grid .item.single-artwork .pair > .shade{
  --shadow-width:clamp(85%,calc(36% + var(--floor-width,.5) * 150%),150%);
@@ -370,3 +392,191 @@
   radial-gradient(56% 52% at 58% 54%,color-mix(in srgb,var(--shelf-shadow) 64%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 30%,transparent) 52%,transparent 76%);
 }
 #viewport .home-collections .shop-card.wide-pack .shop-art .shade{width:150%;right:-25%}
+
+/* Portrait shelves: invest the header space in six larger packs, not a
+   second row of filters. The named select has the same route behavior. */
+.shelf-compact-select{display:none}
+@media (max-width:560px) and (orientation:portrait) {
+ #viewport[data-view=shelf]{--filter-h:52px;--edge:4vw;
+  --mobile-shelf-bottom:calc(74px + max(14px,env(safe-area-inset-bottom)));
+ }
+ #viewport[data-view=shelf] .shelf-heading{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-2)
+ }
+ #viewport[data-view=shelf] .shelf-heading h1{
+  white-space:normal;overflow:visible;text-overflow:clip;font-size:clamp(1.16rem,5.2vw,1.5rem);
+  line-height:1.12;text-wrap:balance
+ }
+ #viewport[data-view=shelf] .screen.shelf{--stage-height:calc(100dvh - var(--head-h) - var(--mobile-shelf-bottom))}
+ #viewport[data-view=shelf] .shelf-grid{
+  --cols:2;--rows:3;--row-height:max(78px,calc(var(--stage-height) / 3));
+  --pack-height:min(44vw,calc(var(--row-height) - 42px));
+  align-content:start;padding-block:0 var(--mobile-shelf-bottom);min-block-size:var(--stage-height);
+ }
+ #viewport[data-view=shelf] .shelf-grid .item{padding:0;justify-content:start}
+ #viewport[data-view=shelf] .shelf-grid .shop-art{height:var(--pack-height)}
+ #viewport[data-view=shelf] .shelf-grid .item .shop-card-link strong{
+  position:absolute;inline-size:1px;block-size:1px;min-block-size:0;padding:0;margin:0;overflow:hidden;clip-path:inset(50%)
+ }
+ #viewport[data-view=shelf] .shelf-grid .item .price-line{
+  min-height:40px;margin:0;gap:0 var(--space-1);
+ }
+ #viewport[data-view=shelf] .shelf-grid .item .touch-cart{
+  min-width:var(--hit);min-height:var(--hit);margin:0;
+ }
+ #viewport[data-view=shelf] .shelf-grid .item .new-badge{display:none}
+ #viewport[data-view=shelf] .shelf-grid .item .saving{padding-inline:2px}
+}
+/* Keep the current category in the page title. The compact trigger uses
+   the platform picker; desktop keeps its readable category row. */
+@media (max-width:800px) and (orientation:portrait) {
+ #viewport[data-view=shelf] .shelf-heading{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-2);text-align:start
+ }
+ #viewport[data-view=shelf] .shelf-heading .shop-filters{display:none}
+ #viewport[data-view=shelf] .shelf-heading .signature-title::after{margin-inline-start:0}
+ .shelf-compact-select{position:relative;display:grid;cursor:pointer}
+ .shelf-filter-trigger{
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);
+  min-inline-size:72px;min-block-size:var(--hit);padding-inline:var(--space-3);border-radius:999px;
+  border:0;background:transparent;color:var(--on-brand);
+  font-size:var(--label);font-weight:600;
+ }
+ .shelf-filter-trigger .ico{width:17px;height:17px;stroke-width:1.7}
+ .shelf-compact-select select{
+  position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;
+  color-scheme:dark;font:500 var(--body) Be,Arial,sans-serif;
+ }
+ @media(hover:hover){.shelf-compact-select:hover .shelf-filter-trigger{color:var(--secondary)}}
+ .shelf-compact-select:focus-within .shelf-filter-trigger{
+  outline:2px solid currentColor;outline-offset:2px;
+ }
+}
+@media (min-width:801px) and (min-aspect-ratio:11/10) and (min-height:526px) {
+ #viewport .shelf-heading .shop-filters{gap:var(--space-1)}
+ #viewport .shelf-heading .shop-filters button{
+  padding-inline:clamp(9px,1vw,14px);border-radius:999px;min-block-size:var(--hit);color:var(--secondary);
+ }
+ #viewport .shelf-heading .shop-filters button[aria-pressed=true]{
+  background:var(--control-fill);color:var(--on-brand);
+ }
+ #viewport .shelf-heading .shop-filters button::after{content:none}
+}
+#viewport[data-view=shop] .screen.shop .shop-grid:not(.combo-grid):has(>.shop-card):not(:has(>.shop-card:nth-child(5))){
+ align-content:start;margin-block-start:clamp(20px,4svh,56px)
+}
+@media (min-width: 1200px) and (aspect-ratio > 11/10) and (min-height: 600px) {
+ #viewport[data-view=shelf] .shelf-grid:has(>.item):not(:has(>.item:nth-child(5))){
+  align-content:start
+ }
+}
+
+@media (max-width:560px) and (orientation:portrait) {
+ #viewport[data-view=shelf] .shelf-grid > .item:is(:nth-child(6n+7),:nth-child(6n+8)){
+  margin-block-start:var(--mobile-shelf-bottom)
+ }
+}
+
+/* Product browsing surfaces use the same image-led two-column rhythm on phones.
+   Search, saved items, the cart, and the home carousels keep their own patterns. */
+@media(max-width:560px) and (orientation:portrait){
+ #viewport[data-view=shop] .screen.shop:not(.combo-catalog):has(.shop-inner>.shop-grid){
+  overflow:visible;
+ }
+ #viewport[data-view=shop] .shop-inner:has(>:where(.shop-grid:not(.combo-grid))){
+  height:auto;align-content:start;grid-template-rows:auto auto auto;--listing-heading:63px;
+ }
+ #viewport[data-view=shop] .shop-inner:has(.shop-note){--listing-heading:91px}
+ #viewport[data-view=shop] .shop-inner>.shop-grid:not(.combo-grid){
+  display:grid;grid-row:auto;grid-template-columns:repeat(2,minmax(0,1fr));
+  --listing-row:max(105px,calc((100dvh - var(--shop-header) - var(--listing-heading) - var(--dock-height)) / 3));
+  grid-auto-rows:minmax(var(--listing-row),auto);container-type:normal;
+  gap:0 var(--space-1);margin:0;align-content:start;padding-block-end:var(--space-3);
+ }
+ #viewport[data-view=shop] .screen.shop .shop-inner>.shop-grid:not(.combo-grid){margin-block-start:0}
+ #viewport[data-view=shop] .shop-inner>.promo-list-grid::after{content:none}
+ #viewport[data-view=shop] .shop-inner>.shop-grid:not(.combo-grid)>.shop-card{
+  --pack-height:min(44vw,calc(var(--listing-row) - 54px));
+  min-height:0;justify-content:start;padding:0;
+ }
+ #viewport[data-view=shop] .shop-inner>.shop-grid:not(.combo-grid) .shop-card-link[data-act] strong{
+  position:absolute;inline-size:1px;block-size:1px;min-block-size:0;padding:0;margin:0;
+  overflow:hidden;clip-path:inset(50%);
+ }
+ #viewport[data-view=shop] .shop-inner>.shop-grid:not(.combo-grid) .price-line{
+  margin:0;min-block-size:var(--hit);gap:0 var(--space-1);justify-content:center;flex-wrap:nowrap;
+ }
+ #viewport[data-view=shop] .shop-inner>.shop-grid:not(.combo-grid) .new-badge{display:none}
+ #viewport .promo-list-grid .price-line .saving{padding-inline:var(--space-1)}
+ #viewport[data-view=shop] .shop-inner>.shop-grid:not(.combo-grid) .catalog-status{grid-column:1/-1}
+ /* The combo rail stays in its gutter and the scrollport ends above the dock. */
+ #viewport[data-view=shop] .combo-catalog .shop-inner{padding-block-end:var(--dock-height)}
+ #viewport[data-view=shop] .combo-scroll{padding-block-end:0;scroll-padding-block:var(--space-1)}
+ #viewport .combo-catalog .shop-grid.combo-grid{
+  --row:max(125px,calc(100cqh / 3));--pack-height:min(43vw,calc(var(--row) - 70px));--art-gap:3px;
+  margin-inline:4vw;grid-auto-rows:minmax(var(--row),auto);
+ }
+ #viewport .combo-catalog .combo-body:has(.combo-rail) .combo-grid{margin-inline-end:44px}
+ #viewport .combo-catalog .combo-grid .shop-card{justify-content:start}
+ #viewport .combo-catalog .combo-grid .shop-card-link strong{min-block-size:0;margin-block-start:var(--art-gap)}
+ #viewport .combo-catalog .combo-grid .combo-parts{display:none}
+ #viewport .combo-catalog .combo-grid .price-line{margin:0}
+ /* Discounted cards fit the previous price without moving the cart tap target. */
+ #viewport[data-view=shop] .shop-inner>.shop-grid .price-line:has(.card-old-price){
+  display:grid;grid-template-columns:auto minmax(0,max-content) var(--hit);
+  grid-template-rows:auto auto;align-content:center;column-gap:2px;max-inline-size:100%;
+  font-size:clamp(.8rem,3.3vw,.93rem);
+ }
+ #viewport .shop-inner>.shop-grid .price-line:has(.card-old-price) .shop-price{grid-area:1/1}
+ #viewport .shop-inner>.shop-grid .price-line:has(.card-old-price) :is(.card-size,.price-unit){grid-area:1/2}
+ #viewport .shop-inner>.shop-grid .price-line .card-old-price{grid-area:2/1;font-size:.75rem}
+ #viewport .shop-inner>.shop-grid .price-line:has(.card-old-price) .saving{grid-area:2/2;justify-self:start}
+ #viewport .shop-inner>.shop-grid .price-line:has(.card-old-price) .touch-cart{grid-area:1/3/span 2}
+
+}
+
+/* Promotion destinations: a quiet right-aligned row, not two secondary pills. */
+#viewport .shop-inner:has(>.promo-list-grid) .shop-heading{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-2);align-items:center;
+}
+#viewport .shop-heading .promo-nav-outlet{justify-self:end;max-inline-size:100%}
+#viewport .shop-heading .promo-nav-outlet .v43-section-nav{justify-content:flex-end;gap:var(--space-1)}
+#viewport .shop-heading .promo-nav-outlet .v43-section-nav a,
+#viewport .v43-voucher-toolbar .btn{
+ background:transparent;box-shadow:none;border:0;border-radius:8px;padding-inline:var(--space-2);
+ color:var(--secondary);text-decoration:none;white-space:nowrap;
+}
+#viewport .shop-heading .promo-nav-outlet a[aria-current=page],
+#viewport .v43-voucher-toolbar .v43-voucher-offers-link{color:var(--on-brand)}
+@media(hover:hover){
+ #viewport .shop-heading .promo-nav-outlet .v43-section-nav a:hover,
+ #viewport .v43-voucher-toolbar .btn:hover{color:var(--on-brand);background:var(--control-fill)}
+}
+@media(max-width:560px) and (orientation:portrait){
+ #viewport :is(.shop-inner:has(>.promo-list-grid),.combo-catalog .shop-inner) .shop-heading .signature-title{
+  font-size:clamp(1.16rem,5.2vw,1.5rem);line-height:1.12;text-align:start;
+ }
+ #viewport .shop-heading .promo-nav-outlet .v43-section-nav a{gap:var(--space-1);font-size:.8rem;padding-inline:var(--space-1)}
+ #viewport .shop-heading .promo-nav-outlet .ico{inline-size:15px;block-size:15px}
+}
+
+/* Anchored to the Khuyến mãi slot; the four persistent tabs stay put. */
+.app-tabbar .tab-promotions{
+ position:absolute;z-index:1;
+ inset-inline-start:clamp(var(--dock-start),calc(var(--dock-start) + (100% - var(--dock-start) - var(--dock-end)) * .375 - 84px),calc(100% - var(--dock-end) - 168px));
+ inset-block-end:calc(100% + var(--space-2));inline-size:168px;padding:var(--space-1);
+ background:color-mix(in srgb,var(--base) 82%,var(--shelf-shadow));
+ box-shadow:0 10px 24px -10px var(--shelf-shadow);border:1px solid var(--divider);border-radius:14px;
+}
+.app-tabbar .tab-promotions a{
+ display:flex;align-items:center;gap:var(--space-2);min-block-size:var(--hit);
+ padding-inline:var(--space-2);border-radius:10px;text-decoration:none;
+ white-space:nowrap;color:var(--on-brand);font-size:.875rem;line-height:1.2
+}
+.app-tabbar .tab-promotions a[aria-current=page]{background:var(--control-fill);font-weight:650}
+.app-tabbar .tab-promotions a:focus-visible{outline:2px solid var(--on-brand);outline-offset:-2px}
+@media(hover:hover){.app-tabbar .tab-promotions a:hover{background:var(--control-fill)}}
+@media(prefers-reduced-motion:no-preference){
+ .app-tabbar .tab-promotions{animation:promo-pop-in .2s var(--ui-ease) both}
+ @keyframes promo-pop-in{from{transform:translateY(6px);opacity:0}to{transform:translateY(0);opacity:1}}
+}

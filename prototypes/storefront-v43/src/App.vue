@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import AppIcon from './components/AppIcon.vue'
 import IconButton from './components/common/IconButton.vue'
-import { usesStorefrontFooter, type StorefrontView } from './storefront/routes'
+import { promotionSections, usesStorefrontFooter, type StorefrontView } from './storefront/routes'
 import NotificationInbox from './components/NotificationInbox.vue'
 import type { createLiveCommerce } from './services/liveCommerce'
 import IconSprite from './components/IconSprite.vue'
-import { onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import StorefrontFooter from './components/StorefrontFooter.vue'
 
 // The bar gains a veil only once content has scrolled under it.
@@ -72,9 +72,55 @@ const navigation: {action: string; name: string; label: string; caption?: string
 ]
 const isCurrent = (item: typeof navigation[number]) =>
   props.chrome.panel ? item.action === props.chrome.panel : item.section === props.chrome.department || item.views.includes(props.chrome.view)
+const currentTab = computed(() => navigation.findIndex(isCurrent))
 // Phone tab bar: top-level screens only; detail screens own the bottom edge.
 const footerNavigate=(path:string)=>{if(location.hash!=='#'+path)location.hash=path}
 const tabbarViews = ['home', 'shelf', 'shop', 'group']
+const promotionsOpen = ref(false)
+const promotionSlug = ref('')
+const promotionTrigger = () => document.querySelector<HTMLButtonElement>('.app-tabbar [aria-controls="tab-promotions"]')
+function closePromotions(restoreFocus = false) {
+  if (!promotionsOpen.value) return
+  promotionsOpen.value = false
+  if (restoreFocus) promotionTrigger()?.focus({ preventScroll: true })
+}
+function togglePromotions() {
+  if (promotionsOpen.value) return closePromotions()
+  promotionSlug.value = location.hash.slice(1).split('?')[0]
+  promotionsOpen.value = true
+}
+function dismissPromotionsOutside(event: Event) {
+  if (promotionsOpen.value && event.target instanceof Element && !event.target.closest('#tab-promotions,[aria-controls="tab-promotions"]')) {
+    closePromotions()
+  }
+}
+function escapePromotions(event: KeyboardEvent) {
+  if (event.key === 'Escape' && promotionsOpen.value && !event.defaultPrevented) {
+    event.preventDefault()
+    closePromotions(true)
+  }
+}
+function syncPromoVisibility() {
+  if (!promotionTrigger()?.getClientRects().length) closePromotions()
+}
+const closeOnHistory = () => closePromotions()
+watch(() => [props.chrome.view, props.chrome.department, props.chrome.panel], () => closePromotions())
+onMounted(() => {
+  document.addEventListener('pointerdown', dismissPromotionsOutside, true)
+  document.addEventListener('focusin', dismissPromotionsOutside)
+  document.addEventListener('keydown', escapePromotions)
+  window.addEventListener('popstate', closeOnHistory)
+  window.addEventListener('hashchange', closeOnHistory)
+  window.addEventListener('resize', syncPromoVisibility, { passive: true })
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', dismissPromotionsOutside, true)
+  document.removeEventListener('focusin', dismissPromotionsOutside)
+  document.removeEventListener('keydown', escapePromotions)
+  window.removeEventListener('popstate', closeOnHistory)
+  window.removeEventListener('hashchange', closeOnHistory)
+  window.removeEventListener('resize', syncPromoVisibility)
+})
 </script>
 
 <template>
@@ -118,12 +164,29 @@ const tabbarViews = ['home', 'shelf', 'shop', 'group']
         <IconButton class="desktop-account" action="menu" icon="person" label="Tài khoản và tiện ích" dialog />
       </div>
     </header>
-    <nav class="app-tabbar" aria-label="Mục chính" :inert="!tabbarViews.includes(chrome.view) || undefined">
-      <button v-for="item in navigation" :key="'tab-' + item.name" type="button" :data-id="item.section"
-        :data-act="item.action" :aria-label="item.label" :aria-current="isCurrent(item) ? 'page' : undefined">
-        <AppIcon :name="item.name" />
-        <span>{{ item.caption ?? item.label }}</span>
-      </button>
+    <nav class="app-tabbar" aria-label="Mục chính" :inert="!tabbarViews.includes(chrome.view) || undefined"
+      :data-active="currentTab >= 0" :style="{ '--tab-index': Math.max(0, currentTab) }">
+      <span class="tab-indicator" aria-hidden="true"></span>
+      <template v-for="item in navigation" :key="'tab-' + item.name">
+        <button type="button" :data-id="item.section" :data-act="item.section === 2 ? undefined : item.action"
+          :aria-label="item.label" :aria-current="isCurrent(item) ? 'page' : undefined"
+          :aria-expanded="item.section === 2 ? promotionsOpen : undefined"
+          :aria-controls="item.section === 2 ? 'tab-promotions' : undefined"
+          @click="item.section === 2 && togglePromotions()">
+          <span class="tab-icon" aria-hidden="true"><AppIcon :name="item.name" /></span>
+          <span class="tab-label">{{ item.caption ?? item.label }}</span>
+        </button>
+        <div v-if="item.section === 2" v-show="promotionsOpen" id="tab-promotions" class="tab-promotions"
+          role="group" aria-label="Lối tắt Khuyến mãi">
+          <a v-for="link in promotionSections" :key="link.id" :href="'#' + link.slug"
+            data-act="shop-section" :data-id="link.id === 'offers' ? 2 : 5"
+            :aria-current="promotionSlug === link.slug ? 'page' : undefined"
+            @click.left.exact="closePromotions(true)">
+            <AppIcon :name="link.icon" aria-hidden="true" />
+            <span>{{ link.title }}</span>
+          </a>
+        </div>
+      </template>
     </nav>
     <!-- Storefront parity (GroupBrowseShortcut): shown while the add buttons fill the group basket. -->
     <div v-if="chrome.groupMode && ['home','shelf','shop','detail','combo'].includes(chrome.view)" class="group-mode-signal"

@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
         <header class="notification-head">
           <div class="notification-heading">
             <h2 :id="titleId">{{ preferences ? 'Cài đặt thông báo' : 'Thông báo' }}</h2>
-            <p v-if="!preferences" class="notification-subtitle" role="status">{{ unread ? `${unread} chưa đọc` : 'Đơn hàng và tin DOP Mart' }}</p>
+            <p v-if="!preferences" class="notification-subtitle" role="status">{{ unread ? `${unread} chưa đọc` : 'Đã đọc tất cả' }}</p>
           </div>
           <button ref="closeButton" type="button" class="notification-close" aria-label="Đóng thông báo" @click="close()">
             <AppIcon name="close" />
@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
               <div class="notification-row-copy">
                 <div class="notification-meta">
                   <span v-if="notice.typeLabel" class="notification-type">{{ notice.typeLabel }}</span>
-                  <span v-if="!notice.readAt" class="notification-unread-label">Chưa đọc</span>
+                  <span v-if="!notice.readAt" class="notification-unread-label sr">Chưa đọc</span>
                   <time v-if="formatDate(notice.createdAt)" :datetime="notice.createdAt">{{ formatDate(notice.createdAt) }}</time>
                 </div>
                 <strong>{{ notice.title }}</strong>

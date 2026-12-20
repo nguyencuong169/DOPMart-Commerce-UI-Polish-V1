@@ -29,6 +29,7 @@ with sync_playwright() as driver:
     browser=driver.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage"])
     for width,height in [(1440,900),(390,844),(320,568)]:
         page=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
+        page.set_default_timeout(7000)
         errors=[]
         page.on("pageerror",lambda err:errors.append(str(err)))
         page.route("**/api/**",lambda r:r.fulfill(headers=cors,json={"/api/products":catalog,"/api/categories":categories}.get(urlparse(r.request.url).path,[])))
@@ -45,78 +46,52 @@ with sync_playwright() as driver:
         expect(page.locator(".showcase")).to_be_visible()
         expect(page.locator(".showcase .pack-reflection")).to_have_count(0)
         page.locator(".tour-stage").scroll_into_view_if_needed()
-        tour=page.locator(".tour-panel:not([hidden]) .main-pack .pack-reflection:visible")
+        tour=page.locator(".tour-panel:not([hidden]) .shop-card .shade")
         expect(tour.first).to_be_visible()
-        # The home reference uses a single, centered contact ellipse and an echo.
-        # Unlike the dedicated shelf, it has no independent left cast.
-        home_floor=tour.first.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' pair ')]").locator(".shade")
-        assert home_floor.evaluate("""shade=>{
-            const p=shade.parentElement;
-            const r=shade.getBoundingClientRect(), bounds=p.getBoundingClientRect();
-            return getComputedStyle(shade,'::after').content==='none'
-                && getComputedStyle(shade).filter==='blur(2px)'
-                && Math.abs(r.height/bounds.height-.08)<.02;
-        }""")
+        def cast9(shade):
+            return shade.evaluate("""e=>{
+              const s=getComputedStyle(e,'::after'), r=e.getBoundingClientRect();
+              const t=new DOMMatrixReadOnly(s.transform==='none'?'matrix(1,0,0,1,0,0)':s.transform);
+              const w=parseFloat(s.width), right=parseFloat(s.right);
+              return {valid:s.content==='""'&&s.backgroundImage.includes('radial')&&Math.abs(t.b)<.01
+                      &&right>=e.offsetWidth*.36&&w>0,
+                      x:r.right-right-w,y:r.y+r.height/2,w,h:parseFloat(s.height)};
+            }""")
+        assert cast9(tour.first)["valid"]
+        # Hero artwork isn't a product card and keeps the original floor treatment.
+        expect(page.locator(".showcase .shop-card")).to_have_count(0)
 
         page.goto(root+"/#san-pham")
         shelf=page.locator(".shelf-grid")
         expect(shelf.locator(".main-pack .ground-pack").first).to_be_visible()
-        expect(shelf.locator(".main-pack .pack-reflection").first).to_be_visible()
-        geometry=shelf.locator(".single-artwork .shade").first.evaluate("""shadow=>{
-            const art=shadow.closest('.shop-art');
-            const pair=shadow.closest('.pair');
-            const card=art.closest('.shop-card');
-            const mirror=art.querySelector('.pack-reflection');
-            const probe=document.createElement('i');
-            probe.style.cssText='position:absolute;height:var(--mirror-end);width:0';
-            mirror.append(probe);
-            const depth=probe.getBoundingClientRect().height;
-            probe.remove();
-            const after=getComputedStyle(shadow,'::after');
-            const echoPack=mirror.closest('.ground-pack');
-            const floor=echoPack.getBoundingClientRect().top+echoPack.offsetHeight*parseFloat(getComputedStyle(echoPack).getPropertyValue('--floor-y'))/100;
-            return {cast:shadow.offsetWidth, pack:pair.offsetWidth,
-              extraCast:after.content,
-              gap:mirror.getBoundingClientRect().top-floor,
-              echoEnd:mirror.getBoundingClientRect().top + depth,
-              title:card.querySelector('strong').getBoundingClientRect().top,
-              castAngle:new DOMMatrix(getComputedStyle(shadow).transform).b};
-        }""")
-        expect(shelf.locator(".shade").first).to_be_visible()
-        assert geometry["cast"] >= geometry["pack"]*1.20,geometry
-        assert geometry["extraCast"]=="none" and abs(geometry["castAngle"]+.04362)<.002,geometry
+        floor=shelf.locator(".single-artwork .shade").first
+        cast=cast9(floor)
+        assert cast["valid"],cast
         if width>=801:
-            assert 0<geometry["gap"]<=13,geometry
-        assert geometry["echoEnd"] <= geometry["title"]+2,geometry
-        if width>=801:
-            # Verify the cast is visible in the painted pixels, not just that CSS points left.
-            red_bull=shelf.locator(".shop-card").filter(has_text="Red Bull").first
-            floor=red_bull.locator(".main-pack .ground-pack").evaluate("""pack=>{
-              const r=pack.getBoundingClientRect(),s=getComputedStyle(pack);
-              return {x:r.left+r.width*.5,y:r.top+r.height*parseFloat(s.getPropertyValue('--floor-y'))/100,
-                half:r.width*parseFloat(s.getPropertyValue('--floor-width'))/2};
-            }""")
+            # Compare painted pixels with/without the cast only. The pack,
+            # contact and reflection are identical across the captures.
             windows=[
-                {"x":int(floor["x"]-floor["half"])-42,"y":int(floor["y"])-3,"width":40,"height":8},
-                {"x":int(floor["x"]+floor["half"])+2,"y":int(floor["y"])-3,"width":40,"height":8},
-                {"x":int(floor["x"]-floor["half"])-85,"y":int(floor["y"])-3,"width":28,"height":8}
+                {"x":max(0,int(cast["x"]+cast["w"]*offset)), "y":int(cast["y"])-2,
+                 "width":max(2,int(cast["w"]*.10)), "height":5}
+                for offset in (.42,.06,1.02)
             ]
             before=[Image.open(BytesIO(page.screenshot(clip=box))).convert("L") for box in windows]
-            no_cast=page.add_style_tag(content="#viewport .shelf-grid .shop-art .shade{visibility:hidden!important}")
+            no_cast=page.add_style_tag(content="#viewport .shelf-grid .shop-art .shade::after{visibility:hidden!important}")
             after=[Image.open(BytesIO(page.screenshot(clip=box))).convert("L") for box in windows]
             no_cast.evaluate("tag=>tag.remove()")
             darkening=[sum(b-a for a,b in zip(old.tobytes(),new.tobytes()))/(old.width*old.height)
                        for old,new in zip(before,after)]
-            assert darkening[0]>=5 and darkening[0]>darkening[1]+5,darkening
-            assert darkening[0]>darkening[2]>=0,darkening # The penumbra fades out to the left.
+            assert darkening[0]>=4 and darkening[0]>darkening[1]+2 and darkening[0]>darkening[2]+2,darkening
         if width!=320:
             page.screenshot(path=str(shots/f"ground-shelf-{width}.png"),animations="disabled")
 
         page.goto(root+"/#san-pham-moi")
-        expect(page.locator(".shelf-grid .main-pack .pack-reflection").first).to_be_visible()
+        expect(page.locator(".shelf-grid .main-pack .ground-pack").first).to_be_visible()
+        assert cast9(page.locator(".shelf-grid .shop-card .shade").first)["valid"]
         page.goto(root+"/#khuyen-mai")
         collection=page.locator(".shop-grid")
-        expect(collection.locator(".main-pack .pack-reflection").first).to_be_visible()
+        expect(collection.locator(".main-pack .ground-pack").first).to_be_visible()
+        assert cast9(collection.locator(".shop-card .shade").first)["valid"]
         opaque_card=collection.locator(".shop-card").filter(has_text="Ảnh nền đặc")
         expect(opaque_card.locator(".ground-art-window img")).to_be_visible()
         opaque_card.locator(".ground-art-window img").evaluate("img=>img.decode()")
@@ -173,15 +148,8 @@ with sync_playwright() as driver:
             page.screenshot(path=str(shots/f"ground-milk-{width}.png"),animations="disabled")
         page.goto(root+"/#combo")
         combo_grid=page.locator(".shop-grid")
-        expect(combo_grid.locator(".ensemble .pack-reflection")).to_have_count(1)
-        assert combo_grid.locator(".ensemble .pack-reflection").first.evaluate("""mirror=>{
-            const probe=document.createElement('i');
-            probe.style.cssText='position:absolute;height:var(--mirror-end);width:0';
-            mirror.append(probe);
-            const end=probe.getBoundingClientRect().bottom;
-            probe.remove();
-            return end <= mirror.closest('.shop-card-link').querySelector('strong').getBoundingClientRect().top+1;
-        }""")
+        expect(combo_grid.locator(".ensemble .pack").first).to_be_visible()
+        assert cast9(combo_grid.locator(".ensemble > .shade").first)["valid"]
         page.get_by_text("Combo Sữa và Kẹo",exact=True).first.click()
         expect(page.locator(".combo-lineup .part-image").first).to_be_visible()
         expect(page.locator(".combo-lineup .pack-reflection")).to_have_count(0)

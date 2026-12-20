@@ -141,3 +141,11 @@
 }
 
 #drawer.search-drawer .search-basket b { white-space:nowrap; }
+
+.auth-page .content-heading h1,
+#drawer.search-drawer .dialog-head h2[data-drawer-title] {
+ font:700 clamp(1.5rem,3.2vw,2.5rem)/1.2 Be,Arial,sans-serif;
+ letter-spacing:-.028em;
+}
+.auth-page .content-heading h1::after,
+#drawer.search-drawer .dialog-head h2[data-drawer-title]::after {content:none}

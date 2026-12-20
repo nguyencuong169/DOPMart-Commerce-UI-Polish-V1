@@ -49,7 +49,7 @@ const visibleQuestions = computed(() => {
         <label class="faq-search-box">
           <AppIcon name="search" />
           <span class="sr">Tìm câu hỏi</span>
-          <input v-model="query" type="search" placeholder="Tìm nhanh: voucher, đặt nhóm, nhận hàng…" />
+          <input v-model="query" type="search" placeholder="Tìm câu hỏi" />
         </label>
       </header>
       <p v-if="query.trim()" class="faq-result" role="status">{{ visibleQuestions.length }} câu hỏi phù hợp</p>

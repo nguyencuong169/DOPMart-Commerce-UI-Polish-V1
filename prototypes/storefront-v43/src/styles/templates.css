@@ -35,7 +35,8 @@
  display: grid;
  gap: clamp(17px, 3vw, 30px);
 }
-.content-page > * { width:min(100%,960px); min-width:0 }
+/* Only focused forms are width-limited; public content shares the stage gutter. */
+.content-page > * { width:100%; min-width:0 }
 .content-page-embedded { min-height:0; padding:0; gap:16px }
 .content-page-embedded > * { width:100% }
 .content-page-narrow > * { width:min(100%,500px) }
@@ -136,7 +137,6 @@
 
 /* Account content uses the same v43 page/card pattern inside the routed drawer shell. */
 #drawer .content-page-embedded{min-height:0;padding:0;gap:0;--soft:inherit}
-#drawer[data-page=account]{--edge:max(6vw,(100vw - 1040px)/2)}
 #drawer[data-page=account] .dialog-head{border-block-end:1px solid var(--line)}
 #drawer[data-page=account] .dialog-content{padding-block:clamp(16px,3vw,36px)}
 #drawer .account-layout{inline-size:100%;display:grid;grid-template-columns:minmax(168px,.29fr) minmax(0,1fr);gap:clamp(16px,4vw,52px);align-items:start}
@@ -163,7 +163,6 @@
 #drawer .order-load-error{display:grid;gap:8px;max-width:620px}
 #drawer .order-load-error .btn{justify-self:start;min-height:44px;margin-block-start:4px}
 @media(max-width:800px),(max-aspect-ratio:11/10){
- #drawer[data-page=account]{--edge:clamp(18px,6vw,44px)}
  #drawer .account-layout{grid-template-columns:minmax(0,1fr)}
  #drawer .account-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
  #drawer .account-nav a{justify-content:center;gap:5px;padding-inline:4px;font-size:.81rem;text-align:center}
@@ -183,7 +182,6 @@
 .v43-section-nav a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .v43-section-nav .ico{inline-size:17px;block-size:17px;flex:none}
 .shop-heading .promo-nav-outlet{min-width:0}
-#drawer[data-page=vouchers],#drawer:is([data-page=groupHome],[data-page=groupHistory]){--edge:max(6vw,(100vw - 1080px)/2)}
 #drawer:is([data-page=vouchers],[data-page=groupHome],[data-page=groupHistory]) .dialog-head{border-block-end:1px solid var(--line)}
 #drawer:is([data-page=vouchers],[data-page=groupHome],[data-page=groupHistory]) .dialog-content{padding-block:clamp(14px,3vw,28px) 24px}
 #drawer .v43-hub{inline-size:100%;display:grid;gap:clamp(16px,3vw,26px);min-width:0}
@@ -209,7 +207,6 @@
 #drawer .v43-voucher-amount b{font-size:clamp(1.32rem,2.5vw,1.8rem)}
 #drawer .v43-voucher-amount small{color:var(--muted);font-size:.83rem}
 @media(max-width:800px),(max-aspect-ratio:11/10){
- #drawer[data-page=vouchers],#drawer:is([data-page=groupHome],[data-page=groupHistory]){--edge:clamp(18px,6vw,44px)}
  #drawer .v43-hub-split{grid-template-columns:minmax(0,1fr)}
  #drawer .v43-group-hub-card .history-row:has(>b){grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}
  #drawer .v43-group-hub-card .history-row:has(>b)>strong{grid-column:2}
@@ -221,7 +218,6 @@
 #viewport:has(>.v43-site-footer) .screen.v43-public-hub{height:auto;min-height:0;padding:0;overflow:visible}
 #viewport:has(>.v43-site-footer) .screen.about .content-page{min-height:0}
 #viewport .v43-public-hub .content-page{min-height:0;--line:var(--fine,color-mix(in srgb,currentColor 24%,transparent))}
-#viewport .v43-public-hub .content-page > *{width:min(100%,1080px)}
 #viewport .v43-public-hub .surface{display:none}
 #viewport:has(>.v43-site-footer) .screen>.surface{pointer-events:none}
 .v43-site-footer{

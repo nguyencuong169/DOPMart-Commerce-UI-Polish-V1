@@ -35,6 +35,7 @@
 <symbol id="select-team" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="edit-name" viewBox="0 0 24 24"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></symbol>
 <symbol id="flask" viewBox="0 0 20 70"><path fill="currentColor" d="M6.2 2h7.6v5h-1v4q0 3.2 3.1 6 3 3.3 3 10.5V65q0 3-3.6 3H4.7q-3.6 0-3.6-3V27.5q0-7.2 3-10.5 3.1-2.8 3.1-6V7h-1Z"/></symbol>
+ <symbol id="shelf-filters-icon" viewBox="0 0 24 24"><path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></symbol>
  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7.3"/><path d="m16.1 16.1 5.1 5.1"/></symbol>
  <symbol id="bag" viewBox="0 0 24 24"><path d="M4.3 7.4h15.4l1.2 12a1.8 1.8 0 0 1-1.8 2H4.9a1.8 1.8 0 0 1-1.8-2Z"/><path d="M8 9.5V6.3a4 4 0 1 1 8 0v3.2"/></symbol>
  <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="7.5" r="3.6"/><path d="M2 20v-1.8c0-2.5 2.4-4.1 5.2-4.1h3.6c2.8 0 5.2 1.6 5.2 4.1V20M16 4a3.6 3.6 0 0 1 0 7m2 3.4c2.3.5 4 1.9 4 4V20"/></symbol>

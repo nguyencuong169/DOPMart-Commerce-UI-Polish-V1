@@ -56,7 +56,7 @@
  .combo-catalog .combo-grid .price-line .short-amount{display:inline}
 }
 @media(max-width:650px) and (orientation:portrait),(max-width:560px){
- .combo-catalog .shop-inner .shop-heading{justify-content:center;padding-block:4px}
+ .combo-catalog .shop-inner .shop-heading{justify-content:space-between;padding-block:4px}
  .combo-catalog .shop-grid.combo-grid{
   --columns:2;--rows:3;--row:max(176px,calc(100cqh / var(--rows)));
   --pack-height:min(36vw,calc(var(--row) - 99px));margin-inline:8px 29px

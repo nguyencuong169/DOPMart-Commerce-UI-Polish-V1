@@ -160,7 +160,6 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
           </button>
         </div>
       </div>
-      <p v-if="pricing && off" class="allocation-caption">Giá từng món được phân bổ theo giá mua lẻ.</p>
       <ChoiceGroup v-if="drink" class="sizes" label="Chọn dung tích" :value="size"
         :options="sizes" @change="emit('size', $event)" />
       <ChoiceGroup v-if="!combo && !drink && selected.unit" class="sizes sale-unit-options" label="Chọn đơn vị bán" :value="sku"
