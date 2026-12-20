@@ -51,3 +51,12 @@ dùng chính asset đang khai báo của sản phẩm. Gian hàng đồng nghi�
 là minh họa trong mockup, chưa có nghiệp vụ nên được ghi rõ. Các route không có
 artboard trong ZIP dùng palette/surface/typography V2 và giữ cấu trúc thao tác
 hiện có; không coi đó là bản sao một mockup chưa cung cấp.
+
+## Danh sách sản phẩm V2
+
+Kệ Snack dựa trên artboard “Danh sách sản phẩm · kệ Snack”: nền cam phẳng,
+danh mục ở đầu, lọc nhanh, hai kiểu xem và màu nền ảnh packshot. Bộ lọc dùng
+trạng thái thực của catalog thay vì gắn nhãn mood không có trong dữ liệu. Cụm
+“Combo cùng kệ” chỉ xuất hiện trên trang đầu của một danh mục chưa lọc, khi có
+combo còn hàng với ít nhất hai món khác nhau thuộc danh mục đó. Số kết quả và
+phân trang chỉ tính sản phẩm trong bộ lọc, không cộng đề xuất combo.

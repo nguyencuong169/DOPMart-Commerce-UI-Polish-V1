@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/ProductCard.vue": {
-    "mtime": 1797709020.2233317,
-    "seen": 1797709039.920343,
-    "ast_hash": "fcce457f5a05c4652c070ab1d142ab3c",
+    "mtime": 1797714407.5147843,
+    "seen": 1797714407.5147843,
+    "ast_hash": "91bc4eeb33b788c1b4deef4e33123c9e",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/ProductGrid.vue": {
@@ -402,9 +402,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/CatalogPage.vue": {
-    "mtime": 1797709020.2260056,
-    "seen": 1797709039.9204216,
-    "ast_hash": "ec6b9412e9ee8c698704710555d28dd7",
+    "mtime": 1797714407.5145063,
+    "seen": 1797714407.5145063,
+    "ast_hash": "12c0ddb29068dcc3e862c6f4f5a82715",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/CheckoutPage.vue": {
@@ -6540,9 +6540,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/main.css": {
-    "mtime": 1797709472.9180148,
-    "seen": 1797709472.9180148,
-    "ast_hash": "5f4f2db7b9bdec67909523eff614d4a3",
+    "mtime": 1797714407.5155644,
+    "seen": 1797714407.5155644,
+    "ast_hash": "2f41c2dc5c8e3197dd6b92aa60f21a5c",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/overrides/commerce-v218.css": {
@@ -6852,9 +6852,9 @@
     "semantic_hash": ""
   },
   "docs/storefront-design-versions.md": {
-    "mtime": 1797714080.1338632,
-    "seen": 1797714080.1338632,
-    "ast_hash": "c72e66c590882dd6e6555b5cdc275085",
+    "mtime": 1797714435.292942,
+    "seen": 1797714435.292942,
+    "ast_hash": "ac6b4aea0f26a37ddbc680ff2cc807d1",
     "semantic_hash": ""
   },
   "qa/storefront-design-versions.py": {
@@ -6873,6 +6873,18 @@
     "mtime": 1797714100.7478125,
     "seen": 1797714100.7478125,
     "ast_hash": "e4475492c37bce972f8f2404c1a3aa2d",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/assets/styles-v2/pages/catalog-stage-v2.css": {
+    "mtime": 1797714473.4277685,
+    "seen": 1797714473.4277685,
+    "ast_hash": "cf9edd9f9802e617163475c5ec9c7e9c",
+    "semantic_hash": ""
+  },
+  "qa/storefront-v2-catalog.py": {
+    "mtime": 1797714479.0592322,
+    "seen": 1797714479.0592322,
+    "ast_hash": "b8aa12dc22b1aa1635a4184f6ec2f45c",
     "semantic_hash": ""
   }
 }

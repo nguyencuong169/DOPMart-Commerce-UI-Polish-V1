@@ -29,6 +29,7 @@ const props = withDefaults(
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
+const v2 = __STOREFRONT_DESIGN__ === 'v2';
 const cardEl = ref<HTMLElement | null>(null);
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const soldOut = computed(() => stockLimit(props.product) === 0);
@@ -172,6 +173,7 @@ onBeforeUnmount(() => {
   <article
     ref="cardEl"
     class="product-card commerce-product-card"
+    :data-v2-shelf-sku="v2 ? product.id : undefined"
     :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading, 'has-unit-picker-open': showUnitPicker }"
     :aria-busy="loading || adding || stepping || wishing || undefined"
   >
