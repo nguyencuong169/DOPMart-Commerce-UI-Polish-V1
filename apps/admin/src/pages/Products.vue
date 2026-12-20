@@ -5,6 +5,7 @@ import { useConfirmDialog } from "../composables/useConfirmDialog";
 import { useDialogFocus } from "../composables/useDialogFocus";
 import { focusAdminRowAction, provideHeaderActions } from "../composables/useHeaderActions";
 import { ref, computed, nextTick, onMounted, watch, watchEffect } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useAdmin } from "../store";
 import { AdminRequestError, staff } from "../auth";
 import { canVisit } from "../router";
@@ -37,6 +38,8 @@ import type {
   KpiMetricItem,
 } from "../types/admin";
 
+const route = useRoute();
+const router = useRouter();
 const catalog = useAdmin();
 const { showToast } = useToast();
 const mayManageProducts = computed(() => ["SUPER_ADMIN", "STORE_MANAGER", "PRODUCT_MANAGER"].includes(staff.value?.role ?? ""));
@@ -44,6 +47,14 @@ const mayReceiveStock = computed(() => canVisit("/receipts"));
 
 const searchQuery = useAdminHeaderSearch();
 const categoryFilter = ref<string>("all");
+const storeFilter = ref<string>(typeof route.query.store === "string" && route.query.store.trim() ? route.query.store.trim() : "all");
+watch(() => route.query.store, (next) => {
+  const normalized = typeof next === "string" && next.trim() ? next.trim() : "all";
+  if (storeFilter.value !== normalized) {
+    storeFilter.value = normalized;
+    currentPage.value = 1;
+  }
+});
 const statusFilter = ref<ProductStatusFilter | "archived" | "unavailable">("all");
 const sortMode = ref<ProductSortMode>("urgent_first");
 const currentPage = ref<number>(1);
@@ -54,7 +65,7 @@ const PRODUCT_PAGE_SIZE_KEY = "dop-admin-products-page-size";
 const MANUAL_PAGE_SIZES = [5, 8, 12];
 const mobileFiltersOpen = ref(false);
 const filtersActive = computed(() => !!searchQuery.value.trim() || categoryFilter.value !== "all"
-  || statusFilter.value !== "all" || sortMode.value !== "urgent_first");
+  || storeFilter.value !== "all" || statusFilter.value !== "all" || sortMode.value !== "urgent_first");
 const loadError = ref("");
 const lastLoadedAt = ref<Date>();
 const hasCatalogSnapshot = computed(() => !!lastLoadedAt.value || catalog.products.length > 0);
@@ -67,6 +78,14 @@ const categoryNames = computed(() => new Map(catalog.categories.map(({ id, name 
 function categoryName(key: string) {
   return categoryNames.value.get(key) ?? "Danh mục chưa xác định";
 }
+const partnerStoreNames = computed(() => new Map(catalog.partnerStores.map(({ id, name }) => [id, name])));
+function partnerStoreName(id?: string | null, fallbackName?: string | null) {
+  if (!id) return "";
+  return partnerStoreNames.value.get(id) ?? fallbackName ?? id;
+}
+const selectablePartnerStores = computed(() =>
+  catalog.partnerStores.filter((st) => st.status !== "ARCHIVED" || st.id === draft.value?.partnerStoreId),
+);
 const baseUnit = stockUnitName;
 const basePrice = (product: AdminProduct) => baseSaleUnit(product)?.price ?? null;
 function formatBasePrice(product: AdminProduct) {
@@ -199,9 +218,19 @@ const filteredProducts = computed<AdminProduct[]>(() => {
       categoryNames.value.get(p.category),
       p.brand,
       p.origin,
+      p.partnerStoreId,
+      partnerStoreName(p.partnerStoreId, p.partnerStore?.name),
     );
     const matchCat =
       categoryFilter.value === "all" || p.category === categoryFilter.value;
+    const matchStore =
+      storeFilter.value === "all"
+        ? true
+        : storeFilter.value === "dop_direct"
+          ? !p.partnerStoreId
+          : storeFilter.value === "partner_all"
+            ? !!p.partnerStoreId
+            : p.partnerStoreId === storeFilter.value;
 
     let matchStatus = true;
     if (statusFilter.value === "urgent") matchStatus = stockSignals(p).needsRestock;
@@ -211,7 +240,7 @@ const filteredProducts = computed<AdminProduct[]>(() => {
     else if (statusFilter.value === "unavailable") matchStatus = stockSignals(p).saleState === "unavailable";
     else if (statusFilter.value === "active") matchStatus = stockSignals(p).saleState === "available";
 
-    return matchSearch && matchCat && matchStatus;
+    return matchSearch && matchCat && matchStore && matchStatus;
   });
 
   return [...list].sort((a, b) => {
@@ -483,11 +512,19 @@ function edit(p?: AdminProduct) {
         units: draftUnits(p),
         sku: p.id,
         selling: p.active,
+        partnerStoreId: p.partnerStoreId ?? null,
       }
     : {
         id: "",
         name: "",
         category: "",
+        partnerStoreId:
+          storeFilter.value !== "all" &&
+          storeFilter.value !== "dop_direct" &&
+          storeFilter.value !== "partner_all" &&
+          catalog.partnerStores.some((st) => st.id === storeFilter.value && st.status !== "ARCHIVED")
+            ? storeFilter.value
+            : null,
         price: 0,
         stock: 0,
         target: 10,
@@ -895,9 +932,22 @@ async function refreshProducts(notify = true) {
 function resetFilters() {
   searchQuery.value = "";
   categoryFilter.value = "all";
+  storeFilter.value = "all";
   statusFilter.value = "all";
   sortMode.value = "urgent_first";
   currentPage.value = 1;
+  if (route.query.store !== undefined) {
+    void router.replace({ query: { ...route.query, store: undefined } });
+  }
+}
+
+function handleStoreChange(val: string) {
+  storeFilter.value = val;
+  currentPage.value = 1;
+  const nextStore = val === "all" ? undefined : val;
+  if ((route.query.store ?? undefined) !== nextStore) {
+    void router.replace({ query: { ...route.query, store: nextStore } });
+  }
 }
 
 function handleStatusChange(val: string) {
@@ -1029,6 +1079,21 @@ watchEffect(() => shellActions.setActions([
             />
           </label>
           <label class="catalog-filter">
+            <span>Gian hàng</span>
+            <PosSelect
+              compact
+              :model-value="storeFilter"
+              aria-label="Lọc theo gian hàng"
+              :options="[
+                { label: 'Tất cả nguồn hàng', value: 'all' },
+                { label: 'Tự doanh DOP Mart', value: 'dop_direct' },
+                { label: 'Mọi gian hàng liên kết', value: 'partner_all' },
+                ...catalog.partnerStores.map((st) => ({ label: `Quầy: ${st.name}`, value: st.id })),
+              ]"
+              @update:model-value="handleStoreChange"
+            />
+          </label>
+          <label class="catalog-filter">
             <span>Trạng thái</span>
             <PosSelect
               compact
@@ -1100,7 +1165,10 @@ watchEffect(() => shellActions.setActions([
                   </div>
                   <div>
                     <button type="button" class="prod-name prod-open" :data-admin-row-focus="`product:view:${p.id}`" @click.stop="viewDetail(p)">{{ p.name }}</button>
-                    <div class="prod-sku mono">{{ p.id }}</div>
+                    <div class="prod-sku mono">
+                      {{ p.id }}
+                      <span v-if="p.partnerStoreId" class="prod-partner-pill">Quầy: {{ partnerStoreName(p.partnerStoreId, p.partnerStore?.name) }}</span>
+                    </div>
                   </div>
                 </div>
               </td>
@@ -1191,6 +1259,7 @@ watchEffect(() => shellActions.setActions([
               <button type="button" class="prod-name prod-open" :data-admin-row-focus="`product:view:${p.id}`" @click.stop="viewDetail(p)">
                 {{ p.name }}<span class="prod-sku mono">{{ p.id }}</span>
               </button>
+              <span v-if="p.partnerStoreId" class="prod-partner-pill">Quầy: {{ partnerStoreName(p.partnerStoreId, p.partnerStore?.name) }}</span>
             </div>
             <button v-if="mayManageProducts" type="button" class="act-btn catalog-mobile-edit" :disabled="loading"
               :aria-label="`Sửa ${p.name}`" :data-admin-row-focus="`product:edit:${p.id}`" @click.stop="edit(p)">Sửa</button>
@@ -1426,6 +1495,10 @@ watchEffect(() => shellActions.setActions([
                 </p>
                 <dl class="product-detail-facts">
                   <div><dt>SKU</dt><dd class="mono">{{ rightPanelProduct.id }}</dd></div>
+                  <div>
+                    <dt>Nguồn gian hàng</dt>
+                    <dd>{{ rightPanelProduct.partnerStoreId ? `Gian hàng · ${partnerStoreName(rightPanelProduct.partnerStoreId, rightPanelProduct.partnerStore?.name)}` : "Tự doanh DOP Mart" }}</dd>
+                  </div>
                   <div><dt>Giá vốn bình quân</dt><dd>{{ rightPanelProduct.costKnown ? formatVnd(rightPanelProduct.costPrice ?? 0) : "Chưa xác định" }}</dd></div>
                   <div v-if="basePrice(rightPanelProduct) !== null && rightPanelProduct.costKnown && (rightPanelProduct.costPrice ?? 0) > 0">
                     <dt>Biên lãi</dt><dd>{{ grossMarginPct(basePrice(rightPanelProduct) ?? 0, rightPanelProduct.costPrice ?? 0) }}%</dd>
@@ -1516,6 +1589,19 @@ watchEffect(() => shellActions.setActions([
                       :value="c.id"
                     >
                       {{ c.name }}
+                    </option>
+                  </select>
+                </div>
+                <div class="pos-field full">
+                  <label for="product-partner-store">Nguồn cung ứng / Gian hàng liên kết</label>
+                  <select id="product-partner-store" v-model="draft.partnerStoreId" class="pos-input">
+                    <option :value="null">Tự doanh DOP Mart (Kho chính)</option>
+                    <option
+                      v-for="st in selectablePartnerStores"
+                      :key="st.id"
+                      :value="st.id"
+                    >
+                      Gian hàng: {{ st.name }}{{ st.status === "PAUSED" ? " (Đang tạm nghỉ)" : st.status === "ARCHIVED" ? " (Đã lưu trữ)" : "" }}
                     </option>
                   </select>
                 </div>
@@ -3125,6 +3211,25 @@ tbody tr:hover td {
 .product-upload-content { min-width: 0; flex: 1; display: grid; gap: 6px; }
 .product-upload-status { color: var(--text-sub); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .product-upload-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.prod-partner-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line-bright);
+  background: var(--surface-elev);
+  color: var(--sky);
+  font-family: var(--font-sans, inherit);
+  font-size: var(--fs-2xs, 11px);
+  font-weight: 700;
+  vertical-align: middle;
+}
+.catalog-mobile-identity > .prod-partner-pill {
+  margin-left: 0;
+  margin-top: 3px;
+  align-self: flex-start;
+}
 @media (max-width: 860px) {
   .product-panel :deep(.pos-panel-head-title) { font-size: var(--fs-lg); }
   .product-panel :deep(.pos-panel-head) { padding: 8px 12px; }

@@ -14,6 +14,7 @@ BEGIN
   IF to_regclass('public."SavedVoucher"') IS NULL
      OR to_regclass('public."CustomerNotificationPreference"') IS NULL
      OR to_regclass('public."AnnouncementCampaign"') IS NULL
+     OR to_regclass('public."PartnerStore"') IS NULL
      OR NOT EXISTS (
        SELECT 1 FROM information_schema.columns
        WHERE table_schema='public' AND table_name='Order' AND column_name='sourceChannel'
@@ -34,6 +35,22 @@ INSERT INTO "Category" ("id","name","icon","sortOrder") VALUES
 ON CONFLICT ("id") DO UPDATE
 SET "icon" = EXCLUDED."icon"
 WHERE "Category"."icon" = '';
+
+INSERT INTO "PartnerStore" ("id","name","tagline","description","ownerName","contactInfo","themeTone","status","dailyHours","sortOrder","createdAt","updatedAt") VALUES
+('bep-nha-may','Bếp Nhà Mây','Snack giòn, bánh gạo & đồ khô xế chiều','Quầy ăn vặt mặn và đồ khô tuyển chọn cho giờ giải lao chiều, đóng gói gọn sạch giao chung cùng đơn DOP Mart.','Chị Mây · Phòng Hành chính','Tầng 4 · Nội bộ #402','orange','ACTIVE',NULL,1,NOW()-INTERVAL '14 days',NOW()-INTERVAL '1 day'),
+('tram-sua-thanh-mat','Trạm Sữa & Tráng Miệng','Sữa tươi tiệt trùng & sữa chua ướp lạnh','Quầy sữa tươi và sữa chua lên men tự nhiên được bổ sung lạnh mỗi sáng tại khu Pantry văn phòng.','Anh Khoa · Team Vận hành','Quầy Pantry Tầng 3','navy','ACTIVE',NULL,2,NOW()-INTERVAL '12 days',NOW()-INTERVAL '1 day'),
+('tiem-qua-que','Tiệm Quà Quê Đồng Nghiệp','Đặc sản vùng miền do đồng nghiệp ký gửi','Gian hàng đồng nghiệp mở nhận đơn theo đợt trong tuần với các món quà quê chọn lọc.','Ngọc Lan · Phòng Kế toán','Tầng 5 · Ký gửi thứ 4 & thứ 6','green','PAUSED','08:30 - 17:30',3,NOW()-INTERVAL '10 days',NOW())
+ON CONFLICT ("id") DO UPDATE SET
+  "name" = EXCLUDED."name",
+  "tagline" = EXCLUDED."tagline",
+  "description" = EXCLUDED."description",
+  "ownerName" = EXCLUDED."ownerName",
+  "contactInfo" = EXCLUDED."contactInfo",
+  "themeTone" = EXCLUDED."themeTone",
+  "status" = EXCLUDED."status",
+  "dailyHours" = EXCLUDED."dailyHours",
+  "sortOrder" = EXCLUDED."sortOrder",
+  "updatedAt" = EXCLUDED."updatedAt";
 
 INSERT INTO "Staff" ("id","email","name","role","passwordHash","active")
 SELECT id,email,name,role,current_setting('dopmart.demo_password_hashes',true)::jsonb ->> email,active
@@ -118,6 +135,12 @@ ON CONFLICT ("id") DO UPDATE SET
   "isNew" = EXCLUDED."isNew",
   "isFeatured" = EXCLUDED."isFeatured",
   "active" = EXCLUDED."active";
+
+UPDATE "Product" SET "partnerStoreId" = 'bep-nha-may'
+WHERE "id" IN ('sku-23291','sku-22348','sku-09943','sku-26191','sku-75708');
+
+UPDATE "Product" SET "partnerStoreId" = 'tram-sua-thanh-mat'
+WHERE "id" IN ('sku-05823','sku-13828','sku-00362','sku-00355');
 
 -- Increase only the opening balances of newly seeded SKUs. The receipt ledger
 -- is written from those same INSERT results, never from a live balance.

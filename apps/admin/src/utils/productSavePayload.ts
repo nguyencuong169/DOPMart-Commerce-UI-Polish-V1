@@ -13,7 +13,7 @@ export function productSavePayload(
   mode: "create" | "update",
   options: ProductSaveOptions = {},
 ) {
-  const { imagePreviewUrl: _preview, imagePath: _imagePath, stock, ...details } = product;
+  const { imagePreviewUrl: _preview, imagePath: _imagePath, partnerStore: _partnerStore, stock, ...details } = product;
   if (mode === "create") return { ...details, initialStock: stock };
   const { units, ...metadata } = details;
   if (options.saleUnitWrite) return {

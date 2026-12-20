@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { comboAvailable, comboIsVisible, comboProduct, managedComboId } from './combo-domain';
 
 type Db=Prisma.TransactionClient;
-export const comboInclude={items:{include:{product:{include:{inventory:true,units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}}}}} satisfies Prisma.ComboInclude;
+export const comboInclude={items:{include:{product:{include:{inventory:true,partnerStore:true,units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}}}}} satisfies Prisma.ComboInclude;
 export async function findCombo(db:Db,id:string){
  return db.combo.findUnique({where:{id},include:comboInclude});
 }

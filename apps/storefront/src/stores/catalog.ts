@@ -6,7 +6,7 @@ import { remote, request } from '../services/customer';
 import { rankProducts, normalizeSearch } from '../utils/smartSearch';
 export { normalizeSearch };
 import { createRequestGate } from '../utils/requestGate';
-import type { Category, Product } from '../types';
+import type { Category, PartnerStorePublic, Product } from '../types';
 import { resolveComboComposition, type ComboDefinition } from '../utils/comboComponents';
 import { discountPercent } from '../utils/discountPercent';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
@@ -16,6 +16,10 @@ export const combos = reactive<ComboDefinition[]>([]);
 export const comboComposition = computed(()=>resolveComboComposition(products,combos));
 export const comboComponents = computed(()=>new Map([...comboComposition.value].map(([id,lines])=>[id,lines.map(line=>line.product)])));
 export const categories = reactive<Category[]>([]);
+export const partnerStores = reactive<PartnerStorePublic[]>([]);
+export const partnerStoresLoading = ref(false);
+export const partnerStoresError = ref<string | null>(null);
+export const hasPartnerStoresSnapshot = ref(false);
 export const loading = ref(false);
 export const error = ref<string | null>(null);
 export const hasCatalogSnapshot=ref(false);
@@ -28,6 +32,7 @@ export const searchHits=computed(()=>rankProducts(products,catalog.query,categor
 // Facet counts and the result set use the same predicates. Brand options
 // depend on the other active filters, but keep the selected value removable.
 const matchingWithoutBrand = computed(() => searchHits.value.map(hit=>hit.product).filter(p =>
+  (!catalog.store || p.partnerStoreId === catalog.store) &&
   (catalog.quick !== 'featured' || p.isFeatured) &&
   (catalog.quick !== 'new' || (p.homeShelf === undefined ? p.isNew && !(p.oldPrice != null && p.oldPrice > p.price) : p.homeShelf === 'new')) &&
   (catalog.quick !== 'best' || p.homeShelf === 'best') &&
@@ -59,7 +64,8 @@ export function resetCatalog() {
 const productGate=createRequestGate(()=>catalogService.list(),5_000);
 const categoryGate=createRequestGate(()=>request<Category[]>('/categories'),60_000);
 const comboGate=createRequestGate(()=>request<ComboDefinition[]>('/combos'),5_000);
-let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined, comboTask:Promise<void>|undefined;
+const partnerStoreGate=createRequestGate(()=>request<PartnerStorePublic[]>('/partner-stores'),5_000);
+let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined, comboTask:Promise<void>|undefined, partnerStoreTask:Promise<void>|undefined;
 export function loadProducts():Promise<void> {
   if(productTask)return productTask;
   if(productGate.fresh()&&!error.value)return Promise.resolve();
@@ -82,11 +88,32 @@ export function loadCombos():Promise<void> {
   comboTask=comboGate.get().then(data=>{combos.splice(0,combos.length,...(data||[]));}).catch(e=>{console.error('loadCombos',e);}).finally(()=>{comboTask=undefined;});
   return comboTask;
 }
+export function loadPartnerStores(force = false):Promise<void> {
+  if(!remote)return Promise.resolve();
+  if(partnerStoreTask)return partnerStoreTask;
+  if(!force && partnerStoreGate.fresh() && !partnerStoresError.value)return Promise.resolve();
+  partnerStoresLoading.value=true;
+  partnerStoresError.value=null;
+  partnerStoreTask=partnerStoreGate.get(force).then(data=>{
+    partnerStores.splice(0,partnerStores.length,...(data||[]));
+    hasPartnerStoresSnapshot.value=true;
+  }).catch(e=>{
+    partnerStoresError.value=e instanceof Error?e.message:String(e);
+  }).finally(()=>{
+    partnerStoresLoading.value=false;
+    partnerStoreTask=undefined;
+  });
+  return partnerStoreTask;
+}
 
 export const useCatalogStore = defineStore('catalog', () => ({
   products,
   combos,
   categories,
+  partnerStores,
+  partnerStoresLoading,
+  partnerStoresError,
+  hasPartnerStoresSnapshot,
   catalog,
   filtered,
   totalPages,
@@ -97,5 +124,6 @@ export const useCatalogStore = defineStore('catalog', () => ({
   loadProducts,
   loadCategories,
   loadCombos,
+  loadPartnerStores,
   resetCatalog,
 }));

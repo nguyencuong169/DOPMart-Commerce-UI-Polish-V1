@@ -48,3 +48,18 @@ it("sends only an explicit write mode, never the stale full unit list on CSV or 
   expect(productSavePayload(stocked, "update")).toHaveProperty("units.0.name", "Lốc 6");
   expect(productSavePayload(stocked, "update")).not.toHaveProperty("units.0.imagePath");
 });
+
+it("preserves partnerStoreId while stripping the nested partnerStore relation object", () => {
+  const linked: AdminProduct = {
+    ...product,
+    partnerStoreId: "bep-nha-may",
+    partnerStore: { id: "bep-nha-may", name: "Bếp Nhà Mây", status: "ACTIVE" },
+  };
+  const createPayload = productSavePayload(linked, "create");
+  expect(createPayload).toHaveProperty("partnerStoreId", "bep-nha-may");
+  expect(createPayload).not.toHaveProperty("partnerStore");
+
+  const updatePayload = productSavePayload(linked, "update");
+  expect(updatePayload).toHaveProperty("partnerStoreId", "bep-nha-may");
+  expect(updatePayload).not.toHaveProperty("partnerStore");
+});

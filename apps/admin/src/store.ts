@@ -4,7 +4,13 @@ import { validateProduct, type AdminProduct } from "./domain";
 import { adminRequest } from "./auth";
 import { productSavePayload, type ProductSaveOptions } from "./utils/productSavePayload";
 import { promotionTerms } from "./utils/promotionEdit";
-import type { Promotion, PromotionUpsert } from "./types/admin";
+import type {
+  PartnerStoreAdmin,
+  PartnerStoreStatus,
+  PartnerStoreUpsert,
+  Promotion,
+  PromotionUpsert,
+} from "./types/admin";
 
 type Row = Omit<AdminProduct, "stock"> & {
   inventory?: { quantity: number; reservedQuantity?: number } | null;
@@ -50,6 +56,8 @@ export const useAdmin = defineStore("admin", () => {
     comboError = ref(""),
     promotions = ref<Promotion[]>([]),
     promotionError = ref(""),
+    partnerStores = ref<PartnerStoreAdmin[]>([]),
+    partnerStoreError = ref(""),
     error = ref("");
 
   const lowStock = computed(() => products.value.filter((p) => p.active && p.stock < p.target).length),
@@ -57,11 +65,12 @@ export const useAdmin = defineStore("admin", () => {
 
   async function load() {
     try {
-      const [p, c] = await Promise.all([
+      const [p, c, ps] = await Promise.all([
         adminRequest<Row[]>("/products"),
         adminRequest<
           { id: string; name: string; icon?: string; sortOrder?: number }[]
         >("/categories"),
+        adminRequest<PartnerStoreAdmin[]>("/partner-stores").catch(() => null),
       ]);
       products.value = p.map((x) => {
         const stock = x.inventory?.quantity ?? 0;
@@ -76,14 +85,75 @@ export const useAdmin = defineStore("admin", () => {
           sku: x.id,
           selling: x.active,
           target: x.target > 0 ? x.target : 10,
+          partnerStoreId: x.partnerStoreId ?? null,
+          partnerStore: x.partnerStore ?? null,
         };
       });
       categories.value = c;
+      if (ps) {
+        partnerStores.value = ps;
+        partnerStoreError.value = "";
+      }
       error.value = "";
     } catch (e) {
       error.value = String(e);
       throw e;
     }
+  }
+
+  async function loadPartnerStores() {
+    try {
+      const data = await adminRequest<PartnerStoreAdmin[]>("/partner-stores");
+      partnerStores.value = data;
+      partnerStoreError.value = "";
+      return data;
+    } catch (e) {
+      partnerStoreError.value = e instanceof Error ? e.message : String(e);
+      throw e;
+    }
+  }
+
+  async function createPartnerStore(payload: PartnerStoreUpsert) {
+    const created = await adminRequest<PartnerStoreAdmin>("/partner-stores", "POST", payload);
+    partnerStores.value = [...partnerStores.value, created].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "vi"),
+    );
+    return created;
+  }
+
+  async function updatePartnerStore(id: string, payload: Partial<PartnerStoreUpsert>) {
+    const updated = await adminRequest<PartnerStoreAdmin>(
+      "/partner-stores/" + encodeURIComponent(id),
+      "PATCH",
+      payload,
+    );
+    const idx = partnerStores.value.findIndex((item) => item.id === id);
+    if (idx >= 0) partnerStores.value[idx] = updated;
+    else partnerStores.value.push(updated);
+    partnerStores.value = [...partnerStores.value].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "vi"),
+    );
+    return updated;
+  }
+
+  async function updatePartnerStoreStatus(
+    id: string,
+    status: PartnerStoreStatus,
+    expectedStatus?: PartnerStoreStatus,
+  ) {
+    const updated = await adminRequest<PartnerStoreAdmin>(
+      "/partner-stores/" + encodeURIComponent(id) + "/status",
+      "PATCH",
+      { status, expectedStatus },
+    );
+    const idx = partnerStores.value.findIndex((item) => item.id === id);
+    if (idx >= 0) partnerStores.value[idx] = updated;
+    return updated;
+  }
+
+  async function deletePartnerStore(id: string) {
+    await adminRequest("/partner-stores/" + encodeURIComponent(id), "DELETE");
+    partnerStores.value = partnerStores.value.filter((item) => item.id !== id);
   }
 
   async function loadCombos() {
@@ -215,10 +285,17 @@ export const useAdmin = defineStore("admin", () => {
     comboError,
     promotions,
     promotionError,
+    partnerStores,
+    partnerStoreError,
     error,
     lowStock,
     activeCount,
     load,
+    loadPartnerStores,
+    createPartnerStore,
+    updatePartnerStore,
+    updatePartnerStoreStatus,
+    deletePartnerStore,
     loadCombos,
     loadPromotions,
     saveCombo,

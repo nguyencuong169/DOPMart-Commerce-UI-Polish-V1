@@ -9,7 +9,8 @@ async function main(): Promise<void> {
   // Exercise catalog columns and units even when no products have been seeded.
   await Promise.all([
     db.category.findMany({ take: 1 }),
-    db.product.findMany({ take: 1, include: { inventory: true, units: true } }),
+    db.partnerStore.findMany({ take: 1 }),
+    db.product.findMany({ take: 1, include: { inventory: true, units: true, partnerStore: true } }),
     db.productUnit.findMany({ take: 1 }),
     db.inventory.findMany({ take: 1 }),
     db.customer.findMany({ take: 1 }),

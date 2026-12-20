@@ -12,6 +12,22 @@ model Category {
   sortOrder Int @default(0)
   products Product[]
 }
+model PartnerStore {
+  id String @id
+  name String
+  tagline String @default("")
+  description String @default("")
+  ownerName String @default("")
+  contactInfo String @default("")
+  themeTone String @default("orange")
+  status String @default("ACTIVE")
+  dailyHours String?
+  sortOrder Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  products Product[]
+  @@index([status, sortOrder])
+}
 model Product {
   id String @id
   name String
@@ -38,7 +54,9 @@ model Product {
   variantGroup String?
   variantLabel String?
   baseUnit String?
+  partnerStoreId String?
   categoryRef Category @relation(fields: [category], references: [id])
+  partnerStore PartnerStore? @relation(fields: [partnerStoreId], references: [id], onDelete: Restrict)
   inventory Inventory?
   units ProductUnit[]
   cart CartItem[]
@@ -49,6 +67,7 @@ model Product {
   groupItems GroupOrderItem[]
   comboItems ComboItem[]
   @@index([category, active])
+  @@index([partnerStoreId, active])
   @@index([imagePath])
   @@index([variantGroup])
 }

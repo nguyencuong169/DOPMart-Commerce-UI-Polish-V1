@@ -91,3 +91,42 @@ export interface PromotionUpsert {
   startsAt: string | null;
   endsAt: string | null;
 }
+
+export type PartnerStoreTone = 'orange' | 'navy' | 'green' | 'purple' | 'community';
+export type PartnerStoreStatus = 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
+export type PartnerStoreAvailability = 'open' | 'paused' | 'outside_hours' | 'archived';
+
+export interface PartnerStoreAdmin {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  ownerName: string;
+  contactInfo: string;
+  themeTone: PartnerStoreTone;
+  status: PartnerStoreStatus;
+  dailyHours: string | null;
+  sortOrder: number;
+  availability: PartnerStoreAvailability;
+  isOpenNow: boolean;
+  createdAt: string;
+  updatedAt: string;
+  totalProducts: number;
+  activeProducts: number;
+  lowStockProducts: number;
+  outOfStockProducts: number;
+}
+
+export interface PartnerStoreUpsert {
+  id?: string;
+  name: string;
+  tagline: string;
+  description: string;
+  ownerName: string;
+  contactInfo: string;
+  themeTone: PartnerStoreTone;
+  status: PartnerStoreStatus;
+  dailyHours: string | null;
+  sortOrder: number;
+  expectedStatus?: PartnerStoreStatus;
+}

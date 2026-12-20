@@ -21,6 +21,22 @@ CREATE TABLE "Category" (
   "sortOrder" INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE "PartnerStore" (
+  "id" TEXT PRIMARY KEY,
+  "name" TEXT NOT NULL,
+  "tagline" TEXT NOT NULL DEFAULT '',
+  "description" TEXT NOT NULL DEFAULT '',
+  "ownerName" TEXT NOT NULL DEFAULT '',
+  "contactInfo" TEXT NOT NULL DEFAULT '',
+  "themeTone" TEXT NOT NULL DEFAULT 'orange' CHECK ("themeTone" IN ('orange','navy','green','purple','community')),
+  "status" TEXT NOT NULL DEFAULT 'ACTIVE' CHECK ("status" IN ('ACTIVE','PAUSED','ARCHIVED')),
+  "dailyHours" TEXT,
+  "sortOrder" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX "PartnerStore_status_sortOrder_idx" ON "PartnerStore"("status", "sortOrder");
+
 CREATE TABLE "Product" (
   "id" TEXT PRIMARY KEY,
   "name" TEXT NOT NULL,
@@ -46,8 +62,10 @@ CREATE TABLE "Product" (
   "active" BOOLEAN NOT NULL DEFAULT true,
   "variantGroup" TEXT,
   "variantLabel" TEXT,
-  "baseUnit" TEXT
+  "baseUnit" TEXT,
+  "partnerStoreId" TEXT REFERENCES "PartnerStore"("id") ON UPDATE CASCADE ON DELETE RESTRICT
 );
+CREATE INDEX "Product_partnerStoreId_active_idx" ON "Product"("partnerStoreId", "active");
 
 CREATE TABLE "ProductUnit" (
   "id" TEXT PRIMARY KEY,

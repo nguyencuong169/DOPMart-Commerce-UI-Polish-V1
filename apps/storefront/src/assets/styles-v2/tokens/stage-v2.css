@@ -110,3 +110,10 @@
   --v2-stage-office-paper: #fff7ed;
   --v2-stage-sky-ink: #123e64;
 }
+
+/* Used only by the colleague stalls on /community; no other V2 rule reads these. */
+:root {
+  --v2-accent-on-paper: var(--v2-stage-primary);
+  --v2-stage-label-size: .75rem;
+  --v2-stage-radius-pill: 999px;
+}

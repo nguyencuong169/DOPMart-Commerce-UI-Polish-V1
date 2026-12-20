@@ -17,6 +17,12 @@ defineProps<{
       <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
       <line x1="12" y1="22.08" x2="12" y2="12" />
     </template>
+    <template v-else-if="routeKey === '/partner-stores'">
+      <path d="M3 9l1.8-5h14.4L21 9" />
+      <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
+      <path d="M5 12v8h14v-8" />
+      <path d="M10 20v-5h4v5" />
+    </template>
     <template v-else-if="routeKey === '/combos'">
       <rect x="3" y="8" width="18" height="12" rx="2" />
       <path d="M12 8v12" />

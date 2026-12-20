@@ -36,6 +36,7 @@ const searchPlaceholder = computed(() => {
   if (route.path === '/reports' && route.query.tab !== 'inventory') return '';
   const placeholders: Record<string, string> = {
     '/products': 'Tìm tên, mã SKU, thương hiệu, danh mục…',
+    '/partner-stores': 'Tìm mã, tên gian hàng, chủ quầy, liên hệ…',
     '/combos': 'Tìm combo, sản phẩm hoặc SKU…',
     '/orders': 'Tìm mã đơn, khách hàng, sản phẩm, kênh…',
     '/customers': 'Tìm mã khách, tên, email, số điện thoại…',
@@ -53,6 +54,7 @@ const pageSubtitle = computed(() => {
   const subtitles: Record<string, string> = {
     '/orders': 'Duyệt đơn, theo dõi giao hàng và in biên lai',
     '/products': 'Quản lý sản phẩm & tồn kho tại quầy',
+    '/partner-stores': 'Quản lý gian hàng liên kết, giờ mở bán & sản phẩm ký gửi',
     '/combos': 'Quản lý combo bán như một sản phẩm',
     '/customers': 'Danh sách khách hàng & lịch sử mua hàng',
     '/categories': 'Quản lý danh mục và phân loại sản phẩm',
@@ -70,6 +72,7 @@ const pageSubtitle = computed(() => {
 const allNavItems: NavItemConfig[] = [
   { key: '/', label: 'Tổng quan', mobileLabel: 'Tổng quan', to: '/' },
   { key: '/products', label: 'Sản phẩm & Kho', mobileLabel: 'Sản phẩm', to: '/products' },
+  { key: '/partner-stores', label: 'Gian hàng', mobileLabel: 'Gian hàng', to: '/partner-stores' },
   { key: '/combos', label: 'Combo', mobileLabel: 'Combo', to: '/combos' },
   { key: '/orders', label: 'Đơn hàng', mobileLabel: 'Đơn hàng', to: '/orders' },
   { key: '/customers', label: 'Khách hàng', mobileLabel: 'Khách hàng', to: '/customers' },

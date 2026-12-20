@@ -1,12 +1,12 @@
 // All catalog navigation state is shareable in the URL, including the result page.
 export interface CatalogFilters {
-  category: string; quick: string; query: string; brand: string;
+  category: string; quick: string; query: string; brand: string; store: string;
   maxPrice: number; inStock: boolean; outOfStock: boolean; sort: string; page: number;
 }
 // Keep page boundaries stable as the responsive grid changes column count.
 export const PAGE_SIZE = 12;
 export const DEFAULT_FILTERS: CatalogFilters = {
-  category:'all', quick:'all', query:'', brand:'', maxPrice:0, inStock:false, outOfStock:false, sort:'popular', page:1,
+  category:'all', quick:'all', query:'', brand:'', store:'', maxPrice:0, inStock:false, outOfStock:false, sort:'popular', page:1,
 };
 const stringOf = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const integerOf = (value: unknown, fallback: number) => {
@@ -17,6 +17,8 @@ const integerOf = (value: unknown, fallback: number) => {
 };
 export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters {
   const quick = stringOf(query.quick), sort = stringOf(query.sort), category = stringOf(query.category);
+  const rawStore = stringOf(query.store).toLowerCase();
+  const store = rawStore.length >= 2 && rawStore.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawStore) ? rawStore : '';
   // "Ưu đãi" is a filter, not a shelf category: older ?category=sale links open the sale filter.
   const legacySale = category === 'sale';
   return {
@@ -24,6 +26,7 @@ export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters
     quick: legacySale ? 'sale' : ['new','sale','featured','best'].includes(quick) ? quick : 'all',
     query: stringOf(query.q).slice(0,120),
     brand: stringOf(query.brand),
+    store,
     maxPrice: integerOf(query.maxPrice,0),
     inStock: query.inStock === '1',
     outOfStock: query.inStock === '0',
@@ -37,6 +40,7 @@ export function writeCatalogQuery(filters: CatalogFilters): Record<string,string
     ...(filters.quick !== 'all' ? {quick:filters.quick}:{}),
     ...(filters.query ? {q:filters.query}:{}),
     ...(filters.brand ? {brand:filters.brand}:{}),
+    ...(filters.store ? {store:filters.store}:{}),
     ...(filters.maxPrice ? {maxPrice:String(filters.maxPrice)}:{}),
     ...(filters.inStock ? {inStock:'1'}:filters.outOfStock?{inStock:'0'}:{}),
     ...(filters.sort !== 'popular' ? {sort:filters.sort}:{}),

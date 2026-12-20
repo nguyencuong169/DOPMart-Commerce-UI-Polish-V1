@@ -58,6 +58,7 @@ import {
   cartProductIdFromSelectionKey,
 } from "./combo-domain";
 import { ensureComboReference, findCombo } from "./combo-offers";
+import { partnerStoreIsOpen, publicPartnerStoreSummary, type PartnerStoreStateLike } from "./partner-store";
 function selection(b: any) {
   if (b?.productIds === undefined) return {};
   if (
@@ -493,9 +494,10 @@ export class CommerceController {
     return {...totals,reviewToken};
   }
   @Get("cart") async cart(@Headers("authorization") h?: string) {
+    const now = new Date();
     const rows = await this.db.cartItem.findMany({
       where: { customerId: await this.customer(h) },
-      include: { product: { include: { inventory: true, units: { orderBy: { sortOrder: "asc" } } } } },
+      include: { product: { include: { inventory: true, partnerStore: true, units: { orderBy: { sortOrder: "asc" } } } } },
     });
     return Promise.all(
       rows.map(async (row) => {
@@ -503,7 +505,8 @@ export class CommerceController {
         if (id === null) {
           const unit = resolveSaleUnit(row.product,row.unitId);
           const multiplier = unit?.multiplier ?? 1;
-          const availableBase = row.product.active && unit
+          const storeOpen = !row.product.partnerStore || partnerStoreIsOpen(row.product.partnerStore, now);
+          const availableBase = row.product.active && unit && storeOpen
             ? Math.max(0, (row.product.inventory?.quantity ?? 0) - (row.product.inventory?.reservedQuantity ?? 0))
             : 0;
           const availableInUnit = Math.floor(availableBase / multiplier);
@@ -519,6 +522,7 @@ export class CommerceController {
             unit: unit ?? null,
             product: {
               ...sanitizePublicProduct(row.product),
+              partnerStore: row.product.partnerStore ? publicPartnerStoreSummary(row.product.partnerStore, now) : null,
               imagePath: unit?.imagePath ?? (unit?.id===resolveSaleUnit(row.product)?.id ? row.product.imagePath : null),
               price: effectivePrice,
               oldPrice: effectiveOldPrice,
@@ -555,8 +559,12 @@ export class CommerceController {
     if (!isCombo) {
       const prod = await this.db.product.findFirst({
         where: { id: productId, active: true, category: { not: "combo" } },
+        include: { partnerStore: true },
       });
       if (!prod) throw new NotFoundException();
+      if (prod.partnerStore && !partnerStoreIsOpen(prod.partnerStore)) {
+        throw new ConflictException("Gian hàng liên kết hiện đang tạm nghỉ hoặc ngoài giờ mở bán.");
+      }
       if (unitId) {
         const unit = await this.db.productUnit.findFirst({
           where: { id: unitId, productId },
@@ -580,7 +588,7 @@ export class CommerceController {
   ) {
     const cart = await tx.cartItem.findMany({
       where: { customerId, ...selection(b) },
-      include: { product: { include: { units: true } } },
+      include: { product: { include: { partnerStore: true, units: true } } },
       orderBy: { productId: "asc" },
     });
     const selectedCart = b?.productIds
@@ -591,6 +599,7 @@ export class CommerceController {
       : cart;
     if (b?.productIds && selectedCart.length !== new Set(b.productIds).size)
       throw new ConflictException("Invalid cart selection");
+    const now = new Date();
     const managed = new Map<string, number>();
     const lines: {
       productId: string;
@@ -611,6 +620,8 @@ export class CommerceController {
       }
       if (!i.product.active || i.product.category === "combo")
         throw new ConflictException("Inactive product");
+      if (i.product.partnerStore && !partnerStoreIsOpen(i.product.partnerStore, now))
+        throw new ConflictException("Gian hàng liên kết hiện đang tạm nghỉ hoặc ngoài giờ mở bán.");
       const unit = resolveSaleUnit(i.product,i.unitId);
       if(!unit)throw new ConflictException("Sale unit unavailable");
       const unitPrice = unit.price;
@@ -642,7 +653,6 @@ export class CommerceController {
       quantity: number;
       unitPrice: number;
     }[] = [];
-    const now = new Date();
     for (const [id, qty] of managed) {
       const c = await findCombo(tx, id);
       if (!c) throw new ConflictException("Combo unavailable");
@@ -698,14 +708,18 @@ export class CommerceController {
   }
 
   private async decorateGroupItems(items: any[]) {
+    const now = new Date();
     return Promise.all(
       items.map(async (item) => {
         const comboId = managedComboId(item.productId);
         if (comboId === null) {
           const sale=resolveSaleUnit(item.product,item.unitId);
           const {units:_units,...product}=item.product;
-          return {...item,unitMultiplier:sale?.multiplier??null,availableUnitStock:sale?Math.floor(Math.max(0,(product.inventory?.quantity??0)-(product.inventory?.reservedQuantity??0))/sale.multiplier):0,product:{
-            ...product,active:product.active&&!!sale,price:sale?.price??product.price,
+          const storeOpen=!product.partnerStore||partnerStoreIsOpen(product.partnerStore,now);
+          return {...item,unitMultiplier:sale?.multiplier??null,availableUnitStock:sale&&storeOpen?Math.floor(Math.max(0,(product.inventory?.quantity??0)-(product.inventory?.reservedQuantity??0))/sale.multiplier):0,product:{
+            ...product,
+            partnerStore:product.partnerStore?publicPartnerStoreSummary(product.partnerStore,now):null,
+            active:product.active&&!!sale&&storeOpen,price:sale?.price??product.price,
             unit:sale?.name??product.unit,imagePath:sale?.imagePath??product.imagePath,
           }};
         }
@@ -742,6 +756,8 @@ export class CommerceController {
                     unit: true,
                     imagePath: true,
                     active: true,
+                    partnerStoreId: true,
+                    partnerStore: true,
                     inventory: { select: { quantity: true, reservedQuantity:true } },
                     units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]},
                   },
@@ -761,6 +777,8 @@ export class CommerceController {
                 unit: true,
                 imagePath: true,
                 active: true,
+                partnerStoreId: true,
+                partnerStore: true,
                 inventory: { select: { quantity: true, reservedQuantity:true } },
                     units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]},
               },
@@ -796,7 +814,7 @@ export class CommerceController {
   private async planGroupOrder(tx: Prisma.TransactionClient, groupId: string) {
     const items = await tx.groupOrderItem.findMany({
       where: { groupId },
-      include: { product: {include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}} },
+      include: { product: {include:{partnerStore:true,units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}} },
       orderBy: { productId: "asc" },
     });
     return this.planGroupItems(tx, items);
@@ -804,7 +822,7 @@ export class CommerceController {
 
   private async planGroupItems(
     tx: Prisma.TransactionClient,
-    items: { productId: string; unitId: string; quantity: number; product: SellableProduct & { active: boolean; category: string } }[],
+    items: { productId: string; unitId: string; quantity: number; product: SellableProduct & { active: boolean; category: string; partnerStore?: PartnerStoreStateLike | null } }[],
     { now = new Date(), includeCost = true } = {},
   ) {
     if (!items.length) throw new ConflictException("Group cart is empty");
@@ -834,6 +852,8 @@ export class CommerceController {
       }
       if (!item.product.active || item.product.category === "combo")
         throw new ConflictException("A product is unavailable");
+      if (item.product.partnerStore && !partnerStoreIsOpen(item.product.partnerStore, now))
+        throw new ConflictException("Gian hàng liên kết hiện đang tạm nghỉ hoặc ngoài giờ mở bán.");
       const sale=resolveSaleUnit(item.product,item.unitId);
       if(!sale)throw new ConflictException("Group sale unit unavailable");
       lines.push({productId:item.productId,quantity:item.quantity,unitPrice:sale.price,
@@ -944,7 +964,7 @@ export class CommerceController {
       });
       const cart = await tx.cartItem.findMany({
         where: { customerId: ownerId },
-        include: { product: { include: { units: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] } } } },
+        include: { product: { include: { partnerStore: true, units: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] } } } },
         orderBy: [{ productId: "asc" }, { unitId: "asc" }],
       });
       // An invite is independent of stale personal-cart lines. Only carry lines
@@ -1143,8 +1163,10 @@ export class CommerceController {
             if(quantity)await ensureComboReference(tx,productId,quantity);
           }else{
             const product=await tx.product.findFirst({where:{id:productId,active:true,category:{not:"combo"}},
-              include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}});
+              include:{partnerStore:true,units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}});
             if(!product&&quantity)throw new NotFoundException("Product unavailable");
+            if(quantity&&product?.partnerStore&&!partnerStoreIsOpen(product.partnerStore))
+              throw new ConflictException("Gian hàng liên kết hiện đang tạm nghỉ hoặc ngoài giờ mở bán.");
             const sale=product?resolveSaleUnit(product,requested):null;
             if(!sale&&quantity)throw new ConflictException("Group sale unit unavailable");
             // Existing no-unit group rows still mean the advertised default, and are edited in place.
@@ -1642,7 +1664,11 @@ export class CommerceAdminController {
     }
     return orders.map(({ groupOrder, sourceChannel, items, ...order }) => ({
       ...order,
-      items: items.map(({ product, ...item }) => ({ ...item, imagePath: orderItemImage({ ...item, product }) })),
+      items: items.map(({ product, ...item }) => ({
+        ...item,
+        imagePath: orderItemImage({ ...item, product }),
+        partnerStore: product?.partnerStore ?? null,
+      })),
       // A persisted checkout source or a legacy linked room proves an app sale.
       channel: sourceChannel === DOP_APP_ORDER_SOURCE || (sourceChannel === null && groupOrder) ? "DOP App" : null,
       statusHistory: histories.get(order.id) ?? [],

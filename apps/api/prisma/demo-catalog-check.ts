@@ -6,6 +6,7 @@ import { catalogShelf } from '../src/catalog-shelves';
 export async function verifyDemoCatalog(db: Client) {
   const { rows:[counts] } = await db.query(`SELECT
     (SELECT count(*)::int FROM "Category") AS categories,
+    (SELECT count(*)::int FROM "PartnerStore") AS "partnerStores",
     (SELECT count(*)::int FROM "Product" WHERE active AND category <> 'combo') AS products,
     (SELECT count(*)::int FROM "ProductUnit") AS units,
     (SELECT count(*)::int FROM "Combo") AS combos,
@@ -24,7 +25,7 @@ export async function verifyDemoCatalog(db: Client) {
     (SELECT count(*)::int FROM "GroupOrderItem") AS "groupCartLines",
     (SELECT count(*)::int FROM "Inventory" WHERE quantity=0) AS "outOfStock"`);
   const minimums: Record<string, number> = {
-    categories:7, products:29, units:29, combos:11, vouchers:13, orders:11, orderStates:5,
+    categories:7, partnerStores:3, products:29, units:29, combos:11, vouchers:13, orders:11, orderStates:5,
     staffLogins:6, customers:3, addresses:3, savedVouchers:3, openGroups:1, lockedGroups:1, orderedGroups:1, groupCartLines:5,outOfStock:1,
   };
   for (const [name, minimum] of Object.entries(minimums)) {

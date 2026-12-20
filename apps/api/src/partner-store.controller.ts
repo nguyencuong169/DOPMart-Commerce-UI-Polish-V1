@@ -1,0 +1,321 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Delete,
+  Get,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Prisma } from '@prisma/client';
+import { RequireRoles, StaffGuard } from './auth';
+import { COMBO_PREFIX } from './combo-domain';
+import { sanitizePublicProduct } from './commerce-domain';
+import { publishDashboardChanges } from './notification-events';
+import {
+  normalizePartnerStorePayload,
+  PARTNER_STORE_STATUSES,
+  type PartnerStoreStatus,
+  publicPartnerStoreSummary,
+  validatePartnerStoreId,
+} from './partner-store';
+import { PrismaService } from './prisma.service';
+import { resolveSaleUnit, type SellableProduct } from './sale-unit';
+
+const MANAGERS = ['SUPER_ADMIN', 'STORE_MANAGER', 'PRODUCT_MANAGER'] as const;
+const READERS = ['SUPER_ADMIN', 'STORE_MANAGER', 'PRODUCT_MANAGER', 'WAREHOUSE_STAFF', 'SALES_STAFF'] as const;
+
+function publicPreviewListing(
+  p: SellableProduct & {
+    inventory: { quantity: number; reservedQuantity: number } | null;
+    partnerStoreId?: string | null;
+  },
+  storeOpen: boolean,
+) {
+  const sale = resolveSaleUnit(p);
+  const rawAvail = p.inventory ? Math.max(0, p.inventory.quantity - p.inventory.reservedQuantity) : 0;
+  return {
+    ...sanitizePublicProduct(p),
+    ...(sale?.id ? { unit: sale.name, price: sale.price, oldPrice: sale.oldPrice ?? null } : {}),
+    imagePath: sale?.imagePath ?? p.imagePath ?? null,
+    inventory: p.inventory
+      ? {
+          quantity: p.inventory.quantity,
+          availableQuantity: storeOpen ? rawAvail : 0,
+          stockedQuantity: rawAvail,
+        }
+      : null,
+  };
+}
+
+@ApiTags('Partner Stores')
+@Controller('partner-stores')
+export class PartnerStoreController {
+  constructor(private readonly db: PrismaService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'List public partner stores (active and paused) with preview products' })
+  async listPublic() {
+    const now = new Date();
+    const stores = await this.db.partnerStore.findMany({
+      where: { status: { in: ['ACTIVE', 'PAUSED'] } },
+      include: {
+        products: {
+          where: { active: true, category: { not: 'combo' }, NOT: { id: { startsWith: COMBO_PREFIX } } },
+          include: {
+            inventory: true,
+            units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
+          },
+          orderBy: [{ isFeatured: 'desc' }, { isNew: 'desc' }, { id: 'asc' }],
+        },
+      },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
+
+    return stores.map((store) => {
+      const summary = publicPartnerStoreSummary(store, now);
+      let inStockCount = 0;
+      for (const p of store.products) {
+        const sale = resolveSaleUnit(p);
+        const mult = sale?.multiplier ?? 1;
+        const avail = Math.max(0, (p.inventory?.quantity ?? 0) - (p.inventory?.reservedQuantity ?? 0));
+        if (avail >= mult) inStockCount++;
+      }
+      return {
+        ...summary,
+        activeProductCount: store.products.length,
+        inStockProductCount: inStockCount,
+        availableProductCount: summary.isOpenNow ? inStockCount : 0,
+        previewProducts: store.products.slice(0, 4).map((p) => publicPreviewListing(p, summary.isOpenNow)),
+      };
+    });
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get single public partner store detail' })
+  async detailPublic(@Param('id') rawId: string) {
+    const id = validatePartnerStoreId(rawId);
+    const now = new Date();
+    const store = await this.db.partnerStore.findFirst({
+      where: { id, status: { in: ['ACTIVE', 'PAUSED'] } },
+      include: {
+        products: {
+          where: { active: true, category: { not: 'combo' }, NOT: { id: { startsWith: COMBO_PREFIX } } },
+          include: {
+            inventory: true,
+            units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
+          },
+          orderBy: [{ isFeatured: 'desc' }, { isNew: 'desc' }, { id: 'asc' }],
+        },
+      },
+    });
+    if (!store) throw new NotFoundException('Gian hàng không tồn tại hoặc đã ngừng hoạt động.');
+    const summary = publicPartnerStoreSummary(store, now);
+    let inStockCount = 0;
+    for (const p of store.products) {
+      const sale = resolveSaleUnit(p);
+      const mult = sale?.multiplier ?? 1;
+      const avail = Math.max(0, (p.inventory?.quantity ?? 0) - (p.inventory?.reservedQuantity ?? 0));
+      if (avail >= mult) inStockCount++;
+    }
+    return {
+      ...summary,
+      activeProductCount: store.products.length,
+      inStockProductCount: inStockCount,
+      availableProductCount: summary.isOpenNow ? inStockCount : 0,
+      previewProducts: store.products.slice(0, 8).map((p) => publicPreviewListing(p, summary.isOpenNow)),
+    };
+  }
+}
+
+@ApiTags('Admin Partner Stores')
+@ApiBearerAuth()
+@Controller('admin/partner-stores')
+@UseGuards(StaffGuard)
+export class PartnerStoreAdminController {
+  constructor(private readonly db: PrismaService) {}
+
+  private formatAdminStore(
+    store: Prisma.PartnerStoreGetPayload<{
+      include: { products: { select: { id: true; active: true; target: true; inventory: true } } };
+    }>,
+    now = new Date(),
+  ) {
+    const summary = publicPartnerStoreSummary(store, now);
+    const totalProducts = store.products.length;
+    let activeProducts = 0;
+    let lowStockProducts = 0;
+    let outOfStockProducts = 0;
+    for (const p of store.products) {
+      if (!p.active) continue;
+      activeProducts++;
+      const qty = p.inventory?.quantity ?? 0;
+      const avail = Math.max(0, qty - (p.inventory?.reservedQuantity ?? 0));
+      const target = p.target > 0 ? p.target : 10;
+      if (avail <= 0) outOfStockProducts++;
+      if (qty < target) lowStockProducts++;
+    }
+    return {
+      ...summary,
+      createdAt: store.createdAt.toISOString(),
+      updatedAt: store.updatedAt.toISOString(),
+      totalProducts,
+      activeProducts,
+      lowStockProducts,
+      outOfStockProducts,
+    };
+  }
+
+  @Get()
+  @RequireRoles(...READERS)
+  async listAdmin() {
+    const now = new Date();
+    const rows = await this.db.partnerStore.findMany({
+      include: {
+        products: {
+          where: { NOT: { id: { startsWith: COMBO_PREFIX } } },
+          select: { id: true, active: true, target: true, inventory: true },
+        },
+      },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
+    return rows.map((row) => this.formatAdminStore(row, now));
+  }
+
+  @Post()
+  @RequireRoles(...MANAGERS)
+  async create(@Body() body: unknown, @Req() req: { staff: { id: string } }) {
+    const raw = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const id = validatePartnerStoreId(raw.id);
+    const payload = normalizePartnerStorePayload(raw, 'create');
+
+    try {
+      const created = await this.db.$transaction(async (tx) => {
+        if (await tx.partnerStore.findUnique({ where: { id } })) {
+          throw new ConflictException(`Mã gian hàng “${id}” đã tồn tại.`);
+        }
+        const row = await tx.partnerStore.create({
+          data: { id, ...(payload as any) },
+          include: {
+            products: {
+              where: { NOT: { id: { startsWith: COMBO_PREFIX } } },
+              select: { id: true, active: true, target: true, inventory: true },
+            },
+          },
+        });
+        await tx.auditLog.create({
+          data: { staffId: req.staff.id, action: `PARTNER_STORE_CREATE:${id}` },
+        });
+        return row;
+      });
+      return this.formatAdminStore(created);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException(`Mã gian hàng “${id}” đã tồn tại.`);
+      }
+      throw error;
+    }
+  }
+
+  @Patch(':id')
+  @RequireRoles(...MANAGERS)
+  async update(@Param('id') rawId: string, @Body() body: unknown, @Req() req: { staff: { id: string } }) {
+    const id = validatePartnerStoreId(rawId);
+    const raw = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const payload = normalizePartnerStorePayload(raw, 'update');
+    if (!Object.keys(payload).length) {
+      throw new BadRequestException('Không có thông tin nào thay đổi.');
+    }
+    const expectedStatus = typeof raw.expectedStatus === 'string' ? raw.expectedStatus.trim().toUpperCase() : undefined;
+
+    const updated = await this.db.$transaction(async (tx) => {
+      const existing = await tx.partnerStore.findUnique({ where: { id } });
+      if (!existing) throw new NotFoundException('Không tìm thấy gian hàng.');
+      if (expectedStatus && existing.status !== expectedStatus) {
+        throw new ConflictException('Trạng thái gian hàng vừa được thay đổi ở phiên khác. Vui lòng tải lại trước khi lưu.');
+      }
+      const row = await tx.partnerStore.update({
+        where: { id },
+        data: payload,
+        include: {
+          products: {
+            where: { NOT: { id: { startsWith: COMBO_PREFIX } } },
+            select: { id: true, active: true, target: true, inventory: true },
+          },
+        },
+      });
+      await tx.auditLog.create({
+        data: { staffId: req.staff.id, action: `PARTNER_STORE_UPDATE:${id}` },
+      });
+      await publishDashboardChanges(tx, 'stock');
+      return row;
+    });
+    return this.formatAdminStore(updated);
+  }
+
+  @Patch(':id/status')
+  @RequireRoles(...MANAGERS)
+  async updateStatus(@Param('id') rawId: string, @Body() body: unknown, @Req() req: { staff: { id: string } }) {
+    const id = validatePartnerStoreId(rawId);
+    const raw = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const nextStatus = typeof raw.status === 'string' ? raw.status.trim().toUpperCase() : '';
+    if (!PARTNER_STORE_STATUSES.includes(nextStatus as PartnerStoreStatus)) {
+      throw new BadRequestException('Trạng thái gian hàng không hợp lệ.');
+    }
+    const expectedStatus = typeof raw.expectedStatus === 'string' ? raw.expectedStatus.trim().toUpperCase() : undefined;
+
+    const updated = await this.db.$transaction(async (tx) => {
+      const existing = await tx.partnerStore.findUnique({ where: { id } });
+      if (!existing) throw new NotFoundException('Không tìm thấy gian hàng.');
+      if (expectedStatus && existing.status !== expectedStatus) {
+        throw new ConflictException('Trạng thái gian hàng vừa thay đổi. Vui lòng tải lại danh sách rồi thử lại.');
+      }
+      const row = await tx.partnerStore.update({
+        where: { id },
+        data: { status: nextStatus },
+        include: {
+          products: {
+            where: { NOT: { id: { startsWith: COMBO_PREFIX } } },
+            select: { id: true, active: true, target: true, inventory: true },
+          },
+        },
+      });
+      await tx.auditLog.create({
+        data: { staffId: req.staff.id, action: `PARTNER_STORE_STATUS:${id}:${nextStatus}` },
+      });
+      await publishDashboardChanges(tx, 'stock');
+      return row;
+    });
+    return this.formatAdminStore(updated);
+  }
+
+  @Delete(':id')
+  @RequireRoles(...MANAGERS)
+  async remove(@Param('id') rawId: string, @Req() req: { staff: { id: string } }) {
+    const id = validatePartnerStoreId(rawId);
+    await this.db.$transaction(
+      async (tx) => {
+        const existing = await tx.partnerStore.findUnique({ where: { id } });
+        if (!existing) throw new NotFoundException('Không tìm thấy gian hàng.');
+        const linked = await tx.product.count({ where: { partnerStoreId: id } });
+        if (linked > 0) {
+          throw new ConflictException(
+            `Gian hàng “${existing.name}” còn ${linked} sản phẩm liên kết (kể cả SKU đã ngừng bán). Hãy gỡ liên kết các SKU hoặc chuyển gian hàng sang trạng thái Tạm nghỉ / Lưu trữ.`,
+          );
+        }
+        await tx.partnerStore.delete({ where: { id } });
+        await tx.auditLog.create({
+          data: { staffId: req.staff.id, action: `PARTNER_STORE_DELETE:${id}` },
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+    return { ok: true };
+  }
+}

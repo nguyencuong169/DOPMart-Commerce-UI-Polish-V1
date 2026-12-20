@@ -1,5 +1,30 @@
 export type ViewName = 'storefront' | 'account' | 'cart' | 'checkout' | 'orders' | 'login' | 'deals' | 'catalog' | 'pdp';
 export interface Category { id:string; name:string; icon?:string; sortOrder?:number }
+
+export type PartnerStoreTone = 'orange' | 'navy' | 'green' | 'purple' | 'community';
+export type PartnerStoreAvailability = 'open' | 'paused' | 'outside_hours' | 'archived';
+
+export interface PartnerStoreSummary {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  ownerName: string;
+  contactInfo: string;
+  themeTone: PartnerStoreTone;
+  status: string;
+  dailyHours: string | null;
+  sortOrder: number;
+  availability: PartnerStoreAvailability;
+  isOpenNow: boolean;
+}
+
+export interface PartnerStorePublic extends PartnerStoreSummary {
+  activeProductCount: number;
+  inStockProductCount: number;
+  availableProductCount: number;
+  previewProducts: Product[];
+}
 export interface ProductUnit {
   id: string;
   productId: string;
@@ -41,7 +66,9 @@ export interface Product {
   protein: string;
   imagePath?: string | null;
   comboItems?: { productId: string; qty: number }[];
-  inventory?: { quantity: number; availableQuantity?: number } | null;
+  inventory?: { quantity: number; availableQuantity?: number; stockedQuantity?: number } | null;
+  partnerStoreId?: string | null;
+  partnerStore?: PartnerStoreSummary | null;
   variantGroup?: string | null;
   variantLabel?: string | null;
   baseUnit?: string | null;

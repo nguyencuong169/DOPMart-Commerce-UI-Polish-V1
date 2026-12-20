@@ -5,6 +5,7 @@ import { InventoryController } from './inventory.controller';
 import { StockReceiptsController } from './stock-receipts.controller';
 import { ComboController } from './combo.controller';
 import { ComboAdminController } from './combo-admin.controller';
+import { PartnerStoreController, PartnerStoreAdminController } from './partner-store.controller';
 import { AuthService, AuthController, StaffGuard, AdminSecurityController } from './auth';
 import { Module, Controller, Get } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -16,5 +17,5 @@ class HealthController {
   constructor(private readonly db:PrismaService){}
   @Get() async check(){await this.db.$queryRaw`SELECT 1`;return {status:'ok',database:'connected'};}
 }
-@Module({imports:[ConfigModule.forRoot({isGlobal:true})],controllers:[StaffController,ContentController,ContentAdminController,CustomerController,CommerceController,CommerceAdminController,InventoryController,StockReceiptsController,HealthController,CatalogController,AuthController,AdminSecurityController,ComboController,ComboAdminController],providers:[PrismaService,AuthService,StaffGuard,NotificationEvents]})
+@Module({imports:[ConfigModule.forRoot({isGlobal:true})],controllers:[StaffController,ContentController,ContentAdminController,CustomerController,CommerceController,CommerceAdminController,InventoryController,StockReceiptsController,HealthController,CatalogController,AuthController,AdminSecurityController,ComboController,ComboAdminController,PartnerStoreController,PartnerStoreAdminController],providers:[PrismaService,AuthService,StaffGuard,NotificationEvents]})
 export class AppModule {}

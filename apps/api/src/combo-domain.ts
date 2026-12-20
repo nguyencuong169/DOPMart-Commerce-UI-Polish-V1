@@ -1,3 +1,4 @@
+import { partnerStoreIsOpen, type PartnerStoreStateLike } from './partner-store.ts';
 import { resolveSaleUnit, type SaleUnit } from './sale-unit.ts';
 /** A managed combo is a purchasable offer, not an independent inventory SKU. */
 export const COMBO_PREFIX='combo:';
@@ -7,7 +8,7 @@ export const managedComboId=(id:string)=>id.startsWith(COMBO_PREFIX)?id.slice(CO
 export const cartProductIdFromSelectionKey=(key:string)=>managedComboId(key)!==null?key:key.split(':',1)[0];
 
 
-type Component={productId:string;qty:number;discountPct?:number|null;product:{id:string;name:string;price:number;unit?:string;units?:SaleUnit[];active:boolean;category:string;inventory?:{quantity:number;reservedQuantity?:number}|null}};
+type Component={productId:string;qty:number;discountPct?:number|null;product:{id:string;name:string;price:number;unit?:string;units?:SaleUnit[];active:boolean;category:string;partnerStore?:Pick<PartnerStoreStateLike,'status'|'dailyHours'>|null;inventory?:{quantity:number;reservedQuantity?:number}|null}};
 export type ComboOffer={id:string;name:string;desc:string|null;comboPrice:number;isActive:boolean;status:string;startDate:Date|null;endDate:Date|null;quantityLimit:number;quantitySold:number;dailyHours?:string|null;items:Component[]};
 
 export function comboComponentUnit(c:Component){return resolveSaleUnit(c.product)!;}
@@ -27,7 +28,7 @@ export function comboIsVisible(c:ComboOffer,now=new Date()){
  return c.isActive&&c.status==='active'&&withinDailyHours(c.dailyHours,now)&&(!c.startDate||c.startDate<=now)&&(!c.endDate||c.endDate>=now)&&
   Number.isSafeInteger(c.comboPrice)&&c.comboPrice>0&&c.items.length>=2&&
   new Set(c.items.map(i=>i.productId)).size===c.items.length&&
-  c.items.every(i=>i.product.active&&i.product.category!=='combo'&&Number.isSafeInteger(i.qty)&&i.qty>0&&Number.isSafeInteger(comboComponentUnit(i).price)&&comboComponentUnit(i).price>=0&&Number.isSafeInteger(baseNeeded(i))&&baseNeeded(i)>0);
+  c.items.every(i=>i.product.active&&i.product.category!=='combo'&&(!i.product.partnerStore||partnerStoreIsOpen(i.product.partnerStore,now))&&Number.isSafeInteger(i.qty)&&i.qty>0&&Number.isSafeInteger(comboComponentUnit(i).price)&&comboComponentUnit(i).price>=0&&Number.isSafeInteger(baseNeeded(i))&&baseNeeded(i)>0);
 }
 export function comboAvailabilityReason(c:ComboOffer,now=new Date()){
  if(!c.isActive||c.status!=='active')return 'paused';

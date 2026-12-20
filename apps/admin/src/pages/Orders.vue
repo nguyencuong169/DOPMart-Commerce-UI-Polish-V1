@@ -50,6 +50,7 @@ type Order = {
     unitName?: string | null;
     unitMultiplier?: number;
     sourceComboId?: string | null;
+    partnerStore?: { id: string; name: string } | null;
     quantity: number;
     unitPrice: number;
   }[];
@@ -89,6 +90,26 @@ const currentPage = ref(1);
 const panelOpen = ref(false);
 const selectedOrder = ref<Order | null>(null);
 const selectedDiscount = computed(() => selectedOrder.value ? receiptDiscountReconciliation(selectedOrder.value) : null);
+const selectedOrderPartnerGroups = computed(() => {
+  const order = selectedOrder.value;
+  if (!order?.items?.length) return [];
+  const groups = new Map<string, { id: string; name: string; lines: { id: string; name: string; unit: string }[] }>();
+  for (const item of order.items) {
+    if (!item.partnerStore?.id || !item.partnerStore?.name) continue;
+    const group = groups.get(item.partnerStore.id) ?? {
+      id: item.partnerStore.id,
+      name: item.partnerStore.name,
+      lines: [],
+    };
+    group.lines.push({
+      id: item.id,
+      name: orderItemName(item),
+      unit: receiptUnit(item),
+    });
+    groups.set(item.partnerStore.id, group);
+  }
+  return [...groups.values()];
+});
 const receiptPanel = ref<HTMLElement | null>(null);
 const receiptPaper = ref<HTMLElement | null>(null);
 const receiptPrintError = ref("");
@@ -891,6 +912,25 @@ onUnmounted(() => {
             </li>
           </ol>
         </section>
+        <section
+          v-if="selectedOrderPartnerGroups.length"
+          class="order-partner-routing"
+          aria-label="Món từ gian hàng liên kết"
+        >
+          <h3>Phối hợp gian hàng liên kết ({{ selectedOrderPartnerGroups.length }} quầy)</h3>
+          <div v-for="group in selectedOrderPartnerGroups" :key="group.id" class="order-partner-group">
+            <div class="order-partner-group-head">
+              <strong>{{ group.name }}</strong>
+              <PosStatusTag :label="`${group.lines.length} món`" tone="sky" size="sm" />
+            </div>
+            <ul>
+              <li v-for="line in group.lines" :key="line.id">
+                <span>{{ line.name }}</span>
+                <small class="mono">{{ line.unit }}</small>
+              </li>
+            </ul>
+          </div>
+        </section>
         <PosError v-if="receiptPrintError" :message="receiptPrintError" tone="coral" />
         <div ref="receiptPaper" class="receipt-80mm">
           <div class="r80-store-head">
@@ -1657,6 +1697,14 @@ onUnmounted(() => {
 .order-history-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-bottom:1px dashed var(--line-bright);overflow-wrap:anywhere}
 .order-history-list li:last-child{border-bottom:0}
 .order-history-list time{color:var(--text-sub);font-size:var(--fs-xs);flex-basis:100%}
+.order-partner-routing{padding:12px;margin-bottom:12px;border:1px dashed var(--line-bright);border-radius:8px;background:var(--surface-pos);color:var(--text-ink)}
+.order-partner-routing h3{font-size:var(--fs-sm);margin:0 0 8px}
+.order-partner-group{padding-top:8px;margin-top:8px;border-top:1px dashed var(--line-crisp)}
+.order-partner-group:first-of-type{padding-top:0;margin-top:0;border-top:0}
+.order-partner-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:var(--fs-xs)}
+.order-partner-group ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:var(--fs-xs);color:var(--text-sub)}
+.order-partner-group li{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+@media print{.order-partner-routing{display:none!important}}
 </style>
 <style scoped>
 /* Orders: cap the list panel on desktop and let its data region scroll independently. */

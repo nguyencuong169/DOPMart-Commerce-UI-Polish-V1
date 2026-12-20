@@ -8,13 +8,14 @@ import {PrismaService} from './prisma.service';
 import type { Prisma } from '@prisma/client';
 import {StaffGuard,RequireRoles} from './auth';
 import {COMBO_PREFIX} from './combo-domain';
+import {validatePartnerStoreId} from './partner-store';
 import {loadStockMovementWorklist} from './admin-stock-movement-worklist';
 import {lockProductImportReceipt, productImportReceipt, saveProductImportReceipt, type ProductImportIntent} from './product-import-receipt';
 const managers=['SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER'];
 const warehouse=['SUPER_ADMIN','STORE_MANAGER','WAREHOUSE_STAFF'];
 function str(v:unknown,max=200){if(typeof v!=='string'||!v.trim()||v.length>max)throw new BadRequestException('Invalid text');return v.trim();}
 function integer(v:unknown,min=0,max=2147483647){if(typeof v!=='number'||!Number.isInteger(v)||v<min||v>max)throw new BadRequestException('Invalid integer');return v;}
-function product(b:any){if(!b||typeof b.active!=='boolean')throw new BadRequestException();const data:any={name:str(b.name),category:str(b.category),price:integer(b.price),active:b.active};if(data.category==='combo')throw new BadRequestException('Combo category is reserved for managed combos');if(b.costPrice!==undefined)data.costPrice=integer(b.costPrice);const extra:Record<string,string|number|boolean|null>={};for(const k of ['unit','brand','origin','shelfLife','calories','sugar','sodium','protein','badge','desc'])if(b[k]!==undefined){if(typeof b[k]!=='string'||b[k].length>(k==='desc'?5000:500))throw new BadRequestException('Invalid '+k);extra[k]=b[k];}for(const k of ['isNew','isFeatured'])if(b[k]!==undefined){if(typeof b[k]!=='boolean')throw new BadRequestException('Invalid '+k);extra[k]=b[k];}if(b.target!==undefined)extra.target=integer(b.target,1,1000000);if(b.imagePath!==undefined)throw new BadRequestException('Use the product image upload endpoint');if(b.oldPrice!==undefined)extra.oldPrice=b.oldPrice===null?null:integer(b.oldPrice);return {...data,...extra};}
+function product(b:any){if(!b||typeof b.active!=='boolean')throw new BadRequestException();const data:any={name:str(b.name),category:str(b.category),price:integer(b.price),active:b.active};if(data.category==='combo')throw new BadRequestException('Combo category is reserved for managed combos');if(b.costPrice!==undefined)data.costPrice=integer(b.costPrice);const extra:Record<string,string|number|boolean|null>={};for(const k of ['unit','brand','origin','shelfLife','calories','sugar','sodium','protein','badge','desc'])if(b[k]!==undefined){if(typeof b[k]!=='string'||b[k].length>(k==='desc'?5000:500))throw new BadRequestException('Invalid '+k);extra[k]=b[k];}for(const k of ['isNew','isFeatured'])if(b[k]!==undefined){if(typeof b[k]!=='boolean')throw new BadRequestException('Invalid '+k);extra[k]=b[k];}if(b.target!==undefined)extra.target=integer(b.target,1,1000000);if(b.imagePath!==undefined)throw new BadRequestException('Use the product image upload endpoint');if(b.oldPrice!==undefined)extra.oldPrice=b.oldPrice===null?null:integer(b.oldPrice);if(b.partnerStoreId!==undefined)extra.partnerStoreId=b.partnerStoreId===null||b.partnerStoreId===''?null:validatePartnerStoreId(b.partnerStoreId);return {...data,...extra};}
 function categoryMeta(b:any){const data:{icon?:string,sortOrder?:number}={};if(b.icon!==undefined){if(typeof b.icon!=='string'||b.icon.length>255)throw new BadRequestException('Invalid icon');const trimmed=b.icon.trim();if(trimmed.startsWith('uploads/')&&(trimmed.includes('\\')||trimmed.split('/').includes('..')||!trimmed.startsWith('uploads/categories/')))throw new BadRequestException('Invalid icon path');data.icon=trimmed;}if(b.sortOrder!==undefined)data.sortOrder=integer(b.sortOrder,0,100000);return data;}
 
 type NormalizedProductUnit = {
@@ -150,7 +151,7 @@ export class InventoryController {
    }catch(error){console.warn('[product-image] old image cleanup deferred',previous,error);}
   }
  }
- @Get('products') async list(){const rows=await this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true,units:{orderBy:[{sortOrder:'asc'},{multiplier:'asc'}]}},orderBy:{id:'asc'}});return rows;}
+ @Get('products') async list(){const rows=await this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true,partnerStore:{select:{id:true,name:true,status:true,dailyHours:true,themeTone:true}},units:{orderBy:[{sortOrder:'asc'},{multiplier:'asc'}]}},orderBy:{id:'asc'}});return rows;}
  @Get('categories') categories(){return this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});}
  @Post('products/import-row') @RequireRoles(...managers)
  async importRow(@Body() b:any,@Req() req:any){
@@ -200,6 +201,10 @@ export class InventoryController {
     id='SKU-ID'+String(max+1n).padStart(2,'0');
    }
    if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');
+   if(data.partnerStoreId){
+    const ps=await tx.partnerStore.findUnique({where:{id:data.partnerStoreId},select:{status:true}});
+    if(!ps||ps.status==='ARCHIVED')throw new BadRequestException('Gian hàng liên kết không tồn tại hoặc đã lưu trữ.');
+   }
    if(await tx.product.findUnique({where:{id}}))throw new ConflictException('Duplicate ID');
    const p=await tx.product.create({data:{id,unit:'',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',badge:'',desc:'',...data,costKnown:data.costPrice!==undefined&&data.costPrice>0,inventory:{create:{quantity:initialStock}}}});
    if(units)await syncProductUnits(tx,id,units);
@@ -248,6 +253,10 @@ export class InventoryController {
     if(saved)return saved;
    }
    if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');
+   if(data.partnerStoreId){
+    const ps=await tx.partnerStore.findUnique({where:{id:data.partnerStoreId},select:{status:true}});
+    if(!ps||ps.status==='ARCHIVED')throw new BadRequestException('Gian hàng liên kết không tồn tại hoặc đã lưu trữ.');
+   }
    // Both explicit unit edits and image writes serialize on the product row.
    const [current]=await tx.$queryRaw<{category:string}[]>`
     SELECT "category" FROM "Product" WHERE "id"=${id} FOR UPDATE

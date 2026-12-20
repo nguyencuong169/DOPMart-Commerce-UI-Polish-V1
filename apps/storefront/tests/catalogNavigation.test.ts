@@ -39,3 +39,10 @@ it('opens old ?category=sale links as the sale filter, since Ưu đãi is not a 
   expect(writeCatalogQuery(readCatalogQuery({category:'sale',maxPrice:'20000'}))).toEqual({quick:'sale',maxPrice:'20000'});
   expect(readCatalogQuery({category:'drinks',quick:'sale'})).toMatchObject({category:'drinks',quick:'sale'});
 });
+
+it('round trips valid partner store slugs and rejects malformed store parameters',()=>{
+  const state = {...DEFAULT_FILTERS, store:'bep-nha-may'};
+  expect(readCatalogQuery(writeCatalogQuery(state))).toEqual(state);
+  expect(readCatalogQuery({store:'  Bep-Nha-May  '}).store).toBe('bep-nha-may');
+  expect(readCatalogQuery({store:'invalid_slug!'}).store).toBe('');
+});

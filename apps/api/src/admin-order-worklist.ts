@@ -17,6 +17,8 @@ export const adminOrderIncludes = {
     orderBy: { id: 'asc' },
     include: { product: { select: {
       imagePath: true,
+      partnerStoreId: true,
+      partnerStore: { select: { id: true, name: true } },
       units: { select: { id: true, name: true, multiplier: true, imagePath: true } },
     } } },
   },
