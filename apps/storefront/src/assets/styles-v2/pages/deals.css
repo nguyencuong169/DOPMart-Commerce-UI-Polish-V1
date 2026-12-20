@@ -1472,7 +1472,7 @@
 
 #deals-view.v2-deals-view .v2-deals-kicker {
   margin: 0 0 .65rem;
-  font: 800 .72rem/1.35 var(--font-body);
+  font: 800 .75rem/1.35 var(--font-body);
   letter-spacing: .17em;
 }
 
@@ -1484,7 +1484,7 @@
   margin: 0;
   color: inherit;
   font: italic 900 clamp(2.85rem, 7vw, 6.1rem)/.98 var(--font-heading);
-  letter-spacing: -.065em;
+  letter-spacing: var(--v2-stage-display-tracking);
 }
 
 #deals-view.v2-deals-view .v2-deals-stage-desc {

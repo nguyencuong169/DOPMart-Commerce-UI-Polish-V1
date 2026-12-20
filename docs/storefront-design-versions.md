@@ -49,6 +49,14 @@ là minh họa trong mockup, chưa có nghiệp vụ nên được ghi rõ. Các
 artboard trong ZIP dùng palette/surface/typography V2 và giữ cấu trúc thao tác
 hiện có; không coi đó là bản sao một mockup chưa cung cấp.
 
+## Chữ trên Storefront V2
+
+Tiêu đề dùng Be Vietnam Pro, nội dung và điều khiển dùng Inter. Font đi kèm
+bản build có đủ dấu tiếng Việt. Hero ở desktop theo nhịp 60 px / 1,02 của
+`Main.dc.html` ở chiều rộng tham chiếu; mobile giữ cỡ chữ thích ứng. Tiêu đề
+kiểu `.d` dùng khoảng cách chữ −0,01 em theo mock; Sản phẩm, Chi tiết và
+Mood giữ khoảng cách tự nhiên như HTML gốc. Nhãn sân khấu trang chủ tối thiểu 12 px.
+
 ## Danh sách sản phẩm V2
 
 Kệ Snack dựa trên artboard “Danh sách sản phẩm · kệ Snack”: nền cam phẳng,

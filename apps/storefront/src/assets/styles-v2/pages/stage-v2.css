@@ -5,8 +5,8 @@
 .v2-two { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .v2-grid-three { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .v2-grid-five { grid-template-columns: repeat(5,minmax(0,1fr)); gap: clamp(8px,1.35vw,18px); }
-.v2-stage-home h2 { color: inherit; font: italic 900 clamp(2.3rem,5.2vw,4.5rem)/.99 var(--font-heading); letter-spacing: -.06em; margin: .12em 0 0; text-wrap: balance; }
-.v2-stage-home .v2-kicker { font: 800 clamp(.67rem,1.1vw,.82rem)/1.35 var(--font-body); letter-spacing: .18em; margin: 0 0 .6em; }
+.v2-stage-home h2 { color: inherit; font: italic 900 clamp(2.3rem,5.2vw,4.5rem)/.99 var(--font-heading); letter-spacing: var(--v2-stage-display-tracking); margin: .12em 0 0; text-wrap: balance; }
+.v2-stage-home .v2-kicker { font: 800 clamp(.75rem,1.1vw,.82rem)/1.35 var(--font-body); letter-spacing: .18em; margin: 0 0 .6em; }
 .v2-mood, .v2-shelf { position: relative; isolation: isolate; overflow: clip; }
 .v2-mood,.v2-mood-pack {
   --stage: var(--v2-stage-yellow); --ink: var(--v2-stage-navy);
@@ -150,7 +150,7 @@
 [data-storefront-design="v2"] [data-stage-page="deals"] .deals-voucher { border-radius:clamp(16px,2vw,28px); }
 [data-storefront-design="v2"] .storefront-layout[data-stage-page]:not([data-stage-page="storefront"]) .storefront-content > :is(main,div) { background-color:transparent; }
 [data-storefront-design="v2"] .storefront-layout[data-stage-page]:not([data-stage-page="storefront"]) main h1 {
-  color:var(--v2-route-ink); font-style:italic; letter-spacing:-.045em;
+  color:var(--v2-route-ink); font-style:italic; letter-spacing:var(--v2-stage-display-tracking);
 }
 [data-storefront-design="v2"] [data-stage-page="catalog"] .product-card { border-radius:22px; }
 [data-storefront-design="v2"] [data-stage-page="pdp"] .pdp25-stage { border-radius:clamp(20px,3vw,42px); }
@@ -192,7 +192,7 @@
 }
 .v2-stage-home .v2-mood-copy { padding-block-end:clamp(94px,16.4vw,236px); }
 .v2-stage-home .v2-mood-copy h2 {
-  font-size:clamp(2.8rem,5.45vw,4.875rem); line-height:.94; margin-block-start:14px;
+  font-size:clamp(2.8rem,5.45vw,4.875rem); line-height:.94; margin-block-start:14px; letter-spacing:normal;
 }
 .v2-stage-home .v2-mood-copy > p:not(.v2-kicker) { margin:18px 0 0; max-width:440px; font-size:17px; font-weight:600; }
 .v2-stage-home .v2-mood-tabs { gap:8px; margin:24px 0 0; }

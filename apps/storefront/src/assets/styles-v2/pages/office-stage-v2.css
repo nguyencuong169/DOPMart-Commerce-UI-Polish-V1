@@ -27,7 +27,7 @@
   margin: 10px 0 0;
   color: white;
   font: italic 900 clamp(2.45rem, 6.6vw, 5rem)/.95 var(--font-heading);
-  letter-spacing: -.06em;
+  letter-spacing: var(--v2-stage-display-tracking);
 }
 .v2-office-watermark {
   position: absolute;

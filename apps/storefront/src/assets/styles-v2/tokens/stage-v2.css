@@ -1,5 +1,6 @@
 /* Sân khấu màu: original Homepage colors and exact page swatches from DS.dc.html. */
 :root {
+  --v2-stage-display-tracking: -.01em; /* Claude .d display titles */
   --v2-stage-navy: #13306b;
   --v2-stage-night: #0f2e66;
   --v2-stage-yellow: #f2b81a;

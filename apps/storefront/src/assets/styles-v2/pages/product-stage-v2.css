@@ -236,7 +236,7 @@
 #pdp-view.v2-pdp .pdp25-info { margin-block-start:9px; gap:10px; padding:clamp(17px,2.25vw,32px); }
 .storefront-layout[data-stage-page="pdp"] #pdp-view.v2-pdp h1.v2-pdp-title {
   font-family:var(--font-heading); font-style:italic; font-weight:900;
-  font-size:clamp(1.8rem,3.34vw,3rem); line-height:1; margin:1px 0 3px; text-wrap:balance;
+  font-size:clamp(1.8rem,3.34vw,3rem); line-height:1; letter-spacing:normal; margin:1px 0 3px; text-wrap:balance;
 }
 #pdp-view.v2-pdp .pdp211-price-panel { padding-block-end:2px; }
 #pdp-view.v2-pdp .v2-pdp-purchase-row { display:grid; grid-template-columns:minmax(0,140px) minmax(0,1fr); align-items:center; gap:10px; }

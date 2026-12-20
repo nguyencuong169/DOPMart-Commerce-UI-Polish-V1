@@ -474,8 +474,8 @@
 .v2-group-hub #v2-group-title {
   margin:8px 0 0;
   color:var(--v2-stage-cocoa);
-  font:italic 900 clamp(2.2rem,5.1vw,4.5rem)/.96 var(--font-heading);
-  letter-spacing:-.04em;
+  font:italic 900 clamp(2.2rem,5.1vw,4.5rem)/.95 var(--font-heading);
+  letter-spacing:var(--v2-stage-display-tracking);
   overflow-wrap:anywhere;
 }
 .v2-group-hub .v2-group-lead {

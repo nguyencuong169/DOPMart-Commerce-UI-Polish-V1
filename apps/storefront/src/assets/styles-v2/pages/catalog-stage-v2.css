@@ -16,7 +16,7 @@
 .v2-catalog-kicker { margin:12px 0 6px; font-size:.76rem; font-weight:850; letter-spacing:.18em; text-transform:uppercase; }
 #catalog-view.v2-catalog #v2-catalog-title {
   font:italic 900 clamp(2.55rem,5.5vw,5.1rem)/.96 var(--font-heading);
-  letter-spacing:-.06em; color:inherit; margin:0; text-wrap:balance; overflow-wrap:anywhere;
+  letter-spacing:normal; color:inherit; margin:0; text-wrap:balance; overflow-wrap:anywhere;
 }
 .v2-catalog-word {
   position:absolute; z-index:-1; inset:auto 0 -.2em; white-space:nowrap;

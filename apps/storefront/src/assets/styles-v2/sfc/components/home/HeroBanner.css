@@ -63,7 +63,7 @@
 .campaign-header { display: flex; align-items: center; gap: 14px; }
 .campaign-series { font-size: 10px; font-weight: 700; line-height: 1.16; letter-spacing: .09em; text-transform: uppercase; color: var(--campaign-muted); }
 .campaign-eyebrow {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .08em;
   font-kerning: normal;
@@ -413,4 +413,13 @@
   .campaign-pack, .campaign-burst, .campaign-floor, .campaign-ingredient, .campaign-condensation, .campaign-droplet { animation: none; }
   .campaign-droplet { opacity: .75; }
   .campaign-hero button, .campaign-cta svg { transition: none; }
+}
+
+/* The desktop artboard uses 60px/1.02; keep mobile's adaptive size. */
+@media (min-width:960px) {
+  .campaign-title {
+    font-size:clamp(30px,3.8vw,60px);
+    font-size:clamp(20px,12.4cqi,60px);
+    line-height:1.02;
+  }
 }

@@ -7,7 +7,7 @@
 #catalog-view.v2-combo-showroom .v2-combo-stage > .v2-wrap { width: min(100%,1280px); position: relative; padding-inline:clamp(16px,3vw,32px); }
 #catalog-view.v2-combo-showroom .v2-combo-stage-layout { grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px; padding-block:48px 110px; }
 #catalog-view.v2-combo-showroom .v2-combo-stage-layout--solo { grid-template-columns:minmax(0,1fr); }
-#catalog-view.v2-combo-showroom .v2-combo-stage #v2-catalog-title { color:white; font-size:clamp(2.7rem,6vw,5.25rem); line-height:.95; letter-spacing:-.04em; text-wrap:initial; }
+#catalog-view.v2-combo-showroom .v2-combo-stage #v2-catalog-title { color:white; font-size:clamp(2.7rem,6vw,5.25rem); line-height:.95; letter-spacing:var(--v2-stage-display-tracking); text-wrap:initial; }
 #catalog-view.v2-combo-showroom .v2-combo-stage .v2-catalog-kicker { color:var(--v2-stage-gold); }
 #catalog-view.v2-combo-showroom .v2-combo-stage :is(.breadcrumb,.breadcrumb-trail,.v2-combo-all-products) { color:white; }
 #catalog-view.v2-combo-showroom .v2-combo-word {
