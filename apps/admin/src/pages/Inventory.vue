@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { watch, watchEffect, ref, onMounted, onUnmounted, computed, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { provideHeaderActions } from '../composables/useHeaderActions';
+import { moduleActionTrigger, provideHeaderActions } from '../composables/useHeaderActions';
 import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
 import { vietnamPeriod, type PeriodKey } from '../composables/periodFilter';
 import { adminRequest, AdminRequestError, staff } from '../auth';
@@ -228,7 +228,10 @@ const adjustmentValidation = computed(() => {
 });
 const canApply = computed(() => !!pending.value || (!stockError.value && !stockBusy.value && !adjustmentValidation.value &&
   !!adjustmentPreview.value && !!reason.value.trim()));
+const reconcileTrigger = ref<HTMLButtonElement | null>(null);
+let adjustTrigger: HTMLElement | null = null;
 function openAdjustModal() {
+  adjustTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   adjustError.value = '';
   const inFocus = filteredProducts.value.length === 1 && focusedSku.value ? filteredProducts.value[0].product : undefined;
   if (pending.value) {
@@ -246,6 +249,14 @@ function closeAdjustModal() {
   id.value = '';
   delta.value = '';
   reason.value = '';
+  const previous = adjustTrigger;
+  adjustTrigger = null;
+  void nextTick(async () => {
+    await nextTick();
+    if (route.path !== '/inventory' || adjustModalOpen.value) return;
+    (previous?.isConnected && previous !== document.body ? previous :
+      reconcileTrigger.value ?? moduleActionTrigger('adjust-inventory'))?.focus({ preventScroll: true });
+  });
 }
 async function apply() {
   if (applying.value || !canApply.value) return;
@@ -306,20 +317,25 @@ watchEffect(() =>
         void refreshInventory();
       },
     },
-    {
-      type: 'button',
-      label: pending.value ? 'Đối chiếu điều chỉnh' : '+ Điều chỉnh tồn kho',
-      variant: 'primary',
-      disabled: applying.value || (!pending.value && (stockBusy.value || !!stockError.value || !s.products.length)),
+    ...(!pending.value ? [{
+      type: 'module' as const,
+      id: 'adjust-inventory',
+      label: 'Điều chỉnh tồn kho',
+      primary: true,
+      disabled: applying.value || stockBusy.value || !!stockError.value || !s.products.length,
       onClick: openAdjustModal,
-    },
+    }] : []),
   ]),
 );
 </script>
 <template>
   <div class="pos-workspace pos-simple-page pos-inventory-page">
-    <PosAlertBar v-if="pending && !adjustModalOpen" tone="amber" role="status"
-      message="Có điều chỉnh chưa xác nhận. Chọn Đối chiếu điều chỉnh để xử lý trước khi tạo thao tác mới." />
+    <PosAlertBar v-if="pending" tone="amber" role="status"
+      message="Có điều chỉnh chưa xác nhận. Đối chiếu trước khi tạo thao tác mới.">
+      <template #actions>
+        <button ref="reconcileTrigger" type="button" class="pos-btn pos-btn--amber" :disabled="applying" @click="openAdjustModal">Đối chiếu điều chỉnh</button>
+      </template>
+    </PosAlertBar>
     <div ref="tabList" class="inventory-tabs" role="tablist" aria-label="Dữ liệu tồn kho">
       <button
         v-for="tab in inventoryTabs"

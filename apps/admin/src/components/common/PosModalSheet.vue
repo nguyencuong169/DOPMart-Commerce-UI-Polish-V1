@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, nextTick, onUnmounted } from 'vue';
+import { captureAdminFocusFallback, restoreAdminFocus } from '../../composables/useHeaderActions';
 import type { TicketTone } from '../../types/admin';
 
 const props = withDefaults(
@@ -10,6 +11,7 @@ const props = withDefaults(
     tone?: TicketTone;
     footerActions?: boolean;
     busy?: boolean;
+    fallbackFocus?: () => HTMLElement | null;
   }>(),
   {
     isOpen: true,
@@ -30,7 +32,22 @@ const emit = defineEmits<{
 const box = ref<HTMLElement|null>(null);
 let previous: HTMLElement|null = null;
 function close(){ if(props.busy)return; emit('cancel'); emit('update:isOpen', false); }
-watch(()=>props.isOpen, async open=>{ if(open){previous=document.activeElement as HTMLElement; await nextTick(); if(props.isOpen) box.value?.focus();}else{await nextTick();previous?.focus();previous=null;} },{immediate:true});
+let actionFallback: ReturnType<typeof captureAdminFocusFallback>;
+watch(() => props.isOpen, async open => {
+  if (open) {
+    previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    actionFallback = captureAdminFocusFallback(previous, props.fallbackFocus);
+    await nextTick();
+    if (props.isOpen) box.value?.focus();
+  } else {
+    const destination = previous;
+    const fallback = actionFallback;
+    previous = null;
+    actionFallback = undefined;
+    await nextTick();
+    if (!props.isOpen) restoreAdminFocus(destination, fallback ?? props.fallbackFocus);
+  }
+}, { immediate: true });
 
 function handleKeydown(e: KeyboardEvent) {
   if(e.key==='Escape'){e.stopPropagation();close();}

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import xlsxwriter
 from playwright.sync_api import expect, sync_playwright
+from admin_module_actions import open_module_action
 
 assert os.environ.get("DOP_DISPOSABLE_XLSX_QA") == "1"
 assert re.fullmatch(r"postgresql://[^@]+@127\.0\.0\.1:\d+/dopmart_qa_[a-z_]+", os.environ["DATABASE_URL"])
@@ -53,9 +54,7 @@ def assert_products(page, token, expected_ids):
 
 
 def open_import(page, *, mobile=False):
-    if mobile:
-        page.get_by_role("button", name="Thao tác", exact=True).click()
-    page.get_by_role("button", name="Nhập Excel").click()
+    open_module_action(page, "Nhập Excel")
     dialog = page.get_by_role("dialog", name="Nhập sản phẩm hàng loạt", exact=True)
     dialog.locator("input[type=file]").set_input_files({
         "name": "retry.xlsx", "mimeType": MIME, "buffer": CONTENT,

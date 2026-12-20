@@ -9,7 +9,7 @@ import PosSkeleton from '../components/common/PosSkeleton.vue';
 import { vietnamPeriod, isPeriodKey, type PeriodKey } from '../composables/periodFilter';
 import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
 import { useConfirmDialog } from '../composables/useConfirmDialog';
-import { provideHeaderActions } from '../composables/useHeaderActions';
+import { moduleActionTrigger, provideHeaderActions } from '../composables/useHeaderActions';
 import { adminRequest, AdminRequestError } from '../auth';
 import { money } from '../domain';
 import { receiptPricePreview } from '../utils/receiptPricePreview';
@@ -264,7 +264,10 @@ async function openList() {
     await router.replace({ query: { ...route.query, create: undefined, sku: undefined } });
   }
   await nextTick();
-  createButton.value?.focus();
+  await nextTick();
+  (createButton.value ??
+    moduleActionTrigger('create-receipt') ??
+    receiptListHeading.value)?.focus({ preventScroll: true });
 }
 function prefillLinkedSku() {
   const sku = route.query.sku;
@@ -401,6 +404,13 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
       if (pendingCheck.value) void checkReceiptState(pendingCheck.value);
       else void Promise.all([load(), loadReceiptCatalog()]);
     } },
+  ...(!hasUnsavedDraft.value ? [{
+    type: 'module' as const,
+    id: 'create-receipt',
+    label: 'Tạo phiếu',
+    primary: true,
+    onClick: () => { void openForm(); },
+  }] : []),
 ]));
 </script>
 <template>
@@ -421,8 +431,8 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
           <p aria-live="polite">{{ busy ? 'Đang tải…' : loadError && !receiptPage ? 'Chưa có dữ liệu' : receiptRange }} · Theo ngày tạo</p>
           <p v-if="hasUnsavedDraft" class="receipt-pending">Còn phiếu đang nhập, chưa lưu.</p>
         </div>
-        <button ref="createButton" type="button" class="pos-btn pos-btn--neon receipt-create-btn" @click="openForm">
-          {{ hasUnsavedDraft ? 'Tiếp tục lập phiếu' : '+ Tạo phiếu' }}
+        <button v-if="hasUnsavedDraft" ref="createButton" type="button" class="pos-btn pos-btn--neon receipt-create-btn" @click="openForm">
+          Tiếp tục lập phiếu
         </button>
       </div>
 
@@ -451,7 +461,7 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
                 <td class="mono"><time :datetime="r.createdAt">{{ receiptDate(r.createdAt) }}</time></td>
                 <td>
                   <div class="receipt-row-actions">
-                    <button type="button" class="act-btn act-btn--ghost" :aria-label="'Xem phiếu ' + r.reference" @click="selectedReceipt = r">Xem phiếu</button>
+                    <button type="button" class="act-btn act-btn--ghost" :aria-label="'Xem phiếu ' + r.reference" :data-admin-row-focus="`receipt:view:${r.id}`" @click="selectedReceipt = r">Xem phiếu</button>
                     <button v-if="r.status === 'DRAFT'" type="button" class="act-btn act-btn--go" :disabled="busy || saving || checking || !!pendingCheck || !!loadError" @click="confirmReceipt(r)">Xác nhận nhập</button>
                   </div>
                 </td>
@@ -475,7 +485,7 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
               <div class="pos-mobile-card-kv"><span>Ngày tạo</span><b class="mono"><time :datetime="r.createdAt">{{ receiptDate(r.createdAt) }}</time></b></div>
             </div>
             <div class="pos-mobile-card-actions">
-              <PosButton :aria-label="'Xem phiếu ' + r.reference" @click="selectedReceipt = r">Xem phiếu</PosButton>
+              <PosButton :aria-label="'Xem phiếu ' + r.reference" :data-admin-row-focus="`receipt:view:${r.id}`" @click="selectedReceipt = r">Xem phiếu</PosButton>
               <PosButton v-if="r.status === 'DRAFT'" tone="primary" :disabled="busy || saving || checking || !!pendingCheck || !!loadError" @click="confirmReceipt(r)">Xác nhận nhập</PosButton>
             </div>
           </article>

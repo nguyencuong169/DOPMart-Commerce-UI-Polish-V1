@@ -2,6 +2,7 @@
 import os,re,subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
+from admin_module_actions import open_module_action
 assert re.fullmatch(r'postgresql://[^@]+@127\.0\.0\.1:\d+/dopmart_qa_[a-z_]+',os.environ['DATABASE_URL'])
 base='http://127.0.0.1:5174'; api='http://127.0.0.1:3000/api'
 out=Path(os.getenv('DOP_STAFF_QA_OUTPUT','/tmp/dop-staff-fix-proof'));out.mkdir(exist_ok=True)
@@ -17,7 +18,7 @@ def open_staff(page):
  page.goto(base+'/staff')
  expect(page.get_by_role('heading',name='Danh sách nhân viên')).to_be_visible()
 def create_form(page):
- page.get_by_role('button',name=re.compile('Tạo nhân viên')).click()
+ open_module_action(page, 'Tạo nhân viên')
  dlg=page.get_by_role('dialog',name='Tạo tài khoản nhân viên')
  expect(dlg).to_be_visible()
  return dlg

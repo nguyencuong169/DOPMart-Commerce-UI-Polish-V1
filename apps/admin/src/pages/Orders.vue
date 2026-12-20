@@ -773,6 +773,7 @@ onUnmounted(() => {
                     type="button"
                     class="act-btn"
                     data-order-receipt
+                    :data-admin-row-focus="`order:receipt:${o.id}`"
                     @click="openOrder(o, $event)"
                   >
                     Xem đơn &amp; biên lai
@@ -828,7 +829,7 @@ onUnmounted(() => {
               >
                 {{ transitionLabels[status] }}
               </button>
-              <button type="button" class="act-btn" data-order-receipt @click="openOrder(o, $event)">Xem đơn &amp; biên lai</button>
+              <button type="button" class="act-btn" data-order-receipt :data-admin-row-focus="`order:receipt:${o.id}`" @click="openOrder(o, $event)">Xem đơn &amp; biên lai</button>
             </div>
           </div>
         </div>

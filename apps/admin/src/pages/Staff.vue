@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, watchEffect, ref, onMounted } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
-import { provideHeaderActions } from '../composables/useHeaderActions';
+import { canRestoreAdminFocus, moduleActionTrigger, provideHeaderActions } from '../composables/useHeaderActions';
 import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
 import { AdminRequestError, adminRequest, staff } from '../auth';
 import PosButton from '../components/common/PosButton.vue';
@@ -109,6 +109,11 @@ function openCreateModal() {
     await nextTick();
     if (createModalOpen.value && !leaveOpen.value) nameInput.value?.focus();
   });
+}
+function createFocusFallback() {
+  if (createModalOpen.value || leaveOpen.value) return null;
+  const launcher = moduleActionTrigger('create-staff');
+  return canRestoreAdminFocus(launcher) ? launcher : listHeading.value;
 }
 function closeCreateModal() {
   if (creating.value) return;
@@ -239,9 +244,10 @@ watchEffect(() =>
       },
     },
     {
-      type: 'button',
-      label: '+ Tạo nhân viên',
-      variant: 'primary',
+      type: 'module',
+      id: 'create-staff',
+      label: 'Tạo nhân viên',
+      primary: true,
       disabled: busy.value || saving.value || pending.value !== null,
       onClick: openCreateModal,
     },
@@ -403,6 +409,7 @@ watchEffect(() =>
       width="480px"
       tone="neon"
       :busy="creating"
+      :fallback-focus="createFocusFallback"
       @update:is-open="open => { if (!open) closeCreateModal(); }"
     >
       <template #body>

@@ -328,7 +328,7 @@ watch([editing, loading, busy, permitted, confirmation], () => {
     ? [{ type: 'button', label: 'Về danh sách', disabled, onClick: requestLeave }]
     : [
         { type: 'button', label: 'Làm mới', disabled: disabled || loading.value, onClick: () => { void load(); } },
-        { type: 'button', label: 'Tạo thông báo', variant: 'primary', disabled: disabled || loading.value, onClick: () => { void openEditor(null); } },
+        { type: 'module', id: 'create-announcement', label: 'Tạo thông báo', primary: true, disabled: disabled || loading.value, onClick: () => { void openEditor(null); } },
       ]);
 }, { immediate: true });
 watch([() => staff.value?.id, permitted], () => {

@@ -276,7 +276,7 @@ function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: num
 const shellActions = provideHeaderActions();
 watchEffect(() => shellActions.setActions([
   { type: 'button', label: '↻ Làm mới', variant: 'filter', disabled: busy.value, onClick: () => { void refreshCategories(); } },
-  { type: 'button', label: '+ Thêm danh mục', variant: 'primary', disabled: busy.value, onClick: startCreate },
+  { type: 'module', id: 'create-category', label: 'Thêm danh mục', primary: true, disabled: busy.value, onClick: startCreate },
 ]));
 </script>
 <template>
@@ -320,7 +320,7 @@ watchEffect(() => shellActions.setActions([
               <td class="mono">{{ linkedCount(c.id) }}</td>
               <td>
                 <div class="act-group">
-                  <button type="button" class="act-btn act-btn--primary" :disabled="busy" :aria-label="`Sửa danh mục ${c.name}`" @click="startEdit(c)">Sửa</button>
+                  <button type="button" class="act-btn act-btn--primary" :disabled="busy" :aria-label="`Sửa danh mục ${c.name}`" :data-admin-row-focus="`category:edit:${c.id}`" @click="startEdit(c)">Sửa</button>
                   <button type="button" class="act-btn act-btn--coral" :disabled="busy" :aria-label="`Xóa danh mục ${c.name}`" @click="remove(c)">Xóa</button>
                 </div>
               </td>
@@ -355,7 +355,7 @@ watchEffect(() => shellActions.setActions([
             </div>
           </div>
           <div class="pos-mobile-card-actions">
-            <button type="button" class="act-btn act-btn--primary" :disabled="busy" :aria-label="`Sửa danh mục ${c.name}`" @click="startEdit(c)">Sửa</button>
+            <button type="button" class="act-btn act-btn--primary" :disabled="busy" :aria-label="`Sửa danh mục ${c.name}`" :data-admin-row-focus="`category:edit:${c.id}`" @click="startEdit(c)">Sửa</button>
             <button type="button" class="act-btn act-btn--coral" :disabled="busy" :aria-label="`Xóa danh mục ${c.name}`" @click="remove(c)">Xóa</button>
           </div>
         </div>

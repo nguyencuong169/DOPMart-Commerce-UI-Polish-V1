@@ -1,6 +1,7 @@
 import os,re,subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
+from admin_module_actions import open_module_action
 assert re.fullmatch(r'postgresql://[^@]+@127\.0\.0\.1:\d+/dopmart_qa_[a-z_]+',os.environ['DATABASE_URL'])
 base='http://127.0.0.1:5174';api='http://127.0.0.1:3000/api'
 out=Path(os.getenv('ANNOUNCEMENT_QA_ARTIFACTS', '/tmp/dop-ann-fix-proof'));out.mkdir(exist_ok=True)
@@ -17,7 +18,7 @@ with sync_playwright() as p:
  a.goto(base+'/announcements')
  head=a.get_by_role('heading',name='Danh sách bản tin')
  expect(head).to_be_visible()
- a.get_by_role('button',name='Tạo thông báo',exact=True).click()
+ open_module_action(a, 'Tạo thông báo')
  title=a.get_by_label('Tiêu đề',exact=True)
  body=a.get_by_label('Nội dung',exact=True)
  title.fill('Bản tin QA cần tìm lại');body.fill('Nội dung kiểm thử, không gửi.')
@@ -131,7 +132,7 @@ with sync_playwright() as p:
  print('Recovered 51st draft after 409; accent-insensitive search and paging over all 52 rows. Zero campaign publications/notifications.',flush=True)
  for w,h in [(320,568),(375,667),(390,844),(768,900),(1440,900)]:
   a.set_viewport_size({'width':w,'height':h});assert a.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
-  a.get_by_role('button',name='Tạo thông báo',exact=True).click()
+  open_module_action(a, 'Tạo thông báo')
   expect(title).to_be_visible();assert a.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
   a.get_by_role('button',name='Về danh sách',exact=True).click();expect(head).to_be_visible()
  print('Responsive document width: 5 widths passed (list + draft).',flush=True)

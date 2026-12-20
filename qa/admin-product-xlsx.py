@@ -12,6 +12,7 @@ from pathlib import Path
 import openpyxl
 import xlsxwriter
 from playwright.sync_api import expect, sync_playwright
+from admin_module_actions import open_module_action
 
 assert os.environ.get("DOP_DISPOSABLE_XLSX_QA") == "1"
 assert re.fullmatch(r"postgresql://[^@]+@127\.0\.0\.1:\d+/dopmart_qa_[a-z_]+", os.environ["DATABASE_URL"])
@@ -65,7 +66,7 @@ with sync_playwright() as runner:
         return response.json()
 
     def open_import():
-        page.get_by_role("button", name="Nhập Excel").click()
+        open_module_action(page, "Nhập Excel")
         dialog = page.get_by_role("dialog", name="Nhập sản phẩm hàng loạt")
         expect(dialog).to_be_visible()
         return dialog
@@ -179,7 +180,6 @@ with sync_playwright() as runner:
 
     for width, height in [(768, 1024), (375, 812), (320, 568)]:
         page.set_viewport_size({"width": width, "height": height})
-        page.get_by_role("button", name="Thao tác", exact=True).click()
         dialog = open_import()
         upload(dialog, filled.getvalue())
         expect(dialog.get_by_role("region", name="Xem trước dữ liệu Excel")).to_be_visible()
@@ -192,8 +192,6 @@ with sync_playwright() as runner:
         close(dialog)
     for width, height in [(1440, 900), (320, 568)]:
         page.set_viewport_size({"width": width, "height": height})
-        if width < 860:
-            page.get_by_role("button", name="Thao tác", exact=True).click()
         dialog = open_import()
         upload(dialog, workbook([HEADER] + [
             [None, f"QA xem trước dòng {i}", "drinks", 2000] for i in range(24)

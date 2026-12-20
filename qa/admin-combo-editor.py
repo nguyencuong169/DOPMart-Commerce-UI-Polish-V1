@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright, expect
+from admin_module_actions import open_module_action
 
 assert re.fullmatch(r"postgresql://[^@]+@127\.0\.0\.1:\d+/dopmart_qa_[a-z_]+", os.environ["DATABASE_URL"])
 base = os.environ.get("ADMIN_BASE", "http://127.0.0.1:5174")
@@ -62,8 +63,7 @@ with sync_playwright() as pw:
     expect(panel).to_have_count(0)
     expect(card.get_by_role("button", name="Chi tiết")).to_be_focused()
 
-    open_create = page.get_by_role("button", name="+ Tạo Combo", exact=True)
-    open_create.click()
+    open_module_action(page, "Tạo Combo")
     pickers = form.get_by_role("combobox")
     expect(pickers).to_have_count(2)
     assert pickers.first.input_value() == pickers.last.input_value() == ""
@@ -77,7 +77,7 @@ with sync_playwright() as pw:
 
     for width in (320, 375, 768, 1440):
         page.set_viewport_size({"width": width, "height": 900})
-        open_create.click()
+        open_module_action(page, "Tạo Combo")
         expect(form).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
         assert panel.evaluate("(el) => el.scrollWidth <= el.clientWidth + 1"), width
@@ -120,7 +120,7 @@ with sync_playwright() as pw:
     assert converted["comboPrice"] == 60700
     assert all(item["discountPct"] == 0 for item in converted["items"])
 
-    open_create.click()
+    open_module_action(page, "Tạo Combo")
     form.get_by_label("Tên Combo").fill("QA Combo mới")
     for i, sku in enumerate(("sku-00058", original["items"][0]["productId"])):
         pickers.nth(i).fill(sku)

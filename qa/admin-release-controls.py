@@ -108,14 +108,14 @@ with sync_playwright() as pw:
         if permitted:
             with p.expect_response(lambda r:r.url.endswith('/api/admin/combos') and r.ok):
                 nav.click()
-            expect(p.get_by_role('button',name='+ Tạo Combo',exact=True)).to_be_visible()
+            expect(p.get_by_role('button',name='Tạo Combo',exact=True)).to_be_visible()
         else:
             paths=[]
             p.on('request',lambda r:paths.append(r.url) if '/api/admin/combos' in r.url else None)
             p.goto(base+'/combos')
             p.wait_for_url(base+'/')
             expect(p.get_by_role('heading',name='Tổng quan')).to_be_visible()
-            expect(p.get_by_role('button',name='+ Tạo Combo',exact=True)).to_have_count(0)
+            expect(p.get_by_role('button',name='Tạo Combo',exact=True)).to_have_count(0)
             assert not paths
         res=p.request.get(api+'/admin/combos',headers=auth[role])
         assert res.status==(200 if permitted else 403),(role,res.status)

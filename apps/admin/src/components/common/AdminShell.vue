@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
+import { ref, watch, computed, nextTick, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useResponsiveShell } from '../../composables/useResponsiveShell';
 import { useKeyboardShortcuts } from '../../composables/useKeyboardShortcuts';
 import { logout } from '../../auth';
-import { useHeaderActions, type HeaderActionItem } from '../../composables/useHeaderActions';
+import { canRestoreAdminFocus, restoreAdminFocus, useHeaderActions, type ModuleAction } from '../../composables/useHeaderActions';
 import PosModalSheet from './PosModalSheet.vue';
 import PosNavIcon from './PosNavIcon.vue';
 
@@ -75,11 +75,111 @@ watch(
   () => {
     closeDrawer();
     userMenuOpen.value = false;
+    moduleSheetOpen.value = false;
   }
 );
 
 const { actions: headerActions } = useHeaderActions();
-const hasHeaderActions = computed(() => headerActions.value.length > 0);
+const moduleActions = computed(() => headerActions.value.filter(action => action.type === 'module'));
+const moduleSheetOpen = ref(false);
+const moduleTrigger = ref<HTMLButtonElement | null>(null);
+const sidebarNav = ref<HTMLElement | null>(null);
+const pageHeading = ref<HTMLElement | null>(null);
+const mobileDrawerOpen = computed(() => isMobile.value && isDrawerOpen.value);
+const drawerPanel = ref<HTMLElement | null>(null);
+const drawerCloseControl = ref<HTMLButtonElement | null>(null);
+const drawerLauncher = ref<HTMLButtonElement | null>(null);
+
+watch(mobileDrawerOpen, async open => {
+  if (!open) userMenuOpen.value = false;
+  await nextTick();
+  if (mobileDrawerOpen.value !== open) return;
+  if (open) {
+    drawerCloseControl.value?.focus({ preventScroll: true });
+  } else {
+    restoreAdminFocus(drawerLauncher.value, () => pageHeading.value);
+  }
+});
+
+function onDrawerKeydown(event: KeyboardEvent) {
+  if (!mobileDrawerOpen.value || event.defaultPrevented) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    closeDrawer();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const controls = Array.from(drawerPanel.value?.querySelectorAll<HTMLElement>(
+    'button, a[href], [tabindex]',
+  ) ?? []).filter(control => control.tabIndex >= 0 && canRestoreAdminFocus(control));
+  const first = controls[0];
+  const last = controls[controls.length - 1];
+  if (!first || !last) {
+    event.preventDefault();
+  } else if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+const moduleSheetTitle = computed(() => `Tác vụ: ${props.pageTitle}`);
+const showModuleTrigger = computed(() =>
+  (isMobile.value || isSidebarRail.value) && moduleActions.value.length > 0);
+const dataActions = computed(() => headerActions.value.filter(action => action.type !== 'module'));
+const inlineListButton = computed(() => {
+  const [action] = dataActions.value;
+  return isMobile.value && props.searchPlaceholder && dataActions.value.length === 1 &&
+    action?.type === 'button' && action.variant === 'filter' ? action : undefined;
+});
+const hasHeaderActions = computed(() => dataActions.value.length > 0 && !inlineListButton.value);
+watch([isMobile, isSidebarRail, showModuleTrigger], async () => {
+  if (!moduleSheetOpen.value) return;
+  const path = route.path;
+  const focusedAction = (document.activeElement as HTMLElement | null)?.dataset.moduleActionId;
+  moduleSheetOpen.value = false;
+  await nextTick();
+  await nextTick(); // Wait for the sheet's own focus restoration before choosing a visible fallback.
+  if (route.path !== path || moduleSheetOpen.value ||
+      document.activeElement?.closest('[aria-modal="true"]')) return;
+
+  const sidebarItem = !isMobile.value
+    ? sidebarNav.value?.querySelector<HTMLButtonElement>('.pos-nav-link[aria-current="page"]')
+    : null;
+  const submenu = sidebarItem?.parentElement?.querySelector('.pos-module-nav');
+  const matchingAction = focusedAction ? document.getElementById(`pos-module-action-${focusedAction}`) : null;
+  const nextAction = matchingAction instanceof HTMLButtonElement && !matchingAction.disabled &&
+    submenu?.contains(matchingAction) ? matchingAction : submenu?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+  for (const target of [moduleTrigger.value, nextAction, sidebarItem, pageHeading.value]) {
+    if (!target?.getClientRects().length) continue;
+    target.focus({ preventScroll: true });
+    if (document.activeElement === target) break;
+  }
+});
+
+function openModuleSheet() {
+  if (moduleTrigger.value) delete moduleTrigger.value.dataset.moduleActionId;
+  moduleSheetOpen.value = true;
+}
+
+async function selectModuleAction(action: ModuleAction) {
+  if (!moduleSheetOpen.value || action.disabled) return;
+  const path = route.path;
+  moduleSheetOpen.value = false;
+  await nextTick();
+  await nextTick(); // Finish closing the sheet before the destination captures focus.
+  if (route.path !== path || !showModuleTrigger.value) return;
+  const current = moduleActions.value.find(item => item.id === action.id);
+  if (!current || current.disabled) return;
+  if (moduleTrigger.value) {
+    moduleTrigger.value.dataset.moduleActionId = current.id;
+    moduleTrigger.value.focus({ preventScroll: true });
+  }
+  current.onClick();
+}
 
 const periodGroupActions = computed(() => 
   headerActions.value.filter(a => a.type === 'period-group') as { type: 'period-group'; periods: { label: string; value: string }[]; activeValue: string; onChange: (value: string) => void }[]
@@ -97,9 +197,19 @@ const isSecondaryRouteActive = computed(
 );
 const isMenuActive = computed(() => isDrawerOpen.value || isSecondaryRouteActive.value);
 
-function navigateTo(to: string) {
+async function navigateTo(to: string) {
+  const fromDrawer = mobileDrawerOpen.value;
+  const from = route.path;
   closeDrawer();
-  router.push(to);
+  if (fromDrawer) {
+    await nextTick();
+    await nextTick(); // Give keyboard focus back before any navigation guard opens a confirmation.
+  }
+  await router.push(to);
+  if (fromDrawer && route.path !== from) {
+    await nextTick();
+    restoreAdminFocus(pageHeading.value);
+  }
 }
 
 function toggleSide(e?: MouseEvent) {
@@ -123,6 +233,11 @@ function toggleUserMenu() {
 
 async function openLogout() {
   userMenuOpen.value = false;
+  if (mobileDrawerOpen.value) {
+    closeDrawer();
+    await nextTick();
+    await nextTick();
+  }
   confirmDialogOpen.value = true;
 }
 
@@ -168,11 +283,14 @@ onUnmounted(() => {
     <div
       v-if="isMobile && isDrawerOpen"
       class="pos-backdrop"
+      aria-hidden="true"
       @click="closeDrawer"
     />
 
     <!-- Sidebar / Mobile Drawer -->
     <aside
+      id="pos-mobile-admin-navigation"
+      ref="drawerPanel"
       class="pos-sidebar"
       :class="{
         'pos-sidebar--rail': !isMobile && isSidebarRail,
@@ -180,6 +298,11 @@ onUnmounted(() => {
         'pos-sidebar--drawer-open': isMobile && isDrawerOpen
       }"
       aria-label="Điều hướng Admin DOP Mart"
+      :role="mobileDrawerOpen ? 'dialog' : undefined"
+      :aria-modal="mobileDrawerOpen || undefined"
+      :aria-hidden="(isMobile && !isDrawerOpen) || undefined"
+      :inert="isMobile && !isDrawerOpen"
+      @keydown="onDrawerKeydown"
       @mouseleave="suppressRailHover = false"
     >
       <div class="pos-sidebar-head">
@@ -200,6 +323,7 @@ onUnmounted(() => {
         </button>
         <button
           v-if="isMobile"
+          ref="drawerCloseControl"
           type="button"
           class="pos-drawer-close mono"
           aria-label="Đóng menu"
@@ -209,27 +333,45 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <nav class="pos-nav">
-        <button
-          v-for="item in navItems"
-          :key="item.key"
-          type="button"
-          class="pos-nav-link"
-          :class="{ active: route.path === item.to }"
-          :aria-current="route.path === item.to ? 'page' : undefined"
-          @click="navigateTo(item.to)"
-        >
-          <span class="pos-nav-icon" :class="`pos-nav-icon--${item.key}`">
-            <PosNavIcon :route-key="item.key" />
-          </span>
-          <span class="nav-label">{{ item.label }}</span>
-          <span
-            v-if="item.badge !== undefined && Number(item.badge) > 0"
-            class="nav-badge mono"
+      <nav ref="sidebarNav" class="pos-nav">
+        <div v-for="item in navItems" :key="item.key" class="pos-nav-item">
+          <button
+            type="button"
+            class="pos-nav-link"
+            :class="{ active: route.path === item.to }"
+            :aria-current="route.path === item.to ? 'page' : undefined"
+            :aria-label="item.label"
+            @click="navigateTo(item.to)"
           >
-            {{ item.badge }}
-          </span>
-        </button>
+            <span class="pos-nav-icon" :class="`pos-nav-icon--${item.key}`">
+              <PosNavIcon :route-key="item.key" />
+            </span>
+            <span class="nav-label">{{ item.label }}</span>
+            <span
+              v-if="item.badge !== undefined && Number(item.badge) > 0"
+              class="nav-badge mono"
+            >
+              {{ item.badge }}
+            </span>
+          </button>
+          <div
+            v-if="!isMobile && !isSidebarRail && route.path === item.to && moduleActions.length"
+            class="pos-module-nav"
+            role="group"
+            :aria-label="`Tác vụ: ${item.label}`"
+          >
+            <button
+              v-for="action in moduleActions"
+              :id="`pos-module-action-${action.id}`"
+              :data-module-action-id="action.id"
+              :key="action.id"
+              type="button"
+              class="pos-btn pos-btn--ghost pos-module-nav-action"
+              :disabled="action.disabled"
+              @click="action.onClick"
+            >{{ action.label }}</button>
+          </div>
+        </div>
       </nav>
 
       <div class="pos-side-foot">
@@ -278,13 +420,23 @@ onUnmounted(() => {
     </aside>
 
     <!-- Main Area -->
-    <div class="pos-main">
-      <header class="pos-topbar" :class="{ 'pos-topbar--notifications': $slots.notifications }">
+    <div class="pos-main" :inert="mobileDrawerOpen">
+      <header class="pos-topbar" :class="{ 'pos-topbar--notifications': $slots.notifications, 'pos-topbar--module-trigger': showModuleTrigger }">
         <div class="pos-topbar-left">
-          <h1 class="pos-page-title">{{ pageTitle }}</h1>
+          <h1 ref="pageHeading" class="pos-page-title" tabindex="-1">{{ pageTitle }}</h1>
           <p v-if="pageSubtitle" class="pos-page-subtitle">{{ pageSubtitle }}</p>
         </div>
-        <div v-if="searchPlaceholder" class="pos-topbar-center">
+        <button
+          v-if="showModuleTrigger"
+          id="pos-module-actions-trigger"
+          ref="moduleTrigger"
+          type="button"
+          class="pos-btn pos-btn--ghost pos-module-trigger"
+          aria-haspopup="dialog"
+          :aria-expanded="moduleSheetOpen"
+          @click="openModuleSheet"
+        >Tác vụ</button>
+        <div v-if="searchPlaceholder" class="pos-topbar-center" :class="{ 'pos-topbar-center--inline-action': inlineListButton }">
           <div class="pos-search-box" :class="{ 'has-clear': searchClearable && searchValue }">
             <input
               ref="searchInputRef"
@@ -299,11 +451,19 @@ onUnmounted(() => {
               :aria-label="searchClearLabel" @click="clearSearch">×</button>
             <span v-else class="pos-kbd mono">/</span>
           </div>
+          <button
+            v-if="inlineListButton"
+            type="button"
+            class="pos-btn pos-btn--ghost pos-shell-action pos-data-refresh"
+            :class="inlineListButton.class"
+            :disabled="inlineListButton.disabled"
+            @click="inlineListButton.onClick"
+          >{{ inlineListButton.label }}</button>
         </div>
         <div class="pos-topbar-right">
-          <div class="pos-topbar-action-content">
+          <div v-if="!inlineListButton" class="pos-topbar-action-content">
             <!-- Dynamic header actions from pages -->
-            <div v-if="hasHeaderActions" class="pos-header-actions">
+            <div v-if="hasHeaderActions" class="pos-header-actions" role="group" aria-label="Điều khiển dữ liệu">
               <!-- Period group (Dashboard, Orders) -->
               <div v-for="action in periodGroupActions" :key="action.periods.map(p => p.value).join('-')" class="pos-period-group">
                 <button
@@ -385,10 +545,13 @@ onUnmounted(() => {
         </button>
         <button
           type="button"
+          ref="drawerLauncher"
           class="pos-bnav-btn"
           :class="{ active: isMenuActive }"
           :aria-expanded="isDrawerOpen"
           aria-label="Mở menu điều hướng đầy đủ"
+          aria-haspopup="dialog"
+          aria-controls="pos-mobile-admin-navigation"
           @click="isDrawerOpen ? closeDrawer() : openDrawer()"
         >
           <span class="pos-bnav-icon">
@@ -400,6 +563,21 @@ onUnmounted(() => {
       </nav>
     </div>
   </div>
+
+  <PosModalSheet v-model:is-open="moduleSheetOpen" :title="moduleSheetTitle" :footer-actions="false">
+    <div class="pos-module-sheet-actions">
+      <button
+        v-for="action in moduleActions"
+        :key="action.id"
+        :data-module-action-id="action.id"
+        type="button"
+        class="pos-btn"
+        :class="action.primary ? 'pos-btn--primary' : 'pos-btn--ghost'"
+        :disabled="action.disabled"
+        @click="selectModuleAction(action)"
+      >{{ action.label }}</button>
+    </div>
+  </PosModalSheet>
 
   <!-- Logout confirmation dialog (PosModalSheet per design system) -->
   <PosModalSheet
@@ -606,7 +784,25 @@ onUnmounted(() => {
   scrollbar-width: thin;
   scrollbar-color: var(--line-bright) transparent;
 }
+.pos-nav-item { min-width: 0; }
+.pos-module-nav {
+  margin: 4px 0 8px 22px;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--line-bright);
+  display: grid;
+  gap: 4px;
+}
+.pos-module-nav-action {
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+  min-width: 0;
+}
+.pos-module-trigger { flex: 0 0 auto; }
+.pos-module-sheet-actions { display: grid; gap: 8px; }
+.pos-module-sheet-actions .pos-btn { min-height: 44px; justify-content: flex-start; text-align: start; }
 .pos-nav-link {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1357,9 +1553,15 @@ onUnmounted(() => {
     gap: 8px 10px;
   }
   .pos-topbar-left { flex: 1 1 100%; }
-  .pos-topbar--notifications .pos-topbar-left { flex: 1 1 0; }
+  .pos-topbar--notifications .pos-topbar-left,
+  .pos-topbar--module-trigger .pos-topbar-left { flex: 1 1 0; }
+  .pos-topbar--module-trigger .pos-module-trigger { order: 1; min-height: 44px; }
+  .pos-topbar--module-trigger:not(.pos-topbar--notifications) .pos-topbar-action-content { flex: 1 1 100%; }
   .pos-page-title, .pos-page-subtitle { white-space: normal; }
   .pos-topbar-center { flex: 1 1 100%; max-width: none; order: 2; }
+  .pos-topbar-center--inline-action { display: flex; align-items: center; gap: 8px; }
+  .pos-topbar-center--inline-action .pos-search-box { flex: 1 1 0; min-width: 0; }
+  .pos-data-refresh { min-height: 44px; flex: 0 0 auto; }
   .pos-topbar .pos-kbd { display: none; }
   .pos-topbar .pos-search {
     min-height: 44px;
@@ -1367,6 +1569,7 @@ onUnmounted(() => {
     padding: 8px 12px;
   }
   .pos-topbar-right { flex: 1 1 100%; order: 3; }
+  .pos-topbar-right:empty { display: none; }
   .pos-topbar--notifications .pos-topbar-right { display: contents; }
   .pos-topbar--notifications .pos-topbar-action-content { flex: 1 1 100%; order: 3; }
   .pos-header-actions { width: 100%; justify-content: flex-start; }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, nextTick, onUnmounted, useId } from 'vue';
 import { useHeaderPopover } from '../../../../use-header-popover';
+import { captureAdminFocusFallback, restoreAdminFocus } from '../../composables/useHeaderActions';
 import type { TicketTone } from '../../types/admin';
 
 const props = withDefaults(defineProps<{
@@ -25,10 +26,12 @@ const panel = ref<HTMLElement | null>(null);
 const titleId = useId();
 const closeControl = ref<HTMLButtonElement | null>(null);
 const { anchored, place } = useHeaderPopover(
-  () => props.headerAnchor, panel, () => props.isOpen, 861, dismiss,
+  // Only a real header popover closes at this breakpoint. Ordinary drawers keep their content.
+  () => props.headerAnchor, panel, () => Boolean(props.headerAnchor && props.isOpen), 861, dismiss,
 );
 let restoreFocusOnClose = true;
 let previousFocus: HTMLElement | null = null;
+let actionFallback: ReturnType<typeof captureAdminFocusFallback>;
 
 function dismiss(restoreFocus: boolean) {
   if (props.busy) return;
@@ -69,6 +72,7 @@ function handleKeydown(event: KeyboardEvent) {
 watch(() => props.isOpen, async open => {
   if (open) {
     previousFocus = document.activeElement as HTMLElement | null;
+    actionFallback = captureAdminFocusFallback(previousFocus);
     restoreFocusOnClose = true;
     await nextTick();
     if (!props.isOpen) return;
@@ -80,8 +84,9 @@ watch(() => props.isOpen, async open => {
   } else {
     await nextTick();
     if (props.isOpen) return;
-    if (restoreFocusOnClose) (props.headerAnchor ?? previousFocus)?.focus({ preventScroll: true });
+    if (restoreFocusOnClose) restoreAdminFocus(props.headerAnchor ?? previousFocus, actionFallback);
     previousFocus = null;
+    actionFallback = undefined;
   }
 }, { immediate: true });
 

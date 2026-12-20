@@ -17,7 +17,7 @@ import PosPagination from "../components/common/PosPagination.vue";
 import PosStatusTag from "../components/common/PosStatusTag.vue";
 import { useDialogFocus } from "../composables/useDialogFocus";
 import { useToast } from "../composables/useToast";
-import { provideHeaderActions } from "../composables/useHeaderActions";
+import { focusAdminRowAction, provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import { matchesAdminSearch } from "../utils/adminSearch";
 import { comboSellingToggle, comboStatusDetails, type ComboStatusGroup } from "../utils/comboStatus";
@@ -917,14 +917,14 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                   <button
                     type="button"
                     class="act-btn"
-                    @click.stop="editPromo(p.code)"
+                    :data-admin-row-focus="`voucher:edit:${p.code}`" @click.stop="editPromo(p.code)"
                   >
                     Sửa
                   </button>
                   <button
                     type="button"
                     class="act-btn"
-                    @click.stop="openPromoCoupon(p.code)"
+                    :data-admin-row-focus="`voucher:print:${p.code}`" @click.stop="openPromoCoupon(p.code)"
                   >
                     Tem 80mm
                   </button>
@@ -946,7 +946,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
           v-for="p in pagedVouchers"
           :key="p.code"
           class="m-promo-card"
-          @click="openPromoCoupon(p.code)"
+          @click="focusAdminRowAction($event, `voucher:print:${p.code}`); openPromoCoupon(p.code)"
         >
           <div class="m-promo-top">
             <span class="mono" style="font-weight: 800; color: var(--neon);">
@@ -970,11 +970,11 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
             <button
               type="button"
               class="act-btn"
-              @click.stop="editPromo(p.code)"
+              :data-admin-row-focus="`voucher:edit:${p.code}`" @click.stop="editPromo(p.code)"
             >
               Sửa mã
             </button>
-            <button type="button" class="act-btn" @click.stop="openPromoCoupon(p.code)">Tem 80mm</button>
+            <button type="button" class="act-btn" :data-admin-row-focus="`voucher:print:${p.code}`" @click.stop="openPromoCoupon(p.code)">Tem 80mm</button>
             <button
               type="button"
               class="act-btn act-btn--go"
@@ -1110,7 +1110,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
                   <button
                     type="button"
                     class="act-btn"
-                    @click.stop="openComboReceipt(c.code)"
+                    :data-admin-row-focus="`promo-combo:print:${c.code}`" @click.stop="openComboReceipt(c.code)"
                   >
                     Bill 80mm
                   </button>
@@ -1133,7 +1133,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
           :key="c.code"
           class="m-promo-card"
           style="border-left-color: var(--amber);"
-          @click="openComboReceipt(c.code)"
+          @click="focusAdminRowAction($event, `promo-combo:print:${c.code}`); openComboReceipt(c.code)"
         >
           <div class="m-promo-top">
             <span class="mono" style="font-weight: 800; color: var(--amber);">
@@ -1172,7 +1172,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
             <button
               type="button"
               class="act-btn act-btn--go"
-              @click.stop="openComboReceipt(c.code)"
+              :data-admin-row-focus="`promo-combo:print:${c.code}`" @click.stop="openComboReceipt(c.code)"
             >
               Xem phân bổ 80mm
             </button>
@@ -1187,6 +1187,8 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
     <div
       class="pos-drawer-backdrop"
       :class="{ open: drawerOpen }"
+      :inert="!drawerOpen"
+      :aria-hidden="!drawerOpen || undefined"
       @click.self="closeDrawer"
     >
       <aside ref="drawerPanel" class="pos-right-panel" :class="{ 'pos-right-panel--voucher': promoEditor }" role="dialog" aria-modal="true" aria-labelledby="panelTitle" tabindex="-1">

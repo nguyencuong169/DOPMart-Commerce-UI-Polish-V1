@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request,urlopen
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
+from admin_module_actions import open_module_action
 assert re.fullmatch(r"postgresql://[^@]+@127\.0\.0\.1:\d+/dopmart_qa_[a-z_]+",os.environ["DATABASE_URL"])
 base='http://127.0.0.1:5174';api='http://127.0.0.1:3000/api'
 sku='sku-04990'; reason='QA kiểm kê mất phản hồi'
@@ -26,11 +27,11 @@ with sync_playwright() as pw:
         return item['quantity'],item['reservedQuantity']
     page.goto(base+'/inventory?sku='+sku)
     expect(page.get_by_role('tab',name='Tồn hiện tại')).to_have_attribute('aria-selected','true')
-    open=page.get_by_role('button',name='+ Điều chỉnh tồn kho',exact=True)
+    open=page.locator('#pos-module-action-adjust-inventory')
     expect(open).to_be_enabled()
     page.screenshot(path=out/'01-Ton-kho-desktop.png',animations='disabled')
     page.set_viewport_size({'width':390,'height':844})
-    open.click()
+    open_module_action(page, 'Điều chỉnh tồn kho')
     modal=page.get_by_role('dialog',name='Điều chỉnh tồn kho')
     expect(modal).to_be_visible()
     qty=modal.get_by_label(re.compile('Số lượng điều chỉnh'))

@@ -260,9 +260,10 @@ function syncHeaderActions() {
       onClick: () => { void load(); },
     },
     {
-      type: 'button',
-      label: '+ Tạo Combo',
-      variant: 'primary',
+      type: 'module',
+      id: 'create-combo',
+      label: 'Tạo Combo',
+      primary: true,
       onClick: () => openDetail(emptyCombo),
     },
   ]);
@@ -428,8 +429,8 @@ onUnmounted(clearHeaderActions);
               </td>
               <td>
                 <div class="act-group">
-                  <button type="button" class="act-btn act-btn--go" :disabled="saving" @click="openDetail(c)">Xem chi tiết</button>
-                  <button type="button" class="act-btn" :disabled="saving" @click="openEdit(c)">Sửa</button>
+                  <button type="button" class="act-btn act-btn--go" :disabled="saving" :data-admin-row-focus="`combo:view:${c.id}`" @click="openDetail(c)">Xem chi tiết</button>
+                  <button type="button" class="act-btn" :disabled="saving" :data-admin-row-focus="`combo:edit:${c.id}`" @click="openEdit(c)">Sửa</button>
                 </div>
               </td>
             </tr>
@@ -450,8 +451,8 @@ onUnmounted(clearHeaderActions);
           </div>
           <div v-if="c.startDate || c.endDate || c.dailyHours" class="combo-row-metadata">{{ formatTimeRange(c) }}</div>
           <div class="m-order-foot">
-            <button type="button" class="act-btn" :disabled="saving" @click="openDetail(c)">Chi tiết</button>
-            <button type="button" class="act-btn" :disabled="saving" @click="openEdit(c)">Sửa</button>
+            <button type="button" class="act-btn" :disabled="saving" :data-admin-row-focus="`combo:view:${c.id}`" @click="openDetail(c)">Chi tiết</button>
+            <button type="button" class="act-btn" :disabled="saving" :data-admin-row-focus="`combo:edit:${c.id}`" @click="openEdit(c)">Sửa</button>
           </div>
         </div>
       </div>

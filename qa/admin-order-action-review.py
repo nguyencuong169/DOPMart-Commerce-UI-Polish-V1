@@ -38,7 +38,7 @@ with sync_playwright() as p:
   return res.value
  command(row(target),'Chuyển sang đang giao')
  dlg=confirm('Chuyển đơn sang đang giao?')
- expect(dlg).to_contain_text(target);expect(dlg).to_contain_text('Khách mua mẫu');expect(dlg).to_contain_text('Tiền COD')
+ expect(dlg).to_contain_text(target);expect(dlg).to_contain_text(current(target)['recipient']);expect(dlg).to_contain_text('Tiền COD')
  expect(dlg).to_contain_text('không thể hủy đơn')
  pg.screenshot(path=out/'confirm-shipping-1440.jpg')
  command(dlg,'Quay lại')

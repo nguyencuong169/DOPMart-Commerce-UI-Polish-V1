@@ -1,4 +1,5 @@
 import { nextTick, onBeforeUnmount, watch, type Ref } from 'vue';
+import { captureAdminFocusFallback, restoreAdminFocus } from './useHeaderActions';
 
 const tabbableSelector = [
   'a[href]', 'button', 'input:not([type="hidden"])', 'select', 'textarea',
@@ -10,10 +11,6 @@ function isVisible(target: HTMLElement): boolean {
     && !target.closest('[inert], [hidden]')
     && target.getClientRects().length > 0
     && getComputedStyle(target).visibility === 'visible';
-}
-
-function canRestoreFocus(target: HTMLElement | null | undefined): target is HTMLElement {
-  return !!target && isVisible(target) && !target.matches(':disabled');
 }
 
 /** Keyboard and focus behavior for a teleported dialog with its own layout. */
@@ -28,6 +25,7 @@ export function useDialogFocus(
 ) {
   let previous: HTMLElement | null = null;
   let trigger: HTMLElement | null = null;
+  let actionFallback: ReturnType<typeof captureAdminFocusFallback>;
   let focusGeneration = 0;
 
   function rememberTrigger(node: HTMLElement | null) {
@@ -78,6 +76,7 @@ export function useDialogFocus(
     const myGeneration = ++focusGeneration;
     if (open) {
       previous = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      actionFallback = captureAdminFocusFallback(previous, options.fallbackFocus);
       trigger = null;
       await nextTick();
       if (myGeneration !== focusGeneration || !isOpen.value) return;
@@ -88,10 +87,11 @@ export function useDialogFocus(
       stopTrapping();
       const destination = previous;
       previous = null;
+      const fallback = actionFallback ?? options.fallbackFocus;
+      actionFallback = undefined;
       await nextTick();
       if (myGeneration !== focusGeneration || isOpen.value) return;
-      if (canRestoreFocus(destination)) destination.focus({ preventScroll: true });
-      else options.fallbackFocus?.()?.focus({ preventScroll: true });
+      restoreAdminFocus(destination, fallback);
     }
   });
 

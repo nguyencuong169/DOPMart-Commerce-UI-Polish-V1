@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
+from admin_module_actions import open_module_action
 
 assert re.fullmatch(r"postgresql://[^@]+@127\.0\.0\.1:\d+/dopmart_qa_[a-z_]+", os.environ["DATABASE_URL"])
 root = Path(os.environ["CATEGORY_IMAGES_ROOT"]).resolve()
@@ -62,7 +63,7 @@ with sync_playwright() as pw:
     writes = []
     page.on("request", lambda r: writes.append((r.method, r.url)) if "/admin/categories" in r.url and r.method != "GET" else None)
     page.set_viewport_size({"width": 390, "height": 844})
-    button("+ Thêm danh mục").click()
+    open_module_action(page, "Thêm danh mục")
     page.get_by_label("Tên danh mục", exact=True).fill(name)
     page.get_by_label("Mã danh mục", exact=True).fill(category)
     page.locator("#category-edit-form input[type=file]").set_input_files(asset)

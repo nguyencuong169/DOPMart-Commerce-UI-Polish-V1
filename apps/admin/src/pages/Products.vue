@@ -3,7 +3,7 @@ import { ArrowLeft, Image as ImageIcon, CircleAlert, CircleCheck, Download, File
 import PosButton from "../components/common/PosButton.vue";
 import { useConfirmDialog } from "../composables/useConfirmDialog";
 import { useDialogFocus } from "../composables/useDialogFocus";
-import { provideHeaderActions } from "../composables/useHeaderActions";
+import { focusAdminRowAction, provideHeaderActions } from "../composables/useHeaderActions";
 import { ref, computed, nextTick, onMounted, watch, watchEffect } from "vue";
 import { useAdmin } from "../store";
 import { AdminRequestError, staff } from "../auth";
@@ -52,7 +52,6 @@ const { pageSize, isAutoFit, setManualPageSize, enableAutoFit } =
   useAutoFitPageSize(catalogCardRef, 5);
 const PRODUCT_PAGE_SIZE_KEY = "dop-admin-products-page-size";
 const MANUAL_PAGE_SIZES = [5, 8, 12];
-const mobileActionsOpen = ref(false);
 const mobileFiltersOpen = ref(false);
 const filtersActive = computed(() => !!searchQuery.value.trim() || categoryFilter.value !== "all"
   || statusFilter.value !== "all" || sortMode.value !== "urgent_first");
@@ -568,8 +567,9 @@ watch(
   },
 );
 
-function viewDetail(p: AdminProduct) {
+function viewDetail(p: AdminProduct, event?: MouseEvent) {
   if (loading.value) return;
+  if (event) focusAdminRowAction(event, `product:view:${p.id}`);
   if (draft.value?.imagePreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(draft.value.imagePreviewUrl);
   draft.value = null;
   editingId.value = null;
@@ -892,13 +892,6 @@ async function refreshProducts(notify = true) {
   }
 }
 
-async function runMobileAction(action: () => void) {
-  mobileActionsOpen.value = false;
-  await nextTick();
-  await nextTick(); // Let the sheet restore focus before opening another dialog.
-  action();
-}
-
 function resetFilters() {
   searchQuery.value = "";
   categoryFilter.value = "all";
@@ -966,15 +959,12 @@ onMounted(() => {
 const shellActions = provideHeaderActions();
 watchEffect(() => shellActions.setActions([
   { type: "button", label: loading.value ? "Đang tải…" : "↻ Làm mới",
-    class: mayManageProducts.value ? "product-action-desktop" : undefined, variant: "filter",
-    disabled: loading.value, onClick: () => { void refreshProducts(); } },
+    variant: "filter", disabled: loading.value, onClick: () => { void refreshProducts(); } },
   ...(mayManageProducts.value ? [
-    { type: "button" as const, label: "↑ Nhập Excel", class: "product-action-desktop", variant: "filter" as const,
+    { type: "module" as const, id: "create-product", label: "Thêm sản phẩm", primary: true,
+      disabled: loading.value, onClick: () => edit() },
+    { type: "module" as const, id: "import-products", label: "Nhập Excel",
       disabled: loading.value || importing.value, onClick: openXlsxModal },
-    { type: "button" as const, label: "Thao tác", variant: "action" as const, class: "product-action-mobile",
-      onClick: () => { mobileActionsOpen.value = true; } },
-    { type: "button" as const, label: "+ Thêm sản phẩm", variant: "primary" as const, disabled: loading.value,
-      onClick: () => edit() },
   ] : []),
 ]));
 </script>
@@ -1089,7 +1079,7 @@ watchEffect(() => shellActions.setActions([
             </tr>
           </thead>
           <tbody id="productTableBody">
-            <tr v-for="p in pagedProducts" :key="p.id" class="catalog-product-row" @click="viewDetail(p)">
+            <tr v-for="p in pagedProducts" :key="p.id" class="catalog-product-row" @click="viewDetail(p, $event)">
               <td>
                 <div class="prod-cell">
                   <div class="prod-thumb">
@@ -1109,7 +1099,7 @@ watchEffect(() => shellActions.setActions([
                     </span>
                   </div>
                   <div>
-                    <button type="button" class="prod-name prod-open" @click.stop="viewDetail(p)">{{ p.name }}</button>
+                    <button type="button" class="prod-name prod-open" :data-admin-row-focus="`product:view:${p.id}`" @click.stop="viewDetail(p)">{{ p.name }}</button>
                     <div class="prod-sku mono">{{ p.id }}</div>
                   </div>
                 </div>
@@ -1142,7 +1132,7 @@ watchEffect(() => shellActions.setActions([
                     v-if="mayReceiveStock && p.active && getStockMeta(p).suggestAdd > 0"
                     type="button"
                     class="act-btn act-btn--amber"
-                    @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)"
+                    :data-admin-row-focus="`product:stock-in:${p.id}`" @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)"
                     :disabled="loading"
                   >
                     Nhập {{ getStockMeta(p).suggestAdd }}
@@ -1152,7 +1142,7 @@ watchEffect(() => shellActions.setActions([
                     type="button"
                     class="act-btn"
                     :disabled="loading"
-                    @click.stop="edit(p)"
+                    :data-admin-row-focus="`product:edit:${p.id}`" @click.stop="edit(p)"
                   >
                     Sửa
                   </button>
@@ -1191,19 +1181,19 @@ watchEffect(() => shellActions.setActions([
             low: p.stock > 0 && p.stock < p.target,
             out: p.active && getStockMeta(p).available === 0,
           }"
-          @click="viewDetail(p)"
+          @click="viewDetail(p, $event)"
         >
           <div class="m-prod-top">
             <div class="prod-thumb">
               <img v-if="getProductImageSrc(p)" width="44" height="44" :src="getProductImageSrc(p)" :alt="p.name" />
             </div>
             <div class="catalog-mobile-identity">
-              <button type="button" class="prod-name prod-open" @click.stop="viewDetail(p)">
+              <button type="button" class="prod-name prod-open" :data-admin-row-focus="`product:view:${p.id}`" @click.stop="viewDetail(p)">
                 {{ p.name }}<span class="prod-sku mono">{{ p.id }}</span>
               </button>
             </div>
             <button v-if="mayManageProducts" type="button" class="act-btn catalog-mobile-edit" :disabled="loading"
-              :aria-label="`Sửa ${p.name}`" @click.stop="edit(p)">Sửa</button>
+              :aria-label="`Sửa ${p.name}`" :data-admin-row-focus="`product:edit:${p.id}`" @click.stop="edit(p)">Sửa</button>
           </div>
           <div class="catalog-mobile-meta">
             <span><b>{{ formatBasePrice(p) }}</b><template v-if="basePrice(p) !== null"> / {{ baseUnit(p) }}</template> · {{ categoryName(p.category) }}</span>
@@ -1212,7 +1202,7 @@ watchEffect(() => shellActions.setActions([
           <div v-if="!p.active || getStockMeta(p).available === 0 || getStockMeta(p).suggestAdd > 0" class="m-prod-foot">
             <PosStatusTag :label="stockSignals(p).stockLabel" :tone="stockSignals(p).stockTone" size="sm" />
             <button v-if="mayReceiveStock && p.active && getStockMeta(p).suggestAdd > 0" type="button" class="act-btn act-btn--amber"
-              :disabled="loading" @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)">Nhập {{ getStockMeta(p).suggestAdd }}</button>
+              :disabled="loading" :data-admin-row-focus="`product:stock-in:${p.id}`" @click.stop="adjustStock(p, getStockMeta(p).suggestAdd)">Nhập {{ getStockMeta(p).suggestAdd }}</button>
           </div>
         </div>
       </div>
@@ -1258,18 +1248,6 @@ watchEffect(() => shellActions.setActions([
         </div>
       </div>
     </section>
-
-    <PosModalSheet
-      :is-open="mobileActionsOpen"
-      title="Thao tác sản phẩm"
-      :footer-actions="false"
-      @update:is-open="mobileActionsOpen = $event"
-    >
-      <div class="catalog-mobile-actions">
-        <button type="button" class="pos-btn" :disabled="loading" @click="runMobileAction(refreshProducts)">Làm mới danh sách</button>
-        <button v-if="mayManageProducts" type="button" class="pos-btn" :disabled="loading || importing" @click="runMobileAction(openXlsxModal)">Nhập Excel</button>
-      </div>
-    </PosModalSheet>
 
     <!-- XLSX IMPORT -->
     <Teleport to="body">
@@ -2930,9 +2908,6 @@ tbody tr:hover td {
 }
 
 /* Product-only layout: retain POS shell, shared controls and modal focus contracts. */
-:global(.pos-header-actions > .product-action-mobile) { display: none; }
-.catalog-mobile-actions { display: grid; gap: 8px; }
-.catalog-mobile-actions .pos-btn { min-height: 44px; }
 .catalog-load-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--text-sub); }
 .catalog-load-feedback :deep(.pos-error) { flex: 1 1 100%; margin: 0; }
 .catalog-last-update,
@@ -2968,8 +2943,6 @@ tbody tr:hover td {
 }
 .product-form-section > :is(.pos-field, .pos-field > div) { min-width: 0; }
 @media (max-width: 860px) {
-  :global(.pos-header-actions > .product-action-desktop) { display: none; }
-  :global(.pos-header-actions > .product-action-mobile) { display: inline-flex; }
   .m-prod-foot .act-btn, .catalog-load-feedback .pos-btn { min-height: 44px; }
   .m-prod-card .prod-open { min-height: 44px; }
   .pos-mobile-empty .pos-btn { min-height: 44px; margin-inline-start: 6px; }

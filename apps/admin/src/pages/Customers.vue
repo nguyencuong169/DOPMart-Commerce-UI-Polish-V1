@@ -286,8 +286,8 @@ onUnmounted(() => {
               </td>
               <td style="white-space: nowrap">
                 <div class="act-group customer-row-actions">
-                  <PosButton tone="primary" @click="openPanel(x, 'orders')">Lịch sử đơn</PosButton>
-                  <PosButton @click="openPanel(x, 'profile')">Hồ sơ</PosButton>
+                  <PosButton tone="primary" :data-admin-row-focus="`customer:orders:${x.id}`" @click="openPanel(x, 'orders')">Lịch sử đơn</PosButton>
+                  <PosButton :data-admin-row-focus="`customer:profile:${x.id}`" @click="openPanel(x, 'profile')">Hồ sơ</PosButton>
                 </div>
               </td>
             </tr>
@@ -318,8 +318,8 @@ onUnmounted(() => {
             <span class="mono" style="font-weight: 800; color: var(--neon)"
               >{{ x.orderCount }} đơn · {{ x.completedCount }} đã giao</span
             >
-            <PosButton tone="primary" @click="openPanel(x, 'orders')">Lịch sử đơn</PosButton>
-            <PosButton @click="openPanel(x, 'profile')">Hồ sơ</PosButton>
+            <PosButton tone="primary" :data-admin-row-focus="`customer:orders:${x.id}`" @click="openPanel(x, 'orders')">Lịch sử đơn</PosButton>
+            <PosButton :data-admin-row-focus="`customer:profile:${x.id}`" @click="openPanel(x, 'profile')">Hồ sơ</PosButton>
           </div>
         </div>
       </div>
