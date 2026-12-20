@@ -7,6 +7,9 @@ Danh sách tài khoản chuẩn được tạo bởi `npm run db:setup`. File n�
 | SUPER_ADMIN | Tú Anh | `tu.anh.admin@dopmart.vn` |
 | STORE_MANAGER | Hùng Cường | `hung.cuong.admin@dopmart.vn` |
 | PRODUCT_MANAGER | Ngọc Anh | `ngoc.anh.admin@dopmart.vn` |
+| WAREHOUSE_STAFF | Nhân viên kho mẫu | `warehouse@demo.example` |
+| SALES_STAFF | Nhân viên bán hàng mẫu | `sales@demo.example` |
+| STAFF | Nhân viên mẫu | `staff@demo.example` |
 | CUSTOMER | Khách hàng kiểm thử 01 | `customer01@dopmart.vn` |
 | CUSTOMER | Khách hàng kiểm thử 02 | `customer02@dopmart.vn` |
 | CUSTOMER | Khách hàng kiểm thử 03 | `customer03@dopmart.vn` |

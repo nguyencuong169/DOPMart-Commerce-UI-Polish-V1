@@ -1,7 +1,6 @@
 // Uses a disposable, local API and its database. Never pass production credentials.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import pg from 'pg';
 
@@ -24,22 +23,15 @@ async function disposableDatabase() {
   }
 }
 
-test('order source migration is additive, leaves old rows unknown and is retry-safe', { skip: !enabled }, async () => {
+test('canonical Order schema leaves the source of an unattributed order unknown', { skip: !enabled }, async () => {
   const db = await disposableDatabase();
   try {
     await db.query('BEGIN');
-    // A transaction-local table shadows the production-shaped fixture table,
-    // modeling a pre-upgrade order without dropping any canonical column.
-    await db.query('CREATE TEMP TABLE "Order" (id text PRIMARY KEY, total INT) ON COMMIT DROP');
-    await db.query('INSERT INTO "Order" VALUES ($1, $2)', ['legacy-order', 123456]);
-    const migration = await readFile(new URL('../prisma/migrations/20261218220000_order_source_channel/migration.sql', import.meta.url), 'utf8');
-    await db.query(migration);
-    await db.query(migration);
-    const { rows } = await db.query('SELECT * FROM "Order"');
-    assert.deepEqual(rows, [{ id: 'legacy-order', total: 123456, sourceChannel: null }]);
-    await db.query('UPDATE "Order" SET "sourceChannel" = $1 WHERE id = $2', ['dop_app', 'legacy-order']);
-    await db.query(migration);
-    assert.equal((await db.query('SELECT "sourceChannel" FROM "Order"')).rows[0].sourceChannel, 'dop_app');
+    const id = 'qa-source-' + randomUUID();
+    const { rows } = await db.query(
+      'INSERT INTO "Order" (id,"customerId",total) VALUES ($1,$2,0) RETURNING "sourceChannel"',
+      [id, 'seed-customer-1']);
+    assert.deepEqual(rows, [{ sourceChannel: null }]);
   } finally {
     await db.query('ROLLBACK');
     await db.end();

@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { assertDemoTarget } from './demo-target';
 import { verifyDemoCatalog } from './demo-catalog-check';
-import { seedTestAccounts } from './db-seed-test-accounts';
+import { createDemoLoginReport } from './demo-login-report';
 
 const marker = 'DOP Mart disposable demo database';
 const loopback = `inet_server_addr() IN ('127.0.0.1'::inet, '::1'::inet)`;
@@ -99,8 +99,9 @@ async function main() {
         await prepareReset(db, name, explicitlyConfirmed);
         await db.query('SET LOCAL search_path TO public');
         await db.query(ddl);
+        const report = createDemoLoginReport(name);
+        await db.query("SELECT set_config('dopmart.demo_password_hashes', $1, true)", [JSON.stringify(report.hashes)]);
         await db.query(dml);
-        const report = await seedTestAccounts(db, name);
         const inventory = await verifyDemoCatalog(db);
         console.table(inventory);
         report.stage();

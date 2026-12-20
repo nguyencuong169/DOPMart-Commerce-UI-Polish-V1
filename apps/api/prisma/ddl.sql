@@ -3,8 +3,16 @@ SET client_encoding TO 'UTF8';
 
 -- DOPMart PostgreSQL schema baseline
 -- Source of truth for a fresh database. PostgreSQL 16+.
--- Existing databases use db:upgrade, never this baseline.
 -- db:setup replaces public only on a recognized disposable local DOP Mart demo.
+
+-- Prisma DateTime columns are UTC timestamps without a zone. Make their NOW()
+-- defaults agree for Prisma, psql and pg clients, including future connections.
+SET LOCAL TIME ZONE 'UTC';
+DO $timezone$
+BEGIN
+  EXECUTE format('ALTER DATABASE %I SET timezone TO %L', current_database(), 'UTC');
+END
+$timezone$;
 
 CREATE TABLE "Category" (
   "id" TEXT PRIMARY KEY,
@@ -315,8 +323,26 @@ CREATE INDEX "GroupOrder_status_expiresAt_idx" ON "GroupOrder"("status", "expire
 CREATE INDEX "GroupOrderMember_customerId_joinedAt_idx" ON "GroupOrderMember"("customerId", "joinedAt");
 CREATE INDEX "GroupOrderItem_groupId_productId_idx" ON "GroupOrderItem"("groupId", "productId");
 
+CREATE TABLE "AnnouncementCampaign" (
+  "id" TEXT PRIMARY KEY,
+  "kind" TEXT NOT NULL CHECK ("kind" IN ('news','promotions')),
+  "title" TEXT NOT NULL,
+  "body" TEXT NOT NULL,
+  "revision" INTEGER NOT NULL DEFAULT 1 CHECK ("revision" >= 1),
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP(3) NOT NULL,
+  "createdById" TEXT REFERENCES "Staff"("id") ON UPDATE CASCADE ON DELETE SET NULL,
+  "publishedAt" TIMESTAMP(3),
+  "publishedById" TEXT REFERENCES "Staff"("id") ON UPDATE CASCADE ON DELETE SET NULL,
+  "recipientCount" INTEGER,
+  CHECK (("publishedAt" IS NULL AND "recipientCount" IS NULL) OR
+         ("publishedAt" IS NOT NULL AND "recipientCount" IS NOT NULL AND "recipientCount" > 0))
+);
+CREATE INDEX "AnnouncementCampaign_updatedAt_id_idx" ON "AnnouncementCampaign"("updatedAt","id");
+
 CREATE TABLE "CustomerNotification" (
   "id" TEXT PRIMARY KEY,
+  "campaignId" TEXT REFERENCES "AnnouncementCampaign"("id") ON UPDATE CASCADE ON DELETE SET NULL,
   "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,
   "kind" TEXT NOT NULL,
   "title" TEXT NOT NULL,
@@ -354,23 +380,5 @@ CREATE TABLE "CustomerNotificationPreference" (
   "updatedAt" TIMESTAMP(3) NOT NULL
 );
 
-CREATE TABLE "AnnouncementCampaign" (
-  "id" TEXT PRIMARY KEY,
-  "kind" TEXT NOT NULL CHECK ("kind" IN ('news','promotions')),
-  "title" TEXT NOT NULL,
-  "body" TEXT NOT NULL,
-  "revision" INTEGER NOT NULL DEFAULT 1 CHECK ("revision" >= 1),
-  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "updatedAt" TIMESTAMP(3) NOT NULL,
-  "createdById" TEXT REFERENCES "Staff"("id") ON UPDATE CASCADE ON DELETE SET NULL,
-  "publishedAt" TIMESTAMP(3),
-  "publishedById" TEXT REFERENCES "Staff"("id") ON UPDATE CASCADE ON DELETE SET NULL,
-  "recipientCount" INTEGER,
-  CHECK (("publishedAt" IS NULL AND "recipientCount" IS NULL) OR
-         ("publishedAt" IS NOT NULL AND "recipientCount" IS NOT NULL AND "recipientCount" > 0))
-);
-CREATE INDEX "AnnouncementCampaign_updatedAt_id_idx" ON "AnnouncementCampaign"("updatedAt","id");
-ALTER TABLE "CustomerNotification"
-  ADD COLUMN "campaignId" TEXT REFERENCES "AnnouncementCampaign"("id") ON UPDATE CASCADE ON DELETE SET NULL;
 CREATE UNIQUE INDEX "CustomerNotification_customerId_campaignId_key" ON "CustomerNotification"("customerId","campaignId");
 CREATE INDEX "CustomerNotification_campaignId_idx" ON "CustomerNotification"("campaignId");

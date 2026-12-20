@@ -18,7 +18,7 @@ Test-NetConnection localhost -Port 5432
 
 Tạo `apps/api/.env`:
 ```env
-DATABASE_URL="postgresql://dopmart:YOUR_APP_PASSWORD@localhost:5432/dopmart_demo?schema=public"
+DATABASE_URL="postgresql://dopmart:YOUR_APP_PASSWORD@127.0.0.1:5432/dopmart_demo?schema=public"
 PORT=3000
 PRODUCT_IMAGES_ROOT=./uploads/products
 JWT_SECRET="replace-with-a-random-secret-at-least-32-characters"
@@ -38,11 +38,11 @@ Cài phụ thuộc một lần bằng `npm ci`. Cấu hình **DB local dành ri�
 npm run db:setup
 ```
 
-Mỗi lần chạy, lệnh xóa và dựng lại schema `public` của DB demo được nhận diện, chạy đúng `ddl.sql` + `dml.sql` trong một giao dịch và kiểm tra dữ liệu. Mặc định chặn DB `dopmart`, không chép/xóa ảnh trên đĩa, không cần `psql` hay seed riêng. Sau khi thành công, mở **`TEST_LOGIN_ACCOUNTS.generated.md`** ở thư mục gốc để lấy username/password mới của ba admin và ba khách. File không được commit. [Quy trình database và các tình huống test](docs/database-workflow.md).
+Mỗi lần chạy, lệnh xóa và dựng lại schema `public` của DB demo được nhận diện, chạy đúng `ddl.sql` + `dml.sql` trong một giao dịch và kiểm tra dữ liệu. Mặc định chặn DB `dopmart`, không chép/xóa ảnh trên đĩa, không cần `psql` hay seed riêng. Sau khi thành công, mở **`TEST_LOGIN_ACCOUNTS.generated.md`** ở thư mục gốc để lấy username/password mới cho sáu vai trò nhân viên và ba khách. File không được commit. [Quy trình database và các tình huống test](docs/database-workflow.md).
 
 ### Giữ tên `dopmart` nếu DB đó chỉ dùng để test
 
-Giữ user và mật khẩu hiện tại; trỏ `DATABASE_URL` vào `localhost:5432/dopmart?schema=public` (hoặc cổng PostgreSQL local thực tế). Thêm dòng sau vào **`apps/api/.env`**:
+Giữ user và mật khẩu hiện tại; trỏ `DATABASE_URL` vào `127.0.0.1:5432/dopmart?schema=public` (hoặc cổng PostgreSQL local thực tế). Thêm dòng sau vào **`apps/api/.env`**:
 
 ```env
 DOPMART_CONFIRM_LOCAL_RESET=dopmart
@@ -61,7 +61,7 @@ npm run dev:storefront
 
 Hoặc chạy cả ba:
 ```powershell
-npm run dev:all
+npm run dev
 ```
 
 ### Chạy thêm prototype Vue 3 v43
@@ -75,4 +75,4 @@ npm run dev:v43
 
 Sau khi thiết lập API và cơ sở dữ liệu, có thể chạy cả bốn dịch vụ bằng `npm run dev:all:v43`. Trang chủ v43 mặc định đọc danh mục từ API/database. Vite chuyển tiếp `/api`, `/uploads/products` và `/uploads/categories` sang API cổng `3000`. Giỏ, đăng nhập, checkout COD, voucher, đơn cá nhân và đặt nhóm gọi cùng `/api` với danh mục; không cần bật cổng 5173 để dùng V43. Admin và báo cáo cũng dùng API này. Lệnh khởi động không tự đồng bộ ảnh hay ghi dữ liệu mẫu. Chỉ dùng `http://localhost:5175/?demo=1` nếu muốn tạo đơn mô phỏng. Rao vặt và gian hàng liên kết vẫn chỉ có trong demo.
 
-Nếu chỉ pull code để dùng DB cửa hàng đang có, không chạy `db:setup`; khởi động lại API và V43. Nếu bản cập nhật thực sự cần chỉnh schema, làm theo [lệnh cập nhật đích danh](docs/database-workflow.md), không seed lại. Để dùng dữ liệu thật, giữ nguyên `DATABASE_URL` đang được API danh mục sử dụng. Cấu hình ở `apps/api/.env` hoặc biến môi trường trên host API, không đặt chuỗi kết nối vào frontend. Root `npm start` và lệnh start trong workspace đều chạy với thư mục làm việc `apps/api`. Nếu các frontend được triển khai riêng, trỏ cả ba về cùng API danh mục đang chạy.
+Nếu chỉ pull code để dùng DB cửa hàng đang có, không chạy `db:setup`; khởi động lại API và V43. Để dựng lại dữ liệu kiểm thử từ đầu, dùng [quy trình DDL/DML](docs/database-workflow.md). Để dùng dữ liệu thật, giữ nguyên `DATABASE_URL` đang được API danh mục sử dụng. Cấu hình ở `apps/api/.env` hoặc biến môi trường trên host API, không đặt chuỗi kết nối vào frontend. Root `npm start` và lệnh start trong workspace đều chạy với thư mục làm việc `apps/api`. Nếu các frontend được triển khai riêng, trỏ cả ba về cùng API danh mục đang chạy.

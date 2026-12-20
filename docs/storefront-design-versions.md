@@ -8,10 +8,12 @@ nằm ở footer khi chạy Storefront bình thường, không cần mở một 
   module phát triển đi qua hai đường dẫn nội bộ riêng, không trộn CSS.
 - **Bản build:** `npm run build` đóng gói cả hai vào `dist`; `npm start`
   phục vụ cùng API trên port 3000. Người dùng chỉ bấm footer, không chạy lệnh build.
-- **Xem bản đã build riêng:** `npm run preview:dual -w @dopmart/storefront`.
-  `npm run preview:storefront:dual` vẫn là lệnh tương thích, tự build trước khi mở.
-  Để cô lập một bản khi làm việc kỹ thuật, dùng `npm run dev:v1 -w @dopmart/storefront`
-  hoặc `npm run dev:storefront:v2`; các chế độ đơn bản không có nút đổi.
+- Chạy `npm run build -w @dopmart/storefront` để đóng gói riêng Storefront.
+  Lệnh tạo `dist` (V1), `dist-v2` (V2) và `dist-dual` (cả hai).
+  Dùng `npm run preview -w @dopmart/storefront` để xem bản ghép trên cổng 5173.
+- Khi cần chạy riêng từng giao diện mà không có nút đổi, dùng
+  `npm exec -w @dopmart/storefront -- vite` cho V1 hoặc
+  `npm exec -w @dopmart/storefront -- vite --mode storefront-v2` cho V2.
 
 Có thể mở trực tiếp `?ui=v2` hoặc `?ui=v1`. Máy chủ chọn đúng tài liệu
 trước khi tải CSS/JS, ghi nhớ lựa chọn bằng cookie trong 30 ngày và giữ đường dẫn,

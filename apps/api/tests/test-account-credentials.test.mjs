@@ -6,7 +6,8 @@ test('local test accounts receive unique, freshly generated passwords', () => {
   const first = createTestAccountCredentials();
   const second = createTestAccountCredentials();
 
-  assert.equal(first.length, 6);
+  assert.equal(first.length, 9);
+  assert.equal(new Set(first.filter(a => a.kind === 'staff').map(a => a.role)).size, 6);
   assert.equal(new Set(first.map(account => account.email)).size, first.length);
   assert.equal(new Set(first.map(account => account.password)).size, first.length);
 

@@ -16,7 +16,7 @@ Exact family swatches: red frame `#A8222D`, shopping/work paper `#FFF6E6`, offer
 
 Real data takes precedence over mock content. Do not show sample dates, counts, receipts, colleague posts, campaigns, preferences, or nonfunctional actions. DOP News reads only the authenticated shopper's delivered opt-in notices. There is no article or public feed endpoint. Community provides the empty/unavailable storefront treatment, not a live posting, moderation, or buying system. Mock imagery can serve as decoration where appropriate; commerce prices, packshots and inventory use existing product data.
 
-Build with `npm run build:storefront:v2`. The default V1 build keeps `dist/assets`; V2 uses `dist-v2/assets-v2`. Run `qa/storefront-v2-source-shell.py` against a disposable fixture and dual preview at 320, 390, and 1440 px. V1 must not load V2 styles, have V2 routes, or change its default selection.
+Build both versions with `npm run build -w @dopmart/storefront`. V1 keeps `dist/assets`; V2 uses `dist-v2/assets-v2`. Run `qa/storefront-v2-source-shell.py` against a disposable fixture and dual preview at 320, 390, and 1440 px. V1 must not load V2 styles, have V2 routes, or change its default selection.
 
 ## Mood motion and measurement
 

@@ -12,7 +12,7 @@ export async function verifyDemoCatalog(db: Client) {
     (SELECT count(*)::int FROM "Promotion") AS vouchers,
     (SELECT count(*)::int FROM "Order") AS orders,
     (SELECT count(DISTINCT status)::int FROM "Order" WHERE status IN ('pending','confirmed','shipping','completed','cancelled')) AS "orderStates",
-    (SELECT count(*)::int FROM "Staff" WHERE active AND "passwordHash" IS NOT NULL) AS admins,
+    (SELECT count(*)::int FROM "Staff" WHERE active AND "passwordHash" IS NOT NULL) AS "staffLogins",
     (SELECT count(*)::int FROM "Customer" WHERE "passwordHash" IS NOT NULL) AS customers,
     (SELECT count(*)::int FROM "CustomerAddress") AS addresses,
     (SELECT count(*)::int FROM "SavedVoucher") AS "savedVouchers",
@@ -25,7 +25,7 @@ export async function verifyDemoCatalog(db: Client) {
     (SELECT count(*)::int FROM "Inventory" WHERE quantity=0) AS "outOfStock"`);
   const minimums: Record<string, number> = {
     categories:7, products:29, units:29, combos:11, vouchers:13, orders:11, orderStates:5,
-    admins:3, customers:3, addresses:3, savedVouchers:3, openGroups:1, lockedGroups:1, orderedGroups:1, groupCartLines:5,outOfStock:1,
+    staffLogins:6, customers:3, addresses:3, savedVouchers:3, openGroups:1, lockedGroups:1, orderedGroups:1, groupCartLines:5,outOfStock:1,
   };
   for (const [name, minimum] of Object.entries(minimums)) {
     if (counts[name] < minimum) throw new Error(`Incomplete demo baseline: ${name}=${counts[name]}, expected at least ${minimum}`);
@@ -38,6 +38,26 @@ export async function verifyDemoCatalog(db: Client) {
         AND (c."endDate" IS NULL OR c."endDate">NOW()) GROUP BY c.id
     )
     SELECT
+      (SELECT count(DISTINCT role)=6 FROM "Staff" WHERE active AND "passwordHash" IS NOT NULL) AS "staffRoles",
+      EXISTS (SELECT FROM "Staff" WHERE NOT active) AS "disabledStaff",
+      EXISTS (SELECT FROM "Inventory" i JOIN "Product" p ON p.id=i."productId"
+        WHERE p.active AND i.quantity>0 AND i.quantity<p.target) AS "lowStock",
+      (SELECT count(DISTINCT CASE WHEN delivered>=10 THEN 'vip' WHEN delivered>=3 THEN 'regular' ELSE 'new' END)=3
+       FROM (SELECT c.id,count(o.id) AS delivered FROM "Customer" c LEFT JOIN "Order" o
+         ON o."customerId"=c.id AND o.status='completed' GROUP BY c.id) t) AS "customerTiers",
+      EXISTS (SELECT FROM "CartItem" c JOIN "ProductUnit" u ON (u.id,u."productId")=(c."unitId",c."productId")
+        GROUP BY c."customerId",c."productId" HAVING count(DISTINCT u.multiplier)>1) AS "personalCartUnits",
+      (SELECT count(DISTINCT status)=5 FROM "GroupOrder" WHERE status IN ('OPEN','LOCKED','ORDERED','CANCELLED','EXPIRED')) AS "groupStates",
+      EXISTS (SELECT FROM "StockReceipt" r JOIN "StockReceiptItem" l ON l."receiptId"=r.id
+        JOIN "AuditLog" a ON a.action='STOCK_RECEIPT_DRAFT:'||r.id AND a."staffId"=r."createdBy"
+        WHERE r.status='DRAFT' AND r."confirmedAt" IS NULL AND NOT EXISTS (SELECT FROM "StockMovement" m WHERE m."receiptId"=r.id)) AS "draftReceipt",
+      EXISTS (SELECT FROM "Order" WHERE "sourceChannel"='dop_app') AND EXISTS (SELECT FROM "Order" o
+        WHERE o."sourceChannel" IS NULL AND NOT EXISTS (SELECT FROM "GroupOrder" g WHERE g."orderId"=o.id)) AS "orderSources",
+      EXISTS (SELECT FROM "CustomerNotificationPreference" WHERE NOT news AND NOT promotions) AS "optedOut",
+      EXISTS (SELECT FROM "StaffNotificationRead") AND EXISTS (SELECT FROM "CustomerNotification" WHERE "readAt" IS NULL) AS "inboxStates",
+      EXISTS (SELECT FROM "AnnouncementCampaign" WHERE "publishedAt" IS NULL) AND EXISTS (
+        SELECT FROM "AnnouncementCampaign" c JOIN "CustomerNotification" n ON n."campaignId"=c.id
+        WHERE c."publishedAt" IS NOT NULL GROUP BY c.id HAVING count(*)=c."recipientCount" AND count(n."readAt")>0) AS "campaignHistory",
       (SELECT count(DISTINCT size)=3 FROM live WHERE size IN(2,3,4)) AS "comboSizes",
       EXISTS (SELECT FROM "Combo" WHERE "quantityLimit">0 AND "quantitySold">0) AS "limitedCombo",
       EXISTS (SELECT FROM "Combo" WHERE "dailyHours" IS NOT NULL) AS "scheduledCombo",
@@ -80,6 +100,8 @@ export async function verifyDemoCatalog(db: Client) {
     SELECT p.id FROM "Product" p WHERE p.active AND p.category <> 'combo' AND (
       NOT EXISTS (SELECT 1 FROM "Inventory" i WHERE i."productId"=p.id AND i.quantity >= 0)
       OR (SELECT count(*) FROM "ProductUnit" u WHERE u."productId"=p.id AND u.multiplier=1) < 1
+      OR NOT EXISTS (SELECT FROM "ProductUnit" u WHERE u."productId"=p.id AND u.multiplier=1 AND u.name=p.unit
+        AND u.name=p."baseUnit" AND u.price=p.price AND u."oldPrice" IS NOT DISTINCT FROM p."oldPrice")
       OR (SELECT count(*) FROM "ProductUnit" u WHERE u."productId"=p.id AND u."isDefault") <> 1
       OR EXISTS (SELECT 1 FROM "ProductUnit" u WHERE u."productId"=p.id AND (u.multiplier<1 OR u.price<0))
     ) LIMIT 10`);

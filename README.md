@@ -6,7 +6,7 @@ Admin and Storefront use the real API. There is no runtime mock mode, mock API a
 
 ### One checkout and reporting API
 
-- Development: `npm run dev:all` (also `npm run dev`). The API is Nest on port 3000.
+- Development: `npm run dev` starts the API, Storefront and Admin. The API is Nest on port 3000.
 - Built app: configure `DATABASE_URL` and `JWT_SECRET` in `apps/api/.env` (or inject them on the API host), then from the repository root run `npm run build`, then `npm start`. Root startup changes into `apps/api`, so it reuses the same API environment and relative upload paths. This uses the **same Nest API** and serves the built main Storefront; Admin and v43 can still be hosted separately. Production should use `NODE_ENV=production` and explicit `CORS_ORIGINS` for any separate frontends.
 - Older launchers that invoke `server.ts` now use the same built Nest app. Existing databases must be configured through `DATABASE_URL`; the old Express `SQL_*` connection variables are not used. Do not run `db:setup` to switch runtimes.
 
@@ -64,13 +64,8 @@ email delivery is configured.
 Run the API with a PostgreSQL URL that supports a session connection for
 `LISTEN` (direct PostgreSQL or session pooling). Proxies must allow streaming
 on `/api/commerce/notifications/events` and `/api/admin/notifications/events`
-without buffering. SSE adds no tables beyond the notification migration.
-
-For an **existing** database, stop the API and run `npm run db:upgrade` (includes notification tables and all other required schema updates),
-then rebuild/restart the API and frontends. The upgrade applies required schema
-changes and regenerates Prisma Client. It does not reset the DB or backfill old order
-history. Apply the migration **before** starting the updated API; notification
-writes belong to the same transaction as checkout and order status changes.
+without buffering. The canonical DDL includes notification tables and indexes.
+Checkout and order status changes write notifications in the same transaction.
 
 QA: with a disposable local DB named `dopmart_qa_*` prepared by `db:setup`,
 start its local API and run
@@ -94,8 +89,7 @@ changed draft or count must be reviewed again; retries do not duplicate sends.
 Offers link to the Storefront deals page; a general news item may have no link.
 Campaigns use the same SSE inbox; no email, SMS or browser push is sent.
 
-On an existing database run `npm run db:upgrade` before starting the
-new API. The migration does not backfill subscriptions or send any messages.
+The demo DML includes a draft and a historical campaign. Customers start with both subscriptions off.
 For an end-to-end API check on a freshly seeded disposable database, run
 `DOP_ANNOUNCEMENTS_FIXTURE=1 DOP_ANNOUNCEMENTS_API=http://127.0.0.1:3000/api node apps/api/tests/announcements.integration.mjs`
 with the matching local `DATABASE_URL`. It publishes only synthetic test campaigns.

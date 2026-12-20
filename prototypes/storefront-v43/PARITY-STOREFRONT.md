@@ -15,7 +15,7 @@ Mốc: Storefront `7c43874`. Đây là đối chiếu luồng thao tác, không 
 | Tóm tắt tài khoản | Lối vào hồ sơ, sổ địa chỉ, voucher, yêu thích và đơn | Thêm đơn đang xử lý/đơn gần đây và gợi ý theo lượt xem, yêu thích và giỏ API |
 | Rao vặt/gian hàng đối tác | Demo hoặc sắp có | Không giả lập dữ liệu backend, không thuộc đợt đồng bộ này |
 
-Không đổi API, DB schema, Storefront 5173 hoặc Admin 5174. V43 đọc API thông báo của bản master; cơ sở dữ liệu cũ chỉ cần migration đã có `npm run db:update:announcements`, không reset.
+Không đổi API, DB schema, Storefront 5173 hoặc Admin 5174. V43 đọc API thông báo của bản master; các bảng thông báo nằm trong DDL chuẩn của API.
 
 ## Kiểm tra
 - `npm run test:v43`, `npm run build:v43`.
