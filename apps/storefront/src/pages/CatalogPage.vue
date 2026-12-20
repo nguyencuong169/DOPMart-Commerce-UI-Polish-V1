@@ -231,6 +231,8 @@ const shelfCombo = computed(() => {
     return new Set(matches.map(({product}) => product.id)).size >= 2;
   }) ?? null;
 });
+const stageCount = computed(() => !initialLoading.value && hasCatalogSnapshot.value && !catalog.query.trim() && filtered.value.length
+  ? ` · ${filtered.value.length} món${shelfCombo.value ? ' + 1 combo' : ''}` : '');
 const comboSplit = computed(() => shelfCombo.value && mode.value === 'grid' ? 6 : pageItems.value.length);
 function category(id:string,toggle=false){void navigate({category:toggle&&catalog.category===id?'all':id});}
 function filter(id:string){void navigate({quick:id});}
@@ -257,8 +259,8 @@ function count(id: string) {
           :current="currentCategory || 'Sản phẩm'" />
         <div class="v2-catalog-stage-line">
           <div>
-            <p class="v2-catalog-kicker">{{ currentCategory ? 'Kệ '+currentCategory : 'Sân khấu sản phẩm' }}</p>
-            <h1 id="v2-catalog-title">{{ stageTitle }}</h1>
+            <p class="v2-catalog-kicker">{{ currentCategory ? 'Kệ '+currentCategory : 'Sân khấu sản phẩm' }}{{ stageCount }}</p>
+            <h1 id="v2-catalog-title"><template v-if="catalog.category === 'snacks' && !catalog.query.trim()">Snack giòn<br>cứu đói.</template><template v-else>{{ stageTitle }}</template></h1>
           </div>
           <nav class="v2-catalog-categories" aria-label="Danh mục sản phẩm">
             <button type="button" :aria-pressed="catalog.category === 'all'" @click="category('all')">Tất cả</button>
@@ -346,12 +348,24 @@ function count(id: string) {
           </div>
           <div v-if="v2" class="v2-catalog-viewbar">
             <div role="group" aria-label="Lọc nhanh" class="v2-catalog-quick">
+              <span class="v2-catalog-filter-label">Lọc nhanh</span>
               <button v-for="item in quick" :key="item.id" type="button"
                 :aria-pressed="catalog.quick === item.id" @click="filter(item.id)">{{ item.name }}</button>
             </div>
-            <div role="group" aria-label="Kiểu xem" class="v2-catalog-view-controls">
-              <button type="button" :aria-pressed="mode === 'grid'" @click="selectMode('grid')"><LayoutGrid :size="16" aria-hidden="true"/> Lưới</button>
-              <button type="button" :aria-pressed="mode === 'list'" @click="selectMode('list')"><List :size="16" aria-hidden="true"/> Danh sách</button>
+            <div class="v2-catalog-tools">
+              <div class="v2-catalog-sort">
+                <DopSelect
+                  label="Sắp xếp"
+                  :model-value="catalog.sort"
+                  :options="sortSelectOptions"
+                  :active="catalog.sort !== 'popular'"
+                  @change="changeFilter({ sort: String($event) })"
+                />
+              </div>
+              <div role="group" aria-label="Kiểu xem" class="v2-catalog-view-controls">
+                <button type="button" :aria-pressed="mode === 'grid'" @click="selectMode('grid')"><LayoutGrid :size="16" aria-hidden="true"/> Lưới</button>
+                <button type="button" :aria-pressed="mode === 'list'" @click="selectMode('list')"><List :size="16" aria-hidden="true"/> Danh sách</button>
+              </div>
             </div>
           </div>
           <p v-if="approximate" class="commerce28-match-note">Bao gồm kết quả gần đúng theo từ khóa của bạn.</p>
@@ -360,7 +374,7 @@ function count(id: string) {
             <button ref="filterToggle" type="button" class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen" :aria-haspopup="isSheetViewport?'dialog':undefined" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen">
               <SlidersHorizontal :size="15" aria-hidden="true"/>
               <span class="filter-label-desktop">Bộ lọc</span>
-              <span class="filter-label-mobile">Lọc &amp; sắp xếp</span>
+              <span class="filter-label-mobile">{{ v2 ? 'Bộ lọc' : 'Lọc & sắp xếp' }}</span>
               <span v-if="activeFilterCount" class="catalog-filter-count">{{activeFilterCount}}</span>
               <ChevronRight class="filter-chevron-mobile" :size="14" aria-hidden="true"/>
             </button>
@@ -369,11 +383,11 @@ function count(id: string) {
               <div class="catalog-sheet-header">
                 <span class="catalog-sheet-handle" aria-hidden="true"></span>
                 <div class="catalog-sheet-title-row">
-                  <strong id="catalog-sheet-title">Lọc &amp; sắp xếp</strong>
+                  <strong id="catalog-sheet-title">{{ v2 ? 'Bộ lọc sản phẩm' : 'Lọc & sắp xếp' }}</strong>
                   <button ref="sheetClose" type="button" class="catalog-sheet-close" aria-label="Đóng bộ lọc" @click="closeFilters"><X :size="18" aria-hidden="true"/></button>
                 </div>
               </div>
-              <div class="catalog-filter-field catalog-sort-wrap">
+              <div v-if="!v2" class="catalog-filter-field catalog-sort-wrap">
                 <DopSelect
                   label="Sắp xếp"
                   :model-value="catalog.sort"
@@ -430,14 +444,14 @@ function count(id: string) {
             <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
             <div v-else-if="filtered.length" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }">
                 <ProductGrid v-if="!v2Combo || comboResultItems.length"
-                  :items="v2Combo ? comboResultItems : pageItems.slice(0, comboSplit)" :eager-count="4" :search-card-titles="searchCardTitles"
+                  :items="v2Combo ? comboResultItems : pageItems.slice(0, comboSplit)" :stage-add="v2 && !v2Combo" :eager-count="4" :search-card-titles="searchCardTitles"
                   @wish="actions.toggleWish"
                 />
                 <section v-if="shelfCombo" class="v2-catalog-shelf-combo" aria-label="Combo cùng kệ">
                   <p>Combo cùng kệ</p>
                   <ProductCard :product="shelfCombo" @wish="actions.toggleWish" />
                 </section>
-                <ProductGrid v-if="pageItems.length > comboSplit" :items="pageItems.slice(comboSplit)"
+                <ProductGrid v-if="pageItems.length > comboSplit" :items="pageItems.slice(comboSplit)" :stage-add="v2"
                   :search-card-titles="searchCardTitles" @wish="actions.toggleWish" />
               </div>
               <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" :message="emptyCopy.message">

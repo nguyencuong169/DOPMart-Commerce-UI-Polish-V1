@@ -30,6 +30,14 @@ with sync_playwright() as p:
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page_ready(page, "/", ART)
+        expect(page.locator("#v2-new-heading")).to_have_text("Vừa lên sân khấu")
+        expect(page.get_by_role("link",name="Tạo nhóm",exact=True)).to_have_attribute("href","/group-orders#v2-group-create")
+        expect(page.get_by_role("link",name="Nhập mã nhóm",exact=True)).to_have_attribute("href","/group-orders#v2-group-join")
+        sticker = page.locator(".v2-price-sticker")
+        assert sticker.evaluate("node=>Math.abs(node.offsetWidth-node.offsetHeight)<=1")
+        if not mobile:
+            expect(page.locator(".v2-mood-art")).to_have_css("height","640px")
+            expect(page.locator(ART)).to_have_css("height","540px")
         for selector, name, duration, pseudo in [
             (ART,"v2-stage-bob","4.6s",None),
             (".v2-mood-pack[data-active=true]","v2-stage-breathe","4.6s","::before"),
@@ -44,6 +52,7 @@ with sync_playwright() as p:
         ]:
             motion(page, selector, name, duration, reduced, pseudo)
         page.locator(".v2-mood").scroll_into_view_if_needed()
+        expect(page.locator(".v2-mood")).to_have_attribute("data-stage-motion","live")
         # Warmup is near the stage, not on the first interaction. The incoming
         # artwork is mounted and follows the mock's vertical entry pose.
         page.wait_for_function("""()=>document.querySelector('.v2-mood-pack[data-tone=deadline] img')?.naturalWidth>0""")

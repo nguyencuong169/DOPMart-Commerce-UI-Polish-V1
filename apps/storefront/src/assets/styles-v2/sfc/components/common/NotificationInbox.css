@@ -213,3 +213,69 @@
   color: var(--commerce-muted);
 }
 .v2-notification-pages .notification-action:disabled { cursor: default; }
+
+/* Notify.dc.html uses separate little stage cards; keep existing inbox mechanics. */
+.v2-notification-page.purchase-panel {
+  min-width:0;
+  padding:0;
+  border:0;
+  background:transparent;
+  box-shadow:none;
+}
+.v2-notification-page .notification-heading h2 {
+  color:var(--v2-stage-cocoa);
+  font:italic 900 clamp(32px,4.2vw,60px)/1 var(--font-heading);
+  letter-spacing:-.01em;
+}
+.v2-notification-page .notification-head { margin-bottom:12px; }
+.v2-notification-page .notification-scroll { border:0; }
+.v2-notification-page .notification-list { display:grid; gap:8px; }
+.v2-notification-filters button {
+  min-height:44px;
+  border-radius:99px;
+  background:var(--commerce-paper);
+  color:var(--v2-stage-cocoa);
+}
+.v2-notification-filters [aria-pressed="true"] { background:var(--v2-stage-cocoa); color:var(--v2-stage-cream); }
+.v2-notice-day h3 {
+  margin:14px 0 2px;
+  color:var(--commerce-muted);
+  font:800 12px/1.4 var(--font-body);
+  text-transform:uppercase;
+  letter-spacing:.22em;
+}
+:is(.v2-notification-page,.v2-notification-popup) .notification-row {
+  --notice-paper:var(--v2-stage-cream);
+  --notice-ink:var(--v2-stage-cocoa);
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  gap:14px;
+  padding:16px;
+  border:1px solid var(--v2-stage-line);
+  border-inline-start:4px solid transparent;
+  border-radius:18px;
+  background:var(--commerce-paper);
+}
+:is(.v2-notification-page,.v2-notification-popup) .notification-row--unread { background:var(--notice-paper); border-inline-start-color:var(--notice-ink); }
+:is(.v2-notification-page,.v2-notification-popup) [data-v2-tone="group"] { --notice-paper:var(--v2-stage-green-paper); --notice-ink:var(--v2-stage-forest); }
+:is(.v2-notification-page,.v2-notification-popup) [data-v2-tone="promotions"] { --notice-paper:var(--v2-stage-deals-paper); --notice-ink:var(--v2-stage-wine); }
+:is(.v2-notification-page,.v2-notification-popup) [data-v2-tone="news"] { --notice-paper:var(--v2-stage-news-paper); --notice-ink:var(--v2-stage-navy); }
+.v2-notice-icon {
+  display:grid;
+  width:44px;
+  height:44px;
+  place-items:center;
+  border-radius:12px;
+  background:var(--notice-ink);
+  color:var(--commerce-paper);
+}
+:is(.v2-notification-page,.v2-notification-popup) .notification-type { color:var(--notice-ink); font-weight:800; letter-spacing:.07em; text-transform:uppercase; }
+.v2-notification-popup.storefront-notifications { border-radius:26px; }
+.v2-notification-popup .notification-head h2 { font:italic 900 24px/1.1 var(--font-heading); }
+.v2-notification-popup .notification-list { display:grid; gap:6px; padding:10px; }
+.v2-notification-popup .notification-row { padding:10px; gap:8px; }
+.v2-notification-popup .notification-footer .notification-action { justify-content:center; width:100%; }
+@media (max-width:480px) {
+  :is(.v2-notification-page,.v2-notification-popup) .notification-row { gap:8px; padding:12px; }
+  .v2-notice-icon { width:32px; height:36px; border-radius:9px; }
+}

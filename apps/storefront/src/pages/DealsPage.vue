@@ -172,8 +172,8 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
     <!-- V2 keeps document and tab order identical: hero → voucher shelf → deals. -->
     <section v-if="v2" class="v2-deals-stage" id="deals-hero" aria-labelledby="deals-hero-heading">
       <div class="v2-wrap v2-deals-stage-inner">
-        <span class="v2-deals-stage-word" aria-hidden="true">DOP DEALS</span>
-        <p class="v2-deals-kicker">DOP MART · KHUYẾN MÃI</p>
+        <span class="v2-deals-stage-word v2-motion-track" aria-hidden="true"><span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">GIÁ HỜI</span></span>
+        <p class="v2-deals-kicker">KHUYẾN MÃI</p>
         <h1 id="deals-hero-heading">Giá hời<br />cho giờ nghỉ.</h1>
         <p class="v2-deals-stage-desc">Ghé kho mã và chọn món đang giảm giá cho giờ nghỉ văn phòng.</p>
         <div class="v2-deals-stage-actions">

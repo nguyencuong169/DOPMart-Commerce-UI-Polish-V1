@@ -13,7 +13,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ["CHROME"],
                                 args=["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"])
     for width, height, version in [(1440, 900, "v1"), (1440, 900, "v2"), (390, 844, "v2"), (320, 740, "v2")]:
-        origin = "http://127.0.0.1:" + ("5173" if version == "v1" else "5177")
+        origin = os.environ.get("STOREFRONT_" + version.upper(), "http://127.0.0.1:" + ("5173" if version == "v1" else "5177"))
         page = browser.new_page(viewport={"width":width, "height":height}, reduced_motion="reduce")
         errors, styles = [], []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -31,9 +31,12 @@ with sync_playwright() as p:
             continue
 
         stage = page.locator(".v2-catalog-stage")
-        expect(stage.get_by_role("heading", name="Snack giòn cứu đói.")).to_be_visible()
+        expect(stage.get_by_role("heading", name=re.compile(r"Snack giòn\s*cứu đói\."))).to_be_visible()
         expect(stage).to_have_css("background-image", "none")
-        expect(stage.locator(".v2-catalog-word")).to_have_css("opacity", "0.13")
+        expect(stage.locator(".v2-catalog-word")).to_have_css("opacity", "1")
+        expect(stage.locator(".v2-catalog-word")).to_have_css("color", "rgb(220, 86, 10)")
+        grid = page.locator(".product-grid").first
+        assert grid.evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length") == (4 if width > 900 else 2)
         expect(page.get_by_role("region", name="Combo cùng kệ")).to_be_visible()
         expect(stage.get_by_role("button", name="Snack", exact=True)).to_have_attribute("aria-pressed","true")
         assert page.evaluate("()=>document.documentElement.scrollWidth<=innerWidth+2")
@@ -56,17 +59,16 @@ with sync_playwright() as p:
         expect(page).to_have_url(re.compile(r"quick=sale"))
         expect(page.locator(".v2-catalog-shelf-combo")).to_have_count(0)
         quick.get_by_role("button", name="Tất cả").click()
-        if width < 768:
-            filter_button = page.get_by_role("button", name="Lọc & sắp xếp")
-            filter_button.click()
-            expect(page.get_by_role("dialog", name="Lọc & sắp xếp")).to_be_visible()
         page.get_by_role("button", name=re.compile(r"^Sắp xếp:")).click()
         page.get_by_role("option", name="Giá thấp đến cao").click()
         expect(page).to_have_url(re.compile(r"sort=price-asc"))
         if width < 768:
+            filter_button = page.get_by_role("button", name="Bộ lọc")
+            filter_button.click()
+            expect(page.get_by_role("dialog", name="Bộ lọc sản phẩm")).to_be_visible()
             page.keyboard.press("Escape")
             expect(filter_button).to_be_focused()
-            expect(page.get_by_role("dialog", name="Lọc & sắp xếp")).to_have_count(0)
+            expect(page.get_by_role("dialog", name="Bộ lọc sản phẩm")).to_have_count(0)
         page.goto(origin+"/products?q=Oishi",wait_until="domcontentloaded")
         expect(stage.get_by_role("heading",name=re.compile("Kết quả.*Oishi"))).to_be_visible()
         card = page.locator('[data-v2-shelf-sku="sku-12880"]')

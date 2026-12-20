@@ -24,7 +24,8 @@ const switchBlock = computed(() => {
   return '';
 });
 const switchUrl = computed(() => {
-  const target = new URL(window.location.origin + route.fullPath);
+  const v2Only = route.name === 'stage-community' || route.name === 'stage-news';
+  const target = new URL(window.location.origin + (design === 'v2' && v2Only ? '/' : route.fullPath));
   target.searchParams.set('ui', otherDesign);
   return target.href;
 });
@@ -48,15 +49,28 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
         <p>Ở nhà có vợ. Ở công ty có DOP.</p>
       </template>
     </div>
+    <template v-if="design === 'v2'">
+      <details class="footer-group" :open="desktop"><summary>Mua sắm <ChevronDown :size="16" aria-hidden="true"/></summary>
+        <nav aria-label="Mua sắm"><RouterLink to="/products">Sản phẩm</RouterLink><RouterLink to="/deals">Khuyến mãi</RouterLink><RouterLink to="/products?category=combo">Combo</RouterLink></nav>
+      </details>
+      <details class="footer-group" :open="desktop"><summary>Cùng nhau <ChevronDown :size="16" aria-hidden="true"/></summary>
+        <nav aria-label="Cùng nhau"><RouterLink :to="groupStageEntry">Đặt nhóm</RouterLink><RouterLink to="/community">Rao vặt</RouterLink><RouterLink to="/community#v2-office-shops">Gian hàng</RouterLink><RouterLink to="/news">DOP News</RouterLink></nav>
+      </details>
+      <details class="footer-group" :open="desktop"><summary>Hỗ trợ <ChevronDown :size="16" aria-hidden="true"/></summary>
+        <nav aria-label="Hỗ trợ"><RouterLink to="/orders">Đơn hàng của tôi</RouterLink><RouterLink to="/account">Tài khoản</RouterLink><p>Giờ giao 8:30 – 17:30</p></nav>
+      </details>
+    </template>
+    <template v-else>
     <details class="footer-group" :open="desktop"><summary>Mua sắm <ChevronDown :size="16" aria-hidden="true"/></summary>
       <nav aria-label="Mua sắm"><RouterLink to="/products">Tất cả sản phẩm</RouterLink><RouterLink v-for="category in shopCategories" :key="category.id" :to="`/products?category=${encodeURIComponent(category.id)}`">{{ category.name }}</RouterLink></nav>
     </details>
     <details class="footer-group" :open="desktop"><summary>Khách hàng <ChevronDown :size="16" aria-hidden="true"/></summary>
-      <nav aria-label="Hỗ trợ"><RouterLink :to="design === 'v2' ? groupStageEntry : groupCartEntry">Đặt nhóm</RouterLink><RouterLink to="/account">Tài khoản của tôi</RouterLink><RouterLink to="/orders">Theo dõi đơn hàng</RouterLink><RouterLink to="/cart">Giỏ hàng</RouterLink><RouterLink to="/deals">Ưu đãi</RouterLink></nav>
+      <nav aria-label="Hỗ trợ"><RouterLink  :to="groupCartEntry">Đặt nhóm</RouterLink><RouterLink to="/account">Tài khoản của tôi</RouterLink><RouterLink to="/orders">Theo dõi đơn hàng</RouterLink><RouterLink to="/cart">Giỏ hàng</RouterLink><RouterLink to="/deals">Ưu đãi</RouterLink></nav>
     </details>
     <details class="footer-group footer-service" :open="desktop"><summary>Thông tin cửa hàng <ChevronDown :size="16" aria-hidden="true"/></summary>
       <div class="footer-service-content"><p><Clock3/> 8:30 – 17:30</p><p><Truck/> Giao hàng tại văn phòng</p><p class="footer-perk"><ShoppingBag/><span><strong>Miễn phí giao hàng nội bộ</strong><small>Ưu đãi được xác nhận tại bước thanh toán.</small></span></p></div>
     </details>
+    </template>
   </div>
   <div class="footer-bottom">
     <span>© 2026 DOP Mart Việt Nam</span><span>Siêu thị ăn vặt văn phòng</span>

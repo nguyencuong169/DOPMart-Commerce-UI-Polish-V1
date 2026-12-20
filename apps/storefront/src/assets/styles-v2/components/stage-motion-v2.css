@@ -62,7 +62,7 @@
 #pdp-view.v2-pdp .pdp25-stage.has-product-floor:has(> img)::after { animation:v2-stage-breathe var(--v2-motion-float) ease-in-out infinite; }
 .v2-ensemble img { --v2-bob-rise:-10px; animation:v2-stage-bob var(--v2-motion-float) ease-in-out infinite; }
 .v2-ensemble > div:nth-child(even) img { animation-delay:-2.3s; }
-.v2-price-sticker,.v2-card-tag,#pdp-view.v2-pdp .v2-pdp-sale { animation:v2-stage-wobble 3.2s ease-in-out infinite; }
+.v2-price-sticker,.v2-card-tag { animation:v2-stage-wobble 3.2s ease-in-out infinite; }
 .v2-drop { position:relative; }
 .v2-drop::after {
   content:""; position:absolute; inset:-20% auto; left:-40%; width:30%; pointer-events:none;
@@ -117,8 +117,8 @@
 
 @keyframes v2-stage-scroll { to { transform:translateX(-100%); } }
 @keyframes v2-stage-bob {
-  0%,100% { transform:translateY(0) rotate(-7deg); }
-  50% { transform:translateY(var(--v2-bob-rise,-22px)) rotate(-4deg); }
+  0%,100% { transform:translateY(0) rotate(var(--v2-bob-start,-7deg)); }
+  50% { transform:translateY(var(--v2-bob-rise,-22px)) rotate(var(--v2-bob-mid,-4deg)); }
 }
 @keyframes v2-stage-breathe {
   0%,100% { transform:scale(1); opacity:.75; }

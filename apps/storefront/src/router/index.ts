@@ -35,6 +35,11 @@ const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
     const target=document.getElementById(to.hash.slice(1));
     if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
   }
+  if(groupStage&&to.name==='stage-community'&&to.hash==='#v2-office-shops'){
+    await nextTick();
+    const target=document.getElementById('v2-office-shops');
+    if(target && router.currentRoute.value.fullPath===to.fullPath) return {el:target,top:130,behavior:'instant'};
+  }
   if(to.name==='deals'&&to.hash==='#deals-vouchers'){
     // Only V1 has the asynchronous deals grid above the voucher shelf.
     if(!groupStage)await loadProducts();
@@ -61,6 +66,10 @@ export const router = createRouter({ history: createWebHistory(import.meta.env.B
   { name: 'deals', path: '/deals', component: DealsPage },
   { name: 'catalog', path: '/products', component: CatalogPage },
   { name: 'pdp', path: '/product', component: ProductDetailPage },
+  ...(__STOREFRONT_DESIGN__ === 'v2' ? [
+    { name: 'stage-community', path: '/community', component: () => import('../design-v2/OfficeStage.vue') },
+    { name: 'stage-news', path: '/news', component: () => import('../design-v2/OfficeStage.vue') },
+  ] : []),
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ] });
 

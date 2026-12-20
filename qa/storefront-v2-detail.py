@@ -9,9 +9,9 @@ from urllib.request import Request, urlopen
 from playwright.sync_api import sync_playwright, expect
 
 assert os.environ.get("DOP_STOREFRONT_DESIGN_FIXTURE") == "1"
-v2 = "http://127.0.0.1:5177"
-v1 = "http://127.0.0.1:5173"
-api = "http://127.0.0.1:3000/api"
+v2 = os.environ.get("STOREFRONT_V2", "http://127.0.0.1:5177")
+v1 = os.environ.get("STOREFRONT_V1", "http://127.0.0.1:5173")
+api = os.environ.get("STOREFRONT_FIXTURE_API", "http://127.0.0.1:3000/api")
 snack = "/product?id=sku-12880"
 drink = "/product?id=sku-07617"
 shots = Path(os.environ.get("STOREFRONT_DESIGN_SHOTS", "/tmp/dop-storefront-stage-shots"))
@@ -65,6 +65,9 @@ with sync_playwright() as p:
         expect(title).to_have_css("font-style","italic")
         if width==1440:
             expect(title).to_have_css("font-size","48px")
+            expect(page.locator(".pdp25-stage")).to_have_css("height","600px")
+            expect(page.locator(".v2-pdp-sale")).to_have_css("height","120px")
+            expect(page.locator(".pdp25-hero")).to_have_css("column-gap","40px")
             assert page.locator(".pdp25-hero").evaluate("e=>Math.abs(e.getBoundingClientRect().top+scrollY-72)<=8")
             assert page.locator(".pdp25-hero").evaluate("e=>e.offsetHeight>=750")
             add=page.get_by_role("button",name="Thêm vào giỏ",exact=True)
@@ -74,6 +77,7 @@ with sync_playwright() as p:
         expect(shelf.locator(".commerce-product-card")).to_have_count(4)
         expect(page.get_by_role("link", name="Đặt hàng nhóm",exact=True)).to_have_attribute("href","/group-orders")
         expect(page.locator(".v2-pdp-sale")).to_have_text("−10%")
+        expect(page.locator(".v2-pdp-sale")).to_have_css("animation-name","none")
         expect(page.locator(".pdp25-prices strong")).to_have_text(re.compile("7.290"))
         expect(page.locator(".pdp25-stage img")).to_have_css("mix-blend-mode","normal")
         expect(page.get_by_role("button",name="Thêm vào giỏ",exact=True)).to_have_class(re.compile("purchase-btn-primary"))

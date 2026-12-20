@@ -394,7 +394,7 @@ async function submit() {
     :class="{ 'has-purchase-rail': selected.length, 'v2-checkout': v2 }"
   >
     <div class="container">
-      <BreadcrumbTrail :parents="[{ label: 'Giỏ hàng', to: '/cart' }]" current="Thanh toán" />
+      <BreadcrumbTrail v-if="!v2" :parents="[{ label: 'Giỏ hàng', to: '/cart' }]" current="Thanh toán" />
       <PurchasePageHeader
         :step="reviewSnapshot ? 'review' : 'checkout'"
         :review-flow="v2"
@@ -465,8 +465,19 @@ async function submit() {
               >
             </div>
             <div v-if="savedAddresses.length" class="checkout25-field">
-              <span class="checkout25-field-label">Địa chỉ đã lưu</span>
-              <DopSelect
+              <span :id="v2 ? 'v2-saved-addresses-label' : undefined" class="checkout25-field-label">Địa chỉ đã lưu</span>
+              <div v-if="v2" class="v2-checkout-addresses" role="group" aria-labelledby="v2-saved-addresses-label">
+                <button v-for="address in savedAddresses" :key="address.id" type="button"
+                  :aria-pressed="addressId === address.id" :disabled="submitting"
+                  @click="addressId = address.id; chooseAddress()">
+                  <strong>{{ address.recipient }}</strong><span>{{ address.address }}</span>
+                </button>
+                <button type="button" :aria-pressed="!addressId" :disabled="submitting"
+                  @click="addressId = ''; focusDeliveryField('name')">
+                  <strong>+ Địa chỉ mới</strong><span>Nhập tay</span>
+                </button>
+              </div>
+              <DopSelect v-else
                 :model-value="addressId"
                 :options="[
                   { value: '', label: 'Nhập địa chỉ mới' },
@@ -544,7 +555,7 @@ async function submit() {
                 <label for="chk-street">Địa chỉ nhận hàng <span>*</span></label>
                 <textarea
                   id="chk-street"
-                  rows="3"
+                  :rows="v2 ? 2 : 3"
                   class="checkout-input"
                   autocomplete="street-address"
                   maxlength="500"
@@ -567,7 +578,8 @@ async function submit() {
                 >
               </div>
             </div>
-            <p class="purchase-note">
+            <p v-if="v2" class="v2-checkout-delivery-note">Ghi rõ tầng, bàn hoặc phòng để DOP giao tận nơi.</p>
+            <p v-else class="purchase-note">
               <Clock3 :size="18" aria-hidden="true" /> Giờ phục vụ: 8:30 –
               17:30.
             </p>
@@ -587,14 +599,16 @@ async function submit() {
                 value="cod"
                 checked /><Banknote :size="27" aria-hidden="true" /><span
                 ><strong>Thanh toán khi nhận hàng (COD)</strong
-                ><small>Thanh toán cho đơn hàng khi nhận sản phẩm.</small></span
+                ><small>{{ v2 ? 'Trả tiền khi nhận món tại bàn.' : 'Thanh toán cho đơn hàng khi nhận sản phẩm.' }}</small></span
               ><Check
                 :size="20"
                 class="checkout25-payment-check"
                 aria-hidden="true"
             /></label>
+            <p v-if="v2" class="v2-checkout-delivery-note">Hiện DOP Mart chỉ hỗ trợ COD.</p>
           </section>
-          <section v-show="!reviewSnapshot" class="purchase-panel">
+          <Teleport :disabled="!v2" defer :to="v2 ? '#v2-checkout-voucher-slot' : 'body'">
+          <section v-show="!reviewSnapshot" :class="v2 ? 'v2-checkout-vouchers' : 'purchase-panel'">
             <div class="purchase-panel-heading checkout25-heading">
               <Ticket :size="23" aria-hidden="true" />
               <div>
@@ -666,6 +680,7 @@ async function submit() {
               {{ quoteFailure }}
             </p>
           </section>
+          </Teleport>
         </form>
         <aside
           class="purchase-panel purchase-summary"
@@ -684,7 +699,7 @@ async function submit() {
               :key="item.id"
               class="checkout25-order-item"
             >
-              <div class="checkout25-order-image">
+              <div class="checkout25-order-image" :data-stage-category="v2 ? item.product.category : undefined">
                 <CatalogProductArtwork :product="item.product" /><span>{{
                   item.qty
                 }}</span>
@@ -699,6 +714,7 @@ async function submit() {
               }}</strong>
             </div>
           </div>
+          <div v-if="v2" id="v2-checkout-voucher-slot"></div>
           <p
             v-if="
               customer.remote &&

@@ -29,12 +29,18 @@ const mobileSearchOpen=ref(false);
 const mobileSearchToggle=ref<HTMLButtonElement|null>(null);
 const headerEl=ref<HTMLElement|null>(null);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
-const primaryLinks = [
+const v2 = __STOREFRONT_DESIGN__ === 'v2';
+const commerceLinks = [
   { label: 'Sản phẩm', to: '/products', active: () => route.name === 'pdp' || (route.name === 'catalog' && route.query.category !== 'combo') },
   { label: 'Combo', to: '/products?category=combo', active: () => route.name === 'catalog' && route.query.category === 'combo' },
   { label: 'Ưu đãi', to: '/deals', active: () => route.name === 'deals' },
   { label: 'Đặt nhóm', to: __STOREFRONT_DESIGN__ === 'v2' ? groupStageEntry : groupCartEntry, active: () => (route.name === 'cart' && route.hash === groupCartEntryHash) || ['group-orders', 'group-order'].includes(String(route.name)) },
 ];
+const primaryLinks = v2 ? [
+  commerceLinks[0]!, commerceLinks[2]!, commerceLinks[1]!, commerceLinks[3]!,
+  { label: 'Cộng đồng', to: '/community', active: () => route.name === 'stage-community' },
+  { label: 'DOP News', to: '/news', active: () => route.name === 'stage-news' },
+] : commerceLinks;
 function openAbout(event: MouseEvent) {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
@@ -135,7 +141,7 @@ async function navigateSuggestions(event:KeyboardEvent){
       <RouterLink v-for="link in primaryLinks" :key="link.to" :to="link.to" custom v-slot="{ href, navigate }">
         <a :href="href" :aria-current="link.active() ? 'page' : undefined" @click="navigate">{{ link.label }}</a>
       </RouterLink>
-      <a href="/#about-dop" class="commerce-about-link" aria-label="Về DOP Mart" title="Về DOP Mart" @click="openAbout">
+      <a v-if="!v2" href="/#about-dop" class="commerce-about-link" aria-label="Về DOP Mart" title="Về DOP Mart" @click="openAbout">
         <Info class="commerce-about-icon" :size="18" aria-hidden="true" />
         <span>Về DOP Mart</span>
       </a>

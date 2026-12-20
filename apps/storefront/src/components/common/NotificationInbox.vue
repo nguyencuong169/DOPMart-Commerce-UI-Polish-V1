@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Bell, Check, CheckCheck, Settings, X } from '@lucide/vue';
+import { ArrowRight, Bell, Check, CheckCheck, Newspaper, Package, Settings, Tag, UsersRound, X } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useHeaderPopover } from '../../../../use-header-popover';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -14,7 +14,6 @@ const filters = [
   { key:'promotions', title:'Khuyến mãi' }, { key:'news', title:'Tin DOP Mart' },
 ] as const;
 type Filter = typeof filters[number]['key'];
-const filter = ref<Filter>('all');
 const pageCursors = ref<string[]>([]);
 const pageNumber = computed(() => pageCursors.value.length + 1);
 const pageTitle = ref<HTMLElement | null>(null);
@@ -34,6 +33,11 @@ type Inbox = { items: Notice[]; unreadCount: number; nextCursor?: string | null 
 const refreshInterval = 30_000;
 const route = useRoute();
 const router = useRouter();
+function filterFromRoute(): Filter {
+  if (!v2 || !props.expandedPage) return 'all';
+  return filters.find(option => option.key === route.query.topic)?.key ?? 'all';
+}
+const filter = ref<Filter>(filterFromRoute());
 const panelId = useId(), titleId = useId();
 const dialog = ref<HTMLDialogElement | null>(null);
 const closeButton = ref<HTMLButtonElement | null>(null);
@@ -58,7 +62,12 @@ const notices = computed(() => {
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
       : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
     const actionLabel = group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi' : 'Xem đơn hàng';
-    return { ...notice, destination, typeLabel, actionLabel, priority: !notice.readAt && order ? 0 : 1 };
+    const tone = notice.kind === 'announcement_promotions' ? 'promotions'
+      : notice.kind === 'announcement_news' ? 'news'
+      : group ? 'group' : order ? 'order' : 'other';
+    const icon = tone === 'promotions' ? Tag : tone === 'news' ? Newspaper
+      : tone === 'group' ? UsersRound : tone === 'order' ? Package : Bell;
+    return { ...notice, destination, typeLabel, actionLabel, tone, icon, priority: !notice.readAt && order ? 0 : 1 };
   });
   // Prioritize unread order activity without changing the server's recent window
   // or the relative order of notices inside either bucket.
@@ -67,6 +76,17 @@ const notices = computed(() => {
 const visibleNotices = computed(() => props.expandedPage && filter.value === 'unread'
   ? notices.value.filter(notice => !notice.readAt) : notices.value);
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
+const dayKeyFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+const dayTitleFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'long' });
+function formatDay(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.valueOf())) return '';
+  const key = dayKeyFormat.format(date);
+  const now = Date.now();
+  if (key === dayKeyFormat.format(now)) return 'Hôm nay';
+  if (key === dayKeyFormat.format(now - 86_400_000)) return 'Hôm qua';
+  return dayTitleFormat.format(date);
+}
 let disposed = false, session = 0, requestVersion = 0, timer: number | undefined;
 let refreshQueued = false;
 let stopEvents: (() => void) | undefined;
@@ -114,11 +134,20 @@ function resetHistoryPage() {
   void refresh();
 }
 
-function pickFilter(key: Filter) {
-  if (saving.value || filter.value === key) return;
+function applyFilter(key: Filter) {
+  if (filter.value === key) return;
   filter.value = key;
   pageCursors.value = [];
   resetHistoryPage();
+  if (saving.value) refreshQueued = true;
+}
+
+function pickFilter(key: Filter) {
+  if (saving.value || filter.value === key) return;
+  applyFilter(key);
+  if (v2 && props.expandedPage) {
+    void router.replace({ query: { ...route.query, topic: key === 'all' ? undefined : key }, hash: route.hash });
+  }
 }
 
 async function stepPage(direction: -1 | 1) {
@@ -263,13 +292,16 @@ function visit(event: MouseEvent, notice: Notice, destination: string) {
 }
 
 watch(() => route.fullPath, () => close());
+watch(() => route.query.topic, () => {
+  if (v2 && props.expandedPage) applyFilter(filterFromRoute());
+});
 watch(connected, active => {
   ++session;
   ++requestVersion;
   removeEvents();
   snapshot.value = null;
   pageCursors.value = [];
-  filter.value = 'all';
+  filter.value = filterFromRoute();
   loading.value = false;
   saving.value = false;
   readError.value = false;
@@ -312,7 +344,7 @@ onBeforeUnmount(() => {
 
   <Teleport to="body" :disabled="expandedPage">
     <component :is="expandedPage ? 'section' : 'dialog'" :id="panelId" ref="dialog"
-      :class="expandedPage ? 'purchase-panel v2-notification-page' : 'storefront-notifications'"
+      :class="expandedPage ? 'purchase-panel v2-notification-page' : ['storefront-notifications', v2 && 'v2-notification-popup']"
       :popover="!expandedPage && anchored ? 'manual' : undefined" :aria-labelledby="titleId"
       @close="onClose" @click.self="close()">
       <div class="notification-panel">
@@ -347,10 +379,16 @@ onBeforeUnmount(() => {
           <div v-else-if="snapshot && visibleNotices.length === 0" class="notification-state">
             <Bell :size="24" aria-hidden="true" />
             <strong>{{ expandedPage && pageNumber > 1 ? 'Không còn thông báo ở trang này' : expandedPage && filter === 'unread' ? 'Không còn thông báo chưa đọc' : expandedPage && filter !== 'all' ? 'Không có thông báo trong mục này' : 'Chưa có thông báo' }}</strong>
-            <span v-if="!expandedPage || (filter === 'all' && pageNumber === 1)">Cập nhật đơn hàng và tin bạn đăng ký sẽ xuất hiện ở đây.</span>
+            <span v-if="expandedPage && filter === 'news' && pageNumber === 1">Tin DOP Mart đã gửi đến tài khoản của bạn sẽ xuất hiện ở đây.</span>
+            <span v-else-if="!expandedPage || (filter === 'all' && pageNumber === 1)">Cập nhật đơn hàng và tin bạn đăng ký sẽ xuất hiện ở đây.</span>
           </div>
           <ol v-else-if="visibleNotices.length" class="notification-list" :aria-label="expandedPage ? 'Lịch sử thông báo' : 'Thông báo gần đây'">
-            <li v-for="notice in visibleNotices" :key="notice.id" class="notification-row" :class="{ 'notification-row--unread': !notice.readAt }">
+            <template v-for="(notice, index) in visibleNotices" :key="notice.id">
+            <li v-if="v2 && expandedPage && formatDay(notice.createdAt) && (index === 0 || formatDay(visibleNotices[index-1].createdAt) !== formatDay(notice.createdAt))" class="v2-notice-day">
+              <h3>{{ formatDay(notice.createdAt) }}</h3>
+            </li>
+            <li class="notification-row" :class="{ 'notification-row--unread': !notice.readAt }" :data-v2-tone="v2 ? notice.tone : undefined">
+              <span v-if="v2" class="v2-notice-icon" aria-hidden="true"><component :is="notice.icon" :size="20" /></span>
               <div class="notification-row-copy">
                 <div class="notification-meta">
                   <span v-if="notice.typeLabel" class="notification-type">{{ notice.typeLabel }}</span>
@@ -371,6 +409,7 @@ onBeforeUnmount(() => {
                 @click="markWithFocus($event, notice.id)"
               ><Check :size="18" aria-hidden="true" /></button>
             </li>
+            </template>
           </ol>
         </div>
         <nav v-if="expandedPage && (pageNumber > 1 || snapshot?.nextCursor)" class="v2-notification-pages" aria-label="Trang thông báo">

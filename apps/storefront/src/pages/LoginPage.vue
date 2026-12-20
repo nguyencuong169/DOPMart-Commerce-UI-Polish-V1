@@ -6,7 +6,7 @@ import {
   reloadRemoteWishlist,
   actions,
 } from "../runtime/storefront";
-import { computed, ref } from "vue";
+import { computed, nextTick, reactive, ref } from "vue";
 import { isSafeJourneyRedirect } from "../utils/shoppingJourney";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { auth } from "../stores/auth";
@@ -41,25 +41,47 @@ function finishLogin() {
   }
   actions.switchView("account");
 }
-async function submit() {
-  failure.value = "";
+const authModes = [
+  { key: "signin", title: "Chào mừng trở lại", register: false },
+  { key: "signup", title: "Tạo tài khoản", register: true },
+] as const;
+type AuthMode = typeof authModes[number]["key"];
+const stageForms = reactive({
+  signin: { name: "", contact: "", password: "", failure: "", visible: false },
+  signup: { name: "", contact: "", password: "", failure: "", visible: false },
+});
+async function switchStageMode(register: boolean) {
+  if (customer.busy.value) return;
+  isReg.value = register;
+  await nextTick();
+  document.getElementById(register ? "v2-signup-heading" : "v2-signin-heading")?.focus();
+}
+async function submit(eventOrMode?: Event | AuthMode) {
+  const stage = typeof eventOrMode === "string" ? stageForms[eventOrMode] : null;
+  const register = stage ? eventOrMode === "signup" : isReg.value;
+  const form = stage ?? { name: name.value, contact: contact.value, password: password.value };
+  const setFailure = (text: string) => {
+    if (stage) stage.failure = text;
+    else failure.value = text;
+  };
+  setFailure("");
   if (
-    !contact.value.trim() ||
-    password.value.length < (isReg.value ? 12 : 6) ||
-    (isReg.value && !name.value.trim())
+    !form.contact.trim() ||
+    form.password.length < (register ? 12 : 6) ||
+    (register && !form.name.trim())
   ) {
-    failure.value = isReg.value
+    setFailure(register
       ? "Nhập đầy đủ thông tin và mật khẩu tối thiểu 12 ký tự."
-      : "Vui lòng nhập thông tin đăng nhập.";
+      : "Vui lòng nhập thông tin đăng nhập.");
     return;
   }
   if (customer.busy.value) return;
   customer.busy.value = true;
   try {
     await customer.login(
-      contact.value.trim(),
-      password.value,
-      isReg.value ? name.value.trim() : undefined,
+      form.contact.trim(),
+      form.password,
+      register ? form.name.trim() : undefined,
     );
     const profile = await customer.request<{
       name: string;
@@ -80,7 +102,8 @@ async function submit() {
       actions.showToast(
         "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.",
       );
-    password.value = "";
+    if (stage) stage.password = "";
+    else password.value = "";
     if (results[0].status === "rejected" || results[0].value === false) {
       actions.showToast(
         "Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.",
@@ -90,9 +113,9 @@ async function submit() {
     }
     finishLogin();
   } catch {
-    failure.value = isReg.value
+    setFailure(register
       ? "Không thể tạo tài khoản. Kiểm tra email hoặc thử đăng nhập nếu đã có tài khoản."
-      : "Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.";
+      : "Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.");
   } finally {
     customer.busy.value = false;
   }
@@ -107,7 +130,71 @@ function changeMode(register = !isReg.value) {
 </script>
 <template>
   <main class="login-view active commerce-login purchase-page" :class="{ 'v2-login': v2 }" id="login-view">
-    <div class="container">
+    <div v-if="v2" class="v2-auth-stage">
+      <section class="v2-auth-hero">
+        <div class="v2-auth-marquee" aria-hidden="true">
+          <div class="v2-motion-track">
+            <span v-for="i in 4" :key="i" class="v2-motion-track-lap">XIN CHÀO</span>
+          </div>
+        </div>
+        <div class="v2-auth-hero-copy">
+          <RouterLink to="/" class="v2-auth-wordmark" aria-label="DOP Mart – Trang chủ">DOP<span>Mart</span></RouterLink>
+          <h1>Ở nhà có vợ,<br />ở công ty có DOP.</h1>
+          <p>Snack, nước, combo mỗi tuần. Giao tận bàn từ 8:30 đến 17:30.</p>
+        </div>
+        <div aria-hidden="true" class="v2-auth-art"><span></span></div>
+      </section>
+      <form v-for="mode in authModes" :key="mode.key" class="v2-auth-form"
+        :data-current="isReg === mode.register" :aria-labelledby="`v2-${mode.key}-heading`"
+        :aria-busy="customer.busy.value || undefined" @submit.prevent="submit(mode.key)">
+        <div class="v2-auth-choices" role="group" aria-label="Đăng nhập hoặc đăng ký">
+          <button type="button" :aria-pressed="!mode.register" :disabled="customer.busy.value" @click="switchStageMode(false)">Đăng nhập</button>
+          <button type="button" :aria-pressed="mode.register" :disabled="customer.busy.value" @click="switchStageMode(true)">Đăng ký</button>
+        </div>
+        <h2 :id="`v2-${mode.key}-heading`" tabindex="-1">{{ mode.title }}</h2>
+        <p>{{ purchaseLogin ? "Đăng nhập để tiếp tục thanh toán. Giỏ hàng được giữ lại."
+          : wishlistLogin ? "Sau khi đăng nhập, bạn sẽ quay lại sản phẩm đang xem."
+          : mode.register ? "Dùng email công ty để đồng nghiệp mời bạn vào đơn nhóm."
+          : "Đăng nhập để xem giỏ, đơn và mã đã lưu." }}</p>
+        <div class="v2-auth-fields">
+          <label v-if="mode.register">Họ và tên
+            <input v-model="stageForms[mode.key].name" :disabled="customer.busy.value" autocomplete="name" required />
+          </label>
+          <label>Email
+            <input v-model="stageForms[mode.key].contact" type="email" :disabled="customer.busy.value" autocomplete="username" required />
+          </label>
+          <div>
+            <label :for="`v2-${mode.key}-password`">Mật khẩu</label>
+            <div class="v2-auth-password">
+              <input :id="`v2-${mode.key}-password`" v-model="stageForms[mode.key].password"
+                :type="stageForms[mode.key].visible ? 'text' : 'password'" :disabled="customer.busy.value"
+                :autocomplete="mode.register ? 'new-password' : 'current-password'" required :minlength="mode.register ? 12 : 6"
+                maxlength="128" :aria-invalid="!!stageForms[mode.key].failure || undefined"
+                :aria-describedby="stageForms[mode.key].failure ? `v2-${mode.key}-error` : mode.register ? 'v2-password-minimum' : undefined" />
+              <button type="button" :aria-label="stageForms[mode.key].visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
+                :aria-pressed="stageForms[mode.key].visible" @click="stageForms[mode.key].visible = !stageForms[mode.key].visible">
+                <EyeOff v-if="stageForms[mode.key].visible" :size="18" /><Eye v-else :size="18" />
+              </button>
+            </div>
+            <small v-if="mode.register" id="v2-password-minimum">Tối thiểu 12 ký tự.<template v-if="stageForms.signup.password.length && stageForms.signup.password.length < 12"> Còn thiếu {{ 12 - stageForms.signup.password.length }} ký tự.</template></small>
+            <p v-if="stageForms[mode.key].failure" :id="`v2-${mode.key}-error`" class="commerce-auth-error" role="alert">{{ stageForms[mode.key].failure }}</p>
+          </div>
+          <div v-if="mode.register" class="v2-auth-length" aria-hidden="true">
+            <span v-for="step in 4" :key="step" :data-ready="stageForms.signup.password.length >= 3 * step"></span>
+          </div>
+        </div>
+        <button class="btn-pill-primary v2-auth-submit" :disabled="customer.busy.value" type="submit">
+          {{ customer.busy.value ? "Đang xử lý…" : mode.register ? "Tạo tài khoản" : "Đăng nhập" }}
+        </button>
+        <div class="v2-auth-cross">
+          {{ mode.register ? "Đã có tài khoản?" : "Chưa có tài khoản?" }}
+          <button type="button" :disabled="customer.busy.value" @click="switchStageMode(!mode.register)">{{ mode.register ? "Đăng nhập" : "Đăng ký" }}</button>
+        </div>
+        <RouterLink v-if="purchaseLogin" to="/cart" class="purchase-text-link">Quay lại giỏ hàng</RouterLink>
+        <RouterLink v-else-if="wishlistLogin && redirectPath" :to="redirectPath" class="purchase-text-link">Tiếp tục xem sản phẩm</RouterLink>
+      </form>
+    </div>
+    <div v-else class="container">
       <BreadcrumbTrail :current="isReg ? 'Đăng ký' : 'Đăng nhập'" />
       <div class="login-shell-card purchase-panel">
         <div class="login-grid">

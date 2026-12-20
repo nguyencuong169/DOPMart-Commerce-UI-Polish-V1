@@ -3,6 +3,7 @@ import { ArrowDown } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import ProductCard from '../components/ProductCard.vue';
+import MotionTrack from './MotionTrack.vue';
 import type { Product } from '../types';
 
 defineProps<{ title: string; spotlight?: Product; hasShelfItems: boolean }>();
@@ -11,6 +12,7 @@ const emit = defineEmits<{ wish: [id: string] }>();
 
 <template>
   <header class="v2-catalog-stage v2-combo-stage">
+    <MotionTrack class="v2-combo-word" text="COMBO" />
     <div class="v2-wrap">
       <BreadcrumbTrail :parents="[{ label: 'Sản phẩm', to: '/products' }]" current="Combo" />
       <div class="v2-combo-stage-layout" :class="{ 'v2-combo-stage-layout--solo': !spotlight }">

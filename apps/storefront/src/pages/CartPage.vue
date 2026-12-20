@@ -2,7 +2,7 @@
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onMounted, watch } from "vue";
 import { RouterLink } from "vue-router";
 import {
   ArrowLeft,
@@ -97,7 +97,7 @@ const cartSuggestions = computed(() =>
       cart: commerce.cart,
       viewed: discovery.viewed,
       wishlist: commerce.wishlist,
-      limit: 8,
+      limit: v2 ? 4 : 8,
     },
   ),
 );
@@ -153,7 +153,15 @@ const unavailable = computed(() =>
 );
 const pending = ref(false);
 const busy = computed(() => pending.value || customer.busy.value);
-const totalLabel = computed(() => (customer.remote ? "Tạm tính" : "Tổng cộng"));
+const totalLabel = computed(() => (customer.remote ? v2 ? "Tổng tạm tính" : "Tạm tính" : "Tổng cộng"));
+const manualVoucher = ref(checkoutDraft.voucher ?? "");
+if (v2) watch(() => checkoutDraft.voucher, (code) => { manualVoucher.value = code ?? ""; });
+function keepVoucher() {
+  if (!selected.value.length || busy.value) return;
+  const code = manualVoucher.value.trim().toUpperCase();
+  if (!code) return;
+  checkoutDraft.voucher = code;
+}
 const totalAmount = computed(() =>
   customer.remote ? totals.value.subtotal : totals.value.grandTotal,
 );
@@ -202,18 +210,21 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
   <main
     id="cart-view"
     class="commerce-view active purchase-page cart25 cart-workspace"
-    :class="{ 'has-purchase-rail': enriched.length }"
+    :class="{ 'has-purchase-rail': enriched.length, 'v2-cart': v2 }"
   >
     <div class="container">
-      <BreadcrumbTrail :current="cartTitle" />
-      <PurchasePageHeader
+      <header v-if="v2" class="v2-purchase-intro v2-cart-intro">
+        <div><h1>{{ cartTitle }}</h1><p>Chọn món để thanh toán. Món bỏ chọn vẫn nằm trong giỏ.</p></div>
+        <RouterLink :to="shoppingReturn" class="purchase-text-link">
+          <ArrowLeft :size="17" aria-hidden="true" /> Tiếp tục mua sắm
+        </RouterLink>
+      </header>
+      <BreadcrumbTrail v-if="!v2" :current="cartTitle" />
+      <PurchasePageHeader v-if="!v2"
         step="cart"
-        :review-flow="v2"
-        :visible-title="v2"
         kicker="DOP MART · MUA SẮM"
         :title="cartTitle"
         :description="
-          v2 ? 'Chọn món để thanh toán. Món bỏ chọn vẫn nằm trong giỏ.' :
           enriched.length
             ? enriched.length + ' loại sản phẩm trong giỏ'
             : 'Chọn món ngon cho giờ nghỉ của bạn.'
@@ -226,7 +237,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
           ></template
         >
       </PurchasePageHeader>
-      <CartGroupEntry />
+      <CartGroupEntry v-if="!v2" />
       <EmptyState
         v-if="!commerce.cart.length"
         class="purchase-panel purchase-empty cart-empty-panel"
@@ -259,18 +270,19 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                   :disabled="busy"
                   @change="toggleAll"
                 />
-                <span>Chọn tất cả ({{ enriched.length }})</span></label
+                <span>Chọn tất cả ({{ v2 ? selected.length + "/" + enriched.length : enriched.length }})</span></label
               >
               <button
                 type="button"
                 class="purchase-text-link cart25-remove-selected"
+                :aria-label="v2 ? 'Xóa đã chọn' : undefined"
                 :disabled="!selected.length || busy"
                 @click="removeSelected"
               >
                 <Trash2 :size="16" aria-hidden="true" /><span>Xóa<span class="cart25-remove-suffix"> đã chọn</span></span>
               </button>
             </div>
-            <div class="cart25-table-head" aria-hidden="true">
+            <div v-if="!v2" class="cart25-table-head" aria-hidden="true">
               <span>Sản phẩm</span><span>Đơn giá</span><span>Số lượng</span
               ><span>Thành tiền</span><span></span>
             </div>
@@ -287,6 +299,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                 <RouterLink
                   :to="{ name: 'pdp', query: { id: item.productId || item.id } }"
                   class="cart25-image"
+                  :data-stage-category="v2 ? item.product.category : undefined"
                   :aria-label="'Xem ' + item.product.name"
                   ><CatalogProductArtwork :product="item.product"
                 /></RouterLink>
@@ -296,14 +309,15 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                     :name="item.product.name"
                   />
                   <span v-if="item.unitName" class="cart25-item-unit-badge">{{ item.unitName }}</span>
-                  <small class="cart25-stock" v-if="item.product.inventory"
+                  <small v-if="v2 && !item.checked" class="v2-cart-unselected">Không tính vào đơn</small>
+                  <small class="cart25-stock" v-if="item.product.inventory && (!v2 || quantityNeedsReview(item.id, item.stock))"
                     >Còn {{ item.stock }} {{ item.unitName || 'sản phẩm' }}</small
-                  ><span class="cart25-mobile-price"
+                  ><span v-if="!v2" class="cart25-mobile-price"
                     >{{ formatMoney(item.unitPrice ?? item.product.price) }}<span class="cart25-unit-suffix"> / {{ item.unitName || 'sản phẩm' }}</span></span
                   >
                 </div>
               </div>
-              <div class="cart25-unit-price">
+              <div v-if="!v2" class="cart25-unit-price">
                 <strong>{{ formatMoney(item.unitPrice ?? item.product.price) }}</strong
                 ><del
                   v-if="
@@ -338,9 +352,12 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                   Cập nhật số lượng
                 </button>
               </div>
-              <strong class="cart25-line-total">{{
-                formatMoney(item.lineTotal)
-              }}</strong>
+              <strong class="cart25-line-total">
+                {{ formatMoney(item.lineTotal) }}
+                <del v-if="v2 && (itemOldPrice(item) ?? 0) * item.qty > item.lineTotal">
+                  {{ formatMoney((itemOldPrice(item) ?? 0) * item.qty) }}
+                </del>
+              </strong>
               <button
                 class="cart25-trash"
                 type="button"
@@ -420,19 +437,23 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
         >
           <div class="purchase-panel-heading">
             <h2>Tóm tắt đơn hàng</h2>
-            <p>{{ v2 ? selected.length + ' dòng đã chọn' : selectedCount + ' sản phẩm được chọn' }}</p>
+            <p v-if="!v2">{{ selectedCount + ' sản phẩm được chọn' }}</p>
+          </div>
+          <div v-if="v2 && customer.remote" class="v2-cart-subtotal">
+            <span>Tạm tính · {{ selected.length }} dòng đã chọn</span>
+            <strong>{{ formatMoney(totals.subtotal) }}</strong>
           </div>
           <div v-if="savings > 0" class="cart210-savings">
             <Ticket :size="18" aria-hidden="true" /><span
               >Tiết kiệm so với giá gốc</span
-            ><strong>{{ formatMoney(savings) }}</strong>
+            ><strong>{{ v2 ? "−" : "" }}{{ formatMoney(savings) }}</strong>
           </div>
-          <div v-if="customer.remote" class="purchase-estimate">
+          <div v-if="customer.remote && !v2" class="purchase-estimate">
             <span>Tạm tính</span
             ><strong>{{ formatMoney(totals.subtotal) }}</strong>
           </div>
           <CheckoutSummary
-            v-else
+            v-if="!customer.remote"
             :subtotal="totals.subtotal"
             :shipping-fee="totals.shippingFee"
             :shipping-discount="totals.shippingDiscount"
@@ -443,7 +464,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
           <p v-if="customer.remote" class="purchase-note">
             <Truck :size="18" aria-hidden="true" /> Miễn phí giao hàng nội bộ văn phòng. Ưu đãi được xác nhận tại bước thanh toán.
           </p>
-          <div v-else class="cart25-voucher">
+          <div v-else-if="!customer.remote" class="cart25-voucher">
             <button
               type="button"
               class="purchase-text-link"
@@ -461,6 +482,13 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             >
               Bỏ mã
             </button>
+          </div>
+          <div v-if="v2 && customer.remote" class="v2-cart-voucher">
+            <input v-model="manualVoucher" class="checkout-input" type="text" aria-label="Mã ưu đãi"
+              placeholder="Nhập mã ưu đãi" maxlength="50" autocapitalize="characters"
+              :disabled="busy || !selected.length" @keydown.enter.prevent="keepVoucher" />
+            <button type="button" class="purchase-btn" :disabled="busy || !selected.length || !manualVoucher.trim()"
+              @click="keepVoucher">Chọn mã</button>
           </div>
           <section class="cart215-vouchers" aria-label="Ưu đãi của bạn">
             <div class="cart215-voucher-heading">
@@ -564,6 +592,9 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             Vui lòng cập nhật số lượng sản phẩm theo tồn kho trước khi thanh
             toán.
           </p>
+          <div v-if="v2 && customer.remote" class="v2-cart-total">
+            <span>Tổng tạm tính</span><strong>{{ formatMoney(totalAmount) }}</strong>
+          </div>
           <div
             v-if="enriched.length"
             class="purchase-action-bar purchase-mobile-rail"
@@ -587,6 +618,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
           </p>
         </aside>
       </div>
+      <CartGroupEntry v-if="v2" />
       <section
         v-if="enriched.length && cartSuggestions.length"
         class="purchase-panel commerce224-cross-sell"
@@ -594,8 +626,9 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
       >
         <header class="commerce224-head">
           <div class="purchase-panel-heading">
-            <h2>Chọn món mua kèm</h2>
-            <p>Thêm chút ngon cho giờ nghỉ, theo các món trong giỏ.</p>
+            <p v-if="v2" class="purchase-kicker">Thêm chút ngon</p>
+            <h2>{{ v2 ? 'Hợp với giỏ của bạn' : 'Chọn món mua kèm' }}</h2>
+            <p v-if="!v2">Thêm chút ngon cho giờ nghỉ, theo các món trong giỏ.</p>
           </div>
           <div class="commerce224-budget">
             <DopSelect

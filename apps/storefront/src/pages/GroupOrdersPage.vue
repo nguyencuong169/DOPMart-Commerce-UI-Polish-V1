@@ -75,30 +75,25 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
             <RouterLink :to="{name:'group-orders',hash:'#v2-group-create'}" class="gs-button gs-primary"><UsersRound :size="18" aria-hidden="true" /> Mở nhóm</RouterLink>
             <RouterLink :to="{name:'group-orders',hash:'#v2-group-join'}" class="gs-button"><Link :size="18" aria-hidden="true" /> Nhập mã nhóm</RouterLink>
           </div>
+          <section class="v2-group-hub-panel v2-group-hub-active" aria-labelledby="v2-group-active">
+            <p class="v2-group-kicker">CÙNG ĐỒNG NGHIỆP</p>
+            <h2 id="v2-group-active">Nhóm đang hoạt động</h2>
+            <template v-if="current">
+              <RouterLink class="v2-group-room-link" :to="{name:'group-order',params:{code:current.inviteCode}}">
+                <span class="v2-group-room-icon"><UsersRound :size="21" aria-hidden="true" /></span>
+                <span><strong>{{current.name}}</strong><small>{{current.members.length}} người · {{current.isOwner?'Trưởng nhóm':'Thành viên'}}</small></span>
+                <ArrowRight :size="18" aria-hidden="true" />
+              </RouterLink>
+              <p class="v2-group-room-state"><Clock3 :size="15" aria-hidden="true" /> {{currentNote}}</p>
+              <RouterLink v-if="canAddGroup()" class="v2-group-hub-link" :to="{name:'catalog'}" @click="setShoppingMode('group')">Tiếp tục mua nhóm <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+            </template>
+            <p v-else-if="!remote">Cần kết nối để mở hoặc tham gia nhóm.</p>
+            <p v-else-if="!signedIn">Đăng nhập để xem và tiếp tục nhóm của bạn.</p>
+            <p v-else-if="loading" role="status">Đang tải nhóm của bạn…</p>
+            <p v-else>Chưa có nhóm đang hoạt động trên phiên này. Mở nhóm mới hoặc nhập mã đồng nghiệp gửi.</p>
+          </section>
         </div>
 
-        <section class="v2-group-hub-panel v2-group-hub-active" aria-labelledby="v2-group-active">
-          <p class="v2-group-kicker">CÙNG ĐỒNG NGHIỆP</p>
-          <h2 id="v2-group-active">Nhóm đang hoạt động</h2>
-          <template v-if="current">
-            <RouterLink class="v2-group-room-link" :to="{name:'group-order',params:{code:current.inviteCode}}">
-              <span class="v2-group-room-icon"><UsersRound :size="21" aria-hidden="true" /></span>
-              <span><strong>{{current.name}}</strong><small>{{current.members.length}} người · {{current.isOwner?'Trưởng nhóm':'Thành viên'}}</small></span>
-              <ArrowRight :size="18" aria-hidden="true" />
-            </RouterLink>
-            <p class="v2-group-room-state"><Clock3 :size="15" aria-hidden="true" /> {{currentNote}}</p>
-            <RouterLink v-if="canAddGroup()" class="v2-group-hub-link" :to="{name:'catalog'}" @click="setShoppingMode('group')">Tiếp tục mua nhóm <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
-          </template>
-          <p v-else-if="!remote">Cần kết nối để mở hoặc tham gia nhóm.</p>
-          <p v-else-if="!signedIn">Đăng nhập để xem và tiếp tục nhóm của bạn.</p>
-          <p v-else-if="loading" role="status">Đang tải nhóm của bạn…</p>
-          <p v-else>Chưa có nhóm đang hoạt động trên phiên này. Mở nhóm mới hoặc nhập mã đồng nghiệp gửi.</p>
-        </section>
-      </div>
-    </section>
-
-    <div class="v2-group-hub-wrap v2-group-hub-content">
-      <div class="v2-group-entry-grid">
         <section id="v2-group-create" class="v2-group-hub-panel" aria-labelledby="v2-group-create-title" tabindex="-1">
           <p class="v2-group-kicker">BƯỚC 1 · TẠO NHÓM</p>
           <h2 id="v2-group-create-title">Mở đơn cho cả team</h2>
@@ -125,7 +120,11 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
             </button>
           </form>
         </section>
+      </div>
+    </section>
 
+    <div class="v2-group-hub-wrap v2-group-hub-content">
+      <div class="v2-group-entry-grid">
         <section id="v2-group-join" class="v2-group-hub-panel v2-group-hub-join" aria-labelledby="v2-group-join-title" tabindex="-1">
           <p class="v2-group-kicker">ĐỒNG NGHIỆP ĐÃ MỜI?</p>
           <h2 id="v2-group-join-title">Tham gia bằng mã</h2>

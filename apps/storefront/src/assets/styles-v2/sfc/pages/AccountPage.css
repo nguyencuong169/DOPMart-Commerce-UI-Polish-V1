@@ -1,103 +1,143 @@
-/* V2 account artboard. Informational panels keep real customer metrics. */
-.v2-account-overview.customer26 .customer26-welcome {
-  background: var(--v2-stage-navy);
-  color: var(--v2-stage-cream);
-  border-radius: clamp(17px, 3vw, 36px);
-  min-height: clamp(170px, 17vw, 245px);
-  padding: clamp(19px, 4vw, 45px);
+/* Account.dc.html / Notify.dc.html: only the isolated V2 build loads this sheet. */
+.v2-account-overview.customer26,
+.v2-notifications-view.customer26 {
+  background:var(--v2-stage-cream);
+  color:var(--v2-stage-cocoa);
 }
-.v2-account-overview.customer26 .customer26-welcome > div { min-width: 0; }
-.v2-account-overview.customer26 .customer26-welcome > div > p:first-child { color: var(--v2-stage-yellow); }
-.v2-account-overview.customer26 .customer26-welcome h2 {
-  color: var(--v2-stage-cream);
-  font: italic 900 clamp(1.6rem, 3.8vw, 3.4rem)/1.02 var(--font-heading);
-  letter-spacing: -.05em;
-  margin: 7px 0 9px;
-  overflow-wrap: anywhere;
+.v2-account-overview.customer26 > .container,
+.v2-notifications-view.customer26 > .container { max-width:1280px; }
+.v2-account-overview .customer26-content {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:20px;
 }
-.v2-account-overview.customer26 .customer26-welcome p { color: var(--v2-stage-cream); }
-.v2-account-overview .customer26-welcome .customer26-welcome-cta {
-  color: var(--v2-stage-navy);
-  background: var(--v2-stage-cream);
+.v2-account-overview .customer26-content > * { grid-column:1/-1; min-width:0; }
+.v2-account-overview .customer26-content:has(.customer212-active-order):has(.v2-account-repeat)
+  > :is(.customer212-active-order,.v2-account-repeat) { grid-column:auto; }
+.v2-account-overview .customer26-content > :is(.customer212-active-order,.v2-account-repeat),
+.v2-account-secondary > .purchase-panel {
+  padding:clamp(16px,2vw,26px);
+  border-radius:28px;
+  border:0;
+  background:var(--commerce-paper);
+  box-shadow:0 20px 40px -32px color-mix(in srgb,var(--v2-stage-cocoa) 45%,transparent);
 }
+.v2-account-greeting {
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  gap:16px;
+  margin-block-end:4px;
+}
+.v2-account-greeting > div { min-width:0; }
+.v2-account-greeting p {
+  margin:0 0 8px;
+  color:var(--commerce-action);
+  font:800 12px/1.4 var(--font-body);
+  text-transform:uppercase;
+  letter-spacing:.24em;
+}
+.v2-account-greeting h1 {
+  margin:0;
+  font:italic 900 clamp(30px,4.2vw,60px)/1 var(--font-heading);
+  letter-spacing:-.01em;
+  overflow-wrap:anywhere;
+}
+.v2-account-greeting .purchase-btn { flex:none; }
 .v2-account-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(8px, 1.4vw, 16px);
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:clamp(8px,1.4vw,16px);
+  margin-block-end:8px;
 }
 .v2-account-metrics a {
-  --metric-ink: var(--v2-stage-navy);
-  --metric-paper: var(--v2-stage-ice);
-  display: grid;
-  align-content: space-between;
-  min-width: 0;
-  min-height: 100px;
-  gap: 5px;
-  padding: clamp(10px, 1.5vw, 18px);
-  border: 1px solid color-mix(in srgb, var(--metric-ink) 22%, transparent);
-  border-radius: clamp(14px, 2vw, 24px);
-  background: var(--metric-paper);
-  color: var(--metric-ink);
+  --metric-ink:var(--v2-stage-cream);
+  --metric-paper:var(--v2-stage-cocoa);
+  display:grid;
+  align-content:space-between;
+  min-width:0;
+  min-height:150px;
+  gap:10px;
+  padding:clamp(12px,1.45vw,20px);
+  border-radius:26px;
+  background:var(--metric-paper);
+  color:var(--metric-ink);
+  transition:transform var(--v2-motion-hover) var(--v2-motion-ease);
 }
-.v2-account-metrics [data-metric="vouchers"] { --metric-paper:var(--v2-stage-cream-dark); --metric-ink:var(--v2-stage-pepper); }
-.v2-account-metrics [data-metric="wishlist"] { --metric-paper:var(--v2-stage-blush); --metric-ink:var(--v2-stage-wine); }
-.v2-account-metrics [data-metric="addresses"] { --metric-paper:var(--v2-stage-mint-deep); --metric-ink:var(--v2-stage-forest); }
-.v2-account-metrics a:focus-visible { outline: 2px solid var(--commerce-action); outline-offset: 2px; }
-.v2-account-metrics a > strong {
-  font: italic 900 clamp(1.45rem, 2.6vw, 2.2rem)/1 var(--font-heading);
-  font-variant-numeric: tabular-nums;
-}
-.v2-account-metric-label,
-.v2-account-metric-action {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  overflow-wrap: anywhere;
-}
-.v2-account-metric-label { font-size: .82rem; font-weight: 750; }
-.v2-account-metric-action { font-size: .75rem; font-weight: 650; }
-.v2-account-metric-label svg,
-.v2-account-metric-action svg { flex: none; }
-.v2-account-metric-action svg { margin-inline-start: auto; }
-.v2-account-metrics a:hover .v2-account-metric-action { text-decoration: underline; }
-.v2-account-overview .customer212-active-order { border-color: var(--v2-stage-mint-deep); }
-.v2-account-overview .v2-account-repeat { align-items: center; min-width: 0; }
+.v2-account-metrics [data-metric="vouchers"] { --metric-paper:var(--v2-stage-primary); --metric-ink:var(--commerce-paper); }
+.v2-account-metrics [data-metric="wishlist"] { --metric-paper:var(--v2-stage-yellow); --metric-ink:var(--v2-stage-navy); }
+.v2-account-metrics [data-metric="addresses"] { --metric-paper:var(--v2-stage-green-paper); --metric-ink:var(--v2-stage-forest); }
+.v2-account-metrics a:focus-visible { outline:3px solid var(--v2-stage-yellow); outline-offset:2px; }
+.v2-account-metrics a > strong { font:italic 900 clamp(24px,3vw,44px)/1 var(--font-heading); font-variant-numeric:tabular-nums; }
+.v2-account-metric-label,.v2-account-metric-action { display:flex; align-items:center; gap:5px; overflow-wrap:anywhere; }
+.v2-account-metric-label { font-size:clamp(11px,.9vw,13px); font-weight:800; letter-spacing:.05em; text-transform:uppercase; }
+.v2-account-metric-action { font-size:clamp(11px,1vw,14px); font-weight:700; }
+.v2-account-metric-label svg,.v2-account-metric-action svg { flex:none; }
+.v2-account-metric-action svg { margin-inline-start:auto; }
+.v2-account-metrics a:hover .v2-account-metric-action { text-decoration:underline; }
+.v2-account-overview .customer26-content :is(.customer212-active-order,.v2-account-repeat) h2,
+.v2-account-tile-heading h2 { font:italic 900 clamp(20px,2vw,24px)/1.16 var(--font-heading); letter-spacing:-.01em; }
+.v2-account-overview .v2-account-repeat { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-items:start; min-width:0; }
+.v2-account-repeat > .customer216-repeat-icon { display:none; }
+.v2-account-repeat .purchase-btn { justify-self:start; }
 .v2-account-repeat .v2-account-repeat-art {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
-  min-width: 0;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(116px,100%),1fr));
+  min-width:0;
+  gap:12px;
+  margin:0;
+  padding:0;
+  list-style:none;
 }
 .v2-account-repeat-art li {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  align-content: start;
-  gap: 5px;
-  padding: 8px;
-  min-width: 0;
-  border-radius: 14px;
-  background: var(--v2-stage-cream);
-  overflow-wrap: anywhere;
-  font-size: .82rem;
-  font-weight: 750;
+  display:grid;
+  justify-items:center;
+  text-align:center;
+  align-content:start;
+  gap:5px;
+  padding:8px;
+  min-width:0;
+  border-radius:14px;
+  background:var(--v2-stage-cream);
+  overflow-wrap:anywhere;
+  font-size:.82rem;
+  font-weight:750;
 }
-.v2-account-repeat-art img { width: 68px; height: 63px; object-fit: contain; }
+.v2-account-repeat-art img { width:68px; height:63px; object-fit:contain; }
+.v2-account-secondary { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:20px; }
+.v2-account-tile-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+.v2-account-tile-heading h2 { margin:0; }
+.v2-account-profile-preview,.v2-account-address-preview { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
+.v2-account-profile-preview > div,.v2-account-address-preview li {
+  padding:10px 12px;
+  border:1px solid var(--v2-stage-line);
+  border-radius:14px;
+  overflow-wrap:anywhere;
+}
+.v2-account-profile-preview dt,.v2-account-address-preview li > span { color:var(--commerce-muted); font-size:12px; font-weight:700; }
+.v2-account-profile-preview dd,.v2-account-address-preview p { margin:4px 0 0; }
+.v2-account-address-preview li > span { margin-inline-start:9px; color:var(--v2-stage-forest); }
 
-@media (max-width: 980px) {
-  .v2-account-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.v2-notifications-view .customer26-layout { display:block; }
+.v2-notification-board { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,340px); gap:32px; align-items:start; }
+.v2-notification-board > .notification-preferences { padding:24px; border:0; border-radius:28px; background:var(--commerce-paper); }
+@media (min-width:1000px) {
+  .v2-account-overview .customer26-layout { grid-template-columns:260px minmax(0,1fr); gap:32px; }
+  .v2-account-overview .customer26-sidebar { border-radius:28px; }
+  .v2-account-overview .customer26-nav a[aria-current="page"] { border-radius:99px; background:var(--v2-stage-cocoa); color:var(--v2-stage-cream); }
 }
-@media (max-width: 420px) {
-  .v2-account-overview.customer26 .customer26-welcome {
-    grid-template-columns: minmax(0, 1fr) clamp(50px, 18vw, 76px);
-  }
-  .v2-account-overview.customer26 .customer212-welcome-art { width: 100%; }
-  .v2-account-overview.customer26 .customer26-welcome h2 { font-size: clamp(1.28rem, 6vw, 1.65rem); }
-  .v2-account-metric-label { font-size: .75rem; }
-  .v2-account-metric-action { font-size: .68rem; }
+@media (max-width:1100px) {
+  .v2-notification-board { grid-template-columns:minmax(0,1fr) minmax(260px,30%); gap:20px; }
 }
+@media (max-width:980px) {
+  .v2-account-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .v2-account-metrics a { min-height:105px; border-radius:20px; }
+}
+@media (max-width:760px) {
+  .v2-account-overview .customer26-content,.v2-account-secondary,.v2-notification-board { grid-template-columns:minmax(0,1fr); gap:16px; }
+  .v2-account-greeting { flex-wrap:wrap; align-items:flex-start; }
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .v2-account-metrics a:hover { transform:translateY(-4px); }
+}
+@media (prefers-reduced-motion:reduce) { .v2-account-metrics a { transition:none; } }

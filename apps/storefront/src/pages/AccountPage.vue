@@ -459,11 +459,13 @@ const repeatArt = computed(() => {
 });
 </script>
 <template>
-  <main id="account-view" class="account-view active customer26 purchase-page" :class="{ 'v2-account-overview': v2 && tab === 'overview' }">
+  <main id="account-view" class="account-view active customer26 purchase-page"
+    :class="{ 'v2-account-overview': v2 && tab === 'overview', 'v2-notifications-view': v2 && tab === 'notifications' }">
     <div class="container">
       <BreadcrumbTrail :parents="tab === 'overview' ? [] : [{ label: 'Tài khoản', to: '/account' }]"
         :current="tab === 'overview' ? 'Tài khoản' : titles[tab]" />
       <PurchasePageHeader
+        v-if="!v2 || (tab !== 'overview' && tab !== 'notifications')"
         kicker="DOP MART · YOUR SPACE"
         :title="titles[tab]"
         description="Quản lý trải nghiệm mua sắm tại DOP Mart."
@@ -485,14 +487,23 @@ const repeatArt = computed(() => {
         >
       </PurchasePageHeader>
       <div class="customer26-layout">
-        <CustomerNav :current="tab" :show-notification-preferences="showNotificationPreferences" />
+        <CustomerNav v-if="!v2 || tab !== 'notifications'" :current="tab" :show-notification-preferences="showNotificationPreferences" />
         <div class="customer26-content">
           <template v-if="tab === 'overview'">
-            <section class="customer26-welcome">
+            <header v-if="v2" class="v2-account-greeting">
+              <div>
+                <p>Góc riêng của bạn</p>
+                <h1>{{ isSignedIn && auth.profile.name.trim() ? `Chào ${auth.profile.name.trim()}, hôm nay ăn gì?` : "Chào mừng đến DOP Mart!" }}</h1>
+              </div>
+              <button v-if="isSignedIn" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="logout">
+                <LogOut :size="17" aria-hidden="true" /> {{ busy ? "Đang đăng xuất…" : "Đăng xuất" }}
+              </button>
+              <RouterLink v-else class="purchase-btn purchase-btn-outline" to="/login"><UserRound :size="17" aria-hidden="true" /> Đăng nhập</RouterLink>
+            </header>
+            <section v-else class="customer26-welcome">
               <div>
                 <p>GÓC RIÊNG CỦA BẠN</p>
-                <h2 v-if="v2 && isSignedIn && auth.profile.name.trim()">Chào {{ auth.profile.name.trim() }},<br /> hôm nay ăn gì?</h2>
-                <h2 v-else>
+                <h2>
                   {{
                     isSignedIn
                       ? "Xin chào, " + auth.profile.name + "!"
@@ -559,7 +570,7 @@ const repeatArt = computed(() => {
               <div class="customer26-section-heading">
                 <div>
                   <p class="purchase-kicker">ĐANG XỬ LÝ</p>
-                  <h2>Đơn hàng của bạn</h2>
+                  <h2>{{ v2 ? "Đơn đang xử lý" : "Đơn hàng của bạn" }}</h2>
                   <p>
                     #{{ activeOrders[0].id }} · {{ activeOrders[0].dateLabel }}
                   </p>
@@ -586,7 +597,7 @@ const repeatArt = computed(() => {
                 <ShoppingBag :size="26" aria-hidden="true" />
               </div>
               <div>
-                <h2>Món quen, đặt lại nhanh</h2>
+                <h2>{{ v2 ? "Món quen, mua lại nhanh" : "Món quen, đặt lại nhanh" }}</h2>
                 <p>
                   Chọn lại món từ đơn #{{ latestDelivered.id }} với giá và tồn
                   kho hiện tại.
@@ -607,6 +618,35 @@ const repeatArt = computed(() => {
                 >Chọn món mua lại <ArrowRight :size="16"
               /></RouterLink>
             </section>
+            <div v-if="v2 && isSignedIn" class="v2-account-secondary">
+              <section class="purchase-panel">
+                <div class="v2-account-tile-heading">
+                  <h2>Hồ sơ của bạn</h2>
+                  <RouterLink :to="{ name: 'account', query: { tab:'profile' } }" class="purchase-text-link">Chỉnh sửa <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
+                </div>
+                <dl class="v2-account-profile-preview">
+                  <div><dt>Họ và tên</dt><dd>{{ auth.profile.name || "Chưa cập nhật" }}</dd></div>
+                  <div><dt>Số điện thoại</dt><dd>{{ auth.profile.phone || "Chưa cập nhật" }}</dd></div>
+                  <div><dt>Email đăng nhập</dt><dd>{{ auth.profile.email || "Chưa cập nhật" }}</dd></div>
+                </dl>
+              </section>
+              <section class="purchase-panel">
+                <div class="v2-account-tile-heading">
+                  <h2>Địa chỉ nhận hàng</h2>
+                  <RouterLink :to="{ name: 'account', query: { tab:'addresses' } }" class="purchase-text-link">Quản lý <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
+                </div>
+                <p v-if="addressLoading" class="customer26-muted" role="status">Đang tải địa chỉ…</p>
+                <p v-else-if="addressError" class="customer26-muted">{{ addressError }}</p>
+                <p v-else-if="!auth.addresses.length" class="customer26-muted">Chưa có địa chỉ đã lưu.</p>
+                <ul v-else class="v2-account-address-preview">
+                  <li v-for="address in auth.addresses.slice(0,2)" :key="address.id">
+                    <strong>{{ address.label }}</strong>
+                    <span v-if="address.isDefault">Mặc định</span>
+                    <p>{{ address.detail }}</p>
+                  </li>
+                </ul>
+              </section>
+            </div>
             <section class="purchase-panel">
               <div class="customer26-section-heading">
                 <div>
@@ -1178,8 +1218,11 @@ const repeatArt = computed(() => {
             </form>
           </section>
           <template v-else-if="tab === 'notifications' && showNotificationPreferences">
-            <NotificationInbox v-if="v2NotificationInbox" expanded-page />
-            <NotificationPreferences />
+            <div v-if="v2NotificationInbox" class="v2-notification-board">
+              <NotificationInbox expanded-page />
+              <NotificationPreferences />
+            </div>
+            <NotificationPreferences v-else />
           </template>
           <section v-else-if="tab === 'payments'" class="purchase-panel customer26-payment-panel">
             <div class="customer26-address">

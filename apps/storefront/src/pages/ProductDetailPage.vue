@@ -93,6 +93,9 @@ const {
 } = useTransientConfirmation();
 const wishing = computed(() => wishlistPending.value === p.value?.id);
 const cat = computed(() => categories.find((c) => c.id === p.value?.category));
+// Editorial suggestions from the Snack artboard, not discount/stock claims.
+const stageFits = computed(() => p.value?.category === 'snacks'
+  ? ['Đói bụng', 'Trước giờ trưa', 'Chia cả team'] : []);
 const detailParents = computed(() => [
   { label: 'Sản phẩm', to: '/products' },
   ...(cat.value ? [{ label: cat.value.name, to: { name: 'catalog', query: { category: cat.value.id } } }] : []),
@@ -436,16 +439,17 @@ void refreshComboContents();
       </div>
       <template v-else-if="p">
         <div class="pdp25-hero">
-          <div v-if="v2" class="v2-pdp-crumbs">
-            <BreadcrumbTrail :parents="detailParents" :current="p.name" hide-home compact />
-            <RouterLink v-if="browseOrigin && browseOrigin.path !== '/products'" :to="browseOrigin.path" class="v2-pdp-return">
-              {{ browseOrigin.kind === 'deals' ? 'Quay lại ưu đãi' : 'Quay lại kết quả' }}
-            </RouterLink>
-          </div>
           <span v-if="v2 && p.category === 'snacks'" class="v2-pdp-word v2-motion-track" aria-hidden="true">
             <span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">GIÒN RỤM</span>
           </span>
           <div class="pdp211-gallery">
+            <div v-if="v2" class="v2-pdp-crumbs">
+              <BreadcrumbTrail :parents="detailParents" :current="p.name" hide-home compact />
+              <RouterLink v-if="browseOrigin && browseOrigin.path !== '/products'" :to="browseOrigin.path" class="v2-pdp-return">
+                {{ browseOrigin.kind === 'deals' ? 'Quay lại ưu đãi' : 'Quay lại kết quả' }}
+              </RouterLink>
+            </div>
+
             <nav v-if="comboNavigation.previous || comboNavigation.next" class="pdp-combo-navigation" aria-label="Điều hướng combo">
               <RouterLink v-if="comboNavigation.previous" :to="{name:'pdp',query:{id:comboNavigation.previous}}" aria-label="Combo trước"><ChevronLeft :size="20" aria-hidden="true"/></RouterLink>
               <span v-else aria-hidden="true"></span>
@@ -543,6 +547,11 @@ void refreshComboContents();
               <p v-if="discount > 0" class="pdp25-saving">
                 Tiết kiệm {{ formatMoney(currentUnitOldPrice! - currentUnitPrice) }} / {{ selectedUnit?.name || 'sản phẩm' }}
               </p>
+            </div>
+
+            <div v-if="v2 && stageFits.length" class="v2-pdp-fits">
+              <p>Hợp với</p>
+              <ul><li v-for="fit in stageFits" :key="fit">{{ fit }}</li></ul>
             </div>
 
             <!-- Flavor / Variant Selector -->
@@ -1014,7 +1023,7 @@ void refreshComboContents();
             <RouterLink :to="{name:'catalog',query:{category:p.category}}">Xem cả kệ <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
           </header>
           <div class="v2-pdp-shelf-grid">
-            <ProductCard v-for="item in sameShelf" :key="item.id" :product="item" @wish="actions.toggleWish"/>
+            <ProductCard v-for="item in sameShelf" :key="item.id" :product="item" stage-add @wish="actions.toggleWish"/>
           </div>
         </section>
         <section

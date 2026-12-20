@@ -25,7 +25,7 @@ import {
 import { comboComposition, comboComponents } from '../stores/catalog';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = withDefaults(
-  defineProps<{ product: Product; loading?: boolean; eager?: boolean; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle }>(),
+  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
@@ -279,6 +279,7 @@ onBeforeUnmount(() => {
       >
         <LoaderCircle v-if="adding" class="commerce214-spinner" :size="17" aria-hidden="true" />
         <Check v-else-if="showAdded" :size="17" aria-hidden="true" />
+        <Plus v-else-if="v2 && stageAdd && !isCombo" class="cart-add-cart-icon" :size="22" aria-hidden="true" />
         <ShoppingCart v-else class="cart-add-cart-icon" :size="18" aria-hidden="true" />
         <span v-if="hasUnits && inCart > 0 && !adding && !showAdded" class="cart-unit-badge-count" aria-hidden="true">{{ inCart }}</span>
         <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : addLabel }}</span>
