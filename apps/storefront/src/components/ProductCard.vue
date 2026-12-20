@@ -25,10 +25,11 @@ import {
 import { comboComposition, comboComponents } from '../stores/catalog';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = withDefaults(
-  defineProps<{ product: Product; loading?: boolean; eager?: boolean; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle }>(),
+  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
+const v2 = __STOREFRONT_DESIGN__ === 'v2';
 const cardEl = ref<HTMLElement | null>(null);
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const soldOut = computed(() => stockLimit(props.product) === 0);
@@ -172,6 +173,7 @@ onBeforeUnmount(() => {
   <article
     ref="cardEl"
     class="product-card commerce-product-card"
+    :data-v2-shelf-sku="v2 ? product.id : undefined"
     :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading, 'has-unit-picker-open': showUnitPicker }"
     :aria-busy="loading || adding || stepping || wishing || undefined"
   >
@@ -277,6 +279,7 @@ onBeforeUnmount(() => {
       >
         <LoaderCircle v-if="adding" class="commerce214-spinner" :size="17" aria-hidden="true" />
         <Check v-else-if="showAdded" :size="17" aria-hidden="true" />
+        <Plus v-else-if="v2 && stageAdd && !isCombo" class="cart-add-cart-icon" :size="22" aria-hidden="true" />
         <ShoppingCart v-else class="cart-add-cart-icon" :size="18" aria-hidden="true" />
         <span v-if="hasUnits && inCart > 0 && !adding && !showAdded" class="cart-unit-badge-count" aria-hidden="true">{{ inCart }}</span>
         <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : addLabel }}</span>

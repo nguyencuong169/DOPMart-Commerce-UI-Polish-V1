@@ -54,7 +54,9 @@ import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import CustomerNav from "../components/common/CustomerNav.vue";
 import NotificationPreferences from "../components/common/NotificationPreferences.vue";
+import NotificationInbox from "../components/common/NotificationInbox.vue";
 import ProductCard from "../components/ProductCard.vue";
+import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
 import { isActiveOrder } from "../utils/customerOrders";
 import {
@@ -66,7 +68,9 @@ import {
 import { dealsState, loadSavedVouchers, removeSavedVoucher } from "../stores/deals";
 import { checkoutDraft } from "../stores/checkoutDraft";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
+const v2NotificationInbox = __STOREFRONT_DESIGN__ === "v2";
 const router = useRouter();
+const v2 = __STOREFRONT_DESIGN__ === "v2";
 const isSignedIn = computed(() => customer.connected.value);
 const showNotificationPreferences = computed(() => isSignedIn.value && import.meta.env.BASE_URL !== "/live/");
 import { contentArtwork } from "../utils/productArtwork";
@@ -83,6 +87,14 @@ const tab = computed(() =>
   Object.prototype.hasOwnProperty.call(titles, auth.tab) &&
   (auth.tab !== "notifications" || showNotificationPreferences.value) ? auth.tab : "overview",
 );
+const v2AccountSubpage = computed(() => v2 && tab.value !== "overview" && tab.value !== "notifications");
+const v2AccountDescriptions: Record<string, string> = {
+  profile: "Cập nhật thông tin liên hệ dùng khi nhận món.",
+  addresses: "Lưu nơi bạn thường nhận món để lần sau chọn nhanh.",
+  wishlist: "Gom các món bạn muốn nhớ cho lần sau.",
+  vouchers: "Xem lại những mã bạn đã lưu để dùng khi đặt món.",
+  payments: "Xem cách thanh toán cho đơn hàng tại DOP Mart.",
+};
 const wishes = computed(() =>
   products.filter((p) => commerce.wishlist.includes(p.id)),
 );
@@ -437,13 +449,32 @@ onMounted(() => {
   if (!products.length && !catalogLoading.value) void loadProducts();
 });
 const snackArtwork = contentArtwork("premium-snack-mobile.webp");
+const overviewMetrics = computed(() => [
+  { key:"orders", icon:Package, title:"Đơn đang xử lý", action:"Theo dõi đơn", to:{ name:"orders", query:{ status:"active" } },
+    count:ordersLoading.value ? "…" : ordersError.value ? "—" : activeOrders.value.length },
+  { key:"vouchers", icon:Ticket, title:"Mã đã lưu", action:"Mở kho mã", to:{ name:"account", query:{ tab:"vouchers" } },
+    count:dealsState.walletLoading ? "…" : dealsState.walletError ? "—" : dealsState.saved.length },
+  { key:"wishlist", icon:Heart, title:"Món yêu thích", action:"Xem danh sách", to:{ name:"account", query:{ tab:"wishlist" } },
+    count:commerce.wishlist.length },
+  { key:"addresses", icon:MapPin, title:"Địa chỉ đã lưu", action:"Quản lý địa chỉ", to:{ name:"account", query:{ tab:"addresses" } },
+    count:addressLoading.value ? "…" : addressError.value ? "—" : auth.addresses.length },
+]);
+const repeatArt = computed(() => {
+  const order = latestDelivered.value;
+  if (!order) return [];
+  const ids = [...(order.combos ?? []).map(c => `combo:${c.comboId}`), ...order.items.filter(item => !item.sourceComboId).map(item => item.id)];
+  return [...new Set(ids)].map(id => products.find(p => p.id === id)).filter(p => p !== undefined).slice(0, 4);
+});
 </script>
 <template>
-  <main id="account-view" class="account-view active customer26 purchase-page">
+  <main id="account-view" class="account-view active customer26 purchase-page"
+    :class="{ 'v2-account-overview': v2 && tab === 'overview', 'v2-notifications-view': v2 && tab === 'notifications', 'v2-account-subpage': v2AccountSubpage }"
+    :data-account-section="v2AccountSubpage ? tab : undefined">
     <div class="container">
       <BreadcrumbTrail :parents="tab === 'overview' ? [] : [{ label: 'Tài khoản', to: '/account' }]"
         :current="tab === 'overview' ? 'Tài khoản' : titles[tab]" />
       <PurchasePageHeader
+        v-if="!v2"
         kicker="DOP MART · YOUR SPACE"
         :title="titles[tab]"
         description="Quản lý trải nghiệm mua sắm tại DOP Mart."
@@ -465,10 +496,25 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
         >
       </PurchasePageHeader>
       <div class="customer26-layout">
-        <CustomerNav :current="tab" :show-notification-preferences="showNotificationPreferences" />
+        <CustomerNav v-if="!v2 || tab !== 'notifications'" :current="tab" :show-notification-preferences="showNotificationPreferences" />
         <div class="customer26-content">
+          <header v-if="v2AccountSubpage" class="v2-account-subpage-heading">
+            <p>Góc riêng của bạn</p>
+            <h1>{{ titles[tab] }}</h1>
+            <p>{{ v2AccountDescriptions[tab] }}</p>
+          </header>
           <template v-if="tab === 'overview'">
-            <section class="customer26-welcome">
+            <header v-if="v2" class="v2-account-greeting">
+              <div>
+                <p>Góc riêng của bạn</p>
+                <h1>{{ isSignedIn && auth.profile.name.trim() ? `Chào ${auth.profile.name.trim()}, hôm nay ăn gì?` : "Chào mừng đến DOP Mart!" }}</h1>
+              </div>
+              <button v-if="isSignedIn" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="logout">
+                <LogOut :size="17" aria-hidden="true" /> {{ busy ? "Đang đăng xuất…" : "Đăng xuất" }}
+              </button>
+              <RouterLink v-else class="purchase-btn purchase-btn-outline" to="/login"><UserRound :size="17" aria-hidden="true" /> Đăng nhập</RouterLink>
+            </header>
+            <section v-else class="customer26-welcome">
               <div>
                 <p>GÓC RIÊNG CỦA BẠN</p>
                 <h2>
@@ -494,7 +540,14 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
                 decoding="async"
               />
             </section>
-            <div class="customer26-stats">
+            <div v-if="v2" class="v2-account-metrics" aria-label="Tổng quan tài khoản">
+              <RouterLink v-for="metric in overviewMetrics" :key="metric.key" :to="metric.to" :data-metric="metric.key">
+                <span class="v2-account-metric-label"><component :is="metric.icon" :size="18" aria-hidden="true" />{{ metric.title }}</span>
+                <strong>{{ metric.count }}</strong>
+                <span class="v2-account-metric-action">{{ metric.action }} <ArrowRight :size="14" aria-hidden="true" /></span>
+              </RouterLink>
+            </div>
+            <div v-else class="customer26-stats">
               <RouterLink to="/orders?status=active"
                 ><Package :size="25" /><strong>{{
                   ordersLoading ? "…" : ordersError ? "—" : activeOrders.length
@@ -531,7 +584,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
               <div class="customer26-section-heading">
                 <div>
                   <p class="purchase-kicker">ĐANG XỬ LÝ</p>
-                  <h2>Đơn hàng của bạn</h2>
+                  <h2>{{ v2 ? "Đơn đang xử lý" : "Đơn hàng của bạn" }}</h2>
                   <p>
                     #{{ activeOrders[0].id }} · {{ activeOrders[0].dateLabel }}
                   </p>
@@ -552,17 +605,24 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             <section
               v-if="!ordersLoading && !ordersError && latestDelivered"
               class="purchase-panel customer216-repeat-card"
+              :class="{ 'v2-account-repeat': v2 }"
             >
               <div class="customer216-repeat-icon">
                 <ShoppingBag :size="26" aria-hidden="true" />
               </div>
               <div>
-                <h2>Món quen, đặt lại nhanh</h2>
+                <h2>{{ v2 ? "Món quen, mua lại nhanh" : "Món quen, đặt lại nhanh" }}</h2>
                 <p>
                   Chọn lại món từ đơn #{{ latestDelivered.id }} với giá và tồn
                   kho hiện tại.
                 </p>
               </div>
+              <ul v-if="v2 && repeatArt.length" class="v2-account-repeat-art" aria-label="Món từ đơn đã nhận">
+                <li v-for="item in repeatArt" :key="item.id">
+                  <CatalogProductArtwork :product="item" alt="" />
+                  <span>{{ item.name }}</span>
+                </li>
+              </ul>
               <RouterLink
                 :to="{
                   name: 'orders',
@@ -572,6 +632,35 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
                 >Chọn món mua lại <ArrowRight :size="16"
               /></RouterLink>
             </section>
+            <div v-if="v2 && isSignedIn" class="v2-account-secondary">
+              <section class="purchase-panel">
+                <div class="v2-account-tile-heading">
+                  <h2>Hồ sơ của bạn</h2>
+                  <RouterLink :to="{ name: 'account', query: { tab:'profile' } }" class="purchase-text-link">Chỉnh sửa <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
+                </div>
+                <dl class="v2-account-profile-preview">
+                  <div><dt>Họ và tên</dt><dd>{{ auth.profile.name || "Chưa cập nhật" }}</dd></div>
+                  <div><dt>Số điện thoại</dt><dd>{{ auth.profile.phone || "Chưa cập nhật" }}</dd></div>
+                  <div><dt>Email đăng nhập</dt><dd>{{ auth.profile.email || "Chưa cập nhật" }}</dd></div>
+                </dl>
+              </section>
+              <section class="purchase-panel">
+                <div class="v2-account-tile-heading">
+                  <h2>Địa chỉ nhận hàng</h2>
+                  <RouterLink :to="{ name: 'account', query: { tab:'addresses' } }" class="purchase-text-link">Quản lý <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
+                </div>
+                <p v-if="addressLoading" class="customer26-muted" role="status">Đang tải địa chỉ…</p>
+                <p v-else-if="addressError" class="customer26-muted">{{ addressError }}</p>
+                <p v-else-if="!auth.addresses.length" class="customer26-muted">Chưa có địa chỉ đã lưu.</p>
+                <ul v-else class="v2-account-address-preview">
+                  <li v-for="address in auth.addresses.slice(0,2)" :key="address.id">
+                    <strong>{{ address.label }}</strong>
+                    <span v-if="address.isDefault">Mặc định</span>
+                    <p>{{ address.detail }}</p>
+                  </li>
+                </ul>
+              </section>
+            </div>
             <section class="purchase-panel">
               <div class="customer26-section-heading">
                 <div>
@@ -1116,7 +1205,10 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
                     v-model="draft.email"
                     type="email"
                     autocomplete="email"
-                    :readonly="customer.remote" /></label
+                    :aria-describedby="v2 && customer.remote ? 'v2-account-email-hint' : undefined"
+                    :readonly="customer.remote" />
+                  <small v-if="v2 && customer.remote" id="v2-account-email-hint">Email dùng để đăng nhập, không đổi được.</small>
+                </label
                 ><label v-if="!customer.remote"
                   >Ngày sinh<input
                     class="checkout-input"
@@ -1142,7 +1234,13 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
               </div>
             </form>
           </section>
-          <NotificationPreferences v-else-if="tab === 'notifications' && showNotificationPreferences" />
+          <template v-else-if="tab === 'notifications' && showNotificationPreferences">
+            <div v-if="v2NotificationInbox" class="v2-notification-board">
+              <NotificationInbox expanded-page />
+              <NotificationPreferences />
+            </div>
+            <NotificationPreferences v-else />
+          </template>
           <section v-else-if="tab === 'payments'" class="purchase-panel customer26-payment-panel">
             <div class="customer26-address">
               <Banknote :size="28" />
@@ -1158,3 +1256,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
     </div>
   </main>
 </template>
+
+<style scoped>
+/* V2 loads its own artboard overview styles. */
+</style>

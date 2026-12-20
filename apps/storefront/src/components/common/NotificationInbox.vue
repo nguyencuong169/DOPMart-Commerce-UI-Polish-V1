@@ -1,10 +1,23 @@
 <script setup lang="ts">
-import { ArrowRight, Bell, Check, CheckCheck, Settings, X } from '@lucide/vue';
+import { ArrowRight, Bell, Check, CheckCheck, Newspaper, Package, Settings, Tag, UsersRound, X } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useHeaderPopover } from '../../../../use-header-popover';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { connected, request, subscribeCustomerNotifications } from '../../services/customer';
 import { notificationDestination } from '../../utils/notificationDestination';
+
+const props = defineProps<{ expandedPage?: boolean }>();
+const v2 = __STOREFRONT_DESIGN__ === 'v2';
+const filters = [
+  { key:'all', title:'Tất cả' }, { key:'unread', title:'Chưa đọc' },
+  { key:'order', title:'Đơn hàng' }, { key:'group', title:'Đặt nhóm' },
+  { key:'promotions', title:'Khuyến mãi' }, { key:'news', title:'Tin DOP Mart' },
+] as const;
+type Filter = typeof filters[number]['key'];
+const pageCursors = ref<string[]>([]);
+const pageNumber = computed(() => pageCursors.value.length + 1);
+const pageTitle = ref<HTMLElement | null>(null);
+const receiptEvent = 'dop:notification-receipt';
 
 type Notice = {
   id: string;
@@ -15,11 +28,16 @@ type Notice = {
   createdAt: string;
   readAt: string | null;
 };
-type Inbox = { items: Notice[]; unreadCount: number };
+type Inbox = { items: Notice[]; unreadCount: number; nextCursor?: string | null };
 
 const refreshInterval = 30_000;
 const route = useRoute();
 const router = useRouter();
+function filterFromRoute(): Filter {
+  if (!v2 || !props.expandedPage) return 'all';
+  return filters.find(option => option.key === route.query.topic)?.key ?? 'all';
+}
+const filter = ref<Filter>(filterFromRoute());
 const panelId = useId(), titleId = useId();
 const dialog = ref<HTMLDialogElement | null>(null);
 const closeButton = ref<HTMLButtonElement | null>(null);
@@ -44,13 +62,31 @@ const notices = computed(() => {
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
       : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
     const actionLabel = group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi' : 'Xem đơn hàng';
-    return { ...notice, destination, typeLabel, actionLabel, priority: !notice.readAt && order ? 0 : 1 };
+    const tone = notice.kind === 'announcement_promotions' ? 'promotions'
+      : notice.kind === 'announcement_news' ? 'news'
+      : group ? 'group' : order ? 'order' : 'other';
+    const icon = tone === 'promotions' ? Tag : tone === 'news' ? Newspaper
+      : tone === 'group' ? UsersRound : tone === 'order' ? Package : Bell;
+    return { ...notice, destination, typeLabel, actionLabel, tone, icon, priority: !notice.readAt && order ? 0 : 1 };
   });
   // Prioritize unread order activity without changing the server's recent window
   // or the relative order of notices inside either bucket.
-  return recent.sort((a, b) => a.priority - b.priority);
+  return props.expandedPage ? recent : recent.sort((a, b) => a.priority - b.priority);
 });
+const visibleNotices = computed(() => props.expandedPage && filter.value === 'unread'
+  ? notices.value.filter(notice => !notice.readAt) : notices.value);
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
+const dayKeyFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
+const dayTitleFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'long' });
+function formatDay(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.valueOf())) return '';
+  const key = dayKeyFormat.format(date);
+  const now = Date.now();
+  if (key === dayKeyFormat.format(now)) return 'Hôm nay';
+  if (key === dayKeyFormat.format(now - 86_400_000)) return 'Hôm qua';
+  return dayTitleFormat.format(date);
+}
 let disposed = false, session = 0, requestVersion = 0, timer: number | undefined;
 let refreshQueued = false;
 let stopEvents: (() => void) | undefined;
@@ -66,21 +102,68 @@ async function refresh() {
   const owner = session, version = ++requestVersion;
   loading.value = true;
   try {
-    const result = await request<Inbox>('/commerce/notifications');
+    const params = new URLSearchParams({ kind: filter.value });
+    const before = pageCursors.value.at(-1);
+    if (before) params.set('before', before);
+    const result = await request<Inbox>(props.expandedPage
+      ? '/commerce/notifications/history?' + params : '/commerce/notifications');
     if (!isActive(owner) || version !== requestVersion) return;
     if (!Array.isArray(result?.items) || !Number.isSafeInteger(result.unreadCount) || result.unreadCount < 0) {
       throw Error('Invalid notification response');
+    }
+    if (props.expandedPage && result.nextCursor !== null && typeof result.nextCursor !== 'string') {
+      throw Error('Invalid notification history response');
     }
     snapshot.value = result;
     loadError.value = false;
   } catch {
     if (isActive(owner) && version === requestVersion) loadError.value = true;
   } finally {
-    if (isActive(owner)) {
+    if (isActive(owner) && version === requestVersion) {
       loading.value = false;
       drainRefresh();
     }
   }
+}
+
+function resetHistoryPage() {
+  ++requestVersion;
+  loading.value = false;
+  snapshot.value = null;
+  loadError.value = false;
+  void refresh();
+}
+
+function applyFilter(key: Filter) {
+  if (filter.value === key) return;
+  filter.value = key;
+  pageCursors.value = [];
+  resetHistoryPage();
+  if (saving.value) refreshQueued = true;
+}
+
+function pickFilter(key: Filter) {
+  if (saving.value || filter.value === key) return;
+  applyFilter(key);
+  if (v2 && props.expandedPage) {
+    void router.replace({ query: { ...route.query, topic: key === 'all' ? undefined : key }, hash: route.hash });
+  }
+}
+
+async function stepPage(direction: -1 | 1) {
+  if (saving.value || loading.value) return;
+  const cursor = snapshot.value?.nextCursor;
+  if (direction === 1) {
+    if (!cursor) return;
+    pageCursors.value = [...pageCursors.value, cursor];
+  } else {
+    if (pageNumber.value === 1) return;
+    pageCursors.value = pageCursors.value.slice(0, -1);
+  }
+  resetHistoryPage();
+  await nextTick();
+  pageTitle.value?.focus();
+  pageTitle.value?.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
 
 // Events are invalidation signals, not inbox data. Keep one follow-up even
@@ -151,6 +234,7 @@ async function markRead(id?: string) {
   if (saving.value || !connected.value) return false;
   const owner = session;
   ++requestVersion;
+  loading.value = false;
   readError.value = false;
   saving.value = true;
   let saved = false;
@@ -164,11 +248,13 @@ async function markRead(id?: string) {
       const now = new Date().toISOString();
       const previouslyUnread = id && snapshot.value.items.some(item => item.id === id && !item.readAt);
       snapshot.value = {
+        ...snapshot.value,
         items: snapshot.value.items.map(item => !item.readAt && (!id || item.id === id) ? { ...item, readAt: now } : item),
         unreadCount: id ? Math.max(0, snapshot.value.unreadCount - Number(Boolean(previouslyUnread))) : 0,
       };
     }
     saved = true;
+    if (props.expandedPage) window.dispatchEvent(new Event(receiptEvent));
     return true;
   } catch {
     if (isActive(owner)) readError.value = true;
@@ -177,6 +263,7 @@ async function markRead(id?: string) {
     if (isActive(owner)) {
       saving.value = false;
       if (saved) requestLiveRefresh();
+      else if (!snapshot.value) requestLiveRefresh();
       else drainRefresh();
     }
   }
@@ -188,15 +275,15 @@ async function markWithFocus(event: MouseEvent, id?: string) {
   await nextTick();
   // A successful receipt can remove the focused control. Restore focus
   // inside the sheet unless the shopper already moved elsewhere.
-  if (opened.value && !control.isConnected && document.activeElement === document.body) {
-    closeButton.value?.focus({ preventScroll: true });
+  if ((opened.value || props.expandedPage) && !control.isConnected && document.activeElement === document.body) {
+    (props.expandedPage ? pageTitle.value : closeButton.value)?.focus({ preventScroll: true });
   }
 }
 
 function visit(event: MouseEvent, notice: Notice, destination: string) {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  if (!isActive(session) || !opened.value) return;
+  if (!isActive(session) || (!opened.value && !props.expandedPage)) return;
   // A read receipt is ancillary. Never delay opening an order/group for it,
   // and leave unread state intact if the server cannot save it.
   if (!notice.readAt) void markRead(notice.id);
@@ -205,11 +292,16 @@ function visit(event: MouseEvent, notice: Notice, destination: string) {
 }
 
 watch(() => route.fullPath, () => close());
+watch(() => route.query.topic, () => {
+  if (v2 && props.expandedPage) applyFilter(filterFromRoute());
+});
 watch(connected, active => {
   ++session;
   ++requestVersion;
   removeEvents();
   snapshot.value = null;
+  pageCursors.value = [];
+  filter.value = filterFromRoute();
   loading.value = false;
   saving.value = false;
   readError.value = false;
@@ -227,6 +319,7 @@ onMounted(() => {
   timer = window.setInterval(refreshVisible, refreshInterval);
   document.addEventListener('visibilitychange', refreshVisible);
   window.addEventListener('online', refreshVisible);
+  if (v2 && !props.expandedPage) window.addEventListener(receiptEvent, requestLiveRefresh);
 });
 onBeforeUnmount(() => {
   disposed = true;
@@ -234,13 +327,14 @@ onBeforeUnmount(() => {
   window.clearInterval(timer);
   document.removeEventListener('visibilitychange', refreshVisible);
   window.removeEventListener('online', refreshVisible);
+  if (v2 && !props.expandedPage) window.removeEventListener(receiptEvent, requestLiveRefresh);
   close();
 });
 </script>
 
 <template>
   <button
-    ref="trigger" type="button" class="icon-btn commerce-notification-trigger"
+    v-if="!expandedPage" ref="trigger" type="button" class="icon-btn commerce-notification-trigger"
     :aria-label="triggerLabel" :aria-controls="panelId" :aria-expanded="opened"
     aria-haspopup="dialog" data-action-label="Thông báo" @click="open"
   >
@@ -248,20 +342,27 @@ onBeforeUnmount(() => {
     <span v-if="unread" class="notification-count" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
   </button>
 
-  <Teleport to="body">
-    <dialog :id="panelId" ref="dialog" class="storefront-notifications"
-      :popover="anchored ? 'manual' : undefined" :aria-labelledby="titleId"
+  <Teleport to="body" :disabled="expandedPage">
+    <component :is="expandedPage ? 'section' : 'dialog'" :id="panelId" ref="dialog"
+      :class="expandedPage ? 'purchase-panel v2-notification-page' : ['storefront-notifications', v2 && 'v2-notification-popup']"
+      :popover="!expandedPage && anchored ? 'manual' : undefined" :aria-labelledby="titleId"
       @close="onClose" @click.self="close()">
       <div class="notification-panel">
         <header class="notification-head">
           <div class="notification-heading">
-            <h2 :id="titleId">Thông báo</h2>
+            <h1 v-if="expandedPage" :id="titleId" ref="pageTitle" tabindex="-1">Tất cả thông báo</h1>
+            <h2 v-else :id="titleId">Thông báo</h2>
             <p class="notification-subtitle" role="status">{{ unread ? `${unread} chưa đọc` : 'Đơn hàng và tin DOP Mart' }}</p>
           </div>
-          <button ref="closeButton" type="button" class="notification-close" aria-label="Đóng thông báo" @click="close()">
+          <button v-if="!expandedPage" ref="closeButton" type="button" class="notification-close" aria-label="Đóng thông báo" @click="close()">
             <X :size="20" aria-hidden="true" />
           </button>
         </header>
+
+        <div v-if="expandedPage" class="v2-notification-filters" role="group" aria-label="Lọc thông báo">
+          <button v-for="option in filters" :key="option.key" type="button"
+            :aria-pressed="filter===option.key" :disabled="saving" @click="pickFilter(option.key)">{{ option.title }}</button>
+        </div>
 
         <div v-if="unread" class="notification-toolbar">
           <button type="button" class="notification-action" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
@@ -276,13 +377,19 @@ onBeforeUnmount(() => {
 
         <div class="notification-scroll" :aria-busy="(loading && !snapshot) || saving || undefined">
           <div v-if="loading && !snapshot" class="notification-state" role="status">Đang tải thông báo…</div>
-          <div v-else-if="snapshot && notices.length === 0" class="notification-state">
+          <div v-else-if="snapshot && visibleNotices.length === 0" class="notification-state">
             <Bell :size="24" aria-hidden="true" />
-            <strong>Chưa có thông báo</strong>
-            <span>Cập nhật đơn hàng và tin bạn đăng ký sẽ xuất hiện ở đây.</span>
+            <strong>{{ expandedPage && pageNumber > 1 ? 'Không còn thông báo ở trang này' : expandedPage && filter === 'unread' ? 'Không còn thông báo chưa đọc' : expandedPage && filter !== 'all' ? 'Không có thông báo trong mục này' : 'Chưa có thông báo' }}</strong>
+            <span v-if="expandedPage && filter === 'news' && pageNumber === 1">Tin DOP Mart đã gửi đến tài khoản của bạn sẽ xuất hiện ở đây.</span>
+            <span v-else-if="!expandedPage || (filter === 'all' && pageNumber === 1)">Cập nhật đơn hàng và tin bạn đăng ký sẽ xuất hiện ở đây.</span>
           </div>
-          <ol v-else-if="notices.length" class="notification-list" aria-label="Thông báo gần đây">
-            <li v-for="notice in notices" :key="notice.id" class="notification-row" :class="{ 'notification-row--unread': !notice.readAt }">
+          <ol v-else-if="visibleNotices.length" class="notification-list" :aria-label="expandedPage ? 'Lịch sử thông báo' : 'Thông báo gần đây'">
+            <template v-for="(notice, index) in visibleNotices" :key="notice.id">
+            <li v-if="v2 && expandedPage && formatDay(notice.createdAt) && (index === 0 || formatDay(visibleNotices[index-1].createdAt) !== formatDay(notice.createdAt))" class="v2-notice-day">
+              <h3>{{ formatDay(notice.createdAt) }}</h3>
+            </li>
+            <li class="notification-row" :class="{ 'notification-row--unread': !notice.readAt }" :data-v2-tone="v2 ? notice.tone : undefined">
+              <span v-if="v2" class="v2-notice-icon" aria-hidden="true"><component :is="notice.icon" :size="20" /></span>
               <div class="notification-row-copy">
                 <div class="notification-meta">
                   <span v-if="notice.typeLabel" class="notification-type">{{ notice.typeLabel }}</span>
@@ -303,15 +410,21 @@ onBeforeUnmount(() => {
                 @click="markWithFocus($event, notice.id)"
               ><Check :size="18" aria-hidden="true" /></button>
             </li>
+            </template>
           </ol>
         </div>
-        <footer class="notification-footer">
+        <nav v-if="expandedPage && (pageNumber > 1 || snapshot?.nextCursor)" class="v2-notification-pages" aria-label="Trang thông báo">
+          <button type="button" class="notification-action" :disabled="pageNumber === 1 || loading || saving" @click="stepPage(-1)">Trang trước</button>
+          <span role="status">Trang {{ pageNumber }}</span>
+          <button type="button" class="notification-action" :disabled="!snapshot?.nextCursor || loading || saving" @click="stepPage(1)">Trang sau</button>
+        </nav>
+        <footer v-if="!expandedPage" class="notification-footer">
           <RouterLink :to="{ name: 'account', query: { tab: 'notifications' } }" class="notification-action" @click="close()">
-            <Settings :size="16" aria-hidden="true" /> Cài đặt thông báo
+            <Settings :size="16" aria-hidden="true" /> {{ v2 ? 'Xem tất cả thông báo' : 'Cài đặt thông báo' }}
           </RouterLink>
         </footer>
       </div>
-    </dialog>
+    </component>
   </Teleport>
 </template>
 

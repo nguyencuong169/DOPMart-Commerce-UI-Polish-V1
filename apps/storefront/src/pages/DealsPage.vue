@@ -13,12 +13,13 @@ import {
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
-import VoucherCard from "../components/deals/VoucherCard.vue";
+import VoucherCard, { type VoucherItem } from "../components/deals/VoucherCard.vue";
+import { ArrowDown, ArrowRight, Check, Ticket } from "@lucide/vue";
 import DealsFilter from "../components/deals/DealsFilter.vue";
 import { contentArtwork } from "../utils/productArtwork";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import { initialLoading, hasCatalogSnapshot } from "../stores/catalog";
@@ -26,9 +27,49 @@ import { discountPercent } from "../utils/discountPercent";
 import * as customer from "../services/customer";
 
 const router = useRouter();
+const v2 = __STOREFRONT_DESIGN__ === "v2";
 const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
 const basketCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
-const vouchers = ref<any[]>([]);
+type StageVoucherStatus = "available" | "expired" | "exhausted" | "scheduled" | "paused" | "archived";
+type StageVoucher = {
+  code: string;
+  kind: string | null;
+  value: number | null;
+  minimum: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  status: StageVoucherStatus;
+  saved: boolean;
+  ownUses: number | null;
+};
+const vouchers = ref<VoucherItem[]>([]);
+const stageVouchers = ref<StageVoucher[]>([]);
+const showAllVouchers = ref(false);
+const visibleStageVouchers = computed(() => showAllVouchers.value
+  ? stageVouchers.value : stageVouchers.value.slice(0, 3));
+const discountLabel = (offer: StageVoucher) => {
+  if (offer.value === null) return "Ưu đãi";
+  if (offer.kind === "percent") return "−" + offer.value + "%";
+  if (offer.kind === "fixed") return "−" + formatMoney(offer.value);
+  return "Ưu đãi";
+};
+const voucherStatus: Record<Exclude<StageVoucherStatus, "available">, string> = {
+  expired: "Đã hết hạn",
+  exhausted: "Đã hết lượt",
+  scheduled: "Chưa mở",
+  paused: "Đã tạm dừng",
+  archived: "Đã lưu trữ",
+};
+const voucherDate = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
+});
+function formatVoucherDate(value: string) {
+  return voucherDate.format(new Date(value));
+}
+function isVoucherSaved(offer: StageVoucher) {
+  return dealsState.saved.includes(offer.code) || offer.saved;
+}
+let voucherLoadSequence = 0;
 const voucherError = ref(false);
 const vouchersLoading = ref(true);
 const comboDeals = computed(() =>
@@ -48,13 +89,20 @@ const dealItems = computed(() => comboOnlyDeals.value ? filteredDealCombos.value
 void loadProducts();
 
 async function loadVouchers() {
+  const sequence = ++voucherLoadSequence;
   vouchersLoading.value = true;
   voucherError.value = false;
   try {
+    if (v2) {
+      const result = await customer.request<{ offers: StageVoucher[] }>("/commerce/voucher-catalog");
+      if (sequence === voucherLoadSequence) stageVouchers.value = result.offers;
+      return;
+    }
     const rows =
       await customer.request<
         { code: string; kind: string; value: number; minimum: number }[]
       >("/promotions");
+    if (sequence !== voucherLoadSequence) return;
     vouchers.value = rows.map((p) => ({
       code: p.code,
       title: p.code,
@@ -64,21 +112,34 @@ async function loadVouchers() {
       icon: "ticket",
       iconBg: "var(--primary-tint)",
     }));
-  } catch (e) {
-    voucherError.value = true;
+  } catch {
+    if (sequence === voucherLoadSequence) voucherError.value = true;
   } finally {
-    vouchersLoading.value = false;
+    if (sequence === voucherLoadSequence) vouchersLoading.value = false;
   }
 }
 onMounted(loadVouchers);
+if (v2) {
+  watch(customer.connected, () => {
+    // Do not show the previous account’s saved or historical vouchers during a reload.
+    stageVouchers.value = [];
+    showAllVouchers.value = false;
+    void loadVouchers();
+  }, { flush: "sync" });
+}
 
 async function saveVoucher(code: string) {
+  if (v2) {
+    const offer = stageVouchers.value.find(v => v.code === code);
+    if (!offer || offer.status !== "available" || isVoucherSaved(offer) || dealsState.walletBusy) return;
+  }
   if (!customer.connected.value) {
     void router.push({ name: "login", query: { redirect: "/deals#deals-vouchers" } });
     return;
   }
   if (!(await storeVoucher(code))) {
     actions.showToast("Chưa lưu được mã. Kiểm tra hiệu lực và thử lại.", "error");
+    if (v2) await loadVouchers();
     return;
   }
   actions.showToast(
@@ -97,18 +158,36 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
   <section
     aria-label="Ưu đãi và khuyến mãi DOP Mart"
     class="deals-view active"
+    :class="{ 'v2-deals-view': v2 }"
     id="deals-view"
     lang="vi"
   >
     <!-- Skip link for keyboard users -->
     <a href="#deals-view" class="skip-link">Bỏ qua nội dung chính</a>
 
-    <div class="container">
+    <div v-if="!v2" class="container">
       <BreadcrumbTrail current="Ưu đãi" />
     </div>
 
+    <!-- V2 keeps document and tab order identical: hero → voucher shelf → deals. -->
+    <section v-if="v2" class="v2-deals-stage" id="deals-hero" aria-labelledby="deals-hero-heading">
+      <div class="v2-wrap v2-deals-stage-inner">
+        <span class="v2-deals-stage-word v2-motion-track" aria-hidden="true"><span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">GIÁ HỜI</span></span>
+        <p class="v2-deals-kicker">KHUYẾN MÃI</p>
+        <h1 id="deals-hero-heading">Giá hời<br />cho giờ nghỉ.</h1>
+        <p class="v2-deals-stage-desc">Ghé kho mã và chọn món đang giảm giá cho giờ nghỉ văn phòng.</p>
+        <div class="v2-deals-stage-actions">
+          <a class="v2-act v2-act-light deals-voucher-jump" href="#deals-vouchers">
+            Xem kho mã <ArrowDown :size="17" aria-hidden="true" />
+          </a>
+          <a class="v2-deals-stage-link" href="#deals-hot-shelf">Món đang giảm <ArrowRight :size="17" aria-hidden="true" /></a>
+        </div>
+      </div>
+    </section>
+
     <!-- 1. Hero Banner -->
     <section
+      v-else
       class="deals-hero"
       id="deals-hero"
       aria-labelledby="deals-hero-heading"
@@ -148,6 +227,66 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
       </div>
     </section>
 
+    <section v-if="v2" id="deals-vouchers" class="v2-deals-wallet" aria-labelledby="deals-vouchers-heading">
+      <div class="v2-wrap">
+        <div class="v2-deals-wallet-head">
+          <div>
+            <p class="v2-deals-kicker">KHO MÃ</p>
+            <h2 id="deals-vouchers-heading">Lưu mã cho đơn tiếp theo.</h2>
+            <p>Lưu mã vào tài khoản và chọn mã phù hợp khi thanh toán.</p>
+          </div>
+          <RouterLink v-if="customer.connected.value" class="inline-link"
+            :to="{ name: 'account', query: { tab: 'vouchers' } }">
+            Mã đã lưu <ArrowRight :size="17" aria-hidden="true" />
+          </RouterLink>
+        </div>
+
+        <div v-if="vouchersLoading" class="commerce27-voucher-loading" role="status">
+          <span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span>
+          <span class="commerce27-placeholder"></span><span class="commerce27-sr-only">Đang tải mã ưu đãi</span>
+        </div>
+        <EmptyState v-else-if="voucherError" variant="error" message="Chưa tải được mã ưu đãi."
+          action-label="Thử lại" @action="loadVouchers" />
+        <template v-else-if="stageVouchers.length">
+          <ul id="v2-deals-offer-list" class="v2-deals-offer-list" aria-label="Mã ưu đãi">
+            <li v-for="offer in visibleStageVouchers" :key="offer.code" class="v2-deals-ticket"
+              :data-status="offer.status" :data-saved="isVoucherSaved(offer) || undefined">
+              <div class="v2-deals-ticket-stub">
+                <Ticket :size="21" aria-hidden="true" />
+                <strong>{{ discountLabel(offer) }}</strong>
+              </div>
+              <div class="v2-deals-ticket-body">
+                <h3>{{ offer.code }}</h3>
+                <p v-if="offer.minimum !== null && offer.minimum > 0">Đơn từ {{ formatMoney(offer.minimum) }}</p>
+                <p v-if="offer.endsAt && offer.status !== 'scheduled'">
+                  {{ offer.status === 'expired' ? 'Hết hạn lúc' : 'Đến' }}
+                  <time :datetime="offer.endsAt">{{ formatVoucherDate(offer.endsAt) }}</time>
+                </p>
+                <p v-else-if="offer.status === 'scheduled' && offer.startsAt">
+                  Mở lúc <time :datetime="offer.startsAt">{{ formatVoucherDate(offer.startsAt) }}</time>
+                </p>
+                <p v-if="offer.ownUses && offer.status !== 'available'">Bạn đã dùng mã này</p>
+                <button v-if="offer.status === 'available'" type="button" class="v2-deals-ticket-action"
+                  :aria-disabled="isVoucherSaved(offer) || dealsState.walletBusy || undefined"
+                  :aria-label="(isVoucherSaved(offer) ? 'Đã lưu ' : 'Lưu mã ') + offer.code"
+                  @click="saveVoucher(offer.code)">
+                  <Check v-if="isVoucherSaved(offer)" :size="15" aria-hidden="true" />
+                  {{ isVoucherSaved(offer) ? 'Đã lưu' : 'Lưu mã' }}
+                </button>
+                <span v-else class="v2-deals-ticket-status">{{ voucherStatus[offer.status] }}</span>
+              </div>
+            </li>
+          </ul>
+          <button v-if="stageVouchers.length > 3" type="button" class="v2-deals-more-vouchers inline-link"
+            :aria-expanded="showAllVouchers" aria-controls="v2-deals-offer-list"
+            @click="showAllVouchers = !showAllVouchers">
+            {{ showAllVouchers ? 'Thu gọn kho mã' : 'Xem thêm mã (' + (stageVouchers.length - 3) + ')' }}
+          </button>
+        </template>
+        <p v-else class="v2-deals-wallet-empty">Hiện chưa có mã ưu đãi nào.</p>
+      </div>
+    </section>
+
     <!-- Món giảm giá -->
     <section
       id="deals-hot-shelf"
@@ -155,7 +294,23 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
       aria-labelledby="deals-hot-heading"
     >
       <div class="container commerce-grid-rail">
+        <div v-if="v2" class="v2-deals-shelf-head">
+          <div>
+            <p class="v2-deals-kicker">DOP DEALS</p>
+            <h2 id="deals-hot-heading">Món đang giảm giá.</h2>
+            <p>Giá ưu đãi cập nhật theo từng danh mục.</p>
+          </div>
+          <div class="v2-deals-shelf-links">
+            <RouterLink class="inline-link" :to="{ name: 'catalog', query: { category: 'combo', quick: 'sale' } }">
+              Xem combo đang giảm <ArrowRight :size="17" aria-hidden="true" />
+            </RouterLink>
+            <RouterLink class="inline-link" :to="basketRoute">
+              {{ forGroup ? 'Đến giỏ nhóm' : 'Đến giỏ hàng' }} ({{ basketCount }}) <ArrowRight :size="17" aria-hidden="true" />
+            </RouterLink>
+          </div>
+        </div>
         <SectionHeader
+          v-else
           title="Sản phẩm đang giảm giá"
           description="Giá ưu đãi cập nhật theo từng danh mục."
           heading-id="deals-hot-heading"
@@ -192,7 +347,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
         </div>
       </div>
     </section>
-    <section class="section-block deals-wallet-shelf" aria-labelledby="deals-vouchers-heading">
+    <section v-if="!v2" class="section-block deals-wallet-shelf" aria-labelledby="deals-vouchers-heading">
       <div class="container">
         <div
           class="coupon-strip-card"

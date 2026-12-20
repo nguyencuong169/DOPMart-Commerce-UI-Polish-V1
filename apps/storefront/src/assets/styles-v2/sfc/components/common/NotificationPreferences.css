@@ -1,0 +1,83 @@
+
+.notification-preferences .customer26-section-heading {
+  align-items: flex-start;
+}
+.notification-preferences .customer26-section-heading > svg { flex-shrink: 0; }
+.preference-list {
+  display: grid;
+  gap: 8px;
+}
+.preference-choice {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-control-radius);
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.preference-choice:hover:not([aria-disabled='true']) { background: var(--commerce-neutral); }
+.preference-choice:focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+}
+.preference-choice[aria-disabled='true'] { cursor: wait; }
+.preference-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: var(--commerce-control-radius);
+  background: var(--commerce-neutral);
+  color: var(--commerce-action);
+}
+.preference-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.preference-copy strong,
+.preference-copy small { display: block; }
+.preference-copy strong { font-size: 14px; font-weight: 700; }
+.preference-copy small,
+.preference-indicator small { color: var(--commerce-muted); font-size: 12px; }
+.preference-indicator {
+  display: grid;
+  flex-shrink: 0;
+  justify-items: center;
+  gap: 2px;
+}
+.preference-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border: 1px solid var(--commerce-muted);
+  border-radius: 999px;
+  background: var(--commerce-muted);
+}
+.preference-track::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--commerce-paper);
+}
+.preference-choice[aria-checked='true'] .preference-track {
+  background: var(--commerce-action);
+  border-color: var(--commerce-action);
+}
+.preference-choice[aria-checked='true'] .preference-track::before { inset-inline-start: auto; inset-inline-end: 2px; }
+.preference-feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin: 10px 0 0;
+  color: var(--commerce-muted);
+  font-size: 13px;
+}
+.preference-feedback--error { color: var(--commerce-action-hover); }

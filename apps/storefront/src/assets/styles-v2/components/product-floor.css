@@ -1,0 +1,66 @@
+/* One floor treatment: a soft, light contact shadow centred under the pack.
+   No long cast: on light cards a dark streak reads as dirt, not depth.
+   Opt in on artwork stages only, never on thumbnails or campaign illustrations. */
+.has-product-floor:has(> img)::after,
+.combo-has-floor > .commerce223-combo-slot:has(> img)::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: var(--product-floor-position, 76%) auto auto 50%;
+  width: var(--product-floor-width, 68%);
+  height: var(--product-floor-height, clamp(8px, 7%, 13px));
+  margin: 0;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side,
+    color-mix(in srgb, var(--commerce-ink) 22%, transparent),
+    color-mix(in srgb, var(--commerce-ink) 10%, transparent) 55%,
+    transparent 100%);
+  opacity: 1;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Combos: each pack stands on its own small shadow, all on one baseline. A single
+   shadow under the whole group ran behind the packs as one long dark band. */
+.combo-has-floor {
+  isolation: isolate;
+}
+.combo-has-floor > .commerce223-combo-slot {
+  position: relative;
+  align-items: flex-end;
+}
+.combo-has-floor > .commerce223-combo-slot > img {
+  position: relative;
+  z-index: 1;
+  object-position: center bottom;
+}
+.combo-has-floor > .commerce223-combo-slot:has(> img)::after {
+  inset: auto auto 0 50%;
+  width: 78%;
+  height: clamp(6px, 9%, 11px);
+  translate: -50% -15%;
+}
+.combo-has-floor > .commerce223-combo-more {
+  z-index: 1;
+}
+
+#pdp-view .pdp25-stage.has-product-floor {
+  --product-floor-width: 51%;
+  --product-floor-height: clamp(9px, 4%, 22px);
+}
+#pdp-view .pdp25-stage.has-product-floor > img {
+  z-index: 1;
+}
+#pdp-view .pdp25-stage.has-product-floor > :is(.pdp25-new, .pdp211-zoom) {
+  z-index: 2;
+}
+.commerce219-quick-photo.has-product-floor {
+  position: relative;
+  isolation: isolate;
+}
+.commerce219-quick-photo.has-product-floor > img {
+  position: relative;
+  z-index: 1;
+  scale: var(--photo-scale, 1);
+}

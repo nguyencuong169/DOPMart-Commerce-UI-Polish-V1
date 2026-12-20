@@ -1,3 +1,4 @@
+import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import type { PrismaService } from "./prisma.service";
 import { publishCustomerInbox, publishDashboardChanges, publishStaffInbox } from "./notification-events";
@@ -81,6 +82,49 @@ export async function customerInbox(db: PrismaService, customerId: string) {
     db.customerNotification.count({ where: { customerId, readAt: null } }),
   ], { isolationLevel: "RepeatableRead" });
   return { items, unreadCount };
+}
+
+// Separate from the legacy bell endpoint: filters apply before the page limit.
+const historyPageSize = 20;
+const historyKinds = {
+  group: { href: { startsWith: "/group-order/" } },
+  order: { AND: [
+    { OR: [{ kind: { startsWith: "order_" } }, { href: { startsWith: "/orders?order=" } }] },
+    { OR: [{ href: null }, { NOT: { href: { startsWith: "/group-order/" } } }] },
+  ] },
+  promotions: { kind: "announcement_promotions" },
+  news: { kind: "announcement_news" },
+} satisfies Record<string, Prisma.CustomerNotificationWhereInput>;
+
+export async function customerInboxHistory(db: PrismaService, customerId: string, kind: unknown, before: unknown) {
+  if ((kind !== undefined && (typeof kind !== "string" ||
+      (kind !== "all" && kind !== "unread" && !Object.hasOwn(historyKinds, kind)))) ||
+      (before !== undefined && (typeof before !== "string" || !/^[a-zA-Z0-9_-]{1,200}$/.test(before)))) {
+    throw new BadRequestException("Invalid notification history query");
+  }
+  return db.$transaction(async tx => {
+    const anchor = typeof before === "string"
+      ? await tx.customerNotification.findFirst({ where: { id: before, customerId }, select: { id: true, createdAt: true } })
+      : null;
+    // The boundary belongs to this customer and can be read after the page is fetched.
+    if (before !== undefined && !anchor) throw new BadRequestException("Invalid notification history cursor");
+    const category = typeof kind === "string" && Object.hasOwn(historyKinds, kind)
+      ? historyKinds[kind as keyof typeof historyKinds] : {};
+    const [rows, unreadCount] = await Promise.all([
+      tx.customerNotification.findMany({
+        where: {
+          customerId, ...(kind === "unread" ? { readAt: null } : {}),
+          AND: [category, ...(anchor ? [
+            { OR: [{ createdAt: { lt: anchor.createdAt } }, { createdAt: anchor.createdAt, id: { lt: anchor.id } }] },
+          ] : [])],
+        },
+        orderBy: newest, take: historyPageSize + 1, select: { ...publicFields, readAt: true },
+      }),
+      tx.customerNotification.count({ where: { customerId, readAt: null } }),
+    ]);
+    const items = rows.slice(0, historyPageSize);
+    return { items, unreadCount, nextCursor: rows.length > historyPageSize ? items.at(-1)!.id : null };
+  }, { isolationLevel: "RepeatableRead" });
 }
 
 export async function readCustomerNotifications(db: PrismaService, customerId: string, id?: string) {

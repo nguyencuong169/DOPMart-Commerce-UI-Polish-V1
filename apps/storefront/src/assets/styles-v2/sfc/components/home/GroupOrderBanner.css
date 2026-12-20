@@ -1,0 +1,187 @@
+
+.group-banner-card {
+  display: grid;
+  grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: clamp(18px, 2.5vw, 36px);
+  padding: clamp(22px, 2.6vw, 38px);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--pantry-green) 74%, var(--gray-700)), var(--pantry-green));
+}
+
+.group-banner-card--compact {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+
+.group-banner-copy {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.group-banner-copy .home-banner-title {
+  font-size: clamp(30px, 3.7vw, 56px);
+}
+
+.group-banner-copy .home-banner-description {
+  max-width: 50ch;
+}
+
+.group-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.group-duration-field :deep(.dop-select-trigger) {
+  min-height: 44px;
+}
+
+.group-banner-cta,
+.group-invite-submit {
+  white-space: nowrap;
+}
+
+/* The default red action sits at 1.2:1 on this green card. Gold keeps the action the brightest
+   element here; the duration picker is the quiet inverse select. */
+.group-banner-cta:not(:disabled) {
+  background: var(--commerce-promo-gold);
+  color: var(--commerce-ink);
+}
+
+.group-banner-cta:not(:disabled):is(:hover, :active) {
+  background: color-mix(in srgb, var(--commerce-promo-gold) 86%, var(--commerce-paper));
+}
+
+.group-invite-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 390px;
+}
+
+.group-invite-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-btn-radius);
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  font: 550 14px/1.3 var(--font-body);
+}
+
+.group-invite-input::placeholder {
+  color: var(--commerce-muted);
+}
+
+.group-picks {
+  display: flex;
+  justify-content: center;
+  gap: clamp(10px, 1.4vw, 22px);
+}
+
+.group-pick {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 240px;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 8px 14px;
+  gap: 2px;
+  border-radius: 50% 50% 16px 16px / 45% 45% 16px 16px;
+  background: var(--commerce-promo-gold);
+  color: var(--commerce-ink);
+  text-decoration: none;
+  text-align: center;
+  font: 700 14px/1.35 var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.group-pick:nth-child(2) {
+  background: color-mix(in srgb, var(--commerce-action) 21%, var(--commerce-paper));
+}
+
+.group-pick:nth-child(3) {
+  background: color-mix(in srgb, var(--pantry-green) 22%, var(--commerce-paper));
+}
+
+.group-pick-stage {
+  position: relative;
+  isolation: isolate;
+  width: 92%;
+  height: clamp(132px, 12vw, 180px);
+  --product-floor-position: 96%;
+}
+.group-pick img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: rotate(-8deg);
+}
+
+.group-pick:nth-child(2) img {
+  transform: rotate(6deg);
+}
+
+.group-pick > span:not(.group-pick-stage) {
+  margin: auto 0;
+}
+
+.group-pick small {
+  font: 500 12px/1.4 var(--font-body);
+  margin-top: 2px;
+}
+
+.group-pick strong {
+  margin-top: 3px;
+  color: var(--commerce-action-hover);
+  font: 800 18px/1.2 var(--font-heading);
+}
+
+.group-pick:is(:hover, :focus-visible) span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 850px) {
+  .group-banner-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 16px;
+  }
+
+  .group-banner-actions {
+    column-gap: 7px;
+  }
+
+  .group-banner-actions .group-banner-cta {
+    padding-inline: 10px;
+  }
+
+  .group-banner-cta svg:last-child {
+    display: none;
+  }
+
+  .group-pick {
+    font-size: clamp(12px, 2.5vw, 14px);
+    padding: 4px 5px 10px;
+  }
+
+  .group-pick-stage {
+    height: clamp(80px, 25vw, 155px);
+  }
+
+  .group-pick strong {
+    font-size: clamp(14px, 3vw, 17px);
+  }
+}

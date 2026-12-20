@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import BreadcrumbTrail from './BreadcrumbTrail.vue';
-import '../../assets/styles/pages/group-studio.css';
-import '../../assets/styles/pages/cart-workspace.css';
+import '@storefront-group-studio.css';
+import '@storefront-cart-workspace.css';
 
-const props=withDefaults(defineProps<{title:string; back:string; backLabel:string; backCrumb:string; presentation?:'studio'|'commerce'}>(), {
+const props=withDefaults(defineProps<{title:string; back:string; backLabel:string; backCrumb:string; kicker?:string; stageRoom?:boolean; stageFlow?:boolean; description?:string; presentation?:'studio'|'commerce'}>(), {
   presentation:'studio',
 });
 const body=ref<HTMLElement>();
@@ -12,7 +12,7 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
 </script>
 
 <template>
-  <main class="group-studio" :class="{ 'container cart-workspace': presentation === 'commerce' }" :data-presentation="presentation">
+  <main class="group-studio" :class="{ 'container cart-workspace': presentation === 'commerce', 'gs-stage-room': stageRoom, 'gs-stage-flow': stageFlow }" :data-presentation="presentation">
     <div v-if="presentation === 'commerce'" class="gs-page-breadcrumb">
       <BreadcrumbTrail current="Đặt hàng nhóm" :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]" />
     </div>
@@ -22,8 +22,9 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
       </div>
       <header class="gs-head">
         <div class="gs-intro">
-          <h1 class="commerce-page-title">{{ title }}</h1>
-          <p v-if="presentation === 'commerce'">Mỗi người chọn món. Trưởng nhóm đặt chung.</p>
+          <p v-if="kicker" class="gs-kicker">{{ kicker }}</p>
+          <h1 :class="stageRoom || stageFlow ? 'gs-room-title' : 'commerce-page-title'">{{ title }}</h1>
+          <p v-if="presentation === 'commerce' && !stageRoom && !stageFlow">{{ description || 'Mỗi người chọn món. Trưởng nhóm đặt chung.' }}</p>
         </div>
         <slot name="tools" />
       </header>

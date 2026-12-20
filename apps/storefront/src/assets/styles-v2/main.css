@@ -1,0 +1,49 @@
+/* DOP Mart Storefront — Clean Layered Stylesheet Architecture */
+
+/* 1. Base & Tailwind */
+@import "./base/global.css";
+@import "./base/storefront-fonts.css";
+
+/* 2. Design Tokens (Palette & Layout Scales) */
+@import "./tokens/design-tokens.css";
+@import "./overrides/commerce-v27.css";
+@import "./overrides/commerce-v218.css";
+@import "./overrides/commerce-v228.css";
+@import "./overrides/commerce-v235.css";
+
+/* 3. Layouts */
+@import "./layouts/header.css";
+@import "./layouts/footer-navigation.css";
+
+/* 4. Shared Components */
+@import "./components/commerce-ui.css";
+@import "./components/product-cards.css";
+@import "./components/overlays.css";
+
+/* 5. Pages */
+@import "./pages/home.css";
+@import "./pages/catalog.css";
+@import "./components/commerce-artwork-layout.css";
+@import "./pages/commerce.css";
+@import "./pages/deals.css";
+@import "./pages/auth.css";
+
+/* Shared typography and spacing resolve across the page treatments. */
+@import "./components/commerce-rhythm.css";
+@import "./components/commerce-density.css";
+
+/* Shared catalog density, after the page-specific card treatments. */
+@import "./components/commerce-adaptive-grid.css";
+
+@import "./components/product-floor.css";
+
+/* Home deals bento and combo rows, after every shared card grid. */
+@import "./tokens/stage-v2.css";
+@import "./pages/stage-v2.css";
+@import "./pages/catalog-stage-v2.css";
+@import "./pages/product-stage-v2.css";
+@import "./components/stage-motion-v2.css";
+@import "./layouts/color-stage-shell.css";
+@import "./pages/office-stage-v2.css";
+@import "./pages/purchase-stage-v2.css";
+@import "./pages/offers-stage-v2.css";

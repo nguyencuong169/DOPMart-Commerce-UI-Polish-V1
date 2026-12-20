@@ -5,7 +5,7 @@ import {remote,connected,restoreSession} from '../services/customer';
 import {browseOrigin} from '../stores/shoppingJourney';
 import {captureBrowseOrigin,resumeBrowseScroll} from '../utils/shoppingJourney';
 import {groupCartEntryHash} from '../utils/groupLifecycle';
-const HomePage = () => import('../pages/HomePage.vue');
+const HomePage = () => import('@storefront-home.vue');
 const AccountPage = () => import('../pages/AccountPage.vue');
 const CartPage = () => import('../pages/CartPage.vue');
 const CheckoutPage = () => import('../pages/CheckoutPage.vue');
@@ -17,6 +17,7 @@ const ProductDetailPage = () => import('../pages/ProductDetailPage.vue');
 const GroupOrderPage = () => import('../pages/GroupOrderPage.vue');
 
 const GroupOrdersPage = () => import('../pages/GroupOrdersPage.vue');
+const groupStage = __STOREFRONT_DESIGN__ === 'v2';
 const fromV43 = import.meta.env.BASE_URL === '/live/';
 const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
   if(savedPosition)return savedPosition;
@@ -28,9 +29,20 @@ const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
     const target=document.getElementById(groupCartEntryHash.slice(1));
     if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
   }
+  if(groupStage&&to.name==='group-orders'&&['#v2-group-create','#v2-group-join'].includes(to.hash)){
+    await nextTick();
+    if(router.currentRoute.value.fullPath!==to.fullPath)return false;
+    const target=document.getElementById(to.hash.slice(1));
+    if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
+  }
+  if(groupStage&&to.name==='stage-community'&&to.hash==='#v2-office-shops'){
+    await nextTick();
+    const target=document.getElementById('v2-office-shops');
+    if(target && router.currentRoute.value.fullPath===to.fullPath) return {el:target,top:130,behavior:'instant'};
+  }
   if(to.name==='deals'&&to.hash==='#deals-vouchers'){
-    // Loading the deal grid changes the height above the voucher shelf.
-    await loadProducts();
+    // Only V1 has the asynchronous deals grid above the voucher shelf.
+    if(!groupStage)await loadProducts();
     await nextTick();
     if(router.currentRoute.value.fullPath!==to.fullPath)return false;
     const target=document.getElementById('deals-vouchers');
@@ -46,7 +58,7 @@ export const router = createRouter({ history: createWebHistory(import.meta.env.B
   { name: 'account', path: '/account', component: AccountPage },
   { name: 'cart', path: '/cart', component: CartPage },
   { name: 'group-order', path: '/group-order/:code', component: GroupOrderPage },
-  { path: '/group-start', redirect: { name: 'cart', hash: groupCartEntryHash } },
+  { path: '/group-start', redirect: groupStage ? { name: 'group-orders' } : { name: 'cart', hash: groupCartEntryHash } },
   { name: 'group-orders', path: '/group-orders', component: GroupOrdersPage },
   { name: 'checkout', path: '/checkout', component: CheckoutPage },
   { name: 'orders', path: '/orders', component: OrdersPage },
@@ -54,6 +66,10 @@ export const router = createRouter({ history: createWebHistory(import.meta.env.B
   { name: 'deals', path: '/deals', component: DealsPage },
   { name: 'catalog', path: '/products', component: CatalogPage },
   { name: 'pdp', path: '/product', component: ProductDetailPage },
+  ...(__STOREFRONT_DESIGN__ === 'v2' ? [
+    { name: 'stage-community', path: '/community', component: () => import('../design-v2/OfficeStage.vue') },
+    { name: 'stage-news', path: '/news', component: () => import('../design-v2/OfficeStage.vue') },
+  ] : []),
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ] });
 
@@ -63,7 +79,9 @@ router.beforeEach(async to=>{
     return false;
   }
   if(remote)await restoreSession();
-  return remote&&['account','orders','checkout','group-order','group-orders'].includes(String(to.name))&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
+  const customerOnly=['account','orders','checkout','group-order'].includes(String(to.name))
+    || (!groupStage && to.name==='group-orders');
+  return remote&&customerOnly&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
 });
 
 // Display a lightweight progress line only when loading a route actually takes time.

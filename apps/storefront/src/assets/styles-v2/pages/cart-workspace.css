@@ -1,0 +1,33 @@
+/* Cart-specific panels reuse the shared Storefront .container for page width. */
+.cart-workspace {
+  --cart-workspace-panel-padding: clamp(14px, 1.65vw, 24px);
+}
+
+#cart-view.cart-workspace .purchase-layout { align-items: start; }
+#cart-view.cart-workspace .purchase-summary { margin: 0; }
+#cart-view.cart-workspace .purchase-summary .purchase-panel-heading { margin: 0; }
+#cart-view.cart-workspace :is(.cart-group-entry,.purchase-summary,.cart-unavailable) {
+  padding: var(--cart-workspace-panel-padding);
+}
+
+#cart-view.cart-workspace :is(.cart-group-entry,.cart-empty-panel) {
+  margin: 0 0 var(--commerce-section-gap);
+}
+
+#cart-view.cart-workspace .cart-unavailable .purchase-panel-heading { margin: 0 0 8px; }
+#cart-view.cart-workspace .cart-unavailable {
+  border-inline-start: 3px solid var(--commerce-status-warning);
+}
+#cart-view.cart-workspace .cart-unavailable .cart25-unavailable { min-height: 44px; }
+#cart-view.cart-workspace .cart-unavailable .purchase-text-link { min-height: 44px; flex: none; }
+
+.group-studio.cart-workspace[data-presentation="commerce"] {
+  --gs-panel-padding: var(--cart-workspace-panel-padding);
+}
+
+.group-studio.cart-workspace[data-presentation="commerce"] :is(.gs-overview,.gs-sections > .gs-desk,.gs-roster,.gs-inner > .gs-form,.gs-inner > .gs-desk) {
+  border-radius: var(--commerce-panel-radius);
+  box-shadow: var(--commerce-panel-shadow);
+}
+
+.group-studio.cart-workspace[data-presentation="commerce"] :is(.gs-inner,.gs-sections) { gap: var(--commerce-section-gap); }

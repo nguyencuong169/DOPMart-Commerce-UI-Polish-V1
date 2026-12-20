@@ -1,0 +1,60 @@
+
+/* Flat, uniform 5-tab mobile bottom navigation (zero raised button or glow) */
+.mobile-bnav.mobile-bnav--group-active {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.bnav-icon-wrap {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 28px;
+  border-radius: 9999px;
+  background: transparent;
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.bnav-item.active .bnav-icon-wrap {
+  background: var(--commerce-action-soft);
+  color: var(--commerce-action);
+}
+
+.bnav-account-check {
+  position: absolute;
+  right: 6px;
+  bottom: -1px;
+  padding: 1.5px;
+  border-radius: 50%;
+  border: 1.5px solid var(--commerce-paper);
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
+  box-sizing: content-box;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.bnav-account-icon.is-signed-in {
+  color: var(--commerce-action);
+}
+
+.bnav-label {
+  position: relative;
+  z-index: 2;
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+  transition: color 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bnav-icon-wrap,
+  .bnav-label,
+  .bnav-account-check {
+    transition: none;
+  }
+}

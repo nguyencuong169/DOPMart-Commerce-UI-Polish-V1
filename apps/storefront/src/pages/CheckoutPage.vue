@@ -24,6 +24,8 @@ import {
   actions,
   checkoutDefaults,
   reloadRemoteCart,
+  personalCartStatus,
+  retryPersonalCart,
 } from "../runtime/storefront";
 import { auth } from "../stores/auth";
 import { rememberServerOrder } from "../stores/orders";
@@ -51,9 +53,14 @@ import {
   type DeliveryErrors,
   type DeliveryFields,
 } from "../utils/checkoutValidation";
+import CartReadNotice from "../components/common/CartReadNotice.vue";
 import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 
 const router = useRouter();
+const v2 = __STOREFRONT_DESIGN__ === "v2";
+const reviewSnapshot = ref<{ fingerprint: string; quote: customer.Quote } | null>(null);
+const reviewTitle = ref<HTMLElement>();
+const reviewButton = ref<HTMLButtonElement>();
 const totals = useCartTotals();
 const selected = computed(() => totals.value.selectedItems);
 const reviewRequired = computed(() =>
@@ -127,6 +134,7 @@ const totalAmount = computed(() => serverQuote.value?.total ?? totals.value.subt
 const totalLabel = computed(() => serverQuote.value ? "Tổng thanh toán" : "Tạm tính");
 const canOrder = computed(
   () =>
+    personalCartStatus.value === "ready" &&
     retryAllowed.value &&
     !voucherDirty.value &&
     !quoteFailure.value &&
@@ -189,6 +197,7 @@ function invalidateQuote() {
 }
 async function preview(code = appliedCode.value) {
   if (
+    personalCartStatus.value !== "ready" ||
     !selected.value.length ||
     reviewRequired.value ||
     submitting.value
@@ -225,7 +234,7 @@ async function preview(code = appliedCode.value) {
   }
 }
 watch(
-  signature,
+  [signature, personalCartStatus],
   () => {
     invalidateQuote();
     if (selected.value.length && !voucherDirty.value)
@@ -287,6 +296,18 @@ async function focusDeliveryField(field = firstInvalidDeliveryField(form)) {
   await nextTick();
   document.getElementById("chk-" + field)?.focus();
 }
+async function editCheckout() {
+  reviewSnapshot.value = null;
+  await nextTick();
+  reviewButton.value?.focus();
+}
+watch([fingerprint, serverQuote, submitting], ([nextFingerprint, quote, busy]) => {
+  if (busy || !reviewSnapshot.value) return;
+  if (reviewSnapshot.value.fingerprint !== nextFingerprint || reviewSnapshot.value.quote !== quote) {
+    reviewSnapshot.value = null;
+    if (!failure.value) failure.value = "Đơn hàng vừa thay đổi. Kiểm tra lại trước khi xác nhận.";
+  }
+});
 async function submit() {
   if (!canOrder.value || !serverQuote.value) return;
   fieldErrors.value = validateDelivery(form);
@@ -299,6 +320,15 @@ async function submit() {
       touched.add(field);
     await focusDeliveryField(first);
     return;
+  }
+  if (v2) {
+    const reviewed = reviewSnapshot.value;
+    if (!reviewed || reviewed.fingerprint !== fingerprint.value || reviewed.quote !== serverQuote.value) {
+      reviewSnapshot.value = { fingerprint: fingerprint.value, quote: serverQuote.value };
+      await nextTick();
+      reviewTitle.value?.focus();
+      return;
+    }
   }
   submitting.value = true;
   customer.busy.value = true;
@@ -366,12 +396,14 @@ async function submit() {
   <main
     id="checkout-view"
     class="commerce-view active purchase-page checkout25"
-    :class="{ 'has-purchase-rail': selected.length }"
+    :class="{ 'has-purchase-rail': selected.length, 'v2-checkout': v2 }"
   >
     <div class="container">
-      <BreadcrumbTrail :parents="[{ label: 'Giỏ hàng', to: '/cart' }]" current="Thanh toán" />
+      <BreadcrumbTrail v-if="!v2" :parents="[{ label: 'Giỏ hàng', to: '/cart' }]" current="Thanh toán" />
       <PurchasePageHeader
-        step="checkout"
+        :step="reviewSnapshot ? 'review' : 'checkout'"
+        :review-flow="v2"
+        :visible-title="v2"
         kicker="DOP MART · ĐẶT HÀNG"
         title="Thanh toán"
         description="Chốt món yêu thích, nhận hàng tại văn phòng."
@@ -383,8 +415,10 @@ async function submit() {
           ></template
         >
       </PurchasePageHeader>
+      <CartReadNotice v-if="v2 && personalCartStatus !== 'ready'"
+        :phase="personalCartStatus" :disabled="customer.busy.value" @retry="retryPersonalCart" />
       <EmptyState
-        v-if="!selected.length"
+        v-else-if="!selected.length"
         class="purchase-panel purchase-empty"
         icon="checkout"
         heading-level="h2"
@@ -404,15 +438,31 @@ async function submit() {
           novalidate
           @submit.prevent="submit"
         >
-          <section class="purchase-panel">
+          <section v-if="reviewSnapshot" class="purchase-panel v2-checkout-review" aria-labelledby="v2-checkout-review-heading">
+            <p class="purchase-kicker">BƯỚC 3 · KIỂM TRA ĐƠN</p>
+            <h2 id="v2-checkout-review-heading" ref="reviewTitle" tabindex="-1">Kiểm tra đơn hàng</h2>
+            <p>Soát lại nơi giao, món đã chọn và tổng tiền. Đơn chỉ được gửi khi bạn xác nhận.</p>
+            <dl>
+              <div><dt>Người nhận</dt><dd>{{ form.name.trim() }}</dd></div>
+              <div><dt>Số điện thoại</dt><dd>{{ form.phone.trim() }}</dd></div>
+              <div><dt>Địa chỉ giao</dt><dd>{{ form.street.trim() }}</dd></div>
+              <div><dt>Thanh toán</dt><dd>Khi nhận hàng (COD)</dd></div>
+              <div v-if="appliedCode"><dt>Mã ưu đãi</dt><dd>{{ appliedCode }}</dd></div>
+            </dl>
+            <button type="button" class="purchase-btn purchase-btn-outline" :disabled="submitting" @click="editCheckout">
+              <ArrowLeft :size="16" aria-hidden="true" /> Chỉnh sửa thông tin
+            </button>
+          </section>
+          <section v-show="!reviewSnapshot" class="purchase-panel">
             <div class="purchase-panel-heading checkout25-heading">
               <MapPin :size="23" aria-hidden="true" />
               <div>
                 <h2>Thông tin giao hàng</h2>
-                <p>Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.</p>
+                <p>{{ v2 && savedAddresses.length ? 'Chọn địa chỉ đã lưu hoặc nhập mới.' : 'Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.' }}</p>
               </div>
               <span
                 class="checkout215-progress"
+                :class="{ 'sr-only': v2 }"
                 :data-complete="deliveryProgress === 3"
                 ><Check
                   v-if="deliveryProgress === 3"
@@ -423,8 +473,19 @@ async function submit() {
               >
             </div>
             <div v-if="savedAddresses.length" class="checkout25-field">
-              <span class="checkout25-field-label">Địa chỉ đã lưu</span>
-              <DopSelect
+              <span :id="v2 ? 'v2-saved-addresses-label' : undefined" class="checkout25-field-label" :class="{ 'sr-only': v2 }">Địa chỉ đã lưu</span>
+              <div v-if="v2" class="v2-checkout-addresses" role="group" aria-labelledby="v2-saved-addresses-label">
+                <button v-for="address in savedAddresses" :key="address.id" type="button"
+                  :aria-pressed="addressId === address.id" :disabled="submitting"
+                  @click="addressId = address.id; chooseAddress()">
+                  <strong>{{ address.recipient }}</strong><span>{{ address.address }}</span>
+                </button>
+                <button type="button" :aria-pressed="!addressId" :disabled="submitting"
+                  @click="addressId = ''; focusDeliveryField('name')">
+                  <strong>+ Địa chỉ mới</strong><span>Nhập tay</span>
+                </button>
+              </div>
+              <DopSelect v-else
                 :model-value="addressId"
                 :options="[
                   { value: '', label: 'Nhập địa chỉ mới' },
@@ -502,7 +563,7 @@ async function submit() {
                 <label for="chk-street">Địa chỉ nhận hàng <span>*</span></label>
                 <textarea
                   id="chk-street"
-                  rows="3"
+                  :rows="v2 ? 2 : 3"
                   class="checkout-input"
                   autocomplete="street-address"
                   maxlength="500"
@@ -525,17 +586,18 @@ async function submit() {
                 >
               </div>
             </div>
-            <p class="purchase-note">
+            <p v-if="v2" class="v2-checkout-delivery-note">Ghi rõ tầng, bàn hoặc phòng để DOP giao tận nơi.</p>
+            <p v-else class="purchase-note">
               <Clock3 :size="18" aria-hidden="true" /> Giờ phục vụ: 8:30 –
               17:30.
             </p>
           </section>
-          <section class="purchase-panel">
+          <section v-show="!reviewSnapshot" class="purchase-panel">
             <div class="purchase-panel-heading checkout25-heading">
               <Banknote :size="23" aria-hidden="true" />
               <div>
                 <h2>Phương thức thanh toán</h2>
-                <p>Chọn hình thức được hỗ trợ tại DOP Mart.</p>
+                <p v-if="!v2">Chọn hình thức được hỗ trợ tại DOP Mart.</p>
               </div>
             </div>
             <label class="checkout25-payment"
@@ -545,14 +607,16 @@ async function submit() {
                 value="cod"
                 checked /><Banknote :size="27" aria-hidden="true" /><span
                 ><strong>Thanh toán khi nhận hàng (COD)</strong
-                ><small>Thanh toán cho đơn hàng khi nhận sản phẩm.</small></span
+                ><small>{{ v2 ? 'Trả tiền khi nhận món tại bàn.' : 'Thanh toán cho đơn hàng khi nhận sản phẩm.' }}</small></span
               ><Check
                 :size="20"
                 class="checkout25-payment-check"
                 aria-hidden="true"
             /></label>
+            <p v-if="v2" class="v2-checkout-delivery-note">Hiện DOP Mart chỉ hỗ trợ COD.</p>
           </section>
-          <section class="purchase-panel">
+          <Teleport :disabled="!v2" defer :to="v2 ? '#v2-checkout-voucher-slot' : 'body'">
+          <section v-show="!reviewSnapshot" :class="v2 ? 'v2-checkout-vouchers' : 'purchase-panel'">
             <div class="purchase-panel-heading checkout25-heading">
               <Ticket :size="23" aria-hidden="true" />
               <div>
@@ -624,6 +688,7 @@ async function submit() {
               {{ quoteFailure }}
             </p>
           </section>
+          </Teleport>
         </form>
         <aside
           class="purchase-panel purchase-summary"
@@ -633,7 +698,7 @@ async function submit() {
             <ShoppingBag :size="23" aria-hidden="true" />
             <div>
               <h2>Đơn hàng của bạn</h2>
-              <p>{{ selectedCount }} sản phẩm</p>
+              <p :class="{ 'sr-only': v2 }">{{ selectedCount }} sản phẩm</p>
             </div>
           </div>
           <div class="checkout25-order-list">
@@ -642,7 +707,7 @@ async function submit() {
               :key="item.id"
               class="checkout25-order-item"
             >
-              <div class="checkout25-order-image">
+              <div class="checkout25-order-image" :data-stage-category="v2 ? item.product.category : undefined">
                 <CatalogProductArtwork :product="item.product" /><span>{{
                   item.qty
                 }}</span>
@@ -657,6 +722,7 @@ async function submit() {
               }}</strong>
             </div>
           </div>
+          <div v-if="v2" id="v2-checkout-voucher-slot"></div>
           <p
             v-if="
               customer.remote &&
@@ -726,6 +792,7 @@ async function submit() {
             >Kiểm tra đơn hàng của tôi <ArrowRight :size="16"
           /></RouterLink>
           <div
+            v-if="!v2 || reviewSnapshot"
             class="commerce226-ready"
             aria-label="Kiểm tra trước khi đặt hàng"
           >
@@ -790,15 +857,16 @@ async function submit() {
               class="purchase-btn purchase-btn-primary"
               type="submit"
               form="checkout-order-form"
+              ref="reviewButton"
               :disabled="!canOrder"
             >
-              {{ submitting ? "Đang đặt hàng…" : "Xác nhận đặt hàng" }}
+              {{ submitting ? "Đang đặt hàng…" : v2 && !reviewSnapshot ? "Kiểm tra đơn hàng" : "Xác nhận đặt hàng" }}
               <ArrowRight v-if="!submitting" :size="18" aria-hidden="true" />
             </button>
           </div>
           <p class="purchase-summary-foot">
-            <LockKeyhole :size="16" aria-hidden="true" /> Chỉ xác nhận khi thông
-            tin đã chính xác.
+            <LockKeyhole v-if="!v2 || reviewSnapshot" :size="16" aria-hidden="true" />
+            {{ v2 && !reviewSnapshot ? 'Bạn xem lại đơn trước khi đặt.' : 'Chỉ xác nhận khi thông tin đã chính xác.' }}
           </p>
         </aside>
       </div>

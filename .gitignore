@@ -27,3 +27,7 @@ public/assets/aistudio/
 /apps/api/prisma/catalog-baseline.generated/
 /apps/api/prisma/.catalog-export-*/
 /TEST_LOGIN_ACCOUNTS.generated.md.*.tmp
+
+# Alternate Storefront build
+apps/storefront/dist-v2/
+apps/storefront/dist-dual/

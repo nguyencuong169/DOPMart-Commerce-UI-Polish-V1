@@ -1,0 +1,416 @@
+
+#hero-section.campaign-hero {
+  --campaign-deep: #78090e;
+  --campaign-mid: #c51019;
+  --campaign-light: #ff922e;
+  --campaign-accent: #ffdc49;
+  --campaign-copy: #fff;
+  --campaign-muted: #fff5e8;
+  background: none;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  position: relative;
+}
+#hero-section.campaign-hero[data-theme="value"] {
+  --campaign-deep: #821c17;
+  --campaign-mid: #c93613;
+  --campaign-light: #ff9e32;
+  --campaign-accent: #ffe393;
+  --campaign-muted: #fff0da;
+}
+#hero-section.campaign-hero[data-theme="break"] {
+  /* Golden-orange stage with a pale lemon spotlight. The deeper orange
+     behind the copy preserves white text contrast while the cans stay bright. */
+  --campaign-deep: #a73b08;
+  --campaign-mid: #f39b13;
+  --campaign-light: #fff0ad;
+  --campaign-accent: #fff0a3;
+  --campaign-muted: #fff8e7;
+}
+#hero-section.campaign-hero::after { content: none; }
+.campaign-shell { width: 100%; }
+.campaign-banner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 40%) minmax(0, 60%);
+  align-items: center;
+  min-height: clamp(360px, 31vw, 500px);
+  padding: 14px max(var(--commerce-page-gutter, clamp(18px, 3vw, 56px)), calc((100% - var(--container-max-width, 1920px)) / 2 + var(--commerce-page-gutter, clamp(18px, 3vw, 56px)))) 48px;
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--campaign-copy);
+  background-color: var(--campaign-deep);
+  background: linear-gradient(112deg, var(--campaign-deep) 8%, var(--campaign-mid) 65%, var(--campaign-deep) 125%) !important;
+}
+.campaign-banner[data-theme="break"] {
+  background: linear-gradient(112deg, var(--campaign-deep) 0%, #c34c0a 35%, var(--campaign-mid) 69%, #ffb62a 100%) !important;
+}
+.campaign-copy {
+  min-width: 0;
+  max-width: 600px;
+  padding: 8px 0 6px;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(14px, 1.7vw, 24px);
+  position: relative;
+  z-index: 4;
+}
+.campaign-header { display: flex; align-items: center; gap: 14px; }
+.campaign-series { font-size: 10px; font-weight: 700; line-height: 1.16; letter-spacing: .09em; text-transform: uppercase; color: var(--campaign-muted); }
+.campaign-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  font-kerning: normal;
+  margin-bottom: 16px;
+  color: var(--campaign-accent);
+  animation: campaign-copy-enter 300ms var(--ease-out) 0ms both;
+}
+.campaign-title {
+  font-family: var(--font-heading);
+  font-size: clamp(30px, 3.8vw, 66px);
+  font-size: clamp(20px, 12.4cqi, 76px);
+  line-height: 1.2;
+  font-weight: 900;
+  font-kerning: normal;
+  letter-spacing: normal;
+  color: #fff;
+  margin: 0;
+  text-shadow: 0 3px 28px #0002;
+  animation: campaign-copy-enter 340ms var(--ease-out) 45ms both;
+}
+.campaign-title span { display: block; white-space: nowrap; }
+.campaign-accent { color: var(--campaign-accent); }
+.campaign-description {
+  font-size: clamp(var(--text-sm), 1.15vw, 17px);
+  line-height: 1.4;
+  max-width: 39ch;
+  margin: 16px 0 20px;
+  color: var(--campaign-muted);
+  font-weight: 500;
+  text-wrap: pretty;
+  animation: campaign-copy-enter 340ms var(--ease-out) 90ms both;
+}
+.campaign-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  min-height: 52px;
+  padding: 11px 18px 11px 22px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--commerce-paper);
+  color: var(--commerce-action);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 8px 20px #22112129;
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+  animation: campaign-copy-enter 340ms var(--ease-out) 135ms both;
+}
+.campaign-cta svg {
+  transition: transform 180ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .campaign-cta:hover { background: var(--commerce-neutral); color: var(--commerce-action-hover); transform: translateY(-2px); }
+  .campaign-cta:hover svg { transform: translateX(3px); }
+}
+.campaign-cta:active { transform: translateY(1px) scale(0.985); }
+.campaign-signature {
+  display: grid;
+  gap: 5px;
+  animation: campaign-copy-enter 340ms var(--ease-out) 175ms both;
+}
+.campaign-note { margin: 0; color: var(--campaign-muted); font-size: 11px; line-height: 1.4; }
+.campaign-philosophy {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  margin: 0;
+  color: var(--campaign-muted);
+  font-size: clamp(11px, 1.1vw, 15px);
+  font-weight: 650;
+  line-height: 1.35;
+}
+.campaign-philosophy strong { color: var(--campaign-accent); font-weight: 850; }
+.campaign-philosophy-separator { color: var(--campaign-accent); }
+.campaign-art {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: 1.39;
+  isolation: isolate;
+  pointer-events: none;
+  overflow: visible;
+  margin-left: -2%;
+  animation: campaign-art-enter 380ms var(--ease-out) both;
+}
+.campaign-glow {
+  position: absolute;
+  inset: -65% -56%;
+  z-index: 0;
+  pointer-events: none;
+}
+/* Both effect assets have transparent perimeter padding. Neither is clipped
+    against a hard image edge or stretched to fill an arbitrary box. */
+.campaign-burst {
+  position: absolute;
+  inset: -5% -5%;
+  width: 110%;
+  height: 110%;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 1;
+  animation: campaign-burst-drift 7s ease-in-out infinite alternate;
+}
+.campaign-burst--value {
+  inset: -3% -7% -5%;
+  width: 114%;
+  height: 108%;
+  animation-duration: 8s;
+}
+/* Only the lower strands cross the foreground; never cover product labels. */
+.campaign-burst--front {
+  z-index: 4;
+  mask-image: linear-gradient(to bottom, transparent 0%, transparent 70%, #000 75%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 70%, #000 75%, #000 100%);
+}
+.campaign-burst--break {
+  inset: -5% -5% -3%;
+  width: 110%;
+  height: 108%;
+  animation-duration: 6s;
+  /* The product artwork already includes a clear splash. Keep this moving
+     arc secondary so it frames, rather than competes with, the three cans. */
+  opacity: .72;
+}
+.campaign-floor {
+  position: absolute;
+  left: 8%; right: 9%; bottom: 4%; height: 15%;
+  background: radial-gradient(ellipse at center, #0005, transparent 68%);
+  filter: blur(12px);
+  animation: campaign-shadow 6s ease-in-out infinite;
+}
+.campaign-pack {
+  position: absolute;
+  inset: 1% 0 1%;
+  width: 100%;
+  height: 98%;
+  z-index: 3;
+  object-fit: contain;
+  filter: drop-shadow(0 9px 14px #0003);
+  animation: campaign-float 6s ease-in-out infinite;
+  will-change: transform;
+}
+/* Center the noodle cups inside the original orbit; the front arc
+   now naturally overlaps their feet. Sizes are proportional to the stage. */
+.campaign-banner[data-theme="value"] .campaign-pack {
+  inset: 2% 4% auto;
+  width: 92%;
+  height: 88%;
+}
+.campaign-ingredient {
+  position: absolute;
+  z-index: 4;
+  left: var(--piece-x);
+  top: var(--piece-y);
+  width: var(--piece-size);
+  aspect-ratio: 1;
+  background-image: var(--piece-image);
+  background-size: 400% 200%;
+  background-position: var(--piece-bg-x) var(--piece-bg-y);
+  background-repeat: no-repeat;
+  clip-path: inset(3%);
+  filter: drop-shadow(2px 5px 3px #0003);
+  animation: campaign-ingredient-drift var(--piece-duration) var(--piece-delay) ease-in-out infinite;
+}
+.campaign-ingredient--ice {
+  background-size: 200% 200%;
+  clip-path: none;
+  filter: drop-shadow(2px 6px 4px #072c2755);
+}
+.campaign-condensation {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 1%;
+  height: 98%;
+  aspect-ratio: 4 / 3;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: campaign-float 6s ease-in-out infinite;
+}
+.campaign-droplet {
+  position: absolute;
+  left: var(--drop-x);
+  top: var(--drop-y);
+  width: clamp(3px, var(--drop-size), 8px);
+  aspect-ratio: .62;
+  border-radius: 51% 51% 58% 58%;
+  background:
+    radial-gradient(ellipse at 32% 18%, #fff 0%, #ffffffda 10%, transparent 37%),
+    radial-gradient(ellipse at 55% 74%, #dffffa9e, #ffffff32 47%, #162d363b 85%);
+  box-shadow: inset 0 -1px 1px #fff8, 0 1px 2px #05272c8c;
+  animation: campaign-condensation-fall var(--drop-duration) var(--drop-delay) linear infinite;
+}
+.campaign-droplet::before {
+  content: "";
+  position: absolute;
+  width: 32%;
+  height: 170%;
+  left: 34%;
+  bottom: 72%;
+  border-radius: 100%;
+  background: linear-gradient(transparent, #ffffff52 74%, #ffffffa0);
+}
+@keyframes campaign-condensation-fall {
+  0%, 10% { transform: translateY(0) scale(.65); opacity: 0; }
+  20% { opacity: .9; }
+  72% { opacity: .95; }
+  88%, 100% { transform: translateY(var(--drop-travel)) scale(.88, 1.18); opacity: 0; }
+}
+@keyframes campaign-ingredient-drift {
+  0%, 100% { transform: translate(-8%, 3%) rotate(var(--piece-tilt)); }
+  50% { transform: translate(10%, -28%) rotate(calc(var(--piece-tilt) + 24deg)); }
+}
+.campaign-navigation {
+  position: absolute;
+  right: max(var(--commerce-page-gutter, clamp(18px, 3vw, 56px)), calc((100% - var(--container-max-width, 1920px)) / 2 + var(--commerce-page-gutter, clamp(18px, 3vw, 56px))));
+  bottom: 16px;
+  z-index: 6;
+  display: flex; align-items: center; gap: 6px; color: #fff;
+}
+.campaign-pagination {
+  display: flex; align-items: center; gap: 0; padding: 2px 4px;
+  border-radius: 40px; background: #00193255; border: 1px solid #fff4;
+  -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+}
+.campaign-navigation button {
+  display: grid; place-items: center; background: transparent; border: 0;
+  color: #fff; cursor: pointer; border-radius: 50%; transition: background .2s, opacity .2s;
+}
+.campaign-arrow, .campaign-pause { width: 44px; height: 44px; }
+.campaign-pause { background: #00193255 !important; border: 1px solid #fff4 !important; opacity: .85; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+.campaign-dot { width: 40px; height: 44px; }
+.campaign-counter { display: none; }
+.campaign-dot span { display: block; width: 9px; height: 9px; background: transparent; border: 1.5px solid #fffc; border-radius: 50%; transition: background .2s, scale .2s; }
+.campaign-dot.is-active span { background: #fff; border-color: #fff; scale: 1.2; }
+.campaign-banner[data-theme="break"] .campaign-pagination,
+.campaign-banner[data-theme="break"] .campaign-pause {
+  background: color-mix(in srgb, var(--commerce-ink) 64%, transparent) !important;
+  border-color: color-mix(in srgb, var(--commerce-paper) 42%, transparent) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .campaign-navigation button:hover { background: #ffffff2b; }
+}
+.campaign-hero button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@keyframes campaign-copy-enter {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes campaign-art-enter {
+  from { opacity: 0; transform: translate3d(14px, 0, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes campaign-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.6%); }
+}
+@keyframes campaign-shadow {
+  0%, 100% { opacity: .95; transform: scale(1,.75); }
+  50% { opacity: .65; transform: scale(1.12,.7); }
+}
+@keyframes campaign-burst-drift {
+  0% { transform: translate3d(-.7%,1%,0) rotate(-1.7deg) scale(1.02); }
+  100% { transform: translate3d(1.1%,-1%,0) rotate(1.7deg) scale(1.045); }
+}
+[data-motion-paused="true"] .campaign-pack,
+[data-motion-paused="true"] .campaign-burst,
+[data-motion-paused="true"] .campaign-floor,
+[data-motion-paused="true"] .campaign-ingredient,
+[data-motion-paused="true"] .campaign-condensation,
+[data-motion-paused="true"] .campaign-droplet { animation-play-state: paused; will-change: auto; }
+@media (min-width: 768px) and (max-width: 1050px) {
+  .campaign-banner { min-height: 420px; padding: 20px var(--commerce-page-gutter, 24px) 56px; grid-template-columns: 42% 58%; }
+  .campaign-copy { padding: 12px 0; gap: 16px; }
+  .campaign-navigation { right: var(--commerce-page-gutter, 24px); bottom: 12px; }
+}
+@media (min-width: 960px) {
+  .campaign-banner {
+    --campaign-inset: max(var(--commerce-page-gutter), calc((100% - var(--commerce-masthead-width)) / 2));
+    padding-inline: var(--campaign-inset);
+    grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+    gap: clamp(12px, 1.4vw, 22px);
+  }
+  .campaign-navigation { right: var(--campaign-inset); }
+}
+@media (max-width: 767px) {
+  #hero-section.campaign-hero { padding: 0; }
+  .campaign-banner {
+    grid-template-columns: 1fr; border-radius: 0; min-height: 0;
+    padding: 12px var(--commerce-page-gutter, 14px) 48px; gap: 2px;
+    background: linear-gradient(165deg, var(--campaign-deep) 7%, var(--campaign-mid) 72%, var(--campaign-deep) 125%) !important;
+  }
+  .campaign-banner[data-theme="break"] {
+    background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%) !important;
+  }
+  .campaign-copy { padding: 0; gap: 6px; }
+  .campaign-series { font-size: 9px; }
+  .campaign-eyebrow { font-size: 10px; margin-bottom: 8px; }
+  .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }
+  .campaign-description { margin: 6px 0 8px; min-block-size: 2.8em; max-width: 48ch; }
+  .campaign-philosophy { font-size: 12px; }
+  /* On slides 2 and 3 the backdrop turns peach and pale gold right under the CTA, so the
+     slogan carries its own dark tint (masthead ink token) and stays above 4.5:1 everywhere. */
+  .campaign-signature {
+    align-self: flex-start;
+    margin-inline-start: -9px;
+    padding: 5px 9px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--campaign-masthead-ink, var(--commerce-action-hover)) 88%, transparent);
+  }
+  .campaign-note { display: none; }
+  .campaign-cta { min-height: 44px; padding: 10px 14px; }
+  .campaign-art { margin-left: 0; width: 100%; aspect-ratio: 1.85; }
+  .campaign-pack { inset: 0; width: 100%; height: 100%; }
+  .campaign-floor { bottom: 3%; }
+  .campaign-glow { inset: -48% -35%; }
+  .campaign-condensation { top: 0; height: 100%; }
+  .campaign-burst { inset: -2% -3%; width: 106%; height: 104%; }
+  .campaign-burst--value { inset: -2% -4%; width: 108%; height: 104%; }
+  .campaign-navigation { right: 12px; bottom: 10px; gap: 5px; }
+  .campaign-pagination { padding: 1px 3px; }
+  .campaign-arrow, .campaign-pause { width: 44px; height: 44px; }
+  .campaign-pause svg { width: 14px; height: 14px; }
+  .campaign-arrow svg { width: 16px; height: 16px; }
+  .campaign-pagination .campaign-dot { display: none; }
+  .campaign-counter {
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    color: currentColor;
+    font: 700 12px/1 var(--font-body, system-ui);
+    font-variant-numeric: tabular-nums;
+  }
+}
+@media (max-width: 359px) {
+  .campaign-copy { padding-inline: 0; }
+}
+@media (max-width: 359px) and (max-height: 650px) {
+  .campaign-banner { padding-bottom: 43px; }
+  .campaign-art { aspect-ratio: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .campaign-eyebrow, .campaign-title, .campaign-description, .campaign-cta, .campaign-signature, .campaign-art,
+  .campaign-pack, .campaign-burst, .campaign-floor, .campaign-ingredient, .campaign-condensation, .campaign-droplet { animation: none; }
+  .campaign-droplet { opacity: .75; }
+  .campaign-hero button, .campaign-cta svg { transition: none; }
+}
