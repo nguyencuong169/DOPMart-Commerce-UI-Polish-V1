@@ -75,3 +75,15 @@
 @media (max-width: 1160px) and (min-width: 960px) {
   [data-storefront-design="v2"] .site-header.commerce-header .commerce-primary-nav a { font-size: .75rem; }
 }
+
+/* Opaque Color Stage bars do not need to re-rasterize the moving page behind them. */
+[data-storefront-design="v2"] .storefront-layout[data-stage-page] > .site-header.commerce-header,
+[data-storefront-design="v2"] .storefront-layout[data-stage-page] > .site-footer.commerce-footer {
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+[data-storefront-design="v2"] .storefront-layout[data-stage-page="storefront"]:has(.v2-mood[data-stage-motion="live"]) > .mobile-bnav {
+  background:var(--commerce-paper);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}

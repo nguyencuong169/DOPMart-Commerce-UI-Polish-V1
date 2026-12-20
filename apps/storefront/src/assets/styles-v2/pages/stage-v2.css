@@ -8,15 +8,15 @@
 .v2-stage-home h2 { color: inherit; font: italic 900 clamp(2.3rem,5.2vw,4.5rem)/.99 var(--font-heading); letter-spacing: -.06em; margin: .12em 0 0; text-wrap: balance; }
 .v2-stage-home .v2-kicker { font: 800 clamp(.67rem,1.1vw,.82rem)/1.35 var(--font-body); letter-spacing: .18em; margin: 0 0 .6em; }
 .v2-mood, .v2-shelf { position: relative; isolation: isolate; overflow: clip; }
-.v2-mood,.v2-mood-pack,.v2-mood-backdrops > span {
+.v2-mood,.v2-mood-pack {
   --stage: var(--v2-stage-yellow); --ink: var(--v2-stage-navy);
 }
 .v2-mood {
   background: var(--stage); color: var(--ink);
 }
-:is(.v2-mood,.v2-mood-pack,.v2-mood-backdrops > span)[data-tone="deadline"] { --stage: var(--v2-stage-purple); --ink: white; }
-:is(.v2-mood,.v2-mood-pack,.v2-mood-backdrops > span)[data-tone="hungry"] { --stage: var(--v2-stage-orange); --ink: var(--v2-stage-pepper); }
-:is(.v2-mood,.v2-mood-pack,.v2-mood-backdrops > span)[data-tone="sweet"] { --stage: var(--v2-stage-sun); --ink: var(--v2-stage-forest); }
+:is(.v2-mood,.v2-mood-pack)[data-tone="deadline"] { --stage: var(--v2-stage-purple); --ink: white; }
+:is(.v2-mood,.v2-mood-pack)[data-tone="hungry"] { --stage: var(--v2-stage-orange); --ink: var(--v2-stage-pepper); }
+:is(.v2-mood,.v2-mood-pack)[data-tone="sweet"] { --stage: var(--v2-stage-sun); --ink: var(--v2-stage-forest); }
 .v2-mood-layout { min-height: clamp(430px,56vw,675px); display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); align-items: center; gap: 20px; padding-block: clamp(35px,6vw,84px); }
 .v2-mood-copy { position:relative; z-index:1; }
 .v2-mood-copy h2 { font-size: clamp(2.8rem,6.2vw,5.35rem); white-space: pre-line; text-wrap: initial; }
@@ -212,7 +212,7 @@
   width:auto; max-width:96%; height:calc(var(--v2-pack-size) * .84375); margin-block-end:var(--v2-mood-foot);
   filter:drop-shadow(0 clamp(18px,2.36vw,34px) clamp(13px,2.1vw,30px) color-mix(in srgb,var(--ink) 38%,transparent));
 }
-.v2-stage-home .v2-mood-pack:has(> img)::before {
+.v2-stage-home .v2-mood-pack:has(img)::before {
   inset:auto 50% clamp(12px,1.53vw,22px) auto; translate:50% 0;
   width:min(67%,360px); height:clamp(27px,3.75vw,54px); border-radius:50%; filter:blur(4px);
 }
@@ -382,11 +382,11 @@
 .v2-stage-home .v2-office .v2-home-office-board:hover { background:var(--v2-stage-wine); }
 
 /* Offscreen animations resume where they stopped; transitions still use the mock timings. */
-.v2-stage-home [data-stage-motion="idle"] :is(.v2-motion-track-lap,.v2-price-sticker,.v2-card-tag,.v2-mood-pack img,.v2-ensemble img),
+.v2-stage-home [data-stage-motion="idle"] :is(.v2-motion-track-lap,.v2-price-sticker,.v2-card-tag,.v2-mood-float,.v2-ensemble img),
 .v2-stage-home [data-stage-motion="idle"] .v2-drop::after,
 .v2-stage-home [data-stage-motion="idle"] .v2-mood-pack::before,
 .v2-stage-home .v2-deals[data-stage-motion="idle"]::before,
-.v2-stage-home .v2-mood-pack[data-active="false"] img,
+.v2-stage-home .v2-mood-pack[data-active="false"] .v2-mood-float,
 .v2-stage-home .v2-mood-pack[data-active="false"]::before { animation-play-state:paused; }
 
 @media(max-width:1150px) and (min-width:901px) {

@@ -48,7 +48,7 @@ with sync_playwright() as p:
             )
             assert list(mood_rows.values()) == [2,2], mood_rows
         for selector, name, duration, pseudo in [
-            (ART,"v2-stage-bob","4.6s",None),
+            (".v2-mood-pack[data-active=true] .v2-mood-float","v2-stage-bob","4.6s",None),
             (".v2-mood-pack[data-active=true]","v2-stage-breathe","4.6s","::before"),
             (".v2-price-sticker","v2-stage-wobble","3.2s",None),
             (".v2-mood .v2-motion-track-lap","v2-stage-scroll","26s",None),
@@ -68,6 +68,8 @@ with sync_playwright() as p:
         if not reduced:
             expect(page.locator(".v2-mood-pack[data-tone=deadline]")).to_have_css("transform","matrix(0.92, 0, 0, 0.92, 0, 60)")
         old_src = page.locator(ART).get_attribute("src")
+        floor_size = page.locator(".v2-mood").evaluate("e=>[e.offsetWidth,e.offsetHeight]")
+        buttons_before = page.locator('.v2-mood-tabs button').count()
         ribbon = page.locator(".v2-ribbon").evaluate("e=>getComputedStyle(e).backgroundColor")
         # Capture from the actual click event, not including auto-scroll/actionability.
         page.locator(".v2-mood-tabs").evaluate("""e=>e.addEventListener('click',()=>{
@@ -107,6 +109,10 @@ with sync_playwright() as p:
               [...document.querySelectorAll('.v2-mood-pack[data-active=false]')].every(e=>getComputedStyle(e).display==='none' || +getComputedStyle(e).opacity===0);
         }""",arg=old_src,timeout=950)
         expect(page.get_by_role("button",name="Buồn ngủ",exact=True)).to_have_attribute("aria-pressed","true")
+        assert page.locator(".v2-mood").evaluate("e=>[e.offsetWidth,e.offsetHeight]") == floor_size
+        assert page.locator('.v2-mood-tabs button').count() == buttons_before
+        page.wait_for_function("""()=>[...document.querySelectorAll('.v2-mood-backdrop')].every(el=>+getComputedStyle(el).opacity===0)""")
+
 
         page_ready(page, "/products?category=snacks", ".product-grid .commerce-product-card")
         motion(page,".v2-catalog-word .v2-motion-track-lap","v2-stage-scroll","40s",reduced)
