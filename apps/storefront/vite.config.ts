@@ -5,6 +5,7 @@ import { defineConfig, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import { devApiProxy } from "../dev-api-proxy";
+import { storefrontModuleId, storefrontSfcPath } from "./storefront-style-paths";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
@@ -17,9 +18,8 @@ function isolateV2ComponentStyles(): Plugin {
     name: 'storefront-v2-component-styles',
     enforce: 'pre',
     transform(source, id) {
-      if (!id.endsWith('.vue') || !id.startsWith(src + path.sep)) return;
-      const relative = path.relative(src, id).split(path.sep).join('/');
-      if (relative.startsWith('design-v2/')) return;
+      const relative = storefrontSfcPath(src, id);
+      if (!relative || relative.startsWith('design-v2/')) return;
       return source.replace(/<style\b([^>]*)>[\s\S]*?<\/style>/g, (_, attrs: string) => {
         if (attrs.trim() !== 'scoped') throw new Error('Declare a V2 sheet for ' + relative);
         const stylesheet = 'assets/styles-v2/sfc/' + relative.replace(/\.vue$/, '.css');
@@ -35,7 +35,7 @@ function assertDesignBoundary(v2: boolean): Plugin {
     name: 'storefront-design-boundary',
     generateBundle() {
       for (const id of this.getModuleIds()) {
-        const file = id.split(path.sep).join('/');
+        const file = storefrontModuleId(id);
         const other = v2
           ? file.includes('/src/assets/styles/') || file.includes('/src/pages/HomePage.vue')
           : file.includes('/src/assets/styles-v2/') || file.includes('/src/design-v2/');

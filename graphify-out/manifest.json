@@ -1026,9 +1026,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/vite.config.ts": {
-    "mtime": 1797717673.5462477,
-    "seen": 1797717673.5462477,
-    "ast_hash": "4cd7417b11c32fd7ef418cbe55df9e41",
+    "mtime": 1797755620.5629342,
+    "seen": 1797755638.0928016,
+    "ast_hash": "bac1e3b18c8ce798f33d9a0651fd30ab",
     "semantic_hash": ""
   },
   "apps/storefront/vitest.config.ts": {
@@ -7191,6 +7191,18 @@
     "mtime": 1797752541.2968767,
     "seen": 1797752592.564985,
     "ast_hash": "d7157c62c625168ad9c92065197b076b",
+    "semantic_hash": ""
+  },
+  "apps/storefront/storefront-style-paths.ts": {
+    "mtime": 1797755620.5051036,
+    "seen": 1797755638.0927143,
+    "ast_hash": "0cce3f3c36982782bcc86a57fdff6be2",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/storefrontStylePaths.test.ts": {
+    "mtime": 1797755620.568135,
+    "seen": 1797755638.092795,
+    "ast_hash": "786506a0003a1262279d7419db6c5c5a",
     "semantic_hash": ""
   }
 }
