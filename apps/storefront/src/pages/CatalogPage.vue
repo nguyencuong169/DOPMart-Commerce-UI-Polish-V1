@@ -116,7 +116,17 @@ onMounted(()=>{
   sheetQuery.addEventListener('change',syncSheetViewport);
 });
 onBeforeUnmount(()=>{sheetQuery?.removeEventListener('change',syncSheetViewport);leaveSheet();});
-const activeFilterCount=computed(()=>Number(catalog.sort!=='popular')+Number(catalog.quick!=='all')+Number(!!catalog.brand)+Number(!!catalog.maxPrice)+Number(catalog.inStock||catalog.outOfStock)+Number(!!comboFacet.value));
+const extraFilterCount = computed(() => Number(!!catalog.brand) + Number(!!catalog.maxPrice)
+  + Number(catalog.inStock || catalog.outOfStock));
+const activeFilterCount = computed(() => extraFilterCount.value + Number(catalog.sort !== 'popular')
+  + Number(catalog.quick !== 'all') + Number(!!comboFacet.value));
+const v2DisclosureCount = computed(() => extraFilterCount.value + (v2Combo.value
+  ? Number(catalog.sort !== 'popular') + Number(catalog.quick !== 'all') : 0));
+function onV2FilterEscape(event: KeyboardEvent) {
+  if (!v2 || sheetActive.value || !mobileFiltersOpen.value || event.defaultPrevented) return;
+  event.preventDefault();
+  void closeFilters();
+}
 const brands=availableBrands;
 const priceOptions=computed(()=>catalogPriceOptions(catalog.maxPrice));
 const resultsHeading=ref<HTMLElement|null>(null);
@@ -330,7 +340,7 @@ function count(id: string) {
             <div class="catalog-toolbar-surface"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
               <h1 v-if="!v2" class="commerce-page-title">{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Tất cả sản phẩm')) }}</h1>
               <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : filtered.length ? `${filtered.length} ${v2Combo ? 'combo' : 'sản phẩm'}` : v2Combo ? '0 combo' : '0 sản phẩm' }}</p>
-              <button v-if="activeFilterCount" type="button" class="catalog-meta-reset" @click="resetToolbarFilters"><RotateCcw :size="13" aria-hidden="true"/> Xóa bộ lọc</button>
+              <button v-if="!v2 && activeFilterCount" type="button" class="catalog-meta-reset" @click="resetToolbarFilters"><RotateCcw :size="13" aria-hidden="true"/> Xóa bộ lọc</button>
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
           <nav v-if="!v2" class="catalog-mobile-pills" aria-label="Danh mục sản phẩm">
@@ -352,54 +362,67 @@ function count(id: string) {
               @select="category(c.id, true)"
             />
           </nav>
-          <div v-if="v2Combo && comboFacets.length" role="group" aria-label="Lọc combo theo thành phần" class="v2-combo-facets">
-            <span class="v2-combo-facets-kicker">Theo thành phần</span>
-            <button type="button" :aria-pressed="!comboFacet" @click="selectComboFacet('')">Tất cả combo</button>
-            <button v-for="item in comboFacets" :key="item.id" type="button" :aria-pressed="comboFacet===item.id"
-              @click="selectComboFacet(item.id)">{{ item.name }}</button>
-          </div>
-          <div v-if="v2" class="v2-catalog-viewbar">
-            <div role="group" aria-label="Lọc nhanh" class="v2-catalog-quick">
+          <div v-if="v2" class="v2-catalog-viewbar" @keydown.esc="onV2FilterEscape">
+            <div v-if="v2Combo" role="group" aria-label="Lọc combo theo thành phần" class="v2-combo-facets">
+              <button type="button" aria-label="Tất cả combo" :aria-pressed="!comboFacet" @click="selectComboFacet('')">
+                Tất cả<span v-if="hasCatalogSnapshot"> · {{ storeFiltered.length }}</span>
+              </button>
+              <button v-for="item in comboFacets" :key="item.id" type="button" :aria-pressed="comboFacet===item.id"
+                @click="selectComboFacet(item.id)">{{ item.name }}</button>
+            </div>
+            <div v-else role="group" aria-label="Lọc nhanh" class="v2-catalog-quick">
               <span class="v2-catalog-filter-label">Lọc nhanh</span>
               <button v-for="item in quick" :key="item.id" type="button"
                 :aria-pressed="catalog.quick === item.id" @click="filter(item.id)">{{ item.name }}</button>
             </div>
             <div class="v2-catalog-tools">
-              <div class="v2-catalog-sort">
-                <DopSelect
-                  label="Sắp xếp"
-                  :model-value="catalog.sort"
-                  :options="sortSelectOptions"
-                  :active="catalog.sort !== 'popular'"
-                  @change="changeFilter({ sort: String($event) })"
-                />
-              </div>
-              <div role="group" aria-label="Kiểu xem" class="v2-catalog-view-controls">
-                <button type="button" :aria-pressed="mode === 'grid'" @click="selectMode('grid')"><LayoutGrid :size="16" aria-hidden="true"/> Lưới</button>
-                <button type="button" :aria-pressed="mode === 'list'" @click="selectMode('list')"><List :size="16" aria-hidden="true"/> Danh sách</button>
-              </div>
+              <template v-if="!v2Combo">
+                <div class="v2-catalog-sort">
+                  <DopSelect
+                    label="Sắp xếp"
+                    :model-value="catalog.sort"
+                    :options="sortSelectOptions"
+                    :active="catalog.sort !== 'popular'"
+                    @change="changeFilter({ sort: String($event) })"
+                  />
+                </div>
+                <div role="group" aria-label="Kiểu xem" class="v2-catalog-view-controls">
+                  <button type="button" aria-label="Lưới" :aria-pressed="mode === 'grid'" @click="selectMode('grid')"><LayoutGrid :size="16" aria-hidden="true"/><span>Lưới</span></button>
+                  <button type="button" aria-label="Danh sách" :aria-pressed="mode === 'list'" @click="selectMode('list')"><List :size="16" aria-hidden="true"/><span>Danh sách</span></button>
+                </div>
+              </template>
+              <button ref="filterToggle" type="button" class="v2-catalog-filter-toggle" aria-label="Bộ lọc"
+                :aria-expanded="mobileFiltersOpen" :aria-haspopup="isSheetViewport ? 'dialog' : undefined"
+                aria-controls="catalog-filter-panel" @click="mobileFiltersOpen ? closeFilters() : mobileFiltersOpen = true">
+                <SlidersHorizontal :size="15" aria-hidden="true"/>
+                <span>Bộ lọc</span>
+                <span v-if="v2DisclosureCount" class="catalog-filter-count">{{ v2DisclosureCount }}</span>
+              </button>
             </div>
           </div>
           <p v-if="approximate" class="commerce28-match-note">Bao gồm kết quả gần đúng theo từ khóa của bạn.</p>
-          <div class="catalog-controls-row">
-            <span class="catalog-mobile-count" aria-live="polite">{{ initialLoading ? 'Đang tải…' : error && !hasCatalogSnapshot ? '0 sản phẩm' : `${filtered.length} sản phẩm` }}</span>
-            <button ref="filterToggle" type="button" class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen" :aria-haspopup="isSheetViewport?'dialog':undefined" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen">
-              <SlidersHorizontal :size="15" aria-hidden="true"/>
-              <span class="filter-label-desktop">Bộ lọc</span>
-              <span class="filter-label-mobile">{{ v2 ? 'Bộ lọc' : 'Lọc & sắp xếp' }}</span>
-              <span v-if="activeFilterCount" class="catalog-filter-count">{{activeFilterCount}}</span>
-              <ChevronRight class="filter-chevron-mobile" :size="14" aria-hidden="true"/>
-            </button>
+          <div v-show="!v2 || mobileFiltersOpen" class="catalog-controls-row" @keydown.esc="onV2FilterEscape">
+            <template v-if="!v2">
+              <span class="catalog-mobile-count" aria-live="polite">{{ initialLoading ? 'Đang tải…' : error && !hasCatalogSnapshot ? '0 sản phẩm' : `${filtered.length} sản phẩm` }}</span>
+              <button ref="filterToggle" type="button" class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen"
+                :aria-haspopup="isSheetViewport?'dialog':undefined" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen">
+                <SlidersHorizontal :size="15" aria-hidden="true"/>
+                <span class="filter-label-desktop">Bộ lọc</span>
+                <span class="filter-label-mobile">Lọc &amp; sắp xếp</span>
+                <span v-if="activeFilterCount" class="catalog-filter-count">{{activeFilterCount}}</span>
+                <ChevronRight class="filter-chevron-mobile" :size="14" aria-hidden="true"/>
+              </button>
+            </template>
           <div v-if="mobileFiltersOpen" class="catalog-sheet-backdrop" aria-hidden="true" @click="closeFilters"></div>
           <div id="catalog-filter-panel" ref="sheetPanel" class="catalog-extra-filters" :class="{'mobile-open':mobileFiltersOpen}" :role="sheetActive?'dialog':undefined" :aria-modal="sheetActive||undefined" :aria-labelledby="sheetActive?'catalog-sheet-title':undefined" :tabindex="sheetActive?-1:undefined">
               <div class="catalog-sheet-header">
                 <span class="catalog-sheet-handle" aria-hidden="true"></span>
                 <div class="catalog-sheet-title-row">
-                  <strong id="catalog-sheet-title">{{ v2 ? 'Bộ lọc sản phẩm' : 'Lọc & sắp xếp' }}</strong>
+                  <strong id="catalog-sheet-title">{{ v2Combo ? 'Bộ lọc combo' : v2 ? 'Bộ lọc sản phẩm' : 'Lọc & sắp xếp' }}</strong>
                   <button ref="sheetClose" type="button" class="catalog-sheet-close" aria-label="Đóng bộ lọc" @click="closeFilters"><X :size="18" aria-hidden="true"/></button>
                 </div>
               </div>
-              <div v-if="!v2" class="catalog-filter-field catalog-sort-wrap">
+              <div v-if="!v2 || v2Combo" class="catalog-filter-field catalog-sort-wrap">
                 <DopSelect
                   label="Sắp xếp"
                   :model-value="catalog.sort"
@@ -408,7 +431,7 @@ function count(id: string) {
                   @change="changeFilter({ sort: String($event) })"
                 />
               </div>
-              <div v-if="!v2" class="catalog-filter-field catalog-mobile-quick">
+              <div v-if="!v2 || v2Combo" class="catalog-filter-field catalog-mobile-quick">
                 <DopSelect
                   label="Lọc theo"
                   :model-value="catalog.quick"
@@ -444,9 +467,13 @@ function count(id: string) {
                   @change="changeFilter({ inStock: String($event) === 'in', outOfStock: String($event) === 'out' })"
                 />
               </div>
+              <div v-if="v2Combo" role="group" aria-label="Kiểu xem" class="v2-catalog-view-controls v2-combo-view-options">
+                <button type="button" :aria-pressed="mode === 'grid'" @click="selectMode('grid')"><LayoutGrid :size="16" aria-hidden="true"/> Lưới</button>
+                <button type="button" :aria-pressed="mode === 'list'" @click="selectMode('list')"><List :size="16" aria-hidden="true"/> Danh sách</button>
+              </div>
               <div class="catalog-sheet-actions">
                 <button v-if="activeFilterCount" type="button" class="purchase-btn purchase-btn-outline catalog-sheet-reset" @click="resetSheetFilters"><RotateCcw :size="14" aria-hidden="true"/> Xóa bộ lọc</button>
-                <button ref="sheetDone" type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} sản phẩm</button>
+                <button ref="sheetDone" type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} {{ v2Combo ? 'combo' : 'sản phẩm' }}</button>
               </div>
             </div>
           </div>

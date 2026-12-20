@@ -12,13 +12,13 @@ shots.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ["CHROME"],
                                 args=["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"])
-    for width, height, version in [(1440, 900, "v1"), (1440, 900, "v2"), (390, 844, "v2"), (320, 740, "v2")]:
+    for width, height, version in [(1440, 900, "v1"), (1440, 900, "v2"), (1024, 768, "v2"), (768, 844, "v2"), (390, 844, "v2"), (320, 740, "v2")]:
         origin = os.environ.get("STOREFRONT_" + version.upper(), "http://127.0.0.1:" + ("5173" if version == "v1" else "5177"))
         page = browser.new_page(viewport={"width":width, "height":height}, reduced_motion="reduce")
         errors, styles = [], []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("response", lambda r: styles.append(urlsplit(r.url).path) if r.request.resource_type == "stylesheet" else None)
-        page.goto(origin + "/products?category=snacks", wait_until="domcontentloaded")
+        page.goto(origin + "/products?category=snacks&ui=" + version, wait_until="domcontentloaded")
         expect(page.locator("html")).to_have_attribute("data-storefront-design", version)
         rows = page.locator(".product-grid > article.product-card")
         expect(rows.first).to_be_visible(timeout=12000)
@@ -40,6 +40,27 @@ with sync_playwright() as p:
         expect(page.get_by_role("region", name="Combo cùng kệ")).to_be_visible()
         expect(stage.get_by_role("button", name="Snack", exact=True)).to_have_attribute("aria-pressed","true")
         assert page.evaluate("()=>document.documentElement.scrollWidth<=innerWidth+2")
+        toolbar = page.locator(".v2-catalog-viewbar")
+        filter_button = toolbar.get_by_role("button", name="Bộ lọc")
+        panel = page.locator("#catalog-filter-panel")
+        quick = toolbar.get_by_role("group", name="Lọc nhanh")
+        expect(filter_button).to_be_visible()
+        expect(panel).to_be_hidden()
+        expect(quick.get_by_role("button")).to_have_count(5)
+        categories = stage.get_by_role("navigation", name="Danh mục sản phẩm")
+        for chips in (quick, categories):
+            assert chips.evaluate("""bar=>[...bar.querySelectorAll('button')].every(button=>{
+                const r=button.getBoundingClientRect(), b=bar.getBoundingClientRect();
+                return r.width>0 && r.left>=b.left-1 && r.right<=b.right+1 &&
+                    r.top>=b.top-1 && r.bottom<=b.bottom+1 && r.right<=innerWidth+1;
+            })"""), "Every chip must fit without horizontal scrolling"
+        if width >= 1024:
+            assert len({round(box) for box in categories.get_by_role("button").evaluate_all(
+                "chips=>chips.map(chip=>chip.getBoundingClientRect().y)")}) == 1
+        if width == 1440:
+            quick_chip = quick.get_by_role("button", name="Tất cả")
+            assert abs(quick_chip.bounding_box()["y"] - filter_button.bounding_box()["y"]) <= 4
+            assert toolbar.bounding_box()["height"] < 60
         card_count = rows.count()
         page.evaluate("async()=>{await document.fonts.ready; await Promise.allSettled([...document.images].map(i=>{i.loading='eager';return i.decode()}))}")
         if width in (390,1440):
@@ -62,13 +83,17 @@ with sync_playwright() as p:
         page.get_by_role("button", name=re.compile(r"^Sắp xếp:")).click()
         page.get_by_role("option", name="Giá thấp đến cao").click()
         expect(page).to_have_url(re.compile(r"sort=price-asc"))
+        filter_button.click()
+        expect(panel).to_be_visible()
         if width < 768:
-            filter_button = page.get_by_role("button", name="Bộ lọc")
-            filter_button.click()
             expect(page.get_by_role("dialog", name="Bộ lọc sản phẩm")).to_be_visible()
-            page.keyboard.press("Escape")
-            expect(filter_button).to_be_focused()
-            expect(page.get_by_role("dialog", name="Bộ lọc sản phẩm")).to_have_count(0)
+        panel.get_by_role("button", name=re.compile(r"^Tình trạng hàng:")).click()
+        panel.get_by_role("option", name="Còn hàng").click()
+        expect(page).to_have_url(re.compile(r"inStock=1"))
+        page.keyboard.press("Escape")
+        expect(filter_button).to_be_focused()
+        expect(panel).to_be_hidden()
+        expect(filter_button).to_have_attribute("aria-expanded", "false")
         page.goto(origin+"/products?q=Oishi",wait_until="domcontentloaded")
         expect(stage.get_by_role("heading",name=re.compile("Kết quả.*Oishi"))).to_be_visible()
         card = page.locator('[data-v2-shelf-sku="sku-12880"]')

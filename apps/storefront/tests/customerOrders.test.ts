@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeOrderStatus, orderProgress, planRebuy, summarizeRebuy, matchesOrderStatus, orderStatusMessage } from '../src/utils/customerOrders';
+import { normalizeOrderStatus, orderProgress, planRebuy, summarizeRebuy, matchesOrderStatus, orderStatusMessage, accountRebuyCards, orderRebuyItems } from '../src/utils/customerOrders';
+import type { Order } from '../src/stores/orders';
 import { PRODUCTS } from './fixtures/catalog';
 describe('customer order experience',()=>{
   it('normalizes server states and keeps confirmed visible',()=>{
@@ -79,5 +80,41 @@ describe('reorder preserves saved sale units',()=>{
   });
   it('caps sale units, not the underlying number of individual boxes',()=>{
     expect(planRebuy([{id:p.id,qty:25,unitId:'pack',unitMultiplier:4}],[{...p,inventory:{quantity:100}}],[])[0].quantity).toBe(25);
+  });
+});
+
+describe('Claude V2 Account reorder cards',()=>{
+  const product = {...PRODUCTS[0],inventory:{quantity:4},units:[
+    {id:'box',productId:PRODUCTS[0].id,name:'Hộp',multiplier:1,price:7000,oldPrice:null,imagePath:null,isDefault:true,sortOrder:0},
+    {id:'pack',productId:PRODUCTS[0].id,name:'Lốc 4 hộp',multiplier:4,price:26000,oldPrice:null,imagePath:'/pack.webp',isDefault:false,sortOrder:1},
+  ]};
+  const line=(unitId:string,qty=1)=>({id:product.id,unitId,qty});
+  const order=(id:string,day:number,items:Order['items'],statusKey='delivered'):Order=>({
+    id,isoDate:'2026-12-'+day,dateLabel:'',statusKey,status:'',statusNote:'',items,total:0,
+  });
+  it('ranks real repeat buys across delivered orders, preserving exact units and their source orders',()=>{
+    const cards=accountRebuyCards([
+      order('old',10,[line('pack')]),
+      order('latest',15,[line('box'),line('pack')], 'completed'),
+      order('pending',20,[line('pack'),line('box')], 'pending'),
+    ],[product],[]);
+    expect(cards.map(card=>[card.orderId,card.row.unitId,card.row.quantity,card.purchases])).toEqual([
+      ['latest','pack',1,2],
+      ['latest','box',1,1],
+    ]);
+    expect(cards[0].artwork.imagePath).toBe('/pack.webp');
+    const target=cards[0].row.key, all=[line('box'),line('pack')];
+    const excluded=planRebuy(all,[product],[]).map(row=>row.key).filter(key=>key!==target);
+    expect(summarizeRebuy(planRebuy(all,[product],[],excluded),excluded).selected).toMatchObject([{unitId:'pack',quantity:1}]);
+  });
+  it('does not synthesize items for unsold stock or flatten combo components',()=>{
+    const combo={comboId:'snack',name:'Combo',quantity:1,unitPrice:10000};
+    const bought=order('combo',12,[{...line('box'),sourceComboId:'snack'},line('pack')]);
+    expect(orderRebuyItems({...bought,combos:[combo]}).map(row=>[row.id,row.unitId])).toEqual([
+      ['combo:snack',undefined],[product.id,'pack'],
+    ]);
+    expect(orderRebuyItems({...bought,items:[line('box')],combos:[combo]})).toMatchObject([{id:'combo:snack'}]);
+    expect(accountRebuyCards([order('low',12,[line('pack')])],[{...product,inventory:{quantity:3}}],[])[0].row).toMatchObject({unitId:'pack',quantity:0});
+    expect(accountRebuyCards([order('removed',12,[{id:'gone',qty:1}])],[product],[])).toHaveLength(0);
   });
 });

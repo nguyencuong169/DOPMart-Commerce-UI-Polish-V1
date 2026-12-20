@@ -163,8 +163,6 @@
   border-color:color-mix(in srgb,var(--v2-route-ink) 18%,transparent);
 }
 
-.v2-discovery { background:var(--v2-stage-cream); color:var(--v2-stage-navy); }
-.v2-discovery-more { margin-top:clamp(24px,3vw,44px); }
 
 /* The canvas's common closing line, with each screen's existing footer palette. */
 [data-storefront-design="v2"] .site-footer .v2-pdp-footer-line {

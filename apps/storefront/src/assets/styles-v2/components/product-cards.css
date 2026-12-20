@@ -2824,3 +2824,221 @@
   position: relative;
   z-index: 1;
 }
+
+/* Claude Combo showroom: two artwork colors above one continuous white
+   purchase strip. The same card keeps its compact presentation elsewhere. */
+.v2-combo-add-caption { display:none; }
+#catalog-view.v2-catalog.v2-combo-showroom .commerce-combo-card .cart-add-btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  inline-size:auto;
+  min-inline-size:44px;
+  min-block-size:44px;
+  padding-inline:clamp(10px,1.15vw,16px);
+  border-radius:999px;
+  white-space:nowrap;
+  font:800 .8rem/1.15 var(--font-body);
+}
+#catalog-view.v2-catalog.v2-combo-showroom .commerce-combo-card .cart-add-btn::before { content:none; }
+#catalog-view.v2-catalog.v2-combo-showroom .commerce-combo-card .cart-add-btn > .cart-add-cart-icon { display:none; }
+#catalog-view.v2-catalog.v2-combo-showroom .commerce-combo-card .v2-combo-add-caption {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+}
+#catalog-view.v2-catalog.v2-combo-showroom .commerce-combo-card .v2-combo-add-caption svg {
+  flex:none;
+  inline-size:15px;
+  block-size:15px;
+}
+#catalog-view.v2-catalog.v2-combo-showroom .commerce-combo-card .card-qty-stepper {
+  min-block-size:44px;
+  block-size:auto;
+}
+#catalog-view.v2-catalog.v2-combo-showroom .commerce-combo-card .card-qty-btn {
+  min-inline-size:44px;
+  min-block-size:44px;
+}
+
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-product-card.commerce-combo-card {
+  --v2-combo-left:var(--v2-stage-ice);
+  --v2-combo-right:var(--v2-stage-olive);
+  --v2-combo-strip-gutter:clamp(12px,1.2vw,16px);
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) auto auto;
+  grid-template-areas:"visual" "copy" "bottom";
+  align-items:stretch;
+  align-content:stretch;
+  gap:0;
+  min-block-size:clamp(240px,35vw,320px);
+  padding:clamp(14px,1.56vw,22px);
+  border:0;
+  border-radius:clamp(22px,3vw,32px);
+  overflow:clip;
+  background:linear-gradient(90deg,var(--v2-combo-left) 50%,var(--v2-combo-right) 50%);
+  box-shadow:0 24px 40px -28px color-mix(in srgb,var(--v2-stage-forest) 55%,transparent);
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card:nth-of-type(3n+2) {
+  --v2-combo-left:var(--v2-stage-coral);
+  --v2-combo-right:var(--v2-stage-gold);
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card:nth-of-type(3n+3) {
+  --v2-combo-left:var(--v2-stage-rose);
+  --v2-combo-right:var(--v2-stage-sun);
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card[data-v2-shelf-sku="combo:combo-demo-healthy-sl"] {
+  --v2-combo-left:var(--v2-stage-ice);
+  --v2-combo-right:var(--v2-stage-olive);
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card[data-v2-shelf-sku="combo:combo-demo-team-snack"] {
+  --v2-combo-left:var(--v2-stage-coral);
+  --v2-combo-right:var(--v2-stage-gold);
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card[data-v2-shelf-sku="combo:combo-demo-keo-noel"] {
+  --v2-combo-left:var(--v2-stage-rose);
+  --v2-combo-right:var(--v2-stage-sun);
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .commerce-card-visual {
+  position:relative;
+  grid-area:visual;
+  align-self:end;
+  min-block-size:0;
+  inline-size:100%;
+  margin:0;
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .product-top {
+  position:absolute;
+  inset:0 0 auto;
+  z-index:2;
+  inline-size:100%;
+  margin:0;
+  pointer-events:none;
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .wish-btn { pointer-events:auto; }
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .product-media {
+  display:block;
+  position:relative;
+  inline-size:100%;
+  min-block-size:0;
+  block-size:clamp(148px,27vw,190px);
+  aspect-ratio:auto;
+  margin:0;
+  padding:0 0 12px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  overflow:visible;
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .commerce223-combo-art {
+  position:relative;
+  display:flex;
+  justify-content:center;
+  gap:0;
+  inline-size:100%;
+  block-size:100%;
+  padding:0;
+  overflow:visible;
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .commerce223-combo-art:not([data-count="1"])::after {
+  content:"+";
+  position:absolute;
+  z-index:1;
+  inset:50% auto auto 50%;
+  transform:translate(-50%,-50%);
+  display:grid;
+  place-items:center;
+  inline-size:clamp(30px,4vw,44px);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:var(--commerce-paper);
+  color:var(--commerce-action);
+  font:900 clamp(18px,2vw,24px)/1 var(--font-heading);
+  pointer-events:none;
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .commerce223-combo-slot {
+  flex:1 1 0;
+  min-width:0;
+  max-width:none;
+  min-height:0;
+  padding:4px 2px 14px;
+  background:transparent;
+}
+/* With three real items, keep the separator between the left item and
+   the right pair instead of covering the artwork of the middle item. */
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .commerce223-combo-art[data-count="3"] .commerce223-combo-slot:first-child {
+  flex-grow:2;
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .commerce223-combo-slot > img {
+  inline-size:100%;
+  max-inline-size:100%;
+  block-size:100%;
+  object-fit:contain;
+  margin:0;
+  filter:drop-shadow(0 16px 12px color-mix(in srgb,var(--v2-stage-cocoa) 27%,transparent));
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card :is(.commerce-card-copy,.product-bottom) {
+  box-sizing:border-box;
+  min-inline-size:0;
+  inline-size:100%;
+  margin:0;
+  background:var(--commerce-paper);
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .commerce-card-copy {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  grid-area:copy;
+  align-self:stretch;
+  padding:12px var(--v2-combo-strip-gutter) 2px;
+  border-radius:20px 20px 0 0;
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .product-title {
+  color:var(--v2-stage-cocoa);
+  font:italic 900 clamp(1rem,1.42vw,1.25rem)/1.2 var(--font-heading);
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .product-bottom {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  grid-area:bottom;
+  gap:6px 10px;
+  padding:4px var(--v2-combo-strip-gutter) 10px;
+  border-radius:0 0 20px 20px;
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .price-now {
+  font:italic 900 clamp(1rem,1.55vw,1.375rem)/1.12 var(--font-heading);
+}
+#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .price-col {
+  min-block-size:0;
+  margin:0;
+  padding:0;
+}
+
+@media (min-width:1100px) {
+  #catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-product-card.commerce-combo-card {
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:minmax(0,1fr) auto;
+    grid-template-areas:"visual visual" "copy bottom";
+  }
+  #catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .commerce-card-copy {
+    padding-block:12px;
+    padding-inline-end:0;
+    border-radius:20px 0 0 20px;
+  }
+  #catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .product-bottom {
+    justify-content:flex-end;
+    flex-wrap:nowrap;
+    padding-block:12px;
+    border-radius:0 20px 20px 0;
+  }
+  #catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .product-bottom .price-col {
+    align-items:flex-end;
+    text-align:right;
+  }
+}

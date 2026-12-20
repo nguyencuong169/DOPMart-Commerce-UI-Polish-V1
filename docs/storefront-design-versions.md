@@ -39,6 +39,7 @@ chuyển về trang chủ khi chọn V1.
 Nguồn thiết kế: **Homepage · Sân khấu màu-html.zip**. Giữ hero, dựng các sân khấu
 Mood, Voucher/Combo nổi bật, New, Deals, Combo và Nhóm theo mẫu. Theo `Main.dc.html`,
 khối Voucher/Combo nổi bật nối thẳng sang New, không chèn thanh Danh mục.
+Cộng đồng là khối cuối trước footer; không chèn kệ Khám phá thêm.
 Tab Danh mục thuộc trang Sản phẩm (`Products.dc.html`). Tồn, giá, combo
 và mã lấy từ API; không dựng mã giảm giá, hạn chót hay đơn giả. Artwork packshot
 dùng chính asset đang khai báo của sản phẩm. Gian hàng đồng nghiệp và Rao vặt
@@ -50,7 +51,9 @@ hiện có; không coi đó là bản sao một mockup chưa cung cấp.
 
 Kệ Snack dựa trên artboard “Danh sách sản phẩm · kệ Snack”: nền cam phẳng,
 danh mục ở đầu, lọc nhanh, hai kiểu xem và màu nền ảnh packshot. Bộ lọc dùng
-trạng thái thực của catalog thay vì gắn nhãn mood không có trong dữ liệu. Cụm
+trạng thái thực của catalog thay vì gắn nhãn mood không có trong dữ liệu.
+Các chip tự xuống hàng khi không đủ chỗ; hãng, giá và tồn kho nằm trong
+Bộ lọc mở rộng. Cụm
 “Combo cùng kệ” chỉ xuất hiện trên trang đầu của một danh mục chưa lọc, khi có
 combo còn hàng với ít nhất hai món khác nhau thuộc danh mục đó. Số kết quả và
 phân trang chỉ tính sản phẩm trong bộ lọc, không cộng đề xuất combo.
@@ -76,16 +79,19 @@ riêng. “Mua ngay” và yêu thích vẫn có ở hàng phụ. Phần ghép m
 ảnh và bộ chọn gập; Snack ưu tiên Red Bull Extra khi có hàng, giá là tổng
 quy cách mặc định thật. Kệ tiếp theo hiện tối đa 4 món còn hàng cùng danh mục.
 Masthead/footer đỏ áp dụng riêng Detail V2, không đổi Homepage hay V1.
+Trang không tồn tại và sản phẩm không tìm thấy dùng chung thẻ vàng
+`States.dc.html`. Lỗi kết nối vẫn có nút Thử lại riêng.
 
 ## Đối chiếu canvas các luồng V2
 
-Canvas đầy đủ “DOP Mart · Sân khấu màu chuyển động” có 17 artboard. ZIP chỉ
-chứa Trang chủ; các màn dưới đây dựa trên artboard tương ứng trong canvas.
+ZIP xuất đầy đủ “DOP Mart · Sân khấu màu chuyển động” có 17 artboard HTML,
+bao gồm các màn dưới đây và tài liệu thiết kế.
 Khác biệt có chủ ý: giữ hero hiện tại, không chuyển màu giữa các khối, chỉ
 hiện nội dung có dữ liệu thật, không mở V2 làm mặc định trong đợt này.
 
 - **Combo**: `/products?category=combo` dùng sân khấu bạc hà và combo nổi bật
-  thật; lọc theo danh mục thành phần, không gán mood giả.
+  thật, chip theo danh mục thành phần và thẻ hai vùng màu với nút Thêm combo.
+  Sắp xếp và kiểu xem vẫn có trong Bộ lọc; không gán mood giả.
 - **Khuyến mãi**: sân khấu đỏ, kho mã trước kệ Deals. Trạng thái và điều kiện
   đọc từ API voucher; không thêm đồng hồ đếm ngược nếu không có mốc thật.
 - **Đặt hàng nhóm**: `/group-orders` là cổng vào V2 cho tạo/nhập mã/nhóm hiện
@@ -95,7 +101,8 @@ hiện nội dung có dữ liệu thật, không mở V2 làm mặc định tron
   Chỉ xác nhận ở bước cuối mới gọi checkout, với khóa thử lại, báo giá và
   kiểm tra phía máy chủ hiện có. V1 vẫn giữ quy trình cũ.
 - **Tài khoản và thông báo**: Đăng nhập/Đăng ký có hai chế độ rõ; Tài khoản
-  lấy số liệu thật, Đơn hàng trình bày danh sách và chi tiết cạnh nhau khi
+  lấy số liệu thật, có lối vào Đơn nhóm và thẻ Mua lại theo từng quy cách.
+  Mua lại chỉ mở bước kiểm tra, không tự sửa giỏ. Đơn hàng trình bày danh sách và chi tiết cạnh nhau khi
   đủ rộng. Trang thông báo V2 dùng dữ liệu cửa sổ gần đây của API hiện tại
   và dùng chung luồng đánh dấu với chuông.
 - **Cộng đồng và DOP News** vẫn chỉ có mẫu giao diện; không tạo trang có dữ

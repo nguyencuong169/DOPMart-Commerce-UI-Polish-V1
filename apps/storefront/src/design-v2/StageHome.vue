@@ -8,10 +8,6 @@ import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import StageCard from './StageCard.vue';
 import StageMood from './StageMood.vue';
 import MotionTrack from './MotionTrack.vue';
-import DiscoveryShelf from '../components/common/DiscoveryShelf.vue';
-import { discovery, clearViewed } from '../stores/discovery';
-import { commerce } from '../stores/commerce';
-import { recommendations, resolveRecent } from '../utils/recommendations';
 import { products, loadProducts, loadCategories, loadCombos, loading, error, hasCatalogSnapshot } from '../stores/catalog';
 import { formatMoney } from '../utils/formatMoney';
 import { connected, request } from '../services/customer';
@@ -68,11 +64,6 @@ const ordinary = computed(() => products.filter(p=>p.category!=='combo' && stage
 const deals = computed(() => ordinary.value.filter(p=>p.homeShelf==='sale'||(p.homeShelf===undefined&&stageDiscount(p)>0)).slice(0,5));
 const fresh = computed(() => ordinary.value.filter(p=>p.homeShelf==='new'||(p.homeShelf===undefined&&p.isNew&&!deals.value.includes(p))).slice(0,3));
 const combos = computed(() => products.filter(p=>p.category==='combo' && stageAvailable(p)).slice(0,4));
-const recent = computed(() => resolveRecent(products.filter(stageAvailable), discovery.viewed, '', 6));
-const best = computed(() => ordinary.value.filter(p=>p.homeShelf==='best').sort((a,b)=>(a.bestSellerRank??Infinity)-(b.bestSellerRank??Infinity)).slice(0,5));
-const picks = computed(() => discovery.viewed.length || commerce.wishlist.length || commerce.cart.length
-  ? recommendations(ordinary.value,{mode:'personal',viewed:discovery.viewed,wishlist:commerce.wishlist,cart:commerce.cart,limit:5})
-  : []);
 const comboDeals = computed(() => comboDealsOf(products.filter(stageAvailable)));
 const spotlight = computed(() => pickSpotlightCombo(comboDeals.value));
 const comboSaving = computed(() => maxComboSaving(comboDeals.value));
@@ -239,19 +230,6 @@ onBeforeUnmount(() => {
           <div class="v2-home-office-empty"><MessageSquare aria-hidden="true"/><p>Chưa mở đăng tin rao vặt.</p></div>
           <RouterLink class="v2-act v2-home-office-board" to="/community">Xem rao vặt <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
         </div>
-      </div>
-    </section>
-    <section v-if="best.length||picks.length||recent.length" class="v2-shelf v2-discovery" aria-label="Khám phá thêm">
-      <div class="v2-wrap">
-        <template v-if="best.length">
-          <div class="v2-section-head"><div><p class="v2-kicker">ĐỒNG NGHIỆP HAY CHỌN</p><h2>DOP Best Seller</h2></div><RouterLink :to="{name:'catalog',query:{quick:'best'}}">Xem tất cả <ArrowRight :size="18" aria-hidden="true"/></RouterLink></div>
-          <div class="v2-grid v2-grid-five"><StageCard v-for="(p,i) in best" :key="p.id" :product="p" :tone="tones[i]!" /></div>
-        </template>
-        <template v-if="picks.length">
-          <div class="v2-section-head v2-discovery-more"><h2>Dành cho bạn</h2></div>
-          <div class="v2-grid v2-grid-five"><StageCard v-for="(p,i) in picks" :key="p.id" :product="p" :tone="dealTones[i]!" /></div>
-        </template>
-        <DiscoveryShelf v-if="recent.length" class="v2-discovery-more" :items="recent" title="Đã xem gần đây" description="" kind="recent" clearable @clear="clearViewed"/>
       </div>
     </section>
   </main>

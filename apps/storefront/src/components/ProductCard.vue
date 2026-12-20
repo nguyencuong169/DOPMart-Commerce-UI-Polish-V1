@@ -60,6 +60,10 @@ const wishing = computed(() => wishlistPending.value === props.product.id);
 const hasUnits = computed(() => (props.product.units?.length ?? 0) > 1);
 const units = computed(() => props.product.units ?? []);
 const isCombo = computed(() => props.product.category === 'combo');
+const buyName = computed(() => v2 && isCombo.value && !/^combo\b/i.test(props.product.name)
+  ? 'combo ' + props.product.name
+  : props.product.name
+);
 const floorShadowStyle = computed(() =>
   isCombo.value || props.loading ? undefined : productFloorStyle(props.product.imagePath),
 );
@@ -270,7 +274,7 @@ onBeforeUnmount(() => {
         type="button"
         class="cart-add-btn"
         :class="{ added: showAdded, 'has-units': hasUnits, 'has-unit-cart': hasUnits && inCart > 0 }"
-        :aria-label="withCardSpec(hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + product.name + (forGroup ? ' vào giỏ nhóm' : ' vào giỏ'), product)"
+        :aria-label="withCardSpec(hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + buyName + (forGroup ? ' vào giỏ nhóm' : ' vào giỏ'), product)"
         :aria-expanded="hasUnits ? showUnitPicker : undefined"
         :title="soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : addLabel"
         :disabled="groupBlocked || soldOut || (!hasUnits && atLimit) || loading || adding"
@@ -281,6 +285,10 @@ onBeforeUnmount(() => {
         <Check v-else-if="showAdded" :size="17" aria-hidden="true" />
         <Plus v-else-if="v2 && stageAdd && !isCombo" class="cart-add-cart-icon" :size="22" aria-hidden="true" />
         <ShoppingCart v-else class="cart-add-cart-icon" :size="18" aria-hidden="true" />
+        <span v-if="v2 && isCombo" class="v2-combo-add-caption" aria-hidden="true">
+          <Plus v-if="!adding && !showAdded && !soldOut && !groupBlocked && !atLimit" :size="16" />
+          {{ adding ? 'Đang thêm…' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : groupBlocked ? 'Chưa thể thêm' : hasUnits ? 'Chọn quy cách' : 'Thêm combo' }}
+        </span>
         <span v-if="hasUnits && inCart > 0 && !adding && !showAdded" class="cart-unit-badge-count" aria-hidden="true">{{ inCart }}</span>
         <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : addLabel }}</span>
       </button>

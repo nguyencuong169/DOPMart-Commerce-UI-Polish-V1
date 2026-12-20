@@ -87,34 +87,17 @@
 #catalog-view.v2-catalog .v2-combo-spotlight .product-bottom { padding: 2px 12px 9px; }
 #catalog-view.v2-catalog .v2-combo-spotlight .price-now { font-style: italic; }
 .v2-combo-facets {
-  display: flex;
-  width: 100%;
-  flex-wrap: wrap;
-  gap: 7px;
-  align-items: center;
-  color: var(--v2-stage-forest);
-}
-.v2-combo-facets-kicker {
-  font-weight: 800;
-  margin-inline-end: 3px;
-  font-size: .75rem;
+  display:flex; gap:8px; align-items:center;
 }
 #catalog-view.v2-catalog .v2-combo-facets button {
-  min-height: 44px;
-  border-radius: 999px;
-  padding: 0 12px;
-  color: var(--v2-stage-forest);
-  background: var(--v2-stage-mint);
-  border: 1px solid color-mix(in srgb, var(--v2-stage-forest) 40%, transparent);
-  font-size: .81rem;
-  font-weight: 800;
+  min-height:44px; border-radius:999px; padding-inline:16px;
+  color:var(--v2-stage-cocoa); background:var(--commerce-paper);
+  border:1.5px solid var(--v2-stage-line,var(--commerce-line));
+  font-size:14px; font-weight:700;
 }
 #catalog-view.v2-catalog .v2-combo-facets button[aria-pressed="true"] {
-  color: var(--v2-stage-mint);
-  background: var(--v2-stage-forest);
-  border-color: var(--v2-stage-forest);
+  color:var(--commerce-paper); background:var(--v2-stage-green); border-color:var(--v2-stage-green);
 }
-#catalog-view.v2-catalog .v2-combo-facets button:focus-visible,
 #catalog-view.v2-catalog .v2-combo-stage-action:focus-visible,
 #catalog-view.v2-catalog .v2-combo-all-products:focus-visible {
   outline: 2px solid var(--v2-stage-forest);
@@ -123,10 +106,6 @@
 
 @media (max-width: 767px) {
   .v2-combo-stage-layout { grid-template-columns: minmax(0, 1fr); }
-  .v2-combo-facets { grid-column: 1 / -1; grid-row: 1; }
-  #catalog-view.v2-combo-showroom .v2-catalog-quick { grid-row: 2; }
-  #catalog-view.v2-combo-showroom .catalog-compact :is(.v2-catalog-view-controls, .catalog-controls-row) { grid-row: 3; }
-  #catalog-view.v2-combo-showroom .catalog-compact .catalog-heading-group { grid-row: 4; }
 }
 
 /* The six-card shelf reserve would leave hundreds of blank pixels after a

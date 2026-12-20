@@ -70,8 +70,8 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   ...(__STOREFRONT_DESIGN__ === 'v2' ? [
     { name: 'stage-community', path: '/community', component: () => import('../design-v2/OfficeStage.vue') },
     { name: 'stage-news', path: '/news', component: () => import('../design-v2/OfficeStage.vue') },
-  ] : []),
-  { path: '/:pathMatch(.*)*', redirect: '/' },
+    { name: 'stage-not-found', path: '/:pathMatch(.*)*', component: () => import('../design-v2/NotFoundStage.vue') },
+  ] : [{ path: '/:pathMatch(.*)*', redirect: '/' }]),
 ] });
 
 router.beforeEach(async to=>{

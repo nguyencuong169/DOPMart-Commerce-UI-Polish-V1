@@ -43,6 +43,7 @@ import {
   orderStatuses,
   matchesOrderStatus,
   planRebuy,
+  orderRebuyItems,
   summarizeRebuy,
   orderStatusMessage,
   isActiveOrder,
@@ -104,44 +105,50 @@ const rebuyId = ref(
     ? route.query.order
     : "",
 );
-const excluded = ref<string[]>([]);
+const manuallyExcluded = ref<string[] | null>(null);
 const rebuyOrder = computed(() =>
   orderState.orders.find((o) => o.id === rebuyId.value),
 );
-function rebuyItems(o:Order){
-  if(!o.combos?.length)return o.items;
-  const offers=o.combos.map(c=>({id:'combo:'+c.comboId,qty:c.quantity}));
-  // Transitional snapshots without provenance cannot distinguish standalone lines safely.
-  return [...offers,...(o.items.some(i=>i.sourceComboId)?o.items.filter(i=>!i.sourceComboId):[])];
-}
-const rebuyPlan = computed(() =>
-  rebuyOrder.value
-    ? planRebuy(rebuyItems(rebuyOrder.value), products, commerce.cart, excluded.value)
-    : [],
+const rebuyLines = computed(() => rebuyOrder.value ? orderRebuyItems(rebuyOrder.value) : []);
+const rebuyTarget = computed(() =>
+  v2 && route.query.rebuy === "1" && route.query.order === rebuyId.value && typeof route.query.rebuyItem === "string"
+    ? route.query.rebuyItem
+    : null,
 );
+const excluded = computed(() => manuallyExcluded.value ?? (rebuyTarget.value === null
+  ? []
+  : planRebuy(rebuyLines.value, products, commerce.cart).map(row=>row.key).filter(key=>key!==rebuyTarget.value)));
+const rebuyPlan = computed(() => planRebuy(rebuyLines.value, products, commerce.cart, excluded.value));
 const rebuySummary = computed(() =>
   summarizeRebuy(rebuyPlan.value, excluded.value),
 );
 function toggleRebuyItem(id: string, checked: boolean) {
-  excluded.value = checked
+  manuallyExcluded.value = checked
     ? excluded.value.filter((x) => x !== id)
     : [...new Set([...excluded.value, id])];
 }
 function closeRebuy() {
   if (rebuying.value) return;
   rebuyId.value = "";
-  excluded.value = [];
+  manuallyExcluded.value = [];
   rebuyMessage.value = "";
 }
 async function openRebuy(o: Order) {
   if (rebuying.value) return;
   rebuyId.value = o.id;
   if (splitOrders.value) expanded.value = o.id;
-  excluded.value = [];
+  manuallyExcluded.value = [];
   rebuyMessage.value = "";
   await nextTick();
   document.getElementById("rebuy-heading")?.focus();
 }
+watch([() => rebuyOrder.value?.id, rebuyTarget], async ([id, target]) => {
+  if (!id || !target) return;
+  await nextTick();
+  if (rebuyOrder.value?.id === id && rebuyTarget.value === target) {
+    document.getElementById("rebuy-heading")?.focus();
+  }
+}, { flush: "post", immediate: true });
 async function copyOrder(id: string) {
   try {
     await navigator.clipboard.writeText(id);
@@ -233,7 +240,7 @@ watch(
       route.query.rebuy === "1" && typeof route.query.order === "string"
         ? route.query.order
         : "";
-    excluded.value = [];
+    manuallyExcluded.value = null;
   },
 );
 watch(pages, (n) => (page.value = Math.min(page.value, n)));

@@ -58,7 +58,7 @@ import NotificationInbox from "../components/common/NotificationInbox.vue";
 import ProductCard from "../components/ProductCard.vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
-import { isActiveOrder } from "../utils/customerOrders";
+import { accountRebuyCards, isActiveOrder } from "../utils/customerOrders";
 import {
   filterWishProducts,
   planWishlistSelection,
@@ -459,11 +459,18 @@ const overviewMetrics = computed(() => [
   { key:"addresses", icon:MapPin, title:"Địa chỉ đã lưu", action:"Quản lý địa chỉ", to:{ name:"account", query:{ tab:"addresses" } },
     count:addressLoading.value ? "…" : addressError.value ? "—" : auth.addresses.length },
 ]);
-const repeatArt = computed(() => {
-  const order = latestDelivered.value;
-  if (!order) return [];
-  const ids = [...(order.combos ?? []).map(c => `combo:${c.comboId}`), ...order.items.filter(item => !item.sourceComboId).map(item => item.id)];
-  return [...new Set(ids)].map(id => products.find(p => p.id === id)).filter(p => p !== undefined).slice(0, 4);
+const repeatCards = computed(() => v2 ? accountRebuyCards(orderState.orders, products, commerce.cart) : []);
+const activeOrderArtwork = computed(() => {
+  if (!v2 || !activeOrders.value[0]) return [];
+  const catalog = new Map(products.map(product => [product.id, product]));
+  return activeOrders.value[0].items.flatMap(item => {
+    const product = catalog.get(item.id);
+    if (!product) return [];
+    const unit = product.units?.find(u => u.id === item.unitId);
+    return [{ key: item.id + ':' + (item.unitId ?? ''), product: unit
+      ? { ...product, imagePath: unit.imagePath ?? product.imagePath }
+      : product }];
+  }).filter((item, index, rows) => rows.findIndex(row=>row.key===item.key)===index).slice(0,3);
 });
 </script>
 <template>
@@ -577,14 +584,74 @@ const repeatArt = computed(() => {
                 ><span>Mã ưu đãi đã lưu</span><ChevronRight :size="16"
               /></RouterLink>
             </div>
+            <div v-if="v2 && isSignedIn" class="v2-account-order-board">
+              <section aria-labelledby="account-active-order-title">
+                <h2 id="account-active-order-title">Đơn đang xử lý</h2>
+                <div class="purchase-panel v2-account-active-order">
+                  <p v-if="ordersLoading" role="status">Đang tải đơn hàng…</p>
+                  <div v-else-if="ordersError">
+                    <p role="alert">{{ ordersError }}</p>
+                    <button type="button" class="purchase-text-link" @click="loadOrders">Thử lại</button>
+                  </div>
+                  <p v-else-if="!activeOrders.length">Bạn không có đơn nào đang xử lý.</p>
+                  <template v-else>
+                    <div class="v2-account-active-meta">
+                      <div>
+                        <strong>#{{ activeOrders[0].id }} · {{ activeOrders[0].items.reduce((sum, item) => sum + item.qty, 0) }} món</strong>
+                        <p>{{ activeOrders[0].dateLabel }}</p>
+                      </div>
+                      <span class="customer26-status" :data-status="activeOrders[0].statusKey">{{ activeOrders[0].status }}</span>
+                    </div>
+                    <ul v-if="activeOrderArtwork.length" class="v2-account-active-art" aria-hidden="true">
+                      <li v-for="item in activeOrderArtwork" :key="item.key"><CatalogProductArtwork :product="item.product" alt="" /></li>
+                    </ul>
+                    <OrderTracking :status="activeOrders[0].statusKey" />
+                    <RouterLink :to="{ name: 'orders', query: { order: activeOrders[0].id } }" class="purchase-text-link">
+                      Xem chi tiết đơn hàng <ArrowRight :size="16" aria-hidden="true" />
+                    </RouterLink>
+                  </template>
+                </div>
+              </section>
+              <section aria-labelledby="account-rebuy-title">
+                <h2 id="account-rebuy-title">Món quen, mua lại nhanh</h2>
+                <p v-if="ordersLoading || catalogLoading" class="v2-account-rebuy-note" role="status">Đang kiểm tra món đã mua…</p>
+                <div v-else-if="ordersError || catalogError" class="v2-account-rebuy-note">
+                  <p>Chưa kiểm tra được món để mua lại.</p>
+                  <button v-if="catalogError" type="button" class="purchase-text-link" @click="loadProducts">Thử tải sản phẩm</button>
+                </div>
+                <p v-else-if="!latestDelivered" class="v2-account-rebuy-note">Các món sẽ xuất hiện sau khi bạn nhận đơn hàng.</p>
+                <template v-else>
+                  <ul v-if="repeatCards.length" class="v2-account-repeat-art" aria-label="Món từ đơn đã nhận">
+                    <li v-for="card in repeatCards" :key="card.row.key">
+                      <div class="v2-account-repeat-photo">
+                        <CatalogProductArtwork :product="card.artwork" alt="" />
+                      </div>
+                      <strong>{{ card.row.name }}</strong>
+                      <small v-if="card.row.unitName">{{ card.row.unitName }}</small>
+                      <RouterLink v-if="card.row.quantity > 0"
+                        :to="{ name: 'orders', query: { order: card.orderId, rebuy: '1', rebuyItem: card.row.key } }"
+                        class="v2-account-rebuy-action"
+                        :aria-label="'Mua lại ' + card.row.name + (card.row.unitName ? ' · ' + card.row.unitName : '')">
+                        <Plus :size="15" aria-hidden="true" /> Mua lại
+                      </RouterLink>
+                      <span v-else class="v2-account-unavailable">{{ card.row.unavailableUnit ? 'Không còn quy cách đã mua' : 'Chưa thể thêm' }}</span>
+                    </li>
+                  </ul>
+                  <p v-else class="v2-account-rebuy-note">Chưa có món từ đơn cũ trong danh mục hiện tại.</p>
+                  <RouterLink :to="{ name: 'orders', query: { order: latestDelivered.id, rebuy: '1' } }" class="purchase-text-link">
+                    Xem món trong đơn gần nhất <ArrowRight :size="16" aria-hidden="true" />
+                  </RouterLink>
+                </template>
+              </section>
+            </div>
             <section
-              v-if="!ordersLoading && !ordersError && activeOrders.length"
+              v-if="!v2 && !ordersLoading && !ordersError && activeOrders.length"
               class="purchase-panel customer212-active-order"
             >
               <div class="customer26-section-heading">
                 <div>
                   <p class="purchase-kicker">ĐANG XỬ LÝ</p>
-                  <h2>{{ v2 ? "Đơn đang xử lý" : "Đơn hàng của bạn" }}</h2>
+                  <h2>Đơn hàng của bạn</h2>
                   <p>
                     #{{ activeOrders[0].id }} · {{ activeOrders[0].dateLabel }}
                   </p>
@@ -603,26 +670,19 @@ const repeatArt = computed(() => {
               /></RouterLink>
             </section>
             <section
-              v-if="!ordersLoading && !ordersError && latestDelivered"
+              v-if="!v2 && !ordersLoading && !ordersError && latestDelivered"
               class="purchase-panel customer216-repeat-card"
-              :class="{ 'v2-account-repeat': v2 }"
             >
               <div class="customer216-repeat-icon">
                 <ShoppingBag :size="26" aria-hidden="true" />
               </div>
               <div>
-                <h2>{{ v2 ? "Món quen, mua lại nhanh" : "Món quen, đặt lại nhanh" }}</h2>
+                <h2>Món quen, đặt lại nhanh</h2>
                 <p>
                   Chọn lại món từ đơn #{{ latestDelivered.id }} với giá và tồn
                   kho hiện tại.
                 </p>
               </div>
-              <ul v-if="v2 && repeatArt.length" class="v2-account-repeat-art" aria-label="Món từ đơn đã nhận">
-                <li v-for="item in repeatArt" :key="item.id">
-                  <CatalogProductArtwork :product="item" alt="" />
-                  <span>{{ item.name }}</span>
-                </li>
-              </ul>
               <RouterLink
                 :to="{
                   name: 'orders',

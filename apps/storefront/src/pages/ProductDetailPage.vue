@@ -2,7 +2,7 @@
 import { productFloorStyle } from '../utils/productFloor';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
-import { computed, ref, watch, onBeforeUnmount } from "vue";
+import { computed, defineAsyncComponent, ref, watch, onBeforeUnmount } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import {
   ArrowRight,
@@ -78,12 +78,16 @@ function onUnitKeydown(event: KeyboardEvent, index: number) {
 
 const route = useRoute();
 const v2 = __STOREFRONT_DESIGN__ === 'v2';
+const NotFoundStage = __STOREFRONT_DESIGN__ === 'v2'
+  ? defineAsyncComponent(() => import('../design-v2/NotFoundStage.vue'))
+  : null;
 const currentProduct = ref<Product | null>(null);
 const p = computed(() => currentProduct.value);
 const loading = ref(true),
   loadError = ref(false),
   qty = ref(1),
   pending = ref(false);
+const missingStage = computed(() => v2 && !loading.value && !p.value && !loadError.value);
 const unavailableTitle = computed(() => loadError.value ? "Chưa tải được sản phẩm" : v2 ? "Món này không có trên kệ." : "Không tìm thấy sản phẩm");
 const pendingAction = ref<"add" | "buy" | "bundle" | null>(null);
 const {
@@ -289,9 +293,12 @@ async function loadProduct() {
   if (!id) {
     loading.value = false;
     currentProduct.value = null;
+    if (v2) loadError.value = false;
     return;
   }
   const cached = products.find((item) => item.id === id);
+  // Never leave a previous SKU purchasable under a new, uncached URL.
+  if (v2 && !cached && currentProduct.value?.id !== id) currentProduct.value = null;
   if (cached && currentProduct.value?.id !== id) {
     const currentUnitName = selectedUnit.value?.name;
     currentProduct.value = cached;
@@ -410,10 +417,10 @@ void refreshComboContents();
     :data-v2-shelf="v2 && p ? p.category : undefined"
   >
     <div class="container">
-      <BreadcrumbTrail v-if="!v2 || !p" :parents="detailParents"
+      <BreadcrumbTrail v-if="!v2 || (!p && !missingStage)" :parents="detailParents"
         :current="p?.name || (loading ? 'Chi tiết sản phẩm' : unavailableTitle)" />
       <RouterLink
-        v-if="(!v2 || !p) && browseOrigin && browseOrigin.path !== '/products'"
+        v-if="(!v2 || (!p && !missingStage)) && browseOrigin && browseOrigin.path !== '/products'"
         :to="browseOrigin.path"
         class="commerce234-browse-return purchase-text-link"
         ><ArrowRight :size="16" aria-hidden="true" />{{
@@ -1052,6 +1059,7 @@ void refreshComboContents();
           </HorizontalCarousel>
         </section>
       </template>
+      <component :is="NotFoundStage" v-else-if="missingStage" product />
       <EmptyState
         v-else
         class="purchase-empty purchase-panel"
@@ -1073,7 +1081,6 @@ void refreshComboContents();
           >
             Thử lại
           </button>
-          <RouterLink v-if="v2 && !loadError" to="/" class="purchase-btn purchase-btn-outline">Về trang chủ</RouterLink>
           <RouterLink to="/products" class="purchase-btn purchase-btn-primary"
             >{{ v2 ? "Xem sản phẩm" : "Khám phá cửa hàng" }} <ArrowRight :size="17" aria-hidden="true"
           /></RouterLink>

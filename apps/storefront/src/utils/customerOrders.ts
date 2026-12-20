@@ -1,4 +1,5 @@
 import type { Product, CartItem, ProductUnit } from '../types';
+import type { Order } from '../stores/orders';
 
 export const orderStatuses = [
   ['pending','Chờ xác nhận'], ['confirmed','Đã xác nhận'], ['shipping','Đang giao'],
@@ -12,6 +13,13 @@ export function orderProgress(status:string) {
   return ['pending','confirmed','shipping','delivered'].indexOf(normalizeOrderStatus(status).key);
 }
 type RebuyItem = {id:string;qty:number;unitId?:string|null;unitName?:string|null;unitMultiplier?:number;nameAtSale?:string|null};
+export function orderRebuyItems(order:Pick<Order,'items'|'combos'>):RebuyItem[] {
+  if(!order.combos?.length)return order.items;
+  const offers=order.combos.map(c=>({id:'combo:'+c.comboId,qty:c.quantity}));
+  // Transitional snapshots without provenance cannot distinguish standalone lines safely.
+  return [...offers,...(order.items.some(i=>i.sourceComboId)?order.items.filter(i=>!i.sourceComboId):[])];
+}
+
 function currentUnit(item:RebuyItem, product:Product) {
   const units=product.units??[];
   const sameSize=(u:ProductUnit)=>item.unitMultiplier==null||u.multiplier===item.unitMultiplier;
@@ -62,6 +70,34 @@ export function summarizeRebuy(plan:ReturnType<typeof planRebuy>,excluded:readon
   const selected=plan.filter(row=>row.quantity>0&&!excluded.includes(row.key));
   return {selected,quantity:selected.reduce((sum,row)=>sum+row.quantity,0),
     subtotal:selected.reduce((sum,row)=>sum+row.quantity*(row.unitPrice??0),0)};
+}
+
+export function accountRebuyCards(orders:readonly Order[], products:Product[], cart:CartItem[], limit=4) {
+  const catalog=new Map(products.map(product=>[product.id,product]));
+  const seen=new Map<string, {orderId:string;row:ReturnType<typeof planRebuy>[number];purchases:number}>();
+  const delivered=orders.filter(o=>normalizeOrderStatus(o.statusKey).key==='delivered')
+    .sort((a,b)=>b.isoDate.localeCompare(a.isoDate));
+  for(const order of delivered){
+    const lines=orderRebuyItems(order);
+    const candidates=planRebuy(lines,products,cart);
+    const keys=candidates.map(row=>row.key);
+    for(const candidate of candidates){
+      if(!catalog.has(candidate.id))continue;
+      const existing=seen.get(candidate.key);
+      if(existing){existing.purchases++;continue;}
+      // Each card proposes a single exact sale unit; other historical variants do
+      // not consume that item's availability unless the customer selects them.
+      const row=planRebuy(lines,products,cart,keys.filter(key=>key!==candidate.key))
+        .find(item=>item.key===candidate.key)!;
+      seen.set(candidate.key,{orderId:order.id,row,purchases:1});
+    }
+  }
+  return [...seen.values()].sort((a,b)=>Number(b.row.quantity>0)-Number(a.row.quantity>0)||b.purchases-a.purchases)
+    .slice(0,limit).map(card=>{
+      const product=catalog.get(card.row.id)!;
+      const unit=product.units?.find(u=>u.id===card.row.unitId);
+      return {...card,artwork:unit ? {...product,imagePath:unit.imagePath??product.imagePath} : product};
+    });
 }
 
 export function isActiveOrder(status:string){

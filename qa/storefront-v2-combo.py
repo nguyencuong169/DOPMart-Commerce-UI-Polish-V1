@@ -38,7 +38,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ["CHROME"],
                                 args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"])
     baseline = browser.new_page()
-    baseline.goto(v1 + combo_path, wait_until="domcontentloaded")
+    baseline.goto(v1 + combo_path + "&ui=v1", wait_until="domcontentloaded")
     expect(baseline.locator("#catalog-view .product-grid .commerce-combo-card").first).to_be_visible(timeout=12000)
     expect(baseline.locator(".v2-combo-stage")).to_have_count(0)
     baseline.close()
@@ -47,10 +47,10 @@ with sync_playwright() as p:
         page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(v2 + combo_path, wait_until="domcontentloaded")
+        page.goto(v2 + combo_path + "&ui=v2", wait_until="domcontentloaded")
         stage = page.locator(".v2-combo-stage")
         expect(stage.get_by_role("heading", name="Ghép sẵn, rẻ hơn mua lẻ.")).to_be_visible(timeout=12000)
-        expect(stage).to_have_css("background-color", "rgb(205, 235, 216)")
+        expect(stage).to_have_css("background-color", "rgb(31, 122, 58)")
         expect(stage).to_have_css("background-image", "none")
         featured = stage.get_by_role("region", name="Combo nổi bật")
         expect(featured.locator(".commerce223-combo-slot img").first).to_be_visible(timeout=12000)
@@ -59,6 +59,18 @@ with sync_playwright() as p:
         assert combo_id
         expect(page.locator(f'.product-grid [data-v2-shelf-sku="{combo_id}"]')).to_have_count(0)
 
+        shelf_card = page.locator(".product-grid .commerce-combo-card").first
+        expect(shelf_card).to_be_visible(timeout=12000)
+        expect(shelf_card).to_have_css("background-image", re.compile(r"linear-gradient\(90deg"))
+        expect(shelf_card.locator(".commerce223-combo-slot img").first).to_be_visible()
+        caption = shelf_card.locator(".v2-combo-add-caption")
+        expect(caption).to_have_text("Thêm combo")
+        expect(caption).to_be_visible()
+        box = shelf_card.bounding_box()
+        action = caption.bounding_box()
+        assert action["x"] + action["width"] <= box["x"] + box["width"] + 1
+        if width in (390, 1440):
+            shelf_card.screenshot(path=shots / f"DOP-Mart-V2-The-Combo-{width}.png", animations="disabled")
         if width != 320:
             page.evaluate("""async()=>{await document.fonts.ready;
                 await Promise.allSettled([...document.images].map(i=>{i.loading='eager';return i.decode()}))}""")
@@ -70,7 +82,7 @@ with sync_playwright() as p:
         page.goto(v2 + "/cart", wait_until="domcontentloaded")
         expect(page.locator(".cart25-row").filter(has_text=name)).to_be_visible(timeout=12000)
 
-        page.goto(v2 + combo_path, wait_until="domcontentloaded")
+        page.goto(v2 + combo_path + "&ui=v2", wait_until="domcontentloaded")
         facet_bar = page.get_by_role("group", name="Lọc combo theo thành phần")
         facet = facet_bar.get_by_role("button").nth(1)
         facet.click(timeout=12000)
@@ -80,14 +92,30 @@ with sync_playwright() as p:
         assert selected
         page.reload(wait_until="domcontentloaded")
         expect(facet).to_have_attribute("aria-pressed", "true", timeout=12000)
-        page.get_by_role("group", name="Kiểu xem").get_by_role("button", name="Danh sách").click()
+        toolbar = page.locator(".v2-catalog-viewbar")
+        filter_button = toolbar.get_by_role("button", name="Bộ lọc")
+        panel = page.locator("#catalog-filter-panel")
+        expect(toolbar.get_by_role("group", name="Lọc nhanh")).to_have_count(0)
+        expect(panel).to_be_hidden()
+        assert facet_bar.evaluate("""bar=>[...bar.querySelectorAll('button')].every(button=>{
+            const r=button.getBoundingClientRect(), b=bar.getBoundingClientRect();
+            return r.width>0 && r.left>=b.left-1 && r.right<=b.right+1 &&
+                r.top>=b.top-1 && r.bottom<=b.bottom+1 && r.right<=innerWidth+1;
+        })"""), "Every ingredient chip must fit without horizontal scrolling"
+        if width == 1440:
+            assert abs(facet.bounding_box()["y"] - filter_button.bounding_box()["y"]) <= 4
+            assert toolbar.bounding_box()["height"] < 60
+        filter_button.click()
+        expect(panel).to_be_visible()
+        panel.get_by_role("group", name="Kiểu xem").get_by_role("button", name="Danh sách").click()
         expect(page.locator("#catalog-view")).to_have_attribute("data-view", "list")
-        expect(page.locator(".product-grid .commerce-combo-card").first).to_be_visible()
-        if width < 768:
-            page.get_by_role("button", name="Lọc & sắp xếp").click()
-        page.get_by_role("button", name=re.compile(r"^Sắp xếp:")).click()
-        page.get_by_role("option", name="Giá thấp đến cao").click()
+        panel.get_by_role("button", name=re.compile(r"^Sắp xếp:")).click()
+        panel.get_by_role("option", name="Giá thấp đến cao").click()
         expect(page).to_have_url(re.compile(r"sort=price-asc"))
+        page.keyboard.press("Escape")
+        expect(filter_button).to_be_focused()
+        expect(panel).to_be_hidden()
+        expect(page.locator(".product-grid .commerce-combo-card").first).to_be_visible()
         assert parse_qs(urlsplit(page.url).query)["comboWith"] == [selected]
         assert page.evaluate("()=>document.documentElement.scrollWidth<=innerWidth+2")
         assert not errors, errors
@@ -98,10 +126,10 @@ with sync_playwright() as p:
     token = req("/customer/login", "POST", account)["token"]
     room = req("/commerce/group-orders", "POST", {"name": "QA Combo", "durationMinutes": 30}, token)
     page = init_group_tab(browser, token)
-    page.goto(v2 + "/group-order/" + room["inviteCode"], wait_until="domcontentloaded")
+    page.goto(v2 + "/group-order/" + room["inviteCode"] + "?ui=v2", wait_until="domcontentloaded")
     page.get_by_role("link", name="Tiếp tục mua sắm", exact=True).click(timeout=12000)
     expect(page.get_by_test_id("group-shopping-mode")).to_have_text("Đang mua cho nhóm")
-    page.goto(v2 + combo_path, wait_until="domcontentloaded")
+    page.goto(v2 + combo_path + "&ui=v2", wait_until="domcontentloaded")
     stage = page.get_by_role("region", name="Combo nổi bật")
     with page.expect_response(lambda r: r.request.method == "PUT" and "/group-orders/" in r.url) as result:
         stage.get_by_role("button", name=re.compile(r"^Thêm .* giỏ nhóm")).click(timeout=12000)
@@ -109,4 +137,4 @@ with sync_playwright() as p:
     assert not req("/commerce/cart", token=token)
     browser.close()
 
-print("PASS V2 Combo: mint stage, 320/390/1440, canonical facets and URL, sorting/list, guest/group cart; V1 unchanged")
+print("PASS V2 Combo: green stage, 320/390/1440, canonical facets and URL, sorting/list, guest/group cart; V1 unchanged")
